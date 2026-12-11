@@ -1,6 +1,16 @@
 import { expect, test } from 'bun:test';
 import { myStatusOf } from '$lib/party/derive';
-import { beatMsOf, dotOf, hintOf, hintPage, nowViewOf, opensAt, toFixOf, tvOf } from '$lib/client/nowbar/from-party';
+import {
+	beatMsOf,
+	dotOf,
+	hintOf,
+	hintPage,
+	nowViewOf,
+	opensAt,
+	soundOffFor,
+	toFixOf,
+	tvOf
+} from '$lib/client/nowbar/from-party';
 import { playheadSec } from '$lib/playhead';
 import { pill } from '$lib/client/nowbar/pill';
 import { t } from '$lib/copy';
@@ -265,4 +275,13 @@ test('tvOf: a TV that dropped still reads "reconnecting" once its seat frees (no
 	]);
 	// A room with no TV yet, and a TV freed with no drop first, say nothing of one.
 	expect(seen(['none', 'ok', 'none'])).toEqual(['ok', 'ok', 'ok']);
+});
+
+test('#4513: TV sound is off reaches the host and the next singer, from the main screen only', () => {
+	const off = [{ main: true, soundOff: true as const }, { main: false }];
+	expect(soundOffFor(off, { isHost: true, next: false })).toBe(true);
+	expect(soundOffFor(off, { isHost: false, next: true })).toBe(true);
+	expect(soundOffFor(off, { isHost: false, next: false })).toBe(false);
+	// A copy screen's blocked sound is not the room's.
+	expect(soundOffFor([{ main: true }, { main: false, soundOff: true }], { isHost: true, next: true })).toBe(false);
 });

@@ -26,7 +26,7 @@
 	import type { TabBarProps } from '$lib/client/nav/TabBar.svelte';
 	import NowBar from './NowBar.svelte';
 	import type { NowPillProps } from './NowPill.svelte';
-	import { beatMsOf, dotOf, hintOf, hintPage, nowViewOf, opensAt, toFixOf, tvOf } from './from-party';
+	import { beatMsOf, dotOf, hintOf, hintPage, nowViewOf, opensAt, soundOffFor, toFixOf, tvOf } from './from-party';
 	import { playheadSec } from '$lib/playhead';
 	import { pill as pillOf } from './pill';
 	import { cheerRefusal } from '$lib/client/cheer/useCheerCooldown.svelte';
@@ -100,7 +100,8 @@
 		const night = party.room?.nightId ?? '';
 		const r = tvOf(party.tv, tvLost.night === night && tvLost.lost);
 		tvLost = { night, lost: r.lost };
-		return r.tv;
+		const who = { isHost: !!party.me?.isHost, next: me.kind === 'next' };
+		return r.tv === 'ok' && soundOffFor(party.room?.screens ?? [], who) ? 'sound-off' : r.tv;
 	});
 	// The pill the hint would sit in: over a loud line 2 it waits, unseen (R4A-06).
 	const tone = $derived(pillOf({ now, me, room, paused, connection, tv }).tone);

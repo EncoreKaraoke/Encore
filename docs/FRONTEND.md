@@ -1425,6 +1425,10 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
 - **The rest:** `nowViewOf` resolves the song on stage, `toFixOf` counts setup checks to fix, `playheadSec`
   (`src/lib/playhead.ts`) runs the progress from `positionAt` (frozen while paused), and the connection is S-01's banner state (`pillConnection`), so
   the pill and the banner change together.
+- **TV sound is off (#4513).** While the main screen's row says `soundOff` (its browser blocks sound, T-07) and the
+  party has started, the host's and the next singer's pill is that one row: the dimmed speaker, "TV sound is off" and
+  "Press OK on the TV remote", with no Clap or Get ready (`soundOffFor`, `pill.ts`). Offline and TV reconnecting
+  still win; other phones see no change. No muted-speaker icon is signed off, so the bubble is the dimmed `Sound`.
 - **The handle's dot** (`dotOf`): someone else's locks ("Alex locked 1 room control"), else setup checks to fix when
   nobody else hosts; none while you sing or once a host's away time opened the controls. Opening the drawer marks it
   seen for the session (`sessionStorage` `enc-dot-seen`).

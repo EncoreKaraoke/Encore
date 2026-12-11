@@ -15,7 +15,9 @@ export interface PillInput {
 	room: { started: boolean; toFix: number; onHub?: boolean; onTurn?: boolean };
 	paused: boolean;
 	connection: 'online' | 'reconnecting' | 'back';
-	tv: 'ok' | 'reconnecting';
+	/** `sound-off`: the room's TV can't play sound until someone presses OK on it (#4513); the bar's caller sets it
+	 *  only for the host and the next singer. */
+	tv: 'ok' | 'reconnecting' | 'sound-off';
 	/** The room's reactions switch; off means no Clap (G-27 §11). Default on. */
 	reactions?: boolean;
 	/** Get ready replaces Clap on "You're next", except on /turn, which is where it goes (G-18 §5). Default on. */
@@ -43,6 +45,8 @@ export interface Pill {
 	opens: 'song' | 'line';
 	/** Line 1 names a room song (D-12 `forRoom`, #2982): the line row's People tag follows it. */
 	forRoom: boolean;
+	/** The pill is #4513's TV sound is off row: the dimmed speaker in the singer's place (no muted one is signed off). */
+	soundOff: boolean;
 }
 
 const split = (s: string): PillLine => {
@@ -69,6 +73,8 @@ export function pill(p: PillInput): Pill {
 	const paused = !!now && p.paused;
 	// G-18 §5 (prototype F12): before the party nothing plays, and the bar says what setup still needs.
 	const pre = !p.room.started;
+	// #4513: once the night is on, a TV that can't play sound is the whole pill. Before it, Sound check says so.
+	const soundOff = p.tv === 'sound-off' && !offline && !pre;
 	const problem = me.kind === 'next' ? me.problem : undefined;
 	// R5-26: over Waiting or On deck, which say your place and that you're next, line 2 drops them.
 	const onWait = !!p.room.onTurn && inLine;
@@ -78,10 +84,18 @@ export function pill(p: PillInput): Pill {
 	const who = sung ? whoSings(sung, me, p.meId) : '';
 	const song = sung ? sung.song.title + (paused ? n.paused : '') : '';
 	// G-18 §5: You're next over a song is line 1, and line 2 whose song it follows; with nobody on, line 2 says it.
-	const nextUp = me.kind === 'next' && !problem && !offline && !tvDown && !pre && !onWait;
+	const nextUp = me.kind === 'next' && !problem && !offline && !tvDown && !soundOff && !pre && !onWait;
 	const signLine1 = nextUp && !!sung;
-	const line1 = pre ? n.preParty : signLine1 ? n.youreNext : sung ? n.line1(who, song) : n.nobody;
-	const forRoom = !pre && !signLine1 && !!sung?.forRoom;
+	const line1 = soundOff
+		? n.tvSoundOff
+		: pre
+			? n.preParty
+			: signLine1
+				? n.youreNext
+				: sung
+					? n.line1(who, song)
+					: n.nobody;
+	const forRoom = !pre && !soundOff && !signLine1 && !!sung?.forRoom;
 
 	// Line 2: the first that holds wins. Offline > TV reconnecting > Pre-party > Singing > Over Waiting > You're next >
 	// In line > the rest.
@@ -90,6 +104,7 @@ export function pill(p: PillInput): Pill {
 	// the bar only keeps your place.
 	if (offline) line2 = plain(inLine && me.place && !onWait ? t.state.conn.pillPlace(me.place) : '');
 	else if (tvDown) line2 = split(n.tvReconnecting);
+	else if (soundOff) line2 = plain(n.pressOk);
 	else if (pre)
 		line2 = { strong: p.room.onHub ? '' : p.room.toFix ? n.setupToFix(p.room.toFix) : n.readyToStart, rest: '' };
 	else if (me.kind === 'singing') line2 = plain(n.singingLeft(formatClock(me.leftSec ?? 0)));
@@ -104,14 +119,14 @@ export function pill(p: PillInput): Pill {
 	// #5195: no "Be first: add a song" under Nobody's singing; the Add buttons on the page say it.
 	else line2 = plain('');
 
-	const blocked = offline || tvDown;
+	const blocked = offline || tvDown || soundOff;
 	const action =
 		pre || me.kind === 'singing'
 			? null
 			: // G-18 §5: Get ready is You're next's over a song; with nobody on, the pill has no action. It stays offline
 				// (#5348): it only opens /turn, which the phone has.
 				me.kind === 'next' && now && p.getReady !== false
-				? problem || tvDown
+				? problem || tvDown || soundOff
 					? null
 					: 'ready'
 				: !blocked && now && now.state !== 'failed' && p.reactions !== false
@@ -127,14 +142,17 @@ export function pill(p: PillInput): Pill {
 		tone: offline ? 'offline' : signLine1 ? 'next' : null,
 		action,
 		singer: sung?.singer.firstName ?? '',
-		aria: pre
-			? n.pillAriaPre(status)
-			: signLine1
-				? n.pillAriaNext(status)
-				: sung
-					? n.pillAria(who, forRoom ? `${song} (${t.line.forRoomAria})` : song, status)
-					: n.pillAriaNobody(status),
+		aria: soundOff
+			? `${n.tvSoundOff}${n.join} ${n.pressOk}${n.join} ${n.openLine}`
+			: pre
+				? n.pillAriaPre(status)
+				: signLine1
+					? n.pillAriaNext(status)
+					: sung
+						? n.pillAria(who, forRoom ? `${song} (${t.line.forRoomAria})` : song, status)
+						: n.pillAriaNobody(status),
 		opens: inLine ? 'line' : 'song',
-		forRoom
+		forRoom,
+		soundOff
 	};
 }

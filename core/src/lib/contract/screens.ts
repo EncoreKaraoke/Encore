@@ -24,6 +24,8 @@ export interface Screen {
 	/** Only when `sync === 'behind'`: the drift in seconds, 1 decimal, absolute. */
 	behindSec?: number;
 	status: ScreenStatus;
+	/** Only on the connected main screen whose browser blocks its sound (`tv:audio`, T-07), #4513. */
+	soundOff?: true;
 	/** Only when `status === 'removed'`. */
 	removedBy?: PersonRef;
 	/** ISO; the list orders main first, then by `joinedAt`. */

@@ -114,6 +114,8 @@ export function createPlayback(signer: Signer, now: () => number) {
 			const was = skippedAs(deps, playheadNow(deps, at));
 			const refused = handlePlayerCommand(commandOf(op, stage ?? ''), asOwner);
 			if (refused) return { ok: false, code: refused };
+			// #5494: a Play on an idle stage that found no song to start is no ack, or the phone's tap reads as dead.
+			if (!stage && !deps.state.playback.currentEntryId) return { ok: false, code: 'stale' };
 			// #4641, #4698: a resume or restart that left the song in its intro played nothing, so the room hears no notice.
 			const backInIntro = (op.op === 'play.resume' || op.op === 'play.restart') && inIntro(deps, stage);
 			if (start || backInIntro) return { ok: true };

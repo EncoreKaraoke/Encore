@@ -15,7 +15,7 @@
 		room: PillInput['room'];
 		paused: boolean;
 		connection: 'online' | 'reconnecting' | 'back';
-		tv: 'ok' | 'reconnecting';
+		tv: PillInput['tv'];
 		newDot: boolean;
 		newReason?: string;
 		hint: 'none' | 'line' | 'playing';
@@ -44,6 +44,7 @@
 	import Mic from '$lib/components/enc/icons/Mic.svelte';
 	import Host from '$lib/components/enc/icons/Host.svelte';
 	import Wifi from '$lib/components/enc/icons/Wifi.svelte';
+	import Sound from '$lib/components/enc/icons/Sound.svelte';
 	import Up from '$lib/components/enc/icons/Up.svelte';
 	import Queue from '$lib/components/enc/icons/Queue.svelte';
 	import People from '$lib/components/enc/icons/People.svelte';
@@ -87,7 +88,7 @@
 	// G-18 §5, R4A-06: the first-time hint is line 2 for its 8 s, so it takes no room and covers nothing (#3215). Line 2
 	// stays in the name. Not while offline, "You're next" or TV reconnecting, when line 2 is the news (the prototype's
 	// `!next`).
-	const hinted = $derived(hint !== 'none' && p.tone !== 'offline' && p.tone !== 'next' && tv !== 'reconnecting');
+	const hinted = $derived(hint !== 'none' && p.tone !== 'offline' && p.tone !== 'next' && tv === 'ok');
 	// An empty line 2 adds no sentence, so line 1's join is the only one before what follows (#5149).
 	const bare = $derived(!p.line2.strong && !p.line2.rest);
 
@@ -134,11 +135,11 @@
 			<button type="button" class="open" onclick={() => onopen(p.opens)}>
 				<span
 					class="av"
-					class:off={!now || connection === 'reconnecting'}
-					style:--c={now ? slotColour(now.singer.slot) : undefined}
+					class:off={!now || connection === 'reconnecting' || p.soundOff}
+					style:--c={now && !p.soundOff ? slotColour(now.singer.slot) : undefined}
 					aria-hidden="true"
 				>
-					{#if connection === 'reconnecting'}<Wifi />{:else if now}<SingerBubble
+					{#if connection === 'reconnecting'}<Wifi />{:else if p.soundOff}<Sound />{:else if now}<SingerBubble
 							person={now.singer}
 						/>{:else if !room.started}<Host />{:else}<Mic />{/if}
 				</span>

@@ -1,7 +1,7 @@
 // G-18 §4, §7: what the Now bar reads off the party store, as pure functions so each rule is tested once. The bar
 // itself reads no store field; `PartyNowBar` hands these to it.
 import { t } from '$lib/copy';
-import type { CheckId, HostState, RoomView, TvStatus } from '$lib/contract';
+import type { CheckId, HostState, RoomView, Screen, TvStatus } from '$lib/contract';
 import type { MyStatus, NowView, PersonView, SongView } from '$lib/party/types';
 import type { Now } from '$lib/contract';
 import { needsFix } from '$lib/client/room/checks';
@@ -101,7 +101,7 @@ export function hintOf(p: {
 	me: MyStatus;
 	/** The pill's `tone` (pill.ts). */
 	tone: 'offline' | 'next' | null;
-	tv: 'ok' | 'reconnecting';
+	tv: 'ok' | 'reconnecting' | 'sound-off';
 	hasPick: boolean;
 	path: string;
 	drawerOpen: boolean;
@@ -109,7 +109,7 @@ export function hintOf(p: {
 	songs: number;
 	hintSongsAt: number | null;
 }): { kind: 'line' | 'playing'; key: 'pill-hint' | 'pill-hint-again' } | null {
-	if (p.drawerOpen || p.me.kind === 'singing' || p.tone || p.tv === 'reconnecting') return null;
+	if (p.drawerOpen || p.me.kind === 'singing' || p.tone || p.tv !== 'ok') return null;
 	if (!p.hasPick || !hintPage(p.path)) return null;
 	const kind = p.me.kind === 'in-line' || p.me.kind === 'next' ? 'line' : 'playing';
 	if (!p.seen.has('pill-hint')) return { kind, key: 'pill-hint' };
@@ -137,3 +137,10 @@ export function tvOf(status: TvStatus, lost: boolean): { tv: 'ok' | 'reconnectin
 	const down = status === 'reconnecting' || (status === 'none' && lost);
 	return { tv: down ? 'reconnecting' : 'ok', lost: down };
 }
+
+/** #4513 (choice A1): the room's TV can't play sound, told to the two people who will walk to it, the host and the
+ *  next singer. Everyone else's bar is unchanged. */
+export const soundOffFor = (
+	screens: readonly Pick<Screen, 'main' | 'soundOff'>[],
+	who: { isHost: boolean; next: boolean }
+): boolean => (who.isHost || who.next) && screens.some((s) => s.main && s.soundOff);
