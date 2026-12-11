@@ -94,6 +94,8 @@
 				aria-label={showKey ? undefined : s.guide}
 				value={guideName(guideLevel)}
 				onchange={(g) => onguide(LEVEL[g])}
+				level={guideLevel}
+				onlevel={onguide}
 				disabled={!!guideWhy}
 				disabledReason={guideWhy}
 				offline={offline && !guideWhy}

@@ -159,6 +159,8 @@
 					<GuideSwitch
 						value={guideName(guideLevel)}
 						onchange={(g) => onguide(GUIDE_LEVEL[g])}
+						level={guideLevel}
+						onlevel={onguide}
 						offline={offline}
 						aria-labelledby={guideId}
 					/>

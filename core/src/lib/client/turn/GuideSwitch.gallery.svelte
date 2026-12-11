@@ -10,11 +10,24 @@
 	import GuideSwitch from './GuideSwitch.svelte';
 	import { t } from '$lib/copy';
 
+	import { guideName } from './turnState';
+
 	let value = $state<'off' | 'low' | 'full'>('low');
+	// #5489: the fine level behind ⋯, wired as G-23 and G-26 wire it: one level, the three choices read off it.
+	const LEVEL = { off: 0, low: 0.5, full: 1 } as const;
+	let level = $state(0.35);
 </script>
 
 <div class="states">
 	<div data-state="live"><GuideSwitch value={value} onchange={(v) => (value = v)} /></div>
+	<div data-state="fine" data-level={level}>
+		<GuideSwitch
+			value={guideName(level)}
+			onchange={(v) => (level = LEVEL[v])}
+			level={level}
+			onlevel={(l) => (level = l)}
+		/>
+	</div>
 	{#each ['off', 'full'] as const as v (v)}
 		<div data-state={v}><GuideSwitch value={v} onchange={() => {}} /></div>
 	{/each}

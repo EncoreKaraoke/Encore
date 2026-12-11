@@ -54,7 +54,12 @@
 	let pending: ReturnType<typeof setTimeout> | null = null;
 	let queued: number | number[] | undefined;
 	/** The last value actually written, so a no-op commit sends nothing at all. */
-	let lastSent: string | undefined = $state(undefined);
+	let lastSent: string | undefined;
+	// Once the value moves off it (a drag, or a level set elsewhere: a chip, another phone), sending it again is a
+	// real write, not a repeat (#5489). A press at min/max leaves the value where it was, so that dedupe holds.
+	$effect.pre(() => {
+		if (JSON.stringify(value) !== lastSent) lastSent = undefined;
+	});
 
 	function flush(): void {
 		if (pending) {
