@@ -79,6 +79,18 @@ test('G-22 §5: the duet says "with Priya"; out of the line offers Get back in l
 	});
 });
 
+test("#5339: Wait a turn is the singer's: the duet's partner has none", async ({ room }) => {
+	const page = await samOnTurn(room);
+	const screen = page.locator(WAITING);
+	await whileWaiting(room, page, 'theo', 'waiting-duet', async () => {
+		await expect(screen.getByRole('button', { name: 'Wait a turn' })).toBeVisible();
+	});
+	await whileWaiting(room, page, 'theo', 'waiting-duet-mate', async () => {
+		await expect(screen.getByRole('button', { name: 'Add another song' })).toBeVisible();
+		await expect(screen.getByRole('button', { name: 'Wait a turn' })).toHaveCount(0);
+	});
+});
+
 test('G-22-AT-01: at 320 × 130 % the place and Add another song are in view', async ({ room }) => {
 	const page = await samOnTurn(room);
 	await page.setViewportSize({ width: 320, height: 640 });

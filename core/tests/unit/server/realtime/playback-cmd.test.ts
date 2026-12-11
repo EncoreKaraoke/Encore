@@ -261,15 +261,27 @@ describe('who may send each op (D-05)', () => {
 		expect(r.stage()).toBe('theo');
 	});
 
-	test('a joined duet partner may end the song as its singer can', () => {
+	test('#5337 (DL-OWN-11): a joined duet partner has neither the key nor End song; they set the turn guide', () => {
 		const r = room(true);
-		expect(r.run('ana', { op: 'play.end-mine', turnId: 'maya' })).toEqual({ ok: false, code: 'not_yours' });
-		expect(r.run('jo', { op: 'play.end-mine', turnId: 'maya' })).toEqual({ ok: true });
+		expect(r.run('jo', { op: 'play.end-mine', turnId: 'maya' })).toEqual({ ok: false, code: 'not_yours' });
+		expect(r.run('jo', { op: 'play.key', turnId: 'maya', keyShift: 3 })).toEqual({ ok: false, code: 'not_yours' });
+		expect(r.state.playback.keyShift).toBe(0);
+		expect(r.stage()).toBe('maya');
+		expect(r.run('jo', { op: 'play.guide', turnId: 'maya', level: 0.5 })).toEqual({ ok: true });
+		expect(r.run('maya', { op: 'play.end-mine', turnId: 'maya' })).toEqual({ ok: true });
 	});
 
-	test("#4530: a joined partner's pause, even with playback locked, names the partner", () => {
+	test('#5337: the transport is the room’s for a joined partner: the locks and "Who can skip: The singer" hold', () => {
 		const r = room(true);
+		r.gate.whoCanSkip = 'singer';
+		expect(r.run('jo', { op: 'play.skip', turnId: 'maya' })).toEqual({ ok: false, code: 'not_yours' });
 		r.gate.locks = ['playback'];
+		expect(r.run('jo', { op: 'play.pause' })).toEqual({ ok: false, code: 'locked' });
+		expect(r.state.playback.isPlaying).toBe(true);
+	});
+
+	test("#4530: a joined partner's pause names the partner", () => {
+		const r = room(true);
 		expect(r.run('jo', { op: 'play.pause' })).toMatchObject({ ok: true });
 		expect(r.state.playback.pausedBy).toBe('jo');
 		r.run('maya', { op: 'play.resume' });

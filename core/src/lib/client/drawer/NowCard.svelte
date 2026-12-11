@@ -31,6 +31,8 @@
 		elapsedSec: number;
 		/** You are singing it (or its duet partner): the ripple, not reactions; Skip is End song. */
 		mine: boolean;
+		/** You are its singer: End song and your own transport. A duet's joined partner is `mine` but not this (#5337). */
+		sings?: boolean;
 		/** The party hasn't started: the setup button, and the row says why it waits. */
 		pre?: boolean;
 		/** Setup checks still to fix, for the pre-party button. */
@@ -60,6 +62,7 @@
 		names,
 		elapsedSec,
 		mine,
+		sings,
 		pre = false,
 		toFix = 0,
 		upNext = null,
@@ -197,7 +200,7 @@
 					<span>{formatRemaining(elapsedSec, now.durationSec)}</span>
 				</div>
 			{/if}
-			<PlaybackRow {...playback} paused={paused} mySong={mine} />
+			<PlaybackRow {...playback} paused={paused} mySong={sings ?? mine} />
 		{/if}
 	{/if}
 </section>

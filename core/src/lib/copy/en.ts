@@ -42,6 +42,8 @@ export const en = keepDots({
 		},
 		// Lean §3.6b P1: the (i) button's name, for the term it explains.
 		about: (term: string) => `About ${term}`,
+		/** The (i) inside the heading that names its term, so the heading isn't read with the term twice (#5374). */
+		aboutIt: 'About',
 		// Lean §3.6a.4: an invite's countdown chip, as screen readers hear it.
 		expiresIn: (left: string) => `Expires in ${left}`,
 		offlineLine: "Reconnecting… Changes wait until you're back.",
@@ -1364,6 +1366,8 @@ export const en = keepDots({
 		letOthers: 'Wait a turn',
 		singSolo: 'Sing it solo',
 		leave: 'Leave the line',
+		// 03 D-07: a joined partner's way out of the duet (`duet.leave`), in Leave the line's place (#5339).
+		dropOut: 'I drop out',
 		getBackIn: 'Get back in line',
 		imReady: "I'm ready",
 		notReady: "I'm not ready after all",

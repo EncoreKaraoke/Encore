@@ -48,6 +48,7 @@
 		onready: (ready: boolean) => void;
 		onlater: () => void;
 		onsolo: () => void;
+		/** Leave the line; on the partner's card, I drop out. */
 		onleave: () => void;
 		onswap: () => void;
 	}
@@ -200,8 +201,9 @@
 							>{t.turn.letOthers}</button
 						>
 					{/if}
+					<!-- #5339: the partner leaves the duet, not the line (the turn is the singer's). -->
 					<button class="lnk" type="button" aria-disabled={offline || undefined} onclick={gated(onleave)}
-						>{t.turn.leave}</button
+						>{partner ? t.turn.dropOut : t.turn.leave}</button
 					>
 				</div>
 			</div>

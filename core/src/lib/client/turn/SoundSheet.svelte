@@ -29,8 +29,22 @@
 		onkey: (keyShift: number) => void;
 		onguide: (level: number) => void;
 		onclose: () => void;
+		/** False on a duet partner's phone: the key is the singer's (DL-OWN-11, #5337), so the sheet is the guide alone. */
+		showKey?: boolean;
 	}
-	let { open, song, keyShift, guideLevel, canKey, hasGuide, offline, onkey, onguide, onclose }: Props = $props();
+	let {
+		open,
+		song,
+		keyShift,
+		guideLevel,
+		canKey,
+		hasGuide,
+		offline,
+		onkey,
+		onguide,
+		onclose,
+		showKey = true
+	}: Props = $props();
 
 	const s = t.turn.sound;
 	const LEVEL = { off: 0, low: 0.5, full: 1 } as const;
@@ -41,44 +55,54 @@
 	const guideId = `${keyId}-guide`;
 </script>
 
+<!-- The partner's sheet is titled Guide voice (#5337): its (i) follows the title, the one place the feature is told (R5-36). -->
+{#snippet guideInfo()}<InfoPop bare label={s.guide} about={t.state.aboutIt} text={s.guideHint} />{/snippet}
+
 <ResponsiveSheet
 	open={open}
-	title={s.title}
+	title={showKey ? s.title : s.guide}
 	size="auto"
 	onclose={onclose}
 	aria-description={s.label}
 	data-region="sound-sheet"
+	tag={showKey ? undefined : guideInfo}
 >
 	<div class="body">
 		<TurnSong song={song} />
 		<!-- The prototype's `.ctlab`: key-up for Key, the guide wave for Guide voice. No hint beside Key (R5-31); Guide
 		  voice's sentence is its (i) popover (R5-36, P1). -->
+		{#if showKey}
+			<section class="block">
+				<h3 id={keyId} class="lab"><KeyUp aria-hidden="true" />{s.key}</h3>
+				<KeyStepper
+					value={keyShift}
+					min={-4}
+					max={4}
+					onchange={onkey}
+					disabled={!!keyWhy}
+					disabledReason={keyWhy}
+					offline={offline && !keyWhy}
+				/>
+			</section>
+		{/if}
 		<section class="block">
-			<h3 id={keyId} class="lab"><KeyUp aria-hidden="true" />{s.key}</h3>
-			<KeyStepper
-				value={keyShift}
-				min={-4}
-				max={4}
-				onchange={onkey}
-				disabled={!!keyWhy}
-				disabledReason={keyWhy}
-				offline={offline && !keyWhy}
-			/>
-		</section>
-		<section class="block">
-			<h3 class="lab">
-				<Guide aria-hidden="true" /><InfoPop label={s.guide} text={s.guideHint} labelId={guideId} />
-			</h3>
+			<!-- On the partner's sheet the title is Guide voice (#5337), so the block doesn't say it again. -->
+			{#if showKey}<h3 class="lab">
+					<Guide aria-hidden="true" /><InfoPop label={s.guide} text={s.guideHint} labelId={guideId} />
+				</h3>{/if}
 			<GuideSwitch
+				aria-label={showKey ? undefined : s.guide}
 				value={guideName(guideLevel)}
 				onchange={(g) => onguide(LEVEL[g])}
 				disabled={!!guideWhy}
 				disabledReason={guideWhy}
 				offline={offline && !guideWhy}
-				aria-labelledby={guideId}
+				aria-labelledby={showKey ? guideId : undefined}
 			/>
 		</section>
-		<p class="note">{s.remember(song.title)}</p>
+		<!-- Only the lead's turn is remembered per song (`rememberedGuide` reads the singer's own turns), so the
+		  partner's sheet makes no such promise (#5374). -->
+		{#if showKey}<p class="note">{s.remember(song.title)}</p>{/if}
 	</div>
 	{#snippet footer()}
 		<Button variant="primary" size="action" block onclick={onclose}><Check aria-hidden="true" />{s.done}</Button>

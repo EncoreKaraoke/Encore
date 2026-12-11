@@ -93,7 +93,7 @@ function room() {
 	const act = (who: string, o: Extract<LineOp, { op: Exclude<UndoableOp, 'line.step-out'> }>): UndoToken => {
 		const was = { entries: [...state.entries], nowTurnId: state.playback.currentEntryId, stage: state.stageTurns };
 		expect(runLineCmd(`op-${++op}`, o, as(who), { now })).toEqual({ ok: true });
-		return undo.tokenFor(o.op, o.turnId, was, who)!;
+		return undo.tokenFor(o.op, o.turnId, was, who, state.entries)!;
 	};
 	const undoWith = (t: UndoToken, deps: HubDeps) => undo.undo(t, `undo-${++op}`, deps);
 	const back = (who: string, t: UndoToken) => undoWith(t, as(who));
@@ -137,6 +137,23 @@ test('#5331: Undo of Wait a turn clears `deferred`, so the turn is as it was', (
 	expect(deferred()).toBe(true);
 	expect(r.back('theo', t)).toEqual({ ok: true });
 	expect(deferred()).toBeUndefined();
+});
+
+test("#5341: Wait a turn's Undo puts back every pick of yours it moved, in their order", () => {
+	const r = room();
+	// Theo's two picks side by side at the front (a step-in or a Play next does this): [theo, theo2, ana, jo, bo].
+	const theo = r.state.entries.find((e) => e.id === 'theo')!;
+	r.state.applyQueueOp({ op: 'line.add', entry: { ...theo, id: 'theo2', addedAt: 99 } }, { heldId: null });
+	r.state.applyQueueOp({ op: 'line.move', id: 'theo2', toIdx: 1 }, { heldId: null });
+	expect(r.line()).toEqual(['theo', 'theo2', 'ana', 'jo', 'bo']);
+	const t = r.act('theo', { op: 'line.let-others-first', turnId: 'theo' });
+	expect(r.line()).toEqual(['ana', 'theo', 'theo2', 'jo', 'bo']);
+	expect(t.before).toEqual({ prevId: null, nextId: 'ana' });
+	expect(r.state.entries.find((e) => e.id === 'theo')?.deferred).toBe(true);
+	// One Undo does both: the block goes back and the turn is no longer deferred (#5331 with #5341).
+	expect(r.back('theo', t)).toEqual({ ok: true });
+	expect(r.line()).toEqual(['theo', 'theo2', 'ana', 'jo', 'bo']);
+	expect(r.state.entries.find((e) => e.id === 'theo')?.deferred).toBeUndefined();
 });
 
 describe('the inverse lands against the line as it is now (QA-15)', () => {

@@ -1,5 +1,5 @@
 // G-20 The line's pure parts (H-06 §4 canFor, G-20 §4, §5), unit-tested (QA-15): who may do what to a row, which turns
-// each view lists, a Mine row's sub-line, whether Let others go first has anyone to let by (G-21), and the optimistic
+// each view lists, a Mine row's sub-line, whether Wait a turn has anyone to let by (G-21), and the optimistic
 // reorder of the whole line for a move, and where the drawer scrolls to show your row.
 import type { Turn } from '$lib/contract';
 import type { Capability, TurnId } from '$lib/party/types';
@@ -29,9 +29,11 @@ export function canFor(mine: boolean, caps: Caps, online: boolean, held = false,
 }
 
 /** Mine: your own turns can always move among themselves while online (G-20 §4, D-38). A stepped-out one has no place
- *  among them until you get back in: the server moves only turns in the line (#4739). */
-export function canMine(online: boolean, out = false): RowCan {
-	return { reorder: out ? 'none' : online ? 'yes' : 'offline', remove: 'yes', playNext: 'none', removePerson: 'none' };
+ *  among them until you get back in: the server moves only turns in the line (#4739). Nor does a duet you joined:
+ *  its place is its singer's (`line.move-mine`, own turns only, #5339). */
+export function canMine(online: boolean, out = false, partner = false): RowCan {
+	const reorder = out || partner ? 'none' : online ? 'yes' : 'offline';
+	return { reorder, remove: 'yes', playNext: 'none', removePerson: 'none' };
 }
 
 type Row = Pick<Turn, 'place' | 'out' | 'mine'>;
@@ -81,12 +83,16 @@ export function mineSubOf(turn: Sub, firstRound: number, partnerName: string | n
 	return turn.duet?.state === 'open' ? when + t.line.mineOpen : when;
 }
 
-/** G-21 Let others go first: someone else's turn waits behind `id`, so there is a turn to let go first. With none, the
- *  phone says so and sends nothing (G-21 §6); the server still judges which of them can play. */
+/** G-21 Wait a turn: someone else's turn waits behind `id`, so there is a turn to let go first. With none, the phone
+ *  says so and sends nothing (G-21 §6); the server still judges which of them can play. */
 export function someoneBehind(waiting: readonly TurnId[], turns: ReadonlyMap<TurnId, Row>, id: TurnId): boolean {
 	const at = waiting.indexOf(id);
 	return at >= 0 && waiting.slice(at + 1).some((w) => turns.get(w)?.mine === false);
 }
+
+/** #5342: Wait a turn's `stale` is the server finding nobody behind who can play yet, not a song that moved on. */
+export const nobodyBehindCopy = (code: string): string | undefined =>
+	code === 'stale' ? t.toast.mineLaterNobody : undefined;
 
 /** The whole line after moving `id` to `to` among the waiting turns (`toIndex`, D-04): the waiting turns keep their
  *  slots in `order` and are dealt back into them in the new order; anything else stays where it was. */

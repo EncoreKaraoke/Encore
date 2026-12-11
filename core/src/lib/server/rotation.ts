@@ -28,13 +28,15 @@ export function isEntryReady(entry: QueueEntry, mediaById: Map<string, Media>): 
 export function nextPlayable(
 	entries: QueueEntry[],
 	mediaById: Map<string, Media>,
-	ordering: Ordering = {}
+	ordering: Ordering = {},
+	/** Turns passed over though they could play (Move us later's own, #5340). */
+	passOver: (e: QueueEntry) => boolean = () => false
 ): { next: QueueEntry | null; held: QueueEntry[] } {
 	// A stepped-out turn (D-37) is off the line, so it is neither played nor holding a slot here.
 	const ordered = reseq(entries, ordering).filter(inLine);
 	const held: QueueEntry[] = [];
 	for (const e of ordered) {
-		if (e.status === 'queued' && isEntryReady(e, mediaById)) return { next: e, held };
+		if (e.status === 'queued' && isEntryReady(e, mediaById) && !passOver(e)) return { next: e, held };
 		held.push(e); // processing, or its song failed on the TV — hold its slot, try the next singer
 	}
 	return { next: null, held };

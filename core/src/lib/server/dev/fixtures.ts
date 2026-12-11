@@ -683,7 +683,30 @@ function failingTurn(s: FixtureSnapshot): { turnId: string; singer: { singerId: 
 	return { turnId: `turn-${who}-${song}`, singer: { singerId: who }, songId: song };
 }
 
+/** #5337-#5339: the lead's duet state, then seen from the partner's phone (Priya leads, this phone joined). */
+const AS_MATE = {
+	'deck-duet-mate': 'deck-duet',
+	'waiting-duet-mate': 'waiting-duet',
+	'partner-missing-mate': 'partner-missing'
+} as const;
+function swapLead(s: FixtureSnapshot): void {
+	const me = s.me?.singerId;
+	if (s.now?.partner && s.now.singer.singerId === me)
+		s.now = { ...s.now, singer: s.now.partner, partner: s.now.singer };
+	for (const x of s.turns)
+		if (x.mine && x.partner && x.singer.singerId === me) Object.assign(x, { singer: x.partner, partner: x.singer });
+}
+
 function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATES], nowMs: number, at: Moment): void {
+	if (name in AS_MATE) {
+		applyState(s, AS_MATE[name as keyof typeof AS_MATE], nowMs, at);
+		return swapLead(s);
+	}
+	if (name === 'singing-duet-mate' || name === 'singing-duet-mate-locked') {
+		myTurnOnStage(s, nowMs, 'priya', true);
+		if (name === 'singing-duet-mate-locked') setHost(s, 'alex', nowMs, { locks: ['playback'], all: false });
+		return swapLead(s);
+	}
 	if (name === 'first') firstRun(s, nowMs, false, false);
 	if (name === 'first-soft') firstRun(s, nowMs, true, false);
 	if (name === 'first-ready') firstRun(s, nowMs, true, true);

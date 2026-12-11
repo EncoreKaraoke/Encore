@@ -4,6 +4,7 @@
 // ignition once per turn.
 import type { Page } from '@playwright/test';
 import { test, expect, firstSnapshot, type FlowRoom } from '../../world/flow-room';
+import { toastSaying } from '../../world/toast';
 
 const UP = '[data-screen="G-24"]';
 
@@ -148,6 +149,48 @@ test('G-24-AT-08: partner not ready asks Sing it solo or Move us later, with no 
 		await expect(screen.getByRole('button', { name: 'Move us later' })).toBeVisible();
 		await expect(screen.getByText(/Starts by itself/)).toHaveCount(0);
 		await expect(screen.locator('[data-region="turn-bloom"]')).toHaveCount(0);
+	});
+});
+
+test("#5338: on the partner's phone, the lead away, the plate offers only Move us later", async ({ room }) => {
+	const page = await samOnTurn(room);
+	const screen = page.locator('[data-turn-screen="partner"]');
+	await whileShowing(room, page, 'partner-missing-mate', async () => {
+		await expect(screen.getByRole('button', { name: 'Move us later' })).toBeVisible();
+		await expect(screen.getByRole('button', { name: 'Sing it solo' })).toHaveCount(0);
+	});
+});
+
+test("#5337: singing as the duet's partner, no End song, and the sound sheet has the guide, not the key", async ({
+	room
+}) => {
+	const page = await samOnTurn(room);
+	await whileShowing(room, page, 'singing-duet-mate', async () => {
+		const turn = page.locator('[data-region="turn"]');
+		await expect(turn.getByRole('button', { name: 'End song' })).toHaveCount(0);
+		await turn.getByRole('button', { name: 'Guide voice' }).click();
+		const sheet = page.getByRole('dialog');
+		await expect(sheet.getByRole('heading', { name: 'Guide voice' })).toBeVisible();
+		await expect(sheet.getByRole('heading', { name: 'Key', exact: true })).toHaveCount(0);
+		// The partner's guide isn't remembered for them, so the sheet promises nothing (#5374).
+		await expect(sheet.getByText(/next time you sing/)).toHaveCount(0);
+		// R5-36: the (i) beside the title is the feature's one explanation.
+		await sheet.getByRole('button', { name: 'About', exact: true }).click();
+		await expect(sheet.getByRole('note')).toHaveText('The singer, quietly underneath you.');
+	});
+});
+
+test("#5337: the partner's Restart is the room's: under a Playback lock it is off, and a tap says why", async ({
+	room
+}) => {
+	const page = await samOnTurn(room);
+	await whileShowing(room, page, 'singing-duet-mate-locked', async () => {
+		const turn = page.locator('[data-region="turn"]');
+		const restart = turn.getByRole('button', { name: 'Restart' });
+		await expect(restart).toHaveAttribute('aria-disabled', 'true');
+		await restart.click({ force: true });
+		await expect(toastSaying(page, 'Only Alex can change this right now.')).toBeVisible();
+		await expect(turn.getByText(/again from the top\?$/)).toHaveCount(0);
 	});
 });
 

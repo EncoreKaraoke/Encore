@@ -265,6 +265,39 @@ test('Move us later: the turn in its intro goes behind the next one, whose intro
 		expect(runLineCmd('m3', { op: 'line.let-others-first', turnId: 'jo' }, r.as('jo'), { now: 0 }).ok).toBe(false);
 	}));
 
+test("#5343: once the duet has started, the partner's Move us later is too late (stale), as the singer's is", () =>
+	withFakeTimers(() => {
+		const r = room({ start: ['theo'] });
+		handlePlayerCommand({ cmd: 'play' }, r.as('theo'));
+		r.playback.run({ op: 'play.resume' }, r.as('theo'));
+		for (const who of ['ana', 'theo'])
+			expect(runLineCmd(`late-${who}`, { op: 'line.let-others-first', turnId: 'theo' }, r.as(who), { now: 0 })).toEqual(
+				{ ok: false, code: 'stale' }
+			);
+	}));
+
+test("#5340: Move us later lets someone else through, never the duet's own singers' next turns", () =>
+	withFakeTimers(() => {
+		const r = room({ start: ['theo', 'bo'] });
+		const [duet, , bo] = r.state.entries;
+		const own = (id: string, singerId: string, rotationSeq: number) => ({ ...bo!, id, singerId, rotationSeq });
+		r.state.hydrate([duet!, own('theo2', 'theo', 1), own('ana2', 'ana', 2), { ...bo!, rotationSeq: 3 }], null);
+		handlePlayerCommand({ cmd: 'play' }, r.as('theo'));
+		expect(runLineCmd('m1', { op: 'line.let-others-first', turnId: 'theo' }, r.as('theo'), { now: 0 })).toEqual({
+			ok: true,
+			letThrough: 'bo'
+		});
+		expect(r.state.playback.currentEntryId).toBe('bo');
+		// With only their own behind, there is nobody to let go first.
+		const s = room({ start: ['theo'] });
+		s.state.hydrate([s.state.entries[0]!, { ...s.state.entries[1]!, id: 'ana2', singerId: 'ana' }], null);
+		handlePlayerCommand({ cmd: 'play' }, s.as('theo'));
+		expect(runLineCmd('m2', { op: 'line.let-others-first', turnId: 'theo' }, s.as('ana'), { now: 0 })).toEqual({
+			ok: false,
+			code: 'stale'
+		});
+	}));
+
 test('Move us later with nobody behind to let through is stale, and nothing moves', () =>
 	withFakeTimers(() => {
 		const r = room({ start: ['theo'] });

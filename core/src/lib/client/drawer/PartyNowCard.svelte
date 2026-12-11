@@ -42,11 +42,13 @@
 	);
 	const meId = $derived(party.me?.singerId);
 	// The song on stage is this phone's singer's or their duet partner's, even when it failed (G-25: your turn waits
-	// under Discover's plate): the card keeps your own song's cheers line and End song, as the prototype's does, though
+	// under Discover's plate): the card keeps your own song's cheers line (End song is `sings`), as the prototype's does, though
 	// your status reads not singing then (G-18).
 	const mine = $derived(
 		!!meId && !!party.now && (party.now.singer.singerId === meId || party.now.partner?.singerId === meId)
 	);
+	// End song and the transport are the singer's; a joined partner skips and pauses as the room does (DL-OWN-11, #5337).
+	const sings = $derived(!!meId && party.now?.singer.singerId === meId);
 	const myName = $derived((meId && party.people.get(meId)?.firstName) || t.state.someone);
 	const isHost = $derived(!!meId && party.room?.host?.by.singerId === meId);
 	const names = $derived.by(() => {
@@ -127,7 +129,7 @@
 			online,
 			playing: !!party.now,
 			started,
-			mine,
+			mine: sings,
 			caps: party.me?.capabilities ?? {}
 		});
 
@@ -189,7 +191,7 @@
 		const n = party.now;
 		if (!n) return;
 		const turnId = transportTarget(target, performance.now()) ?? n.turnId;
-		const action = skipActionOf({ mine, whoCanSkip: party.room?.settings.whoCanSkip, isHost });
+		const action = skipActionOf({ mine: sings, whoCanSkip: party.room?.settings.whoCanSkip, isHost });
 		if (action === 'end') void endSheet.load().then((s) => s && (endOpen = true));
 		else if (action === 'rule') skipRule();
 		// The Undo token comes with the ack (D-38); when your own turn starts next there is none, and no Undo.
@@ -228,6 +230,7 @@
 		names={names}
 		elapsedSec={playheadSec(party.now, nowMs)}
 		mine={mine}
+		sings={sings}
 		pre={party.room?.started === false}
 		toFix={toFixOf(party.room, device.hiddenOn(party.room?.nightId))}
 		upNext={upNext}
@@ -240,7 +243,7 @@
 			canRestart: cap('playback'),
 			canPause: cap('playback'),
 			// H-05 §5 Offline (#5089 item 3): your own End song waits with Restart and Pause.
-			canSkip: mine ? (online ? 'yes' : 'offline') : cap('skip'),
+			canSkip: sings ? (online ? 'yes' : 'offline') : cap('skip'),
 			lock,
 			// Lean: before the party the card's "Party not started" says why, so the row has no note of its own.
 			// S-01 §6 (#5348): the banner says "Reconnecting…"; the row says what a tap would.

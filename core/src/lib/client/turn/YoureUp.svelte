@@ -33,7 +33,8 @@
 		offline: boolean;
 		starting: boolean;
 		onstart: () => void;
-		onsolo: () => void;
+		/** Sing it solo, the lead's alone (#5338): none on the partner's phone, whose plate offers only Move us later. */
+		onsolo?: () => void;
 		onlater: () => void;
 	}
 	let {
@@ -134,9 +135,9 @@
 
 			<div class="go" data-region="turn-actions">
 				{#if partnerMissing}
-					<Button variant="primary" size="action" block offline={offline} onclick={onsolo}
-						><Mic aria-hidden="true" />{t.turn.singSolo}</Button
-					>
+					{#if onsolo}<Button variant="primary" size="action" block offline={offline} onclick={onsolo}
+							><Mic aria-hidden="true" />{t.turn.singSolo}</Button
+						>{/if}
 					<Button variant="quiet" size="action" block offline={offline} onclick={onlater}>{t.turn.up.moveLater}</Button>
 				{:else}
 					<!-- eslint-disable encore-c8/enc-button-props -- off only while its own Start is on its way (the spinner); offline's why is P3's tap -->

@@ -1,6 +1,6 @@
 <!-- G-22 Waiting: "You're 3rd, about 12 min." Your song, your place in big neon, the first time on this phone a coach
-  mark that says we'll buzz you (R5-28), the songs before yours (the one on stage first), Add another song and Let
-  someone go first. Out of the line (your
+  mark that says we'll buzz you (R5-28), the songs before yours (the one on stage first), Add another song and Wait
+  a turn (the singer's; none on a duet partner's phone, #5339). Out of the line (your
   songs kept) it offers Get back in line; with no turn left, Find a song. Nothing here moves by itself: On deck and
   You're up are other states of `/turn`. -->
 <script module lang="ts">
@@ -42,7 +42,8 @@
 		offline: boolean;
 		pending: boolean;
 		onfind: () => void;
-		onlater: () => void;
+		/** Wait a turn; absent on a duet partner's phone. */
+		onlater?: () => void;
 		onstepin: () => void;
 	}
 	let { mode, song, mate, place, etaMin, rows, offline, pending, onfind, onlater, onstepin }: Props = $props();
@@ -148,9 +149,9 @@
 				<Button variant="secondary" size="action" block onclick={onfind}
 					><Browse aria-hidden="true" />{t.turn.waiting.pickAnother}</Button
 				>
-				<Button variant="quiet" size="mini" block loading={pending} offline={offline} onclick={onlater}
-					>{t.turn.letOthers}</Button
-				>
+				{#if onlater}<Button variant="quiet" size="mini" block loading={pending} offline={offline} onclick={onlater}
+						>{t.turn.letOthers}</Button
+					>{/if}
 			</div>
 		{:else}
 			<div class="top">
