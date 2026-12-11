@@ -353,6 +353,18 @@ test('#5332: a room op that hits the flood limit says to try again in a moment; 
 	expect(en.state.couldntSaveShort).not.toContain('Try again');
 });
 
+test('#5373 review: a playlist write the server rate-limits keeps the code’s own words, not the socket’s moment', async () => {
+	const h = harness();
+	const limited = { ok: false, code: 'rate_limited', retryable: true };
+	const f = fakeFetch(async () => new Response(JSON.stringify(limited), { status: 429 }));
+	try {
+		expect(await h.q.write('PUT', '/api/me/playlists/p1/items', { op: 'remove', itemId: 'i1' })).toBe(false);
+	} finally {
+		f.restore();
+	}
+	expect(h.toasts).toEqual([`fail:${en.errors.rate_limited}`]);
+});
+
 test('AR-23: a short drop (deltas, no snapshot) replays on the open; its snapshot then sends nothing twice', async () => {
 	const h = harness('reconnecting');
 	h.q.run({ op: 'line.add', turnId: 't-new', songId: 'm1' });

@@ -1,7 +1,7 @@
 // G-28 Sing together's rules (duet.ts): who you can ask, the ask a pick makes, the invite you can answer, and what your
 // own duet's change says; and the copy the acceptance tests quote.
 import { expect, test } from 'bun:test';
-import type { Person, Turn } from '$lib/contract';
+import type { Now, Person, Turn } from '$lib/contract';
 import {
 	EXPIRY_SLACK_MS,
 	acceptRefusal,
@@ -10,6 +10,8 @@ import {
 	firstInvite,
 	inviteFor,
 	ranOutOf,
+	turnOrStage,
+	watchedDuets,
 	whoOf
 } from '$lib/client/duet/duet';
 import { t } from '$lib/copy';
@@ -95,6 +97,46 @@ test('an invite is yours to answer only while it is to you and has not run out',
 	expect(firstInvite(['t2', 't3'], both, 'sam')).toBeNull();
 });
 
+test('#5332 nit 16: the turn on stage in its intro is still an invite to answer, on the sheet and the banner', () => {
+	const stage: Now = {
+		turnId: 'on',
+		singer: { singerId: 'priya' },
+		partner: null,
+		duet: { state: 'invited', to: 'sam', expiresAt: new Date(T + 60_000).toISOString() },
+		songId: 'islands',
+		state: 'intro',
+		startedAt: null,
+		positionSec: 0,
+		positionAt: new Date(T).toISOString(),
+		durationSec: 200,
+		keyShift: 0,
+		guideLevel: null,
+		lyricsUrl: null,
+		canKey: true
+	};
+	const none = new Map<string, Turn>();
+	// It has no place in the line, so the sheet shows no "when".
+	expect(inviteFor(none, 'on', 'sam', T, stage)).toEqual({
+		id: 'on',
+		singer: { singerId: 'priya' },
+		songId: 'islands',
+		duet: stage.duet!,
+		etaMin: null
+	});
+	// The banner reads the phone's clock: an invite with no end stands in.
+	const open = { ...stage, duet: { state: 'invited' as const, to: 'sam' } };
+	expect(firstInvite(['t4'], new Map([['t4', turn('t4', { duet: open.duet })]]), 'sam', open)?.id).toBe('on');
+	expect(inviteFor(none, 'on', 'jo', T, stage)).toBeNull();
+	expect(inviteFor(none, 'on', 'sam', T + 60_000, stage)).toBeNull();
+	// Started (core ends it then), or paused out of its intro: nothing to answer.
+	expect(inviteFor(none, 'on', 'sam', T, { ...stage, state: 'playing' })).toBeNull();
+	expect(firstInvite([], none, 'sam', { ...open, state: 'paused' })).toBeNull();
+	// Core's expiry during the intro: the stage went solo at its end, which is a run-out.
+	const solo = turnOrStage(none, 'on', { ...stage, duet: undefined });
+	expect(ranOutOf(solo, T + 60_000, T + 60_000)).toBe(true);
+	expect(turnOrStage(none, 'on', null)).toBeUndefined();
+});
+
 test('an invite that went away in its last 2 s ran out only if its turn went solo; a join or a removal did not', () => {
 	const end = T + 120_000;
 	const joined = turn('t1', { partner: { singerId: 'sam' }, duet: { state: 'joined', to: 'sam' } });
@@ -118,6 +160,37 @@ test('your duet joined: an accepted invite says they are in; a claimed open call
 	expect(duetChangeOf({ duet: { state: 'joined' } }, joined)).toBeNull();
 	expect(duetChangeOf(undefined, joined)).toBeNull();
 	expect(duetChangeOf({ duet: { state: 'invited', to: 'priya' } }, { duet: null, partner: null })).toBeNull();
+});
+
+test('#5332 nit 16: a yes in your intro tells you they are in, as one to a waiting turn does', () => {
+	const stage = (over: Partial<Now>): Now => ({
+		turnId: 'on',
+		singer: { singerId: 'sam' },
+		partner: null,
+		duet: { state: 'invited', to: 'priya' },
+		songId: 'islands',
+		state: 'intro',
+		startedAt: null,
+		positionSec: 0,
+		positionAt: new Date(T).toISOString(),
+		durationSec: 200,
+		keyShift: 0,
+		guideLevel: null,
+		lyricsUrl: null,
+		canKey: true,
+		...over
+	});
+	const waiting = turn('t1', { singer: { singerId: 'sam' }, mine: true });
+	// Your turn going on stage keeps its id, so the invite seen while it waited is the one the intro answers.
+	const before = watchedDuets([], stage({}), 'sam');
+	expect(before.map((x) => x.id)).toEqual(['on']);
+	const after = watchedDuets([waiting], stage({ duet: { state: 'joined' }, partner: { singerId: 'priya' } }), 'sam');
+	expect(after.map((x) => x.id)).toEqual(['t1', 'on']);
+	expect(duetChangeOf(before[0], after[1])).toEqual({ kind: 'in', partnerId: 'priya' });
+	// Someone else's turn on stage, or nobody signed in: only your waiting turns.
+	expect(watchedDuets([waiting], stage({ singer: { singerId: 'jo' } }), 'sam').map((x) => x.id)).toEqual(['t1']);
+	expect(watchedDuets([waiting], stage({}), undefined).map((x) => x.id)).toEqual(['t1']);
+	expect(t.toast.duet.yesNow('Priya')).toBe("You're up with Priya.");
 });
 
 test('G-28-AT-06, AT-07: the toasts and the invite read as the spec writes them', () => {

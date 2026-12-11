@@ -15,15 +15,33 @@ export function whoOf(people: Iterable<Person>, meId: string | undefined, now: P
 export const askOf = (pick: Exclude<DuetPick, null>): DuetAsk =>
 	pick === 'open' ? { kind: 'open' } : { kind: 'invite', to: pick };
 
-/** The invite `turnId` names, while it is still yours to answer: invited, to you, not run out. */
+/** A turn as its invite's answer reads it: a waiting one, or the one on stage (`party.now`). */
+export type InviteTurn = Pick<Turn, 'id' | 'singer' | 'songId' | 'duet' | 'etaMin'>;
+
+/** The turn `turnId` names: in the line, else on stage, which has no wait (#5332 nit 16). */
+export function turnOrStage(
+	turns: ReadonlyMap<string, Turn>,
+	turnId: string | null | undefined,
+	now: Now | null | undefined
+): InviteTurn | undefined {
+	const turn = turnId ? turns.get(turnId) : undefined;
+	if (turn || !turnId || now?.turnId !== turnId) return turn;
+	return { id: now.turnId, singer: now.singer, songId: now.songId, duet: now.duet ?? null, etaMin: null };
+}
+
+/** The invite `turnId` names, while it is still yours to answer: invited, to you, not run out. The turn on stage's
+ *  invite lives through its intro, until its singer's Start (#5332 nit 16), and is answered there as well. */
 export function inviteFor(
 	turns: ReadonlyMap<string, Turn>,
 	turnId: string | null | undefined,
 	meId: string | undefined,
-	nowMs: number
-): Turn | null {
-	const turn = turnId ? turns.get(turnId) : undefined;
+	nowMs: number,
+	now?: Now | null
+): InviteTurn | null {
+	const turn = turnOrStage(turns, turnId, now);
 	if (!turn || !meId || turn.duet?.state !== 'invited' || turn.duet.to !== meId) return null;
+	// Core takes an answer on stage only in the intro (`duet-op.ts`).
+	if (!turns.has(turn.id) && now?.state !== 'intro') return null;
 	const until = turn.duet.expiresAt ? Date.parse(turn.duet.expiresAt) : NaN;
 	return Number.isFinite(until) && until <= nowMs ? null : turn;
 }
@@ -45,16 +63,42 @@ export function acceptRefusal(code: string, ranOut: () => void): null | undefine
 	return null;
 }
 
-/** The newest invite waiting on you (the drawer's banner, G-20), first in the line's order. */
-export function firstInvite(order: readonly string[], turns: ReadonlyMap<string, Turn>, meId: string | undefined) {
-	for (const id of order) {
-		const turn = inviteFor(turns, id, meId, Date.now());
+/** The newest invite waiting on you (the drawer's banner, G-20): the turn on stage's in its intro, then the line's. */
+export function firstInvite(
+	order: readonly string[],
+	turns: ReadonlyMap<string, Turn>,
+	meId: string | undefined,
+	now?: Now | null
+) {
+	for (const id of [...(now ? [now.turnId] : []), ...order]) {
+		const turn = inviteFor(turns, id, meId, Date.now(), now);
 		if (turn) return turn;
 	}
 	return null;
 }
 
 export type DuetChange = { kind: 'in' | 'claimed'; partnerId: string } | null;
+
+type Watched = Pick<Turn, 'id' | 'songId' | 'duet' | 'partner'>;
+
+/** The turns whose duet the asker's phone watches: your waiting ones, then yours on stage, whose intro may still bring
+ *  a yes (#5332 nit 16). Copied, so a later change to the store's turn is a change seen. */
+export function watchedDuets(
+	mine: readonly Watched[],
+	now: Now | null | undefined,
+	meId: string | undefined
+): Watched[] {
+	const onStage: Watched[] =
+		now && meId && now.singer.singerId === meId && !mine.some((x) => x.id === now.turnId)
+			? [{ id: now.turnId, songId: now.songId, duet: now.duet ?? null, partner: now.partner }]
+			: [];
+	return [...mine, ...onStage].map((x) => ({
+		id: x.id,
+		songId: x.songId,
+		duet: x.duet ? { ...x.duet } : null,
+		partner: x.partner ? { singerId: x.partner.singerId } : null
+	}));
+}
 
 /** Your own turn's duet moved on: an invite was accepted, or someone claimed your open call. A decline comes as the
  *  server's `notice.duetDeclined`, not here. */

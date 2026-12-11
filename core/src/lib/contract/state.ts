@@ -95,6 +95,9 @@ export interface Now {
 	turnId: string;
 	singer: PersonRef;
 	partner: PersonRef | null;
+	/** The turn's duet, as `Turn.duet`; absent for a solo. An invite lives on through the intro, until the song starts
+	 *  (#5332 nit 16), so its invitee answers it here. */
+	duet?: Turn['duet'];
 	songId: string;
 	state: 'intro' | 'playing' | 'paused' | 'instrumental' | 'failed';
 	startedAt: string | null;

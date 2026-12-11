@@ -191,6 +191,21 @@ test('#5318: a part limited while typing keeps its last answer even when the key
 	run.stop();
 });
 
+test('#5336 review: the retry asks again only the part that was limited; the other keeps its answer', async () => {
+	const s = server();
+	const run = new SearchRun({ get: s.get, isOnline: () => true, rateRetryMs: 20 });
+	const limited = { ok: false, code: 'rate_limited', retryable: true } as const;
+	const first = run.set('bohe');
+	s.answer('q=bohe&part=library', limited);
+	s.answer('q=bohe&part=online', { ok: true, data: { part: 'online', q: 'bohe', online: [], clipped: false } });
+	await first;
+	const asked = s.calls.length;
+	await Bun.sleep(40);
+	expect(s.calls.slice(asked).map((c) => c.path)).toEqual(['/api/songs/search?q=bohe&part=library']);
+	expect(run.online.status === 'ok' && run.online.data.q).toBe('bohe');
+	run.stop();
+});
+
 test('#5332: offline with fewer than 3 characters has no online group, as online', async () => {
 	const s = server();
 	let online = false;
@@ -328,5 +343,15 @@ test("#5321: an online hit that is already a ready or failed library song goes i
 	expect(g.ready.map((s) => s.id)).toEqual(['a', 'r']);
 	expect(g.cant.map((s) => s.id)).toEqual(['x']);
 	expect(g.online.map((s) => s.id)).toEqual(['o']);
+	expect(g.found).toBe(2);
+});
+
+test('#5336 review: an online hit already in the library rows shown (a limited part kept from an earlier query) draws once', () => {
+	const g = groupsOf({
+		library: { status: 'ok', data: { ready: [song('a')], cant: [{ ...song('x'), state: 'cant' }], total: 2 } },
+		online: { status: 'ok', data: { online: [song('a'), { ...song('x'), state: 'cant' }, song('r')] } }
+	} as never);
+	expect(g.ready.map((s) => s.id)).toEqual(['a', 'r']);
+	expect(g.cant.map((s) => s.id)).toEqual(['x']);
 	expect(g.found).toBe(2);
 });

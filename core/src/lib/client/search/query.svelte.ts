@@ -79,10 +79,17 @@ export class SearchRun {
 	}
 
 	/** Run `raw` (already debounced by the field). Resolves when both parts have answered. */
-	async set(raw: string): Promise<void> {
+	set(raw: string): Promise<void> {
+		return this.#run(raw, { library: true, online: true });
+	}
+
+	/** `set`, asking only the parts `ask` names: a rate limit's retry asks again only the part that was limited, and
+	 *  the other keeps its answer for the same query. */
+	async #run(raw: string, ask: Record<'library' | 'online', boolean>): Promise<void> {
 		const q = cleanQ(raw);
 		this.q = q;
-		clearTimeout(this.#logTimer);
+		// The library answer's settle timer stays when only the online part is asked again.
+		if (ask.library) clearTimeout(this.#logTimer);
 		clearTimeout(this.#retryTimer);
 		this.#ctl?.abort();
 		const ctl = new AbortController();
@@ -106,29 +113,34 @@ export class SearchRun {
 		}
 		// G-06 §7 (#4997, #5318): a `rate_limited` part keeps the last results that part had, even when the key before
 		// was aborted unanswered, and the query asks again once the limit allows, while it is still the one shown.
-		let limited = false;
-		const isLimited = (r: ApiResult<unknown>) => !r.ok && r.code === 'rate_limited' && (limited = true);
-		this.library = { status: 'loading' };
-		this.online = asksOnline ? { status: 'loading' } : { status: 'idle' };
-		const lib = this.#part<SearchLibraryResult>(`/api/songs/search?q=${enc}&part=library`, ctl.signal).then((r) => {
-			if (!live()) return;
-			if (isLimited(r) && this.#last.library) return void (this.library = this.#last.library);
-			if (r.ok) this.#cache.set(q, r.data);
-			this.library = r.ok ? { status: 'ok', data: r.data } : { status: 'error', code: r.code };
-			if (r.ok) this.#last.library = this.library;
-			if (r.ok && r.data.total > 0) this.#logTimer = setTimeout(() => this.keep(), this.#logAfterMs);
-		});
-		const onl = asksOnline
-			? this.#part<SearchOnlineResult>(`/api/songs/search?q=${enc}&part=online`, ctl.signal).then((r) => {
+		const limited = { library: false, online: false };
+		const isLimited = (r: ApiResult<unknown>, part: 'library' | 'online') =>
+			!r.ok && r.code === 'rate_limited' && (limited[part] = true);
+		if (ask.library) this.library = { status: 'loading' };
+		if (ask.online) this.online = asksOnline ? { status: 'loading' } : { status: 'idle' };
+		const lib = !ask.library
+			? Promise.resolve()
+			: this.#part<SearchLibraryResult>(`/api/songs/search?q=${enc}&part=library`, ctl.signal).then((r) => {
 					if (!live()) return;
-					if (isLimited(r) && this.#last.online) return void (this.online = this.#last.online);
-					this.online = r.ok ? { status: 'ok', data: r.data } : { status: 'error', code: r.code };
-					if (r.ok) this.#last.online = this.online;
-				})
-			: Promise.resolve();
+					if (isLimited(r, 'library') && this.#last.library) return void (this.library = this.#last.library);
+					if (r.ok) this.#cache.set(q, r.data);
+					this.library = r.ok ? { status: 'ok', data: r.data } : { status: 'error', code: r.code };
+					if (r.ok) this.#last.library = this.library;
+					if (r.ok && r.data.total > 0) this.#logTimer = setTimeout(() => this.keep(), this.#logAfterMs);
+				});
+		const onl =
+			asksOnline && ask.online
+				? this.#part<SearchOnlineResult>(`/api/songs/search?q=${enc}&part=online`, ctl.signal).then((r) => {
+						if (!live()) return;
+						if (isLimited(r, 'online') && this.#last.online) return void (this.online = this.#last.online);
+						this.online = r.ok ? { status: 'ok', data: r.data } : { status: 'error', code: r.code };
+						if (r.ok) this.#last.online = this.online;
+					})
+				: Promise.resolve();
 		await Promise.all([lib, onl]);
 		// The server's Retry-After is 1 s; a newer key (or stop) ends the wait, and the next ask may be limited again.
-		if (limited && live()) this.#retryTimer = setTimeout(() => live() && void this.set(q), this.#rateRetryMs);
+		if ((limited.library || limited.online) && live())
+			this.#retryTimer = setTimeout(() => live() && void this.#run(q, limited), this.#rateRetryMs);
 	}
 
 	/** The connection came back: run the same query again for its online part (and a fresh library one). */
@@ -199,7 +211,9 @@ export function groupsOf(s: Parts, state: StateOf = (x) => x.state, keep: (x: So
 		else (state(x) === 'prep' ? prep : ready).push(x);
 	}
 	const libReady = ready.length;
-	for (const x of s.online.status === 'ok' ? s.online.data.online.filter(keep) : []) {
+	// A rate-limited library part shows an earlier query's rows (`#last`), which the online part did not leave out.
+	const inLib = new Set([...lib.ready, ...lib.cant].map((x) => x.id));
+	for (const x of s.online.status === 'ok' ? s.online.data.online.filter((x) => keep(x) && !inLib.has(x.id)) : []) {
 		const now = state(x);
 		(now === 'ready' ? ready : now === 'cant' ? cant : online).push(x);
 	}

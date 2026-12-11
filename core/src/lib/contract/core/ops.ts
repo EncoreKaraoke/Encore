@@ -130,14 +130,15 @@ export function applyOp(entries: QueueEntry[], op: QueueOp): QueueEntry[] {
 			);
 			break;
 		case 'status':
-			// A turn that starts with an ask nobody took plays solo: only a joined duet goes on stage as one (D-07).
-			next = entries.map((e) =>
-				e.id === op.id
-					? op.status === 'playing' && e.duet && e.duet.state !== 'joined'
-						? { ...e, status: op.status, duet: null, partnerId: null }
-						: { ...e, status: op.status }
-					: e
-			);
+			// A turn that starts with an open call nobody took plays solo (D-07). An invite goes on stage with it and lives
+			// through the intro, until the song really starts (player.ts `endInvite`, #5332 nit 16). A turn that ends
+			// keeps only a joined duet.
+			next = entries.map((e) => {
+				if (e.id !== op.id) return e;
+				const ask = e.duet && e.duet.state !== 'joined';
+				const drop = ask && (op.status === 'playing' ? e.duet?.state === 'open' : !isWaiting(op));
+				return drop ? { ...e, status: op.status, duet: null, partnerId: null } : { ...e, status: op.status };
+			});
 			break;
 		case 'duet.invite':
 			next = entries.map((e) =>
@@ -152,8 +153,11 @@ export function applyOp(entries: QueueEntry[], op: QueueOp): QueueEntry[] {
 			);
 			break;
 		case 'duet.accept':
+			// A waiting turn's ask, or the invite of the turn on stage before its song starts (#5332 nit 16).
 			next = entries.map((e) =>
-				e.id === op.id && isWaiting(e) && e.duet ? { ...e, duet: { state: 'joined' as const }, partnerId: op.by } : e
+				e.id === op.id && e.duet && (isWaiting(e) || (e.status === 'playing' && e.duet.state === 'invited'))
+					? { ...e, duet: { state: 'joined' as const }, partnerId: op.by }
+					: e
 			);
 			break;
 		case 'duet.decline':

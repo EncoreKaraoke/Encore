@@ -67,7 +67,8 @@ export function sweepDuets(deps: HubDeps): void {
 }
 
 /** The one D-07 sentence to the inviter ("{name} said not this time"): no reason, whatever ended the invite, a turn
- *  that starts with it unanswered included (DL-BLD-61; `player.ts beginSinging` calls it there). */
+ *  whose song starts with it unanswered included (DL-BLD-61; `player.ts endInvite` calls it there). The 2 minutes run
+ *  on for the turn on stage in its intro (#5332 nit 16): `arm` reads every invited entry, whatever its status. */
 export function tellInviter(deps: HubDeps, entry: QueueEntry, now: number): void {
 	if (entry.duet?.state !== 'invited' || !entry.duet.to) return;
 	deps.noticeTo?.(entry.singerId, {

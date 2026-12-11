@@ -304,7 +304,7 @@ export class OpQueue {
 		const res = await this.#http(q);
 		if (res.ok) return true;
 		rollback();
-		this.#sink.fail(this.#copy(res.code));
+		this.#sink.fail(this.#copy(res.code, 'http'));
 		return false;
 	}
 
@@ -566,10 +566,11 @@ export class OpQueue {
 	}
 
 	/** A code in its own words (AR-27); `locked` is C-24's sentence, naming the host. */
-	#copy(code: ErrorCode | 'network'): string {
+	#copy(code: ErrorCode | 'network', via: 'socket' | 'http' = 'socket'): string {
 		if (code === 'locked') return en.host.locked.body(this.#hostName());
-		// #5332: the socket's per-singer bucket refills in about 100 ms, so "wait a minute" overstates it.
-		if (code === 'rate_limited') return en.errors.tooManyTaps;
+		// #5332: the socket's per-singer bucket refills in about 100 ms, so "wait a minute" overstates it. An HTTP route's
+		// window may be longer, so a playlist write keeps the code's own words.
+		if (code === 'rate_limited' && via === 'socket') return en.errors.tooManyTaps;
 		const words = (en.errors as Record<string, unknown>)[code];
 		// The toast has no Try again button, so its words promise none (#5332).
 		return typeof words === 'string' ? words : en.state.couldntSaveShort;

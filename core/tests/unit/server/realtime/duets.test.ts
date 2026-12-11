@@ -1,6 +1,6 @@
 // ENC-API-031 (D-07, OPEN-Q7, DL-OWN-11): duets and partners on the D-01 `cmd` path. Every DuetOp gets an accept and a
 // reject, the auth table one reject per row, and the two expiries (2 min, R12; On deck) a turn that plays solo.
-import { test, expect } from 'bun:test';
+import { test, expect, jest } from 'bun:test';
 import { eq } from 'drizzle-orm';
 import { emitNowPlaying, handlePlayerCommand, handleTelemetry, reconcileOnReady } from '$lib/server/realtime/player';
 import { handleQueueCommand, validateCommand, type HubDeps } from '$lib/server/realtime/hub';
@@ -341,7 +341,7 @@ test('an invite On deck from the start still ends at its 2 minutes, with the one
 	]);
 });
 
-test('a turn that starts at once (an idle room) ends its unanswered invite, and the inviter alone is told', () => {
+test('a turn that starts at once with no intro (no phone shows Start) ends its unanswered invite; the inviter is told', () => {
 	const { state, theo, told, notices } = room();
 	state.hydrate([], null);
 	expect(run({ op: 'line.add', turnId: 'solo', songId: 'm1', partner: { kind: 'invite', to: 'ana' } }, theo)).toEqual(
@@ -355,6 +355,79 @@ test('a turn that starts at once (an idle room) ends its unanswered invite, and 
 	]);
 	expect(notices).toEqual([]);
 });
+
+/** #5332 nit 16: an idle room whose singer's phone shows Start, and Theo's invite to Ana on the song in its intro. */
+function introRoom() {
+	const r = room();
+	const theo: HubDeps = { ...r.theo, showsStart: (ids) => ids.includes('theo') };
+	const ana: HubDeps = { ...theo, actorSingerId: 'ana' };
+	r.state.hydrate([], null);
+	run({ op: 'line.add', turnId: 'solo', songId: 'm1', partner: { kind: 'invite', to: 'ana' } }, theo);
+	reconcileOnReady(theo);
+	return { ...r, theo, ana };
+}
+
+/** Run `body` on a fake clock: the intro's countdown never fires on its own. */
+function inFakeTime(body: () => void): void {
+	jest.useFakeTimers();
+	try {
+		body();
+	} finally {
+		jest.useRealTimers();
+	}
+}
+
+test('#5332 nit 16: an invite lives through the intro and ends at the singer’s Start, the inviter told then', () =>
+	inFakeTime(() => {
+		const { state, theo, told, notices } = introRoom();
+		expect(state.playback).toMatchObject({ currentEntryId: 'solo', isPlaying: false });
+		expect(byId(state, 'solo')).toMatchObject({ status: 'playing', duet: { state: 'invited', to: 'ana' } });
+		// The invitee still sees it: the stage carries the turn's duet.
+		const now = buildRoomSnapshot(syncOf(state), state.playback, factsOf('ana')).now;
+		expect(now).toMatchObject({ state: 'intro', duet: { state: 'invited', to: 'ana' }, partner: null });
+		expect(told).toEqual([]);
+		handlePlayerCommand({ cmd: 'play' }, theo);
+		expect(state.playback.isPlaying).toBe(true);
+		expect(byId(state, 'solo')).toMatchObject({ duet: null, partnerId: null });
+		expect(told).toEqual([
+			{ to: 'theo', notice: expect.objectContaining({ key: 'notice.duetDeclined', by: { singerId: 'ana' } }) }
+		]);
+		expect(notices).toEqual([]);
+	}));
+
+test('#5332 nit 16: a yes in the intro makes it a joined duet before the song starts; nobody hears a decline', () =>
+	inFakeTime(() => {
+		const { state, theo, ana, told } = introRoom();
+		expect(run({ op: 'duet.accept', turnId: 'solo' }, ana)).toEqual(OK);
+		expect(byId(state, 'solo')).toMatchObject({ status: 'playing', duet: { state: 'joined' }, partnerId: 'ana' });
+		expect(buildRoomSnapshot(syncOf(state), state.playback, factsOf('ana')).now?.partner).toEqual({ singerId: 'ana' });
+		handlePlayerCommand({ cmd: 'play' }, theo);
+		expect(byId(state, 'solo')).toMatchObject({ duet: { state: 'joined' }, partnerId: 'ana' });
+		expect(told).toEqual([]);
+	}));
+
+test('#5332 nit 16: a no in the intro tells the inviter, as a decline in the line does', () =>
+	inFakeTime(() => {
+		const { state, ana, told } = introRoom();
+		expect(run({ op: 'duet.decline', turnId: 'solo' }, ana)).toEqual(OK);
+		expect(byId(state, 'solo')).toMatchObject({ status: 'playing', duet: null });
+		expect(told.map((t) => [t.to, t.notice.key])).toEqual([['theo', 'notice.duetDeclined']]);
+	}));
+
+test('#5332 nit 16: the 2 minutes still end the invite on the song in its intro', () =>
+	inFakeTime(() => {
+		const { state, clock, ana, told, timers } = introRoom();
+		clock.t = T0 + DUET_INVITE_MS - 1;
+		emitNowPlaying(ana);
+		expect(byId(state, 'solo').duet?.state).toBe('invited');
+		expect(told).toEqual([]);
+		clock.t = T0 + DUET_INVITE_MS + 1;
+		timers.at(-1)!.run();
+		expect(state.playback).toMatchObject({ currentEntryId: 'solo', isPlaying: false });
+		expect(byId(state, 'solo')).toMatchObject({ status: 'playing', duet: null, partnerId: null });
+		expect(told.map((t) => [t.to, t.notice.key])).toEqual([['theo', 'notice.duetDeclined']]);
+		expect(run({ op: 'duet.accept', turnId: 'solo' }, ana)).toEqual(STALE);
+	}));
 
 test('an open call nobody took plays solo at its start with no notice: there is no one to name', () => {
 	const { state, theo, told } = room();

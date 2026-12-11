@@ -9,7 +9,7 @@ import { party } from '$lib/party/store.svelte';
 import { toast } from '$lib/components/enc/toast/toast';
 import { ops } from '$lib/client/shell/session';
 import { openDuetSheet } from '$lib/client/shell/history.svelte';
-import { duetChangeOf } from './duet';
+import { duetChangeOf, watchedDuets } from './duet';
 
 const nameOf = (id: string) => party.people.get(id)?.firstName ?? t.state.someone;
 const titleOf = (songId: string) => party.songs.get(songId)?.title ?? '';
@@ -19,16 +19,13 @@ export function useDuetToasts(): void {
 	// Plain bookkeeping, never rendered: the last duet seen per turn.
 	let seen: Record<string, Pick<Turn, 'duet'>> = {};
 	$effect(() => {
-		// Read here, tracked: the store patches a turn in place, so its duet changing re-runs this.
-		const mine = party.myTurns
-			.map((id) => party.turns.get(id))
-			.filter((x): x is Turn => !!x)
-			.map((x) => ({
-				id: x.id,
-				songId: x.songId,
-				duet: x.duet ? { ...x.duet } : null,
-				partner: x.partner ? { singerId: x.partner.singerId } : null
-			}));
+		// Read here, tracked: the store patches a turn in place, so its duet changing re-runs this. The turn on stage too:
+		// a yes in its intro is told like any other (#5332 nit 16).
+		const mine = watchedDuets(
+			party.myTurns.map((id) => party.turns.get(id)).filter((x): x is Turn => !!x),
+			party.now,
+			party.me?.singerId
+		);
 		untrack(() => {
 			for (const turn of mine) {
 				const change = duetChangeOf(seen[turn.id], turn);

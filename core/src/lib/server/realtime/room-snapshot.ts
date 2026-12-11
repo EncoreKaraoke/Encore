@@ -309,6 +309,8 @@ function nowOf(
 		turnId: entry.id,
 		singer: { singerId: entry.singerId },
 		partner: partnerOf(entry),
+		// #5332 nit 16: an invite lives on into the intro, so its invitee can still answer it; as a turn's duet.
+		...(entry.duet && { duet: { ...entry.duet } }),
 		songId: entry.mediaId,
 		// D-37: a song waiting for its singer's Start is in its intro.
 		state: playback.introUntil ? 'intro' : playback.isPlaying ? 'playing' : 'paused',
