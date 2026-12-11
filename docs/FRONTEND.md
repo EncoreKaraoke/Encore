@@ -3271,8 +3271,9 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
   shows at once and rolls back on a refusal (AR-22).
 - **I'm ready** sends `turn.ready` (toast "Ready"), then the tag "Ready. Waiting for Priya" (the
   lead on stage, or the TV) and I'm not ready after all. Under it: Wait a turn (G-22's rule) and Leave the
-  line (`line.step-out`, Undo steps back in). The footer is sticky inside the card, so I'm ready stays in view at
-  320 × 130 %.
+  line (`line.step-out`, Undo steps back in). The footer is sticky inside the card. On a screen under 16em wide (320 × 130 %)
+  only I'm ready is pinned and the links follow it, so the song's title isn't covered; under 13em (200 %) nothing is
+  (#5402, ruling A). The key stepper wraps its value above − and + once the row can't fit (#5419).
 - **An open duet nobody claimed:** a warn plate, Sing it solo (`duet.leave`) and Wait a turn. A song still being
   made: a plate with Sing another (Swap); Wait a turn is the actions' own link under it (#4656).
 - **The joined partner** (D-07, #5132): the key is the lead's, so the partner's card has no Key and no Wait a turn;
