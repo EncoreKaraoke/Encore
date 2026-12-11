@@ -23,7 +23,9 @@ const SHARED = at('tests/parity/design/prototypes/app/shared');
 const NIGHT = ['doors', 'arrive', 'theo', 'jo', 'duet', 'late', 'finale'] as const;
 const APP_KEY = Symbol.for('encore.app');
 const KEY = 'correct-horse-battery-staple-fixture-log';
-const NOW = Date.parse('2026-12-05T21:30:00Z');
+// Whole days after the prototype's clock (a local time): the door counts days on that clock and the real route on
+// this one, so any other gap moves a midnight between them in some zone (A-23-AT-02 failed at UTC+3 to +5).
+const NOW = PROTO_NOW + 3 * 86_400_000;
 
 interface ProtoAttempt {
 	stages: unknown;

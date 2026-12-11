@@ -482,6 +482,9 @@ async function focusWalk(page: Page): Promise<Failure[]> {
 		const stop = await page.evaluate(() => {
 			const el = document.activeElement as HTMLElement | null;
 			if (!el || el === document.body || el.dataset.encQ === undefined) return null;
+			// A ring that fades in is read where it ends: in the Tab's own frame its transition hasn't started and the
+			// rest look still shows (SlotPicker's outline-color from transparent, #5447).
+			for (const a of el.getAnimations()) if (a instanceof CSSTransition) a.finish();
 			const s = getComputedStyle(el);
 			// A ring is a change on focus: a visible outline that wasn't there at rest, or a new shadow, border or fill.
 			// A transparent outline (Tailwind's outline-hidden) is no outline.
@@ -502,6 +505,7 @@ async function focusWalk(page: Page): Promise<Failure[]> {
 				el instanceof HTMLInputElement
 					? el.closest('[role="group"]')?.querySelector('[data-slot="input-otp-slot"][data-active="true"]')
 					: null;
+			for (const a of slot?.getAnimations() ?? []) if (a instanceof CSSTransition) a.finish();
 			const standIn = !!slot && drawn(getComputedStyle(slot));
 			const r = el.getBoundingClientRect();
 			// Content coordinates: undo every scroll the focus move caused, so a rail scrolling sideways keeps order.

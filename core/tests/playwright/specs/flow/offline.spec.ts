@@ -47,9 +47,10 @@ test('QA-13, S-01: one offline phrase on every tab; a control offline is disable
 		await goOffline(page);
 		// Lean (#3548): the banner is the word alone, the same in the line or not.
 		await expect(page.locator(`${BANNER} p`), path).toHaveText(en.nowbar.reconnecting, { timeout: 6_000 });
-		// Whatever else the page says about the connection ends on the same words.
+		// Whatever else the page says about the connection ends on the same words. The shell's hidden status line reads
+		// the banner's own word out (#5253), so it is the banner, not something else said.
 		const said = await page
-			.locator(`:is(p, [data-note]):not(${BANNER} *)`)
+			.locator(`:is(p, [data-note]):not(${BANNER} *):not([data-region="conn-status"])`)
 			.filter({ hasText: /reconnect|offline|connection|wait until/i })
 			.allInnerTexts();
 		for (const s of said)
