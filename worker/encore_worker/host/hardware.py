@@ -88,8 +88,8 @@ def binary_available(name: str) -> bool:
     return shutil.which(name) is not None
 
 
-def import_fails(*modules: str, timeout: float = 60.0) -> str | None:
-    """Why `modules` won't import in a fresh copy of this interpreter, or None when they do.
+def import_fails(*modules: str, then: str = "", timeout: float = 60.0) -> str | None:
+    """Why `modules` won't import, or `then` won't run after them, in a fresh copy of this interpreter.
 
     In a CHILD, because a native module built for another runtime can abort the process that loads it, and
     `module_available` only finds the files (#3581). A probe that only TIMES OUT says nothing about the
@@ -97,7 +97,7 @@ def import_fails(*modules: str, timeout: float = 60.0) -> str | None:
     """
     try:
         done = subprocess.run(
-            [sys.executable, "-c", f"import {', '.join(modules)}"],
+            [sys.executable, "-c", f"import {', '.join(modules)}\n{then}"],
             capture_output=True,
             text=True,
             # A traceback in another locale's bytes is still a reason, not a crash of the boot.
@@ -124,6 +124,18 @@ MLX_IMPORTS: dict[str, tuple[str, ...]] = {
     "stems:melband-mlx": ("mlx.core", "mlx_audio.sts.models.mel_roformer"),
 }
 
+#: What runs after those imports. An mlx-audio-io built with another nanobind than mlx imports fine and fails
+#: only when an array crosses the boundary (#5482), so `stems` reads a short silent WAV back.
+MLX_SMOKE: dict[str, str] = {
+    "stems": (
+        "import tempfile, wave\n"
+        "with tempfile.TemporaryDirectory() as d:\n"
+        "    with wave.open(d + '/probe.wav', 'wb') as w:\n"
+        "        w.setnchannels(1); w.setsampwidth(2); w.setframerate(8000); w.writeframes(bytes(160))\n"
+        "    mlx_audio_io.load(d + '/probe.wav')\n"
+    ),
+}
+
 
 def mlx_blocked(caps: frozenset[str], *, backend: str) -> dict[str, str]:
     """The mlx capabilities in `caps` whose engine won't start here, each with the reason (#3581).
@@ -139,7 +151,7 @@ def mlx_blocked(caps: frozenset[str], *, backend: str) -> dict[str, str]:
             continue
         if cap == "stems" and (backend != "mlx" or not module_available("demucs_mlx")):
             continue
-        why = import_fails(*modules)
+        why = import_fails(*modules, then=MLX_SMOKE.get(cap, ""))
         if why:
             off[cap] = why
     return off

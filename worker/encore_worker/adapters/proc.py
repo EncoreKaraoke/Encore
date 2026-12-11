@@ -83,8 +83,14 @@ class BrokenInstall(ToolFailed):
 
 
 #: What a tool that can't start says, matched case-insensitively. The first is mlx-audio-io's own, the next
-#: two macOS's loader; a traceback's last line names an import that failed.
-BROKEN_INSTALL_MARKERS = ("against the mlx you actually run", "library not loaded:", "symbol not found")
+#: two macOS's loader, the last nanobind's when two extensions disagree on its ABI (#5482); a traceback's
+#: last line names an import that failed.
+BROKEN_INSTALL_MARKERS = (
+    "against the mlx you actually run",
+    "library not loaded:",
+    "symbol not found",
+    "unable to convert function return value to a python type",
+)
 _IMPORT_FAILED = re.compile(r"^(?:ImportError|ModuleNotFoundError):", re.MULTILINE)
 
 

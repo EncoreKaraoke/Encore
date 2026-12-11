@@ -187,7 +187,7 @@ def test_the_capability_is_advertised_with_the_runtime_and_dropped_when_it_will_
     assert "stems:melband-mlx" in caps
     tried: list[tuple[str, ...]] = []
 
-    def fails(*modules: str, timeout: float = 60.0) -> str | None:
+    def fails(*modules: str, then: str = "", timeout: float = 60.0) -> str | None:
         tried.append(modules)
         return "ImportError: built for another mlx"
 
