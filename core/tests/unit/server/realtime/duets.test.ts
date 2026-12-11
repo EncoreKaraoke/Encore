@@ -219,6 +219,17 @@ test('duet.ask: a no or a lapse ends it and tells the asker; the asker leaving e
 	expect(duetsOnLeave(state.entries, 'ana')).toMatchObject([{ entry: { id: 'theo2' }, notice: null }]);
 });
 
+test('duet.ask: the asker takes it back before an answer; the ask is gone and nobody is told', () => {
+	const { state, theo, as, told, notices } = room();
+	run({ op: 'duet.ask', turnId: 'theo2' }, as('ana'));
+	expect(run({ op: 'duet.leave', turnId: 'theo2' }, as('bo'))).toEqual(NOT_YOURS);
+	expect(run({ op: 'duet.leave', turnId: 'theo2' }, as('ana'))).toEqual(OK);
+	expect(byId(state, 'theo2').duet).toBeNull();
+	expect(run({ op: 'duet.accept', turnId: 'theo2' }, theo)).toEqual(STALE);
+	expect(told).toEqual([]);
+	expect(notices).toEqual([]);
+});
+
 test('duet.leave as “Sing it solo”: the singer on an invite; anyone else not_yours', () => {
 	const { state, theo, as } = room();
 	run({ op: 'duet.invite', turnId: 'theo2', to: 'ana' }, theo);

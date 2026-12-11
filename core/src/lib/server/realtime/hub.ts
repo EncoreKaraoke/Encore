@@ -622,7 +622,8 @@ function duetNotice(op: QueueOp, target: QueueEntry, deps: HubDeps): void {
 			turnId: target.id,
 			at
 		});
-	if (op.op === 'duet.leave' && target.singerId !== deps.actorSingerId)
+	// A taken-back ask was never a duet, so the room hears nothing.
+	if (op.op === 'duet.leave' && target.singerId !== deps.actorSingerId && !asked)
 		deps.notice?.({ key: 'notice.duetSolo', by: { singerId: target.singerId }, turnId: target.id, at });
 }
 

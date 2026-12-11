@@ -118,6 +118,8 @@ export function duetOpRefusal(op: DuetClientOp, deps: HubDeps): Refusal | null {
 		case 'duet.leave': {
 			const role = turnRole(target, actor);
 			if (role === 'partner') return null;
+			// The one who asked (#4515) may take the ask back before it's answered.
+			if (duet?.state === 'invited' && duet.asked && duet.to === actor) return null;
 			if (target.singerId !== actor) return notYours;
 			// DL-BLD-62: once a partner said yes, only they end it ("I drop out"); the singer's "Sing it solo" is gone.
 			// G-24's "Partner not ready" is the exception: the turn is on stage and that partner isn't here (#5162).
