@@ -1,0 +1,235 @@
+{
+  "scenario": "g24-sheet-rise",
+  "what": "A tap on the singer's mini-bar: the Singing sheet rises from the bottom (ui, out); none with reduced motion",
+  "capturedAt": "2026-12-11T21:23:23.690Z",
+  "stepMs": 16,
+  "scale": 1,
+  "declared": [
+    {
+      "kind": "CSSAnimation",
+      "name": "svelte-10n7nlc-rise",
+      "target": "main.rise",
+      "durationMs": 320,
+      "delayMs": 0,
+      "endTimeMs": 320,
+      "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+      "iterations": 1,
+      "fill": "none",
+      "properties": [
+        "transform"
+      ],
+      "vestibular": true,
+      "source": {
+        "duration": "svelte-10n7nlc-rise var(--enc-motion-duration-ui) var(--enc-motion-easing-out)",
+        "durationIsToken": true,
+        "literalTimings": [],
+        "colours": [],
+        "literalColours": []
+      }
+    }
+  ],
+  "tokens": {
+    "problems": [],
+    "waived": [],
+    "waiver": null,
+    "unchecked": [],
+    "summary": "tokens: durations and colours are var() tokens"
+  },
+  "motionEndMs": 320,
+  "seekFrames": 22,
+  "subject": {
+    "selector": "[data-turn-screen=\"singing\"]",
+    "missingMs": {
+      "seek": [
+        0
+      ],
+      "reduced": [
+        0
+      ]
+    }
+  },
+  "heldTimers": null,
+  "live": {
+    "runs": 3,
+    "animations": [
+      {
+        "kind": "CSSAnimation",
+        "name": "svelte-10n7nlc-rise",
+        "target": "main.rise",
+        "durationMs": 320,
+        "delayMs": 0,
+        "endTimeMs": 320,
+        "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "iterations": 1,
+        "fill": "none",
+        "properties": [
+          "transform"
+        ],
+        "vestibular": true,
+        "source": {
+          "duration": "svelte-10n7nlc-rise var(--enc-motion-duration-ui) var(--enc-motion-easing-out)",
+          "durationIsToken": true,
+          "literalTimings": [],
+          "colours": [],
+          "literalColours": []
+        }
+      }
+    ],
+    "others": [
+      {
+        "kind": "Animation",
+        "name": "element.animate",
+        "target": "p.line",
+        "durationMs": 320,
+        "delayMs": 0,
+        "endTimeMs": 320,
+        "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "iterations": 1,
+        "fill": "none",
+        "properties": [
+          "transform"
+        ],
+        "vestibular": true,
+        "source": {
+          "duration": null,
+          "durationIsToken": false,
+          "literalTimings": [],
+          "colours": [],
+          "literalColours": []
+        }
+      },
+      {
+        "kind": "Animation",
+        "name": "element.animate",
+        "target": "p.next",
+        "durationMs": 320,
+        "delayMs": 0,
+        "endTimeMs": 320,
+        "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "iterations": 1,
+        "fill": "none",
+        "properties": [
+          "opacity",
+          "transform"
+        ],
+        "vestibular": true,
+        "source": {
+          "duration": null,
+          "durationIsToken": false,
+          "literalTimings": [],
+          "colours": [],
+          "literalColours": []
+        }
+      },
+      {
+        "kind": "CSSTransition",
+        "name": "transform",
+        "target": "i",
+        "durationMs": 320,
+        "delayMs": 0,
+        "endTimeMs": 320,
+        "easing": "linear",
+        "iterations": 1,
+        "fill": "backwards",
+        "properties": [
+          "transform"
+        ],
+        "vestibular": true,
+        "source": {
+          "duration": "transform var(--enc-motion-duration-ui) linear",
+          "durationIsToken": true,
+          "literalTimings": [],
+          "colours": [],
+          "literalColours": []
+        }
+      },
+      {
+        "kind": "Animation",
+        "name": "element.animate",
+        "target": "span.wipe",
+        "durationMs": 3600,
+        "delayMs": 0,
+        "endTimeMs": 3600,
+        "easing": "linear",
+        "iterations": 1,
+        "fill": "both",
+        "properties": [
+          "transform"
+        ],
+        "vestibular": true,
+        "source": {
+          "duration": null,
+          "durationIsToken": false,
+          "literalTimings": [],
+          "colours": [],
+          "literalColours": []
+        }
+      },
+      {
+        "kind": "Animation",
+        "name": "element.animate",
+        "target": "span.lit",
+        "durationMs": 3600,
+        "delayMs": 0,
+        "endTimeMs": 3600,
+        "easing": "linear",
+        "iterations": 1,
+        "fill": "both",
+        "properties": [
+          "transform"
+        ],
+        "vestibular": true,
+        "source": {
+          "duration": null,
+          "durationIsToken": false,
+          "literalTimings": [],
+          "colours": [],
+          "literalColours": []
+        }
+      }
+    ],
+    "droppedFrames": {
+      "median": 0,
+      "min": 0,
+      "max": 0
+    },
+    "longAnimationFrames": {
+      "median": 0,
+      "min": 0,
+      "max": 0
+    },
+    "longAnimationFramesSupported": true,
+    "frameIntervalP50Ms": {
+      "median": 16.7,
+      "min": 16.7,
+      "max": 16.7
+    },
+    "frameIntervalP95Ms": {
+      "median": 16.7,
+      "min": 16.7,
+      "max": 16.8
+    },
+    "clsMax": 0
+  },
+  "reducedMotion": {
+    "animationsStarted": 0,
+    "animations": [],
+    "honoured": true,
+    "noVestibularMotion": true,
+    "others": [],
+    "burstFrames": 11
+  },
+  "timingsMs": {
+    "seekMs": 2513,
+    "encodeMs": 2407,
+    "liveMs": 5310,
+    "reducedMs": 1916,
+    "reducedEncodeMs": 487
+  },
+  "files": {
+    "clip.gif": 399923,
+    "clip-slow4x.gif": 399923,
+    "filmstrip.png": 807202,
+    "filmstrip-reduced.png": 276545
+  }
+}
