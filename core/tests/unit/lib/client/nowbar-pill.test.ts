@@ -182,7 +182,7 @@ describe('the right side and the edge', () => {
 		expect(pill({ ...base, me: singing }).action).toBeNull();
 		expect(pill({ ...base, now: null }).action).toBeNull();
 	});
-	test("You're next shows Get ready and the pink edge; Offline the warn edge", () => {
+	test("You're next shows Get ready and the pink edge; Offline the warn edge, and Get ready stays", () => {
 		expect(pill({ ...base, me: next })).toMatchObject({
 			line1: en.nowbar.youreNext,
 			action: 'ready',
@@ -190,12 +190,14 @@ describe('the right side and the edge', () => {
 			signLine1: true,
 			aria: en.nowbar.pillAriaNext(en.nowbar.afterSong('Theo'))
 		});
+		// #5348: it only opens /turn, which the phone has offline.
 		expect(pill({ ...base, me: next, connection: 'reconnecting' })).toMatchObject({
 			line1: en.nowbar.line1('Theo', 'Mr Brightside'),
-			action: null,
+			action: 'ready',
 			tone: 'offline',
 			signLine1: false
 		});
+		expect(pill({ ...base, me: next, tv: 'reconnecting' }).action).toBeNull();
 		// Nobody on: no song to follow, so line 1 says so and line 2 is You're next, not pink.
 		expect(pill({ ...base, me: next, now: null })).toMatchObject({
 			line1: en.nowbar.nobody,

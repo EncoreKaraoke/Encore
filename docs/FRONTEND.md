@@ -1920,9 +1920,8 @@ holds the heading, the lock note, the toggle and the notes. The pure parts are `
   - By pointer (C-ROW-05, ENC-WIDE-006): the swipe is touch only, so a mouse drag never swipes. Wide with a fine
     pointer and no touch, the grip waits at opacity 0 for hover or keyboard focus in its row (its 44 px box kept);
     ⋯ is always there. The keyboard hide rule (NowBar) applies only on a coarse pointer or the phone layout.
-  - Offline nothing reorders, and only your own removal is kept on the phone. The line says "Reconnecting…
-    Changes wait until you're back." under its heading only while the song card is compact (C-DRW-05,
-    `layout.cardCompact`): the full card says it itself, so the two never show together.
+  - Offline nothing reorders, and only your own removal is kept on the phone. The line itself says
+    nothing about it: S-01's banner is the only place that says the phone is offline (#5348).
 - **Up for grabs.** An empty Everyone view lists the room's Up for grabs songs (`room.upForGrabs`, up to three) in
   place of "No one in line yet.". A tap adds one as your turn through `AddSong`, so a guest can start the night from the phone.
 - **Everyone sings.** On your own song, ⋯ has Everyone sings, or Just me to undo it (`turn.for-room`). This is on

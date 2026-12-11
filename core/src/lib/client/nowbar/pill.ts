@@ -106,14 +106,15 @@ export function pill(p: PillInput): Pill {
 
 	const blocked = offline || tvDown;
 	const action =
-		blocked || pre || me.kind === 'singing'
+		pre || me.kind === 'singing'
 			? null
-			: // G-18 §5: Get ready is You're next's over a song; with nobody on, the pill has no action.
+			: // G-18 §5: Get ready is You're next's over a song; with nobody on, the pill has no action. It stays offline
+				// (#5348): it only opens /turn, which the phone has.
 				me.kind === 'next' && now && p.getReady !== false
-				? problem
+				? problem || tvDown
 					? null
 					: 'ready'
-				: now && now.state !== 'failed' && p.reactions !== false
+				: !blocked && now && now.state !== 'failed' && p.reactions !== false
 					? 'clap'
 					: null;
 	// The pill's name still says it when focused: the banner is read once, as it shows.

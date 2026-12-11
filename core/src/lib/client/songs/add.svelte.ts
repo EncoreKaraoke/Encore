@@ -7,6 +7,7 @@ import { SvelteSet } from 'svelte/reactivity';
 import { t } from '$lib/copy';
 import { durations } from '$lib/design/tokens';
 import { party } from '$lib/party/store.svelte';
+import { offlineNow } from '$lib/party/connection-banner.svelte';
 import type { SongView } from '$lib/party/types';
 import { ops } from '$lib/client/shell/session';
 import { openDrawer } from '$lib/client/shell/history.svelte';
@@ -25,8 +26,10 @@ export class AddSong {
 	);
 
 	add(song: Pick<SongView, 'id' | 'title' | 'state'>): void {
-		// One saved on this phone offline counts too, or a second tap books the song twice (#4173).
-		if (this.mine.has(song.id) || ops()?.adding(song.id)) return this.dup();
+		if (this.mine.has(song.id)) return this.dup();
+		// One saved on this phone offline counts too, or a second tap books the song twice (#4173). It isn't in the
+		// line yet, after a cold load too, so See the line would show nothing: offline it says where it is (#5348).
+		if (ops()?.adding(song.id)) return offlineNow(party.connection) ? toast.info(t.line.offlineMine) : this.dup();
 		// G-21: while a pick is being swapped, Add puts this song in its place.
 		if (swapping.at) return swapIn(song);
 		const turnId = uuid();

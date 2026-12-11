@@ -77,7 +77,8 @@ function harness(connection: 'online' | 'reconnecting' = 'online') {
 	const sink = {
 		undo: (message: string, token: UndoToken) => void undos.push({ message, token }),
 		fail: (m: string) => void toasts.push(`fail:${m}`),
-		saved: (m: string) => void toasts.push(`saved:${m}`)
+		saved: (m: string) => void toasts.push(`saved:${m}`),
+		offline: () => void toasts.push('offline')
 	};
 	let n = 0;
 	const q = new OpQueue({ client, store, sink, storage, newId: () => `op-${++n}` });
@@ -494,6 +495,8 @@ test('AR-23: offline, nothing but your own ops queues; a refused replay is dropp
 	expect(h.q.run({ op: 'line.remove', turnId: 't-theirs' })).toBeNull();
 	expect(h.q.run({ op: 'line.move', turnId: 't-mine', toIndex: 0 })).toBeNull();
 	expect(h.q.run({ op: 'play.pause' })).toBeNull();
+	// #5348: each refusal says why, as its dimmed control would.
+	expect(h.toasts).toEqual(['offline', 'offline', 'offline']);
 	const add = h.q.run({ op: 'line.add', turnId: 't-new', songId: 'm1' })!;
 	const gone = h.q.run({ op: 'line.remove', turnId: 't-mine' })!;
 	h.toasts.length = 0;

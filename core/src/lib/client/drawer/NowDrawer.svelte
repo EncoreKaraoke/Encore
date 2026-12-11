@@ -11,6 +11,7 @@
 	import type { PullUp } from '$lib/components/enc/sheet/useSheetDrag.svelte';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
+	import { offlineNow } from '$lib/party/connection-banner.svelte';
 	import ConnChip from '$lib/components/enc/disclosure/ConnChip.svelte';
 
 	interface Props {
@@ -87,7 +88,7 @@
 >
 	<h2 class="vh" tabindex="-1" bind:this={heading}>{t.drawer.nowPlayingVh}</h2>
 	<!-- S-01 R5-90 (#4983): the scrim covers the page's banner, so the drawer's head says Reconnecting… itself. -->
-	{#if party.connection === 'offline' || party.connection === 'reconnecting'}
+	{#if offlineNow(party.connection)}
 		<div class="conn" data-region="drawer-conn"><ConnChip offline /></div>
 	{/if}
 	<div class="body" bind:this={body}>

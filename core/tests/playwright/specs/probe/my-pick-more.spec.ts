@@ -276,8 +276,8 @@ test.describe('previewed', () => {
 		await expect(sam.locator(`${LINE} button.grip`)).toHaveCount(0, { timeout: 8_000 });
 		await rows(sam).nth(0).locator('button.more').click();
 		const menu = sam.locator('[role="menu"]');
-		// The card already says "Reconnecting…", so the menu doesn't say it again.
-		await expect(menu).not.toContainText(en.line.offlineNote);
+		// S-01's banner already says "Reconnecting…", so the menu doesn't say it again.
+		await expect(menu).not.toContainText('Reconnecting…');
 		for (const name of [en.line.menuMoveUp, en.line.menuMoveDown, en.line.menuSwap, en.line.menuLater])
 			await expect(menu.getByRole('menuitem', { name }), name).toBeDisabled();
 		// Your own removal and your playlist edits queue (R3), so these two stay on.

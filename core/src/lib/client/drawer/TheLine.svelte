@@ -6,13 +6,11 @@
 	import { layout } from '$lib/client/layout.svelte';
 	import { t } from '$lib/copy';
 	import Lock from '$lib/components/enc/icons/Lock.svelte';
-	import Wifi from '$lib/components/enc/icons/Wifi.svelte';
 
 	let {
 		mineCount,
 		lockedBy = null,
 		onlocked,
-		offline = false,
 		tvDown = false,
 		children
 	}: {
@@ -20,7 +18,6 @@
 		/** The host who locked the line: the note "{host}'s line", which opens C-24. */
 		lockedBy?: string | null;
 		onlocked?: () => void;
-		offline?: boolean;
 		tvDown?: boolean;
 		children: Snippet;
 	} = $props();
@@ -70,9 +67,8 @@
 			>
 		</div>
 	</div>
-	{#if offline}
-		<p class="note off" data-note="offline"><Wifi aria-hidden="true" />{t.line.offlineNote}</p>
-	{:else if tvDown}
+	<!-- Offline, no note: S-01's banner is the one place that says it (G-20 §5, #5348). -->
+	{#if tvDown}
 		<p class="note" data-note="tv">{t.line.tvDown}</p>
 	{/if}
 	{@render children()}
@@ -158,13 +154,5 @@
 		margin: 0;
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
-	}
-	.note :global(svg) {
-		flex: none;
-		width: var(--enc-size-icon-xs);
-		height: var(--enc-size-icon-xs);
-	}
-	.note.off :global(svg) {
-		color: var(--enc-color-status-warn-fg);
 	}
 </style>

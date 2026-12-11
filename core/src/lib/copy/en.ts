@@ -377,7 +377,6 @@ export const en = keepDots({
 		lockedAria: (host: string) => `${host}'s line, locked. Ask ${host}`,
 		// S-05, lean (#3548): the banner says the rest.
 		offlineMine: 'Saved on this phone',
-		offlineNote: "Reconnecting… Changes wait until you're back.",
 		tvDown: 'TV reconnecting',
 		empty: 'No one in line yet.',
 		// #1535's songs, in the Everyone view's empty state: a tap adds one as your turn.

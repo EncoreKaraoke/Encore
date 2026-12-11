@@ -14,7 +14,6 @@
 	import { ops } from '$lib/client/shell/session';
 	import { leaveDrawer } from '$lib/client/shell/history.svelte';
 	import { device } from '$lib/client/device.svelte';
-	import { layout } from '$lib/client/layout.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { nowViewOf, toFixOf } from '$lib/client/nowbar/from-party';
@@ -116,11 +115,6 @@
 			textSize: device.textSize
 		})
 	);
-	// The line says "Reconnecting…" only while this card is compact and so says nothing itself (G-20).
-	$effect(() => {
-		layout.cardCompact = compact;
-		return () => (layout.cardCompact = false);
-	});
 	async function expand() {
 		expanded = true;
 		await tick();
@@ -249,7 +243,8 @@
 			canSkip: mine ? (online ? 'yes' : 'offline') : cap('skip'),
 			lock,
 			// Lean: before the party the card's "Party not started" says why, so the row has no note of its own.
-			...(!online ? { disabledReason: t.line.offlineNote } : {}),
+			// S-01 §6 (#5348): the banner says "Reconnecting…"; the row says what a tap would.
+			...(!online ? { disabledReason: t.state.conn.tapToast } : {}),
 			onrestart: restart,
 			ontogglepause: togglePause,
 			onskip: skip,

@@ -20,6 +20,7 @@
 	import { page } from '$app/state';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
+	import { offlineNow } from '$lib/party/connection-banner.svelte';
 	import { api } from '$lib/party/api';
 	import type { Slot } from '$lib/contract';
 	import { NAME_MAX } from '$lib/contract/join';
@@ -93,7 +94,7 @@
 	// One opId from the first tap, reused on a retry, so a lost answer never makes two singers (D-20).
 	let opId: string | null = null;
 
-	const offline = $derived(party.connection === 'offline' || party.connection === 'reconnecting');
+	const offline = $derived(offlineNow(party.connection));
 	const colourView = $derived(page.state.join === 'colour');
 	// G-03: a phone the preview recognises (server-derived `you`, from its cookies only) is welcomed back, until it
 	// says it's someone else or its returning join can't be made as itself.

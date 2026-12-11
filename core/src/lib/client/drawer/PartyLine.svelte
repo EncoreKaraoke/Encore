@@ -374,13 +374,7 @@
 	const onlocked = () => openLocked('line');
 </script>
 
-<TheLine
-	mineCount={mineIds.length}
-	lockedBy={lockedBy}
-	onlocked={onlocked}
-	offline={!online && party.room !== null && layout.cardCompact}
-	tvDown={online && party.tv !== 'ok'}
->
+<TheLine mineCount={mineIds.length} lockedBy={lockedBy} onlocked={onlocked} tvDown={online && party.tv !== 'ok'}>
 	<Loading pending={party.room === null} label={t.state.loading.generic} shape="rows" count={4}>
 		{#if inviteView}
 			<button

@@ -8,7 +8,7 @@ import { PHASES, frameQuery, type FrameParams } from '$lib/gallery/enc/registry'
 import { en } from '$lib/copy/en';
 
 const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-const STATES = ['at-song', 'at-line', 'at-mine', 'empty', 'at-line-locked', 'at-line-offline', 'at-line-tv'];
+const STATES = ['at-song', 'at-line', 'at-mine', 'empty', 'at-line-locked', 'at-line-tv'];
 const SIZES = { phone: { width: 390, height: 844 }, wide: { width: 1280, height: 800 } } as const;
 
 test.describe.configure({ mode: 'default' });

@@ -1,5 +1,5 @@
 <!-- C1b in the A-03 gallery (DS-25): the drawer (the side panel on wide) opened at the song card, at The line, at
-  Mine, with an empty line, with the line's locked, offline and TV-down notes, and from a pull-up. The pill is C1's, so a stand-in handle drives the pull. `?c1b=<state>` opens one on load. -->
+  Mine, with an empty line, with the line's locked and TV-down notes, and from a pull-up. The pill is C1's, so a stand-in handle drives the pull. `?c1b=<state>` opens one on load. -->
 <script lang="ts" module>
 	import type { SectionMeta } from '$lib/gallery/enc/registry';
 
@@ -41,8 +41,8 @@
 	let open = $state(false);
 	let at = $state<'song' | 'line'>('song');
 	let rows = $state(ROWS);
-	// The line's head notes PartyLine passes: the host's lock, offline, the TV down (C-ROW-06).
-	type Note = { lockedBy?: string; offline?: boolean; tvDown?: boolean };
+	// The line's head notes PartyLine passes: the host's lock, the TV down (C-ROW-06). Offline has none (#5348).
+	type Note = { lockedBy?: string; tvDown?: boolean };
 	let note = $state<Note>({});
 
 	const states: Record<string, () => void> = {
@@ -51,7 +51,6 @@
 		'at-mine': () => show('line', 'mine', ROWS),
 		empty: () => show('line', 'everyone', []),
 		'at-line-locked': () => show('line', 'everyone', ROWS, { lockedBy: 'Alex' }),
-		'at-line-offline': () => show('line', 'everyone', ROWS, { offline: true }),
 		'at-line-tv': () => show('line', 'everyone', ROWS, { tvDown: true })
 	};
 	function show(to: 'song' | 'line', view: 'everyone' | 'mine', r: PlaceholderRow[], n: Note = {}): void {
@@ -109,7 +108,6 @@
 		mineCount={rows.filter((r) => r.mine).length}
 		lockedBy={note.lockedBy ?? null}
 		onlocked={() => {}}
-		offline={note.offline}
 		tvDown={note.tvDown}
 	>
 		{#if shown.length}

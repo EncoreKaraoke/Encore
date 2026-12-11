@@ -14,6 +14,7 @@
 	import { page } from '$app/state';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
+	import { offlineNow } from '$lib/party/connection-banner.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
 	import AlertIcon from '$lib/components/enc/icons/Alert.svelte';
@@ -51,7 +52,7 @@
 		void goto(`${resolve('/join')}/${encodeURIComponent(left)}`, { replaceState: true });
 	}
 
-	const offline = $derived(party.connection === 'offline' || party.connection === 'reconnecting');
+	const offline = $derived(offlineNow(party.connection));
 	const complete = $derived(value.length === CODE_LENGTH);
 
 	let field = $state<HTMLElement>();
