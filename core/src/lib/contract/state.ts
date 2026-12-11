@@ -125,6 +125,9 @@ export interface Now {
 	guideLevel: number | null;
 	beat?: BeatData;
 	lyricsUrl: string | null;
+	/** The first sung line's start on the song's clock, seconds; null (or absent, a fixture's) with no lyrics or none
+	 *  timed (DL-OWN-22, 04 TV-78). On the lead-in path the song plays from the intro's start and G-24 counts to this. */
+	firstLineSec?: number | null;
 	canKey: boolean;
 	/** The turn is a room song ("Everyone's up", D-12 `forRoom`). */
 	forRoom?: true;

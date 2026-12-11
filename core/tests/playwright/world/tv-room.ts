@@ -59,6 +59,8 @@ export async function openTvRoom(
 		isolated?: boolean;
 		/** The stage's song, for a test that runs past the default tone's 8 s (the song clock wraps at its end). */
 		wav?: Buffer;
+		/** A directory: the context records its video there (a motion PR's evidence). */
+		video?: string;
 	}
 ): Promise<TvRoom> {
 	if (o.state?.split(',').includes('T-07')) needsTvBranch('?state=T-07');
@@ -67,7 +69,8 @@ export async function openTvRoom(
 		baseURL,
 		viewport: TV_VIEWPORT,
 		deviceScaleFactor: TV_DPR,
-		reducedMotion: o.motion ?? 'reduce'
+		reducedMotion: o.motion ?? 'reduce',
+		...(o.video && { recordVideo: { dir: o.video, size: TV_VIEWPORT } })
 	});
 	await ctx.route('**/media/fixture/stage.wav', (r) => serveAudio(r, o.wav ?? STAGE_WAV));
 	if (o.isolated)

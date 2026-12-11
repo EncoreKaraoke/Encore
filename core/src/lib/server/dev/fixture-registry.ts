@@ -168,6 +168,8 @@ export const STATES = {
 	/** G-24: You're up with the key left at 0 and the guide set to Full on deck (#5232). */
 	'youre-up-guide': 'youre-up-guide',
 	'youre-up-duet': 'youre-up-duet',
+	/** G-24-AT-17 (DL-OWN-22): the song already plays its 8 s lead-in, 1 s in, so You're up counts to its first line. */
+	'youre-up-leadin': 'youre-up-leadin',
 	'partner-missing': 'partner-missing',
 	/** G-24: the phone's next turn on stage, a minute in (Singing). */
 	singing: 'singing',
@@ -281,6 +283,8 @@ export const STATES = {
 	'T-03/duet': 'T-03/duet',
 	'T-03/room': 'T-03/room',
 	'T-03/last': 'T-03/last',
+	/** T-03 test 11 (DL-OWN-22): the song's first line is 8 s in, so it plays from the intro's start; T-04 at 6 s. */
+	'T-03/lead-in': 'T-03/lead-in',
 	/** T-09 (#2119): the night just changed to that phase, between songs, so the TV shows its 8 s card (D-22). */
 	'T-09/warmup': 'T-09/warmup',
 	'T-09/peak': 'T-09/peak',

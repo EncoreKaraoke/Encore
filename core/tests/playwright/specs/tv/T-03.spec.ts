@@ -10,6 +10,9 @@ import { watchQuality } from '../../../parity/quality';
 import { caseName, tvBudget, tvQuality, TV_SCALES } from '../../world/tv';
 import { TV_SCREENS, tvRuns } from '../../world/tv-screens';
 import { openTvRoom } from '../../world/tv-room';
+import { resumeStageAudio, tone } from '../../world/audio';
+import { handOver, markHandOver } from '../../world/hand-over';
+import { needsTvBranch } from '../../world/tv-branches';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
@@ -238,6 +241,49 @@ test('T-03-AT-05, AT-06, AT-07: text glow only, nothing focusable, no loop or fr
 		expect(await tvBudget(tv.page, { ...T03.budget, sampleMs: 300 })).toEqual([]);
 	} finally {
 		await tv.close();
+	}
+});
+
+// T-03 test 11 (DL-OWN-22, TV-78): a song whose first line is 8 s in plays from T-03's first frame, with no count; T-04
+// takes over at 6 s of song time on the same clock and the same AudioContext. A 2 s line (the plain `T-03`) counts.
+// T03_VIDEO=<dir> keeps the hand-over's video, the PR's motion evidence.
+test('T-03 test 11: the music is the countdown; T-04 at 6 s of song time, one AudioContext', async ({
+	world,
+	browser
+}, testInfo) => {
+	needsTvBranch('encStageAudio');
+	test.setTimeout(60_000);
+	const wav = tone({ seconds: 30, hz: [440], rate: 22050, amp: 0.4 });
+	const video = process.env.T03_VIDEO;
+	const tv = await openTvRoom(browser, world.baseURL, {
+		at: 'theo',
+		state: 'T-03/lead-in',
+		wav,
+		init: markHandOver,
+		motion: 'no-preference',
+		...(video && { video })
+	});
+	try {
+		await expect(tv.root).toHaveAttribute('data-screen', 'T-03');
+		await expect(tv.page.locator('[data-region="count"]')).toHaveCount(0);
+		await resumeStageAudio(tv.page);
+		await expect(tv.root).toHaveAttribute('data-screen', 'T-04', { timeout: 10_000 });
+		await expect.poll(async () => (await handOver(tv.page)).audible, { timeout: 5_000 }).not.toBeNull();
+		const h = await handOver(tv.page);
+		testInfo.annotations.push({
+			type: 'hand-over',
+			description: `audible ${Math.round(h.audible! - h.t03!)} ms after T-03's first frame; T-04 at ${h.songAtT04?.toFixed(3)} s of song`
+		});
+		expect(h.oneContext).toBe(true);
+		expect(Math.abs(h.songAtT04! - 6)).toBeLessThanOrEqual(0.1);
+	} finally {
+		await tv.close();
+	}
+	const plain = await openTvRoom(browser, world.baseURL, { at: 'theo', state: 'T-03' });
+	try {
+		await expect(plain.page.locator('[data-region="count"]')).toBeVisible();
+	} finally {
+		await plain.close();
 	}
 });
 

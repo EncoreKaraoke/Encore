@@ -30,6 +30,8 @@
 		partnerMissing: boolean;
 		/** What the count shows, or null when the room starts nothing by itself. */
 		left: number | null;
+		/** DL-OWN-22: the song already plays its lead-in; whole seconds to the first sung line. No Start then. */
+		leadIn?: number | null;
 		offline: boolean;
 		starting: boolean;
 		onstart: () => void;
@@ -47,6 +49,7 @@
 		guideSet,
 		partnerMissing,
 		left,
+		leadIn = null,
 		offline,
 		starting,
 		onstart,
@@ -63,12 +66,13 @@
 	const setNow = $derived(
 		t.turn.up.setNow(t.turn.key.value(keyShift), keyName, t.turn.guide[guideName(guideLevel)].toLowerCase())
 	);
-	const count = $derived(left === null ? null : t.turn.up.countdown(left));
+	const count = $derived(leadIn !== null ? t.turn.up.leadIn(leadIn) : left === null ? null : t.turn.up.countdown(left));
 	// R5-32: the number counts down on screen; the live region says the sentence once, when the count starts (and
 	// again when it starts over after the phone is back), never every tick.
 	let said = $state('');
 	$effect(() => {
-		if (left === null || offline) said = '';
+		if (leadIn !== null) said ||= t.turn.up.leadInSr(leadIn);
+		else if (left === null || offline) said = '';
 		else if (!said) said = t.turn.up.countdownSr(left);
 	});
 
@@ -139,6 +143,12 @@
 							><Mic aria-hidden="true" />{t.turn.singSolo}</Button
 						>{/if}
 					<Button variant="quiet" size="action" block offline={offline} onclick={onlater}>{t.turn.up.moveLater}</Button>
+				{:else if leadIn !== null && count}
+					<!-- DL-OWN-22: the song is already playing, so there is nothing to start; the count is to the first line. -->
+					<p class="reason" data-region="turn-leadin" aria-hidden="true">
+						{count[0]}<b data-mask="count">{count[1]}</b>
+					</p>
+					<p class="vh" aria-live="polite">{said}</p>
 				{:else}
 					<!-- eslint-disable encore-c8/enc-button-props -- off only while its own Start is on its way (the spinner); offline's why is P3's tap -->
 					<Button

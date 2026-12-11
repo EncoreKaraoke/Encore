@@ -27,14 +27,31 @@
 	import { glowFlicker } from '../glow-flicker';
 	import { countText, introLeft, introView, nextStep } from './intro';
 	import { onFrame } from '../frame';
-	import { prepareStageAudio } from '../stage/page-audio';
+	import { pageAudio, prepareStageAudio } from '../stage/page-audio';
+	import type { TelemetryFrame } from '../telemetry';
 	import { readAhead } from '../stage/lyrics-fetch';
 	import { warmStage } from './t04-warm';
 	import { untrack } from 'svelte';
 
-	/** `quiet`: a copy, which never builds the graph (only the room's TV plays). */
-	let { tv, quiet = false }: { tv: TvSnapshot; quiet?: boolean } = $props();
+	/** `quiet`: a copy, which never builds the graph (only the room's TV plays). `send`: the player's reports, on the
+	 *  lead-in path. */
+	let {
+		tv,
+		quiet = false,
+		send = () => {}
+	}: { tv: TvSnapshot; quiet?: boolean; send?: (f: TelemetryFrame) => void } = $props();
 	const views = tvViews(() => tv);
+	// §5 Lead-in (DL-OWN-22, 04 TV-78): the server started the song with the intro, so the music is the count. This
+	// screen plays it on the page's player, on the clock T-04 takes over 2 s before the first sung line (`update` with
+	// the same `now` moves nothing then).
+	const leadIn = $derived(tv.now?.state === 'playing');
+	$effect(() => {
+		const n = tv.now;
+		void (n && [n.turnId, n.state, n.positionAt, n.positionSec, n.audio.stemsUrl]);
+		if (quiet || !leadIn || !n) return;
+		const sink = { send: (f: TelemetryFrame) => send(f), onSlow: () => {}, onRun: () => {}, onSeek: () => {} };
+		untrack(() => void pageAudio(sink).player.update({ ...n }));
+	});
 	// D-48 `glow-flicker`: the singer's dot ring flickers once as the screen arrives.
 	const flicker = $derived(extraOn(tv.extras, 'glow-flicker'));
 	// #3077: the stage's audio graph is built during the intro, a task after its first frame, so T-04's arrival doesn't
@@ -177,10 +194,10 @@
 	let thenEl = $state<HTMLElement>();
 	let colFit: ReturnType<typeof watchFit> | undefined;
 	$effect(() => {
-		if (!col || !kicker || !sign || !count) return;
-		const [c, k, s, n] = [col, kicker, sign, count];
+		if (!col || !kicker || !sign) return;
+		const [c, k, s] = [col, kicker, sign];
 		const drop = [thenEl, dots].filter((e): e is HTMLElement => !!e);
-		const keep = [k, s, songEl, n].filter((e): e is HTMLElement => !!e);
+		const keep = [k, s, songEl, leadIn ? undefined : count].filter((e): e is HTMLElement => !!e);
 		// Then, where the sign's lines still run under the corner (a long duet at 1.3), its "Join" folds and the room
 		// code stays: guests without a camera join by it (#3721, as T-05's #4566).
 		// The plate itself never folds, so a sign that still runs under the corner then steps down (`clearCorner`).
@@ -241,7 +258,9 @@
 				{view.song.title}<span class="artist">{t.tv.t03.byArtist(view.song.artist)}</span>
 			</p>
 		{/if}
-		<p class="count" data-region="count" bind:this={count}><span class="pill">{countText(left)}</span></p>
+		{#if !leadIn}
+			<p class="count" data-region="count" bind:this={count}><span class="pill">{countText(left)}</span></p>
+		{/if}
 		{#if view.kind === 'room'}
 			<div class="chips" data-region="room-chips" bind:this={roomRow}>
 				{#each view.room as ref (ref.singerId)}

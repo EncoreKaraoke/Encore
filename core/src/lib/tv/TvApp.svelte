@@ -161,9 +161,23 @@
 	// #4952: the turn this page's player ended (or failed): offline, the snapshot still says `playing` after it. Set by
 	// the player itself (#5025), so a stall offline it doesn't report counts, and a turn that plays again clears it.
 	let endedTurn = $state<string | null>(null);
-	const screen = $derived(
-		tv ? screenOf(tv, { offlineMs, audio, ended: !!endedTurn && endedTurn === tv.now?.turnId }) : null
-	);
+	// DL-OWN-22 (04 TV-78): on the lead-in path the song already plays under T-03, which hands it to T-04 at the intro's
+	// end on core's clock, not on the broadcast that follows it, so the first line shows as "next" on time. Re-armed when
+	// the clock's offset moves (a pong), as the song's own seek is: else the two part by the first pong's correction.
+	let handedOver = $state<string | null>(null);
+	$effect(() => {
+		void serverClock.offsetMs;
+		if (!tv || tv.scenePayload.scene !== 'intro' || tv.now?.state !== 'playing') return;
+		const turn = tv.now.turnId;
+		const at = Date.parse(tv.scenePayload.introEndsAt);
+		return tvClock.hold(at - serverClock.now(), () => (handedOver = turn));
+	});
+	const leadOver = $derived(!!tv?.now && tv.now.state === 'playing' && handedOver === tv.now.turnId);
+	const screen = $derived.by(() => {
+		if (!tv) return null;
+		const s = screenOf(tv, { offlineMs, audio, ended: !!endedTurn && endedTurn === tv.now?.turnId });
+		return s === 'T-03' && leadOver ? 'T-04' : s;
+	});
 	// #2204: the first real screen's frame, on every load.
 	$effect(() => {
 		if (screen) markReady();
@@ -281,8 +295,14 @@
 	let bandSpace = $state(false);
 	/** How late a scene's CSS animation may start after its attribute is set, ms (BottomBand's brighten slack). */
 	const SCENE_SLACK_MS = 300;
+	// The lead-in's hand-over is on the song's clock, so T-04 arrives at once, with no power-down gap (DL-OWN-22).
 	const instant = (from: typeof screen, to: typeof screen) =>
-		!from || !to || reduced.current || from === 'T-07' || to === 'T-07';
+		!from ||
+		!to ||
+		reduced.current ||
+		from === 'T-07' ||
+		to === 'T-07' ||
+		(from === 'T-03' && to === 'T-04' && leadOver);
 	// The screen on show: the new one at once when the change is a swap, so no frame shows the old one or none.
 	const display = $derived(instant(shown, screen) ? screen : shown);
 	const leaving = $derived(display !== screen);
@@ -563,7 +583,7 @@
 			{:else if display === 'T-11'}
 				{#if screens.in}<screens.in.T11SoFar tv={view!} />{/if}
 			{:else if display === 'T-03'}
-				{#if screens.in}<screens.in.T03Intro tv={view!} quiet={!main} />{/if}
+				{#if screens.in}<screens.in.T03Intro tv={view!} quiet={!main} send={send} />{/if}
 			{:else if display === 'T-05'}
 				{#if screens.in}<screens.in.T05Making tv={view!} />{/if}
 			{:else if display === 'T-08'}

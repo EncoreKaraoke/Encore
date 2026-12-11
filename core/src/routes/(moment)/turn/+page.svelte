@@ -48,7 +48,7 @@
 	import { isOut, mineIdsOf, nobodyBehindCopy, someoneBehind, everyoneIdsOf } from '$lib/client/drawer/line';
 	import { countdownFor } from '$lib/client/turn/countdown';
 	import { connectionBanner } from '$lib/client/state/useConnectionBanner.svelte';
-	import { cantTurnOf, otherSinger, resolveTurnScreen } from '$lib/client/turn/turnState';
+	import { cantTurnOf, leadInLeft, otherSinger, resolveTurnScreen } from '$lib/client/turn/turnState';
 	import { remake } from '$lib/client/song/remake';
 	import { afterView, nextTurnOf, watchSong, type AfterSong as AfterMemo, type Sung } from '$lib/client/turn/afterSong';
 
@@ -60,7 +60,19 @@
 	let sung: Sung | null = null;
 	let endedMine: string | null = null;
 
-	const screen = $derived(
+	// G-24 lead-in (DL-OWN-22, 03 D-37 Intro timing): the song plays its lead-in, so You're up counts to its first sung
+	// line on the song clock (never this phone's mount) and turns to Singing 2 s before it, with the TV.
+	let leadTick = $state(0);
+	const leadIn = $derived.by(() => {
+		void leadTick;
+		return leadInLeft(party.now, party.serverNow());
+	});
+	$effect(() => {
+		if (leadIn === null) return;
+		const id = setInterval(() => leadTick++, 100);
+		return () => clearInterval(id);
+	});
+	const resolved = $derived(
 		resolveTurnScreen({
 			me: party.me?.singerId,
 			now: party.now,
@@ -72,6 +84,7 @@
 			afterSong: !!after
 		})
 	);
+	const screen = $derived(resolved === 'singing' && leadIn !== null ? 'up' : resolved);
 	const up = $derived(screen === 'up' || screen === 'partner');
 	// G-18 R10: Waiting and On deck have the Now bar and the tabs; the rest of the turn is full screen. Singing too: its
 	// pill would repeat the tag, the song and the time (less text).
@@ -108,7 +121,8 @@
 
 	// §7.2: the room's count (D-43, 5 s unless set), kept per turn; it holds offline, hidden, or while asking.
 	const autoStartSec = $derived(party.room?.settings?.autoStartSec ?? 5);
-	const count = $derived(up && now ? countdownFor(now.turnId, autoStartSec) : null);
+	// On the lead-in path the song already plays: there is no count and nothing to send.
+	const count = $derived(up && now && leadIn === null ? countdownFor(now.turnId, autoStartSec) : null);
 	let left = $state<number | null>(null);
 	let starting = $state(false);
 	/** Bumped when the count resets on reconnect: the tick starts its second over (AR-25), `starting` is kept. */
@@ -488,6 +502,7 @@
 			guideSet={now.guideLevel != null && now.guideLevel !== party.room?.settings?.guideLevelDefault}
 			partnerMissing={screen === 'partner'}
 			left={screen === 'partner' ? null : left}
+			leadIn={leadIn}
 			offline={offline}
 			starting={starting}
 			onstart={() => start()}
