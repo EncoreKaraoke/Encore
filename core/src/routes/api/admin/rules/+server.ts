@@ -9,7 +9,7 @@ import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonPatch } from '$lib/server/http/json-body';
 import { parseRulesPatch, rulesOf } from '$lib/server/admin/box-settings';
 import { maxPhonesFromEnv } from '$lib/server/singers/join';
-import { depsOf, isRefusal, putProfile, refusalDetail } from '$lib/server/jobs/model-settings';
+import { depsOf, isRefusal, putRules, refusalDetail } from '$lib/server/jobs/model-settings';
 import { errorLine } from '$lib/error-report';
 
 export const GET: RequestHandler = async ({ cookies }) => {
@@ -26,26 +26,19 @@ export const PUT: RequestHandler = async ({ request, cookies }) => {
 	if (patch.maxPhones !== undefined && maxPhonesFromEnv() !== null)
 		return apiFail(403, 'forbidden', false, undefined, { env: 'ENCORE_MAX_PHONES' });
 	const app = getApp();
-	// All or nothing (#2575): the profile and the global settings are two saves, so a failure in either puts both back.
-	const beforeProfile = app.settings.getProfile();
-	const beforeGlobal = app.settings.getGlobal();
+	const global = {
+		...(patch.perSinger !== undefined ? { maxProcessesPerSinger: patch.perSinger } : {}),
+		...(patch.maxPhones !== undefined ? { maxPhones: patch.maxPhones } : {})
+	};
 	try {
-		if (patch.upgrade !== undefined) {
-			const saved = await putProfile(depsOf(app), { stems: { autoUpgrade: patch.upgrade } });
-			if (isRefusal(saved)) return apiFail(saved.status, saved.code, false, undefined, refusalDetail(saved));
-		}
-		if (patch.perSinger !== undefined || patch.maxPhones !== undefined)
-			app.settings.setGlobal({
-				...(patch.perSinger !== undefined ? { maxProcessesPerSinger: patch.perSinger } : {}),
-				...(patch.maxPhones !== undefined ? { maxPhones: patch.maxPhones } : {})
-			});
-	} catch (err) {
-		console.error(`[core] admin rules save failed, put back: ${errorLine(err)}`);
-		app.settings.setProfile(beforeProfile);
-		app.settings.setGlobal({
-			maxProcessesPerSinger: beforeGlobal.maxProcessesPerSinger,
-			maxPhones: beforeGlobal.maxPhones
+		// All or nothing (#2575, #5458): one transaction, so a failing write saves neither.
+		const saved = await putRules(depsOf(app), app.settings, {
+			...(patch.upgrade !== undefined ? { profile: { stems: { autoUpgrade: patch.upgrade } } } : {}),
+			...(Object.keys(global).length ? { global } : {})
 		});
+		if (isRefusal(saved)) return apiFail(saved.status, saved.code, false, undefined, refusalDetail(saved));
+	} catch (err) {
+		console.error(`[core] admin rules save failed, nothing saved: ${errorLine(err)}`);
 		return apiFail(500, 'internal');
 	}
 	app.publish({ type: 'settings:changed', settings: app.settings.getEffective(app.activeRoomId) });
