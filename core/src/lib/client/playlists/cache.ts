@@ -105,8 +105,9 @@ export function carryPending(
 }
 
 /** Every playlist copy on this phone (`enc.playlist…`: these lists, and G-13's lists) that isn't `owner`'s goes, at
- *  the next snapshot after I'm someone else, Sign out phones or Delete me, and at once on a removal (`owner` null: all
- *  of them). Any future `enc.playlist*` key must carry an `owner`, or this removes it as no one's.
+ *  the next snapshot after I'm someone else, Sign out phones or Delete me, and at once on Leave or a new join (`owner`
+ *  null: all of them), but not on a removal (S-08, DL-OWN-21). Any future `enc.playlist*` key must carry an `owner`,
+ *  or this removes it as no one's.
  *  Then it remembers `owner` as who this phone is (OWNER_KEY). */
 export function forgetPlaylists(storage: Storage | undefined, owner: string | null): void {
 	if (!storage) return;

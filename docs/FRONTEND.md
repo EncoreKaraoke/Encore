@@ -1325,8 +1325,10 @@ its timer, its action or a newer one.
   "Saved on this phone. Changes wait until you're back." Anything else returns null, since its control is disabled
   offline. Each op is kept with the night it was made on (`room.nightId`, D-20; a box keeps one room id for good),
   and ops from another night are dropped unsent, so an Add left from an earlier night never lands in the next one.
-  Each also names the singer who made it (`me.singerId`), and only that singer's ops replay; a join, Leave and a
-  removal clear `enc-ops` (`forgetThisPhone`), so the next singer on a handed-over phone never sends the last one's (#4601).
+  Each also names the singer who made it (`me.singerId`), and only that singer's ops replay; a join and Leave clear
+  `enc-ops` (`forgetThisPhone`), so the next singer on a handed-over phone never sends the last one's (#4601). A removal
+  clears only the room's commands (`forgetRoomOps`) and the session's pages: your playlists and their waiting edits
+  stay, and nothing is sent until a snapshot names someone again (S-08, DL-OWN-21, #5416).
   `adding(songId)` says an Add of that song is on its way or kept for tonight, and `AddSong` treats it like a song
   already yours, so a second tap does not book it twice (#4173).
 - **Two tabs** (#4188): tabs share `enc-ops`, and a browser syncs each tab's view of it later, so a tab may write
