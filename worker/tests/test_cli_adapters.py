@@ -403,6 +403,9 @@ def test_an_out_of_memory_failure_is_not_retryable() -> None:
         "ImportError: dlopen(_core.so, 0x0002): Library not loaded: @rpath/libmlx.dylib",
         "Traceback (most recent call last):\nModuleNotFoundError: No module named 'mlx_audio_io'",
         "dyld: Symbol not found: _mlx_array_new",
+        # #5482, from the owner's Mac: mlx-audio-io on nanobind 2, mlx on nanobind 3.
+        "TypeError: Unable to convert function return value to a Python type! The signature was\n"
+        "    load(path: str) -> tuple[mlx::core::array, int]",
     ],
 )
 def test_a_tool_that_cannot_start_here_fails_once(output: str) -> None:

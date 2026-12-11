@@ -108,10 +108,11 @@ mlx = [
     # `mlx_audio/sts/models/__init__.py` eagerly imports Moshi, so the TTS stack comes along. Declared here
     # so it fails at install time rather than as a ModuleNotFoundError on the first stems job.
     "sentencepiece; sys_platform == 'darwin' and platform_machine == 'arm64'",
-    # mlx-audio-io is built from source against the newest mlx<0.33 (0.32.5 then) and refuses any other
-    # runtime, so demucs-mlx exited 1 on every stems job while the lock held mlx 0.32.2. [tool.uv]'s
-    # `extra-build-dependencies` now builds it against the locked mlx.
     "mlx>=0.32.5; sys_platform == 'darwin' and platform_machine == 'arm64'",
+    # demucs-mlx's audio I/O. Older releases link libmlx through nanobind <2.16, and mlx 0.32.3+ is nanobind
+    # 3, so every stems job died converting the array (#5482). 1.3.24 ships macOS wheels that hand audio over
+    # DLPack and don't depend on mlx's ABI.
+    "mlx-audio-io>=1.3.24; sys_platform == 'darwin' and platform_machine == 'arm64'",
 ]
 
 # THE MODEL ZOO, and the reason this worker can offer ~90 separators instead of 3. One package carries the
@@ -369,10 +370,6 @@ pytorch-triton-xpu = [{ index = "pytorch-xpu", extra = "xpu" }]
 # separate branch per extra instead of trying to satisfy several torch indexes at once (which is
 # unsatisfiable, and without this is a resolution error rather than a clear message).
 conflicts = [[{ extra = "cpu" }, { extra = "cu128" }, { extra = "xpu" }]]
-# mlx-audio-io ships only an sdist, built against the newest mlx<0.33 its build-system allows, and the result
-# runs only on that mlx. `match-runtime` builds it against the mlx this lock installs, so a new mlx release
-# can't split the two again (#3580).
-extra-build-dependencies = { mlx-audio-io = [{ requirement = "mlx", match-runtime = true }] }
 
 # ── ruff ──────────────────────────────────────────────────────────────────────────────────────────
 [tool.ruff]

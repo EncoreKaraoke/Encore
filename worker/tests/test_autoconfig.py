@@ -597,8 +597,9 @@ def test_an_mlx_engine_that_will_not_load_is_not_offered(monkeypatch: pytest.Mon
     tried: list[tuple[str, ...]] = []
     mismatch = "RuntimeError: build mlx-audio-io against the MLX you actually run"
 
-    def fails(*modules: str, timeout: float = 60.0) -> str | None:
+    def fails(*modules: str, then: str = "", timeout: float = 60.0) -> str | None:
         tried.append(modules)
+        assert ("mlx_audio_io.load(" in then) == ("mlx_audio_io" in modules), "stems reads audio back"
         return mismatch if "mlx_audio_io" in modules else None
 
     monkeypatch.setattr(hardware, "import_fails", fails)
@@ -622,6 +623,23 @@ def test_the_import_probe_reads_a_real_child() -> None:
     assert hardware.import_fails("json") is None
     why = hardware.import_fails("no_such_module_3581")
     assert why is not None and "No module named 'no_such_module_3581'" in why
+
+
+def test_the_probe_runs_what_follows_the_imports() -> None:
+    """#5482: an extension on another nanobind ABI imports fine and fails only when called."""
+    assert hardware.import_fails("json", then="json.loads('1')") is None
+    why = hardware.import_fails("json", then="raise TypeError('Unable to convert function return value')")
+    assert why is not None and "Unable to convert function return value" in why
+
+
+def test_the_stems_smoke_hands_mlx_audio_io_a_real_wav() -> None:
+    import types
+    import wave
+
+    frames: list[int] = []
+    fake = types.SimpleNamespace(load=lambda path: frames.append(wave.open(path).getnframes()))
+    exec(hardware.MLX_SMOKE["stems"], {"mlx_audio_io": fake})
+    assert frames == [80]
 
 
 def test_a_probe_that_only_times_out_keeps_the_capability(capsys: pytest.CaptureFixture[str]) -> None:
