@@ -134,11 +134,33 @@ export function forgetPlaylists(storage: Storage | undefined, owner: string | nu
 	}
 }
 
+/** Removed, and no one named since (S-08, DL-OWN-21, #5416): kept past a reload, so a snapshot that names no one leaves
+ *  your lists and waiting edits as they are. Not an `enc.playlist…` key, so forgetPlaylists never takes it. */
+const REMOVED_KEY = 'enc.removed-kept.v1';
+
+export function keptAfterRemoval(storage: Store): boolean {
+	try {
+		return storage?.getItem(REMOVED_KEY) === '1';
+	} catch {
+		return false;
+	}
+}
+
+export function keepAfterRemoval(storage: Store, on: boolean): void {
+	try {
+		if (on) storage?.setItem(REMOVED_KEY, '1');
+		else storage?.removeItem(REMOVED_KEY);
+	} catch {
+		// private mode: nothing was kept
+	}
+}
+
 /** This phone's person changed without a snapshot (Leave the room, a new join, #2645 review): the last guest's copies
  *  and the remembered owner go, so nothing reads them before the new guest's first snapshot writes them in. So do
  *  their waiting ops (#4601) and the pages the service worker kept for them (#4596). */
 export function forgetThisPhone(): void {
 	const storage = typeof localStorage === 'undefined' ? undefined : localStorage;
+	keepAfterRemoval(storage, false);
 	forgetPlaylists(storage, null);
 	forgetQueue(storage);
 	void forgetSessionPages();

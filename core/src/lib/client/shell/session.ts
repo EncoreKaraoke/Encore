@@ -13,7 +13,15 @@ import { setUndoSender, toast } from '$lib/components/enc/toast/toast';
 import { ownerToastOf } from '$lib/client/notices/ownerToast';
 import { undoSender } from './undo-sender';
 import { keepRemoved } from '$lib/client/moment/restored';
-import { carryPending, forgetPlaylists, offlineNow, ownerOf, phoneOwner } from '$lib/client/playlists/cache';
+import {
+	carryPending,
+	forgetPlaylists,
+	keepAfterRemoval,
+	keptAfterRemoval,
+	offlineNow,
+	ownerOf,
+	phoneOwner
+} from '$lib/client/playlists/cache';
 import { shamePopup } from '$lib/client/shame/shame.svelte';
 import { t } from '$lib/copy';
 import { goto, invalidateAll } from '$app/navigation';
@@ -45,9 +53,6 @@ const recheck = () => void invalidateAll();
 let socket: PartyClient | null = null;
 /** `room.removed-you` came, so the socket's `left` close behind it is the removal's, not a session to re-ask. */
 let removedNow = false;
-/** Removed, and no one yet since: the snapshots of a session that names no one leave your lists and waiting playlist
- *  edits as they are, and nothing of yours is sent (S-08, DL-OWN-21, #5416). */
-let keptAfterRemoval = false;
 /** The session changed under this tab: ask the guard again, and redial, since the open socket is the old session's. */
 function sessionChanged(): void {
 	recheck();
@@ -105,8 +110,9 @@ export function connectParty(holdOffline = false, keepClock = false): PartyClien
 			if (!party.me && hadSinger) recheck();
 			hadSinger = !!party.me;
 			// Whoever this phone is now: anyone else's playlist copies go (G-12, #2579 review).
-			if (ownerOf(party.me)) keptAfterRemoval = false;
-			if (!keptAfterRemoval) forgetPlaylists(storage(), ownerOf(party.me));
+			// Removed, and no one named since: your lists and waiting edits stay, a reload included (S-08, DL-OWN-21, #5416).
+			if (ownerOf(party.me)) keepAfterRemoval(storage(), false);
+			if (!keptAfterRemoval(storage())) forgetPlaylists(storage(), ownerOf(party.me));
 			// A drop between `room.removed-you` and its close loses that close; this snapshot re-asked instead.
 			removedNow = false;
 			if (party.connection === 'online') void queue?.replay();
@@ -137,7 +143,7 @@ export function connectParty(holdOffline = false, keepClock = false): PartyClien
 		client,
 		store: party,
 		// Playlist writes are the person's, kept across nights; offline before a snapshot, the one this phone last was.
-		owner: () => (keptAfterRemoval ? null : phoneOwner(party.me, storage(), offlineNow(party.connection))),
+		owner: () => (keptAfterRemoval(storage()) ? null : phoneOwner(party.me, storage(), offlineNow(party.connection))),
 		// #4827: a replay unanswered twice drops the socket; the redial's open replays the queue in order.
 		onStuck: () => client.reconnectNow(),
 		storage: localStorage,
@@ -210,7 +216,7 @@ function removedYou(by: PersonRef): void {
 	forgetRoomOps(storage());
 	void forgetSessionPages();
 	removedNow = true;
-	keptAfterRemoval = true;
+	keepAfterRemoval(storage(), true);
 	const name = party.people.get(by.singerId)?.firstName;
 	const removed = { name, code: party.room?.code, singerId: party.me?.singerId };
 	// Kept past a reload of /removed, so the remover's Undo is still recognised inside its window (#2471 review).

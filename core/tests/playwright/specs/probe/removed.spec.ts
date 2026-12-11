@@ -66,11 +66,18 @@ test('#5416 (DL-OWN-21): a removal keeps your playlists and their waiting edit; 
 	});
 	await remove(alex, 'Sam');
 	await expect(sam.locator(`${S08}`)).toContainText(en.state.removed.body);
-	const after = await sam.evaluate(() => ({
-		lists: localStorage.getItem('enc.playlists.v1'),
-		ops: (JSON.parse(localStorage.getItem('enc-ops') ?? '[]') as { opId: string }[]).map((q) => q.opId)
-	}));
-	expect(after).toEqual({ lists: kept, ops: ['op-edit'] });
+	const left = () =>
+		sam.evaluate(() => ({
+			lists: localStorage.getItem('enc.playlists.v1'),
+			ops: (JSON.parse(localStorage.getItem('enc-ops') ?? '[]') as { opId: string }[]).map((q) => q.opId)
+		}));
+	expect(await left()).toEqual({ lists: kept, ops: ['op-edit'] });
+	// A reload's first snapshot names no one; the lists and the edit still stay.
+	await sam.reload();
+	await expect(sam.locator(S08)).toBeVisible();
+	// Past the reloaded page's snapshot.
+	await sam.waitForTimeout(2_000);
+	expect(await left(), 'after a reload').toEqual({ lists: kept, ops: ['op-edit'] });
 });
 
 test('S-08-AT-04: the remover’s Undo within 10 s brings the phone back home with “You’re back in the room.”', async ({
