@@ -825,15 +825,17 @@ export function buildHubDeps(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps
 			if (end === 'failed') app.playFailures?.set(entry.mediaId, app.now());
 			else if (end === 'finished') app.playFailures?.delete(entry.mediaId);
 			const partnerId = entry.duet?.state === 'joined' ? entry.partnerId : undefined;
-			app.lastSong = {
-				turnId: entry.id,
-				songId: entry.mediaId,
-				singer: { singerId: entry.singerId },
-				...(partnerId && { partner: { singerId: partnerId } }),
-				// R4C-11: only a song sung to its end says "Nice one".
-				skipped: end !== 'finished',
-				endedAt: new Date(app.now()).toISOString()
-			};
+			// A song that couldn't play is no last song: the ticker never names it, and the one before stays.
+			if (end !== 'failed')
+				app.lastSong = {
+					turnId: entry.id,
+					songId: entry.mediaId,
+					singer: { singerId: entry.singerId },
+					...(partnerId && { partner: { singerId: partnerId } }),
+					// R4C-11: only a song sung to its end says "Nice one".
+					skipped: end !== 'finished',
+					endedAt: new Date(app.now()).toISOString()
+				};
 			if (end === 'failed') app.songFailed?.({ singerId: entry.singerId });
 			// D-39: One more song's turn just ended, so the night ends now.
 			settleEndAfter(app);

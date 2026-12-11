@@ -1828,7 +1828,7 @@ rules and `PeopleRepository` the rows.
   `people/admin.ts`. Every answer is `ApiOk<T>`:
   - `GET /api/admin/accounts?cursor=` lists every kept person as an `AccountRow`, last seen newest first, 50 a page,
     with an opaque `next`. `lastSeen` is their newest phone's, else when they were kept; `nightsKept` counts their
-    nights; `isHostNow` is one of their singers holding the room's host right now (the stored host names a singer).
+    nights with a song sung (DL-BLD-59, as the history list; the export's per-night `songs` the same); `isHostNow` is one of their singers holding the room's host right now (the stored host names a singer).
     A person being merged away or deleted is gone from the list and from the detail at once, inside the Undo window.
     `GET /api/admin/accounts/{personId}` adds `username`, `isMe` (the caller's own kept person) and `lastAdminLogin`
     (theirs is the box's only admin login); `404` for nobody.
