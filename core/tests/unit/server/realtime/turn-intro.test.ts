@@ -10,19 +10,21 @@ import { runLineCmd } from '$lib/server/realtime/line-cmd';
 import { createLineUndo } from '$lib/server/realtime/line-undo';
 import { createPlayback } from '$lib/server/realtime/playback-cmd';
 import {
+	CALL_SEC,
 	HOLD_FALLBACK_MS,
 	handlePlayerCommand,
 	handleTelemetry,
 	inIntro,
 	TAP_ONLY_START_SEC
 } from '$lib/server/realtime/player';
+import { warmLeadIn } from '$lib/server/realtime/lead-in';
 import { buildRoomSnapshot, type Sync } from '$lib/server/realtime/room-snapshot';
 import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
 import type { RoomGate } from '$lib/server/rooms/room-gate';
 import { createSigner } from '$lib/server/signed-token';
 import { AuthoritativeState } from '$lib/server/state/store';
 
-const media = (id: string): Media => ({
+const media = (id: string, lyricsRef?: string): Media => ({
 	id,
 	source: 'youtube',
 	sourceRef: 'x',
@@ -31,8 +33,11 @@ const media = (id: string): Media => ({
 	stemStatus: 'ready',
 	lyricsStatus: 'ready',
 	instrumentalRef: `derived/stems/${id}-instrumental.flac`,
+	...(lyricsRef && { lyricsRef }),
 	songProfile: EMPTY_SONG_PROFILE
 });
+/** A lyrics file whose first sung line is 8 s in: the lead-in path's (DL-OWN-22). */
+const LEAD_REF = 'lyrics/turn-intro-lead.json';
 
 const LOCKED = {
 	ok: false,
@@ -50,6 +55,15 @@ function room(
 		host?: string;
 		/** Who holds a live phone (`listOnline`), read live, so a test can bring someone back. */
 		online?: string[];
+		/** #5161: a TV shows T-03, and who reads away. */
+		tv?: boolean;
+		away?: string[];
+		/** Only Theo's turn in the line. */
+		solo?: boolean;
+		/** Theo's turn is a room song. */
+		forRoom?: boolean;
+		/** Theo's song has an 8 s lead-in (warm `LEAD_REF` first). */
+		leadIn?: boolean;
 	} = {}
 ) {
 	const state = new AuthoritativeState();
@@ -62,12 +76,14 @@ function room(
 		addedAt: i + 1,
 		...over
 	});
-	state.hydrate(
-		[e('theo', 'theo', 0, { partnerId: 'ana', duet: { state: 'joined' } }), e('jo', 'jo', 1), e('bo', 'bo', 2)],
-		null
-	);
+	const theo = e('theo', 'theo', 0, {
+		partnerId: 'ana',
+		duet: { state: 'joined' },
+		...(opts.forRoom && { forRoom: true as const })
+	});
+	state.hydrate(opts.solo ? [theo] : [theo, e('jo', 'jo', 1), e('bo', 'bo', 2)], null);
 	const mediaById = new Map([
-		['m1', media('m1')],
+		['m1', media('m1', opts.leadIn ? LEAD_REF : undefined)],
 		['m2', media('m2')],
 		['m3', media('m3')]
 	]);
@@ -84,6 +100,8 @@ function room(
 		now: () => now,
 		tvConnected: () => tv.on,
 		showsStart: (ids) => ids.some((id) => (opts.start ?? []).includes(id)),
+		tvShowsIntro: () => opts.tv ?? false,
+		singerAway: (id) => (opts.away ?? []).includes(id),
 		...(opts.online && { listOnline: () => [...opts.online!] }),
 		partyStarted: () => opts.partyStarted ?? true,
 		stageHeld: () => held.on,
@@ -134,6 +152,82 @@ test('with no phone that shows Start, a song starts at once, as it always has', 
 	handlePlayerCommand({ cmd: 'play' }, r.as('theo'));
 	expect(r.state.playback).toMatchObject({ currentEntryId: 'theo', isPlaying: true, introUntil: null });
 	expect(r.snap().now?.state).toBe('playing');
+});
+
+test('#5161: with no phone showing Start, the TV calls the singer for 30 s before the song starts', () =>
+	withFakeTimers(() => {
+		const r = room({ tv: true });
+		handlePlayerCommand({ cmd: 'play' }, r.as('jo'));
+		expect(r.state.playback).toMatchObject({ currentEntryId: 'theo', isPlaying: false });
+		expect(r.state.playback.introUntil).toBe(1_000_000 + CALL_SEC * 1000);
+		expect(r.snap().now?.state).toBe('intro');
+		r.tick(CALL_SEC * 1000 - 1);
+		expect(r.state.playback.isPlaying).toBe(false);
+		r.tick(1);
+		expect(r.state.playback).toMatchObject({ isPlaying: true, introUntil: null });
+	}));
+
+test('#5161: a singer whose Start phone reads away is called for 30 s, not the 5 s countdown', () =>
+	withFakeTimers(() => {
+		const r = room({ tv: true, start: ['theo', 'ana'], away: ['theo', 'ana'] });
+		handlePlayerCommand({ cmd: 'play' }, r.as('jo'));
+		r.tick(5_000);
+		expect(inIntro(r.as('jo'), 'theo')).toBe(true);
+		// One of the two here is enough for the usual countdown.
+		const one = room({ tv: true, start: ['theo'], away: ['ana'] });
+		handlePlayerCommand({ cmd: 'play' }, one.as('jo'));
+		expect(one.state.playback.introUntil).toBe(1_005_000);
+	}));
+
+test("#5161: during the call the singer's returning Start plays it, and so does the host's play", () =>
+	withFakeTimers(() => {
+		const back = room({ tv: true });
+		handlePlayerCommand({ cmd: 'play' }, back.as('jo'));
+		back.tick(3_000);
+		expect(back.playback.run({ op: 'play.resume' }, back.as('theo'))).toEqual({ ok: true });
+		expect(back.state.playback).toMatchObject({ isPlaying: true, introUntil: null, startedAt: 1_003_000 });
+
+		const hosted = room({ tv: true, host: 'bo' });
+		handlePlayerCommand({ cmd: 'play' }, hosted.as('jo'));
+		expect(hosted.playback.run({ op: 'play.resume' }, hosted.as('bo'))).toMatchObject({ ok: true });
+		expect(hosted.state.playback.isPlaying).toBe(true);
+	}));
+
+test('#5161: no call with no TV showing intros, or with nobody behind the turn', () => {
+	for (const r of [room(), room({ tv: true, solo: true })]) {
+		handlePlayerCommand({ cmd: 'play' }, r.as('jo'));
+		expect(r.state.playback).toMatchObject({ currentEntryId: 'theo', isPlaying: true, introUntil: null });
+	}
+});
+
+test('#5161: an away Start-phone singer on the last turn or a room song keeps the countdown, as before', () => {
+	for (const over of [{ solo: true }, { forRoom: true }]) {
+		const r = room({ tv: true, start: ['theo', 'ana'], away: ['theo', 'ana'], ...over });
+		handlePlayerCommand({ cmd: 'play' }, r.as('jo'));
+		expect(r.state.playback.introUntil).toBe(1_005_000);
+	}
+});
+
+test('#5161: the lead-in rides the Start countdown only; a call waits its 30 s with the song at 0', async () => {
+	const lyrics = { lines: [{ start: 8, end: 10, text: 'la la', words: [] }] };
+	await warmLeadIn({ get: async () => new Response(JSON.stringify(lyrics)).body }, { lyricsRef: LEAD_REF });
+	const started = room({ tv: true, start: ['theo'], leadIn: true });
+	handlePlayerCommand({ cmd: 'play' }, started.as('jo'));
+	expect(started.state.playback).toMatchObject({ isPlaying: true, introUntil: null, startedAt: 1_000_000 });
+	for (const over of [{}, { start: ['theo', 'ana'], away: ['theo', 'ana'] }]) {
+		const called = room({ tv: true, leadIn: true, ...over });
+		handlePlayerCommand({ cmd: 'play' }, called.as('jo'));
+		expect(called.state.playback).toMatchObject({ isPlaying: false, startedAt: null });
+		expect(called.state.playback.introUntil).toBe(1_000_000 + CALL_SEC * 1000);
+	}
+});
+
+test('#5161: a room song with no Start phone is never called: it starts at once, away or not', () => {
+	for (const away of [[], ['theo', 'ana']]) {
+		const r = room({ tv: true, forRoom: true, away });
+		handlePlayerCommand({ cmd: 'play' }, r.as('jo'));
+		expect(r.state.playback).toMatchObject({ currentEntryId: 'theo', isPlaying: true, introUntil: null });
+	}
 });
 
 test('a singer with a Start phone gets an intro; Start plays it, stamps startedAt and sends no notice', () =>

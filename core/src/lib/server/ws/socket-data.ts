@@ -41,6 +41,12 @@ export function showsStartIn(
 	return phone && tv;
 }
 
+/** #5161: the TV half alone. Some TV shows T-03, so a singer whose phone shows no Start can still be called by name. */
+export function tvShowsIntroIn(sockets: Iterable<{ data: Pick<SocketData, 'role' | 'showsStart'> }>): boolean {
+	for (const { data } of sockets) if (data.role === 'tv' && data.showsStart) return true;
+	return false;
+}
+
 // SocketData.roomId/singerId resolve at WS upgrade from the session cookie, NEVER a client claim; a
 // worker, an unbound TV and a not-yet-joined phone carry neither.
 // A TV also carries `tvId` (its screen, from the `encore_tv` cookie) and `tvKey` (this socket, for the seat).
