@@ -3552,6 +3552,10 @@ onCount })` animates them. `LyricStage`/`LyricRow` take it as `engine`; without 
   column at a bigger font scale (in rem the column is `60 / scale − 16.375`, less the chip's 7.8125 in a duet, so ×1.3
   gives 25 and 19) and divides by the room's lyric size. T-04 reads both once, as the song's lines are built. Each row keeps its words' times and letter ranges. A row that still overflows (one long word, or a lyric size
   changed mid-song) is the stage's fit: it steps down to the dim size, then wraps, balanced, never clips.
+- **Line-timed lines (#5514):** a line with a start and an end but no word times (the worker's line-sync rung, an
+  authored caption track) gets its text's words timed by their letters across the line's span, so its wipe sweeps
+  the line evenly, as the phone's one-span fill does; its reading fills over the same span whole. Only a line with no
+  time at all is left out.
 - **One pair, on the lit row only (TV-20, TV-21, 04 §4):** as `LyricRow` mounts a line (one line ahead), each row
   hands its `.ly-wipe`, `.ly-fill` and base text node to the engine, which measures each word's edges once (one
   `Range` per word) and keeps the row's keyframes: the clip's `translateX` reaches each word's left edge at its start
