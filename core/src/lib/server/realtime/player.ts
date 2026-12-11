@@ -283,7 +283,7 @@ export function resumeWait(deps: HubDeps): void {
 	watchEnd(deps);
 	if (isPlaying) return awaitStart(deps);
 	const left = (until: number) => Math.max(0, until - nowMs(deps));
-	if (introUntil && !introFor.has(state)) armIntro(deps, id, left(introUntil));
+	if (introUntil && !inIntro(deps, id)) armIntro(deps, id, left(introUntil));
 	else if (heldUntilMs && !heldForNotice.has(state)) {
 		const n = ++stage.holdCount;
 		// shortcut: the failed turn is not saved, so a swap to a ready song (playSwapped) plays after this one instead.
@@ -360,20 +360,27 @@ export function awaitsStart(deps: Pick<HubDeps, 'state'>, id: string): boolean {
 	return stage.pausedIntro.get(deps.state) === id && playback.currentEntryId === id && playback.startedAt === null;
 }
 
+/** Does a phone of the song `id`'s singers show its Start? */
+function startShown(deps: HubDeps, id: string): boolean {
+	const entry = deps.state.entries.find((e) => e.id === id);
+	return !!entry && !!deps.showsStart?.([entry.singerId, ...(entry.partnerId ? [entry.partnerId] : [])]);
+}
+
 /** Right after a song becomes the one on stage: its intro when a phone of its singers shows Start, else it plays now.
- *  The caller publishes. */
+ *  With no TV it waits in its intro either way (#5513), with no count when no phone shows Start. The caller
+ *  publishes. */
 function beginIntro(deps: HubDeps, entry: QueueEntry): void {
 	const { state } = deps;
 	introFor.delete(state);
-	const singers = [entry.singerId, ...(entry.partnerId ? [entry.partnerId] : [])];
-	if (!state.playback.isPlaying || !deps.showsStart?.(singers)) {
-		if (!state.playback.isPlaying) return;
+	if (!state.playback.isPlaying) return;
+	const shown = startShown(deps, entry.id);
+	if (!shown && deps.tvConnected?.() !== false) {
 		state.setPlayback({ startedAt: nowMs(deps) });
 		return endInvite(deps, entry.id);
 	}
 	const lead = leadInSec(deps, entry);
 	if (lead !== null) return startLeadIn(deps, entry, lead);
-	const ms = introMs(deps);
+	const ms = shown ? introMs(deps) : 0;
 	state.setPlayback({ isPlaying: false, introUntil: nowMs(deps) + ms });
 	armIntro(deps, entry.id, ms);
 }
@@ -427,20 +434,18 @@ function armIntro(deps: HubDeps, id: string, ms: number): void {
 		// The night is ending (D-23): the countdown starts nothing. The song waits in its intro, looked at again each
 		// second, so an Undo of End the night still lets it start, and a closed night (no intro left) ends the wait.
 		if (deps.stageHeld?.()) return void setTimeout(start, INTRO_RECHECK_MS);
-		// #4683: with no TV the room would hear nothing, so the turn holds in its intro until a TV is back, and then counts
-		// down again; a skip or the singer's own Start still ends the wait.
+		// #4683, #5513: with no TV the room would hear nothing, so the turn holds in its intro until a TV is back, and
+		// then counts down again (or plays, when no phone shows its Start); a skip or the singer's own Start still ends
+		// the wait.
 		if (deps.tvConnected?.() === false) return void setTimeout(tvWait, INTRO_RECHECK_MS);
 		leaveIntro(deps);
 		deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
 		emitNowPlaying(deps);
 	};
-	// G-24 "Partner not ready": that phone shows no count, so nothing starts by itself (#5162). The duet waits; the
-	// partner's return, or the lead's Sing it solo (`duet-op.ts`), runs the countdown again. After one more "tap only"
-	// countdown the song starts anyway, so a phone left awake in a pocket never stalls the room. `introUntil` keeps its
-	// passed time meanwhile: no screen shows a count on that plate.
 	const tvWait = (): void => {
 		if (!live()) return;
 		if (deps.tvConnected?.() === false) return void setTimeout(tvWait, INTRO_RECHECK_MS);
+		if (!startShown(deps, id)) return start();
 		recount();
 	};
 	const recount = (): void => {
@@ -449,6 +454,10 @@ function armIntro(deps: HubDeps, id: string, ms: number): void {
 		deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
 		armIntro(deps, id, again);
 	};
+	// G-24 "Partner not ready": that phone shows no count, so nothing starts by itself (#5162). The duet waits; the
+	// partner's return, or the lead's Sing it solo (`duet-op.ts`), runs the countdown again. After one more "tap only"
+	// countdown the song starts anyway, so a phone left awake in a pocket never stalls the room. `introUntil` keeps its
+	// passed time meanwhile: no screen shows a count on that plate.
 	const partnerWait = (until: number): void => {
 		if (!live()) return;
 		if (partnerNotReady(deps, id) && nowMs(deps) < until)

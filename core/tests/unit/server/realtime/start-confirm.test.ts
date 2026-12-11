@@ -109,8 +109,11 @@ test('a TV that never reports: the fallback confirms the start, not before', () 
 });
 
 test('with no TV connected there is nothing to wait for', () => {
-	const { state } = room(false);
-	expect(state.playback.startedId).toBe('maya');
+	// The song holds at its start with no TV (#5513); the singer's own Start plays it, and phones are told at once.
+	const { state, deps } = room(false);
+	expect(state.playback).toMatchObject({ currentEntryId: 'maya', isPlaying: false, startedId: null });
+	handlePlayerCommand({ cmd: 'play' }, deps);
+	expect(state.playback).toMatchObject({ isPlaying: true, startedId: 'maya' });
 });
 
 test('a song that fails mid-song and comes back by Try again, with nothing between, waits for the TV again', () => {
