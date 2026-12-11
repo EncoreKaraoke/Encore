@@ -205,6 +205,14 @@ export class SettingsRepository {
 		return next;
 	}
 
+	/** A-16's rules save (#5458): the profile and the box limits in one transaction, so a failing write saves neither. */
+	saveRules(profile: ModelProfile | null, global: Partial<GlobalSettings> | null): void {
+		this.db.transaction(() => {
+			if (profile) this.setProfile(profile);
+			if (global) this.setGlobal(global);
+		});
+	}
+
 	/** The box settings with the profile's job settings beside them: what starting a process reads. */
 	getJobSettings(): GlobalSettings & ProcessSettings {
 		return { ...this.getGlobal(), ...processSettingsOf(this.getProfile()) };

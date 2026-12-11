@@ -7,6 +7,7 @@
 import {
 	PROFILE_JOBS,
 	effectiveProfile,
+	type GlobalSettings,
 	normalizeModelProfile,
 	normalizeOverrides,
 	overrideField,
@@ -175,6 +176,26 @@ export const putProfile = (d: ModelSettingsDeps, patch: unknown): Promise<{ prof
 	inTurn('profile', () => saveProfile(d, patch));
 
 async function saveProfile(d: ModelSettingsDeps, patch: unknown): Promise<{ profile: ModelProfile } | Refusal> {
+	const next = await checkProfile(d, patch);
+	return isRefusal(next) ? next : { profile: d.settings.setProfile(next) };
+}
+
+/** `PUT /api/admin/rules` (A-16): a profile patch checked as `putProfile` checks it, then it and the box limits saved
+ *  in one transaction (#5458). Nothing is saved on a refusal or a failing write. */
+export const putRules = (
+	d: ModelSettingsDeps,
+	store: Pick<SettingsRepository, 'saveRules'>,
+	patch: { profile?: unknown; global?: Partial<GlobalSettings> }
+): Promise<{ ok: true } | Refusal> =>
+	inTurn('profile', async () => {
+		const next = patch.profile === undefined ? null : await checkProfile(d, patch.profile);
+		if (next && isRefusal(next)) return next;
+		store.saveRules(next, patch.global ?? null);
+		return { ok: true };
+	});
+
+/** The profile `patch` makes, once every field landed and every connected worker it changes took it. */
+async function checkProfile(d: ModelSettingsDeps, patch: unknown): Promise<ModelProfile | Refusal> {
 	if (!isObject(patch)) return { status: 400, code: 'bad_request' };
 	const current = d.settings.getProfile();
 	const merged: Record<string, unknown> = { ...current, ...patch };
@@ -201,9 +222,7 @@ async function saveProfile(d: ModelSettingsDeps, patch: unknown): Promise<{ prof
 		const change = changeFor(before, effectiveProfile(next, own), catalogueIds(w));
 		return change ? [{ workerId: w.workerId, before, change }] : [];
 	});
-	const refused = await confirm(d, asks);
-	if (refused) return refused;
-	return { profile: d.settings.setProfile(next) };
+	return (await confirm(d, asks)) ?? next;
 }
 
 /** A live worker's aligner and speech-to-text ids; none until its catalogue lands. */

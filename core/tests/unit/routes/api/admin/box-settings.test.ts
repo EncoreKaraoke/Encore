@@ -5,6 +5,7 @@ import { test, expect, beforeEach, afterEach } from 'bun:test';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { sql } from 'drizzle-orm';
 import { migratedDb } from '$lib/server/db/test-db';
 import { ADMIN_COOKIE, HostKey } from '$lib/server/host-key';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
@@ -151,7 +152,21 @@ test('rules: GET is Rules; `upgrade` is the profile’s stems.autoUpgrade, saved
 	expect(app.settings.getGlobal().maxProcessesPerSinger).toBe(0);
 });
 
-test('#2575: the rules save is all or nothing; a failing profile or global save puts both back and answers 500', async () => {
+test('#5458: a global write SQLite refuses leaves the profile unchanged, with no put-back to fail as well', async () => {
+	const { app, admin } = install();
+	const before = { global: app.settings.getGlobal(), profile: app.settings.getProfile() };
+	for (const on of ['INSERT', 'UPDATE'])
+		app.db.run(
+			sql.raw(
+				`CREATE TRIGGER no_global_${on} BEFORE ${on} ON global_settings BEGIN SELECT RAISE(ABORT, 'disk full'); END`
+			)
+		);
+	const res = await rules.PUT(event('/api/admin/rules', admin, 'PUT', { upgrade: true, perSinger: 0 }));
+	expect(await answer(res)).toEqual([500, 'internal']);
+	expect({ global: app.settings.getGlobal(), profile: app.settings.getProfile() }).toEqual(before);
+});
+
+test('#2575: the rules save is all or nothing; a failing profile or global save saves neither and answers 500', async () => {
 	const { app, admin } = install();
 	const settings = app.settings;
 	const before = { global: settings.getGlobal(), profile: settings.getProfile() };
@@ -171,7 +186,7 @@ test('#2575: the rules save is all or nothing; a failing profile or global save 
 	expect(await answer(await put())).toEqual([500, 'internal']);
 	expect({ global: settings.getGlobal(), profile: settings.getProfile() }).toEqual(before);
 
-	// The profile saved, then the global save failed: the profile goes back too.
+	// The profile written, then the global save failed: the profile is not kept either.
 	failOnce('setGlobal');
 	expect(await answer(await put())).toEqual([500, 'internal']);
 	expect({ global: settings.getGlobal(), profile: settings.getProfile() }).toEqual(before);

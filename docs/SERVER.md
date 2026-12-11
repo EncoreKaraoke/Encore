@@ -81,8 +81,8 @@ key the route doesn't take, or a value out of range, is a `400` and writes nothi
 - **Rules** (A-16). `GET /api/admin/rules` -> `Rules`: `perSinger` (0 = no cap, up to 20), `maxPhones` (0 or 4–40,
   the env cap while `maxPhonesFromEnv`), `upgrade` (the profile's `stems.autoUpgrade`) and `upgradeModel`. `PUT`
   takes any of `perSinger`, `maxPhones`, `upgrade` and answers `Rules`; `upgrade` saves through the profile. The
-  profile and the global settings are two saves, so it is all or nothing: if either fails, both go back as they
-  were and the answer is `500 internal`. A `maxPhones` while `ENCORE_MAX_PHONES` is set is `403 forbidden` with
+  profile and the global settings are written in one transaction, so it is all or nothing: if either write fails,
+  neither is saved and the answer is `500 internal`. A `maxPhones` while `ENCORE_MAX_PHONES` is set is `403 forbidden` with
   `detail.env: 'ENCORE_MAX_PHONES'`, and nothing is written.
 - **Network** (A-14). `GET /api/admin/network` -> `NetworkInfo`: the join address, the addresses on offer (a saved
   one that is neither `ENCORE_PUBLIC_ORIGIN` nor the box's own reads as `proxy`), and the last check.
