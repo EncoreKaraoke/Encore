@@ -2,12 +2,15 @@
 // for the confirm to show. One more song toasts the spec's words.
 import { afterEach, expect, mock, test } from 'bun:test';
 import { en } from '$lib/copy/en';
+import { historyStub } from './history-stub';
 
 const went: string[] = [];
 const toasts: string[] = [];
-void mock.module('$lib/client/shell/history.svelte', () => ({
-	finishMoment: async (path: string) => void went.push(path)
-}));
+// Every export stubbed: `mock.module` is process-wide, and a stub with finishMoment alone broke a later file's
+// `openDrawer` import when they ran in one process (#5472).
+void mock.module('$lib/client/shell/history.svelte', () =>
+	historyStub({ finishMoment: async (path: string) => void went.push(path) })
+);
 void mock.module('$lib/components/enc/toast/toast', () => ({
 	toast: { info: (m: string) => void toasts.push(m), fail: (m: string) => void toasts.push(m) }
 }));
