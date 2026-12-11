@@ -2299,7 +2299,8 @@ and serves nothing, so the worst case is a byte count in the admin library total
     lyrics played tonight, and its recheck reads that again.
   - `screens`: shortcut: always ready with one TV, until D-41 (ENC-API-141).
 - **Schema.** `room_check_state (room_id, check_id, hidden_by, hidden_at, asked_by, asked_at)`, keyed by room and
-  check; `*_by` is a JSON PersonRef. `rooms.started_at` is written by D-39's Start the party, and `room.started` is
+  check; `*_by` is the plain singer id, so the guest prune sees it, and the PersonRef is built on read (#5421).
+  `rooms.started_at` is written by D-39's Start the party, and `room.started` is
   derived from it (`partyStarted`), so it is `false` before Start ([Party lifecycle](#party-lifecycle)).
 - **Worker notes.** `worker:hello` carries `warnings: [{ code, text, detail? }]`, the lines the worker prints at
   boot: `youtube-gap`, `auto-lyrics-off`, `diarize-off`, `no-capabilities`, and `faster-setup`, which says why
