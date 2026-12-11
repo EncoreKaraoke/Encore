@@ -54,6 +54,15 @@ test('a song still being made with a step past its estimate is overdue; on time,
 	expect(snap([{}]).turns[0]).not.toHaveProperty('overdue');
 });
 
+test('#5160: a song being made carries its whole minutes to ready; unknown or overdue carries none', () => {
+	expect(snap([{}], {}, { songReadySec: () => 410 }).turns[0]?.readyMin).toBe(7);
+	expect(snap([{}], {}, { songReadySec: () => 10 }).turns[0]?.readyMin).toBe(1);
+	expect(snap([{}], {}, { songReadySec: () => null }).turns[0]).not.toHaveProperty('readyMin');
+	const late = snap([{}], {}, { songReadySec: () => 410, songOverdue: () => true }).turns[0];
+	expect(late).not.toHaveProperty('readyMin');
+	expect(late?.overdue).toBe(true);
+});
+
 test('#1535: Up for grabs rides the room as songs a line.add takes; none to offer leaves it off', () => {
 	const offered: UpForGrabsSong[] = [{ mediaId: 'm1', title: 'Ready', artist: 'Band' }];
 	expect(snap([], { upForGrabs: offered }).room.upForGrabs).toEqual([{ songId: 'm1', title: 'Ready', artist: 'Band' }]);

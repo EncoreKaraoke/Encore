@@ -199,11 +199,16 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		// Read once per song per broadcast: every socket's view asks the same question.
 		const failed = new Map<string, boolean>();
 		const songFailed = (id: string) => failed.get(id) ?? failed.set(id, failedTonight(app, id)).get(id)!;
+		// #5160: the box's whole line read once, on the first turn that asks.
+		let ready: ReturnType<EncoreApp['workerHub']['readyIn']> | undefined;
+		const readyOf = (id: string) => (ready ??= app.workerHub.readyIn()).get(id);
 		const late = new Map<string, boolean>();
-		const songOverdue = (id: string) => late.get(id) ?? late.set(id, makingOverdue(liveSteps(id))).get(id)!;
+		const songOverdue = (id: string) =>
+			late.get(id) ?? late.set(id, makingOverdue(liveSteps(id)) || readyOf(id)?.overdue === true).get(id)!;
 		return {
 			songFailed,
 			songOverdue,
+			songReadySec: (id) => readyOf(id)?.sec ?? null,
 			roomId: app.activeRoomId,
 			nightId: app.nights.nightOf(app.activeRoomId, app.now()),
 			code: app.rooms.byId(app.activeRoomId)?.code ?? '',

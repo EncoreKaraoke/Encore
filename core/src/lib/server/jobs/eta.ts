@@ -101,6 +101,53 @@ export function etaSec(opts: {
 	return Math.round(left + later.reduce<number>((sum, r) => sum + r! * audioSec, 0));
 }
 
+/** One song the box is making, in dispatch order: a running one carries its `etaSec` (`leftSec`, `ETA_OVERDUE` or
+ *  null), a queued one the work its steps still take (`makeSec`, null when any step's rate or its length is unknown). */
+export type BoxSong = { songId: string; leftSec: number | null } | { songId: string; makeSec: number | null };
+
+/** #5160: seconds until each song is ready, the jobs ahead of it on the box's `slots` included. A slot whose end is
+ *  unknown (no history, a song past its estimate) leaves every song after it null, never a guess.
+ *  shortcut: fetch's own lane isn't counted apart; upgrade if laned boxes' queued figures run long. */
+export function readyInSec(songs: readonly BoxSong[], slots: number): Map<string, number | null> {
+	const out = new Map<string, number | null>();
+	const free: number[] = [];
+	for (const s of songs) {
+		if (!('leftSec' in s)) continue;
+		const left = s.leftSec != null && s.leftSec >= 0 ? s.leftSec : Infinity;
+		out.set(s.songId, Number.isFinite(left) ? left : null);
+		free.push(left);
+	}
+	while (free.length < slots) free.push(0);
+	if (free.length === 0) free.push(Infinity); // no slot at all: nothing queued can say when
+	for (const s of songs) {
+		if (!('makeSec' in s)) continue;
+		free.sort((a, b) => a - b);
+		const at = s.makeSec == null ? Infinity : free[0]! + s.makeSec;
+		free[0] = at;
+		out.set(s.songId, Number.isFinite(at) ? Math.round(at) : null);
+	}
+	return out;
+}
+
+/** A queued song's promised ready time, and how many songs were ahead of it when it was made. */
+export interface ReadyPromise {
+	at: number;
+	ahead: number;
+}
+
+/** #5160: a QUEUED song is overdue a minute past the time it was given. The promise only moves earlier, so a slowing
+ *  box can't hide the miss; it starts over when more songs are ahead than when it was made (the line moved it back). */
+export function promiseOf(
+	prev: ReadyPromise | undefined,
+	figure: { sec: number | null; ahead: number },
+	now: number
+): { promise: ReadyPromise | undefined; overdue: boolean } {
+	const fresh = figure.sec == null ? undefined : { at: now + figure.sec * 1000, ahead: figure.ahead };
+	const keep = prev && figure.ahead <= prev.ahead;
+	const promise = !keep ? fresh : fresh && fresh.at < prev.at ? fresh : { at: prev.at, ahead: figure.ahead };
+	return { promise, overdue: !!promise && now > promise.at + OVERDUE_GRACE_SEC * 1000 };
+}
+
 /** The engine FAMILY a run belongs to, so a box's history survives the request and the report naming it
  *  differently: `demucs` asked, `demucs-mlx` reported; `audiosep` asked, `audiosep:<token>` reported. */
 export function engineFamily(engine: string | null | undefined): string | null {

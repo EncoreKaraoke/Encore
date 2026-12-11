@@ -1527,6 +1527,25 @@ test("the make time reads the room's separator now, not a minute-old one", () =>
 	expect(hub.makeSecPerAudioSec('local')).toBeCloseTo(0.2, 6);
 });
 
+test('#5160: a song queued behind a running one waits for it, on the one slot the box has', () => {
+	const h = harness();
+	const jobId = runningOn(h, 'demucs', 'htdemucs');
+	seedRun(h, 'd', 'stems', 50, { engine: 'demucs-mlx', model: 'htdemucs' }); // 0.5 s/s, the room's default
+	seedRun(h, 'old-a', 'align', 10); // 0.1 s/s
+	h.jobs.enqueue('m2', 'stems', 1, T0);
+	h.setClock(T0 + 40_000);
+	h.hub.handle({ type: 'job:progress', workerId: 'w1', jobId, stage: 'separating', pct: 30 });
+	expect(h.jobs.byId(jobId)!.status).toBe('running');
+	const ready = h.hub.readyIn();
+	expect(ready.get('m1')).toEqual({ sec: 80, overdue: false });
+	// 80 s behind m1, then 200 × 0.5 + 200 × 0.1 of its own.
+	expect(ready.get('m2')).toEqual({ sec: 200, overdue: false });
+	// m1 overruns: m2 has no figure, and its promise comes due a minute after it passes.
+	h.setClock(T0 + 400_000);
+	h.hub.handle({ type: 'job:progress', workerId: 'w1', jobId, stage: 'separating', pct: 30 });
+	expect(h.hub.readyIn().get('m2')).toEqual({ sec: null, overdue: true });
+});
+
 /** A stems job on m1 that core has called overdue (`etaSec: -1`), with the history that made it so. */
 function overdueStems(h: ReturnType<typeof harness>) {
 	const jobId = runningOn(h, 'demucs', 'htdemucs');

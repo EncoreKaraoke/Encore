@@ -829,6 +829,12 @@ queue and playback state was actually lost.
 - **Place and time (D-25).** Every waiting `Turn` carries `round` (its singer's 1st to 5th turn in the line), `place`
   (1-based, null after the first round or when `out`) and `etaMin`, from the same pure `party/derive.ts` `etaOf` a
   phone uses for a "You'd be" preview: what is left of the song on stage, plus each turn ahead's song, rounded up. A turn's numbers depend only on the turns ahead of it, so a reorder upserts the moved range.
+- **Time to ready (#5160).** A turn whose song is being made carries `readyMin`: what is left of its running step,
+  plus its later steps, plus the jobs ahead of it on the box's compute slots (`jobs/eta.ts` `readyInSec`, fed by
+  `WorkerHub.readyIn` in dispatch order). Any unknown part (no history, no length, no worker, a job ahead past its
+  estimate) leaves it off. A queued song keeps the earliest time it was given (`promiseOf`) and is `overdue` a minute
+  after it passes, as a running step is; the promise starts over when the line moves the song back. Whole minutes,
+  so a turn's delta goes out only when its minute changes.
 - **A TV's snapshot.** A `/ws?role=tv` snapshot's `room` is the D-21 `TvSnapshot` instead, so a reload rebuilds
   every TV screen from that one frame (TV-44). `tv/tv-snapshot.ts` builds it from the room as a TV sees it, and
   `tv/scene.ts` decides the scene as a pure function of room state. The QR opens the address this TV's own request
