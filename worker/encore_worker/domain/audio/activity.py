@@ -63,6 +63,32 @@ def envelope(signal: np.ndarray, rate: int, hop: float = HOP_SEC) -> np.ndarray:
     return np.clip(rms / max(loud, 1e-12), 0.0, 1.0)
 
 
+#: A block is sung when its peak is above this; absolute, as a vocals stem is near silence elsewhere (#4711).
+VOICED_FLOOR_DBFS = -40.0
+VOICED_BLOCK_SEC = 0.5
+
+
+def voiced_spans(
+    mono: np.ndarray, rate: int, *, block: float = VOICED_BLOCK_SEC, floor_dbfs: float = VOICED_FLOOR_DBFS
+) -> list[tuple[float, float]]:
+    """Spans (seconds) of blocks whose PEAK, not RMS, is above `floor_dbfs`, touching ones merged."""
+    width = max(1, int(rate * block))
+    blocks = -(-len(mono) // width)
+    if blocks == 0:
+        return []
+    padded = np.zeros(blocks * width, dtype=np.float32)
+    padded[: len(mono)] = np.abs(mono)
+    loud = padded.reshape(blocks, width).max(axis=1) > 10.0 ** (floor_dbfs / 20.0)
+    spans: list[tuple[float, float]] = []
+    for index in np.flatnonzero(loud):
+        start, end = index * block, min((index + 1) * block, len(mono) / rate)
+        if spans and spans[-1][1] >= start:
+            spans[-1] = (spans[-1][0], end)
+        else:
+            spans.append((start, end))
+    return spans
+
+
 def expected_envelope(spans: Sequence[tuple[float, float]], frames: int, hop: float = HOP_SEC) -> np.ndarray:
     """A 0/1 envelope of where a SHEET claims singing happens.
 
