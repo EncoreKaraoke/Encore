@@ -457,3 +457,26 @@ test('AC4: Add all, preview and add, is the owner’s only; anyone else gets 404
 	expect([othersAdd.status, (await json(othersAdd)).code]).toEqual([404, 'not_found']);
 	expect((await add(theo.sessionToken, {})).status).toBe(400);
 });
+
+test('#5377: a gone seat in a full room cannot Add all its way back in past the phone cap', async () => {
+	const before = process.env.ENCORE_MAX_PHONES;
+	process.env.ENCORE_MAX_PHONES = '2';
+	try {
+		const app = installApp();
+		// Ben is gone (no socket, no songs) with a playlist; Xi and Ana are here, so the room is full.
+		const ben = guest(app, 'Ben');
+		const id = await playlist(app, ben.sessionToken);
+		await put(ben.sessionToken, id, { op: 'add', songId: 'ready1' });
+		for (const name of ['Xi', 'Ana']) app.presence.connect(guest(app, name).id, app.now());
+		const r = await addAllRoute(
+			event(`/api/me/playlists/${id}/add-all`, 'POST', ben.sessionToken, { id }, { confirm: true })
+		);
+		// A turn in the line would make Ben a member (a pending song keeps a seat), and his socket would then get in.
+		expect([r.status, (await json(r)).code]).toEqual([401, 'not_joined']);
+		expect(app.state.entries.filter((e) => e.singerId === ben.id)).toHaveLength(0);
+		expect(app.singers.bySessionToken(ben.sessionToken)).toBeNull();
+	} finally {
+		if (before === undefined) delete process.env.ENCORE_MAX_PHONES;
+		else process.env.ENCORE_MAX_PHONES = before;
+	}
+});
