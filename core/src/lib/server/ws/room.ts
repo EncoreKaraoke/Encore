@@ -492,10 +492,21 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			: previousCodeOf(app.rooms.codeState(app.activeRoomId), app.now());
 		// A fixture room brings its own card and crate (T-09's and T-10's states); a real one asks the hub's.
 		const hold = fixture ? (fixture.hold ?? null) : holdNow(room, featuredCrate?.id);
-		// A fixture's song on stage plays on from when the fixture loaded (T-04).
+		// A fixture's song on stage plays on from when the fixture loaded (T-04). A `T-03/*` song's intro ends on its own
+		// count, as the hub's does (D-37): from then it plays, so the stage takes it (#5352 holds a song still in its intro).
+		const introOver =
+			fixture?.introEndsAt !== undefined && room.now?.state === 'intro' && app.now() >= fixture.introEndsAt;
+		const from = introOver ? fixture!.introEndsAt : fixture?.loadedAt;
 		const staged =
-			fixture?.loadedAt && room.now
-				? { ...room, now: { ...room.now, positionAt: new Date(fixture.loadedAt).toISOString() } }
+			from && room.now
+				? {
+						...room,
+						now: {
+							...room.now,
+							...(introOver && { state: 'playing' as const, startedAt: new Date(from).toISOString() }),
+							positionAt: new Date(from).toISOString()
+						}
+					}
 				: room;
 		return buildTvSnapshot(staged, {
 			now: app.now(),
