@@ -7,6 +7,8 @@ import type { HubDeps } from '$lib/server/realtime/hub';
 import { createPlayback } from '$lib/server/realtime/playback-cmd';
 import { handlePlayerCommand, leadInEndsAt } from '$lib/server/realtime/player';
 import { firstLineOf, firstLineSec, warmLeadIn } from '$lib/server/realtime/lead-in';
+import { buildRoomSnapshot } from '$lib/server/realtime/room-snapshot';
+import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
 import { createSigner } from '$lib/server/signed-token';
 import { AuthoritativeState } from '$lib/server/state/store';
 
@@ -66,7 +68,18 @@ async function room(
 		now += ms;
 		jest.advanceTimersByTime(ms);
 	};
-	return { state, deps, tick, published };
+	// The room's `now`, its lead-in fact read as `room.ts` reads it.
+	const shown = () =>
+		buildRoomSnapshot({ type: 'queue:sync', rev: state.rev, entries: [...state.entries], media: [m] }, state.playback, {
+			roomId: 'r1',
+			code: 'ABC123',
+			viewer: undefined,
+			tvStatus: 'ok',
+			now,
+			cheers: EMPTY_CHEERS,
+			leadIn: leadInEndsAt(deps) !== null
+		}).now;
+	return { state, deps, tick, published, now: shown };
 }
 
 function withFakeTimers(body: () => Promise<void>): () => Promise<void> {
@@ -112,6 +125,25 @@ test(
 		expect(leadInEndsAt(r.deps)).toBeNull();
 		expect(r.published).toEqual(['playback:state']);
 		expect(r.state.headRev).toBe(head);
+	})
+);
+
+test(
+	'`now` carries the first line only over the lead-in: not on the count path, and not after a Restart',
+	withFakeTimers(async () => {
+		const r = await room(media('m1', 'lyrics/long.json'));
+		handlePlayerCommand({ cmd: 'play' }, r.deps);
+		expect(r.now()?.firstLineSec).toBe(8);
+		r.tick(1_000);
+		handlePlayerCommand({ cmd: 'restart', entryId: 'theo' }, r.deps);
+		expect(r.state.playback).toMatchObject({ isPlaying: true, positionSec: 0 });
+		expect(leadInEndsAt(r.deps)).toBeNull();
+		expect(r.now()?.firstLineSec).toBeUndefined();
+
+		const count = await room(media('m2', 'lyrics/short.json'));
+		handlePlayerCommand({ cmd: 'play' }, count.deps);
+		expect(count.now()?.state).toBe('intro');
+		expect(count.now()?.firstLineSec).toBeUndefined();
 	})
 );
 
