@@ -3815,7 +3815,8 @@ Which band shows is `bandAt` (above).
 
 - **Layout:** the 288 px QR plate (a frame box, `min(18rem, 30vw)`) and the copy column 48 px apart, centred in the
   safe frame; the host chip in its bottom-right corner, with the column kept clear of it.
-- **States:** the box starting (`waiting`) wins, then the room full (`room.full`, the join's own rule: every held
+- **States:** the box starting (`waiting`, fixture-only: a live snapshot's `boxReady` is always true, since a TV
+  gets no snapshot before core is up, `T-01/waiting`, #5271) wins, then the room full (`room.full`, the join's own rule: every held
   seat, away ones too, and a cap of 0 is none, #5257, #5258), then a code change (the old code struck for 4 s),
   then a newcomer ("Joined" and their chip for 2 s, restarted by the next; only someone who wasn't among the newest
   before, so the newest leaving greets nobody, `arrival`, #5002). Both holds are timeouts started by a
