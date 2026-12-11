@@ -176,25 +176,32 @@
 			{/if}
 
 			<div class="go" data-region="turn-actions">
-				{#if open}
-					<Button variant="primary" size="action" block offline={offline} bind:ref={actBtn} onclick={onsolo}
-						><Mic aria-hidden="true" />{t.turn.singSolo}</Button
-					>
-				{:else if ready}
-					<Button variant="quiet" size="action" block offline={offline} bind:ref={actBtn} onclick={() => onready(false)}
-						>{t.turn.notReady}</Button
-					>
-				{:else}
-					<Button
-						variant="primary"
-						size="action"
-						block
-						loading={readyPending}
-						offline={offline}
-						bind:ref={actBtn}
-						onclick={() => onready(true)}><Check aria-hidden="true" />{t.turn.imReady}</Button
-					>
-				{/if}
+				<div class="pin">
+					{#if open}
+						<Button variant="primary" size="action" block offline={offline} bind:ref={actBtn} onclick={onsolo}
+							><Mic aria-hidden="true" />{t.turn.singSolo}</Button
+						>
+					{:else if ready}
+						<Button
+							variant="quiet"
+							size="action"
+							block
+							offline={offline}
+							bind:ref={actBtn}
+							onclick={() => onready(false)}>{t.turn.notReady}</Button
+						>
+					{:else}
+						<Button
+							variant="primary"
+							size="action"
+							block
+							loading={readyPending}
+							offline={offline}
+							bind:ref={actBtn}
+							onclick={() => onready(true)}><Check aria-hidden="true" />{t.turn.imReady}</Button
+						>
+					{/if}
+				</div>
 				<div class="textrow">
 					{#if !partner}
 						<button class="lnk" type="button" aria-disabled={offline || undefined} onclick={gated(onlater)}
@@ -217,6 +224,7 @@
 		min-height: 100dvh;
 		display: flex;
 		width: 100%;
+		container: deck / inline-size;
 	}
 	.bd {
 		box-sizing: border-box;
@@ -392,6 +400,28 @@
 		padding: var(--enc-space-md) var(--enc-space-lg) var(--enc-space-xl);
 		border-radius: 0 0 var(--enc-radius-lg) var(--enc-radius-lg);
 		background: linear-gradient(to bottom, transparent, var(--enc-color-surface-base) var(--enc-space-md));
+	}
+	/* #5402 (ruling A): in em, so it follows the text size. At 320 / 130 % only I'm ready is pinned and the links follow
+	   it in the card, so the song card isn't covered; at 200 % nothing is pinned. */
+	@container deck (width < 16em) {
+		.go {
+			display: contents;
+		}
+		.pin {
+			position: sticky;
+			bottom: var(--dock-h, 0rem);
+			margin-inline: calc(-1 * var(--enc-space-md));
+			padding: var(--enc-space-sm) var(--enc-space-md);
+			background: linear-gradient(to bottom, transparent, var(--enc-color-surface-base) var(--enc-space-sm));
+		}
+	}
+	@container deck (width < 13em) {
+		.pin {
+			position: static;
+			margin-inline: 0;
+			padding: 0;
+			background: none;
+		}
 	}
 	.textrow {
 		display: flex;

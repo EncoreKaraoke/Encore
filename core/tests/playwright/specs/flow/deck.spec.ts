@@ -133,12 +133,25 @@ test('G-23-AT-04: when Sam is up, On deck turns into You’re up in place, with 
 	});
 });
 
-test('G-23-AT-01: at 320 × 130 % I’m ready is in view', async ({ room }) => {
+test('G-23-AT-01: at 320 × 130 % I’m ready is in view, over neither the song nor past the card', async ({ room }) => {
 	const page = await samOnTurn(room);
 	await page.setViewportSize({ width: 320, height: 640 });
 	await page.evaluate(() => (document.documentElement.dataset.text = '130'));
 	await whileOnDeck(room, page, 'duet', undefined, async () => {
-		await expect(page.locator(DECK).getByRole('button', { name: "I'm ready" })).toBeInViewport({ ratio: 1 });
+		const deck = page.locator(DECK);
+		const ready = deck.getByRole('button', { name: "I'm ready" });
+		await expect(ready).toBeInViewport({ ratio: 1 });
+		const box = (l: ReturnType<Page['locator']>) => l.boundingBox().then((b) => b!);
+		const [song, go, card, up] = await Promise.all([
+			box(deck.locator('[data-region="turn-song"] .title')),
+			box(ready),
+			box(deck.locator('[data-region="turn-deck"]')),
+			box(deck.getByRole('button', { name: 'Key up' }))
+		]);
+		// #5402 (ruling A): only I'm ready is pinned, so the song's title isn't covered at the top of the scroll.
+		expect(go.y).toBeGreaterThanOrEqual(song.y + song.height);
+		// #5419: the key stepper stays inside the card.
+		expect(up.x + up.width).toBeLessThanOrEqual(card.x + card.width);
 	});
 });
 
@@ -269,5 +282,35 @@ test('G-23 §9: You’re next flickers on under the flicker-on exception, once p
 	await room.load('theo');
 	await whileOnDeck(room, page, 'duet', undefined, async () => {
 		await expect(page.locator(`${DECK} h1.lit`)).toHaveCount(0);
+	});
+});
+
+// The PR's frames: DECK_SHOTS=<dir> writes them; any other run skips this.
+test('frames: On deck at 320 × 130 %, scrolled top and bottom, at 320 × 200 % and 390', async ({ room }) => {
+	const dir = process.env.DECK_SHOTS;
+	test.skip(!dir, 'DECK_SHOTS not set');
+	const page = await samOnTurn(room);
+	const shot = async (name: string, width: number, height: number, text: string | null, end = false) => {
+		await page.setViewportSize({ width, height });
+		await page.evaluate((t) => {
+			if (t === '130') document.documentElement.dataset.text = t;
+			else delete document.documentElement.dataset.text;
+			document.documentElement.style.fontSize = t === '200' ? '200%' : '';
+		}, text);
+		await page.evaluate((e) => window.scrollTo(0, e ? document.body.scrollHeight : 0), end);
+		await page.waitForTimeout(400);
+		await page.screenshot({ path: `${dir}/${name}.png` });
+	};
+	await whileOnDeck(room, page, 'duet', undefined, async () => {
+		await shot('deck-320-130-top', 320, 640, '130');
+		await shot('deck-320-130-end', 320, 640, '130', true);
+		await shot('deck-320-200-top', 320, 640, '200');
+		await shot('deck-390', 390, 844, null);
+		// The stepper's wrapped row (#5419): the value above − and + at 320 × 130 %.
+		await shot('deck-320-130-top', 320, 640, '130');
+		const up = page.locator('[data-region="turn-deck"]').getByRole('button', { name: 'Key up' });
+		await up.evaluate((b) => b.scrollIntoView({ block: 'center' }));
+		await page.waitForTimeout(400);
+		await page.screenshot({ path: `${dir}/deck-320-130-stepper.png` });
 	});
 });
