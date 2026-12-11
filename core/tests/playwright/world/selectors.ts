@@ -125,7 +125,7 @@ export const SEL = {
 	/** T-04's Next up pill, in the bottom band (stage/BottomBand.svelte). */
 	tvNextUp: 'main.scene[data-screen="T-04"] .band .next',
 	/** T-04's song title, in its top band (stage/TopBand.svelte). */
-	tvNowSong: 'main.scene[data-screen="T-04"] header.band .title .song',
+	tvNowSong: 'main.scene[data-screen="T-04"] header.band .title',
 	/** T-04's lyric rows (stage/LyricRow.svelte). */
 	tvLyricRow: 'main.scene[data-screen="T-04"] p.ly',
 	/** T-06, the band over whichever screen is up when a song couldn't play (notices/NoticeBand.svelte). */

@@ -582,7 +582,7 @@ function pickMaster(rows: MediaEl[], wantRef: string | undefined): { master: Med
 const TV_SEL = {
 	root: 'main.scene',
 	band: '[data-screen="T-04"] .t04 header.band',
-	nowSong: '[data-screen="T-04"] .t04 header.band .title .song',
+	nowSong: '[data-screen="T-04"] .t04 header.band .title',
 	introSong: '[data-screen="T-03"] .intro p.song',
 	nowName: '[data-screen="T-04"] .t04 header.band .chip .name',
 	attract: '[data-screen="T-01"]',
