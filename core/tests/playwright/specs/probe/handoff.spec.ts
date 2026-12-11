@@ -17,6 +17,7 @@ import { startFakeWorker } from '../../world/workers';
 import { queueReady, readySong, transportTap } from '../../world/actors';
 import { serverPlayback } from './audio-probe-support';
 import { staleNotice } from '$lib/phrasing/stale-phrasing';
+import { toast } from '../../world/toast';
 
 const CARD = '[data-region="song-card"]';
 /** The card's words for a skip the server refused as stale (#3130): a new song is on, or the room went idle. */
@@ -139,7 +140,8 @@ test('a stale skip from the card changes nothing and tells THAT phone the song m
 		await ana.waitForTimeout(300);
 		sock.release();
 
-		await expect(ana.getByText(SKIP_STALE)).toBeVisible({ timeout: 3_000 });
+		// The toast on screen: 50 ms on, its live region repeats the text (#4760).
+		await expect(toast(ana).getByText(SKIP_STALE)).toBeVisible({ timeout: 3_000 });
 		await expect(ana.locator(CARD)).toContainText(/believin/i);
 		// Only the sender is told, and Theo keeps his song.
 		await expect(theo.getByText(SKIP_STALE)).toHaveCount(0);
@@ -251,7 +253,8 @@ test('a stale skip in a room gone idle changes nothing and says the song moved o
 		await ana.waitForTimeout(300);
 		sock.release();
 
-		await expect(ana.getByText(IDLE_STALE)).toBeVisible({ timeout: 3_000 });
+		// The toast on screen: 50 ms on, its live region repeats the text (#4760).
+		await expect(toast(ana).getByText(IDLE_STALE)).toBeVisible({ timeout: 3_000 });
 		expect((await serverPlayback(world.baseURL)).state.currentEntryId).toBeNull();
 	} finally {
 		await worker.stop();
