@@ -139,11 +139,12 @@
 	}
 	/* The reading or the English, grown with the room's lyric size but never under the TV's type floor, and never in the
 	   lyric case (a reading keeps its own letters). A reading with slices fills with the words (#5492, T-04 §8's
-	   DL-BLD-200: the lit line's second wipe pair); the English stays still. */
+	   DL-BLD-200: the lit line's second wipe pair); the English stays still. Either is a line of words, so it is a
+	   sentence's 24 on every row (TV-06, DL-BLD-169). */
 	.sub {
 		grid-column: 2;
 		font-family: var(--enc-font-family-body);
-		font-size: calc(var(--enc-font-size-tv960-secondary) * max(1, var(--ly-scale, 1)));
+		font-size: calc(var(--enc-font-size-tv960-body) * max(1, var(--ly-scale, 1)));
 		font-weight: var(--enc-font-weight-semibold);
 		line-height: 1.25;
 		text-transform: none;
@@ -152,7 +153,6 @@
 		text-wrap: balance;
 	}
 	.ly[data-role='cur'] .sub {
-		font-size: calc(var(--enc-font-size-tv960-body) * max(1, var(--ly-scale, 1)));
 		color: var(--enc-color-text-primary);
 	}
 	/* As a row: as wide as its text, on one line, clipping its own wipe, and resting unsung. One the column can't hold

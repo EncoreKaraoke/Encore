@@ -8,6 +8,7 @@ import { paintGuards, tvBudget, tvQuality, TV_SCALES, TV_VIEWPORT } from '../../
 import { openTvRoom, soundOn } from '../../world/tv-room';
 import { screenBudget } from '../../world/tv-budgets';
 import { lanEnv } from '../../world/core';
+import { t } from '$lib/copy/en-tv';
 
 // The fixture door (D-32) needs a build made with ENCORE_FIXTURES=1 (docs/E2E.md#behaviour-suites).
 test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
@@ -289,6 +290,57 @@ for (const scale of TV_SCALES)
 				})
 			);
 			for (const [i, x] of rows.entries()) expect(x.chip, `row ${i + 1}`).toBeLessThanOrEqual(x.end + 0.5);
+		} finally {
+			await ctx.close();
+		}
+	});
+
+for (const scale of TV_SCALES)
+	test(`T-02-AT-16 held hero (DL-BLD-173) x${scale}: On hold after the artist, whole, on the last line`, async ({
+		world,
+		browser
+	}) => {
+		const { ctx, page } = await open(browser, world.baseURL, 'at=crowd8&state=T-02/held', scale);
+		try {
+			const hero = page.locator('[data-song-line] [data-held]');
+			const row = page.locator('[data-line-row] [data-held]').first();
+			await expect(hero).toHaveText(t.tv.line.onHold);
+			await expect(row).toBeVisible();
+			// The same component: equal colour, background and icon.
+			const look = (el: Element) => {
+				const cs = getComputedStyle(el);
+				return [cs.color, cs.backgroundColor, el.querySelector('svg')?.innerHTML ?? ''];
+			};
+			expect(await hero.evaluate(look)).toEqual(await row.evaluate(look));
+			// A title and artist that wrap: the tag sits on the clamp's last line, whole, and the "…" is the text's.
+			const long = 'Bohemian Rhapsody (Remastered 2011) and a Much Longer Title Still';
+			const fit = await page.locator('[data-song-line]').evaluate((p, title) => {
+				const clamp = p.querySelector<HTMLElement>('.clamp')!;
+				// One line's height, from a one-letter text (the line height is `normal`).
+				clamp.dataset.artist = '';
+				clamp.textContent = 'A';
+				const lh = clamp.getBoundingClientRect().height;
+				clamp.textContent = title;
+				clamp.dataset.artist = ' - Queen and the Very Long Orchestra of Somewhere';
+				const tag = p.querySelector<HTMLElement>('[data-held]')!;
+				const c = clamp.getBoundingClientRect();
+				const g = tag.getBoundingClientRect();
+				return {
+					lines: Math.round(c.height / lh),
+					tagBottom: g.bottom,
+					clampBottom: c.bottom,
+					lh,
+					clipped: tag.scrollWidth > tag.clientWidth + 0.5,
+					inside: g.right <= p.getBoundingClientRect().right + 0.5,
+					cut: clamp.scrollHeight > clamp.clientHeight + 0.5
+				};
+			}, long);
+			expect(fit.lines).toBe(2);
+			expect(Math.abs(fit.tagBottom - fit.clampBottom)).toBeLessThan(fit.lh / 2);
+			expect(fit.clipped).toBe(false);
+			expect(fit.inside).toBe(true);
+			expect(fit.cut).toBe(true);
+			await expect(hero).toHaveText(t.tv.line.onHold);
 		} finally {
 			await ctx.close();
 		}

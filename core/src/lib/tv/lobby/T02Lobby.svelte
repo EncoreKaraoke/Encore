@@ -22,6 +22,7 @@
 	import { tvViews } from '../views';
 	import { afterReads, cutsToFit, foldRows, overflowOf, setHidden, shortening, showRows, watchFit } from '../fit';
 	import LineCard from './LineCard.svelte';
+	import HeldTag from './HeldTag.svelte';
 	import IdeaCard from './IdeaCard.svelte';
 	import Rotator from './Rotator.svelte';
 	import Ticker from './Ticker.svelte';
@@ -221,12 +222,14 @@
 			<p class="name dim" class:under-band={sign === 'up-next'} data-drop="3" data-next-up>{t.tv.t02.nextUp}</p>
 			<p class="hero" data-hero><NeonWord text={namesOf(next, tv.people)} size="lyric" glow={nextSlot} /></p>
 			<!-- One text box clamped at 2 lines: the artist is the title's `::after`, in the secondary colour, so a wrapped
-			     line is one box and the clamp is that box's own (no line hidden past it reads as cut or overlapping). -->
+			     line is one box and the clamp is that box's own (no line hidden past it reads as cut or overlapping). A held
+			     hero's On hold tag follows it on its last line, whole (DL-BLD-173). -->
 			<p class="name song" data-song-line>
 				{#if next.status === 'picking'}
 					<em>{t.tv.line.picking}</em>
 				{:else if next.song}
 					<bdi class="clamp" data-artist={t.tv.t03.byArtist(next.song.artist)}>{next.song.title}</bdi>
+					{#if next.status === 'held'}<HeldTag />{/if}
 				{/if}
 			</p>
 		{/if}
@@ -254,7 +257,8 @@
 			<div class="join-card" data-join-card>
 				<TvQr svg={tv.room.qrSvg} code={tv.room.code} size="tv-mid" />
 				<span class="join-text">
-					<span class="name dim" style:--chars={tv.room.address.length}><JoinAt address={tv.room.address} /></span>
+					<span class="name dim" style:--chars={tv.room.address?.length ?? 0}><JoinAt address={tv.room.address} /></span
+					>
 					<span class="lyric-dim" data-tv-code={tv.room.code}>{t.tv.code(tv.room.code)}</span>
 				</span>
 			</div>
@@ -409,6 +413,15 @@
 	.song .clamp::after {
 		content: attr(data-artist);
 		color: var(--enc-color-text-secondary);
+	}
+	/* DL-BLD-173: the text box shrink-wraps, so the tag sits after the artist, and on the last line when it wraps. */
+	.song:has(> :global([data-held])) {
+		display: flex;
+		align-items: last baseline;
+		gap: var(--enc-space-xs);
+	}
+	.song > .clamp {
+		min-width: 0;
 	}
 	.card {
 		display: flex;

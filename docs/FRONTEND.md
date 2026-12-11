@@ -3441,7 +3441,8 @@ open duet.
 - **The parts:** `LineCard` (C6 on the TV, keyed rows, each one line "{n} {name} · {song}" with the song cut first,
   DL-BLD-74, and left out under 3 em, #4218; "Picking another song" and the quiet On hold tag, always whole: the
   chip and song share what it leaves, #4533; on T-02 it is "Then" and starts after the hero, `skip`, each row keeping
-  its place number and "+ n more" counting the rest, DL-BLD-168),
+  its place number and "+ n more" counting the rest, DL-BLD-168; the tag is `HeldTag`, which a held hero's song line
+  draws too, after the artist and on its last line when it wraps, DL-BLD-173),
   `IdeaCard`, `Rotator` (one child at a time on `tvClock`'s slot, a 420 ms opacity fade, a swap under reduced motion;
   while it rotates, new items show at the next tick, never swapping the card on show, #5271 nit 6) and `WhosHere`
   (the bubbles and "n here" at every headcount, DL-OWN-23; the host chip last; the newest arrival, as T-01 reads it,
@@ -3455,7 +3456,7 @@ open duet.
   the instruction is never cut and the border never runs past the column (#5040; `?state=T-02/open-long` is
   "Maximiliana" and "Bohemian Rhapsody (Remastered 2011)", `T-02/open-wide` the same with 16 wide letters).
 - **Fixtures:** `?state=T-02` puts any moment between songs (the song on stage just ended, so "Nice one" names it);
-  `T-02/open`, `T-02/join` and `T-02/held` add an open duet, a newcomer and a held song after the hero's; `T-02/surprise` makes
+  `T-02/open`, `T-02/join` and `T-02/held` add an open duet, a newcomer, and a held hero plus the held row after it; `T-02/surprise` makes
   the next song a surprise, so the TV names it "Surprise song" (the stand-in every viewer but its singer gets).
 - **The ideas** are the room's Up for grabs (SERVER.md, `tvIdeasOf`): the same pick the phones are offered, three at
   most. With none (the host's switch off, or nothing made) the section, heading and all, is not drawn: owner ruling,
@@ -4382,7 +4383,7 @@ far for the scene's `soFarMs` (see [T-11 So far](#t-11-so-far-enc-tvr-611)). The
 **An unroutable join address is the host's to fix** (redesign T6, P09). The host is told by D-13's "Phones can join",
 which reads not ready for a loopback, unspecified (0.0.0.0, ::) or single-label address (`isUnreachableJoinOrigin` in
 `server/loopback.ts`), and A-14's reach checks tell the admin. The one exception is a box whose only address is
-loopback (#5273): a QR there goes nowhere, so `TvSnapshot.room` carries no `qrSvg` and no `address`. The plate keeps
+loopback (#5273): a QR there goes nowhere, so `TvSnapshot.room`'s `qrSvg`, `joinUrl` and `address` are `null`. The plate keeps
 its frame with the loading icon alone, no word (TVS-52, DL-BLD-170), and the room code shows once, beside it; T-01 drops
 its "go to" line and its hero
 reads "Almost ready"; the stage's lyric join keeps its code with no QR. `tv-stage-words` holds that no TV screen

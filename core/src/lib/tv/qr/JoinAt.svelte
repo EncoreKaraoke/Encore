@@ -3,13 +3,13 @@
 <script lang="ts">
 	import { t } from '$lib/copy/en-tv';
 
-	let { address }: { address: string } = $props();
+	let { address }: { address: string | null } = $props();
 
-	const text = $derived(t.tv.t02.joinAt(address));
-	const at = $derived(text.lastIndexOf(address));
+	const text = $derived(address ? t.tv.t02.joinAt(address) : '');
+	const at = $derived(address ? text.lastIndexOf(address) : 0);
 </script>
 
-<!-- #5273: no address phones can open says nothing here; the QR's place says it. -->
+<!-- #5273: no address phones can open (null, TVS-52) says nothing here; the QR's place says it. -->
 {#if address}{text.slice(0, at)}<span class="addr" data-join-address>{address}</span>{text.slice(
 		at + address.length
 	)}{/if}

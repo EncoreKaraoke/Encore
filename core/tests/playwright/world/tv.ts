@@ -30,7 +30,7 @@ export const TV_RATES = [6, 4] as const;
 export const TV_BUDGET = TV_BUDGETS.perf;
 /** 04 TV-05: text and controls sit inside 48 px left/right and 27 px top/bottom. */
 export const TV_SAFE = { x: 48, y: 27 } as const;
-/** 04 TV-06: no text under 20 px; sentences (`data-tv-text="body"`) not under 24. */
+/** 04 TV-06: no text under 20 px; a sentence (4+ words outside a `data-tv-role`, DL-BLD-169) not under 24. */
 export const TV_FLOOR = { any: 20, body: 24 } as const;
 
 /** TVS-35: each screen spec runs every state over this matrix. */
@@ -89,7 +89,15 @@ export async function tvQuality(page: Page): Promise<string[]> {
 				if (r.width <= 1 && r.height <= 1 && cs.overflow !== 'visible') continue;
 				texts.push({ el, r });
 				const px = parseFloat(cs.fontSize);
-				const min = el.closest('[data-tv-text="body"]') ? floor.body : floor.any;
+				// DL-BLD-169: a sentence is a text node of 4+ words outside a name, title or sign (`data-tv-role`).
+				const words = [...el.childNodes]
+					.filter((n) => n.nodeType === 3)
+					.map((n) => n.textContent!)
+					.join(' ')
+					.split(/\s+/)
+					.filter(Boolean).length;
+				const sentence = (words >= 4 && !el.closest('[data-tv-role]')) || el.closest('[data-tv-text="body"]');
+				const min = sentence ? floor.body : floor.any;
 				if (px < min) out.push(`type floor: ${name(el)} is ${px} px, under ${min} px`);
 				if (cs.textOverflow !== 'ellipsis' && el.scrollWidth > el.clientWidth + 1 && cs.overflowX !== 'visible')
 					out.push(`overflow: ${name(el)} is ${el.scrollWidth} px wide in a ${el.clientWidth} px box`);

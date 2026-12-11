@@ -10,8 +10,8 @@
 	import type { JoinShow } from '../on-screen';
 
 	interface TvQrProps {
-		/** `snapshot.room.qrSvg`. */
-		svg: string;
+		/** `snapshot.room.qrSvg`; null with no join address (TVS-52). */
+		svg: string | null;
 		code: string;
 		size: 'tv-attract' | 'tv-corner' | 'tv-mid';
 		state?: 'default' | 'success' | 'expired' | 'loading' | 'waiting' | 'full';

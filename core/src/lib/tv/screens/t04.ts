@@ -64,7 +64,7 @@ export function turnViewOf(turn: TvTurn | null, people: TvSnapshot['people'], ho
 
 /** The join mark's QR from the server's one-path SVG; an unreadable one draws an empty mark. */
 export function stageRoomOf(room: TvSnapshot['room']): StageRoom {
-	const shape = qrOfSvg(room.qrSvg);
+	const shape = room.qrSvg ? qrOfSvg(room.qrSvg) : null;
 	return { code: room.code, qrPath: shape?.d ?? '', qrSize: 0, viewBox: shape?.viewBox ?? '0 0 1 1' };
 }
 

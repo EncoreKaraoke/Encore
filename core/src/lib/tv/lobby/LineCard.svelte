@@ -7,8 +7,8 @@
 <script lang="ts">
 	import type { TvSnapshot, TvTurn } from '$lib/contract';
 	import { t } from '$lib/copy/en-tv';
-	import Clock from '$lib/components/enc/icons/Clock.svelte';
 	import TvChip from '../chips/TvChip.svelte';
+	import HeldTag from './HeldTag.svelte';
 	import { personOf } from '../person';
 
 	let {
@@ -59,9 +59,7 @@
 					</span>
 				</span>
 				<!-- Beside the song, not in it: the song is cut first and the tag stays whole. -->
-				{#if turn.status === 'held'}<span class="held" data-held
-						><Clock aria-hidden="true" /><span class="word">{t.tv.line.onHold}</span></span
-					>{/if}
+				{#if turn.status === 'held'}<HeldTag />{/if}
 			</li>
 		{/each}
 	</ol>
@@ -164,29 +162,14 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	/* The song's own xs from its title, inside the row's md gap. */
-	/* T-02 §3: the quiet On hold tag, a clock before its word. */
-	.held {
-		flex: none;
-		display: inline-flex;
-		align-items: center;
-		gap: var(--enc-space-2xs);
-		color: var(--enc-color-text-secondary);
+	/* The tag's xs from the song, inside the row's md gap. */
+	.row > :global([data-held]) {
 		margin-inline-start: calc(var(--enc-space-xs) - var(--enc-space-md));
-		padding: 0 var(--enc-space-xs);
-		border-radius: var(--enc-radius-tv-xs);
-		background: var(--enc-color-surface-raised);
-		font-size: var(--enc-font-size-tv960-secondary);
-	}
-	.held :global(svg) {
-		flex: none;
-		width: 1em;
-		height: 1em;
 	}
 	/* #4690: a row in a frame box narrower than 21rem (the 1.3 text, 351 wide) keeps the clock alone, so the word
 	   doesn't cut the name beside it to a letter ("B… On hold"); the word stays for a screen reader. */
 	@container row (width < 21rem) {
-		.held .word {
+		.row :global([data-held] .word) {
 			position: absolute;
 			inline-size: 1px;
 			block-size: 1px;
