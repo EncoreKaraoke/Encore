@@ -167,16 +167,28 @@ test('a phase picked mid-song: the TV gets T-09 and the new data-phase as song 1
 	const tv = await connect('role=tv');
 	await Bun.sleep(50);
 	const deps = room.depsFor(phoneSide!);
-	const { to, ids } = songOneWithAPick();
-	const from = tv.frames.length;
-	handleTelemetry({ entryId: ids[0], positionSec: 100, ended: true }, deps);
-	const after = () => deltas(tv.frames.slice(from));
-	expect(await until(() => after().some((d) => d.type === 'tv.scene' && d.scene === 'phase'))).toBe(true);
-	// The room's phase (the TV's `data-phase`) moved in the same hand-off; song 2 has not started.
-	expect(after().some((d) => d.type !== 'tv.scene' && JSON.stringify(d).includes(`"phase":"${to}"`))).toBe(true);
-	expect(deps.state.playback.currentEntryId).toBeNull();
-	// The card's end: song 2 starts.
-	expect(await until(() => deps.state.playback.currentEntryId === ids[1])).toBe(true);
+	// Core's clock stands still until the test moves it, so the card ends when the test says, not when a real timer
+	// gets round to it on a busy runner (#5475).
+	const real = app.now;
+	let clock = Date.now();
+	app.now = () => clock;
+	try {
+		const { to, ids } = songOneWithAPick();
+		const from = tv.frames.length;
+		handleTelemetry({ entryId: ids[0], positionSec: 100, ended: true }, deps);
+		const after = () => deltas(tv.frames.slice(from));
+		expect(await until(() => after().some((d) => d.type === 'tv.scene' && d.scene === 'phase'))).toBe(true);
+		// The room's phase (the TV's `data-phase`) moved in the same hand-off; song 2 has not started.
+		expect(after().some((d) => d.type !== 'tv.scene' && JSON.stringify(d).includes(`"phase":"${to}"`))).toBe(true);
+		expect(deps.state.playback.currentEntryId).toBeNull();
+		// The card's end, and a broadcast gets there before the card's own timer: song 2 still starts. That broadcast
+		// used to run the card out and take its timer with it, so the room stalled (#5475).
+		clock += TV_TIMINGS.phaseMs + 1;
+		room.broadcast(null);
+		expect(await until(() => deps.state.playback.currentEntryId === ids[1])).toBe(true);
+	} finally {
+		app.now = real;
+	}
 	tv.ws.close();
 });
 

@@ -673,6 +673,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	 *  broadcast, as it would were no one cheering. */
 	function broadcast(e: ServerEvent | null, cheered = false): void {
 		const topic = broadcastTopicFor(app.activeRoomId);
+		// The card on show as this broadcast begins: building the views below can run it out (#5475).
+		const cardOnShow = holds.endsAt();
 		const secret = hiddenFrom(state.entries, undefined).length > 0;
 		// D-37: "You're up" when the turn's intro begins (its phone shows Start), or else when the TV starts the song
 		// (`startedId`), once per turn; to every phone of its singer and of a joined partner
@@ -744,6 +746,9 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		}
 		tv.boundary();
 		armHold();
+		// A card that ran out inside this broadcast, before its timer fired, took that timer with it: its end still
+		// starts the turn that waited for it, as the timer would have (#5475). A slow timer stalled the room here.
+		if (cardOnShow !== null && holds.endsAt() === null) setTimeout(timedBroadcast, 0).unref?.();
 		if (state.playback.currentEntryId !== stageSeen) {
 			stageSeen = state.playback.currentEntryId;
 			queueMicrotask(phaseTick);

@@ -134,14 +134,19 @@ test('a throw: a read that throws keeps nothing, and a write that throws leaves 
 
 test('async: a write another task makes while a reader awaits is what the reader reads next', async () => {
 	const { rooms, room, client } = setup();
+	// Ordered by a promise, not by which timer fires first (#5475): the reader reads, suspends until the writer says
+	// it wrote, then reads again.
+	let wrote!: () => void;
+	const written = new Promise<void>((resolve) => (wrote = resolve));
 	const reader = (async () => {
 		const before = rooms.startedAt(room.id);
-		await Bun.sleep(5);
+		await written;
 		return [before, rooms.startedAt(room.id)];
 	})();
 	const writer = (async () => {
 		await Bun.sleep(1);
 		client.query('UPDATE rooms SET started_at = 77 WHERE id = ?').run(room.id);
+		wrote();
 	})();
 	await writer;
 	expect(await reader).toEqual([null, 77]);
