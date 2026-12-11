@@ -53,7 +53,15 @@ function event(cookies: Jar, path: string, method = 'GET', body?: unknown, route
 		headers,
 		body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body)
 	});
-	return { request, url, cookies, params, getClientAddress: () => '10.1.0.9', route: { id: route } } as never;
+	return {
+		request,
+		url,
+		cookies,
+		params,
+		getClientAddress: () => '10.1.0.9',
+		route: { id: route },
+		locals: {}
+	} as never;
 }
 const putKey = (cookies: Jar, key: string, body: unknown) =>
 	put(event(cookies, `${PATH}/${key}`, 'PUT', body, `${PATH}/[key]`, { key }));

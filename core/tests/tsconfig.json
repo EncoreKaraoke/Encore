@@ -44,5 +44,6 @@
 			"$routes/*": ["../src/routes/*"]
 		}
 	},
-	"include": ["**/*.ts", "../src/lib/server/multicast-dns.d.ts"]
+	// app.d.ts types `event.locals` (#5427), which the hook and the routes these tests import read.
+	"include": ["**/*.ts", "../src/lib/server/multicast-dns.d.ts", "../src/app.d.ts"]
 }

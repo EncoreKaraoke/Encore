@@ -69,6 +69,7 @@ function event(path: string, method: string, cookies: ReturnType<typeof jar>, bo
 		url,
 		params: { personId: 'someone' },
 		route: { id: routeId ?? path },
+		locals: {},
 		getClientAddress: () => '192.168.1.50',
 		cookies: { get: cookies.get, set: cookies.set_.bind(cookies), delete: cookies.delete }
 	} as never;

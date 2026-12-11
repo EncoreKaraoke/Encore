@@ -1,3 +1,5 @@
+import type { Caller } from '$lib/server/http/caller';
+
 declare global {
 	namespace App {
 		/** What an error page may read (S-02, AR-27/AR-28): never a stack, a file path or the thrown message. */
@@ -6,7 +8,10 @@ declare global {
 			/** The id `handleError` logged the failure under; shown to nobody. */
 			requestId?: string;
 		}
-		// interface Locals {}
+		interface Locals {
+			/** Who is asking, from the cookies (#5427); each field is looked up when first read. */
+			caller: Caller;
+		}
 		// interface PageData {}
 		interface PageState {
 			/** A new screen's shallow sheet (01 §6.2, AR-08): which one is open over the page. */

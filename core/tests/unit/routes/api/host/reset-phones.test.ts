@@ -79,7 +79,15 @@ function event(path: string, cookies: ReturnType<typeof jar>, body?: unknown, he
 	});
 	// D-03: the person is the path's `[personId]` now; the tests still name it in the body they pass here.
 	const params = { personId: (body as { personId?: string } | undefined)?.personId ?? '' };
-	return { request, url, cookies, params, route: { id: path }, getClientAddress: () => '192.168.1.50' } as never;
+	return {
+		request,
+		url,
+		cookies,
+		params,
+		route: { id: path },
+		locals: {},
+		getClientAddress: () => '192.168.1.50'
+	} as never;
 }
 
 async function hostJar() {
