@@ -13,9 +13,8 @@
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
 	import Queue from '$lib/components/enc/icons/Queue.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
-	import { ops } from '$lib/client/shell/session';
 	import AddAllSummary from './AddAllSummary.svelte';
-	import { fitsOf, nothingWhyOf, stillWaiting, toastOf } from './addall';
+	import { fitsOf, nothingWhyOf, toastOf } from './addall';
 
 	let { id, onclose }: { id: string; onclose: () => void } = $props();
 	const a = t.playlist.addAll;
@@ -58,25 +57,12 @@
 		const name = named?.name ?? '';
 		onclose();
 		navigator.vibrate?.(15);
-		// The toast names your place once the line's deltas for the new turns are in (D-25).
+		// The add answers with your place (D-25), so the toast needn't wait for the line's deltas (#5456).
 		const added = done.added ?? [];
-		const until = Date.now() + 1_500;
-		while (added.length && !added.every((turnId) => party.turns.has(turnId)) && Date.now() < until)
-			await new Promise((r) => setTimeout(r, 50));
-		const first = party.myTurns.map((tid) => party.turns.get(tid)?.place).find((p) => p != null) ?? null;
-		const message = toastOf(done, name, added.length ? first : null);
+		const message = toastOf(done, name, added.length ? (done.place ?? null) : null);
 		if (!added.length) return void toast.info(message);
-		// Undo takes each new turn out again (own picks, D-04); one already on stage stays (#5298).
-		const inLine = (turnId: string) => party.turns.has(turnId);
-		toast.undo(message, {
-			kind: 'local',
-			run: () =>
-				stillWaiting(added, inLine, party.now?.turnId ?? null).forEach((turnId) =>
-					ops()?.run({ op: 'line.remove', turnId })
-				),
-			// Line ops, which the queue holds offline (S-05 §6).
-			offline: true
-		});
+		// Undo takes the new turns out again in one step; one already on stage stays (#5298).
+		toast.undo(message, { kind: 'add-all', id: listId, turnIds: added });
 	}
 </script>
 

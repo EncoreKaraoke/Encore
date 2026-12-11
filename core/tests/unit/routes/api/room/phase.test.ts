@@ -116,6 +116,20 @@ test('PUT mode and lastCall; a wrong value or an empty body is bad_request; not 
 	expect((await put(jar({}), { phase: 'late' })).status).toBe(401);
 });
 
+test('#5455: an Undo puts the phase and held Auto back in one step, or changes neither', async () => {
+	const { app, steps } = installApp();
+	const maya = joined(app, 'Maya');
+	app.rooms.setPhase(app.activeRoomId, { phase: 'peak' });
+	const before = app.rooms.phase(app.activeRoomId);
+	expect((await put(maya.cookies, { phase: 'party', mode: 'auto', hold: true })).status).toBe(400);
+	expect((await put(maya.cookies, { phase: 'warmup', mode: 'manual', hold: true })).status).toBe(400);
+	expect(app.rooms.phase(app.activeRoomId)).toEqual(before);
+	const res = await put(maya.cookies, { phase: 'warmup', mode: 'auto', hold: true });
+	expect((await res.json()).data).toMatchObject({ phase: 'warmup', mode: 'auto', heldUntil: expect.any(String) });
+	expect(app.rooms.phase(app.activeRoomId)).toMatchObject({ phase: 'warmup', mode: 'auto' });
+	expect(steps).toEqual([{ step: { changed: true, switched: 'warmup' }, by: { singerId: maya.id } }]);
+});
+
 test('a host who locked phases: anyone else gets 403 locked', async () => {
 	const { app } = installApp();
 	const host = joined(app, 'Host');

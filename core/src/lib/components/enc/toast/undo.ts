@@ -11,6 +11,8 @@ export type UndoOp =
 	| { kind: 'inverse'; op: PlaybackOp; guardTurnId: string }
 	/** H-08: the phase it switched from, put back by `PUT /api/room/phase`. */
 	| { kind: 'phase'; phase: Phase }
+	/** G-16: Add all's new turns out again in one step, by `POST …/add-all/undo` (#5456). */
+	| { kind: 'add-all'; id: string; turnIds: string[] }
 	/** `offline`: it works with the socket down (an op the queue holds, or this phone's own state); every other Undo
 	 *  waits offline (S-05 §6). */
 	| { kind: 'local'; run: () => void; offline?: true };

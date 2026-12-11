@@ -1496,7 +1496,8 @@ every 10 s and whenever the stage changes.
   (`rooms.phase_held`), so a core restart mid-song still lands it (#5360). Turning auto off drops
   auto's own prompt, whoever turns it off; a held pick stays (#4856).
 - **Who.** `PUT /api/room/phase { phase?, mode?, lastCall?, hold? }` → `ApiOk<PhaseState>` is `canRoom('phases')`. `hold: true` goes only
-  with `mode: 'auto'` and no phase (H-08's Undo): Auto on, held 20 min as Not yet holds it (#4929). The pending answers are the asked
+  with `mode: 'auto'` (H-08's Undo): Auto on, held 20 min as Not yet holds it (#4929); with a phase, that phase comes back
+  in the same step, one `room.patch` (#5455). The pending answers are the asked
   person's, or `canRoom('phases')`; nothing pending is `409 stale`, checked before the lock. A switch by hand sends `notice.phase`; an auto
   one sends none.
 - **Each night fresh.** End the night's close resets the phase to warm-up on auto with Last call off, and drops any
@@ -2397,8 +2398,10 @@ gone, and no "Saved songs" playlist is made, so a playlist exists only once some
   (D-12), a song still to be made is held, so it counts as `ready` and takes no process slot, as the line add books it
   (see Held songs). `POST …/{id}/add-all { confirm: true }` counts again
   and adds what fits, in list order, each through the line's own gate (`handleQueueCommand`), so the line's deltas go
-  out and fair order decides when each plays; a song the line refuses then counts as `dontFit`, and `added` lists the
-  new turns. Both are the owner's only: anyone else's playlist is `404 not_found` (DL-OWN-07). A song not ready whose
+  out and fair order decides when each plays; a song the line refuses then counts as `dontFit`, `added` lists the
+  new turns and `place` is your place in the line after (D-25). `POST …/{id}/add-all/undo { turnIds }` is the toast's
+  Undo, all or nothing (#5456): a turn gone, on stage or sung stays; one that isn't yours is `403 not_yours` and nothing
+  is taken out. All three are the owner's only: anyone else's playlist is `404 not_found` (DL-OWN-07). A song not ready whose
   making failed tonight (`songFailed`, D-11) counts as `cantMake` and is never added, as the list tags it (#5296).
 - **Limits.** Writes share 03's cap, 10 a minute per singer with one back every 6 s (a kept phone also charges its
   person's bucket, as `/api/me`'s writes do, #4000); past it, `429 rate_limited`

@@ -2640,9 +2640,9 @@ dialog is named "Add all to the line" (`aria-label`), not by its title, so the n
   songs, and "Only N fit your picks right now" when the pick limit cuts some (only while something still fits).
   `fitsOf` and `rowsOf` in `addall.ts` are unit-tested.
 - **Add {N} songs** posts `…/add-all { confirm: true }`, closes the sheet, then toasts "{n} added from {name} · {cant}
-  can't be made tonight. You're {ord}." once the new turns are in the store (`toastOf`; "your playlist" when the list's
-  name never came). Undo removes each new turn still waiting with `line.remove`; one already on stage stays
-  (`stillWaiting`, §7, #5298).
+  can't be made tonight. You're {ord}." with the place the add answers (`toastOf`; "your playlist" when the list's
+  name never came). Undo posts the new turns to `…/add-all/undo`, one step, all or nothing; one already on stage stays
+  (§7, #5298, #5456).
 - **With nothing that fits:** a disabled Nothing to add. Its reason is the pick-limit sentence when the picks are
   full, else "Every song is already in your songs or can't be made tonight."
 - **Picks filled since the preview:** the add re-plans, so it answers with none added and `dontFit`, and the toast is
