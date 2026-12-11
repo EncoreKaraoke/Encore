@@ -4,9 +4,8 @@ import type { EncoreApp } from '../app';
 import { apiFail } from '../http/api';
 import { requireJsonType } from '../http/json-body';
 import { withCaller, type CallerEvent } from '../http/with-caller';
-import { keptCaller } from '../people/keep';
+import { historyOwnerOf } from '../http/caller';
 import type { StoredSinger } from '../singers/repository';
-import { historyOwner } from './service';
 import type { HistoryOwner } from './repository';
 
 export type HistoryEvent = CallerEvent;
@@ -23,10 +22,10 @@ export function asHistoryCaller(
 	kind: 'read' | 'write' | 'kept',
 	fn: (app: EncoreApp, caller: HistoryCaller) => Response | Promise<Response>
 ): Promise<Response> {
-	const who = (app: EncoreApp, e: CallerEvent) => historyOwner(app, e.cookies, e);
+	const who = (_: EncoreApp, e: CallerEvent) => historyOwnerOf(e.locals.caller);
 	const cap = kind === 'read' ? undefined : 'write';
-	const gate = (app: EncoreApp, _: HistoryCaller, e: CallerEvent) =>
-		kind === 'kept' && !keptCaller(app, e.cookies, e) ? apiFail(403, 'forbidden') : null;
+	const gate = (_: EncoreApp, __: HistoryCaller, e: CallerEvent) =>
+		kind === 'kept' && !e.locals.caller.person ? apiFail(403, 'forbidden') : null;
 	return withCaller(event, { tag: 'your nights', who, gate, cap, writer: (c) => c.me }, fn);
 }
 

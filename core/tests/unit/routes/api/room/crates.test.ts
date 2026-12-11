@@ -8,6 +8,7 @@ import { PendingDeletes } from '$lib/server/media/library-manage';
 import { Crates } from '$lib/server/crates/repository';
 import { PlayLog } from '$lib/server/media/play-log';
 import { createSigner } from '$lib/server/signed-token';
+import { routeEvent } from '../../../server/http/route-event';
 import { GET as listRoute, POST as createRoute } from '$routes/api/room/crates/+server';
 import { GET as getRoute, PATCH as patchRoute, DELETE as deleteRoute } from '$routes/api/room/crates/[id]/+server';
 import { PUT as itemsRoute } from '$routes/api/room/crates/[id]/items/+server';
@@ -83,7 +84,7 @@ function event(path: string, method: string, cookies: Jar, params: Record<string
 		headers: { host: '192.168.1.20:3000', ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
 		body: body === undefined ? undefined : JSON.stringify(body)
 	});
-	return { request, url, cookies, route: { id: path }, params } as never;
+	return routeEvent({ request, url, cookies, route: { id: path }, params }) as never;
 }
 
 function person(app: App, name: string): Jar {

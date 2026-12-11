@@ -4,12 +4,12 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { apiOk } from '$lib/server/http/api';
 import { withCaller } from '$lib/server/http/with-caller';
-import { roomCaller } from '$lib/server/nights/service';
+import { roomCallerOf } from '$lib/server/http/caller';
 import { tonightRecap } from '$lib/server/nights/history';
 import { heldRead } from '$lib/server/fixture-fault';
 
 export const GET: RequestHandler = (event) =>
 	heldRead(event.locals) ??
-	withCaller(event, { tag: 'your nights', who: (app, e) => roomCaller(app, e.cookies, e) }, (app, { me }) =>
+	withCaller(event, { tag: 'your nights', who: (_, e) => roomCallerOf(e.locals.caller) }, (app, { me }) =>
 		apiOk(tonightRecap(app, me.id))
 	);

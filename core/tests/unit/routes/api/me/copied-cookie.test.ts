@@ -20,6 +20,7 @@ import { GET as listPlaylists, POST as createPlaylist } from '$routes/api/me/pla
 import { DELETE as deletePlaylist } from '$routes/api/me/playlists/[id]/+server';
 import { GET as exportMine } from '$routes/api/me/export/+server';
 import { EMPTY_SONG_PROFILE, type Media } from '$lib/contract';
+import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const ORIGIN = 'http://192.168.1.20:3000';
@@ -82,7 +83,14 @@ const ev = (method: string, path: string, cookies: ReturnType<typeof jar>, body?
 		headers: { host: '192.168.1.20:3000', origin: ORIGIN, 'content-type': 'application/json' },
 		body: body === undefined ? undefined : JSON.stringify(body)
 	});
-	return { request, url, cookies, params, route: { id: path }, getClientAddress: () => '192.168.1.50' } as never;
+	return routeEvent({
+		request,
+		url,
+		cookies,
+		params,
+		route: { id: path },
+		getClientAddress: () => '192.168.1.50'
+	}) as never;
 };
 
 test("a copied singer cookie, kept online, reaches none of the person's nights or saves after the owner returns", async () => {

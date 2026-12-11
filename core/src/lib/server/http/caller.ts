@@ -3,7 +3,8 @@
 // read: a static or asset request reads none, and a field the route never asks for runs no lookup (a device lookup
 // can end a rotated token's grace, so it must not run where it ran before only on demand).
 import type { Cookies } from '@sveltejs/kit';
-import type { EncoreApp } from '../app';
+import { getApp, type EncoreApp } from '../app';
+import type { HistoryOwner } from '../nights/repository';
 import { hostByTokens } from '../host-check';
 import { ADMIN_COOKIE } from '../host-key';
 import { readDevice } from '../people/keep';
@@ -97,4 +98,30 @@ class RequestCaller implements Caller {
 
 export function resolveCaller(app: EncoreApp, req: Req): Caller {
 	return new RequestCaller(app, req);
+}
+
+/** Puts {@link resolveCaller} on `event.locals.caller` behind a lazy getter, so a request that never reads it (an
+ *  asset, a static page) does not even start the app. The hook's one call; tests build their events with it too. */
+export function attachCaller(event: Req & { locals: App.Locals }): void {
+	let caller: Caller | undefined;
+	Object.defineProperty(event.locals, 'caller', {
+		get: () => (caller ??= resolveCaller(getApp(), event)),
+		enumerable: true,
+		configurable: true
+	});
+}
+
+/** The session's singer and whose history they act for: their kept person only when this phone's device proves it
+ *  (#1232). `historyOwner`'s answer, read in the same order: the device only when the singer is kept. */
+export function historyOwnerOf(c: Caller): { me: StoredSinger; owner: HistoryOwner } | null {
+	const me = c.session;
+	if (!me) return null;
+	const personId = me.personId ? (c.person?.id ?? null) : null;
+	return { me, owner: { singerId: me.id, personId } };
+}
+
+/** {@link historyOwnerOf}, only for tonight's singer in the room on now: `roomCaller`'s answer. */
+export function roomCallerOf(c: Caller): { me: StoredSinger; owner: HistoryOwner } | null {
+	const h = historyOwnerOf(c);
+	return h && c.singer ? h : null;
 }

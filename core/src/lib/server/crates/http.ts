@@ -3,7 +3,6 @@
 // Edits are not capped: 03's usual 10 a minute would stop an editor sorting a crate item by item. Only creation is
 // (`createRefusal` in service.ts).
 import type { EncoreApp } from '../app';
-import { joinedSingerId } from '../host-gate';
 import { withCaller, type CallerEvent } from '../http/with-caller';
 import { roomGate, roomGateRefusal } from '../rooms/room-gate';
 
@@ -13,7 +12,7 @@ export function asJoined(
 	kind: 'read' | 'write',
 	fn: (app: EncoreApp, singerId: string, canEdit: boolean) => Response | Promise<Response>
 ): Promise<Response> {
-	const who = (_: EncoreApp, e: CallerEvent) => joinedSingerId(e.cookies) ?? null;
+	const who = (_: EncoreApp, e: CallerEvent) => e.locals.caller.singer?.id ?? null;
 	return withCaller(event, { tag: 'crates', who }, async (app, singerId) => {
 		const gate = roomGate(app, singerId, 'crates');
 		if (kind === 'write' && !gate.ok) return roomGateRefusal(gate);

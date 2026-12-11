@@ -1,9 +1,11 @@
-// #5427 slice 1: resolveCaller reads the same cookies and rows as the helpers it will replace, field by field and only
-// when a field is read, and a stolen or copied cookie fares no better through it than through them.
+// #5427: resolveCaller reads the same cookies and rows as the helpers it replaces, field by field and only when a field
+// is read, and a stolen or copied cookie fares no better through it than through them. Slice 2 adds the owners the
+// withCaller family reads from it (historyOwnerOf, roomCallerOf) and the hook's lazy attachCaller.
 import { test, expect, beforeEach, afterEach } from 'bun:test';
-import { resolveCaller } from '$lib/server/http/caller';
+import { attachCaller, historyOwnerOf, resolveCaller, roomCallerOf } from '$lib/server/http/caller';
 import { adminVia, isHost, joinedSinger } from '$lib/server/host-gate';
 import { keptCaller } from '$lib/server/people/keep';
+import { historyOwner, roomCaller } from '$lib/server/nights/service';
 import type { EncoreApp } from '$lib/server/app';
 import { ADMIN_COOKIE } from '$lib/server/host-key';
 import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE, type KeptDevice, type Person } from '$lib/server/people/repository';
@@ -164,5 +166,35 @@ test('every field agrees with the helper it replaces, for every mix of these coo
 		expect(c.person).toEqual(keptCaller(app, req.cookies, req)?.device.person);
 		expect(c.isAdmin).toBe(isHost(req.cookies));
 		expect(c.adminVia).toBe(adminVia(req.cookies));
+		// Slice 2: the withCaller family's owners, against the cookie readers they replaced there.
+		expect(historyOwnerOf(c)).toEqual(historyOwner(app, req.cookies, req));
+		expect(roomCallerOf(c)).toEqual(roomCaller(app, req.cookies, req));
 	}
+});
+
+test('attachCaller resolves nothing until locals.caller is read, then the same caller for the whole request', () => {
+	const { req } = requestWith({ [SESSION_COOKIE]: 's-ana', [DEVICE_COOKIE]: 'd-ana' });
+	const event = { ...req, locals: {} as App.Locals };
+	attachCaller(event);
+	expect(reads).toEqual([]);
+	expect(event.locals.caller.singer?.id).toBe('ana');
+	expect(event.locals.caller).toBe(event.locals.caller);
+	expect(event.locals.caller.session?.id).toBe('ana');
+	expect(reads).toEqual(['session']);
+});
+
+test('the owner names the person only for a kept singer whose phone proves it; a room caller is tonight’s singer', () => {
+	const owner = (jar: Record<string, string>) => historyOwnerOf(resolveCaller(app, requestWith(jar).req))?.owner;
+	expect(owner({ [SESSION_COOKIE]: 's-ana', [DEVICE_COOKIE]: 'd-ana' })).toEqual({ singerId: 'ana', personId: ana.id });
+	// A copied session cookie is the singer alone, never the person.
+	expect(owner({ [SESSION_COOKIE]: 's-ana' })).toEqual({ singerId: 'ana', personId: null });
+	expect(owner({ [DEVICE_COOKIE]: 'd-ana' })).toBeUndefined();
+	// A singer never kept reads no device at all.
+	reads = [];
+	expect(owner({ [SESSION_COOKIE]: 's-cy', [DEVICE_COOKIE]: 'd-ana' })).toEqual({ singerId: 'cy', personId: null });
+	expect(reads).toEqual(['session']);
+	// Another room's session owns its history but is no one in this room.
+	const old = resolveCaller(app, requestWith({ [SESSION_COOKIE]: 's-old-room' }).req);
+	expect(historyOwnerOf(old)?.me.id).toBe('dee');
+	expect(roomCallerOf(old)).toBeNull();
 });

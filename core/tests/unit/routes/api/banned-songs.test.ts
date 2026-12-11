@@ -23,6 +23,7 @@ import { DELETE as removeBan } from '$routes/api/admin/banned-songs/[key]/+serve
 import { PUT as putBuiltin } from '$routes/api/admin/banned-songs/builtin/+server';
 import { PUT as putPhrases } from '$routes/api/admin/shame-phrases/+server';
 import { POST as resetPhrases } from '$routes/api/admin/shame-phrases/reset/+server';
+import { routeEvent } from '../../server/http/route-event';
 import {
 	BUILTIN_BAN,
 	DEFAULT_SHAME_PHRASES,
@@ -98,7 +99,7 @@ function event(cookies: Jar, path: string, method = 'GET', body?: unknown, route
 	const headers: Record<string, string> = { host: url.host };
 	if (body !== undefined) headers['content-type'] = 'application/json';
 	const request = new Request(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
-	return {
+	return routeEvent({
 		request,
 		url,
 		cookies,
@@ -106,7 +107,7 @@ function event(cookies: Jar, path: string, method = 'GET', body?: unknown, route
 		getClientAddress: () => '10.1.0.9',
 		route: { id: route },
 		locals: {}
-	} as never;
+	}) as never;
 }
 const json = async (r: Response) => (await r.json()) as { ok: boolean; code?: string; detail?: object; data?: any };
 const find = (who: Jar, q: string) => search(event(who, `/api/songs/search?q=${encodeURIComponent(q)}&part=library`));

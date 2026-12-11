@@ -10,13 +10,16 @@ import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { doLeave } from '$lib/server/singers/leave';
 import { stopHost } from '$lib/server/rooms/host-service';
-import { POST as take } from '$routes/api/room/host/+server';
-import { POST as handover } from '$routes/api/room/host/handover/+server';
-import { POST as accept } from '$routes/api/room/host/handover/[id]/accept/+server';
-import { POST as decline } from '$routes/api/room/host/handover/[id]/decline/+server';
+import { POST as takeRoute } from '$routes/api/room/host/+server';
+import { POST as handoverRoute } from '$routes/api/room/host/handover/+server';
+import { POST as acceptRoute } from '$routes/api/room/host/handover/[id]/accept/+server';
+import { POST as declineRoute } from '$routes/api/room/host/handover/[id]/decline/+server';
 import { POST as release } from '$routes/api/admin/rooms/[roomId]/release-host/+server';
 import type { RoomNotice, ServerFrame } from '$lib/contract/socket';
 import type { EncoreApp } from '$lib/server/app';
+import { hooked } from '../../../server/http/route-event';
+
+const [take, handover, accept, decline] = [takeRoute, handoverRoute, acceptRoute, declineRoute].map(hooked);
 
 const APP_KEY = Symbol.for('encore.app');
 const T0 = 1_700_000_000_000;

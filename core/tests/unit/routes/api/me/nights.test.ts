@@ -26,6 +26,7 @@ import { GET as oneNight } from '$routes/api/me/nights/[id]/+server';
 import { POST as keepPost, DELETE as deleteMe } from '$routes/api/me/keep/+server';
 import { EMPTY_SONG_PROFILE, type Media, type QueueEntry, type ServerEvent } from '$lib/contract';
 import type { HubDeps } from '$lib/server/realtime/hub';
+import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const ORIGIN = 'http://192.168.1.20:3000';
@@ -111,7 +112,15 @@ function event(path: string, method: string, p: Phone, body?: unknown, extra: Re
 		headers: { host: '192.168.1.20:3000', ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
 		body: body === undefined ? undefined : JSON.stringify(body)
 	});
-	return { request, url, cookies: p.cookies, route: { id: path }, locals: {}, params: {}, ...extra } as never;
+	return routeEvent({
+		request,
+		url,
+		cookies: p.cookies,
+		route: { id: path },
+		locals: {},
+		params: {},
+		...extra
+	}) as never;
 }
 
 function guest(app: App, name: string) {
