@@ -77,11 +77,13 @@ anything that has drifted from the code.
 
 ## Merging
 
-`main` merges through a GitHub merge queue, squashing each pull request. Add an approved pull request to the queue
-(`gh pr merge N --squash --match-head-commit <sha>`, or the button) instead of merging it yourself. The repository
-has auto-merge off, so a pull request can join the queue only once its own checks have passed. The queue builds
-a temporary commit of `main` plus the entries ahead of it and runs `core-gate` and `worker-gate` on it. The entry
-merges when both pass, and leaves the queue when either fails.
+`main` merges through a GitHub merge queue, squashing each pull request; nothing merges into `main` directly.
+Add an approved pull request to the queue only once its own checks have passed, with the pull request's "Merge when
+ready" button or the GraphQL `enqueuePullRequest` mutation with `expectedHeadOid` set to the reviewed head. The
+repository has auto-merge off, and `gh pr merge` then tries to turn auto-merge on instead of queueing, so it fails.
+The queue builds a temporary commit of `main` plus the entries ahead of it and runs `core-gate` and `worker-gate`
+on it. The entry merges when both pass, and leaves the queue when either fails or takes longer than 120 minutes to
+report. Re-add an entry that timed out; a failed one needs a fix first.
 
 In the queue each workflow runs only the fast jobs behind its gate, picked by the same path filters as a pull
 request but diffed from the group's base commit: `core`, `core-lint`, `css-baseline` and `tv-bundle` in `ci.yml`,
