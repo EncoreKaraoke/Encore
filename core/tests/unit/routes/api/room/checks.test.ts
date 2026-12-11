@@ -21,6 +21,7 @@ import { PUT as adminHide } from '$routes/api/admin/box-warnings/[id]/hidden/+se
 import { POST as ask } from '$routes/api/room/checks/[id]/ask/+server';
 import { POST as seen, DELETE as unsee } from '$routes/api/admin/needs-you/[id]/seen/+server';
 import { seenIds } from '$lib/server/admin/needs-you-seen';
+import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const T0 = 1_700_000_000_000;
@@ -100,7 +101,7 @@ const withAdmin = (app: App, token: string) => jar({ [SESSION_COOKIE]: token, [A
 const adminOf = (app: App) => jar({ [ADMIN_COOKIE]: app.hostKey.open(T0) });
 
 const ev = (cookies: unknown, method: string, params: Record<string, string> = {}, body?: unknown) =>
-	({
+	routeEvent({
 		cookies,
 		params,
 		request: new Request('http://192.168.1.20:3000/api/room/checks', {

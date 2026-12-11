@@ -11,6 +11,7 @@ import { POST as report } from '$routes/api/songs/[mediaId]/lyrics-report/+serve
 import { GET as listReports } from '$routes/api/admin/library/reports/+server';
 import { POST as closeReport } from '$routes/api/admin/library/reports/[id]/close/+server';
 import type { ApiError, ApiOk, LyricsReportRow, Media } from '$lib/contract';
+import { routeEvent } from '../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const KEY = 'correct-horse-battery-staple-admin';
@@ -73,7 +74,7 @@ function event(cookies: ReturnType<typeof jar>, params: Record<string, string>, 
 		headers: { host: '192.168.1.20:3000', 'content-type': 'application/json' },
 		body: body === undefined ? undefined : JSON.stringify(body)
 	});
-	return { request, url: new URL('/x', ORIGIN), cookies, params, route: { id: '/x' } } as never;
+	return routeEvent({ request, url: new URL('/x', ORIGIN), cookies, params, route: { id: '/x' } }) as never;
 }
 
 async function answer(res: Response) {

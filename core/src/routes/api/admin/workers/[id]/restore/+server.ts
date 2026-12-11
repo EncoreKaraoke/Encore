@@ -8,8 +8,8 @@ import { readJsonBody } from '$lib/server/http/json-body';
 import { FORGET_USE, listWorkers, type ForgetUndo } from '$lib/server/jobs/saved-workers';
 import { routedSettings } from '$lib/server/admin/snapshot';
 
-export const POST: RequestHandler = async ({ request, cookies, params }) => {
-	const notAdmin = requireAdmin(cookies);
+export const POST: RequestHandler = async ({ request, cookies, params, locals }) => {
+	const notAdmin = requireAdmin({ cookies, locals });
 	if (notAdmin) return notAdmin;
 	const body = await readJsonBody(request);
 	if (!body) return apiFail(400, 'bad_request');

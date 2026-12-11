@@ -12,6 +12,7 @@ import { DELETE as signOut, GET as session, POST as signIn } from '$routes/api/a
 import { DELETE as signOutAll } from '$routes/api/admin/sessions/+server';
 import { GET as getLink } from '$routes/api/admin/link/+server';
 import { POST as rotate } from '$routes/api/admin/key/rotate/+server';
+import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const KEY = 'correct-horse-battery-staple-admin-door';
@@ -64,7 +65,7 @@ function event(path: string, method: string, cookies: ReturnType<typeof jar>, bo
 		headers: { host: '192.168.1.20:3000', origin: ORIGIN, 'content-type': 'application/json' },
 		body: body === undefined || method === 'GET' ? undefined : JSON.stringify(body)
 	});
-	return {
+	return routeEvent({
 		request,
 		url,
 		params: { personId: 'someone' },
@@ -72,7 +73,7 @@ function event(path: string, method: string, cookies: ReturnType<typeof jar>, bo
 		locals: {},
 		getClientAddress: () => '192.168.1.50',
 		cookies: { get: cookies.get, set: cookies.set_.bind(cookies), delete: cookies.delete }
-	} as never;
+	}) as never;
 }
 
 /** Every `+server.ts` under `src/routes/api/admin`, as its route id and module: the walk grows with the routes. */

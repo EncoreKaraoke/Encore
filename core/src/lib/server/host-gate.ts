@@ -86,9 +86,10 @@ export function needsAdmin(routeId: string | null, method: string): boolean {
 	return !(routeId === '/api/admin/session' && ['GET', 'HEAD', 'POST'].includes(method));
 }
 
-/** Every `/api/admin/*` handler's own check, behind the hooks prefix rule: null when admin, else the 401 or 403. */
-export function requireAdmin(cookies: Pick<Cookies, 'get'>): Response | null {
-	return isHost(cookies) ? null : adminRefused(cookies);
+/** Every `/api/admin/*` handler's own check, behind the hooks prefix rule: null when admin, else the 401 or 403. The
+ *  admin is the hook's `locals.caller` (#5427), the same key-or-admin-login rule as {@link isHost}. */
+export function requireAdmin(event: { cookies: Pick<Cookies, 'get'>; locals: App.Locals }): Response | null {
+	return event.locals.caller.isAdmin ? null : adminRefused(event.cookies);
 }
 
 /** For a host-only PAGE load: anyone else goes to A-04's sign-in, and comes back after. */

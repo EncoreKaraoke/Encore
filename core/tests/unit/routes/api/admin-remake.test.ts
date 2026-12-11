@@ -12,6 +12,7 @@ import { POST as remake } from '$routes/api/admin/library/[mediaId]/remake/+serv
 import { DELETE as forget } from '$routes/api/admin/workers/[id]/+server';
 import { createSigner } from '$lib/server/signed-token';
 import type { ApiError, ApiOk, Media, RemakeAnswer, WorkerCommand, WorkerMessage } from '$lib/contract';
+import { routeEvent } from '../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const KEY = 'correct-horse-battery-staple-remake';
@@ -87,7 +88,7 @@ function post(cookies: unknown, mediaId: string, body: unknown) {
 		headers: { host: '192.168.1.20:3000', 'content-type': 'application/json' },
 		body: JSON.stringify(body)
 	});
-	return remake({ request, cookies, params: { mediaId }, url: new URL(ORIGIN) } as never);
+	return remake(routeEvent({ request, cookies, params: { mediaId }, url: new URL(ORIGIN) }) as never);
 }
 
 async function ok(res: Response): Promise<RemakeAnswer> {
@@ -145,7 +146,7 @@ test('forgetting the pinned worker sends its held remake to default routing', as
 	hub.handle(hello('w2', ['stems'], 4));
 	const answer = await ok(await post(cookies, 'm1', { using: { workerId: 'w9' } }));
 	expect(assigns()).toEqual([]);
-	const res = (await forget({ cookies, params: { id: 'w9' } } as never)) as Response;
+	const res = (await forget(routeEvent({ cookies, params: { id: 'w9' } }) as never)) as Response;
 	expect(res.status).toBe(200);
 	expect(assigns().map((a) => a.workerId)).toEqual(['w2']);
 	expect(jobs.byId(answer.jobId)).toMatchObject({ pinWorkerId: null, workerId: 'w2' });

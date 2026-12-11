@@ -16,8 +16,8 @@ import {
 	type AccountUndo
 } from '$lib/server/people/admin';
 
-export const GET: RequestHandler = async ({ cookies, params }) => {
-	const refused = requireAdmin(cookies);
+export const GET: RequestHandler = async ({ cookies, params, locals }) => {
+	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	const app = getApp();
 	const device = cookies.get(DEVICE_COOKIE_SECURE) ?? cookies.get(DEVICE_COOKIE);
@@ -26,8 +26,8 @@ export const GET: RequestHandler = async ({ cookies, params }) => {
 	return detail ? apiOk(detail) : apiError(404, 'not_found');
 };
 
-export const DELETE: RequestHandler = async ({ cookies, params }) => {
-	const refused = requireAdmin(cookies);
+export const DELETE: RequestHandler = async ({ cookies, params, locals }) => {
+	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	const app = getApp();
 	const personId = params.personId ?? '';

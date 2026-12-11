@@ -123,8 +123,7 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 	// song read takes its made-with line from the same log.
 	if (request.method === 'GET' && fixturesOn() && fixtureJobsOn() && localCaller(event)) {
 		const at = current?.at ?? 'theo';
-		const answer =
-			answerMetrics(at, url, event.cookies, getApp().now()) ?? (await answerLibraryDetail(at, url, event.cookies));
+		const answer = answerMetrics(at, url, event, getApp().now()) ?? (await answerLibraryDetail(at, url, event));
 		if (answer) return answer;
 	}
 	// G-05 §5 `?state=ideas-error`: Discover's shelves fail while this room is served, as a broken shelf source would.

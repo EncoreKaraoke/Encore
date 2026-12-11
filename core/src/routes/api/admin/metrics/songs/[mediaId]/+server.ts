@@ -8,8 +8,8 @@ import { askedBy, metricsContext } from '$lib/server/jobs/admin-metrics-request'
 import { songLog } from '$lib/server/jobs/song-log';
 import { songOf } from '$lib/server/realtime/room-snapshot';
 
-export const GET: RequestHandler = async ({ cookies, params }) => {
-	const refused = requireAdmin(cookies);
+export const GET: RequestHandler = async ({ cookies, params, locals }) => {
+	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	const app = getApp();
 	const log = songLog(

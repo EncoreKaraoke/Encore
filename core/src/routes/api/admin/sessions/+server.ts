@@ -11,8 +11,8 @@ import { signOutPhones } from '$lib/server/people/keep';
 import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE } from '$lib/server/people/repository';
 import { publicOriginIsHttps } from '$lib/server/public-origin';
 
-export const DELETE: RequestHandler = async ({ cookies, request, url }) => {
-	const refused = requireAdmin(cookies);
+export const DELETE: RequestHandler = async ({ cookies, request, url, locals }) => {
+	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	const app = getApp();
 	if (adminVia(cookies) === 'login') {

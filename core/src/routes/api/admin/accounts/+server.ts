@@ -15,8 +15,8 @@ function readCursor(c: string | null): number | null {
 	return m ? Number(m[1]) : null;
 }
 
-export const GET: RequestHandler = async ({ cookies, url }) => {
-	const refused = requireAdmin(cookies);
+export const GET: RequestHandler = async ({ cookies, url, locals }) => {
+	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	const from = readCursor(url.searchParams.get('cursor'));
 	if (from === null) return apiError(400, 'bad_request');

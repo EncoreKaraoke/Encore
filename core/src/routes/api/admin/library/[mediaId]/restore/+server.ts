@@ -7,8 +7,8 @@ import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
 import { LIBRARY_RESTORE_USE } from '$lib/server/media/admin-library';
 
-export const POST: RequestHandler = async ({ request, cookies, params }) => {
-	const refused = requireAdmin(cookies);
+export const POST: RequestHandler = async ({ request, cookies, params, locals }) => {
+	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	const app = getApp();
 	const body = await readJsonBody(request);

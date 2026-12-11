@@ -6,8 +6,8 @@ import { getApp } from '$lib/server/app';
 import { requireAdmin } from '$lib/server/host-gate';
 import { apiFail, apiOk } from '$lib/server/http/api';
 
-export const POST: RequestHandler = async ({ cookies, params }) => {
-	const notAdmin = requireAdmin(cookies);
+export const POST: RequestHandler = async ({ cookies, params, locals }) => {
+	const notAdmin = requireAdmin({ cookies, locals });
 	if (notAdmin) return notAdmin;
 	const started = getApp().workerHub.tests.start(params.id ?? '');
 	if (started === 'offline') return apiFail(404, 'not_found');

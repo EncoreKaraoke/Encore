@@ -35,6 +35,9 @@ const SONG_PATH = /^\/api\/admin\/metrics\/songs\/([^/]+)$/;
 const WORKER_JOBS = /^\/api\/admin\/workers\/([^/]+)\/jobs$/;
 const PATHS = new Set(['/api/admin/metrics', '/api/admin/metrics/failures', '/api/admin/metrics.csv']);
 
+/** What the admin check reads: the hook's caller, and the cookies its refusal clears. */
+type AdminEvent = { cookies: Cookies; locals: App.Locals };
+
 const logs = new Map<Moment, FixtureAttempt[]>();
 /** The log at `at`, its clocks moved by `shift` ms. */
 function logAt(at: Moment, shift: number): FixtureAttempt[] {
@@ -67,11 +70,11 @@ export function finishedIn(rows: JobAttempt[], f: MetricsFilter): JobAttempt[] {
 }
 
 /** The answer to a metrics read at `at` and `now`, or null for any other path, which goes on to the real route. */
-export function answerMetrics(at: Moment, url: URL, cookies: Cookies, now: number): Response | null {
+export function answerMetrics(at: Moment, url: URL, event: AdminEvent, now: number): Response | null {
 	const song = SONG_PATH.exec(url.pathname)?.[1];
 	const worker = WORKER_JOBS.exec(url.pathname)?.[1];
 	if (!PATHS.has(url.pathname) && song === undefined && worker === undefined) return null;
-	const refused = requireAdmin(cookies);
+	const refused = requireAdmin(event);
 	if (refused) return refused;
 	// The log ends at the prototype's now; here it ends at the box's, and its days are the prototype's days.
 	const shift = now - PROTO_NOW;
@@ -179,10 +182,10 @@ const PROTO_REMAKE = [
 /** A-12's `GET /api/admin/library/{id}`: the real route's answer with the prototype's facts above, Keep only until the
  *  box saves one, and the prototype's Using while the box has no worker online. A song the box hides or lacks goes on
  *  to the real route, which refuses it. */
-export async function answerLibraryDetail(at: Moment, url: URL, cookies: Cookies): Promise<Response | null> {
+export async function answerLibraryDetail(at: Moment, url: URL, event: AdminEvent): Promise<Response | null> {
 	const id = LIBRARY_DETAIL.exec(url.pathname)?.[1];
 	if (id === undefined) return null;
-	const refused = requireAdmin(cookies);
+	const refused = requireAdmin(event);
 	if (refused) return refused;
 	const app = getApp();
 	const m = app.mediaById.get(id);

@@ -17,6 +17,7 @@ import { GET as metricsGET } from '$routes/api/admin/metrics/+server';
 import { LOG_NAMES, PROTO_NOW, protoJobLog } from '$lib/server/dev/fixture-job-log';
 import { answerMetrics, protoSongFacts } from '$lib/server/dev/fixture-metrics';
 import { handleFixture } from '$lib/server/dev/fixture-route';
+import { routeEvent } from '../http/route-event';
 
 const SHARED = at('tests/parity/design/prototypes/app/shared');
 const NIGHT = ['doors', 'arrive', 'theo', 'jo', 'duet', 'late', 'finale'] as const;
@@ -63,9 +64,13 @@ function boot(rows: (typeof jobAttempts.$inferInsert)[] = []) {
 		hostKey,
 		now: () => NOW
 	};
-	return { get: (n: string) => (n === ADMIN_COOKIE ? hostKey.open(NOW) : undefined), set() {} } as never;
+	const cookies = { get: (n: string) => (n === ADMIN_COOKIE ? hostKey.open(NOW) : undefined), set() {} };
+	return routeEvent({ cookies }) as never;
 }
-const guest = { get: () => undefined, set() {} } as never;
+const nobody = { get: (_: string): string | undefined => undefined, set() {} };
+const guest = routeEvent({ cookies: nobody }) as never;
+/** The cookies of an event `boot` or `guest` made. */
+const jarOf = (event: never) => (event as { cookies: typeof nobody }).cookies;
 const url = (path: string) => new URL(`http://127.0.0.1:5173${path}`);
 async function data<T>(res: Response | null): Promise<T> {
 	expect(res?.status).toBe(200);
@@ -196,7 +201,9 @@ describe('the answer', () => {
 			const door = await data<Metrics>(answerMetrics('theo', url(`/api/admin/metrics${q}`), admin, NOW));
 			const u = url(`/api/admin/metrics${q}`);
 			const real = await data<Metrics>(
-				await (metricsGET({ url: u, cookies: admin, request: new Request(u) } as never) as Promise<Response>)
+				await (metricsGET(
+					routeEvent({ url: u, cookies: jarOf(admin), request: new Request(u) }) as never
+				) as Promise<Response>)
 			);
 			// Names and days are the prototype's on the door (its workers, its clock); everything counted is the same.
 			const strip = (m: Metrics) => ({
@@ -216,10 +223,10 @@ describe('the answer', () => {
 
 describe('the door', () => {
 	const event = (path: string, from = '127.0.0.1') =>
-		({
+		routeEvent({
 			url: url(path),
 			request: new Request(url(path)),
-			cookies: boot(),
+			cookies: jarOf(boot()),
 			getClientAddress: () => from,
 			locals: {}
 		}) as unknown as RequestEvent;

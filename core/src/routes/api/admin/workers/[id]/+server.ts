@@ -8,8 +8,8 @@ import { readJsonBody } from '$lib/server/http/json-body';
 import { FORGET_UNDO_MS, FORGET_USE, WORKER_NAME_MAX, type ForgetUndo } from '$lib/server/jobs/saved-workers';
 import { codePoints } from '$lib/server/secret-text';
 
-export const PATCH: RequestHandler = async ({ request, cookies, params }) => {
-	const notAdmin = requireAdmin(cookies);
+export const PATCH: RequestHandler = async ({ request, cookies, params, locals }) => {
+	const notAdmin = requireAdmin({ cookies, locals });
 	if (notAdmin) return notAdmin;
 	const body = await readJsonBody(request);
 	if (!body) return apiFail(400, 'bad_request');
@@ -19,8 +19,8 @@ export const PATCH: RequestHandler = async ({ request, cookies, params }) => {
 	return getApp().savedWorkers.rename(params.id ?? '', trimmed) ? apiOk({ name: trimmed }) : apiFail(404, 'not_found');
 };
 
-export const DELETE: RequestHandler = async ({ cookies, params }) => {
-	const notAdmin = requireAdmin(cookies);
+export const DELETE: RequestHandler = async ({ cookies, params, locals }) => {
+	const notAdmin = requireAdmin({ cookies, locals });
 	if (notAdmin) return notAdmin;
 	const app = getApp();
 	const id = params.id ?? '';

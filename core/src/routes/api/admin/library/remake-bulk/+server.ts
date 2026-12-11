@@ -10,8 +10,8 @@ import { requestRemake } from '$lib/server/jobs/process';
 import { bulkRemakeGroups } from '$lib/server/media/admin-library-app';
 import { ulid, type RemakeBulkAnswer } from '$lib/contract';
 
-export const POST: RequestHandler = async ({ request, cookies }) => {
-	const refused = requireAdmin(cookies);
+export const POST: RequestHandler = async ({ request, cookies, locals }) => {
+	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	const body = await readJsonBody(request);
 	if (!body) return apiFail(400, 'bad_request');

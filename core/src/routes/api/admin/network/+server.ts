@@ -11,14 +11,14 @@ import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonPatch } from '$lib/server/http/json-body';
 import { forgetProxyOrigin, networkOf, parseJoinOrigin, setJoinOrigin } from '$lib/server/admin/box-settings';
 
-export const GET: RequestHandler = async ({ cookies }) => {
-	const refused = requireAdmin(cookies);
+export const GET: RequestHandler = async ({ cookies, locals }) => {
+	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	return apiOk(networkOf(getApp()));
 };
 
-export const PUT: RequestHandler = async ({ request, cookies }) => {
-	const refused = requireAdmin(cookies);
+export const PUT: RequestHandler = async ({ request, cookies, locals }) => {
+	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	const joinOrigin = parseJoinOrigin(await readJsonPatch(request));
 	if (joinOrigin === null) return apiFail(400, 'bad_request');
@@ -29,8 +29,8 @@ export const PUT: RequestHandler = async ({ request, cookies }) => {
 };
 
 /** DELETE: forget the kept proxy address (it leaves `options`); `409 stale` while it is the join address. */
-export const DELETE: RequestHandler = async ({ cookies }) => {
-	const refused = requireAdmin(cookies);
+export const DELETE: RequestHandler = async ({ cookies, locals }) => {
+	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	const app = getApp();
 	if (!forgetProxyOrigin(app)) return apiFail(409, 'stale');

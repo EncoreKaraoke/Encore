@@ -8,8 +8,8 @@ import { librarySong } from '$lib/server/media/library-manage';
 import { likelyPairs } from '$lib/server/media/same-song';
 import { readSidecar } from '$lib/server/media/sidecar';
 
-export const GET: RequestHandler = async ({ cookies }) => {
-	const refused = requireAdmin(cookies);
+export const GET: RequestHandler = async ({ cookies, locals }) => {
+	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	const app = getApp();
 	const songs = [...app.mediaById.values()].filter((m) => librarySong(app, m.id));

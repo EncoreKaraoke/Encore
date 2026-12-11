@@ -8,8 +8,8 @@ import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonPatch } from '$lib/server/http/json-body';
 import { clearStorage } from '$lib/server/admin/storage';
 
-export const POST: RequestHandler = async ({ request, cookies }) => {
-	const refused = requireAdmin(cookies);
+export const POST: RequestHandler = async ({ request, cookies, locals }) => {
+	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	const body = await readJsonPatch(request);
 	const expectBytes = body?.expectBytes;

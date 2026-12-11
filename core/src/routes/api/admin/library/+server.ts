@@ -7,8 +7,8 @@ import { apiFail, apiOk } from '$lib/server/http/api';
 import { LIBRARY_SHOWS, libraryPage, offsetOf } from '$lib/server/media/admin-library';
 import { adminLibraryDeps } from '$lib/server/media/admin-library-app';
 
-export const GET: RequestHandler = async ({ cookies, url }) => {
-	const refused = requireAdmin(cookies);
+export const GET: RequestHandler = async ({ cookies, url, locals }) => {
+	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	const show = LIBRARY_SHOWS.find((s) => s === (url.searchParams.get('show') ?? 'all'));
 	const offset = offsetOf(url.searchParams.get('cursor'));

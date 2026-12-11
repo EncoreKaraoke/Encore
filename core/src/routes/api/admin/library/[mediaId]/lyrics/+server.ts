@@ -12,8 +12,8 @@ import { adminSong, readJsonRef, settleLyrics } from '$lib/server/media/admin-li
 import { LYRICS_UNDO_MS, LYRICS_UNDO_USE, applySave, lineCountOf, parseSave } from '$lib/server/media/admin-lyrics';
 import type { LyricsSaveAnswer } from '$lib/contract';
 
-export const PUT: RequestHandler = async ({ request, cookies, params }) => {
-	const refused = requireAdmin(cookies);
+export const PUT: RequestHandler = async ({ request, cookies, params, locals }) => {
+	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	const app = getApp();
 	const body = await readJsonBody(request);

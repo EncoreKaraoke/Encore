@@ -17,6 +17,7 @@ import { PresenceTracker } from '$lib/server/realtime/presence';
 import { DELETE as deleteAccount } from '$routes/api/admin/accounts/[personId]/+server';
 import { POST as undoPost } from '$routes/api/admin/accounts/[personId]/undo/+server';
 import { POST as mergePost } from '$routes/api/admin/accounts/[personId]/merge/+server';
+import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const KEY = 'correct-horse-battery-staple-admin';
@@ -68,7 +69,7 @@ function event(cookies: unknown, params: Record<string, string>, body?: unknown)
 		headers: { host: '192.168.1.20:3000', 'content-type': 'application/json' },
 		body: body === undefined ? undefined : JSON.stringify(body)
 	});
-	return { request, url, cookies, params, route: { id: '/x' } } as never;
+	return routeEvent({ request, url, cookies, params, route: { id: '/x' } }) as never;
 }
 const undoOf = async (res: Response) => ((await res.json()) as { data: { undo: string } }).data.undo;
 

@@ -9,8 +9,8 @@ import { readJsonBody } from '$lib/server/http/json-body';
 import { readDevice, rotateDevice, signOutOtherPhones } from '$lib/server/people/keep';
 import { SESSION_COOKIE } from '$lib/server/singers/repository';
 
-export const PUT: RequestHandler = async ({ cookies, request, url }) => {
-	const refused = requireAdmin(cookies);
+export const PUT: RequestHandler = async ({ cookies, request, url, locals }) => {
+	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	const app = getApp();
 	const body = await readJsonBody(request);

@@ -18,6 +18,7 @@ import { diffTv } from '$lib/server/tv/tv-diff';
 import type { ApiError, ApiOk, RoomSnapshot, ServerEvent } from '$lib/contract';
 import { at, joinBody } from '$test';
 import { readFileSync } from 'node:fs';
+import { routeEvent } from '../http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const T0 = 1_700_000_000_000;
@@ -72,7 +73,14 @@ function event(cookies: ReturnType<typeof jar>, path: string, body?: unknown, pa
 		headers: { host: '192.168.1.20:3000', 'content-type': 'application/json' },
 		body: body === undefined ? undefined : JSON.stringify(body)
 	});
-	return { request, url, cookies, params, route: { id: path }, getClientAddress: () => '192.168.1.50' } as never;
+	return routeEvent({
+		request,
+		url,
+		cookies,
+		params,
+		route: { id: path },
+		getClientAddress: () => '192.168.1.50'
+	}) as never;
 }
 
 test('joining with an old code returns 410 code_expired and no detail, never the new code', async () => {

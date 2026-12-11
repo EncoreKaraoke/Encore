@@ -6,8 +6,8 @@ import { getApp } from '$lib/server/app';
 import { requireAdmin } from '$lib/server/host-gate';
 import { tvExtrasOf, withScreens } from '$lib/server/tv-extras';
 
-export const GET: RequestHandler = ({ cookies }) => {
-	const refused = requireAdmin(cookies);
+export const GET: RequestHandler = ({ cookies, locals }) => {
+	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	const app = getApp();
 	const extras = tvExtrasOf(app);

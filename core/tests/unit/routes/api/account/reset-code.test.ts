@@ -18,6 +18,7 @@ import { personDevices, personLogins } from '$lib/server/db/schema';
 import { POST as issuePost } from '$routes/api/admin/accounts/[personId]/reset-code/+server';
 import { POST as redeemPost } from '$routes/api/account/reset/+server';
 import { POST as loginPost } from '$routes/api/account/login/+server';
+import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const KEY = 'correct-horse-battery-staple-reset';
@@ -81,7 +82,7 @@ function event(path: string, cookies: ReturnType<typeof jar>, body: unknown, add
 	});
 	// D-03: the person is the path's `[personId]` now; the tests still name it in the body they pass here.
 	const params = { personId: (body as { personId?: string } | null)?.personId ?? '' };
-	return { request, url, cookies, params, route: { id: path }, getClientAddress: () => address } as never;
+	return routeEvent({ request, url, cookies, params, route: { id: path }, getClientAddress: () => address }) as never;
 }
 
 async function issue(host: ReturnType<typeof jar>, personId: string): Promise<string> {

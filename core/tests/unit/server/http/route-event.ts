@@ -3,7 +3,8 @@
 // the event's own cookies, as production does.
 import { attachCaller } from '$lib/server/http/caller';
 
-export function routeEvent<E extends object>(ev: E): E & { locals: App.Locals } {
+// NoInfer: a call site's `as never` must not make E `never`; E comes from the event passed in.
+export function routeEvent<E extends object>(ev: E): NoInfer<E> & { locals: App.Locals } {
 	const e = ev as E & { locals: App.Locals };
 	e.locals ??= {} as App.Locals;
 	attachCaller(e as never);

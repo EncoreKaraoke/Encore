@@ -7,8 +7,8 @@ import { getApp } from '$lib/server/app';
 import { adminVia, apiError, requireAdmin } from '$lib/server/host-gate';
 import { joinOrigin } from '$lib/server/public-origin';
 
-export const GET: RequestHandler = async ({ cookies, request, url }) => {
-	const refused = requireAdmin(cookies);
+export const GET: RequestHandler = async ({ cookies, request, url, locals }) => {
+	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	if (adminVia(cookies) !== 'key') return apiError(403, 'forbidden', { need: 'key' });
 	const key = getApp().hostKey.mintedKey();

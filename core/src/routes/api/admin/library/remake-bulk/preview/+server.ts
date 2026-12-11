@@ -6,8 +6,8 @@ import { requireAdmin } from '$lib/server/host-gate';
 import { apiOk } from '$lib/server/http/api';
 import { bulkRemakeGroups } from '$lib/server/media/admin-library-app';
 
-export const GET: RequestHandler = async ({ cookies }) => {
-	const refused = requireAdmin(cookies);
+export const GET: RequestHandler = async ({ cookies, locals }) => {
+	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	return apiOk(bulkRemakeGroups(getApp()).map(({ oldModel, count }) => ({ oldModel, count })));
 };

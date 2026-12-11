@@ -16,8 +16,8 @@ function openAsk(app: ReturnType<typeof getApp>, itemId: string | undefined): st
 	return isCheckId(id) && app.checks.marks.marks(app.activeRoomId).get(id)?.asked ? itemId! : null;
 }
 
-export const POST: RequestHandler = async ({ cookies, params }) => {
-	const refused = requireAdmin(cookies);
+export const POST: RequestHandler = async ({ cookies, params, locals }) => {
+	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	const app = getApp();
 	const item = openAsk(app, params.id);
@@ -26,8 +26,8 @@ export const POST: RequestHandler = async ({ cookies, params }) => {
 	return apiOk({});
 };
 
-export const DELETE: RequestHandler = async ({ cookies, params }) => {
-	const refused = requireAdmin(cookies);
+export const DELETE: RequestHandler = async ({ cookies, params, locals }) => {
+	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	const app = getApp();
 	const item = openAsk(app, params.id);

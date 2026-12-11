@@ -17,6 +17,7 @@ import { POST as remake } from '$routes/api/admin/library/[mediaId]/remake/+serv
 import { POST as close } from '$routes/api/admin/library/reports/[id]/close/+server';
 import { POST as reopen } from '$routes/api/admin/library/reports/[id]/reopen/+server';
 import type { Media, RemakeBulkAnswer, RemakeGroup } from '$lib/contract';
+import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const ORIGIN = 'http://192.168.1.20:3000';
@@ -90,7 +91,7 @@ function call(
 		headers: { host: '192.168.1.20:3000', 'content-type': 'application/json' },
 		...(body === undefined ? {} : { body: JSON.stringify(body) })
 	});
-	return handler({ request, url, cookies, params } as never) as Promise<Response>;
+	return handler(routeEvent({ request, url, cookies, params }) as never) as Promise<Response>;
 }
 
 async function data<T>(res: Response): Promise<T> {

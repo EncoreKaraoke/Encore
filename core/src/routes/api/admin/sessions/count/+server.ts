@@ -6,8 +6,8 @@ import { getApp } from '$lib/server/app';
 import { adminVia, requireAdmin } from '$lib/server/host-gate';
 import { apiOk } from '$lib/server/http/api';
 
-export const GET: RequestHandler = async ({ cookies }) => {
-	const refused = requireAdmin(cookies);
+export const GET: RequestHandler = async ({ cookies, locals }) => {
+	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	const app = getApp();
 	return apiOk({ open: app.hostKey.openCount(app.now()) + (adminVia(cookies) === 'login' ? 1 : 0) });

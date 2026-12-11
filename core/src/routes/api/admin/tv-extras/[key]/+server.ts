@@ -8,8 +8,8 @@ import { apiFail } from '$lib/server/http/api';
 import { readJsonPatch } from '$lib/server/http/json-body';
 import { isKey, isListed, tvExtrasOf } from '$lib/server/tv-extras';
 
-export const PUT: RequestHandler = async ({ cookies, params, request }) => {
-	const refused = requireAdmin(cookies);
+export const PUT: RequestHandler = async ({ cookies, params, request, locals }) => {
+	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	const key = params.key ?? '';
 	// A-25 §5: an unlisted key (`music-video-bg`) is refused, so a stale page can't switch it on; an unknown one is 404.

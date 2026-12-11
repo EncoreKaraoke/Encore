@@ -7,8 +7,8 @@ import { apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
 import { ACCOUNT_UNDO_USE, accountDeletes, undoMerge, type AccountUndo } from '$lib/server/people/admin';
 
-export const POST: RequestHandler = async ({ request, cookies, params }) => {
-	const refused = requireAdmin(cookies);
+export const POST: RequestHandler = async ({ request, cookies, params, locals }) => {
+	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	const body = await readJsonBody(request);
 	if (!body) return apiError(400, 'bad_request');

@@ -8,8 +8,8 @@ import { apiOk } from '$lib/server/http/api';
 import { signOutPhones } from '$lib/server/people/keep';
 import { isListed } from '$lib/server/people/admin';
 
-export const POST: RequestHandler = async ({ cookies, params }) => {
-	const refused = requireAdmin(cookies);
+export const POST: RequestHandler = async ({ cookies, params, locals }) => {
+	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	const app = getApp();
 	const personId = params.personId ?? '';

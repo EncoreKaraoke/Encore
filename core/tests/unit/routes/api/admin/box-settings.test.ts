@@ -21,6 +21,7 @@ import { POST as checkRoute } from '$routes/api/admin/network/check/+server';
 import { GET as sourcesRoute } from '$routes/api/admin/sources/+server';
 import { GET as storageRoute } from '$routes/api/admin/storage/+server';
 import { POST as clearRoute } from '$routes/api/admin/storage/clear/+server';
+import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const ORIGIN = 'http://192.168.1.20:3000';
@@ -100,7 +101,7 @@ function event(path: string, values: Record<string, string>, method = 'GET', bod
 		headers: { host: '192.168.1.20:3000', 'content-type': 'application/json' },
 		...(body === undefined ? {} : { body: typeof body === 'string' ? body : JSON.stringify(body) })
 	});
-	return { request, url, cookies: jar(values), params: {}, route: { id: path } } as never;
+	return routeEvent({ request, url, cookies: jar(values), params: {}, route: { id: path } }) as never;
 }
 const data = async <T>(r: Response) => ((await r.json()) as { data: T }).data;
 
