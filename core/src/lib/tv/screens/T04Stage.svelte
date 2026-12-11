@@ -143,7 +143,8 @@
 	// The room's `now` drives the player: its song, play and pause, a real jump, the key and the guide level.
 	$effect(() => {
 		const n = tv.now;
-		void (n && [n.turnId, n.state, n.positionAt, n.positionSec, n.keyShift, n.guideLevel, n.audio.stemsUrl]);
+		void (n && [n.turnId, n.state, n.positionAt, n.positionSec, n.keyShift, n.guideLevel]);
+		void (n && [n.audio.stemsUrl, n.audio.guideUrl]);
 		void audio?.player.update(n ? { ...n } : null);
 	});
 	// TV-34: a new key shows at once; the engine puts the wipes back on the clock (a key change re-makes them).

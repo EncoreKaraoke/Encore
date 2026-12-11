@@ -173,7 +173,7 @@ async function awaitMixSrc(tv: Page, media: ReadyMedia): Promise<void> {
 			// instrumental with no guide and NO hint, because only the pitch path has an `onpitchblocked`.
 			throw new Error(
 				`the TV never took the guide mix (${media.guideMixRef}) within 20s; it is holding "${src}". The new TV ` +
-					`plays the mix whenever the song's guide level is above 0 (stageAudio.srcOf). ${(await guideGains(tv)).state}`
+					`plays a song's mix at every guide level (stageAudio.srcOf). ${(await guideGains(tv)).state}`
 			);
 		}
 		await new Promise((r) => setTimeout(r, 150));
@@ -188,11 +188,9 @@ test('[MOVED] at level 0 the guide is silent while the instrumental plays', asyn
 	// A new room's guide is "low" (D-43), so the room is set to 0 first: that is the level this test is about.
 	const { worker, tv, media } = await stage(world, [TRACKS.caroline], { roomGuide: ROOM_DEFAULT_OFF });
 	try {
-		// At level 0 the new TV plays the plain instrumental, not the mix (stageAudio.srcOf), and its guide gain is 0.
-		const master0 = await awaitMaster(tv);
-		expect(master0.src, 'at guide level 0 the TV plays the instrumental, not the mix').not.toContain(
-			media[0]!.guideMixRef!
-		);
+		// At level 0 the new TV still holds the mix (stageAudio.srcOf, #5483), so a toggle swaps no file; its guide gain
+		// is 0, so none of the vocals reach the room.
+		await awaitMixSrc(tv, media[0]!);
 		const { master, guide, state } = await guideGains(tv);
 		expect(guide, `${state} — the guide must sit at 0`).toBe(ROOM_DEFAULT_OFF);
 		expect(master, `${state} — the instrumental must be at full level`).toBe(1);
@@ -206,6 +204,51 @@ test('[MOVED] at level 0 the guide is silent while the instrumental plays', asyn
 	}
 });
 
+test('#5483: guide Off -> Low -> Off -> Low mid-song never reloads, seeks or stops the song', async ({ world }) => {
+	const { worker, phone, tv, media } = await stage(world, [TRACKS.caroline], { roomGuide: ROOM_DEFAULT_OFF });
+	try {
+		await awaitMaster(tv);
+		await tv.evaluate(() => {
+			const el = (globalThis as { encStageAudio?: { el: HTMLAudioElement } }).encStageAudio!.el;
+			const w = window as unknown as { guideLog: { ev: string; t: number }[] };
+			w.guideLog = [];
+			for (const ev of ['emptied', 'loadstart', 'seeking', 'waiting', 'pause'])
+				el.addEventListener(ev, () => w.guideLog.push({ ev, t: el.currentTime }));
+		});
+		type Sample = { at: number; time: number; paused: boolean };
+		const samples: Sample[] = [];
+		const sampleFor = async (ms: number) => {
+			for (const end = Date.now() + ms; Date.now() < end; await tv.waitForTimeout(100))
+				samples.push(
+					await tv.evaluate(() => {
+						const el = (globalThis as { encStageAudio?: { el: HTMLAudioElement } }).encStageAudio!.el;
+						return { at: performance.now(), time: el.currentTime, paused: el.paused };
+					})
+				);
+		};
+		await sampleFor(1000);
+		for (const level of [PER_SONG_LEVEL, 0, PER_SONG_LEVEL]) {
+			await setGuideLevel(phone, world.baseURL, level);
+			await awaitGuideGain(tv, level);
+			await sampleFor(1500);
+		}
+		const log = await tv.evaluate(() => (window as unknown as { guideLog: { ev: string }[] }).guideLog);
+		// Each 100 ms step of the page's clock moves the song by about as much: no stop, no jump back.
+		const steps = samples.slice(1).map((s, i) => ({
+			wall: (s.at - samples[i]!.at) / 1000,
+			song: s.time - samples[i]!.time
+		}));
+		const stalls = steps.filter((s) => s.song < s.wall * 0.5 || s.song > s.wall + 0.25);
+		console.log(`#5483 toggle: ${samples.length} samples, ${stalls.length} stalls, events ${JSON.stringify(log)}`);
+		expect(log, 'no reload, seek, wait or pause across the toggles').toEqual([]);
+		expect(samples.filter((s) => s.paused).length, 'samples paused').toBe(0);
+		expect(stalls, 'the song clock keeps pace with the wall clock').toEqual([]);
+		expect((await readMaster(tv))?.src).toContain(media[0]!.guideMixRef!);
+	} finally {
+		await worker.stop();
+	}
+});
+
 test('[MOVED] a per-song level of 0.15 puts the guide under the instrumental, both decoding', async ({ world }) => {
 	// WAS four findings: the vocals element mounted with a vocals src; it decoded; the master kept decoding
 	// beside it; and its `.volume` was 0.15 against the master's 1, strictly lower. With ONE element and one
@@ -213,7 +256,6 @@ test('[MOVED] a per-song level of 0.15 puts the guide under the instrumental, bo
 	// volumes are the split graph's two gains.
 	const { worker, phone, tv, media } = await stage(world, [TRACKS.caroline]);
 	try {
-		// The level first: the new TV takes the mix only for a level above 0.
 		await setGuideLevel(phone, world.baseURL, PER_SONG_LEVEL);
 		await awaitMixSrc(tv, media[0]!);
 		const before = await awaitMaster(tv);

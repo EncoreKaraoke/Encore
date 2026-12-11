@@ -29,9 +29,10 @@ type Clock = ReturnType<typeof createClock>;
 export const SLOW_AFTER_MS = 1000;
 export const SLOW_CLEAR_MS = 1000;
 
-/** The file a turn plays: the guide mix while the guide is up and there is one, else the instrumental stem. */
-export function srcOf(now: Pick<TvNow, 'audio' | 'guideLevel'>): string {
-	return now.audio.guideUrl && (now.guideLevel ?? 0) > 0 ? now.audio.guideUrl : now.audio.stemsUrl;
+/** The file a turn plays: its guide mix whenever it has one, at every guide level, so a guide toggle moves only the
+ *  guide gain and never swaps the file mid-song (#5483); else the instrumental stem. */
+export function srcOf(now: Pick<TvNow, 'audio'>): string {
+	return now.audio.guideUrl || now.audio.stemsUrl;
 }
 
 /** Where the room's playhead is now (`playheadSec`, the phone's rule too). `wall` is core's time (the page's
