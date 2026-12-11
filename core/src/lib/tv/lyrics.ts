@@ -1,6 +1,7 @@
 // Pure karaoke-timing logic for the TV lyrics overlay. All times are SECONDS, and model output is UNTRUSTED, so
-// every accessor is defensive: missing/NaN bounds never throw, they read as "not yet sung".
-import { isAuthoritativeText, type LyricsCandidate, type LyricsConfidence } from '$lib/contract/lyrics/lyrics';
+// every accessor is defensive: missing/NaN bounds never throw, they read as "not yet sung". Relative imports only:
+// server.ts reaches this (the lead-in's first line, `server/realtime/lead-in.ts`).
+import { isAuthoritativeText, type LyricsCandidate, type LyricsConfidence } from '../contract/lyrics/lyrics';
 
 export interface LyricSyllable {
 	text: string;

@@ -374,13 +374,13 @@ function beginIntro(deps: HubDeps, entry: QueueEntry): void {
 
 /** DL-OWN-22 (04 TV-78, 03 D-37 Intro timing): the lead-in path is taken when the song's first sung line starts 3 s or
  *  more in, the intro would end by itself (`autoStartSec > 0`), and nothing holds it (a partner not ready, a night
- *  ending). Else null: the count path. */
+ *  ending, no TV: #4683's hold). Else null: the count path. */
 export const LEAD_IN_MIN_SEC = 3;
 /** T-04 takes over this long before the first sung line, so that line shows as "next" before it lights. */
 export const LEAD_IN_HANDOVER_SEC = 2;
 function leadInSec(deps: HubDeps, entry: QueueEntry): number | null {
 	if ((deps.getSettings?.().room.autoStartSec ?? 0) <= 0) return null;
-	if (deps.stageHeld?.() || partnerNotReady(deps, entry.id)) return null;
+	if (deps.stageHeld?.() || deps.tvConnected?.() === false || partnerNotReady(deps, entry.id)) return null;
 	const sec = firstLineSec(deps.mediaById.get(entry.mediaId));
 	return sec !== null && sec >= LEAD_IN_MIN_SEC ? sec : null;
 }

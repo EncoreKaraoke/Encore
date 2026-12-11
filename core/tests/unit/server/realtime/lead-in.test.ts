@@ -1,6 +1,6 @@
 // DL-OWN-22 (04 TV-78, 03 D-37 Intro timing): a song whose first sung line is 3 s or more in starts with its intro,
-// and T-03 hands it to T-04 2 s before that line, on the same playhead. A short lead-in, a tap-only room and a duet
-// whose partner is not ready keep the count.
+// and T-03 hands it to T-04 2 s before that line, on the same playhead. A short lead-in, a tap-only room, a duet
+// whose partner is not ready and a room with no TV keep the count.
 import { expect, jest, test } from 'bun:test';
 import { EMPTY_SONG_PROFILE, type Media, type QueueEntry } from '$lib/contract';
 import type { HubDeps } from '$lib/server/realtime/hub';
@@ -30,7 +30,10 @@ const media = (id: string, lyricsRef: string, lyricsOffsetMs?: number): Media =>
 });
 
 /** Theo's song (`m`) first in the line; Theo's phone shows Start. `partner`: Ana joined, and `online` who is here. */
-async function room(m: Media, opts: { autoStartSec?: number; online?: string[]; partner?: boolean } = {}) {
+async function room(
+	m: Media,
+	opts: { autoStartSec?: number; online?: string[]; partner?: boolean; tv?: boolean } = {}
+) {
 	await warmLeadIn(store({ 'lyrics/long.json': doc(8), 'lyrics/short.json': doc(2) }), m);
 	const state = new AuthoritativeState();
 	const entry: QueueEntry = {
@@ -53,6 +56,7 @@ async function room(m: Media, opts: { autoStartSec?: number; online?: string[]; 
 		now: () => now,
 		showsStart: (ids) => ids.includes('theo'),
 		...(opts.online && { listOnline: () => opts.online! }),
+		...(opts.tv !== undefined && { tvConnected: () => opts.tv! }),
 		partyStarted: () => true,
 		roomGate: () => ({ ok: true }),
 		getSettings: () =>
@@ -138,5 +142,17 @@ test(
 		handlePlayerCommand({ cmd: 'play' }, duet.deps);
 		expect(duet.state.playback.isPlaying).toBe(false);
 		expect(leadInEndsAt(duet.deps)).toBeNull();
+	})
+);
+
+test(
+	'with no TV the lead-in song holds in its intro, as #4683 says, and plays to nobody',
+	withFakeTimers(async () => {
+		const r = await room(media('m5', 'lyrics/long.json'), { tv: false });
+		handlePlayerCommand({ cmd: 'play' }, r.deps);
+		expect(r.state.playback).toMatchObject({ isPlaying: false, introUntil: 1_005_000 });
+		expect(leadInEndsAt(r.deps)).toBeNull();
+		r.tick(6_000);
+		expect(r.state.playback.isPlaying).toBe(false);
 	})
 );
