@@ -333,6 +333,33 @@ def test_a_windowed_pass_runs_only_the_passes_its_windows_touch_and_equals_the_f
     ml.clear_cache()
 
 
+def test_a_full_pass_skips_the_passes_whose_whole_slice_is_silent_and_fills_them_blank(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#4711: a 125 s stem sung for its first 40 s runs passes 0 and 1 alone (pass 1's slice reads 28-62 s),
+    every frame they keep is the whole-file pass's, and the 65 s it skipped read blank-certain, never 0."""
+    ml.clear_cache()
+    path, mono = _audio(tmp_path, 125.0)
+    mono[40 * RATE :] = 0.0
+    monkeypatch.setattr(ml, "load_audio_mono_16k", lambda _p: mono.numpy())
+    model = _LocalModel()
+    emitted = _Rigged(model).emissions(str(path), "en")
+    assert len(model.fed) == 2, "passes 2-4 read only silence"
+    want = _whole_file(_LocalModel(), mono)
+    sung = 60 * RATE // HOP
+    assert emitted.log_probs.shape == want.shape
+    assert torch.equal(emitted.log_probs[:sung], want[:sung])
+    rest = emitted.log_probs[sung:]
+    assert bool((rest[:, 0] == 0.0).all()), "blank is certain where no pass ran"
+    assert bool((rest[:, 1:] == ml._SILENT_LOG_PROB).all())
+    ml.clear_cache()
+    silent = _LocalModel()
+    mono.zero_()
+    _Rigged(silent).emissions(str(path), "en")
+    assert len(silent.fed) == 5, "a stem with nothing voiced runs every pass, as before"
+    ml.clear_cache()
+
+
 def test_a_windowed_call_is_served_a_cached_full_matrix_and_never_stands_in_for_one(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

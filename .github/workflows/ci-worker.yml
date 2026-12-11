@@ -92,6 +92,8 @@ jobs:
       # reads as Any, and #4057's arg-type error reached main that way (#4206).
       - run: uv sync --frozen --extra ffmpeg --extra romanize --extra object --extra cpu
       - run: uv run --no-sync mypy
+      # The emission grid's tests import torch, so the no-torch run above skips them (#4711).
+      - run: uv run --no-sync pytest -q -rs tests/test_ml_grid.py
 
   worker-gate:
     name: worker-gate

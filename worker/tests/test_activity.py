@@ -241,3 +241,15 @@ def test_a_reach_wider_than_the_envelope_behaves_as_it_did_before_it_was_bounded
     assert (len(got), got_first) == (len(want), want_first) == (9, -4)
     assert np.allclose(got, want)
     assert activity.fit_shift(short, sheet).seconds == pytest.approx(-1 * activity.HOP_SEC)
+
+
+def test_voiced_spans_keep_every_block_that_peaks_above_the_floor_and_merge_touching_ones() -> None:
+    """One sample at -30 dBFS keeps its whole 0.5 s block; -50 dBFS noise does not; the tail block ends at
+    the audio's end, and a stem with nothing above the floor has no spans."""
+    mono = np.full(int(5.2 * RATE), 10 ** (-50 / 20), dtype=np.float32)
+    mono[int(1.2 * RATE)] = 10 ** (-30 / 20)  # block 2: 1.0-1.5 s
+    mono[int(1.6 * RATE) : int(2.1 * RATE)] = 0.5  # blocks 3 and 4, touching block 2
+    mono[-1] = -0.5  # the 5.0-5.2 s tail
+    assert activity.voiced_spans(mono, RATE) == [(1.0, 2.5), (5.0, pytest.approx(5.2))]
+    assert activity.voiced_spans(mono[: int(0.9 * RATE)], RATE) == []
+    assert activity.voiced_spans(np.zeros(0, dtype=np.float32), RATE) == []

@@ -306,6 +306,10 @@ _EMISSION_CHUNK_SEC = 30
 #: context. ~1.1x of forward passes (docs/arch/04-alignment.md §3.1).
 _EMISSION_CONTEXT_SEC = 2
 
+#: Every non-blank column of a frame no pass computed: blank is certain there (log-prob 0) and every
+#: character is this unlikely. Finite, so a reader summing a path's scores gets a number, not -inf or NaN.
+_SILENT_LOG_PROB = -30.0
+
 #: Emission matrices, most-recently-used LAST, keyed on CONTENT and not path; bounded, and separate from
 #: `_MODELS` (docs/arch/04-alignment.md §3.1).
 _EMISSIONS: OrderedDict[tuple[Any, ...], Emissions] = OrderedDict()
@@ -865,27 +869,37 @@ class WhisperXAligner:
         done: dict[int, Any] | None = None,
     ) -> Emissions:
         """The emission passes themselves, touching no cache: `emissions` holds `ML_LOCK` around this, and
-        `prefetch` runs it without. `done`: a windowed call's pass blocks by index, read and added to."""
+        `prefetch` runs it without. `done`: a windowed call's pass blocks by index, read and added to.
+
+        A full call skips every pass whose whole slice, context included, is silent (#4711); a stem with no
+        voiced block at all runs every pass."""
         import torch  # noqa: PLC0415
 
+        from encore_worker.domain.audio import activity  # noqa: PLC0415 - numpy, kept lazy like the rest
+
         bundle = self._bundle_name(language)
+        # ffmpeg-backed and already 16 kHz; see `load_audio_mono_16k` for why not `read_wav_mono`.
+        signal = load_audio_mono_16k(audio_path)
+        voiced = activity.voiced_spans(signal, _EMISSION_SAMPLE_RATE) if windows is None else []
 
         def wanted(plan: _Pass) -> bool:
             if windows is None:
-                return True
+                lo, hi = plan.offset / _EMISSION_SAMPLE_RATE, plan.stop / _EMISSION_SAMPLE_RATE
+                return not voiced or any(start < hi and end > lo for start, end in voiced)
             first = (plan.offset // _FRAME_HOP_SAMPLES) + plan.trim
             lo, hi = first * FRAME_SEC, (first + plan.keep) * FRAME_SEC
             return any(start < hi and end > lo for start, end in windows)
 
         model, metadata = self._aligner(language)
-        # ffmpeg-backed and already 16 kHz; see `load_audio_mono_16k` for why not `read_wav_mono`.
-        mono = torch.from_numpy(load_audio_mono_16k(audio_path))
+        dictionary = dict(metadata.get("dictionary") or {})
+        blank = blank_id_of(dictionary)
+        mono = torch.from_numpy(signal)
 
         # ON THE MODEL'S DEVICE, discovered from its parameters (docs/arch/04-alignment.md §3.1).
         model_device = next(model.parameters()).device
         chunks: list[Any] = []
         width: int | None = None
-        skipped: list[int] = []  # indexes into `chunks` still owed a zero block of `keep` frames
+        skipped: list[int] = []  # indexes into `chunks` still owed a blank block of `keep` frames
         try:
             with torch.inference_mode():
                 for index, plan in enumerate(_frame_passes(len(mono))):
@@ -920,14 +934,17 @@ class WhisperXAligner:
                     width = got.shape[1]
                     if done is not None:
                         done[index] = chunks[-1]
-            filled = 1 if width is None else width  # no window touched the song: nothing is read
+            # No pass ran (no window touched the song): the vocabulary's width.
+            filled = width if width is not None else max(len(dictionary), blank + 1)
             for i in skipped:
-                chunks[i] = torch.zeros((chunks[i], filled))
+                # Blank-certain, not zero: 0 everywhere reads as "every character is certain".
+                block = torch.full((chunks[i], filled), _SILENT_LOG_PROB)
+                block[:, blank] = 0.0
+                chunks[i] = block
             matrix = torch.cat(chunks) if chunks else torch.zeros((0, 0))
         except Exception as failed:
             # The pass reads no text, so whatever it raises is the device's or the model's.
             raise _machinery_fault(f"the emission pass on {model_device}", failed) from failed
-        dictionary = dict(metadata.get("dictionary") or {})
         return Emissions(
             log_probs=matrix,
             # The MODEL's hop, never a ratio off this matrix; an EMPTY matrix keeps 0.0.
@@ -946,9 +963,9 @@ class WhisperXAligner:
         reading audio and a language and no text, so all of them raise `InfraFault`.
 
         `windows` (seconds): run only the grid's passes whose kept frames touch one, for a reader that slices
-        inside them alone. Those frames are bit-identical to the full pass's; a frame of a pass not run is 0
-        and must not be read. A cached full matrix is returned as is. Passes a windowed call ran are kept per
-        song, so a later window reuses them, and once every pass has run they become the full matrix."""
+        inside them alone, bit-identical to the full pass's there; a frame of a pass not run is blank-certain
+        (a full call skips silent passes too). A cached full matrix is returned as is. Passes a windowed call
+        ran are kept per song, so a later window reuses them; once all have run, they're the full matrix."""
         # `prefetch`'s pass for this audio, waited for BEFORE the lock; a failed one is run again below.
         ahead = self._claim_prefetch(audio_path, language)
         with ML_LOCK:

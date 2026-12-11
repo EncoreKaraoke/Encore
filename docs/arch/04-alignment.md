@@ -180,7 +180,7 @@ process — so the two are separate dictionaries.
 
 **R4's mix pass reads only its windows (#3940).** R4 decodes each stem-invisible line inside its own repair
 window, so `emissions(…, windows=…)` runs only the passes of the same grid whose kept frames touch a window.
-Every other frame is a zero block that no caller reads. A frame depends only on the pass that keeps it, so the
+Every other frame is a blank-certain block that no caller reads. A frame depends only on the pass that keeps it, so the
 frames inside a window are bit-identical to the full pass's. A cached full matrix answers a windowed call as
 it is. The passes a windowed call ran are kept for that song, apart from the full matrices, so a later attempt's
 R4 runs only the passes it hasn't, and once every pass has run they are the full matrix. A song therefore
@@ -188,6 +188,15 @@ never pays more than one full mix pass, and a windowed matrix never stands in fo
 never-sung line is among R4's lines, R4 asks for the whole mix, because `heard` compares that line against the
 whole song's speech mass. On MAYDAY (three lines of 6-8 s), the mix pass went from 40.2 s to 10.1 s, and
 `time_text` from 53.9 s to 29.7 s. The published lyrics were byte-identical.
+
+**A full pass skips a pass that reads only silence (#4711).** A pass is skipped when no 0.5 s block of
+everything it would read, context included, peaks above -40 dBFS. Its frames are then filled blank-certain:
+log-prob 0 for blank and -30 for every character. The fill is finite, so a path summed through it stays a
+number. A frame that was not skipped is bit-identical to an unskipped pass, and a stem with no voiced block
+at all runs every pass. Separator bleed limits this. Every pass of the three benchmark songs reads a voiced
+block, so nothing is skipped there and they gain 0%. On a 305 s song ending in 75 s of its own instrumental
+stem, bleed peaks above -40 dBFS in 22 of the outro's 130 blocks, so only the last pass (a 5 s tail) is
+skipped. The published lyrics stayed byte-identical on all four songs.
 
 **A damaged checkpoint on disk counts as missing (#1387).** torch.hub loads any file already at its cached
 path, so a download cut short left every align job failing on `EOFError: Ran out of input`. Before a
