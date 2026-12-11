@@ -19,6 +19,8 @@ export type ReactOp = { op: 'react'; turnId: string; kind: ReactionKind };
 
 export type DuetOp =
 	| { op: 'duet.invite'; turnId: string; to: string }
+	/** #4515: ask to sing someone else's waiting turn with them; its singer answers with accept or decline. */
+	| { op: 'duet.ask'; turnId: string }
 	| { op: 'duet.open'; turnId: string }
 	| { op: 'duet.accept'; turnId: string }
 	| { op: 'duet.decline'; turnId: string }
@@ -162,6 +164,7 @@ const OP_SHAPES: Record<RoomOp['op'], Shape> = {
 	'play.guide': { ...turn, level: { parse: level } },
 	react: { ...turn, kind: { parse: oneOf(REACTIONS) } },
 	'duet.invite': { ...turn, to: { parse: id } },
+	'duet.ask': turn,
 	'duet.open': turn,
 	'duet.accept': turn,
 	'duet.decline': turn,

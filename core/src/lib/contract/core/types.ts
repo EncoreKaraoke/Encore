@@ -200,6 +200,8 @@ export interface EntryDuet {
 	state: 'invited' | 'open' | 'joined';
 	to?: string;
 	expiresAt?: string;
+	/** `duet.ask` (#4515): `to` asked to sing this turn with its singer, so the singer answers, not `to`. */
+	asked?: true;
 }
 
 export interface PlaybackState {

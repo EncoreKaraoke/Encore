@@ -392,6 +392,7 @@ export function commandRefusal(cmd: ClientCommand, deps: HubDeps): Refusal | nul
 			return deps.state.entries.some(mine) ? refuse('duplicate', 'this song is already in your songs') : null;
 		}
 		case 'duet.invite':
+		case 'duet.ask':
 		case 'duet.open':
 		case 'duet.accept':
 		case 'duet.decline':
@@ -557,6 +558,8 @@ export function runQueueCommand(cmd: ClientCommand, deps: HubDeps): { applied: b
 	}
 	// `by` is the session's and `expiresAt` the server clock's, whatever the frame said.
 	if (op.op === 'duet.invite') op = { ...op, expiresAt: new Date(nowOf(deps) + DUET_INVITE_MS).toISOString() };
+	if (op.op === 'duet.ask')
+		op = { ...op, by: deps.actorSingerId!, expiresAt: new Date(nowOf(deps) + DUET_INVITE_MS).toISOString() };
 	if (op.op === 'duet.accept' || op.op === 'duet.leave') op = { ...op, by: deps.actorSingerId! };
 	// Step out and in act on the SENDER's turns, at the server's time (D-37).
 	if (op.op === 'line.step-out') op = { ...op, singerId: deps.actorSingerId!, at: nowOf(deps) };
@@ -610,8 +613,10 @@ function askOf(ask: QueueEntry['duet'], nowMs: number): QueueEntry['duet'] {
  *  partner dropping out tells the room the singer is solo now. The singer can't leave a joined duet (DL-BLD-62). */
 function duetNotice(op: QueueOp, target: QueueEntry, deps: HubDeps): void {
 	const at = new Date(nowOf(deps)).toISOString();
+	// An ask (#4515) was the other way round: its singer declined, so the one who asked hears it.
+	const asked = target.duet?.asked ? target.duet.to : undefined;
 	if (op.op === 'duet.decline')
-		deps.noticeTo?.(target.singerId, {
+		deps.noticeTo?.(asked ?? target.singerId, {
 			key: 'notice.duetDeclined',
 			by: { singerId: deps.actorSingerId! },
 			turnId: target.id,

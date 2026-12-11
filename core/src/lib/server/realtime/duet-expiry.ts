@@ -71,9 +71,11 @@ export function sweepDuets(deps: HubDeps): void {
  *  on for the turn on stage in its intro (#5332 nit 16): `arm` reads every invited entry, whatever its status. */
 export function tellInviter(deps: HubDeps, entry: QueueEntry, now: number): void {
 	if (entry.duet?.state !== 'invited' || !entry.duet.to) return;
-	deps.noticeTo?.(entry.singerId, {
+	// An ask (#4515) runs the other way: the one who asked hears that the singer didn't answer.
+	const [to, by] = entry.duet.asked ? [entry.duet.to, entry.singerId] : [entry.singerId, entry.duet.to];
+	deps.noticeTo?.(to, {
 		key: 'notice.duetDeclined',
-		by: { singerId: entry.duet.to },
+		by: { singerId: by },
 		turnId: entry.id,
 		at: new Date(now).toISOString()
 	});

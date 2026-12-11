@@ -168,6 +168,57 @@ test('duet.decline on an invite: only duet.to; the inviter alone hears “said n
 	expect(run({ op: 'duet.decline', turnId: 'theo2' }, as('ana'))).toEqual({ ok: false, code: 'stale' });
 });
 
+// ---- duet.ask (#4515): the same song already in the line, asked the other way round ------------------------------
+
+test('duet.ask: anyone but the singer asks a waiting turn with no ask on it; it lapses in 2 min like an invite', () => {
+	const { state, theo, as } = room();
+	expect(run({ op: 'duet.ask', turnId: 'theo2' }, theo)).toEqual(NOT_YOURS);
+	expect(run({ op: 'duet.ask', turnId: 'maya' }, as('ana'))).toEqual(STALE);
+	expect(run({ op: 'duet.ask', turnId: 'theo2' }, as('ana'))).toEqual(OK);
+	expect(byId(state, 'theo2').duet).toEqual({
+		state: 'invited',
+		to: 'ana',
+		expiresAt: new Date(T0 + DUET_INVITE_MS).toISOString(),
+		asked: true
+	});
+	// One ask at a time: Bo can't ask over Ana's, and an open call is joined with accept, not asked.
+	expect(run({ op: 'duet.ask', turnId: 'theo2' }, as('bo'))).toEqual(STALE);
+	run({ op: 'duet.open', turnId: 'bo' }, as('bo'));
+	expect(run({ op: 'duet.ask', turnId: 'bo' }, as('ana'))).toEqual(STALE);
+	// Someone singing now can't ask, as they can't be invited (#5332).
+	expect(run({ op: 'duet.ask', turnId: 'ana' }, as('maya'))).toEqual(STALE);
+});
+
+test('duet.ask: the singer answers, not the asker; yes makes the asker the partner, in the singer’s place', () => {
+	const { state, theo, as } = room();
+	const before = waiting(state);
+	run({ op: 'duet.ask', turnId: 'theo2' }, as('ana'));
+	expect(run({ op: 'duet.accept', turnId: 'theo2' }, as('ana'))).toEqual(NOT_YOURS);
+	expect(run({ op: 'duet.accept', turnId: 'theo2' }, as('bo'))).toEqual(NOT_YOURS);
+	expect(run({ op: 'duet.accept', turnId: 'theo2' }, theo)).toEqual(OK);
+	expect(byId(state, 'theo2')).toMatchObject({ duet: { state: 'joined' }, partnerId: 'ana' });
+	// B1: the turn is Theo's, so nothing moves and Ana spends no pick.
+	expect(waiting(state)).toEqual(before);
+});
+
+test('duet.ask: a no or a lapse ends it and tells the asker; the asker leaving ends it with no word', () => {
+	const { state, theo, as, told, clock } = room();
+	run({ op: 'duet.ask', turnId: 'theo2' }, as('ana'));
+	expect(run({ op: 'duet.decline', turnId: 'theo2' }, as('ana'))).toEqual(NOT_YOURS);
+	expect(run({ op: 'duet.decline', turnId: 'theo2' }, theo)).toEqual(OK);
+	expect(byId(state, 'theo2').duet).toBeNull();
+	run({ op: 'duet.ask', turnId: 'bo' }, as('kai'));
+	clock.t += DUET_INVITE_MS;
+	emitNowPlaying(theo);
+	expect(byId(state, 'bo').duet).toBeNull();
+	expect(told.map(({ to, notice }) => ({ to, key: notice.key, by: notice.by }))).toEqual([
+		{ to: 'ana', key: 'notice.duetDeclined', by: { singerId: 'theo' } },
+		{ to: 'kai', key: 'notice.duetDeclined', by: { singerId: 'bo' } }
+	]);
+	run({ op: 'duet.ask', turnId: 'theo2' }, as('ana'));
+	expect(duetsOnLeave(state.entries, 'ana')).toMatchObject([{ entry: { id: 'theo2' }, notice: null }]);
+});
+
 test('duet.leave as “Sing it solo”: the singer on an invite; anyone else not_yours', () => {
 	const { state, theo, as } = room();
 	run({ op: 'duet.invite', turnId: 'theo2', to: 'ana' }, theo);
@@ -577,14 +628,17 @@ test('the duet and partner survive a reboot through their D-07 columns', () => {
 		[
 			entry('a', 'theo', { duet: { state: 'joined' }, partnerId: 'ana' }),
 			entry('b', 'bo', { duet: { state: 'invited', to: 'kai', expiresAt } }),
-			entry('c', 'maya')
+			entry('c', 'maya'),
+			entry('d', 'ana', { duet: { state: 'invited', to: 'bo', expiresAt, asked: true } })
 		],
 		null
 	);
 	state.flushNow();
 	const back = hydrate(db, 'room1').entries.map(entryOfRow);
 	expect(back.find((e) => e.id === 'a')).toMatchObject({ duet: { state: 'joined' }, partnerId: 'ana' });
-	expect(back.find((e) => e.id === 'b')).toMatchObject({ duet: { state: 'invited', to: 'kai', expiresAt } });
+	expect(back.find((e) => e.id === 'b')?.duet).toEqual({ state: 'invited', to: 'kai', expiresAt });
+	// #4515: an ask keeps whose it is, so after a restart the singer still answers it.
+	expect(back.find((e) => e.id === 'd')?.duet).toEqual({ state: 'invited', to: 'bo', expiresAt, asked: true });
 	expect(back.find((e) => e.id === 'c')).toMatchObject({ duet: null, partnerId: null });
 });
 

@@ -39,6 +39,7 @@ const SAMPLES: { [K in RoomOp['op']]: Extract<RoomOp, { op: K }> } = {
 	'play.guide': { op: 'play.guide', turnId: 't1', level: 1 },
 	react: { op: 'react', turnId: 't1', kind: 'clap' },
 	'duet.invite': { op: 'duet.invite', turnId: 't1', to: 'singer-2' },
+	'duet.ask': { op: 'duet.ask', turnId: 't1' },
 	'duet.open': { op: 'duet.open', turnId: 't1' },
 	'duet.accept': { op: 'duet.accept', turnId: 't1' },
 	'duet.decline': { op: 'duet.decline', turnId: 't1' },

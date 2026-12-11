@@ -93,10 +93,18 @@ export function duetOpRefusal(op: DuetClientOp, deps: HubDeps): Refusal | null {
 			// A joined duet is ended first (duet.leave), so an ask never silently drops the partner who said yes.
 			if (duet?.state === 'joined') return duetGone;
 			return op.op === 'duet.invite' ? inviteeRefusal(op.to, target.singerId, deps) : null;
+		case 'duet.ask':
+			// #4515: someone else's waiting turn with no ask on it yet (an open call is joined with accept instead).
+			if (!actor || target.singerId === actor) return notYours;
+			if (!isWaiting(target)) return NOT_WAITING;
+			if (duet) return duetGone;
+			// Its singer must be here to answer, and the one asking may not be singing now, as an invitee may not.
+			return inviteeRefusal(actor, target.singerId, deps) ?? inviteeRefusal(target.singerId, actor, deps);
 		case 'duet.accept':
 		case 'duet.decline':
 			if (duet?.state === 'invited') {
-				if (duet.to !== actor) return notYours;
+				// An ask is answered by the turn's singer; an invite by the one invited.
+				if ((duet.asked ? target.singerId : duet.to) !== actor) return notYours;
 				// The turn on stage in its intro still waits on the answer: a yes makes it a duet before its song starts.
 				return inviteLive(duet, now) && (isWaiting(target) || inIntro(deps, target.id)) ? null : duetGone;
 			}

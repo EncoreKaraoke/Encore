@@ -321,6 +321,8 @@ export const queueEntries = sqliteTable(
 		duetState: text('duet_state', { enum: ['invited', 'open', 'joined'] }),
 		duetTo: text('duet_to'),
 		duetExpiresAt: integer('duet_expires_at'),
+		// `duet.ask` (#4515): the pending ask is `duet_to`'s own, so the singer answers it.
+		duetAsked: integer('duet_asked', { mode: 'boolean' }).notNull().default(false),
 		// Scopes the queue and its rotation to a room, so the write-behind sink and boot-hydrate both touch only THIS room's rows and two rooms hold independent queues.
 		roomId: text('room_id').notNull()
 	},

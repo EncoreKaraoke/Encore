@@ -383,6 +383,7 @@ CREATE TABLE `queue_entries` (
 	`duet_state` text,
 	`duet_to` text,
 	`duet_expires_at` integer,
+	`duet_asked` integer DEFAULT false NOT NULL,
 	`room_id` text NOT NULL
 );
 --> statement-breakpoint

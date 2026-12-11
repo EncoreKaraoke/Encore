@@ -59,7 +59,8 @@ export interface Turn {
 	id: string;
 	singer: PersonRef;
 	partner: PersonRef | null;
-	duet: null | { state: 'invited' | 'open' | 'joined'; to?: string; expiresAt?: string };
+	/** `asked`: `to` asked to join (`duet.ask`), so the singer answers (#4515). */
+	duet: null | { state: 'invited' | 'open' | 'joined'; to?: string; expiresAt?: string; asked?: true };
 	songId: string;
 	status: TurnStatus;
 	place: number | null;
