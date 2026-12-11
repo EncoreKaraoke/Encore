@@ -1,7 +1,5 @@
-// #2980: an idle room with a ready song can be started from the new phone. The server starts the next song itself on
-// any queue change, so the probe reaches that room the way a real one does: a reboot whose saved room names a
-// playing entry that is gone, which boot heals to idle with a ready queue (state/store.ts `hydrate`). The drawer's
-// card (C1c NowCard) then reads "Nothing on" and "Up next", with the old dock's one Play beside them.
+// #2980, #5378: a reboot whose saved room names a playing entry that is gone heals it (state/store.ts `hydrate`), and
+// boot then starts the ready turn itself, so the drawer's card (C1c NowCard) shows that song, not "Nothing on".
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test, expect } from '../../world/fixtures';
@@ -9,7 +7,6 @@ import { DEMO_LIBRARY } from '../../world/seed';
 import { startFakeWorker } from '../../world/workers';
 import { queueReady, readySong } from '../../world/actors';
 import { serverPlayback } from './audio-probe-support';
-import { en } from '$lib/copy/en';
 
 // A file-backed DB, so the queue survives the reboot; a 40 s song for Theo, so it is still on when the card is read.
 test.use({
@@ -17,7 +14,7 @@ test.use({
 	demoLibrary: [[...DEMO_LIBRARY, { file: 'long.wav', seconds: 40, hz: [220] }], { scope: 'test' }]
 });
 
-test('idle with a ready song: the drawer card offers Play, and Play starts it', async ({ world }, testInfo) => {
+test('a reboot that lost the song on stage starts the next turn; the card shows it', async ({ world }, testInfo) => {
 	test.setTimeout(120_000);
 	const worker = await startFakeWorker(world);
 	const maya = await world.openPhone('Maya');
@@ -42,30 +39,31 @@ test('idle with a ready song: the drawer card offers Play, and Play starts it', 
 			db.close();
 		}
 	});
-	expect((await serverPlayback(world.baseURL)).state.currentEntryId).toBeNull();
+	// Boot reconciles the empty stage (#5378): Theo's turn starts by itself, with no Play to press.
+	await expect.poll(async () => (await serverPlayback(world.baseURL)).state.currentEntryId).not.toBeNull();
 
-	// The room's TV, to play it; another guest's phone, on the drawer's card.
+	// The fake worker writes WAV stems, which boot re-encodes to FLAC ("recompress legacy stems"); a TV loading the WAV
+	// as it is swapped fails the song (#5509), so the TV comes once the swap is done.
+	await expect
+		.poll(async () => {
+			const lib = (await theo.request.get('/api/library').then((r) => r.json())) as {
+				library: { instrumentalRef?: string | null }[];
+			};
+			return lib.library.some((m) => m.instrumentalRef?.endsWith('.wav'));
+		})
+		.toBe(false);
+
+	// Another guest's phone, on the drawer's card: the song on stage, not "Nothing on".
 	await world.openTv();
 	const ana = await world.openPhone('Ana');
 	await ana.goto('/now');
-	const card = ana.locator('[data-now-card="nothing"]');
-	await expect(card).toContainText(en.nowbar.nobody, { timeout: 20_000 });
-	await expect(card).toContainText(en.drawer.upNext('Theo', false));
-	// One control, and it is Play.
-	await expect(card.getByRole('button')).toHaveCount(1);
-	const play = card.getByRole('button', { name: en.room.playback.play, exact: true });
-	await expect(play).toBeVisible();
+	await expect(ana.locator('[data-now-card="playing"]')).toContainText(/long/i, { timeout: 20_000 });
+	await expect(ana.locator('[data-now-card="nothing"]')).toHaveCount(0);
 	for (const width of [390, 320]) {
 		await ana.setViewportSize({ width, height: 844 });
 		await ana.waitForTimeout(300);
 		await ana.screenshot({ path: testInfo.outputPath(`now-card-idle-play-${width}.png`) });
 	}
-
-	await play.click();
-	await expect.poll(async () => (await serverPlayback(world.baseURL)).state.currentEntryId).not.toBeNull();
-	// The same card follows it, with no reload: the turn leaving the line and the stage naming it are one frame.
-	await expect(ana.locator('[data-now-card="playing"]')).toContainText(/long/i, { timeout: 10_000 });
-	await expect(ana.locator('[data-now-card="nothing"]')).toHaveCount(0);
 });
 
 test('a song starting live shows on another phone’s card at once', async ({ world }) => {
