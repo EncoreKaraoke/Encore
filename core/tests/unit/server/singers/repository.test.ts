@@ -1,8 +1,10 @@
 // Create singer -> token set -> resolve from cookie.
 import { test, expect, spyOn } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
-import { lyricsReports, nights, performances, playlists, queueEntries } from '$lib/server/db/schema';
+import { eq } from 'drizzle-orm';
+import { lyricsReports, nights, performances, playlists, queueEntries, singers } from '$lib/server/db/schema';
 import { SingerRepository, readSessionToken, mintSessionToken, SESSION_COOKIE } from '$lib/server/singers/repository';
+import { CheckState } from '$lib/server/checks/repository';
 
 // A singer is created IN a room now. These tests exercise a single room, and the FK is not
 // enforced on this bun:sqlite DB, so a fixed literal room id is enough — no `rooms` row required.
@@ -150,6 +152,25 @@ test('pruneIdleGuests keeps a 120-day guest named only by a lyrics report or a k
 	db.insert(nights).values({ id: 'n1', roomId: ROOM, startedAt: at, endedAt: at, endedBySingerId: ender.id }).run();
 	expect(r.pruneIdleGuests(now - 90 * DAY)).toBe(0);
 	for (const s of [reporter, ender]) expect(r.byId(s.id)?.id).toBe(s.id);
+});
+
+// #5421: the check stamps held a JSON PersonRef, so `hidden_by = singers.id` never matched and the guest was pruned.
+test('pruneIdleGuests keeps a guest named only by a hide or ask stamp, and the stamp reads back as who it was', () => {
+	const db = migratedDb();
+	const r = new SingerRepository(db);
+	const checks = new CheckState(db);
+	const DAY = 86_400_000;
+	const now = 200 * DAY;
+	const hider = r.create('Hider', 1, now - 120 * DAY, ROOM);
+	const asker = r.create('Asker', 2, now - 120 * DAY, ROOM);
+	checks.hide(ROOM, 'make', { by: { singerId: hider.id }, at: now - 100 * DAY });
+	checks.ask(ROOM, 'space', { by: { singerId: asker.id }, at: now - 100 * DAY });
+	expect(r.pruneIdleGuests(now - 90 * DAY)).toBe(0);
+	// A singer with a person behind them reads back with that person, from `singers`.
+	db.update(singers).set({ personId: 'p1' }).where(eq(singers.id, asker.id)).run();
+	const marks = checks.marks(ROOM);
+	expect(marks.get('make')?.hidden?.by).toEqual({ singerId: hider.id });
+	expect(marks.get('space')?.asked?.by).toEqual({ singerId: asker.id, personId: 'p1' });
 });
 
 // #4246: every phone reaction reads its singer, and Drizzle built and prepared that select each time: about a tenth

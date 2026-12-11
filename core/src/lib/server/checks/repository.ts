@@ -1,8 +1,8 @@
 // D-13: who hid a check for the room tonight (`room_check_state`). D-14's ask shares the row. See
 // docs/SERVER.md#setup-checks.
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import type { DB } from '../db/index';
-import { roomCheckState } from '../db/schema';
+import { roomCheckState, singers } from '../db/schema';
 import type { CheckId, PersonRef } from '../../contract';
 import { clearSeen } from '../admin/needs-you-seen';
 
@@ -19,17 +19,32 @@ export interface CheckMarks {
 	asked?: Stamp;
 }
 
-const stamp = (by: string | null, at: number | null): Stamp | undefined =>
-	by !== null && at !== null ? { by: JSON.parse(by) as PersonRef, at } : undefined;
-
 export class CheckState {
 	#db: DB;
 	constructor(db: DB) {
 		this.#db = db;
 	}
 
+	/** `hidden_by` and `asked_by` hold the plain singer id, so the guest prune sees the stamp names them (#5421); the
+	 *  PersonRef's `personId` is read back from `singers`. */
 	marks(roomId: string): Map<CheckId, CheckMarks> {
 		const rows = this.#db.select().from(roomCheckState).where(eq(roomCheckState.roomId, roomId)).all();
+		const ids = [...new Set(rows.flatMap((r) => [r.hiddenBy, r.askedBy]).filter((id): id is string => id !== null))];
+		const people = new Map(
+			ids.length === 0
+				? []
+				: this.#db
+						.select({ id: singers.id, personId: singers.personId })
+						.from(singers)
+						.where(inArray(singers.id, ids))
+						.all()
+						.map((s) => [s.id, s.personId])
+		);
+		const stamp = (singerId: string | null, at: number | null): Stamp | undefined => {
+			if (singerId === null || at === null) return undefined;
+			const personId = people.get(singerId);
+			return { by: personId ? { singerId, personId } : { singerId }, at };
+		};
 		return new Map(
 			rows.map((r) => [
 				r.checkId as CheckId,
@@ -39,7 +54,7 @@ export class CheckState {
 	}
 
 	hide(roomId: string, checkId: CheckId, s: Stamp): void {
-		const set = { hiddenBy: JSON.stringify(s.by), hiddenAt: s.at };
+		const set = { hiddenBy: s.by.singerId, hiddenAt: s.at };
 		this.#db
 			.insert(roomCheckState)
 			.values({ roomId, checkId, ...set })
@@ -57,7 +72,7 @@ export class CheckState {
 
 	/** D-14: one ask per check per night; asking again moves who and when, and is news to the admin again. */
 	ask(roomId: string, checkId: CheckId, s: Stamp): void {
-		const set = { askedBy: JSON.stringify(s.by), askedAt: s.at };
+		const set = { askedBy: s.by.singerId, askedAt: s.at };
 		this.#db
 			.insert(roomCheckState)
 			.values({ roomId, checkId, ...set })
