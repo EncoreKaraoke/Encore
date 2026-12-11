@@ -64,7 +64,12 @@ export class OnePlaylist {
 		}
 		// Edits still waiting on the phone stay shown over what the server has.
 		this.#server = body.data.items;
-		this.#set(body.data);
+		// A rename still waiting too: the name the guest gave it, not the old one (#5315 review).
+		const renamed = (this.#queue()?.waiting(`/api/me/playlists/${encodeURIComponent(this.id)}`) ?? []) as {
+			name?: string;
+		}[];
+		const name = renamed.findLast((r) => typeof r.name === 'string')?.name;
+		this.#set(name === undefined ? body.data : { ...body.data, name });
 		this.#items(this.#over(body.data.items));
 		this.status = 'ready';
 	}

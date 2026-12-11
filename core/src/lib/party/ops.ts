@@ -501,6 +501,8 @@ export class OpQueue {
 			const res = await this.#http(q);
 			if (res.ok) continue;
 			if (res.code === 'network') return;
+			// The flood guard's 429 isn't the edit's: it stays queued and goes again after the backoff (#4664's rule).
+			if (res.code === 'rate_limited') return this.#retrySoon(q.opId);
 			// AR-23c: a real refusal (a stale or gone list) is dropped with Couldn't save.
 			this.#unqueue(q.opId);
 			// An Add the list already has landed: its own first send after a restart, or another phone's, as the save

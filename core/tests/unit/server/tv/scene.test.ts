@@ -80,6 +80,8 @@ describe('scene() in every state, from the moments the prototype shows them at',
 	test('T-03: a turn inside its intro is `intro`, then `singing` once it ends', () => {
 		expect(scene(inputAt('theo', { stage: { introEndsAt: T + 1, songReady: true } }))).toBe('intro');
 		expect(scene(inputAt('theo', { stage: { introEndsAt: T, songReady: true } }))).toBe('singing');
+		// #5353: held past its count (G-24's partner not ready, a night ending), the song is still in its intro.
+		expect(scene(inputAt('theo', { stage: { introEndsAt: T - 5_000, songReady: true, intro: true } }))).toBe('intro');
 	});
 	test('T-05: a turn whose song is still being made is `making`', () => {
 		expect(scene(inputAt('theo', { stage: { introEndsAt: null, songReady: false } }))).toBe('making');

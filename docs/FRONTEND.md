@@ -4183,7 +4183,8 @@ check says so.
   the scene's `:focus-visible` rule.
 - **The press:** the button, OK, or a click anywhere on the page runs `unlock`: it resumes the context inside the
   gesture and plays 50 ms of silence through it (TV-35). If the context runs, T-07 leaves at once, before the server
-  clears its flag and even offline (`screenOf` shows the stage or the room until the next snapshot, #5263), and focus falls to
+  clears its flag and even offline (`screenOf` shows the intro, the stage or the room until the next snapshot, #5263;
+  a song still in its intro is T-03's, counting to its `introUntil`, and the stage never plays one, #5352), and focus falls to
   `body` (`focus.ts`); a WebView that still refuses leaves it up with the button focused for another press.
 - **Motion:** the screen flickers on (`flicker-tv`); reduced motion swaps it in. Nothing else moves, and it schedules
   no frames.

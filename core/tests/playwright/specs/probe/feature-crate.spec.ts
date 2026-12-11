@@ -182,6 +182,8 @@ test.describe('previewed', () => {
 		await openSheet(sam);
 		await expect(tile(sam, 'Belters')).toHaveAttribute('aria-pressed', 'true');
 		await expect(tile(sam, 'Belters')).toContainText(f.needs3);
+		// #5313 review: the sheet says why guests see another crate.
+		await expect(sheet(sam)).toContainText(f.thin('Belters'));
 		await expect(sheet(sam).getByRole('button', { name: f.stop })).toBeVisible();
 		await worker.stop();
 	});

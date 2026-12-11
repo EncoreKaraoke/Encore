@@ -164,6 +164,25 @@ describe('TvHolds', () => {
 		expect(h.endsAt()).toBeNull();
 	});
 
+	test('#5351: a card cut short with a turn waiting: its replacement takes the gap, and a drop says so', () => {
+		const h = new TvHolds(TV_TIMINGS);
+		h.ask(phaseAsk('warmup', 'peak'));
+		expect(h.at(T, true, true)?.kind).toBe('phase');
+		// The host picks again (or Undoes) inside the card: the way back shows in this gap, from now.
+		h.ask(phaseAsk('peak', 'late'));
+		expect(h.at(T + 1, true, true)).toMatchObject({ kind: 'phase', to: 'late', endsAt: T + 1 + phaseMs });
+		expect(h.cut()).toBe(true);
+		expect(h.cut()).toBe(false);
+		// The crate on show is unfeatured: nothing replaces it, and the hub hands the gap on.
+		const f = new TvHolds(TV_TIMINGS);
+		f.ask({ kind: 'featured' });
+		expect(f.at(T, true, true)?.kind).toBe('featured');
+		f.drop('featured');
+		expect(f.at(T + 1, true, true)).toBeNull();
+		expect(f.cut()).toBe(true);
+		expect(f.due(T + 1)).toBe(false);
+	});
+
 	test("the card is the server's scene between songs in a started room", () => {
 		const h = new TvHolds(TV_TIMINGS);
 		h.ask(phaseAsk('warmup', 'peak'));

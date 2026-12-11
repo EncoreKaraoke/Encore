@@ -864,9 +864,18 @@ queue and playback state was actually lost.
   (`TvHolds.due`), no turn starts (`nextToStart`, as End the night's Undo holds it); its timer reconciles, and the next
   intro begins. A person's Play in that gap ends the card on show (`endCards`) and starts the turn now; any card
   behind it keeps waiting. A song that failed with a card due gets no T-06 hold of its own: the card is the wait.
+  A card cut short (another pick or an Undo replacing T-09, a second crate, or its crate unfeatured or deleted) hands
+  the gap on: what replaces it shows now, and with nothing to show the hub reconciles at once, so the waiting turn
+  starts (`TvHolds.cut`, #5351). The cards live in memory: a core restart loses the one on show and any waiting, and
+  boot starts the turn they held, as `bind` reconciles an empty stage once (#5361, #5378).
 - **The intro (T-03, D-37, #2112).** The hub hands `scene()` its own countdown end (`playback.introUntil`), so a song
   in its intro is the `intro` scene, with that end as `introEndsAt`, until the countdown ends and the hub publishes
-  the song playing. `now.forRoom` marks a room song ("Everyone's up").
+  the song playing. An intro held past its count (G-24's partner not ready, End the night's hold) stays `intro`, on
+  "Here we go", while `now.state` is `intro` (#5353). `now.forRoom` marks a room song ("Everyone's up"). A turn whose
+  singer has no phone showing Start has no intro and goes straight to T-04 (#5361). The TV's `timings.songIntroMs` is
+  not the countdown: T-03 counts to `introEndsAt` (`autoStartSec`, or 30 s for "tap only").
+  T-05's turn is the first in line (`waiting[0]`): while it is still being picked, T-02 shows, even with a song being
+  made behind it (#5361).
 - **The TV feed additions (D-47).** The snapshot also carries:
   - `screen`, the whole `TvScreenState`: name, `limit` (`ENCORE_MAX_SCREENS`, default 4, 0 = no cap) and
     `audioBlocked`. It goes out whole as `tv.status` whenever it moves; a TV never merges a half state. `copy: true`
@@ -1475,7 +1484,8 @@ every 10 s and whenever the stage changes.
 - **Never mid-song (OPEN-P1).** A song on stage, paused or not, holds every switch until it ends: a due one, a
   prompt's minute running out, `switch`, and a pick. A pick (`PUT /api/room/phase { phase }`) turns auto off at once and
   shows as `phasePending` until the song ends, and as the picker's own `MeView.phasePrompt`. The switch lands as the
-  song ends, before the next turn starts (#5264, above). Turning auto off drops
+  song ends, before the next turn starts (#5264, above), with the picker's `notice.phase`. The held pick is stored
+  (`rooms.phase_held`), so a core restart mid-song still lands it (#5360). Turning auto off drops
   auto's own prompt, whoever turns it off; a held pick stays (#4856).
 - **Who.** `PUT /api/room/phase { phase?, mode?, lastCall?, hold? }` → `ApiOk<PhaseState>` is `canRoom('phases')`. `hold: true` goes only
   with `mode: 'auto'` and no phase (H-08's Undo): Auto on, held 20 min as Not yet holds it (#4929). The pending answers are the asked

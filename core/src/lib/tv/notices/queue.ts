@@ -144,7 +144,13 @@ export function holdFailed(
 		const n = notices.find((x) => x.key === 'fail.tv' && Date.parse(x.expiresAt) > now && !h.done.includes(x.id));
 		return n ? { ...h, pending: { id: n.id, ...(n.by && { by: n.by }) } } : h;
 	}
-	if (!h.pending) return h;
+	if (!h.pending) {
+		// A live one off T-05 shows its band now (`bandAt`): a T-05 that comes back never holds it again (#5358).
+		const shown = notices
+			.filter((x) => x.key === 'fail.tv' && Date.parse(x.expiresAt) > now && !h.done.includes(x.id))
+			.map((x) => x.id);
+		return shown.length ? { ...h, done: [...h.done, ...shown].slice(-8) } : h;
+	}
 	const { id, by } = h.pending;
 	return { window: { at: now, until: now + bandMs, ...(by && { by }) }, done: [...h.done, id].slice(-8) };
 }

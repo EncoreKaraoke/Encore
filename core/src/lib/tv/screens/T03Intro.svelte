@@ -82,7 +82,14 @@
 
 	// §7: the count from the server's end time on core's clock, stepped at each whole second by one deadline (the
 	// TV's clock holds deadlines in its own time, so the step is taken back by the same offset).
-	const endsAt = $derived(tv.scenePayload.scene === 'intro' ? Date.parse(tv.scenePayload.introEndsAt) : 0);
+	// Shown from T-07's press before the server's scene says so, it counts to the song's own `introUntil` (#5352).
+	const endsAt = $derived(
+		tv.scenePayload.scene === 'intro'
+			? Date.parse(tv.scenePayload.introEndsAt)
+			: tv.now?.introUntil
+				? Date.parse(tv.now.introUntil)
+				: 0
+	);
 	let now = $state(Date.now());
 	// Read again whenever the offset moves (the first pong, a better sample).
 	$effect.pre(() => {

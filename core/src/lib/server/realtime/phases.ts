@@ -80,6 +80,14 @@ export function minutesIn(ms: number, zone?: string): number {
 
 export function createPhases(deps: PhaseDeps) {
 	let pending: PhasePending | null = null;
+	// A pick held for the song's end is stored, so a restart mid-song still lands it (#5360); the clock's prompt is not.
+	// Read at first use: the store isn't up while the app is being built.
+	let restored = false;
+	const restore = (): void => {
+		if (restored) return;
+		restored = true;
+		pending ??= deps.load().held ?? null;
+	};
 	// The pending prompt is auto's own suggestion, not a pick held for the song's end.
 	let pendingAuto = false;
 	let heldUntil: number | null = null;
@@ -89,8 +97,13 @@ export function createPhases(deps: PhaseDeps) {
 	let due: Phase | null = null;
 	const iso = (ms: number) => new Date(ms).toISOString();
 
-	function apply(to: Phase): PhaseStep {
+	function forget(): void {
+		if (pending && !pendingAuto) deps.save({ held: null });
 		pending = null;
+	}
+
+	function apply(to: Phase): PhaseStep {
+		forget();
 		due = null;
 		if (deps.load().phase === to) return { changed: true };
 		deps.save({ phase: to, since: deps.now() });
@@ -99,6 +112,7 @@ export function createPhases(deps: PhaseDeps) {
 
 	return {
 		view(): PhaseView {
+			restore();
 			return { ...deps.load(), pending, heldUntil: heldUntil !== null && heldUntil > deps.now() ? heldUntil : null };
 		},
 
@@ -109,17 +123,19 @@ export function createPhases(deps: PhaseDeps) {
 			heldUntil = null;
 			due = null;
 			autoBy = null;
-			deps.save({ phase: 'warmup', mode: 'auto', lastCall: false, since: deps.now() });
+			deps.save({ phase: 'warmup', mode: 'auto', lastCall: false, since: deps.now(), held: null });
 		},
 
 		/** A pick by hand (C-07): auto turns off now; the phase changes now, or when the song on stage ends. */
 		pick(to: Phase, by: PersonRef): PhaseStep {
+			restore();
 			deps.save({ mode: 'manual' });
 			const stage = deps.stage();
 			if (!stage.on) return apply(to);
 			due = null;
 			pendingAuto = false;
 			pending = { to, askedAt: iso(deps.now()), switchesAt: iso(Math.max(stage.endsAt, deps.now())), askedOf: by };
+			deps.save({ held: pending });
 			return { changed: true };
 		},
 
@@ -143,15 +159,16 @@ export function createPhases(deps: PhaseDeps) {
 
 		/** H-08's answer. `not-yet` holds the prompt 20 min; `switch` switches as soon as no song is on. */
 		answer(answer: 'switch' | 'not-yet'): PhaseStep {
+			restore();
 			if (!pending) return { changed: false };
 			if (answer === 'not-yet') {
-				pending = null;
+				forget();
 				heldUntil = deps.now() + HOLD_MS;
 				return { changed: true };
 			}
 			const to = pending.to;
 			if (!deps.stage().on) return apply(to);
-			pending = null;
+			forget();
 			due = to;
 			return { changed: true };
 		},
@@ -168,6 +185,7 @@ export function createPhases(deps: PhaseDeps) {
 		/** The song on stage just ended (#5264): a switch held for it applies now, before the next turn starts, so the TV
 		 *  shows it between the two (T-09). The clock's own prompt keeps its minute, and switches here once that has run. */
 		songEnded(): PhaseStep {
+			restore();
 			if (deps.started && !deps.started()) return { changed: false };
 			if (due) return apply(due);
 			if (!pending) return { changed: false };
@@ -175,14 +193,22 @@ export function createPhases(deps: PhaseDeps) {
 			return !pendingAuto || ran ? apply(pending.to) : { changed: false };
 		},
 
+		/** Who picked the switch held for the song's end, if a person did (its `notice.phase` names them). */
+		heldBy(): PersonRef | null {
+			restore();
+			return (pending && !pendingAuto && pending.askedOf) || null;
+		},
+
 		/** Who may answer the pending prompt besides `canRoom('phases')`: the person it was asked of. */
 		askedOf(): PersonRef | null {
+			restore();
 			return pending?.askedOf ?? null;
 		},
 
 		/** The clock's turn: a due switch once no song is on, a suggestion when auto, nothing mid-song. */
 		tick(): PhaseStep {
 			// A closed night stays in warm-up until the next Start the party: at 01:00 the clock would read late (#4944).
+			restore();
 			if (deps.started && !deps.started()) return { changed: false };
 			const now = deps.now();
 			const stage = deps.stage();

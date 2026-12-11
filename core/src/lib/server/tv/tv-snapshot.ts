@@ -246,7 +246,8 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 			? {
 					introEndsAt: facts.scene?.introEndsAt ?? null,
 					songReady: songOnStage?.state === 'ready',
-					...(facts.scene?.playing && { playing: true })
+					...(facts.scene?.playing && { playing: true }),
+					intro: now.state === 'intro'
 				}
 			: null,
 		hold: facts.scene?.hold ?? null,

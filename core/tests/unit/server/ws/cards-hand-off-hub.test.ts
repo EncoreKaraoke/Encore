@@ -111,7 +111,7 @@ async function until(ok: () => boolean, ms = 3_000): Promise<boolean> {
 
 let night = 0;
 /** Song 1 on stage with two turns behind it, and a phase other than the room's picked by hand mid-song. */
-function songOneWithAPick(): { to: Phase; ids: string[] } {
+function songOneWithAPick(first = ana.id): { to: Phase; ids: string[] } {
 	const deps = room.depsFor(phoneSide!);
 	app.tvHoldsClear!();
 	const n = ++night;
@@ -121,7 +121,7 @@ function songOneWithAPick(): { to: Phase; ids: string[] } {
 		ids.map((mediaId, i) => ({
 			id: `h${n}-t${i + 1}`,
 			mediaId,
-			singerId: ana.id,
+			singerId: i === 0 ? first : ana.id,
 			status: 'queued' as const,
 			rotationSeq: i,
 			addedAt: i + 1
@@ -163,6 +163,42 @@ test('with no TV, the card still ends on core clock and song 2 starts: the room 
 	expect(app.tvCardsDue!()).toBe(false);
 });
 
+test('#5351: a second pick (or an Undo) inside T-09 shows the way back, and song 2 still starts on its own', async () => {
+	await connect('as=ana');
+	await Bun.sleep(50);
+	const deps = room.depsFor(phoneSide!);
+	const { to, ids } = songOneWithAPick();
+	handleTelemetry({ entryId: ids[0], positionSec: 100, ended: true }, deps);
+	expect(app.tvCardsDue!()).toBe(true);
+	const back: Phase = to === 'late' ? 'peak' : 'late';
+	app.phaseChanged!(app.phases.pick(back, { singerId: ana.id }), { singerId: ana.id });
+	expect(app.phases.view().phase).toBe(back);
+	expect(app.tvCardsDue!()).toBe(true);
+	expect(await until(() => deps.state.playback.currentEntryId === ids[1])).toBe(true);
+});
+
+test('#5359: a skip taken back by its Undo takes its Skipped notice off the TV with it', async () => {
+	const phone = await connect('as=ana');
+	const tv = await connect('role=tv');
+	await Bun.sleep(50);
+	const deps = room.depsFor(phoneSide!);
+	// Someone else's song: skipping your own has no Undo (#4639).
+	const { ids } = songOneWithAPick(app.singers.create('Bo', 2, app.now(), app.activeRoomId).id);
+	const lastNotices = () =>
+		deltas(tv.frames)
+			.filter((d) => d.type === 'tv.notice')
+			.at(-1)?.notices as { key: string }[] | undefined;
+	phone.ws.send(JSON.stringify({ t: 'cmd', opId: 'skip-5359', op: { op: 'play.skip', turnId: ids[0] } }));
+	const ack = () => phone.frames.find((f) => f.t === 'ack' && (f as { opId?: string }).opId === 'skip-5359');
+	expect(await until(() => !!ack())).toBe(true);
+	expect(await until(() => !!lastNotices()?.some((n) => n.key === 'notice.skip'))).toBe(true);
+	const undo = (ack() as { undo?: unknown }).undo;
+	phone.ws.send(JSON.stringify({ t: 'cmd', opId: 'undo-5359', op: { op: 'line.undo', undo } }));
+	expect(await until(() => deps.state.playback.currentEntryId === ids[0])).toBe(true);
+	expect(await until(() => !lastNotices()?.some((n) => n.key === 'notice.skip'))).toBe(true);
+	tv.ws.close();
+});
+
 test('a phase picked mid-song: the TV gets T-09 and the new data-phase as song 1 ends, before song 2', async () => {
 	const tv = await connect('role=tv');
 	await Bun.sleep(50);
@@ -180,6 +216,10 @@ test('a phase picked mid-song: the TV gets T-09 and the new data-phase as song 1
 		expect(await until(() => after().some((d) => d.type === 'tv.scene' && d.scene === 'phase'))).toBe(true);
 		// The room's phase (the TV's `data-phase`) moved in the same hand-off; song 2 has not started.
 		expect(after().some((d) => d.type !== 'tv.scene' && JSON.stringify(d).includes(`"phase":"${to}"`))).toBe(true);
+		// #5361 (5): the held pick names its picker as it lands, as a switch between songs does.
+		const named = (d: D) =>
+			d.type === 'tv.notice' && (d.notices as { key: string }[]).some((n) => n.key === 'notice.phase');
+		expect(after().some(named)).toBe(true);
 		expect(deps.state.playback.currentEntryId).toBeNull();
 		// The card's end, and a broadcast gets there before the card's own timer: song 2 still starts. That broadcast
 		// used to run the card out and take its timer with it, so the room stalled (#5475).

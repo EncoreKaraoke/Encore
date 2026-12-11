@@ -205,6 +205,8 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 	 *  Catching up, no reload. It is asked again once the context runs, which is when the page has been unlocked (T-07's
 	 *  tap, or any other gesture). */
 	let unlockWait: (() => void) | null = null;
+	/** The room holds its song: paused, or still in its intro (#5352), so nothing may start or watch it. */
+	const held = () => !now || now.state === 'paused' || now.state === 'intro';
 	function play(): void {
 		el.play().catch((e: unknown) => {
 			if ((e as { name?: string } | null)?.name !== 'NotAllowedError') return;
@@ -218,7 +220,7 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 			const onState = () => {
 				if (ctx.state !== 'running') return;
 				stopUnlockWait();
-				if (now && now.state !== 'paused' && el.paused) play();
+				if (!held() && el.paused) play();
 			};
 			ctx.addEventListener?.('statechange', onState);
 			unlockWait = () => ctx.removeEventListener?.('statechange', onState);
@@ -250,7 +252,7 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 		// once, where the audio lands (TV-69, #3640). A seek still waiting when Catching up shows is one, below.
 		if (!el.seeking) run(false);
 		clearTimeout(clearTimer);
-		if (slowTimer || unlockWait || !now || now.state === 'paused') return;
+		if (slowTimer || unlockWait || held()) return;
 		stuck = true;
 		slowTimer = setTimeout(() => (setSlow(true), run(false)), SLOW_AFTER_MS);
 		// Once per stall: reload the file and pick up where the room is, then give up and say so.
@@ -377,7 +379,8 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 			apply();
 			// A pause isn't a stall (the watchdog never counts one, player.ts): one mid-stall drops its timers, so nothing
 			// reloads the song or reports it failed while the room is paused (#3885). The resume starts the watch again.
-			if (next.state === 'paused') {
+			// A song still in its intro never plays either, even with the stage up under it (#5352, #5353).
+			if (next.state === 'paused' || next.state === 'intro') {
 				clearStall();
 				setSlow(false);
 				retried = false;
@@ -394,7 +397,7 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 		},
 		/** Core's time moved under us (a pong changed the offset): back to the room's playhead if the song is off it. */
 		resync(): void {
-			if (!now || !loaded || now.state === 'paused') return;
+			if (!now || !loaded || now.state === 'paused' || now.state === 'intro') return;
 			const at = roomSec(now);
 			if (seekPlan(el.currentTime, at)) seek(at);
 		},
@@ -404,7 +407,7 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 		relinked(): void {
 			// A seek still landing before Catching up is no stop (`onWaiting`): its own watch goes on, and a reload would
 			// restart it.
-			if (!stuck || (landing && !slow) || !now || now.state === 'paused') return;
+			if (!stuck || (landing && !slow) || !now || held()) return;
 			clearStall();
 			retried = true;
 			landing = false;

@@ -136,6 +136,27 @@ test('a refused play() shows no Catching up, reloads nothing and fails nothing; 
 	audio.destroy();
 });
 
+test('#5352: a refused play() waiting for the unlock starts nothing once the room is in an intro (OK under T-03)', async () => {
+	const { el, audio } = await started('suspended');
+	await audio.update({
+		turnId: 't-2',
+		state: 'intro',
+		positionSec: 0,
+		positionAt: new Date(Date.now()).toISOString(),
+		keyShift: 0,
+		guideLevel: 0,
+		audio: { stemsUrl: '/stems/b.m4a', guideUrl: null }
+	} as never);
+	const plays = el.plays;
+	el.unlocked = true;
+	ctx.state = 'running';
+	ctx.dispatchEvent(new Event('statechange'));
+	await settle();
+	expect(el.plays).toBe(plays);
+	expect(el.paused).toBe(true);
+	audio.destroy();
+});
+
 test('refused with the context already running (a gesture per element): the watchdog still reloads and reports failed', async () => {
 	const { el, sent, slow, audio } = await started('running');
 	expect(el.plays).toBe(1);

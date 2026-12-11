@@ -7,7 +7,7 @@ import { readOnce } from '../db/row-cache';
 import { hostAsks, hostInvites, rooms } from '../db/schema';
 import { ulid, CODE_ALPHABET, CODE_LENGTH } from '../../contract';
 import { ROOM_CONTROLS, type HostState, type PersonRef, type RoomControl } from '../../contract/roles';
-import type { Phase } from '../../contract/state';
+import type { Phase, PhasePending } from '../../contract/state';
 import { fixturesOn } from '../loopback';
 
 // The join-code vocabulary lives in $lib/contract/room-code, so the phone's six-segment entry rejects exactly the characters this server rejects, with no second copy to drift.
@@ -227,18 +227,25 @@ export class RoomRepository {
 	phase(id: string): StoredPhase {
 		const row = this.#row(id);
 		if (!row) return { phase: 'warmup', mode: 'auto', lastCall: false, since: 0 };
-		return { phase: row.phase, mode: row.phaseMode, lastCall: row.lastCall, since: row.phaseSince ?? row.createdAt };
+		return {
+			phase: row.phase,
+			mode: row.phaseMode,
+			lastCall: row.lastCall,
+			since: row.phaseSince ?? row.createdAt,
+			...(row.phaseHeld && { held: JSON.parse(row.phaseHeld) as PhasePending })
+		};
 	}
 
 	setPhase(id: string, patch: Partial<StoredPhase>): void {
-		const { phase, mode, lastCall, since } = patch;
+		const { phase, mode, lastCall, since, held } = patch;
 		this.#db
 			.update(rooms)
 			.set({
 				...(phase && { phase }),
 				...(mode && { phaseMode: mode }),
 				...(lastCall !== undefined && { lastCall }),
-				...(since !== undefined && { phaseSince: since })
+				...(since !== undefined && { phaseSince: since }),
+				...(held !== undefined && { phaseHeld: held && JSON.stringify(held) })
 			})
 			.where(eq(rooms.id, id))
 			.run();
@@ -422,6 +429,8 @@ export interface StoredPhase {
 	mode: 'auto' | 'manual';
 	lastCall: boolean;
 	since: number;
+	/** A pick by hand held for the song's end (#5360); null clears it. */
+	held?: PhasePending | null;
 }
 
 /** D-02: a hand-over invite is answered within 2 minutes (R12), or it expires. A fixtures build may shorten it with

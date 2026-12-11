@@ -36,6 +36,8 @@ export const rooms = sqliteTable(
 			.default('auto'),
 		lastCall: integer('last_call', { mode: 'boolean' }).notNull().default(false),
 		phaseSince: integer('phase_since'),
+		// A phase picked by hand mid-song, held for the song's end (PhasePending as JSON): a restart keeps it (#5360).
+		phaseHeld: text('phase_held'),
 		// D-09 the featured crate, first on every phone and the TV. `featured_by` is the singer who featured it by
 		// hand; null with a crate set means the night's phase featured it (DL-BLD-56).
 		featuredCrateId: text('featured_crate_id'),

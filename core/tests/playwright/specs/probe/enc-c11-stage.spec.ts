@@ -116,6 +116,13 @@ function findings(page: Page) {
 				const large = size >= 24 || (size >= 18.66 && Number(s.fontWeight) >= 700);
 				if (ratio < (large ? 3 : 4.5)) out.push(`${name}: "${n.textContent.trim()}" contrast ${ratio.toFixed(2)}`);
 			}
+			// The band's parts side by side, never over each other: Up next's pill holds its own content (#5376).
+			const parts = [...screen.querySelectorAll<HTMLElement>('.band .row > *')].filter((e) => e.offsetWidth > 0);
+			for (let i = 1; i < parts.length; i++)
+				if (parts[i - 1].getBoundingClientRect().right > parts[i].getBoundingClientRect().left + 1)
+					out.push(`${name}: ${parts[i - 1].className} overlaps ${parts[i].className}`);
+			for (const pill of screen.querySelectorAll<HTMLElement>('.band .next'))
+				if (pill.scrollWidth > pill.clientWidth + 1) out.push(`${name}: Up next overflows its pill`);
 			for (const el of screen.querySelectorAll<HTMLElement>('*')) {
 				const s = getComputedStyle(el);
 				if (s.filter !== 'none' || s.backdropFilter !== 'none') out.push(`${name}: filter on ${el.className}`);

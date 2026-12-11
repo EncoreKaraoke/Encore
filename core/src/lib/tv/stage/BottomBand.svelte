@@ -513,7 +513,9 @@
 		display: flex;
 		align-items: center;
 		gap: var(--enc-space-xs);
-		flex: none;
+		/* #5376: a tight row takes the words first, down to the spinner, before Up next loses a name. */
+		flex: 0 1000 auto;
+		min-width: calc(1.25rem + 2 * var(--enc-space-md));
 		margin: 0;
 		padding: var(--enc-space-3xs) var(--enc-space-md);
 		border-radius: var(--enc-radius-tv-pill);
@@ -522,7 +524,14 @@
 		font-size: var(--enc-font-size-tv960-secondary);
 		color: var(--enc-color-text-secondary);
 	}
+	.tag span {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
 	.spin {
+		flex: none;
 		inline-size: 1.25rem;
 		block-size: 1.25rem;
 		fill: none;

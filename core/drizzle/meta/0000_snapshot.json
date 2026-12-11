@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "49db8047-fc23-4a66-991e-f635e4fc2e56",
+  "id": "fb7cd822-e72d-4653-8081-13b40f8788cd",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account_merges": {
@@ -2894,6 +2894,13 @@
         "phase_since": {
           "name": "phase_since",
           "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "phase_held": {
+          "name": "phase_held",
+          "type": "text",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false

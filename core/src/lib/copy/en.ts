@@ -1276,6 +1276,8 @@ export const en = keepDots({
 			none: 'None featured',
 			onEveryPhone: 'Featured · on every phone now',
 			needs3: 'Needs 3 ready songs',
+			// #5313 review: the featured crate dropped under 3 ready, so guests' phones lead with the phase's crate.
+			thin: (name: string) => `Guests see the phase's crate until ${name} has 3 ready songs.`,
 			ready: (n: number) => `${n} ready`,
 			emptyTitle: 'No crates yet',
 			make: 'Make a crate',
