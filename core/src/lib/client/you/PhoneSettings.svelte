@@ -2,9 +2,15 @@
   (AR-43), so every row works offline. Buzz when I'm next (disabled on a phone that can't buzz), Bigger text (the same
   switch as You's), Reduce motion, and Bigger lyrics with its preview. Each toggle writes at once and adds no history
   entry. -->
+<script module lang="ts">
+	// vite.config.ts `define`: true in dev and fixture builds only.
+	declare const __ENCORE_FIXTURES__: boolean | undefined;
+</script>
+
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { hasAppEntryBefore } from '$lib/client/shell/back';
 	import { t } from '$lib/copy';
@@ -19,10 +25,15 @@
 
 	const p = t.you.phone;
 
-	// The server renders it buzzing; the phone says whether it can once it is up.
+	// The server renders it buzzing; the phone says whether it can once it is up. A fixture build's `?state=no-buzz`
+	// draws a phone that can't (§5).
 	let canBuzz = $state(true);
+	const noBuzz = () =>
+		typeof __ENCORE_FIXTURES__ !== 'undefined' &&
+		__ENCORE_FIXTURES__ &&
+		page.url.searchParams.getAll('state').some((s) => s.split(',').includes('no-buzz'));
 	onMount(() => {
-		canBuzz = 'vibrate' in navigator;
+		canBuzz = 'vibrate' in navigator && !noBuzz();
 		focusPageHeading();
 	});
 
@@ -54,7 +65,7 @@
 			/>
 		</SettingsGroup>
 
-		<SettingsGroup title={p.groupSeeing}>
+		<SettingsGroup title={p.groupSeeing} level={2}>
 			<SettingsRow
 				label={t.you.home.bigText}
 				control={{

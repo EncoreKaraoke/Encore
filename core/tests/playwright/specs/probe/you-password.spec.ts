@@ -116,11 +116,25 @@ test.describe('previewed', () => {
 		await expect(plate).toContainText(p.shortTitle);
 		await expect(plate).toContainText('Use 8 letters or more.');
 		await expect(sheet(page).getByLabel(p.pw1, { exact: true })).toBeFocused();
+		// #5362: a screen reader hears it with Password, and it is in view, not under the sheet's footer.
+		await expect(sheet(page).getByLabel(p.pw1, { exact: true })).toHaveAccessibleDescription(new RegExp(p.shortTitle));
+		await expect(plate).toBeInViewport({ ratio: 1 });
 		await page.screenshot({ path: test.info().outputPath('g32-short-p390.png') });
 		await fill(page, { [p.pw1]: 'abcdefgh', [p.pw2]: 'abcdefgx' });
 		await save(page);
 		await expect(plate).toContainText(p.matchTitle);
 		await expect(sheet(page).getByLabel(p.pw1, { exact: true })).toBeFocused();
+		// #5362 at 320 and 130 %, where the footer hid it: the plate is scrolled into view.
+		const size = page.viewportSize()!;
+		await page.setViewportSize({ width: 320, height: 568 });
+		await page.evaluate(() => (document.documentElement.dataset.text = '130'));
+		await fill(page, { [p.pw1]: 'abc', [p.pw2]: 'abc' });
+		await save(page);
+		await expect(plate).toContainText(p.shortTitle);
+		await expect(plate).toBeInViewport({ ratio: 1 });
+		await page.screenshot({ path: test.info().outputPath('g32-short-p320-t130.png') });
+		await page.evaluate(() => delete document.documentElement.dataset.text);
+		await page.setViewportSize(size);
 		expect(seen.filter((s) => s.includes('/api/me/password'))).toHaveLength(0);
 		// AT-06 with AT-08's Enter: valid twice, Enter in Type it again saves.
 		await fill(page, { [p.pw1]: PW, [p.pw2]: PW });
@@ -174,13 +188,24 @@ test.describe('previewed', () => {
 		const row = sheet(page).locator('[data-region="username-row"]');
 		await expect(row).toContainText(name);
 		await page.screenshot({ path: test.info().outputPath('g32-change-p390.png') });
+		// #5363: the password sheet's fields and labels, the same in the Username sheet.
+		const look = (field: ReturnType<Page['locator']>) =>
+			field.evaluate((el) => {
+				const label = (el as HTMLInputElement).labels?.[0];
+				const css = getComputedStyle(el);
+				return [css.height, css.borderRadius, css.fontWeight, label ? getComputedStyle(label).fontSize : ''];
+			});
+		const pwLook = await look(sheet(page).getByLabel(u.current, { exact: true }));
 		await row.getByRole('link').click();
 		const un = page.locator(UN_SHEET);
 		await expect(un).toBeVisible();
 		await expect(page).toHaveURL(/\/you\/account\/password$/);
+		expect(await look(un.getByLabel(u.current, { exact: true }))).toEqual(pwLook);
 		await page.goBack();
 		await expect(un).toHaveCount(0);
 		await expect(sheet(page)).toBeVisible();
+		// #5369 nit 2: back from the Username sheet, focus is on the row that opened it.
+		await expect(row.getByRole('link')).toBeFocused();
 		// AT-12: "ab" is refused here with no request; the count; taken; a wrong current password.
 		await row.getByRole('link').click();
 		let puts = 0;

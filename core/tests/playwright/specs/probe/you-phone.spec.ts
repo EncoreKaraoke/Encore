@@ -131,6 +131,18 @@ test.describe('previewed', () => {
 		await shot(page, 'no-buzz');
 	});
 
+	test.describe('on a served fixture room', () => {
+		test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
+		test("G-35 §5: `?state=no-buzz` draws a phone that can't buzz (#5369 nit 14)", async ({ world }) => {
+			const page = await world.openPhone('Sam');
+			const res = await page.goto('/you/phone?at=theo&state=no-buzz');
+			expect(res?.status()).toBe(200);
+			const buzz = sw(page, p.buzzLabel);
+			await expect(buzz).toBeDisabled();
+			await expect(buzz).toHaveAccessibleDescription(p.buzzCant);
+		});
+	});
+
 	test('G-35-AT-08: Back then the four switches in order; Space toggles each; focus stays on Bigger text', async ({
 		world
 	}) => {

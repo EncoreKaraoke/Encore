@@ -63,9 +63,12 @@
 		const timer = setTimeout(() => (stalled = true), STALL_MS);
 		return () => clearTimeout(timer);
 	});
+	// A refetch that fails still redials, and the next stall shows the line again (the #5326 review).
 	const retry = async () => {
 		try {
 			await invalidateAll();
+		} catch {
+			// Said by the stall's line, not thrown out of the click.
 		} finally {
 			dial++;
 		}

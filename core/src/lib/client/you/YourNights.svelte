@@ -37,6 +37,8 @@
 		// Offline (or any failure) the last list answered still shows, its rows still opening (§5, #4975).
 		data = (await loadNights(singer)) ?? lastNights(singer);
 	}
+	// Try again goes with the alert it sits in, so focus goes to the heading once the list is in, not to the body (#5367).
+	const retry = () => void load().then(() => tick().then(focusPageHeading));
 	// Once the phone knows who it is (a cold load waits for the snapshot); refetched on each arrival (§7).
 	$effect(() => {
 		if (party.me?.singerId) untrack(() => void load());
@@ -97,10 +99,10 @@
 			{#if data === null}
 				<div class="error" role="alert">
 					<p>{t.state.someDidntLoad}</p>
-					<span><Button variant="secondary" size="tap" onclick={() => void load()}>{t.state.tryAgain}</Button></span>
+					<span><Button variant="secondary" size="tap" onclick={retry}>{t.state.tryAgain}</Button></span>
 				</div>
 			{:else if data}
-				<SettingsGroup title={n.groupHistory}>
+				<SettingsGroup title={n.groupHistory} level={2}>
 					<SettingsRow
 						label={n.keepLabel}
 						disabledReason={online ? undefined : t.state.conn.wait}

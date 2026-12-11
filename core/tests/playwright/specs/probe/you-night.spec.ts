@@ -92,6 +92,12 @@ test.describe('previewed', () => {
 		await october(page, true);
 		await expect(page.locator(`${G34} [data-card]`)).toHaveCount(5);
 		await expect(page.locator(`${G34} [data-card="3"]`)).toContainText('Mina');
+		// #5366: each card's big line is read once; its glow copy (`neon-text`'s ::before) has empty alt text.
+		for (const i of [0, 1, 2, 3, 4]) {
+			const big = (await page.locator(`${G34} [data-card="${i}"] .big`).getAttribute('data-t'))!;
+			const snap = await page.locator(`${G34} [data-card="${i}"]`).ariaSnapshot();
+			expect(snap.split(big).length - 1, `card ${i}: ${snap}`).toBe(1);
+		}
 		for (const [width, height] of [
 			[320, 640],
 			[390, 844],
@@ -146,6 +152,35 @@ test.describe('previewed', () => {
 		await expect(page.locator(`${G34} [data-card="1"]`)).toContainText(n.card.notThisTime);
 		await expect(page.locator(`${G34} [data-card="1"]`)).toContainText(n.card.cheeredInstead);
 		await shot(page, 'tonight');
+	});
+
+	test('G-34 §5: a failed load keeps the title row, focus on its heading, and Try again reads it again (#5368)', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Sam');
+		let fail = true;
+		await page.route('**/api/me/nights?*', (r) => r.fulfill(json(LIST)));
+		await page.route('**/api/me/nights/n-oct', (r) =>
+			fail
+				? r.fulfill({ status: 500, contentType: 'application/json', body: '{"ok":false,"code":"internal"}' })
+				: r.fulfill(json(OCT))
+		);
+		await page.goto('/you/nights');
+		await page.locator('[data-night="n-oct"]').click();
+		await expect(page).toHaveURL(/\/you\/nights\/n-oct$/);
+		const alert = page.locator(G34).getByRole('alert');
+		await expect(alert).toContainText(en.state.someDidntLoad);
+		await expect(page.locator(`${G34} h1`)).toHaveText(n.title);
+		await expect(page.locator(`${G34} h1`)).toBeFocused();
+		await expect(page.locator(G34).getByRole('button', { name: en.nav.back })).toBeVisible();
+		await expect(page.getByRole('button', { name: n.save })).toHaveCount(0);
+		await shot(page, 'error');
+		fail = false;
+		await alert.getByRole('button', { name: en.state.tryAgain }).click();
+		await expect(page.locator(`${G34} [data-card]`)).toHaveCount(5);
+		await expect(page.locator(`${G34} h1`)).toBeFocused();
+		await page.locator(G34).getByRole('button', { name: en.nav.back }).click();
+		await expect(page).toHaveURL(/\/you\/nights$/);
 	});
 
 	test.describe('on a served fixture room', () => {

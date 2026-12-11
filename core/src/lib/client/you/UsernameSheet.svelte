@@ -162,15 +162,20 @@
 		align-items: baseline;
 		gap: var(--enc-space-sm);
 	}
+	/* The password sheet's fields (#5363): body-size labels, and `.encore-field` to outrank Input's pill variant. */
 	.field :global(label) {
+		font-size: var(--enc-font-size-phone-body);
+		line-height: var(--enc-font-line-height-body);
 		font-weight: var(--enc-font-weight-bold);
 		color: var(--enc-color-text-primary);
 	}
-	.field :global(input) {
+	.field :global(input.encore-field) {
 		box-sizing: border-box;
 		width: 100%;
 		min-height: var(--enc-size-action);
+		border-radius: var(--enc-radius-md);
 		font-size: var(--enc-font-size-phone-title);
+		font-weight: var(--enc-font-weight-semibold);
 	}
 	.help,
 	.count {
