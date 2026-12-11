@@ -124,6 +124,9 @@ export interface HubDeps {
 	/** The gap's between-songs card (T-09, T-10, T-11) is on show, from core's clock with or without a TV: the next turn
 	 *  waits for it (#5264). Asked only when a turn would start. Absent reads as no. */
 	cardsDue?: () => boolean;
+	/** Boot is re-encoding this song's stems (#5509): its turn waits, so no TV is handed a file about to go. Absent reads
+	 *  as no. */
+	stemsBusy?: (mediaId: string) => boolean;
 	/** Ends the card on show now, for a person's Play; any behind it waits for the next gap (#5264). */
 	endCards?: () => void;
 	/** The song on stage is ending (#5264): a phase switch held for it applies before the next turn is picked. */

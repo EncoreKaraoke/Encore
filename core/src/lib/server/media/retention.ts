@@ -91,10 +91,12 @@ export type Transcoder = (absFrom: string, absTo: string) => Promise<boolean>;
 export const transcodeDiagnostics: { lastError: string } = { lastError: '' };
 
 /** One failure must not abandon the rest. The source is deleted ONLY once the destination exists and is
- *  non-empty: losing a playable stem to a half-written encode is worse than keeping a large file. */
+ *  non-empty: losing a playable stem to a half-written encode is worse than keeping a large file. `swapped` runs before
+ *  that delete, so the caller's ref names the new file before the old one goes (#5509). */
 export async function recompressLegacyStems(
 	targets: RecompressTarget[],
-	transcode: Transcoder
+	transcode: Transcoder,
+	swapped?: (t: RecompressTarget) => void
 ): Promise<RecompressResult> {
 	const res: RecompressResult = {
 		converted: 0,
@@ -142,6 +144,7 @@ export async function recompressLegacyStems(
 		res.bytesAfter += statSync(absTo).size;
 		res.converted++;
 		record(t);
+		swapped?.(t);
 		rmSync(absFrom, { force: true }); // only now is the legacy file redundant
 	}
 	return res;

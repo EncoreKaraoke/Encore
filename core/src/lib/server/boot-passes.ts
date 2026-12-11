@@ -18,6 +18,7 @@ import {
 	planRecompress,
 	recompressLegacyStems,
 	retentionCapBytes,
+	type RecompressTarget,
 	type RetentionStore,
 	transcodeDiagnostics
 } from './media/retention';
@@ -59,6 +60,12 @@ export interface BootPassDeps {
 	/** A fresh room-wide `queue:sync` that picks Up for grabs again. */
 	roomSync: () => ServerEvent;
 	dispatch: () => void;
+	/** The songs whose legacy stems are being re-encoded right now: a turn of one waits for it (#5509). */
+	converting?: Set<string>;
+	/** The song on stage, whose TV may be streaming the old file: its stems wait for the next boot. */
+	onStage?: () => string | null;
+	/** A song's re-encode is over: screens re-read its refs, and a turn that waited for it starts. */
+	settled?: () => void;
 }
 
 /** Test-only (#1490): with ENCORE_TEST_BROWSE_SYNC_HOLD set, the browse sync waits after its read until that file
@@ -209,7 +216,37 @@ export function bootPasses(deps: BootPassDeps): BootTask[] {
 				// In place, since the bytes are already here: no download and no Demucs run. Eviction is the wrong tool — it would drop those songs until re-processed.
 				const targets = planRecompress(mediaRepo.all());
 				if (targets.length === 0) return;
-				const rc = await recompressLegacyStems(targets, ffmpegTranscoder());
+				// Through upsert, so the sidecar follows. Only a vocals ref that names the converted (deleted) file moves: a
+				// guide linked elsewhere stays (#4781).
+				const swap = (t: RecompressTarget) => {
+					const live = mediaById.get(t.mediaId);
+					if (!live) return;
+					if (t.kind === 'instrumental' ? live.instrumentalRef === t.to : live.vocalsRef !== t.from) return;
+					if (t.kind === 'instrumental') live.instrumentalRef = t.to;
+					else live.vocalsRef = t.to;
+					mediaRepo.upsert(live);
+				};
+				const rc = { converted: 0, bytesBefore: 0, bytesAfter: 0, skipped: 0, failed: 0 };
+				const transcode = ffmpegTranscoder();
+				// One song at a time, so its turn waits only for its own files, and its refs move before its old files go.
+				for (const id of new Set(targets.map((t) => t.mediaId))) {
+					const mine = targets.filter((t) => t.mediaId === id);
+					if (deps.onStage?.() === id) {
+						rc.skipped += mine.length;
+						continue;
+					}
+					deps.converting?.add(id);
+					try {
+						const one = await recompressLegacyStems(mine, transcode, swap);
+						for (const k of ['converted', 'bytesBefore', 'bytesAfter', 'skipped', 'failed'] as const) rc[k] += one[k];
+						// A file an earlier run converted is only reported, so its ref moves here.
+						for (const t of mine)
+							if ((t.kind === 'instrumental' ? one.newRefs.get(id) : one.newVocalsRefs.get(id)?.to) === t.to) swap(t);
+					} finally {
+						deps.converting?.delete(id);
+						deps.settled?.();
+					}
+				}
 				// Always report: converting NOTHING and failing everything must not look like having nothing to do.
 				console.log(
 					`[core] recompress: ${rc.converted}/${targets.length} legacy stems converted, ` +
@@ -218,22 +255,6 @@ export function bootPasses(deps: BootPassDeps): BootTask[] {
 						(rc.skipped ? `, ${rc.skipped} skipped` : '') +
 						(rc.failed ? `, ${rc.failed} FAILED — ${transcodeDiagnostics.lastError || 'ffmpeg unavailable'}` : '')
 				);
-				// Through upsert, so the sidecar follows.
-				for (const [mediaId, ref] of rc.newRefs) {
-					const live = mediaById.get(mediaId);
-					if (live && live.instrumentalRef !== ref) {
-						live.instrumentalRef = ref;
-						mediaRepo.upsert(live);
-					}
-				}
-				// Only a ref that names the converted (deleted) file moves: a guide linked elsewhere stays (#4781).
-				for (const [mediaId, { from, to }] of rc.newVocalsRefs) {
-					const live = mediaById.get(mediaId);
-					if (live && live.vocalsRef === from) {
-						live.vocalsRef = to;
-						mediaRepo.upsert(live);
-					}
-				}
 			}
 		},
 		{
