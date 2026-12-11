@@ -3348,7 +3348,9 @@ instead of shifting it live on its audio thread (#2546). The worker side is docs
   The files are tagged stems, `<id>-<tag>k{p|m}<n>-{instrumental|guidemix}.flac`. A completion is read by
   `parseMadeKeys`: every file must be this song's and this job's own (`isShiftTagOf`), and the key must match the
   file's name. It is kept only if `from` is the song's `instrumentalRef`, merged over the keys already made from it.
-  The files of a key made again are retired, and so is a whole result made from stems since replaced.
+  The files of a key made again are retired, and so is a whole result made from stems since replaced. A key no
+  waiting turn is set to by completion (`keysAsked`: changed, sung or removed while the job ran) is not kept, and its
+  files are deleted at once: no song ever named them, so no TV can be streaming them.
 - **Kept with the stems.** `stemRefsOf` names the live keys, so `settle` and a re-separation's swap treat them as
   stems. A re-separation that replaces the instrumental drops `madeKeys` and retires their files after the turn.
   Eviction and delete name them (`derivedRefsOf`), `forgetProcess` clears them, and the boot sweep keeps the live
