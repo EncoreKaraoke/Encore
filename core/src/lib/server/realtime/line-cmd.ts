@@ -146,7 +146,8 @@ export function toQueueOp(op: LineOp, deps: HubDeps, facts: LineCmdFacts): Trans
 			const keyShift = facts.rememberedKey?.(singer, op.songId) ?? 0;
 			// The guide is the singer's own voice (the hub's rule), so only their own swap brings back their guide.
 			const guideLevel = singer === actor ? (facts.rememberedGuide?.(singer, op.songId) ?? null) : null;
-			return { ok: true, op: { op: 'line.swap', id: op.turnId, mediaId: op.songId, keyShift, guideLevel } };
+			const drop = op.dropTurnId ? { dropId: op.dropTurnId } : {};
+			return { ok: true, op: { op: 'line.swap', id: op.turnId, mediaId: op.songId, keyShift, guideLevel, ...drop } };
 		}
 		case 'turn.prefs':
 			return {

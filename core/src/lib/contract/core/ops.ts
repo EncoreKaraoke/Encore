@@ -29,7 +29,9 @@ export type QueueOp =
 	// SAME TURN, ANOTHER SONG: "Pick another, keep your spot", also the failed-song pick (D-11). id, singer, addedAt,
 	// rotationSeq and `deferred` stay, so the turn keeps its place. The PREFS do not: `keyShift` is the NEW song's
 	// remembered key (absolute, as in `turn.prefs`) and the guide is the NEW song's or else the room default.
-	| { op: 'line.swap'; id: string; mediaId: string; keyShift: number; guideLevel?: number | null }
+	// `dropId`: a later waiting turn of the same singer that held the new song leaves the line in the SAME op, so the line
+	// never holds it twice and a failed removal leaves nothing half done (#5439).
+	| { op: 'line.swap'; id: string; mediaId: string; keyShift: number; guideLevel?: number | null; dropId?: string }
 	// SERVER-OWNED, like `status`: the TV reported the playing song failed. The turn goes `picking` in the SAME slot.
 	| { op: 'play-failed'; id: string }
 	// "Try again" (OWNER ONLY): a `picking` turn's same song, back in the line. Nothing moves: the turn's slot is
@@ -112,11 +114,13 @@ export function applyOp(entries: QueueEntry[], op: QueueOp): QueueEntry[] {
 			// Same raw-seq fallback as `line.move`, to the front of the waiting line.
 			next = entries.map((e) => (e.id === op.id ? { ...e, rotationSeq: -1 } : e));
 			break;
-		case 'line.swap':
+		case 'line.swap': {
 			// A WAITING turn only: the playing song's media is what the TV is decoding. A new song is a new chance, so a
 			// `picking` turn goes back in the line and its retry count starts again. The SAME song is not a new chance:
 			// on a `picking` turn it spends a retry, exactly as a Try again would, under the same limit (the hub's rule).
-			next = entries.map((e) =>
+			const swaps = entries.some((e) => e.id === op.id && isWaiting(e));
+			const kept = swaps && op.dropId ? entries.filter((e) => e.id !== op.dropId) : entries;
+			next = kept.map((e) =>
 				e.id === op.id && isWaiting(e)
 					? {
 							...e,
@@ -129,6 +133,7 @@ export function applyOp(entries: QueueEntry[], op: QueueOp): QueueEntry[] {
 					: e
 			);
 			break;
+		}
 		case 'status':
 			// A turn that starts with an open call nobody took plays solo (D-07). An invite goes on stage with it and lives
 			// through the intro, until the song really starts (player.ts `endInvite`, #5332 nit 16). A turn that ends

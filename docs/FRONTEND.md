@@ -3292,7 +3292,8 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
   song, and the error plate (`role="alert"`): "**Your song couldn’t play.** You keep your spot."
   (`turn.fail.plateLead` in bold, then `turn.fail.plateBody`). No admin line: the admin hears on A-06 (R5-33).
 - **Sing Jolene instead** when another of your turns has a ready song (never the failed one, `cant` for the night):
-  `line.swap`, not optimistic, and the screen moves on the server's answer. Else **Pick another song**, which pushes
+  one `line.swap` whose `dropTurnId` takes that later turn out with it, not optimistic, and the screen moves on the
+  server's answer. Else **Pick another song**, which pushes
   Discover in swap mode (`startTurnSwap`) under its own plate, "**Pick a ready song instead**", and no toast (the plate says it once); the pick sends `line.swap`
   and, once it lands, toasts "Swapped in {title}. Same spot." with no Undo (the failed song is `cant` tonight, so the
   server signs no token, #5139) and replaces Discover with `/turn`. The plate's Cancel pushes `/turn`; Back from Discover returns

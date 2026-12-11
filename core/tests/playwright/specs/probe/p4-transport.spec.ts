@@ -368,23 +368,8 @@ test('T1e/T1f · skip advances to the next song and that song decodes', async ({
 	}
 });
 
-// DEFERRED BY THE OWNER, not fixed and not silently dropped. A seek past the duration DOES advance the rotation
-// today; the owner's call is that this is acceptable for now. `test.fail` is the honest way to hold that: the test
-// still RUNS and still fails for the documented reason, so the observation stays alive — and if the behaviour ever
-// changes in either direction, this goes red and someone has to look. Re-decide by deleting this annotation.
-//
-// NOT rewritten to assert that advancing is correct, because nobody has claimed that. What the product does is
-// not in doubt; only its severity is a judgement call.
+// #4538: a seek past the end parks the song at its end, paused; it is no skip, which Who can skip governs.
 test('T2-oob · a seek beyond the duration must not advance the rotation', async ({ world }) => {
-	// INSIDE the body, deliberately: `test.fail()` at file scope applies to every test in the file, not the next
-	// one — it turned the other ten green tests in here into failures when written that way.
-	test.fail(
-		true,
-		'a seek past EOF advances the rotation — deferred by the owner, so this records the behaviour rather than gating on it (#4538)'
-	);
-	// The assertion names the defect: it asserts the rotation does NOT advance, and its own
-	// message says what it observed instead. Any joined singer can force-skip a song — and possibly chain through
-	// several — by seeking past EOF, which is why it was written as an authority claim rather than a transport one.
 	const { worker, phones } = await stage(world, [TRACKS.caroline, TRACKS.believin, TRACKS.bohemian], 2);
 	const phone = phones[0]!;
 	try {

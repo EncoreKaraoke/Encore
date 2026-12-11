@@ -289,6 +289,15 @@ function entryOpRefusal(op: Extract<QueueOp, { op: EntryMutatingOp }>, deps: Hub
 		if (op.guideLevel != null && target.singerId !== deps.actorSingerId) return notYours;
 		// The SAME song again is a Try again, not a new chance: it keeps its retry count, so it is held to the same limit.
 		if (op.mediaId === target.mediaId && target.status === 'picking' && !canRetry(target)) return FAILED_TWICE;
+		// "Sing {title} instead" (#5439): only a failed turn's swap drops, and only the same singer's other waiting turn
+		// that holds the new song. It asks what the swap asks, since both turns are the one singer's.
+		if (op.dropId !== undefined) {
+			const drop = deps.state.entries.find((e) => e.id === op.dropId);
+			if (!drop || drop.id === target.id || !isWaiting(drop)) return refuse('stale', 'the later turn has moved on');
+			if (target.status !== 'picking') return badRequest('only a failed turn swaps a later one in');
+			if (drop.singerId !== target.singerId || drop.mediaId !== op.mediaId)
+				return badRequest('the later turn does not hold this song');
+		}
 	}
 	const gate = ENTRY_OP_GATE[op.op];
 	const others = target.singerId !== deps.actorSingerId;

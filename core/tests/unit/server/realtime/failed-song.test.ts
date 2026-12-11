@@ -115,3 +115,49 @@ test('D-11: once the held song has started, a swap waits in the turn’s place; 
 	reconcileOnReady(retry.deps);
 	expect(retry.state.playback.currentEntryId).toBe('ana');
 });
+
+/** Theo's failed turn plus a later one of his holding `m2`, and Ana's holding `m2` too. */
+function withLaterTurn() {
+	const room = failedTheo();
+	const later = (id: string, singerId: string): QueueEntry => ({
+		id,
+		mediaId: 'm2',
+		singerId,
+		status: 'queued',
+		rotationSeq: 10,
+		addedAt: 10
+	});
+	room.state.applyQueueOp({ op: 'line.add', entry: later('theo2', 'theo') });
+	room.state.applyQueueOp({ op: 'line.add', entry: later('ana2', 'ana') });
+	return room;
+}
+const singInstead = (deps: HubDeps, dropTurnId: string) =>
+	runLineCmd('si', { op: 'line.swap', turnId: 'theo', songId: 'm2', dropTurnId }, deps, { now: 0 });
+const lineOf = (state: AuthoritativeState) => state.entries.map((e) => [e.id, e.mediaId, e.status]);
+
+test('#5439: Sing instead swaps the song in and takes the later turn out in one op', () => {
+	const { state, deps } = withLaterTurn();
+	expect(singInstead(deps, 'theo2')).toEqual({ ok: true });
+	expect(state.entries.find((e) => e.id === 'theo')).toMatchObject({ mediaId: 'm2' });
+	expect(state.entries.some((e) => e.id === 'theo2')).toBe(false);
+	expect(state.entries.filter((e) => e.singerId === 'theo' && e.mediaId === 'm2')).toHaveLength(1);
+});
+
+test('#5439: a refused drop leaves the line unchanged: no swap, no duplicate', () => {
+	for (const [drop, code] of [
+		['ana2', 'bad_request'], // someone else's turn
+		['gone', 'stale'], // already left the line
+		['theo', 'stale'] // the failed turn itself
+	] as const) {
+		const { state, deps } = withLaterTurn();
+		const before = lineOf(state);
+		expect(singInstead(deps, drop)).toMatchObject({ ok: false, code });
+		expect(lineOf(state)).toEqual(before);
+	}
+	// Only a failed turn's swap drops: a waiting turn's Swap it in can't take another turn with it.
+	const { state, deps } = withLaterTurn();
+	const before = lineOf(state);
+	const r = runLineCmd('w', { op: 'line.swap', turnId: 'ana2', songId: 'm1', dropTurnId: 'theo2' }, deps, { now: 0 });
+	expect(r).toMatchObject({ ok: false });
+	expect(lineOf(state)).toEqual(before);
+});

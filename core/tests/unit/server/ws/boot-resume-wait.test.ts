@@ -1,5 +1,5 @@
-// #4087: a room booted with a saved intro on stage starts the song by itself, from the room channel's `bind` alone,
-// with no phone, no TV and no other event after boot to run reconcileOnReady.
+// #4087: a room booted with a saved intro on stage resumes its wait from the room channel's `bind` alone, with no
+// phone, no TV and no other event after boot to run reconcileOnReady.
 import { afterAll, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -16,6 +16,7 @@ process.env.DATA_DIR = dataDir;
 const { getApp } = await import('$lib/server/app');
 const { createTvChannel } = await import('$lib/server/ws/tv');
 const { createRoomChannel } = await import('$lib/server/ws/room');
+const { inIntro } = await import('$lib/server/realtime/player');
 
 afterAll(() => {
 	if (envBefore.data === undefined) delete process.env.DATA_DIR;
@@ -60,7 +61,8 @@ test('#5378: boot starts the ready turn a T-09/T-10 card held, the card lost wit
 	}
 });
 
-test('boot resumes an intro a restart cut short: the song plays with no event after boot', async () => {
+// #4683: with no TV back yet the song waits in its intro, armed, and counts down again once one is.
+test('boot resumes an intro a restart cut short: with no TV yet, it waits in its intro', async () => {
 	const app = getApp();
 	app.rooms.start(app.activeRoomId, app.now()); // past H-03's Start the party
 	const turn: QueueEntry = { id: 'e1', mediaId: 'm1', singerId: 's1', status: 'playing', rotationSeq: 0, addedAt: 1 };
@@ -78,7 +80,8 @@ test('boot resumes an intro a restart cut short: the song plays with no event af
 		const room = createRoomChannel(app, createTvChannel(app));
 		room.bind({} as Server<SocketData>);
 		await Bun.sleep(20);
-		expect(app.state.playback).toMatchObject({ currentEntryId: 'e1', isPlaying: true, introUntil: null });
+		expect(app.state.playback).toMatchObject({ currentEntryId: 'e1', isPlaying: false });
+		expect(inIntro({ state: app.state }, 'e1')).toBe(true);
 	} finally {
 		// The app is shared with the other files in this run: leave its stage idle and its party unstarted, as found,
 		// whether or not the expectation held.

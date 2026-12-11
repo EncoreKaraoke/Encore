@@ -377,6 +377,9 @@ function armIntro(deps: HubDeps, id: string, ms: number): void {
 		// The night is ending (D-23): the countdown starts nothing. The song waits in its intro, looked at again each
 		// second, so an Undo of End the night still lets it start, and a closed night (no intro left) ends the wait.
 		if (deps.stageHeld?.()) return void setTimeout(start, INTRO_RECHECK_MS);
+		// #4683: with no TV the room would hear nothing, so the turn holds in its intro until a TV is back, and then counts
+		// down again; a skip or the singer's own Start still ends the wait.
+		if (deps.tvConnected?.() === false) return void setTimeout(tvWait, INTRO_RECHECK_MS);
 		leaveIntro(deps);
 		deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
 		emitNowPlaying(deps);
@@ -385,15 +388,23 @@ function armIntro(deps: HubDeps, id: string, ms: number): void {
 	// partner's return, or the lead's Sing it solo (`duet-op.ts`), runs the countdown again. After one more "tap only"
 	// countdown the song starts anyway, so a phone left awake in a pocket never stalls the room. `introUntil` keeps its
 	// passed time meanwhile: no screen shows a count on that plate.
+	const tvWait = (): void => {
+		if (!live()) return;
+		if (deps.tvConnected?.() === false) return void setTimeout(tvWait, INTRO_RECHECK_MS);
+		recount();
+	};
+	const recount = (): void => {
+		const again = introMs(deps);
+		state.setPlayback({ introUntil: nowMs(deps) + again });
+		deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
+		armIntro(deps, id, again);
+	};
 	const partnerWait = (until: number): void => {
 		if (!live()) return;
 		if (partnerNotReady(deps, id) && nowMs(deps) < until)
 			return void setTimeout(() => partnerWait(until), INTRO_RECHECK_MS);
 		if (partnerNotReady(deps, id)) return start();
-		const again = introMs(deps);
-		state.setPlayback({ introUntil: nowMs(deps) + again });
-		deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
-		armIntro(deps, id, again);
+		recount();
 	};
 	const countdownEnds = (): void => {
 		if (!live()) return;
@@ -641,6 +652,20 @@ export function endStage(deps: HubDeps, outcome: Extract<TurnEnd, 'skipped' | 'c
 	emitNowPlaying(deps);
 }
 
+/** The song's known length in seconds; 0 when it has none (it is then never capped). */
+const endOf = (deps: HubDeps, e: QueueEntry | undefined): number =>
+	deps.mediaById.get(e?.mediaId ?? '')?.durationSec ?? 0;
+
+/** Paused at the song's end, where a seek there leaves it (#4538). */
+function parkedAtEnd(deps: HubDeps): boolean {
+	const p = deps.state.playback;
+	const sec = endOf(
+		deps,
+		deps.state.entries.find((e) => e.id === p.currentEntryId)
+	);
+	return !p.isPlaying && sec > 0 && p.positionSec >= sec;
+}
+
 /** The transport on the song on stage: the `playback` room control when it is someone else's (D-02). */
 const TRANSPORT = new Set<string>(['play', 'pause', 'restart', 'seek']);
 
@@ -749,10 +774,18 @@ export function handlePlayerCommand(
 			// Math.max(0, NaN) is NaN, and a NaN reaching the NOT NULL position_sec column throws out of the
 			// debounced write-behind timer.
 			// #4664: no further than the song's end, so a huge position isn't kept; a song of no known length isn't capped.
+			// #4538: a seek to the end or past it parks the song there, paused, so the TV's `ended` can't move the line on:
+			// that would be a skip without Who can skip.
 			if (Number.isFinite(cmd.positionSec)) {
-				const sec = deps.mediaById.get(cur?.mediaId ?? '')?.durationSec ?? 0;
+				const sec = endOf(deps, cur);
 				const to = Math.max(0, cmd.positionSec);
-				state.setPlayback({ positionSec: sec > 0 ? Math.min(to, sec) : to });
+				if (sec > 0 && to >= sec)
+					state.setPlayback({
+						positionSec: sec,
+						isPlaying: false,
+						pausedBy: deps.senderSingerId ?? deps.actorSingerId ?? null
+					});
+				else state.setPlayback({ positionSec: to });
 				movedPlayhead(deps);
 			}
 			break;
@@ -851,6 +884,8 @@ export function handleTelemetry(t: TvTelemetry, deps: HubDeps): void {
 		// About a playhead the room has left (a Restart or seek after it, #4650): the TV, moved there, speaks again. A
 		// move to no new place (a pause, a resume) has the TV say `ended` again under it (stageAudio.ts).
 		if (t.headRev !== undefined && t.headRev < state.headRev) return;
+		// #4538: a song parked at its end by a seek waits there; a Play from there is what ends it.
+		if (t.ended && parkedAtEnd(deps)) return;
 		advance(deps, t.failed ? 'failed' : 'finished');
 		deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
 		emitNowPlaying(deps);
