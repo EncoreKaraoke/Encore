@@ -4,6 +4,7 @@
 import { test, expect } from '../../world/fixtures';
 import { withTurn } from '../../world/turns';
 import { joinData } from '../../world/join';
+import { firstSnapshot } from '../../world/flow-room';
 import { toast } from '../../world/toast';
 import { en } from '$lib/copy/en';
 import type { Page } from '@playwright/test';
@@ -73,10 +74,10 @@ test('#5416 (DL-OWN-21): a removal keeps your playlists and their waiting edit; 
 		}));
 	expect(await left()).toEqual({ lists: kept, ops: ['op-edit'] });
 	// A reload's first snapshot names no one; the lists and the edit still stay.
+	const snapshot = firstSnapshot(sam);
 	await sam.reload();
 	await expect(sam.locator(S08)).toBeVisible();
-	// Past the reloaded page's snapshot.
-	await sam.waitForTimeout(2_000);
+	await snapshot;
 	expect(await left(), 'after a reload').toEqual({ lists: kept, ops: ['op-edit'] });
 });
 
