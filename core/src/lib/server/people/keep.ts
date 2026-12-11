@@ -85,7 +85,11 @@ export function keepSinger(
 /** End every other night of this person that is still signed in, so a lost phone stops acting as them. Its name
  *  is freed once it holds no queued or playing turn, so nobody else can take the name a turn is waiting under. */
 export function endOtherSessions(app: EncoreApp, personId: string, exceptSingerId: string): void {
-	for (const s of app.singers.byPerson(personId)) {
+	endSessions(app, app.singers.byPerson(personId), exceptSingerId);
+}
+
+function endSessions(app: EncoreApp, theirs: StoredSinger[], exceptSingerId: string): void {
+	for (const s of theirs) {
 		if (s.id === exceptSingerId) continue;
 		app.singers.endSession(s.id);
 		app.presence.endSession(s.id, app.now());
@@ -127,26 +131,29 @@ export function dailyPersonPrune(app: EncoreApp, since: number): () => void {
 }
 
 /** Delete me: the person, every device, every past night, every playlist, every logged search and every lyrics report. `keepSingerId` stays in the room tonight as a guest;
- *  a night still holding a turn is unlinked rather than deleted, so the queue keeps its singer. */
+ *  a night still holding a turn is unlinked rather than deleted, so the queue keeps its singer. The writes are one
+ *  transaction (#5422): a throw part way leaves the person whole. Other phones' sessions and the cheer counts go after. */
 export function forgetPerson(app: EncoreApp, personId: string, keepSingerId: string | null = null): void {
-	endOtherSessions(app, personId, keepSingerId ?? '');
 	const holding = new Set(app.state.entries.map((e) => e.singerId));
 	const theirs = app.singers.byPerson(personId);
 	const singerIds = theirs.map((s) => s.id);
-	app.nights.forgetPerson(personId, singerIds);
+	app.db.transaction(() => {
+		app.nights.forgetPerson(personId, singerIds);
+		// D-34: tonight's playlists go back to the singer who stays, so the night keeps working; the rest are deleted.
+		const stays = theirs.find((s) => s.id === keepSingerId);
+		if (stays) app.playlists.handBack(personId, stays.id, stays.joinedAt);
+		app.playlists.forgetPerson(
+			personId,
+			singerIds.filter((id) => id !== keepSingerId)
+		);
+		app.searchLog.forgetPerson(personId, singerIds);
+		app.lyricsReports.forgetPerson(personId, singerIds);
+		for (const s of theirs) {
+			if (s.id === keepSingerId || holding.has(s.id)) app.singers.unlinkPerson(s.id);
+			else app.singers.delete(s.id);
+		}
+		app.people.delete(personId);
+	});
+	endSessions(app, theirs, keepSingerId ?? '');
 	app.forgetCheerer?.([personId, ...singerIds]);
-	// D-34: tonight's playlists go back to the singer who stays, so the night keeps working; the rest are deleted.
-	const stays = theirs.find((s) => s.id === keepSingerId);
-	if (stays) app.playlists.handBack(personId, stays.id, stays.joinedAt);
-	app.playlists.forgetPerson(
-		personId,
-		singerIds.filter((id) => id !== keepSingerId)
-	);
-	app.searchLog.forgetPerson(personId, singerIds);
-	app.lyricsReports.forgetPerson(personId, singerIds);
-	for (const s of theirs) {
-		if (s.id === keepSingerId || holding.has(s.id)) app.singers.unlinkPerson(s.id);
-		else app.singers.delete(s.id);
-	}
-	app.people.delete(personId);
 }

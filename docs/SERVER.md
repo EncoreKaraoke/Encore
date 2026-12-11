@@ -1682,7 +1682,9 @@ forbidden` otherwise, `401 not_joined` with no session). It deletes every other 
   join), which go back to tonight's singer so the night keeps working. Their searches, lyrics reports and pending
   night drops go too, and so do the records of any account merge naming them. A night they ended, or a room still in
   End the night's Undo window, no longer names them. Anything else later keyed on a singer or a person
-  must be deleted there too (the `person-refs` test checks no listed column still names them). It answers the caller's `MeView`, now `kept: false`.
+  must be deleted there too (the `person-refs` test checks no listed column still names them). The deletes are one
+  transaction, so a failure part way leaves the person whole; other phones' sessions end after it commits. It
+  answers the caller's `MeView`, now `kept: false`.
 - **Sign out phones** (`/admin` → Accounts, "Reset phones" on the old page; `POST
 /api/admin/accounts/{personId}/sign-out-phones`, admin only, #2547) is the admin's way to end a kept person's
   phones when their own phone can't: every device is revoked and every signed-in night ended with its sockets

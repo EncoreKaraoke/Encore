@@ -133,3 +133,30 @@ test('Delete me leaves no PERSON_REFS column naming the person, their lyrics rep
 	// The record of a past merge names them too.
 	expect(db.select().from(accountMerges).all()).toEqual([]);
 });
+
+test('#5422: a Delete me that throws part way leaves every table as it was', () => {
+	const db = migratedDb();
+	const people = new PeopleRepository(db);
+	const ana = people.create('Ana', 1, T0).person;
+	seed(db, ana.id);
+	const before = naming(db, ana.id);
+	const searchLog = new SearchLog(db);
+	searchLog.forgetPerson = () => {
+		throw new Error('disk full');
+	};
+	const app = {
+		db,
+		people,
+		singers: new SingerRepository(db),
+		nights: new NightLog(db),
+		playlists: new Playlists(db),
+		searchLog,
+		lyricsReports: new LyricsReports(db),
+		presence: new PresenceTracker(),
+		state: { entries: [] },
+		now: () => T0
+	};
+	expect(() => forgetPerson(app as never, ana.id)).toThrow('disk full');
+	expect(naming(db, ana.id)).toEqual(before);
+	expect(people.exists(ana.id)).toBe(true);
+});
