@@ -561,6 +561,10 @@ const END_RAIL = "the app hides the side rail while you sing (G-19 §5); the pro
 // G-19 §5 again: while you sing the app has no Now bar, so no strip to open the panel from.
 const SING_NO_BAR = `${SING_START}; and while you sing the app has no Now bar (G-19 §5), so its panel never opens`;
 const H07_DIALOG = "the dialog's body sits 1 px above the prototype's from 1024 (#4819)";
+// #5385: a row already whole on screen, short only of the spare row, moves just that far, so the card stays in view;
+// the prototype's scrollPart puts it mid-sheet.
+const YOUR_ROW_NEAR =
+	"your row is already whole on screen, so the drawer keeps the card in view where the prototype's scrolls it mid-sheet (#5385)";
 /** Phone and admin pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
 const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>>> = {
 	// Box group pairs whose only difference is StatusChip's plate, a little taller than the prototype's bare word, so
@@ -895,6 +899,8 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 		w1280: IDLE_PLAY,
 		w1440: IDLE_PLAY
 	},
+	// The tablet's sheet shows Sam's 8th row whole without scrolling; the phones' are short of it and scroll as before.
+	'G-20 Packed, scrolled to 8th': { t768: YOUR_ROW_NEAR },
 	'C-10 Packed': { p390: C10_PACKED, p320: C10_PACKED, t768: C10_PACKED, w1024: C10_PACKED, w1440: C10_PACKED },
 	'C-08 One screen 2': { p390: C08_MAIN, p320: C08_MAIN, t768: C08_MAIN, w1280: C08_MAIN_WIDE },
 	'C-08 Default (TV in sync, Kitchen tablet 0.8 s behind)': {

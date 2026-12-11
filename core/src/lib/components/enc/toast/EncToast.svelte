@@ -117,7 +117,7 @@
 	<p class="msg">
 		<span class="head">
 			{#if Icon}<Icon aria-hidden="true" class="icon" />{/if}
-			<span class="text"
+			<span class={['text', !failed && content.opts.lead && 'lead']}
 				><DotLine text={failed ? t.state.couldntSave : content.message} lead={!failed && !!content.opts.lead} /></span
 			>
 		</span>
@@ -189,6 +189,11 @@
 	.text {
 		flex: 1 1 0;
 		min-width: 0;
+	}
+	/* The body face stops at semibold, so a bold lead on the semibold toast drew the same; the rest goes regular
+	   instead, and the lead reads bolder (H-08 §3, #5387 nit 10). */
+	.lead :global(.it:not(b)) {
+		font-weight: var(--enc-font-weight-regular);
 	}
 	.tv {
 		display: flex;

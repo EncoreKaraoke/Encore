@@ -2,6 +2,7 @@
 	// The full-screen moment column (02 C16, C-MOM-01): S-02, S-03, S-09, S-11 and G-01/G-03. One disc or sign, one
 	// title and one paragraph, then the pinned actions, which stay in view at 320 × 640 at 130 % (R4A-01).
 	import type { Component, Snippet } from 'svelte';
+	import DotLine from '$lib/components/enc/DotLine.svelte';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 
 	interface MomentShellProps {
@@ -54,7 +55,8 @@
 			{:else if title}
 				<h1 class="title" tabindex="-1">{title}</h1>
 			{/if}
-			{#if text}<p class="text">{text}</p>{/if}
+			<!-- Through DotLine (DL-BLD-78): Night saved's "9 songs · 6 singers · 49 cheers" never wraps on a dot (#5387). -->
+			{#if text}<p class="text"><DotLine text={text} /></p>{/if}
 			<!-- With a disc too, the spinner comes under the paragraph (G-01's Finding, app.js:933-936). -->
 			{#if spinner && Icon}<span class="spin" role="status" aria-label={busyLabel}></span>{/if}
 		</div>
@@ -175,6 +177,12 @@
 		line-height: var(--enc-font-line-height-tight);
 		text-wrap: balance;
 		overflow-wrap: anywhere;
+	}
+	/* H-09 §3: at 320 × 130 % the sign drops a size, to the heading's, as the title below does (#5387). */
+	@media (width < 22.5em) {
+		:global(html[data-text='130']) .sign {
+			font-size: var(--enc-font-size-phone-heading);
+		}
 	}
 	/* At 130 % the title steps down to the plain title size, so the pinned action stays in view at 320 (S-02 §3). */
 	:global(html[data-text='130']) .title {

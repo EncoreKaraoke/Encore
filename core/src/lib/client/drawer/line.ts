@@ -144,9 +144,13 @@ export function reorderLine(
 
 /** The drawer opened at the line puts your row in view (the prototype's `scrollPart`, DRAWER-V2): where to scroll
  *  its body to, or null when the row already shows with a row's height to spare. `top` is the row's offset in the
- *  body's content; the target puts it mid-sheet. */
+ *  body's content; the target puts it mid-sheet. A row already whole on screen, short only of the spare row, moves
+ *  just that far, so the card and the line's top stay in view at 320 × 130 % (H-06-AT-01, #5385). */
 export function yourRowScroll(top: number, rowHeight: number, scrollTop: number, viewHeight: number): number | null {
-	if (top + rowHeight <= scrollTop + viewHeight - rowHeight) return null;
+	const bottom = scrollTop + viewHeight;
+	if (top + rowHeight <= bottom - rowHeight) return null;
+	if (top >= scrollTop && top + rowHeight <= bottom)
+		return Math.max(0, Math.min(top, top + 2 * rowHeight - viewHeight));
 	return Math.max(0, top - viewHeight / 2);
 }
 

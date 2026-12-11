@@ -70,7 +70,9 @@
 		background: var(--c);
 		color: var(--enc-color-text-on-neon);
 		font-family: var(--enc-font-family-sign);
-		font-size: var(--enc-font-size-phone-min);
+		/* The circle keeps its size at 200 %, so the letter stops at most of it (#5387 nit 7). */
+		font-size: min(var(--enc-font-size-phone-min), var(--av, var(--enc-size-avatar)) * 0.7);
+		line-height: 1;
 		font-style: normal;
 		font-weight: var(--enc-font-weight-black);
 	}
@@ -102,6 +104,7 @@
 		text-transform: uppercase;
 	}
 	.sm i {
+		--av: var(--enc-size-avatar-sm);
 		width: var(--enc-size-avatar-sm);
 		height: var(--enc-size-avatar-sm);
 	}
@@ -117,7 +120,7 @@
 	.lg i {
 		width: var(--enc-size-avatar-lg);
 		height: var(--enc-size-avatar-lg);
-		font-size: var(--enc-font-size-phone-title);
+		font-size: min(var(--enc-font-size-phone-title), var(--enc-size-avatar-lg) * 0.7);
 	}
 	.away {
 		border-style: dashed;

@@ -430,6 +430,8 @@
 		background: var(--enc-color-surface-base);
 		touch-action: pan-y;
 		transition: transform var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
+		/* Its ⋯ and grip read its width at the largest text (below). */
+		container-type: inline-size;
 	}
 	/* A playlist's row (app.css `.qi.plr`): the art closer to the edge, a smaller gap before ⋯. */
 	.row.plr {
@@ -614,6 +616,18 @@
 	@media (width < 22.5em) {
 		:global(html[data-text='130']) .ctl:has(> .more + :is(.grip, .slot)) {
 			flex-direction: column;
+		}
+	}
+	/* The largest text: a row under 11 of its own em (320 at 200 %; 130 % is about 14) left the title about 70 px
+	   beside ⋯ and the grip, and "Dancing Queen" broke as "Dan / cing / Que / en" (#5383). Stacked, as #5061's, and the
+	   place number only as wide as its digits. */
+	@container (width < 11em) {
+		.ctl:has(> .more + :is(.grip, .slot)) {
+			flex-direction: column;
+		}
+		.pl {
+			width: auto;
+			min-width: 1ch;
 		}
 	}
 	.ctl button {
