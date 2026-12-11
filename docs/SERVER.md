@@ -1112,9 +1112,9 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
     one here and joins again, where both are checked. A seat gone only to a restart keeps its session until then.
     A gone seat whose phone comes back takes a place only while one is free: at its socket's join, in a room that
     filled meanwhile, its session ends and the socket closes with `4001`, so the phone joins again and the room never
-    holds more phones than the cap (`seatFits`, #5377). Presence comes only from sockets, so that is where a seat
+    holds more phones than the cap (`keepSeatOrEnd`, #5377). Presence comes only from sockets, so that is where a seat
     comes back; its next request then finds no session. A turn in the line also keeps a seat, so Add all (the one
-    HTTP route that books turns) asks `seatFits` first and answers `401 not_joined` when the seat no longer fits.
+    HTTP route that books turns) asks `keepSeatOrEnd` first and answers `401 not_joined` when the seat no longer fits.
     `409 room_full` carries `detail.cap`; `404 not_found`, `410 code_expired`, `410 room_ended`.
   - **Idempotent by `opId` for 10 minutes** (D-20): a repeat returns the first answer and its session cookie, and
     makes no second singer, unless that answer's session has ended since (Leave, Remove): then the join runs again. A
@@ -2908,9 +2908,7 @@ a guest phone on the Wi-Fi must not be able to open one. There is always a token
   `tests/unit/server/db/schema-baseline.test.ts` holds all of it: the baseline matches a fresh
   `drizzle-kit generate` of `schema.ts`, a `db:reset` database has exactly the baseline's tables and columns
   with their types and defaults, and each spec row's columns and deletions.
-  - **An additive index is made at boot, not in the baseline.** `runMigrations` runs each of `BOOT_INDEXES`
-    (`CREATE INDEX IF NOT EXISTS`) after migrating, so a fresh database gets it on first boot and an existing
-    one on its next, and the baseline's hash, which the refusal below compares, does not move.
+  - **Every index is in the baseline,** an added one too, like any other schema change (#5423).
   - **Core refuses a database from another baseline and deletes nothing.** Before migrating, `runMigrations`
     reads `__drizzle_migrations`. No tables at all (an empty migrations table aside): a fresh database, migrated
     as usual. A first row whose hash is this baseline's: migrated as usual. Anything else, including tables with

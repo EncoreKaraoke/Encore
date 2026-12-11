@@ -55,6 +55,7 @@ import { Playlists } from './playlists/repository';
 import { Crates } from './crates/repository';
 import { SearchLog } from './songs/search-log';
 import { LyricsReports } from './songs/lyrics-reports';
+import { NeedsYouSeen } from './admin/needs-you-seen';
 import { createSigner, type Signer } from './signed-token';
 import { RoomChecks } from './checks/service';
 import { SavedWorkers } from './jobs/saved-workers';
@@ -129,6 +130,8 @@ export interface EncoreApp {
 	searchLog: SearchLog;
 	/** Guests' lyrics reports and the admin's closes of them (A-12). */
 	lyricsReports: LyricsReports;
+	/** The Needs-you items the admin marked seen (D-46). */
+	needsYouSeen: NeedsYouSeen;
 	/** The one signer for short-lived tokens (playlist restore, line undo). Its key never leaves this process. */
 	signer: Signer;
 	/** The served room's setup checks (D-13), kept built for every snapshot. */
@@ -555,6 +558,7 @@ export function getApp(): EncoreApp {
 		crates,
 		searchLog: new SearchLog(db),
 		lyricsReports: new LyricsReports(db),
+		needsYouSeen: new NeedsYouSeen(db),
 		signer: createSigner(),
 		checks: new RoomChecks(db),
 		settings,

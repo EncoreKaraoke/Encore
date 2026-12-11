@@ -7,21 +7,30 @@ import { needsYouSeen } from '../db/schema';
 
 export const SEEN_UNDO_MS = 10_000;
 
-export function markSeen(db: DB, itemId: string, by: string | null, now: number): void {
-	const set = { seenAt: now, seenBy: by };
-	db.insert(needsYouSeen)
-		.values({ itemId, ...set })
-		.onConflictDoUpdate({ target: needsYouSeen.itemId, set })
-		.run();
-}
+/** Mark as seen and its Undo, for the route (`app.needsYouSeen`). */
+export class NeedsYouSeen {
+	#db: DB;
+	constructor(db: DB) {
+		this.#db = db;
+	}
 
-/** Mark as seen's Undo: `expired` past the window (the mark stays), `none` when it isn't marked. */
-export function unmarkSeen(db: DB, itemId: string, now: number): 'ok' | 'expired' | 'none' {
-	const row = db.select().from(needsYouSeen).where(eq(needsYouSeen.itemId, itemId)).get();
-	if (!row) return 'none';
-	if (now - row.seenAt > SEEN_UNDO_MS) return 'expired';
-	clearSeen(db, itemId);
-	return 'ok';
+	mark(itemId: string, by: string | null, now: number): void {
+		const set = { seenAt: now, seenBy: by };
+		this.#db
+			.insert(needsYouSeen)
+			.values({ itemId, ...set })
+			.onConflictDoUpdate({ target: needsYouSeen.itemId, set })
+			.run();
+	}
+
+	/** Mark as seen's Undo: `expired` past the window (the mark stays), `none` when it isn't marked. */
+	unmark(itemId: string, now: number): 'ok' | 'expired' | 'none' {
+		const row = this.#db.select().from(needsYouSeen).where(eq(needsYouSeen.itemId, itemId)).get();
+		if (!row) return 'none';
+		if (now - row.seenAt > SEEN_UNDO_MS) return 'expired';
+		clearSeen(this.#db, itemId);
+		return 'ok';
+	}
 }
 
 /** The item went (its check reported Ready) or came back as news (a new ask): it is unseen. */

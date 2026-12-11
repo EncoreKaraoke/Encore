@@ -74,7 +74,8 @@ export function startParty(app: EncoreApp): { ok: true; startedAt: string } | { 
 /** The ender as the room's row keeps it; a row from before D-39 names nobody (`singerId: ''`). */
 const endedBy = (app: App): PersonRef => app.rooms.endedBy(app.activeRoomId) ?? { singerId: '' };
 
-/** `RoomView.ended` while the Undo is open, else null. Pure: a window that ran out reads as closed already. */
+/** `RoomView.ended` while the Undo is open, else null. It reads the clock and the room but settles nothing: a window
+ *  that ran out reads as closed already. */
 export function endedView(app: App): EndedState | null {
 	const p = pending(app);
 	if (p.at === null || app.now() >= p.at + END_UNDO_MS) return null;

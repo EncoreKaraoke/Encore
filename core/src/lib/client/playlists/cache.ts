@@ -1,6 +1,7 @@
 // G-12 (AR-04): your playlists mirrored on this phone, so offline shows "the lists saved on this phone" and a reload
 // rebuilds them. The copy names whose lists they are, so on a shared or handed-over phone the next person never sees
-// the last one's, and a copy that isn't theirs is removed. Pure, so it is unit-tested apart from the store.
+// the last one's, and a copy that isn't theirs is removed. Each function takes the store, so a test passes a fake one;
+// only `forgetThisPhone` reaches localStorage, the op queue and the service worker itself.
 import type { MeView, PlaylistSummary } from '$lib/contract';
 import { forgetQueue } from '$lib/party/ops';
 import { forgetSessionPages } from '$lib/sw-policy';

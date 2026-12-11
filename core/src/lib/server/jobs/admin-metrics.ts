@@ -31,7 +31,7 @@ import {
 	queueWaitMs,
 	readySongs
 } from './metrics';
-import { isGpuAccelerator } from './saved-workers';
+import { isGpuAccelerator } from './accelerator';
 
 export interface MetricsContext {
 	nameOf: (workerId: string) => string;

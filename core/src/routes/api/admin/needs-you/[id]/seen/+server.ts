@@ -7,7 +7,6 @@ import { getApp } from '$lib/server/app';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { requireAdmin } from '$lib/server/host-gate';
 import { callerOf } from '$lib/server/checks/http';
-import { markSeen, unmarkSeen } from '$lib/server/admin/needs-you-seen';
 import { isCheckId } from '$lib/contract';
 
 /** The ask's item id when that ask is open, else null. */
@@ -22,7 +21,7 @@ export const POST: RequestHandler = async ({ cookies, params, locals }) => {
 	const app = getApp();
 	const item = openAsk(app, params.id);
 	if (!item) return apiFail(404, 'not_found');
-	markSeen(app.db, item, callerOf(app, cookies)?.singerId ?? null, app.now());
+	app.needsYouSeen.mark(item, callerOf(app, cookies)?.singerId ?? null, app.now());
 	return apiOk({});
 };
 
@@ -32,6 +31,6 @@ export const DELETE: RequestHandler = async ({ cookies, params, locals }) => {
 	const app = getApp();
 	const item = openAsk(app, params.id);
 	if (!item) return apiFail(404, 'not_found');
-	const r = unmarkSeen(app.db, item, app.now());
+	const r = app.needsYouSeen.unmark(item, app.now());
 	return r === 'ok' ? apiOk({}) : r === 'expired' ? apiFail(410, 'undo_expired') : apiFail(404, 'not_found');
 };

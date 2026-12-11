@@ -6,7 +6,7 @@ import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
 import { addAll } from '$lib/server/playlists/add-all';
 import { asCaller } from '$lib/server/playlists/http';
-import { seatFits } from '$lib/server/singers/join';
+import { keepSeatOrEnd } from '$lib/server/singers/join';
 
 export const POST: RequestHandler = (event) =>
 	asCaller(event, 'write', async (app, owner) => {
@@ -16,6 +16,6 @@ export const POST: RequestHandler = (event) =>
 		// #5377: a turn in the line keeps a seat in the room, so a gone seat in a full room is refused before it books
 		// one: its session ends, as at its socket's join, and it joins again.
 		const me = app.singers.byId(owner.singerId);
-		if (me && !seatFits(app, me)) return apiFail(401, 'not_joined');
+		if (me && !keepSeatOrEnd(app, me)) return apiFail(401, 'not_joined');
 		return apiOk(addAll(app, row, owner.singerId));
 	});
