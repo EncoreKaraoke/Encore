@@ -268,6 +268,16 @@ async def test_a_heartbeat_follows_the_hello() -> None:
     assert sock.first("worker:heartbeat")["slotsFree"] == 1
 
 
+async def test_a_heartbeat_says_the_vad_threads_measured_after_hello() -> None:
+    """#5208: the boot warm-up measures them after hello went, so the heartbeat says the count that runs."""
+    sock = FakeSocket()
+    c = client(sock)
+    c.vad_threads = 8
+    async with Session(c, sock):
+        pass
+    assert sock.first("worker:heartbeat")["vadThreads"] == 8
+
+
 async def test_heartbeats_on_the_interval_the_welcome_names() -> None:
     """A heartbeat with the live job in it, every `heartbeatIntervalSec`. An injected sleep drives it."""
     asked: list[float] = []

@@ -272,6 +272,21 @@ test('the voice detection threads reach every attempt and the audit, set by hand
 	expect(workerProfile({ vadThreads: 'lots' })).toEqual({});
 });
 
+test('#5208: the voice detection threads measured after hello reach the attempts assigned after the heartbeat', () => {
+	const { hub, jobs, attempts, registry } = harness();
+	hub.handle(hello({ ...PROFILE, vadThreads: 16 }));
+	const beat = (vadThreads: unknown) =>
+		hub.handle({ type: 'worker:heartbeat', workerId: 'w1', slotsFree: 1, runningJobIds: [], vadThreads });
+	beat(8);
+	// Held to hello's bounds: a junk count keeps the measured one.
+	beat(0);
+	beat('lots');
+	expect(registry.get('w1')!.profile!.vadThreads).toBe(8);
+	jobs.enqueue('m1', 'stems', 0, T0);
+	hub.dispatch();
+	expect(attempts.byMedia('m1')[0].vadThreads).toBe(8);
+});
+
 test("whisper's threads and batch reach every attempt and the audit, set by hand or picked (#4048)", () => {
 	const { hub, jobs, attempts } = harness();
 	jobs.enqueue('m1', 'stems', 0, T0);

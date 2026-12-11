@@ -293,6 +293,8 @@ class Heartbeat:
     lanes_free: dict[str, int] | None = None
     #: The lanes' sizes now, as hello's `lanes`: a jobs-at-once change applied live resizes them (#5047).
     lanes: dict[str, int] | None = None
+    #: The voice detection's threads now: the boot warm-up measures them after hello has gone (#5208).
+    vad_threads: int | None = None
 
     def to_wire(self) -> dict[str, object]:
         return _wire(
@@ -302,6 +304,7 @@ class Heartbeat:
             runningJobIds=list(self.running_job_ids),
             lanesFree=self.lanes_free,
             lanes=self.lanes,
+            vadThreads=self.vad_threads,
         )
 
 

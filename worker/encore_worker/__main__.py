@@ -567,7 +567,11 @@ async def main() -> None:
         steps = warm_steps(config, adapters, separator, device=device)
         if profile.measure_vad and isinstance(adapters.transcriber, ml.WhisperTranscriber):
             # After the whisper step, which loads the VAD this times.
-            steps.append(("voice detection threads", lambda: _measure_vad(adapters, profile)))
+            def measure_vad() -> None:
+                # The next heartbeat tells core, so later attempts say the count that runs (#5208).
+                client.vad_threads = _measure_vad(adapters, profile)
+
+            steps.append(("voice detection threads", measure_vad))
         if warm and isinstance(separator, separate.TorchDemucs):
             # Last, so its CPU skews no timing above. Sized for a song ALONE, the first pick of an evening;
             # the 2-at-once pool is added to the same child when it is first asked for (#1753).
@@ -604,10 +608,10 @@ def warm_steps(
     return steps
 
 
-def _measure_vad(adapters: Adapters, profile: hardware.Profile) -> None:
+def _measure_vad(adapters: Adapters, profile: hardware.Profile) -> int:
     """Time whisperx's VAD at a quarter, half and all of the cores, each at most `VAD_THREADS_CAP`, and run
     every pyannote model at the fastest from here on (proposal 40). A job that starts before this finishes
-    keeps the fallback pick."""
+    keeps the fallback pick. Returns the count picked."""
     transcriber = adapters.transcriber
     assert isinstance(transcriber, ml.WhisperTranscriber)  # `main` adds this step only for one
     # The cores the profile was sized for, not its threads, which are 0 (torch's own) on an accelerator.
@@ -619,6 +623,7 @@ def _measure_vad(adapters: Adapters, profile: hardware.Profile) -> None:
         adapters.diarizer.use_vad_threads(picked.count)
     line = f"threads {profile.threads.count} (alignment), {picked.count} (voice detection): {picked.why}"
     print(f"[worker] {line}", flush=True)
+    return picked.count
 
 
 async def _warm_then_offer(steps: Sequence[tuple[str, Callable[[], object]]], client: Client) -> None:
