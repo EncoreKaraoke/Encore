@@ -21,6 +21,7 @@ import {
 	stemTagOf
 } from './paths';
 import { candidateVocalsRefs } from './vocals-backfill';
+import { isShiftTagOf, liveMadeKeyRefsOf, madeKeyRefsOf } from './made-keys';
 import { thumbFileOf, thumbRef } from './thumbs';
 import { runCapturing } from './spawn-capture';
 import { clearArtifacts, readSidecarInOrder } from './sidecar';
@@ -236,6 +237,8 @@ export function derivedRefsOf(m: Media): string[] {
 		// guideMixKey is the fallback for a row that never recorded one.
 		m.guideMixRef,
 		guideMixKey(m.id),
+		// The keys made ahead for singers (#4514), stale ones too: nothing else names them.
+		...madeKeyRefsOf(m),
 		// Every candidate's JSON, not just the chosen lyricsRef.
 		...(m.lyricsCandidates ?? []).map((c) => c.ref),
 		// The host's fix, which an eviction keeps (`evictableRefsOf`) after forgetting the candidates.
@@ -281,14 +284,15 @@ export async function staleStemsOnDisk(
 	const names = await store.list('derived/stems');
 	// After the listing, so a job that started while it ran is read as writing.
 	for (const m of songs) {
-		const named = new Set([m.instrumentalRef, m.vocalsRef, m.guideMixRef]);
+		const named = new Set([m.instrumentalRef, m.vocalsRef, m.guideMixRef, ...liveMadeKeyRefsOf(m)]);
 		const own = names.filter((n) => n.startsWith(`${m.id}-`) && !named.has(`derived/stems/${n}`));
 		if (own.length === 0) continue;
 		const tags = writing(m.id);
 		const playsTagged = !!m.instrumentalRef && stemTagOf(m.id, m.instrumentalRef.split('/').pop()!) !== null;
 		const stale = own.filter((n) => {
 			const tag = stemTagOf(m.id, n);
-			if (tag) return !tags.includes(tag);
+			// A `shift` job's files carry its tag and the key (#4514).
+			if (tag) return !tags.some((t) => t === tag || isShiftTagOf(t, tag));
 			return playsTagged && /^-(instrumental|vocals|guidemix)\.[0-9a-z]+$/.test(n.slice(m.id.length));
 		});
 		if (stale.length > 0)

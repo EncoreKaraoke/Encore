@@ -104,11 +104,12 @@ export function forgetProcess(media: Media, jobs: Pick<JobRepository, 'supersede
 	media.instrumentalRef = undefined;
 	media.vocalsRef = undefined;
 	media.guideMixRef = undefined;
+	media.madeKeys = undefined;
 	media.lyricsRef = undefined;
 	media.lyricsCandidates = [];
 	media.lyricsStatus = undefined;
 	media.stemStatus = 'none';
-	for (const t of ['stems', 'stems-upgrade', 'stems-remake', 'align', 'align-remake'] as const)
+	for (const t of ['stems', 'stems-upgrade', 'stems-remake', 'align', 'align-remake', 'shift'] as const)
 		jobs.supersedeForRerun(media.id, t);
 }
 

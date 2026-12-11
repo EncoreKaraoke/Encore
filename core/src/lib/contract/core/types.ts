@@ -65,6 +65,8 @@ export interface Media {
 	/** Both stems in ONE 4-channel file, so the guide shares one playhead and cannot drift. A SECOND ref, not
 	 *  a replacement; absent routes to the no-mix path. */
 	guideMixRef?: string;
+	/** The keys made ahead for queued singers (#4514). Trusted only while `from` is `instrumentalRef`. */
+	madeKeys?: MadeKeys;
 	/** The CHOSEN candidate's artifact; the overlay no-ops without it. */
 	lyricsRef?: string;
 	/** One per text source; the losers are KEPT. See docs/SERVER.md#lyrics-candidates-and-grading. */
@@ -237,11 +239,23 @@ export function clampKeyShift(semitones: number): number {
 	return Math.max(-MAX_KEY_SHIFT, Math.min(MAX_KEY_SHIFT, Math.trunc(semitones)));
 }
 
-// Transposition happens in the browser (`src/lib/tv/pitch-shift.ts`), so there is deliberately no
-// pre-rendered pitch-shifted artifact and no ref helper that would resolve one.
+/** One key a `shift` job made: the song's stems again, `key` semitones away (#4514). */
+export interface MadeKey {
+	key: number;
+	instrumental: string;
+	guideMix?: string;
+}
+
+/** The keys made for a song, and the instrumental they were made `from`: once the stems change, they are stale. */
+export interface MadeKeys {
+	from: string;
+	made: MadeKey[];
+}
+
 /** `stems-remake` and `align-remake` are the host's Make it again (proposal 33 PR 3) for the sound and the
- *  lyrics: on a song that stays ready throughout, under new names, swapped in by their completion. */
-export type JobType = 'fetch' | 'stems' | 'align' | 'stems-upgrade' | 'stems-remake' | 'align-remake';
+ *  lyrics: on a song that stays ready throughout, under new names, swapped in by their completion. `shift` makes
+ *  the keys singers set on On deck ahead of their turn (#4514), so the TV can play a key without shifting live. */
+export type JobType = 'fetch' | 'stems' | 'align' | 'stems-upgrade' | 'stems-remake' | 'align-remake' | 'shift';
 export type JobStatus = 'queued' | 'assigned' | 'running' | 'ready' | 'failed' | 'canceled';
 
 /** The event, never the destination status, because a status pair is event-lossy. See

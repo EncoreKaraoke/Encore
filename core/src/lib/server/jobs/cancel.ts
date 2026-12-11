@@ -19,7 +19,9 @@ const CANCELLABLE_JOB_TYPES: Record<JobType, { onRemove: boolean }> = {
 	align: { onRemove: true },
 	'stems-upgrade': { onRemove: true },
 	'stems-remake': { onRemove: false },
-	'align-remake': { onRemove: false }
+	'align-remake': { onRemove: false },
+	// A key made for the turns waiting on the song (#4514): with none left, nobody will sing it.
+	shift: { onRemove: true }
 };
 const PIPELINE_JOB_TYPES = Object.keys(CANCELLABLE_JOB_TYPES) as readonly JobType[];
 

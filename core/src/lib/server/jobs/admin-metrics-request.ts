@@ -13,7 +13,8 @@ const KINDS: readonly JobAttempt['jobType'][] = [
 	'align',
 	'stems-upgrade',
 	'stems-remake',
-	'align-remake'
+	'align-remake',
+	'shift'
 ];
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 

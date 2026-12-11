@@ -9,7 +9,8 @@ export const JOB_KINDS: readonly JobKind[] = [
 	'align',
 	'stems-upgrade',
 	'stems-remake',
-	'align-remake'
+	'align-remake',
+	'shift'
 ];
 
 export interface MetricsQuery {

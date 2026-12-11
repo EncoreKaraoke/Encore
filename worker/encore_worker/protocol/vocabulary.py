@@ -22,6 +22,8 @@ class Action(StrEnum):
     STEMS_REMAKE = "stems-remake"
     ALIGN = "align"
     ALIGN_REMAKE = "align-remake"
+    #: The song's stems made again in the keys singers set on On deck (#4514).
+    SHIFT = "shift"
 
     @property
     def is_separation(self) -> bool:
@@ -86,6 +88,8 @@ class Capability(StrEnum):
     STEMS_ROFORMER = "stems:roformer"
     STEMS_AUDIOSEP = "stems:audiosep"
     ALIGN = "align"
+    #: Offline key shifts, on an ffmpeg with the rubberband filter.
+    SHIFT = "shift"
 
     @property
     def family(self) -> str:

@@ -27,6 +27,7 @@ from encore_worker.adapters.encode import (
     encode_stem_argv,
     ffmpeg_argv,
 )
+from encore_worker.host.hardware import _ffmpeg_shifts
 
 HAVE_FFMPEG = shutil.which("ffmpeg") is not None
 
@@ -245,6 +246,21 @@ def test_a_real_guide_mix_has_FOUR_channels(tmp_path: Path) -> None:
     out = str(tmp_path / "guide.flac")
     FfmpegEncoder().guide_mix(tone(tmp_path / "i.wav", 220), tone(tmp_path / "v.wav", 880), out)
     assert channels_of(out) == 4, "the guide mix must carry both stems as four channels"
+
+
+@pytest.mark.skipif(not (HAVE_FFMPEG and _ffmpeg_shifts("ffmpeg")), reason="no ffmpeg with rubberband")
+def test_a_real_key_shift_keeps_the_guide_mix_four_channels_and_its_length(tmp_path: Path) -> None:
+    """A made key must line up with the lyrics like the stems it came from (#4514)."""
+    guide = str(tmp_path / "guide.flac")
+    FfmpegEncoder().guide_mix(tone(tmp_path / "i.wav", 220), tone(tmp_path / "v.wav", 880), guide)
+    out = FfmpegEncoder().shifted(guide, str(tmp_path / "up2.flac"), 2)
+    assert channels_of(out) == 4
+
+    def samples(path: str) -> str:
+        argv = ["ffprobe", "-v", "error", "-show_entries", "stream=duration_ts", "-of", "csv=p=0", path]
+        return subprocess.run(argv, capture_output=True, text=True, check=True).stdout.strip()
+
+    assert samples(out) == samples(guide)
 
 
 @pytestmark_ffmpeg

@@ -1,0 +1,225 @@
+// Keys made ahead (#4514): a key set on On deck is made on a worker, so the TV can play it without shifting live.
+import { test, expect } from 'bun:test';
+import { migratedDb } from '$lib/server/db/test-db';
+import { WorkerHub } from '$lib/server/jobs/worker-hub';
+import { WorkerRegistry } from '$lib/server/jobs/registry';
+import { JobRepository } from '$lib/server/jobs/repository';
+import { assignParams, requiredCapability } from '$lib/server/jobs/dispatch';
+import { keysWanted } from '$lib/server/jobs/shift';
+import { applyMadeKeys, liveMadeKeys, parseMadeKeys } from '$lib/server/media/made-keys';
+import { staleStemsOnDisk } from '$lib/server/media/retention';
+import { stemOutputTag } from '$lib/server/media/paths';
+import { queueSidecarTask } from '$lib/server/media/sidecar';
+import type { Media, ServerEvent, WorkerCommand } from '$lib/contract';
+
+const T0 = 1_700_000_000_000;
+const INST = 'derived/stems/m1-instrumental.flac';
+const MIX = 'derived/stems/m1-guidemix.flac';
+
+const ready = (over: Partial<Media> = {}): Media => ({
+	id: 'm1',
+	source: 'youtube',
+	sourceRef: 'vid-m1',
+	title: 'm1',
+	durationSec: 200,
+	stemStatus: 'ready',
+	lyricsStatus: 'ready',
+	instrumentalRef: INST,
+	vocalsRef: 'derived/stems/m1-vocals.flac',
+	guideMixRef: MIX,
+	...over
+});
+
+type Entry = { id: string; status: string; mediaId: string; keyShift?: number };
+
+function harness(queue: Entry[], capabilities = ['stems', 'shift']) {
+	const jobs = new JobRepository(migratedDb());
+	const mediaById = new Map<string, Media>([['m1', ready()]]);
+	const sent: WorkerCommand[] = [];
+	const broadcasts: ServerEvent[] = [];
+	const deleted: string[][] = [];
+	const hub = new WorkerHub({
+		jobs,
+		registry: new WorkerRegistry(),
+		mediaById,
+		toWorker: (_w, cmd) => sent.push(cmd),
+		broadcast: (e) => broadcasts.push(e),
+		persistMedia: () => {},
+		deleteRefs: (refs) => void deleted.push(refs),
+		now: () => T0,
+		queueEntries: () => queue,
+		currentEntryId: () => null
+	});
+	hub.handle({ type: 'worker:hello', workerId: 'w1', capabilities, concurrency: 1, version: '1' });
+	return { hub, jobs, mediaById, sent, broadcasts, deleted };
+}
+
+const assigns = (sent: WorkerCommand[]) =>
+	sent.filter((c) => c.type === 'job:assign') as Extract<WorkerCommand, { type: 'job:assign' }>[];
+
+const made = (tag: string, key: number) => {
+	const k = `${tag}k${key > 0 ? 'p' : 'm'}${Math.abs(key)}`;
+	return {
+		key,
+		instrumental: `derived/stems/m1-${k}-instrumental.flac`,
+		guideMix: `derived/stems/m1-${k}-guidemix.flac`
+	};
+};
+
+function complete(h: ReturnType<typeof harness>, jobId: string, keys: unknown) {
+	h.hub.handle({ type: 'job:accept', workerId: 'w1', jobId });
+	h.hub.handle({ type: 'job:complete', workerId: 'w1', jobId, mediaUri: INST, artifacts: { keys } as never });
+}
+
+test('a waiting turn set off its key gets a shift job, sent the keys and the stems, and nobody is told', () => {
+	const h = harness([
+		{ id: 'e1', status: 'queued', mediaId: 'm1', keyShift: 2 },
+		{ id: 'e2', status: 'queued', mediaId: 'm1', keyShift: -3 },
+		{ id: 'e3', status: 'queued', mediaId: 'm1', keyShift: 2 }
+	]);
+	h.hub.makeKeys();
+	h.hub.dispatch();
+	const [a] = assigns(h.sent);
+	expect(a?.jobType).toBe('shift');
+	expect(a?.params).toEqual({
+		instrumentalRef: INST,
+		guideMixRef: MIX,
+		keys: [-3, 2],
+		outputTag: stemOutputTag(a!.jobId)
+	});
+	h.hub.handle({ type: 'job:accept', workerId: 'w1', jobId: a!.jobId });
+	expect(h.broadcasts.filter((e) => e.type === 'media:status')).toEqual([]);
+});
+
+test('no shift job while no worker can make one, or the song is not ready, or every key is its own', () => {
+	const turn = [{ id: 'e1', status: 'queued', mediaId: 'm1', keyShift: 2 }];
+	const none = harness(turn, ['stems']);
+	none.hub.makeKeys();
+	expect(none.jobs.findLive('m1', 'shift')).toBeNull();
+
+	const making = harness(turn);
+	making.mediaById.get('m1')!.stemStatus = 'queued';
+	making.hub.makeKeys();
+	expect(making.jobs.findLive('m1', 'shift')).toBeNull();
+
+	const flat = harness([{ id: 'e1', status: 'queued', mediaId: 'm1', keyShift: 0 }]);
+	flat.hub.makeKeys();
+	expect(flat.jobs.findLive('m1', 'shift')).toBeNull();
+});
+
+test('a completion names the keys the TV may play, and a key reset to 0 while queued cancels the job', () => {
+	const queue: Entry[] = [{ id: 'e1', status: 'queued', mediaId: 'm1', keyShift: 2 }];
+	const h = harness(queue);
+	h.hub.makeKeys();
+	h.hub.dispatch();
+	const id = assigns(h.sent)[0]!.jobId;
+	complete(h, id, { from: INST, made: [made(stemOutputTag(id), 2)] });
+	expect(liveMadeKeys(h.mediaById.get('m1'))).toEqual([made(stemOutputTag(id), 2)]);
+	expect(h.jobs.byId(id)?.status).toBe('ready');
+	// Made: nothing more is asked for.
+	h.hub.makeKeys();
+	expect(h.jobs.findLive('m1', 'shift')?.id).toBe(id);
+
+	queue[0]!.keyShift = 4;
+	h.hub.makeKeys();
+	const again = h.jobs.findLive('m1', 'shift')!;
+	expect(again.status).toBe('queued');
+	queue[0]!.keyShift = 0;
+	h.hub.dispatch();
+	expect(h.jobs.byId(again.id)?.status).toBe('canceled');
+});
+
+test('a key is asked for once per stems: one a worker failed is shifted live, not asked for every tick', () => {
+	const h = harness([{ id: 'e1', status: 'queued', mediaId: 'm1', keyShift: 2 }]);
+	h.hub.makeKeys();
+	h.hub.dispatch();
+	const id = assigns(h.sent)[0]!.jobId;
+	h.hub.handle({ type: 'job:accept', workerId: 'w1', jobId: id });
+	h.hub.handle({ type: 'job:failed', workerId: 'w1', jobId: id, error: 'no rubberband', retryable: false });
+	expect(h.jobs.byId(id)?.status).toBe('failed');
+	h.hub.makeKeys();
+	expect(h.jobs.findLive('m1', 'shift')).toBeNull();
+	expect(h.broadcasts.filter((e) => e.type === 'media:status')).toEqual([]);
+});
+
+test('keys made from stems since replaced are dropped, and their files retired', async () => {
+	const queue: Entry[] = [{ id: 'e1', status: 'queued', mediaId: 'm1', keyShift: 2 }];
+	const h = harness(queue);
+	h.hub.makeKeys();
+	h.hub.dispatch();
+	const id = assigns(h.sent)[0]!.jobId;
+	const tag = stemOutputTag(id);
+	complete(h, id, { from: 'derived/stems/m1-old-instrumental.flac', made: [made(tag, 2)] });
+	expect(h.mediaById.get('m1')!.madeKeys).toBeUndefined();
+	// Deleted once the song is out of its turn, as any retired stem is.
+	expect(h.deleted).toEqual([]);
+	queue[0]!.status = 'played';
+	h.hub.settle();
+	await queueSidecarTask('m1', async () => {});
+	expect(h.deleted.flat().sort()).toEqual([made(tag, 2).guideMix, made(tag, 2).instrumental].sort());
+});
+
+test('a stored or reported key is read, never trusted: another song’s file or a key its name does not say is dropped', () => {
+	const tag = 'j1';
+	const got = parseMadeKeys('m1', {
+		from: INST,
+		made: [
+			made(tag, 2),
+			{ key: 3, instrumental: 'derived/stems/m2-j1kp3-instrumental.flac' },
+			{ key: 4, instrumental: 'derived/stems/m1-j1kp5-instrumental.flac' },
+			{ key: 9, instrumental: 'derived/stems/m1-j1kp9-instrumental.flac' },
+			{ key: -1, instrumental: 'derived/stems/m1-j1km1-instrumental.flac', guideMix: '../etc/passwd' }
+		]
+	});
+	expect(got).toEqual({
+		from: INST,
+		made: [{ key: -1, instrumental: 'derived/stems/m1-j1km1-instrumental.flac' }, made(tag, 2)]
+	});
+	expect(parseMadeKeys('m1', { from: INST, made: [] })).toBeUndefined();
+	expect(parseMadeKeys('m1', 'garbage')).toBeUndefined();
+});
+
+test('a key made again displaces only its own old files, and keys from other stems are not merged', () => {
+	const m = ready({ madeKeys: { from: INST, made: [made('a', 2), made('a', -1)] } });
+	const { applied, displaced } = applyMadeKeys(m, { from: INST, made: [made('b', 2)] });
+	expect(applied).toBe(true);
+	expect(m.madeKeys!.made).toEqual([made('a', -1), made('b', 2)]);
+	expect(displaced.sort()).toEqual([made('a', 2).guideMix, made('a', 2).instrumental].sort());
+	expect(applyMadeKeys(m, { from: 'derived/stems/m1-x-instrumental.flac', made: [made('c', 3)] }).applied).toBe(false);
+});
+
+test('the keys wanted are the waiting turns’ own, clamped, without the ones made, and none before the stems', () => {
+	const m = ready({ madeKeys: { from: INST, made: [made('a', 2)] } });
+	const turns = [
+		{ mediaId: 'm1', status: 'queued', keyShift: 2 },
+		{ mediaId: 'm1', status: 'queued', keyShift: 12 },
+		{ mediaId: 'm1', status: 'played', keyShift: -4 },
+		{ mediaId: 'm2', status: 'queued', keyShift: 1 }
+	];
+	expect(keysWanted(m, turns)).toEqual([7]);
+	expect(keysWanted(ready({ stemStatus: 'queued' }), turns)).toEqual([]);
+	// Made from stems since replaced: wanted again.
+	expect(keysWanted(ready({ madeKeys: { from: 'old', made: [made('a', 2)] } }), turns)).toEqual([2, 7]);
+});
+
+test('a shift needs the `shift` capability, and a fresh assignment carries no keys it was not given', () => {
+	expect(requiredCapability('shift')).toBe('shift');
+	expect(assignParams('shift', ready(), undefined, 'J1', [1])).toEqual({
+		instrumentalRef: INST,
+		guideMixRef: MIX,
+		keys: [1],
+		outputTag: 'j1'
+	});
+});
+
+test('at boot, a made key the song plays is kept and one a live shift job writes is not stale', async () => {
+	const m = ready({ madeKeys: { from: INST, made: [made('a', 2)] } });
+	const names = [
+		'm1-akp2-instrumental.flac',
+		'm1-akp2-guidemix.flac',
+		'm1-jobkm3-instrumental.flac',
+		'm1-zkp1-guidemix.flac'
+	];
+	const stale = await staleStemsOnDisk([m], () => ['job'], { list: async () => names });
+	expect(stale.get('m1')).toEqual(['derived/stems/m1-zkp1-guidemix.flac']);
+});

@@ -178,6 +178,7 @@ CREATE TABLE `media` (
 	`instrumental_ref` text,
 	`vocals_ref` text,
 	`guide_mix_ref` text,
+	`made_keys` text,
 	`song_profile` text,
 	`lyrics_ref` text,
 	`lyrics_candidates` text,

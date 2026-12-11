@@ -1,6 +1,6 @@
 // The wire contract between core, phones, TV and workers. See docs/ARCHITECTURE.md §3, §7.
 
-import type { Media, QueueEntry, Singer, PlaybackState, JobType, SelectionRecord } from './types';
+import type { Media, QueueEntry, Singer, PlaybackState, JobType, MadeKeys, SelectionRecord } from './types';
 import type { LyricsCandidate } from '../lyrics/lyrics';
 import type { SongProfile } from '../process/song-profile';
 import type { EffectiveSettings, TvBackgroundStyle } from './settings';
@@ -535,6 +535,10 @@ export interface JobParams {
 	/** A first `stems` job also keeps the song's muted music video, alongside separation (proposal 31).
 	 *  Nothing in core sends it yet; a worker set by hand (`ENCORE_SAVE_MUSIC_VIDEOS`) keeps one without it. */
 	video?: boolean;
+	/** A `shift` job's (#4514): the song's published stems, and the keys queued singers want made from them. */
+	instrumentalRef?: string;
+	guideMixRef?: string;
+	keys?: number[];
 }
 
 /** One thing a worker knows is broken or off (`worker/encore_worker/steps/readiness.py`), for Ready for tonight. */
@@ -702,4 +706,6 @@ export interface JobArtifacts {
 	original?: { bytes: number };
 	/** A first separation's muted music video (`videoKey`, its brightness at `videoLumaKey`). Nothing reads it yet. */
 	video?: { uri: string; bytes: number };
+	/** A `shift` job's keys, and the instrumental they were made `from` (#4514). Read through `parseMadeKeys`. */
+	keys?: MadeKeys;
 }

@@ -4,6 +4,7 @@ import type { DB } from '../db/index';
 import { media, mediaTags } from '../db/schema';
 import type { Media, LyricsCandidate } from '../../contract';
 import { readyToSing, normalizeSongProfile, parseLyricsCandidates } from '../../contract';
+import { parseMadeKeys } from './made-keys';
 
 type MediaRow = typeof media.$inferInsert;
 
@@ -28,6 +29,7 @@ const toRow = (m: Media): MediaRow => ({
 	vocalsRef: m.vocalsRef ?? null,
 	// Index copy; null falls back to the legacy two-element playback path.
 	guideMixRef: m.guideMixRef ?? null,
+	madeKeys: m.madeKeys ? JSON.stringify(m.madeKeys) : null,
 	// Null means "stems never ran", distinct from an all-nulls "ran, found nothing". The gate needs both.
 	songProfile: m.songProfile ? JSON.stringify(m.songProfile) : null,
 	lyricsRef: m.lyricsRef ?? null,
@@ -101,6 +103,8 @@ const fromRow = (r: typeof media.$inferSelect): Media => ({
 	vocalsRef: r.vocalsRef ?? undefined,
 	// A NULL column means no mix — leave it UNDEFINED, which guidePath() reads as the two-element path.
 	guideMixRef: r.guideMixRef ?? undefined,
+	// Read like a completion's, so a bad blob drops its entries rather than naming another song's files.
+	madeKeys: r.madeKeys ? parseMadeKeys(r.id, safeParse(r.madeKeys)) : undefined,
 	// NULL → UNDEFINED, which the gate reads as still-processing. A present string is untrusted and re-normalized here, degrading a bad half rather than throwing.
 	songProfile: r.songProfile ? normalizeSongProfile(safeParse(r.songProfile)) : undefined,
 	lyricsRef: r.lyricsRef ?? undefined,

@@ -21,6 +21,11 @@ _MAX_VOLUME = re.compile(
     r"^\[Parsed_volumedetect[^\]]*\]\s*max_volume:\s*(-?\d+(?:\.\d+)?)\s*dB", re.MULTILINE
 )
 
+#: Its RMS level, which a key shift is levelled back to (`encode.FfmpegEncoder.shifted`, #4514).
+_MEAN_VOLUME = re.compile(
+    r"^\[Parsed_volumedetect[^\]]*\]\s*mean_volume:\s*(-?\d+(?:\.\d+)?)\s*dB", re.MULTILINE
+)
+
 #: `signalstats` + `metadata=print`: one frame's mean luma, 0-255 for 8-bit video.
 _YAVG = re.compile(r"lavfi\.signalstats\.YAVG=(\d+(?:\.\d+)?)")
 
@@ -119,6 +124,12 @@ def parse_max_volume(output: str) -> float | None:
     return float(found.group(1))
 
 
+def parse_mean_volume(output: str) -> float | None:
+    """RMS dBFS from volumedetect, or None, for the same reason as `parse_max_volume`."""
+    found = _MEAN_VOLUME.search(output)
+    return None if found is None else float(found.group(1))
+
+
 class FfmpegProbe:
     """`AudioProbe` over ffmpeg. Never raises for an unmeasurable file — 0.0 means unknown."""
 
@@ -143,3 +154,10 @@ class FfmpegProbe:
             return parse_max_volume(run(volume_argv(audio_path, self._bin), timeout_sec=600.0, check=False))
         except ToolFailed as failed:
             return parse_max_volume(failed.output)
+
+    def mean_dbfs(self, audio_path: str) -> float | None:
+        """RMS level over the whole file, or None when it could not be measured, as `peak_dbfs`."""
+        try:
+            return parse_mean_volume(run(volume_argv(audio_path, self._bin), timeout_sec=600.0, check=False))
+        except ToolFailed as failed:
+            return parse_mean_volume(failed.output)
