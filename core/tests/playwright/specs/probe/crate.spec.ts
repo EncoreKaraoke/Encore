@@ -7,6 +7,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { holdStage } from '../../world/playback';
 
 const SONGS = ['caroline', 'prayer', 'bohemian'];
 
@@ -153,7 +154,11 @@ test.describe('previewed', () => {
 		world
 	}) => {
 		test.setTimeout(180_000);
-		const { worker, page } = await crate(world, 'Ed');
+		const { worker, alex, page } = await crate(world, 'Ed');
+		// Alex's song held on stage: with the stage empty, Ed's kept Add goes on at once when it lands, and his phone
+		// leaves this page for his turn before Edit crate is back (main's Probes on 916b8ef).
+		await queueReady(alex, 'bohemian');
+		await holdStage(alex);
 		await page.emulateMedia({ reducedMotion: 'reduce' });
 		await page.waitForTimeout(100);
 		const running = await page.evaluate(
