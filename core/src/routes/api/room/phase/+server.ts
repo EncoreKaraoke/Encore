@@ -3,7 +3,7 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
-import { apiError, joinedSingerId } from '$lib/server/host-gate';
+import { apiError } from '$lib/server/host-gate';
 import { readJsonBody } from '$lib/server/http/json-body';
 import { roomGate, roomGateRefusal } from '$lib/server/rooms/room-gate';
 import { phaseState } from '$lib/server/realtime/phases';
@@ -11,9 +11,9 @@ import type { Phase } from '$lib/contract/state';
 
 const PHASES: Phase[] = ['warmup', 'peak', 'late'];
 
-export const PUT: RequestHandler = async ({ cookies, request }) => {
+export const PUT: RequestHandler = async ({ locals, request }) => {
 	const app = getApp();
-	const singerId = joinedSingerId(cookies);
+	const singerId = locals.caller.singer?.id;
 	const gate = roomGate(app, singerId, 'phases');
 	if (!gate.ok) return roomGateRefusal(gate);
 	const body = await readJsonBody(request);

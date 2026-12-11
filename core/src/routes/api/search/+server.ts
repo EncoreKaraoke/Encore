@@ -5,7 +5,7 @@
 import type { RequestEvent, RequestHandler } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
-import { apiError, isHost, joinedSingerId } from '$lib/server/host-gate';
+import { apiError } from '$lib/server/host-gate';
 import { localFixtureCaller } from '$lib/server/loopback';
 import { Q_MAX } from '$lib/server/songs/catalog';
 import { searchOnline } from '$lib/server/media/online-search';
@@ -18,7 +18,7 @@ import { fail, takeSearch } from '$lib/server/songs/http';
 // #3811: it asks every online source and writes their hits to the catalog, so a caller with no session is refused
 // before either: a joined singer, an admin, or a fixture build's own machine. The query is capped as D-36's is.
 const allowed = (event: RequestEvent) =>
-	joinedSingerId(event.cookies) !== undefined || isHost(event.cookies) || localFixtureCaller(event);
+	!!event.locals.caller.singer || event.locals.caller.isAdmin || localFixtureCaller(event);
 
 export const GET: RequestHandler = async (event) => {
 	if (!allowed(event)) return apiError(401, 'not_joined');
@@ -38,7 +38,7 @@ export const GET: RequestHandler = async (event) => {
 	}
 
 	// #4534: D-36's bucket, per singer, an admin's shared. A fixture build's own machine is the specs' polls, not a guest.
-	const me = joinedSingerId(event.cookies);
+	const me = event.locals.caller.singer?.id;
 	if (!localFixtureCaller(event) && !takeSearch(app, me ?? 'admin', 'online'))
 		return fail(429, 'rate_limited', { 'Retry-After': '1' });
 	const { media: materialized } = await searchOnline(app, q, url.searchParams.get('source'));

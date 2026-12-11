@@ -7,6 +7,7 @@ import { RoomRepository } from '$lib/server/rooms/repository';
 import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
 import { GET } from '$routes/api/audit/[mediaId]/+server';
 import type { Media } from '$lib/contract';
+import { routeEvent } from '../../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const T0 = 1_700_000_000_000;
@@ -45,7 +46,7 @@ function installApp() {
 const jar = (values: Record<string, string>) => ({ get: (n: string) => values[n] });
 const status = async (cookies: ReturnType<typeof jar>, mediaId: string) => {
 	try {
-		return (await GET({ params: { mediaId }, cookies } as never)).status;
+		return (await GET(routeEvent({ params: { mediaId }, cookies }) as never)).status;
 	} catch (e) {
 		// SvelteKit's error() throws an HttpError.
 		return (e as { status: number }).status;

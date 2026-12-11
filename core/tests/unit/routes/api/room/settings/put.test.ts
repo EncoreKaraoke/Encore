@@ -1,12 +1,15 @@
 // D-43 (ENC-API-143): GET and PUT /api/room/settings over D-43's RoomSettings, behind canRoom('settings') and, for
 // the phase times, canRoom('phases'). Driven through the real handlers against a real SettingsRepository.
 import { test, expect, afterEach } from 'bun:test';
-import { GET, PUT } from '$routes/api/room/settings/+server';
+import { GET as getRoute, PUT } from '$routes/api/room/settings/+server';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { migratedDb } from '$lib/server/db/test-db';
 import type { ServerEvent } from '$lib/contract';
 import type { RoomSettings } from '$lib/contract/settings';
 import type { HostState, RoomControl } from '$lib/contract/roles';
+import { hooked, routeEvent } from '../../../../server/http/route-event';
+
+const GET = hooked(getRoute);
 
 const APP_KEY = Symbol.for('encore.app');
 const ROOM = 'active-room';
@@ -43,7 +46,7 @@ function put(body: unknown) {
 		headers: { 'content-type': 'application/json' },
 		body: JSON.stringify(body)
 	});
-	return PUT({ request, cookies, url } as never);
+	return PUT(routeEvent({ request, cookies, url }) as never);
 }
 const data = async (res: Response) => ((await res.json()) as { data: RoomSettings }).data;
 const fieldOf = async (res: Response) => ((await res.json()) as { detail?: { field?: string } }).detail?.field;

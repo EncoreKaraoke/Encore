@@ -10,6 +10,7 @@ import { migratedDb } from '$lib/server/db/test-db';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { SESSION_COOKIE } from '$lib/server/singers/repository';
 import { surpriseStubId, type Media, type QueueEntry } from '$lib/contract';
+import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 afterEach(() => {
@@ -73,11 +74,13 @@ function seed(secret: Media) {
 
 async function get(handler: typeof library, path: string, who: string | undefined) {
 	const url = new URL('http://x' + path);
-	const res = await handler({
-		url,
-		request: new Request(url),
-		cookies: { get: (name: string) => (name === SESSION_COOKIE ? who : undefined) }
-	} as never);
+	const res = await handler(
+		routeEvent({
+			url,
+			request: new Request(url),
+			cookies: { get: (name: string) => (name === SESSION_COOKIE ? who : undefined) }
+		}) as never
+	);
 	return (await res.json()) as Record<string, unknown>;
 }
 
@@ -129,11 +132,13 @@ test('#4534 /api/search with words takes D-36’s bucket: past 20 in 10 s a sing
 	seed(song('m-secret', 'Bohemian Rhapsody', 'ready'));
 	const url = new URL('http://x/api/search?q=open');
 	const ask = (who: string) =>
-		search({
-			url,
-			request: new Request(url),
-			cookies: { get: (name: string) => (name === SESSION_COOKIE ? who : undefined) }
-		} as never) as Promise<Response>;
+		search(
+			routeEvent({
+				url,
+				request: new Request(url),
+				cookies: { get: (name: string) => (name === SESSION_COOKIE ? who : undefined) }
+			}) as never
+		) as Promise<Response>;
 	for (let i = 0; i < 20; i++) expect((await ask('maya')).status).toBe(200);
 	const refused = await ask('maya');
 	expect([refused.status, refused.headers.get('retry-after')]).toEqual([429, '1']);

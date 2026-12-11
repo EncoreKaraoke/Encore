@@ -11,6 +11,7 @@ import { PlayLog } from '$lib/server/media/play-log';
 import { NightLog } from '$lib/server/nights/repository';
 import { POST as showNight } from '$routes/api/room/night/show/+server';
 import { signColourOf, type ApiOk, type RecapTotals, type ServerEvent } from '$lib/contract';
+import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const ORIGIN = 'http://192.168.1.20:3000';
@@ -57,7 +58,7 @@ function jar(token?: string) {
 function event(cookies: ReturnType<typeof jar>) {
 	const url = new URL('/api/room/night/show', ORIGIN);
 	const request = new Request(url, { method: 'POST', headers: { host: '192.168.1.20:3000' } });
-	return { request, url, route: { id: null }, getClientAddress: () => '192.168.1.50', cookies } as never;
+	return routeEvent({ request, url, route: { id: null }, getClientAddress: () => '192.168.1.50', cookies }) as never;
 }
 type App = ReturnType<typeof installApp>['app'];
 function joined(app: App, name = 'Theo') {

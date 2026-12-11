@@ -22,6 +22,7 @@ import {
 	type RoomHistory,
 	type ShelfPage
 } from '$lib/contract';
+import { routeEvent } from '../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const ORIGIN = 'http://192.168.1.20:3000';
@@ -85,7 +86,7 @@ const guest = (app: App, personId: string | null = null) =>
 function event(cookies: ReturnType<typeof jar>, path: string, params: Record<string, string> = {}) {
 	const url = new URL(path, ORIGIN);
 	const request = new Request(url, { headers: { host: '192.168.1.20:3000' } });
-	return { request, url, cookies, params, route: { id: path } } as never;
+	return routeEvent({ request, url, cookies, params, route: { id: path } }) as never;
 }
 
 let seq = 0;

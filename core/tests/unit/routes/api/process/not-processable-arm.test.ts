@@ -18,6 +18,7 @@ import { migratedDb } from '$lib/server/db/test-db';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { LocalMediaStore } from '$lib/server/media/store';
 import type { Media } from '$lib/contract';
+import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const SPOTIFY_TRACK_ID = '4uLU6hMCjMI75M1A2tKUQC';
@@ -58,14 +59,16 @@ afterEach(() => {
 });
 
 function call(mediaId: string) {
-	return POST({
-		request: new Request('http://x/api/process', {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ mediaId })
-		}),
-		cookies: { get: () => 'tok' }
-	} as never);
+	return POST(
+		routeEvent({
+			request: new Request('http://x/api/process', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ mediaId })
+			}),
+			cookies: { get: () => 'tok' }
+		}) as never
+	);
 }
 
 test('the route names the reason for a Spotify media (was the generic catch-all 409)', async () => {

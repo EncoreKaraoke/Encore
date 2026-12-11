@@ -1051,8 +1051,10 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
   and rows as `joinedSinger`, `keptCaller` and `isHost`, so an asset request reads nothing. The hook's admin prefix
   rule and every handler's `requireAdmin({ cookies, locals })` read `caller.isAdmin`, and so does the `withCaller` family: `hostWrite` and `asJoined` take `caller.singer`, the playlists'
   and nights' wrappers take `historyOwnerOf(caller)` (the singer, and the person only when this phone's device names
-  them), and songs and Tonight take `roomCallerOf(caller)`, that owner only while they are tonight's singer. Other
-  routes still look the caller up themselves until #5427's later slices move them.
+  them), and songs and Tonight take `roomCallerOf(caller)`, that owner only while they are tonight's singer. The
+  room's phase, night, screens, settings, start and history routes, `me` and `me/export`, search, library, process,
+  audit and the lyrics routes read `caller` too. Other routes still look the caller up themselves until #5427's later
+  slices move them.
 
 - **One singer cookie: `encore_singer`.** It is written by exactly one writer, `setSessionCookie`
   (`src/lib/server/singers/session-cookie.ts`), which a join and Keep me call, and cleared by `cookies.delete`

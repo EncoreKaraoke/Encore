@@ -3,7 +3,7 @@
 // lyrics changed again since. Admin only (D-03). See docs/SERVER.md#lyrics-fixes.
 import type { RequestHandler } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
-import { adminVia, joinedSingerId, requireAdmin } from '$lib/server/host-gate';
+import { requireAdmin } from '$lib/server/host-gate';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
 import { clampLyricsOffsetMs } from '$lib/contract';
@@ -37,14 +37,14 @@ export const POST: RequestHandler = async ({ request, cookies, params, locals })
 	let dropped: Promise<unknown> | undefined;
 	if (inverse.words) {
 		const previous = await newestKept(mediaId);
-		const r = requestLyricsUndo(mediaId, inverse.rev, previous, app, joinedSingerId(cookies));
+		const r = requestLyricsUndo(mediaId, inverse.rev, previous, app, locals.caller.singer?.id);
 		if (typeof r === 'string') return apiFail(409, 'stale', false, undefined, { reason: r });
 		words = r;
 		// Same tick as the change, so no other change's history write can land between them.
 		dropped = dropRestored(mediaId, previous!);
 	}
 	if (inverse.offsetMs !== undefined) m.lyricsOffsetMs = clampLyricsOffsetMs(inverse.offsetMs);
-	await settleLyrics(app, m, words, `admin:${adminVia(cookies)}`);
+	await settleLyrics(app, m, words, `admin:${locals.caller.adminVia}`);
 	await dropped;
 	return apiOk({});
 };

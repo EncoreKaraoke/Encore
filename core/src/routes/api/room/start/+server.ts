@@ -3,13 +3,13 @@
 // Start inside End the night's window is 410 room_ended. See docs/SERVER.md#party-lifecycle.
 import type { RequestHandler } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
-import { apiError, joinedSingerId } from '$lib/server/host-gate';
+import { apiError } from '$lib/server/host-gate';
 import { apiOk } from '$lib/server/http/api';
 import { readOptionalJson } from '$lib/server/http/json-body';
 import { startParty } from '$lib/server/nights/night-end';
 
-export const POST: RequestHandler = async ({ cookies, request }) => {
-	if (!joinedSingerId(cookies)) return apiError(401, 'not_joined');
+export const POST: RequestHandler = async ({ locals, request }) => {
+	if (!locals.caller.singer) return apiError(401, 'not_joined');
 	const body = await readOptionalJson(request);
 	if (!body || Object.keys(body).length) return apiError(400, 'bad_request');
 	const started = startParty(getApp());

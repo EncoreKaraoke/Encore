@@ -5,6 +5,7 @@ import { PUT } from '$routes/api/room/settings/+server';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { migratedDb } from '$lib/server/db/test-db';
 import type { ApiError } from '$lib/contract';
+import { routeEvent } from '../../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const ROOM = 'active-room';
@@ -31,7 +32,7 @@ afterEach(() => {
 function put(raw: string) {
 	const url = new URL('http://x/api/room/settings');
 	const request = new Request(url, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: raw });
-	return PUT({ request, cookies: { get: () => 'token' }, url } as never);
+	return PUT(routeEvent({ request, cookies: { get: () => 'token' }, url }) as never);
 }
 
 async function field(res: Response) {

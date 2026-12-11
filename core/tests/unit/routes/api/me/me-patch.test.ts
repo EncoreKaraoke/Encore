@@ -11,6 +11,7 @@ import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { migratedDb } from '$lib/server/db/test-db';
 import { HostKey } from '$lib/server/host-key';
 import { NAME_MAX, type ApiError, type ApiOk, type MeView, type ServerEvent } from '$lib/contract';
+import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const NOW = 1_700_000_000_000;
@@ -58,7 +59,7 @@ function patchMe(token: string | undefined, body: unknown) {
 		headers: { 'content-type': 'application/json', host: 'x' },
 		body: typeof body === 'string' ? body : JSON.stringify(body)
 	});
-	return PATCH({ request, cookies: { get: () => token, set: () => {}, delete: () => {} }, url } as never);
+	return PATCH(routeEvent({ request, cookies: { get: () => token, set: () => {}, delete: () => {} }, url }) as never);
 }
 async function answer(res: Response) {
 	return { status: res.status, body: (await res.json()) as ApiOk<MeView> | ApiError };

@@ -8,6 +8,7 @@ import { createPhases, PROMPT_MS, type PhaseStep } from '$lib/server/realtime/ph
 import { PUT as putPhase } from '$routes/api/room/phase/+server';
 import { POST as answer } from '$routes/api/room/phase/pending/[answer]/+server';
 import type { PersonRef } from '$lib/contract/roles';
+import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const T0 = 1_700_000_000_000;
@@ -50,20 +51,24 @@ function joined(app: App, name: string) {
 	return { id: s.id, cookies: jar({ [SESSION_COOKIE]: s.sessionToken }) };
 }
 const put = (cookies: unknown, body: unknown) =>
-	putPhase({
-		cookies,
-		request: new Request('http://192.168.1.20:3000/api/room/phase', {
-			method: 'PUT',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify(body)
-		})
-	} as never);
+	putPhase(
+		routeEvent({
+			cookies,
+			request: new Request('http://192.168.1.20:3000/api/room/phase', {
+				method: 'PUT',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify(body)
+			})
+		}) as never
+	);
 const post = (cookies: unknown, a: string) =>
-	answer({
-		cookies,
-		params: { answer: a },
-		request: new Request(`http://192.168.1.20:3000/api/room/phase/pending/${a}`, { method: 'POST' })
-	} as never);
+	answer(
+		routeEvent({
+			cookies,
+			params: { answer: a },
+			request: new Request(`http://192.168.1.20:3000/api/room/phase/pending/${a}`, { method: 'POST' })
+		}) as never
+	);
 
 test('PUT a phase switches it now, turns auto off, persists, and says who did it', async () => {
 	const { app, steps } = installApp();

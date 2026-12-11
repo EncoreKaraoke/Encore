@@ -3,14 +3,14 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { inLine } from '$lib/contract';
 import { getApp } from '$lib/server/app';
-import { apiError, joinedSingerId } from '$lib/server/host-gate';
+import { apiError } from '$lib/server/host-gate';
 import { apiOk } from '$lib/server/http/api';
 import { recapNow } from '$lib/server/nights/recap';
 import { roomGate, roomGateRefusal } from '$lib/server/rooms/room-gate';
 
-export const POST: RequestHandler = async ({ cookies }) => {
+export const POST: RequestHandler = async ({ locals }) => {
 	const app = getApp();
-	const gate = roomGate(app, joinedSingerId(cookies), 'night');
+	const gate = roomGate(app, locals.caller.singer?.id, 'night');
 	if (!gate.ok) return roomGateRefusal(gate);
 	// Never over a song or ahead of one waiting in line: the room is watching the stage then. A stepped-out, held or
 	// failed turn never plays over the recap, so it doesn't block it (the phone's row checks the same line).

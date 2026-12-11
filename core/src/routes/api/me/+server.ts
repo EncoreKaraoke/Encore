@@ -13,19 +13,18 @@ import { BUCKET_REFILL_MS } from '$lib/server/people/accounts';
 import { assertNameFree, endLostSeats, isSlot, NameTakenError } from '$lib/server/singers/join';
 import { meFor } from '$lib/server/singers/me';
 import { publicSinger } from '$lib/server/singers/repository';
-import { joinedSinger } from '$lib/server/host-gate';
 
-export const GET: RequestHandler = async ({ cookies }) => {
+export const GET: RequestHandler = async ({ locals }) => {
 	// Joined in this room, as PATCH reads it: another room's session, or a seat from before End the night, is no one (#5033).
-	const singer = joinedSinger(cookies);
+	const singer = locals.caller.singer;
 	if (!singer) return json({ singer: null }, { status: 401 });
 	return json({ singer: publicSinger(singer) });
 };
 
-export const PATCH: RequestHandler = async ({ request, cookies, url }) => {
+export const PATCH: RequestHandler = async ({ request, cookies, url, locals }) => {
 	const app = getApp();
 	// Joined in this room: the rename is checked against its people and published to it.
-	const me = joinedSinger(cookies);
+	const me = locals.caller.singer;
 	// No capability check: your OWN profile needs no standing beyond being yourself (§1.5 "own things").
 	if (!me) return apiFail(401, 'not_joined');
 	// 03's write cap, on the one shared bucket (#3839).

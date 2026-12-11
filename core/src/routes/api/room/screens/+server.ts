@@ -3,10 +3,9 @@
 // ./[id]. See docs/SERVER.md#screens.
 import type { RequestHandler } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
-import { joinedSingerId } from '$lib/server/host-gate';
 import { apiFail, apiOk } from '$lib/server/http/api';
 
-export const GET: RequestHandler = ({ cookies }) => {
-	if (!joinedSingerId(cookies)) return apiFail(401, 'not_joined');
+export const GET: RequestHandler = ({ locals }) => {
+	if (!locals.caller.singer) return apiFail(401, 'not_joined');
 	return apiOk(getApp().screens?.screens() ?? []);
 };

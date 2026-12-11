@@ -3,15 +3,15 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
-import { apiError, joinedSingerId } from '$lib/server/host-gate';
+import { apiError } from '$lib/server/host-gate';
 import { roomGate, roomGateRefusal } from '$lib/server/rooms/room-gate';
 import { phaseState } from '$lib/server/realtime/phases';
 
-export const POST: RequestHandler = async ({ cookies, params }) => {
+export const POST: RequestHandler = async ({ locals, params }) => {
 	const answer = params.answer;
 	if (answer !== 'switch' && answer !== 'not-yet') return apiError(400, 'bad_request');
 	const app = getApp();
-	const singerId = joinedSingerId(cookies);
+	const singerId = locals.caller.singer?.id;
 	if (!singerId) return apiError(401, 'not_joined');
 	// Nothing to answer: it switched, or someone else answered first. Before the lock, as documented (#5036).
 	const asked = app.phases.askedOf();

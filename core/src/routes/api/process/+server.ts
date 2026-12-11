@@ -2,7 +2,6 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
-import { joinedSinger } from '$lib/server/host-gate';
 import { apiFail } from '$lib/server/http/api';
 import { processState, type ProcessState } from '$lib/server/jobs/process';
 import type { ErrorCode } from '$lib/contract';
@@ -16,9 +15,9 @@ const REFUSED_CODE: Partial<Record<ProcessState, ErrorCode>> = {
 	'over-limit': 'rate_limited'
 };
 
-export const POST: RequestHandler = async ({ request, cookies }) => {
+export const POST: RequestHandler = async ({ request, locals }) => {
 	const app = getApp();
-	const singer = joinedSinger(cookies);
+	const singer = locals.caller.singer;
 	if (!singer) return apiFail(401, 'not_joined');
 
 	const body = await readJsonBody(request);
