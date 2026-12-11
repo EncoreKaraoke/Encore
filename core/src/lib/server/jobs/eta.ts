@@ -106,7 +106,8 @@ export function etaSec(opts: {
 export type BoxSong = { songId: string; leftSec: number | null } | { songId: string; makeSec: number | null };
 
 /** #5160: seconds until each song is ready, the jobs ahead of it on the box's `slots` included. A slot whose end is
- *  unknown (no history, a song past its estimate) leaves every song after it null, never a guess.
+ *  unknown (no history, a song past its estimate) takes no song while a known slot frees; with none left, the rest
+ *  are null. A figure is a ceiling: an unknown slot freeing sooner only starts a song sooner.
  *  shortcut: fetch's own lane isn't counted apart; upgrade if laned boxes' queued figures run long. */
 export function readyInSec(songs: readonly BoxSong[], slots: number): Map<string, number | null> {
 	const out = new Map<string, number | null>();
