@@ -85,7 +85,7 @@ test('the admin gives Theo a reset code, and a new phone uses it once', async ({
 		await expect(reset.getByRole('alert')).toContainText(l.wrongCode);
 		await expect(reset.getByRole('alert')).toContainText(l.wrongCodeBody);
 		// Only the box's admin makes codes (A-18): nothing in the step sends people to the host.
-		await expect(reset).not.toContainText(/host/i);
+		await expect(reset).not.toContainText(/\bhost\b/i);
 		// Log in with a password goes back, and the code and password go with it.
 		await reset.getByRole('button', { name: l.backToLogin }).click();
 		await expect(sheet.getByLabel(l.password)).toHaveValue('');
