@@ -653,8 +653,8 @@ describe("the boot pass 'derived eviction' (boot-passes.ts)", () => {
 			mediaRepo: { listReady: () => songs, upsert: (m: Media) => void upserted.push({ ...m }) } as never,
 			jobs: {
 				supersedeForRerun: () => false,
-				findLive: (id: string, type: string) =>
-					remaking.includes(id) && type === 'stems-remake' ? { status: 'queued' } : null
+				findLive: () => null,
+				mediaWithUnfinishedJob: (types: readonly string[]) => new Set(types.includes('stems-remake') ? remaking : [])
 			} as never,
 			playlists: { lastAddedByOrigin: () => savedAt } as never,
 			store: local,

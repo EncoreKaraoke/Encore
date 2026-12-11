@@ -60,7 +60,7 @@ it('a song queued after boot, before the eviction pass runs, keeps its stems', a
 	const pass = bootPasses({
 		mediaById,
 		mediaRepo: { listReady: () => songs, upsert: () => {} } as never,
-		jobs: { supersedeForRerun: () => false, findLive: () => null } as never,
+		jobs: { supersedeForRerun: () => false, findLive: () => null, mediaWithUnfinishedJob: () => new Set() } as never,
 		playlists: { lastAddedByOrigin: () => savedAt } as never,
 		store: new LocalMediaStore(),
 		loudness: (() => null) as never,
@@ -96,7 +96,7 @@ it('#4086: a song queued during the eviction pass, after its plan, keeps its ste
 	const pass = bootPasses({
 		mediaById,
 		mediaRepo: { listReady: () => songs, upsert: () => {} } as never,
-		jobs: { supersedeForRerun: () => false, findLive: () => null } as never,
+		jobs: { supersedeForRerun: () => false, findLive: () => null, mediaWithUnfinishedJob: () => new Set() } as never,
 		playlists: { lastAddedByOrigin: () => savedAt } as never,
 		store: new LocalMediaStore(),
 		loudness: (() => null) as never,
