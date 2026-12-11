@@ -68,7 +68,9 @@ function songIn(app: EncoreApp, m: Media): Song {
 	const s = songOf(m, () => failedTonight(app, m.id));
 	const song = heldWithoutMaker(s, app.workerHub.canMake());
 	const shame = app.bans?.shameOf(m);
-	return shame ? { ...song, banned: true, shame } : song;
+	// The phone loads the cover straight from its host (#5484); https only, so stored metadata names no other scheme.
+	const drawn = m.thumbnail?.startsWith('https://') ? { ...song, art: m.thumbnail } : song;
+	return shame ? { ...drawn, banned: true, shame } : drawn;
 }
 
 /** `part=library`: every word of `q` in the title or artist (`matchesQuery`), `ready` first by plays.

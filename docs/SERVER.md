@@ -2527,6 +2527,10 @@ limits are `src/lib/contract/banned.ts`, the list `src/lib/server/banned.ts`, th
   logged once and read as no bans; the built-in one still holds.
 - **Search marks, never filters.** `part=library` and `part=online` (and song detail) give a banned `Song`
   `banned: true` and `shame: 'builtin' | 'custom'`, where it would be anyway: order and `total` don't change.
+- **Covers (#5484).** Every `Song` these endpoints build carries `art`, the media's stored `thumbnail` (the YouTube
+  Music cover, the video still, or Spotify's image), only when it is an https URL. The phone loads it straight
+  from that host with no referrer (there is no proxy since #3838); `SongArt` keeps the groove under it, so no cover,
+  a refused scheme or a failed load all draw the groove. Room snapshot songs carry no `art`.
 - **Queueing is refused everywhere** by one guard in the hub, `assertNotBanned`: a NEW `line.add` (search, shelves,
   crates, the song sheet, playlists, an offline replay) and a `line.swap` TO a banned song reject `song_banned` with
   `detail.shame`. A swap away from one, or a Try again of the same song, is allowed, and a turn already in the line

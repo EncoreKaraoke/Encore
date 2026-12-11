@@ -43,6 +43,12 @@ test('a song’s view: its fields, its own colour and its tags', () => {
 	expect('year' in songViewOf(song('x'))).toBe(false);
 });
 
+test('#5484: the view carries the song’s cover when the wire has one', () => {
+	const art = 'https://i.ytimg.com/vi/abc/mqdefault.jpg';
+	expect(songViewOf(song('x', { art })).art).toBe(art);
+	expect('art' in songViewOf(song('x'))).toBe(false);
+});
+
 test('the same song looks the same in any list, at any place, and keeps its colour when the list is reordered', () => {
 	const list = ['a', 'bb', 'ccc', 'dddd', 'eeeee'].map((id) => song(id, { sung: 4 }));
 	const once = new Map(list.map((s) => [s.id, songViewOf(s)]));

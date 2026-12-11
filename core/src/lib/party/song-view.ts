@@ -28,5 +28,6 @@ export const songViewOf = (s: Song): SongView => ({
 	state: s.state,
 	duet: s.duet,
 	signColour: s.signColour,
-	tags: tagsOf(s)
+	tags: tagsOf(s),
+	...(s.art ? { art: s.art } : {})
 });

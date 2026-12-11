@@ -16,8 +16,8 @@
 	import type { Snippet } from 'svelte';
 
 	interface Props {
-		/** null is the blank art of a missing or gone song (G-12, G-13). Only `signColour` is read. */
-		song: Pick<SongView, 'id' | 'signColour'> | null;
+		/** null is the blank art of a missing or gone song (G-12, G-13). `art`, when given, is the cover over the groove. */
+		song: Pick<SongView, 'id' | 'signColour' | 'art'> | null;
 		size?: 'row' | 'tile';
 		/** false drops the sign-colour edge, as blank art does. */
 		lit?: boolean;
@@ -27,9 +27,21 @@
 	let { song, size = 'row', lit = true, children }: Props = $props();
 
 	const edge = $derived(song && lit ? SIGN_COLOUR[song.signColour] : undefined);
+	// A cover that fails to load (offline box, gone upstream) leaves the groove under it (#5484).
+	let broken = $state<string | undefined>();
+	const cover = $derived(song?.art && song.art !== broken ? song.art : undefined);
 </script>
 
-<span class="art" data-size={size} style:--c={edge} aria-hidden="true">{@render children?.()}</span>
+<span class="art" data-size={size} style:--c={edge} aria-hidden="true"
+	>{#if cover}<img
+			src={cover}
+			alt=""
+			loading="lazy"
+			decoding="async"
+			referrerpolicy="no-referrer"
+			onerror={() => (broken = cover)}
+		/>{/if}{@render children?.()}</span
+>
 
 <style>
 	.art {
@@ -47,6 +59,14 @@
 		box-shadow: inset var(--enc-glow-sm);
 		flex: none;
 		position: relative;
+	}
+	img {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		border-radius: inherit;
 	}
 	.art :global(svg) {
 		position: absolute;

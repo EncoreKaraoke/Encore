@@ -293,6 +293,24 @@ test('D-36: part=online materialises new hits as prep, leaves library matches ou
 	expect(await json(await find(joined(app, 'Ana'), 'halo', '&part=online'))).toMatchObject({ code: 'offline_worker' });
 });
 
+test('#5484: search songs carry their https cover as `art`; another scheme or none carries no art', async () => {
+	const cover = 'https://lh3.googleusercontent.com/moon=w120-h120';
+	const app = installApp([{ ...media('m1', 'Moon Song'), thumbnail: 'http://example.test/m1.jpg' }]);
+	const hit = (ref: string, thumbnail?: string): Hit => ({
+		source: 'youtube',
+		sourceRef: ref,
+		title: `Moon ${ref}`,
+		durationSec: 200,
+		...(thumbnail ? { thumbnail } : {})
+	});
+	app.ytmusic = source('youtube', [hit('v1', cover), hit('v2', 'javascript:alert(1)'), hit('v3')]);
+	const r = (await json(await find(joined(app), 'moon', '&part=online'))).data as SearchOnlineResult;
+	expect(r.online.map((s) => s.art)).toEqual([cover, undefined, undefined]);
+	const lib = (await json(await find(joined(app, 'Bo'), 'moon song', '&part=library'))).data as SearchLibraryResult;
+	expect(lib.ready.map((s) => s.title)).toEqual(['Moon Song']);
+	expect(lib.ready[0]!.art).toBeUndefined();
+});
+
 test("#4084: part=online leaves out another singer's hidden Surprise song; its singer still gets it", async () => {
 	// The library row's title doesn't match `live`, so only the Surprise filter keeps the source's hit for it out.
 	const app = installApp([media('m1', 'Halo')]);
