@@ -1296,7 +1296,8 @@ reports is never cut, however far behind the listed length it plays. A song with
 The room's screens are room state (D-41): `RoomView.screens` is one `Screen` (`contract/screens.ts`) per screen
 open or remembered tonight, removed ones included, the main TV first and then by `joinedAt`. Phones get it in the
 snapshot and in `room.patch { screens }`, sent only when a row changed (a drift report inside the same tenth sends
-nothing). D-28 and D-41's routes, each answering `ApiOk` / `ApiError`:
+nothing). The connected main screen whose `tv:audio` says blocked carries `soundOff: true` (#4513), so the host's
+phone can say the TV needs a press. D-28 and D-41's routes, each answering `ApiOk` / `ApiError`:
 
 | Route                                 | Body                                         | Does                                                           |
 | ------------------------------------- | -------------------------------------------- | -------------------------------------------------------------- |

@@ -241,3 +241,23 @@ test('#5149: on /turn, where line 2 says nothing, the name has one join, never "
 	expect(p.aria).not.toContain('. .');
 	expect(p.aria).toEndWith('Mr Brightside. Open the line');
 });
+
+// #4513: the TV's sound is off: one row, no Clap and no Get ready; Offline and TV reconnecting still win, and before
+// the party Sound check says it instead.
+describe('TV sound is off (#4513)', () => {
+	test('is the whole pill over a song, You are next or nobody singing', () => {
+		for (const i of [{}, { me: next }, { now: null }] as Partial<PillInput>[]) {
+			const p = pill({ ...base, ...i, tv: 'sound-off' });
+			expect([p.line1, l2({ ...i, tv: 'sound-off' })]).toEqual([en.nowbar.tvSoundOff, en.nowbar.pressOk]);
+			expect(p.soundOff).toBe(true);
+			expect(p.action).toBeNull();
+			expect(p.signLine1).toBe(false);
+			expect(p.aria).toBe('TV sound is off. Press OK on the TV remote. Open the line');
+		}
+	});
+	test('gives way to Offline, and waits for the party to start', () => {
+		expect(pill({ ...base, tv: 'sound-off', connection: 'reconnecting' }).soundOff).toBe(false);
+		const pre = pill({ ...base, tv: 'sound-off', room: { started: false, toFix: 1 } });
+		expect([pre.soundOff, pre.line1]).toEqual([false, en.nowbar.preParty]);
+	});
+});

@@ -308,6 +308,7 @@ export class TvScreens {
 				sync,
 				...(sync === 'behind' ? { behindSec: Math.round(drift / 100) / 10 } : {}),
 				status,
+				...(main && status === 'ok' && r.blocked.has(id) ? { soundOff: true as const } : {}),
 				...(removed && by ? { removedBy: by } : {}),
 				joinedAt: new Date(r.joined.get(id) ?? now).toISOString()
 			});

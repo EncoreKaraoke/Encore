@@ -272,3 +272,26 @@ it('parseTvShow takes the three layouts and nothing else', () => {
 	expect(parseTvShow('board')).toBe('board');
 	for (const bad of ['lyrics', 'Words', 'BOARD', '', null, undefined, 1, {}]) expect(parseTvShow(bad)).toBeNull();
 });
+
+// #4513: phones hear the main screen's `tv:audio` as `soundOff`; a copy's blocked sound, or a TV gone, says nothing.
+it('soundOff: only the connected main screen whose sound is blocked', () => {
+	const s = new TvScreens(clock().now);
+	s.connect(R, 1, 'tvA');
+	s.connect(R, 2, 'tvB');
+	const off = () => s.screens(R, 1, 'tvA').map((x) => [x.id, x.soundOff ?? false]);
+	s.setAudioBlocked(R, 'tvB', true);
+	expect(off()).toEqual([
+		['tvA', false],
+		['tvB', false]
+	]);
+	s.setAudioBlocked(R, 'tvA', true);
+	expect(off()).toEqual([
+		['tvA', true],
+		['tvB', false]
+	]);
+	s.disconnect(R, 1);
+	expect(s.screens(R, null, 'tvA')[0]).not.toHaveProperty('soundOff');
+	s.connect(R, 3, 'tvA');
+	s.setAudioBlocked(R, 'tvA', false);
+	expect(s.screens(R, 3, 'tvA')[0]).not.toHaveProperty('soundOff');
+});

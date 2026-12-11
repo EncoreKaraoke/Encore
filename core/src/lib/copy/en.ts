@@ -307,6 +307,9 @@ export const en = keepDots({
 	nowbar: {
 		reconnecting: 'Reconnecting…',
 		tvReconnecting: 'TV reconnecting',
+		// #4513: the TV's browser blocks its sound (T-07); only a press on the TV itself unlocks it.
+		tvSoundOff: 'TV sound is off',
+		pressOk: 'Press OK on the TV remote',
 		line1: (singer: string, title: string) => `${singer} · ${title}`,
 		notInLine: 'Not in line',
 		you3rd: (n: number, min: number) => `You're ${ord(n)} · ${min} min`,
