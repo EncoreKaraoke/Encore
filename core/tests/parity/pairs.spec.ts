@@ -565,6 +565,8 @@ const H07_DIALOG = "the dialog's body sits 1 px above the prototype's from 1024 
 // the prototype's scrollPart puts it mid-sheet.
 const YOUR_ROW_NEAR =
 	"your row is already whole on screen, so the drawer keeps the card in view where the prototype's scrolls it mid-sheet (#5385)";
+const S04_WIDE_SKELETON =
+	"wide, each loading shelf fills the shelves' one-row grid; the prototype's draws 3 tiles (S-04, #4990)";
 /** Phone and admin pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
 const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>>> = {
 	// Box group pairs whose only difference is StatusChip's plate, a little taller than the prototype's bare word, so
@@ -619,6 +621,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'A-10 default 2': A10_KNOWN,
 	'A-10 default 3': A10_KNOWN,
 	'S-04 Story card (your night)': { p390: S04_BAR, p320: S04_BAR, t768: S04_BAR },
+	'S-04 Shelves of tiles (Discover)': { w1024: S04_WIDE_SKELETON, w1280: S04_WIDE_SKELETON, w1440: S04_WIDE_SKELETON },
 	// S-06-AT-04's endnight: the confirm matches; Room settings under it at `theo` is C-01's, as C-01's own 320 mark.
 	'S-06 With the alt action': { p320: 'Room settings under the confirm: Take host wraps at 320 (C-01 §3)' },
 	// G-30's Save is pinned above the same Now bar; wide has no pill, and passes.
