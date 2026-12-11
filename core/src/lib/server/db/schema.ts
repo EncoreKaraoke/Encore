@@ -397,9 +397,6 @@ export const roomSettings = sqliteTable('room_settings', {
 		.notNull()
 		.default('between'),
 	tvCodeShown: integer('tv_code_shown', { mode: 'boolean' }).notNull().default(true),
-	// shortcut: the two song_intro columns are unread since the setting went (#5260); a migration drops them.
-	songIntroEnabled: integer('song_intro_enabled', { mode: 'boolean' }).notNull().default(true),
-	songIntroMs: integer('song_intro_ms').notNull().default(2500),
 	// Enum-constrained like tv_progress_style, so a hand-edited DB cannot smuggle in a style the renderer has no branch for.
 	lyricsBall: text('lyrics_ball', { enum: ['bounce', 'steady', 'underline', 'off'] })
 		.notNull()
@@ -490,8 +487,11 @@ export const jobs = sqliteTable(
 	(t) => ({
 		liveJobIdx: uniqueIndex('jobs_live_media_type_idx')
 			.on(t.mediaId, t.jobType)
-			.where(sql`${t.status} NOT IN ('failed', 'canceled')`)
-		// `jobs_media_type_updated_idx` is made at boot, not here, so the baseline's hash stays (`BOOT_INDEXES`).
+			.where(sql`${t.status} NOT IN ('failed', 'canceled')`),
+		// Whole-table, as `lastChainJob` must see failed jobs and so cannot use the partial live-job index (#3907).
+		byMediaTypeUpdated: index('jobs_media_type_updated_idx').on(t.mediaId, t.jobType, t.updatedAt),
+		// The guest prune's EXISTS (#5423).
+		bySinger: index('jobs_singer_idx').on(t.singerId)
 	})
 );
 
@@ -671,7 +671,11 @@ export const performanceCheers = sqliteTable(
 		personKey: text('person_key').notNull(),
 		at: integer('at').notNull()
 	},
-	(t) => ({ pk: primaryKey({ columns: [t.performanceId, t.personKey] }) })
+	(t) => ({
+		pk: primaryKey({ columns: [t.performanceId, t.personKey] }),
+		// Merge and Delete me find a cheerer's rows by `person_key` alone (#5423).
+		byPerson: index('performance_cheers_person_idx').on(t.personKey)
+	})
 );
 
 // "Don't keep my nights": a singer id, or a person id once kept. Its own table, so no roster projection can carry it.
@@ -757,7 +761,11 @@ export const crateItems = sqliteTable(
 		mediaId: text('media_id').notNull(),
 		position: integer('position').notNull()
 	},
-	(t) => ({ uniq: uniqueIndex('crate_items_song_idx').on(t.crateId, t.mediaId) })
+	(t) => ({
+		uniq: uniqueIndex('crate_items_song_idx').on(t.crateId, t.mediaId),
+		// The same-song move finds a song's crate rows by `media_id` alone (#5423).
+		byMedia: index('crate_items_media_idx').on(t.mediaId)
+	})
 );
 
 // D-36: settled song searches that matched something, for the door's chips (`recent` by person, `tonight` by room).
@@ -774,7 +782,9 @@ export const searchLog = sqliteTable(
 	},
 	(t) => ({
 		byRoomAt: index('search_log_room_at_idx').on(t.roomId, t.at),
-		bySingerAt: index('search_log_singer_at_idx').on(t.singerId, t.at)
+		bySingerAt: index('search_log_singer_at_idx').on(t.singerId, t.at),
+		// `recent` by person, and merge and Delete me (#5423).
+		byPersonAt: index('search_log_person_at_idx').on(t.personId, t.at)
 	})
 );
 

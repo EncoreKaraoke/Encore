@@ -58,7 +58,7 @@ import { BEAT_REFRESH_MS, StageBeat } from '../realtime/beat';
 import { visualKey } from '../media/paths';
 import { broadcastTopicFor, subscribeTopicFor, tvTopicFor } from '../realtime/room-scope';
 import { SingerSockets } from '../realtime/singer-sockets';
-import { phoneCap, seatFits } from '../singers/join';
+import { keepSeatOrEnd, phoneCap } from '../singers/join';
 import { nightEndedFor } from '../singers/leave';
 import { featureForPhase } from '../crates/featured';
 import { hiddenFrom, redactFor } from '../realtime/surprise';
@@ -974,7 +974,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			let lost = false;
 			singerSockets.bindAtOpen(ws, (token) => {
 				const me = app.singers.bySessionToken(token);
-				if (!me || me.id !== ws.data.singerId || seatFits(app, me)) return me;
+				if (!me || me.id !== ws.data.singerId || keepSeatOrEnd(app, me)) return me;
 				lost = true;
 				return null;
 			});

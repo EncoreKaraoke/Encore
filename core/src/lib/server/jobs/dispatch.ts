@@ -29,7 +29,7 @@ import {
 	sourceUriFor
 } from '../../contract';
 import { freeFor, laneOf, type WorkerSession } from './registry';
-import { isGpuAccelerator } from './saved-workers';
+import { isGpuAccelerator } from './accelerator';
 import { parseTrackTitle } from '../media/track-title';
 import { stemOutputTag } from '../media/paths';
 

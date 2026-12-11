@@ -22,12 +22,12 @@ import type { RoomNotice } from '../../contract/socket';
 import { SONG_BANNED_REFUSAL, type BanShame } from '../../contract/banned';
 import type { RoomGate } from '../rooms/room-gate';
 import { queueEntries } from '../db/schema';
-import { FAILED_TWICE, entryPrefsRefusal, notYours, onDeckOpRefusal, type OnDeckOp } from './on-deck-ops';
+import { FAILED_TWICE, entryPrefsRefusal, onDeckOpRefusal, type OnDeckOp } from './on-deck-ops';
 import { forRoomOpRefusal, type ForRoomOp } from './for-room-op';
 import { surpriseOpRefusal, type SurpriseOp } from './surprise-op';
 import { DUET_INVITE_MS, duetOpRefusal, inviteeRefusal, turnRight, turnRole } from './duet-op';
 import { turnMomentRefusal } from './turn-moment-op';
-import { NOT_WAITING, refuse, unknownEntry, type Refusal } from './refusal';
+import { NOT_WAITING, notYours, refuse, unknownEntry, type Refusal } from './refusal';
 import { heldOnDeck, stealsHeld } from '../rotation';
 import type { TurnEnd } from '../nights/repository';
 

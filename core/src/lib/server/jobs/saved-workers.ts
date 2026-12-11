@@ -14,6 +14,7 @@ import {
 } from '../../contract';
 import { isOlder, type WorkerSession } from './registry';
 import { requiredCapability } from './dispatch';
+import { isGpuAccelerator } from './accelerator';
 
 /** What a hello leaves in `workers.last_hello`: named fields only, so no hostname can ride in (DL-OWN-09). */
 export interface SavedHello {
@@ -52,9 +53,6 @@ export interface ForgetUndo {
 export const WORKER_ROWS_MAX = 64;
 const DAY_MS = 86_400_000;
 const JOB_TYPES: readonly JobType[] = ['fetch', 'stems', 'align'];
-const GPU = new Set(['cuda', 'rocm', 'xpu', 'mps']);
-/** A worker whose accelerator is a GPU (A-07's device badge, D-15 B6's routing). */
-export const isGpuAccelerator = (a: string | undefined) => a !== undefined && GPU.has(a);
 
 const str = (v: unknown, max = 128) => (typeof v === 'string' && v.length <= max ? v : undefined);
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined);
@@ -73,7 +71,7 @@ export function savedHello(session: WorkerSession): SavedHello {
 	if (num(h.vramBytes) !== undefined) host.vramBytes = h.vramBytes;
 	if (typeof h.container === 'boolean') host.container = h.container;
 	if (h.containerEngine === 'docker' || h.containerEngine === 'podman') host.containerEngine = h.containerEngine;
-	if (h.accelerator && (GPU.has(h.accelerator) || h.accelerator === 'cpu')) host.accelerator = h.accelerator;
+	if (h.accelerator && (isGpuAccelerator(h.accelerator) || h.accelerator === 'cpu')) host.accelerator = h.accelerator;
 	return {
 		capabilities: session.capabilities.slice(0, 64).filter((c) => str(c, 64)),
 		version: str(session.version, 64) ?? '',

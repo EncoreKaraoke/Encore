@@ -3,9 +3,8 @@
 
 import { isWaiting, type DuetQueueOp, type EntryDuet, type QueueEntry } from '../../contract';
 import type { HubDeps } from './hub';
-import { notYours } from './on-deck-ops';
 import { inIntro } from './player';
-import { NOT_WAITING, refuse, unknownEntry, type Refusal } from './refusal';
+import { NOT_WAITING, notYours, refuse, unknownEntry, type Refusal } from './refusal';
 
 /** R12: an unanswered invite plays solo after 2 minutes (G-28 `duet.invite.timeout` promises it). */
 export const DUET_INVITE_MS = 2 * 60_000;

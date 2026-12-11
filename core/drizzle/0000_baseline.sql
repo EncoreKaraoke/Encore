@@ -23,6 +23,7 @@ CREATE TABLE `crate_items` (
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `crate_items_song_idx` ON `crate_items` (`crate_id`,`media_id`);--> statement-breakpoint
+CREATE INDEX `crate_items_media_idx` ON `crate_items` (`media_id`);--> statement-breakpoint
 CREATE TABLE `crates` (
 	`id` text PRIMARY KEY NOT NULL,
 	`room_id` text NOT NULL,
@@ -143,6 +144,8 @@ CREATE TABLE `jobs` (
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `jobs_live_media_type_idx` ON `jobs` (`media_id`,`job_type`) WHERE "jobs"."status" NOT IN ('failed', 'canceled');--> statement-breakpoint
+CREATE INDEX `jobs_media_type_updated_idx` ON `jobs` (`media_id`,`job_type`,`updated_at`);--> statement-breakpoint
+CREATE INDEX `jobs_singer_idx` ON `jobs` (`singer_id`);--> statement-breakpoint
 CREATE TABLE `lyrics_reports` (
 	`id` text PRIMARY KEY NOT NULL,
 	`media_id` text NOT NULL,
@@ -259,6 +262,7 @@ CREATE TABLE `performance_cheers` (
 	PRIMARY KEY(`performance_id`, `person_key`)
 );
 --> statement-breakpoint
+CREATE INDEX `performance_cheers_person_idx` ON `performance_cheers` (`person_key`);--> statement-breakpoint
 CREATE TABLE `performances` (
 	`id` text PRIMARY KEY NOT NULL,
 	`room_id` text NOT NULL,
@@ -401,8 +405,6 @@ CREATE TABLE `room_settings` (
 	`tv_next_mode` text DEFAULT 'end' NOT NULL,
 	`tv_qr_mode` text DEFAULT 'between' NOT NULL,
 	`tv_code_shown` integer DEFAULT true NOT NULL,
-	`song_intro_enabled` integer DEFAULT true NOT NULL,
-	`song_intro_ms` integer DEFAULT 2500 NOT NULL,
 	`lyrics_ball` text DEFAULT 'off' NOT NULL,
 	`lyrics_highlight` text DEFAULT 'word' NOT NULL,
 	`lyrics_lead_ms` integer DEFAULT 40 NOT NULL,
@@ -471,6 +473,7 @@ CREATE TABLE `search_log` (
 --> statement-breakpoint
 CREATE INDEX `search_log_room_at_idx` ON `search_log` (`room_id`,`at`);--> statement-breakpoint
 CREATE INDEX `search_log_singer_at_idx` ON `search_log` (`singer_id`,`at`);--> statement-breakpoint
+CREATE INDEX `search_log_person_at_idx` ON `search_log` (`person_id`,`at`);--> statement-breakpoint
 CREATE TABLE `singers` (
 	`id` text PRIMARY KEY NOT NULL,
 	`display_name` text NOT NULL,

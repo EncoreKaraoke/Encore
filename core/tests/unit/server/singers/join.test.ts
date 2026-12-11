@@ -31,6 +31,7 @@ import { Playlists } from '$lib/server/playlists/repository';
 import { Crates } from '$lib/server/crates/repository';
 import { SearchLog } from '$lib/server/songs/search-log';
 import { LyricsReports } from '$lib/server/songs/lyrics-reports';
+import { NeedsYouSeen } from '$lib/server/admin/needs-you-seen';
 import { createSigner } from '$lib/server/signed-token';
 import { RoomChecks } from '$lib/server/checks/service';
 import { createPhases } from '$lib/server/realtime/phases';
@@ -64,6 +65,7 @@ function appHarness(): { app: EncoreApp; published: ServerEvent[]; rooms: RoomRe
 		crates: new Crates(db),
 		searchLog: new SearchLog(db),
 		lyricsReports: new LyricsReports(db),
+		needsYouSeen: new NeedsYouSeen(db),
 		signer: createSigner(),
 		checks: new RoomChecks(db),
 		settings: new SettingsRepository(db),

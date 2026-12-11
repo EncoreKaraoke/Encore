@@ -4,8 +4,7 @@
 import { inLine, isWaiting, type TurnMomentQueueOp } from '../../contract';
 import { turnRight, turnRole } from './duet-op';
 import type { HubDeps } from './hub';
-import { notYours } from './on-deck-ops';
-import { NOT_WAITING, refuse, unknownEntry, type Refusal } from './refusal';
+import { NOT_WAITING, notYours, refuse, unknownEntry, type Refusal } from './refusal';
 
 /** `line.step-out` while the sender's song is on stage: End song is the way out of a song (D-37), and the reject says why. */
 const STEP_OUT_ON_STAGE = refuse('forbidden', 'your song is on stage', { reason: 'on-stage' });

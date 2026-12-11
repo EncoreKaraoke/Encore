@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "fb7cd822-e72d-4653-8081-13b40f8788cd",
+  "id": "51dfa4bc-ba9b-494d-8737-a0b92d888c58",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account_merges": {
@@ -144,6 +144,13 @@
             "media_id"
           ],
           "isUnique": true
+        },
+        "crate_items_media_idx": {
+          "name": "crate_items_media_idx",
+          "columns": [
+            "media_id"
+          ],
+          "isUnique": false
         }
       },
       "foreignKeys": {},
@@ -935,6 +942,22 @@
           ],
           "isUnique": true,
           "where": "\"jobs\".\"status\" NOT IN ('failed', 'canceled')"
+        },
+        "jobs_media_type_updated_idx": {
+          "name": "jobs_media_type_updated_idx",
+          "columns": [
+            "media_id",
+            "job_type",
+            "updated_at"
+          ],
+          "isUnique": false
+        },
+        "jobs_singer_idx": {
+          "name": "jobs_singer_idx",
+          "columns": [
+            "singer_id"
+          ],
+          "isUnique": false
         }
       },
       "foreignKeys": {},
@@ -1644,7 +1667,15 @@
           "autoincrement": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "performance_cheers_person_idx": {
+          "name": "performance_cheers_person_idx",
+          "columns": [
+            "person_key"
+          ],
+          "isUnique": false
+        }
+      },
       "foreignKeys": {},
       "compositePrimaryKeys": {
         "performance_cheers_performance_id_person_key_pk": {
@@ -2587,22 +2618,6 @@
           "autoincrement": false,
           "default": true
         },
-        "song_intro_enabled": {
-          "name": "song_intro_enabled",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": true
-        },
-        "song_intro_ms": {
-          "name": "song_intro_ms",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 2500
-        },
         "lyrics_ball": {
           "name": "lyrics_ball",
           "type": "text",
@@ -3071,6 +3086,14 @@
           "name": "search_log_singer_at_idx",
           "columns": [
             "singer_id",
+            "at"
+          ],
+          "isUnique": false
+        },
+        "search_log_person_at_idx": {
+          "name": "search_log_person_at_idx",
+          "columns": [
+            "person_id",
             "at"
           ],
           "isUnique": false

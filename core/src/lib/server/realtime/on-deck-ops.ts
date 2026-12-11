@@ -8,13 +8,10 @@
 import { MAX_KEY_SHIFT, canRetry, clampGuideLevel, inLine, isWaiting, type QueueOp } from '../../contract';
 import type { HubDeps } from './hub';
 import { turnRight, turnRole } from './duet-op';
-import { NOT_WAITING, refuse, unknownEntry, type Refusal } from './refusal';
+import { NOT_WAITING, notYours, refuse, unknownEntry, type Refusal } from './refusal';
 
 export type OnDeckOp = Extract<QueueOp, { op: 'turn.prefs' | 'line.let-others-first' | 'turn.retry' }>;
 
-/** The refusal an owner-only op gets from anyone else. */
-export const NOT_YOURS = 'only the singer can change this entry';
-export const notYours: Refusal = refuse('not_yours', NOT_YOURS);
 export const FAILED_TWICE: Refusal = refuse('bad_request', 'this song failed twice; pick another');
 
 /** "Not yet" with nobody behind to let through (line-cmd.ts sends it): the D-01 wire calls it `stale`. */

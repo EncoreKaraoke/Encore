@@ -2,7 +2,7 @@
 // against everyone but its owner (hub.ts `entryOpRefusal`, rotation.ts `heldOnDeck`/`stealsHeld`).
 import { test, expect } from 'bun:test';
 import { handleQueueCommand, validateCommand, type HubDeps } from '$lib/server/realtime/hub';
-import { NOT_YOURS } from '$lib/server/realtime/on-deck-ops';
+import { NOT_YOURS } from '$lib/server/realtime/refusal';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { handlePlayerCommand } from '$lib/server/realtime/player';
 import { heldOnDeck } from '$lib/server/rotation';

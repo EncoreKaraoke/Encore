@@ -80,19 +80,11 @@ function refusePreResetDatabase(db: DB, migrationsFolder: string): void {
 	throw new PreResetDatabaseError(preResetMessage(main?.file || null, IN_CONTAINER));
 }
 
-/** Additive indexes made at boot, outside the baseline, so adding one refuses no existing database
- *  (docs/SERVER.md#schema-and-migrations). */
-export const BOOT_INDEXES = [
-	// Whole-table, as `lastChainJob` must see failed jobs and so cannot use the partial live-job index (#3907).
-	'CREATE INDEX IF NOT EXISTS jobs_media_type_updated_idx ON jobs (media_id, job_type, updated_at)'
-];
-
 /** Run pending migrations, then seed the model profile row (D-15 B2) from DEFAULT_MODEL_PROFILE when it is missing.
  *  Idempotent: drizzle tracks applied migrations and the seed never overwrites a saved profile. */
 export function runMigrations(db: DB, migrationsFolder = findMigrationsDir()): void {
 	refusePreResetDatabase(db, migrationsFolder);
 	migrate(db, { migrationsFolder });
-	for (const statement of BOOT_INDEXES) db.$client.run(statement);
 	db.insert(modelProfile)
 		.values({ id: 'default', profile: JSON.stringify(DEFAULT_MODEL_PROFILE) })
 		.onConflictDoNothing()

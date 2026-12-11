@@ -3,8 +3,7 @@
 
 import { isWaiting, type QueueOp } from '../../contract';
 import type { HubDeps } from './hub';
-import { notYours } from './on-deck-ops';
-import { NOT_WAITING, refuse, unknownEntry, type Refusal } from './refusal';
+import { NOT_WAITING, notYours, refuse, unknownEntry, type Refusal } from './refusal';
 
 export type ForRoomOp = Extract<QueueOp, { op: 'turn.for-room' }>;
 
