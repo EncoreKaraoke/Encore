@@ -26,26 +26,22 @@ test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 const STAGE = 'main.scene[data-screen="T-04"]';
 const cur = (page: Page) => page.locator(`${STAGE} .ly[data-role="cur"]:not(.instrumental)`);
 
-/** A paused fill holds still where the song stopped (#3800): its inline scaleX is the band's own time over the song's
- *  length ("1:23 / 3:42", whole seconds, so within a second of it). */
+/** A paused fill holds still where the song stopped (#3800): an inline scaleX in [0, 1), the same a moment later.
+ *  The band has no time text to read it against (DL-OWN-24). */
 async function expectHeldAtSongTime(page: Page): Promise<void> {
-	const h = await page.evaluate((stage) => {
-		const scale = /^scaleX\(([\d.e-]+)\)$/.exec(
-			document.querySelector<HTMLElement>(`${stage} footer .fill`)?.style.transform ?? ''
-		);
-		const time = /(\d+):(\d\d)\s*\/\s*(\d+):(\d\d)/.exec(document.querySelector(`${stage} footer`)?.textContent ?? '');
-		return {
-			scale: scale ? Number(scale[1]) : null,
-			at: time ? Number(time[1]) * 60 + Number(time[2]) : null,
-			length: time ? Number(time[3]) * 60 + Number(time[4]) : null
-		};
-	}, STAGE);
-	expect(h.scale, 'a held still scaleX').not.toBeNull();
-	expect(h.length, "the band's time").toBeGreaterThan(0);
-	expect(
-		Math.abs(h.scale! - h.at! / h.length!),
-		`held at ${h.scale}, the band at ${h.at} s of ${h.length}`
-	).toBeLessThanOrEqual(1 / h.length!);
+	const held = () =>
+		page.evaluate((stage) => {
+			const s = /^scaleX\(([\d.e-]+)\)$/.exec(
+				document.querySelector<HTMLElement>(`${stage} footer .fill`)?.style.transform ?? ''
+			);
+			return s ? Number(s[1]) : null;
+		}, STAGE);
+	const at = await held();
+	expect(at, 'a held still scaleX').not.toBeNull();
+	expect(at!).toBeGreaterThanOrEqual(0);
+	expect(at!).toBeLessThan(1);
+	await page.waitForTimeout(500);
+	expect(await held(), 'the held fill moved').toBe(at);
 }
 
 // #4149: the stage that powers down as the room moves to the next intro shows its own moment to the end: its bottom
@@ -127,25 +123,9 @@ test('T-04-AT-01: at theo the bands, the lane and the rows sit where the layout 
 		const chip = await box(page, `${STAGE} header .chip`);
 		expect(Math.abs(chip.t - top.t), 'the chip starts the band').toBeLessThanOrEqual(1);
 		expect(Math.abs(top.b - chip.b), 'the band ends with the chip').toBeLessThanOrEqual(1);
-		// #3720: the artist's " - " keeps its leading space, which a flex item would strip: the dash is drawn apart.
-		const gap = await page.locator(`${STAGE} header .title`).evaluate((el) => {
-			const [song, artist] = [el.querySelector('.song')!, el.querySelector('.artist')!.firstChild!];
-			const dash = document.createRange();
-			dash.setStart(artist, 1);
-			dash.setEnd(artist, 2);
-			return dash.getBoundingClientRect().left - song.getBoundingClientRect().right;
-		});
-		expect(gap, 'a space before the dash').toBeGreaterThan(2);
-		// A long artist is the one cut, with "…"; the song stays whole (the text is put back after).
-		const cut = await page.locator(`${STAGE} header .title`).evaluate((el) => {
-			const [song, artist] = [el.querySelector<HTMLElement>('.song')!, el.querySelector<HTMLElement>('.artist')!];
-			const was = artist.textContent;
-			artist.textContent = ` - ${'The Long Named Orchestra '.repeat(4)}`;
-			const r = { song: song.scrollWidth > song.clientWidth, artist: artist.scrollWidth > artist.clientWidth };
-			artist.textContent = was;
-			return r;
-		});
-		expect(cut, 'only the artist is cut').toEqual({ song: false, artist: true });
+		// DL-OWN-24: the song alone, no artist.
+		await expect(page.locator(`${STAGE} header .title`)).not.toContainText(' - ');
+		await expect(page.locator(`${STAGE} header .artist`)).toHaveCount(0);
 		const row = await box(page, `${STAGE} footer .row`);
 		expect(Math.abs(row.b - 513)).toBeLessThanOrEqual(1);
 		const lane = await box(page, `${STAGE} .lane`);

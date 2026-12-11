@@ -1,14 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import {
-	clearMeasured,
-	fitCol,
-	fitPasses,
-	fitRow,
-	hereTier,
-	measuredCount,
-	setMeasureContext,
-	textWidth
-} from '$lib/tv/fit';
+import { clearMeasured, fitCol, fitPasses, fitRow, measuredCount, setMeasureContext, textWidth } from '$lib/tv/fit';
 
 // ENC-TVF-005 (TV-10, TVS-14, TVS-15a; 04 §3): the measured fit's arithmetic against fake elements, the text cache and
 // the headcount tiers. The browser half (a real row at font scale 1.3, and no pass per frame) is tv-fit.spec.ts.
@@ -134,10 +125,6 @@ test('TVS-15a: text is measured once and kept, at most 500 entries, until the fa
 	expect(measuredCount()).toBe(500);
 	clearMeasured();
 	expect(measuredCount()).toBe(0);
-});
-
-test('04 §3: 1–4 full chips, 5–8 the measured fit, 9 and up bubbles', () => {
-	expect([0, 1, 4, 5, 8, 9, 20].map(hereTier)).toEqual(['full', 'full', 'full', 'fit', 'fit', 'bubbles', 'bubbles']);
 });
 
 test('the pass counter counts passes', () => {

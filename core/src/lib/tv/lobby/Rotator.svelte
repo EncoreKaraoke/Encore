@@ -1,5 +1,5 @@
-<!-- SHARED Rotator (TV-16, TVS-26): one of `items` at a time, advanced only by the shared rotation clock's slot (`a`
-  the ideas, `b` the ticker), so two never change in the same tick. The incoming child fades in by opacity over
+<!-- SHARED Rotator (TV-16, TVS-26): one of `items` at a time, advanced only by the shared rotation clock's slot (T-02's
+  one Rotator, its ideas and facts, is `a`, DL-OWN-23), so two never change in the same tick. The incoming child fades in by opacity over
   `sheet` (420 ms), a compositor animation, never a Svelte transition (TVS-25a); reduced motion swaps. New content
   shows at the next tick (T-02 §7, #5271 nit 6): while it rotates, the items it shows are the ones it had at the last
   tick, so a newcomer's fact or new ideas never swap the card on show; the index is clamped, never reset. With fewer

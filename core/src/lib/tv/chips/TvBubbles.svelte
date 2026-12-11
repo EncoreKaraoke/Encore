@@ -4,22 +4,30 @@
 	import type { PersonView } from '$lib/party/types';
 	import { t } from '$lib/copy/en-tv';
 	import { personInitial, slotColour } from '$lib/components/enc/singer/singer';
+	import { glowFlicker } from '../glow-flicker';
 
 	interface TvBubblesProps {
 		/** Newest first; only the first 8 show (TVS-23). */
 		people: PersonView[];
 		count: number;
 		newcomer?: PersonView;
+		/** D-48 `glow-flicker`: the newcomer's bubble flickers once, in the flourish slot (TVS-28c). */
+		flicker?: boolean;
 	}
 
-	let { people, count, newcomer }: TvBubblesProps = $props();
+	let { people, count, newcomer, flicker = false }: TvBubblesProps = $props();
 	const shown = $derived(people.slice(0, 8));
 </script>
 
 <span class="bubbles" role="img" aria-label={t.tv.here.label(count)}>
 	{#each shown as p (p.id)}
 		<!-- Each colour carries its name, as the phone's bubble does (DS-06); the image reads the count. -->
-		<span class="b" data-bubble data-new={newcomer?.id === p.id ? '' : undefined} style:--c={slotColour(p.slot)}
+		<span
+			class="b"
+			data-bubble
+			data-new={newcomer?.id === p.id ? '' : undefined}
+			style:--c={slotColour(p.slot)}
+			{@attach glowFlicker(flicker && newcomer?.id === p.id, { slot: true })}
 			><span aria-hidden="true">{personInitial(p)}</span><span class="vh">{p.firstName}</span></span
 		>
 	{/each}

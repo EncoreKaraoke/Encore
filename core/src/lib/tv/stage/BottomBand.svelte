@@ -1,8 +1,8 @@
-<!-- C11 BottomBand (T-04 §3, §5): progress, time, one Next up line, the beat dots and the join mark. -->
+<!-- C11 BottomBand (T-04 §3, §5): progress, one Get ready line in the last 20 s, the beat dots and the join mark. No
+  time text (DL-OWN-24). -->
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { t } from '$lib/copy/en-tv';
-	import { mmss } from '$lib/copy/format';
 	import type { Phase } from '$lib/contract';
 	import { durations } from '$lib/design/tokens';
 	import { motion } from '$lib/design/motion';
@@ -55,7 +55,7 @@
 		 *  no dots: a pulse would claim a beat nobody knows (#5040 ruling). */
 		beatMs?: number | null;
 		room: StageRoom;
-		/** T-04 live: the song clock. Progress, time and Get ready then follow it, not `position`. */
+		/** T-04 live: the song clock. Progress and Get ready then follow it, not `position`. */
 		clock?: SongClock | null;
 		/** Changes only on a pause, resume or seek: the progress animation is re-created then and only then (TV-69). */
 		segment?: string;
@@ -97,10 +97,7 @@
 		return () => anim.cancel();
 	});
 
-	// The elapsed time and Get ready, once a second off the one loop (T-04 rAF user 2): a text node and one
-	// attribute, each written only when it changes. The one node is rewritten in place, never replaced, so a tick is
-	// one text layout in the time box (TV-74, #3560) and no DOM change for the page's `:has()` rules.
-	let elapsed: HTMLElement | undefined = $state();
+	// Get ready, once a second off the one loop (T-04 rAF user 2): one attribute, written only when it changes.
 	let pill: HTMLElement | undefined = $state();
 	/** #3604: a look drawn at --unshown is not read either. `aria-hidden` goes on the label not said and, in `end` mode,
 	 *  on the pill until the last 20 s: the same state as `data-soon`, each written only when it changes. */
@@ -115,32 +112,24 @@
 		hide(p.querySelector('.label[data-look="ready"]'), !on);
 	}
 	$effect(() => {
-		const el = elapsed;
 		const next = pill;
 		const picking = !!nextUp?.picking;
-		if (!clock || !el) return;
-		const node = el.appendChild(document.createTextNode(''));
+		if (!clock || !next) return;
 		const tick = () => {
-			const at = clock.songSec();
-			const text = mmss(at);
-			if (text !== node.data) node.data = text;
-			if (next) {
-				const was = next.hasAttribute('data-soon');
-				// TVS-28b: the one brighten takes the screen's flourish slot; a cheer chip in flight gives way. A CSS
-				// animation starts at the next style pass, which a loaded TV can run frames late, so the slot holds longer.
-				// Reduced motion has no brighten, so nothing waits for one (#4757).
-				const on = !picking && length - at <= 20;
-				if (next.toggleAttribute('data-soon', on) && !was && !motion.reduced)
-					flourish.take(durations['flicker-tv'] + BRIGHTEN_SLACK_MS);
-				voice(next, on);
-			}
+			const was = next.hasAttribute('data-soon');
+			// TVS-28b: the one brighten takes the screen's flourish slot; a cheer chip in flight gives way. A CSS
+			// animation starts at the next style pass, which a loaded TV can run frames late, so the slot holds longer.
+			// Reduced motion has no brighten, so nothing waits for one (#4757).
+			const on = !picking && length - clock.songSec() <= 20;
+			if (next.toggleAttribute('data-soon', on) && !was && !motion.reduced)
+				flourish.take(durations['flicker-tv'] + BRIGHTEN_SLACK_MS);
+			voice(next, on);
 		};
-		// Paused (T-06), the time stands still: one tick, again when the clock settles or a seek lands (`segment`), and
+		// Paused (T-06), the song stands still: one tick, again when the clock settles or a seek lands (`segment`), and
 		// no loop (#3800).
 		if (paused) void segment;
 		tick();
-		const stop = paused ? () => {} : onFrame(tick, { fps: 1 });
-		return () => (stop(), node.remove());
+		return paused ? () => {} : onFrame(tick, { fps: 1 });
 	});
 	// R4C-26 (#4303): the host chip gives way when Next up's title would be cut under 8 em (`hostFits`). One pass per
 	// change on frame.ts (`watchFit`): the band's size, the faces, and the title or the chip changing.
@@ -186,9 +175,6 @@
 	});
 	const beat = $derived(!!beatMs && !paused && phase !== 'late');
 	const edge = $derived(nextUp ? `var(--enc-color-singer-${nextUp.singer.slot})` : undefined);
-	// The time's still part (" / 3:40") and the width its ticking part keeps: the length, every figure a nought.
-	const ofLength = $derived(t.tv.t04.time(0, durationSec).replace(/^[^/]*/, ' '));
-	const fit = $derived(mmss(durationSec).replace(/\d/g, '0'));
 </script>
 
 <footer class="band">
@@ -198,16 +184,6 @@
 		</div>
 	{/if}
 	<div class="row" bind:this={row}>
-		{#if clock}
-			<!-- Two text nodes: the 1 Hz tick rewrites only the elapsed one (T-04 §3), in a box as wide as the song's
-			     length drawn in noughts: the face draws a "1" narrower even with tabular figures, so " / 3:40" moved
-			     at 0:11 (a layout shift each such tick). -->
-			<p class="time" data-damage-exempt="time">
-				<span class="elapsed" bind:this={elapsed} data-fit={fit}></span>{ofLength}
-			</p>
-		{:else}
-			<p class="time" data-damage-exempt="time">{t.tv.t04.time(position, durationSec)}</p>
-		{/if}
 		<!-- #4304: with no turn next the band says nothing, unless it's the night's last song. -->
 		{#if onScreen.next === 'off' || (!nextUp && !lastCall)}
 			<span class="gap"></span>
@@ -296,36 +272,9 @@
 		min-block-size: var(--enc-space-3xl);
 	}
 	/* TV-74: each damage-exempt box is its own paint layer, so its tick repaints it alone, not the whole band. */
-	.time,
 	.tag,
 	.beat {
 		position: relative;
-	}
-	.time {
-		flex: none;
-		inline-size: 6.5em;
-		margin: 0;
-		font-family: var(--enc-font-family-body);
-		font-size: var(--enc-font-size-tv960-secondary);
-		font-variant-numeric: tabular-nums;
-		/* #3729: the font's own advances, not hinted ones. Hinting rounds each tabular figure to a whole pixel apart
-		   (25, 26 or 27 px at this size on Chromium for Linux), so the time still changed width as it ticked. */
-		text-rendering: geometricPrecision;
-		color: var(--enc-color-text-secondary);
-	}
-	/* At the box's end: on a 10:00+ song "0:05" is a figure short of the box, so the spare goes before it. */
-	.elapsed {
-		display: inline-block;
-		white-space: nowrap;
-		text-align: end;
-	}
-	/* The box's width only: a zero-height line the elapsed text is never narrower than. */
-	.elapsed::before {
-		content: attr(data-fit);
-		display: block;
-		block-size: 0;
-		overflow: hidden;
-		visibility: hidden;
 	}
 	/* Painted above the stage's middle and the track: its one Get ready brighten then promotes nothing after it. */
 	.next {

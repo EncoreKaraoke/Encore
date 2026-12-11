@@ -71,7 +71,7 @@ test('readme: phone and TV frames', async ({ browser, world }, testInfo) => {
 		const maya = await world.openPhone('Maya', { stop: 'End' });
 		await expect(tv.locator(SEL.tvLobby)).toBeVisible();
 		await expect(tv.locator(SEL.tvQr).first()).toBeVisible();
-		await expect(tv.locator(SEL.tvWhosHere)).toContainText("Who's here - 3");
+		await expect(tv.locator(SEL.tvWhosHere)).toContainText('3 here');
 		await shoot(tv, 'tv-lobby');
 
 		for (const song of SONGS) await readySong(world, theo, song);

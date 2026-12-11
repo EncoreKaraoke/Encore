@@ -32,10 +32,10 @@
 	{#if partner}
 		<span class="avatar" aria-hidden="true" style:--a={slotColour(partner.slot)}>{personInitial(partner)}</span>
 	{/if}
-	<bdi class="name">{person.firstName}</bdi>
+	<bdi class="name" data-tv-role="name">{person.firstName}</bdi>
 	{#if partner}
 		<span class="amp" aria-hidden="true">{t.tv.chip.and}</span>
-		<bdi class="name">{partner.firstName}</bdi>
+		<bdi class="name" data-tv-role="name">{partner.firstName}</bdi>
 	{/if}
 	{#if showHost && person.isHost}<span class="host">{t.tv.chip.host}</span>{/if}
 </span>

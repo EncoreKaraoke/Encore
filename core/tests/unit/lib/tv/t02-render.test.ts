@@ -44,9 +44,10 @@ test('T-02/join adds nobody (#2852); T-02/empty leaves the line empty (#2853)', 
 	expect(tvAt({ at: 'theo', state: 'T-02/empty' }).line.turns).toHaveLength(0);
 });
 
-test('T-02/open asks anyone to sing the second waiting turn; T-02/held holds the next song', () => {
+test('T-02/open asks anyone to sing the second waiting turn; T-02/held holds the one after the hero', () => {
 	expect(tvAt({ at: 'jo', state: 'T-02/open' }).line.turns.filter((t) => t.openDuet)).toHaveLength(1);
-	expect(tvAt({ at: 'jo', state: 'T-02/held' }).line.turns[0]?.status).toBe('held');
+	// DL-BLD-168: the Then card leaves the hero out, so the held song is the card's first row.
+	expect(tvAt({ at: 'jo', state: 'T-02/held' }).line.turns[1]?.status).toBe('held');
 });
 
 test("T-02/surprise (#1463): the next turn's song is the stand-in, and the real one leaves the TV's list", () => {

@@ -42,6 +42,8 @@ export interface TvSelectors {
 	hereCount: string;
 	hereChip: string;
 	chipName: string;
+	/** DL-OWN-24 (intended diff): T-04 shows the song alone, so the prototype's "Title - Artist" is read to its title. */
+	songTitleOnly?: boolean;
 }
 
 /** The 1080 prototype (tv.js). */
@@ -70,9 +72,10 @@ export const APP_TV: TvSelectors = {
 	rowNames: '.name',
 	rowTitle: '.song bdi, .song em',
 	lineMore: '[data-line-more]',
-	hereCount: '[data-whos-here] .label, [data-whos-here] .count',
-	hereChip: '[data-whos-here] [data-here-chip]',
-	chipName: '.name'
+	hereCount: '[data-whos-here] .count',
+	// DL-OWN-23 (intended diff): bubbles at every headcount; each one's name is its visually hidden copy.
+	hereChip: '[data-whos-here] [data-bubble]',
+	chipName: '.vh'
 };
 
 /** A field a screen doesn't have. */
@@ -112,7 +115,8 @@ export const PROTO_T04: TvSelectors = {
 	rowNames: '.chip .nm',
 	rowTitle: '.st',
 	hereChip: NONE,
-	chipName: NONE
+	chipName: NONE,
+	songTitleOnly: true
 };
 export const APP_T04: TvSelectors = {
 	...none,
@@ -164,7 +168,7 @@ export function readTv(page: Page, sel: TvSelectors): Promise<TvSemantic> {
 			sign: text(first(s.sign)).toLowerCase() || null,
 			hero: s.heroPrefix && hero.startsWith(s.heroPrefix) ? hero.slice(s.heroPrefix.length) : hero,
 			lead: text(first(s.lead)) || null,
-			song: songOf(first(s.song)),
+			song: s.songTitleOnly ? songOf(first(s.song)).split(' - ')[0] : songOf(first(s.song)),
 			line: rows,
 			lineTotal: rows.length + more(s.lineMore),
 			hereCount: count ? Number(count) : null,
@@ -179,23 +183,24 @@ export function readTv(page: Page, sel: TvSelectors): Promise<TvSemantic> {
  *  - T-02's left column drops "Nice one" first when it can't fit (TVS-14), so an app with no lead matches one;
  *  - at the doors (the warm-up's Open sign) the warm card says to pick one, so the app's mic-free hero has no "Pick a
  *    song on your phone" under it (#4657);
- *  - after a failed song, Next up says the turn is picking another, so the app's line row for that turn has no title
- *    (#4657): the prototype's "Names: Picking another song" row reads as "Names: ". */
+ *  - DL-OWN-23 (intended diff): Who's here is bubbles at every headcount, so a prototype crowd with no chips compares
+ *    none;
+ *  - DL-BLD-168 (intended diff): T-02's line card starts after the hero ("Then"), so the prototype's first row, the
+ *    hero's own, is left out of its rows and its total. */
 export function at960(proto: TvSemantic, app: TvSemantic): [TvSemantic, TvSemantic] {
 	const both = (p: readonly string[], a: readonly string[]) => Math.max(1, Math.min(p.length, a.length));
-	const nLine = both(proto.line, app.line);
-	const nChips = both(proto.hereChips, app.hereChips);
+	const heroRow = (row: string | undefined) => !!proto.hero && !!row?.startsWith(`${proto.hero}: `);
+	const then = heroRow(proto.line[0]) && !heroRow(app.line[0]);
+	const rows = then ? proto.line.slice(1) : proto.line;
+	const nLine = both(rows, app.line);
+	// DL-OWN-23 (intended diff): the app's bubbles name everyone they show, the prototype's crowd bubbles no one.
+	const nChips = proto.hereChips.length ? both(proto.hereChips, app.hereChips) : 0;
 	const dropped =
 		proto.lead?.startsWith('Nice one') || (proto.sign === 'open' && proto.lead === 'Pick a song on your phone');
 	const lead = app.lead === null && dropped ? null : proto.lead;
-	const PICKING = 'Picking another song';
-	const line = proto.line.map((row) =>
-		proto.song === PICKING && row === `${proto.hero}: ${PICKING}` && app.line.includes(`${proto.hero}: `)
-			? `${proto.hero}: `
-			: row
-	);
+	const lineTotal = then ? proto.lineTotal - 1 : proto.lineTotal;
 	return [
-		{ ...proto, lead, line: line.slice(0, nLine), hereChips: proto.hereChips.slice(0, nChips) },
+		{ ...proto, lead, line: rows.slice(0, nLine), lineTotal, hereChips: proto.hereChips.slice(0, nChips) },
 		{ ...app, line: app.line.slice(0, nLine), hereChips: app.hereChips.slice(0, nChips) }
 	];
 }

@@ -1,23 +1,21 @@
-<!-- T-02 Who's here (04 section 3): 1-4 people every chip, 5-8 as many chips as fit before "+ n more" (`fitRow`, once
-  per change on frame.ts), 9 and up the 8 newest bubbles, fewer when the host chip leaves less room (`fitBubbles`), and
-  "n here"; newest first, the host chip last and never
-  shrunk. The newest arrival is lit for the join flourish's 2 s; with the `glow-flicker` extra on, its chip also
-  flickers once, in the flourish slot (`tv/glow-flicker.ts`, TVS-28c). A live
-  room notice takes over the row and its label (TVS-17); the host chip stays. -->
+<!-- T-02 Who's here (04 section 3, DL-OWN-23): at every headcount the 8 newest bubbles, fewer when the host chip leaves
+  less room (`fitBubbles`, once per change on frame.ts), and "n here"; newest first, the host chip last and never
+  shrunk. The newest arrival's bubble is lit and named for the join flourish's 2 s; with the `glow-flicker` extra on,
+  it also flickers once, in the flourish slot (`tv/glow-flicker.ts`, TVS-28c). A live room notice takes over the row
+  and its label (TVS-17); the host chip stays. -->
 <script lang="ts">
 	import type { TvNoticeView } from '$lib/party/types';
 	import type { TvSnapshot } from '$lib/contract';
 	import { t } from '$lib/copy/en-tv';
 	import { besideHostChip } from '../notices/queue';
-	import TvChip from '../chips/TvChip.svelte';
 	import TvBubbles from '../chips/TvBubbles.svelte';
 	import HostChip from '../notices/HostChip.svelte';
 	import RoomNotice from '../notices/RoomNotice.svelte';
 	import { personOf } from '../person';
-	import { fitBubbles, fitRow, hereTier, watchFit } from '../fit';
+	import { fitBubbles, watchFit } from '../fit';
 	import { tvClock, TV_HOLD_MS } from '../rotation-clock';
 	import { arrival } from '../screens/attract';
-	import { glowFlicker, warmFlicker } from '../glow-flicker';
+	import { warmFlicker } from '../glow-flicker';
 
 	let {
 		here,
@@ -28,13 +26,12 @@
 		here: TvSnapshot['here'];
 		people: TvSnapshot['people'];
 		notices: readonly TvNoticeView[];
-		/** D-48 `glow-flicker` is on: the newcomer's chip flickers in the flourish slot as it lights (TVS-28c). */
+		/** D-48 `glow-flicker` is on: the newcomer's bubble flickers in the flourish slot as it lights (TVS-28c). */
 		flicker?: boolean;
 	} = $props();
 	$effect(() => warmFlicker(flicker));
 
 	const shown = $derived(here.newest.map((p) => personOf(people, p.singerId)).filter((p) => !!p));
-	const tier = $derived(hereTier(here.count));
 	const host = $derived(here.host ? personOf(people, here.host.by.singerId) : null);
 	// The host chip stays beside a notice: DL-BLD-89's filter (#4447).
 	const told = $derived(besideHostChip(notices, host, here.host?.locks ?? []));
@@ -56,22 +53,14 @@
 	$effect(() => () => unlight?.());
 
 	let row = $state<HTMLElement>();
-	let more = $state<HTMLElement>();
 	let count = $state<HTMLElement>();
 	let fit: ReturnType<typeof watchFit> | null = null;
 	$effect(() => {
-		if (!row || tier === 'full') return;
-		const r = row;
-		const m = more;
-		const c = count;
-		// The host chip is beside the row, not in it, so the row's own width is what the chips may use.
-		if (tier === 'fit' && m)
-			fit = watchFit(r, () =>
-				fitRow(r, { items: [...r.querySelectorAll<HTMLElement>('[data-here-chip]')], more: m, total: here.count })
-			);
+		if (!row || !count) return;
+		const [r, c] = [row, count];
 		// #4689: a host chip that lists its locks leaves the bubbles less than their 8, so the last ones go and "n here"
 		// stays whole beside them.
-		else if (tier === 'bubbles' && c) fit = watchFit(r, () => fitBubbles(r, c));
+		fit = watchFit(r, () => fitBubbles(r, c));
 		return () => {
 			fit?.stop();
 			fit = null;
@@ -85,22 +74,18 @@
 	});
 </script>
 
-<div class="here" data-whos-here data-tier={tier}>
+<div class="here" data-whos-here>
 	<div class="people">
 		<RoomNotice notices={told}>
-			<p class="label">{t.tv.whosHere.label(here.count)}</p>
+			<p class="label">{t.tv.whosHere.label}</p>
 			<div class="row" bind:this={row}>
-				{#if tier === 'bubbles'}
-					<TvBubbles people={shown} count={here.count} newcomer={shown.find((p) => p.id === arriving)} />
-					<span class="count" bind:this={count}>{t.tv.whosHere.count(here.count)}</span>
-				{:else}
-					{#each shown as p (p.id)}
-						<span class="slot" data-here-chip {@attach glowFlicker(flicker && p.id === arriving, { slot: true })}
-							><TvChip person={p} size="md" showHost={p.id === host?.id} arriving={p.id === arriving} /></span
-						>
-					{/each}
-					<span class="count" bind:this={more} hidden></span>
-				{/if}
+				<TvBubbles
+					people={shown}
+					count={here.count}
+					newcomer={shown.find((p) => p.id === arriving)}
+					flicker={flicker}
+				/>
+				<span class="count" bind:this={count}>{t.tv.whosHere.count(here.count)}</span>
 			</div>
 		</RoomNotice>
 	</div>
@@ -135,30 +120,10 @@
 		min-width: 0;
 		contain: layout paint;
 	}
-	.slot {
-		display: flex;
-		flex: none;
-	}
-	/* #5141: `fitRow` squeezes a lone chip that doesn't fit beside "+ n more": the chip, not the count, gives way, its
-	   name to "…" (TV-09). */
-	.slot:global([data-fit-squeeze]) {
-		flex: 0 1 auto;
-		min-width: 0;
-	}
-	.slot:global([data-fit-squeeze]) > :global(.chip) {
-		flex-shrink: 1;
-	}
-	/* `fitRow` hides chips that don't fit. */
-	.row :global([data-here-chip][hidden]) {
-		display: none;
-	}
 	.count {
 		flex: none;
 		font-size: var(--enc-font-size-tv960-secondary);
 		font-variant-numeric: tabular-nums;
-	}
-	.count[hidden] {
-		display: none;
 	}
 	.host {
 		display: flex;

@@ -215,18 +215,15 @@ async function searchAndQueue(world: World, page: Page, term: string = SEARCH_TE
 		.toBeGreaterThan(before);
 }
 
-/** How many people the new TV's Who's here row counts (T-02, lobby/WhosHere.svelte): "Who's here - n" up to 8, then
- *  "n here" beside the bubbles. Away is not here (server/tv/tv-snapshot.ts counts `p.here`), so an away singer
+/** How many people the new TV's Who's here row counts (T-02, lobby/WhosHere.svelte): "n here" beside the bubbles at
+ *  every headcount (DL-OWN-23). Away is not here (server/tv/tv-snapshot.ts counts `p.here`), so an away singer
  *  leaves the count rather than going grey. Null when no lobby is up. */
 async function hereCount(tv: Page): Promise<number | null> {
 	return tv.evaluate((sel) => {
 		const row = document.querySelector(sel);
 		if (!row) return null;
-		const text = [row.querySelector('.label'), row.querySelector('.count:not([hidden])')]
-			.map((el) => el?.textContent ?? '')
-			.join(' ');
-		const n = /- (\d+)|(\d+) here/.exec(text);
-		return n ? Number(n[1] ?? n[2]) : null;
+		const n = /(\d+) here/.exec(row.querySelector('.count')?.textContent ?? '');
+		return n ? Number(n[1]) : null;
 	}, SEL.tvWhosHere);
 }
 

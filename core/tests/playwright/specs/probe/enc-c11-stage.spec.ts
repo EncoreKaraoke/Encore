@@ -307,12 +307,12 @@ test('C11 a notice arriving after an idle stretch leaves at its own expiry; one 
 	await jump(page, 6 * 60_000);
 	await expectJoined(late);
 	await expect(stale.locator('.notice'), 'expired before it arrived').toHaveCount(0);
-	await expect(stale.locator('.title')).toHaveText('Mr Brightside - The Killers');
+	await expect(stale.locator('.title')).toHaveText('Mr Brightside');
 	await jump(page, 4_000);
 	await expect(late.locator('.notice'), 'still up a second before it ends').toHaveCount(1);
 	await jump(page, 1_000);
 	await expect(late.locator('.notice')).toHaveCount(0);
-	await expect(late.locator('.title')).toHaveText('Mr Brightside - The Killers');
+	await expect(late.locator('.title')).toHaveText('Mr Brightside');
 });
 
 test('C11 a room notice leaves at its expiry, and the title takes its place again', async ({ browser }, info) => {
@@ -331,7 +331,7 @@ test('C11 a room notice leaves at its expiry, and the title takes its place agai
 	if (film.recordVideo) await page.waitForTimeout(1_000);
 	await jump(page, 1_000);
 	await expect(ends.locator('.notice')).toHaveCount(0);
-	await expect(ends.locator('.title')).toHaveText('Mr Brightside - The Killers');
+	await expect(ends.locator('.title')).toHaveText('Mr Brightside');
 	// The one that has not ended stays.
 	await expect(page.locator('[data-case="room-notice"] .notice')).toHaveCount(1);
 	if (film.recordVideo) await page.waitForTimeout(1_000);
@@ -365,9 +365,10 @@ test('C11 states: the copy each state shows', async ({ page }) => {
 	await expect(s('then-again-soon').locator('.next .label[data-look="ready"]')).toHaveText('Get ready');
 	await expect(s('singing').locator('.next .label[data-look="next"]')).toHaveText('Up next');
 	await expect(s('last-song').locator('.next')).toHaveText('Last song of the night');
-	await expect(s('singing').locator('.title')).toHaveText('Mr Brightside - The Killers');
-	await expect(s('singing').locator('.time')).toHaveText('1:23 / 3:42');
-	await expect(s('singing').locator('.join')).toContainText('PINE 42');
+	// DL-OWN-24: the song alone, no time, and the join mark is the code alone.
+	await expect(s('singing').locator('.title')).toHaveText('Mr Brightside');
+	await expect(s('singing').locator('.time')).toHaveCount(0);
+	await expect(s('singing').locator('.join')).toHaveText('PINE 42');
 	for (const words of ['words-only', 'words-duet']) {
 		await expect(s(words).locator('header, footer')).toHaveCount(0);
 		await expect(s(words).locator('.ly[data-role="far"]')).toHaveCount(0);

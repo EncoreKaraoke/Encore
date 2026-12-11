@@ -1,6 +1,6 @@
 // T-02 Lobby / between songs: what the screen shows, from its TvSnapshot alone. Pure, so every section 5 state is a unit
 // test; the components only lay it out.
-import type { Phase, PersonRef, TvIdea, TvLastSong, TvSnapshot, TvTurn } from '$lib/contract';
+import type { Phase, PersonRef, TvIdea, TvLastSong, TvSnapshot, TvTicker, TvTurn } from '$lib/contract';
 import { t } from '$lib/copy/en-tv';
 
 /** T-02 section 3 "Phase looks": last call is late's own look. */
@@ -16,11 +16,9 @@ export function signOf(look: LobbyLook, nextUp: TvTurn | null): 'up-next' | 'ope
 	return nextUp ? 'up-next' : 'open';
 }
 
-/** The line card's title: late counts down what is left of the night. */
-export function lineTitle(look: LobbyLook, total: number): string {
-	if (look === 'peak' || look === 'warmup') return t.tv.t02.theLine;
-	return total === 1 ? t.tv.t02.lastSongTitle : t.tv.t02.songsLeft;
-}
+/** The "Then" card's turns to count (DL-BLD-168): every turn but the hero's, which the left column already names. */
+export const thenTotal = (line: TvSnapshot['line'], heroId: string | undefined): number =>
+	lineTotal(line) - (heroId && line.turns.some((x) => x.id === heroId) ? 1 : 0);
 
 /** A turn's people, as the hero and the rows name them: "Priya & Mina". Unknown people read as nothing. */
 export function namesOf(turn: Pick<TvTurn, 'singer' | 'partner'>, people: TvSnapshot['people']): string {
@@ -64,6 +62,17 @@ export function boxLineOf(warnings: TvSnapshot['boxWarnings']): { key: 'maker' |
 export function groupsOf<T>(items: readonly T[], size: number): T[][] {
 	const out: T[][] = [];
 	for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+	return out;
+}
+
+/** T-02's one Rotator (TV-16, DL-OWN-23): the ideas (cards or Up for grabs groups) and the ticker facts, taking turns
+ *  while both last, then the rest of whichever is longer. */
+export function rotationOf<A>(ideas: readonly A[], facts: readonly TvTicker[]): ({ idea: A } | { fact: TvTicker })[] {
+	const out: ({ idea: A } | { fact: TvTicker })[] = [];
+	for (let i = 0; i < Math.max(ideas.length, facts.length); i++) {
+		if (i < ideas.length) out.push({ idea: ideas[i]! });
+		if (i < facts.length) out.push({ fact: facts[i]! });
+	}
 	return out;
 }
 

@@ -3,9 +3,9 @@
   here; each column fits by height once per change on frame.ts, a rotator's turn included (left drops "Nice one", right
   folds line rows into "+ n more" and drops Up for grabs songs from the bottom, then groups them in as many as showed).
   Nothing here takes focus (section 6).
-  The ideas are the room's Up for grabs (`tvIdeasOf`); with none there is no Up for grabs section at all
-  (owner ruling: less text, so no "Ideas empty" row). The ticker (Rotator b, #3855) takes the left column at peak and
-  in an empty room, and the ideas' place at last call. -->
+  The ideas are the room's Up for grabs (`tvIdeasOf`); with none there is no Up for grabs heading at all
+  (owner ruling: less text, so no "Ideas empty" row). The ideas and the ticker facts (#3855) take turns in one Rotator
+  in the right column (DL-OWN-23); the "Then" card lists the turns after the hero (DL-BLD-168). -->
 <script lang="ts">
 	import type { TvSnapshot } from '$lib/contract';
 	import { t } from '$lib/copy/en-tv';
@@ -31,14 +31,15 @@
 		boxLineOf,
 		groupsOf,
 		ideaWhyOf,
-		lineTitle,
 		lineTotal,
 		lookOf,
 		namesOf,
 		niceOneOf,
 		openDuetOf,
 		phaseCardOf,
-		signOf
+		rotationOf,
+		signOf,
+		thenTotal
 	} from './lobby';
 	import { onFrame } from '../frame';
 	import { warmOnward } from './onward-warm';
@@ -60,6 +61,7 @@
 	const last = $derived(tv.scenePayload.scene === 'lobby' ? tv.scenePayload.last : undefined);
 	const niceOne = $derived(niceOneOf(last, tv.people));
 	const total = $derived(lineTotal(tv.line));
+	const then = $derived(thenTotal(tv.line, next?.id));
 	const lineIds = $derived(tv.line.turns.map((turn) => turn.id).join(' '));
 	const card = $derived(phaseCardOf(look, total));
 	const box = $derived(boxLineOf(tv.boxWarnings));
@@ -75,8 +77,7 @@
 	const UP_FOR_GRABS = 3;
 	let per = $state(UP_FOR_GRABS);
 	const groups = $derived(groupsOf(ideas, per));
-	// The prototype's `ticker()` places: the left column at peak and with nobody next, the right one at last call.
-	const tickerLeft = $derived(tv.ticker.length > 0 && (!next || look === 'peak'));
+	const turnsUp = $derived(rotationOf(empty ? groups : ideas.map((idea) => [idea]), tv.ticker));
 
 	let left = $state<HTMLElement>();
 	let right = $state<HTMLElement>();
@@ -84,10 +85,8 @@
 	let rightFit: ReturnType<typeof watchFit> | undefined;
 	// What the left column shows: a change mid-night (the box line coming, a new turn up next) refits it, as its size,
 	// a frame box, doesn't change with it (#4689).
-	const leftKey = $derived(
-		[next?.id, next?.status, next?.song?.title, niceOne, tickerLeft, tv.ticker.length, card?.join(), box?.key].join('|')
-	);
-	// TVS-14: the left column drops the ticker, then "Nice one", then "Next up", then folds the song line to one line, then drops the
+	const leftKey = $derived([next?.id, next?.status, next?.song?.title, niceOne, card?.join(), box?.key].join('|'));
+	// TVS-14: the left column drops "Nice one", then "Next up", then folds the song line to one line, then drops the
 	// phase card, until it fits, so `overflow: hidden` never cuts a box (#2734); the right folds line rows from the bottom
 	// into "+ n more", then drops the hint under the line, and Up for grabs drops songs from the bottom, at least one kept. Both read
 	// the column's own overflow, so a card's title, padding and the idea under it count, once per change on frame.ts
@@ -98,7 +97,7 @@
 		if (!left) return;
 		const col = left;
 		const w = (leftFit = watchFit(col, () => {
-			// In `data-drop`'s order, not the column's: the ticker goes first (the T-02 spec's left column, `fitCol`).
+			// In `data-drop`'s order, not the column's (the T-02 spec's left column, `fitCol`).
 			const drop = [...col.querySelectorAll<HTMLElement>('[data-drop]')].sort(
 				(a, b) => Number(a.dataset.drop) - Number(b.dataset.drop)
 			);
@@ -130,7 +129,7 @@
 	$effect(() => {
 		if (!right) return;
 		const col = right;
-		const n = total;
+		const n = then;
 		// A new turn in the line at the same total (a failed turn back in its place, a move) brings a row the last
 		// pass never folded, so the column refits on which turns it holds too (#4305).
 		void lineIds;
@@ -143,7 +142,7 @@
 			const ideas = [...col.querySelectorAll<HTMLElement>('[data-up-for-grabs] [data-idea]')];
 			const rows = [...col.querySelectorAll<HTMLElement>('[data-line-row]')];
 			const more = col.querySelector<HTMLElement>('[data-line-more]');
-			// The card under the line (an idea, the last-call ticker, #3855): the line folds first (T-02 section 3), and
+			// The card under the line (the Rotator's idea or fact, #3855): the line folds first (T-02 section 3), and
 			// the card goes only when the kept row and it still don't fit; then the line unfolds into its room. An open
 			// duet is no hint, so it always stays.
 			const extra = col.querySelector<HTMLElement>('[data-right-extra]');
@@ -182,9 +181,9 @@
 		}));
 		return w.stop;
 	});
-	// New ideas, a new group size, or the empty room's Up for grabs coming or going change what the column holds.
+	// New ideas or facts, a new group size, or the empty room's Up for grabs coming or going change what the column holds.
 	$effect(() => {
-		void [ideaIds, per, empty];
+		void [ideaIds, tv.ticker.length, per, empty];
 		rightFit?.refit();
 	});
 	/** The column's height when Up for grabs last took a smaller group. */
@@ -231,9 +230,6 @@
 				{/if}
 			</p>
 		{/if}
-		{#if tickerLeft}<div data-drop="1" data-ticker-slot>
-				<Ticker facts={tv.ticker} people={tv.people} onturn={() => leftFit?.refit()} />
-			</div>{/if}
 		{#if card}
 			<div class="card ring" data-phase-card data-look={look}>
 				{#if look === 'warmup'}<People class="big-icon" aria-hidden="true" />{:else}<Moon
@@ -263,29 +259,33 @@
 				</span>
 			</div>
 		{/if}
-		{#if empty}
-			<!-- Nothing to offer is no section at all, not a heading over nothing (less text). -->
-			{#if ideas.length}
-				<h2 class="heading">{t.tv.t02.upForGrabs}</h2>
-				<Rotator items={groups} slot="a" onturn={() => rightFit?.refit()}>
-					{#snippet child(group)}
-						<div class="group" data-up-for-grabs>
-							{#each group as song (song.id)}
-								<IdeaCard song={song} why={ideaWhyOf(song, ideas)} sign={song.signColour} />
-							{/each}
-						</div>
-					{/snippet}
-				</Rotator>
+		{#snippet turn(item: (typeof turnsUp)[number])}
+			{#if 'fact' in item}
+				<Ticker fact={item.fact} people={tv.people} />
+			{:else if empty}
+				<div class="group" data-up-for-grabs>
+					{#each item.idea as song (song.id)}
+						<IdeaCard song={song} why={ideaWhyOf(song, ideas)} sign={song.signColour} />
+					{/each}
+				</div>
+			{:else}
+				{@const idea = item.idea[0]!}
+				<IdeaCard song={idea} why={ideaWhyOf(idea, ideas)} sign={idea.signColour} add />
 			{/if}
+		{/snippet}
+		{#if empty}
+			<!-- Nothing to offer is no heading at all, not a heading over nothing (less text). -->
+			{#if ideas.length}<h2 class="heading">{t.tv.t02.upForGrabs}</h2>{/if}
+			<Rotator items={turnsUp} slot="a" onturn={() => rightFit?.refit()} child={turn} />
 		{:else}
-			{#if look !== 'warmup'}
+			{#if look !== 'warmup' && then > 0}
 				<LineCard
 					turns={tv.line.turns}
 					more={tv.line.more}
-					title={lineTitle(look, total)}
+					title={t.tv.t03.then}
 					maxRows={3}
 					people={tv.people}
-					nextId={next?.id}
+					skip={next?.id}
 				/>
 			{/if}
 			{#if duet && duetBody}
@@ -301,15 +301,7 @@
 				</div>
 			{:else}
 				<div class="extra" data-right-extra>
-					{#if look === 'last-call'}
-						<Ticker facts={tv.ticker} people={tv.people} onturn={() => rightFit?.refit()} />
-					{:else}
-						<Rotator items={ideas} slot="a" onturn={() => rightFit?.refit()}>
-							{#snippet child(idea)}
-								<IdeaCard song={idea} why={ideaWhyOf(idea, ideas)} sign={idea.signColour} add />
-							{/snippet}
-						</Rotator>
-					{/if}
+					<Rotator items={turnsUp} slot="a" onturn={() => rightFit?.refit()} child={turn} />
 				</div>
 			{/if}
 		{/if}

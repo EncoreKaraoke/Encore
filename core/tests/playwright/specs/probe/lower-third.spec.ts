@@ -15,7 +15,7 @@ import type { Page } from '@playwright/test';
 
 /** T-04's band: the singer's chip and the song's title. */
 const BAND_NAME = `${SEL.tvStage} header.band .chip .name`;
-const BAND_SONG = `${SEL.tvStage} header.band .title .song`;
+const BAND_SONG = `${SEL.tvStage} header.band .title`;
 
 /** The old probe's own cadence, and it is load-bearing: the wall is repainted off a socket frame, so a
  *  sparser series can straddle the handover and attribute song 1's name to song 2. */

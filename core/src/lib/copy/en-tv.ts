@@ -23,7 +23,7 @@ export const t = {
 		// -- Cross-screen keys (01 section 8.1) --
 		sign: { open: 'Open', upNext: 'Up next', lastCall: 'Last call' },
 		code: (c: string) => `${c.slice(0, 4)} ${c.slice(4)}`,
-		join: { label: 'Join', none: "Can't show a join code" },
+		join: { label: 'Join' },
 		line: { onHold: 'On hold', picking: 'Picking another song' },
 		box: {
 			maker: 'New songs on hold',
@@ -150,9 +150,6 @@ export const t = {
 			nextUp: 'Up next',
 			niceOne: (who: string) => `Nice one, ${who}`,
 			upForGrabs: 'Up for grabs',
-			theLine: 'The line',
-			songsLeft: 'Songs left',
-			lastSongTitle: 'The last song',
 			// The first part is bold.
 			warmCard: ['Come on in.', ' Pick an easy one.'] as const,
 			// An empty line counts nothing: "0 songs left" is no news (#4078).
@@ -189,9 +186,9 @@ export const t = {
 				slow: 'Something slow'
 			}
 		},
-		// T-02's Who's here row (04 section 3): the label to 8 people, then "Who's here" and the count by the bubbles.
+		// T-02's Who's here row (04 section 3, DL-OWN-23): the label, then the bubbles and their count.
 		whosHere: {
-			label: (n: number) => (n <= 8 ? `Who's here - ${n}` : "Who's here"),
+			label: "Who's here",
 			count: (n: number) => `${n} here`
 		},
 
@@ -208,8 +205,7 @@ export const t = {
 			singOut: 'Sing your heart out',
 			noLyrics: 'No lyrics',
 			catchingUp: 'Catching up',
-			reconnecting: 'Reconnecting...',
-			time: (p: number, d: number) => `${mmss(p)} / ${mmss(d)}`
+			reconnecting: 'Reconnecting...'
 		},
 		// -- The cheer lane (CheerLayer, DL-BLD-51) --
 		cheer: {
