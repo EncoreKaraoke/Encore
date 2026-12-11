@@ -12,7 +12,7 @@ import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { SavedWorkers } from '$lib/server/jobs/saved-workers';
 import { LocalMediaStore } from '$lib/server/media/store';
 import { sidecarFromMedia, writeSidecar } from '$lib/server/media/sidecar';
-import { checkNetwork, networkOf } from '$lib/server/admin/box-settings';
+import { checkNetwork, hereOrigin, networkOf } from '$lib/server/admin/box-settings';
 import { CLEAR_AFTER_MS } from '$lib/server/admin/storage';
 import { EMPTY_SONG_PROFILE, type Media } from '$lib/contract';
 import type { EncoreApp } from '$lib/server/app';
@@ -196,6 +196,44 @@ test('#2575: the rules save is all or nothing; a failing profile or global save 
 	expect((await put()).status).toBe(200);
 	expect(settings.getProfile().stems.autoUpgrade).toBe(true);
 	expect(settings.getGlobal()).toMatchObject({ maxProcessesPerSinger: 0, maxPhones: 12 });
+});
+
+test('#5280: a private IPv4 or .local address this browser used is offered as `here`; loopback, public, single-label are not', () => {
+	const at = (u: string) => hereOrigin(new URL(u));
+	expect(at('http://192.168.1.20:3000/admin')).toBe('http://192.168.1.20:3000');
+	expect(at('http://10.0.0.5:8080/admin')).toBe('http://10.0.0.5:8080');
+	expect(at('http://encore.local:3000/admin')).toBe('http://encore.local:3000');
+	for (const u of [
+		'http://127.0.0.1:3000/',
+		'http://localhost:3000/',
+		'http://169.254.1.2:3000/',
+		'http://8.8.8.8:3000/',
+		'https://karaoke.example/',
+		'http://encore:3000/',
+		'http://[::1]:3000/'
+	])
+		expect(at(u)).toBeNull();
+	expect(hereOrigin(undefined)).toBeNull();
+});
+
+test('#5280: with no address, GET offers the request`s host once; saved, it stays `here`, not the proxy', async () => {
+	const { app, admin } = install();
+	app.settings.setGlobal({ joinOrigin: '' });
+	const info = await data<{ joinOrigin: string; options: { origin: string; kind: string }[] }>(
+		await network.GET(event('/api/admin/network', admin))
+	);
+	expect(info.options.filter((o) => o.kind === 'here')).toEqual([{ origin: ORIGIN, kind: 'here' }]);
+	// Nothing is saved by itself.
+	expect(app.settings.getGlobal().joinOrigin).toBe('');
+	const saved = await data<{ joinOrigin: string; options: { origin: string; kind: string }[] }>(
+		await network.PUT(event('/api/admin/network', admin, 'PUT', { joinOrigin: ORIGIN }))
+	);
+	expect(saved.joinOrigin).toBe(ORIGIN);
+	expect(saved.options.filter((o) => o.origin === ORIGIN)).toEqual([{ origin: ORIGIN, kind: 'here' }]);
+	expect(app.settings.getProxyOrigin()).toBe('');
+	// Another browser on loopback still sees the saved one as a choice.
+	const other = networkOf(app as unknown as EncoreApp, new URL('http://127.0.0.1:3000/admin'));
+	expect(other.options).toContainEqual({ origin: ORIGIN, kind: 'here' });
 });
 
 test('network: the saved address is offered as the proxy one; PUT answers NetworkInfo; the check is kept as lastCheck', async () => {

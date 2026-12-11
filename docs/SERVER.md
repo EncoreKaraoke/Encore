@@ -88,6 +88,11 @@ key the route doesn't take, or a value out of range, is a `400` and writes nothi
   one that is neither `ENCORE_PUBLIC_ORIGIN` nor the box's own reads as `proxy`), and the last check.
   `PUT { joinOrigin }` saves it (`''` is the default) and answers `NetworkInfo`; Undo is a second `PUT`. A saved
   proxy address is also kept in `global_settings.proxy_origin`, so it stays on offer once another is picked (#4899).
+  The address the admin's own request reached the box at is offered too, as `here` (#5280, `hereOrigin`), when it is
+  a private IPv4 (not loopback or link-local) or a `<name>.local`: inside a bridge container `joinCandidates()` is
+  empty, and that request already took the path a phone needs. It is offered, never saved by itself; saved, it stays
+  `here` rather than `proxy`. The Host it reads is the caller's, but only an admin sees it, and core's Host check
+  (421) has already refused any name that isn't an IP, `localhost`, the join address or an allowed one.
   `DELETE /network` forgets it and answers `NetworkInfo`; `409 stale` while it is the join address.
   `POST /network/check` fetches `<joinOrigin>/health` (5 s, no redirects) and keeps the result as `lastCheck`.
   Any well-formed origin is taken, not only the offered ones D-46 names: a proxy address is typed in, so it is in no
