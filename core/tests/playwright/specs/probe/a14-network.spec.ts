@@ -94,6 +94,35 @@ test('A-14-AT-02: picking the http address shows the plain-http check; Undo puts
 	await expect(page.locator('.qr .caption')).toHaveText(n.newCode.group);
 });
 
+// #5280: a box with no address offers the one this browser used. The world opens core by a container name, which is
+// never offered, so the first read names a LAN address as a phone's browser would have; Use is the real PUT.
+for (const viewport of [PHONE, { width: 320, height: 640 }])
+	test(`A-14-AT-07: with no address, Use {this browser's address} saves it and Phones joining reads Ready (${viewport.width})`, async ({
+		world,
+		browser
+	}) => {
+		const page = await admin(world, browser, viewport);
+		let first = true;
+		await page.route('**/api/admin/network', async (route) => {
+			if (!first || route.request().method() !== 'GET') return route.continue();
+			first = false;
+			const real = await (await route.fetch()).json();
+			expect(real.data.joinOrigin).toBe('');
+			await route.fulfill({ json: { ...real, data: { ...real.data, options: [{ origin: HTTP, kind: 'here' }] } } });
+		});
+		await page.goto('/admin/network');
+		const use = page.getByRole('button', { name: n.reach.use(new URL(HTTP).host) });
+		await expect(page.getByText(n.reach.none, { exact: true })).toBeVisible();
+		await expect(use).toBeInViewport();
+		await expect(page.getByText(n.reach.noneLine)).toHaveCount(0);
+		if (SHOTS) await page.screenshot({ path: join(SHOTS, `a14-use-p${viewport.width}.png`), fullPage: true });
+		await use.click();
+		await expect(page.getByText(n.address.saved, { exact: true })).toBeVisible();
+		await expect(page.getByRole('button', { name: t.admin.library.undo })).toBeVisible();
+		const checks = await (await page.request.get('/api/room/checks')).json();
+		expect(checks.data.find((c: { id: string }) => c.id === 'join').state).toBe('ready');
+	});
+
 test('A-14-AT-04: a new room code asks first, then the code changes', async ({ world, browser }) => {
 	const page = await admin(world, browser);
 	await joinHere(world, page);
