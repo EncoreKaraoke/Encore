@@ -136,6 +136,9 @@
 	const subOf = (line: BuiltLine, role: string) =>
 		role === 'far' ? undefined : readings ? line.reading : translate ? line.english : undefined;
 	const bar = $derived(readings && translate && !instrumental ? lines?.[current]?.english : undefined);
+	// #5492, T-04 §8 (DL-BLD-200): the reading fills with the words as the lit line's second wipe pair, only while no
+	// extra is live on the stage; with one, its layer budget is spent and the reading stays still.
+	const fillReading = $derived(readings && !cheers?.hype && !cheers?.dense && !viz?.live && !flicker);
 	const time = $derived(mmss(instrumentalSec));
 	const instrumentalText = $derived(t.tv.t04.instrumental(instrumentalSec));
 
@@ -215,6 +218,10 @@
 			const dim = all.filter(wide);
 			dim.forEach((ly) => ly.setAttribute('data-step', 'dim'));
 			dim.filter(wide).forEach((ly) => ly.setAttribute('data-step', 'wrap'));
+			// #5492: a filling reading too wide for one line wraps and stays still (LyricRow's `.sub-row`).
+			const subs = [...el.querySelectorAll<HTMLElement>('.sub-row')];
+			subs.forEach((r) => r.removeAttribute('data-wrap'));
+			subs.filter((r) => r.scrollWidth > r.clientWidth + 0.5).forEach((r) => r.setAttribute('data-wrap', ''));
 			const rows = (role: string) => el.querySelectorAll<HTMLElement>(`.ly[data-role='${role}']`);
 			// Every row, not only far and prev: a row is kept as its line moves up (far, next, current), so a far line
 			// hidden a moment ago would otherwise stay hidden as next or current.
@@ -303,6 +310,7 @@
 						sung={s.role === 'cur' ? (wipe ? sung : 1) : 0}
 						engine={wipe ? engine : null}
 						sub={subOf(s.line, s.role)}
+						fillSub={fillReading}
 					/>
 				{/each}
 			{/if}

@@ -551,7 +551,7 @@ test('parseLyricsDoc keeps the translation, and readings only when they are one 
 	expect(doc!.lines.map((l) => l.translation)).toEqual(['The moon', undefined, undefined, undefined, undefined]);
 });
 
-test('a long line that splits keeps its English on its first row, and its rows read unfilled', () => {
+test('a long line that splits keeps its English on its first row, and each row takes its own words of the reading', () => {
 	const words = wordsWithGaps([
 		['走', 0],
 		['在', 0.05],
@@ -574,7 +574,18 @@ test('a long line that splits keeps its English on its first row, and its rows r
 	};
 	const out = resegmentAnyLength(line);
 	expect(out.map((l) => l.translation)).toEqual(['Walking, looking at the moon', undefined]);
-	expect(out.every((l) => l.readings === undefined)).toBe(true);
+	// #5492: re-based to each row's own reading, so both rows fill.
+	expect(out.map((l) => l.romanization)).toEqual(['zou zai', 'kan yue']);
+	expect(out.map((l) => l.readings)).toEqual([
+		[
+			[0, 3],
+			[4, 7]
+		],
+		[
+			[0, 3],
+			[4, 7]
+		]
+	]);
 });
 
 test('parseLyricsDoc ignores a blank/non-string romanization (if-available, never fabricated)', () => {

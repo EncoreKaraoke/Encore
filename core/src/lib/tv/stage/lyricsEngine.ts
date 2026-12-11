@@ -8,7 +8,7 @@ import { DEFAULT_PARTS } from '$lib/party/derive';
 import { onFrame } from '../frame';
 import { noteDrift, probe } from '../debug';
 import type { createClock } from '../clock';
-import { lineBounds, wordGap, type LyricsDoc, type LyricWord } from '../lyrics';
+import { lineBounds, wordGap, type LyricLine, type LyricsDoc, type LyricWord } from '../lyrics';
 import type { BuiltLine, LinePart } from './types';
 
 /** TV-08: a longer line splits into two rows at build. The owner's ruling (#3590) moves 04's 28 to about two thirds of
@@ -103,6 +103,23 @@ export function splitRows(words: readonly LyricWord[], max = ROW_MAX_CHARS): { t
 	return [rowOf(words.slice(0, at)), rowOf(words.slice(at))];
 }
 
+const timed = (w: LyricWord) => Number.isFinite(w.start) && Number.isFinite(w.end) && w.end >= w.start;
+
+/** `row`'s index for a line's reading (#5492): lit with the line from its start to its end, like a one-row line. */
+export const READING = -1;
+
+/** The reading's wipe row: each word with a slice of it, at that word's time. None without slices (the reading then
+ *  stays still: a fill out of step with the words is worse than none). */
+export function readingRow(line: LyricLine): RowTiming | undefined {
+	const r = line.readings;
+	if (!r || !line.romanization) return undefined;
+	const words = line.words.flatMap((w, i) => {
+		const [from, to] = r[i] ?? [0, 0];
+		return timed(w) && to > from ? [{ start: w.start, end: w.end, from, to }] : [];
+	});
+	return words.length ? { start: words[0]!.start, end: words.at(-1)!.end, words } : undefined;
+}
+
 const PARTS = new Set(['a', 'b', 'both']);
 
 /** TV-24: each line's part, as `parts()` reads it: the document's own when it carries any (a line without one
@@ -119,10 +136,11 @@ function partsOf(doc: LyricsDoc, duet: boolean): LinePart[] {
 export function buildLines(doc: LyricsDoc, duet: boolean, o: { fontScale?: number; look?: number } = {}): BuiltLine[] {
 	const part = partsOf(doc, duet);
 	return doc.lines.flatMap((line, i) => {
-		const words = line.words.filter((w) => Number.isFinite(w.start) && Number.isFinite(w.end) && w.end >= w.start);
+		const words = line.words.filter(timed);
 		const bounds = lineBounds(line);
 		if (!words.length || !bounds) return [];
 		const rows = splitRows(words, rowCap(!!part[i], o.fontScale, o.look));
+		const readingTiming = readingRow(line);
 		return [
 			{
 				id: `l${i}`,
@@ -132,6 +150,7 @@ export function buildLines(doc: LyricsDoc, duet: boolean, o: { fontScale?: numbe
 				end: Math.max(bounds[1], rows.at(-1)!.timing.end),
 				timing: rows.map((r) => r.timing),
 				...(line.romanization && { reading: line.romanization }),
+				...(readingTiming && { readingTiming }),
 				...(line.translation && { english: line.translation })
 			}
 		];
@@ -242,7 +261,8 @@ export function measureEdges(text: Text, row: RowTiming): WordEdge[] {
 interface Pair {
 	line: BuiltLine;
 	row: RowTiming;
-	/** Its index in the line: the first row rests sung by its own style, a later one unsung (LyricRow's CSS). */
+	/** Its index in the line: the first row rests sung by its own style, a later one unsung (LyricRow's CSS); `READING`
+	 *  for the reading, which rests unsung. */
 	index: number;
 	make: () => [Animation, Animation];
 	anims: [Animation, Animation] | null;
@@ -402,9 +422,10 @@ export function createLyricsEngine(o: {
 		// A row hands over to the next one the moment that one is lit, even before its own last word ends (a gap under
 		// one check), so the same check that makes the next pair drops this one: never two wipes (DL-BLD-72). A line's
 		// last row stays lit to the line's end, when the line moves on: a later row rests unlit by its own style (#3678).
-		const next = p.line.timing?.[p.index + 1];
+		// The reading's pair is the line's second wipe (T-04 §8, DL-BLD-200): lit the whole line, as its first row is.
+		const next = p.index === READING ? undefined : p.line.timing?.[p.index + 1];
 		const until = next ? Math.min(p.row.end, next.start - lead) : Math.max(p.line.end ?? 0, p.row.end);
-		const lit = lines.indexOf(p.line) === current && (p.index === 0 || pos >= p.row.start - lead) && pos < until;
+		const lit = lines.indexOf(p.line) === current && (p.index <= 0 || pos >= p.row.start - lead) && pos < until;
 		if (!lit) {
 			if (p.anims) drop.push(...p.anims);
 			p.anims = null;
@@ -456,9 +477,9 @@ export function createLyricsEngine(o: {
 		 *  the row is lit. The measuring waits for the frame's layout (TVS-38, #3603): the task that mounted the row
 		 *  lays out nothing, and the measure reads layout already done. */
 		row(line: BuiltLine, index: number, el: RowParts): () => void {
-			const timing = line.timing?.[index];
+			const timing = index === READING ? line.readingTiming : line.timing?.[index];
 			if (!timing) return () => {};
-			probe.lyricRenders++;
+			if (index !== READING) probe.lyricRenders++;
 			let pair: Pair | null = null;
 			let gone = false;
 			// The wipe, not the text's inline box: an observer never reports an inline box. It covers the row, so a row the

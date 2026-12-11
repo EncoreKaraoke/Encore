@@ -18,6 +18,8 @@ export interface BuiltLine {
 	/** The whole line's reading (proposal 46) and its English (proposal 49), as the lyrics carry them. */
 	reading?: string;
 	english?: string;
+	/** The reading's own wipe (#5492): each word's time and its slice of `reading`. Absent, the reading stays still. */
+	readingTiming?: RowTiming;
 }
 
 /** The join mark's data. `qrPath` is the one `<path>` of the server's QR SVG, `qrSize` its module count. */
