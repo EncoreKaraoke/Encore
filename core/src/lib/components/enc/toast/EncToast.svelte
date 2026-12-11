@@ -31,7 +31,11 @@
 	});
 	function giveFocusBack(): void {
 		if (!inside(document.activeElement)) return;
-		const back = before?.isConnected ? before : document.querySelector<HTMLElement>('h1, h2');
+		// Under an open sheet, its heading: the page's is behind the sheet's focus trap (#5503).
+		const modal = [...document.querySelectorAll('[aria-modal="true"][data-state="open"]')].at(-1) ?? document;
+		const back = before?.isConnected
+			? before
+			: (modal.querySelector<HTMLElement>('h1, h2') ?? (modal instanceof HTMLElement ? modal : null));
 		if (back && !back.hasAttribute('tabindex') && !back.matches('a, button, input, select, textarea'))
 			back.setAttribute('tabindex', '-1');
 		back?.focus();
@@ -110,8 +114,12 @@
 	data-region="toast"
 	data-kind={content.kind}
 	data-host={party.me?.isHost ? '' : undefined}
-	onkeydown={(e) => e.key === 'Escape' && close()}
-	onfocusin={() => hold(id, true)}
+	onkeydown={(e) => {
+		if (e.key !== 'Escape') return;
+		e.stopPropagation();
+		close();
+	}}
+	onfocuscapture={() => hold(id, true)}
 	onfocusout={(e) => !root?.contains(e.relatedTarget as Node | null) && hold(id, false)}
 >
 	<p class="msg">

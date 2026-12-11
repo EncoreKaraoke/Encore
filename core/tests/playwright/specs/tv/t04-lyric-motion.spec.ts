@@ -120,8 +120,8 @@ test('#3678: each sung line starts unlit, and the stack glides to it', async ({ 
 });
 
 // #3796: a resize snaps. The glide is stretched 20x so the resize surely lands inside one; from the region's first frame
-// at the new size, no row glides and the sung line draws at its laid-out width. Flaky on main, quarantined: #5434.
-test.fixme('#3796: a panel resize mid-glide ends the glide at once', async ({ world, browser }) => {
+// at the new size, no row glides and the sung line draws at its laid-out width.
+test('#3796: a panel resize mid-glide ends the glide at once', async ({ world, browser }) => {
 	test.setTimeout(60_000);
 	const ctx = await browser.newContext({
 		baseURL: world.baseURL,
@@ -151,26 +151,31 @@ test.fixme('#3796: a panel resize mid-glide ends the glide at once', async ({ wo
 				tap();
 			})
 	);
-	const wide = await region.evaluate((el) => el.clientWidth);
+	type Frame = { glides: boolean; drawn: number };
+	await region.evaluate((el) => {
+		const wide = el.clientWidth;
+		const cur = el.querySelector<HTMLElement>('.ly[data-role="cur"]')!;
+		const out: Frame[] = [];
+		(window as unknown as { afterResize: Promise<Frame[]> }).afterResize = new Promise((done) => {
+			// Ten frames at the new size, ended early by a line change (whose glide is the right one).
+			const read = () => {
+				if (el.querySelector('.ly[data-role="cur"]') !== cur || out.length >= 10) return done(out);
+				const glides = [...el.children].some((r) => r.getAnimations().length);
+				out.push({ glides, drawn: cur.getBoundingClientRect().width / cur.offsetWidth });
+				requestAnimationFrame(read);
+			};
+			// The stage snaps in its ResizeObserver, after rAF and before paint (#5434); made after it, this one runs after it
+			// in that frame, so the first read is what the frame paints.
+			const ro = new ResizeObserver(() => {
+				if (el.clientWidth === wide) return;
+				ro.disconnect();
+				read();
+			});
+			ro.observe(el);
+		});
+	});
 	await page.setViewportSize({ width: 1280, height: 720 });
-	const after = await region.evaluate(
-		(el, wide) =>
-			new Promise<{ glides: boolean; drawn: number }[]>((done) => {
-				const cur = el.querySelector<HTMLElement>('.ly[data-role="cur"]')!;
-				const out: { glides: boolean; drawn: number }[] = [];
-				const tap = () => {
-					// Ten frames at the new size, ended early by a line change (whose glide is the right one).
-					if (el.querySelector('.ly[data-role="cur"]') !== cur || out.length >= 10) return done(out);
-					if (el.clientWidth !== wide) {
-						const glides = [...el.children].some((r) => r.getAnimations().length);
-						out.push({ glides, drawn: cur.getBoundingClientRect().width / cur.offsetWidth });
-					}
-					requestAnimationFrame(tap);
-				};
-				requestAnimationFrame(tap);
-			}),
-		wide
-	);
+	const after = await page.evaluate(() => (window as unknown as { afterResize: Promise<Frame[]> }).afterResize);
 	await ctx.close();
 	expect(after.length, 'frames at the new size before the next line change').toBeGreaterThan(0);
 	for (const f of after) {

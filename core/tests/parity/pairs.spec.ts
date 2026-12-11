@@ -1708,8 +1708,6 @@ test.afterEach(async () => {
 /** Flaky app-side runs on `main`, by title without `app `. Each one is skipped (`test.fixme`) until its issue
  *  closes. When that happens, remove the entry and get three green main runs. */
 const QUARANTINE: Record<string, string> = {
-	'S-04-AT-04: S-04 Shelves of tiles (Discover) @p390': '#5432',
-	'S-04-AT-04: S-04 Shelves of tiles (Discover) @p320 t130': '#5432',
 	'A-06 Plain http @w1024': '#5433'
 };
 

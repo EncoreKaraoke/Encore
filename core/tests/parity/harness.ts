@@ -927,8 +927,10 @@ export async function injectAppFonts(page: Page, fonts: AppFonts = appFonts()): 
 	// Chrome keeps a `ch` it resolved on the fallback (the prototype's 65ch measure, 650px not 715px) after the faces
 	// load. A custom property nothing reads, set on the root, restyles every element (it inherits), so each length
 	// resolves again on the face (nudging the root's font size instead can leave em-based queries unsettled).
+	// Each face is loaded by name rather than through `document.fonts.ready`, which Chrome settles from a layout pass: on
+	// S-04's loading state (#5432) that wait ran out the 120 s test timeout on a busy runner, and passed on retry.
 	await page.evaluate(async () => {
-		await document.fonts.ready;
+		await Promise.all([...document.fonts].map((face) => face.load().catch(() => null)));
 		document.documentElement.style.setProperty('--parity-fonts-in', '1');
 		void document.documentElement.offsetWidth;
 	});

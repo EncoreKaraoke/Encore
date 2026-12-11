@@ -68,8 +68,6 @@ for (const scale of TV_SCALES)
 		world,
 		browser
 	}, testInfo) => {
-		// Flaky at ×1.3: the join line carries the server's random port, and a wide one leaves the safe frame (#5435).
-		test.fixme(scale === 1.3, 'flaky on main, quarantined: #5435');
 		const tv = await openTvRoom(browser, world.baseURL, {
 			at: 'crowd20',
 			state: 'T-02',
