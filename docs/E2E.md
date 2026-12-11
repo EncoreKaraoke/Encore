@@ -510,6 +510,22 @@ requests don't run it.
 The 107 screens are `tests/parity/screens.json`, generated from the pinned handoff's `docs/screens.md` with
 `--screens <EncoreUI-Assets checkout>`.
 
+### Words per screen
+
+`bun run ui:words` (#5410) counts the words a person can see on each live phone and TV screen and prints them as
+JSON, with the median overall and per surface. It's information for the lean-UI trend, never a gate.
+
+- It runs `pairs.spec.ts` with `ENCORE_UI_WORDS=1`: each phone and TV screen's first pair with no step, app side
+  only. Phones load at 320 x 640; TVs at the app's TV viewport, where 320 px means nothing.
+- A word is a whitespace-separated token with a letter or digit, in a visible element larger than 1 px. Icon glyphs
+  and screen-reader-only labels don't count, and neither does anything under `aria-hidden="true"`: LyricRow's and
+  TurnLyric's highlight layer draws each lyric line a second time. The count is read once it holds for 1.2 s; a screen
+  whose count never held within 9 s is listed under `unsettled`. `tests/parity/words.spec.ts` covers the exclusions.
+- A screen whose app side isn't built is skipped, so only live screens count. An app side that fails before it is
+  measured is listed under `failed`.
+- It needs a fixtures build, as the parity harness does. Extra arguments go to Playwright: `bun run ui:words --
+  --workers=2`. Don't pass `--reporter`: it replaces the JSON reporter the counts are read from.
+
 ### Line editing
 
 QA-12's cases for editing The line (G-20, H-06), from G-20-AT-06…14 and H-06-AT-05…12. Each test in

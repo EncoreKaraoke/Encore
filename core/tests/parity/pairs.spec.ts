@@ -31,8 +31,10 @@ import {
 	injectAppFonts,
 	rescrollProtoDrawer,
 	runsOf,
-	type Pair
+	type Pair,
+	type Run
 } from './harness';
+import { settledWords, UI_WORDS, WORDS_ANNOTATION, WORDS_TAG } from './words';
 import { PAIRS } from './pairs';
 import { isOverrideKey } from '../../src/lib/server/dev/fixture-registry';
 import { seedPrototypeLibrary, seedPrototypeReports } from './admin-library';
@@ -1738,12 +1740,21 @@ const SMALL_BIG = new Set([
 	'A-26'
 ]);
 
+/** `ui:words`: each phone and TV screen's first state the app draws without a step. */
+const wordsPairs = new Map<string, Pair>();
+for (const p of PAIRS)
+	if (p.app && !p.step && !p.screen.startsWith('A-') && !wordsPairs.has(p.screen)) wordsPairs.set(p.screen, p);
+
 for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
+	if (UI_WORDS && wordsPairs.get(pair.screen) !== pair) continue;
 	const nav = pair === NAV_PAIR;
 	const gated = AT_PAIRS[`${pair.screen} ${pair.name}`];
 	const sized = gated?.sizes ? { ...pair, viewports: gated.sizes } : pair;
-	const runs = runsOf(sized, PAIR_AXES[pair.screen], gated?.big);
-	if (!nav && SMALL_BIG.has(pair.screen) && !runs.some((r) => r.vp === 'p320' && r.big))
+	// A phone is counted at 320 px; a TV at the app's TV viewport, whatever its pair's run says.
+	const runs: Run[] = UI_WORDS
+		? [{ vp: pair.screen.startsWith('T-') ? pair.viewports[0]! : 'p320', big: false, panel: false }]
+		: runsOf(sized, PAIR_AXES[pair.screen], gated?.big);
+	if (!UI_WORDS && !nav && SMALL_BIG.has(pair.screen) && !runs.some((r) => r.vp === 'p320' && r.big))
 		runs.push({ vp: 'p320', big: true, panel: false });
 	for (const { vp, big, panel } of runs) {
 		const axis = `${big ? ' t130' : ''}${panel ? ' panel' : ''}`;
@@ -1752,11 +1763,12 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 		const { screen, name, mode, proto: protoRoute, app } = pair;
 		const reportLabel = { screen, name, viewport: `${vp}${axis}`, mode, proto: protoRoute, app };
 
-		test(`proto ${title}`, async ({ page }, info) => {
-			labelPair(info, reportLabel);
-			test.skip(!pair.proto, 'no prototype pair (05 §4.6)');
-			expect(await openProto(page, pair, vp, big)).toEqual([]);
-		});
+		if (!UI_WORDS)
+			test(`proto ${title}`, async ({ page }, info) => {
+				labelPair(info, reportLabel);
+				test.skip(!pair.proto, 'no prototype pair (05 §4.6)');
+				expect(await openProto(page, pair, vp, big)).toEqual([]);
+			});
 
 		const tv = pair.screen.startsWith('T-');
 		const phoneSide = onPhone(pair.screen);
@@ -1780,7 +1792,7 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 						? undefined
 						: axisKnown.why
 					: ((big ? gated?.knownBig?.[vp] : undefined) ?? (axis ? undefined : (partKnown ?? PHONE_KNOWN[key]?.[vp])));
-			test.fail(!!known, `known difference: ${known}`);
+			test.fail(!UI_WORDS && !!known, `known difference: ${known}`);
 			if (axisKnown?.app) info.annotations.push({ type: 'known difference', description: axisKnown.why });
 			await page.setViewportSize(tv ? APP_TV_VIEWPORT : VIEWPORTS[vp]);
 			// The TV's sound has had its press, so T-07 never stands in for the screen under test (world/tv-room.ts).
@@ -1810,6 +1822,19 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 			if (!tv) await holdMoment(page, core.baseURL, app, heard, phoneSide);
 			// An admin page draws its lists after its own reads: shot before they land, it is the skeleton (S-04).
 			if (signedInAdmin(pair.screen)) await expect(page.locator('[data-skeleton]')).toHaveCount(0);
+			if (UI_WORDS) {
+				const { words, settled } = await settledWords(page);
+				const viewport = page.viewportSize()!;
+				const row = {
+					screen,
+					state: name,
+					surface: tv ? 'tv' : 'phone',
+					viewport: `${viewport.width}x${viewport.height}`,
+					words,
+					settled
+				};
+				return void info.annotations.push({ type: WORDS_ANNOTATION, description: JSON.stringify(row) });
+			}
 			// A prototype page that draws what the spec doesn't has nothing to compare: the app side loads, and its own
 			// spec's ATs say what it shows.
 			if (!pair.proto || BEHAVIOUR_ONLY_PROTOS.has(pair.proto)) return;
@@ -2083,8 +2108,11 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 				expect(appSnap).toEqual(protoSnap);
 			}
 		};
-		if (tv) test(`app ${title}`, ({ page, tvCore }, info) => appSide(page, tvCore, info));
-		else if (phoneSide) test(`app ${title}`, ({ page, core, phone }, info) => appSide(page, core, info, phone));
-		else test(`app ${title}`, ({ page, adminCore }, info) => appSide(page, adminCore, info));
+		// `ui:words` greps its runs by this tag, so the spec's other `app …` tests stay out.
+		const details = UI_WORDS ? { tag: WORDS_TAG } : {};
+		if (tv) test(`app ${title}`, details, ({ page, tvCore }, info) => appSide(page, tvCore, info));
+		else if (phoneSide)
+			test(`app ${title}`, details, ({ page, core, phone }, info) => appSide(page, core, info, phone));
+		else test(`app ${title}`, details, ({ page, adminCore }, info) => appSide(page, adminCore, info));
 	}
 }
