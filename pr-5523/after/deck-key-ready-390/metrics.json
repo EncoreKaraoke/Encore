@@ -1,0 +1,15 @@
+{
+	"row": "deck-key-ready-390",
+	"what": "On deck at 390 px on a real stack (core at the PR head, one CPU worker): the singer steps the key to +2, the worker makes it, and the pill shows.",
+	"source": "a real-stack recording, not a motion.spec row: the fake worker makes no keys",
+	"motion": "none: the tag appears with no transition (a cut), and the controls under it move down by its height",
+	"frames": [
+		{ "file": "000.png", "atMs": 213, "state": "key 0", "pill": false },
+		{ "file": "001.png", "atMs": 999, "state": "key +1", "pill": false },
+		{ "file": "002.png", "atMs": 1764, "state": "key +2", "pill": false },
+		{ "file": "020.png", "atMs": 13295, "state": "key +2, the worker making it", "pill": false },
+		{ "file": "035.png", "atMs": 22932, "state": "key +2 made", "pill": true }
+	],
+	"clip": "clip.gif holds each frame 0.8-2 s; the 21 s between +2 and the pill is compressed into one held frame",
+	"filmstrip": "filmstrip.png: key 0, +2 before it is made, +2 made"
+}
