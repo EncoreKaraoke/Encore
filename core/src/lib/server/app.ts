@@ -163,6 +163,8 @@ export interface EncoreApp {
 	mediaStoreConfig: MediaStoreConfig; // the resolved config sent to remote workers in worker:welcome
 	/** Library deletes waiting out their Undo window. */
 	pendingDeletes: PendingDeletes;
+	/** Songs whose legacy stems boot is re-encoding now: their turns wait (#5509). */
+	stemsConverting?: Set<string>;
 	/** A song that failed tonight → the failed job, the turn that swapped it and the song it picked (A-06's
 	 *  ", picked {swap}"). A later failure of the song is another job, so it names no pick.
 	 *  shortcut: in memory, so a restart forgets the picks; persist it if admins miss them after one. */
@@ -427,6 +429,7 @@ export function getApp(): EncoreApp {
 
 	// The passes read the app only through these lambdas, and only once they run, after the literal below is built.
 	let restoringMedia = true;
+	const stemsConverting = new Set<string>();
 	const bootTasks: BootTask[] = bootPasses({
 		restored: () => {
 			restoringMedia = false;
@@ -443,7 +446,14 @@ export function getApp(): EncoreApp {
 		scanLocalLibrary,
 		publish: (e) => app.publish(e),
 		roomSync: () => roomSyncOf(app, true),
-		dispatch: () => app.workerHub.dispatch()
+		dispatch: () => app.workerHub.dispatch(),
+		converting: stemsConverting,
+		onStage: () => state.entries.find((e) => e.id === state.playback.currentEntryId)?.mediaId ?? null,
+		// As a song made ready does: the new refs first, then the turn that waited for them.
+		settled: () => {
+			app.publish(roomSync());
+			reconcileOnReady(serverHub(app));
+		}
 	});
 
 	// Detached — boot must not wait on it. Per-pass isolation lives in runBootMaintenance.
@@ -577,6 +587,7 @@ export function getApp(): EncoreApp {
 		mediaStoreConfig,
 		failedSwaps: new Map(),
 		playFailures: new Map(),
+		stemsConverting,
 		pendingDeletes: new PendingDeletes((mediaId) =>
 			finishDelete(mediaId, {
 				remove: (id) => void deleteSongNow(app, id),
@@ -773,6 +784,7 @@ export function buildHubDeps(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps
 		// Held before Start the party (D-39), from End the night until its Undo or close (D-23), and after One more song.
 		stageHeld: () => stageHeld(app),
 		cardsDue: () => app.tvCardsDue?.() ?? false,
+		stemsBusy: (mediaId) => app.stemsConverting?.has(mediaId) ?? false,
 		endCards: () => app.tvCardEnd?.(),
 		songEnded: () => app.songEnded?.(),
 		nightEnding: () => endedView(app) !== null,

@@ -123,6 +123,21 @@ describe('recompressLegacyStems', () => {
 		expect(existsSync(join(root, 'derived/stems/a-instrumental.wav'))).toBe(false); // reclaimed
 	});
 
+	it('tells the caller of each swap while the old file is still there, so a ref never names a deleted file (#5509)', async () => {
+		put('derived/stems/a-instrumental.wav', 1000);
+		put('derived/stems/a-vocals.wav', 1000);
+		const targets = planRecompress([media('a', { instrumentalRef: 'derived/stems/a-instrumental.wav' })]);
+		const seen: [string, boolean, boolean][] = [];
+		await recompressLegacyStems(targets, fakeTranscode(), (t) =>
+			seen.push([t.kind, existsSync(join(root, t.from)), existsSync(join(root, t.to))])
+		);
+		expect(seen.sort()).toEqual([
+			['instrumental', true, true],
+			['vocals', true, true]
+		]);
+		expect(existsSync(join(root, 'derived/stems/a-instrumental.wav'))).toBe(false);
+	});
+
 	it('KEEPS the legacy file when the transcode fails — a large file beats a broken one', async () => {
 		put('derived/stems/a-instrumental.wav', 1000);
 		const targets = planRecompress([media('a', { instrumentalRef: 'derived/stems/a-instrumental.wav' })]);
@@ -695,6 +710,88 @@ describe("the boot pass 'derived eviction' (boot-passes.ts)", () => {
 		});
 		await pass.run();
 		expect(['a', 'b', 'c'].map(onDisk)).toEqual([true, true, false]);
+	});
+});
+
+describe("the boot pass 'recompress legacy stems' while a room is up (#5509)", () => {
+	let bin: string | undefined;
+	beforeEach(() => {
+		bin = process.env.FFMPEG_BIN;
+		// A fake ffmpeg that marks it has started, then holds while $root/hold exists, then writes the output.
+		const fake = join(root, 'held-ffmpeg.sh');
+		writeFileSync(
+			fake,
+			[
+				'#!/usr/bin/env bash',
+				`touch "${root}/started"`,
+				`while [ -e "${root}/hold" ]; do sleep 0.02; done`,
+				'printf "FLACfake" > "${@: -1}"',
+				''
+			].join('\n')
+		);
+		_chmodSync(fake, 0o755);
+		process.env.FFMPEG_BIN = fake;
+	});
+	afterEach(() => {
+		if (bin === undefined) delete process.env.FFMPEG_BIN;
+		else process.env.FFMPEG_BIN = bin;
+	});
+
+	function pass(onStage: string | null) {
+		put('derived/stems/a-instrumental.wav', 1000);
+		put('derived/stems/a-vocals.wav', 1000);
+		const a = media('a', {
+			instrumentalRef: 'derived/stems/a-instrumental.wav',
+			vocalsRef: 'derived/stems/a-vocals.wav'
+		});
+		const converting = new Set<string>();
+		const settled: string[] = [];
+		const run = bootPasses({
+			mediaById: new Map([['a', a]]),
+			mediaRepo: { all: () => [a], upsert: () => {} } as never,
+			jobs: {} as never,
+			playlists: {} as never,
+			store: local,
+			loudness: (() => null) as never,
+			queued: () => [],
+			scanLocalLibrary: async () => {},
+			restored: () => {},
+			publish: () => {},
+			roomSync: () => ({}) as ServerEvent,
+			dispatch: () => {},
+			converting,
+			onStage: () => onStage,
+			settled: () => void settled.push([...converting].join())
+		}).find((t) => t.name === 'recompress legacy stems')!.run;
+		return { a, converting, settled, run };
+	}
+
+	it('marks the song busy and keeps its WAV ref while the encode runs, then moves the ref and lets the turn start', async () => {
+		const { a, converting, settled, run } = pass(null);
+		writeFileSync(join(root, 'hold'), '');
+		const done = run();
+		while (!existsSync(join(root, 'started'))) await Bun.sleep(10);
+		// Mid-encode: a turn on 'a' waits (hub's stemsBusy), and the ref still names a file that is there.
+		expect([...converting]).toEqual(['a']);
+		expect(a.instrumentalRef).toBe('derived/stems/a-instrumental.wav');
+		expect(existsSync(join(root, 'derived/stems/a-instrumental.wav'))).toBe(true);
+		rmSync(join(root, 'hold'));
+		await done;
+		expect(a.instrumentalRef).toBe('derived/stems/a-instrumental.flac');
+		expect(a.vocalsRef).toBe('derived/stems/a-vocals.flac');
+		expect(existsSync(join(root, 'derived/stems/a-instrumental.wav'))).toBe(false);
+		// `settled` ran once the song left the busy set, so its reconcile can start the turn.
+		expect(settled).toEqual(['']);
+	});
+
+	it('leaves the song on stage alone: its TV may be streaming the WAV, so it waits for the next boot', async () => {
+		const { a, converting, settled, run } = pass('a');
+		await run();
+		expect(existsSync(join(root, 'started'))).toBe(false);
+		expect(a.instrumentalRef).toBe('derived/stems/a-instrumental.wav');
+		expect(existsSync(join(root, 'derived/stems/a-instrumental.wav'))).toBe(true);
+		expect(converting.size).toBe(0);
+		expect(settled).toEqual([]);
 	});
 });
 
