@@ -8,7 +8,25 @@ import { en } from '$lib/copy/en';
 // ENC-ST-005 (01 §5.3; AR-21 to AR-24, AR-23c): the ops queue against a scripted sender, a store and a fake storage.
 
 const { PartyStore } = await import('$lib/party/store.svelte');
-const { OpQueue, QUEUE_KEY, DONE_KEY, forgetQueue } = await import('$lib/party/ops');
+const { OpQueue, QUEUE_KEY, DONE_KEY, forgetQueue, forgetRoomOps } = await import('$lib/party/ops');
+
+test('#5416 (DL-OWN-21): a removal takes the room’s waiting ops and keeps your playlist edits and lists', () => {
+	const edit = { kind: 'http', opId: 'op-edit', method: 'PUT', path: '/api/me/playlists/p1/items', owner: 'p-sam' };
+	const add = { kind: 'cmd', opId: 'op-add', nightId: 'n1', singerId: 's-sam', op: { op: 'line.add' } };
+	const kept = new Map([
+		[QUEUE_KEY, JSON.stringify([add, edit])],
+		[DONE_KEY, '["op-0"]'],
+		['enc.playlists.v1', '{"owner":"p-sam","lists":[]}']
+	]);
+	forgetRoomOps({
+		getItem: (k) => kept.get(k) ?? null,
+		setItem: (k, v) => void kept.set(k, v),
+		removeItem: (k) => void kept.delete(k)
+	});
+	expect(JSON.parse(kept.get(QUEUE_KEY)!)).toEqual([edit]);
+	expect(kept.has(DONE_KEY)).toBe(false);
+	expect(kept.get('enc.playlists.v1')).toBe('{"owner":"p-sam","lists":[]}');
+});
 
 test('#4601: Leave, a new join or a removal takes the last singer’s waiting ops off the phone', () => {
 	const kept = new Map([

@@ -4,6 +4,7 @@
 import { test, expect } from '../../world/fixtures';
 import { withTurn } from '../../world/turns';
 import { joinData } from '../../world/join';
+import { firstSnapshot } from '../../world/flow-room';
 import { toast } from '../../world/toast';
 import { en } from '$lib/copy/en';
 import type { Page } from '@playwright/test';
@@ -45,6 +46,39 @@ test('S-08-AT-03 (QA-11): removed on /search, the phone is on /removed in its pl
 	await expect(sam).toHaveURL(/\/$/);
 	await expect(sam.locator('[data-stand-in], [data-screen="S-08"]')).toHaveCount(0);
 	expect((await sam.request.get('/api/me')).status(), 'no longer in the room').toBe(401);
+});
+
+test('#5416 (DL-OWN-21): a removal keeps your playlists and their waiting edit; only the room’s waiting ops go', async ({
+	world
+}) => {
+	const sam = await world.openPhone('Sam');
+	const alex = await world.openPhone('Alex');
+	await sam.goto('/search');
+	// Who the phone is, once its snapshot named Sam (forgetPlaylists writes it).
+	await expect.poll(() => sam.evaluate(() => localStorage.getItem('enc.playlist.owner.v1'))).toBeTruthy();
+	const kept = await sam.evaluate(() => {
+		const { owner } = JSON.parse(localStorage.getItem('enc.playlist.owner.v1')!) as { owner: string };
+		const lists = JSON.stringify({ owner, lists: [{ id: 'p1', name: 'Road trip', count: 1, readyCount: 1 }] });
+		localStorage.setItem('enc.playlists.v1', lists);
+		const edit = { kind: 'http', opId: 'op-edit', nightId: '', singerId: '', method: 'PUT', owner, body: {} };
+		const add = { kind: 'cmd', opId: 'op-add', nightId: 'n', singerId: 's', op: { op: 'line.add' } };
+		localStorage.setItem('enc-ops', JSON.stringify([{ ...edit, path: '/api/me/playlists/p1/items' }, add]));
+		return lists;
+	});
+	await remove(alex, 'Sam');
+	await expect(sam.locator(`${S08}`)).toContainText(en.state.removed.body);
+	const left = () =>
+		sam.evaluate(() => ({
+			lists: localStorage.getItem('enc.playlists.v1'),
+			ops: (JSON.parse(localStorage.getItem('enc-ops') ?? '[]') as { opId: string }[]).map((q) => q.opId)
+		}));
+	expect(await left()).toEqual({ lists: kept, ops: ['op-edit'] });
+	// A reload's first snapshot names no one; the lists and the edit still stay.
+	const snapshot = firstSnapshot(sam);
+	await sam.reload();
+	await expect(sam.locator(S08)).toBeVisible();
+	await snapshot;
+	expect(await left(), 'after a reload').toEqual({ lists: kept, ops: ['op-edit'] });
 });
 
 test('S-08-AT-04: the remover’s Undo within 10 s brings the phone back home with “You’re back in the room.”', async ({

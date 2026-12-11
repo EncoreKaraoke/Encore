@@ -105,8 +105,9 @@ export function carryPending(
 }
 
 /** Every playlist copy on this phone (`enc.playlist…`: these lists, and G-13's lists) that isn't `owner`'s goes, at
- *  the next snapshot after I'm someone else, Sign out phones or Delete me, and at once on a removal (`owner` null: all
- *  of them). Any future `enc.playlist*` key must carry an `owner`, or this removes it as no one's.
+ *  the next snapshot after I'm someone else, Sign out phones or Delete me, and at once on Leave or a new join (`owner`
+ *  null: all of them), but not on a removal (S-08, DL-OWN-21). Any future `enc.playlist*` key must carry an `owner`,
+ *  or this removes it as no one's.
  *  Then it remembers `owner` as who this phone is (OWNER_KEY). */
 export function forgetPlaylists(storage: Storage | undefined, owner: string | null): void {
 	if (!storage) return;
@@ -133,11 +134,33 @@ export function forgetPlaylists(storage: Storage | undefined, owner: string | nu
 	}
 }
 
+/** Removed, and no one named since (S-08, DL-OWN-21, #5416): kept past a reload, so a snapshot that names no one leaves
+ *  your lists and waiting edits as they are. Not an `enc.playlist…` key, so forgetPlaylists never takes it. */
+const REMOVED_KEY = 'enc.removed-kept.v1';
+
+export function keptAfterRemoval(storage: Store): boolean {
+	try {
+		return storage?.getItem(REMOVED_KEY) === '1';
+	} catch {
+		return false;
+	}
+}
+
+export function keepAfterRemoval(storage: Store, on: boolean): void {
+	try {
+		if (on) storage?.setItem(REMOVED_KEY, '1');
+		else storage?.removeItem(REMOVED_KEY);
+	} catch {
+		// private mode: nothing was kept
+	}
+}
+
 /** This phone's person changed without a snapshot (Leave the room, a new join, #2645 review): the last guest's copies
  *  and the remembered owner go, so nothing reads them before the new guest's first snapshot writes them in. So do
  *  their waiting ops (#4601) and the pages the service worker kept for them (#4596). */
 export function forgetThisPhone(): void {
 	const storage = typeof localStorage === 'undefined' ? undefined : localStorage;
+	keepAfterRemoval(storage, false);
 	forgetPlaylists(storage, null);
 	forgetQueue(storage);
 	void forgetSessionPages();

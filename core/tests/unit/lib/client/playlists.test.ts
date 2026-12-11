@@ -6,6 +6,8 @@ import {
 	carryPending,
 	dropFromCache,
 	forgetPlaylists,
+	keepAfterRemoval,
+	keptAfterRemoval,
 	offlineNow,
 	ownerOf,
 	phoneOwner,
@@ -56,7 +58,7 @@ test('G-12 §7: someone else on the phone never sees the lists, and their copy i
 	expect(readCache(s, null)).toBeNull();
 });
 
-test("G-12 §7: I'm someone else, Sign out phones, Delete me or a removal: anyone else's copies go, the new guest's stay", () => {
+test("G-12 §7: I'm someone else, Sign out phones or Delete me: anyone else's copies go, the new guest's stay", () => {
 	const m = new Map<string, string>();
 	const s = {
 		get length() {
@@ -83,11 +85,32 @@ test("G-12 §7: I'm someone else, Sign out phones, Delete me or a removal: anyon
 	expect(JSON.parse(s.getItem('enc.playlist.pending.v1')!)).toEqual([{ owner: 'p-bo', opId: 'b' }]);
 	// And the phone now remembers it is Bo.
 	expect(phoneOwner(null, s, true)).toBe('p-bo');
-	// No one is (signed out, deleted, removed): everything goes, the remembered owner too; nothing else is touched.
+	// No one is (signed out, deleted): everything goes, the remembered owner too; nothing else is touched.
 	forgetPlaylists(s, null);
 	expect([...m.keys()]).toEqual(['enc.other']);
 	expect(phoneOwner(null, s, true)).toBeNull();
 	forgetPlaylists(undefined, null);
+});
+
+test('#5416 (DL-OWN-21): the removal marker outlasts a forget of everyone’s lists, until cleared', () => {
+	const m = new Map<string, string>();
+	const s = {
+		get length() {
+			return m.size;
+		},
+		key: (i: number) => [...m.keys()][i] ?? null,
+		getItem: (k: string) => m.get(k) ?? null,
+		setItem: (k: string, v: string) => void m.set(k, v),
+		removeItem: (k: string) => void m.delete(k)
+	} as Storage;
+	expect(keptAfterRemoval(s)).toBe(false);
+	keepAfterRemoval(s, true);
+	writeCache(s, 'p-sam', [pl('road')]);
+	forgetPlaylists(s, null);
+	expect(s.getItem(CACHE_KEY)).toBeNull();
+	expect(keptAfterRemoval(s)).toBe(true);
+	keepAfterRemoval(s, false);
+	expect(keptAfterRemoval(s)).toBe(false);
 });
 
 test("#5315: G-13's retired store of waiting edits is read once as queue writes, opIds and owners kept, then removed", () => {

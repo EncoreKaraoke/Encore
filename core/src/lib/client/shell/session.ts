@@ -4,7 +4,8 @@
 // toasts send a line Undo through it.
 import { openParty, type PartyClient } from '$lib/party/client';
 import { createCoalescer } from '$lib/party/coalesce';
-import { OpQueue, QUEUE_KEY } from '$lib/party/ops';
+import { forgetRoomOps, OpQueue, QUEUE_KEY } from '$lib/party/ops';
+import { forgetSessionPages } from '$lib/sw-policy';
 import { party } from '$lib/party/store.svelte';
 import { buzzYouUp } from '$lib/client/turn/buzz.svelte';
 import { firstTelling } from '$lib/client/turn/you-up-told';
@@ -15,7 +16,8 @@ import { keepRemoved } from '$lib/client/moment/restored';
 import {
 	carryPending,
 	forgetPlaylists,
-	forgetThisPhone,
+	keepAfterRemoval,
+	keptAfterRemoval,
 	offlineNow,
 	ownerOf,
 	phoneOwner
@@ -107,10 +109,12 @@ export function connectParty(holdOffline = false, keepClock = false): PartyClien
 			// would send a phone that just joined to `/` before its `?next=` (#2966 review).
 			if (!party.me && hadSinger) recheck();
 			hadSinger = !!party.me;
+			// Whoever this phone is now: anyone else's playlist copies go (G-12, #2579 review).
+			// Removed, and no one named since: your lists and waiting edits stay, a reload included (S-08, DL-OWN-21, #5416).
+			if (ownerOf(party.me)) keepAfterRemoval(storage(), false);
+			if (!keptAfterRemoval(storage())) forgetPlaylists(storage(), ownerOf(party.me));
 			// A drop between `room.removed-you` and its close loses that close; this snapshot re-asked instead.
 			removedNow = false;
-			// Whoever this phone is now: anyone else's playlist copies go (G-12, #2579 review).
-			forgetPlaylists(storage(), ownerOf(party.me));
 			if (party.connection === 'online') void queue?.replay();
 		},
 		// #996: the server closed this socket because the session left (another tab's Leave, or a request's): the guard,
@@ -139,7 +143,7 @@ export function connectParty(holdOffline = false, keepClock = false): PartyClien
 		client,
 		store: party,
 		// Playlist writes are the person's, kept across nights; offline before a snapshot, the one this phone last was.
-		owner: () => phoneOwner(party.me, storage(), offlineNow(party.connection)),
+		owner: () => (keptAfterRemoval(storage()) ? null : phoneOwner(party.me, storage(), offlineNow(party.connection))),
 		// #4827: a replay unanswered twice drops the socket; the redial's open replays the queue in order.
 		onStuck: () => client.reconnectNow(),
 		storage: localStorage,
@@ -208,8 +212,11 @@ function youUp(turnId: string): void {
 /** D-24, S-08: someone took you out of the room, from wherever you are, `/turn` included. Who, the room's code and
  *  who you were are read now, while the store still has them; the moment replaces this entry (AR-30). */
 function removedYou(by: PersonRef): void {
-	forgetThisPhone();
+	// DL-OWN-21: only the session's pages and the room's waiting ops go; your playlists and their edits stay (#5416).
+	forgetRoomOps(storage());
+	void forgetSessionPages();
 	removedNow = true;
+	keepAfterRemoval(storage(), true);
 	const name = party.people.get(by.singerId)?.firstName;
 	const removed = { name, code: party.room?.code, singerId: party.me?.singerId };
 	// Kept past a reload of /removed, so the remover's Undo is still recognised inside its window (#2471 review).

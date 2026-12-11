@@ -89,13 +89,26 @@ const RETRY_MAX_MS = 3_200;
 /** How long a replayed command's answer is waited on before it is sent again, then before the socket is redialed. */
 const ANSWER_MS = 10_000;
 
-/** This phone's person changed (Leave, a new join, a removal): the last one's waiting ops go with them (#4601). */
+/** This phone's person changed (Leave, a new join): the last one's waiting ops go with them (#4601). */
 export function forgetQueue(storage: Pick<Storage, 'removeItem'> | undefined): void {
 	try {
 		storage?.removeItem(QUEUE_KEY);
 		storage?.removeItem(DONE_KEY);
 	} catch {
 		// private mode: nothing was kept
+	}
+}
+
+/** Removed from the room (S-08, DL-OWN-21): the room's waiting commands go (#4601), but your playlist edits are your
+ *  own data and stay, bound to their owner (#5315), as your lists do. */
+export function forgetRoomOps(storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | undefined): void {
+	try {
+		const list: unknown = JSON.parse(storage?.getItem(QUEUE_KEY) ?? '[]');
+		const own = Array.isArray(list) ? list.filter((q: QueuedOp) => q?.kind === 'http' && !!q.owner) : [];
+		forgetQueue(storage);
+		if (own.length) storage?.setItem(QUEUE_KEY, JSON.stringify(own));
+	} catch {
+		forgetQueue(storage);
 	}
 }
 
