@@ -393,7 +393,7 @@ Everything else is an **override**, with a default that suits one worker beside 
 - **Placement** — `ENCORE_WORKER_TOKEN` (must match core's; a worker on another machine copies core's token
   file here), `ENCORE_WORKER_TOKEN_FILE` (read at every dial when the token is unset), `ENCORE_WORKER_ID` (`worker-` plus a stable suffix; unique per worker),
   `ENCORE_WORKER_CONCURRENCY` (auto 1 or 2 from cores and RAM; the separators split the cores between the jobs running)
-- **Speed** — `ENCORE_THREADS`, `ENCORE_VAD_THREADS`, `ENCORE_ASR_COMPUTE`, `ENCORE_ASR_THREADS`, `ENCORE_ASR_BATCH` and `ENCORE_DEMUCS_JOBS` (auto at boot), and
+- **Speed** — `ENCORE_THREADS`, `ENCORE_VAD_THREADS`, `ENCORE_EMISSION_THREADS`, `ENCORE_ASR_COMPUTE`, `ENCORE_ASR_THREADS`, `ENCORE_ASR_BATCH` and `ENCORE_DEMUCS_JOBS` (auto at boot), and
   `ENCORE_WARMUP` (auto: loads the models right after boot unless RAM or disk is tight; `0` skips it), and
   `ENCORE_WARM_SEPARATOR` (auto on CPU when RAM allows: demucs stays loaded between songs; `0` turns it off)
 - **Device** — `ENCORE_DEVICE` (unset = CUDA, then an Intel GPU (`xpu`), then Apple MPS, then CPU, as torch finds them; otherwise a

@@ -106,18 +106,34 @@ def test_hello_says_the_voice_detection_threads() -> None:
     assert "vadThreads" not in f.Hello(worker_id="w1", capabilities=(), concurrency=1, version="9").to_wire()
 
 
-def test_transcription_runs_at_the_vad_threads_and_whisper_gets_explicit_ctranslate2_threads(
+def test_the_vad_alone_runs_at_the_vad_threads_and_whisper_gets_explicit_ctranslate2_threads(
     monkeypatch: pytest.MonkeyPatch, torch: FakeTorch
 ) -> None:
+    """#5507: only the VAD call runs at its count, so an emission pass beside whisper keeps its own."""
     from encore_worker.adapters import ml
 
     seen: dict[str, object] = {}
 
+    class Vad:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def __call__(self, inputs: object) -> list[object]:
+            self.calls += 1
+            seen["threads in the vad"] = (torch.threads, mlrt.TORCH_THREADS._is_owned())  # type: ignore[attr-defined]
+            return []
+
+    vad = Vad()
+
     class Pipeline:
+        vad_model: object = vad
+
         def transcribe(
             self, audio: object, language: str | None = None, batch_size: int | None = None
         ) -> dict[str, object]:
-            seen["threads while transcribing"] = torch.threads
+            assert isinstance(self.vad_model, Vad), "whisperx's issubclass check still takes the model's own"
+            self.vad_model({"waveform": audio})
+            seen["threads while decoding"] = torch.threads
             seen["batch"] = batch_size
             return {"segments": [{"start": 0.0, "end": 1.0, "text": "hello"}], "language": "en"}
 
@@ -131,5 +147,12 @@ def test_transcription_runs_at_the_vad_threads_and_whisper_gets_explicit_ctransl
     monkeypatch.setattr(ml, "_MODELS", {})
     picked = ml.WhisperTranscriber(device="cpu", vad_threads=16, asr_threads=6, batch_size=3)
     heard = picked.transcribe("/v.wav")
-    assert heard.segments and seen == {"ct2 threads": 6, "threads while transcribing": 16, "batch": 3}
+    assert heard.segments and seen == {
+        "ct2 threads": 6,
+        "threads in the vad": (16, True),
+        "threads while decoding": 32,
+        "batch": 3,
+    }
     assert torch.threads == 32, "the alignment model gets every core back"
+    pipeline = ml._MODELS[("cpu", "whisper:base")]
+    assert pipeline.vad_model is vad and vad.calls == 1, "the model's own VAD is back after the call"

@@ -13,21 +13,37 @@ from typing import Any
 
 #: Held while an ML model is LOADED or RUN, process-wide (docs/arch/05-worker.md §9.1).
 ML_LOCK = threading.RLock()
+#: Held while torch runs at a count set for it: the BLAS kernels' count is process-wide (#5507, §9.2).
+TORCH_THREADS = threading.RLock()
 
 
 @contextlib.contextmanager
 def threads_for(count: int) -> Iterator[None]:
     """Run one model at `count` torch threads, inside `ML_LOCK`, and put the process value back after, even
-    on an exception. On OpenMP `torch.set_num_threads` sets the calling thread and the count later threads
-    start at; the lock keeps it from changing under another locked model. 0 changes nothing
-    (docs/arch/05-worker.md §9.2)."""
+    on an exception. 0 changes nothing. `TORCH_THREADS` is held too, so an emission pass running beside it
+    outside `ML_LOCK` (`at_threads`) never computes at this count (docs/arch/05-worker.md §9.2)."""
     with ML_LOCK:
         if count <= 0:
             yield
             return
-        import torch  # noqa: PLC0415 - lazy, like every model import
+        with at_threads(count):
+            yield
 
+
+@contextlib.contextmanager
+def at_threads(count: int) -> Iterator[None]:
+    """torch at `count` threads under `TORCH_THREADS`, the process value back after; 0 changes nothing. A
+    count already in force is not set again: each set resizes the thread pools."""
+    if count <= 0:
+        yield
+        return
+    import torch  # noqa: PLC0415 - lazy, like every model import
+
+    with TORCH_THREADS:
         before = torch.get_num_threads()
+        if before == count:
+            yield
+            return
         torch.set_num_threads(count)
         try:
             yield

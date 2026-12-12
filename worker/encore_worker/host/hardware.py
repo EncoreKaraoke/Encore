@@ -781,6 +781,9 @@ class Profile:
     #: torch threads for the pyannote models (whisperx's VAD, the diarizer) under `mlrt.threads_for`; 0 runs
     #: them at `threads` (`resolve_vad_threads`).
     vad_threads: Jobs = Jobs(0, "the process value")
+    #: torch threads for every emission pass, prefetched or not (`resolve_emission_threads`); 0 runs it at
+    #: the process value.
+    emission_threads: Jobs = Jobs(0, "the process value")
     #: True when the warm-up times the VAD at `vad_thread_candidates` and replaces `vad_threads`' fallback
     #: pick with the fastest (proposal 40): auto on CPU, warm-up on, and neither thread count set by hand.
     measure_vad: bool = False
@@ -823,6 +826,8 @@ class Profile:
         jobs = f"demucs -j {demucs.count} ({demucs.why}{solo})"
         vad = self.vad_threads
         voice = f"; voice detection {vad.count} ({vad.why})" if vad.count else ""
+        emit = self.emission_threads
+        voice += f"; emission pass {emit.count} ({emit.why})" if emit.count else ""
         return (
             f"concurrency {self.concurrency.count} ({self.concurrency.why})",
             f"threads {threads} ({self.threads.why}){voice}{children}; {jobs}",
@@ -856,6 +861,23 @@ def resolve_vad_threads(vad_threads: int | None, *, threads: int | None, device:
     # The fallback when the warm-up is off; with it on, `measured_vad_threads` replaces this at boot.
     picked = max(1, min(VAD_THREADS_CAP, cores // 2))
     return Jobs(picked, f"auto {picked} (half the {cores} cores, at most {VAD_THREADS_CAP})")
+
+
+def resolve_emission_threads(
+    emission_threads: int | None, *, threads: int | None, device: str, cores: int
+) -> Jobs:
+    """torch threads for the alignment model's emission pass, the same for a pass prefetched beside whisper
+    and one run under the lock, so the matrix, and every word score, is one per box (#5526).
+    `ENCORE_EMISSION_THREADS` wins, then `ENCORE_THREADS`. Off CPU the pass is on the accelerator. On CPU
+    all the cores: the fastest of 8, 16 and 32 end to end, and the count torch already runs at, so a pass
+    never resizes its thread pools (docs/arch/05-worker.md §9.2)."""
+    if emission_threads:
+        return Jobs(emission_threads, f"explicitly configured {emission_threads} (ENCORE_EMISSION_THREADS)")
+    if threads:
+        return Jobs(threads, f"explicitly configured {threads} (ENCORE_THREADS)")
+    if device != "cpu":
+        return Jobs(0, f"auto ({device}: the pass is on the accelerator)")
+    return Jobs(cores, f"auto {cores} (all the {cores} cores)")
 
 
 #: Median timings within 10 % or `VAD_TIE_SECONDS` of the fastest are a tie, going to fewer threads: a lighter
@@ -906,6 +928,7 @@ def resolve_profile(
     disk_gb: float | None = None,
     warm_separator: bool | None = None,
     vad_threads: int | None = None,
+    emission_threads: int | None = None,
     asr_threads: int | None = None,
     asr_batch: int | None = None,
     vram_bytes: int | None = None,
@@ -969,6 +992,7 @@ def resolve_profile(
         profile,
         warm_separator=kept,
         vad_threads=vad,
+        emission_threads=resolve_emission_threads(emission_threads, threads=threads, device=device, cores=n),
         measure_vad=measure,
         cores=n,
         asr_threads=resolve_asr_threads(asr_threads, cores=n),
