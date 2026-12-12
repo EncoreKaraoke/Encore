@@ -37,7 +37,9 @@ const config: KnipConfig = {
 		// The tv-perf project's traces (ENC-TVP-001) match `*.perf.ts`.
 		'tests/playwright/specs/tv-perf/**/*.perf.ts',
 		'tests/parity/**/*.spec.ts',
-		'tests/component/**/*.spec.ts'
+		'tests/component/**/*.spec.ts',
+		// Run by path under Bun from g24-sheet.spec (Playwright's loader can't import the fixture door).
+		'tests/component/fixture-snapshot.ts'
 	],
 	project: ['src/**/*.{ts,svelte}', 'tests/**/*.{ts,mjs}'],
 	// tests/parity/design is a verbatim copy of the design repo (see its SOURCE), served, never imported.

@@ -1453,9 +1453,12 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
   its 8 s (R4A-06's small-phone form, at every size), the line it stands in for kept in the name, so it takes no room
   and covers nothing (#3215). Not while offline, on "You're next" or while the TV is reconnecting, whose line 2 is the
   news: it waits, unseen, and shows once the pill calms. Wide has no pull-up and no hint.
-- **A song that starts under the bar** (an Add in an empty room) keeps the tab row until the phone goes to `/turn`,
-  so nothing shifts on the way; a bar that mounts while you sing shows the pill alone. The Add toast comes and goes
-  by a short rise above the pill, never across it.
+- **While you sing** (#5495, DL-BLD-202): the tab row stays, and the pill is the singer's mini-bar: "You're
+  singing" over "Valerie · 2:14 left" (" · Paused" after the title while paused), and an End icon (Skip) that opens
+  the End song confirm. A tap opens your song's sheet (`/turn`, pushed with `lifted`, so ✕ is Back). The duet
+  partner's bar has no End (DL-OWN-11), and offline it hides; with the TV reconnecting it stays (line 2 says so).
+  No pull-up while you sing: the drawer isn't what the bar opens. The Add toast comes and goes by a short rise
+  above the pill, never across it.
 - **The beat ring** follows the song's tempo (`beatMsOf`, D-26's `beat.bpm`), held between 300 and 1200 ms a pulse.
 - shortcut: the drawer's parts are placeholders until H-05 and G-20; the "moved up" and duet-invite dots come with
   G-20 and G-23; its "again" count reads the recap's songs, which stay 0 until D-17. The wide side
@@ -3181,20 +3184,25 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
 - **Motion:** the ignition (bloom, chip, sign flicker-on, Start rising) runs under the one `youre-up` motion
   exception, once per turn per phone (`sessionStorage` `enc-ignited:<turnId>`), never on a return, a reload or
   with reduced motion. At 64em and up Start never rises.
-- **Singing** (`Singing.svelte`, the pure parts in `singing.ts`): your chip, then "Paused by …" at the top
-  row's end while paused, the song, then End song, Key and guide and Restart (44 px, the prototype's mini height)
-  above the lyric card, so they're in view at 320 × 130 %. "You're singing" is the `h1`, read but not drawn (#5195:
-  the screen says it). A search icon at the row's end (named "Search songs") goes to Search, to queue your next song
-  mid-song (#2966; the prototype has none). The paused tag stays in the heading's condensed face: in the prototype's
-  body face, the row wraps at 320 beside the search icon.
+- **Singing** (`Singing.svelte`, the pure parts in `singing.ts`; #5495, DL-BLD-202): a full-screen sheet over the
+  app. The head is its drag handle (`SheetDrag`, as C9's): a grab, your chip, "Paused by …" while paused, ⋯ and ✕.
+  ✕, the grab or a swipe down close it: Back when the Now bar opened it (`page.state.lifted`), else a replace to
+  home. The bar opens it again; your turn's start opens it once (`youUp`). It rises over the page you were on and
+  goes back down into the bar as it closes, from where a swipe let go (`--enc-motion-duration-ui`): a view
+  transition over the navigation (`shell/sheet-move.ts`), so the page under it is the real one. No API or reduced
+  motion: a cut. "You're singing" is the `h1`, read but not drawn (#5195).
+  Then the song, the lyric card, the progress, the cheers and one icon row: End song, Key and guide, Restart (48 px
+  circles, each named). Search is the tabs' now: there's no search icon here.
+  - **⋯** holds Report lyrics (RowMenu, DL-BLD-97).
   - **End song** opens the shared confirm with no history entry (AR-34); End my song sends `play.end-mine`. Its
     body, "The next singer starts.", shows only when someone is next (`party.nextUp`, #5195).
   - **Restart** asks in place ("Start Valerie again from the top?"), sends `play.restart`, and toasts.
   - **The lyric card** follows the server's playhead (`positionSec` at `positionAt`, read at the next line's start or
     the time's next second, and four times a second under reduced motion). It
     reads the turn's `LyricDoc` from `/api/tv/turns/{turnId}/lyrics`, the lines the TV shows, and only when the song
-    has lyrics. It shows the line being sung, with its pink fill, and the next one (hidden at 320 or 130 %). With no
-    lyrics it says so; an instrumental says how long is left.
+    has lyrics. It fills the height left (a size container), in the phone's display face: the line being sung, with
+    its pink fill, its `romanization` under it when the line has one, and the next one dimmed (hidden once the card
+    is under 12rem tall). With no lyrics it says so; an instrumental says how long is left.
     - **Motion (#3694, as the TV's #3684):** `TurnLyric.svelte` wipes each word over its own time, with a WAAPI
       wipe-and-mirror pair on the word's own box (`fillWords` in `turn/singing.ts`). So a line starts unlit at its
       first word, keeps the words' pace, and a sung word stays lit until the line changes. The pairs are set from
@@ -3207,7 +3215,7 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
       `html[data-motion=reduce]`) the wipe counts as motion too: no pairs run, and each word's fill is set at each read
       of the clock (G-24-AT-11). `probe/g24-lyric-motion.spec.ts` samples it every frame, at 390 and 320.
   - **Then:** the progress bar and times, who's cheering (`cheer.ripple`, its count bold; no words before the first
-    cheer, #5195, but the row keeps its height so Report lyrics never moves mid-song, #5234), and Report lyrics (DL-BLD-97). The report
+    cheer, #5195, but the row keeps its height so the icon row never moves mid-song, #5234). The report
     is G-10's sheet as a shallow state of `/turn` (`openReportHere`), with no URL of its own.
   - Nothing is optimistic: the screen moves on the `playback` delta. Beat data is never read here (AR-41).
 - **After-song** (`AfterSong.svelte`, the memo in `afterSong.ts`): while your song plays the page keeps its title,

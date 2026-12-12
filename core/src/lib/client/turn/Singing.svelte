@@ -1,11 +1,12 @@
-<!-- G-24 §3.3 Singing: the phone is a simple remote while your song plays. Your chip (and who paused it), the song,
-  End song, Key and guide (G-26's sheet) and Restart (Restart asks in place first), the lyric card following the TV, the
-  progress and time, who's cheering once someone does, and Report lyrics (DL-BLD-97). Nothing here is optimistic: the screen moves on the
-  server's `playback` delta. Beat data is never read on the singer's own phone (AR-41). -->
+<!-- G-24 §3.3 Singing (#5495): your song as a full-screen sheet over the app. A grab and ✕ close it (a swipe down on the
+  head too), and the Now bar's mini-bar opens it again. The lyrics fill the height: the line being sung, its reading in
+  Latin letters when there is one, and the next line dimmed. Under them the progress, who's cheering once someone does,
+  and one row of icon controls: End song, Key and guide (G-26's sheet), Restart (which asks in place first). Report
+  lyrics waits in the head's ⋯ menu (DL-BLD-97). Nothing here is optimistic: the screen moves on the server's
+  `playback` delta. Beat data is never read on the singer's own phone (AR-41). -->
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import DotLine from '$lib/components/enc/DotLine.svelte';
-	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
 	import { mmss } from '$lib/copy/format';
 	import type { LyricLine, Now, PhoneCheers } from '$lib/contract/state';
@@ -18,10 +19,14 @@
 	import Restart from '$lib/components/enc/icons/Restart.svelte';
 	import Lock from '$lib/components/enc/icons/Lock.svelte';
 	import Guide from '$lib/components/enc/icons/Guide.svelte';
+	import More from '$lib/components/enc/icons/More.svelte';
+	import Close from '$lib/components/enc/icons/Close.svelte';
 	import { device } from '$lib/client/device.svelte';
 	import Clap from '$lib/components/enc/icons/Clap.svelte';
 	import AlertIcon from '$lib/components/enc/icons/Alert.svelte';
-	import SearchIcon from '$lib/components/enc/icons/Search.svelte';
+	import RowMenu from '$lib/components/enc/line-row/RowMenu.svelte';
+	import { SheetDrag } from '$lib/components/enc/sheet/useSheetDrag.svelte';
+	import { useSheetMove } from '$lib/client/shell/sheet-move';
 	import TurnSong from './TurnSong.svelte';
 	import TurnLyric from './TurnLyric.svelte';
 	import { lyricAt, nextReadMs, turnLyrics } from './singing';
@@ -46,6 +51,10 @@
 		onreport: (line: string | null) => void;
 		/** G-26: opens the Sound sheet (key and guide). */
 		onsound: () => void;
+		/** #5495: ✕, the grab, or a swipe down: back to the app, the song still playing. */
+		onclose: () => void;
+		/** Opened from the Now bar: the sheet rises into place. Your turn's own arrival is in place, no rise. */
+		rise?: boolean;
 		/** The duet's joined partner's phone: End song and the key are the singer's (DL-OWN-11, #5337). */
 		asPartner?: boolean;
 		/** Why the partner's Restart is off: the room's `playback` lock (`cap('playback')`, as the drawer's). A tap toasts it. */
@@ -64,6 +73,8 @@
 		offline,
 		onreport,
 		onsound,
+		onclose,
+		rise = false,
 		asPartner = false,
 		restartLock = null
 	}: Props = $props();
@@ -131,14 +142,57 @@
 		(open ? confirmBtn : restartBtn)?.querySelector<HTMLElement>('button')?.focus();
 	}
 
+	// The ⋯ menu (C6 RowMenu, as G-10's head): Report lyrics, with the line on the card when it was opened.
+	let menuOpen = $state(false);
+	let moreBtn = $state<HTMLButtonElement | null>(null);
+	function closeMenu(away = false): void {
+		menuOpen = false;
+		if (!away) moreBtn?.focus();
+	}
+
+	// C9's one close rule (past half the height, or a fling down), from the head; the lyrics never drag it.
+	// A swipe's close starts where the finger let go: the sheet stays there for the fall (`useSheetMove`).
+	let pulled = 0;
+	let held = $state(0);
+	const drag = new SheetDrag(() => {
+		held = pulled;
+		onclose();
+	});
+	const dragMove = (e: PointerEvent): void => {
+		drag.move(e);
+		pulled = drag.offset;
+	};
+	useSheetMove();
+
 	let heading = $state<HTMLElement | null>(null);
 	onMount(() => heading?.focus({ preventScroll: true }));
 </script>
 
-<main data-region="turn" data-turn-screen="singing" data-screen="G-24" aria-label={t.turn.singing.label}>
+<main
+	data-region="turn"
+	data-turn-screen="singing"
+	data-screen="G-24"
+	data-sheet="singing"
+	data-dragging={drag.dragging ? '' : undefined}
+	class:rise={rise}
+	aria-label={t.turn.singing.label}
+	style:transform={drag.offset || held ? `translateY(${drag.offset || held}px)` : undefined}
+>
 	<div class="bd">
+		<!-- §3.3 row 1: S-01's banner above the head, so Try again comes first in focus order. -->
 		<ScreenBanner />
-		<div class="top" data-region="turn-top">
+		<div
+			class="top"
+			data-region="turn-top"
+			role="presentation"
+			onpointerdown={drag.down}
+			onpointermove={dragMove}
+			onpointerup={drag.up}
+			onpointercancel={drag.up}
+		>
+			<button type="button" class="grab" aria-label={t.state.dragClose} onclick={() => !drag.consumeDrag() && onclose()}
+				><span aria-hidden="true"></span></button
+			>
 			<SingerChip person={singer} size="md" />
 			{#if partner}<SingerChip person={partner} size="md" />{/if}
 			<!-- #5195: "You're singing" is the heading, read but not drawn: the screen says it. Paused shows, as the news. -->
@@ -149,55 +203,41 @@
 					{t.turn.singing.tag}
 				{/if}
 			</h1>
-			<!-- #2966: the next song is found mid-song, as on the old Sing tab; /turn opens again only when a moment starts. -->
-			<a class="find" href={resolve('/search')} aria-label={t.turn.singing.search} data-region="turn-search"
-				><SearchIcon aria-hidden="true" /></a
+			<button
+				type="button"
+				class="x"
+				bind:this={moreBtn}
+				aria-label={t.song.more(song.title)}
+				aria-haspopup="menu"
+				aria-expanded={menuOpen}
+				onclick={() => (menuOpen ? closeMenu() : (menuOpen = true))}><More aria-hidden="true" /></button
+			>
+			<button type="button" class="x" data-region="turn-close" aria-label={t.state.close} onclick={onclose}
+				><Close aria-hidden="true" /></button
 			>
 		</div>
-
-		<TurnSong song={song} mate={partner} />
-
-		{#if asking}
-			<div class="ask" data-region="turn-controls" role="group" aria-label={t.room.playback.restart}>
-				<p>{t.turn.singing.restartAsk(song.title)}</p>
-				<div class="twin">
-					<span bind:this={confirmBtn}
-						><Button
-							variant="secondary"
-							size="mini"
-							offline={offline}
-							onclick={() => {
-								void ask(false);
-								onrestart();
-							}}>{t.room.playback.restart}</Button
-						></span
-					>
-					<Button variant="quiet" size="mini" onclick={() => void ask(false)}>{t.turn.singing.keepGoing}</Button>
-				</div>
-			</div>
-		{:else}
-			<div class="twin" data-region="turn-controls">
-				{#if !asPartner}<Button variant="quiet" size="mini" onclick={onend}
-						><Skip aria-hidden="true" />{t.room.playback.endSong}</Button
-					>{/if}
-				<Button variant="quiet" size="mini" onclick={onsound} data-opener="sound"
-					><Guide aria-hidden="true" />{asPartner ? t.turn.sound.guide : t.turn.singing.keyGuide}</Button
-				>
-				<span bind:this={restartBtn}
-					><Button
-						variant="quiet"
-						size="mini"
-						offline={offline}
-						disabled={!!restartLock}
-						disabledReason={restartLock ?? undefined}
-						reasonToast
-						onclick={() => void ask(true)}
-						>{#if restartLock}<Lock aria-hidden="true" />{:else}<Restart aria-hidden="true" />{/if}{t.room.playback
-							.restart}</Button
-					></span
-				>
+		{#if menuOpen}
+			<div class="menu" data-region="turn-report">
+				<RowMenu
+					label={song.title}
+					opener={moreBtn ?? undefined}
+					items={[
+						{
+							label: t.song.report.open,
+							icon: AlertIcon,
+							act: 'report',
+							onselect: () => {
+								menuOpen = false;
+								onreport(now.state === 'instrumental' ? null : (lyric.current?.text ?? null));
+							}
+						}
+					]}
+					onclose={closeMenu}
+				/>
 			</div>
 		{/if}
+
+		<TurnSong song={song} mate={partner} />
 
 		<!-- Mounted for the whole screen, only its text changes, so the drop is announced (a region mounted with its
 		  words isn't reliably read, #4704); the caption below is the visible half. -->
@@ -232,38 +272,133 @@
 		</div>
 
 		{#snippet countFirst()}<b class="count">{lead[0]}</b>{lead[1]}{/snippet}
-		<!-- #5195: the words come with the first cheer; no "No cheers yet". The row keeps its height until then, so Report
-		  lyrics doesn't move under the singer's thumb mid-song (#5234). -->
+		<!-- #5195: the words come with the first cheer; no "No cheers yet". The row keeps its height until then, so the
+		  controls under it don't move under the singer's thumb mid-song (#5234). -->
 		<p class="cheers" data-region="turn-cheers">
 			{#if cheers.people}<Clap aria-hidden="true" /><span><DotLine text={cheered} first={countFirst} /></span>{/if}
 		</p>
 
-		<div data-region="turn-report">
-			<Button
-				variant="quiet"
-				size="mini"
-				block
-				onclick={() => onreport(now.state === 'instrumental' ? null : (lyric.current?.text ?? null))}
-				><AlertIcon aria-hidden="true" />{t.song.report.open}</Button
-			>
-		</div>
+		{#if asking}
+			<div class="ask" data-region="turn-controls" role="group" aria-label={t.room.playback.restart}>
+				<p>{t.turn.singing.restartAsk(song.title)}</p>
+				<div class="twin">
+					<span bind:this={confirmBtn}
+						><Button
+							variant="secondary"
+							size="mini"
+							offline={offline}
+							onclick={() => {
+								void ask(false);
+								onrestart();
+							}}>{t.room.playback.restart}</Button
+						></span
+					>
+					<Button variant="quiet" size="mini" onclick={() => void ask(false)}>{t.turn.singing.keepGoing}</Button>
+				</div>
+			</div>
+		{:else}
+			<!-- #5495: one row of icon controls, each named for what it does. -->
+			<div class="icons" data-region="turn-controls">
+				{#if !asPartner}<Button variant="quiet" size="tap" aria-label={t.room.playback.endSong} onclick={onend}
+						><Skip aria-hidden="true" /></Button
+					>{/if}
+				<Button
+					variant="quiet"
+					size="tap"
+					aria-label={asPartner ? t.turn.sound.guide : t.turn.singing.keyGuide}
+					onclick={onsound}
+					data-opener="sound"><Guide aria-hidden="true" /></Button
+				>
+				<span bind:this={restartBtn}
+					><Button
+						variant="quiet"
+						size="tap"
+						aria-label={t.room.playback.restart}
+						offline={offline}
+						disabled={!!restartLock}
+						disabledReason={restartLock ?? undefined}
+						reasonToast
+						onclick={() => void ask(true)}
+						>{#if restartLock}<Lock aria-hidden="true" />{:else}<Restart aria-hidden="true" />{/if}</Button
+					></span
+				>
+			</div>
+		{/if}
 	</div>
 </main>
 
 <style>
+	/* The sheet: the whole screen, over the app (the tabs and the Now bar are under it). */
 	main {
 		box-sizing: border-box;
-		min-height: 100dvh;
 		display: flex;
 		width: 100%;
+		height: 100dvh;
+		/* At 200 % text on a small phone the column is taller than the screen: it scrolls, nothing overlaps. */
+		overflow-y: auto;
+		background: var(--enc-phase-bg);
+		transition: transform var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
+	}
+	main[data-dragging] {
+		transition: none;
+	}
+	/* #5495: opened from the Now bar it rises over the page you were on, and closing takes it back down into the bar,
+	   as a sheet does (C9, `ui`). A view transition (`useSheetMove`): the page under it stays the real one. Reduce
+	   motion is a cut. */
+	main {
+		view-transition-name: singing-sheet;
+	}
+	:global(html[data-sheet-move]::view-transition-group(root)),
+	:global(html[data-sheet-move]::view-transition-old(root)),
+	:global(html[data-sheet-move]::view-transition-new(root)) {
+		animation: none;
+	}
+	/* The sheet's own page has nothing to show around it: rising, the page you left stays; falling, the page you go
+	   to is already there. */
+	:global(html[data-sheet-move='rise']::view-transition-new(root)),
+	:global(html[data-sheet-move='fall']::view-transition-old(root)) {
+		opacity: 0;
+	}
+	:global(html[data-sheet-move]::view-transition-group(singing-sheet)) {
+		animation: none;
+	}
+	:global(html[data-sheet-move='rise']::view-transition-new(singing-sheet)) {
+		animation: singing-rise var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
+	}
+	:global(html[data-sheet-move='fall']::view-transition-old(singing-sheet)) {
+		animation: singing-fall var(--enc-motion-duration-ui) var(--enc-motion-easing-out) forwards;
+	}
+	@keyframes -global-singing-rise {
+		from {
+			transform: translateY(100%);
+		}
+	}
+	@keyframes -global-singing-fall {
+		to {
+			transform: translateY(100%);
+		}
+	}
+	/* No view transitions in this browser: the rise alone, over the sheet's own ground. */
+	@supports not (view-transition-name: none) {
+		main.rise {
+			animation: singing-rise var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
+		}
 	}
 	.bd {
 		box-sizing: border-box;
 		display: flex;
 		flex-direction: column;
-		gap: var(--enc-space-lg);
+		gap: var(--enc-space-md);
 		width: 100%;
-		padding: var(--enc-space-xs) var(--enc-space-base) calc(var(--enc-space-xl) + var(--dock-h, 0rem));
+		/* At least the screen, and as tall as its parts when they are taller, its bottom padding included. */
+		align-self: flex-start;
+		min-height: 100%;
+		padding: 0 var(--enc-space-base) var(--enc-space-lg);
+		padding-bottom: calc(var(--enc-space-lg) + env(safe-area-inset-bottom, 0px));
+	}
+	/* Only the lyrics give up height; everything else keeps its own. */
+	.bd > :global(*:not(.lyrics)) {
+		flex-shrink: 0;
 	}
 	@media (min-width: 37.5em) {
 		.bd {
@@ -272,79 +407,88 @@
 			margin-inline: auto;
 		}
 	}
-	/* Wide, as the prototype's full-screen moments: centred on the page, and the controls at their own widths (R2-08). */
 	@media (min-width: 64em) {
 		.bd {
 			max-width: calc(var(--enc-size-phone) * 1.6 + var(--enc-space-base) * 2);
-			margin-block: auto;
 		}
 	}
+	/* The head: the grab on its top edge, your chip, and ⋯ and ✕ at its end. A touch drags the sheet down from here. */
 	.top {
+		position: relative;
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: var(--enc-space-sm);
+		gap: var(--enc-space-xs);
 		min-height: var(--enc-size-tap);
+		padding-top: var(--enc-space-lg);
+		touch-action: none;
 	}
-	.find {
+	/* Its 44 px target hangs over the row's top, between the chip and ⋯ (neither is under it at 320). */
+	.grab {
+		appearance: none;
+		position: absolute;
+		z-index: 1;
+		top: 0;
+		left: 50%;
+		transform: translateX(-50%);
 		display: grid;
 		place-items: center;
+		width: calc(var(--enc-size-grab) * 2);
+		height: var(--enc-size-tap-min);
+		padding: 0;
+		border: 0;
+		background: transparent;
+		cursor: pointer;
+	}
+	.grab span {
+		width: var(--enc-size-grab);
+		height: var(--enc-space-2xs);
+		border-radius: var(--enc-radius-pill);
+		background: var(--enc-color-border-strong);
+	}
+	.x {
+		appearance: none;
+		display: grid;
+		place-items: center;
+		flex: none;
 		width: var(--enc-size-tap);
 		height: var(--enc-size-tap);
+		padding: 0;
 		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 		border-radius: var(--enc-radius-pill);
+		background: transparent;
 		color: var(--enc-color-text-secondary);
+		cursor: pointer;
 	}
-	.find :global(svg) {
+	.x :global(svg) {
 		width: var(--enc-size-icon-sm);
 		height: var(--enc-size-icon-sm);
 	}
-	/* The tag at the row's end, as the prototype's; the search icon after it (#2966). */
+	/* The tag at the row's end, ⋯ and ✕ after it; with no tag drawn, ⋯ takes the end itself. */
 	.tag-h {
 		margin: 0 0 0 auto;
 		font-size: inherit;
 		outline: none;
 	}
-	/* With no tag drawn, the search icon takes the row's end itself. */
-	.tag-h.vh + .find {
+	.tag-h.vh + .x {
 		margin-inline-start: auto;
 	}
-	.twin {
+	.menu {
 		display: flex;
-		flex-wrap: wrap;
-		gap: var(--enc-space-xs);
+		justify-content: flex-end;
 	}
-	/* A label never breaks; a pair too wide for the row wraps whole buttons (#4138). */
-	.twin > :global(*) {
-		flex: 1 1 calc(var(--enc-size-tile-rail) * 1.05);
-		white-space: nowrap;
-	}
-	.twin > span > :global(button) {
-		width: 100%;
-	}
-	@media (min-width: 64em) {
-		.twin {
-			justify-content: flex-start;
-		}
-		.twin > :global(*) {
-			flex: 0 0 auto;
-		}
-	}
-	/* The inline Restart confirm (§3.3 row 4): the warn plate, dashed. */
-	.ask {
-		display: grid;
-		gap: var(--enc-space-sm);
-		padding: var(--enc-space-md);
-		border: var(--enc-border-line) dashed var(--enc-color-status-warn-fg);
-		border-radius: var(--enc-radius-row);
-		background: var(--enc-color-status-warn-plate);
-	}
-	.ask p {
-		margin: 0;
-	}
+	/* The lyrics take the height that's left; a short screen shows the sung line alone (its container's height). */
 	.lyrics {
-		display: grid;
-		gap: var(--enc-space-xs);
+		flex: 1 1 0;
+		/* Room for the sung line at least; under that the column scrolls. */
+		min-height: calc(var(--enc-size-tap) * 3);
+		container-type: size;
+		display: flex;
+		flex-direction: column;
+		/* `safe`: lines taller than the card start at its top and scroll, never cut above it. */
+		justify-content: safe center;
+		gap: var(--enc-space-sm);
+		overflow-y: auto;
 		padding: var(--enc-space-lg);
 		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 		border-radius: var(--enc-radius-lg);
@@ -362,33 +506,49 @@
 		width: var(--enc-size-icon-xs);
 		height: var(--enc-size-icon-xs);
 	}
-	/* The card's lines, here and in TurnLyric (the sung line's pink fill, §3.3 row 5). */
+	/* The card's lines, here and in TurnLyric (the sung line's pink fill, §3.3 row 5): large, the next one smaller and
+	   dimmed. */
+	.lyrics {
+		--line: var(--enc-font-size-phone-display);
+		--next: var(--enc-font-size-phone-heading);
+	}
+	/* 320 wide: a step down, as the You're up sign's (DL-BLD-105). */
+	@media (width < 22.5em) {
+		.lyrics {
+			--line: var(--enc-font-size-phone-heading);
+			--next: var(--enc-font-size-phone-title);
+		}
+	}
 	.lyrics :global(:is(.line, .next)) {
 		margin: 0;
 		font-family: var(--enc-font-family-sign);
 		font-weight: var(--enc-font-weight-bold);
-		font-size: var(--enc-font-size-phone-title);
+		font-size: var(--line);
 		line-height: var(--enc-font-line-height-snug);
 		font-stretch: condensed;
 		overflow-wrap: anywhere;
 		/* A line's height even empty: the loading box, and the gap before a song's first line. */
 		min-height: 1lh;
 	}
-	/* G-35's Bigger lyrics on my phone: the line you're singing at × 1.35. */
-	.big :global(.line) {
-		font-size: calc(var(--enc-font-size-phone-title) * 1.35);
-	}
 	.lyrics :global(.next) {
+		font-size: var(--next);
 		color: var(--enc-color-text-dim);
 	}
-	/* 320 wide or 130 % text: one line shows (R4A-05). Below 360, so a 360 phone keeps both (#4733). */
-	@media (width < 22.5em) {
+	.lyrics :global(.roman) {
+		margin: 0;
+		font-size: var(--enc-font-size-phone-body);
+		color: var(--enc-color-text-secondary);
+		overflow-wrap: anywhere;
+	}
+	/* G-35's Bigger lyrics on my phone: the line you're singing at × 1.35. */
+	.big :global(.line) {
+		font-size: calc(var(--line) * 1.35);
+	}
+	/* Too short for both lines (320 at 130 %, a landscape phone): the sung line alone (R4A-05). */
+	@container (height < 12rem) {
 		.lyrics :global(.next) {
 			display: none;
 		}
-	}
-	:global(html[data-text='130']) .lyrics :global(.next) {
-		display: none;
 	}
 	.progress .bar {
 		height: var(--enc-space-xs);
@@ -433,6 +593,46 @@
 		width: var(--enc-size-icon-sm);
 		height: var(--enc-size-icon-sm);
 		color: var(--enc-color-accent-cheer);
+	}
+	/* The controls: icon circles, spread across the thumb's reach. */
+	.icons {
+		display: flex;
+		justify-content: space-around;
+		gap: var(--enc-space-xs);
+	}
+	.icons :global(button) {
+		width: var(--enc-size-tap);
+		padding: 0;
+		border-radius: 50%;
+	}
+	.icons :global(svg) {
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
+	}
+	.twin {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--enc-space-xs);
+	}
+	/* A label never breaks; a pair too wide for the row wraps whole buttons (#4138). */
+	.twin > :global(*) {
+		flex: 1 1 calc(var(--enc-size-tile-rail) * 1.05);
+		white-space: nowrap;
+	}
+	.twin > span > :global(button) {
+		width: 100%;
+	}
+	/* The inline Restart confirm (§3.3 row 4): the warn plate, dashed. */
+	.ask {
+		display: grid;
+		gap: var(--enc-space-sm);
+		padding: var(--enc-space-md);
+		border: var(--enc-border-line) dashed var(--enc-color-status-warn-fg);
+		border-radius: var(--enc-radius-row);
+		background: var(--enc-color-status-warn-plate);
+	}
+	.ask p {
+		margin: 0;
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.progress i {

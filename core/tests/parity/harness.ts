@@ -381,11 +381,7 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	},
 	'G-26': {
 		proto: ['.sheet .stepper .v', '.top > .tag'],
-		app: [
-			'[data-region="sound-sheet"] [role="group"] > p[aria-live]',
-			'[data-region="turn-top"] .tag',
-			'[data-region="turn-search"]'
-		],
+		app: ['[data-region="sound-sheet"] [role="group"] > p[aria-live]', '[data-region="turn-top"] .tag'],
 		appDrop: ['[data-act="guide-more"]']
 	},
 	'G-05': MINE_AND_DISCOVER,
@@ -660,8 +656,7 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 			'[data-mask="progress"]',
 			'[data-mask="lyric"]',
 			'[data-region="turn-cheers"]',
-			'[data-region="turn-top"] .tag',
-			'[data-region="turn-search"]'
+			'[data-region="turn-top"] .tag'
 		],
 		// Singing is full screen, with no Now bar (G-18 R10); the prototype docks its singer row, which wide takes
 		// its own height off the page the column centres in.

@@ -555,9 +555,11 @@ const G21_PANEL =
 	"the wide panel opens at The line, where at 130 % the prototype's song card is compact (C-DRW-05: title, Clap and ▾ on one row); the app's keeps its full card, so the line starts 236 px lower";
 const SING_START =
 	"the prototype's bare #singing is Sam's song at its start (0:00, no cheers yet); the app's singing fixture is theo's turn 60 s in, with cheers, as G-24's Singing, which passes";
-// The finale wide: the singer's own page, where G-19 §5 drops the rail.
-const RIPPLE_RAIL = 'G-19 §5: the prototype keeps its rail; it starts at 0 cheers';
-const END_RAIL = "the app hides the side rail while you sing (G-19 §5); the prototype's wide #now keeps it";
+// DL-BLD-202 (#5495): while you sing the phone keeps its tabs, and Singing is a full-screen sheet over them.
+const SING_TABS =
+	"DL-BLD-202 (#5495): while you sing the phone keeps its tabs and the singer's mini-bar; the prototype drops them";
+const SING_SHEET =
+	'DL-BLD-202 (#5495): Singing is a full-screen sheet: the lyrics fill the height over one icon row, with ✕ and ⋯ in its head';
 // G-19 §5 again: while you sing the app has no Now bar, so no strip to open the panel from.
 const SING_NO_BAR = `${SING_START}; and while you sing the app has no Now bar (G-19 §5), so its panel never opens`;
 const H07_DIALOG = "the dialog's body sits 1 px above the prototype's from 1024 (#4819)";
@@ -637,14 +639,8 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'G-29 packed (long names)': { p320: G29_ROWS, w1024: BAR_FIRST },
 	// G-27's drawer pairs: the app opens the song card at the drawer's first snap (C-DRW-01, snaps.ts).
 	'G-27 Accordion closed': { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
-	"G-27 Singer's ripple": {
-		p390: G27_SNAP,
-		p320: G27_SNAP,
-		t768: G27_SNAP,
-		w1024: RIPPLE_RAIL,
-		w1280: RIPPLE_RAIL,
-		w1440: RIPPLE_RAIL
-	},
+	// Wide, the rail stays while you sing (DL-BLD-202), as the prototype's does, so these pass there.
+	"G-27 Singer's ripple": { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
 	"G-27 Singer's ripple 2": {
 		p390: SING_START,
 		p320: SING_START,
@@ -661,14 +657,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// H-05's song card is the drawer's, opened at its first snap as G-27's.
 	'H-05 Song card, no host': { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
 	'H-05 Someone else host, Skip locked': { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
-	'H-05 Your own song (End song)': {
-		p390: G27_SNAP,
-		p320: G27_SNAP,
-		t768: G27_SNAP,
-		w1024: END_RAIL,
-		w1280: END_RAIL,
-		w1440: END_RAIL
-	},
+	'H-05 Your own song (End song)': { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
 	'H-05 Your own song (End song) 2': {
 		p390: SING_START,
 		p320: SING_START,
@@ -788,10 +777,30 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'G-10 Last call, might not make it': { p320: DOTS_WHOLE },
 	'G-15 last call': { p320: DOTS_WHOLE },
 	'G-31 not kept': { p320: DOTS_WHOLE },
-	'G-24 Singing': { p320: TWIN_WHOLE, w1024: G24_NO_CAPTION, w1280: G24_NO_CAPTION },
-	'G-24 Singing 2': { p320: TWIN_WHOLE, w1024: G24_NO_CAPTION, w1280: G24_NO_CAPTION },
+	'G-24 Singing': {
+		p390: SING_SHEET,
+		p320: TWIN_WHOLE,
+		t768: SING_SHEET,
+		w1024: G24_NO_CAPTION,
+		w1280: G24_NO_CAPTION
+	},
+	'G-24 Singing 2': {
+		p390: SING_SHEET,
+		p320: TWIN_WHOLE,
+		t768: SING_SHEET,
+		w1024: G24_NO_CAPTION,
+		w1280: G24_NO_CAPTION
+	},
 	"G-24 You're up": { w1024: G24_NO_SETNOW, w1280: G24_NO_SETNOW },
-	'G-24 End song confirm': { w1024: G24_END_CARD, w1280: G24_END_CARD },
+	'G-24 End song confirm': {
+		p390: `${SING_SHEET}, under the confirm`,
+		p320: `${SING_SHEET}, under the confirm`,
+		t768: `${SING_SHEET}, under the confirm`,
+		w1024: G24_END_CARD,
+		w1280: G24_END_CARD
+	},
+	// The room's End the night confirm at the finale, where Sam is singing: the app's tabs stay under it.
+	'H-09 Confirm, nothing waiting': { p390: SING_TABS, p320: SING_TABS, t768: SING_TABS },
 	'G-26 Open over Singing': { t768: G24_NO_CAPTION },
 	'G-26 At the finale': { t768: G24_NO_CAPTION },
 	"S-01 You're up (count holds, R4C-05)": { w1024: S01_NO_SETNOW, w1280: S01_NO_SETNOW, w1440: S01_NO_SETNOW },
@@ -861,7 +870,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 		p390: G34_BAR,
 		p320: G34_BAR,
 		t768: G34_BAR,
-		w1024: G34_SING,
+		// 1024 passes since the rail stays while you sing (DL-BLD-202).
 		w1280: G34_SING,
 		w1440: G34_SING
 	},
@@ -1215,7 +1224,6 @@ const AT_PAIRS: Record<string, { at: string; big: Vp[]; sizes?: Vp[]; knownBig?:
 
 /** The matrix's t130 sizes past the phones (harness `WIDE`). */
 const WIDE_VPS = ['t768', 'w1024', 'w1280', 'w1440'] as const;
-const PANEL_VPS = [...PANEL_VIEWPORTS];
 const MOMENT_TITLE = { why: S02_TITLE, proto: '.fullmo > h2', app: '[data-region="moment-head"] > h1' };
 // The idle now card's Play (#2980), in the open panel.
 const IDLE_PANEL = { why: IDLE_PLAY, app: '[data-now-card="nothing"] .sub + .start' };
@@ -1420,15 +1428,6 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	// The pane's way out (S-03) under the not-found head: #4868's Back to Accounts, which the prototype's head-alone
 	// pane doesn't draw. The same as its PHONE_KNOWN mark, at 130 %.
 	'A-18 Deleted / unknown t130 @p320': { why: A18_BACK },
-	...Object.fromEntries(
-		["G-27 Singer's ripple", 'H-05 Your own song (End song)'].flatMap((k) => {
-			const rail = k.startsWith('G-27') ? RIPPLE_RAIL : END_RAIL;
-			return PANEL_VPS.flatMap((vp) => [
-				[`${k} t130 @${vp}`, { why: rail }],
-				[`${k} panel @${vp}`, { why: rail }]
-			]);
-		})
-	),
 	...Object.fromEntries(
 		["G-27 Singer's ripple 2", 'H-05 Your own song (End song) 2'].flatMap((k) => [
 			[`${k} t130`, { why: SING_START }],

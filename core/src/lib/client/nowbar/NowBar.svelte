@@ -2,7 +2,6 @@
   docked strip and the rail (ENC-WIDE-001, by CSS in each). It publishes its height as --dock-h (the rail is fixed, so
   it adds none) and hides while an on-screen keyboard is up; wide, only the strip hides and the rail stays. -->
 <script lang="ts">
-	import { untrack } from 'svelte';
 	import { layout } from '$lib/client/layout.svelte';
 	import TabBar, { type TabBarProps } from '$lib/client/nav/TabBar.svelte';
 	import NowPill, { type NowPillProps } from './NowPill.svelte';
@@ -31,17 +30,6 @@
 	const keyboardUp = $derived(
 		dock && (focused || squeezed) && (layout.pointer === 'coarse' || layout.size === 'phone')
 	);
-	// G-19 §5: while you sing the pill shows alone. A song that starts under this bar keeps the tabs instead: the phone
-	// is on its way to /turn (G-24 §1.1), which unmounts it, and dropping the row first shifts the page (CLAIM 11).
-	let started = $state(false);
-	let was: string | undefined;
-	$effect.pre(() => {
-		const kind = pill?.me.kind;
-		const prev = was;
-		untrack(() => (started = kind === 'singing' && (started || (prev !== undefined && prev !== 'singing'))));
-		was = kind;
-	});
-	const tabs = $derived(pill?.me.kind !== 'singing' || started);
 	// G-19 §6 (#4963): wide, the rail is first in DOM order, so the keyboard reaches it before the strip; it's fixed
 	// there, and the strip keeps its place by `order`.
 	// The tab bar is a rail only in the layout's dock (TabBar's wide rule); a gallery's bar keeps it under the pill.
@@ -111,9 +99,10 @@
 	data-dock={dock || undefined}
 	data-keyboard={keyboardUp || undefined}
 >
-	{#if tabs && railFirst}<TabBar current={tab} party={party} />{/if}
+	<!-- #5495: the tabs stay while you sing; the pill is then the singer's mini-bar. -->
+	{#if railFirst}<TabBar current={tab} party={party} />{/if}
 	{#if pill}<NowPill {...pill} />{:else if waiting}<div class="nbwait" aria-hidden="true"></div>{/if}
-	{#if tabs && !railFirst}<TabBar current={tab} party={party} />{/if}
+	{#if !railFirst}<TabBar current={tab} party={party} />{/if}
 </div>
 
 <style>

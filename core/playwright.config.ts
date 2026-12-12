@@ -30,7 +30,7 @@ const COMPONENT_SHARDS = [
 // Shard 5 (#4045): the specs that open real app routes, so server code, on the gallery's `vite dev`. CI runs it on
 // every component PR; shards 1-4, which load gallery frames only, skip a server-only PR. A new spec that opens an app
 // route belongs here.
-const COMPONENT_APP_ROUTES = /\/(g03|g04|s02|s03|s07|s08|s09)\.spec\.ts$/;
+const COMPONENT_APP_ROUTES = /\/(g03|g04|g24-sheet|s02|s03|s07|s08|s09)\.spec\.ts$/;
 const componentShard = Number(process.env.COMPONENT_SHARD);
 
 export default defineConfig({

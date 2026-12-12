@@ -69,15 +69,25 @@ describe('line 1', () => {
 		expect(p.line1 + p.aria).not.toContain('media-7f3a9c');
 	});
 
-	test('reads "singer · song", " · Paused" while paused, You on your own song and both duet names', () => {
+	test('reads "singer · song", " · Paused" while paused, and both duet names', () => {
 		expect(pill(base).line1).toBe(`Theo${SEP}Mr Brightside`);
 		expect(pill({ ...base, paused: true }).line1).toBe(`Theo${SEP}Mr Brightside${SEP}Paused`);
-		expect(pill({ ...base, me: singing }).line1).toBe(`You${SEP}Mr Brightside`);
 		expect(pill({ ...base, now: song('Shallow', person('Priya')) }).line1).toBe(`Theo + Priya${SEP}Shallow`);
-		// #4962: the lead reads "You + Priya"; the partner, "You + Theo".
+	});
+	test("#5495: your own song is the mini-bar: You're singing, then the song and its time left, and End", () => {
+		const mine = pill({ ...base, me: singing, meId: 'p-Theo' });
+		expect(mine).toMatchObject({ line1: en.turn.singing.tag, action: 'end', forRoom: false });
+		expect(mine.line2.strong + mine.line2.rest).toBe(en.nowbar.singingSong('Mr Brightside', '2:14'));
+		expect(mine.aria).toBe(en.nowbar.pillAriaSinging(en.nowbar.singingSong('Mr Brightside', '2:14')));
+		// Paused says so after the title; the time holds.
+		expect(l2({ me: singing, paused: true })).toBe(en.nowbar.singingSong(`Mr Brightside${SEP}Paused`, '2:14'));
+		// A duet: both phones say it; only the singer's has End (DL-OWN-11).
 		const duet = { ...base, now: song('Shallow', person('Priya')), me: singing };
-		expect(pill({ ...duet, meId: 'p-Theo' }).line1).toBe(`You + Priya${SEP}Shallow`);
-		expect(pill({ ...duet, meId: 'p-Priya' }).line1).toBe(`You + Theo${SEP}Shallow`);
+		expect(pill({ ...duet, meId: 'p-Theo' })).toMatchObject({ line1: en.turn.singing.tag, action: 'end' });
+		expect(pill({ ...duet, meId: 'p-Priya' })).toMatchObject({ line1: en.turn.singing.tag, action: null });
+		// End doesn't queue: offline there is none. TV reconnecting keeps it (the server still ends the song).
+		expect(pill({ ...base, me: singing, connection: 'reconnecting' }).action).toBeNull();
+		expect(pill({ ...base, me: singing, tv: 'reconnecting' }).action).toBe('end');
 	});
 	test('keeps the last known song while offline and only "Nobody\'s singing" replaces it', () => {
 		expect(pill({ ...base, connection: 'reconnecting', paused: true }).line1).toBe(
@@ -98,7 +108,7 @@ describe('line 2 precedence: each overlapping pair shows the higher one', () => 
 		['Offline over Singing', { connection: 'reconnecting', me: singing }, ''],
 		['TV reconnecting over Singing', { tv: 'reconnecting', me: singing }, en.nowbar.tvReconnecting],
 		["TV reconnecting over You're next", { tv: 'reconnecting', me: next }, en.nowbar.tvReconnecting],
-		["Singing over You're next", { me: { ...singing, place: 1 } }, en.nowbar.singingLeft('2:14')],
+		["Singing over You're next", { me: { ...singing, place: 1 } }, en.nowbar.singingSong('Mr Brightside', '2:14')],
 		["You're next over In line: whose song it follows", { me: next }, en.nowbar.afterSong('Theo')],
 		["You're next and ready", { me: { ...next, ready: true } }, en.nowbar.afterSong('Theo') + en.nowbar.readySuffix],
 		["You're next with nobody on", { me: next, now: null }, en.nowbar.youreNext],
@@ -174,12 +184,12 @@ test("#2982: a room song on stage carries the line row's Everyone tag on line 1,
 });
 
 describe('the right side and the edge', () => {
-	test('Clap while a song plays, never while Offline, TV reconnecting or your own song', () => {
+	test('Clap while a song plays, never while Offline, TV reconnecting or your own song (End, #5495)', () => {
 		expect(pill(base).action).toBe('clap');
 		expect(pill({ ...base, paused: true }).action).toBe('clap');
 		expect(pill({ ...base, connection: 'reconnecting' }).action).toBeNull();
 		expect(pill({ ...base, tv: 'reconnecting' }).action).toBeNull();
-		expect(pill({ ...base, me: singing }).action).toBeNull();
+		expect(pill({ ...base, me: singing }).action).toBe('end');
 		expect(pill({ ...base, now: null }).action).toBeNull();
 	});
 	test("You're next shows Get ready and the pink edge; Offline the warn edge, and Get ready stays", () => {
@@ -221,7 +231,7 @@ describe('the right side and the edge', () => {
 		expect(l2({ room: onTurn, me: third, connection: 'reconnecting' })).toBe('');
 		// Out of the line, and your own song, keep their line 2.
 		expect(l2({ room: onTurn, me: { kind: 'out' } })).toBe(en.nowbar.outKept);
-		expect(l2({ room: onTurn, me: singing })).toBe(en.nowbar.singingLeft('2:14'));
+		expect(l2({ room: onTurn, me: singing })).toBe(en.nowbar.singingSong('Mr Brightside', '2:14'));
 	});
 	test('the accessible name carries both lines and opens the line when you are in it', () => {
 		expect(pill({ ...base, me: third })).toMatchObject({

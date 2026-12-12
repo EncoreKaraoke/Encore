@@ -121,7 +121,12 @@ test('G-24 §6: Report a lyrics problem opens its sheet over /turn, and Back clo
 	const sheet = page.getByRole('dialog', { name: 'Report a lyrics problem' });
 	await whileSinging(room, page, async () => {
 		if (await sheet.count()) await page.goBack();
-		await page.locator(SINGING).getByRole('button', { name: 'Report lyrics' }).click();
+		// #5495: Report lyrics waits in the head's ⋯ menu.
+		await page
+			.locator(SINGING)
+			.getByRole('button', { name: /^More for / })
+			.click();
+		await page.locator(SINGING).getByRole('menuitem', { name: 'Report lyrics' }).click();
 		await expect(sheet).toBeVisible();
 		expect(new URL(page.url()).pathname).toBe('/turn');
 	});
@@ -158,7 +163,7 @@ test('G-35: Bigger lyrics sets the singing line at 1.35 times its size', async (
 	});
 });
 
-test('#5234: before the first cheer the cheers row says nothing but keeps its height, so Report lyrics holds still', async ({
+test('#5234: before the first cheer the cheers row says nothing but keeps its height, so the controls hold still', async ({
 	room
 }) => {
 	const { guest } = await room.open('theo', { guest: '/turn', host: '/search', tv: '/tv' });
@@ -168,7 +173,7 @@ test('#5234: before the first cheer the cheers row says nothing but keeps its he
 	const line = page.locator(`${SINGING} [data-region="turn-cheers"]`);
 	await expect(line).toContainText('cheered');
 	const filled = (await line.boundingBox())!.height;
-	const report = page.locator(`${SINGING} [data-region="turn-report"]`);
+	const report = page.locator(`${SINGING} [data-region="turn-controls"]`);
 	const before = (await report.boundingBox())!.y;
 	await line.evaluate((el) => el.replaceChildren());
 	await expect(line).toHaveText('');

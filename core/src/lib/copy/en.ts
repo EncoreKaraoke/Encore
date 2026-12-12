@@ -321,7 +321,8 @@ export const en = keepDots({
 		held: "Held · can't make songs now",
 		afterSong: (name: string) => `After ${name}'s song`,
 		readySuffix: ' · ready',
-		singingLeft: (time: string) => `You're singing · ${time} left`,
+		// #5495: line 2 of the singer's mini-bar, under "You're singing" (`turn.singing.tag`).
+		singingSong: (title: string, time: string) => `${title} · ${time} left`,
 		outKept: 'Out of the line · songs kept',
 		nobody: "Nobody's singing",
 		preParty: 'Party not started',
@@ -335,7 +336,9 @@ export const en = keepDots({
 		pillAriaNobody: (status: string) => `Nobody's singing.${said(status)} Open the line`,
 		pillAriaNext: (status: string) => `You're next.${said(status)} Open the line`,
 		pillAriaPre: (status: string) => `Party not started.${said(status)} Open the line`,
+		pillAriaSinging: (status: string) => `You're singing.${said(status)} Open the lyrics`,
 		openLine: 'Open the line',
+		openLyrics: 'Open the lyrics',
 		/** The pill name's sentence join, read but not shown. */
 		join: '.',
 		duet: (a: string, b: string) => `${a} + ${b}`,
@@ -1414,9 +1417,7 @@ export const en = keepDots({
 			partPrefix: (name: string) => `${name}: `,
 			noLyrics: 'No lyrics for this one. Sing your heart out',
 			instrumental: (left: string) => `♪ Instrumental · ${left}`,
-			keyGuide: 'Key and guide',
-			/** The icon-only way to Search mid-song (#2966), its name never shown. */
-			search: 'Search songs'
+			keyGuide: 'Key and guide'
 		},
 		// G-26 Sound: key and guide, a sheet over Singing
 		sound: {

@@ -154,6 +154,8 @@
 			>{w.text}<span class="wipe" aria-hidden="true"><span class="lit">{w.text}</span></span></span
 		>{w.gap}{/each}
 </p>
+<!-- #5495: the sung line's reading in Latin letters, when the lyrics carry one (tone marks kept, as the TV's). -->
+{#if current?.romanization}<p class="roman" data-mask="lyric">{current.romanization}</p>{/if}
 {#if next}<p class="next" data-mask="lyric" bind:this={nextEl}>{next.text}</p>{/if}
 
 <style>
