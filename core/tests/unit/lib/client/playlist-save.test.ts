@@ -2,7 +2,18 @@ import { expect, test } from 'bun:test';
 import type { PlaylistItem, PlaylistSummary } from '$lib/contract';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { SAVED_CHANGED, itemFor, refusalOf, removeUndo, savedChanged, ticked } from '$lib/client/playlists/save';
+import {
+	PENDING_ITEM,
+	SAVED_CHANGED,
+	itemFor,
+	itemsPath,
+	keepOrder,
+	refusalOf,
+	removeUndo,
+	savedChanged,
+	ticked,
+	withWaiting
+} from '$lib/client/playlists/save';
 import { t } from '$lib/copy';
 
 // ENC-PL-115 (G-15 §5, §7, §8): a tick's change as the phone shows it, the song's item in an answer, and the copy.
@@ -59,7 +70,34 @@ test('#5297, #5299: a refused tick or Undo says why: too many tries, too late fo
 	const sheet = readFileSync(join(import.meta.dir, '../../../../src/lib/client/playlists/SaveSheet.svelte'), 'utf8');
 	expect(sheet).toMatch(/if \(answer !== 'duplicate'\) \{\s*const say = refusalOf\(answer, true\)/);
 	// An untick of a row still holding the placeholder reads the lists, never sends `remove 'pending'`.
-	expect(sheet).toMatch(/if \(was === PENDING_ITEM\) return void load\(\);/);
+	expect(sheet).toMatch(/if \(was === PENDING_ITEM\) return void \(online && load\(\)\);/);
+});
+
+test('#4964 (DL-BLD-191): ticks still waiting on this phone show over the server’s lists', () => {
+	const lists = [pl('road', 0), pl('shower', 1, 'i-v'), pl('gym', 2, 'i-g')];
+	const queued: Record<string, unknown[]> = {
+		[itemsPath('road')]: [{ op: 'add', songId: 'valerie' }],
+		[itemsPath('shower')]: [{ op: 'remove', itemId: 'i-v' }],
+		// Another song's add, and a remove of an item this list doesn't hold for the song, change nothing.
+		[itemsPath('gym')]: [
+			{ op: 'add', songId: 'africa' },
+			{ op: 'remove', itemId: 'i-other' }
+		]
+	};
+	const out = withWaiting(lists, 'valerie', (p) => queued[p] ?? []);
+	expect(out.map((p) => [p.id, p.containsItemId ?? null, p.count])).toEqual([
+		['road', PENDING_ITEM, 1],
+		['shower', null, 0],
+		['gym', 'i-g', 2]
+	]);
+});
+
+test('#4964 (DL-BLD-191): a read while the sheet is open keeps the rows where they were; a new list goes first', () => {
+	const before = [pl('a', 0), pl('b', 0), pl('c', 0)];
+	// The server now puts b first (most recently changed), and has a new list n.
+	const after = [pl('n', 0), pl('b', 1), pl('a', 0), pl('c', 0)];
+	expect(keepOrder(before, after).map((p) => p.id)).toEqual(['n', 'a', 'b', 'c']);
+	expect(keepOrder(null, after)).toBe(after);
 });
 
 test('#5299: a change after G-15 closed tells the song sheet, which reads "Saved" again', () => {

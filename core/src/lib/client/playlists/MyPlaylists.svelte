@@ -3,8 +3,7 @@
   time when they don't. Loading shows S-04's rows; a failed read is one line and Try again, or the lists saved on
   this phone. Offline, New playlist dims and a tap says why (a list
   needs a server id, AR-23c). The lists are yours, never locked.
-  New playlist opens G-14's sheet. shortcut: Keep for next time goes to `/you` until G-31's
-  `/you/account`; the tablet and wide layouts are phase 5. -->
+  New playlist opens G-14's sheet; Keep for next time opens G-31's `/you/account`. -->
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
@@ -24,6 +23,7 @@
 	import { focusOnArrival } from '$lib/client/shell/focus';
 
 	const p = t.playlist.list;
+	const bold = t.playlist.page.emptyBodyBold;
 	const online = $derived(party.connection === 'online');
 	const kept = $derived(!!party.me?.kept);
 	const list = $derived(playlists.list);
@@ -69,10 +69,11 @@
 					>
 				</div>
 			{:else if list.length === 0}
+				{@const [lead, end] = p.emptyBody.split(bold)}
 				<div class="empty">
 					<span class="icon" aria-hidden="true"><Heart /></span>
 					<h2>{p.emptyTitle}</h2>
-					<p>{p.emptyBody}</p>
+					<p>{lead}<span class="unit"><b>{bold}</b>{end}</span></p>
 					<Button variant="primary" size="action" offline={!online} onclick={newPlaylist}
 						><Plus aria-hidden="true" />{p.new}</Button
 					>
@@ -92,7 +93,7 @@
 			<div class="foot" data-region="footnote">
 				<p>{!online ? p.offline : kept ? p.kept : p.tonight}</p>
 				{#if online && !kept}
-					<Button variant="quiet" size="action" block href={resolve('/you')}
+					<Button variant="quiet" size="action" block href={resolve('/you/account')}
 						><Star aria-hidden="true" />{p.keepCta}</Button
 					>
 				{/if}
@@ -156,6 +157,10 @@
 	.foot p,
 	.error p {
 		color: var(--enc-color-text-secondary);
+	}
+	.empty .unit {
+		display: inline-block;
+		max-width: 100%;
 	}
 	.icon {
 		display: grid;

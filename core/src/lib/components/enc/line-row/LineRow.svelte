@@ -64,6 +64,8 @@
 		gone?: boolean;
 		/** Your own singer id: your name in the row reads You (R2-12). */
 		me?: string;
+		/** The list's one polite live region (G-20 §6): the grip's words go there, and the row has none of its own. */
+		onsay?: (s: string) => void;
 	}
 	let {
 		turn,
@@ -86,7 +88,8 @@
 		onopen,
 		lead = [],
 		gone = false,
-		me
+		me,
+		onsay
 	}: Props = $props();
 
 	const PEEK_KEY = 'enc-line-peek';
@@ -199,7 +202,8 @@
 			const kept = (document.activeElement as HTMLElement | null)?.dataset?.grip === turn.id;
 			onmove(turn.id, to, 'grip');
 			if (kept) void tick().then(() => focusGrip(turn.id));
-		}
+		},
+		() => onsay
 	);
 	// H-06 §7 (#5310): the right to move the row went mid-gesture (a lock landed): it goes back and nothing is sent.
 	// `pre`, so it runs before the grip unmounts and its blur would drop the row where it was.
@@ -389,7 +393,7 @@
 				onclick={() => onremove(turn.id)}><Minus />{t.line.swipeRemove}</button
 			>
 		{/if}
-		<span class="vh" aria-live="polite">{reorder.said}</span>
+		{#if !onsay}<span class="vh" aria-live="polite">{reorder.said}</span>{/if}
 	</div>
 	{#if menuOpen && hasMenu}
 		<RowMenu

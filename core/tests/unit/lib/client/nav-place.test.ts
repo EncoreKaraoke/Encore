@@ -15,14 +15,15 @@ test('G-19-AT-05: the base path table', () => {
 		['/duet/t1', 'discover'],
 		['/playlists', 'playlists'],
 		['/playlists/pl-road', 'playlists'],
-		['/save/m1', 'playlists'],
 		['/you', 'you'],
 		['/you/help', 'you'],
 		['/room', 'you'],
 		['/room/turns', 'you'],
 		// The drawer opened cold sits over Discover.
 		['/line', 'discover'],
-		['/now', 'discover']
+		['/now', 'discover'],
+		// So does a cold G-15: its base page is Discover (#4964, DL-BLD-192).
+		['/save/m1', 'discover']
 	];
 	for (const [path, place] of cases) expect([path, placeOf(path)]).toEqual([path, place]);
 	// Not fooled by a prefix: `/younger` and `/roomy` would be Discover's.

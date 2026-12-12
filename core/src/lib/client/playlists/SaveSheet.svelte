@@ -1,10 +1,10 @@
 <!-- G-15 Add to playlist (D-08): at `/save/[mediaId]` over the song sheet. Tick the lists the song goes in, one or
   several, or make a new one (G-14 in song mode); Done closes it. Each tick is saved at once and toasts with Undo;
   saving never puts the song in the line. Never locked: the lists are yours.
-  Offline the ticks and New playlist are lean P3: dimmed, focusable, a tap says "Reconnecting… try again in a moment".
-  shortcut: offline ticks don't queue yet (#4964 rules whether they go on the own-edit queue, `OpQueue.write`); G-21 Mine's ⋯ › Save to playlist opens it once that menu item is built; tablet and wide are phase 5. -->
+  Offline a tick waits on the own-edit queue ("Saved on this phone", AR-23c); New playlist is lean P3, as a list needs
+  a server id. A read while open keeps the rows' order.
+  shortcut: G-21 Mine's ⋯ › Save to playlist opens it once that menu item is built; tablet and wide are phase 5. -->
 <script lang="ts">
-	import { tick } from 'svelte';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import { page } from '$app/state';
@@ -21,7 +21,18 @@
 	import { toast } from '$lib/components/enc/toast/toast';
 	import { openPlaylistNameFor } from '$lib/client/shell/history.svelte';
 	import PlaylistTickRow from './PlaylistTickRow.svelte';
-	import { PENDING_ITEM, itemFor, refusalOf, removeUndo, savedChanged, ticked } from './save';
+	import {
+		PENDING_ITEM,
+		itemFor,
+		itemsPath,
+		keepOrder,
+		refusalOf,
+		removeUndo,
+		savedChanged,
+		ticked,
+		withWaiting
+	} from './save';
+	import { ops } from '$lib/client/shell/session';
 	import { uuid } from '$lib/uuid';
 
 	let { id, onclose }: { id: string; onclose: () => void } = $props();
@@ -29,14 +40,6 @@
 	// The layout mounts the sheet afresh for each song, so its song never changes while it is open.
 	// svelte-ignore state_referenced_locally
 	const songId = id;
-	// Offline, the rows point at New playlist's own reason (the Button names it), read once it's drawn, so the sentence
-	// is said once (the #2674 review).
-	let addBtn = $state<HTMLElement | null>(null);
-	let reasonId = $state<string | undefined>();
-	$effect(() => {
-		const off = !online;
-		void tick().then(() => (reasonId = off ? (addBtn?.getAttribute('aria-describedby') ?? undefined) : undefined));
-	});
 
 	let lists = $state<PlaylistSummary[] | null>(null);
 	let failed = $state(false);
@@ -48,10 +51,21 @@
 	async function load(): Promise<void> {
 		failed = false;
 		const res = await api.get<PlaylistSummary[]>(`/api/me/playlists?songId=${encodeURIComponent(songId)}`);
-		if (res.ok) lists = res.data;
+		if (res.ok)
+			lists = keepOrder(
+				lists,
+				withWaiting(res.data, songId, (path) => ops()?.waiting(path) ?? [])
+			);
 		else failed = true;
 	}
 	void load();
+	// After a reconnect the own-edit queue sends the ticks made offline; then the lists are read again.
+	let wasOnline = true;
+	$effect(() => {
+		const now = online;
+		if (now && !wasOnline) void Promise.resolve(ops()?.replay()).then(load);
+		wasOnline = now;
+	});
 
 	// The sub line names the song: the store's copy when it has one (also once a cold load's first snapshot lands),
 	// else the detail's (D-36).
@@ -62,7 +76,7 @@
 	type Answer = { items: PlaylistItem[]; undo?: string };
 	/** The server's answer, or the code it refused with. */
 	async function send(listId: string, op: PlaylistItemOp): Promise<Answer | string> {
-		const res = await request<Answer>(`/api/me/playlists/${encodeURIComponent(listId)}/items`, {
+		const res = await request<Answer>(itemsPath(listId), {
 			method: 'PUT',
 			headers: { 'idempotency-key': uuid() },
 			body: JSON.stringify(op)
@@ -75,12 +89,19 @@
 	async function toggle(pl: PlaylistSummary): Promise<void> {
 		if (!lists || busy.includes(pl.id)) return;
 		const was = pl.containsItemId ?? null;
-		// Ticked by a `duplicate` whose lists never came back: its item is not known, so read them, don't send.
-		if (was === PENDING_ITEM) return void load();
+		// Ticked by a `duplicate` whose lists never came back, or waiting on this phone: its item is not known, so read
+		// them (online), don't send.
+		if (was === PENDING_ITEM) return void (online && load());
 		const adding = !was;
+		const op: PlaylistItemOp = adding ? { op: 'add', songId } : { op: 'remove', itemId: was! };
 		lists = ticked(lists, pl.id, adding ? PENDING_ITEM : null);
+		// Offline the tick waits on the own-edit queue, which says Saved on this phone (AR-23c); no Undo then.
+		if (!online) {
+			if (!(await ops()?.write('PUT', itemsPath(pl.id), op)) && lists) lists = ticked(lists, pl.id, was);
+			return;
+		}
 		busy = [...busy, pl.id];
-		const answer = await send(pl.id, adding ? { op: 'add', songId } : { op: 'remove', itemId: was! });
+		const answer = await send(pl.id, op);
 		busy = busy.filter((id) => id !== pl.id);
 		// Already in it from another phone: it is ticked, no error (§11).
 		if (answer === 'duplicate') return void load();
@@ -141,7 +162,13 @@
 	onclose={onclose}
 >
 	<div class="body">
-		<Loading pending={lists === null && !failed} label={t.state.loading.generic} shape="rows" count={3}>
+		<!-- The empty block waits for the song's title, with S-04's rows until then (§5). -->
+		<Loading
+			pending={(lists === null && !failed) || (lists?.length === 0 && !named)}
+			label={t.state.loading.generic}
+			shape="rows"
+			count={3}
+		>
 			{#if lists === null}
 				<div class="error" role="alert">
 					<p>{t.playlist.list.loadFailed}</p>
@@ -154,8 +181,6 @@
 							playlist={pl}
 							on={!!pl.containsItemId}
 							busy={busy.includes(pl.id)}
-							offline={!online}
-							describedby={reasonId}
 							ontoggle={() => void toggle(pl)}
 						/>
 					{/each}
@@ -167,14 +192,9 @@
 				</div>
 			{/if}
 		</Loading>
-		<!-- Offline, New playlist's own reason is the one line saying why; the rows point at it too (the #2674 review). -->
-		<Button
-			bind:ref={addBtn}
-			variant="secondary"
-			size="action"
-			block
-			offline={!online}
-			onclick={() => openPlaylistNameFor(songId, cold)}><Plus aria-hidden="true" />{t.playlist.list.new}</Button
+		<!-- Offline, New playlist dims with its own reason: a list needs a server id (AR-23c). -->
+		<Button variant="secondary" size="action" block offline={!online} onclick={() => openPlaylistNameFor(songId, cold)}
+			><Plus aria-hidden="true" />{t.playlist.list.new}</Button
 		>
 	</div>
 	{#snippet footer()}
