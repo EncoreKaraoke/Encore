@@ -48,11 +48,13 @@ async function openCard(page: Page) {
 }
 
 const SINGING = '[data-turn-screen="singing"]';
-/** The singer's bar opens their Singing sheet at /turn, not the drawer (#5495). */
+/** The singer's bar opens their Singing sheet, not the drawer (#5495): over the page it is on, whose URL stays
+ *  (#5515). */
 async function openSinging(page: Page) {
+	const url = page.url();
 	await page.locator('[data-region="nowbar"] .open').click();
-	await expect(page).toHaveURL(/\/turn$/);
 	await expect(page.locator(SINGING)).toBeVisible();
+	expect(page.url()).toBe(url);
 }
 
 test.describe('previewed', () => {
