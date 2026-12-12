@@ -9,6 +9,7 @@ The frame clock, the chunking and both caches are docs/arch/04-alignment.md §3.
 from __future__ import annotations
 
 import os
+import statistics
 import threading
 import time
 import zipfile
@@ -53,6 +54,8 @@ MMS_ALIGN_MODEL = "MMS_FA"
 #: The boot measurement's clip length (`WhisperTranscriber.time_vad`, proposal 40). 10 s, not the proposal's
 #: 20: on a loaded 32-core box the all-cores pass alone took ~35 s on 20 s of audio (#1417).
 VAD_CLIP_SECONDS = 10.0
+#: Timed passes per count; the median is kept, so one noisy pass on a busy box cannot pick the count (#5507).
+VAD_REPEATS = 5
 
 
 def default_align_model(device: str) -> str:
@@ -660,12 +663,13 @@ class WhisperTranscriber:
         *,
         seconds: float = VAD_CLIP_SECONDS,
         stop: Callable[[Mapping[int, float]], bool] | None = None,
+        repeats: int = VAD_REPEATS,
     ) -> dict[int, float]:
-        """whisperx's pyannote VAD ALONE, on a generated noise clip, timed at each torch thread count in
-        order, each pass inside `threads_for` and so under `ML_LOCK`, until `stop` says the rest cannot win.
-        One untimed pass first, so the first timed count does not pay the model's first-call cost. The clip is
-        seeded noise, so there is no recording to licence and every boot times the same input (proposal
-        40)."""
+        """whisperx's pyannote VAD ALONE, on a generated noise clip, timed `repeats` times at each torch
+        thread count in order and kept as the median, each count's passes inside `threads_for` and so under
+        `ML_LOCK`, until `stop` says the rest cannot win. One untimed pass first, so the first timed count
+        does not pay the model's first-call cost. The clip is seeded noise, so there is no recording to
+        licence and every boot times the same input (proposal 40)."""
         import numpy as np  # noqa: PLC0415
 
         vad = self._model().vad_model
@@ -682,10 +686,13 @@ class WhisperTranscriber:
         with threads_for(counts[0]):
             vad(sample)
         for count in counts:
+            took: list[float] = []
             with threads_for(count):
-                began = time.perf_counter()
-                vad(sample)
-                timings[count] = time.perf_counter() - began
+                for _ in range(max(1, repeats)):
+                    began = time.perf_counter()
+                    vad(sample)
+                    took.append(time.perf_counter() - began)
+            timings[count] = statistics.median(took)
             if stop is not None and stop(timings):
                 break
         return timings

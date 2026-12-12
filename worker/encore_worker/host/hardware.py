@@ -858,9 +858,15 @@ def resolve_vad_threads(vad_threads: int | None, *, threads: int | None, device:
     return Jobs(picked, f"auto {picked} (half the {cores} cores, at most {VAD_THREADS_CAP})")
 
 
-#: Timings within this fraction of the fastest are a tie, and a tie goes to fewer threads: a lighter VAD
-#: leaves cores to a separator child running beside it.
-VAD_TIE = 0.05
+#: Median timings within 10 % or `VAD_TIE_SECONDS` of the fastest are a tie, going to fewer threads: a lighter
+#: VAD leaves cores to a separator child. docs/arch/05-worker.md §9.2 has why (#5507).
+VAD_TIE = 0.10
+#: The tie's floor in seconds, for a fast box where both counts take ~0.2 s (#5507).
+VAD_TIE_SECONDS = 0.05
+
+
+def _vad_tied(took: float, best: float) -> bool:
+    return took <= best + max(best * VAD_TIE, VAD_TIE_SECONDS)
 
 
 def vad_thread_candidates(cores: int) -> tuple[int, ...]:
@@ -874,14 +880,15 @@ def vad_timing_turned(timings: Mapping[int, float]) -> bool:
     """True once the count just timed (counts go up) is slower than the best so far by more than a tie: past
     the knee the VAD only gets slower, and on a busy box the all-cores pass is the one that costs ~30 s."""
     *_, last = timings.values()
-    return last > min(timings.values()) * (1 + VAD_TIE)
+    return not _vad_tied(last, min(timings.values()))
 
 
 def measured_vad_threads(timings: Mapping[int, float]) -> Jobs:
-    """The fastest of the timed counts, a tie going to fewer threads, with every timing in the `why`."""
+    """The fastest of the timed counts (each a median, `WhisperTranscriber.time_vad`), a tie going to fewer
+    threads, with every timing in the `why`."""
     best = min(timings.values())
-    picked = min(count for count, took in timings.items() if took <= best * (1 + VAD_TIE))
-    said = ", ".join(f"{count}: {took:.1f} s" for count, took in sorted(timings.items()))
+    picked = min(count for count, took in timings.items() if _vad_tied(took, best))
+    said = ", ".join(f"{count}: {took:.2f} s" for count, took in sorted(timings.items()))
     return Jobs(picked, f"measured at boot ({said})")
 
 
