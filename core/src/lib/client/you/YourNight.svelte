@@ -79,7 +79,8 @@
 					heading: title,
 					fill: css.getPropertyValue(`--enc-color-accent-${card.colour}`).trim(),
 					ink: css.getPropertyValue('--enc-color-text-on-neon').trim()
-				}
+				},
+				night?.kind === 'past' ? night.recap.day : undefined
 			);
 			// A closed share sheet saved nothing: no "Saved to your photos." (#4980).
 			if (!kept) return;

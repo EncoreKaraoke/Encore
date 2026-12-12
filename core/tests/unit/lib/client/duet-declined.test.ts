@@ -12,7 +12,15 @@ void mock.module('$lib/components/enc/toast/toast', () => ({
 		action: (_: string, o: { onaction: () => void }) => void seen.push({ kind: 'action', action: o.onaction })
 	}
 }));
-void mock.module('$lib/client/shell/session', () => ({ ops: () => ({ run: (op: unknown) => sent.push(op) }) }));
+const applied: (() => () => void)[] = [];
+void mock.module('$lib/client/shell/session', () => ({
+	ops: () => ({
+		run: (op: unknown, o?: { apply?: () => () => void }) => {
+			sent.push(op);
+			if (o?.apply) applied.push(o.apply);
+		}
+	})
+}));
 void mock.module('$lib/client/shell/history.svelte', () => historyStub());
 // By a name the type check doesn't follow: duet-toasts reaches the shell's history, whose PageState is the app's.
 const subject: string = '$lib/client/duet/duet-toasts.svelte';
@@ -26,6 +34,8 @@ const mine = new Map([['t1', 'islands']]);
 afterEach(() => {
 	seen.length = 0;
 	sent.length = 0;
+	applied.length = 0;
+	party.lineOrder = [];
 	party.turns.clear();
 	party.now = null;
 });
@@ -36,6 +46,17 @@ test('a waiting pick: Ask someone else takes it out', () => {
 	expect(seen.map((s) => s.kind)).toEqual(['action']);
 	seen[0]!.action!();
 	expect(sent).toEqual([{ op: 'line.remove', turnId: 't1' }]);
+});
+
+test('#4980 (DL-BLD-193): Ask someone else takes the pick out of your songs at once, before the answer', () => {
+	party.turns.set('t1', { id: 't1', songId: 'islands', status: 'queued', mine: true } as never);
+	party.turns.set('t2', { id: 't2', songId: 'valerie', status: 'queued', mine: true } as never);
+	party.lineOrder = ['t1', 't2'];
+	declinedToast(notice, mine);
+	seen[0]!.action!();
+	applied[0]!();
+	// A new pick of the song now reads no turn of it, so it is a new one, not "Already in your songs".
+	expect(party.myTurns).toEqual(['t2']);
 });
 
 test('the turn on stage: a plain line, and nothing is removed', () => {

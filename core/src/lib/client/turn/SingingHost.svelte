@@ -1,7 +1,8 @@
-<!-- G-24 §3.3 Singing with what hangs off it: End song's confirm, Restart, Key and guide (G-26) and Report lyrics
-  (G-10's sheet), each over the sheet. Rendered by `/turn` for your turn's own opening, and by the `(client)` pages as
-  an overlay when the Now bar opens it (#5515), so the page under it is the real one. Its shallow sheets keep the
-  overlay's `singing` mark, so closing one returns to the sheet, not the page. -->
+<!-- G-24 §3.3 Singing with what hangs off it: End song's confirm, Restart and Key and guide (G-26), each over the
+  sheet. Report lyrics opens ReportOver's sheet, which this host's parent mounts beside it, as it outlives the song.
+  Rendered by `/turn` for your turn's own opening, and by the `(client)` pages as an overlay when the Now bar opens it
+  (#5515), so the page under it is the real one. Its shallow sheets keep the overlay's `singing` mark, so closing one
+  returns to the sheet, not the page. -->
 <script module lang="ts">
 	// vite.config.ts `define`: true in dev and fixture builds only.
 	declare const __ENCORE_FIXTURES__: boolean | undefined;
@@ -24,6 +25,7 @@
 	import { markEndedMine, unmarkEndedMine } from '$lib/client/turn/handoff';
 	import type { ErrorCode } from '$lib/contract/errors';
 	import Singing from './Singing.svelte';
+	import { holdReportLine } from './ReportOver.svelte';
 
 	let { rise = false, onclose }: { rise?: boolean; onclose: () => void } = $props();
 
@@ -76,16 +78,6 @@
 		if (soundOpen) void soundSheet.load();
 	});
 	const runOp: Parameters<typeof setGuide>[2] = (op, o) => ops()?.run(op, o);
-
-	const reportSheet = lazySheet('report', () => import('$lib/client/song/ReportSheet.svelte'));
-	const reportId = $derived(page.state.sheet === 'report' ? page.state.song : undefined);
-	// The lyric line on the card when Report was tapped (#3632); cleared once the sheet closes, so a Forward reopen
-	// doesn't send a stale line.
-	let reportLine = $state<string | null>(null);
-	$effect(() => {
-		if (reportId) void reportSheet.load();
-		else reportLine = null;
-	});
 </script>
 
 {#if now && singer && song}
@@ -101,7 +93,7 @@
 		onrestart={restart}
 		offline={offline}
 		onreport={(line) => {
-			reportLine = line;
+			holdReportLine(line);
 			openReportHere(now.songId);
 		}}
 		onsound={() => openSheet('', 'sound')}
@@ -135,7 +127,4 @@
 		onconfirm={endMine}
 		oncancel={() => (endOpen = false)}
 	/>
-	{#if reportSheet.component && reportId}
-		{#key reportId}<reportSheet.component id={reportId} line={reportLine} onclose={closeOverlay} />{/key}
-	{/if}
 {/if}

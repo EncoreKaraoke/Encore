@@ -29,6 +29,7 @@
 	import SingingHost from '$lib/client/turn/SingingHost.svelte';
 	import { endedMine } from '$lib/client/turn/handoff';
 	import AfterHost from '$lib/client/turn/AfterHost.svelte';
+	import ReportOver from '$lib/client/turn/ReportOver.svelte';
 	import Waiting, { type BeforeRow } from '$lib/client/turn/Waiting.svelte';
 	import { waitingOf } from '$lib/client/turn/waiting';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
@@ -121,7 +122,7 @@
 	// shows what the server has left, not where the phone stopped. Not while the partner plate holds it.
 	const catchUp = (c: NonNullable<typeof count>) => {
 		const until = now?.introUntil;
-		if (until && screen !== 'partner') c.catchUp(Math.ceil((Date.parse(until) - party.serverNow()) / 1000));
+		if (until && screen !== 'partner') c.catchUp(Math.ceil((Date.parse(until) - party.serverNow()) / 1000), until);
 	};
 	$effect(() => {
 		if (count) untrack(() => catchUp(count));
@@ -217,10 +218,12 @@
 		};
 	});
 	const me = $derived(party.me ? party.personView(party.me.singerId) : null);
-	// G-26 and the report: Singing's sheets. Leaving Singing empties their entry, so Back or Forward never reopens one
-	// after the song, and the first Back leaves the after-song (#4980).
+	// G-26 is Singing's: leaving Singing empties its entry, so Back or Forward never reopens it after the song, and the
+	// first Back leaves the after-song (#4980). The report stays over the after-song, and goes only with it (DL-BLD-194).
 	$effect(() => {
-		if ((page.state.sheet === 'sound' || page.state.sheet === 'report') && screen !== 'singing') dropSheet();
+		const sheet = page.state.sheet;
+		const keeps = screen === 'singing' || (sheet === 'report' && screen === 'after');
+		if ((sheet === 'sound' || sheet === 'report') && !keeps) dropSheet();
 	});
 
 	// G-22 Waiting: your first turn in the line, the turns before it (the song on stage first), and out of the line.
@@ -547,6 +550,7 @@
 		>
 	</main>
 {/if}
+<ReportOver />
 {#if docked}
 	<div class="dock" class:sided={sided} data-region="nowbar" data-sided={sided || undefined}>
 		<PartyNowBar tab="discover" onTurn />

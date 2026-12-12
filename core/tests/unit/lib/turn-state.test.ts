@@ -157,6 +157,18 @@ test('#5139 (§1.3): a held count catches up to what the server has left, never 
 	expect(c.left).toBe(0);
 });
 
+test('#4980 (DL-BLD-194): after the partner state the server counts again, and the phone follows it up', () => {
+	const c = new TurnCountdown(5);
+	c.catchUp(2, '2026-12-12T20:00:02Z');
+	expect(c.left).toBe(2);
+	// The same deadline read again never goes back up.
+	c.catchUp(3, '2026-12-12T20:00:02Z');
+	expect(c.left).toBe(2);
+	// A later `introUntil` is a new count: the phone holds no lower number that would send Start early.
+	c.catchUp(5, '2026-12-12T20:00:09Z');
+	expect(c.left).toBe(5);
+});
+
 test('§7.2: one count per turn, kept across visits; a room with 0 starts nothing by itself', () => {
 	const a = countdownFor('turn-a', 5)!;
 	a.step({ offline: false, other: false });
