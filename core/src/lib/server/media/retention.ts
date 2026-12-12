@@ -3,7 +3,8 @@
 // legacy WAV stems in place, and EVICT derived artifacts over a soft cap. Both planning halves are pure, so the
 // policy tests without a filesystem.
 
-import { existsSync, statSync, renameSync, rmSync } from 'node:fs';
+import { closeSync, existsSync, fsyncSync, openSync, statSync, renameSync, rmSync } from 'node:fs';
+import { dirname } from 'node:path';
 import type { Media } from '../../contract';
 import { safeMediaPath } from './local-files';
 import type { MediaStore } from './store';
@@ -18,6 +19,7 @@ import {
 	visualKey,
 	CAPTION_KINDS,
 	KNOWN_CAPTION_EXTS,
+	partRefOf,
 	stemTagOf
 } from './paths';
 import { candidateVocalsRefs } from './vocals-backfill';
@@ -91,6 +93,20 @@ export type Transcoder = (absFrom: string, absTo: string) => Promise<boolean>;
 /** Why the last transcode failed, for a diagnosable log line. Set by ffmpegTranscoder. */
 export const transcodeDiagnostics: { lastError: string } = { lastError: '' };
 
+/** Flushes `path` (a file, or a directory's entries) to disk. Best-effort: a platform that cannot open a directory
+ *  (Windows) or fsync one keeps going, as the rename it guards is still atomic there. */
+export function fsyncPath(path: string): void {
+	let fd: number | undefined;
+	try {
+		fd = openSync(path, 'r');
+		fsyncSync(fd);
+	} catch {
+		// shortcut: no durability on such a platform; a power loss there can still keep the rename without the data.
+	} finally {
+		if (fd !== undefined) closeSync(fd);
+	}
+}
+
 /** One failure must not abandon the rest. The source is deleted ONLY once the destination exists and is
  *  non-empty: losing a playable stem to a half-written encode is worse than keeping a large file. `swapped` runs before
  *  that delete, so the caller's ref names the new file before the old one goes (#5509). */
@@ -124,7 +140,7 @@ export async function recompressLegacyStems(
 		}
 		// The WAV is still here, so a destination beside it may be a crashed encode's: encode afresh, into a part file
 		// (same extension, so ffmpeg picks the format) that is renamed into place only when complete (#5522).
-		const part = absTo.replace(/(\.[^./]+)$/, '.part$1');
+		const part = partRefOf(absTo);
 		const before = statSync(absFrom).size;
 		let ok: boolean;
 		try {
@@ -137,7 +153,17 @@ export async function recompressLegacyStems(
 			rmSync(part, { force: true }); // never leave a truncated artifact where a player will find it
 			continue;
 		}
-		renameSync(part, absTo);
+		// The data on disk before the name, and the name after: a power loss must not keep the rename of a short file.
+		fsyncPath(part);
+		try {
+			renameSync(part, absTo);
+		} catch {
+			// The song was deleted mid-encode, part file and all: nothing to swap.
+			res.failed++;
+			rmSync(part, { force: true });
+			continue;
+		}
+		fsyncPath(dirname(absTo));
 
 		res.bytesBefore += before;
 		res.bytesAfter += statSync(absTo).size;
@@ -238,6 +264,9 @@ export function derivedRefsOf(m: Media): string[] {
 		// guideMixKey is the fallback for a row that never recorded one.
 		m.guideMixRef,
 		guideMixKey(m.id),
+		// A re-encode's part files, which a hard kill can leave (`recompressLegacyStems`, #5525).
+		partRefOf(instrumentalKey(m.id)),
+		partRefOf(vocalsKey(m.id)),
 		// The keys made ahead for singers (#4514), stale ones too: nothing else names them.
 		...madeKeyRefsOf(m),
 		// Every candidate's JSON, not just the chosen lyricsRef.

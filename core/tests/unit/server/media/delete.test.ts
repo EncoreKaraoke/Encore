@@ -226,6 +226,14 @@ test('unlinks the raw original at EVERY extension it could be under, not just .w
 	expect(unlinked.indexOf('audio/m1.m4a')).toBeLessThan(unlinked.findIndex((r) => r.startsWith('derived/')));
 });
 
+// #5525: a hard kill mid re-encode leaves `<id>-<kind>.part.flac`, which only boot's next re-encode would consume.
+test("unlinks a re-encode's part files, which a hard kill can leave", () => {
+	const { deps, unlinked } = harness(['m1']);
+	deleteMediaEntirely('m1', deps);
+	expect(unlinked).toContain('derived/stems/m1-instrumental.part.flac');
+	expect(unlinked).toContain('derived/stems/m1-vocals.part.flac');
+});
+
 // F2. `derivedRefsFor` named `lyricsKey(id)` (the dead single-file key) + `m.lyricsRef` and stopped, so the
 // other N−1 lyrics JSONs were orphaned forever. Delegating to retention's `derivedRefsOf` closes it.
 test('unlinks EVERY lyrics candidate JSON, not only the chosen one (F2)', () => {

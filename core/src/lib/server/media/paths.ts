@@ -138,6 +138,12 @@ export function guideMixKey(mediaId: string, ext: string = GUIDE_MIX_EXT, tag?: 
 	return `derived/stems/${tagged(mediaId, tag)}-guidemix.${ext}`;
 }
 
+/** The file a re-encode writes before renaming it to `ref`: `.part` before the extension, so ffmpeg still picks the
+ *  format from it (#5522). */
+export function partRefOf(ref: string): string {
+	return ref.replace(/(\.[^./]+)$/, '.part$1');
+}
+
 /** Whether a file name in `derived/stems/` is one of this song's tagged stems (a re-separation's output). */
 export function isTaggedStemOf(mediaId: string, fileName: string): boolean {
 	if (!fileName.startsWith(`${mediaId}-`)) return false;
