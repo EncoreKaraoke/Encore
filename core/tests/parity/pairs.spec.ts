@@ -1843,7 +1843,8 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 			// A page's clock is its context's, so a prototype held at its first moment gets a context of its own and the
 			// app's clock keeps running (closed after the test). It reduces motion as the project's contexts do, so a sheet
 			// (C-25's) is drawn open, not mid-slide.
-			const own = PROTO_FIRST_MOMENT.has(pair.proto)
+			const held = PROTO_FIRST_MOMENT.has(pair.proto);
+			const own = held
 				? await page.context().browser()!.newContext({ deviceScaleFactor: 1, reducedMotion: 'reduce' })
 				: null;
 			if (own) ownContexts.push(own);
@@ -1979,7 +1980,9 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 					].join('\n');
 					if (css) await on.addStyleTag({ content: css });
 					// #5433: a CI shot drew a frame from before the masks, which its DOM already had. Render one with them first.
-					await on.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+					// Not on a prototype held at its first moment: its paused clock never runs a frame callback.
+					if (!(held && on === proto))
+						await on.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 				};
 				await hide(proto, masks?.proto, protoDrop);
 				await hide(page, masks?.app, appDrop);
