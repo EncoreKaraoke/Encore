@@ -21,24 +21,14 @@
 	import { party } from '$lib/party/store.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { dismissInfo, toast } from '$lib/components/enc/toast/toast';
-	import Confirm from '$lib/components/enc/sheet/Confirm.svelte';
-	import Skip from '$lib/components/enc/icons/Skip.svelte';
-	import {
-		closeOverlay,
-		closeSinging,
-		dropSheet,
-		finishMoment,
-		openReportHere,
-		openSheet
-	} from '$lib/client/shell/history.svelte';
+	import { closeSinging, dropSheet, finishMoment } from '$lib/client/shell/history.svelte';
 	import { layout } from '$lib/client/layout.svelte';
-	import { lockViewOf } from '$lib/client/host/lock';
-	import { setGuide, setKey } from '$lib/client/turn/sound';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { COALESCE_MS, ops } from '$lib/client/shell/session';
 	import YoureUp from '$lib/client/turn/YoureUp.svelte';
-	import Singing from '$lib/client/turn/Singing.svelte';
-	import AfterSong from '$lib/client/turn/AfterSong.svelte';
+	import SingingHost from '$lib/client/turn/SingingHost.svelte';
+	import { endedMine } from '$lib/client/turn/handoff';
+	import AfterHost from '$lib/client/turn/AfterHost.svelte';
 	import Waiting, { type BeforeRow } from '$lib/client/turn/Waiting.svelte';
 	import { waitingOf } from '$lib/client/turn/waiting';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
@@ -57,7 +47,7 @@
 	import { connectionBanner } from '$lib/client/state/useConnectionBanner.svelte';
 	import { cantTurnOf, leadInLeft, otherSinger, resolveTurnScreen } from '$lib/client/turn/turnState';
 	import { remake } from '$lib/client/song/remake';
-	import { afterView, nextTurnOf, watchSong, type AfterSong as AfterMemo, type Sung } from '$lib/client/turn/afterSong';
+	import { watchSong, type AfterSong as AfterMemo, type Sung } from '$lib/client/turn/afterSong';
 
 	// #5150: the turn takes the phone over; a word left from the page before (a duet's "You're singing…") goes.
 	onMount(dismissInfo);
@@ -65,7 +55,6 @@
 	// §7.4: the after-song memo, and what this page last saw of your song while it played.
 	let after = $state<AfterMemo | null>(null);
 	let sung: Sung | null = null;
-	let endedMine: string | null = null;
 
 	// G-24 lead-in (DL-OWN-22, 03 D-37 Intro timing): the song plays its lead-in, so You're up counts to its first sung
 	// line on the song clock (never this phone's mount) and turns to Singing 2 s before it, with the TV.
@@ -113,14 +102,8 @@
 	const partner = $derived(now?.partner ? party.personView(now.partner.singerId) : null);
 	// You're up names this phone first (G-24 `turn.up.titleDuet`): on the partner's phone the two swap.
 	const asPartner = $derived(!!partner && now?.partner?.singerId === party.me?.singerId);
-	// Singing and Song didn't play name the other singer as the mate, on either phone (#4971).
+	// Song didn't play names the other singer as the mate, on either phone (#4971).
 	const mate = $derived(otherSinger(singer, partner, party.me?.singerId));
-	// The partner's Restart is the room's (DL-OWN-11, #5337): off under a `playback` lock, as the drawer's (`cap`).
-	const restartLock = $derived.by(() => {
-		if (!asPartner || party.me?.capabilities?.playback !== 'locked') return null;
-		const by = lockViewOf(party.room?.host ?? null, (id) => party.personView(id), party.serverNow())?.by.firstName;
-		return by ? t.errors.locked(by) : t.room.playback.lockedAriaNoHost(t.room.playback.restart);
-	});
 	const song = $derived(now ? party.songView(now.songId) : null);
 	// #5348: S-01's own state, after its 3 s, as the Now bar reads it: a redial the page asked for (back to the front)
 	// neither dims Start nor sets the count back to 3. A tap inside the 3 s gets the queue's toast.
@@ -202,40 +185,17 @@
 		if (!sent) moving = false;
 	}
 
-	// §3.3 Singing: who paused it, End song's confirm, Restart, and the report sheet over /turn.
-	const pausedBy = $derived(now?.state === 'paused' && now.pausedBy ? party.personView(now.pausedBy.singerId) : null);
-	let endOpen = $state(false);
-	async function endMine(): Promise<void> {
-		endOpen = false;
-		if (!now) return;
-		// The after-song says "ended early" (§5); the `playback` delta may come before the ack, so it's marked on send.
-		const id = (endedMine = now.turnId);
-		ops()?.run(
-			{ op: 'play.end-mine', turnId: id },
-			{ refusalCopy: quietStale, onSettled: (ok) => void (ok || endedMine !== id || (endedMine = null)) }
-		);
-	}
-
+	// §3.3 Singing, with its confirm and sheets, is SingingHost's; this page watches it for the after-song.
 	$effect(() => {
 		const seen = watchSong(
 			sung,
 			{ singing: screen === 'singing', now, title: song?.title ?? '', cheers: party.cheers },
-			endedMine
+			endedMine()
 		);
 		sung = seen.sung;
 		if (seen.after) after = seen.after;
 		// Your next song on stage closes the old one's after-song.
 		else if (screen === 'up' || screen === 'partner' || screen === 'singing') after = null;
-	});
-	// D-32 `?state=singing,confirm-endsong` (#2840): a fixture build's cold load opens End song's confirm over Singing.
-	let fixtureConfirm =
-		typeof __ENCORE_FIXTURES__ !== 'undefined' &&
-		__ENCORE_FIXTURES__ &&
-		(page.url.searchParams.get('state') ?? '').split(',').includes('confirm-endsong');
-	$effect(() => {
-		if (!fixtureConfirm || screen !== 'singing') return;
-		fixtureConfirm = false;
-		endOpen = true;
 	});
 	// D-32 `?state=after-song` (01 §7.1): a fixture build's cold load opens it on your newest song tonight.
 	let fixtureAfter =
@@ -256,28 +216,12 @@
 			early: false
 		};
 	});
-	const shown = $derived(after ? afterView(after, party.me?.tonight) : null);
-	const nextMine = $derived.by(() => {
-		const n = nextTurnOf(party.lineOrder, party.turns);
-		const s = n && party.songView(n.songId);
-		return n && s ? { song: s, place: n.place } : null;
-	});
 	const me = $derived(party.me ? party.personView(party.me.singerId) : null);
-	/** §6: leaving the after-song never comes back to it (replace). */
-	const leaveAfter = (path: '/' | '/line'): void => void finishMoment(resolve(path));
-	function restart(): void {
-		// The toast is the ack's, as the drawer's: a refusal shows only the queue's own.
-		ops()?.run({ op: 'play.restart' }, { message: t.toast.restarted(song?.title ?? ''), refusalCopy: quietStale });
-	}
-	// G-26: Key and guide, a shallow sheet over Singing (its module loads on open, AR-08). Leaving Singing empties its
-	// entry, so Back or Forward never reopens it after the song.
-	const soundSheet = lazySheet('sound', () => import('$lib/client/turn/SoundSheet.svelte'));
-	const soundOpen = $derived(page.state.sheet === 'sound' && screen === 'singing');
+	// G-26 and the report: Singing's sheets. Leaving Singing empties their entry, so Back or Forward never reopens one
+	// after the song, and the first Back leaves the after-song (#4980).
 	$effect(() => {
-		if (soundOpen) void soundSheet.load();
-		else if (page.state.sheet === 'sound') dropSheet();
+		if ((page.state.sheet === 'sound' || page.state.sheet === 'report') && screen !== 'singing') dropSheet();
 	});
-	const runOp: Parameters<typeof setGuide>[2] = (op, o) => ops()?.run(op, o);
 
 	// G-22 Waiting: your first turn in the line, the turns before it (the song on stage first), and out of the line.
 	const wait = $derived(screen === 'waiting' ? waitingOf(party.lineOrder, party.turns) : null);
@@ -485,19 +429,6 @@
 		);
 		if (!sent) failPending = null;
 	}
-
-	const reportSheet = lazySheet('report', () => import('$lib/client/song/ReportSheet.svelte'));
-	const reportId = $derived(page.state.sheet === 'report' ? page.state.song : undefined);
-	// The lyric line on the card when Report was tapped (#3632); cleared once the sheet closes, so a Forward reopen
-	// doesn't send a stale line.
-	let reportLine = $state<string | null>(null);
-	$effect(() => {
-		if (reportId) void reportSheet.load();
-		else reportLine = null;
-		// As the sound sheet's: the sheet draws only over Singing, so its entry goes with the song, and the first Back
-		// after it leaves the after-song (#4980).
-		if (reportId && screen !== 'singing') dropSheet();
-	});
 </script>
 
 {#if up && now && singer && song}
@@ -521,67 +452,9 @@
 		/>
 	{/key}
 {:else if screen === 'singing' && now && singer && song}
-	<Singing
-		turnId={now.turnId}
-		now={now}
-		singer={asPartner && partner ? partner : singer}
-		partner={mate}
-		song={song}
-		pausedBy={pausedBy}
-		cheers={party.cheers}
-		onend={() => (endOpen = true)}
-		onrestart={restart}
-		offline={offline}
-		onreport={(line) => {
-			reportLine = line;
-			openReportHere(now.songId);
-		}}
-		onsound={() => openSheet('', 'sound')}
-		onclose={closeSinging}
-		rise={!!page.state.lifted}
-		asPartner={asPartner}
-		restartLock={restartLock}
-	/>
-	{#if soundSheet.component}
-		<soundSheet.component
-			open={soundOpen}
-			song={song}
-			keyShift={now.keyShift}
-			guideLevel={now.guideLevel}
-			canKey={now.canKey}
-			showKey={!asPartner}
-			hasGuide={!!party.songs.get(now.songId)?.hasGuide}
-			offline={offline}
-			onkey={(v: number) => setKey(now, v, runOp, (m, ms) => toast.info(m, { durationMs: ms }))}
-			onguide={(v: number) => setGuide(now, v, runOp)}
-			onclose={closeOverlay}
-		/>
-	{/if}
-	<Confirm
-		bind:open={endOpen}
-		title={t.confirm.endSong.title}
-		body={t.confirm.endSong.body(!!party.nextUp)}
-		confirmLabel={t.confirm.endSong.yes}
-		icon={Skip}
-		offline={offline}
-		onconfirm={endMine}
-		oncancel={() => (endOpen = false)}
-	/>
-	{#if reportSheet.component && reportId}
-		{#key reportId}<reportSheet.component id={reportId} line={reportLine} onclose={closeOverlay} />{/key}
-	{/if}
-{:else if screen === 'after' && after && shown && me}
-	<AfterSong
-		singer={me}
-		title={shown.title}
-		people={shown.people}
-		names={shown.names}
-		more={shown.more}
-		early={after.early}
-		next={nextMine}
-		onfind={() => leaveAfter('/')}
-		onseeline={() => leaveAfter('/line')}
-	/>
+	<SingingHost onclose={closeSinging} />
+{:else if screen === 'after' && after}
+	<AfterHost after={after} />
 {:else if (screen === 'failed' || screen === 'failed-off') && failId && failSong && me}
 	<Failed
 		me={me}

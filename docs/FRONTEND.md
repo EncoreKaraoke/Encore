@@ -1455,7 +1455,8 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
   news: it waits, unseen, and shows once the pill calms. Wide has no pull-up and no hint.
 - **While you sing** (#5495, DL-BLD-202): the tab row stays, and the pill is the singer's mini-bar: "You're
   singing" over "Valerie · 2:14 left" (" · Paused" after the title while paused), and an End icon (Skip) that opens
-  the End song confirm. A tap opens your song's sheet (`/turn`, pushed with `lifted`, so ✕ is Back). The duet
+  the End song confirm. A tap opens your song's sheet over the page (`openSinging`, a shallow `singing` entry, so ✕
+  is Back; #5515). The duet
   partner's bar has no End (DL-OWN-11), and offline it hides; with the TV reconnecting it stays (line 2 says so).
   No pull-up while you sing: the drawer isn't what the bar opens. The Add toast comes and goes by a short rise
   above the pill, never across it.
@@ -3192,11 +3193,18 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
   with reduced motion. At 64em and up Start never rises.
 - **Singing** (`Singing.svelte`, the pure parts in `singing.ts`; #5495, DL-BLD-202): a full-screen sheet over the
   app. The head is its drag handle (`SheetDrag`, as C9's): a grab, your chip, "Paused by …" while paused, ⋯ and ✕.
-  ✕, the grab or a swipe down close it: Back when the Now bar opened it (`page.state.lifted`), else a replace to
-  home. The bar opens it again; your turn's start opens it once (`youUp`). It rises over the page you were on and
-  goes back down into the bar as it closes, from where a swipe let go (`--enc-motion-duration-ui`): a view
-  transition over the navigation (`shell/sheet-move.ts`), so the page under it is the real one. No API or reduced
-  motion: a cut. "You're singing" is the `h1`, read but not drawn (#5195).
+  Your turn's start opens it once on `/turn` (`youUp`), where ✕, the grab or a swipe down replace the entry with
+  home, the sheet falling in a view transition over the navigation (`shell/sheet-move.ts`). The bar opens it again
+  as an overlay of the (client) page it is on (#5515: `SingingOverlay` in the layout, on the shallow `singing`
+  entry; the page and the bar under it are inert): the real page and its tabs are under it the whole time, a swipe
+  shows them under the finger, and ✕, the grab, a swipe or the browser's Back take the entry back. It rises over the
+  page and goes back down into the bar, from where it stood (a swipe's let-go, or mid-rise), in
+  `--enc-motion-duration-ui`; reduced motion is a cut. Focus goes back to the bar's handle. Its sheets (Key and
+  guide, Report) keep the `singing` mark, so closing one lands on the sheet. When your song leaves the stage under
+  the overlay, the after-song shows in its place (`AfterHost`, shared with `/turn`, which sends a finished turn
+  home); another turn screen (your next You're up, a song that didn't play) moves to `/turn` on the overlay's
+  entry. `SingingHost` holds the sheet with its confirm, Restart and sheets for both. "You're singing" is the `h1`,
+  read but not drawn (#5195).
   Then the song, the lyric card, the progress, the cheers and one icon row: End song, Key and guide, Restart (48 px
   circles, each named). Search is the tabs' now: there's no search icon here.
   - **⋯** holds Report lyrics (RowMenu, DL-BLD-97).
