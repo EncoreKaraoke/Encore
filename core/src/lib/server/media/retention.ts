@@ -3,7 +3,7 @@
 // legacy WAV stems in place, and EVICT derived artifacts over a soft cap. Both planning halves are pure, so the
 // policy tests without a filesystem.
 
-import { existsSync, statSync, rmSync } from 'node:fs';
+import { existsSync, statSync, renameSync, rmSync } from 'node:fs';
 import type { Media } from '../../contract';
 import { safeMediaPath } from './local-files';
 import type { MediaStore } from './store';
@@ -122,24 +122,22 @@ export async function recompressLegacyStems(
 			if (absTo && existsSync(absTo)) record(t);
 			continue;
 		}
-		if (existsSync(absTo)) {
-			res.skipped++;
-			record(t);
-			continue;
-		}
-
+		// The WAV is still here, so a destination beside it may be a crashed encode's: encode afresh, into a part file
+		// (same extension, so ffmpeg picks the format) that is renamed into place only when complete (#5522).
+		const part = absTo.replace(/(\.[^./]+)$/, '.part$1');
 		const before = statSync(absFrom).size;
 		let ok: boolean;
 		try {
-			ok = await transcode(absFrom, absTo);
+			ok = await transcode(absFrom, part);
 		} catch {
 			ok = false;
 		}
-		if (!ok || !existsSync(absTo) || statSync(absTo).size === 0) {
+		if (!ok || !existsSync(part) || statSync(part).size === 0) {
 			res.failed++;
-			rmSync(absTo, { force: true }); // never leave a truncated artifact where a player will find it
+			rmSync(part, { force: true }); // never leave a truncated artifact where a player will find it
 			continue;
 		}
+		renameSync(part, absTo);
 
 		res.bytesBefore += before;
 		res.bytesAfter += statSync(absTo).size;

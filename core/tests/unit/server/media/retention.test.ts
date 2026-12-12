@@ -159,6 +159,33 @@ describe('recompressLegacyStems', () => {
 		expect(existsSync(join(root, 'derived/stems/a-instrumental.wav'))).toBe(true);
 	});
 
+	it('encodes into a part file, so a crash mid-encode leaves nothing at the final path (#5522)', async () => {
+		put('derived/stems/a-instrumental.wav', 1000);
+		const targets = planRecompress([media('a', { instrumentalRef: 'derived/stems/a-instrumental.wav' })]);
+		const flac = join(root, 'derived/stems/a-instrumental.flac');
+		const handed: string[] = [];
+		// The process dies after half the bytes: what it wrote is not where the next boot looks.
+		await recompressLegacyStems(targets, async (_f, to) => {
+			handed.push(to);
+			writeFileSync(to, Buffer.alloc(10, 2));
+			throw new Error('killed');
+		});
+		expect(handed).toEqual([join(root, 'derived/stems/a-instrumental.part.flac')]);
+		expect(existsSync(flac)).toBe(false);
+		expect(existsSync(join(root, 'derived/stems/a-instrumental.wav'))).toBe(true);
+	});
+
+	it("re-encodes a WAV beside a crashed encode's truncated FLAC rather than trusting it (#5522)", async () => {
+		put('derived/stems/a-instrumental.wav', 1000);
+		put('derived/stems/a-instrumental.flac', 3); // an older build's half-written encode
+		const targets = planRecompress([media('a', { instrumentalRef: 'derived/stems/a-instrumental.wav' })]);
+		const res = await recompressLegacyStems(targets, fakeTranscode());
+		expect(res.converted).toBe(1);
+		expect(readFileSync(join(root, 'derived/stems/a-instrumental.flac')).length).toBe(100);
+		expect(existsSync(join(root, 'derived/stems/a-instrumental.wav'))).toBe(false);
+		expect(existsSync(join(root, 'derived/stems/a-instrumental.part.flac'))).toBe(false);
+	});
+
 	it('is idempotent — a second run converts nothing but still reports the ref', async () => {
 		put('derived/stems/a-instrumental.wav', 1000);
 		const targets = planRecompress([media('a', { instrumentalRef: 'derived/stems/a-instrumental.wav' })]);
