@@ -177,8 +177,9 @@ async function stage(world: World, tracks: { title: string; q: string }[] = [TRA
 	const worker = await startFakeWorker(world, { seconds: SONG_SECS });
 	const phone = await world.openPhone('P3Singer');
 	await openBrowseFromHome(phone);
-	for (const track of tracks) await singTrack(phone, world.baseURL, track);
+	// The TV first: a song that comes on stage with no TV holds at its start (#5513), with no search on its phone.
 	const tv = await world.openTv();
+	for (const track of tracks) await singTrack(phone, world.baseURL, track);
 	await awaitMaster(tv);
 	await tapStage(tv);
 	return { worker, phone, tv };

@@ -116,7 +116,8 @@ test("a song in its intro sends the TV the intro scene, ending when the hub's co
 			[{ id: 'intro-t1', mediaId: media.id, singerId: ana.id, status: 'queued', rotationSeq: 0, addedAt: 1 }],
 			null
 		);
-		handlePlayerCommand({ cmd: 'play' }, deps);
+		// This test's TV holds no paired seat; with none the song would hold at its start (#5513) and send its own scene.
+		handlePlayerCommand({ cmd: 'play' }, { ...deps, tvConnected: () => true });
 		const introUntil = app.now() + 5_000;
 		deps.state.setPlayback({ isPlaying: false, introUntil });
 		deps.publish({ type: 'playback:state', state: deps.state.playback, rev: deps.state.rev });

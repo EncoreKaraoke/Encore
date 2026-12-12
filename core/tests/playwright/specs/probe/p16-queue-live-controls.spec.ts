@@ -12,7 +12,7 @@
 import { test, expect, type World } from '../../world/fixtures';
 import { startFakeWorker, type FakeWorker } from '../../world/workers';
 import { queueReady } from '../../world/actors';
-import { serverPlayback } from './audio-probe-support';
+import { serverPlayback, startStage } from './audio-probe-support';
 import type { Page } from '@playwright/test';
 
 /** The exact fragment of the sentence the deleted sheet derived for a song with no isolated vocals. Kept as a
@@ -164,6 +164,8 @@ async function setupArm(world: World, kind: ArmKind): Promise<Arm> {
 	// stage: a ready song added to an idle room is promoted to `playing` by reconcileOnReady.
 	await queueReady(phone, query);
 	await expect.poll(async () => (await serverPlayback(world.baseURL)).state.currentEntryId).toBeTruthy();
+	// No TV here, so the song holds at its start (#5513) and Singing waits for the singer's Start.
+	await startStage(phone);
 
 	return { phone, song, worker };
 }

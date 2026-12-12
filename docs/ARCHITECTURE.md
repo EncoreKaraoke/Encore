@@ -837,7 +837,7 @@ Rules are plain data and pure functions; the edges do the I/O and decide nothing
 
 | Anti-pattern | Bad | Good |
 | --- | --- | --- |
-| A name that hides a side effect | `seatFits(app, s)` returns false and ends the seat | a plain check; the caller ends the seat |
+| A name that hides a side effect | a `…Fits` check that also ends the seat when it returns false | a plain check, or a name that says it ends (`keepSeatOrEnd`) |
 | Several ops for one tap | Sing instead sends `line.swap`, then `line.remove` | one `line.swap` whose `dropTurnId` takes the later turn out in the same op |
 | A replay changes state twice | an op with no `opId` dedupe, or its ledger row written after the change | op and ledger row in one transaction; a resend gets the stored ack |
 | Optimistic UI that claims too much | a "Saved" toast or an Undo before the ack | claim on ack; an optimistic order rolls back to the next snapshot |

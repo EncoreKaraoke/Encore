@@ -27,25 +27,29 @@ const entry = (id: string, n: number): QueueEntry => ({
 	addedAt: n
 });
 
+/** The song starts with a TV connected; `{ on: false }` drops it right after, before its first report. A song that
+ *  comes on stage with no TV holds at its start instead (#5513). */
 function room(tv: { on: boolean }) {
 	const published: ServerEvent[] = [];
 	const state = new AuthoritativeState();
 	state.hydrate([entry('bart', 1), entry('lisa', 2)], null);
+	let starting = true;
 	const deps: HubDeps = {
 		state,
 		publish: (e) => published.push(e),
 		mediaById: new Map([['m1', media]]),
 		actorSingerId: 'bart',
-		tvConnected: () => tv.on
+		tvConnected: () => starting || tv.on
 	};
 	handlePlayerCommand({ cmd: 'play' }, deps);
+	starting = false;
 	return { state, deps };
 }
 
 beforeEach(() => jest.useFakeTimers());
 afterEach(() => jest.useRealTimers());
 
-test('no TV: the turn ends once the song and its short grace have run, not before', () => {
+test('a TV gone right after the start: the turn ends once the song and its short grace have run, not before', () => {
 	const { state } = room({ on: false });
 	expect(state.playback.currentEntryId).toBe('bart');
 	jest.advanceTimersByTime(SONG_SEC * 1000 + END_GRACE_NO_TV_MS - 1000);

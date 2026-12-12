@@ -247,8 +247,10 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
   still never stalls the room. That fallback is the conductor's default while the design rules on
   it (D-37 has only the phone send Start). With no TV connected when the countdown ends, nothing would be heard, so the
   turn holds in its intro, looking again each second, and a TV's return runs the countdown again from the start; a
-  skip, or the singer's own Start, ends the wait (#4683). Every other song starts at once, as before, so the old TV and phones see no
-  change. A failure's notice hold is its own wait and gets no intro. A pause in the intro ends its countdown; another
+  skip, or the singer's own Start, ends the wait (#4683). A song that comes on stage with no TV holds the same way,
+  with no phone showing Start too (#5513): it waits paused at 0 in an intro with no count (`introUntil` already
+  passed), and a TV's return plays it at once, or runs the countdown when a phone shows Start. Every other song starts
+  at once, as before, so the old TV and phones see no change. A failure's notice hold is its own wait and gets no intro. A pause in the intro ends its countdown; another
   guest's `play.resume` after it, and any restart in the intro, put the song back at 0 in its intro with a whole
   countdown, so its singer still starts it (#4641); that resume plays nothing, so it sends no notice. Another
   guest's `play.resume` in a running intro starts nothing either: the countdown runs on. The host's starts the song
@@ -1294,8 +1296,8 @@ TV's next frame or after `START_CONFIRM_MS` (#4147). Who paused the song (`pause
 
 ### A song ends with no TV
 
-The end is the TV's `ended` frame, but a room with no TV (none paired yet, or one that dropped mid-song) still ends
-its turns (#4597; `watchEnd` in `player.ts`). One watch per room ticks each second while a song is on stage and keeps
+The end is the TV's `ended` frame, but a room whose TV dropped mid-song still ends its turns (#4597; `watchEnd` in
+`player.ts`). A song with no TV at its start holds at 0 instead (#5513, above) until a TV is back or a Start plays it. One watch per room ticks each second while a song is on stage and keeps
 the room's playhead: the TV's last report, a seek or the start, plus the time it has played since (a pause stops it).
 Once that playhead is past the song's `durationSec` plus a grace, with no TV frame for the song in that grace, the
 turn ends as if the TV had sent `ended`. The grace is `END_GRACE_NO_TV_MS` (2 s) with no TV connected, and

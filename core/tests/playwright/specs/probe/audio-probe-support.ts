@@ -14,7 +14,7 @@ import { expect, type Page } from '@playwright/test';
 import { SEL } from '../../world/selectors';
 import { queueReady } from '../../world/actors';
 import { adminGet } from '../../world/core';
-import { sendPlayerCommand, serverPlayback } from '../../world/playback';
+import { sendPlayerCommand, serverPlayback, startStage } from '../../world/playback';
 
 /** One media element as the page sees it. Read as a SET so a compare across a dwell is coherent. */
 export interface MediaRow {
@@ -355,6 +355,7 @@ export {
 	playbackOpFor,
 	sendPlayerCommand,
 	serverPlayback,
+	startStage,
 	type ServerPlayback
 } from '../../world/playback';
 
@@ -614,7 +615,7 @@ export async function stagePaused(phone: Page, query: string): Promise<void> {
 	await queueReady(phone, query);
 	const origin = new URL(phone.url()).origin;
 	// Started first: a pause sent before the song is on stage pauses nothing, and it would then play out.
-	await expect.poll(async () => (await serverPlayback(origin)).state.isPlaying).toBe(true);
+	await startStage(phone);
 	await sendPlayerCommand(phone, { cmd: 'pause' });
 	await expect.poll(async () => (await serverPlayback(origin)).state.isPlaying).toBe(false);
 }
