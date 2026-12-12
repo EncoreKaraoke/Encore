@@ -27,6 +27,8 @@
 		oncheer: () => void;
 		/** Get ready, on "You're next": the caller opens On deck; the bar never goes there itself. None (on /turn): Clap. */
 		onready?: () => void;
+		/** #5495: the singer's mini-bar End; the caller asks first. */
+		onend?: () => void;
 		/** D-26: one beat of the song on stage, ms, for the beat ring; absent keeps `motion.beat.default`. */
 		beatMs?: number | null;
 		/** The wide strip's middle zone (WIDE.md R2-06): the party's name (icon rail only), who's next, time left. */
@@ -47,6 +49,7 @@
 	import Sound from '$lib/components/enc/icons/Sound.svelte';
 	import Up from '$lib/components/enc/icons/Up.svelte';
 	import Queue from '$lib/components/enc/icons/Queue.svelte';
+	import Skip from '$lib/components/enc/icons/Skip.svelte';
 	import People from '$lib/components/enc/icons/People.svelte';
 	import SingerBubble from '$lib/components/enc/singer/SingerBubble.svelte';
 	import { slotColour } from '$lib/components/enc/singer/singer';
@@ -70,6 +73,7 @@
 		onopen,
 		oncheer,
 		onready,
+		onend,
 		beatMs = null,
 		party = '',
 		nextName = '',
@@ -118,7 +122,9 @@
 		<button
 			type="button"
 			class="handle"
-			aria-label={n.handleAria + (dot && newReason ? n.newReason(newReason) : '')}
+			aria-label={me.kind === 'singing'
+				? n.openLyrics
+				: n.handleAria + (dot && newReason ? n.newReason(newReason) : '')}
 			onclick={() => onopen(p.opens)}
 			onkeydown={(e) => {
 				// G-18 §6: ↑ on the handle pulls the drawer up, as the drag does.
@@ -157,7 +163,9 @@
 									>{/if}{p.line2.rest}{/key}</span
 						>{#if hinted}{#if !bare}<span class="join">{n.join}</span>{/if}<span class="hl"
 								><Up aria-hidden="true" />{hint === 'line' ? n.hintLine : n.hintPlaying}</span
-							>{/if}<span class="join">{bare && !hinted ? '' : n.join} {n.openLine}</span></span
+							>{/if}<span class="join"
+							>{bare && !hinted ? '' : n.join} {me.kind === 'singing' ? n.openLyrics : n.openLine}</span
+						></span
 					>
 				</span>
 			</button>
@@ -166,7 +174,13 @@
 				{#if showNext}<span>{n.next('')}<b>{nextName}</b></span>{/if}
 				{#if leftSec !== null}<span class="num">{n.left(formatClock(leftSec))}</span>{/if}
 			</span>
-			{#if p.action === 'ready'}
+			{#if p.action === 'end' && onend}
+				<span class="end"
+					><Button variant="quiet" size="tap" aria-label={t.room.playback.endSong} onclick={onend}
+						><Skip aria-hidden="true" /></Button
+					></span
+				>
+			{:else if p.action === 'ready'}
 				<span class="ready"><Button variant="primary" size="tap" onclick={onready}><Mic />{n.getReady}</Button></span>
 			{:else if p.action === 'clap'}
 				<span class="clap"><CheerButton name={p.singer} resting={cooldown.resting} onclick={clap} /></span>
@@ -274,7 +288,8 @@
 		min-width: 0;
 	}
 	.row > .clap,
-	.row > .ready {
+	.row > .ready,
+	.row > .end {
 		margin-left: auto;
 	}
 	.open {
@@ -397,11 +412,22 @@
 	}
 	/* Above the handle (z-index 1): where its 44 px target reaches the action at 320, a tap is Get ready's or Clap's. */
 	.clap,
-	.ready {
+	.ready,
+	.end {
 		position: relative;
 		z-index: 2;
 		display: flex;
 		flex: none;
+	}
+	/* #5495: the singer's End, a 48 px icon circle beside the song; its name is "End song". */
+	.end :global(button) {
+		width: var(--enc-size-tap);
+		padding: 0;
+		border-radius: 50%;
+	}
+	.end :global(svg) {
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
 	}
 	/* The pill's Clap is the prototype's small `.btn`: the bold sign face, `md` either side (over CheerButton's own). */
 	.clap :global(.rx.clap) {

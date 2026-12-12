@@ -8,7 +8,7 @@ export interface PillInput {
 	/** The song on stage; while offline, the last one the phone knew. */
 	now: NowView | null;
 	me: MyStatus;
-	/** This phone's singer, so a duet's partner reads "You + {lead}". */
+	/** This phone's singer, so a duet's partner's mini-bar has no End (DL-OWN-11). */
 	meId?: string;
 	/** `onHub`: Room settings itself (C-01), whose checks say the count, so the bar's line 2 stays empty (R5-70).
 	 *  `onTurn`: Waiting or On deck (/turn's own bar), which show your place, so the bar doesn't (R5-26). */
@@ -36,7 +36,8 @@ export interface Pill {
 	/** "You're next" over a song: line 1 in the sign face. */
 	signLine1: boolean;
 	tone: 'offline' | 'next' | null;
-	action: 'clap' | 'ready' | null;
+	/** `end`: the singer's mini-bar ends their own song (#5495); a duet's partner has none (DL-OWN-11). */
+	action: 'clap' | 'ready' | 'end' | null;
 	/** The singer's first name, for Clap's name; '' when nobody sings. */
 	singer: string;
 	/** The pill's whole accessible name (C-NOW-05). */
@@ -56,13 +57,9 @@ const split = (s: string): PillLine => {
 const plain = (s: string): PillLine => ({ strong: '', rest: s });
 const text = (l: PillLine) => l.strong + l.rest;
 
-function whoSings(now: NowView, me: MyStatus, meId?: string): string {
-	// §11: as the duet's partner, "You + {the lead}" (#4962).
-	if (me.kind === 'singing' && now.partner && now.partner.id === meId)
-		return t.nowbar.duet(t.singer.you, now.singer.firstName);
-	const lead = me.kind === 'singing' ? t.singer.you : now.singer.firstName;
-	return now.partner ? t.nowbar.duet(lead, now.partner.firstName) : lead;
-}
+// Your own song's line 1 is "You're singing" (#5495), so this names someone else's.
+const whoSings = (now: NowView): string =>
+	now.partner ? t.nowbar.duet(now.singer.firstName, now.partner.firstName) : now.singer.firstName;
 
 export function pill(p: PillInput): Pill {
 	const n = t.nowbar;
@@ -81,21 +78,25 @@ export function pill(p: PillInput): Pill {
 
 	// G-18's edge cases: a failed song on stage (D-11) is "Nobody's singing" until the swap plays.
 	const sung = now && now.state !== 'failed' ? now : null;
-	const who = sung ? whoSings(sung, me, p.meId) : '';
+	const who = sung ? whoSings(sung) : '';
 	const song = sung ? sung.song.title + (paused ? n.paused : '') : '';
 	// G-18 §5: You're next over a song is line 1, and line 2 whose song it follows; with nobody on, line 2 says it.
 	const nextUp = me.kind === 'next' && !problem && !offline && !tvDown && !soundOff && !pre && !onWait;
 	const signLine1 = nextUp && !!sung;
+	// #5495: the singer's mini-bar says it first; line 2 has the song and the time left.
+	const singing = me.kind === 'singing' && !pre;
 	const line1 = soundOff
 		? n.tvSoundOff
 		: pre
 			? n.preParty
-			: signLine1
-				? n.youreNext
-				: sung
-					? n.line1(who, song)
-					: n.nobody;
-	const forRoom = !pre && !soundOff && !signLine1 && !!sung?.forRoom;
+			: singing
+				? t.turn.singing.tag
+				: signLine1
+					? n.youreNext
+					: sung
+						? n.line1(who, song)
+						: n.nobody;
+	const forRoom = !pre && !soundOff && !singing && !signLine1 && !!sung?.forRoom;
 
 	// Line 2: the first that holds wins. Offline > TV reconnecting > Pre-party > Singing > Over Waiting > You're next >
 	// In line > the rest.
@@ -107,7 +108,7 @@ export function pill(p: PillInput): Pill {
 	else if (soundOff) line2 = plain(n.pressOk);
 	else if (pre)
 		line2 = { strong: p.room.onHub ? '' : p.room.toFix ? n.setupToFix(p.room.toFix) : n.readyToStart, rest: '' };
-	else if (me.kind === 'singing') line2 = plain(n.singingLeft(formatClock(me.leftSec ?? 0)));
+	else if (me.kind === 'singing') line2 = plain(n.singingSong(song, formatClock(me.leftSec ?? 0)));
 	else if (onWait) line2 = plain('');
 	// No dead ends (D-11, D-12): a next turn whose song can't be made says so, never "You're next".
 	else if (problem) line2 = { strong: problem === 'failed' ? n.cantMake : n.held, rest: '' };
@@ -120,8 +121,13 @@ export function pill(p: PillInput): Pill {
 	else line2 = plain('');
 
 	const blocked = offline || tvDown || soundOff;
-	const action =
-		pre || me.kind === 'singing'
+	// End doesn't queue, so offline there's none (AR-23); the partner's End is the singer's (DL-OWN-11).
+	const partner = !!now?.partner && now.partner.id === p.meId;
+	const action = singing
+		? offline || partner
+			? null
+			: 'end'
+		: pre
 			? null
 			: // G-18 §5: Get ready is You're next's over a song; with nobody on, the pill has no action. It stays offline
 				// (#5348): it only opens /turn, which the phone has.
@@ -146,11 +152,13 @@ export function pill(p: PillInput): Pill {
 			? `${n.tvSoundOff}${n.join} ${n.pressOk}${n.join} ${n.openLine}`
 			: pre
 				? n.pillAriaPre(status)
-				: signLine1
-					? n.pillAriaNext(status)
-					: sung
-						? n.pillAria(who, forRoom ? `${song} (${t.line.forRoomAria})` : song, status)
-						: n.pillAriaNobody(status),
+				: singing
+					? n.pillAriaSinging(status)
+					: signLine1
+						? n.pillAriaNext(status)
+						: sung
+							? n.pillAria(who, forRoom ? `${song} (${t.line.forRoomAria})` : song, status)
+							: n.pillAriaNobody(status),
 		opens: inLine ? 'line' : 'song',
 		forRoom,
 		soundOff

@@ -100,7 +100,9 @@ test('while you are the one singing, an Add from Search leaves you on Search, an
 		const singing = maya.locator('[data-turn-screen="singing"]');
 		await expect(singing).toBeVisible({ timeout: 15_000 });
 		await expect(maya.locator(SEL.npStripTitle)).toContainText(/caroline/i);
-		await singing.locator('[data-region="turn-search"]').click();
+		// #5495: the singing sheet's ✕ goes back to Discover, its field to Search.
+		await singing.locator('[data-region="turn-close"]').click();
+		await maya.locator(SEL.searchDoor).first().click();
 		await expect(maya).toHaveURL(/\/search$/);
 		await queueReady(maya, 'prayer');
 		await maya.waitForTimeout(1_000);

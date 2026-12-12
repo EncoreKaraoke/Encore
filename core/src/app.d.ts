@@ -39,6 +39,8 @@ declare global {
 			left?: string;
 			/** G-01's colour view: a shallow state of `/join/[code]`, so Back returns to the name view. */
 			join?: 'colour';
+			/** #5495: `/turn`'s singing sheet was opened from the Now bar, a new entry, so closing it is Back. */
+			lifted?: boolean;
 		}
 		// interface Platform {}
 	}

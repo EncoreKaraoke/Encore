@@ -15,7 +15,6 @@ import { SEL } from '../../world/selectors';
 import { queueReady } from '../../world/actors';
 import { adminGet } from '../../world/core';
 import { sendPlayerCommand, serverPlayback } from '../../world/playback';
-import { en } from '$lib/copy/en';
 
 /** One media element as the page sees it. Read as a SET so a compare across a dwell is coherent. */
 export interface MediaRow {
@@ -336,13 +335,16 @@ export async function queueReadyTrack(phone: Page, track: { title: string; q: st
 }
 
 /** The search box is the first element in the home column, so there is nothing to click — but it must have
- *  ARRIVED, or the fill types into nothing. A singer whose own song started before this Add is on Singing, which
- *  covers the page: its mid-song Search (#2966) is the way back to the box. */
+ *  ARRIVED, or the fill types into nothing. A singer whose own song started before this Add is on Singing, a sheet
+ *  over the app (#5495): its ✕ goes back to Discover, whose field is the way to the box. */
 async function fillSearch(phone: Page, q: string): Promise<void> {
 	const box = phone.locator(SEL.search).first();
-	const midSong = phone.getByRole('link', { name: en.turn.singing.search });
+	const midSong = phone.locator('[data-turn-screen="singing"] [data-region="turn-close"]');
 	await expect(box.or(midSong).first()).toBeAttached({ timeout: 30_000 });
-	if (!(await box.count())) await midSong.click();
+	if (!(await box.count())) {
+		await midSong.click();
+		await phone.locator(SEL.searchDoor).first().click();
+	}
 	await box.waitFor({ state: 'attached' });
 	await phone.locator(SEL.search).fill(q);
 }

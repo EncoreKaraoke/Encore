@@ -75,7 +75,8 @@
 		nextName: 'Jo',
 		onopen: noop,
 		oncheer: noop,
-		onready: noop
+		onready: noop,
+		onend: noop
 	};
 	const pre = { now: null, room: { started: false, toFix: 2 } };
 	// C-NOW-01's one truncation case: a long name and a long title, cut with "…".
@@ -88,6 +89,8 @@
 		{ id: 'in-line', props: { ...base, me: third } },
 		{ id: 'next', props: { ...base, me: next } },
 		{ id: 'singing', props: { ...base, now: song(me, 'Valerie'), me: singing } },
+		// #5495: the duet partner's mini-bar, with no End (the singer's, DL-OWN-11).
+		{ id: 'singing-partner', props: { ...base, now: song(theo, 'Shallow', me), meId: me.id, me: singing } },
 		{ id: 'nobody', props: { ...base, now: null } },
 		{ id: 'pre-setup', props: { ...base, ...pre } },
 		{ id: 'pre-ready', props: { ...base, now: null, room: { started: false, toFix: 0 } } },

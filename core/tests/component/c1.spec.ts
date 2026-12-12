@@ -89,7 +89,8 @@ test('C1 line 1 keeps "singer · song", with " · Paused" while paused, offline 
 		['paused', n.line1('Theo', 'Mr Brightside') + n.paused],
 		['offline-in-line', n.line1('Theo', 'Mr Brightside') + n.paused],
 		['tv-reconnecting', n.line1('Theo', 'Mr Brightside') + n.paused],
-		['singing', n.line1(en.singer.you, 'Valerie')],
+		// #5495: your own song's mini-bar says it first.
+		['singing', en.turn.singing.tag],
 		['next', n.youreNext],
 		['duet', n.line1(n.duet('Theo', 'Priya'), 'Shallow')],
 		['nobody', n.nobody],
@@ -105,7 +106,7 @@ test('C1 line 2 for each state, and each overlapping pair shows the higher one (
 		['in-line', n.you3rd(3, 10)],
 		// G-18 §5 (#3121): over a song, You're next is line 1 and line 2 says whose song it follows.
 		['next', n.afterSong('Theo')],
-		['singing', n.singingLeft('2:14')],
+		['singing', n.singingSong('Valerie', '2:14')],
 		// #5195: Nobody's singing is the whole bar.
 		['nobody', ''],
 		['pre-setup', n.setupToFix(2)],
@@ -120,7 +121,7 @@ test('C1 line 2 for each state, and each overlapping pair shows the higher one (
 		['pair-offline-singing', ''],
 		['pair-tv-singing', n.tvReconnecting],
 		['pair-tv-next', n.tvReconnecting],
-		['pair-singing-next', n.singingLeft('2:14')],
+		['pair-singing-next', n.singingSong('Valerie', '2:14')],
 		// G-18 §5: before the party, the setup line wins over your place.
 		['pair-in-line-pre', n.setupToFix(2)]
 	];
@@ -145,6 +146,11 @@ test('C1 right side: Clap while a song plays, Get ready when next, and no Clap w
 	])
 		await expect(state(page, id).getByRole('button', { name: /^Clap/ }), id).toHaveCount(0);
 	await expect(state(page, 'pair-tv-next').getByRole('button', { name: n.getReady })).toHaveCount(0);
+	// #5495: the singer's mini-bar has End; the duet partner's and an offline one's don't.
+	const end = { name: en.room.playback.endSong, exact: true };
+	await expect(state(page, 'singing').getByRole('button', end)).toBeVisible();
+	await expect(state(page, 'singing-partner').getByRole('button', end)).toHaveCount(0);
+	await expect(state(page, 'pair-offline-singing').getByRole('button', end)).toHaveCount(0);
 });
 
 test("#2991: at 320 the handle's 44 px target never takes a tap on Get ready or Clap", async ({ page }) => {
@@ -205,7 +211,8 @@ test('C-NOW-05: the pill is one button named by both lines, the handle names a n
 	const nav = state(page, 'keyboard').getByRole('navigation', { name: en.nav.label });
 	await expect(nav.getByRole('link', { name: en.nav.discover })).toHaveAttribute('aria-current', 'page');
 	await expect(nav.getByRole('link', { name: en.nav.you })).not.toHaveAttribute('aria-current', /.+/);
-	await expect(state(page, 'bar-singing').getByRole('navigation')).toHaveCount(0);
+	// #5495: the tabs stay while you sing, under the mini-bar.
+	await expect(state(page, 'bar-singing').getByRole('navigation')).toHaveCount(1);
 });
 
 test('C-NOW-01: each pill line is one line then "…", two at 130 % text', async ({ page }) => {

@@ -7,6 +7,7 @@ import { page } from '$app/state';
 import { closeNewest, closeOnShallowPop } from '$lib/components/enc/sheet/back-hold';
 import { layout } from '$lib/client/layout.svelte';
 import { focusPageHeading } from '$lib/client/shell/focus';
+import { markSheetMove } from '$lib/client/shell/sheet-move';
 
 // These wrap SvelteKit's navigation for the screens: a caller passes a path it already resolved, and the drawer's
 // `/now` and `/line` are shallow URLs (their routes only serve a cold load, ColdDrawer), so they are written as is.
@@ -25,6 +26,20 @@ export function useLandedUrl(): void {
 
 /** AR-30: join done, the song ended, left, removed, the night over. Back never reaches the moment again. */
 export const finishMoment = (url: string): Promise<void> => goto(url, { replaceState: true });
+
+/** #5495: while you sing, the Now bar opens `/turn`'s singing sheet as a new entry, so closing it is Back. */
+export function openSinging(): Promise<void> {
+	markSheetMove('rise');
+	return goto('/turn', { state: { lifted: true } });
+}
+
+/** #5495: the singing sheet's ✕ or swipe down. Opened from the bar, Back; otherwise (your turn opened it, or a cold
+ *  load) nothing of this visit is under it, so home takes its entry. */
+export function closeSinging(): void {
+	markSheetMove('fall');
+	if (page.state.lifted) history.back();
+	else void goto('/', { replaceState: true });
+}
 
 /** AR-32: a sheet over this page; `path` is its own URL, or '' for one with none. Back closes it. */
 export const openSheet = (path: string, sheet: string): void => pushState(path, { sheet });

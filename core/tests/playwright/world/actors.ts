@@ -25,14 +25,14 @@ export async function openBrowseFromHome(page: Page, { timeout = DEFAULT_TIMEOUT
 	// The turn moment holds the phone (G-24's after-song screen): its own way on goes to Discover.
 	if (path() === '/turn') {
 		const next = page.locator('a, button').filter({ hasText: 'Find a song' }).first();
-		// Mid-song, Singing's own Search (#2966).
-		const find = page.locator('[data-turn-screen="singing"] [data-region="turn-search"]');
+		// Mid-song, Singing is a sheet over the app (#5495): its ✕ goes back to the page under it.
+		const close = page.locator('[data-turn-screen="singing"] [data-region="turn-close"]');
 		if (await next.isVisible()) {
 			await next.click({ timeout });
 			await page.waitForURL((url) => url.pathname === '/', { timeout });
-		} else if (await find.isVisible()) {
-			await find.click({ timeout });
-			await page.waitForURL((url) => url.pathname === '/search', { timeout });
+		} else if (await close.isVisible()) {
+			await close.click({ timeout });
+			await page.waitForURL((url) => url.pathname !== '/turn', { timeout });
 		}
 	}
 	if (path() !== '/search') {

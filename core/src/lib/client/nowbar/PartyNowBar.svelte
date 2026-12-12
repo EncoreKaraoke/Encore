@@ -20,7 +20,10 @@
 	import { party } from '$lib/party/store.svelte';
 	import { myStatusOf } from '$lib/party/derive';
 	import { connectionBanner, pillConnection } from '$lib/client/state/useConnectionBanner.svelte';
-	import { openDrawer } from '$lib/client/shell/history.svelte';
+	import { openDrawer, openSinging } from '$lib/client/shell/history.svelte';
+	import { useSheetMove } from '$lib/client/shell/sheet-move';
+	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
+	import Skip from '$lib/components/enc/icons/Skip.svelte';
 	import { layout } from '$lib/client/layout.svelte';
 	import { ops } from '$lib/client/shell/session';
 	import type { TabBarProps } from '$lib/client/nav/TabBar.svelte';
@@ -35,6 +38,8 @@
 	/** `onTurn`: /turn's own bar (G-18 R10). It has no drawer of its own, so the pill opens `/now` or `/line`, which draw
 	 *  it (wide, the side panel opens beside /turn); and no Get ready, since this is where Get ready goes. */
 	let { tab, onTurn = false }: { tab: TabBarProps['current']; onTurn?: boolean } = $props();
+	// #5495: the Singing sheet rises from this bar over the page.
+	useSheetMove();
 
 	// The clock behind time left and the progress line: once a second while the page is visible (G-18 §7). Core's clock,
 	// which the playhead and the deadlines are stamped on (#3586).
@@ -149,6 +154,8 @@
 	const partyName = $derived(party.room?.name ?? '');
 
 	function openFromPill(): void {
+		// #5495: while you sing the bar is the mini-bar, and it opens your song's sheet (/turn).
+		if (me.kind === 'singing') return void openSinging();
 		const at = opensAt(me, !!party.me?.isHost);
 		if (!onTurn || layout.size === 'wide') openDrawer(at);
 		else void goto(at === 'line' ? resolve('/line') : resolve('/now'));
@@ -159,7 +166,21 @@
 	$effect(() => {
 		if (!untrack(() => onTurn)) return onPullOpen(openFromPill);
 	});
-	const pull = $derived(layout.size !== 'wide' && !onTurn ? nowPull : undefined);
+	// While you sing there is no drawer to pull up: a tap opens the sheet.
+	const pull = $derived(layout.size !== 'wide' && !onTurn && me.kind !== 'singing' ? nowPull : undefined);
+
+	// #5495: the mini-bar's End asks first, as Singing's does (an event sheet, no history entry, AR-34).
+	const endSheet = lazySheet('end-song', () => import('$lib/components/enc/sheet/Confirm.svelte'));
+	let endOpen = $state(false);
+	const endMine = async (): Promise<void> => {
+		endOpen = false;
+		// `stale`: the song already moved on, which the bar already shows.
+		if (party.now)
+			ops()?.run(
+				{ op: 'play.end-mine', turnId: party.now.turnId },
+				{ refusalCopy: (code) => (code === 'stale' ? null : undefined) }
+			);
+	};
 
 	const pill = $derived<NowPillProps | undefined>(
 		party.me
@@ -185,6 +206,7 @@
 							ops()?.run({ op: 'react', turnId: party.now.turnId, kind: 'clap' }, { refusalCopy: cheerRefusal });
 					},
 					...(onTurn ? {} : { onready: () => void goto(resolve('/turn')) }),
+					onend: () => void endSheet.load().then((s) => s && (endOpen = true)),
 					party: partyName,
 					nextName,
 					...(pull ? { pull } : {})
@@ -194,3 +216,15 @@
 </script>
 
 <NowBar tab={tab} pill={pill} party={partyName} waiting={!party.me} />
+{#if endSheet.component}
+	<endSheet.component
+		bind:open={endOpen}
+		title={t.confirm.endSong.title}
+		body={t.confirm.endSong.body(!!party.nextUp)}
+		confirmLabel={t.confirm.endSong.yes}
+		icon={Skip}
+		offline={connection === 'reconnecting'}
+		onconfirm={endMine}
+		oncancel={() => (endOpen = false)}
+	/>
+{/if}

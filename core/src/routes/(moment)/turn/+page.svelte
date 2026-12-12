@@ -23,7 +23,14 @@
 	import { dismissInfo, toast } from '$lib/components/enc/toast/toast';
 	import Confirm from '$lib/components/enc/sheet/Confirm.svelte';
 	import Skip from '$lib/components/enc/icons/Skip.svelte';
-	import { closeOverlay, dropSheet, finishMoment, openReportHere, openSheet } from '$lib/client/shell/history.svelte';
+	import {
+		closeOverlay,
+		closeSinging,
+		dropSheet,
+		finishMoment,
+		openReportHere,
+		openSheet
+	} from '$lib/client/shell/history.svelte';
 	import { layout } from '$lib/client/layout.svelte';
 	import { lockViewOf } from '$lib/client/host/lock';
 	import { setGuide, setKey } from '$lib/client/turn/sound';
@@ -527,6 +534,8 @@
 			openReportHere(now.songId);
 		}}
 		onsound={() => openSheet('', 'sound')}
+		onclose={closeSinging}
+		rise={!!page.state.lifted}
 		asPartner={asPartner}
 		restartLock={restartLock}
 	/>
