@@ -5,6 +5,7 @@
 import { canRoom, type HostState, type RoomControl } from '../../contract/roles';
 import { graceMsOf, type ApiError } from '../../contract';
 import { AWAY_AFTER_MS, type PresenceTracker } from '../realtime/presence';
+import { perApp } from '../per-app';
 import type { SettingsRepository } from '../state/settings-repository';
 import type { RoomRepository } from './repository';
 
@@ -22,14 +23,13 @@ export interface RoomGateDeps {
 
 // When the host's phone went away, kept past the presence record: a host whose record went `gone` is still host
 // (DL-OWN-06), and still away. Keyed by singer, per app.
-const awayMemo = new WeakMap<object, Map<string, number>>();
+const awayMemo = perApp('room-gate.awayMemo', () => new Map<string, number>());
 
 /** When the host's phone went away (D-20), or undefined while it is here. Away is D-20's: no socket, or a quiet one,
  *  for `AWAY_AFTER_MS`. A host with no presence record and nothing remembered never connected, and counts as here. */
 function hostAwaySince(app: RoomGateDeps, singerId: string, now: number): number | undefined {
 	if (!app.presence) return undefined;
-	let memo = awayMemo.get(app);
-	if (!memo) awayMemo.set(app, (memo = new Map()));
+	const memo = awayMemo(app);
 	const since = app.presence.awaySinceOf(singerId, now);
 	if (since !== undefined) {
 		memo.set(singerId, since);

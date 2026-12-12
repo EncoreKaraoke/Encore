@@ -20,7 +20,7 @@ export const PUT: RequestHandler = async (event) => {
 	const req = { request, url };
 	const me = app.singers.bySessionToken(cookies.get(SESSION_COOKIE));
 	if (!me) return apiFail(401, 'not_joined');
-	if (!takeWrite(me, app.now())) return apiFail(429, 'rate_limited', true, retry);
+	if (!takeWrite(app, me)) return apiFail(429, 'rate_limited', true, retry);
 	const caller = keptCaller(app, cookies, req);
 	if (!caller) return apiFail(403, 'forbidden');
 	const body = await readJsonBody(request);
