@@ -7,6 +7,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { readySong, queueReady } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { startStage } from '../../world/playback';
 
 const CARD = '[data-region="song-card"]';
 const RX = '[data-region="reactions"]';
@@ -143,8 +144,10 @@ test.describe('previewed', () => {
 
 	test('G-27-AT-12 (offline): no Clap on the pill; the card keeps its reactions, disabled', async ({ world }) => {
 		test.setTimeout(120_000);
-		const { worker, fay } = await room(world, 'Ivy');
+		const { worker, fay, zed } = await room(world, 'Ivy');
 		await world.openTv();
+		// Zed's song came on stage before the TV, so it held at its start (#5513): his Start plays it.
+		await startStage(zed);
 		await expect(fay.locator('[data-region="nowbar"]').getByRole('button', { name: /^Clap for/ })).toBeVisible({
 			timeout: 10_000
 		});

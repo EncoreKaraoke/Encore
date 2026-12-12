@@ -127,9 +127,10 @@ function stageASong(): void {
 }
 
 test("a TV's redial mid-song is told the playhead it left, still running: not the old position as of now", async () => {
+	// The TV first: a song that comes on stage with no TV holds at its start (#5513).
+	const tv = await connect('tv-redial');
 	stageASong();
 	expect(app.state.playback).toMatchObject({ currentEntryId: 't1', isPlaying: true });
-	const tv = await connect('tv-redial');
 	tv.ws.send(JSON.stringify({ type: 'tv:telemetry', status: 'playing', positionSec: 30, entryId: 't1' }));
 	await until(() => app.state.playback.positionSec === 30);
 	const reportedAt = Date.now();

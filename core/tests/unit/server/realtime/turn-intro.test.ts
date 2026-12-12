@@ -517,6 +517,57 @@ test('#4683: with the TV gone, the countdown starts nothing; back, it counts dow
 		expect(skipped.state.playback.currentEntryId).toBe('jo');
 	}));
 
+test("#4683: with the TV gone, the singer's own Start still plays the song at once", () =>
+	withFakeTimers(() => {
+		const r = room({ start: ['theo'] });
+		handlePlayerCommand({ cmd: 'play' }, r.as('jo'));
+		r.tv.on = false;
+		r.tick(10_000);
+		expect(r.playback.run({ op: 'play.resume' }, r.as('theo'))).toEqual({ ok: true });
+		expect(r.state.playback).toMatchObject({ isPlaying: true, introUntil: null, startedAt: 1_010_000 });
+		r.tick(10_000);
+		expect(r.state.playback).toMatchObject({ currentEntryId: 'theo', isPlaying: true });
+	}));
+
+test('#5513: a song that comes on stage with no TV holds at its start, with no Start phone too', () =>
+	withFakeTimers(() => {
+		// No phone shows Start: held at 0, then it plays as soon as the TV is back, with no countdown.
+		const r = room();
+		r.tv.on = false;
+		handlePlayerCommand({ cmd: 'play' }, r.as('jo'));
+		expect(r.state.playback).toMatchObject({ currentEntryId: 'theo', isPlaying: false, startedAt: null });
+		r.tick(60_000);
+		expect(r.state.playback).toMatchObject({ isPlaying: false, positionSec: 0 });
+		r.tv.on = true;
+		r.tick(1_000);
+		expect(r.state.playback).toMatchObject({ isPlaying: true, introUntil: null, startedAt: 1_061_000 });
+
+		// A Start phone: it counts down once the TV is back.
+		const counted = room({ start: ['theo'] });
+		counted.tv.on = false;
+		handlePlayerCommand({ cmd: 'play' }, counted.as('jo'));
+		counted.tick(10_000);
+		counted.tv.on = true;
+		counted.tick(1_000);
+		expect(counted.state.playback).toMatchObject({ isPlaying: false, introUntil: 1_016_000 });
+
+		// The singer's Start ends the hold.
+		const started = room();
+		started.tv.on = false;
+		handlePlayerCommand({ cmd: 'play' }, started.as('jo'));
+		started.tick(3_000);
+		expect(started.playback.run({ op: 'play.resume' }, started.as('theo'))).toEqual({ ok: true });
+		expect(started.state.playback).toMatchObject({ isPlaying: true, startedAt: 1_003_000 });
+
+		// So does a skip: the next song holds in its turn.
+		const skipped = room();
+		skipped.tv.on = false;
+		handlePlayerCommand({ cmd: 'play' }, skipped.as('jo'));
+		skipped.tick(3_000);
+		expect(skipped.playback.run({ op: 'play.skip', turnId: 'theo' }, skipped.as('jo'))).toMatchObject({ ok: true });
+		expect(skipped.state.playback).toMatchObject({ currentEntryId: 'jo', isPlaying: false });
+	}));
+
 test('Pick another and the Undo of a skip stamp now.startedAt for the song they start', () =>
 	withFakeTimers(() => {
 		// Theo's song fails as it starts; his Pick another plays at once, from now.

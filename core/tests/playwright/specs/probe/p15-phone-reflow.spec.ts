@@ -186,11 +186,11 @@ test('On deck (G-23) reflows at 320px with the text doubled', async ({ world }) 
 		await readySong(world, theo, 'caroline');
 		await readySong(world, theo, 'prayer');
 		await queueReady(theo, 'believin');
+		// Held on stage: no TV here, so his Start plays it (#5513), and the pause keeps the demo track from ending on the
+		// room's clock (#4597) and bringing Maya's turn up, which would take her On deck away before it is read.
+		await holdStage(theo);
 		// His song on stage, read on his own `/turn` (Singing).
 		await expect(theo.locator(SEL.npStripTitle).first()).toBeAttached({ timeout: 30_000 });
-		// Held on stage: no TV here, so the demo track would end on the room's clock (#4597) and Maya's turn come up,
-		// taking her On deck away before it is read.
-		await holdStage(theo);
 		await queueReady(maya, 'caroline');
 		await queueReady(ana, 'prayer');
 

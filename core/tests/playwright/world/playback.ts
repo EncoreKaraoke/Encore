@@ -15,11 +15,14 @@ export interface ServerPlayback {
 	currentEntryId: string | null;
 	keyShift: number;
 	guideLevel: number | null;
+	/** `now.state`, null with nothing on stage. */
+	stage: Now['state'] | null;
 }
 
 export function playbackOf(now: Now | null): ServerPlayback {
 	return {
 		positionSec: now?.positionSec ?? 0,
+		stage: now?.state ?? null,
 		isPlaying: now?.state === 'playing',
 		currentEntryId: now?.turnId ?? null,
 		keyShift: now?.keyShift ?? 0,
@@ -103,6 +106,24 @@ export async function sendPlayerCommand(phone: Page, command: Record<string, unk
 }
 
 /**
+ * Wait for the song on stage to play. With no TV a song comes on stage held at its start (#5513), so `phone` (its
+ * singer, or the host) sends Start once it is held there.
+ */
+export async function startStage(phone: Page): Promise<void> {
+	const origin = new URL(phone.url()).origin;
+	let sent = false;
+	const playing = async () => {
+		const { state } = await serverPlayback(origin);
+		if (state.stage === 'intro' && !sent) {
+			sent = true;
+			await sendPlayerCommand(phone, { cmd: 'play' });
+		}
+		return state.isPlaying;
+	};
+	await expect.poll(playing, { timeout: 15_000, message: 'the song never started' }).toBe(true);
+}
+
+/**
  * Once the room's song is playing, pause it from this phone and wait for the room to say so. With no TV to report,
  * a playing song ends on the room's own clock 2 s past its length (#4597): a spec that needs the song kept on stage
  * for longer than the demo track runs, and opens no TV, holds it here.
@@ -110,7 +131,7 @@ export async function sendPlayerCommand(phone: Page, command: Record<string, unk
 export async function holdStage(phone: Page): Promise<void> {
 	const origin = new URL(phone.url()).origin;
 	const playing = async () => (await serverPlayback(origin)).state.isPlaying;
-	await expect.poll(playing, { timeout: 15_000, message: 'the song never started' }).toBe(true);
+	await startStage(phone);
 	await sendPlayerCommand(phone, { cmd: 'pause' });
 	await expect.poll(playing, { timeout: 10_000, message: 'the song never paused' }).toBe(false);
 }

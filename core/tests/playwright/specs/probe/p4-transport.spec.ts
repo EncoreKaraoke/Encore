@@ -137,13 +137,14 @@ async function stage(
 	const phones: Page[] = [];
 	for (let i = 0; i < singers; i++) phones.push(await world.openPhone(`P4${'AB'[i] ?? i}${i}`));
 	for (const phone of phones) await openBrowseFromHome(phone);
+	// openTv() gives the TV its sound (world/sound-on.ts); T-07's own path is p13's subject. The TV first: a song
+	// that comes on stage with no TV holds at its start (#5513), and its singer's phone has no search to add the next.
+	const tv = await world.openTv();
 	const media: ReadyMedia[] = [];
 	// Round-robin, so the credit-the-authenticated-singer path is exercised from more than one session.
 	for (let i = 0; i < tracks.length; i++) {
 		media.push(await singTrack(phones[i % phones.length]!, world.baseURL, tracks[i]!));
 	}
-	// openTv() gives the TV its sound (world/sound-on.ts); T-07's own path is p13's subject.
-	const tv = await world.openTv();
 	// Every arm below acts on a PLAYING song, so the stage is not settled until the decoder is running.
 	let master = await awaitMaster(tv);
 	await expect

@@ -15,7 +15,7 @@ import { DEMO_LIBRARY } from '../../world/seed';
 import { startFakeWorker } from '../../world/workers';
 import { queueReady } from '../../world/actors';
 import { saveWords } from '../../world/lyrics';
-import { sendPlayerCommand, tapStage } from './audio-probe-support';
+import { sendPlayerCommand, startStage, tapStage } from './audio-probe-support';
 import type { Page } from '@playwright/test';
 import { lyricsVersionOf } from '$lib/server/tv/tv-snapshot';
 import { t } from '$lib/copy/en-admin';
@@ -231,6 +231,9 @@ async function stage(world: World) {
 		.not.toBeNull();
 	await phone.request.put('/api/room/settings', { data: { patch: { tvLyrics: { style: 'fill', nudge: 0 } } } });
 	await queueReady(phone, track.title);
+	// No TV yet, so the song holds at its start (#5513): the singer's Start plays it, rather than a fresh countdown
+	// when the TV arrives that swaps the TV's scene while the sampler runs.
+	await startStage(phone);
 	const tv = await world.openTv();
 	// When each version of the words reached the TV: a nudge is baked into the doc's times, and the turn's lyrics URL
 	// carries its version (`?v=`, lyricsVersionOf, #3201), so the TV reads it again. Same clock as the sampler's.
