@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "5b0e1eaa-7082-40b5-87a3-b6466d1fb2d7",
+  "id": "debeeb94-40fc-4ba7-9747-adf65718204c",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account_merges": {
@@ -2475,6 +2475,14 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "duet_asked": {
+          "name": "duet_asked",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         },
         "room_id": {
           "name": "room_id",

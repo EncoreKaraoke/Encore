@@ -45,6 +45,8 @@ export type QueueOp =
  *  `duet.expire` is server-owned: an invite past its 2 min, or whose turn reached On deck. */
 export type DuetQueueOp =
 	| { op: 'duet.invite'; id: string; to: string; expiresAt: string }
+	// Someone else's turn: `by` (the sender) asks to sing it with its singer, who answers with accept or decline.
+	| { op: 'duet.ask'; id: string; by: string; expiresAt: string }
 	| { op: 'duet.open'; id: string }
 	| { op: 'duet.accept'; id: string; by: string }
 	| { op: 'duet.decline'; id: string }
@@ -152,6 +154,14 @@ export function applyOp(entries: QueueEntry[], op: QueueOp): QueueEntry[] {
 					: e
 			);
 			break;
+		case 'duet.ask':
+			// The same pending ask as an invite, the other way round: `by` asked, so the turn's singer answers (#4515).
+			next = entries.map((e) =>
+				e.id === op.id && isWaiting(e) && !e.duet
+					? { ...e, duet: { state: 'invited' as const, to: op.by, expiresAt: op.expiresAt, asked: true as const } }
+					: e
+			);
+			break;
 		case 'duet.open':
 			next = entries.map((e) =>
 				e.id === op.id && isWaiting(e) ? { ...e, duet: { state: 'open' as const }, partnerId: null } : e
@@ -161,7 +171,7 @@ export function applyOp(entries: QueueEntry[], op: QueueOp): QueueEntry[] {
 			// A waiting turn's ask, or the invite of the turn on stage before its song starts (#5332 nit 16).
 			next = entries.map((e) =>
 				e.id === op.id && e.duet && (isWaiting(e) || (e.status === 'playing' && e.duet.state === 'invited'))
-					? { ...e, duet: { state: 'joined' as const }, partnerId: op.by }
+					? { ...e, duet: { state: 'joined' as const }, partnerId: e.duet.asked ? (e.duet.to ?? op.by) : op.by }
 					: e
 			);
 			break;

@@ -11,24 +11,26 @@ type EntryRow = typeof queueEntries.$inferSelect;
 /** QueueEntry.partnerId/duet as their D-07 columns; the expiry is stored as ms. */
 export function duetColumnsOf(
 	e: Pick<QueueEntry, 'partnerId' | 'duet'>
-): Pick<EntryRow, 'partnerSingerId' | 'duetState' | 'duetTo' | 'duetExpiresAt'> {
+): Pick<EntryRow, 'partnerSingerId' | 'duetState' | 'duetTo' | 'duetExpiresAt' | 'duetAsked'> {
 	const expires = e.duet?.expiresAt ? Date.parse(e.duet.expiresAt) : NaN;
 	return {
 		partnerSingerId: e.partnerId ?? null,
 		duetState: e.duet?.state ?? null,
 		duetTo: e.duet?.to ?? null,
-		duetExpiresAt: Number.isFinite(expires) ? expires : null
+		duetExpiresAt: Number.isFinite(expires) ? expires : null,
+		duetAsked: e.duet?.asked === true
 	};
 }
 
-/** A hydrated row as the QueueEntry it was saved from: the four D-07 columns back into `partnerId` and `duet`. */
+/** A hydrated row as the QueueEntry it was saved from: the five D-07 columns back into `partnerId` and `duet`. */
 export function entryOfRow(row: EntryRow): QueueEntry {
-	const { partnerSingerId, duetState, duetTo, duetExpiresAt, ...rest } = row;
+	const { partnerSingerId, duetState, duetTo, duetExpiresAt, duetAsked, ...rest } = row;
 	const duet = duetState
 		? {
 				state: duetState,
 				...(duetTo ? { to: duetTo } : {}),
-				...(duetExpiresAt != null ? { expiresAt: new Date(duetExpiresAt).toISOString() } : {})
+				...(duetExpiresAt != null ? { expiresAt: new Date(duetExpiresAt).toISOString() } : {}),
+				...(duetAsked ? { asked: true as const } : {})
 			}
 		: null;
 	return { ...rest, partnerId: partnerSingerId, duet };

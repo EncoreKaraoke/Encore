@@ -27,13 +27,14 @@ export function duetsOnLeave(entries: readonly QueueEntry[], singerId: string): 
 		if (e.singerId === singerId || isTerminal(e)) return [];
 		if (e.duet?.state === 'joined' && e.partnerId === singerId)
 			return [{ op: { op: 'duet.leave', id: e.id, by: singerId }, entry: e, notice: 'solo' }];
+		// An ask they made (#4515) just ends: nobody declined it.
 		if (e.duet?.state === 'invited' && e.duet.to === singerId)
-			return [{ op: { op: 'duet.expire', id: e.id }, entry: e, notice: 'declined' }];
+			return [{ op: { op: 'duet.expire', id: e.id }, entry: e, notice: e.duet.asked ? null : 'declined' }];
 		return [];
 	});
 }
 
-type DuetOnLeave = { op: QueueOp; entry: QueueEntry; notice: 'solo' | 'declined' };
+type DuetOnLeave = { op: QueueOp; entry: QueueEntry; notice: 'solo' | 'declined' | null };
 
 export function doLeave(app: EncoreApp, singerId: string): LeaveResult {
 	const doomed = removableOnLeave(app, singerId);
@@ -46,7 +47,7 @@ export function doLeave(app: EncoreApp, singerId: string): LeaveResult {
 		const at = new Date(app.now()).toISOString();
 		if (notice === 'solo')
 			app.roomChanged?.({ key: 'notice.duetSolo', by: { singerId: entry.singerId }, turnId: entry.id, at });
-		else
+		else if (notice === 'declined')
 			app.toSinger?.(entry.singerId, {
 				t: 'event',
 				e: { kind: 'notice', notice: { key: 'notice.duetDeclined', by: { singerId }, turnId: entry.id, at } }

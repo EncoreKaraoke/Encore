@@ -26,6 +26,7 @@ export const LINE_OPS = [
 	'turn.for-room',
 	'turn.surprise',
 	'duet.invite',
+	'duet.ask',
 	'duet.open',
 	'duet.accept',
 	'duet.decline',
@@ -163,6 +164,8 @@ export function toQueueOp(op: LineOp, deps: HubDeps, facts: LineCmdFacts): Trans
 		// `expiresAt` and `by` are placeholders here: the hub writes its own clock's and the session's.
 		case 'duet.invite':
 			return { ok: true, op: { op: 'duet.invite', id: op.turnId, to: op.to, expiresAt: '' } };
+		case 'duet.ask':
+			return { ok: true, op: { op: 'duet.ask', id: op.turnId, by: actor ?? '', expiresAt: '' } };
 		case 'duet.open':
 			return { ok: true, op: { op: 'duet.open', id: op.turnId } };
 		case 'duet.accept':
