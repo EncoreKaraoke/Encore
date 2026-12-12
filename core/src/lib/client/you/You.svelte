@@ -3,10 +3,15 @@
   settings, help) and Leave (G-37's three confirms). Renders from the party store; the one fetch is the nights count
   (D-35), "–" until it answers. Bigger text is the phone's own (01 §4.5); nothing else here writes.
   See docs/FRONTEND.md#g-29-you and #leave-log-out-delete-history-g-37. -->
+<script module lang="ts">
+	/** The row link that last opened a sub-page, so Back lands on it (§6). The page mounts again on return. */
+	let openedFrom: string | null = null;
+</script>
+
 <script lang="ts">
-	import { onMount, untrack, type Component } from 'svelte';
+	import { untrack, type Component } from 'svelte';
 	import { page } from '$app/state';
-	import { goto } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
 	import { api } from '$lib/party/api';
@@ -103,7 +108,13 @@
 	}
 	// The confirm closes once its action returns: a toast shown after that is placed at the dock, not where a sheet
 	// still showing would put it, at the top over the page (#5364).
-	const afterConfirm = (fn: () => void) => void sheetsClosed().then(fn);
+	// §6: focus goes back to the row that opened the confirm; after Log out or Delete history that row is gone or off,
+	// so the page's heading takes it rather than the body (#4980).
+	const afterConfirm = (fn: () => void) =>
+		void sheetsClosed().then(() => {
+			fn();
+			if (document.activeElement === document.body) focusPageHeading();
+		});
 	async function leave(): Promise<void> {
 		// Read before the request: the leave can clear the room from `party` before it returns.
 		const code = party.room?.code;
@@ -145,10 +156,20 @@
 		button.click();
 	});
 
-	onMount(focusPageHeading);
+	// §6: arriving, focus is on the heading; Back from a sub-page puts it on the row that opened it (#4980).
+	afterNavigate((nav) => {
+		const href = nav.type === 'popstate' ? openedFrom : null;
+		openedFrom = null;
+		const row = href ? document.querySelector<HTMLElement>(`[data-screen="G-29"] a[href="${href}"]`) : null;
+		if (row) row.focus();
+		else focusPageHeading();
+	});
+	function noteOpener(e: MouseEvent): void {
+		openedFrom = (e.target as Element).closest('a[href]')?.getAttribute('href') ?? null;
+	}
 </script>
 
-<main data-screen="G-29" class="g29">
+<main data-screen="G-29" class="g29" onclickcapture={noteOpener}>
 	<div class="top" data-region="page-header">
 		<h1 tabindex="-1">{h.title}</h1>
 	</div>

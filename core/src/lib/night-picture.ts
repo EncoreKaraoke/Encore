@@ -118,17 +118,23 @@ export function drawNightPicture(slide: PictureSlide, look: { heading: string; f
 	return canvas;
 }
 
-export async function saveNightPicture(slide: PictureSlide, look: { heading: string; fill: string; ink: string }) {
+/** False when the share sheet was closed: a choice, not a failure, and nothing was saved. */
+export async function saveNightPicture(
+	slide: PictureSlide,
+	look: { heading: string; fill: string; ink: string }
+): Promise<boolean> {
 	const canvas = drawNightPicture(slide, look);
 	const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/png'));
 	if (!blob) throw new Error('no picture');
 	const file = new File([blob], 'my-night.png', { type: 'image/png' });
 	if (window.isSecureContext && navigator.canShare?.({ files: [file] })) {
-		// Closing the share sheet is a choice, not a failure.
-		await navigator.share({ files: [file] }).catch((e: unknown) => {
-			if ((e as DOMException)?.name !== 'AbortError') throw e;
-		});
-		return;
+		return navigator.share({ files: [file] }).then(
+			() => true,
+			(e: unknown) => {
+				if ((e as DOMException)?.name !== 'AbortError') throw e;
+				return false;
+			}
+		);
 	}
 	const url = URL.createObjectURL(blob);
 	const a = document.createElement('a');
@@ -136,4 +142,5 @@ export async function saveNightPicture(slide: PictureSlide, look: { heading: str
 	a.download = 'my-night.png';
 	a.click();
 	setTimeout(() => URL.revokeObjectURL(url), 1_000);
+	return true;
 }

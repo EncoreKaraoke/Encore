@@ -41,3 +41,28 @@ test('G-21 #4970: one ⋯ menu at a time; a tap outside, or Tab out, closes it',
 	for (let i = 0; i < 8 && (await menus.count()); i++) await page.keyboard.press('Tab');
 	await expect(menus).toHaveCount(0);
 });
+
+test('G-21 #4980: a disabled item is aria-disabled and stays in the arrow order; Home and End reach the ends', async ({
+	page
+}) => {
+	await gallery.open(page, '/components/enc/frame?section=C6', '[data-state-name="mine"]');
+	const menus = page.getByRole('menu');
+	// The top row's menu: its Move up is disabled.
+	await page.locator('[data-state-name="mine"] button.more').first().click();
+	const items = menus.getByRole('menuitem');
+	const off = menus.locator('[role="menuitem"][aria-disabled="true"]');
+	await expect(off.first()).toBeVisible();
+	await expect(off.first()).not.toHaveAttribute('disabled');
+	const n = await items.count();
+	await page.keyboard.press('End');
+	await expect(items.nth(n - 1)).toBeFocused();
+	await page.keyboard.press('Home');
+	await expect(items.nth(0)).toBeFocused();
+	for (let i = 1; i < n; i++) {
+		await page.keyboard.press('ArrowDown');
+		await expect(items.nth(i)).toBeFocused();
+	}
+	// A tap on it does nothing: the menu stays open.
+	await off.first().click({ force: true });
+	await expect(menus).toHaveCount(1);
+});

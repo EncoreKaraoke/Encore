@@ -69,7 +69,9 @@
 	// Focus starts on the first enabled item that is not a danger one, so Enter, Enter never removes. With none, the
 	// menu itself takes focus and the arrow keys reach the items.
 	$effect(() => {
-		(menu.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled):not(.danger)') ?? menu).focus();
+		(
+			menu.querySelector<HTMLButtonElement>('[role="menuitem"]:not([aria-disabled="true"]):not(.danger)') ?? menu
+		).focus();
 	});
 	function onkeydown(e: KeyboardEvent) {
 		if (e.key === 'Escape') {
@@ -80,12 +82,22 @@
 			return;
 		}
 		const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
-		if (!step) return;
+		if (!step && e.key !== 'Home' && e.key !== 'End') return;
 		e.preventDefault();
-		const all = [...menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')];
+		// G-21 §6: a disabled item is aria-disabled, so the arrows reach it and it reads why it is off.
+		const all = [...menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
 		const at = all.indexOf(document.activeElement as HTMLButtonElement);
 		// From the menu itself (no item has focus yet), Down takes the first item and Up the last.
-		const next = at < 0 ? (step > 0 ? 0 : all.length - 1) : (at + step + all.length) % all.length;
+		const next =
+			e.key === 'Home'
+				? 0
+				: e.key === 'End'
+					? all.length - 1
+					: at < 0
+						? step > 0
+							? 0
+							: all.length - 1
+						: (at + step + all.length) % all.length;
 		all[next]?.focus();
 	}
 </script>
@@ -107,9 +119,10 @@
 			type="button"
 			role="menuitem"
 			class:danger={item.danger}
-			disabled={item.disabled}
+			aria-disabled={item.disabled || undefined}
 			data-act={item.act}
 			onclick={() => {
+				if (item.disabled) return;
 				item.onselect();
 				onclose();
 			}}
@@ -173,11 +186,11 @@
 		height: var(--enc-size-icon-sm);
 		color: var(--enc-color-text-secondary);
 	}
-	.menu :global(button[role='menuitem']:hover),
+	.menu :global(button[role='menuitem']:not([aria-disabled='true']):hover),
 	.menu :global(button[role='menuitem']:focus-visible) {
 		background: var(--enc-color-surface-base);
 	}
-	.menu :global(button[role='menuitem']:disabled) {
+	.menu :global(button[role='menuitem'][aria-disabled='true']) {
 		color: var(--enc-color-text-dim);
 		cursor: not-allowed;
 	}

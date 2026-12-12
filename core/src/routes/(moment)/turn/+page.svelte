@@ -494,6 +494,9 @@
 	$effect(() => {
 		if (reportId) void reportSheet.load();
 		else reportLine = null;
+		// As the sound sheet's: the sheet draws only over Singing, so its entry goes with the song, and the first Back
+		// after it leaves the after-song (#4980).
+		if (reportId && screen !== 'singing') dropSheet();
 	});
 </script>
 

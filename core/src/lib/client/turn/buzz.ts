@@ -5,6 +5,8 @@
 export const PLACE_BUZZ = 20;
 /** G-24 §7.6: `turn.you-up` for a turn of yours. */
 export const UP_BUZZ = [60, 40, 120];
+/** G-27 §6: a Clap's tap, where allowed. */
+export const CLAP_BUZZ = 12;
 
 export interface BuzzDeps {
 	vibrate: ((pattern: number | number[]) => boolean) | undefined;
@@ -36,6 +38,10 @@ export function createBuzz(deps: BuzzDeps) {
 			if (upped.has(turnId)) return;
 			upped.add(turnId);
 			fire(UP_BUZZ);
+		},
+		/** A Clap sent from this phone: every tap. */
+		clap(): void {
+			fire(CLAP_BUZZ);
 		}
 	};
 }

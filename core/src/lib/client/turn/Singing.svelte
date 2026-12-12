@@ -279,7 +279,20 @@
 		</p>
 
 		{#if asking}
-			<div class="ask" data-region="turn-controls" role="group" aria-label={t.room.playback.restart}>
+			<!-- §6: Escape on either button is Keep going. -->
+			<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+			<div
+				class="ask"
+				data-region="turn-controls"
+				role="group"
+				aria-label={t.room.playback.restart}
+				onkeydown={(e) => {
+					if (e.key !== 'Escape') return;
+					e.preventDefault();
+					e.stopPropagation();
+					void ask(false);
+				}}
+			>
 				<p>{t.turn.singing.restartAsk(song.title)}</p>
 				<div class="twin">
 					<span bind:this={confirmBtn}
