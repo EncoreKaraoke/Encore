@@ -20,6 +20,25 @@ const textBoxes = (page: Page) =>
 			})
 	);
 
+/** A frame, then the task after it: when a TV fit pass (`watchFit`) queued by that frame has run. */
+const afterFitTurn = (page: Page) =>
+	page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done, 0))));
+
+/** The text boxes once the TV fit has settled after a scale change: two reads a fit turn apart that agree. Read
+ *  straight after the scale, the ×1.3 lobby is still unfitted, "Open" 12 px above the screen (#5560). */
+async function settledBoxes(page: Page) {
+	let last = JSON.stringify(await textBoxes(page));
+	for (let i = 0; i < 30; i++) {
+		await afterFitTurn(page);
+		await afterFitTurn(page);
+		const boxes = await textBoxes(page);
+		const now = JSON.stringify(boxes);
+		if (now === last) return boxes;
+		last = now;
+	}
+	throw new Error('the TV text never settled after the scale change');
+}
+
 for (const scale of TV_SCALES)
 	test(`TV-01, TV-05, TV-06 at ×${scale}: 1rem = 16 px, text inside 48/27, over the floor; budgets and guards hold`, async ({
 		world,
@@ -35,7 +54,7 @@ for (const scale of TV_SCALES)
 			await setTvScale(page, scale);
 			const rem = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
 			expect(rem).toBe(16 * scale);
-			const boxes = await textBoxes(page);
+			const boxes = await settledBoxes(page);
 			expect(boxes.length).toBeGreaterThan(0);
 			for (const b of boxes) {
 				expect(b.l, b.text).toBeGreaterThanOrEqual(TV_SAFE.x - 0.5);
