@@ -155,6 +155,61 @@ def test_the_prefetch_runs_at_its_own_count_not_the_one_its_thread_starts_with(
     assert model.counts and set(model.counts) == {process}, f"the pass ran at {model.counts}, not {process}"
 
 
+def test_every_prefetched_pass_holds_the_torch_count_so_no_model_beside_it_can_change_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#5507: the BLAS kernels' count is process-wide, so passes run while whisper's VAD sat in `threads_for`
+    computed at the VAD's count: the matrix, and every word score, followed the boot's VAD pick. Each pass
+    now holds `TORCH_THREADS` at the aligner's count, which `threads_for` must take to set another."""
+    from encore_worker.host import mlrt
+
+    class _Holds(_LocalModel):
+        def __init__(self) -> None:
+            super().__init__()
+            self.held: list[bool] = []
+
+        def __call__(self, batch: Any) -> tuple[Any]:
+            self.held.append(mlrt.TORCH_THREADS._is_owned())  # type: ignore[attr-defined]
+            return super().__call__(batch)
+
+    model = _Holds()
+    aligner, path = _rigged(tmp_path, monkeypatch, model)
+    aligner._threads = torch.get_num_threads()
+    with mlrt.TORCH_THREADS:  # a VAD at its own count: no pass may compute until it is done
+        aligner.prefetch(path, "en")
+        (pending,) = ml._PREFETCH.values()
+        assert not pending.done() and not model.held
+    pending.result(timeout=30)
+    assert model.held and all(model.held)
+
+
+def test_a_pass_run_under_the_lock_computes_at_the_prefetch_count_whatever_count_is_in_force(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#5526: a song whose prefetch did not run made its matrix at whatever count the lock's last holder
+    left, so its word scores differed from a prefetched song's. Both paths now run at the aligner's count."""
+    from encore_worker.host import mlrt
+
+    class _Counts(_LocalModel):
+        def __init__(self) -> None:
+            super().__init__()
+            self.counts: list[int] = []
+
+        def __call__(self, batch: Any) -> tuple[Any]:
+            self.counts.append(torch.get_num_threads())
+            return super().__call__(batch)
+
+    model = _Counts()
+    aligner, path = _rigged(tmp_path, monkeypatch, model)
+    before = torch.get_num_threads()
+    aligner._threads = 2 if before != 2 else 3
+    with mlrt.at_threads(1):  # a count another model left in force
+        assert aligner.emissions(path, "en").frames
+        assert torch.get_num_threads() == 1, "the count in force is put back"
+    assert model.counts and set(model.counts) == {aligner._threads}
+    assert torch.get_num_threads() == before
+
+
 def test_a_prefetch_thread_that_cannot_start_leaves_nothing_to_wait_on(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

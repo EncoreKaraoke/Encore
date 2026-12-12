@@ -1281,11 +1281,10 @@ starts on a thread of its own, OUTSIDE `ML_LOCK`, and time_text's `emissions` ca
 the lock and caches it as its own. It is safe outside the lock because it loads nothing (it runs only when the
 bundle is already in `_MODELS`), touches no cache until the claiming call holds the lock, and reads no text.
 A failed prefetch is run again by the claiming call, which raises the typed fault. Off CPU it does nothing.
-Its thread would start at whatever count was stored last, another job's `threads_for` included, so the pass
-first sets the boot's resolved torch pick (all 32 cores here) on its own thread. Capping it at the
+Each slice runs at the emission count (below), the same count as a pass run under the lock, so both make
+the same matrix. Capping it at the
 cores whisper and the VAD leave (12 of 32) was slower: MAYDAY whisper plus the pass at 40.5 s against 35.4
-(medians, four alternating pairs, load 6-36). Its matrix differs from the serial one by up to 0.005 in
-log-probability, every frame's best character the same: the same model on another thread beside whisper. Whisper plus the pass, the three bench songs' vocals, two interleaved rounds at load 27-41
+(medians, four alternating pairs, load 6-36). Whisper plus the pass, the three bench songs' vocals, two interleaved rounds at load 27-41
 (medians): Chosen 37.3 s against 51.2 s, Fly Away 42.4 against 49.7, MAYDAY 38.6 against 57.3, whisper
 itself 5-10 s slower beside the pass. End to end on one CPU worker at load 32-39, main then this change: the
 align job took 38.5 s against 52.3 (Chosen), 32.0 against 42.3 (Fly Away) and 52.7 against 69.4 (MAYDAY),
@@ -1313,18 +1312,37 @@ the all-cores pass is the expensive one on a busy box. Each count is timed 5 tim
 (`ml.VAD_REPEATS`). The fastest median wins, and a count within 10 % or 50 ms of it (`VAD_TIE`,
 `VAD_TIE_SECONDS`) is a tie that goes to fewer threads (`hardware.measured_vad_threads`). One pass per count
 and a 5 % tie used to pick 8 or 16 on the 32-core box by noise alone, since both took about 0.2 s (#5507).
+The tie can leave the VAD up to 10 % (or 50 ms, on a fast box) slower than the fastest count. Each timed pass takes `ML_LOCK` on
+its own, so a job arriving mid-measurement waits one pass, not all five.
 Every pyannote model runs at the pick from then on, and the boot prints `threads 32 (alignment), 8 (voice
 detection): measured at boot (8: 0.21 s, 16: 0.20 s)`. A job that starts before the warm-up finishes keeps
 the fallback. Either variable above skips the measurement.
 
-**Why the VAD count reaches the word scores** (#5507). The emission matrix is not bit-identical across torch
+**One count for every emission pass** (#5507, #5526). The emission matrix is not bit-identical across torch
 thread counts: chosen's vocals give a different matrix at 8, 16 and 32 threads, with the same argmax path, so
 word starts and ends hold while every word's `score` moves. torch's count is process-wide for the BLAS
-kernels, and `threads_for` holds the VAD count around the whole `transcribe`, so the emission pass the align
-job prefetches beside whisper (#4433) computes at the VAD's count, not the aligner's. A stable boot pick keeps
-one box's scores the same from boot to boot. Two boxes with different picks still differ, and so does a song
-whose prefetch did not run. One emission count for both paths is #5526: the count moves pick-to-ready too
-(16 beat 8 by 5-9 % on the 32-core box), so it is chosen by measurement there.
+kernels, so a pass computed at whatever count was in force: the VAD's when it was prefetched beside whisper
+(#4433), the last lock holder's when it ran under the lock. Now every slice of either pass runs inside
+`mlrt.at_threads` at one count (`hardware.resolve_emission_threads`), and the VAD alone sets its own count
+(`ml._vad_at`), so the two never compute at once at each other's count. `at_threads` holds `TORCH_THREADS`,
+which the VAD must take too, and sets nothing when the count is already in force.
+
+| setting | emission pass threads |
+| --- | --- |
+| `ENCORE_EMISSION_THREADS` | that count |
+| `ENCORE_THREADS` | that count: it sets every model |
+| a GPU or MPS device | torch's own: the pass is on the accelerator |
+| CPU, auto | all the cores |
+
+All the cores won by measurement. End to end on the 32-core box at load 14-24 (pick-to-ready as a multiple
+of song length, Chosen, Fly Away, MAYDAY): 8 threads 0.279, 0.294, 0.290; 16 threads 0.258, 0.283, 0.270; 32
+threads 0.251, 0.268, 0.262 and 0.255, 0.280, 0.275 over two boots, against 0.257, 0.263, 0.262 before
+(#5507's head, the pass at the VAD's 8). 32 is also the count torch already runs at, so the pass sets nothing;
+at 16 it resized torch's pools around every slice and time_text grew by 2-5 s. Two interleaved pairs at load
+19-21, #5507's head then auto: 0.265 / 0.265, 0.268 / 0.269, 0.265 / 0.261 and 0.264 / 0.253, 0.270 / 0.266,
+0.266 / 0.261. Six boots at 32 (two set by hand, three auto, one with the VAD pinned at 16 instead of the
+measured 8) published byte-identical lyrics, and every word's start and end matched the runs at 8 and 16 and
+before.
 
 Both variables are refused at boot unless they are positive integers. `Hello` sends `vadThreads` (the pick at
 connect, so the fallback when the boot measures), `handSet` names it when it was set by hand, and core stamps

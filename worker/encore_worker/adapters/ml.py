@@ -8,13 +8,15 @@ The frame clock, the chunking and both caches are docs/arch/04-alignment.md §3.
 
 from __future__ import annotations
 
+import contextlib
+import functools
 import os
 import statistics
 import threading
 import time
 import zipfile
 from collections import OrderedDict
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from concurrent.futures import CancelledError, Future
 from dataclasses import dataclass, field
 from typing import Any, cast
@@ -24,7 +26,7 @@ from encore_worker.adapters.cli import OutOfMemory, looks_like_oom
 from encore_worker.adapters.ports import InfraFault, Transcribed
 from encore_worker.domain.document import Segment
 from encore_worker.host.hardware import ASR_BATCH, ASR_THREADS_CAP
-from encore_worker.host.mlrt import ML_LOCK, threads_for
+from encore_worker.host.mlrt import ML_LOCK, at_threads, threads_for
 
 #: (device, checkpoint) -> loaded handle. MODEL WEIGHTS ONLY, and it must never evict
 #: (docs/arch/04-alignment.md §3.1).
@@ -276,6 +278,36 @@ def _cached(device: str, checkpoint: str, build: Any) -> Any:
     if key not in _MODELS:
         _MODELS[key] = build()
     return _MODELS[key]
+
+
+@functools.cache
+def _counted(vad_class: Any, count: int) -> type:
+    """`vad_class` with its call at `count` torch threads: a subclass, so whisperx's `issubclass(type(vad),
+    Vad)` check still takes the model's own `preprocess_audio` and `merge_chunks`."""
+
+    def call(self: Any, *args: Any, **kwargs: Any) -> Any:
+        with at_threads(count):
+            return vad_class.__call__(self, *args, **kwargs)
+
+    return type(f"Counted{vad_class.__name__}", (vad_class,), {"__call__": call})
+
+
+@contextlib.contextmanager
+def _vad_at(pipeline: Any, count: int) -> Iterator[None]:
+    """whisperx's VAD alone at `count` torch threads for one `transcribe`, the same model under a counted
+    class, its `__dict__` shared. Whisper decodes on CTranslate2's threads, so the count stays off an emission
+    pass running beside it for all but the VAD's second or so (#5507, docs/arch/05-worker.md §9.2)."""
+    vad = getattr(pipeline, "vad_model", None)
+    if count <= 0 or vad is None:
+        yield
+        return
+    counted: Any = object.__new__(_counted(vad.__class__, count))
+    counted.__dict__ = vad.__dict__
+    pipeline.vad_model = counted
+    try:
+        yield
+    finally:
+        pipeline.vad_model = vad
 
 
 def clear_cache() -> None:
@@ -666,7 +698,7 @@ class WhisperTranscriber:
         repeats: int = VAD_REPEATS,
     ) -> dict[int, float]:
         """whisperx's pyannote VAD ALONE, on a generated noise clip, timed `repeats` times at each torch
-        thread count in order and kept as the median, each count's passes inside `threads_for` and so under
+        thread count in order and kept as the median, each pass inside its own `threads_for` and so under
         `ML_LOCK`, until `stop` says the rest cannot win. One untimed pass first, so the first timed count
         does not pay the model's first-call cost. The clip is seeded noise, so there is no recording to
         licence and every boot times the same input (proposal 40)."""
@@ -687,8 +719,8 @@ class WhisperTranscriber:
             vad(sample)
         for count in counts:
             took: list[float] = []
-            with threads_for(count):
-                for _ in range(max(1, repeats)):
+            for _ in range(max(1, repeats)):
+                with threads_for(count):  # per pass, so a job waits one pass, never all of them
                     began = time.perf_counter()
                     vad(sample)
                     took.append(time.perf_counter() - began)
@@ -701,12 +733,15 @@ class WhisperTranscriber:
         """What was heard, AND IN WHICH LANGUAGE — whisper's own detection, the one language signal MEASURED
         from the recording (docs/arch/04-alignment.md §9). NOT defaulted to `"en"`: a backend that says
         nothing must stay distinguishable from one that heard English."""
-        # ML_LOCK covers LOADING AND RUNNING (docs/arch/05-worker.md §9.1); `threads_for` holds it.
-        with threads_for(self._vad_threads):
+        # ML_LOCK covers LOADING AND RUNNING (docs/arch/05-worker.md §9.1). Only the VAD runs at its own count
+        # (`_vad_at`): whisper decodes on CTranslate2's threads, and an emission pass beside it on its own.
+        with ML_LOCK:
             import whisperx  # noqa: PLC0415
 
             audio = whisperx.load_audio(audio_path)
-            result = self._model().transcribe(audio, language=language, batch_size=self._batch_size)
+            model = self._model()
+            with _vad_at(model, self._vad_threads):
+                result = model.transcribe(audio, language=language, batch_size=self._batch_size)
             heard = result.get("language") if isinstance(result, dict) else None
             spoken = str(heard).strip().lower() or None if isinstance(heard, str) else None
             segments = result.get("segments") if isinstance(result, dict) else None
@@ -832,13 +867,10 @@ class WhisperXAligner:
 
         def run() -> None:
             try:
-                if self._threads > 0:
-                    # Its own count, never the one it started with: that is whichever `threads_for` was
-                    # running when this thread began (docs/arch/05-worker.md §9.2).
-                    import torch  # noqa: PLC0415
-
-                    torch.set_num_threads(self._threads)
-                future.set_result(self._run_passes(audio_path, language))
+                # Its own count on every pass, never a locked model's beside it: the count is process-wide,
+                # so the VAD's set the matrix and every word score (#5507, docs/arch/05-worker.md §9.2).
+                passes = self._run_passes(audio_path, language, each=lambda: at_threads(self._threads))
+                future.set_result(passes)
             except Exception as failed:  # noqa: BLE001 - handed to the claiming call, which reruns
                 future.set_exception(failed)
             finally:
@@ -874,9 +906,11 @@ class WhisperXAligner:
         *,
         windows: Sequence[tuple[float, float]] | None = None,
         done: dict[int, Any] | None = None,
+        each: Callable[[], contextlib.AbstractContextManager[object]] = contextlib.nullcontext,
     ) -> Emissions:
         """The emission passes themselves, touching no cache: `emissions` holds `ML_LOCK` around this, and
-        `prefetch` runs it without. `done`: a windowed call's pass blocks by index, read and added to.
+        `prefetch` runs it without, each pass inside `each`. `done`: a windowed call's pass blocks by index,
+        read and added to.
 
         A full call skips every pass whose whole slice, context included, is silent (#4711); a stem with no
         voiced block at all runs every pass."""
@@ -922,11 +956,12 @@ class WhisperXAligner:
                     # PADDED, NEVER DROPPED (docs/arch/04-alignment.md §3.1).
                     if len(piece) < plan.samples:
                         piece = torch.nn.functional.pad(piece, (0, plan.samples - len(piece)))
-                    out = model(piece.unsqueeze(0).to(model_device))
-                    # A tuple from torchaudio-backed models, `.logits` from HF-backed ones.
-                    logits = out[0] if isinstance(out, tuple) else out.logits
-                    # Back to CPU immediately: the matrix outlives this pass in a cache.
-                    got = torch.log_softmax(logits, dim=-1)[0].cpu()
+                    with each():
+                        out = model(piece.unsqueeze(0).to(model_device))
+                        # A tuple from torchaudio-backed models, `.logits` from HF-backed ones.
+                        logits = out[0] if isinstance(out, tuple) else out.logits
+                        # Back to CPU immediately: the matrix outlives this pass in a cache.
+                        got = torch.log_softmax(logits, dim=-1)[0].cpu()
                     # EQUALITY, NOT A MINIMUM (docs/arch/04-alignment.md §3.1).
                     expected = (plan.samples - _FRAME_FIELD_SAMPLES) // _FRAME_HOP_SAMPLES + 1
                     if len(got) != expected:
@@ -986,7 +1021,9 @@ class WhisperXAligner:
                 return _cached_emissions(full_key, lambda: _EMISSIONS[full_key], self._matrices)
 
             def build(done: dict[int, Any] | None = None) -> Emissions:
-                return self._run_passes(audio_path, language, windows=windows, done=done)
+                # At the prefetch's count, so a matrix is the same whichever path made it (#5526).
+                each = lambda: at_threads(self._threads)  # noqa: E731
+                return self._run_passes(audio_path, language, windows=windows, done=done, each=each)
 
             if full_key is None:
                 return build()
