@@ -43,15 +43,16 @@ test('a reboot that lost the song on stage starts the next turn; the card shows 
 	await expect.poll(async () => (await serverPlayback(world.baseURL)).state.currentEntryId).not.toBeNull();
 
 	// The fake worker writes WAV stems, which boot re-encodes to FLAC ("recompress legacy stems"); a TV loading the WAV
-	// as it is swapped fails the song (#5509), so the TV comes once the swap is done.
+	// as it is swapped fails the song (#5509), so the TV comes once the swap is done. The song on stage is never
+	// swapped (#5512 skips it until the next boot), so when reconcile starts "long" first it keeps its WAV.
 	await expect
 		.poll(async () => {
 			const lib = (await theo.request.get('/api/library').then((r) => r.json())) as {
-				library: { instrumentalRef?: string | null }[];
+				library: { title: string; instrumentalRef?: string | null }[];
 			};
-			return lib.library.some((m) => m.instrumentalRef?.endsWith('.wav'));
+			return lib.library.filter((m) => m.instrumentalRef?.endsWith('.wav')).every((m) => m.title === 'long');
 		})
-		.toBe(false);
+		.toBe(true);
 
 	// Another guest's phone, on the drawer's card: the song on stage, not "Nothing on".
 	await world.openTv();

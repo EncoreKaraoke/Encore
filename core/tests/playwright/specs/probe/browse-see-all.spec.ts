@@ -62,8 +62,8 @@ test.describe('previewed', () => {
 			await expect
 				.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length))
 				.toBe(0);
-			// AT-03: the chip replaced the entry, so one Back is Discover.
-			await page.getByRole('button', { name: 'Back to Discover' }).click();
+			// AT-03: the chip replaced the entry, so one Back is Discover. In-app it is named "Back" (G-07, #4990).
+			await page.getByRole('button', { name: 'Back', exact: true }).click();
 			await expect(page).toHaveURL(/:\d+\/$/);
 		} finally {
 			await worker.stop();
@@ -86,7 +86,8 @@ test.describe('previewed', () => {
 			// AT-10: Back → Search → the chip group; arrows move between chips, Space picks, focus stays on the chip.
 			await page.getByRole('heading', { level: 1 }).focus();
 			await page.keyboard.press('Shift+Tab');
-			await expect(page.getByRole('button', { name: 'Back to Discover' })).toBeFocused();
+			// Sam's earlier pages are in this tab's history, so Back goes back in the app and is named "Back" (#4990).
+			await expect(page.getByRole('button', { name: 'Back', exact: true })).toBeFocused();
 			// The title is the arrival focus target (tabindex -1), not a tab stop.
 			await page.keyboard.press('Tab');
 			await expect(
