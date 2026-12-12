@@ -76,6 +76,13 @@ test.describe('previewed', () => {
 		// AT-05: the singer sees who cheered, never the buttons. The row's "·" is DotLine's CSS, not text.
 		await expect(zed.locator(`${SINGING} [data-region="turn-cheers"]`)).toContainText(/1 person cheered.*Fay just now/);
 		await expect(zed.locator(RX)).toHaveCount(0);
+		// The seed song has no artist: the sheet's song row has no second line (no stray dot, no empty artist), and a
+		// phone that isn't singing reads the singer's name alone on its card.
+		const song = zed.locator(`${SINGING} [data-region="turn-song"]`);
+		await expect(song.locator('.title')).toBeVisible();
+		await expect(song.locator('.artist')).toHaveCount(0);
+		await expect(song).not.toContainText('·');
+		await expect(fay.locator(`${CARD} .tx p`)).toHaveText('Zed');
 
 		// Four more make five in 3 s: the fifth rests the button; a sixth sends nothing. Resting is aria-disabled, not
 		// disabled, so the focus the taps put on it stays there.

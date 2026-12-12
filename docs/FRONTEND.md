@@ -2832,6 +2832,7 @@ are `night.ts` (unit-tested).
 - **The load** is universal (`+page.ts`): an unknown or deleted night, or one you sang nothing in, is the API's 404 and
   S-03, and so is any night on a phone with no session (`not_joined`); any other failure is the error line with Try
   again under the page's title row, focus on the title on arrival and after Try again (#5368), and no Save picture.
+  While it loads, the title row is live (Back works, focus on the title) over one S-04 story card (#5538).
 - **Save picture** draws the card in view with `night-picture.ts` (the old page's renderer), in that card's colour,
   then shares or downloads the PNG and toasts "Saved to your photos."; no server call, so it works offline. A share
   sheet closed without sharing says nothing and leaves the button as it was (§5, #4980).
