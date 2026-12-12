@@ -16,6 +16,7 @@ from functools import cache
 from typing import Any, Protocol
 
 from encore_worker.domain.lyrics import korean, language
+from encore_worker.host import log
 
 #: ISO-639-1 -> uroman's own ISO-639-3 code, which selects that language's rules. Every non-Latin language
 #: `language.SCRIPT_LANGUAGES` can name except zh and ja, each of which has a better backend below; a test
@@ -46,17 +47,6 @@ BACKENDS: Mapping[str, str] = {
 }
 
 _WHITESPACE = re.compile(r"\s+")
-
-#: Sources whose per-item failure was already printed: a backend that breaks on every line, token or
-#: character says so once per process, not once per item.
-_WARNED: set[str] = set()
-
-
-def warn_once(source: str, exc: Exception) -> None:
-    """Print `source`'s first per-item failure; stay quiet for the rest of the process."""
-    if source not in _WARNED:
-        _WARNED.add(source)
-        print(f"[worker] {source} failed, falling back ({type(exc).__name__}: {exc})", flush=True)
 
 
 class Romanizer(Protocol):
@@ -89,7 +79,7 @@ def romanization_of(text: str, romanizer: Romanizer | None) -> str | None:
     try:
         said = _WHITESPACE.sub(" ", romanizer(text)).strip()
     except Exception as exc:
-        warn_once("romanizer", exc)
+        log.dropped_once("romanizer", exc)
         return None  # a display extra may not fail a publish
     return said if said and said != text.strip() else None
 
@@ -163,7 +153,7 @@ def _katsu() -> Any:
     try:
         return cutlet.Cutlet()
     except Exception as exc:
-        print(f"[worker] no Japanese romanisation: cutlet failed ({type(exc).__name__}: {exc})", flush=True)
+        log.dropped("no Japanese romanisation: cutlet failed", exc)
         return None  # cutlet without a MeCab dictionary installed
 
 

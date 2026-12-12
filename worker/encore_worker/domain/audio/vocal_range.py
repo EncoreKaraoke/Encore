@@ -8,8 +8,10 @@ band, the clarity knife and the hop's single source of truth: `docs/arch/05-work
 from __future__ import annotations
 
 import math
-from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Callable, Iterable, Iterator
+from concurrent.futures import Executor
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
@@ -45,10 +47,16 @@ class PitchFrame:
     clarity: float = 0.0
 
 
-#: Frames per batched forward FFT, and threads over the blocks. Only the forward FFT batches bit-identically,
-#: and the per-frame rest holds the GIL, so a third thread measured slower (#1756, docs/arch/05-worker.md §3).
+#: Frames per batched forward FFT, and the threads a caller's executor should give the blocks. Only the
+#: forward FFT batches bit-identically, and the per-frame rest holds the GIL, so a third thread measured
+#: slower (#1756, docs/arch/05-worker.md §3). The blocks are independent, so the track is the same serially.
 _BLOCK_FRAMES = 512
-_THREADS = 2
+BLOCK_THREADS = 2
+
+
+def _map[T](pool: Executor | None, fn: Callable[[Any], T], items: Iterable[Any]) -> Iterator[T]:
+    """`pool.map`, or the builtin without one: the domain uses a caller's threads and never starts its own."""
+    return pool.map(fn, items) if pool is not None else map(fn, items)
 
 
 def _detect_f0(frame: np.ndarray, sample_rate: int) -> tuple[float, float]:
@@ -103,7 +111,12 @@ def _detect_block(frames: np.ndarray, sample_rate: int) -> list[tuple[float, flo
 
 
 def extract_pitch_track(
-    samples: np.ndarray, sample_rate: int, *, frame: int = 2048, hop: int = _DEFAULT_HOP
+    samples: np.ndarray,
+    sample_rate: int,
+    *,
+    frame: int = 2048,
+    hop: int = _DEFAULT_HOP,
+    pool: Executor | None = None,
 ) -> list[PitchFrame]:
     """Per-frame monophonic pitch track over a mono signal.
 
@@ -116,8 +129,7 @@ def extract_pitch_track(
         return frames
     view = sliding_window_view(x, frame)[::hop]  # row i starts at i * hop, a view and never a copy
     blocks = [view[i : i + _BLOCK_FRAMES] for i in range(0, len(view), _BLOCK_FRAMES)]
-    with ThreadPoolExecutor(_THREADS) as pool:
-        detected = [f for block in pool.map(lambda b: _detect_block(b, sample_rate), blocks) for f in block]
+    detected = [f for block in _map(pool, lambda b: _detect_block(b, sample_rate), blocks) for f in block]
     for i, (f0, clarity) in enumerate(detected):
         start = i * hop
         voiced = clarity >= _CLARITY_THRESHOLD and _FMIN_HZ <= f0 <= _FMAX_HZ
@@ -184,10 +196,10 @@ def _infer_hop_sec(frames: list[PitchFrame]) -> float:
     return 0.0
 
 
-def summarize_wav(path: str) -> dict[str, object]:
-    """Read a raw stem, track its pitch, and summarise. Raises on an unreadable file, which the caller
-    degrades to nulls."""
+def summarize_wav(path: str, pool: Executor | None = None) -> dict[str, object]:
+    """Read a raw stem, track its pitch on `pool`'s threads, and summarise. Raises on an unreadable file,
+    which the caller degrades to nulls."""
     samples, sample_rate = read_wav_mono(path)
-    frames = extract_pitch_track(samples, sample_rate)
+    frames = extract_pitch_track(samples, sample_rate, pool=pool)
     hop_sec = _DEFAULT_HOP / sample_rate  # SAME constant extract_pitch_track defaults its hop to
     return summarize_range(frames, hop_sec=hop_sec)
