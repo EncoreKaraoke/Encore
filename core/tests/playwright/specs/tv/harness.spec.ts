@@ -34,7 +34,12 @@ test('tvQuality: a fitting screen passes; small, overflowing, unsafe and overlap
 	page
 }) => {
 	await watchQuality(page);
-	await openTvFixture(page, '<h1 style="margin:0;font-size:3rem">Scan to sing</h1><p data-tv-text="body">13 here</p>');
+	// DL-BLD-169: three words, or a title of any length, may be 20 px.
+	await openTvFixture(
+		page,
+		`<h1 style="margin:0;font-size:3rem">Scan to sing</h1><p data-tv-text="body">13 here</p>
+		 <p style="font-size:20px">Up next soon</p><p data-tv-role="title" style="font-size:20px">A Song Title Of Six Words</p>`
+	);
 	expect(await tvQuality(page)).toEqual([]);
 
 	await watchQuality(page);
@@ -42,6 +47,7 @@ test('tvQuality: a fitting screen passes; small, overflowing, unsafe and overlap
 		page,
 		`<p id="tiny" style="font-size:12px">tiny</p>
 		 <p id="sentence" data-tv-text="body" style="font-size:20px">a sentence at 20 px</p>
+		 <p id="words" style="font-size:20px">Add it on yours</p>
 		 <div id="wide" style="width:60px;overflow:hidden;white-space:nowrap">Valerie and the Zutons forever</div>
 		 <p id="edge" style="position:fixed;left:4px;top:4px;margin:0">edge</p>
 		 <p id="a" style="position:absolute;left:100px;top:300px;margin:0">overlapping one</p>
@@ -50,6 +56,7 @@ test('tvQuality: a fitting screen passes; small, overflowing, unsafe and overlap
 	const f = (await tvQuality(page)).join('\n');
 	expect(f).toMatch(/type floor: <p#tiny>.* 12 px, under 20 px/);
 	expect(f).toMatch(/type floor: <p#sentence>.* 20 px, under 24 px/);
+	expect(f).toMatch(/type floor: <p#words>.* 20 px, under 24 px/);
 	expect(f).toMatch(/overflow: <div#wide>/);
 	expect(f).toMatch(/safe frame: <p#edge>/);
 	expect(f).toMatch(/overlap: <p#a>.* and <p#b>/);

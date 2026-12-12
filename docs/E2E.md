@@ -564,7 +564,13 @@ The helpers are in `world/tv.ts`. Each returns its failures as readable lines, a
 page that passes it and one that fails it (`world/tv-fixture-page.ts`).
 
 - **`tvQuality`** fails on `quality(page)`'s errors and clipped text, plus overflow, text outside the 48/27 px safe
-  frame, text overlapping more than 8 px, and type under 20 px (24 px for `data-tv-text="body"`).
+  frame, text overlapping more than 8 px, and type under 20 px (24 px for a sentence: a text node of 4+ words outside
+  a `data-tv-role` name, title or sign, DL-BLD-169, or a `data-tv-text="body"`). Every T- screen spec runs it on every
+  state (DL-BLD-172).
+- **`tv/contrast.spec.ts`** (TV-77) shoots each state with its text hidden and reports any text node whose colour,
+  at the 10th percentile of the pixels under it, is under 4.5 : 1; **`tv/word-budget.spec.ts`** (DL-OWN-23, DL-OWN-24)
+  reports T-02's visible-word median against 25 and T-04's, outside the lyrics and the cheer lane, against 5. Both are
+  report-only (annotations) until #5501 is settled.
 - **`tvBudget`** fails on DOM over 800 or the screen's row; more than 4 promoted layers (CDP `LayerTree`, sampled at
   each tree change) or the row; more running animations than the row; and any animation of a property other than
   transform and opacity. Chrome's document layers (root, viewport, root scroller) are the page root and don't

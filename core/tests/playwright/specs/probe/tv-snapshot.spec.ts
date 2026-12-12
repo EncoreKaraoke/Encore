@@ -60,9 +60,9 @@ test('#5273: on a box with only loopback, the TV gets no QR and no address', asy
 	const lone = await startCore({ mediaDir: dir, env: NO_LAN });
 	try {
 		const tv = (await snapshotOf('tv', lone)).room;
-		const room = tv.room as { address: string; qrSvg: string; code: string };
-		expect(room.qrSvg).toBe('');
-		expect(room.address).toBe('');
+		const room = tv.room as { address: null; qrSvg: null; joinUrl: null; code: string };
+		// TVS-52: null, never an empty string.
+		expect([room.qrSvg, room.joinUrl, room.address]).toEqual([null, null, null]);
 		expect(room.code).not.toBe('');
 	} finally {
 		await lone.stop();

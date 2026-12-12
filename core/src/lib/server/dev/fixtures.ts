@@ -1153,7 +1153,8 @@ function featuredCard(room: FixtureRoom, long: boolean, nowMs: number): void {
 /** T-02's states (ENC-TVL-602): the room is between songs, the song on stage gone. "Nice one" names the moment's last
  *  song sung, as the prototype's `#T-02` does (party.js `last`, #2851); T-06's band names the song on stage instead
  *  (`at` absent), the one just cut short. `T-02/open` asks anyone to sing the next waiting turn with them; `T-02/held`
- *  holds the song after the hero's, the Then card's first row (DL-BLD-168 leaves the hero out of it). `T-02/join` is the room as it is: the prototype's newcomer is the newest person already here,
+ *  holds the hero's song and the Then card's first row, so both On hold tags show (DL-BLD-173). `T-02/join` is the
+ *  room as it is: the prototype's newcomer is the newest person already here,
  *  so nobody is added (#2852), and a cold load lights nobody (WhosHere lights a change, not the first paint). */
 function betweenSongs(room: FixtureRoom, name: string, nowMs: number, at?: Moment): void {
 	const s = room.snapshot;
@@ -1193,7 +1194,7 @@ function betweenSongs(room: FixtureRoom, name: string, nowMs: number, at?: Momen
 		for (const p of s.people) if (p.singerId === call.singer.singerId) p.name = p.firstName = long;
 		for (const song of s.songs) if (song.id === call.songId) song.title = 'Bohemian Rhapsody (Remastered 2011)';
 	}
-	if (name === 'T-02/held' && waiting[1]) waiting[1].status = 'held';
+	if (name === 'T-02/held') for (const w of waiting.slice(0, 2)) w.status = 'held';
 	if (name === 'T-02/surprise' && waiting[0]) surpriseFor(s, waiting[0]);
 	if (name === 'T-02/empty') s.turns = [];
 	if (name === 'T-02/nospace') addWarning(s, { id: 'space', key: 'storage' });

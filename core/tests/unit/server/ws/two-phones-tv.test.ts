@@ -224,7 +224,8 @@ describe("#2587: T-01's fixture states, as the TV is sent them", () => {
 	test('T-01/expired: a new code, the old one as previousCode', async () => {
 		const tv = await doors('T-01/expired');
 		expect(tv.room).toMatchObject({ code: ROTATED_CODE, previousCode: EXPIRED_CODE });
-		expect(tv.room.joinUrl).toContain(ROTATED_CODE);
+		// The test box is loopback-only, so no join URL is sent (TVS-52); tv-snapshot.test.ts checks the URL takes the code.
+		expect(tv.room.joinUrl).toBeNull();
 	});
 	test('T-01/full: the room at its cap of 20', async () => {
 		const tv = await doors('T-01/full');

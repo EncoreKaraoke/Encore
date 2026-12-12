@@ -232,15 +232,14 @@ describe('the join address (#1791, DL-BLD-34)', () => {
 	});
 	test('the QR is one <svg> with one <path>, and it encodes the join URL', () => {
 		const tv = buildTvSnapshot(room('theo'), facts());
-		expect(tv.room.qrSvg.match(/<svg/g)?.length).toBe(1);
-		expect(tv.room.qrSvg.match(/<path/g)?.length).toBe(1);
-		expect(tv.room.qrSvg).toContain(`d="${qrShape(tv.room.joinUrl).d}"`);
+		expect(tv.room.qrSvg?.match(/<svg/g)?.length).toBe(1);
+		expect(tv.room.qrSvg?.match(/<path/g)?.length).toBe(1);
+		expect(tv.room.qrSvg).toContain(`d="${qrShape(tv.room.joinUrl!).d}"`);
 	});
-	test('#5273: a loopback-only join address draws no QR and no address, so the TV says it cannot show one', () => {
+	test('#5273: a loopback-only join address sends no QR, URL or address (TVS-52), so the TV says it cannot show one', () => {
 		for (const joinOrigin of ['http://127.0.0.1:3000', 'http://localhost:3000']) {
 			const tv = buildTvSnapshot(room('theo'), facts({ joinOrigin }));
-			expect(tv.room.qrSvg).toBe('');
-			expect(tv.room.address).toBe('');
+			expect([tv.room.qrSvg, tv.room.joinUrl, tv.room.address]).toEqual([null, null, null]);
 		}
 	});
 });

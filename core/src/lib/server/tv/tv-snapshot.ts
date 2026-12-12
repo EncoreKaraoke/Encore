@@ -318,10 +318,10 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 		room: {
 			code: r.code,
 			...(facts.previousCode && { previousCode: facts.previousCode }),
-			qrSvg: joinable ? qrSvg(joinUrl) : '',
-			joinUrl,
+			qrSvg: joinable ? qrSvg(joinUrl) : null,
+			joinUrl: joinable ? joinUrl : null,
 			// DL-BLD-87 (#3860): as people type it, no scheme (`joinAddressLabel`).
-			address: joinable ? joinAddressLabel(facts.typed(facts.joinOrigin)) : '',
+			address: joinable ? joinAddressLabel(facts.typed(facts.joinOrigin)) : null,
 			phase: r.phase,
 			lastCall: r.lastCall,
 			started: r.started,

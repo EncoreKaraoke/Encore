@@ -510,9 +510,10 @@ export interface TvSnapshot {
 	room: {
 		code: string;
 		previousCode?: string;
-		qrSvg: string;
-		joinUrl: string;
-		address: string;
+		/** All three null when the box knows no home-network address (TVS-52, DL-BLD-170). */
+		qrSvg: string | null;
+		joinUrl: string | null;
+		address: string | null;
 		phase: Phase;
 		lastCall: boolean;
 		started: boolean;
