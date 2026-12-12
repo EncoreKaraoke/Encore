@@ -173,6 +173,8 @@ test.describe('the sheet', () => {
 		// The word wipe is a clipped copy of the line that runs for the line's length (§9, DL-BLD-105): not a fault.
 		const q = (await quality(page, { surface: 'phone' })).filter((f) => !/span\.(wipe|lit)\b/.test(JSON.stringify(f)));
 		expect(q, formatFailures(q)).toEqual([]);
+		// The elapsed time ticks, and its text's width with it: a fixed box, so the mask's edge doesn't move.
+		await page.addStyleTag({ content: '[data-mask="time"] { display: block; width: 8ch; overflow: hidden; }' });
 		await expect(sheet).toHaveScreenshot('g24-sheet.png', {
 			animations: 'disabled',
 			mask: [lyrics.locator('.line'), sheet.locator('[data-mask="progress"]'), sheet.locator('[data-mask="time"]')]
