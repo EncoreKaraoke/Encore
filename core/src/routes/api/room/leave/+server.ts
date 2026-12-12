@@ -29,7 +29,7 @@ export const POST: RequestHandler = async ({ cookies, request, url }) => {
 			cookies.delete(SESSION_COOKIE, clear);
 			return apiOk({});
 		}
-		if (!takeWrite(me, app.now()))
+		if (!takeWrite(app, me))
 			return apiFail(429, 'rate_limited', true, { 'Retry-After': String(BUCKET_REFILL_MS / 1000) });
 		if (nightEndedFor(app, me)) return apiFail(410, 'room_ended');
 		leaveRoom(app, me);

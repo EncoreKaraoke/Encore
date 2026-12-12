@@ -25,6 +25,7 @@ import type { WorkerSession } from './registry';
 import { dispatchSettings } from './dispatch';
 import { storedSettings, workerDoes, type SavedHello, type SavedModels, type SavedWorkers } from './saved-workers';
 import { unreportedAlign, unreportedStems } from './model-offers';
+import { perApp } from '../per-app';
 import { CONFIG_TIMEOUT_MS, MODEL_LOAD_TIMEOUT_MS, type ConfigAnswer } from './worker-hub';
 
 export interface ModelSettingsDeps {
@@ -158,9 +159,10 @@ async function confirm(d: ModelSettingsDeps, asks: Ask[]): Promise<Refusal | nul
 /** Saves in flight: one chain for the profile and one per worker. Each save reads, asks its workers (up to a model
  *  load's two minutes) and writes after the save before it on the same chain, so a slow save never writes back values
  *  from before a quicker one (#4783). A profile save and a worker save don't share a chain, so a save on one worker
- *  never waits on another's model load. */
-const saving = new Map<string, Promise<unknown>>();
-function inTurn<T>(key: string, save: () => Promise<T>): Promise<T> {
+ *  never waits on another's model load. Per app, by its settings: `depsOf` builds a fresh `d` on every call. */
+const chains = perApp('model-settings.saving', () => new Map<string, Promise<unknown>>());
+function inTurn<T>(d: ModelSettingsDeps, key: string, save: () => Promise<T>): Promise<T> {
+	const saving = chains(d.settings);
 	const run = (saving.get(key) ?? Promise.resolve()).then(save);
 	const tail = run.catch(() => undefined);
 	saving.set(key, tail);
@@ -173,7 +175,7 @@ function inTurn<T>(key: string, save: () => Promise<T>): Promise<T> {
 /** `PUT /api/admin/profile`: a partial patch. Every field must land as sent, a changed model must be one a
  *  connected worker reported, and every connected worker it changes must take it. Nothing is saved on a refusal. */
 export const putProfile = (d: ModelSettingsDeps, patch: unknown): Promise<{ profile: ModelProfile } | Refusal> =>
-	inTurn('profile', () => saveProfile(d, patch));
+	inTurn(d, 'profile', () => saveProfile(d, patch));
 
 async function saveProfile(d: ModelSettingsDeps, patch: unknown): Promise<{ profile: ModelProfile } | Refusal> {
 	const next = await checkProfile(d, patch);
@@ -187,7 +189,7 @@ export const putRules = (
 	store: Pick<SettingsRepository, 'saveRules'>,
 	patch: { profile?: unknown; global?: Partial<GlobalSettings> }
 ): Promise<{ ok: true } | Refusal> =>
-	inTurn('profile', async () => {
+	inTurn(d, 'profile', async () => {
 		const next = patch.profile === undefined ? null : await checkProfile(d, patch.profile);
 		if (next && isRefusal(next)) return next;
 		store.saveRules(next, patch.global ?? null);
@@ -279,7 +281,7 @@ function confirmOne(d: ModelSettingsDeps, workerId: string, before: ModelProfile
  * connected worker must take the change.
  */
 export const putWorkerSettings = (d: ModelSettingsDeps, workerId: string, patch: unknown) =>
-	inTurn(`worker:${workerId}`, () => saveWorkerSettings(d, workerId, patch));
+	inTurn(d, `worker:${workerId}`, () => saveWorkerSettings(d, workerId, patch));
 
 async function saveWorkerSettings(
 	d: ModelSettingsDeps,
@@ -326,7 +328,7 @@ async function saveWorkerSettings(
 
 /** `DELETE …/settings/{jobType}.{field}`: Reset, so the worker runs the profile's value for that field again. */
 export const resetWorkerField = (d: ModelSettingsDeps, workerId: string, key: string) =>
-	inTurn(`worker:${workerId}`, () => resetField(d, workerId, key));
+	inTurn(d, `worker:${workerId}`, () => resetField(d, workerId, key));
 
 async function resetField(d: ModelSettingsDeps, workerId: string, key: string): Promise<WorkerSettings | Refusal> {
 	const row = d.savedWorkers.get(workerId);

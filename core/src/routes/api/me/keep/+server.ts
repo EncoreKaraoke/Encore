@@ -28,7 +28,7 @@ export const POST: RequestHandler = async ({ cookies, request, url }) => {
 	const req = { request, url };
 	const me = app.singers.bySessionToken(cookies.get(SESSION_COOKIE));
 	if (!me) return apiFail(403, 'forbidden');
-	if (!takeWrite(me, app.now())) return limited();
+	if (!takeWrite(app, me)) return limited();
 	const device = readDevice(app, cookies, req);
 	// Already kept on this phone: a no-op, not an error.
 	if (keepState(me, device, app).kept) return apiOk(meFor(app, me, cookies, req));
@@ -48,7 +48,7 @@ export const DELETE: RequestHandler = async ({ cookies, request, url }) => {
 	const req = { request, url };
 	const caller = keptCaller(app, cookies, req);
 	if (!caller) return apiFail(403, 'forbidden');
-	if (!takeWrite(caller.me, app.now())) return limited();
+	if (!takeWrite(app, caller.me)) return limited();
 	forgetPerson(app, caller.device.person.id, caller.me.id);
 	clearDeviceCookie(cookies, req);
 	const singer = app.singers.byId(caller.me.id) ?? caller.me;

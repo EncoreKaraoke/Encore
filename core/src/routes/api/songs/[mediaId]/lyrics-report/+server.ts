@@ -17,7 +17,7 @@ export const POST: RequestHandler = async ({ request, locals, params }) => {
 	const singer = locals.caller.singer;
 	if (!singer) return apiFail(401, 'not_joined');
 	// 03's usual write cap: 10 a minute per writer, on the one shared bucket (#3839).
-	if (!takeWrite(singer, app.now()))
+	if (!takeWrite(app, singer))
 		return apiFail(429, 'rate_limited', true, { 'Retry-After': String(BUCKET_REFILL_MS / 1000) });
 	const mediaId = params.mediaId ?? '';
 	// The song before the body (#5036). While boot puts songs back from their sidecars, a missing song may only not be
