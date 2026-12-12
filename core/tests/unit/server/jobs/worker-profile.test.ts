@@ -7,6 +7,7 @@ import { WorkerHub, workerProfile, resolvedFacts } from '$lib/server/jobs/worker
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
+import { attemptsCsv } from '$lib/server/jobs/metrics';
 import { toAudit } from '../../../../src/routes/api/audit/[mediaId]/audit-shape';
 import type { Media, WorkerMessage } from '$lib/contract';
 
@@ -270,6 +271,19 @@ test('the voice detection threads reach every attempt and the audit, set by hand
 	// Bounded like `threads`: a junk value is dropped and the worker still joins.
 	expect(workerProfile({ vadThreads: -1 })).toEqual({});
 	expect(workerProfile({ vadThreads: 'lots' })).toEqual({});
+});
+
+test('#5534: the emission threads on hello reach every compute attempt and the CSV, not a fetch', () => {
+	const { hub, jobs, attempts } = harness();
+	jobs.enqueue('m1', 'stems', 0, T0);
+	hub.handle(hello({ ...PROFILE, capabilities: ['stems', 'fetch:ytdlp'], emissionThreads: 16 }));
+	expect(attempts.byMedia('m1')[0].emissionThreads).toBe(16);
+	expect(attemptsCsv(attempts.byMedia('m1')).split('\r\n')[0]).toContain(',emissionThreads,');
+	jobs.enqueue('m2', 'fetch', 0, T0);
+	hub.dispatch();
+	expect(attempts.byMedia('m2')[0].emissionThreads).toBeNull();
+	// Bounded like `vadThreads`: a junk or zero count is dropped and the worker still joins.
+	for (const emissionThreads of [0, -1, 1.5, 'lots']) expect(workerProfile({ emissionThreads })).toEqual({});
 });
 
 test('#5208: the voice detection threads measured after hello reach the attempts assigned after the heartbeat', () => {

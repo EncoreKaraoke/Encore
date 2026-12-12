@@ -3285,7 +3285,8 @@ is the history. The narrative is in `docs/ARCHITECTURE.md` §7; these are the in
 - **`concurrency`, `demucsJobs`, `asrCompute`, `asrThreads`, `asrBatch`, `warmSeparator`, `warmup` and `handSet`
   finish the profile on every attempt.** `asrThreads` and `asrBatch` are whisper's CTranslate2 threads and batch, counts like
   `threads`. `vadThreads` (`job_attempts.vad_threads`) is the count voice detection ran at, from an align completion
-  only. `warmSeparator` (`job_attempts.warm_separator`) says whether torch demucs stayed loaded between songs, so a
+  only. `emissionThreads` (`job_attempts.emission_threads`, #5534) is hello's count for the alignment emission
+  pass, which decides every word score; a fetch gets none and an accelerator worker sends none. `warmSeparator` (`job_attempts.warm_separator`) says whether torch demucs stayed loaded between songs, so a
   warm stems attempt can be told from a cold one; a fetch gets none, like `threads`. `handSet`
   names which of `PROFILE_SETTINGS` the worker's operator set by hand (comma-joined; `''` means none, and
   `NULL` means a worker too old to say). hello's `asrCompute` must be one of `ASR_COMPUTE_TYPES`, `warmup` and

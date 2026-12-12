@@ -110,6 +110,7 @@ CREATE TABLE `job_attempts` (
 	`asr_compute` text,
 	`hand_set` text,
 	`vad_threads` integer,
+	`emission_threads` integer,
 	`warm_separator` integer,
 	`asr_threads` integer,
 	`asr_batch` integer,

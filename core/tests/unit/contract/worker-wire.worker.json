@@ -9,6 +9,7 @@
 		"concurrency": 2,
 		"demucsJobs": 4,
 		"device": "cpu",
+		"emissionThreads": 16,
 		"handSet": [
 			"threads"
 		],

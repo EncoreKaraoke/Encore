@@ -111,6 +111,8 @@ class Hello:
     threads: int | None = None
     #: torch threads for the pyannote models (whisperx's VAD, the diarizer), stamped beside `threads`.
     vad_threads: int | None = None
+    #: torch threads for the alignment emission pass (#5534), which decides every word score; None off CPU.
+    emission_threads: int | None = None
     #: How many tracks torch demucs separates at once (its `-j`). Core accepts it in `WorkerProfile`.
     demucs_jobs: int | None = None
     #: whisper's compute type and whether the boot warm-up runs, the rest of the boot profile.
@@ -144,6 +146,7 @@ class Hello:
             device=self.device,
             threads=self.threads,
             vadThreads=self.vad_threads,
+            emissionThreads=self.emission_threads,
             demucsJobs=self.demucs_jobs,
             asrCompute=self.asr_compute,
             asrThreads=self.asr_threads,

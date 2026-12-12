@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "64d18306-11ed-4677-9692-dc3f29064f56",
+  "id": "5b0e1eaa-7082-40b5-87a3-b6466d1fb2d7",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account_merges": {
@@ -712,6 +712,13 @@
         },
         "vad_threads": {
           "name": "vad_threads",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "emission_threads": {
+          "name": "emission_threads",
           "type": "integer",
           "primaryKey": false,
           "notNull": false,

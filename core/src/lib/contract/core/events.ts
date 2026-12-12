@@ -235,6 +235,7 @@ export type WorkerMessage =
 			device?: unknown;
 			threads?: unknown;
 			vadThreads?: unknown;
+			emissionThreads?: unknown;
 			demucsJobs?: unknown;
 			asrCompute?: unknown;
 			asrThreads?: unknown;
@@ -400,6 +401,8 @@ export interface WorkerProfile {
 	/** torch threads for the pyannote models alone (whisperx's voice detection inside every transcription, and
 	 *  the diarizer), which are slower at every core than at half (proposal 40). */
 	vadThreads?: number;
+	/** torch threads for the alignment emission pass, which decides every word score (#5534). Absent off CPU. */
+	emissionThreads?: number;
 	/** How many chunks torch demucs separates at once (its `-j`), the knob that does move stems speed. */
 	demucsJobs?: number;
 	/** Jobs the worker runs at once (hello's `concurrency`). */
