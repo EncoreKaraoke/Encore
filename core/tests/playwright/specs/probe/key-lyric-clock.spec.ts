@@ -71,9 +71,16 @@ test('#4274: across 0 -> +2 -> -2 -> 0 the lyrics keep key 0 timing', async ({ w
 		await transportTap(phone, 'restart');
 		const t0 = await tv.evaluate(() => performance.now());
 		await expect(tv.locator('[data-screen="T-04"] .ly[data-role="cur"]')).toContainText('Sing', { timeout: 5000 });
+		const tvKey = () =>
+			tv.evaluate(() => {
+				const k = (window as unknown as { __k: { ratio: number }[] }).__k;
+				return k.length ? Math.round(12 * Math.log2(k[k.length - 1].ratio)) : 0;
+			});
 		const press = async (name: 'Key up' | 'Key down', to: number) => {
 			await sheet.getByRole('button', { name }).click();
 			await expect.poll(() => serverKey(phone), { timeout: 4000, intervals: [50] }).toBe(to);
+			// And on the shifter: keys within SHIFT_SETTLE_MS of the last go as one, the newest (#5558).
+			await expect.poll(tvKey, { timeout: 4000, intervals: [20] }).toBe(to);
 		};
 		const at = async (sec: number) => {
 			const now = await tv.evaluate(() => performance.now());
