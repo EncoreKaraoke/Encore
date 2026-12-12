@@ -3090,7 +3090,9 @@ than falling back to the volume: no `S3_BUCKET`, or only one of `S3_ACCESS_KEY_I
   so an unreachable cap reports "evict everything allowed" rather than under-reporting pressure.
 - **A lossy stem is never recompressed to FLAC** — lossless cannot recover discarded data, it only bloats
   the file. Only a legacy uncompressed stem is recompressed in place, and both refs follow it: `instrumentalRef`,
-  and a `vocalsRef` that named the deleted `.wav` (#4781).
+  and a `vocalsRef` that named the deleted `.wav` (#4781). It encodes into `<id>-<kind>.part.flac`, flushes it
+  to disk, renames it into place and flushes the folder (#5522, #5525). `derivedRefsOf` names both part files,
+  so a song deleted or evicted after a hard kill takes its leftover part file with it.
 
 ### Managing the library
 

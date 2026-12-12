@@ -1,6 +1,7 @@
 // guard: retention. Nothing UNRECOVERABLE is ever deleted — `audio/` and `meta/` are untouchable and only
 // `derived/` is evictable, and pre-policy WAVs are recompressed in place so the song stays singable.
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
+import * as fs from 'node:fs';
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -22,6 +23,7 @@ import {
 	derivedRefsOf,
 	editRefsByMedia,
 	ffmpegTranscoder,
+	fsyncPath,
 	transcodeDiagnostics,
 	type RetentionStore
 } from '$lib/server/media/retention';
@@ -186,6 +188,49 @@ describe('recompressLegacyStems', () => {
 		expect(existsSync(join(root, 'derived/stems/a-instrumental.part.flac'))).toBe(false);
 	});
 
+	it('keeps the WAV when the rename fails, as when the song was deleted mid-encode (#5525)', async () => {
+		put('derived/stems/a-instrumental.wav', 1000);
+		const targets = planRecompress([media('a', { instrumentalRef: 'derived/stems/a-instrumental.wav' })]);
+		mkdirSync(join(root, 'derived/stems/a-instrumental.flac')); // a rename onto a directory fails
+		const swapped: string[] = [];
+		const res = await recompressLegacyStems(targets, fakeTranscode(), (t) => swapped.push(t.kind));
+		expect(res.failed).toBe(1);
+		expect(res.newRefs.has('a')).toBe(false);
+		expect(swapped).toEqual([]);
+		expect(existsSync(join(root, 'derived/stems/a-instrumental.wav'))).toBe(true);
+		expect(existsSync(join(root, 'derived/stems/a-instrumental.part.flac'))).toBe(false);
+	});
+
+	it('flushes the part file before the rename and its folder after, so a power loss keeps whole data (#5525)', async () => {
+		put('derived/stems/a-instrumental.wav', 1000);
+		const targets = planRecompress([media('a', { instrumentalRef: 'derived/stems/a-instrumental.wav' })]);
+		const part = join(root, 'derived/stems/a-instrumental.part.flac');
+		const flac = join(root, 'derived/stems/a-instrumental.flac');
+		const steps: string[] = [];
+		const opened = new Map<number, string>();
+		const realOpen = fs.openSync;
+		const open = spyOn(fs, 'openSync').mockImplementation(((path: string, flags: string) => {
+			const fd = realOpen(path, flags);
+			opened.set(fd, path);
+			return fd;
+		}) as typeof fs.openSync);
+		const sync = spyOn(fs, 'fsyncSync').mockImplementation(((fd: number) => {
+			steps.push(`fsync ${opened.get(fd)} ${existsSync(flac) ? 'renamed' : 'not renamed'}`);
+		}) as typeof fs.fsyncSync);
+		try {
+			await recompressLegacyStems(targets, fakeTranscode());
+		} finally {
+			open.mockRestore();
+			sync.mockRestore();
+		}
+		expect(steps).toEqual([`fsync ${part} not renamed`, `fsync ${join(root, 'derived/stems')} renamed`]);
+	});
+
+	it('a folder or file the platform cannot fsync is not an error', () => {
+		expect(() => fsyncPath(join(root, 'no-such-file'))).not.toThrow();
+		expect(() => fsyncPath(join(root, 'derived/stems'))).not.toThrow();
+	});
+
 	it('is idempotent — a second run converts nothing but still reports the ref', async () => {
 		put('derived/stems/a-instrumental.wav', 1000);
 		const targets = planRecompress([media('a', { instrumentalRef: 'derived/stems/a-instrumental.wav' })]);
@@ -307,6 +352,18 @@ describe('evictDerived', () => {
 		expect(bytes).toBe(900);
 		expect(removed.length).toBe(2);
 		expect(existsSync(join(root, 'derived/stems/a-instrumental.flac'))).toBe(false);
+	});
+
+	it("counts and frees a re-encode's part files, which a hard kill can leave (#5525)", async () => {
+		put('derived/stems/a-instrumental.m4a', 500);
+		put('derived/stems/a-instrumental.part.flac', 40);
+		put('derived/stems/a-vocals.part.flac', 30);
+		const m = media('a');
+
+		expect(await derivedBytesOf(m, local)).toBe(570);
+		expect((await evictDerived(m, local)).bytes).toBe(570);
+		expect(existsSync(join(root, 'derived/stems/a-instrumental.part.flac'))).toBe(false);
+		expect(existsSync(join(root, 'derived/stems/a-vocals.part.flac'))).toBe(false);
 	});
 
 	it("keeps a host's fix, so the remake re-times from it rather than from scratch (#1199)", async () => {
