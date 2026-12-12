@@ -18,6 +18,7 @@ import contextlib
 import json
 import random
 from collections.abc import AsyncIterator, Awaitable, Callable
+from dataclasses import replace
 from pathlib import Path
 from unittest import mock
 
@@ -254,6 +255,18 @@ async def test_hello_carries_the_demucs_jobs_it_picked() -> None:
         pass
     hello = sock.first("worker:hello")
     assert (hello["device"], hello["threads"], hello["demucsJobs"]) == ("cpu", 32, 4)
+
+
+async def test_hello_carries_the_emission_threads_boot_resolved() -> None:
+    """#5534: the count decides every word score, so core stamps it on each attempt; off CPU it is unsent."""
+    sock = FakeSocket()
+    async with Session(client(sock, cfg=replace(CFG, emission_threads=16)), sock):
+        pass
+    assert sock.first("worker:hello")["emissionThreads"] == 16
+    other = FakeSocket()
+    async with Session(client(other), other):
+        pass
+    assert "emissionThreads" not in other.first("worker:hello")
 
 
 async def test_a_heartbeat_follows_the_hello() -> None:

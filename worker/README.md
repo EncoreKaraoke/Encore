@@ -301,7 +301,7 @@ and the accepted values. A flag reads anything but `1`, `true`, `yes` or `on` as
 **The boot profile.** On startup the worker picks its own performance settings from the device and the
 cores it may use (the tightest cgroup `cpu.max` included, so `docker --cpus` and a systemd unit's `CPUQuota=` count), prints one line per pick with
 the reason, and tells core in `hello` (`device`, `backend`, `threads`, `demucsJobs`, `concurrency`,
-`vadThreads`, `asrCompute`, `asrThreads`, `asrBatch`, `warmup`, `warmSeparator`, `protocol`, and `handSet`: the ones set by hand, so the speed page can mark each). Every pick below
+`vadThreads`, `emissionThreads` (CPU only), `asrCompute`, `asrThreads`, `asrBatch`, `warmup`, `warmSeparator`, `protocol`, and `handSet`: the ones set by hand, so the speed page can mark each). Every pick below
 marked "auto" is overridden by setting its variable. On a 32-core aarch64 CPU box with nothing set it
 prints:
 

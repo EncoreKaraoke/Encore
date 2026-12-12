@@ -46,6 +46,7 @@ SAMPLES: tuple[f.ToCore, ...] = (
         device="cpu",
         threads=8,
         vad_threads=2,
+        emission_threads=16,
         demucs_jobs=4,
         asr_compute="int8",
         warmup=True,

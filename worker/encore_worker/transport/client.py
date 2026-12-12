@@ -327,6 +327,7 @@ class Client:
             device=self.device,
             threads=self.threads,
             vad_threads=self.vad_threads,
+            emission_threads=self.config.emission_threads,
             demucs_jobs=self.demucs_jobs,
             asr_compute=self.config.asr_compute,
             asr_threads=self.config.asr_threads,

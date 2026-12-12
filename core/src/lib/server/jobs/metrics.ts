@@ -227,6 +227,7 @@ const CSV_COLUMNS = [
 	'device',
 	'threads',
 	'vadThreads',
+	'emissionThreads',
 	'concurrency',
 	'demucsJobs',
 	'asrCompute',

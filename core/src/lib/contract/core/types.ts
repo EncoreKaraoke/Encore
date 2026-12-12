@@ -377,6 +377,9 @@ export interface JobAttempt {
 	demucsJobs: number | null;
 	/** The pyannote models' torch threads (`WorkerProfile.vadThreads`); null from a worker that did not say. */
 	vadThreads: number | null;
+	/** The alignment emission pass's torch threads (`WorkerProfile.emissionThreads`), so two scores can be told
+	 *  apart by the count that made them; null off CPU or from a worker that did not say. */
+	emissionThreads: number | null;
 	asrCompute: string | null;
 	/** Whether the worker kept torch demucs loaded between songs (`WorkerProfile.warmSeparator`), stamped like
 	 *  `threads`, since a warm stems attempt skips the model load; null from a worker that did not say. */

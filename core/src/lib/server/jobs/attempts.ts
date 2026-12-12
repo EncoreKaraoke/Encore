@@ -27,6 +27,7 @@ export interface AttemptFacts {
 	concurrency?: number | null; // the rest of the worker's profile, from hello, at assignment
 	demucsJobs?: number | null;
 	vadThreads?: number | null;
+	emissionThreads?: number | null;
 	asrCompute?: string | null;
 	warmSeparator?: boolean | null;
 	handSet?: string | null;
@@ -84,6 +85,7 @@ export class AttemptLedger {
 			asrCompute: null,
 			handSet: null,
 			vadThreads: null,
+			emissionThreads: null,
 			warmSeparator: null,
 			asrThreads: null,
 			asrBatch: null,
@@ -300,6 +302,7 @@ function pickFacts(facts: AttemptFacts): Partial<JobAttempt> {
 		'concurrency',
 		'demucsJobs',
 		'vadThreads',
+		'emissionThreads',
 		'asrCompute',
 		'warmSeparator',
 		'handSet',
