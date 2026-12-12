@@ -26,6 +26,7 @@
 	import { capOf, cardCompact, skipActionOf } from './controls';
 	import NowCard from './NowCard.svelte';
 	import { cheerRefusal } from '$lib/client/cheer/useCheerCooldown.svelte';
+	import { buzzClap } from '$lib/client/turn/buzz.svelte';
 	import Skip from '$lib/components/enc/icons/Skip.svelte';
 
 	// One clock tick a second while visible, for the progress and the room's reaction window, on core's clock (#3586).
@@ -139,7 +140,9 @@
 	function react(kind: Reaction) {
 		// D-06: one op per tap; the count is the server's, never bumped here.
 		// A refusal is silent (G-27 §5, #4972); the server's cooldown rests the button too.
-		if (party.now) ops()?.run({ op: 'react', turnId: party.now.turnId, kind }, { refusalCopy: cheerRefusal });
+		if (!party.now) return;
+		if (kind === 'clap') buzzClap();
+		ops()?.run({ op: 'react', turnId: party.now.turnId, kind }, { refusalCopy: cheerRefusal });
 	}
 
 	/** §6: a playback op whose toast lands on the ack, with the TV's line and its Undo while the song is unchanged. */

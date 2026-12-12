@@ -33,6 +33,7 @@
 	import { playheadSec } from '$lib/playhead';
 	import { pill as pillOf } from './pill';
 	import { cheerRefusal } from '$lib/client/cheer/useCheerCooldown.svelte';
+	import { buzzClap } from '$lib/client/turn/buzz.svelte';
 	import { nowPull, onPullOpen } from './now-pull.svelte';
 
 	/** `onTurn`: /turn's own bar (G-18 R10). It has no drawer of its own, so the pill opens `/now` or `/line`, which draw
@@ -202,8 +203,9 @@
 					onopen: openFromPill,
 					// D-06: one Clap op; the cooldown and "Nice!" are the button's, the count the server's.
 					oncheer: () => {
-						if (party.now)
-							ops()?.run({ op: 'react', turnId: party.now.turnId, kind: 'clap' }, { refusalCopy: cheerRefusal });
+						if (!party.now) return;
+						buzzClap();
+						ops()?.run({ op: 'react', turnId: party.now.turnId, kind: 'clap' }, { refusalCopy: cheerRefusal });
 					},
 					...(onTurn ? {} : { onready: () => void goto(resolve('/turn')) }),
 					onend: () => void endSheet.load().then((s) => s && (endOpen = true)),

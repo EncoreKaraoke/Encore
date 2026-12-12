@@ -332,6 +332,8 @@ test('C6: from the menu itself, ArrowUp takes the last item and ArrowDown the fi
 	await expect(menu.getByRole('menuitem', { name: 'Remove' })).toBeFocused();
 	await menu.focus();
 	await page.keyboard.press('ArrowDown');
-	// Move up is disabled on the first row, so the first item the arrows reach is Move down.
-	await expect(menu.getByRole('menuitem', { name: 'Move down' })).toBeFocused();
+	// Move up is disabled on the first row but stays in the arrow order, aria-disabled (G-21 §6, #4980).
+	const moveUp = menu.getByRole('menuitem', { name: 'Move up' });
+	await expect(moveUp).toBeFocused();
+	await expect(moveUp).toHaveAttribute('aria-disabled', 'true');
 });

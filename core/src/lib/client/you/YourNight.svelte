@@ -73,7 +73,7 @@
 		saving = true;
 		const css = getComputedStyle(document.documentElement);
 		try {
-			await saveNightPicture(
+			const kept = await saveNightPicture(
 				{ kick: card.label, big: card.big, sub: [card.sub] },
 				{
 					heading: title,
@@ -81,6 +81,8 @@
 					ink: css.getPropertyValue('--enc-color-text-on-neon').trim()
 				}
 			);
+			// A closed share sheet saved nothing: no "Saved to your photos." (#4980).
+			if (!kept) return;
 			saved = true;
 			setTimeout(() => (saved = false), durations.done);
 			toast.info(t.toast.night.picSaved);

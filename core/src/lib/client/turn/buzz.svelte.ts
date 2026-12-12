@@ -16,6 +16,11 @@ export function buzzYouUp(turnId: string): void {
 	buzz.youUp(turnId);
 }
 
+/** G-27 §6: a Clap's 12 ms tap, on the same Buzz switch. */
+export function buzzClap(): void {
+	buzz.clap();
+}
+
 /** Watches your turns' places for the shell. */
 export function useBuzz(): void {
 	$effect(() => {

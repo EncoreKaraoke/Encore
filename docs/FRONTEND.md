@@ -1508,7 +1508,8 @@ Clap is G-18's (ENC-NOW-127).
 - **A tap** is one `react` op through the ops queue (D-06); the count is never bumped on the phone. One cooldown per
   page (`useCheerCooldown` returns the page's counter), so the pill and the card count together: the fifth tap in 3 s
   rests every reaction button on "Nice!" for 2 s. A resting button is `aria-disabled` and ignores taps, so keyboard
-  focus stays on it; offline ones are plain `disabled`.
+  focus stays on it; offline ones are plain `disabled`. A Clap that sends, from the pill or the card, buzzes 12 ms
+  (§6, `buzz.clap`, #4980), under the same device Buzz setting as the turn's buzzes (DL-D-56).
 - **The room's reaction** (`roomReactionOf`, `derive.ts`): the most frequent kind in the last 10 s of bursts, a tie
   to the newest; the accordion pulses it only when it changes, and never while the drawer was opened at The line.
 - **Off and offline:** when the room turns reactions off (`settings.tvOnScreen.cheers`), or while the song waits in
@@ -1986,7 +1987,9 @@ item (the line locked, people open) has none above it.
 ### My pick: more (G-21)
 
 Mine's ⋯ menu is C6's `RowMenu`, with `PartyLine`'s own items between Move down and Remove (`onmenu`, plain
-`RowMenuItem`s, so they close the menu and give focus back like the rest). Escape closes only the menu. It rises in
+`RowMenuItem`s, so they close the menu and give focus back like the rest). Escape closes only the menu. A disabled
+item is `aria-disabled`, not `disabled`, so the arrows (and Home and End) still reach it and a screen reader reads it
+(§6, #4980); a tap on it does nothing. It rises in
 (none under reduced motion), and Remove's icon is error.fg. A row that goes with its menu open (its turn went on
 stage) leaves focus on the line's heading (§11, #5139).
 
@@ -2671,7 +2674,8 @@ dialog is named "Add all to the line" (`aria-label`), not by its title, so the n
 
 `src/lib/client/you/You.svelte` at `/you` (ENC-YOU-129), replacing the stand-in.
 
-- **The page:** "You" (focused on arrival), your large chip (your name, never "You"; Host when you are), then four C13
+- **The page:** "You" (focused on arrival; Back from a sub-page focuses the row that opened it instead, §6, #4980,
+  held in the module across the remount), your large chip (your name, never "You"; Host when you are), then four C13
   groups, with no helper lines (the lean copy, R5-40). **The room:** one Room settings row with no heading, whose line
   is who holds the room ("Alex is the host · 1 locked", the count left out at 0; none with no host) and whose tag
   counts the setup checks to fix, on the host's or admin's phone only (#5195: a guest isn't who sets the room up). **About you:** Name and colour, Account (Tonight,
@@ -2829,7 +2833,8 @@ are `night.ts` (unit-tested).
   S-03, and so is any night on a phone with no session (`not_joined`); any other failure is the error line with Try
   again under the page's title row, focus on the title on arrival and after Try again (#5368), and no Save picture.
 - **Save picture** draws the card in view with `night-picture.ts` (the old page's renderer), in that card's colour,
-  then shares or downloads the PNG and toasts "Saved to your photos."; no server call, so it works offline.
+  then shares or downloads the PNG and toasts "Saved to your photos."; no server call, so it works offline. A share
+  sheet closed without sharing says nothing and leaves the button as it was (§5, #4980).
 - **Back** (AR-42): the parent entry it came from (`/you/nights`, or `/you` for tonight), else the parent in its
   place.
 - shortcut: the page waits on its load (for S-03's 404), so S-04's story card shows only while a fixture room holds
@@ -2849,6 +2854,7 @@ Three S-06 confirms over `/you` (ENC-YOU-137), opened by G-29's Leave rows, with
   copies, `me.patch` kept and hasLogin off): the row goes and Account reads Tonight. "Logged out on this phone."
 - **Delete your history:** `DELETE /api/me/history`; Your nights reads 0 and the row waits. "Your history is deleted."
   Log out's and this one's toasts show once the confirm has closed, so they sit at the dock, not at the top (#5364).
+  The row that opened the confirm gets focus back; when it's gone (Log out) or off (Delete), "You" takes it (§6, #4980).
   Either one refused with `not_joined` goes to `/join` as Leave does (#5369, nit 11).
 - **Refused:** the confirm stays open with Couldn't save · Try again on its plate (C9's); never queued offline, where
   the three rows wait with "Changes wait until you're back." (AR-23).
@@ -3196,7 +3202,8 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
   - **⋯** holds Report lyrics (RowMenu, DL-BLD-97).
   - **End song** opens the shared confirm with no history entry (AR-34); End my song sends `play.end-mine`. Its
     body, "The next singer starts.", shows only when someone is next (`party.nextUp`, #5195).
-  - **Restart** asks in place ("Start Valerie again from the top?"), sends `play.restart`, and toasts.
+  - **Restart** asks in place ("Start Valerie again from the top?"), sends `play.restart`, and toasts. Escape in
+    the ask is Keep going (§6, #4980).
   - **The lyric card** follows the server's playhead (`positionSec` at `positionAt`, read at the next line's start or
     the time's next second, and four times a second under reduced motion). It
     reads the turn's `LyricDoc` from `/api/tv/turns/{turnId}/lyrics`, the lines the TV shows, and only when the song
@@ -3216,7 +3223,8 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
       of the clock (G-24-AT-11). `probe/g24-lyric-motion.spec.ts` samples it every frame, at 390 and 320.
   - **Then:** the progress bar and times, who's cheering (`cheer.ripple`, its count bold; no words before the first
     cheer, #5195, but the row keeps its height so the icon row never moves mid-song, #5234). The report
-    is G-10's sheet as a shallow state of `/turn` (`openReportHere`), with no URL of its own.
+    is G-10's sheet as a shallow state of `/turn` (`openReportHere`), with no URL of its own; when the song ends
+    its entry goes with it, as the sound sheet's does, so the after-song's first Back isn't spent on it (#4980).
   - Nothing is optimistic: the screen moves on the `playback` delta. Beat data is never read here (AR-41).
 - **After-song** (`AfterSong.svelte`, the memo in `afterSong.ts`): while your song plays the page keeps its title,
   the count and the two newest cheerers. When the stage moves off it, the after-song shows: your chip, "Nice one,
