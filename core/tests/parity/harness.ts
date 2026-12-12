@@ -794,8 +794,8 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	'G-32': { proto: ['#pwH'], app: ['#pwH'], appDrop: ['[data-field="username"]'] },
 	// Less text (#3685 review): the plate already says "Password set", so Change password shows no "Set" value.
 	'G-31 has login': { proto: [], app: [], protoDrop: ['a[data-go="password"] .val'] },
-	// Less text (#4180): the disabled Can't add tonight says it, so the app draws no plate over the alternatives.
-	"G-10 Can't make tonight": { proto: ['#view'], app: ['.page', '[data-region="nowbar"]'], protoDrop: ['.errplate'] },
+	// The page under the sheet; both draw the can't-make plate (DL-OWN-20, #5415).
+	"G-10 Can't make tonight": { proto: ['#view'], app: ['.page', '[data-region="nowbar"]'] },
 	'C-24': C24,
 	'C-24 Locked ⋯ items / Room sheet 2': roomOver(C24)
 };
