@@ -21,6 +21,7 @@ import { sweepDuets, tellInviter } from './duet-expiry';
 import { partnerNotReady, turnRole } from './duet-op';
 import { HELD_SEC, REANCHOR_SEC } from './playhead-jump';
 import { firstLineSec } from './lead-in';
+import { playableMadeKey } from '../media/made-keys';
 
 /** The stage's per-room state (the start confirm, the failure hold, the intro, the TV's playhead anchor) and the
  *  numbers its timers check. On globalThis because server.ts and the SvelteKit bundle each load their own copy of this
@@ -76,13 +77,17 @@ const EPHEMERAL_RESET = {
 	introUntil: null,
 	heldUntilMs: null,
 	startedAt: null,
-	pausedBy: null
+	pausedBy: null,
+	bakedKey: 0
 } as const satisfies Partial<PlaybackState>;
 
-/** What a song START writes: the reset, with the singer's on-deck preset IN PLACE of its key and guide. Every
- *  start site spreads THIS, never the bare reset, or a preset applies on one path and silently not on another. */
-function songStart(entry: QueueEntry): Partial<PlaybackState> {
-	return { ...EPHEMERAL_RESET, keyShift: entry.keyShift ?? 0, guideLevel: entry.guideLevel ?? null };
+/** What a song START writes: the reset, with the singer's on-deck preset IN PLACE of its key and guide, and the
+ *  preset's made files when a worker made them (#4514). Every start site spreads THIS, never the bare reset, or a
+ *  preset applies on one path and silently not on another. */
+function songStart(entry: QueueEntry, deps: Pick<HubDeps, 'mediaById'>): Partial<PlaybackState> {
+	const keyShift = entry.keyShift ?? 0;
+	const bakedKey = playableMadeKey(deps.mediaById.get(entry.mediaId), keyShift)?.key ?? 0;
+	return { ...EPHEMERAL_RESET, keyShift, guideLevel: entry.guideLevel ?? null, bakedKey };
 }
 
 /** For a mutation no client command produced (skip/advance/play): without it, clients keep a skipped
@@ -252,7 +257,7 @@ export function reconcileOnReady(deps: HubDeps): void {
 		if (next) {
 			beginSinging(deps, next);
 			// A partial reset leaks the previous singer's settings into a song that started while idle.
-			state.setPlayback({ ...songStart(next), currentEntryId: next.id, isPlaying: true });
+			state.setPlayback({ ...songStart(next, deps), currentEntryId: next.id, isPlaying: true });
 			beginIntro(deps, next);
 			publishQueue(deps); // the entry left `queued` — tell clients now, not on the next resync
 			deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
@@ -530,7 +535,7 @@ export function introLater(deps: HubDeps, id: string): string | null {
 	const line = (state.entries as QueueEntry[]).filter(inLine).sort((a, b) => a.rotationSeq - b.rotationSeq);
 	state.applyQueueOp({ op: 'line.move', id, toIdx: line.findIndex((e) => e.id === next.id) }, { heldId: null });
 	beginSinging(deps, next);
-	state.setPlayback({ ...songStart(next), currentEntryId: next.id, isPlaying: true });
+	state.setPlayback({ ...songStart(next, deps), currentEntryId: next.id, isPlaying: true });
 	beginIntro(deps, next);
 	publishQueue(deps);
 	deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
@@ -549,7 +554,7 @@ export function introBack(deps: HubDeps, movedId: string, letThroughId: string):
 	state.applyQueueOp({ op: 'status', id: letThroughId, status: 'queued' });
 	state.applyQueueOp({ op: 'line.move', id: letThroughId, toIdx: 0 }, { heldId: null });
 	beginSinging(deps, moved);
-	state.setPlayback({ ...songStart(moved), currentEntryId: moved.id, isPlaying: true });
+	state.setPlayback({ ...songStart(moved, deps), currentEntryId: moved.id, isPlaying: true });
 	beginIntro(deps, moved);
 	publishQueue(deps);
 	deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
@@ -578,7 +583,7 @@ export function playSwapped(deps: HubDeps, id: string): void {
 	fallbackDue.delete(state);
 	if (state.playback.currentEntryId === held.id) state.applyQueueOp({ op: 'status', id: held.id, status: 'queued' });
 	beginSinging(deps, turn);
-	state.setPlayback({ ...songStart(turn), currentEntryId: turn.id, isPlaying: true, startedAt: nowMs(deps) });
+	state.setPlayback({ ...songStart(turn, deps), currentEntryId: turn.id, isPlaying: true, startedAt: nowMs(deps) });
 	endInvite(deps, turn.id);
 	publishQueue(deps);
 	deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
@@ -609,7 +614,7 @@ function advance(deps: HubDeps, outcome: TurnEnd): QueueEntry | null {
 		setTimeout(() => fallBack(deps, n), HOLD_FALLBACK_MS);
 	}
 	state.setPlayback({
-		...(next ? songStart(next) : EPHEMERAL_RESET),
+		...(next ? songStart(next, deps) : EPHEMERAL_RESET),
 		currentEntryId: next?.id ?? null,
 		isPlaying: !!next && !hold,
 		heldUntilMs: hold ? nowMs(deps) + HOLD_FALLBACK_MS : null
@@ -664,7 +669,7 @@ export function unskip(deps: HubDeps, skipped: QueueEntry, successorId: string |
 	state.applyQueueOp({ op: 'status', id: skipped.id, status: 'playing' });
 	introFor.delete(state);
 	stage.pausedIntro.delete(state);
-	const back = { ...songStart(skipped), currentEntryId: skipped.id };
+	const back = { ...songStart(skipped, deps), currentEntryId: skipped.id };
 	if (was.intro) {
 		// Its singer hadn't started it: the intro again, as `beginIntro` gives any song that becomes the one on stage.
 		state.setPlayback({ ...back, isPlaying: true });
@@ -776,7 +781,7 @@ export function handlePlayerCommand(
 				const next = nextToStart(deps);
 				if (next) {
 					beginSinging(deps, next);
-					state.setPlayback({ ...songStart(next), currentEntryId: next.id, isPlaying: true });
+					state.setPlayback({ ...songStart(next, deps), currentEntryId: next.id, isPlaying: true });
 					beginIntro(deps, next);
 					publishQueue(deps); // it just left `queued`
 					break;

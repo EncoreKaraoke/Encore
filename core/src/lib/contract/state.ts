@@ -67,6 +67,9 @@ export interface Turn {
 	/** True for the singer and for a partner whose duet is 'joined'. */
 	mine: boolean;
 	keyShift: number;
+	/** #4514: the turn's key once a worker has made it, so the TV plays it pre-shifted. A key, not a flag, so an
+	 *  optimistic key change on the phone never shows the old key's readiness. Absent at key 0 or while unmade. */
+	madeKey?: number;
 	/** The guide level this turn plays at: its own preset, else the room's default. */
 	guideLevel: number;
 	/** The turn's own guide preset; null while it follows the room's default (#3587). */
@@ -534,7 +537,9 @@ export interface TvSnapshot {
 	now:
 		| (Now & {
 				lyricsUrl: string;
-				audio: { stemsUrl: string; guideUrl?: string };
+				/** `bakedKey` (#4514): the key both files were made in, absent for the original files; the TV shifts live
+				 *  only by `keyShift - bakedKey`. */
+				audio: { stemsUrl: string; guideUrl?: string; bakedKey?: number };
 				beat?: BeatData;
 				/** The song on stage, as `TvTurn.song` (T-04, T-09, T-13); absent when it isn't in the room's list. */
 				song?: { title: string; artist: string };

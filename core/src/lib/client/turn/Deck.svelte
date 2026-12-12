@@ -34,6 +34,8 @@
 		song: SongView;
 		when: string;
 		keyShift: number;
+		/** #4514: the box made the song in this key, so the TV plays it pre-shifted. */
+		keyReady?: boolean;
 		guideLevel: number | null;
 		ready: boolean;
 		/** Who the ready tag waits for (the lead on stage), or null for the TV. */
@@ -60,6 +62,7 @@
 		song,
 		when,
 		keyShift,
+		keyReady = false,
 		guideLevel,
 		ready,
 		waitingFor,
@@ -152,6 +155,11 @@
 						<!-- The prototype's control labels: key-up for Key, the guide wave for Guide voice. -->
 						<p class="ctlab"><KeyUp aria-hidden="true" />{t.turn.sound.key}</p>
 						<KeyStepper value={keyShift} min={-4} max={4} onchange={onkey} offline={offline} />
+						{#if keyReady && keyShift !== 0}
+							<span class="keyready" data-region="turn-key-ready"
+								><Tag variant="ok" icon={Check} label={t.turn.deck.keyReady(keyShift)} /></span
+							>
+						{/if}
 					</div>
 				{/if}
 				<div class="ctl">
@@ -389,7 +397,8 @@
 		height: var(--enc-size-icon-sm);
 		color: var(--enc-color-accent-add);
 	}
-	.ready {
+	.ready,
+	.keyready {
 		justify-self: start;
 	}
 	/* §3 row 9: sticky to the bottom of the scroll (above the Now bar) inside the card, bleeding to its edges. */

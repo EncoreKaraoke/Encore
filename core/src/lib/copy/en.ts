@@ -1478,6 +1478,8 @@ export const en = keepDots({
 			noPartner: 'No partner yet.',
 			readyTag: (name: string) => `Ready. Waiting for ${name}`,
 			readyTagTv: 'Ready. Waiting for the TV',
+			// #4514: the box made the song in this key, so the TV plays it pre-shifted.
+			keyReady: (key: number) => `${key > 0 ? '+' : '−'}${Math.abs(key)} ready`,
 			prepTitle: 'Still getting your song ready',
 			prepSingOther: 'Sing another'
 		},

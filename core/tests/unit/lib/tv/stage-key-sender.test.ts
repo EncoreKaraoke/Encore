@@ -5,7 +5,7 @@ import { expect, test } from 'bun:test';
 import { SHIFT_SETTLE_MS } from '$lib/tv/pitch-shift';
 
 // After the runes are installed: stageAudio reads the page's server clock, a `.svelte.ts` module.
-const { keySender } = await import('$lib/tv/stage/stageAudio');
+const { keySender, liveShiftOf } = await import('$lib/tv/stage/stageAudio');
 
 function world() {
 	const sent: number[] = [];
@@ -62,4 +62,13 @@ test('stop() drops a key still settling', () => {
 	k.stop();
 	fire();
 	expect(sent).toEqual([0.9]);
+});
+
+test('#4514: on files made in a key, the shifter adds only what the room changed since, within its range', () => {
+	const at = (keyShift: number, bakedKey?: number) => liveShiftOf({ keyShift, audio: { stemsUrl: '', bakedKey } });
+	expect(at(2, 2)).toBe(0);
+	expect(at(3, 2)).toBe(1);
+	expect(at(0, 2)).toBe(-2);
+	expect(at(2)).toBe(2);
+	expect(at(7, -7)).toBe(7);
 });

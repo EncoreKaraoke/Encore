@@ -228,6 +228,10 @@ export interface PlaybackState {
 	/** D-05: who paused the song on stage (a singer id), for "Paused by {a}" on the TV and phones. Null once it plays
 	 *  again, restarts or changes, and for a pause no person sent. Never persisted. */
 	pausedBy?: string | null;
+	/** #4514: the key the song on stage's files were made in, picked at its start (`playableMadeKey`), so a key made
+	 *  mid-song never swaps its file; 0 plays the original files. The TV shifts live only by `keyShift - bakedKey`.
+	 *  Never persisted: after a restart the song plays its original files. */
+	bakedKey?: number;
 }
 
 // A perfect fifth either way, which covers most voices.

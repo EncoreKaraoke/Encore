@@ -1,6 +1,6 @@
 // The keys a `shift` job made ahead for queued singers (#4514): what a song may play pre-shifted, and the files
 // that come with it. Trusted only while made from the instrumental the song plays now.
-import { MAX_KEY_SHIFT, type MadeKey, type MadeKeys, type Media } from '../../contract';
+import { isPlayable, MAX_KEY_SHIFT, type MadeKey, type MadeKeys, type Media } from '../../contract';
 
 const STEMS = 'derived/stems/';
 
@@ -35,6 +35,14 @@ export function parseMadeKeys(mediaId: string, raw: unknown): MadeKeys | undefin
 /** The song's made keys, only while made from the instrumental it plays now. */
 export function liveMadeKeys(m: Pick<Media, 'instrumentalRef' | 'madeKeys'> | undefined): MadeKey[] {
 	return m?.madeKeys && m.instrumentalRef && m.madeKeys.from === m.instrumentalRef ? m.madeKeys.made : [];
+}
+
+/** The made key a song plays at `key`, if it can stand in for every file the song plays: a song with a guide mix
+ *  needs the key's mix too. Undefined: the original files, shifted live. */
+export function playableMadeKey(m: Media | undefined, key: number): MadeKey | undefined {
+	if (!m || key === 0 || !isPlayable(m)) return undefined;
+	const made = liveMadeKeys(m).find((k) => k.key === key);
+	return made && (!m.guideMixRef || made.guideMix) ? made : undefined;
 }
 
 const refsOf = (made: readonly MadeKey[]) =>

@@ -29,6 +29,7 @@ import type { EndAfterState, EndedState } from '../../contract/night';
 import { turnRole } from './duet-op';
 import { heldWithoutMaker } from '../songs/held';
 import { firstLineSec } from './lead-in';
+import { playableMadeKey } from '../media/made-keys';
 import type {
 	BeatData,
 	Check,
@@ -266,9 +267,11 @@ function turnOf(
 	song: Song | undefined,
 	guide: number,
 	overdue: (songId: string) => boolean,
-	readySec: (songId: string) => number | null
+	readySec: (songId: string) => number | null,
+	media: Media | undefined
 ): Turn {
 	const making = song?.state === 'prep';
+	const made = playableMadeKey(media, e.keyShift ?? 0);
 	const late = making && overdue(e.mediaId);
 	const sec = making && !late ? readySec(e.mediaId) : null;
 	return {
@@ -293,6 +296,7 @@ function turnOf(
 		// The singer's and a JOINED partner's (D-07): an invite you have not answered is not yours yet.
 		mine: !!viewer && turnRole(e, viewer) !== null,
 		keyShift: e.keyShift ?? 0,
+		...(made && { madeKey: made.key }),
 		guideLevel: e.guideLevel ?? guide,
 		guidePreset: e.guideLevel ?? null,
 		ready: e.ready ?? false,
@@ -390,8 +394,18 @@ export function buildRoomSnapshot(sync: Sync, playback: PlaybackState, facts: Ro
 	const now = nowOf(sync, playback, songs, facts, settings.guideLevelDefault);
 	const overdue = (id: string) => facts.songOverdue?.(id) ?? false;
 	const readySec = (id: string) => facts.songReadySec?.(id) ?? null;
+	const mediaOf = new Map((sync.media ?? []).map((m) => [m.id, m]));
 	const turnFor = (e: QueueEntry, place: number) =>
-		turnOf(e, place, facts.viewer, songs.get(e.mediaId), settings.guideLevelDefault, overdue, readySec);
+		turnOf(
+			e,
+			place,
+			facts.viewer,
+			songs.get(e.mediaId),
+			settings.guideLevelDefault,
+			overdue,
+			readySec,
+			mediaOf.get(e.mediaId)
+		);
 	const turns = [
 		...placed(
 			queued.filter(inLine).map((e, i) => turnFor(e, i + 1)),

@@ -5,7 +5,7 @@ import { WorkerHub } from '$lib/server/jobs/worker-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { assignParams, requiredCapability } from '$lib/server/jobs/dispatch';
-import { keysWanted } from '$lib/server/jobs/shift';
+import { keysAsked, keysWanted } from '$lib/server/jobs/shift';
 import { applyMadeKeys, liveMadeKeys, parseMadeKeys } from '$lib/server/media/made-keys';
 import { staleStemsOnDisk } from '$lib/server/media/retention';
 import { stemOutputTag } from '$lib/server/media/paths';
@@ -157,6 +157,25 @@ test('keys made from stems since replaced are dropped, and their files retired',
 	h.hub.settle();
 	await queueSidecarTask('m1', async () => {});
 	expect(h.deleted.flat().sort()).toEqual([made(tag, 2).guideMix, made(tag, 2).instrumental].sort());
+});
+
+test('a key no waiting turn wants by the time it is made is not kept, and its files are deleted', async () => {
+	const queue: Entry[] = [
+		{ id: 'e1', status: 'queued', mediaId: 'm1', keyShift: 2 },
+		{ id: 'e2', status: 'queued', mediaId: 'm1', keyShift: -1 }
+	];
+	const h = harness(queue);
+	h.hub.makeKeys();
+	h.hub.dispatch();
+	const id = assigns(h.sent)[0]!.jobId;
+	const tag = stemOutputTag(id);
+	// The first singer moves to +3 while +2 and −1 are made; the second's −1 is still wanted.
+	queue[0]!.keyShift = 3;
+	complete(h, id, { from: INST, made: [made(tag, 2), made(tag, -1)] });
+	expect(liveMadeKeys(h.mediaById.get('m1')).map((k) => k.key)).toEqual([-1]);
+	await queueSidecarTask('m1', async () => {});
+	expect(h.deleted.flat().sort()).toEqual([made(tag, 2).guideMix, made(tag, 2).instrumental].sort());
+	expect(keysAsked('m1', queue)).toEqual([-1, 3]);
 });
 
 test('a stored or reported key is read, never trusted: another song’s file or a key its name does not say is dropped', () => {

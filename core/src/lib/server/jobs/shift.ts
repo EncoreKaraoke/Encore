@@ -10,10 +10,15 @@ type Turns = readonly { mediaId: string; status: string; keyShift?: number }[];
 export function keysWanted(media: Media | undefined, entries: Turns): number[] {
 	if (!media?.instrumentalRef || media.stemStatus !== 'ready') return [];
 	const made = new Set(liveMadeKeys(media).map((k) => k.key));
+	return keysAsked(media.id, entries).filter((k) => !made.has(k));
+}
+
+/** The keys, off 0, the song's waiting turns are set to: what a finished `shift` job may keep (#4514). */
+export function keysAsked(mediaId: string, entries: Turns): number[] {
 	const keys = entries
-		.filter((e) => e.mediaId === media.id && isWaiting(e))
+		.filter((e) => e.mediaId === mediaId && isWaiting(e))
 		.map((e) => clampKeyShift(e.keyShift ?? 0))
-		.filter((k) => k !== 0 && !made.has(k));
+		.filter((k) => k !== 0);
 	return [...new Set(keys)].sort((a, b) => a - b);
 }
 

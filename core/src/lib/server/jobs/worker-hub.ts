@@ -64,7 +64,7 @@ import {
 	type TerminalFailureDeps
 } from './process';
 import { cleanJobWork } from '../media/migrate-layout';
-import { keysWanted, songsWithKeys } from './shift';
+import { keysAsked, keysWanted, songsWithKeys } from './shift';
 import {
 	ackDeadline,
 	progressDeadline,
@@ -1637,9 +1637,17 @@ export class WorkerHub {
 		const done = parseMadeKeys(job.mediaId, msg.artifacts?.keys);
 		// Only this job's own files: a frame cannot point the song at files another job wrote.
 		const own = (ref: string) => isShiftTagOf(tag, stemTagOf(job.mediaId, ref.split('/').pop()!) ?? '');
-		const made = done && { from: done.from, made: done.made.filter((k) => own(k.instrumental)) };
+		// Only keys a waiting turn still wants: one changed, sung or gone while the job ran is not kept. No song ever named
+		// its files, so no TV can be streaming them: they go now, not when the song leaves its turn.
+		const wanted = new Set(keysAsked(job.mediaId, this.#d.queueEntries()));
+		const unwanted = (done?.made ?? []).filter((k) => own(k.instrumental) && !wanted.has(k.key));
+		const files = unwanted.flatMap((k) =>
+			k.guideMix && own(k.guideMix) ? [k.instrumental, k.guideMix] : [k.instrumental]
+		);
+		if (files.length) void queueSidecarTask(job.mediaId, async () => this.#d.deleteRefs?.(files));
+		const made = done && { from: done.from, made: done.made.filter((k) => own(k.instrumental) && wanted.has(k.key)) };
 		for (const k of made?.made ?? []) if (k.guideMix && !own(k.guideMix)) delete k.guideMix;
-		const { applied, displaced } = m ? applyMadeKeys(m, made) : { applied: false, displaced: [] };
+		const { applied, displaced } = m && made?.made.length ? applyMadeKeys(m, made) : { applied: false, displaced: [] };
 		if (!applied) return this.#retireOwnOutput(msg, job.mediaId);
 		this.#d.persistMedia?.(job.mediaId);
 		this.#retire(job.mediaId, displaced);
