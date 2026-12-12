@@ -15,7 +15,7 @@ export const POST: RequestHandler = async ({ cookies }) => {
 	const caller = callerOf(app, cookies);
 	if (!caller) return apiFail(401, 'not_joined');
 	// Each chime is a write on the shared bucket, so a phone can't ring the TV without end (#5036).
-	if (!takeWrite({ id: caller.singerId, personId: caller.personId ?? null }, app.now()))
+	if (!takeWrite(app, { id: caller.singerId, personId: caller.personId ?? null }))
 		return apiFail(429, 'rate_limited', true, retry);
 	const sent = app.screens?.chime() ?? 'no-tv';
 	if (sent === 'no-tv') return apiFail(409, 'stale');

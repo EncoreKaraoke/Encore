@@ -6,6 +6,7 @@ import { isHttpError, isRedirect, type Cookies } from '@sveltejs/kit';
 import { reportError } from '../../error-report';
 import { getApp, type EncoreApp } from '../app';
 import { AddressBucket, BUCKET_REFILL_MS } from '../people/accounts';
+import { perApp } from '../per-app';
 import { takeHostWrite } from '../rooms/host-service';
 import { apiFail } from './api';
 
@@ -17,8 +18,8 @@ export interface CallerEvent {
 	locals: App.Locals;
 }
 
-/** 03's usual write cap: 10, one back every 6 s, per writer. One per process, shared by every phone and route. */
-const writes = new AddressBucket();
+/** 03's usual write cap: 10, one back every 6 s, per writer. One per app, shared by every phone and route. */
+const writesOf = perApp('with-caller.writes', () => new AddressBucket());
 
 /** Who a write is charged to: the singer, and their kept person when the phone is kept. */
 export interface Writer {
@@ -28,8 +29,11 @@ export interface Writer {
 
 /** A take on the shared write bucket. Every write charges the singer's own bucket, so Keep me / Delete me can't
  *  hand a phone a fresh one; a kept phone's also charges the person's, which every phone of theirs shares. */
-export const takeWrite = (w: Writer, now: number) =>
-	writes.take(`singer:${w.id}`, now) && (w.personId === null || writes.take(`person:${w.personId}`, now));
+export function takeWrite(app: Pick<EncoreApp, 'now'>, w: Writer): boolean {
+	const writes = writesOf(app);
+	const now = app.now();
+	return writes.take(`singer:${w.id}`, now) && (w.personId === null || writes.take(`person:${w.personId}`, now));
+}
 
 export interface CallerOptions<C> {
 	/** Names the family in the 500's log line. */
@@ -59,7 +63,7 @@ export async function withCaller<C>(
 		const refused = opts.gate?.(app, caller, event);
 		if (refused) return refused;
 		const writer = opts.cap && opts.writer!(caller);
-		if (opts.cap === 'write' && !takeWrite(writer!, app.now()))
+		if (opts.cap === 'write' && !takeWrite(app, writer!))
 			return apiFail(429, 'rate_limited', true, { ...headers, 'Retry-After': String(BUCKET_REFILL_MS / 1000) });
 		if (opts.cap === 'host' && !takeHostWrite(app, writer!.id))
 			return apiFail(429, 'rate_limited', true, { ...headers, 'Retry-After': '60' });

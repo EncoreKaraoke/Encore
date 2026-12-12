@@ -4,6 +4,7 @@
 // `emitNowPlaying`) and by one timer per invite at its expiry.
 
 import type { DuetQueueOp, QueueEntry } from '../../contract';
+import { perApp } from '../per-app';
 import { heldOnDeck } from '../rotation';
 import { QUEUE_CHANGED, orderingOf, type HubDeps } from './hub';
 
@@ -30,8 +31,8 @@ export function expireDuets(
 
 /** Per room state: the invites a timer is already armed for, and the invites seen waiting while NOT On deck.
  *  shortcut: in memory, so after a reboot an invite On deck keeps its 2 minutes; persist it if that ever matters. */
-const armed = new WeakMap<object, Map<string, string>>();
-const offDeck = new WeakMap<object, Set<string>>();
+const armed = perApp('duet-expiry.armed', () => new Map<string, string>());
+const offDeck = perApp('duet-expiry.offDeck', () => new Set<string>());
 
 const defaultTimer = (ms: number, run: () => void) => void setTimeout(run, ms).unref?.();
 
@@ -41,13 +42,12 @@ export function sweepDuets(deps: HubDeps): void {
 	const now = deps.now?.() ?? Date.now();
 	const entries = state.entries;
 	if (!entries.some((e) => e.duet?.state === 'invited')) {
-		armed.delete(state);
-		offDeck.delete(state);
+		armed.drop(state);
+		offDeck.drop(state);
 		return;
 	}
 	const held = heldOnDeck(entries, deps.mediaById, orderingOf(deps), deps.listAway?.() ?? [])?.id ?? null;
-	let waited = offDeck.get(state);
-	if (!waited) offDeck.set(state, (waited = new Set()));
+	const waited = offDeck(state);
 	const due = expireDuets(entries, now, held, waited);
 	for (const op of due) {
 		const entry = entries.find((e) => e.id === op.id)!;
@@ -80,8 +80,7 @@ export function tellInviter(deps: HubDeps, entry: QueueEntry, now: number): void
 }
 
 function arm(deps: HubDeps, now: number): void {
-	let mine = armed.get(deps.state);
-	if (!mine) armed.set(deps.state, (mine = new Map()));
+	const mine = armed(deps.state);
 	const live = new Set<string>();
 	for (const e of deps.state.entries) {
 		const at = e.duet?.state === 'invited' ? e.duet.expiresAt : undefined;
