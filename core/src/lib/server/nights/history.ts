@@ -26,6 +26,15 @@ export function nightDate(startedAt: number, tz: string | null): string {
 		.replace(',', '');
 }
 
+/** The same day as `yyyy-mm-dd` (en-CA's numeric order), for a file name. */
+export const nightDay = (startedAt: number, tz: string | null): string =>
+	new Intl.DateTimeFormat('en-CA', {
+		year: 'numeric',
+		month: '2-digit',
+		day: '2-digit',
+		timeZone: zoneOrServer(tz)
+	}).format(startedAt);
+
 /** The stored `nights.place`, else the copy. shortcut: rooms have no name (no 03 §3 item adds `rooms.name`), so the
  *  "room's current name" step of D-35's fallback has nothing to read. */
 const placeOf = (n: Night) => n.place || en.you.nights.placeUnknown;
@@ -115,6 +124,7 @@ export function nightRecap(app: EncoreApp, owner: HistoryOwner, id: string, tz: 
 	return {
 		id,
 		date: summary.date,
+		day: nightDay(g.night.startedAt, tz),
 		place: summary.place,
 		songs: g.turns.map((t) => songFor(app, t.mediaId)),
 		cheers: summary.cheers,

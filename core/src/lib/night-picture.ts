@@ -118,15 +118,24 @@ export function drawNightPicture(slide: PictureSlide, look: { heading: string; f
 	return canvas;
 }
 
+/** G-34 §7 (DL-BLD-193): `encore-night-<yyyy-mm-dd>.png`, the night's day, else today's on this phone (tonight). */
+export function pictureName(day: string | undefined, now = new Date()): string {
+	const pad = (n: number) => String(n).padStart(2, '0');
+	const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+	return `encore-night-${day ?? today}.png`;
+}
+
 /** False when the share sheet was closed: a choice, not a failure, and nothing was saved. */
 export async function saveNightPicture(
 	slide: PictureSlide,
-	look: { heading: string; fill: string; ink: string }
+	look: { heading: string; fill: string; ink: string },
+	day?: string
 ): Promise<boolean> {
 	const canvas = drawNightPicture(slide, look);
 	const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/png'));
 	if (!blob) throw new Error('no picture');
-	const file = new File([blob], 'my-night.png', { type: 'image/png' });
+	const name = pictureName(day);
+	const file = new File([blob], name, { type: 'image/png' });
 	if (window.isSecureContext && navigator.canShare?.({ files: [file] })) {
 		return navigator.share({ files: [file] }).then(
 			() => true,
@@ -139,7 +148,7 @@ export async function saveNightPicture(
 	const url = URL.createObjectURL(blob);
 	const a = document.createElement('a');
 	a.href = url;
-	a.download = 'my-night.png';
+	a.download = name;
 	a.click();
 	setTimeout(() => URL.revokeObjectURL(url), 1_000);
 	return true;

@@ -1,6 +1,11 @@
 // The saved picture's setlist: a long title gives way to its detail, and a long night never runs into the footer.
 import { test, expect } from 'bun:test';
-import { capRows, fitText, PICTURE_ROWS, wrapText } from '$lib/night-picture';
+import { capRows, fitText, PICTURE_ROWS, pictureName, wrapText } from '$lib/night-picture';
+
+test('G-34 §7 (#4980): the picture is encore-night-{day}.png, the night’s day, else today’s here', () => {
+	expect(pictureName('2026-11-14')).toBe('encore-night-2026-11-14.png');
+	expect(pictureName(undefined, new Date(2026, 0, 5, 23, 30))).toBe('encore-night-2026-01-05.png');
+});
 
 const measure = (t: string) => t.length * 20; // 20 px a character, as a stand-in for canvas measureText
 

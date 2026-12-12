@@ -9,6 +9,7 @@ import { party } from '$lib/party/store.svelte';
 import { toast } from '$lib/components/enc/toast/toast';
 import { ops } from '$lib/client/shell/session';
 import { openDuetSheet } from '$lib/client/shell/history.svelte';
+import { reorderLine } from '$lib/client/drawer/line';
 import { duetChangeOf, watchedDuets } from './duet';
 
 const nameOf = (id: string) => party.people.get(id)?.firstName ?? t.state.someone;
@@ -55,7 +56,19 @@ export function declinedToast(n: RoomNotice, mine: ReadonlyMap<string, string>):
 		label: t.duet.askElse,
 		onaction: () => {
 			if (!waiting()) return;
-			ops()?.run({ op: 'line.remove', turnId });
+			// Out of your songs at once (DL-BLD-193): a pick made before the server answers is a new one, never this turn
+			// read as "Already in your songs". Someone else removing it first (`stale`) is what was asked.
+			ops()?.run(
+				{ op: 'line.remove', turnId },
+				{
+					apply: reorderLine(
+						party,
+						party.lineOrder.filter((id) => id !== turnId),
+						[turnId]
+					),
+					refusalCopy: (code) => (code === 'stale' ? null : undefined)
+				}
+			);
 			openDuetSheet(songId, true);
 		}
 	});

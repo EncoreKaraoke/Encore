@@ -65,6 +65,8 @@ export function swapIn(song: { id: string; title: string; state: SongState }): v
 				return () => (current = at);
 			},
 			message: at.fromTurn ? t.toast.swapped(song.title) : t.toast.mineSwapped(song.title),
+			// G-25 §8 (DL-BLD-193): the server's `cant_make` says what the ready check says, not the generic line.
+			refusalCopy: (code) => (code === 'cant_make' ? t.toast.swapNotReady(song.title) : undefined),
 			// G-25: once it lands, back to the turn's own entry, which re-resolves (the #4980 ruling on AT-03: Back then
 			// reaches the page before the turn, with no second `/turn`). Past the song sheet too when the pick came from
 			// it. A refusal keeps you on Discover, still picking.

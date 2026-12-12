@@ -2001,8 +2001,8 @@ stage) leaves focus on the line's heading (§11, #5139).
   The drawer's entry gives way to Discover, which is in swap mode: a client state, not a route. Discover shows the
   plate with Cancel. While it lasts, `AddSong`'s Add and the song sheet's Swap it in ("Takes the place of …") send
   `line.swap` and open the drawer at The line; the sheet keeps Save to playlist and drops Sing together and Add
-  anyway (G-10 §5, #4960). The ack's token is the toast's Undo. A refusal keeps swap mode, and
-  leaving Discover or opening the drawer ends it with no op.
+  anyway (G-10 §5, #4960). The ack's token is the toast's Undo. A refusal keeps swap mode (a `cant_make`
+  one toasts the ready check's "isn't ready" line, DL-BLD-193), and leaving Discover or opening the drawer ends it with no op.
 - **Wait a turn** (#4656) is on your next song in the line only: `line.let-others-first`, and the toast says your new
   place. With nobody else behind you (`someoneBehind`, `line.ts`) it says so and sends nothing.
 - **Save to playlist** opens G-15's sheet for that song (`openSaveSheet`, a shallow `/save/{mediaId}` entry over the
@@ -2291,7 +2291,7 @@ C9's `ResponsiveSheet`, the pick row `WhoRow.svelte`, the rules in `duet.ts` (un
   `duet.decline` go. The server ends an invite on its decline, so a `duet.accept` after it can't bring it back.
 - **The asker's phone:** an accepted invite or a claimed open call toasts from your own turn's change; a decline, an
   expiry or the invitee leaving come as `notice.duetDeclined`, toasted with Ask someone else (it takes the solo pick
-  out and opens Who with again). Mine's row says "Waiting for {name} to answer" while the invite is open.
+  out at once, put back on a refusal, and opens Who with again; a `stale` refusal says nothing, #4980). Mine's row says "Waiting for {name} to answer" while the invite is open.
 - **Offline**, Send and Post are disabled with "Changes wait until you're back." (not queued, AR-23). Sing with and
   Not this time dim instead (C8's `offline`, lean P3, #3706): a tap says "Reconnecting… try again in a moment".
 - **Dev fixtures:** Theo's room (`?at=theo`) has Islands in the Stream, for `/duet/islands`. `?state=invite` adds
@@ -2834,7 +2834,8 @@ are `night.ts` (unit-tested).
   S-03, and so is any night on a phone with no session (`not_joined`); any other failure is the error line with Try
   again under the page's title row, focus on the title on arrival and after Try again (#5368), and no Save picture.
 - **Save picture** draws the card in view with `night-picture.ts` (the old page's renderer), in that card's colour,
-  then shares or downloads the PNG and toasts "Saved to your photos."; no server call, so it works offline. A share
+  then shares or downloads the PNG, named `encore-night-<yyyy-mm-dd>.png` for the night's date (`NightRecap.day`,
+  in the phone's zone; today for tonight), and toasts "Saved to your photos."; no server call, so it works offline. A share
   sheet closed without sharing says nothing and leaves the button as it was (§5, #4980).
 - **Back** (AR-42): the parent entry it came from (`/you/nights`, or `/you` for tonight), else the parent in its
   place.
@@ -3175,7 +3176,8 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
 - **The count** (`countdown.ts`): the room's `autoStartSec` (5 unless set, 0 for none), kept per turn so Back and
   Forward find it. Under Start it reads "Starts by itself in **5**", the number counting down; screen readers hear
   "Starts by itself in 5 seconds" once, when it starts (R5-32). It holds while offline, hidden or asking, comes back
-  at 3 after a reconnect (AR-25), and at 0 sends Start once. It never shows more than the server has left: `now`
+  at 3 after a reconnect (AR-25), and at 0 sends Start once. A new `introUntil` (the intro re-armed) resets it to the
+  server's count, even upward (#4980). It never shows more than the server has left: `now`
   carries the intro's `introUntil`, and the server starts the song then whatever the phone saw (§1.3, #5139).
 - **The lead-in** (DL-OWN-22): a song whose first sung line is 3 s in or more already plays from the intro's start
   (`now.firstLineSec`, see [T-03](#t-03-singer-intro-enc-tvs-603)). You're up has no Start and no count; its line reads
@@ -3231,8 +3233,10 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
       of the clock (G-24-AT-11). `probe/g24-lyric-motion.spec.ts` samples it every frame, at 390 and 320.
   - **Then:** the progress bar and times, who's cheering (`cheer.ripple`, its count bold; no words before the first
     cheer, #5195, but the row keeps its height so the icon row never moves mid-song, #5234). The report
-    is G-10's sheet as a shallow state of `/turn` (`openReportHere`), with no URL of its own; when the song ends
-    its entry goes with it, as the sound sheet's does, so the after-song's first Back isn't spent on it (#4980).
+    is G-10's sheet as a shallow state of `/turn` (`openReportHere`), with no URL of its own, drawn by
+    `ReportOver` (on `/turn` and in the overlay) so it outlives the singing screen. When the song ends while it's
+    open, it stays over the after-song with what you typed, and closing it leaves the after-song; on any other
+    screen change its entry goes, as the sound sheet's does (DL-BLD-194, #4980).
   - Nothing is optimistic: the screen moves on the `playback` delta. Beat data is never read here (AR-41).
 - **After-song** (`AfterSong.svelte`, the memo in `afterSong.ts`): while your song plays the page keeps its title,
   the count and the two newest cheerers. When the stage moves off it, the after-song shows: your chip, "Nice one,

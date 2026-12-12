@@ -13,7 +13,7 @@ import { Playlists } from '$lib/server/playlists/repository';
 import { SearchLog } from '$lib/server/songs/search-log';
 import { LyricsReports } from '$lib/server/songs/lyrics-reports';
 import { signColourOf } from '$lib/contract';
-import { nightDate } from '$lib/server/nights/history';
+import { nightDate, nightDay } from '$lib/server/nights/history';
 import { buildRoomSnapshot, type Sync } from '$lib/server/realtime/room-snapshot';
 import { diffSnapshots } from '$lib/server/realtime/room-diff';
 import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
@@ -225,6 +225,9 @@ test('GET /api/me/nights: ApiOk<MeNights>, ended nights only, newest first, with
 test('the date is "Sat 14 Nov" in the phone’s zone; a night with a stored place shows it', async () => {
 	expect(nightDate(Date.parse('2026-11-14T20:00:00Z'), 'Europe/London')).toBe('Sat 14 Nov');
 	expect(nightDate(Date.parse('2026-11-14T20:00:00Z'), 'Pacific/Kiritimati')).toBe('Sun 15 Nov');
+	// G-34's picture name (#4980, DL-BLD-193): the same day, numeric.
+	expect(nightDay(Date.parse('2026-11-14T20:00:00Z'), 'Europe/London')).toBe('2026-11-14');
+	expect(nightDay(Date.parse('2026-11-14T20:00:00Z'), 'Pacific/Kiritimati')).toBe('2026-11-15');
 	const app = installApp();
 	const theo = guest(app, 'Theo');
 	sing(app, theo.id, 'm1');

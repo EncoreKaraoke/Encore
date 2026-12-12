@@ -36,6 +36,8 @@ export interface MeNights {
 export interface NightRecap {
 	id: string;
 	date: string;
+	/** The night's day as `yyyy-mm-dd` in the phone's zone: G-34's picture is `encore-night-{day}.png` (DL-BLD-193). */
+	day?: string;
 	place: string;
 	/** The caller's own, in the order they were sung. */
 	songs: Song[];

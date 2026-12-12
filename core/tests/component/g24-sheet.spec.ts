@@ -328,6 +328,36 @@ test("Forward onto the sheet's entry after your song left the stage: the page, l
 	await expect(page.locator(SHEET)).toHaveCount(0);
 });
 
+test('#4980 (DL-BLD-194): the report stays open over the after-song; closing it, one Back leaves the after-song', async ({
+	page
+}) => {
+	await page.setViewportSize(P390);
+	await prepare(page);
+	const restage = await open(page, '/?at=theo&state=singing');
+	const url = page.url();
+	await mine(page).click();
+	await page
+		.locator(SHEET)
+		.getByRole('button', { name: /^More for / })
+		.click();
+	await page.getByRole('menuitem', { name: en.song.report.open }).click();
+	const report = page.getByRole('dialog', { name: en.song.report.title });
+	await expect(report).toBeVisible();
+	await report.getByRole('textbox').fill('the second verse is early');
+	// Sam's song leaves the stage under the sheet: the after-song shows, and the half-typed note is still there.
+	restage('theo');
+	await expect(page.locator('[data-turn-screen="after"]')).toBeVisible();
+	await expect(report).toBeVisible();
+	await expect(report.getByRole('textbox')).toHaveValue('the second verse is early');
+	// Closing it takes its entry back; then one Back leaves the after-song for the page.
+	await report.getByRole('button', { name: en.state.close, exact: true }).click();
+	await expect(report).toHaveCount(0);
+	await expect(page.locator('[data-turn-screen="after"]')).toBeVisible();
+	await page.goBack();
+	await expect(page.locator('[data-turn-screen="after"]')).toHaveCount(0);
+	expect(page.url()).toBe(url);
+});
+
 test('reduced motion: the sheet opens and closes as a cut', async ({ browser }) => {
 	const context = await browser.newContext({ viewport: P390, reducedMotion: 'reduce', serviceWorkers: 'block' });
 	try {

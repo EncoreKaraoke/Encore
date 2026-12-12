@@ -18,6 +18,7 @@
 	import { endedMine } from './handoff';
 	import SingingHost from './SingingHost.svelte';
 	import AfterHost from './AfterHost.svelte';
+	import ReportOver from './ReportOver.svelte';
 
 	const open = $derived(!!page.state.singing);
 	let after = $state<AfterMemo | null>(null);
@@ -64,10 +65,11 @@
 			else dropSinging();
 		});
 	});
-	// G-26 and the report: Singing's sheets. The song gone under one, its entry empties to the overlay's own, so Back
-	// leaves the after-song rather than reopening a sheet over it (#4980).
+	// G-26 is Singing's: the song gone under it, its entry empties to the overlay's own, so Back leaves the after-song
+	// rather than reopening it (#4980). The report stays over the after-song, and goes only with it (DL-BLD-194).
 	$effect(() => {
-		if (open && !singing && (page.state.sheet === 'sound' || page.state.sheet === 'report')) dropSheet();
+		const sheet = page.state.sheet;
+		if (open && !singing && (sheet === 'sound' || (sheet === 'report' && !after))) dropSheet();
 	});
 
 	/** C9's fall, from where the sheet stands (a swipe's let-go, Singing's `held`) down past the bar. */
@@ -112,6 +114,7 @@
 		{:else if after}
 			<AfterHost after={after} />
 		{/if}
+		<ReportOver />
 	</div>
 {/if}
 

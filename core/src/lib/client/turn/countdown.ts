@@ -10,6 +10,8 @@ export class TurnCountdown {
 	/** Asked for its Start at 0, once. */
 	fired = false;
 	#wasHeldOffline = false;
+	/** The server's `introUntil` last caught up to. */
+	#until: string | undefined;
 
 	constructor(seconds: number) {
 		this.left = Math.max(0, seconds);
@@ -30,8 +32,12 @@ export class TurnCountdown {
 	/** #5139 (G-24 §1.3): the server starts the song at its `introUntil` whatever this phone saw, so a count that was
 	 *  held (hidden, Back) never shows more than the server has left. Caught up straight to 0, `step` never returns
 	 *  `due`, so this phone sends no Start: the server's `armIntro` starts the song at `introUntil` itself. */
-	catchUp(serverLeftSec: number): void {
-		if (serverLeftSec < this.left) this.left = Math.max(0, serverLeftSec);
+	catchUp(serverLeftSec: number, until?: string): void {
+		// §7.2 (DL-BLD-194): a later `introUntil` (the server counting again after the partner state) is followed up as
+		// well, so the phone never sends Start before the server's own recount ends.
+		const rearmed = until !== undefined && this.#until !== undefined && until !== this.#until;
+		if (until !== undefined) this.#until = until;
+		if (rearmed || serverLeftSec < this.left) this.left = Math.max(0, serverLeftSec);
 	}
 
 	/** One second has passed. True the one time it reaches 0 (the caller sends Start). */
