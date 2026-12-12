@@ -102,6 +102,10 @@ export const openReportHere = (song: string): void => pushState('', { sheet: 're
  *  Back nor Forward can reopen it. Over the Singing overlay the entry stays the overlay's. */
 export const dropSheet = (): void => replaceState('', keepSinging());
 
+/** #5515: the Singing overlay's entry with nothing of yours left to show on it (Forward onto it after the song):
+ *  emptied, so the page under it is live again and Forward never reopens it. */
+export const dropSinging = (): void => replaceState('', {});
+
 /** G-10: a song's sheet at its shallow `/song/[mediaId]`, from a card (push), or in the place of the sheet already
  *  open (`replace`: an alternative inside the song sheet, the Surprise me card), so Back returns to the page beneath.
  *  A cold sheet's `cold` mark carries over, so closing still lands on home. */
