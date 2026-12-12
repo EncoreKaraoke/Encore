@@ -189,6 +189,30 @@ def _domain_modules() -> Iterator[tuple[str, ast.Module]]:
             yield str(path.relative_to(PKG / "domain")), tree
 
 
+#: What `domain/` may not import to start work of its own: its caller owns threads and processes (#5466).
+WORKERS_IN_DOMAIN = frozenset(
+    {
+        "threading",
+        "multiprocessing",
+        "concurrent.futures.ThreadPoolExecutor",
+        "concurrent.futures.ProcessPoolExecutor",
+    }
+)
+
+
+def test_domain_neither_prints_nor_keeps_globals_nor_starts_threads() -> None:
+    """#5466: a warning goes through `host/log.py`, and the threads are the caller's executor."""
+    violations: list[str] = []
+    for rel, tree in _domain_modules():
+        violations += [f"{rel} imports {name}" for name in sorted(_imported_names(tree) & WORKERS_IN_DOMAIN)]
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "print":
+                violations.append(f"{rel}:{node.lineno} prints")
+            elif isinstance(node, ast.Global):
+                violations.append(f"{rel}:{node.lineno} rebinds a global")
+    assert not violations, "domain/ is pure functions over data:\n  " + "\n  ".join(violations)
+
+
 def test_randomness_in_domain_is_seeded_from_the_data() -> None:
     """XA-15's randomness clause, which used to be written as "no random" and enforced nowhere.
 
