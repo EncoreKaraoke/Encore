@@ -101,7 +101,8 @@ export function forgetProxyOrigin(app: EncoreApp): boolean {
  * host included, is null. The Host header is the caller's word, which is why this is only ever offered, never saved.
  */
 export function hereOrigin(url: URL | undefined): string | null {
-	if (!url || (url.protocol !== 'http:' && url.protocol !== 'https:')) return null;
+	// Plain http only: an https address at a LAN IP or .local can't carry a certificate a phone trusts.
+	if (url?.protocol !== 'http:') return null;
 	const host = url.hostname.toLowerCase();
 	const ip = /^\d{1,3}(\.\d{1,3}){3}$/.test(host);
 	const lanIp = ip && isPrivateSource(host) && !host.startsWith('127.') && !host.startsWith('169.254.');

@@ -97,7 +97,7 @@ test('A-14-AT-02: picking the http address shows the plain-http check; Undo puts
 // #5280: a box with no address offers the one this browser used. The world opens core by a container name, which is
 // never offered, so the first read names a LAN address as a phone's browser would have; Use is the real PUT.
 for (const viewport of [PHONE, { width: 320, height: 640 }])
-	test(`A-14-AT-07: with no address, Use {this browser's address} saves it and Phones joining reads Ready (${viewport.width})`, async ({
+	test(`#5280: with no address, Use {this browser's address} saves it and Phones joining reads Ready (${viewport.width})`, async ({
 		world,
 		browser
 	}) => {

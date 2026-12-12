@@ -198,7 +198,7 @@ test('#2575: the rules save is all or nothing; a failing profile or global save 
 	expect(settings.getGlobal()).toMatchObject({ maxProcessesPerSinger: 0, maxPhones: 12 });
 });
 
-test('#5280: a private IPv4 or .local address this browser used is offered as `here`; loopback, public, single-label are not', () => {
+test('#5280: a private IPv4 or .local address this browser used is offered as `here`; loopback, public, single-label and https are not', () => {
 	const at = (u: string) => hereOrigin(new URL(u));
 	expect(at('http://192.168.1.20:3000/admin')).toBe('http://192.168.1.20:3000');
 	expect(at('http://10.0.0.5:8080/admin')).toBe('http://10.0.0.5:8080');
@@ -210,7 +210,9 @@ test('#5280: a private IPv4 or .local address this browser used is offered as `h
 		'http://8.8.8.8:3000/',
 		'https://karaoke.example/',
 		'http://encore:3000/',
-		'http://[::1]:3000/'
+		'http://[::1]:3000/',
+		'https://192.168.1.20:3000/',
+		'https://encore.local/'
 	])
 		expect(at(u)).toBeNull();
 	expect(hereOrigin(undefined)).toBeNull();
