@@ -14,7 +14,8 @@ const rx = (page: Page, name: RegExp) => page.locator(RX).getByRole('button', { 
 
 /** Zed's song ready and queued, a browsing phone for Fay, both on Discover; the TV is opened by the test. */
 async function room(world: World, fan = 'Fay') {
-	const worker = await startFakeWorker(world);
+	// 30 s, not the 8 s seed: the singer's ripple is read on their Singing sheet, which goes when the song ends.
+	const worker = await startFakeWorker(world, { seconds: 30 });
 	const zed = await world.openPhone('Zed');
 	await readySong(world, zed, 'caroline');
 	await queueReady(zed, 'caroline');
@@ -46,6 +47,14 @@ async function openCard(page: Page) {
 	await expect(page.locator(CARD)).toBeVisible();
 }
 
+const SINGING = '[data-turn-screen="singing"]';
+/** The singer's bar opens their Singing sheet at /turn, not the drawer (#5495). */
+async function openSinging(page: Page) {
+	await page.locator('[data-region="nowbar"] .open').click();
+	await expect(page).toHaveURL(/\/turn$/);
+	await expect(page.locator(SINGING)).toBeVisible();
+}
+
 test.describe('previewed', () => {
 	test('G-27-AT-06, AT-07, AT-03, AT-05: one react per tap, "Sent: Clap"; the 6th tap in 3 s rests on Nice!; the singer gets the ripple', async ({
 		world
@@ -58,10 +67,15 @@ test.describe('previewed', () => {
 		await expect(clap).toBeVisible({ timeout: 10_000 });
 		const entries = await fay.evaluate(() => history.length);
 
+		// AT-05's singer, on the Singing sheet their bar opens (#5495).
+		await openSinging(zed);
 		await clap.click();
 		await expect.poll(() => reacts.length).toBe(1);
 		expect(reacts[0]).toMatchObject({ kind: 'clap' });
 		await expect(fay.locator(`${RX} [role="status"]`)).toHaveText('Sent: Clap');
+		// AT-05: the singer sees who cheered, never the buttons. The row's "·" is DotLine's CSS, not text.
+		await expect(zed.locator(`${SINGING} [data-region="turn-cheers"]`)).toContainText(/1 person cheered.*Fay just now/);
+		await expect(zed.locator(RX)).toHaveCount(0);
 
 		// Four more make five in 3 s: the fifth rests the button; a sixth sends nothing. Resting is aria-disabled, not
 		// disabled, so the focus the taps put on it stays there.
@@ -76,12 +90,6 @@ test.describe('previewed', () => {
 		await expect(fay.locator(RX).getByRole('button', { name: /^Clap for Zed/ })).toBeEnabled({ timeout: 3_000 });
 		expect(await fay.evaluate(() => history.length)).toBe(entries);
 
-		// AT-05: the singer sees who cheered, never the buttons.
-		await openCard(zed);
-		await expect(zed.locator(CARD)).toContainText(/1 person cheered\s· Fay just now/);
-		await expect(zed.locator(RX)).toHaveCount(0);
-		// The seed song has no artist: the byline is the names alone, never "You ·".
-		await expect(zed.locator(`${CARD} .tx p`)).toHaveText('You');
 		await worker.stop();
 	});
 
@@ -195,8 +203,8 @@ test.describe('previewed', () => {
 		await rec.screenshot({ path: `${dir}/closed-320.png` });
 		await rx(rec, /More reactions/).click();
 		await rec.screenshot({ path: `${dir}/open-320.png` });
-		await openCard(zed);
-		await expect(zed.locator(CARD)).toContainText('cheered');
+		await openSinging(zed);
+		await expect(zed.locator(`${SINGING} [data-region="turn-cheers"]`)).toContainText('cheered');
 		await zed.screenshot({ path: `${dir}/ripple-390.png` });
 		await ctx.close();
 		await video.saveAs(`${dir}/cheer.webm`);

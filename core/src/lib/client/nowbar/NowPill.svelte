@@ -112,6 +112,7 @@
 		class:offline={p.tone === 'offline'}
 		class:beat={beating}
 		class:pulls={!!pull}
+		class:mine={me.kind === 'singing'}
 		style:--enc-motion-beat-default={beatMs ? `${beatMs}ms` : undefined}
 		onpointerdown={pull?.down}
 		onpointermove={pull?.move}

@@ -57,10 +57,11 @@ export const SEL = {
 	// phone remote
 	/* The old dock (NowPlayingStrip), its Queue sheet and `/queue` are gone (the old dock's removal, after #2821), and
 	   their keys with them. What is playing is the Now bar's (G-18) on a switched page, and `/turn`'s on the singer's. */
-	/** "What is playing": the Now bar's "Singer · Song" line with a song on (its avatar is `.off` without one), or on
-	 *  the singer's own phone `/turn`'s song: G-24's You're up and Singing (never the after-song screen's). */
+	/** "What is playing": the Now bar's "Singer · Song" line with a song on (its avatar is `.off` without one), the
+	 *  singer's own mini-bar's line 2 (#5495: line 1 is "You're singing."), or on the singer's own phone `/turn`'s
+	 *  song: G-24's You're up and Singing (never the after-song screen's). */
 	npStripTitle:
-		'[data-region="nowbar"] .pill:has(.av:not(.off)) .l1, :is([data-turn-screen="up"], [data-turn-screen="partner"], [data-turn-screen="singing"]) [data-region="turn-song"]',
+		'[data-region="nowbar"] .pill:not(.mine):has(.av:not(.off)) .l1, [data-region="nowbar"] .pill.mine:has(.av:not(.off)) .l2, :is([data-turn-screen="up"], [data-turn-screen="partner"], [data-turn-screen="singing"]) [data-region="turn-song"]',
 	/** The singer's name: the Now bar's line, only with a song on. */
 	npStripWho: '[data-region="nowbar"] .pill:has(.av:not(.off)) .l1',
 	/** The drag handle, by the `data-grip` attribute a line row publishes its turn id into — the same attribute
