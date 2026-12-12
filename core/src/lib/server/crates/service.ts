@@ -6,6 +6,7 @@ import { MAX_ADD_MANY } from '../../contract/crates';
 import { songOf } from '../realtime/room-snapshot';
 import { secretMediaFor } from '../realtime/surprise';
 import { heldWithoutMaker } from '../songs/held';
+import { perApp } from '../per-app';
 import type { CrateItemRow, CrateRow } from './repository';
 // featured.ts reads this module's lists too; both sides only call each other's functions, never at load.
 import { setFeaturedSlot, unfeatureIf } from './featured';
@@ -21,11 +22,12 @@ const ITEMS_UNDO_USE = 'crate.items.undo';
 /** With no host every guest may make crates, so creation alone is capped: per singer, and per room. Edits are not. */
 const CREATES_PER_MINUTE = 60;
 export const ROOM_CRATE_CEILING = 200;
-const recentCreates = new Map<string, number[]>();
+const createsOf = perApp('crates.recentCreates', () => new Map<string, number[]>());
 
 /** Why this singer may not make a crate now, or null when they may. Counts the create when it is allowed. */
 export function createRefusal(app: EncoreApp, singerId: string): 'rate_limited' | 'ceiling' | null {
 	const now = app.now();
+	const recentCreates = createsOf(app);
 	const recent = (recentCreates.get(singerId) ?? []).filter((t) => now - t < 60_000);
 	if (recent.length) recentCreates.set(singerId, recent);
 	else recentCreates.delete(singerId);

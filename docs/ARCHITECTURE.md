@@ -843,7 +843,7 @@ Rules are plain data and pure functions; the edges do the I/O and decide nothing
 | Optimistic UI that claims too much | a "Saved" toast or an Undo before the ack | claim on ack; an optimistic order rolls back to the next snapshot |
 | Boolean mode flag | `refusalOf(code, true)` | `undoRefusalOf(code)`, or an enum |
 | Rules in a handler or component | the "who counts tonight" filter in `ws/room.ts` | a pure function of presence and singers, called by the socket |
-| Server module state | `const awayMemo = new WeakMap()` in `room-gate.ts` | a field on the app's presence tracker |
+| Server module state | a module-level `new WeakMap()` or `new Map()` of per-room or per-app state | a field on the app, or a `perApp(key, init)` slot (`server/per-app.ts`) |
 | God module | `ws/room.ts` (1,041 lines); `_time_text_global` (~1,000 lines) | see the size rule below |
 | Copy-paste | 22 hand-rolled per-app `WeakMap`s | one `perApp(key, init)` |
 | "Pure" that isn't | `endedView(app)` reads `app.now()` and the DB | `endedView(now, pending, endedBy)` |
