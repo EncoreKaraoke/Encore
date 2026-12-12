@@ -44,6 +44,8 @@ test('flow 01, typed address: G-02 with no code; a wrong code says so; the TV’
 	await sam.goto('/join');
 	await expectScreen(sam, 'G-02');
 	await expect(sam.getByRole('heading', { name: j.code.title })).toBeVisible();
+	// The boxes take focus once the page hydrates; keys typed before that are lost (#5562).
+	await expect(sam.getByRole('textbox')).toBeFocused();
 	await sam.keyboard.type(world.code === 'ZZZZ99' ? 'ZZZZ98' : 'ZZZZ99');
 	await sam.getByRole('button', { name: j.code.cta }).click();
 	const plate = sam.getByRole('alert');
@@ -147,6 +149,7 @@ test('flow 01, can’t reach the party: offline, G-02 says Reconnecting and Find
 	const sam = await newPhone(world, browser);
 	await sam.goto('/join');
 	await expectScreen(sam, 'G-02');
+	await expect(sam.getByRole('textbox')).toBeFocused();
 	await sam.keyboard.type(world.code);
 	await sam.context().setOffline(true);
 	await expect(sam.locator('[data-region="conn-banner"]')).toContainText('Reconnecting…', { timeout: 6_000 });
