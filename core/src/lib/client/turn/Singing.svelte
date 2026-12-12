@@ -355,30 +355,25 @@
 	main[data-dragging] {
 		transition: none;
 	}
-	/* #5495: opened from the Now bar it rises over the page you were on, and closing takes it back down into the bar,
-	   as a sheet does (C9, `ui`). A view transition (`useSheetMove`): the page under it stays the real one. Reduce
-	   motion is a cut. */
+	/* #5495, #5515: opened from the Now bar it rises over the page you were on (an overlay, SingingOverlay, which also
+	   takes it back down into the bar), as a sheet does (C9, `ui`). On `/turn`, closing to home falls in a view
+	   transition (`useSheetMove`), the page it goes to already there. Reduce motion is a cut (the tokens' 0 ms). */
+	main.rise {
+		animation: singing-rise var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
+	}
 	main {
 		view-transition-name: singing-sheet;
 	}
 	:global(html[data-sheet-move]::view-transition-group(root)),
-	:global(html[data-sheet-move]::view-transition-old(root)),
-	:global(html[data-sheet-move]::view-transition-new(root)) {
-		animation: none;
-	}
-	/* The sheet's own page has nothing to show around it: rising, the page you left stays; falling, the page you go
-	   to is already there. */
-	:global(html[data-sheet-move='rise']::view-transition-new(root)),
-	:global(html[data-sheet-move='fall']::view-transition-old(root)) {
-		opacity: 0;
-	}
+	:global(html[data-sheet-move]::view-transition-new(root)),
 	:global(html[data-sheet-move]::view-transition-group(singing-sheet)) {
 		animation: none;
 	}
-	:global(html[data-sheet-move='rise']::view-transition-new(singing-sheet)) {
-		animation: singing-rise var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
+	:global(html[data-sheet-move]::view-transition-old(root)) {
+		animation: none;
+		opacity: 0;
 	}
-	:global(html[data-sheet-move='fall']::view-transition-old(singing-sheet)) {
+	:global(html[data-sheet-move]::view-transition-old(singing-sheet)) {
 		animation: singing-fall var(--enc-motion-duration-ui) var(--enc-motion-easing-out) forwards;
 	}
 	@keyframes -global-singing-rise {
@@ -389,12 +384,6 @@
 	@keyframes -global-singing-fall {
 		to {
 			transform: translateY(100%);
-		}
-	}
-	/* No view transitions in this browser: the rise alone, over the sheet's own ground. */
-	@supports not (view-transition-name: none) {
-		main.rise {
-			animation: singing-rise var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
 		}
 	}
 	.bd {
