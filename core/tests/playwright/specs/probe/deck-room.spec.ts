@@ -61,6 +61,9 @@ test.describe('previewed', () => {
 		await expect(full).toBeFocused();
 		await sam.keyboard.press('Space');
 		await expect(full).toHaveAttribute('aria-checked', 'true');
+		// The guide's ⋯ (#5489) sits beside the group, so it is the next Tab stop before I'm ready.
+		await sam.keyboard.press('Tab');
+		await expect(deck.getByRole('button', { name: en.turn.guideMore })).toBeFocused();
 		await sam.keyboard.press('Tab');
 		await expect(deck.getByRole('button', { name: "I'm ready" })).toBeFocused();
 		await sam.keyboard.press('Enter');
