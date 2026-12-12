@@ -255,9 +255,12 @@ test('T-03 test 11: the music is the countdown; T-04 at 6 s of song time, one Au
 	test.setTimeout(60_000);
 	const wav = tone({ seconds: 30, hz: [440], rate: 22050, amp: 0.4 });
 	const video = process.env.T03_VIDEO;
+	// One clock for both loads (the page's and the door's after its hello): each stamps the song's start and the
+	// intro's end, so a second stamp ~0.3 s on moves the hand-over but not the song already seeked to the first.
 	const tv = await openTvRoom(browser, world.baseURL, {
 		at: 'theo',
 		state: 'T-03/lead-in',
+		overrides: { clock: String(Date.now()) },
 		wav,
 		init: markHandOver,
 		motion: 'no-preference',
