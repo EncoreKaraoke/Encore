@@ -7,7 +7,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { cubicOut } from 'svelte/easing';
 	import { party } from '$lib/party/store.svelte';
 	import { motion } from '$lib/design/motion';
@@ -71,8 +71,16 @@
 
 	/** C9's fall, from where the sheet stands (a swipe's let-go, Singing's `held`) down past the bar. */
 	function fall(node: HTMLElement) {
+		// Going: nothing in it takes a tap or focus any more.
+		node.inert = true;
 		const main = node.querySelector('main');
 		const from = main ? new DOMMatrix(getComputedStyle(main).transform).m42 : 0;
+		// Closed while it still rises (a quick Back): it stops where it is, so the rise doesn't fight the fall.
+		if (main) {
+			for (const a of main.getAnimations()) a.cancel();
+			main.style.transition = 'none';
+			main.style.transform = `translateY(${from}px)`;
+		}
 		const rest = Math.max(0, node.offsetHeight - from);
 		return {
 			duration: motion.ms('ui'),
@@ -80,15 +88,24 @@
 			css: (_t: number, u: number) => `transform: translateY(${u * rest}px)`
 		};
 	}
-	// S-06 §6: closed, focus goes back to the bar's handle, unless the close moved it somewhere already.
-	function refocus(): void {
-		if (!document.activeElement || document.activeElement === document.body) focusOpener();
-	}
+	// S-06 §6: closed, focus goes back to the bar's handle, unless the close moved it somewhere already. At once, as the
+	// sheet starts to fall (it is inert while it goes), and with no fall at all under reduced motion.
+	const up = $derived(open && (singing || !!after));
+	let wasUp = false;
+	$effect(() => {
+		const now = up;
+		if (wasUp && !now)
+			void tick().then(() => {
+				const at = document.activeElement;
+				if (!at || at === document.body || at.closest('[data-region="singing-overlay"]')) focusOpener();
+			});
+		wasUp = now;
+	});
 </script>
 
-{#if open && (singing || after)}
+{#if up}
 	<!-- The after-song is a page of its own: on the screen's ground, not over the page's. -->
-	<div class="overlay" class:ground={!singing} data-region="singing-overlay" out:fall onoutroend={refocus}>
+	<div class="overlay" class:ground={!singing} data-region="singing-overlay" out:fall>
 		{#if singing}
 			<SingingHost rise onclose={closeSinging} />
 		{:else if after}
