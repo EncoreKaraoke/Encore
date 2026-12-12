@@ -87,6 +87,44 @@ test('G-24-AT-09: the count shows 5, goes down, and sends one play.resume at 0',
 	expect(await resumes()).toBe(1);
 });
 
+test('G-24-AT-17 (DL-OWN-22): over a lead-in, no Start; "Sing in 7" counts down, no play.resume, Singing at 6 s', async ({
+	room
+}) => {
+	const page = await samOnTurn(room);
+	const resumes = await hookResumes(page);
+	const snapshot = firstSnapshot(page);
+	await page.reload();
+	await snapshot;
+	const screen = page.locator(UP);
+	// The page's own marks: when the count first shows 6 (2.0 s of song) and when Singing shows (6.0 s).
+	await page.evaluate(() => {
+		const w = window as unknown as { __marks: Record<string, number> };
+		w.__marks = {};
+		new MutationObserver(() => {
+			const n = document.querySelector('[data-region="turn-leadin"] b')?.textContent;
+			if (n === '6') w.__marks.six ??= performance.now();
+			if (document.querySelector('[data-turn-screen="singing"]')) w.__marks.singing ??= performance.now();
+		}).observe(document.body, { subtree: true, childList: true, characterData: true });
+	});
+	await whileShowing(room, page, 'youre-up-leadin', async () => {
+		const lead = screen.locator('[data-region="turn-leadin"]');
+		await expect(lead).toHaveText('Sing in 7');
+		await expect(screen.getByRole('button', { name: 'Start' })).toHaveCount(0);
+		await expect(screen.getByText(/Starts by itself/)).toHaveCount(0);
+		await expect(lead.locator('b')).toHaveText('6', { timeout: 2_500 });
+		await expect(page.locator('[data-turn-screen="singing"]')).toBeVisible({ timeout: 7_000 });
+		const m = await page.evaluate(() => (window as unknown as { __marks: Record<string, number> }).__marks);
+		// 4 s of song apart; the page reads the song clock every 100 ms, so each mark may be up to 100 ms late.
+		expect(Math.abs(m.singing! - m.six! - 4_000)).toBeLessThanOrEqual(200);
+		expect(await resumes()).toBe(0);
+	});
+	// With no lead-in (the first line under 3 s), the default You're up.
+	await whileShowing(room, page, 'youre-up', async () => {
+		await expect(screen.locator('.reason')).toContainText('Starts by itself in');
+		await expect(screen.getByRole('button', { name: 'Start' })).toBeVisible();
+	});
+});
+
 test('G-24 §7.2, AR-25: back online the count shows 3 at once for a whole second, and Start goes 3 s on', async ({
 	room
 }) => {

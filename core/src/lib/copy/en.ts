@@ -1396,6 +1396,9 @@ export const en = keepDots({
 			countdown: (n: number) => ['Starts by itself in ', String(n), ''] as const,
 			/** The live region's words, said once (R5-32): the number on screen counts down without them. */
 			countdownSr: (n: number) => `Starts by itself in ${n} ${n === 1 ? 'second' : 'seconds'}`,
+			// DL-OWN-22: the song already plays its lead-in; the count is to the first sung line.
+			leadIn: (n: number) => ['Sing in ', String(n), ''] as const,
+			leadInSr: (n: number) => `Sing in ${n} ${n === 1 ? 'second' : 'seconds'}`,
 			waitingConn: 'Waiting for the connection…',
 			partnerTitle: (mate: string) => `${mate} isn't ready.`,
 			moveLater: 'Move us later'

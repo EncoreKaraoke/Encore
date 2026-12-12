@@ -1,6 +1,19 @@
 // G-24 §1.2 and §7.2: which `/turn` screen shows, row by row, and You're up's countdown.
 import { expect, test } from 'bun:test';
-import { guideName, otherSinger, resolveTurnScreen, type TurnInput } from '$lib/client/turn/turnState';
+import { guideName, leadInLeft, otherSinger, resolveTurnScreen, type TurnInput } from '$lib/client/turn/turnState';
+
+test('G-24-AT-17 (DL-OWN-22): the lead-in counts to the first sung line on the song clock, until 2 s before it', () => {
+	const at = Date.parse('2026-12-11T21:00:00.000Z');
+	const now = { state: 'playing' as const, firstLineSec: 8, positionSec: 1, positionAt: new Date(at).toISOString() };
+	expect(leadInLeft(now, at)).toBe(7);
+	expect(leadInLeft(now, at + 300)).toBe(7);
+	expect(leadInLeft(now, at + 4_900)).toBe(3);
+	// At 6 s in, the screen is Singing, with the TV's T-04.
+	expect(leadInLeft(now, at + 5_000)).toBeNull();
+	expect(leadInLeft({ ...now, firstLineSec: 2, positionSec: 0 }, at)).toBeNull();
+	expect(leadInLeft({ ...now, state: 'paused' }, at)).toBeNull();
+	expect(leadInLeft({ ...now, firstLineSec: null }, at)).toBeNull();
+});
 
 test("#4971 (G-24 §3.1, G-25 §4): a duet's mate is the other singer on either phone, none solo", () => {
 	const sam = { id: 's-sam' };

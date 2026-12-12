@@ -50,7 +50,8 @@ const UNDOABLE: ReadonlySet<string> = new Set<UndoableOp>([
 	'line.let-others-first'
 ]);
 import { createPlayback } from '../realtime/playback-cmd';
-import { inIntro, isResumed, reconcileOnReady, resumeWait } from '../realtime/player';
+import { inIntro, isResumed, leadInEndsAt, reconcileOnReady, resumeWait } from '../realtime/player';
+import { warmLeadIn } from '../realtime/lead-in';
 import { DeltaRing, SnapshotPacer } from '../realtime/ring';
 import { deltasFor, diffSnapshots, phoneCheers } from '../realtime/room-diff';
 import { buildRoomSnapshot, type Sync } from '../realtime/room-snapshot';
@@ -215,6 +216,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			tvStatus: tv.status(),
 			screens: app.screens?.screens() ?? [],
 			canKey: tv.canKey(),
+			leadIn: leadInEndsAt({ state }) !== null,
 			now: app.now(),
 			positionAt: state.positionAt,
 			headRev: state.headRev,
@@ -532,7 +534,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 				...(fixture?.boxReady === false && { boxReady: false }),
 				...(hold && { hold }),
 				// T-03: the intro's countdown ends when the hub's does (D-37); a fixture room brings its own end.
-				introEndsAt: fixture ? (fixture.introEndsAt ?? null) : state.playback.introUntil,
+				// DL-OWN-22: on the lead-in path the song already plays, and T-03 stays up until 2 s before its first line.
+				introEndsAt: fixture ? (fixture.introEndsAt ?? null) : (state.playback.introUntil ?? leadInEndsAt({ state })),
 				// #5355: a song left playing by End now keeps the stage up until it ends.
 				...(!fixture && state.playback.isPlaying && { playing: true })
 			},
@@ -700,11 +703,18 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		// D-37: "You're up" when the turn's intro begins (its phone shows Start), or else when the TV starts the song
 		// (`startedId`), once per turn; to every phone of its singer and of a joined partner
 		// (`partnerId` is set only by an accept), never anyone else or the TV.
-		const started = (state.playback.introUntil ? state.playback.currentEntryId : state.playback.startedId) ?? null;
+		// DL-OWN-22: a song on the lead-in path is in its intro for its singers too: their phone counts to its first line.
+		const intro = state.playback.introUntil || leadInEndsAt({ state }) !== null;
+		const started = (intro ? state.playback.currentEntryId : state.playback.startedId) ?? null;
 		// A song a skip's Undo put back was told when it first started; the TV's confirm of it is not a new start.
 		if (started && isResumed(state)) youUpSent = started;
 		const upTurn = started && started !== youUpSent ? state.entries.find((x) => x.id === started) : undefined;
 		const quick = cheered && tvView !== null && !upTurn && removing.size === 0;
+		// DL-OWN-22: the next turn's lead-in is read ahead, so its intro knows which path to take.
+		if (!quick) {
+			const next = nextPlayable(state.entries, app.mediaById).next;
+			if (next) void warmLeadIn(app.mediaStore, app.mediaById.get(next.mediaId));
+		}
 		const sync = quick ? null : syncNow();
 		const facts = quick ? null : roomFacts();
 		const nextTv = quick ? { ...tvView!, cheers: cheersNow() } : viewOf(undefined, sync!, facts!);

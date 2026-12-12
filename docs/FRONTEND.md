@@ -3167,6 +3167,10 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
   "Starts by itself in 5 seconds" once, when it starts (R5-32). It holds while offline, hidden or asking, comes back
   at 3 after a reconnect (AR-25), and at 0 sends Start once. It never shows more than the server has left: `now`
   carries the intro's `introUntil`, and the server starts the song then whatever the phone saw (§1.3, #5139).
+- **The lead-in** (DL-OWN-22): a song whose first sung line is 3 s in or more already plays from the intro's start
+  (`now.firstLineSec`, see [T-03](#t-03-singer-intro-enc-tvs-603)). You're up has no Start and no count; its line reads
+  "Sing in **7**", whole seconds to the first line on the song clock (`leadInLeft`, `turnState.ts`), and the screen
+  turns to Singing 2 s before the line, with the TV. Nothing is sent (G-24-AT-17).
 - **Partner not ready:** a duet whose other phone is away or gone. A warn plate, "Priya isn't ready." alone (the song
   card drops " · with Priya" there, R5-34), and Sing it solo (`duet.leave`) or Move us later (`line.let-others-first`, then home with the toast). Nothing starts by itself, and there's no bloom. When the plate comes or goes,
   focus moves to the heading (#5136).
@@ -4237,9 +4241,20 @@ phone shows You're up (SERVER.md "The intro"). Its words are `screens/intro.ts`,
   offset moves. One `tvClock` deadline steps it at each whole second: no frames, no animation, and a socket stall
   doesn't hold it. A pause in the intro ends it, so the TV shows T-04 paused (SERVER.md "The intro", #4641; kept
   against the spec's held count, #5006 ruling 1).
+- **The music is the countdown (DL-OWN-22, TV-78):** when the song's first sung line is 3 s in or more (`now`'s
+  `firstLineSec`, the lyric doc's first timed line plus the song's offset), the count is on (`autoStartSec` > 0) and
+  nothing holds the intro (a partner not ready, the night ending), the server starts the song at the intro's start
+  and the scene stays `intro` until 2 s before that line (`introEndsAt`, `leadInEndsAt` in `player.ts`). T-03 then
+  shows no count pill and plays the song itself on the page's one player (`pageAudio`), and T-04 takes over at
+  `introEndsAt` on the same clock and the same AudioContext, with no new playback and no power-down gap (TvApp's
+  `instant`). A Start sent then is stale. The lead-in is the server's memory only: a restart in it plays on as a song.
+  The first line's time is read once per song, as the turn nears the stage (`warmLeadIn`, `lead-in.ts`).
 - **Fit (TVS-14):** `fitCol` drops the Then row, then the dots; the kicker, sign, song and count stay.
 - **Fixtures:** `T-03` puts the first turn in line on stage in its 5 s intro, `T-03/duet` a duet (Bartholomew &
-  Anne-Marie at a crowd moment, else Priya & Mina), `T-03/room` a room song, `T-03/last` Sam's as the night's last.
+  Anne-Marie at a crowd moment, else Priya & Mina), `T-03/room` a room song, `T-03/last` Sam's as the night's last,
+  `T-03/lead-in` a song whose first line is 8 s in, playing (T-04 at 6 s). The phone's is `youre-up-leadin`.
+- **Handoff silence** (`specs/tv-perf/handoff.perf.ts`, 04 §9): T-02 → T-03 → T-04 over a lead-in, from T-03's first
+  frame to the first frame the stage's analyser is above −50 dBFS; target median at most 1.5 s, report-only.
 - shortcut: the background spill waits for the glow atlas (ENC-TVF-012), and `glow-flicker`'s spill flicker with it
   (with the extra on, only the singer's dot ring flickers as the screen arrives, ENC-TVX-102); the lyric prefetch
   waits for T-04 (#2111).

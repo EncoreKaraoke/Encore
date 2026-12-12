@@ -451,10 +451,17 @@ const GAP_MS = 500;
 
 /** T-04: the fixture turn's `LyricDoc` (D-47), the prototype's lines over the whole song, one every 4.5 s, each
  *  word an even share of its line; a duet's lines take party.js's parts in order (R4C-02). */
-export function fixtureLyricDoc(now: { songId: string; durationSec: number; partner: unknown }): LyricDoc {
+export function fixtureLyricDoc(now: {
+	songId: string;
+	durationSec: number;
+	partner: unknown;
+	firstLineSec?: number | null;
+}): LyricDoc {
 	const parts = ['a', 'b', 'both'] as const;
 	const lines: LyricDoc['lines'] = [];
-	for (let i = 0, at = 0; at + LINE_MS <= now.durationSec * 1000; i++, at += LINE_MS + GAP_MS) {
+	// A lead-in fixture's words start at its first sung line (DL-OWN-22).
+	const from = (now.firstLineSec ?? 0) * 1000;
+	for (let i = 0, at = from; at + LINE_MS <= now.durationSec * 1000; i++, at += LINE_MS + GAP_MS) {
 		const text = LYRICS[i % LYRICS.length]!;
 		const words = text.split(' ');
 		const step = LINE_MS / words.length;
@@ -743,6 +750,16 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 		if (s.now) s.now.guideLevel = 1;
 	}
 	if (name === 'youre-up-duet') myTurnOnStage(s, nowMs, 'priya');
+	// G-24-AT-17 (DL-OWN-22): the song already plays its 8 s lead-in, 1 s in.
+	if (name === 'youre-up-leadin') {
+		myTurnOnStage(s, nowMs, null, true);
+		if (s.now)
+			Object.assign(s.now, {
+				startedAt: new Date(nowMs - 1000).toISOString(),
+				positionSec: 1,
+				firstLineSec: LEAD_IN_FIXTURE_SEC
+			});
+	}
 	if (name === 'singing') myTurnOnStage(s, nowMs, null, true);
 	if (name === 'failed' || name === 'failed-has-next' || name === 'failed-yielded' || name === 'failed-retried')
 		mySongFailed(s, name, nowMs);
@@ -1220,20 +1237,23 @@ function introOnStage(room: FixtureRoom, name: string, nowMs: number, at: Moment
 	if (!pick) return;
 	const partner = name === 'T-03/duet' && crowd ? { singerId: 'anne' } : pick.partner;
 	const song = s.songs.find((x) => x.id === pick.songId);
+	// `/lead-in` (DL-OWN-22, 04 TV-78): the song's first line is 8 s in, so it plays from the intro's start.
+	const leadIn = name === 'T-03/lead-in';
 	s.room.started = true;
 	s.now = {
 		turnId: pick.id,
 		singer: pick.singer,
 		partner,
 		songId: pick.songId,
-		state: 'intro',
-		startedAt: null,
+		state: leadIn ? 'playing' : 'intro',
+		startedAt: leadIn ? new Date(nowMs).toISOString() : null,
 		positionSec: 0,
 		positionAt: new Date(nowMs).toISOString(),
 		durationSec: song?.durationSec ?? 0,
 		keyShift: pick.keyShift,
 		guideLevel: pick.guideLevel,
 		lyricsUrl: null,
+		firstLineSec: leadIn ? LEAD_IN_FIXTURE_SEC : null,
 		canKey: true,
 		...(name === 'T-03/room' && { forRoom: true as const })
 	};
@@ -1242,8 +1262,11 @@ function introOnStage(room: FixtureRoom, name: string, nowMs: number, at: Moment
 		s.room.lastCall = true;
 		s.turns = [];
 	}
-	room.tv.introEndsAt = nowMs + TV_TIMINGS.songIntroMs;
+	room.tv.introEndsAt = nowMs + (leadIn ? (LEAD_IN_FIXTURE_SEC - 2) * 1000 : TV_TIMINGS.songIntroMs);
 }
+
+/** The lead-in fixtures' first sung line, seconds (T-03 test 11, G-24-AT-17). */
+const LEAD_IN_FIXTURE_SEC = 8;
 
 /** Rooms that already had a `T-01/joined` in this load: each one after the first is one more person in. */
 const joinedOnce = new WeakSet<FixtureSnapshot>();

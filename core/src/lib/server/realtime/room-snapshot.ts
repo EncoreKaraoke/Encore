@@ -28,6 +28,7 @@ import {
 import type { EndAfterState, EndedState } from '../../contract/night';
 import { turnRole } from './duet-op';
 import { heldWithoutMaker } from '../songs/held';
+import { firstLineSec } from './lead-in';
 import type {
 	BeatData,
 	Check,
@@ -79,6 +80,8 @@ export interface RoomFacts {
 	cap?: number;
 	/** D-37: can the room's TV change the key (its `tv:caps`)? Absent is yes. */
 	canKey?: boolean;
+	/** DL-OWN-22: the song on stage is on its lead-in (`leadInEndsAt`); absent is no. */
+	leadIn?: boolean;
 	/** The room's opt-in host (D-02); absent or null is no host. */
 	host?: HostState | null;
 	/** The pending hand-over (D-40): `invite` goes on the host's own `host`, `mine` on the invitee's `me` (`to`). */
@@ -315,6 +318,7 @@ function nowOf(
 	if (!entry) return null;
 	const beat = facts.beat?.(entry.mediaId, playback.positionSec);
 	const pausedBy = !playback.introUntil && !playback.isPlaying ? playback.pausedBy : null;
+	const media = sync.media?.find((m) => m.id === entry.mediaId);
 	return {
 		...(beat && { beat }),
 		turnId: entry.id,
@@ -338,7 +342,10 @@ function nowOf(
 		// read as Off on the phone while the TV played the default guide (#3672).
 		guideLevel: effectiveGuideLevel(playback, guide),
 		// D-37: the same alignment document the TV fetches (D-21, `stageMediaOf`), on the same origin; null = no lyrics.
-		lyricsUrl: lyricsUrlOf(sync.media?.find((m) => m.id === entry.mediaId)),
+		lyricsUrl: lyricsUrlOf(media),
+		// DL-OWN-22: G-24 counts to it on the lead-in path (03 D-37 Intro timing), and only there: after a Restart the TV
+		// is on T-04, so the phone sings too. Sent only then, the count's `now` stays one while the lyrics warm.
+		...(facts.leadIn && { firstLineSec: firstLineSec(media) }),
 		// The room's TV says whether it can re-pitch (`tv:caps`); until it says, it can (today's TVs try, and fall back).
 		canKey: facts.canKey ?? true,
 		// D-05: only while it is paused (T-06's band, G-24's tag).

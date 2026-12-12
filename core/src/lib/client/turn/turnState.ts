@@ -57,6 +57,18 @@ export function cantTurnOf(i: Pick<TurnInput, 'now' | 'turns' | 'lineOrder'>): s
 	return front && t?.mine && (t.status === 'failed' || t.status === 'held') ? front : null;
 }
 
+/** G-24's lead-in row (DL-OWN-22): whole seconds to the song's first sung line, `ceil(firstLineSec − position)` on the
+ *  song clock (`serverNow`, epoch ms on core's clock), while the song plays and is more than 2 s from it (the TV's T-04
+ *  hand-over, as the server's `LEAD_IN_HANDOVER_SEC`); else null. */
+export function leadInLeft(
+	now: Pick<Now, 'state' | 'firstLineSec' | 'positionSec' | 'positionAt'> | null,
+	serverNow: number
+): number | null {
+	if (now?.state !== 'playing' || now.firstLineSec == null) return null;
+	const left = now.firstLineSec - (now.positionSec + (serverNow - Date.parse(now.positionAt)) / 1000);
+	return left > 2 ? Math.ceil(left) : null;
+}
+
 export function resolveTurnScreen(i: TurnInput): TurnScreen {
 	if (onStageIsMine(i) && i.now) {
 		if (i.now.state === 'failed' || i.turns.get(i.now.turnId)?.status === 'picking') return 'failed';

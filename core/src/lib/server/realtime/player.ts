@@ -20,6 +20,7 @@ import type { ErrorCode } from '../../contract/errors';
 import { sweepDuets, tellInviter } from './duet-expiry';
 import { partnerNotReady, turnRole } from './duet-op';
 import { HELD_SEC, REANCHOR_SEC } from './playhead-jump';
+import { firstLineSec } from './lead-in';
 
 /** The stage's per-room state (the start confirm, the failure hold, the intro, the TV's playhead anchor) and the
  *  numbers its timers check. On globalThis because server.ts and the SvelteKit bundle each load their own copy of this
@@ -30,6 +31,8 @@ interface Stage {
 	heldForNotice: WeakMap<object, { id: string; hold: number; failedId: string }>;
 	fallbackDue: WeakSet<object>;
 	introFor: WeakMap<object, { id: string; n: number }>;
+	/** The song on the lead-in path (DL-OWN-22) and when T-03 hands it to T-04; `headRev`: the playhead it started on. */
+	leadIn: WeakMap<object, { id: string; until: number; headRev: number }>;
 	/** The turn a pause took out of its intro (#4641). */
 	pausedIntro: WeakMap<object, string>;
 	anchors: WeakMap<object, { entryId: string; sec: number; at: number }>;
@@ -46,6 +49,7 @@ const stage = ((globalThis as Record<symbol, unknown>)[STAGE_KEY] ??= {
 	heldForNotice: new WeakMap(),
 	fallbackDue: new WeakSet(),
 	introFor: new WeakMap(),
+	leadIn: new WeakMap(),
 	pausedIntro: new WeakMap(),
 	anchors: new WeakMap(),
 	endWatch: new WeakMap(),
@@ -362,9 +366,49 @@ function beginIntro(deps: HubDeps, entry: QueueEntry): void {
 		state.setPlayback({ startedAt: nowMs(deps) });
 		return endInvite(deps, entry.id);
 	}
+	const lead = leadInSec(deps, entry);
+	if (lead !== null) return startLeadIn(deps, entry, lead);
 	const ms = introMs(deps);
 	state.setPlayback({ isPlaying: false, introUntil: nowMs(deps) + ms });
 	armIntro(deps, entry.id, ms);
+}
+
+/** DL-OWN-22 (04 TV-78, 03 D-37 Intro timing): the lead-in path is taken when the song's first sung line starts 3 s or
+ *  more in, the intro would end by itself (`autoStartSec > 0`), and nothing holds it (a partner not ready, a night
+ *  ending, no TV: #4683's hold). Else null: the count path. */
+export const LEAD_IN_MIN_SEC = 3;
+/** T-04 takes over this long before the first sung line, so that line shows as "next" before it lights. */
+export const LEAD_IN_HANDOVER_SEC = 2;
+function leadInSec(deps: HubDeps, entry: QueueEntry): number | null {
+	if ((deps.getSettings?.().room.autoStartSec ?? 0) <= 0) return null;
+	if (deps.stageHeld?.() || deps.tvConnected?.() === false || partnerNotReady(deps, entry.id)) return null;
+	const sec = firstLineSec(deps.mediaById.get(entry.mediaId));
+	return sec !== null && sec >= LEAD_IN_MIN_SEC ? sec : null;
+}
+
+/** The lead-in path: the song plays from now, as a Start would, and T-03 stays up over its lead-in until 2 s before the
+ *  first sung line, when a broadcast hands the stage to T-04 on the same clock (no new `playback`). */
+function startLeadIn(deps: HubDeps, entry: QueueEntry, sec: number): void {
+	const { state } = deps;
+	const at = nowMs(deps);
+	state.setPlayback({ isPlaying: true, introUntil: null, startedAt: at, positionSec: 0 });
+	endInvite(deps, entry.id);
+	const until = at + (sec - LEAD_IN_HANDOVER_SEC) * 1000;
+	stage.leadIn.set(state, { id: entry.id, until, headRev: state.headRev });
+	setTimeout(() => {
+		if (leadInEndsAt(deps) !== until) return;
+		stage.leadIn.delete(state);
+		deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
+	}, until - at);
+}
+
+/** When T-03 hands the song on stage to T-04 on the lead-in path, or null when it is not on it. Any move of the
+ *  playhead since it started (a pause, a seek, a restart, the next song) ends it: the stage is T-04's from then. */
+export function leadInEndsAt(deps: Pick<HubDeps, 'state'>): number | null {
+	const { state } = deps;
+	const l = stage.leadIn.get(state);
+	if (!l || l.id !== state.playback.currentEntryId || l.headRev !== state.headRev) return null;
+	return l.until;
 }
 
 /** The intro's countdown for the song `id` on stage: in `ms` the server starts it, unless its Start came first. */
