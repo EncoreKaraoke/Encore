@@ -5,6 +5,7 @@ import type { LyricDoc, TvSnapshot } from '$lib/contract';
 import { lyricsOfDoc, nowViewOf, playheadClock, stageRoomOf, turnViewOf } from '$lib/tv/screens/t04';
 import { fixtureLyricDoc } from '$lib/server/dev/fixtures';
 import { buildLines } from '$lib/tv/stage/lyricsEngine';
+import { lyricDocFor } from '$lib/server/tv/lyric-doc';
 
 type TvNow = NonNullable<TvSnapshot['now']>;
 const people: TvSnapshot['people'] = { theo: { firstName: 'Theo', slot: 3 }, jo: { firstName: 'Jo', slot: 2 } };
@@ -116,4 +117,37 @@ test("the fixture's lyrics: party.js's lines through the song, duet parts in ord
 	expect(built.every((l) => l.rows.length === 2)).toBe(true);
 	const solo = fixtureLyricDoc({ songId: 's', durationSec: 30, partner: null });
 	expect(solo.lines.every((l) => l.part === null)).toBe(true);
+});
+
+test('a line-timed song (no word times) still has lines on T-04, swept across each line like the phone', () => {
+	// The worker's line-sync rung writes lines with a start and an end and no words; the route serves them as is.
+	const raw = {
+		lines: [
+			{ start: 20, end: 26, text: "Hey Jude, don't make it bad" },
+			{ start: 26, end: 32, text: 'Take a sad song and make it better, remember to let her' },
+			{ text: 'no time at all' }
+		]
+	};
+	const doc = lyricDocFor(raw, { singer: { singerId: 'theo' }, partner: null }, { id: 's', version: 1 })!;
+	const built = buildLines(lyricsOfDoc(doc), false);
+	expect(built.map((l) => [l.start, l.end])).toEqual([
+		[20, 26],
+		[26, 32]
+	]);
+	expect(built[0]!.rows).toEqual(["Hey Jude, don't make it bad"]);
+	// A long one splits as a worded line does (TV-08), and its sweep runs the line's span start to end, in order.
+	expect(built[1]!.rows).toHaveLength(2);
+	const words = built[1]!.timing!.flatMap((r) => r.words);
+	expect(words[0]!.start).toBe(26);
+	expect(words.at(-1)!.end).toBe(32);
+	expect(words.every((w, i) => i === 0 || w.start === words[i - 1]!.end)).toBe(true);
+	// A line-timed line's reading (#5492) is kept, and its fill sweeps the same span whole.
+	const read = lyricDocFor(
+		{ lines: [{ start: 4, end: 8, text: '月亮代表我的心', romanization: 'yuè liàng dài biǎo wǒ de xīn' }] },
+		{ singer: { singerId: 'theo' }, partner: null },
+		{ id: 's', version: 1 }
+	)!;
+	const [moon] = buildLines(lyricsOfDoc(read), false);
+	expect(moon).toMatchObject({ start: 4, end: 8, reading: 'yuè liàng dài biǎo wǒ de xīn' });
+	expect(moon!.readingTiming).toEqual({ start: 4, end: 8, words: [{ start: 4, end: 8, from: 0, to: 28 }] });
 });

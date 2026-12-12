@@ -131,16 +131,37 @@ function partsOf(doc: LyricsDoc, duet: boolean): LinePart[] {
 	return doc.lines.map((l) => (mine(l) ? (l.part as LinePart) : null));
 }
 
-/** The built lines of a song: timed lines only (a line with no timed words can't be sung along), in order. Rows split
- *  at `rowCap` for the TV's font scale and the room's lyric size, so they still fit the column. */
+/** A line-timed line's words (the worker's line-sync rung has no word times): its text's words, timed by their
+ *  letters across the line's span, so the wipe sweeps the line evenly, as the phone's one-span fill does. */
+function sweptWords(text: string, [start, end]: [number, number]): LyricWord[] {
+	const words = text.split(/\s+/).filter(Boolean);
+	const total = words.reduce((n, w) => n + w.length, 0);
+	let at = 0;
+	return words.map((word) => {
+		const from = start + ((end - start) * at) / total;
+		at += word.length;
+		return { word, start: from, end: start + ((end - start) * at) / total };
+	});
+}
+
+/** The built lines of a song: timed lines only, in order. A line with no timed words but its own span (line timing,
+ *  #5514) is swept across that span; one with no time at all can't be sung along. Rows split at `rowCap` for the TV's
+ *  font scale and the room's lyric size, so they still fit the column. */
 export function buildLines(doc: LyricsDoc, duet: boolean, o: { fontScale?: number; look?: number } = {}): BuiltLine[] {
 	const part = partsOf(doc, duet);
 	return doc.lines.flatMap((line, i) => {
-		const words = line.words.filter(timed);
+		const kept = line.words.filter(timed);
 		const bounds = lineBounds(line);
+		const swept = !kept.length && !!bounds && bounds[1] > bounds[0];
+		const words = swept ? sweptWords(line.text, bounds) : kept;
 		if (!words.length || !bounds) return [];
 		const rows = splitRows(words, rowCap(!!part[i], o.fontScale, o.look));
-		const readingTiming = readingRow(line);
+		// A swept line's reading sweeps the same span whole, in step with the line.
+		const [start, end] = bounds;
+		const readingTiming =
+			swept && line.romanization
+				? { start, end, words: [{ start, end, from: 0, to: line.romanization.length }] }
+				: readingRow(line);
 		return [
 			{
 				id: `l${i}`,
