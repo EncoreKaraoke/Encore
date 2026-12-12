@@ -21,7 +21,6 @@
 	import { myStatusOf } from '$lib/party/derive';
 	import { connectionBanner, pillConnection } from '$lib/client/state/useConnectionBanner.svelte';
 	import { openDrawer, openSinging } from '$lib/client/shell/history.svelte';
-	import { useSheetMove } from '$lib/client/shell/sheet-move';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import Skip from '$lib/components/enc/icons/Skip.svelte';
 	import { layout } from '$lib/client/layout.svelte';
@@ -39,8 +38,6 @@
 	/** `onTurn`: /turn's own bar (G-18 R10). It has no drawer of its own, so the pill opens `/now` or `/line`, which draw
 	 *  it (wide, the side panel opens beside /turn); and no Get ready, since this is where Get ready goes. */
 	let { tab, onTurn = false }: { tab: TabBarProps['current']; onTurn?: boolean } = $props();
-	// #5495: the Singing sheet rises from this bar over the page.
-	useSheetMove();
 
 	// The clock behind time left and the progress line: once a second while the page is visible (G-18 §7). Core's clock,
 	// which the playhead and the deadlines are stamped on (#3586).
@@ -155,7 +152,7 @@
 	const partyName = $derived(party.room?.name ?? '');
 
 	function openFromPill(): void {
-		// #5495: while you sing the bar is the mini-bar, and it opens your song's sheet (/turn).
+		// #5495: while you sing the bar is the mini-bar, and it opens your song's sheet over this page (#5515).
 		if (me.kind === 'singing') return void openSinging();
 		const at = opensAt(me, !!party.me?.isHost);
 		if (!onTurn || layout.size === 'wide') openDrawer(at);

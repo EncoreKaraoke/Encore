@@ -27,22 +27,23 @@ export function useLandedUrl(): void {
 /** AR-30: join done, the song ended, left, removed, the night over. Back never reaches the moment again. */
 export const finishMoment = (url: string): Promise<void> => goto(url, { replaceState: true });
 
-/** #5495: while you sing, the Now bar opens `/turn`'s singing sheet as a new entry, so closing it is Back. */
-export function openSinging(): Promise<void> {
-	markSheetMove('rise');
-	return goto('/turn', { state: { lifted: true } });
+/** #5515: while you sing, the Now bar opens the Singing sheet over the page it is on, a shallow entry, so the real
+ *  page stays under it and closing it is Back. */
+export const openSinging = (): void => pushState('', { singing: true });
+
+/** #5495: the Singing sheet's ✕ or swipe down. Over a page, Back; on `/turn` (your turn opened it, or a cold load)
+ *  nothing of this visit is under it, so home takes its entry. */
+export function closeSinging(): void {
+	if (page.state.singing) return history.back();
+	markSheetMove();
+	void goto('/', { replaceState: true });
 }
 
-/** #5495: the singing sheet's ✕ or swipe down. Opened from the bar, Back; otherwise (your turn opened it, or a cold
- *  load) nothing of this visit is under it, so home takes its entry. */
-export function closeSinging(): void {
-	markSheetMove('fall');
-	if (page.state.lifted) history.back();
-	else void goto('/', { replaceState: true });
-}
+/** A sheet over the Singing overlay keeps its mark, so closing the sheet lands on the Singing sheet again. */
+const keepSinging = () => (page.state.singing ? { singing: true } : {});
 
 /** AR-32: a sheet over this page; `path` is its own URL, or '' for one with none. Back closes it. */
-export const openSheet = (path: string, sheet: string): void => pushState(path, { sheet });
+export const openSheet = (path: string, sheet: string): void => pushState(path, { sheet, ...keepSinging() });
 
 /** G-14: New playlist, or Rename for list `id`, a sheet on this page's own URL. Back closes it; a cold load never
  *  reopens it. */
@@ -95,11 +96,11 @@ export function closeSheetTo(path: string): Promise<void> {
 }
 
 /** G-24 §6: Report a lyrics problem over `/turn` for `song`, a shallow state with no URL of its own. */
-export const openReportHere = (song: string): void => pushState('', { sheet: 'report', song });
+export const openReportHere = (song: string): void => pushState('', { sheet: 'report', song, ...keepSinging() });
 
 /** G-26 §1: a sheet whose moment has gone (the song ended under it) leaves its entry in place but empty, so neither
- *  Back nor Forward can reopen it. */
-export const dropSheet = (): void => replaceState('', {});
+ *  Back nor Forward can reopen it. Over the Singing overlay the entry stays the overlay's. */
+export const dropSheet = (): void => replaceState('', keepSinging());
 
 /** G-10: a song's sheet at its shallow `/song/[mediaId]`, from a card (push), or in the place of the sheet already
  *  open (`replace`: an alternative inside the song sheet, the Surprise me card), so Back returns to the page beneath.
