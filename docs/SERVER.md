@@ -247,8 +247,12 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
   still never stalls the room. That fallback is the conductor's default while the design rules on
   it (D-37 has only the phone send Start). With no TV connected when the countdown ends, nothing would be heard, so the
   turn holds in its intro, looking again each second, and a TV's return runs the countdown again from the start; a
-  skip, or the singer's own Start, ends the wait (#4683). Every other song starts at once, as before, so the old TV and phones see no
-  change. A failure's notice hold is its own wait and gets no intro. A pause in the intro ends its countdown; another
+  skip, or the singer's own Start, ends the wait (#4683). A singer with no Start to tap (no phone showing it, or every
+  one of the turn's singers away) is called instead (#5161): while a TV shows T-03 and another turn could play behind,
+  the song waits in its intro for `CALL_SEC` (30 s), so a backing track never plays to an empty mic. A call never takes
+  the lead-in path. A phone back in that time gets You're up and Start, and the host's play starts it at any time. A
+  room song, the last turn, and a room whose TVs show no T-03 start at once, as before. A failure's notice hold is its
+  own wait and gets no intro. A pause in the intro ends its countdown; another
   guest's `play.resume` after it, and any restart in the intro, put the song back at 0 in its intro with a whole
   countdown, so its singer still starts it (#4641); that resume plays nothing, so it sends no notice. Another
   guest's `play.resume` in a running intro starts nothing either: the countdown runs on. The host's starts the song

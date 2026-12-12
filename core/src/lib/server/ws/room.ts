@@ -82,7 +82,7 @@ import { boxWarnings, forGuest } from '../checks/build';
 import { recapNow } from '../nights/recap';
 import { endAfterView, endedView, partyStarted, resumeNightEnd, settleEndAfter } from '../nights/night-end';
 import { CHECKS_EVERY_MS } from '../checks/service';
-import { showsStartIn, type SocketData, type Ws } from './socket-data';
+import { showsStartIn, tvShowsIntroIn, type SocketData, type Ws } from './socket-data';
 import type { TvChannel } from './tv';
 import { servedBuild } from '../build-version';
 import { AddressBucket } from '../people/accounts';
@@ -683,6 +683,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	// say so, or the next hello reply is built from a cache that still lists them.
 	app.refreshMembership = refreshMembership;
 	app.showsStart = (ids) => showsStartIn(roomSockets, ids);
+	app.tvShowsIntro = () => tvShowsIntroIn(roomSockets);
 	// Delete me mid-song: every screen's `cheers` stops naming them now, not when the song ends. A whole `queue:sync`,
 	// re-diffed for every socket, which is what a room-wide re-read costs; Delete me is rare.
 	app.forgetCheerer = (keys) => {
