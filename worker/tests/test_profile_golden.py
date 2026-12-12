@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import math
 import wave
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -175,8 +176,11 @@ def _mains_pitch_track(samples: np.ndarray, rate: int) -> list[tuple[float, floa
 def test_the_batched_pitch_track_is_mains_frame_by_frame_to_the_bit() -> None:
     """On THIS machine, whatever it is: batching the forward FFT and threading must not move one bit."""
     samples = _voice()
-    got = [(f.f0_hz, f.clarity) for f in vocal_range.extract_pitch_track(samples, RATE)]
-    assert got == _mains_pitch_track(samples, RATE)
+    want = _mains_pitch_track(samples, RATE)
+    assert [(f.f0_hz, f.clarity) for f in vocal_range.extract_pitch_track(samples, RATE)] == want
+    with ThreadPoolExecutor(vocal_range.BLOCK_THREADS) as pool:  # the step's threads (#5466)
+        threaded = vocal_range.extract_pitch_track(samples, RATE, pool=pool)
+    assert [(f.f0_hz, f.clarity) for f in threaded] == want
 
 
 def test_the_profile_is_its_parts_to_the_bit(tmp_path: Path) -> None:
@@ -193,3 +197,5 @@ def test_the_profile_is_its_parts_to_the_bit(tmp_path: Path) -> None:
         "loudnessLufs": loudness.measure_lufs_samples(samples, rate),
     }
     assert profile.build_song_profile(inst, voc) == want
+    with ThreadPoolExecutor(profile.PROFILE_THREADS) as pool:  # the vocals half beside, as the step runs it
+        assert profile.build_song_profile(inst, voc, pool=pool) == want

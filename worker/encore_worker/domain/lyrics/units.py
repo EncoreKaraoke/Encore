@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from functools import cache
 
 from encore_worker.domain.lyrics import language, romanize
+from encore_worker.host import log
 
 #: Scripts written WITHOUT spaces, so every letter of one may open a unit. Korean is not here: Hangul is
 #: dense typographically and spaced grammatically (docs/arch/04-alignment.md §11.2).
@@ -264,14 +265,14 @@ def _fugashi() -> Callable[[str], list[str]] | None:
     try:
         tagger = fugashi.Tagger()
     except Exception as exc:
-        print(f"[worker] no Japanese word split: fugashi failed ({type(exc).__name__}: {exc})", flush=True)
+        log.dropped("no Japanese word split: fugashi failed", exc)
         return None  # fugashi without a dictionary installed
 
     def tokenize(token: str) -> list[str]:
         try:
             out = [str(word.surface) for word in tagger(token)]
         except Exception as exc:
-            romanize.warn_once("fugashi", exc)
+            log.dropped_once("fugashi", exc)
             return [token]
         return out if "".join(out) == token else [token]
 
@@ -288,7 +289,7 @@ def _opencc() -> Callable[[str], str] | None:
     try:
         converter = OpenCC("t2s")
     except Exception as exc:
-        print(f"[worker] no Traditional->Simplified: OpenCC failed ({type(exc).__name__}: {exc})", flush=True)
+        log.dropped("no Traditional->Simplified: OpenCC failed", exc)
         return None  # its conversion tables are package data; a broken install is not a failed decode
 
     def convert(text: str) -> str:
@@ -309,7 +310,7 @@ def simplified(ch: str) -> str:
     try:
         return convert(ch) or ch
     except Exception as exc:
-        romanize.warn_once("OpenCC", exc)
+        log.dropped_once("OpenCC", exc)
         return ch
 
 

@@ -12,6 +12,7 @@ import contextlib
 import json
 import os
 from collections.abc import Mapping
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
@@ -32,6 +33,22 @@ from encore_worker.steps import video as video_step
 from encore_worker.steps.align_steps import AlignStepsImpl, Reporter, progress_sink
 from encore_worker.steps.api import NotOurJob
 from encore_worker.steps.records import AudioRef, JobRef, PublishedStems
+
+
+def _song_profile(
+    job: JobRef, audio: AudioRef, decoded: tuple[np.ndarray, int] | None
+) -> Mapping[str, object]:
+    """`build_song_profile` on threads of the step's own, for this song only. Runs in a thread."""
+    with ThreadPoolExecutor(audio_profile.PROFILE_THREADS) as pool:
+        return audio_profile.build_song_profile(
+            audio.path,
+            audio.vocals_path,
+            job.media_id,
+            log=lambda *a, **k: None,  # the decision trail is the operator surface, not stdout
+            instrumental=decoded,
+            pool=pool,
+        )
+
 
 #: The most ready waits on song colours once the stems are placed (#1683). Measured, the work takes 0.5-2 s
 #: and starts with the profile, so this is only ever reached by a stalled thumbnail fetch.
@@ -173,14 +190,7 @@ class SeparateStepsImpl:
         except Exception:  # noqa: BLE001 - each reader below degrades on its own, as before
             decoded = None
         self._start_visual(job, audio, decoded)  # beside the profile and the encodes, so ready never waits
-        return await asyncio.to_thread(
-            audio_profile.build_song_profile,
-            audio.path,
-            audio.vocals_path,
-            job.media_id,
-            log=lambda *a, **k: None,  # the decision trail is the operator surface, not stdout
-            instrumental=decoded,
-        )
+        return await asyncio.to_thread(_song_profile, job, audio, decoded)
 
     async def publish_stems(self, job: JobRef, audio: AudioRef) -> PublishedStems:
         """Encode the scratch stems to the published format and place them at core's keys.

@@ -53,6 +53,7 @@ from encore_worker.domain.lyrics import (
 from encore_worker.domain.lyrics.clean import clean_segments
 from encore_worker.domain.lyrics.policy import Knob, Tier, normalised_words
 from encore_worker.domain.lyrics.report import Engine, TimingReport
+from encore_worker.host import log
 from encore_worker.host.config import ASR_MODELS, Config
 from encore_worker.protocol.vocabulary import Stage
 from encore_worker.steps import lyrics_prefetch
@@ -347,7 +348,8 @@ class AlignStepsImpl:
             cues = await asyncio.to_thread(
                 self._a.captions.fetch, source, self._work(job, kind), automatic=automatic
             )
-        except Exception:  # noqa: BLE001 - no track / no yt-dlp / no network are all the same miss
+        except Exception as exc:  # noqa: BLE001 - no track / no yt-dlp / no network are all the same miss
+            log.dropped(f"no {kind} captions for {job.job_id}", exc)
             return None
         return self._caption_ref(job, cues, automatic=automatic)
 
@@ -673,7 +675,8 @@ class AlignStepsImpl:
             )
         except InfraFault:
             raise  # the machinery, not this text: fails the job (XA-17)
-        except Exception:  # noqa: BLE001 - an aligner that could not place this text is one attempt failing
+        except Exception as exc:  # noqa: BLE001 - an aligner that could not place this text is one attempt failing
+            log.dropped(f"aligner could not place the text for {req.job.job_id}", exc)
             return None
         doc = _word_doc(aligned, req.language)
         if unvouched:
@@ -1407,7 +1410,8 @@ class AlignStepsImpl:
                 try:
                     heard = await asyncio.to_thread(load_audio_mono_16k, mix_target)
                     mix_env.append(activity.envelope(heard, rate))
-                except Exception:  # noqa: BLE001 - an unreadable mix cannot testify; the stem's verdict stands
+                except Exception as exc:  # noqa: BLE001 - an unreadable mix cannot testify; the stem's verdict stands
+                    log.dropped(f"mix unreadable for {req.job.job_id}; the stem's verdict stands", exc)
                     mix_env.append(None)
             return overlap(mix_env[0], *window) >= _NEVER_SUNG_ENV
 
@@ -2299,7 +2303,8 @@ class AlignStepsImpl:
             if gate:
                 raise  # the machinery, not this text: fails the job (XA-17)
             return None
-        except Exception:  # noqa: BLE001 - see the docstring: a failed fit is an unanswered question
+        except Exception as exc:  # noqa: BLE001 - see the docstring: a failed fit is an unanswered question
+            log.dropped(f"no activity fit for {req.job.job_id}", exc)
             return None
 
     def _placed_spans(self, req: TimeRequest, placed: Sequence[Segment]) -> tuple[Segment, ...]:
@@ -2416,8 +2421,8 @@ class AlignStepsImpl:
         """Emit `job:state`. Fire-and-forget: a lost note must never fail a job."""
         try:
             await self._out.state(job.job_id, state, attempt, verdict, why, knob)
-        except Exception:  # noqa: BLE001 - diagnostics must not be able to fail work
-            pass
+        except Exception as exc:  # noqa: BLE001 - diagnostics must not be able to fail work
+            log.dropped(f"lost the {state} note for {job.job_id}", exc)
 
     # ── internals ────────────────────────────────────────────────────────────────────────────────
 

@@ -10,12 +10,16 @@ from __future__ import annotations
 
 import contextlib
 from collections.abc import Iterator
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Executor
 from typing import Any, Protocol
 
 import numpy as np
 
 from encore_worker.domain.audio import key, loudness, vocal_range, wav
+
+#: Threads a caller's executor needs for `build_song_profile`: one for the vocals half, which waits on its
+#: pitch blocks, and the blocks' own.
+PROFILE_THREADS = 1 + vocal_range.BLOCK_THREADS
 
 
 def _silent(*args: Any, flush: bool = False) -> None:
@@ -72,26 +76,27 @@ def build_song_profile(
     *,
     log: Log = _silent,
     instrumental: tuple[np.ndarray, int] | None = None,
+    pool: Executor | None = None,
 ) -> dict[str, object]:
     """Build the songProfile from the two scratch WAVs. ALWAYS returns the full shape and cannot raise.
 
     `key*` and `loudnessLufs` come from the INSTRUMENTAL, the `*Midi`/`histogram` half from the VOCALS, and
     each half degrades to nulls on its own (`docs/arch/05-worker.md` §3). `instrumental` is the instrumental
-    already decoded by a caller that needed it too (song colours), so the file is read once. The vocals half
-    runs on its own thread meanwhile: the two halves share nothing.
+    already decoded by a caller that needed it too (song colours), so the file is read once. With the caller's
+    `pool` (`PROFILE_THREADS` of them), the vocals half runs on it meanwhile, as the halves share nothing;
+    without one, the halves run in turn.
     """
     profile = empty_profile()
-    with ThreadPoolExecutor(1) as pool:
-        vocals_half = pool.submit(vocal_range.summarize_wav, vocals_wav) if vocals_wav else None
-        _instrumental_half(profile, instrumental_wav, instrumental, media_id, log)
-        if vocals_half is not None:
-            with _degrades_to_nulls(log, "vocal-range summary failed", media_id, "publishing null range"):
-                rng = vocals_half.result()
-                profile["lowMidi"] = rng["lowMidi"]
-                profile["highMidi"] = rng["highMidi"]
-                profile["p05Midi"] = rng["p05Midi"]
-                profile["p95Midi"] = rng["p95Midi"]
-                profile["histogram"] = rng["histogram"]
+    vocals_half = pool.submit(vocal_range.summarize_wav, vocals_wav, pool) if pool and vocals_wav else None
+    _instrumental_half(profile, instrumental_wav, instrumental, media_id, log)
+    if vocals_wav:
+        with _degrades_to_nulls(log, "vocal-range summary failed", media_id, "publishing null range"):
+            rng = vocals_half.result() if vocals_half is not None else vocal_range.summarize_wav(vocals_wav)
+            profile["lowMidi"] = rng["lowMidi"]
+            profile["highMidi"] = rng["highMidi"]
+            profile["p05Midi"] = rng["p05Midi"]
+            profile["p95Midi"] = rng["p95Midi"]
+            profile["histogram"] = rng["histogram"]
     return profile
 
 

@@ -14,6 +14,7 @@ from importlib.util import find_spec
 import pytest
 
 from encore_worker.domain.lyrics import language, romanize, units
+from encore_worker.host import log
 
 #: One SYNTHETIC line per backend, in the script that backend is for — never a sheet's words
 #: (docs/benchmarks/forced-alignment/LOG.md, "Why no fixture holds a lyric").
@@ -109,7 +110,7 @@ def test_a_backend_that_fails_on_every_item_says_so_once(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Romanizer per line, OpenCC per character: each falls back every time but prints one line per source."""
-    monkeypatch.setattr(romanize, "_WARNED", set())
+    monkeypatch.setattr(log, "_SAID", set())
 
     def explode(text: str) -> str:
         raise RuntimeError("broken backend")

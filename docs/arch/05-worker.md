@@ -25,7 +25,9 @@ artifacts/   store keys and the local filesystem store
 
 A guard test (`tests/test_layers.py`) enforces which layer may import which (`ALLOWED`): **`domain/` is
 pure** — no adapter imports and nothing in `BANNED_IN_DOMAIN` (torch, dbos, asyncio, whisperx and the
-like); numpy is allowed, in `domain/lyrics/` as well as `domain/audio/`. `steps/` takes its ports as
+like); numpy is allowed, in `domain/lyrics/` as well as `domain/audio/`. It does not print, keep
+process-wide state or start threads either: it warns through `host/log.py` and runs on an executor its caller
+passes in (#5466). `steps/` takes its ports as
 arguments but may import concrete adapters (`separate_steps`, `completion` and `align_steps` do); what it
 may not import is a workflow. A step that imported a workflow would invert the dependency direction;
 the layer test caught exactly that, which is why `domain/identity.py` is in `domain/` rather than beside
@@ -387,6 +389,9 @@ real songs:
   two scaled channels.
 - the vocals half runs on its own thread beside the instrumental's key and loudness, and the instrumental is
   decoded once for the profile and song colours together.
+- those threads are the caller's: `domain/` starts no thread pool of its own (#5466). The step hands
+  `build_song_profile` one executor of `PROFILE_THREADS` (the vocals half plus `BLOCK_THREADS` pitch blocks).
+  With no executor the same numbers come out serially.
 
 With the encodes beside it (§4), the stems job's whole post-separation stretch fell by half or more on three
 3.5-4 minute songs: from 4.7-7.1 s to 1.9-3.5 s, on a shared 32-core box whose load moved both numbers. The
