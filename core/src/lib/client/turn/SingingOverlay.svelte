@@ -11,7 +11,7 @@
 	import { cubicOut } from 'svelte/easing';
 	import { party } from '$lib/party/store.svelte';
 	import { motion } from '$lib/design/motion';
-	import { closeSinging, dropSheet } from '$lib/client/shell/history.svelte';
+	import { closeSinging, dropSheet, dropSinging } from '$lib/client/shell/history.svelte';
 	import { focusOpener } from '$lib/client/shell/sheet-move';
 	import { resolveTurnScreen } from './turnState';
 	import { watchSong, type AfterSong as AfterMemo, type Sung } from './afterSong';
@@ -53,14 +53,15 @@
 		else if (singing) after = null;
 	});
 	// The stage moved on to a turn screen of its own (your next song's You're up, a song that didn't play): `/turn`
-	// shows it, in the overlay's entry. Nothing of yours left (or a reload of the entry after the song): the page.
+	// shows it, in the overlay's entry. Nothing of yours left (Forward onto the entry after the song): the entry empties,
+	// so the page is live again.
 	$effect(() => {
 		if (!open || !party.room || singing || after) return;
 		const s = screen;
 		untrack(() => {
 			if (s === 'up' || s === 'partner' || s === 'failed' || s === 'failed-off')
 				void goto(resolve('/turn'), { replaceState: true });
-			else dropSheet();
+			else dropSinging();
 		});
 	});
 	// G-26 and the report: Singing's sheets. The song gone under one, its entry empties to the overlay's own, so Back

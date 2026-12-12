@@ -85,12 +85,17 @@ async function prepare(page: Page): Promise<void> {
 }
 
 /** `vite dev` has no socket, so one stands in: it sends the fixture door's own snapshot for the URL's `?at=` and
- *  `?state=` (the room the door builds, as a real core's hub would send it) and answers heartbeats. */
-async function open(page: Page, url: string): Promise<void> {
+ *  `?state=` (the room the door builds, as a real core's hub would send it) and answers heartbeats. Resolves to a
+ *  `restage(at, state?)` that sends the room of another fixture state, as the stage moving on. */
+async function open(page: Page, url: string): Promise<(at: string, state?: string) => void> {
 	const q = new URL(url, gallery.baseURL).searchParams;
-	const args = [SNAPSHOT, q.get('at') ?? 'theo', ...(q.get('state') ? [q.get('state')!] : [])];
-	const room: unknown = JSON.parse(execFileSync('bun', args, { encoding: 'utf8' }));
+	const roomOf = (at: string, state: string | null): unknown =>
+		JSON.parse(execFileSync('bun', [SNAPSHOT, at, ...(state ? [state] : [])], { encoding: 'utf8' }));
+	const room = roomOf(q.get('at') ?? 'theo', q.get('state'));
+	let socket: { send: (m: string) => void } | null = null;
+	let rev = 1;
 	await page.routeWebSocket(/\/ws/, (ws) => {
+		socket = ws;
 		ws.send(JSON.stringify({ t: 'snapshot', epoch: 'g24', rev: 1, room }));
 		ws.onMessage((m) => {
 			const f = JSON.parse(String(m)) as { t: string; t0?: number };
@@ -99,6 +104,8 @@ async function open(page: Page, url: string): Promise<void> {
 	});
 	await page.goto(gallery.baseURL + url);
 	await page.locator('main').first().waitFor();
+	return (at, state) =>
+		socket?.send(JSON.stringify({ t: 'snapshot', epoch: 'g24', rev: ++rev, room: roomOf(at, state ?? null) }));
 }
 
 const end = (page: Page) => page.locator(BAR).getByRole('button', { name: en.room.playback.endSong });
@@ -300,6 +307,25 @@ test('the bar opens the sheet over the page; ✕, Back and a swipe close it into
 	await expect(page.locator(SHEET)).toHaveCount(0);
 	await expect(mine(page)).toBeVisible();
 	await expect(handle(page)).toBeFocused();
+});
+
+test("Forward onto the sheet's entry after your song left the stage: the page, live", async ({ page }) => {
+	await page.setViewportSize(P390);
+	await prepare(page);
+	const restage = await open(page, '/you?at=theo&state=singing');
+	await mine(page).click();
+	await expect(page.locator(SHEET)).toBeVisible();
+	await close(page).click();
+	await expect(page.locator(SHEET)).toHaveCount(0);
+	// Someone else's song on stage now: nothing of Sam's is left to show on that entry.
+	restage('theo');
+	await expect(other(page)).toBeVisible();
+	await page.goForward();
+	await expect(page.locator(SHEET)).toHaveCount(0);
+	await expect(page.locator('.page')).not.toHaveAttribute('inert', '');
+	await expect(page.locator(BAR)).not.toHaveAttribute('inert', '');
+	await other(page).click();
+	await expect(page.locator(SHEET)).toHaveCount(0);
 });
 
 test('reduced motion: the sheet opens and closes as a cut', async ({ browser }) => {
