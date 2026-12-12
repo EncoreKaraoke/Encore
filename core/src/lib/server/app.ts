@@ -211,6 +211,8 @@ export interface EncoreApp {
 	/** D-37: does one of these singers have a phone that shows Start (its `hello` said so)? Assigned by server.ts,
 	 *  which owns the sockets; OPTIONAL as above, and absent reads as no, so a song starts as it always has. */
 	showsStart?: (singerIds: string[]) => boolean;
+	/** #5161: does some TV show T-03? Assigned by server.ts beside `showsStart`; absent reads as no. */
+	tvShowsIntro?: () => boolean;
 	/** TV-41: the `/tv` page's first paint, the `TvSnapshot` this screen's socket would be sent, with its epoch and
 	 *  rev so the socket's own snapshot replaces it only when newer. Assigned by server.ts; OPTIONAL as above. */
 	tvPageSnapshot?: (q: { tvId?: string; joinOrigin: string; fixture?: FixtureTv }) => {
@@ -794,6 +796,8 @@ export function buildHubDeps(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps
 		nightEnding: () => endedView(app) !== null,
 		partyStarted: () => partyStarted(app),
 		showsStart: (ids) => app.showsStart?.(ids) ?? false,
+		tvShowsIntro: () => app.tvShowsIntro?.() ?? false,
+		singerAway: (id) => app.presence.awaySinceOf(id, app.now()) !== undefined,
 		getSettings: () => app.settings.getEffective(app.activeRoomId),
 		canMake: () => app.workerHub.canMake(),
 		canFetch: () => app.workerHub.canFetch(),
