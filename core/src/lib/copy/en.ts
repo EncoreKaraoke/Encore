@@ -1161,6 +1161,7 @@ export const en = keepDots({
 		savedAria: 'Saved to a playlist. Change',
 		// G-28's, beside it.
 		singTogether: 'Sing together',
+		cant: { title: "Can't be made tonight", body: 'Try one of these' },
 		cantAdd: "Can't add tonight",
 		error: "This song didn't load.",
 		more: (title: string) => `More for ${title}`,

@@ -1,7 +1,7 @@
 <!-- G-10 Song sheet: everything about one song and the way to use it, in C9's sheet at the shallow `/song/[mediaId]`.
-  The head (art, title, artist · year · length), the tags, then for a song the box can't make 3 ready alternatives;
-  the footer's place line and one primary: Add (the sheet closes, the toast follows), See it in the line for your own
-  pick, Add anyway at last call, or a disabled Can't add tonight. The song follows
+  The head (art, title, artist · year · length), the tags, then for a song the box can't make its plate and 3 ready
+  alternatives; the footer's place line and one primary: Add (the sheet closes, the toast follows), See it in the
+  line for your own pick, Add anyway at last call, or a disabled Can't add tonight with its reason. The song follows
   the store live (`song.upsert`). Report a lyrics problem takes the sheet's place. Loaded only when it opens (AR-08).
   In G-21's swap mode the footer says whose place it takes and the primary is Swap it in. Save to playlist opens G-15
   over it; Sing together opens G-28 in its place.
@@ -12,6 +12,7 @@
 	import { party } from '$lib/party/store.svelte';
 	import type { Song, SongDetail } from '$lib/contract';
 	import { Button } from '$lib/components/ui/button';
+	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
 	import { useDelayed } from '$lib/components/enc/loading/useDelayed.svelte';
@@ -82,7 +83,7 @@
 		})()
 	);
 	const view = $derived(song ? songViewOf(song) : null);
-	// R5-19: the disabled Can't add tonight says it, so the sheet draws no "Can't make tonight" tag.
+	// R5-19: the cant plate says it, so the sheet draws no "Can't make tonight" tag above it.
 	const tags = $derived(
 		song
 			? tagsOf(song)
@@ -94,6 +95,7 @@
 	// R5-18: Report a lyrics problem waits in the head's ⋯ menu (C6 RowMenu), not in the body.
 	let menuOpen = $state(false);
 	let moreBtn = $state<HTMLButtonElement | null>(null);
+	const cantTitleId = $props.id();
 	function closeMenu(): void {
 		menuOpen = false;
 		moreBtn?.focus();
@@ -200,8 +202,13 @@
 							spoken={tag.spoken}
 						/>{/each}
 				</div>
-				<!-- Less text (#4180): the disabled Can't add tonight says it, so no plate repeats it over the alternatives. -->
+				<!-- DL-OWN-20 (#5415): the plate is the disabled Can't add tonight's reason, and leads to the alternatives. -->
 				{#if song.state === 'cant'}
+					<Alert variant="error" data-plate="cant">
+						<AlertIcon aria-hidden="true" />
+						<AlertTitle id={cantTitleId}>{t.song.cant.title}</AlertTitle>
+						<AlertDescription>{t.song.cant.body}</AlertDescription>
+					</Alert>
 					{#if detail?.alternatives?.length}
 						<ul class="rows">
 							{#each detail.alternatives.map(songViewOf) as alt (alt.id)}
@@ -245,8 +252,10 @@
 				><Queue aria-hidden="true" />{t.song.seeLine}</Button
 			>
 		{:else if primary === 'cant'}
-			<!-- eslint-disable-next-line encore-c8/enc-button-props -- #4180: the label is its own reason -->
-			<Button variant="primary" size="action" block disabled><Plus aria-hidden="true" />{t.song.cantAdd}</Button>
+			<!-- eslint-disable-next-line encore-c8/enc-button-props -- R5-21: the plate above is the reason, linked by aria-describedby -->
+			<Button variant="primary" size="action" block disabled aria-describedby={cantTitleId}
+				><Plus aria-hidden="true" />{t.song.cantAdd}</Button
+			>
 		{:else if detail === undefined}
 			<!-- S-04 §3 (#4990): while the song loads, its Add waits in place. -->
 			<Button variant="primary" size="action" block disabled disabledReason={t.state.loading.generic}
@@ -302,6 +311,13 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--enc-space-base);
+	}
+	/* The cant plate as app.css `.errplate` sets it: the title runs straight into the body, both in body leading. */
+	.stack :global([data-plate='cant']) {
+		row-gap: 0;
+	}
+	.stack :global([data-plate='cant'] > *) {
+		line-height: var(--enc-font-line-height-body);
 	}
 	.tags {
 		display: flex;

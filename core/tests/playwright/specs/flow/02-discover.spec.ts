@@ -217,6 +217,11 @@ test('flow 02, a song that can’t be made tonight: its sheet says so and offers
 	}).toPass({ timeout: 60_000 });
 	await expectScreen(sam, 'G-10');
 	await expect(cantAdd).toBeDisabled();
+	// DL-OWN-20: the plate says why, and the disabled button is described by its title.
+	const plate = sam.locator(`${SHEET} [data-plate="cant"]`);
+	await expect(plate).toContainText(en.song.cant.title);
+	await expect(plate).toContainText(en.song.cant.body);
+	await expect(cantAdd).toHaveAccessibleDescription(en.song.cant.title);
 	// Three ready songs in its place, each with its own Add.
 	const alts = sam.locator(`${SHEET} .rows [data-song-card]`);
 	await expect(alts).toHaveCount(3);
