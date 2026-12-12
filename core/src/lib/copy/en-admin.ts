@@ -245,7 +245,8 @@ export const t = keepDots({
 					align: 'Time the lyrics',
 					'stems-upgrade': 'Better stems',
 					'stems-remake': 'Re-make sound',
-					'align-remake': 'Re-make lyrics'
+					'align-remake': 'Re-make lyrics',
+					shift: 'Make a key'
 				},
 				line: (job: string, sub: string) => (sub ? `${job} · ${sub}` : job)
 			},
@@ -1360,7 +1361,8 @@ export const t = keepDots({
 				align: 'Time the lyrics',
 				'stems-upgrade': 'Better stems',
 				'stems-remake': 'Re-make sound',
-				'align-remake': 'Re-make lyrics'
+				'align-remake': 'Re-make lyrics',
+				shift: 'Make a key'
 			},
 			card: { fetch: 'Download', stems: 'Split the voice (stems)', align: 'Time the lyrics' },
 			// R5-100: a worker's job switch in its card's header, named by these.

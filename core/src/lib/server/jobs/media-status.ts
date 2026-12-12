@@ -23,7 +23,9 @@ const JOB_STAGE_FLOOR: Record<JobType, MediaStage> = {
 	'stems-upgrade': 'separating',
 	'stems-remake': 'separating',
 	align: 'aligning',
-	'align-remake': 'aligning'
+	'align-remake': 'aligning',
+	// Never broadcast (`shouldBroadcastProcess`): the song is ready, and stays ready, whatever its keys do.
+	shift: 'separating'
 };
 
 /** The media-level stage a running job of this type is at, at the earliest. */
@@ -65,8 +67,10 @@ export function completedStatusFor(job: Job, media: Media | undefined): MediaSta
 }
 
 /** An upgrade or a remake runs on an ALREADY singable song, so without this its accept flips every phone's ready
- *  row back to "Making karaoke" for the length of the background work. */
+ *  row back to "Making karaoke" for the length of the background work. A key made ahead (#4514) never says
+ *  anything: a failed one only means the TV shifts that key live, as it always has. */
 export function shouldBroadcastProcess(job: Job, media: Media | undefined): boolean {
+	if (job.jobType === 'shift') return false;
 	if (job.jobType !== 'stems-upgrade' && job.jobType !== 'stems-remake' && job.jobType !== 'align-remake') return true;
 	return !media || !readyToSing(media);
 }

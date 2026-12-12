@@ -88,6 +88,16 @@ def binary_available(name: str) -> bool:
     return shutil.which(name) is not None
 
 
+def _ffmpeg_shifts(ffmpeg: str) -> bool:
+    """Whether this ffmpeg has the rubberband filter `shift` jobs need (#4514); False if it can't be asked."""
+    try:
+        argv = [ffmpeg, "-hide_banner", "-filters"]
+        listed = subprocess.run(argv, capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return any(line.split()[1:2] == ["rubberband"] for line in listed.stdout.splitlines())
+
+
 def import_fails(*modules: str, then: str = "", timeout: float = 60.0) -> str | None:
     """Why `modules` won't import, or `then` won't run after them, in a fresh copy of this interpreter.
 
@@ -1003,6 +1013,8 @@ def capabilities(
     # shelling it (docs/arch/05-worker.md §9.1).
     if not binary_available(ffmpeg):
         return frozenset(caps)
+    if _ffmpeg_shifts(ffmpeg):
+        caps.add("shift")
 
     # The mlx engine runs as a CLI, so it is gated on the binary `build_separator` will exec, not the module.
     has_engine = binary_available(mlx_bin) if backend == "mlx" else module_available("demucs")

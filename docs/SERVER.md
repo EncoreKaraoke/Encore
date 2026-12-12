@@ -3327,6 +3327,33 @@ is the history. The narrative is in `docs/ARCHITECTURE.md` §7; these are the in
   and failed or canceled jobs past the same 180 days. A live song's `ready` job stays, because it is the dedup slot
   `enqueue` hands back, and so does any job with a held completion.
 
+### Keys made ahead
+
+A key set on On deck is made on a worker before the turn (#4514), so the TV can play a file already in that key
+instead of shifting it live on its audio thread (#2546). The worker side is docs/arch/05-worker.md §2.7.
+
+- **When.** On every reaper tick, `WorkerHub.makeKeys` looks at each waiting turn whose key is not 0. If its song is
+  ready and has not made that key from the stems it plays now (`keysWanted`, `jobs/shift.ts`), the song gets a
+  `shift` job at `NO_QUEUE_PRIORITY`. This happens only while some connected worker advertises `shift`, so the job
+  never sits unservable and fails.
+- **Which keys.** The job carries no keys of its own. At assignment it is sent the song's published
+  `instrumentalRef` and `guideMixRef`, plus every key its waiting turns want then, so a singer who changes key
+  while it waits is included. If no key is wanted by then, the job is cancelled. While one runs, keys set since
+  wait for the next tick after it ends.
+- **Once per stems.** A key is asked for once per instrumental (`#keysTried`, in memory). A worker that fails or
+  leaves one out does not get asked again on every tick; the TV shifts that key live, as it always has.
+- **Silent.** `shouldBroadcastProcess` is false for `shift`, so phones never see it and the song stays ready. It
+  is left out of ready-in estimates and the pick-to-ready metric (it has its own process id).
+- **What it records.** `media.madeKeys` (`made_keys`, JSON) holds `{ from, made: [{ key, instrumental, guideMix? }] }`.
+  The files are tagged stems, `<id>-<tag>k{p|m}<n>-{instrumental|guidemix}.flac`. A completion is read by
+  `parseMadeKeys`: every file must be this song's and this job's own (`isShiftTagOf`), and the key must match the
+  file's name. It is kept only if `from` is the song's `instrumentalRef`, merged over the keys already made from it.
+  The files of a key made again are retired, and so is a whole result made from stems since replaced.
+- **Kept with the stems.** `stemRefsOf` names the live keys, so `settle` and a re-separation's swap treat them as
+  stems. A re-separation that replaces the instrumental drops `madeKeys` and retires their files after the turn.
+  Eviction and delete name them (`derivedRefsOf`), `forgetProcess` clears them, and the boot sweep keeps the live
+  ones and those a live `shift` job is writing (`staleStemsOnDisk`).
+
 ### When a song counts as made
 
 Goal 2's number is **pick to ready as a multiple of the song's length**. The `readySongs` rollup in

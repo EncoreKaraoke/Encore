@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "51dfa4bc-ba9b-494d-8737-a0b92d888c58",
+  "id": "64d18306-11ed-4677-9692-dc3f29064f56",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account_merges": {
@@ -1173,6 +1173,13 @@
         },
         "guide_mix_ref": {
           "name": "guide_mix_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "made_keys": {
+          "name": "made_keys",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

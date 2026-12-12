@@ -21,6 +21,7 @@ from typing import Any, TypeVar
 
 from encore_worker.adapters import catalogue as model_catalogue
 from encore_worker.adapters import cli, lrclib, lrcmux, ml, musicbrainz, ports, separate, translate, zoo
+from encore_worker.adapters.encode import FfmpegEncoder
 from encore_worker.artifacts import scratch
 from encore_worker.artifacts.local import LocalArtifactStore, Roots
 from encore_worker.artifacts.object import ObjectArtifactStore, S3Like, s3_client
@@ -42,6 +43,7 @@ from encore_worker.steps.completion import (
 )
 from encore_worker.steps.records import JobRef
 from encore_worker.steps.separate_steps import FetchStepsImpl, SeparateStepsImpl
+from encore_worker.steps.shift import run_shift
 from encore_worker.transport import client as transport_client
 from encore_worker.transport.client import Client
 from encore_worker.workflows import durable, stage_clock
@@ -874,6 +876,7 @@ _STAGE_FOR = {
     "stems-remake": Stage.SEPARATING,
     "align": Stage.ALIGNING,
     "align-remake": Stage.ALIGNING,
+    "shift": Stage.SEPARATING,
 }
 
 
@@ -948,6 +951,12 @@ async def _dispatch_with(
             ),
         )
         return _fetch_completion(job, config, fetched)
+
+    if assign.action == "shift":
+        shifter = FfmpegEncoder(config.ffmpeg_bin)
+        shifts = await run_shift(job, store=store, shifter=shifter, owner=_ReporterFor(client))
+        made_from = job.param_str("instrumentalRef") or ""
+        return f.Complete(config.worker_id, job.job_id, media_uri=made_from, artifacts=shifts)
 
     return f.Failed(
         worker_id=config.worker_id,

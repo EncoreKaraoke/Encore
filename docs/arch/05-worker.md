@@ -316,6 +316,28 @@ alone, Chosen was ready in 842.7 s on main (separation 365.4 s, load 68) and 470
 (separation 118.6 s, load 60). Every stem of all 14 songs was within 0.1 dB of the others' loudness,
 none silent. The cost is RAM: about 1 GB more per worker while a song separates.
 
+### 2.7 Keys made ahead: the `shift` job
+
+A singer who sets a key on On deck gets that key made here, so the TV plays a file already in the key
+rather than shifting it live on the audio thread (#4514, #2546). Core sends the song's published
+instrumental and guide mix and the keys that queued singers want. `steps/shift.py` runs ffmpeg's
+`rubberband` filter once per key and stem, then places every file, or none, under a tagged name
+(`<media>-<tag>kp2-instrumental.flac` for +2, `km2` for -2). The completion names the instrumental it
+was made `from`, so core can drop a result made from stems that have since changed.
+
+| choice | why |
+| ------ | --- |
+| rubberband, not `asetrate` + `atempo` | on Chosen (230 s), rubberband took 5.8 s per key on the instrumental, with onsets within ±5 ms. `asetrate`+`atempo` took 1.1 s, but onsets moved +20/−15 ms, which lyrics timed to the original would show |
+| `channels=together` | the guide mix's four channels are shifted as one, so the vocals stay in phase with the instrumental the TV splits them from |
+| float, then levelled and limited | rubberband left every file 0.7–1.2 dB quieter (RMS) than its source, at every setting tried, and overshot stems that peak at −0.09 dBFS: 11–268 clipped samples per file. So it writes float WAV. `FfmpegEncoder.shifted` measures both levels (`volumedetect`), gains the shift back to the source (at most ±3 dB) and limits at −0.18 dBFS, with the limiter's lookahead taken out |
+| FLAC s16, like §2.5 | the made file must line up with the stems it came from, and FLAC adds no priming samples |
+| only when ffmpeg has the filter | the `shift` capability is advertised only when `ffmpeg -filters` lists `rubberband` (§9.1). The bundled and the image's ffmpeg both do |
+
+On Chosen, Fly Away and MAYDAY, keys −3 and +2, through `run_shift`: every made file (12) had 0 clipped samples, and
+its RMS was within 0.16 dB of its source. Onsets moved −10 ms at −3 and +5 ms at +2, the same on the guide mix's
+instrumental and vocal pairs. Lengths matched the source to the sample, except Fly Away at +2, which was 41 samples
+(0.9 ms) short at the end. A job making both stems in 2 keys took 32–41 s on a shared 32-core aarch64 box.
+
 ## 3. The audio profile
 
 Three pure-numpy analyses, each on the stem that can actually answer its question:
@@ -1127,7 +1149,8 @@ last thing that could still be missing. The pattern each one follows, and the fa
 | `stems:melband-mlx` | the `mlx_audio` module | an import rather than a subprocess probe, which only became true with the whisperx 3.8.7rc1 pin: on 3.8.6 the huggingface-hub bound made `mlx-audio` uninstallable alongside whisperx, so this had to run a sidecar interpreter. Gated on the runtime being **installed** and never on the accelerator being Apple Silicon — a Mac without the `mlx` extra cannot run these models, so a hardware-shaped gate would advertise work the box must reject. The platform check is implied, `mlx-audio` only installing on darwin/arm64. Withheld from #3917 until `adapters/melband.py` ran it (#3962) |
 | `stems:audiosep` | the `audio_separator` module | sufficient here in a way it was not for roformer: the zoo's child is this worker's own Python (`python -m encore_worker.adapters.audiosep`, killable since #3919), so an importable module really is the whole requirement, there being no separate binary whose absence could make it unrunnable. Checkpoints download on demand. It was deliberately withheld until the adapter existed, advertising ahead of the implementation being the roformer failure again |
 | the mlx ones, at boot | `hardware.mlx_blocked`: each mlx engine's imports in a **child** interpreter (`mlx.core` and `mlx_audio_io`, then one short WAV read back through `mlx_audio_io.load`, for the `demucs-mlx` engine behind `stems` when demucs-mlx is installed in the worker's own environment — one from ENCORE_MLX_BIN or PATH runs its own Python and is not probed — and `mlx.core` plus the Mel-Band module the adapter imports for `stems:melband-mlx`) | installed is not runnable: an mlx-audio-io built for another mlx passes every gate above and exits 1 on every job (#3581), and one built with another nanobind than mlx imports fine and fails only when an array comes back (#5482). Tried once at boot; a failure drops the capability and prints why, and a probe that only times out keeps it and warns. A tool's own "can't start here" output (`proc.BrokenInstall`) is non-retryable, so a box that still meets one fails the job once |
-| `diarize` | the `pyannote.audio` module | **advertised but not routed on**, which is core's behaviour rather than an oversight: `requiredCapability` maps only fetch / stems / stems-upgrade / stems-remake / align / align-remake and core's source never mentions `diarize`. So it changes no dispatch — it restores what the worker this replaced reported, which is what an operator reads off the dashboard to tell a box that can attribute lines to singers from one that publishes single-colour lyrics. Gated on the module because diarization is an import here, and pyannote is HF-gated and heavy |
+| `shift` | `ffmpeg -filters` listing `rubberband` (`hardware._ffmpeg_shifts`) | a static ffmpeg can be built without librubberband, and a `shift` job on that box would fail on every key. Asked once at boot; an ffmpeg that can't be asked is taken as unable (§2.7) |
+| `diarize` | the `pyannote.audio` module | **advertised but not routed on**, which is core's behaviour rather than an oversight: `requiredCapability` maps only fetch / stems / stems-upgrade / stems-remake / align / align-remake / shift and core's source never mentions `diarize`. So it changes no dispatch — it restores what the worker this replaced reported, which is what an operator reads off the dashboard to tell a box that can attribute lines to singers from one that publishes single-colour lyrics. Gated on the module because diarization is an import here, and pyannote is HF-gated and heavy |
 
 **Backend resolution: an explicit setting always wins**, even when the box cannot honour it, because the
 failure then names the setting — which is what an operator who typed it needs. Auto-selection prefers `mlx` on

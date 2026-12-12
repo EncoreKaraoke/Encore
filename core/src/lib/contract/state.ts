@@ -554,7 +554,7 @@ export interface TvSnapshot {
 }
 
 export type JobType = 'fetch' | 'stems' | 'align';
-export type JobKind = JobType | 'stems-upgrade' | 'stems-remake' | 'align-remake';
+export type JobKind = JobType | 'stems-upgrade' | 'stems-remake' | 'align-remake' | 'shift';
 
 export interface JobBrief {
 	jobId: string;

@@ -21,6 +21,7 @@ import { PROTOCOL, capText, isWaiting, workerCatalogue, workerNotes } from '../.
 import { releaseVersion } from '../release-version';
 import { publishStemFormat, toRelativeKey, stemOutputTag, stemTagOf, lyricsTagOf } from '../media/paths';
 import { queueSidecarTask } from '../media/sidecar';
+import { applyMadeKeys, isShiftTagOf, liveMadeKeyRefsOf, parseMadeKeys } from '../media/made-keys';
 import { PRESENT_BOUND_MS } from '../media/present';
 import { ASR_COMPUTE_TYPES, LYRICS_NOTES, PROFILE_SETTINGS, isTerminalJob, WORKER_STAGES } from '../../contract';
 import { OUTSTANDING_CHAIN, type JobRepository, type TakenBy } from './repository';
@@ -59,9 +60,11 @@ import {
 	settleLyricsGate,
 	reportTerminalFailure,
 	markLyricsQueued,
+	NO_QUEUE_PRIORITY,
 	type TerminalFailureDeps
 } from './process';
 import { cleanJobWork } from '../media/migrate-layout';
+import { keysWanted, songsWithKeys } from './shift';
 import {
 	ackDeadline,
 	progressDeadline,
@@ -100,15 +103,19 @@ export function revokeFrame(held: Job, event: JobEvent): WorkerCommand {
 	return { type: 'job:revoked', jobId: held.id, reason };
 }
 
-/** The stem files a song names now. */
+/** The stem files a song names now, the keys made from them included (#4514). */
 function stemRefsOf(m: Media | undefined): string[] {
-	return [m?.instrumentalRef, m?.vocalsRef, m?.guideMixRef].filter((r): r is string => !!r);
+	return [m?.instrumentalRef, m?.vocalsRef, m?.guideMixRef, ...liveMadeKeyRefsOf(m)].filter((r): r is string => !!r);
 }
 
-/** The stem files a completion says it wrote, as store refs. */
+/** The stem files a completion says it wrote, as store refs: a separation's, or a `shift`'s keys. */
 function reportedStemRefs(msg: Extract<WorkerMessage, { type: 'job:complete' }>): string[] {
 	const s = msg.artifacts?.stems;
-	return [s?.instrumental, s?.vocals, s?.guideMix].map((u) => toRelativeKey(u)).filter((r): r is string => !!r);
+	const made = msg.artifacts?.keys?.made;
+	const keys = Array.isArray(made) ? made.flatMap((k) => [k?.instrumental, k?.guideMix]) : [];
+	return [s?.instrumental, s?.vocals, s?.guideMix, ...keys]
+		.map((u) => (typeof u === 'string' ? toRelativeKey(u) : undefined))
+		.filter((r): r is string => !!r);
 }
 
 const STEMS_DIR = 'derived/stems/';
@@ -125,8 +132,10 @@ function ownStemOutput(
 	const tag = stemOutputTag(jobId);
 	return refs.flatMap((ref) => {
 		const name = ref.startsWith(dir) ? ref.slice(dir.length) : '';
-		const owner = name.slice(0, Math.max(0, name.indexOf(`-${tag}-`)));
-		if (!owner || (mediaId && owner !== mediaId) || tagOf(owner, name) !== tag) return [];
+		const owner = name.slice(0, Math.max(0, name.indexOf(`-${tag}`)));
+		// A `shift` job's files carry its tag and the key (`isShiftTagOf`, #4514).
+		const its = owner ? tagOf(owner, name) : null;
+		if (!owner || (mediaId && owner !== mediaId) || !its || (its !== tag && !isShiftTagOf(tag, its))) return [];
 		return [{ mediaId: owner, ref }];
 	});
 }
@@ -255,7 +264,7 @@ export interface WorkerHubDeps {
 	mediaStore?: MediaStoreConfig;
 	/** The room's queue, read when what the fleet offers changes: whose "no maker" that change just flipped. REQUIRED,
 	 *  so a construction that forgets it fails typecheck: nothing else would notice, the re-tell would just go quiet. */
-	queueEntries: () => readonly { id?: string; status: string; mediaId: string }[];
+	queueEntries: () => readonly { id?: string; status: string; mediaId: string; keyShift?: number }[];
 	/** The playing entry, so a re-separation waits until the song's turn is over (`waitsForTurn`). */
 	currentEntryId?: () => string | null;
 	/** Deletes stem files a re-separation replaced, or wrote and lost, once no screen needs them (`settle`). Optional
@@ -418,8 +427,12 @@ const optRef = (v: unknown) => v == null || typeof v === 'string';
 function artifactsOk(a: unknown): boolean {
 	if (a == null) return true;
 	if (!isObj(a)) return false;
-	const { stems, lyrics } = a;
+	const { stems, lyrics, keys } = a;
 	if (stems != null && !(isObj(stems) && [stems.instrumental, stems.vocals, stems.guideMix].every(optRef)))
+		return false;
+	// A `shift`'s keys: each entry is read again by `parseMadeKeys`, which drops any that names another song's files.
+	if (keys != null && !(isObj(keys) && typeof keys.from === 'string' && Array.isArray(keys.made))) return false;
+	if (keys != null && !(keys.made as unknown[]).every((k) => isObj(k) && optRef(k.instrumental) && optRef(k.guideMix)))
 		return false;
 	if (lyrics == null) return true;
 	if (!isObj(lyrics) || !optRef(lyrics.uri)) return false;
@@ -541,6 +554,9 @@ export class WorkerHub {
 	/** Re-separations that finished while their song was playing: the TV reloads a changed src from 0, so the new
 	 *  stems go in when the turn ends. Mirrored in `held_completions` (`jobs.hold`), so a restart keeps it (#1317). */
 	#held: { job: Job; msg: Extract<WorkerMessage, { type: 'job:complete' }> }[] = [];
+	/** The keys a `shift` was sent, by song and the instrumental it was made from (#4514): a key is asked for once
+	 *  per stems, so one a worker failed or left out is shifted live rather than asked for on every tick. */
+	#keysTried = new Map<string, Set<number>>();
 	/** Workers that refused a job as an action they do not know, so it is offered to another. */
 	#unknownTo = new Map<string, Set<string>>();
 	/** The version each refuser said hello with when it refused: a hello with another one forgets its refusals. */
@@ -821,13 +837,14 @@ export class WorkerHub {
 		const songs: BoxSong[] = [];
 		const seen = new Set<string>();
 		for (const j of this.#d.jobs.listByStatus('assigned', 'running')) {
-			if (seen.has(j.mediaId)) continue;
+			// A key made ahead runs on a song that is ready already (#4514): no song waits on it.
+			if (seen.has(j.mediaId) || j.jobType === 'shift') continue;
 			seen.add(j.mediaId);
 			const leftSec = j.status === 'running' ? (j.etaSec ?? this.#etaFor(j)) : makeSec(j);
 			songs.push({ songId: j.mediaId, leftSec });
 		}
 		for (const j of this.#inLineOrder(this.#d.jobs.listByStatus('queued'))) {
-			if (seen.has(j.mediaId)) continue;
+			if (seen.has(j.mediaId) || j.jobType === 'shift') continue;
 			seen.add(j.mediaId);
 			songs.push({ songId: j.mediaId, makeSec: makeSec(j) });
 		}
@@ -1377,7 +1394,7 @@ export class WorkerHub {
 	 *  deletes its row) is ignored, but the files it wrote are named nowhere: they go. */
 	#dropCancelled(msg: Extract<WorkerMessage, { type: 'job:complete' }>, job: Job | null): void {
 		// A job that is still live, or finished, may be another worker's under the same names.
-		const remakes = job && (reSeparates(job.jobType) || job.jobType === 'align-remake');
+		const remakes = job && (reSeparates(job.jobType) || job.jobType === 'align-remake' || job.jobType === 'shift');
 		if (job && (job.status === 'ready' || !isTerminalJob(job.status) || !remakes)) return;
 		this.#retireOwnOutput(msg, job?.mediaId);
 		this.#retireOwnLyrics(msg, job?.mediaId);
@@ -1544,6 +1561,7 @@ export class WorkerHub {
 		msg: Extract<WorkerMessage, { type: 'job:complete' }>,
 		settings: ProcessSettings | undefined
 	): void {
+		if (job.jobType === 'shift') return this.#applyKeys(job, msg);
 		const separator = separatorFor(job.jobType, settingsFor(settings, job));
 		let replaced: string[] = [];
 		let lost = false;
@@ -1569,6 +1587,9 @@ export class WorkerHub {
 				// A SIBLING of `stems`, not a member, and written even on an empty report: its PRESENCE
 				// alone completes the stems gate (gates.ts).
 				setMediaSongProfile(job.mediaId, msg.artifacts?.songProfile, this.#d.mediaById);
+				// Keys made from the stems this replaced are stale: `stemRefsOf` stopped naming them, so they retire below.
+				const m = this.#d.mediaById.get(job.mediaId);
+				if (m?.madeKeys && m.madeKeys.from !== m.instrumentalRef) m.madeKeys = undefined;
 			}
 			if (reSeparates(job.jobType)) {
 				const live = stemRefsOf(this.#d.mediaById.get(job.mediaId));
@@ -1606,6 +1627,23 @@ export class WorkerHub {
 		// Not held for the turn: the TV reads a lyrics document whole, once, and swaps a changed one in at a gap.
 		const doomed = staleLyrics;
 		if (doomed.length > 0) void queueSidecarTask(job.mediaId, async () => this.#d.deleteRefs?.(doomed));
+	}
+
+	/** A `shift` completion (#4514): its keys join the song's, only if made from the instrumental it plays now. A key
+	 *  made again displaces its old files, and a result made from stems since replaced is retired whole. */
+	#applyKeys(job: Job, msg: Extract<WorkerMessage, { type: 'job:complete' }>): void {
+		const m = this.#d.mediaById.get(job.mediaId);
+		const tag = stemOutputTag(job.id);
+		const done = parseMadeKeys(job.mediaId, msg.artifacts?.keys);
+		// Only this job's own files: a frame cannot point the song at files another job wrote.
+		const own = (ref: string) => isShiftTagOf(tag, stemTagOf(job.mediaId, ref.split('/').pop()!) ?? '');
+		const made = done && { from: done.from, made: done.made.filter((k) => own(k.instrumental)) };
+		for (const k of made?.made ?? []) if (k.guideMix && !own(k.guideMix)) delete k.guideMix;
+		const { applied, displaced } = m ? applyMadeKeys(m, made) : { applied: false, displaced: [] };
+		if (!applied) return this.#retireOwnOutput(msg, job.mediaId);
+		this.#d.persistMedia?.(job.mediaId);
+		this.#retire(job.mediaId, displaced);
+		this.#retireOwnOutput(msg, job.mediaId); // anything it reported and the song does not name
 	}
 
 	/** running → requeue (retryable, attempts left) or failed (terminal). Frees the slot either way. */
@@ -1728,6 +1766,30 @@ export class WorkerHub {
 		this.#retryAt.set(jobId, this.#d.now() + retryDelayMs(attempts));
 	}
 
+	/** Every tick, before `dispatch`: a key a waiting turn is set to that its ready song has not made gets a `shift`
+	 *  job (#4514). Only while some worker can make one, so no job sits unservable and fails. A queued one takes every
+	 *  key wanted when it is assigned; one running leaves the keys set since to the next tick after it ends. */
+	makeKeys(): void {
+		const entries = this.#d.queueEntries();
+		const songs = songsWithKeys(entries);
+		for (const key of this.#keysTried.keys()) if (!songs.includes(key.split('\n')[0]!)) this.#keysTried.delete(key);
+		if (songs.length === 0 || !this.#d.registry.list().some((w) => w.capabilities.includes('shift'))) return;
+		for (const id of songs) {
+			const m = this.#d.mediaById.get(id);
+			const tried = this.#keysTried.get(`${id}\n${m?.instrumentalRef}`);
+			if (!keysWanted(m, entries).some((k) => !tried?.has(k))) continue;
+			const live = this.#d.jobs.findLive(id, 'shift');
+			if (live && !isTerminalJob(live.status)) continue;
+			this.#d.jobs.supersedeForRerun(id, 'shift');
+			this.#d.jobs.enqueue(id, 'shift', NO_QUEUE_PRIORITY, this.#d.now());
+		}
+	}
+
+	#keysAsked(m: Media, keys: readonly number[]): void {
+		const at = `${m.id}\n${m.instrumentalRef}`;
+		this.#keysTried.set(at, new Set([...(this.#keysTried.get(at) ?? []), ...keys]));
+	}
+
 	/** Plans assignments against live capacity, then per job: assign (ack lease) + claim slot + send
 	 *  job:assign. Idempotent — safe after any event that frees capacity or enqueues work. */
 	dispatch(): void {
@@ -1772,7 +1834,14 @@ export class WorkerHub {
 			const pending = this.#d.jobs.byId(jobId);
 			if (!pending) continue; // vanished between planning and dispatch
 			const media = this.#d.mediaById.get(pending.mediaId);
-			const params = assignParams(pending.jobType, media, settingsFor(settings, pending), pending.id);
+			// A `shift` takes the keys wanted NOW: a singer may have changed theirs while it queued (#4514).
+			const keys = pending.jobType === 'shift' ? keysWanted(media, entries) : [];
+			if (pending.jobType === 'shift' && keys.length === 0) {
+				this.#d.jobs.cancel(jobId, now);
+				continue;
+			}
+			if (pending.jobType === 'shift') this.#keysAsked(media!, keys);
+			const params = assignParams(pending.jobType, media, settingsFor(settings, pending), pending.id, keys);
 			// The REQUEST, not the truth: a worker's own resolved model overwrites these via reportFacts. The
 			// worker's profile is stamped HERE so a failed or abandoned attempt still says what it ran on.
 			const profile = this.#d.registry.get(workerId)?.profile ?? {};

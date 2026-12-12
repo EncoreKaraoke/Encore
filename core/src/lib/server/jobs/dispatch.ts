@@ -59,10 +59,20 @@ export function assignParams(
 	jobType: JobType,
 	media: Media | undefined,
 	settings?: ProcessSettings,
-	jobId?: string
+	jobId?: string,
+	/** A `shift` job's: the keys the song's waiting turns want made (`keysWanted`), read as it is assigned. */
+	keys: readonly number[] = []
 ): JobParams {
 	const fetcher = media ? fetcherFor(media.source, settings?.defaultFetcher) : DEFAULT_FETCHER;
 	if (jobType === 'fetch') return { fetcher, ...annotationKeys(media) };
+	if (jobType === 'shift') {
+		return {
+			...(media?.instrumentalRef ? { instrumentalRef: media.instrumentalRef } : {}),
+			...(media?.guideMixRef ? { guideMixRef: media.guideMixRef } : {}),
+			keys: [...keys],
+			...(jobId ? { outputTag: stemOutputTag(jobId) } : {})
+		};
+	}
 	// A kept original is a LOCAL source, with the watch URL along for a worker that cannot see the volume.
 	const acquire: JobParams =
 		media && keptOriginal(jobType, media)
@@ -235,7 +245,8 @@ export function requiredCapability(jobType: JobType, settings?: ProcessSettings)
 		const engineCapability = getEngine(engineId)?.capability ?? 'stems';
 		return model && isWorkerModel(model) ? modelCapability(model) : engineCapability;
 	}
-	// Any aligner can remake lyrics; a worker older than the remake refuses it at accept (`#onReject`).
+	// Any aligner can remake lyrics; a worker older than the remake refuses it at accept (`#onReject`). A `shift` needs
+	// `shift`, which a worker advertises only when its ffmpeg has the rubberband filter (#4514).
 	return jobType === 'align-remake' ? 'align' : jobType;
 }
 

@@ -15,6 +15,7 @@ import os
 from collections.abc import Sequence
 
 from encore_worker.adapters.cli import ToolFailed, run
+from encore_worker.adapters.ffprobe import FfmpegProbe
 
 #: The size/CPU knee: lossless at every level, and 5 encoded a 230 s stem in 0.53 s against level 8's 0.95 s
 #: for 1% more bytes (#1754). Files written at 8 before still decode the same.
@@ -108,6 +109,52 @@ def encode_guide_mix_argv(
     )
 
 
+#: A ceiling of -0.18 dBFS, no make-up gain (`level=false`), its lookahead delay taken out (`latency=true`).
+SHIFT_LIMITER = "alimiter=limit=0.98:attack=5:release=50:level=false:latency=true"
+
+#: The most a shifted stem's level is moved back to its source's: Rubber Band lost 0.7-1.2 dB on every song.
+SHIFT_GAIN_LIMIT_DB = 3.0
+
+
+def shift_argv(source: str, out_path: str, semitones: int, ffmpeg_bin: str = "ffmpeg") -> list[str]:
+    """A stem (or the 4-channel guide mix) in another key at the same length and channel order (#4514), as
+    32-bit float WAV, so a peak the shift overshoots is kept for `shift_level_argv`.
+
+    Rubber Band's quality mode, every channel shifted together so the guide's pairs stay in phase. Measured on
+    the benchmark songs in docs/arch/05-worker.md §2.7."""
+    ratio = 2 ** (semitones / 12)
+    rubberband = f"rubberband=pitch={ratio:.6f}:pitchq=quality:transients=crisp:channels=together"
+    return ffmpeg_argv(ffmpeg_bin, source, ["-af", rubberband, "-c:a", "pcm_f32le", "-f", "wav"], out_path)
+
+
+def shift_level_argv(
+    shifted: str,
+    out_path: str,
+    gain_db: float,
+    ffmpeg_bin: str = "ffmpeg",
+    level: int = DEFAULT_COMPRESSION_LEVEL,
+) -> list[str]:
+    """The shifted WAV back at its source's level, then limited, so a stem that peaks near full scale comes
+    out unclipped, as FLAC s16 like every stem (docs/arch/05-worker.md §2.5)."""
+    return ffmpeg_argv(
+        ffmpeg_bin,
+        shifted,
+        [
+            "-af",
+            f"volume={gain_db:.2f}dB,{SHIFT_LIMITER}",
+            "-c:a",
+            "flac",
+            "-compression_level",
+            str(level),
+            "-sample_fmt",
+            "s16",
+            "-f",
+            "flac",
+        ],
+        out_path,
+    )
+
+
 class FfmpegEncoder:
     """Runs the recipes above. The only part of this module that touches a process."""
 
@@ -125,6 +172,23 @@ class FfmpegEncoder:
     def guide_mix(self, instrumental: str, vocals: str, out_path: str) -> str:
         argv = encode_guide_mix_argv(instrumental, vocals, out_path, self._bin, self._level)
         self._must_produce(argv, out_path, "build the guide mix")
+        return out_path
+
+    def shifted(self, source: str, out_path: str, semitones: int) -> str:
+        """Shift, then put the level back where the source had it (RMS) and limit (`shift_level_argv`)."""
+        raw = f"{out_path}.shift.wav"
+        try:
+            what = f"shift {source} by {semitones:+d}"
+            self._must_produce(shift_argv(source, raw, semitones, self._bin), raw, what)
+            probe = FfmpegProbe(self._bin)
+            was, now = probe.mean_dbfs(source), probe.mean_dbfs(raw)
+            off = 0.0 if was is None or now is None else was - now
+            gain = max(-SHIFT_GAIN_LIMIT_DB, min(SHIFT_GAIN_LIMIT_DB, off))
+            argv = shift_level_argv(raw, out_path, gain, self._bin, self._level)
+            self._must_produce(argv, out_path, f"level {source} shifted by {semitones:+d}")
+        finally:
+            if os.path.exists(raw):
+                os.remove(raw)
         return out_path
 
     def _must_produce(self, argv: Sequence[str], out_path: str, what: str) -> None:

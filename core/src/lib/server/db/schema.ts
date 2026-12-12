@@ -241,6 +241,8 @@ export const media = sqliteTable('media', {
 	vocalsRef: text('vocals_ref'),
 	// Both stems in ONE 4-channel file, so the TV plays through a single element: two would be two clocks that cannot be sample-locked from script. Nullable with meaningful null — no mix falls back to the legacy two-element path, so no backfill is required.
 	guideMixRef: text('guide_mix_ref'),
+	// The keys made ahead for queued singers (MadeKeys as JSON, #4514). One column: nothing queries inside it.
+	madeKeys: text('made_keys'),
 	// One column, not a table: nothing queries inside it. NULL means the job has not run and the gate reads still-processing; an all-nulls profile INSIDE the JSON means analysis ran and found nothing, a FINISHED song. Losing that distinction strands a silent-vocal song forever.
 	songProfile: text('song_profile'),
 	lyricsRef: text('lyrics_ref'),
@@ -459,7 +461,7 @@ export const jobs = sqliteTable(
 		// NULLABLE: an internal caller imposes no cap. See docs/SERVER.md#idempotency-and-the-process-cap.
 		singerId: text('singer_id'),
 		jobType: text('job_type', {
-			enum: ['fetch', 'stems', 'align', 'stems-upgrade', 'stems-remake', 'align-remake']
+			enum: ['fetch', 'stems', 'align', 'stems-upgrade', 'stems-remake', 'align-remake', 'shift']
 		}).notNull(),
 		status: text('status', {
 			enum: ['queued', 'assigned', 'running', 'ready', 'failed', 'canceled']
@@ -542,7 +544,7 @@ export const jobAttempts = sqliteTable(
 		mediaId: text('media_id').notNull(),
 		processingId: text('processing_id').notNull(),
 		jobType: text('job_type', {
-			enum: ['fetch', 'stems', 'align', 'stems-upgrade', 'stems-remake', 'align-remake']
+			enum: ['fetch', 'stems', 'align', 'stems-upgrade', 'stems-remake', 'align-remake', 'shift']
 		}).notNull(),
 		attempt: integer('attempt').notNull().default(1),
 		workerId: text('worker_id'),

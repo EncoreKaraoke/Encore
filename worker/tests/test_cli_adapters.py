@@ -34,6 +34,7 @@ from encore_worker.adapters.cli import (
     parse_vtt,
     volume_argv,
 )
+from encore_worker.adapters.ffprobe import parse_mean_volume
 
 # ── argv ─────────────────────────────────────────────────────────────────────────────────────────
 
@@ -120,6 +121,14 @@ def test_an_unmeasurable_file_reports_zero_meaning_unknown() -> None:
 def test_parses_peak_volume_including_silence() -> None:
     assert parse_max_volume("[Parsed_volumedetect_0] max_volume: -3.4 dB") == -3.4
     assert parse_max_volume("[Parsed_volumedetect_0] max_volume: -91.0 dB") == -91.0
+
+
+def test_parses_the_rms_level_a_key_shift_is_levelled_back_to() -> None:
+    out = (
+        "[Parsed_volumedetect_0 @ 0x1] mean_volume: -11.5 dB\n[Parsed_volumedetect_0 @ 0x1] max_volume: -0 dB"
+    )
+    assert parse_mean_volume(out) == -11.5
+    assert parse_mean_volume("Invalid data found when processing input") is None
 
 
 def test_an_unmeasurable_peak_is_none_never_zero() -> None:
