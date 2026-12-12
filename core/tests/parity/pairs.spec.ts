@@ -1978,6 +1978,8 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 						...drop.map((s) => `${s} { display: none !important; }`)
 					].join('\n');
 					if (css) await on.addStyleTag({ content: css });
+					// #5433: a CI shot drew a frame from before the masks, which its DOM already had. Render one with them first.
+					await on.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 				};
 				await hide(proto, masks?.proto, protoDrop);
 				await hide(page, masks?.app, appDrop);
