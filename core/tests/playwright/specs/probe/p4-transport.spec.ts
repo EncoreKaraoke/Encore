@@ -84,6 +84,35 @@ async function awaitPlayhead(tv: Page, seconds: number): Promise<void> {
 		.toBeGreaterThan(seconds);
 }
 
+/**
+ * The master once `ok` holds of it (#5467: in place of a dwell before each reading). `what` names the claim the reading
+ * is for, so a timeout says which one never came.
+ */
+async function masterWhen(tv: Page, ok: (m: MediaReading) => boolean, what: string): Promise<MediaReading> {
+	let last = null as MediaReading | null;
+	await expect
+		.poll(
+			async () => {
+				last = await readMaster(tv);
+				return last ? ok(last) : false;
+			},
+			{ timeout: 15_000, message: what }
+		)
+		.toBe(true);
+	return last!;
+}
+
+/** A skip, and the server on the next turn (or on none) before the next one is sent. */
+async function skipOnce(world: World, phone: Page, from: string): Promise<void> {
+	await transportTap(phone, 'skip');
+	await expect
+		.poll(async () => (await serverPlayback(world.baseURL)).state.currentEntryId, {
+			timeout: 15_000,
+			message: `the skip never moved the stage off ${from}`
+		})
+		.not.toBe(from);
+}
+
 interface Stage {
 	worker: Awaited<ReturnType<typeof startFakeWorker>>;
 	phones: Page[];
@@ -135,14 +164,13 @@ test('T0 · the TV mounts the instrumental and really plays it', async ({ world 
 	try {
 		const m0 = await awaitMaster(tv);
 		expect(m0.src, `src=${m0.src}`).toContain('instrumental');
-		// A MEASUREMENT INTERVAL, not a workaround: both readings below are rates.
-		await tv.waitForTimeout(2500);
-		const m1 = await awaitMaster(tv);
+		// Both readings below are rates: the second is taken once the playhead has moved past 1 s from the first.
+		const m1 = await masterWhen(tv, (m) => m.currentTime - m0.currentTime > 1.0, 'the playhead never moved 1 s');
 		const dDecoded = (m1.decoded ?? 0) - (m0.decoded ?? 0);
 		expect(
 			dDecoded,
 			`audio must be decoding for the transport to act on a playing song: decoded ${m0.decoded} → ` +
-				`${m1.decoded} (+${dDecoded}) over 2.5s`
+				`${m1.decoded} (+${dDecoded}) over the playhead's first second`
 		).toBeGreaterThan(0);
 		expect(
 			m1.currentTime - m0.currentTime,
@@ -160,8 +188,7 @@ test('T1a/T1b/T3 · pause stops the master, holds the playhead, and the server s
 		await awaitPlayhead(tv, 1.5);
 		const beforePause = await awaitMaster(tv);
 		await transportTap(phone, 'playPause');
-		await tv.waitForTimeout(800);
-		const afterPause = await awaitMaster(tv);
+		const afterPause = await masterWhen(tv, (m) => m.paused, 'T1a: the master never paused');
 		expect(
 			afterPause.paused,
 			`T1a: paused=${afterPause.paused}, currentTime=${afterPause.currentTime.toFixed(2)}`
@@ -229,13 +256,14 @@ test('T1c/T1d · resume picks up where the pause left off', async ({ world }) =>
 	const phone = phones[0]!;
 	try {
 		await transportTap(phone, 'playPause');
-		await tv.waitForTimeout(800);
-		const afterPause = await awaitMaster(tv);
-		expect(afterPause.paused, 'the pause must land before the resume can be measured').toBe(true);
+		const afterPause = await masterWhen(tv, (m) => m.paused, 'the pause must land before the resume can be measured');
 
 		await transportTap(phone, 'playPause');
-		await tv.waitForTimeout(1600);
-		const afterResume = await awaitMaster(tv);
+		const afterResume = await masterWhen(
+			tv,
+			(m) => !m.paused && (m.decoded ?? 0) > (afterPause.decoded ?? 0),
+			'T1c: the master never played and decoded again'
+		);
 		expect(afterResume.paused, `T1c: paused=${afterResume.paused}`).toBe(false);
 		expect(
 			(afterResume.decoded ?? 0) - (afterPause.decoded ?? 0),
@@ -257,17 +285,25 @@ test('T2a/T2b · a seek lands on the target and playback continues from there', 
 		// NO SEEK CONTROL EXISTS on the phone, so the command goes over a raw `play.seek` op — the same server
 		// path a control would use, plus the TV's jump-when-delta>1.5s handler.
 		const seekTarget = 4;
+		const from = await awaitMaster(tv);
+		const sentAt = Date.now();
 		await sendPlayerCommand(phone, { cmd: 'seek', positionSec: seekTarget });
-		// The TV effect needs a >1.5s delta and re-runs on the seekSec change; let the WS frame and a rAF land.
-		await tv.waitForTimeout(400);
-		const afterSeek = await awaitMaster(tv);
+		// The TV jumps (a >1.5 s delta, on the seekSec change): ahead of where playing alone could have got it since.
+		const afterSeek = await masterWhen(
+			tv,
+			(m) => m.currentTime - from.currentTime > (Date.now() - sentAt) / 1000 + 1,
+			`T2a: the TV never jumped toward ${seekTarget}s`
+		);
 		expect(
 			Math.abs(afterSeek.currentTime - seekTarget),
 			`T2a: currentTime=${afterSeek.currentTime.toFixed(2)}, target=${seekTarget}`
 		).toBeLessThan(3);
 
-		await tv.waitForTimeout(2000);
-		const afterSeekPlay = await awaitMaster(tv);
+		const afterSeekPlay = await masterWhen(
+			tv,
+			(m) => m.currentTime - afterSeek.currentTime > 1.0,
+			'T2b: the playhead never moved on 1 s past the seek'
+		);
 		expect(
 			(afterSeekPlay.decoded ?? 0) - (afterSeek.decoded ?? 0),
 			`T2b: decoding must continue past the seek — decoded ${afterSeek.decoded} → ${afterSeekPlay.decoded}`
@@ -315,15 +351,18 @@ test('T7 · restart snaps the playhead to 0 and keeps decoding', async ({ world 
 			.toBeGreaterThan(2.5);
 		const beforeRestart = await awaitMaster(tv);
 		await transportTap(phone, 'restart');
-		await tv.waitForTimeout(600);
-		const afterRestart = await awaitMaster(tv);
+		// Played on, the playhead only climbs from past 2.5 s; under 2 s it has snapped back.
+		const afterRestart = await masterWhen(tv, (m) => m.currentTime < 2.0, 'T7a: the playhead never snapped back');
 		expect(
 			afterRestart.currentTime,
 			`T7a: before=${beforeRestart.currentTime.toFixed(2)}, after=${afterRestart.currentTime.toFixed(2)}`
 		).toBeLessThan(2.0);
 
-		await tv.waitForTimeout(1200);
-		const restartPlaying = await awaitMaster(tv);
+		const restartPlaying = await masterWhen(
+			tv,
+			(m) => m.currentTime - afterRestart.currentTime > 0.4,
+			'T7b: the playhead never moved on after the restart'
+		);
 		expect(
 			(restartPlaying.decoded ?? 0) - (afterRestart.decoded ?? 0),
 			`T7b: decoded ${afterRestart.decoded} → ${restartPlaying.decoded}`
@@ -353,8 +392,11 @@ test('T1e/T1f · skip advances to the next song and that song decodes', async ({
 		const afterSkip = await awaitMaster(tv);
 		expect(afterSkip.src, `T1e: before=${preSkip.src}, after=${afterSkip.src}`).toContain('instrumental');
 
-		await tv.waitForTimeout(2000);
-		const nextPlaying = await awaitMaster(tv);
+		const nextPlaying = await masterWhen(
+			tv,
+			(m) => !m.paused && (m.decoded ?? 0) > 24576,
+			'T1f: the next song never decoded past its preload'
+		);
 		expect(
 			nextPlaying.decoded ?? 0,
 			`T1f: decoded=${nextPlaying.decoded}, paused=${nextPlaying.paused}, ` +
@@ -378,7 +420,12 @@ test('T2-oob · a seek beyond the duration must not advance the rotation', async
 		expect(before.state.isPlaying, 'the room must be playing for the seek to reach the element').toBe(true);
 
 		await sendPlayerCommand(phone, { cmd: 'seek', positionSec: 9999 });
-		await phone.waitForTimeout(1800);
+		// The advance, when it comes, is the TV's `ended` report: read the claim once it has come, or after 5 s with none.
+		const current = async () => (await serverPlayback(world.baseURL)).state.currentEntryId;
+		await expect
+			.poll(current, { timeout: 5_000 })
+			.not.toBe(before.state.currentEntryId)
+			.catch(() => {});
 		const after = await serverPlayback(world.baseURL);
 		expect(
 			after.state.currentEntryId,
@@ -391,7 +438,7 @@ test('T2-oob · a seek beyond the duration must not advance the rotation', async
 });
 
 test('T6 · skipping the last song returns the server to no-current', async ({ world }) => {
-	const { worker, phones, tv } = await stage(world, [TRACKS.caroline, TRACKS.believin], 2);
+	const { worker, phones } = await stage(world, [TRACKS.caroline, TRACKS.believin], 2);
 	const phone = phones[0]!;
 	try {
 		// DRAIN EVERY REMAINING TURN by skipping, so "the last song" is genuinely the last one: one processed
@@ -400,8 +447,7 @@ test('T6 · skipping the last song returns the server to no-current', async ({ w
 		for (let i = 0; i < 6; i++) {
 			const { state } = await serverPlayback(world.baseURL);
 			if (!state.currentEntryId) break;
-			await transportTap(phone, 'skip');
-			await tv.waitForTimeout(1200);
+			await skipOnce(world, phone, state.currentEntryId);
 		}
 		const srv = await serverPlayback(world.baseURL);
 		expect(
@@ -425,8 +471,7 @@ test('T5 · there is NO transport at all when there is nothing to play', async (
 		for (let i = 0; i < 6; i++) {
 			const { state } = await serverPlayback(world.baseURL);
 			if (!state.currentEntryId) break;
-			await transportTap(phone, 'skip');
-			await tv.waitForTimeout(1200);
+			await skipOnce(world, phone, state.currentEntryId);
 		}
 		expect((await serverPlayback(world.baseURL)).state.currentEntryId, 'the room must be drained first').toBeNull();
 		// Waits for the emptiness to have REACHED the phone: the card's copy is derived from the room the client

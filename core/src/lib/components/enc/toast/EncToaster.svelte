@@ -13,6 +13,7 @@
 	import { toasterPlace, type ToasterPlace } from './place';
 	import { dismiss, liveToast } from './toast';
 	import EncToast from './EncToast.svelte';
+	import { passModalFocus } from './modal-pass';
 	import { heldSheets } from '../sheet/back-hold';
 	import { layout } from '$lib/client/layout.svelte';
 	import { t } from '$lib/copy';
@@ -121,7 +122,7 @@
   words land in a region already there. The toast drawn on screen is no live region. -->
 <div class="vh" data-region="toast-live" aria-live="polite" aria-atomic="true">{polite}</div>
 <div class="vh" data-region="toast-alert" aria-live="assertive" aria-atomic="true">{assertive}</div>
-<div data-region="toast-shown">
+<div data-region="toast-shown" use:passModalFocus>
 	{#if Toaster}
 		<div
 			class="enc-toaster"

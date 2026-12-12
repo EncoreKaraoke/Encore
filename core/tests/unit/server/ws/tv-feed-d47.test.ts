@@ -92,12 +92,34 @@ async function connect(tvId: string): Promise<Client> {
 	return client;
 }
 
+/** Polls `ok` (a 10 ms step) until it holds. */
 async function until(ok: () => boolean, ms = 3_000): Promise<void> {
 	const deadline = Date.now() + ms;
 	while (!ok()) {
 		if (Date.now() > deadline) throw new Error('timed out');
 		await Bun.sleep(10);
 	}
+}
+
+/** Closes the sockets and waits for each close to finish: the server's close frame comes back after its handler has run,
+ *  so the next test starts on a channel that has seen them go (#5467: was a 100 ms sleep). */
+async function bye(...clients: Client[]): Promise<void> {
+	const closed = clients.map(
+		({ ws }) =>
+			new Promise<void>((resolve) => {
+				if (ws.readyState === WebSocket.CLOSED) return resolve();
+				ws.addEventListener('close', () => resolve(), { once: true });
+				ws.close();
+			})
+	);
+	await Promise.all(closed);
+}
+
+/** Every frame the server sent the socket before this, received: a `tv:ping` answered after them, on the same socket. */
+async function settled(c: Client): Promise<void> {
+	const t0 = Math.random();
+	c.ws.send(JSON.stringify({ type: 'tv:ping', t0 }));
+	await until(() => c.frames.some((f) => f.type === 'tv:pong' && f.t0 === t0));
 }
 
 const deltas = (c: Client) => c.frames.filter((f) => f.t === 'delta').flatMap((f) => f.d ?? []);
@@ -131,8 +153,7 @@ describe('the TV feed (D-47)', () => {
 		});
 		expect(snap.timings).toMatchObject({ noticeMs: 5000, featuredMs: 10000, soFarMs: 10000, phaseMs: 8000 });
 		expect(snap.scenePayload.scene).toBe(snap.scene);
-		tv.ws.close();
-		await Bun.sleep(100);
+		await bye(tv);
 	});
 
 	test("tv:audio: the room's TV's blocked sound goes out whole as tv.status and as the T-07 scene; a bad one is refused", async () => {
@@ -159,8 +180,7 @@ describe('the TV feed (D-47)', () => {
 		await until(() => deltas(tv).filter((d) => d.type === 'tv.status').length === claimed + 2);
 		expect(deltas(tv).findLast((d) => d.type === 'tv.status')!.screen).toMatchObject({ audioBlocked: false });
 		expect(app.screens?.audio()).toBe('ok');
-		tv.ws.close();
-		await Bun.sleep(100);
+		await bye(tv);
 	});
 
 	test("only the seat is the room's TV: a second full stage is a copy until it takes the seat", async () => {
@@ -179,9 +199,7 @@ describe('the TV feed (D-47)', () => {
 		b.ws.send(JSON.stringify({ type: 'tv:claim' }));
 		await until(() => told(b).copy === undefined);
 		await until(() => told(a).copy === true);
-		a.ws.close();
-		b.ws.close();
-		await Bun.sleep(100);
+		await bye(a, b);
 	});
 
 	test('a seat move between two sockets of one screen tells the one that lost it it is a copy', async () => {
@@ -196,9 +214,7 @@ describe('the TV feed (D-47)', () => {
 		await until(() => seated(b));
 		await until(() => told(a).copy === true);
 		expect(told(b).copy).toBeUndefined();
-		a.ws.close();
-		b.ws.close();
-		await Bun.sleep(100);
+		await bye(a, b);
 	});
 
 	test('a reload goes to an open screen at once, with who asked and when', async () => {
@@ -206,8 +222,7 @@ describe('the TV feed (D-47)', () => {
 		expect(app.screens?.reload('tv147c', alex)).toBe('sent');
 		await until(() => tv.frames.some((f) => f.t === 'event'));
 		expect(tv.frames.find((f) => f.t === 'event')!.e).toMatchObject({ kind: 'tv.reload', by: alex });
-		tv.ws.close();
-		await Bun.sleep(100);
+		await bye(tv);
 	});
 
 	test('#5268: a screen silent past a ping, its socket not yet dropped, gets the reload now AND at its next connect', async () => {
@@ -248,8 +263,7 @@ describe('the TV feed (D-47)', () => {
 		expect(reloadFor(again as ServerFrame, blocked)).toBe(true);
 		expect(reloadFor(again as ServerFrame, blocked)).toBe(true);
 		expect(reloadFor(again as ServerFrame, () => broken)).toBe(true);
-		back.ws.close();
-		await Bun.sleep(100);
+		await bye(back);
 	});
 
 	test('#4610: the TV page reads the frame core sends as an order to reload, and no other frame it hears as one', async () => {
@@ -265,8 +279,7 @@ describe('the TV feed (D-47)', () => {
 		// A notice is an event too, and the party client keeps it (`#notice`); it is not a reload.
 		const notice = { t: 'event', e: { kind: 'notice', notice: {} } } as unknown as ServerFrame;
 		expect(isReloadOrder(notice)).toBe(false);
-		tv.ws.close();
-		await Bun.sleep(100);
+		await bye(tv);
 	});
 
 	test('a screen away tonight gets ONE queued reload, the newest, first thing when it next connects; never one unknown', async () => {
@@ -286,13 +299,11 @@ describe('the TV feed (D-47)', () => {
 		expect(back.frames.findIndex((f) => f.t === 'event')).toBeLessThan(
 			back.frames.findIndex((f) => f.t === 'snapshot')
 		);
-		back.ws.close();
-		await Bun.sleep(100);
+		await bye(back);
 		// Delivered once, then cleared.
 		const again = await connect('tv147d');
 		expect(again.frames.some((f) => f.t === 'event')).toBe(false);
-		again.ws.close();
-		await Bun.sleep(100);
+		await bye(again);
 		expect(PENDING_RELOAD_MS).toBe(600_000);
 	});
 
@@ -306,16 +317,21 @@ describe('the TV feed (D-47)', () => {
 		// D-41: the row stays for "Taken out tonight", naming who.
 		expect(app.screens!.screens().find((s) => s.id === 'tv147e')).toMatchObject({ status: 'removed', removedBy: alex });
 
+		// A screen still in the room hears the same change: once it has, the removed one would have too.
+		const witness = await connect('tv147e2');
 		const before = copy.frames.length;
+		const heard = witness.frames.length;
 		app.roomChanged?.({ key: 'notice.host', by: alex, at: new Date(app.now()).toISOString() });
-		await Bun.sleep(400);
+		await until(() =>
+			witness.frames.slice(heard).some((f) => f.t === 'delta' && (f.d ?? []).some((d) => d.type !== 'tv.status'))
+		);
+		await bye(witness);
 		const after = copy.frames
 			.slice(before)
 			.filter((f) => f.t === 'delta')
 			.flatMap((f) => f.d ?? []);
 		expect(after.filter((d) => d.type !== 'tv.status')).toEqual([]);
-		copy.ws.close();
-		await Bun.sleep(100);
+		await bye(copy);
 	});
 
 	test('a removed screen let back in is told so on the socket it has, whole, and hears the room again (T-15 §1)', async () => {
@@ -335,17 +351,23 @@ describe('the TV feed (D-47)', () => {
 		await until(() =>
 			copy.frames.slice(before).some((f) => f.t === 'delta' && (f.d ?? []).some((d) => d.type !== 'tv.status'))
 		);
-		copy.ws.close();
-		await Bun.sleep(100);
+		await bye(copy);
 	});
 
 	test('a restore inside the Undo window leaves the screen untouched: no second snapshot', async () => {
 		const copy = await connect('tv147g');
+		// A second screen removed just after, and left removed: its shut-out timer, the same length and set later, fires
+		// after the first one's would have. Once it is told, and the restored one has had all that was sent it, the
+		// restored one has had its chance to be told too.
+		const other = await connect('tv147g2');
 		expect(app.screens?.remove('tv147g', alex)).toBe('ok');
 		expect(app.screens?.restore('tv147g')).toBe('ok');
-		await Bun.sleep(200);
+		expect(app.screens?.remove('tv147g2', alex)).toBe('ok');
+		await until(() => other.frames.filter((f) => f.t === 'snapshot').length === 2);
+		await settled(copy);
 		expect(copy.frames.filter((f) => f.t === 'snapshot')).toHaveLength(1);
-		copy.ws.close();
-		await Bun.sleep(100);
+		expect(app.screens?.restore('tv147g2')).toBe('ok');
+		await bye(other);
+		await bye(copy);
 	});
 });

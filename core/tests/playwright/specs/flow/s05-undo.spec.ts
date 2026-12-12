@@ -83,3 +83,35 @@ test('#4987 S-05 §5: focus on Undo holds the toast past its time; focus leaving
 		await worker.stop();
 	}
 });
+
+test('#5503: with the drawer open, Tab from its last stop and Alt+T reach Undo; Tab or Escape out of it goes back into the drawer', async ({
+	world
+}) => {
+	const { worker, sam } = await lineRoom(world);
+	try {
+		await openLine(sam);
+		await removeXi(sam);
+		const undo = toast(sam).getByRole('button', { name: en.toast.undo });
+		const drawer = sam.locator('[aria-modal="true"][data-state="open"]').last();
+		const inDrawer = () => drawer.evaluate((d) => d.contains(document.activeElement));
+		await drawer.evaluate((d) => {
+			const stops = [...d.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), [tabindex="0"]')];
+			const shown = stops.filter((s) => s.getClientRects().length);
+			shown.at(-1)?.focus();
+		});
+		expect(await inDrawer()).toBe(true);
+		await sam.keyboard.press('Tab');
+		await expect(undo).toBeFocused();
+		await sam.keyboard.press('Tab');
+		await expect.poll(inDrawer).toBe(true);
+		// Sonner's own shortcut puts focus on the toast list; the next Tab is Undo.
+		await sam.keyboard.press('Alt+KeyT');
+		await sam.keyboard.press('Tab');
+		await expect(undo).toBeFocused();
+		await sam.keyboard.press('Escape');
+		await expect(drawer).toBeVisible();
+		await expect.poll(inDrawer).toBe(true);
+	} finally {
+		await worker.stop();
+	}
+});
