@@ -26,7 +26,8 @@ export interface PlaylistRow {
 export function tagOf(state: Song['state'], inSongs: boolean): TagView | null {
 	if (state === 'cant') return { label: t.song.tag.cant, variant: 'no', icon: 'alert' };
 	if (inSongs) return { label: t.playlist.row.inSongs, variant: 'ok', icon: 'check' };
-	if (state === 'prep') return { label: t.song.tag.prep, variant: 'warn', icon: 'cloud' };
+	// #5160: a playlist row has no make time, so its clock tag carries no number rather than a made-up one.
+	if (state === 'prep') return { label: t.song.tag.prep(), variant: 'warn', icon: 'clock' };
 	if (state === 'held') return { label: t.song.tag.held, variant: 'info', icon: 'pause' };
 	return null;
 }

@@ -193,7 +193,8 @@ test('flow 02, a song that needs prep with a worker on: it says so, and Add puts
 	const title = (await world.awaitDemoTrack('believin')).title;
 	await sam.goto(`/crates/${id}`);
 	await expectScreen(sam, 'G-08');
-	await expect(row(sam, title)).toContainText(en.song.tag.prep);
+	// #5160: the clock tag, with the box's make time where its history has one.
+	await expect(row(sam, title)).toContainText(/\d+ min|To make/);
 	await row(sam, title).getByRole('button', { name: /^Add / }).click();
 	// #5160: with or without the box's figure, whichever its history gives.
 	await expect(toast(sam).getByText(`Added. Getting ${title} ready`, { exact: false })).toBeVisible({

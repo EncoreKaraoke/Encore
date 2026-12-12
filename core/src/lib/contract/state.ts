@@ -39,6 +39,9 @@ export interface Song {
 	sung?: number;
 	/** In the same places as `sung`: the box's own path to the song's cover (#5484). Absent draws the groove. */
 	art?: string;
+	/** In the same places as `sung`, on a `prep` song only: whole minutes the box takes to make it (#5160), from its
+	 *  measured rate and the song's length. Absent is unknown, and the tag shows no time. */
+	makeMin?: number;
 }
 
 export interface Person {

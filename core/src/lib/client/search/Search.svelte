@@ -161,18 +161,15 @@
 		return now ? { ...s, state: now.state } : s;
 	};
 	const views = (list: Song[]) => list.map(live).map(songViewOf);
-	// R5-14: the group's head says "about 2 min each" once, so its rows carry no prep tag.
 	// #4652: the group's head says "Can't make tonight" once, so its rows carry no Can't make tag.
 	const cantViews = (list: Song[]) =>
 		views(list).map((v): SongView => ({ ...v, tags: v.tags.filter((g) => g.label !== t.song.tag.cant) }));
-	const unprepped = (v: SongView): SongView => ({ ...v, tags: v.tags.filter((g) => g.label !== t.song.tag.prep) });
-	const onlineViews = (list: Song[]) => views(list).map((v): SongView => ({ ...unprepped(v), online: true }));
+	// #5160: each row still to be made wears its own clock tag ("7 min"), so the head says no time.
+	const onlineViews = (list: Song[]) => views(list).map((v): SongView => ({ ...v, online: true }));
 	// The groups by each song's state now (live, so a song that finishes moves up), without the hidden banned row.
 	const stateNow = (s: Song) => live(s).state;
 	const keepRow = (x: Song) => !gone(x);
 	const groups = $derived(groupsOf(view, stateNow, keepRow));
-	// The wait ("about 2 min each") is for songs the box will make: none while nothing can (On hold, D-12, #5320).
-	const waits = $derived([...groups.prep, ...groups.online].some((x) => stateNow(x) !== 'held'));
 	const card = (song: SongView) => ({
 		song,
 		added: songs.added.has(song.id),
@@ -280,11 +277,9 @@
 									<!-- Open for songs still being made, the head waits out the grace too (CLAIM 12). -->
 									{#if view.online.status === 'loading' && looking}
 										<Spinner aria-hidden="true" role="presentation" /><small>{s.looking}</small>
-									{:else if waits}
-										<small>{s.group.onlineEach}</small>
 									{/if}
 								</h2>
-								{#if g.prep.length}{@render rows(views(g.prep).map(unprepped))}{/if}
+								{#if g.prep.length}{@render rows(views(g.prep))}{/if}
 								{#if view.online.status === 'offline'}
 									<!-- Not a live region (#5253): the shell's connection line says why, so a lone "Paused" isn't read. -->
 									<p class="plate" data-region="online-paused">

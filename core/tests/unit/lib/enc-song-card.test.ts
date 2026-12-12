@@ -33,7 +33,7 @@ const base: SongView = {
 	duet: false,
 	signColour: 'orange',
 	tags: [
-		{ label: '2 min to get ready', variant: 'warn', icon: 'cloud', spoken: 'Takes about 2 minutes to get ready' },
+		{ label: '7 min', variant: 'warn', icon: 'clock', spoken: 'Takes about 7 min to get ready' },
 		{ label: 'Duet', variant: 'neutral', icon: 'duet' },
 		{ label: 'Sung 6× here', variant: 'neutral' }
 	]
@@ -47,7 +47,12 @@ const nameOf = (html: string) => addOf(html).match(/aria-label="([^"]+)"/)?.[1];
 describe('C-SONG-01: Add is its own button, named by state', () => {
 	test.each([
 		['ready', {}, 'Add Valerie, Amy Winehouse'],
-		['prep', { song: { ...base, state: 'prep' } }, 'Add Valerie, Amy Winehouse, needs about 2 minutes to get ready'],
+		[
+			'prep',
+			{ song: { ...base, state: 'prep', makeMin: 7 } },
+			'Add Valerie, Amy Winehouse, takes about 7 min to get ready'
+		],
+		['prep, no time', { song: { ...base, state: 'prep' } }, 'Add Valerie, Amy Winehouse, needs getting ready first'],
 		['cant', { song: { ...base, state: 'cant' } }, "Can't add Valerie, Amy Winehouse tonight"],
 		['held', { song: { ...base, state: 'held' } }, 'Add Valerie, Amy Winehouse'],
 		['added', { added: true }, 'Added Valerie, Amy Winehouse'],

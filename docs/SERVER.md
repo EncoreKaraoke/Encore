@@ -2406,7 +2406,8 @@ gone, and no "Saved songs" playlist is made, so a playlist exists only once some
   reads as landed and drops with no word, as the save sheet reads another phone's add (`party/ops.ts`).
 - **Add all (`add-all.ts`, G-16).** `POST …/{id}/add-all/preview` sorts every item into the five counts: `ready`,
   `needPrep`, `cantMake` (a song gone from the library, or one no source can fetch), `already` (a waiting turn of yours)
-  and `dontFit`. Every song that fits takes one of the room's `songsPerGuest` (D-43), counted from your waiting turns
+  and `dontFit`. With `needPrep`, `prepMin` is the longest of their make times (`makeMinOf`, the box's measured rate
+  times the song's length), absent once any can't be told (#5160). Every song that fits takes one of the room's `songsPerGuest` (D-43), counted from your waiting turns
   as the line add counts them. A song already being made takes nothing more; one that needs a new process also takes
   a slot of the singer's `max_processes_per_singer`; what is left over is `dontFit`. While the room has no maker
   (D-12), a song still to be made is held, so it counts as `ready` and takes no process slot, as the line add books it

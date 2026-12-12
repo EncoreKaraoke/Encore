@@ -20,7 +20,7 @@ const song = (id: string, over: Partial<Song> = {}): Song => ({
 });
 
 test('a song’s view: its fields, its own colour and its tags', () => {
-	expect(songViewOf(song('abc', { year: 1999, state: 'prep', duet: true }))).toEqual({
+	expect(songViewOf(song('abc', { year: 1999, state: 'prep', duet: true, makeMin: 7 }))).toEqual({
 		id: 'abc',
 		title: 'abc',
 		artist: 'A',
@@ -30,16 +30,15 @@ test('a song’s view: its fields, its own colour and its tags', () => {
 		duet: true,
 		signColour: SIGNS[3]!,
 		tags: [
-			{
-				label: '2 min to get ready',
-				variant: 'warn',
-				icon: 'cloud',
-				spoken: 'Takes about 2 minutes to get ready',
-				short: '2 min'
-			},
+			{ label: '7 min', variant: 'warn', icon: 'clock', spoken: 'Takes about 7 min to get ready' },
 			{ label: 'Duet', variant: 'neutral', icon: 'duet' }
-		]
+		],
+		makeMin: 7
 	});
+	// #5160: no make time on the wire, no number on the tag and none on the view.
+	const unknown = songViewOf(song('abc', { state: 'prep' }));
+	expect(unknown.tags[0]?.label).toBe('To make');
+	expect('makeMin' in unknown).toBe(false);
 	expect('year' in songViewOf(song('x'))).toBe(false);
 });
 

@@ -103,6 +103,8 @@ export interface SongView {
 	online?: true;
 	/** The cover URL where the wire carries one (`Song.art`); absent draws the groove. */
 	art?: string;
+	/** `Song.makeMin` where the wire carries one: Add's name says it too (#5160). */
+	makeMin?: number;
 }
 
 /** A row with no singer: playlist and crate items (C-13, G-13). */

@@ -14,7 +14,7 @@ export function rowsOf(r: AddAllReport): SummaryRow[] {
 	const a = t.playlist.addAll;
 	const rows: SummaryRow[] = [];
 	if (r.ready) rows.push({ kind: 'ready', text: a.ready(r.ready) });
-	if (r.needPrep) rows.push({ kind: 'prep', text: a.prep(r.needPrep) });
+	if (r.needPrep) rows.push({ kind: 'prep', text: a.prep(r.needPrep, r.prepMin) });
 	if (r.cantMake) rows.push({ kind: 'cant', text: a.cant(r.cantMake) });
 	if (r.already) rows.push({ kind: 'already', text: a.already(r.already) });
 	// "Only 0 fit" says nothing useful: with none fitting, the button's reason says why instead (nothingWhyOf).

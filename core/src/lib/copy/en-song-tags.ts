@@ -2,14 +2,14 @@
 // song view (party/song-view.ts), which /tv reaches through TvApp, imports these few lines rather than the whole
 // phone catalogue (the tv-bundle denylist).
 export const enSongTags = {
-	prep: '2 min to get ready',
-	prepLabel: 'Takes about 2 minutes to get ready',
+	// #5160: the box's own make time (`Song.makeMin`), or no number while it can't tell.
+	prep: (min?: number) => (min ? `${min} min` : 'To make'),
+	prepLabel: (min?: number) => (min ? `Takes about ${min} min to get ready` : 'Gets made first'),
 	cant: "Can't make tonight",
 	held: 'On hold',
 	duet: 'Duet',
 	sung: (n: number) => `Sung ${n}× here`,
 	// A song row too narrow for the full tag (320 × 130 %) shows these; the full one is still what's read.
 	sungShort: (n: number) => `Sung ${n}×`,
-	prepShort: '2 min',
 	cantShort: "Can't tonight"
 };

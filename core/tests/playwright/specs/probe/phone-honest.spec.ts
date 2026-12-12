@@ -49,7 +49,8 @@ test("#4599: a Search card for a song that fails to make stops saying it's getti
 	await card.locator('> button[data-kind]').first().click();
 	// The make fails within seconds; the card follows the song's live state, as the Now bar does.
 	await expect(card).toContainText(enSongTags.cant, { timeout: 60_000 });
-	await expect(card).not.toContainText(enSongTags.prep);
+	// #5160: no clock tag, with a make time or without one.
+	await expect(card).not.toContainText(/\d+ min|To make/);
 });
 
 test('#4600: with no TV, the TV check reads Not ready beside the subject, never "The TV is connected"', async ({

@@ -78,7 +78,9 @@ function installApp(songs: Media[] = []) {
 		pendingDeletes: new Set<string>(),
 		state: { entries },
 		canMake: true,
-		workerHub: { canMake: () => app.canMake },
+		// The box's make rate per source (#5160): none measured unless a test sets one.
+		rate: null as number | null,
+		workerHub: { canMake: () => app.canMake, makeSecPerAudioSec: () => app.rate },
 		// Songs whose making failed tonight (D-11): Search lists them as `cant`.
 		failed: new Set<string>(),
 		jobs: { songFailed: (id: string) => app.failed.has(id) },
@@ -296,6 +298,25 @@ test('D-36: part=online materialises new hits as prep, leaves library matches ou
 	app.ytmusic = source('youtube', new Error('offline'));
 	app.localLibrary = source('local', new Error('offline'));
 	expect(await json(await find(joined(app, 'Ana'), 'halo', '&part=online'))).toMatchObject({ code: 'offline_worker' });
+});
+
+test('#5160: a song still to be made carries the box’s own make time; none while the box has no rate', async () => {
+	const app = installApp([media('m1', 'Halo', 'Beyonce'), media('m4', 'Halo (live)', 'Band', false)]);
+	const tags = async (name: string) =>
+		((await json(await find(joined(app, name), 'halo'))).data as SearchLibraryResult).ready.map((s) => [
+			s.id,
+			s.makeMin
+		]);
+	expect(await tags('Ana')).toEqual([
+		['m1', undefined],
+		['m4', undefined]
+	]);
+	// 2.1 s of making per second of a 200 s song: 420 s, 7 min. A ready song never carries one.
+	app.rate = 2.1;
+	expect(await tags('Bo')).toEqual([
+		['m1', undefined],
+		['m4', 7]
+	]);
 });
 
 const coverPath = (id: string, url: string) => `/api/songs/${id}/cover?v=${thumbKey(url).slice(0, 12)}`;
