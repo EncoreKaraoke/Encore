@@ -77,8 +77,9 @@ export const SEL = {
 	searchDoor: '[data-region="discover-pin"] a.door',
 	/** G-06's search field, on `/search`. */
 	search: '[data-region="search-bar"] input',
-	/** G-06's Back, "Back to Discover". */
-	searchBack: '[data-region="search-bar"] button[aria-label="Back to Discover"]',
+	/** G-06's Back: "Back" when it goes back in the app, else "Back to Discover" (#4990). */
+	searchBack:
+		'[data-region="search-bar"] button[aria-label="Back"], [data-region="search-bar"] button[aria-label="Back to Discover"]',
 	/** A song card, anywhere: C2's row or tile (`data-song-id` names the song). */
 	songCard: '[data-song-card]',
 	/** A song card's Add (C2), apart from its open area. `data-kind` says which state: add, prep, done, mine, cant. */
