@@ -1286,11 +1286,22 @@ quarter, half and all of the cores, each at most `VAD_THREADS_CAP`, in that orde
 cap keeps 32 out: on the 32-core box it timed 3.0-11.9 s against 0.2 s at 8 and 16. Where one count is left
 (64 cores or more, or one) it is the fallback pick already, so nothing is timed. It stops as soon as a count is
 slower than the best so far (`hardware.vad_timing_turned`), because past the knee the VAD only gets slower and
-the all-cores pass is the expensive one on a busy box. The fastest count wins, and a count within 5% of it
-(`VAD_TIE`) is a tie that goes to fewer threads (`hardware.measured_vad_threads`). Every pyannote model runs at
-the pick from then on, and the boot prints `threads 32 (alignment), 8 (voice detection): measured at boot
-(8: 0.4 s, 16: 1.2 s)`. A job that starts before the warm-up finishes keeps the fallback. Either variable
-above skips the measurement.
+the all-cores pass is the expensive one on a busy box. Each count is timed 5 times and its median kept
+(`ml.VAD_REPEATS`). The fastest median wins, and a count within 10 % or 50 ms of it (`VAD_TIE`,
+`VAD_TIE_SECONDS`) is a tie that goes to fewer threads (`hardware.measured_vad_threads`). One pass per count
+and a 5 % tie used to pick 8 or 16 on the 32-core box by noise alone, since both took about 0.2 s (#5507).
+Every pyannote model runs at the pick from then on, and the boot prints `threads 32 (alignment), 8 (voice
+detection): measured at boot (8: 0.21 s, 16: 0.20 s)`. A job that starts before the warm-up finishes keeps
+the fallback. Either variable above skips the measurement.
+
+**Why the VAD count reaches the word scores** (#5507). The emission matrix is not bit-identical across torch
+thread counts: chosen's vocals give a different matrix at 8, 16 and 32 threads, with the same argmax path, so
+word starts and ends hold while every word's `score` moves. torch's count is process-wide for the BLAS
+kernels, and `threads_for` holds the VAD count around the whole `transcribe`, so the emission pass the align
+job prefetches beside whisper (#4433) computes at the VAD's count, not the aligner's. A stable boot pick keeps
+one box's scores the same from boot to boot. Two boxes with different picks still differ, and so does a song
+whose prefetch did not run. One emission count for both paths is #5526: the count moves pick-to-ready too
+(16 beat 8 by 5-9 % on the 32-core box), so it is chosen by measurement there.
 
 Both variables are refused at boot unless they are positive integers. `Hello` sends `vadThreads` (the pick at
 connect, so the fallback when the boot measures), `handSet` names it when it was set by hand, and core stamps
