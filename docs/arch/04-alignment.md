@@ -8,7 +8,7 @@
 > history. A bare `LOG.md` below means that log. This document explains the machine; that one proves it. Neither belongs in a docstring: the
 > code says WHAT and WHY in a few lines and points here (owner directive, 2026-10-01).
 >
-> Code: `worker/encore_worker/domain/lyrics/`, `domain/audio/`, `steps/align_steps.py`,
+> Code: `worker/encore_worker/domain/lyrics/`, `domain/audio/`, `steps/align_*.py`,
 > `workflows/align.py`, `adapters/ml.py`. The state machine as an operator meets it is
 > [`../../worker/README.md`](../../worker/README.md); the non-alignment half of the worker is
 > [`05-worker.md`](05-worker.md).
@@ -47,7 +47,7 @@ timings, for four points of the best case.
 
 1. **Acquire** candidate texts: provider sheets (LRCLIB, LRCmux — _every_ provider that answers, not
    the first), the upload's authored caption track, YouTube's automatic track, and on demand a local
-   ASR transcript. `steps/align_steps.py`, `adapters/{lrclib,lrcmux,cli}.py`.
+   ASR transcript. `steps/align_sources.py`, `adapters/{lrclib,lrcmux,cli}.py`.
 2. **Clean and judge the text.** `domain/lyrics/clean.py` strips what a caption _format_ inserted;
    `nonlyric.py` drops the rows that are not lyrics at all; `presplit.py` re-lineates ASR paragraphs.
    §8.

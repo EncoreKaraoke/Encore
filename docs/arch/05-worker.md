@@ -42,7 +42,7 @@ specifically: a fake in a test file imports nothing from the ports module, it ju
 tensor, an open file or a model handle would make the step unserializable. Ports return paths, refs and
 records; bytes stay on disk.
 
-### 1.1 The align step is seven modules, not one
+### 1.1 The align step is twelve modules, not one
 
 `steps/align_steps.py` reached **3 696 lines**, the longest module in the repo. Splitting it was an API
 break, because ~14 module-level privates were imported BY NAME from 4 test modules and 6 bench scripts, so it
@@ -59,6 +59,23 @@ was split as a **pure move** with those imports re-pointed: `align_steps.py` kee
 | `align_notes.py` | every sentence the audit trail prints |
 | `align_geometry.py` | the repair clamp's interval arithmetic, and the ladder's claim-window reads (`_Ladder`: `claim_run`, `adopt_where_unheard`, `skipped_opening`, the spare's `heard`) |
 
+**The class was split the same way (#5466).** `AlignStepsImpl` is now composed of mixins over one
+`StepCore`, each method moved verbatim, and `align_steps.py` is **1 211** lines:
+
+| module | what it owns |
+| ------ | ------------ |
+| `align_core.py` | `Adapters`, `Reporter`, `progress_sink`, and `StepCore`: the state, the language reads, placement, `_write`, `note` |
+| `align_sources.py` | `TextSources`: the audio, captions, provider sheets, the pinned text and the transcript |
+| `align_windowed.py` | `WindowedEngine`: the engine for an aligner with no emission matrix |
+| `align_line_sync.py` | `LineSyncEngine`: the LINE_SYNC rung and the stem evidence it reads |
+| `align_repair.py` | `RepairSteps`: the lexical gate, the window re-decode, the mix fusion, the placement margins |
+
+`align_steps.py` keeps `time_text`'s dispatch, the global engine `_time_text_global` (about 1 000 lines,
+its repair ladder inside), `diarize` and `publish`, and re-exports `Adapters`, `Reporter` and
+`progress_sink`, so no importer changed. The global engine stays here because the three patched names below
+are read inside it. All 40 definitions the module held are AST-identical, docstrings included, to their new
+homes.
+
 **The proof it was a pure move.** All **80** top-level definitions are AST-identical modulo docstrings
 (two docstrings lost a narrative paragraph each, both now in [`04-alignment.md`](04-alignment.md) §5.3 and
 §7); 78 of the 80 are identical including their docstrings. End to end, a `run_align` smoke on two songs
@@ -73,7 +90,7 @@ the byte-identity smoke that proves it".
 `monkeypatch.setattr(align_steps, …)` is the only patch the step can see. `tests/test_align_modules.py`
 holds that: it scans the test tree for patch targets and fails if one of them is ALSO read inside a
 sibling, where the spy would never be called. It also holds the module set, that no sibling imports the
-step back, and that `align_steps.py` stays under 2 600 lines.
+step back, and that `align_steps.py` stays under 1 300 lines.
 
 ## 2. Separation
 

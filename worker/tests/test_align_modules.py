@@ -1,4 +1,4 @@
-"""The align step is six modules plus the step itself: what that split has to keep true.
+"""The align step is eleven modules plus the step itself: what that split has to keep true.
 
 The split was a pure move — `_tools/ast_identity.py` proves the bodies — but two properties are not
 statements about bodies and nothing else checks them: a monkeypatch only reaches code that reads the name
@@ -17,11 +17,16 @@ import pytest
 #: being quietly undone, which is what the count in each assertion is for.
 SIBLINGS = (
     "align_claims",
+    "align_core",
     "align_geometry",
+    "align_line_sync",
     "align_lines",
     "align_notes",
+    "align_repair",
+    "align_sources",
     "align_text",
     "align_unsung",
+    "align_windowed",
 )
 
 STEPS = Path(__file__).resolve().parent.parent / "encore_worker" / "steps"
@@ -38,9 +43,9 @@ def test_the_step_is_the_declared_set_of_modules() -> None:
         "the align step's module set has drifted from the one this module and docs/arch/05-worker.md §1.1 "
         f"name: {sorted(got)}"
     )
-    assert len(got["align_steps"].splitlines()) < 2600, (
+    assert len(got["align_steps"].splitlines()) < 1300, (
         "align_steps.py is growing back towards the 3 696 lines W10 split: the module-level helpers belong "
-        "in a sibling (docs/arch/05-worker.md §1.1)"
+        "in a sibling, and a method other than the global engine in a mixin (docs/arch/05-worker.md §1.1)"
     )
 
 
