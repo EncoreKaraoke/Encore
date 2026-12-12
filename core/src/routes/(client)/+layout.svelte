@@ -39,6 +39,7 @@
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { currentPlace } from '$lib/client/nav/place';
 	import WakingRoom from '$lib/client/moment/WakingRoom.svelte';
+	import SingingOverlay from '$lib/client/turn/SingingOverlay.svelte';
 	import { party } from '$lib/party/store.svelte';
 
 	let { data, children } = $props();
@@ -102,6 +103,8 @@
 	// Your held pick's "Held" line pushes it (G-20, #5089); D-32's `?state=cantmake` opens it on load.
 	const cantMake = lazySheet('cantmake', () => import('$lib/client/cantmake/PartyCantMake.svelte'));
 	const cantMakeOpen = $derived(page.state.sheet === 'cantmake');
+	// #5515: the Now bar's Singing sheet over this page, a shallow entry of its own (SingingOverlay).
+	const singingUp = $derived(!!page.state.singing);
 	$effect(() => {
 		if (cantMakeOpen) void cantMake.load();
 	});
@@ -160,7 +163,7 @@
 {#snippet line()}<PartyLine />{/snippet}
 {#snippet room()}<PartyRoom />{/snippet}
 {#snippet dockBar()}
-	<div class="dock" class:sided={sided} data-region="nowbar" data-sided={sided || undefined}>
+	<div class="dock" class:sided={sided} data-region="nowbar" data-sided={sided || undefined} inert={singingUp}>
 		<PartyNowBar tab={current} />
 	</div>
 {/snippet}
@@ -174,8 +177,8 @@
 		<!-- G-19 §6 (#4963): wide, the rail comes first in DOM order, so the dock it's in goes before the page; both
 		  are fixed there, so nothing moves on screen. Phone and tablet keep the page first. -->
 		{#if wide}{@render dockBar()}{/if}
-		<!-- S-10 covers the page, so the page leaves the tab order while it shows. -->
-		<div class="page" class:sided={sided} inert={cantMakeOpen}>{@render children()}</div>
+		<!-- S-10 and the Singing overlay cover the page, so the page leaves the tab order while they show. -->
+		<div class="page" class:sided={sided} inert={cantMakeOpen || singingUp}>{@render children()}</div>
 		{#if !wide}{@render dockBar()}{/if}
 		{#if wide}
 			<SidePanel open={sided} at={layout.drawerAt} onclose={closePanel} card={card} line={line} room={room} />
@@ -207,8 +210,10 @@
 		<PartyLocked />
 		<PartyAddScreen />
 		{#if cantMake.component && cantMakeOpen}<cantMake.component onclose={closeOverlay} />{/if}
+		<SingingOverlay />
 	{/if}
-	{#if reportSheet.component && reportId}
+	<!-- Over the Singing overlay, Report is the overlay's own (with the lyric line it was opened on). -->
+	{#if reportSheet.component && reportId && !singingUp}
 		{#key reportId}<reportSheet.component id={reportId} onclose={closeOverlay} />{/key}
 	{/if}
 	{#if nameSheet.component && naming}
