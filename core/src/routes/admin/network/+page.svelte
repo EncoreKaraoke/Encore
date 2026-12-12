@@ -47,6 +47,8 @@
 	const split = $derived(mine && !mine.ok && info?.lastCheck?.ok === true);
 	// No saved, configured or LAN address: phones have nothing to open, so nothing is checked (#5197).
 	const noAddress = $derived(info !== null && !info.joinOrigin);
+	// #5280: with no address, the one this browser used is the fix, one tap away (a PUT, with Undo).
+	const offered = $derived(noAddress ? info?.options.find((o) => o.kind === 'here')?.origin : undefined);
 	// One address is no choice: the QR card carries it, and the radios show only when there's more than one.
 	const choosing = $derived((info?.options.length ?? 0) > 1);
 	// The kept proxy address, once another is picked: it can be forgotten (#4926's nit).
@@ -108,7 +110,7 @@
 		});
 		picking = false;
 		if (!res.ok) {
-			if (info && before && info.joinOrigin === origin) info = { ...info, joinOrigin: before };
+			if (info && before !== undefined && info.joinOrigin === origin) info = { ...info, joinOrigin: before };
 			toast.fail(n.failed, { durationMs: 6000 });
 			throw new Error('refused');
 		}
@@ -116,7 +118,8 @@
 		// Phones now use the new address: this browser checks that one.
 		mine = null;
 		void checkAgain();
-		if (!undoable || !before) return;
+		// `''` is a before too (#5280's Use): its Undo clears the address again.
+		if (!undoable || before === undefined) return;
 		toast.action(n.address.saved, {
 			durationMs: 10_000,
 			label: t.admin.library.undo,
@@ -160,7 +163,21 @@
 		<!-- §4: two C12 check rows, the state word beside the words and the fix under them. Until this browser's answer
 		  there is no state: the busy button says "Checking…" once. -->
 		<ul class="checks">
-			{#if noAddress}
+			{#if noAddress && offered}
+				{@const origin = offered}
+				<NeedsYouRow level="no" title={n.reach.none} line="">
+					{#snippet actions()}
+						<Button
+							variant="secondary"
+							size="mini"
+							disabled={picking || Boolean(off)}
+							disabledReason={off}
+							onclick={() => void pick(origin).catch(() => {})}
+							>{n.reach.use(origin.replace(/^https?:\/\//, ''))}</Button
+						>
+					{/snippet}
+				</NeedsYouRow>
+			{:else if noAddress}
 				<NeedsYouRow level="no" title={n.reach.none} line={n.reach.noneLine} />
 			{:else}
 				<!-- Offline before any answer: off, not a check that seems to run (#4899); Check again's reason says why. -->

@@ -975,7 +975,9 @@ export const t = keepDots({
 				noLine: (a: string) => `This browser couldn't open ${a}.`,
 				split: "The box reached itself; this browser couldn't.",
 				none: "Phones can't join yet",
-				noneLine: 'No join address. Set ENCORE_PUBLIC_ORIGIN, e.g. http://192.168.1.20:3000, and restart.'
+				noneLine: 'No join address. Set ENCORE_PUBLIC_ORIGIN, e.g. http://192.168.1.20:3000, and restart.',
+				// #5280: the fix when this browser's address can be offered.
+				use: (a: string) => `Use ${a}`
 			},
 			check: 'Check again',
 			checking: 'Checking…',
@@ -990,6 +992,7 @@ export const t = keepDots({
 				proxy: 'Through your https proxy',
 				lan: 'This machine on the Wi-Fi',
 				env: 'From ENCORE_PUBLIC_ORIGIN',
+				here: "This browser's address",
 				saved: 'Saved · the TV shows the new QR',
 				// #4926's nit: the kept proxy address can be forgotten once another address is picked.
 				forget: {

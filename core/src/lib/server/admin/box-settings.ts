@@ -14,6 +14,8 @@ import {
 import type { EncoreApp } from '../app';
 import { requiredCapability } from '../jobs/dispatch';
 import { classifyError } from '../jobs/metrics';
+import { isPrivateSource } from '../discovery';
+import { isUnreachableJoinOrigin } from '../loopback';
 import { configuredOrigin, joinCandidates, startupAddress } from '../public-origin';
 import { maxPhonesFromEnv } from '../singers/join';
 
@@ -67,9 +69,18 @@ export function parseRulesPatch(body: unknown): RulesPatch | null {
 /** The box's last check of its own join address, per app. */
 const lastChecks = new WeakMap<EncoreApp, NonNullable<NetworkInfo['lastCheck']>>();
 
-/** A saved address that is neither the box's own nor ENCORE_PUBLIC_ORIGIN is one typed for an https proxy. */
+/** A saved address that is neither the box's own, ENCORE_PUBLIC_ORIGIN nor a browser's LAN address (`here`) is one
+ *  typed for an https proxy. */
 const isProxy = (origin: string) =>
-	Boolean(origin) && origin !== configuredOrigin() && !joinCandidates().includes(origin);
+	Boolean(origin) && origin !== configuredOrigin() && !joinCandidates().includes(origin) && !isHere(origin);
+
+const isHere = (origin: string) => {
+	try {
+		return hereOrigin(new URL(origin)) !== null;
+	} catch {
+		return false;
+	}
+};
 
 /** Saves the join address; a proxy one is also kept as the proxy, so it stays a choice once another is picked. */
 export function setJoinOrigin(app: EncoreApp, joinOrigin: string): void {
@@ -84,7 +95,22 @@ export function forgetProxyOrigin(app: EncoreApp): boolean {
 	return true;
 }
 
-export function networkOf(app: EncoreApp): NetworkInfo {
+/**
+ * #5280: the address the admin's own browser reached the box at, as a join address phones on the same Wi-Fi can
+ * open: a private IPv4 (not loopback or link-local) or a `<name>.local`. Anything else, a public or single-label
+ * host included, is null. The Host header is the caller's word, which is why this is only ever offered, never saved.
+ */
+export function hereOrigin(url: URL | undefined): string | null {
+	if (!url || (url.protocol !== 'http:' && url.protocol !== 'https:')) return null;
+	const host = url.hostname.toLowerCase();
+	const ip = /^\d{1,3}(\.\d{1,3}){3}$/.test(host);
+	const lanIp = ip && isPrivateSource(host) && !host.startsWith('127.') && !host.startsWith('169.254.');
+	const mdns = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*\.local$/.test(host);
+	return (lanIp || mdns) && !isUnreachableJoinOrigin(url.origin) ? url.origin : null;
+}
+
+/** `requestUrl`: the admin's request, whose host is offered as a `here` option (`hereOrigin`). */
+export function networkOf(app: EncoreApp, requestUrl?: URL): NetworkInfo {
 	const env = configuredOrigin();
 	const stored = app.settings.getGlobal().joinOrigin;
 	const lan = joinCandidates();
@@ -97,6 +123,9 @@ export function networkOf(app: EncoreApp): NetworkInfo {
 	if (isProxy(proxy)) add(proxy, 'proxy');
 	if (env) add(env, 'env');
 	for (const o of lan) add(o, 'lan');
+	add(hereOrigin(requestUrl) ?? '', 'here');
+	// A browser's address once saved stays a choice, whichever browser asks.
+	if (isHere(stored)) add(stored, 'here');
 	const joinOrigin = startupAddress() ?? '';
 	const check = lastChecks.get(app);
 	return { joinOrigin, options, https: joinOrigin.startsWith('https:'), ...(check ? { lastCheck: check } : {}) };
