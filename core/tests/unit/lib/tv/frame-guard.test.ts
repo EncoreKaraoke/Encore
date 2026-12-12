@@ -1,6 +1,6 @@
 // ENC-TVX-002 (D-48, TV-66, AR-48): the TV's rolling 10 s frame window and which extra goes first.
 import { afterEach, expect, test } from 'bun:test';
-import { FrameWindow, WINDOW_MS } from '$lib/tv/frame-guard';
+import { armed, FrameWindow, LONG_FRAMES, SETTLE_MS, WINDOW_MS } from '$lib/tv/frame-guard';
 import {
 	anyOn,
 	blame,
@@ -19,12 +19,29 @@ function feed(w: FrameWindow, n: number, ms: number, from = 0): number {
 	return at;
 }
 
-test('a smooth 60 fps window says nothing; one frame over 50 ms says so at once, with the numbers', () => {
+test('DL-OWN-17: 1 or 2 frames over 50 ms say nothing; the third says so at once, with the numbers', () => {
 	const w = new FrameWindow();
-	const at = feed(w, 700, 1000 / 60);
+	let at = feed(w, 700, 1000 / 60);
 	expect(w.verdict()).toBeNull();
+	for (const n of [1, 2]) {
+		w.add((at += 60), 60);
+		expect(w.verdict(), `${n} long`).toBeNull();
+		at = feed(w, 30, 1000 / 60, at);
+	}
 	w.add(at + 60, 60);
-	expect(w.verdict()).toEqual({ reason: 'long-frames', medianFps: 60, longFrames: 1 });
+	expect(w.verdict()).toEqual({ reason: 'long-frames', medianFps: 60, longFrames: LONG_FRAMES });
+	expect(LONG_FRAMES).toBe(3);
+});
+
+test('the 2 s settle: long frames before it are not counted; past it they are', () => {
+	const w = new FrameWindow();
+	const take = armed(w);
+	// The first frame arms it; 3 long frames inside its 2 s are skipped.
+	expect([0, 60, 120, 180].map((at) => take(at, 60))).toEqual([false, false, false, false]);
+	expect(w.verdict()).toBeNull();
+	expect(take(SETTLE_MS - 1, 60)).toBe(false);
+	expect([SETTLE_MS, SETTLE_MS + 60, SETTLE_MS + 120].map((at) => take(at, 60))).toEqual([true, true, true]);
+	expect(w.verdict()).toMatchObject({ reason: 'long-frames', longFrames: 3 });
 });
 
 test('a low median speaks only once the window holds its full 10 s', () => {
@@ -36,10 +53,11 @@ test('a low median speaks only once the window holds its full 10 s', () => {
 	expect(w.verdict()).toEqual({ reason: 'fps', medianFps: 40, longFrames: 0 });
 });
 
-test('the window rolls: a long frame older than 10 s no longer counts', () => {
+test('the window rolls: long frames older than 10 s no longer count', () => {
 	const w = new FrameWindow();
-	w.add(60, 60);
-	feed(w, Math.ceil(WINDOW_MS / (1000 / 60)) + 2, 1000 / 60, 60);
+	feed(w, 2, 60);
+	const at = feed(w, Math.ceil(WINDOW_MS / (1000 / 60)) + 2, 1000 / 60, 120);
+	w.add(at + 60, 60);
 	expect(w.verdict()).toBeNull();
 	w.clear();
 	expect(w.verdict()).toBeNull();
@@ -88,7 +106,7 @@ test('blame: glow-flicker alone and idle gets nothing, and still nothing once a 
 	const map = { 'glow-flicker': true };
 	seeMap(map);
 	const w = new FrameWindow();
-	w.add(60, 60);
+	feed(w, LONG_FRAMES, 60);
 	expect(blame(w, map)).toBeNull();
 	const stop = drawing('glow-flicker');
 	expect(blame(w, map)).toBeNull();
@@ -99,10 +117,10 @@ test('blame: beat-visualizer on gets blamed, with the verdict, and the window cl
 	const map = { 'beat-visualizer': true };
 	seeMap(map);
 	const w = new FrameWindow();
-	w.add(60, 60);
+	feed(w, LONG_FRAMES, 60);
 	expect(blame(w, map)).toEqual({
 		key: 'beat-visualizer',
-		verdict: { reason: 'long-frames', medianFps: expect.any(Number), longFrames: 1 }
+		verdict: { reason: 'long-frames', medianFps: expect.any(Number), longFrames: 3 }
 	});
 	expect(w.verdict()).toBeNull();
 });

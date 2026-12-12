@@ -3982,7 +3982,7 @@ catching`, 1.2 s of opacity steps, painted over its neighbours so nothing is pro
     under-reads a long frame). The sampler is no frame user (`frameStats().users`), but while it is set it keeps the one
     chain running with nothing registered, so a screen with no frame callbacks (T-09) is sampled too (the ruling on
     #3062); extras off, the chain stops as before. D-48's rule: median fps < 55,
-    or any frame > 50 ms, turns the most recently enabled extra still on off for this session
+    or 3 or more frames > 50 ms in the window (`LONG_FRAMES`, DL-OWN-17: a lone hitch is common on a healthy TV), turns the most recently enabled extra still on off for this session
     (`extras-guard.svelte.ts`), at once and quietly (no toast, band or notice), and sends `tv:extra-off` with the
     numbers. A burst extra (`glow-flicker`'s flicker, `phase-crossfade`'s fade) is blamed only while it draws
     (`drawing()`): a slow frame between bursts is the screen's, not the extra's (T-04's row change, #4345), and turning
@@ -4144,7 +4144,8 @@ not sung tonight; a crate with none ready is not sent, so the card never shows (
   `LineCard` with the first 5 turns and md chips (each turn's `song`, On hold, "Picking another song"), "Nobody
   yet." for an empty line, and T-02's box line under it. Rows are `contain: layout paint`.
 - **Now card:** "Now singing", the lit chip (both for a duet), the title in 2 lines then "...", the artist, and the
-  progress fill. Nobody on stage, or a song the snapshot doesn't carry, is the mic-free card instead.
+  progress fill, in the Ring in the singer's colour (a duet's lead's, as the chip's; static, so no frame user, #5405).
+  The mic-free card has no Ring. Nobody on stage, or a song the snapshot doesn't carry, is the mic-free card instead.
 - **Progress fill:** one WAAPI `scaleX` from the copy clock's place to the end: T-14's `followClock`, so the main
   TV's relayed `tv:clock` over the room's playhead (#2863). It is made again only when `now` changes (pause, resume,
   seek, a new song) or the clock jumps past 100 ms or starts or ends its hold, which one `onFrame({ fps: 1 })` check

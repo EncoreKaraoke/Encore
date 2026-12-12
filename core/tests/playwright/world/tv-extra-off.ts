@@ -1,5 +1,24 @@
 // D-48 (TV-66): what the TV says when it turns an extra off for its frame rate. Shared by the specs that watch for it.
 import type { Page } from '@playwright/test';
+import { LONG_FRAMES } from '$lib/tv/frame-guard';
+
+/** `n` frames of `ms` on the page's main thread, one per rAF, the way a decode or a GC would block it. The default is
+ *  what turns an extra off (D-48, DL-OWN-17: 3 frames over 50 ms in the window). */
+export const slowFrames = (page: Page, n = LONG_FRAMES, ms = 60) =>
+	page.evaluate(
+		([n, ms]) =>
+			new Promise<void>((done) => {
+				let left = n;
+				const block = () => {
+					const t = performance.now();
+					while (performance.now() - t < ms);
+					if (--left > 0) requestAnimationFrame(block);
+					else done();
+				};
+				requestAnimationFrame(block);
+			}),
+		[n, ms] as const
+	);
 
 /** An init script: every `tv:extra-off` the page sends is recorded as it goes out (the socket opens before a test
  *  could listen), and so is every frame carrying a `tv.extras` delta the socket then receives. Pass it to

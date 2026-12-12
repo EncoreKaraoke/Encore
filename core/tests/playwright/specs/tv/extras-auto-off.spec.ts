@@ -1,29 +1,14 @@
-// ENC-TVX-002 (D-48, TV-66, AR-48), previewed on a fixture build: with an extra on, one 60 ms frame turns it off
-// within one window, and the screen says so with the numbers it measured (`tv:extra-off`). It shows nothing for it: no
-// toast, band or notice. With every extra off, no frame is sent, and T-04 is its base tier (T-04-AT-15). The admin's
-// row is tests/playwright/specs/probe/tv-extras.spec.ts.
-import type { Page } from '@playwright/test';
+// ENC-TVX-002 (D-48, TV-66, AR-48), previewed on a fixture build: with an extra on, one 60 ms frame leaves it on and
+// three in one window turn it off (DL-OWN-17), and the screen says so with the numbers it measured (`tv:extra-off`).
+// It shows nothing for it: no toast, band or notice. With every extra off, no frame is sent, and T-04 is its base tier
+// (T-04-AT-15). The admin's row is tests/playwright/specs/probe/tv-extras.spec.ts.
 import { test, expect } from '../../world/fixtures';
 import { openTvRoom } from '../../world/tv-room';
-import { recordSent, sentOf } from '../../world/tv-extra-off';
+import { recordSent, sentOf, slowFrames } from '../../world/tv-extra-off';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
-/** One frame of `ms` on the page's main thread, the way a decode or a GC would block it. */
-const jank = (page: Page, ms: number) =>
-	page.evaluate(
-		(ms) =>
-			new Promise<void>((done) =>
-				requestAnimationFrame(() => {
-					const t = performance.now();
-					while (performance.now() - t < ms);
-					done();
-				})
-			),
-		ms
-	);
-
-test('a 60 ms frame with an extra on turns it off within one window: the frame carries the numbers, the TV shows nothing new', async ({
+test('DL-OWN-17: one 60 ms frame with an extra on leaves it on; three in one window turn it off, with the numbers, and the TV shows nothing new', async ({
 	browser,
 	world
 }) => {
@@ -42,17 +27,21 @@ test('a 60 ms frame with an extra on turns it off within one window: the frame c
 		// The paused stage's own band (T-06 "Paused by") is the only one, before and after.
 		const band = tv.page.locator('[data-region="band"][data-band]');
 		const bands = await band.evaluateAll((els) => els.map((e) => e.getAttribute('data-band')));
-		await jank(tv.page, 60);
+		// A lone hitch is common on a healthy TV: it leaves the extra on.
+		await slowFrames(tv.page, 1);
+		await tv.page.waitForTimeout(500);
+		expect(await sentOf(tv.page)).toEqual([]);
+		await slowFrames(tv.page);
 		await expect.poll(async () => (await sentOf(tv.page)).length).toBe(1);
 		const [sent] = await sentOf(tv.page);
 		expect(sent).toMatchObject({ type: 'tv:extra-off', key: 'beat-visualizer', reason: 'long-frames' });
-		expect(sent!.longFrames).toBeGreaterThanOrEqual(1);
+		expect(sent!.longFrames).toBeGreaterThanOrEqual(3);
 		expect(Number.isFinite(sent!.medianFps)).toBe(true);
 		// No toast, band or notice: the screen's words are what they were.
 		expect(await tv.page.locator('body').innerText()).toBe(before);
 		expect(await band.evaluateAll((els) => els.map((e) => e.getAttribute('data-band')))).toEqual(bands);
-		// Once off it is off for the session: a second slow frame sends nothing more.
-		await jank(tv.page, 60);
+		// Once off it is off for the session: more slow frames send nothing more.
+		await slowFrames(tv.page);
 		await tv.page.waitForTimeout(300);
 		expect(await sentOf(tv.page)).toHaveLength(1);
 	} finally {
@@ -121,7 +110,8 @@ test('T-04-AT-15: throttled past the gate with extras=all, one extra goes off wi
 		const shown = () =>
 			tv.page.evaluate(() => [...document.querySelectorAll('[role="status"], [data-band], header .notice')].length);
 		const before = await shown();
-		await cdp.send('Emulation.setCPUThrottlingRate', { rate: 20 });
+		// 40×: at 20× this page makes about 2 long frames and then idles, short of DL-OWN-17's 3 in about half the runs.
+		await cdp.send('Emulation.setCPUThrottlingRate', { rate: 40 });
 		await expect.poll(async () => (await sentOf(tv.page)).length, { timeout: 20_000 }).toBeGreaterThanOrEqual(1);
 		await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
 		await tv.page.waitForTimeout(1_500);
@@ -129,7 +119,7 @@ test('T-04-AT-15: throttled past the gate with extras=all, one extra goes off wi
 		expect(sent, 'the TV ends with one extra off').toHaveLength(1);
 		expect(sent[0]).toMatchObject({ type: 'tv:extra-off', reason: 'long-frames' });
 		expect(Number.isFinite(sent[0]!.medianFps)).toBe(true);
-		expect(sent[0]!.longFrames).toBeGreaterThanOrEqual(1);
+		expect(sent[0]!.longFrames).toBeGreaterThanOrEqual(3);
 		expect(await shown(), 'no band, notice or status for it').toBe(before);
 	} finally {
 		await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 }).catch(() => {});
@@ -145,7 +135,7 @@ for (const [cause, state, resume] of [
 	['a resume', 'T-04/paused', true],
 	['a top-mode notice going', 'T-04/notice', false]
 ] as const)
-	test(`a slow frame as the canvas mounts again after ${cause} leaves the extra on`, async ({ browser, world }) => {
+	test(`slow frames as the canvas mounts again after ${cause} leave the extra on`, async ({ browser, world }) => {
 		const overrides = { extras: 'beat-visualizer', behind: 'viz' };
 		const tv = await openTvRoom(browser, world.baseURL, { at: 'theo', state, overrides, init: recordSent });
 		try {
@@ -155,13 +145,14 @@ for (const [cause, state, resume] of [
 			if (resume) await tv.load('theo', undefined, overrides);
 			// The notice's 5 s (TV_NOTICE_MS) runs out on the TV's own clock, with no new snapshot.
 			await expect(tv.page.locator(LIVE)).toHaveCount(1, { timeout: 10_000 });
-			await jank(tv.page, 60);
+			// Three, inside the re-arm's settle: enough to trip it past the settle, so the settle alone keeps it on.
+			await slowFrames(tv.page);
 			await tv.page.waitForTimeout(300);
 			expect(await sentOf(tv.page)).toEqual([]);
 			await expect(tv.page.locator(LIVE)).toHaveCount(1);
-			// Settled again, a slow frame is the extra's.
+			// Settled again, slow frames are the extra's.
 			await tv.page.waitForTimeout(2_500);
-			await jank(tv.page, 60);
+			await slowFrames(tv.page);
 			await expect.poll(async () => (await sentOf(tv.page)).length).toBe(1);
 		} finally {
 			await tv.close();
@@ -193,9 +184,10 @@ test('a TV steadily under 55 fps loses the extra for its frame rate, with a snap
 		}
 		await expect.poll(async () => (await sentOf(tv.page)).length, { timeout: 4_000 }).toBe(1);
 		const [sent] = await sentOf(tv.page);
-		// A loaded host can stretch one frame past 50 ms: the long-frame rule then speaks first, and says nothing of this one.
-		test.skip(sent?.reason === 'long-frames', 'inconclusive: a frame went long on this host');
-		expect(sent).toMatchObject({ type: 'tv:extra-off', reason: 'fps', longFrames: 0 });
+		// A loaded host can stretch 3 frames past 50 ms: the long-frame rule then speaks first, and says nothing of this one.
+		test.skip(sent?.reason === 'long-frames', 'inconclusive: frames went long on this host');
+		expect(sent).toMatchObject({ type: 'tv:extra-off', reason: 'fps' });
+		expect(sent!.longFrames).toBeLessThan(3);
 	} finally {
 		await tv.close();
 	}
@@ -210,7 +202,7 @@ test('with every extra off, no window is kept and no frame is sent', async ({ br
 	});
 	try {
 		await tv.page.waitForTimeout(2_500);
-		await jank(tv.page, 80);
+		await slowFrames(tv.page, 3, 80);
 		await tv.page.waitForTimeout(500);
 		expect(await sentOf(tv.page)).toEqual([]);
 	} finally {

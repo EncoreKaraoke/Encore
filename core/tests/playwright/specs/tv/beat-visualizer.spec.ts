@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { openTvRoom, type TvRoom } from '../../world/tv-room';
+import { slowFrames } from '../../world/tv-extra-off';
 import { BUDGETS_ON } from '../../world/budgets';
 import { TV_BUDGETS } from '../../world/tv-budgets';
 
@@ -111,20 +112,6 @@ function watchCanvas() {
 		w.msgBefore = w.lastMsg;
 	}).observe(document, { subtree: true, childList: true });
 }
-/** One frame of `ms` on the page's main thread (as extras-auto-off.spec.ts injects it). */
-const jank = (page: Page, ms: number) =>
-	page.evaluate(
-		(ms) =>
-			new Promise<void>((done) =>
-				requestAnimationFrame(() => {
-					const t = performance.now();
-					while (performance.now() - t < ms);
-					done();
-				})
-			),
-		ms
-	);
-
 /** Two 60 Hz frames: "within one frame" of the cause, with the frame it lands in. */
 const FRAME_MS = 34;
 const ON = { extras: 'beat-visualizer', behind: 'viz' };
@@ -138,14 +125,14 @@ const STOPS: [string, (tv: TvRoom) => Promise<unknown>][] = [
 	['a top-mode notice covering it', (tv) => tv.load('theo', 'T-04/notice', ON)],
 	['the scene leaving singing', (tv) => tv.load('doors', undefined, ON)],
 	['the page going hidden', (tv) => setHidden(tv.page, true)],
-	['tv:extra-off', (tv) => jank(tv.page, 60)]
+	['tv:extra-off', (tv) => slowFrames(tv.page)]
 ];
 for (const [why, stop] of STOPS)
 	test(`T-04-AT-14: the canvas and its draws go within one frame of ${why}`, async ({ browser, world }) => {
 		const tv = await openTvRoom(browser, world.baseURL, { at: 'theo', overrides: ON, init: watchCanvas });
 		try {
 			await expect(tv.page.locator(`${STAGE} canvas[data-viz="live"]`)).toBeVisible();
-			// Past the frame guard's settle, so only the injected frame is slow (extras-auto-off.spec.ts).
+			// Past the frame guard's settle, so only the injected frames are slow (extras-auto-off.spec.ts).
 			await tv.page.waitForTimeout(2_500);
 			const from = await tv.page.evaluate(() => performance.now());
 			await stop(tv);

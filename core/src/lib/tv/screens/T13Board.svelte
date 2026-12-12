@@ -13,6 +13,7 @@
 	import { t } from '$lib/copy/en-tv-screens';
 	import Screen from '$lib/components/enc/icons/Screen.svelte';
 	import TvChip from '../chips/TvChip.svelte';
+	import { slotColour } from '$lib/components/enc/singer/singer';
 	import TvQr from '../qr/TvQr.svelte';
 	import JoinAt from '../qr/JoinAt.svelte';
 	import Clock from '$lib/components/enc/icons/Clock.svelte';
@@ -137,7 +138,7 @@
 	<div class="cols">
 		<div class="left" bind:this={left}>
 			{#if now}
-				<section class="card now" data-card="now">
+				<section class="card now" data-card="now" style:--c={slotColour(now.singer.slot)}>
 					<h2 class="label">{t.tv.t13.nowSinging}</h2>
 					<TvChip person={now.singer} partner={now.partner} size="md" lit />
 					<p class="title">{now.title}</p>
@@ -262,6 +263,13 @@
 		background: var(--enc-color-surface-base);
 		contain: layout paint;
 		min-inline-size: 0;
+	}
+	/* §3: the Ring in the singer's colour, a duet's lead's as TvChip's (04 §4.1): static, the phase dims the outline. */
+	[data-card='now'] {
+		border: var(--enc-border-tv-tube) solid var(--c);
+		outline: var(--enc-border-tv-hairline) solid
+			color-mix(in srgb, var(--c) calc(40% * var(--enc-phase-glow-strength, 1)), transparent);
+		outline-offset: var(--enc-border-tv-tube);
 	}
 	.label {
 		margin: 0;

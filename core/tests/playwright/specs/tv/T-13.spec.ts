@@ -73,6 +73,42 @@ for (const scale of TV_SCALES)
 		}
 	});
 
+/** A card's border: its top colour and width, beside the lit chip's own Ring colour (TvChip). */
+const ringOf = (page: Page, card: string) =>
+	page.locator(card).evaluate((el) => {
+		const s = getComputedStyle(el);
+		const chip = el.querySelector('.chip[data-lit]');
+		return {
+			colour: s.borderTopColor,
+			width: parseFloat(s.borderTopWidth),
+			chip: chip ? getComputedStyle(chip).borderTopColor : null
+		};
+	});
+
+for (const scale of TV_SCALES)
+	test(`T-13 §3 (#5405) x${scale}: the now card's Ring is the singer's colour; the mic-free card has none`, async ({
+		world,
+		browser
+	}) => {
+		const tv = await openTvRoom(browser, world.baseURL, { at: 'theo', overrides: BOARD, scale });
+		try {
+			await expect(tv.root).toHaveAttribute('data-screen', 'T-13');
+			const now = await ringOf(tv.page, '[data-card="now"]');
+			expect(now.width).toBeGreaterThan(0);
+			expect(now.colour).toBe(now.chip!);
+			expect(now.colour).not.toBe('rgba(0, 0, 0, 0)');
+		} finally {
+			await tv.close();
+		}
+		const free = await openTvRoom(browser, world.baseURL, { at: 'doors', overrides: BOARD, scale });
+		try {
+			await expect(free.root).toHaveAttribute('data-screen', 'T-13');
+			expect((await ringOf(free.page, '[data-card="mic-free"]')).width).toBe(0);
+		} finally {
+			await free.close();
+		}
+	});
+
 test('T-13 mic free: nobody on stage shows "The mic is free", no fill, and the join row', async ({
 	world,
 	browser

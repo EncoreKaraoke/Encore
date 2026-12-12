@@ -7,7 +7,7 @@ import { writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { openProblem, PROBLEM_ROWS } from '../../world/tv-problems';
-import { heardOff, recordSent, sentOf } from '../../world/tv-extra-off';
+import { heardOff, recordSent, sentOf, slowFrames } from '../../world/tv-extra-off';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
 
@@ -27,20 +27,6 @@ async function boxExtras(world: { openPhone(name: string): Promise<Page>; become
 		expect(res.status(), `PUT /api/admin/tv-extras/${key} ${enabled}`).toBe(200);
 	}
 }
-
-/** One frame of `ms` on the page's main thread, the way a decode or a GC would block it. */
-const jank = (page: Page, ms: number) =>
-	page.evaluate(
-		(ms) =>
-			new Promise<void>((done) =>
-				requestAnimationFrame(() => {
-					const t = performance.now();
-					while (performance.now() - t < ms);
-					done();
-				})
-			),
-		ms
-	);
 
 const OWN = '[data-damage-exempt], footer.band .track, canvas, [data-viz]';
 
@@ -85,7 +71,7 @@ for (const row of PROBLEM_ROWS.filter((r) => !r.timed && !r.offline))
 			expect(await sentOf(room.page)).toEqual([]);
 			expect(await heardOff(room.page, 'beat-visualizer'), 'no answer before the extra-off').toBe(false);
 			const before = await drawn(room.page);
-			await jank(room.page, 60);
+			await slowFrames(room.page);
 			await expect.poll(async () => (await sentOf(room.page)).length).toBe(1);
 			expect((await sentOf(room.page))[0]).toMatchObject({ type: 'tv:extra-off', key: 'beat-visualizer' });
 			// The server's answer: the room's next broadcast drops the extra from this screen's map. Anything the

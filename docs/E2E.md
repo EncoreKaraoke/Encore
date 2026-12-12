@@ -671,7 +671,7 @@ Which legs block a PR:
   rows, a lyric that never paints, or a seeded regression the gate misses still fails. The five extras' legs
   (`extras/*.perf.ts`, ENC-TVX-101 to 105) run there too: each writes a `leg: 'extra'` trace (the JS heap the extra
   adds, beside its frame timing) through `world/tv-extra-leg.ts`, and records its heap, frame and §8.1 lines instead of
-  failing on them, as it records the TV's frame guard turning the extra off (D-48: a frame over 50 ms at 6× is
+  failing on them, as it records the TV's frame guard turning the extra off (D-48: 3 frames over 50 ms at 6× are
   enough; the numbers after it are base). The harness's own long frames (the heap's forced collection, tvBudget's
   layer-tree sampling) are kept out of the guard's reach (#4315). A fixture load that fails, an extra that never shows, or an animation of anything but transform and
   opacity still fails. `tv-perf-record.json` and its HTML report are kept. A second step runs `t04.perf.ts -g 'AT-19'`

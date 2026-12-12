@@ -2,7 +2,7 @@
 // off without one, an unlisted key refused, the no-TV plate, offline, the gate, the first switch in view, and a TV's
 // auto-off reaching the open page and cleared by Turn it back on.
 // shortcut: AT-04 drives `beat-visualizer`, not the spec's `glow-flicker`: it is the extra tv-extras.spec.ts already
-// turns off with one slow frame on a real TV (the guard is the same for every extra). AT-11's sweep runs in the
+// turns off with three slow frames on a real TV (the guard is the same for every extra). AT-11's sweep runs in the
 // quality project.
 import type { Browser, Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -11,6 +11,7 @@ import { startFakeWorker } from '../../world/workers';
 import { queueReady, readySong } from '../../world/actors';
 import { TV_VIEWPORT } from '../../world/tv';
 import { soundOn } from '../../world/tv-room';
+import { slowFrames } from '../../world/tv-extra-off';
 import { sendPlayerCommand, serverPlayback } from './audio-probe-support';
 import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
@@ -190,7 +191,7 @@ test('A-25-AT-04, AT-05, AT-12: a TV turns one off in front of the open page; Tu
 		await queueReady(theo, 'caroline');
 		const stage = tv.locator('main.scene[data-screen="T-04"]');
 		await expect(stage).toBeVisible({ timeout: 60_000 });
-		// On once the song is up: from then any frame over 50 ms turns it off (D-48), so a slow runner's page load and
+		// On once the song is up: from then 3 frames over 50 ms turn it off (D-48), so a slow runner's page load and
 		// song start are not this TV's to judge.
 		await theo.request.put('/api/admin/tv-extras/beat-visualizer', { data: { enabled: true } });
 		await expect(
@@ -206,16 +207,7 @@ test('A-25-AT-04, AT-05, AT-12: a TV turns one off in front of the open page; Tu
 		await expect(beat).toHaveAttribute('aria-checked', 'true');
 		await expect(theo.getByRole('status').filter({ hasText: k.noScreen })).toHaveCount(0);
 		await tv.waitForTimeout(2_500);
-		await tv.evaluate(
-			() =>
-				new Promise<void>((done) =>
-					requestAnimationFrame(() => {
-						const t0 = performance.now();
-						while (performance.now() - t0 < 60);
-						done();
-					})
-				)
-		);
+		await slowFrames(tv);
 		const plate = theo.locator('[data-plate="auto-off"]');
 		await expect(plate).toBeVisible({ timeout: 10_000 });
 		await expect(theo.getByRole('status').filter({ hasText: k.noScreen })).toHaveCount(0);
