@@ -332,7 +332,15 @@
 			</div>
 		{/if}
 
-		<Loading pending={!loaded} label={t.state.loading.ideas} shape="shelf" groups={3}>
+		<!-- S-04 §3 (#4990): wide, the shelves' one-row grid, filled and clipped to its row. -->
+		<Loading
+			pending={!loaded}
+			label={t.state.loading.ideas}
+			shape="shelf"
+			groups={3}
+			layout={shelfLayout}
+			count={shelfLayout === 'grid-one-row' ? 8 : undefined}
+		>
 			{#if loaded}
 				<!-- G-05 §5: the shelves come in one answer, the lead crate with them, so the error line stands alone: nothing
 				  under it (app.js:360). -->

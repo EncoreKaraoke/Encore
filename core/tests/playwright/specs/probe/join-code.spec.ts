@@ -229,7 +229,7 @@ test.describe('previewed', () => {
 		// Open again, and no longer "Logging in…".
 		await expect(sheet.getByRole('button', { name: l.cta })).not.toHaveAttribute('aria-busy', 'true');
 		await expect(sheet.getByLabel(l.password, { exact: true })).toBeEditable();
-		await sheet.getByRole('button', { name: en.state.close }).click();
+		await sheet.getByRole('button', { name: en.state.close, exact: true }).click();
 		await expect(sheet).toHaveCount(0);
 		await page.context().close();
 	});

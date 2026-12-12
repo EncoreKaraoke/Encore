@@ -123,7 +123,7 @@ test.describe('previewed', () => {
 		await list(sam).getByRole('link').first().click();
 		await expect(sheet(sam)).toContainText("The main TV can't be removed.");
 		await expect(sheet(sam).getByRole('button', { name: 'Remove this screen' })).toHaveCount(0);
-		await sheet(sam).getByRole('button', { name: 'Close' }).click();
+		await sheet(sam).getByRole('button', { name: 'Close', exact: true }).click();
 		await expect(sheet(sam)).toHaveCount(0);
 
 		await tv.context().close();
@@ -157,7 +157,7 @@ test.describe('previewed', () => {
 		await expect(locked).toContainText('Screens is locked');
 		// C-24's shared sheet (#5120), with its Ask.
 		await expect(locked.getByRole('button', { name: 'Ask Alex' })).toBeVisible();
-		await locked.getByRole('button', { name: 'Close' }).click();
+		await locked.getByRole('button', { name: 'Close', exact: true }).click();
 		await sam.getByRole('button', { name: 'Add a screen' }).click();
 		await expect(locked).toBeVisible();
 		const forced = await sam.request.patch('/api/room/screens/tv', { data: { name: 'Mine' } });
@@ -168,7 +168,7 @@ test.describe('previewed', () => {
 		await expect(locked).toContainText('Screens is locked');
 		await expect(sam.locator('[data-region="screen-sheet"]')).toHaveCount(0);
 		await expect(sam.getByRole('button', { name: 'Remove this screen' })).toHaveCount(0);
-		await locked.getByRole('button', { name: 'Close' }).click();
+		await locked.getByRole('button', { name: 'Close', exact: true }).click();
 		await expect(sam).toHaveURL(/\/room\/screens$/);
 		await expect(locked).toBeHidden();
 
@@ -194,7 +194,7 @@ test.describe('previewed', () => {
 		// C-24 once first, so its sheet is already loaded when the lock lands: without this step the bug doesn't show.
 		await list(sam).getByRole('button').first().click();
 		await expect(locked).toContainText('Screens is locked');
-		await locked.getByRole('button', { name: 'Close' }).click();
+		await locked.getByRole('button', { name: 'Close', exact: true }).click();
 		await expect(locked).toBeHidden();
 
 		await lock([]);

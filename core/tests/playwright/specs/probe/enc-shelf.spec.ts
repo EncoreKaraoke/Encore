@@ -150,8 +150,6 @@ test('C3: the shelf is a labelled section with a list rail; captions, See all an
 	await expect(page.locator('[data-state="neutral-caption"] .cap .tag')).toHaveAttribute('data-variant', 'neutral');
 	const bare = page.locator('[data-state="bare"] section[data-shelf]');
 	await expect(bare.locator('.cap, .head a')).toHaveCount(0);
-	for (const state of ['loading-rail', 'loading-one-row'])
-		await expect(page.locator(`[data-state="${state}"] [role="status"]`)).toHaveCount(1);
 });
 
 test('C-SHELF-01: an empty shelf renders nothing; the error line keeps a Try again the keyboard reaches', async ({

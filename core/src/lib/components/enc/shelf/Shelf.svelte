@@ -7,7 +7,6 @@
 	import type { ShelfId } from '$lib/contract';
 	import type { SongId, SongView } from '$lib/party/types';
 	import Tag from '../tag/Tag.svelte';
-	import SkeletonShelf from '../loading/SkeletonShelf.svelte';
 
 	interface ShelfProps {
 		id: ShelfId;
@@ -15,7 +14,6 @@
 		caption?: string;
 		captionIcon?: Component<{ 'aria-hidden'?: boolean | 'true' | 'false' }>;
 		songs: SongView[];
-		loading?: boolean;
 		seeAllHref?: string;
 		menu?: Snippet;
 		/** What ⋯ opens, inline under the heading and its tag (H-10 §3: not a popover). */
@@ -27,20 +25,7 @@
 		seen?: ReadonlySet<SongId>;
 	}
 
-	let {
-		id,
-		title,
-		caption,
-		captionIcon,
-		songs,
-		loading = false,
-		seeAllHref,
-		menu,
-		panel,
-		layout,
-		card,
-		seen
-	}: ShelfProps = $props();
+	let { id, title, caption, captionIcon, songs, seeAllHref, menu, panel, layout, card, seen }: ShelfProps = $props();
 
 	const uid = $props.id();
 	const wide = new MediaQuery('min-width: 64em');
@@ -77,9 +62,7 @@
 	});
 </script>
 
-{#if loading}
-	<SkeletonShelf count={layout === 'rail' ? 4 : 6} layout={layout} />
-{:else if shown.includes(true)}
+{#if shown.includes(true)}
 	<!-- Empty, or on wide every song a repeat from above: no shelf, not a heading over nothing. -->
 	<section class="shelf" aria-labelledby="{uid}-h" data-shelf={id}>
 		<div class="head">

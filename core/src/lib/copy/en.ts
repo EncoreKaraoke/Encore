@@ -125,6 +125,8 @@ export const en = keepDots({
 	},
 
 	errors: {
+		/** G-01 §5 (#5001): a name the server refuses though the field allows it. */
+		bad_request: (max: number) => `Use 1 to ${max} letters.`,
 		undo_expired: 'Too late to undo: the song has changed.',
 		locked: (host: string) => `Only ${host} can change this right now.`,
 		pick_limit: "That's all you can have in the line for now. One of yours has to play first.",

@@ -76,7 +76,7 @@
 	onclose={onclose}
 >
 	<div class="body" data-region="addall-summary">
-		<Loading pending={report === null && !failed} label={t.state.loading.generic} shape="rows">
+		<Loading pending={report === null && !failed} label={t.state.loading.generic} shape="rows" count={3}>
 			{#if report}
 				<AddAllSummary report={report} />
 			{:else}

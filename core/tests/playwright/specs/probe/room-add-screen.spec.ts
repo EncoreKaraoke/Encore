@@ -103,7 +103,7 @@ test.describe('previewed', () => {
 		await expect(locked).toContainText('Screens is locked');
 		await expect(sam.locator(SHEET)).toHaveCount(0);
 		expect((await sam.request.post('/api/room/screens/invite', { data: {} })).status()).toBe(403);
-		await locked.getByRole('button', { name: 'Close' }).click();
+		await locked.getByRole('button', { name: 'Close', exact: true }).click();
 		await expect(sam).toHaveURL(/\/room\/screens$/);
 		await expect(locked).toBeHidden();
 	});

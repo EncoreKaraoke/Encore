@@ -70,6 +70,9 @@
 		if (hasAppEntryBefore()) history.back();
 		else void goto(resolve('/'), { replaceState: true });
 	}
+	// #5001: named for where it goes; history isn't there on the server, so it is read once mounted.
+	let backLabel = $state<string>(t.search.back);
+	$effect(() => void (backLabel = hasAppEntryBefore() ? t.nav.back : t.search.back));
 
 	// G-06 §12: a query counts as settled for the banned-song popup 600 ms after the last key (the field reports 150 ms
 	// after it), or at once on Enter or from the URL. Once per query; the banned row then leaves this query's results.
@@ -180,7 +183,7 @@
 <main class="search" data-region="search" bind:this={root}>
 	<h1 class="vh">{t.discover.door}</h1>
 	<div class="top" data-region="search-bar" role="presentation" onkeydown={onkeydown}>
-		<Button variant="secondary" size="icon" aria-label={s.back} onclick={back}><Back aria-hidden="true" /></Button>
+		<Button variant="secondary" size="icon" aria-label={backLabel} onclick={back}><Back aria-hidden="true" /></Button>
 		<div class="field">
 			<SearchField
 				bind:value={value}

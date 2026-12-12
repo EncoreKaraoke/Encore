@@ -109,6 +109,9 @@
 		if (hasAppEntryBefore()) history.back();
 		else void goto(resolve('/'), { replaceState: true });
 	}
+	// #5001: named for where it goes; history isn't there on the server, so it is read once mounted.
+	let backLabel = $state<string>(t.browse.back);
+	$effect(() => void (backLabel = hasAppEntryBefore() ? t.nav.back : t.browse.back));
 
 	const title = $derived(t.shelf[shelf].title);
 	const sub = $derived(t.browse.sub[shelf]);
@@ -125,9 +128,7 @@
 
 <main data-region="browse" class="browse">
 	<div class="top" data-region="browse-head">
-		<Button variant="secondary" size="icon" aria-label={t.browse.back} onclick={back}
-			><Back aria-hidden="true" /></Button
-		>
+		<Button variant="secondary" size="icon" aria-label={backLabel} onclick={back}><Back aria-hidden="true" /></Button>
 		<h1 class="big" tabindex="-1">{title}</h1>
 		<Button variant="secondary" size="icon" href={resolve('/search')} aria-label={t.browse.search}
 			><Search aria-hidden="true" /></Button

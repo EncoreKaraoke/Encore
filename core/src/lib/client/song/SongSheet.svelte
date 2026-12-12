@@ -168,7 +168,7 @@
 		{/if}
 	{/snippet}
 
-	<Loading pending={detail === undefined} label={t.state.loading.generic} shape="rows" count={1} sub={false}>
+	<Loading pending={detail === undefined} label={t.state.loading.generic} shape="rows" count={1}>
 		{#if detail === null}
 			<div class="error" role="alert">
 				<p>{t.song.error}</p>
@@ -247,6 +247,11 @@
 		{:else if primary === 'cant'}
 			<!-- eslint-disable-next-line encore-c8/enc-button-props -- #4180: the label is its own reason -->
 			<Button variant="primary" size="action" block disabled><Plus aria-hidden="true" />{t.song.cantAdd}</Button>
+		{:else if detail === undefined}
+			<!-- S-04 §3 (#4990): while the song loads, its Add waits in place. -->
+			<Button variant="primary" size="action" block disabled disabledReason={t.state.loading.generic}
+				><Plus aria-hidden="true" />{t.song.addLabel}</Button
+			>
 		{/if}
 		{#if song}
 			<!-- §3's twin row: G-15's Save to playlist ("Saved" once it is in one of your lists, D-36's savedIn), and G-28's

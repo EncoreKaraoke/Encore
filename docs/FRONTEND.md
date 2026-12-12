@@ -1221,7 +1221,8 @@ opens and not with the page (AR-08). A chunk that fails to load shows the fail t
 again reloads the page, because a browser keeps a failed `import()` failed for the page's life. The groups' route files
 follow the client import rule (AR-06): nothing they reach is admin or TV code. EncShell sets each screen's `<title>`
 from `shell/screen-title.ts` (SC 2.4.2, #4686), which the route announcer reads on every move. A new page adds its route
-id there, and a unit test fails until it does. A sheet or the drawer keeps the title of the page under it.
+id there, and a unit test fails until it does. A sheet or the drawer keeps the title of the page under it, so G-10
+opened from a search row reads "Search" and then its own title as the dialog takes focus (kept, #5254).
 
 **Every phone screen has switched (DL-BLD-58, PH-01).** Both groups are live for everyone: CLN-001 (#2177) deleted the
 preview gate (`lib/server/preview-ui.ts`, its `SWITCHED` list and `ENCORE_PREVIEW_UI`) once its list held every
@@ -1269,7 +1270,8 @@ GATE-2 ones. A section's fixtures are drawn as its screens draw them: the screen
 ### Toast with Undo (S-05)
 
 C9's `toast` (`src/lib/components/enc/toast/`) on the new screens. There is no swipe to dismiss (§6): a toast goes by
-its timer, its action or a newer one.
+its timer, its action or a newer one. It leaves in place by opacity (`ui`, `easing.in`, §9). A mouse over it holds it
+as focus does, and leaving starts its whole time again (§5, #4990).
 
 - **Where it sits** (`place.ts`): in `(client)` just above the dock (`--dock-h` + `space.xs`), or above the drawer's
   top edge while it's open (one too tall for that gap starts `space.3xs` under the screen's top and covers the
@@ -2923,6 +2925,9 @@ is the live join since switch group 1 (ENC-JOIN-090, #2000; see The join screen)
     window, which the preview answers `410 room_ended` (#5302): G-01's ended view and S-11 live there (G-01 is #1989).
   - **404 and 400** leave the "No party with that code" plate; **410 `code_expired`** leaves "That code has changed";
     **429** leaves the rate line; **500** leaves Something broke as a plate, so the typed code stays for a retry.
+  - The plate mounts as a `role="alert"` with its words. That is the one exception to the toaster's "a region mounted
+    with its text is not announced": screen readers do read an inserted alert, and focus stays in the code field
+    (kept, #5254).
 - **Find waits** until all 6 characters are in. "Type the whole code" isn't drawn under it (the six "ABCD 12" boxes
   show it, #5195): Find is aria-disabled and a tap toasts it (`reasonToast`, lean P3, #5234). Offline it dims, and a tap shows
   "Reconnecting… try again in a moment" (lean P3). Completing the code never submits; Enter does.
@@ -3341,12 +3346,13 @@ and offers Back to the start (`/join`) and a quiet Join again (`/join/{code}`). 
 
 ### Can't make songs right now (S-10)
 
-`src/lib/client/cantmake/CantMake.svelte`, the pure parts in `cantmake.ts`. A full page over whichever `(client)` page
+`src/lib/client/cantmake/CantMake.svelte` draws it from props, `PartyCantMake.svelte` feeds it the party store, and
+the pure parts are in `cantmake.ts`. The C16 gallery (MomentShell) shows it off (with and without an admin) and Made again. A full page over whichever `(client)` page
 it was opened on, as a shallow state of that URL (`page.state.sheet === 'cantmake'`, AR-33), so Back or Escape pops
 it and leaves the page as it was. The `(client)` layout mounts it, loaded the first time it opens (AR-08), and makes
 the page beneath `inert` while it shows. The Now bar stays above it.
 
-- **It reads only the party store.** The box can't make songs while `room.boxWarnings` carries the maker warning: the
+- **It reads only the party store** (through PartyCantMake). The box can't make songs while `room.boxWarnings` carries the maker warning: the
   server's `make` check arrives as `{ id: 'make', key: 'maker' }`, and the fixture door's `maker=off` sends the same.
   The rows are the line's `held` turns, in line order, "Your song" or "{name}'s song" (both
   names for a duet). When the warning clears it turns to Made again in place: the title reads "Songs can be made
@@ -4010,7 +4016,8 @@ too (#4954 ruling 1).
   `link.retryAt` (`tv/link.svelte.ts`) when it arms a retry on the AR-25 backoff and clears it as it dials; the line reads it on
   `frame.ts`'s one 1 Hz tick (`screens/offline.ts`, pure), which writes only its text. It is `aria-hidden` (#4838):
   T-16 tells `TvApp`'s screen status line (`data-region="screen-status"`, `tellScreen`) the hero and the line as it
-  was on entry, then "Trying again now..." once per attempt, so the seconds are never read. The spinner is a compositor
+  was on entry, then "Trying again now..." once per attempt, so the seconds are never read. Each attempt is read on
+  purpose: the backoff slows them, and a room with a screen reader hears that the box is still being tried (#5254). The spinner is a compositor
   `rotate`, a static arc under reduced motion.
 - **Back online:** the window's `online` dials at once, and the snapshot puts the room's screen back.
 - **A dial that hangs** (a box gone from the LAN) is dropped after `DIAL_TIMEOUT_MS`, 5 s, every time, so a cycle stays

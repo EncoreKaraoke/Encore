@@ -114,7 +114,7 @@ test('C-22-AT-07: opener Enter puts focus on the title; Tab goes ×, Take host, 
 	await page.keyboard.press('Enter');
 	await expect(sheet(page).getByRole('heading', { name: k.title })).toBeFocused();
 	await page.keyboard.press('Tab');
-	await expect(sheet(page).getByRole('button', { name: en.state.close })).toBeFocused();
+	await expect(sheet(page).getByRole('button', { name: en.state.close, exact: true })).toBeFocused();
 	await page.keyboard.press('Tab');
 	await expect(sheet(page).getByRole('button', { name: k.yes })).toBeFocused();
 	await page.keyboard.press('Tab');

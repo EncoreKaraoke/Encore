@@ -113,6 +113,8 @@
 	onkeydown={(e) => e.key === 'Escape' && close()}
 	onfocusin={() => hold(id, true)}
 	onfocusout={(e) => !root?.contains(e.relatedTarget as Node | null) && hold(id, false)}
+	onpointerenter={(e) => e.pointerType === 'mouse' && hold(id, true)}
+	onpointerleave={(e) => e.pointerType === 'mouse' && !root?.contains(document.activeElement) && hold(id, false)}
 >
 	<p class="msg">
 		<span class="head">
