@@ -1547,7 +1547,12 @@ async function sheetIn(page: Page, proto: Page): Promise<void> {
 
 /** The app's 130 % text (G-35, `html[data-text=130]`); the prototype's comes with its load (`openProto`). */
 async function bigText(page: Page): Promise<void> {
-	await page.evaluate(() => (document.documentElement.dataset.text = '130'));
+	// The read forces a layout: `fonts.ready` settles only after one, and this page is behind the prototype's, so it may
+	// draw no frame to run it (#5555's S-04 timeouts).
+	await page.evaluate(() => {
+		document.documentElement.dataset.text = '130';
+		void document.documentElement.offsetHeight;
+	});
 	await page.evaluate(() => document.fonts.ready);
 }
 
