@@ -19,6 +19,7 @@ import type { Page, TestInfo } from '@playwright/test';
 import type { World } from '../../world/fixtures';
 import type { Turn } from '$lib/contract';
 import { nextUpOf } from '$lib/party/derive';
+import { STALL_FAIL_MS } from '$lib/tv/stall-watchdog';
 
 test.setTimeout(180_000);
 
@@ -129,18 +130,22 @@ const heldTurn = (page: Page) => page.locator(G25).first();
 const retryOn = (page: Page) => page.locator(`${G25} button:has-text("Try this one again")`);
 const pickOn = (page: Page) => page.locator(`${G25} button:has-text("Pick another song")`);
 
-/** Every start of the TV's song element, with when and what. The element is off the DOM, so it is read through the
- *  fixture build's `encStageAudio` (stage/stageAudio.ts), which exists once the first song has played. */
+/** Every start and every `error` of the TV's song element, with when and what. The element is off the DOM, so it is
+ *  read through the fixture build's `encStageAudio` (stage/stageAudio.ts), which exists once the first song has played. */
 async function recordStarts(page: Page): Promise<void> {
 	await page.evaluate(() => {
-		const w = window as unknown as { starts: { at: number; src: string }[] };
+		const w = window as unknown as Record<'starts' | 'errors', { at: number; src: string }[]>;
 		w.starts = [];
+		w.errors = [];
 		const el = (globalThis as { encStageAudio?: { el: HTMLAudioElement } }).encStageAudio?.el;
 		// Every caller has already seen a song play, so a missing element means a build without ENCORE_FIXTURES=1.
 		if (!el) throw new Error('no stage element to record: is this an ENCORE_FIXTURES=1 build?');
 		el.addEventListener('playing', () => w.starts.push({ at: Date.now(), src: el.currentSrc }));
+		el.addEventListener('error', () => w.errors.push({ at: Date.now(), src: el.getAttribute('src') ?? '' }));
 	});
 }
+const mediaErrors = (page: Page) =>
+	page.evaluate(() => (window as unknown as { errors: { at: number; src: string }[] }).errors);
 /** Counts the TV's reloads of a song: `load()` is called only by the watchdog's one retry (setting `src` is not it). */
 async function countReloads(tv: Page): Promise<void> {
 	await tv.evaluate(() => {
@@ -373,7 +378,13 @@ test('a dead file: the TV says whose song it was at once, and Theo keeps his spo
 		);
 		const { t0, theoId } = await skipMaya(world, r);
 		const ms = await expectMovedOn(world, r, theoId, t0, shoot);
-		expect(ms, 'a file error fails at once, without waiting out the watchdog').toBeLessThan(3_000);
+		// The file's `error` failed it, not the watchdog, whose timer starts only on a `waiting` after the stage shows him
+		// (#5553: a wall-clock 3 s bar failed on a loaded runner).
+		const noticeAt = (await seen(r.tv)).notice!.at;
+		const errors = await mediaErrors(r.tv);
+		const fromFile = errors.some((e) => e.src.includes(r.theoMedia) && e.at <= noticeAt);
+		expect(fromFile, 'his file said `error` first').toBe(true);
+		expect(ms, 'a file error fails without waiting out the watchdog').toBeLessThan(STALL_FAIL_MS);
 		// (The old TV's "not one frame of his card for a dead file" has no equivalent: the new TV loads no song ahead,
 		// so his intro, T-03, shows before his file is tried, #1258.)
 		// Try again plays it next; the file is still dead, so it fails again. Two plays (MAX_RETRIES 1, DL-BLD-69), and
