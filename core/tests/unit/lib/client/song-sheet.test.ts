@@ -46,9 +46,10 @@ test('G-10-AT-08: last call, with a turn already, might not make it: Add anyway,
 	expect(primaryOf(facts({ lastCall: true }))).toBe('add');
 });
 
-test('G-10-AT-07: a song the box can’t make has no place line and a disabled primary that says why (#4180)', () => {
+test('G-10-AT-07: a song the box can’t make has no place line, a disabled primary and the plate (DL-OWN-20)', () => {
 	expect(placeLine(facts({ state: 'cant' }))).toBeNull();
 	expect(primaryOf(facts({ state: 'cant', pick: { next: true } }))).toBe('cant');
+	expect(t.song.cant).toEqual({ title: "Can't be made tonight", body: 'Try one of these' });
 	expect(t.song.cantAdd).toBe("Can't add tonight");
 });
 
