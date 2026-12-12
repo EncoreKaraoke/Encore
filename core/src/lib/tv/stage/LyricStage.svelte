@@ -298,6 +298,7 @@
 							<Music />
 							<span>{instrumentalText.slice(0, -time.length)}</span><span
 								class="count"
+								style:--chars={time.length}
 								data-damage-exempt="instrumental-time">{time}</span
 							>
 						</p>
@@ -474,10 +475,14 @@
 	.lyrics[data-instrumental] :global(.ly:is([data-role='next'], [data-role='far'])) {
 		color: var(--enc-color-text-secondary);
 	}
-	/* TV-74: a damage-exempt box, its own paint layer so its tick repaints it alone. All `text.primary`, as the line
-	   (TV-77, DL-BLD-174: secondary measured 4.43 : 1 here). */
+	/* TV-74: a damage-exempt box, its own paint layer so its tick repaints it alone; a fixed width (its characters at
+	   tabular 1ch each), so a tick lays nothing out either. All `text.primary`, as the line (TV-77, DL-BLD-174:
+	   secondary measured 4.43 : 1 here). */
 	.count {
 		position: relative;
+		display: inline-block;
+		inline-size: calc(var(--chars) * 1ch);
+		white-space: nowrap;
 		color: var(--enc-color-text-primary);
 		font-variant-numeric: tabular-nums;
 	}

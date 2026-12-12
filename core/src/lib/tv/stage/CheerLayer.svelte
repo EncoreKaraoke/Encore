@@ -126,16 +126,19 @@
 	});
 
 	/** The one flight: transform and opacity only, finite, gone when it ends (TV-73). Under reduced motion (the
-	 *  system's or this device's own, `data-motion`) it fades in place with no rise, as the old TV's discs did. */
+	 *  system's or this device's own, `data-motion`) the chip appears and goes with no motion at all, a static update
+	 *  held for the flight's time (T-04 §8, #5006). */
 	function fly(node: HTMLElement) {
+		if (motion.reduced) {
+			const held = setTimeout(landed, FLIGHT_MS);
+			return () => clearTimeout(held);
+		}
 		const a = node.animate(
-			motion.reduced
-				? [{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 0 }]
-				: [
-						{ transform: 'translateY(0)', opacity: 0 },
-						{ transform: 'translateY(-2rem)', opacity: 1, offset: 0.15 },
-						{ transform: 'translateY(-16rem)', opacity: 0 }
-					],
+			[
+				{ transform: 'translateY(0)', opacity: 0 },
+				{ transform: 'translateY(-2rem)', opacity: 1, offset: 0.15 },
+				{ transform: 'translateY(-16rem)', opacity: 0 }
+			],
 			{ duration: FLIGHT_MS, easing: 'ease-out' }
 		);
 		a.onfinish = landed;

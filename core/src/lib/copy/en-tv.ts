@@ -16,7 +16,8 @@ const CONTROL: Record<RoomControl, string> = {
 	people: 'people',
 	night: 'end the night'
 };
-const songsLeft = (n: number) => (n === 0 ? '' : n === 1 ? ' Last song.' : ` ${n} songs left.`);
+// The lilac card shows only with a turn in line (DL-BLD-177), so n is at least 1.
+const songsLeft = (n: number) => (n === 1 ? ' Last song.' : ` ${n} songs left.`);
 
 export const t = {
 	tv: {

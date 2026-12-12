@@ -114,6 +114,8 @@
 	$effect(() => {
 		const next = pill;
 		const picking = !!nextUp?.picking;
+		// The Last song pill only appears, by opacity: it has no brighten, so it takes no flourish slot (DL-BLD-177).
+		const brightens = !!nextUp;
 		if (!clock || !next) return;
 		const tick = () => {
 			const was = next.hasAttribute('data-soon');
@@ -121,7 +123,7 @@
 			// animation starts at the next style pass, which a loaded TV can run frames late, so the slot holds longer.
 			// Reduced motion has no brighten, so nothing waits for one (#4757).
 			const on = !picking && length - clock.songSec() <= 20;
-			if (next.toggleAttribute('data-soon', on) && !was && !motion.reduced)
+			if (next.toggleAttribute('data-soon', on) && !was && brightens && !motion.reduced)
 				flourish.take(durations['flicker-tv'] + BRIGHTEN_SLACK_MS);
 			voice(next, on);
 		};

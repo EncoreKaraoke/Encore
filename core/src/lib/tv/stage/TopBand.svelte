@@ -77,11 +77,11 @@
 		display: flex;
 		flex: none;
 	}
-	/* The title takes the rest of the band, one line then "…" (04 §3, Lyric header). */
+	/* The title takes the rest of the band, one line then "…", never under 12em (04 §3, Lyric header; T-04 §3). */
 	.title,
 	.notice {
-		flex: 1 1 12em;
-		min-width: 0;
+		flex: 1 1 0;
+		min-width: 12em;
 		margin: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;

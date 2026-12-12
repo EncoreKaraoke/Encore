@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { TvMaking, TvSnapshot } from '$lib/contract';
 import { makingView } from '$lib/tv/screens/making';
+import { markName, nameParts } from '$lib/tv/names';
 
 const tv = (next?: string) =>
 	({
@@ -57,6 +58,17 @@ describe('makingView', () => {
 		duet.line.turns[0].partner = { singerId: 'mina' };
 		expect(makingView(duet, m({ readyMin: undefined })).footer).toBe('If longer, Jo & Mina go first');
 		expect(makingView(duet, m()).footer).toBe('About 2 minutes. If longer, Jo & Mina go first');
+	});
+	test('#5006: marked, each name in the footer is a part of its own (its <bdi>)', () => {
+		const duet = tv('jo');
+		duet.line.turns[0].partner = { singerId: 'mina' };
+		expect(nameParts(makingView(duet, m(), markName).footer)).toEqual([
+			'About 2 minutes. If longer, ',
+			'Jo',
+			' & ',
+			'Mina',
+			' go first'
+		]);
 	});
 	test('#5005: a turn picking another song or on hold never "goes first"; the next one that can is named', () => {
 		const line = tv('jo');

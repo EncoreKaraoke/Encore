@@ -54,6 +54,8 @@
 	});
 	// D-48 `glow-flicker`: the singer's dot ring flickers once as the screen arrives.
 	const flicker = $derived(extraOn(tv.extras, 'glow-flicker'));
+	// On the ring's own layer (`::before`), not the dot inside it (T-03 §Extras); a duet's two start together.
+	const ringFlicker = $derived(glowFlicker(flicker, { pseudo: '::before' }));
 	// #3077: the stage's audio graph is built during the intro, a task after its first frame, so T-04's arrival doesn't
 	// build it. Nothing plays until T-04's `update`; with the intro off, T-04 builds it as before. #4067: a task after
 	// that, the stage's templates are warmed (`warmStage`), on a copy too.
@@ -225,7 +227,9 @@
 </script>
 
 {#snippet dot(p: NonNullable<typeof singer>)}
-	<span class="ring" style:--c={slotColour(p.slot)}><span class="dot">{personInitial(p)}</span></span>
+	<span class="ring" style:--c={slotColour(p.slot)} {@attach ringFlicker}
+		><span class="dot">{personInitial(p)}</span></span
+	>
 {/snippet}
 
 <div
@@ -239,18 +243,19 @@
 	{#if view.last}<div class="last"><SignPlate word="last-song" lit /></div>{/if}
 	<div class="col" bind:this={col}>
 		{#if view.kind !== 'room' && singer}
-			<div class="dots" data-region="dots" bind:this={dots} {@attach glowFlicker(flicker)}>
+			<div class="dots" data-region="dots" bind:this={dots}>
 				{@render dot(singer)}
 				{#if view.kind === 'duet' && partner}{@render dot(partner)}{/if}
 			</div>
 		{/if}
 		<p class="kicker" bind:this={kicker}>{view.kicker}</p>
 		<h1 class="sign" data-region="sign" bind:this={sign}>
+			<!-- TVS-12: each name isolated as a <bdi> is (`name`); a room song's sign is our words, not a name. -->
 			{#if view.b}
-				<span class="line"><NeonWord text={t.tv.t03.whoFirst(view.a)} size="sign" glow={glow} /></span>
-				<span class="line"><NeonWord text={view.b} size="sign" glow={glow} /></span>
+				<span class="line"><NeonWord text={t.tv.t03.whoFirst(view.a)} name size="sign" glow={glow} /></span>
+				<span class="line"><NeonWord text={view.b} name size="sign" glow={glow} /></span>
 			{:else}
-				<span class="line"><NeonWord text={view.a} size="sign" glow={glow} /></span>
+				<span class="line"><NeonWord text={view.a} name={view.kind !== 'room'} size="sign" glow={glow} /></span>
 			{/if}
 		</h1>
 		{#if view.song}
@@ -347,13 +352,22 @@
 		display: flex;
 		gap: 1.4rem;
 	}
-	/* The ring: 3 in the singer colour, 8 of the room's colour inside it (two outlines aren't possible). */
+	/* The ring: 3 in the singer colour, 8 of the room's colour inside it (two outlines aren't possible). The 3 is its
+	   own layer, so `glow-flicker` flickers the ring and not the dot. */
 	.ring {
+		position: relative;
 		display: block;
-		padding: 0.5rem;
-		border: 0.1875rem solid var(--c);
+		padding: calc(0.5rem + 0.1875rem);
 		border-radius: var(--enc-radius-tv-pill);
 		background: var(--enc-color-bg);
+	}
+	.ring::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border: 0.1875rem solid var(--c);
+		border-radius: inherit;
+		pointer-events: none;
 	}
 	.dot {
 		display: grid;

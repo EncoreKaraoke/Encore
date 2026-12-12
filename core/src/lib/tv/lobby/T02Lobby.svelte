@@ -66,7 +66,7 @@
 	const lineIds = $derived(tv.line.turns.map((turn) => turn.id).join(' '));
 	const card = $derived(phaseCardOf(look, total));
 	const box = $derived(boxLineOf(tv.boxWarnings));
-	const duet = $derived(openDuetOf(tv.line.turns, look));
+	const duet = $derived(openDuetOf(tv.line.turns));
 	const duetBody = $derived(duet ? t.tv.t02.openDuet.body(namesOf(duet, tv.people), duet.song?.title ?? '') : null);
 	const nextSlot = $derived(next ? (tv.people[next.singer.singerId]?.slot ?? 1) : 1);
 	const notices = $derived(views.notices);
@@ -140,7 +140,8 @@
 			// always stays: at 1.3 the card may fold to its title and "+ n more" rather than be cut (#2761, #4446).
 			const keep = open || col.closest('.scene[data-band]') ? 0 : 1;
 			// Up for grabs drops its songs from the bottom the same way, so the list is never cut.
-			const ideas = [...col.querySelectorAll<HTMLElement>('[data-up-for-grabs] [data-idea]')];
+			// Not the Rotator's leaving child, which is out of the flow and fading.
+			const ideas = [...col.querySelectorAll<HTMLElement>('[data-up-for-grabs]:not([data-leaving] *) [data-idea]')];
 			const rows = [...col.querySelectorAll<HTMLElement>('[data-line-row]')];
 			const more = col.querySelector<HTMLElement>('[data-line-more]');
 			// The card under the line (the Rotator's idea or fact, #3855): the line folds first (T-02 section 3), and
@@ -212,8 +213,9 @@
 		<!-- Always a hero (T-02 section 5, #3859): with nobody ready (the line all held or picking) the mic is free. -->
 		{#if !next}
 			<NeonWord text={t.tv.t02.micFree} size="lyric" glow="phase" halo="pill" hum />
-			<!-- #4657: the warm-up card says to pick one, so the hero's line doesn't say it too. -->
-			{#if look !== 'warmup'}<p class="name sub">{t.tv.t02.micFreeSub}</p>{/if}
+			<!-- #4657: the warm-up card says to pick one, so the hero's line doesn't say it too; last call takes no new
+			     songs, so it has no line either (DL-BLD-177). -->
+			{#if look !== 'warmup' && look !== 'last-call'}<p class="name sub">{t.tv.t02.micFreeSub}</p>{/if}
 		{:else}
 			{#if niceOne}<p class="name dim" data-drop="2" data-nice-one>{niceOne}</p>{/if}
 			<!-- R5-94: only with no lit UP NEXT sign (late, last call), which would say it too. Dropped after "Nice one"

@@ -78,15 +78,14 @@ test('"Nice one" only after a song that ended normally (R4C-11, test 7)', () => 
 	expect(niceOneOf({ ...last, partner: { singerId: 'mina' }, skipped: false }, people)).toBe('Nice one, Theo & Mina');
 });
 
-test('an open duet takes the idea card place, never at last call', () => {
+test('an open duet takes the idea card place, last call included (DL-BLD-177)', () => {
 	const line = [turn('a'), turn('b', { openDuet: true })];
-	expect(openDuetOf(line, 'peak')?.id).toBe('b');
-	expect(openDuetOf(line, 'last-call')).toBeNull();
-	expect(openDuetOf([turn('a')], 'peak')).toBeNull();
+	expect(openDuetOf(line)?.id).toBe('b');
+	expect(openDuetOf([turn('a')])).toBeNull();
 	// #3856: a duet someone already joined needs no partner.
 	const joined = turn('c', { openDuet: true, partner: { singerId: 'mina' } });
-	expect(openDuetOf([joined, turn('b', { openDuet: true })], 'peak')?.id).toBe('b');
-	expect(openDuetOf([joined], 'peak')).toBeNull();
+	expect(openDuetOf([joined, turn('b', { openDuet: true })])?.id).toBe('b');
+	expect(openDuetOf([joined])).toBeNull();
 });
 
 test('the open duet card names its song, and with no song drops the clause, never "for ."', () => {
@@ -113,9 +112,9 @@ test('the phase card: warm-up and late; peak has the ticker instead', () => {
 	expect(phaseCardOf('late', 1)?.[1]).toBe(' Last call soon. Last song.');
 	expect(phaseCardOf('last-call', 1)?.[1]).toBe(' No new songs. Last song.');
 	expect(phaseCardOf('last-call', 3)?.[1]).toBe(' No new songs. 3 songs left.');
-	// #4078: an empty line counts nothing.
-	expect(phaseCardOf('late', 0)?.[1]).toBe(' Last call soon.');
-	expect(phaseCardOf('last-call', 0)?.[1]).toBe(' No new songs.');
+	// DL-BLD-177: the lilac card counts the songs left, so an empty line has none.
+	expect(phaseCardOf('late', 0)).toBeNull();
+	expect(phaseCardOf('last-call', 0)).toBeNull();
 	expect(phaseCardOf('peak', 4)).toBeNull();
 });
 

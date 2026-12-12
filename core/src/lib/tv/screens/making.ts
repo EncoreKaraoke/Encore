@@ -3,6 +3,7 @@
 import type { JobType, TvMaking, TvSnapshot } from '$lib/contract';
 import { t } from '$lib/copy/en-tv-screens';
 import { OVERDUE_LABEL } from '$lib/phrasing/process-phrasing';
+import { plainName, type NameMark } from '../names';
 
 const ORDER: readonly JobType[] = ['fetch', 'stems', 'align'];
 
@@ -14,8 +15,12 @@ export interface MakingView {
 	footer: string;
 }
 
-export function makingView(tv: TvSnapshot, m: TvMaking): MakingView {
-	const first = (id: string | undefined) => (id && tv.people[id]?.firstName) || '';
+/** `mark`: how the footer's names sit in it; the screen passes `markName` to draw each in a <bdi> (TVS-12). */
+export function makingView(tv: TvSnapshot, m: TvMaking, mark: NameMark = plainName): MakingView {
+	const first = (id: string | undefined) => {
+		const name = id && tv.people[id]?.firstName;
+		return name ? mark(name) : '';
+	};
 	// The singer's chip names them, so the lines under it don't (#4830).
 	// In job order whatever order they came in; nothing after a failed step (R4C-12).
 	const sorted = [...m.steps].sort((x, y) => ORDER.indexOf(x.job) - ORDER.indexOf(y.job));

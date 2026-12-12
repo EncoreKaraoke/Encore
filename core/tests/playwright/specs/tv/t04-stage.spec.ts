@@ -520,9 +520,10 @@ test('T-04-AT-06 (a): with no cheers the lane is still there, at 762 → 912 wit
 	}
 });
 
-// UI-TENETS: reduced motion, the system's or this device's own (`enc-device`), cuts the rise; the chip fades in place.
+// UI-TENETS: reduced motion, the system's or this device's own (`enc-device`), cuts the motion: the chip appears and
+// goes as a static update, with no rise and no fade (T-04 §8, #5006).
 for (const source of ['system', 'device'] as const)
-	test(`T-04 reduced motion (${source}): a cheer chip fades in place, with no rise`, async ({ browser, world }) => {
+	test(`T-04 reduced motion (${source}): a cheer chip appears with no motion`, async ({ browser, world }) => {
 		const device = source === 'device' ? { v: 1, reduceMotion: true } : undefined;
 		const { ctx, page } = await open(browser, world.baseURL, 'at=theo&reactions=30', 1, device);
 		try {
@@ -530,11 +531,10 @@ for (const source of ['system', 'device'] as const)
 			await expect(cur(page)).toBeVisible();
 			const chip = page.locator(`${STAGE} .lane .flight`).first();
 			await expect(chip).toBeVisible({ timeout: 10_000 });
-			const frames = await chip.evaluate((el) =>
-				el.getAnimations().flatMap((a) => (a.effect as KeyframeEffect).getKeyframes().map((k) => k.transform ?? 'none'))
-			);
-			expect(frames.length, 'the chip still fades').toBeGreaterThan(0);
-			expect(new Set(frames), 'the chip rises under reduced motion').toEqual(new Set(['none']));
+			expect(await chip.evaluate((el) => el.getAnimations().length), 'the chip animates').toBe(0);
+			// It still goes after the flight's time (the next one, 30 a second, takes its place).
+			const shown = await chip.elementHandle();
+			await expect.poll(() => shown!.evaluate((el) => el.isConnected), { timeout: 5_000 }).toBe(false);
 		} finally {
 			await ctx.close();
 		}
