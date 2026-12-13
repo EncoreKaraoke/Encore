@@ -33,6 +33,7 @@ export interface RoomSettings {
 	phasePeakAt: number;
 	phaseLateAt: number;
 	autoStartSec: number;
+	callWaitSec: number;
 	tvLyrics: TvLyricsSettings;
 	tvBehind: 'beat' | 'one' | 'viz';
 	tvDimLate: boolean;
@@ -95,6 +96,7 @@ export const WRITABLE: Record<string, (v: unknown) => boolean> = {
 	phasePeakAt: (v) => isInt(v, 0, 2879),
 	phaseLateAt: (v) => isInt(v, 0, 2879),
 	autoStartSec: (v) => isInt(v, 0, 30),
+	callWaitSec: (v) => isInt(v, 0, 30),
 	tvLyrics: isGroup,
 	tvBehind: oneOf('beat', 'one', 'viz'),
 	tvDimLate: isBool,
@@ -185,6 +187,7 @@ export function toRoomSettings(r: StoredRoomSettings): RoomSettings {
 		phasePeakAt: r.phasePeakAt,
 		phaseLateAt: r.phaseLateAt,
 		autoStartSec: r.autoStartSec,
+		callWaitSec: r.callWaitSec,
 		tvLyrics: tvLyricsOf(r),
 		tvBehind: r.tvBehind,
 		tvDimLate: r.tvDimLate,

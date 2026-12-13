@@ -1683,7 +1683,9 @@ that save on change through `PUT /api/room/settings { patch }`, one field each.
 - One card with no group headers (the lean pass, #3548): **Who can skip a song** (`whoCanSkip`: Anyone / Only the
   singer), **Songs per guest** (`songsPerGuest`: 3 / 5 / No limit) and **Skip a quiet phone after**
   (`presenceGraceMinutes`: 2 / 5 / 10 min), the only row with a helper ("Their turn moves later"). A room still on
-  another value (today's 90) shows it as a fourth option (`client/room/turns.ts`).
+  another value (today's 90) shows it as a fourth option (`client/room/turns.ts`). Last, **Wait for an answer**
+  (`callWaitSec`, a stepper of Off / 1-30 s, 5 s by default): how long the TV calls a singer with no Start before
+  the song plays (#5161).
 - **Between songs** (#3542): **Up for grabs** (`upForGrabs`, a switch: the ready songs offered when nobody is in
   line). The Now singing card row is gone (#5260): T-03 waits on the singer's Start (D-37), not a room hold.
 - Each change shows Saving…, then ✓ Saved in the helper's place for 2 s, and rolls back with Couldn't save on a

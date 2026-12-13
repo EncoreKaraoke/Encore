@@ -1,6 +1,7 @@
 <!-- C-02 Turns (/room/turns): the room's party rules, each a C13 row that saves on change (C-SET-01): who can skip a
   song, songs per guest, Up for grabs, and how long a quiet phone has before
-  its turn moves later (also when a quiet host's locks lift, D-02). In RoomShell with the `settings` control, so a locked page shows C-24's plate with every
+  its turn moves later (also when a quiet host's locks lift, D-02), and how long the TV calls a singer with no Start
+  (#5161). In RoomShell with the `settings` control, so a locked page shows C-24's plate with every
   control off, and offline the shell's fieldset turns them off too; nothing is queued. See
   docs/FRONTEND.md#c-02-turns. -->
 <script lang="ts">
@@ -65,6 +66,19 @@
 							label: k.grace.min(m)
 						})),
 						onchange: (v) => save({ presenceGraceMinutes: Number(v) })
+					}}
+				/>
+				<SettingsRow
+					label={k.call.label}
+					control={{
+						kind: 'stepper',
+						value: settings.callWaitSec,
+						min: 0,
+						max: 30,
+						format: (n) => (n === 0 ? k.call.off : k.call.sec(n)),
+						decLabel: k.call.shorter,
+						incLabel: k.call.longer,
+						onchange: (v) => save({ callWaitSec: v })
 					}}
 				/>
 			</SettingsGroup>

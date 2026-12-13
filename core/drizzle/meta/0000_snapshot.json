@@ -3196,6 +3196,14 @@
           "autoincrement": false,
           "default": 5
         },
+        "call_wait_sec": {
+          "name": "call_wait_sec",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 5
+        },
         "songs_per_guest": {
           "name": "songs_per_guest",
           "type": "integer",
