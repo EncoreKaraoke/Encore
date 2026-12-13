@@ -325,7 +325,9 @@ the model and its `-j` pool workers loaded for the songs after it (`adapters/dem
 first song or fill the disk (`hardware.resolve_warmup`).
 
 Concurrency is auto 2 on a CPU box with at least 8 cores and 24 GiB of RAM (a cgroup's memory limit
-counting), else 1, and always 1 on a GPU or MPS device, where the separators take turns on the card. At 2,
+counting), else 1. The cores are physical where Linux sysfs says which threads share one, so a 4-core
+8-thread box keeps 1; elsewhere the logical count stands. It is always 1 on a GPU or MPS device, where the
+separators take turns on the card. At 2,
 one song's separation runs while another song aligns. The models in this process (whisper, the aligner,
 pyannote, the zoo) take turns behind one process-wide lock (`host/mlrt.py`) and keep every core. Each
 separator child gets the cores divided by the jobs running when it starts (the `separators N` part of the

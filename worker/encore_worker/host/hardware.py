@@ -531,6 +531,28 @@ def cpu_count(*, root: str | None = None) -> int:
     return min([n, *quotas])
 
 
+CPU_SYSFS = "/sys/devices/system/cpu"
+
+
+def physical_cores(logical: int, *, sysfs: str | None = None) -> int | None:
+    """Physical cores among the CPUs this process may run on, SMT siblings counted once, and no more than
+    `logical` (`cpu_count`, a quota counting). None where Linux sysfs topology can't be read (#5598)."""
+    try:
+        cpus = os.sched_getaffinity(0)
+    except AttributeError:  # macOS and Windows: no affinity, no sysfs
+        return None
+    root = sysfs or CPU_SYSFS
+    cores: set[str] = set()
+    for cpu in cpus:
+        topology = f"{root}/cpu{cpu}/topology"
+        # `core_cpus_list` since Linux 5.3, `thread_siblings_list` before it: the CPUs sharing this core.
+        siblings = _read(f"{topology}/core_cpus_list") or _read(f"{topology}/thread_siblings_list")
+        if not siblings:
+            return None
+        cores.add(siblings)
+    return min(len(cores), logical) if cores else None
+
+
 def is_contained(*, root: str | None = None) -> bool:
     """Whether a cgroup CPU quota or memory limit is in force (`docker --cpus` / `--memory`)."""
     dirs = _cgroup_dirs(root or CGROUP_ROOT)
@@ -628,27 +650,35 @@ def free_disk_gb(path: str) -> float | None:
 
 #: Two jobs at once on CPU: one separates while another aligns; each separator takes `cores ÷ jobs running`.
 #: From 8 cores: 3 queued songs 17-22% sooner at 8-12 cores (docs/arch/05-worker.md §9.2, #4679).
-#: shortcut: measured on aarch64 only; re-check on an x86 box with 8-12 cores.
+#: Physical cores where they can be read, so a 4-core 8-thread box keeps 1 (#5598).
 TWO_JOBS_MIN_CORES = 8
 #: 23, not 24: Linux reports a 24 GB box as about 23.4 GiB once the kernel's reserve is out (#4614).
 TWO_JOBS_MIN_RAM_GB = 23.0
 
 
 def resolve_concurrency(
-    configured: int | None, *, device: str = "cpu", cores: int = 1, ram_gb: float | None = None
+    configured: int | None,
+    *,
+    device: str = "cpu",
+    cores: int = 1,
+    ram_gb: float | None = None,
+    physical: int | None = None,
 ) -> Jobs:
     """How many jobs this box runs at once. `ENCORE_WORKER_CONCURRENCY` wins; auto is 2 on a CPU box with the
-    cores and RAM for two (`TWO_JOBS_MIN_*`), else 1."""
+    cores and RAM for two (`TWO_JOBS_MIN_*`), else 1. `physical` (`physical_cores`) is what the core count
+    is read as when known; None counts the logical `cores`."""
     if configured:
         return Jobs(configured, f"explicitly configured {configured} (ENCORE_WORKER_CONCURRENCY)")
     if device != "cpu":
         return Jobs(1, f"auto 1 ({device}: the separators take turns on the card)")
     # GiB (1024³), as `memory_gb` measures and the admin worker view shows (#4278).
     ram = "unknown RAM" if ram_gb is None else f"{ram_gb:.0f} GiB RAM"
-    if cores >= TWO_JOBS_MIN_CORES and ram_gb is not None and ram_gb >= TWO_JOBS_MIN_RAM_GB:
-        return Jobs(2, f"auto 2 (cpu, {cores} cores, {ram}: one song separates while another aligns)")
+    counted = physical if physical is not None else cores
+    box = f"{counted} cores" if counted == cores else f"{counted} cores, {cores} threads"
+    if counted >= TWO_JOBS_MIN_CORES and ram_gb is not None and ram_gb >= TWO_JOBS_MIN_RAM_GB:
+        return Jobs(2, f"auto 2 (cpu, {box}, {ram}: one song separates while another aligns)")
     need = f"2 needs {TWO_JOBS_MIN_CORES} cores and {TWO_JOBS_MIN_RAM_GB:.0f} GiB"
-    return Jobs(1, f"auto 1 (cpu, {cores} cores, {ram}; {need})")
+    return Jobs(1, f"auto 1 (cpu, {box}, {ram}; {need})")
 
 
 #: Below either, the boot warm-up would crowd the first song or fill the disk with checkpoints, so auto skips
@@ -933,12 +963,16 @@ def resolve_profile(
     asr_batch: int | None = None,
     vram_bytes: int | None = None,
     backend: str = "torch",
+    physical: int | None = None,
 ) -> Profile:
     """The boot profile: each setting's explicit value when one was set, else the auto pick for this box. The
     RAM and disk figures come from `memory_gb` and `free_disk_gb`, the card's from `Report.vram_bytes`; None
-    means the OS would not say. `backend` is the separator's (`resolve_backend`)."""
+    means the OS would not say. `backend` is the separator's (`resolve_backend`). `physical` is read from the
+    box when `cores` is too; it moves only the concurrency pick, every thread count stays logical."""
     n = cores if cores is not None else cpu_count()
-    jobs = resolve_concurrency(concurrency, device=device, cores=n, ram_gb=ram_gb)
+    if physical is None and cores is None:
+        physical = physical_cores(n)
+    jobs = resolve_concurrency(concurrency, device=device, cores=n, ram_gb=ram_gb, physical=physical)
     split = 0
     if threads:
         picked_threads = Jobs(threads, f"explicitly configured {threads} (ENCORE_THREADS)")
