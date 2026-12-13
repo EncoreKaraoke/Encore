@@ -38,6 +38,37 @@ type Kind = (typeof KIND)[UndoableOp];
 /** The kinds only the one who made the change may undo (D-38): your picks, and your turn's song. */
 const OWN_KINDS: readonly Kind[] = ['move-mine', 'swap'];
 
+/** The line ops whose ack carries their own Undo (D-04, D-38). */
+const UNDOABLE: ReadonlySet<string> = new Set<UndoableOp>([
+	'line.move',
+	'line.remove',
+	'line.play-next',
+	'line.move-mine',
+	'line.swap',
+	// #5131: Wait a turn on a waiting turn. In its intro it is Move us later, whose token is `introLaterToken`.
+	'line.let-others-first'
+]);
+
+/** Which Undo a line op's ack carries: the op's own; a step-out's one token, keyed on the first turn it took out
+ *  (D-37); or Move us later's, while the turn let through is in its intro. Null: none. */
+export type UndoPlan =
+	| { kind: 'op'; op: UndoableOp; turnId: string }
+	| { kind: 'step-out'; turnId: string }
+	| { kind: 'intro-later'; turnId: string; letThrough: string };
+export function undoPlanOf(
+	op: { op: string; turnId?: string },
+	result: { moved?: false; letThrough?: string },
+	was: readonly QueueEntry[],
+	by: string | undefined
+): UndoPlan | null {
+	if (op.turnId && UNDOABLE.has(op.op) && result.moved !== false && !result.letThrough)
+		return { kind: 'op', op: op.op as UndoableOp, turnId: op.turnId };
+	const firstOut = op.op === 'line.step-out' ? was.find((e) => e.singerId === by && inLine(e)) : undefined;
+	if (firstOut) return { kind: 'step-out', turnId: firstOut.id };
+	if (result.letThrough && op.turnId) return { kind: 'intro-later', turnId: op.turnId, letThrough: result.letThrough };
+	return null;
+}
+
 /** What the signature covers: ids only. */
 interface Signed {
 	kind: Kind;
@@ -164,6 +195,13 @@ export function createLineUndo(signer: Signer, now: () => number) {
 	};
 
 	return {
+		/** The token `undoPlanOf` names, for a line op that just applied: `was` before it, `after` the line now. */
+		tokenOfPlan(plan: UndoPlan, was: Was, by: string, after: readonly QueueEntry[], stage: number) {
+			if (plan.kind === 'op') return this.tokenFor(plan.op, plan.turnId, was, by, after);
+			if (plan.kind === 'step-out') return this.tokenFor('line.step-out', plan.turnId, was, by);
+			return this.introLaterToken(plan.turnId, plan.letThrough, stage, by);
+		},
+
 		/** The token for a line op that just applied, from the line and stage `was` before it. None for a turn that was
 		 *  not waiting (removing the one on stage is a skip, D-05), and none for a swap of someone else's turn: only your
 		 *  own song change is yours to take back (D-38). */

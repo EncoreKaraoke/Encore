@@ -57,7 +57,10 @@ test('#4601: an op queued before ops named their singer is dropped unsent, not r
 	expect(JSON.parse(kept.get(QUEUE_KEY)!)).toEqual([]);
 });
 
-function harness(connection: 'online' | 'reconnecting' = 'online') {
+function harness(
+	connection: 'online' | 'reconnecting' = 'online',
+	setTimeoutFn?: (fn: () => void, ms: number) => unknown
+) {
 	const store = new PartyStore();
 	store.connection = connection;
 	store.room = { id: 'r1', nightId: 'n1', host: null } as never;
@@ -81,7 +84,7 @@ function harness(connection: 'online' | 'reconnecting' = 'online') {
 		offline: () => void toasts.push('offline')
 	};
 	let n = 0;
-	const q = new OpQueue({ client, store, sink, storage, newId: () => `op-${++n}` });
+	const q = new OpQueue({ client, store, sink, storage, newId: () => `op-${++n}`, setTimeoutFn });
 	const queued = () => JSON.parse(kept.get(QUEUE_KEY) ?? '[]') as QueuedOp[];
 	return { store, q, sent, toasts, undos, queued, sink, storage, close: () => (open = false) };
 }
@@ -671,7 +674,9 @@ test('AR-23c: a playlist edit offline is kept with its opId and replayed with Id
 });
 
 test("#5315 review: a replayed playlist edit the flood guard refuses (429) stays queued, with no Couldn't save", async () => {
-	const h = harness('reconnecting');
+	// #5611: the 429's retry is held here, not left on a real 200 ms timer that refetches after the fake is restored.
+	const retries: number[] = [];
+	const h = harness('reconnecting', (_fn, ms) => retries.push(ms));
 	await h.q.write('PUT', '/api/me/playlists/p1/items', { op: 'remove', itemId: 'i1' });
 	h.store.connection = 'online';
 	const f = fakeFetch(async () =>
@@ -683,6 +688,7 @@ test("#5315 review: a replayed playlist edit the flood guard refuses (429) stays
 		f.restore();
 	}
 	expect(f.seen).toHaveLength(1);
+	expect(retries).toEqual([200]);
 	expect(h.queued().map((q) => q.opId)).toEqual(['op-1']);
 	// Only the offline save's own word: no Couldn't save.
 	expect(h.toasts).toEqual([`saved:${en.line.offlineMine}`]);

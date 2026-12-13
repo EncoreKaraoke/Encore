@@ -6,15 +6,22 @@ import {
 	cheerCap,
 	cheererOf,
 	hasPendingSongs,
+	lastFinishedOf,
 	locksEdge,
 	onStageOf,
+	personRefOf,
+	songOverdueOf,
 	tonightOf,
 	nextHoldWake,
 	waitingTurnOf,
+	youUpMissedOf,
 	youUpPeople,
 	youUpStart,
 	youUpTurnOf
 } from '$lib/server/realtime/room-rules';
+import { undoPlanOf } from '$lib/server/realtime/line-undo';
+import { phoneRoomOf, withoutEnd } from '$lib/server/realtime/phone-view';
+import type { Delta, RoomSnapshot } from '$lib/contract/state';
 import { FAILED_HOLD_MS, makingFactsOf } from '$lib/server/tv/making';
 
 const entry = (id: string, singerId: string, over: Partial<QueueEntry> = {}): QueueEntry => ({
@@ -131,4 +138,70 @@ test("T-05's facts: a failed step holds until it is queued again, and says when 
 	expect(again.holdEndsAt).toBeNull();
 	expect(again.facts).not.toHaveProperty('failedAt');
 	expect(makingFactsOf([job('fetch', 'running', -1), null, null], null, null).facts.overdue).toBe(true);
+});
+
+test("a missed You're up: to the turn's singer or partner, once per start, never a TV", () => {
+	const turn = entry('t1', 'maya', { status: 'playing', partnerId: 'theo' });
+	const intro = playback({ currentEntryId: 't1', introUntil: 1 });
+	expect(youUpMissedOf([turn], intro, { singerId: 'theo', role: 'phone' })?.id).toBe('t1');
+	expect(youUpMissedOf([turn], intro, { singerId: 'maya', role: 'phone', youUpFor: 't1' })).toBeUndefined();
+	expect(youUpMissedOf([turn], intro, { singerId: 'maya', role: 'tv' })).toBeUndefined();
+	expect(youUpMissedOf([turn], intro, { singerId: 'ana', role: 'phone' })).toBeUndefined();
+	expect(youUpMissedOf([turn], playback({ currentEntryId: 't1' }), { singerId: 'maya' })).toBeUndefined();
+});
+
+test("a song's remembered key is its newest finished turn; a notice names the person once kept", () => {
+	const turns = [
+		{ mediaId: 'm1', end: 'finished', keyShift: 1 },
+		{ mediaId: 'm1', end: 'finished', keyShift: 2 },
+		{ mediaId: 'm1', end: 'skipped', keyShift: 3 },
+		{ mediaId: 'm2', end: 'finished', keyShift: 4 }
+	];
+	expect(lastFinishedOf(turns, 'm1')?.keyShift).toBe(2);
+	expect(lastFinishedOf(turns, 'm3')).toBeUndefined();
+	expect(personRefOf({ id: 's1', personId: 'p1' })).toEqual({ singerId: 's1', personId: 'p1' });
+	expect(personRefOf({ id: 's1', personId: null })).toEqual({ singerId: 's1' });
+});
+
+test('a song is overdue when a live step is past its estimate or the box says its turn is late', () => {
+	expect(songOverdueOf([{ etaSec: 30 }, null], { overdue: false })).toBe(false);
+	expect(songOverdueOf([{ etaSec: -1 }, null], undefined)).toBe(true);
+	expect(songOverdueOf([null, { etaSec: null }], { overdue: true })).toBe(true);
+	expect(songOverdueOf([], undefined)).toBe(false);
+});
+
+test("a line op's Undo: its own, a step-out's on the first turn out, Move us later's, or none", () => {
+	const line = [entry('t1', 'ana'), entry('t2', 'maya'), entry('t3', 'maya')];
+	expect(undoPlanOf({ op: 'line.move', turnId: 't2' }, {}, line, 'maya')).toEqual({
+		kind: 'op',
+		op: 'line.move',
+		turnId: 't2'
+	});
+	// #5311: a move that moved nothing has no Undo.
+	expect(undoPlanOf({ op: 'line.move', turnId: 't2' }, { moved: false }, line, 'maya')).toBeNull();
+	expect(undoPlanOf({ op: 'line.step-out' }, {}, line, 'maya')).toEqual({ kind: 'step-out', turnId: 't2' });
+	expect(undoPlanOf({ op: 'line.step-out' }, {}, line, 'theo')).toBeNull();
+	expect(undoPlanOf({ op: 'line.let-others-first', turnId: 't1' }, { letThrough: 't2' }, line, 'ana')).toEqual({
+		kind: 'intro-later',
+		turnId: 't1',
+		letThrough: 't2'
+	});
+	expect(undoPlanOf({ op: 'line.add' }, {}, line, 'ana')).toBeNull();
+});
+
+test("a phone's room: cheers name no one, the admin reads isAdmin, and a held end reads as going on", () => {
+	const room = {
+		me: { singerId: 's1' },
+		room: { ended: { at: 'x' } },
+		cheers: { turnId: null, people: 0, counts: {}, recent: [] }
+	} as unknown as RoomSnapshot;
+	expect(phoneRoomOf(room, { endHeld: false }).room.ended).toEqual({ at: 'x' } as never);
+	expect(phoneRoomOf(room, { endHeld: true }).room.ended).toBeNull();
+	expect(phoneRoomOf(room, { isAdmin: true, endHeld: false }).me).toMatchObject({ isAdmin: true });
+	const d = [
+		{ type: 'room.ended' },
+		{ type: 'room.patch', patch: { ended: null } },
+		{ type: 'room.patch', patch: { ended: null, code: 'AB' } }
+	] as unknown as Delta[];
+	expect(withoutEnd(d)).toEqual([{ type: 'room.patch', patch: { code: 'AB' } }] as unknown as Delta[]);
 });

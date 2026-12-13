@@ -2,7 +2,7 @@
 // broadcast as per-socket deltas with surprise redaction, and presence. See docs/SERVER.md#the-socket-protocol.
 
 import type { Server } from 'bun';
-import { graceMsOf, inLine, LEFT_CLOSE_CODE, type ServerEvent } from '../../contract';
+import { graceMsOf, LEFT_CLOSE_CODE, type ServerEvent } from '../../contract';
 import type { PlaybackOp, ReactOp, RoomOp, UndoToken } from '../../contract/ops';
 import { parseClientFrame, type RoomNotice, type ServerFrame } from '../../contract/socket';
 import type { Cheers, Delta, Phase, PhoneCheers, PhoneRoom, RoomSnapshot, TvSnapshot } from '../../contract/state';
@@ -14,16 +14,20 @@ import {
 	cheerCap,
 	cheererOf,
 	hasPendingSongs,
+	lastFinishedOf,
 	locksEdge,
 	onStageOf,
+	personRefOf,
 	sameMembership,
+	songOverdueOf,
 	tonightOf,
+	youUpMissedOf,
 	youUpPeople,
 	youUpStart,
-	youUpTurnOf,
 	type Membership
 } from '../realtime/room-rules';
 import { createRoomTv } from './room-tv';
+import { phoneRoomOf, withoutEnd } from '../realtime/phone-view';
 import { accountsOf } from '../singers/me';
 import { createFrameCoalescer } from '../realtime/frame-coalescer';
 import type { PhaseStep } from '../realtime/phases';
@@ -35,24 +39,13 @@ import { dirname, join } from 'node:path';
 import { AWAY_AFTER_MS } from '../realtime/presence';
 import { syncEvent, type HubDeps } from '../realtime/hub';
 import { isLineOp, runLineCmd, type LineOp } from '../realtime/line-cmd';
-import { createLineUndo, type UndoableOp } from '../realtime/line-undo';
+import { createLineUndo, undoPlanOf } from '../realtime/line-undo';
 
 const isPlaybackOp = (op: RoomOp): op is PlaybackOp => op.op.startsWith('play.');
 /** Unreachable at run time too: `parseRoomOp` refuses an unknown op before a `cmd` gets here. */
 function unrouted(op: never): never {
 	throw new Error(`unrouted RoomOp: ${(op as RoomOp).op}`);
 }
-
-/** The line ops whose ack carries an Undo (D-04, D-38). */
-const UNDOABLE: ReadonlySet<string> = new Set<UndoableOp>([
-	'line.move',
-	'line.remove',
-	'line.play-next',
-	'line.move-mine',
-	'line.swap',
-	// #5131: Wait a turn on a waiting turn. In its intro it is Move us later, whose token is `introLaterToken`.
-	'line.let-others-first'
-]);
 import { createPlayback } from '../realtime/playback-cmd';
 import { inIntro, isResumed, leadInEndsAt, reconcileOnReady, resumeWait } from '../realtime/player';
 import { warmLeadIn } from '../realtime/lead-in';
@@ -70,7 +63,6 @@ import { hiddenFrom, redactFor } from '../realtime/surprise';
 import { previousCodeOf } from '../tv/tv-snapshot';
 import { phaseAsk } from '../tv/holds';
 import { nextPlayable } from '../rotation';
-import { makingOverdue } from '../tv/making';
 import type { FixtureTv } from '../fixture-tv';
 import { diffTv } from '../tv/tv-diff';
 import { createTvNotices } from '../tv/tv-notices';
@@ -204,7 +196,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const readyOf = (id: string) => (ready ??= app.workerHub.readyIn()).get(id);
 		const late = new Map<string, boolean>();
 		const songOverdue = (id: string) =>
-			late.get(id) ?? late.set(id, makingOverdue(liveSteps(id)) || readyOf(id)?.overdue === true).get(id)!;
+			late.get(id) ?? late.set(id, songOverdueOf(liveSteps(id), readyOf(id))).get(id)!;
 		return {
 			songFailed,
 			songOverdue,
@@ -255,21 +247,9 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	 *  build contains) fills it, so everywhere else it stays empty. */
 	const endHeld = new Set<string>();
 	const holdsEnd = (ws?: Ws) => !!ws?.data.singerId && endHeld.has(ws.data.singerId);
-	/** The room a phone is sent: its cheers name no one (#4308). A TV's keeps each burst's `by` for T-04's lane. A
-	 *  phone the end is held from reads the night as going on. The admin's own phone reads `me.isAdmin` (#5274). */
-	const asPhone = (room: RoomSnapshot, ws?: Ws): PhoneRoom => {
-		const me = ws?.data.isAdmin ? { ...room.me, isAdmin: true } : room.me;
-		const phone = { ...room, me, cheers: phoneCheers(room.cheers) };
-		return holdsEnd(ws) && phone.room.ended ? { ...phone, room: { ...phone.room, ended: null } } : phone;
-	};
-	/** The logged deltas without the end, for a phone it is held from. */
-	const withoutEnd = (d: Delta[]): Delta[] =>
-		d.flatMap((x): Delta[] => {
-			if (x.type === 'room.ended') return [];
-			if (x.type !== 'room.patch' || !('ended' in x.patch)) return [x];
-			const { ended: _held, ...patch } = x.patch;
-			return Object.keys(patch).length ? [{ ...x, patch }] : [];
-		});
+	/** The room a phone is sent (`phoneRoomOf`); a TV's keeps each burst's `by` for T-04's lane. */
+	const asPhone = (room: RoomSnapshot, ws?: Ws): PhoneRoom =>
+		phoneRoomOf(room, { isAdmin: ws?.data.isAdmin, endHeld: holdsEnd(ws) });
 	app.holdEnd = (singerId, held) => {
 		if (held) endHeld.add(singerId);
 		// Let through: the next broadcast's diff from the held view sends this phone what it missed.
@@ -318,20 +298,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			});
 		reconcileOnReady(deps);
 		refreshMembership();
-		const undoable = UNDOABLE.has(op.op) && result.moved !== false && !result.letThrough && 'turnId' in op;
-		// A step-out's one token is keyed on the first turn it took out (D-37).
-		const firstOut =
-			op.op === 'line.step-out' ? was.entries.find((e) => e.singerId === ws.data.singerId && inLine(e)) : null;
-		const undo = !fresh
-			? undefined
-			: undoable
-				? lineUndo.tokenFor(op.op as UndoableOp, op.turnId, was, ws.data.singerId!, state.entries)
-				: firstOut
-					? lineUndo.tokenFor('line.step-out', firstOut.id, was, ws.data.singerId!)
-					: result.letThrough && 'turnId' in op
-						? // D-37: Move us later's own Undo (kind 'move'), valid while the turn let through is in its intro.
-							lineUndo.introLaterToken(op.turnId, result.letThrough, state.stageTurns, ws.data.singerId!)
-						: undefined;
+		const plan = fresh ? undoPlanOf(op, result, was.entries, ws.data.singerId) : null;
+		const undo = plan ? lineUndo.tokenOfPlan(plan, was, ws.data.singerId!, state.entries, state.stageTurns) : undefined;
 		// The sender's own change goes out with its ack, not a window later; everyone else still batches.
 		ws.data.frames?.flush();
 		if (fresh) ackOnce(ws, opId, undo);
@@ -371,17 +339,13 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			});
 		deps.seenOp?.(opId);
 		const by = app.singers.byId(ws.data.singerId!);
-		if (result.notice && by) {
-			const who: PersonRef = by.personId ? { singerId: by.id, personId: by.personId } : { singerId: by.id };
-			roomChanged({ ...result.notice, by: who, at: new Date(app.now()).toISOString() });
-		}
+		if (result.notice && by)
+			roomChanged({ ...result.notice, by: personRefOf(by), at: new Date(app.now()).toISOString() });
 		ackOnce(ws, opId, result.undo);
 	}
 	/** This person's (or singer's) newest finished performance of the song (D-37's "remembered per song"). */
-	function lastSung(singerId: string, songId: string) {
-		const owner = { singerId, personId: app.singers.byId(singerId)?.personId ?? null };
-		return app.nights.turnsFor(owner).findLast((t) => t.mediaId === songId && t.end === 'finished');
-	}
+	const lastSung = (singerId: string, songId: string) =>
+		lastFinishedOf(app.nights.turnsFor({ singerId, personId: app.singers.byId(singerId)?.personId ?? null }), songId);
 	/** The key the singer last finished this song in; 0 when none. */
 	const rememberedKey = (singerId: string, songId: string): number => lastSung(singerId, songId)?.keyShift ?? 0;
 	/** The guide they last finished it with; null when none (the room's default then applies). */
@@ -394,14 +358,10 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	let tvView: RoomSnapshot | null = null;
 	/** The start `turn.you-up` was last sent for, so each start is told once. */
 	let youUpSent: string | null = null;
-	/** A phone of the turn's singer or joined partner (re)connected while that turn waits in its intro (#4628), or once
-	 *  it plays or is paused (#5347: a phone away when it started): the one frame that takes it to /turn went to a
-	 *  socket now gone, or to none, so this one is told, once per start. */
+	/** The "You're up" a (re)connected phone missed (`youUpMissedOf`), once per start. */
 	function youUpMissed(ws: Ws): void {
-		const turn = youUpTurnOf(state.entries, state.playback);
-		const me = ws.data.singerId;
-		if (!turn || !me || ws.data.role === 'tv' || ws.data.youUpFor === turn.id) return;
-		if (!youUpPeople(turn).includes(me)) return;
+		const turn = youUpMissedOf(state.entries, state.playback, ws.data);
+		if (!turn) return;
 		ws.data.youUpFor = turn.id;
 		send(ws, { t: 'event', e: { kind: 'turn.you-up', turnId: turn.id } });
 	}
