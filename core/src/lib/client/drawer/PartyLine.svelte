@@ -47,13 +47,12 @@
 		canFor,
 		canMine,
 		everyoneIdsOf,
+		letOthersFirst,
 		mineIdsOf,
 		outCount,
 		mineSubOf,
 		movedLine,
-		nobodyBehindCopy,
-		reorderLine,
-		someoneBehind
+		reorderLine
 	} from './line';
 
 	const online = $derived(party.connection === 'online');
@@ -223,22 +222,14 @@
 		if (at >= 0) focusAfterRemoval(at);
 	}
 
-	/** G-21: behind the next someone else's turn that can play; nobody there says so and sends nothing (§6). */
-	function letOthersFirst(id: TurnId): void {
-		if (!someoneBehind(everyoneIds, party.turns, id)) return void toast.info(t.toast.mineLaterNobody);
-		const before = party.turns.get(id)?.place ?? null;
-		ops()?.run(
-			{ op: 'line.let-others-first', turnId: id },
-			{
-				message: () => {
-					const place = party.turns.get(id)?.place ?? null;
-					return place === before || place === null ? t.toast.mineLaterNobody : t.toast.mineLater(place);
-				},
-				// The server judged nobody behind could play yet: your place stayed, and the toast says so.
-				refusalCopy: nobodyBehindCopy
-			}
+	/** G-21: behind the next someone else's turn that can play (`letOthersFirst`, line.ts). */
+	const waitATurn = (id: TurnId) =>
+		void letOthersFirst(
+			id,
+			party,
+			(op, o) => ops()?.run(op, o),
+			(s) => toast.info(s)
 		);
-	}
 
 	/** "Surprise song" (#1463, a conductor ruling at G-05's switch): hidden from the room and the TV until it starts.
 	 *  The label says which way a tap goes; the turn carries `surprise` on its singer's own view only. */
@@ -279,7 +270,7 @@
 			...(turn.singer.id === meId ? [surpriseItem(turn.id)] : []),
 			...forRoomItems(turn),
 			...(i === 0 && turn.place != null && turn.singer.id === meId
-				? [{ label: t.line.menuLater, icon: People, disabled: !online, onselect: () => letOthersFirst(turn.id) }]
+				? [{ label: t.line.menuLater, icon: People, disabled: !online, onselect: () => waitATurn(turn.id) }]
 				: [])
 		];
 

@@ -41,6 +41,16 @@ export const loadStage = lazyLoader(
 export const loadScreen = (id: TvScreenId | null): Promise<boolean> =>
 	id === 'T-04' ? loadStage() : LAZY.has(id) ? loadScreens() : Promise.resolve(true);
 
+/** The lazy screens, then the stage's chunk once theirs is in, so each lands in a task of its own (#4289). */
+export const loadAll = (): Promise<unknown> => loadScreens().then(() => loadStage());
+
+/** #3799: the lazy screens `ms` after the first paint, so even T-16 is in before a drop: an offline TV can't fetch
+ *  it (TV-29 keeps idle callbacks off the TV). Returns the cancel (#5463). */
+export function prefetchScreens(ms: number): () => void {
+	const t = setTimeout(() => void loadAll(), ms);
+	return () => clearTimeout(t);
+}
+
 /** While `id` is up and not in: tries again with a backoff, then reloads (`retryLoad`). Returns the stop. */
 export const retryScreens = (id: TvScreenId | null, online: () => boolean): (() => void) =>
 	retryLoad({ load: () => loadScreen(id), online });

@@ -4,6 +4,7 @@
 import type { Turn } from '$lib/contract';
 import type { Capability, TurnId } from '$lib/party/types';
 import { t } from '$lib/copy';
+import type { RunOptions } from '$lib/party/ops';
 
 export interface RowCan {
 	reorder: Capability;
@@ -93,6 +94,39 @@ export function someoneBehind(waiting: readonly TurnId[], turns: ReadonlyMap<Tur
 /** #5342: Wait a turn's `stale` is the server finding nobody behind who can play yet, not a song that moved on. */
 export const nobodyBehindCopy = (code: string): string | undefined =>
 	code === 'stale' ? t.toast.mineLaterNobody : undefined;
+
+type Line = { lineOrder: readonly TurnId[]; turns: ReadonlyMap<TurnId, Row> };
+type Run = (op: { op: 'line.let-others-first'; turnId: TurnId }, o: RunOptions) => unknown;
+
+/** G-21 Wait a turn, for Mine's ⋯ and /turn alike (#5463): behind the next someone else's turn that can play, the
+ *  server judging which. Nobody behind says so and sends nothing (§6). Not optimistic: the toast reads the new place
+ *  once it lands. Whether it was sent. */
+export function letOthersFirst(
+	id: TurnId,
+	line: Line,
+	run: Run,
+	say: (s: string) => void,
+	onSettled?: (ok: boolean) => void
+): boolean {
+	if (!someoneBehind(everyoneIdsOf(line.lineOrder, line.turns), line.turns, id)) {
+		say(t.toast.mineLaterNobody);
+		return false;
+	}
+	const before = line.turns.get(id)?.place ?? null;
+	const sent = run(
+		{ op: 'line.let-others-first', turnId: id },
+		{
+			message: () => {
+				const place = line.turns.get(id)?.place ?? null;
+				return place === before || place === null ? t.toast.mineLaterNobody : t.toast.mineLater(place);
+			},
+			// The server judged nobody behind could play yet: your place stayed, and the toast says so.
+			refusalCopy: nobodyBehindCopy,
+			onSettled
+		}
+	);
+	return !!sent;
+}
 
 /** The whole line after moving `id` to `to` among the waiting turns (`toIndex`, D-04): the waiting turns keep their
  *  slots in `order` and are dealt back into them in the new order; anything else stays where it was. */

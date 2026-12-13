@@ -11,16 +11,14 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import { link } from './link.svelte';
-	import { openParty, type PartyClient, type PartySocket } from '$lib/party/client';
+	import type { PartyClient } from '$lib/party/client';
 	import { unlock, watchSound, type SoundCtx } from './sound';
 	import T07TapForSound from './screens/T07TapForSound.svelte';
-	import { createCoalescer } from '$lib/party/coalesce';
-	import { tvScreenId } from './screen-id';
-	import { isReloadOrder, reloadFor } from './reload-order';
 	import { reopen, type Unsent } from './reopen';
 	import { tvEnv, type TvShell } from './env';
-	import { markReady, probe, tvDebug, tvHints, watchSocket } from './debug';
-	import { pauseWhileHidden } from './lifecycle';
+	import { markReady, tvDebug, tvHints } from './debug';
+	import { openTvSocket } from './tv-socket';
+	import { OneShot, watchOutage } from './tv-timers';
 	import { TvStore, TvViews, type TvFirstPaint } from './tv-store.svelte';
 	import { provideTvViews } from './views';
 	import { OFFLINE_SCREEN_MS, quietToReload, screenOf } from './screen-of';
@@ -28,12 +26,11 @@
 	import { onceCap } from '$lib/reload-cap';
 	import T01Attract from './screens/T01Attract.svelte';
 	import T02Lobby from './lobby/T02Lobby.svelte';
-	import { isIn, loadScreens, loadStage, retryScreens, screens } from './screens-load.svelte';
+	import { isIn, loadAll, loadScreens, loadStage, prefetchScreens, retryScreens, screens } from './screens-load.svelte';
 	import { audioClock } from './clock';
 	import { serverClock } from './server-clock.svelte';
 	import PhaseVeil from './PhaseVeil.svelte';
 	import type { Relayed } from './stage/followClock';
-	import type { TvClock } from './copy-clock';
 	import { playheadSec } from '$lib/playhead';
 	import { focusPlanOf, mountFocus } from './focus';
 	import NoticeBand, { bandText } from './notices/NoticeBand.svelte';
@@ -110,25 +107,10 @@
 		if (notices && was) fade = catchInFade(was, notices);
 	});
 
-	// TVS-06: how long the socket has been off, set once past T-16's threshold (a timeout, never a fast interval).
+	// TVS-06: how long the socket has been off, set once past T-16's threshold (`watchOutage`).
 	let offlineMs = $state(0);
-	// When the socket went off: a `reconnecting` → `offline` flip (the window's `offline`) is the same outage, so it
-	// keeps T-16's 3 s from the drop (AT-1).
-	let downSince: number | null = null;
-	$effect(() => {
-		// `full`: one screen too many, told so and closed on purpose (T-15), so not a lost connection (T-16).
-		const c = link.connection;
-		if (c === 'online' || c === 'connecting' || c === 'full') {
-			downSince = null;
-			return void (offlineMs = 0);
-		}
-		const since = (downSince ??= Date.now());
-		const t = setTimeout(
-			() => (offlineMs = Date.now() - since),
-			Math.max(0, since + OFFLINE_SCREEN_MS + 1 - Date.now())
-		);
-		return () => clearTimeout(t);
-	});
+	const down = { since: null as number | null };
+	$effect(() => watchOutage(link.connection, down, (ms) => (offlineMs = ms)));
 	// T-07: the page's own sound, from its one AudioContext (`audioClock`, which T-08's tone plays through too); on a
 	// fixtures build, `?state=T-07` holds it blocked until a press.
 	let audio = $state<'ok' | 'blocked' | 'unknown'>('unknown');
@@ -194,7 +176,7 @@
 	// #3799: the lazy screens load while the lobby is up (the intro follows it), and a moment after the first paint
 	// (onMount). While one of them is up and not in, they're tried again with a backoff, then the page reloads.
 	$effect(() => {
-		if (screen === 'T-02') void loadScreens().then(() => loadStage());
+		if (screen === 'T-02') void loadAll();
 		// T-04 follows the intro, so its stage loads while T-03 is up: a TV that boots on T-03 had it only at the
 		// prefetch, and an intro ending inside it showed T-02 for the stage (#4289's review).
 		else if (screen === 'T-03') void loadStage();
@@ -295,6 +277,7 @@
 	let bandSpace = $state(false);
 	/** How late a scene's CSS animation may start after its attribute is set, ms (BottomBand's brighten slack). */
 	const SCENE_SLACK_MS = 300;
+	const swap = new OneShot();
 	// The lead-in's hand-over is on the song's clock, so T-04 arrives at once, with no power-down gap (DL-OWN-22).
 	const instant = (from: typeof screen, to: typeof screen) =>
 		!from ||
@@ -347,11 +330,11 @@
 		// timer or a slow first paint never frees it before the flicker ends.
 		if (from === 'T-04' || to === 'T-04') flourish.take(durations['power-down'] + SCENE_SLACK_MS);
 		[out, entering] = [true, false];
-		const t = setTimeout(() => {
+		swap.set(durations['power-down'], () => {
 			if (screen === 'T-04') flourish.take(durations['flicker-tv'] + SCENE_SLACK_MS);
 			[shown, entering, bandSpace] = [screen, true, !!band];
-		}, durations['power-down']);
-		return () => clearTimeout(t);
+		});
+		return () => swap.clear();
 	});
 	$effect(() => {
 		if (!leaving) bandSpace = !!band;
@@ -368,7 +351,7 @@
 	// TV-35: the page's one AudioContext, made on first use. T-08 plays the test tone through it on entry, and again
 	// for a second test while it shows (`tv:chime`); the ring pulses while it plays. The server hears how it went.
 	let tone = $state(false);
-	let toneEnd: ReturnType<typeof setTimeout> | undefined;
+	const toneEnd = new OneShot();
 	async function ring(): Promise<void> {
 		// The tone comes with T-08's chunk; until it's in, T-02 stands in for T-08 and nothing rings.
 		if (!(await loadScreens()) || !screens.in) return;
@@ -377,8 +360,7 @@
 		// #4950: the page's own sound is blocked too, so T-07's press (`onunlock`) changes it and says so.
 		if (sec === null) return void (audio = 'blocked');
 		tone = true;
-		clearTimeout(toneEnd);
-		toneEnd = setTimeout(() => (tone = false), sec * 1000);
+		toneEnd.set(sec * 1000, () => (tone = false));
 	}
 	// Rings once the chunk is in, so a chunk that lands late (or on `retryScreens`'s retry) still rings T-08's entry.
 	$effect(() => {
@@ -474,57 +456,28 @@
 			const d = Number(new URLSearchParams(location.search).get('drift'));
 			fixtureDrift = Number.isFinite(d) && d !== 0 ? d : null;
 		}
-		let stopPing: (() => void) | undefined;
-		client = openParty({
-			role: 'tv',
-			store: link,
+		const socket = openTvSocket({
+			store,
+			uiHz,
 			// GAPS G-11: a fixture build's `?offline=1` holds the link offline, as the phone's does, so T-16 (and T-04's
 			// Reconnecting...) load by URL (#5270).
 			holdOffline: fixtures && new URLSearchParams(location.search).get('offline') === '1',
-			tv: store,
-			// TV-46: this page's own origin, never a configured one.
-			connect: (path) =>
-				watchSocket(new WebSocket(`${location.origin.replace(/^http/, 'ws')}${path}`)) as unknown as PartySocket,
-			coalesce: (apply) => createCoalescer(1000 / uiHz, apply, { leading: true }),
-			screenId: (fresh) => tvScreenId(undefined, fresh),
 			onBuild: (build) => (newBuild = build !== version),
-			// #2771: each open times this page against core's clock again (a burst, then every 30 s).
-			onOpen: () => {
-				probe.opens++;
-				stopPing = serverClock.start((e) => client?.send(e));
-				// #4629: the song on stage is tried again, and a `failed` for it dropped, before anything is re-sent.
-				unsent = reopen(unsent, tv?.now?.turnId, { relink: () => screens.stage?.relinkStageAudio(), send });
+			// #4629: the song on stage is tried again, and a `failed` for it dropped, before anything is re-sent.
+			onOpen: () =>
+				void (unsent = reopen(unsent, tv?.now?.turnId, { relink: () => screens.stage?.relinkStageAudio(), send })),
+			onChime: () => {
+				if (screen === 'T-08') void ring();
 			},
-			onFrame: (f) => {
-				// #4610: the host's Reload, sent to this screen alone and done at most once, so it can't loop (#5268).
-				if (isReloadOrder(f)) return void (reloadFor(f, () => sessionStorage) && location.reload());
-				const e = f as { type?: string; t0?: number; wallAt?: number; serverAt?: number } & Partial<TvClock>;
-				// The server's `tv:chime` comes before the scene: the first test plays on entry, a second one here.
-				if (e.type === 'tv:chime' && screen === 'T-08') void ring();
-				// Core's wall clock, the one its deadlines are on; `serverAt`, its monotonic one, times `tv:clock`.
-				if (e.type === 'tv:pong' && e.t0 !== undefined && e.wallAt !== undefined)
-					serverClock.pong(e.t0, e.wallAt, e.serverAt);
-				// The seated TV's playhead, relayed to this copy. Not state: only the copies' checks read it.
-				if (e.type === 'tv:clock' && e.entryId && e.positionSec !== undefined && e.serverAt !== undefined)
-					lastClock = {
-						clock: { entryId: e.entryId, positionSec: e.positionSec, serverAt: e.serverAt },
-						at: Date.now()
-					};
-			}
+			onClock: (r) => (lastClock = r)
 		});
-		// TV-43: back from hidden, the room is asked for whole again (TVS-34).
-		const unwire = pauseWhileHidden({ resync: () => client?.resync() });
-		// #3799: the lazy screens a moment after the first paint, so even T-16 is in before a drop: an offline TV can't
-		// fetch it (TV-29 keeps idle callbacks off the TV).
-		// The stage's chunk (#4289) once theirs is in, so each lands in a task of its own.
-		const ahead = setTimeout(() => void loadScreens().then(() => loadStage()), PREFETCH_MS);
+		client = socket.client;
+		const cancelPrefetch = prefetchScreens(PREFETCH_MS);
 		return () => {
-			clearTimeout(ahead);
-			unwire();
-			stopPing?.();
-			clearTimeout(toneEnd);
+			cancelPrefetch();
+			toneEnd.clear();
 			undebug?.();
-			client?.close();
+			socket.close();
 			client = undefined;
 		};
 	});

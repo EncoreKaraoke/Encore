@@ -3793,7 +3793,7 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
 
 `serverClock` (`src/lib/tv/server-clock.svelte.ts`) is the new TV page's view of core's clock, so a screen timed off a
 server time shows the same moment on every TV (T-12's reel; T-03's countdown and T-04's line next). On each socket
-open, TvApp sends a burst of 5 `tv:ping`s a quarter-second apart, then one every 30 s; each `tv:pong`'s `wallAt` (core's wall clock,
+open, the page's socket (`tv-socket.ts`, which TvApp opens; #5463) sends a burst of 5 `tv:ping`s a quarter-second apart, then one every 30 s; each `tv:pong`'s `wallAt` (core's wall clock,
 the one its deadlines are on, not the monotonic `serverAt`) adds a sample to `ClockOffset` (`copy-clock.ts`, the old TV's copies use the same one), and the least-queued of the last 8 sets
 `offsetMs`. `serverClock.now()` is this page's `Date.now()` plus that offset (none until the first pong), and
 `offsetMs` is reactive, so a screen re-reads once it lands. Unit-tested against a fake clock (`server-clock.test.ts`).
@@ -4054,7 +4054,7 @@ one `recapOf()`), never counted on the TV; the card words are `screens/so-far.ts
 ### T-16 The TV can't reach the box (ENC-TVC-616)
 
 `src/lib/tv/screens/T16Offline.svelte` on `/tv` once the socket has been off for over 3 s between songs, on
-any screen role, a copy too (`screenOf`, TVS-06 order 1; `TvApp`'s `offlineMs`, timed from the first down state so a
+any screen role, a copy too (`screenOf`, TVS-06 order 1; `TvApp`'s `offlineMs`, from `watchOutage` in `tv-timers.ts`, timed from the first down state so a
 flip between connecting and offline doesn't restart the 3 s). Mid-song the room's main TV keeps its stage up until its
 own player ends or fails the song (`TvLocal.ended`, from the player's `onStop`, #4952; a stall offline that it doesn't
 report counts, and the turn playing again clears it, #5025), as the stale snapshot still

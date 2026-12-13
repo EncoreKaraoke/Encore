@@ -217,6 +217,7 @@ test('TV-47: ?shell=android is read once into tvEnv().shell; anything else is a 
 test('TV-46: no hard-coded origin in the new /tv code; the socket dials this page origin', () => {
 	const files = [
 		'src/lib/tv/TvApp.svelte',
+		'src/lib/tv/tv-socket.ts',
 		'src/lib/tv/tv-store.svelte.ts',
 		'src/lib/tv/tv-apply.ts',
 		'src/lib/tv/env.ts',
@@ -226,7 +227,8 @@ test('TV-46: no hard-coded origin in the new /tv code; the socket dials this pag
 		'src/routes/tv/+page.server.ts'
 	];
 	for (const f of files) expect(read(f), f).not.toMatch(/['"`](?:https?|wss?):\/\//);
-	expect(read('src/lib/tv/TvApp.svelte')).toContain(
+	// #5463: the socket is the page's one, opened by tv-socket.ts for TvApp.
+	expect(read('src/lib/tv/tv-socket.ts')).toContain(
 		"new WebSocket(`${location.origin.replace(/^http/, 'ws')}${path}`)"
 	);
 });
