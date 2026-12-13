@@ -47,6 +47,7 @@ import {
 	fixturePlaylist,
 	fixturePlaylists
 } from './fixture-lists';
+import { readFail, readOk, type Read, type ReadEvent, type ReadKey } from '$lib/server/reads/result';
 
 const ADD_ALL_PREVIEW = /^\/api\/me\/playlists\/([^/]+)\/add-all\/preview$/;
 
@@ -75,7 +76,7 @@ export const currentFixture = (): FixtureRoom | null => current;
 
 /** A caller on this machine, asking by this machine's name. The Host check stops DNS rebinding: a page on another
  *  name that resolves to 127.0.0.1 sends its own Host. */
-const localCaller = (event: RequestEvent): boolean =>
+const localCaller = (event: Pick<RequestEvent, 'getClientAddress' | 'url'>): boolean =>
 	isLoopbackAddress(event.getClientAddress()) && isLoopbackHost(event.url.hostname);
 
 const refuse = (status: number, code: ErrorCode, detail?: Record<string, string>) =>
@@ -187,7 +188,16 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 	// #3021: a served room's joined phone reads the prototype's playlists and crates, not the database's. A room that
 	// holds loads (S-04) leaves them to the route's own hold; no join, and the route's 401 answers as usual.
 	const lists = request.method === 'GET' ? fixtureListsPath(url.pathname) : null;
-	if (lists && current && !current.holdLoads && fixturesOn() && localCaller(event) && joinedSingerId(event.cookies)) {
+	// The crates list is a read (`fixtureRead`), answered where its route and loads read it.
+	if (
+		lists &&
+		!(lists.kind === 'crates' && lists.id === null) &&
+		current &&
+		!current.holdLoads &&
+		fixturesOn() &&
+		localCaller(event) &&
+		joinedSingerId(event.cookies)
+	) {
 		const data =
 			lists.kind === 'playlists'
 				? lists.id === null
@@ -266,6 +276,16 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 	if (!endpoint && room.holdLoads) markFixtureHold(event.locals);
 	// The epoch lets a test tell the fixture's snapshot from the real room's, whose revs count on their own.
 	return endpoint ? json({ ok: true, rev, data: { epoch: EPOCH } } satisfies ApiOk<{ epoch: string }>) : null;
+}
+
+/** #3021 / #5577: a served room's joined phone reads the prototype's lists, not the database's. A room that holds loads
+ *  (S-04) leaves them to the page's own hold; no join, and the read's own 401 answers as usual. Null: not ours. */
+export function fixtureRead(event: ReadEvent, key: ReadKey): Read<unknown> | null {
+	if (!current || current.holdLoads || !fixturesOn() || !localCaller(event) || !joinedSingerId(event.cookies))
+		return null;
+	// A list's refused `for=` is the route's 400.
+	const data = fixtureCrates(current, key.query);
+	return data === null ? readFail(400, 'bad_request') : readOk(data);
 }
 
 /** The loaded room as the hub serves it: a phone reads the snapshot, a TV the `TvSnapshot` built from it. */

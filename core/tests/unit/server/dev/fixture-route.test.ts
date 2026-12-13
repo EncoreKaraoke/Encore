@@ -246,12 +246,18 @@ describe('production builds and binds (D-32)', () => {
 		);
 	});
 
-	test('nothing but the hook imports a dev module, so a plain build carries none of them', () => {
+	test('nothing but the hook and the reads import a dev module, each behind the build constant', () => {
 		const src = at('src');
 		const importers = (readdirSync(src, { recursive: true }) as string[])
 			.filter((f) => /\.(ts|svelte)$/.test(f) && !f.startsWith(join('lib', 'server', 'dev')))
-			.filter((f) => /from '[^']*\/dev\/|import\('[^']*\/dev\//.test(readFileSync(join(src, f), 'utf8')));
-		expect(importers).toEqual(['hooks.server.ts']);
+			.filter((f) => /from '[^']*\/dev\/|import\('[^']*\/dev\//.test(readFileSync(join(src, f), 'utf8')))
+			.sort();
+		const reads = join('lib', 'server', 'reads', 'fixture-first.ts');
+		expect(importers).toEqual(['hooks.server.ts', reads]);
+		// #5577: the reads load the door as the hook does, so a plain build drops it there too.
+		expect(readFileSync(join(src, reads), 'utf8')).toMatch(
+			/__ENCORE_FIXTURES__\s*\?\s*await import\('\$lib\/server\/dev\/fixture-route'\)\s*:\s*null/
+		);
 	});
 
 	test('the dev modules open no listener of their own', () => {

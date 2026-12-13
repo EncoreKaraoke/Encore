@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { RequestEvent } from '@sveltejs/kit';
-import { handleFixture } from '$lib/server/dev/fixture-route';
+import { fixtureRead, handleFixture } from '$lib/server/dev/fixture-route';
 import { fixtureListsPath } from '$lib/server/dev/fixture-lists';
 import { getApp } from '$lib/server/app';
 import { SESSION_COOKIE } from '$lib/server/singers/repository';
@@ -56,6 +56,14 @@ const joinedToken = () => {
 };
 const dataOf = async <T>(res: Response | null) => ((await res!.json()) as { data: T }).data;
 type Named = { id: string; name: string; count: number; readyCount: number };
+/** The crates list as the door's read answers it: its data, a refusal, or null when it isn't the door's. */
+const crateRead = (q: string, token?: string, from?: string) => {
+	const r = fixtureRead(event(`/api/room/crates${q}`, { token, from }) as never, {
+		kind: 'crates',
+		query: new URLSearchParams(q.slice(1))
+	});
+	return r?.ok ? r.data : r;
+};
 
 describe('fixture playlists and crates (#3021)', () => {
 	// shortcut: "no room served yet" isn't asserted: the door's room is module state another test file may already have
@@ -124,9 +132,7 @@ describe('fixture playlists and crates (#3021)', () => {
 		on();
 		await serve({ at: 'theo' });
 		const token = joinedToken();
-		const peak = await dataOf<(Named & { featured: boolean })[]>(
-			await handleFixture(event('/api/room/crates?all=1', { token }))
-		);
+		const peak = crateRead('?all=1', token) as (Named & { featured: boolean })[];
 		expect(peak.map((c) => [c.name, c.count, c.featured])).toEqual([
 			['Belters', 7, false],
 			['Duets', 8, false],
@@ -134,7 +140,7 @@ describe('fixture playlists and crates (#3021)', () => {
 			['Last call', 6, false]
 		]);
 		await serve({ at: 'late' });
-		const late = await dataOf<Named[]>(await handleFixture(event('/api/room/crates', { token })));
+		const late = crateRead('', token) as Named[];
 		// Late: Livin' on a Prayer failed earlier, so Belters has 6 of 7 it can make.
 		expect(late.map((c) => [c.id, c.readyCount])).toEqual([
 			['belters', 6],
@@ -147,7 +153,24 @@ describe('fixture playlists and crates (#3021)', () => {
 		);
 		expect(duets.songs[0]).toMatchObject({ id: 'shallow', duet: true });
 		expect((await handleFixture(event('/api/room/crates/nope', { token })))?.status).toBe(404);
-		expect((await handleFixture(event('/api/room/crates?for=other', { token })))?.status).toBe(400);
+		expect(crateRead('?for=other', token)).toEqual({ ok: false, status: 400, code: 'bad_request' });
+	});
+
+	test('the crates list is a read (#5577): the door leaves it to the route, and the read answers or passes', async () => {
+		on();
+		await serve({ at: 'theo' });
+		const token = joinedToken();
+		expect(await handleFixture(event('/api/room/crates', { token }))).toBeNull();
+		expect(crateRead('', token)).not.toBeNull();
+		delete process.env.ENCORE_FIXTURES;
+		expect(crateRead('', token)).toBeNull();
+		on();
+		expect(crateRead('', token, '192.168.1.20')).toBeNull();
+		expect(crateRead('')).toBeNull();
+		// S-04: a room that holds loads leaves it to the page's own hold.
+		await serve({ at: 'theo', state: 'loading' });
+		expect(crateRead('', token)).toBeNull();
+		await serve({ at: 'theo' });
 	});
 
 	test('every other request falls through to the route: fixtures off, not local, not joined, held, a write', async () => {

@@ -1,5 +1,6 @@
 // G-05 Discover's lists (D-08, D-09, D-10), streamed so the page and the Now bar draw at once and the shelves follow
-// (S-04). Each comes from its own API through `fetch`, so the API's own rules and redaction hold; a list that fails is
+// (S-04). Each comes from its API's own read (the crates', crates/reads.ts) or through `fetch` (#5577 moves the rest),
+// so the API's own rules and redaction hold; a list that fails is
 // null, and the page shows the error line. The heading's facts come with the page (`first`), so its first paint is its
 // last (p22): the night's phase, whether Surprise me shows, and your name.
 import type { PageServerLoad } from './$types';
@@ -8,8 +9,11 @@ import { DISCOVER_LISTS, type DiscoverFirst, type DiscoverLists } from '$lib/cli
 import { getApp } from '$lib/server/app';
 import { fixtureHolds, heldUnlessFixture } from '$lib/server/fixture-fault';
 import { whileStarting } from '$lib/client/moment/starting';
+import { crateList } from '$lib/server/crates/reads';
+import { readData } from '$lib/server/reads/result';
 
-export const load: PageServerLoad = async ({ fetch, locals, parent, depends }) => {
+export const load: PageServerLoad = async (event) => {
+	const { fetch, locals, parent, depends } = event;
 	depends(DISCOVER_LISTS);
 	// The layout's gate first (DL-BLD-58's 404 unless previewed, then AR-31): a page load runs beside its layout's, so
 	// without this a guarded page streamed a 200 and its API fetches ran anyway (#2475 review). S-09 while starting.
@@ -27,7 +31,9 @@ export const load: PageServerLoad = async ({ fetch, locals, parent, depends }) =
 	const lists = heldUnlessFixture(locals, async (): Promise<DiscoverLists> => {
 		const [shelves, crates, playlists] = await Promise.all([
 			get<Shelf[]>('/api/room/shelves'),
-			get<CrateSummary[]>('/api/room/crates'),
+			Promise.resolve()
+				.then(() => readData(crateList(event, new URLSearchParams())))
+				.catch((): CrateSummary[] | null => null),
 			get<PlaylistSummary[]>('/api/me/playlists')
 		]);
 		return { shelves, crates, playlists };
