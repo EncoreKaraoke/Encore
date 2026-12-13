@@ -439,7 +439,8 @@ export function buildRoomSnapshot(sync: Sync, playback: PlaybackState, facts: Ro
 		now,
 		songs: [...songs.values()].filter((s) => named.has(s.id)),
 		cheers: facts.cheers,
-		tv: { status: facts.tvStatus },
+		// D-37: the same answer as `now.canKey`, sent with nobody on stage too, so On deck knows it (#5645).
+		tv: { status: facts.tvStatus, canKey: facts.canKey ?? true },
 		recap: facts.recap ?? recapOf([], people.length, () => [])
 	};
 }

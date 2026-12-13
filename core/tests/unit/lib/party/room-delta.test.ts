@@ -148,7 +148,7 @@ function held(s: Store): unknown {
 		now: stage,
 		songs: [...s.songs.values()].sort((a, b) => a.id.localeCompare(b.id)),
 		cheers: s.cheers,
-		tv: { status: s.tv },
+		tv: { status: s.tv, canKey: s.canKey },
 		recap: s.recap
 	};
 }
@@ -224,6 +224,22 @@ describe('applying the deltas to the previous snapshot equals the next snapshot 
 		const a = buildRoomSnapshot(syncOf({ ...w, playback: pb, seq: 0 }), pb, facts('s0', 0));
 		const b = buildRoomSnapshot(syncOf({ ...w, playback: pb, seq: 0 }), { ...pb, positionSec: 42 }, facts('s0', 9000));
 		expect(diffSnapshots(a, b)).toEqual([]);
+	});
+
+	test("#5645: the TV's key answer reaches the phone with nobody on stage, and each change of it is one delta", () => {
+		const w = { media: MEDIA, entries: [] as QueueEntry[], here: ['s0'], away: [], playback: IDLE, seq: 0 };
+		const can = buildRoomSnapshot(syncOf(w), IDLE, facts('s0', 0));
+		const cant = buildRoomSnapshot(syncOf(w), IDLE, { ...facts('s0', 0), canKey: false });
+		expect([can.now, can.tv.canKey, cant.tv.canKey]).toEqual([null, true, false]);
+		const store = new PartyStore();
+		store.applySnapshot(cant);
+		expect(store.canKey).toBe(false);
+		const back = diffSnapshots(cant, can);
+		expect(back).toEqual([{ type: 'tv.status', status: 'ok', canKey: true }]);
+		store.applyDeltas(back);
+		expect(store.canKey).toBe(true);
+		store.applyDeltas(diffSnapshots(can, cant));
+		expect(store.canKey).toBe(false);
 	});
 
 	test('#2154: a seek is a playback delta, paused or playing; the playhead playing on is none', () => {

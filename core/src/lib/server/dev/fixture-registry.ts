@@ -203,6 +203,9 @@ export const STATES = {
 	'deck-open': 'deck-open',
 	/** #4514: G-23 with the turn set two up, a key the box has made. */
 	'deck-key-ready': 'deck-key-ready',
+	/** #5645, with another state: the room's TV can't change the key (D-37 `tv:caps`); `key-two`, my turn set two up. */
+	'key-off': 'key-off',
+	'key-two': 'key-two',
 	/** #5337-#5339: a duet from its joined partner's phone, Priya leading: on deck, waiting, singing, and You're up
 	 *  with Priya's phone away; `-locked`, singing with Alex hosting and Playback locked. */
 	'deck-duet-mate': 'deck-duet-mate',

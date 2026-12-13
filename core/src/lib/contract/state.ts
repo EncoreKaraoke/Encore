@@ -303,7 +303,9 @@ export interface RoomSnapshot<C extends PhoneCheers = Cheers> {
 	/** Every song referenced above, and only those. */
 	songs: Song[];
 	cheers: C;
-	tv: { status: TvStatus };
+	/** `canKey` (D-37 `tv:caps`, #5645): can the room's TV change the key? Every phone Key control reads it, with or
+	 *  without a song on stage. Absent is yes. */
+	tv: { status: TvStatus; canKey?: boolean };
 	recap: RecapTotals;
 }
 
@@ -321,7 +323,7 @@ export type Delta =
 	| ({ type: 'cheers' } & PhoneCheers)
 	| { type: 'room.patch'; patch: Partial<RoomView> }
 	| { type: 'me.patch'; patch: Partial<MeView> }
-	| { type: 'tv.status'; status: TvStatus }
+	| { type: 'tv.status'; status: TvStatus; canKey?: boolean }
 	| { type: 'recap'; recap: RecapTotals }
 	| { type: 'turn.you-up'; turnId: string }
 	| { type: 'room.removed-you'; by: PersonRef }

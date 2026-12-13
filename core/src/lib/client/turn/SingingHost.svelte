@@ -110,7 +110,7 @@
 			song={song}
 			keyShift={now.keyShift}
 			guideLevel={now.guideLevel}
-			canKey={now.canKey}
+			canKey={party.canKey}
 			showKey={!asPartner}
 			hasGuide={!!party.songs.get(now.songId)?.hasGuide}
 			offline={offline}

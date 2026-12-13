@@ -75,7 +75,7 @@
 			<section class="block">
 				<h3 id={keyId} class="lab"><KeyUp aria-hidden="true" />{s.key}</h3>
 				<KeyStepper
-					value={keyShift}
+					value={canKey ? keyShift : 0}
 					min={-4}
 					max={4}
 					onchange={onkey}

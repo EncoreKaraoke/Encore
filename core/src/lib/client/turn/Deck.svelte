@@ -36,6 +36,8 @@
 		keyShift: number;
 		/** #4514: the box made the song in this key, so the TV plays it pre-shifted. */
 		keyReady?: boolean;
+		/** D-37 `party.canKey`: the room's TV can change the key; without it Key waits, as on G-26 (#5645). */
+		canKey: boolean;
 		guideLevel: number | null;
 		ready: boolean;
 		/** Who the ready tag waits for (the lead on stage), or null for the TV. */
@@ -63,6 +65,7 @@
 		when,
 		keyShift,
 		keyReady = false,
+		canKey,
 		guideLevel,
 		ready,
 		waitingFor,
@@ -154,8 +157,16 @@
 					<div class="ctl">
 						<!-- The prototype's control labels: key-up for Key, the guide wave for Guide voice. -->
 						<p class="ctlab"><KeyUp aria-hidden="true" />{t.turn.sound.key}</p>
-						<KeyStepper value={keyShift} min={-4} max={4} onchange={onkey} offline={offline} />
-						{#if keyReady && keyShift !== 0}
+						<KeyStepper
+							value={canKey ? keyShift : 0}
+							min={-4}
+							max={4}
+							onchange={onkey}
+							disabled={!canKey}
+							disabledReason={canKey ? undefined : t.turn.sound.keyOff}
+							offline={offline && canKey}
+						/>
+						{#if canKey && keyReady && keyShift !== 0}
 							<span class="keyready" data-region="turn-key-ready"
 								><Tag variant="ok" icon={Check} label={t.turn.deck.keyReady(keyShift)} /></span
 							>

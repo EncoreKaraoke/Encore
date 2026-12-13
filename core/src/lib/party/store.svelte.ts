@@ -63,6 +63,8 @@ export class PartyStore {
 	now = $state<Now | null>(null);
 	cheers = $state<Cheers>({ people: 0, cheering: [], recent: [] });
 	tv = $state<TvStatus>('ok');
+	/** D-37: the room's TV can change the key. The one source for every Key control on the phone (#5645). */
+	canKey = $state(true);
 	recap = $state<RecapTotals | null>(null);
 
 	here = $derived([...this.people.values()].filter((p) => p.here));
@@ -93,6 +95,7 @@ export class PartyStore {
 		this.#setNow(s.now);
 		this.cheers = s.cheers;
 		this.tv = s.tv.status;
+		this.canKey = s.tv.canKey ?? true;
 		this.recap = s.recap;
 		this.#recount();
 	}
@@ -245,7 +248,10 @@ export class PartyStore {
 				return;
 			case 'tv.status':
 				// A phone's `tv.status` is the room's TV seat; a screen's own state (`screen`) is the TV channel's.
-				if ('status' in d) this.tv = d.status;
+				if ('status' in d) {
+					this.tv = d.status;
+					this.canKey = d.canKey ?? true;
+				}
 				return;
 			case 'recap':
 				this.recap = d.recap;
