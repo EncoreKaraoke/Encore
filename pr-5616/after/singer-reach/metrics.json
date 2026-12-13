@@ -1,0 +1,6 @@
+{
+  "spec": "core/tests/component/g24-singer-reach.spec.ts (G24_MOTION)",
+  "viewport": "320x640",
+  "frames": "screenshots at each step: turn start, close, Pause on the bar, the drawer, the sheet over the tabs, a tab",
+  "delayMs": 250
+}
