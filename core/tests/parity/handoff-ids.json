@@ -1,7 +1,7 @@
 {
 	"source": {
 		"repo": "EncoreKaraoke/EncoreUI-Assets",
-		"commit": "9f2f5aed28d393a19ad30815b515c3bbeb695fb122eded053d4dd2a3151d881a"
+		"commit": "18d19d28e4b0525029bfffcafab79e66db0fa8ec759b9e30ce228b82f02aa887"
 	},
 	"screens": [
 		"A-03",
@@ -235,6 +235,8 @@
 		"C-NOW-03",
 		"C-NOW-04",
 		"C-NOW-05",
+		"C-NOW-06",
+		"C-NOW-07",
 		"C-ROW-01",
 		"C-ROW-02",
 		"C-ROW-03",
@@ -459,6 +461,7 @@
 		"TV-76",
 		"TV-77",
 		"TV-78",
+		"TV-79",
 		"TVS-01",
 		"TVS-02",
 		"TVS-03",
@@ -1198,6 +1201,8 @@
 		"G-24-AT-15",
 		"G-24-AT-16",
 		"G-24-AT-17",
+		"G-24-AT-18",
+		"G-24-AT-19",
 		"G-25-AT-01",
 		"G-25-AT-02",
 		"G-25-AT-03",

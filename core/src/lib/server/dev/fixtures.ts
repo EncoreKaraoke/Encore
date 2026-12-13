@@ -84,6 +84,8 @@ export interface FixtureRoom {
 	surpriseEmpty?: true;
 	/** `?state=ideas-error` (G-05 §5): `/api/room/shelves` fails while this room is served. */
 	shelvesFail?: true;
+	/** `?state=T-04/line-timed` and `-cjk` (T-04 AT-21): the turn's lyrics are line-timed, with no word times. */
+	lineTimed?: true;
 	/** `?state=crates-empty` (C-12-AT-06): the room has no crates, so C-12 offers the starters. */
 	noCrates?: true;
 	/** `?state=crate-thin-featured` / `crate-no-songs` (#5294, #5299): Duets featured with 2 ready, or with no songs. */
@@ -448,28 +450,42 @@ const LYRICS = [
 /** Each fixture line is sung over this long, with this gap before the next. */
 const LINE_MS = 4_000;
 const GAP_MS = 500;
+/** T-04 AT-21 (01 fixture spec): a line-timed doc's Latin line (40 characters) and its CJK line (19). */
+const LINE_TIMED = ['We sang it loud under the paper lanterns', '夜空に光る星たちと、今夜も一緒に歌おう'];
+/** 16 s, not 4: at 4 s the Latin line's first row is sung 0.46 s after 40 %, before the TV has loaded to show it. */
+const LINE_TIMED_MS = 16_000;
+/** Where the line-timed doc's third Latin line, or the CJK line after it, starts (the fifth or sixth line). */
+const lineTimedStartMs = (cjk: boolean, firstLineSec?: number | null): number =>
+	(firstLineSec ?? 0) * 1000 + (cjk ? 5 : 4) * (LINE_TIMED_MS + GAP_MS);
 
 /** T-04: the fixture turn's `LyricDoc` (D-47), the prototype's lines over the whole song, one every 4.5 s, each
  *  word an even share of its line; a duet's lines take party.js's parts in order (R4C-02). */
-export function fixtureLyricDoc(now: {
-	songId: string;
-	durationSec: number;
-	partner: unknown;
-	firstLineSec?: number | null;
-}): LyricDoc {
+export function fixtureLyricDoc(
+	now: {
+		songId: string;
+		durationSec: number;
+		partner: unknown;
+		firstLineSec?: number | null;
+	},
+	lineTimed?: boolean
+): LyricDoc {
 	const parts = ['a', 'b', 'both'] as const;
 	const lines: LyricDoc['lines'] = [];
 	// A lead-in fixture's words start at its first sung line (DL-OWN-22).
 	const from = (now.firstLineSec ?? 0) * 1000;
-	for (let i = 0, at = from; at + LINE_MS <= now.durationSec * 1000; i++, at += LINE_MS + GAP_MS) {
-		const text = LYRICS[i % LYRICS.length]!;
+	// T-04 AT-21: a line-timed doc (no word times), its Latin and CJK lines in turn.
+	const span = lineTimed ? LINE_TIMED_MS : LINE_MS;
+	for (let i = 0, at = from; at + span <= now.durationSec * 1000; i++, at += span + GAP_MS) {
+		const text = lineTimed ? LINE_TIMED[i % 2]! : LYRICS[i % LYRICS.length]!;
 		const words = text.split(' ');
-		const step = LINE_MS / words.length;
+		const step = span / words.length;
 		lines.push({
 			startMs: at,
-			endMs: at + LINE_MS,
+			endMs: at + span,
 			text,
-			words: words.map((w, k) => ({ startMs: at + k * step, endMs: at + (k + 1) * step - 50, text: w })),
+			words: lineTimed
+				? []
+				: words.map((w, k) => ({ startMs: at + k * step, endMs: at + (k + 1) * step - 50, text: w })),
 			part: now.partner ? parts[i % parts.length]! : null
 		});
 	}
@@ -998,6 +1014,12 @@ function applyTvState(room: FixtureRoom, name: (typeof STATES)[keyof typeof STAT
 	// T-04: 15 s left, so Next up has turned to Get ready; and a song with no lyrics.
 	if (name === 'T-04/soon' && s.now) s.now.positionSec = Math.max(0, s.now.durationSec - 15);
 	if (name === 'T-04/nolyrics') room.tv.lyrics = false;
+	// T-04 AT-21 (TV-79): a line-timed doc, the clock 40 % through its Latin line, or 30 % through its CJK one.
+	if ((name === 'T-04/line-timed' || name === 'T-04/line-timed-cjk') && s.now) {
+		room.lineTimed = true;
+		const cjk = name === 'T-04/line-timed-cjk';
+		s.now.positionSec = (lineTimedStartMs(cjk, s.now.firstLineSec) + LINE_TIMED_MS * (cjk ? 0.3 : 0.4)) / 1000;
+	}
 	if (name === 'T-04/duet' && s.now && !s.now.partner) crowdDuet(s);
 	// A cheer wave: twelve bursts in its one second (tv.js `cheerWave(12)`), the newest 8 as the wire sends them.
 	if (name === 'T-04/wave') s.cheers.recent = reactionBursts(s, 12, nowMs).slice(-8);

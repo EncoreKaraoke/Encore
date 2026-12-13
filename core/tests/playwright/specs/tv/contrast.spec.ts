@@ -13,6 +13,10 @@ test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
 const FLOOR = 4.5;
 const DPR = 2;
+/** States with no parity pair that a spec's AT still checks here (T-04 AT-21's line-timed frames, TV-79). */
+const UNPAIRED: Record<string, string[]> = {
+	'T-04': ['/tv?ui=next&at=theo&state=T-04/line-timed', '/tv?ui=next&at=theo&state=T-04/line-timed-cjk']
+};
 
 interface Target {
 	text: string;
@@ -107,7 +111,7 @@ async function measure(page: Page): Promise<{ under: string[]; worst: string }> 
 
 for (const id of SCREEN_IDS.filter((s) => s.startsWith('T-')))
 	test(`${id}: every text node is ${FLOOR} : 1 or more on every state`, async ({ world, browser }) => {
-		const urls = tvStates(id);
+		const urls = [...tvStates(id), ...(UNPAIRED[id] ?? [])];
 		test.skip(urls.length === 0, `${id} has no parity pair`);
 		test.setTimeout(30_000 + urls.length * 10_000);
 		const { ctx, page } = await tvStatePage(browser, world.baseURL, DPR);
