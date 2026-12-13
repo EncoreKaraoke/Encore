@@ -42,7 +42,7 @@ const room = (
 	o: Partial<RoomRead> = {},
 	entries = [entry('maya1', 'maya', 1), entry('theo1', 'theo', 2)]
 ): RoomRead => ({
-	state: { entries, playback: IDLE },
+	state: { entries, playback: IDLE, stageTurns: 0 },
 	mediaById: new Map(['m1', 'm2'].map((id) => [id, media(id)])),
 	actorSingerId: 'maya',
 	...o

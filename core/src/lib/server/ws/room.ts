@@ -9,7 +9,7 @@ import type { Cheers, Delta, Phase, PhoneCheers, PhoneRoom, RoomSnapshot, TvSnap
 import { buildHubDeps, forActor, serverHub, setPublish, type EncoreApp, type HubDepsActor } from '../app';
 import { guarded } from '../guarded';
 import { errorLine } from '../../error-report';
-import { createCheers, reactRefusal } from '../realtime/cheers';
+import { cheerOnce, createCheers } from '../realtime/cheers';
 import {
 	cheerCap,
 	cheererOf,
@@ -269,15 +269,19 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	function react(ws: Ws, opId: string, op: ReactOp): void {
 		if (replayed(ws, opId)) return;
 		const singer = ws.data.singerId ? app.singers.byId(ws.data.singerId) : null;
-		const code =
-			reactRefusal(op.turnId, {
+		const code = cheerOnce(
+			cheers,
+			op,
+			{
 				actorSingerId: singer?.id,
 				onStage: onStage(),
 				intro: inIntro({ state }, state.playback.currentEntryId),
 				enabled: app.settings.getRoom(app.activeRoomId).tvReactions
-			}) ?? (cheers.react(op.turnId, cheererOf(singer!), op.kind) === 'cooldown' ? 'cooldown' : null);
+			},
+			singer ? cheererOf(singer) : null,
+			(turnId, by) => app.nights.cheered(turnId, by, app.now())
+		);
 		if (code) return void send(ws, { t: 'reject', opId, code });
-		app.nights.cheered(op.turnId, cheererOf(singer!).by, app.now());
 		// No event of its own: the broadcast carries the `cheers` delta, whose `recent` the TV's lane flies.
 		broadcast(null, { cheered: true });
 		ackOnce(ws, opId);
