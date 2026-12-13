@@ -1,14 +1,16 @@
-// D-05: the playback ops as room capabilities. Each runs through `handlePlayerCommand`, whose refusals (the turn moved
-// on, the singer's own song, the host's lock) become the op's reject code. A skip of someone else's song mints D-38's
-// `skip` Undo (R3-01). See docs/SERVER.md#playback-ops. Relative imports only: server.ts reaches this.
+// D-05: the playback ops as room capabilities, the shell around `decide.ts` (#5428): it reads the room, asks `decide`,
+// runs the one command it names through `handlePlayerCommand` (whose refusals, the turn moved on, the singer's own
+// song or the host's lock, become the op's reject code), then asks `settle` what the room is told. A skip of someone
+// else's song mints D-38's `skip` Undo (R3-01). See docs/SERVER.md#playback-ops. Relative imports only: server.ts
+// reaches this.
 
-import type { PlayerCommand, QueueEntry } from '../../contract';
+import type { QueueEntry } from '../../contract';
 import type { ErrorCode } from '../../contract/errors';
 import type { NoticeWireKey } from '../../contract/notices';
 import type { PlaybackOp, UndoToken } from '../../contract/ops';
 import type { Signer } from '../signed-token';
 import { roomRefusal, type HubDeps } from './hub';
-import { turnRight, turnRole } from './duet-op';
+import { decide, settle, type PlayRoom } from './decide';
 import { awaitsStart, handlePlayerCommand, inIntro, skippedAs, unskip, type SkippedAs } from './player';
 
 export const SKIP_UNDO_USE = 'skip-undo';
@@ -19,32 +21,20 @@ export type PlaybackResult =
 	| { ok: true; notice?: { key: NoticeWireKey; turnId: string }; undo?: UndoToken }
 	| { ok: false; code: ErrorCode; detail?: Record<string, string> };
 
-const NOTICE: Partial<Record<PlaybackOp['op'], NoticeWireKey>> = {
-	'play.pause': 'notice.pause',
-	'play.resume': 'notice.play',
-	'play.restart': 'notice.restart',
-	'play.skip': 'notice.skip'
-};
-
-/** The old engine's command for an op on the turn `now`. */
-function commandOf(op: PlaybackOp, now: string): PlayerCommand {
-	switch (op.op) {
-		case 'play.pause':
-			return { cmd: 'pause' };
-		case 'play.resume':
-			return { cmd: 'play' };
-		case 'play.restart':
-			return { cmd: 'restart', entryId: now };
-		case 'play.skip':
-		case 'play.end-mine':
-			return { cmd: 'skip', entryId: op.turnId };
-		case 'play.seek':
-			return { cmd: 'seek', entryId: op.turnId, positionSec: op.toSec };
-		case 'play.key':
-			return { cmd: 'key', entryId: op.turnId, semitones: op.keyShift };
-		case 'play.guide':
-			return { cmd: 'guide', entryId: op.turnId, level: op.level };
-	}
+/** The room as `decide` reads it: the stage, its turn and its intro, and the gates on this sender. */
+function playRoomOf(deps: HubDeps): PlayRoom {
+	const { playback, entries } = deps.state;
+	const stage = playback.currentEntryId;
+	return {
+		stage,
+		turn: entries.find((e) => e.id === stage),
+		isPlaying: playback.isPlaying,
+		held: !!playback.heldUntilMs,
+		inIntro: inIntro(deps, stage),
+		awaitsStart: !!stage && awaitsStart(deps, stage),
+		partyStarted: deps.partyStarted?.() !== false,
+		playbackLocked: !!roomRefusal(deps, 'playback')
+	};
 }
 
 /** The song's playhead at `at`: the last position, plus the time since a TV reported it while playing. */
@@ -52,17 +42,6 @@ function playheadNow(deps: HubDeps, at: number): number {
 	const { positionSec, isPlaying } = deps.state.playback;
 	const since = deps.state.positionAt;
 	return isPlaying && since != null ? positionSec + Math.max(0, at - since) / 1000 : positionSec;
-}
-
-const isMine = (turn: QueueEntry | undefined, actor: string) => !!turn && turnRole(turn, actor) !== null;
-
-/** Does the sender send `op` as the turn's own? Its singer, always. A joined partner only for D-37's Start and the
- *  turn's one guide level, which either singer sets (DL-OWN-11, #5337): the key, End song and the transport stay the singer's, so the partner is the room. */
-function sendsAsOwner(op: PlaybackOp, turn: QueueEntry | undefined, actor: string, deps: HubDeps): boolean {
-	const role = turn ? turnRole(turn, actor) : null;
-	if (role !== 'partner') return role === 'singer';
-	if (op.op === 'play.guide') return turnRight('guide', role);
-	return op.op === 'play.resume' && awaitsStart(deps, turn!.id) && turnRight('start', role);
 }
 
 export function createPlayback(signer: Signer, now: () => number) {
@@ -83,54 +62,29 @@ export function createPlayback(signer: Signer, now: () => number) {
 		run(op: PlaybackOp, deps: HubDeps): PlaybackResult {
 			const actor = deps.actorSingerId;
 			if (!actor) return { ok: false, code: 'not_joined' };
-			// D-39: nothing plays before the party starts; every playback op waits (ruling R24: retryable `starting`).
-			if (deps.partyStarted?.() === false) return { ok: false, code: 'starting', detail: { reason: 'not-started' } };
-			const stage = deps.state.playback.currentEntryId;
-			const turn = deps.state.entries.find((e) => e.id === stage);
-			if ('turnId' in op && op.turnId !== stage) return { ok: false, code: 'stale' };
-			// End song is the singer's alone, never a duet partner's (DL-OWN-11); the old engine checks key and guide the same way.
-			if (op.op === 'play.end-mine' && !turnRight('end', turn ? turnRole(turn, actor) : null))
-				return { ok: false, code: 'not_yours' };
-			const owner = sendsAsOwner(op, turn, actor, deps);
-			if (op.op === 'play.resume') {
-				// D-37: a resume of a song already playing resumes nothing, so the second of two Starts (both singers of a
-				// duet, or two phones) reads stale. Only for a caller who may send it: a locked one still hears `locked`.
-				const may = turn && (owner || !roomRefusal(deps, 'playback'));
-				if (may && deps.state.playback.isPlaying) return { ok: false, code: 'stale' };
-			}
-			if (op.op === 'play.pause') {
-				// Nor does a pause of a song already paused: no second notice, and "Paused by" keeps who paused it. A song in
-				// its intro or a failure hold is not playing either, and a pause there still does something.
-				const p = deps.state.playback;
-				const may = turn && (owner || !roomRefusal(deps, 'playback'));
-				if (may && !p.isPlaying && !p.heldUntilMs && !inIntro(deps, stage)) return { ok: false, code: 'stale' };
-			}
-			// The old engine reads a joined partner as someone else, which they are, but for Start and their guide (D-07).
-			const asOwner = turn && owner ? { ...deps, actorSingerId: turn.singerId, senderSingerId: actor } : deps;
-			// D-37 Start: `play.resume` on a song in its intro. The singer's own moment, so no notice goes with it.
-			const start = op.op === 'play.resume' && inIntro(deps, stage);
+			const room = playRoomOf(deps);
+			const decision = decide(room, op, actor);
+			if (!decision.ok) return decision;
+			const [{ cmd, asOwner }] = decision.effects;
+			const { stage, turn } = room;
 			// How the song is now, read before the skip moves the stage on: its Undo puts it back so (#4638, #4677).
 			const at = now();
 			const was = skippedAs(deps, playheadNow(deps, at));
-			const refused = handlePlayerCommand(commandOf(op, stage ?? ''), asOwner);
+			const sender = asOwner && turn ? { ...deps, actorSingerId: turn.singerId, senderSingerId: actor } : deps;
+			const refused = handlePlayerCommand(cmd, sender);
 			if (refused) return { ok: false, code: refused };
-			// #5494: a Play on an idle stage that found no song to start is no ack, or the phone's tap reads as dead.
-			if (!stage && !deps.state.playback.currentEntryId) return { ok: false, code: 'stale' };
-			// #4641, #4698: a resume or restart that left the song in its intro played nothing, so the room hears no notice.
-			const backInIntro = (op.op === 'play.resume' || op.op === 'play.restart') && inIntro(deps, stage);
-			if (start || backInIntro) return { ok: true };
-			const key = NOTICE[op.op];
-			const notice = key && stage ? { key, turnId: stage } : undefined;
-			if (op.op !== 'play.skip' || !turn || isMine(turn, actor)) return { ok: true, ...(notice ? { notice } : {}) };
-			// Your own turn started next: that isn't undone, so no token (R3-01 `hskip`, #4639).
 			const successorId = deps.state.playback.currentEntryId;
-			const successor = deps.state.entries.find((e) => e.id === successorId);
-			if (isMine(successor, actor)) return { ok: true, ...(notice ? { notice } : {}) };
-			const data = { turnId: turn.id, by: actor };
-			const id = signer.sign(SKIP_UNDO_USE, data, SKIP_UNDO_MS);
+			const settled = settle(room, op, actor, decision.start, {
+				stage: successorId,
+				backInIntro: inIntro(deps, stage),
+				successor: deps.state.entries.find((e) => e.id === successorId)
+			});
+			if (!settled.ok || !settled.undoFor) return settled;
+			const { notice, undoFor: skipped } = settled;
+			const id = signer.sign(SKIP_UNDO_USE, { turnId: skipped.id, by: actor }, SKIP_UNDO_MS);
 			lastSkip = {
 				undoId: id,
-				skipped: turn,
+				skipped,
 				successorId,
 				was,
 				stage: deps.state.stageTurns,
@@ -139,9 +93,9 @@ export function createPlayback(signer: Signer, now: () => number) {
 			const undo: UndoToken = {
 				id,
 				kind: 'skip',
-				turnId: turn.id,
+				turnId: skipped.id,
 				before: { prevId: null, nextId: lastSkip.successorId },
-				epochNowTurnId: turn.id,
+				epochNowTurnId: skipped.id,
 				expiresAt: new Date(at + SKIP_UNDO_MS).toISOString()
 			};
 			return { ok: true, ...(notice ? { notice } : {}), undo };

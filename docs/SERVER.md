@@ -975,7 +975,15 @@ queue and playback state was actually lost.
     since that song failed tonight.
 - <a id="playback-ops"></a>**Playback ops (D-05, `realtime/playback-cmd.ts`).** The `play.*` cmds replace the old
   `player:command` frame, which is gone. Each runs through the old engine, `handlePlayerCommand`, and its refusals
-  become reject codes:
+  become reject codes.
+  - <a id="one-decision-per-command"></a>**One decision per command (#5428, `realtime/decide.ts`).** The rules are
+    pure functions of the room as read. `decide` refuses the op or names the one engine command it sends, and as
+    whom. `settle` reads the room after it ran and picks the notice and whether a skip earns its Undo. The shell
+    (`playback-cmd.ts`) reads the room, runs the command and mints the token. The engine still changes the room,
+    starts its timers and publishes from inside, so `decide` doesn't yet return the next room (slice 1b moves those
+    behind effects).
+
+  The codes:
   - **`stale`:** an op naming a turn (`skip`, `end-mine`, `seek`, `key`, `guide`) that is not the one on stage, so a
     late tap never takes the next song.
   - **`not_yours`:** `end-mine`, `key` and `guide` on someone else's song, and a skip of it under "Who can skip: the
