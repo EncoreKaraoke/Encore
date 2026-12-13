@@ -235,10 +235,16 @@ CREATE TABLE `night_discards` (
 );
 --> statement-breakpoint
 CREATE TABLE `night_opt_outs` (
-	`subject_id` text PRIMARY KEY NOT NULL,
-	`created_at` integer NOT NULL
+	`singer_id` text,
+	`person_id` text,
+	`created_at` integer NOT NULL,
+	FOREIGN KEY (`singer_id`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`person_id`) REFERENCES `people`(`id`) ON UPDATE no action ON DELETE cascade,
+	CONSTRAINT "night_opt_outs_one_subject" CHECK(("night_opt_outs"."singer_id" IS NULL) <> ("night_opt_outs"."person_id" IS NULL))
 );
 --> statement-breakpoint
+CREATE UNIQUE INDEX `night_opt_outs_singer_idx` ON `night_opt_outs` (`singer_id`);--> statement-breakpoint
+CREATE UNIQUE INDEX `night_opt_outs_person_idx` ON `night_opt_outs` (`person_id`);--> statement-breakpoint
 CREATE TABLE `nights` (
 	`id` text PRIMARY KEY NOT NULL,
 	`room_id` text NOT NULL,
@@ -282,12 +288,17 @@ CREATE TABLE `people` (
 --> statement-breakpoint
 CREATE TABLE `performance_cheers` (
 	`performance_id` text NOT NULL,
-	`person_key` text NOT NULL,
+	`singer_id` text NOT NULL,
+	`person_id` text,
 	`at` integer NOT NULL,
-	PRIMARY KEY(`performance_id`, `person_key`)
+	PRIMARY KEY(`performance_id`, `singer_id`),
+	FOREIGN KEY (`performance_id`) REFERENCES `performances`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`singer_id`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`person_id`) REFERENCES `people`(`id`) ON UPDATE no action ON DELETE set null
 );
 --> statement-breakpoint
-CREATE INDEX `performance_cheers_person_idx` ON `performance_cheers` (`person_key`);--> statement-breakpoint
+CREATE UNIQUE INDEX `performance_cheers_person_idx` ON `performance_cheers` (`performance_id`,`person_id`);--> statement-breakpoint
+CREATE INDEX `performance_cheers_singer_idx` ON `performance_cheers` (`singer_id`);--> statement-breakpoint
 CREATE TABLE `performances` (
 	`id` text PRIMARY KEY NOT NULL,
 	`room_id` text NOT NULL,
@@ -373,14 +384,18 @@ CREATE TABLE `playlist_items` (
 CREATE UNIQUE INDEX `playlist_items_song_idx` ON `playlist_items` (`playlist_id`,`media_ref_source`,`media_ref`);--> statement-breakpoint
 CREATE TABLE `playlists` (
 	`id` text PRIMARY KEY NOT NULL,
-	`owner_kind` text NOT NULL,
-	`owner_id` text NOT NULL,
+	`singer_id` text,
+	`person_id` text,
 	`name` text NOT NULL,
 	`created_at` integer NOT NULL,
-	`updated_at` integer NOT NULL
+	`updated_at` integer NOT NULL,
+	FOREIGN KEY (`singer_id`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`person_id`) REFERENCES `people`(`id`) ON UPDATE no action ON DELETE cascade,
+	CONSTRAINT "playlists_one_owner" CHECK(("playlists"."singer_id" IS NULL) <> ("playlists"."person_id" IS NULL))
 );
 --> statement-breakpoint
-CREATE INDEX `playlists_owner_idx` ON `playlists` (`owner_kind`,`owner_id`);--> statement-breakpoint
+CREATE INDEX `playlists_singer_idx` ON `playlists` (`singer_id`);--> statement-breakpoint
+CREATE INDEX `playlists_person_idx` ON `playlists` (`person_id`);--> statement-breakpoint
 CREATE TABLE `plays` (
 	`id` text PRIMARY KEY NOT NULL,
 	`media_id` text NOT NULL,
@@ -423,7 +438,9 @@ CREATE TABLE `room_check_state` (
 	`hidden_at` integer,
 	`asked_by` text,
 	`asked_at` integer,
-	PRIMARY KEY(`room_id`, `check_id`)
+	PRIMARY KEY(`room_id`, `check_id`),
+	FOREIGN KEY (`hidden_by`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE set null,
+	FOREIGN KEY (`asked_by`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE set null
 );
 --> statement-breakpoint
 CREATE TABLE `room_settings` (

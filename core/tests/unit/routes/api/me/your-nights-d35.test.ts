@@ -2,7 +2,7 @@
 // history. Contract tests per endpoint: the ApiOk shape, each refused role (401 not_joined, 403 forbidden), 404 for a
 // night that is not yours, `bad_request` from the guards, the shared write limit and the 500.
 import { test, expect, afterEach } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedCheerers } from '$lib/server/db/test-db';
 import { HostKey } from '$lib/server/host-key';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { DEVICE_COOKIE, PeopleRepository } from '$lib/server/people/repository';
@@ -157,7 +157,12 @@ function sing(
 	};
 	const counts = {
 		keyChanges: 0,
-		cheerers: new Map(Array.from({ length: opts.cheers ?? 0 }, (_, i) => [`fan-${seq}-${i}`, startedAt]))
+		cheerers: seedCheerers(
+			app.db,
+			Array.from({ length: opts.cheers ?? 0 }, (_, i) => `fan-${seq}-${i}`),
+			startedAt,
+			app.activeRoomId
+		)
 	};
 	if (app.nights.isRecording([singerId, turn.personId])) app.nights.record(turn, counts);
 	else app.nights.holdUnkept(turn, counts);
@@ -284,7 +289,7 @@ test('Keep my nights is the recording flag inverted: keep false ⇔ a night_opt_
 			.select()
 			.from(nightOptOuts)
 			.all()
-			.map((r) => r.subjectId);
+			.map((r) => r.personId ?? r.singerId);
 	expect(await data(await keep(theo.p, { keep: false }))).toEqual({ keep: false });
 	expect(rows()).toEqual([theo.id]);
 	expect(await data(await keep(theo.p, { keep: true }))).toEqual({ keep: true });

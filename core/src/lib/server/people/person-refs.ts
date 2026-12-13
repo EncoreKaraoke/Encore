@@ -10,6 +10,7 @@ import {
 	performanceCheers,
 	performances,
 	personDevices,
+	playlists,
 	rooms,
 	searchLog
 } from '../db/schema';
@@ -21,8 +22,9 @@ export const PERSON_REFS: readonly { column: Column; merge: 'move' | 'move-or-dr
 	{ column: participants.personId, merge: 'move' },
 	{ column: performances.personId, merge: 'move' },
 	{ column: performances.partnerPersonId, merge: 'move' },
-	{ column: performanceCheers.personKey, merge: 'move-or-drop' },
-	{ column: nightOptOuts.subjectId, merge: 'move-or-drop' },
+	{ column: performanceCheers.personId, merge: 'move-or-drop' },
+	{ column: nightOptOuts.personId, merge: 'move-or-drop' },
+	{ column: playlists.personId, merge: 'move' },
 	{ column: nightDiscards.personId, merge: 'move' },
 	{ column: searchLog.personId, merge: 'move' },
 	{ column: lyricsReports.byPersonId, merge: 'move' },
@@ -31,12 +33,11 @@ export const PERSON_REFS: readonly { column: Column; merge: 'move' | 'move-or-dr
 ];
 
 /** Person columns `PeopleRepository.merge` handles by name: the person row itself, the login (the survivor's wins),
- *  playlist ownership (keyed with `owner_kind`), and a waiting merge (a merge is refused while one waits). Delete me
- *  removes each merge record naming the person (`PeopleRepository.delete`). */
+ *  and a waiting merge (a merge is refused while one waits). Delete me removes each merge record naming the person
+ *  (`PeopleRepository.delete`). */
 export const PERSON_REFS_BY_NAME = [
 	'people.id',
 	'person_logins.person_id',
-	'playlists.owner_id',
 	'account_merges.person_id',
 	'account_merges.into_person_id'
 ] as const;

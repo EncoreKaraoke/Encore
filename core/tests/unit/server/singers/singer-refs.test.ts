@@ -5,7 +5,7 @@ import { SQLiteTable } from 'drizzle-orm/sqlite-core';
 import * as schema from '$lib/server/db/schema';
 import { SINGER_REFS, SINGER_REFS_BY_NAME } from '$lib/server/singers/singer-refs';
 
-const namesASinger = (column: string) => /singer_id$|_by$|^subject_id$|^person_key$|^owner_id$/.test(column);
+const namesASinger = (column: string) => /singer_id$|_by$/.test(column);
 
 test('every schema column that can name a singer is in SINGER_REFS or handled by name, once', () => {
 	const found = Object.values(schema)

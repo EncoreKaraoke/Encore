@@ -118,7 +118,7 @@ function person(app: App, name: string, song: string, login?: string) {
 		.run();
 	app.db
 		.insert(playlists)
-		.values({ id: `p-${name}`, ownerKind: 'person', ownerId: person.id, name: song, createdAt: T0, updatedAt: T0 })
+		.values({ id: `p-${name}`, personId: person.id, name: song, createdAt: T0, updatedAt: T0 })
 		.run();
 	if (login) app.people.setLogin(person.id, login, '$argon2id$stub', T0);
 	return person;
@@ -235,7 +235,7 @@ test('a merge moves phones, nights, history, playlists and the login onto the pe
 	expect(new Set(nights.map((s) => s.personId))).toEqual(new Set([theo.id]));
 	expect(history.map((p) => p.personId)).toEqual([theo.id, theo.id]);
 	// Both playlists stay, even under one name (D-08 allows duplicate names), now the kept person's.
-	expect(lists.map((l) => [l.id, l.ownerId]).sort()).toEqual([
+	expect(lists.map((l) => [l.id, l.personId]).sort()).toEqual([
 		['p-Theo 2', theo.id],
 		['p-Theo', theo.id]
 	]);
@@ -257,13 +257,13 @@ test("a merge keeps the stricter night choice: either one's opt-out ends up on t
 		const keep = person(app, 'Theo', 'a');
 		const other = person(app, 'Theo 2', 'b');
 		const ids = { from: [other.id], into: [keep.id], both: [other.id, keep.id], neither: [] }[optedOut];
-		for (const subjectId of ids) app.db.insert(nightOptOuts).values({ subjectId, createdAt: T0 }).run();
+		for (const personId of ids) app.db.insert(nightOptOuts).values({ personId, createdAt: T0 }).run();
 		expect((await merged(app, host, other.id, keep.id)).status).toBe(200);
 		const rows = app.db
 			.select()
 			.from(nightOptOuts)
 			.all()
-			.map((r) => r.subjectId);
+			.map((r) => r.personId);
 		expect(rows).toEqual(optedOut === 'neither' ? [] : [keep.id]);
 	}
 });
@@ -356,7 +356,7 @@ test('a merge that fails partway changes nothing (one transaction)', async () =>
 	);
 	expect(() => app.people.merge(dup.id, theo.id)).toThrow();
 	expect(app.db.select().from(personDevices).where(eq(personDevices.personId, dup.id)).all()).toHaveLength(1);
-	expect(app.db.select().from(playlists).where(eq(playlists.ownerId, dup.id)).all()).toHaveLength(1);
+	expect(app.db.select().from(playlists).where(eq(playlists.personId, dup.id)).all()).toHaveLength(1);
 	expect(app.db.select().from(people).all()).toHaveLength(2);
 });
 
@@ -526,7 +526,7 @@ test('D-46 sign-out-phones answers how many; sessions/count is a count, the call
 	// #2547: the account stays, with no phones, its login and playlist kept; a second sign-out finds none.
 	const d = await data<AccountDetail>(await getAccount(event('/x', host, { personId: theo.id })));
 	expect([d.phones, d.username, d.nightsKept]).toEqual([0, 'theo', 1]);
-	expect(app.db.select().from(playlists).where(eq(playlists.ownerId, theo.id)).all()).toHaveLength(1);
+	expect(app.db.select().from(playlists).where(eq(playlists.personId, theo.id)).all()).toHaveLength(1);
 	expect(await data(await signOutPhones(event('/x', host, { personId: theo.id })))).toEqual({ signedOut: 0 });
 	expect((await signOutPhones(event('/x', host, { personId: 'nobody' }))).status).toBe(404);
 

@@ -13,6 +13,7 @@ import {
 	nights,
 	performanceCheers,
 	performances,
+	playlists,
 	rooms,
 	searchLog
 } from '$lib/server/db/schema';
@@ -28,8 +29,8 @@ import { PresenceTracker } from '$lib/server/realtime/presence';
 
 const T0 = 1_800_000_000_000;
 
-/** Columns that hold a person id: named for a person, or the opt-out's subject (a singer or a person). */
-const namesAPerson = (column: string) => /(^|_)person_(id|key)$|^subject_id$|^owner_id$/.test(column);
+/** Columns that hold a person id: each is named for one. */
+const namesAPerson = (column: string) => /(^|_)person_id$/.test(column);
 
 test('every schema column naming a person is merged: in PERSON_REFS or handled by name, once', () => {
 	const found = Object.values(schema)
@@ -59,7 +60,8 @@ function seed(db: ReturnType<typeof migratedDb>, personId: string) {
 			partnerPersonId: personId
 		})
 		.run();
-	db.insert(performanceCheers).values({ performanceId: 'r1', personKey: personId, at: T0 }).run();
+	db.insert(performanceCheers).values({ performanceId: 'r1', singerId: 'ana-old', personId, at: T0 }).run();
+	db.insert(playlists).values({ id: 'pl1', personId, name: 'x', createdAt: T0, updatedAt: T0 }).run();
 	db.insert(nightDiscards).values({ roomId: 'r', nightId: 'n', singerId: 'ana-old', personId, why: 'history' }).run();
 	db.insert(searchLog).values({ id: 'q1', roomId: 'r', singerId: 'ana-old', personId, q: 'halo', at: T0 }).run();
 	db.insert(lyricsReports)
@@ -73,7 +75,7 @@ function seed(db: ReturnType<typeof migratedDb>, personId: string) {
 			createdAt: T0
 		})
 		.run();
-	db.insert(nightOptOuts).values({ subjectId: personId, createdAt: T0 }).run();
+	db.insert(nightOptOuts).values({ personId, createdAt: T0 }).run();
 	db.insert(nights)
 		.values({ id: 'n', roomId: 'r', startedAt: T0, endedAt: T0, endedBySingerId: 'ana-old', endedByPersonId: personId })
 		.run();

@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { Playlists } from '$lib/server/playlists/repository';
 
 // G-12 (D-08): My playlists is newest first, and lists made in the same millisecond keep one order (the ULID).
 test('My playlists: newest first; a tie in updatedAt goes by id, newest id first', () => {
-	const repo = new Playlists(migratedDb());
+	const repo = new Playlists(seedRows(migratedDb(), { participants: ['sam'] }));
 	const owner = { singerId: 'sam', personId: null };
 	const T = Date.parse('2026-12-05T22:00:00Z');
 	const old = repo.create(owner, 'Old', T - 1_000);

@@ -3,7 +3,7 @@
 import { test, expect, afterEach } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { at } from '$test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedCheerers } from '$lib/server/db/test-db';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { AuthoritativeState } from '$lib/server/state/store';
@@ -65,6 +65,7 @@ function joined(app: App, name = 'Theo') {
 	const s = app.singers.create(name, 3, T0, app.activeRoomId);
 	return { id: s.id, cookies: jar(s.sessionToken) };
 }
+const fans = (n: number, prefix = 'fan-') => Array.from({ length: n }, (_, i) => `${prefix}${i}`);
 /** A finished turn the room saw, seven people cheering. */
 function sing(app: App, singerId: string, entryId: string, mediaId: string, at: number) {
 	app.playLog.record(mediaId, entryId, at);
@@ -81,7 +82,7 @@ function sing(app: App, singerId: string, entryId: string, mediaId: string, at: 
 			keyShift: 0,
 			guideLevel: null
 		},
-		{ keyChanges: 0, cheerers: new Map(Array.from({ length: 7 }, (_, i) => [`fan-${i}`, at])) }
+		{ keyChanges: 0, cheerers: seedCheerers(app.db, fans(7), at, app.activeRoomId) }
 	);
 }
 
@@ -117,7 +118,7 @@ test('an opted-out loudest singer is counted in the answer and never named in it
 	// As recordTurn does for "Don't keep my nights": held for the recap, never written. Nine people cheered.
 	app.playLog.record('m2', 'e2', T0 - 600_000);
 	const turn = { roomId: app.activeRoomId, singerId: ana.id, personId: null, mediaId: 'm2', entryId: 'e2' };
-	const counts = { keyChanges: 0, cheerers: new Map(Array.from({ length: 9 }, (_, i) => [`f${i}`, T0])) };
+	const counts = { keyChanges: 0, cheerers: seedCheerers(app.db, fans(9, 'f'), T0, app.activeRoomId) };
 	const timing = { startedAt: T0 - 600_000, endedAt: T0 - 420_000, end: 'finished' as const };
 	app.nights.holdUnkept({ ...turn, ...timing, keyShift: 0, guideLevel: null }, counts);
 

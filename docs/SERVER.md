@@ -1975,7 +1975,8 @@ are PR 3 ([FRONTEND.md](FRONTEND.md#your-night)); the TV's come later. `src/lib/
 
 - **Tables.** `performances`: one row per turn that finished, was skipped or failed, with the song, start and
   end, the key and guide it ended on, how many times its singer changed the key, and how many people cheered it
-  (D-06). `performance_cheers` holds who, one row per person, only so a person counts once (a Try again too); nothing
+  (D-06). `performance_cheers` holds who, one row per person (the participant, and the person once kept, so a kept
+  person's two phones count once), only so a person counts once (a Try again too); nothing
   reads it but that count. It goes with its turn, and Delete me deletes the cheerer's rows; the counts on others'
   turns stay. `nights` groups a room's turns: a turn more than 6 hours after the
   room's last one starts a new night (`NIGHT_GAP_MS`). The snapshot names the night as `room.nightId` (D-20,
@@ -2376,7 +2377,8 @@ and serves nothing, so the worst case is a byte count in the admin library total
     lyrics played tonight, and its recheck reads that again.
   - `screens`: shortcut: always ready with one TV, until D-41 (ENC-API-141).
 - **Schema.** `room_check_state (room_id, check_id, hidden_by, hidden_at, asked_by, asked_at)`, keyed by room and
-  check; `*_by` is the plain singer id, so the guest prune sees it, and the PersonRef is built on read (#5421).
+  check; `*_by` is the participant id (null for an admin with no phone, or once they are deleted: `*_at` alone
+  says the stamp is there), so the guest prune sees it, and the PersonRef is built on read (#5421).
   `rooms.started_at` is written by D-39's Start the party, and `room.started` is
   derived from it (`partyStarted`), so it is `false` before Start ([Party lifecycle](#party-lifecycle)).
 - **Worker notes.** `worker:hello` carries `warnings: [{ code, text, detail? }]`, the lines the worker prints at
@@ -2404,7 +2406,7 @@ and serves nothing, so the worst case is a byte count in the admin library total
 gone, and no "Saved songs" playlist is made, so a playlist exists only once someone makes one.
 `src/lib/server/playlists/` owns it; the item ops and Add all are ENC-API-041's (below).
 
-- **Two tables.** `playlists` (an owner: `singer` for a guest, `person` once kept; a name; created and updated
+- **Two tables.** `playlists` (an owner: `singer_id` for a guest, `person_id` once kept; a name; created and updated
   times) and `playlist_items` (the song's origin, `media_ref_source` and `media_ref`, a title and artist snapshot,
   a position, unique per playlist and song). Keyed on the origin, an item outlives the song's library row: it then
   shows as `gone` with its stored title and artist, `count` still includes it and `readyCount` does not.
@@ -2950,7 +2952,11 @@ a guest phone on the Wi-Fi must not be able to open one. There is always a token
   their nights a guest's). The history tables point at both too: every person column there is `ON DELETE SET
   NULL`, and a participant's delete takes the rows that are theirs alone (`performances.singer_id`,
   `night_discards`, `search_log`, `lyrics_reports`) while a partner or the one who ended a night is blanked
-  (`performances.partner_singer_id`, `nights.ended_by_singer_id`). The other tables gain theirs slice by slice.
+  (`performances.partner_singer_id`, `nights.ended_by_singer_id`). No column holds "a participant or a person"
+  any more: `performance_cheers`, `night_opt_outs` and `playlists` carry `singer_id` and `person_id`, each a
+  foreign key (an opt-out or a playlist has exactly one, a CHECK says so; a cheer always names the participant and
+  the person when kept), and `room_check_state.*_by` is a participant, `SET NULL` on delete. The other tables gain
+  theirs slice by slice.
 - **`jobs` carries a PARTIAL unique index** on `(media_id, job_type)` excluding terminal statuses. That is
   the dedup guarantee, enforced by the DB even when a dispatch race slips past the application check, and
   excluding terminals is what lets a song be re-processed after a failure or a cancel.

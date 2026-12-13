@@ -3,7 +3,7 @@
 import { test, expect, afterEach } from 'bun:test';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { HostKey } from '$lib/server/host-key';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { PeopleRepository, DEVICE_COOKIE } from '$lib/server/people/repository';
@@ -348,9 +348,7 @@ test('Keep me takes the playlists to the person, the device-less cookie does not
 	// Keep me is offered at any time now (D-34), before any song.
 	expect((await keepPost(event('/api/me/keep', 'POST', p))).status).toBe(200);
 	const personId = app.singers.bySessionToken(p.values.get(SESSION_COOKIE))!.personId!;
-	expect(app.db.select().from(playlists).all()).toEqual([
-		expect.objectContaining({ id, ownerKind: 'person', ownerId: personId })
-	]);
+	expect(app.db.select().from(playlists).all()).toEqual([expect.objectContaining({ id, singerId: null, personId })]);
 	// The next night, a day later.
 	app.clock += 86_400_000;
 	const later = app.singers.create('Theo', 1, app.now(), app.activeRoomId, personId);
@@ -362,7 +360,7 @@ test('Keep me takes the playlists to the person, the device-less cookie does not
 	// D-34: last night's playlist goes with the person; tonight's goes back to tonight's singer, so the night keeps
 	// working.
 	expect(app.db.select().from(playlists).all()).toEqual([
-		expect.objectContaining({ id: tonight, ownerKind: 'singer', ownerId: later.id })
+		expect.objectContaining({ id: tonight, singerId: later.id, personId: null })
 	]);
 	expect(app.db.select().from(playlistItems).all()).toEqual([]);
 });
@@ -371,6 +369,7 @@ test("the daily sweep deletes a guest's playlists after 90 days unused and keeps
 	const app = installApp();
 	const idle = guest(app, 'Idle');
 	const active = guest(app, 'Active');
+	seedRows(app.db, { people: ['person-1'] });
 	app.playlists.create({ singerId: 'x', personId: 'person-1' }, 'Kept', app.now());
 	const gone = await made(idle.p);
 	addItem(app, gone.id, 'm1', 0);
@@ -382,7 +381,7 @@ test("the daily sweep deletes a guest's playlists after 90 days unused and keeps
 		.select()
 		.from(playlists)
 		.all()
-		.map((r) => r.ownerId)
+		.map((r) => r.personId ?? r.singerId)
 		.sort();
 	expect(owners).toEqual([active.singer.id, 'person-1'].sort());
 	expect(app.db.select().from(playlistItems).all()).toEqual([]);
@@ -390,7 +389,7 @@ test("the daily sweep deletes a guest's playlists after 90 days unused and keeps
 
 test('an add counts as use for eviction', () => {
 	const app = installApp();
-	const l = app.playlists.create({ singerId: 's', personId: null }, 'L', T0);
+	const l = app.playlists.create({ singerId: guest(app, 'Sam').singer.id, personId: null }, 'L', T0);
 	addItem(app, l.id, 'm1', 0);
 	expect(app.playlists.lastAddedByOrigin().get('youtube\u0000ref-m1')).toBe(T0);
 });

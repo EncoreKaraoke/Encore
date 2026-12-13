@@ -310,7 +310,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 				enabled: app.settings.getRoom(app.activeRoomId).tvReactions
 			}) ?? (cheers.react(op.turnId, cheererOf(singer!), op.kind) === 'cooldown' ? 'cooldown' : null);
 		if (code) return void send(ws, { t: 'reject', opId, code });
-		app.nights.cheered(op.turnId, cheererOf(singer!).key, app.now());
+		app.nights.cheered(op.turnId, cheererOf(singer!).by, app.now());
 		// No event of its own: the broadcast carries the `cheers` delta, whose `recent` the TV's lane flies.
 		broadcast(null, { cheered: true });
 		ackOnce(ws, opId);

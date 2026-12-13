@@ -65,16 +65,17 @@ export const rooms = sqliteTable(
 	(t) => ({ codeIdx: uniqueIndex('rooms_code_idx').on(t.code) })
 );
 
-// D-13/D-14: who hid a check for the room tonight ("Skip for tonight"), and who asked the admin about it. `*_by` is a
-// JSON PersonRef. A row goes when its check reports ready, so a problem that clears and comes back shows again.
+// D-13/D-14: who hid a check for the room tonight ("Skip for tonight"), and who asked the admin about it. `*_by` is the
+// participant, null for nobody (their delete blanks it); `*_at` alone says the stamp is there. A row goes when its check
+// reports ready, so a problem that clears and comes back shows again.
 export const roomCheckState = sqliteTable(
 	'room_check_state',
 	{
 		roomId: text('room_id').notNull(),
 		checkId: text('check_id').notNull(),
-		hiddenBy: text('hidden_by'),
+		hiddenBy: text('hidden_by').references(() => participants.id, { onDelete: 'set null' }),
 		hiddenAt: integer('hidden_at'),
-		askedBy: text('asked_by'),
+		askedBy: text('asked_by').references(() => participants.id, { onDelete: 'set null' }),
 		askedAt: integer('asked_at')
 	},
 	(t) => ({ pk: primaryKey({ columns: [t.roomId, t.checkId] }) })
@@ -676,28 +677,41 @@ export const performances = sqliteTable(
 	})
 );
 
-// Who cheered a performance, once each (D-06): the dedupe behind `performances.cheers`. `person_key` is the person's
-// id once kept, else their singer id. Read by nobody but that count. NightLog deletes a performance's rows with it,
-// and Delete me the cheerer's.
+// Who cheered a performance, once each (D-06): the dedupe behind `performances.cheers`, one row per phone and, once
+// kept, one per person (#5429). Read by nobody but that count. A performance's delete takes its rows, a cheerer's
+// participant delete theirs; Delete me drops the person's first.
 export const performanceCheers = sqliteTable(
 	'performance_cheers',
 	{
-		performanceId: text('performance_id').notNull(),
-		personKey: text('person_key').notNull(),
+		performanceId: text('performance_id')
+			.notNull()
+			.references(() => performances.id, { onDelete: 'cascade' }),
+		singerId: participantRef('singer_id', 'cascade').notNull(),
+		personId: personRef('person_id'),
 		at: integer('at').notNull()
 	},
 	(t) => ({
-		pk: primaryKey({ columns: [t.performanceId, t.personKey] }),
-		// Merge and Delete me find a cheerer's rows by `person_key` alone (#5423).
-		byPerson: index('performance_cheers_person_idx').on(t.personKey)
+		pk: primaryKey({ columns: [t.performanceId, t.singerId] }),
+		onePerPerson: uniqueIndex('performance_cheers_person_idx').on(t.performanceId, t.personId),
+		bySinger: index('performance_cheers_singer_idx').on(t.singerId)
 	})
 );
 
-// "Don't keep my nights": a singer id, or a person id once kept. Its own table, so no roster projection can carry it.
-export const nightOptOuts = sqliteTable('night_opt_outs', {
-	subjectId: text('subject_id').primaryKey(),
-	createdAt: integer('created_at').notNull()
-});
+// "Don't keep my nights": a guest's participant or, once kept, the person (exactly one, #5429). Its own table, so no
+// roster projection can carry it. Either's delete takes the row.
+export const nightOptOuts = sqliteTable(
+	'night_opt_outs',
+	{
+		singerId: participantRef('singer_id', 'cascade'),
+		personId: text('person_id').references(() => people.id, { onDelete: 'cascade' }),
+		createdAt: integer('created_at').notNull()
+	},
+	(t) => ({
+		bySinger: uniqueIndex('night_opt_outs_singer_idx').on(t.singerId),
+		byPerson: uniqueIndex('night_opt_outs_person_idx').on(t.personId),
+		oneSubject: check('night_opt_outs_one_subject', sql`(${t.singerId} IS NULL) <> (${t.personId} IS NULL)`)
+	})
+);
 
 // D-35 (#2481): a night whose rows of one owner go when it ends (Delete history, Keep off mid-night), kept here so a
 // restart before the night ends still drops them. A row goes UNKEPT_HOLD_MS after its drop was applied.
@@ -715,19 +729,23 @@ export const nightDiscards = sqliteTable(
 	(t) => ({ pk: primaryKey({ columns: [t.nightId, t.singerId, t.why] }) })
 );
 
-// Playlists (03 D-08): a guest's are their singer row's for the night; Keep me moves them to the person. See
-// docs/SERVER.md#playlists.
+// Playlists (03 D-08): a guest's are their participant's for the night; Keep me moves them to the person. Exactly one
+// owner (#5429), whose delete takes them. See docs/SERVER.md#playlists.
 export const playlists = sqliteTable(
 	'playlists',
 	{
 		id: text('id').primaryKey(),
-		ownerKind: text('owner_kind', { enum: ['singer', 'person'] }).notNull(),
-		ownerId: text('owner_id').notNull(),
+		singerId: participantRef('singer_id', 'cascade'),
+		personId: text('person_id').references(() => people.id, { onDelete: 'cascade' }),
 		name: text('name').notNull(),
 		createdAt: integer('created_at').notNull(),
 		updatedAt: integer('updated_at').notNull()
 	},
-	(t) => ({ byOwner: index('playlists_owner_idx').on(t.ownerKind, t.ownerId) })
+	(t) => ({
+		bySinger: index('playlists_singer_idx').on(t.singerId),
+		byPerson: index('playlists_person_idx').on(t.personId),
+		oneOwner: check('playlists_one_owner', sql`(${t.singerId} IS NULL) <> (${t.personId} IS NULL)`)
+	})
 );
 
 // Keyed on the song's origin, with a title/artist snapshot, so an item outlives a library delete (DL-E-08).

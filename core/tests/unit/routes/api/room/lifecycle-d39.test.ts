@@ -470,7 +470,7 @@ test('GET /api/room/ended: a guest of an earlier party, cookie still held, reads
 			keyShift: 0,
 			guideLevel: null
 		},
-		{ keyChanges: 0, cheerers: new Map([[ana.id, T0 - 500_000]]) }
+		{ keyChanges: 0, cheerers: new Map([[ana.id, { by: { singerId: ana.id }, at: T0 - 500_000 }]]) }
 	);
 	await ok(await end(event(theo.cookies, 'POST', ending)));
 	const status = async (token: string) => (await ended(event(jar(token), 'GET', '/api/room/ended'))).status;
