@@ -6,19 +6,19 @@ import {
 	nightDiscards,
 	nightOptOuts,
 	nights,
+	participants,
 	performanceCheers,
 	performances,
 	personDevices,
 	rooms,
-	searchLog,
-	singers
+	searchLog
 } from '../db/schema';
 
 /** `move` re-keys the column; `move-or-drop` does where the survivor has no row of its own under the same key, and
  *  drops the rest (the column is part of a primary or unique key). */
 export const PERSON_REFS: readonly { column: Column; merge: 'move' | 'move-or-drop' }[] = [
 	{ column: personDevices.personId, merge: 'move' },
-	{ column: singers.personId, merge: 'move' },
+	{ column: participants.personId, merge: 'move' },
 	{ column: performances.personId, merge: 'move' },
 	{ column: performances.partnerPersonId, merge: 'move' },
 	{ column: performanceCheers.personKey, merge: 'move-or-drop' },

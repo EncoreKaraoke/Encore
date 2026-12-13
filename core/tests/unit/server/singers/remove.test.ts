@@ -1,7 +1,7 @@
 // ENC-API-067 (D-24): removing someone, at once, and its 10 s restore. Who may (the `people` room control, D-02), what a
 // removal does (their turns, the stage, the host, their phone told first) and what a restore puts back.
 import { test, expect } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { assertNameFree, doJoin } from '$lib/server/singers/join';
 import { listPeople, removePerson, restorePerson } from '$lib/server/singers/remove';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
@@ -28,7 +28,7 @@ function started(rooms: RoomRepository): string {
 }
 
 function harness() {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { people: ['p-theo'] });
 	const rooms = new RoomRepository(db);
 	let now = T0;
 	/** Every side effect, in the order it happened: the removed phone must hear first. */

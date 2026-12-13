@@ -204,7 +204,7 @@ discard a move.
 
 The WS upgrade identifies a singer from the session cookie. `PresenceTracker` is ref-counted and
 broadcasts only on 0→1 / 1→0. `queue:sync` carries the current online snapshot. Never infer presence
-from the `singers` table — it is persistent and append-only.
+from the `participants` table — it is persistent and append-only.
 
 ### Which screen the TV shows
 

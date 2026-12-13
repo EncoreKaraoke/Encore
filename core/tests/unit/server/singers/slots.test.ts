@@ -87,7 +87,7 @@ test('the join preview offers all ten slots with who holds each, names beside th
 test('no colour column remains, and every stored person and singer has a slot from 1 to 10', () => {
 	const { app } = installApp();
 	const sqlite = (app.db as unknown as { $client: Database }).$client;
-	for (const table of ['singers', 'people']) {
+	for (const table of ['participants', 'people']) {
 		const cols = sqlite.query(`PRAGMA table_info(${table})`).all() as { name: string; notnull: number }[];
 		expect(cols.map((c) => c.name)).not.toContain('color');
 		expect(cols.find((c) => c.name === 'slot')?.notnull).toBe(1);

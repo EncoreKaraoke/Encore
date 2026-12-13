@@ -566,7 +566,7 @@ socket), `away` (no socket, still counted, shown greyed), `gone` (grace expired,
   Start the party (`rooms.started_at`), plus any singer a turn names (its duet partner too) and any presence has a
   record of (the night's close forgets every record with no open socket). Before Start it is only those two. A guest from a past party is in none of them, so no phone receives
   their name; their row stays for history, recaps and Your nights, which read `nights`/`performances` and the
-  singers table directly. The room's order reads this same roster's sing-history, so the server and the phones
+  `participants` table directly. The room's order reads this same roster's sing-history, so the server and the phones
   order alike, even for a singer adding their first turn of the night after singing earlier.
 - **Never seen means not a member.** That is what keeps a restarted server's roster empty until phones
   reconnect rather than inventing members it cannot vouch for.
@@ -746,7 +746,7 @@ broadcasts never wait on a DB read. The reconciliation model is in `docs/ARCHITE
 - **The op ledger must only record on a path that actually applies the op.** Use the non-recording peek on
   a validation-failure path: recording an invalid, never-applied op means its resend is falsely re-acked
   instead of rejected.
-- **Presence comes from the socket, never from the `singers` table**, which persists across nights; the daily sweep deletes a guest row idle for 90 days, not online, that no column in `SINGER_REFS` (`singers/singer-refs.ts`; a schema test fails on one left off) or singer playlist still names.
+- **Presence comes from the socket, never from the `participants` table**, which persists across nights; the daily sweep deletes a guest row idle for 90 days, not online, that no column in `SINGER_REFS` (`singers/singer-refs.ts`; a schema test fails on one left off) or singer playlist still names.
   Presence and settings broadcasts are FULL SNAPSHOTS, because an idempotent snapshot cannot drift the way
   an add/remove stream can after a dropped frame.
 - **Every ephemeral `PlaybackState` field is reset through the single `EPHEMERAL_RESET` object** in
@@ -1106,7 +1106,7 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
 - **There is no room cookie.** A room is a tenancy boundary, so a room id resolves through the singer's row
   in `src/lib/server/realtime/room-scope.ts` and never as a client claim. Never reintroduce one, and never
   write prose claiming the room-scoping chain reads one.
-- **`singers.session_token` holds the SHA-256 of the cookie, never the cookie**, under a unique index, and
+- **`participants.session_token` holds the SHA-256 of the cookie, never the cookie**, under a unique index, and
   every lookup hashes the presented cookie first (`hashToken`). A copied DB file or backup is therefore not a
   set of logins: the stored value presented as a cookie resolves to no one. A row written before hashing is
   hashed in place at boot (`hashLegacyTokens`, idempotent: a hash is 64 hex characters, a token 32), so the
@@ -1653,7 +1653,7 @@ never by the code (D-19, `src/lib/server/rooms/code.ts`).
 
 ### Singer colour slots
 
-A singer's colour is one of 10 slots, `singers.slot` and `people.slot`, each an integer from 1 to 10 (D-27, OD-04).
+A singer's colour is one of 10 slots, `participants.slot` and `people.slot`, each an integer from 1 to 10 (D-27, OD-04).
 
 - **Choosing a slot.** Any slot may be chosen, even one someone already holds (R9), because a name always shows beside
   the colour. `POST /api/join {slot}` and `PATCH /api/me {slot}` keep the slot asked for. `PATCH` refuses a slot
@@ -1668,12 +1668,12 @@ A singer's colour is one of 10 slots, `singers.slot` and `people.slot`, each an 
 
 ### Kept people
 
-Proposal 30, PR 2 (#1109). A guest is a `singers` row for one night and stays the default. After their first
+Proposal 30, PR 2 (#1109). A guest is a `participants` row for one night and stays the default. After their first
 song, a guest can tap Keep me on the You tab; next time the QR opens on "Welcome back" and one tap joins them
 as the same person. There is no email, no password and no signup screen.
 
 - **Tables.** `people` (name, [colour slot](#singer-colour-slots)) and `person_devices` (one row per phone, keyed by the SHA-256 of its
-  cookie, with `last_seen_at`). `singers.person_id` links a night to its person and is NULL for a guest.
+  cookie, with `last_seen_at`). `participants.person_id` links a night to its person and is NULL for a guest.
   `src/lib/server/people/` owns both.
 - **Keep me** (`POST /api/me/keep`, D-34) needs only the phone's singer cookie, at any time: no first song, and
   no live room, so it still works on `/ended` after the room closed. On a phone already kept for this person it
@@ -1728,7 +1728,7 @@ forbidden` otherwise, `401 not_joined` with no session). It deletes every other 
   token, and answers `{ signedOut }`, the number of phones it signed out.
 - **Delete me** (`DELETE /api/me/keep`, D-34) needs the person's own device cookie (`403 forbidden` otherwise),
   and the client confirms first. It deletes the person, every device, its login, and every past night's
-  `singers` row. Tonight's row stays, unlinked, so the guest is still in the room; a night still holding a queue
+  `participants` row. Tonight's row stays, unlinked, so the guest is still in the room; a night still holding a queue
   entry is unlinked instead of deleted, so the queue keeps its singer. `forgetPerson` also deletes every
   [night](#your-night) and [playlist](#playlists) of the person, except tonight's playlists (made since tonight's
   join), which go back to tonight's singer so the night keeps working. Their searches, lyrics reports and pending
@@ -2923,6 +2923,10 @@ a guest phone on the Wi-Fi must not be able to open one. There is always a token
   states.
 - **A multi-statement write runs in ONE synchronous transaction.** The repository's delete-then-insert paths
   (removing a media, replacing its tags) would otherwise leave orphaned rows behind a crash.
+- **Foreign keys are enforced** (`PRAGMA foreign_keys = ON`), so a row is written after the row it points at, in
+  tests too (`seedRows` in `db/test-db.ts`). `participants` (#5429, one phone's place in one room, the wire
+  `Singer`) points at `rooms` (`ON DELETE CASCADE`) and `people` (`ON DELETE SET NULL`: deleting a person leaves
+  their nights a guest's). The other tables gain theirs slice by slice.
 - **`jobs` carries a PARTIAL unique index** on `(media_id, job_type)` excluding terminal statuses. That is
   the dedup guarantee, enforced by the DB even when a dispatch race slips past the application check, and
   excluding terminals is what lets a song be re-processed after a failure or a cancel.

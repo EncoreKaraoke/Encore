@@ -1,6 +1,6 @@
 // Every host-only route refuses a guest, the TV and a cookieless caller, and the key is the one way in (#1080).
 import { test, expect, afterEach } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
@@ -42,7 +42,7 @@ const KEY = 'correct-horse-battery-staple';
 const ORIGIN = 'http://192.168.1.20:3000';
 
 function installApp() {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { rooms: ['room-1'] });
 	const app = {
 		db,
 		singers: new SingerRepository(db),

@@ -1,6 +1,6 @@
 // ENC-API-047 (D-10): Discover's history shelves and their See-all pages, through the real handlers.
 import { test, expect, afterEach } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { DEVICE_COOKIE, PeopleRepository } from '$lib/server/people/repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
@@ -45,6 +45,7 @@ function installApp(ids: string[], notReady: string[] = []) {
 	const db = migratedDb();
 	const rooms = new RoomRepository(db);
 	const room = rooms.ensureActive(T0);
+	seedRows(db, { rooms: ['an-earlier-room'] });
 	const app = {
 		db,
 		rooms,

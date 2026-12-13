@@ -4,7 +4,8 @@ import { openDb } from '$lib/server/db/index';
 import { runMigrations, hydrate } from '$lib/server/db/migrate';
 import {
 	rooms,
-	singers,
+	participants,
+	people,
 	media,
 	queueEntries,
 	playbackState,
@@ -22,7 +23,7 @@ test('migrations create all tables and every entity round-trips', () => {
 	const now = 1_700_000_000_000;
 
 	db.insert(rooms).values({ id: 'room1', code: 'PARTY', createdAt: now }).run();
-	db.insert(singers)
+	db.insert(participants)
 		.values({ id: 's1', displayName: 'Maya', slot: 1, sessionToken: 'tok', joinedAt: now, roomId: 'room1' })
 		.run();
 	db.insert(media)
@@ -60,13 +61,36 @@ test('migrations create all tables and every entity round-trips', () => {
 		.run();
 
 	expect(db.select().from(rooms).all()).toHaveLength(1);
-	expect(db.select().from(singers).all()[0]!.displayName).toBe('Maya');
+	expect(db.select().from(participants).all()[0]!.displayName).toBe('Maya');
 	expect(db.select().from(jobs).all()[0]!.jobType).toBe('stems');
 
 	const { entries, playback } = hydrate(db, 'room1');
 	expect(entries).toHaveLength(1);
 	expect(entries[0]!.id).toBe('q1');
 	expect(playback?.currentEntryId).toBe('q1');
+});
+
+// #5429: the database holds a participant's links, not the code.
+test('a participant needs its room; deleting the person leaves a guest, deleting the room takes the row', () => {
+	const { db } = openDb(':memory:');
+	runMigrations(db);
+	const row = { displayName: 'Maya', slot: 1, joinedAt: 1, roomId: 'room1' };
+	expect(() =>
+		db
+			.insert(participants)
+			.values({ ...row, id: 's0', sessionToken: 't0' })
+			.run()
+	).toThrow(/FOREIGN KEY/);
+
+	db.insert(rooms).values({ id: 'room1', code: 'PARTY', createdAt: 1 }).run();
+	db.insert(people).values({ id: 'p1', displayName: 'Maya', slot: 1, createdAt: 1 }).run();
+	db.insert(participants)
+		.values({ ...row, id: 's1', sessionToken: 't1', personId: 'p1' })
+		.run();
+	db.delete(people).run();
+	expect(db.select().from(participants).all()[0]!.personId).toBeNull();
+	db.delete(rooms).run();
+	expect(db.select().from(participants).all()).toEqual([]);
 });
 
 test('media defaults: stemStatus none', () => {

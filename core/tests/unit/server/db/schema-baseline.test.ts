@@ -64,8 +64,8 @@ const SPEC: { d: string; columns?: Record<string, string>; deleted?: string[] }[
 	},
 	{
 		d: 'D-27',
-		columns: { 'singers.slot': 'integer, not null, -', 'people.slot': 'integer, not null, -' },
-		deleted: ['singers.color', 'people.color']
+		columns: { 'participants.slot': 'integer, not null, -', 'people.slot': 'integer, not null, -' },
+		deleted: ['participants.color', 'people.color']
 	},
 	{
 		d: 'D-19',

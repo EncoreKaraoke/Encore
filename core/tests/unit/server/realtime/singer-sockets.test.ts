@@ -5,7 +5,7 @@ import { SingerSockets, type BoundSocket } from '$lib/server/realtime/singer-soc
 import { validateCommand, type HubDeps } from '$lib/server/realtime/hub';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { SingerRepository } from '$lib/server/singers/repository';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { EMPTY_SONG_PROFILE, LEFT_CLOSE_CODE, ulid, type ClientCommand, type Media } from '$lib/contract';
 
 type Fake = BoundSocket & { closed: number | null };
@@ -69,7 +69,7 @@ function upgradedAs(singers: SingerRepository, token: string): Fake {
 }
 
 test('a Leave that lands between the upgrade and the open: the socket opens as nobody, and is not tracked', () => {
-	const singers = new SingerRepository(migratedDb());
+	const singers = new SingerRepository(seedRows(migratedDb(), { rooms: ['room'] }));
 	const maya = singers.create('Maya', 1, 1, 'room');
 	const reg = new SingerSockets<Fake>();
 	const ws = upgradedAs(singers, maya.sessionToken);
@@ -81,7 +81,7 @@ test('a Leave that lands between the upgrade and the open: the socket opens as n
 });
 
 test('a socket that opens with a live token stays bound, and a later Leave reaches it', () => {
-	const singers = new SingerRepository(migratedDb());
+	const singers = new SingerRepository(seedRows(migratedDb(), { rooms: ['room'] }));
 	const maya = singers.create('maya', 1, 1, 'room');
 	const reg = new SingerSockets<Fake>();
 	const ws = upgradedAs(singers, maya.sessionToken);

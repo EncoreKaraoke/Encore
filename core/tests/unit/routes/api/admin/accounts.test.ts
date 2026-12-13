@@ -18,12 +18,12 @@ import { AuthoritativeState } from '$lib/server/state/store';
 import { PresenceTracker } from '$lib/server/realtime/presence';
 import {
 	nightOptOuts,
+	participants,
 	people,
 	performances,
 	personDevices,
 	personLogins,
-	playlists,
-	singers
+	playlists
 } from '$lib/server/db/schema';
 import { DELETE as deleteAccount } from '$routes/api/admin/accounts/[personId]/+server';
 import { POST as undoDelete } from '$routes/api/admin/accounts/[personId]/undo/+server';
@@ -227,7 +227,7 @@ test('a merge moves phones, nights, history, playlists and the login onto the pe
 	expect(app.people.exists(dup.id)).toBe(false);
 	expect(mergeStatuses(app)).toEqual(['applied']);
 	const devices = app.db.select().from(personDevices).all();
-	const nights = app.db.select().from(singers).all();
+	const nights = app.db.select().from(participants).all();
 	const history = app.db.select().from(performances).all();
 	const lists = app.db.select().from(playlists).all();
 	const logins = app.db.select().from(personLogins).all();

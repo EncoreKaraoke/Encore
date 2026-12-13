@@ -1,17 +1,18 @@
 // Session tokens are stored hashed, old rows migrate in place, and Leave revokes on the server (#1119).
 import { test, expect } from 'bun:test';
 import { eq } from 'drizzle-orm';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb as emptyDb, seedRows } from '$lib/server/db/test-db';
 import { SingerRepository, hashToken } from '$lib/server/singers/repository';
-import { singers } from '$lib/server/db/schema';
+import { participants } from '$lib/server/db/schema';
 
 const NOW = 1_700_000_000_000;
+const migratedDb = () => seedRows(emptyDb(), { rooms: ['room-1'] });
 
 test('the row holds the hash, never the cookie, and only the cookie resolves', () => {
 	const db = migratedDb();
 	const repo = new SingerRepository(db);
 	const ana = repo.create('Ana', 1, NOW, 'room-1');
-	const row = db.select().from(singers).where(eq(singers.id, ana.id)).all()[0]!;
+	const row = db.select().from(participants).where(eq(participants.id, ana.id)).all()[0]!;
 	expect(row.sessionToken).toBe(hashToken(ana.sessionToken));
 	expect(row.sessionToken).not.toContain(ana.sessionToken);
 	expect(repo.bySessionToken(ana.sessionToken)?.id).toBe(ana.id);
@@ -23,7 +24,7 @@ test('a token stored before hashing is migrated, so the phone holding it stays j
 	const db = migratedDb();
 	const repo = new SingerRepository(db);
 	const legacy = 'Zt75rT7xrn40lNqy83AxZVA_PHtPCDge';
-	db.insert(singers)
+	db.insert(participants)
 		.values({ id: 'old', displayName: 'Theo', slot: 2, sessionToken: legacy, joinedAt: NOW, roomId: 'room-1' })
 		.run();
 	const fresh = repo.create('Ana', 1, NOW, 'room-1');
