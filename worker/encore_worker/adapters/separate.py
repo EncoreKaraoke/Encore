@@ -566,7 +566,7 @@ def build_separator(
     `model` MAY BE None, meaning "this job named none": the resolvers RAISE on an explicit unknown name and
     fall back only on None (docs/arch/05-worker.md §2.4).
     """
-    from encore_worker.host.hardware import beside_python, binary_available, module_available
+    from encore_worker.host.hardware import beside_python, binary_available, device_kind, module_available
 
     # An explicit engine wins over the box's default backend (docs/arch/05-worker.md §2.4).
     if engine == "audiosep":
@@ -587,7 +587,9 @@ def build_separator(
         if not binary_available(roformer_bin):
             return None
         # An explicit unknown token RAISES in the resolver; only "named none" takes the default (#3830).
-        return Roformer(model=model, device=device, bin=roformer_bin, threads=threads)
+        # shortcut: CPU on MPS, where bs-roformer-infer measured pathological (#5660); re-measure to lift it.
+        on = "cpu" if device_kind(device) == "mps" else device
+        return Roformer(model=model, device=on, bin=roformer_bin, threads=threads)
     if engine == "melband":
         # The import `capabilities` gates `stems:melband-mlx` on; `mlx_blocked` has tried it at boot.
         if not module_available("mlx_audio"):

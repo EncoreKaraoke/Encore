@@ -58,7 +58,8 @@ Both torch-based separators accept `--device mps`, and only one of them benefits
   **bit-identical quality** (14.93 dB both). Free speed.
 - **`bs-roformer-infer` on MPS is pathological.** Killed after 20+ minutes on a *20-second* input, against
   78 s on CPU for the same clip. Not recorded as a slow result because it never produced one; something in
-  that path falls back to an unaccelerated or thrashing implementation. Use CPU.
+  that path falls back to an unaccelerated or thrashing implementation. Use CPU. The worker does: on an MPS
+  box `build_separator` gives roformer `--device cpu` (#5660).
 - **MLX is not "torch on Metal"** — it is a separate framework with its own Metal kernels, which is why
   `melband-kim-vocal-2` has no CPU row to compare against. `--device` is ignored for it.
 

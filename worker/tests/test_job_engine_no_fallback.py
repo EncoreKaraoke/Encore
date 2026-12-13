@@ -33,6 +33,19 @@ def test_an_unknown_roformer_token_raises_instead_of_running_the_default(
         )
 
 
+@pytest.mark.parametrize(
+    ("box", "runs_on"), [("mps", "cpu"), ("mps:0", "cpu"), ("cuda", "cuda"), ("xpu", "xpu"), ("cpu", "cpu")]
+)
+def test_roformer_runs_on_cpu_on_a_mac_and_on_the_box_device_elsewhere(
+    monkeypatch: pytest.MonkeyPatch, box: str, runs_on: str
+) -> None:
+    """#5660: bs-roformer-infer on MPS measured pathological, so a Mac's roformer job gets `--device cpu`."""
+    monkeypatch.setattr(hardware, "binary_available", lambda _bin: True)
+    built = sep.build_separator("torch", engine="roformer", device=box, mlx_bin="", ffmpeg_bin="ffmpeg")
+    assert isinstance(built, sep.Roformer) and built.device == runs_on
+    assert sep.roformer_argv("in", "out", "slug", device=built.device)[-2:] == ["--device", runs_on]
+
+
 def test_a_job_naming_an_engine_this_box_cannot_build_fails_permanently(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
