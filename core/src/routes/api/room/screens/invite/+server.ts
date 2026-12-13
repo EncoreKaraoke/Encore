@@ -10,8 +10,8 @@ import type { ScreenInvite } from '$lib/contract/screens';
 
 const INVITE_MS = 10 * 60_000;
 
-export const POST: RequestHandler = async ({ request, url, cookies }) => {
-	const c = screensControl(cookies);
+export const POST: RequestHandler = async ({ request, url, locals }) => {
+	const c = screensControl(locals.caller);
 	if (c instanceof Response) return c;
 	const app = getApp();
 	const code = app.rooms.byId(app.activeRoomId)?.code ?? '';

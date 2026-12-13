@@ -6,8 +6,8 @@ import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
 import { screenNamed, screenNotice, screensControl } from '$lib/server/rooms/screens-http';
 
-export const POST: RequestHandler = async ({ request, cookies, params }) => {
-	const c = screensControl(cookies);
+export const POST: RequestHandler = async ({ request, locals, params }) => {
+	const c = screensControl(locals.caller);
 	if (c instanceof Response) return c;
 	const body = await readJsonBody(request);
 	if (!body) return apiFail(400, 'bad_request');

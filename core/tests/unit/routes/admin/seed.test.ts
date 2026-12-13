@@ -13,6 +13,7 @@ process.env.MEDIA_DIR = join(root, 'media');
 const { getApp } = await import('$lib/server/app');
 const { ADMIN_COOKIE } = await import('$lib/server/host-key');
 const { load } = await import('$routes/admin/+layout.server');
+const { routeEvent } = await import('../../server/http/route-event');
 const APP_KEY = Symbol.for('encore.app');
 const ORIGIN = 'http://192.168.1.20:3000';
 
@@ -38,12 +39,12 @@ function event(path: string, token: string | undefined, isDataRequest = false) {
 	const url = new URL(path, ORIGIN);
 	const values: Record<string, string> = token ? { [ADMIN_COOKIE]: token } : {};
 	const cookie = token ? `${ADMIN_COOKIE}=${token}` : '';
-	return {
+	return routeEvent({
 		url,
 		isDataRequest,
 		cookies: { get: (n: string) => values[n] },
 		request: new Request(url, { headers: cookie ? { cookie } : {} })
-	} as never;
+	}) as never;
 }
 type Data = { admin: { signedIn: boolean; seed: { workers: unknown[]; session: unknown } | null } };
 const run = async (e: never) => (await load(e)) as unknown as Data;

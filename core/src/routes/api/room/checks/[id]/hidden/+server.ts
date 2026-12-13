@@ -5,17 +5,17 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
-import { callerOf, hideForRoom, isAdmin, showForRoom } from '$lib/server/checks/http';
+import { hideForRoom, joinedRef, showForRoom } from '$lib/server/checks/http';
 import { isBoxCheck, isCheckId, isHardCheck } from '$lib/contract';
 
-export const PUT: RequestHandler = async ({ cookies, params, request }) => {
+export const PUT: RequestHandler = async ({ locals, params, request }) => {
 	const app = getApp();
-	const by = callerOf(app, cookies);
+	const by = joinedRef(locals.caller);
 	if (!by) return apiFail(401, 'not_joined');
 	const id = params.id;
 	if (!isCheckId(id)) return apiFail(404, 'not_found');
 	if (isHardCheck(id)) return apiFail(403, 'forbidden');
-	if (isBoxCheck(id) && app.rooms.host(app.activeRoomId)?.by.singerId !== by.singerId && !isAdmin(cookies))
+	if (isBoxCheck(id) && app.rooms.host(app.activeRoomId)?.by.singerId !== by.singerId && !locals.caller.isAdmin)
 		return apiFail(403, 'forbidden');
 	const body = await readJsonBody(request);
 	if (!body) return apiFail(400, 'bad_request');

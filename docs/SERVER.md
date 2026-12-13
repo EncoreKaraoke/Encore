@@ -1077,8 +1077,10 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
   and nights' wrappers take `historyOwnerOf(caller)` (the singer, and the person only when this phone's device names
   them), and songs and Tonight take `roomCallerOf(caller)`, that owner only while they are tonight's singer. The
   room's phase, night, screens, settings, start and history routes, `me` and `me/export`, search, library, process,
-  audit and the lyrics routes read `caller` too. Other routes still look the caller up themselves until #5427's later
-  slices move them.
+  audit and the lyrics routes read `caller` too, and so do the setup checks' routes (`joinedRef(caller)`, the
+  singer as a PersonRef), End the night, the People routes (`peopleActor`), the screens' (`screensControl`), the
+  phone pages' AR-31 guard, Discover's load and the admin pages' gate (`requireHost`). Other routes still look the
+  caller up themselves until #5427's later slices move them.
 
 - **One singer cookie: `encore_singer`.** It is written by exactly one writer, `setSessionCookie`
   (`src/lib/server/singers/session-cookie.ts`), which a join and Keep me call, and cleared by `cookies.delete`
@@ -1419,7 +1421,7 @@ room (API-07).
   `screens`, `settings`, `crates`, `phases`, `night`. `canRoom(actor, room, control, now)` is the one rule, shared
   by the server and the snapshot: no host, yes; the host, yes; otherwise `locked` when `all` or the control is in
   `locks`. The server asks it through `roomGate(app, singerId, control)` (`src/lib/server/rooms/room-gate.ts`), which
-  first needs a singer joined to the active room (`joinedSingerId`); its HTTP refusals are `401 not_joined` and
+  first needs a singer joined to the active room (`locals.caller.singer`); its HTTP refusals are `401 not_joined` and
   `403 locked` with `detail.host`, the host's singer id. On `/ws` a locked line op or `play.*` op is answered
   `reject` with code `locked`.
 - **Where each control is asked.** `playback`: play, pause, restart and seek on someone else's song. `skip`: a skip
@@ -1588,8 +1590,8 @@ changes nothing in the room (API-07).
 - **An admin login.** A login can carry `person_logins.admin`, so the owner
   unlocks Server by being logged in rather than pasting the key. `hostByTokens` (`src/lib/server/host-check.ts`)
   is the one check: a live `encore_admin` session, or a device cookie (`__Host-encore_device`, else
-  `encore_device`) that resolves to a kept device whose person's login has the flag. `isHost` runs it for every
-  HTTP admin gate. The socket never runs it, and reads neither cookie (API-07).
+  `encore_device`) that resolves to a kept device whose person's login has the flag. `locals.caller.isAdmin` runs it
+  for every HTTP admin gate. The socket never runs it, and reads neither cookie (API-07).
   `PUT /api/admin/session/login { use }` (D-30) sets it on the caller's own login only: turning it on needs the
   key's own session (`holdsHostKey`, else 403 with `detail.need: 'key'`), turning it off needs an admin; 409 with
   no login on this phone.
@@ -1910,7 +1912,7 @@ room on Settings → People, so their name is free and their turns stop waiting.
 
 - **Who.** The `people` room control ([The room host](#the-room-host)): anyone joined may remove any member, here or
   away (`roomMembership`), unless the room's host locked it; then only the host may. An admin session alone may
-  not (API-07). Nobody removes themselves; that is Leave. Who asks is read from the cookies alone (`peopleActor`).
+  not (API-07). Nobody removes themselves; that is Leave. Who asks is the request's caller alone (`peopleActor`).
   Membership is read on the server when the request lands, never taken from the phone. Removing the host ends the
   hosting.
 - **`GET /api/people`** answers `{ here, away }`, each row `{ id, displayName, slot, songs, canRemove }`, for the

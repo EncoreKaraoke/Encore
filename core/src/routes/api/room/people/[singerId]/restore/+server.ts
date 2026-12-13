@@ -4,14 +4,13 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
-import { joinedSingerId } from '$lib/server/host-gate';
 import { roomGate, roomGateRefusal } from '$lib/server/rooms/room-gate';
 import { peopleActor } from '$lib/server/singers/people-actor';
 import { restorePerson } from '$lib/server/singers/remove';
 
-export const POST: RequestHandler = async ({ cookies, params, request }) => {
+export const POST: RequestHandler = async ({ locals, params, request }) => {
 	const app = getApp();
-	const asker = peopleActor(app, cookies);
+	const asker = peopleActor(app, locals.caller);
 	// An admin session alone is not joined (API-07): 401 up front, whatever the id (#5036).
 	if (!asker?.actor.singerId) return apiFail(401, 'not_joined');
 	const body = await readJsonBody(request);
@@ -23,6 +22,6 @@ export const POST: RequestHandler = async ({ cookies, params, request }) => {
 	if (result === 'expired') return apiFail(410, 'undo_expired');
 	if (result === 'not_found') return apiFail(404, 'not_found');
 	if (result === 'duplicate') return apiFail(409, 'duplicate');
-	const gate = roomGate(app, joinedSingerId(cookies), 'people');
+	const gate = roomGate(app, asker.actor.singerId, 'people');
 	return gate.ok ? apiFail(403, 'locked') : roomGateRefusal(gate);
 };

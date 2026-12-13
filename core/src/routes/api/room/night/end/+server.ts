@@ -4,32 +4,32 @@
 // docs/SERVER.md#party-lifecycle.
 import type { RequestHandler } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
-import { apiError, joinedSingerId } from '$lib/server/host-gate';
+import { apiError } from '$lib/server/host-gate';
 import { apiOk } from '$lib/server/http/api';
 import { readOptionalJson } from '$lib/server/http/json-body';
-import { callerOf } from '$lib/server/checks/http';
+import { joinedRef } from '$lib/server/checks/http';
 import { endNight, settleNightEnd, undoEnd, undoerOf } from '$lib/server/nights/night-end';
 import { roomGate, roomGateRefusal } from '$lib/server/rooms/room-gate';
 
-export const POST: RequestHandler = async ({ cookies, request }) => {
+export const POST: RequestHandler = async ({ locals, request }) => {
 	const app = getApp();
 	// The session before any work (#5036): no cookie is 401 whatever the body.
-	const singerId = joinedSingerId(cookies);
-	if (!singerId) return apiError(401, 'not_joined');
+	const by = joinedRef(locals.caller);
+	if (!by) return apiError(401, 'not_joined');
 	const body = await readOptionalJson(request);
 	const when = body?.when ?? 'now';
 	if (!body || Object.keys(body).some((k) => k !== 'when') || (when !== 'now' && when !== 'after-next'))
 		return apiError(400, 'bad_request');
-	const gate = roomGate(app, singerId, 'night');
+	const gate = roomGate(app, by.singerId, 'night');
 	if (!gate.ok) return roomGateRefusal(gate);
-	const { ok: _ok, ...ended } = endNight(app, callerOf(app, cookies)!, when);
+	const { ok: _ok, ...ended } = endNight(app, by, when);
 	if ('code' in ended) return apiError(ended.code === 'stale' ? 409 : 410, ended.code);
 	return apiOk(ended);
 };
 
-export const DELETE: RequestHandler = async ({ cookies, request }) => {
+export const DELETE: RequestHandler = async ({ locals, request }) => {
 	const app = getApp();
-	const singerId = joinedSingerId(cookies);
+	const singerId = locals.caller.singer?.id;
 	if (!singerId) return apiError(401, 'not_joined');
 	const body = await readOptionalJson(request);
 	if (!body || Object.keys(body).length) return apiError(400, 'bad_request');

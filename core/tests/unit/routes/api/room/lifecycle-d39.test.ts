@@ -91,6 +91,10 @@ function installApp(db = migratedDb(), started = true) {
 }
 type App = ReturnType<typeof installApp>['app'];
 
+/** The guard's facts for these cookies, with the caller the hook would put on `locals`. */
+const facts = (cookies: ReturnType<typeof jar>, path: string, locals = {}) =>
+	routeFacts(routeEvent({ cookies, locals: locals as App.Locals }), path);
+
 function jar(token?: string) {
 	const values = new Map<string, string>(token ? [[SESSION_COOKIE, token]] : []);
 	return {
@@ -487,13 +491,13 @@ test('AR-31: a turn held for a new pick after its song failed (picking) keeps /t
 		app.state.entries.map((e) => (e.singerId === maya!.id ? { ...e, status: 'picking' as const } : e)),
 		null
 	);
-	expect(routeFacts(maya!.cookies, '/turn').hasTurn).toBe(true);
-	expect(routeFacts(theo!.cookies, '/turn').hasTurn).toBe(true);
+	expect(facts(maya!.cookies, '/turn').hasTurn).toBe(true);
+	expect(facts(theo!.cookies, '/turn').hasTurn).toBe(true);
 	app.state.hydrate(
 		app.state.entries.map((e) => ({ ...e, status: 'done' as const })),
 		null
 	);
-	expect(routeFacts(maya!.cookies, '/turn').hasTurn).toBe(false);
+	expect(facts(maya!.cookies, '/turn').hasTurn).toBe(false);
 });
 
 test('AR-31 (S-07): /ended renders after the close for a night you were in; the room routes go on as a new party', async () => {
@@ -502,14 +506,14 @@ test('AR-31 (S-07): /ended renders after the close for a night you were in; the 
 	const theo = joined(app, 'Theo', 2);
 	sang(app, room.id, theo.id, 'earlier', T0 - 600_000);
 	await ok(await end(event(maya.cookies, 'POST', ending)));
-	expect(routeFacts(theo.cookies, '/search').ended, 'inside the window').toBe(true);
+	expect(facts(theo.cookies, '/search').ended, 'inside the window').toBe(true);
 	clock.now = T0 + END_UNDO_MS + 1;
-	expect(routeFacts(theo.cookies, '/ended').ended, 'closed, and Theo was in it').toBe(true);
-	expect(routeFacts(theo.cookies, '/search').ended, 'the room goes on').toBe(false);
+	expect(facts(theo.cookies, '/ended').ended, 'closed, and Theo was in it').toBe(true);
+	expect(facts(theo.cookies, '/search').ended, 'the room goes on').toBe(false);
 	const late = app.singers.create('Jo', 4, clock.now, room.id);
-	expect(routeFacts(jar(late.sessionToken), '/ended').ended, 'joined after it closed').toBe(false);
+	expect(facts(jar(late.sessionToken), '/ended').ended, 'joined after it closed').toBe(false);
 	const fixture = { fixtureEnded: { ended: null, meName: null } };
-	expect(routeFacts(jar(), '/ended', fixture).ended, "a fixture's ended room").toBe(true);
+	expect(facts(jar(), '/ended', fixture).ended, "a fixture's ended room").toBe(true);
 });
 
 test('#4740: after the close, last night’s seat is not joined, so the guard opens Join again instead of the room', async () => {
@@ -518,14 +522,14 @@ test('#4740: after the close, last night’s seat is not joined, so the guard op
 	const theo = joined(app, 'Theo', 2);
 	clock.now = T0 + 60_000;
 	await ok(await end(event(maya.cookies, 'POST', ending)));
-	const go = (path: string) => guardRoute(path, routeFacts(theo.cookies, path));
+	const go = (path: string) => guardRoute(path, facts(theo.cookies, path));
 	expect(go('/join'), 'inside the Undo window Theo is still in').toBe('/');
 	clock.now += END_UNDO_MS + 1;
 	expect(go('/join'), 'Join again renders').toBeNull();
 	expect(go('/search'), 'the room sends him to Join').toBe('/join');
 	expect(go('/ended'), 'his night still shows').toBeNull();
 	const jo = app.singers.create('Jo', 4, clock.now, room.id);
-	expect(guardRoute('/search', routeFacts(jar(jo.sessionToken), '/search')), 'a singer of tonight').toBeNull();
+	expect(guardRoute('/search', facts(jar(jo.sessionToken), '/search')), 'a singer of tonight').toBeNull();
 });
 
 test('#5033: after the close, last night’s seat is no one to songs/*, the shelves, history, tonight and GET /api/me', async () => {

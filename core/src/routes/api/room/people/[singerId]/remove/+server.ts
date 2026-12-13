@@ -8,9 +8,9 @@ import { roomGate, roomGateRefusal } from '$lib/server/rooms/room-gate';
 import { peopleActor } from '$lib/server/singers/people-actor';
 import { removePerson } from '$lib/server/singers/remove';
 
-export const POST: RequestHandler = async ({ cookies, params }) => {
+export const POST: RequestHandler = async ({ locals, params }) => {
 	const app = getApp();
-	const asker = peopleActor(app, cookies);
+	const asker = peopleActor(app, locals.caller);
 	// An admin session alone is not joined (API-07): 401 up front, whatever the id (#5036).
 	if (!asker?.actor.singerId) return apiFail(401, 'not_joined');
 	const result = removePerson(app, asker.roomId, asker.actor, params.singerId ?? '');

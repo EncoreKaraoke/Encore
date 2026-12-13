@@ -93,6 +93,6 @@ export function requireAdmin(event: { cookies: Pick<Cookies, 'get'>; locals: App
 }
 
 /** For a host-only PAGE load: anyone else goes to A-04's sign-in, and comes back after. */
-export function requireHost({ cookies, url }: { cookies: Pick<Cookies, 'get'>; url: URL }): void {
-	if (!isHost(cookies)) redirect(303, signInHref(url.pathname, url.search));
+export function requireHost({ locals, url }: { locals: App.Locals; url: URL }): void {
+	if (!locals.caller.isAdmin) redirect(303, signInHref(url.pathname, url.search));
 }

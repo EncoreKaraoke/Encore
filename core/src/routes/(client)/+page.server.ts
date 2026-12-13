@@ -6,11 +6,10 @@ import type { PageServerLoad } from './$types';
 import type { ApiError, ApiOk, CrateSummary, PlaylistSummary, Shelf } from '$lib/contract';
 import { DISCOVER_LISTS, type DiscoverFirst, type DiscoverLists } from '$lib/client/discover/discover';
 import { getApp } from '$lib/server/app';
-import { joinedSingerId } from '$lib/server/host-gate';
 import { fixtureHolds, heldUnlessFixture } from '$lib/server/fixture-fault';
 import { whileStarting } from '$lib/client/moment/starting';
 
-export const load: PageServerLoad = async ({ fetch, locals, cookies, parent, depends }) => {
+export const load: PageServerLoad = async ({ fetch, locals, parent, depends }) => {
 	depends(DISCOVER_LISTS);
 	// The layout's gate first (DL-BLD-58's 404 unless previewed, then AR-31): a page load runs beside its layout's, so
 	// without this a guarded page streamed a 200 and its API fetches ran anyway (#2475 review). S-09 while starting.
@@ -45,7 +44,7 @@ export const load: PageServerLoad = async ({ fetch, locals, cookies, parent, dep
 			));
 	const app = getApp();
 	// The first name as the room's snapshot gives it (room-snapshot.ts), so the socket's changes nothing.
-	const shown = app.singers.byId(joinedSingerId(cookies) ?? '')?.displayName;
+	const shown = locals.caller.singer?.displayName;
 	const first: DiscoverFirst = {
 		phase: app.phases.view().phase,
 		surprise,

@@ -5,8 +5,8 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { screenNamed, screensControl } from '$lib/server/rooms/screens-http';
 
-export const POST: RequestHandler = async ({ cookies, params }) => {
-	const c = screensControl(cookies);
+export const POST: RequestHandler = async ({ locals, params }) => {
+	const c = screensControl(locals.caller);
 	if (c instanceof Response) return c;
 	const r = c.screens.resync(params.id ?? '');
 	if (r === 'unknown') return apiFail(404, 'not_found');

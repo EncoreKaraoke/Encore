@@ -7,7 +7,7 @@ import { getApp } from '$lib/server/app';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
 import { requireAdmin } from '$lib/server/host-gate';
-import { callerOf, hideForRoom, showForRoom } from '$lib/server/checks/http';
+import { hideForRoom, joinedRef, showForRoom } from '$lib/server/checks/http';
 import { isBoxCheck, isCheckId, type PersonRef } from '$lib/contract';
 
 const RESTORE_USE = 'box-warning.restore';
@@ -55,6 +55,6 @@ export const PUT: RequestHandler = async ({ cookies, params, request, locals }) 
 	}
 	// shortcut: an admin signed in without a phone in the room has no singer; the TV names nobody until D-45 gives
 	// the admin a PersonRef of their own.
-	await hideForRoom(app, id, callerOf(app, cookies) ?? { singerId: '' }, app.now());
+	await hideForRoom(app, id, joinedRef(locals.caller) ?? { singerId: '' }, app.now());
 	return apiOk({});
 };

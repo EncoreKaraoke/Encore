@@ -4,19 +4,17 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { apiError } from '$lib/server/host-gate';
-import { callerOf } from '$lib/server/checks/http';
 import { takeWrite } from '$lib/server/http/with-caller';
 import { BUCKET_REFILL_MS } from '$lib/server/people/accounts';
 
 const retry = { 'Retry-After': String(BUCKET_REFILL_MS / 1000) };
 
-export const POST: RequestHandler = async ({ cookies }) => {
+export const POST: RequestHandler = async ({ locals }) => {
 	const app = getApp();
-	const caller = callerOf(app, cookies);
-	if (!caller) return apiFail(401, 'not_joined');
+	const me = locals.caller.singer;
+	if (!me) return apiFail(401, 'not_joined');
 	// Each chime is a write on the shared bucket, so a phone can't ring the TV without end (#5036).
-	if (!takeWrite(app, { id: caller.singerId, personId: caller.personId ?? null }))
-		return apiFail(429, 'rate_limited', true, retry);
+	if (!takeWrite(app, { id: me.id, personId: me.personId ?? null })) return apiFail(429, 'rate_limited', true, retry);
 	const sent = app.screens?.chime() ?? 'no-tv';
 	if (sent === 'no-tv') return apiFail(409, 'stale');
 	if (sent === 'mid-song') return apiError(429, 'cooldown', { reason: 'song-playing' });
