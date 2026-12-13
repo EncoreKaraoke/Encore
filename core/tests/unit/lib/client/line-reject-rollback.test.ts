@@ -54,6 +54,17 @@ test('a refused move rolled back after another phone added a turn keeps that tur
 	expect(party.lineOrder).toEqual(['t1', 't2', 't3', 't4']);
 });
 
+test('a refused removal leaves a turn stepped out meanwhile out of the line (#5600)', () => {
+	const party = new PartyStore();
+	for (const id of ['t1', 't2', 't3']) party.turns.set(id, { id, out: false, singer: { singerId: id } } as never);
+	party.lineOrder = ['t1', 't2', 't3'];
+	const undo = reorderLine(party, ['t1', 't3'], ['t2'])();
+	// t2 stepped out (D-37) before the refusal: still in the store, not in the line.
+	party.turns.set('t2', { id: 't2', out: true, singer: { singerId: 't2' } } as never);
+	undo();
+	expect(party.lineOrder).toEqual(['t1', 't3']);
+});
+
 test('undoneLine: a refused removal comes back behind its old neighbour; one deleted meanwhile, or a moved one that left, stays gone', () => {
 	const all = () => true;
 	const was = ['t1', 't2', 't3'];

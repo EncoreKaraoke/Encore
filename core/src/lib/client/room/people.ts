@@ -50,7 +50,7 @@ const quietMin = (p: PersonView, now: number) =>
 /** C-11 Remove (§7): takes `singerId`'s turns out of the line at once. The returned rollback puts back only those
  *  turns, so a change another phone made to the line meanwhile stays (#5457). */
 export function takeOutTurnsOf(
-	party: { lineOrder: TurnId[]; turns: ReadonlyMap<TurnId, Pick<Turn, 'singer'>> },
+	party: { lineOrder: TurnId[]; turns: ReadonlyMap<TurnId, Pick<Turn, 'singer' | 'out'>> },
 	singerId: string
 ): () => void {
 	const ids = party.lineOrder.filter((id) => party.turns.get(id)?.singer.singerId === singerId);

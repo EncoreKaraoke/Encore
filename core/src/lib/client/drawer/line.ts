@@ -163,16 +163,18 @@ export function undoneLine(
 }
 
 /** A change to the line order, applied at once; the rollback puts back only `ids`, the turns it moved or took out,
- *  so another phone's change that landed meanwhile stays (#4026). An op's `apply`. */
+ *  so another phone's change that landed meanwhile stays (#4026). An op's `apply`. A turn stepped out meanwhile
+ *  (D-37) is still in `turns` but not in the line, so it stays out (#5600). */
 export function reorderLine(
-	party: { lineOrder: TurnId[]; turns: ReadonlyMap<TurnId, unknown> },
+	party: { lineOrder: TurnId[]; turns: ReadonlyMap<TurnId, Pick<Turn, 'out'>> },
 	next: TurnId[],
 	ids: readonly TurnId[]
 ): () => () => void {
 	return () => {
 		const before = party.lineOrder;
 		party.lineOrder = next;
-		return () => (party.lineOrder = undoneLine(party.lineOrder, before, next, ids, (id) => party.turns.has(id)));
+		const inLine = (id: TurnId) => party.turns.has(id) && !party.turns.get(id)!.out;
+		return () => (party.lineOrder = undoneLine(party.lineOrder, before, next, ids, inLine));
 	};
 }
 
