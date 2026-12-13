@@ -3285,7 +3285,8 @@ writes from a guest and from another site. Each answers on the `ApiOk` envelope:
   (`SAME_SONG_SECONDS`). The title is the parsed one, or the raw one after an uploader's `Artist - ` prefix. Every
   script is kept, so 東京 and Tokyo never pair.
 - **The merge keeps the history.** `drop`'s queued turns become `keep`'s through `line.swap`, in their places and
-  with their key and guide. Its plays and recaps (`plays`, `performances`) move to `keep` in one transaction, and so
+  with their key and guide. Its plays and recaps (`plays`, `performances`) move to `keep` in one transaction
+  (`MediaRepository.moveHistory`), and so
   do its playlist items (`playlist_items`, by origin); a playlist holding both keeps one. `keep`'s sidecar takes the play counts
   summed, the earlier added date, the later last play, Keep if either had it, and both songs' "They're different".
   Then `drop` goes through the same `deleteSongNow` as a delete, with no Undo window: picking the version to keep is

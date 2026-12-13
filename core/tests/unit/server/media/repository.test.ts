@@ -34,6 +34,20 @@ function repo(): MediaRepository {
 	return new MediaRepository(db);
 }
 
+test('#5430: setRefs writes only the stems and lyrics paths it is given, and never the sidecar', () => {
+	const persisted: string[] = [];
+	const r = new MediaRepository(migratedDb(), (m) => persisted.push(m.id));
+	r.indexRow(processed('a', { lyricsRef: 'old/lyrics.json' }));
+	r.setRefs('a', { instrumentalRef: 'new/a-instrumental.flac' });
+	expect(r.byId('a')).toMatchObject({ instrumentalRef: 'new/a-instrumental.flac', lyricsRef: 'old/lyrics.json' });
+	r.setRefs('a', { lyricsRef: 'new/a-lyrics.json', other: 'ignored' } as Record<string, string>);
+	expect(r.byId('a')?.lyricsRef).toBe('new/a-lyrics.json');
+	// Nothing to write, or an unknown song: a clean no-op.
+	expect(() => r.setRefs('a', {})).not.toThrow();
+	expect(() => r.setRefs('nope', { lyricsRef: 'x' })).not.toThrow();
+	expect(persisted).toEqual([]);
+});
+
 test('#2614: indexRow writes the row without the sidecar write upsert makes', () => {
 	const persisted: string[] = [];
 	const r = new MediaRepository(migratedDb(), (m) => persisted.push(m.id));

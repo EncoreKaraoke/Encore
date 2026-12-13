@@ -6,7 +6,8 @@ import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import type { Media, QueueEntry, QueueOp } from '$lib/contract';
 import { readSidecar, sidecarFromMedia, writeSidecar } from '$lib/server/media/sidecar';
-import { likelyPairs, markDifferent, mergeSongs, moveHistory, songKey } from '$lib/server/media/same-song';
+import { likelyPairs, markDifferent, mergeSongs, songKey } from '$lib/server/media/same-song';
+import { MediaRepository } from '$lib/server/media/repository';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { crateItems, performances, playlistItems, plays } from '$lib/server/db/schema';
 
@@ -141,7 +142,7 @@ describe('mergeSongs', () => {
 	});
 });
 
-describe('moveHistory', () => {
+describe('MediaRepository.moveHistory', () => {
 	it('moves plays, recaps and saves, and a singer who saved both keeps one', () => {
 		const db = seedRows(migratedDb(), { participants: ['s1'] });
 		const keep = song('keep', { title: 'Mr. Brightside' });
@@ -168,7 +169,7 @@ describe('moveHistory', () => {
 		add('v1', 'l1', 'yt-drop');
 		add('v2', 'l2', 'yt-drop');
 		add('v3', 'l2', 'yt-keep');
-		moveHistory(db, keep, drop);
+		new MediaRepository(db).moveHistory(keep, drop);
 		const ids = (rows: { mediaId: string }[]) => rows.map((r) => r.mediaId);
 		expect(ids(db.select().from(plays).all())).toEqual(['keep']);
 		expect(ids(db.select().from(performances).all())).toEqual(['keep']);
@@ -193,7 +194,7 @@ describe('moveHistory', () => {
 				addedAt: NOW
 			})
 			.run();
-		moveHistory(db, song('keep', { sourceRef: 'yt-1' }), song('drop', { sourceRef: 'yt-1' }));
+		new MediaRepository(db).moveHistory(song('keep', { sourceRef: 'yt-1' }), song('drop', { sourceRef: 'yt-1' }));
 		expect(
 			db
 				.select()
@@ -211,7 +212,7 @@ describe('moveHistory', () => {
 			add('c1', 'k1', 'drop');
 			add('c2', 'k2', 'drop');
 			add('c3', 'k2', 'keep');
-			moveHistory(db, song('keep', { sourceRef: 'yt-keep' }), song('drop', { sourceRef }));
+			new MediaRepository(db).moveHistory(song('keep', { sourceRef: 'yt-keep' }), song('drop', { sourceRef }));
 			const rows = db.select().from(crateItems).all();
 			expect([sourceRef, rows.map((r) => [r.crateId, r.mediaId]).sort()]).toEqual([
 				sourceRef,

@@ -44,8 +44,6 @@ import { reprioritizeProcessForMedia } from './jobs/reprioritize-process';
 import { prepareTurn } from './jobs/start-process';
 import { failedTonight } from './songs/failed-tonight';
 import { updateSidecar, sidecarFromMedia, canonicalsOf } from './media/sidecar';
-import { media as mediaTable } from './db/schema';
-import { eq } from 'drizzle-orm';
 import { createPopularityTracker, type PopularityTracker } from './media/popularity';
 import { JobRepository } from './jobs/repository';
 import { AttemptLedger } from './jobs/attempts';
@@ -89,7 +87,7 @@ import { ObjectMediaStore, bunS3Client } from './media/object-store';
 import { PendingDeletes, finishDelete } from './media/library-manage';
 import { serialScan, watchLibrary } from './media/library-watch';
 import { deleteMediaEntirely, type DeleteMediaResult } from './media/delete';
-import { mergeSongs, moveHistory } from './media/same-song';
+import { mergeSongs } from './media/same-song';
 import { nextPlayable } from './rotation';
 import {
 	isPlayable,
@@ -283,14 +281,22 @@ export function getApp(): EncoreApp {
 	const { db } = openDb(dbPath);
 	runMigrations(db);
 
+	// The persist callback runs only after an await, so `mediaRepo` is initialised by the time it reads it.
+	const mediaRepo = new MediaRepository(db, (m) => {
+		void (async () => {
+			try {
+				const next = (await updateSidecar(m.id, (prev) => sidecarFromMedia(m, Date.now(), prev)))!;
+				mediaRepo.setCanonical(m.id, canonicalsOf(next));
+				if (next.library.tags.length) mediaRepo.setTags(m.id, 'tag', next.library.tags);
+			} catch {
+				/* the sidecar is the durable record, not the live one — never fail a flip over it */
+			}
+		})();
+	});
+
 	// BEFORE anything reads the catalog, and idempotent. WRAPPED because storage housekeeping must never stop the server booting: a box that will not start over an untidy directory is worse than the old layout.
 	try {
-		const layout = migrateStorageLayout((mediaId, fields) => {
-			const sets: Partial<Record<'instrumentalRef' | 'lyricsRef', string>> = {};
-			if (fields.instrumentalRef) sets.instrumentalRef = fields.instrumentalRef;
-			if (fields.lyricsRef) sets.lyricsRef = fields.lyricsRef;
-			if (Object.keys(sets).length) db.update(mediaTable).set(sets).where(eq(mediaTable.id, mediaId)).run();
-		});
+		const layout = migrateStorageLayout((mediaId, fields) => mediaRepo.setRefs(mediaId, fields));
 		if (!layout.alreadyMigrated && (layout.moved > 0 || layout.failed > 0)) {
 			console.log(
 				`[core] storage layout: ${layout.moved} files (${(layout.bytesMoved / 1e6).toFixed(1)} MB) moved, ` +
@@ -342,18 +348,7 @@ export function getApp(): EncoreApp {
 	const mediaById = new Map<string, Media>();
 	const { store: mediaStore, config: mediaStoreConfig } = buildMediaStore();
 
-	// BEFORE anything reads it, or a restart forgets every song title and re-processes songs whose stems are already on disk. The DB only INDEXES the sidecars, so losing the SQLite file costs a rebuild, not the library. The persist callback runs only after an await, so `mediaRepo` is initialised by the time it reads it.
-	const mediaRepo = new MediaRepository(db, (m) => {
-		void (async () => {
-			try {
-				const next = (await updateSidecar(m.id, (prev) => sidecarFromMedia(m, Date.now(), prev)))!;
-				mediaRepo.setCanonical(m.id, canonicalsOf(next));
-				if (next.library.tags.length) mediaRepo.setTags(m.id, 'tag', next.library.tags);
-			} catch {
-				/* the sidecar is the durable record, not the live one — never fail a flip over it */
-			}
-		})();
-	});
+	// BEFORE anything reads it, or a restart forgets every song title and re-processes songs whose stems are already on disk. The DB only INDEXES the sidecars, so losing the SQLite file costs a rebuild, not the library.
 	hydrateMediaCatalog(mediaRepo.all(), mediaById);
 	// D-37: On deck is the next turn that can play, under the room's order, so a ready turn that leaves it is cleared.
 	state.onDeckOf = (list) => nextPlayable(list as QueueEntry[], mediaById, ordering()).next?.id ?? null;
@@ -731,7 +726,7 @@ export function mergeSongsNow(app: EncoreApp, keepId: string, dropId: string) {
 			mediaById: app.mediaById,
 			pendingDeletes: app.pendingDeletes,
 			state: app.state,
-			moveHistory: (keep, drop) => moveHistory(app.db, keep, drop),
+			moveHistory: (keep, drop) => app.media.moveHistory(keep, drop),
 			publishQueue: () => publishQueue(serverHub(app)),
 			remove: (id) => deleteSongNow(app, id)
 		},
