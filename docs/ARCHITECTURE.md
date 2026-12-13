@@ -842,7 +842,7 @@ Rules are plain data and pure functions; the edges do the I/O and decide nothing
 | A replay changes state twice | an op with no `opId` dedupe, or its ledger row written after the change | op and ledger row in one transaction; a resend gets the stored ack |
 | Optimistic UI that claims too much | a "Saved" toast or an Undo before the ack | claim on ack; an optimistic order rolls back to the next snapshot |
 | Boolean mode flag | `refusalOf(code, true)` | `undoRefusalOf(code)`, or an enum |
-| Rules in a handler or component | the "who counts tonight" filter in `ws/room.ts` | a pure function of presence and singers, called by the socket |
+| Rules in a handler or component | the "who counts tonight" filter in `ws/room.ts` | a pure function of presence and singers, called by the socket (`tonightOf`, `realtime/room-rules.ts`) |
 | Server module state | a module-level `new WeakMap()` or `new Map()` of per-room or per-app state | a field on the app, or a `perApp(key, init)` slot (`server/per-app.ts`); `per-app.test.ts` fails on a new one |
 | God module | `ws/room.ts` (1,041 lines); `_time_text_global` (~1,000 lines) | see the size rule below |
 | Copy-paste | 22 hand-rolled per-app `WeakMap`s | one `perApp(key, init)` |

@@ -18,6 +18,7 @@ function installApp({ joined = true, locks = [] as RoomControl[] } = {}) {
 	const settings = new SettingsRepository(migratedDb());
 	const published: ServerEvent[] = [];
 	const sound: string[] = [];
+	const grabs: (boolean | undefined)[] = [];
 	const host = locks.length
 		? ({ by: { singerId: 'h1' }, since: new Date(0).toISOString(), locks, all: false } as HostState)
 		: null;
@@ -29,9 +30,10 @@ function installApp({ joined = true, locks = [] as RoomControl[] } = {}) {
 		activeRoomId: ROOM,
 		nights: { closedAt: () => null },
 		publish: (e: ServerEvent) => published.push(e),
-		checks: { soundUntested: () => sound.push('untested'), refresh: async () => [] }
+		checks: { soundUntested: () => sound.push('untested'), rebuild: async () => (sound.push('rebuilt'), true) },
+		upForGrabs: (emptied?: boolean) => void grabs.push(emptied)
 	};
-	return { settings, published, sound };
+	return { settings, published, sound, grabs };
 }
 
 afterEach(() => {
@@ -143,11 +145,22 @@ test('PUT: not joined is 401; a lock on settings is 403 locked naming the host; 
 });
 
 test('PUT: a new audio output sends the room back to the sound test; the same one does not', async () => {
-	const { sound } = installApp();
+	const { sound, published } = installApp();
 	await put({ patch: { audioOutput: 'tv' } });
 	expect(sound).toEqual([]);
 	await put({ patch: { audioOutput: 'soundbar' } });
-	expect(sound).toEqual(['untested']);
+	expect(sound).toEqual(['untested', 'rebuilt']);
+	// #5460: the reset check rides the settings broadcast, rather than a checks push of its own.
+	expect(published.map((e) => e.type)).toEqual(['settings:changed', 'settings:changed']);
+});
+
+test('PUT: Up for grabs picks the lobby afresh and is told in the one settings broadcast (#5460)', async () => {
+	const { published, grabs } = installApp();
+	expect((await put({ patch: { upForGrabs: true } })).status).toBe(200);
+	expect(grabs).toEqual([true]);
+	expect(published.map((e) => e.type)).toEqual(['settings:changed']);
+	expect((await put({ patch: { lyricsTranslation: true } })).status).toBe(200);
+	expect(grabs).toEqual([true]);
 });
 
 // D-44 (ENC-API-144): the TV look, four groups over today's columns and five new ones.

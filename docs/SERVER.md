@@ -64,8 +64,11 @@ rate_limited` with `Retry-After`, and nothing is written.
   refused the same way (`tvLyrics.size`); an unknown field is ignored. `phaseLateAt` must be after `phasePeakAt`, the stored one counting.
   `upForGrabs`, `lyricsRomanization` and `lyricsTranslation` are their own columns (#3542). The Now singing card's
   `handoffMs` is gone (#5260): T-03 is D-37's Start wait, so a patch naming it is `400 bad_request`.
-- **Side effects.** One `settings:changed`, whose rebuild is the D-01 `room.patch { settings }`, plus a room
-  `queue:sync` when the patch carries `upForGrabs` (its songs ride the sync). A new `audioOutput` sends the sound check back to untested (D-13). The phase engine reads the times on every tick.
+- **Side effects.** One broadcast, `settings:changed`, whose rebuild is the D-01 `room.patch` for everything the
+  write moved (#5460): a patch carrying `upForGrabs` picks the lobby's songs afresh first, and a new `audioOutput`
+  sends the sound check back to untested (D-13) and rebuilds the checks first, so both ride it. The rules are
+  `saveRoomSettings` (`rooms/settings-service.ts`); the route parses, rate-limits and answers. The phase engine reads
+  the times on every tick.
 - **No column by name** (#3542): every write goes through a wire field, so a stored name the wire does not share
   (`lyricsLeadMs`, `tvReactions`, …) is `400 bad_request`.
 
