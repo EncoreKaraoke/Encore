@@ -1252,6 +1252,13 @@ published words identical at every setting:
 Two jobs on 8 cores peaked at 7.5 GiB (cgroup peak, page cache included), well under the RAM cut-off. This is
 aarch64 evidence; no x86 box with 8-12 cores has been measured.
 
+The cut-off counts physical cores (`hardware.physical_cores`, #5598). The aarch64 box has one thread per core,
+but a 4-core 8-thread x86 box is 8 logical CPUs, and 2 jobs there is unmeasured. Each CPU the worker may run
+on names the CPUs sharing its core in Linux sysfs (`topology/core_cpus_list`, `thread_siblings_list` before
+Linux 5.3), and each core counts once, capped by the cgroup quota. Where that can't be read (macOS, Windows,
+a sysfs without topology) the logical count stands. Only this pick moves: every thread count stays logical,
+and the concurrency line names both counts when they differ (`4 cores, 8 threads`).
+
 **A download has a slot of its own (#1176).** The worker's hello names `lanes: {fetch: 1, compute: N}`, with N
 its concurrency, and each heartbeat sends `lanesFree` per lane and the `lanes` again, so a `concurrency` the
 admin changes live resizes the compute lane core routes by (#5047). Core books a fetch on the fetch lane and every

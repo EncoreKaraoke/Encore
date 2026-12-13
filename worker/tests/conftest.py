@@ -55,6 +55,18 @@ def _no_network(request: pytest.FixtureRequest) -> Iterator[None]:
         socket.socket.connect = _REAL_CONNECT  # type: ignore[method-assign]
 
 
+@pytest.fixture(autouse=True)
+def _no_host_topology(monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory) -> None:
+    """Point the core-topology reader at an empty folder, so an auto pick never depends on this box's SMT.
+
+    `hardware.physical_cores` then answers None and the pick counts `cores` as before (#5598). A test of the
+    reader passes its own `sysfs`.
+    """
+    from encore_worker.host import hardware
+
+    monkeypatch.setattr(hardware, "CPU_SYSFS", str(tmp_path_factory.getbasetemp() / "no-cpu-topology"))
+
+
 #: Whether the real `whisperx` is installed (the `ml` extra). Probed once: it is the box, not the test.
 _HAS_WHISPERX = importlib.util.find_spec("whisperx") is not None
 

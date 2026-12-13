@@ -189,6 +189,66 @@ def test_auto_concurrency_is_two_only_with_the_cores_and_ram_for_it(
     assert picked.why.startswith(f"auto {jobs}")
 
 
+def test_a_hyperthreaded_box_counts_its_physical_cores_for_two_jobs() -> None:
+    """A 4-core 8-thread x86 box is 8 logical CPUs, unmeasured at 2: the pick counts its 4 cores (#5598)."""
+    smt = hardware.resolve_concurrency(None, device="cpu", cores=8, ram_gb=32.0, physical=4)
+    assert (smt.count, "4 cores, 8 threads" in smt.why) == (1, True)
+    assert hardware.resolve_concurrency(None, device="cpu", cores=16, ram_gb=32.0, physical=8).count == 2
+    unread = hardware.resolve_concurrency(None, device="cpu", cores=8, ram_gb=32.0, physical=None)
+    assert (unread.count, "8 cores," in unread.why) == (2, True), "unreadable: the logical count, as before"
+
+
+def fake_topology(root: Path, cores: list[str], *, name: str = "core_cpus_list") -> str:
+    """A sysfs `cpu` folder: CPU n's topology file lists `cores[n]`, the CPUs sharing its core."""
+    for cpu, siblings in enumerate(cores):
+        topology = root / f"cpu{cpu}" / "topology"
+        topology.mkdir(parents=True)
+        (topology / name).write_text(f"{siblings}\n")
+    return str(root)
+
+
+@pytest.mark.parametrize("name", ["core_cpus_list", "thread_siblings_list"])
+def test_physical_cores_count_each_cores_siblings_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    """Linux 5.3+ names the file `core_cpus_list`, older kernels `thread_siblings_list`: both read."""
+    monkeypatch.setattr(os, "sched_getaffinity", lambda _pid: set(range(8)), raising=False)
+    sysfs = fake_topology(tmp_path, ["0,4", "1,5", "2,6", "3,7"] * 2, name=name)
+    assert hardware.physical_cores(8, sysfs=sysfs) == 4
+    assert hardware.physical_cores(3, sysfs=sysfs) == 3, "a cgroup quota under the cores caps them"
+    monkeypatch.setattr(os, "sched_getaffinity", lambda _pid: {0, 4, 1}, raising=False)
+    assert hardware.physical_cores(3, sysfs=sysfs) == 2, "only the cores this process may run on"
+
+
+def test_physical_cores_are_unknown_where_the_topology_cannot_be_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One CPU without a topology file is a sysfs not to trust: None, and the pick counts logical CPUs."""
+    monkeypatch.setattr(os, "sched_getaffinity", lambda _pid: set(range(4)), raising=False)
+    sysfs = fake_topology(tmp_path, ["0-1", "0-1", "2-3"])
+    assert hardware.physical_cores(4, sysfs=sysfs) is None
+    assert hardware.physical_cores(4, sysfs=str(tmp_path / "absent")) is None
+    monkeypatch.delattr(os, "sched_getaffinity", raising=False)
+    assert hardware.physical_cores(4, sysfs=sysfs) is None, "macOS and Windows: no affinity, no sysfs"
+
+
+def test_the_boot_profile_reads_physical_cores_only_off_the_box(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Told the cores, the profile keeps them as given; read from the box, it asks the topology too."""
+    asked: list[int] = []
+
+    def physical_cores(logical: int, **_: Any) -> int:
+        asked.append(logical)
+        return 4
+
+    monkeypatch.setattr(hardware, "physical_cores", physical_cores)
+    monkeypatch.setattr(hardware, "cpu_count", lambda **_: 8)
+    auto: dict[str, Any] = dict(threads=None, demucs_jobs=None, asr_compute=None, warmup=False, device="cpu")
+    told = hardware.resolve_profile(concurrency=None, cores=8, ram_gb=32.0, **auto)
+    assert (told.concurrency.count, asked) == (2, [])
+    read = hardware.resolve_profile(concurrency=None, ram_gb=32.0, **auto)
+    assert (read.concurrency.count, asked, read.threads.count) == (1, [8], 8), "threads stay logical"
+
+
 def test_an_explicit_concurrency_wins_on_any_box() -> None:
     told = hardware.resolve_concurrency(3, device="cpu", cores=4, ram_gb=2.0)
     assert (told.count, "ENCORE_WORKER_CONCURRENCY" in told.why) == (3, True)
