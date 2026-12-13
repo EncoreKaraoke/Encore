@@ -3,7 +3,8 @@
 // See docs/FRONTEND.md#c-10-people.
 import { t } from '$lib/copy';
 import { SEP } from '$lib/copy/sep';
-import type { PersonView } from '$lib/party/types';
+import type { PersonView, Turn, TurnId } from '$lib/party/types';
+import { reorderLine } from '$lib/client/drawer/line';
 
 const k = t.room.people;
 
@@ -45,3 +46,14 @@ export function tonightOf(p: PersonView, me: boolean, now: number, time: (iso: s
 
 const quietMin = (p: PersonView, now: number) =>
 	Math.max(0, Math.floor((now - Date.parse(p.awaySince ?? p.joinedAt)) / 60_000));
+
+/** C-11 Remove (§7): takes `singerId`'s turns out of the line at once. The returned rollback puts back only those
+ *  turns, so a change another phone made to the line meanwhile stays (#5457). */
+export function takeOutTurnsOf(
+	party: { lineOrder: TurnId[]; turns: ReadonlyMap<TurnId, Pick<Turn, 'singer'>> },
+	singerId: string
+): () => void {
+	const ids = party.lineOrder.filter((id) => party.turns.get(id)?.singer.singerId === singerId);
+	const next = party.lineOrder.filter((id) => !ids.includes(id));
+	return reorderLine(party, next, ids)();
+}

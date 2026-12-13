@@ -2341,7 +2341,7 @@ default) in RoomShell with the `people` control and Back to C-10. It reads the p
   ends above the Now bar), and no footnote; S-06's
   confirm says "{Name}'s songs come out of the line." and the toast "Removed {Name} from the room" (the lean pass,
   #3548). Then D-24's remove, optimistic (the person and their turns leave the store at
-  once, back on a refusal), then the toast with Undo and the TV's notice. It leaves for C-10 with `history.back()` when
+  once, back on a refusal; only their turns go back, so a line change that landed meanwhile stays, #5457), then the toast with Undo and the TV's notice. It leaves for C-10 with `history.back()` when
   C-10 is the page before, else by replacing this entry, so Back never finds the removed person. A `not_found` /
   `stale` (already gone) toasts "That person has left the room." and goes to C-10 with nothing put back (#5121);
   `locked` is the confirm's C-24.
