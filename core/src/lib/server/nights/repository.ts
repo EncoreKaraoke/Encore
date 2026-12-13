@@ -841,11 +841,17 @@ export class NightLog {
 		});
 	}
 
-	/** An account merge: who ended a close, and the drops waiting on a night's end, in memory, are the surviving
-	 *  person's (the stored rows move in the merge). */
+	/** An account merge: who ended a close, the drops waiting on a night's end, and the cheers on the song on now, in
+	 *  memory, are the surviving person's (the stored rows move in the merge). */
 	movePerson(fromId: string, intoId: string): void {
 		for (const [roomId, by] of this.#closedBy)
 			if (by?.personId === fromId) this.#closedBy.set(roomId, { ...by, personId: intoId });
+		for (const t of this.#tally.values()) {
+			const c = t.cheerers.get(fromId);
+			if (!c) continue;
+			t.cheerers.delete(fromId);
+			if (!t.cheerers.has(intoId)) t.cheerers.set(intoId, { ...c, by: { ...c.by, personId: intoId } });
+		}
 		for (const d of this.#discards) if (d.owner.personId === fromId) d.owner = { ...d.owner, personId: intoId };
 	}
 

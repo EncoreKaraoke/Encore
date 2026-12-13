@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { nights, performanceCheers, performances } from '$lib/server/db/schema';
 import { GUEST_NIGHTS_RETENTION_MS, NightLog, type Turn } from '$lib/server/nights/repository';
+import { PeopleRepository } from '$lib/server/people/repository';
 
 const T0 = 1_700_000_000_000;
 const turn = (over: Partial<Turn> = {}): Turn => ({
@@ -64,6 +65,18 @@ test('a kept person counts once across their phones: the row names the person', 
 	expect(cheers()).toBe(1);
 	const named = db.select().from(performanceCheers).all();
 	expect(named.map((r) => r.personId)).toEqual(['maya-person']);
+});
+
+test('an account merge during a song: the turn is recorded and the merged person counts once', () => {
+	const { db, log, cheers } = setup();
+	log.cheered('e1', mayaKept, T0);
+	log.cheered('e1', { singerId: 'ana', personId: 'p1' }, T0 + 1);
+	new PeopleRepository(db).merge('maya-person', 'p1');
+	log.movePerson('maya-person', 'p1');
+	log.record(turn(), log.take('e1'));
+	expect(cheers()).toBe(1);
+	const named = db.select().from(performanceCheers).all();
+	expect(named.map((r) => r.personId)).toEqual(['p1']);
 });
 
 test('Delete me during a song: the turn, recorded after, keeps no row of theirs and does not count them', () => {
