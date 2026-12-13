@@ -1103,7 +1103,7 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
 - **Who is asking: `event.locals.caller` (#5427).** `hooks.server.ts` puts `resolveCaller`
   (`src/lib/server/http/caller.ts`) on every request: the session's singer, tonight's singer, the kept device and
   person, and whether this browser is an admin. Each field is looked up on first read only, with the same cookies
-  and rows as `joinedSinger`, `keptCaller` and `isHost`, so an asset request reads nothing. The hook's admin prefix
+  and rows as the cookie helpers it replaced, so an asset request reads nothing. The hook's admin prefix
   rule and every handler's `requireAdmin({ cookies, locals })` read `caller.isAdmin`, and so does the `withCaller` family: `hostWrite` and `asJoined` take `caller.singer`, the playlists'
   and nights' wrappers take `historyOwnerOf(caller)` (the singer, and the person only when this phone's device names
   them), and songs and Tonight take `roomCallerOf(caller)`, that owner only while they are tonight's singer. The
@@ -1111,7 +1111,10 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
   audit and the lyrics routes read `caller` too, and so do the setup checks' routes (`joinedRef(caller)`, the
   singer as a PersonRef), End the night, the People routes (`peopleActor`), the screens' (`screensControl`), the
   phone pages' AR-31 guard, Discover's load and the admin pages' gate (`requireHost`). Other routes still look the
-  caller up themselves until #5427's later slices move them.
+  caller up themselves until #5427's later slices move them. The kept-only routes (Keep me's Forget, the password,
+  sign out other phones) take `keptCallerOf(caller)`: the session's singer and this phone's device, naming one
+  person. The shelves, Leave, /ended and the admin routes that ask how this browser is an admin (`caller.adminVia`)
+  read it too, and `joinedSingerId`, `isHost`, `adminVia`, `keptCaller`, `historyOwner` and `roomCaller` are gone.
 
 - **One singer cookie: `encore_singer`.** It is written by exactly one writer, `setSessionCookie`
   (`src/lib/server/singers/session-cookie.ts`), which a join and Keep me call, and cleared by `cookies.delete`
@@ -1162,7 +1165,7 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
     tonight's singer here gets that same singer back; else `401 not_joined`. A singer cookie from before End the
     night's close (a phone online through it) is not handed its old seat: that singer leaves, as Leave does, and the
     phone gets a new singer of tonight under the same name and colour (#4740). Until then that seat is not joined
-    (`joinedSinger`), so the route guard opens `/join` for Join again and sends room routes there, and a socket
+    (`locals.caller.singer`), so the route guard opens `/join` for Join again and sends room routes there, and a socket
     still holding it is refused `not_joined` on every `cmd`; Leave and
     `/ended` still read its session. A `gone` seat gave its name and place back: when a join, a rename or a restore
     takes that name, or the room's last place, the seat's session ends (`endLostSeats`, #5300), so its phone is no
@@ -2066,7 +2069,7 @@ are PR 3 ([FRONTEND.md](FRONTEND.md#your-night)); the TV's come later. `src/lib/
   songs in the order sung, the first duet partner as `with`, and from the whole night's sung turns the room's
   most-sung title (`top`) and how many people sang. Both answer only about the caller: the singer from
   `encore_singer`, and the kept person only when the device cookie names them too, as for Delete me
-  (`historyOwner`). A copied singer cookie is not the person: once the owner's device token rotates, the copy
+  (`historyOwnerOf`). A copied singer cookie is not the person: once the owner's device token rotates, the copy
   reads and deletes only its own night. A night you sang nothing in, one still going, one deleted and the
   reserved id `tonight` are all 404, and with Keep off every night is, as the list hides them (#4018).
   `GET /api/me/nights/tonight` returns `recapNow()`'s recap **unmodified** as `room`, the same pass the `recap` delta and the TV read (D-17), and `mine`: your own songs tonight from that

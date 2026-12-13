@@ -10,7 +10,6 @@ import { endedView, settleNightEnd } from './night-end';
 import { recapNow, recapPass, recapSongOf } from './recap';
 import { NIGHT_GAP_MS } from './repository';
 import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE } from '../people/repository';
-import { SESSION_COOKIE } from '../singers/repository';
 
 /** S-07 answers for this long after the night ended; after that /ended is S-03. */
 export const ENDED_FOR_MS = 12 * 60 * 60 * 1000;
@@ -43,9 +42,13 @@ function wasIn(app: EncoreApp, c: EndedCaller, night: { startedAt: number | null
 	return c.singer.joinedAt >= from && c.singer.joinedAt <= to;
 }
 
-/** The caller is this request's `encore_singer` and `encore_device` cookies: the API route's and /ended's load. */
-export function endedViewOf(app: EncoreApp, cookies: Pick<Cookies, 'get'>): EndedView | null {
-	const singer = app.singers.bySessionToken(cookies.get(SESSION_COOKIE));
+/** The caller is this request's session singer (`locals.caller.session`, any room) and either `encore_device`
+ *  cookie: the API route's and /ended's load. */
+export function endedViewOf(
+	app: EncoreApp,
+	{ cookies, locals }: { cookies: Pick<Cookies, 'get'>; locals: App.Locals }
+): EndedView | null {
+	const singer = locals.caller.session ?? null;
 	const device = app.people.byDevice(cookies.get(DEVICE_COOKIE_SECURE) ?? cookies.get(DEVICE_COOKIE), app.now());
 	return endedViewFor(app, { singer, personId: device?.person.id ?? null });
 }

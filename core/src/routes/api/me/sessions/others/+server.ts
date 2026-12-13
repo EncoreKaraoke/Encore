@@ -5,7 +5,7 @@ import { getApp } from '$lib/server/app';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { takeWrite } from '$lib/server/http/with-caller';
 import { BUCKET_REFILL_MS } from '$lib/server/people/accounts';
-import { keptCaller, rotateDevice, signOutOtherPhones } from '$lib/server/people/keep';
+import { keptCallerOf, rotateDevice, signOutOtherPhones } from '$lib/server/people/keep';
 
 const retry = { 'Retry-After': String(BUCKET_REFILL_MS / 1000) };
 
@@ -16,7 +16,7 @@ export const DELETE: RequestHandler = async ({ cookies, request, url, locals }) 
 	if (!me) return apiFail(401, 'not_joined');
 	// A write on the shared bucket, as every other /api/me write (#5036).
 	if (!takeWrite(app, me)) return apiFail(429, 'rate_limited', true, retry);
-	const caller = keptCaller(app, cookies, req);
+	const caller = keptCallerOf(locals.caller);
 	if (!caller || !app.people.loginOf(caller.device.person.id)) return apiFail(403, 'forbidden');
 	const signedOut = app.people.otherDeviceCount(caller.device.person.id, caller.device.deviceId);
 	signOutOtherPhones(app, caller.device, caller.me.id);

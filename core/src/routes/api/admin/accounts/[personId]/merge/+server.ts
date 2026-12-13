@@ -5,7 +5,7 @@
 // docs/SERVER.md#saved-accounts.
 import type { RequestHandler } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
-import { adminVia, apiError, requireAdmin } from '$lib/server/host-gate';
+import { apiError, requireAdmin } from '$lib/server/host-gate';
 import { apiOk } from '$lib/server/http/api';
 import { readJsonBody, requiredString } from '$lib/server/http/json-body';
 import {
@@ -32,7 +32,7 @@ export const POST: RequestHandler = async ({ request, cookies, params, locals })
 	const app = getApp();
 	const personId = params.personId ?? '';
 	// #4529: a merge can carry an admin login to other phones, so like giving admin it needs the key's own session.
-	if (adminVia(cookies) !== 'key' && [personId, into].some((id) => app.people.loginOf(id)?.admin))
+	if (locals.caller.adminVia !== 'key' && [personId, into].some((id) => app.people.loginOf(id)?.admin))
 		return apiError(403, 'forbidden', { need: 'key' });
 	const refused = mergeAccounts(app, personId, into);
 	if (refused) return apiError(REFUSED[refused][0], REFUSED[refused][1]);

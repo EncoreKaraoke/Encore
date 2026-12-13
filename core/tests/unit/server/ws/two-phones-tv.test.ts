@@ -12,6 +12,7 @@ import { at } from '$test';
 import type { ClientEvent, ClientFrame, ServerFrame } from '$lib/contract';
 import type { RoomSnapshot, TvSnapshot } from '$lib/contract/state';
 import type { SocketData, Ws } from '$lib/server/ws/socket-data';
+import { routeEvent } from '../http/route-event';
 
 // The door reads the room through getApp(), which opens DATA_DIR: a temp one, never the checkout's ./data.
 const envBefore = { data: process.env.DATA_DIR, fixtures: process.env.ENCORE_FIXTURES };
@@ -115,7 +116,14 @@ async function load(moment: string, state?: string): Promise<number> {
 		headers: { 'content-type': 'application/json' },
 		body: JSON.stringify({ at: moment, state })
 	});
-	const event = { url, request, getClientAddress: () => '127.0.0.1', platform: { server } } as unknown as RequestEvent;
+	const cookies = { get: () => undefined };
+	const event = routeEvent({
+		url,
+		request,
+		cookies,
+		getClientAddress: () => '127.0.0.1',
+		platform: { server }
+	}) as unknown as RequestEvent;
 	const res = await handleFixture(event);
 	expect(res?.status, `POST /api/dev/fixture { at: ${moment} }`).toBe(200);
 	return ((await res!.json()) as { rev: number }).rev;

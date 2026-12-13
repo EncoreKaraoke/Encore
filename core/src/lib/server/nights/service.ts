@@ -1,14 +1,11 @@
-// Writing a turn into its singer's night, and whose history a /api/me/* call may touch. See docs/SERVER.md#your-night.
+// Writing a turn into its singer's night (whose history a call may touch is `historyOwnerOf`, http/caller.ts). See
+// docs/SERVER.md#your-night.
 
-import type { Cookies } from '@sveltejs/kit';
 import type { EncoreApp } from '../app';
 import type { QueueEntry, UpForGrabsSong } from '../../contract';
 import { tonightPlays } from './tonight';
 import { upForGrabs, GRABS_WINDOW_MS } from '../media/up-for-grabs';
-import { keptCaller } from '../people/keep';
-import { SESSION_COOKIE, type StoredSinger } from '../singers/repository';
-import { nightEndedFor } from '../singers/leave';
-import { GUEST_NIGHTS_RETENTION_MS, NIGHT_SWEEP_EVERY_MS, type HistoryOwner, type TurnEnd } from './repository';
+import { GUEST_NIGHTS_RETENTION_MS, NIGHT_SWEEP_EVERY_MS, type TurnEnd } from './repository';
 
 /** The hub's `onTurnEnded`. What the turn ended with is read now; only the write waits for `defer`, so it lands
  *  after the handoff's frames are flushed. Never throws: a lost row is not worth a broken handoff. */
@@ -56,30 +53,6 @@ export function recordTurn(
 			console.warn(`[core] could not record a turn in its night: ${(err as Error).message}`);
 		}
 	});
-}
-
-/** Tonight's singer from the session cookie, and their kept person only when this phone's device cookie names them,
- *  as for Delete me. Never an id from the URL or the body: a copied singer cookie must not become the whole person. */
-export function historyOwner(
-	app: EncoreApp,
-	cookies: Pick<Cookies, 'get' | 'set'>,
-	req: { request: Request; url: URL }
-): { me: StoredSinger; owner: HistoryOwner } | null {
-	const me = app.singers.bySessionToken(cookies.get(SESSION_COOKIE));
-	if (!me) return null;
-	const personId = me.personId ? (keptCaller(app, cookies, req)?.device.person.id ?? null) : null;
-	return { me, owner: { singerId: me.id, personId } };
-}
-
-/** {@link historyOwner}, only when they are joined to the room on now: a session from another room is no one here, and
- *  so is a seat from before its last End the night (#4740, #5033), as `joinedSinger` reads them. */
-export function roomCaller(
-	app: EncoreApp,
-	cookies: Pick<Cookies, 'get' | 'set'>,
-	req: { request: Request; url: URL }
-): { me: StoredSinger; owner: HistoryOwner } | null {
-	const c = historyOwner(app, cookies, req);
-	return c && c.me.roomId === app.activeRoomId && !nightEndedFor(app, c.me) ? c : null;
 }
 
 /** How far back "Tonight" looks. shortcut: a party longer than this shows only its last two days; widen if one is. */

@@ -4,7 +4,7 @@
 // it. Taking it away needs neither. 409 stale (`detail.login: 'none'`) for a person with no login. Admin only.
 import type { RequestHandler } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
-import { adminVia, apiError, requireAdmin } from '$lib/server/host-gate';
+import { apiError, requireAdmin } from '$lib/server/host-gate';
 import { apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
 import { isListed } from '$lib/server/people/admin';
@@ -16,7 +16,7 @@ export const PUT: RequestHandler = async ({ request, cookies, params, locals }) 
 	if (!body) return apiError(400, 'bad_request');
 	const { on } = body;
 	if (typeof on !== 'boolean') return apiError(400, 'bad_request');
-	if (on && adminVia(cookies) !== 'key') return apiError(403, 'forbidden', { need: 'key' });
+	if (on && locals.caller.adminVia !== 'key') return apiError(403, 'forbidden', { need: 'key' });
 	const app = getApp();
 	const personId = params.personId ?? '';
 	if (!isListed(app, personId)) return apiError(404, 'not_found');

@@ -10,8 +10,7 @@ import {
 	forgetPerson,
 	keepSinger,
 	keepState,
-	keptCaller,
-	readDevice,
+	keptCallerOf,
 	setDeviceCookie
 } from '$lib/server/people/keep';
 import { meFor } from '$lib/server/singers/me';
@@ -22,13 +21,13 @@ const retry = { 'Retry-After': String(BUCKET_REFILL_MS / 1000) };
 const limited = () => apiFail(429, 'rate_limited', true, retry);
 
 /** The phone's own session, whatever room it was in: Keep still works on /ended after the room closed (D-39). */
-export const POST: RequestHandler = async ({ cookies, request, url, locals }) => {
+export const POST: RequestHandler = async ({ cookies, request, url, locals: { caller } }) => {
 	const app = getApp();
 	const req = { request, url };
-	const me = locals.caller.session;
+	const me = caller.session;
 	if (!me) return apiFail(403, 'forbidden');
 	if (!takeWrite(app, me)) return limited();
-	const device = readDevice(app, cookies, req);
+	const device = caller.device ?? null;
 	// Already kept on this phone: a no-op, not an error.
 	if (keepState(me, device, app).kept) return apiOk(meFor(app, me, cookies, req));
 	// Kept on another phone, or this phone is someone else's: Keep would make a second person. Log in instead.
@@ -42,10 +41,10 @@ export const POST: RequestHandler = async ({ cookies, request, url, locals }) =>
 
 /** The person, its devices and sessions, its login, its nights and its playlists go; tonight's playlists go back to
  *  this singer, who stays in the room with their turns. The client confirms first: the server does not. */
-export const DELETE: RequestHandler = async ({ cookies, request, url }) => {
+export const DELETE: RequestHandler = async ({ cookies, request, url, locals }) => {
 	const app = getApp();
 	const req = { request, url };
-	const caller = keptCaller(app, cookies, req);
+	const caller = keptCallerOf(locals.caller);
 	if (!caller) return apiFail(403, 'forbidden');
 	if (!takeWrite(app, caller.me)) return limited();
 	forgetPerson(app, caller.device.person.id, caller.me.id);

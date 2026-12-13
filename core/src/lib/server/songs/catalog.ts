@@ -1,5 +1,5 @@
 // D-36: song search (library and online), song detail and Surprise, for one joined caller. See docs/SERVER.md#song-search.
-import type { Cookies } from '@sveltejs/kit';
+
 import type { EncoreApp } from '../app';
 import {
 	isPlayable,
@@ -10,7 +10,7 @@ import {
 	type Song,
 	type SongDetail
 } from '../../contract';
-import { roomCaller } from '../nights/service';
+
 import type { HistoryOwner } from '../nights/repository';
 import { matchesQuery } from '../media/readiness';
 import { originKey, searchOnline } from '../media/online-search';
@@ -35,17 +35,6 @@ const TONIGHT_MS = 6 * 3_600_000;
 export interface Caller {
 	singerId: string;
 	owner: HistoryOwner;
-}
-
-/** The joined caller of the room on now, from the session (and their kept person when the device proves it), or
- *  null for no session, one from another room, or a seat from before its last End the night (#5033). */
-export function callerOf(
-	app: EncoreApp,
-	cookies: Pick<Cookies, 'get' | 'set'>,
-	req: { request: Request; url: URL }
-): Caller | null {
-	const c = roomCaller(app, cookies, req);
-	return c ? { singerId: c.me.id, owner: c.owner } : null;
 }
 
 /** The library as guests may add from it: no song being deleted. */

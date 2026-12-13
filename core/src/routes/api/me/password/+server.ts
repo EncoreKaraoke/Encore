@@ -7,20 +7,20 @@ import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
 import { takeWrite } from '$lib/server/http/with-caller';
 import { BUCKET_REFILL_MS, changeLogin, clientAddress } from '$lib/server/people/accounts';
-import { keptCaller, rotateDevice, signOutOtherPhones } from '$lib/server/people/keep';
+import { keptCallerOf, rotateDevice, signOutOtherPhones } from '$lib/server/people/keep';
 import { meFor } from '$lib/server/singers/me';
 
 // 03's write cap on the one shared bucket (#3839), on top of the log-in's own address bucket.
 const retry = { 'Retry-After': String(BUCKET_REFILL_MS / 1000) };
 
 export const PUT: RequestHandler = async (event) => {
-	const { cookies, request, url } = event;
+	const { cookies, request, url, locals } = event;
 	const app = getApp();
 	const req = { request, url };
-	const me = event.locals.caller.session;
+	const me = locals.caller.session;
 	if (!me) return apiFail(401, 'not_joined');
 	if (!takeWrite(app, me)) return apiFail(429, 'rate_limited', true, retry);
-	const caller = keptCaller(app, cookies, req);
+	const caller = keptCallerOf(locals.caller);
 	if (!caller) return apiFail(403, 'forbidden');
 	const body = await readJsonBody(request);
 	if (!body) return apiFail(400, 'bad_request');

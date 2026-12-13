@@ -28,6 +28,7 @@ import {
 	type FixtureRequest
 } from '$lib/server/dev/fixtures';
 import { fixtureAddAllPreview } from '$lib/server/dev/fixture-lists';
+import { routeEvent } from '../http/route-event';
 
 const FIXTURES = at('tests/fixtures/party');
 const T = Date.parse('2026-12-05T22:40:00Z');
@@ -79,14 +80,13 @@ function event(path: string, opts: { method?: string; body?: unknown; from?: str
 		headers: { 'content-type': 'application/json' },
 		...(opts.body === undefined ? {} : { body: JSON.stringify(opts.body) })
 	});
-	return {
+	return routeEvent({
 		url,
 		request,
 		getClientAddress: () => opts.from ?? '127.0.0.1',
 		// No phone has joined: the door's list reads (#3021) look for one.
-		cookies: { get: () => undefined },
-		locals: {}
-	} as unknown as RequestEvent;
+		cookies: { get: () => undefined }
+	}) as unknown as RequestEvent;
 }
 
 // The door's POST reads the room through getApp(), which opens DATA_DIR: a temp one, never the checkout's ./data, so

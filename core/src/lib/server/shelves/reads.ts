@@ -14,7 +14,7 @@ import { pageFor, shelvesFor } from './shelves';
  *  featured; null is the room's own phase. */
 export function shelvesRead(event: ReadEvent, phase: string | null): Read<Shelf[]> {
 	return fixtureFirst(event, { kind: 'shelves', phase }, () => {
-		const src = shelfSourceFor(getApp(), event.cookies, event, isPhase(phase) ? phase : null);
+		const src = shelfSourceFor(getApp(), event.locals.caller, isPhase(phase) ? phase : null);
 		if (!src) return readFail(401, 'not_joined');
 		if (phase !== null && !isPhase(phase)) return readFail(400, 'bad_request');
 		return readOk(shelvesFor(src));
@@ -32,7 +32,7 @@ export function historyRead(event: ReadEvent): Read<RoomHistory> {
  *  four history shelves have one; any other id is 404. */
 export function shelfPageRead(event: ReadEvent, id: string, cursor: string | null, f: string | null): Read<ShelfPage> {
 	return fixtureFirst(event, { kind: 'shelf', id, cursor, f }, () => {
-		const src = shelfSourceFor(getApp(), event.cookies, event);
+		const src = shelfSourceFor(getApp(), event.locals.caller);
 		if (!src) return readFail(401, 'not_joined');
 		if (!(SEE_ALL_SHELVES as readonly string[]).includes(id)) return readFail(404, 'not_found');
 		const page = pageFor(src, id as SeeAllShelfId, cursor, f);

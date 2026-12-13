@@ -5,9 +5,11 @@ import { migratedDb } from '$lib/server/db/test-db';
 import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
 import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE, PeopleRepository } from '$lib/server/people/repository';
 import { SingerRepository } from '$lib/server/singers/repository';
-import { isHost } from '$lib/server/host-gate';
 import { PUT as putAdmin } from '$routes/api/admin/session/login/+server';
 import { routeEvent } from '../../../server/http/route-event';
+
+/** The admin check every HTTP admin gate runs: the hook's `locals.caller.isAdmin` for these cookies. */
+const isHost = (cookies: { get: (n: string) => string | undefined }) => routeEvent({ cookies }).locals.caller.isAdmin;
 
 const APP_KEY = Symbol.for('encore.app');
 const T0 = 1_700_000_000_000;
