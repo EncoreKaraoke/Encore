@@ -184,6 +184,11 @@ test('T-04 AT-21 (TV-79, DL-BLD-182): a line-timed line sweeps by unit, a CJK ru
 	const [hangul] = sweptLines('우리는 오늘 밤 함께 노래해요 다시 또 노래해');
 	expect(hangul!.timing!.flatMap((r) => r.words.length)).toEqual([4, 4]);
 	expect(hangul!.rows).toEqual(['우리는 오늘 밤 함께', '노래해요 다시 또 노래해']);
+	// A character outside the BMP (𠮷, a surrogate pair) is one unit with one share of the time, not two.
+	const [astral] = sweptLines('𠮷野家で歌う');
+	const shares = astral!.timing!.flatMap((r) => r.words.map((w) => w.end - w.start));
+	expect(shares).toHaveLength(6);
+	for (const s of shares) expect(s).toBeCloseTo(4 / 6);
 });
 
 test('TV-79: a worded line splits by the same width rule; a 38-character Latin line stays one row', () => {

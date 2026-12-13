@@ -158,11 +158,13 @@ function unitsOf(word: string): string[] {
  *  letters across the line's span, so the wipe sweeps the line evenly, as the phone's one-span fill does. */
 function sweptWords(text: string, [start, end]: [number, number]): LyricWord[] {
 	const words = text.split(/\s+/).filter(Boolean).flatMap(unitsOf);
-	const total = words.reduce((n, w) => n + w.length, 0);
+	// Code points, as `widthOf` counts: a character outside the BMP is one letter, not two.
+	const letters = (w: string) => [...w].length;
+	const total = words.reduce((n, w) => n + letters(w), 0);
 	let at = 0;
 	return words.map((word) => {
 		const from = start + ((end - start) * at) / total;
-		at += word.length;
+		at += letters(word);
 		return { word, start: from, end: start + ((end - start) * at) / total };
 	});
 }
