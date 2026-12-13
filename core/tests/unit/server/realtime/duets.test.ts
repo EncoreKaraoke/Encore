@@ -76,6 +76,9 @@ function room() {
 	return { state, clock, notices, told, timers, as, theo: as('theo') };
 }
 
+/** The invite's expiry among the timers; the stage's own (the end watch, the start confirm) run through `setTimer` too. */
+const expiries = (timers: { ms: number; run: () => void }[]) => timers.filter((t) => t.ms === DUET_INVITE_MS + 1);
+
 let _op = 0;
 /** One cmd as room.ts runs it: applied, then the follow-up every cmd gets (the sweep rides `emitNowPlaying`). */
 function run(op: LineOp, deps: HubDeps) {
@@ -382,11 +385,11 @@ test('an invite still pending when its turn reaches On deck expires, the inviter
 test('an invite nobody answers in 2 minutes expires on its timer (fake clock), and the turn plays solo', () => {
 	const { state, clock, theo, as, timers, told } = room();
 	expect(run({ op: 'duet.invite', turnId: 'theo2', to: 'ana' }, theo)).toEqual(OK);
-	expect(timers.map((t) => t.ms)).toEqual([DUET_INVITE_MS + 1]);
+	expect(expiries(timers)).toHaveLength(1);
 	clock.t = T0 + DUET_INVITE_MS - 1;
 	expect(expireDuets(state.entries, clock.t, null)).toEqual([]);
 	clock.t = T0 + DUET_INVITE_MS + 1;
-	timers[0]!.run();
+	expiries(timers)[0]!.run();
 	expect(byId(state, 'theo2')).toMatchObject({ duet: null, partnerId: null, status: 'queued' });
 	expect(told.map((t) => t.to)).toEqual(['theo']);
 	// Too late to say yes now.
@@ -509,7 +512,7 @@ test('#5332 nit 16: the 2 minutes still end the invite on the song in its intro'
 		expect(byId(state, 'solo').duet?.state).toBe('invited');
 		expect(told).toEqual([]);
 		clock.t = T0 + DUET_INVITE_MS + 1;
-		timers.at(-1)!.run();
+		expiries(timers).at(-1)!.run();
 		expect(state.playback).toMatchObject({ currentEntryId: 'solo', isPlaying: false });
 		expect(byId(state, 'solo')).toMatchObject({ status: 'playing', duet: null, partnerId: null });
 		expect(told.map((t) => [t.to, t.notice.key])).toEqual([['theo', 'notice.duetDeclined']]);

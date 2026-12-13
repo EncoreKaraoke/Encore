@@ -980,9 +980,15 @@ queue and playback state was actually lost.
   - <a id="one-decision-per-command"></a>**One decision per command (#5428, `realtime/decide.ts`).** The rules are
     pure functions of the room as read. `decide` refuses the op or names the one engine command it sends, and as
     whom. `settle` reads the room after it ran and picks the notice and whether a skip earns its Undo. The shell
-    (`playback-cmd.ts`) reads the room, runs the command and mints the token. The engine still changes the room,
-    starts its timers and publishes from inside, so `decide` doesn't yet return the next room (slice 1b moves those
-    behind effects).
+    (`playback-cmd.ts`) reads the room, runs the command and mints the token. The engine still changes the room and
+    publishes from inside, so `decide` doesn't yet return the next room; that waits for slice 4's plain room snapshot.
+    Every stage timer (the intro, the start confirm, the failure hold, the end watch) runs through `HubDeps.setTimer`,
+    the one place slice 4 wraps a timer's work in the room's write.
+  - **Queue commands (`hub.ts` `decideQueue`).** The line ops' rules are one pure decision too: refused, re-acked
+    with nothing applied (entered in the op ledger or not, the room resynced or not), or applied once the song a new
+    turn needs is made. `runQueueCommand` is its shell: the ledger, the job, the write, the hooks, the broadcast.
+    Every validator takes `RoomRead`, the hub's context without its writer hooks and with the state's two reads
+    only, so the type checker keeps the rules pure and a test hands them plain rows.
 
   The codes:
   - **`stale`:** an op naming a turn (`skip`, `end-mine`, `seek`, `key`, `guide`) that is not the one on stage, so a

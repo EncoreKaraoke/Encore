@@ -6,7 +6,7 @@
 // and the hub strips it from a client add.
 
 import { MAX_KEY_SHIFT, canRetry, clampGuideLevel, inLine, isWaiting, type QueueOp } from '../../contract';
-import type { HubDeps } from './hub';
+import type { RoomRead } from './hub';
 import { turnRight, turnRole } from './duet-op';
 import { NOT_WAITING, notYours, refuse, unknownEntry, type Refusal } from './refusal';
 
@@ -31,7 +31,7 @@ export function entryPrefsRefusal(p: { keyShift?: unknown; guideLevel?: unknown 
 	return null;
 }
 
-export function onDeckOpRefusal(op: OnDeckOp, deps: HubDeps): Refusal | null {
+export function onDeckOpRefusal(op: OnDeckOp, deps: RoomRead): Refusal | null {
 	const target = deps.state.entries.find((e) => e.id === op.id);
 	if (!target) return unknownEntry(op.id);
 	// A joined duet partner sets their own guide here, never the key (D-07): the turn's one guideLevel, unchanged key.

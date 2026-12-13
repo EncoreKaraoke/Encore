@@ -2,12 +2,12 @@
 // See docs/SERVER.md, the for-room op.
 
 import { isWaiting, type QueueOp } from '../../contract';
-import type { HubDeps } from './hub';
+import type { RoomRead } from './hub';
 import { NOT_WAITING, notYours, refuse, unknownEntry, type Refusal } from './refusal';
 
 export type ForRoomOp = Extract<QueueOp, { op: 'turn.for-room' }>;
 
-export function forRoomOpRefusal(op: ForRoomOp, deps: HubDeps): Refusal | null {
+export function forRoomOpRefusal(op: ForRoomOp, deps: RoomRead): Refusal | null {
 	const target = deps.state.entries.find((e) => e.id === op.id);
 	if (!target) return unknownEntry(op.id);
 	// The turn's singer only: the room's host gets no extra right here (03 D-04, DL-OWN-05).
