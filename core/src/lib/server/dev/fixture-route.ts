@@ -177,19 +177,20 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 		localCaller(event)
 	)
 		return json({ ok: false, code: 'internal', retryable: true } satisfies ApiError, { status: 500 });
-	// #3021: a served room's joined phone reads the prototype's playlists, not the database's (its crates are reads,
-	// `fixtureRead`). A room that holds loads (S-04) leaves them to the route's own hold; no join, and the route's 401
-	// answers as usual.
+	// #3021: a served room's joined phone reads the prototype's playlist, not the database's (the lists and crates are
+	// reads, `fixtureRead`). A room that holds loads (S-04) leaves it to the route's own hold; no join, and the route's
+	// 401 answers as usual.
 	const lists = request.method === 'GET' ? fixtureListsPath(url.pathname) : null;
 	if (
 		lists?.kind === 'playlists' &&
+		lists.id !== null &&
 		current &&
 		!current.holdLoads &&
 		fixturesOn() &&
 		localCaller(event) &&
 		joinedSingerId(event.cookies)
 	) {
-		const data = lists.id === null ? fixturePlaylists(current, q.get('songId')) : fixturePlaylist(current, lists.id);
+		const data = fixturePlaylist(current, lists.id);
 		// An id that isn't one of them is the route's 404.
 		if (data === null) return refuse(404, 'not_found');
 		return json({ ok: true, data } satisfies ApiOk<unknown>);
@@ -270,6 +271,7 @@ export function fixtureRead(event: ReadEvent, key: ReadKey): Read<unknown> | nul
 		return readFail(500, 'internal', true);
 	if (!current || current.holdLoads || !fixturesOn() || !localCaller(event) || !joinedSingerId(event.cookies))
 		return null;
+	if (key.kind === 'playlists') return readOk(fixturePlaylists(current, key.songId));
 	if (key.kind === 'shelves') {
 		if (key.phase !== null && !isPhase(key.phase)) return readFail(400, 'bad_request');
 		return readOk(fixtureShelves(current, key.phase));

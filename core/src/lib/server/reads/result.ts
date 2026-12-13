@@ -33,4 +33,5 @@ export type ReadEvent = CallerEvent & { getClientAddress(): string };
 export type ReadKey =
 	| { kind: 'crates'; query: URLSearchParams }
 	| { kind: 'crate'; id: string }
-	| { kind: 'shelves'; phase: string | null };
+	| { kind: 'shelves'; phase: string | null }
+	| { kind: 'playlists'; songId: string | null };
