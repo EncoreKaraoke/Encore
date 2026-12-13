@@ -99,6 +99,8 @@ jobs:
           # The /components/enc gallery in every frame and toggle (phases and text sizes), as core-component runs it.
           - { slice: component, args: --project=component }
           - { slice: parity, args: --project=parity }
+          # core-tv's text fit: a push to main skips it after a PR head ran it, so two PRs that break it together show here.
+          - { slice: tv, args: --project=tv }
     container:
       image: mcr.microsoft.com/playwright:v1.56.1-noble
       options: --ipc=host

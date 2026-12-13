@@ -48,6 +48,26 @@ test('ci.yml: a draft PR skips core-parity, core-component and core-tv; ready_fo
 		expect(flat(wf.jobs[name]!.if!), name).toContain('github.event.pull_request.draft != true');
 });
 
+// A push to main runs the three Playwright legs only for a change none of their PR triggers matched: the rest ran
+// on their PR heads. Nightly runs all three projects, so two PRs that only break together still show there.
+test('ci.yml: a push to main skips core-parity, core-component and core-tv after a PR head ran them', () => {
+	const wf = load('ci.yml');
+	const changes = wf.jobs.changes!;
+	const skip = ['ui', 'fixtures', 'parity', 'tvspec'].map((f) => `steps.filter.outputs.${f} != 'true'`).join(' && ');
+	for (const out of ['component', 'tv', 'parity']) {
+		const expr = flat(changes.outputs![out]!);
+		expect(expr, out).toContain(`github.event_name == 'push' && github.ref == 'refs/heads/main' && (${skip} && 'true'`);
+	}
+	const filter = changes.steps!.find((s) => (s as { id?: string }).id === 'filter')!;
+	expect(flat(filter.if!)).toContain("github.event_name == 'push' && github.ref == 'refs/heads/main'");
+	// tvperf is 'true' on every push, so core-tv reads it on a PR only.
+	expect(flat(wf.jobs['core-tv']!.if!)).toContain(
+		"github.event_name == 'pull_request' && needs.changes.outputs.tvperf"
+	);
+	const nightly = readFileSync(join(import.meta.dir, '../../../../.github/workflows/nightly.yml'), 'utf8');
+	for (const project of ['component', 'parity', 'tv']) expect(nightly).toContain(`args: --project=${project} }`);
+});
+
 test("ci.yml: a queue group's core job skips gate:measured", () => {
 	const step = load('ci.yml').jobs.core!.steps!.find((s) => s.run === 'bun run gate:measured')!;
 	expect(step.if).toContain("github.event_name != 'merge_group'");
