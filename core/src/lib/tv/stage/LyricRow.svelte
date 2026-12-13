@@ -50,7 +50,10 @@
 	const subWipe = $derived(!!engine && fillSub && !!line.readingTiming && sub === line.reading);
 
 	const by = $derived(line.part === 'a' ? singer : line.part === 'b' ? partner : null);
-	const colour = $derived(by ? `var(--enc-color-singer-${by.slot})` : 'var(--enc-color-accent-primary)');
+	// TV-77 (DL-BLD-174, DL-BLD-180): the sung fill clears 4.5 : 1 on the stage. Pink and slot 1 take the lighter
+	// `text.sung`, slot 7's tomato its own step; the other singer colours already clear it.
+	const SUNG: Record<number, string> = { 1: 'var(--enc-color-text-sung)', 7: 'var(--enc-color-text-sung-7)' };
+	const colour = $derived(by ? (SUNG[by.slot] ?? `var(--enc-color-singer-${by.slot})`) : 'var(--enc-color-text-sung)');
 	// Each row's share of the line, so a two-row line wipes its first row, then its second.
 	const rowSung = (i: number) => Math.min(1, Math.max(0, sung * line.rows.length - i));
 </script>

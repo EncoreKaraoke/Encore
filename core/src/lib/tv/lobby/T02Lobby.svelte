@@ -221,14 +221,13 @@
 			<!-- DL-BLD-86 (#3863): a T-06 band hides the lit plate, so the label shows under one too (`.under-band`). -->
 			<p class="name dim" class:under-band={sign === 'up-next'} data-drop="3" data-next-up>{t.tv.t02.nextUp}</p>
 			<p class="hero" data-hero><NeonWord text={namesOf(next, tv.people)} size="lyric" glow={nextSlot} /></p>
-			<!-- One text box clamped at 2 lines: the artist is the title's `::after`, in the secondary colour, so a wrapped
-			     line is one box and the clamp is that box's own (no line hidden past it reads as cut or overlapping). A held
-			     hero's On hold tag follows it on its last line, whole (DL-BLD-173). -->
+			<!-- The title alone, clamped at 2 lines (DL-BLD-175: T-03 names the artist seconds later). A held hero's On
+			     hold tag follows it on its last line, whole (DL-BLD-173). -->
 			<p class="name song" data-song-line>
 				{#if next.status === 'picking'}
 					<em>{t.tv.line.picking}</em>
 				{:else if next.song}
-					<bdi class="clamp" data-artist={t.tv.t03.byArtist(next.song.artist)}>{next.song.title}</bdi>
+					<bdi class="clamp">{next.song.title}</bdi>
 					{#if next.status === 'held'}<HeldTag />{/if}
 				{/if}
 			</p>
@@ -290,6 +289,7 @@
 					maxRows={3}
 					people={tv.people}
 					skip={next?.id}
+					titles={false}
 				/>
 			{/if}
 			{#if duet && duetBody}
@@ -410,11 +410,7 @@
 		-webkit-line-clamp: 1;
 		line-clamp: 1;
 	}
-	.song .clamp::after {
-		content: attr(data-artist);
-		color: var(--enc-color-text-secondary);
-	}
-	/* DL-BLD-173: the text box shrink-wraps, so the tag sits after the artist, and on the last line when it wraps. */
+	/* DL-BLD-173: the text box shrink-wraps, so the tag sits after the title, and on the last line when it wraps. */
 	.song:has(> :global([data-held])) {
 		display: flex;
 		align-items: last baseline;

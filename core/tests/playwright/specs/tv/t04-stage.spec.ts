@@ -333,7 +333,8 @@ test('T-04-AT-05: Next up names Jo at theo; the finale is the last song; the las
 	browser,
 	world
 }) => {
-	const theo = await open(browser, world.baseURL, 'at=theo');
+	// Up next all song (D-44 `next: always`): the states keep the default, near the end (DL-BLD-176).
+	const theo = await open(browser, world.baseURL, 'at=theo&next=always');
 	try {
 		await expect(theo.page.locator(`${STAGE} .next`)).toContainText('Jo');
 	} finally {
@@ -344,14 +345,14 @@ test('T-04-AT-05: Next up names Jo at theo; the finale is the last song; the las
 		['jo', ['Priya', 'Mina']],
 		['duet', ['Sam']]
 	] as const) {
-		const o = await open(browser, world.baseURL, `at=${at}`);
+		const o = await open(browser, world.baseURL, `at=${at}&next=always`);
 		try {
 			for (const n of names) await expect(o.page.locator(`${STAGE} .next`), at).toContainText(n);
 		} finally {
 			await o.ctx.close();
 		}
 	}
-	const finale = await open(browser, world.baseURL, 'at=finale');
+	const finale = await open(browser, world.baseURL, 'at=finale&next=always');
 	try {
 		await expect(finale.page.locator(`${STAGE} .next`)).toHaveText('Last song of the night');
 	} finally {
@@ -410,7 +411,7 @@ test('T-04-AT-05: Next up names Jo at theo; the finale is the last song; the las
 });
 
 test('T-04-AT-05: at crowd8#duet, Next up never names the two on stage', async ({ browser, world }) => {
-	const { ctx, page } = await open(browser, world.baseURL, 'at=crowd8&state=T-04/duet');
+	const { ctx, page } = await open(browser, world.baseURL, 'at=crowd8&state=T-04/duet&next=always');
 	try {
 		// The two are on stage first, so the check below can't pass on a fixture that lost them.
 		await expect(page.locator(`${STAGE} header`)).toContainText('Bartholomew');
@@ -439,7 +440,7 @@ test('T-04 (#4303, TVS-20): the host chip sits in the bottom band just before th
 		await hosted.ctx.close();
 	}
 	// R4C-26: at ×1.3 Next up's title would be cut under 8 em, so the chip gives way (it's in Who's here too).
-	const big = await open(browser, world.baseURL, 'at=theo&host=alex', 1.3);
+	const big = await open(browser, world.baseURL, 'at=theo&host=alex&next=always', 1.3);
 	try {
 		await expect(big.page.locator(`${STAGE} .next`)).toBeVisible();
 		await expect(big.page.locator(`${STAGE} footer [data-host]`)).toBeHidden();

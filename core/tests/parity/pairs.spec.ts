@@ -994,8 +994,8 @@ const TV_KNOWN: Record<string, string> = {
 	'T-01 Crowd': 'EncoreUI-Assets#18 "Anne-Marie is singing" over T-01',
 	'T-01 Someone joins': 'EncoreUI-Assets#18 "Theo is singing" over T-01',
 	// #4218's ruling: a line row's song that would show under 3 em leaves the row. The duet row "Alex & Anne-Marie"
-	// leaves Islands in the Stream that little room, so the app drops it; the prototype wraps it under the chip.
-	'T-02 Crowd': "#4218: a line row's song under 3 em leaves the row; the prototype wraps it under the duet chip",
+	// leaves Islands in the Stream that little room, so the app drops it; the prototype wraps it under the chip. (T-02's
+	// rows are names only, DL-BLD-175, so its Crowd pair reads the prototype's rows to their names.)
 	'T-13 Crowd': "#4218: a line row's song under 3 em leaves the row; the prototype wraps it under the duet chip",
 	// The two-line duet sign leaves no room for the Then row at 1.0 by the spec's own sizes, so it folds (fitCol).
 	'T-03 Duet 2': "EncoreUI-Assets#15 the long-name duet's height check",

@@ -244,13 +244,14 @@ test('C11 lyric rows: the TV-20 DOM, duet labels and the sung colour per part', 
 	const sung = await duet.locator('.ly[data-role="cur"] .ly-fill').evaluate((e) => getComputedStyle(e).color);
 	const pink = await page.evaluate(() => {
 		const probe = document.createElement('span');
-		probe.style.color = 'var(--enc-color-accent-primary)';
+		probe.style.color = 'var(--enc-color-text-sung)';
 		document.body.append(probe);
 		const c = getComputedStyle(probe).color;
 		probe.remove();
 		return c;
 	});
-	expect(sung, 'a "both" line wipes in the main pink').toBe(pink);
+	// TV-77 (DL-BLD-174): the sung fill is the pink's lighter `text.sung` step.
+	expect(sung, 'a "both" line wipes in text.sung').toBe(pink);
 });
 
 // PR evidence, not a check: `C11_SHOTS=1` saves every state at 1.0 and 1.3 into the test's output folder.

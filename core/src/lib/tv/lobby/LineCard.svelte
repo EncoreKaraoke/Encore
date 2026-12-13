@@ -19,7 +19,8 @@
 		people,
 		empty,
 		skip,
-		chip = 'sm'
+		chip = 'sm',
+		titles = true
 	}: {
 		turns: readonly TvTurn[];
 		more: number;
@@ -31,6 +32,8 @@
 		skip?: string;
 		/** The rows' chip: T-02's `sm` (G-26), T-13's `md` (T-13 §3). */
 		chip?: 'sm' | 'md';
+		/** The rows' song titles. T-02's rows are names only (DL-BLD-175): only "Picking another song" takes its place. */
+		titles?: boolean;
 	} = $props();
 
 	const listed = $derived(turns.map((turn, i) => ({ turn, n: i + 1 })).filter((x) => x.turn.id !== skip));
@@ -48,15 +51,17 @@
 				<span class="n" aria-hidden="true">{n}</span>
 				<span class="who">
 					{#if singer}<TvChip person={singer} partner={partner} size={chip} />{/if}
-					<span class="song">
-						<span class="st">
-							{#if turn.status === 'picking'}
-								<em>{t.tv.line.picking}</em>
-							{:else}
-								<bdi>{turn.song?.title ?? ''}</bdi>
-							{/if}
+					{#if titles || turn.status === 'picking'}
+						<span class="song">
+							<span class="st">
+								{#if turn.status === 'picking'}
+									<em>{t.tv.line.picking}</em>
+								{:else}
+									<bdi>{turn.song?.title ?? ''}</bdi>
+								{/if}
+							</span>
 						</span>
-					</span>
+					{/if}
 				</span>
 				<!-- Beside the song, not in it: the song is cut first and the tag stays whole. -->
 				{#if turn.status === 'held'}<HeldTag />{/if}

@@ -282,7 +282,7 @@
 	{/if}
 	<div class="middle">
 		{#if viz && !words}<StageViz live={vizLive} energy={viz.energy} clock={clock} />{/if}
-		<div class="lyrics" bind:this={region}>
+		<div class="lyrics" data-instrumental={instrumental || undefined} bind:this={region}>
 			{#if !lines}
 				<div class="none">
 					<!-- The top band names the song, so the title shows here only while nothing does: Words only (T-14), or
@@ -470,10 +470,15 @@
 		block-size: 1em;
 		color: var(--enc-color-accent-late);
 	}
-	/* TV-74: a damage-exempt box, its own paint layer so its tick repaints it alone. */
+	/* TV-77: under the count, the upcoming lines' text.dim measured 4.43 : 1, so they take DL-BLD-171's duet step. */
+	.lyrics[data-instrumental] :global(.ly:is([data-role='next'], [data-role='far'])) {
+		color: var(--enc-color-text-secondary);
+	}
+	/* TV-74: a damage-exempt box, its own paint layer so its tick repaints it alone. All `text.primary`, as the line
+	   (TV-77, DL-BLD-174: secondary measured 4.43 : 1 here). */
 	.count {
 		position: relative;
-		color: var(--enc-color-text-secondary);
+		color: var(--enc-color-text-primary);
 		font-variant-numeric: tabular-nums;
 	}
 	.none {

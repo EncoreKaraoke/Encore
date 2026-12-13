@@ -3504,8 +3504,9 @@ open duet.
 - **The parts:** `LineCard` (C6 on the TV, keyed rows, each one line "{n} {name} · {song}" with the song cut first,
   DL-BLD-74, and left out under 3 em, #4218; "Picking another song" and the quiet On hold tag, always whole: the
   chip and song share what it leaves, #4533; on T-02 it is "Then" and starts after the hero, `skip`, each row keeping
-  its place number and "+ n more" counting the rest, DL-BLD-168; the tag is `HeldTag`, which a held hero's song line
-  draws too, after the artist and on its last line when it wraps, DL-BLD-173),
+  its place number and "+ n more" counting the rest, DL-BLD-168, and its rows names only, `titles={false}` (a
+  picking row still says so), DL-BLD-175; the tag is `HeldTag`, which a held hero's song line draws too, after the
+  title and on its last line when it wraps, DL-BLD-173),
   `IdeaCard`, `Rotator` (one child at a time on `tvClock`'s slot, a 420 ms opacity fade, a swap under reduced motion;
   while it rotates, new items show at the next tick, never swapping the card on show, #5271 nit 6) and `WhosHere`
   (the bubbles and "n here" at every headcount, DL-OWN-23; the host chip last; the newest arrival, as T-01 reads it,
@@ -3695,6 +3696,12 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   unfolded.
 - **Instrumental (#5004):** the server says only playing or paused. A playing song in a lyric gap of 8 s or more before
   the next line (`longGap`, from the song's start for the first) is drawn `instrumental`, with the engine's countdown.
+  The countdown is `text.primary`, and the lines waiting under it take `text.secondary` (DL-BLD-171's duet step), so
+  both clear TV-77's 4.5 : 1 over the stage.
+- **Sung colour (TV-77, DL-BLD-174, DL-BLD-180):** a solo song's sung words, and a duet's slot 1 parts, are
+  `text.sung` (the sign pink one step lighter); slot 7's are `text.sung-7`; every other slot keeps its singer colour.
+- **Next up in the fixtures (DL-BLD-176):** a fixture state renders what the app renders, so the pill shows only in
+  the last 20 s (`T-04/soon`). A spec that needs it at any time opens the state with `&next=always`.
 - **Beat dots:** their `animation-duration` is set once per song from `beat.bpm` (`beatMsOf` in `$lib/beat.ts`, the
   phone's beat ring's too, #5004). A song with no tempo has no dots (spec §8, #5040 ruling); the
   fixtures' song on stage has 120 bpm, so the parity frames keep them (`?state=T-04/no-tempo` has none). The phone's ring keeps its token's 500 ms.

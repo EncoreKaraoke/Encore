@@ -585,6 +585,11 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 	if (o.extras) room.tv.extras = extrasOverride(o.extras) ?? undefined;
 	// D-44: Behind the lyrics for this fixture room, the TV's and the phones' (the room's own settings, D-32).
 	if (o.behind) s.room.settings = { ...(s.room.settings ?? toRoomSettings(DEFAULT_ROOM_SETTINGS)), tvBehind: o.behind };
+	// D-44: Up next all song, when a spec asks (DL-BLD-176: the states themselves keep the default).
+	if (o.next) {
+		const set = (s.room.settings ?? toRoomSettings(DEFAULT_ROOM_SETTINGS)) as RoomSettings;
+		s.room.settings = { ...set, tvOnScreen: { ...set.tvOnScreen, next: o.next } };
+	}
 	if (o.reading || o.english)
 		s.room.settings = {
 			...(s.room.settings ?? toRoomSettings(DEFAULT_ROOM_SETTINGS)),
@@ -989,9 +994,7 @@ function applyTvState(room: FixtureRoom, name: (typeof STATES)[keyof typeof STAT
 		};
 	}
 	if (name === 'T-10' || name === 'T-10/long') featuredCard(room, name === 'T-10/long', nowMs);
-	// T-04's states show who sings next all song, as the prototype's frames do; real rooms keep D-44's "near the end"
-	// default (#2890).
-	if (T04_STATES.has(name)) (s.room.settings as RoomSettings).tvOnScreen.next = 'always';
+	// T-04 keeps D-44's "near the end" default (DL-BLD-176): the fixtures show what the app shows.
 	// T-04: 15 s left, so Next up has turned to Get ready; and a song with no lyrics.
 	if (name === 'T-04/soon' && s.now) s.now.positionSec = Math.max(0, s.now.durationSec - 15);
 	if (name === 'T-04/nolyrics') room.tv.lyrics = false;
@@ -1080,22 +1083,6 @@ function bandOverLobby(room: FixtureRoom, failed: boolean, nowMs: number): void 
 }
 
 const PHASE_STATES = { 'T-09/warmup': 'warmup', 'T-09/peak': 'peak', 'T-09/late': 'late' } as const;
-
-/** The song stage's states (T-04, its paused frame, no lyrics, a key move, a room notice, a duet, a cheer wave, an
- *  instrumental stretch, a slow network). `T-04/soon` keeps the default: its last 20 s show Next up under "near the
- *  end" too, so it checks that mode. */
-const T04_STATES: ReadonlySet<string> = new Set([
-	'T-04',
-	'paused',
-	'T-04/nolyrics',
-	'T-04/key-up',
-	'T-04/notice',
-	'T-04/duet',
-	'T-04/wave',
-	'T-04/instrumental',
-	'T-04/slow',
-	'T-04/no-tempo'
-]);
 
 const CROWD = /^crowd\d+$/;
 /** T-02's long open calls (#5040): who asks, for "Bohemian Rhapsody (Remastered 2011)". */

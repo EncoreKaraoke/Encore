@@ -31,7 +31,7 @@ export function tvStates(screen: string): string[] {
  *  not a word. A word is seen when its element is drawn
  *  (no `display: none`, `visibility: hidden` or a 0 opacity anywhere up its tree, as BottomBand paints its looks ahead
  *  at 0), is not a 1 px screen-reader box (TvBubbles' names), and is on the screen. A `::before` or `::after` string
- *  is text on screen too (T-02's artist is its title's `::after`). */
+ *  is text on screen too (an idea card's artist is its title's `::after`). */
 export function wordsOn(page: Page, skip: string[] = []): Promise<string[]> {
 	return page.evaluate((skip) => {
 		const root = document.querySelector('[data-tv-root]') ?? document.body;
@@ -62,6 +62,10 @@ export function wordsOn(page: Page, skip: string[] = []): Promise<string[]> {
 				const s = (attr ? el.getAttribute(attr) : /^"(.*)"$/.exec(c)?.[1])?.trim();
 				if (s && shown(el)) text.push(s);
 			}
-		return text.join(' ').split(/\s+/).filter(Boolean);
+		// 04 §9 (DL-BLD-175): a token with no letter or digit ("-", "&", "+") is not a word.
+		return text
+			.join(' ')
+			.split(/\s+/)
+			.filter((w) => /[\p{L}\p{N}]/u.test(w));
 	}, skip);
 }

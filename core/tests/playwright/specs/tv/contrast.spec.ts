@@ -1,8 +1,7 @@
 // 04 §9 Contrast (TV-77, DL-BLD-171): every visible text node is at least 4.5 : 1 against what it is drawn on, on
 // every T- state in the fixtures (the parity pair list's app URLs). Each node's box is shot at 960 × 540, DPR 2, with
 // all text hidden; its contrast is the 10th percentile of its computed colour against those pixels (the 10 % worst
-// background under it). The worst node per state is an annotation.
-// shortcut: report-only (nodes under the floor are annotations) until #5501 settles the sung colour's tokens.
+// background under it). The worst node per state is an annotation, and a node under the floor fails (DL-BLD-174).
 import type { Page } from '@playwright/test';
 import { PNG } from 'pngjs';
 import { test, expect } from '../../world/fixtures';
@@ -112,6 +111,7 @@ for (const id of SCREEN_IDS.filter((s) => s.startsWith('T-')))
 		test.skip(urls.length === 0, `${id} has no parity pair`);
 		test.setTimeout(30_000 + urls.length * 10_000);
 		const { ctx, page } = await tvStatePage(browser, world.baseURL, DPR);
+		const failing: string[] = [];
 		try {
 			for (const url of urls) {
 				await page.goto(url);
@@ -122,8 +122,11 @@ for (const id of SCREEN_IDS.filter((s) => s.startsWith('T-')))
 				const note = under.length ? `under ${FLOOR} : 1: ${under.join('; ')}` : `worst ${worst}`;
 				test.info().annotations.push({ type: url, description: note });
 				expect(worst, `${url} has text`).not.toBe('no text');
+				if (under.length) failing.push(`${url}: ${under.join('; ')}`);
 			}
 		} finally {
 			await ctx.close();
 		}
+		// Every state is read first, so one run lists them all.
+		expect(failing, `text under ${FLOOR} : 1`).toEqual([]);
 	});

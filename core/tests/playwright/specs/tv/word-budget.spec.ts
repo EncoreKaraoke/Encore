@@ -1,8 +1,11 @@
 // 04 §9 Words on screen (DL-OWN-23, DL-OWN-24): the visible words on every fixture state of T-02 and T-04 (the parity
 // pair list's app URLs, 05 §4.1), as the whitespace-split text of visible, unclipped text nodes (a number or a code
 // word is one). T-02's median is at most 25 (T-02 test 15); T-04's, outside the lyric region and the cheer lane, at
-// most 5 (T-04-AT-20). Each state's count and words are an annotation, so the run shows where the words are.
-// shortcut: report-only (the median is an annotation) until #5501 rules T-02's budget and T-04's fixture Up next.
+// most 5 (T-04-AT-20). Each state's count and words are an annotation, so the run shows where the words are. A token
+// with no letter or digit is not a word, and the states are the app as built, with no fixture Up next (DL-BLD-175, 176).
+// shortcut: report-only (the median is an annotation) until the UI is done and the budgets are settled. T-02 reads a
+// median of 31 after DL-BLD-175 (T-02 test 15 keeps it report-only, OD-22). T-04 reads 8 without the fixture Up next,
+// from the host chip, the Paused tag and the long-title states (#5585).
 import { test, expect } from '../../world/fixtures';
 import { tvStatePage, tvStates, wordsOn } from '../../world/tv-words';
 

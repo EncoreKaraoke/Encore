@@ -31,7 +31,14 @@ test('`T-04/instrumental` plays on in an instrumental stretch; `T-04/slow` is th
 	expect(room('theo', 'T-04/instrumental').snapshot.now?.state).toBe('instrumental');
 	const slow = room('theo', 'T-04/slow').snapshot;
 	expect(slow.now).toEqual(room('theo', 'T-04').snapshot.now);
-	// Each shows who sings next all song, as the prototype's frames do.
-	for (const state of ['T-04/duet', 'T-04/wave', 'T-04/instrumental', 'T-04/slow'] as const)
-		expect((room('theo', state).snapshot.room.settings as RoomSettings).tvOnScreen.next).toBe('always');
+});
+
+test('DL-BLD-176: each keeps D-44\'s "near the end" Up next; `next=always` is the opt-in', () => {
+	const next = (state: keyof typeof STATES, overrides = {}) =>
+		(buildFixture({ at: 'theo', states: [state], overrides }, NOW).snapshot.room.settings as RoomSettings).tvOnScreen
+			.next;
+	for (const state of ['T-04/duet', 'T-04/wave', 'T-04/instrumental', 'T-04/slow'] as const) {
+		expect(next(state)).toBe('end');
+		expect(next(state, { next: 'always' })).toBe('always');
+	}
 });

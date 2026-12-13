@@ -26,6 +26,7 @@
   --enc-color-neon-pink-tube: #ffe0ec; /* Sign pink, the pale lit glass core. */
   --enc-color-neon-pink-glow: #ff3d8b; /* Sign pink, the light the tube throws. */
   --enc-color-neon-pink-dim: #5a2444; /* Sign pink, switched off. */
+  --enc-color-neon-pink-lyric: #ff6ba6; /* Sign pink, one step lighter: the sung lyric fill on the TV, >= 4.5 : 1 on the lyric stage (TV-77). */
   --enc-color-neon-cyan-tube: #dcfeff; /* Electric cyan, lit core. */
   --enc-color-neon-cyan-glow: #2de2e6; /* Electric cyan, glow. */
   --enc-color-neon-cyan-dim: #1b4b5c; /* Electric cyan, switched off. */
@@ -40,6 +41,7 @@
   --enc-color-hue-lime: #b6f24a; /* Lime tube (singer colour). */
   --enc-color-hue-gold: #ffd84a; /* Gold tube (singer colour, warning). */
   --enc-color-hue-tomato: #ff5e4d; /* Tomato tube (singer colour, error). */
+  --enc-color-hue-tomato-lyric: #ff6b5b; /* Tomato, one step lighter: slot 7's sung lyric fill on the TV, >= 4.5 : 1 with margin on the lyric stage (TV-77). */
   --enc-color-hue-sky: #4fa9ff; /* Sky tube (singer colour). */
   --enc-color-hue-mint: #46f0b0; /* Mint tube (singer colour, ready). */
   --enc-color-hue-violet: #e15cff; /* Violet tube (singer colour). */
@@ -97,6 +99,8 @@
   --enc-color-text-primary: var(--enc-color-paper-rice); /* Everything you must read. */
   --enc-color-text-secondary: var(--enc-color-paper-smoke); /* Supporting lines: artist, place, captions. */
   --enc-color-text-dim: var(--enc-color-paper-haze); /* Dim lyric lines and hints; large text only, never small body text. */
+  --enc-color-text-sung: var(--enc-color-neon-pink-lyric); /* The sung part of a TV lyric line: solo songs, and singer slot 1's parts on a duet (TV-77). */
+  --enc-color-text-sung-7: var(--enc-color-hue-tomato-lyric); /* The sung part of a TV lyric line for singer slot 7 (tomato) on a duet (TV-77). */
   --enc-color-text-on-neon: var(--enc-color-ink-2); /* Text sitting on a lit neon fill (buttons, avatars). */
   --enc-color-text-on-paper: var(--enc-color-ink-2); /* Text on the rice-paper toast. */
   --enc-color-text-error: var(--enc-color-hue-blush); /* Error words on an error plate. */
