@@ -129,7 +129,7 @@
 		grid-column: 2;
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
-		/* A hairline between a line's two rows: a wiping row's bounds never touch the other, so neither is promoted
+		/* A hairline between a line's rows: a wiping row's bounds never touch the next, so none is promoted
 		   for overlap (T-04 §8). */
 		row-gap: var(--enc-space-3xs);
 		min-width: 0;
@@ -200,9 +200,17 @@
 	.row[data-live] + .row[data-live] .ly-fill {
 		transform: translateX(100%);
 	}
+	/* #5641: a later row past its turn on the sung line (the engine's `data-sung`, a middle row of three) rests sung. */
+	.row[data-live] + .row[data-live]:global([data-sung]) :is(.ly-wipe, .ly-fill) {
+		transform: none;
+	}
 	/* Set by the stage's fit (TV-08): a too-wide row steps down to the dim size, and only then wraps. */
 	.ly:global([data-step]) {
 		font-size: calc(var(--enc-font-size-tv960-lyric-dim) * var(--ly-scale, 1));
+	}
+	/* #5641: a line taller than the region even at the dim size shrinks by the fit's `--ly-fit` until it fits. */
+	.ly:global([data-step][data-shrink]) {
+		font-size: calc(var(--enc-font-size-tv960-lyric-dim) * var(--ly-scale, 1) * var(--ly-fit, 1));
 	}
 	/* Balanced, so a wrap never leaves one word on a line of its own (Chrome before 114 wraps as before). */
 	.ly:global([data-step='wrap']) .row {

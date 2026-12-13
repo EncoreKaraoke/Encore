@@ -11,7 +11,7 @@ import type { createClock } from '../clock';
 import { lineBounds, wordGap, type LyricLine, type LyricsDoc, type LyricWord } from '../lyrics';
 import type { BuiltLine, LinePart } from './types';
 
-/** TV-08: a longer line splits into two rows at build. The owner's ruling (#3590) moves 04's 28 to about two thirds of
+/** TV-08: a longer line splits into rows at build. The owner's ruling (#3590) moves 04's 28 to about two thirds of
  *  the screen: the sign face runs about 18 px a character at the 48 px lyric size, so 38 is about 680 of the 960, inside
  *  T-04's 698 px column. At 28 a split line's rows ran about a third of the screen. Both are at the default look and
  *  the TV's own root size; `rowCap` follows the column at a bigger one. */
@@ -76,9 +76,10 @@ export interface RowTiming {
 	words: TimedWord[];
 }
 
-/** The split point of a too-long line: the word boundary nearest the middle of its text by width, never three rows,
- *  and one that leaves no closing mark or small kana starting a row or opening mark ending one when there is one. */
-function splitAt(words: readonly LyricWord[]): number {
+/** The first cut of a too-long line: the word boundary nearest `share` of its text by width whose first row fits
+ *  `max` (any, when its first unit alone is wider), and one that leaves no closing mark or small kana starting a row or
+ *  opening mark ending one when there is one. */
+function splitAt(words: readonly LyricWord[], share: number, max: number): number {
 	const text = words.map((w, i) => w.word + wordGap(words, i));
 	const total = widthOf(text.join('').trimEnd());
 	let at = 0;
@@ -86,7 +87,8 @@ function splitAt(words: readonly LyricWord[]): number {
 	let allowed = [0, Infinity];
 	for (let i = 0; i < words.length - 1; i++) {
 		at += widthOf(text[i]!);
-		const gap = Math.abs(total / 2 - at);
+		const over = at - widthOf(text[i]!.slice(words[i]!.word.length)) > max;
+		const gap = Math.abs(total * share - at) + (over ? total : 0);
 		if (gap < best[1]!) best = [i + 1, gap];
 		const ok = !NO_START.test(words[i + 1]!.word) && !NO_END.test(words[i]!.word);
 		if (ok && gap < allowed[1]!) allowed = [i + 1, gap];
@@ -106,12 +108,20 @@ function rowOf(words: readonly LyricWord[]): { text: string; timing: RowTiming }
 	return { text, timing: { start: timed[0]!.start, end: timed.at(-1)!.end, words: timed } };
 }
 
-/** TV-08: one row, or two split near the middle when the line is over `max` width units (`widthOf`). */
+/** TV-08: one row, or as many as a line over `max` width units (`widthOf`) needs, cut evenly by width: two split near
+ *  the middle, three near each third (#5641: a row the stage had to wrap lit all its visual lines at once). */
 export function splitRows(words: readonly LyricWord[], max = ROW_MAX_CHARS): { text: string; timing: RowTiming }[] {
+	return cutRows(words, max, 0);
+}
+/** `n` rows at least: the rest of a line keeps the count its first cut was made for. A cut drops the gap at it, so
+ *  `rows` rows hold `rows × (max + 1) − 1` units; a row that still comes out wider is cut again. */
+function cutRows(words: readonly LyricWord[], max: number, n: number): { text: string; timing: RowTiming }[] {
 	const text = words.map((w, i) => w.word + wordGap(words, i)).join('');
-	if (widthOf(text.trimEnd()) <= max || words.length < 2) return [rowOf(words)];
-	const at = splitAt(words);
-	return [rowOf(words.slice(0, at)), rowOf(words.slice(at))];
+	const width = widthOf(text.trimEnd());
+	const rows = Math.max(n, Math.ceil((width + 1) / (max + 1)));
+	if (rows < 2 || words.length < 2) return [rowOf(words)];
+	const at = splitAt(words, 1 / rows, max);
+	return [rowOf(words.slice(0, at)), ...cutRows(words.slice(at), max, rows - 1)];
 }
 
 const timed = (w: LyricWord) => Number.isFinite(w.start) && Number.isFinite(w.end) && w.end >= w.start;
@@ -320,6 +330,8 @@ interface Pair {
 	still: boolean;
 	/** #4331: running off 1 to ease back to the clock (`sync`). */
 	easing: boolean;
+	/** #5641: a later row past its turn on the current line, resting sung (`data-sung`), as a middle row of three must. */
+	sung: boolean;
 }
 
 export interface RowParts {
@@ -442,14 +454,14 @@ export function createLyricsEngine(o: {
 		running = playing;
 		// The line moved on: its pairs go in the task that moves the rows, never a frame before it, when a later row
 		// would rest unlit while its line is still the sung one (#3678).
-		const drop: Animation[] = [];
+		const drop: (() => void)[] = [];
 		for (const p of pairs) arm(p, pos, changed, drop);
 		if (resting) for (const p of pairs) still(p);
 		// A retime reaches the stage in the task that moves the rows, or in a task of its own when no line moved.
 		const now = lines;
-		if (moved) later(() => (drop.forEach((a) => a.cancel()), retimed && o.onLines?.(now), o.onLine(at)));
+		if (moved) later(() => (drop.forEach((f) => f()), retimed && o.onLines?.(now), o.onLine(at)));
 		else {
-			drop.forEach((a) => a.cancel());
+			drop.forEach((f) => f());
 			if (retimed) later(() => o.onLines?.(now));
 		}
 	}
@@ -458,7 +470,7 @@ export function createLyricsEngine(o: {
 	 *  still holds one): the current line's first row from the moment the line is current, a later row from a check
 	 *  before its first word, each to its last. Out of its time the pair is cancelled and the row rests by its own
 	 *  style. Made, it is played or paused only when the clock's run flips, never per check. */
-	function arm(p: Pair, pos: number, changed: boolean, drop: Animation[]): void {
+	function arm(p: Pair, pos: number, changed: boolean, drop: (() => void)[]): void {
 		if (p.still) {
 			// A held row goes back to its own style, or to a pair made again, the moment the engine looks at it again.
 			for (const el of p.els) el.style.removeProperty('transform');
@@ -471,9 +483,18 @@ export function createLyricsEngine(o: {
 		// The reading's pair is the line's second wipe (T-04 §8, DL-BLD-200): lit the whole line, as its first row is.
 		const next = p.index === READING ? undefined : p.line.timing?.[p.index + 1];
 		const until = next ? Math.min(p.row.end, next.start - lead) : Math.max(p.line.end ?? 0, p.row.end);
-		const lit = lines.indexOf(p.line) === current && (p.index <= 0 || pos >= p.row.start - lead) && pos < until;
+		const cur = lines.indexOf(p.line) === current;
+		const lit = cur && (p.index <= 0 || pos >= p.row.start - lead) && pos < until;
+		const sung = p.index > 0 && cur && pos >= until;
+		// Its rest sung ends with its pairs, in the task that moves the rows: a frame before, it would flash unsung.
+		const row = p.els[0].parentElement;
+		if (sung !== p.sung && row) {
+			if (sung) row.setAttribute('data-sung', '');
+			else drop.push(() => p.sung || row.removeAttribute('data-sung'));
+		}
+		p.sung = sung;
 		if (!lit) {
-			if (p.anims) drop.push(...p.anims);
+			if (p.anims) for (const a of p.anims) drop.push(() => a.cancel());
 			p.anims = null;
 			p.running = false;
 			p.easing = false;
@@ -529,9 +550,12 @@ export function createLyricsEngine(o: {
 			let pair: Pair | null = null;
 			let gone = false;
 			// The wipe, not the text's inline box: an observer never reports an inline box. It covers the row, so a row the
-			// fit hides is measured once it shows.
-			const unwatch = afterLayout(el.wipe, () => {
+			// fit hides is measured once it shows. The fit is an observer too: one that hid this line (a tall next line)
+			// in the same frame left it unrendered, and its edges would read 0 (#5641), so it waits to show again.
+			const measure = () => {
 				if (gone) return;
+				if (typeof ResizeObserver === 'function' && el.wipe.getClientRects?.().length === 0)
+					return void (unwatch = afterLayout(el.wipe, measure));
 				const width = el.text.parentElement?.getBoundingClientRect().width ?? 0;
 				const kf = rowKeyframes(timing, measureEdges(el.text, timing), width, HOLD_SEC);
 				// `backwards` holds the start until its first word; never `forwards`, so no layer lingers (TV-73). The
@@ -551,13 +575,15 @@ export function createLyricsEngine(o: {
 					running: false,
 					els: [el.wipe, el.fill],
 					still: false,
-					easing: false
+					easing: false,
+					sung: false
 				};
 				pairs.add(pair);
 				// Not yet lit, it has no pair to drop.
 				arm(pair, o.clock.songSec(), true, []);
 				if (resting) still(pair);
-			});
+			};
+			let unwatch = afterLayout(el.wipe, measure);
 			return () => {
 				gone = true;
 				unwatch();

@@ -184,13 +184,14 @@ for (const scale of TV_SCALES)
 		}
 	});
 
-test('T-04-AT-03: a line over 38 characters is two rows, never three; the lane shows its static foot', async ({
+test('T-04-AT-03: a line over 38 characters is two rows; the lane shows its static foot', async ({
 	browser,
 	world
 }) => {
 	const { ctx, page } = await open(browser, world.baseURL, 'at=theo');
 	try {
-		// #3590: the first line (37 characters) is one row; the next (39) is two.
+		// #3590: the first line (37 characters) is one row; the next (39) is two. No fixture line is over two rows'
+		// width, so none is three (#5641).
 		await expect(cur(page).locator('.row')).toHaveCount(1);
 		await expect(page.locator(`${STAGE} .ly[data-role="next"] .row`)).toHaveCount(2);
 		const rows = await page
