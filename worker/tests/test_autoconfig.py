@@ -255,9 +255,10 @@ def test_an_explicit_concurrency_wins_on_any_box() -> None:
     assert hardware.resolve_concurrency(1, device="cpu", cores=64, ram_gb=256.0).count == 1
 
 
-def test_a_song_alone_keeps_its_demucs_workers_on_half_the_cores_from_16() -> None:
-    """A lone song on 16+ cores separates on half of them at the full count's `-j` (#1745): -j 4 at 16 threads
-    beat 32 on a 32-core box. Its `-j` must not halve with the threads: -j 2 was the slow pick (#1177)."""
+def test_a_song_alone_keeps_its_demucs_workers_on_half_the_cores_from_24() -> None:
+    """A lone song on 24+ cores separates on half of them at the full count's `-j` (#1745): -j 4 at 16 threads
+    beat 32 on a 32-core box, and 16 cores ran sooner on all 16 (#4679). Its `-j` must not halve with the
+    threads: -j 2 was the slow pick (#1177)."""
 
     def box(cores: int) -> hardware.Profile:
         return hardware.resolve_profile(
@@ -276,10 +277,11 @@ def test_a_song_alone_keeps_its_demucs_workers_on_half_the_cores_from_16() -> No
     assert (two.separator_share(1), two.separator_share(2)) == (16, 16)
     assert (two.demucs_share(1), two.demucs_share(2)) == (4, 4), "16 cores each still hold the 4 cap"
     assert "16 for a song alone" in two.lines()[1]
+    assert (box(24).separator_share(1), box(24).demucs_share(1)) == (12, 4), "-j from cores, not threads"
     sixteen = box(16)
-    assert (sixteen.separator_share(1), sixteen.demucs_share(1)) == (8, 4), "-j from cores, not threads"
-    assert sixteen.demucs_share(2) == 2
-    assert box(8).separator_share(1) == 8, "under 16 cores a song alone keeps every core"
+    assert (sixteen.separator_share(1), sixteen.separator_share(2)) == (16, 8), "alone, every core under 24"
+    assert (sixteen.demucs_share(1), sixteen.demucs_share(2)) == (4, 2)
+    assert box(8).separator_share(1) == 8
     pinned = hardware.resolve_profile(
         concurrency=2, threads=6, demucs_jobs=None, asr_compute=None, warmup=None, device="cpu", cores=32
     )
@@ -493,7 +495,7 @@ def test_main_hands_the_client_and_the_config_the_resolved_profile(
     assert (cfg.concurrency, cfg.threads, cfg.demucs_jobs, cfg.asr_compute) == (2, 16, 2, "float32")
     got["stems_steps_for"](JobRef(job_id="j", media_id="m", media_dir=str(tmp_path)))
     # The startup fallback is built for two at once; the job's own sees it is running alone.
-    assert [k.get("threads") for k in got["separators"]] == [8, 8], "a lone job: half (#1745)"
+    assert [k.get("threads") for k in got["separators"]] == [8, 16], "a lone job: every core under 24"
     assert [k.get("demucs_jobs") for k in got["separators"]] == [2, 4], "-j from every core"
     got["client"].running = frozenset({"j", "k"})
     got["stems_steps_for"](JobRef(job_id="k", media_id="m", media_dir=str(tmp_path)))

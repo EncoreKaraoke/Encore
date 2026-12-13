@@ -460,9 +460,9 @@ DEMUCS_POOL = "chunks in worker processes, a model each"
 _CORES_PER_DEMUCS_JOB = 4
 _MAX_DEMUCS_JOBS = 4
 #: From this many cores, a song alone separates on half of them, at the `-j` the full count picks: on 32 cores
-#: `-j 4` at 16 threads beat 32 in 7 of 7 interleaved rounds, median 12% (#1745). shortcut: measured on one
-#: 32-core aarch64 box; re-measure on a 16-core or x86 box before trusting the line at 16.
-_HALF_SEPARATOR_MIN_CORES = 16
+#: `-j 4` at 16 threads beat 32 in 7 of 7 interleaved rounds, median 12% (#1745). At 24 half was as fast, at
+#: 16 every core separated 2-5% sooner in 2 of 2 pairs (docs/arch/05-worker.md §9.2, #4679).
+_HALF_SEPARATOR_MIN_CORES = 24
 #: Each pool worker adds about 1 GB while a song separates, on top of about 4 GB for the worker and its
 #: models (#1284: 7.6 GB at `-j 4` against 4.0 GB at `-j 1`), so RAM caps the auto pick too.
 _DEMUCS_WORKER_GB = 1.0
@@ -827,7 +827,7 @@ class Profile:
 
     def separator_share(self, running: int) -> int:
         """A separator's OMP threads, given how many jobs are running as it starts (itself included). Two at
-        once take half the cores each; a song alone takes them all, or half on a box of 16 or more."""
+        once take half the cores each; a song alone takes them all, or half on a box of 24 or more."""
         if not self.split_cores:
             return self.separator_threads.count
         if running <= 1 and self.split_cores >= _HALF_SEPARATOR_MIN_CORES:
@@ -982,7 +982,7 @@ def resolve_profile(
         child = picked_threads
     else:
         # The in-process models take turns behind ML_LOCK, so only the separator children share the cores, and
-        # only with the jobs running when each starts (#1177); a lone pick takes half from 16 cores (#1745).
+        # only with the jobs running when each starts (#1177); a lone pick takes half from 24 cores (#1745).
         picked_threads = Jobs(n, f"auto {n} (cpu, {n} cores; the models take turns)")
         each = max(1, n // jobs.count)
         alone = n // 2 if n >= _HALF_SEPARATOR_MIN_CORES else n
