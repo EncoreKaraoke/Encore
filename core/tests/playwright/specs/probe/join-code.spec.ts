@@ -186,7 +186,9 @@ test.describe('previewed', () => {
 			await page.waitForTimeout(500);
 			await page.screenshot({ path: `${shots}/g04-rest-390.png` });
 		}
-		// Playwright counts aria-disabled as disabled, so the tap is forced: a finger isn't stopped.
+		// Playwright counts aria-disabled as disabled, so the tap is forced: a finger isn't stopped. A forced tap skips the
+		// wait for a still target, so it waits for the sheet's rise to end with Log in on screen (#5450).
+		await expect(cta).toBeInViewport({ ratio: 1 });
 		await cta.click({ force: true });
 		await expect(page.locator('[data-sonner-toast]', { hasText: l.needBoth })).toBeVisible();
 		if (shots) {
