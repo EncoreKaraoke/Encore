@@ -6,8 +6,7 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { requireAdmin } from '$lib/server/host-gate';
-import { SEEN_UNDO_MS } from '$lib/server/admin/needs-you-seen';
-import { isCheckId, type NeedsYouSeenAnswer } from '$lib/contract';
+import { SEEN_UNDO_MS, isCheckId, type NeedsYouSeenAnswer } from '$lib/contract';
 
 /** The ask's item id when that ask is open, else null. */
 function openAsk(app: ReturnType<typeof getApp>, itemId: string | undefined): string | null {

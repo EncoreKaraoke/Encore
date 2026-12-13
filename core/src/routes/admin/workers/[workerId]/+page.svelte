@@ -7,7 +7,7 @@
 </script>
 
 <script lang="ts">
-	import { onMount, untrack } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
@@ -91,11 +91,13 @@
 	let testButton = $state<HTMLElement | null>(null);
 	/** Test opened the sheet from this page, so the entry before `?test` is this page's (#4868). */
 	let testPushed = false;
-	/** Where focus goes once Back has landed: Kit resets focus on a popstate before `afterNavigate` runs. */
+	/** Where focus goes once Back has landed. After the flush: the closing sheet first hands focus back to its opener,
+	 *  which is the h1 when the sheet opened on a navigation. */
 	let afterBack: (() => void) | null = null;
 	afterNavigate(() => {
-		afterBack?.();
+		const then = afterBack;
 		afterBack = null;
+		if (then) void tick().then(then);
 	});
 	async function closeTest(then: () => void = () => testButton?.focus()) {
 		if (testPushed) {

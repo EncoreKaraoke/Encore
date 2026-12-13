@@ -10,6 +10,7 @@
 	import { t } from '$lib/copy/en-admin';
 	import type { AdminSnapshot } from '$lib/contract/state';
 	import type { Metrics, NeedsYouSeenAnswer } from '$lib/contract/admin-http';
+	import { SEEN_UNDO_MS } from '$lib/contract';
 	import { adminRequest } from './api';
 	import { adminStore as s } from './store.svelte';
 	import { firstRun, glance, hiddenFor, hiddenTag, needsRows, showsFirstRun, type NeedsRow } from './home';
@@ -153,7 +154,7 @@
 	async function seen(id: string, on = true) {
 		seenOver = { ...seenOver, [id]: on };
 		const res = s.fixture
-			? { ok: true as const, data: { undoMs: UNDO_MS } }
+			? { ok: true as const, data: { undoMs: SEEN_UNDO_MS } }
 			: await call<NeedsYouSeenAnswer>(`/api/admin/needs-you/${encodeURIComponent(id)}/seen`, {
 					method: on ? 'POST' : 'DELETE'
 				});

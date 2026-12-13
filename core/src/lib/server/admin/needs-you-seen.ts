@@ -1,11 +1,10 @@
 // D-14/D-46: the Needs-you items the admin marked seen (`needs_you_seen`), by item id; what `NeedsYouItem.seen`
-// reports. Mark as seen keeps the item (and the phone's "Asked …"); its Undo is accepted within 10 s of the mark.
-// See docs/SERVER.md#setup-checks.
+// reports. Mark as seen keeps the item (and the phone's "Asked …"); its Undo is accepted within SEEN_UNDO_MS of the
+// mark. See docs/SERVER.md#setup-checks.
 import { eq } from 'drizzle-orm';
+import { SEEN_UNDO_MS } from '../../contract';
 import type { DB } from '../db/index';
 import { needsYouSeen } from '../db/schema';
-
-export const SEEN_UNDO_MS = 10_000;
 
 /** Mark as seen and its Undo, for the route (`app.needsYouSeen`). */
 export class NeedsYouSeen {

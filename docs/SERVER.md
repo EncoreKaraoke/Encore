@@ -2354,8 +2354,8 @@ and serves nothing, so the worst case is a byte count in the admin library total
   is who asked and `admin` is the oldest admin login's display name, or null when there is none (the client then
   says "the box's admin", DL-BLD-57). `POST /api/admin/needs-you/ask-{checkId}/seen` (admin only) marks it seen
   (D-46): a `needs_you_seen` row by item id, so the item stays in Needs you with `seen: true` and the phone keeps
-  "Asked …". It answers `{ undoMs }`, the window the admin's Undo toast lasts. `DELETE` on the same path is its
-  Undo, within 10 s of the mark (`410 undo_expired` after; `404` when it
+  "Asked …". It answers `{ undoMs }` (`SEEN_UNDO_MS`, 10 s), the window the admin's Undo toast lasts. `DELETE` on the
+  same path is its Undo, within that window (`410 undo_expired` after; `404` when it
   isn't marked). Asking again, or the check reporting ready, clears the ask and the flag. An ask reaches a connected admin as an
   `admin.needs-you` delta within one 250 ms window ([The admin channel](#the-admin-channel)); otherwise it is stored
   and the admin sees it at their next sign-in.
