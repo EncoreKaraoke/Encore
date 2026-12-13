@@ -91,6 +91,6 @@ export function routeFacts(
 		// shows a night you were in (D-39's cold /ended), or a fixture's ended room.
 		ended:
 			endedView(app) !== null ||
-			(path === '/ended' && (fixtureEnded(locals) !== null || endedViewOf(app, cookies) !== null))
+			(path === '/ended' && (fixtureEnded(locals) !== null || endedViewOf(app, { cookies, locals }) !== null))
 	};
 }

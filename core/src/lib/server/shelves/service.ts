@@ -1,23 +1,17 @@
 // D-10: the shelves' lists from the room's history, its crates and the caller's playlists, for one caller.
-import type { Cookies } from '@sveltejs/kit';
 import type { EncoreApp } from '../app';
 import type { Phase } from '../../contract';
-import { roomCaller } from '../nights/service';
+import { roomCallerOf, type Caller } from '../http/caller';
 import { browsable, roomCrates } from '../crates/service';
 import { libraryFor } from '../songs/catalog';
 import { ROOM_LOVES_WINDOW_MS, type ShelfSource } from './shelves';
 import { failedTonight } from '../songs/failed-tonight';
 
 /** The caller's shelves, or null when they are not joined to the room on now: a live session from an earlier room
- *  sees nothing, nor does a seat from before its last End the night (#5033). The last-time shelf is theirs only when the device proves their kept person (historyOwner). `phase`
+ *  sees nothing, nor does a seat from before its last End the night (#5033). The last-time shelf is theirs only when the device proves their kept person (roomCallerOf). `phase`
  *  picks the lead crate when nothing is featured (the client sends the phase it shows); absent is the room's. */
-export function shelfSourceFor(
-	app: EncoreApp,
-	cookies: Pick<Cookies, 'get' | 'set'>,
-	req: { request: Request; url: URL },
-	phase: Phase | null = null
-): ShelfSource | null {
-	const caller = roomCaller(app, cookies, req);
+export function shelfSourceFor(app: EncoreApp, who: Caller, phase: Phase | null = null): ShelfSource | null {
+	const caller = roomCallerOf(who);
 	if (!caller) return null;
 	const personId = caller.owner.personId;
 	const now = app.now();

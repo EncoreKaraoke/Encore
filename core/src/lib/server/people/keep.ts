@@ -3,7 +3,8 @@
 import type { Cookies } from '@sveltejs/kit';
 import type { EncoreApp } from '../app';
 import { publicOriginIsHttps } from '../public-origin';
-import { SESSION_COOKIE, type StoredSinger } from '../singers/repository';
+import type { StoredSinger } from '../singers/repository';
+import type { Caller } from '../http/caller';
 import {
 	DEVICE_COOKIE,
 	DEVICE_COOKIE_MAX_AGE_S,
@@ -32,15 +33,14 @@ export function rotateDevice(app: EncoreApp, cookies: Pick<Cookies, 'set'>, devi
 	if (!device.viaGrace) setDeviceCookie(cookies, app.people.rotate(device.deviceId, device.token, app.now()), req);
 }
 
-/** The caller of a kept-only route: tonight's singer AND this phone's device, naming the same person. */
-export function keptCaller(
-	app: EncoreApp,
-	cookies: Pick<Cookies, 'get' | 'set'>,
-	req: Req
-): { me: StoredSinger; device: KeptDevice } | null {
-	const me = app.singers.bySessionToken(cookies.get(SESSION_COOKIE));
-	const device = readDevice(app, cookies, req);
-	return me && device && me.personId === device.person.id ? { me, device } : null;
+/** The caller of a kept-only route: tonight's singer AND this phone's device, naming the same person (the caller's
+ *  `person`, #1232). A copied session cookie without the device is no one here. */
+export function keptCallerOf(c: Pick<Caller, 'session' | 'device' | 'person'>): {
+	me: StoredSinger;
+	device: KeptDevice;
+} | null {
+	// `person` first: it reads the session and the device both, as the cookie check did, so a grace token is re-sent.
+	return c.person && c.session && c.device ? { me: c.session, device: c.device } : null;
 }
 
 export function setDeviceCookie(cookies: Pick<Cookies, 'set'>, token: string, req: Req): void {

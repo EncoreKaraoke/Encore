@@ -19,6 +19,7 @@ export const POST: RequestHandler = async ({ cookies, request, url, locals }) =>
 		const app = getApp();
 		// The clear carries the set's own `secure` (#3891): a Secure clear from a plain-HTTP origin is dropped.
 		const clear = { path: '/', secure: publicOriginIsHttps(request, url) };
+		// No cookie at all is 401; one that names no session any more is an ended Leave, cleared below.
 		if (!locals.caller.sessionCookie) return apiFail(401, 'not_joined');
 		const body = await readBody(request);
 		if (body === BAD || !isEmptyRequest(body)) return apiFail(400, 'bad_request');

@@ -1,5 +1,5 @@
 // Who is asking, resolved once per request from its cookies, never from the URL or body (#5427). The hook puts it on
-// `event.locals.caller`. Each field reads the same cookies and rows as the helper it replaces, and only when first
+// `event.locals.caller`. Each field reads the same cookies and rows as the cookie reader it replaced, only when first
 // read: a static or asset request reads none, and a field the route never asks for runs no lookup (a device lookup
 // can end a rotated token's grace, so it must not run where it ran before only on demand).
 import type { Cookies } from '@sveltejs/kit';
@@ -18,16 +18,16 @@ export interface Caller {
 	/** The singer the session cookie names, in any room and any night (Leave, /ended and history read this one). */
 	readonly session: StoredSinger | undefined;
 	/** {@link session}, only when joined to the room on now and from after its last End the night (#4740): what
-	 *  `joinedSinger` returns. */
+	 *  the singer the room's locks and its host are judged against (API-07). */
 	readonly singer: StoredSinger | undefined;
 	/** The session's seat is from before its room's last End the night. */
 	readonly nightEnded: boolean;
 	/** This phone's kept device, from the device cookie the origin's scheme names (`readDevice`). */
 	readonly device: KeptDevice | undefined;
 	/** The kept person, only when the device names the session singer's own person (#1232): a copied session cookie
-	 *  without the device is not the person. What `keptCaller` proves. */
+	 *  without the device is not the person. What the kept-only routes need (`keptCallerOf`). */
 	readonly person: Person | undefined;
-	/** An admin: the admin key's live session, or a device kept by a login with the admin flag (`isHost`). */
+	/** An admin: the admin key's live session, or a device kept by a login with the admin flag (`hostByTokens`). */
 	readonly isAdmin: boolean;
 	/** How this browser is an admin (D-03 `via`); the key's own session wins. */
 	readonly adminVia: 'key' | 'login' | null;
@@ -79,7 +79,7 @@ class RequestCaller implements Caller {
 	}
 
 	get person() {
-		// Both read, as `keptCaller` reads them, so the device's grace is ended or re-sent just as it is there.
+		// Both read, whichever is missing, so the device's grace is ended or re-sent on every kept-only call.
 		return this.#once('person', () => {
 			const me = this.session;
 			const device = this.device;
@@ -88,7 +88,7 @@ class RequestCaller implements Caller {
 	}
 
 	get isAdmin() {
-		// Either device cookie, whatever the scheme, as `isHost` reads it: this only ever adds a check.
+		// Either device cookie, whatever the scheme, as the admin gate always read it: this only ever adds a check.
 		const { cookies } = this.#req;
 		const device = cookies.get(DEVICE_COOKIE_SECURE) ?? cookies.get(DEVICE_COOKIE);
 		return this.#once('isAdmin', () => hostByTokens(this.#app, cookies.get(ADMIN_COOKIE), device));
@@ -118,7 +118,7 @@ export function attachCaller(event: Req & { locals: App.Locals }): void {
 }
 
 /** The session's singer and whose history they act for: their kept person only when this phone's device proves it
- *  (#1232). `historyOwner`'s answer, read in the same order: the device only when the singer is kept. */
+ *  (#1232). The device is read only when the singer is kept. */
 export function historyOwnerOf(c: Caller): { me: StoredSinger; owner: HistoryOwner } | null {
 	const me = c.session;
 	if (!me) return null;
@@ -126,7 +126,7 @@ export function historyOwnerOf(c: Caller): { me: StoredSinger; owner: HistoryOwn
 	return { me, owner: { singerId: me.id, personId } };
 }
 
-/** {@link historyOwnerOf}, only for tonight's singer in the room on now: `roomCaller`'s answer. */
+/** {@link historyOwnerOf}, only for tonight's singer in the room on now (#4740, #5033). */
 export function roomCallerOf(c: Caller): { me: StoredSinger; owner: HistoryOwner } | null {
 	const h = historyOwnerOf(c);
 	return h && c.singer ? h : null;

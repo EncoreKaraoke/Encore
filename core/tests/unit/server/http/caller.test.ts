@@ -2,10 +2,11 @@
 // is read, and a stolen or copied cookie fares no better through it than through them. Slice 2 adds the owners the
 // withCaller family reads from it (historyOwnerOf, roomCallerOf) and the hook's lazy attachCaller.
 import { test, expect, beforeEach, afterEach } from 'bun:test';
+import type { Cookies } from '@sveltejs/kit';
 import { attachCaller, historyOwnerOf, resolveCaller, roomCallerOf } from '$lib/server/http/caller';
-import { adminVia, isHost, joinedSinger } from '$lib/server/host-gate';
-import { keptCaller } from '$lib/server/people/keep';
-import { historyOwner, roomCaller } from '$lib/server/nights/service';
+import { hostByTokens } from '$lib/server/host-check';
+import { readDevice } from '$lib/server/people/keep';
+import { nightEndedFor } from '$lib/server/singers/leave';
 import type { EncoreApp } from '$lib/server/app';
 import { ADMIN_COOKIE } from '$lib/server/host-key';
 import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE, type KeptDevice, type Person } from '$lib/server/people/repository';
@@ -61,6 +62,39 @@ beforeEach(() => {
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
 });
 afterEach(() => delete (globalThis as Record<PropertyKey, unknown>)[APP_KEY]);
+
+type Jar = Pick<Cookies, 'get' | 'set'>;
+type Req = { request: Request; url: URL };
+
+/** The cookie readers the caller replaced (#5427), as they were, so each field stays pinned to the rule it took over:
+ *  host-gate's joinedSinger, isHost and adminVia, keep's keptCaller, and the nights' historyOwner and roomCaller. */
+const before = {
+	joinedSinger(cookies: Jar) {
+		const me = app.singers.bySessionToken(cookies.get(SESSION_COOKIE));
+		return me && me.roomId === app.activeRoomId && !nightEndedFor(app, me) ? me : undefined;
+	},
+	isHost: (cookies: Jar) =>
+		hostByTokens(app, cookies.get(ADMIN_COOKIE), cookies.get(DEVICE_COOKIE_SECURE) ?? cookies.get(DEVICE_COOKIE)),
+	adminVia(cookies: Jar): 'key' | 'login' | null {
+		if (app.hostKey.isHost(cookies.get(ADMIN_COOKIE), app.now())) return 'key';
+		return before.isHost(cookies) ? 'login' : null;
+	},
+	keptCaller(cookies: Jar, req: Req) {
+		const me = app.singers.bySessionToken(cookies.get(SESSION_COOKIE));
+		const device = readDevice(app, cookies, req);
+		return me && device && me.personId === device.person.id ? { me, device } : null;
+	},
+	historyOwner(cookies: Jar, req: Req) {
+		const me = app.singers.bySessionToken(cookies.get(SESSION_COOKIE));
+		if (!me) return null;
+		const personId = me.personId ? (before.keptCaller(cookies, req)?.device.person.id ?? null) : null;
+		return { me, owner: { singerId: me.id, personId } };
+	},
+	roomCaller(cookies: Jar, req: Req) {
+		const c = before.historyOwner(cookies, req);
+		return c && c.me.roomId === app.activeRoomId && !nightEndedFor(app, c.me) ? c : null;
+	}
+};
 
 /** A plain-http phone (so its device cookie is `encore_device`), with these cookies, recording what is set. */
 function requestWith(jar: Record<string, string>) {
@@ -162,13 +196,13 @@ test('every field agrees with the helper it replaces, for every mix of these coo
 	for (const jar of jars) {
 		const { req } = requestWith(jar);
 		const c = resolveCaller(app, requestWith(jar).req);
-		expect(c.singer).toEqual(joinedSinger(req.cookies));
-		expect(c.person).toEqual(keptCaller(app, req.cookies, req)?.device.person);
-		expect(c.isAdmin).toBe(isHost(req.cookies));
-		expect(c.adminVia).toBe(adminVia(req.cookies));
+		expect(c.singer).toEqual(before.joinedSinger(req.cookies));
+		expect(c.person).toEqual(before.keptCaller(req.cookies, req)?.device.person);
+		expect(c.isAdmin).toBe(before.isHost(req.cookies));
+		expect(c.adminVia).toBe(before.adminVia(req.cookies));
 		// Slice 2: the withCaller family's owners, against the cookie readers they replaced there.
-		expect(historyOwnerOf(c)).toEqual(historyOwner(app, req.cookies, req));
-		expect(roomCallerOf(c)).toEqual(roomCaller(app, req.cookies, req));
+		expect(historyOwnerOf(c)).toEqual(before.historyOwner(req.cookies, req));
+		expect(roomCallerOf(c)).toEqual(before.roomCaller(req.cookies, req));
 	}
 });
 

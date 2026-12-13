@@ -33,7 +33,7 @@ import { GET as ended } from '$routes/api/room/ended/+server';
 import { GET as history } from '$routes/api/room/history/+server';
 import { GET as me } from '$routes/api/me/+server';
 import { GET as tonight } from '$routes/api/me/nights/tonight/+server';
-import { callerOf as songsCaller } from '$lib/server/songs/catalog';
+import { roomCallerOf } from '$lib/server/http/caller';
 import { shelfSourceFor } from '$lib/server/shelves/service';
 import { EMPTY_SONG_PROFILE, type ApiError, type ApiOk, type Media, type QueueEntry } from '$lib/contract';
 import type { EndedView } from '$lib/contract/night';
@@ -539,13 +539,13 @@ test('#5033: after the close, last night’s seat is no one to songs/*, the shel
 	clock.now = T0 + 60_000;
 	await ok(await end(event(maya.cookies, 'POST', ending)));
 	const gates = async (cookies: ReturnType<typeof jar>) => {
-		const req = event(cookies, 'GET', '/api/me') as unknown as { request: Request; url: URL };
+		const caller = () => (event(cookies, 'GET', '/api/me') as unknown as { locals: App.Locals }).locals.caller;
 		return {
 			me: (await me(event(cookies, 'GET', '/api/me'))).status,
 			history: (await history(event(cookies, 'GET', '/api/room/history'))).status,
 			tonight: (await tonight(routeEvent(event(cookies, 'GET', '/api/me/nights/tonight') as object) as never)).status,
-			songs: songsCaller(app as never, cookies, req) !== null,
-			shelves: shelfSourceFor(app as never, cookies, req) !== null
+			songs: roomCallerOf(caller()) !== null,
+			shelves: shelfSourceFor(app as never, caller()) !== null
 		};
 	};
 	expect(await gates(theo.cookies), 'inside the Undo window Theo is still in').toMatchObject({

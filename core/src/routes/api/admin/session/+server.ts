@@ -4,13 +4,13 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { ADMIN_COOKIE, ADMIN_SESSION_MS } from '$lib/server/host-key';
-import { adminVia, apiError as fail, requireAdmin } from '$lib/server/host-gate';
+import { apiError as fail, requireAdmin } from '$lib/server/host-gate';
 import { publicOriginIsHttps } from '$lib/server/public-origin';
 import { readJsonBody, requiredString } from '$lib/server/http/json-body';
 
-export const GET: RequestHandler = async ({ cookies }) => {
+export const GET: RequestHandler = async ({ cookies, locals }) => {
 	const app = getApp();
-	const via = adminVia(cookies);
+	const via = locals.caller.adminVia;
 	if (!via) return json({ ok: true, data: { signedIn: false } });
 	const until = app.hostKey.until(cookies.get(ADMIN_COOKIE), app.now());
 	return json({
@@ -44,7 +44,7 @@ export const DELETE: RequestHandler = async ({ cookies, request, url, locals }) 
 	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	// A login session has no row to revoke for this browser (D-30).
-	if (adminVia(cookies) === 'login') return fail(409, 'stale', { via: 'login' });
+	if (locals.caller.adminVia === 'login') return fail(409, 'stale', { via: 'login' });
 	getApp().hostKey.revoke(cookies.get(ADMIN_COOKIE));
 	// The set's own `secure` (#3891): a Secure clear from a plain-HTTP origin is dropped.
 	cookies.delete(ADMIN_COOKIE, { path: '/', secure: publicOriginIsHttps(request, url) });

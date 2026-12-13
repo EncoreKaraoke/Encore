@@ -11,5 +11,5 @@ export const load: PageServerLoad = ({ cookies, locals }): EndedPage => {
 	if (fixture) return fixture;
 	const app = getApp();
 	const name = locals.caller.session?.displayName;
-	return { ended: endedViewOf(app, cookies), meName: name?.split(/\s+/)[0] || null };
+	return { ended: endedViewOf(app, { cookies, locals }), meName: name?.split(/\s+/)[0] || null };
 };

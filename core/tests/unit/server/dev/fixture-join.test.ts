@@ -10,6 +10,7 @@ import { buildFixture } from '$lib/server/dev/fixtures';
 import { answerJoin, fixtureJoinRead } from '$lib/server/dev/fixture-join';
 import { fixtureRead, handleFixture } from '$lib/server/dev/fixture-route';
 import type { Read, ReadEvent } from '$lib/server/reads/result';
+import { routeEvent } from '../http/route-event';
 
 const dataDirBefore = process.env.DATA_DIR;
 const dataDir = mkdtempSync(join(tmpdir(), 'enc-join-'));
@@ -48,9 +49,9 @@ function event(path: string, opts: { method?: string; body?: unknown; from?: str
 	const cookies = { get: () => undefined, set: () => undefined };
 	return { url, request, params: {}, getClientAddress: () => opts.from ?? '127.0.0.1', cookies, locals: {} };
 }
-const door = (e: ReturnType<typeof event>) => handleFixture(e as unknown as RequestEvent);
+const door = (e: ReturnType<typeof event>) => handleFixture(routeEvent(e) as unknown as RequestEvent);
 const preview = (e: ReturnType<typeof event>) =>
-	fixtureRead(e as unknown as ReadEvent, { kind: 'join', code: 'PINE42' });
+	fixtureRead(routeEvent(e) as unknown as ReadEvent, { kind: 'join', code: 'PINE42' });
 
 test('the preview is read from the fixture only for a fixture build on loopback: off, LAN and rebinding pass it on', async () => {
 	process.env.ENCORE_FIXTURES = '1';

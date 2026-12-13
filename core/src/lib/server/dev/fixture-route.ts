@@ -33,8 +33,6 @@ import type { ScreenInvite } from '$lib/contract/screens';
 import { canRoom } from '$lib/contract/roles';
 import { roomGateRefusal } from '$lib/server/rooms/room-gate';
 import type { MeNights, NightRecap, TonightRecap } from '$lib/contract/nights';
-import { joinedSingerId } from '$lib/server/host-gate';
-import { SESSION_COOKIE } from '$lib/server/singers/repository';
 import { fixturesOn, isLoopbackAddress, isLoopbackHost } from '$lib/server/loopback';
 import {
 	answerLibrary,
@@ -96,6 +94,9 @@ const refuse = (status: number, code: ErrorCode, detail?: Record<string, string>
  *  `ended` in a snapshot) until its next API write, which reaches the route as usual. */
 export const HOLD_END_PATH = '/api/dev/hold-end';
 
+/** This phone is joined to the room on now (`locals.caller.singer`). */
+const joined = (event: { locals: App.Locals }): boolean => !!event.locals.caller.singer;
+
 /** Answers the hold, or lets it go on this session's write. Null lets the request go on as normal. */
 function holdEnd(event: RequestEvent): Response | null {
 	const { url, request } = event;
@@ -103,18 +104,14 @@ function holdEnd(event: RequestEvent): Response | null {
 	if (url.pathname === HOLD_END_PATH) {
 		if (!fixturesOn() || !unsafe) return refuse(404, 'not_found');
 		if (!localCaller(event)) return refuse(403, 'forbidden');
-		const singerId = joinedSingerId(event.cookies);
+		const singerId = event.locals.caller.singer?.id;
 		if (!singerId) return refuse(401, 'not_joined');
 		getApp().holdEnd?.(singerId, true);
 		return json({ ok: true, data: {} } satisfies ApiOk<object>);
 	}
-	// The session's own token, not joinedSinger: a seat from before the close is just the phone the hold is for.
-	const token =
-		unsafe && url.pathname.startsWith('/api/') && fixturesOn() ? event.cookies?.get(SESSION_COOKIE) : undefined;
-	if (token) {
-		const me = getApp().singers.bySessionToken(token);
-		if (me) getApp().holdEnd?.(me.id, false);
-	}
+	// The session's own singer, not `singer`: a seat from before the close is just the phone the hold is for.
+	const me = unsafe && url.pathname.startsWith('/api/') && fixturesOn() ? event.locals.caller.session : undefined;
+	if (me) getApp().holdEnd?.(me.id, false);
 	return null;
 }
 
@@ -150,7 +147,7 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 	// holds loads (S-04) leaves them to the routes' own hold; no join, and the route's 401 answers as usual.
 	if (current && !current.holdLoads && request.method === 'GET' && fixturesOn() && localCaller(event)) {
 		const answer = answerLibrary(current, url);
-		if (answer && joinedSingerId(event.cookies)) return answer;
+		if (answer && joined(event)) return answer;
 	}
 	// G-01, S-11: a served room's own code previews that room, for a phone not in yet; `join-full` refuses the join.
 	if (current && !current.holdLoads && fixturesOn() && localCaller(event)) {
@@ -164,13 +161,13 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 		url.pathname === INVITE_PATH &&
 		fixturesOn() &&
 		localCaller(event) &&
-		joinedSingerId(event.cookies)
+		joined(event)
 	)
 		return fixtureInvite(current.snapshot, getApp().now());
 	// G-33 / G-34 (#2960): a served room's joined phone reads the prototype's kept nights and the room's own tonight, not
 	// the database's. A room that holds loads (S-04) leaves them to the route's own hold; no join, and the route's 401 answers as usual.
 	const nights = request.method === 'GET' ? fixtureNightsPath(url.pathname) : null;
-	if (nights && current && !current.holdLoads && fixturesOn() && localCaller(event) && joinedSingerId(event.cookies)) {
+	if (nights && current && !current.holdLoads && fixturesOn() && localCaller(event) && joined(event)) {
 		if ('list' in nights) return json({ ok: true, data: fixtureMeNights(current.noNights) } satisfies ApiOk<MeNights>);
 		if ('tonight' in nights)
 			return json({ ok: true, data: fixtureTonight(current.snapshot) } satisfies ApiOk<TonightRecap>);
@@ -197,7 +194,7 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 		!current.holdLoads &&
 		fixturesOn() &&
 		localCaller(event) &&
-		joinedSingerId(event.cookies)
+		joined(event)
 	) {
 		const data = fixturePlaylist(current, lists.id);
 		// An id that isn't one of them is the route's 404.
@@ -206,7 +203,7 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 	}
 	// G-16: Add all's count of one of those lists, a read though it posts. The add itself goes to the route.
 	const counted = request.method === 'POST' ? ADD_ALL_PREVIEW.exec(url.pathname)?.[1] : undefined;
-	if (counted && current && fixturesOn() && localCaller(event) && joinedSingerId(event.cookies)) {
+	if (counted && current && fixturesOn() && localCaller(event) && joined(event)) {
 		const data = fixtureAddAllPreview(current, fixtureListsPath(`/api/me/playlists/${counted}`)!.id!);
 		return data ? json({ ok: true, data } satisfies ApiOk<unknown>) : refuse(404, 'not_found');
 	}
@@ -281,7 +278,7 @@ export function fixtureRead(event: ReadEvent, key: ReadKey): Read<unknown> | nul
 	if (!current || current.holdLoads || !fixturesOn() || !localCaller(event)) return null;
 	// G-01, S-11: a served room's own code previews that room, for a phone not in yet.
 	if (key.kind === 'join') return fixtureJoinRead(current, key.code);
-	if (!joinedSingerId(event.cookies)) return null;
+	if (!joined(event)) return null;
 	if (key.kind === 'playlists') return readOk(fixturePlaylists(current, key.songId));
 	if (key.kind === 'history') return readOk(fixtureHistory(current.at));
 	// G-15: a library song's detail; any other id goes to the route.

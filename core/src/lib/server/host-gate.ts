@@ -3,10 +3,7 @@ import { redirect, type Cookies } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { ADMIN_COOKIE, OLD_HOST_COOKIE } from '$lib/server/host-key';
 import type { ApiError, ErrorCode } from '$lib/contract';
-import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE } from '$lib/server/people/repository';
 import { SESSION_COOKIE } from '$lib/server/singers/repository';
-import { nightEndedFor } from '$lib/server/singers/leave';
-import { hostByTokens } from '$lib/server/host-check';
 import { apiFail } from '$lib/server/http/api';
 import { signInHref } from '$lib/admin/next';
 
@@ -14,36 +11,6 @@ import { signInHref } from '$lib/admin/next';
 export function holdsHostKey(cookies: Pick<Cookies, 'get'>): boolean {
 	const app = getApp();
 	return app.hostKey.isHost(cookies.get(ADMIN_COOKIE), app.now());
-}
-
-/**
- * The host: a live admin-key session, or a phone kept by a login carrying the admin flag (proposal 30 v2), so the
- * owner unlocks Server by being logged in. Read only from cookies; a stale or planted device token matches no row.
- */
-export function isHost(cookies: Pick<Cookies, 'get'>): boolean {
-	const device = cookies.get(DEVICE_COOKIE_SECURE) ?? cookies.get(DEVICE_COOKIE);
-	return hostByTokens(getApp(), cookies.get(ADMIN_COOKIE), device);
-}
-
-/** The singer this phone is joined as in the served room, or undefined. The room's opt-in host and its locks (D-02)
- *  are judged against this alone, never an admin session (API-07). */
-export function joinedSingerId(cookies: Pick<Cookies, 'get'>): string | undefined {
-	return joinedSinger(cookies)?.id;
-}
-
-/** {@link joinedSingerId}'s singer row. A session from another room is no one here, and so is a seat from before the
- *  room's last End the night (#4740): that phone is sent to Join again, which gives it a new singer. Leave and /ended
- *  read the session themselves. */
-export function joinedSinger(cookies: Pick<Cookies, 'get'>) {
-	const app = getApp();
-	const me = app.singers.bySessionToken(cookies.get(SESSION_COOKIE));
-	return me && me.roomId === app.activeRoomId && !nightEndedFor(app, me) ? me : undefined;
-}
-
-/** How this browser is an admin (D-03 `via`), or null when it is not one. The key's own session wins. */
-export function adminVia(cookies: Pick<Cookies, 'get'>): 'key' | 'login' | null {
-	if (holdsHostKey(cookies)) return 'key';
-	return isHost(cookies) ? 'login' : null;
 }
 
 /** D-03's refusal for `/api/admin/*`, clearing a leftover `encore_host` (never read) so it does not linger. */
@@ -87,7 +54,7 @@ export function needsAdmin(routeId: string | null, method: string): boolean {
 }
 
 /** Every `/api/admin/*` handler's own check, behind the hooks prefix rule: null when admin, else the 401 or 403. The
- *  admin is the hook's `locals.caller` (#5427), the same key-or-admin-login rule as {@link isHost}. */
+ *  admin is the hook's `locals.caller` (#5427): the admin key's session, or a phone kept by an admin login. */
 export function requireAdmin(event: { cookies: Pick<Cookies, 'get'>; locals: App.Locals }): Response | null {
 	return event.locals.caller.isAdmin ? null : adminRefused(event.cookies);
 }

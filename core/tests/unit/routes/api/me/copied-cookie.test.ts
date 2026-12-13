@@ -11,7 +11,7 @@ import { RoomRepository } from '$lib/server/rooms/repository';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { PresenceTracker } from '$lib/server/realtime/presence';
-import { keptCaller } from '$lib/server/people/keep';
+import { resolveCaller } from '$lib/server/http/caller';
 import { POST as joinPost } from '$routes/api/join/+server';
 import { joinBody } from '$test';
 import { GET as listNights } from '$routes/api/me/nights/+server';
@@ -110,7 +110,12 @@ test("a copied singer cookie, kept online, reaches none of the person's nights o
 	const tonight = app.singers.bySessionToken(owner.get(SESSION_COOKIE))!;
 	app.clock += 3 * 60_000;
 	// Past the rotation grace, the thief's copy no longer proves the person.
-	expect(keptCaller(app as never, thief, { request: new Request(ORIGIN), url: new URL(ORIGIN) })).toBeNull();
+	const thiefCaller = resolveCaller(app as never, {
+		cookies: thief,
+		request: new Request(ORIGIN),
+		url: new URL(ORIGIN)
+	});
+	expect(thiefCaller.person).toBeUndefined();
 
 	app.nights.record(
 		{
