@@ -1,7 +1,8 @@
 <!-- G-24 §3.3 Singing (#5495): your song as a full-screen sheet over the app. A grab and ✕ close it (a swipe down on the
   head too), and the Now bar's mini-bar opens it again. The lyrics fill the height: the line being sung, its reading in
   Latin letters when there is one, and the next line dimmed. Under them the progress, who's cheering once someone does,
-  and one row of icon controls: End song, Key and guide (G-26's sheet), Restart (which asks in place first). Report
+  and one row of icon controls: End song, Pause or Resume (#5615), Key and guide (G-26's sheet), Restart (which asks in
+  place first). Report
   lyrics waits in the head's ⋯ menu (DL-BLD-97). Nothing here is optimistic: the screen moves on the server's
   `playback` delta. Beat data is never read on the singer's own phone (AR-41). -->
 <script lang="ts">
@@ -17,6 +18,8 @@
 	import Mic from '$lib/components/enc/icons/Mic.svelte';
 	import Skip from '$lib/components/enc/icons/Skip.svelte';
 	import Restart from '$lib/components/enc/icons/Restart.svelte';
+	import Pause from '$lib/components/enc/icons/Pause.svelte';
+	import Play from '$lib/components/enc/icons/Play.svelte';
 	import Lock from '$lib/components/enc/icons/Lock.svelte';
 	import Guide from '$lib/components/enc/icons/Guide.svelte';
 	import More from '$lib/components/enc/icons/More.svelte';
@@ -57,8 +60,11 @@
 		rise?: boolean;
 		/** The duet's joined partner's phone: End song and the key are the singer's (DL-OWN-11, #5337). */
 		asPartner?: boolean;
-		/** Why the partner's Restart is off: the room's `playback` lock (`cap('playback')`, as the drawer's). A tap toasts it. */
-		restartLock?: string | null;
+		/** Why the partner's Restart and Pause are off: the room's `playback` lock (`cap('playback')`, as the drawer's). A
+		 *  tap toasts it. */
+		playLock?: string | null;
+		/** #5615: Pause, or Resume while paused (`togglePause`). */
+		onpause: () => void;
 	}
 	let {
 		turnId,
@@ -76,7 +82,8 @@
 		onclose,
 		rise = false,
 		asPartner = false,
-		restartLock = null
+		playLock = null,
+		onpause
 	}: Props = $props();
 
 	/** Under reduced motion the fill steps at each read of the clock: four a second, the coalesced store's rate (AR-16). */
@@ -318,6 +325,19 @@
 				<Button
 					variant="quiet"
 					size="tap"
+					aria-label={now.state === 'paused' ? t.room.playback.resume : t.room.playback.pause}
+					offline={offline}
+					disabled={!!playLock}
+					disabledReason={playLock ?? undefined}
+					reasonToast
+					onclick={onpause}
+					>{#if playLock}<Lock aria-hidden="true" />{:else if now.state === 'paused'}<Play
+							aria-hidden="true"
+						/>{:else}<Pause aria-hidden="true" />{/if}</Button
+				>
+				<Button
+					variant="quiet"
+					size="tap"
 					aria-label={asPartner ? t.turn.sound.guide : t.turn.singing.keyGuide}
 					onclick={onsound}
 					data-opener="sound"><Guide aria-hidden="true" /></Button
@@ -328,11 +348,11 @@
 						size="tap"
 						aria-label={t.room.playback.restart}
 						offline={offline}
-						disabled={!!restartLock}
-						disabledReason={restartLock ?? undefined}
+						disabled={!!playLock}
+						disabledReason={playLock ?? undefined}
 						reasonToast
 						onclick={() => void ask(true)}
-						>{#if restartLock}<Lock aria-hidden="true" />{:else}<Restart aria-hidden="true" />{/if}</Button
+						>{#if playLock}<Lock aria-hidden="true" />{:else}<Restart aria-hidden="true" />{/if}</Button
 					></span
 				>
 			</div>
@@ -346,7 +366,8 @@
 		box-sizing: border-box;
 		display: flex;
 		width: 100%;
-		height: 100dvh;
+		/* The screen on `/turn`; over a page, the overlay's box, which stops above the tabs (#5615). */
+		height: var(--singing-h, 100dvh);
 		/* At 200 % text on a small phone the column is taller than the screen: it scrolls, nothing overlaps. */
 		overflow-y: auto;
 		background: var(--enc-phase-bg);
