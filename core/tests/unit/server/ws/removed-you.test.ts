@@ -20,7 +20,7 @@ const { createRoomChannel } = await import('$lib/server/ws/room');
 const { removePerson } = await import('$lib/server/singers/remove');
 
 type Delta = { type: string; by?: { singerId: string } };
-type Frame = { t?: string; d?: Delta[] } & Record<string, unknown>;
+type Frame = { t?: string; rev?: number; d?: Delta[] } & Record<string, unknown>;
 interface Client {
 	ws: WebSocket;
 	frames: Frame[];
@@ -148,11 +148,14 @@ test('the removed socket receives room.removed-you before any other delta, then 
 	expect(first?.t).toBe('delta');
 	expect(first?.d?.[0]).toEqual({ type: 'room.removed-you', by: { singerId: people.maya.id } });
 
+	// #5667: a delta the core sent before the removal can still be on the wire here, so the client's frames are read
+	// from the removal's own rev on, not from when the call began.
+	const sinceRemoval = (c: Client) =>
+		c.frames.slice(c === theo ? theoFrom : mayaFrom).filter((f) => f.t === 'delta' && f.rev! >= first.rev!);
 	await until(() => theo.closed);
-	const deltas = theo.frames.slice(theoFrom).filter((f) => f.t === 'delta');
-	expect(deltas[0]?.d?.[0]).toEqual({ type: 'room.removed-you', by: { singerId: people.maya.id } });
+	expect(sinceRemoval(theo)[0]?.d?.[0]).toEqual({ type: 'room.removed-you', by: { singerId: people.maya.id } });
 
-	await until(() => maya.frames.slice(mayaFrom).some((f) => f.t === 'delta'));
-	const mayaHeard = maya.frames.slice(mayaFrom).flatMap((f) => f.d ?? []);
+	await until(() => sinceRemoval(maya).length > 0);
+	const mayaHeard = sinceRemoval(maya).flatMap((f) => f.d ?? []);
 	expect(mayaHeard.some((d) => d.type === 'room.removed-you')).toBe(false);
 });
