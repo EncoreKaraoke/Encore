@@ -346,8 +346,8 @@ def has_device(device: str, report: Report) -> bool:
 
 def auto_asr_compute(device: str) -> str:
     """The transcriber's compute type when none is set. float16 is an optimisation on CUDA alone, any index
-    of it; elsewhere it reads as a bad transcription, not a dtype error. int8 is never picked: it is
-    unmeasured against the alignment corpus."""
+    of it; elsewhere it reads as a bad transcription, not a dtype error. int8 is never picked: on CPU it
+    dropped words and its slower alignment ate whisper's gain (#5625)."""
     return "float16" if device_kind(device) == "cuda" else "float32"
 
 
