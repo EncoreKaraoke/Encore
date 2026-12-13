@@ -25,6 +25,10 @@ migrated when it is not**, so vendor a component in the change that USES it, nev
 `dialog`, `toggle-group` (with its dependency `toggle`) and `input-otp` were added for the redesign
 (ENC-DS-008). They carry the design spec's five deviations in place (`tests/unit/lib/enc-primitives.test.ts`).
 
+bits-ui is imported only in this directory (#5465, `tests/unit/lib/ui-kit-boundary.test.ts`). A surface that draws
+its own dialog (the enc/ sheets, the banned-song popup) takes the unstyled parts from `primitives.ts`, and a surface
+that is not a modal (C1b's side panel) closes on Esc with `escape.ts`, which leaves Esc to any dialog open over it.
+
 Unused _parts_ of components we DO use are kept on purpose: a part is the registry's unit, and deleting
 one makes the next `--overwrite` look like a regression. `InputOTP.Separator` and
 `NativeSelect.OptGroup` are unrendered and staying (`alert-dialog` itself went whole, #4129). **The one exception is a part

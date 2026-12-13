@@ -145,7 +145,7 @@ export const en = keepDots({
 
 	nav: {
 		label: 'Main',
-		back: 'Back',
+		back: enError.back,
 		discover: 'Discover',
 		playlists: 'Playlists',
 		you: 'You',

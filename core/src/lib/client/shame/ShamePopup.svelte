@@ -3,7 +3,7 @@
   the headline, described by the body, focus on Pick something else and kept inside, returned on close. Esc and a scrim
   tap are Fine.... Centred, at most 320 wide; a 360 ms flicker in from 0.96, a fade when motion is reduced. -->
 <script lang="ts">
-	import { AlertDialog } from 'bits-ui';
+	import { AlertDialog } from '$lib/components/ui/primitives';
 	import DialogOverlay from '$lib/components/ui/dialog/dialog-overlay.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { t } from '$lib/copy';

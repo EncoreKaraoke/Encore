@@ -1,6 +1,7 @@
 // S-02 and S-03's strings (01 §8.1), defined here once and spread into `en.state` (en.ts). Its own module so the error
 // page, which SvelteKit loads on every route, imports these few lines rather than the whole phone catalogue (CLAIM 13).
 export const enError = {
+	back: 'Back',
 	backToRoom: 'Back to the room',
 	error: {
 		title: 'Something broke',
@@ -11,6 +12,8 @@ export const enError = {
 	},
 	notFound: {
 		title: "That doesn't exist",
+		// The plain top-bar page's title under /tv and /admin.
+		short: 'Not found',
 		body: "That night, song or link isn't here any more."
 	}
 } as const;
