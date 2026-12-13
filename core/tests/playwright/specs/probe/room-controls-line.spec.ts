@@ -125,7 +125,7 @@ test.describe('previewed', () => {
 		await sam.setViewportSize({ width: 390, height: 844 });
 		await rowOf(sam, 'Xi').locator('button.more').click();
 		await sam.getByRole('menuitem', { name: en.line.menuPlayNext }).click();
-		await expect(sam.getByText(/^On the TV:/)).toBeVisible({ timeout: 10_000 });
+		await expect(sam.locator('[data-sonner-toast]').getByText(/^On the TV:/)).toBeVisible({ timeout: 10_000 });
 		await sam.waitForTimeout(400);
 		await sam.screenshot({ path: `${dir}/play-next-390.png` });
 		await worker.stop();
