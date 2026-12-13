@@ -3740,8 +3740,8 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
 - **Last song:** "Last song of the night" appears by opacity alone; with nobody next it has no brighten, so it takes
   no flourish slot (DL-BLD-177).
 - **Cheers under reduced motion:** a chip appears and goes as a static update, held for the flight's 1.44 s (#5006).
-- shortcut: rows the fold hides are `display: none`, not TVS-25c's `content-visibility: auto` with their measured
-  `contain-intrinsic-size`: a row that kept its size would free no room, so the fold could never fit (#5006).
+- Rows the fold hides are `display: none`, not TVS-25c's `content-visibility: auto` with their measured
+  `contain-intrinsic-size`: a row that kept its size would free no room, so the fold could never fit (DL-BLD-204, #5006).
 - **Beat dots:** their `animation-duration` is set once per song from `beat.bpm` (`beatMsOf` in `$lib/beat.ts`, the
   phone's beat ring's too, #5004). A song with no tempo has no dots (spec §8, #5040 ruling); the
   fixtures' song on stage has 120 bpm, so the parity frames keep them (`?state=T-04/no-tempo` has none). The phone's ring keeps its token's 500 ms.
