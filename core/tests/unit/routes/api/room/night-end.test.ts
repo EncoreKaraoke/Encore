@@ -34,6 +34,7 @@ import {
 	undoEnd
 } from '$lib/server/nights/night-end';
 import { DELETE as undo, POST as end } from '$routes/api/room/night/end/+server';
+import { routeEvent } from '../../../server/http/route-event';
 import { POST as joinRoom } from '$routes/api/join/+server';
 import { EMPTY_SONG_PROFILE, type ApiError, type ApiOk, type Media, type QueueEntry } from '$lib/contract';
 import type { RoomSnapshot, Slot, TvLastSong } from '$lib/contract/state';
@@ -111,7 +112,14 @@ function event(cookies: ReturnType<typeof jar>, method: string, path = '/api/roo
 		headers: { host: '192.168.1.20:3000', 'content-type': 'application/json' },
 		body: body === undefined ? undefined : JSON.stringify(body)
 	});
-	return { request, url, params: {}, route: { id: null }, getClientAddress: () => '192.168.1.50', cookies } as never;
+	return routeEvent({
+		request,
+		url,
+		params: {},
+		route: { id: null },
+		getClientAddress: () => '192.168.1.50',
+		cookies
+	}) as never;
 }
 function joined(app: App, name: string, slot: Slot = 1) {
 	const s = app.singers.create(name, slot, T0, app.activeRoomId);

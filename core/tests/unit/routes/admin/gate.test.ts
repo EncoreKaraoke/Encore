@@ -14,6 +14,7 @@ import { load as signInLoad } from '$routes/admin/sign-in/+page.server';
 import { load as libraryLoad } from '$routes/admin/library/+page.server';
 import { signInOnward } from '$lib/server/admin-gate';
 import { load as notBuilt } from '$routes/admin/[...rest]/+page.server';
+import { routeEvent } from '../../server/http/route-event';
 import { ADMIN_DOORS, safeAdminNext, signInHref } from '$lib/admin/next';
 
 const APP_KEY = Symbol.for('encore.app');
@@ -37,7 +38,7 @@ const cookiesOf = (values: Record<string, string> = {}) => ({ get: (n: string) =
 
 /** A client navigation's load: the gate alone, with no AdminSnapshot seed (#4893, a page load's only). */
 function pageEvent(path: string, cookies = cookiesOf()) {
-	return { cookies, url: new URL(path, ORIGIN), isDataRequest: true } as never;
+	return routeEvent({ cookies, url: new URL(path, ORIGIN), isDataRequest: true }) as never;
 }
 
 /** The admin layout's own load, on the unit tests' box, which is not previewed (ENC-ADMA-090: the gate is live). */

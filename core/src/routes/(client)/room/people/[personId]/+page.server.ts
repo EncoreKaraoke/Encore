@@ -8,7 +8,7 @@ import { roomMembership } from '$lib/server/singers/join';
 import { peopleActor } from '$lib/server/singers/people-actor';
 import { whileStarting } from '$lib/client/moment/starting';
 
-export const load: PageServerLoad = async ({ cookies, locals, params, parent }) => {
+export const load: PageServerLoad = async ({ locals, params, parent }) => {
 	// The layout's gate first (DL-BLD-58's 404 unless previewed, then AR-31); S-09 while the box is starting.
 	if ((await parent()).starting) return whileStarting();
 	const id = params.personId;
@@ -18,7 +18,7 @@ export const load: PageServerLoad = async ({ cookies, locals, params, parent }) 
 		return {};
 	}
 	const app = getApp();
-	const asker = peopleActor(app, cookies);
+	const asker = peopleActor(app, locals.caller);
 	if (!asker) return {};
 	const { here, away } = roomMembership(app, asker.roomId);
 	if (!here.some((s) => s.id === id) && !away.some((s) => s.id === id)) error(404, 'not_found');

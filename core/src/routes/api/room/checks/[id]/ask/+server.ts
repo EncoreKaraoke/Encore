@@ -3,13 +3,13 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { apiFail, apiOk } from '$lib/server/http/api';
-import { askAdmin, callerOf } from '$lib/server/checks/http';
+import { askAdmin, joinedRef } from '$lib/server/checks/http';
 import { RECHECK_EVERY_MS } from '$lib/server/checks/service';
 import { isBoxCheck, isCheckId } from '$lib/contract';
 
-export const POST: RequestHandler = async ({ cookies, params }) => {
+export const POST: RequestHandler = async ({ locals, params }) => {
 	const app = getApp();
-	const by = callerOf(app, cookies);
+	const by = joinedRef(locals.caller);
 	if (!by) return apiFail(401, 'not_joined');
 	const id = params.id;
 	if (!isCheckId(id)) return apiFail(404, 'not_found');

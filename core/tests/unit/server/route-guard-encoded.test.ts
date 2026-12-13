@@ -1,6 +1,7 @@
 // #3890: SvelteKit matches a route on the decoded path, so the guard must read it decoded too.
 import { afterEach, expect, test } from 'bun:test';
 import { guardLoad } from '$lib/server/route-guard';
+import { routeEvent } from './http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 
@@ -21,7 +22,7 @@ function installApp() {
 
 function whereTo(path: string): string | null {
 	try {
-		guardLoad({ cookies: { get: () => undefined }, url: new URL(path, 'http://192.168.1.20:3000') });
+		guardLoad(routeEvent({ cookies: { get: () => undefined }, url: new URL(path, 'http://192.168.1.20:3000') }));
 		return null;
 	} catch (e) {
 		const r = e as { status?: number; location?: string };

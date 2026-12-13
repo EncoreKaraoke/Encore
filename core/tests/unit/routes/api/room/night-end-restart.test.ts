@@ -16,6 +16,7 @@ import { serverHub } from '$lib/server/app';
 import { handlePlayerCommand } from '$lib/server/realtime/player';
 import { resumeNightEnd } from '$lib/server/nights/night-end';
 import { DELETE as undo, POST as end } from '$routes/api/room/night/end/+server';
+import { routeEvent } from '../../../server/http/route-event';
 import { EMPTY_SONG_PROFILE, type Media, type QueueEntry } from '$lib/contract';
 import type { Slot } from '$lib/contract/state';
 
@@ -83,7 +84,14 @@ function event(cookies: ReturnType<typeof jar>, method: string) {
 		method,
 		headers: { host: '192.168.1.20:3000', 'content-type': 'application/json' }
 	});
-	return { request, url, params: {}, route: { id: null }, getClientAddress: () => '192.168.1.50', cookies } as never;
+	return routeEvent({
+		request,
+		url,
+		params: {},
+		route: { id: null },
+		getClientAddress: () => '192.168.1.50',
+		cookies
+	}) as never;
 }
 function joined(app: App, name: string, slot: Slot) {
 	const s = app.singers.create(name, slot, T0, app.activeRoomId);

@@ -12,6 +12,7 @@ process.env.DATA_DIR = dataDir;
 const { getApp } = await import('$lib/server/app');
 const { load: clientLoad } = await import('$routes/(client)/+layout.server');
 const { load: momentLoad } = await import('$routes/(moment)/+layout.server');
+const { routeEvent } = await import('../server/http/route-event');
 getApp();
 afterAll(() => {
 	if (envBefore === undefined) delete process.env.DATA_DIR;
@@ -26,7 +27,8 @@ function visit(load: (e: never) => unknown, path: string) {
 	const headers: Record<string, string> = {};
 	const setHeaders = (h: Record<string, string>) => Object.assign(headers, h);
 	try {
-		return { returned: load({ url, cookies: { get: () => undefined }, locals: {}, setHeaders } as never), headers };
+		const event = routeEvent({ url, cookies: { get: () => undefined }, setHeaders });
+		return { returned: load(event as never), headers };
 	} catch (thrown) {
 		return { thrown: thrown as { status?: number; location?: string }, headers };
 	}

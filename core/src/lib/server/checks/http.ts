@@ -1,18 +1,14 @@
 // D-13's routes share these: who is asking, and hiding a check for the room. See docs/SERVER.md#setup-checks.
-import type { Cookies } from '@sveltejs/kit';
 import type { EncoreApp } from '../app';
-import { adminVia, joinedSingerId } from '../host-gate';
+import type { Caller } from '../http/caller';
 import type { CheckId, PersonRef } from '../../contract';
 
-/** The joined singer as a PersonRef, from the session cookie only. */
-export function callerOf(app: EncoreApp, cookies: Pick<Cookies, 'get'>): PersonRef | null {
-	const singerId = joinedSingerId(cookies);
-	if (!singerId) return null;
-	const personId = app.singers.byId(singerId)?.personId;
-	return personId ? { singerId, personId } : { singerId };
+/** The joined singer (`locals.caller.singer`) as a PersonRef, or null. */
+export function joinedRef(caller: Pick<Caller, 'singer'>): PersonRef | null {
+	const me = caller.singer;
+	if (!me) return null;
+	return me.personId ? { singerId: me.id, personId: me.personId } : { singerId: me.id };
 }
-
-export const isAdmin = (cookies: Pick<Cookies, 'get'>) => adminVia(cookies) !== null;
 
 /** Skip for tonight: stored with who and when, said on the TV for a box check, pushed to the room. */
 export async function hideForRoom(app: EncoreApp, id: CheckId, by: PersonRef, at: number): Promise<void> {

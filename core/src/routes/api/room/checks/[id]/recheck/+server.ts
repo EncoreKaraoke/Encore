@@ -4,13 +4,12 @@ import { getApp } from '$lib/server/app';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { forGuest } from '$lib/server/checks/build';
 import { CHECK_TIMEOUT_MS } from '$lib/server/checks/facts';
-import { callerOf, isAdmin } from '$lib/server/checks/http';
 import { RECHECK_EVERY_MS } from '$lib/server/checks/service';
 import { isCheckId } from '$lib/contract';
 
-export const POST: RequestHandler = async ({ cookies, params }) => {
+export const POST: RequestHandler = async ({ locals: { caller }, params }) => {
 	const app = getApp();
-	if (!callerOf(app, cookies)) return apiFail(401, 'not_joined');
+	if (!caller.singer) return apiFail(401, 'not_joined');
 	const id = params.id;
 	if (!isCheckId(id)) return apiFail(404, 'not_found');
 	if (!app.checks.mayRecheck(id, app.now()))
@@ -23,5 +22,5 @@ export const POST: RequestHandler = async ({ cookies, params }) => {
 	}
 	const list = await app.checks.refresh(app);
 	const check = list.find((c) => c.id === id)!;
-	return apiOk(isAdmin(cookies) ? check : forGuest([check])[0]);
+	return apiOk(caller.isAdmin ? check : forGuest([check])[0]);
 };

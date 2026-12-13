@@ -3,7 +3,6 @@
 // the room. See docs/FRONTEND.md#route-groups.
 import { redirect, type Cookies } from '@sveltejs/kit';
 import { getApp } from './app';
-import { joinedSingerId } from './host-gate';
 import { endedView, settleNightEnd } from './nights/night-end';
 import { endedViewOf } from './nights/ended-view';
 import { fixtureEnded } from './fixture-fault';
@@ -63,10 +62,10 @@ export function guardLoad({
 }: {
 	cookies: Pick<Cookies, 'get'>;
 	url: URL;
-	locals?: object;
+	locals: App.Locals;
 }): void {
 	const path = routedPath(url.pathname);
-	const to = guardRoute(path, routeFacts(cookies, path, locals));
+	const to = guardRoute(path, routeFacts({ cookies, locals }, path));
 	if (to === '/join') {
 		// #2947: where they were going rides along: this URL, or the `?next=` the settings gate sent to `/`.
 		const asked = path === '/' ? url.searchParams.get('next') : `${url.pathname}${url.search}`;
@@ -75,11 +74,15 @@ export function guardLoad({
 	if (to !== null) redirect(303, to);
 }
 
-export function routeFacts(cookies: Pick<Cookies, 'get'>, path = '', locals?: object): RouteFacts {
+export function routeFacts(
+	{ cookies, locals }: { cookies: Pick<Cookies, 'get'>; locals: App.Locals },
+	path = ''
+): RouteFacts {
 	const app = getApp();
-	// Settled first: a close that just came due makes last night's seat no one here (#4740).
+	// Settled before the caller's singer is first read: a close that just came due makes last night's seat no one
+	// here (#4740). The layouts run this guard before any page load reads the caller (they await `parent()`).
 	settleNightEnd(app);
-	const me = joinedSingerId(cookies);
+	const me = locals.caller.singer?.id;
 	return {
 		joined: !!me,
 		// D-32: a fixture room's turn for this phone keeps `/turn` open too (fixture-turn.ts).
@@ -88,6 +91,6 @@ export function routeFacts(cookies: Pick<Cookies, 'get'>, path = '', locals?: ob
 		// shows a night you were in (D-39's cold /ended), or a fixture's ended room.
 		ended:
 			endedView(app) !== null ||
-			(path === '/ended' && ((!!locals && fixtureEnded(locals) !== null) || endedViewOf(app, cookies) !== null))
+			(path === '/ended' && (fixtureEnded(locals) !== null || endedViewOf(app, cookies) !== null))
 	};
 }

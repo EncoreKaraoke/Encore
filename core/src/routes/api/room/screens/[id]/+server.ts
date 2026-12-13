@@ -12,8 +12,8 @@ import { SCREEN_SHOWS, type ScreenShows } from '$lib/contract/screens';
 /** The restore token the Undo toast spends (`DELETE_UNDO_MS`, 10 s); restore needs none (D-41), so it only names the screen. */
 const SCREEN_RESTORE_USE = 'screen-restore';
 
-export const PATCH: RequestHandler = async ({ request, cookies, params }) => {
-	const c = screensControl(cookies);
+export const PATCH: RequestHandler = async ({ request, locals, params }) => {
+	const c = screensControl(locals.caller);
 	if (c instanceof Response) return c;
 	const body = await readJsonBody(request);
 	if (!body) return apiFail(400, 'bad_request');
@@ -33,8 +33,8 @@ export const PATCH: RequestHandler = async ({ request, cookies, params }) => {
 	return apiOk(screenNamed(c.screens, screen.id));
 };
 
-export const DELETE: RequestHandler = async ({ cookies, params }) => {
-	const c = screensControl(cookies);
+export const DELETE: RequestHandler = async ({ locals, params }) => {
+	const c = screensControl(locals.caller);
 	if (c instanceof Response) return c;
 	const screen = screenNamed(c.screens, params.id);
 	if (!screen) return apiFail(404, 'not_found');

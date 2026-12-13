@@ -4,11 +4,10 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
-import { callerOf } from '$lib/server/checks/http';
 
-export const POST: RequestHandler = async ({ cookies, request }) => {
+export const POST: RequestHandler = async ({ locals, request }) => {
 	const app = getApp();
-	if (!callerOf(app, cookies)) return apiFail(401, 'not_joined');
+	if (!locals.caller.singer) return apiFail(401, 'not_joined');
 	const body = await readJsonBody(request);
 	if (!body) return apiFail(400, 'bad_request');
 	const { heard } = body;
