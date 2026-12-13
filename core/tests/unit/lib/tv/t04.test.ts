@@ -4,7 +4,7 @@ import { expect, test } from 'bun:test';
 import type { LyricDoc, TvSnapshot } from '$lib/contract';
 import { lyricsOfDoc, nowViewOf, playheadClock, stageRoomOf, turnViewOf } from '$lib/tv/screens/t04';
 import { fixtureLyricDoc } from '$lib/server/dev/fixtures';
-import { buildLines } from '$lib/tv/stage/lyricsEngine';
+import { buildLines, splitRows } from '$lib/tv/stage/lyricsEngine';
 import { lyricDocFor } from '$lib/server/tv/lyric-doc';
 
 type TvNow = NonNullable<TvSnapshot['now']>;
@@ -150,4 +150,48 @@ test('a line-timed song (no word times) still has lines on T-04, swept across ea
 	const [moon] = buildLines(lyricsOfDoc(read), false);
 	expect(moon).toMatchObject({ start: 4, end: 8, reading: 'yuè liàng dài biǎo wǒ de xīn' });
 	expect(moon!.readingTiming).toEqual({ start: 4, end: 8, words: [{ start: 4, end: 8, from: 0, to: 28 }] });
+});
+
+/** Line-timed lines (no word times), each over its own 4 s, through the route and the TV's doc reader. */
+const sweptLines = (...texts: string[]) =>
+	buildLines(
+		lyricsOfDoc(
+			lyricDocFor(
+				{ lines: texts.map((text, i) => ({ start: 5 + 4 * i, end: 9 + 4 * i, text })) },
+				{ singer: { singerId: 'theo' }, partner: null },
+				{ id: 's', version: 1 }
+			)!
+		),
+		false
+	);
+
+test('T-04 AT-21 (TV-79, DL-BLD-182): a line-timed line sweeps by unit, a CJK run one character each, and splits by width', () => {
+	const [latin, cjk] = sweptLines('We sang it loud under the paper lanterns', '夜空に光る星たちと、今夜も一緒に歌おう');
+	expect(latin!.rows).toEqual(['We sang it loud under', 'the paper lanterns']);
+	// 19 characters, width 57 of 38: one unit each, two rows, the split past the comma, never before it.
+	expect(cjk!.rows).toEqual(['夜空に光る星たちと、', '今夜も一緒に歌おう']);
+	const units = cjk!.timing!.flatMap((r) => r.words);
+	expect(units).toHaveLength(19);
+	expect(units[0]!.start).toBe(9);
+	expect(units.at(-1)!.end).toBe(13);
+	expect(units.every((w, i) => i === 0 || w.start === units[i - 1]!.end)).toBe(true);
+	expect(units[0]!.end - units[0]!.start).toBeCloseTo(4 / 19);
+	// 12 full-width characters are 36 of 38 and stay one row; a 13th splits the line.
+	const [twelve, thirteen] = sweptLines('一二三四五六七八九十百千', '一二三四五六七八九十百千万');
+	expect(twelve!.rows).toHaveLength(1);
+	expect(thirteen!.rows).toHaveLength(2);
+	// DL-BLD-183: Hangul splits at its spaces, a word per unit, each syllable 3 wide (18 syllables and 7 spaces, 61 > 38).
+	const [hangul] = sweptLines('우리는 오늘 밤 함께 노래해요 다시 또 노래해');
+	expect(hangul!.timing!.flatMap((r) => r.words.length)).toEqual([4, 4]);
+	expect(hangul!.rows).toEqual(['우리는 오늘 밤 함께', '노래해요 다시 또 노래해']);
+});
+
+test('TV-79: a worded line splits by the same width rule; a 38-character Latin line stays one row', () => {
+	const w = (word: string, i: number) => ({ word, start: i * 0.4 + 0.3, end: i * 0.4 + 0.7 });
+	const kana = [...'夜空に光る星たちと、今夜も一緒に歌おう'].map(w);
+	expect(splitRows(kana).map((r) => r.text)).toEqual(['夜空に光る星たちと、', '今夜も一緒に歌おう']);
+	// Each worded unit keeps its own time.
+	const fourth = splitRows(kana)[0]!.timing.words[3]!;
+	expect([fourth.start, fourth.end].map((t) => t.toFixed(2))).toEqual(['1.50', '1.90']);
+	expect(splitRows('We sang so loud under the paper lights'.split(' ').map(w))).toHaveLength(1);
 });

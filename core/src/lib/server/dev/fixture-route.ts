@@ -128,7 +128,7 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 	// T-04: the served fixture's turn on stage reads its lyrics here, as the TV reads a real turn's (D-47).
 	const now = current?.snapshot.now;
 	if (now && request.method === 'GET' && url.pathname === tvLyricsUrl(now.turnId) && fixturesOn() && localCaller(event))
-		return json(fixtureLyricDoc(now));
+		return json(fixtureLyricDoc(now, current?.lineTimed));
 	// A-23 and A-24 (#2099): a core started with ENCORE_FIXTURE_JOBS=1 answers the admin's metrics reads from the
 	// prototype's job log, at the served room's moment (theo with none); the admin's session is still checked. A-12's
 	// song read takes its made-with line from the same log.

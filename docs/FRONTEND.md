@@ -3611,8 +3611,11 @@ before TvApp mounts.
 turns a `LyricsDoc` into the stage's built lines once per song, and `createLyricsEngine({ clock, lines, onLine,
 onCount })` animates them. `LyricStage`/`LyricRow` take it as `engine`; without one they draw a still `sung` frame.
 
-- **Rows (TV-08):** a line over 38 characters (31 in a duet, beside its chip) splits at the word boundary nearest its
-  middle, into two rows at most. 38 is the owner's ruling (#3590): lines run about two thirds of the screen, where 04's
+- **Rows (TV-08):** a line over 38 width units (31 in a duet, beside its chip) splits at the word boundary nearest its
+  middle by width, into two rows at most. `widthOf` counts a full-width character (CJK, kana, Hangul, full-width
+  punctuation) 3 and anything else 1 (DL-BLD-182), so 12 CJK characters fit a row (10 in a duet) and Latin lines split
+  as before. The split never starts a row with a closing mark or small kana, or ends one with an opening mark (TV-79).
+  38 is the owner's ruling (#3590): lines run about two thirds of the screen, where 04's
   28 split them at about a third. Both are for the default look at the TV's own root size. `rowCap` follows the
   column at a bigger font scale (in rem the column is `60 / scale − 16.375`, less the chip's 7.8125 in a duet, so ×1.3
   gives 25 and 19) and divides by the room's lyric size. T-04 reads both once, as the song's lines are built. Each row keeps its words' times and letter ranges. A row that still overflows (one long word, or a lyric size
@@ -3620,7 +3623,9 @@ onCount })` animates them. `LyricStage`/`LyricRow` take it as `engine`; without 
 - **Line-timed lines (#5514):** a line with a start and an end but no word times (the worker's line-sync rung, an
   authored caption track) gets its text's words timed by their letters across the line's span, so its wipe sweeps
   the line evenly, as the phone's one-span fill does; its reading fills over the same span whole. Only a line with no
-  time at all is left out.
+  time at all is left out. Its units are its words, and each character where two join with no gap (`wordGap`: Han,
+  kana, full-width punctuation), so a CJK line sweeps by character and can split (TV-79, #5528). Hangul splits at
+  its spaces like Latin and breaks a row only at a space, each syllable still 3 wide (DL-BLD-183).
 - **One pair, on the lit row only (TV-20, TV-21, 04 §4):** as `LyricRow` mounts a line (one line ahead), each row
   hands its `.ly-wipe`, `.ly-fill` and base text node to the engine, which measures each word's edges once (one
   `Range` per word) and keeps the row's keyframes: the clip's `translateX` reaches each word's left edge at its start
@@ -3795,7 +3800,9 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   serves its turn's lyrics (`fixtureLyricDoc`: party.js's invented lines, one every 4.5 s). Its song is
   `/media/fixture/stage.wav`, which the tests route to a known tone (`serveAudio`, with byte ranges so a seek holds).
   `?state=T-04/paused`, `T-04/soon` (15 s left), `T-04/key-up` (+2), `T-04/notice` (a host lock notice for its 5 s)
-  and `T-04/nolyrics`; `reactions=30` (TVS-40) sends a cheer wave.
+  and `T-04/nolyrics`; `T-04/line-timed` and `T-04/line-timed-cjk` serve a line-timed doc (no word times, 16 s lines,
+  its Latin and CJK lines in turn) 40 % through the Latin line or 30 % through the CJK one (T-04 AT-21,
+  `t04-line-timed.spec.ts`); `reactions=30` (TVS-40) sends a cheer wave.
 - **Tests:** `tests/playwright/specs/tv/t04-stage.spec.ts` (layout, text fit over every state, crowd and host, rows,
   the engine's mutations and pairs, Next up, the cheer lane, paused, D-pad, budgets through a wave, progress, no
   lyrics, and first lyric-ready: a warm second load's `enc:first-lyric` mark, which the engine sets once a page as

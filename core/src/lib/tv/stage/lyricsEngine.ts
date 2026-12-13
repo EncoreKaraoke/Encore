@@ -1,5 +1,5 @@
 // ENC-TVF-010 (04 §4.2, TV-08, TV-20..25): the new TV's lyric engine. `buildLines` turns a LyricsDoc into C11's built
-// lines once per song: rows split past 38 characters (31 in a duet), each word's time and place in its row, the duet
+// lines once per song: rows split past 38 width units (31 in a duet), each word's time and place in its row, the duet
 // part. The engine
 // gives each row of a line one clip-and-mirror WAAPI pair (TV-21), built when LyricRow mounts it one line ahead, and
 // lets the song clock drive them: a 10 fps read of the clock moves the current line at most once per line (TV-23) and
@@ -18,6 +18,14 @@ import type { BuiltLine, LinePart } from './types';
 export const ROW_MAX_CHARS = 38;
 /** A duet line's chip takes 125 px of the column (573 px left), so its rows split sooner. */
 export const DUET_ROW_MAX_CHARS = 31;
+
+/** TV-08, DL-BLD-182: the caps count width, a full-width character (CJK, kana, Hangul, full-width punctuation) as 3,
+ *  about 1 em against the sign face's ~0.375 em, so 12 CJK characters fit a row. */
+const FULL_WIDTH = /[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Hangul}、-〿！-｠￠-￦]/u;
+export const widthOf = (s: string): number => [...s].reduce((n, c) => n + (FULL_WIDTH.test(c) ? 3 : 1), 0);
+/** TV-79: never at a row's start (closing marks, small kana, the long-vowel mark), never at its end (opening marks). */
+const NO_START = /^[、。，．！？」』）〕】ーぁぃぅぇぉっゃゅょァィゥェォッャュョ]/u;
+const NO_END = /[「『（〔【]$/u;
 
 /** T-04's lyric column in rem is the 60 rem viewport over the font scale, less 6 rem of safe insets and the cheer
  *  lane's 9.375 rem and its 1 rem gap: 43.625 rem (698 px) at ×1. A duet line also loses its chip's 7.8125 rem. */
@@ -68,19 +76,22 @@ export interface RowTiming {
 	words: TimedWord[];
 }
 
-/** The split point of a too-long line: the word boundary nearest the middle of its text, never three rows. */
+/** The split point of a too-long line: the word boundary nearest the middle of its text by width, never three rows,
+ *  and one that leaves no closing mark or small kana starting a row or opening mark ending one when there is one. */
 function splitAt(words: readonly LyricWord[]): number {
 	const text = words.map((w, i) => w.word + wordGap(words, i));
-	const total = text.join('').trimEnd().length;
+	const total = widthOf(text.join('').trimEnd());
 	let at = 0;
-	let best = 0;
-	let bestGap = Infinity;
+	let best = [0, Infinity];
+	let allowed = [0, Infinity];
 	for (let i = 0; i < words.length - 1; i++) {
-		at += text[i]!.length;
+		at += widthOf(text[i]!);
 		const gap = Math.abs(total / 2 - at);
-		if (gap < bestGap) [best, bestGap] = [i + 1, gap];
+		if (gap < best[1]!) best = [i + 1, gap];
+		const ok = !NO_START.test(words[i + 1]!.word) && !NO_END.test(words[i]!.word);
+		if (ok && gap < allowed[1]!) allowed = [i + 1, gap];
 	}
-	return best;
+	return allowed[1] === Infinity ? best[0]! : allowed[0]!;
 }
 
 function rowOf(words: readonly LyricWord[]): { text: string; timing: RowTiming } {
@@ -95,10 +106,10 @@ function rowOf(words: readonly LyricWord[]): { text: string; timing: RowTiming }
 	return { text, timing: { start: timed[0]!.start, end: timed.at(-1)!.end, words: timed } };
 }
 
-/** TV-08: one row, or two split near the middle when the line is over `max` characters. */
+/** TV-08: one row, or two split near the middle when the line is over `max` width units (`widthOf`). */
 export function splitRows(words: readonly LyricWord[], max = ROW_MAX_CHARS): { text: string; timing: RowTiming }[] {
 	const text = words.map((w, i) => w.word + wordGap(words, i)).join('');
-	if (text.trimEnd().length <= max || words.length < 2) return [rowOf(words)];
+	if (widthOf(text.trimEnd()) <= max || words.length < 2) return [rowOf(words)];
 	const at = splitAt(words);
 	return [rowOf(words.slice(0, at)), rowOf(words.slice(at))];
 }
@@ -131,10 +142,22 @@ function partsOf(doc: LyricsDoc, duet: boolean): LinePart[] {
 	return doc.lines.map((l) => (mine(l) ? (l.part as LinePart) : null));
 }
 
-/** A line-timed line's words (the worker's line-sync rung has no word times): its text's words, timed by their
+/** TV-79's units of a spaced word: one per character where two characters join with no gap (`wordGap`: Han, kana,
+ *  full-width punctuation), so the text reads as written and a CJK row can split. Hangul splits at its spaces (DL-BLD-183). */
+function unitsOf(word: string): string[] {
+	const units: string[] = [];
+	for (const c of word) {
+		const last = units.at(-1);
+		if (last === undefined || wordGap([{ word: last }, { word: c }], 0) === '') units.push(c);
+		else units[units.length - 1] = last + c;
+	}
+	return units;
+}
+
+/** A line-timed line's words (the worker's line-sync rung has no word times): its units (TV-79), timed by their
  *  letters across the line's span, so the wipe sweeps the line evenly, as the phone's one-span fill does. */
 function sweptWords(text: string, [start, end]: [number, number]): LyricWord[] {
-	const words = text.split(/\s+/).filter(Boolean);
+	const words = text.split(/\s+/).filter(Boolean).flatMap(unitsOf);
 	const total = words.reduce((n, w) => n + w.length, 0);
 	let at = 0;
 	return words.map((word) => {

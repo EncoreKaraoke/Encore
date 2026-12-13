@@ -311,6 +311,9 @@ export const STATES = {
 	'T-06/paused': 'paused',
 	'T-04/soon': 'T-04/soon',
 	'T-04/nolyrics': 'T-04/nolyrics',
+	/** T-04 AT-21 (TV-79, DL-BLD-182): line-timed lyrics, 40 % through a Latin line, or 30 % through a CJK one. */
+	'T-04/line-timed': 'T-04/line-timed',
+	'T-04/line-timed-cjk': 'T-04/line-timed-cjk',
 	/** T-12 (#2122): the night was just ended (D-23), so the reel starts from the load; `end` is long past its last
 	 *  card, on Thanks for singing; `private`, at the finale, Priya opted out of being named (OPEN-Q10). */
 	'T-12': 'T-12',
