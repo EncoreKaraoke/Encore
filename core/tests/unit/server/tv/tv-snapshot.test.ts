@@ -253,11 +253,11 @@ describe('T-05: the making card (D-47 TvMaking)', () => {
 	};
 	const steps = [{ job: 'stems' as const, name: 'Taking out the vocals', state: 'working' as const }];
 
-	test('carries the song, both singers, the steps and the typical time, read only while making', () => {
+	test("carries the song, both singers, the steps and the box's wait, read only while making", () => {
 		const r = making();
 		const song = r.songs.find((s) => s.id === r.now!.songId)!;
 		let reads = 0;
-		const tv = buildTvSnapshot(r, facts({ making: () => (reads++, { steps, usuallyMin: 2.2 }) }));
+		const tv = buildTvSnapshot(r, facts({ making: () => (reads++, { steps, readyMin: 7 }) }));
 		expect(tv.scene).toBe('making');
 		const m = tv.scenePayload.scene === 'making' ? tv.scenePayload.making : null;
 		expect(m).toEqual({
@@ -268,7 +268,7 @@ describe('T-05: the making card (D-47 TvMaking)', () => {
 			partner: { singerId: 'mina' },
 			pct: 0,
 			steps,
-			usuallyMin: 2.2
+			readyMin: 7
 		});
 		expect(tv.making).toEqual(m!);
 		expect(reads).toBe(1);

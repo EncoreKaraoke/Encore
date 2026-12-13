@@ -30,6 +30,7 @@ import { turnRole } from './duet-op';
 import { heldWithoutMaker } from '../songs/held';
 import { firstLineSec } from './lead-in';
 import { playableMadeKey } from '../media/made-keys';
+import { readyMinutes } from '../jobs/eta';
 import type {
 	BeatData,
 	Check,
@@ -306,8 +307,7 @@ function turnOf(
 		...(e.surprise && viewer && e.singerId === viewer ? { surprise: true as const } : {}),
 		...(e.forRoom && { forRoom: true as const }),
 		...(late && { overdue: true as const }),
-		// Whole minutes, so a turn's delta goes out only when its minute changes.
-		...(sec != null && { readyMin: Math.max(1, Math.round(sec / 60)) })
+		...(sec != null && { readyMin: readyMinutes(sec) })
 	};
 }
 

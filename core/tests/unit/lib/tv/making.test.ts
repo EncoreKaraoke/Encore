@@ -26,7 +26,7 @@ const m = (o: Partial<TvMaking> = {}): TvMaking => ({
 		{ job: 'stems', name: '', state: 'working' }
 	],
 	pct: 40,
-	usuallyMin: 2,
+	readyMin: 2,
 	...o
 });
 
@@ -42,10 +42,11 @@ describe('makingView', () => {
 	test('a song with no artist is its title alone, with no stray " -"', () => {
 		expect(makingView(tv('jo'), m({ artist: '' })).song).toBe("Livin' on a Prayer");
 	});
-	test('nobody else next, or no estimate yet: the footer drops that part', () => {
-		expect(makingView(tv('kai'), m({ usuallyMin: 0.8 })).footer).toBe('About a minute');
-		expect(makingView(tv('jo'), m({ usuallyMin: undefined })).footer).toBe('If longer, Jo goes first');
-		expect(makingView(tv(), m({ usuallyMin: undefined })).footer).toBe('');
+	test('nobody else next, or no wait the box can tell (#5160): the footer drops that part', () => {
+		expect(makingView(tv('kai'), m({ readyMin: 1 })).footer).toBe('About a minute');
+		expect(makingView(tv('kai'), m({ readyMin: 7 })).footer).toBe('About 7 minutes');
+		expect(makingView(tv('jo'), m({ readyMin: undefined })).footer).toBe('If longer, Jo goes first');
+		expect(makingView(tv(), m({ readyMin: undefined })).footer).toBe('');
 	});
 	test("overdue, no estimate: who sings first, else the phone's line, never both", () => {
 		expect(makingView(tv('kai'), m({ overdue: true })).footer).toBe('Taking longer than usual.');
@@ -54,17 +55,17 @@ describe('makingView', () => {
 	test('a duet next is named by both, with the verb for two (#2889)', () => {
 		const duet = tv('jo');
 		duet.line.turns[0].partner = { singerId: 'mina' };
-		expect(makingView(duet, m({ usuallyMin: undefined })).footer).toBe('If longer, Jo & Mina go first');
+		expect(makingView(duet, m({ readyMin: undefined })).footer).toBe('If longer, Jo & Mina go first');
 		expect(makingView(duet, m()).footer).toBe('About 2 minutes. If longer, Jo & Mina go first');
 	});
 	test('#5005: a turn picking another song or on hold never "goes first"; the next one that can is named', () => {
 		const line = tv('jo');
 		line.line.turns[0].status = 'picking';
-		expect(makingView(line, m({ usuallyMin: undefined })).footer).toBe('');
+		expect(makingView(line, m({ readyMin: undefined })).footer).toBe('');
 		line.line.turns.push({ ...line.line.turns[0], id: 't3', singer: { singerId: 'mina' }, status: undefined });
-		expect(makingView(line, m({ usuallyMin: undefined })).footer).toBe('If longer, Mina goes first');
+		expect(makingView(line, m({ readyMin: undefined })).footer).toBe('If longer, Mina goes first');
 		line.line.turns[0].status = 'held';
-		expect(makingView(line, m({ usuallyMin: undefined })).footer).toBe('If longer, Mina goes first');
+		expect(makingView(line, m({ readyMin: undefined })).footer).toBe('If longer, Mina goes first');
 	});
 	test('it failed: no step after the failed one, and the singer keeps their spot', () => {
 		const v = makingView(

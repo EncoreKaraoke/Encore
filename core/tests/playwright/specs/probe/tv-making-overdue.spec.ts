@@ -1,5 +1,6 @@
 // T-05 ONCE A SONG IS OVERDUE (#2154's TV switch): three songs are made first so the room has history, then Maya's
-// hangs on its stems step. T-05 opens on the history's "About a minute"; once the step runs past its
+// hangs on its stems step. T-05 opens on the box's wait from that history, "About a minute" (#5160, the figure Maya's
+// phone reads); once the step runs past its
 // estimate it says "Taking longer than usual." and drops the estimate (tv-lobby-wait's recipe, on the new TV).
 import { test, expect, type World } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
@@ -57,7 +58,7 @@ test("T-05 drops the history's estimate for the phone's overdue line", async ({ 
 
 		const foot = tv.locator('main.scene[data-screen="T-05"] .foot');
 		await expect(foot).toHaveText('About a minute', { timeout: 30_000 });
-		await tv.screenshot({ path: testInfo.outputPath('t05-usually.png') });
+		await tv.screenshot({ path: testInfo.outputPath('t05-wait.png') });
 		await expect(foot).toHaveText('Taking longer than usual.', { timeout: 135_000 });
 		await tv.screenshot({ path: testInfo.outputPath('t05-overdue.png') });
 	} finally {

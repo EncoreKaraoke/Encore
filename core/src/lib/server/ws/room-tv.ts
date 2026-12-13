@@ -8,7 +8,6 @@ import { stageHeld } from '../nights/night-end';
 import { leadInEndsAt } from '../realtime/player';
 import { nextHoldWake, waitingTurnOf } from '../realtime/room-rules';
 import { nextPlayable } from '../rotation';
-import { typicalMinutes } from '../checks/facts';
 import { FIXTURE_STAGE_AUDIO, fixtureIdeasOf, type FixtureTvFacts } from '../fixture-tv';
 import { liveJoinOrigin, typedOrigin } from '../public-origin';
 import { tvExtrasOf } from '../tv-extras';
@@ -72,10 +71,11 @@ export function createRoomTv({ app, tv, tvNotices, broadcast, reconcile }: RoomT
 	function liveSteps(songId: string) {
 		return (['fetch', 'stems', 'align'] as const).map((job) => app.jobs.findLive(songId, job));
 	}
-	/** T-05's step rows from the song's jobs, D-16's time, and when the making failed. A failure still inside T-05's
-	 *  hold schedules the one republish that moves the TVs on. */
+	/** T-05's step rows from the song's jobs, the box's wait for it (#5160), and when the making failed. A failure still
+	 *  inside T-05's hold schedules the one republish that moves the TVs on. */
 	function makingFacts(songId: string): MakingFacts {
-		const { facts, holdEndsAt } = makingFactsOf(liveSteps(songId), app.jobs.lastChainJob(songId), typicalNow());
+		const ready = app.workerHub.readyIn().get(songId);
+		const { facts, holdEndsAt } = makingFactsOf(liveSteps(songId), app.jobs.lastChainJob(songId), ready);
 		if (holdEndsAt !== null) holdEnds(holdEndsAt, songId);
 		return facts;
 	}
@@ -96,14 +96,6 @@ export function createRoomTv({ app, tv, tvNotices, broadcast, reconcile }: RoomT
 			ms + 50
 		).unref?.();
 	}
-	/** D-16's typical time reads the attempt ledger; a TV snapshot is rebuilt on every change, so it is read once a
-	 *  minute. */
-	let typical: { at: number; min: number | null } | null = null;
-	function typicalNow(): number | null {
-		if (!typical || app.now() - typical.at >= 60_000) typical = { at: app.now(), min: typicalMinutes(app) };
-		return typical.min;
-	}
-
 	/** `fixture`: a D-32 fixture room's own TV facts, which stand in for the box's (its code rotation, its start-up). */
 	function tvSnapshotOf(ws: Ws, room: RoomSnapshot, fixture?: FixtureTvFacts): TvSnapshot {
 		// A fixture room stands in for the box, so its screen is the room's TV: it plays, whoever holds the real seat.

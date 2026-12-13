@@ -4135,9 +4135,10 @@ line while its song is being made, or for 3 s after it failed (SERVER.md, D-47 `
   the singer, so the hero and footer don't (#4830). When the 3 s hold ends the server raises T-06's Couldn't play for
   the turn's singer (`fail.tv`, `holdEnds` in `ws/room-tv.ts`, #5005), and the turn is the line's "Picking another
   song".
-- **Footer:** "About 2 minutes" from `usuallyMin`, then ". If longer, {who} goes first" for the
-  next turn by someone else that can go (not picking or on hold, #5005). Once `overdue`, no estimate: the next turn's line, or with none the phone's "Taking
-  longer than usual." (never both, "longer" twice). Spec: `probe/tv-making-overdue`. A live room notice takes its place.
+- **Footer:** "About 7 minutes" from `readyMin`, the song's own wait that its singer's phone reads too (#5160), then
+  ". If longer, {who} goes first" for the next turn by someone else that can go (not picking or on hold, #5005). With
+  no figure (the box can't tell), no number. Once `overdue`, no estimate: the next turn's line, or with none the
+  phone's "Taking longer than usual." (never both, "longer" twice). Spec: `probe/tv-making-overdue`. A live room notice takes its place.
 - **Fit (TVS-14):** the column's gaps and the steps' padding are frame boxes, so at 1.3 the words grow and the air
   doesn't, and the footer (the wait line) stays. Where a column is still too tall, `fitCol` drops the footer, then the
   song line; the chip, the hero and the steps stay.

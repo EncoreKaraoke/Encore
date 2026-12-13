@@ -130,6 +130,10 @@ export function readyInSec(songs: readonly BoxSong[], slots: number): Map<string
 	return out;
 }
 
+/** #5160: a ready time in whole minutes, at least 1: the phone's line and T-05 say the same number, and a turn's
+ *  delta goes out only when its minute changes. */
+export const readyMinutes = (sec: number): number => Math.max(1, Math.round(sec / 60));
+
 /** A queued song's promised ready time, and how many songs were ahead of it when it was made. */
 export interface ReadyPromise {
 	at: number;

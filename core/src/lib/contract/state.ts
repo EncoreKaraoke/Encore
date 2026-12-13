@@ -443,9 +443,11 @@ export interface TvMaking {
 	partner?: PersonRef;
 	steps: { job: JobType; name: string; state: 'done' | 'working' | 'next' | 'failed' }[];
 	pct: number;
-	/** p50 from `checks.make.line` (D-16), minutes, for "Usually about {n} minutes."; omitted with too few runs. */
-	usuallyMin?: number;
-	/** A step is past its estimate (its job's `etaSec` < 0): T-05 then says what the singer's phone does. */
+	/** #5160: the song's `Turn.readyMin`, the same wait the singer's phone reads. Absent when the box can't tell, or
+	 *  once `overdue`. */
+	readyMin?: number;
+	/** Past its estimate (a running step's `etaSec` < 0, or a queued song's promise, #5160): T-05 then says what the
+	 *  singer's phone does. */
 	overdue?: true;
 }
 
