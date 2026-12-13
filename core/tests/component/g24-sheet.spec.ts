@@ -10,6 +10,7 @@ import { PNG } from 'pngjs';
 import { applyPalette, GIFEncoder, quantize } from '../playwright/world/motion-realtime';
 import { startGallery, type Gallery } from '../playwright/world/gallery';
 import { joinOverHttp } from '../playwright/world/join';
+import { blockingFaces } from './faces';
 import { watchQuality, quality, formatFailures, setBigText } from '../parity/quality';
 import { en } from '$lib/copy/en';
 import type { LyricDoc } from '$lib/contract/state';
@@ -81,6 +82,7 @@ async function prepare(page: Page): Promise<void> {
 	await page.addInitScript(sheetHelpers);
 	await page.context().addCookies([{ name: session[0], value: session[1], url: gallery.baseURL }]);
 	await page.route('**/api/tv/turns/*/lyrics', (r) => r.fulfill({ json: { ok: true, data: lyricDoc() } }));
+	await blockingFaces(page);
 	await watchQuality(page);
 }
 

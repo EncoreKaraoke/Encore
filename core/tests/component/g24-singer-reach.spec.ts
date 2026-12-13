@@ -10,6 +10,7 @@ import { PNG } from 'pngjs';
 import { applyPalette, GIFEncoder, quantize } from '../playwright/world/motion-realtime';
 import { startGallery, type Gallery } from '../playwright/world/gallery';
 import { joinOverHttp } from '../playwright/world/join';
+import { blockingFaces } from './faces';
 import { en } from '$lib/copy/en';
 
 const MOTION = process.env.G24_MOTION;
@@ -45,6 +46,7 @@ test.afterEach(async ({ page }, info) => {
 async function open(page: Page, url: string) {
 	await page.context().addCookies([{ name: session[0], value: session[1], url: gallery.baseURL }]);
 	await page.route('**/api/tv/turns/*/lyrics', (r) => r.fulfill({ json: { ok: true, data: { lines: [] } } }));
+	await blockingFaces(page);
 	const q = new URL(url, gallery.baseURL).searchParams;
 	const roomOf = (at: string, state: string | null): unknown =>
 		JSON.parse(execFileSync('bun', [SNAPSHOT, at, ...(state ? [state] : [])], { encoding: 'utf8' }));

@@ -98,6 +98,9 @@ export function closeSheetTo(path: string): Promise<void> {
 /** G-24 §6: Report a lyrics problem over `/turn` for `song`, a shallow state with no URL of its own. */
 export const openReportHere = (song: string): void => pushState('', { sheet: 'report', song, ...keepSinging() });
 
+/** G-26: Key and guide over Singing for `turn`, a shallow state with no URL of its own. */
+export const openSoundHere = (turn: string): void => pushState('', { sheet: 'sound', turn, ...keepSinging() });
+
 /** G-26 §1: a sheet whose moment has gone (the song ended under it) leaves its entry in place but empty, so neither
  *  Back nor Forward can reopen it. Over the Singing overlay the entry stays the overlay's. */
 export const dropSheet = (): void => replaceState('', keepSinging());
