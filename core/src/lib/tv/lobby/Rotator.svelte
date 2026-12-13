@@ -73,10 +73,12 @@
 		min-width: 0;
 		animation: in var(--enc-motion-duration-sheet) var(--enc-motion-easing-out);
 	}
+	/* Hidden at rest, so it stays gone after its fade with no fill mode (TV-13), and under reduced motion. */
 	.out {
 		position: absolute;
 		inset: 0 0 auto;
-		animation: out var(--enc-motion-duration-sheet) var(--enc-motion-easing-out) forwards;
+		opacity: 0;
+		animation: out var(--enc-motion-duration-sheet) var(--enc-motion-easing-out);
 		pointer-events: none;
 	}
 	@keyframes in {
@@ -85,8 +87,8 @@
 		}
 	}
 	@keyframes out {
-		to {
-			opacity: 0;
+		from {
+			opacity: 1;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
