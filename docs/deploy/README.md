@@ -40,7 +40,7 @@ Both overrides now contain **only what is genuinely host-side**: the GPU device 
 set **no `ENCORE_*` environment at all**. The worker probes its accelerator, derives its alignment
 device from the same decision, and advertises only the capabilities it can prove — so anything these
 files declared would be a second, staler copy of facts the box already knows. (Job concurrency is picked
-too: 1 on a GPU, where the separators take turns on the card, and 2 on a CPU box with 16 cores and 24 GiB;
+too: 1 on a GPU, where the separators take turns on the card, and 2 on a CPU box with 8 cores and 24 GiB;
 `ENCORE_WORKER_CONCURRENCY`, passed through by the base `compose.yaml`, overrides it.) The drift between an override's capability list and the
 base compose file's is exactly what once left songs stuck at 0%.
 

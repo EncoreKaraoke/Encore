@@ -168,7 +168,7 @@ bucket too, so it needs `--extra object` on the `uv sync` line above and core's 
 `ENCORE_MEDIA_DIR` can be its own directory.
 The worker picks its threads and its other performance settings at boot and prints why; each has an
 override (`worker/README.md`, Configuration). `ENCORE_WORKER_CONCURRENCY` sets how many jobs run at once
-(auto: 2 on a CPU box with 16 cores and 24 GiB of RAM, so one song separates while another aligns; else 1).
+(auto: 2 on a CPU box with 8 cores and 24 GiB of RAM, so one song separates while another aligns; else 1).
 
 A native worker also needs a **JavaScript runtime on PATH — install `deno`.** YouTube's player
 challenge (the signature and `n` parameters) cannot be solved without one, and yt-dlp needs its solver

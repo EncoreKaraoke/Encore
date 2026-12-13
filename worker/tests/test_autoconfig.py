@@ -172,7 +172,9 @@ def test_main_gates_mlx_stems_on_the_bin_it_will_run(tmp_path: Path, monkeypatch
         ("cpu", 32, 64.0, 2),
         ("cpu", 16, 24.0, 2),
         ("cpu", 16, 23.4, 2),  # a 24 GB box as Linux reports it (#4614)
-        ("cpu", 8, 64.0, 1),  # too few cores to split
+        ("cpu", 12, 23.4, 2),  # 3 queued songs 17% sooner at 2 (#4679)
+        ("cpu", 8, 32.0, 2),  # 22% sooner, peak 7.5 GiB (#4679)
+        ("cpu", 4, 64.0, 1),  # too few cores to split
         ("cpu", 32, 16.0, 1),  # two at once peaked at 8.5 GB, before the models
         ("cpu", 32, None, 1),  # RAM unknown: not a pick to make blind
         ("cuda", 32, 64.0, 1),  # the separators take turns on the card
