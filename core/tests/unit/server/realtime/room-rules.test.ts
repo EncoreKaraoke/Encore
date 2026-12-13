@@ -9,9 +9,13 @@ import {
 	locksEdge,
 	onStageOf,
 	tonightOf,
+	nextHoldWake,
+	waitingTurnOf,
 	youUpPeople,
+	youUpStart,
 	youUpTurnOf
 } from '$lib/server/realtime/room-rules';
+import { FAILED_HOLD_MS, makingFactsOf } from '$lib/server/tv/making';
 
 const entry = (id: string, singerId: string, over: Partial<QueueEntry> = {}): QueueEntry => ({
 	id,
@@ -82,4 +86,49 @@ test("the quiet host's locks: an edge only when they open or close, with the not
 	expect(locksEdge(host([]), true, false, 0)).toEqual({ notice: null });
 	expect(locksEdge(host([], true), false, true, 0)).toEqual({ notice: null });
 	expect(locksEdge(null, true, false, 0)).toEqual({ notice: null });
+});
+
+test("You're up in a broadcast: once per start, not again for a skip's Undo, kept until another turn is on", () => {
+	const turn = entry('t1', 'maya');
+	const line = [turn];
+	const intro = playback({ currentEntryId: 't1' });
+	const first = youUpStart(line, intro, { intro: true, resumed: false, sent: null });
+	expect(first).toEqual({ turn, sentNow: null, sentAfter: 't1' });
+	expect(youUpStart(line, intro, { intro: true, resumed: false, sent: 't1' }).turn).toBeUndefined();
+	// The TV's confirm of a song the Undo put back is not a new start.
+	expect(youUpStart(line, intro, { intro: true, resumed: true, sent: null })).toEqual({
+		turn: undefined,
+		sentNow: 't1',
+		sentAfter: 't1'
+	});
+	// Past the intro, the start is the TV's: none yet keeps the told start while the same turn is on stage.
+	const gap = playback({ currentEntryId: 't1', startedId: null } as Partial<PlaybackState>);
+	expect(youUpStart(line, gap, { intro: false, resumed: false, sent: 't1' }).sentAfter).toBe('t1');
+	const next = playback({ currentEntryId: 't2', startedId: null } as Partial<PlaybackState>);
+	expect(youUpStart(line, next, { intro: false, resumed: false, sent: 't1' }).sentAfter).toBeNull();
+	const played = playback({ currentEntryId: 't1', startedId: 't1' } as Partial<PlaybackState>);
+	expect(youUpStart(line, played, { intro: false, resumed: false, sent: null }).turn).toBe(turn);
+});
+
+test('the waiting turn on a song, and when the room next wakes for a card or the sound test', () => {
+	const line = [entry('a', 'maya', { status: 'done' }), entry('b', 'theo')];
+	expect(waitingTurnOf(line, 'm1')?.id).toBe('b');
+	expect(waitingTurnOf(line, 'm2')).toBeUndefined();
+	expect(nextHoldWake(null, null, 0)).toBeNull();
+	expect(nextHoldWake(500, 300, 0)).toBe(300);
+	expect(nextHoldWake(500, 300, 400)).toBe(500);
+	expect(nextHoldWake(null, 100, 100)).toBeNull();
+});
+
+test("T-05's facts: a failed step holds until it is queued again, and says when its hold ends", () => {
+	const job = (jobType: string, status: string, etaSec: number | null = null) =>
+		({ jobType, status, updatedAt: 1_000, etaSec }) as Parameters<typeof makingFactsOf>[0][number] & object;
+	const failed = makingFactsOf([null, null, null], job('stems', 'failed'), 4);
+	expect(failed.holdEndsAt).toBe(1_000 + FAILED_HOLD_MS);
+	expect(failed.facts).toMatchObject({ failedAt: 1_000, usuallyMin: 4 });
+	expect(failed.facts.steps.at(-1)).toMatchObject({ job: 'stems', state: 'failed' });
+	const again = makingFactsOf([null, job('stems', 'queued'), null], job('stems', 'failed'), null);
+	expect(again.holdEndsAt).toBeNull();
+	expect(again.facts).not.toHaveProperty('failedAt');
+	expect(makingFactsOf([job('fetch', 'running', -1), null, null], null, null).facts.overdue).toBe(true);
 });

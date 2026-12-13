@@ -55,6 +55,31 @@ export function makingSteps(live: Partial<Record<JobType, JobStatus>>, failed: J
 	return steps;
 }
 
+type JobFact = { jobType: string; status: JobStatus; updatedAt: number; etaSec: number | null };
+
+/** T-05's facts from the song's three live step jobs (fetch, stems, align; null where none runs), the readiness job
+ *  that changed last, and D-16's typical minutes. A failed step counts until it is queued again; `holdEndsAt` is when
+ *  its hold ends, so the TVs leave T-05 then (T-05 §1, #5005). */
+export function makingFactsOf(
+	jobs: readonly (JobFact | null | undefined)[],
+	last: Omit<JobFact, 'etaSec'> | null | undefined,
+	usuallyMin: number | null
+): { facts: MakingFacts; holdEndsAt: number | null } {
+	const live: Partial<Record<JobType, JobStatus>> = {};
+	for (const found of jobs) if (found) live[found.jobType as JobType] = found.status;
+	const failed = last?.status === 'failed' && !live[last.jobType as JobType] ? (last.jobType as JobType) : null;
+	const overdue = makingOverdue(jobs);
+	return {
+		facts: {
+			steps: makingSteps(live, failed),
+			...(usuallyMin !== null && { usuallyMin }),
+			...(overdue && { overdue: true as const }),
+			...(failed && { failedAt: last!.updatedAt })
+		},
+		holdEndsAt: failed ? last!.updatedAt + FAILED_HOLD_MS : null
+	};
+}
+
 /** A live step past its estimate (`etaSec` < 0, `ETA_OVERDUE`): the figure the phone's "Taking longer than usual"
  *  reads, so T-05 can say the same. */
 export function makingOverdue(live: readonly ({ etaSec: number | null } | null | undefined)[]): boolean {
