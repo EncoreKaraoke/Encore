@@ -251,6 +251,22 @@ uv run python docs/benchmarks/stem-separation/scripts/bench.py htdemucs --device
 bash docs/benchmarks/stem-separation/scripts/run-matrix.sh /tmp/bench-matrix tfr-flyaway
 ```
 
+### The #3955 re-measure, through the worker
+
+`melband-kim-vocal-2` against `bs-roformer-1297` on all three songs, with the worker's own separators rather
+than this folder's copies, and end to end through core. One command on an Apple Silicon Mac, from the repo root:
+
+```bash
+bash docs/benchmarks/stem-separation/scripts/bench-3955.sh
+```
+
+It sets the worker up as `dev.sh` does, builds each song's reference mix, then runs two phases per engine:
+each song through the worker's separator (warm, timed, SI-SDR scored), and each song picked alone through a
+fresh core and worker, timed to ready. Every stem must be finite, above -50 dBFS and the input's length, and
+every pick must reach ready. GO means all of that held and melband separated in at most half of roformer's
+median time, within 0.5 dB of its instrumental SI-SDR. Roformer runs on CPU (`BENCH_ROFORMER_DEVICE`), since
+it is pathological on MPS (above). The table lands in `~/encore-bench-3955/results-3955.md`.
+
 <details>
 <summary>The synthetic inputs, for the stem-role controls</summary>
 
