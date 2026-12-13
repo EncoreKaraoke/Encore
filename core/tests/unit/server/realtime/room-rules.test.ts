@@ -130,14 +130,29 @@ test('the waiting turn on a song, and when the room next wakes for a card or the
 test("T-05's facts: a failed step holds until it is queued again, and says when its hold ends", () => {
 	const job = (jobType: string, status: string, etaSec: number | null = null) =>
 		({ jobType, status, updatedAt: 1_000, etaSec }) as Parameters<typeof makingFactsOf>[0][number] & object;
-	const failed = makingFactsOf([null, null, null], job('stems', 'failed'), 4);
+	const failed = makingFactsOf([null, null, null], job('stems', 'failed'), { sec: 240, overdue: false });
 	expect(failed.holdEndsAt).toBe(1_000 + FAILED_HOLD_MS);
-	expect(failed.facts).toMatchObject({ failedAt: 1_000, usuallyMin: 4 });
+	expect(failed.facts).toMatchObject({ failedAt: 1_000 });
+	// A failed song has no wait to give.
+	expect(failed.facts).not.toHaveProperty('readyMin');
 	expect(failed.facts.steps.at(-1)).toMatchObject({ job: 'stems', state: 'failed' });
-	const again = makingFactsOf([null, job('stems', 'queued'), null], job('stems', 'failed'), null);
+	const again = makingFactsOf([null, job('stems', 'queued'), null], job('stems', 'failed'), undefined);
 	expect(again.holdEndsAt).toBeNull();
 	expect(again.facts).not.toHaveProperty('failedAt');
-	expect(makingFactsOf([job('fetch', 'running', -1), null, null], null, null).facts.overdue).toBe(true);
+	expect(makingFactsOf([job('fetch', 'running', -1), null, null], null, undefined).facts.overdue).toBe(true);
+});
+
+test("#5160: T-05's wait is the box's own, as the phone reads it; none when it can't tell, or once overdue", () => {
+	const stems = [null, { jobType: 'stems', status: 'running' as const, updatedAt: 1_000, etaSec: 300 }, null];
+	const wait = (ready: Parameters<typeof makingFactsOf>[2]) => makingFactsOf(stems, null, ready).facts;
+	expect(wait({ sec: 410, overdue: false }).readyMin).toBe(7);
+	expect(wait({ sec: 10, overdue: false }).readyMin).toBe(1);
+	// No history, no length or no worker: no number at all, never a guess.
+	expect(wait({ sec: null, overdue: false })).not.toHaveProperty('readyMin');
+	expect(wait(undefined)).not.toHaveProperty('readyMin');
+	// A queued song past its promise is overdue on the TV as on the phone, with no wait.
+	expect(wait({ sec: null, overdue: true })).toMatchObject({ overdue: true });
+	expect(wait({ sec: 600, overdue: true })).not.toHaveProperty('readyMin');
 });
 
 test("a missed You're up: to the turn's singer or partner, once per start, never a TV", () => {

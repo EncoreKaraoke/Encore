@@ -105,7 +105,7 @@ export const t = {
 			duo: (a: string, b: string) => `${a} & ${b}`,
 			step: { fetch: 'Found the song', stems: 'Taking out the vocals', align: 'Timing the lyrics' },
 			pill: { done: 'Done', working: 'Working', next: 'Next', failed: "Didn't work" },
-			usually: (min: number) => (min < 1.5 ? 'About a minute' : `About ${Math.round(min)} minutes`),
+			readyIn: (min: number) => (min < 1.5 ? 'About a minute' : `About ${Math.round(min)} minutes`),
 			singsFirst: (who: string, two = false) => `If longer, ${who} ${two ? 'go' : 'goes'} first`,
 			// Their phone offers Try again and Pick another.
 			errorFooter: 'They keep their spot and pick another.'

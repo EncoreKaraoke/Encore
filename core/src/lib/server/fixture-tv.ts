@@ -29,8 +29,8 @@ export interface FixtureTvFacts {
 	last?: TvLastSong;
 	/** `T-06/*`: the live notices the fixture's TV is sent, standing in for the hub's (a skip, a song that failed). */
 	notices?: TvNotice[];
-	/** `T-05`: the stage song's step rows and typical time, standing in for the box's jobs. */
-	making?: Pick<TvMaking, 'steps' | 'usuallyMin'>;
+	/** `T-05`: the stage song's step rows and wait, standing in for the box's jobs. */
+	making?: Pick<TvMaking, 'steps' | 'readyMin'>;
 	/** `role=board|words` (D-47): the screen T-13 or T-14 is, named "Kitchen" as a host would name it (D-41). */
 	role?: 'board' | 'words';
 	/** `screen=removed|too-many` (D-47): the screen shut out (T-15), who took it out, or the cap it is over. */

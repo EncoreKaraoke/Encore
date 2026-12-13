@@ -74,7 +74,7 @@ export interface TvFacts {
 	featuredCrate?: TvFeaturedCrate;
 	/** What the scene's payload reads that the room does not hold yet (D-47). */
 	payload?: Omit<PayloadFacts, 'phase' | 'recap'>;
-	/** T-05: a song's step rows from its jobs, D-16's typical time and when its making failed; read only for the turn
+	/** T-05: a song's step rows from its jobs, the box's wait for it and when its making failed; read only for the turn
 	 *  T-05 would show (`makingTurnOf`). */
 	making?: (songId: string) => MakingFacts;
 	/** The address the QR opens, by IP (#1791). */
@@ -235,7 +235,7 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 				...(mt.turn.partner && { partner: mt.turn.partner }),
 				pct: 0,
 				steps: mt.facts.steps,
-				...(mt.facts.usuallyMin !== undefined && { usuallyMin: mt.facts.usuallyMin }),
+				...(mt.facts.readyMin !== undefined && { readyMin: mt.facts.readyMin }),
 				...(mt.facts.overdue && { overdue: true })
 			}
 		: undefined;

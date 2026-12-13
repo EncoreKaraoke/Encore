@@ -864,8 +864,10 @@ queue and playback state was actually lost.
   plus its later steps, plus the jobs ahead of it on the box's compute slots (`jobs/eta.ts` `readyInSec`, fed by
   `WorkerHub.readyIn` in dispatch order). Any unknown part (no history, no length, no worker, a job ahead past its
   estimate) leaves it off. A queued song keeps the earliest time it was given (`promiseOf`) and is `overdue` a minute
-  after it passes, as a running step is; the promise starts over when the line moves the song back. Whole minutes,
-  so a turn's delta goes out only when its minute changes.
+  after it passes, as a running step is; the promise starts over when the line moves the song back. Whole minutes
+  (`readyMinutes`), so a turn's delta goes out only when its minute changes. T-05 reads the same figure and the same
+  `overdue` (`tv/making.ts` `makingFactsOf`, `TvMaking.readyMin`), so the TV never shows a wait the singer's phone
+  doesn't; it no longer shows D-16's 30-day typical time.
 - **A TV's snapshot.** A `/ws?role=tv` snapshot's `room` is the D-21 `TvSnapshot` instead, so a reload rebuilds
   every TV screen from that one frame (TV-44). `tv/tv-snapshot.ts` builds it from the room as a TV sees it, and
   `tv/scene.ts` decides the scene as a pure function of room state. The QR opens the address this TV's own request
@@ -931,9 +933,10 @@ queue and playback state was actually lost.
     can sing. A held song (D-12) is T-02's.
     `making` carries the song's title, artist and singers, and its step rows from its jobs. Each step is a live
     job's status (ready is done, assigned or running is working, otherwise next); a fetch never enqueued isn't
-    listed; the step whose job failed last is `failed`, with nothing after it. `usuallyMin` is D-16's typical
-    making time (`checks/facts.ts` `typicalMinutes`, read at most once a minute). `overdue` is set while a live
-    step's `etaSec` is `ETA_OVERDUE`, the same figure the phone's "Taking longer than usual" reads.
+    listed; the step whose job failed last is `failed`, with nothing after it. `readyMin` is the song's own
+    wait, the turn's `readyMin` (Time to ready, #5160), absent when the box can't tell or the making failed.
+    `overdue` is set while a live step's `etaSec` is `ETA_OVERDUE` or a queued song is past its promise, the same
+    figure the phone's "Taking longer than usual" reads.
   - `timings`, the holds as server constants (`TV_TIMINGS`).
   - `featuredCrate`: at most 3 songs, each ready and not sung tonight, and `by` (who featured it, else the crate's
     maker), from `tv/featured.ts`. It rides in `tv.ideas`, `null` when it went away.

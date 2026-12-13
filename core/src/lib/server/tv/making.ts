@@ -1,14 +1,15 @@
 // T-05 (D-47 `TvMaking`): which turn the TV shows being made, and its step rows from the song's jobs. Pure, so the
-// rules are unit-tested; ws/room.ts reads the jobs and the typical time, and tv-snapshot.ts adds the song and singer.
+// rules are unit-tested; ws/room-tv.ts reads the jobs and the box's wait, and tv-snapshot.ts adds the song and singer.
 // Relative imports only: server.ts reaches this through ws/room.ts.
 import type { JobStatus } from '../../contract/core/types';
 import type { JobType, SongState, TvMaking } from '../../contract/state';
+import { readyMinutes } from '../jobs/eta';
 
 /** T-05 §5: a failed step stays on the TV this long after its job failed, then the TV goes to the lobby. */
 export const FAILED_HOLD_MS = 3_000;
 
-/** What the jobs say about a song being made: its steps, the typical time, and when its last step failed. */
-export type MakingFacts = Pick<TvMaking, 'steps' | 'usuallyMin' | 'overdue'> & { failedAt?: number };
+/** What the jobs say about a song being made: its steps, its wait, and when its last step failed. */
+export type MakingFacts = Pick<TvMaking, 'steps' | 'readyMin' | 'overdue'> & { failedAt?: number };
 
 /** T-05's turn. The song on stage when it isn't ready; else, with nothing on stage, the first turn in line while its
  *  song is being made, or for `FAILED_HOLD_MS` after its making failed. A held song (no worker, D-12) is T-02's. The
@@ -58,21 +59,23 @@ export function makingSteps(live: Partial<Record<JobType, JobStatus>>, failed: J
 type JobFact = { jobType: string; status: JobStatus; updatedAt: number; etaSec: number | null };
 
 /** T-05's facts from the song's three live step jobs (fetch, stems, align; null where none runs), the readiness job
- *  that changed last, and D-16's typical minutes. A failed step counts until it is queued again; `holdEndsAt` is when
+ *  that changed last, and the box's own wait for the song (`workerHub.readyIn`, #5160), the figure the singer's phone
+ *  reads. With none, or once overdue, no number. A failed step counts until it is queued again; `holdEndsAt` is when
  *  its hold ends, so the TVs leave T-05 then (T-05 §1, #5005). */
 export function makingFactsOf(
 	jobs: readonly (JobFact | null | undefined)[],
 	last: Omit<JobFact, 'etaSec'> | null | undefined,
-	usuallyMin: number | null
+	ready: { sec: number | null; overdue: boolean } | undefined
 ): { facts: MakingFacts; holdEndsAt: number | null } {
 	const live: Partial<Record<JobType, JobStatus>> = {};
 	for (const found of jobs) if (found) live[found.jobType as JobType] = found.status;
 	const failed = last?.status === 'failed' && !live[last.jobType as JobType] ? (last.jobType as JobType) : null;
-	const overdue = makingOverdue(jobs);
+	const overdue = makingOverdue(jobs) || ready?.overdue === true;
+	const sec = overdue || failed ? null : (ready?.sec ?? null);
 	return {
 		facts: {
 			steps: makingSteps(live, failed),
-			...(usuallyMin !== null && { usuallyMin }),
+			...(sec !== null && { readyMin: readyMinutes(sec) }),
 			...(overdue && { overdue: true as const }),
 			...(failed && { failedAt: last!.updatedAt })
 		},

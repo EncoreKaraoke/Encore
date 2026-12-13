@@ -990,7 +990,7 @@ function applyTvState(room: FixtureRoom, name: (typeof STATES)[keyof typeof STAT
 							{ job: 'fetch', name: 'Found the song', state: 'done' },
 							{ job: 'stems', name: 'Taking out the vocals', state: 'failed' }
 						],
-			usuallyMin: 2
+			readyMin: 2
 		};
 	}
 	if (name === 'T-10' || name === 'T-10/long') featuredCard(room, name === 'T-10/long', nowMs);

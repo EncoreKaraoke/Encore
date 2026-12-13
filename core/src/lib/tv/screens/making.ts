@@ -27,19 +27,19 @@ export function makingView(tv: TvSnapshot, m: TvMaking): MakingView {
 	const next = tv.line.turns.find((x) => x.singer.singerId !== m.for.singerId && !x.status);
 	const nextB = next?.partner ? first(next.partner.singerId) : '';
 	const nextName = next ? (nextB ? t.tv.t05.duo(first(next.singer.singerId), nextB) : first(next.singer.singerId)) : '';
-	const usually = m.usuallyMin === undefined ? '' : t.tv.t05.usually(m.usuallyMin);
+	const wait = m.readyMin === undefined ? '' : t.tv.t05.readyIn(m.readyMin);
 	const singsFirst = nextName ? t.tv.t05.singsFirst(nextName, !!nextB) : '';
 	return {
 		failed,
 		hero: failed ? t.tv.t05.errorHero : t.tv.t05.hero,
 		song: m.title ? t.tv.t04.titleArtist(m.title, m.artist) : '',
 		steps,
-		// Overdue, the history's estimate would contradict the singer's phone ("Taking longer than usual"): say who sings
-		// first if someone can, else the phone's line, never both ("longer" twice).
+		// Overdue, the phone says "Taking longer than usual" and the box sends no wait: say who sings first if someone
+		// can, else the phone's line, never both ("longer" twice).
 		footer: failed
 			? t.tv.t05.errorFooter
 			: m.overdue
 				? singsFirst || `${OVERDUE_LABEL}.`
-				: [usually, singsFirst].filter(Boolean).join('. ')
+				: [wait, singsFirst].filter(Boolean).join('. ')
 	};
 }
