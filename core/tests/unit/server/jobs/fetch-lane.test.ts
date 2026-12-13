@@ -7,7 +7,7 @@ import { AttemptLedger } from '$lib/server/jobs/attempts';
 import { planAssignments } from '$lib/server/jobs/dispatch';
 import { WorkerRegistry, workerLanes, type WorkerSession } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
-import { WorkerHub } from '$lib/server/jobs/worker-hub';
+import { leasedHub } from './leased-hub';
 
 const T0 = 1_700_000_000_000;
 const ALL: JobType[] = ['fetch', 'stems', 'align'];
@@ -149,7 +149,7 @@ function hub() {
 	});
 	const mediaById = new Map<string, Media>(['m1', 'm2', 'm3'].map((id) => [id, song(id)]));
 	const sent: { workerId: string; cmd: WorkerCommand }[] = [];
-	const h = new WorkerHub({
+	const h = leasedHub({
 		jobs,
 		attempts,
 		registry,

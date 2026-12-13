@@ -1,7 +1,8 @@
 // #3804: a job:complete whose artifact refs are not strings is refused at the gate, never half-applied.
 import { test, expect } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
-import { WorkerHub, validateWorkerMessage } from '$lib/server/jobs/worker-hub';
+import { validateWorkerMessage } from '$lib/server/jobs/worker-hub';
+import { leasedHub } from './leased-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
@@ -32,7 +33,7 @@ test('a job:complete with a malformed artifact ref never leaves the job ready wi
 	const attempts = new AttemptLedger(db);
 	const jobs = new JobRepository(db, attempts);
 	const m: Media = { id: 'm1', source: 'youtube', sourceRef: 'v', title: 'm1', durationSec: 200, stemStatus: 'none' };
-	const hub = new WorkerHub({
+	const hub = leasedHub({
 		jobs,
 		attempts,
 		registry: new WorkerRegistry(),

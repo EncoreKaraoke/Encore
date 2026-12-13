@@ -1,6 +1,5 @@
 // #3807: a worker's report is tied to the assignment it answers, so a stale run can neither publish nor be
-// taken for the current one. The lease is the open attempt row's id; a frame without one counts only from an older
-// worker (#3986 step 2).
+// taken for the current one. The lease is the open attempt row's id; a frame without one never counts (#3986).
 import { test, expect, spyOn } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
 import { WorkerHub, validateWorkerMessage } from '$lib/server/jobs/worker-hub';
@@ -12,7 +11,7 @@ import { PROTOCOL, type Media, type WorkerCommand, type WorkerMessage } from '$l
 const T0 = 1_700_000_000_000;
 type Sent = { workerId: string; cmd: WorkerCommand };
 
-/** `protocol` is the worker's hello's; without one it's an older worker, held to the lease-less fallback. */
+/** `protocol` is the worker's hello's; without one it's an older worker. */
 function setup(verifyInstrumental?: (ref: string) => Promise<'silent' | 'audible'>, protocol?: number) {
 	const db = migratedDb();
 	const attempts = new AttemptLedger(db);
@@ -82,7 +81,7 @@ test('a claim for an earlier assignment of the same job to the same worker is re
 	expect(jobs.byId(job.id)!.status).toBe('assigned');
 	expect(claim(first)).toBe('revoked');
 	expect(claim(second)).toBe('owned');
-	expect(claim()).toBe('owned'); // an older worker that sends no lease keeps today's answer
+	expect(claim()).toBe('revoked'); // a claim that names no lease is not this assignment's (#3986)
 });
 
 test("a stale run's accept, progress and completion do not touch the current assignment", () => {
@@ -105,11 +104,11 @@ test("a stale run's accept, progress and completion do not touch the current ass
 	expect(jobs.byId(job.id)!.status).toBe('ready');
 });
 
-// #3986 step 2: a worker on the lease protocol stamps every frame, so its lease-less one is refused and logged once.
-test("a current worker's lease-less frames are refused and logged once; its leased ones count", () => {
+// #3986: every worker stamps every frame, so a lease-less one is refused and logged once, whatever the protocol.
+const refusesLeaseless = (protocol?: number) => {
 	const warn = spyOn(console, 'warn').mockImplementation(() => {});
 	try {
-		const { jobs, job, leases, claim, frame } = setup(undefined, PROTOCOL);
+		const { jobs, job, leases, claim, frame } = setup(undefined, protocol);
 		const lease = leases()[0]!;
 		expect(claim()).toBe('revoked');
 		frame({ type: 'job:accept', workerId: 'w1', jobId: job.id });
@@ -129,15 +128,8 @@ test("a current worker's lease-less frames are refused and logged once; its leas
 	} finally {
 		warn.mockRestore();
 	}
-});
-
-test("an older worker's lease-less frames keep the old check", () => {
-	const { jobs, job, frame } = setup(undefined, 0);
-	frame({ type: 'job:accept', workerId: 'w1', jobId: job.id });
-	expect(jobs.byId(job.id)!.status).toBe('running');
-	frame(done(job.id));
-	expect(jobs.byId(job.id)!.status).toBe('ready');
-});
+};
+test.each([PROTOCOL, 0, undefined])('protocol %p: a lease-less frame is refused', refusesLeaseless);
 
 test('a completion extends the progress lease while its instrumental is checked', async () => {
 	let finish: (v: 'audible') => void = () => {};

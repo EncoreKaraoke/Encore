@@ -9,7 +9,7 @@
 
 import { test, expect } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
-import { WorkerHub } from '$lib/server/jobs/worker-hub';
+import { leasedHub } from './leased-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
@@ -40,7 +40,7 @@ function harness(verdict?: 'audible' | 'silent' | 'unknown' | 'missing' | 'throw
 	const readied: string[] = [];
 	const measured: string[] = [];
 	const others: string[][] = [];
-	const hub = new WorkerHub({
+	const hub = leasedHub({
 		queueEntries: () => [],
 		jobs,
 		attempts,
