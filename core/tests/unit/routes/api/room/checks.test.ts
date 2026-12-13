@@ -20,7 +20,7 @@ import { POST as soundHeard } from '$routes/api/room/checks/sound/heard/+server'
 import { PUT as adminHide } from '$routes/api/admin/box-warnings/[id]/hidden/+server';
 import { POST as ask } from '$routes/api/room/checks/[id]/ask/+server';
 import { POST as seen, DELETE as unsee } from '$routes/api/admin/needs-you/[id]/seen/+server';
-import { NeedsYouSeen, seenIds } from '$lib/server/admin/needs-you-seen';
+import { NeedsYouSeen } from '$lib/server/admin/needs-you-seen';
 import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
@@ -450,29 +450,29 @@ test('D-14/D-46 seen: marked seen, the ask stays (flag set) and the phone keeps 
 	expect(marked.status).toBe(200);
 	// The admin home's Undo toast lasts the window the server answers.
 	expect((await marked.json()).data).toEqual({ undoMs: 10_000 });
-	expect(seenIds(app.db)).toEqual(new Set(['ask-make']));
+	expect(app.needsYouSeen.seenIds()).toEqual(new Set(['ask-make']));
 	expect((await checkOf(maya.cookies, 'make')).askedAdmin).toBeDefined();
 
 	// Undo: inside 10 s it is unseen; not marked, it is 404; past 10 s, 410 and the mark stays.
 	app.clock = T0 + 9_000;
 	expect((await unsee(ev(maya.cookies, 'DELETE', { id: 'ask-make' }))).status).toBe(403);
 	expect((await unsee(ev(adminOf(app), 'DELETE', { id: 'ask-make' }))).status).toBe(200);
-	expect(seenIds(app.db).size).toBe(0);
+	expect(app.needsYouSeen.seenIds().size).toBe(0);
 	expect((await unsee(ev(adminOf(app), 'DELETE', { id: 'ask-make' }))).status).toBe(404);
 	await seen(ev(adminOf(app), 'POST', { id: 'ask-make' }));
 	app.clock = T0 + 9_000 + 10_001;
 	const late = await unsee(ev(adminOf(app), 'DELETE', { id: 'ask-make' }));
 	expect([late.status, (await body(late)).code]).toEqual([410, 'undo_expired']);
-	expect(seenIds(app.db).size).toBe(1);
+	expect(app.needsYouSeen.seenIds().size).toBe(1);
 
 	// Asking again is news: unseen. A check that turns Ready clears the ask and the flag.
 	await ask(ev(maya.cookies, 'POST', { id: 'make' }));
-	expect(seenIds(app.db).size).toBe(0);
+	expect(app.needsYouSeen.seenIds().size).toBe(0);
 	await seen(ev(adminOf(app), 'POST', { id: 'ask-make' }));
 	facts.workers = allReady().workers;
 	expect((await checkOf(maya.cookies, 'make')).state).toBe('ready');
 	expect(app.checks.marks.marks(app.activeRoomId).get('make')).toBeUndefined();
-	expect(seenIds(app.db).size).toBe(0);
+	expect(app.needsYouSeen.seenIds().size).toBe(0);
 });
 
 test('D-14 ask: with no admin login the check names nobody, so the client says "the box\'s admin"', async () => {

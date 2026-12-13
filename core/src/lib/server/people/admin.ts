@@ -1,10 +1,7 @@
 // The admin's Accounts (A-17, A-18; D-46): the account rows, and delete and merge, each a pending operation with a
 // signed Undo and a 10 s window. The routes check the admin. See docs/SERVER.md#saved-accounts.
 
-import { and, eq } from 'drizzle-orm';
 import type { EncoreApp } from '../app';
-import type { DB } from '../db/index';
-import { accountMerges as merges } from '../db/schema';
 import { PendingDeletes } from '../media/library-manage';
 import { perApp } from '../per-app';
 import type { PeopleRepository } from './repository';
@@ -41,41 +38,28 @@ export function accountMerges(app: EncoreApp): PendingDeletes {
 	return (holds(app).merges ??= new PendingDeletes((fromId) => applyMerge(app, fromId), undefined, 'accounts: merge'));
 }
 
-type MergeApp = Pick<EncoreApp, 'db' | 'people' | 'nights'>;
+type MergeApp = Pick<EncoreApp, 'people' | 'nights'>;
 
-function pendingMerge(db: DB, fromId: string) {
-	return db
-		.select()
-		.from(merges)
-		.where(and(eq(merges.personId, fromId), eq(merges.status, 'pending')))
-		.get();
-}
-
-function applyMerge({ db, people, nights }: MergeApp, fromId: string): void {
-	const row = pendingMerge(db, fromId);
+function applyMerge({ people, nights }: MergeApp, fromId: string): void {
+	const row = people.pendingMerge(fromId);
 	if (!row) return;
 	// Deleted meanwhile: nothing left to merge.
 	if (people.exists(fromId) && people.exists(row.intoPersonId)) {
 		people.merge(fromId, row.intoPersonId);
 		nights.movePerson(fromId, row.intoPersonId);
 	}
-	db.update(merges).set({ status: 'applied' }).where(eq(merges.id, row.id)).run();
+	people.mergeApplied(row.id);
 }
 
 /** Boot: a merge a restart caught inside its window is applied, as its timer would have. */
 export function settleMerges(app: MergeApp): void {
-	const rows = app.db.select().from(merges).where(eq(merges.status, 'pending')).all();
-	for (const r of rows) applyMerge(app, r.personId);
+	for (const r of app.people.pendingMerges()) applyMerge(app, r.personId);
 }
 
 /** Either side of a delete or merge still in its window. */
 export function accountPending(app: EncoreApp, personId: string): boolean {
 	if (accountDeletes(app).has(personId) || accountMerges(app).has(personId)) return true;
-	return !!app.db
-		.select({ id: merges.id })
-		.from(merges)
-		.where(and(eq(merges.intoPersonId, personId), eq(merges.status, 'pending')))
-		.get();
+	return app.people.mergePendingInto(personId);
 }
 
 export type MergeRefusal = 'same' | 'unknown' | 'pending';
@@ -87,17 +71,14 @@ export function mergeAccounts(app: EncoreApp, fromId: string, intoId: string): M
 	if (!app.people.exists(fromId) || !app.people.exists(intoId)) return 'unknown';
 	if (accountPending(app, fromId) || accountPending(app, intoId)) return 'pending';
 	const now = app.now();
-	app.db
-		.insert(merges)
-		.values({
-			id: ulid(now),
-			personId: fromId,
-			intoPersonId: intoId,
-			payload: JSON.stringify({ into: intoId }),
-			createdAt: now,
-			appliesAt: now + ACCOUNT_UNDO_MS
-		})
-		.run();
+	app.people.logMerge({
+		id: ulid(now),
+		personId: fromId,
+		intoPersonId: intoId,
+		payload: JSON.stringify({ into: intoId }),
+		createdAt: now,
+		appliesAt: now + ACCOUNT_UNDO_MS
+	});
 	accountMerges(app).schedule(fromId);
 	return null;
 }
@@ -105,11 +86,7 @@ export function mergeAccounts(app: EncoreApp, fromId: string, intoId: string): M
 /** A merge's Undo: false once it ran. */
 export function undoMerge(app: EncoreApp, fromId: string): boolean {
 	if (!accountMerges(app).undo(fromId)) return false;
-	app.db
-		.update(merges)
-		.set({ status: 'undone' })
-		.where(and(eq(merges.personId, fromId), eq(merges.status, 'pending')))
-		.run();
+	app.people.mergeUndone(fromId);
 	return true;
 }
 

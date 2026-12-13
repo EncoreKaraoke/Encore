@@ -22,7 +22,6 @@ import { classifyError } from '../jobs/metrics';
 import { FAILED_TONIGHT_MS } from '../jobs/repository';
 import { listWorkers } from '../jobs/saved-workers';
 import { workerTokenTail } from '../jobs/worker-token';
-import { seenIds } from './needs-you-seen';
 import { secretMediaFor } from '../realtime/surprise';
 import { roomMembership } from '../singers/join';
 import { startupAddress } from '../public-origin';
@@ -276,7 +275,6 @@ function stamped(app: SnapshotApp, build: (since: (id: string) => string) => Nee
 }
 
 /** The whole snapshot for one admin session. */
-// The whole app while it reads `app.db`; it narrows with D slice 7.
 export function adminSnapshot(app: EncoreApp, session: AdminSession): AdminSnapshot {
 	const now = app.now();
 	const busy = new Set(app.jobs.listByStatus('assigned', 'running').map((j) => j.workerId ?? ''));
@@ -334,7 +332,7 @@ export function adminSnapshot(app: EncoreApp, session: AdminSession): AdminSnaps
 					online: app.workerHub.workers().length,
 					checks,
 					https,
-					seen: seenIds(app.db),
+					seen: app.needsYouSeen.seenIds(),
 					extrasOff,
 					nameOf: (id) => app.singers.byId(id)?.displayName,
 					failed: failedSongs(app, (id) => workers.find((w) => w.id === id)?.name)

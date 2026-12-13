@@ -22,6 +22,17 @@ export class NeedsYouSeen {
 			.run();
 	}
 
+	/** Every item marked seen, by id. */
+	seenIds(): Set<string> {
+		return new Set(
+			this.#db
+				.select({ id: needsYouSeen.itemId })
+				.from(needsYouSeen)
+				.all()
+				.map((r) => r.id)
+		);
+	}
+
 	/** Mark as seen's Undo: `expired` past the window (the mark stays), `none` when it isn't marked. */
 	unmark(itemId: string, now: number): 'ok' | 'expired' | 'none' {
 		const row = this.#db.select().from(needsYouSeen).where(eq(needsYouSeen.itemId, itemId)).get();
@@ -35,14 +46,4 @@ export class NeedsYouSeen {
 /** The item went (its check reported Ready) or came back as news (a new ask): it is unseen. */
 export function clearSeen(db: DB, itemId: string): void {
 	db.delete(needsYouSeen).where(eq(needsYouSeen.itemId, itemId)).run();
-}
-
-export function seenIds(db: DB): Set<string> {
-	return new Set(
-		db
-			.select({ id: needsYouSeen.itemId })
-			.from(needsYouSeen)
-			.all()
-			.map((r) => r.id)
-	);
 }

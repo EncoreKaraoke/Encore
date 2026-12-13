@@ -370,7 +370,39 @@ export class PeopleRepository {
 	setLoginFailures(personId: string, failedCount: number, lockedUntil: number | null): void {
 		this.#db.update(personLogins).set({ failedCount, lockedUntil }).where(eq(personLogins.personId, personId)).run();
 	}
+
+	/** The admin's merges still in their Undo window (`account_merges`, D-46): the one merging `fromId` away, or all. */
+	pendingMerge(fromId: string): AccountMerge | undefined {
+		const pending = and(eq(accountMerges.personId, fromId), eq(accountMerges.status, 'pending'));
+		return this.#db.select().from(accountMerges).where(pending).get();
+	}
+
+	pendingMerges(): AccountMerge[] {
+		return this.#db.select().from(accountMerges).where(eq(accountMerges.status, 'pending')).all();
+	}
+
+	/** A merge still in its window names `personId` as the side it keeps. */
+	mergePendingInto(personId: string): boolean {
+		const pending = and(eq(accountMerges.intoPersonId, personId), eq(accountMerges.status, 'pending'));
+		return !!this.#db.select({ id: accountMerges.id }).from(accountMerges).where(pending).get();
+	}
+
+	logMerge(row: typeof accountMerges.$inferInsert): void {
+		this.#db.insert(accountMerges).values(row).run();
+	}
+
+	mergeApplied(id: string): void {
+		this.#db.update(accountMerges).set({ status: 'applied' }).where(eq(accountMerges.id, id)).run();
+	}
+
+	/** Undo: the pending merge of `fromId` is undone. */
+	mergeUndone(fromId: string): void {
+		const pending = and(eq(accountMerges.personId, fromId), eq(accountMerges.status, 'pending'));
+		this.#db.update(accountMerges).set({ status: 'undone' }).where(pending).run();
+	}
 }
+
+export type AccountMerge = typeof accountMerges.$inferSelect;
 
 const adminNameQuery = (db: DB) =>
 	db
