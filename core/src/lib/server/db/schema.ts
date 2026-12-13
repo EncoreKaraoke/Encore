@@ -110,8 +110,9 @@ export const hostAsks = sqliteTable(
 	(t) => ({ pk: primaryKey({ columns: [t.roomId, t.singerId, t.control] }) })
 );
 
-export const singers = sqliteTable(
-	'singers',
+// One phone's place in one room (#5429): the wire `Singer`. A kept person's nights point at their `people` row.
+export const participants = sqliteTable(
+	'participants',
 	{
 		id: text('id').primaryKey(),
 		displayName: text('display_name').notNull(),
@@ -123,16 +124,19 @@ export const singers = sqliteTable(
 		// NULL means "has not sung", distinct from 0, which sorts ahead of everyone who has. Here and not in `plays`, which deliberately carries no singer id.
 		lastSungAt: integer('last_sung_at'),
 		// Scopes the roster to a room: ordering, presence and rotation all read only THIS room's singers. Minted from the room `doJoin` resolved, NEVER read from a cookie.
-		roomId: text('room_id').notNull(),
-		// The kept person this night belongs to; NULL for a guest. Server-side only, never on the wire.
-		personId: text('person_id')
+		roomId: text('room_id')
+			.notNull()
+			.references(() => rooms.id, { onDelete: 'cascade' }),
+		// The kept person this night belongs to; NULL for a guest. Server-side only, never on the wire. Deleting the
+		// person leaves the night a guest's.
+		personId: text('person_id').references(() => people.id, { onDelete: 'set null' })
 	},
 	(t) => ({
 		// The auth lookup key on every authed request. UNIQUE prevents a token collision mapping two singers to one session.
-		sessionTokenIdx: uniqueIndex('singers_session_token_idx').on(t.sessionToken),
-		roomIdx: index('singers_room_idx').on(t.roomId),
-		personIdx: index('singers_person_idx').on(t.personId),
-		slotRange: check('singers_slot_range', sql`${t.slot} BETWEEN 1 AND 10`)
+		sessionTokenIdx: uniqueIndex('participants_session_token_idx').on(t.sessionToken),
+		roomIdx: index('participants_room_idx').on(t.roomId),
+		personIdx: index('participants_person_idx').on(t.personId),
+		slotRange: check('participants_slot_range', sql`${t.slot} BETWEEN 1 AND 10`)
 	})
 );
 
@@ -332,7 +336,7 @@ export const queueEntries = sqliteTable(
 	})
 );
 
-// KEYED BY ROOM, one row minted alongside rooms.id, so concurrent parties hold independent playback. No emitted FK, since FK enforcement is off for this bun:sqlite DB.
+// KEYED BY ROOM, one row minted alongside rooms.id, so concurrent parties hold independent playback. No foreign key yet: #5429 adds the rest table by table.
 export const playbackState = sqliteTable('playback_state', {
 	roomId: text('room_id').primaryKey(),
 	currentEntryId: text('current_entry_id'),

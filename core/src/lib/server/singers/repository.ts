@@ -3,7 +3,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { and, eq, gte, inArray, isNull, lte, not, notInArray, or, sql } from 'drizzle-orm';
 import type { DB } from '../db/index';
-import { playlists, singers } from '../db/schema';
+import { participants, playlists } from '../db/schema';
 import { SINGER_REFS } from './singer-refs';
 import { capText, ulid, type Singer, type Slot } from '../../contract';
 
@@ -17,7 +17,7 @@ export function publicSinger(s: Singer | StoredSinger): Omit<Singer, 'sessionTok
 }
 
 /** A stored row as a singer, its slot typed. */
-function asSinger(row: typeof singers.$inferSelect): StoredSinger {
+function asSinger(row: typeof participants.$inferSelect): StoredSinger {
 	return { ...row, slot: row.slot as Slot };
 }
 
@@ -42,8 +42,8 @@ export const storedDisplayName = (name: string): string => capText(name.trim(), 
 const byIdQuery = (db: DB) =>
 	db
 		.select()
-		.from(singers)
-		.where(eq(singers.id, sql.placeholder('id')))
+		.from(participants)
+		.where(eq(participants.id, sql.placeholder('id')))
 		.prepare();
 
 export class SingerRepository {
@@ -63,7 +63,7 @@ export class SingerRepository {
 			joinedAt: now
 		};
 		this.#db
-			.insert(singers)
+			.insert(participants)
 			.values({ ...singer, sessionToken: hashToken(singer.sessionToken), roomId, personId })
 			.run();
 		return singer;
@@ -74,23 +74,23 @@ export class SingerRepository {
 	linkPerson(id: string, personId: string): string {
 		const token = mintSessionToken();
 		this.#db
-			.update(singers)
+			.update(participants)
 			.set({ personId, sessionToken: hashToken(token) })
-			.where(eq(singers.id, id))
+			.where(eq(participants.id, id))
 			.run();
 		return token;
 	}
 
 	byPerson(personId: string): StoredSinger[] {
-		return this.#db.select().from(singers).where(eq(singers.personId, personId)).all().map(asSinger);
+		return this.#db.select().from(participants).where(eq(participants.personId, personId)).all().map(asSinger);
 	}
 
 	unlinkPerson(id: string): void {
-		this.#db.update(singers).set({ personId: null }).where(eq(singers.id, id)).run();
+		this.#db.update(participants).set({ personId: null }).where(eq(participants.id, id)).run();
 	}
 
 	delete(id: string): void {
-		this.#db.delete(singers).where(eq(singers.id, id)).run();
+		this.#db.delete(participants).where(eq(participants.id, id)).run();
 	}
 
 	/** Resolve the singer behind a session token (from the cookie), or null. Carries `roomId`; its `sessionToken` is the stored hash. */
@@ -98,8 +98,8 @@ export class SingerRepository {
 		if (!token) return null;
 		const row = this.#db
 			.select()
-			.from(singers)
-			.where(eq(singers.sessionToken, hashToken(token)))
+			.from(participants)
+			.where(eq(participants.sessionToken, hashToken(token)))
 			.all()[0];
 		return row ? asSinger(row) : null;
 	}
@@ -107,15 +107,15 @@ export class SingerRepository {
 	/** One-time, idempotent boot step: hash any token stored before hashing, so the cookies phones already hold keep working. */
 	hashLegacyTokens(): number {
 		const legacy = this.#db
-			.select({ id: singers.id, token: singers.sessionToken })
-			.from(singers)
-			.where(sql`length(${singers.sessionToken}) != ${HASH_LENGTH}`)
+			.select({ id: participants.id, token: participants.sessionToken })
+			.from(participants)
+			.where(sql`length(${participants.sessionToken}) != ${HASH_LENGTH}`)
 			.all();
 		this.#db.transaction((tx) => {
 			for (const row of legacy)
-				tx.update(singers)
+				tx.update(participants)
 					.set({ sessionToken: hashToken(row.token) })
-					.where(eq(singers.id, row.id))
+					.where(eq(participants.id, row.id))
 					.run();
 		});
 		return legacy.length;
@@ -132,9 +132,9 @@ export class SingerRepository {
 	personIds(ids: readonly string[]): Map<string, string | null> {
 		if (!ids.length) return new Map();
 		const rows = this.#db
-			.select({ id: singers.id, personId: singers.personId })
-			.from(singers)
-			.where(inArray(singers.id, [...new Set(ids)]))
+			.select({ id: participants.id, personId: participants.personId })
+			.from(participants)
+			.where(inArray(participants.id, [...new Set(ids)]))
 			.all();
 		return new Map(rows.map((r) => [r.id, r.personId]));
 	}
@@ -143,30 +143,30 @@ export class SingerRepository {
 	updateProfile(id: string, displayName: string, slot: Slot): StoredSinger | null {
 		const next = storedDisplayName(displayName);
 		if (!next) return null;
-		this.#db.update(singers).set({ displayName: next, slot }).where(eq(singers.id, id)).run();
+		this.#db.update(participants).set({ displayName: next, slot }).where(eq(participants.id, id)).run();
 		return this.byId(id);
 	}
 
 	/** End this singer's session: the token is replaced by one nobody holds, so the old cookie, wherever a copy of it
 	 *  is (another tab's socket reconnecting, a saved request), resolves to no one. The row stays for the sing history. */
 	endSession(id: string): string | null {
-		const was = this.#db.select().from(singers).where(eq(singers.id, id)).all()[0]?.sessionToken ?? null;
+		const was = this.#db.select().from(participants).where(eq(participants.id, id)).all()[0]?.sessionToken ?? null;
 		this.#db
-			.update(singers)
+			.update(participants)
 			.set({ sessionToken: hashToken(mintSessionToken()) })
-			.where(eq(singers.id, id))
+			.where(eq(participants.id, id))
 			.run();
 		return was;
 	}
 
 	/** Puts back the session `endSession` ended (its returned hash): a removal undone (D-24) lets the same phone in. */
 	restoreSession(id: string, hashed: string): void {
-		this.#db.update(singers).set({ sessionToken: hashed }).where(eq(singers.id, id)).run();
+		this.#db.update(participants).set({ sessionToken: hashed }).where(eq(participants.id, id)).run();
 	}
 
 	/** Stamp that this singer has STARTED a song — drives `least-recently-sung` ordering. Records only that they sang and when, never what, matching the privacy line the `plays` table draws (no singer id there). Idempotent: called from the one place a song becomes current. */
 	markSang(singerId: string, now: number): void {
-		this.#db.update(singers).set({ lastSungAt: now }).where(eq(singers.id, singerId)).run();
+		this.#db.update(participants).set({ lastSungAt: now }).where(eq(participants.id, singerId)).run();
 	}
 
 	/** Tonight's roster: who joined since the party started (`since`, null before Start), plus everyone in `keep`.
@@ -183,27 +183,27 @@ export class SingerRepository {
 	/** Daily, after the guest turn and playlist sweeps: guest rows idle since `cutoff` that nothing still names.
 	 *  `online` is kept too: a guest back on an old cookie is in the room before they sing. */
 	pruneIdleGuests(cutoff: number, online: readonly string[] = []): number {
-		const id = singers.id;
+		const id = participants.id;
 		const named = or(
 			...SINGER_REFS.map((c) => sql`exists (select 1 from ${c.table} where ${c} = ${id})`),
 			sql`exists (select 1 from ${playlists} where ${playlists.ownerKind} = 'singer' and ${playlists.ownerId} = ${id})`
 		)!;
 		const idle = and(
-			isNull(singers.personId),
-			lte(singers.joinedAt, cutoff),
-			or(isNull(singers.lastSungAt), lte(singers.lastSungAt, cutoff)),
+			isNull(participants.personId),
+			lte(participants.joinedAt, cutoff),
+			or(isNull(participants.lastSungAt), lte(participants.lastSungAt, cutoff)),
 			not(named),
-			notInArray(singers.id, [...online])
+			notInArray(participants.id, [...online])
 		);
-		return this.#db.delete(singers).where(idle).returning({ id: singers.id }).all().length;
+		return this.#db.delete(participants).where(idle).returning({ id: participants.id }).all().length;
 	}
 
 	/** A ROOM's singers, without session tokens (safe to broadcast). Scoped by `room_id` — feeds room membership and the in-room name-uniqueness check, neither of which may see another room's singers; the broadcast roster is `listTonight`. `room_id` is a server-side key, stripped alongside `sessionToken`. */
 	listPublic(roomId: string): Omit<Singer, 'sessionToken'>[] {
 		return this.#db
 			.select()
-			.from(singers)
-			.where(eq(singers.roomId, roomId))
+			.from(participants)
+			.where(eq(participants.roomId, roomId))
 			.all()
 			.map((row) => publicSinger(asSinger(row)));
 	}
@@ -223,13 +223,13 @@ export function readSessionToken(cookieHeader: string | null): string | undefine
 const tonightQuery = (db: DB) =>
 	db
 		.select()
-		.from(singers)
+		.from(participants)
 		.where(
 			and(
-				eq(singers.roomId, sql.placeholder('roomId')),
+				eq(participants.roomId, sql.placeholder('roomId')),
 				or(
-					gte(singers.joinedAt, sql.placeholder('since')),
-					sql`${singers.id} in (select value from json_each(${sql.placeholder('keep')}))`
+					gte(participants.joinedAt, sql.placeholder('since')),
+					sql`${participants.id} in (select value from json_each(${sql.placeholder('keep')}))`
 				)
 			)
 		)

@@ -17,7 +17,7 @@ import { SearchLog } from '$lib/server/songs/search-log';
 import { LyricsReports } from '$lib/server/songs/lyrics-reports';
 import { createSigner } from '$lib/server/signed-token';
 import { handlePlayerCommand, handleTelemetry } from '$lib/server/realtime/player';
-import { performances, singers } from '$lib/server/db/schema';
+import { participants, performances } from '$lib/server/db/schema';
 import { handle } from '$routes/../hooks.server';
 import { GET as listNights } from '$routes/api/me/nights/+server';
 import { PUT as putKeep } from '$routes/api/me/nights/keep/+server';
@@ -380,7 +380,7 @@ test("the daily sweep deletes a guest's rows after 90 days and leaves newer ones
 	sweepGuestNights(app as never);
 	expect(rows(app).map((r) => r.entryId)).toEqual([b.id]);
 	// The singer row itself is not the sweep's to touch.
-	expect(app.db.select().from(singers).all()).toHaveLength(1);
+	expect(app.db.select().from(participants).all()).toHaveLength(1);
 });
 
 test('the opt-out is in no wire projection of the singer', async () => {

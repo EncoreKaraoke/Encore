@@ -1,14 +1,14 @@
 // Create singer -> token set -> resolve from cookie.
 import { test, expect, spyOn } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb as emptyDb, seedRows } from '$lib/server/db/test-db';
 import { eq } from 'drizzle-orm';
-import { lyricsReports, nights, performances, playlists, queueEntries, singers } from '$lib/server/db/schema';
+import { lyricsReports, nights, participants, performances, playlists, queueEntries } from '$lib/server/db/schema';
 import { SingerRepository, readSessionToken, mintSessionToken, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { CheckState } from '$lib/server/checks/repository';
 
-// A singer is created IN a room now. These tests exercise a single room, and the FK is not
-// enforced on this bun:sqlite DB, so a fixed literal room id is enough — no `rooms` row required.
+// A singer is created IN a room, and the foreign keys hold: the rooms and people these tests name are rows.
 const ROOM = 'test-room';
+const migratedDb = () => seedRows(emptyDb(), { rooms: [ROOM, 'roomA', 'roomB'], people: ['person-1', 'p1'] });
 
 function repo() {
 	const db = migratedDb();
@@ -166,8 +166,8 @@ test('pruneIdleGuests keeps a guest named only by a hide or ask stamp, and the s
 	checks.hide(ROOM, 'make', { by: { singerId: hider.id }, at: now - 100 * DAY });
 	checks.ask(ROOM, 'space', { by: { singerId: asker.id }, at: now - 100 * DAY });
 	expect(r.pruneIdleGuests(now - 90 * DAY)).toBe(0);
-	// A singer with a person behind them reads back with that person, from `singers`.
-	db.update(singers).set({ personId: 'p1' }).where(eq(singers.id, asker.id)).run();
+	// A singer with a person behind them reads back with that person, from `participants`.
+	db.update(participants).set({ personId: 'p1' }).where(eq(participants.id, asker.id)).run();
 	const marks = checks.marks(ROOM);
 	expect(marks.get('make')?.hidden?.by).toEqual({ singerId: hider.id });
 	expect(marks.get('space')?.asked?.by).toEqual({ singerId: asker.id, personId: 'p1' });

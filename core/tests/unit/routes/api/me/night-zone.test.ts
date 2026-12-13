@@ -1,6 +1,6 @@
 // D-35: a night's date is written in the phone's zone, and a zone Intl refuses is the core's own.
 import { test, expect, afterEach } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { NIGHT_GAP_MS, NightLog } from '$lib/server/nights/repository';
 import { zoneOrServer } from '$lib/server/nights/year';
@@ -25,7 +25,7 @@ test('an unknown, empty or overlong zone falls back to the core’s', () => {
 });
 
 test('a night near midnight on Dec 31 is listed on the date of the zone `?tz=` names', async () => {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { rooms: ['room-1'] });
 	const app = {
 		db,
 		activeRoomId: 'room-1',

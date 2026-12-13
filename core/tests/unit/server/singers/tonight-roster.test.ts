@@ -2,8 +2,8 @@
 // room has had.
 import { test, expect, spyOn } from 'bun:test';
 import { and, eq, gte, inArray, or } from 'drizzle-orm';
-import { migratedDb } from '$lib/server/db/test-db';
-import { personLogins, singers as singersTable } from '$lib/server/db/schema';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
+import { participants, personLogins } from '$lib/server/db/schema';
 import { PeopleRepository } from '$lib/server/people/repository';
 import { SingerRepository } from '$lib/server/singers/repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
@@ -67,6 +67,7 @@ test('the roster query is built once, and answers as the per-call query did', ()
 	const rooms = new RoomRepository(db);
 	const room = rooms.ensureActive(T0).id;
 	const other = 'another-room';
+	seedRows(db, { rooms: [other] });
 	const repo = new SingerRepository(db);
 	const a = repo.create('A', 1, T0, room);
 	const b = repo.create('B', 2, T0 + 1, room);
@@ -74,12 +75,12 @@ test('the roster query is built once, and answers as the per-call query did', ()
 	const d = repo.create('D', 4, START + 9, room);
 	const elsewhere = repo.create('E', 5, START + 9, other);
 	const before = (roomId: string, since: number | null, keep: string[]) => {
-		const kept = inArray(singersTable.id, keep);
-		const where = since === null ? kept : or(gte(singersTable.joinedAt, since), kept);
+		const kept = inArray(participants.id, keep);
+		const where = since === null ? kept : or(gte(participants.joinedAt, since), kept);
 		return db
 			.select()
-			.from(singersTable)
-			.where(and(eq(singersTable.roomId, roomId), where))
+			.from(participants)
+			.where(and(eq(participants.roomId, roomId), where))
 			.all()
 			.map((r) => r.id);
 	};

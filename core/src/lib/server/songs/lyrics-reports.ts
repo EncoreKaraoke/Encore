@@ -1,7 +1,7 @@
 // Guests' lyrics problem reports (D-29): one open report per person per song; the admin lists and closes them.
 import { and, count, desc, eq, inArray, isNull, or } from 'drizzle-orm';
 import type { DB } from '../db/index';
-import { lyricsReports, media, singers } from '../db/schema';
+import { lyricsReports, media, participants } from '../db/schema';
 import { ulid, type LyricsReportKind, type LyricsReportRow, type Slot } from '../../contract';
 
 export const LYRICS_REPORT_KINDS: readonly LyricsReportKind[] = ['timing', 'words', 'wrong-song', 'other'];
@@ -84,13 +84,13 @@ export class LyricsReports {
 				note: lyricsReports.note,
 				singerId: lyricsReports.bySingerId,
 				personId: lyricsReports.byPersonId,
-				name: singers.displayName,
-				slot: singers.slot,
+				name: participants.displayName,
+				slot: participants.slot,
 				createdAt: lyricsReports.createdAt
 			})
 			.from(lyricsReports)
 			.leftJoin(media, eq(media.id, lyricsReports.mediaId))
-			.leftJoin(singers, eq(singers.id, lyricsReports.bySingerId))
+			.leftJoin(participants, eq(participants.id, lyricsReports.bySingerId))
 			.where(isNull(lyricsReports.closedAt))
 			.orderBy(desc(lyricsReports.createdAt), desc(lyricsReports.id))
 			.all()

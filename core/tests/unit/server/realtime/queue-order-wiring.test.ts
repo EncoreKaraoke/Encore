@@ -2,7 +2,7 @@
 // it survives persistence, changing it re-derives the live queue, and the sing-history stamp lands
 // BEFORE the reseq that reads it.
 import { test, expect } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { SingerRepository } from '$lib/server/singers/repository';
 import { AuthoritativeState } from '$lib/server/state/store';
@@ -43,7 +43,7 @@ const ROOM = 'test-room';
 
 /** A real DB + the same wiring app.ts builds, so this exercises the actual seam, not a mock of it. */
 function harness(order: QueueOrderId = 'fair') {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { rooms: [ROOM] });
 	const settings = new SettingsRepository(db);
 	const singers = new SingerRepository(db);
 	settings.setRoom({ queueOrder: order }, 'main');

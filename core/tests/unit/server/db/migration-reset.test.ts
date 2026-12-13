@@ -27,7 +27,8 @@ test('the migrations start from the one baseline', () => {
 			.sort()[0]
 	).toBe('0000_baseline.sql');
 	const sql = readFileSync(join(DRIZZLE, '0000_baseline.sql'), 'utf8');
-	expect(sql).not.toMatch(/\b(ALTER|INSERT|UPDATE|DELETE)\b/);
+	// A foreign key's `ON UPDATE` / `ON DELETE` clause is part of a CREATE, not a statement of its own (#5429).
+	expect(sql.replace(/\bON (UPDATE|DELETE)\b/g, '')).not.toMatch(/\b(ALTER|INSERT|UPDATE|DELETE)\b/);
 });
 
 test('a fresh database gets the baseline, and every table in the schema', () => {

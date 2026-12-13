@@ -136,7 +136,7 @@ export function roomMembership(
 }
 
 /**
- * Scoped to MEMBERSHIP, not the table: `singers` is append-only and file-backed, so an unqualified unique
+ * Scoped to MEMBERSHIP, not the table: `participants` is append-only and file-backed, so an unqualified unique
  * check claims a name FOREVER. Membership returns the name to the pool once its owner is gone and holds it
  * through the grace window otherwise. `except` is a RENAME's own id, or a returning person's own nights.
  */

@@ -15,7 +15,7 @@ export class SingerSockets<S extends BoundSocket> {
 
 	/** At open: the singer was read from the cookie at upgrade, and a Leave can land between the upgrade and the open.
 	 *  Its `endSession` already replaced the token, so a token that no longer names this singer opens a spectator;
-	 *  otherwise the socket is tracked, so a later Leave reaches it. `lookup` is the singers table. */
+	 *  otherwise the socket is tracked, so a later Leave reaches it. `lookup` is the participants table. */
 	bindAtOpen(ws: S, lookup: (token: string | undefined) => { id: string } | null): void {
 		if (ws.data.singerId && lookup(ws.data.sessionToken)?.id !== ws.data.singerId) ws.data.singerId = undefined;
 		this.add(ws);

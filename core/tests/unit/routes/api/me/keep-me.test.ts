@@ -2,7 +2,7 @@
 import { test, expect, afterEach } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { eq, isNotNull } from 'drizzle-orm';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { HostKey } from '$lib/server/host-key';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import {
@@ -22,7 +22,7 @@ import { createSigner } from '$lib/server/signed-token';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { PresenceTracker } from '$lib/server/realtime/presence';
-import { people, personDevices, singers } from '$lib/server/db/schema';
+import { participants, people, personDevices } from '$lib/server/db/schema';
 import { handle } from '$routes/../hooks.server';
 import { POST as keepPost, DELETE as deleteMe } from '$routes/api/me/keep/+server';
 import { DELETE as signOutOthers } from '$routes/api/me/sessions/others/+server';
@@ -40,6 +40,7 @@ function installApp() {
 	const db = migratedDb();
 	const rooms = new RoomRepository(db);
 	const room = rooms.ensureActive(T0);
+	seedRows(db, { rooms: ['an-earlier-room'] });
 	const published: ServerEvent[] = [];
 	const released: string[] = [];
 	const app = {
@@ -249,7 +250,7 @@ test('a device unused for 180 days is signed out on the server and pruned with i
 	pruneIdlePeople(app as never);
 	expect(app.db.select().from(people).all()).toEqual([]);
 	expect(app.db.select().from(personDevices).all()).toEqual([]);
-	expect(app.db.select().from(singers).where(isNotNull(singers.personId)).all()).toEqual([]);
+	expect(app.db.select().from(participants).where(isNotNull(participants.personId)).all()).toEqual([]);
 });
 
 test('the idle prune runs on the tick once a day, not only at boot', async () => {
@@ -597,7 +598,7 @@ test('delete me removes the person, every device and past nights; tonight stays 
 	expect(app.singers.byId(singer.id)?.personId).toBeNull();
 	expect(app.singers.byId(guest.id)).not.toBeNull();
 	expect(p.values.has(DEVICE_COOKIE)).toBe(false);
-	expect(app.db.select().from(singers).where(isNotNull(singers.personId)).all()).toEqual([]);
+	expect(app.db.select().from(participants).where(isNotNull(participants.personId)).all()).toEqual([]);
 });
 
 test('delete me and sign out others refuse a caller who is not this kept person', async () => {

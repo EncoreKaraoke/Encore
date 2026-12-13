@@ -2,7 +2,7 @@
 // docs/SERVER.md#setup-checks.
 import { and, eq, inArray } from 'drizzle-orm';
 import type { DB } from '../db/index';
-import { roomCheckState, singers } from '../db/schema';
+import { participants, roomCheckState } from '../db/schema';
 import type { CheckId, PersonRef } from '../../contract';
 import { clearSeen } from '../admin/needs-you-seen';
 
@@ -26,7 +26,7 @@ export class CheckState {
 	}
 
 	/** `hidden_by` and `asked_by` hold the plain singer id, so the guest prune sees the stamp names them (#5421); the
-	 *  PersonRef's `personId` is read back from `singers`. */
+	 *  PersonRef's `personId` is read back from `participants`. */
 	marks(roomId: string): Map<CheckId, CheckMarks> {
 		const rows = this.#db.select().from(roomCheckState).where(eq(roomCheckState.roomId, roomId)).all();
 		const ids = [...new Set(rows.flatMap((r) => [r.hiddenBy, r.askedBy]).filter((id): id is string => id !== null))];
@@ -34,9 +34,9 @@ export class CheckState {
 			ids.length === 0
 				? []
 				: this.#db
-						.select({ id: singers.id, personId: singers.personId })
-						.from(singers)
-						.where(inArray(singers.id, ids))
+						.select({ id: participants.id, personId: participants.personId })
+						.from(participants)
+						.where(inArray(participants.id, ids))
 						.all()
 						.map((s) => [s.id, s.personId])
 		);

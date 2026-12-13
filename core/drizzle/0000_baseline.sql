@@ -249,6 +249,23 @@ CREATE TABLE `nights` (
 --> statement-breakpoint
 CREATE INDEX `nights_room_idx` ON `nights` (`room_id`,`ended_at`);--> statement-breakpoint
 CREATE INDEX `nights_ended_idx` ON `nights` (`ended_at`);--> statement-breakpoint
+CREATE TABLE `participants` (
+	`id` text PRIMARY KEY NOT NULL,
+	`display_name` text NOT NULL,
+	`slot` integer NOT NULL,
+	`session_token` text NOT NULL,
+	`joined_at` integer NOT NULL,
+	`last_sung_at` integer,
+	`room_id` text NOT NULL,
+	`person_id` text,
+	FOREIGN KEY (`room_id`) REFERENCES `rooms`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`person_id`) REFERENCES `people`(`id`) ON UPDATE no action ON DELETE set null,
+	CONSTRAINT "participants_slot_range" CHECK("participants"."slot" BETWEEN 1 AND 10)
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `participants_session_token_idx` ON `participants` (`session_token`);--> statement-breakpoint
+CREATE INDEX `participants_room_idx` ON `participants` (`room_id`);--> statement-breakpoint
+CREATE INDEX `participants_person_idx` ON `participants` (`person_id`);--> statement-breakpoint
 CREATE TABLE `people` (
 	`id` text PRIMARY KEY NOT NULL,
 	`display_name` text NOT NULL,
@@ -477,21 +494,6 @@ CREATE TABLE `search_log` (
 CREATE INDEX `search_log_room_at_idx` ON `search_log` (`room_id`,`at`);--> statement-breakpoint
 CREATE INDEX `search_log_singer_at_idx` ON `search_log` (`singer_id`,`at`);--> statement-breakpoint
 CREATE INDEX `search_log_person_at_idx` ON `search_log` (`person_id`,`at`);--> statement-breakpoint
-CREATE TABLE `singers` (
-	`id` text PRIMARY KEY NOT NULL,
-	`display_name` text NOT NULL,
-	`slot` integer NOT NULL,
-	`session_token` text NOT NULL,
-	`joined_at` integer NOT NULL,
-	`last_sung_at` integer,
-	`room_id` text NOT NULL,
-	`person_id` text,
-	CONSTRAINT "singers_slot_range" CHECK("singers"."slot" BETWEEN 1 AND 10)
-);
---> statement-breakpoint
-CREATE UNIQUE INDEX `singers_session_token_idx` ON `singers` (`session_token`);--> statement-breakpoint
-CREATE INDEX `singers_room_idx` ON `singers` (`room_id`);--> statement-breakpoint
-CREATE INDEX `singers_person_idx` ON `singers` (`person_id`);--> statement-breakpoint
 CREATE TABLE `workers` (
 	`id` text PRIMARY KEY NOT NULL,
 	`name` text NOT NULL,

@@ -1,7 +1,7 @@
 // Playlists (03 D-08): the rows, always read through the caller's own owner. See docs/SERVER.md#playlists.
 import { and, asc, eq, gte, inArray, isNotNull, notInArray, or, sql } from 'drizzle-orm';
 import type { DB } from '../db/index';
-import { playlistItems, playlists, singers } from '../db/schema';
+import { participants, playlistItems, playlists } from '../db/schema';
 import { ulid } from '../../contract';
 import { GUEST_NIGHTS_RETENTION_MS, type HistoryOwner } from '../nights/repository';
 
@@ -186,10 +186,14 @@ export class Playlists {
 			.where(and(eq(playlists.ownerKind, 'singer'), sql`${playlists.updatedAt} > ${cutoff}`));
 		// A singer row linked to a person is kept, not a guest, so its playlists wait for Delete me like the person's.
 		const activeOrKept = this.#db
-			.select({ id: singers.id })
-			.from(singers)
+			.select({ id: participants.id })
+			.from(participants)
 			.where(
-				or(sql`${singers.joinedAt} > ${cutoff}`, sql`${singers.lastSungAt} > ${cutoff}`, isNotNull(singers.personId))
+				or(
+					sql`${participants.joinedAt} > ${cutoff}`,
+					sql`${participants.lastSungAt} > ${cutoff}`,
+					isNotNull(participants.personId)
+				)
 			);
 		return this.#deleteWhere(
 			and(
