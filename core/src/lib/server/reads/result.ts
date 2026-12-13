@@ -4,11 +4,17 @@ import type { ErrorCode } from '$lib/contract';
 import type { CallerEvent } from '../http/with-caller';
 import { apiFail, apiOk } from '../http/api';
 
-export type Read<T> = { ok: true; data: T } | { ok: false; status: number; code: ErrorCode; retryable?: true };
+export type Read<T> =
+	{ ok: true; data: T } | { ok: false; status: number; code: ErrorCode; retryable?: true; retryAfter?: number };
 
 export const readOk = <T>(data: T): Read<T> => ({ ok: true, data });
-export const readFail = (status: number, code: ErrorCode, retryable = false): Read<never> =>
-	retryable ? { ok: false, status, code, retryable } : { ok: false, status, code };
+export const readFail = (status: number, code: ErrorCode, retryable = false, retryAfter?: number): Read<never> => ({
+	ok: false,
+	status,
+	code,
+	...(retryable && { retryable }),
+	...(retryAfter !== undefined && { retryAfter })
+});
 
 /** The handler's answer, on the 03 §1.3 envelope. */
 export const readResponse = <T>(r: Read<T>): Response =>
@@ -37,4 +43,5 @@ export type ReadKey =
 	| { kind: 'playlists'; songId: string | null }
 	| { kind: 'surprise'; not: string | null; seed: string | null }
 	| { kind: 'shelf'; id: string; cursor: string | null; f: string | null }
-	| { kind: 'history' };
+	| { kind: 'history' }
+	| { kind: 'join'; code: string };

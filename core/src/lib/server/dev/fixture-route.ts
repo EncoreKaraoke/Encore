@@ -46,7 +46,7 @@ import {
 	fixtureSurprise
 } from './fixture-library';
 import { isPhase } from '$lib/server/crates/service';
-import { answerJoin } from './fixture-join';
+import { answerJoin, fixtureJoinRead } from './fixture-join';
 import { answerLibraryDetail, answerMetrics, fixtureJobsOn } from './fixture-metrics';
 import { fixtureMeNights, fixtureNightRecap, fixtureNightsPath, fixtureTonight } from './fixture-nights';
 import {
@@ -277,8 +277,10 @@ export function fixtureRead(event: ReadEvent, key: ReadKey): Read<unknown> | nul
 	// G-05 §5 `?state=ideas-error`: Discover's shelves fail while this room is served, as a broken shelf source would.
 	if (key.kind === 'shelves' && current?.shelvesFail && fixturesOn() && localCaller(event))
 		return readFail(500, 'internal', true);
-	if (!current || current.holdLoads || !fixturesOn() || !localCaller(event) || !joinedSingerId(event.cookies))
-		return null;
+	if (!current || current.holdLoads || !fixturesOn() || !localCaller(event)) return null;
+	// G-01, S-11: a served room's own code previews that room, for a phone not in yet.
+	if (key.kind === 'join') return fixtureJoinRead(current, key.code);
+	if (!joinedSingerId(event.cookies)) return null;
 	if (key.kind === 'playlists') return readOk(fixturePlaylists(current, key.songId));
 	if (key.kind === 'history') return readOk(fixtureHistory(current.at));
 	if (key.kind === 'shelf') {
