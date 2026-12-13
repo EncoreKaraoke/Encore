@@ -4129,7 +4129,8 @@ line while its song is being made, or for 3 s after it failed (SERVER.md, D-47 `
   changing state swaps a class with no animation, and the panel's `contain: layout paint` repaints only that row.
   After a failed step nothing is listed, and the hero and footer say the singer keeps their spot. The chip names
   the singer, so the hero and footer don't (#4830). When the 3 s hold ends the server raises T-06's Couldn't play for
-  the turn's singer (`fail.tv`, `holdEnds` in `ws/room.ts`, #5005), and the turn is the line's "Picking another song".
+  the turn's singer (`fail.tv`, `holdEnds` in `ws/room-tv.ts`, #5005), and the turn is the line's "Picking another
+  song".
 - **Footer:** "About 2 minutes" from `usuallyMin`, then ". If longer, {who} goes first" for the
   next turn by someone else that can go (not picking or on hold, #5005). Once `overdue`, no estimate: the next turn's line, or with none the phone's "Taking
   longer than usual." (never both, "longer" twice). Spec: `probe/tv-making-overdue`. A live room notice takes its place.

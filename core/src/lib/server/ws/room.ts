@@ -2,22 +2,12 @@
 // broadcast as per-socket deltas with surprise redaction, and presence. See docs/SERVER.md#the-socket-protocol.
 
 import type { Server } from 'bun';
-import { graceMsOf, inLine, isWaiting, LEFT_CLOSE_CODE, type ServerEvent } from '../../contract';
+import { graceMsOf, inLine, LEFT_CLOSE_CODE, type ServerEvent } from '../../contract';
 import type { PlaybackOp, ReactOp, RoomOp, UndoToken } from '../../contract/ops';
 import { parseClientFrame, type RoomNotice, type ServerFrame } from '../../contract/socket';
-import type {
-	Cheers,
-	Delta,
-	JobType as StepJob,
-	Phase,
-	PhoneCheers,
-	PhoneRoom,
-	RoomSnapshot,
-	TvSnapshot
-} from '../../contract/state';
+import type { Cheers, Delta, Phase, PhoneCheers, PhoneRoom, RoomSnapshot, TvSnapshot } from '../../contract/state';
 import { buildHubDeps, serverHub, setPublish, type EncoreApp } from '../app';
 import { guarded } from '../guarded';
-import { stageHeld } from '../nights/night-end';
 import { errorLine } from '../../error-report';
 import { createCheers, reactRefusal } from '../realtime/cheers';
 import {
@@ -29,9 +19,11 @@ import {
 	sameMembership,
 	tonightOf,
 	youUpPeople,
+	youUpStart,
 	youUpTurnOf,
 	type Membership
 } from '../realtime/room-rules';
+import { createRoomTv } from './room-tv';
 import { accountsOf } from '../singers/me';
 import { createFrameCoalescer } from '../realtime/frame-coalescer';
 import type { PhaseStep } from '../realtime/phases';
@@ -75,16 +67,11 @@ import { keepSeatOrEnd, phoneCap } from '../singers/join';
 import { nightEndedFor } from '../singers/leave';
 import { featureForPhase } from '../crates/featured';
 import { hiddenFrom, redactFor } from '../realtime/surprise';
-import { liveJoinOrigin, typedOrigin } from '../public-origin';
-import { buildTvSnapshot, previousCodeOf, stageMediaOf, TV_TIMINGS, tvIdeasOf } from '../tv/tv-snapshot';
-import { phaseAsk, TvHolds } from '../tv/holds';
+import { previousCodeOf } from '../tv/tv-snapshot';
+import { phaseAsk } from '../tv/holds';
 import { nextPlayable } from '../rotation';
-import { FAILED_HOLD_MS, makingOverdue, makingSteps, type MakingFacts } from '../tv/making';
-import { typicalMinutes } from '../checks/facts';
-import type { JobStatus } from '../../contract/core/types';
-import { FIXTURE_STAGE_AUDIO, fixtureIdeasOf, type FixtureTv, type FixtureTvFacts } from '../fixture-tv';
-import { tvExtrasOf } from '../tv-extras';
-import { tvFeaturedCrate } from '../tv/featured';
+import { makingOverdue } from '../tv/making';
+import type { FixtureTv } from '../fixture-tv';
 import { diffTv } from '../tv/tv-diff';
 import { createTvNotices } from '../tv/tv-notices';
 import { sweepRoomCode } from '../rooms/code';
@@ -445,163 +432,15 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		sendSnapshot(ws, ring.epoch, ring.rev, ws.data.tv ?? ws.data.view);
 	}
 
-	// D-21: the between-songs cards (T-09, T-10, T-11) and the one timer that ends each, so the TV leaves it on time.
-	const holds = new TvHolds(TV_TIMINGS);
-	let holdTimer: ReturnType<typeof setTimeout> | undefined;
-	// The last card's end starts the turn that waited for it (#5264); its publish broadcasts. Else one broadcast.
-	const timedBroadcast = guarded('room:hold', () =>
-		holds.due(app.now()) ? broadcast(null) : reconcileOnReady(depsOf(undefined))
-	);
 	const resync = guarded('room:resync', () => broadcast(null));
-	// The crate the featured card was asked for: another taking its slot (the phase's, after an unfeature) gets no card.
-	let cardCrate: string | null = null;
-	/** The card on show now: none over a song; a featured card ends with its crate (D-09, DL-BLD-96, #5265). */
-	function holdNow(room: RoomSnapshot, featured: string | undefined) {
-		if (featured !== cardCrate) holds.drop('featured');
-		return holds.at(app.now(), room.now === null, turnWaits());
-	}
-	/** A turn would start now, as `nextToStart` reads it, so a gap gets one card (#5264). While the stage is held
-	 *  (before Start the party, inside End the night's Undo) none would, so the cards run back to back. */
-	const turnWaits = () => !stageHeld(app) && nextPlayable(state.entries, app.mediaById).next !== null;
-	/** T-10 for the crate featured now. */
-	function askFeatured(): void {
-		cardCrate = app.rooms.featured(app.activeRoomId).crateId;
-		holds.ask({ kind: 'featured' });
-	}
-	/** After each broadcast: one more when the card on show ends, which shows the next or returns to the lobby, or
-	 *  when T-08's window closes. */
-	function armHold(): void {
-		clearTimeout(holdTimer);
-		const test = app.checks.testEndsAt();
-		const ends = [holds.endsAt(), test !== null && test > app.now() ? test : null].filter((e) => e !== null);
-		if (!ends.length) return;
-		const end = Math.min(...ends);
-		holdTimer = setTimeout(timedBroadcast, Math.max(0, end - app.now()) + 1);
-		holdTimer.unref?.();
-	}
-	app.tvHold = (card) => (card.kind === 'featured' ? askFeatured() : holds.ask(card));
-	app.tvHoldsClear = () => holds.clear();
-	// Asked as a turn would start, on a clear stage: the gap's card shows from now, TV or none (#5264).
-	app.tvCardsDue = () => (holds.at(app.now(), true, true), holds.due(app.now()));
-	app.tvCardEnd = () => holds.end();
-
-	/** `fixture`: a D-32 fixture room's own TV facts, which stand in for the box's (its code rotation, its start-up). */
-	function tvSnapshotOf(ws: Ws, room: RoomSnapshot, fixture?: FixtureTvFacts): TvSnapshot {
-		// A fixture room stands in for the box, so its screen is the room's TV: it plays, whoever holds the real seat.
-		const own = fixture ? { ...tv.screenState(ws), copy: undefined } : tv.screenState(ws);
-		const named = fixture?.role ? { ...own, role: fixture.role, name: 'Kitchen' } : own;
-		const screen = fixture?.shutOut ? { ...named, ...fixture.shutOut } : named;
-		const featuredCrate = fixture ? fixture.featuredCrate : tvFeaturedCrate(app);
-		const previousCode = fixture
-			? fixture.previousCode
-			: previousCodeOf(app.rooms.codeState(app.activeRoomId), app.now());
-		// A fixture room brings its own card and crate (T-09's and T-10's states); a real one asks the hub's.
-		const hold = fixture ? (fixture.hold ?? null) : holdNow(room, featuredCrate?.id);
-		// A fixture's song on stage plays on from when the fixture loaded (T-04). A `T-03/*` song's intro ends on its own
-		// count, as the hub's does (D-37): from then it plays, so the stage takes it (#5352 holds a song still in its intro).
-		const introOver =
-			fixture?.introEndsAt !== undefined && room.now?.state === 'intro' && app.now() >= fixture.introEndsAt;
-		const from = introOver ? fixture!.introEndsAt : fixture?.loadedAt;
-		const staged =
-			from && room.now
-				? {
-						...room,
-						now: {
-							...room.now,
-							...(introOver && { state: 'playing' as const, startedAt: new Date(from).toISOString() }),
-							positionAt: new Date(from).toISOString()
-						}
-					}
-				: room;
-		return buildTvSnapshot(staged, {
-			now: app.now(),
-			...(previousCode && { previousCode }),
-			notices: fixture?.notices ?? tvNotices.live(),
-			screen,
-			// D-48: the box's extras for this screen; a fixture room's `?extras=` stands in for them (AR-49).
-			extras: tvExtrasOf(app).effectiveFor(screen.id, fixture?.extras),
-			...(featuredCrate && { featuredCrate }),
-			// T-02's Up for grabs, the room's own pick; a fixture room's songs aren't the box's, so it offers its own
-			// (#3855: every fixture lobby has ideas to review, as a live room does).
-			ideas: fixture ? fixtureIdeasOf(room) : tvIdeasOf(app.upForGrabs?.(), (id) => app.mediaById.get(id)),
-			// D-47: the T-07 scene mirrors a blocked sound on the room's TV only; a copy is muted anyway.
-			scene: {
-				audioBlocked: tv.seated(ws) && screen.audioBlocked,
-				// T-08: the room's TV, while the test tone waits for its answer (D-13); a fixture room says so itself.
-				testing: fixture ? !!fixture.testing : tv.seated(ws) && (app.checks.testEndsAt() ?? 0) > app.now(),
-				...(fixture?.boxReady === false && { boxReady: false }),
-				...(hold && { hold }),
-				// T-03: the intro's countdown ends when the hub's does (D-37); a fixture room brings its own end.
-				// DL-OWN-22: on the lead-in path the song already plays, and T-03 stays up until 2 s before its first line.
-				introEndsAt: fixture ? (fixture.introEndsAt ?? null) : (state.playback.introUntil ?? leadInEndsAt({ state })),
-				// #5355: a song left playing by End now keeps the stage up until it ends.
-				...(!fixture && state.playback.isPlaying && { playing: true })
-			},
-			// T-02's last song (#5354): the hub's, or a fixture room's own.
-			...(fixture
-				? fixture.last && { payload: { last: fixture.last } }
-				: app.lastSong && { payload: { last: app.lastSong } }),
-			// T-11 and T-12 name tonight's singers whose phone has gone (#5356); a fixture room's people are its own.
-			...(!fixture && { named: (id: string) => app.singers.byId(id) ?? undefined }),
-			joinOrigin: liveJoinOrigin(ws.data.joinOrigin ?? ''),
-			typed: typedOrigin,
-			// A fixture's songs aren't the box's media; the door serves their lyrics (`fixtureLyricDoc`).
-			stage: fixture
-				? () => ({ stemsUrl: FIXTURE_STAGE_AUDIO, lyricsUrl: fixture.lyrics === false ? '' : 'fixture' })
-				: (songId) => stageMediaOf(app.mediaById.get(songId), state.playback.bakedKey ?? 0),
-			// T-05 reads the box's own jobs; a fixture room brings its own steps (`?state=T-05`), and without them no T-05.
-			...(fixture ? fixture.making && { making: () => fixture.making! } : { making: makingFacts })
-		});
-	}
-
-	/** Each readiness step's live job for the song, undefined where none runs. */
-	function liveSteps(songId: string) {
-		return (['fetch', 'stems', 'align'] as const).map((job) => app.jobs.findLive(songId, job));
-	}
-
-	/** T-05's step rows from the song's jobs (each step's live job, and the one that failed last), D-16's time, and when
-	 *  the making failed. A failure still inside T-05's hold schedules the one republish that moves the TVs on. */
-	function makingFacts(songId: string): MakingFacts {
-		const live: Partial<Record<StepJob, JobStatus>> = {};
-		const jobs = liveSteps(songId);
-		for (const found of jobs) if (found) live[found.jobType as StepJob] = found.status;
-		const overdue = makingOverdue(jobs);
-		// `lastChainJob` reads only the three readiness steps; a step queued again is no longer failed.
-		const last = app.jobs.lastChainJob(songId);
-		const failed = last?.status === 'failed' && !live[last.jobType as StepJob] ? (last.jobType as StepJob) : null;
-		if (failed) holdEnds(last!.updatedAt + FAILED_HOLD_MS, songId);
-		const usuallyMin = typicalNow();
-		return {
-			steps: makingSteps(live, failed),
-			...(usuallyMin !== null && { usuallyMin }),
-			...(overdue && { overdue: true as const }),
-			...(failed && { failedAt: last!.updatedAt })
-		};
-	}
-	/** One republish when a failed step's hold ends, so the TVs leave T-05 for the lobby with nothing else moving, and
-	 *  T-02 shows Couldn't play for the turn's singer (T-05 §1, #5005), as a song failing on stage does (T-06). */
-	const failedHolds = new Set<number>();
-	function holdEnds(at: number, songId: string): void {
-		const ms = at - app.now();
-		if (ms <= 0 || failedHolds.has(at)) return;
-		failedHolds.add(at);
-		setTimeout(
-			guarded('room:failed-hold', () => {
-				failedHolds.delete(at);
-				const turn = state.entries.find((e) => e.mediaId === songId && isWaiting(e));
-				if (turn) tvNotices.add({ key: 'fail.tv', by: { singerId: turn.singerId } });
-				broadcast(null);
-			}),
-			ms + 50
-		).unref?.();
-	}
-	/** D-16's typical time reads the attempt ledger; a TV snapshot is rebuilt on every change, so it is read once a
-	 *  minute. */
-	let typical: { at: number; min: number | null } | null = null;
-	function typicalNow(): number | null {
-		if (!typical || app.now() - typical.at >= 60_000) typical = { at: app.now(), min: typicalMinutes(app) };
-		return typical.min;
-	}
+	// The TV screens, their cards and T-05's making facts (`room-tv.ts`).
+	const { holds, timedBroadcast, turnWaits, askFeatured, armHold, liveSteps, tvSnapshotOf } = createRoomTv({
+		app,
+		tv,
+		tvNotices,
+		broadcast: () => broadcast(null),
+		reconcile: () => reconcileOnReady(depsOf(undefined))
+	});
 
 	// TV-41: `/tv`'s first paint is the snapshot this screen's socket would be sent, built the same way with no socket
 	// (no key, so not the seat, and no shut-out), with the ring's epoch and rev for the store's newer-only rule.
@@ -691,15 +530,14 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		// The card on show as this broadcast begins: building the views below can run it out (#5475).
 		const cardOnShow = holds.endsAt();
 		const secret = hiddenFrom(state.entries, undefined).length > 0;
-		// D-37: "You're up" when the turn's intro begins (its phone shows Start), or else when the TV starts the song
-		// (`startedId`), once per turn; to every phone of its singer and of a joined partner
-		// (`partnerId` is set only by an accept), never anyone else or the TV.
-		// DL-OWN-22: a song on the lead-in path is in its intro for its singers too: their phone counts to its first line.
-		const intro = state.playback.introUntil || leadInEndsAt({ state }) !== null;
-		const started = (intro ? state.playback.currentEntryId : state.playback.startedId) ?? null;
-		// A song a skip's Undo put back was told when it first started; the TV's confirm of it is not a new start.
-		if (started && isResumed(state)) youUpSent = started;
-		const upTurn = started && started !== youUpSent ? state.entries.find((x) => x.id === started) : undefined;
+		// D-37: "You're up" once per start, to every phone of the turn's singer and accepted partner, never the TV.
+		const start = youUpStart(state.entries, state.playback, {
+			intro: !!state.playback.introUntil || leadInEndsAt({ state }) !== null,
+			resumed: isResumed(state),
+			sent: youUpSent
+		});
+		youUpSent = start.sentNow;
+		const upTurn = start.turn;
 		const quick = cheered && tvView !== null && !upTurn && removing.size === 0;
 		// DL-OWN-22: the next turn's lead-in is read ahead, so its intro knows which path to take.
 		if (!quick) {
@@ -725,9 +563,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		if (!quick) stageBeat.markSent(state.playback.positionSec);
 		tvView = nextTv;
 		const entry = ring.append(roomWide, secret);
-		// Kept through the gap between an intro's end and the TV's confirm; forgotten once another turn is on stage.
-		if (started) youUpSent = started;
-		else if (state.playback.currentEntryId !== youUpSent) youUpSent = null;
+		youUpSent = start.sentAfter;
 		const upTo = new Set(upTurn ? youUpPeople(upTurn) : []);
 		const cheersOnly = cheered && !upTurn && removing.size === 0 && roomWide.every((x) => x.type === 'cheers');
 		// #4308: the phones' copy of a reaction's row, made once.

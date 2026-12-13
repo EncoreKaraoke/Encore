@@ -921,8 +921,9 @@ queue and playback state was actually lost.
     finale's `cards` drop each card with nothing true to say. `making` (T-05, also at the snapshot's top level) is
     the song being made for the turn T-05 shows (`tv/making.ts` `makingTurnOf`): with nothing on stage, the first
     turn in line while its song is being made, or for 3 s after its making failed (`FAILED_HOLD_MS`, from the
-    failed job's `updatedAt`). One scheduled republish then moves the TVs to the lobby. The rotation is unchanged:
-    it starts the next ready turn, so T-05 shows only while nothing else can sing. A held song (D-12) is T-02's.
+    failed job's `updatedAt`; `tv/making.ts` `makingFactsOf` gives the end). One scheduled republish then moves the
+    TVs to the lobby. The rotation is unchanged: it starts the next ready turn, so T-05 shows only while nothing else
+    can sing. A held song (D-12) is T-02's.
     `making` carries the song's title, artist and singers, and its step rows from its jobs. Each step is a live
     job's status (ready is done, assigned or running is working, otherwise next); a fetch never enqueued isn't
     listed; the step whose job failed last is `failed`, with nothing after it. `usuallyMin` is D-16's typical

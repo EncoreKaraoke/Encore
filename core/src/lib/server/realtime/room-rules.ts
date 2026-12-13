@@ -54,6 +54,33 @@ export function youUpTurnOf(entries: readonly QueueEntry[], playback: PlaybackSt
 	return id ? entries.find((x) => x.id === id) : undefined;
 }
 
+/** D-37's "You're up" in a broadcast: told when the turn's intro begins (its phone shows Start), or else when the TV
+ *  starts the song (`startedId`), once per start. `intro` is the turn in its intro, the lead-in path included
+ *  (DL-OWN-22). `sent` is the start last told; a song a skip's Undo put back (`resumed`) was told when it first
+ *  started. `sentNow` holds from here even when the broadcast sends nothing; `sentAfter` once it has sent. */
+export function youUpStart(
+	entries: readonly QueueEntry[],
+	playback: PlaybackState,
+	o: { intro: boolean; resumed: boolean; sent: string | null }
+): { turn: QueueEntry | undefined; sentNow: string | null; sentAfter: string | null } {
+	const started = (o.intro ? playback.currentEntryId : playback.startedId) ?? null;
+	const sentNow = started && o.resumed ? started : o.sent;
+	const turn = started && started !== sentNow ? entries.find((x) => x.id === started) : undefined;
+	// Kept through the gap between an intro's end and the TV's confirm; forgotten once another turn is on stage.
+	const sentAfter = started ?? (playback.currentEntryId !== sentNow ? null : sentNow);
+	return { turn, sentNow, sentAfter };
+}
+
+/** The waiting turn on a song: the one T-02's "Couldn't play" names when the song's making fails (#5005). */
+export const waitingTurnOf = (entries: readonly QueueEntry[], songId: string): QueueEntry | undefined =>
+	entries.find((e) => e.mediaId === songId && isWaiting(e));
+
+/** When the room next broadcasts on its own: the card on show ends, or T-08's test window closes (null: neither). */
+export function nextHoldWake(cardEndsAt: number | null, testEndsAt: number | null, now: number): number | null {
+	const ends = [cardEndsAt, testEndsAt !== null && testEndsAt > now ? testEndsAt : null].filter((e) => e !== null);
+	return ends.length ? Math.min(...ends) : null;
+}
+
 /** The people a turn's "You're up" goes to: its singer and a partner who accepted (`partnerId` is set only then). */
 export const youUpPeople = (turn: QueueEntry): string[] => [turn.singerId, ...(turn.partnerId ? [turn.partnerId] : [])];
 
