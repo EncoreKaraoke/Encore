@@ -210,13 +210,37 @@ test.describe('previewed', () => {
 			await new Promise((res) => setTimeout(res, 1_000));
 			await r.continue();
 		});
+		// Timed in the page (#5450): `goto` returns at the load event, which on a slow runner can come after the
+		// skeleton's whole window, so a wait started there may never see it. The 300 ms run from the page's mount.
+		await sam.addInitScript(() => {
+			const w = window as unknown as { __pageAt?: number; __skeletonAt?: number };
+			new MutationObserver(() => {
+				const now = performance.now();
+				if (w.__pageAt === undefined && document.querySelector('[data-screen="C-12"] h1')) w.__pageAt = now;
+				if (w.__skeletonAt === undefined && document.querySelector('[data-screen="C-12"] [data-loading="tiles"]'))
+					w.__skeletonAt = now;
+			}).observe(document, { childList: true, subtree: true });
+		});
 		await sam.goto('/room/crates');
 		const skeleton = sam.locator(`${PAGE} [data-loading="tiles"]`);
 		await expect(sam.getByRole('heading', { level: 1, name: 'Crates' })).toBeVisible();
-		expect(await skeleton.count()).toBe(0);
-		await expect(skeleton).toBeVisible({ timeout: 900 });
 		await expect(skeleton).toHaveCount(0, { timeout: 3_000 });
 		await expect(newCrate(sam)).toBeVisible();
+		const t = await sam.evaluate(() => {
+			const w = window as unknown as { __pageAt?: number; __skeletonAt?: number };
+			const at = w.__skeletonAt ?? null;
+			const list = performance
+				.getEntriesByType('resource')
+				.filter((e) => e.name.includes('/api/room/crates?all=1') && at !== null && e.startTime <= at)
+				.at(-1) as PerformanceResourceTiming | undefined;
+			return { page: w.__pageAt ?? null, at, end: list?.responseEnd ?? null };
+		});
+		expect(t.page, 'the page mounted').not.toBeNull();
+		expect(t.at, 'the skeleton showed').not.toBeNull();
+		expect(t.end, 'the list request it waited on').not.toBeNull();
+		// None before 300 ms of the page waiting, and shown while the list was still on its way.
+		expect(t.at! - t.page!).toBeGreaterThanOrEqual(300);
+		expect(t.at!).toBeLessThan(t.end!);
 	});
 
 	test('C-12-AT-01, AT-02, AT-12: quality at 320/390/768/1280 × 100/130 %; at 320 × 130 % the first tile is in view; reduced motion presses with no transform', async ({
