@@ -170,7 +170,9 @@
 		const me = party.me?.singerId;
 		if (!onDeck || !n || !me || (n.singer.singerId !== me && n.partner?.singerId !== me)) return;
 		if (wide) layout.drawerAt = 'song';
-		void goto(resolve('/turn'), { replaceState: true });
+		// This URL's own query goes along, as `/turn` handed it over (a fixture build's `?at=`).
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve()'s path plus this URL's own query
+		void goto(`${resolve('/turn')}${page.url.search}`, { replaceState: true });
 	});
 </script>
 

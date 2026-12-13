@@ -398,7 +398,6 @@
 	/>
 {:else if screen === 'deck'}
 	<!-- G-23: handed to `/now/deck` above; nothing for the moment it takes. -->
-
 {:else if !party.room}
 	<!-- #5137 (G-22 / G-24 §5): before the first snapshot, S-04's skeleton after 300 ms, never the stand-in's End song. -->
 	<main data-loading-screen="turn">

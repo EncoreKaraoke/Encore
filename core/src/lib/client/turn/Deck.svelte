@@ -436,7 +436,8 @@
 			background: linear-gradient(to bottom, transparent, var(--enc-color-surface-base) var(--enc-space-sm));
 		}
 	}
-	@container deck (width < 13em) {
+	/* 12em, not the page's 13em: the drawer's column is its padding narrower, and 320 at 130 % still pins (#5646). */
+	@container deck (width < 12em) {
 		.pin {
 			position: static;
 			margin-inline: 0;

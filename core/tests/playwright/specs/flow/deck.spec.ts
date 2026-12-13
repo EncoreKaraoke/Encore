@@ -145,7 +145,7 @@ test('G-23-AT-03 (DL-BLD-205): Get ready opens On deck in the drawer; Back is it
 	await expect(drawer.locator(DECK).getByRole('heading', { level: 1 })).toHaveText("You're next");
 	expect(await page.evaluate(() => history.length)).toBe(length + 1);
 	// Back: the drawer's song card on the same entry, not a step back in history.
-	await drawer.getByRole('button', { name: 'Back' }).click();
+	await drawer.getByRole('button', { name: 'Back', exact: true }).click();
 	await expect(page).toHaveURL(/\/now$/);
 	await expect(drawer.locator(DECK)).toHaveCount(0);
 	await expect(drawer.locator('[data-region="song-card"]')).toBeVisible();
@@ -391,7 +391,7 @@ test('frames: Get ready opens On deck in the drawer at 320, and Back returns to 
 	await frames(6);
 	await bar.getByRole('button', { name: 'Get ready' }).click();
 	await frames(14);
-	await page.getByRole('button', { name: 'Back' }).click();
+	await page.getByRole('button', { name: 'Back', exact: true }).click();
 	await frames(14);
 	await page.screenshot({ path: `${dir}/deck-320-back.png` });
 });
