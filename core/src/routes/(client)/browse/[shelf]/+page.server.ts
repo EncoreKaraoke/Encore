@@ -22,11 +22,11 @@ export const load: PageServerLoad = async (event) => {
 	}
 	const f = filterOf(url.searchParams.get('f'));
 	const first = heldUnlessFixture(locals, () =>
-		readOrNull(() => shelfPageRead(event, shelf, null, f === 'ready' ? 'ready' : null))
+		readOrNull(event, () => shelfPageRead(event, shelf, null, f === 'ready' ? 'ready' : null))
 	);
 	// #2881: The room loves' head, streamed beside the list; a failed read draws no head rather than an error.
 	const history = heldUnlessFixture(locals, async () =>
-		shelf === 'room-loves' ? readOrNull(() => historyRead(event)) : null
+		shelf === 'room-loves' ? readOrNull(event, () => historyRead(event)) : null
 	);
 	return { shelf, f, first, history };
 };

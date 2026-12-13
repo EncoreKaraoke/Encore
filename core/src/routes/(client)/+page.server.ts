@@ -22,15 +22,16 @@ export const load: PageServerLoad = async (event) => {
 	// No `?phase=`: the server reads the room's phase, the one the page shows, and Discover refetches when it moves.
 	const lists = heldUnlessFixture(locals, async (): Promise<DiscoverLists> => {
 		const [shelves, crates, playlists] = await Promise.all([
-			readOrNull(() => shelvesRead(event, null)),
-			readOrNull(() => crateList(event, new URLSearchParams())),
-			readOrNull(() => playlistList(event, null))
+			readOrNull(event, () => shelvesRead(event, null)),
+			readOrNull(event, () => crateList(event, new URLSearchParams())),
+			readOrNull(event, () => playlistList(event, null))
 		]);
 		return { shelves, crates, playlists };
 	});
 	// G-11: Surprise me hides on D-36's `song: null` (fewer than 3 qualify); any other answer, a failure too, keeps it.
 	// An in-memory pick, so awaiting it costs the page nothing. A held fixture (S-04) keeps it, held like the lists.
-	const surprise = fixtureHolds(locals) || (await readOrNull(() => surpriseRead(event, null, null)))?.song !== null;
+	const surprise =
+		fixtureHolds(locals) || (await readOrNull(event, () => surpriseRead(event, null, null)))?.song !== null;
 	const app = getApp();
 	// The first name as the room's snapshot gives it (room-snapshot.ts), so the socket's changes nothing.
 	const shown = locals.caller.singer?.displayName;

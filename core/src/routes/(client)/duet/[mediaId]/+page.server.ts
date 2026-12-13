@@ -6,6 +6,7 @@ import type { PageServerLoad } from './$types';
 import { load as discover } from '../../+page.server';
 import { fixtureSongs } from '$lib/server/fixture-songs';
 import { songRead } from '$lib/server/songs/reads';
+import { tryRead } from '$lib/server/reads/result';
 import { whileStarting } from '$lib/client/moment/starting';
 
 export const load: PageServerLoad = async (event) => {
@@ -20,12 +21,8 @@ export const load: PageServerLoad = async (event) => {
 	return data;
 };
 
-/** The song read's 404 (#5577); any other answer, or a fault, leaves it to the sheet. */
+/** The song read's 404 (#5577); any other answer, or a fault (logged), leaves it to the sheet. */
 function missing(event: Parameters<PageServerLoad>[0], id: string): boolean {
-	try {
-		const r = songRead(event, id);
-		return !r.ok && r.status === 404;
-	} catch {
-		return false;
-	}
+	const r = tryRead(event, () => songRead(event, id));
+	return !!r && !r.ok && r.status === 404;
 }

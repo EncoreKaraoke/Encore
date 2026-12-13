@@ -6,6 +6,7 @@ import type { PageServerLoad } from './$types';
 import { viewOf, type JoinLookup } from '$lib/client/join/name';
 import { fixtureYou } from '$lib/server/fixture-returning';
 import { joinRead } from '$lib/server/singers/reads';
+import { loadFault } from '$lib/server/reads/result';
 import { whileStarting } from '$lib/client/moment/starting';
 
 export const load: PageServerLoad = async (event) => {
@@ -22,7 +23,7 @@ export const load: PageServerLoad = async (event) => {
 		const you = preview?.you ?? fixtureYou(event.locals) ?? undefined;
 		return { view, preview: preview && { ...preview, ...(you && { you }) } };
 	})();
-	// The page shows a rejection (Still looking); this keeps it from being an unhandled one on the server.
-	lookup.catch(() => {});
+	// The page shows a rejection (Still looking); this logs it rather than leave it an unhandled one on the server.
+	lookup.catch((e: unknown) => loadFault(event, e));
 	return { code, lookup };
 };
