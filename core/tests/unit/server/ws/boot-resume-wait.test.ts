@@ -38,6 +38,7 @@ test('#5378: boot starts the ready turn a T-09/T-10 card held, the card lost wit
 		instrumentalRef: 'derived/stems/m2-instrumental.flac',
 		songProfile: EMPTY_SONG_PROFILE
 	});
+	app.media.indexRow(app.mediaById.get('m2')!);
 	const turn: QueueEntry = { id: 'e2', mediaId: 'm2', singerId: 's2', status: 'queued', rotationSeq: 0, addedAt: 1 };
 	// What hydrate reads back from a room saved in the card's gap: song 1 gone, the stage idle, turn 2 ready.
 	app.state.hydrate([turn], {

@@ -1,7 +1,7 @@
 // #3845: every path that takes a held job from its worker tells that worker, through the one revoke hook the
 // WorkerHub wires on the repository. A worker's own report (its fail, its reject) sends it nothing back.
 import { test, expect } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { WorkerHub, RETRY_BACKOFF_MS } from '$lib/server/jobs/worker-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
@@ -14,7 +14,7 @@ const T0 = 1_700_000_000_000;
 const DAY = 86_400_000;
 
 function harness() {
-	const jobs = new JobRepository(migratedDb());
+	const jobs = new JobRepository(seedRows(migratedDb(), { media: ['m1'] }));
 	const m1: Media = { id: 'm1', source: 'youtube', sourceRef: 'v', title: 'm1', durationSec: 200, stemStatus: 'ready' };
 	const sent: { workerId: string; cmd: WorkerCommand }[] = [];
 	let clock = T0;

@@ -8,6 +8,7 @@ import type { Server } from 'bun';
 import { EMPTY_SONG_PROFILE, type Media } from '$lib/contract';
 import type { Delta } from '$lib/contract/state';
 import type { SocketData, Ws } from '$lib/server/ws/socket-data';
+import { seedRows } from '$lib/server/db/test-db';
 
 // getApp() opens DATA_DIR: a temp one, never the checkout's ./data.
 const envBefore = { data: process.env.DATA_DIR };
@@ -44,6 +45,7 @@ const media = (id: string): Media => ({
 
 beforeAll(async () => {
 	const app = getApp();
+	seedRows(app.db, { media: ['m1'] });
 	app.rooms.start(app.activeRoomId, app.now()); // past H-03's Start the party (CLN-001)
 	// The phase clock off: after the late time an auto switch holds a song's end for T-09, so t4's intro would wait
 	// on the wall clock.

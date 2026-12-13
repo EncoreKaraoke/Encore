@@ -1,6 +1,6 @@
 // Mutate -> rev bumps -> async persist -> reload-from-db equals memory.
 import { test, expect, jest, spyOn } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { sqlitePersistence } from '$lib/server/state/persistence';
 import { hydrate } from '$lib/server/db/migrate';
@@ -53,7 +53,7 @@ test('entries getter returns a defensive copy (caller cannot mutate authoritativ
 });
 
 test('write-behind: flushNow persists; reload-from-db equals in-memory', () => {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['m-a1', 'm-b2'] });
 	const s = new AuthoritativeState(sqlitePersistence(db, TEST_ROOM), 10_000); // long delay; we force flush
 
 	s.applyQueueOp({ op: 'line.add', entry: entry('a', 1) });
@@ -76,7 +76,7 @@ test('write-behind: the UPDATE arm round-trips ALL playback fields on a SECOND f
 	// later one takes the onConflictDoUpdate `set` arm — a hand-duplicated copy of the `.values()` field
 	// list. A field added to one and forgotten in the other persists once and then freezes at its boot
 	// value, with every single-flush test still green. This is the only arm that drives it.
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['m-a1', 'm-b2'] });
 	const s = new AuthoritativeState(sqlitePersistence(db, TEST_ROOM), 10_000);
 
 	s.applyQueueOp({ op: 'line.add', entry: entry('a', 1) });
@@ -117,7 +117,7 @@ test('write-behind: the UPDATE arm round-trips ALL playback fields on a SECOND f
 });
 
 test('debounced flush coalesces a burst into persisted state', async () => {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: [1, 2, 3, 4, 5].map((i) => `m-a${i}`) });
 	const s = new AuthoritativeState(sqlitePersistence(db, TEST_ROOM), 20);
 	for (let i = 1; i <= 5; i++) s.applyQueueOp({ op: 'line.add', entry: entry('a', i) });
 	await new Promise((r) => setTimeout(r, 60)); // let the debounce fire

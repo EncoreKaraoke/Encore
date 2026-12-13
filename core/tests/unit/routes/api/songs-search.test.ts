@@ -58,7 +58,7 @@ const source = (kind: 'youtube' | 'local' | 'spotify', hits: Hit[] | Error = [])
 function installApp(songs: Media[] = []) {
 	const db = migratedDb();
 	const room = new RoomRepository(db).ensureActive(T0);
-	seedRows(db, { participants: ['other-night', 's9'], room: room.id });
+	seedRows(db, { participants: ['other-night', 's9'], room: room.id, media: songs.map((m) => m.id) });
 	const entries: { id: string; singerId: string; mediaId: string; status: string }[] = [];
 	const upserted: string[] = [];
 	const app = {

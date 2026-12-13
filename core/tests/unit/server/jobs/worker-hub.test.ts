@@ -2,7 +2,7 @@
 // progress→media:status rebroadcast, reject/requeue, retryable vs terminal failure, and need-ordered dispatch. No real
 // socket — sinks capture the effects.
 import { test, expect } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import {
 	WorkerHub,
 	validateWorkerMessage,
@@ -51,7 +51,7 @@ const media = (id: string, over: Partial<Media> = {}): Media => ({
 });
 
 function harness() {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['m1', 'm2'] });
 	const attempts = new AttemptLedger(db);
 	const jobs = new JobRepository(db, attempts);
 	const registry = new WorkerRegistry();
@@ -621,7 +621,7 @@ test('an unservable job past the TTL is failed and broadcasts failed', () => {
 // D-15 B3 x B6: a job whose kind is switched off on every capable worker would never be routed; the unservable check
 // reads the same switched-off rule, so it fails at the TTL instead of starving.
 test('a job whose kind is switched off on every capable worker is failed as unservable after the TTL', () => {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['m1'] });
 	const jobs = new JobRepository(db);
 	let clock = T0;
 	const hub = leasedHub({
@@ -774,7 +774,7 @@ test('a catalogue that withdraws the capability re-tells "no maker" too', () => 
 
 test("the verdict reads the room's model: a plain stems worker cannot make a roformer process", () => {
 	const effective = withStems(ROFORMER);
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['m1'] });
 	const jobs = new JobRepository(db);
 	const registry = new WorkerRegistry();
 	const hub = leasedHub({
@@ -798,7 +798,7 @@ test("the verdict reads the room's model: a plain stems worker cannot make a rof
 test('a catalogue that SWAPS one capability for another is a change of the fleet, and re-tells', () => {
 	// Same count before and after, so only comparing the sets (not their sizes) sees it.
 	const effective = withStems(ROFORMER);
-	const jobs = new JobRepository(migratedDb());
+	const jobs = new JobRepository(seedRows(migratedDb(), { media: ['m1'] }));
 	const broadcasts: ServerEvent[] = [];
 	const hub = leasedHub({
 		jobs,
@@ -1079,7 +1079,7 @@ test('an ACCEPTED stems-upgrade DOES swap the artifacts (the guard is not over-e
 // Reading global.defaultEngine directly ignores the room.
 
 function hubWithSettings(getSettings: () => EffectiveSettings) {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['m1'] });
 	const jobs = new JobRepository(db);
 	const registry = new WorkerRegistry();
 	const mediaById = new Map<string, Media>([['m1', media('m1')]]);
@@ -1500,7 +1500,7 @@ test("during the fetch, the card's later stems step reads the room's engine, as 
 
 test("the make time reads the room's separator now, not a minute-old one", () => {
 	let effective = withStems({ engine: 'demucs', model: 'htdemucs' });
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['m2'] });
 	const attempts = new AttemptLedger(db);
 	const hub = leasedHub({
 		queueEntries: () => [],

@@ -1,7 +1,7 @@
 // #4784: a re-separation cancelled while core checks its instrumental used to leave the files it wrote on disk until
 // the next restart: the async check's stale branches returned without `#dropCancelled`, which the synchronous path runs.
 import { test, expect } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { WorkerHub } from '$lib/server/jobs/worker-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
@@ -23,7 +23,7 @@ const song = (): Media => ({
 
 for (const verdict of ['audible', 'silent', 'missing'] as const) {
 	test(`an upgrade cancelled during its instrumental check (${verdict}) has its files deleted`, async () => {
-		const jobs = new JobRepository(migratedDb());
+		const jobs = new JobRepository(seedRows(migratedDb(), { media: ['m1'] }));
 		const mediaById = new Map([['m1', song()]]);
 		const sent: WorkerCommand[] = [];
 		const deleted: string[] = [];

@@ -3,7 +3,7 @@
 // with zero production call sites. So these tests are about the wiring, not the pure functions —
 // the failure mode they guard is "the capability exists but nothing calls it".
 import { test, expect } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { WorkerHub } from '$lib/server/jobs/worker-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
@@ -37,7 +37,7 @@ const HOST: WorkerHost = {
 };
 
 function harness(mediaOver: Record<string, Partial<Media>> = {}) {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['m1', 'm2'] });
 	const jobs = new JobRepository(db);
 	const registry = new WorkerRegistry();
 	const mediaById = new Map<string, Media>([

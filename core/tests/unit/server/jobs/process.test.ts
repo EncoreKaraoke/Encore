@@ -2,7 +2,7 @@
 // dedups repeats, and refuses to disrupt the live song. markMediaReady flips to the playable instrumental. Plus the
 // round-trip: process → held → ready → plays at its slot.
 import { test, expect } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import {
 	requestProcess,
 	markMediaReady,
@@ -46,7 +46,8 @@ const entry = (id: string, mediaId: string, singerId = 's1'): QueueEntry => ({
 });
 
 function deps(): ProcessDeps & { mediaById: Map<string, Media> } {
-	const db = migratedDb();
+	const songs = ['m0', 'm1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'n0', 'n1', 'n2', 'n3', 'n4', 'r1', 'torn'];
+	const db = seedRows(migratedDb(), { media: [...songs, 'again', 'bobsong', 'a1', 'b1', 'ninth'] });
 	return { jobs: new JobRepository(db), mediaById: new Map(), state: new AuthoritativeState(), now: () => T0 };
 }
 

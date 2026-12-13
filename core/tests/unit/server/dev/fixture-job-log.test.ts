@@ -8,7 +8,7 @@ import type { RequestEvent } from '@sveltejs/kit';
 import { at } from '$test';
 import type { ApiOk, FailurePage, Metrics, SongLog } from '$lib/contract';
 import { attemptsCsv } from '$lib/server/jobs/metrics';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { jobAttempts } from '$lib/server/db/schema';
 import { ADMIN_COOKIE, HostKey } from '$lib/server/host-key';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
@@ -51,7 +51,7 @@ afterEach(() => {
 
 /** A box whose ledger holds `rows`; its admin's cookies. */
 function boot(rows: (typeof jobAttempts.$inferInsert)[] = []) {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: [...new Set(rows.map((r) => r.mediaId))] });
 	if (rows.length) db.insert(jobAttempts).values(rows).run();
 	const hostKey = new HostKey(db, KEY);
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = {

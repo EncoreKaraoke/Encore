@@ -1,7 +1,7 @@
 // ENC-API-036 (D-12, S-10): while the box can't make songs, turns on songs still to be made are `held` and keep their
 // place, ready songs still play, and a capable worker connecting dispatches the held jobs in line order.
 import { test, expect, jest } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { WorkerHub, MAKER_GRACE_MS } from '$lib/server/jobs/worker-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
@@ -42,7 +42,7 @@ function withFakeTimers(body: () => void): void {
 
 test('with no maker, a held job outlives the unservable TTL, and a maker joining dispatches held jobs in line order', () =>
 	withFakeTimers(() => {
-		const jobs = new JobRepository(migratedDb());
+		const jobs = new JobRepository(seedRows(migratedDb(), { media: ['m1', 'm2'] }));
 		const registry = new WorkerRegistry();
 		// The line as it stands: m2 was moved ahead of m1 while both were held, after their jobs were filed.
 		const line = [entry('t2', 'm2', 0), entry('t1', 'm1', 1)];
@@ -85,7 +85,7 @@ test('with no maker, a held job outlives the unservable TTL, and a maker joining
 
 test('with a maker connected nothing is held: a job whose capability is missing still fails at the 120 s TTL', () =>
 	withFakeTimers(() => {
-		const jobs = new JobRepository(migratedDb());
+		const jobs = new JobRepository(seedRows(migratedDb(), { media: ['m1'] }));
 		let clock = T0;
 		const hub = new WorkerHub({
 			jobs,

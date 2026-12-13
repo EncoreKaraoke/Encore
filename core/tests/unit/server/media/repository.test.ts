@@ -253,7 +253,7 @@ test('setTags is atomic: a throw between delete and insert leaves the ORIGINAL t
 	expect(r.tagsOf('m1', 'genre').sort()).toEqual(['pop', 'rock']);
 });
 
-test('remove() hard-deletes the media row AND its tags in one transaction', () => {
+test('remove() hard-deletes the media row, and its tags with it through the foreign key', () => {
 	const r = repo();
 	r.upsert(processed('m1'));
 	r.upsert(processed('m2'));

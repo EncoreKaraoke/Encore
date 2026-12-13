@@ -5,7 +5,7 @@ import { test, expect, afterEach } from 'bun:test';
 import { GET } from '$routes/api/library/+server';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { MediaRepository } from '$lib/server/media/repository';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { UNSERVABLE_ERROR_PREFIX, WorkerHub } from '$lib/server/jobs/worker-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
@@ -28,7 +28,7 @@ const cooking = (id: string): Media => ({
 });
 
 async function processingRows(unservableJobs: (jobId: string) => boolean) {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['dead', 'live'] });
 	const jobs = new JobRepository(db);
 	jobs.enqueue('dead', 'stems', 0, 1_700_000_000_000);
 	jobs.enqueue('live', 'stems', 0, 1_700_000_000_000);
@@ -77,7 +77,7 @@ const queued = (id: string, mediaId: string): QueueEntry => ({
 
 /** The route against a REAL hub, with one connected worker offering `caps` (none when empty). */
 async function noMakerFailed(caps: string[] = []) {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['nomaker', 'broke', 'unqueued', 'sung', 'retried'] });
 	const jobs = new JobRepository(db);
 	const T = 1_700_000_000_000;
 	jobs.fail(jobs.enqueue('nomaker', 'stems', 0, T).id, `${UNSERVABLE_ERROR_PREFIX} 'stems' within 120s`, T);

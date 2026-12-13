@@ -3,7 +3,7 @@
 import { test, expect, afterEach } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { at } from '$test';
-import { migratedDb, seedCheerers } from '$lib/server/db/test-db';
+import { migratedDb, seedCheerers, seedRows } from '$lib/server/db/test-db';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { AuthoritativeState } from '$lib/server/state/store';
@@ -18,7 +18,7 @@ const ORIGIN = 'http://192.168.1.20:3000';
 const T0 = 1_700_000_000_000;
 
 function installApp() {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['m1', 'm2'] });
 	// The TV's holds (D-21): T-11 "So far" is the scene the next broadcast carries.
 	const tv: unknown[] = [];
 	const room: ServerEvent[] = [];

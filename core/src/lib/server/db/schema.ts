@@ -96,7 +96,13 @@ export const hostInvites = sqliteTable(
 		expiresAt: integer('expires_at').notNull(),
 		status: text('status').notNull().default('pending')
 	},
-	(t) => ({ roomIdx: index('host_invites_room_idx').on(t.roomId, t.status) })
+	(t) => ({
+		roomIdx: index('host_invites_room_idx').on(t.roomId, t.status),
+		statusKnown: check(
+			'host_invites_status',
+			sql`${t.status} IN ('pending', 'accepted', 'declined', 'expired', 'cancelled')`
+		)
+	})
 );
 
 // D-40 Ask the host: when each person last asked about each control (or 'host'), for the 2-minute cooldown only.
@@ -158,6 +164,8 @@ export const people = sqliteTable(
 const participantRef = (name: string, onDelete: 'cascade' | 'set null') =>
 	text(name).references(() => participants.id, { onDelete });
 const personRef = (name: string) => text(name).references(() => people.id, { onDelete: 'set null' });
+// #5429: a column naming a song. Removing the song takes the row with it.
+const mediaRef = (name: string) => text(name).references(() => media.id, { onDelete: 'cascade' });
 
 // A phone a person is kept on, keyed by the SHA-256 hex of its `encore_device` cookie.
 export const personDevices = sqliteTable(
@@ -223,7 +231,10 @@ export const accountMerges = sqliteTable(
 		appliesAt: integer('applies_at').notNull(),
 		status: text('status').notNull().default('pending')
 	},
-	(t) => ({ personIdx: index('account_merges_person_idx').on(t.personId, t.status) })
+	(t) => ({
+		personIdx: index('account_merges_person_idx').on(t.personId, t.status),
+		statusKnown: check('account_merges_status', sql`${t.status} IN ('pending', 'applied', 'undone')`)
+	})
 );
 
 export const media = sqliteTable('media', {
@@ -288,7 +299,7 @@ export const media = sqliteTable('media', {
 export const mediaTags = sqliteTable(
 	'media_tags',
 	{
-		mediaId: text('media_id').notNull(),
+		mediaId: mediaRef('media_id').notNull(),
 		kind: text('kind', { enum: ['genre', 'tag', 'mood'] }).notNull(),
 		value: text('value').notNull()
 	},
@@ -304,7 +315,7 @@ export const queueEntries = sqliteTable(
 	'queue_entries',
 	{
 		id: text('id').primaryKey(), // client-minted ULID
-		mediaId: text('media_id').notNull(),
+		mediaId: mediaRef('media_id').notNull(),
 		singerId: text('singer_id').notNull(),
 		status: text('status', {
 			enum: ['queued', 'playing', 'done', 'held', 'failed', 'picking']
@@ -339,7 +350,8 @@ export const queueEntries = sqliteTable(
 	},
 	(t) => ({
 		roomIdx: index('queue_entries_room_idx').on(t.roomId),
-		outIdx: index('queue_entries_out_idx').on(t.roomId, t.outAt)
+		outIdx: index('queue_entries_out_idx').on(t.roomId, t.outAt),
+		byMedia: index('queue_entries_media_idx').on(t.mediaId)
 	})
 );
 
@@ -468,7 +480,7 @@ export const jobs = sqliteTable(
 	'jobs',
 	{
 		id: text('id').primaryKey(),
-		mediaId: text('media_id').notNull(),
+		mediaId: mediaRef('media_id').notNull(),
 		// Defaulted to '' rather than nullable, so a pre-column row reads as "no process recorded" instead of forcing a null check at every call site.
 		processingId: text('processing_id').notNull().default(''),
 		// NULLABLE: an internal caller imposes no cap. See docs/SERVER.md#idempotency-and-the-process-cap.
@@ -513,12 +525,16 @@ export const jobs = sqliteTable(
 /** A re-separation that finished while its song was singing, held until the turn ends: the worker's `job:complete`,
  *  kept so a restart during the hold still swaps it in. Its own table, as `jobs` mirrors the wire `Job`. See
  *  docs/SERVER.md#managing-the-library ("Never a swap mid-song"). */
-export const heldCompletions = sqliteTable('held_completions', {
-	jobId: text('job_id').primaryKey(),
-	mediaId: text('media_id').notNull(),
-	message: text('message').notNull(),
-	heldAt: integer('held_at').notNull()
-});
+export const heldCompletions = sqliteTable(
+	'held_completions',
+	{
+		jobId: text('job_id').primaryKey(),
+		mediaId: mediaRef('media_id').notNull(),
+		message: text('message').notNull(),
+		heldAt: integer('held_at').notNull()
+	},
+	(t) => ({ byMedia: index('held_completions_media_idx').on(t.mediaId) })
+);
 
 // Every worker that has said hello (D-15 B1), so the admin still sees it offline after a restart.
 export const workers = sqliteTable('workers', {
@@ -554,7 +570,7 @@ export const jobAttempts = sqliteTable(
 	{
 		id: text('id').primaryKey(),
 		jobId: text('job_id').notNull(),
-		mediaId: text('media_id').notNull(),
+		mediaId: mediaRef('media_id').notNull(),
 		processingId: text('processing_id').notNull(),
 		jobType: text('job_type', {
 			enum: ['fetch', 'stems', 'align', 'stems-upgrade', 'stems-remake', 'align-remake', 'shift']
@@ -651,6 +667,7 @@ export const performances = sqliteTable(
 		singerId: participantRef('singer_id', 'cascade').notNull(),
 		// Stamped when the singer is kept, so Delete me reaches it and the 90-day guest sweep skips it.
 		personId: personRef('person_id'),
+		// No foreign key: a turn keeps the id of a song that left the library, which its recap shows as can't-play.
 		mediaId: text('media_id').notNull(),
 		entryId: text('entry_id').notNull(),
 		startedAt: integer('started_at').notNull(),
@@ -791,7 +808,7 @@ export const crateItems = sqliteTable(
 	{
 		id: text('id').primaryKey(),
 		crateId: text('crate_id').notNull(),
-		mediaId: text('media_id').notNull(),
+		mediaId: mediaRef('media_id').notNull(),
 		position: integer('position').notNull()
 	},
 	(t) => ({
@@ -826,7 +843,7 @@ export const plays = sqliteTable(
 	'plays',
 	{
 		id: text('id').primaryKey(),
-		mediaId: text('media_id').notNull(),
+		mediaId: mediaRef('media_id').notNull(),
 		// Prevents double-counting when a process completion re-emits now-playing for a song on screen.
 		entryId: text('entry_id').notNull(),
 		at: integer('at').notNull()
@@ -844,7 +861,7 @@ export const lyricsReports = sqliteTable(
 	'lyrics_reports',
 	{
 		id: text('id').primaryKey(),
-		mediaId: text('media_id').notNull(),
+		mediaId: mediaRef('media_id').notNull(),
 		bySingerId: participantRef('by_singer_id', 'cascade').notNull(),
 		// The kept person, so one person's open report holds across their nights; NULL for a guest.
 		byPersonId: personRef('by_person_id'),
@@ -859,6 +876,7 @@ export const lyricsReports = sqliteTable(
 	},
 	(t) => ({
 		byCreated: index('lyrics_reports_created_idx').on(t.createdAt),
+		byMedia: index('lyrics_reports_media_idx').on(t.mediaId),
 		// One OPEN report per singer per song, held by the DB too; the kept-person check is the repository's.
 		openPerSinger: uniqueIndex('lyrics_reports_open_idx')
 			.on(t.mediaId, t.bySingerId)

@@ -12,7 +12,7 @@
 // after an earlier paste; a whitespace-only paste is refused and enqueues nothing; and the pin survives a
 // restart, through the SQLite index and through the sidecar it is rebuildable from.
 import { test, expect } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { requestLyricsReselect, editLyricsRef, type ProcessDeps } from '$lib/server/jobs/process';
 import { assignParams } from '$lib/server/jobs/dispatch';
 import { JobRepository } from '$lib/server/jobs/repository';
@@ -45,7 +45,7 @@ const media = (over: Partial<Media> = {}): Media => ({
 
 function deps(): ProcessDeps & { mediaById: Map<string, Media>; jobs: JobRepository } {
 	return {
-		jobs: new JobRepository(migratedDb()),
+		jobs: new JobRepository(seedRows(migratedDb(), { media: ['m1'] })),
 		mediaById: new Map(),
 		state: new AuthoritativeState(),
 		now: () => T0

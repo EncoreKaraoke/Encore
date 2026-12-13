@@ -2,6 +2,7 @@
 import { test, expect } from 'bun:test';
 import { openDb } from '$lib/server/db/index';
 import { runMigrations, hydrate } from '$lib/server/db/migrate';
+import { seedRows } from '$lib/server/db/test-db';
 import {
 	rooms,
 	participants,
@@ -207,6 +208,7 @@ test('room_settings column defaults: lyrics_ball is off', () => {
 test('job_attempts.selection is added by migration and round-trips', () => {
 	const { db, sqlite } = openDb(':memory:');
 	runMigrations(db);
+	seedRows(db, { media: ['m1'] });
 
 	const cols = (sqlite.query('PRAGMA table_info(job_attempts)').all() as { name: string }[]).map((c) => c.name);
 	expect(cols).toContain('selection');
@@ -290,6 +292,7 @@ test('two rooms hold independent queues, keyed by room_id (persist + hydrate)', 
 	const now = 1_700_000_000_000;
 	db.insert(rooms).values({ id: 'roomA', code: 'AAAAAA', createdAt: now }).run();
 	db.insert(rooms).values({ id: 'roomB', code: 'BBBBBB', createdAt: now }).run();
+	seedRows(db, { media: ['m-a1', 'm-a2', 'm-a3', 'm-b1'] });
 
 	const idle: PlaybackState = {
 		currentEntryId: null,

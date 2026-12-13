@@ -112,6 +112,7 @@ test("a song in its intro sends the TV the intro scene, ending when the hub's co
 	const before = { entries: [...deps.state.entries], playback: { ...deps.state.playback } };
 	try {
 		deps.mediaById.set(media.id, media);
+		app.media.indexRow(media);
 		deps.state.hydrate(
 			[{ id: 'intro-t1', mediaId: media.id, singerId: ana.id, status: 'queued', rotationSeq: 0, addedAt: 1 }],
 			null

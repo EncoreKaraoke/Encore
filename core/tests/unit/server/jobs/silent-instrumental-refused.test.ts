@@ -8,7 +8,7 @@
 // reason, so what is pinned is the HUB's decision — ffmpeg's parsing is `loudness.test.ts`.
 
 import { test, expect } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { leasedHub } from './leased-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
@@ -30,7 +30,7 @@ const media = (id: string, over: Partial<Media> = {}): Media => ({
 
 /** @param verdict what the injected probe reports for the instrumental, or undefined for no probe. */
 function harness(verdict?: 'audible' | 'silent' | 'unknown' | 'missing' | 'throw') {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['m1'] });
 	const attempts = new AttemptLedger(db);
 	const jobs = new JobRepository(db, attempts);
 	const registry = new WorkerRegistry();

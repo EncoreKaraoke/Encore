@@ -11,7 +11,7 @@ import { reprioritizeProcessForMedia } from '$lib/server/jobs/reprioritize-proce
 import { forgetProcess, NO_QUEUE_PRIORITY } from '$lib/server/jobs/process';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { JobRepository } from '$lib/server/jobs/repository';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { LocalMediaStore } from '$lib/server/media/store';
 import { readSidecar, sidecarFromMedia, writeSidecar } from '$lib/server/media/sidecar';
@@ -55,7 +55,7 @@ const song = (id: string, over: Partial<Media> = {}): Media => ({
 const onDisk = (id: string) => writeFileSync(join(root, `derived/stems/${id}-instrumental.flac`), Buffer.alloc(10, 1));
 
 function room(songs: Media[], entries: QueueEntry[] = []) {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: songs.map((m) => m.id) });
 	const state = new AuthoritativeState();
 	state.hydrate(entries, null);
 	const events: ServerEvent[] = [];

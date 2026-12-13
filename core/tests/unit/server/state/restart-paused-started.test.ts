@@ -4,7 +4,7 @@
 // song singing with no TV back never confirmed. `resumeWait` now waits again for a playing song's start.
 import { expect, jest, test } from 'bun:test';
 import { EMPTY_SONG_PROFILE, type Media, type QueueEntry } from '$lib/contract';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { hydrate } from '$lib/server/db/migrate';
 import type { HubDeps } from '$lib/server/realtime/hub';
 import { handlePlayerCommand, handleTelemetry, resumeWait, START_CONFIRM_MS } from '$lib/server/realtime/player';
@@ -34,7 +34,7 @@ const e = (id: string, i: number): QueueEntry => ({
 });
 
 function box() {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['m1'] });
 	const mediaById = new Map([['m1', media]]);
 	const deps = (state: AuthoritativeState, tv: boolean, actorSingerId?: string): HubDeps => ({
 		state,

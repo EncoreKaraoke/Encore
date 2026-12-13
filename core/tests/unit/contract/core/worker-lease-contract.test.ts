@@ -3,7 +3,7 @@
 import { test, expect } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { WorkerHub, validateWorkerMessage } from '$lib/server/jobs/worker-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
@@ -18,7 +18,7 @@ const fixture = JSON.parse(readFileSync(join(import.meta.dir, 'worker-lease-fram
 };
 
 function replay(asLease: (current: string) => string) {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['m1'] });
 	const attempts = new AttemptLedger(db);
 	const jobs = new JobRepository(db, attempts);
 	const m: Media = { id: 'm1', source: 'youtube', sourceRef: 'v', title: 'm1', durationSec: 200, stemStatus: 'none' };

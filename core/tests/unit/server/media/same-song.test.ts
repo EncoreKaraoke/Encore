@@ -144,7 +144,7 @@ describe('mergeSongs', () => {
 
 describe('MediaRepository.moveHistory', () => {
 	it('moves plays, recaps and saves, and a singer who saved both keeps one', () => {
-		const db = seedRows(migratedDb(), { participants: ['s1'] });
+		const db = seedRows(migratedDb(), { participants: ['s1'], media: ['keep', 'drop'] });
 		const keep = song('keep', { title: 'Mr. Brightside' });
 		const drop = song('drop', { sourceRef: 'yt-drop' });
 		db.insert(plays).values({ id: 'p1', mediaId: 'drop', entryId: 'e1', at: NOW }).run();
@@ -206,7 +206,7 @@ describe('MediaRepository.moveHistory', () => {
 	it('#3824: a crate holding the dropped song holds the kept one; a crate holding both keeps one item', () => {
 		// The second pass shares one origin, where playlist items are left as they are; crate items still move.
 		for (const sourceRef of ['yt-drop', 'yt-keep']) {
-			const db = migratedDb();
+			const db = seedRows(migratedDb(), { media: ['keep', 'drop'] });
 			const add = (id: string, crateId: string, mediaId: string) =>
 				db.insert(crateItems).values({ id, crateId, mediaId, position: 0 }).run();
 			add('c1', 'k1', 'drop');

@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import type { Server } from 'bun';
 import { EMPTY_SONG_PROFILE, type ClientEvent, type Delta, type Media } from '$lib/contract';
 import type { HubDeps } from '$lib/server/realtime/hub';
+import { seedRows } from '$lib/server/db/test-db';
 import type { SocketData, Ws } from '$lib/server/ws/socket-data';
 
 const envBefore = { data: process.env.DATA_DIR };
@@ -52,6 +53,7 @@ const making: Media = {
 
 beforeAll(() => {
 	const app = getApp();
+	seedRows(app.db, { media: ['m1'] });
 	const tv = createTvChannel(app);
 	room = createRoomChannel(app, tv);
 	ana = app.singers.create('Ana', 1, app.now(), app.activeRoomId);

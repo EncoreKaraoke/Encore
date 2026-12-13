@@ -5,7 +5,8 @@ CREATE TABLE `account_merges` (
 	`payload` text NOT NULL,
 	`created_at` integer NOT NULL,
 	`applies_at` integer NOT NULL,
-	`status` text DEFAULT 'pending' NOT NULL
+	`status` text DEFAULT 'pending' NOT NULL,
+	CONSTRAINT "account_merges_status" CHECK("account_merges"."status" IN ('pending', 'applied', 'undone'))
 );
 --> statement-breakpoint
 CREATE INDEX `account_merges_person_idx` ON `account_merges` (`person_id`,`status`);--> statement-breakpoint
@@ -19,7 +20,8 @@ CREATE TABLE `crate_items` (
 	`id` text PRIMARY KEY NOT NULL,
 	`crate_id` text NOT NULL,
 	`media_id` text NOT NULL,
-	`position` integer NOT NULL
+	`position` integer NOT NULL,
+	FOREIGN KEY (`media_id`) REFERENCES `media`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `crate_items_song_idx` ON `crate_items` (`crate_id`,`media_id`);--> statement-breakpoint
@@ -55,9 +57,11 @@ CREATE TABLE `held_completions` (
 	`job_id` text PRIMARY KEY NOT NULL,
 	`media_id` text NOT NULL,
 	`message` text NOT NULL,
-	`held_at` integer NOT NULL
+	`held_at` integer NOT NULL,
+	FOREIGN KEY (`media_id`) REFERENCES `media`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
+CREATE INDEX `held_completions_media_idx` ON `held_completions` (`media_id`);--> statement-breakpoint
 CREATE TABLE `host_asks` (
 	`room_id` text NOT NULL,
 	`singer_id` text NOT NULL,
@@ -74,7 +78,8 @@ CREATE TABLE `host_invites` (
 	`to_singer_id` text NOT NULL,
 	`created_at` integer NOT NULL,
 	`expires_at` integer NOT NULL,
-	`status` text DEFAULT 'pending' NOT NULL
+	`status` text DEFAULT 'pending' NOT NULL,
+	CONSTRAINT "host_invites_status" CHECK("host_invites"."status" IN ('pending', 'accepted', 'declined', 'expired', 'cancelled'))
 );
 --> statement-breakpoint
 CREATE INDEX `host_invites_room_idx` ON `host_invites` (`room_id`,`status`);--> statement-breakpoint
@@ -114,7 +119,8 @@ CREATE TABLE `job_attempts` (
 	`warm_separator` integer,
 	`asr_threads` integer,
 	`asr_batch` integer,
-	`warmup` integer
+	`warmup` integer,
+	FOREIGN KEY (`media_id`) REFERENCES `media`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
 CREATE INDEX `job_attempts_media_idx` ON `job_attempts` (`media_id`,`enqueued_at`);--> statement-breakpoint
@@ -141,7 +147,8 @@ CREATE TABLE `jobs` (
 	`pin_engine` text,
 	`pin_model` text,
 	`created_at` integer NOT NULL,
-	`updated_at` integer NOT NULL
+	`updated_at` integer NOT NULL,
+	FOREIGN KEY (`media_id`) REFERENCES `media`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `jobs_live_media_type_idx` ON `jobs` (`media_id`,`job_type`) WHERE "jobs"."status" NOT IN ('failed', 'canceled');--> statement-breakpoint
@@ -159,11 +166,13 @@ CREATE TABLE `lyrics_reports` (
 	`closed_at` integer,
 	`closed_by` text,
 	`closed_reason` text,
+	FOREIGN KEY (`media_id`) REFERENCES `media`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`by_singer_id`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`by_person_id`) REFERENCES `people`(`id`) ON UPDATE no action ON DELETE set null
 );
 --> statement-breakpoint
 CREATE INDEX `lyrics_reports_created_idx` ON `lyrics_reports` (`created_at`);--> statement-breakpoint
+CREATE INDEX `lyrics_reports_media_idx` ON `lyrics_reports` (`media_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `lyrics_reports_open_idx` ON `lyrics_reports` (`media_id`,`by_singer_id`) WHERE "lyrics_reports"."closed_at" IS NULL;--> statement-breakpoint
 CREATE TABLE `media` (
 	`id` text PRIMARY KEY NOT NULL,
@@ -204,7 +213,8 @@ CREATE TABLE `media` (
 CREATE TABLE `media_tags` (
 	`media_id` text NOT NULL,
 	`kind` text NOT NULL,
-	`value` text NOT NULL
+	`value` text NOT NULL,
+	FOREIGN KEY (`media_id`) REFERENCES `media`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
 CREATE INDEX `media_tags_kind_value_idx` ON `media_tags` (`kind`,`value`);--> statement-breakpoint
@@ -400,7 +410,8 @@ CREATE TABLE `plays` (
 	`id` text PRIMARY KEY NOT NULL,
 	`media_id` text NOT NULL,
 	`entry_id` text NOT NULL,
-	`at` integer NOT NULL
+	`at` integer NOT NULL,
+	FOREIGN KEY (`media_id`) REFERENCES `media`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
 CREATE INDEX `plays_at_idx` ON `plays` (`at`);--> statement-breakpoint
@@ -426,11 +437,13 @@ CREATE TABLE `queue_entries` (
 	`duet_to` text,
 	`duet_expires_at` integer,
 	`duet_asked` integer DEFAULT false NOT NULL,
-	`room_id` text NOT NULL
+	`room_id` text NOT NULL,
+	FOREIGN KEY (`media_id`) REFERENCES `media`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
 CREATE INDEX `queue_entries_room_idx` ON `queue_entries` (`room_id`);--> statement-breakpoint
 CREATE INDEX `queue_entries_out_idx` ON `queue_entries` (`room_id`,`out_at`);--> statement-breakpoint
+CREATE INDEX `queue_entries_media_idx` ON `queue_entries` (`media_id`);--> statement-breakpoint
 CREATE TABLE `room_check_state` (
 	`room_id` text NOT NULL,
 	`check_id` text NOT NULL,

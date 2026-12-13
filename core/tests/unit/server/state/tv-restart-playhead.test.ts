@@ -3,7 +3,7 @@
 // floored `position_sec` dropped), so after boot the playhead runs on from it, as it does across a redial (#4191).
 import { expect, jest, test } from 'bun:test';
 import { EMPTY_SONG_PROFILE, type QueueEntry } from '$lib/contract';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { hydrate } from '$lib/server/db/migrate';
 import type { HubDeps } from '$lib/server/realtime/hub';
 import { handlePlayerCommand, handleTelemetry } from '$lib/server/realtime/player';
@@ -27,7 +27,7 @@ const MEDIA = {
 const JO: QueueEntry = { id: 'jo', mediaId: 'm1', singerId: 'jo', status: 'queued', rotationSeq: 0, addedAt: 1 };
 
 function box() {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['m1'] });
 	const mediaById = new Map([['m1', MEDIA]]);
 	let now = 1_000_000;
 	const depsFor = (state: AuthoritativeState): HubDeps => ({

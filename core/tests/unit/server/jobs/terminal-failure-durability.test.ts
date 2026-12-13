@@ -11,7 +11,7 @@
 //    second pass production may never make. These arms drive the TTL through the REAPER instead.
 
 import { test, expect } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { JobReaper } from '$lib/server/jobs/reaper';
 import { leasedHub } from './leased-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
@@ -33,7 +33,7 @@ const media = (id: string, over: Partial<Media> = {}): Media => ({
 });
 
 function harness() {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['m1'] });
 	const attempts = new AttemptLedger(db);
 	const jobs = new JobRepository(db, attempts);
 	const mediaById = new Map<string, Media>([['m1', media('m1', { stemStatus: 'queued' })]]);

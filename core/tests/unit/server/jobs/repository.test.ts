@@ -1,13 +1,14 @@
 // Done-when: full lifecycle (queued→assigned→running→ready) + dedup on (mediaId,jobType) +
 // idempotent re-add. Plus the failure/cancel/requeue edges and the DB-level dedup guarantee.
 import { test, expect, spyOn } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { JobRepository } from '$lib/server/jobs/repository';
 import type { JobType } from '$lib/contract';
 import { jobs } from '$lib/server/db/schema';
 
 function makeRepo() {
-	const db = migratedDb();
+	const songs = ['media-1', 'media-2', 'm1', 'm-assigned', 'm-assigned2', 'm-reject', 'm-running', 'm-starved'];
+	const db = seedRows(migratedDb(), { media: [...songs, 'm-timeout'] });
 	return { repo: new JobRepository(db), db };
 }
 

@@ -45,7 +45,7 @@ const song = (id: string): Media => ({
 });
 
 function installApp() {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['m1', 'm2', 'm3', 'm4'] });
 	const rooms = new RoomRepository(db);
 	const room = rooms.ensureActive(T0);
 	// The phones that cheer: a cheer row names a participant.

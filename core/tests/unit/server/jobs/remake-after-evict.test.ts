@@ -2,7 +2,7 @@
 // the unmade song, so Sing refused to make it ('ready') though it was never `readyToSing`. Now it publishes nothing,
 // and the files it wrote are deleted.
 import { test, expect } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { WorkerHub } from '$lib/server/jobs/worker-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
@@ -54,7 +54,7 @@ function output(kind: 'stems-remake' | 'stems-upgrade' | 'align-remake', tag: st
 
 for (const kind of ['stems-remake', 'stems-upgrade', 'align-remake'] as const) {
 	test(`a ${kind} that completes after its song was evicted publishes nothing and its files go`, async () => {
-		const jobs = new JobRepository(migratedDb());
+		const jobs = new JobRepository(seedRows(migratedDb(), { media: ['m1'] }));
 		const mediaById = new Map([['m1', song()]]);
 		const sent: WorkerCommand[] = [];
 		const deleted: string[] = [];

@@ -122,6 +122,7 @@ function stageASong(): void {
 		instrumentalRef: 'derived/stems/m1-instrumental.flac',
 		songProfile: EMPTY_SONG_PROFILE
 	});
+	app.media.indexRow(deps.mediaById.get('m1')!);
 	deps.state.hydrate([{ id: 't1', mediaId: 'm1', singerId: ana, status: 'queued', rotationSeq: 0, addedAt: 1 }], null);
 	handlePlayerCommand({ cmd: 'play' }, deps);
 }

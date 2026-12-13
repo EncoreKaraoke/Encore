@@ -13,7 +13,7 @@ import { runMigrations } from '$lib/server/db/migrate';
 import { media } from '$lib/server/db/schema';
 import { MediaRepository } from '$lib/server/media/repository';
 import { setMediaGuideMix } from '$lib/server/jobs/process';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { leasedHub } from '../jobs/leased-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
@@ -113,7 +113,7 @@ describe('the worker wire field', () => {
 	// `artifacts.songProfile`, both mocks agreed with themselves, and every separated song stalled forever.
 	/** A real hub with m1 holding an old mix, its stems job running on w1. `discarded` records the file deletes. */
 	const hubWithRunningStems = () => {
-		const db = migratedDb();
+		const db = seedRows(migratedDb(), { media: ['m1'] });
 		const attempts = new AttemptLedger(db);
 		const jobs = new JobRepository(db, attempts);
 		const mediaById = new Map([['m1', ready({ guideMixRef: guideMixKey('m1') })]]);

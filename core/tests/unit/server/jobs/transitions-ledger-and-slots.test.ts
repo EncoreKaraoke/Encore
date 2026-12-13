@@ -18,13 +18,13 @@ import { test, expect } from 'bun:test';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
 import { attemptsExhausted, sweep } from '$lib/server/jobs/leases';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import type { Job } from '$lib/contract';
 
 const T0 = 1_700_000_000_000;
 
 function wired(): { jobs: JobRepository; ledger: AttemptLedger } {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['m1'] });
 	const ledger = new AttemptLedger(db);
 	return { jobs: new JobRepository(db, ledger), ledger };
 }

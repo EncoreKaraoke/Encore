@@ -4,7 +4,7 @@ import { test, expect } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { WorkerHub } from '$lib/server/jobs/worker-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
@@ -48,7 +48,7 @@ function harness(
 	current: { current: string | null } = { current: null },
 	db: ReturnType<typeof migratedDb> = migratedDb()
 ) {
-	const jobs = new JobRepository(db);
+	const jobs = new JobRepository(seedRows(db, { media: ['m1'] }));
 	const mediaById = new Map<string, Media>([['m1', ready()]]);
 	const sent: WorkerCommand[] = [];
 	const broadcasts: ServerEvent[] = [];

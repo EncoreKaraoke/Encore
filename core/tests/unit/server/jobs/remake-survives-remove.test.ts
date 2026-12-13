@@ -1,7 +1,7 @@
 // #4030: a host's Make it again (stems-remake / align-remake) is library work, not the turn's process. A guest
 // removing their turn for that song leaves it; deleting the song still stops it.
 import { test, expect } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { cancelJobsForMedia } from '$lib/server/jobs/cancel';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { requestRemake } from '$lib/server/jobs/process';
@@ -23,7 +23,7 @@ const readySong: Media = {
 };
 
 test('a queued sound remake survives a guest removing the turn it was waiting behind', () => {
-	const jobs = new JobRepository(migratedDb());
+	const jobs = new JobRepository(seedRows(migratedDb(), { media: ['m1'] }));
 	const mediaById = new Map([['m1', { ...readySong }]]);
 	const remake = requestRemake(mediaById.get('m1')!, { jobs, now: () => T0 }, 'stems-remake');
 	// It waits for the song's turn (proposal 33), so it is queued while the turn is in line.
@@ -37,7 +37,7 @@ test('a queued sound remake survives a guest removing the turn it was waiting be
 });
 
 test('a lyrics remake survives the same remove', () => {
-	const jobs = new JobRepository(migratedDb());
+	const jobs = new JobRepository(seedRows(migratedDb(), { media: ['m1'] }));
 	const mediaById = new Map([['m1', { ...readySong }]]);
 	const remake = requestRemake(mediaById.get('m1')!, { jobs, now: () => T0 }, 'align-remake');
 	cancelJobsForMedia('m1', { jobs, remainingEntries: [], now: () => T0 + 1, mediaById });
@@ -45,7 +45,7 @@ test('a lyrics remake survives the same remove', () => {
 });
 
 test('deleting the song still cancels both remakes', () => {
-	const jobs = new JobRepository(migratedDb());
+	const jobs = new JobRepository(seedRows(migratedDb(), { media: ['m1'] }));
 	const mediaById = new Map([['m1', { ...readySong }]]);
 	const sound = requestRemake(mediaById.get('m1')!, { jobs, now: () => T0 }, 'stems-remake');
 	const words = requestRemake(mediaById.get('m1')!, { jobs, now: () => T0 }, 'align-remake');

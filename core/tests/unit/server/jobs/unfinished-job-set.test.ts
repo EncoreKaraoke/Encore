@@ -1,7 +1,7 @@
 // `mediaWithUnfinishedJob` is the boot eviction pass's one select for "a remake still to run" (#5441). It must agree
 // with the per-song rule it replaced, `findLive` plus `!isTerminalJob`, for every status, and read only the types asked.
 import { expect, test } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { isTerminalJob, type JobStatus, type JobType } from '$lib/contract';
 import { ackDeadline, progressDeadline } from '$lib/server/jobs/leases';
@@ -26,14 +26,14 @@ function jobAt(jobs: JobRepository, mediaId: string, jobType: JobType, status: J
 
 for (const status of ['queued', 'assigned', 'running', 'ready', 'failed', 'canceled'] as JobStatus[])
 	test(`a ${status} stems-remake: the set agrees with findLive and isTerminalJob`, () => {
-		const jobs = new JobRepository(migratedDb());
+		const jobs = new JobRepository(seedRows(migratedDb(), { media: ['m1'] }));
 		jobAt(jobs, 'm1', 'stems-remake', status);
 		const one = jobs.findLive('m1', 'stems-remake');
 		expect(jobs.mediaWithUnfinishedJob(REMAKES).has('m1')).toBe(!!one && !isTerminalJob(one.status));
 	});
 
 test('reads only the types asked, across many songs', () => {
-	const jobs = new JobRepository(migratedDb());
+	const jobs = new JobRepository(seedRows(migratedDb(), { media: ['up', 'align', 'plain', 'done'] }));
 	jobAt(jobs, 'up', 'stems-upgrade', 'queued');
 	jobAt(jobs, 'align', 'align-remake', 'running');
 	jobAt(jobs, 'plain', 'stems', 'queued');

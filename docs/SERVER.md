@@ -2956,8 +2956,12 @@ a guest phone on the Wi-Fi must not be able to open one. There is always a token
   (`performances.partner_singer_id`, `nights.ended_by_singer_id`). No column holds "a participant or a person"
   any more: `performance_cheers`, `night_opt_outs` and `playlists` carry `singer_id` and `person_id`, each a
   foreign key (an opt-out or a playlist has exactly one, a CHECK says so; a cheer always names the participant and
-  the person when kept), and `room_check_state.*_by` is a participant, `SET NULL` on delete. The other tables gain
-  theirs slice by slice.
+  the person when kept), and `room_check_state.*_by` is a participant, `SET NULL` on delete. A song's rows point
+  at `media` with `ON DELETE CASCADE` (`media_tags`, `queue_entries`, `jobs`, `job_attempts`, `held_completions`,
+  `crate_items`, `plays`, `lyrics_reports`), so removing it leaves none behind. `performances.media_id` alone has
+  no foreign key: a turn keeps the id of a song that left, and the recap shows it as can't-play.
+  `host_invites.status` and `account_merges.status` have a CHECK on the values the code writes. The other tables
+  gain theirs slice by slice.
 - **`jobs` carries a PARTIAL unique index** on `(media_id, job_type)` excluding terminal statuses. That is
   the dedup guarantee, enforced by the DB even when a dispatch race slips past the application check, and
   excluding terminals is what lets a song be re-processed after a failure or a cancel.
@@ -3374,9 +3378,9 @@ is the history. The narrative is in `docs/ARCHITECTURE.md` §7; these are the in
 - **Sealed attempts are kept 180 days** (`ATTEMPT_RETENTION_MS`). The reaper's tick prunes older ones once a
   day and on the first tick after boot, so no new timer exists. An open attempt is never pruned. A song's
   log (A-24, `/admin/metrics/<mediaId>`) loses attempts past that age.
-- **Dead job rows go on the same pass** (`JobRepository.pruneDead`, #3981): every terminal job of a deleted song,
-  and failed or canceled jobs past the same 180 days. A live song's `ready` job stays, because it is the dedup slot
-  `enqueue` hands back, and so does any job with a held completion.
+- **Dead job rows go on the same pass** (`JobRepository.pruneDead`, #3981): failed or canceled jobs past the same
+  180 days. A deleted song's jobs already went with its row (the `media` foreign key cascades). A song's `ready` job
+  stays, because it is the dedup slot `enqueue` hands back, and so does any job with a held completion.
 
 ### Keys made ahead
 

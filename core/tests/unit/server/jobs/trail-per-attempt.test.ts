@@ -1,6 +1,6 @@
 // #3805: a job's streamed `job:state` trail belongs to one attempt, so closing the attempt clears it.
 import { test, expect } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { RETRY_BACKOFF_MS } from '$lib/server/jobs/worker-hub';
 import { leasedHub } from './leased-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
@@ -11,7 +11,7 @@ import type { Media } from '$lib/contract';
 const T0 = 1_700_000_000_000;
 
 function setup() {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['m1'] });
 	const attempts = new AttemptLedger(db);
 	const jobs = new JobRepository(db, attempts);
 	const m: Media = { id: 'm1', source: 'youtube', sourceRef: 'v', title: 'm1', durationSec: 200, stemStatus: 'none' };

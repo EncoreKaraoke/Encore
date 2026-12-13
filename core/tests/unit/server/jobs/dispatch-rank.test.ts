@@ -2,7 +2,7 @@
 // songs with no waiting turn, then background work (an upgrade, a host's lyrics remake) that no turn waits on. A
 // retryable failure waits RETRY_BACKOFF_MS per attempt spent before it is offered again.
 import { test, expect } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { WorkerHub, RETRY_BACKOFF_MS } from '$lib/server/jobs/worker-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
@@ -31,7 +31,7 @@ const entry = (id: string, mediaId: string, rotationSeq: number): QueueEntry => 
 });
 
 function rig(line: QueueEntry[], songs: Media[]) {
-	const jobs = new JobRepository(migratedDb());
+	const jobs = new JobRepository(seedRows(migratedDb(), { media: songs.map((m) => m.id) }));
 	const sent: WorkerCommand[] = [];
 	const clock = { now: T0 };
 	const hub = new WorkerHub({

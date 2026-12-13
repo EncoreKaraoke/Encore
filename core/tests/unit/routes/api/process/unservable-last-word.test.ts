@@ -9,7 +9,7 @@ import { test, expect, afterEach } from 'bun:test';
 import { POST } from '$routes/api/process/+server';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { JobRepository } from '$lib/server/jobs/repository';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { LocalMediaStore } from '$lib/server/media/store';
 import type { Media, ServerEvent } from '$lib/contract';
@@ -24,7 +24,7 @@ afterEach(() => {
 /** The real hub's unservable behaviour with no capable worker connected: one flagged frame per job, on FIRST sight
  * (`#unservableSince`), then silence, and `isUnservable` true from then on. */
 function installApp() {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['yt1'] });
 	const heard: ServerEvent[] = [];
 	const jobs = new JobRepository(db);
 	const seen = new Set<string>();

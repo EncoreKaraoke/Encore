@@ -3,7 +3,7 @@
 // items. Before, with a gone song ahead of it, a move landed one place off, or not at all.
 import { expect, test } from 'bun:test';
 import type { EncoreApp } from '$lib/server/app';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { Crates } from '$lib/server/crates/repository';
 import { applyItemsOp, crateOf } from '$lib/server/crates/service';
 import { createSigner } from '$lib/server/signed-token';
@@ -11,7 +11,7 @@ import { createSigner } from '$lib/server/signed-token';
 const T = Date.parse('2026-12-05T22:00:00Z');
 
 function setup() {
-	const crates = new Crates(migratedDb());
+	const crates = new Crates(seedRows(migratedDb(), { media: ['A', 'B', 'C', 'D'] }));
 	const media = (id: string) => ({
 		id,
 		title: id,

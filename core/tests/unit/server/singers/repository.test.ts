@@ -8,7 +8,8 @@ import { CheckState } from '$lib/server/checks/repository';
 
 // A singer is created IN a room, and the foreign keys hold: the rooms and people these tests name are rows.
 const ROOM = 'test-room';
-const migratedDb = () => seedRows(emptyDb(), { rooms: [ROOM, 'roomA', 'roomB'], people: ['person-1', 'p1'] });
+const migratedDb = () =>
+	seedRows(emptyDb(), { rooms: [ROOM, 'roomA', 'roomB'], people: ['person-1', 'p1'], media: ['m1'] });
 
 function repo() {
 	const db = migratedDb();

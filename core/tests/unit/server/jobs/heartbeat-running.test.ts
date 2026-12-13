@@ -2,7 +2,7 @@
 // names is one it let go of, so its lease ends at once and the reaper's next tick requeues it, rather than after the
 // whole progress lease. A completion core is still verifying is the worker's to drop, and stays as it is.
 import { expect, test } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { leasedHub } from './leased-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
@@ -21,7 +21,7 @@ const media = (id: string): Media => ({
 });
 
 function harness(verify?: Promise<'audible'>) {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['m1', 'm2'] });
 	const attempts = new AttemptLedger(db);
 	const jobs = new JobRepository(db, attempts);
 	const hub = leasedHub({

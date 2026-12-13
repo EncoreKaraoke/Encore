@@ -1,7 +1,7 @@
 // ENC-API-045 (03 D-09): crates belong to the box, per room. Discover lists only visible crates with 3+ ready songs;
 // every write is canRoom('crates'); delete has a 10 s Undo; items are added, moved and removed one at a time.
 import { test, expect, afterEach } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { PendingDeletes } from '$lib/server/media/library-manage';
@@ -39,7 +39,7 @@ const song = (id: string): Media => ({
 });
 
 function installApp() {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6'] });
 	const rooms = new RoomRepository(db);
 	const room = rooms.ensureActive(T0);
 	const notices: RoomNotice[] = [];

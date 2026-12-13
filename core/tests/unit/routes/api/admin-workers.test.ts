@@ -1,6 +1,6 @@
 // ENC-API-080 (D-15 B1, DL-OWN-09): saved workers through the real hub hello and the admin handlers.
 import { test, expect, afterEach, jest, spyOn } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
@@ -231,6 +231,7 @@ test('D-46 a worker’s jobs: newest first, every outcome, ?limit up to 50; 404 
 	const b = boot(db);
 	b.hub.handle(hello('w1'));
 	const job = (id: string, at: number, outcome: 'ready' | 'failed' | 'abandoned') => {
+		seedRows(db, { media: [`m-${id}`] });
 		b.app.attempts.open({ id, mediaId: `m-${id}`, processingId: `p-${id}`, jobType: 'stems:demucs' } as never, at);
 		b.app.attempts.assigned(id, 'w1', { device: 'cuda' }, at + 1);
 		b.app.attempts.closed(id, outcome, at + 2, outcome === 'failed' ? 'CUDA out of memory' : null);
@@ -260,6 +261,7 @@ test('#5035: a hidden song’s several attempts are left out before the limit, s
 	const b = boot(migratedDb());
 	b.hub.handle(hello('w1'));
 	const job = (id: string, mediaId: string, at: number) => {
+		seedRows(b.app.db, { media: [mediaId] });
 		b.app.attempts.open({ id, mediaId, processingId: `p-${id}`, jobType: 'stems:demucs' } as never, at);
 		b.app.attempts.assigned(id, 'w1', { device: 'cuda' }, at + 1);
 		b.app.attempts.closed(id, 'ready', at + 2, null);

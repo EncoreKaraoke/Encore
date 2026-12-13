@@ -6,6 +6,7 @@ import { handleQueueCommand, validateCommand, type HubDeps } from '$lib/server/r
 import { AuthoritativeState } from '$lib/server/state/store';
 import { openDb } from '$lib/server/db/index';
 import { runMigrations, hydrate } from '$lib/server/db/migrate';
+import { seedRows } from '$lib/server/db/test-db';
 import { sqlitePersistence } from '$lib/server/state/persistence';
 import { EMPTY_SONG_PROFILE, type ClientCommand, type Media, type QueueEntry, type QueueOp } from '$lib/contract';
 import { effectiveGuideLevel } from '$lib/contract/lyrics/guide-level';
@@ -178,6 +179,7 @@ test('re-sending the same add keeps a spent "Not yet" spent', () => {
 test('the preset and the spent deferral survive a reboot', () => {
 	const { db } = openDb(':memory:');
 	runMigrations(db);
+	seedRows(db, { media: ['m1'] });
 	const state = new AuthoritativeState(sqlitePersistence(db, 'room1'));
 	state.hydrate([entry('a', 'maya', { ...preset, deferred: true }), entry('b', 'theo')], null);
 	state.flushNow();

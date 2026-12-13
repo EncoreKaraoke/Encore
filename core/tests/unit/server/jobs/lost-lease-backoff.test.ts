@@ -2,7 +2,7 @@
 // attempts within seconds of reconnects; the wait is capped. #4785: a retried failure's reason is kept on the attempt
 // it ends. #4786: a job cancelled while queued leaves no hub tracking behind once the queue is empty.
 import { test, expect } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { RETRY_BACKOFF_MS, RETRY_BACKOFF_MAX_MS } from '$lib/server/jobs/worker-hub';
 import { leasedHub } from './leased-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
@@ -24,7 +24,7 @@ const media: Media = {
 };
 
 function rig() {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['m1'] });
 	const attempts = new AttemptLedger(db);
 	const jobs = new JobRepository(db, attempts);
 	const clock = { now: T0 };

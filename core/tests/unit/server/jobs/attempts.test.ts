@@ -8,12 +8,12 @@ import { AttemptLedger } from '$lib/server/jobs/attempts';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { inheritsProcess } from '$lib/server/jobs/dispatch';
 import type { DB } from '$lib/server/db/index';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 
 const T0 = 1_700_000_000_000;
 
 function freshDb(): DB {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['m1', 'm2'] });
 	return db;
 }
 

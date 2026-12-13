@@ -1,6 +1,6 @@
 // ENC-API-085 (D-15 B9): POST /api/admin/library/{mediaId}/remake { what, using } through the real hub and dispatch.
 import { test, expect, afterEach } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
@@ -45,7 +45,7 @@ const song = (over: Partial<Media> = {}): Media => ({
 });
 
 function boot() {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['m1'] });
 	const workers = new WorkerRegistry();
 	const savedWorkers = new SavedWorkers(db);
 	const attempts = new AttemptLedger(db);

@@ -6,7 +6,7 @@ import { nights } from '$lib/server/db/schema';
 import { readFileSync } from 'node:fs';
 import { join as joinPath } from 'node:path';
 import { at, joinBody } from '$test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { PeopleRepository } from '$lib/server/people/repository';
 import { PresenceTracker } from '$lib/server/realtime/presence';
@@ -61,6 +61,7 @@ const media = (id: string, durationSec: number): Media => ({
 });
 
 function installApp(db = migratedDb()) {
+	seedRows(db, { media: ['m1', 'm2'] });
 	const rooms = new RoomRepository(db);
 	const room = rooms.ensureActive(T0);
 	// The party has started (H-03): the hold before Start is always on (CLN-001), and these tests are past it.
@@ -401,6 +402,7 @@ test('#4892 the close features warm-up’s linked crate, replacing the one the l
 	const workerHub = { canMake: () => true, canFetch: () => true };
 	Object.assign(app, { phases, crates, workerHub, pendingDeletes: new Set<string>() });
 	app.mediaById.set('m3', media('m3', 200));
+	seedRows(app.db, { media: ['m3'] });
 	const doors = crates.create(room, 'Doors', 'warmup', 'h', T0);
 	const closers = crates.create(room, 'Closers', 'late', 'h', T0);
 	for (const c of [doors, closers]) for (const m of ['m1', 'm2', 'm3']) crates.addItem(c.id, m, T0);

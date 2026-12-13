@@ -19,7 +19,7 @@ import { jobs } from '$lib/server/db/schema';
 import { eq } from 'drizzle-orm';
 import { ADMIN_WINDOW_MS, adminDeltas, createAdminChannel, seenOf } from '$lib/server/ws/admin';
 import { cookieOf } from '$lib/server/admin/session';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { LyricsReports } from '$lib/server/songs/lyrics-reports';
 import type { Ws } from '$lib/server/ws/socket-data';
 
@@ -438,7 +438,7 @@ test('the deltas name only what moved: a worker added or gone, the queue, and th
 test('#3325: Failed today counts the attempts that failed in the last 12 h, from the attempt ledger', () => {
 	const H = 3_600_000;
 	const now = T0 + 24 * H;
-	const ledger = new AttemptLedger(migratedDb());
+	const ledger = new AttemptLedger(seedRows(migratedDb(), { media: ['m-a', 'm-b', 'm-c', 'm-d'] }));
 	const end = (id: string, outcome: 'failed' | 'ready' | null, at: number) => {
 		ledger.open({ id, mediaId: `m-${id}`, processingId: `p-${id}`, jobType: 'stems' }, at - 60_000);
 		if (outcome) ledger.closed(id, outcome, at, outcome === 'failed' ? 'boom' : null);
@@ -455,7 +455,7 @@ test('#3325: Failed today counts the attempts that failed in the last 12 h, from
 test('#3325: the window queries read only the last 12 h of failures, never the older ones', () => {
 	const H = 3_600_000;
 	const now = T0 + 24 * H;
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['tonight', 'last-week', 'yesterday', 'upgrade', 'm'] });
 	const repo = new JobRepository(db);
 	const failedAt = (mediaId: string, jobType: JobType, at: number) => {
 		const j = repo.enqueue(mediaId, jobType, 0, at);
