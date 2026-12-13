@@ -100,16 +100,16 @@ test('§5, §12: the live line by headcount, the duet first and the line', () =>
 test('#5006: a name not in `people` drops its clause; each name can be marked for its <bdi>', () => {
 	const theo = tvAt('theo');
 	const n = theo.here.count;
-	// The singer missing: the pick line, never "8 here -  is singing".
+	// The singer missing: the pick line, never "8 here -  sings first".
 	expect(liveLine({ ...theo, people: {} })).toBe(`${n} here - pick a song on your phone`);
 	// The partner missing: the solo line.
-	expect(liveLine({ ...theo, now: { ...theo.now!, partner: { singerId: 'gone' } } })).toBe(
-		`${n} here - Theo is singing`
-	);
+	const [first, ...rest] = theo.line.turns;
+	const gone = { ...theo, line: { ...theo.line, turns: [{ ...first!, partner: { singerId: 'gone' } }, ...rest] } };
+	expect(liveLine(gone)).toBe(`${n} here - Jo sings first`);
 	const doors = tvAt('doors');
 	expect(liveLine({ ...doors, people: {} })).toBe('1 here - pick a song on your phone');
 	// Marked, each name splits back out as a part of its own.
-	expect(nameParts(liveLine(theo, markName))).toEqual([`${n} here - `, 'Theo', ' is singing']);
+	expect(nameParts(liveLine(theo, markName))).toEqual([`${n} here - `, 'Jo', ' sings first']);
 });
 
 test('the joined state names the newest arrival, the host chip names the host', () => {
