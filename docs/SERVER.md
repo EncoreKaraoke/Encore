@@ -1239,6 +1239,28 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
   aggregate-only by construction rather than by a filter, so no per-singer figure can be served from them
   even by mistake.
 
+### Shared reads
+
+#5577. A read that both an API handler and a page load show is one function, so a load calls the service
+instead of fetching the app's own `/api`. Each domain keeps its reads in its own `reads.ts` (`crates/`,
+`playlists/`, `shelves/`, `singers/`, `songs/`); the shared pieces are in `lib/server/reads/`.
+
+- **A read answers a `Read<T>`** (`reads/result.ts`): `{ ok: true, data }`, or `{ ok: false, status, code }`
+  with `retryable` and `retryAfter` when they apply. It takes the request (`ReadEvent`: the caller from
+  `locals.caller`, and the client address) and does its own checks, such as `401 not_joined`, so the handler
+  and the load refuse alike.
+- **The API handler** sends it with `readResponse`, on the 03 §1.3 envelope.
+- **A page load** takes `readData` (the data, or null for a refusal, which the page shows as its error line).
+  A load runs its read through `tryRead` or `readOrNull`, so a read that throws is reported by `loadFault`
+  (S-02's one line under a request id, as `[core] load:`) and the page gets null, not a 500. The TV's first
+  snapshot (`routes/tv/+page.server.ts`) reports a throw the same way, and the socket's snapshot paints the
+  screen instead.
+- **Fixture first.** `fixtureFirst(event, key, real)` (`reads/fixture-first.ts`) answers from the served
+  fixture room (D-32, `dev/fixture-route.ts`'s `fixtureRead`) when it has an answer for `key` (a `ReadKey`),
+  else runs `real()`. Only a build with `ENCORE_FIXTURES=1` imports the fixture door; elsewhere, unit tests
+  included, `fixtureFirst` is just `real()`. It is a module of its own because the fixture door imports
+  `result.ts`, and can't import the module that awaits it.
+
 ### The TV seat
 
 One `/tv` per room is THE TV: only its socket's `tv:telemetry` can end the song or move the playhead. Any
