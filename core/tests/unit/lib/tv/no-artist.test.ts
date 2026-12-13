@@ -65,11 +65,11 @@ test('T-03: the song line is the title alone', () => {
 	expect(dangles(body)).toBe(false);
 });
 
-test("T-02: up next's song is the title alone", () => {
+test("T-02: up next's song is the title alone, artist or not (DL-BLD-175)", () => {
 	const tv = tvOf('crowd3');
 	const { body } = render(T02Lobby, { props: { tv } });
 	expect(body).toContain('data-song-line');
-	expect(body).toContain('data-artist=""');
+	expect(body).not.toContain('data-artist');
 	expect(dangles(body)).toBe(false);
 });
 

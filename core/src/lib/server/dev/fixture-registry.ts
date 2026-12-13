@@ -42,6 +42,9 @@ export const OVERRIDES = {
 	/** D-44 `tvBehind` for this fixture room (a fixture room keeps its own settings, so a phone's save never reaches it):
 	 *  `viz` is T-04's visualizer band, live with `extras=beat-visualizer` (ENC-TVX-101). */
 	behind: ['beat', 'one', 'viz'],
+	/** D-44 `tvOnScreen.next` for this fixture room: `always` shows T-04's Up next all song, as a room can choose. The
+	 *  states keep the default, near the end (DL-BLD-176). */
+	next: ['always'],
 	/** The room's Romanization (proposal 46, on by default) and Translation (proposal 49) switches, for T-04. */
 	reading: ['off'],
 	english: ['on']

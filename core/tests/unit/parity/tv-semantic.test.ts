@@ -46,6 +46,16 @@ describe('at960', () => {
 		expect(a2).not.toEqual(p2);
 	});
 
+	test('DL-BLD-175: a names-only app row reads the prototype row to its names; the names still must match', () => {
+		const [p, a] = at960(snap(), snap({ line: ['Priya & Mina: ', 'Sam: '], lineTotal: 3 }));
+		expect(a).toEqual(p);
+		const [p2, a2] = at960(snap(), snap({ line: ['Priya & Mina: ', 'Kai: '], lineTotal: 3 }));
+		expect(a2).not.toEqual(p2);
+		// A titled app row is compared whole.
+		const [p3, a3] = at960(snap(), snap({ line: ['Priya & Mina: ', 'Sam: Jolene'], lineTotal: 3 }));
+		expect(a3).not.toEqual(p3);
+	});
+
 	test('the app may drop "Nice one" to fit; any other lead must match', () => {
 		const [p, a] = at960(snap(), snap({ lead: null }));
 		expect(a).toEqual(p);

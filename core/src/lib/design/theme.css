@@ -37,6 +37,8 @@
   --color-text-primary: var(--enc-color-text-primary);
   --color-text-secondary: var(--enc-color-text-secondary);
   --color-text-dim: var(--enc-color-text-dim);
+  --color-text-sung: var(--enc-color-text-sung);
+  --color-text-sung-7: var(--enc-color-text-sung-7);
   --color-text-on-neon: var(--enc-color-text-on-neon);
   --color-text-on-paper: var(--enc-color-text-on-paper);
   --color-text-error: var(--enc-color-text-error);

@@ -296,7 +296,7 @@ for (const scale of TV_SCALES)
 	});
 
 for (const scale of TV_SCALES)
-	test(`T-02-AT-16 held hero (DL-BLD-173) x${scale}: On hold after the artist, whole, on the last line`, async ({
+	test(`T-02-AT-16 held hero (DL-BLD-173) x${scale}: On hold after the title, whole, on the last line`, async ({
 		world,
 		browser
 	}) => {
@@ -312,16 +312,16 @@ for (const scale of TV_SCALES)
 				return [cs.color, cs.backgroundColor, el.querySelector('svg')?.innerHTML ?? ''];
 			};
 			expect(await hero.evaluate(look)).toEqual(await row.evaluate(look));
-			// A title and artist that wrap: the tag sits on the clamp's last line, whole, and the "…" is the text's.
-			const long = 'Bohemian Rhapsody (Remastered 2011) and a Much Longer Title Still';
+			// A title that wraps (the line has no artist, DL-BLD-175): the tag sits on the clamp's last line, whole, and
+			// the "…" is the title's.
+			const long =
+				'Bohemian Rhapsody (Remastered 2011) and a Much Longer Title Still, by the Very Long Orchestra of Somewhere';
 			const fit = await page.locator('[data-song-line]').evaluate((p, title) => {
 				const clamp = p.querySelector<HTMLElement>('.clamp')!;
 				// One line's height, from a one-letter text (the line height is `normal`).
-				clamp.dataset.artist = '';
 				clamp.textContent = 'A';
 				const lh = clamp.getBoundingClientRect().height;
 				clamp.textContent = title;
-				clamp.dataset.artist = ' - Queen and the Very Long Orchestra of Somewhere';
 				const tag = p.querySelector<HTMLElement>('[data-held]')!;
 				const c = clamp.getBoundingClientRect();
 				const g = tag.getBoundingClientRect();

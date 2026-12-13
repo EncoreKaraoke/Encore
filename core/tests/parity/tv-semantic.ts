@@ -42,7 +42,8 @@ export interface TvSelectors {
 	hereCount: string;
 	hereChip: string;
 	chipName: string;
-	/** DL-OWN-24 (intended diff): T-04 shows the song alone, so the prototype's "Title - Artist" is read to its title. */
+	/** The app shows the song alone (T-04, DL-OWN-24; T-02, DL-BLD-175), so the prototype's "Title - Artist" is read
+	 *  to its title. */
 	songTitleOnly?: boolean;
 }
 
@@ -59,7 +60,9 @@ export const PROTO_TV: TvSelectors = {
 	lineMore: '[data-linemore]',
 	hereCount: '.here [data-here], .here .howmany',
 	hereChip: '.here .chips-row .chip',
-	chipName: '.nm'
+	chipName: '.nm',
+	// DL-BLD-175 (intended diff): T-02's song line is the title alone, so the prototype's "Title - Artist" is read to it.
+	songTitleOnly: true
 };
 
 /** The app's TV at 960 (T02Lobby, LineCard, WhosHere). */
@@ -186,12 +189,15 @@ export function readTv(page: Page, sel: TvSelectors): Promise<TvSemantic> {
  *  - DL-OWN-23 (intended diff): Who's here is bubbles at every headcount, so a prototype crowd with no chips compares
  *    none;
  *  - DL-BLD-168 (intended diff): T-02's line card starts after the hero ("Then"), so the prototype's first row, the
- *    hero's own, is left out of its rows and its total. */
+ *    hero's own, is left out of its rows and its total;
+ *  - DL-BLD-175 (intended diff): T-02's "Then" rows are names only, so where the app's row has no title the
+ *    prototype's is read to its names (a picking row still says "Picking another song" on both). */
 export function at960(proto: TvSemantic, app: TvSemantic): [TvSemantic, TvSemantic] {
 	const both = (p: readonly string[], a: readonly string[]) => Math.max(1, Math.min(p.length, a.length));
 	const heroRow = (row: string | undefined) => !!proto.hero && !!row?.startsWith(`${proto.hero}: `);
 	const then = heroRow(proto.line[0]) && !heroRow(app.line[0]);
-	const rows = then ? proto.line.slice(1) : proto.line;
+	const names = (row: string) => row.slice(0, row.indexOf(': ') + 2);
+	const rows = (then ? proto.line.slice(1) : proto.line).map((r, i) => (app.line[i]?.endsWith(': ') ? names(r) : r));
 	const nLine = both(rows, app.line);
 	// DL-OWN-23 (intended diff): the app's bubbles name everyone they show, the prototype's crowd bubbles no one.
 	const nChips = proto.hereChips.length ? both(proto.hereChips, app.hereChips) : 0;
