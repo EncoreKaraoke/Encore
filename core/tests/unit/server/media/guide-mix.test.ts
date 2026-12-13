@@ -14,7 +14,7 @@ import { media } from '$lib/server/db/schema';
 import { MediaRepository } from '$lib/server/media/repository';
 import { setMediaGuideMix } from '$lib/server/jobs/process';
 import { migratedDb } from '$lib/server/db/test-db';
-import { WorkerHub } from '$lib/server/jobs/worker-hub';
+import { leasedHub } from '../jobs/leased-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
@@ -118,7 +118,7 @@ describe('the worker wire field', () => {
 		const jobs = new JobRepository(db, attempts);
 		const mediaById = new Map([['m1', ready({ guideMixRef: guideMixKey('m1') })]]);
 		const discarded: string[] = [];
-		const hub = new WorkerHub({
+		const hub = leasedHub({
 			jobs,
 			attempts,
 			registry: new WorkerRegistry(),

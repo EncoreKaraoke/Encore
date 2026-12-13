@@ -8,7 +8,7 @@ import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { requiredCapability } from '$lib/server/jobs/dispatch';
 import { NO_QUEUE_PRIORITY } from '$lib/server/jobs/process';
-import type { Media, QueueEntry, WorkerCommand } from '$lib/contract';
+import { PROTOCOL, type Media, type QueueEntry, type WorkerCommand } from '$lib/contract';
 
 const T0 = 1_700_000_000_000;
 const CAPS = [requiredCapability('stems'), requiredCapability('stems-upgrade'), requiredCapability('align')];
@@ -44,7 +44,14 @@ function rig(line: QueueEntry[], songs: Media[]) {
 		queueEntries: () => line
 	});
 	const join = () =>
-		hub.handle({ type: 'worker:hello', workerId: 'w1', capabilities: CAPS, concurrency: 1, version: '1' });
+		hub.handle({
+			type: 'worker:hello',
+			workerId: 'w1',
+			capabilities: CAPS,
+			concurrency: 1,
+			version: '1',
+			protocol: PROTOCOL
+		});
 	const assigned = () =>
 		sent
 			.filter((c) => c.type === 'job:assign')

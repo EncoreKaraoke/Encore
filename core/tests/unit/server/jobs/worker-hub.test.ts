@@ -10,6 +10,7 @@ import {
 	positiveMs,
 	RETRY_BACKOFF_MS
 } from '$lib/server/jobs/worker-hub';
+import { leasedHub } from './leased-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
@@ -63,7 +64,7 @@ function harness() {
 	let clock = T0;
 	const readied: string[] = [];
 	const queue: { status: string; mediaId: string }[] = [];
-	const hub = new WorkerHub({
+	const hub = leasedHub({
 		jobs,
 		attempts,
 		registry,
@@ -222,7 +223,7 @@ test('welcome carries the object-store config so a remote worker pulls/pushes vi
 	const db = migratedDb();
 	const jobs = new JobRepository(db);
 	const sent: { workerId: string; cmd: WorkerCommand }[] = [];
-	const hub = new WorkerHub({
+	const hub = leasedHub({
 		queueEntries: () => [],
 		jobs,
 		registry: new WorkerRegistry(),
@@ -623,7 +624,7 @@ test('a job whose kind is switched off on every capable worker is failed as unse
 	const db = migratedDb();
 	const jobs = new JobRepository(db);
 	let clock = T0;
-	const hub = new WorkerHub({
+	const hub = leasedHub({
 		queueEntries: () => [],
 		jobs,
 		registry: new WorkerRegistry(),
@@ -699,7 +700,7 @@ test('a maker that leaves and rejoins re-tells it on every rejoin', () => {
 test('after a core restart, the first capable join re-tells it', () => {
 	const { jobs, registry, mediaById, broadcasts, queue } = ttlKilledStems();
 	for (const w of registry.list()) registry.remove(w.workerId);
-	const restarted = new WorkerHub({
+	const restarted = leasedHub({
 		jobs,
 		registry,
 		mediaById,
@@ -776,7 +777,7 @@ test("the verdict reads the room's model: a plain stems worker cannot make a rof
 	const db = migratedDb();
 	const jobs = new JobRepository(db);
 	const registry = new WorkerRegistry();
-	const hub = new WorkerHub({
+	const hub = leasedHub({
 		jobs,
 		registry,
 		mediaById: new Map([['m1', media('m1')]]),
@@ -799,7 +800,7 @@ test('a catalogue that SWAPS one capability for another is a change of the fleet
 	const effective = withStems(ROFORMER);
 	const jobs = new JobRepository(migratedDb());
 	const broadcasts: ServerEvent[] = [];
-	const hub = new WorkerHub({
+	const hub = leasedHub({
 		jobs,
 		registry: new WorkerRegistry(),
 		mediaById: new Map([['m1', media('m1')]]),
@@ -1083,7 +1084,7 @@ function hubWithSettings(getSettings: () => EffectiveSettings) {
 	const registry = new WorkerRegistry();
 	const mediaById = new Map<string, Media>([['m1', media('m1')]]);
 	const sent: { workerId: string; cmd: WorkerCommand }[] = [];
-	const hub = new WorkerHub({
+	const hub = leasedHub({
 		queueEntries: () => [],
 		jobs,
 		registry,
@@ -1501,7 +1502,7 @@ test("the make time reads the room's separator now, not a minute-old one", () =>
 	let effective = withStems({ engine: 'demucs', model: 'htdemucs' });
 	const db = migratedDb();
 	const attempts = new AttemptLedger(db);
-	const hub = new WorkerHub({
+	const hub = leasedHub({
 		queueEntries: () => [],
 		jobs: new JobRepository(db, attempts),
 		attempts,

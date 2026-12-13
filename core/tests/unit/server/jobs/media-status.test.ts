@@ -20,6 +20,7 @@ import {
 	pendingGates,
 	GATES,
 	MEDIA_STAGES,
+	PROTOCOL,
 	type Job,
 	type Media,
 	type ServerEvent
@@ -95,7 +96,8 @@ test('THE INVARIANT: a process never reports a stage it has already passed', () 
 		workerId: 'w1',
 		capabilities: ['fetch:ytdlp', 'stems', 'stems:demucs', 'align'],
 		concurrency: 1,
-		version: '1'
+		version: '1',
+		protocol: PROTOCOL
 	});
 
 	// The worker's REAL stage plans (worker/encore_worker/protocol/vocabulary.py): stems and align both open with
@@ -221,7 +223,8 @@ test('the hub suppresses an upgrade broadcast end to end', () => {
 		workerId: 'w1',
 		capabilities: ['stems', 'stems:demucs'],
 		concurrency: 1,
-		version: '1'
+		version: '1',
+		protocol: PROTOCOL
 	});
 	h.hub.handle({ type: 'job:accept', workerId: 'w1', jobId: j.id });
 	h.hub.handle({ type: 'job:progress', workerId: 'w1', jobId: j.id, stage: 'separating', pct: 40 });

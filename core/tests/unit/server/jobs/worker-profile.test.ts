@@ -3,7 +3,8 @@
 // `job_attempts.backend` and `device` were empty on every row.
 import { test, expect } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
-import { WorkerHub, workerProfile, resolvedFacts } from '$lib/server/jobs/worker-hub';
+import { workerProfile, resolvedFacts } from '$lib/server/jobs/worker-hub';
+import { leasedHub } from './leased-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
@@ -21,7 +22,7 @@ function harness(sent: unknown[] = []) {
 	const mediaById = new Map<string, Media>([
 		['m1', { id: 'm1', source: 'youtube', sourceRef: 'vid-m1', title: 'm1', durationSec: 200, stemStatus: 'none' }]
 	]);
-	const hub = new WorkerHub({
+	const hub = leasedHub({
 		jobs,
 		attempts,
 		registry,

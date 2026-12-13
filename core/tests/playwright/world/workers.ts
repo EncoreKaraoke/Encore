@@ -34,6 +34,7 @@ import type {
 	WorkerCommand,
 	WorkerMessage
 } from '$lib/contract';
+import { PROTOCOL } from '../../../src/lib/contract/core/events';
 
 /** Only the parts of the world a worker needs; `core` names core's own output in a failure, and its token. */
 export type WorkerWorld = Pick<World, 'baseURL' | 'mediaDir'> & { core: Pick<Core, 'log' | 'workerToken'> };
@@ -242,6 +243,8 @@ export async function startFakeWorker(world: WorkerWorld, options: FakeWorkerOpt
 		catalogue: held
 	} = options;
 
+	/** Each assigned job's lease, from its latest `job:assign`. */
+	const leaseOf = new Map<string, string>();
 	let output = '';
 	const log = (...parts: unknown[]) => {
 		output += `[${workerId}] ${parts.map((p) => (typeof p === 'string' ? p : JSON.stringify(p))).join(' ')}\n`;
@@ -291,8 +294,11 @@ export async function startFakeWorker(world: WorkerWorld, options: FakeWorkerOpt
 
 	/** A spec stops a worker MID-JOB on purpose (that is the dead-worker case), so a send racing the close
 	 *  must be dropped rather than rejected into the test. */
-	const send = (msg: WorkerMessage): void => {
+	const send = (frame: WorkerMessage): void => {
 		if (stopped || ws.readyState !== WebSocket.OPEN) return;
+		// Each job frame carries its assign's lease, as the real worker stamps it: core refuses one without (#3986).
+		const lease = 'jobId' in frame && frame.type.startsWith('job:') ? leaseOf.get(frame.jobId) : undefined;
+		const msg = lease === undefined ? frame : ({ ...frame, lease } as WorkerMessage);
 		if (msg.type === 'job:complete') {
 			const job = assigns.find((a) => a.jobId === msg.jobId && a.completedAt === undefined);
 			if (job) job.completedAt = Date.now();
@@ -569,6 +575,7 @@ export async function startFakeWorker(world: WorkerWorld, options: FakeWorkerOpt
 			capabilities,
 			concurrency,
 			version: 'pw-fake',
+			protocol: PROTOCOL, // core offers jobs only to a worker that leases (#3986)
 			host: { accelerator: 'cpu', cpuCount: 2, contained: false },
 			warnings,
 			...(lanes ? { lanes } : {}),
@@ -618,6 +625,8 @@ export async function startFakeWorker(world: WorkerWorld, options: FakeWorkerOpt
 			return send({ type: 'worker:config-ack', workerId, configId: msg.configId, ok: true });
 		if (msg.type !== 'job:assign') return;
 		const { jobId, processingId, mediaId, jobType, sourceUri, params } = msg;
+		if (msg.lease === undefined) leaseOf.delete(jobId);
+		else leaseOf.set(jobId, msg.lease);
 		// Deliberately not awaited: the handler sleeps between progress frames, and awaiting it here would
 		// serialise the socket behind one job even for a worker with concurrency > 1.
 		void onAssign({ jobId, processingId, mediaId, jobType, sourceUri, params });

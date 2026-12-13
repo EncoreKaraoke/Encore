@@ -299,7 +299,7 @@ export type WorkerMessage =
 			/** The voice detection's threads now, measured at boot after hello (#5208). UNTRUSTED, held to hello's bounds. */
 			vadThreads?: unknown;
 	  }
-	/** `lease` on every job frame echoes the `job:assign` it answers (#3807); absent from an older worker. */
+	/** `lease` on every job frame echoes the `job:assign` it answers (#3807); core refuses a frame without it (#3986). */
 	| { type: 'job:accept'; workerId: string; jobId: string; lease?: string }
 	| { type: 'job:reject'; workerId: string; jobId: string; reason: string; lease?: string }
 	| {

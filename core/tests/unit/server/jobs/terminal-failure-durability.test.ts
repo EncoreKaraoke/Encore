@@ -13,7 +13,7 @@
 import { test, expect } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
 import { JobReaper } from '$lib/server/jobs/reaper';
-import { WorkerHub } from '$lib/server/jobs/worker-hub';
+import { leasedHub } from './leased-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
@@ -40,7 +40,7 @@ function harness() {
 	const broadcasts: ServerEvent[] = [];
 	const persisted: string[] = [];
 	let clock = T0;
-	const hub = new WorkerHub({
+	const hub = leasedHub({
 		queueEntries: () => [],
 		jobs,
 		attempts,

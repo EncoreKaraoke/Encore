@@ -7,7 +7,7 @@ import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { requiredCapability } from '$lib/server/jobs/dispatch';
 import { queueSidecarTask } from '$lib/server/media/sidecar';
-import type { Media, WorkerCommand } from '$lib/contract';
+import { PROTOCOL, type Media, type WorkerCommand } from '$lib/contract';
 
 const T0 = 1_700_000_000_000;
 const song = (): Media => ({
@@ -41,7 +41,14 @@ for (const verdict of ['audible', 'silent', 'missing'] as const) {
 		});
 		const job = jobs.enqueue('m1', 'stems-upgrade', Number.MAX_SAFE_INTEGER, T0);
 		const capabilities = [requiredCapability('stems-upgrade')];
-		hub.handle({ type: 'worker:hello', workerId: 'w1', capabilities, concurrency: 1, version: '1' });
+		hub.handle({
+			type: 'worker:hello',
+			workerId: 'w1',
+			capabilities,
+			concurrency: 1,
+			version: '1',
+			protocol: PROTOCOL
+		});
 		const assign = sent.find((c) => c.type === 'job:assign') as Extract<WorkerCommand, { type: 'job:assign' }>;
 		expect(assign.jobId).toBe(job.id);
 		hub.handle({ type: 'job:accept', workerId: 'w1', jobId: job.id });

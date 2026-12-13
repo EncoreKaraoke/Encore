@@ -2,7 +2,7 @@
 // leaves the job reads unservable and ends saying what to do, instead of sitting queued forever.
 import { test, expect } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
-import { WorkerHub } from '$lib/server/jobs/worker-hub';
+import { leasedHub } from './leased-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
@@ -17,7 +17,7 @@ function setup() {
 	const registry = new WorkerRegistry();
 	const m: Media = { id: 'm1', source: 'youtube', sourceRef: 'v', title: 'm1', durationSec: 200, stemStatus: 'none' };
 	const t = { now: T0 };
-	const hub = new WorkerHub({
+	const hub = leasedHub({
 		jobs,
 		attempts,
 		registry,

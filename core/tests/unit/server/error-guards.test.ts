@@ -10,7 +10,7 @@ import { AttemptLedger } from '$lib/server/jobs/attempts';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { SavedWorkers } from '$lib/server/jobs/saved-workers';
-import { WorkerHub } from '$lib/server/jobs/worker-hub';
+import { leasedHub } from './jobs/leased-hub';
 import { createWorkerChannel } from '$lib/server/ws/worker';
 import type { Media } from '$lib/contract';
 
@@ -103,7 +103,7 @@ test('a completion that throws after its instrumental is measured is logged, not
 		const db = migratedDb();
 		const attempts = new AttemptLedger(db);
 		const jobs = new JobRepository(db, attempts);
-		const hub = new WorkerHub({
+		const hub = leasedHub({
 			queueEntries: () => [],
 			jobs,
 			attempts,

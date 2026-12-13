@@ -71,6 +71,16 @@ export function isOlder(w: Pick<WorkerSession, 'protocol'>): boolean {
 	return (w.protocol ?? PROTOCOL) < PROTOCOL;
 }
 
+/** The first wire revision whose worker echoes the attempt lease on its job frames (#3986). Core refuses a frame
+ *  without it, so a worker below this is never dispatched to and its job waits with the update-the-worker message.
+ *  Pinned, not `PROTOCOL`: a later bump must not shut out workers that already lease. */
+export const LEASE_PROTOCOL = 1;
+
+/** Whether it echoes the lease, so core may dispatch to it (#3986). */
+export function leases(w: Pick<WorkerSession, 'protocol'>): boolean {
+	return (w.protocol ?? PROTOCOL) >= LEASE_PROTOCOL;
+}
+
 /** Free slots for a `lane` job: the lane's own count on a laned worker, the single count otherwise. */
 export function freeFor(w: Pick<WorkerSession, 'slotsFree' | 'lanesFree'>, lane: Lane): number {
 	return w.lanesFree ? w.lanesFree[lane] : w.slotsFree;

@@ -16,7 +16,7 @@ import { LocalMediaStore } from '$lib/server/media/store';
 
 const local = new LocalMediaStore();
 import { queueSidecarTask } from '$lib/server/media/sidecar';
-import { readyToSing, type Media, type ServerEvent, type WorkerCommand } from '$lib/contract';
+import { PROTOCOL, readyToSing, type Media, type ServerEvent, type WorkerCommand } from '$lib/contract';
 
 const T0 = 1_700_000_000_000;
 const OLD = {
@@ -86,7 +86,8 @@ function harness(
 			// for an auto-upgrade.
 			capabilities: ['stems', 'stems:roformer'],
 			concurrency: 1,
-			version: '1'
+			version: '1',
+			protocol: PROTOCOL
 		});
 	return { hub, jobs, registry, mediaById, sent, broadcasts, deleted, persisted, order, hello };
 }
@@ -560,7 +561,14 @@ test('a lyrics remake searches again under its own names, with no pin, routed to
 	const params = assignParams('align-remake', h.mediaById.get('m1'), undefined, job.id);
 	expect(params.outputTag).toBe(stemOutputTag(job.id));
 	expect(params.pinnedRef).toBeUndefined();
-	h.hub.handle({ type: 'worker:hello', workerId: 'w1', capabilities: ['align'], concurrency: 1, version: '1' });
+	h.hub.handle({
+		type: 'worker:hello',
+		workerId: 'w1',
+		capabilities: ['align'],
+		concurrency: 1,
+		version: '1',
+		protocol: PROTOCOL
+	});
 	expect(assigns(h.sent).map((a) => a.jobType)).toEqual(['align-remake']);
 });
 
@@ -568,7 +576,14 @@ test('a lyrics remake replaces the automatic set in one write and deletes the ol
 	const h = harness();
 	h.mediaById.set('m1', ready(OLD_LYRICS));
 	const job = requestRemake(h.mediaById.get('m1')!, { jobs: h.jobs, now: () => T0 }, 'align-remake');
-	h.hub.handle({ type: 'worker:hello', workerId: 'w1', capabilities: ['align'], concurrency: 1, version: '1' });
+	h.hub.handle({
+		type: 'worker:hello',
+		workerId: 'w1',
+		capabilities: ['align'],
+		concurrency: 1,
+		version: '1',
+		protocol: PROTOCOL
+	});
 	const tag = assigns(h.sent)[0]!.params.outputTag!;
 	const fresh = `derived/lyrics/m1-${tag}-lrclib-word.json`;
 	completeAlign(h, job.id, [fresh]);
@@ -604,7 +619,14 @@ test('a lyrics remake keeps the host’s fix showing, and its document', async (
 		})
 	);
 	const job = requestRemake(h.mediaById.get('m1')!, { jobs: h.jobs, now: () => T0 }, 'align-remake');
-	h.hub.handle({ type: 'worker:hello', workerId: 'w1', capabilities: ['align'], concurrency: 1, version: '1' });
+	h.hub.handle({
+		type: 'worker:hello',
+		workerId: 'w1',
+		capabilities: ['align'],
+		concurrency: 1,
+		version: '1',
+		protocol: PROTOCOL
+	});
 	const fresh = `derived/lyrics/m1-${assigns(h.sent)[0]!.params.outputTag}-lrclib-word.json`;
 	completeAlign(h, job.id, [fresh]);
 	const m = h.mediaById.get('m1')!;
@@ -619,7 +641,14 @@ test('a lyrics remake deletes no document a worker names but its own and the one
 	const h = harness();
 	h.mediaById.set('m1', ready(OLD_LYRICS));
 	const job = requestRemake(h.mediaById.get('m1')!, { jobs: h.jobs, now: () => T0 }, 'align-remake');
-	h.hub.handle({ type: 'worker:hello', workerId: 'w1', capabilities: ['align'], concurrency: 1, version: '1' });
+	h.hub.handle({
+		type: 'worker:hello',
+		workerId: 'w1',
+		capabilities: ['align'],
+		concurrency: 1,
+		version: '1',
+		protocol: PROTOCOL
+	});
 	// Nothing showable (a manual text alone), so the remake's own reported refs are what would go: these are not its own.
 	h.hub.handle({ type: 'job:accept', workerId: 'w1', jobId: job.id });
 	h.hub.handle({
@@ -652,7 +681,14 @@ test('a lyrics remake that finds nothing keeps the old lyrics', async () => {
 	const h = harness();
 	h.mediaById.set('m1', ready(OLD_LYRICS));
 	const job = requestRemake(h.mediaById.get('m1')!, { jobs: h.jobs, now: () => T0 }, 'align-remake');
-	h.hub.handle({ type: 'worker:hello', workerId: 'w1', capabilities: ['align'], concurrency: 1, version: '1' });
+	h.hub.handle({
+		type: 'worker:hello',
+		workerId: 'w1',
+		capabilities: ['align'],
+		concurrency: 1,
+		version: '1',
+		protocol: PROTOCOL
+	});
 	completeAlign(h, job.id, []);
 	const m = h.mediaById.get('m1')!;
 	expect(m.lyricsRef).toBe(OLD_LYRICS.lyricsRef);

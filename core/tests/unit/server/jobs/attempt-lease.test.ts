@@ -1,19 +1,23 @@
 // #3807: a worker's report is tied to the assignment it answers, so a stale run can neither publish nor be
-// taken for the current one. The lease is the open attempt row's id; a frame without one counts only from an older
-// worker (#3986 step 2).
+// taken for the current one. The lease is the open attempt row's id; a frame without one never counts (#3986).
 import { test, expect, spyOn } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
 import { WorkerHub, validateWorkerMessage } from '$lib/server/jobs/worker-hub';
-import { WorkerRegistry } from '$lib/server/jobs/registry';
+import { LEASE_PROTOCOL, WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
+import { JobReaper } from '$lib/server/jobs/reaper';
+import { DEFAULT_LEASE_CONFIG } from '$lib/server/jobs/leases';
 import { PROTOCOL, type Media, type WorkerCommand, type WorkerMessage } from '$lib/contract';
 
 const T0 = 1_700_000_000_000;
 type Sent = { workerId: string; cmd: WorkerCommand };
 
-/** `protocol` is the worker's hello's; without one it's an older worker, held to the lease-less fallback. */
-function setup(verifyInstrumental?: (ref: string) => Promise<'silent' | 'audible'>, protocol?: number) {
+/** `protocol` is the worker's hello's, core's by default; `null` sends none, as a worker older than the field. */
+function setup(
+	verifyInstrumental?: (ref: string) => Promise<'silent' | 'audible'>,
+	protocol: number | null = PROTOCOL
+) {
 	const db = migratedDb();
 	const attempts = new AttemptLedger(db);
 	const jobs = new JobRepository(db, attempts);
@@ -39,7 +43,7 @@ function setup(verifyInstrumental?: (ref: string) => Promise<'silent' | 'audible
 			capabilities: ['stems'],
 			concurrency: 1,
 			version: '1',
-			...(protocol === undefined ? {} : { protocol })
+			...(protocol === null ? {} : { protocol })
 		});
 	redial();
 	const leases = () => sent.flatMap((s) => (s.cmd.type === 'job:assign' ? [(s.cmd as { lease?: string }).lease] : []));
@@ -54,7 +58,12 @@ function setup(verifyInstrumental?: (ref: string) => Promise<'silent' | 'audible
 		return ack.owned.includes(job.id) ? 'owned' : 'revoked';
 	};
 	const frame = (msg: object) => hub.handle(msg as WorkerMessage);
-	return { redial, jobs, attempts, job, leases, claim, frame, tick: (ms: number) => (clock += ms) };
+	const reaper = new JobReaper(jobs, {
+		now: () => clock,
+		onRequeued: (id, spent) => hub.backOff(id, spent),
+		onReaped: () => hub.dispatch()
+	});
+	return { redial, jobs, attempts, job, leases, claim, frame, sent, hub, reaper, tick: (ms: number) => (clock += ms) };
 }
 
 const done = (jobId: string, lease?: string) => ({
@@ -82,7 +91,7 @@ test('a claim for an earlier assignment of the same job to the same worker is re
 	expect(jobs.byId(job.id)!.status).toBe('assigned');
 	expect(claim(first)).toBe('revoked');
 	expect(claim(second)).toBe('owned');
-	expect(claim()).toBe('owned'); // an older worker that sends no lease keeps today's answer
+	expect(claim()).toBe('revoked'); // a claim that names no lease is not this assignment's (#3986)
 });
 
 test("a stale run's accept, progress and completion do not touch the current assignment", () => {
@@ -105,11 +114,11 @@ test("a stale run's accept, progress and completion do not touch the current ass
 	expect(jobs.byId(job.id)!.status).toBe('ready');
 });
 
-// #3986 step 2: a worker on the lease protocol stamps every frame, so its lease-less one is refused and logged once.
-test("a current worker's lease-less frames are refused and logged once; its leased ones count", () => {
+// #3986: every worker stamps every frame, so a lease-less one is refused and logged once.
+test('a lease-less frame is refused', () => {
 	const warn = spyOn(console, 'warn').mockImplementation(() => {});
 	try {
-		const { jobs, job, leases, claim, frame } = setup(undefined, PROTOCOL);
+		const { jobs, job, leases, claim, frame } = setup();
 		const lease = leases()[0]!;
 		expect(claim()).toBe('revoked');
 		frame({ type: 'job:accept', workerId: 'w1', jobId: job.id });
@@ -131,12 +140,39 @@ test("a current worker's lease-less frames are refused and logged once; its leas
 	}
 });
 
-test("an older worker's lease-less frames keep the old check", () => {
-	const { jobs, job, frame } = setup(undefined, 0);
-	frame({ type: 'job:accept', workerId: 'w1', jobId: job.id });
-	expect(jobs.byId(job.id)!.status).toBe('running');
-	frame(done(job.id));
-	expect(jobs.byId(job.id)!.status).toBe('ready');
+// #3986: a worker below LEASE_PROTOCOL cannot have its accept taken, so offering it a job would only spend the
+// job's attempts on ack timeouts. It is never offered one: the job waits for a worker that leases, and if none
+// comes it ends as the version skew it is, with the update-the-worker message (A-07).
+const olderWorker = (protocol: number | null) => {
+	const warn = spyOn(console, 'warn').mockImplementation(() => {});
+	try {
+		const { jobs, job, leases, frame, tick, reaper, hub } = setup(undefined, protocol);
+		for (let i = 0; i < 5; i++) {
+			frame({ type: 'job:accept', workerId: 'w1', jobId: job.id });
+			tick(DEFAULT_LEASE_CONFIG.ackTimeoutMs + 1);
+			reaper.tick();
+			hub.dispatch();
+		}
+		expect(leases()).toEqual([]);
+		expect(jobs.byId(job.id)).toMatchObject({ status: 'queued', attempts: 0 });
+		tick(10 * 60_000); // past the unservable TTL
+		hub.dispatch();
+		expect(leases()).toEqual([]);
+		expect(jobs.byId(job.id)!.status).toBe('failed');
+		expect(jobs.byId(job.id)!.error).toContain('update the worker');
+	} finally {
+		warn.mockRestore();
+	}
+};
+test.each([0, null])('protocol %p: a lone older worker leaves the job queued, not failed', olderWorker);
+
+test('beside an older worker, the one that leases gets the job', () => {
+	const { jobs, job, leases, sent, frame } = setup(undefined, 0);
+	const hello = { type: 'worker:hello', capabilities: ['stems'], concurrency: 1, version: '1' };
+	frame({ ...hello, workerId: 'w2', protocol: LEASE_PROTOCOL });
+	expect(sent.filter((s) => s.cmd.type === 'job:assign').map((s) => s.workerId)).toEqual(['w2']);
+	expect(jobs.byId(job.id)).toMatchObject({ status: 'assigned', workerId: 'w2' });
+	expect(leases()).toEqual([expect.any(String)]);
 });
 
 test('a completion extends the progress lease while its instrumental is checked', async () => {

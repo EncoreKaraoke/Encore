@@ -27,7 +27,7 @@ import { ASR_COMPUTE_TYPES, LYRICS_NOTES, PROFILE_SETTINGS, isTerminalJob, WORKE
 import { OUTSTANDING_CHAIN, type JobRepository, type TakenBy } from './repository';
 import { readinessOf } from '../media/readiness';
 import type { AttemptFacts, AttemptLedger } from './attempts';
-import { WorkerRegistry, isOlder, laneOf, workerLanes, type WorkerSession } from './registry';
+import { WorkerRegistry, isOlder, laneOf, leases, workerLanes, type WorkerSession } from './registry';
 import { WORKER_ROWS_MAX, type SavedWorkers } from './saved-workers';
 import {
 	planAssignments,
@@ -152,8 +152,6 @@ function reportedLyricsRefs(msg: Extract<WorkerMessage, { type: 'job:complete' }
 const UPDATE_WORKER = 'update the worker to the same version as core';
 const unknownToFleet = (jobType: string) => `this worker does not know '${jobType}' jobs yet — ${UPDATE_WORKER}`;
 
-/** The first protocol whose worker stamps every frame of an assignment with its lease (#3980). */
-const LEASE_PROTOCOL = 1;
 /** A bound on the lease-less log's memory; past it the log starts over. */
 const LEASELESS_LOGGED_MAX = 256;
 
@@ -717,14 +715,13 @@ export class WorkerHub {
 		this.#d.toWorker(msg.workerId, { type: 'job:claim-ack', owned, revoked, unknown });
 	}
 
-	/** Whether a frame answers the job's CURRENT assignment (#3807): its worker, and its attempt's lease. A worker on
-	 *  `LEASE_PROTOCOL` stamps every frame of a leased assignment, so one without a lease is a run this core did not
-	 *  assign, and is refused (#3986 step 2). An older worker's keeps the old check until step 3 removes it. */
+	/** Whether a frame answers the job's CURRENT assignment (#3807): its worker, and its attempt's lease. Every
+	 *  worker stamps each frame of a leased assignment, so one without a lease is a run this core did not assign,
+	 *  whatever protocol its worker speaks (#3986): refused, and logged once per worker and job. */
 	#owns(job: Job | null, msg: { workerId: string; jobId: string; lease?: string }): job is Job {
 		if (!job || job.workerId !== msg.workerId) return false;
 		const open = this.#d.attempts?.openFor(msg.jobId)?.id;
-		if (msg.lease !== undefined) return msg.lease === open;
-		if (!open || (this.#d.registry.get(msg.workerId)?.protocol ?? 0) < LEASE_PROTOCOL) return true;
+		if (msg.lease !== undefined || open === undefined) return msg.lease === open;
 		const key = `${msg.workerId} ${msg.jobId}`;
 		if (!this.#leaseless.has(key)) {
 			if (this.#leaseless.size >= LEASELESS_LOGGED_MAX) this.#leaseless.clear();
@@ -893,7 +890,7 @@ export class WorkerHub {
 		const settings = this.#processSettings();
 		const capabilityFor: CapabilityFor = (j) => requiredCapability(j.jobType, settingsFor(settings, j));
 		const route = this.#routeFacts(settings, this.#d.now());
-		return !hasCapableWorker(job, this.#d.registry.list(), capabilityFor, route);
+		return !hasCapableWorker(job, this.#d.registry.list().filter(leases), capabilityFor, route);
 	}
 
 	/** The host tapped Check again: every connected worker runs its lyrics check and answers `worker:warnings`. */
@@ -1131,7 +1128,8 @@ export class WorkerHub {
 			for (const refusers of this.#unknownTo.values()) refusers.delete(msg.workerId);
 			this.#refusedAs.delete(msg.workerId);
 		}
-		// An older worker is told apart, never refused (#4134): A-07 shows it, and this line says so once per worker.
+		// An older worker is told apart, its hello never refused (#4134): A-07 shows it, and this line says so once per
+		// worker. One from before leases (#3980) still has every job frame refused, as a run core did not assign (#3986).
 		if (isOlder(session) && !this.#warnedOlder.has(msg.workerId)) {
 			this.#warnedOlder.add(msg.workerId);
 			console.warn(
@@ -1233,7 +1231,7 @@ export class WorkerHub {
 			// Not retryable: the next attempt runs the same engine on the same song, and each would hang to its own
 			// 1 h wall clock before the guest hears "didn't work". Core's fail, so the revoke hook stops the engine.
 			const error = `took far longer than usual (${Math.round(hungSec)}s) — stopped as hung`;
-			// #3986: the progress frame's lease, so this fail is held to the same assignment once the fallback goes.
+			// #3986: the progress frame's lease, so this fail is held to the same assignment.
 			const { workerId, jobId, lease } = msg;
 			this.#onFailed({ type: 'job:failed', workerId, jobId, lease, error, retryable: false }, 'core');
 			return;
@@ -1699,8 +1697,9 @@ export class WorkerHub {
 		const ended = new Set<string>();
 		for (const job of queued) {
 			// A worker that refused this job as an unknown action cannot run it, whatever it advertises (#3987).
+			// Nor can one that does not echo the lease: core refuses its frames, so its accept would only time out (#3986).
 			const refusedBy = this.#unknownTo.get(job.id);
-			const workers = refusedBy ? fleet.filter((w) => !refusedBy.has(w.workerId)) : fleet;
+			const workers = fleet.filter((w) => leases(w) && !refusedBy?.has(w.workerId));
 			// Waiting for a capable worker's slot is not unservable, and the TTL counts only unbroken unservable time (#3803).
 			if (hasCapableWorker(job, workers, capabilityFor, route)) {
 				this.#unservableSince.delete(job.id);
@@ -1718,7 +1717,7 @@ export class WorkerHub {
 				// D-12: with no maker in the room the song is held, not failed, and its clock restarts until one is back.
 				if (!this.#verdict.canMake) this.#unservableSince.set(job.id, now);
 				if (!this.#verdict.canMake || now - since < UNSERVABLE_TTL_MS) continue;
-				// Only its refusers could run it: that is a version skew the host can fix, so say so, as `#onReject` does.
+				// Only its refusers or older workers could run it: a skew the host can fix, so say so, as `#onReject` does.
 				const skew = hasCapableWorker(job, fleet, capabilityFor, route);
 				const why = skew ? unknownToFleet(job.jobType) : `${UNSERVABLE_ERROR_PREFIX} '${cap}' within ${ttlSec}s`;
 				const updated = this.#d.jobs.fail(job.id, why, now);
@@ -1838,7 +1837,9 @@ export class WorkerHub {
 			entries
 		).map((j, i) => ({ ...j, priority: i }));
 		const refused = (jobId: string, workerId: string) => this.#unknownTo.get(jobId)?.has(workerId) === true;
-		for (const { jobId, workerId } of planAssignments(runnable, workers, capabilityFor, refused, route)) {
+		// Only a worker that echoes the lease is planned: its accept is the only one core takes (#3986).
+		const leased = workers.filter(leases);
+		for (const { jobId, workerId } of planAssignments(runnable, leased, capabilityFor, refused, route)) {
 			this.#unservableSince.delete(jobId); // it found a worker; a later stall is a fresh event
 			this.#trails.delete(jobId); // a new attempt starts with no trail
 			const pending = this.#d.jobs.byId(jobId);
