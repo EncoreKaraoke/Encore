@@ -5,12 +5,11 @@ import type { PageServerLoad } from './$types';
 import { getApp } from '$lib/server/app';
 import { fixtureEnded, type EndedPage } from '$lib/server/fixture-fault';
 import { endedViewOf } from '$lib/server/nights/ended-view';
-import { SESSION_COOKIE } from '$lib/server/singers/repository';
 
 export const load: PageServerLoad = ({ cookies, locals }): EndedPage => {
 	const fixture = fixtureEnded(locals);
 	if (fixture) return fixture;
 	const app = getApp();
-	const name = app.singers.bySessionToken(cookies.get(SESSION_COOKIE))?.displayName;
+	const name = locals.caller.session?.displayName;
 	return { ended: endedViewOf(app, cookies), meName: name?.split(/\s+/)[0] || null };
 };

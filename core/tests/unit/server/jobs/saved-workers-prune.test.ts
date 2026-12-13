@@ -25,6 +25,12 @@ test('a worker offline over 30 days is dropped; a recent or connected one is kep
 	expect(ids(saved)).toEqual(['recent', 'online']);
 });
 
+test('with no worker connected, every one offline over 30 days is dropped (#5462)', () => {
+	const saved = box();
+	expect(saved.pruneOffline(T0 + 31 * DAY, () => false)).toBe(2);
+	expect(ids(saved)).toEqual(['recent']);
+});
+
 test('a forgotten worker is left to its Undo window and purge', () => {
 	const saved = box();
 	saved.forget('old', T0 + 31 * DAY);

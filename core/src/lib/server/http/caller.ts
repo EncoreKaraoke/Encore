@@ -13,6 +13,8 @@ import { nightEndedFor } from '../singers/leave';
 import { SESSION_COOKIE, type StoredSinger } from '../singers/repository';
 
 export interface Caller {
+	/** A session cookie came with the request, live or not: Leave clears a stale one. */
+	readonly sessionCookie: boolean;
 	/** The singer the session cookie names, in any room and any night (Leave, /ended and history read this one). */
 	readonly session: StoredSinger | undefined;
 	/** {@link session}, only when joined to the room on now and from after its last End the night (#4740): what
@@ -48,6 +50,10 @@ class RequestCaller implements Caller {
 	#once<K extends keyof Caller>(key: K, read: () => Caller[K]): Caller[K] {
 		if (!this.#memo.has(key)) this.#memo.set(key, read());
 		return this.#memo.get(key) as Caller[K];
+	}
+
+	get sessionCookie() {
+		return this.#once('sessionCookie', () => !!this.#req.cookies.get(SESSION_COOKIE));
 	}
 
 	get session() {

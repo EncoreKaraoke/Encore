@@ -9,7 +9,6 @@ import { takeWrite } from '$lib/server/http/with-caller';
 import { BUCKET_REFILL_MS, changeLogin, clientAddress } from '$lib/server/people/accounts';
 import { keptCaller, rotateDevice, signOutOtherPhones } from '$lib/server/people/keep';
 import { meFor } from '$lib/server/singers/me';
-import { SESSION_COOKIE } from '$lib/server/singers/repository';
 
 // 03's write cap on the one shared bucket (#3839), on top of the log-in's own address bucket.
 const retry = { 'Retry-After': String(BUCKET_REFILL_MS / 1000) };
@@ -18,7 +17,7 @@ export const PUT: RequestHandler = async (event) => {
 	const { cookies, request, url } = event;
 	const app = getApp();
 	const req = { request, url };
-	const me = app.singers.bySessionToken(cookies.get(SESSION_COOKIE));
+	const me = event.locals.caller.session;
 	if (!me) return apiFail(401, 'not_joined');
 	if (!takeWrite(app, me)) return apiFail(429, 'rate_limited', true, retry);
 	const caller = keptCaller(app, cookies, req);

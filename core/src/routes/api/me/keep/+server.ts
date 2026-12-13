@@ -15,7 +15,6 @@ import {
 	setDeviceCookie
 } from '$lib/server/people/keep';
 import { meFor } from '$lib/server/singers/me';
-import { SESSION_COOKIE } from '$lib/server/singers/repository';
 import { setSessionCookie } from '$lib/server/singers/session-cookie';
 
 // Keep and Forget are writes on the shared bucket, as every other /api/me write (#5036).
@@ -23,10 +22,10 @@ const retry = { 'Retry-After': String(BUCKET_REFILL_MS / 1000) };
 const limited = () => apiFail(429, 'rate_limited', true, retry);
 
 /** The phone's own session, whatever room it was in: Keep still works on /ended after the room closed (D-39). */
-export const POST: RequestHandler = async ({ cookies, request, url }) => {
+export const POST: RequestHandler = async ({ cookies, request, url, locals }) => {
 	const app = getApp();
 	const req = { request, url };
-	const me = app.singers.bySessionToken(cookies.get(SESSION_COOKIE));
+	const me = locals.caller.session;
 	if (!me) return apiFail(403, 'forbidden');
 	if (!takeWrite(app, me)) return limited();
 	const device = readDevice(app, cookies, req);

@@ -17,6 +17,7 @@ import { handlePlayerCommand } from '$lib/server/realtime/player';
 import { POST as leave } from '$routes/api/room/leave/+server';
 import { EMPTY_SONG_PROFILE, type Media, type QueueEntry, type ServerEvent } from '$lib/contract';
 import type { RoomNotice } from '$lib/contract/socket';
+import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const ORIGIN = 'http://192.168.1.20:3000';
@@ -90,7 +91,7 @@ function post(cookies: Jar, body?: unknown, raw?: string) {
 		headers: { host: '192.168.1.20:3000', 'content-type': 'application/json' },
 		body: raw ?? (body === undefined ? undefined : JSON.stringify(body))
 	});
-	return leave({ request, url, cookies, params: {}, route: { id: '/api/room/leave' } } as never);
+	return leave(routeEvent({ request, url, cookies, params: {}, route: { id: '/api/room/leave' } }) as never);
 }
 
 function joined(app: App, name: string, slot: 1 | 2 | 3 = 1) {
