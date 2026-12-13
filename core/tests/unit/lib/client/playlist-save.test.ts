@@ -12,6 +12,7 @@ import {
 	removeUndo,
 	savedChanged,
 	ticked,
+	undoRefusalOf,
 	withWaiting
 } from '$lib/client/playlists/save';
 import { t } from '$lib/copy';
@@ -65,10 +66,11 @@ test('#5297, #5299: a refused tick or Undo says why: too many tries, too late fo
 	expect(refusalOf('internal')).toEqual({ text: t.state.couldntSave });
 	// A tick has no token to run out; an Undo's is too late, a plain line as G-13's.
 	expect(refusalOf('undo_expired')).toEqual({ text: t.state.couldntSave });
-	expect(refusalOf('undo_expired', true)).toEqual({ text: t.toast.tooLate(t.toast.why.ranOut), info: true });
+	expect(undoRefusalOf('undo_expired')).toEqual({ text: t.toast.tooLate(t.toast.why.ranOut), info: true });
+	expect(undoRefusalOf('rate_limited')).toEqual({ text: t.errors.rate_limited });
 	// The failed Undo's toast is said in the sheet itself.
 	const sheet = readFileSync(join(import.meta.dir, '../../../../src/lib/client/playlists/SaveSheet.svelte'), 'utf8');
-	expect(sheet).toMatch(/if \(answer !== 'duplicate'\) \{\s*const say = refusalOf\(answer, true\)/);
+	expect(sheet).toMatch(/if \(answer !== 'duplicate'\) \{\s*const say = undoRefusalOf\(answer\)/);
 	// An untick of a row still holding the placeholder reads the lists, never sends `remove 'pending'`.
 	expect(sheet).toMatch(/if \(was === PENDING_ITEM\) return void \(online && load\(\)\);/);
 });

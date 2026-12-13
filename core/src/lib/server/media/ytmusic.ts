@@ -47,22 +47,30 @@ export function parsePlays(text: string): number | undefined {
 	return Number.isFinite(n) ? Math.round(n * scale) : undefined;
 }
 
-/* eslint-disable @typescript-eslint/no-explicit-any -- InnerTube JSON has no schema to type against;
-   every access below is guarded and a failure drops one row, never the page. */
+// InnerTube JSON has no schema to type against, so it stays `unknown` and is narrowed at each read (#5464): a
+// missing or odd field drops one row, never the page.
+
+/** `node.k1.k2…`, or undefined where a step is not an object. */
+function at(node: unknown, ...path: string[]): unknown {
+	let v = node;
+	for (const k of path) v = v !== null && typeof v === 'object' ? Reflect.get(v, k) : undefined;
+	return v;
+}
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 
 /** Every `key`-valued object anywhere under `node`, depth-first. InnerTube nests renderers many levels
  * deep and moves them between releases; searching by key is what survives reshuffles. */
-function collect(node: any, key: string, out: any[] = []): any[] {
+function collect(node: unknown, key: string, out: unknown[] = []): unknown[] {
 	if (Array.isArray(node)) for (const v of node) collect(v, key, out);
 	else if (node && typeof node === 'object') {
-		if (key in node) out.push(node[key]);
+		if (key in node) out.push(Reflect.get(node, key));
 		for (const v of Object.values(node)) collect(v, key, out);
 	}
 	return out;
 }
 
-const runsText = (col: any): string[] =>
-	(col?.musicResponsiveListItemFlexColumnRenderer?.text?.runs ?? []).map((r: any) => String(r?.text ?? ''));
+const runsText = (col: unknown): string[] =>
+	list(at(col, 'musicResponsiveListItemFlexColumnRenderer', 'text', 'runs')).map((r) => String(at(r, 'text') ?? ''));
 
 /** Split a flex column's runs on the " • " separator runs the web client renders between fields. */
 function segments(runs: string[]): string[][] {
@@ -81,11 +89,11 @@ const COVER_MIN_PX = 88;
  * The row's own square album cover (#1465), not the video's 16:9 frame: the smallest one sharp enough at
  * `COVER_MIN_PX`, else the largest. Undefined when the row lists none, so the caller falls back to the frame.
  */
-function coverOf(row: any): string | undefined {
-	const list: any[] = row?.thumbnail?.musicThumbnailRenderer?.thumbnail?.thumbnails ?? [];
-	const sized = list
-		.filter((t) => typeof t?.url === 'string' && t.url.startsWith('https://'))
-		.map((t) => ({ url: t.url as string, width: typeof t.width === 'number' ? t.width : 0 }))
+function coverOf(row: unknown): string | undefined {
+	const sized = list(at(row, 'thumbnail', 'musicThumbnailRenderer', 'thumbnail', 'thumbnails'))
+		.map((t) => ({ url: at(t, 'url'), width: at(t, 'width') }))
+		.filter((t): t is { url: string; width: unknown } => typeof t.url === 'string' && t.url.startsWith('https://'))
+		.map((t) => ({ url: t.url, width: typeof t.width === 'number' ? t.width : 0 }))
 		.sort((a, b) => a.width - b.width);
 	return (sized.find((t) => t.width >= COVER_MIN_PX) ?? sized.at(-1))?.url;
 }
@@ -97,7 +105,7 @@ export function parseMusicSearch(doc: unknown, limit: number): SearchResult[] {
 		if (out.length >= limit) break;
 		const videoId = collect(row, 'videoId')[0];
 		if (typeof videoId !== 'string' || !videoId) continue;
-		const cols = (row?.flexColumns ?? []).map(runsText);
+		const cols = list(at(row, 'flexColumns')).map(runsText);
 		const title = (cols[0] ?? []).join('').trim();
 		if (!title) continue;
 
@@ -106,9 +114,7 @@ export function parseMusicSearch(doc: unknown, limit: number): SearchResult[] {
 		const artist = meta[0]?.join('').trim() || undefined;
 		const last = meta[meta.length - 1]?.join('').trim() ?? '';
 		const durationSec = parseDuration(last);
-		const plays = (cols[2] ?? ([] as string[]))
-			.map((t: string) => parsePlays(t))
-			.find((n: number | undefined) => n !== undefined);
+		const plays = (cols[2] ?? []).map(parsePlays).find((n) => n !== undefined);
 
 		out.push({
 			source: 'youtube',
@@ -123,8 +129,6 @@ export function parseMusicSearch(doc: unknown, limit: number): SearchResult[] {
 	}
 	return out;
 }
-
-/* eslint-enable @typescript-eslint/no-explicit-any */
 
 export type FetchLike = (url: string, init: RequestInit) => Promise<{ ok: boolean; json(): Promise<unknown> }>;
 

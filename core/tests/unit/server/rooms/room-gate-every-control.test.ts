@@ -35,7 +35,7 @@ test.each([...ROOM_CONTROLS])(
 
 test('Lock everything: all nine refuse a guest with locked; not joined is 401 not_joined, never locked', () => {
 	const { app, rooms } = room();
-	rooms.setHostLocks(app.activeRoomId, [], true);
+	rooms.setHostLocks(app.activeRoomId, [], { all: true });
 	for (const c of ROOM_CONTROLS) expect(roomGate(app, 'guest', c)).toMatchObject({ ok: false, code: 'locked' });
 	const gate = roomGate(app, undefined, 'skip');
 	expect(gate).toEqual({ ok: false, code: 'not_joined' });

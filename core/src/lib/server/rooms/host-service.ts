@@ -102,7 +102,7 @@ export function setLocks(
 	if (!Array.isArray(body.locks) || !body.locks.every(isControl) || typeof body.all !== 'boolean')
 		return fail(400, 'bad_request');
 	const locks = ROOM_CONTROLS.filter((c) => (body.locks as RoomControl[]).includes(c));
-	app.rooms.setHostLocks(room, locks, body.all);
+	app.rooms.setHostLocks(room, locks, { all: body.all });
 	const host = app.rooms.host(room)!;
 	// One `notice.lock` per newly locked control, `what` naming it, and `what: 'all'` when Lock everything turns on;
 	// opening tells nobody but the deltas.

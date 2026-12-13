@@ -204,7 +204,7 @@ export class RoomRepository {
 	}
 
 	/** Lock exactly these controls, and Lock everything on or off (it keeps the single locks); taking host locked none. */
-	setHostLocks(id: string, locks: readonly RoomControl[], all = false): void {
+	setHostLocks(id: string, locks: readonly RoomControl[], { all = false }: { all?: boolean } = {}): void {
 		this.#db
 			.update(rooms)
 			.set({ hostLocks: JSON.stringify(locks), hostLockAll: all })

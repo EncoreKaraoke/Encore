@@ -49,12 +49,17 @@ export function keepOrder(prev: PlaylistSummary[] | null, next: PlaylistSummary[
 	return [...next].sort((a, b) => (at.get(a.id) ?? -1) - (at.get(b.id) ?? -1));
 }
 
-/** What a refused tick or Undo says (§11): too many writes say so, as G-14 and G-16 do; an Undo whose token ran out is
- *  too late, as G-13's; anything else could not save. `info` is a plain toast, not a failure. */
-export function refusalOf(code: string, undo = false): { text: string; info?: true } {
-	if (code === 'rate_limited') return { text: t.errors.rate_limited };
-	if (undo && code === 'undo_expired') return { text: t.toast.tooLate(t.toast.why.ranOut), info: true };
-	return { text: t.state.couldntSave };
+type Refusal = { text: string; info?: true };
+
+/** What a refused tick says (§11): too many writes say so, as G-14 and G-16 do; anything else could not save. */
+export function refusalOf(code: string): Refusal {
+	return code === 'rate_limited' ? { text: t.errors.rate_limited } : { text: t.state.couldntSave };
+}
+
+/** What a refused Undo says: as a tick's, except a token that ran out is too late, a plain toast as G-13's (`info`). */
+export function undoRefusalOf(code: string): Refusal {
+	if (code === 'undo_expired') return { text: t.toast.tooLate(t.toast.why.ranOut), info: true };
+	return refusalOf(code);
 }
 
 /** The song sheet under G-15 reads its "Saved" again when a song's lists change after G-15 closed (an Undo, §7). */

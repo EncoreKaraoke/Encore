@@ -308,7 +308,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		if (code) return void send(ws, { t: 'reject', opId, code });
 		app.nights.cheered(op.turnId, cheererOf(singer!).key, app.now());
 		// No event of its own: the broadcast carries the `cheers` delta, whose `recent` the TV's lane flies.
-		broadcast(null, true);
+		broadcast(null, { cheered: true });
 		ackOnce(ws, opId);
 	}
 	/** One line op (D-04, D-11): the hub's apply, then its follow-ups, then the answer. */
@@ -696,7 +696,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	 *  rebuild (a reaction in a 30-phone room was 30 rooms built and diffed to send them one row). Nor is the room
 	 *  read again: it is the one last sent with the new cheers, and a change no publish carried yet waits for the next
 	 *  broadcast, as it would were no one cheering. */
-	function broadcast(e: ServerEvent | null, cheered = false): void {
+	function broadcast(e: ServerEvent | null, { cheered = false }: { cheered?: boolean } = {}): void {
 		const topic = broadcastTopicFor(app.activeRoomId);
 		// The card on show as this broadcast begins: building the views below can run it out (#5475).
 		const cardOnShow = holds.endsAt();
