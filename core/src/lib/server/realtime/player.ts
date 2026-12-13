@@ -12,6 +12,7 @@ import {
 	type ServerEvent,
 	SKIP_NOTICE_MS
 } from '../../contract';
+import { DEFAULT_ROOM_SETTINGS } from '../../contract/core/settings';
 import { nextPlayable, upNextAfter, isEntryReady } from '../rotation';
 import { entryResolves } from '../state/store';
 import { QUEUE_CHANGED, orderingOf, roomRefusal, type HubDeps, type RoomRead } from './hub';
@@ -343,7 +344,7 @@ function fallBack(deps: HubDeps, hold: number): void {
  * paused at 0, for their Start (`play.resume`). At the end of the countdown (`autoStartSec`, or `TAP_ONLY_START_SEC`
  * when the room says "tap only") the server starts it itself, so a phone asleep in a pocket never stalls the room (the
  * conductor's default while EncoreUI rules on it; D-37 has the phone send it). A singer with no Start to tap is called
- * on the TV for `CALL_SEC` instead (#5161, `callsFor`); every other song starts at once. One intro per room state,
+ * on the TV for the room's `callWaitSec` instead (#5161, `callsFor`); every other song starts at once. One intro per room state,
  * numbered like the failure hold.
  */
 /** "Tap only" still never stalls the room: the server starts the song after the longest countdown the room may set. */
@@ -368,13 +369,15 @@ function startShown(deps: HubDeps, id: string): boolean {
 	return !!entry && !!deps.showsStart?.([entry.singerId, ...(entry.partnerId ? [entry.partnerId] : [])]);
 }
 
-/** #5161: how long the TV calls a singer who has no Start to tap (away, or no phone showing it). The "tap only" cap's
- *  30 s, its own name because a call is no countdown the room sets. */
-export const CALL_SEC = 30;
+/** #5161: how long the TV calls a singer who has no Start to tap (away, or no phone showing it): the room's
+ *  `callWaitSec`. 0 turns the call off. */
+function callMs(deps: HubDeps): number {
+	return (deps.getSettings?.().room.callWaitSec ?? DEFAULT_ROOM_SETTINGS.callWaitSec) * 1000;
+}
 
 /** Right after a song becomes the one on stage: its intro when a phone of its singers shows Start; a call of
- *  `CALL_SEC` when none does but the TV shows intros and someone waits behind; else it plays now. With no TV it waits
- *  in its intro either way (#5513), with no count when no phone shows Start. The caller publishes. */
+ *  `callWaitSec` when none does but the TV shows intros and someone waits behind; else it plays now. With no TV it
+ *  waits in its intro either way (#5513), with no count when no phone shows Start. The caller publishes. */
 function beginIntro(deps: HubDeps, entry: QueueEntry): void {
 	const { state } = deps;
 	delete roomOf(state).introFor;
@@ -383,7 +386,8 @@ function beginIntro(deps: HubDeps, entry: QueueEntry): void {
 	const start = startShown(deps, entry.id);
 	const away = singers.every((id) => deps.singerAway?.(id));
 	// A call only where it applies; a room song or the last turn keeps the old rule, away or not.
-	const call = (!start || away) && callsFor(deps, entry);
+	const wait = callMs(deps);
+	const call = wait > 0 && (!start || away) && callsFor(deps, entry);
 	if (!call && !start && deps.tvConnected?.() !== false) {
 		state.setPlayback({ startedAt: nowMs(deps) });
 		return endInvite(deps, entry.id);
@@ -391,7 +395,7 @@ function beginIntro(deps: HubDeps, entry: QueueEntry): void {
 	// The lead-in rides the Start countdown only: a call waits for the singer, so the song never plays under it.
 	const lead = call ? null : leadInSec(deps, entry);
 	if (lead !== null) return startLeadIn(deps, entry, lead);
-	const ms = call ? CALL_SEC * 1000 : start ? introMs(deps) : 0;
+	const ms = call ? wait : start ? introMs(deps) : 0;
 	state.setPlayback({ isPlaying: false, introUntil: nowMs(deps) + ms });
 	armIntro(deps, entry.id, ms);
 }

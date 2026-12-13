@@ -303,11 +303,12 @@ const roomOver = (m: PairMask): PairMask => ({
 	app: [...m.app, 'body:has([data-room-sheet]) .page', 'body:has([data-room-sheet]) [data-region="nowbar"]']
 });
 /** From Host controls' and Turns' split view: the left area list is C-01's. Its C-24 sheets are C-24's (LOCKED_OVER).
- *  Who can skip is C-02's page, so #3542's Between songs group leaves the app's layout here too, as in C-02's pairs. */
+ *  Who can skip is C-02's page, so C-02's app-only parts leave the app's layout here too, as in C-02's pairs. */
+const TURNS_DROP = ['[data-region="turns-between"]', '[data-region="turns"] .setr:has(.mstep)'];
 const H05: PairMask = {
 	proto: [...ROOM_AREAS.proto, ...LOCKED_OVER.proto],
 	app: [...ROOM_AREAS.app, ...LOCKED_OVER.app],
-	appDrop: ['[data-region="turns-between"]']
+	appDrop: TURNS_DROP
 };
 /** C-24: the line's first row is On deck while Theo sings, which only its singer may move (on-deck-hold.ts, the
  *  owner's ruling), so it has no grip; the prototype predates the hold and draws one. */
@@ -506,8 +507,9 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 			'[data-pill="progress"]'
 		]
 	},
-	// #3542's Between songs group has no prototype part, so it leaves the app's layout, as C-04's Help reading.
-	'C-02': { ...ROOM_AREAS, appDrop: ['[data-region="turns-between"]'] },
+	// #3542's Between songs group and #5161's Wait for an answer row have no prototype part, so they leave the app's
+	// layout, as C-04's Help reading.
+	'C-02': { ...ROOM_AREAS, appDrop: TURNS_DROP },
 	'C-12': ROOM_AREAS,
 	'C-05': ROOM_AREAS,
 	// Copy (#4655): the card's name is Late night, so its line ends "last one", not "next: Late night is the last one";

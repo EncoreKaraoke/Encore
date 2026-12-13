@@ -222,6 +222,8 @@ export interface StoredRoomSettings {
 	whoCanSkip: WhoCanSkip;
 	/** The You're-up countdown in seconds (OD-08, D-31); 0 = tap only. The phone sends the start; the server never does. */
 	autoStartSec: number;
+	/** #5161: how long the TV calls a singer with no Start to tap before their song plays; 0 = play at once. */
+	callWaitSec: number;
 	/** D-43: songs a guest may have waiting; null = No limit. */
 	songsPerGuest: 3 | 5 | null;
 	/** D-43: where the box sends the sound. */
@@ -250,6 +252,8 @@ const MAX_PHASE_AT = 2879;
 
 const DEFAULT_AUTO_START_SEC = 5;
 const MAX_AUTO_START_SEC = 30;
+const DEFAULT_CALL_WAIT_SEC = 5;
+const MAX_CALL_WAIT_SEC = 30;
 
 export const DEFAULT_ROOM_SETTINGS: StoredRoomSettings = {
 	queueOrder: DEFAULT_QUEUE_ORDER,
@@ -275,6 +279,7 @@ export const DEFAULT_ROOM_SETTINGS: StoredRoomSettings = {
 	upForGrabs: true,
 	whoCanSkip: 'everyone',
 	autoStartSec: DEFAULT_AUTO_START_SEC,
+	callWaitSec: DEFAULT_CALL_WAIT_SEC,
 	songsPerGuest: 3,
 	audioOutput: 'tv',
 	songIntro: 'short',
@@ -314,6 +319,7 @@ const ROOM_FIELD_RULES: FieldRules<StoredRoomSettings> = {
 	upForGrabs: keptBoolean,
 	whoCanSkip: admitted(isWhoCanSkip),
 	autoStartSec: clampedInt(0, MAX_AUTO_START_SEC),
+	callWaitSec: clampedInt(0, MAX_CALL_WAIT_SEC),
 	songsPerGuest: admitted(isSongsPerGuest),
 	audioOutput: admitted(isAudioOutput),
 	songIntro: admitted(isSongIntro),

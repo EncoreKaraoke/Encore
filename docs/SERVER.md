@@ -263,8 +263,9 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
   with no phone showing Start too (#5513): it waits paused at 0 in an intro with no count (`introUntil` already
   passed), and a TV's return plays it at once, or runs the countdown when a phone shows Start. A singer with no Start
   to tap (no phone showing it, or every one of the turn's singers away) is called instead (#5161): while a TV shows
-  T-03 and another turn could play behind, the song waits in its intro for `CALL_SEC` (30 s), so a backing track never
-  plays to an empty mic. A call never takes the lead-in path. A phone back in that time gets You're up and Start, and
+  T-03 and another turn could play behind, the song waits in its intro for the room's `callWaitSec`, so a backing track
+  never plays to an empty mic. `callWaitSec` is a party setting anyone in the room may change (whole seconds 0-30,
+  5 by default; 0 plays at once, as with no call); nobody answering never moves the turn back. A call never takes the lead-in path. A phone back in that time gets You're up and Start, and
   the host's play starts it at any time. With a TV, a room song, the last turn and a TV that shows no T-03 start at once, as before. A failure's
   notice hold is its own wait and gets no intro. A pause in the intro ends its countdown; another
   guest's `play.resume` after it, and any restart in the intro, put the song back at 0 in its intro with a whole

@@ -481,6 +481,7 @@ CREATE TABLE `room_settings` (
 	`up_for_grabs` integer DEFAULT true NOT NULL,
 	`who_can_skip` text DEFAULT 'everyone' NOT NULL,
 	`auto_start_sec` integer DEFAULT 5 NOT NULL,
+	`call_wait_sec` integer DEFAULT 5 NOT NULL,
 	`songs_per_guest` integer DEFAULT 3,
 	`audio_output` text DEFAULT 'tv' NOT NULL,
 	`song_intro` text DEFAULT 'short' NOT NULL,

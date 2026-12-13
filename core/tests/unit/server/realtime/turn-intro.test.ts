@@ -10,7 +10,6 @@ import { runLineCmd } from '$lib/server/realtime/line-cmd';
 import { createLineUndo } from '$lib/server/realtime/line-undo';
 import { createPlayback } from '$lib/server/realtime/playback-cmd';
 import {
-	CALL_SEC,
 	HOLD_FALLBACK_MS,
 	handlePlayerCommand,
 	handleTelemetry,
@@ -50,6 +49,7 @@ function room(
 	opts: {
 		start?: string[];
 		autoStartSec?: number;
+		callWaitSec?: number;
 		locked?: boolean;
 		partyStarted?: boolean;
 		host?: string;
@@ -108,7 +108,9 @@ function room(
 		roomGate: (control) => (opts.locked && control === 'playback' ? LOCKED : { ok: true }),
 		isHost: () => opts.host === actorSingerId,
 		getSettings: () =>
-			({ room: { autoStartSec: opts.autoStartSec ?? 5 } }) as ReturnType<NonNullable<HubDeps['getSettings']>>
+			({
+				room: { autoStartSec: opts.autoStartSec ?? 5, callWaitSec: opts.callWaitSec ?? 5 }
+			}) as ReturnType<NonNullable<HubDeps['getSettings']>>
 	});
 	const playback = createPlayback(
 		createSigner(undefined, () => now),
@@ -154,23 +156,41 @@ test('with no phone that shows Start, a song starts at once, as it always has', 
 	expect(r.snap().now?.state).toBe('playing');
 });
 
-test('#5161: with no phone showing Start, the TV calls the singer for 30 s before the song starts', () =>
+test("#5161: with no phone showing Start, the TV calls the singer for the room's 5 s before the song starts", () =>
 	withFakeTimers(() => {
 		const r = room({ tv: true });
 		handlePlayerCommand({ cmd: 'play' }, r.as('jo'));
 		expect(r.state.playback).toMatchObject({ currentEntryId: 'theo', isPlaying: false });
-		expect(r.state.playback.introUntil).toBe(1_000_000 + CALL_SEC * 1000);
+		expect(r.state.playback.introUntil).toBe(1_005_000);
 		expect(r.snap().now?.state).toBe('intro');
-		r.tick(CALL_SEC * 1000 - 1);
+		r.tick(4_999);
 		expect(r.state.playback.isPlaying).toBe(false);
 		r.tick(1);
 		expect(r.state.playback).toMatchObject({ isPlaying: true, introUntil: null });
 	}));
 
-test('#5161: a singer whose Start phone reads away is called for 30 s, not the 5 s countdown', () =>
+test("#5161: the call lasts the room's callWaitSec, and 0 plays the song at once", () =>
 	withFakeTimers(() => {
-		const r = room({ tv: true, start: ['theo', 'ana'], away: ['theo', 'ana'] });
+		const r = room({ tv: true, callWaitSec: 20 });
 		handlePlayerCommand({ cmd: 'play' }, r.as('jo'));
+		expect(r.state.playback.introUntil).toBe(1_020_000);
+		r.tick(19_999);
+		expect(r.state.playback.isPlaying).toBe(false);
+		r.tick(1);
+		expect(r.state.playback.isPlaying).toBe(true);
+		for (const over of [{}, { start: ['theo', 'ana'], away: ['theo', 'ana'] }]) {
+			const off = room({ tv: true, callWaitSec: 0, ...over });
+			handlePlayerCommand({ cmd: 'play' }, off.as('jo'));
+			// Off: no call; an away Start-phone singer keeps the old countdown.
+			expect(off.state.playback.introUntil).toBe('start' in over ? 1_005_000 : null);
+		}
+	}));
+
+test('#5161: a singer whose Start phone reads away is called for callWaitSec, not the countdown', () =>
+	withFakeTimers(() => {
+		const r = room({ tv: true, start: ['theo', 'ana'], away: ['theo', 'ana'], callWaitSec: 12 });
+		handlePlayerCommand({ cmd: 'play' }, r.as('jo'));
+		expect(r.state.playback.introUntil).toBe(1_012_000);
 		r.tick(5_000);
 		expect(inIntro(r.as('jo'), 'theo')).toBe(true);
 		// One of the two here is enough for the usual countdown.
@@ -208,7 +228,7 @@ test('#5161: an away Start-phone singer on the last turn or a room song keeps th
 	}
 });
 
-test('#5161: the lead-in rides the Start countdown only; a call waits its 30 s with the song at 0', async () => {
+test('#5161: the lead-in rides the Start countdown only; a call waits its time with the song at 0', async () => {
 	const lyrics = { lines: [{ start: 8, end: 10, text: 'la la', words: [] }] };
 	await warmLeadIn({ get: async () => new Response(JSON.stringify(lyrics)).body }, { lyricsRef: LEAD_REF });
 	const started = room({ tv: true, start: ['theo'], leadIn: true });
@@ -218,7 +238,7 @@ test('#5161: the lead-in rides the Start countdown only; a call waits its 30 s w
 		const called = room({ tv: true, leadIn: true, ...over });
 		handlePlayerCommand({ cmd: 'play' }, called.as('jo'));
 		expect(called.state.playback).toMatchObject({ isPlaying: false, startedAt: null });
-		expect(called.state.playback.introUntil).toBe(1_000_000 + CALL_SEC * 1000);
+		expect(called.state.playback.introUntil).toBe(1_005_000);
 	}
 });
 

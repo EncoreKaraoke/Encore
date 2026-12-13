@@ -133,6 +133,23 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
+	test('#5161: Wait for an answer reads 5 s; + saves { callWaitSec: 6 }, and − from 1 s reads Off', async ({
+		world
+	}) => {
+		const sam = await world.openPhone('Sam');
+		await openTurns(sam);
+		const wait = group(sam, 'Wait for an answer');
+		await expect(wait.locator('output')).toHaveText('5 s');
+		await wait.getByRole('button', { name: 'Longer wait' }).click();
+		await expect(wait.locator('output')).toHaveText('6 s');
+		await expect.poll(async () => (await settingsOf(sam)).callWaitSec).toBe(6);
+		expect((await sam.request.put('/api/room/settings', { data: { patch: { callWaitSec: 1 } } })).ok()).toBe(true);
+		await expect(wait.locator('output')).toHaveText('1 s');
+		await wait.getByRole('button', { name: 'Shorter wait' }).click();
+		await expect(wait.locator('output')).toHaveText('Off');
+		await expect.poll(async () => (await settingsOf(sam)).callWaitSec).toBe(0);
+	});
+
 	test('C-02-AT-05: Only the singer saves { whoCanSkip }, the helper follows, Saved shows; another phone sees it', async ({
 		world
 	}) => {
@@ -285,8 +302,8 @@ test.describe('previewed', () => {
 	test('C-02-AT-10: Tab reaches each group; the arrow moves between options and Space saves', async ({ world }) => {
 		const sam = await world.openPhone('Sam');
 		await openTurns(sam);
-		// From the title (focused on arrival), Tab reaches the three groups in order; the lean page (#3695) keeps the
-		// quiet phone in the first card. The Now singing card setting went in #5305.
+		// From the title (focused on arrival), Tab reaches the four groups in order; the lean page (#3695) keeps the
+		// quiet phone in the first card, with #5161's call wait last. The Now singing card setting went in #5305.
 		const reached: string[] = [];
 		for (let i = 0; i < 40; i++) {
 			await sam.keyboard.press('Tab');
@@ -296,7 +313,12 @@ test.describe('previewed', () => {
 			});
 			if (name && !reached.includes(name)) reached.push(name);
 		}
-		expect(reached).toEqual(['Who can skip a song', 'Songs per guest', 'Skip a quiet phone after']);
+		expect(reached).toEqual([
+			'Who can skip a song',
+			'Songs per guest',
+			'Skip a quiet phone after',
+			'Wait for an answer'
+		]);
 		await option(sam, 'Who can skip a song', 'Anyone').focus();
 		await sam.keyboard.press('ArrowRight');
 		await expect(option(sam, 'Who can skip a song', 'Only the singer')).toBeFocused();

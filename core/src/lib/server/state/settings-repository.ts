@@ -146,6 +146,7 @@ export class SettingsRepository {
 			upForGrabs: row.upForGrabs,
 			whoCanSkip: row.whoCanSkip,
 			autoStartSec: row.autoStartSec,
+			callWaitSec: row.callWaitSec,
 			songsPerGuest: row.songsPerGuest as StoredRoomSettings['songsPerGuest'],
 			audioOutput: row.audioOutput,
 			songIntro: row.songIntro,

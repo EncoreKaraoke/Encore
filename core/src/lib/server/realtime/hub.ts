@@ -137,7 +137,7 @@ export interface HubDeps {
 	/** D-37: does one of these singers have a phone that shows Start? Then a song of theirs waits in its intro for it.
 	 *  Absent reads as no: the song starts at once, as it always has. */
 	showsStart?: (singerIds: string[]) => boolean;
-	/** #5161: does some TV show the intro (T-03)? Then a singer with no Start to tap is called for `CALL_SEC` before
+	/** #5161: does some TV show the intro (T-03)? Then a singer with no Start to tap is called for `callWaitSec` before
 	 *  their song starts. Absent reads as no. */
 	tvShowsIntro?: () => boolean;
 	/** Does this singer read away (`presence.ts`)? Absent reads as no. */

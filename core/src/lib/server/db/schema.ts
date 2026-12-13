@@ -463,6 +463,8 @@ export const roomSettings = sqliteTable('room_settings', {
 		.default('everyone'),
 	// The You're-up countdown (D-31, OD-08); 0 = tap only.
 	autoStartSec: integer('auto_start_sec').notNull().default(5),
+	// #5161: how long the TV calls a singer with no Start before the song plays.
+	callWaitSec: integer('call_wait_sec').notNull().default(5),
 	// D-43: songs a guest may have waiting; null = No limit.
 	songsPerGuest: integer('songs_per_guest').default(3),
 	audioOutput: text('audio_output', { enum: ['tv', 'soundbar', 'box'] })

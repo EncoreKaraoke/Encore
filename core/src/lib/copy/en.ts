@@ -703,7 +703,15 @@ export const en = keepDots({
 			grabs: { label: 'Up for grabs' },
 			skip: { label: 'Who can skip a song' },
 			limit: { label: 'Songs per guest', none: 'No limit' },
-			grace: { label: 'Skip a quiet phone after', hint: 'Their turn moves later', min: (m: number) => `${m} min` }
+			grace: { label: 'Skip a quiet phone after', hint: 'Their turn moves later', min: (m: number) => `${m} min` },
+			// #5161: the TV's call for a singer with no Start; 0 plays the song at once.
+			call: {
+				label: 'Wait for an answer',
+				off: 'Off',
+				sec: (s: number) => `${s} s`,
+				shorter: 'Shorter wait',
+				longer: 'Longer wait'
+			}
 		},
 		// C-12 Crates (§8): the room's list. A tile's caption is `caption(n)` plus one suffix.
 		crates: {
