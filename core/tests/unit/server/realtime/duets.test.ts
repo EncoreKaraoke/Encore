@@ -230,6 +230,22 @@ test('duet.ask: the asker takes it back before an answer; the ask is gone and no
 	expect(notices).toEqual([]);
 });
 
+test('duet.ask: the singer’s own invite or open call replaces the ask, and the asker hears no', () => {
+	const { state, theo, as, told } = room();
+	run({ op: 'duet.ask', turnId: 'theo2' }, as('ana'));
+	expect(run({ op: 'duet.invite', turnId: 'theo2', to: 'bo' }, theo)).toEqual(OK);
+	expect(byId(state, 'theo2').duet).toMatchObject({ state: 'invited', to: 'bo' });
+	expect(byId(state, 'theo2').duet?.asked).toBeUndefined();
+	run({ op: 'duet.ask', turnId: 'bo' }, as('kai'));
+	expect(run({ op: 'duet.open', turnId: 'bo' }, as('bo'))).toEqual(OK);
+	// A plain invite replaced by the singer's open call tells nobody: the invitee never asked.
+	run({ op: 'duet.open', turnId: 'theo2' }, theo);
+	expect(told.map(({ to, notice }) => ({ to, key: notice.key, by: notice.by }))).toEqual([
+		{ to: 'ana', key: 'notice.duetDeclined', by: { singerId: 'theo' } },
+		{ to: 'kai', key: 'notice.duetDeclined', by: { singerId: 'bo' } }
+	]);
+});
+
 test('duet.leave as “Sing it solo”: the singer on an invite; anyone else not_yours', () => {
 	const { state, theo, as } = room();
 	run({ op: 'duet.invite', turnId: 'theo2', to: 'ana' }, theo);

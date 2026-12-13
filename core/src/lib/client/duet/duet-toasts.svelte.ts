@@ -10,7 +10,8 @@ import { toast } from '$lib/components/enc/toast/toast';
 import { ops } from '$lib/client/shell/session';
 import { openDuetSheet } from '$lib/client/shell/history.svelte';
 import { reorderLine } from '$lib/client/drawer/line';
-import { duetChangeOf, watchedDuets } from './duet';
+import { lineSpotOf } from '$lib/client/turn/waiting';
+import { asksAnswered, duetChangeOf, watchedDuets } from './duet';
 
 const nameOf = (id: string) => party.people.get(id)?.firstName ?? t.state.someone;
 const titleOf = (songId: string) => party.songs.get(songId)?.title ?? '';
@@ -36,6 +37,30 @@ export function useDuetToasts(): void {
 			seen = Object.fromEntries(mine.map((x) => [x.id, { duet: x.duet }]));
 		});
 	});
+	// #4515: a yes to your ask makes you the partner on their turn, which is not one of yours.
+	let asked = new Set<string>();
+	$effect(() => {
+		// Copied here, tracked, as `watchedDuets` does: the store patches a turn's duet in place.
+		const turns = party.lineOrder
+			.map((id) => party.turns.get(id))
+			.filter((x): x is Turn => !!x)
+			.map((x) => ({
+				id: x.id,
+				singer: x.singer,
+				songId: x.songId,
+				duet: x.duet ? { ...x.duet } : null,
+				partner: x.partner ? { singerId: x.partner.singerId } : null
+			}));
+		const me = party.me?.singerId;
+		untrack(() => {
+			const { yes, pending } = asksAnswered(asked, turns, me);
+			for (const turn of yes) {
+				const spot = lineSpotOf(party.lineOrder, party.turns, turn.id) ?? 1;
+				toast.info(t.toast.duet.yes(titleOf(turn.songId), nameOf(turn.singer.singerId), spot));
+			}
+			asked = pending;
+		});
+	});
 }
 
 /** `notice.duetDeclined` for one of your turns: "{name} said not this time." with Ask someone else, which takes the
@@ -43,7 +68,12 @@ export function useDuetToasts(): void {
 export function declinedToast(n: RoomNotice, mine: ReadonlyMap<string, string>): boolean {
 	if (n.key !== 'notice.duetDeclined' || !n.turnId) return false;
 	const songId = mine.get(n.turnId);
-	if (!songId) return false;
+	// Not your turn: you asked to join it (#4515), and its singer said no or put the turn to someone else. The turn
+	// stays theirs, so there is nothing to take out.
+	if (!songId) {
+		toast.info(t.toast.duet.declined(nameOf(n.by.singerId)));
+		return true;
+	}
 	const turnId = n.turnId;
 	// Only a pick still waiting is taken out (#5330): the turn on stage is the song being sung, never removed.
 	const waiting = () => party.turns.has(turnId) && party.now?.turnId !== turnId;

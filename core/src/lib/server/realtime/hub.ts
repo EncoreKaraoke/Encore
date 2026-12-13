@@ -619,8 +619,11 @@ function askOf(ask: QueueEntry['duet'], nowMs: number): QueueEntry['duet'] {
 function duetNotice(op: QueueOp, target: QueueEntry, deps: HubDeps): void {
 	const at = new Date(nowOf(deps)).toISOString();
 	// An ask (#4515) was the other way round: its singer declined, so the one who asked hears it.
-	const asked = target.duet?.asked ? target.duet.to : undefined;
-	if (op.op === 'duet.decline')
+	const asked = target.duet?.state === 'invited' && target.duet.asked ? target.duet.to : undefined;
+	// The singer inviting someone else or opening the turn replaces a pending ask: the one who asked hears no, as for
+	// a decline. A turn has one duet at a time, so an ask never waits under an invite.
+	const replaced = asked && (op.op === 'duet.invite' || op.op === 'duet.open');
+	if (op.op === 'duet.decline' || replaced)
 		deps.noticeTo?.(asked ?? target.singerId, {
 			key: 'notice.duetDeclined',
 			by: { singerId: deps.actorSingerId! },

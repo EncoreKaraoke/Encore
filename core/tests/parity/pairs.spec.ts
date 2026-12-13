@@ -545,6 +545,8 @@ const G10_ALT_ROW =
 	"#3760: wide, the cant sheet's first alternative draws its artist line and Sung tag 1 px higher than the prototype's; the dialog's edges and the title match";
 const G10_TWIN_STACK =
 	"DL-BLD-79 (#3866): at 320 the sheet's twin buttons keep one-line labels and stack, where the prototype's sit side by side, each label on two lines; the subtitle wraps between DotLine items (#3865), where the prototype's starts a line with its dot";
+const G10_ASK =
+	"#4515 (intended diff): the song is already Jo's turn, so the sheet offers Sing with Jo and Add mine; the prototype predates the ask";
 const TWIN_WHOLE =
 	"#4148: at 320 a twin row wraps whole buttons, each label on one line, where the prototype's sit side by side and break their labels";
 const DOTS_WHOLE =
@@ -769,11 +771,18 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 		[
 			'G-10 Ready, not in line ("You\'d be 3rd · about 10 min")',
 			'G-10 Your next pick ("Your next turn · 3rd · …")',
-			'G-10 In the line, another song ("Goes in your songs, a later round")',
 			'G-10 Needs prep',
 			'G-10 Wide (centred dialog)'
 		].map((k) => [k, { p320: G10_TWIN_STACK }])
 	),
+	// #4515 (intended diff): at theo Jo already has Dancing Queen in the line, so the app's sheet says "Jo has it · 1st"
+	// and offers Sing with Jo, then Add mine; the prototype predates the ask and adds a later round.
+	'G-10 In the line, another song ("Goes in your songs, a later round")': {
+		p390: G10_ASK,
+		p320: G10_ASK,
+		t768: G10_ASK,
+		w1024: G10_ASK
+	},
 	'G-10 Last call, might not make it': { p320: DOTS_WHOLE },
 	'G-15 last call': { p320: DOTS_WHOLE },
 	'G-31 not kept': { p320: DOTS_WHOLE },

@@ -6,6 +6,9 @@ import {
 	EXPIRY_SLACK_MS,
 	acceptRefusal,
 	askOf,
+	askableTurn,
+	askerOf,
+	asksAnswered,
 	duetChangeOf,
 	firstInvite,
 	inviteFor,
@@ -55,6 +58,43 @@ const turn = (id: string, over: Partial<Turn> = {}): Turn => ({
 	out: false,
 	round: 1,
 	...over
+});
+
+test('#4515: an ask is answered by the turn’s singer, never by the one who asked, and names the asker', () => {
+	const expiresAt = new Date(T + 60_000).toISOString();
+	const asked = turn('t1', { duet: { state: 'invited', to: 'sam', asked: true, expiresAt } });
+	const turns = new Map([['t1', asked]]);
+	expect(inviteFor(turns, 't1', 'sam', T)).toBeNull();
+	expect(inviteFor(turns, 't1', 'priya', T)?.id).toBe('t1');
+	expect(askerOf(asked)).toBe('sam');
+	expect(askerOf(turn('t2', { duet: { state: 'invited', to: 'jo' } }))).toBe('priya');
+});
+
+test('#4515: the song sheet asks the earliest turn with the song, someone else’s, duet-free, its singer here', () => {
+	const here = (id: string) => id !== 'gone';
+	const turns = new Map([
+		['a', turn('a', { songId: 'other' })],
+		['b', turn('b', { singer: { singerId: 'jo' } })],
+		['c', turn('c', { singer: { singerId: 'kai' } })]
+	]);
+	expect(askableTurn(['a', 'b', 'c'], turns, 'islands', 'sam', here)?.id).toBe('b');
+	expect(askableTurn(['a', 'b'], turns, 'islands', 'jo', here)).toBeNull();
+	turns.set('b', turn('b', { singer: { singerId: 'jo' }, duet: { state: 'open' } }));
+	expect(askableTurn(['b', 'c'], turns, 'islands', 'sam', here)).toBeNull();
+	turns.set('b', turn('b', { singer: { singerId: 'gone' } }));
+	expect(askableTurn(['b'], turns, 'islands', 'sam', here)).toBeNull();
+	expect(askableTurn(['b'], turns, 'islands', undefined, here)).toBeNull();
+});
+
+test('#4515: the asker hears yes once their ask’s turn is joined with them as the partner', () => {
+	const ask = turn('t1', { duet: { state: 'invited', to: 'sam', asked: true } });
+	const first = asksAnswered(new Set(), [ask], 'sam');
+	expect([...first.pending]).toEqual(['t1']);
+	expect(first.yes).toEqual([]);
+	const joined = turn('t1', { duet: { state: 'joined' }, partner: { singerId: 'sam' } });
+	expect(asksAnswered(first.pending, [joined], 'sam').yes.map((x) => x.id)).toEqual(['t1']);
+	// A duet you never asked for is not a yes to you.
+	expect(asksAnswered(new Set(), [joined], 'sam').yes).toEqual([]);
 });
 
 test('G-28-AT-05: Who with is everyone here but you and whoever is singing, in the room order', () => {

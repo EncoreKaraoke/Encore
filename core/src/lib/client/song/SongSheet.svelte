@@ -4,7 +4,8 @@
   line for your own pick, Add anyway at last call, or a disabled Can't add tonight with its reason. The song follows
   the store live (`song.upsert`). Report a lyrics problem takes the sheet's place. Loaded only when it opens (AR-08).
   In G-21's swap mode the footer says whose place it takes and the primary is Swap it in. Save to playlist opens G-15
-  over it; Sing together opens G-28 in its place.
+  over it; Sing together opens G-28 in its place. A song already someone else's turn says "Jo has it · 2nd", and its
+  primary is Sing with Jo (`duet.ask`, #4515), with Add mine beside Save.
   shortcut: G-25's turn swap comes with its screen. -->
 <script lang="ts">
 	import { t, mmss } from '$lib/copy';
@@ -44,6 +45,9 @@
 	import { placeLine, previewOf, primaryOf } from './song';
 	import { songDetail } from './detail';
 	import { SAVED_CHANGED } from '$lib/client/playlists/save';
+	import { askableTurn } from '$lib/client/duet/duet';
+	import { lineSpotOf } from '$lib/client/turn/waiting';
+	import { ops } from '$lib/client/shell/session';
 
 	let { id, onclose }: { id: string; onclose: () => void } = $props();
 
@@ -133,6 +137,22 @@
 	// G-21: while a pick is being swapped, a song you could add swaps in instead (not one you already have, nor a cant).
 	const swapFor = $derived(primary === 'add' || primary === 'late' ? swapping.at : null);
 	const place = $derived(facts ? placeLine(facts) : null);
+	// #4515: the song is already someone else's turn in the line, so Sing with them comes first and Add mine after. Not
+	// while you sing (core refuses the ask), nor in swap mode or at last call.
+	const held = $derived(
+		primary === 'add' && !swapFor && !singing
+			? askableTurn(party.lineOrder, party.turns, id, party.me?.singerId, (s) => !!party.people.get(s)?.here)
+			: null
+	);
+	const holder = $derived(held ? (party.personView(held.singer.singerId)?.firstName ?? t.state.someone) : '');
+
+	/** Sing with: asks to join their turn (`duet.ask`), and the sheet closes on it; their yes or no comes as a toast. */
+	function ask(): void {
+		if (!held) return;
+		const name = holder;
+		ops()?.run({ op: 'duet.ask', turnId: held.id }, { message: t.toast.duet.asked(name) });
+		onclose();
+	}
 
 	/** Add closes the sheet first; the toast follows on the ack (§6). A banned song's stays open: its refusal's popup
 	 *  opens over the sheet and closes back to this Add (D-49, G-06 §12). */
@@ -234,6 +254,10 @@
 	{#snippet footer()}
 		{#if swapFor}
 			<p class="when">{t.song.when.replaces(swapFor.title)}</p>
+		{:else if held}
+			<p class="when" data-held>
+				{t.song.when.has(holder, lineSpotOf(party.lineOrder, party.turns, held.id) ?? 1)}
+			</p>
 		{:else if song && place}
 			<p class="when">
 				<DotLine text={place.text + (place.late ?? '')} last={place.late ? lateBold : undefined} />
@@ -244,6 +268,10 @@
 			<!-- G-21 swap mode: this song takes the place of the pick being swapped, and the drawer opens at The line. -->
 			<Button variant="primary" size="action" block onclick={() => swapIn(view)}
 				><Restart aria-hidden="true" />{t.song.swapIn}</Button
+			>
+		{:else if held}
+			<Button variant="primary" size="action" block onclick={ask}
+				><Duet aria-hidden="true" />{t.duet.invite.yes(holder)}</Button
 			>
 		{:else if primary === 'add'}
 			<Button variant="primary" size="action" block onclick={add}><Plus aria-hidden="true" />{t.song.addLabel}</Button>
@@ -280,6 +308,9 @@
 				</Button>
 				{#if !swapFor && primary === 'late'}
 					<Button variant="secondary" size="mini" onclick={add}><Plus aria-hidden="true" />{t.song.addAnyway}</Button>
+				{:else if held}
+					<!-- #4515: Add mine adds it as today, a second turn of the same song. -->
+					<Button variant="secondary" size="mini" onclick={add}><Plus aria-hidden="true" />{t.song.addMine}</Button>
 				{:else if !swapFor && primary === 'add'}
 					<!-- `.sfoot .btn-quiet`: a quiet footer button is a full tap high, in `mini`'s small type. -->
 					<Button

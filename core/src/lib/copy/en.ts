@@ -1148,9 +1148,12 @@ export const en = keepDots({
 			lastCallFits: (n: number) => `Last call: about ${plural(n, 'song', 'songs')} left tonight · you'd be last`,
 			lastCallLead: (n: number) => `Last call: about ${plural(n, 'song', 'songs')} left tonight · `,
 			lastCallLate: 'might not make it tonight',
-			replaces: (title: string) => `Takes the place of ${title}`
+			replaces: (title: string) => `Takes the place of ${title}`,
+			// #4515: the song is already someone else's turn in the line.
+			has: (name: string, place: number) => `${name} has it · ${ord(place)}`
 		},
 		addLabel: 'Add',
+		addMine: 'Add mine',
 		swapIn: 'Swap it in',
 		adding: 'Adding…',
 		seeLine: 'See it in the line',
@@ -1587,6 +1590,8 @@ export const en = keepDots({
 		// G-28: a duet asked, answered or claimed. Its "Already in your songs" is `add.dup`.
 		duet: {
 			inviteSent: (name: string, title: string) => `Invite sent to ${name}. ${title} is in your songs.`,
+			// #4515: you asked to join their turn.
+			asked: (name: string) => `Asked ${name}.`,
 			inviteIn: (name: string, title: string) => `${name} is in. You're singing ${title} together.`,
 			declined: (name: string) => `${name} said not this time.`,
 			posted: (me: string, title: string) => `Posted on the TV: ${me} needs a partner for ${title}.`,

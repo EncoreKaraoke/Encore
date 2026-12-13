@@ -190,6 +190,55 @@ test('flow 08: Sam says No thanks → "Sam said not this time" → Ask someone e
 	await worker.stop();
 });
 
+test('flow 08 (#4515): the song is already Sam’s → Sam has it → Sing with Sam → Sam says yes on Sam’s own turn', async ({
+	world
+}, testInfo) => {
+	test.setTimeout(240_000);
+	const { worker, jo, priya, sam, mine, sent } = await room(world);
+	await holdStage(jo);
+	await queueReady(sam, 'caroline');
+	let turnId = '';
+
+	await test.step('Priya opens the song: "Sam has it", Sing with Sam first, Add mine beside Save', async () => {
+		await priya.locator(`${SHELF} [data-song-card="tile"]`).filter({ hasText: mine }).locator('.open').click();
+		const sheet = priya.locator(SONG);
+		await expect(sheet.locator('[data-held]')).toHaveText(/Sam has it\s·\s\d+(st|nd|rd|th)/, { timeout: 10_000 });
+		await expect(sheet.getByRole('button', { name: 'Add mine' })).toBeVisible();
+		await expect(sheet.getByRole('button', { name: 'Sing together' })).toHaveCount(0);
+		await priya.screenshot({ path: testInfo.outputPath('g10-sam-has-it-390.png') });
+		await sheet.getByRole('button', { name: 'Sing with Sam' }).click();
+		await expect(toastSaying(priya, 'Asked Sam.')).toBeVisible({ timeout: 10_000 });
+		const asks = sentOps(sent.priya, 'duet.ask');
+		expect(asks).toEqual([{ op: 'duet.ask', turnId: expect.stringMatching(UUID) }]);
+		turnId = asks[0]?.turnId ?? '';
+		// Priya's own phone never offers her ask back to her as an invite.
+		await priya.goto('/line');
+		await expect(priya.locator('[data-region="duet-invite-banner"]')).toHaveCount(0);
+	});
+
+	await test.step('Sam: the banner names Priya; the ask has no "when" line, it is Sam’s own turn', async () => {
+		await sam.goto('/line');
+		const banner = sam.locator('[data-region="duet-invite-banner"]');
+		await expect(banner).toContainText('Priya asked you to sing', { timeout: 10_000 });
+		await banner.click();
+		const invite = sam.locator(INVITE);
+		await expect(invite.getByRole('heading', { name: 'Priya wants to sing with you' })).toBeVisible();
+		await expect(invite.locator('.when')).toHaveCount(0);
+		await sam.screenshot({ path: testInfo.outputPath('g28-priya-asks-390.png') });
+	});
+
+	await test.step('Sam says yes → both phones: singing it together on Sam’s turn', async () => {
+		await sam.locator(INVITE).getByRole('button', { name: 'Sing with Priya' }).click();
+		await expect.poll(() => sentOps(sent.sam, 'duet.accept')).toEqual([{ op: 'duet.accept', turnId }]);
+		await expect(
+			toast(priya).getByText(new RegExp(`You're singing ${mine} with Sam\\. \\d+(st|nd|rd|th) in line\\.`))
+		).toBeVisible({ timeout: 10_000 });
+		// B1: the turn stays Sam's, so Priya spends no pick.
+		expect(sentOps(sent.priya, 'line.add')).toEqual([]);
+	});
+	await worker.stop();
+});
+
 /** Loads `at` with `state` until `ready` holds, then runs `check`; a real-room frame that resyncs a surface starts
  *  it over (the fixture reaches open sockets only, D-32). */
 async function whileShowing(
