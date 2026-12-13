@@ -7,7 +7,7 @@ import { eq } from 'drizzle-orm';
 import type { Media, QueueEntry, QueueOp } from '$lib/contract';
 import { readSidecar, sidecarFromMedia, writeSidecar } from '$lib/server/media/sidecar';
 import { likelyPairs, markDifferent, mergeSongs, moveHistory, songKey } from '$lib/server/media/same-song';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { crateItems, performances, playlistItems, plays } from '$lib/server/db/schema';
 
 const NOW = 1_788_400_000_000;
@@ -143,7 +143,7 @@ describe('mergeSongs', () => {
 
 describe('moveHistory', () => {
 	it('moves plays, recaps and saves, and a singer who saved both keeps one', () => {
-		const db = migratedDb();
+		const db = seedRows(migratedDb(), { participants: ['s1'] });
 		const keep = song('keep', { title: 'Mr. Brightside' });
 		const drop = song('drop', { sourceRef: 'yt-drop' });
 		db.insert(plays).values({ id: 'p1', mediaId: 'drop', entryId: 'e1', at: NOW }).run();

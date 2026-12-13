@@ -1,7 +1,7 @@
 // #2423 (D-20, AR-23): `RoomView.nightId` names the night, not the room. A box keeps one room for good, so the
 // phone's offline queue scopes its ops by this: one id from the night's first snapshot on, a new one every night.
 import { expect, test } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb as emptyDb, seedRows } from '$lib/server/db/test-db';
 import { nights, rooms } from '$lib/server/db/schema';
 import { NIGHT_GAP_MS, NightLog, type Turn } from '$lib/server/nights/repository';
 import { diffSnapshots } from '$lib/server/realtime/room-diff';
@@ -10,6 +10,7 @@ import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
 import type { PlaybackState } from '$lib/contract';
 
 const T0 = 1_700_000_000_000;
+const migratedDb = () => seedRows(emptyDb(), { participants: ['theo'] });
 const turn = (entryId: string, startedAt: number): Turn => ({
 	roomId: 'room-1',
 	singerId: 'theo',
@@ -55,8 +56,9 @@ test('asking for the night before its first turn writes no nights row', () => {
 });
 
 test('a restart before the first turn keeps the id phones were sent; the night that takes it clears it (#4051)', () => {
-	const db = migratedDb();
+	const db = emptyDb();
 	db.insert(rooms).values({ id: 'room-1', code: 'PINE42', createdAt: T0 }).run();
+	seedRows(db, { participants: ['theo'], room: 'room-1' });
 	const named = new NightLog(db).nightOf('room-1', T0);
 	// A replayed offline op carries this id, and the room refuses any other (#4027).
 	const restarted = new NightLog(db);
@@ -75,8 +77,9 @@ test('a restart before the first turn keeps the id phones were sent; the night t
 });
 
 test("End the night that fails to write the night's row keeps the named id (#4061)", () => {
-	const db = migratedDb();
+	const db = emptyDb();
 	db.insert(rooms).values({ id: 'room-1', code: 'PINE42', createdAt: T0 }).run();
+	seedRows(db, { participants: ['theo'], room: 'room-1' });
 	const log = new NightLog(db);
 	const named = log.nightOf('room-1', T0);
 	// A row already under that id, long over, makes the songless night's insert fail.

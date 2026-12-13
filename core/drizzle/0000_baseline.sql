@@ -158,7 +158,9 @@ CREATE TABLE `lyrics_reports` (
 	`created_at` integer NOT NULL,
 	`closed_at` integer,
 	`closed_by` text,
-	`closed_reason` text
+	`closed_reason` text,
+	FOREIGN KEY (`by_singer_id`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`by_person_id`) REFERENCES `people`(`id`) ON UPDATE no action ON DELETE set null
 );
 --> statement-breakpoint
 CREATE INDEX `lyrics_reports_created_idx` ON `lyrics_reports` (`created_at`);--> statement-breakpoint
@@ -227,7 +229,9 @@ CREATE TABLE `night_discards` (
 	`why` text NOT NULL,
 	`sang_before` integer DEFAULT false NOT NULL,
 	`settled_at` integer,
-	PRIMARY KEY(`night_id`, `singer_id`, `why`)
+	PRIMARY KEY(`night_id`, `singer_id`, `why`),
+	FOREIGN KEY (`singer_id`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`person_id`) REFERENCES `people`(`id`) ON UPDATE no action ON DELETE set null
 );
 --> statement-breakpoint
 CREATE TABLE `night_opt_outs` (
@@ -244,7 +248,9 @@ CREATE TABLE `nights` (
 	`place` text,
 	`closed_at` integer,
 	`ended_by_singer_id` text,
-	`ended_by_person_id` text
+	`ended_by_person_id` text,
+	FOREIGN KEY (`ended_by_singer_id`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE set null,
+	FOREIGN KEY (`ended_by_person_id`) REFERENCES `people`(`id`) ON UPDATE no action ON DELETE set null
 );
 --> statement-breakpoint
 CREATE INDEX `nights_room_idx` ON `nights` (`room_id`,`ended_at`);--> statement-breakpoint
@@ -298,7 +304,11 @@ CREATE TABLE `performances` (
 	`guide_level` real,
 	`cheers` integer DEFAULT 0 NOT NULL,
 	`partner_singer_id` text,
-	`partner_person_id` text
+	`partner_person_id` text,
+	FOREIGN KEY (`singer_id`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`person_id`) REFERENCES `people`(`id`) ON UPDATE no action ON DELETE set null,
+	FOREIGN KEY (`partner_singer_id`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE set null,
+	FOREIGN KEY (`partner_person_id`) REFERENCES `people`(`id`) ON UPDATE no action ON DELETE set null
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `performances_entry_idx` ON `performances` (`entry_id`);--> statement-breakpoint
@@ -488,7 +498,9 @@ CREATE TABLE `search_log` (
 	`singer_id` text,
 	`person_id` text,
 	`q` text NOT NULL,
-	`at` integer NOT NULL
+	`at` integer NOT NULL,
+	FOREIGN KEY (`singer_id`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`person_id`) REFERENCES `people`(`id`) ON UPDATE no action ON DELETE set null
 );
 --> statement-breakpoint
 CREATE INDEX `search_log_room_at_idx` ON `search_log` (`room_id`,`at`);--> statement-breakpoint

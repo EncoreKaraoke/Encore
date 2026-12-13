@@ -1,13 +1,14 @@
 // #2326 (D-20): `Person.sungTonight` counts the singer's songs finished tonight. Failed and skipped turns are not
 // songs sung, and someone who doesn't keep their nights is not counted, as on "Tonight".
 import { expect, test } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb as emptyDb, seedRows } from '$lib/server/db/test-db';
 import { NightLog, type Turn } from '$lib/server/nights/repository';
 import { buildRoomSnapshot, type Sync } from '$lib/server/realtime/room-snapshot';
 import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
 import type { PlaybackState } from '$lib/contract';
 
 const T0 = 1_700_000_000_000;
+const migratedDb = () => seedRows(emptyDb(), { participants: ['theo', 'maya'], room: 'room-1' });
 const turn = (entryId: string, end: Turn['end'], singerId = 'theo'): Turn => ({
 	roomId: 'room-1',
 	singerId,
