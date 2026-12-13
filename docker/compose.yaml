@@ -157,6 +157,7 @@ services:
       # installed engines at startup (host/hardware.py), so a wrong guess here is worse than no value. The
       # full list of worker variables is in the README's Configuration section.
       - ENCORE_DEVICE=${ENCORE_DEVICE:-}
+      - ENCORE_ROFORMER_DEVICE=${ENCORE_ROFORMER_DEVICE:-}
       - ENCORE_WORKER_CONCURRENCY=${ENCORE_WORKER_CONCURRENCY:-}
       - ENCORE_ASR_MODEL=${ENCORE_ASR_MODEL:-base}
       - ENCORE_FLAC_LEVEL=${ENCORE_FLAC_LEVEL:-}
