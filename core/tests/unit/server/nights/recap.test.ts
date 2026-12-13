@@ -20,7 +20,8 @@ const TITLES: Record<string, string> = {
 
 function setup() {
 	const singers = ['ana', 'ben', 'cy', 'dee', 'eve', 'maya', 'mina', 'priya', 'ruth', 'theo'];
-	const nights = new NightLog(seedRows(migratedDb(), { participants: singers, room: ROOM }));
+	const db = seedRows(migratedDb(), { participants: singers, room: ROOM });
+	const nights = new NightLog(db);
 	const mediaById = new Map<string, Media>(
 		Object.entries(TITLES).map(([id, title]) => [id, { id, title, artist: `${title} band` } as Media])
 	);
@@ -47,9 +48,11 @@ function setup() {
 			guideLevel: null,
 			...(opts.partner ? { partnerSingerId: opts.partner, partnerPersonId: null } : {})
 		};
+		const fans = Array.from({ length: opts.cheers ?? 0 }, (_, i) => `fan-${n}-${i}`);
+		seedRows(db, { participants: fans, room: ROOM });
 		const counts = {
 			keyChanges: 0,
-			cheerers: new Map(Array.from({ length: opts.cheers ?? 0 }, (_, i) => [`fan-${n}-${i}`, startedAt]))
+			cheerers: new Map(fans.map((id) => [id, { by: { singerId: id }, at: startedAt }]))
 		};
 		// As recordTurn does: an opted-out singer's turn is held, never written.
 		if (nights.isRecording([singerId])) nights.record(turn, counts);

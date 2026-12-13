@@ -95,7 +95,7 @@ function pending(app: EncoreApp) {
 }
 
 const owns = (owner: HistoryOwner, row: PlaylistRow) =>
-	row.ownerKind === 'person' ? row.ownerId === owner.personId : row.ownerId === owner.singerId;
+	row.personId ? row.personId === owner.personId : row.singerId === owner.singerId;
 
 /** Delete the caller's playlist; the token puts it back within RESTORE_MS. Null when it is not theirs. */
 export function deletePlaylist(app: EncoreApp, owner: HistoryOwner, id: string): string | null {

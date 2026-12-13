@@ -3,7 +3,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { and, eq, lte, ne, notInArray, or, sql } from 'drizzle-orm';
 import type { DB } from '../db/index';
-import { accountMerges, people, personDevices, personLogins, playlists } from '../db/schema';
+import { accountMerges, people, personDevices, personLogins } from '../db/schema';
 import { hashToken } from '../singers/repository';
 import { movePersonRefs } from './person-refs';
 import { ulid, type Slot } from '../../contract';
@@ -343,7 +343,7 @@ export class PeopleRepository {
 
 	/**
 	 * Merge `fromId` into `intoId` in ONE transaction (the admin Accounts page): every column naming the person moves
-	 * (`PERSON_REFS`: phones, nights, duets, cheers, searches, reports), and so do the playlists; `intoId`'s login wins
+	 * (`PERSON_REFS`: phones, nights, duets, cheers, playlists, searches, reports); `intoId`'s login wins
 	 * and `fromId`'s goes with it. The stricter night choice wins: if either opted out, `intoId` ends up opted out
 	 * (#1676). A side whose phones would come out admin without having been is signed out first, as granting admin
 	 * does (#4529).
@@ -360,10 +360,6 @@ export class PeopleRepository {
 			] as const)
 				if (admin && !was) tx.delete(personDevices).where(eq(personDevices.personId, id)).run();
 			movePersonRefs(tx, fromId, intoId);
-			tx.update(playlists)
-				.set({ ownerId: intoId })
-				.where(and(eq(playlists.ownerKind, 'person'), eq(playlists.ownerId, fromId)))
-				.run();
 			const intoHasLogin = tx.select().from(personLogins).where(eq(personLogins.personId, intoId)).all().length > 0;
 			if (intoHasLogin) tx.delete(personLogins).where(eq(personLogins.personId, fromId)).run();
 			else tx.update(personLogins).set({ personId: intoId }).where(eq(personLogins.personId, fromId)).run();

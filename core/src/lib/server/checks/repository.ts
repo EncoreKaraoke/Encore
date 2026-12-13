@@ -25,8 +25,8 @@ export class CheckState {
 		this.#db = db;
 	}
 
-	/** `hidden_by` and `asked_by` hold the plain singer id, so the guest prune sees the stamp names them (#5421); the
-	 *  PersonRef's `personId` is read back from `participants`. */
+	/** `hidden_by` and `asked_by` reference the participant (#5429), null for nobody (an admin with no phone in the
+	 *  room, or a participant since deleted); `*_at` alone says the stamp is there. `personId` is read back. */
 	marks(roomId: string): Map<CheckId, CheckMarks> {
 		const rows = this.#db.select().from(roomCheckState).where(eq(roomCheckState.roomId, roomId)).all();
 		const ids = [...new Set(rows.flatMap((r) => [r.hiddenBy, r.askedBy]).filter((id): id is string => id !== null))];
@@ -41,7 +41,8 @@ export class CheckState {
 						.map((s) => [s.id, s.personId])
 		);
 		const stamp = (singerId: string | null, at: number | null): Stamp | undefined => {
-			if (singerId === null || at === null) return undefined;
+			if (at === null) return undefined;
+			if (singerId === null) return { by: { singerId: '' }, at };
 			const personId = people.get(singerId);
 			return { by: personId ? { singerId, personId } : { singerId }, at };
 		};
@@ -54,7 +55,7 @@ export class CheckState {
 	}
 
 	hide(roomId: string, checkId: CheckId, s: Stamp): void {
-		const set = { hiddenBy: s.by.singerId, hiddenAt: s.at };
+		const set = { hiddenBy: s.by.singerId || null, hiddenAt: s.at };
 		this.#db
 			.insert(roomCheckState)
 			.values({ roomId, checkId, ...set })
@@ -72,7 +73,7 @@ export class CheckState {
 
 	/** D-14: one ask per check per night; asking again moves who and when, and is news to the admin again. */
 	ask(roomId: string, checkId: CheckId, s: Stamp): void {
-		const set = { askedBy: s.by.singerId, askedAt: s.at };
+		const set = { askedBy: s.by.singerId || null, askedAt: s.at };
 		this.#db
 			.insert(roomCheckState)
 			.values({ roomId, checkId, ...set })

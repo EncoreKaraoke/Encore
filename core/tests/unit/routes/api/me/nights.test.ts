@@ -1,7 +1,7 @@
 // Your night (proposal 29, PR 2): one row per finished, skipped or failed turn, its own singer's only to read, opt out of
 // or delete, and a guest's gone after 90 days.
 import { test, expect, afterEach } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { HostKey } from '$lib/server/host-key';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { PeopleRepository, DEVICE_COOKIE } from '$lib/server/people/repository';
@@ -48,6 +48,8 @@ function installApp() {
 	const db = migratedDb();
 	const rooms = new RoomRepository(db);
 	const room = rooms.ensureActive(T0);
+	// The phones that cheer: a cheer row names a participant.
+	seedRows(db, { participants: ['fan', ...Array.from({ length: 7 }, (_, i) => `fan-${i}`)], room: room.id });
 	const app = {
 		db,
 		rooms,
@@ -171,8 +173,8 @@ test('cheers (in people) and key changes are counted per turn, and the key it en
 	const a = queue(app, singer.id, 'm1');
 	play(deps);
 	// D-06: seven people, one of whom tapped ten times.
-	for (let i = 0; i < 7; i++) app.nights.cheered(a.id, `fan-${i}`, T0);
-	for (let i = 0; i < 10; i++) app.nights.cheered(a.id, 'fan-0', T0 + i);
+	for (let i = 0; i < 7; i++) app.nights.cheered(a.id, { singerId: `fan-${i}` }, T0);
+	for (let i = 0; i < 10; i++) app.nights.cheered(a.id, { singerId: 'fan-0' }, T0 + i);
 	handlePlayerCommand({ cmd: 'key', entryId: a.id, semitones: -1 }, { ...deps, actorSingerId: singer.id });
 	handlePlayerCommand({ cmd: 'key', entryId: a.id, semitones: -2 }, { ...deps, actorSingerId: singer.id });
 	// The same key again is not a change.
@@ -201,7 +203,7 @@ test("Don't keep my nights stops new rows, and turning it back on records again"
 	expect(await off.json()).toEqual({ ok: true, data: { keep: false } });
 	const a = queue(app, singer.id, 'm1');
 	play(deps);
-	app.nights.cheered(a.id, 'fan', T0);
+	app.nights.cheered(a.id, { singerId: 'fan' }, T0);
 	handleTelemetry({ entryId: a.id, positionSec: 200, ended: true }, deps);
 	expect(rows(app)).toEqual([]);
 
@@ -236,10 +238,10 @@ test("another singer's night is 404, and the list and delete touch only your own
 	const t = queue(app, theo.singer.id, 'm1');
 	const m = queue(app, maya.singer.id, 'm2');
 	play(deps);
-	app.nights.cheered(t.id, 'fan', T0);
+	app.nights.cheered(t.id, { singerId: 'fan' }, T0);
 	handleTelemetry({ entryId: t.id, positionSec: 200, ended: true }, deps);
 	app.clock += 1000;
-	for (let i = 0; i < 5; i++) app.nights.cheered(m.id, `fan-${i}`, T0);
+	for (let i = 0; i < 5; i++) app.nights.cheered(m.id, { singerId: `fan-${i}` }, T0);
 	handleTelemetry({ entryId: m.id, positionSec: 200, ended: true }, deps);
 
 	// The night has ended: D-35's list holds ended nights only.
@@ -348,11 +350,14 @@ test('a Delete me landing between a turn ending and its row being written leaves
 
 test('a turn that leaves the stage without ending drops its counts when the next turn counts', () => {
 	const { app } = installApp();
-	app.nights.cheered('removed-mid-song', 'fan', T0);
+	app.nights.cheered('removed-mid-song', { singerId: 'fan' }, T0);
 	app.nights.keyChanged('removed-mid-song');
-	app.nights.cheered('next-turn', 'fan', T0);
+	app.nights.cheered('next-turn', { singerId: 'fan' }, T0);
 	expect(app.nights.take('removed-mid-song')).toEqual({ keyChanges: 0, cheerers: new Map() });
-	expect(app.nights.take('next-turn')).toEqual({ keyChanges: 0, cheerers: new Map([['fan', T0]]) });
+	expect(app.nights.take('next-turn')).toEqual({
+		keyChanges: 0,
+		cheerers: new Map([['fan', { by: { singerId: 'fan' }, at: T0 }]])
+	});
 });
 
 test("a guest's opt-out carries to the person they keep", async () => {

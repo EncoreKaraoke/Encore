@@ -14,6 +14,7 @@ import {
 	performanceCheers,
 	performances,
 	playbackState,
+	playlists,
 	queueEntries,
 	roomCheckState,
 	rooms,
@@ -23,12 +24,13 @@ import {
 export const SINGER_REFS: readonly Column[] = [
 	performances.singerId,
 	performances.partnerSingerId,
-	performanceCheers.personKey,
+	performanceCheers.singerId,
 	queueEntries.singerId,
 	queueEntries.partnerSingerId,
 	jobs.singerId,
 	nights.endedBySingerId,
-	nightOptOuts.subjectId,
+	nightOptOuts.singerId,
+	playlists.singerId,
 	nightDiscards.singerId,
 	lyricsReports.bySingerId,
 	searchLog.singerId,
@@ -48,6 +50,5 @@ export const SINGER_REFS: readonly Column[] = [
 	playbackState.pausedBy
 ];
 
-/** Handled by name: `pruneIdleGuests` checks a playlist only when `owner_kind = 'singer'`, and
- *  `lyrics_reports.closed_by` holds an `admin:` label, never a singer id. */
-export const SINGER_REFS_BY_NAME = ['playlists.owner_id', 'lyrics_reports.closed_by'] as const;
+/** Handled by name: `lyrics_reports.closed_by` holds an `admin:` label, never a singer id. */
+export const SINGER_REFS_BY_NAME = ['lyrics_reports.closed_by'] as const;

@@ -3,7 +3,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { and, eq, gte, inArray, isNull, lte, not, notInArray, or, sql } from 'drizzle-orm';
 import type { DB } from '../db/index';
-import { participants, playlists } from '../db/schema';
+import { participants } from '../db/schema';
 import { SINGER_REFS } from './singer-refs';
 import { capText, ulid, type Singer, type Slot } from '../../contract';
 
@@ -184,10 +184,7 @@ export class SingerRepository {
 	 *  `online` is kept too: a guest back on an old cookie is in the room before they sing. */
 	pruneIdleGuests(cutoff: number, online: readonly string[] = []): number {
 		const id = participants.id;
-		const named = or(
-			...SINGER_REFS.map((c) => sql`exists (select 1 from ${c.table} where ${c} = ${id})`),
-			sql`exists (select 1 from ${playlists} where ${playlists.ownerKind} = 'singer' and ${playlists.ownerId} = ${id})`
-		)!;
+		const named = or(...SINGER_REFS.map((c) => sql`exists (select 1 from ${c.table} where ${c} = ${id})`))!;
 		const idle = and(
 			isNull(participants.personId),
 			lte(participants.joinedAt, cutoff),

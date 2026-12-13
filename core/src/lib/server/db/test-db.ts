@@ -31,3 +31,9 @@ export function seedRows(
 			.run();
 	return db;
 }
+
+/** A turn's `cheerers`, each a guest participant seeded in `room` (a cheer row names a participant). */
+export function seedCheerers(db: DB, ids: readonly string[], at: number, room?: string) {
+	seedRows(db, { participants: ids, room });
+	return new Map(ids.map((id) => [id, { by: { singerId: id }, at }]));
+}

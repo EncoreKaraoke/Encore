@@ -1,6 +1,6 @@
 // #3821: PATCH /api/me/playlists/{id} refuses a body that is not JSON, or not an object, with a 400; `{}` stays a no-op.
 import { test, expect, afterEach } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { Playlists } from '$lib/server/playlists/repository';
 import { PendingDeletes } from '$lib/server/media/library-manage';
 import { PATCH as patchPlaylist } from '$routes/api/me/playlists/[id]/+server';
@@ -11,7 +11,7 @@ const T0 = 1_700_000_000_000;
 const OWNER = { singerId: 's1', personId: null };
 
 function installApp() {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { participants: ['s1'], room: 'r1' });
 	const playlists = new Playlists(db);
 	const row = playlists.create(OWNER, 'Road trip', T0);
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = {

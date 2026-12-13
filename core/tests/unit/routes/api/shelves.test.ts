@@ -1,6 +1,6 @@
 // ENC-API-047 (D-10): Discover's history shelves and their See-all pages, through the real handlers.
 import { test, expect, afterEach } from 'bun:test';
-import { migratedDb, seedRows } from '$lib/server/db/test-db';
+import { migratedDb, seedCheerers, seedRows } from '$lib/server/db/test-db';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { DEVICE_COOKIE, PeopleRepository } from '$lib/server/people/repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
@@ -112,7 +112,15 @@ function sang(
 			keyShift: 0,
 			guideLevel: null
 		},
-		{ keyChanges: 0, cheerers: new Map(Array.from({ length: o.cheers ?? 0 }, (_, i) => [`p${i}`, at])) }
+		{
+			keyChanges: 0,
+			cheerers: seedCheerers(
+				app.db,
+				Array.from({ length: o.cheers ?? 0 }, (_, i) => `p${i}`),
+				at,
+				'an-earlier-room'
+			)
+		}
 	);
 }
 

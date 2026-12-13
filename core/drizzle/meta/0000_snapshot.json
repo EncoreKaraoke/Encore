@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "295f27b2-25ac-4895-a831-fa54941ff0a9",
+  "id": "37058e6e-4701-4b4e-8d42-fd085681f467",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account_merges": {
@@ -1556,11 +1556,18 @@
     "night_opt_outs": {
       "name": "night_opt_outs",
       "columns": {
-        "subject_id": {
-          "name": "subject_id",
+        "singer_id": {
+          "name": "singer_id",
           "type": "text",
-          "primaryKey": true,
-          "notNull": true,
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
           "autoincrement": false
         },
         "created_at": {
@@ -1571,11 +1578,58 @@
           "autoincrement": false
         }
       },
-      "indexes": {},
-      "foreignKeys": {},
+      "indexes": {
+        "night_opt_outs_singer_idx": {
+          "name": "night_opt_outs_singer_idx",
+          "columns": [
+            "singer_id"
+          ],
+          "isUnique": true
+        },
+        "night_opt_outs_person_idx": {
+          "name": "night_opt_outs_person_idx",
+          "columns": [
+            "person_id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "night_opt_outs_singer_id_participants_id_fk": {
+          "name": "night_opt_outs_singer_id_participants_id_fk",
+          "tableFrom": "night_opt_outs",
+          "tableTo": "participants",
+          "columnsFrom": [
+            "singer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "night_opt_outs_person_id_people_id_fk": {
+          "name": "night_opt_outs_person_id_people_id_fk",
+          "tableFrom": "night_opt_outs",
+          "tableTo": "people",
+          "columnsFrom": [
+            "person_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "checkConstraints": {
+        "night_opt_outs_one_subject": {
+          "name": "night_opt_outs_one_subject",
+          "value": "(\"night_opt_outs\".\"singer_id\" IS NULL) <> (\"night_opt_outs\".\"person_id\" IS NULL)"
+        }
+      }
     },
     "nights": {
       "name": "nights",
@@ -1867,11 +1921,18 @@
           "notNull": true,
           "autoincrement": false
         },
-        "person_key": {
-          "name": "person_key",
+        "singer_id": {
+          "name": "singer_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
+          "autoincrement": false
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
           "autoincrement": false
         },
         "at": {
@@ -1886,19 +1947,67 @@
         "performance_cheers_person_idx": {
           "name": "performance_cheers_person_idx",
           "columns": [
-            "person_key"
+            "performance_id",
+            "person_id"
+          ],
+          "isUnique": true
+        },
+        "performance_cheers_singer_idx": {
+          "name": "performance_cheers_singer_idx",
+          "columns": [
+            "singer_id"
           ],
           "isUnique": false
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "performance_cheers_performance_id_performances_id_fk": {
+          "name": "performance_cheers_performance_id_performances_id_fk",
+          "tableFrom": "performance_cheers",
+          "tableTo": "performances",
+          "columnsFrom": [
+            "performance_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "performance_cheers_singer_id_participants_id_fk": {
+          "name": "performance_cheers_singer_id_participants_id_fk",
+          "tableFrom": "performance_cheers",
+          "tableTo": "participants",
+          "columnsFrom": [
+            "singer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "performance_cheers_person_id_people_id_fk": {
+          "name": "performance_cheers_person_id_people_id_fk",
+          "tableFrom": "performance_cheers",
+          "tableTo": "people",
+          "columnsFrom": [
+            "person_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {
-        "performance_cheers_performance_id_person_key_pk": {
+        "performance_cheers_performance_id_singer_id_pk": {
           "columns": [
             "performance_id",
-            "person_key"
+            "singer_id"
           ],
-          "name": "performance_cheers_performance_id_person_key_pk"
+          "name": "performance_cheers_performance_id_singer_id_pk"
         }
       },
       "uniqueConstraints": {},
@@ -2482,18 +2591,18 @@
           "notNull": true,
           "autoincrement": false
         },
-        "owner_kind": {
-          "name": "owner_kind",
+        "singer_id": {
+          "name": "singer_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
         },
-        "owner_id": {
-          "name": "owner_id",
+        "person_id": {
+          "name": "person_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
         },
         "name": {
@@ -2519,19 +2628,57 @@
         }
       },
       "indexes": {
-        "playlists_owner_idx": {
-          "name": "playlists_owner_idx",
+        "playlists_singer_idx": {
+          "name": "playlists_singer_idx",
           "columns": [
-            "owner_kind",
-            "owner_id"
+            "singer_id"
+          ],
+          "isUnique": false
+        },
+        "playlists_person_idx": {
+          "name": "playlists_person_idx",
+          "columns": [
+            "person_id"
           ],
           "isUnique": false
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "playlists_singer_id_participants_id_fk": {
+          "name": "playlists_singer_id_participants_id_fk",
+          "tableFrom": "playlists",
+          "tableTo": "participants",
+          "columnsFrom": [
+            "singer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "playlists_person_id_people_id_fk": {
+          "name": "playlists_person_id_people_id_fk",
+          "tableFrom": "playlists",
+          "tableTo": "people",
+          "columnsFrom": [
+            "person_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "checkConstraints": {
+        "playlists_one_owner": {
+          "name": "playlists_one_owner",
+          "value": "(\"playlists\".\"singer_id\" IS NULL) <> (\"playlists\".\"person_id\" IS NULL)"
+        }
+      }
     },
     "plays": {
       "name": "plays",
@@ -2815,7 +2962,34 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {},
+      "foreignKeys": {
+        "room_check_state_hidden_by_participants_id_fk": {
+          "name": "room_check_state_hidden_by_participants_id_fk",
+          "tableFrom": "room_check_state",
+          "tableTo": "participants",
+          "columnsFrom": [
+            "hidden_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "room_check_state_asked_by_participants_id_fk": {
+          "name": "room_check_state_asked_by_participants_id_fk",
+          "tableFrom": "room_check_state",
+          "tableTo": "participants",
+          "columnsFrom": [
+            "asked_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {
         "room_check_state_room_id_check_id_pk": {
           "columns": [

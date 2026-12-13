@@ -20,10 +20,13 @@ export class Playlists {
 	}
 
 	#owns(owner: HistoryOwner) {
-		const singer = and(eq(playlists.ownerKind, 'singer'), eq(playlists.ownerId, owner.singerId));
-		return owner.personId
-			? or(singer, and(eq(playlists.ownerKind, 'person'), eq(playlists.ownerId, owner.personId)))
-			: singer;
+		const singer = eq(playlists.singerId, owner.singerId);
+		return owner.personId ? or(singer, eq(playlists.personId, owner.personId)) : singer;
+	}
+
+	/** The owner columns for `owner`: a kept caller's list is the person's, a guest's tonight's participant's. */
+	#home(owner: HistoryOwner) {
+		return owner.personId ? { singerId: null, personId: owner.personId } : { singerId: owner.singerId, personId: null };
 	}
 
 	listFor(owner: HistoryOwner): PlaylistRow[] {
@@ -63,8 +66,7 @@ export class Playlists {
 	create(owner: HistoryOwner, name: string, now: number): PlaylistRow {
 		const row: PlaylistRow = {
 			id: ulid(now),
-			ownerKind: owner.personId ? 'person' : 'singer',
-			ownerId: owner.personId ?? owner.singerId,
+			...this.#home(owner),
 			name,
 			createdAt: now,
 			updatedAt: now
@@ -97,11 +99,7 @@ export class Playlists {
 
 	/** Puts a deleted playlist back. Its owner may have been kept since, so it goes to `owner`'s current home. */
 	restore(owner: HistoryOwner, d: Deleted): PlaylistRow {
-		const playlist: PlaylistRow = {
-			...d.playlist,
-			ownerKind: owner.personId ? 'person' : 'singer',
-			ownerId: owner.personId ?? owner.singerId
-		};
+		const playlist: PlaylistRow = { ...d.playlist, ...this.#home(owner) };
 		this.#db.transaction((tx) => {
 			tx.insert(playlists).values(playlist).run();
 			if (d.items.length) tx.insert(playlistItems).values(d.items).run();
@@ -149,11 +147,7 @@ export class Playlists {
 
 	/** Keep me: a guest's playlists become the person's. */
 	linkPerson(singerId: string, personId: string): void {
-		this.#db
-			.update(playlists)
-			.set({ ownerKind: 'person', ownerId: personId })
-			.where(and(eq(playlists.ownerKind, 'singer'), eq(playlists.ownerId, singerId)))
-			.run();
+		this.#db.update(playlists).set({ singerId: null, personId }).where(eq(playlists.singerId, singerId)).run();
 	}
 
 	/** D-34 forget: the person's playlists made tonight (since `since`, the night's join) go back to tonight's singer,
@@ -161,19 +155,15 @@ export class Playlists {
 	handBack(personId: string, singerId: string, since: number): void {
 		this.#db
 			.update(playlists)
-			.set({ ownerKind: 'singer', ownerId: singerId })
-			.where(and(eq(playlists.ownerKind, 'person'), eq(playlists.ownerId, personId), gte(playlists.createdAt, since)))
+			.set({ singerId, personId: null })
+			.where(and(eq(playlists.personId, personId), gte(playlists.createdAt, since)))
 			.run();
 	}
 
 	/** Delete me: the person's playlists and those of every singer row of theirs, with their items. */
 	forgetPerson(personId: string, singerIds: string[]): void {
-		const person = and(eq(playlists.ownerKind, 'person'), eq(playlists.ownerId, personId));
-		this.#deleteWhere(
-			singerIds.length
-				? or(person, and(eq(playlists.ownerKind, 'singer'), inArray(playlists.ownerId, singerIds)))!
-				: person!
-		);
+		const person = eq(playlists.personId, personId);
+		this.#deleteWhere(singerIds.length ? or(person, inArray(playlists.singerId, singerIds))! : person);
 	}
 
 	/** Daily, with the guest nights sweep: a guest's playlists once neither the singer nor a playlist of theirs has
@@ -181,9 +171,9 @@ export class Playlists {
 	sweepGuests(now: number): number {
 		const cutoff = now - GUEST_NIGHTS_RETENTION_MS;
 		const recent = this.#db
-			.selectDistinct({ id: playlists.ownerId })
+			.selectDistinct({ id: playlists.singerId })
 			.from(playlists)
-			.where(and(eq(playlists.ownerKind, 'singer'), sql`${playlists.updatedAt} > ${cutoff}`));
+			.where(and(isNotNull(playlists.singerId), sql`${playlists.updatedAt} > ${cutoff}`));
 		// A singer row linked to a person is kept, not a guest, so its playlists wait for Delete me like the person's.
 		const activeOrKept = this.#db
 			.select({ id: participants.id })
@@ -197,9 +187,9 @@ export class Playlists {
 			);
 		return this.#deleteWhere(
 			and(
-				eq(playlists.ownerKind, 'singer'),
-				notInArray(playlists.ownerId, recent),
-				notInArray(playlists.ownerId, activeOrKept)
+				isNotNull(playlists.singerId),
+				notInArray(playlists.singerId, recent),
+				notInArray(playlists.singerId, activeOrKept)
 			)!
 		);
 	}

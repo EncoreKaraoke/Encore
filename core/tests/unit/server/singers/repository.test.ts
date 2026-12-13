@@ -126,9 +126,7 @@ test('pruneIdleGuests takes only idle, unnamed guests, and a second run is a no-
 	db.insert(queueEntries)
 		.values({ id: 'e2', roomId: ROOM, mediaId: 'm1', singerId: queued.id, rotationSeq: 1, addedAt: 1 })
 		.run();
-	db.insert(playlists)
-		.values({ id: 'pl1', ownerKind: 'singer', ownerId: listed.id, name: 'x', createdAt: 1, updatedAt: 1 })
-		.run();
+	db.insert(playlists).values({ id: 'pl1', singerId: listed.id, name: 'x', createdAt: 1, updatedAt: 1 }).run();
 	const back = r.create('Back', 8, now - 120 * DAY, ROOM);
 	expect(r.pruneIdleGuests(cutoff, [back.id])).toBe(1);
 	expect(r.byId(old.id)).toBeNull();

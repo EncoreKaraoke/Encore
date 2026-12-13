@@ -17,7 +17,7 @@ import {
 	type SQL
 } from 'drizzle-orm';
 import type { DB } from '../db/index';
-import { nightDiscards, nightOptOuts, nights, performanceCheers, performances, rooms } from '../db/schema';
+import { nightDiscards, nightOptOuts, nights, people, performanceCheers, performances, rooms } from '../db/schema';
 import { ulid } from '../../contract';
 import { TONIGHT_NIGHT_ID } from '../../contract/nights';
 import type { PersonRef } from '../../contract/roles';
@@ -54,8 +54,8 @@ export interface Turn {
 
 export interface TurnCounts {
 	keyChanges: number;
-	/** Who cheered, by person key (person id once kept, else singer id), with when they first did (D-06). */
-	cheerers: Map<string, number>;
+	/** Who cheered, one entry per person (keyed by person id once kept, else singer id), and when they first did (D-06). */
+	cheerers: Map<string, { by: PersonRef; at: number }>;
 }
 
 const noCounts = (): TurnCounts => ({ keyChanges: 0, cheerers: new Map() });
@@ -205,9 +205,10 @@ export class NightLog {
 	}
 
 	/** One person's cheer: a second from the same person adds nothing (D-06 counts people). */
-	cheered(entryId: string, personKey: string, at: number): void {
+	cheered(entryId: string, by: PersonRef, at: number): void {
 		const { cheerers } = this.#counts(entryId);
-		if (!cheerers.has(personKey)) cheerers.set(personKey, at);
+		const key = by.personId ?? by.singerId;
+		if (!cheerers.has(key)) cheerers.set(key, { by, at });
 	}
 
 	/** A turn's counts, taken the moment it ends. */
@@ -289,7 +290,12 @@ export class NightLog {
 				.returning({ id: performances.id })
 				.get()!;
 			// A turn sung again on Try again keeps its row, so someone who cheered both times is still one person.
-			const cheers = [...counts.cheerers].map(([personKey, at]) => ({ performanceId: id, personKey, at }));
+			const cheers = [...counts.cheerers.values()].map(({ by, at }) => ({
+				performanceId: id,
+				singerId: by.singerId,
+				personId: by.personId ?? null,
+				at
+			}));
 			if (cheers.length) tx.insert(performanceCheers).values(cheers).onConflictDoNothing().run();
 			const { people } = tx
 				.select({ people: sql<number>`count(*)` })
@@ -687,7 +693,7 @@ export class NightLog {
 					eq(performances.roomId, roomId),
 					gte(performances.startedAt, from),
 					lt(performances.startedAt, to),
-					inArray(performanceCheers.personKey, ids)
+					or(inArray(performanceCheers.singerId, ids), inArray(performanceCheers.personId, ids))
 				)
 			)
 			.limit(1)
@@ -830,16 +836,22 @@ export class NightLog {
 				.set({ partnerPersonId: personId })
 				.where(eq(performances.partnerSingerId, singerId))
 				.run();
-			const optedOut = tx.select().from(nightOptOuts).where(eq(nightOptOuts.subjectId, singerId)).all().length > 0;
-			if (optedOut) tx.insert(nightOptOuts).values({ subjectId: personId, createdAt: now }).onConflictDoNothing().run();
+			const optedOut = tx.select().from(nightOptOuts).where(eq(nightOptOuts.singerId, singerId)).all().length > 0;
+			if (optedOut) tx.insert(nightOptOuts).values({ personId, createdAt: now }).onConflictDoNothing().run();
 		});
 	}
 
-	/** An account merge: who ended a close, and the drops waiting on a night's end, in memory, are the surviving
-	 *  person's (the stored rows move in the merge). */
+	/** An account merge: who ended a close, the drops waiting on a night's end, and the cheers on the song on now, in
+	 *  memory, are the surviving person's (the stored rows move in the merge). */
 	movePerson(fromId: string, intoId: string): void {
 		for (const [roomId, by] of this.#closedBy)
 			if (by?.personId === fromId) this.#closedBy.set(roomId, { ...by, personId: intoId });
+		for (const t of this.#tally.values()) {
+			const c = t.cheerers.get(fromId);
+			if (!c) continue;
+			t.cheerers.delete(fromId);
+			if (!t.cheerers.has(intoId)) t.cheerers.set(intoId, { ...c, by: { ...c.by, personId: intoId } });
+		}
 		for (const d of this.#discards) if (d.owner.personId === fromId) d.owner = { ...d.owner, personId: intoId };
 	}
 
@@ -866,14 +878,20 @@ export class NightLog {
 						: eq(nightDiscards.personId, personId)
 				)
 				.run();
-			tx.delete(performanceCheers).where(inArray(performanceCheers.personKey, keys)).run();
+			tx.delete(performanceCheers)
+				.where(
+					singerIds.length
+						? or(eq(performanceCheers.personId, personId), inArray(performanceCheers.singerId, singerIds))
+						: eq(performanceCheers.personId, personId)
+				)
+				.run();
 			this.#drop(
 				tx,
 				singerIds.length
 					? or(eq(performances.personId, personId), inArray(performances.singerId, singerIds))
 					: eq(performances.personId, personId)
 			);
-			tx.delete(nightOptOuts).where(eq(nightOptOuts.subjectId, personId)).run();
+			tx.delete(nightOptOuts).where(eq(nightOptOuts.personId, personId)).run();
 			// Someone else's duet stays theirs, without naming the person who asked to be forgotten.
 			const asPartner = singerIds.length
 				? or(eq(performances.partnerPersonId, personId), inArray(performances.partnerSingerId, singerIds))
@@ -895,7 +913,12 @@ export class NightLog {
 	/** Recording is on unless the singer, or the person they are kept as, said "Don't keep my nights". */
 	isRecording(subjects: (string | null)[]): boolean {
 		const ids = subjects.filter((s): s is string => !!s);
-		return this.#db.select().from(nightOptOuts).where(inArray(nightOptOuts.subjectId, ids)).all().length === 0;
+		return this.#db.select().from(nightOptOuts).where(this.#optedOut(ids)).all().length === 0;
+	}
+
+	/** Ids are a participant's or a person's; both are ULIDs, so one list matches either column. */
+	#optedOut(ids: string[]) {
+		return or(inArray(nightOptOuts.singerId, ids), inArray(nightOptOuts.personId, ids));
 	}
 
 	/** `tonight`: the caller's room, whose night still going is then not written when it ends either (D-35); turning
@@ -910,13 +933,25 @@ export class NightLog {
 				.delete(nightDiscards)
 				.where(and(eq(nightDiscards.why, 'keep'), inArray(nightDiscards.singerId, subjects)))
 				.run();
-			this.#db.delete(nightOptOuts).where(inArray(nightOptOuts.subjectId, subjects)).run();
+			this.#db.delete(nightOptOuts).where(this.#optedOut(subjects)).run();
 			return;
 		}
 		if (tonight) this.#discard({ ...tonight, nightId: this.nightOf(tonight.roomId, now), why: 'keep' });
 		this.#db.transaction((tx) => {
-			for (const subjectId of subjects)
-				tx.insert(nightOptOuts).values({ subjectId, createdAt: now }).onConflictDoNothing().run();
+			// A subject is a participant or a person; the row names it in the column its kind is keyed by.
+			const persons = new Set(
+				tx
+					.select({ id: people.id })
+					.from(people)
+					.where(inArray(people.id, subjects))
+					.all()
+					.map((r) => r.id)
+			);
+			for (const id of subjects)
+				tx.insert(nightOptOuts)
+					.values(persons.has(id) ? { personId: id, createdAt: now } : { singerId: id, createdAt: now })
+					.onConflictDoNothing()
+					.run();
 			// Their part in someone else's kept duet goes too (#2434), moved to the in-memory hold so tonight's recap still
 			// counts them; the row stays the lead's.
 			const asPartner = or(
