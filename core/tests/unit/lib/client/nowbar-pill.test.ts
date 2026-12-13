@@ -192,6 +192,9 @@ describe('the right side and the edge', () => {
 		expect(pill({ ...base, me: singing }).action).toBe('end');
 		expect(pill({ ...base, now: null }).action).toBeNull();
 	});
+	test('no Clap while the song waits in its intro, which the server refuses (G-27 §4, #5133)', () => {
+		expect(pill({ ...base, now: { ...song('Mr Brightside'), state: 'intro' } }).action).toBeNull();
+	});
 	test("You're next shows Get ready and the pink edge; Offline the warn edge, and Get ready stays", () => {
 		expect(pill({ ...base, me: next })).toMatchObject({
 			line1: en.nowbar.youreNext,

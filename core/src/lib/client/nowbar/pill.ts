@@ -135,7 +135,8 @@ export function pill(p: PillInput): Pill {
 				? problem || tvDown || soundOff
 					? null
 					: 'ready'
-				: !blocked && now && now.state !== 'failed' && p.reactions !== false
+				: // G-27 §4 (#5133): no Clap while the song waits for its Start; the server refuses it there.
+					!blocked && now && now.state !== 'failed' && now.state !== 'intro' && p.reactions !== false
 					? 'clap'
 					: null;
 	// The pill's name still says it when focused: the banner is read once, as it shows.
