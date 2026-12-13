@@ -108,9 +108,9 @@
 		<soundSheet.component
 			open={soundOpen}
 			song={song}
-			keyShift={now.keyShift}
+			keyShift={party.canKey ? now.keyShift : (now.bakedKey ?? 0)}
 			guideLevel={now.guideLevel}
-			canKey={now.canKey}
+			canKey={party.canKey}
 			showKey={!asPartner}
 			hasGuide={!!party.songs.get(now.songId)?.hasGuide}
 			offline={offline}

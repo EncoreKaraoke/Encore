@@ -63,7 +63,7 @@ export function diffSnapshots(prev: PhoneRoom, next: PhoneRoom): Delta[] {
 	if (!same(stage(prev.now), stage(next.now)) || drifted(prev.now, next.now))
 		d.push({ type: 'playback', now: next.now });
 	if (!same(prev.cheers, next.cheers)) d.push({ type: 'cheers', ...next.cheers });
-	if (prev.tv.status !== next.tv.status) d.push({ type: 'tv.status', status: next.tv.status });
+	if (!same(prev.tv, next.tv)) d.push({ type: 'tv.status', ...next.tv });
 	if (!same(prev.recap, next.recap)) d.push({ type: 'recap', recap: next.recap });
 
 	const room = changed(prev.room, next.room);

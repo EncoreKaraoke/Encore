@@ -342,6 +342,8 @@ function nowOf(
 		...(facts.headRev !== undefined && { headRev: facts.headRev }),
 		durationSec: songs.get(entry.mediaId)?.durationSec ?? 0,
 		keyShift: playback.keyShift,
+		// #5645: the key the TV's file was made in, so a TV that can't shift live shows the key it really plays.
+		...(playback.bakedKey && { bakedKey: playback.bakedKey }),
 		// The level the TV plays (tv-snapshot.ts): the song's own, else the room's default. Raw, a song with no override
 		// read as Off on the phone while the TV played the default guide (#3672).
 		guideLevel: effectiveGuideLevel(playback, guide),
@@ -439,7 +441,8 @@ export function buildRoomSnapshot(sync: Sync, playback: PlaybackState, facts: Ro
 		now,
 		songs: [...songs.values()].filter((s) => named.has(s.id)),
 		cheers: facts.cheers,
-		tv: { status: facts.tvStatus },
+		// D-37: the same answer as `now.canKey`, sent with nobody on stage too, so On deck knows it (#5645).
+		tv: { status: facts.tvStatus, canKey: facts.canKey ?? true },
 		recap: facts.recap ?? recapOf([], people.length, () => [])
 	};
 }

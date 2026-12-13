@@ -286,9 +286,11 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
 - **Remembered per song (D-37).** A D-01 `line.add` with no `keyShift`/`guideLevel` gets the ones from this person's
   newest finished performance of the song (`performances`, `performances_song_person_idx`); none leaves 0 and the room's
   guide default. A swap by the singer brings back their guide the same way.
-- **`now.canKey` (D-37).** The TV sends `tv:caps { canKey }` once its stage's sound is built (false with no `AudioWorklet` or no pitch
-  shifter), again on each reconnect and seat move; only the seat's counts (#5048). Phones read it on
-  `now.canKey`, true until the TV says. A `line.step-out` refused on stage carries `detail.reason: 'on-stage'`.
+- **`tv.canKey` (D-37).** The TV sends `tv:caps { canKey }` once its stage's sound is built (false with no `AudioWorklet` or no pitch
+  shifter), again on each reconnect and seat move; only the seat's counts (#5048). Phones read it on the snapshot's
+  `tv.canKey` (and its `tv.status` delta), sent with nobody on stage too, true until the TV says; every Key control
+  reads that one value (#5645). `now.canKey` carries the same answer for the TV's own stage. A `line.step-out`
+  refused on stage carries `detail.reason: 'on-stage'`.
 - **The for-room op: "Everyone's up" is a label, not a second singer (proposal 41).** `{ op: 'turn.for-room'; id; on }`
   sets `QueueEntry.forRoom` (column `queue_entries.for_room`, default false). It is ABSOLUTE, like
   `turn.prefs`, so a resend is a no-op rather than a toggle, and the reducer touches a waiting entry only.

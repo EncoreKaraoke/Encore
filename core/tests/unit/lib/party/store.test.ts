@@ -50,7 +50,7 @@ function deltas(a: RoomSnapshot, b: RoomSnapshot): Delta[] {
 	if (!same(before, order)) out.push({ type: 'line.order', ids: order });
 	if (!same(a.now, b.now)) out.push({ type: 'playback', now: b.now });
 	if (!same(a.cheers, b.cheers)) out.push({ type: 'cheers', ...b.cheers });
-	if (!same(a.tv, b.tv)) out.push({ type: 'tv.status', status: b.tv.status });
+	if (!same(a.tv, b.tv)) out.push({ type: 'tv.status', ...b.tv });
 	if (!same(a.recap, b.recap)) out.push({ type: 'recap', recap: b.recap });
 	return out;
 }

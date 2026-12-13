@@ -434,7 +434,7 @@
 			singer={asPartner && partner ? partner : singer}
 			partner={asPartner ? singer : partner}
 			song={song}
-			keyShift={now.keyShift}
+			keyShift={party.canKey ? now.keyShift : (now.bakedKey ?? 0)}
 			guideLevel={now.guideLevel}
 			guideSet={now.guideLevel != null && now.guideLevel !== party.room?.settings?.guideLevelDefault}
 			partnerMissing={screen === 'partner'}
@@ -491,6 +491,7 @@
 			when={deckWhenLine}
 			keyShift={deckPrefs.keyShift}
 			keyReady={deckTurn.madeKey !== undefined && deckTurn.madeKey === deckPrefs.keyShift}
+			canKey={party.canKey}
 			guideLevel={deckPrefs.guideLevel}
 			ready={deckTurn.ready}
 			waitingFor={stage?.singer ?? null}

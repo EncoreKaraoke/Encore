@@ -148,7 +148,7 @@ function held(s: Store): unknown {
 		now: stage,
 		songs: [...s.songs.values()].sort((a, b) => a.id.localeCompare(b.id)),
 		cheers: s.cheers,
-		tv: { status: s.tv },
+		tv: { status: s.tv, canKey: s.canKey },
 		recap: s.recap
 	};
 }
@@ -224,6 +224,42 @@ describe('applying the deltas to the previous snapshot equals the next snapshot 
 		const a = buildRoomSnapshot(syncOf({ ...w, playback: pb, seq: 0 }), pb, facts('s0', 0));
 		const b = buildRoomSnapshot(syncOf({ ...w, playback: pb, seq: 0 }), { ...pb, positionSec: 42 }, facts('s0', 9000));
 		expect(diffSnapshots(a, b)).toEqual([]);
+	});
+
+	test('#5645: a key the box made plays on a TV that cannot shift, so the phone is sent that key, not 0', () => {
+		const inst = 'derived/stems/m0-instrumental.flac';
+		const m0: Media = {
+			...MEDIA[0]!,
+			stemStatus: 'ready',
+			instrumentalRef: inst,
+			madeKeys: { from: inst, made: [{ key: 2, instrumental: 'derived/stems/m0-j1kp2-instrumental.flac' }] }
+		};
+		const turn = (id: string, status: QueueEntry['status'], seq: number): QueueEntry =>
+			({ id, mediaId: 'm0', singerId: 's0', status, rotationSeq: seq, addedAt: 0, keyShift: 2 }) as QueueEntry;
+		const w = { media: [m0], entries: [turn('e1', 'playing', 1), turn('e2', 'queued', 2)], here: ['s0'], away: [] };
+		const pb: PlaybackState = { ...IDLE, currentEntryId: 'e1', isPlaying: true, keyShift: 2, bakedKey: 2 };
+		const snap = buildRoomSnapshot(syncOf({ ...w, playback: pb, seq: 0 }), pb, { ...facts('s0', 0), canKey: false });
+		expect([snap.tv.canKey, snap.now?.canKey, snap.now?.bakedKey]).toEqual([false, false, 2]);
+		expect(snap.turns.map((t) => [t.id, t.keyShift, t.madeKey])).toEqual([['e2', 2, 2]]);
+		// The original files: no baked key, so a phone on that TV shows 0.
+		const flat = buildRoomSnapshot(syncOf({ ...w, playback: IDLE, seq: 0 }), { ...pb, bakedKey: 0 }, facts('s0', 0));
+		expect(flat.now?.bakedKey).toBeUndefined();
+	});
+
+	test("#5645: the TV's key answer reaches the phone with nobody on stage, and each change of it is one delta", () => {
+		const w = { media: MEDIA, entries: [] as QueueEntry[], here: ['s0'], away: [], playback: IDLE, seq: 0 };
+		const can = buildRoomSnapshot(syncOf(w), IDLE, facts('s0', 0));
+		const cant = buildRoomSnapshot(syncOf(w), IDLE, { ...facts('s0', 0), canKey: false });
+		expect([can.now, can.tv.canKey, cant.tv.canKey]).toEqual([null, true, false]);
+		const store = new PartyStore();
+		store.applySnapshot(cant);
+		expect(store.canKey).toBe(false);
+		const back = diffSnapshots(cant, can);
+		expect(back).toEqual([{ type: 'tv.status', status: 'ok', canKey: true }]);
+		store.applyDeltas(back);
+		expect(store.canKey).toBe(true);
+		store.applyDeltas(diffSnapshots(can, cant));
+		expect(store.canKey).toBe(false);
 	});
 
 	test('#2154: a seek is a playback delta, paused or playing; the playhead playing on is none', () => {

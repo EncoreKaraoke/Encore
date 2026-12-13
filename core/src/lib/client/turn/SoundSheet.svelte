@@ -19,6 +19,7 @@
 	interface Props {
 		open: boolean;
 		song: SongView;
+		/** The key heard: the turn's own on a TV that shifts live, else the key its file was made in (#5645). */
 		keyShift: number;
 		guideLevel: number | null;
 		/** D-37 `now.canKey`: this TV can change the key. */
