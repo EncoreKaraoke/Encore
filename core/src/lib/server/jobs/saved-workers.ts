@@ -1,6 +1,6 @@
 // Saved workers (D-15 B1): every worker that said hello, kept so A-07 lists it offline after a restart. The live
 // registry stays the routing truth; this table is what the admin reads and renames. See docs/SERVER.md#saved-workers.
-import { and, count, eq, isNotNull, isNull, lte } from 'drizzle-orm';
+import { and, count, eq, inArray, isNotNull, isNull, lte, notInArray } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { workers } from '../db/schema';
 import {
@@ -300,20 +300,19 @@ export class SavedWorkers {
 	/** #3668: stamps every connected worker seen at `now`, so a crash (no `left`) leaves it at most a day stale, then
 	 *  deletes the others last seen `WORKER_OFFLINE_KEEP_MS` ago. A forgotten row is left to `purge` and its Undo. */
 	pruneOffline(now: number, live: (workerId: string) => boolean): number {
-		const rows = this.#db
-			.select({ id: workers.id, lastSeen: workers.lastSeen })
-			.from(workers)
-			.where(isNull(workers.forgottenAt))
-			.all();
-		let n = 0;
-		for (const w of rows) {
-			if (live(w.id)) this.#db.update(workers).set({ lastSeen: now }).where(eq(workers.id, w.id)).run();
-			else if (w.lastSeen <= now - WORKER_OFFLINE_KEEP_MS) {
-				this.#db.delete(workers).where(eq(workers.id, w.id)).run();
-				n++;
-			}
-		}
-		return n;
+		return this.#db.transaction((tx) => {
+			const kept = isNull(workers.forgottenAt);
+			const ids = tx.select({ id: workers.id }).from(workers).where(kept).all();
+			const liveIds = ids.map((w) => w.id).filter(live);
+			if (liveIds.length) tx.update(workers).set({ lastSeen: now }).where(inArray(workers.id, liveIds)).run();
+			return tx
+				.delete(workers)
+				.where(
+					and(kept, notInArray(workers.id, liveIds), lte(workers.lastSeen, now - WORKER_OFFLINE_KEEP_MS))
+				)
+				.returning({ id: workers.id })
+				.all().length;
+		});
 	}
 }
 
