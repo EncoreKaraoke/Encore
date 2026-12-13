@@ -1,6 +1,6 @@
 // GET /tv names the screen for the room's TV seat: a fresh random `encore_tv` the first time, the SAME value on every
 // later load (re-set, so its 30 days restart), and the singer cookie's attributes. See $lib/server/rooms/tv-seat.
-import { test, expect, afterEach } from 'bun:test';
+import { test, expect, afterEach, spyOn } from 'bun:test';
 import { load } from '$routes/tv/+page.server';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
@@ -28,7 +28,7 @@ async function loadTv(cookie?: string, extra: Record<string, string> = {}): Prom
 	const cookies = {
 		set: (name: string, value: string, opts: Record<string, unknown>) => sets.push({ name, value, opts })
 	};
-	await load({ url, request, cookies } as never);
+	await load({ url, request, cookies, locals: {} } as never);
 	return sets.filter((s) => s.name === 'encore_tv');
 }
 
@@ -59,5 +59,24 @@ test('behind an https tunnel the cookie is Secure, decided like the singer cooki
 		expect(c!.opts.secure).toBe(true);
 	} finally {
 		delete process.env.ENCORE_TRUST_PROXY;
+	}
+});
+
+test('a first snapshot that throws is reported, and the socket paints the screen instead (#5626)', async () => {
+	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = {
+		tvPageSnapshot: () => {
+			throw new Error('boom');
+		}
+	};
+	const url = new URL('http://tv.lan:3000/tv');
+	const request = new Request(url, { headers: { host: 'tv.lan:3000' } });
+	const logged = spyOn(console, 'error').mockImplementation(() => {});
+	try {
+		const got = await load({ url, request, cookies: { set() {} }, locals: {} } as never);
+		expect(got).toEqual({ first: null });
+		expect(String(logged.mock.calls[0]?.[0])).toContain('[core] load: error');
+		expect(String(logged.mock.calls[0]?.[0])).toContain('route=/tv status=500');
+	} finally {
+		logged.mockRestore();
 	}
 });

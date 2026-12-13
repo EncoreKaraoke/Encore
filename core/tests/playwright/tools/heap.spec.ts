@@ -1,10 +1,11 @@
 // LOCAL (#5599, not for CI): heap snapshots of two phones after a forced GC, before and after HEAP_ROUNDS more rounds
 // of retained-nodes.spec's own turns, so a diff can name what keeps the detached nodes. Skips unless HEAP_ROUNDS is set.
+// Its own `heap` project, outside the probe shards (#5626): `HEAP_ROUNDS=20 bun run pw --project=heap`.
 import { writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { test, expect } from '../../world/fixtures';
-import { queueReady, readySong } from '../../world/actors';
-import { startFakeWorker } from '../../world/workers';
+import { test, expect } from '../world/fixtures';
+import { queueReady, readySong } from '../world/actors';
+import { startFakeWorker } from '../world/workers';
 
 test.skip(!process.env.HEAP_ROUNDS, 'local heap diff: set HEAP_ROUNDS to run it');
 const ROUNDS = Number(process.env.HEAP_ROUNDS ?? 20);

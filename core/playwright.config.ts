@@ -100,6 +100,8 @@ export default defineConfig({
 			...(process.env.PROBE_SLOW === 'skip' ? { testIgnore: SLOW_PROBES } : {}),
 			...(process.env.PROBE_SLOW === 'only' ? { testMatch: SLOW_PROBES } : {})
 		},
+		// Local tools that measure rather than assert, such as the heap diff (#5599); no CI job names it.
+		{ name: 'heap', testDir: './tests/playwright/tools' },
 		// The /components/enc gallery under quality(page) and axe-core (05 §4.2, QA-08, QA-09). One worker: each spec
 		// boots a `vite dev`, and two at once race on the shared .svelte-kit output.
 		// COMPONENT_SHARD (1-5) picks one CI shard's specs; unset (locally, nightly) runs them all.
