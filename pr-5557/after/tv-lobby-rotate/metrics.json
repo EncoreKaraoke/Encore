@@ -1,0 +1,175 @@
+{
+  "scenario": "tv-lobby-rotate",
+  "what": "New TV 1920x1080 on an empty T-02: the Rotator ticks from Up for grabs to the newest person in, the old card fading out as the new one fades in (sheet, 420 ms)",
+  "capturedAt": "2026-12-13T07:14:25.603Z",
+  "stepMs": 33,
+  "scale": 0.5,
+  "declared": [
+    {
+      "kind": "CSSAnimation",
+      "name": "svelte-1wlq31o-in",
+      "target": "div.child",
+      "durationMs": 420,
+      "delayMs": 0,
+      "endTimeMs": 420,
+      "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+      "iterations": 1,
+      "fill": "none",
+      "properties": [
+        "opacity"
+      ],
+      "vestibular": false,
+      "source": {
+        "duration": "svelte-1wlq31o-in var(--enc-motion-duration-sheet) var(--enc-motion-easing-out)",
+        "durationIsToken": true,
+        "literalTimings": [],
+        "colours": [],
+        "literalColours": []
+      }
+    },
+    {
+      "kind": "CSSAnimation",
+      "name": "svelte-1wlq31o-out",
+      "target": "div.child.out",
+      "durationMs": 420,
+      "delayMs": 0,
+      "endTimeMs": 420,
+      "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+      "iterations": 1,
+      "fill": "none",
+      "properties": [
+        "opacity"
+      ],
+      "vestibular": false,
+      "source": {
+        "duration": "svelte-1wlq31o-out var(--enc-motion-duration-sheet) var(--enc-motion-easing-out)",
+        "durationIsToken": true,
+        "literalTimings": [],
+        "colours": [],
+        "literalColours": []
+      }
+    }
+  ],
+  "tokens": {
+    "problems": [],
+    "waived": [],
+    "waiver": null,
+    "unchecked": [],
+    "summary": "tokens: durations and colours are var() tokens"
+  },
+  "motionEndMs": 420,
+  "seekFrames": 15,
+  "seekObserved": {
+    "children": 1,
+    "shown": "Newest here\n\nM\nMaya"
+  },
+  "subject": {
+    "selector": "main.scene[data-screen=\"T-02\"] [data-rotator=\"a\"]",
+    "missingMs": {
+      "seek": [],
+      "reduced": []
+    }
+  },
+  "heldTimers": null,
+  "live": {
+    "runs": 3,
+    "animations": [
+      {
+        "kind": "CSSAnimation",
+        "name": "svelte-1wlq31o-in",
+        "target": "div.child",
+        "durationMs": 420,
+        "delayMs": 0,
+        "endTimeMs": 420,
+        "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "iterations": 1,
+        "fill": "none",
+        "properties": [
+          "opacity"
+        ],
+        "vestibular": false,
+        "source": {
+          "duration": "svelte-1wlq31o-in var(--enc-motion-duration-sheet) var(--enc-motion-easing-out)",
+          "durationIsToken": true,
+          "literalTimings": [],
+          "colours": [],
+          "literalColours": []
+        }
+      },
+      {
+        "kind": "CSSAnimation",
+        "name": "svelte-1wlq31o-out",
+        "target": "div.child.out",
+        "durationMs": 420,
+        "delayMs": 0,
+        "endTimeMs": 420,
+        "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "iterations": 1,
+        "fill": "none",
+        "properties": [
+          "opacity"
+        ],
+        "vestibular": false,
+        "source": {
+          "duration": "svelte-1wlq31o-out var(--enc-motion-duration-sheet) var(--enc-motion-easing-out)",
+          "durationIsToken": true,
+          "literalTimings": [],
+          "colours": [],
+          "literalColours": []
+        }
+      }
+    ],
+    "others": [],
+    "observed": {
+      "children": 2,
+      "shown": "Newest here\n\nM\nMaya"
+    },
+    "droppedFrames": {
+      "median": 52,
+      "min": 47,
+      "max": 63
+    },
+    "longAnimationFrames": {
+      "median": 1,
+      "min": 0,
+      "max": 2
+    },
+    "longAnimationFramesSupported": true,
+    "frameIntervalP50Ms": {
+      "median": 16.7,
+      "min": 16.7,
+      "max": 16.7
+    },
+    "frameIntervalP95Ms": {
+      "median": 49.9,
+      "min": 33.4,
+      "max": 50
+    },
+    "clsMax": 0
+  },
+  "reducedMotion": {
+    "animationsStarted": 0,
+    "animations": [],
+    "honoured": true,
+    "noVestibularMotion": true,
+    "others": [],
+    "burstFrames": 7,
+    "observed": {
+      "children": 1,
+      "shown": "Newest here\n\nM\nMaya"
+    }
+  },
+  "timingsMs": {
+    "seekMs": 10611,
+    "encodeMs": 2610,
+    "liveMs": 20239,
+    "reducedMs": 6966,
+    "reducedEncodeMs": 508
+  },
+  "files": {
+    "clip.gif": 496870,
+    "clip-slow4x.gif": 496870,
+    "filmstrip.png": 223675,
+    "filmstrip-reduced.png": 119950
+  }
+}
