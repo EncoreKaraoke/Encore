@@ -626,10 +626,10 @@ def free_disk_gb(path: str) -> float | None:
         return None
 
 
-#: Two jobs at once on CPU: one separates while another aligns, 3 queued songs ready 18-70% sooner (#1177).
-#: Two peaked at 8.5 GB, and each separator takes `cores ÷ jobs running`, so a lone pick keeps every core.
-#: shortcut: thresholds from one 32-core aarch64 box; tune them when a smaller box is measured.
-TWO_JOBS_MIN_CORES = 16
+#: Two jobs at once on CPU: one separates while another aligns; each separator takes `cores ÷ jobs running`.
+#: From 8 cores: 3 queued songs 17-22% sooner at 8-12 cores (docs/arch/05-worker.md §9.2, #4679).
+#: shortcut: measured on aarch64 only; re-check on an x86 box with 8-12 cores.
+TWO_JOBS_MIN_CORES = 8
 #: 23, not 24: Linux reports a 24 GB box as about 23.4 GiB once the kernel's reserve is out (#4614).
 TWO_JOBS_MIN_RAM_GB = 23.0
 

@@ -1209,7 +1209,7 @@ between its chunks, and its progress is the share of chunks done.
 
 ### 9.2 Concurrency and the warm-up pick themselves
 
-**Concurrency is auto 2 on a CPU box with 16 cores and 24 GB of RAM, else 1** (`hardware.resolve_concurrency`),
+**Concurrency is auto 2 on a CPU box with 8 cores and 24 GB of RAM, else 1** (`hardware.resolve_concurrency`),
 and 1 on a GPU or MPS device. The RAM is the smaller of the machine's and the tightest cgroup limit, the
 process's own cgroup and each parent included, so `docker --memory` and a systemd unit's `MemoryMax=` count.
 A cgroup's free RAM leaves out its inactive page cache, which the kernel drops under pressure (#4612). The
@@ -1236,6 +1236,18 @@ aarch64 box, runs alternating main (`2d264257`, 1 job) and auto (2 jobs):
 Queued songs were ready 9–19% sooner at 2, and a song picked alone took the same time. The worker peaked at
 8.7 GB at 2 jobs against 7.5 GB at 1. A finished job also stops holding its slot while its result is on the
 wire, which had made core retry the next job at 2 (`Client._finishing`).
+
+The cut-off was 16 cores until the same box was sliced to 8 and 12 (`--cpuset-cpus`, `--memory 32g`, #4679).
+The worker read the slice and picked 1 job and `-j 1`. With the same 3 songs queued, all ready and their
+published words identical at every setting:
+
+| 3 songs queued, ready in | 1 job (the old auto) | 2 jobs | demucs `-j 2`, 1 job |
+| --- | --- | --- | --- |
+| 8 cores | 483 s | 375 s, again 369 s | 377 s |
+| 12 cores | 354 s | 295 s | 298 s |
+
+Two jobs on 8 cores peaked at 7.5 GiB (cgroup peak, page cache included), well under the RAM cut-off. This is
+aarch64 evidence; no x86 box with 8-12 cores has been measured.
 
 **A download has a slot of its own (#1176).** The worker's hello names `lanes: {fetch: 1, compute: N}`, with N
 its concurrency, and each heartbeat sends `lanesFree` per lane and the `lanes` again, so a `concurrency` the
