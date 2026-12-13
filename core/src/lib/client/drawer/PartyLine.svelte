@@ -125,12 +125,25 @@
 		return turn && turn.singer.id !== meId ? { tv: t.notice.line({ by: myName, what, name: whoOf(turn) }) } : {};
 	};
 
+	// G-20 §6 (DL-BLD-192): the line's one polite region. The grips' steps go here, and a move's answer: the new order
+	// saved (naming who's up next when that changed), or put back.
+	let said = $state('');
+	const settled = (first: () => TurnId | undefined) => {
+		const was = first();
+		return (ok: boolean) => {
+			const now = first();
+			said = !ok ? t.line.sr.orderBack : now && now !== was ? t.line.sr.savedNext(titleOf(now)) : t.line.sr.saved;
+		};
+	};
+	const say = (s: string) => (said = s);
+
 	function move(id: TurnId, to: number): void {
 		ops()?.run(
 			{ op: 'line.move', turnId: id, toIndex: to },
 			{
 				apply: reorderTo(movedLine(party.lineOrder, everyoneIds, id, to), [id]),
 				message: t.toast.lineMoved,
+				onSettled: settled(() => everyoneIds[0]),
 				...tvLine(id, 'move')
 			}
 		);
@@ -161,7 +174,10 @@
 		// read once its deltas are in.
 		ops()?.run(
 			{ op: 'line.move-mine', turnId: id, toMineIndex: to },
-			{ message: () => t.toast.mineMoved(title, titleOf(party.myTurns[0] ?? '')) }
+			{
+				message: () => t.toast.mineMoved(title, titleOf(party.myTurns[0] ?? '')),
+				onSettled: settled(() => party.myTurns[0])
+			}
 		);
 	}
 
@@ -409,6 +425,7 @@
 								min={heldAt >= 0 && i > heldAt ? heldAt + 1 : 0}
 								grips={online && caps.line === 'yes'}
 								onmove={move}
+								onsay={say}
 								onremove={(id) => remove(id, 'everyone')}
 								onplaynext={playNext}
 								onmenu={personMenu}
@@ -479,6 +496,7 @@
 							index={i}
 							count={lined}
 							onmove={moveMine}
+							onsay={say}
 							onremove={(id) => remove(id, 'mine')}
 							onmenu={mineMenu(i)}
 							onswap={(id) => void startSwap(id, turn.song.title)}
@@ -501,6 +519,7 @@
 			</div>
 		{/if}
 	</Loading>
+	<p class="vh" aria-live="polite" data-region="line-live">{said}</p>
 </TheLine>
 
 {#if rowSheet.component && rowId && party.room !== null}

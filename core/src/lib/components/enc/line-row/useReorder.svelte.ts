@@ -108,10 +108,18 @@ export class Reorder {
 	#rest: RestRows = { mids: [], at: 0, top: 0, bottom: 0 };
 	readonly where: () => Where;
 	readonly onmove: (to: number) => void;
+	/** The list's one live region (G-20 §6), when it has one; else the row's own reads `said`. */
+	readonly onsay: (() => ((s: string) => void) | undefined) | undefined;
 
-	constructor(where: () => Where, onmove: (to: number) => void) {
+	constructor(where: () => Where, onmove: (to: number) => void, onsay?: () => ((s: string) => void) | undefined) {
 		this.where = where;
 		this.onmove = onmove;
+		this.onsay = onsay;
+	}
+
+	#say(s: string): void {
+		this.said = s;
+		this.onsay?.()?.(s);
 	}
 
 	get lifted(): boolean {
@@ -123,7 +131,7 @@ export class Reorder {
 		const out = reorderKey(e.key, this.held, index, count, title, min);
 		if (out.kind === 'none') return;
 		e.preventDefault();
-		this.said = out.say;
+		this.#say(out.say);
 		if (out.kind === 'pick' || out.kind === 'move') this.held = out.held;
 		else if (out.kind === 'drop') {
 			this.held = null;
@@ -144,7 +152,7 @@ export class Reorder {
 		this.dragging = false;
 		this.dy = 0;
 		this.dx = 0;
-		this.said = sr.putBack(this.where().title, (held?.from ?? this.where().index) + 1);
+		this.#say(sr.putBack(this.where().title, (held?.from ?? this.where().index) + 1));
 	};
 
 	/** Blur drops it where it is (C-ROW-02). */
@@ -153,7 +161,7 @@ export class Reorder {
 		if (!held) return;
 		const { index, title } = this.where();
 		this.held = null;
-		this.said = held.at === index ? t.line.sr.droppedSame(title, held.at + 1) : t.line.sr.dropped(title, held.at + 1);
+		this.#say(held.at === index ? sr.droppedSame(title, held.at + 1) : sr.dropped(title, held.at + 1));
 		if (held.at !== index) this.onmove(held.at);
 	};
 

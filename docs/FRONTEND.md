@@ -1398,7 +1398,8 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
 
 - **Which tab is lit** (`currentPlace`, `src/lib/client/nav/place.ts`): from the base page, never an overlay's URL.
   Under a shallow sheet or the drawer the URL is the overlay's (`/line`, `/song/…`), so the still-mounted route
-  (`page.route.id`) names the place. `/room/*` is You's, `/save/*` Playlists', the rest Discover's.
+  (`page.route.id`) names the place. `/room/*` is You's, the rest Discover's: a cold `/save/*`
+  sits over Discover, so Discover is lit (DL-BLD-192).
 - **A tap** goes through `goToPlace` (`history.svelte.ts`): with a sheet or the drawer open its shallow entry is
   replaced, so Back returns to the page beneath and never re-opens it; on the same path it does nothing. Focus then
   moves to the new page's heading (`focusPageHeading`, `shell/focus.ts`, which S-01 shares).
@@ -2540,8 +2541,8 @@ and the countdown and answers are `become-host.ts`.
 - **Tablet and wide** (ENC-WIDE-011): over 37.5em the page is centred two phones wide and the lists go two-up. From
   64em it starts at the content column's left edge, and the title is the display size, at 130 % too (R2-07, R2-08).
   With the side panel open the column narrows and nothing else changes.
-- New playlist opens G-14's sheet. shortcut: Keep for next time goes to `/you` until G-31's
-  `/you/account`.
+- New playlist opens G-14's sheet, and Keep for next time opens G-31's `/you/account` (DL-BLD-191). The empty
+  box's line bolds **Save to playlist**, as G-13's does.
 
 ### Playlist (G-13)
 
@@ -2629,12 +2630,15 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
   new item) or "Removed from {name}" (Undo is `op: 'undo'`, back at its old place). A remove whose answer has no token
   (another phone took it out first) shows no toast, as the playlist page does. A tap while that list's last one
   is on its way is ignored; another list still toggles, and a failure puts back only its own list (§11, #4959).
-- **Offline**: the ticks and New playlist are lean P3, as C8's `offline`: dimmed but focusable, and a tap toasts
-  "Reconnecting… try again in a moment"; the rows point at New playlist's reason, so it is said once.
+- **Offline** (DL-BLD-191): a tick shows at once and waits on the own-edit queue (`OpQueue.write`), which toasts
+  "Saved on this phone" and sends it on reconnect; then the lists are read again. A read shows ticks still waiting
+  over the server's (`withWaiting`). New playlist is lean P3, as C8's `offline`: a list needs a server id.
+- **Order:** the server's, most recently changed first; a read while the sheet is open keeps the rows where they
+  were (`keepOrder`). With no lists, the empty block waits for the song's title, with S-04's rows until then.
 - **Refusals and Undo:** a refused tick says Couldn't save, or the rate-limit line. A failed Undo says why (Couldn't
   save, the rate-limit line, or "Too late to undo" for a spent token) and reads the lists again (#5297). An Undo
   tapped after Done also makes the song sheet read "Saved" again (`savedChanged`).
-- shortcut: offline taps don't queue yet (#4964 rules whether they use the own-edit queue, `OpQueue.write`); Save as the last-call primary comes later (G-21 Mine's ⋯ › Save to playlist opens it, #2780).
+- shortcut: Save as the last-call primary comes later (G-21 Mine's ⋯ › Save to playlist opens it, #2780).
 - **Tablet and wide**: as G-14's sheet. The side panel is layout state, not an entry, so opened from its Mine ⋯ the
   panel is still there when Done closes the dialog.
 - **130 % on a phone (#5063).** In a sheet head with a subtitle and no ‹ or lead (this one, G-28's), the subtitle runs

@@ -198,6 +198,7 @@
 					reactions: party.room?.settings.tvOnScreen.cheers !== false,
 					elapsedSec: playheadSec(party.now, nowMs),
 					onopen: openFromPill,
+					expanded: layout.size === 'wide' ? layout.panelOpen : !!page.state.drawer,
 					// D-06: one Clap op; the cooldown and "Nice!" are the button's, the count the server's.
 					oncheer: () => {
 						if (!party.now) return;

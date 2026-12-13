@@ -9,25 +9,15 @@
 		playlist,
 		on,
 		busy = false,
-		offline = false,
-		describedby,
 		ontoggle
 	}: {
 		playlist: PlaylistSummary;
 		on: boolean;
 		busy?: boolean;
-		/** Lean P3, as C8's `offline`: dimmed but focusable, and a tap says "Reconnecting… try again in a moment". */
-		offline?: boolean;
-		describedby?: string;
 		ontoggle: () => void;
 	} = $props();
 
-	function tap(): void {
-		// Loaded on the tap, as C8's Button does, so the toast stays out of a sheet that is only drawn.
-		if (!offline) return void (busy || ontoggle());
-		const now = Date.now();
-		void import('$lib/components/enc/disclosure/reason').then((r) => r.tapOffline(now));
-	}
+	const tap = (): void => void (busy || ontoggle());
 </script>
 
 <button
@@ -36,8 +26,6 @@
 	aria-pressed={on}
 	aria-busy={busy || undefined}
 	aria-label={`${playlist.name}, ${t.playlist.count(playlist.count)}`}
-	aria-describedby={describedby}
-	aria-disabled={offline || undefined}
 	onclick={tap}
 >
 	<span class="tx" aria-hidden="true">
@@ -73,10 +61,6 @@
 	.pick[aria-pressed='true'] {
 		border-color: var(--enc-color-accent-add);
 		background: var(--enc-color-surface-pressed);
-	}
-	.pick[aria-disabled='true'] {
-		cursor: not-allowed;
-		color: var(--enc-color-text-dim);
 	}
 	/* app.css: the name inline, the count a block under it. */
 	.tx {

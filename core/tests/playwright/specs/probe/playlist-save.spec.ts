@@ -139,7 +139,7 @@ test.describe('previewed', () => {
 		await expect(page).toHaveURL(new RegExp(`/save/${track.id}$`));
 	});
 
-	test('G-15-AT-10 (part): offline, the ticks and New playlist are lean P3: a tap says Reconnecting', async ({
+	test('G-15-AT-10 (part): offline a tick waits on this phone and is sent on reconnect; New playlist is lean P3', async ({
 		world
 	}) => {
 		const page = await world.openPhone('Di');
@@ -152,21 +152,34 @@ test.describe('previewed', () => {
 		await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker?.controller), { timeout: 10_000 }).toBe(true);
 		await expect(page.locator(ROWS)).toHaveCount(3);
 		await page.context().setOffline(true);
-		const road = row(page, 'Road trip');
-		await expect(road).toHaveAttribute('aria-disabled', 'true', { timeout: 6_000 });
-		const reason = await road.getAttribute('aria-describedby');
-		await expect(page.locator(`[id="${reason}"]`)).toHaveText(RECONNECTING);
-		// The sheet's own New playlist: the page behind it has one too.
+		// The sheet's own New playlist: the page behind it has one too. A list needs a server id, so it dims.
 		const add = page.getByLabel('Save to playlist').getByRole('button', { name: 'New playlist' });
-		await expect(add).toHaveAttribute('aria-disabled', 'true');
-		// One reason, said once, and New playlist points at it too (the #2674 review).
-		await expect(add).toHaveAttribute('aria-describedby', reason!);
-		// Focusable, and a tap toasts instead of ticking.
-		await road.click({ force: true });
-		await expect(page.locator(TOAST)).toContainText(RECONNECTING);
-		await expect(road).toHaveAttribute('aria-pressed', 'false');
+		await expect(add).toHaveAttribute('aria-disabled', 'true', { timeout: 6_000 });
+		const reason = await add.getAttribute('aria-describedby');
+		await expect(page.locator(`[id="${reason}"]`)).toHaveText(RECONNECTING);
+		// A tick still works: it waits on the own-edit queue (AR-23c).
+		const road = row(page, 'Road trip');
+		await expect(road).not.toHaveAttribute('aria-disabled');
+		await road.click();
+		await expect(road).toHaveAttribute('aria-pressed', 'true');
+		await expect(page.locator(TOAST)).toContainText('Saved on this phone');
 		await page.context().setOffline(false);
-		await expect(road).not.toHaveAttribute('aria-disabled', 'true', { timeout: 15_000 });
+		// Sent on reconnect: the server agrees.
+		await expect
+			.poll(
+				async () => {
+					const r = (await page.request.get(`/api/me/playlists?songId=${track.id}`).then((x) => x.json())) as {
+						data: { name: string; containsItemId?: string }[];
+					};
+					return r.data
+						.filter((p) => p.containsItemId)
+						.map((p) => p.name)
+						.sort();
+				},
+				{ timeout: 15_000 }
+			)
+			.toEqual(['Road trip', 'Shower songs']);
+		await expect(road).toHaveAttribute('aria-pressed', 'true');
 	});
 
 	test('G-15-AT-03, AT-07 (song sheet): Save to playlist opens /save/…; Back is the song sheet; a new list from it lands back there', async ({

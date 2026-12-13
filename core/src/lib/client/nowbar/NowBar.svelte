@@ -5,6 +5,7 @@
 	import { layout } from '$lib/client/layout.svelte';
 	import TabBar, { type TabBarProps } from '$lib/client/nav/TabBar.svelte';
 	import NowPill, { type NowPillProps } from './NowPill.svelte';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 
 	type Props = {
 		tab: TabBarProps['current'];
@@ -101,7 +102,9 @@
 >
 	<!-- #5495: the tabs stay while you sing; the pill is then the singer's mini-bar. -->
 	{#if railFirst}<TabBar current={tab} party={party} />{/if}
-	{#if pill}<NowPill {...pill} />{:else if waiting}<div class="nbwait" aria-hidden="true"></div>{/if}
+	{#if pill}<NowPill {...pill} />{:else if waiting}<div class="nbwait" aria-hidden="true">
+			<div class="box"><Skeleton /><Skeleton variant="line-short" /></div>
+		</div>{/if}
 	{#if !railFirst}<TabBar current={tab} party={party} />{/if}
 </div>
 
@@ -125,13 +128,29 @@
 	.nb.railfirst > .nbwait {
 		order: -1;
 	}
-	/* The pill's box at rest (NowPill's `.nbpill` and `.pill` paddings, borders and its one-row content), empty. */
+	/* The pill's box at rest (NowPill's `.nbpill` and `.pill` paddings, borders and its one-row content), with S-04's
+	   two lines while the snapshot loads (G-18 §5, DL-BLD-192). */
 	.nbwait {
 		flex: none;
+		padding: var(--enc-space-md) var(--enc-space-sm) var(--enc-space-xs);
+	}
+	.nbwait .box {
+		display: grid;
+		align-content: center;
+		gap: var(--enc-space-xs);
 		height: calc(
-			var(--enc-space-md) + var(--enc-size-tap-min) * 0.7 + var(--enc-space-xs) + var(--enc-space-sm) +
-				var(--enc-size-tap) + 2 * var(--enc-border-hairline)
+			var(--enc-size-tap-min) * 0.7 + var(--enc-space-sm) + var(--enc-size-tap) + 2 * var(--enc-border-hairline)
 		);
+		padding: calc(var(--enc-size-tap-min) * 0.7) var(--enc-space-md) var(--enc-space-sm);
+		border: var(--enc-border-hairline) solid var(--enc-color-border-strong);
+		border-radius: var(--enc-radius-md);
+		background: var(--enc-color-surface-bar);
+	}
+	@media (width > 37.5em) {
+		.nbwait {
+			width: min(100%, calc(var(--enc-size-phone) * 1.6));
+			margin-inline: auto;
+		}
 	}
 	@media (width >= 64em) {
 		.nbwait {

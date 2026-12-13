@@ -1,11 +1,13 @@
 <!-- C1b part 2, The line (02 C1b, G-20 §3): a sticky heading with the locked note and the Everyone · Mine toggle, the
   notes under it, then the rows the caller draws (PartyLine for the room, the gallery's own). The view is layout state,
-  not a prop (C-DRW-06): switching it adds no history entry. -->
+  not a prop (C-DRW-06): switching it adds no history entry, and on `/line` it is written to `?view` in place. -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { layout } from '$lib/client/layout.svelte';
 	import { t } from '$lib/copy';
 	import Lock from '$lib/components/enc/icons/Lock.svelte';
+	import Browse from '$lib/components/enc/icons/Browse.svelte';
+	import { showLineView } from '$lib/client/shell/history.svelte';
 
 	let {
 		mineCount,
@@ -59,17 +61,17 @@
 			>
 		{/if}
 		<div class="seg" role="group" aria-label={t.line.show}>
-			<button type="button" aria-pressed={layout.lineView === 'everyone'} onclick={() => (layout.lineView = 'everyone')}
+			<button type="button" aria-pressed={layout.lineView === 'everyone'} onclick={() => showLineView('everyone')}
 				>{t.line.everyone}</button
 			>
-			<button type="button" aria-pressed={layout.lineView === 'mine'} onclick={() => (layout.lineView = 'mine')}
+			<button type="button" aria-pressed={layout.lineView === 'mine'} onclick={() => showLineView('mine')}
 				>{t.line.mine(mineCount)}</button
 			>
 		</div>
 	</div>
 	<!-- Offline, no note: S-01's banner is the one place that says it (G-20 §5, #5348). -->
 	{#if tvDown}
-		<p class="note" data-note="tv">{t.line.tvDown}</p>
+		<p class="note" data-note="tv"><Browse aria-hidden="true" />{t.line.tvDown}</p>
 	{/if}
 	{@render children()}
 </section>
@@ -154,5 +156,10 @@
 		margin: 0;
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
+	}
+	.note :global(svg) {
+		flex: none;
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
 	}
 </style>

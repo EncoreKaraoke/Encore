@@ -167,6 +167,14 @@ export function openDrawer(at: 'song' | 'line'): void {
 	pushState(at === 'line' ? '/line' : '/now', { drawer: at });
 }
 
+/** G-20 §6 (DL-BLD-192): Everyone or Mine. On the drawer's own `/line` entry it is written to `?view` in place, so a
+ *  reload keeps it and Back is unchanged; anywhere else (the wide panel) it is layout state alone. */
+export function showLineView(view: 'everyone' | 'mine'): void {
+	layout.lineView = view;
+	if (page.state.drawer !== 'line' || page.state.sheet || page.url.pathname !== '/line') return;
+	replaceState(view === 'mine' ? '/line?view=mine' : '/line', page.state);
+}
+
 /** Wide: close the side panel, and the drawer entry under it when it came from one (a cold `/now`, a resize with the
  *  drawer up) and that entry is still the current one. */
 export function closePanel(): void {

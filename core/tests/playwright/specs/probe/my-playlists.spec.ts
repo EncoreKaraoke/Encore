@@ -20,9 +20,11 @@ test.describe('previewed', () => {
 		await expect(page.locator(LIST)).toContainText('No playlists yet');
 		await expect(page.locator(LIST).getByRole('button', { name: 'New playlist' })).toBeInViewport({ ratio: 1 });
 		await expect(page.locator('[data-region="footnote"]')).toContainText('Tonight only');
+		// #4964 (DL-BLD-191): the line bolds Save to playlist, and Keep goes straight to the account page.
+		await expect(page.locator(`${LIST} .empty b`)).toHaveText('Save to playlist');
 		await expect(
 			page.locator('[data-region="footnote"]').getByRole('link', { name: 'Keep for next time' })
-		).toBeVisible();
+		).toHaveAttribute('href', /\/you\/account$/);
 	});
 
 	test('G-12-AT-10, AT-07: each line is named by name and count, art hidden; Tab goes the lines, New playlist, Keep', async ({

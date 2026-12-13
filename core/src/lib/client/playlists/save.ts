@@ -21,6 +21,34 @@ export const removeUndo = (undo: string | undefined): PlaylistItemOp | null => (
 /** A tick that is still on its way holds this, not a real item: an untick of it reads the lists again instead. */
 export const PENDING_ITEM = 'pending';
 
+/** A list's items path, as the own-edit queue keys its writes. */
+export const itemsPath = (listId: string): string => `/api/me/playlists/${encodeURIComponent(listId)}/items`;
+
+/** The lists with the ticks still waiting on this phone (AR-23c) shown over the server's: a waiting add of the song
+ *  ticks its list, a waiting remove of its item unticks it. */
+export function withWaiting(
+	lists: PlaylistSummary[],
+	songId: string,
+	waiting: (path: string) => unknown[]
+): PlaylistSummary[] {
+	let out = lists;
+	for (const pl of lists)
+		for (const op of waiting(itemsPath(pl.id)) as PlaylistItemOp[]) {
+			const has = out.find((p) => p.id === pl.id)?.containsItemId;
+			if (op.op === 'add' && op.songId === songId && !has) out = ticked(out, pl.id, PENDING_ITEM);
+			else if (op.op === 'remove' && has && op.itemId === has) out = ticked(out, pl.id, null);
+		}
+	return out;
+}
+
+/** A read while the sheet is open keeps the rows where they were (§11); a list new to it goes first, as the server
+ *  puts the most recently changed first. */
+export function keepOrder(prev: PlaylistSummary[] | null, next: PlaylistSummary[]): PlaylistSummary[] {
+	if (!prev) return next;
+	const at = new Map(prev.map((p, i) => [p.id, i]));
+	return [...next].sort((a, b) => (at.get(a.id) ?? -1) - (at.get(b.id) ?? -1));
+}
+
 /** What a refused tick or Undo says (§11): too many writes say so, as G-14 and G-16 do; an Undo whose token ran out is
  *  too late, as G-13's; anything else could not save. `info` is a plain toast, not a failure. */
 export function refusalOf(code: string, undo = false): { text: string; info?: true } {

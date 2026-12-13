@@ -2,10 +2,11 @@
 // drawer, never the overlay's own URL. Pure, so the table is unit-tested.
 export type Place = 'discover' | 'playlists' | 'you';
 
-/** The place a path belongs to. The drawer's `/line` and `/now`, opened cold, sit over Discover. */
+/** The place a path belongs to. The drawer's `/line` and `/now`, and G-15's `/save/…`, opened cold, sit over Discover
+ *  (DL-BLD-192). */
 export function placeOf(path: string): Place {
 	const first = path.split('/')[1] ?? '';
-	if (first === 'playlists' || first === 'save') return 'playlists';
+	if (first === 'playlists') return 'playlists';
 	if (first === 'you' || first === 'room') return 'you';
 	return 'discover';
 }

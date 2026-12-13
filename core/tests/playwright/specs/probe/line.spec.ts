@@ -66,7 +66,8 @@ test.describe('previewed', () => {
 		await expect(rows(sam).nth(1)).toContainText(song);
 		const grip = rows(sam).nth(1).locator('button.grip');
 		await grip.focus();
-		const live = rows(sam).nth(1).locator('[aria-live="polite"]');
+		// The line's one live region (DL-BLD-192): the grips' steps go there, not to a region per row.
+		const live = sam.locator('[data-region="line-live"]');
 		await sam.keyboard.press('ArrowDown');
 		await expect(live).toHaveText(en.line.sr.pressSpace(song));
 		await sam.keyboard.press('Space');

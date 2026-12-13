@@ -24,6 +24,8 @@
 		/** The room's reactions switch (`tvOnScreen.cheers`): off, no Clap at all (G-27 §11, 03 D-06). */
 		reactions?: boolean;
 		onopen: (part: 'song' | 'line') => void;
+		/** The drawer or side panel it opens is up: the wide strip's Line and controls says so (G-18 §6). */
+		expanded?: boolean;
 		oncheer: () => void;
 		/** Get ready, on "You're next": the caller opens On deck; the bar never goes there itself. None (on /turn): Clap. */
 		onready?: () => void;
@@ -71,6 +73,7 @@
 		elapsedSec = 0,
 		reactions = true,
 		onopen,
+		expanded = false,
 		oncheer,
 		onready,
 		onend,
@@ -188,7 +191,7 @@
 				<p class="vh" role="status">{said}</p>
 			{/if}
 			<span class="side">
-				<Button variant="quiet" size="tap" onclick={() => onopen(p.opens)}>
+				<Button variant="quiet" size="tap" aria-expanded={expanded} onclick={() => onopen(p.opens)}>
 					<Queue aria-hidden="true" /><span class="lbl">{n.lineAndControls}</span>
 				</Button>
 			</span>
