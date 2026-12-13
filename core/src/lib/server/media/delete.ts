@@ -1,7 +1,6 @@
 // A hard delete that reclaims the bytes. A song queued by someone else loses their turn with it; a song
-// playing now is SKIPPED rather than refused. THE ORDER BELOW IS LOAD-BEARING: meta/<id>.json is the
-// AUTHORITATIVE record and SQLite only indexes it, so a boot rescan restores any media whose sidecar
-// still exists — the sidecar MUST be unlinked FIRST or a crash mid-delete resurrects the song.
+// playing now is SKIPPED rather than refused. THE ORDER BELOW IS LOAD-BEARING: boot imports any song in
+// meta/ the database lacks, so the export MUST be unlinked FIRST or a crash mid-delete resurrects the song.
 
 import type { QueueEntry, ServerEvent, Media } from '../../contract';
 import type { HubDeps } from '../realtime/hub';

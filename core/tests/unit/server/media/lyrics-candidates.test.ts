@@ -9,7 +9,8 @@ import { setMediaLyrics } from '$lib/server/jobs/process';
 // toRelativeKey strips the REAL MEDIA_DIR, so the absolute paths a worker reports only relativize
 // against the configured root (see paths.ts). Pin it, as the other media tests do.
 process.env.MEDIA_DIR = '/srv/encore/media';
-import { sidecarFromMedia, mediaFromSidecar, chosenLyricsRef, SIDECAR_SCHEMA } from '$lib/server/media/sidecar';
+import { mediaFromV7 } from '$lib/server/media/sidecar';
+import { afterWipe, v7File } from './db-wipe';
 
 const media = (over: Partial<Media> = {}): Media => ({
 	id: 'm1',
@@ -78,43 +79,28 @@ test('an older worker sending only `uri` still works (legacy uri-only path)', ()
 	expect(m.lyricsCandidates).toBeUndefined();
 });
 
-// ── sidecar round-trip ────────────────────────────────────────────────────────
-test('candidates survive a sidecar round-trip and the chosen ref is RE-PICKED', () => {
+// ── through a DB wipe ─────────────────────────────────────────────────────────
+test('candidates survive a DB wipe through the meta/ export', () => {
 	const m = media();
 	setMediaLyrics('m1', undefined, withMedia(m), [cand('asr', 'word'), cand('lrclib', 'word')]);
-	const s = sidecarFromMedia(m, 1000);
-	expect(s.schema).toBe(SIDECAR_SCHEMA);
-	expect(s.artifacts.lyricsCandidates).toHaveLength(2);
-
-	const back = mediaFromSidecar(s);
+	const back = afterWipe(m)!;
 	expect(back.lyricsCandidates).toHaveLength(2);
 	expect(back.lyricsRef).toBe('derived/lyrics/m1-lrclib.json');
 	expect(chosenCandidate(back)?.textSource).toBe('lrclib'); // provenance is derivable for the TV
 });
 
-test('re-picking corrects a stored pointer that disagrees with the ranking', () => {
-	const s = sidecarFromMedia(media(), 1);
-	s.artifacts.lyrics = 'derived/lyrics/m1-asr.json'; // as if an older worker chose badly
-	s.artifacts.lyricsCandidates = [cand('asr', 'word'), cand('lrclib', 'word')];
-	expect(chosenLyricsRef(s)).toBe('derived/lyrics/m1-lrclib.json');
+test('a schema-7 import re-picks a stored pointer that disagrees with the ranking', () => {
+	// as if an older worker chose badly
+	const s = v7File(
+		media({ lyricsRef: 'derived/lyrics/m1-asr.json', lyricsCandidates: [cand('asr', 'word'), cand('lrclib', 'word')] })
+	);
+	expect(mediaFromV7(s).lyricsRef).toBe('derived/lyrics/m1-lrclib.json');
 });
 
 test('a SCHEMA-1 record (no candidates) still resolves, with provenance unknown', () => {
-	const s = sidecarFromMedia(media(), 1);
-	s.artifacts.lyrics = 'derived/lyrics/m1.json';
-	s.artifacts.lyricsCandidates = undefined;
-	expect(chosenLyricsRef(s)).toBe('derived/lyrics/m1.json');
-	const back = mediaFromSidecar(s);
+	const back = mediaFromV7(v7File(media({ lyricsRef: 'derived/lyrics/m1.json' })));
+	expect(back.lyricsRef).toBe('derived/lyrics/m1.json');
 	expect(chosenCandidate(back)).toBeNull(); // honest: we do not know where that text came from
-});
-
-test('a sidecar rewrite from an index-only Media does not lose the candidate set', () => {
-	// hydrate-from-DB gives a Media whose candidates were not read; the rewrite must keep the prior set
-	const prior = sidecarFromMedia(media(), 1);
-	prior.artifacts.lyricsCandidates = [cand('lrclib', 'word')];
-	const indexOnly = media({ lyricsCandidates: undefined, lyricsRef: 'derived/lyrics/m1-lrclib.json' });
-	const rewritten = sidecarFromMedia(indexOnly, 2000, prior);
-	expect(rewritten.artifacts.lyricsCandidates).toHaveLength(1);
 });
 
 // ──: a human override outranks the ranker, everywhere the chosen candidate is resolved ──
@@ -128,31 +114,31 @@ test('setMediaLyrics HONORS a human override over pickBestLyrics on a later alig
 	expect(m.lyricsRef).toBe('derived/lyrics/m1-asr.json'); // the pin wins — reds if setMediaLyrics reverts to pickBestLyrics
 });
 
-test('chosenLyricsRef HONORS a human override on a sidecar restore', () => {
-	const s = sidecarFromMedia(media(), SIDECAR_SCHEMA);
-	s.artifacts.lyricsCandidates = [cand('asr', 'word'), cand('lrclib', 'word')];
-	s.artifacts.lyricsOverrideRef = 'derived/lyrics/m1-asr.json';
-	// Ranking alone would pick lrclib; the override wins on restore.
-	expect(chosenLyricsRef(s)).toBe('derived/lyrics/m1-asr.json');
+test('a schema-7 import HONORS a human override', () => {
+	const s = v7File(
+		media({
+			lyricsCandidates: [cand('asr', 'word'), cand('lrclib', 'word')],
+			lyricsOverrideRef: 'derived/lyrics/m1-asr.json'
+		})
+	);
+	// Ranking alone would pick lrclib; the override wins on import.
+	expect(mediaFromV7(s).lyricsRef).toBe('derived/lyrics/m1-asr.json');
 });
 
 test('a STALE override (ref no longer stored) falls back to the ranking, never blanks the overlay', () => {
-	const s = sidecarFromMedia(media(), SIDECAR_SCHEMA);
-	s.artifacts.lyricsCandidates = [cand('lrclib', 'word')];
-	s.artifacts.lyricsOverrideRef = 'derived/lyrics/m1-gone.json';
-	expect(chosenLyricsRef(s)).toBe('derived/lyrics/m1-lrclib.json');
+	const s = v7File(
+		media({ lyricsCandidates: [cand('lrclib', 'word')], lyricsOverrideRef: 'derived/lyrics/m1-gone.json' })
+	);
+	expect(mediaFromV7(s).lyricsRef).toBe('derived/lyrics/m1-lrclib.json');
 });
 
-test('the override round-trips through the sidecar and back onto runtime Media', () => {
-	const m = media({ lyricsOverrideRef: 'derived/lyrics/m1-asr.json' });
-	m.lyricsCandidates = [cand('asr', 'word'), cand('lrclib', 'word')];
-	const s = sidecarFromMedia(m, SIDECAR_SCHEMA);
-	expect(s.artifacts.lyricsOverrideRef).toBe('derived/lyrics/m1-asr.json');
-	const back = mediaFromSidecar(s);
+test('the override survives a DB wipe and back onto runtime Media', () => {
+	const m = media({
+		lyricsOverrideRef: 'derived/lyrics/m1-asr.json',
+		lyricsRef: 'derived/lyrics/m1-asr.json',
+		lyricsCandidates: [cand('asr', 'word'), cand('lrclib', 'word')]
+	});
+	const back = afterWipe(m)!;
 	expect(back.lyricsOverrideRef).toBe('derived/lyrics/m1-asr.json');
-	expect(back.lyricsRef).toBe('derived/lyrics/m1-asr.json'); // resolved via the honored override
-});
-
-test('the sidecar schema is bumped to 5 for the additive override field', () => {
-	expect(SIDECAR_SCHEMA).toBeGreaterThanOrEqual(5);
+	expect(back.lyricsRef).toBe('derived/lyrics/m1-asr.json');
 });

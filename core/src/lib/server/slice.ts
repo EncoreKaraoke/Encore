@@ -4,7 +4,9 @@
 export const SLICE_MS = 16;
 
 /** A pass calls the returned function between items: it gives the event loop back once `sliceMs` has passed since
- *  the last time, so requests are answered between items, never behind the whole library. */
+ *  the last time, so requests are answered between items, never behind the whole library.
+ *  Tagged because knip does not see its importers under media/ (sidecar.ts, retention.ts, library-manage.ts).
+ *  @knipignore */
 export function slicer(sliceMs = SLICE_MS): () => Promise<void> {
 	let since = performance.now();
 	return async () => {

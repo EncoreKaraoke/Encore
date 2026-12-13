@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import type { Media, QueueEntry, ServerEvent } from '$lib/contract';
 import { bootPasses } from '$lib/server/boot-passes';
 import { LocalMediaStore } from '$lib/server/media/store';
+import { MediaRepository } from '$lib/server/media/repository';
 import { migratedDb } from '$lib/server/db/test-db';
 import { hydrate } from '$lib/server/db/migrate';
 import { AuthoritativeState } from '$lib/server/state/store';
@@ -52,6 +53,8 @@ it('a song queued after boot, before the eviction pass runs, keeps its stems', a
 	const mediaById = new Map(songs.map((m) => [m.id, m]));
 	// As app.ts wires it: hydrate() once, the state seeded from it, and the live queue handed to bootPasses.
 	const db = migratedDb();
+	// The rows the turns name, so the write-behind flush lands instead of retrying into later files (#5648).
+	for (const m of songs) new MediaRepository(db).upsert(m);
 	const state = new AuthoritativeState(sqlitePersistence(db, 'room'), 0);
 	const { entries, playback } = hydrate(db, 'room');
 	state.hydrate(entries.map(entryOfRow), playback);
@@ -59,7 +62,7 @@ it('a song queued after boot, before the eviction pass runs, keeps its stems', a
 	const savedAt = new Map(songs.map((m, i) => [`youtube\u0000${m.sourceRef}`, i + 1]));
 	const pass = bootPasses({
 		mediaById,
-		mediaRepo: { listReady: () => songs, upsert: () => {} } as never,
+		mediaRepo: { listReady: () => songs, upsert: () => {}, libraryOf: () => undefined, isKept: () => false } as never,
 		jobs: { supersedeForRerun: () => false, findLive: () => null, mediaWithUnfinishedJob: () => new Set() } as never,
 		playlists: { lastAddedByOrigin: () => savedAt } as never,
 		store: new LocalMediaStore(),
@@ -82,6 +85,7 @@ it('a song queued after boot, before the eviction pass runs, keeps its stems', a
 	// The queued turn's song must still be singable.
 	expect(existsSync(join(root, 'derived', 'stems', 'a-instrumental.m4a'))).toBe(true);
 	expect(mediaById.get('a')!.stemStatus).toBe('ready');
+	expect(() => state.flushNow()).not.toThrow();
 });
 
 it('#4086: a song queued during the eviction pass, after its plan, keeps its stems', async () => {
@@ -95,7 +99,7 @@ it('#4086: a song queued during the eviction pass, after its plan, keeps its ste
 	let reads = 0;
 	const pass = bootPasses({
 		mediaById,
-		mediaRepo: { listReady: () => songs, upsert: () => {} } as never,
+		mediaRepo: { listReady: () => songs, upsert: () => {}, libraryOf: () => undefined, isKept: () => false } as never,
 		jobs: { supersedeForRerun: () => false, findLive: () => null, mediaWithUnfinishedJob: () => new Set() } as never,
 		playlists: { lastAddedByOrigin: () => savedAt } as never,
 		store: new LocalMediaStore(),

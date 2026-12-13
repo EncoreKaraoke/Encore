@@ -34,7 +34,7 @@ function library(...ids: string[]) {
 	let sized = 0;
 	const app = {
 		now: () => now,
-		media: { listReady: () => ready },
+		media: { listReady: () => ready, libraryOf: () => undefined },
 		mediaStore: { size: async () => (sized++, 50e6) }
 	} as unknown as ChecksDeps;
 	return {

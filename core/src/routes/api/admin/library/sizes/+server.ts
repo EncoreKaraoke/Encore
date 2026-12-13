@@ -11,7 +11,7 @@ export const GET: RequestHandler = async ({ cookies, locals }) => {
 	if (refused) return refused;
 	const app = getApp();
 	const ready = app.media.listReady().filter((m) => !app.pendingDeletes.has(m.id));
-	const sizes = await librarySizes(ready, app.mediaStore, retentionCapBytes());
+	const sizes = await librarySizes(ready, app.mediaStore, retentionCapBytes(), (id) => app.media.libraryOf(id));
 	// A remake is silent to the room (the song stays ready), so the song sheet is where the admin hears it failed.
 	for (const [mediaId, job] of app.jobs.latestOfType('stems-remake')) {
 		const song = sizes.songs[mediaId];

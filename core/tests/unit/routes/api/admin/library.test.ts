@@ -9,7 +9,7 @@ import { ADMIN_COOKIE, HostKey } from '$lib/server/host-key';
 import { SESSION_COOKIE } from '$lib/server/singers/repository';
 import { createSigner } from '$lib/server/signed-token';
 import { PendingDeletes } from '$lib/server/media/library-manage';
-import { readSidecar } from '$lib/server/media/sidecar';
+import { MediaRepository } from '$lib/server/media/repository';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { AuthoritativeState } from '$lib/server/state/store';
 import {
@@ -172,7 +172,7 @@ describe('GET /api/admin/library (A-11)', () => {
 	});
 });
 
-// The routes, over a stub app with a real signer, a real Undo window and sidecars in a temp media folder.
+// The routes, over a stub app with a real signer, a real Undo window and the songs' rows in a real database.
 let root: string;
 let savedRoot: string | undefined;
 beforeEach(() => {
@@ -197,11 +197,18 @@ function boot(windowMs = 10_000) {
 		['m2', song('m2')]
 	]);
 	const upserts: Media[] = [];
+	const media = new MediaRepository(db);
+	for (const m of mediaById.values()) media.upsert(m);
+	const write = media.upsert.bind(media);
+	media.upsert = (m: Media) => {
+		upserts.push({ ...m });
+		write(m);
+	};
 	const app = {
 		db,
 		hostKey,
 		mediaById,
-		media: { upsert: (m: Media) => void upserts.push({ ...m }) },
+		media,
 		pendingDeletes: new PendingDeletes((id) => void removed.push(id), windowMs),
 		signer: createSigner(),
 		singers: {
@@ -249,13 +256,13 @@ async function data<T>(res: Response): Promise<T> {
 
 describe('the A-11 and A-12 library writes (D-46)', () => {
 	it('PATCH renames the song (trimmed, 1-120), answers the old title for Undo, and tells every screen', async () => {
-		const { admin, published, upserts } = boot();
+		const { app, admin, published, upserts } = boot();
 		const at = '/api/admin/library/m1';
 		expect(
 			await data(await call(rename, 'PATCH', at, admin, { mediaId: 'm1' }, { title: '  Valerie \u0007 \n (Live)  ' }))
 		).toEqual({ title: 'Valerie (Live)', was: 'Valerie' });
 		expect(upserts.at(-1)).toMatchObject({ titleCanonical: 'Valerie (Live)', artistCanonical: 'Amy' });
-		expect((await readSidecar('m1'))?.canonical.title).toBe('Valerie (Live)');
+		expect(app.media.byId('m1')).toMatchObject({ titleCanonical: 'Valerie (Live)', artistCanonical: 'Amy' });
 		expect(published.map((e) => e.type)).toEqual(['media:status', 'queue:sync']);
 		// Undo is the same PATCH with `was`.
 		expect(await data(await call(rename, 'PATCH', at, admin, { mediaId: 'm1' }, { title: 'Valerie' }))).toEqual({
@@ -342,14 +349,13 @@ describe('the A-11 and A-12 library writes (D-46)', () => {
 	});
 
 	it('PUT keep takes a boolean only, and an unknown song is 404', async () => {
-		const { admin } = boot();
-		await call(rename, 'PATCH', '/api/admin/library/m1', admin, { mediaId: 'm1' }, { title: 'Valerie' });
+		const { app, admin } = boot();
 		const at = '/api/admin/library/m1/keep';
 		for (const body of [{}, { kept: 'yes' }, { keep: true }, 'not-json'])
 			expect((await call(keep, 'PUT', at, admin, { mediaId: 'm1' }, body)).status).toBe(400);
-		expect((await readSidecar('m1'))?.library.keep).toBeUndefined();
+		expect(app.media.isKept('m1')).toBe(false);
 		expect(await data(await call(keep, 'PUT', at, admin, { mediaId: 'm1' }, { kept: true }))).toEqual({ kept: true });
-		expect((await readSidecar('m1'))?.library.keep).toBe(true);
+		expect(app.media.isKept('m1')).toBe(true);
 		expect(await data(await call(keep, 'PUT', at, admin, { mediaId: 'm1' }, { kept: false }))).toEqual({ kept: false });
 		expect(
 			(await call(keep, 'PUT', '/api/admin/library/m9/keep', admin, { mediaId: 'm9' }, { kept: true })).status
@@ -374,7 +380,7 @@ describe('the A-11 and A-12 library writes (D-46)', () => {
 		}
 		expect(upserts).toEqual([]);
 		expect(app.pendingDeletes.has('m1')).toBe(false);
-		expect((await readSidecar('m1'))?.library.keep).toBeUndefined();
+		expect(app.media.isKept('m1')).toBe(false);
 	});
 
 	it('#5036: same-song, different and sizes answer on the ApiOk envelope like every other admin route', async () => {
@@ -385,9 +391,6 @@ describe('the A-11 and A-12 library writes (D-46)', () => {
 			ok: true,
 			data: { pairs: [] }
 		});
-		// Each needs a sidecar to mark, as a rename writes.
-		for (const id of ['m1', 'm2'])
-			await data(await call(rename, 'PATCH', `/api/admin/library/${id}`, admin, { mediaId: id }, { title: id }));
 		const body = { mediaIds: ['m1', 'm2'] };
 		expect(await (await call(different, 'POST', '/api/admin/library/different', admin, {}, body)).json()).toEqual({
 			ok: true,

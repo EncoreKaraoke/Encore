@@ -134,7 +134,7 @@ test("#5265: a hand pick unfeatured while its T-10 shows ends the card, though t
 		instrumentalRef: 'derived/stems/m-5265-instrumental.flac',
 		songProfile: EMPTY_SONG_PROFILE
 	});
-	app.media.indexRow(app.mediaById.get('m-5265')!);
+	app.media.upsert(app.mediaById.get('m-5265')!);
 	for (const c of [hand, linked]) app.crates.addItem(c.id, 'm-5265', app.now());
 	featureByHand(app, hand.id, maker);
 	app.tvHold!({ kind: 'featured' });

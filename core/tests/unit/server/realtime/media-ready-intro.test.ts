@@ -52,7 +52,7 @@ test('a turn that starts because its song became ready enters its intro when its
 	);
 	app.rooms.start(app.activeRoomId, app.now());
 	app.mediaById.set('m1', ready('m1'));
-	app.media.indexRow(app.mediaById.get('m1')!);
+	app.media.upsert(app.mediaById.get('m1')!);
 	app.showsStart = (ids) => ids.includes('theo');
 	// A remake of m1 that finished while it played, held; nothing plays now, so `settle` swaps it in and tells
 	// `onMediaReady`, which reconciles the room.

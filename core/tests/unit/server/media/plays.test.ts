@@ -3,7 +3,9 @@
 // `addedAt`: a song added months ago and sung weekly would be dropped before one added yesterday and
 // never played. Exactly backwards.
 import { describe, expect, it } from 'bun:test';
-import { PlayTracker, bumpPlay } from '$lib/server/media/plays';
+import { PlayTracker } from '$lib/server/media/plays';
+import { MediaRepository } from '$lib/server/media/repository';
+import { migratedDb } from '$lib/server/db/test-db';
 
 const entry = (id: string, mediaId: string) => ({ id, mediaId });
 
@@ -66,10 +68,15 @@ describe('PlayTracker', () => {
 	});
 });
 
-describe('bumpPlay', () => {
-	it('increments the count and stamps the time', () => {
-		expect(bumpPlay({ playCount: 0, lastPlayedAt: null }, 1000)).toEqual({ playCount: 1, lastPlayedAt: 1000 });
-		expect(bumpPlay({ playCount: 6, lastPlayedAt: 500 }, 1000)).toEqual({ playCount: 7, lastPlayedAt: 1000 });
+describe('MediaRepository.bumpPlay', () => {
+	it('increments the count and stamps the time, and records nothing for an unknown song', () => {
+		const repo = new MediaRepository(migratedDb());
+		repo.upsert({ id: 'm1', source: 'youtube', sourceRef: 'v', title: 't', durationSec: 1, stemStatus: 'none' });
+		repo.bumpPlay('m1', 500);
+		repo.bumpPlay('m1', 1000);
+		repo.bumpPlay('nope', 1000);
+		expect(repo.libraryOf('m1')).toMatchObject({ playCount: 2, lastPlayedAt: 1000 });
+		expect(repo.libraryOf('nope')).toBeUndefined();
 	});
 });
 

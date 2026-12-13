@@ -10,7 +10,6 @@ import { JobRepository } from '$lib/server/jobs/repository';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { instrumentalKey, processState, requestProcess, type ProcessDeps } from '$lib/server/jobs/process';
 import { evictSong } from '$lib/server/media/retention';
-import { readSidecar, sidecarFromMedia, writeSidecar } from '$lib/server/media/sidecar';
 import { LocalMediaStore } from '$lib/server/media/store';
 
 const local = new LocalMediaStore();
@@ -66,12 +65,11 @@ async function madeSong(d: ReturnType<typeof deps>): Promise<Media> {
 	m.vocalsRef = 'derived/stems/m1-vocals.flac';
 	writeFileSync(join(root, 'derived/stems/m1-instrumental.flac'), Buffer.alloc(500, 1));
 	writeFileSync(join(root, 'derived/stems/m1-vocals.flac'), Buffer.alloc(400, 1));
-	await writeSidecar(sidecarFromMedia(m, T0));
 	return m;
 }
 
 describe('eviction, then status', () => {
-	it('leaves the song not made in the DB row, the sidecar and the job slots', async () => {
+	it('leaves the song not made in the DB row and the job slots', async () => {
 		const d = deps();
 		const m = await madeSong(d);
 		const upserted: Media[] = [];
@@ -81,7 +79,7 @@ describe('eviction, then status', () => {
 		expect(isPlayable(m)).toBe(false);
 		expect(m.lyricsStatus).toBeUndefined();
 		expect(upserted[0]!.stemStatus).toBe('none');
-		expect((await readSidecar('m1'))!.artifacts.instrumental).toBeNull();
+		expect(upserted[0]!.instrumentalRef).toBeUndefined();
 		expect(d.jobs.findLive('m1', 'stems')).toBeNull();
 		expect(d.jobs.findLive('m1', 'align')).toBeNull();
 		expect(processState('m1', d)).toBe('processable');

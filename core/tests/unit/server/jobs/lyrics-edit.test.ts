@@ -8,7 +8,6 @@ import { assignParams } from '$lib/server/jobs/dispatch';
 import { editLyricsRef } from '$lib/server/jobs/process';
 import {
 	parseEditLines,
-	pushHistory,
 	requestLyricsAuto,
 	requestLyricsEdit,
 	requestLyricsUndo,
@@ -17,6 +16,7 @@ import {
 	type LyricsEditResult
 } from '$lib/server/jobs/lyrics-edit';
 import { forgetEvicted } from '$lib/server/media/retention';
+import { MediaRepository } from '$lib/server/media/repository';
 import type { LyricsCandidate, Media } from '$lib/contract';
 
 const T0 = 1_700_000_000_000;
@@ -170,9 +170,13 @@ test('the body is checked: line count and length, control characters and blank i
 	expect(parseEditLines(undefined)).toBe('bad-lines');
 });
 
-test('history keeps the newest states up to the cap', () => {
-	let h = pushHistory(undefined, { rev: 0, at: 0 });
-	for (let rev = 1; rev <= LYRICS_HISTORY_MAX + 5; rev++) h = pushHistory(h, { rev, at: rev });
+test('history keeps the newest states up to the cap, and Undo drops the one it restored', () => {
+	const repo = new MediaRepository(seedRows(migratedDb(), { media: ['m1'] }));
+	for (let rev = 0; rev <= LYRICS_HISTORY_MAX + 5; rev++)
+		repo.pushLyricsEdit('m1', { rev, at: rev, ...(rev % 2 ? { text: 'words' } : { ref: 'r' }) }, LYRICS_HISTORY_MAX);
+	const h = repo.lyricsEdits('m1');
 	expect(h).toHaveLength(LYRICS_HISTORY_MAX);
-	expect(h.at(-1)!.rev).toBe(LYRICS_HISTORY_MAX + 5);
+	expect(h.at(-1)).toEqual({ rev: LYRICS_HISTORY_MAX + 5, at: LYRICS_HISTORY_MAX + 5, text: 'words' });
+	repo.dropLyricsEdit('m1', h.at(-1)!);
+	expect(repo.lyricsEdits('m1').at(-1)!.rev).toBe(LYRICS_HISTORY_MAX + 4);
 });

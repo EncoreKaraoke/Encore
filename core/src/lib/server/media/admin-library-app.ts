@@ -2,14 +2,13 @@
 import type { LibraryDetail, Media, MediaStatus } from '../../contract';
 import type { getApp } from '../app';
 import { metricsContext } from '../jobs/admin-metrics-request';
-import { pushHistory, type LyricsEditResult, type LyricsEditSnapshot } from '../jobs/lyrics-edit';
+import { LYRICS_HISTORY_MAX, type LyricsEditResult } from '../jobs/lyrics-edit';
 import { mediaStatusFor } from '../jobs/media-status';
 import { songOf } from '../realtime/room-snapshot';
 import { latestLyricsNote, madeWithOf, stateOf, type AdminLibraryDeps } from './admin-library';
 import { DETAIL_LINES, candidatesOf, shownLines, sourceOf, type ReadRef } from './admin-lyrics';
 import { songBytes } from './library-manage';
 import { olderModelGroups } from './remake-bulk';
-import { readSidecar, updateSidecar } from './sidecar';
 
 type App = ReturnType<typeof getApp>;
 
@@ -29,7 +28,7 @@ export function adminLibraryDeps(app: App): AdminLibraryDeps {
 		attempts: (id) => app.attempts.byMedia(id),
 		workerName: ctx.nameOf,
 		openReports,
-		kept: async (id) => (await readSidecar(id))?.library.keep === true,
+		kept: async (id) => app.media.isKept(id),
 		bytes: (m) => songBytes(m, app.mediaStore)
 	};
 }
@@ -77,15 +76,6 @@ export async function libraryDetailOf(app: App, m: Media, allLines: boolean): Pr
 	};
 }
 
-/** Keep `replaced` for Undo. Call in the same tick as the change, after the media row is persisted. */
-function keepReplaced(mediaId: string, replaced: LyricsEditSnapshot): Promise<unknown> {
-	return updateSidecar(mediaId, (s) =>
-		s
-			? { ...s, artifacts: { ...s.artifacts, lyricsEditHistory: pushHistory(s.artifacts.lyricsEditHistory, replaced) } }
-			: null
-	);
-}
-
 /** After a save or an undo changed the words: persist, keep what was replaced for the next undo, start the re-time,
  *  tell every screen, and close the song's open reports (A-12, D-29). `fixed`: a Timing nudge alone fixes it too
  *  ("Words come in early", #4994). */
@@ -97,7 +87,8 @@ export async function settleLyrics(
 	fixed = !!words
 ): Promise<void> {
 	app.media.upsert(m);
-	if (words?.replaced) await keepReplaced(m.id, words.replaced);
+	// Kept for Undo.
+	if (words?.replaced) app.media.pushLyricsEdit(m.id, words.replaced, LYRICS_HISTORY_MAX);
 	if (words?.job) {
 		app.workerHub.dispatch();
 		app.publish({

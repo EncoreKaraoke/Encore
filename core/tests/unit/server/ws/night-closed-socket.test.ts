@@ -52,7 +52,7 @@ beforeAll(async () => {
 		instrumentalRef: 'derived/stems/m1-instrumental.flac',
 		songProfile: EMPTY_SONG_PROFILE
 	});
-	app.media.indexRow(app.mediaById.get('m1')!);
+	app.media.upsert(app.mediaById.get('m1')!);
 	room = createRoomChannel(app, createTvChannel(app));
 	singers.ana = app.singers.create('Ana', 1, app.now() - 10_000, app.activeRoomId);
 	server = Bun.serve<SocketData>({

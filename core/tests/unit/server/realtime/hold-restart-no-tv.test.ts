@@ -28,7 +28,7 @@ createTvChannel(app);
 
 test("with no TV back after a restart, a held song's fallback waits for a TV, and a TV's hello starts it", () => {
 	expect(serverHub(app).tvConnected?.()).toBe(false);
-	app.mediaById.set('m-4137', {
+	const held = {
 		id: 'm-4137',
 		source: 'youtube',
 		sourceRef: 'x',
@@ -38,7 +38,10 @@ test("with no TV back after a restart, a held song's fallback waits for a TV, an
 		lyricsStatus: 'ready',
 		instrumentalRef: 'derived/stems/m-4137-instrumental.flac',
 		songProfile: EMPTY_SONG_PROFILE
-	});
+	} as const;
+	// The row too: without it every write-behind flush fails its foreign key and retries into later files (#5648).
+	app.media.upsert(held);
+	app.mediaById.set(held.id, held);
 	const jo: QueueEntry = { id: 'jo', mediaId: 'm-4137', singerId: 'jo', status: 'playing', rotationSeq: 0, addedAt: 1 };
 	app.state.applyQueueOp({ op: 'line.add', entry: jo }, { heldId: null });
 	// What a reboot inside the hold hydrates: Jo's song on stage, paused, its hold's fallback already due.
@@ -55,4 +58,5 @@ test("with no TV back after a restart, a held song's fallback waits for a TV, an
 	} finally {
 		jest.useRealTimers();
 	}
+	expect(() => app.state.flushNow()).not.toThrow();
 });

@@ -4,16 +4,18 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { EMPTY_SONG_PROFILE, type Media, type QueueEntry } from '$lib/contract';
-import { mediaFromSidecar, readSidecar, sidecarFromMedia, writeSidecar } from '$lib/server/media/sidecar';
 import {
 	PendingDeletes,
+	finishDelete,
 	inTonightsQueue,
 	librarySizes,
 	librarySong,
 	renameSong,
-	requestDelete,
-	setKeep
+	requestDelete
 } from '$lib/server/media/library-manage';
+import { migratedDb } from '$lib/server/db/test-db';
+import { MediaRepository, type MediaLibrary } from '$lib/server/media/repository';
+import { throughFile } from './db-wipe';
 import { applyAnnotation } from '$lib/server/jobs/process';
 import { planEviction } from '$lib/server/media/retention';
 import { LocalMediaStore } from '$lib/server/media/store';
@@ -43,17 +45,12 @@ afterEach(() => {
 	rmSync(root, { recursive: true, force: true });
 });
 
-/** What MediaRepository.upsert's sidecar sink does. */
-async function persist(m: Media): Promise<void> {
-	await writeSidecar(sidecarFromMedia(m, NOW, await readSidecar(m.id)));
-}
-
 describe('renameSong', () => {
-	it('survives a later rewrite, a worker annotation and a restore', async () => {
+	it('survives a later rewrite, a worker annotation and a DB wipe', () => {
+		const repo = new MediaRepository(migratedDb());
 		const m = song();
-		await writeSidecar(sidecarFromMedia(m, NOW));
-		await renameSong(m, { title: 'Mr. Brightside', artist: 'The Killers' }, () => {});
-		await persist(m);
+		repo.upsert(m);
+		renameSong(m, { title: 'Mr. Brightside', artist: 'The Killers' }, (x) => repo.upsert(x));
 		expect(m.title).toBe('Mr. Brightside');
 		expect(m.artistCanonical).toBe('The Killers');
 
@@ -66,14 +63,14 @@ describe('renameSong', () => {
 				confidence: 'high'
 			})
 		).toBe(false);
-		// A cited annotation that reached the row anyway still loses to the host's name.
-		await persist({ ...m, annotation: { source: 'musicbrainz', confidence: 'high' }, artistCanonical: 'Someone' });
+		repo.upsert(m);
 
-		const side = (await readSidecar('m1'))!;
-		expect(side.canonical).toMatchObject({ title: 'Mr. Brightside', artist: 'The Killers' });
-		expect(side.provenance.title?.by).toBe('manual');
-		expect(side.raw.rawTitle).toBe('track07');
-		const restored = mediaFromSidecar(side);
+		const x = repo.exportOf('m1')!;
+		expect(x.media).toMatchObject({ title: 'Mr. Brightside', artistCanonical: 'The Killers', rawTitle: 'track07' });
+		expect(JSON.parse(x.media.provenance!).title.by).toBe('manual');
+		const fresh = new MediaRepository(migratedDb());
+		fresh.importSong(throughFile(x)!);
+		const restored = fresh.byId('m1')!;
 		expect(restored.title).toBe('Mr. Brightside');
 		expect(restored.artistCanonical).toBe('The Killers');
 		expect(restored.annotation?.source).toBe('manual');
@@ -81,15 +78,16 @@ describe('renameSong', () => {
 });
 
 describe('Keep', () => {
-	it('is stored in the sidecar, survives a rewrite, and comes off again', async () => {
+	it('is stored on the row, survives a rewrite, and comes off again', () => {
+		const repo = new MediaRepository(migratedDb());
 		const m = song();
-		await writeSidecar(sidecarFromMedia(m, NOW));
-		expect(await setKeep('m1', true)).toBe(true);
-		await persist(m);
-		expect((await readSidecar('m1'))!.library.keep).toBe(true);
-		expect(await setKeep('m1', false)).toBe(true);
-		expect((await readSidecar('m1'))!.library.keep).toBeUndefined();
-		expect(await setKeep('nope', true)).toBe(false);
+		repo.upsert(m);
+		expect(repo.setKept('m1', true)).toBe(true);
+		repo.upsert(m);
+		expect(repo.isKept('m1')).toBe(true);
+		expect(repo.setKept('m1', false)).toBe(true);
+		expect(repo.isKept('m1')).toBe(false);
+		expect(repo.setKept('nope', true)).toBe(false);
 	});
 
 	it('a kept song is never planned for eviction, however far over the cap', () => {
@@ -107,15 +105,15 @@ describe('librarySizes', () => {
 			size: async (ref: string) =>
 				ref === 'derived/stems/m1-instrumental.flac' ? 5_000_000 : ref === 'audio/m2.mp3' ? 2_000_000 : null
 		};
-		const sides: Record<string, unknown> = {
-			m1: { library: { keep: true, playCount: 4 } },
-			m2: { library: { playCount: 0 } }
+		const libs: Record<string, MediaLibrary> = {
+			m1: { addedAt: NOW, kept: true, playCount: 4, lastPlayedAt: null },
+			m2: { addedAt: NOW, kept: false, playCount: 0, lastPlayedAt: null }
 		};
 		const out = await librarySizes(
 			[song(), song({ id: 'm2', instrumentalRef: undefined })],
 			store,
 			10_000_000,
-			async (id) => sides[id] as never
+			(id) => libs[id]
 		);
 		expect(out.songs.m1).toEqual({ bytes: 5_000_000, plays: 4, kept: true });
 		expect(out.songs.m2!.bytes).toBe(2_000_000);
@@ -140,7 +138,7 @@ describe('librarySizes', () => {
 			[song(), song({ id: 'm2', instrumentalRef: undefined }), song({ id: 'm3', instrumentalRef: undefined })],
 			store,
 			null,
-			async () => null
+			() => undefined
 		);
 		expect(out.songs.m1!.bytes).toBe(500);
 		expect(out.songs.m2!.bytes).toBe(200);
@@ -169,7 +167,7 @@ describe('librarySizes', () => {
 			[song(), song({ id: 'm2', instrumentalRef: undefined }), song({ id: 'm3', instrumentalRef: undefined })],
 			store,
 			null,
-			async () => null
+			() => undefined
 		);
 		expect([out.songs.m1!.bytes, out.songs.m2!.bytes, out.songs.m3!.bytes, out.totalBytes]).toEqual([500, 200, 0, 700]);
 		expect(sized, 'no file stat').toBe(0);
@@ -210,32 +208,46 @@ describe('requestDelete', () => {
 	const harness = () => {
 		const scheduled: string[] = [];
 		const entries: QueueEntry[] = [];
+		const kept = new Set<string>();
 		const app = {
 			mediaById: new Map([['m1', ready]]),
 			pendingDeletes: { has: (id: string) => scheduled.includes(id), schedule: (id: string) => scheduled.push(id) },
-			state: { entries }
+			state: { entries },
+			media: { isKept: (id: string) => kept.has(id) }
 		};
-		return { app, scheduled, entries };
+		return { app, scheduled, entries, kept };
 	};
 
-	it('a turn added while Keep is being read is seen: the delete answers queued and no window starts', async () => {
+	it('refuses a song still queued tonight, and starts no window', () => {
 		const { app, scheduled, entries } = harness();
-		const slowKeepRead = async () => {
-			await Bun.sleep(5);
-			entries.push({ id: 'e1', mediaId: 'm1', singerId: 's', status: 'queued', rotationSeq: 0, addedAt: 0 });
-			return false;
-		};
-		expect(await requestDelete(app, 'm1', slowKeepRead)).toEqual({ refused: 'queued' });
+		entries.push({ id: 'e1', mediaId: 'm1', singerId: 's', status: 'queued', rotationSeq: 0, addedAt: 0 });
+		expect(requestDelete(app, 'm1')).toEqual({ refused: 'queued' });
 		expect(scheduled).toEqual([]);
 	});
 
-	it('starts the window for a ready, unkept song nobody has queued; refuses kept and unknown songs', async () => {
-		const { app, scheduled } = harness();
-		expect(await requestDelete(app, 'nope', async () => false)).toEqual({ refused: 'unknown' });
-		expect(await requestDelete(app, 'm1', async () => true)).toEqual({ refused: 'kept' });
+	it('starts the window for a ready, unkept song nobody has queued; refuses kept and unknown songs', () => {
+		const { app, scheduled, kept } = harness();
+		expect(requestDelete(app, 'nope')).toEqual({ refused: 'unknown' });
+		kept.add('m1');
+		expect(requestDelete(app, 'm1')).toEqual({ refused: 'kept' });
 		expect(scheduled).toEqual([]);
-		expect(await requestDelete(app, 'm1', async () => false)).toEqual({ media: ready });
+		kept.delete('m1');
+		expect(requestDelete(app, 'm1')).toEqual({ media: ready });
 		expect(scheduled).toEqual(['m1']);
+	});
+});
+
+describe('finishDelete', () => {
+	it('removes the song, unless the host kept it inside the window, which puts it back', () => {
+		const done: string[] = [];
+		const deps = (kept: boolean) => ({
+			remove: (id: string) => void done.push(`remove ${id}`),
+			restore: (id: string) => void done.push(`restore ${id}`),
+			isKept: () => kept
+		});
+		finishDelete('a', deps(false));
+		finishDelete('b', deps(true));
+		expect(done).toEqual(['remove a', 'restore b']);
 	});
 });
 

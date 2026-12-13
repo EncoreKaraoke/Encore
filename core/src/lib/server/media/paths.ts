@@ -221,7 +221,7 @@ export function videoLumaKey(mediaId: string): string {
 export function visualKey(mediaId: string): string {
 	return `derived/visual/${mediaId}.json`;
 }
-/** The sidecar record — authoritative; see sidecar.ts. */
+/** The song's exported record; see sidecar.ts. */
 export function metaKey(mediaId: string): string {
 	return `meta/${mediaId}.json`;
 }

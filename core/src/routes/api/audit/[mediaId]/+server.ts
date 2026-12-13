@@ -9,7 +9,6 @@ import { getApp } from '$lib/server/app';
 import { can } from '$lib/server/capabilities';
 import { latestLyricsNote } from '$lib/server/media/admin-library';
 import { groupProcesses } from './audit-shape';
-import { keptCount } from '$lib/server/jobs/lyrics-edit';
 import { secretMediaFor } from '$lib/server/realtime/surprise';
 
 export const GET: RequestHandler = async ({ params, locals }) => {
@@ -37,7 +36,7 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 		// ledger existed shows an empty timeline — saying so beats it reading as "never processed".
 		hasHistory: attempts.length > 0,
 		// How many lyrics changes Undo can still go back through.
-		lyricsUndo: await keptCount(mediaId),
+		lyricsUndo: app.media.lyricsEdits(mediaId).length,
 		// Why there are no lyrics, when the worker said (LYRICS_NOTES); the song page tells the host.
 		lyricsNote: latestLyricsNote(attempts)
 	});

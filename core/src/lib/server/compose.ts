@@ -10,7 +10,7 @@ import { warmDummyHash } from './people/accounts';
 import { HostKey } from './host-key';
 import { RoomRepository } from './rooms/repository';
 import { PresenceTracker } from './realtime/presence';
-import { PlayTracker, bumpPlay } from './media/plays';
+import { PlayTracker } from './media/plays';
 import { openDb, defaultDbPath } from './db/index';
 import { runMigrations, hydrate } from './db/migrate';
 import { entryOfRow, sqlitePersistence } from './state/persistence';
@@ -38,7 +38,8 @@ import { join } from 'node:path';
 import { reportTerminalFailure } from './jobs/process';
 import { reconcileStrandedGates } from './jobs/gate-reconcile';
 import { deadTurns } from './jobs/dead-turns';
-import { updateSidecar, sidecarFromMedia, canonicalsOf } from './media/sidecar';
+import { exportSidecar } from './media/sidecar';
+import { errorLine } from '../error-report';
 import { createPopularityTracker } from './media/popularity';
 import { JobRepository } from './jobs/repository';
 import { AttemptLedger } from './jobs/attempts';
@@ -101,16 +102,11 @@ export function composeApp(): EncoreApp {
 	runMigrations(db);
 
 	// The persist callback runs only after an await, so `mediaRepo` is initialised by the time it reads it.
-	const mediaRepo = new MediaRepository(db, (m) => {
-		void (async () => {
-			try {
-				const next = (await updateSidecar(m.id, (prev) => sidecarFromMedia(m, Date.now(), prev)))!;
-				mediaRepo.setCanonical(m.id, canonicalsOf(next));
-				if (next.library.tags.length) mediaRepo.setTags(m.id, 'tag', next.library.tags);
-			} catch {
-				/* the sidecar is the durable record, not the live one — never fail a flip over it */
-			}
-		})();
+	const mediaRepo = new MediaRepository(db, (id) => {
+		exportSidecar(id, (x) => mediaRepo.exportOf(x)).catch((err) => {
+			// A backup that failed is not worth a failed flip: the row already holds the change.
+			console.warn(`[core] meta/ export of ${id} failed: ${errorLine(err)}`);
+		});
 	});
 
 	// BEFORE anything reads the catalog, and idempotent. WRAPPED because storage housekeeping must never stop the server booting: a box that will not start over an untidy directory is worse than the old layout.
@@ -167,7 +163,7 @@ export function composeApp(): EncoreApp {
 	const mediaById = new Map<string, Media>();
 	const { store: mediaStore, config: mediaStoreConfig } = buildMediaStore();
 
-	// BEFORE anything reads it, or a restart forgets every song title and re-processes songs whose stems are already on disk. The DB only INDEXES the sidecars, so losing the SQLite file costs a rebuild, not the library.
+	// BEFORE anything reads it, or a restart forgets every song title and re-processes songs whose stems are already on disk. After `db:reset` the boot import puts the library back from meta/.
 	hydrateMediaCatalog(mediaRepo.all(), mediaById);
 	// D-37: On deck is the next turn that can play, under the room's order, so a ready turn that leaves it is cleared.
 	state.onDeckOf = (list) => nextPlayable(list as QueueEntry[], mediaById, ordering()).next?.id ?? null;
@@ -285,15 +281,10 @@ export function composeApp(): EncoreApp {
 	// eslint-disable-next-line prefer-const
 	let app: EncoreApp;
 
-	// TWICE, deliberately: the SIDECAR carries the lifetime total retention's LRU reads, the LOG one row per performance — the only source that can answer WHEN, since queue_entries is wiped every flush. The log write is synchronous; the sidecar stays fire-and-forget so file I/O never delays the song starting.
+	// TWICE, deliberately: the row carries the lifetime total retention's LRU reads, the LOG one row per performance — the only source that can answer WHEN, since queue_entries is wiped every flush.
 	const plays = new PlayTracker((mediaId, entryId) => {
 		playLog.record(mediaId, entryId, app.now());
-		// No sidecar means not in the library (a plain search result): nothing to record against.
-		updateSidecar(mediaId, (side) =>
-			side ? { ...side, library: { ...side.library, ...bumpPlay(side.library, app.now()) } } : null
-		).catch(() => {
-			/* a lost play count is not worth a failed playback */
-		});
+		mediaRepo.bumpPlay(mediaId, app.now());
 	});
 
 	const roomSync = () => roomSyncOf(app);
@@ -410,6 +401,7 @@ export function composeApp(): EncoreApp {
 		stemsConverting,
 		pendingDeletes: new PendingDeletes((mediaId) =>
 			finishDelete(mediaId, {
+				isKept: (id) => mediaRepo.isKept(id),
 				remove: (id) => void deleteSongNow(app, id),
 				// Kept inside the window: back on every screen, as an Undo would bring it.
 				restore: (id) => {

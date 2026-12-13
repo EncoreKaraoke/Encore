@@ -213,7 +213,35 @@ CREATE TABLE `media` (
 	`album` text,
 	`year` integer,
 	`separator_engine` text,
-	`separator_model` text
+	`separator_model` text,
+	`provenance` text,
+	`raw_title` text,
+	`raw_uploader` text,
+	`language` text,
+	`added_at` integer NOT NULL,
+	`fetched_at` integer NOT NULL,
+	`play_count` integer DEFAULT 0 NOT NULL,
+	`last_played_at` integer,
+	`kept` integer DEFAULT false NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE `media_lyrics_edits` (
+	`seq` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	`media_id` text NOT NULL,
+	`rev` integer NOT NULL,
+	`at` integer NOT NULL,
+	`ref` text,
+	`text` text,
+	FOREIGN KEY (`media_id`) REFERENCES `media`(`id`) ON UPDATE no action ON DELETE cascade
+);
+--> statement-breakpoint
+CREATE INDEX `media_lyrics_edits_media_idx` ON `media_lyrics_edits` (`media_id`,`seq`);--> statement-breakpoint
+CREATE TABLE `media_not_same` (
+	`media_id` text NOT NULL,
+	`other_id` text NOT NULL,
+	PRIMARY KEY(`media_id`, `other_id`),
+	FOREIGN KEY (`media_id`) REFERENCES `media`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`other_id`) REFERENCES `media`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
 CREATE TABLE `media_tags` (

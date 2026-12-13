@@ -12,7 +12,6 @@ import { AttemptLedger } from '$lib/server/jobs/attempts';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { MediaRepository } from '$lib/server/media/repository';
 import { PlayLog } from '$lib/server/media/play-log';
-import { sidecarFromMedia, writeSidecar } from '$lib/server/media/sidecar';
 import { LyricsReports } from '$lib/server/songs/lyrics-reports';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { applyEdits } from '$lib/server/media/admin-lyrics';
@@ -65,8 +64,6 @@ async function boot(clock = { now: T0 }) {
 			{ ref: ASR, textSource: 'asr', timing: 'word', textConfidence: 'low' }
 		]
 	} as Media;
-	// Undo keeps what a save replaced in the song's sidecar.
-	await writeSidecar(sidecarFromMedia(song, T0));
 	const files = new Map<string, unknown>([
 		[LRCLIB, doc('Well sometimes I go out', 'by myself', 'and I look across the water')],
 		[ASR, doc('well some times', 'i go out')]

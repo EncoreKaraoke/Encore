@@ -443,9 +443,9 @@ into a worker's file, so it survives eviction and a remake (`src/lib/server/jobs
     [`arch/04-alignment.md`](arch/04-alignment.md) §5.6).
   - `probe/offline-lyrics.spec.ts` covers it: one align, the reason, A-12's sentence and a paste that aligns.
 
-- **The state** is three fields on the media, indexed in SQLite and kept in `meta/<id>.json`: the pin
-  (`lyricsOverrideRef`), the host's words (`lyricsOverrideText`) and `lyricsEditRev`, which counts changes. Once
-  a song has a rev, the sidecar writes these as the runtime holds them, so clearing one really clears it.
+- **The state** is three columns on the `media` row, exported to `meta/<id>.json` with it: the pin
+  (`lyricsOverrideRef`), the host's words (`lyricsOverrideText`) and `lyricsEditRev`, which counts changes. The
+  row is written whole, so clearing one really clears it.
 - **The whole-song nudge** is a fourth field, `lyricsOffsetMs`: how far the host moved every line, negative for
   earlier, on a 50 ms grid up to 3 s either way (`clampLyricsOffsetMs`, which also reads a stored value back). The
   TV subtracts it from the room's lead (`nudgedLeadSec`), so it applies live with no worker and the document stays
@@ -479,7 +479,7 @@ into a worker's file, so it survives eviction and a remake (`src/lib/server/jobs
   pile up: each song keeps at most one uncounted document. Undo to one of them times its words again. Deleting
   the song removes the kept fix too. The eviction pass lists `derived/lyrics` once (`editRefsByMedia`) and
   hands that listing to every song's count and eviction; one listing per song was quadratic in the library.
-- **Every change keeps the state it replaced** (pin, words, rev) in the sidecar's `lyricsEditHistory`,
+- **Every change keeps the state it replaced** (pin, words, rev) in `media_lyrics_edits`, one row each,
   the newest 20, never on the wire. Undo puts the newest back. If its document is still stored, it shows at once;
   if eviction took it, the words are timed again. A source pick is kept the same way, so it can be undone.
 - **Back to automatic** clears the pin and words and shows the ranked choice. Ranking skips `manual`
@@ -822,13 +822,11 @@ as stranded → fire the detached boot-maintenance passes, each isolated so one 
 recover orphaned `assigned`/`running` jobs. Only then does `server.ts` start the reaper's tick loop.
 
 The passes run while the server is already answering phones and the TV, on the same event loop. A pass that
-walks the whole library with synchronous work per song (the sidecar restore's and the browse index sync's SQLite
-writes, the eviction pass's byte count) gives the loop back every 16 ms (`slice.ts`, `slicer`), so no request
-waits behind the library (#1297). On 3,000 songs the count alone had held the loop for 28 s. A host's rename can
-land while a pass yields, so the browse sync reads each song's record again in its write-queue turn
-(`readSidecarInOrder`) and applies it before its next await: a start-of-pass snapshot put renames back.
-`probe/eviction-pass-responsive.spec.ts` boots on 3,000 made songs, requires every answer within 500 ms, and renames
-songs while the browse sync runs and requires every rename to survive it.
+walks the whole library with synchronous work per song (the `meta/` import's SQLite writes, the eviction pass's
+byte count) gives the loop back every 16 ms (`slice.ts`, `slicer`), so no request waits behind the library
+(#1297). On 3,000 songs the count alone had held the loop for 28 s. The import writes only a song the database
+lacks and never touches a row it has, so a host's rename made while it yields cannot be put back.
+`probe/eviction-pass-responsive.spec.ts` boots on 3,000 made songs and requires every answer within 500 ms.
 `docs/benchmarks/boot-passes/loop-delay.ts` (not a gate) measures how long the count holds the loop, sliced and not.
 
 **Graceful shutdown** on `SIGTERM`/`SIGINT` flushes the authoritative state, stops the reaper, then stops
@@ -2611,7 +2609,7 @@ shared by every admin; anything else from it is `400 bad_request`. The types are
   - More than 20 searches in 10 s from one singer is `429 rate_limited` with `Retry-After: 1`.
 - **`GET /api/songs/{mediaId}`** (G-10): the song whatever its state, `savedIn` (the caller's own playlists that hold
   it, by the song's origin), and for a song that can't be made three ready alternatives from its crate, else from the
-  room-loves shelf (fewer than 3 and the field is left out). A miss while boot's sidecar restore runs is
+  room-loves shelf (fewer than 3 and the field is left out). A miss while boot's `meta/` import runs is
   `503 starting` with `Retry-After: 2`, since the song may only not be back yet; after it, `404 not_found` (#3451,
   `missingSong` in `server/songs/http.ts`, which the lyrics-report route shares).
 - **`GET /api/room/surprise?not=`** (G-11): one ready song, uniformly at random, not on stage, not in the line, not
@@ -2999,8 +2997,8 @@ a guest phone on the Wi-Fi must not be able to open one. There is always a token
 
 ### Schema and migrations
 
-`src/lib/server/db/schema.ts` is the index; `meta/<id>.json` sidecars are authoritative for media identity
-(`docs/ARCHITECTURE.md` §6).
+`src/lib/server/db/schema.ts` is the truth, media included; `meta/<id>.json` is a one-way export of each
+song's row that boot imports after `db:reset` (`docs/ARCHITECTURE.md` §6).
 
 - **A Drizzle `enum` on a text column is NOT enforcement.** It generates no `CHECK` constraint, so the
   column enforces `NOT NULL` alone — never an enum and never finiteness — and an out-of-vocabulary value
@@ -3110,9 +3108,12 @@ than falling back to the volume: no `S3_BUCKET`, or only one of `S3_ACCESS_KEY_I
 - **`sourceRef` is immutable.** Search dedupes on `(source, sourceRef)`, so overwriting it with an artifact
   path forks one song into two rows — the processed one in the library, a fresh unprocessed one on the next
   search — and makes the result unmatchable against its own future searches. IDs name files, never titles.
-- **The sidecar is authoritative and SQLite is a rebuildable index.** A sidecar write must never downgrade
-  a citation to a re-parse, and a `high` citation may never be overwritten by a `medium` one; that rule
-  needs memory, so it holds in all three layers at once.
+- **The `media` row is the truth, and `meta/<id>.json` is its one-way export (#5429).** Every write of the
+  row decides its canonical names from the row's earlier per-field provenance (`namesOf`, `names.ts`), so a
+  write never downgrades a citation to a re-parse and never undoes the host's rename. A `high` citation may
+  never be overwritten by a `medium` one (`applyAnnotation`). Runtime code never reads `meta/`; boot imports a
+  song from it only when the database lacks the song. Hand edits to `meta/*.json` are not supported: the next
+  change to the song rewrites the file from the row. Schema 7 and older files are still imported.
 - **Status and artifact are written by separate steps, and the ORDER matters**: publish the artifact, then
   flip the status. A status running ahead of its ref hands the player an empty source.
 
@@ -3149,7 +3150,7 @@ than falling back to the volume: no `S3_BUCKET`, or only one of `S3_ACCESS_KEY_I
   `0775` (core's group) and their parents, the media root and `derived/`, to `1775`. Compose adds the worker
   (uid 10001) to core's group (`bun`, gid 1000) with one `group_add` block, so it writes there. `meta/` is
   set to `0755` whatever the umask, and the sticky bit on the parents means only an entry's owner may rename
-  or remove it, so that group membership never lets the worker write sidecars or swap `meta/` (or `audio/`,
+  or remove it, so that group membership never lets the worker write `meta/` files or swap `meta/` (or `audio/`,
   `library/`) for its own. The leaf dirs carry no sticky bit, because there the worker replaces its own files
   over ones core may have made. Core sets `1775` through the API, which needs Bun 1.4.3 or later (Bun 1.3's
   `chmod` drops the sticky bit, #1222), and leaves a dir that is already `1775` alone, so a hand-set bit
@@ -3165,34 +3166,31 @@ than falling back to the volume: no `S3_BUCKET`, or only one of `S3_ACCESS_KEY_I
   storage class that cannot be regenerated.
   **Durability and deletion.**
 
-- **A sidecar is written to a unique sibling temp file and RENAMED over the target.** An in-place write
-  leaves partial JSON on the authoritative record after a crash or a full disk. Every sidecar schema change
-  must be strictly ADDITIVE, so an absent field reads as "never ran" and no migration step is needed, and a
-  partial record must be rejected by the well-formedness check before any section is dereferenced. A MISSING
-  sidecar is normal and silent; one that exists and will not parse is logged, because that song's source of
-  truth is gone.
-- **Every write to a song's sidecar goes through `updateSidecar`**, which runs them one at a time per song:
-  the library save, plays, Keep, rename, eviction, backfill and lyrics edits. Two writers that both read
-  before either writes lose one change, such as a Keep (#1188). Delete unlinks again behind the queue, so a
-  queued write cannot re-create the record. A sidecar is read with one `readFile`, never `Bun.file`: that
+- **A `meta/` file is written to a unique sibling temp file and RENAMED over the target.** An in-place write
+  leaves partial JSON behind after a crash or a full disk. The import reads a schema-8 file column by column
+  against the `media` table (type, enum, required) and a schema-7 file only when every section is an object,
+  so a bad file is skipped before anything is written. A MISSING file is normal and silent; one that exists
+  and will not parse is logged, because that song's backup is gone.
+- **Every export runs in the song's queue (`queueSidecarTask`), and reads the row when its turn comes**
+  (`exportSidecar`), so a late export never writes an older state. Delete unlinks again behind the queue, so a
+  queued export cannot re-create the file. A file is read with one `readFile`, never `Bun.file`: that
   caches the size at `exists()`, so a file renamed over in between is read cut short and fails to parse (#1185).
-  A decision that reads Keep (delete, eviction) uses `readSidecarInOrder`, which waits behind the song's
-  queued writes, so a Keep tapped a moment earlier is seen. Removal reads it again as it acts (#1241): the end of
+  Keep is a column, read synchronously, so a decision that reads it (delete, eviction) sees a Keep tapped a
+  moment earlier. Removal reads it again as it acts (#1241): the end of
   a delete's Undo window (`finishDelete`) puts a song kept during the window back instead of deleting it, and
   eviction (`evictUnlessKept`) skips a song kept since the pass made its plan. The steps after each re-read, up to
-  the removal's first await, stay synchronous, so no queued Keep runs between check and removal. A delete counts
+  the removal's first await, stay synchronous, so no Keep lands between check and removal. A delete counts
   as pending until its finish settles, so the song never reads as ready mid-finish. Shutdown waits up to 5 s for
   every delete, waiting or already running, logs any still unfinished, then flushes state. A second signal flushes
   state and exits at once (code 1) without waiting for deletes. Boot removes write temps (`.<id>…tmp`) left in
   `meta/` by a crash, once they are over a minute old (#1230).
-- **Clearing artifacts must NULL the sidecar fields directly**, never rely on a merge that falls back to the
-  previous sidecar — that resurrects just-deleted refs and republishes an evicted song as processed with
-  refs to files no longer on disk.
-- **Delete order: unlink the SIDECAR before the DB row.** A crash between them otherwise lets a rescan
-  resurrect the song from the sidecar that is still there. The delete path must also delegate to retention's
+- **Clearing artifacts is an ordinary upsert.** The row is written whole and the export is the row, so there
+  is no merge with an earlier record to bring back just-deleted refs and republish an evicted song as processed.
+- **Delete order: unlink the `meta/` file before the DB row.** A crash between them otherwise lets the boot
+  import resurrect the song from the file that is still there. The delete path must also delegate to retention's
   ref enumeration rather than keep a rival one.
 - **Eviction is derived-only and true-LRU.** `meta/` and an upload's `audio/` are never touched: that audio
-  cannot be re-acquired once its source disappears, and meta IS the library. `derived/` and a fetched song's
+  cannot be re-acquired once its source disappears, and meta is the library's backup. `derived/` and a fetched song's
   kept original are evictable, because they come back from a re-process. A host's lyrics fix is not: it would
   come back only re-timed blind (see "Eviction keeps a host's fix" above).
 - **An evicted song is not made any more, on every screen.** `evictSong` resets the media to not-made
@@ -3234,7 +3232,7 @@ queued), so no admin route names it. p9 sends each one, in every spelling, from 
 | `GET /api/admin/library/sizes`               |                     | `LibrarySizes`: per ready song its bytes, plays and Keep, the total, the kept total and the cap.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `GET /api/admin/library`                     | `?q=&show=&cursor=` | D-46 (A-11): `ApiOk<LibraryPage>`, every song on the box (ready, being made, failed, or a library file not made yet; a search hit nobody picked is not one), 50 a page in title order, `total` over the filter. `show`: `all`, `problem` (`cant` or an open lyrics report), `making` (`making`, `waiting`, `held`), `kept`. Each `LibraryRow` carries A-11's state, size, Keep, open reports and `madeWith` (the newest finished stems and lyrics attempts; null before the job log). The cursor is an offset.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `PATCH /api/admin/library/{mediaId}`         | `{ title }`         | The admin's name, trimmed, 1 to 120 characters; answers `{ title, was }`, and Undo is a second `PATCH` with `was`. The artist is untouched.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `PUT /api/admin/library/{mediaId}/keep`      | `{ kept }`          | `library.keep` in `meta/<id>.json`; answers `{ kept }`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `PUT /api/admin/library/{mediaId}/keep`      | `{ kept }`          | `media.kept`, exported to `meta/<id>.json`; answers `{ kept }`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `DELETE /api/admin/library/{mediaId}`        |                     | `409 stale` with `detail.reason` `queued` while the song is playing or still to come tonight, or `kept` for a kept song. Otherwise the song leaves every screen at once, is deleted when the Undo window closes, and the answer is `{ undo, undoMs }`: an `undo` token from the app's signer, for this song only, good for the window.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `POST /api/admin/library/{mediaId}/restore`  | `{ undo }`          | Cancels a pending delete with its `undo`, once; `410 undo_expired` once the window has closed or for another song's token.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `POST /api/admin/library/rescan`             |                     | PR 5. Look for new files: the boot scan of `library/` again, rebuilding the search index, so a file copied in mid-party appears with no restart. Answers `ApiOk<{ found, skipped }>` (D-46) once the index is fresh; `found` counts files new since the last press, whichever scan indexed them, and `skipped` names the files that couldn't be read. Every indexed file gets its media row then, so it is listed on A-11 at once, not only after a search finds it (#5200). Every scan probes 4 files at a time and skips a file whose size and mtime have not changed since it was last read; a probe that throws fails the scan only after all 4 have stopped, and a file gone from the folder is forgotten. No `library/` folder counts as an empty library, so the first press after one appears counts its files. Admin only (D-03, `requireAdmin`).                                                                                                                                                                                                                  |
@@ -3255,10 +3253,10 @@ stems pair or aligner pin stays.
   removed folder is looked for every 30 s, and its arrival counts as a change. The watch is not persistent and its
   timers are unref'd, so it never holds the process open or polls a folder that exists.
 
-- **A rename is never overwritten.** The route writes the sidecar first with `by: 'manual'` on title and
-  artist, then sets `title`, the canonical fields and `annotation: manual` on the row. `applyAnnotation`
-  refuses to touch a manual row, and `sidecarFromMedia` keeps a manual name over a parse and over a
-  citation. `raw.rawTitle` keeps the source's title; a restore shows the manual one. Lyrics lookups use the
+- **A rename is never overwritten.** The route sets `title`, the canonical fields and `annotation: manual` on
+  the row in one upsert, and `namesOf` records `by: 'manual'` on title and artist. `applyAnnotation` refuses
+  to touch a manual row, and `namesOf` keeps a manual name over a parse and over a citation. `raw_title`,
+  written only when the row is first made, keeps the source's title; an import shows the manual one. Lyrics lookups use the
   new name from the next job on.
 - **Sizes come from the media store**: `store.size()` over every ref a delete would free (retention's
   `derivedRefsOf` plus every audio candidate), so an object store reports its own bytes. Retention's cap
@@ -3301,7 +3299,7 @@ stems pair or aligner pin stays.
     still reports deletes its own new files the same way.
   - **Retired files wait for the turn.** A TV streams the file it plays by range requests, and preloads the one
     on deck, so the hub keeps a retired file while its song is queued or playing and deletes it on the first
-    3 s tick after (`WorkerHub.settle`). Each delete is queued behind the song's sidecar write
+    3 s tick after (`WorkerHub.settle`). Each delete is queued behind the song's `meta/` export
     (`queueSidecarTask`), so `meta/<id>.json` never names a deleted file. The list is in memory: at boot,
     `staleStemsOnDisk` finds again what a restart kept from deleting (a song's tagged files it does not name
     and no live or held job writes, and its untagged ones once it plays tagged stems), and those wait for the turn
@@ -3335,7 +3333,7 @@ stems pair or aligner pin stays.
     A pinned re-time keeps its pinned ref.
   - **One swap, then the delete.** Its candidates REPLACE the automatic set (`remakeMediaLyrics`) rather than
     merge, because a merge by ref would keep every old candidate ranking beside the new; the host's fix and
-    pasted words stay. One media write, then the replaced documents are deleted, behind the sidecar write. A
+    pasted words stay. One media write, then the replaced documents are deleted, behind the `meta/` export. A
     remake that finds nothing showable keeps the old set and deletes only its own files: only documents the song
     named, or `<id>-<its tag>-….json` (`lyricsTagOf`), are ever deleted. Unlike stems they are not held for the
     turn, since the TV reads a document whole, once. A cancelled remake that still reports deletes its own.
@@ -3356,7 +3354,7 @@ writes from a guest and from another site. Each answers on the `ApiOk` envelope:
 | ----------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /api/admin/library/same-song`  |                        | `{ pairs: [[a, b], ...] }`, the ready songs that look like one song twice.                                                                                                                                       |
 | `POST /api/admin/library/merge`     | `{ keepId, dropId }`   | `dropId` becomes `keepId` everywhere, then is deleted. Answers `{ moved }`, queued turns moved. 409 `stale` (reason `playing`) while `dropId` is on; 404 for one song, an unknown one or one in its Undo window. |
-| `POST /api/admin/library/different` | `{ mediaIds: [a, b] }` | "They're different": `library.notSame` in both songs' `meta/<id>.json`, so the pair is never offered again.                                                                                                      |
+| `POST /api/admin/library/different` | `{ mediaIds: [a, b] }` | "They're different": a `media_not_same` row each way, so the pair is never offered again.                                                                                                                        |
 
 - **A pair** (`likelyPairs`) has the same title after `songKey` (no case, accents, brackets, "feat." or video
   words such as Official and Karaoke), the same artist when both have one, and lengths within 5 s
@@ -3365,13 +3363,12 @@ writes from a guest and from another site. Each answers on the `ApiOk` envelope:
 - **The merge keeps the history.** `drop`'s queued turns become `keep`'s through `line.swap`, in their places and
   with their key and guide. Its plays and recaps (`plays`, `performances`) move to `keep` in one transaction
   (`MediaRepository.moveHistory`), and so
-  do its playlist items (`playlist_items`, by origin); a playlist holding both keeps one. `keep`'s sidecar takes the play counts
-  summed, the earlier added date, the later last play, Keep if either had it, and both songs' "They're different".
+  do its playlist items (`playlist_items`, by origin); a playlist holding both keeps one. In the same transaction `keep`'s row takes the play
+  counts summed, the earlier added date, the later last play, Keep if either had it, and both songs' "They're different".
   Then `drop` goes through the same `deleteSongNow` as a delete, with no Undo window: picking the version to keep is
   the choice. A library-folder file stays in `library/`, as for a delete.
 - **No one is cut off.** The checks and the moves run with no await between them, so a turn added meanwhile is
   moved too. `drop` playing now is refused, as a delete of a queued song is.
-- No migration: "They're different" lives in the sidecar, like Keep.
 
 ## Jobs and the worker
 
@@ -3832,7 +3829,7 @@ error?, restarting? }` (`WorkerHub.configure`, `src/lib/server/jobs/model-settin
   its words and never looks a song up.
 - **Never published:** a test's frames are taken before any hub handler (a `job:claim` naming a step is answered
   by the test, `owned` for the running step and `revoked` for a finished one, #5046), so no job row, attempt row, media row,
-  sidecar or `media:status` is written, and the line is untouched. When it ends, core deletes the sample and every
+  `meta/` file or `media:status` is written, and the line is untouched. When it ends, core deletes the sample and every
   file the worker reported whose name starts with the test's media id (no other name, so a worker cannot point
   core at another song's files). A test a restart cut short is cleaned at boot: every `enc-test-…` file in the
   folders a test writes to.

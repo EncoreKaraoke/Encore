@@ -1,15 +1,43 @@
-// Write-behind on upsert, boot-hydrate on startup. See docs/SERVER.md#media-storage-and-paths.
+// The song's row is the truth about it; `meta/<id>.json` is an export of it. See docs/SERVER.md#media-storage-and-paths.
 import { eq, and, desc, isNotNull, inArray, sql, type SQL } from 'drizzle-orm';
+import type { SQLiteUpdateSetSource } from 'drizzle-orm/sqlite-core';
 import type { DB } from '../db/index';
-import { crateItems, media, mediaTags, performances, playlistItems, plays } from '../db/schema';
+import {
+	crateItems,
+	media,
+	mediaLyricsEdits,
+	mediaNotSame,
+	mediaTags,
+	performances,
+	playlistItems,
+	plays
+} from '../db/schema';
 import type { Media, LyricsCandidate } from '../../contract';
 import { readyToSing, normalizeSongProfile, parseLyricsCandidates } from '../../contract';
+import type { LyricsEditSnapshot } from '../jobs/lyrics-edit';
 import { parseMadeKeys } from './made-keys';
+import { namesOf, type Provenance } from './names';
 
 type MediaRow = typeof media.$inferInsert;
 
+/** The library's facts about a song that `Media` does not carry. */
+export type MediaLibrary = Pick<typeof media.$inferSelect, 'addedAt' | 'playCount' | 'lastPlayedAt' | 'kept'>;
+
+/** Everything the database knows about one song: what `meta/<id>.json` holds, and what an import restores. */
+export interface MediaExport {
+	media: MediaRow;
+	tags: { kind: 'genre' | 'tag' | 'mood'; value: string }[];
+	lyricsEdits: LyricsEditSnapshot[];
+	notSame: string[];
+}
+
+function provenanceOf(raw: string | null): Provenance {
+	const parsed = raw ? safeParse(raw) : null;
+	return parsed && typeof parsed === 'object' ? (parsed as Provenance) : {};
+}
+
 // Translates null (DB) ⇄ undefined (domain) at this seam only, so neither convention leaks across it.
-const toRow = (m: Media): MediaRow => ({
+export const toRow = (m: Media): MediaRow => ({
 	id: m.id,
 	source: m.source,
 	sourceRef: m.sourceRef,
@@ -27,7 +55,7 @@ const toRow = (m: Media): MediaRow => ({
 	originalBytes: m.originalBytes ?? null,
 	instrumentalRef: m.instrumentalRef ?? null,
 	vocalsRef: m.vocalsRef ?? null,
-	// Index copy; null falls back to the legacy two-element playback path.
+	// Null falls back to the legacy two-element playback path.
 	guideMixRef: m.guideMixRef ?? null,
 	madeKeys: m.madeKeys ? JSON.stringify(m.madeKeys) : null,
 	// Null means "stems never ran", distinct from an all-nulls "ran, found nothing". The gate needs both.
@@ -170,31 +198,42 @@ function readyTagged(db: DB, tag?: string): Array<{ song: Media; tag: string }> 
 
 export class MediaRepository {
 	#db: DB;
-	/** Optional sidecar sink. Injected so the repository stays unit-testable without I/O. */
-	#onPersist?: (m: Media) => void;
+	/** Told the id of every song whose row changed, to export it. Injected so the repository stays unit-testable without I/O. */
+	#onPersist?: (mediaId: string) => void;
 
-	constructor(db: DB, onPersist?: (m: Media) => void) {
+	constructor(db: DB, onPersist?: (mediaId: string) => void) {
 		this.#db = db;
 		this.#onPersist = onPersist;
 	}
 
-	/** The DB is the INDEX and `meta/<id>.json` is authoritative, so every write refreshes the sidecar —
-	 *  fire-and-forget, since it must never delay the in-memory flip the room is waiting on. */
+	/** Sets `set` on the song's row; whether there was one. */
+	#update(mediaId: string, set: SQLiteUpdateSetSource<typeof media>): boolean {
+		return this.#db.update(media).set(set).where(eq(media.id, mediaId)).returning({ id: media.id }).all().length > 0;
+	}
+
+	/** The row, with its names decided from the row's earlier provenance. The export is fire-and-forget, since it must
+	 *  never delay the in-memory flip the room is waiting on. */
 	upsert(m: Media): void {
-		this.indexRow(m);
-		this.#onPersist?.(m);
+		const prev = this.#db
+			.select({
+				provenance: media.provenance,
+				artistCanonical: media.artistCanonical,
+				titleCanonical: media.titleCanonical
+			})
+			.from(media)
+			.where(eq(media.id, m.id))
+			.get();
+		const names = namesOf(m, prev && { ...prev, provenance: provenanceOf(prev.provenance) });
+		const row = { ...toRow(m), ...names, provenance: JSON.stringify(names.provenance) };
+		this.#db
+			.insert(media)
+			.values({ ...row, rawTitle: m.title, rawUploader: m.artist ?? null })
+			.onConflictDoUpdate({ target: media.id, set: row })
+			.run();
+		this.#onPersist?.(m.id);
 	}
 
-	/** The row alone, no sidecar write: for a song read FROM its sidecar, whose canonicals and tags the boot's browse
-	 *  sync writes. Through `upsert`, 3,000 restored songs each rewrote the sidecar just read, in bursts that held the
-	 *  event loop 0.3–0.5 s at a time (#2614). */
-	indexRow(m: Media): void {
-		const row = toRow(m);
-		this.#db.insert(media).values(row).onConflictDoUpdate({ target: media.id, set: row }).run();
-	}
-
-	/** The row, and through the `media` foreign keys every row that names the song, in one statement. The caller
-	 *  MUST unlink the authoritative sidecar BEFORE calling this, or a rescan rebuilds the row. */
+	/** The row, and through the `media` foreign keys every row that names the song, in one statement. */
 	remove(mediaId: string): void {
 		this.#db.delete(media).where(eq(media.id, mediaId)).run();
 	}
@@ -204,13 +243,192 @@ export class MediaRepository {
 		const sets: Partial<Record<'instrumentalRef' | 'lyricsRef', string>> = {};
 		if (fields.instrumentalRef) sets.instrumentalRef = fields.instrumentalRef;
 		if (fields.lyricsRef) sets.lyricsRef = fields.lyricsRef;
-		if (Object.keys(sets).length) this.#db.update(media).set(sets).where(eq(media.id, mediaId)).run();
+		if (!Object.keys(sets).length) return;
+		if (this.#update(mediaId, sets)) this.#onPersist?.(mediaId);
 	}
 
-	/** "Same song?" merge: plays, recaps, crate items and playlist items of `drop` become `keep`'s, in one
-	 *  transaction. A crate or playlist holding both keeps one item. */
+	libraryOf(mediaId: string): MediaLibrary | undefined {
+		return this.#db
+			.select({
+				addedAt: media.addedAt,
+				playCount: media.playCount,
+				lastPlayedAt: media.lastPlayedAt,
+				kept: media.kept
+			})
+			.from(media)
+			.where(eq(media.id, mediaId))
+			.get();
+	}
+
+	isKept(mediaId: string): boolean {
+		return this.libraryOf(mediaId)?.kept === true;
+	}
+
+	/** False when there is no such song. */
+	setKept(mediaId: string, kept: boolean): boolean {
+		const changed = this.#update(mediaId, { kept });
+		if (changed) this.#onPersist?.(mediaId);
+		return changed;
+	}
+
+	/** One play into the lifetime total. A song with no row is not in the library: nothing to record against. */
+	bumpPlay(mediaId: string, at: number): void {
+		if (this.#update(mediaId, { playCount: sql`${media.playCount} + 1`, lastPlayedAt: at })) this.#onPersist?.(mediaId);
+	}
+
+	/** The songs the host called different from this one. */
+	notSameOf(mediaId: string): string[] {
+		return this.#db
+			.select({ otherId: mediaNotSame.otherId })
+			.from(mediaNotSame)
+			.where(eq(mediaNotSame.mediaId, mediaId))
+			.all()
+			.map((r) => r.otherId);
+	}
+
+	/** "They're different", on both songs. False when either is unknown. */
+	markNotSame(a: string, b: string): boolean {
+		const known = this.#db
+			.select({ id: media.id })
+			.from(media)
+			.where(inArray(media.id, [a, b]))
+			.all();
+		if (a === b || known.length < 2) return false;
+		this.#db
+			.insert(mediaNotSame)
+			.values([
+				{ mediaId: a, otherId: b },
+				{ mediaId: b, otherId: a }
+			])
+			.onConflictDoNothing()
+			.run();
+		this.#onPersist?.(a);
+		this.#onPersist?.(b);
+		return true;
+	}
+
+	/** The host's earlier lyrics states, oldest first. */
+	lyricsEdits(mediaId: string): LyricsEditSnapshot[] {
+		return this.#db
+			.select({
+				rev: mediaLyricsEdits.rev,
+				at: mediaLyricsEdits.at,
+				ref: mediaLyricsEdits.ref,
+				text: mediaLyricsEdits.text
+			})
+			.from(mediaLyricsEdits)
+			.where(eq(mediaLyricsEdits.mediaId, mediaId))
+			.orderBy(mediaLyricsEdits.seq)
+			.all()
+			.map((r) => ({ rev: r.rev, at: r.at, ...(r.ref ? { ref: r.ref } : {}), ...(r.text ? { text: r.text } : {}) }));
+	}
+
+	/** Keep `snap` for Undo, dropping the oldest past `max`. */
+	pushLyricsEdit(mediaId: string, snap: LyricsEditSnapshot, max: number): void {
+		this.#db.transaction((tx) => {
+			tx.insert(mediaLyricsEdits)
+				.values({ mediaId, rev: snap.rev, at: snap.at, ref: snap.ref ?? null, text: snap.text ?? null })
+				.run();
+			tx.run(
+				sql`DELETE FROM ${mediaLyricsEdits} WHERE media_id = ${mediaId} AND seq NOT IN
+					(SELECT seq FROM ${mediaLyricsEdits} WHERE media_id = ${mediaId} ORDER BY seq DESC LIMIT ${max})`
+			);
+		});
+		this.#onPersist?.(mediaId);
+	}
+
+	/** Forget `restored`, the newest kept state that matches it, which Undo just put back. */
+	dropLyricsEdit(mediaId: string, restored: LyricsEditSnapshot): void {
+		const newest = this.#db
+			.select({ seq: mediaLyricsEdits.seq })
+			.from(mediaLyricsEdits)
+			.where(
+				and(
+					eq(mediaLyricsEdits.mediaId, mediaId),
+					eq(mediaLyricsEdits.rev, restored.rev),
+					eq(mediaLyricsEdits.at, restored.at)
+				)
+			)
+			.orderBy(desc(mediaLyricsEdits.seq))
+			.get();
+		if (!newest) return;
+		this.#db.delete(mediaLyricsEdits).where(eq(mediaLyricsEdits.seq, newest.seq)).run();
+		this.#onPersist?.(mediaId);
+	}
+
+	/** One song's whole record, or nothing when there is no such song. */
+	exportOf(mediaId: string): MediaExport | undefined {
+		const row = this.#db.select().from(media).where(eq(media.id, mediaId)).get();
+		if (!row) return undefined;
+		return {
+			media: row,
+			tags: this.#db
+				.select({ kind: mediaTags.kind, value: mediaTags.value })
+				.from(mediaTags)
+				.where(eq(mediaTags.mediaId, mediaId))
+				.orderBy(mediaTags.kind, mediaTags.value)
+				.all(),
+			lyricsEdits: this.lyricsEdits(mediaId),
+			notSame: this.notSameOf(mediaId).sort()
+		};
+	}
+
+	/** An exported song back into an empty slot: a song the database already has is left alone. Its `notSame` pairs
+	 *  name other songs, so {@link importNotSame} writes them once every song is in. @returns whether it was written. */
+	importSong(x: Omit<MediaExport, 'notSame'>): boolean {
+		return this.#db.transaction((tx) => {
+			if (!tx.insert(media).values(x.media).onConflictDoNothing().returning({ id: media.id }).all().length)
+				return false;
+			if (x.tags.length)
+				tx.insert(mediaTags)
+					.values(x.tags.map((t) => ({ ...t, mediaId: x.media.id })))
+					.onConflictDoNothing()
+					.run();
+			for (const e of x.lyricsEdits)
+				tx.insert(mediaLyricsEdits)
+					.values({ mediaId: x.media.id, rev: e.rev, at: e.at, ref: e.ref ?? null, text: e.text ?? null })
+					.run();
+			return true;
+		});
+	}
+
+	/** An imported song's "They're different" pairs, for the ones the database has. */
+	importNotSame(mediaId: string, others: string[]): void {
+		const known = this.#db
+			.select({ id: media.id })
+			.from(media)
+			.where(inArray(media.id, [mediaId, ...others]))
+			.all();
+		const has = new Set(known.map((r) => r.id));
+		// Both ways, as markNotSame writes it, so a pair either file names is whole.
+		const rows = others
+			.filter((o) => o !== mediaId && has.has(o))
+			.flatMap((otherId) => [
+				{ mediaId, otherId },
+				{ mediaId: otherId, otherId: mediaId }
+			]);
+		if (has.has(mediaId) && rows.length) this.#db.insert(mediaNotSame).values(rows).onConflictDoNothing().run();
+	}
+
+	/** "Same song?" merge: plays, recaps, crate items and playlist items of `drop` become `keep`'s, with its play
+	 *  count, Keep, earlier added date and "They're different" pairs, in one transaction. A crate or playlist holding
+	 *  both keeps one item. */
 	moveHistory(keep: Media, drop: Media): void {
 		this.#db.transaction((tx) => {
+			const d = tx.select().from(media).where(eq(media.id, drop.id)).get();
+			if (d)
+				tx.update(media)
+					.set({
+						playCount: sql`${media.playCount} + ${d.playCount}`,
+						addedAt: sql`min(${media.addedAt}, ${d.addedAt})`,
+						lastPlayedAt: sql`nullif(max(coalesce(${media.lastPlayedAt}, 0), ${d.lastPlayedAt ?? 0}), 0)`,
+						...(d.kept ? { kept: true } : {})
+					})
+					.where(eq(media.id, keep.id))
+					.run();
+			tx.run(sql`UPDATE OR IGNORE ${mediaNotSame} SET media_id = ${keep.id} WHERE media_id = ${drop.id}`);
+			tx.run(sql`UPDATE OR IGNORE ${mediaNotSame} SET other_id = ${keep.id} WHERE other_id = ${drop.id}`);
+			tx.run(sql`DELETE FROM ${mediaNotSame} WHERE media_id = other_id`);
 			tx.update(plays).set({ mediaId: keep.id }).where(eq(plays.mediaId, drop.id)).run();
 			// Crate items name the song by id, so they move whatever the origins (#3824).
 			tx.run(sql`UPDATE OR IGNORE ${crateItems} SET media_id = ${keep.id} WHERE media_id = ${drop.id}`);
@@ -227,6 +445,7 @@ export class MediaRepository {
 				.where(and(eq(playlistItems.mediaRefSource, drop.source), eq(playlistItems.mediaRef, drop.sourceRef)))
 				.run();
 		});
+		this.#onPersist?.(keep.id);
 	}
 
 	byId(id: string): Media | undefined {
@@ -246,24 +465,6 @@ export class MediaRepository {
 		return readySongs(this.#db);
 	}
 
-	/** `undefined` means "do not touch" and is SKIPPED; an explicit `null` still clears. Without the
-	 *  distinction, a caller passing null for "no opinion" re-nulls real values every restart. */
-	setCanonical(
-		mediaId: string,
-		c: { artist: string | null; title?: string | null; album?: string | null; year?: number | null }
-	): void {
-		this.#db
-			.update(media)
-			.set({
-				artistCanonical: c.artist,
-				...(c.title === undefined ? {} : { titleCanonical: c.title }),
-				...(c.album === undefined ? {} : { album: c.album }),
-				...(c.year === undefined ? {} : { year: c.year })
-			})
-			.where(eq(media.id, mediaId))
-			.run();
-	}
-
 	/** Delete + re-insert in ONE transaction, or a crash mid-way leaves every tag of this kind deleted and
 	 *  none written back. */
 	setTags(mediaId: string, kind: 'genre' | 'tag' | 'mood', values: string[]): void {
@@ -278,6 +479,7 @@ export class MediaRepository {
 				.onConflictDoNothing()
 				.run();
 		});
+		this.#onPersist?.(mediaId);
 	}
 
 	/** Every tag of every song, in one read (A-22). */

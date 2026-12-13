@@ -4,7 +4,7 @@ import { afterAll, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { QueueEntry } from '$lib/contract';
+import { EMPTY_SONG_PROFILE, type QueueEntry } from '$lib/contract';
 
 const saved = { data: process.env.DATA_DIR, media: process.env.MEDIA_DIR };
 const root = mkdtempSync(join(tmpdir(), 'enc-3954-'));
@@ -44,9 +44,21 @@ test('least-recently-sung: Bea sang after Ann, has nothing queued, adds; Ann sti
 	app.singers.markSang(bea.id, t + 20);
 	app.presence.connect(ann.id, t + 30);
 	app.presence.connect(bea.id, t + 30);
+	// The row the turns name, so the write-behind flush lands instead of retrying into later files (#5648).
+	app.media.upsert({
+		id: 'm1',
+		source: 'youtube',
+		sourceRef: 'm1',
+		title: 'Song',
+		durationSec: 120,
+		stemStatus: 'ready',
+		lyricsStatus: 'ready',
+		songProfile: EMPTY_SONG_PROFILE
+	});
 
 	app.state.applyQueueOp({ op: 'line.add', entry: turn('a1', ann.id, t + 40) });
 	app.state.applyQueueOp({ op: 'line.add', entry: turn('b1', bea.id, t + 41) });
 	// Read as never sung, Bea would jump ahead of Ann.
 	expect(app.state.entries.map((e) => e.singerId)).toEqual([ann.id, bea.id]);
+	expect(() => app.state.flushNow()).not.toThrow();
 });

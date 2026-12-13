@@ -41,7 +41,7 @@ export const PATCH: RequestHandler = async ({ request, cookies, params, locals }
 
 	const shown = songDisplay(m);
 	const was = shown.title;
-	await renameSong(m, { title, artist: shown.artist ?? m.artist ?? null }, (next) => app.media.upsert(next));
+	renameSong(m, { title, artist: shown.artist ?? m.artist ?? null }, (next) => app.media.upsert(next));
 	// A ready song's true status makes every phone re-read Library; the sync carries the name to the TV and the queue.
 	if (readinessOf(m) === 'ready') app.publish({ type: 'media:status', mediaId, status: 'ready', pct: 100 });
 	app.publish(roomSyncOf(app));
@@ -63,7 +63,7 @@ export const DELETE: RequestHandler = async ({ cookies, params, locals }) => {
 	if (app.mediaById.has(mediaId) && app.pendingDeletes.has(mediaId)) return apiOk(answer());
 	// Not `409 stale` (queued) for a waiting surprise: that would name it.
 	if (waitingSurprise(app, mediaId)) return apiFail(404, 'not_found');
-	const result = await requestDelete(app, mediaId);
+	const result = requestDelete(app, mediaId);
 	if ('refused' in result)
 		return result.refused === 'unknown'
 			? apiFail(404, 'not_found')

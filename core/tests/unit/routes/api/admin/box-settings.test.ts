@@ -1,6 +1,6 @@
 // ENC-API-346 (D-46; A-13 storage, A-14 network, A-15 sources, A-16 rules): the box settings routes, admin only, each
-// answering its own shape. Storage runs on real files under a temporary MEDIA_DIR, with real sidecars, so the clear
-// is the retention pass's own eviction.
+// answering its own shape. Storage runs on real files under a temporary MEDIA_DIR, so the clear is the retention
+// pass's own eviction.
 import { test, expect, beforeEach, afterEach } from 'bun:test';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,7 +11,7 @@ import { ADMIN_COOKIE, HostKey } from '$lib/server/host-key';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { SavedWorkers } from '$lib/server/jobs/saved-workers';
 import { LocalMediaStore } from '$lib/server/media/store';
-import { sidecarFromMedia, writeSidecar } from '$lib/server/media/sidecar';
+import type { MediaLibrary } from '$lib/server/media/repository';
 import { checkNetwork, hereOrigin, networkOf } from '$lib/server/admin/box-settings';
 import { CLEAR_AFTER_MS } from '$lib/server/admin/storage';
 import { EMPTY_SONG_PROFILE, type Media } from '$lib/contract';
@@ -66,6 +66,10 @@ function install(songs: Media[] = []) {
 	const entries: { id: string; mediaId: string; status: string }[] = [];
 	const online: { workerId: string; capabilities: string[]; warnings?: { code: string; text: string }[] }[] = [];
 	const savedWorkers = new SavedWorkers(db);
+	// Each song's library facts, as its row holds them.
+	const lib = new Map<string, MediaLibrary>(
+		songs.map((m) => [m.id, { addedAt: T0, playCount: 0, lastPlayedAt: null, kept: false }])
+	);
 	const app = {
 		db,
 		hostKey: new HostKey(db, 'correct-horse-battery-staple-box'),
@@ -78,7 +82,12 @@ function install(songs: Media[] = []) {
 		workerHub: { workers: () => online, configure: async () => ({ ok: true }) },
 		attempts: { finishedSince: () => [] },
 		mediaById: new Map(songs.map((m) => [m.id, m])),
-		media: { listReady: () => songs.filter((m) => m.stemStatus === 'ready'), upsert: () => {} },
+		media: {
+			listReady: () => songs.filter((m) => m.stemStatus === 'ready'),
+			upsert: () => {},
+			libraryOf: (id: string) => lib.get(id),
+			isKept: (id: string) => lib.get(id)?.kept === true
+		},
 		mediaStore: new LocalMediaStore(),
 		pendingDeletes: { has: () => false },
 		playlists: { lastAddedByOrigin: () => new Map() },
@@ -91,7 +100,7 @@ function install(songs: Media[] = []) {
 	};
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
 	const admin = { [ADMIN_COOKIE]: app.hostKey.open(NOW) };
-	return { app, published, entries, online, admin };
+	return { app, published, entries, online, admin, lib };
 }
 
 const jar = (values: Record<string, string>) => ({ get: (n: string) => values[n], set() {}, delete() {} });
@@ -303,16 +312,13 @@ test('sources: YouTube is ok while a connected worker fetches, named by that wor
 
 test('storage: the parts, and Clear space takes only the made files of songs nobody used in 90 days, plus thumbnails', async () => {
 	const songs = ['old', 'kept', 'queued', 'recent'].map(song);
-	const { admin, entries } = install(songs);
+	const { admin, entries, lib } = install(songs);
 	for (const m of songs) file(m.instrumentalRef!, 1_000);
 	file('audio/library/old.flac', 5_000);
 	file('derived/thumbs/0123456789abcdef0123456789abcdef.jpg', 200);
-	for (const m of songs) {
-		const side = sidecarFromMedia(m, T0);
-		if (m.id === 'kept') side.library.keep = true;
-		if (m.id === 'recent') side.library.lastPlayedAt = NOW - 86_400_000;
-		await writeSidecar(side);
-	}
+	file('meta/old.json', 10);
+	lib.get('kept')!.kept = true;
+	lib.get('recent')!.lastPlayedAt = NOW - 86_400_000;
 	entries.push({ id: 't1', mediaId: 'queued', status: 'queued' });
 
 	const info = await data<{
@@ -352,16 +358,14 @@ test('storage: the parts, and Clear space takes only the made files of songs nob
 	}
 });
 
-test('#4524: Clear space keeps the made files of a song queued while it reads that song’s Keep', async () => {
-	const { app, admin, entries } = install([song('old')]);
+test('#4524: Clear space keeps the made files of a song kept after its plan was made', async () => {
+	const { app, admin, entries, lib } = install([song('old')]);
 	file('derived/stems/old-instrumental.flac', 1_000);
-	await writeSidecar(sidecarFromMedia(song('old'), T0));
-	// The plan reads the line once, then the loop checks it for `old`. A guest queues `old` just after that check,
-	// while Clear space awaits the song's Keep read.
+	// The plan reads Keep once, then the loop checks the line for `old`. The host keeps `old` just after the plan.
 	let reads = 0;
 	Object.defineProperty(app, 'state', {
 		get: () => {
-			if (++reads === 2) queueMicrotask(() => entries.push({ id: 't1', mediaId: 'old', status: 'queued' }));
+			if (++reads === 2) lib.get('old')!.kept = true;
 			return { entries };
 		}
 	});

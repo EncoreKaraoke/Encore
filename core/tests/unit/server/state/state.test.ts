@@ -147,7 +147,8 @@ test('a throwing flush is logged and retried, not thrown out of the timer (BE-05
 	} finally {
 		console.error = realError;
 	}
-	expect(logged).toHaveLength(1);
+	// Its own line only: a store another file left retrying logs here too (#5648).
+	expect(logged.filter((args) => String((args as unknown[])[0]).includes('SQLITE_FULL'))).toHaveLength(1);
 	expect(persisted).toEqual([true]);
 });
 

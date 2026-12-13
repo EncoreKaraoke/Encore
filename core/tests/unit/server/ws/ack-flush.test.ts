@@ -130,7 +130,7 @@ function roomState() {
 	const app = getApp();
 	app.rooms.start(app.activeRoomId, app.now()); // past H-03's Start the party (CLN-001)
 	app.mediaById.set('m1', media('m1'));
-	app.media.indexRow(app.mediaById.get('m1')!);
+	app.media.upsert(app.mediaById.get('m1')!);
 	app.state.hydrate([], null);
 	app.state.setPlayback({ currentEntryId: null, isPlaying: false, positionSec: 0 });
 	return app.state;

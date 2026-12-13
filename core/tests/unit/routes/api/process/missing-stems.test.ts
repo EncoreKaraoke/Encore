@@ -10,7 +10,6 @@ import { JobRepository } from '$lib/server/jobs/repository';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { LocalMediaStore, type MediaStore } from '$lib/server/media/store';
-import { readSidecar, sidecarFromMedia, writeSidecar } from '$lib/server/media/sidecar';
 import type { Media } from '$lib/contract';
 import { routeEvent } from '../../../server/http/route-event';
 
@@ -73,14 +72,13 @@ const call = () =>
 
 type Body = { alreadyReady?: boolean; job?: { status: string } };
 
-test('stems missing from the store: the pick starts a process and clears the sidecar', async () => {
+test('stems missing from the store: the pick starts a process and the song forgets its stems', async () => {
 	const m = installApp();
-	await writeSidecar(sidecarFromMedia(m, 1_700_000_000_000));
 	const body = (await (await call()).json()) as Body;
 	expect(body.alreadyReady).toBeFalsy();
 	expect(body.job?.status).toBe('queued');
 	expect(m.stemStatus).toBe('queued');
-	expect((await readSidecar('m1'))!.artifacts.instrumental).toBeNull();
+	expect(m.instrumentalRef).toBeUndefined();
 });
 
 test('CONTROL: stems in the store are still ready', async () => {

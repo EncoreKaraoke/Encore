@@ -14,7 +14,6 @@ import { JobRepository } from '$lib/server/jobs/repository';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { LocalMediaStore } from '$lib/server/media/store';
-import { readSidecar, sidecarFromMedia, writeSidecar } from '$lib/server/media/sidecar';
 import type { EncoreApp } from '$lib/server/app';
 import {
 	EMPTY_SONG_PROFILE,
@@ -111,8 +110,6 @@ async function waitFor(cond: () => boolean | Promise<boolean>, what = 'condition
 		await new Promise((r) => setImmediate(r));
 	}
 }
-/** The store check, the remake and the sidecar clear are one async chain (prepareTurn): wait for its last write. */
-const sidecarCleared = async (id: string) => (await readSidecar(id))?.artifacts.instrumental === null;
 
 test('the repro: an evicted song added from a stale Library is made, not booked dead', async () => {
 	const m = song('caroline');
@@ -132,14 +129,13 @@ test('the repro: an evicted song added from a stale Library is made, not booked 
 
 test('a song still marked ready whose stems are gone from the store is booked, then made again', async () => {
 	const m = song('caroline');
-	await writeSidecar(sidecarFromMedia(m, T0));
 	const r = room([m]);
 	r.add('caroline');
 	expect(turns(r.state)).toEqual(['caroline']);
-	await waitFor(() => sidecarCleared('caroline'), 'the sidecar clear');
+	// The store check and the remake are one async chain (prepareTurn).
+	await waitFor(() => stemsJob(r.app, 'caroline')?.status === 'queued', 'the remake');
 	expect(m.stemStatus).toBe('queued');
-	expect(stemsJob(r.app, 'caroline')?.status).toBe('queued');
-	expect((await readSidecar('caroline'))!.artifacts.instrumental).toBeNull();
+	expect(m.instrumentalRef).toBeUndefined();
 });
 
 test('CONTROL: a ready song with its stems in the store starts nothing', async () => {
@@ -248,13 +244,12 @@ test('a resend of an applied add is re-acked, never refused or made twice', () =
 test('at the cap, a still-ready song whose stems were deleted by hand becomes an honest dead turn (#1341)', async () => {
 	const busy = ['a', 'b'].map((id) => song(id, { stemStatus: 'none', instrumentalRef: undefined }));
 	const m = song('caroline');
-	await writeSidecar(sidecarFromMedia(m, T0));
 	const r = room([...busy, m]);
 	r.app.settings.setGlobal({ maxProcessesPerSinger: 2 });
 	r.add('a');
 	r.add('b');
 	r.add('caroline');
-	// forgetMissing's last step: the `canceled` word after the sidecar clear.
+	// forgetMissing's last step: the `canceled` word after the row forgets the stems.
 	await waitFor(() => r.events.some((e) => e.type === 'media:status' && e.status === 'canceled'), 'the canceled word');
 	// Booked (it read as ready), and the refused remake leaves no job behind it.
 	expect(turns(r.state)).toEqual(['a', 'b', 'caroline']);
@@ -262,7 +257,6 @@ test('at the cap, a still-ready song whose stems were deleted by hand becomes an
 	// The song is not made any more, so its turn is the stalled one with Try again and Pick another.
 	expect(m.stemStatus).toBe('none');
 	expect(m.instrumentalRef).toBeUndefined();
-	expect((await readSidecar('caroline'))!.artifacts.instrumental).toBeNull();
 	expect(r.events).toContainEqual({ type: 'media:status', mediaId: 'caroline', status: 'canceled', pct: 0 });
 });
 
@@ -270,7 +264,6 @@ test('at the cap, a still-ready song whose stems were deleted by hand becomes an
 async function capRace() {
 	const busy = song('busy', { stemStatus: 'queued', instrumentalRef: undefined });
 	const m = song('caroline');
-	await writeSidecar(sidecarFromMedia(m, T0));
 	const r = room([busy, m]);
 	r.app.settings.setGlobal({ maxProcessesPerSinger: 1 });
 	r.app.jobs.enqueue('busy', 'stems', 0, T0, undefined, 'theo');

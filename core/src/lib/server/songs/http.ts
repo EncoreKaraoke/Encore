@@ -24,7 +24,7 @@ export const fail = (status: number, code: ErrorCode, headers: Record<string, st
 /** How soon a phone asks again while boot is still putting songs back. */
 const RESTORING_RETRY_S = 2;
 
-/** A song read that missed (#3451): while boot's sidecar restore runs the song may only not be back yet, so the answer
+/** A song read that missed (#3451): while boot's meta/ import runs the song may only not be back yet, so the answer
  *  is a retryable `503 starting` with Retry-After; once it has ended, the song is really missing and it is `404`. */
 export const missedSong = (app: EncoreApp): Read<never> =>
 	app.restoringMedia() ? readFail(503, 'starting', true, RESTORING_RETRY_S) : readFail(404, 'not_found');

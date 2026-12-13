@@ -156,7 +156,7 @@ test("#5005: a song whose making fails sends fail.tv once T-05's hold ends, nami
 	try {
 		// Not made yet: stems still queued, no instrumental.
 		deps.mediaById.set(id, { ...media(id), stemStatus: 'queued', lyricsStatus: 'none', instrumentalRef: undefined });
-		app.media.indexRow(deps.mediaById.get(id)!);
+		app.media.upsert(deps.mediaById.get(id)!);
 		deps.state.hydrate(
 			[{ id: 'make-t1', mediaId: id, singerId: ana.id, status: 'queued' as const, rotationSeq: 0, addedAt: 1 }],
 			null

@@ -21,7 +21,6 @@ import { lastFailure, songLog, type AskedBy } from '$lib/server/jobs/song-log';
 import { getApp } from '$lib/server/app';
 import { madeWithOf } from '$lib/server/media/admin-library';
 import { libraryDetailOf } from '$lib/server/media/admin-library-app';
-import { readSidecar } from '$lib/server/media/sidecar';
 import type { Moment } from './fixture-registry';
 import { adminMoment, LOG_NAMES, PROTO_NOW, protoJobLog, type FixtureAttempt } from './fixture-job-log';
 import { fixtureSongs } from './fixture-library';
@@ -192,7 +191,7 @@ export async function answerLibraryDetail(at: Moment, url: URL, event: AdminEven
 	if (!m || app.pendingDeletes.has(id) || metricsContext(app).hidden.has(id)) return null;
 	const detail = await libraryDetailOf(app, m, url.searchParams.get('lines') === 'all');
 	const proto = protoSongFacts(at, id);
-	const saved = (await readSidecar(id))?.library.keep;
+	const saved = app.media.isKept(id) || undefined;
 	// The prototype's `?state=first` box has no worker: its page asks with that state, so the box's own rows stand.
 	const ref = event.request?.headers.get('referer') ?? '';
 	const page = URL.canParse(ref) ? new URL(ref) : url;
