@@ -58,44 +58,41 @@ jobs:
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # checks: read for `legs`, which reads each merged PR head's check runs. The rest as the workflow's.
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
     outputs:
-      # A push to main runs everything but the three Playwright legs below; a PR or a queue group runs what its filter
-      # matches.
+      # A push to main runs everything, the three Playwright legs below as `legs` decides; a PR or a queue group runs
+      # what its filter matches.
       core: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && 'true' || steps.filter.outputs.core }}
-      # The three Playwright legs (component, tv, parity) run on a push to main only when the pushed commits match none
-      # of their PR triggers (`ui`, `fixtures`, `parity`, `tvspec`): a server-only change, which its PR head skipped.
-      # A change that matched one already ran them on its PR head, so the push skips them; two such PRs that only break
-      # together are caught by nightly.yml instead. A release branch or a run by hand still runs them always.
+      # The three Playwright legs (component, tv, parity) on a push to main: `steps.legs` (scripts/push-legs.mjs) runs
+      # a leg when any PR squashed into the push did not pass it on its own head, so a change its PR trigger missed
+      # still runs it here, PR by PR in a batched push. A leg every PR head passed is skipped; two such PRs that only
+      # break together are caught by nightly.yml instead. A release branch or a run by hand runs them always, and so
+      # does a push whose `legs` step wrote nothing.
       # core-component's PR trigger (#4039): `ui`, or the fixture door its app-route specs load states through (shard
       # 5, #4045). Any other server-only PR skips it, as it skips core-parity, and is caught on the main push instead.
       # This and the triggers below are off in the queue.
       component: >-
         ${{ github.event_name != 'merge_group' && (github.event_name == 'pull_request' &&
         ((steps.filter.outputs.ui == 'true' || steps.filter.outputs.fixtures == 'true') && 'true' || 'false') ||
-        github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-        (steps.filter.outputs.ui != 'true' && steps.filter.outputs.fixtures != 'true' &&
-        steps.filter.outputs.parity != 'true' && steps.filter.outputs.tvspec != 'true' && 'true' || 'false') ||
-        'true') || 'false' }}
+        steps.legs.outputs.component || 'true') || 'false' }}
       # core-tv's PR trigger: `ui`, the fixture door that stages each T- state, or the TV specs. A server-only PR is
       # caught on the main push and by Probes, so a PR that changes no client code spends no TV shards.
       tv: >-
         ${{ github.event_name != 'merge_group' && (github.event_name == 'pull_request' &&
         ((steps.filter.outputs.ui == 'true' || steps.filter.outputs.fixtures == 'true' ||
         steps.filter.outputs.tvspec == 'true') && 'true' || 'false') ||
-        github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-        (steps.filter.outputs.ui != 'true' && steps.filter.outputs.fixtures != 'true' &&
-        steps.filter.outputs.parity != 'true' && steps.filter.outputs.tvspec != 'true' && 'true' || 'false') ||
-        'true') || 'false' }}
+        steps.legs.outputs.tv || 'true') || 'false' }}
       # core-parity's PR trigger (05 §4.9): what renders a pixel the pairs compare (the fixture states they render
       # included), or the harness that judges it. A server-only change is caught on the main push instead, as probes
       # and gate:measured are.
       parity: >-
         ${{ github.event_name != 'merge_group' && (github.event_name == 'pull_request' &&
         ((steps.filter.outputs.parity == 'true' || steps.filter.outputs.fixtures == 'true') && 'true' || 'false') ||
-        github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-        (steps.filter.outputs.ui != 'true' && steps.filter.outputs.fixtures != 'true' &&
-        steps.filter.outputs.parity != 'true' && steps.filter.outputs.tvspec != 'true' && 'true' || 'false') ||
-        'true') || 'false' }}
+        steps.legs.outputs.parity || 'true') || 'false' }}
       # core-fuzz's PR trigger: what the fuzzer and the behaviour suites drive (server, party, client, routes). The
       # design system, gallery and CSS are core-component's and core-parity's, and caught on the main push too.
       flow: >-
@@ -108,27 +105,33 @@ jobs:
       # extras-graduation's trigger (ENC-TVX-004): a PR that can turn a TV extra on by default. PRs only.
       extras: ${{ github.event_name == 'pull_request' && steps.filter.outputs.extras || 'false' }}
     steps:
-      # A queue group, or a push to main, has no PR to list files from: the filter diffs its base and head commits
-      # with git (a push's `before` and `after`).
-      - if: github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main'
+      # A queue group has no PR to list files from: the filter diffs its base and head commits with git.
+      - if: github.event_name == 'merge_group'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # A push to main reads the PRs it squashed, over the API: only the script is checked out, at depth 1.
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: core/scripts/push-legs.mjs
+          sparse-checkout-cone-mode: false
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        id: legs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+        run: node core/scripts/push-legs.mjs "$BEFORE" "$AFTER"
       # A change that touches only the worker cannot change core's result. The README and docs/ stay in,
       # because core's `readme.test.ts` checks every link the README makes into them.
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        if: >-
-          github.event_name == 'pull_request' || github.event_name == 'merge_group' ||
-          github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
         id: filter
         with:
-          # Empty on a PR, so the filter lists the PR's files through the API.
-          base: >-
-            ${{ github.event_name == 'merge_group' && github.event.merge_group.base_sha ||
-            github.event_name == 'push' && github.event.before || '' }}
-          ref: >-
-            ${{ github.event_name == 'merge_group' && github.event.merge_group.head_sha ||
-            github.event_name == 'push' && github.event.after || '' }}
+          base: ${{ github.event.merge_group.base_sha }}
+          ref: ${{ github.event.merge_group.head_sha }}
           predicate-quantifier: some-with-excludes
           filters: |
             core:

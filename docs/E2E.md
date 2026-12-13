@@ -180,7 +180,7 @@ The TV's pairs:
 Screen builders: mark each song card `[data-song-card]`, in the same order as the prototype's `.songcard` elements.
 The test then compares them card by card, each at 0.1 % of pixels (DL-BLD-10), and fails when the counts differ.
 CI runs the whole `parity` project (the pairs, the harness, quality and song-card specs) in the `core-parity` job,
-in 3 shards, `core-parity (1/3)` to `(3/3)` (ENC-QA-031, 05 §4.9), on a push to `main` that no PR head ran it for, and on a PR that touches what renders: routes, components, client
+in 3 shards, `core-parity (1/3)` to `(3/3)` (ENC-QA-031, 05 §4.9), on a push to `main` that merges a PR whose own head did not pass it (`scripts/push-legs.mjs`, PR by PR), and on a PR that touches what renders: routes, components, client
 code, design, copy, CSS, `app.html`, `static/`, `package.json` and `bun.lock`, the parity tests, the Playwright config
 and image, or `ci.yml` (the `parity` filter). A server-only PR is caught on the main push instead; two
 PRs that each ran it and only break together are caught nightly. It runs on an

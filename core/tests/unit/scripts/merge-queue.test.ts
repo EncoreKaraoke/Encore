@@ -48,18 +48,20 @@ test('ci.yml: a draft PR skips core-parity, core-component and core-tv; ready_fo
 		expect(flat(wf.jobs[name]!.if!), name).toContain('github.event.pull_request.draft != true');
 });
 
-// A push to main runs the three Playwright legs only for a change none of their PR triggers matched: the rest ran
-// on their PR heads. Nightly runs all three projects, so two PRs that only break together still show there.
-test('ci.yml: a push to main skips core-parity, core-component and core-tv after a PR head ran them', () => {
+// A push to main runs each Playwright leg as scripts/push-legs.mjs decides (push-legs.test.ts), PR by PR; anything
+// else, or a push its step wrote nothing for, runs it. Nightly runs all three projects, for two PRs that only break
+// together.
+test('ci.yml: a push to main runs core-parity, core-component and core-tv as push-legs decides', () => {
 	const wf = load('ci.yml');
 	const changes = wf.jobs.changes!;
-	const skip = ['ui', 'fixtures', 'parity', 'tvspec'].map((f) => `steps.filter.outputs.${f} != 'true'`).join(' && ');
-	for (const out of ['component', 'tv', 'parity']) {
-		const expr = flat(changes.outputs![out]!);
-		expect(expr, out).toContain(`github.event_name == 'push' && github.ref == 'refs/heads/main' && (${skip} && 'true'`);
-	}
-	const filter = changes.steps!.find((s) => (s as { id?: string }).id === 'filter')!;
-	expect(flat(filter.if!)).toContain("github.event_name == 'push' && github.ref == 'refs/heads/main'");
+	for (const out of ['component', 'tv', 'parity'])
+		expect(flat(changes.outputs![out]!), out).toMatch(
+			new RegExp(`'false'\\) \\|\\| steps\\.legs\\.outputs\\.${out} \\|\\| 'true'\\) \\|\\| 'false' \\}\\}$`)
+		);
+	const legs = changes.steps!.find((s) => (s as { id?: string }).id === 'legs')!;
+	expect(legs.if).toBe("github.event_name == 'push' && github.ref == 'refs/heads/main'");
+	expect(legs.run).toBe('node core/scripts/push-legs.mjs "$BEFORE" "$AFTER"');
+	expect((changes as { permissions?: Record<string, string> }).permissions?.checks).toBe('read');
 	// tvperf is 'true' on every push, so core-tv reads it on a PR only.
 	expect(flat(wf.jobs['core-tv']!.if!)).toContain(
 		"github.event_name == 'pull_request' && needs.changes.outputs.tvperf"
