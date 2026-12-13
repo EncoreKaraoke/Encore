@@ -42,7 +42,7 @@ const media = (over: Partial<Media> = {}): Media => ({
 function deps(m: Media) {
 	let t = T0;
 	return {
-		jobs: new JobRepository(seedRows(migratedDb(), { media: [m.id] })),
+		jobs: new JobRepository(seedRows(migratedDb(), { media: [m.id], participants: ['s1'] })),
 		mediaById: new Map([[m.id, m]]),
 		state: new AuthoritativeState(),
 		now: () => (t += 1000)

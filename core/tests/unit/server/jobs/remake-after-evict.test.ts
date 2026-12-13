@@ -54,7 +54,7 @@ function output(kind: 'stems-remake' | 'stems-upgrade' | 'align-remake', tag: st
 
 for (const kind of ['stems-remake', 'stems-upgrade', 'align-remake'] as const) {
 	test(`a ${kind} that completes after its song was evicted publishes nothing and its files go`, async () => {
-		const jobs = new JobRepository(seedRows(migratedDb(), { media: ['m1'] }));
+		const jobs = new JobRepository(seedRows(migratedDb(), { media: ['m1'], participants: ['singer-1'] }));
 		const mediaById = new Map([['m1', song()]]);
 		const sent: WorkerCommand[] = [];
 		const deleted: string[] = [];

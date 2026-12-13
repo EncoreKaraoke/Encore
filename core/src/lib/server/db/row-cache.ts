@@ -13,6 +13,10 @@ const READ = /^\s*(?:select\b|pragma\s+\w+\s*(?:;|$)|explain\b)/i;
 const WRITE =
 	/^\s*(?:insert(?:\s+or\s+\w+)?\s+into|replace\s+into|update(?:\s+or\s+\w+)?|delete\s+from)\s+[`"[]?(\w+)/i;
 const RUNS = new Set<PropertyKey>(['run', 'all', 'get', 'values', 'iterate']);
+// A delete here reaches other tables through their foreign keys (`ON DELETE SET NULL` blanks a `rooms` column),
+// which no statement names, so it forgets every row. Nothing changes these tables' ids, so no update reaches further.
+const CASCADES = new Set(['participants', 'people']);
+const DELETES = /^\s*(?:delete\s+from|replace\s+into|insert\s+or\s+replace)\b/i;
 
 /** Forgets the rows of `table` (keys `table` and `table:<id>`), or every row when `table` is null. */
 function forget(kept: Map<string, unknown>, table: string | null): void {
@@ -23,7 +27,8 @@ function forget(kept: Map<string, unknown>, table: string | null): void {
 /** A statement that forgets what it may write, before it runs and after. A read runs as it is. */
 function watched(kept: Map<string, unknown>, sql: string, stmt: Statement): Statement {
 	if (READ.test(sql)) return stmt;
-	const table = WRITE.exec(sql)?.[1] ?? null;
+	const named = WRITE.exec(sql)?.[1]?.toLowerCase() ?? null;
+	const table = named && CASCADES.has(named) && DELETES.test(sql) ? null : named;
 	return new Proxy(stmt, {
 		get(target, key) {
 			const value = Reflect.get(target, key, target);

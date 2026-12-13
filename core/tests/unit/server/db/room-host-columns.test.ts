@@ -3,6 +3,7 @@
 import { test, expect } from 'bun:test';
 import { openDb } from '$lib/server/db/index';
 import { runMigrations } from '$lib/server/db/migrate';
+import { seedRows } from '$lib/server/db/test-db';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { SingerRepository } from '$lib/server/singers/repository';
 
@@ -67,6 +68,7 @@ test('releasing the host clears the hosting and its locks', () => {
 	const { db } = fresh();
 	const rooms = new RoomRepository(db);
 	const room = rooms.create(T0);
+	seedRows(db, { participants: ['s1', 's2'], room: room.id });
 	rooms.takeHost(room.id, 's1', T0);
 	rooms.setHostLocks(room.id, ['skip']);
 	rooms.releaseHost(room.id);

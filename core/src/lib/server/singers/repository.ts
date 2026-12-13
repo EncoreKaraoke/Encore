@@ -1,10 +1,9 @@
 // Singer repository + session tokens. Singers are ephemeral identities (name + color) — no signup wall (ARCHITECTURE §1/§10). A crypto session token is minted on join and stored in a cookie; subsequent requests resolve the singer by that token.
 
 import { createHash, randomBytes } from 'node:crypto';
-import { and, eq, gte, inArray, isNull, lte, not, notInArray, or, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, isNull, lte, notInArray, or, sql } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { participants } from '../db/schema';
-import { SINGER_REFS } from './singer-refs';
 import { capText, ulid, type Singer, type Slot } from '../../contract';
 
 /** A singer AS STORED: the wire {@link Singer} plus the `room_id` scoping key, surfaced because the server scopes the roster and in-room name-uniqueness by it. A phone DOES learn its own room id — `/api/join` returns it in the response body deliberately. What strips `room_id` is the ROSTER: {@link SingerRepository.listPublic} (and any other wire projection, e.g. /api/me) drops it, since a roster entry of someone else has no use for it and the public shape is the wire `Singer`. */
@@ -180,19 +179,22 @@ export class SingerRepository {
 	}
 	#tonight: ReturnType<typeof tonightQuery> | null = null;
 
-	/** Daily, after the guest turn and playlist sweeps: guest rows idle since `cutoff` that nothing still names.
-	 *  `online` is kept too: a guest back on an old cookie is in the room before they sing. */
-	pruneIdleGuests(cutoff: number, online: readonly string[] = []): number {
-		const id = participants.id;
-		const named = or(...SINGER_REFS.map((c) => sql`exists (select 1 from ${c.table} where ${c} = ${id})`))!;
+	/** Daily, after the guest turn and playlist sweeps: guest rows idle since `cutoff`, and what each column naming
+	 *  them says at its foreign key (docs/SERVER.md#schema-and-migrations). `live` is kept: a guest back on an old
+	 *  cookie is in the room before they sing, and the in-memory queue names its singers. Answers the ids that went. */
+	pruneIdleGuests(cutoff: number, live: Iterable<string> = []): string[] {
 		const idle = and(
 			isNull(participants.personId),
 			lte(participants.joinedAt, cutoff),
 			or(isNull(participants.lastSungAt), lte(participants.lastSungAt, cutoff)),
-			not(named),
-			notInArray(participants.id, [...online])
+			notInArray(participants.id, [...new Set(live)])
 		);
-		return this.#db.delete(participants).where(idle).returning({ id: participants.id }).all().length;
+		return this.#db
+			.delete(participants)
+			.where(idle)
+			.returning({ id: participants.id })
+			.all()
+			.map((r) => r.id);
 	}
 
 	/** A ROOM's singers, without session tokens (safe to broadcast). Scoped by `room_id` — feeds room membership and the in-room name-uniqueness check, neither of which may see another room's singers; the broadcast roster is `listTonight`. `room_id` is a server-side key, stripped alongside `sessionToken`. */

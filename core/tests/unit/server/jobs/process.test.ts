@@ -47,7 +47,10 @@ const entry = (id: string, mediaId: string, singerId = 's1'): QueueEntry => ({
 
 function deps(): ProcessDeps & { mediaById: Map<string, Media> } {
 	const songs = ['m0', 'm1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'n0', 'n1', 'n2', 'n3', 'n4', 'r1', 'torn'];
-	const db = seedRows(migratedDb(), { media: [...songs, 'again', 'bobsong', 'a1', 'b1', 'ninth'] });
+	const db = seedRows(migratedDb(), {
+		media: [...songs, 'again', 'bobsong', 'a1', 'b1', 'ninth'],
+		participants: ['alice', 'bob']
+	});
 	return { jobs: new JobRepository(db), mediaById: new Map(), state: new AuthoritativeState(), now: () => T0 };
 }
 

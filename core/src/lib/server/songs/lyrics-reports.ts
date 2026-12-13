@@ -1,5 +1,5 @@
 // Guests' lyrics problem reports (D-29): one open report per person per song; the admin lists and closes them.
-import { and, count, desc, eq, inArray, isNull, or } from 'drizzle-orm';
+import { and, count, desc, eq, isNull, or } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { lyricsReports, media, participants } from '../db/schema';
 import { ulid, type LyricsReportKind, type LyricsReportRow, type Slot } from '../../contract';
@@ -58,13 +58,10 @@ export class LyricsReports {
 		});
 	}
 
-	/** Delete me: every report the person made, on any phone, note and all (#3826). */
-	forgetPerson(personId: string, singerIds: string[]): void {
-		const theirs = eq(lyricsReports.byPersonId, personId);
-		this.#db
-			.delete(lyricsReports)
-			.where(singerIds.length ? or(theirs, inArray(lyricsReports.bySingerId, singerIds)) : theirs)
-			.run();
+	/** Keep me: tonight's reports so far are the person's, so Delete me (the person's delete) takes them, note and
+	 *  all (#3826). */
+	linkPerson(singerId: string, personId: string): void {
+		this.#db.update(lyricsReports).set({ byPersonId: personId }).where(eq(lyricsReports.bySingerId, singerId)).run();
 	}
 
 	/** How many are open: the admin snapshot's count for the view chip, nav badge and tab dot. */
@@ -103,7 +100,8 @@ export class LyricsReports {
 				...(r.line ? { line: r.line } : {}),
 				...(r.note ? { note: r.note } : {}),
 				by: {
-					singerId: r.singerId,
+					// '' once the guest who sent it was pruned: the report names nobody, as its blank name says.
+					singerId: r.singerId ?? '',
 					...(r.personId ? { personId: r.personId } : {}),
 					name: r.name ?? '',
 					...(r.slot ? { slot: r.slot as Slot } : {})

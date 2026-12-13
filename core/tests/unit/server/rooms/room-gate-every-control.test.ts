@@ -1,7 +1,7 @@
 // ENC-GATE-6 (#2162): every room control refuses with `locked` over the API when the host locks it. D-02's one
 // server check (`roomGate`, for HTTP and WS alike) and its HTTP refusal, for each of the nine controls in turn.
 import { test, expect } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { roomGate, roomGateRefusal } from '$lib/server/rooms/room-gate';
 import { ROOM_CONTROLS } from '$lib/contract';
@@ -9,8 +9,10 @@ import { ROOM_CONTROLS } from '$lib/contract';
 const T0 = 1_700_000_000_000;
 
 function room() {
-	const rooms = new RoomRepository(migratedDb());
+	const db = migratedDb();
+	const rooms = new RoomRepository(db);
 	const app = { rooms, activeRoomId: rooms.create(T0).id, now: () => T0 };
+	seedRows(db, { participants: ['host'], room: app.activeRoomId });
 	rooms.takeHost(app.activeRoomId, 'host', T0);
 	return { app, rooms };
 }

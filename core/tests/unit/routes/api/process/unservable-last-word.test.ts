@@ -24,7 +24,7 @@ afterEach(() => {
 /** The real hub's unservable behaviour with no capable worker connected: one flagged frame per job, on FIRST sight
  * (`#unservableSince`), then silence, and `isUnservable` true from then on. */
 function installApp() {
-	const db = seedRows(migratedDb(), { media: ['yt1'] });
+	const db = seedRows(migratedDb(), { media: ['yt1'], participants: ['s1'] });
 	const heard: ServerEvent[] = [];
 	const jobs = new JobRepository(db);
 	const seen = new Set<string>();

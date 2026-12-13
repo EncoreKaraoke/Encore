@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "f819477f-9473-4017-83bb-d65f51a9b91c",
+  "id": "adbcdca2-1207-4721-9f09-16aeaa6dff5c",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account_merges": {
@@ -262,7 +262,21 @@
           "isUnique": false
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "crates_created_by_participants_id_fk": {
+          "name": "crates_created_by_participants_id_fk",
+          "tableFrom": "crates",
+          "tableTo": "participants",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
@@ -447,7 +461,21 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {},
+      "foreignKeys": {
+        "host_asks_singer_id_participants_id_fk": {
+          "name": "host_asks_singer_id_participants_id_fk",
+          "tableFrom": "host_asks",
+          "tableTo": "participants",
+          "columnsFrom": [
+            "singer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {
         "host_asks_room_id_singer_id_control_pk": {
           "columns": [
@@ -532,7 +560,47 @@
           "isUnique": false
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "host_invites_from_singer_id_participants_id_fk": {
+          "name": "host_invites_from_singer_id_participants_id_fk",
+          "tableFrom": "host_invites",
+          "tableTo": "participants",
+          "columnsFrom": [
+            "from_singer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "host_invites_asked_by_participants_id_fk": {
+          "name": "host_invites_asked_by_participants_id_fk",
+          "tableFrom": "host_invites",
+          "tableTo": "participants",
+          "columnsFrom": [
+            "asked_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "host_invites_to_singer_id_participants_id_fk": {
+          "name": "host_invites_to_singer_id_participants_id_fk",
+          "tableFrom": "host_invites",
+          "tableTo": "participants",
+          "columnsFrom": [
+            "to_singer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {
@@ -1040,6 +1108,19 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "jobs_singer_id_participants_id_fk": {
+          "name": "jobs_singer_id_participants_id_fk",
+          "tableFrom": "jobs",
+          "tableTo": "participants",
+          "columnsFrom": [
+            "singer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1067,7 +1148,7 @@
           "name": "by_singer_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
         },
         "by_person_id": {
@@ -1176,7 +1257,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
+          "onDelete": "set null",
           "onUpdate": "no action"
         },
         "lyrics_reports_by_person_id_people_id_fk": {
@@ -1189,7 +1270,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -1560,7 +1641,21 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {},
+      "foreignKeys": {
+        "needs_you_seen_seen_by_participants_id_fk": {
+          "name": "needs_you_seen_seen_by_participants_id_fk",
+          "tableFrom": "needs_you_seen",
+          "tableTo": "participants",
+          "columnsFrom": [
+            "seen_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
@@ -1644,7 +1739,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -2105,7 +2200,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -2318,7 +2413,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
+          "onDelete": "cascade",
           "onUpdate": "no action"
         },
         "performances_partner_singer_id_participants_id_fk": {
@@ -2428,7 +2523,21 @@
           "isUnique": false
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "person_devices_person_id_people_id_fk": {
+          "name": "person_devices_person_id_people_id_fk",
+          "tableFrom": "person_devices",
+          "tableTo": "people",
+          "columnsFrom": [
+            "person_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
@@ -2518,7 +2627,21 @@
           "isUnique": true
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "person_logins_person_id_people_id_fk": {
+          "name": "person_logins_person_id_people_id_fk",
+          "tableFrom": "person_logins",
+          "tableTo": "people",
+          "columnsFrom": [
+            "person_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
@@ -2684,7 +2807,21 @@
           "isUnique": true
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "playlist_items_playlist_id_playlists_id_fk": {
+          "name": "playlist_items_playlist_id_playlists_id_fk",
+          "tableFrom": "playlist_items",
+          "tableTo": "playlists",
+          "columnsFrom": [
+            "playlist_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
@@ -3623,7 +3760,73 @@
           "isUnique": true
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "rooms_host_singer_id_participants_id_fk": {
+          "name": "rooms_host_singer_id_participants_id_fk",
+          "tableFrom": "rooms",
+          "tableTo": "participants",
+          "columnsFrom": [
+            "host_singer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "rooms_featured_by_participants_id_fk": {
+          "name": "rooms_featured_by_participants_id_fk",
+          "tableFrom": "rooms",
+          "tableTo": "participants",
+          "columnsFrom": [
+            "featured_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "rooms_ended_by_singer_id_participants_id_fk": {
+          "name": "rooms_ended_by_singer_id_participants_id_fk",
+          "tableFrom": "rooms",
+          "tableTo": "participants",
+          "columnsFrom": [
+            "ended_by_singer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "rooms_ended_by_person_id_people_id_fk": {
+          "name": "rooms_ended_by_person_id_people_id_fk",
+          "tableFrom": "rooms",
+          "tableTo": "people",
+          "columnsFrom": [
+            "ended_by_person_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "rooms_end_after_by_singer_id_participants_id_fk": {
+          "name": "rooms_end_after_by_singer_id_participants_id_fk",
+          "tableFrom": "rooms",
+          "tableTo": "participants",
+          "columnsFrom": [
+            "end_after_by_singer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
@@ -3724,7 +3927,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },

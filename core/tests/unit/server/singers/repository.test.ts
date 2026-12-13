@@ -1,8 +1,6 @@
 // Create singer -> token set -> resolve from cookie.
 import { test, expect, spyOn } from 'bun:test';
 import { migratedDb as emptyDb, seedRows } from '$lib/server/db/test-db';
-import { eq } from 'drizzle-orm';
-import { lyricsReports, nights, participants, performances, playlists, queueEntries } from '$lib/server/db/schema';
 import { SingerRepository, readSessionToken, mintSessionToken, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { CheckState } from '$lib/server/checks/repository';
 
@@ -96,8 +94,9 @@ test('listPublic is scoped by room and strips the room key', () => {
 	expect(r.listPublic('roomB').map((x) => x.displayName)).toEqual(['Ben']);
 });
 
-// #3953: the daily sweep deletes guest rows idle for the 90-day turn window that nothing still names.
-test('pruneIdleGuests takes only idle, unnamed guests, and a second run is a no-op', () => {
+// #3953: the daily sweep deletes guest rows idle for the 90-day turn window; each column naming one says at its
+// foreign key what happens to its row (tests/unit/server/db/foreign-keys.test.ts covers every column).
+test('pruneIdleGuests takes idle guests and answers who went; kept, recent and live ones stay', () => {
 	const db = migratedDb();
 	const r = new SingerRepository(db);
 	const DAY = 86_400_000;
@@ -108,68 +107,32 @@ test('pruneIdleGuests takes only idle, unnamed guests, and a second run is a no-
 	const sangLately = r.create('Sang', 3, now - 120 * DAY, ROOM);
 	r.markSang(sangLately.id, now - 10 * DAY);
 	const kept = r.create('Kept', 4, now - 120 * DAY, ROOM, 'person-1');
-	const turn = r.create('Turn', 5, now - 120 * DAY, ROOM);
-	const queued = r.create('Queued', 6, now - 120 * DAY, ROOM);
-	const listed = r.create('Listed', 7, now - 120 * DAY, ROOM);
-	db.insert(performances)
-		.values({
-			id: 'p1',
-			nightId: 'n1',
-			roomId: ROOM,
-			singerId: turn.id,
-			mediaId: 'm1',
-			entryId: 'e1',
-			startedAt: 1,
-			endedAt: 2,
-			end: 'finished'
-		})
-		.run();
-	db.insert(queueEntries)
-		.values({ id: 'e2', roomId: ROOM, mediaId: 'm1', singerId: queued.id, rotationSeq: 1, addedAt: 1 })
-		.run();
-	db.insert(playlists).values({ id: 'pl1', singerId: listed.id, name: 'x', createdAt: 1, updatedAt: 1 }).run();
 	const back = r.create('Back', 8, now - 120 * DAY, ROOM);
-	expect(r.pruneIdleGuests(cutoff, [back.id])).toBe(1);
+	expect(r.pruneIdleGuests(cutoff, [back.id])).toEqual([old.id]);
 	expect(r.byId(old.id)).toBeNull();
-	for (const s of [recent, sangLately, kept, turn, queued, listed, back]) expect(r.byId(s.id)?.id).toBe(s.id);
-	expect(r.pruneIdleGuests(cutoff, [back.id])).toBe(0);
+	for (const s of [recent, sangLately, kept, back]) expect(r.byId(s.id)?.id).toBe(s.id);
+	expect(r.pruneIdleGuests(cutoff, [back.id])).toEqual([]);
 	// Once they leave the room they are an idle guest like any other.
-	expect(r.pruneIdleGuests(cutoff)).toBe(1);
+	expect(r.pruneIdleGuests(cutoff)).toEqual([back.id]);
 });
 
-test('pruneIdleGuests keeps a 120-day guest named only by a lyrics report or a kept night they ended', () => {
-	const db = migratedDb();
-	const r = new SingerRepository(db);
-	const DAY = 86_400_000;
-	const now = 200 * DAY;
-	const reporter = r.create('Reporter', 1, now - 120 * DAY, ROOM);
-	const ender = r.create('Ender', 2, now - 120 * DAY, ROOM);
-	const at = now - 100 * DAY;
-	db.insert(lyricsReports)
-		.values({ id: 'l1', mediaId: 'm1', bySingerId: reporter.id, kind: 'timing', createdAt: at })
-		.run();
-	db.insert(nights).values({ id: 'n1', roomId: ROOM, startedAt: at, endedAt: at, endedBySingerId: ender.id }).run();
-	expect(r.pruneIdleGuests(now - 90 * DAY)).toBe(0);
-	for (const s of [reporter, ender]) expect(r.byId(s.id)?.id).toBe(s.id);
-});
-
-// #5421: the check stamps held a JSON PersonRef, so `hidden_by = singers.id` never matched and the guest was pruned.
-test('pruneIdleGuests keeps a guest named only by a hide or ask stamp, and the stamp reads back as who it was', () => {
+// #5421: the check stamps held a JSON PersonRef, so `hidden_by = singers.id` never matched.
+test('a hide or ask stamp reads back as who it was, and a pruned guest leaves it naming nobody', () => {
 	const db = migratedDb();
 	const r = new SingerRepository(db);
 	const checks = new CheckState(db);
 	const DAY = 86_400_000;
 	const now = 200 * DAY;
 	const hider = r.create('Hider', 1, now - 120 * DAY, ROOM);
-	const asker = r.create('Asker', 2, now - 120 * DAY, ROOM);
+	const asker = r.create('Asker', 2, now - 120 * DAY, ROOM, 'p1');
 	checks.hide(ROOM, 'make', { by: { singerId: hider.id }, at: now - 100 * DAY });
 	checks.ask(ROOM, 'space', { by: { singerId: asker.id }, at: now - 100 * DAY });
-	expect(r.pruneIdleGuests(now - 90 * DAY)).toBe(0);
 	// A singer with a person behind them reads back with that person, from `participants`.
-	db.update(participants).set({ personId: 'p1' }).where(eq(participants.id, asker.id)).run();
 	const marks = checks.marks(ROOM);
 	expect(marks.get('make')?.hidden?.by).toEqual({ singerId: hider.id });
 	expect(marks.get('space')?.asked?.by).toEqual({ singerId: asker.id, personId: 'p1' });
+	expect(r.pruneIdleGuests(now - 90 * DAY)).toEqual([hider.id]);
+	expect(checks.marks(ROOM).get('make')?.hidden?.by).toEqual({ singerId: '' });
 });
 
 // #4246: every phone reaction reads its singer, and Drizzle built and prepared that select each time: about a tenth

@@ -820,7 +820,8 @@ export class NightLog {
 			.run();
 	}
 
-	/** Keep me: tonight's turns so far become the person's, and so does "Don't keep my nights". */
+	/** Keep me: tonight's turns so far become the person's, and so do their cheers, drops waiting on the night's end
+	 *  and "Don't keep my nights": every row under the person, so their delete takes it. */
 	linkPerson(singerId: string, personId: string, now: number): void {
 		this.#version++;
 		for (const t of this.#unkept) {
@@ -828,9 +829,18 @@ export class NightLog {
 			if (t.partnerSingerId === singerId) t.partnerPersonId = personId;
 		}
 		for (const p of this.#unkeptPartners.values()) if (p.partnerSingerId === singerId) p.partnerPersonId = personId;
+		for (const t of this.#tally.values()) {
+			const c = t.cheerers.get(singerId);
+			if (!c) continue;
+			t.cheerers.delete(singerId);
+			if (!t.cheerers.has(personId)) t.cheerers.set(personId, { ...c, by: { ...c.by, personId } });
+		}
+		for (const d of this.#discards) if (d.owner.singerId === singerId) d.owner = { ...d.owner, personId };
 		this.#finished.delete(singerId);
 		this.#db.transaction((tx) => {
 			tx.update(performances).set({ personId }).where(eq(performances.singerId, singerId)).run();
+			tx.update(performanceCheers).set({ personId }).where(eq(performanceCheers.singerId, singerId)).run();
+			tx.update(nightDiscards).set({ personId }).where(eq(nightDiscards.singerId, singerId)).run();
 			// A duet they sang as the partner is theirs too, on any phone or night (#3882).
 			tx.update(performances)
 				.set({ partnerPersonId: personId })
@@ -855,43 +865,16 @@ export class NightLog {
 		for (const d of this.#discards) if (d.owner.personId === fromId) d.owner = { ...d.owner, personId: intoId };
 	}
 
-	/** Delete me: every turn of the person, on any phone, their opt-out, and the record of whom they cheered (the
-	 *  counts on others' turns stay: a number, no one's data). */
+	/** Delete me, before the person's row goes and takes every turn, cheer, drop and opt-out kept under them (the
+	 *  counts on others' turns stay: a number, no one's data): what is held in memory, and the duets and ended nights
+	 *  of others that name one of their phones staying tonight as a guest. */
 	forgetPerson(personId: string, singerIds: string[]): void {
-		const keys = [personId, ...singerIds];
-		// The song on now's cheer too, or recording that turn would write it back.
-		for (const t of this.#tally.values()) for (const k of keys) t.cheerers.delete(k);
 		const theirs = (singer: string | null, person: string | null) =>
 			person === personId || (!!singer && singerIds.includes(singer));
-		this.#unkept = this.#unkept.filter((t) => !theirs(t.singerId, t.personId));
-		for (const t of this.#unkept)
-			if (theirs(t.partnerSingerId, t.partnerPersonId)) t.partnerSingerId = t.partnerPersonId = null;
-		for (const [id, p] of this.#unkeptPartners)
-			if (theirs(p.partnerSingerId, p.partnerPersonId)) this.#unkeptPartners.delete(id);
-		// Their pending drops have nothing left to drop, and would keep naming them (#3826).
-		this.#discards = this.#discards.filter((d) => !theirs(d.owner.singerId, d.owner.personId));
+		this.#forget(theirs);
+		this.#version++;
+		this.#finished.clear();
 		this.#db.transaction((tx) => {
-			tx.delete(nightDiscards)
-				.where(
-					singerIds.length
-						? or(eq(nightDiscards.personId, personId), inArray(nightDiscards.singerId, singerIds))
-						: eq(nightDiscards.personId, personId)
-				)
-				.run();
-			tx.delete(performanceCheers)
-				.where(
-					singerIds.length
-						? or(eq(performanceCheers.personId, personId), inArray(performanceCheers.singerId, singerIds))
-						: eq(performanceCheers.personId, personId)
-				)
-				.run();
-			this.#drop(
-				tx,
-				singerIds.length
-					? or(eq(performances.personId, personId), inArray(performances.singerId, singerIds))
-					: eq(performances.personId, personId)
-			);
-			tx.delete(nightOptOuts).where(eq(nightOptOuts.personId, personId)).run();
 			// Someone else's duet stays theirs, without naming the person who asked to be forgotten.
 			const asPartner = singerIds.length
 				? or(eq(performances.partnerPersonId, personId), inArray(performances.partnerSingerId, singerIds))
@@ -906,6 +889,24 @@ export class NightLog {
 				tx.update(t).set({ endedBySingerId: null, endedByPersonId: null }).where(endedBy).run();
 			}
 		});
+	}
+
+	/** The guest prune's ids, out of memory: a cheer, a held turn or a close naming one would be written back. */
+	forgetGuests(singerIds: string[]): void {
+		if (singerIds.length) this.#forget((singer) => !!singer && singerIds.includes(singer));
+	}
+
+	/** Drops what memory holds of whoever `theirs` picks: the song on now's cheer (recording that turn would write it
+	 *  back), held turns and partners, pending drops (nothing left to drop, #3826) and who ended a close. */
+	#forget(theirs: (singer: string | null, person: string | null) => boolean): void {
+		for (const t of this.#tally.values())
+			for (const [k, c] of t.cheerers) if (theirs(c.by.singerId, c.by.personId ?? null)) t.cheerers.delete(k);
+		this.#unkept = this.#unkept.filter((t) => !theirs(t.singerId, t.personId));
+		for (const t of this.#unkept)
+			if (theirs(t.partnerSingerId, t.partnerPersonId)) t.partnerSingerId = t.partnerPersonId = null;
+		for (const [id, p] of this.#unkeptPartners)
+			if (theirs(p.partnerSingerId, p.partnerPersonId)) this.#unkeptPartners.delete(id);
+		this.#discards = this.#discards.filter((d) => !theirs(d.owner.singerId, d.owner.personId));
 		for (const [roomId, by] of this.#closedBy)
 			if (by && theirs(by.singerId, by.personId ?? null)) this.#closedBy.set(roomId, null);
 	}

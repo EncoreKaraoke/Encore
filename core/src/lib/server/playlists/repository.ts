@@ -151,19 +151,13 @@ export class Playlists {
 	}
 
 	/** D-34 forget: the person's playlists made tonight (since `since`, the night's join) go back to tonight's singer,
-	 *  so the night keeps working; `forgetPerson` then deletes the rest. */
+	 *  so the night keeps working; the person's delete then takes the rest. */
 	handBack(personId: string, singerId: string, since: number): void {
 		this.#db
 			.update(playlists)
 			.set({ singerId, personId: null })
 			.where(and(eq(playlists.personId, personId), gte(playlists.createdAt, since)))
 			.run();
-	}
-
-	/** Delete me: the person's playlists and those of every singer row of theirs, with their items. */
-	forgetPerson(personId: string, singerIds: string[]): void {
-		const person = eq(playlists.personId, personId);
-		this.#deleteWhere(singerIds.length ? or(person, inArray(playlists.singerId, singerIds))! : person);
 	}
 
 	/** Daily, with the guest nights sweep: a guest's playlists once neither the singer nor a playlist of theirs has

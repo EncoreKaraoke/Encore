@@ -35,7 +35,7 @@ const media = (id: string, over: Partial<Media> = {}): Media => ({
 
 /** The real app surface this route reads, with a real job repo + state so nothing under test is faked. */
 function installApp(mediaById: Map<string, Media>) {
-	const db = seedRows(migratedDb(), { media: [...mediaById.keys()] });
+	const db = seedRows(migratedDb(), { media: [...mediaById.keys()], participants: ['s1'] });
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = {
 		now: () => 1_700_000_000_000,
 		nights: { closedAt: () => null },

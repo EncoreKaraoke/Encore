@@ -1,7 +1,28 @@
 // The write-behind durability layer: the hot path reads in-memory authoritative state, hydrated on boot and persisted async. See docs/SERVER.md#schema-and-migrations.
 
-import { sqliteTable, text, integer, real, uniqueIndex, index, check, primaryKey } from 'drizzle-orm/sqlite-core';
+import {
+	sqliteTable,
+	text,
+	integer,
+	real,
+	uniqueIndex,
+	index,
+	check,
+	primaryKey,
+	type AnySQLiteColumn
+} from 'drizzle-orm/sqlite-core';
 import { sql } from 'drizzle-orm';
+
+// #5429: a column naming a participant or a person, with its foreign key, so the database keeps every link and a
+// delete says per column what happens to the row: `cascade` takes it, `set null` keeps it naming nobody. Delete me
+// is the person's delete and a guest prune the participant's (docs/SERVER.md#schema-and-migrations).
+// Typed by hand: `rooms` and `participants` point at each other, which TypeScript can't infer through.
+const participantRef = (name: string, onDelete: 'cascade' | 'set null') =>
+	text(name).references((): AnySQLiteColumn => participants.id, { onDelete });
+const personRef = (name: string, onDelete: 'cascade' | 'set null' = 'set null') =>
+	text(name).references(() => people.id, { onDelete });
+// #5429: a column naming a song. Removing the song takes the row with it.
+const mediaRef = (name: string) => text(name).references(() => media.id, { onDelete: 'cascade' });
 
 export const rooms = sqliteTable(
 	'rooms',
@@ -20,7 +41,7 @@ export const rooms = sqliteTable(
 		previousCode: text('previous_code'),
 		previousCodeUntil: integer('previous_code_until'),
 		// D-02: the opt-in host is the singer session (the phone) that took it; null = no host.
-		hostSingerId: text('host_singer_id'),
+		hostSingerId: participantRef('host_singer_id', 'set null'),
 		hostSince: integer('host_since'),
 		// JSON RoomControl[]; taking host locks nothing.
 		hostLocks: text('host_locks').notNull().default('[]'),
@@ -41,20 +62,20 @@ export const rooms = sqliteTable(
 		// D-09 the featured crate, first on every phone and the TV. `featured_by` is the singer who featured it by
 		// hand; null with a crate set means the night's phase featured it (DL-BLD-56).
 		featuredCrateId: text('featured_crate_id'),
-		featuredBy: text('featured_by'),
+		featuredBy: participantRef('featured_by', 'set null'),
 		featuredAt: integer('featured_at'),
 		// D-13/D-39: when Start the party was pressed; null = not started. Written by D-39 (ENC-API-139).
 		startedAt: integer('started_at'),
 		// D-23 End the night: when it was ended, set only while its 1-minute Undo is open; the close clears it.
 		endedAt: integer('ended_at'),
 		// D-39: who ended it (`RoomView.ended.by`), kept with `ended_at` so a restart inside the window still names them.
-		endedBySingerId: text('ended_by_singer_id'),
-		endedByPersonId: text('ended_by_person_id'),
+		endedBySingerId: participantRef('ended_by_singer_id', 'set null'),
+		endedByPersonId: personRef('ended_by_person_id'),
 		// The end paused the song on stage, so an Undo plays it on, after a restart too (#4085).
 		endedPaused: integer('ended_paused', { mode: 'boolean' }).notNull().default(false),
 		// D-39 "One more song, then end": the turn the night ends after, who asked and when.
 		endAfterTurnId: text('end_after_turn_id'),
-		endAfterBySingerId: text('end_after_by_singer_id'),
+		endAfterBySingerId: participantRef('end_after_by_singer_id', 'set null'),
 		endAfterAt: integer('end_after_at'),
 		// When that turn reached the stage, so a restart still reads it leaving as sung (#2548); null until then.
 		endAfterStagedAt: integer('end_after_staged_at'),
@@ -73,9 +94,9 @@ export const roomCheckState = sqliteTable(
 	{
 		roomId: text('room_id').notNull(),
 		checkId: text('check_id').notNull(),
-		hiddenBy: text('hidden_by').references(() => participants.id, { onDelete: 'set null' }),
+		hiddenBy: participantRef('hidden_by', 'set null'),
 		hiddenAt: integer('hidden_at'),
-		askedBy: text('asked_by').references(() => participants.id, { onDelete: 'set null' }),
+		askedBy: participantRef('asked_by', 'set null'),
 		askedAt: integer('asked_at')
 	},
 	(t) => ({ pk: primaryKey({ columns: [t.roomId, t.checkId] }) })
@@ -88,10 +109,11 @@ export const hostInvites = sqliteTable(
 		id: text('id').primaryKey(),
 		roomId: text('room_id').notNull(),
 		// The host who handed over; null when the room had none (a plain invite to take it).
-		fromSingerId: text('from_singer_id'),
-		// Who sent it, host or not: what the invitee's sheet names and who hears the answer (D-40).
-		askedBy: text('asked_by').notNull(),
-		toSingerId: text('to_singer_id').notNull(),
+		fromSingerId: participantRef('from_singer_id', 'set null'),
+		// Who sent it, host or not: what the invitee's sheet names and who hears the answer (D-40). Either one's
+		// delete takes the invite.
+		askedBy: participantRef('asked_by', 'cascade').notNull(),
+		toSingerId: participantRef('to_singer_id', 'cascade').notNull(),
 		createdAt: integer('created_at').notNull(),
 		expiresAt: integer('expires_at').notNull(),
 		status: text('status').notNull().default('pending')
@@ -110,7 +132,7 @@ export const hostAsks = sqliteTable(
 	'host_asks',
 	{
 		roomId: text('room_id').notNull(),
-		singerId: text('singer_id').notNull(),
+		singerId: participantRef('singer_id', 'cascade').notNull(),
 		control: text('control').notNull(),
 		at: integer('at').notNull()
 	},
@@ -159,20 +181,12 @@ export const people = sqliteTable(
 	(t) => ({ slotRange: check('people_slot_range', sql`${t.slot} BETWEEN 1 AND 10`) })
 );
 
-// #5429: a history column naming a participant or a person, with its foreign key. Deleting a person blanks the
-// column, so the row stays a guest's; a participant's delete says per column whether its history goes with it.
-const participantRef = (name: string, onDelete: 'cascade' | 'set null') =>
-	text(name).references(() => participants.id, { onDelete });
-const personRef = (name: string) => text(name).references(() => people.id, { onDelete: 'set null' });
-// #5429: a column naming a song. Removing the song takes the row with it.
-const mediaRef = (name: string) => text(name).references(() => media.id, { onDelete: 'cascade' });
-
 // A phone a person is kept on, keyed by the SHA-256 hex of its `encore_device` cookie.
 export const personDevices = sqliteTable(
 	'person_devices',
 	{
 		id: text('id').primaryKey(),
-		personId: text('person_id').notNull(),
+		personId: personRef('person_id', 'cascade').notNull(),
 		tokenHash: text('token_hash').notNull(),
 		createdAt: integer('created_at').notNull(),
 		lastSeenAt: integer('last_seen_at').notNull(),
@@ -193,7 +207,7 @@ export const personDevices = sqliteTable(
 export const personLogins = sqliteTable(
 	'person_logins',
 	{
-		personId: text('person_id').primaryKey(),
+		personId: personRef('person_id', 'cascade').primaryKey(),
 		// Lower-cased on the way in, so the unique index is case-insensitive.
 		username: text('username').notNull(),
 		// The argon2id PHC string, parameters included.
@@ -316,6 +330,9 @@ export const queueEntries = sqliteTable(
 	{
 		id: text('id').primaryKey(), // client-minted ULID
 		mediaId: mediaRef('media_id').notNull(),
+		// No foreign key on this table's singers, nor on `playback_state.paused_by`: both are the in-memory queue's
+		// snapshot, written whole every flush, so the live queue keeps its singers (Delete me unlinks a singer holding a
+		// turn, and the guest prune passes over one) and a key here would only fail a flush.
 		singerId: text('singer_id').notNull(),
 		status: text('status', {
 			enum: ['queued', 'playing', 'done', 'held', 'failed', 'picking']
@@ -486,7 +503,7 @@ export const jobs = sqliteTable(
 		// Defaulted to '' rather than nullable, so a pre-column row reads as "no process recorded" instead of forcing a null check at every call site.
 		processingId: text('processing_id').notNull().default(''),
 		// NULLABLE: an internal caller imposes no cap. See docs/SERVER.md#idempotency-and-the-process-cap.
-		singerId: text('singer_id'),
+		singerId: participantRef('singer_id', 'set null'),
 		jobType: text('job_type', {
 			enum: ['fetch', 'stems', 'align', 'stems-upgrade', 'stems-remake', 'align-remake', 'shift']
 		}).notNull(),
@@ -519,7 +536,7 @@ export const jobs = sqliteTable(
 			.where(sql`${t.status} NOT IN ('failed', 'canceled')`),
 		// Whole-table, as `lastChainJob` must see failed jobs and so cannot use the partial live-job index (#3907).
 		byMediaTypeUpdated: index('jobs_media_type_updated_idx').on(t.mediaId, t.jobType, t.updatedAt),
-		// The guest prune's EXISTS (#5423).
+		// The process cap's count, and the lookup a participant's delete makes for its foreign key (#5423).
 		bySinger: index('jobs_singer_idx').on(t.singerId)
 	})
 );
@@ -556,7 +573,7 @@ export const workers = sqliteTable('workers', {
 export const needsYouSeen = sqliteTable('needs_you_seen', {
 	itemId: text('item_id').primaryKey(),
 	seenAt: integer('seen_at').notNull(),
-	seenBy: text('seen_by')
+	seenBy: participantRef('seen_by', 'set null')
 });
 
 // The model profile (D-15 B2): one row, `id = 'default'`, the `ModelProfile` JSON every worker uses unless its own
@@ -667,8 +684,8 @@ export const performances = sqliteTable(
 		roomId: text('room_id').notNull(),
 		nightId: text('night_id').notNull(),
 		singerId: participantRef('singer_id', 'cascade').notNull(),
-		// Stamped when the singer is kept, so Delete me reaches it and the 90-day guest sweep skips it.
-		personId: personRef('person_id'),
+		// Stamped when the singer is kept, so the person's delete (Delete me) takes it and the 90-day guest sweep skips it.
+		personId: personRef('person_id', 'cascade'),
 		// No foreign key: a turn keeps the id of a song that left the library, which its recap shows as can't-play.
 		mediaId: text('media_id').notNull(),
 		entryId: text('entry_id').notNull(),
@@ -698,7 +715,7 @@ export const performances = sqliteTable(
 
 // Who cheered a performance, once each (D-06): the dedupe behind `performances.cheers`, one row per phone and, once
 // kept, one per person (#5429). Read by nobody but that count. A performance's delete takes its rows, a cheerer's
-// participant delete theirs; Delete me drops the person's first.
+// participant's or person's delete theirs (the count stays: a number, no one's data).
 export const performanceCheers = sqliteTable(
 	'performance_cheers',
 	{
@@ -706,7 +723,7 @@ export const performanceCheers = sqliteTable(
 			.notNull()
 			.references(() => performances.id, { onDelete: 'cascade' }),
 		singerId: participantRef('singer_id', 'cascade').notNull(),
-		personId: personRef('person_id'),
+		personId: personRef('person_id', 'cascade'),
 		at: integer('at').notNull()
 	},
 	(t) => ({
@@ -740,7 +757,7 @@ export const nightDiscards = sqliteTable(
 		roomId: text('room_id').notNull(),
 		nightId: text('night_id').notNull(),
 		singerId: participantRef('singer_id', 'cascade').notNull(),
-		personId: personRef('person_id'),
+		personId: personRef('person_id', 'cascade'),
 		why: text('why', { enum: ['history', 'keep'] }).notNull(),
 		sangBefore: integer('sang_before', { mode: 'boolean' }).notNull().default(false),
 		settledAt: integer('settled_at')
@@ -772,7 +789,10 @@ export const playlistItems = sqliteTable(
 	'playlist_items',
 	{
 		id: text('id').primaryKey(),
-		playlistId: text('playlist_id').notNull(),
+		// The playlist's delete takes its items, so its owner's (Delete me, the guest prune) does too.
+		playlistId: text('playlist_id')
+			.notNull()
+			.references(() => playlists.id, { onDelete: 'cascade' }),
 		mediaRefSource: text('media_ref_source', { enum: ['youtube', 'local', 'spotify'] }).notNull(),
 		mediaRef: text('media_ref').notNull(),
 		title: text('title').notNull(),
@@ -797,7 +817,7 @@ export const crates = sqliteTable(
 		hidden: integer('hidden', { mode: 'boolean' }).notNull().default(false),
 		position: integer('position').notNull(),
 		/** The singer who made it, for `CrateSummary.by`. */
-		createdBy: text('created_by'),
+		createdBy: participantRef('created_by', 'set null'),
 		createdAt: integer('created_at').notNull(),
 		updatedAt: integer('updated_at').notNull(),
 		deletedAt: integer('deleted_at')
@@ -828,7 +848,7 @@ export const searchLog = sqliteTable(
 		id: text('id').primaryKey(),
 		roomId: text('room_id').notNull(),
 		singerId: participantRef('singer_id', 'cascade'),
-		personId: personRef('person_id'),
+		personId: personRef('person_id', 'cascade'),
 		q: text('q').notNull(),
 		at: integer('at').notNull()
 	},
@@ -864,9 +884,10 @@ export const lyricsReports = sqliteTable(
 	{
 		id: text('id').primaryKey(),
 		mediaId: mediaRef('media_id').notNull(),
-		bySingerId: participantRef('by_singer_id', 'cascade').notNull(),
-		// The kept person, so one person's open report holds across their nights; NULL for a guest.
-		byPersonId: personRef('by_person_id'),
+		// NULL once the guest who sent it is pruned: the report stays the admin's to read, naming nobody.
+		bySingerId: participantRef('by_singer_id', 'set null'),
+		// The kept person, so one person's open report holds across their nights; NULL for a guest. Delete me takes it.
+		byPersonId: personRef('by_person_id', 'cascade'),
 		kind: text('kind', { enum: ['timing', 'words', 'wrong-song', 'other'] }).notNull(),
 		// The lyric line on screen when the guest reported (#3632); NULL when they reported from outside the song.
 		line: text('line'),

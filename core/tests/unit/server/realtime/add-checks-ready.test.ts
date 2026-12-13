@@ -55,7 +55,7 @@ const song = (id: string, over: Partial<Media> = {}): Media => ({
 const onDisk = (id: string) => writeFileSync(join(root, `derived/stems/${id}-instrumental.flac`), Buffer.alloc(10, 1));
 
 function room(songs: Media[], entries: QueueEntry[] = []) {
-	const db = seedRows(migratedDb(), { media: songs.map((m) => m.id) });
+	const db = seedRows(migratedDb(), { media: songs.map((m) => m.id), participants: ['theo', 'ana'] });
 	const state = new AuthoritativeState();
 	state.hydrate(entries, null);
 	const events: ServerEvent[] = [];

@@ -11,7 +11,7 @@ import { createSigner } from '$lib/server/signed-token';
 const T = Date.parse('2026-12-05T22:00:00Z');
 
 function setup() {
-	const crates = new Crates(seedRows(migratedDb(), { media: ['A', 'B', 'C', 'D'] }));
+	const crates = new Crates(seedRows(migratedDb(), { media: ['A', 'B', 'C', 'D'], participants: ['sam', 'theo'] }));
 	const media = (id: string) => ({
 		id,
 		title: id,

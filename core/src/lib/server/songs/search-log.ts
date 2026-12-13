@@ -1,5 +1,5 @@
 // D-36 `search_log`: settled searches that matched a song, behind the door's chips. Written by song search alone.
-import { and, desc, eq, gte, inArray, lt, ne, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, lt, ne, or, sql } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { searchLog } from '../db/schema';
 import { ulid } from '../../contract';
@@ -50,13 +50,9 @@ export class SearchLog {
 			.run();
 	}
 
-	/** Delete me: the person's rows and those of every singer row of theirs. */
-	forgetPerson(personId: string, singerIds: string[]): void {
-		const person = eq(searchLog.personId, personId);
-		this.#db
-			.delete(searchLog)
-			.where(singerIds.length ? or(person, inArray(searchLog.singerId, singerIds)) : person)
-			.run();
+	/** Keep me: tonight's searches so far are the person's, so Delete me (the person's delete) takes them. */
+	linkPerson(singerId: string, personId: string): void {
+		this.#db.update(searchLog).set({ personId }).where(eq(searchLog.singerId, singerId)).run();
 	}
 
 	/** This person's last distinct queries, newest first: the singer's, and their kept person's on any phone. */

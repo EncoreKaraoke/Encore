@@ -402,7 +402,7 @@ test('#4892 the close features warm-up’s linked crate, replacing the one the l
 	const workerHub = { canMake: () => true, canFetch: () => true };
 	Object.assign(app, { phases, crates, workerHub, pendingDeletes: new Set<string>() });
 	app.mediaById.set('m3', media('m3', 200));
-	seedRows(app.db, { media: ['m3'] });
+	seedRows(app.db, { media: ['m3'], participants: ['h'], room });
 	const doors = crates.create(room, 'Doors', 'warmup', 'h', T0);
 	const closers = crates.create(room, 'Closers', 'late', 'h', T0);
 	for (const c of [doors, closers]) for (const m of ['m1', 'm2', 'm3']) crates.addItem(c.id, m, T0);
@@ -428,6 +428,7 @@ test('#4880 a crate featured by hand ends with the night', () => {
 	});
 	const crates = new Crates(app.db);
 	Object.assign(app, { phases, crates });
+	seedRows(app.db, { participants: ['h'], room });
 	const belters = crates.create(room, 'Belters', null, 'h', T0);
 	app.rooms.setFeatured(room, belters.id, 'h', T0);
 	const maya = joined(app, 'Maya', 1);

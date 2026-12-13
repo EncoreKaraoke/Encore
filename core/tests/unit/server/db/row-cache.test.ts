@@ -9,8 +9,10 @@ import { readOnce } from '$lib/server/db/row-cache';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { NightLog } from '$lib/server/nights/repository';
-import { movePersonRefs } from '$lib/server/people/person-refs';
+import { moveRefs } from '$lib/server/db/foreign-keys';
 import type { DB } from '$lib/server/db/index';
+import { seedRows } from '$lib/server/db/test-db';
+import { participants } from '$lib/server/db/schema';
 
 function setup() {
 	const db = migratedDb();
@@ -72,10 +74,20 @@ test("nights' own write to the rooms row forgets the kept row", () => {
 
 test("a person merge's raw tx.run on rooms.ended_by_person_id is read back", () => {
 	const { db, rooms, room } = setup();
+	seedRows(db, { people: ['from', 'into'], participants: ['s1'], room: room.id });
 	rooms.setEndedAt(room.id, 3_000, { singerId: 's1', personId: 'from' });
 	expect(rooms.endedBy(room.id)?.personId).toBe('from');
-	db.transaction((tx) => movePersonRefs(tx, 'from', 'into'));
+	db.transaction((tx) => moveRefs(tx, 'people', 'from', 'into'));
 	expect(rooms.endedBy(room.id)?.personId).toBe('into');
+});
+
+test("a participant's delete, blanking the rooms row through its foreign key, is read back", () => {
+	const { db, rooms, room } = setup();
+	seedRows(db, { participants: ['s1'], room: room.id });
+	rooms.takeHost(room.id, 's1', 2_000);
+	expect(rooms.host(room.id)?.by.singerId).toBe('s1');
+	db.delete(participants).run();
+	expect(rooms.host(room.id)).toBeNull();
 });
 
 test('raw SQL on the handle past every repository is read back', () => {
