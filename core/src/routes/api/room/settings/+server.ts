@@ -62,7 +62,7 @@ export const PUT: RequestHandler = async ({ request, locals }) => {
 	// One broadcast: `settings:changed`, and the D-01 `room.patch { settings }` its rebuild sends.
 	app.publish({ type: 'settings:changed', settings });
 	// Up for grabs rides the sync, so the switch re-sends one: the lobby gains or loses its songs at once.
-	if ('upForGrabs' in patch) app.publish(roomSyncOf(app, true));
+	if ('upForGrabs' in patch) app.publish(roomSyncOf(app, { emptied: true }));
 	// A new output means the room tests the sound again (D-43, D-13).
 	if ('audioOutput' in patch && patch.audioOutput !== current.audioOutput) {
 		app.checks.soundUntested();

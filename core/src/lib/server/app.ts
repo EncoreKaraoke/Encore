@@ -450,7 +450,7 @@ export function getApp(): EncoreApp {
 		queued: () => state.entries,
 		scanLocalLibrary,
 		publish: (e) => app.publish(e),
-		roomSync: () => roomSyncOf(app, true),
+		roomSync: () => roomSyncOf(app, { emptied: true }),
 		dispatch: () => app.workerHub.dispatch(),
 		converting: stemsConverting,
 		onStage: () => state.entries.find((e) => e.id === state.playback.currentEntryId)?.mediaId ?? null,
@@ -682,8 +682,12 @@ function rosterOf(
 const singerIdsOf = (entries: readonly QueueEntry[]): string[] =>
 	entries.flatMap((e) => (e.partnerId ? [e.singerId, e.partnerId] : [e.singerId]));
 
-/** A room-wide `queue:sync`, for the hub's own re-sends (a song turned ready, the maker verdict moved, a rename). */
-export function roomSyncOf(app: EncoreApp, emptied = false): Extract<ServerEvent, { type: 'queue:sync' }> {
+/** A room-wide `queue:sync`, for the hub's own re-sends (a song turned ready, the maker verdict moved, a rename).
+ *  `emptied`: the queue just went empty, so Up for grabs picks its songs again. */
+export function roomSyncOf(
+	app: EncoreApp,
+	{ emptied = false }: { emptied?: boolean } = {}
+): Extract<ServerEvent, { type: 'queue:sync' }> {
 	return syncEvent(app.state, {
 		mediaById: app.mediaById,
 		listSingers: () => tonightSingers(app),
@@ -748,7 +752,7 @@ export function setPublish(fn: (e: ServerEvent) => void): void {
 	app.publish = (e) => {
 		fn(e);
 		const now = queueIdle(app.state);
-		if (now && !idle) fn(roomSyncOf(app, true));
+		if (now && !idle) fn(roomSyncOf(app, { emptied: true }));
 		else if (now && e.type === 'media:status' && READINESS.has(e.status)) fn(roomSyncOf(app));
 		idle = now;
 	};

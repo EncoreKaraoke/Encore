@@ -30,6 +30,7 @@
 		removeUndo,
 		savedChanged,
 		ticked,
+		undoRefusalOf,
 		withWaiting
 	} from './save';
 	import { ops } from '$lib/client/shell/session';
@@ -140,7 +141,7 @@
 		// The song already back in it (`duplicate`) is what the Undo asked for. Any other refusal says why (#5297).
 		if (typeof answer === 'string') {
 			if (answer !== 'duplicate') {
-				const say = refusalOf(answer, true);
+				const say = undoRefusalOf(answer);
 				if (say.info) toast.info(say.text);
 				else toast.fail(say.text);
 			}
