@@ -3767,8 +3767,8 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   holds it where it stopped until the resume removes it (#3800). Get ready comes from one 1 Hz `frame.ts` callback
   that writes one attribute, only when it changes. So T-04 has 2 frame users: the engine's 10 fps check and this (and
   a quiet stage a third, its 10 fps clock check).
-- **T-04 shows only the song (DL-OWN-24):** the top band is the singer and the title, no artist; the bottom band has
-  no time text, Up next only in the last 20 s (D-44 `next: 'end'`, the default), and the join mark is the code alone.
+- **T-04 shows only the song (DL-OWN-24):** the top band is the singer and "Title - Artist" (the owner kept the artist,
+  #5644; a song with no artist is its title alone, and a long artist is the part cut); the bottom band has no time text, Up next only in the last 20 s (D-44 `next: 'end'`, the default), and the join mark is the code alone.
 - **Cheer lane (DL-BLD-51):** `CheerLayer`, 150 px right of the lyrics (which are 698 wide), always present, a static
   foot icon. The top band no longer has a cheer pill. The TV snapshot's `cheers` (D-06) feeds it: `stage/cheerQueue.ts`
   keeps the bursts not yet shown (8 at most, TVS-24; the ones the screen first painted with are history, so a reload
