@@ -3,6 +3,7 @@
 
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import type { EncoreApp } from '../app';
+import type { PeopleDeps } from './deps';
 import { perApp } from '../per-app';
 import { endOtherSessions } from './keep';
 import type { Person } from './repository';
@@ -176,7 +177,7 @@ const secondsLeft = (s: Strikes, now: number) => Math.max(1, Math.ceil((s.until!
  * the same, and each runs exactly one verify, so neither the body nor the time says which it was.
  */
 export async function logIn(
-	app: EncoreApp,
+	app: PeopleDeps,
 	input: { username: unknown; password: unknown },
 	address: string
 ): Promise<{ ok: true; person: Person } | Refusal> {
@@ -222,7 +223,7 @@ export type LoginChange =
  * one is `bad_login`. The caller proves the person and signs out the other phones when the password changed.
  */
 export async function changeLogin(
-	app: EncoreApp,
+	app: PeopleDeps,
 	personId: string,
 	input: { username?: unknown; password?: unknown; currentPassword?: unknown },
 	address: string
@@ -278,7 +279,7 @@ export const WRONG_CODE = 'Wrong username or code.';
 const sameHash = (a: string, b: string) => timingSafeEqual(Buffer.from(a, 'hex'), Buffer.from(b, 'hex'));
 /** The HMAC key lives only in this process, so a copy of the DB can't brute-force a live code. A restart voids codes. */
 const codeKey = perApp('accounts.codeKey', () => randomBytes(32));
-function codeHash(app: EncoreApp, code: string): string {
+function codeHash(app: PeopleDeps, code: string): string {
 	return createHmac('sha256', codeKey(app)).update(code).digest('hex');
 }
 const normalizeCode = (raw: unknown) =>
@@ -288,7 +289,7 @@ const normalizeCode = (raw: unknown) =>
  * The admin's one-time reset code for a person with a login, or null when they have none. Only its HMAC is kept;
  * a new code replaces the old one and lifts the lock. The caller checks the host capability and logs nothing.
  */
-export function issueResetCode(app: EncoreApp, personId: string): { code: string; expiresAt: number } | null {
+export function issueResetCode(app: PeopleDeps, personId: string): { code: string; expiresAt: number } | null {
 	if (!app.people.loginOf(personId)) return null;
 	const code = Array.from({ length: RESET_CODE_LENGTH }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join('');
 	const expiresAt = app.now() + RESET_CODE_MS;
@@ -302,6 +303,7 @@ export function issueResetCode(app: EncoreApp, personId: string): { code: string
  * passes the lock, so failed logins can't block recovery; the per-address bucket still bounds guessing. A good code
  * is spent, the password set, and every phone of the person signed out; the route then keeps this one.
  */
+// The whole app while `endOtherSessions` (keep.ts) takes it; it narrows in a later D batch.
 export async function redeemResetCode(
 	app: EncoreApp,
 	input: { username: unknown; code: unknown; password: unknown },

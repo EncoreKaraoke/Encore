@@ -1,6 +1,6 @@
 // Starting a song's process, shared by POST /api/process and a queue add of a song that isn't ready (#1162), so a turn
 // is never booked for a song nothing will make. See docs/SERVER.md#idempotency-and-the-process-cap.
-import type { EncoreApp } from '../app';
+import type { JobsDeps } from './deps';
 import type { Job, MediaStatus } from '../../contract';
 import { PROCESSES_UNCAPPED, readyToSing } from '../../contract';
 import { completedStatusFor, mediaStatusFor } from './media-status';
@@ -33,14 +33,14 @@ export async function storeHas(store: MediaStore, ref: string): Promise<boolean>
 }
 
 /** Whether the stems a song claims are in the store; true for a song that claims none. */
-export async function stemsPresent(app: EncoreApp, mediaId: string): Promise<boolean> {
+export async function stemsPresent(app: JobsDeps, mediaId: string): Promise<boolean> {
 	const media = app.mediaById.get(mediaId);
 	return media && claimsStems(media, app.jobs) ? storeHas(app.mediaStore, claimedStemsRef(media)) : true;
 }
 
 /** Why a process can't start, in the words the phone shows; null for a state that can go ahead. */
 export function processRefusal(
-	app: EncoreApp,
+	app: JobsDeps,
 	state: ProcessState
 ): { error: string; reason?: string; status: number } | null {
 	// A guard: no caller reaches it. POST /api/process answers unknown media 404 before asking, and prepareTurn returns
@@ -69,7 +69,7 @@ export function processRefusal(
  * `processState` for which).
  */
 export async function startProcess(
-	app: EncoreApp,
+	app: JobsDeps,
 	mediaId: string,
 	singerId: string,
 	present: boolean,
@@ -126,7 +126,7 @@ export interface TurnRefusal {
  *  - Otherwise start the process, as Sing does, and refuse the add with the same reason when it can't start; with no
  *    maker in the room (D-12), the singer's cap does not refuse it.
  */
-export function prepareTurn(app: EncoreApp, mediaId: string, singerId: string): TurnRefusal | null {
+export function prepareTurn(app: JobsDeps, mediaId: string, singerId: string): TurnRefusal | null {
 	const media = app.mediaById.get(mediaId);
 	if (!media) return null; // validateCommand already refused it
 	if (readyToSing(media)) {
@@ -168,7 +168,7 @@ export function prepareTurn(app: EncoreApp, mediaId: string, singerId: string): 
 }
 
 /** A song whose stems are gone, reset to not made as eviction resets one, and the room told the same way. */
-async function forgetMissing(app: EncoreApp, mediaId: string): Promise<void> {
+async function forgetMissing(app: JobsDeps, mediaId: string): Promise<void> {
 	const media = app.mediaById.get(mediaId);
 	if (!media) return;
 	forgetProcess(media, app.jobs);
@@ -182,7 +182,7 @@ async function forgetMissing(app: EncoreApp, mediaId: string): Promise<void> {
 }
 
 /** A fetch or stems job still running or waiting: `stemStatus: 'queued'` with neither is a stall, not a song on its way. */
-function hasLiveJob(app: EncoreApp, mediaId: string): boolean {
+function hasLiveJob(app: JobsDeps, mediaId: string): boolean {
 	return (['fetch', 'stems'] as const).some((t) => {
 		const job = app.jobs.findLive(mediaId, t);
 		return !!job && job.status !== 'ready';

@@ -1,6 +1,7 @@
 // Leaving the room, on purpose: un-queues the leaver's songs (the same carve-out as tapping remove, not the grace timer's decision), forgets them immediately so their name returns to the pool, and the caller clears the session cookie so the phone lands back on /join rather than rehydrating as the same singer. Deliberately does NOT stop the music: a playing entry is left alone (yanking it out from under a watching room is worse than letting it finish; anyone can skip), and an in-flight process runs to completion, since its output is a durable, reusable library asset.
 
 import { serverHub, type EncoreApp } from '../app';
+import type { SingersDeps } from './deps';
 import type { QueueEntry, QueueOp } from '../../contract';
 import { QUEUE_CHANGED } from '../realtime/hub';
 import { isTerminal } from '../../contract';
@@ -16,7 +17,7 @@ export interface LeaveResult {
 }
 
 /** Everything of theirs a leave would remove. Exposed so the phone can name the cost before asking. */
-export function removableOnLeave(app: EncoreApp, singerId: string): QueueEntry[] {
+export function removableOnLeave(app: SingersDeps, singerId: string): QueueEntry[] {
 	return app.state.entries.filter((e) => e.singerId === singerId && e.status !== 'playing' && !isTerminal(e));
 }
 
@@ -36,6 +37,7 @@ export function duetsOnLeave(entries: readonly QueueEntry[], singerId: string): 
 
 type DuetOnLeave = { op: QueueOp; entry: QueueEntry; notice: 'solo' | 'declined' | null };
 
+// The whole app while the hub (`serverHub`) is built from it; it narrows with the hub deps (D slice 3).
 export function doLeave(app: EncoreApp, singerId: string): LeaveResult {
 	const doomed = removableOnLeave(app, singerId);
 	const playing = app.state.entries.find((e) => e.singerId === singerId && e.status === 'playing');
@@ -82,7 +84,7 @@ export function doLeave(app: EncoreApp, singerId: string): LeaveResult {
 }
 
 /** D-35: the night this singer joined was closed by End the night (D-23), so Leave answers `410 room_ended`. */
-export function nightEndedFor(app: EncoreApp, me: StoredSinger): boolean {
+export function nightEndedFor(app: SingersDeps, me: StoredSinger): boolean {
 	const closed = app.nights.closedAt(me.roomId);
 	return closed !== null && me.joinedAt < closed;
 }

@@ -3,6 +3,7 @@
 import type { Cookies } from '@sveltejs/kit';
 import type { MeView } from '../../contract';
 import type { EncoreApp } from '../app';
+import type { SingersDeps } from './deps';
 import { adminSessionOf } from '../admin/session';
 import { ADMIN_COOKIE } from '../host-key';
 import { readDevice } from '../people/keep';
@@ -14,7 +15,7 @@ import type { StoredSinger } from './repository';
 
 /** The socket's view of the account fields (D-34 `me.patch`): a linked session is the phone that kept it. */
 export function accountOf(
-	app: EncoreApp,
+	app: SingersDeps,
 	singerId: string,
 	personId: string | null | undefined = app.singers.byId(singerId)?.personId
 ): Pick<MeView, 'kept' | 'hasLogin' | 'personId' | 'username'> | undefined {
@@ -25,7 +26,7 @@ export function accountOf(
 
 /** `accountOf` for one broadcast: every socket's singer (`ids`) is read in one query at the first ask, not one query
  *  per socket. A singer outside `ids` is read alone. */
-export function accountsOf(app: EncoreApp, ids: () => string[]): (singerId: string) => ReturnType<typeof accountOf> {
+export function accountsOf(app: SingersDeps, ids: () => string[]): (singerId: string) => ReturnType<typeof accountOf> {
 	let links: Map<string, string | null> | null = null;
 	return (singerId) => {
 		links ??= app.singers.personIds(ids());
@@ -33,6 +34,7 @@ export function accountsOf(app: EncoreApp, ids: () => string[]): (singerId: stri
 	};
 }
 
+// The whole app while `readDevice` (people/keep.ts) takes it; it narrows in a later D batch.
 export function meFor(
 	app: EncoreApp,
 	singer: StoredSinger,
