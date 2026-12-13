@@ -2,4 +2,7 @@
 // just these.
 import type { EncoreApp } from '../app';
 
-export type SingersDeps = Pick<EncoreApp, 'nights' | 'people' | 'singers' | 'state'>;
+export type SingersDeps = Pick<
+	EncoreApp,
+	'activeRoomId' | 'nights' | 'now' | 'people' | 'presence' | 'rooms' | 'settings' | 'singers' | 'state'
+>;

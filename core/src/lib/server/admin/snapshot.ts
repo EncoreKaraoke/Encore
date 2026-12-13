@@ -36,6 +36,22 @@ export interface AdminSession {
 	until: number | null;
 }
 
+/** Re-arch D (#5430): what the snapshot's parts read of the app. */
+type SnapshotApp = Pick<
+	EncoreApp,
+	| 'attempts'
+	| 'failedSwaps'
+	| 'jobs'
+	| 'media'
+	| 'mediaById'
+	| 'now'
+	| 'savedWorkers'
+	| 'settings'
+	| 'singers'
+	| 'state'
+	| 'workerHub'
+>;
+
 /** The admin's job types (D-45's `JobType`, the three a song's making runs). */
 type JobType = AdminSnapshot['blocked'][number];
 const JOB_TYPES: JobType[] = ['fetch', 'stems', 'align'];
@@ -49,7 +65,7 @@ export const routedSettings = (app: Pick<EncoreApp, 'settings'>): ProcessSetting
 /** Job types no online worker takes (R4B-02), by the same capability dispatch routes by, and leaving out a worker the
  *  admin turned that type off for (D-15 B3), as routing does. With no worker online it is every type, which Needs you
  *  reports once as `no-worker`. */
-export function blockedTypes(app: EncoreApp): JobType[] {
+export function blockedTypes(app: SnapshotApp): JobType[] {
 	const online = app.workerHub.workers();
 	const settings = routedSettings(app);
 	const off = (id: string): readonly string[] => app.savedWorkers?.settings(id)?.off ?? [];
@@ -58,12 +74,12 @@ export function blockedTypes(app: EncoreApp): JobType[] {
 	);
 }
 
-function startOf(app: EncoreApp, job: Job): number {
+function startOf(app: SnapshotApp, job: Job): number {
 	const open = app.attempts.openFor(job.id);
 	return open?.startedAt ?? open?.assignedAt ?? job.updatedAt;
 }
 
-function briefOf(app: EncoreApp, job: Job): JobBrief {
+function briefOf(app: SnapshotApp, job: Job): JobBrief {
 	const singer = job.singerId ? app.singers.byId(job.singerId) : null;
 	return {
 		jobId: job.id,
@@ -83,10 +99,10 @@ function briefOf(app: EncoreApp, job: Job): JobBrief {
 }
 
 /** A waiting surprise's songs, which no admin list names (#4568). */
-const waitingSurprises = (app: EncoreApp) => secretMediaFor(app.state?.entries ?? [], undefined);
+const waitingSurprises = (app: SnapshotApp) => secretMediaFor(app.state?.entries ?? [], undefined);
 
 /** What is running and what waits, and why it waits. shortcut: `model-missing` comes with D-15's catalogue checks. */
-export function adminQueue(app: EncoreApp): AdminSnapshot['queue'] {
+export function adminQueue(app: SnapshotApp): AdminSnapshot['queue'] {
 	const hidden = waitingSurprises(app);
 	const shown = (j: Job) => !hidden.has(j.mediaId);
 	const running = app.jobs
@@ -120,7 +136,7 @@ export interface FailedSong {
 
 /** D-46's failed-song source: each song whose last readiness step failed tonight with nothing queued since, the same
  *  rule as the phones' Can't make tonight (`songFailed`), with its step, worker, cause and who it was made for. */
-export function failedSongs(app: EncoreApp, workerName: (id: string) => string | undefined): FailedSong[] {
+export function failedSongs(app: SnapshotApp, workerName: (id: string) => string | undefined): FailedSong[] {
 	const now = app.now();
 	const hidden = waitingSurprises(app);
 	return app.jobs.mediaFailedSince(now - FAILED_TONIGHT_MS).flatMap((id) => {
@@ -154,7 +170,7 @@ export function failedSongs(app: EncoreApp, workerName: (id: string) => string |
 }
 
 /** A-06's Failed today: the attempts that ended `failed` in the same window as `failedSongs` (D-46's ledger). */
-export function failedAttempts(app: EncoreApp): number {
+export function failedAttempts(app: SnapshotApp): number {
 	return app.attempts.failedSince(app.now() - FAILED_TONIGHT_MS);
 }
 
@@ -250,7 +266,7 @@ export function needsYouOf(
 
 /** Each cause's first-seen time, per app; a cause that clears is forgotten, so its next coming is new. */
 const firstSeen = perApp('snapshot.firstSeen', () => new Map<string, string>());
-function stamped(app: EncoreApp, build: (since: (id: string) => string) => NeedsYouItem[]): NeedsYouItem[] {
+function stamped(app: SnapshotApp, build: (since: (id: string) => string) => NeedsYouItem[]): NeedsYouItem[] {
 	const seen = firstSeen(app);
 	const now = iso(app.now());
 	const items = build((id) => seen.get(id) ?? (seen.set(id, now), now));
@@ -260,6 +276,7 @@ function stamped(app: EncoreApp, build: (since: (id: string) => string) => Needs
 }
 
 /** The whole snapshot for one admin session. */
+// The whole app while it reads `app.db`; it narrows with D slice 7.
 export function adminSnapshot(app: EncoreApp, session: AdminSession): AdminSnapshot {
 	const now = app.now();
 	const busy = new Set(app.jobs.listByStatus('assigned', 'running').map((j) => j.workerId ?? ''));
