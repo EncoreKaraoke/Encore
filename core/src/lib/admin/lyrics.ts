@@ -5,7 +5,7 @@
  * pending flag after anything else, so a refusal must be told apart from a success. A refusal's sentence goes to
  * `onRefusal`, with D-46's reason, so a stale one can offer Reload (A-12 §7).
  */
-import { DELETE_UNDO_MS, clampLyricsOffsetMs, type LibraryDetail, type LyricsSource } from '$lib/contract';
+import { clampLyricsOffsetMs, type LibraryDetail, type LyricsSaveAnswer, type LyricsSource } from '$lib/contract';
 import { t } from '$lib/copy/en-admin';
 import { SEP } from '$lib/copy/sep';
 import { api } from '$lib/party/api';
@@ -32,7 +32,7 @@ const lyricsUrl = (mediaId: string) => `/api/admin/library/${encodeURIComponent(
 
 export class LyricsSaves {
 	/** The last landed save's undo token per song, kept for D-46's window. */
-	#undo = new Map<string, { token: string; at: number }>();
+	#undo = new Map<string, { token: string; at: number; ms: number }>();
 
 	constructor(
 		private readonly onRefusal: (message: string, reason?: string) => void = () => {},
@@ -58,22 +58,27 @@ export class LyricsSaves {
 		return false;
 	}
 
-	/** Whether this song's last save can still be undone (D-46: the same 10 s window as a delete's). */
+	/** Whether this song's last save can still be undone, inside the window the server answered. */
 	canUndo(mediaId: string): boolean {
+		return this.undoMs(mediaId) > 0;
+	}
+
+	/** How long this song's last save stays undoable from now; 0 once it can't be. */
+	undoMs(mediaId: string): number {
 		const undo = this.#undo.get(mediaId);
-		return !!undo && Date.now() - undo.at < DELETE_UNDO_MS;
+		return undo ? Math.max(0, undo.at + undo.ms - Date.now()) : 0;
 	}
 
 	async #save(mediaId: string, body: LyricsEdit, fallback: string): Promise<boolean> {
-		const res = await api.put<{ undo?: unknown }>(lyricsUrl(mediaId), body);
+		const res = await api.put<Partial<LyricsSaveAnswer>>(lyricsUrl(mediaId), body);
 		if (!res.ok) {
 			if (res.code === 'not_joined' || res.code === 'admin_only') this.onExpired();
 			else if (res.code === 'network') this.onRefusal(`${fallback} — check your connection`);
 			else this.onRefusal(refusalOf(res, fallback), reasonOf(res));
 			return false;
 		}
-		const token = res.data?.undo;
-		if (typeof token === 'string') this.#undo.set(mediaId, { token, at: Date.now() });
+		const { undo: token, undoMs: ms } = res.data ?? {};
+		if (typeof token === 'string' && typeof ms === 'number') this.#undo.set(mediaId, { token, at: Date.now(), ms });
 		return true;
 	}
 }

@@ -302,7 +302,7 @@ test('A-08-AT-07: a model the worker can’t run is refused (422): the row rolls
 	}
 });
 
-test('A-08-AT-10: the quality slider draws no readout, and its aria-valuetext says the step and model', async ({
+test('A-08-AT-10: the quality slider’s readout and its aria-valuetext say the same step and model', async ({
 	world,
 	browser
 }) => {
@@ -313,12 +313,15 @@ test('A-08-AT-10: the quality slider draws no readout, and its aria-valuetext sa
 		const thumb = page.getByRole('slider', { name: j.quality.label });
 		await expect(thumb).toHaveCount(1);
 		await expect(page.getByText(j.quality.label, { exact: true })).toHaveCount(1);
-		// Less text: the model row under each slider names the model, so the slider repeats nothing.
-		await expect(page.locator('.qs output')).toHaveCount(0);
-		await expect(thumb).toHaveAttribute('aria-valuetext', j.quality.output(j.quality.faster, 'HT-Demucs'));
+		const readout = page.locator('.qs output').first();
+		const faster = j.quality.output(j.quality.faster, 'HT-Demucs');
+		await expect(readout).toHaveText(faster);
+		await expect(thumb).toHaveAttribute('aria-valuetext', faster);
 		await thumb.focus();
 		await page.keyboard.press('ArrowRight');
-		await expect(thumb).toHaveAttribute('aria-valuetext', j.quality.output(j.quality.balanced, 'HT-Demucs FT'));
+		const balanced = j.quality.output(j.quality.balanced, 'HT-Demucs FT');
+		await expect(thumb).toHaveAttribute('aria-valuetext', balanced);
+		await expect(readout).toHaveText(balanced);
 	} finally {
 		await up.stop();
 	}

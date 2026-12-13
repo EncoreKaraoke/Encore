@@ -29,6 +29,10 @@ export function lastOnlineFor(workers: readonly Worker[], id: string, job: JobTy
 	return !workers.some((w) => w.id !== id && takes(w));
 }
 
+/** The job type a running job is one of: every `align*` kind is Timing, `fetch` Downloading, the rest Splitting. */
+export const jobTypeOf = (kind: string): JobType =>
+	kind.startsWith('align') ? 'align' : kind === 'fetch' ? 'fetch' : 'stems';
+
 /** "22:05" for the banner's "Offline since …", in the admin's own clock. */
 export const clockOf = (iso: string, locale?: string): string =>
 	new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', hour12: false });
@@ -78,6 +82,22 @@ export const STEM_STEPS: readonly { engine: SeparatorEngineId; model: string }[]
 
 /** The slider's step for a model, or -1 for a hand-picked one that is on no step ("Custom"). */
 export const stepOf = (model: string): number => STEM_STEPS.findIndex((s) => s.model === model);
+
+/** Where the thumb sits for a model on no step: the last step ranked at or below it, as the prototype's `slider()`;
+ *  Faster when nothing ranks it (#5202). */
+export function nearestStep(
+	steps: readonly string[],
+	model: string,
+	rankOf: (id: string) => number | undefined
+): number {
+	const rank = rankOf(model);
+	if (rank === undefined) return 0;
+	return steps.reduce((at, id, i) => ((rankOf(id) ?? Infinity) <= rank ? i : at), 0);
+}
+
+/** A built-in separator model's rank, for {@link nearestStep}. */
+export const stemRank = (model: string): number | undefined =>
+	SEPARATOR_ENGINES.flatMap((e) => e.models).find((m) => m.id === model)?.rank;
 
 /** The Whisper reader's five steps, Faster to Better (ASR_MODELS' order). */
 export const ASR_STEPS: readonly string[] = ASR_MODELS.map((m) => m.id);

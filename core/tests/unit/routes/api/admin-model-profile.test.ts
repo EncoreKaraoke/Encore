@@ -519,6 +519,20 @@ test('a model that fails to load rolls the change back with the worker line (#19
 	expect(app.settings.getProfile().align.asrModel).toBe('small');
 });
 
+test('#4868: a worker gone between the read and the ask is 503 offline_worker, and nothing is saved', async () => {
+	const { hub, admin } = boot();
+	hub.handle(hello('w1', ['stems', 'align']));
+	const ask = spyOn(hub, 'configure').mockResolvedValue({ ok: false, offline: true, error: 'the worker is offline' });
+	try {
+		const res = await refused(await putSettings(event(admin, { id: 'w1' }, { stems: { concurrency: 2 } }, 'PUT')), 503);
+		expect(res.code).toBe('offline_worker');
+	} finally {
+		ask.mockRestore();
+	}
+	const after = await ok<WorkerSettings>(await getSettings(event(admin, { id: 'w1' })));
+	expect(after.overrides).toEqual({});
+});
+
 test('a profile change asks every connected worker it changes, and one refusal puts the others back', async () => {
 	const { app, hub, admin, configs, answers } = boot();
 	hub.handle(hello('w1', ['stems', 'align']));
@@ -576,8 +590,10 @@ test('a worker that does not answer refuses the change once the wait runs out', 
 		ok: false,
 		error: 'the worker did not answer in 0 s'
 	});
+	// Not asked at all: A-08 says "{worker} went offline" from the 503 this becomes.
 	expect(await silent.configure('nobody', { concurrency: 2 }, 20)).toEqual({
 		ok: false,
+		offline: true,
 		error: 'the worker is offline'
 	});
 	// An ack for another worker's ask, or after the wait, changes nothing.

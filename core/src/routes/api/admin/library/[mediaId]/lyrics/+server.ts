@@ -1,5 +1,5 @@
 // D-46 PUT /api/admin/library/{mediaId}/lyrics { source?, offsetMs?, lines?: { index, text }[], rev? } (A-12)
-// -> ApiOk<{ undo, lineCount, rev }>: pick where the words come from, edit lines (one past the end adds a line, an
+// -> ApiOk<{ undo, lineCount, rev, undoMs }>: pick where the words come from, edit lines (one past the end adds a line, an
 // empty one drops it) or move every word, re-timed by a worker when the words change. `409 stale` when `rev` is not
 // the song's (someone else saved first). Undo is `POST …/lyrics/undo` within 10 s. Admin only (D-03).
 // See docs/SERVER.md#lyrics-fixes.
@@ -44,7 +44,8 @@ export const PUT: RequestHandler = async ({ request, cookies, params, locals }) 
 	const answer: LyricsSaveAnswer = {
 		undo: app.signer.sign(LYRICS_UNDO_USE, { mediaId: m.id, ...done.inverse }, LYRICS_UNDO_MS),
 		lineCount: await lineCountOf(m, read),
-		rev: m.lyricsEditRev ?? 0
+		rev: m.lyricsEditRev ?? 0,
+		undoMs: LYRICS_UNDO_MS
 	};
 	return apiOk(answer);
 };

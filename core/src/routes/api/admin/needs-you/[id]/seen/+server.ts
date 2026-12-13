@@ -1,12 +1,12 @@
-// D-14/D-46: POST /api/admin/needs-you/{id}/seen -> Mark as seen, and DELETE, its Undo within 10 s (410 undo_expired
-// after). An ask's item id is `ask-{checkId}`; seen, it stays in Needs you with `seen` set, and the phone keeps
-// "Asked …" until the check reports Ready. Admin only. See docs/SERVER.md#setup-checks.
+// D-14/D-46: POST /api/admin/needs-you/{id}/seen -> { undoMs }: Mark as seen, and DELETE, its Undo within undoMs
+// (410 undo_expired after). An ask's item id is `ask-{checkId}`; seen, it stays in Needs you with `seen` set, and the
+// phone keeps "Asked …" until the check reports Ready. Admin only. See docs/SERVER.md#setup-checks.
 // shortcut: asks are the only Needs-you items that can be marked seen until D-45 adds the rest.
 import type { RequestHandler } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { requireAdmin } from '$lib/server/host-gate';
-import { isCheckId } from '$lib/contract';
+import { SEEN_UNDO_MS, isCheckId, type NeedsYouSeenAnswer } from '$lib/contract';
 
 /** The ask's item id when that ask is open, else null. */
 function openAsk(app: ReturnType<typeof getApp>, itemId: string | undefined): string | null {
@@ -21,7 +21,7 @@ export const POST: RequestHandler = async ({ cookies, params, locals }) => {
 	const item = openAsk(app, params.id);
 	if (!item) return apiFail(404, 'not_found');
 	app.needsYouSeen.mark(item, locals.caller.singer?.id ?? null, app.now());
-	return apiOk({});
+	return apiOk<NeedsYouSeenAnswer>({ undoMs: SEEN_UNDO_MS });
 };
 
 export const DELETE: RequestHandler = async ({ cookies, params, locals }) => {

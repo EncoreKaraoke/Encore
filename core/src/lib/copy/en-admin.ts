@@ -93,6 +93,7 @@ export const t = keepDots({
 			// No percent before the worker sends one: a stage with no progress read "0%" as if stuck (#5202).
 			finishing: (worker: string, pct: number) => `${worker}${pct ? ` · ${pct}%` : ''} · finishes, then stops`,
 			running: (worker: string, pct: number) => (pct ? `${worker} · ${pct}%` : worker),
+			started: (worker: string, ago: string) => `${worker} · started ${ago}`,
 			// Beside the "On hold" chip, so the line doesn't say it again (00-shell §5.4).
 			onHold: (job: string) => `No worker ${job}`,
 			jobs: { fetch: 'downloads songs', stems: 'splits the voice', align: 'times the lyrics' },
@@ -105,7 +106,8 @@ export const t = keepDots({
 		drawer: {
 			title: 'The box right now',
 			workers: (up: number, all: number) => `Workers · ${up} of ${all} up`,
-			blockedLine: (jobs: readonly BlockedJob[]) => `${noneCan(jobs)}.`,
+			// §5.3.2: the banner is this title alone (#4868).
+			blocked: (jobs: readonly BlockedJob[]) => noneCan(jobs),
 			making: (r: number, w: number) => `Being made · ${r} running, ${w} waiting`,
 			nothingMade: 'Nothing is being made',
 			failed: (n: number) => `Failed today · ${n}`,
@@ -676,7 +678,7 @@ export const t = keepDots({
 			} as Record<string, string>,
 			inside: 'Inside each step',
 			noLog: 'Made before the job log',
-			gone: "That song isn't in the library any more.",
+			gone: 'Not in the library',
 			backTo: 'Back to Processing metrics',
 			older: (n: number) => `Show older runs (${n})`
 		},
@@ -1178,6 +1180,7 @@ export const t = keepDots({
 			step: { fetch: 'Download the sample', stems: 'Split the voice', align: 'Time the lyrics' },
 			waiting: 'Waiting',
 			running: 'Running…',
+			runningFor: (t: string) => `Running… ${t}`,
 			pass: (t: string) => `Pass · ${t}`,
 			fail: 'Fail',
 			start: 'Start the test',
@@ -1299,7 +1302,6 @@ export const t = keepDots({
 				cpu: 'CPU',
 				mem: 'Memory',
 				version: 'Worker version',
-				coreVersion: 'Core version',
 				runsIn: 'Runs in',
 				docker: 'Docker',
 				podman: 'Podman',
@@ -1333,8 +1335,9 @@ export const t = keepDots({
 				savedPlain: 'Saved',
 				reset: (v: string) => `Back to the default: ${v}`,
 				atOnce: 'Saved · applies between songs',
-				// §5: the worker's own error line after it, when it sent one (#4993).
-				loadFailed: (w: string, m: string, error?: string) => `${w} couldn't load ${m}${error ? `: ${error}` : ''}`,
+				// §5: the worker's own error line is the card's ErrorLine, under it (#4868).
+				loadFailed: (w: string, m: string) => `${w} couldn't load ${m}`,
+				wentOffline: (w: string) => `${w} went offline`,
 				notHere: (m: string) => `${m} isn't on this worker`
 			},
 			lastOff: {

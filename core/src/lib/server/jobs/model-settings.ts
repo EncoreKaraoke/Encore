@@ -55,8 +55,8 @@ export function depsOf(app: {
 /** A refusal: `field` is the path the admin sent that could not be saved; `error` the worker's own line, and
  *  `workerId` which worker said it, when a worker refused. */
 export interface Refusal {
-	status: 400 | 404 | 422;
-	code: 'bad_request' | 'not_found' | 'model_missing';
+	status: 400 | 404 | 422 | 503;
+	code: 'bad_request' | 'not_found' | 'model_missing' | 'offline_worker';
 	field?: string;
 	error?: string;
 	workerId?: string;
@@ -146,6 +146,8 @@ async function confirm(d: ModelSettingsDeps, asks: Ask[]): Promise<Refusal | nul
 			);
 	});
 	const { workerId, change } = asks[failed]!;
+	// Gone between the read and the ask: nothing was applied there, so it is the worker's absence, not a refusal.
+	if (answers[failed]!.offline) return { status: 503, code: 'offline_worker', workerId };
 	const model = change.aligner ? 'align.aligner' : change.asrModel ? 'align.asrModel' : null;
 	return {
 		status: 422,

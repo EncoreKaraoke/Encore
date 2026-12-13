@@ -23,7 +23,7 @@ test('A-14 §6: any answer, opaque included, is reachable; a network error or th
 	expect(await browserReaches('http://10.0.0.9:3000', hangs, 10)).toBe(false);
 });
 
-test('#5197: with no join address the browser check fails without a request; it asks HEAD /health', async () => {
+test('#5197: with no join address the browser check fails without a request; it asks HEAD /api/ping', async () => {
 	const urls: string[] = [];
 	const answers = (async (url: string, init: RequestInit) => {
 		urls.push(`${init.method} ${url}`);
@@ -33,7 +33,7 @@ test('#5197: with no join address the browser check fails without a request; it 
 	expect(await browserReaches('', answers)).toBe(false);
 	expect(urls).toEqual([]);
 	expect(await browserReaches('http://192.168.1.20:3000', answers)).toBe(true);
-	expect(urls).toEqual(['HEAD http://192.168.1.20:3000/health']);
+	expect(urls).toEqual(['HEAD http://192.168.1.20:3000/api/ping']);
 });
 
 test("the QR carries the TV's join link", () => {

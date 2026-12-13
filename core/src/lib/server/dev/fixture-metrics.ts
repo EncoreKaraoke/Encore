@@ -36,7 +36,7 @@ const WORKER_JOBS = /^\/api\/admin\/workers\/([^/]+)\/jobs$/;
 const PATHS = new Set(['/api/admin/metrics', '/api/admin/metrics/failures', '/api/admin/metrics.csv']);
 
 /** What the admin check reads: the hook's caller, and the cookies its refusal clears. */
-type AdminEvent = { cookies: Cookies; locals: App.Locals };
+type AdminEvent = { cookies: Cookies; locals: App.Locals; request?: Request };
 
 const logs = new Map<Moment, FixtureAttempt[]>();
 /** The log at `at`, its clocks moved by `shift` ms. */
@@ -193,6 +193,10 @@ export async function answerLibraryDetail(at: Moment, url: URL, event: AdminEven
 	const detail = await libraryDetailOf(app, m, url.searchParams.get('lines') === 'all');
 	const proto = protoSongFacts(at, id);
 	const saved = (await readSidecar(id))?.library.keep;
-	const remakeOptions = detail.remakeOptions.length > 1 ? detail.remakeOptions : PROTO_REMAKE;
+	// The prototype's `?state=first` box has no worker: its page asks with that state, so the box's own rows stand.
+	const ref = event.request?.headers.get('referer') ?? '';
+	const page = URL.canParse(ref) ? new URL(ref) : url;
+	const first = page.searchParams.getAll('state').some((s) => s.split(',').includes('first'));
+	const remakeOptions = detail.remakeOptions.length > 1 || first ? detail.remakeOptions : PROTO_REMAKE;
 	return apiOk({ ...detail, madeWith: proto.madeWith ?? detail.madeWith, kept: saved ?? proto.kept, remakeOptions });
 }

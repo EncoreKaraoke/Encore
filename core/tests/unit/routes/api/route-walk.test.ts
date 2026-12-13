@@ -30,7 +30,8 @@ const OPEN = new Set([
 	'GET /api/library',
 	'GET /api/settings',
 	'GET /api/tv/turns/[turnId]/lyrics',
-	'GET /api/room/ended'
+	'GET /api/room/ended',
+	'HEAD /api/ping'
 ]);
 
 /** Gated, with an answer other than `401 not_joined` to a caller with no session. Each names why. */

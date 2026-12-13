@@ -408,6 +408,10 @@ const ADMIN_STATUS =
 const ADMIN_PILL =
 	"#4203: the status pill's lines are DotLines, so on a phone they wrap only between items, where the prototype's wrap mid-item; here the pill is a line taller or shorter";
 const A24_REMAKE = "A-24 §3: Re-make is the primary button, where the prototype's is a ghost one";
+// #4868: the app draws QualitySlider's readout now, from its own model names, where the prototype names the model id.
+const A08_READOUT = `#4868 A-08: the slider readout and Stem model name the model as the app's catalog does; ${ADMIN_STATUS}`;
+const A11_CHIP =
+	"#4868 A-11: a report's singer chip is `sm`, where the prototype's is the default size, so each row is shorter";
 const A23_RANGE_TRACK =
 	"#4730: from 70em the range's column is at least its own min-width, where the prototype's auto-fit column is narrower and the range runs under Worker; so Worker, Model and Job type start further right, and Export's column fits the attempts count beside Download CSV, where the prototype's wraps it under, and the page below is a line higher";
 // The seed sends the prototype's line (#3632), but D-29's POST takes no time, and its kinds are the phone's labels.
@@ -608,8 +612,9 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'A-06 Hidden for the room': { p390: ADMIN_STATUS, t768: ADMIN_STATUS },
 	'A-06 A guest asked': { p390: ADMIN_STATUS, t768: ADMIN_STATUS },
 	// The phones where the header's plate moves the page enough to fail (each passes with the plate drawn bare).
-	'A-08 CPU worker, all default': { p390: ADMIN_STATUS, t768: ADMIN_STATUS },
-	'A-08 Model missing': { p320: ADMIN_STATUS, p390: ADMIN_STATUS },
+	'A-08 CPU worker, all default': { p390: ADMIN_STATUS, t768: ADMIN_STATUS, w1024: A08_READOUT },
+	'A-08 Model missing': { p320: ADMIN_STATUS, p390: ADMIN_STATUS, w1440: A08_READOUT },
+	'A-11 Reports': { p390: A11_CHIP, w1024: A11_CHIP, w1280: A11_CHIP, w1440: A11_CHIP },
 	'A-23 Failures': { p390: ADMIN_STATUS, t768: ADMIN_STATUS, w1024: ADMIN_STATUS, w1280: ADMIN_STATUS },
 	'A-23 Laptop, 7 days': { w1280: A23_RANGE_TRACK },
 	'A-18 Deleted / unknown': { p390: A18_BACK, t768: A18_BACK, w1024: A18_BACK, w1280: A18_BACK },

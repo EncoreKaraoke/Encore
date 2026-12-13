@@ -17,6 +17,7 @@
 	import { dur } from '$lib/admin/format';
 	import { DROPPED, spentOnClose, testOutcome, testRows } from '$lib/admin/test';
 	import ErrorLine from './ErrorLine.svelte';
+	import { ticking } from './clock.svelte';
 	import StatusChip from './StatusChip.svelte';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
 	import { Button } from '$lib/components/ui/button';
@@ -125,6 +126,20 @@
 		clearTimeout(timer);
 	});
 
+	// §11 `runningFor`: the running step counts from its 10th second, on any worker (#4868). Core sends no start, so it
+	// is when this page first saw the step run; a reopen mid-step counts from then.
+	const RUN_SHOWN_S = 10;
+	let runStart = $state<{ job: JobType; at: number } | null>(null);
+	$effect(() => {
+		const job = view?.running ?? null;
+		untrack(() => {
+			if (!job) runStart = null;
+			else if (runStart?.job !== job) runStart = { job, at: Date.now() };
+		});
+	});
+	const clock = ticking(1000);
+	const runFor = $derived(runStart ? Math.floor((clock.now - runStart.at) / 1000) : 0);
+
 	const errorText = (e: string) => (e === DROPPED ? x.droppedOff(name) : e);
 </script>
 
@@ -142,7 +157,7 @@
 					{:else if r.state === 'no'}
 						<StatusChip kind="no" text={x.fail} />
 					{:else if r.state === 'run'}
-						<StatusChip kind="info" text={x.running} spinner />
+						<StatusChip kind="info" text={runFor >= RUN_SHOWN_S ? x.runningFor(dur(runFor)) : x.running} spinner />
 					{:else}
 						<StatusChip kind="off" text={x.waiting} />
 					{/if}

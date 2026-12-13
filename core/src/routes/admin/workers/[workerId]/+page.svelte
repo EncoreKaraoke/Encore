@@ -7,8 +7,8 @@
 </script>
 
 <script lang="ts">
-	import { onMount, untrack } from 'svelte';
-	import { goto } from '$app/navigation';
+	import { onMount, tick, untrack } from 'svelte';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy/en-admin';
@@ -23,12 +23,15 @@
 	import {
 		ASR_STEPS,
 		clockOf,
+		jobTypeOf,
 		lastOnlineFor,
 		machineLine,
+		nearestStep,
 		saveStep,
 		slowOnCpu,
 		STEM_STEPS,
 		stemOptions,
+		stemRank,
 		stepOf,
 		stepWord,
 		tooBigFor
@@ -37,6 +40,7 @@
 	import AdminPage from '$lib/admin/parts/AdminPage.svelte';
 	import ModelPicker from '$lib/admin/parts/ModelPicker.svelte';
 	import QualitySlider from '$lib/admin/parts/QualitySlider.svelte';
+	import ErrorLine from '$lib/admin/parts/ErrorLine.svelte';
 	import StatusChip, { type StatusKind } from '$lib/admin/parts/StatusChip.svelte';
 	import TestSheet, { testing } from '$lib/admin/parts/TestSheet.svelte';
 	import HeadSwitch from '$lib/admin/parts/HeadSwitch.svelte';
@@ -53,6 +57,8 @@
 	import { Input } from '$lib/components/ui/input';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { toast } from '$lib/components/enc/toast/toast';
+	import { tapReason } from '$lib/components/enc/disclosure/reason';
+	import { ticking } from '$lib/admin/parts/clock.svelte';
 
 	const fixturesBuilt = typeof __ENCORE_FIXTURES__ !== 'undefined' && __ENCORE_FIXTURES__;
 
@@ -74,20 +80,39 @@
 	let renamedTo = $state<string | null>(null);
 	const name = $derived(renamedTo ?? worker?.name ?? '');
 	const offline = $derived(worker?.status === 'offline');
-	const now = $derived(Date.now());
+	// The offline line's "{ago}" and the jobs' "Today" move while the page is open (#5202).
+	const clock = ticking();
+	const now = $derived(clock.now);
 
 	// A-10: `?test` is the Test sheet over this page (AR-32), so a cold load or Back opens and closes it.
 	// Open while the worker drops, so the running step says it went offline (A-10 §5, #4993): a close here would keep
 	// `?test` and reopen the sheet on its own once the worker is back.
 	const testOpen = $derived(page.url.searchParams.has('test') && Boolean(worker));
 	let testButton = $state<HTMLElement | null>(null);
-	async function closeTest(then?: () => void) {
+	/** Test opened the sheet from this page, so the entry before `?test` is this page's (#4868). */
+	let testPushed = false;
+	/** Where focus goes once Back has landed. After the flush: the closing sheet first hands focus back to its opener,
+	 *  which is the h1 when the sheet opened on a navigation. */
+	let afterBack: (() => void) | null = null;
+	afterNavigate(() => {
+		const then = afterBack;
+		afterBack = null;
+		if (then) void tick().then(then);
+	});
+	async function closeTest(then: () => void = () => testButton?.focus()) {
+		if (testPushed) {
+			testPushed = false;
+			// × and Done are Back, so a closed sheet leaves no entry: Back from A-08 then leaves A-08.
+			afterBack = then;
+			return history.back();
+		}
+		// A cold load at `?test` has no entry of this page's before it.
 		await goto(resolve('/admin/workers/[workerId]', { workerId: id }), {
 			replaceState: true,
 			noScroll: true,
 			keepFocus: true
 		});
-		(then ?? (() => testButton?.focus()))();
+		then();
 	}
 	/** A-10 Change the model: the Stem model row, found by its own label. ModelPicker draws a phone `.setr` and, from
 	 *  60em, a laptop `label.row` around its select, each hidden at the other's width: the one on screen takes focus. */
@@ -129,8 +154,8 @@
 			settings = null;
 			jobs = null;
 			missing = settingsFailed = jobsFailed = false;
-			renamedTo = null;
-			renaming = forgetting = false;
+			renamedTo = refused = null;
+			renaming = forgetting = testPushed = false;
 			memAsk?.answer(false);
 			void load();
 		});
@@ -164,7 +189,8 @@
 	const status = $derived.by((): { kind: StatusKind; text: string } | null => {
 		if (!worker) return null;
 		const ws = t.admin.workers.status;
-		if (worker.status === 'problem') return { kind: 'warn', text: ws.missing };
+		if (missingModel(worker)) return { kind: 'warn', text: ws.missing };
+		if (worker.status === 'problem') return { kind: 'warn', text: ws.problem(worker.problem ?? '') };
 		if (worker.status === 'offline') return { kind: 'off', text: ws.offline(agoText(worker.lastSeen, now)) };
 		if (worker.status === 'working') return { kind: 'ok', text: ws.working };
 		return { kind: 'ok', text: ws.idle };
@@ -179,7 +205,8 @@
 	/** Turns `job` on or off; a failure throws, so the row rolls back (C-SET-01). */
 	async function setDoes(job: JobType, on: boolean, undoable = true, wid = id): Promise<void> {
 		const who = name;
-		const busy = worker?.status === 'working';
+		// Only a job of this type finishes first: one running Timing goes on when Splitting is turned off anyway.
+		const busy = !!worker?.now && jobTypeOf(worker.now.kind) === job;
 		const res = await call<WorkerSettings>(`/api/admin/workers/${encodeURIComponent(wid)}/settings`, {
 			method: 'PUT',
 			body: JSON.stringify({ does: { [job]: on } })
@@ -319,18 +346,27 @@
 			body: JSON.stringify({ [job]: patch })
 		});
 		if (!res.ok) {
+			const error = 'detail' in res ? (res.detail?.error as string | undefined) : undefined;
 			const why =
-				res.code === 'model_missing' && model
-					? w.toast.loadFailed(who, model, 'detail' in res ? (res.detail?.error as string | undefined) : undefined)
-					: undo
-						? t.admin.common.undoFailed
-						: w.toast.failed;
+				res.code === 'offline_worker'
+					? w.toast.wentOffline(who)
+					: res.code === 'model_missing' && model
+						? w.toast.loadFailed(who, model)
+						: undo
+							? t.admin.common.undoFailed
+							: w.toast.failed;
 			toast.fail(why, { durationMs: 6000 });
+			if (wid === id) refused = res.code === 'model_missing' && error ? { job, error } : null;
 			throw new Error(res.code);
 		}
-		if (wid === id) settings = res.data;
+		if (wid === id) {
+			settings = res.data;
+			refused = null;
+		}
 		toast.info(said, { durationMs: 4000 });
 	}
+	/** A refused model load's own line from the worker, under its card until the next save there (§5, #4868). */
+	let refused = $state<{ job: ProfileJob; error: string } | null>(null);
 	/** A-08 §5 "Too big for the GPU": the confirm open now, and how it answers the pick waiting on it. */
 	let memAsk = $state<{ need: number; have: number; answer: (yes: boolean) => void } | null>(null);
 	const askMem = (need: number, have: number) =>
@@ -351,6 +387,7 @@
 	const stepTo = (kind: 'stems' | 'asr', model: string, label: string, save: () => Promise<unknown>) =>
 		saveStep(catalogue, kind, model, save, () => toast.fail(w.toast.notHere(label), { durationMs: 4000 }));
 	const asrLabel = (id: string) => catalogue?.asr.find((m) => m.id === id)?.label ?? id;
+	const asrRank = (id: string) => catalogue?.asr.find((m) => m.id === id)?.rank;
 	const alignerLabel = (id: string) =>
 		t.admin.log.aligners[id] ?? catalogue?.aligners.find((m) => m.id === id)?.label ?? id;
 
@@ -378,8 +415,12 @@
 	{#if isOverride(job, field)}
 		<svelte:element this={inRow ? 'span' : 'p'} class="line changed" class:in-row={inRow}>
 			<Info aria-hidden="true" />{j.line.changed} ·
-			<button type="button" class="reset" disabled={Boolean(off)} onclick={() => void resetField(job, field, shown)}
-				>{j.line.reset}</button
+			<!-- Dimmed, a tap says why (#5202): a disabled button takes no tap. -->
+			<button
+				type="button"
+				class="reset"
+				aria-disabled={Boolean(off)}
+				onclick={() => (off ? tapReason(off) : void resetField(job, field, shown))}>{j.line.reset}</button
 			>
 		</svelte:element>
 	{/if}
@@ -421,6 +462,7 @@
 				href={offline ? undefined : `${here}?test`}
 				disabled={offline || Boolean(off)}
 				disabledReason={offline ? undefined : off}
+				onclick={() => (testPushed = true)}
 				aria-describedby={offline ? 'w-offline' : undefined}><Check aria-hidden="true" />{w.test}</Button
 			>
 			<Button
@@ -503,6 +545,11 @@
 									models={STEM_STEPS.map((s) => stemLabel(s.model))}
 									value={stepOf(eff.stems.model)}
 									model={stemLabel(eff.stems.model)}
+									nearest={nearestStep(
+										STEM_STEPS.map((x) => x.model),
+										eff.stems.model,
+										stemRank
+									)}
 									disabledReason={off}
 									onchange={(step) => {
 										const m = STEM_STEPS[step]!.model;
@@ -561,7 +608,7 @@
 									}}
 								>
 									<!-- Only a device set by hand names the variable; else the worker picked it (#5202). -->
-									{#snippet helperLine()}{#if worker.profile?.handSet?.includes('device')}{j.device.help}
+									{#snippet helperLine()}{#if worker.device.fromEnv}{j.device.help}
 											<code class="env">ENCORE_DEVICE</code>{:else}{j.device.picked}{/if}{/snippet}
 								</SettingsRow>
 							{:else if eff && job === 'align'}
@@ -601,6 +648,7 @@
 									models={ASR_STEPS.map(asrLabel)}
 									value={ASR_STEPS.indexOf(eff.align.asrModel)}
 									model={asrLabel(eff.align.asrModel)}
+									nearest={nearestStep(ASR_STEPS, eff.align.asrModel, asrRank)}
 									disabledReason={off}
 									onchange={(step) => {
 										const m = ASR_STEPS[step]!;
@@ -626,6 +674,9 @@
 											inRow
 										)}{/snippet}
 								</ModelPicker>
+							{/if}
+							{#if refused?.job === job}
+								<div class="refused"><ErrorLine id="w-refused" text={refused.error} /></div>
 							{/if}
 						{:else if !missing && !settingsFailed}
 							<Skeleton class="h-tap w-full" />
@@ -659,10 +710,6 @@
 						<div>
 							<dt>{w.machine.version}</dt>
 							<dd>{worker.version || w.machine.none}</dd>
-						</div>
-						<div data-row="core-version">
-							<dt>{w.machine.coreVersion}</dt>
-							<dd>{s.box?.version || w.machine.none}</dd>
 						</div>
 						<div>
 							<dt>{w.machine.runsIn}</dt>
@@ -994,5 +1041,12 @@
 		font-weight: var(--enc-font-weight-semibold);
 		text-decoration: underline;
 		cursor: pointer;
+	}
+	.refused {
+		padding: var(--enc-space-xs) var(--enc-space-base);
+	}
+	.reset[aria-disabled='true'] {
+		color: var(--enc-color-text-dim);
+		cursor: default;
 	}
 </style>

@@ -204,7 +204,7 @@ describe('PUT …/lyrics and POST …/lyrics/undo (D-46)', () => {
 				]
 			})
 		);
-		expect(out).toMatchObject({ lineCount: 3, rev: 1 });
+		expect(out).toMatchObject({ lineCount: 3, rev: 1, undoMs: 10_000 });
 		expect(song.lyricsOverrideText).toBe('Well sometimes I go out\nand I look across the water\nand I wonder');
 		expect(app.jobs.findLive('m1', 'align')).not.toBeNull();
 		expect(new LyricsReports(app.db).listOpen()).toEqual([]);

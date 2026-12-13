@@ -98,6 +98,10 @@ key the route doesn't take, or a value out of range, is a `400` and writes nothi
   (421) has already refused any name that isn't an IP, `localhost`, the join address or an allowed one.
   `DELETE /network` forgets it and answers `NetworkInfo`; `409 stale` while it is the join address.
   `POST /network/check` fetches `<joinOrigin>/health` (5 s, no redirects) and keeps the result as `lastCheck`.
+  The admin's browser checks the same address with `HEAD /api/ping` (#5202), a SvelteKit route on the one server, so
+  it has no listener or port of its own and passes the host allowlist like every request. It is open, since a browser
+  on another origin sends no cookie (`no-cors`), and it answers an empty `204` with `cache-control: no-store` and
+  nothing else: no version, runtime, room or host, which `/health` names. Only `HEAD`; route-walk lists it as open.
   Any well-formed origin is taken, not only the offered ones D-46 names: a proxy address is typed in, so it is in no
   list before it is saved.
 - **Sources** (A-15). `GET /api/admin/sources` -> `SourcesInfo`: YouTube is ok while a connected worker can fetch
@@ -487,7 +491,8 @@ into a worker's file, so it survives eviction and a remake (`src/lib/server/jobs
     reports, remake options and its lyrics: the shown lines (200, or all with `?lines=all`), their source, the
     sources it has, the nudge and the rev.
   - `PUT /api/admin/library/{id}/lyrics { source?, offsetMs?, lines?: {index, text}[], rev? }` answers
-    `{ undo, lineCount, rev }` and sends a room `queue:sync`, so the TV picks up the new ref at once. `source`
+    `{ undo, lineCount, rev, undoMs }` (`undoMs` is how long `undo` holds, which A-12's toast lasts) and sends a
+    room `queue:sync`, so the TV picks up the new ref at once. `source`
     (`lrclib`, `captions`, `asr`) re-times that stored candidate; `null` is Back to automatic (shortcut: not in
     D-46, for the old song page). `lines` edits the shown lines by index: one past the end adds a line, an empty one
     drops it (up to 400 of 300 characters), and the whole text is re-timed. A source and line edits in one save are
@@ -2377,7 +2382,8 @@ and serves nothing, so the worst case is a byte count in the admin library total
   is who asked and `admin` is the oldest admin login's display name, or null when there is none (the client then
   says "the box's admin", DL-BLD-57). `POST /api/admin/needs-you/ask-{checkId}/seen` (admin only) marks it seen
   (D-46): a `needs_you_seen` row by item id, so the item stays in Needs you with `seen: true` and the phone keeps
-  "Asked …". `DELETE` on the same path is its Undo, within 10 s of the mark (`410 undo_expired` after; `404` when it
+  "Asked …". It answers `{ undoMs }` (`SEEN_UNDO_MS`, 10 s), the window the admin's Undo toast lasts. `DELETE` on the
+  same path is its Undo, within that window (`410 undo_expired` after; `404` when it
   isn't marked). Asking again, or the check reporting ready, clears the ask and the flag. An ask reaches a connected admin as an
   `admin.needs-you` delta within one 250 ms window ([The admin channel](#the-admin-channel)); otherwise it is stored
   and the admin sees it at their next sign-in.
@@ -3680,8 +3686,12 @@ undo_expired`. The row is deleted when the window ends, or at the next boot if a
   it) and the wire's revision as `protocol`, the `PROTOCOL` that `contract/core/events.ts` and the worker's
   `protocol/frames.py` both hold (`worker-wire.test.ts` keeps them equal). Bump it with any change an older peer
   must be told apart by. A worker on an older one, or with none (0), is never refused: core logs it once per worker
-  id, and A-07 marks its row "Needs an update" while it is connected. Its page shows the worker's version beside
-  core's.
+  id, and A-07 marks its row "Needs an update" while it is connected. Its page shows the worker's version (#4868:
+  core's is A-21's, not a Machine fact).
+- **`device.fromEnv`.** A connected worker whose profile lists `device` in `handSet` (its `ENCORE_DEVICE` picked it)
+  carries `device.fromEnv: true`, so A-08 names the variable only then (#5202).
+- **A worker gone before it was asked.** A settings save whose worker left the registry between the read and the ask
+  is `503 offline_worker` with nothing saved; a worker that refuses stays `422` (#4868).
 - `GET /api/admin/workers/<id>/jobs?limit=10` (max 50) lists its finished attempts as `AttemptRow`s, newest first,
   every outcome, without a waiting surprise's song (D-46).
 - Limits (DL-BLD-35). A worker socket speaks for one id, the one its first `worker:hello` named

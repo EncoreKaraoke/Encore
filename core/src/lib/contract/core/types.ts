@@ -110,6 +110,9 @@ export interface LibrarySizes {
 /** How long a library delete waits for Undo. */
 export const DELETE_UNDO_MS = 10_000;
 
+/** How long Mark as seen waits for Undo (D-46); the route answers it as `undoMs`. */
+export const SEEN_UNDO_MS = 10_000;
+
 /** How long a Remove on the People page waits for Undo (proposal 50). */
 export const REMOVE_UNDO_MS = 10_000;
 

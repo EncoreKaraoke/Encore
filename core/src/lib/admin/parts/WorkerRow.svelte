@@ -12,6 +12,7 @@
 	import DeviceBadge from './DeviceBadge.svelte';
 	import StatusChip, { type StatusKind } from './StatusChip.svelte';
 	import { agoText } from './ago';
+	import { jobTypeOf } from '../worker';
 
 	interface WorkerRowProps {
 		worker: Worker;
@@ -26,8 +27,6 @@
 
 	const w = t.admin.workers;
 	const JOBS: readonly JobType[] = ['fetch', 'stems', 'align'];
-	const baseJob = (kind: string): JobType =>
-		kind.startsWith('align') ? 'align' : kind === 'fetch' ? 'fetch' : 'stems';
 
 	// A-07 § Status words: Working is `ok`, a problem `warn`.
 	const status = $derived.by((): { kind: StatusKind; text: string } => {
@@ -37,7 +36,7 @@
 		if (worker.status === 'working') return { kind: 'ok', text: w.status.working };
 		return { kind: 'ok', text: w.status.idle };
 	});
-	const doing = $derived(worker.now ? w.doing[baseJob(worker.now.kind)] : null);
+	const doing = $derived(worker.now ? w.doing[jobTypeOf(worker.now.kind)] : null);
 	const offline = $derived(worker.status === 'offline');
 </script>
 

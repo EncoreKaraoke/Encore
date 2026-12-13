@@ -2,7 +2,32 @@
 import { expect, test } from 'bun:test';
 import type { Worker } from '$lib/contract/state';
 import { adminFixture } from '$lib/admin/fixtures';
-import { lastOnlineFor, machineLine, saveStep } from '$lib/admin/worker';
+import {
+	ASR_STEPS,
+	jobTypeOf,
+	lastOnlineFor,
+	machineLine,
+	nearestStep,
+	saveStep,
+	STEM_STEPS,
+	stemRank
+} from '$lib/admin/worker';
+
+test('#4868: a model on no step puts the thumb on the last step ranked at or below it; unranked, on Faster', () => {
+	const stems = STEM_STEPS.map((s) => s.model);
+	expect(nearestStep(stems, 'htdemucs_ft', stemRank)).toBe(1);
+	const ranks: Record<string, number> = { htdemucs: 1, htdemucs_ft: 2, 'bs-roformer-1297': 4, between: 3 };
+	expect(nearestStep(stems, 'between', (id) => ranks[id])).toBe(1);
+	expect(nearestStep(stems, 'unranked', (id) => ranks[id])).toBe(0);
+	const asr: Record<string, number> = { tiny: 1, base: 2, small: 3, medium: 4, 'large-v3': 5, turbo: 4.5 };
+	expect(nearestStep(ASR_STEPS, 'turbo', (id) => asr[id])).toBe(ASR_STEPS.indexOf('medium'));
+});
+
+test("#4868: a running job's type, for the turn-off toast's tail", () => {
+	expect(jobTypeOf('align-remake')).toBe('align');
+	expect(jobTypeOf('fetch')).toBe('fetch');
+	expect(jobTypeOf('stems-upgrade')).toBe('stems');
+});
 
 const NOW = Date.parse('2026-12-02T22:05:00.000Z');
 

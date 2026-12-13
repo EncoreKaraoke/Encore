@@ -72,11 +72,18 @@ export interface LibraryDetail {
 	remakeOptions: { id: string; label: string }[];
 }
 
-/** `PUT /api/admin/library/{mediaId}/lyrics`'s answer: the `undo` for `…/lyrics/undo`, the lines now, the new rev. */
+/** `PUT /api/admin/library/{mediaId}/lyrics`'s answer: the `undo` for `…/lyrics/undo` while `undoMs` is open, the
+ *  lines now, the new rev. */
 export interface LyricsSaveAnswer {
 	undo: string;
 	lineCount: number;
 	rev?: number;
+	undoMs: number;
+}
+
+/** `POST /api/admin/needs-you/{id}/seen`: its `DELETE` undoes it while `undoMs` is open. */
+export interface NeedsYouSeenAnswer {
+	undoMs: number;
 }
 
 /** `DELETE /api/admin/library/{mediaId}`: the song is out now and its files go when `undoMs` closes. */
