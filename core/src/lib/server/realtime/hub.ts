@@ -64,6 +64,8 @@ export interface HubDeps {
 	canMake?: () => boolean;
 	/** Optional: whether anything connected can fetch a search result (`WorkerHub.canFetch`), for the sync. */
 	canFetch?: () => boolean;
+	/** Optional: whether anything connected can make a key ahead (`WorkerHub.canShift`, #5645), for the sync. */
+	canShift?: () => boolean;
 	/** Optional: Up for grabs for the lobby (`media/up-for-grabs.ts`); undefined leaves the field off the sync. */
 	upForGrabs?: () => UpForGrabsSong[] | undefined;
 	/** Optional: notified when the current entry CHANGES, for play tracking (retention's LRU signal). */
@@ -699,7 +701,15 @@ export function syncEvent(
 	state: AuthoritativeState,
 	deps?: Pick<
 		HubDeps,
-		'mediaById' | 'listSingers' | 'listOnline' | 'listAway' | 'getSettings' | 'canMake' | 'canFetch' | 'upForGrabs'
+		| 'mediaById'
+		| 'listSingers'
+		| 'listOnline'
+		| 'listAway'
+		| 'getSettings'
+		| 'canMake'
+		| 'canFetch'
+		| 'canShift'
+		| 'upForGrabs'
 	>
 ): Extract<ServerEvent, { type: 'queue:sync' }> {
 	return {
@@ -713,6 +723,7 @@ export function syncEvent(
 		settings: deps?.getSettings?.(),
 		canMake: deps?.canMake?.(),
 		canFetch: deps?.canFetch?.(),
+		canShift: deps?.canShift?.(),
 		upForGrabs: deps?.upForGrabs?.()
 	};
 }

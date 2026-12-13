@@ -10,7 +10,9 @@ import { syncEvent } from '$lib/server/realtime/hub';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { DEFAULT_EFFECTIVE_SETTINGS, type EffectiveSettings } from '$lib/contract';
 
-const MAKER = [requiredCapability('stems'), requiredCapability('align')];
+// With `shift`, as every worker whose ffmpeg has rubberband offers (#4514), so `canShift` (#5645) moves only where a
+// test says.
+const MAKER = [requiredCapability('stems'), requiredCapability('align'), 'shift'];
 
 function fleet(settings?: EffectiveSettings) {
 	const registry = new WorkerRegistry();
@@ -171,15 +173,32 @@ test('the sync carries each verdict as one boolean, and nothing about the worker
 	const ev = syncEvent(new AuthoritativeState(), {
 		mediaById: new Map(),
 		canMake: () => false,
-		canFetch: () => false
+		canFetch: () => false,
+		canShift: () => false
 	});
-	expect(ev.canMake).toBe(false);
-	expect(ev.canFetch).toBe(false);
+	expect([ev.canMake, ev.canFetch, ev.canShift]).toEqual([false, false, false]);
 	expect(Object.keys(ev).filter((k) => /worker|host/i.test(k))).toEqual([]);
 	// A caller that cannot know omits them, which a client reads as "no info".
 	const bare = syncEvent(new AuthoritativeState(), { mediaById: new Map() });
-	expect([bare.canMake, bare.canFetch]).toEqual([undefined, undefined]);
+	expect([bare.canMake, bare.canFetch, bare.canShift]).toEqual([undefined, undefined, undefined]);
 });
+
+test('#5645: a worker that cannot make keys turns canShift off after the same grace, said once; one that can, on', () =>
+	withFakeTimers(() => {
+		const { hub, join, leave, told } = fleet();
+		join('plain', [requiredCapability('stems'), requiredCapability('align'), requiredCapability('fetch')]);
+		jest.advanceTimersByTime(MAKER_GRACE_MS - 1);
+		expect(hub.canShift()).toBe(true);
+		jest.advanceTimersByTime(1);
+		expect([hub.canMake(), hub.canShift()]).toEqual([true, false]);
+		expect(told).toHaveLength(1);
+		join('shifter', ['shift']);
+		expect(hub.canShift()).toBe(true);
+		expect(told).toHaveLength(2);
+		leave('shifter');
+		jest.advanceTimersByTime(MAKER_GRACE_MS);
+		expect(hub.canShift()).toBe(false);
+	}));
 
 // Proposal 24, PR 2: an uploads-only box (no yt-dlp) makes library files but cannot fetch a search result.
 const FETCH = requiredCapability('fetch');

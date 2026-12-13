@@ -74,6 +74,8 @@ export interface Turn {
 	/** #4514: the turn's key once a worker has made it, so the TV plays it pre-shifted. A key, not a flag, so an
 	 *  optimistic key change on the phone never shows the old key's readiness. Absent at key 0 or while unmade. */
 	madeKey?: number;
+	/** #5645: the turn's key went to a worker and came back unmade, with nothing still making it. Absent is no. */
+	keyUnmade?: true;
 	/** The guide level this turn plays at: its own preset, else the room's default. */
 	guideLevel: number;
 	/** The turn's own guide preset; null while it follows the room's default (#3587). */
@@ -130,8 +132,8 @@ export interface Now {
 	durationSec: number;
 	pausedBy?: PersonRef;
 	keyShift: number;
-	/** #4514: the key the TV's file was made in, picked at the song's start (`PlaybackState.bakedKey`): what a TV that
-	 *  can't change the key plays (#5645). Absent: the original files. */
+	/** #4514: the key the TV's file was made in, picked at the song's start (`PlaybackState.bakedKey`). With
+	 *  `keyChange` 'made' it is the key heard (#5645). Absent: the original files. */
 	bakedKey?: number;
 	/** The guide level the song plays at, as the TV plays it: its own override, else the room's default (#3672). */
 	guideLevel: number | null;
@@ -282,6 +284,10 @@ export interface RecapTotals {
 
 export type TvStatus = 'ok' | 'reconnecting' | 'none';
 
+/** How a key the singer sets is heard (#5645). `live`: the TV re-pitches as it plays, mid-song too. `made`: the TV
+ *  can't, but a worker makes the key ahead, so On deck's key is heard from the song's start. `off`: neither. */
+export type KeyChange = 'live' | 'made' | 'off';
+
 export interface Cheers {
 	people: number;
 	cheering: string[];
@@ -306,9 +312,9 @@ export interface RoomSnapshot<C extends PhoneCheers = Cheers> {
 	/** Every song referenced above, and only those. */
 	songs: Song[];
 	cheers: C;
-	/** `canKey` (D-37 `tv:caps`, #5645): can the room's TV change the key? Every phone Key control reads it, with or
-	 *  without a song on stage. Absent is yes. */
-	tv: { status: TvStatus; canKey?: boolean };
+	/** `canKey` (D-37 `tv:caps`, #5645): can the room's TV change the key live? `keyChange`: how a key the singer sets is
+	 *  heard (`KeyChange`). Every phone Key control reads them, with or without a song on stage. Absent is yes and live. */
+	tv: { status: TvStatus; canKey?: boolean; keyChange?: KeyChange };
 	recap: RecapTotals;
 }
 
@@ -326,7 +332,7 @@ export type Delta =
 	| ({ type: 'cheers' } & PhoneCheers)
 	| { type: 'room.patch'; patch: Partial<RoomView> }
 	| { type: 'me.patch'; patch: Partial<MeView> }
-	| { type: 'tv.status'; status: TvStatus; canKey?: boolean }
+	| { type: 'tv.status'; status: TvStatus; canKey?: boolean; keyChange?: KeyChange }
 	| { type: 'recap'; recap: RecapTotals }
 	| { type: 'turn.you-up'; turnId: string }
 	| { type: 'room.removed-you'; by: PersonRef }
@@ -548,8 +554,8 @@ export interface TvSnapshot {
 	now:
 		| (Now & {
 				lyricsUrl: string;
-				/** `bakedKey` (#4514): the key both files were made in, absent for the original files; the TV shifts live
-				 *  only by `keyShift - bakedKey`. */
+				/** `bakedKey` (#4514): the key the played file (`guideUrl`, else `stemsUrl`) was made in, absent for the
+				 *  original files; the TV shifts live only by `keyShift - bakedKey`. Only the played file is made (#5645). */
 				audio: { stemsUrl: string; guideUrl?: string; bakedKey?: number };
 				beat?: BeatData;
 				/** The song on stage, as `TvTurn.song` (T-04, T-09, T-13); absent when it isn't in the room's list. */

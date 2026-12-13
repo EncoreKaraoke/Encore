@@ -3303,8 +3303,8 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
     0–100 %, that sends the exact level once the guest settles (#5489, an owner ruling past the kit's three steps).
   - Each change sends `play.key` or `play.guide` at once, shows at once and rolls back on a refusal. A landed key
     change toasts "Key +1 on the TV now" for 2 s.
-  - Key waits while the TV can't change it (`party.canKey`, as On deck's) and the guide while the song has none, each saying why.
-    A waiting Key shows the key heard, `now.bakedKey` (or 0).
+  - Key waits while the TV can't change it (`party.canKey`) and the guide while the song has none, each saying why. A
+    waiting Key shows the key heard, `now.bakedKey` (or 0), the key the box made the song in (#5645).
     Offline both are aria-disabled and a tap toasts "Reconnecting… try again in a moment" (#5130); Done always
     closes.
   - When the song leaves the stage, the sheet goes and its entry is emptied (`dropSheet`), so Back or Forward never
@@ -3357,9 +3357,12 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
 - **Key and guide** are set here (C8's `KeyStepper` and `GuideSwitch`): each change sends `turn.prefs` with both,
   shows at once and rolls back on a refusal (AR-22). The guide's ⋯ opens the same fine level slider as G-26 (#5489).
   Once the box has made the song in that key (`Turn.madeKey`, #4514), an ok tag "+2 ready" shows under the stepper;
-  it hides as soon as the key shown differs, before the server answers. While the room's TV can't change the key
-  (`party.canKey`, #5645), Key waits with G-26's reason at the key the TV will play: a made key with its tag, else 0.
-  You're up and G-26 show `now.bakedKey` (or 0), the key the song's file was made in.
+  it hides as soon as the key shown differs, before the server answers. How the key is heard is `party.keyChange`
+  (#5645). `live`: the TV shifts it, so only the ready tag shows. `made`: the TV can't, but the box makes the key ahead,
+  so Key stays on and the tag says how that's going: "+2 · making" (neutral) until it's made, "+2 ready" once it is,
+  "Can't make +2" (warn, `Turn.keyUnmade`) when the box tried and couldn't. `off`: Key waits with G-26's reason at the
+  key the TV will play: a made key with its tag, else 0. You're up and G-26 show the key heard: the turn's own on a TV that shifts, else `now.bakedKey` (or 0).
+  Mid-song Key on G-26 stays live-only.
 - **I'm ready** sends `turn.ready` (toast "Ready"), then the tag "Ready. Waiting for Priya" (the
   lead on stage, or the TV) and I'm not ready after all. Under it: Wait a turn (G-22's rule) and Leave the
   line (`line.step-out`, Undo steps back in). The footer is sticky inside the card. On a screen under 16em wide (320 × 130 %)

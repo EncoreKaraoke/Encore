@@ -248,10 +248,11 @@ export function clampKeyShift(semitones: number): number {
 	return Math.max(-MAX_KEY_SHIFT, Math.min(MAX_KEY_SHIFT, Math.trunc(semitones)));
 }
 
-/** One key a `shift` job made: the song's stems again, `key` semitones away (#4514). */
+/** One key a `shift` job made: the song's stems again, `key` semitones away (#4514). Only the file the TV plays
+ *  (#5645): the guide mix when the song has one, else the instrumental. Keys made before that have both. */
 export interface MadeKey {
 	key: number;
-	instrumental: string;
+	instrumental?: string;
 	guideMix?: string;
 }
 

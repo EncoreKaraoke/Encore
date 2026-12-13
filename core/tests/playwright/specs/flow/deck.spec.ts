@@ -107,6 +107,27 @@ test("#5645: a TV that can't change the key: Key waits at 0 with the reason, as 
 	});
 });
 
+test("#5645: a TV that can't change the key with a box that makes it: Key stays on and says how the key is going", async ({
+	room
+}) => {
+	const page = await samOnTurn(room);
+	const deck = page.locator(DECK);
+	const key = deck.getByRole('group', { name: 'Key' });
+	const tag = deck.locator('[data-region="turn-key-made"]');
+	await whileOnDeck(room, page, 'duet', 'key-two,key-made', async () => {
+		await expect(key.getByRole('button', { name: 'Key up' })).toBeEnabled();
+		await expect(key).not.toHaveAccessibleDescription('Key change is off on this TV.');
+		await expect(tag).toHaveText('+2 · making');
+	});
+	await whileOnDeck(room, page, 'duet', 'key-two,key-made,key-unmade', async () => {
+		await expect(tag).toHaveText("Can't make +2");
+	});
+	await whileOnDeck(room, page, 'duet', 'deck-key-ready,key-made', async () => {
+		await expect(deck.locator('[data-region="turn-key-ready"]')).toHaveText('+2 ready');
+		await expect(tag).toHaveCount(0);
+	});
+});
+
 test("#5339: on deck as the duet's partner, I drop out and no Wait a turn", async ({ room }) => {
 	const page = await samOnTurn(room);
 	const deck = page.locator(DECK);

@@ -1496,6 +1496,9 @@ export const en = keepDots({
 			readyTagTv: 'Ready. Waiting for the TV',
 			// #4514: the box made the song in this key, so the TV plays it pre-shifted.
 			keyReady: (key: number) => `${key > 0 ? '+' : '−'}${Math.abs(key)} ready`,
+			// #5645: a TV that can't change the key plays only a key the box made, so On deck says how that's going.
+			keyMaking: (key: number) => `${key > 0 ? '+' : '−'}${Math.abs(key)} · making`,
+			keyUnmade: (key: number) => `Can't make ${key > 0 ? '+' : '−'}${Math.abs(key)}`,
 			prepTitle: 'Still getting your song ready',
 			prepSingOther: 'Sing another'
 		},

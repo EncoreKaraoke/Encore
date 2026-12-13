@@ -359,8 +359,9 @@ none silent. The cost is RAM: about 1 GB more per worker while a song separates.
 A singer who sets a key on On deck gets that key made here, so the TV plays a file already in the key
 rather than shifting it live on the audio thread (#4514, #2546). Core sends the song's published
 instrumental and guide mix and the keys that queued singers want. `steps/shift.py` runs ffmpeg's
-`rubberband` filter once per key and stem, then places every file, or none, under a tagged name
-(`<media>-<tag>kp2-instrumental.flac` for +2, `km2` for -2). The completion names the instrumental it
+`rubberband` filter once per key on the file the TV plays: the guide mix whenever the song has one, at
+every guide level, else the instrumental (#5645). It then places every file, or none, under a tagged name
+(`<media>-<tag>kp2-guidemix.flac` for +2, `km2` for -2). The completion names the instrumental it
 was made `from`, so core can drop a result made from stems that have since changed.
 
 | choice | why |
@@ -374,7 +375,8 @@ was made `from`, so core can drop a result made from stems that have since chang
 On Chosen, Fly Away and MAYDAY, keys −3 and +2, through `run_shift`: every made file (12) had 0 clipped samples, and
 its RMS was within 0.16 dB of its source. Onsets moved −10 ms at −3 and +5 ms at +2, the same on the guide mix's
 instrumental and vocal pairs. Lengths matched the source to the sample, except Fly Away at +2, which was 41 samples
-(0.9 ms) short at the end. A job making both stems in 2 keys took 32–41 s on a shared 32-core aarch64 box.
+(0.9 ms) short at the end. A job making both stems in 2 keys took 32–41 s on a shared 32-core aarch64 box; making
+the played file alone does half that work.
 
 ## 3. The audio profile
 

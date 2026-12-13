@@ -74,6 +74,9 @@ export type ServerEvent =
 			// Whether any connected worker can FETCH a search result (`WorkerHub.canFetch`, same grace). A library upload
 			// needs no fetch, so a box with no yt-dlp can make while this is false. A boolean only, like `canMake`.
 			canFetch?: boolean;
+			// Whether any connected worker can make a key ahead (`WorkerHub.canShift`, same grace, #5645), so a TV that
+			// can't change the key live still plays the singer's. A boolean only, like `canMake`.
+			canShift?: boolean;
 			// Up for grabs (proposal 42): at most three ready songs for the lobby, present only while nothing is queued and
 			// the host's switch is on. Songs only: no singer id, name or colour ever rides here.
 			upForGrabs?: UpForGrabsSong[];

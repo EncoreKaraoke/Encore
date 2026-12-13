@@ -142,7 +142,8 @@
 			when={deckWhenLine}
 			keyShift={deckPrefs.keyShift}
 			keyReady={deckTurn.madeKey !== undefined && deckTurn.madeKey === deckPrefs.keyShift}
-			canKey={party.canKey}
+			keyChange={party.keyChange}
+			keyUnmade={!!deckTurn.keyUnmade && deckTurn.keyShift === deckPrefs.keyShift}
 			guideLevel={deckPrefs.guideLevel}
 			ready={deckTurn.ready}
 			waitingFor={stage?.singer ?? null}

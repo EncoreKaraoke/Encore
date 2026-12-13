@@ -24,10 +24,11 @@ export function parseMadeKeys(mediaId: string, raw: unknown): MadeKeys | undefin
 	for (const m of made) {
 		if (!m || typeof m !== 'object') continue;
 		const { key, instrumental, guideMix } = m as Record<string, unknown>;
-		if (!isKey(key) || !madeFileOf(mediaId, instrumental, 'instrumental')) continue;
-		if (!instrumental.includes(`k${key > 0 ? 'p' : 'm'}${Math.abs(key)}-`)) continue;
-		const mix = madeFileOf(mediaId, guideMix, 'guidemix') ? { guideMix } : {};
-		byKey.set(key, { key, instrumental, ...mix });
+		if (!isKey(key)) continue;
+		const inKey = (ref: string) => ref.includes(`k${key > 0 ? 'p' : 'm'}${Math.abs(key)}-`);
+		const inst = madeFileOf(mediaId, instrumental, 'instrumental') && inKey(instrumental) ? { instrumental } : {};
+		const mix = madeFileOf(mediaId, guideMix, 'guidemix') && inKey(guideMix) ? { guideMix } : {};
+		if (inst.instrumental || mix.guideMix) byKey.set(key, { key, ...inst, ...mix });
 	}
 	return byKey.size > 0 ? { from, made: [...byKey.values()].sort((a, b) => a.key - b.key) } : undefined;
 }
@@ -37,16 +38,18 @@ export function liveMadeKeys(m: Pick<Media, 'instrumentalRef' | 'madeKeys'> | un
 	return m?.madeKeys && m.instrumentalRef && m.madeKeys.from === m.instrumentalRef ? m.madeKeys.made : [];
 }
 
-/** The made key a song plays at `key`, if it can stand in for every file the song plays: a song with a guide mix
- *  needs the key's mix too. Undefined: the original files, shifted live. */
+/** The made key a song plays at `key`, if it has the file the TV plays (`srcOf`): the key's guide mix when the song
+ *  has one, else its instrumental. Undefined: the original files, shifted live. */
 export function playableMadeKey(m: Media | undefined, key: number): MadeKey | undefined {
 	if (!m || key === 0 || !isPlayable(m)) return undefined;
 	const made = liveMadeKeys(m).find((k) => k.key === key);
-	return made && (!m.guideMixRef || made.guideMix) ? made : undefined;
+	return made && (m.guideMixRef ? made.guideMix : made.instrumental) ? made : undefined;
 }
 
-const refsOf = (made: readonly MadeKey[]) =>
-	made.flatMap((k) => (k.guideMix ? [k.instrumental, k.guideMix] : [k.instrumental]));
+/** A made key's files, whichever it has. */
+export const refsOfKey = (k: MadeKey): string[] => [k.instrumental, k.guideMix].filter((r): r is string => !!r);
+
+const refsOf = (made: readonly MadeKey[]) => made.flatMap(refsOfKey);
 
 /** Every file the song's made keys name, stale ones included: retention and deletes must still see them. */
 export function madeKeyRefsOf(m: Pick<Media, 'madeKeys'> | undefined): string[] {

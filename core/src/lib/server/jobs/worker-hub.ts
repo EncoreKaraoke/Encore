@@ -22,7 +22,14 @@ import { DEFAULT_MODEL_PROFILE, normalizeOverrides, processSettingsOf } from '..
 import { releaseVersion } from '../release-version';
 import { publishStemFormat, toRelativeKey, stemOutputTag, stemTagOf, lyricsTagOf } from '../media/paths';
 import { queueSidecarTask } from '../media/sidecar';
-import { applyMadeKeys, isShiftTagOf, liveMadeKeyRefsOf, parseMadeKeys } from '../media/made-keys';
+import {
+	applyMadeKeys,
+	isShiftTagOf,
+	liveMadeKeyRefsOf,
+	liveMadeKeys,
+	parseMadeKeys,
+	refsOfKey
+} from '../media/made-keys';
 import { PRESENT_BOUND_MS } from '../media/present';
 import { ASR_COMPUTE_TYPES, LYRICS_NOTES, PROFILE_SETTINGS, isTerminalJob, WORKER_STAGES } from '../../contract';
 import { OUTSTANDING_CHAIN, type JobRepository, type TakenBy } from './repository';
@@ -201,13 +208,17 @@ export function positiveMs(raw: string | undefined): number | undefined {
  *  is back within 4.5 s of core listening, inside this grace for a blip and for a core restart. */
 export const MAKER_GRACE_MS = 10_000;
 
+/** #5645: how long a song's wanted keys hold still before a `shift` is filed. Checked on the 3 s tick. */
+export const KEY_SETTLE_MS = 2_000;
+
 /** The steps EVERY song needs before it can be sung (both gates in `contract/queue/gates.ts`). Not `fetch`: a library
  *  upload needs none, so a fleet without a fetcher still makes those; a search result it cannot fetch is told per turn,
  *  by `unservable`, as before. */
 const MAKES_KARAOKE: readonly JobType[] = ['stems', 'align'];
 
-/** The two room verdicts `queue:sync` carries, each a boolean with its own grace clock. */
-type MakerVerdict = 'canMake' | 'canFetch';
+/** The room verdicts `queue:sync` carries, each a boolean with its own grace clock. `canShift`: something connected
+ *  makes keys ahead (#5645), so a TV that can't change the key live still plays the singer's key. */
+type MakerVerdict = 'canMake' | 'canFetch' | 'canShift';
 
 /** How the TTL's failure names its cause in `jobs.error`, read back by /api/library so a client that loads after
  *  the failure still says "no maker" rather than "that song didn't work". */
@@ -550,9 +561,15 @@ export class WorkerHub {
 	/** What the room was last told by `canMake()` and `canFetch()`. TRUE at boot, inside the grace: after a core restart
 	 *  the worker redials within seconds, and starting false flashed "can't make" on the TV until its hello landed. A
 	 *  box with no worker says so once the grace runs out. */
-	#verdict: Record<MakerVerdict, boolean> = { canMake: true, canFetch: true };
+	#verdict: Record<MakerVerdict, boolean> = { canMake: true, canFetch: true, canShift: true };
 	/** Armed while the fleet lacks one and the room still reads it true (MAKER_GRACE_MS). */
-	#grace: Record<MakerVerdict, ReturnType<typeof setTimeout> | null> = { canMake: null, canFetch: null };
+	#grace: Record<MakerVerdict, ReturnType<typeof setTimeout> | null> = {
+		canMake: null,
+		canFetch: null,
+		canShift: null
+	};
+	/** #5645: per song, the keys its waiting turns want and since when, so a run of ± taps makes one job. */
+	#keysSince = new Map<string, { keys: string; at: number }>();
 	/** Stem files a re-separation replaced or lost, by song, deleted once the song is out of its turn (`settle`). */
 	#stale = new Map<string, Set<string>>();
 	/** Re-separations that finished while their song was playing: the TV reloads a changed src from 0, so the new
@@ -603,6 +620,7 @@ export class WorkerHub {
 		// settings sink is not wired until the hub is constructed.
 		this.#armGrace('canMake');
 		this.#armGrace('canFetch');
+		this.#armGrace('canShift');
 	}
 
 	/** The model profile's job settings, with its downward-only quality ceiling resolved INTO
@@ -835,10 +853,14 @@ export class WorkerHub {
 	 *  the same order, which no turn waits on. */
 	#inLineOrder(jobs: readonly Job[], entries = this.#d.queueEntries()): Job[] {
 		const place = (mediaId: string) => entries.findIndex((e) => e.mediaId === mediaId && isWaiting(e));
+		const next = entries.findIndex(isWaiting);
+		// #5645: the next turn's key is what the room hears next, so it goes with the songs still to be made.
+		const chain = (j: Job) =>
+			OUTSTANDING_CHAIN.includes(j.jobType) || (j.jobType === 'shift' && next >= 0 && place(j.mediaId) === next);
 		// Background or not, in line or not, then the place, else the priority it was filed with, then age.
 		const key = (j: Job) => {
 			const at = place(j.mediaId);
-			return [OUTSTANDING_CHAIN.includes(j.jobType) ? 0 : 1, at >= 0 ? 0 : 1, at >= 0 ? at : j.priority, j.createdAt];
+			return [chain(j) ? 0 : 1, at >= 0 ? 0 : 1, at >= 0 ? at : j.priority, j.createdAt];
 		};
 		const byKey = (a: number[], b: number[]) => a.reduce((d, x, i) => d || x - b[i]!, 0);
 		return jobs
@@ -993,6 +1015,20 @@ export class WorkerHub {
 		return this.#verdict.canFetch;
 	}
 
+	/** #5645: whether a connected worker can make a key (`shift`), so a TV that can't shift live still plays one. */
+	canShift(): boolean {
+		return this.#verdict.canShift;
+	}
+
+	/** #5645: the key a waiting turn is set to was sent to a worker and came back unmade, with nothing still making it. */
+	keyUnmade(mediaId: string, key: number): boolean {
+		const m = this.#d.mediaById.get(mediaId);
+		if (key === 0 || !m || liveMadeKeys(m).some((k) => k.key === key)) return false;
+		if (!this.#keysTried.get(`${mediaId}\n${m.instrumentalRef}`)?.has(key)) return false;
+		const live = this.#d.jobs.findLive(mediaId, 'shift');
+		return !live || isTerminalJob(live.status);
+	}
+
 	/** Moves each verdict toward what the fleet offers now: true at once, false only after MAKER_GRACE_MS without. */
 	#reviewVerdicts(offered: Set<string>): void {
 		const settings = this.#processSettings();
@@ -1001,6 +1037,7 @@ export class WorkerHub {
 			MAKES_KARAOKE.every((step) => offered.has(requiredCapability(step, settings)))
 		);
 		this.#review('canFetch', offered.has(requiredCapability('fetch', settings)));
+		this.#review('canShift', offered.has('shift'));
 	}
 
 	#review(key: MakerVerdict, now: boolean): void {
@@ -1688,13 +1725,15 @@ export class WorkerHub {
 		// Only keys a waiting turn still wants: one changed, sung or gone while the job ran is not kept. No song ever named
 		// its files, so no TV can be streaming them: they go now, not when the song leaves its turn.
 		const wanted = new Set(keysAsked(job.mediaId, this.#d.queueEntries()));
-		const unwanted = (done?.made ?? []).filter((k) => own(k.instrumental) && !wanted.has(k.key));
-		const files = unwanted.flatMap((k) =>
-			k.guideMix && own(k.guideMix) ? [k.instrumental, k.guideMix] : [k.instrumental]
-		);
+		// A file not this job's own is dropped from its key; a key left with none is not one.
+		for (const k of done?.made ?? []) {
+			if (k.instrumental && !own(k.instrumental)) delete k.instrumental;
+			if (k.guideMix && !own(k.guideMix)) delete k.guideMix;
+		}
+		const ours = (done?.made ?? []).filter((k) => refsOfKey(k).length > 0);
+		const files = ours.filter((k) => !wanted.has(k.key)).flatMap(refsOfKey);
 		if (files.length) void queueSidecarTask(job.mediaId, async () => this.#d.deleteRefs?.(files));
-		const made = done && { from: done.from, made: done.made.filter((k) => own(k.instrumental) && wanted.has(k.key)) };
-		for (const k of made?.made ?? []) if (k.guideMix && !own(k.guideMix)) delete k.guideMix;
+		const made = done && { from: done.from, made: ours.filter((k) => wanted.has(k.key)) };
 		const { applied, displaced } = m && made?.made.length ? applyMadeKeys(m, made) : { applied: false, displaced: [] };
 		if (!applied) return this.#retireOwnOutput(msg, job.mediaId);
 		this.#d.persistMedia?.(job.mediaId);
@@ -1826,16 +1865,23 @@ export class WorkerHub {
 
 	/** Every tick, before `dispatch`: a key a waiting turn is set to that its ready song has not made gets a `shift`
 	 *  job (#4514). Only while some worker can make one, so no job sits unservable and fails. A queued one takes every
-	 *  key wanted when it is assigned; one running leaves the keys set since to the next tick after it ends. */
+	 *  key wanted when it is assigned; one running leaves the keys set since to the next tick after it ends. A song's
+	 *  wanted keys must hold still for KEY_SETTLE_MS first (#5645), so a run of ± taps makes one job, not one per step. */
 	makeKeys(): void {
 		const entries = this.#d.queueEntries();
 		const songs = songsWithKeys(entries);
 		for (const key of this.#keysTried.keys()) if (!songs.includes(key.split('\n')[0]!)) this.#keysTried.delete(key);
+		for (const id of this.#keysSince.keys()) if (!songs.includes(id)) this.#keysSince.delete(id);
 		if (songs.length === 0 || !this.#d.registry.list().some((w) => w.capabilities.includes('shift'))) return;
+		const now = this.#d.now();
 		for (const id of songs) {
 			const m = this.#d.mediaById.get(id);
 			const tried = this.#keysTried.get(`${id}\n${m?.instrumentalRef}`);
-			if (!keysWanted(m, entries).some((k) => !tried?.has(k))) continue;
+			const wanted = keysWanted(m, entries);
+			const seen = this.#keysSince.get(id);
+			if (seen?.keys !== wanted.join()) this.#keysSince.set(id, { keys: wanted.join(), at: now });
+			if (now - (this.#keysSince.get(id)?.at ?? now) < KEY_SETTLE_MS) continue;
+			if (!wanted.some((k) => !tried?.has(k))) continue;
 			const live = this.#d.jobs.findLive(id, 'shift');
 			if (live && !isTerminalJob(live.status)) continue;
 			this.#d.jobs.supersedeForRerun(id, 'shift');

@@ -25,6 +25,7 @@ import { patch, same } from './patch';
 
 type Cheers = PhoneRoom['cheers'];
 type TvStatus = PhoneRoom['tv']['status'];
+type KeyChange = NonNullable<PhoneRoom['tv']['keyChange']>;
 
 /** `left`, `removed`, `full` and `expired` are terminal: the server closed the socket on purpose and nothing redials
  *  (#2265). `expired` is the admin channel's 4401 (D-45). */
@@ -65,6 +66,8 @@ export class PartyStore {
 	tv = $state<TvStatus>('ok');
 	/** D-37: the room's TV can change the key. The one source for every Key control on the phone (#5645). */
 	canKey = $state(true);
+	/** #5645: how a key the singer sets is heard: live on the TV, made ahead by a worker, or not at all. */
+	keyChange = $state<KeyChange>('live');
 	recap = $state<RecapTotals | null>(null);
 
 	here = $derived([...this.people.values()].filter((p) => p.here));
@@ -81,6 +84,12 @@ export class PartyStore {
 	#unused = new Set<SongId>();
 	/* eslint-enable svelte/prefer-svelte-reactivity */
 
+	/** The TV's key answers (#5645); a server that sends no `keyChange` reads as live or off by `canKey`. */
+	#setKey(tv: { canKey?: boolean; keyChange?: KeyChange }) {
+		this.canKey = tv.canKey ?? true;
+		this.keyChange = tv.keyChange ?? (this.canKey ? 'live' : 'off');
+	}
+
 	applySnapshot(s: PhoneRoom) {
 		this.snapshots++;
 		if (this.room) patch(this.room, s.room, true);
@@ -95,7 +104,7 @@ export class PartyStore {
 		this.#setNow(s.now);
 		this.cheers = s.cheers;
 		this.tv = s.tv.status;
-		this.canKey = s.tv.canKey ?? true;
+		this.#setKey(s.tv);
 		this.recap = s.recap;
 		this.#recount();
 	}
@@ -250,7 +259,7 @@ export class PartyStore {
 				// A phone's `tv.status` is the room's TV seat; a screen's own state (`screen`) is the TV channel's.
 				if ('status' in d) {
 					this.tv = d.status;
-					this.canKey = d.canKey ?? true;
+					this.#setKey(d);
 				}
 				return;
 			case 'recap':
