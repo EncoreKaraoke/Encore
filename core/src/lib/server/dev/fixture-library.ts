@@ -7,7 +7,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { json } from '@sveltejs/kit';
 import {
-	SEE_ALL_SHELVES,
 	signColourOf,
 	type ApiError,
 	type ApiOk,
@@ -187,7 +186,6 @@ export function fixtureSearchOnline(q: string, limit: number): SearchOnlineResul
 const ok = <T>(data: T) => json({ ok: true, data } satisfies ApiOk<T>);
 const no = (status: number, code: ErrorCode) =>
 	json({ ok: false, code, retryable: false } satisfies ApiError, { status });
-const SHELF_PATH = /^\/api\/room\/shelves\/([a-z-]+)$/;
 const SONG_PATH = /^\/api\/songs\/([a-z0-9-]+)$/;
 
 /** D-36 `GET /api/songs/{id}` for a library song (G-15 names it under its title), with your lists that hold it; one
@@ -236,12 +234,6 @@ export function fixtureHistory(at: Moment): RoomHistory {
  *  real route. */
 export function answerLibrary(room: FixtureRoom, url: URL): Response | null {
 	const q = url.searchParams;
-	const shelf = SHELF_PATH.exec(url.pathname)?.[1];
-	if (shelf !== undefined) {
-		if (!(SEE_ALL_SHELVES as readonly string[]).includes(shelf)) return no(404, 'not_found');
-		const page = fixtureShelfPage(room.at, shelf as SeeAllShelfId, q.get('cursor'), q.get('f'), room.sungTonight);
-		return page === 'bad_request' ? no(400, 'bad_request') : ok(page);
-	}
 	if (url.pathname === '/api/room/history') return ok(fixtureHistory(room.at));
 	if (url.pathname === '/api/songs/search') {
 		const text = (q.get('q') ?? '').trim();

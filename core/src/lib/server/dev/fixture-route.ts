@@ -3,7 +3,7 @@
 // ENCORE_FIXTURES=1 and a loopback caller. It opens no socket of its own: it answers on the server's listener.
 
 import { json, type RequestEvent } from '@sveltejs/kit';
-import type { ApiError, ApiOk, ErrorCode } from '$lib/contract';
+import { SEE_ALL_SHELVES, type ApiError, type ApiOk, type ErrorCode, type SeeAllShelfId } from '$lib/contract';
 import { getApp } from '$lib/server/app';
 import {
 	buildFixture,
@@ -39,6 +39,7 @@ import { fixturesOn, isLoopbackAddress, isLoopbackHost } from '$lib/server/loopb
 import {
 	answerLibrary,
 	fixtureCratePage,
+	fixtureShelfPage,
 	fixtureShelves,
 	fixtureSongs as librarySongs,
 	fixtureSurprise
@@ -278,6 +279,13 @@ export function fixtureRead(event: ReadEvent, key: ReadKey): Read<unknown> | nul
 	if (!current || current.holdLoads || !fixturesOn() || !localCaller(event) || !joinedSingerId(event.cookies))
 		return null;
 	if (key.kind === 'playlists') return readOk(fixturePlaylists(current, key.songId));
+	if (key.kind === 'shelf') {
+		// An id the door's path never matched goes to the route, as before.
+		if (!/^[a-z-]+$/.test(key.id)) return null;
+		if (!(SEE_ALL_SHELVES as readonly string[]).includes(key.id)) return readFail(404, 'not_found');
+		const page = fixtureShelfPage(current.at, key.id as SeeAllShelfId, key.cursor, key.f, current.sungTonight);
+		return page === 'bad_request' ? readFail(400, 'bad_request') : readOk(page);
+	}
 	if (key.kind === 'surprise') {
 		if (key.seed !== null && !/^(\d{1,10}|[a-z0-9-]{1,64})$/.test(key.seed)) return readFail(400, 'bad_request');
 		// `surprise-empty` (G-11-AT-07): too few qualify.

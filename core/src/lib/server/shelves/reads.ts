@@ -1,11 +1,12 @@
-// D-10's shelves read (#5577), for `/api/room/shelves` and G-05 Discover's load.
-import type { Shelf } from '$lib/contract';
+// D-10's shelves reads (#5577): Discover's shelves (`/api/room/shelves`, G-05's load) and a shelf's See all page
+// (`/api/room/shelves/{id}`, G-07's load).
+import { SEE_ALL_SHELVES, type SeeAllShelfId, type Shelf, type ShelfPage } from '$lib/contract';
 import { getApp } from '../app';
 import { isPhase } from '../crates/service';
 import { fixtureFirst } from '../reads/fixture-first';
 import { readFail, readOk, type Read, type ReadEvent } from '../reads/result';
 import { shelfSourceFor } from './service';
-import { shelvesFor } from './shelves';
+import { pageFor, shelvesFor } from './shelves';
 
 /** Discover's shelves for the joined caller, in render order. `phase` picks the lead crate when no crate is
  *  featured; null is the room's own phase. */
@@ -15,5 +16,17 @@ export function shelvesRead(event: ReadEvent, phase: string | null): Read<Shelf[
 		if (!src) return readFail(401, 'not_joined');
 		if (phase !== null && !isPhase(phase)) return readFail(400, 'bad_request');
 		return readOk(shelvesFor(src));
+	});
+}
+
+/** A history shelf's whole list for See all (G-07), 50 a page, with the full list's total and readyCount. Only the
+ *  four history shelves have one; any other id is 404. */
+export function shelfPageRead(event: ReadEvent, id: string, cursor: string | null, f: string | null): Read<ShelfPage> {
+	return fixtureFirst(event, { kind: 'shelf', id, cursor, f }, () => {
+		const src = shelfSourceFor(getApp(), event.cookies, event);
+		if (!src) return readFail(401, 'not_joined');
+		if (!(SEE_ALL_SHELVES as readonly string[]).includes(id)) return readFail(404, 'not_found');
+		const page = pageFor(src, id as SeeAllShelfId, cursor, f);
+		return page === 'bad_request' ? readFail(400, 'bad_request') : readOk(page);
 	});
 }

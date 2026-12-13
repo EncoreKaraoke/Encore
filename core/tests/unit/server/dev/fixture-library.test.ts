@@ -99,9 +99,8 @@ test('the fixture door answers only its library reads, with the routes own check
 	expect(online.online.every((s) => s.state === 'prep')).toBe(true);
 	expect((await read<SearchLibraryResult>(at('/api/songs/search?q=valer'))).ready[0]?.id).toBe('valerie');
 	expect(at('/api/songs/search?q=x&limit=0')!.status).toBe(400);
-	expect(at('/api/room/shelves/nope')!.status).toBe(404);
-	expect(at('/api/room/shelves/room-loves')!.status).toBe(200);
-	// The surprise is a read (#5577, fixture-lists.test.ts).
+	// See all's pages and the surprise are reads (#5577, fixture-lists.test.ts).
+	expect(at('/api/room/shelves/room-loves')).toBeNull();
 	expect(at('/api/room/surprise')).toBeNull();
 	expect(at('/api/room/crates')).toBeNull();
 	expect(at('/api/library')).toBeNull();

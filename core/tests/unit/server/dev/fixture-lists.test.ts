@@ -190,6 +190,21 @@ describe('fixture playlists and crates (#3021)', () => {
 		expect(await handleFixture(event('/api/room/shelves', { token }))).toBeNull();
 	});
 
+	test("See all's page is a read too (#5577): the prototype's list, 404 for a shelf without one, 400 for a bad f", async () => {
+		on();
+		await serve({ at: 'theo' });
+		const token = joinedToken();
+		const page = (id: string, f: string | null = null, t: string | undefined = token) =>
+			fixtureRead(event(`/api/room/shelves/${id}`, { token: t }) as never, { kind: 'shelf', id, cursor: null, f });
+		expect(page('room-loves')?.ok).toBe(true);
+		expect(page('nope')).toEqual({ ok: false, status: 404, code: 'not_found' });
+		expect(page('room-loves', 'other')).toEqual({ ok: false, status: 400, code: 'bad_request' });
+		// An id the door's path never matched goes to the route.
+		expect(page('n0pe')).toBeNull();
+		expect(page('room-loves', null, '')).toBeNull();
+		expect(await handleFixture(event('/api/room/shelves/room-loves', { token }))).toBeNull();
+	});
+
 	test("Surprise me is a read too (#5577): the prototype's pick, its seed rule, and surprise-empty's none", async () => {
 		on();
 		await serve({ at: 'theo' });
@@ -231,11 +246,11 @@ describe('fixture playlists and crates (#3021)', () => {
 		await serve({ at: 'theo' });
 	});
 
-	test("the library's reads (See all, search) fall through the same way (#3020, #3105)", async () => {
+	test("the library's reads (search) fall through the same way (#3020, #3105)", async () => {
 		on();
 		await serve({ at: 'theo' });
 		const token = joinedToken();
-		const paths = ['/api/room/shelves/nope', '/api/songs/search?q=a'];
+		const paths = ['/api/songs/search?q=a'];
 		for (const path of paths) {
 			expect(await handleFixture(event(path, { token }))).not.toBeNull();
 			delete process.env.ENCORE_FIXTURES;
