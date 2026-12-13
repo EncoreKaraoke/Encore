@@ -4,8 +4,8 @@
 
 import type { HostInvite, HostState, MyHostInvite } from '../../contract/roles';
 import type { ErrorCode } from '../../contract';
-import type { EncoreApp } from '../app';
 import type { RoomsDeps } from './deps';
+import type { SingersDeps } from '../singers/deps';
 import { roomMembership } from '../singers/join';
 import type { InviteRow } from './repository';
 
@@ -66,8 +66,12 @@ export function voidInvites(app: RoomsDeps, singerId?: string): void {
 
 /** `POST /api/room/host/handover { to }`. Replaces a pending invite (its invitee hears `host.invite-cancelled`); tells
  *  the new invitee (`host.invite`); both phones' state carries it until it is answered, cancelled or expires. */
-// The whole app while `roomMembership` (singers/join.ts) takes it; it narrows in a later D batch.
-export function sendInvite(app: EncoreApp, fromId: string, to: unknown): HandoverResult<{ invite: HostInvite }> {
+// Asking whether the invitee is here reads the singers' own deps.
+export function sendInvite(
+	app: RoomsDeps & SingersDeps,
+	fromId: string,
+	to: unknown
+): HandoverResult<{ invite: HostInvite }> {
 	if (typeof to !== 'string' || !to) return fail(400, 'bad_request');
 	if (to === fromId) return fail(400, 'bad_request');
 	const host = app.rooms.host(app.activeRoomId);

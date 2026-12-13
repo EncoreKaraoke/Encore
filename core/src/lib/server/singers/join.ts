@@ -4,6 +4,7 @@ import { graceMsOf, isWaiting, type Singer, type Slot } from '../../contract';
 import { guestNameKey, NAME_MAX } from '../../contract/join';
 import { singerSlots } from '../../design/tokens';
 import type { EncoreApp } from '../app';
+import type { SingersDeps } from './deps';
 import type { Room } from '../rooms/repository';
 import { publicSinger, storedDisplayName } from './repository';
 import { endOtherSessions } from '../people/keep';
@@ -71,7 +72,7 @@ export class RoomFullError extends Error {
 }
 
 /** Most phones in one party: `ENCORE_MAX_PHONES` when set, else the admin's setting. 0 = no cap (D-18, R7). */
-export function phoneCap(app: EncoreApp): number {
+export function phoneCap(app: SingersDeps): number {
 	return maxPhonesFromEnv() ?? app.settings.getGlobal().maxPhones;
 }
 
@@ -85,7 +86,7 @@ export function maxPhonesFromEnv(): number | null {
  * Whether a join would be refused, for `POST /api/join` and the preview alike (D-18). Everyone not gone holds a spot;
  * a kept person coming back to a seat they still hold is never refused.
  */
-export function roomFull(app: EncoreApp, roomId: string, personId?: string): { full: boolean; cap: number } {
+export function roomFull(app: SingersDeps, roomId: string, personId?: string): { full: boolean; cap: number } {
 	const cap = phoneCap(app);
 	if (cap === 0) return { full: false, cap };
 	const { here, away } = roomMembership(app, roomId);
@@ -113,7 +114,7 @@ type Member = Omit<Singer, 'sessionToken'>;
  * caller that must find such a seat to replace it (Join again, #4740).
  */
 export function roomMembership(
-	app: EncoreApp,
+	app: SingersDeps,
 	roomId: string,
 	o: { lastNight?: boolean } = {}
 ): { here: Member[]; away: Member[] } {
@@ -141,7 +142,7 @@ export function roomMembership(
  * through the grace window otherwise. `except` is a RENAME's own id, or a returning person's own nights.
  */
 export function assertNameFree(
-	app: EncoreApp,
+	app: SingersDeps,
 	roomId: string,
 	name: string,
 	except?: string | ReadonlySet<string>
@@ -158,7 +159,7 @@ export function assertNameFree(
  *  (a join, a rename, a restore), or the room's last place, the seat's session ends, so its phone is no one here and
  *  joins again (G-01/G-03), where both are checked. Run after the taking. A seat from before End the night's close
  *  is left to Join again (#4740); a seat gone only to a restart keeps its session while nobody takes its name. */
-export function endLostSeats(app: EncoreApp, roomId: string, name: string): void {
+export function endLostSeats(app: SingersDeps, roomId: string, name: string): void {
 	const { here, away } = roomMembership(app, roomId);
 	const members = new Set([...here, ...away].map((s) => s.id));
 	const cap = phoneCap(app);
@@ -173,7 +174,7 @@ export function endLostSeats(app: EncoreApp, roomId: string, name: string): void
 
 /** #5377: true when the seat still fits under the phone cap (D-18); else ENDS its session, so its phone joins again,
  *  and returns false. A member, or a seat from before End the night's close (#4740), always fits. */
-export function keepSeatOrEnd(app: EncoreApp, singer: { id: string; roomId: string; joinedAt: number }): boolean {
+export function keepSeatOrEnd(app: SingersDeps, singer: { id: string; roomId: string; joinedAt: number }): boolean {
 	const cap = phoneCap(app);
 	if (cap <= 0) return true;
 	const closed = app.nights.closedAt(singer.roomId);
@@ -189,7 +190,7 @@ export function keepSeatOrEnd(app: EncoreApp, singer: { id: string; roomId: stri
  * Empty while one of them is singing: the room is watching that turn, so the join waits for it as before. Only the
  * active room's queue lives in `app.state`.
  */
-function ownQueuedNights(app: EncoreApp, roomId: string, personId: string): Set<string> {
+function ownQueuedNights(app: SingersDeps, roomId: string, personId: string): Set<string> {
 	if (roomId !== app.activeRoomId) return new Set();
 	const mine = new Set(
 		app.singers
@@ -203,13 +204,13 @@ function ownQueuedNights(app: EncoreApp, roomId: string, personId: string): Set<
 }
 
 /** Whether this singer still holds a turn — the thing that keeps their grace clock unstarted. */
-function hasPendingSongs(app: EncoreApp, singerId: string): boolean {
+function hasPendingSongs(app: SingersDeps, singerId: string): boolean {
 	return app.state.entries.some((e) => e.singerId === singerId && (isWaiting(e) || e.status === 'playing'));
 }
 
 /** An explicit code names one room and an unknown one is REFUSED, never silently defaulted; no code lands
  *  in the active room. Resolved before anything is created, so a bad code leaves no orphaned singer row. */
-function resolveJoinRoom(app: EncoreApp, rawCode: string): Room {
+function resolveJoinRoom(app: SingersDeps, rawCode: string): Room {
 	if (rawCode) {
 		const code = normalizeRoomCode(rawCode);
 		const room = app.rooms.byCode(code);
@@ -247,7 +248,7 @@ export function takenSlots(members: readonly Pick<Member, 'slot' | 'displayName'
  * when someone holds it (R9). With none, the server suggests one. `exceptId` leaves the editing singer's own slot out.
  */
 export function resolveSingerSlot(
-	app: EncoreApp,
+	app: SingersDeps,
 	roomId: string,
 	requested: { slot?: unknown },
 	exceptId?: string
@@ -258,6 +259,7 @@ export function resolveSingerSlot(
 }
 
 /** Validate + create a singer, then broadcast singer:joined. Throws on invalid input. */
+// The whole app while `endOtherSessions` (people/keep.ts) takes it; it narrows in a later D batch.
 export function doJoin(app: EncoreApp, input: JoinInput): JoinResult {
 	const room = resolveJoinRoom(app, (input.code ?? '').trim());
 

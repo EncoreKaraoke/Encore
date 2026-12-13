@@ -6,6 +6,7 @@
 import { REMOVE_UNDO_MS, type QueueEntry, type RoomPerson } from '../../contract';
 import type { EncoreApp } from '../app';
 import { serverHub } from '../app';
+import type { SingersDeps } from './deps';
 import { perApp } from '../per-app';
 import { QUEUE_CHANGED } from '../realtime/hub';
 import type { Actor } from '../capabilities';
@@ -36,24 +37,24 @@ interface Removed {
 }
 
 const removedByApp = perApp('remove.removed', () => new Map<string, Removed>());
-function removedOf(app: EncoreApp): Map<string, Removed> {
+function removedOf(app: SingersDeps): Map<string, Removed> {
 	const m = removedByApp(app);
 	for (const [id, r] of m) if (r.until <= app.now()) m.delete(id);
 	return m;
 }
 
 /** The night's close: a removal's Undo ends with the night it was made in (#4850). */
-export function forgetRemovals(app: EncoreApp): void {
+export function forgetRemovals(app: SingersDeps): void {
 	removedByApp.drop(app);
 }
 
-function mayRemove(app: EncoreApp, actor: Actor, targetId: string): boolean {
+function mayRemove(app: SingersDeps, actor: Actor, targetId: string): boolean {
 	if (actor.singerId === targetId) return false;
 	return roomGate(app, actor.singerId, 'people').ok;
 }
 
 /** The room's members as the People page lists them. */
-export function listPeople(app: EncoreApp, roomId: string, actor: Actor): { here: RoomPerson[]; away: RoomPerson[] } {
+export function listPeople(app: SingersDeps, roomId: string, actor: Actor): { here: RoomPerson[]; away: RoomPerson[] } {
 	const { here, away } = roomMembership(app, roomId);
 	const row = (s: (typeof here)[number]) => ({
 		id: s.id,
@@ -70,6 +71,7 @@ export type RemoveRefusal = 'unknown' | 'self' | 'locked' | 'not_yours';
 
 /** Removes `targetId` from `roomId` now, here or away, and returns the restore token. Membership is read on the server.
  *  The singer on stage is skipped first, under D-05's rules for a skip. */
+// The whole app while the hub (`serverHub`) is built from it, here and in `restorePerson`.
 export function removePerson(
 	app: EncoreApp,
 	roomId: string,
@@ -118,7 +120,7 @@ export function removePerson(
 export type RestoreRefusal = 'expired' | 'not_found' | 'forbidden' | 'duplicate';
 
 /** A singer of this kept person in the room now (here or away). */
-function rejoined(app: EncoreApp, roomId: string, personId: string): boolean {
+function rejoined(app: SingersDeps, roomId: string, personId: string): boolean {
 	const { here, away } = roomMembership(app, roomId);
 	const ids = new Set(app.singers.byPerson(personId).map((s) => s.id));
 	return [...here, ...away].some((s) => ids.has(s.id));
@@ -126,7 +128,7 @@ function rejoined(app: EncoreApp, roomId: string, personId: string): boolean {
 
 /** A join from a phone still carrying the `encore_singer` cookie a removal ended (#5301): that phone is in again, as a
  *  new singer, so the removal's Undo would put a second of it back. Read by the join, which has the cookie. */
-export function noteRejoin(app: EncoreApp, sessionCookie: string | undefined): void {
+export function noteRejoin(app: SingersDeps, sessionCookie: string | undefined): void {
 	if (!sessionCookie) return;
 	const hashed = hashToken(sessionCookie);
 	for (const r of removedOf(app).values()) if (r.session === hashed) r.rejoined = true;
