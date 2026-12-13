@@ -1482,6 +1482,21 @@ stage, summed), `_run` puts them on `job:complete`'s `stages`, and core stores t
 *listening for words 173 s · timing the words 74 s · reading captions 3 s*, which is how the slow song
 above was traced to whisper.
 
+**Measured and rejected**, so nobody re-runs them. On 16 cores a song alone spends about half its
+pick-to-ready separating, and nearly all of `time_text` waits on the emission pass. Each lever below was
+measured end to end on the 3 fixed songs, and none kept quality equal or better:
+
+| lever | why not | where |
+| --- | --- | --- |
+| whisper in int8 on CPU | dropped words, and its slower alignment ate whisper's gain | [#5625][int8] |
+| bf16 maths for the emission pass | words moved by up to 10 s, VAD moved, a 0-15% gain that wasn't steady | [#5633][bf16] |
+| demucs overlap under 0.25 | Chosen's SI-SDR fell 0.2-0.7 dB at every lower overlap | [#4679][overlap] |
+| the profile off the critical path | core's stems gate waits on `songProfile`; at most 0.7 s a song | [#4679][overlap] |
+
+[int8]: https://github.com/EncoreKaraoke/Encore/issues/5625
+[bf16]: https://github.com/EncoreKaraoke/Encore/issues/5633
+[overlap]: https://github.com/EncoreKaraoke/Encore/issues/4679#issuecomment-7678154987
+
 ## 10. Invariants
 
 | # | Invariant | Why | Held by |
