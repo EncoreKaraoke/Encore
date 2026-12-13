@@ -134,7 +134,8 @@ class SeparateStepsImpl:
 
         def run() -> SeparationResult:
             # Taken in the worker thread, so an in-process separator's own `ML_LOCK` re-enters, not deadlocks.
-            with accelerator_lock(self._device):
+            # On the separator's OWN device: a Mac's roformer runs on CPU and must not hold MPS jobs (#5660).
+            with accelerator_lock(getattr(separator, "device", None) or self._device):
                 return separator.separate(input_wav, work, on_progress=sink)
 
         stems = await asyncio.to_thread(cli.in_job, run)

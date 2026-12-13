@@ -552,6 +552,7 @@ def build_separator(
     *,
     model: str | None = None,
     device: str = "cpu",
+    roformer_device: str | None = None,
     mlx_bin: str,
     ffmpeg_bin: str,
     engine: str | None = None,
@@ -564,7 +565,8 @@ def build_separator(
     than a crashed process, `host.capabilities` having already declined to advertise `stems`.
 
     `model` MAY BE None, meaning "this job named none": the resolvers RAISE on an explicit unknown name and
-    fall back only on None (docs/arch/05-worker.md §2.4).
+    fall back only on None (docs/arch/05-worker.md §2.4). `roformer_device` (`ENCORE_ROFORMER_DEVICE`) is
+    used as given; None means `device`, or CPU on an MPS box.
     """
     from encore_worker.host.hardware import beside_python, binary_available, device_kind, module_available
 
@@ -587,8 +589,9 @@ def build_separator(
         if not binary_available(roformer_bin):
             return None
         # An explicit unknown token RAISES in the resolver; only "named none" takes the default (#3830).
-        # shortcut: CPU on MPS, where bs-roformer-infer measured pathological (#5660); re-measure to lift it.
-        on = "cpu" if device_kind(device) == "mps" else device
+        # shortcut: CPU on MPS, where bs-roformer-infer measured pathological (#5660);
+        # ENCORE_ROFORMER_DEVICE=mps re-measures it, and a faster MPS run lifts the rule.
+        on = roformer_device or ("cpu" if device_kind(device) == "mps" else device)
         return Roformer(model=model, device=on, bin=roformer_bin, threads=threads)
     if engine == "melband":
         # The import `capabilities` gates `stems:melband-mlx` on; `mlx_blocked` has tried it at boot.

@@ -1219,7 +1219,9 @@ every guarded call runs inside `asyncio.to_thread`, so the contention is between
 `SeparateStepsImpl.separate`). demucs, roformer, demucs-mlx and the zoo (#3919) run in a child process, out of reach of a
 lock inside the models, so without this two jobs on one card could put two separations, or a separation
 and HuBERT, on it at once. With it, a second job on a card overlaps only CPU-side work: a download, the
-decode, the probe, the profile, the encodes and publish. **On CPU the separators take no lock**: each
+decode, the probe, the profile, the encodes and publish. The lock follows the separator's own `device`, not
+the box's: on an MPS box roformer runs on CPU (#5660; `ENCORE_ROFORMER_DEVICE` overrides it), so it takes
+none, and the completion's `device` fact, which core stores in `job_attempts.device`, says `cpu`. **On CPU the separators take no lock**: each
 separator child gets the cores divided by the jobs running as it starts (`Profile.separator_share`), and a
 separation running beside another song's alignment is the overlap concurrency 2 exists for. The in-process
 models keep the lock on every device, so they take turns and keep every core, with one exception on CPU: the

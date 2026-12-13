@@ -17,6 +17,7 @@ from encore_worker.adapters import cli
 from encore_worker.adapters import separate as sep
 from encore_worker.artifacts.local import LocalArtifactStore, Roots
 from encore_worker.host.config import Config
+from encore_worker.host.mlrt import ML_LOCK
 from encore_worker.steps.api import NotOurJob
 from encore_worker.steps.records import AudioRef, JobRef, PublishedStems
 from encore_worker.steps.separate_steps import SeparateStepsImpl
@@ -88,6 +89,31 @@ async def test_two_separations_on_cpu_run_side_by_side(tmp_path: Path) -> None:
     jobs = [JobRef(job_id=f"j{i}", media_id=f"m{i}", media_dir=str(tmp_path)) for i in (1, 2)]
     await asyncio.wait_for(asyncio.gather(*(steps.separate(job, "in.wav") for job in jobs)), timeout=20)
     assert (separator.calls, separator.most) == (2, 2)
+
+
+class _OnCpu(_Separator):
+    device = "cpu"  # a Mac's roformer (#5660)
+
+
+async def test_a_cpu_separator_on_an_mps_box_never_waits_for_the_models(tmp_path: Path) -> None:
+    """The lock follows the separator's own device: an MPS model holding `ML_LOCK` doesn't stall it."""
+    separator, held, done = _OnCpu(), threading.Event(), threading.Event()
+
+    def model() -> None:
+        with ML_LOCK:
+            held.set()
+            done.wait(timeout=20)
+
+    other = threading.Thread(target=model)
+    other.start()
+    try:
+        assert held.wait(timeout=5)
+        job = JobRef(job_id="j1", media_id="m1", media_dir=str(tmp_path))
+        await asyncio.wait_for(_steps(tmp_path, separator, "mps").separate(job, "in.wav"), timeout=5)
+    finally:
+        done.set()
+        other.join(timeout=20)
+    assert separator.calls == 1
 
 
 # ── a dropped stems job resumes at publish ───────────────────────────────────────────────────────

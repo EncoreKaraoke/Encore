@@ -186,6 +186,8 @@ class Config:
     dbos_db: str = "encore-worker.sqlite"
     backend: str | None = None
     device: str | None = None
+    #: roformer's own `--device` (`ENCORE_ROFORMER_DEVICE`); unset means the box device, CPU on MPS (#5660).
+    roformer_device: str | None = None
     #: torch demucs `-j` (`ENCORE_DEMUCS_JOBS`); unset means `hardware.resolve_demucs_jobs`.
     demucs_jobs: int | None = None
     asr_model: str = "base"
@@ -286,16 +288,19 @@ class Config:
                 f"Expected one of {', '.join(BACKENDS)}, or leave it unset to auto-select."
             )
 
-        # Every `device != "cpu"` branch reads any other string as a card, so a typo stops here (#4613).
-        device = (optional("ENCORE_DEVICE") or "").lower() or None
-        if device is not None and not _DEVICE.fullmatch(device):
-            raise ConfigError(
-                f"ENCORE_DEVICE={device!r} is not a torch device this worker can use. "
-                "Expected cpu, cuda, cuda:N, xpu, xpu:N or mps, or leave it unset to auto-detect."
-            )
-        # torch's one CPU and one MPS device; the branches above compare the bare name.
-        if device in ("cpu:0", "mps:0"):
-            device = device[:3]
+        def torch_device(key: str) -> str | None:
+            # Every `device != "cpu"` branch reads any other string as a card, so a typo stops here (#4613).
+            device = (optional(key) or "").lower() or None
+            if device is not None and not _DEVICE.fullmatch(device):
+                raise ConfigError(
+                    f"{key}={device!r} is not a torch device this worker can use. "
+                    "Expected cpu, cuda, cuda:N, xpu, xpu:N or mps, or leave it unset to auto-detect."
+                )
+            # torch's one CPU and one MPS device; the branches above compare the bare name.
+            return device[:3] if device in ("cpu:0", "mps:0") else device
+
+        device = torch_device("ENCORE_DEVICE")
+        roformer_device = torch_device("ENCORE_ROFORMER_DEVICE")
 
         core_url = text("ENCORE_CORE_URL", "ws://localhost:3000/ws?role=worker")
         parts = urlsplit(core_url)
@@ -355,6 +360,7 @@ class Config:
             dbos_db=dbos_db,
             backend=backend,
             device=device,
+            roformer_device=roformer_device,
             demucs_jobs=_positive_int(src, "ENCORE_DEMUCS_JOBS", 0) or None,
             asr_model=asr,
             # RESOLVED, not read: unset means "pick the best available" (`host.ffmpeg`). `optional` so an
