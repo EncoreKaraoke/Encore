@@ -318,8 +318,27 @@ transfer died of SIGBUS.
 
 The host was shared, at a 1-minute load of 28–147, so the times are noisy; every run was seeded the same.
 `-j 8` was no faster than `-j 4` on two songs, and every worker holds a model and its chunk's activations,
-so auto is one worker per 8 separator cores, up to 4 (`hardware.resolve_demucs_jobs`). With
-`ENCORE_WORKER_CONCURRENCY=2` each job's separator has half the cores, so `-j 2`.
+so auto is one worker per 4 separator cores, up to 4 (`hardware.resolve_demucs_jobs`). With two jobs
+running, each job's separator has half the cores: `-j 2` on 16 cores, `-j 4` on 32.
+
+It was one worker per 8 until #4679 measured the same box sliced to 8 and 16 cores (`--cpuset-cpus`,
+`--memory 32g`) and whole, on fresh main against the same tree at 4, the arms run back to back at a
+1-minute load of 6–23. Per 8, an 8-core box separated a song alone at `-j 1` and a 16-core box ran two
+songs at `-j 1` each.
+
+| reading | per 8 | per 4 |
+| --- | --- | --- |
+| 8 cores, each song alone, pick-to-ready ÷ length (Chosen / Fly Away / MAYDAY), run 1 | 0.593 / 0.599 / 0.612 | 0.566 / 0.582 / 0.563 |
+| the same, run 2 | 0.569 / 0.591 / 0.574 | 0.551 / 0.554 / 0.537 |
+| 8 cores, 3 songs queued, all ready | 371 s | 345 s |
+| 16 cores, 3 songs queued, all ready | 223 s | 208 s |
+| 32 cores, 3 songs queued, all ready | 148 s | 141 s, again 141 s |
+
+Every song was faster alone in both 8-core pairs (separation 5–12% sooner). In the queues, which song
+ran beside which moved the single songs both ways, but each makespan was 5–7% shorter. The published
+words were identical, text and timing, in every pair, and every stem was non-silent and within one 16-bit
+step of the other arm's (bit-identical where both ran the same `-j`). At 32 cores with two songs at `-j 4`
+each, the worker peaked at 12.7 GiB (cgroup peak, page cache included), under the 23 GiB two jobs need.
 
 End to end, 3 songs picked at once through core on the same box, runs alternating main and the pool:
 
@@ -1219,9 +1238,9 @@ A cgroup's free RAM leaves out its inactive page cache, which the kernel drops u
 cut-off is 23 GiB, because Linux reports a 24 GB box as about 23.4 GiB (#4614). #1177 kept 2 as an opt-in
 because a song picked alone was slower at 2. Part of that was each separator held to `cores ÷ 2` with nothing else running, so a separator now takes the cores divided
 by the jobs running as it starts (`Profile.separator_share`), and its demucs `-j` follows those cores
-(`Profile.demucs_share`): a song alone gets all 32 and `-j 4`, as at 1 job; two at once get 16 and `-j 2`
-each. A job that is only sending its result does not count. The split is fixed as each separator starts, so
-a job starting beside a lone song that already holds all 32 gets 16: for that overlap 48 OMP threads and 6
+(`Profile.demucs_share`): a song alone gets all 32 and `-j 4`, as at 1 job; two at once get 16 and `-j 4`
+each (`-j 2` in the tables below, before one worker per 4 cores, §2.6). A job that is only sending its result does not count. The split is fixed as each separator starts, so
+a job starting beside a lone song that already holds all 32 gets 16: for that overlap 48 OMP threads and 8
 demucs pool workers run, 1.5x the cores, while the RAM cap is computed for both jobs at once. Each stems
 attempt records the `-j` and threads its own separator ran with, not the boot profile. Measured on a 32-core
 aarch64 box, runs alternating main (`2d264257`, 1 job) and auto (2 jobs):

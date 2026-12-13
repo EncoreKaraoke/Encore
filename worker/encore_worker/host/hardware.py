@@ -455,9 +455,9 @@ class Jobs:
 #: demucs's own threads over one model returned NaN chunks, saved as silence (#1125).
 DEMUCS_POOL = "chunks in worker processes, a model each"
 
-#: Separator cores per `-j` worker: 16-31 cores get 2-3, under 16 stay at 1. shortcut: measured on 32 cores
-#: only; re-measure on a 16-core box before trusting 2-3.
-_CORES_PER_DEMUCS_JOB = 8
+#: Separator cores per `-j` worker: 8 cores get 2, 16 get 4. Per 4, not 8: songs alone 3-8% sooner on 8
+#: cores, 3 queued 5-7% sooner on 8-32, stems within one 16-bit step (docs/arch/05-worker.md §2.6, #4679).
+_CORES_PER_DEMUCS_JOB = 4
 _MAX_DEMUCS_JOBS = 4
 #: From this many cores, a song alone separates on half of them, at the `-j` the full count picks: on 32 cores
 #: `-j 4` at 16 threads beat 32 in 7 of 7 interleaved rounds, median 12% (#1745). shortcut: measured on one
@@ -569,7 +569,7 @@ def resolve_demucs_jobs(
 ) -> Jobs:
     """How many chunks torch demucs separates at once. `cores` is the separator's share of the box.
 
-    demucs pools `-j` on CPU alone, so auto is 1 elsewhere; on CPU it is one worker per 8 cores, up to 4, and
+    demucs pools `-j` on CPU alone, so auto is 1 elsewhere; on CPU it is one worker per 4 cores, up to 4, and
     no more than the RAM holds at about 1 GB a worker (`_demucs_ram_cap`).
     """
     if configured:
@@ -835,7 +835,7 @@ class Profile:
         return max(1, self.split_cores // max(1, running))
 
     def demucs_share(self, running: int) -> int:
-        """demucs `-j` for a separator starting with `running` jobs: one worker per 8 of the cores that job's
+        """demucs `-j` for a separator starting with `running` jobs: one worker per 4 of the cores that job's
         share of the box holds, capped. From the core share, not `separator_share`: halving a lone song's
         threads keeps its `-j` (#1177 lost time at `-j 2`)."""
         if not self.demucs_cap:
