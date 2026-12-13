@@ -274,11 +274,17 @@ def _is_latin(language: str) -> bool:
     return language in LATIN_LANGUAGES
 
 
+#: Guards every change to `_MODELS`: the CPU emission prefetch thread reaches `_cached_align` outside
+#: `ML_LOCK`. Held across a build so one model never loads twice; no build takes `ML_LOCK`, so no deadlock.
+_MODELS_LOCK = threading.RLock()
+
+
 def _cached(device: str, checkpoint: str, build: Any) -> Any:
     key = (device, checkpoint)
-    if key not in _MODELS:
-        _MODELS[key] = build()
-    return _MODELS[key]
+    with _MODELS_LOCK:
+        if key not in _MODELS:
+            _MODELS[key] = build()
+        return _MODELS[key]
 
 
 #: `_MODELS`' checkpoint prefix for an alignment bundle: the one kind it evicts (`_cached_align`).
@@ -289,14 +295,15 @@ def _cached_align(device: str, checkpoint: str, build: Any, keep: int) -> Any:
     """`_cached` for an alignment bundle, keeping the `keep` most recently used and freeing the rest: a night
     of many languages loaded ~1 GB each and never let one go (#5643, docs/arch/05-worker.md §9.4)."""
     key = (device, checkpoint)
-    model = _MODELS.pop(key, None)
-    if model is None:
-        model = build()
-    _MODELS[key] = model  # last = most recent; dicts keep insertion order
-    loaded = [k for k in _MODELS if k[1].startswith(_ALIGN_PREFIX)]
-    gone = loaded[: max(0, len(loaded) - max(1, keep))]
-    for old in gone:
-        del _MODELS[old]
+    with _MODELS_LOCK:
+        model = _MODELS.pop(key, None)
+        if model is None:
+            model = build()
+        _MODELS[key] = model  # last = most recent; dicts keep insertion order
+        loaded = [k for k in _MODELS if k[1].startswith(_ALIGN_PREFIX)]
+        gone = loaded[: max(0, len(loaded) - max(1, keep))]
+        for old in gone:
+            del _MODELS[old]
     if gone:
         memory.release_after_job()
     return model
@@ -334,7 +341,8 @@ def _vad_at(pipeline: Any, count: int) -> Iterator[None]:
 
 def clear_cache() -> None:
     """Drop every loaded model, emission matrix and decoded signal: for tests, and for reclaiming VRAM."""
-    _MODELS.clear()
+    with _MODELS_LOCK:
+        _MODELS.clear()
     _EMISSIONS.clear()
     _PASSES.clear()
     # Forgets pending prefetches without stopping them: a running pass finishes and its matrix is dropped.
