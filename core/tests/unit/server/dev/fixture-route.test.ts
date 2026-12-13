@@ -9,7 +9,7 @@ import { at } from '$test';
 import type { Check, Person } from '$lib/contract';
 import { toRoomSettings } from '$lib/contract/settings';
 import { DEFAULT_ROOM_SETTINGS } from '$lib/contract/core/settings';
-import { currentFixture, fixtureInvite, handleFixture } from '$lib/server/dev/fixture-route';
+import { currentFixture, fixtureInvite, fixtureRead, handleFixture } from '$lib/server/dev/fixture-route';
 import { isLoopbackAddress, isLoopbackHost } from '$lib/server/loopback';
 import { shownAddress } from '$lib/client/room/add-screen';
 import { heldRead, heldUnlessFixture } from '$lib/server/fixture-fault';
@@ -246,12 +246,18 @@ describe('production builds and binds (D-32)', () => {
 		);
 	});
 
-	test('nothing but the hook imports a dev module, so a plain build carries none of them', () => {
+	test('nothing but the hook and the reads import a dev module, each behind the build constant', () => {
 		const src = at('src');
 		const importers = (readdirSync(src, { recursive: true }) as string[])
 			.filter((f) => /\.(ts|svelte)$/.test(f) && !f.startsWith(join('lib', 'server', 'dev')))
-			.filter((f) => /from '[^']*\/dev\/|import\('[^']*\/dev\//.test(readFileSync(join(src, f), 'utf8')));
-		expect(importers).toEqual(['hooks.server.ts']);
+			.filter((f) => /from '[^']*\/dev\/|import\('[^']*\/dev\//.test(readFileSync(join(src, f), 'utf8')))
+			.sort();
+		const reads = join('lib', 'server', 'reads', 'fixture-first.ts');
+		expect(importers).toEqual(['hooks.server.ts', reads]);
+		// #5577: the reads load the door as the hook does, so a plain build drops it there too.
+		expect(readFileSync(join(src, reads), 'utf8')).toMatch(
+			/__ENCORE_FIXTURES__\s*\?\s*await import\('\$lib\/server\/dev\/fixture-route'\)\s*:\s*null/
+		);
 	});
 
 	test('the dev modules open no listener of their own', () => {
@@ -729,14 +735,15 @@ describe('client and admin overrides and states', () => {
 
 	test("G-05 ideas-error: while that room is served, Discover's shelves are a retryable 500; a fresh room lets them through", async () => {
 		on();
-		const shelves = () => handleFixture(event('/api/room/shelves'));
+		// The shelves are a read (#5577): the door's own answer is `fixtureRead`.
+		const shelves = (from?: string) =>
+			fixtureRead(event('/api/room/shelves', { from }) as never, { kind: 'shelves', phase: null });
 		expect(await handleFixture(event('/?at=arrive&state=joined,ideas-error'))).toBeNull();
-		const refused = await shelves();
-		expect(refused?.status).toBe(500);
-		expect(await refused?.json()).toEqual({ ok: false, code: 'internal', retryable: true });
-		expect(await handleFixture(event('/api/room/shelves', { from: '192.168.1.20' }))).toBeNull();
+		expect(shelves()).toEqual({ ok: false, status: 500, code: 'internal', retryable: true });
+		expect(await handleFixture(event('/api/room/shelves'))).toBeNull();
+		expect(shelves('192.168.1.20')).toBeNull();
 		await handleFixture(event('/?at=arrive&state=joined'));
-		expect(await shelves()).toBeNull();
+		expect(shelves()).toBeNull();
 	});
 
 	test('G-10-AT-09 report-fail (#4961): while that room is served, a lyrics report is a retryable 500', async () => {

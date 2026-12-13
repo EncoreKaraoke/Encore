@@ -6,26 +6,14 @@ import { json, type RequestHandler } from '@sveltejs/kit';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
 import { asJoined } from '$lib/server/crates/http';
-import {
-	allCrates,
-	createRefusal,
-	cratesFor,
-	isPhase,
-	roomCrates,
-	ROOM_CRATE_CEILING,
-	summaryOf
-} from '$lib/server/crates/service';
+import { crateList } from '$lib/server/crates/reads';
+import { createRefusal, isPhase, ROOM_CRATE_CEILING, summaryOf } from '$lib/server/crates/service';
+import { readResponse } from '$lib/server/reads/result';
 import { playlistName } from '$lib/server/playlists/service';
 
+// `?all=1` (D-42 C-12): every crate, hidden and under 3 ready too, read-only when `crates` is locked (crates/reads.ts).
 export const GET: RequestHandler = (event) =>
-	asJoined(event, 'read', (app, singerId, canEdit) => {
-		// D-42 C-12: `?all=1` is every crate, hidden and under 3 ready too, for any joined person (read-only when
-		// `crates` is locked), featured first then the room's order.
-		if (event.url.searchParams.get('all') === '1') return apiOk(allCrates(roomCrates(app, singerId)));
-		const mode = event.url.searchParams.get('for') ?? 'browse';
-		if (mode !== 'browse' && mode !== 'feature') return apiFail(400, 'bad_request');
-		return apiOk(cratesFor(roomCrates(app, singerId), mode, canEdit));
-	});
+	asJoined(event, 'read', () => readResponse(crateList(event, event.url.searchParams)));
 
 export const POST: RequestHandler = (event) =>
 	asJoined(event, 'write', async (app, singerId) => {

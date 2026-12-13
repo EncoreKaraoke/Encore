@@ -6,6 +6,7 @@ import { apiFail } from '../http/api';
 import { perApp } from '../per-app';
 import { withCaller, type CallerEvent } from '../http/with-caller';
 import { roomCallerOf } from '../http/caller';
+import { readFail, type Read } from '../reads/result';
 import type { Caller } from './catalog';
 import type { ErrorCode } from '../../contract';
 
@@ -25,8 +26,14 @@ const RESTORING_RETRY_S = 2;
 
 /** A song read that missed (#3451): while boot's sidecar restore runs the song may only not be back yet, so the answer
  *  is a retryable `503 starting` with Retry-After; once it has ended, the song is really missing and it is `404`. */
-export const missingSong = (app: EncoreApp) =>
-	app.restoringMedia() ? fail(503, 'starting', { 'Retry-After': String(RESTORING_RETRY_S) }) : fail(404, 'not_found');
+export const missedSong = (app: EncoreApp): Read<never> =>
+	app.restoringMedia() ? readFail(503, 'starting', true, RESTORING_RETRY_S) : readFail(404, 'not_found');
+
+/** A song read's answer (#5577): `private, no-store`, and a refusal's Retry-After when it has one. */
+export const songAnswer = <T>(r: Read<T>) =>
+	r.ok ? ok(r.data) : fail(r.status, r.code, r.retryAfter === undefined ? {} : { 'Retry-After': String(r.retryAfter) });
+
+export const missingSong = (app: EncoreApp) => songAnswer(missedSong(app));
 
 /** Counts one search for this singer; false past 20 in 10 s. Each part has its own count: one query asks both, so a
  *  shared one let a normal typist's 11th key be refused (#5318). A part that only touches the room's own songs and one

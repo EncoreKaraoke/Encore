@@ -3,12 +3,11 @@
 // and a join is refused with `409 room_full`; with `?state=join-ended` it answers `410 room_ended`. Only the fixture door (fixture-route.ts) answers with these, for its
 // own loopback traffic; any other code goes on to the real routes.
 import { json } from '@sveltejs/kit';
-import type { ApiError, ApiOk, Slot } from '$lib/contract';
+import type { ApiError, Slot } from '$lib/contract';
 import type { JoinPreview } from '$lib/contract/join';
 import { suggestSlot, takenSlots } from '$lib/server/singers/join';
+import { readFail, readOk, type Read } from '$lib/server/reads/result';
 import type { FixtureRoom } from './fixtures';
-
-const PREVIEW_PATH = /^\/api\/join\/([^/]+)$/;
 
 /** The served room's preview (D-33), as `joinPreview` builds a real one. */
 export function fixtureJoinPreview(room: FixtureRoom): JoinPreview {
@@ -30,13 +29,14 @@ export function fixtureJoinPreview(room: FixtureRoom): JoinPreview {
 	};
 }
 
-/** The served room's answer to a join read or write for its own code; null for anything else. */
+/** The served room's preview read (#5577) for its own code, as typed; null for any other code. */
+export function fixtureJoinRead(room: FixtureRoom, code: string): Read<JoinPreview> | null {
+	if (code.toUpperCase() !== String(room.snapshot.room.code ?? '')) return null;
+	return room.joinEnded ? readFail(410, 'room_ended') : readOk(fixtureJoinPreview(room));
+}
+
+/** The served room's answer to a join write for its own room; null for anything else. */
 export function answerJoin(room: FixtureRoom, method: string, url: URL): Response | null {
-	const code = String(room.snapshot.room.code ?? '');
-	if (method === 'GET' && PREVIEW_PATH.exec(url.pathname)?.[1]?.toUpperCase() === code)
-		return room.joinEnded
-			? json({ ok: false, code: 'room_ended', retryable: false } satisfies ApiError, { status: 410 })
-			: json({ ok: true, data: fixtureJoinPreview(room) } satisfies ApiOk<JoinPreview>);
 	if (method === 'POST' && url.pathname === '/api/join' && room.joinFull)
 		return json(
 			{

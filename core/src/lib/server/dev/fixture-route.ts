@@ -3,7 +3,7 @@
 // ENCORE_FIXTURES=1 and a loopback caller. It opens no socket of its own: it answers on the server's listener.
 
 import { json, type RequestEvent } from '@sveltejs/kit';
-import type { ApiError, ApiOk, ErrorCode } from '$lib/contract';
+import { SEE_ALL_SHELVES, type ApiError, type ApiOk, type ErrorCode, type SeeAllShelfId } from '$lib/contract';
 import { getApp } from '$lib/server/app';
 import {
 	buildFixture,
@@ -36,8 +36,18 @@ import type { MeNights, NightRecap, TonightRecap } from '$lib/contract/nights';
 import { joinedSingerId } from '$lib/server/host-gate';
 import { SESSION_COOKIE } from '$lib/server/singers/repository';
 import { fixturesOn, isLoopbackAddress, isLoopbackHost } from '$lib/server/loopback';
-import { answerLibrary, fixtureCratePage, fixtureSongs as librarySongs } from './fixture-library';
-import { answerJoin } from './fixture-join';
+import {
+	answerLibrary,
+	fixtureSongDetail,
+	fixtureCratePage,
+	fixtureHistory,
+	fixtureShelfPage,
+	fixtureShelves,
+	fixtureSongs as librarySongs,
+	fixtureSurprise
+} from './fixture-library';
+import { isPhase } from '$lib/server/crates/service';
+import { answerJoin, fixtureJoinRead } from './fixture-join';
 import { answerLibraryDetail, answerMetrics, fixtureJobsOn } from './fixture-metrics';
 import { fixtureMeNights, fixtureNightRecap, fixtureNightsPath, fixtureTonight } from './fixture-nights';
 import {
@@ -47,6 +57,7 @@ import {
 	fixturePlaylist,
 	fixturePlaylists
 } from './fixture-lists';
+import { readFail, readOk, type Read, type ReadEvent, type ReadKey } from '$lib/server/reads/result';
 
 const ADD_ALL_PREVIEW = /^\/api\/me\/playlists\/([^/]+)\/add-all\/preview$/;
 
@@ -75,7 +86,7 @@ export const currentFixture = (): FixtureRoom | null => current;
 
 /** A caller on this machine, asking by this machine's name. The Host check stops DNS rebinding: a page on another
  *  name that resolves to 127.0.0.1 sends its own Host. */
-const localCaller = (event: RequestEvent): boolean =>
+const localCaller = (event: Pick<RequestEvent, 'getClientAddress' | 'url'>): boolean =>
 	isLoopbackAddress(event.getClientAddress()) && isLoopbackHost(event.url.hostname);
 
 const refuse = (status: number, code: ErrorCode, detail?: Record<string, string>) =>
@@ -126,15 +137,6 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 		const answer = answerMetrics(at, url, event, getApp().now()) ?? (await answerLibraryDetail(at, url, event));
 		if (answer) return answer;
 	}
-	// G-05 §5 `?state=ideas-error`: Discover's shelves fail while this room is served, as a broken shelf source would.
-	if (
-		current?.shelvesFail &&
-		request.method === 'GET' &&
-		url.pathname === '/api/room/shelves' &&
-		fixturesOn() &&
-		localCaller(event)
-	)
-		return json({ ok: false, code: 'internal', retryable: true } satisfies ApiError, { status: 500 });
 	// G-10-AT-09 `?state=report-fail`: a lyrics report fails, as a box that couldn't keep it would.
 	if (
 		current?.reportFails &&
@@ -184,20 +186,22 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 		localCaller(event)
 	)
 		return json({ ok: false, code: 'internal', retryable: true } satisfies ApiError, { status: 500 });
-	// #3021: a served room's joined phone reads the prototype's playlists and crates, not the database's. A room that
-	// holds loads (S-04) leaves them to the route's own hold; no join, and the route's 401 answers as usual.
+	// #3021: a served room's joined phone reads the prototype's playlist, not the database's (the lists and crates are
+	// reads, `fixtureRead`). A room that holds loads (S-04) leaves it to the route's own hold; no join, and the route's
+	// 401 answers as usual.
 	const lists = request.method === 'GET' ? fixtureListsPath(url.pathname) : null;
-	if (lists && current && !current.holdLoads && fixturesOn() && localCaller(event) && joinedSingerId(event.cookies)) {
-		const data =
-			lists.kind === 'playlists'
-				? lists.id === null
-					? fixturePlaylists(current, q.get('songId'))
-					: fixturePlaylist(current, lists.id)
-				: lists.id === null
-					? fixtureCrates(current, q)
-					: fixtureCratePage(current, lists.id);
-		// A list's refused `for=` is the route's 400; an id that isn't one of them, its 404.
-		if (data === null) return lists.id === null ? refuse(400, 'bad_request') : refuse(404, 'not_found');
+	if (
+		lists?.kind === 'playlists' &&
+		lists.id !== null &&
+		current &&
+		!current.holdLoads &&
+		fixturesOn() &&
+		localCaller(event) &&
+		joinedSingerId(event.cookies)
+	) {
+		const data = fixturePlaylist(current, lists.id);
+		// An id that isn't one of them is the route's 404.
+		if (data === null) return refuse(404, 'not_found');
 		return json({ ok: true, data } satisfies ApiOk<unknown>);
 	}
 	// G-16: Add all's count of one of those lists, a read though it posts. The add itself goes to the route.
@@ -266,6 +270,49 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 	if (!endpoint && room.holdLoads) markFixtureHold(event.locals);
 	// The epoch lets a test tell the fixture's snapshot from the real room's, whose revs count on their own.
 	return endpoint ? json({ ok: true, rev, data: { epoch: EPOCH } } satisfies ApiOk<{ epoch: string }>) : null;
+}
+
+/** #3021 / #5577: a served room's joined phone reads the prototype's lists, not the database's. A room that holds loads
+ *  (S-04) leaves them to the page's own hold; no join, and the read's own 401 answers as usual. Null: not ours. */
+export function fixtureRead(event: ReadEvent, key: ReadKey): Read<unknown> | null {
+	// G-05 §5 `?state=ideas-error`: Discover's shelves fail while this room is served, as a broken shelf source would.
+	if (key.kind === 'shelves' && current?.shelvesFail && fixturesOn() && localCaller(event))
+		return readFail(500, 'internal', true);
+	if (!current || current.holdLoads || !fixturesOn() || !localCaller(event)) return null;
+	// G-01, S-11: a served room's own code previews that room, for a phone not in yet.
+	if (key.kind === 'join') return fixtureJoinRead(current, key.code);
+	if (!joinedSingerId(event.cookies)) return null;
+	if (key.kind === 'playlists') return readOk(fixturePlaylists(current, key.songId));
+	if (key.kind === 'history') return readOk(fixtureHistory(current.at));
+	// G-15: a library song's detail; any other id goes to the route.
+	if (key.kind === 'song') {
+		const detail = /^[a-z0-9-]+$/.test(key.id) ? fixtureSongDetail(current, key.id) : null;
+		return detail && readOk(detail);
+	}
+	if (key.kind === 'shelf') {
+		// An id the door's path never matched goes to the route, as before.
+		if (!/^[a-z-]+$/.test(key.id)) return null;
+		if (!(SEE_ALL_SHELVES as readonly string[]).includes(key.id)) return readFail(404, 'not_found');
+		const page = fixtureShelfPage(current.at, key.id as SeeAllShelfId, key.cursor, key.f, current.sungTonight);
+		return page === 'bad_request' ? readFail(400, 'bad_request') : readOk(page);
+	}
+	if (key.kind === 'surprise') {
+		if (key.seed !== null && !/^(\d{1,10}|[a-z0-9-]{1,64})$/.test(key.seed)) return readFail(400, 'bad_request');
+		// `surprise-empty` (G-11-AT-07): too few qualify.
+		if (current.surpriseEmpty) return readOk({ song: null });
+		return readOk({ song: fixtureSurprise(current.at, current.snapshot, current.sungTonight, key.not, key.seed) });
+	}
+	if (key.kind === 'shelves') {
+		if (key.phase !== null && !isPhase(key.phase)) return readFail(400, 'bad_request');
+		return readOk(fixtureShelves(current, key.phase));
+	}
+	// A list's refused `for=` is the route's 400; a crate that isn't one of them, its 404.
+	if (key.kind === 'crate') {
+		const crate = fixtureCratePage(current, key.id);
+		return crate ? readOk(crate) : readFail(404, 'not_found');
+	}
+	const data = fixtureCrates(current, key.query);
+	return data === null ? readFail(400, 'bad_request') : readOk(data);
 }
 
 /** The loaded room as the hub serves it: a phone reads the snapshot, a TV the `TvSnapshot` built from it. */

@@ -7,7 +7,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { json } from '@sveltejs/kit';
 import {
-	SEE_ALL_SHELVES,
 	signColourOf,
 	type ApiError,
 	type ApiOk,
@@ -27,7 +26,6 @@ import {
 import type { FixtureRoom, FixtureSnapshot } from './fixtures';
 import type { Moment } from './fixture-registry';
 import { fixtureCrate, fixtureCrates, fixturePlaylists } from './fixture-lists';
-import { isPhase } from '$lib/server/crates/service';
 import { crateShelf, pageOf, shelvesOf } from '$lib/server/shelves/shelves';
 import { LIMIT_MAX, ONLINE_MIN, Q_MAX } from '$lib/server/songs/catalog';
 import { artistsOf } from '$lib/server/media/room-history';
@@ -188,8 +186,6 @@ export function fixtureSearchOnline(q: string, limit: number): SearchOnlineResul
 const ok = <T>(data: T) => json({ ok: true, data } satisfies ApiOk<T>);
 const no = (status: number, code: ErrorCode) =>
 	json({ ok: false, code, retryable: false } satisfies ApiError, { status });
-const SHELF_PATH = /^\/api\/room\/shelves\/([a-z-]+)$/;
-const SONG_PATH = /^\/api\/songs\/([a-z0-9-]+)$/;
 
 /** D-36 `GET /api/songs/{id}` for a library song (G-15 names it under its title), with your lists that hold it; one
  *  the room can't make carries 3 ready ones from the room's favourites, as the route's shelf fallback does. */
@@ -232,22 +228,11 @@ export function fixtureHistory(at: Moment): RoomHistory {
 	};
 }
 
-/** The served room's answer to a library read (G-05's shelves, G-07's See all, G-06's search, G-11's surprise), with its routes'
- *  own checks on the query; null for any other path, which goes on to the real route. */
+/** The served room's answer to G-06's search (the shelves, See all, the room's history, the surprise and a song's
+ *  detail are reads, `fixtureRead`), with its route's own checks on the query; null for any other path, which goes on
+ *  to the real route. */
 export function answerLibrary(room: FixtureRoom, url: URL): Response | null {
 	const q = url.searchParams;
-	if (url.pathname === '/api/room/shelves') {
-		const phase = q.get('phase');
-		if (phase !== null && !isPhase(phase)) return no(400, 'bad_request');
-		return ok(fixtureShelves(room, phase));
-	}
-	const shelf = SHELF_PATH.exec(url.pathname)?.[1];
-	if (shelf !== undefined) {
-		if (!(SEE_ALL_SHELVES as readonly string[]).includes(shelf)) return no(404, 'not_found');
-		const page = fixtureShelfPage(room.at, shelf as SeeAllShelfId, q.get('cursor'), q.get('f'), room.sungTonight);
-		return page === 'bad_request' ? no(400, 'bad_request') : ok(page);
-	}
-	if (url.pathname === '/api/room/history') return ok(fixtureHistory(room.at));
 	if (url.pathname === '/api/songs/search') {
 		const text = (q.get('q') ?? '').trim();
 		const part = q.get('part') ?? 'library';
@@ -260,19 +245,6 @@ export function answerLibrary(room: FixtureRoom, url: URL): Response | null {
 		if (part === 'online' && room.holdOnline)
 			return new Response(new ReadableStream(), { headers: { 'content-type': 'application/json' } });
 		return ok(part === 'library' ? fixtureSearchLibrary(room.at, text, limit) : fixtureSearchOnline(text, limit));
-	}
-	const songId = SONG_PATH.exec(url.pathname)?.[1];
-	if (songId !== undefined && songId !== 'search') {
-		const detail = fixtureSongDetail(room, songId);
-		if (detail) return ok(detail);
-	}
-	if (url.pathname === '/api/room/surprise') {
-		const seed = q.get('seed');
-		if (seed !== null && !/^(\d{1,10}|[a-z0-9-]{1,64})$/.test(seed)) return no(400, 'bad_request');
-		// `surprise-empty` (G-11-AT-07): too few qualify.
-		if (room.surpriseEmpty) return ok({ song: null });
-		const song = fixtureSurprise(room.at, room.snapshot, room.sungTonight, q.get('not'), seed);
-		return ok({ song });
 	}
 	return null;
 }

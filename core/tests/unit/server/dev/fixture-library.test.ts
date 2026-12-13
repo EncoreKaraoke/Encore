@@ -1,6 +1,6 @@
 // #3020: a served fixture room's song library, Discover's shelves and screens, the prototype's own.
 import { expect, test } from 'bun:test';
-import type { ApiOk, SearchLibraryResult, SearchOnlineResult, Shelf, ShelfPage, Song, SongDetail } from '$lib/contract';
+import type { ApiOk, SearchLibraryResult, SearchOnlineResult, ShelfPage, Song } from '$lib/contract';
 import { buildFixture } from '$lib/server/dev/fixtures';
 import {
 	answerLibrary,
@@ -9,6 +9,7 @@ import {
 	fixtureSearchLibrary,
 	fixtureShelfPage,
 	fixtureShelves,
+	fixtureSongDetail,
 	fixtureSurprise
 } from '$lib/server/dev/fixture-library';
 
@@ -62,11 +63,9 @@ test("G-05: Discover's shelves are the route's order over the prototype's lists,
 	expect(fixtureShelves(room('late'), null)[0]?.title).toBe('Last call');
 });
 
-test("G-05: the door answers Discover's shelves, and refuses a phase that isn't one", async () => {
-	const at = (path: string) => answerLibrary(room('theo'), new URL(`http://127.0.0.1${path}`));
-	expect((await read<Shelf[]>(at('/api/room/shelves')))[0]?.title).toBe('Belters');
-	expect(at('/api/room/shelves?phase=peak')!.status).toBe(200);
-	expect(at('/api/room/shelves?phase=noon')!.status).toBe(400);
+test("G-05: Discover's shelves are a read (#5577), not the library door's", () => {
+	expect(answerLibrary(room('theo'), new URL('http://127.0.0.1/api/room/shelves'))).toBeNull();
+	expect(fixtureShelves(room('theo'), 'peak')[0]?.title).toBe('Belters');
 });
 
 test('G-06: "queen" finds the ready songs first, the one that cannot be made apart, and online versions', () => {
@@ -101,33 +100,26 @@ test('the fixture door answers only its library reads, with the routes own check
 	expect(online.online.every((s) => s.state === 'prep')).toBe(true);
 	expect((await read<SearchLibraryResult>(at('/api/songs/search?q=valer'))).ready[0]?.id).toBe('valerie');
 	expect(at('/api/songs/search?q=x&limit=0')!.status).toBe(400);
-	expect(at('/api/room/shelves/nope')!.status).toBe(404);
-	expect(at('/api/room/shelves/room-loves')!.status).toBe(200);
-	expect(at('/api/room/surprise?seed=no%20such')!.status).toBe(400);
-	expect(at('/api/room/surprise?seed=42')!.status).toBe(200);
-	// G-11 §6 (#4961): a seed may name the song.
-	expect(at('/api/room/surprise?seed=valerie')!.status).toBe(200);
+	// See all's pages and the surprise are reads (#5577, fixture-lists.test.ts).
+	expect(at('/api/room/shelves/room-loves')).toBeNull();
+	expect(at('/api/room/surprise')).toBeNull();
 	expect(at('/api/room/crates')).toBeNull();
 	expect(at('/api/library')).toBeNull();
 });
 
-test('G-11-AT-07 surprise-empty (#4961): the surprise has no pick', async () => {
-	const r = buildFixture({ at: 'arrive', states: ['surprise-empty'], overrides: {} }, NOW);
-	const pick = answerLibrary(r, new URL('http://127.0.0.1/api/room/surprise'));
-	expect(await read<{ song: unknown }>(pick)).toEqual({ song: null });
-});
-
-test("G-15: the door answers a library song's detail with the lists that hold it; any other id goes to the route", async () => {
-	const at = (path: string) => answerLibrary(room('theo'), new URL(`http://127.0.0.1${path}`));
-	const detail = await read<SongDetail>(at('/api/songs/bohemian'));
+test("G-15: a library song's detail carries the lists that hold it; any other id goes to the route", () => {
+	const at = (id: string) => fixtureSongDetail(room('theo'), id);
+	const detail = at('bohemian')!;
 	expect(detail.song).toMatchObject({ id: 'bohemian', title: 'Bohemian Rhapsody', artist: 'Queen' });
 	expect(detail.savedIn).toEqual(['pl-road']);
 	// It can't be made tonight: 3 ready ones from the room's favourites, never itself.
 	expect(detail.alternativesFrom).toBe('shelf');
 	expect(detail.alternatives).toHaveLength(3);
 	expect(detail.alternatives!.every((s) => s.state === 'ready' && s.id !== 'bohemian')).toBe(true);
-	expect((await read<SongDetail>(at('/api/songs/valerie'))).alternatives).toBeUndefined();
-	expect(at('/api/songs/nope')).toBeNull();
+	expect(at('valerie')!.alternatives).toBeUndefined();
+	expect(at('nope')).toBeNull();
+	// A read (#5577), not the library door's.
+	expect(answerLibrary(room('theo'), new URL('http://127.0.0.1/api/songs/bohemian'))).toBeNull();
 });
 
 test("#3635: G-08's crate carries the prototype's plays, so its rows tag as the prototype's (Sung 3× and up)", () => {

@@ -6,14 +6,12 @@ import { readJsonBody } from '$lib/server/http/json-body';
 import { asCaller } from '$lib/server/playlists/http';
 import { playlistName, summaries } from '$lib/server/playlists/service';
 import { heldRead } from '$lib/server/fixture-fault';
+import { playlistList } from '$lib/server/playlists/reads';
+import { readResponse } from '$lib/server/reads/result';
 
 export const GET: RequestHandler = (event) =>
 	heldRead(event.locals) ??
-	asCaller(event, 'read', (app, owner) =>
-		apiOk(
-			summaries(app, owner.singerId, app.playlists.listFor(owner), event.url.searchParams.get('songId') ?? undefined)
-		)
-	);
+	asCaller(event, 'read', () => readResponse(playlistList(event, event.url.searchParams.get('songId'))));
 
 export const POST: RequestHandler = (event) =>
 	asCaller(event, 'write', async (app, owner) => {
