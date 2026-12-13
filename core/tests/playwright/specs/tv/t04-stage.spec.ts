@@ -123,9 +123,27 @@ test('T-04-AT-01: at theo the bands, the lane and the rows sit where the layout 
 		const chip = await box(page, `${STAGE} header .chip`);
 		expect(Math.abs(chip.t - top.t), 'the chip starts the band').toBeLessThanOrEqual(1);
 		expect(Math.abs(top.b - chip.b), 'the band ends with the chip').toBeLessThanOrEqual(1);
-		// DL-OWN-24: the song alone, no artist.
-		await expect(page.locator(`${STAGE} header .title`)).not.toContainText(' - ');
-		await expect(page.locator(`${STAGE} header .artist`)).toHaveCount(0);
+		// #5644: the title and its artist after " - ".
+		await expect(page.locator(`${STAGE} header .title .artist`)).toHaveText(/^ - \S/);
+		// #3720: the artist's " - " keeps its leading space, which a flex item would strip: the dash is drawn apart.
+		const gap = await page.locator(`${STAGE} header .title`).evaluate((el) => {
+			const [song, artist] = [el.querySelector('.song')!, el.querySelector('.artist')!.firstChild!];
+			const dash = document.createRange();
+			dash.setStart(artist, 1);
+			dash.setEnd(artist, 2);
+			return dash.getBoundingClientRect().left - song.getBoundingClientRect().right;
+		});
+		expect(gap, 'a space before the dash').toBeGreaterThan(2);
+		// A long artist is the one cut, with "…"; the song stays whole (the text is put back after).
+		const cut = await page.locator(`${STAGE} header .title`).evaluate((el) => {
+			const [song, artist] = [el.querySelector<HTMLElement>('.song')!, el.querySelector<HTMLElement>('.artist')!];
+			const was = artist.textContent;
+			artist.textContent = ` - ${'The Long Named Orchestra '.repeat(4)}`;
+			const r = { song: song.scrollWidth > song.clientWidth, artist: artist.scrollWidth > artist.clientWidth };
+			artist.textContent = was;
+			return r;
+		});
+		expect(cut, 'only the artist is cut').toEqual({ song: false, artist: true });
 		const row = await box(page, `${STAGE} footer .row`);
 		expect(Math.abs(row.b - 513)).toBeLessThanOrEqual(1);
 		const lane = await box(page, `${STAGE} .lane`);

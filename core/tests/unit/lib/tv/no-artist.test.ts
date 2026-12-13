@@ -1,5 +1,5 @@
-// #3814: a song with no artist (a link or an untagged file) is its title alone on T-03's song line, T-02's up next
-// and the idea card: no " -" after it. Server-rendered from the fixture door's rooms with every artist blanked.
+// #3814: a song with no artist (a link or an untagged file) is its title alone on T-03's song line, T-02's up next,
+// T-04's top band and the idea card: no " -" after it. Server-rendered from the fixture door's rooms with every artist blanked.
 import { plugin } from 'bun';
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
@@ -12,6 +12,7 @@ import { DEFAULT_ROOM_SETTINGS } from '$lib/contract/core/settings';
 import { toRoomSettings } from '$lib/contract/settings';
 import { t } from '$lib/copy/en-tv';
 import { buildTvSnapshot, type TvFacts } from '$lib/server/tv/tv-snapshot';
+import { nowViewOf } from '$lib/tv/screens/t04';
 import { at } from '$test';
 // The screens read the server clock and the extras guard, runes modules.
 import '../party/svelte-module';
@@ -30,6 +31,7 @@ type Mod = { default: Component<Record<string, unknown>> };
 const T03Intro = ((await import('$lib/tv/screens/T03Intro.svelte')) as Mod).default;
 const T02Lobby = ((await import('$lib/tv/lobby/T02Lobby.svelte')) as Mod).default;
 const IdeaCard = ((await import('$lib/tv/lobby/IdeaCard.svelte')) as Mod).default;
+const TopBand = ((await import('$lib/tv/stage/TopBand.svelte')) as Mod).default;
 
 const facts: TvFacts = {
 	now: Date.parse('2026-12-05T22:41:00Z'),
@@ -71,6 +73,17 @@ test("T-02: up next's song is the title alone, artist or not (DL-BLD-175)", () =
 	expect(body).toContain('data-song-line');
 	expect(body).not.toContain('data-artist');
 	expect(dangles(body)).toBe(false);
+});
+
+test('T-04: the top band is the title and " - {artist}", the title alone with no artist (#5644)', () => {
+	const tv = tvOf('theo');
+	const now = nowViewOf(tv.now!, tv.people)!;
+	const bare = render(TopBand, { props: { singer: now.singer, song: now.song } }).body;
+	expect(bare).toMatch(/<span class="song[^"]*">Mr Brightside<\/span>/);
+	expect(bare).not.toContain('class="artist');
+	expect(dangles(bare)).toBe(false);
+	const named = render(TopBand, { props: { singer: now.singer, song: { ...now.song, artist: 'The Killers' } } }).body;
+	expect(named).toMatch(/>Mr Brightside<\/span>(<!--[^>]*-->)*<span class="artist[^"]*"> - The Killers<\/span>/);
 });
 
 test('the idea card: the title alone, and " - {artist}" when there is one', () => {

@@ -366,8 +366,8 @@ test('C11 states: the copy each state shows', async ({ page }) => {
 	await expect(s('then-again-soon').locator('.next .label[data-look="ready"]')).toHaveText('Get ready');
 	await expect(s('singing').locator('.next .label[data-look="next"]')).toHaveText('Up next');
 	await expect(s('last-song').locator('.next')).toHaveText('Last song of the night');
-	// DL-OWN-24: the song alone, no time, and the join mark is the code alone.
-	await expect(s('singing').locator('.title')).toHaveText('Mr Brightside');
+	// DL-OWN-24: no time, and the join mark is the code alone; the artist stays after the title (#5644).
+	await expect(s('singing').locator('.title')).toHaveText('Mr Brightside - The Killers');
 	await expect(s('singing').locator('.time')).toHaveCount(0);
 	await expect(s('singing').locator('.join')).toHaveText('PINE 42');
 	for (const words of ['words-only', 'words-duet']) {
