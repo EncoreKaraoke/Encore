@@ -16,6 +16,7 @@
 	import { LyricsSaves, type LyricsEdit } from '$lib/admin/lyrics';
 	import { adminStore } from '$lib/admin/store.svelte';
 	import { agoText } from '$lib/admin/parts/ago';
+	import { ticking } from '$lib/admin/parts/clock.svelte';
 	import AdminPage from '$lib/admin/parts/AdminPage.svelte';
 	import LyricsFix from '$lib/admin/song-fix/LyricsFix.svelte';
 	import Tag from '$lib/components/enc/tag/Tag.svelte';
@@ -32,6 +33,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
 	import { NativeSelect } from '$lib/components/ui/native-select';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 
 	const f = t.admin.songFix;
 	const mediaId = $derived(page.params.mediaId ?? '');
@@ -149,7 +151,8 @@
 		'wrong-song': phone.song.report.reason.version,
 		other: phone.song.report.reason.other
 	};
-	const now = $derived(Date.now());
+	const clock = ticking();
+	const now = $derived(clock.now);
 
 	// Make it again (D-15 B9): the remake options are the online workers', so none but the profile means no worker.
 	let using = $state('default');
@@ -167,11 +170,15 @@
 	let renaming = $state(false);
 	let draft = $state('');
 	const draftOk = $derived(draft.trim().length > 0 && draft.trim().length <= 120);
+	/** Save waits on its answer, and a second tap meanwhile sends nothing (#4868). */
+	let renameBusy = $state(false);
 	async function rename(to: string, undoable = true): Promise<void> {
+		if (undoable) renameBusy = true;
 		const res = await call<{ title: string; was: string }>(api, {
 			method: 'PATCH',
 			body: JSON.stringify({ title: to })
 		});
+		if (undoable) renameBusy = false;
 		if (!res.ok) return void toast.fail(undoable ? f.failed : t.admin.common.undoFailed, { durationMs: 4000 });
 		renamedTo = res.data.title;
 		renaming = false;
@@ -230,6 +237,11 @@
 			<Button variant="quiet" size="mini" onclick={() => void (failed ? load(mediaId) : loadDetail(mediaId))}
 				>{f.retry}</Button
 			>
+		</div>
+	{:else if media === undefined || (media && !detail && !detailMiss)}
+		<!-- §5 Loading: six fields, Which lyrics to the words, until the song and its detail are in. -->
+		<div class="loading" aria-busy="true">
+			{#each [0, 1, 2, 3, 4, 5] as i (i)}<Skeleton class="h-tap w-full" />{/each}
 		</div>
 	{:else if media && !missing}
 		{#each detail?.reports ?? [] as r (r.id)}
@@ -330,16 +342,22 @@
 		class="rename"
 		onsubmit={(e) => {
 			e.preventDefault();
-			if (draftOk && !off) void rename(draft.trim());
+			if (draftOk && !off && !renameBusy) void rename(draft.trim());
 		}}
 	>
 		<label for="sf-title">{f.renameSheet.label}</label>
 		<Input id="sf-title" bind:value={draft} maxlength={120} required />
-		<Button type="submit" disabled={!draftOk || Boolean(off)} disabledReason={off}>{f.renameSheet.save}</Button>
+		<Button type="submit" loading={renameBusy} disabled={!draftOk || Boolean(off)} disabledReason={off}
+			>{f.renameSheet.save}</Button
+		>
 	</form>
 </ResponsiveSheet>
 
 <style>
+	.loading {
+		display: grid;
+		gap: var(--enc-space-md);
+	}
 	/* The prototype's `.banner.warn`, as A-08's: the icon, then the title over its line; too narrow for both (320 at
 	   130 %), the text wraps under the icon, full width. */
 	.banner {

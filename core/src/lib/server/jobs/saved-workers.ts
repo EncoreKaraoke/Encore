@@ -139,6 +139,7 @@ export function workerView(
 	const caps = session?.capabilities ?? hello.capabilities;
 	const platform = [hello.host.platform, hello.host.machine].filter(Boolean).join(' ') || 'unknown';
 	const gpu = isGpuAccelerator(hello.host.accelerator);
+	const fromEnv = session?.profile?.handSet?.includes('device') ? { fromEnv: true as const } : {};
 	return {
 		id: row.id,
 		name: row.name,
@@ -156,9 +157,10 @@ export function workerView(
 			? {
 					kind: 'gpu',
 					...(hello.host.deviceName ? { gpu: hello.host.deviceName } : {}),
-					...(hello.host.vramBytes ? { gpuMemGb: gb(hello.host.vramBytes)! } : {})
+					...(hello.host.vramBytes ? { gpuMemGb: gb(hello.host.vramBytes)! } : {}),
+					...fromEnv
 				}
-			: { kind: 'cpu' },
+			: { kind: 'cpu', ...fromEnv },
 		status: !session ? 'offline' : busy ? 'working' : 'idle',
 		lastSeen: new Date(session?.lastSeen ?? row.lastSeen).toISOString(),
 		does: workerDoes(caps, storedSettings(row.settings).off, settings),

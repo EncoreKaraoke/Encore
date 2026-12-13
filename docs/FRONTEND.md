@@ -745,7 +745,9 @@ warn banner, "{name} reported: {what}" in the phone's report words, then `At "{l
 - **Make it again:** **Using** is a native select of the server's options (the profile, Best available, each online
   worker's own settings); Re-make the sound or the lyrics posts `…/remake`, and the toast says when it's held. With no
   worker online both rows say why they wait.
-- **This song:** Rename (the title under it; a sheet, 1–120 characters, Undo restores the old title), Keep (a switch),
+- **Loading:** six field skeletons until the song and its detail are in (§5). The report banners' times tick.
+- **This song:** Rename (the title under it; a sheet, 1–120 characters, its Save waiting with `loading` and taking
+  one tap, Undo restores the old title), Keep (a switch),
   Song making log (A-24) and Delete from the library (a confirm, then A-11 with a 5 s Undo; the server's window is
   10 s). A refused delete says why: a kept song, or one in tonight's line (#4994).
 - **Unknown song:** S-03 in the pane: "Not in the library", with no button of its own: the page's ‹ Library is the
@@ -884,6 +886,9 @@ the scroll and an open sheet.
   since `$state` fields don't spread. Spec: `tests/unit/lib/admin/pulse.test.ts`.
 - **The box drawer** (`BoxDrawer`) is a tall ResponsiveSheet on a shallow `{ sheet: 'box' }` entry, so Back closes
   it; a link inside replaces that entry. Sections: workers, the blocked banner, being made, failed today, Admin key.
+  Each worker row carries A-07's status word, Working and Idle too; the blocked banner is its title alone, "No worker
+  online can download, split or time songs". A running job with no progress yet reads "{worker} · started {ago}" over
+  a moving bar, here and on A-06, rather than a 0 % (#5202).
 - **More** (`/admin/more`, `MoreHub`) is headed "Settings" with no sub: C13 navigate rows with the nav's badges. A row
   carries a helper line only when it is data (lean): Storage "{free} GB left", Rooms "{host} is host" or "No host".
 - **Errors** render in the shell (`routes/admin/+error.svelte`), so a tab whose screen isn't built still shows the
@@ -970,11 +975,11 @@ hairline between rows. An offline row is dimmed.
   `src/lib/admin/profile.ts`). The server counts them, and the page re-reads them when a worker's `differs` changes
   (AR-12). On a fixture box they are counted from the fixture's workers (`profileUsageFixture`), as A-15's sources are.
 - **No online worker has the default:** `noneHave` checks the online workers' catalogues. When one reported the list
-  and none has the model, the line says so instead.
+  and none has the model, the line says so instead, and the picker sits on the amber `missing` plate (#4868).
+- **The sliders:** Quality vs speed over the stems steps and Lyrics reader quality over `ASR_STEPS`, as A-08's.
 - **Rooms:** a radio group for `maxQualityRank`: No limit, then the ranks of Demucs fine-tuned and Demucs.
 - **Which worker gets a job:** GPU first (a toggle), and the CPU fallback in minutes, 1 to 10 (`cpuFallbackAfterSec`).
-- shortcut: the Whisper quality slider waits on #3002's `ASR_STEPS`. The room's Quality row moves here in the A-09
-  switch PR.
+- shortcut: the room's Quality row moves here in the A-09 switch PR.
 
 #### A-13 Storage
 
@@ -997,7 +1002,7 @@ hairline between rows. An offline row is dimmed.
 `/admin/network` (#2092) is the address on the TV's QR and whether phones can reach it.
 
 - **The checks:** on open and on Check again, the page runs the box's own check (`POST /api/admin/network/check`) and
-  this browser's, a `no-cors` `HEAD /health` on the join address with a 5 s timeout (`browserReaches`,
+  this browser's, a `no-cors` `HEAD /api/ping` on the join address with a 5 s timeout (`browserReaches`,
   `src/lib/admin/network.ts`). With no join address there is no check and no QR: the row says "Phones can't join
   yet" and names `ENCORE_PUBLIC_ORIGIN` (#5197). Only this browser's answer gets the "this browser" lines; when the box reached itself
   and this browser couldn't, the line says so. The https check names who hid it from the phones. Opened offline, the
@@ -1113,7 +1118,9 @@ from the admin store; its job types, overrides and last 10 jobs come from `GET �
   - **What each step shows:** what core recorded for it (`testRows`, `src/lib/admin/test.ts`). Every step reads the
     sample itself, so a step after a failure still runs. The result names the first failed step.
   - **Closing never stops a test:** its id stays in `testing`, so reopening carries on.
-  - **Done** goes back to the Test button, and **Change the model** goes to the Stem model row.
+  - **Done** goes back to the Test button, and **Change the model** goes to the Stem model row. × and Done are
+    `history.back()` when Test opened the sheet; a cold load at `?test` replaces its entry instead.
+  - A running step reads "Running… {t}" from its 10th second, counted from when the page saw it start.
 - **The job cards' rows** save on change and roll back on a refusal (C-SET-01):
   - Download: the audio source and Downloads at once.
   - Stems: the Faster ↔ Better `QualitySlider`, the Stem model picker, Songs split at once and the device.
@@ -1129,9 +1136,17 @@ from the admin store; its job types, overrides and last 10 jobs come from `GET �
 - **Pickers:** C13's select row opens a sheet of choices. A model whose weights aren't on the worker is listed but
   disabled, "Not on this worker" (`stemOptions`; a select option can be `disabled`).
 - **Stems pairs:** only the profile's built-in, live-selectable ones. A refused save (`422 model_missing`) rolls the
-  row back and says "{worker} couldn't load {model}", with the worker's own error line when it sent one. A slider
-  step on a model the worker lacks isn't sent: it rolls back with "{model} isn't on this worker" (#4993).
-- **The slider:** its thumb's `aria-valuetext` reads the visible output ("Balanced · HT-Demucs FT", or "Custom · …").
+  row back and says "{worker} couldn't load {model}"; the worker's own error line, when it sent one, is an
+  `ErrorLine` under the card until its next save. A worker gone before it was asked (`503 offline_worker`) says
+  "{worker} went offline". A slider step on a model the worker lacks isn't sent: it rolls back with "{model} isn't
+  on this worker" (#4993).
+- **The slider:** its readout between Faster and Better and its thumb's `aria-valuetext` say the same ("Balanced ·
+  HT-Demucs FT", or "Custom · …"). A model on no step puts the thumb on the last step ranked at or below it
+  (`nearestStep`), as the prototype's.
+- **Off for the worker's job, the toast's tail** "its current song finishes first" shows only when the job it runs
+  now is that type.
+- **Dimmed controls** say why on a tap, Reset's included (`tapReason`). The offline line's "{ago}" ticks.
+- **Status:** the model-missing problem is "Model missing"; a problem with words of its own shows them (`missingModel`).
 - **`ModelPicker`:** under 60em C13's select row, whose sheet has "Reset to the default" once overridden; from 60em
   a native select. Each width's control is `display: none` at the other, so only one is in the a11y tree.
 - **The Whisper reader** has its own five-step slider (`ASR_STEPS`).
@@ -1143,7 +1158,9 @@ from the admin store; its job types, overrides and last 10 jobs come from `GET �
     worker. Pick one it has." and no badge (less text).
 - **Changed from default · Reset** sits under a picker's helper from 60em, and under the row on a phone
   (`ModelPicker`'s `children`).
-- **Machine:** Device, GPU memory, CPU, Memory, Worker version, Core version and Runs in. Runs in is Docker, Podman
+- **Device:** its helper names `ENCORE_DEVICE` only when the worker says the variable picked it (`device.fromEnv`);
+  else "Picked by the worker".
+- **Machine:** Device, GPU memory, CPU, Memory, Worker version and Runs in. Runs in is Docker, Podman
   or Directly: the worker
   checks for Docker's or Podman's marker file and sends `host.container` in its hello, and core keeps it with the
   saved hello. An older worker sends none, so the row says "none".

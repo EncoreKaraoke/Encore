@@ -13,7 +13,9 @@
 	import Lock from '$lib/components/enc/icons/Lock.svelte';
 	import { t } from '$lib/copy/en-admin';
 	import { adminStore as s } from '../store.svelte';
-	import { queueLine, type Pulse, type QueueLine } from '../pulse';
+	import { missingModel, queueLine, type Pulse, type QueueLine } from '../pulse';
+	import type { Worker } from '$lib/contract/state';
+	import { ticking } from '../parts/clock.svelte';
 
 	interface Props {
 		open: boolean;
@@ -25,6 +27,15 @@
 
 	const jobs = $derived([...s.queue.running, ...s.queue.waiting]);
 	const chip: Record<QueueLine['chip']['kind'], TagVariant> = { warn: 'warn', info: 'info', no: 'no', off: 'neutral' };
+
+	const clock = ticking();
+	const ws = t.admin.workers.status;
+	function statusOf(w: Worker): { variant: TagVariant; text: string } {
+		if (missingModel(w)) return { variant: 'warn', text: d.status.problem };
+		if (w.status === 'problem') return { variant: 'warn', text: ws.problem(w.problem ?? '') };
+		if (w.status === 'offline') return { variant: 'warn', text: d.status.offline };
+		return { variant: 'ok', text: w.status === 'working' ? ws.working : ws.idle };
+	}
 
 	/** An admin page that has no route of its own yet goes through the gated catch-all. */
 	const at = (rest: string) => resolve('/admin/[...rest]', { rest });
@@ -44,13 +55,13 @@
 		{#if s.workerList.length}
 			<ul>
 				{#each s.workerList as w (w.id)}
+					<!-- A-07's status words, Working and Idle too (#4868). -->
+					{@const word = statusOf(w)}
 					<li>
 						<a class="item" class:off={w.status === 'offline'} href={at(`workers/${w.id}`)} onclick={go}>
 							<span class="dev" aria-hidden="true">{d.device[w.device.kind]}</span>
 							<span class="tx"><b>{w.name}</b></span>
-							{#if w.status === 'offline' || w.status === 'problem'}
-								<Tag variant="warn" label={d.status[w.status]} />
-							{/if}
+							<Tag variant={word.variant} label={word.text} />
 							<span class="chev"><Back aria-hidden="true" /></span>
 						</a>
 					</li>
@@ -64,10 +75,7 @@
 	{#if s.blocked.length && s.workerList.length}
 		<div class="banner" role="status">
 			<Alert aria-hidden="true" />
-			<div>
-				<b>{t.admin.pulse.blocked}</b>
-				<p>{d.blockedLine(s.blocked)}</p>
-			</div>
+			<div><b>{d.blocked(s.blocked)}</b></div>
 		</div>
 	{/if}
 
@@ -76,16 +84,19 @@
 		{#if jobs.length}
 			<ul>
 				{#each jobs as j (j.jobId)}
-					{@const line = queueLine(j, s.workerList, s.blocked)}
+					{@const line = queueLine(j, s.workerList, s.blocked, clock.now)}
 					<li>
 						<a class="item" href={at(`metrics/${j.mediaId}`)} onclick={go}>
 							<span class="tx">
 								<b>{j.title}</b>
 								<small>{line.sub}</small>
-								{#if line.running && j.pct != null}
+								{#if line.running && j.pct}
 									<span class="meter" role="img" aria-label={d.pct(j.pct)}
 										><span style:width={d.pct(j.pct)}></span></span
 									>
+								{:else if line.running}
+									<!-- No progress from the worker yet: a moving bar, not a 0 % that reads as stuck (#5202). -->
+									<span class="meter busy" aria-hidden="true"><span></span></span>
 								{/if}
 							</span>
 							<Tag variant={chip[line.chip.kind]} label={line.chip.text} />
@@ -202,6 +213,22 @@
 		display: block;
 		height: 100%;
 		background: var(--enc-color-accent-add);
+	}
+	.meter.busy span {
+		width: 30%;
+		animation: busy 1.6s ease-in-out infinite alternate;
+	}
+	@keyframes busy {
+		to {
+			transform: translateX(233%);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.meter.busy span {
+			animation: none;
+			width: 100%;
+			opacity: 0.4;
+		}
 	}
 	.card {
 		margin: 0;

@@ -168,6 +168,8 @@ export const MODEL_LOAD_TIMEOUT_MS = 120_000;
 export interface ConfigAnswer {
 	ok: boolean;
 	error?: string;
+	/** Not asked: the worker wasn't connected (A-08's "{worker} went offline", #4868). */
+	offline?: true;
 	restarting?: boolean;
 }
 export type Broadcast = (event: ServerEvent) => void;
@@ -908,7 +910,8 @@ export class WorkerHub {
 	 * offline, a send that fails and silence past `timeoutMs` all answer `ok: false` with the line the admin sees.
 	 */
 	configure(workerId: string, change: WorkerConfig, timeoutMs: number): Promise<ConfigAnswer> {
-		if (!this.#d.registry.get(workerId)) return Promise.resolve({ ok: false, error: 'the worker is offline' });
+		if (!this.#d.registry.get(workerId))
+			return Promise.resolve({ ok: false, offline: true, error: 'the worker is offline' });
 		const configId = crypto.randomUUID();
 		return new Promise((resolve) => {
 			const timer = setTimeout(

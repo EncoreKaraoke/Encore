@@ -320,7 +320,7 @@
 					{#if jobs.length}
 						<ul class="list">
 							{#each jobs as j (j.jobId)}
-								{@const line = queueLine(j, s.workerList, s.blocked)}
+								{@const line = queueLine(j, s.workerList, s.blocked, now || undefined)}
 								<li>
 									<a class="item job" href={at(`/admin/metrics/${encodeURIComponent(j.mediaId)}`)}>
 										<SongArt song={{ id: j.mediaId, signColour: j.signColour }} size="row" />

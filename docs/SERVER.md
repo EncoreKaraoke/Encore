@@ -98,6 +98,10 @@ key the route doesn't take, or a value out of range, is a `400` and writes nothi
   (421) has already refused any name that isn't an IP, `localhost`, the join address or an allowed one.
   `DELETE /network` forgets it and answers `NetworkInfo`; `409 stale` while it is the join address.
   `POST /network/check` fetches `<joinOrigin>/health` (5 s, no redirects) and keeps the result as `lastCheck`.
+  The admin's browser checks the same address with `HEAD /api/ping` (#5202), a SvelteKit route on the one server, so
+  it has no listener or port of its own and passes the host allowlist like every request. It is open, since a browser
+  on another origin sends no cookie (`no-cors`), and it answers an empty `204` with `cache-control: no-store` and
+  nothing else: no version, runtime, room or host, which `/health` names. Only `HEAD`; route-walk lists it as open.
   Any well-formed origin is taken, not only the offered ones D-46 names: a proxy address is typed in, so it is in no
   list before it is saved.
 - **Sources** (A-15). `GET /api/admin/sources` -> `SourcesInfo`: YouTube is ok while a connected worker can fetch
@@ -3652,8 +3656,12 @@ undo_expired`. The row is deleted when the window ends, or at the next boot if a
   it) and the wire's revision as `protocol`, the `PROTOCOL` that `contract/core/events.ts` and the worker's
   `protocol/frames.py` both hold (`worker-wire.test.ts` keeps them equal). Bump it with any change an older peer
   must be told apart by. A worker on an older one, or with none (0), is never refused: core logs it once per worker
-  id, and A-07 marks its row "Needs an update" while it is connected. Its page shows the worker's version beside
-  core's.
+  id, and A-07 marks its row "Needs an update" while it is connected. Its page shows the worker's version (#4868:
+  core's is A-21's, not a Machine fact).
+- **`device.fromEnv`.** A connected worker whose profile lists `device` in `handSet` (its `ENCORE_DEVICE` picked it)
+  carries `device.fromEnv: true`, so A-08 names the variable only then (#5202).
+- **A worker gone before it was asked.** A settings save whose worker left the registry between the read and the ask
+  is `503 offline_worker` with nothing saved; a worker that refuses stays `422` (#4868).
 - `GET /api/admin/workers/<id>/jobs?limit=10` (max 50) lists its finished attempts as `AttemptRow`s, newest first,
   every outcome, without a waiting surprise's song (D-46).
 - Limits (DL-BLD-35). A worker socket speaks for one id, the one its first `worker:hello` named

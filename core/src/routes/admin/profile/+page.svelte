@@ -17,7 +17,7 @@
 	import { adminRequest } from '$lib/admin/api';
 	import { adminStore as s } from '$lib/admin/store.svelte';
 	import { CEILINGS, noneHave, usageDiffers, usageParts } from '$lib/admin/profile';
-	import { STEM_STEPS, stemOptions, stepOf } from '$lib/admin/worker';
+	import { ASR_STEPS, nearestStep, STEM_STEPS, stemOptions, stemRank, stepOf, stepWord } from '$lib/admin/worker';
 	import AdminPage from '$lib/admin/parts/AdminPage.svelte';
 	import QualitySlider from '$lib/admin/parts/QualitySlider.svelte';
 	import ModelPicker from '$lib/admin/parts/ModelPicker.svelte';
@@ -95,6 +95,13 @@
 		const label = t.admin.log.aligners[current] ?? current;
 		return opts.some((o) => o.value === current) ? opts : [{ value: current, label }, ...opts];
 	}
+	/** The reader's name and rank from an online worker's list, else ASR_MODELS' (which has no rank). */
+	const asrInfo = (id: string) =>
+		s.workerList.flatMap((w) => (w.status === 'offline' ? [] : (w.catalogue?.asr ?? []))).find((m) => m.id === id);
+	const asrLabel = (id: string) => asrInfo(id)?.label ?? ASR_MODELS.find((m) => m.id === id)?.label ?? id;
+	const asrRank = (id: string) => asrInfo(id)?.rank;
+	const saveAsr = (v: string) =>
+		save({ align: { asrModel: v as ProfileView['profile']['align']['asrModel'] } }, p.toast.model);
 	const missing = (list: 'stems' | 'aligners' | 'asr', model: string) =>
 		noneHave(s.workerList, list, model) ? p.noneHave : undefined;
 	// A-09 §5 No workers (#5287): said once, as the sub, not under every line.
@@ -132,11 +139,18 @@
 					models={STEM_STEPS.map((s) => stemLabel(s.model))}
 					value={stepOf(prof.stems.model)}
 					model={stemLabel(prof.stems.model)}
+					nearest={nearestStep(
+						STEM_STEPS.map((x) => x.model),
+						prof.stems.model,
+						stemRank
+					)}
 					disabledReason={off}
 					onchange={(step) => pickStem(STEM_STEPS[step]!.model)}
 				/>
+				<!-- A default no online worker has: the amber plate, as A-08's model missing (#4868). -->
 				<ModelPicker
 					label={j.stemModel.label}
+					missing={Boolean(missing('stems', prof.stems.model))}
 					disabledReason={off}
 					value={prof.stems.model}
 					options={stems.map((o) => ({ value: o.model, label: o.label }))}
@@ -174,6 +188,7 @@
 				{@render usage('align.mode')}
 				<ModelPicker
 					label={j.aligner.label}
+					missing={Boolean(missing('aligners', prof.align.aligner))}
 					disabledReason={off}
 					value={prof.align.aligner}
 					options={choices('aligners', prof.align.aligner, [])}
@@ -183,13 +198,23 @@
 						{@render usage('align.aligner', missing('aligners', prof.align.aligner), inRow)}
 					{/snippet}
 				</ModelPicker>
+				<QualitySlider
+					label={j.asrQuality}
+					steps={ASR_STEPS.map((_, i) => stepWord(i, ASR_STEPS.length, j.quality))}
+					models={ASR_STEPS.map(asrLabel)}
+					value={ASR_STEPS.indexOf(prof.align.asrModel)}
+					model={asrLabel(prof.align.asrModel)}
+					nearest={nearestStep(ASR_STEPS, prof.align.asrModel, asrRank)}
+					disabledReason={off}
+					onchange={(step) => saveAsr(ASR_STEPS[step]!)}
+				/>
 				<ModelPicker
 					label={j.asr.label}
+					missing={Boolean(missing('asr', prof.align.asrModel))}
 					disabledReason={off}
 					value={prof.align.asrModel}
 					options={choices('asr', prof.align.asrModel, ASR_MODELS)}
-					onchange={(v) =>
-						save({ align: { asrModel: v as ProfileView['profile']['align']['asrModel'] } }, p.toast.model)}
+					onchange={saveAsr}
 				>
 					{#snippet children(inRow)}
 						{@render usage('align.asrModel', missing('asr', prof.align.asrModel), inRow)}

@@ -50,6 +50,9 @@ test('A-10-AT-01: Start runs every step in order with its time, says it passed, 
 		await expect(s).toBeHidden();
 		await expect(page).not.toHaveURL(/\?test/);
 		await expect(page.getByRole('link', { name: w.test })).toBeFocused();
+		// #4868: Done was Back, so `?test` is the entry ahead, not a second A-08 under this one.
+		await page.goForward();
+		await expect(page).toHaveURL(/\?test$/);
 	} finally {
 		await up.stop();
 	}

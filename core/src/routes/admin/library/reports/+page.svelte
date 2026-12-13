@@ -109,7 +109,7 @@
 						<b>{c.report.title(r.title, KIND[r.kind])}</b>
 						{#if r.line}<small>{c.report.line(r.line)}</small>{/if}
 						{#if r.note}<small>{r.note}</small>{/if}
-						<span class="who"><SingerChip person={personOf(r)} size="md" /><small>{agoText(r.at, now)}</small></span>
+						<span class="who"><SingerChip person={personOf(r)} size="sm" /><small>{agoText(r.at, now)}</small></span>
 					</span>
 					<span class="end">
 						<Button variant="primary" size="mini" href={resolve('/admin/library/[mediaId]', { mediaId: r.mediaId })}

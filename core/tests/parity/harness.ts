@@ -170,7 +170,7 @@ export function runsOf(pair: Pair, axes = PAIR_AXES[pair.screen], big: readonly 
  *  only once a short password is typed and Log in pressed; its Default is a visual pair (PAIR_MASKS' G-04). From
  *  the log link (A-04): the prototype holds "Signing you in…", a moment the app's sign-in answers within (A-04-AT-02).
  *  An unknown song's log (A-24): the prototype's `#log/nope` draws a song named "nope" made before the job log, where
- *  §5 says S-03, "That song isn't in the library any more." (a24-log.spec.ts tests the app). Every check ready
+ *  §5 says S-03, "Not in the library" (a24-log.spec.ts tests the app). Every check ready
  *  (H-03): `#control/first` with no moment still has 2 to fix; all ready is a Dev step. Locked (H-09):
  *  `#locked/night` draws End the night as open over Discover, since no URL locks the prototype's room. Empty starters
  *  (C-12): `?state=crates-empty` is the app's fixture; the prototype has no such state (it draws its join screen), and
@@ -326,9 +326,6 @@ const NO_HOST = (sel: string, own = false): [string, string, string, string?][] 
 		'',
 		own ? `#worker/${id}` : undefined
 	]);
-/** Less text: the quality slider has no readout between Faster and Better, as the model row under it names the
- *  model; the prototype's ("Faster · Demucs htdemucs") leaves its layout. */
-const QS_READOUT = '.qs .ends output';
 /** The admin top bar's session line, masked on the lean admin pairs: lean draws a lock button with a tooltip (R5-96),
  *  shared chrome every admin page has, so it changes in #3548's last Admin PR, with the rest of Admin's pairs. */
 const ADMIN_WHO = ['.top .who', '.top .who *'];
@@ -618,12 +615,10 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	},
 	// Copy: the sub is the platform alone; the prototype's leads with the OS hostname, which is never sent (DL-OWN-09),
 	// so it drops it and wraps the same. And each last job's line ends with its time, and the offline banner's "Offline since" its clock, both on the
-	// box's clock (A-23's). The Machine facts' Core version row (#4134) is the app's alone, so it leaves the app's layout.
+	// box's clock (A-23's).
 	'A-08': {
 		proto: ['.phead > p', '[aria-labelledby="lj"] .tx > small', '.banner.warn b', ...ADMIN_WHO],
 		app: ['.phead > p.sub', '[aria-labelledby="w-jobs"] .tx > small', '.banner b', ...ADMIN_WHO],
-		protoDrop: [QS_READOUT],
-		appDrop: ['[data-row="core-version"]'],
 		protoCopy: [
 			...NO_HOST('.phead > p', true),
 			// A model is named as the worker catalogue names it (separators.ts), as A-09's.
@@ -737,7 +732,6 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	'A-09': {
 		proto: ['.setr .tx > .chg', 'button.setr[data-pickm]', ...ADMIN_WHO],
 		app: ['.cards .line', '.cards .phone', ...ADMIN_WHO],
-		protoDrop: [QS_READOUT],
 		// Copy: a model is named as the worker catalogue names it (separators.ts), with no note: the slider's Faster and
 		// Better already rank them (less text).
 		protoCopy: [

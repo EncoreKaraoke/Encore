@@ -622,7 +622,8 @@ export interface Worker {
 		memGb: number | null;
 		container?: 'docker' | 'podman' | false;
 	};
-	device: { kind: 'gpu' | 'cpu'; gpu?: string; gpuMemGb?: number };
+	/** `fromEnv`: the worker's ENCORE_DEVICE picked it, not the worker itself (A-08's Device helper, #5202). */
+	device: { kind: 'gpu' | 'cpu'; gpu?: string; gpuMemGb?: number; fromEnv?: true };
 	status: 'working' | 'idle' | 'offline' | 'problem';
 	lastSeen: string;
 	now?: JobBrief;

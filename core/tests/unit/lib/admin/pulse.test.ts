@@ -1,7 +1,7 @@
 // 00-shell §5.2, ADM-SH-05/06 and §5.4: pulse(), the nav badges, the tab dots and the queue line over the fixture states.
 import { expect, test } from 'bun:test';
 import { adminFixture, type AdminState } from '$lib/admin/fixtures';
-import { badgesOf, dotsOf, pulse, queueLine } from '$lib/admin/pulse';
+import { badgesOf, dotsOf, missingModel, pulse, queueLine } from '$lib/admin/pulse';
 import { SEP } from '$lib/copy/sep';
 
 const NOW = Date.parse('2026-12-04T20:00:00Z');
@@ -114,4 +114,20 @@ test('§5.4 the queue line: running, finishing, on hold, waiting', () => {
 		chip: { kind: 'no', text: 'On hold' }
 	});
 	expect(queueLine(waiting, b.workers, [])).toMatchObject({ sub: 'Waiting for Stage GPU', chip: { kind: 'off' } });
+});
+
+test('#5202: a running stage with no progress says when it started, given the clock; with a percent, the percent', () => {
+	const b = box();
+	const job = { ...b.queue.running[0]!, pct: 0 };
+	const now = Date.parse(job.since) + 3 * 60_000;
+	expect(queueLine(job, b.workers, [], now).sub).toBe(`Stage GPU${SEP}started 3 min ago`);
+	// A-23 says its own "started" line, so passes no clock.
+	expect(queueLine(job, b.workers, []).sub).toBe('Stage GPU');
+	expect(queueLine({ ...job, pct: 40 }, b.workers, [], now).sub).toBe(`Stage GPU${SEP}40%`);
+});
+
+test("#4868: a problem with words of its own isn't Model missing", () => {
+	expect(missingModel({ status: 'problem' })).toBe(true);
+	expect(missingModel({ status: 'problem', problem: 'out of disk' })).toBe(false);
+	expect(missingModel({ status: 'idle' })).toBe(false);
 });

@@ -2,6 +2,7 @@
 // dots, and one job's queue line. Pure, from the AdminStore's fields, so every fixture state is a unit test.
 import type { AdminSnapshot, JobBrief, JobType, Worker } from '$lib/contract/state';
 import { t } from '$lib/copy/en-admin';
+import { agoText } from './parts/ago';
 
 export type PulseInput = Pick<
 	AdminSnapshot,
@@ -39,8 +40,9 @@ export interface Pulse {
 	failed: number;
 }
 
-/** A worker that is up but can't run its models (D-15's `problem`): the prototype's "model missing". */
-export const missingModel = (w: Worker) => w.status === 'problem';
+/** A worker that is up but can't run its models (D-15's `problem`): the prototype's "model missing". A problem with
+ *  words of its own ("out of disk") is that problem, said in them (#5202). */
+export const missingModel = (w: Pick<Worker, 'status' | 'problem'>) => w.status === 'problem' && !w.problem;
 
 export function pulse(b: PulseInput): Pulse {
 	const p = t.admin.pulse;
@@ -134,7 +136,9 @@ export interface QueueLine {
 export function queueLine(
 	j: JobBrief & { whyText?: string },
 	workers: readonly Worker[],
-	blocked: readonly JobType[]
+	blocked: readonly JobType[],
+	/** A stage with no progress says when it started instead (#5202); A-23 says it on its own line, so passes none. */
+	now?: number
 ): QueueLine {
 	const q = t.admin.queue;
 	const type = j.kind.split('-')[0] as JobType;
@@ -142,9 +146,10 @@ export function queueLine(
 	const name = w?.name ?? j.workerId ?? '';
 	if (j.status === 'running') {
 		const pct = j.pct ?? 0;
+		const who = !pct && now !== undefined ? q.started(name, agoText(j.since, now)) : name;
 		return w && !w.does[type]
-			? { sub: q.finishing(name, pct), chip: { kind: 'warn', text: q.chip.finishing }, running: true }
-			: { sub: q.running(name, pct), chip: { kind: 'info', text: q.chip.running }, running: true };
+			? { sub: q.finishing(who, pct), chip: { kind: 'warn', text: q.chip.finishing }, running: true }
+			: { sub: q.running(who, pct), chip: { kind: 'info', text: q.chip.running }, running: true };
 	}
 	if (blocked.includes(type) || !workers.some((x) => x.status !== 'offline'))
 		return { sub: q.onHold(q.jobs[type]), chip: { kind: 'no', text: q.chip.onHold }, running: false };

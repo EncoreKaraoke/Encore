@@ -1,6 +1,6 @@
-<!-- A-08 §4 QualitySlider: Faster ↔ Better over a few model steps. Less text: no readout, as the model row under it
-  names the model. The thumb's `aria-valuetext` says the step (or "Custom") and the model, following a drag
-  (A-08-AT-10). Saves on commit. -->
+<!-- A-08 §4 QualitySlider: Faster ↔ Better over a few model steps. The readout between the ends and the thumb's
+  `aria-valuetext` say the same: the step (or "Custom") and the model, following a drag (A-08-AT-10, #5202). Saves
+  on commit. -->
 <script lang="ts">
 	import FieldSlider from '$lib/ui/FieldSlider.svelte';
 	import { t } from '$lib/copy/en-admin';
@@ -16,11 +16,13 @@
 		value: number;
 		/** The current model's name, for a model on no step. */
 		model: string;
+		/** Where the thumb sits when `value` is -1: the nearest step by rank. */
+		nearest?: number;
 		disabledReason?: string;
 		/** A refused save rejects, and the thumb goes back to `value`. */
 		onchange: (step: number) => Promise<unknown>;
 	}
-	let { label, help, steps, models, value, model, disabledReason, onchange }: Props = $props();
+	let { label, help, steps, models, value, model, nearest = 0, disabledReason, onchange }: Props = $props();
 
 	const q = t.admin.jobs.quality;
 	/** Controlled (FieldSlider's header): the thumb follows a move, then `value` again once the save settles. */
@@ -53,12 +55,13 @@
 		min={0}
 		max={steps.length - 1}
 		step={1}
-		bind:value={() => draft ?? Math.max(0, value), (v) => (draft = v as number)}
+		bind:value={() => draft ?? (value >= 0 ? value : nearest), (v) => (draft = v as number)}
 		disabled={Boolean(disabledReason)}
 		onValueCommit={(v) => commit(v as number)}
 	/>
 	<div class="ends" aria-hidden="true">
 		<span>{q.faster}</span>
+		<output>{spoken}</output>
 		<span>{q.better}</span>
 	</div>
 </div>

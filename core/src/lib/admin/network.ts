@@ -10,8 +10,8 @@ export async function browserReaches(
 	const ctrl = new AbortController();
 	const timer = setTimeout(() => ctrl.abort(), timeoutMs);
 	try {
-		// HEAD /health: `/` is a redirect to /join whose body was never read, so it stayed open (#5202).
-		await fetchFn(`${origin}/health`, { method: 'HEAD', mode: 'no-cors', cache: 'no-store', signal: ctrl.signal });
+		// HEAD /api/ping, an empty 204: `/` is a redirect whose body was never read, so it stayed open (#5202).
+		await fetchFn(`${origin}/api/ping`, { method: 'HEAD', mode: 'no-cors', cache: 'no-store', signal: ctrl.signal });
 		return true;
 	} catch {
 		return false;
