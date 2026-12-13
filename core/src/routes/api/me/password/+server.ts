@@ -39,5 +39,5 @@ export const PUT: RequestHandler = async (event) => {
 	}
 	// Your own phones' `me.patch { hasLogin, username }` ride the room's next diff.
 	app.publish(roomSyncOf(app));
-	return apiOk(meFor(app, app.singers.byId(me.id) ?? me, cookies, req));
+	return apiOk(meFor(app, app.singers.byId(me.id) ?? me, event.locals.caller));
 };
