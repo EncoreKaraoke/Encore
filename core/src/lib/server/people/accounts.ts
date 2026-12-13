@@ -3,6 +3,7 @@
 
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import type { EncoreApp } from '../app';
+import { perApp } from '../per-app';
 import { endOtherSessions } from './keep';
 import type { Person } from './repository';
 import { COMMON_PASSWORDS } from './common-passwords';
@@ -163,12 +164,7 @@ function remember<V>(map: Map<string, V>, key: string, value: V): void {
 	if (map.size > MAX_TRACKED) map.delete(map.keys().next().value!);
 }
 
-const guards = new WeakMap<EncoreApp, LoginGuard>();
-export const loginGuard = (app: EncoreApp): LoginGuard => {
-	let g = guards.get(app);
-	if (!g) guards.set(app, (g = new LoginGuard()));
-	return g;
-};
+export const loginGuard = perApp('accounts.loginGuard', () => new LoginGuard());
 
 /** `retryAfter`: whole seconds until a locked login takes a try again; absent for the address bucket's 429. */
 export type Refusal = { ok: false; status: 400 | 401 | 409 | 429; error: string; retryAfter?: number };
@@ -281,11 +277,9 @@ export const WRONG_CODE = 'Wrong username or code.';
 
 const sameHash = (a: string, b: string) => timingSafeEqual(Buffer.from(a, 'hex'), Buffer.from(b, 'hex'));
 /** The HMAC key lives only in this process, so a copy of the DB can't brute-force a live code. A restart voids codes. */
-const codeKeys = new WeakMap<EncoreApp, Buffer>();
+const codeKey = perApp('accounts.codeKey', () => randomBytes(32));
 function codeHash(app: EncoreApp, code: string): string {
-	let key = codeKeys.get(app);
-	if (!key) codeKeys.set(app, (key = randomBytes(32)));
-	return createHmac('sha256', key).update(code).digest('hex');
+	return createHmac('sha256', codeKey(app)).update(code).digest('hex');
 }
 const normalizeCode = (raw: unknown) =>
 	typeof raw === 'string' && raw.length <= 64 ? raw.replace(/[\s-]/g, '').toUpperCase() : '';

@@ -1,5 +1,6 @@
 // Playlists as the wire sees them (03 D-08): PlaylistSummary and Playlist, built from the rows and the library.
 import type { EncoreApp } from '../app';
+import { perApp } from '../per-app';
 import type { Media, Playlist, PlaylistItem, PlaylistSummary, Song } from '../../contract';
 import { songOf } from '../realtime/room-snapshot';
 import { secretMediaFor } from '../realtime/surprise';
@@ -84,11 +85,10 @@ export function summaries(app: EncoreApp, viewer: string, rows: PlaylistRow[], s
 }
 
 /** Deleted playlists waiting out their Undo window, in this process only, like the signer's key. */
-const deleted = new WeakMap<EncoreApp, Map<string, { d: Deleted; until: number }>>();
+const deleted = perApp('playlists.deleted', () => new Map<string, { d: Deleted; until: number }>());
 
 function pending(app: EncoreApp) {
-	let map = deleted.get(app);
-	if (!map) deleted.set(app, (map = new Map()));
+	const map = deleted(app);
 	const now = app.now();
 	for (const [id, p] of map) if (p.until <= now) map.delete(id);
 	return map;

@@ -6,6 +6,7 @@ import type { PersonRef } from '../../contract/roles';
 import type { MyPerformanceTonight, RecapSong, RecapTotals } from '../../contract/state';
 import { myTonightOf, recapOf, type SungEntry } from '../../party/derive';
 import type { EncoreApp } from '../app';
+import { perApp } from '../per-app';
 import { SUNG_MIN_PLAY_MS, UNKEPT_HOLD_MS, type HistoryOwner, type RecapTurn } from './repository';
 import { tonightPlays } from './tonight';
 
@@ -75,15 +76,15 @@ export function recapPass(inputs: RecapInputs): RecapPass {
 	};
 }
 
-const memo = new WeakMap<object, { key: string; here: number; pass: RecapPass }>();
+const memo = perApp('recap.memo', (): { last?: { key: string; here: number; pass: RecapPass } } => ({}));
 
 /** The room's pass now, rebuilt only when a turn is written, someone opts in or out, the headcount moves, or a
  *  minute passes (a night ends by time): every socket's snapshot of one broadcast reads the same one. `here` is the
  *  people in the room (here and away); a route leaves it out and gets the room channel's last count. */
-export function recapNow(app: EncoreApp, here = memo.get(app.nights)?.here ?? 0): RecapPass {
+export function recapNow(app: EncoreApp, here = memo(app.nights).last?.here ?? 0): RecapPass {
 	const now = app.now();
 	const key = `${app.nights.version}|${app.activeRoomId}|${here}|${Math.floor(now / 60_000)}`;
-	const hit = memo.get(app.nights);
+	const hit = memo(app.nights).last;
 	if (hit?.key === key) return hit.pass;
 	// Tonight starts at the room's last End the night (#4880); the turn it stopped started before, so stays in that night.
 	const closed = app.nights.closedAt(app.activeRoomId) ?? -Infinity;
@@ -95,6 +96,6 @@ export function recapNow(app: EncoreApp, here = memo.get(app.nights)?.here ?? 0)
 		song: (id) => recapSongOf(id, app.mediaById.get(id)),
 		sangBefore: (o, before) => app.nights.sangBefore(o, before)
 	});
-	memo.set(app.nights, { key, here, pass });
+	memo(app.nights).last = { key, here, pass };
 	return pass;
 }

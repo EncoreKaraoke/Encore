@@ -9,6 +9,7 @@ import type { JoinPreview, JoinRequest, JoinResult } from '../../contract/join';
 import type { EncoreApp } from '../app';
 import { AddressBucket } from '../people/accounts';
 import { fixturesBuilt, isLoopbackAddress } from '../loopback';
+import { perApp } from '../per-app';
 import { readDevice, rotateDevice } from '../people/keep';
 import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE } from '../people/repository';
 import { meViewOf } from '../realtime/room-snapshot';
@@ -67,17 +68,14 @@ function cookieSinger(app: EncoreApp, cookies: Jar, roomId: string): StoredSinge
 
 /** D-33: 30 previews a minute per address (DL-BLD-35), one back every 2 s. */
 export const PREVIEW_PER_MINUTE = 30;
-const previewBuckets = new WeakMap<EncoreApp, AddressBucket>();
-function previewBucket(app: EncoreApp): AddressBucket {
-	let b = previewBuckets.get(app);
-	if (!b) previewBuckets.set(app, (b = new AddressBucket(PREVIEW_PER_MINUTE, 60_000 / PREVIEW_PER_MINUTE)));
-	return b;
-}
+const previewBucket = perApp(
+	'join.previewBucket',
+	() => new AddressBucket(PREVIEW_PER_MINUTE, 60_000 / PREVIEW_PER_MINUTE)
+);
 
 // D-33, DL-BLD-35: joins per address, with the log-in's own bucket size and refill (`BUCKET_SIZE` tries, one back
 // every `BUCKET_REFILL_MS`), in a bucket of its own so a join burst never spends someone's log-in tries.
-const joinBuckets = new WeakMap<EncoreApp, AddressBucket>();
-const proxyWarned = new WeakSet<EncoreApp>();
+const joinLimit = perApp('join.limit', () => ({ bucket: new AddressBucket(), proxyWarned: false }));
 
 /** Take one join try for this address: null to go ahead, or the `429 rate_limited` refusal with `Retry-After`. A
  *  peer on this machine (loopback) is not limited: it can already read the database, and a phone never arrives as
@@ -86,18 +84,18 @@ const proxyWarned = new WeakSet<EncoreApp>();
  *  fixture build has the exemption at all: in a release build a same-box proxy that drops those headers would make
  *  every phone loopback (#3934 review). */
 export function joinRateLimit(app: EncoreApp, address: string, request: Request): JoinRefusal | null {
+	const limit = joinLimit(app);
 	if (isLoopbackAddress(address)) {
 		const proxied = request.headers.has('x-forwarded-for') || request.headers.has('forwarded');
 		if (!proxied && fixturesBuilt()) return null;
-		if (proxied && !proxyWarned.has(app)) {
-			proxyWarned.add(app);
+		if (proxied && !limit.proxyWarned) {
+			limit.proxyWarned = true;
 			console.warn(
 				'[core] joins arrive through a proxy on this machine, so every phone shares one join limit: set ADDRESS_HEADER (docs/SERVER.md#joining)'
 			);
 		}
 	}
-	let b = joinBuckets.get(app);
-	if (!b) joinBuckets.set(app, (b = new AddressBucket()));
+	const b = limit.bucket;
 	if (b.take(address, app.now())) return null;
 	return { status: 429, code: 'rate_limited', retryAfter: b.retryAfter(address, app.now()) };
 }
@@ -167,10 +165,9 @@ function callerOf(body: JoinRequest, cookies: Jar, address: string): string {
 		.update(JSON.stringify([address, asked, proof]))
 		.digest('hex');
 }
-const answeredByApp = new WeakMap<EncoreApp, Map<string, Answered>>();
+const answeredByApp = perApp('join.answered', () => new Map<string, Answered>());
 function answered(app: EncoreApp): Map<string, Answered> {
-	let m = answeredByApp.get(app);
-	if (!m) answeredByApp.set(app, (m = new Map()));
+	const m = answeredByApp(app);
 	const now = app.now();
 	// Insertion order is time order: drop the expired from the front, and the oldest past the cap.
 	for (const [id, a] of m) {

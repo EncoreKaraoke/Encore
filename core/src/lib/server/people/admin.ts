@@ -6,6 +6,7 @@ import type { EncoreApp } from '../app';
 import type { DB } from '../db/index';
 import { accountMerges as merges } from '../db/schema';
 import { PendingDeletes } from '../media/library-manage';
+import { perApp } from '../per-app';
 import type { PeopleRepository } from './repository';
 import { forgetPerson } from './keep';
 import { ulid, type AccountDetail, type AccountRow } from '../../contract';
@@ -21,34 +22,23 @@ export interface AccountUndo {
 // One per app, beside it rather than on it, so the many app harnesses need no new field.
 // shortcut: a delete still waiting when core stops is dropped, so nothing is deleted; move it onto the app's
 // shutdown flush if that ever needs to finish instead.
-const holds = new WeakMap<EncoreApp, PendingDeletes>();
-const mergeHolds = new WeakMap<EncoreApp, PendingDeletes>();
+const holds = perApp('people-admin.holds', (): { deletes?: PendingDeletes; merges?: PendingDeletes } => ({}));
 
 /** The account deletes waiting out their Undo window (the library's own window and grace). */
 export function accountDeletes(app: EncoreApp): PendingDeletes {
-	let held = holds.get(app);
-	if (!held) {
-		held = new PendingDeletes(
-			(personId) => {
-				// Merged away or reset meanwhile: nothing left to delete.
-				if (app.people.exists(personId)) forgetPerson(app, personId);
-			},
-			undefined,
-			'accounts: delete'
-		);
-		holds.set(app, held);
-	}
-	return held;
+	return (holds(app).deletes ??= new PendingDeletes(
+		(personId) => {
+			// Merged away or reset meanwhile: nothing left to delete.
+			if (app.people.exists(personId)) forgetPerson(app, personId);
+		},
+		undefined,
+		'accounts: delete'
+	));
 }
 
 /** The account merges waiting out their Undo window, by the person merged away. Each has its `account_merges` row. */
 export function accountMerges(app: EncoreApp): PendingDeletes {
-	let held = mergeHolds.get(app);
-	if (!held) {
-		held = new PendingDeletes((fromId) => applyMerge(app, fromId), undefined, 'accounts: merge');
-		mergeHolds.set(app, held);
-	}
-	return held;
+	return (holds(app).merges ??= new PendingDeletes((fromId) => applyMerge(app, fromId), undefined, 'accounts: merge'));
 }
 
 type MergeApp = Pick<EncoreApp, 'db' | 'people' | 'nights'>;

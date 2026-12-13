@@ -3,6 +3,7 @@
 import { ROOM_CONTROLS, type AskTarget, type HostState, type RoomControl } from '../../contract/roles';
 import type { ErrorCode } from '../../contract';
 import type { EncoreApp } from '../app';
+import { perApp } from '../per-app';
 import { voidInvites } from './handover';
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -25,19 +26,13 @@ interface Stopped {
 	since: number;
 	until: number;
 }
-const stopped = new WeakMap<object, Map<string, Stopped>>();
-const writes = new WeakMap<object, Map<string, number[]>>();
-
-function per<T>(map: WeakMap<object, Map<string, T>>, app: EncoreApp): Map<string, T> {
-	let m = map.get(app);
-	if (!m) map.set(app, (m = new Map()));
-	return m;
-}
+const stopped = perApp('host-service.stopped', () => new Map<string, Stopped>());
+const writes = perApp('host-service.writes', () => new Map<string, number[]>());
 
 /** Counts a host write; false past 20 a minute for this singer. */
 export function takeHostWrite(app: EncoreApp, singerId: string): boolean {
 	const now = app.now();
-	const all = per(writes, app);
+	const all = writes(app);
 	const recent = (all.get(singerId) ?? []).filter((t) => now - t < 60_000);
 	if (recent.length >= WRITES_PER_MINUTE) return false;
 	all.set(singerId, [...recent, now]);
@@ -55,9 +50,9 @@ export function takeHost(app: EncoreApp, singerId: string, restore: unknown): Ho
 	if (was) return fail(409, 'host_taken', { host: was.by.singerId });
 	const now = app.now();
 	if (restore !== undefined) {
-		const kept = per(stopped, app).get(singerId);
+		const kept = stopped(app).get(singerId);
 		if (!kept || kept.until <= now) return fail(410, 'undo_expired');
-		per(stopped, app).delete(singerId);
+		stopped(app).delete(singerId);
 		if (!app.rooms.restoreHost(room, singerId, kept))
 			return fail(409, 'host_taken', { host: app.rooms.host(room)?.by.singerId ?? '' });
 	} else {
@@ -77,7 +72,7 @@ export function stopHost(app: EncoreApp, singerId: string): HostResult<Record<st
 	const host = app.rooms.host(room);
 	if (host?.by.singerId !== singerId) return fail(403, 'forbidden');
 	const now = app.now();
-	per(stopped, app).set(singerId, {
+	stopped(app).set(singerId, {
 		locks: host.locks,
 		all: host.all,
 		since: Date.parse(host.since),

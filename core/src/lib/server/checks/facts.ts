@@ -3,6 +3,7 @@
 // here is stored. See docs/SERVER.md#setup-checks.
 import { statfsSync } from 'node:fs';
 import type { EncoreApp } from '../app';
+import { perApp } from '../per-app';
 import { readySongs, speed } from '../jobs/metrics';
 import { librarySizes } from '../media/library-manage';
 import { mediaRoot } from '../media/paths';
@@ -46,14 +47,17 @@ export async function space(app: EncoreApp): Promise<CheckFacts['space']> {
 
 /** The library sized again at least this often, for files that changed with no song changing. */
 const SIZES_EVERY_MS = 10 * 60_000;
-const sizedFor = new WeakMap<EncoreApp, { key: string; at: number; median: number; totalBytes: number }>();
+const sizedFor = perApp(
+	'facts.sized',
+	(): { last?: { key: string; at: number; median: number; totalBytes: number } } => ({})
+);
 
 /** The median song and the library's total, sized only when the ready songs (or the cap) changed, or SIZES_EVERY_MS
  *  passed: sizing stats about 40 files a song, which was nearly all of a quiet room's CPU at once a minute (#4246). */
 async function sized(app: EncoreApp, cap: number | null): Promise<{ median: number; totalBytes: number }> {
 	const ready = app.media.listReady();
 	const key = `${cap}:${JSON.stringify(ready)}`;
-	const last = sizedFor.get(app);
+	const { last } = sizedFor(app);
 	if (last && last.key === key && app.now() - last.at < SIZES_EVERY_MS) return last;
 	const sizes = await librarySizes(ready, app.mediaStore, cap);
 	const bytes = Object.values(sizes.songs)
@@ -62,22 +66,24 @@ async function sized(app: EncoreApp, cap: number | null): Promise<{ median: numb
 		.sort((a, b) => a - b);
 	const median = bytes.length ? bytes[Math.floor(bytes.length / 2)]! : DEFAULT_SONG_BYTES;
 	const next = { key, at: app.now(), median, totalBytes: sizes.totalBytes };
-	sizedFor.set(app, next);
+	sizedFor(app).last = next;
 	return next;
 }
 
 /** Sizing a large library takes seconds even sliced, so the checks' 15 s refresh reuses the last count. */
 const SPACE_EVERY_MS = 60_000;
-const spaceCounts = new WeakMap<
-	EncoreApp,
-	{ at: number; value: CheckFacts['space']; running: Promise<CheckFacts['space']> | null }
->();
+const spaceCounts = perApp(
+	'facts.spaceCounts',
+	(): { at: number; value: CheckFacts['space']; running: Promise<CheckFacts['space']> | null } => ({
+		at: -Infinity,
+		value: null,
+		running: null
+	})
+);
 
 /** The space fact: one count at a time, a fresh one at most every SPACE_EVERY_MS, and until it lands the last one. */
 function spaceNow(app: EncoreApp): Promise<CheckFacts['space']> {
-	let c = spaceCounts.get(app);
-	if (!c) spaceCounts.set(app, (c = { at: -Infinity, value: null, running: null }));
-	const count = c;
+	const count = spaceCounts(app);
 	if (!count.running && app.now() - count.at >= SPACE_EVERY_MS)
 		count.running = space(app)
 			.then((v) => ((count.at = app.now()), (count.value = v)))
