@@ -24,7 +24,8 @@
 	import PartyLocked from '$lib/client/host/PartyLocked.svelte';
 	import PartyAddScreen from '$lib/client/room/PartyAddScreen.svelte';
 	import { untrack } from 'svelte';
-	import { afterNavigate } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import {
 		closeOverlay,
 		closePanel,
@@ -162,6 +163,15 @@
 	// G-23 (DL-BLD-205): On deck shows only while it has your next turn; otherwise the drawer shows its parts, on the
 	// same entry, and Undo brings it back.
 	const partOf = (at: DrawerPart): DrawerPart => (at === 'deck' && !deckTurnId() ? 'song' : at);
+	// G-23-AT-04: your turn on stage takes On deck's entry for You're up (G-24), as `turn.you-up` does from anywhere.
+	$effect(() => {
+		const onDeck = wide ? sided && layout.drawerAt === 'deck' : page.state.drawer === 'deck';
+		const n = party.now;
+		const me = party.me?.singerId;
+		if (!onDeck || !n || !me || (n.singer.singerId !== me && n.partner?.singerId !== me)) return;
+		if (wide) layout.drawerAt = 'song';
+		void goto(resolve('/turn'), { replaceState: true });
+	});
 </script>
 
 {#snippet card()}<div data-region="song-card"><PartyNowCard /></div>{/snippet}

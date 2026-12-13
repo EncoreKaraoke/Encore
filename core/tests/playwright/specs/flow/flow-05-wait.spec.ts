@@ -1,6 +1,6 @@
 // ENC-QA-011 (#2027): flow 05 · Wait for my turn, step by step on its diagram (EncoreUI-Assets flows/05-wait.md), on an
 // ENCORE_FIXTURES=1 build. Sam's phone (390 × 844) on `/turn`, the TV on `/tv`: `theo` has Sam's Valerie 3rd, `jo`
-// 2nd, `duet` next. Each step asserts the screen the diagram names (expectScreen) and its words. An action sends its
+// 2nd, `duet` next, when `/turn` hands On deck to the Now bar drawer's subpage, `/now/deck` (DL-BLD-205). Each step asserts the screen the diagram names (expectScreen) and its words. An action sends its
 // op to the real room, which has no such turn (D-32), so the step after it is the fixture state the action leads to.
 // The fixture room reaches open sockets only, and a real-room frame can resync the phone, so each check is one block
 // that loads the state again and starts over when that happens.
@@ -147,7 +147,13 @@ test('Flow 05 · Let someone go first → moved back one turn, and Waiting says 
 			.poll(async () => (await seen(page)).ops, QUICK)
 			.toContainEqual(sentOp('line.let-others-first', { turnId }));
 	});
-	// One turn back: Waiting, in place, under the Now bar (Back1 → Bar).
+	// One turn back. On deck is the drawer's subpage (DL-BLD-205): it gives way to the drawer's song card in place.
+	await at(room, 'theo', undefined, async () => {
+		await expect(page.locator('[data-screen="G-23"]')).toHaveCount(0, QUICK);
+		await expect(page.locator('[data-region="song-card"]')).toBeVisible(QUICK);
+	});
+	// `/turn` is Waiting, under the Now bar (Back1 → Bar).
+	await page.goto('/turn');
 	await at(room, 'theo', undefined, async () => {
 		await expectScreen(page, 'G-22');
 		await expectScreen(page, 'G-18');
@@ -163,6 +169,8 @@ test('Flow 05 · Not now, leave the line → out of the line, songs kept for lat
 		await page.locator('[data-screen="G-23"]').getByRole('button', { name: en.turn.leave }).click(QUICK);
 		await expect.poll(async () => (await seen(page)).ops, QUICK).toContainEqual(sentOp('line.step-out'));
 	});
+	// Out of the line, the drawer's subpage gives way to its song card (DL-BLD-205); `/turn` says why.
+	await page.goto('/turn');
 	await at(room, 'theo', 'out-of-line', async () => {
 		await expectScreen(page, 'G-22');
 		await expect(page.getByText(en.turn.outTitle)).toBeVisible(QUICK);
