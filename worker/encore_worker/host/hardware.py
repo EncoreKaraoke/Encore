@@ -704,6 +704,25 @@ def resolve_warmup(configured: bool | None, *, free_ram_gb: float | None, disk_g
     return Jobs(1, "auto on (ENCORE_WARMUP=0 turns it off)")
 
 
+#: RAM per alignment bundle kept loaded, and the most kept; a large bundle is ~1.2-1.8 GB
+#: (docs/arch/05-worker.md §9.4).
+ALIGN_MODEL_RAM_GB = 8.0
+ALIGN_MODELS_MAX = 4
+
+
+def resolve_align_models(configured: int | None, *, ram_gb: float | None) -> Jobs:
+    """How many alignment bundles stay loaded at once, the least recently used freed first.
+    `ENCORE_ALIGN_MODELS` wins; auto keeps one per `ALIGN_MODEL_RAM_GB` of RAM, 1 to `ALIGN_MODELS_MAX`, and 2
+    when RAM is unknown."""
+    if configured is not None:
+        return Jobs(configured, "explicitly set (ENCORE_ALIGN_MODELS)")
+    if ram_gb is None:
+        return Jobs(2, "auto (RAM unknown)")
+    # +1: a 16 GB box reports ~15.5 GiB, and a 24 GB one ~23.4 (#4614).
+    keep = max(1, min(ALIGN_MODELS_MAX, int((ram_gb + 1) // ALIGN_MODEL_RAM_GB)))
+    return Jobs(keep, f"auto ({ram_gb:.0f} GiB RAM)")
+
+
 def resolve_warm_separator(
     configured: bool | None, *, device: str, free_ram_gb: float | None, workers: int, backend: str = "torch"
 ) -> Jobs:

@@ -175,8 +175,9 @@ is the live set plus one job's worth of history, so it is `2 × (jobs + 1)`: fla
 matrices evicted each other and every attempt after the first re-paid the forward pass. What stops it being
 `jobs × 10` is the resident set: the widest vocabulary whisperx tables is ≈47 MB a song against English's
 ≈1 MB (LOG.md, "What a cached emission matrix costs"). The model cache beside it is keyed by (device,
-checkpoint) and **must never evict** — reloading multi-GB weights is the whole reason the worker is a resident
-process — so the two are separate dictionaries.
+checkpoint) and **evicts only alignment bundles**, the least recently used past a count picked from RAM
+(`ENCORE_ALIGN_MODELS`, [05-worker.md](05-worker.md) §9.4): reloading multi-GB weights is the whole reason the
+worker is a resident process, but a night of many languages kept ~1 GB each — so the two are separate dictionaries.
 
 **R4's mix pass reads only its windows (#3940).** R4 decodes each stem-invisible line inside its own repair
 window, so `emissions(…, windows=…)` runs only the passes of the same grid whose kept frames touch a window.
