@@ -15,6 +15,7 @@ import {
 	longGap,
 	rowCap,
 	rowKeyframes,
+	sliceRow,
 	splitRows,
 	DUET_ROW_MAX_CHARS,
 	HOLD_SEC,
@@ -495,6 +496,56 @@ test("rows under one check apart: the check that makes row 2's pair drops row 1'
 		expect(live, `at ${p.toFixed(2)} s`).toBeLessThanOrEqual(1);
 	}
 	expect(second.anims.length).toBe(2);
+	engine.destroy();
+});
+
+test('#5641: a slice of a row keeps its words, and shares a word the break cuts by its letters', () => {
+	// "sing along" over 0..2 s and "tonight" over 2..4 s; cut after "sing alo" (offset 8) and inside "tonight".
+	const row = {
+		start: 0,
+		end: 4,
+		words: [
+			{ start: 0, end: 1, from: 0, to: 4 },
+			{ start: 1, end: 2, from: 5, to: 10 },
+			{ start: 2, end: 4, from: 11, to: 18 }
+		]
+	};
+	expect(sliceRow(row, 0, 8)).toEqual({
+		start: 0,
+		end: 1.6,
+		words: [
+			{ start: 0, end: 1, from: 0, to: 4 },
+			{ start: 1, end: 1.6, from: 5, to: 8 }
+		]
+	});
+	const rest = sliceRow(row, 8, 18);
+	expect(rest.words.map((w) => [w.from, w.to])).toEqual([
+		[0, 2],
+		[3, 10]
+	]);
+	expect([rest.start, rest.end]).toEqual([1.6, 4]);
+});
+
+test('#5641: the pieces of a cut row wipe in turn: the next one is lit only from its first word', async () => {
+	const long = line(0, 'And', 'I', 'have', 'been', 'doing', 'just', 'fine', 'tonight', 'yes');
+	const [built] = buildLines(doc(long), false);
+	const text = built!.rows[0];
+	// Row 1 ("And I have been doing") wrapped after "have ".
+	const cut = text.indexOf('been');
+	const clock = { pos: 0.2, playing: true, songSec: () => clock.pos };
+	const engine = createLyricsEngine({ clock, lines: [built!], onLine: () => {}, onCount: () => {} });
+	const a = fakeRow(text.slice(0, cut));
+	const b = fakeRow(text.slice(cut));
+	engine.row(built!, 0, a.parts, { cuts: [cut], k: 0 });
+	engine.row(built!, 0, b.parts, { cuts: [cut], k: 1 });
+	await reported();
+	tick();
+	expect([a.anims.length, b.anims.length], 'the first piece is lit with the line').toEqual([2, 0]);
+	// "been" is the 4th word, at 3 s: a check before it, the second piece takes over the wipe.
+	clock.pos = 2.95;
+	tick();
+	expect([a.anims[0]!.state, b.anims.length]).toEqual(['idle', 2]);
+	expect(b.anims[0]!.currentTime).toBeCloseTo(-50);
 	engine.destroy();
 });
 

@@ -5,6 +5,7 @@ import { startGallery, type Gallery } from '../playwright/world/gallery';
 import { frameQuery } from '$lib/gallery/enc/registry';
 import { HOLD_SEC } from '$lib/tv/stage/lyricsEngine';
 import { tvBudget } from '../playwright/world/tv';
+import { WRAP_LINE_SEC, WRAP_LINES } from '$lib/gallery/enc/wrap-doc';
 
 test.describe.configure({ mode: 'default' });
 
@@ -61,8 +62,10 @@ test('TV-08: the 40-character line is two rows; the 64-letter word steps its row
 	await expect(cur(page).locator('.row .ly-base').first()).toHaveText('And I have been doing');
 	await seek(page, 19.2);
 	await expect(cur(page)).toHaveAttribute('data-step', /dim|wrap/);
-	const row = cur(page).locator('.row');
-	const clipped = await row.evaluate((r) => r.scrollWidth > r.clientWidth + 0.5);
+	// #5641: the wrapped word is cut into a row per visual line, none of them clipped.
+	const clipped = await cur(page)
+		.locator('.row')
+		.evaluateAll((rows) => rows.some((r) => r.scrollWidth > r.clientWidth + 0.5));
 	expect(clipped).toBe(false);
 });
 
@@ -259,3 +262,61 @@ test('the live stage keeps the TV budget through every row: DOM under 800, at mo
 		expect(await tvBudget(page), `at ${at} s`).toEqual([]);
 	}
 });
+
+// #5641: a line too wide for TV-08's two rows, in each script the owner saw it in, word- and line-timed (`WRAP_DOC`).
+// The fit wraps its rows; each visual line must then wipe in turn, as a row: one wrapped row under one clip lit all
+// its lines at once. Paused a quarter and three fifths into each line: every row sits on one line, and at most one is
+// part-sung.
+const sungLines = (page: Page) =>
+	page.evaluate(() => {
+		const ly = document.querySelector('[data-case="live-wrap"] .ly[data-role="cur"]')!;
+		return [...ly.querySelectorAll('.row')].map((row) => {
+			const box = row.getBoundingClientRect();
+			const range = document.createRange();
+			range.selectNodeContents(row.querySelector('.ly-base')!);
+			const sungTo = Math.min(row.querySelector('.ly-wipe')!.getBoundingClientRect().right, box.right) - box.left;
+			const tops = new Map<number, [number, number]>();
+			for (const r of range.getClientRects()) {
+				const [l, rr] = tops.get(Math.round(r.top)) ?? [r.left, r.right];
+				tops.set(Math.round(r.top), [Math.min(l, r.left), Math.max(rr, r.right)]);
+			}
+			return [...tops.values()].map(([l, r]) => {
+				const share = (sungTo - (l - box.left)) / Math.max(r - l, 1);
+				return Math.round(Math.min(1, Math.max(0, share)) * 100) / 100;
+			});
+		});
+	});
+for (const text of [100, 130] as const)
+	test(`#5641 at ${text} %: a wrapped row wipes one visual line at a time, in every script`, async ({ page }) => {
+		test.setTimeout(120_000);
+		await page.setViewportSize({ width: 960, height: 540 });
+		const q = frameQuery({ frame: 'tv', text, phase: 'peak', reduceMotion: true, section: 'C11' });
+		await page.goto(`${gallery.baseURL}/components/enc/frame?${q}&case=live-wrap`, { waitUntil: 'networkidle' });
+		await page.waitForFunction(() => 'encWrapClock' in window);
+		const failures: string[] = [];
+		for (const { name, start } of WRAP_LINES)
+			for (const share of [0.25, 0.6]) {
+				await page.evaluate(
+					(s) => {
+						const c = (window as never as { encWrapClock: Clock }).encWrapClock;
+						c.seek(s);
+						c.pause();
+					},
+					start + WRAP_LINE_SEC * share
+				);
+				// The fit and the cut each report after a frame's layout; then the held wipe is drawn where it stopped.
+				await page.waitForTimeout(400);
+				const rows = await sungLines(page);
+				const wrapped = rows.filter((lines) => lines.length > 1);
+				const partSung = rows.flat().filter((s) => s > 0 && s < 1).length;
+				if (wrapped.length || partSung > 1) failures.push(`${name} at ${share}: ${JSON.stringify(rows)}`);
+				// TV-08: never clipped, whichever line it follows (a line the last fold hid once came up without its step).
+				const cut = await page
+					.locator('[data-case="live-wrap"] .ly[data-role="cur"] .row')
+					.evaluateAll((rs) => rs.some((r) => r.scrollWidth > r.clientWidth + 0.5));
+				if (cut) failures.push(`${name} at ${share}: a row is cut off`);
+				expect(await tvBudget(page), `${name} at ${share}`).toEqual([]);
+				await page.evaluate(() => (window as never as { encWrapClock: Clock }).encWrapClock.play());
+			}
+		expect(failures).toEqual([]);
+	});

@@ -6,7 +6,7 @@
 	import Duet from '$lib/components/enc/icons/Duet.svelte';
 	import type { PersonView } from '$lib/party/types';
 	import TvChip from '../chips/TvChip.svelte';
-	import { READING, type LyricsEngine } from './lyricsEngine';
+	import { breaksOf, READING, type LyricsEngine } from './lyricsEngine';
 	import type { BuiltLine, LineRole } from './types';
 
 	let {
@@ -38,14 +38,43 @@
 	// same line and engine (each line change, a lyrics fix that left this line alone) doesn't hand the row over again.
 	const own = $derived(line);
 	const live = $derived(engine);
+	// #5641: a row the stage's fit wraps (TV-08's last step) is cut where the browser broke it, one row per visual line,
+	// each with its own wipe: one clip over a wrapped row lit all its lines at once. Per row, the break offsets.
+	let cuts = $state.raw<(readonly number[] | undefined)[]>([]);
+	const piecesOf = (i: number, row: string) => {
+		const at = cuts[i];
+		if (!at) return [row];
+		const ends = [0, ...at, row.length];
+		return at.length ? ends.slice(0, -1).map((from, k) => row.slice(from, ends[k + 1])) : [row];
+	};
 	const drive =
-		(i: number): Attachment<HTMLElement> =>
+		(i: number, k = 0): Attachment<HTMLElement> =>
 		(row) => {
 			const text = row.querySelector('.ly-base')?.firstChild;
 			const wipe = row.querySelector<HTMLElement>('.ly-wipe');
 			const fill = row.querySelector<HTMLElement>('.ly-fill');
+			const at = cuts[i];
 			if (!live || !(text instanceof Text) || !wipe || !fill) return;
-			return live.row(own, i, { text, wipe, fill });
+			return live.row(own, i, { text, wipe, fill }, at?.length ? { cuts: at, k } : undefined);
+		};
+	/** Watches a live row (or piece `k`) for a wrap, which it reads after the frame's layout (an observer's report). A cut
+	 *  only grows: a piece that wraps (the panel narrowed) is cut again where it broke, so the rows never flip back. */
+	const watch =
+		(i: number, k: number): Attachment<HTMLElement> =>
+		(row) => {
+			if (!live || typeof ResizeObserver !== 'function') return;
+			const ro = new ResizeObserver(() => {
+				const text = row.querySelector('.ly-base')?.firstChild;
+				const at = text instanceof Text ? breaksOf(text) : [];
+				if (!at.length) return;
+				const was = cuts[i] ?? [];
+				const from = k ? was[k - 1]! : 0;
+				const next = [...cuts];
+				next[i] = [...new Set([...was, ...at.map((c) => c + from)])].sort((a, b) => a - b);
+				cuts = next;
+			});
+			ro.observe(row);
+			return () => ro.disconnect();
 		};
 	const subWipe = $derived(!!engine && fillSub && !!line.readingTiming && sub === line.reading);
 
@@ -72,19 +101,27 @@
 	{/if}
 	<span class="text">
 		{#each line.rows as row, i (i)}
-			<span class="row" data-live={engine ? '' : undefined} {@attach drive(i)}>
-				<span class="ly-base">{row}</span>
+			{#each piecesOf(i, row) as piece, k (`${cuts[i]?.join() ?? ''}|${k}`)}
 				<span
-					class="ly-wipe"
-					aria-hidden="true"
-					data-clip-ok
-					style:transform={engine ? undefined : `translateX(${(rowSung(i) - 1) * 100}%)`}
+					class="row"
+					data-live={engine ? '' : undefined}
+					data-rest={cuts[i] ? 'unsung' : undefined}
+					{@attach drive(i, k)}
+					{@attach watch(i, k)}
 				>
-					<span class="ly-fill" style:transform={engine ? undefined : `translateX(${(1 - rowSung(i)) * 100}%)`}
-						>{row}</span
+					<span class="ly-base">{piece}</span>
+					<span
+						class="ly-wipe"
+						aria-hidden="true"
+						data-clip-ok
+						style:transform={engine ? undefined : `translateX(${(rowSung(i) - 1) * 100}%)`}
 					>
+						<span class="ly-fill" style:transform={engine ? undefined : `translateX(${(1 - rowSung(i)) * 100}%)`}
+							>{piece}</span
+						>
+					</span>
 				</span>
-			</span>
+			{/each}
 		{/each}
 	</span>
 	{#if sub && subWipe}
@@ -199,6 +236,16 @@
 	}
 	.row[data-live] + .row[data-live] .ly-fill {
 		transform: translateX(100%);
+	}
+	/* #5641: a piece of a cut row rests by the engine's `data-rest`: unsung before its turn, sung once it is done. */
+	.text > .row[data-rest='unsung'] .ly-wipe {
+		transform: translateX(-100%);
+	}
+	.text > .row[data-rest='unsung'] .ly-fill {
+		transform: translateX(100%);
+	}
+	.text > .row[data-live][data-rest='sung'] :is(.ly-wipe, .ly-fill) {
+		transform: none;
 	}
 	/* Set by the stage's fit (TV-08): a too-wide row steps down to the dim size, and only then wraps. */
 	.ly:global([data-step]) {

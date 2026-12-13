@@ -12,6 +12,7 @@
 	import { page } from '$app/state';
 	import { parseFrameParams } from '$lib/gallery/enc/registry';
 	import { READING_DOC } from '$lib/gallery/enc/reading-doc';
+	import { WRAP_DOC } from '$lib/gallery/enc/wrap-doc';
 	import type { ReactionBurst, Slot } from '$lib/contract';
 	import type { NowView, PersonView, SongView, TvNoticeView, TvTurnView } from '$lib/party/types';
 	import LyricStage from './LyricStage.svelte';
@@ -199,6 +200,18 @@
 		return () => e.destroy();
 	});
 
+	// #5641's live case (`?case=live-wrap` only): lines whose rows the fit wraps (`WRAP_DOC`), driven as
+	// `window.encWrapClock`.
+	const wrap = buildLines(WRAP_DOC, false);
+	const wrapCase = page.url.searchParams.get('case') === 'live-wrap';
+	let wrapAt = $state(0);
+	let wrapEngine = $state.raw<LyricsEngine | null>(null);
+	onMount(() => {
+		if (!wrapCase) return;
+		const e = (wrapEngine = drive('encWrapClock', { lines: wrap, onLine: (i) => (wrapAt = i), onCount: () => {} }));
+		return () => e.destroy();
+	});
+
 	// T-04's cheer lane (#5110). A lane floats only the bursts that come after it paints, so each case starts empty
 	// and `window.encCheers(name)` sends it its bursts: one, four (one chip "+3"), or ten for the fountain and meter.
 	// Nothing flies on load, so the stage's motion and layout checks read the lanes at rest.
@@ -312,7 +325,11 @@
 
 <div class="states">
 	<!-- ENC-TVF-010: the engine on a song clock the page's tests drive (`window.encLyricClock`). -->
-	{#if !readingCase}
+	{#if wrapCase}
+		<figure class="screen" data-case="live-wrap">
+			<LyricStage {...base} lines={wrap} current={wrapAt} sung={0} now={now()} engine={wrapEngine} phase={phase} />
+		</figure>
+	{:else if !readingCase}
 		<figure class="screen" data-case="live">
 			<LyricStage
 				{...base}
@@ -340,7 +357,7 @@
 		</figure>
 	{/if}
 	<!-- `?case=live` shows the live case alone, so the perf pass traces one stage. -->
-	{#if page.url.searchParams.get('case') !== 'live' && !readingCase}
+	{#if page.url.searchParams.get('case') !== 'live' && !readingCase && !wrapCase}
 		{#each states as s (s.name)}
 			<figure class="screen" data-case={s.name}>
 				<LyricStage {...s.props} phase={phase} />

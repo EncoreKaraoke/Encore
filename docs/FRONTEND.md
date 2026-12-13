@@ -3637,7 +3637,14 @@ onCount })` animates them. `LyricStage`/`LyricRow` take it as `engine`; without 
   28 split them at about a third. Both are for the default look at the TV's own root size. `rowCap` follows the
   column at a bigger font scale (in rem the column is `60 / scale − 16.375`, less the chip's 7.8125 in a duet, so ×1.3
   gives 25 and 19) and divides by the room's lyric size. T-04 reads both once, as the song's lines are built. Each row keeps its words' times and letter ranges. A row that still overflows (one long word, or a lyric size
-  changed mid-song) is the stage's fit: it steps down to the dim size, then wraps, balanced, never clips.
+  changed mid-song) is the stage's fit: it steps down to the dim size, then wraps, balanced, never clips. The fit
+  shows every line again before it measures any, so a line the last fold hid still gets its step as it comes up.
+- **A wrapped row is cut per visual line (#5641):** one clip over a wrapped row lit all its lines at once. So once
+  the fit wraps a live row, `LyricRow` reads where the browser broke it (`breaksOf`, after the frame's layout) and
+  draws one row per visual line. Each piece gets its slice of the row's times (`sliceRow`; a word the break cuts is
+  shared out by its letters) and its own wipe pair, armed in turn like a line's rows. A piece rests by the engine's
+  `data-rest` (unsung before its turn, sung after), not by its place. A cut only grows: a piece that wraps later is
+  cut again, so the rows never flip back.
 - **Line-timed lines (#5514):** a line with a start and an end but no word times (the worker's line-sync rung, an
   authored caption track) gets its text's words timed by their letters across the line's span, so its wipe sweeps
   the line evenly, as the phone's one-span fill does; its reading fills over the same span whole. Only a line with no

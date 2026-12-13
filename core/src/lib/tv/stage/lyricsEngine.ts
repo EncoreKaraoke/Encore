@@ -277,6 +277,48 @@ export function measureEdges(text: Text, row: RowTiming): WordEdge[] {
 	});
 }
 
+/** #5641: where a wrapped text node's visual lines start, as offsets into it (none when it sits on one line): each
+ *  character that is not a space and sits on a lower line than the one before it. Read only after layout. */
+export function breaksOf(text: Text): number[] {
+	const range = document.createRange();
+	range.selectNodeContents(text);
+	if (range.getClientRects().length < 2) return [];
+	const at: number[] = [];
+	const s = text.data;
+	let top: number | null = null;
+	for (let i = 0; i < s.length;) {
+		const n = s.codePointAt(i)! > 0xffff ? 2 : 1;
+		if (!/\s/.test(s[i]!)) {
+			range.setStart(text, i);
+			range.setEnd(text, i + n);
+			const r = range.getBoundingClientRect();
+			if (top !== null && r.top > top + r.height / 2) at.push(i);
+			top = r.top;
+		}
+		i += n;
+	}
+	return at;
+}
+
+/** #5641: the stretch `from`..`to` of a row's text as a row of its own, for one visual line of a row the fit wrapped.
+ *  A word the line break cuts is shared out by its letters, so the two pieces of it sweep on in step. */
+export function sliceRow(row: RowTiming, from: number, to: number): RowTiming {
+	const words = row.words.flatMap((w) => {
+		const a = Math.max(w.from, from);
+		const b = Math.min(w.to, to);
+		if (b <= a) return [];
+		const at = (x: number) => w.start + ((w.end - w.start) * (x - w.from)) / Math.max(w.to - w.from, 1);
+		return [{ start: at(a), end: at(b), from: a - from, to: b - from }];
+	});
+	return { start: words[0]?.start ?? row.start, end: words.at(-1)?.end ?? row.end, words };
+}
+
+/** A row cut at its visual line breaks (#5641): the break offsets in its text, and which piece this is. */
+export interface RowPiece {
+	cuts: readonly number[];
+	k: number;
+}
+
 /** One row as the engine holds it: measured once when it mounts (one line ahead), and its clip-and-mirror pair
  *  (TV-21) only while the row is lit: created, played, paused and cancelled together. */
 interface Pair {
@@ -285,6 +327,12 @@ interface Pair {
 	/** Its index in the line: the first row rests sung by its own style, a later one unsung (LyricRow's CSS); `READING`
 	 *  for the reading, which rests unsung. */
 	index: number;
+	/** Lit from the moment its line is current: the line's first row (its first piece), or the reading. */
+	first: boolean;
+	/** The row (or piece) after it, which takes over the wipe at its first word. */
+	next?: RowTiming;
+	/** #5641: a piece of a cut row rests by `data-rest` (sung once its turn is done), not by its place in the line. */
+	rest: 'sung' | 'unsung' | null;
 	make: () => [Animation, Animation];
 	anims: [Animation, Animation] | null;
 	/** Playing now. */
@@ -444,9 +492,13 @@ export function createLyricsEngine(o: {
 		// one check), so the same check that makes the next pair drops this one: never two wipes (DL-BLD-72). A line's
 		// last row stays lit to the line's end, when the line moves on: a later row rests unlit by its own style (#3678).
 		// The reading's pair is the line's second wipe (T-04 §8, DL-BLD-200): lit the whole line, as its first row is.
-		const next = p.index === READING ? undefined : p.line.timing?.[p.index + 1];
+		const next = p.next;
 		const until = next ? Math.min(p.row.end, next.start - lead) : Math.max(p.line.end ?? 0, p.row.end);
-		const lit = lines.indexOf(p.line) === current && (p.index <= 0 || pos >= p.row.start - lead) && pos < until;
+		const lit = lines.indexOf(p.line) === current && (p.first || pos >= p.row.start - lead) && pos < until;
+		if (p.rest) {
+			const rest = pos >= until ? 'sung' : 'unsung';
+			if (rest !== p.rest) p.els[0].parentElement?.setAttribute('data-rest', (p.rest = rest));
+		}
 		if (!lit) {
 			if (p.anims) drop.push(...p.anims);
 			p.anims = null;
@@ -497,9 +549,16 @@ export function createLyricsEngine(o: {
 		/** LyricRow, as it mounts a row one line ahead: measure it once and keep its keyframes; its pair is made when
 		 *  the row is lit. The measuring waits for the frame's layout (TVS-38, #3603): the task that mounted the row
 		 *  lays out nothing, and the measure reads layout already done. */
-		row(line: BuiltLine, index: number, el: RowParts): () => void {
-			const timing = index === READING ? line.readingTiming : line.timing?.[index];
-			if (!timing) return () => {};
+		row(line: BuiltLine, index: number, el: RowParts, piece?: RowPiece): () => void {
+			const whole = index === READING ? line.readingTiming : line.timing?.[index];
+			if (!whole) return () => {};
+			// A piece of a cut row (#5641) is its own row: its slice of the row's words, handing over to the next piece, and
+			// the row's last piece to the line's next row.
+			const ends = piece && [0, ...piece.cuts, line.rows[index]!.length];
+			const part = (k: number) => (ends && k < ends.length - 1 ? sliceRow(whole, ends[k]!, ends[k + 1]!) : undefined);
+			const timing = (piece && part(piece.k)) || whole;
+			const next = (piece && part(piece.k + 1)) || (index === READING ? undefined : line.timing?.[index + 1]);
+			const first = index === READING || (index === 0 && !piece?.k);
 			if (index !== READING) probe.lyricRenders++;
 			let pair: Pair | null = null;
 			let gone = false;
@@ -521,6 +580,9 @@ export function createLyricsEngine(o: {
 					line,
 					row: timing,
 					index,
+					first,
+					next,
+					rest: piece ? 'unsung' : null,
 					make,
 					anims: null,
 					running: false,
