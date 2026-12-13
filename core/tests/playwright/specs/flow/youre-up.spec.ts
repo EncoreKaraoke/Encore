@@ -137,20 +137,22 @@ test('G-24 §7.2, AR-25: back online the count shows 3 at once for a whole secon
 	await room.load('theo', 'youre-up');
 	const screen = page.locator(UP);
 	await expect(screen.locator('.reason')).toHaveText('Starts by itself in 5');
-	// Every count the page shows from here, in order ('-' while none is).
-	await page.evaluate(() => {
-		const w = window as unknown as { __counts: string[] };
-		w.__counts = [];
-		new MutationObserver(() => {
-			const n = document.querySelector('[data-screen="G-24"] .reason b')?.textContent ?? '-';
-			if (w.__counts.at(-1) !== n) w.__counts.push(n);
-		}).observe(document.body, { subtree: true, childList: true, characterData: true });
-	});
 	// Paused from here, so only the steps below move the page's time, never the test's own waits.
 	await page.clock.pauseAt(await page.evaluate(() => Date.now() + 300));
 	await page.context().setOffline(true);
+	// §7.2, AT-13: the count goes only once S-01 shows offline, after its 3 s.
+	await page.clock.runFor(3_100);
 	await expect(screen.locator('.reason')).toHaveCount(0);
-	await page.clock.runFor(3_000);
+	// Every count the page shows from here, in order ('-' while none is).
+	await page.evaluate(() => {
+		const w = window as unknown as { __counts: string[] };
+		const read = () => document.querySelector('[data-screen="G-24"] .reason b')?.textContent ?? '-';
+		w.__counts = [read()];
+		new MutationObserver(() => {
+			const n = read();
+			if (w.__counts.at(-1) !== n) w.__counts.push(n);
+		}).observe(document.body, { subtree: true, childList: true, characterData: true });
+	});
 	await page.context().setOffline(false);
 	// The dial's backoff runs on the page's clock: step it until the count is back.
 	await expect(async () => {

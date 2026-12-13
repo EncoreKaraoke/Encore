@@ -202,6 +202,22 @@ test.describe('previewed', () => {
 			await expect(card).toContainText('Valerie');
 			await shot(page, 'tonight-finale');
 		});
+
+		test('G-34 §5: loading keeps the title row, focus on its heading and Back live, over one story card (#5538)', async ({
+			world
+		}) => {
+			const page = await world.openPhone('Sam');
+			await page.goto('/you/nights/n-oct?at=theo&state=loading');
+			const body = page.locator(`${G34} [data-region="page-body"]`);
+			await expect(body.locator('[data-skeleton="story"]')).toHaveCount(1);
+			await expect(body.getByRole('status')).toHaveText(en.state.loading.night);
+			await expect(page.locator(`${G34} h1`)).toHaveText(n.title);
+			await expect(page.locator(`${G34} h1`)).toBeFocused();
+			await expect(page.getByRole('button', { name: n.save })).toHaveCount(0);
+			await shot(page, 'loading');
+			await page.locator(G34).getByRole('button', { name: en.nav.back }).click();
+			await expect(page).toHaveURL(/\/you\/nights(\?|$)/);
+		});
 	});
 
 	test('G-34-AT-07, AT-08, AT-09: Tab to the rail, → to card 2, Save picture toasts; a jump under reduced motion; offline still works', async ({

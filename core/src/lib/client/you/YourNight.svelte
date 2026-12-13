@@ -19,17 +19,20 @@
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import { focusPageHeading } from '$lib/client/shell/focus';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
+	import Loading from '$lib/components/enc/loading/Loading.svelte';
 	import { device } from '$lib/client/device.svelte';
 	import { saveNightPicture } from '$lib/night-picture';
 	import RecapCard from './RecapCard.svelte';
 	import { pastCards, tonightCards, type NightLoad, type RecapCardView } from './night';
 
-	/** `night` is null when its load failed (§5): the title row stays, with the error line and Try again (#5368). */
+	/** `night` is null when its load failed (§5): the title row stays, with the error line and Try again (#5368).
+	 *  `loading`: the title row, live, over S-04's story card (§5). */
 	let {
 		night,
+		loading = false,
 		tonight = night?.kind === 'tonight',
 		onretry
-	}: { night: NightLoad; tonight?: boolean; onretry?: () => Promise<void> } = $props();
+	}: { night: NightLoad; loading?: boolean; tonight?: boolean; onretry?: () => Promise<void> } = $props();
 	const n = t.you.night;
 
 	const nameOf = (p: PersonRef) => party.people.get(p.singerId)?.firstName ?? t.state.someone;
@@ -125,29 +128,31 @@
 	<ScreenBanner />
 
 	<div class="body" data-region="page-body">
-		{#if !night}
-			{#key failures}
-				<div class="error" role="alert">
-					<p>{t.state.someDidntLoad}</p>
-					<span><Button variant="secondary" size="tap" onclick={retry}>{t.state.tryAgain}</Button></span>
+		<Loading pending={loading} label={t.state.loading.night} shape="story">
+			{#if !night}
+				{#key failures}
+					<div class="error" role="alert">
+						<p>{t.state.someDidntLoad}</p>
+						<span><Button variant="secondary" size="tap" onclick={retry}>{t.state.tryAgain}</Button></span>
+					</div>
+				{/key}
+			{:else}
+				<!-- A scroll region the keyboard moves through with ← / → (§6). -->
+				<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+				<div
+					class="rail"
+					bind:this={rail}
+					role="region"
+					tabindex="0"
+					aria-label={n.railLabel}
+					data-region="recap-cards"
+					onscroll={onScroll}
+					onkeydown={onKey}
+				>
+					{#each cards as card, i (i)}<RecapCard card={card} index={i} count={cards.length} />{/each}
 				</div>
-			{/key}
-		{:else}
-			<!-- A scroll region the keyboard moves through with ← / → (§6). -->
-			<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-			<div
-				class="rail"
-				bind:this={rail}
-				role="region"
-				tabindex="0"
-				aria-label={n.railLabel}
-				data-region="recap-cards"
-				onscroll={onScroll}
-				onkeydown={onKey}
-			>
-				{#each cards as card, i (i)}<RecapCard card={card} index={i} count={cards.length} />{/each}
-			</div>
-		{/if}
+			{/if}
+		</Loading>
 	</div>
 
 	{#if night}
