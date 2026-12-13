@@ -41,3 +41,16 @@ test('a refused removal does not bring back a turn of theirs that left the line 
 	putBack();
 	expect(party.lineOrder).toEqual(['t2']);
 });
+
+test('a refused removal leaves a turn of theirs that stepped out meanwhile out of the line (#5600)', () => {
+	const party = new PartyStore();
+	party.turns.set('t1', turn('t1', 'jo'));
+	party.turns.set('t2', turn('t2', 'sam'));
+	party.lineOrder = ['t1', 't2'];
+
+	const putBack = takeOutTurnsOf(party, 'jo');
+	// Jo stepped t1 out (D-37) while the removal was out: still in the store, not in the line.
+	party.turns.set('t1', { id: 't1', singer: { singerId: 'jo' }, out: true } as never);
+	putBack();
+	expect(party.lineOrder).toEqual(['t2']);
+});
