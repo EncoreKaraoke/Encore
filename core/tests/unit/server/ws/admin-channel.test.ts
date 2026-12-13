@@ -20,6 +20,7 @@ import { eq } from 'drizzle-orm';
 import { ADMIN_WINDOW_MS, adminDeltas, createAdminChannel, seenOf } from '$lib/server/ws/admin';
 import { cookieOf } from '$lib/server/admin/session';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
+import { NeedsYouSeen } from '$lib/server/admin/needs-you-seen';
 import { LyricsReports } from '$lib/server/songs/lyrics-reports';
 import type { Ws } from '$lib/server/ws/socket-data';
 
@@ -33,7 +34,7 @@ function harness() {
 	let space: { freeBytes: number; songs: number } | null = null;
 	const db = migratedDb();
 	const app = {
-		db,
+		needsYouSeen: new NeedsYouSeen(db),
 		lyricsReports: new LyricsReports(db),
 		now: () => now,
 		activeRoomId: 'r1',
