@@ -13,6 +13,7 @@ import {
 	recordCmds,
 	rowOf,
 	rows,
+	SAID,
 	shift,
 	singers,
 	swipeRow,
@@ -177,7 +178,7 @@ test('LINE-EDIT-33…36 (G-20-AT-12): wide with a mouse there is no swipe, ⋯ s
 		// G-20-AT-07 at wide: Escape on a held grip puts the row back and the side panel stays open.
 		const title = await titleOf(sam, 'Xi');
 		for (const key of ['Space', 'ArrowUp', 'Escape']) await sam.keyboard.press(key);
-		await expect(row.locator('[aria-live="polite"]')).toHaveText(en.line.sr.putBack(title, 3));
+		await expect(sam.locator(SAID)).toHaveText(en.line.sr.putBack(title, 3));
 		await expect(sam.locator(LINE)).toBeVisible();
 		expect(await singers(sam)).toEqual(START);
 		expect(ops(cmds, 'line.move')).toHaveLength(0);

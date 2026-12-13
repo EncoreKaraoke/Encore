@@ -9,6 +9,8 @@ import { startFakeWorker } from '../../world/workers';
 import { stagePaused } from '../probe/audio-probe-support';
 
 export const LINE = '[data-region="line"]';
+/** What the line says as a grip moves (#5555): one live region for the whole line, not one per row. */
+export const SAID = '[data-region="line-live"]';
 export type Cmd = { opId: string; op: { op: string; turnId?: string; toIndex?: number } };
 
 /** Records each `cmd` frame the page's phone socket sends, across reloads. */

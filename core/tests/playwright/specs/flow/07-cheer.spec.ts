@@ -10,12 +10,13 @@ import { test, expect, expectScreen, firstSnapshot, type FlowRoom } from '../../
 import type { World } from '../../world/fixtures';
 import { readySong, queueReady } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { startStage } from '../../world/playback';
 import { ops, recordCmds } from './line-edit-room';
 
 const PHONE = { width: 390, height: 844 };
 const BAR = '[data-region="nowbar"]';
-const CARD = '[data-region="song-card"]';
 const RX = '[data-region="reactions"]';
+const SINGING = '[data-turn-screen="singing"]';
 const QUICK = { timeout: 3_000 };
 
 const rx = (page: Page, name: RegExp) => page.locator(RX).getByRole('button', { name });
@@ -65,6 +66,9 @@ test('flow 07: a song plays; the pill’s Clap sends, the TV shows my name, the 
 	// A song long enough to outlast every step.
 	const { worker, zed, fay, reacts, title } = await room(world, 120);
 	const tv = await world.openTv();
+	// Zed's song came on stage before the TV, so it held at its start (#5513): his Start plays it. In the intro there
+	// are no cheers (#5169), so the server would refuse Fay's Clap.
+	await startStage(zed);
 
 	await test.step('A song is playing → Now bar pill: Zed is singing, with Clap', async () => {
 		await expectScreen(fay, 'G-18');
@@ -144,9 +148,11 @@ test('flow 07: a song plays; the pill’s Clap sends, the TV shows my name, the 
 		await expect(pillClap(fay)).toBeEnabled(QUICK);
 	});
 
-	await test.step("Singer phone: the ripple names who cheered; no reactions on the singer's own drawer", async () => {
-		await openCard(zed);
-		await expect(zed.locator(CARD)).toContainText(/1 person cheered\s· Fay just now/);
+	await test.step("Singer phone: the ripple names who cheered; no reactions on the singer's own Singing sheet", async () => {
+		// The singer's bar opens their Singing sheet, not the drawer (#5495); its cheers row has the ripple.
+		await zed.locator(`${BAR} .open`).click();
+		await expect(zed.locator(SINGING)).toBeVisible();
+		await expect(zed.locator(`${SINGING} [data-region="turn-cheers"]`)).toContainText(/1 person cheered.*Fay just now/);
 		await expect(zed.locator(RX)).toHaveCount(0);
 	});
 
@@ -168,6 +174,8 @@ test('flow 07: the song ends → the singer’s phone says who cheered (G-24 aft
 	// 20 s: long enough to read the turn and clap, short enough to end by itself.
 	const { worker, zed, fay, reacts, title } = await room(world, 20);
 	await world.openTv();
+	// Held at its start (#5513) until Zed's Start; the 20 s run from there.
+	await startStage(zed);
 	await expect(pillClap(fay)).toBeVisible({ timeout: 20_000 });
 	const r = await zedOnStage(fay);
 	await pillClap(fay).click({ timeout: 10_000 });
