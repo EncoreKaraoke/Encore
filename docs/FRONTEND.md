@@ -3153,8 +3153,8 @@ The Room sheet's and the C-01 hub's End the night rows open S-06's confirm (no h
 
 `/ended` (`(moment)`) says who ended the night, thanks you, shows your night inline (`EndFacts`: what you sang or
 "You cheered everyone on", the night line, the loudest song) and offers Keep my songs with a See your night link. Kept,
-See your night is the button. The phone that ended it reads Night saved, with the night line and End now's Undo for the
-minute. The words come from `endedCopy` (`src/lib/client/moment/ended.ts`); every number is the server's recap (D-17).
+See your night is the button. The phone that ended it reads Night saved, with the night line (or "You ended the night. Thanks
+for coming." when nobody sang, DL-BLD-320) and End now's Undo for the minute. The words come from `endedCopy` (`src/lib/client/moment/ended.ts`); every number is the server's recap (D-17).
 
 - **Getting there:** `room.ended` takes the phone to `/ended` from any page of either group, replacing that entry
   (`useNightEnded`, mounted by `EncShell`). A page opened after the end stays put (See your night on `/you`) unless
