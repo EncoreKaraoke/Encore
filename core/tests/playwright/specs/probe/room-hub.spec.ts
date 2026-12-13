@@ -49,7 +49,7 @@ test.describe('previewed', () => {
 		await expect(ana.locator(CARD)).toContainText('Locked: skip');
 		await expect(ana.locator(CARD).getByRole('button', { name: 'Ask Alex' })).toBeVisible();
 		await ana.locator(CARD).getByRole('button', { name: 'Ask Alex' }).click();
-		await expect(ana.getByText(/^Asked Alex\./)).toBeVisible();
+		await expect(ana.locator('[data-sonner-toast]').getByText(/^Asked Alex\./)).toBeVisible();
 
 		await lock(alex, [], true);
 		await expect(ana.locator(CARD)).toContainText(en.host.locked.allPlate);
