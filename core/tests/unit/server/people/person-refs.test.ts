@@ -4,7 +4,7 @@ import { test, expect } from 'bun:test';
 import { count, eq, getTableColumns, getTableName, is } from 'drizzle-orm';
 import { SQLiteTable } from 'drizzle-orm/sqlite-core';
 import * as schema from '$lib/server/db/schema';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import {
 	accountMerges,
 	lyricsReports,
@@ -43,6 +43,7 @@ test('every schema column naming a person is merged: in PERSON_REFS or handled b
 
 /** One row per PERSON_REFS column the person can reach outside the tables the repositories write themselves. */
 function seed(db: ReturnType<typeof migratedDb>, personId: string) {
+	seedRows(db, { participants: ['theo', 'ana-old'] });
 	db.insert(performances)
 		.values({
 			id: 'r1',

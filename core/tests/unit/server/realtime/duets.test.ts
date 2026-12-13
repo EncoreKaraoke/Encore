@@ -12,7 +12,7 @@ import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { entryOfRow, sqlitePersistence } from '$lib/server/state/persistence';
 import { hydrate } from '$lib/server/db/migrate';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb as emptyDb, seedRows } from '$lib/server/db/test-db';
 import { performances } from '$lib/server/db/schema';
 import { NightLog } from '$lib/server/nights/repository';
 import { doLeave, duetsOnLeave } from '$lib/server/singers/leave';
@@ -23,6 +23,7 @@ import { EMPTY_SONG_PROFILE, applyOp, isWaiting, type Media, type PublicSinger, 
 
 const T0 = 1_800_000_000_000;
 const PEOPLE = ['maya', 'theo', 'ana', 'bo', 'kai'];
+const migratedDb = () => seedRows(emptyDb(), { people: ['p-ana', 'p-theo'], participants: PEOPLE });
 
 const media = (id: string): Media => ({
 	id,

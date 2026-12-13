@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "c3611b68-0a00-4749-9184-dd32a258c557",
+  "id": "295f27b2-25ac-4895-a831-fa54941ff0a9",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account_merges": {
@@ -1071,7 +1071,34 @@
           "where": "\"lyrics_reports\".\"closed_at\" IS NULL"
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "lyrics_reports_by_singer_id_participants_id_fk": {
+          "name": "lyrics_reports_by_singer_id_participants_id_fk",
+          "tableFrom": "lyrics_reports",
+          "tableTo": "participants",
+          "columnsFrom": [
+            "by_singer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "lyrics_reports_by_person_id_people_id_fk": {
+          "name": "lyrics_reports_by_person_id_people_id_fk",
+          "tableFrom": "lyrics_reports",
+          "tableTo": "people",
+          "columnsFrom": [
+            "by_person_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
@@ -1485,7 +1512,34 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {},
+      "foreignKeys": {
+        "night_discards_singer_id_participants_id_fk": {
+          "name": "night_discards_singer_id_participants_id_fk",
+          "tableFrom": "night_discards",
+          "tableTo": "participants",
+          "columnsFrom": [
+            "singer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "night_discards_person_id_people_id_fk": {
+          "name": "night_discards_person_id_people_id_fk",
+          "tableFrom": "night_discards",
+          "tableTo": "people",
+          "columnsFrom": [
+            "person_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {
         "night_discards_night_id_singer_id_why_pk": {
           "columns": [
@@ -1608,7 +1662,34 @@
           "isUnique": false
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "nights_ended_by_singer_id_participants_id_fk": {
+          "name": "nights_ended_by_singer_id_participants_id_fk",
+          "tableFrom": "nights",
+          "tableTo": "participants",
+          "columnsFrom": [
+            "ended_by_singer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "nights_ended_by_person_id_people_id_fk": {
+          "name": "nights_ended_by_person_id_people_id_fk",
+          "tableFrom": "nights",
+          "tableTo": "people",
+          "columnsFrom": [
+            "ended_by_person_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
@@ -1996,7 +2077,60 @@
           "isUnique": false
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "performances_singer_id_participants_id_fk": {
+          "name": "performances_singer_id_participants_id_fk",
+          "tableFrom": "performances",
+          "tableTo": "participants",
+          "columnsFrom": [
+            "singer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "performances_person_id_people_id_fk": {
+          "name": "performances_person_id_people_id_fk",
+          "tableFrom": "performances",
+          "tableTo": "people",
+          "columnsFrom": [
+            "person_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "performances_partner_singer_id_participants_id_fk": {
+          "name": "performances_partner_singer_id_participants_id_fk",
+          "tableFrom": "performances",
+          "tableTo": "participants",
+          "columnsFrom": [
+            "partner_singer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "performances_partner_person_id_people_id_fk": {
+          "name": "performances_partner_person_id_people_id_fk",
+          "tableFrom": "performances",
+          "tableTo": "people",
+          "columnsFrom": [
+            "partner_person_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
@@ -3241,7 +3375,34 @@
           "isUnique": false
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "search_log_singer_id_participants_id_fk": {
+          "name": "search_log_singer_id_participants_id_fk",
+          "tableFrom": "search_log",
+          "tableTo": "participants",
+          "columnsFrom": [
+            "singer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "search_log_person_id_people_id_fk": {
+          "name": "search_log_person_id_people_id_fk",
+          "tableFrom": "search_log",
+          "tableTo": "people",
+          "columnsFrom": [
+            "person_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}

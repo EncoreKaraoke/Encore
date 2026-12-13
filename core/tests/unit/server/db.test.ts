@@ -11,8 +11,10 @@ import {
 	playbackState,
 	jobs,
 	jobAttempts,
-	roomSettings
+	roomSettings,
+	performances
 } from '$lib/server/db/schema';
+import { eq } from 'drizzle-orm';
 import { sqlitePersistence } from '$lib/server/state/persistence';
 import type { PlaybackState, QueueEntry } from '$lib/contract';
 
@@ -91,6 +93,34 @@ test('a participant needs its room; deleting the person leaves a guest, deleting
 	expect(db.select().from(participants).all()[0]!.personId).toBeNull();
 	db.delete(rooms).run();
 	expect(db.select().from(participants).all()).toEqual([]);
+});
+
+// #5429 slice 2: a turn is its singer's; a partner or a kept person going only blanks their column.
+test('a performance goes with its singer; its partner and person going leave it, blanked', () => {
+	const { db } = openDb(':memory:');
+	runMigrations(db);
+	db.insert(rooms).values({ id: 'room1', code: 'PARTY', createdAt: 1 }).run();
+	db.insert(people).values({ id: 'p1', displayName: 'Maya', slot: 1, createdAt: 1 }).run();
+	for (const id of ['s1', 's2'])
+		db.insert(participants)
+			.values({ id, displayName: id, slot: 1, sessionToken: id, joinedAt: 1, roomId: 'room1' })
+			.run();
+	const turn = { roomId: 'room1', nightId: 'n1', mediaId: 'm1', startedAt: 1, endedAt: 2, end: 'finished' as const };
+	expect(() =>
+		db
+			.insert(performances)
+			.values({ ...turn, id: 'x', singerId: 'nobody', entryId: 'e0' })
+			.run()
+	).toThrow(/FOREIGN KEY/);
+	db.insert(performances)
+		.values({ ...turn, id: 'a', singerId: 's1', personId: 'p1', partnerSingerId: 's2', entryId: 'e1' })
+		.run();
+	db.delete(people).run();
+	db.delete(participants).where(eq(participants.id, 's2')).run();
+	const [row] = db.select().from(performances).all();
+	expect([row!.personId, row!.partnerSingerId]).toEqual([null, null]);
+	db.delete(participants).run();
+	expect(db.select().from(performances).all()).toEqual([]);
 });
 
 test('media defaults: stemStatus none', () => {

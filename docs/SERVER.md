@@ -2936,7 +2936,10 @@ a guest phone on the Wi-Fi must not be able to open one. There is always a token
 - **Foreign keys are enforced** (`PRAGMA foreign_keys = ON`), so a row is written after the row it points at, in
   tests too (`seedRows` in `db/test-db.ts`). `participants` (#5429, one phone's place in one room, the wire
   `Singer`) points at `rooms` (`ON DELETE CASCADE`) and `people` (`ON DELETE SET NULL`: deleting a person leaves
-  their nights a guest's). The other tables gain theirs slice by slice.
+  their nights a guest's). The history tables point at both too: every person column there is `ON DELETE SET
+  NULL`, and a participant's delete takes the rows that are theirs alone (`performances.singer_id`,
+  `night_discards`, `search_log`, `lyrics_reports`) while a partner or the one who ended a night is blanked
+  (`performances.partner_singer_id`, `nights.ended_by_singer_id`). The other tables gain theirs slice by slice.
 - **`jobs` carries a PARTIAL unique index** on `(media_id, job_type)` excluding terminal statuses. That is
   the dedup guarantee, enforced by the DB even when a dispatch race slips past the application check, and
   excluding terminals is what lets a song be re-processed after a failure or a cancel.

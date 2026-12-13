@@ -152,6 +152,12 @@ export const people = sqliteTable(
 	(t) => ({ slotRange: check('people_slot_range', sql`${t.slot} BETWEEN 1 AND 10`) })
 );
 
+// #5429: a history column naming a participant or a person, with its foreign key. Deleting a person blanks the
+// column, so the row stays a guest's; a participant's delete says per column whether its history goes with it.
+const participantRef = (name: string, onDelete: 'cascade' | 'set null') =>
+	text(name).references(() => participants.id, { onDelete });
+const personRef = (name: string) => text(name).references(() => people.id, { onDelete: 'set null' });
+
 // A phone a person is kept on, keyed by the SHA-256 hex of its `encore_device` cookie.
 export const personDevices = sqliteTable(
 	'person_devices',
@@ -623,8 +629,8 @@ export const nights = sqliteTable(
 		// D-23 (#2486): when End the night closed it, so a restart still knows the next turn starts a new night.
 		closedAt: integer('closed_at'),
 		// D-39: who ended it, for a cold /ended's `byMe` and `byFirstName`.
-		endedBySingerId: text('ended_by_singer_id'),
-		endedByPersonId: text('ended_by_person_id')
+		endedBySingerId: participantRef('ended_by_singer_id', 'set null'),
+		endedByPersonId: personRef('ended_by_person_id')
 	},
 	// D-35's `nights_place_idx (room_id, ended_at)` is this index already, so it is not made twice (03 D-35).
 	(t) => ({
@@ -641,9 +647,9 @@ export const performances = sqliteTable(
 		id: text('id').primaryKey(),
 		roomId: text('room_id').notNull(),
 		nightId: text('night_id').notNull(),
-		singerId: text('singer_id').notNull(),
+		singerId: participantRef('singer_id', 'cascade').notNull(),
 		// Stamped when the singer is kept, so Delete me reaches it and the 90-day guest sweep skips it.
-		personId: text('person_id'),
+		personId: personRef('person_id'),
 		mediaId: text('media_id').notNull(),
 		entryId: text('entry_id').notNull(),
 		startedAt: integer('started_at').notNull(),
@@ -654,8 +660,8 @@ export const performances = sqliteTable(
 		guideLevel: real('guide_level'),
 		cheers: integer('cheers').notNull().default(0),
 		// A joined duet's partner (D-07), for the recap's best duet (T-12); null for a solo.
-		partnerSingerId: text('partner_singer_id'),
-		partnerPersonId: text('partner_person_id')
+		partnerSingerId: participantRef('partner_singer_id', 'set null'),
+		partnerPersonId: personRef('partner_person_id')
 	},
 	(t) => ({
 		uniqEntry: uniqueIndex('performances_entry_idx').on(t.entryId),
@@ -700,8 +706,8 @@ export const nightDiscards = sqliteTable(
 	{
 		roomId: text('room_id').notNull(),
 		nightId: text('night_id').notNull(),
-		singerId: text('singer_id').notNull(),
-		personId: text('person_id'),
+		singerId: participantRef('singer_id', 'cascade').notNull(),
+		personId: personRef('person_id'),
 		why: text('why', { enum: ['history', 'keep'] }).notNull(),
 		sangBefore: integer('sang_before', { mode: 'boolean' }).notNull().default(false),
 		settledAt: integer('settled_at')
@@ -784,8 +790,8 @@ export const searchLog = sqliteTable(
 	{
 		id: text('id').primaryKey(),
 		roomId: text('room_id').notNull(),
-		singerId: text('singer_id'),
-		personId: text('person_id'),
+		singerId: participantRef('singer_id', 'cascade'),
+		personId: personRef('person_id'),
 		q: text('q').notNull(),
 		at: integer('at').notNull()
 	},
@@ -821,9 +827,9 @@ export const lyricsReports = sqliteTable(
 	{
 		id: text('id').primaryKey(),
 		mediaId: text('media_id').notNull(),
-		bySingerId: text('by_singer_id').notNull(),
+		bySingerId: participantRef('by_singer_id', 'cascade').notNull(),
 		// The kept person, so one person's open report holds across their nights; NULL for a guest.
-		byPersonId: text('by_person_id'),
+		byPersonId: personRef('by_person_id'),
 		kind: text('kind', { enum: ['timing', 'words', 'wrong-song', 'other'] }).notNull(),
 		// The lyric line on screen when the guest reported (#3632); NULL when they reported from outside the song.
 		line: text('line'),

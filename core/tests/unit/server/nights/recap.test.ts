@@ -2,7 +2,7 @@
 // shared recapOf(): what counts as sung, opted-out people counted but never named, and songs carried inline.
 import { expect, test } from 'bun:test';
 import { signColourOf, type Media, type PublicSinger } from '$lib/contract';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { NightLog, SUNG_MIN_PLAY_MS, type TurnEnd } from '$lib/server/nights/repository';
 import { countsAsSung, recapNow } from '$lib/server/nights/recap';
 import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
@@ -19,7 +19,8 @@ const TITLES: Record<string, string> = {
 };
 
 function setup() {
-	const nights = new NightLog(migratedDb());
+	const singers = ['ana', 'ben', 'cy', 'dee', 'eve', 'maya', 'mina', 'priya', 'ruth', 'theo'];
+	const nights = new NightLog(seedRows(migratedDb(), { participants: singers, room: ROOM }));
 	const mediaById = new Map<string, Media>(
 		Object.entries(TITLES).map(([id, title]) => [id, { id, title, artist: `${title} band` } as Media])
 	);

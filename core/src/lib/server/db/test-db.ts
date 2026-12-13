@@ -3,7 +3,7 @@
 // a migration or pragma change can't silently skip a test path that re-implemented its own DB setup.
 import { openDb } from './index';
 import { runMigrations } from './migrate';
-import { people, rooms } from './schema';
+import { participants, people, rooms } from './schema';
 import type { DB } from './index';
 
 /** A fresh, fully-migrated in-memory Drizzle handle with the same pragmas production opens with. */
@@ -13,9 +13,21 @@ export function migratedDb(): DB {
 	return db;
 }
 
-/** The bare `rooms` and `people` rows a fixture's participants point at, as the foreign keys need (#5429). */
-export function seedRows(db: DB, rows: { rooms?: readonly string[]; people?: readonly string[] }): DB {
+/** The bare rows a fixture's other rows point at, as the foreign keys need (#5429). Participants go in `room`, made
+ *  here unless it is already a row. */
+export function seedRows(
+	db: DB,
+	rows: { rooms?: readonly string[]; people?: readonly string[]; participants?: readonly string[]; room?: string }
+): DB {
 	for (const id of rows.rooms ?? []) db.insert(rooms).values({ id, code: id, createdAt: 0 }).run();
 	for (const id of rows.people ?? []) db.insert(people).values({ id, displayName: id, slot: 1, createdAt: 0 }).run();
+	if (!rows.participants?.length) return db;
+	const roomId = rows.room ?? 'seed-room';
+	db.insert(rooms).values({ id: roomId, code: roomId, createdAt: 0 }).onConflictDoNothing().run();
+	for (const id of rows.participants)
+		db.insert(participants)
+			.values({ id, displayName: id, slot: 1, sessionToken: `seed-${id}`, joinedAt: 0, roomId })
+			.onConflictDoNothing()
+			.run();
 	return db;
 }

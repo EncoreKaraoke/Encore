@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { ADMIN_COOKIE, HostKey } from '$lib/server/host-key';
 import { SESSION_COOKIE } from '$lib/server/singers/repository';
 import { createSigner } from '$lib/server/signed-token';
@@ -47,7 +47,7 @@ afterEach(() => {
 });
 
 async function boot(clock = { now: T0 }) {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { participants: ['s1'] });
 	const attempts = new AttemptLedger(db);
 	const song: Media = {
 		id: 'm1',

@@ -1,7 +1,7 @@
 // The admin Accounts page (proposal 30 v2, PR 5b): host only, delete after an Undo window, merge in one transaction.
 import { test, expect, afterEach } from 'bun:test';
 import { eq } from 'drizzle-orm';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { SingerRepository } from '$lib/server/singers/repository';
 import { PeopleRepository } from '$lib/server/people/repository';
 import { accountDeletes, accountMerges, settleMerges } from '$lib/server/people/admin';
@@ -320,6 +320,7 @@ test('#3826 a merge moves who ended the night: a turn End the night stopped, rec
 	const { app, room, host } = installApp();
 	const theo = person(app, 'Theo', 'a');
 	const dup = person(app, 'Theo 2', 'b');
+	seedRows(app.db, { participants: ['s-dup', 's-ana'], room: room.id });
 	app.nights.close(room.id, T0 + 60_000, { singerId: 's-dup', personId: dup.id });
 	// With the close's songless night gone, the stopped turn writes the night itself, from who ended it (`record`).
 	app.db.delete(nights).where(eq(nights.roomId, room.id)).run();

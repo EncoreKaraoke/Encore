@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { thumbKey } from '$lib/server/media/thumbs';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { PeopleRepository } from '$lib/server/people/repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
@@ -58,6 +58,7 @@ const source = (kind: 'youtube' | 'local' | 'spotify', hits: Hit[] | Error = [])
 function installApp(songs: Media[] = []) {
 	const db = migratedDb();
 	const room = new RoomRepository(db).ensureActive(T0);
+	seedRows(db, { participants: ['other-night', 's9'], room: room.id });
 	const entries: { id: string; singerId: string; mediaId: string; status: string }[] = [];
 	const upserted: string[] = [];
 	const app = {

@@ -2,7 +2,7 @@
 // counts only songs sung (DL-BLD-59), as the history list does: never a failed turn, a skip under 30 s or a song cut
 // by End now (#5357). A night with no song sung is not one of the owner's.
 import { expect, test } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { NIGHT_GAP_MS, NightLog, type Turn } from '$lib/server/nights/repository';
 
 const T0 = 1_700_000_000_000;
@@ -20,7 +20,7 @@ const turn = (entryId: string, end: Turn['end'], startedAt: number, playedMs: nu
 });
 
 test('a night counts its songs sung only, with their times; a night of a cut song alone is none', () => {
-	const log = new NightLog(migratedDb());
+	const log = new NightLog(seedRows(migratedDb(), { people: ['p-theo'], participants: ['theo'] }));
 	const play = (t: Turn) => log.record(t, log.take(t.entryId));
 	// Night 1: one finished, one skipped after 40 s (sung), one skipped at 10 s, one failed, one cut by End now.
 	play(turn('e1', 'finished', T0, 180_000));

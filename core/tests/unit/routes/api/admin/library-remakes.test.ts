@@ -1,7 +1,7 @@
 // ENC-API-246 (D-46): the library's remakes, rescan and lyrics reports. The bulk remake's groups and its one-request
 // queue, Look for new files' count, a report's reopen inside 10 s, and the refusals each route names.
 import { afterEach, describe, expect, it } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { ADMIN_COOKIE, HostKey } from '$lib/server/host-key';
 import { SESSION_COOKIE } from '$lib/server/singers/repository';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
@@ -41,7 +41,7 @@ const made = (id: string, engine: string, model: string, over: Partial<Media> = 
 });
 
 function boot() {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { participants: ['s-ana'] });
 	const clock = { now: T0 };
 	const jobs = new JobRepository(db, new AttemptLedger(db));
 	const media = [

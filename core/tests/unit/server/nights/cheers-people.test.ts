@@ -2,7 +2,7 @@
 // cheer rows with it. The guest sweep takes only a guest's turns: the night rows, which name no one, stay.
 import { expect, test } from 'bun:test';
 import { eq } from 'drizzle-orm';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { nights, performanceCheers, performances } from '$lib/server/db/schema';
 import { GUEST_NIGHTS_RETENTION_MS, NightLog, type Turn } from '$lib/server/nights/repository';
 
@@ -22,7 +22,7 @@ const turn = (over: Partial<Turn> = {}): Turn => ({
 });
 
 function setup() {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { people: ['p1'], participants: ['theo', 'ana'], room: 'room-1' });
 	const log = new NightLog(db);
 	const cheers = () => db.select().from(performances).all()[0]?.cheers;
 	const rows = () => db.select().from(performanceCheers).all().length;

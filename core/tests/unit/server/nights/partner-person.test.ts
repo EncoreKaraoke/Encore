@@ -1,12 +1,14 @@
 // #3882, #3883: a duet sung as the PARTNER follows the person: Keep me links it, and an account merge moves it.
 import { test, expect } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb as emptyDb, seedRows } from '$lib/server/db/test-db';
 import { performances } from '$lib/server/db/schema';
 import { NightLog } from '$lib/server/nights/repository';
 import { PeopleRepository } from '$lib/server/people/repository';
 
 const T0 = 1_800_000_000_000;
 const DAY = 86_400_000;
+const migratedDb = () =>
+	seedRows(emptyDb(), { people: ['p-ana'], participants: ['theo', 'ana', 'ana-old', 'ana-new', 'ana-2'] });
 
 function duet(log: NightLog, partnerSingerId: string, partnerPersonId: string | null) {
 	log.record(
