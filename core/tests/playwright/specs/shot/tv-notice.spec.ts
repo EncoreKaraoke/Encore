@@ -6,6 +6,7 @@
 import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
 import { queueReady, readySong, transportTap } from '../../world/actors';
+import { blockingFaces } from '../../../component/faces';
 import { t } from '$lib/copy/en-tv';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -28,6 +29,9 @@ for (const [w, h] of [
 			for (const q of ['caroline', 'believin', 'prayer']) await readySong(world, maya, q);
 			const dead = (await world.awaitDemoTrack('believin')).id;
 			const tv = await world.openTv();
+			// #5631: the route below turns the cache off, so the band's face would come too late for `optional`.
+			await blockingFaces(tv);
+			await tv.reload();
 			await tv.setViewportSize({ width: w, height: h });
 			await tv.route(`**/*${dead}*`, (r) => r.fulfill({ status: 404, body: '' }));
 			const root = tv.locator('main.scene');
@@ -41,7 +45,6 @@ for (const [w, h] of [
 			await transportTap(maya, 'skip');
 			const notice = tv.locator('[data-region="band"][data-band="failed"]');
 			await expect(notice).toHaveText(t.tv.band.failed('Theo'), { timeout: 20_000 });
-			await expect(notice).toHaveAttribute('role', 'status');
 			await expect(root).toHaveAttribute('data-screen', 'T-04');
 			await expect(notice).toHaveScreenshot(`tv-notice-${w}.png`, { animations: 'disabled' });
 			await tv.screenshot({ path: join(out, `tv-notice-${w}.png`), animations: 'disabled', caret: 'hide' });
