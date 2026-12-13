@@ -26,32 +26,41 @@ export interface TvChannelStore {
 	clockOffsetMs: number;
 }
 
-type AnyDelta = Delta | AdminDelta;
+/** The TV screen's own store (ENC-TVF-001, `$lib/tv/tv-store`): the TV channel's snapshot and every delta. */
+export interface TvSink {
+	snapshot(s: TvSnapshot, epoch: string, rev: number): void;
+	delta(d: Delta): void;
+}
 
+/** A browser WebSocket is one as it is; a test's fake may take less in each handler. */
 export interface PartySocket {
 	send(data: string): void;
 	close(): void;
-	onopen: (() => void) | null;
-	onclose: ((ev?: { code?: number }) => void) | null;
-	onmessage: ((ev: { data: string }) => void) | null;
+	onopen: ((ev: Event) => void) | null;
+	onclose: ((ev: CloseEvent) => void) | null;
+	onmessage: ((ev: MessageEvent<string>) => void) | null;
 	readyState?: number;
 }
 
 /** ST-003's coalescer as this client uses it: `push` each delta, batches come back through `apply`;
  *  `clear` drops what is still queued, because a resync's snapshot replaces it (01 §4.4). */
-export interface Coalescer {
+export interface Coalescer<D> {
 	/** One server frame's deltas: a frame applies as one batch when it must apply at once (coalesce.ts). */
-	push(...ds: AnyDelta[]): void;
+	push(...ds: D[]): void;
 	clear(): void;
 }
 
-export interface PartyClientOptions {
-	/** `admin`: `/ws?role=admin` (D-45), feeding an AdminChannelStore; it has no events, notices or `hb` answers. */
-	role: 'phone' | 'tv' | 'admin';
-	store: PartyStore | AdminChannelStore | TvChannelStore;
+/** Builds the coalescer around `apply`: ST-003's `(apply) => createCoalescer(250, apply)`. */
+type Coalesce<D> = (apply: (batch: D[]) => void) => Coalescer<D>;
+
+type Snapshot<R> = { t: 'snapshot'; epoch: string; rev: number; room: R; build?: string };
+type Deltas<D> = { t: 'delta'; epoch: string; from: number; rev: number; d: D[] };
+/** What one channel is sent: its own room's snapshot and deltas, and the frames every channel shares. */
+type Inbound<R, D> = Snapshot<R> | Deltas<D> | Exclude<ServerFrame, { t: 'snapshot' | 'delta' }>;
+
+/** The options every channel takes; `role` and `store` (and the deltas they coalesce) are each channel's own. */
+export interface ChannelOptions {
 	connect?: (url: string) => PartySocket;
-	/** Builds the coalescer around `apply`: ST-003's `(apply) => createCoalescer(250, apply)`. */
-	coalesce?: (apply: (batch: AnyDelta[]) => void) => Coalescer;
 	onYouUp?: (turnId: string) => void;
 	onRemovedYou?: (by: PersonRef) => void;
 	/** Frames this client does not consume itself: ack, reject, error, and events other than notices. */
@@ -78,9 +87,6 @@ export interface PartyClientOptions {
 	/** TV channel: the page's screen id, sent as `screen=`; `fresh` mints a new one. The TV page passes
 	 *  `(fresh) => tvScreenId(undefined, fresh)` ($lib/party may not import $lib/tv). */
 	screenId?: (fresh: boolean) => string;
-	/** TV channel: the screen's own store (ENC-TVF-001, `$lib/tv/tv-store`). Its snapshot and every delta go there
-	 *  rather than to `store`, which keeps the connection, rev and extras. */
-	tv?: { snapshot(s: TvSnapshot, epoch: string, rev: number): void; delta(d: Delta): void };
 	/** Dev fixtures' `?offline=1` (01 §7.1): the socket still runs, so the fixture's snapshot lands, but the page
 	 *  reads `offline` throughout. Terminal closes still win. */
 	holdOffline?: boolean;
@@ -94,8 +100,48 @@ export interface PartyClientOptions {
 	random?: () => number;
 	/** The wall clock `store.retryAt` is on. */
 	now?: () => number;
+	/** Pass both, or neither for the page's own timers. */
 	setTimeoutFn?: (fn: () => void, ms: number) => unknown;
 	clearTimeoutFn?: (id: unknown) => void;
+}
+
+export interface PhoneOptions extends ChannelOptions {
+	role: 'phone';
+	store: PartyStore;
+	coalesce?: Coalesce<Delta>;
+}
+
+/** The TV page's channel: its snapshot and every delta go to `tv`, the screen's own store, and `store` keeps the
+ *  connection, rev and extras. */
+export interface TvOptions extends ChannelOptions {
+	role: 'tv';
+	store: TvChannelStore;
+	tv: TvSink;
+	coalesce?: Coalesce<Delta>;
+}
+
+/** A TV channel with no screen store: its deltas go to a party store and its snapshots nowhere (the client's tests). */
+export interface TvPartyOptions extends ChannelOptions {
+	role: 'tv';
+	store: PartyStore;
+	tv?: undefined;
+	coalesce?: Coalesce<Delta>;
+}
+
+/** `/ws?role=admin` (D-45), feeding an AdminChannelStore; it has no events, notices or `hb` answers. */
+export interface AdminOptions extends ChannelOptions {
+	role: 'admin';
+	store: AdminChannelStore;
+	coalesce?: Coalesce<AdminDelta>;
+}
+
+export type PartyClientOptions = PhoneOptions | TvOptions | TvPartyOptions | AdminOptions;
+
+/** What a channel does with its own room: `refused` says a snapshot turns this screen away (T-15). */
+interface Sink<R, D> {
+	refused?: (room: R) => boolean;
+	write(f: Snapshot<R>): void;
+	apply(batch: D[]): void;
 }
 
 /** AR-25: the delays between tries; the last repeats forever. Each is jittered by ±20 %. */
@@ -113,9 +159,25 @@ export const LIVENESS_MS = 10_000;
 export const DIAL_TIMEOUT_MS = 5_000;
 
 type TimerSlot = 'retry' | 'hb' | 'live' | 'dial';
+const TIMER_SLOTS: readonly TimerSlot[] = ['retry', 'hb', 'live', 'dial'];
+/** Arms one timeout; the answer cancels it. */
+type Schedule = (fn: () => void, ms: number) => () => void;
+
+/** The page's own timers, or a test's pair: each id goes back to the clear that belongs with it. */
+function scheduleOf({ setTimeoutFn: set, clearTimeoutFn: clear }: ChannelOptions): Schedule {
+	if (!set)
+		return (fn, ms) => {
+			const id = setTimeout(fn, ms);
+			return () => clearTimeout(id);
+		};
+	return (fn, ms) => {
+		const id = set(fn, ms);
+		return () => clear?.(id);
+	};
+}
 
 // shortcut: until ST-003 (#2247) is wired in, batches apply as they arrive; pass `coalesce` to batch them.
-const passThrough = (apply: (batch: AnyDelta[]) => void): Coalescer => ({
+const passThrough = <D>(apply: (batch: D[]) => void): Coalescer<D> => ({
 	push: (...ds) => ds.length > 0 && apply(ds),
 	clear() {}
 });
@@ -123,11 +185,11 @@ const passThrough = (apply: (batch: AnyDelta[]) => void): Coalescer => ({
 const hasDocument = () => typeof document !== 'undefined';
 
 declare const __ENCORE_FIXTURES__: boolean | undefined;
-/** Fixture builds only: a hook a test sets to see each batch the client applies (TV-60's `ws-burst.perf.ts`). */
-const onApplied = () =>
-	typeof __ENCORE_FIXTURES__ !== 'undefined' &&
-	__ENCORE_FIXTURES__ &&
-	(globalThis as { encOnApply?: () => void }).encOnApply?.();
+declare global {
+	/** Fixture builds only: a hook a test sets to see each batch the client applies (TV-60's `ws-burst.perf.ts`). */
+	var encOnApply: (() => void) | undefined;
+}
+const onApplied = () => typeof __ENCORE_FIXTURES__ !== 'undefined' && __ENCORE_FIXTURES__ && globalThis.encOnApply?.();
 
 /** Close codes that end the socket for good on each channel, and the state each leaves (#2265). Any other code
  *  reconnects. */
@@ -138,33 +200,26 @@ const TERMINAL: Record<PartyClientOptions['role'], Partial<Record<number, Connec
 	admin: { [ADMIN_REFUSED_CLOSE_CODE]: 'expired' }
 };
 
-type OptionalHook =
-	| 'doorRefused'
-	| 'onYouUp'
-	| 'onRemovedYou'
-	| 'onFrame'
-	| 'onNotice'
-	| 'onSnapshot'
-	| 'onBuild'
-	| 'onTerminal'
-	| 'onOpen'
-	| 'onDrop'
-	| 'screenId'
-	| 'tv';
+type Defaulted =
+	'connect' | 'bindLifecycle' | 'holdOffline' | 'keepClock' | 'isVisible' | 'isOnline' | 'random' | 'now';
 
 export class PartyClient {
-	#o: Required<Omit<PartyClientOptions, OptionalHook>> & Pick<PartyClientOptions, OptionalHook>;
+	#o: PartyClientOptions & Required<Pick<ChannelOptions, Defaulted>>;
+	/** The phone's party store: what only a phone's socket writes (catching up, `starting`, the turns that were yours). */
+	#phone: PartyStore | null;
+	/** This channel's own frames, read off the socket, and its coalescer's queue. */
+	#ch: { read(data: string): void; clear(): void };
+	#schedule: Schedule;
 	#sock: PartySocket | null = null;
 	#epoch: string | null = null;
 	#rev = 0;
 	#resyncing = false;
-	#coalescer: Coalescer;
 	#attempt = 0;
 	#closed = true;
 	#awaitingHb = false;
 	/** This TV was told it is one screen too many, and is asking again (T-15). */
 	#full = false;
-	#timers: Record<TimerSlot, unknown> = { retry: null, hb: null, live: null, dial: null };
+	#timers: Record<TimerSlot, (() => void) | null> = { retry: null, hb: null, live: null, dial: null };
 	#bound = false;
 	/** Core's clock against this page's (#3586), from the `hb` answers. */
 	#offset = new ClockOffset();
@@ -173,7 +228,7 @@ export class PartyClient {
 
 	constructor(o: PartyClientOptions) {
 		this.#o = {
-			connect: (url) => new WebSocket(url) as unknown as PartySocket,
+			connect: (url) => new WebSocket(url),
 			bindLifecycle: true,
 			holdOffline: false,
 			keepClock: false,
@@ -181,32 +236,82 @@ export class PartyClient {
 			isOnline: () => typeof navigator === 'undefined' || navigator.onLine !== false,
 			random: Math.random,
 			now: Date.now,
-			// Wrapped: a bare `setTimeout` called as a method throws "Illegal invocation" in browsers.
-			setTimeoutFn: (fn, ms) => setTimeout(fn, ms),
-			clearTimeoutFn: (id) => clearTimeout(id as ReturnType<typeof setTimeout>),
-			...o,
-			// After the spread: an explicit `coalesce: undefined` must not undo the default.
-			coalesce: o.coalesce ?? passThrough
+			...o
 		};
-		this.#coalescer = this.#o.coalesce((batch) => {
-			if (this.#o.role === 'admin') (this.#o.store as AdminChannelStore).applyDeltas(batch as AdminDelta[]);
-			else {
-				this.#rememberMine();
-				this.#applyBatch(batch as Delta[]);
+		this.#phone = o.role === 'phone' ? o.store : null;
+		this.#schedule = scheduleOf(o);
+		this.#ch = this.#channel(o);
+	}
+
+	/** Each role's room, typed by its role: the phone's and the TV's take `Delta`s, the admin's its own. */
+	#channel(o: PartyClientOptions): { read(data: string): void; clear(): void } {
+		if (o.role === 'admin')
+			return this.#reader<AdminSnapshot, AdminDelta>(o.coalesce, {
+				write: (f) => o.store.applySnapshot(f.room),
+				apply: (batch) => o.store.applyDeltas(batch)
+			});
+		if (o.role === 'phone') {
+			const party = o.store;
+			return this.#reader<PhoneRoom, Delta>(o.coalesce, {
+				write: (f) => this.#phoneRoom(party, f.room),
+				// One batch, one prune: a delta at a time would drop a song the batch's next turn.upsert names (a swap's
+				// Undo sends the old song, then its turn back on it).
+				apply: (batch) => {
+					this.#rememberMine();
+					party.applyDeltas(batch);
+					// A moment reads the state its batch brought, as when it was a batch of its own after the rest.
+					this.#moments(batch);
+				}
+			});
+		}
+		// One screen too many is told so in its snapshot (D-28, T-15), not by a close.
+		const refused = (room: TvSnapshot) => room.screen?.status === 'too-many';
+		const tv = o.tv;
+		if (tv)
+			// A TvSnapshot is the TV screen's own store's, extras included (tv-apply.ts).
+			return this.#reader<TvSnapshot, Delta>(o.coalesce, {
+				refused,
+				write: (f) => tv.snapshot(f.room, f.epoch, f.rev),
+				apply: (batch) => {
+					this.#moments(batch);
+					for (const d of batch) tv.delta(d);
+				}
+			});
+		const party = o.store;
+		return this.#reader<TvSnapshot, Delta>(o.coalesce, {
+			refused,
+			write: () => {},
+			apply: (batch) => {
+				party.applyDeltas(batch);
+				this.#moments(batch);
 			}
+		});
+	}
+
+	/** One channel's frames: parsed as its own, and its deltas through its coalescer into `sink`. */
+	#reader<R, D>(coalesce: Coalesce<D> = passThrough, sink: Sink<R, D>): { read(data: string): void; clear(): void } {
+		const queue = coalesce((batch) => {
+			sink.apply(batch);
 			this.#o.store.rev = this.#rev;
 			this.#caughtUp();
 			onApplied();
 		});
+		return {
+			read: (data) => {
+				let f: Inbound<R, D>;
+				try {
+					f = JSON.parse(data);
+				} catch {
+					return;
+				}
+				this.#frame(f, sink, queue);
+			},
+			clear: () => queue.clear()
+		};
 	}
 
 	#caughtUp(): void {
-		if (this.#o.role === 'phone' && this.#party.catchingUp) this.#party.catchingUp = false;
-	}
-
-	/** Phone and TV write the party store; only `role: 'admin'` has the other one. */
-	get #party(): PartyStore {
-		return this.#o.store as PartyStore;
+		if (this.#phone?.catchingUp) this.#phone.catchingUp = false;
 	}
 
 	/** Until this page's first socket opens: a TV says `fresh=1` once, so the server treats it as a reload (D-48). */
@@ -266,7 +371,7 @@ export class PartyClient {
 	/** Drops the deltas still in the coalescer, and the revs they counted (#3833): a redial before the resync's snapshot
 	 *  lands says hello with the rev the store holds, so the server sends them again. */
 	#clearQueued(): void {
-		this.#coalescer.clear();
+		this.#ch.clear();
 		this.#rev = this.#o.store.rev;
 	}
 
@@ -281,29 +386,17 @@ export class PartyClient {
 		}
 	}
 
-	#applyBatch(batch: Delta[]): void {
-		const moments = () => {
-			for (const d of batch) {
-				if (d.type === 'turn.you-up') this.#youUp(d.turnId);
-				else if (d.type === 'room.removed-you') this.#o.onRemovedYou?.(d.by);
-			}
-		};
-		if (this.#o.role === 'tv' && this.#o.tv) {
-			moments();
-			for (const d of batch) this.#o.tv.delta(d);
-			return;
+	#moments(batch: Delta[]): void {
+		for (const d of batch) {
+			if (d.type === 'turn.you-up') this.#youUp(d.turnId);
+			else if (d.type === 'room.removed-you') this.#o.onRemovedYou?.(d.by);
 		}
-		// One batch, one prune: a delta at a time would drop a song the batch's next turn.upsert names (a swap's Undo
-		// sends the old song, then its turn back on it).
-		this.#party.applyDeltas(batch);
-		// A moment reads the state its batch brought, as when it was a batch of its own after the rest.
-		moments();
 	}
 
 	/** The page's store says when the next attempt is (T-16); the admin channel's store has no such line. */
 	#retryAt(at: number | null): void {
-		const s = this.#o.store;
-		if ('retryAt' in s && s.retryAt !== at) s.retryAt = at;
+		const o = this.#o;
+		if (o.role !== 'admin' && o.store.retryAt !== at) o.store.retryAt = at;
 	}
 
 	#dial(): void {
@@ -317,14 +410,14 @@ export class PartyClient {
 			this.#disarm('dial');
 			this.#fresh = false;
 			// The backoff is not reset here: a socket that opens and is dropped before it says anything (a box still
-			// `starting`) would be asked every 0.5 s forever (#4840). Its first frame resets it (#onMessage).
+			// `starting`) would be asked every 0.5 s forever (#4840). Its first frame resets it (#frame).
 			this.#resyncing = false;
 			// A refused screen asks plainly, so once let in it is always sent the room whole, never "nothing new" against
 			// the refusal's rev (#2778).
 			// D-37: this phone shows /turn's Start and this TV shows the intro (T-03), so a song waits in its intro for Start.
 			const start = this.#o.role === 'admin' ? {} : { start: true };
 			// #3901: whose room this phone holds, so a join or another tab's session gets the room whole, not its deltas.
-			const viewer = this.#o.role === 'phone' ? { viewer: this.#party.me?.singerId ?? '' } : {};
+			const viewer = this.#phone ? { viewer: this.#phone.me?.singerId ?? '' } : {};
 			const whole = this.#askWhole;
 			this.#askWhole = false;
 			const catchUp = !!this.#epoch && !this.#full && !whole;
@@ -332,14 +425,18 @@ export class PartyClient {
 				catchUp ? { t: 'hello', epoch: this.#epoch, rev: this.#rev, ...start, ...viewer } : { t: 'hello', ...start }
 			);
 			// #5205: a phone back from a drop is caught up by the hello's answer, not by the socket opening.
-			if (this.#o.role === 'phone' && catchUp) this.#party.catchingUp = true;
+			if (this.#phone && catchUp) this.#phone.catchingUp = true;
 			// A refused screen asking again stays `full` until its snapshot says it is in.
 			this.#setConnection(this.#full ? 'full' : 'online');
 			this.#beat();
 			this.#o.onOpen?.();
 		};
-		sock.onmessage = (ev) => this.#onMessage(ev.data);
-		sock.onclose = (ev) => {
+		sock.onmessage = (ev) => {
+			this.#awaitingHb = false;
+			this.#ch.read(ev.data);
+		};
+		// A test's fake may close with no event at all.
+		sock.onclose = (ev?: CloseEvent) => {
 			// DL-BLD-34: another device sent this screen id. Take a new one and redial at once, with no error shown.
 			if (this.#o.role === 'tv' && ev?.code === TV_RESCREEN_CLOSE_CODE && this.#o.screenId) {
 				this.#o.screenId(true);
@@ -361,36 +458,30 @@ export class PartyClient {
 		};
 	}
 
-	#onMessage(data: string): void {
-		this.#awaitingHb = false;
-		let f: ServerFrame;
-		try {
-			f = JSON.parse(data) as ServerFrame;
-		} catch {
-			return;
-		}
+	#frame<R, D>(f: Inbound<R, D>, sink: Sink<R, D>, queue: Coalescer<D>): void {
+		const o = this.#o;
 		// The server answered on this socket, so the next drop starts AR-25's backoff over; a `starting` answer doesn't.
 		if (!(f.t === 'error' && f.code === 'starting')) this.#attempt = 0;
 		switch (f.t) {
 			case 'snapshot':
-				return this.#snapshot(f);
+				return this.#snapshot(f, sink);
 			case 'delta':
-				return this.#delta(f);
+				return this.#delta(f, queue);
 			case 'event':
 				if (f.e.kind === 'notice') return this.#notice(f.e.notice);
 				if (f.e.kind === 'turn.you-up') return this.#youUp(f.e.turnId);
 				return this.#o.onFrame?.(f);
 			case 'hb':
 				// #3586: each answer is one sample of core's clock; the playhead is read on it.
-				if (f.t0 !== undefined && f.at !== undefined && this.#o.role !== 'admin' && !this.#o.keepClock) {
-					this.#offset.add(f.t0, f.at, this.#o.now());
-					this.#party.clockOffsetMs = this.#offset.offsetMs ?? 0;
+				if (f.t0 !== undefined && f.at !== undefined && o.role !== 'admin' && !o.keepClock) {
+					this.#offset.add(f.t0, f.at, o.now());
+					o.store.clockOffsetMs = this.#offset.offsetMs ?? 0;
 				}
 				return;
 			case 'error':
 				// S-09-AT-11: the box is still starting. Not a drop: S-09 shows and the socket asks again on the backoff.
-				if (f.code === 'starting' && this.#o.role === 'phone') {
-					this.#party.starting = true;
+				if (f.code === 'starting' && this.#phone) {
+					this.#phone.starting = true;
 					return this.#dropped();
 				}
 				return this.#o.onFrame?.(f);
@@ -399,17 +490,17 @@ export class PartyClient {
 		}
 	}
 
-	#snapshot(f: Extract<ServerFrame, { t: 'snapshot' }>): void {
+	#snapshot<R, D>(f: Snapshot<R>, sink: Sink<R, D>): void {
 		this.#epoch = f.epoch;
 		this.#rev = f.rev;
 		this.#resyncing = false;
 		// Deltas still queued were sent before this snapshot, which already holds them.
-		this.#coalescer.clear();
-		// One screen too many is told so in its snapshot (D-28, T-15), not by a close: let the screen say why, drop this
-		// socket and ask again every FULL_RETRY_MS, so the screen opens by itself once a slot frees (its copy says so).
-		if (this.#o.role === 'tv' && (f.room as TvSnapshot).screen?.status === 'too-many') {
+		this.#ch.clear();
+		// A screen one too many (T-15): let it say why, drop this socket and ask again every FULL_RETRY_MS, so the screen
+		// opens by itself once a slot frees (its copy says so).
+		if (sink.refused?.(f.room)) {
 			// The screen's store still takes it, so T-15 reads the limit that refused it.
-			this.#o.tv?.snapshot(f.room as TvSnapshot, f.epoch, f.rev);
+			sink.write(f);
 			this.#full = true;
 			this.#clearTimers();
 			this.#discard();
@@ -421,25 +512,23 @@ export class PartyClient {
 			this.#full = false;
 			this.#setConnection('online');
 		}
-		if (this.#o.role === 'admin') (this.#o.store as AdminChannelStore).applySnapshot(f.room as AdminSnapshot);
-		else if (this.#o.role === 'phone') {
-			this.#party.starting = false;
-			const room = f.room as PhoneRoom;
-			// Another person's room (a join, another tab's session): the turns that were yours are not any more.
-			if (room.me?.singerId !== this.#party.me?.singerId) this.#mine.clear();
-			else this.#rememberMine();
-			this.#party.applySnapshot(room);
-			this.#rememberMine();
-		}
-		// A TvSnapshot is the TV screen's own store's, extras included (tv-apply.ts).
-		else this.#o.tv?.snapshot(f.room as TvSnapshot, f.epoch, f.rev);
+		sink.write(f);
 		this.#o.store.rev = f.rev;
 		this.#caughtUp();
 		if (f.build && this.#o.role !== 'admin') this.#o.onBuild?.(f.build);
 		this.#o.onSnapshot?.();
 	}
 
-	#delta(f: Extract<ServerFrame, { t: 'delta' }>): void {
+	#phoneRoom(party: PartyStore, room: PhoneRoom): void {
+		party.starting = false;
+		// Another person's room (a join, another tab's session): the turns that were yours are not any more.
+		if (room.me?.singerId !== party.me?.singerId) this.#mine.clear();
+		else this.#rememberMine();
+		party.applySnapshot(room);
+		this.#rememberMine();
+	}
+
+	#delta<D>(f: Deltas<D>, queue: Coalescer<D>): void {
 		// The hello's "nothing missed" (#5205): an empty delta at the rev this phone holds.
 		if (!this.#resyncing && f.epoch === this.#epoch && f.d.length === 0 && f.rev === this.#rev) return this.#caughtUp();
 		if (this.#resyncing || f.rev <= this.#rev) return;
@@ -451,7 +540,7 @@ export class PartyClient {
 			return;
 		}
 		this.#rev = f.rev;
-		this.#coalescer.push(...f.d);
+		queue.push(...f.d);
 	}
 
 	/** The turn this page was last told it is up for: a redial in the same intro is told again (#4628), and must not
@@ -465,8 +554,8 @@ export class PartyClient {
 
 	/** Adds the turns that are yours right now, the one on stage included, to `#mine`. */
 	#rememberMine(): void {
-		if (this.#o.role !== 'phone') return;
-		const { me, turns, now } = this.#party;
+		if (!this.#phone) return;
+		const { me, turns, now } = this.#phone;
 		if (!me) return;
 		for (const t of turns.values()) if (t.mine) this.#mine.set(t.id, t.songId);
 		if (now && (now.singer.singerId === me.singerId || now.partner?.singerId === me.singerId))
@@ -533,16 +622,16 @@ export class PartyClient {
 
 	#arm(which: TimerSlot, ms: number, fn: () => void): void {
 		this.#disarm(which);
-		this.#timers[which] = this.#o.setTimeoutFn(fn, ms);
+		this.#timers[which] = this.#schedule(fn, ms);
 	}
 
 	#disarm(which: TimerSlot): void {
-		if (this.#timers[which] !== null) this.#o.clearTimeoutFn(this.#timers[which]);
+		this.#timers[which]?.();
 		this.#timers[which] = null;
 	}
 
 	#clearTimers(): void {
-		for (const k of ['retry', 'hb', 'live', 'dial'] as const) this.#disarm(k);
+		for (const k of TIMER_SLOTS) this.#disarm(k);
 		this.#awaitingHb = false;
 	}
 
