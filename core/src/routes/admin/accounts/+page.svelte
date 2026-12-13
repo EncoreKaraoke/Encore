@@ -12,7 +12,7 @@
 	import { page } from '$app/state';
 	import { t } from '$lib/copy/en-admin';
 	import { SEP } from '$lib/copy/sep';
-	import type { AccountRow } from '$lib/contract/admin-http';
+	import type { AccountPage, AccountRow } from '$lib/contract/admin-http';
 	import type { PersonView } from '$lib/party/types';
 	import { adminRequest } from '$lib/admin/api';
 	import { ACCOUNTS_CHANGED } from '$lib/admin/accounts';
@@ -39,30 +39,36 @@
 	let failedAt = $state<string | undefined>(undefined);
 	let now = $state(Date.now());
 
+	// DL-BLD-305: the sub counts every account, not the rows shown so far.
+	let total = $state(0);
+
 	async function load(cursor?: string): Promise<void> {
 		failed = false;
 		const q = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
-		const res = await adminRequest<{ items: AccountRow[]; next?: string }>(`/api/admin/accounts${q}`, {}, lost, HERE);
+		const res = await adminRequest<AccountPage>(`/api/admin/accounts${q}`, {}, lost, HERE);
 		if (!res.ok) return void ((failed = true), (failedAt = cursor));
 		now = Date.now();
 		// A fixture build's box (the parity pairs, as A-18's): the real core never saw the prototype's accounts, so its
 		// list is theirs.
 		if (fixturesBuilt && !cursor && !res.data.items.length && page.url.searchParams.has('at')) {
 			const { accountsFixture } = await import('$lib/admin/fixtures');
-			return void ((rows = byLastSeen(accountsFixture(now, page.url.searchParams.get('at')))), (next = undefined));
+			rows = byLastSeen(accountsFixture(now, page.url.searchParams.get('at')));
+			return void ((total = rows.length), (next = undefined));
 		}
 		rows = cursor ? [...(rows ?? []), ...res.data.items] : res.data.items;
+		total = res.data.total;
 		next = res.data.next;
 	}
 	onMount(() => {
 		void load();
-		// §7: refetched on focus (and so after returning from A-18), and when A-18's Undo puts an account back.
-		const focus = () => void load();
-		window.addEventListener('focus', focus);
-		window.addEventListener(ACCOUNTS_CHANGED, focus);
+		// §7, ADM-SH-19: refetched when the tab shows again, and when A-18's Undo puts an account back.
+		const again = () => void load();
+		const seen = () => document.visibilityState === 'visible' && again();
+		document.addEventListener('visibilitychange', seen);
+		window.addEventListener(ACCOUNTS_CHANGED, again);
 		return () => {
-			window.removeEventListener('focus', focus);
-			window.removeEventListener(ACCOUNTS_CHANGED, focus);
+			document.removeEventListener('visibilitychange', seen);
+			window.removeEventListener(ACCOUNTS_CHANGED, again);
 		};
 	});
 
@@ -81,7 +87,7 @@
 
 <AdminPage
 	title={k.title}
-	sub={rows?.length ? k.sub(rows.length) : undefined}
+	sub={rows?.length ? k.sub(total) : undefined}
 	back={{ href: resolve('/admin/more'), label: t.admin.more.title }}
 >
 	{#if failed && !rows}

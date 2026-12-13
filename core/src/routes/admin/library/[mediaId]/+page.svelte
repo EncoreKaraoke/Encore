@@ -6,8 +6,8 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { songDisplay, type Media } from '$lib/contract';
-	import type { LibraryDetail, RemakeAnswer } from '$lib/contract/admin-http';
+	import { DELETE_UNDO_MS, songDisplay, type Media } from '$lib/contract';
+	import type { LibraryDeleteAnswer, LibraryDetail, RemakeAnswer } from '$lib/contract/admin-http';
 	import { auditMedia, LIBRARY_CHANGED, madeWithLine, STATE_TAG } from '$lib/admin/library';
 	import { t } from '$lib/copy/en-admin';
 	import { t as phone } from '$lib/copy';
@@ -118,7 +118,7 @@
 		if (!ok) return false;
 		await reread();
 		toast.action(f.saved, {
-			durationMs: UNDO_MS,
+			durationMs: DELETE_UNDO_MS,
 			label: t.admin.library.undo,
 			onaction: async () => {
 				if (!(await lyrics.undo(id))) toast.fail(t.admin.common.undoFailed, { durationMs: 4000 });
@@ -193,18 +193,18 @@
 	async function remove(): Promise<void> {
 		const gone = title;
 		const id = mediaId;
-		const res = await call<{ undo: string }>(api, { method: 'DELETE' });
+		const res = await call<LibraryDeleteAnswer>(api, { method: 'DELETE' });
 		if (!res.ok) {
 			// A kept song, or one in tonight's line, is refused with its reason (#4994): say it, not Try again.
 			const why = res.code === 'stale' && 'detail' in res ? res.detail?.reason : undefined;
 			const line = why === 'kept' ? f.del.kept : why === 'queued' ? f.del.queued : f.failed;
 			return void toast.fail(line, { durationMs: 4000 });
 		}
-		const { undo } = res.data;
+		const { undo, undoMs } = res.data;
 		fix?.forget();
 		await goto(resolve('/admin/library'), { replaceState: true });
 		toast.action(f.del.done(gone), {
-			durationMs: UNDO_MS,
+			durationMs: undoMs,
 			label: t.admin.library.undo,
 			onaction: () =>
 				void call(`/api/admin/library/${encodeURIComponent(id)}/restore`, {
@@ -216,7 +216,7 @@
 				})
 		});
 	}
-	/** §6: the toast's 5 s; the server keeps the window open 10 s. */
+	/** DL-BLD-301: Rename's Undo is 5 s; a lyrics save's and a delete's last the server's own window. */
 	const UNDO_MS = 5000;
 </script>
 

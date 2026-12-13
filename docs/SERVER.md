@@ -1860,11 +1860,12 @@ rules and `PeopleRepository` the rows.
 - **The admin's accounts (D-46, A-17 to A-20)**, admin only (`401 not_joined` without an admin session), in
   `people/admin.ts`. Every answer is `ApiOk<T>`:
   - `GET /api/admin/accounts?cursor=` lists every kept person as an `AccountRow`, last seen newest first, 50 a page,
-    with an opaque `next`. `lastSeen` is their newest phone's, else when they were kept; `nightsKept` counts their
+    with an opaque `next` and `total`, every kept person (A-17's sub). `lastSeen` is their newest phone's, else when they were kept; `nightsKept` counts their
     nights with a song sung (DL-BLD-59, as the history list; the export's per-night `songs` the same); `isHostNow` is one of their singers holding the room's host right now (the stored host names a singer).
     A person being merged away or deleted is gone from the list and from the detail at once, inside the Undo window.
     `GET /api/admin/accounts/{personId}` adds `username`, `isMe` (the caller's own kept person) and `lastAdminLogin`
-    (theirs is the box's only admin login); `404` for nobody.
+    (theirs is the box's only admin login), and `pending` while a merge into them waits out its Undo window, so A-18
+    can tell a `409 stale` "being merged" from "changed" (DL-BLD-309); `404` for nobody.
   - `POST …/sign-out-phones` answers `{ signedOut }`, the phones it signed out, and keeps the account (Sign out
     phones above).
     `POST …/reset-code` answers `{ code, expiresAt }`, the time as ISO.
@@ -2603,7 +2604,7 @@ the catalogue and state `src/lib/server/tv-extras.ts`.
 - **The switches** are `global_settings.tv_extras` (JSON `TvExtraState[]`), edited in place. A key missing from it, or
   bad JSON, reads as the extra's `default`, so a box that never opened A-25 needs no write. Keys this build doesn't know are ignored on
   read and kept on write. Each switch on stores `onSince`, the time it went on, which an `on` or `auto-off` state
-  carries for A-25's "On since {time}." An on stored before the box kept the time reads without it.
+  carries (A-25 no longer draws it, DL-BLD-312). An on stored before the box kept the time reads without it.
 - **Auto-off is per screen, for that screen's session, in memory.** `reportOff(screenId, report)` turns one extra off
   for one screen; another screen that copes keeps it. The extra's state reads `auto-off`, with the first reporter's
   `autoOff` detail, while `enabled` stays the admin's choice. A second report from the same screen, or one for an extra

@@ -19,11 +19,13 @@
 	import InfoIcon from '$lib/components/enc/icons/Info.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
+	import { useDelayed } from '$lib/components/enc/loading/useDelayed.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
 
 	const k = t.admin.tvExtras;
 	const here = '/admin/tv-extras';
-	const UNDO_MS = 10_000;
+	// DL-BLD-301: the Undo writes the other way, with no server window, so it is the 5 s one.
+	const UNDO_MS = 5_000;
 	// The href is expiredSignInHref's, built from this same-origin page.
 	// eslint-disable-next-line svelte/no-navigation-without-resolve
 	const lost = (href: string) => void goto(href, { replaceState: true });
@@ -31,6 +33,8 @@
 		adminRequest<T>(path, { headers: { 'content-type': 'application/json' }, ...init }, lost, here);
 
 	let extras = $state<TvExtrasAdmin | null>(null);
+	// S-04, DL-BLD-312: the skeleton shows only once the read has taken 300 ms.
+	const slow = useDelayed(() => !extras);
 	let failed = $state(false);
 	const rows = $derived(extras ? extraRows(extras) : []);
 
@@ -72,7 +76,8 @@
 			durationMs: UNDO_MS,
 			label: t.admin.library.undo,
 			// §5 Error: a failed Undo says so; the row keeps the state the server has.
-			onaction: () => void flip(row, !enabled, false).catch(() => toast.fail(k.saveFailed, { durationMs: 4000 }))
+			onaction: () =>
+				void flip(row, !enabled, false).catch(() => toast.fail(t.admin.common.undoFailed, { durationMs: 4000 }))
 		});
 	}
 
@@ -102,9 +107,9 @@
 			>
 		</p>
 	{:else if !extras}
-		<div class="skel" aria-busy="true">
-			{#each [0, 1, 2, 3, 4] as i (i)}<Skeleton class="h-row w-full" />{/each}
-		</div>
+		{#if slow.current}<div class="skel" aria-busy="true">
+				{#each [0, 1, 2, 3, 4] as i (i)}<Skeleton class="h-row w-full" />{/each}
+			</div>{/if}
 	{:else}
 		{#each rows as row (row.key)}
 			<SettingsGroup footnote={row.footnote}>

@@ -120,13 +120,13 @@ export async function libraryPage(
 	q: { q: string; show: LibraryShow; offset: number }
 ): Promise<LibraryPage> {
 	const query = q.q.trim();
-	let songs = [...d.media].filter(
+	const library = [...d.media].filter(
 		(m) =>
 			!d.pending(m.id) &&
 			!d.hidden.has(m.id) &&
-			(readinessOf(m) !== 'unacquired' || m.source === 'local' || d.asked.has(m.id)) &&
-			(!query || matchesQuery(m, query))
+			(readinessOf(m) !== 'unacquired' || m.source === 'local' || d.asked.has(m.id))
 	);
+	let songs = query ? library.filter((m) => matchesQuery(m, query)) : library;
 	if (q.show === 'problem')
 		songs = songs.filter((m) => (d.openReports.get(m.id) ?? 0) > 0 || classOf(m, d) === 'cant' || noLyrics(m));
 	else if (q.show === 'making') songs = songs.filter((m) => classOf(m, d) === 'queued');
@@ -139,5 +139,5 @@ export async function libraryPage(
 	const page = songs.slice(q.offset, q.offset + LIBRARY_PAGE_SIZE);
 	const items = await Promise.all(page.map((m) => rowOf(m, d)));
 	const end = q.offset + page.length;
-	return { items, total: songs.length, ...(end < songs.length ? { next: cursorOf(end) } : {}) };
+	return { items, total: songs.length, all: library.length, ...(end < songs.length ? { next: cursorOf(end) } : {}) };
 }

@@ -26,8 +26,12 @@
 	import { Switch } from '$lib/components/ui/switch';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { toast } from '$lib/components/enc/toast/toast';
+	import { tapReason } from '$lib/components/enc/disclosure/reason';
+	import { useDelayed } from '$lib/components/enc/loading/useDelayed.svelte';
 
 	const b = t.admin.banned;
+	// DL-BLD-301: each Undo writes the other way, with no server window, so it is the 5 s one.
+	const UNDO_MS = 5_000;
 	const here = '/admin/banned-songs';
 	// The href is expiredSignInHref's, built from this same-origin page.
 	// eslint-disable-next-line svelte/no-navigation-without-resolve
@@ -38,6 +42,8 @@
 	const off = $derived(s.offReason ?? undefined);
 
 	let info = $state<BannedSongsAdmin | null>(null);
+	// S-04, DL-BLD-312: the skeleton shows only once the read has taken 300 ms.
+	const slow = useDelayed(() => !info);
 	let failed = $state(false);
 	async function load() {
 		const res = await call<BannedSongsAdmin>('/api/admin/banned-songs');
@@ -81,7 +87,7 @@
 		const next = document.querySelectorAll<HTMLElement>('[data-remove]')[i] ?? addButton;
 		next?.focus();
 		toast.action(b.toast.allowed(song.title), {
-			durationMs: 10_000,
+			durationMs: UNDO_MS,
 			label: t.admin.library.undo,
 			onaction: () => void ban({ title: song.title, artist: song.artist })
 		});
@@ -113,7 +119,7 @@
 		if (done === 'duplicate') return;
 		// Banning the built-in song, let through, turns its switch back off; Undo turns it on again.
 		toast.action(b.toast.banned(song.title), {
-			durationMs: 10_000,
+			durationMs: UNDO_MS,
 			label: t.admin.library.undo,
 			onaction: () => void (done.builtin ? allowBuiltin(true) : unban(done))
 		});
@@ -155,7 +161,7 @@
 		return true;
 	}
 	const undoLines = (said: string, before: string[]) =>
-		toast.action(said, { durationMs: 10_000, label: t.admin.library.undo, onaction: () => void putLines(before) });
+		toast.action(said, { durationMs: UNDO_MS, label: t.admin.library.undo, onaction: () => void putLines(before) });
 	async function addLine(e: SubmitEvent) {
 		e.preventDefault();
 		if (!info) return;
@@ -191,7 +197,9 @@
 			{b.loadFailed}{SEP}<Button variant="quiet" size="mini" onclick={() => void load()}>{b.retry}</Button>
 		</p>
 	{:else if !info}
-		{#each [0, 1] as i (i)}<div class="skel" aria-busy="true"><Skeleton class="h-row w-full" /></div>{/each}
+		{#if slow.current}
+			{#each [0, 1] as i (i)}<div class="skel" aria-busy="true"><Skeleton class="h-row w-full" /></div>{/each}
+		{/if}
 	{:else}
 		<SettingsGroup title={b.group} level={2}>
 			<ul class="list">
@@ -207,14 +215,13 @@
 						<span>{b.allow}</span>
 						<!-- Bound through the box's value, so a refused PUT shows it again: a one-way `checked` into the
 						  `$bindable` Switch kept the flip, since the reload brought back the same value. -->
+						<!-- A-26 §5 (DL-BLD-312): offline, a tap on the switch toasts the reason (S-01) and moves nothing. -->
 						<Switch
-							bind:checked={() => info!.builtinAllowed, (on) => void allowBuiltin(on)}
+							bind:checked={() => info!.builtinAllowed, (on) => void (off ? tapReason(off) : allowBuiltin(on))}
 							aria-label={b.allowLabel(info.builtin.title)}
-							aria-describedby={off ? 'allow-off' : undefined}
-							disabled={Boolean(off) || builtinBusy}
+							aria-disabled={Boolean(off)}
+							disabled={builtinBusy}
 						/>
-						<!-- A-26 §5 (#5287): offline, the switch carries the reason, as a Button does; the banner shows it. -->
-						{#if off}<span id="allow-off" hidden>{off}</span>{/if}
 					</label>
 				</li>
 				{#each info.songs as song, i (song.key)}
@@ -282,8 +289,11 @@
 				>
 			</form>
 			<div class="pad">
-				<button type="button" class="lnk" disabled={Boolean(off)} title={off} onclick={() => (resetting = true)}
-					>{b.lines.reset}</button
+				<button
+					type="button"
+					class="lnk"
+					aria-disabled={Boolean(off)}
+					onclick={() => (off ? tapReason(off) : (resetting = true))}>{b.lines.reset}</button
 				>
 			</div>
 		</SettingsGroup>
@@ -422,7 +432,7 @@
 		text-decoration: underline;
 		cursor: pointer;
 	}
-	.lnk:disabled {
+	.lnk[aria-disabled='true'] {
 		color: var(--enc-color-text-dim);
 		cursor: default;
 	}

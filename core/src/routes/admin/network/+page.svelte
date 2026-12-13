@@ -118,7 +118,7 @@
 		void checkAgain();
 		if (!undoable || !before) return;
 		toast.action(n.address.saved, {
-			durationMs: 10_000,
+			durationMs: 5_000,
 			label: t.admin.library.undo,
 			onaction: () => void pick(before, false).catch(() => {})
 		});

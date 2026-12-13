@@ -171,6 +171,7 @@ export function accountDetail(app: EncoreApp, personId: string, me: string | nul
 		isMe: me === personId,
 		// For A-18's warning only, never a guard: removing the last admin login is allowed (D-46), since the admin key
 		// still opens Admin and can grant the power again.
-		lastAdminLogin: !!login?.admin && app.people.adminLoginCount() === 1
+		lastAdminLogin: !!login?.admin && app.people.adminLoginCount() === 1,
+		pending: accountPending(app, personId)
 	};
 }

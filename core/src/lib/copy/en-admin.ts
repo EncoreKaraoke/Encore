@@ -1046,6 +1046,7 @@ export const t = keepDots({
 				confirmBody: (n: number) =>
 					`Removes thumbnails and the made files of ${plural(n, 'song', 'songs')} unsung for 90 days; audio and lyrics stay.`,
 				yes: 'Clear space',
+				clearing: 'Clearing…',
 				done: (gb: string) => `Cleared ${gb} GB`
 			},
 			cap: {
@@ -1056,7 +1057,7 @@ export const t = keepDots({
 				none: 'No cap'
 			},
 			nothing: 'Nothing to clear right now',
-			partial: (gb: string) => `Cleared ${gb} GB · Some couldn't be cleared`,
+			partial: (gb: string) => `Cleared ${gb} GB · Some files were in use`,
 			failed: 'Couldn’t clear space · Try again',
 			loadFailed: "Couldn't load this",
 			retry: 'Try again'
@@ -1075,10 +1076,7 @@ export const t = keepDots({
 			// An extra this build has no name for (an unlisted one), so the raw key never shows.
 			someExtra: 'an effect',
 			backOn: 'Turn it back on',
-			// C-SET-01's words, for a failed Undo toast (#4928): a toast, not a row, so it has no row to roll back.
-			saveFailed: "Couldn't save · Try again",
 			noScreen: 'No screen connected',
-			onSince: (time: string) => `On since ${time}.`,
 			confirm: {
 				title: (extra: string) => `Turn on ${extra}?`,
 				body: 'If the TV stutters, it switches this off by itself.',
@@ -1208,7 +1206,8 @@ export const t = keepDots({
 				title: 'Rooms',
 				label: 'Most phones in one party',
 				now: (here: number, cap: number, code: string) => `${here} of ${cap} phones connected to ${code} now`,
-				env: 'Set by ENCORE_MAX_PHONES',
+				// "Set by {code:ENCORE_MAX_PHONES}": the page draws the env name in mono after this (DL-BLD-313).
+				env: 'Set by',
 				envNoLimit: "Set by the box's settings: no limit"
 			},
 			better: {

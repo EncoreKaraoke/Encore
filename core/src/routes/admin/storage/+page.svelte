@@ -56,7 +56,13 @@
 		if (res.ok) info = res.data;
 		else failed = true;
 	}
-	onMount(() => void load());
+	onMount(() => {
+		void load();
+		// ADM-SH-19: read again when the tab shows again.
+		const seen = () => document.visibilityState === 'visible' && void load();
+		document.addEventListener('visibilitychange', seen);
+		return () => document.removeEventListener('visibilitychange', seen);
+	});
 	// A fixture box (D-32, as A-16's): the real core's disk isn't the prototype's, so its parts are theirs too.
 	$effect(() => {
 		const b = live;
@@ -150,6 +156,7 @@
 						title: st.clear.confirmTitle(preview ? preview.gb.toFixed(1) : '0.0'),
 						body: st.clear.confirmBody(preview?.songs ?? 0),
 						confirmLabel: st.clear.yes,
+						loadingLabel: st.clear.clearing,
 						danger: true,
 						onconfirm: clear
 					}

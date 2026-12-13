@@ -182,7 +182,8 @@ test.describe('ENCORE_MAX_PHONES=30', () => {
 	}) => {
 		const page = await admin(world, browser);
 		await page.goto('/admin/rules');
-		await expect(page.getByText(r.rooms.env)).toBeVisible();
+		// DL-BLD-313: the env name is its own mono `code`.
+		await expect(page.locator('code', { hasText: 'ENCORE_MAX_PHONES' })).toBeVisible();
 		await expect(page.getByText('30', { exact: true })).toBeVisible();
 		await expect(stepper(page, r.rooms.label)).toHaveCount(0);
 		expect((await page.request.put('/api/admin/rules', { data: { maxPhones: 10 } })).status()).toBe(403);

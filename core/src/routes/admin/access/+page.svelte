@@ -25,6 +25,8 @@
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
 	import { Skeleton } from '$lib/components/ui/skeleton';
+	import { Button } from '$lib/components/ui/button';
+	import { SEP } from '$lib/copy/sep';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import type { PageProps } from './$types';
 
@@ -62,8 +64,16 @@
 			useLogin = fx.me.admin;
 			return void (open = fx.open);
 		}
-		void call<{ open: number }>('/api/admin/sessions/count').then((r) => r.ok && (open = r.data.open));
+		loadCount();
 	});
+	// DL-BLD-310: a failed count says so with Try again, not a skeleton that never ends.
+	let countFailed = $state(false);
+	function loadCount(): void {
+		countFailed = false;
+		void call<{ open: number }>('/api/admin/sessions/count').then((r) =>
+			r.ok ? (open = r.data.open) : (countFailed = true)
+		);
+	}
 
 	// The top bar's date (ADM-SH-04), as the prototype writes it.
 	const until = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateStyle: 'medium' });
@@ -97,7 +107,7 @@
 		const r = await call('/api/admin/key/rotate', { method: 'POST' });
 		if (!r.ok) return void toast.fail(a.failed);
 		keyMade++;
-		void call<{ open: number }>('/api/admin/sessions/count').then((c) => c.ok && (open = c.data.open));
+		loadCount();
 		toast.info(a.newKeyConfirm.done, { durationMs: 6000 });
 	}
 	/** The full link, for Show and Copy only: never kept here. */
@@ -117,7 +127,7 @@
 		const said = on ? power.on(name) : power.stopped;
 		if (!undoable) return void toast.info(said, { durationMs: 6000 });
 		toast.action(said, {
-			durationMs: 10_000,
+			durationMs: 5_000,
 			label: t.admin.library.undo,
 			onaction: () => void setUseLogin(!on, false).catch(() => {})
 		});
@@ -174,7 +184,13 @@
 		</SettingsGroup>
 
 		<SettingsGroup title={a.all.title}>
-			{#if open === null}
+			{#if countFailed}
+				<p class="sk" role="alert">
+					{t.admin.common.loadFailed}{SEP}<Button variant="quiet" size="mini" onclick={loadCount}
+						>{t.admin.common.retry}</Button
+					>
+				</p>
+			{:else if open === null}
 				<div class="sk" aria-hidden="true"><Skeleton variant="line-short" /></div>
 			{:else}
 				<SettingsRow label={a.all.open(open)} icon={People} control={{ kind: 'info', value: '' }} />

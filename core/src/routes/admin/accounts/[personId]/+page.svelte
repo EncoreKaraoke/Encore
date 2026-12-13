@@ -40,7 +40,7 @@
 	const fixturesBuilt = typeof __ENCORE_FIXTURES__ !== 'undefined' && __ENCORE_FIXTURES__;
 	const a = t.admin.account;
 	const p = a.power;
-	// §6: Undo lives in a 5 s toast; the server keeps it 10 s.
+	// DL-BLD-301: a 5 s Undo, except a merge's or delete's, which lasts the server's own window.
 	const UNDO_MS = 5_000;
 
 	const id = $derived(page.params.personId ?? '');
@@ -90,17 +90,17 @@
 		}
 	);
 
-	/** A refusal, said in a toast (§5); a pending merge or delete says so and the page reads the account again (§7). */
+	/** A refusal, said in a toast (§5). A `409 stale` reads the account again, then says whether it is being merged or
+	 *  deleted or just changed (DL-BLD-309). */
 	function refused(res: ApiResult<unknown>, said: string): void {
 		if (res.ok) return;
 		// A 409 for a person with no login (reset code, admin power) is its own case, not a pending merge or delete.
 		if (res.code === 'stale' && 'detail' in res && res.detail?.login === 'none') {
 			toast.fail(a.noLogin(name), { durationMs: 4000 });
 			void load();
-		} else if (res.code === 'stale') {
-			toast.info(a.busy, { durationMs: 4000 });
-			void load();
-		} else if (res.code === 'not_found') gone = true;
+		} else if (res.code === 'stale')
+			void load().then(() => acc && !failed && toast.info(acc?.pending ? a.busy : a.changed, { durationMs: 4000 }));
+		else if (res.code === 'not_found') gone = true;
 		else toast.fail(said, { durationMs: 4000 });
 	}
 
@@ -144,12 +144,12 @@
 	}
 
 	/** After a merge or delete: back to A-17, whose Undo puts the account back and has A-17 read its list again. */
-	async function leave(said: string, undo: string): Promise<void> {
+	async function leave(said: string, { undo, undoMs }: { undo: string; undoMs: number }): Promise<void> {
 		// Read before leaving: the Undo runs after this page is gone, and a derived read then warns derived_inert (#5202).
 		const [from, list] = [api, resolve('/admin/accounts')];
 		await goto(list, { replaceState: true });
 		toast.action(said, {
-			durationMs: UNDO_MS,
+			durationMs: undoMs,
 			label: t.admin.library.undo,
 			onaction: async () => {
 				const res = await adminRequest(
@@ -167,7 +167,7 @@
 	async function remove(): Promise<void> {
 		const res = await call<{ undo: string; undoMs: number }>(api, { method: 'DELETE' });
 		if (!res.ok) return refused(res, a.failed.del);
-		await leave(a.toast.deleted(name), res.data.undo);
+		await leave(a.toast.deleted(name), res.data);
 	}
 
 	// Merge: `?merge` is the picker over this page (AR-32), so Back closes it; then the confirm.
@@ -195,7 +195,7 @@
 		// #4529: merging an admin login needs the key's own session.
 		if (!res.ok && res.code === 'forbidden') return void toast.fail(p.needsKey, { durationMs: 6000 });
 		if (!res.ok) return refused(res, a.failed.merge);
-		await leave(a.toast.merged(o.name), res.data.undo);
+		await leave(a.toast.merged(o.name), res.data);
 	}
 	// The repository's merge: `into`'s login wins and this one's goes; with none, this login moves to `into` (#4901).
 	const mergeLoses = $derived(Boolean(acc?.admin && into?.hasPassword && !into.admin));

@@ -34,7 +34,7 @@ import { PUT as setAdmin } from '$routes/api/admin/accounts/[personId]/admin/+se
 import { POST as signOutPhones } from '$routes/api/admin/accounts/[personId]/sign-out-phones/+server';
 import { GET as sessionsCount } from '$routes/api/admin/sessions/count/+server';
 import { DEVICE_COOKIE } from '$lib/server/people/repository';
-import type { AccountDetail, AccountRow } from '$lib/contract';
+import type { AccountDetail, AccountPage, AccountRow } from '$lib/contract';
 import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
@@ -448,12 +448,11 @@ test('D-46 GET /accounts: every kept person as an AccountRow, last seen newest f
 		isHostNow: false
 	});
 	for (let i = 0; i < 50; i++) app.people.create(`P${i}`, 1, T0 - 1_000);
-	const first = await data<{ items: AccountRow[]; next?: string }>(await listAccounts(event('/x', host)));
-	expect([first.items.length, typeof first.next]).toEqual([50, 'string']);
-	const second = await data<{ items: AccountRow[]; next?: string }>(
-		await listAccounts(event(`/x?cursor=${first.next}`, host))
-	);
-	expect([second.items.length, second.next]).toEqual([2, undefined]);
+	const first = await data<AccountPage>(await listAccounts(event('/x', host)));
+	// DL-BLD-305: `total` counts every kept person, on each page.
+	expect([first.items.length, typeof first.next, first.total]).toEqual([50, 'string', 52]);
+	const second = await data<AccountPage>(await listAccounts(event(`/x?cursor=${first.next}`, host)));
+	expect([second.items.length, second.next, second.total]).toEqual([2, undefined, 52]);
 	expect((await listAccounts(event('/x?cursor=nope', host))).status).toBe(400);
 });
 
@@ -484,8 +483,17 @@ test('D-46 GET /accounts/{id}: AccountDetail with username, isMe and the last ad
 	const d = await data<AccountDetail>(await getAccount(event('/x', asTheo, { personId: theo.id })));
 	expect([d.username, d.isMe, d.admin, d.lastAdminLogin, d.phones]).toEqual(['theo', true, true, true, 2]);
 	const m = await data<AccountDetail>(await getAccount(event('/x', host, { personId: maya.id })));
-	expect([m.username, m.isMe, m.admin, m.lastAdminLogin]).toEqual([undefined, false, false, false]);
+	expect([m.username, m.isMe, m.admin, m.lastAdminLogin, m.pending]).toEqual([undefined, false, false, false, false]);
 	expect((await getAccount(event('/x', host, { personId: 'nobody' }))).status).toBe(404);
+});
+
+test('DL-BLD-309 GET /accounts/{id}: `pending` while a merge into it waits out its Undo window', async () => {
+	const { app, host } = installApp();
+	const theo = person(app, 'Theo', 'a');
+	const maya = person(app, 'Maya', 'b');
+	const merged = await mergePost(event('/x', host, { personId: maya.id }, { into: theo.id }));
+	expect(merged.status).toBe(200);
+	expect((await data<AccountDetail>(await getAccount(event('/x', host, { personId: theo.id })))).pending).toBe(true);
 });
 
 test('D-46 admin power: on needs the key (a login gets 403 forbidden, need key) and signs their phones out', async () => {

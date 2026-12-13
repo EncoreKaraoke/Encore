@@ -53,9 +53,9 @@
 	});
 	onMount(() => {
 		void load();
-		const again = () => void load();
-		window.addEventListener('focus', again);
-		return () => window.removeEventListener('focus', again);
+		const seen = () => document.visibilityState === 'visible' && void load();
+		document.addEventListener('visibilitychange', seen);
+		return () => document.removeEventListener('visibilitychange', seen);
 	});
 
 	// The workers the answer lists (every saved one), named from the store when it knows them.

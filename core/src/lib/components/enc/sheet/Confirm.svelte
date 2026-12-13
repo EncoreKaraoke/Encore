@@ -16,6 +16,8 @@
 		bullets?: string[];
 		footnote?: string;
 		confirmLabel: string;
+		/** The confirm's words while it works ("Clearing…", DL-BLD-307); else its label stays. */
+		loadingLabel?: string;
 		danger?: boolean;
 		onconfirm: () => Promise<void>;
 		oncancel: () => void;
@@ -37,6 +39,7 @@
 		bullets,
 		footnote,
 		confirmLabel,
+		loadingLabel,
 		danger = true,
 		onconfirm,
 		oncancel,
@@ -134,7 +137,7 @@
 			size="action"
 			block
 			loading={busy === 'confirm'}
-			loadingLabel={confirmLabel}
+			loadingLabel={loadingLabel ?? confirmLabel}
 			disabled={!!waitReason}
 			disabledReason={waitReason}
 			offline={offline && !waitReason}
