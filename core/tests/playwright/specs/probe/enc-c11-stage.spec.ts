@@ -308,12 +308,12 @@ test('C11 a notice arriving after an idle stretch leaves at its own expiry; one 
 	await jump(page, 6 * 60_000);
 	await expectJoined(late);
 	await expect(stale.locator('.notice'), 'expired before it arrived').toHaveCount(0);
-	await expect(stale.locator('.title')).toHaveText('Mr Brightside');
+	await expect(stale.locator('.title')).toHaveText('Mr Brightside - The Killers');
 	await jump(page, 4_000);
 	await expect(late.locator('.notice'), 'still up a second before it ends').toHaveCount(1);
 	await jump(page, 1_000);
 	await expect(late.locator('.notice')).toHaveCount(0);
-	await expect(late.locator('.title')).toHaveText('Mr Brightside');
+	await expect(late.locator('.title')).toHaveText('Mr Brightside - The Killers');
 });
 
 test('C11 a room notice leaves at its expiry, and the title takes its place again', async ({ browser }, info) => {
@@ -332,7 +332,7 @@ test('C11 a room notice leaves at its expiry, and the title takes its place agai
 	if (film.recordVideo) await page.waitForTimeout(1_000);
 	await jump(page, 1_000);
 	await expect(ends.locator('.notice')).toHaveCount(0);
-	await expect(ends.locator('.title')).toHaveText('Mr Brightside');
+	await expect(ends.locator('.title')).toHaveText('Mr Brightside - The Killers');
 	// The one that has not ended stays.
 	await expect(page.locator('[data-case="room-notice"] .notice')).toHaveCount(1);
 	if (film.recordVideo) await page.waitForTimeout(1_000);
