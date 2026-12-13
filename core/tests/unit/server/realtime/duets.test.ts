@@ -246,6 +246,14 @@ test('duet.ask: the singer’s own invite or open call replaces the ask, and the
 	]);
 });
 
+test('duet.ask: the singer inviting the asker themselves tells them no no', () => {
+	const { state, theo, as, told } = room();
+	run({ op: 'duet.ask', turnId: 'theo2' }, as('ana'));
+	expect(run({ op: 'duet.invite', turnId: 'theo2', to: 'ana' }, theo)).toEqual(OK);
+	expect(byId(state, 'theo2').duet).toMatchObject({ state: 'invited', to: 'ana' });
+	expect(told).toEqual([]);
+});
+
 test('duet.leave as “Sing it solo”: the singer on an invite; anyone else not_yours', () => {
 	const { state, theo, as } = room();
 	run({ op: 'duet.invite', turnId: 'theo2', to: 'ana' }, theo);

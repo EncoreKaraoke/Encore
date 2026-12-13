@@ -94,7 +94,9 @@
 	// An invite has no partner yet: Mine's "Waiting for {name} to answer" names who was asked (G-20 §5, G-28).
 	const partnerOf = (id: TurnId) => {
 		const turn = party.turns.get(id);
-		const p = turn?.partner?.singerId ?? (turn?.duet?.state === 'invited' ? turn.duet.to : undefined);
+		// An ask's `to` is the asker, who waits on you, not you on them (#4515): the banner carries it.
+		const p =
+			turn?.partner?.singerId ?? (turn?.duet?.state === 'invited' && !turn.duet.asked ? turn.duet.to : undefined);
 		return p ? (party.people.get(p)?.firstName ?? null) : null;
 	};
 

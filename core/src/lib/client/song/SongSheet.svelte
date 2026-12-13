@@ -141,7 +141,7 @@
 	// while you sing (core refuses the ask), nor in swap mode or at last call.
 	const held = $derived(
 		primary === 'add' && !swapFor && !singing
-			? askableTurn(party.lineOrder, party.turns, id, party.me?.singerId, (s) => !!party.people.get(s)?.here)
+			? askableTurn(party.lineOrder, party.turns, id, party.me?.singerId, (s) => !!party.people.get(s)?.here, party.now)
 			: null
 	);
 	const holder = $derived(held ? (party.personView(held.singer.singerId)?.firstName ?? t.state.someone) : '');

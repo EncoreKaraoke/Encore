@@ -53,17 +53,21 @@ export function inviteFor(
 }
 
 /** #4515: the earliest turn in line with `songId` that you could ask to join: someone else's, with no duet on it yet
- *  and its singer here to answer (core's `duet.ask` gate). The song sheet offers Sing with them before Add mine. */
+ *  and its singer here to answer and not singing now (core's `duet.ask` gate). The song sheet offers Sing with them
+ *  before Add mine. */
 export function askableTurn(
 	order: readonly string[],
 	turns: ReadonlyMap<string, Turn>,
 	songId: string,
 	meId: string | undefined,
-	here: (singerId: string) => boolean
+	here: (singerId: string) => boolean,
+	now?: Pick<Now, 'singer' | 'partner'> | null
 ): Turn | null {
 	if (!meId) return null;
 	const turn = order.map((id) => turns.get(id)).find((x) => x?.songId === songId && x.singer.singerId !== meId);
-	return turn && !turn.duet && here(turn.singer.singerId) ? turn : null;
+	if (!turn || turn.duet || !here(turn.singer.singerId)) return null;
+	const s = turn.singer.singerId;
+	return now && (now.singer.singerId === s || now.partner?.singerId === s) ? null : turn;
 }
 
 /** How close to its end core's own expiry may take an invite away (its timer, then the delta's trip), as C-25's. */

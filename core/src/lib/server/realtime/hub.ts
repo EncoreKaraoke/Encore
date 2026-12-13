@@ -622,7 +622,8 @@ function duetNotice(op: QueueOp, target: QueueEntry, deps: HubDeps): void {
 	const asked = target.duet?.state === 'invited' && target.duet.asked ? target.duet.to : undefined;
 	// The singer inviting someone else or opening the turn replaces a pending ask: the one who asked hears no, as for
 	// a decline. A turn has one duet at a time, so an ask never waits under an invite.
-	const replaced = asked && (op.op === 'duet.invite' || op.op === 'duet.open');
+	// Inviting the asker themselves is no no: their invite comes next.
+	const replaced = asked && (op.op === 'duet.open' || (op.op === 'duet.invite' && op.to !== asked));
 	if (op.op === 'duet.decline' || replaced)
 		deps.noticeTo?.(asked ?? target.singerId, {
 			key: 'notice.duetDeclined',

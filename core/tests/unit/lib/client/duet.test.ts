@@ -79,6 +79,14 @@ test('#4515: the song sheet asks the earliest turn with the song, someone elseâ€
 		['c', turn('c', { singer: { singerId: 'kai' } })]
 	]);
 	expect(askableTurn(['a', 'b', 'c'], turns, 'islands', 'sam', here)?.id).toBe('b');
+	// Jo singing now, alone or as a partner: core refuses the ask, so the sheet offers Add.
+	const onStage = (singerId: string, partner: string | null = null) => ({
+		singer: { singerId },
+		partner: partner ? { singerId: partner } : null
+	});
+	expect(askableTurn(['a', 'b'], turns, 'islands', 'sam', here, onStage('jo'))).toBeNull();
+	expect(askableTurn(['a', 'b'], turns, 'islands', 'sam', here, onStage('kai', 'jo'))).toBeNull();
+	expect(askableTurn(['a', 'b'], turns, 'islands', 'sam', here, onStage('kai'))?.id).toBe('b');
 	expect(askableTurn(['a', 'b'], turns, 'islands', 'jo', here)).toBeNull();
 	turns.set('b', turn('b', { singer: { singerId: 'jo' }, duet: { state: 'open' } }));
 	expect(askableTurn(['b', 'c'], turns, 'islands', 'sam', here)).toBeNull();
