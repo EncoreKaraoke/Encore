@@ -22,7 +22,7 @@
 	import { hostRowOf, locksOf } from '$lib/client/room/hub';
 	import { liveHost } from '$lib/client/room/host-now.svelte';
 	import { hasAppEntryBefore } from '$lib/client/shell/back';
-	import { tonightOf } from '$lib/client/room/people';
+	import { takeOutTurnsOf, tonightOf } from '$lib/client/room/people';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
 	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
@@ -93,9 +93,8 @@
 		if (!who) return;
 		removing = true;
 		held = who;
-		const line = party.lineOrder;
 		const was = party.people.get(who.id);
-		party.lineOrder = line.filter((turn) => party.turns.get(turn)?.singer.singerId !== who.id);
+		const putBack = takeOutTurnsOf(party, who.id);
 		party.people.delete(who.id);
 		const res = await api.post<{ undo: string }>(`/api/room/people/${encodeURIComponent(who.id)}/remove`);
 		if (!res.ok) {
@@ -103,7 +102,7 @@
 			removing = false;
 			// Already gone (another phone removed them first): nothing to put back (#5121).
 			if (res.code === 'not_found' || res.code === 'stale') return gone();
-			party.lineOrder = line;
+			putBack();
 			if (was && !party.people.has(who.id)) party.people.set(who.id, was);
 			throw { code: res.code };
 		}
