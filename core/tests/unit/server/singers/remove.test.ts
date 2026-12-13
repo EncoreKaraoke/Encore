@@ -17,6 +17,7 @@ import { serverHub } from '$lib/server/app';
 import { REMOVE_UNDO_MS, EMPTY_SONG_PROFILE, isWaiting, type Media, type QueueEntry } from '$lib/contract';
 import type { RoomNotice } from '$lib/contract/socket';
 import type { EncoreApp } from '$lib/server/app';
+import { resolveCaller } from '$lib/server/http/caller';
 
 const T0 = 1_700_000_000_000;
 
@@ -274,7 +275,9 @@ test('#5301: restore is refused once the removed guest has joined again from the
 	const jar = { get: (n: string) => (n === SESSION_COOKIE ? sam.sessionToken : undefined), set: () => {} };
 	const url = new URL('http://x/api/join');
 	const body = { opId: 'op-1', code: app.rooms.byId(room)!.code, name: 'Samuel', slot: 2 } as const;
-	expect(joinRequest(app, body as never, jar, { request: new Request(url), url }, '10.0.0.1').ok).toBe(true);
+	const request = new Request(url);
+	const locals = { caller: resolveCaller(app, { cookies: jar, request, url }) };
+	expect(joinRequest(app, body as never, jar, { request, url, locals }, '10.0.0.1').ok).toBe(true);
 	expect(restorePerson(app, { singerId: maya.id }, r.undo, sam.id)).toBe('duplicate');
 	expect(app.singers.bySessionToken(sam.sessionToken)).toBeNull();
 });

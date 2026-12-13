@@ -3,7 +3,7 @@
 // withCaller family reads from it (historyOwnerOf, roomCallerOf) and the hook's lazy attachCaller.
 import { test, expect, beforeEach, afterEach } from 'bun:test';
 import type { Cookies } from '@sveltejs/kit';
-import { attachCaller, historyOwnerOf, resolveCaller, roomCallerOf } from '$lib/server/http/caller';
+import { attachCaller, historyOwnerOf, resolveCaller, roomCallerOf, socketCaller } from '$lib/server/http/caller';
 import { hostByTokens } from '$lib/server/host-check';
 import { readDevice } from '$lib/server/people/keep';
 import { nightEndedFor } from '$lib/server/singers/leave';
@@ -231,4 +231,30 @@ test('the owner names the person only for a kept singer whose phone proves it; a
 	const old = resolveCaller(app, requestWith({ [SESSION_COOKIE]: 's-old-room' }).req);
 	expect(historyOwnerOf(old)?.me.id).toBe('dee');
 	expect(roomCallerOf(old)).toBeNull();
+});
+
+test('the socket upgrade reads its singer by the same rule, and sees no device or admin cookie (API-07)', () => {
+	const url = new URL('http://192.168.1.20:3000/ws?role=phone');
+	const upgrade = (cookie: string) => socketCaller(app, new Request(url, { headers: { cookie } }), url);
+	const ana = upgrade(`${SESSION_COOKIE}=s-ana; ${DEVICE_COOKIE}=d-ana; ${ADMIN_COOKIE}=live-key`);
+	expect(ana.sessionToken).toBe('s-ana');
+	expect(ana.caller.session?.id).toBe('ana');
+	expect(ana.caller.singer?.id).toBe('ana');
+	expect([ana.caller.device, ana.caller.person, ana.caller.adminVia]).toEqual([undefined, undefined, null]);
+	expect(reads.some((r) => r.startsWith('device:d-'))).toBe(false);
+	// A seat from before the last End the night is the session still, and not tonight's singer, as on HTTP.
+	closedAt.set(ROOM, T0 + 1);
+	expect(upgrade(`${SESSION_COOKIE}=s-ana`).caller.singer).toBeUndefined();
+	expect(upgrade(`${SESSION_COOKIE}=s-ana`).caller.nightEnded).toBe(true);
+	expect(upgrade('').caller.session).toBeUndefined();
+});
+
+test('sessionCookie says a session cookie came, even one that names no singer any more (Leave’s 401 is for none)', () => {
+	const came = (jar: Record<string, string>) => resolveCaller(app, requestWith(jar).req).sessionCookie;
+	expect([came({}), came({ [SESSION_COOKIE]: '' }), came({ [SESSION_COOKIE]: 's-gone' })]).toEqual([
+		false,
+		false,
+		true
+	]);
+	expect(reads).toEqual([]);
 });

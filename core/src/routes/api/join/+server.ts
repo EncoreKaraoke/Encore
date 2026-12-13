@@ -12,7 +12,7 @@ import { requireJsonType } from '$lib/server/http/json-body';
 import { fromAnotherMachine } from '$lib/server/loopback';
 import type { ApiError } from '$lib/contract';
 
-export const POST: RequestHandler = async ({ request, cookies, url, getClientAddress }) => {
+export const POST: RequestHandler = async ({ request, cookies, url, locals, getClientAddress }) => {
 	requireJsonType(request);
 	const app = getApp();
 	const limited = joinRateLimit(app, getClientAddress(), request);
@@ -23,7 +23,7 @@ export const POST: RequestHandler = async ({ request, cookies, url, getClientAdd
 		});
 	const body = parseJoinRequest(await request.json().catch(() => null));
 	if (!body) return json({ ok: false, code: 'bad_request', retryable: false } satisfies ApiError, { status: 400 });
-	const r = join(app, body, cookies, { request, url }, getClientAddress());
+	const r = join(app, body, cookies, { request, url, locals }, getClientAddress());
 	if (!r.ok) {
 		const retryable = r.code === 'room_full';
 		const error: ApiError = { ok: false, code: r.code, retryable, ...(r.detail && { detail: r.detail }) };

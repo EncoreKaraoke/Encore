@@ -1,6 +1,7 @@
 // ENC-API-069 (D-27, R9, OD-04): a singer's colour is one of 10 slots. Any slot may be chosen, even one someone
 // holds, since a name always shows beside it; with none chosen the server suggests a free one.
 import { test, expect, afterEach } from 'bun:test';
+import { routeEvent } from '../http/route-event';
 import { Database } from 'bun:sqlite';
 import { GET as preview } from '$routes/api/join/[code]/+server';
 import { RoomRepository } from '$lib/server/rooms/repository';
@@ -46,13 +47,15 @@ function installApp() {
 
 async function previewOf(code: string) {
 	const url = new URL(`http://x/api/join/${code}`);
-	const res = await preview({
-		url,
-		params: { code },
-		request: new Request(url),
-		cookies: { get: () => undefined },
-		getClientAddress: () => '10.0.0.1'
-	} as never);
+	const res = await preview(
+		routeEvent({
+			url,
+			params: { code },
+			request: new Request(url),
+			cookies: { get: () => undefined },
+			getClientAddress: () => '10.0.0.1'
+		}) as never
+	);
 	return (
 		(await res.json()) as { data: { names: string[]; taken: Partial<Record<Slot, string>>; suggestedSlot: Slot } }
 	).data;

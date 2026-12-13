@@ -3,7 +3,6 @@ import { redirect, type Cookies } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { ADMIN_COOKIE, OLD_HOST_COOKIE } from '$lib/server/host-key';
 import type { ApiError, ErrorCode } from '$lib/contract';
-import { SESSION_COOKIE } from '$lib/server/singers/repository';
 import { apiFail } from '$lib/server/http/api';
 import { signInHref } from '$lib/admin/next';
 
@@ -14,14 +13,13 @@ export function holdsHostKey(cookies: Pick<Cookies, 'get'>): boolean {
 }
 
 /** D-03's refusal for `/api/admin/*`, clearing a leftover `encore_host` (never read) so it does not linger. */
-export function adminRefused(cookies: Pick<Cookies, 'get'>): Response {
+export function adminRefused({ cookies, locals }: { cookies: Pick<Cookies, 'get'>; locals: App.Locals }): Response {
 	const headers = new Headers({ 'content-type': 'application/json' });
 	if (cookies.get(OLD_HOST_COOKIE) !== undefined)
 		headers.append('set-cookie', `${OLD_HOST_COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict`);
 	// 03 §1.3, D-46: no session at all is 401 `not_joined` (the client sends it to A-04); a joined guest, the room's
 	// host included, is 403 `admin_only` on every admin route.
-	const token = cookies.get(SESSION_COOKIE);
-	const guest = !!token && !!getApp().singers.bySessionToken(token);
+	const guest = locals.caller.sessionCookie && !!locals.caller.session;
 	const body: ApiError = { ok: false, code: guest ? 'admin_only' : 'not_joined', retryable: false };
 	return new Response(JSON.stringify(body), { status: guest ? 403 : 401, headers });
 }
@@ -56,7 +54,7 @@ export function needsAdmin(routeId: string | null, method: string): boolean {
 /** Every `/api/admin/*` handler's own check, behind the hooks prefix rule: null when admin, else the 401 or 403. The
  *  admin is the hook's `locals.caller` (#5427): the admin key's session, or a phone kept by an admin login. */
 export function requireAdmin(event: { cookies: Pick<Cookies, 'get'>; locals: App.Locals }): Response | null {
-	return event.locals.caller.isAdmin ? null : adminRefused(event.cookies);
+	return event.locals.caller.isAdmin ? null : adminRefused(event);
 }
 
 /** For a host-only PAGE load: anyone else goes to A-04's sign-in, and comes back after. */

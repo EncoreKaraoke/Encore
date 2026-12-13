@@ -1,6 +1,7 @@
 // D-40 (AR-04) through D-33's join: POST /api/join hands back `me`, and `me.hostInvite` is the pending hand-over to
 // THIS person only, so a phone that rejoins re-opens C-25's sheet. Nobody else's `me` carries it. (#2372 review)
 import { test, expect, afterEach } from 'bun:test';
+import { routeEvent } from '../../../server/http/route-event';
 import { POST } from '$routes/api/join/+server';
 import { RoomRepository, HOST_INVITE_MS } from '$lib/server/rooms/repository';
 import { SingerRepository } from '$lib/server/singers/repository';
@@ -49,7 +50,7 @@ function post(body: object, jar: ReturnType<typeof cookieJar>) {
 		headers: { 'content-type': 'application/json', host: 'x' },
 		body: JSON.stringify({ opId: `op-${++n}`, ...body })
 	});
-	return POST({ request, cookies: jar, url, getClientAddress: () => '10.1.0.1' } as never);
+	return POST(routeEvent({ request, cookies: jar, url, getClientAddress: () => '10.1.0.1' }) as never);
 }
 const me = async (r: Response) => ((await r.json()) as { data: JoinResult }).data.me;
 

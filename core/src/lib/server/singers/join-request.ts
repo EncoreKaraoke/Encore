@@ -32,7 +32,7 @@ import {
 	takenSlots
 } from './join';
 
-type Req = { request: Request; url: URL };
+type Req = { request: Request; url: URL; locals: App.Locals };
 type Jar = Pick<Cookies, 'get' | 'set'>;
 
 /** A refusal: the status, the D-01 code, and the detail D-33 names for it. */
@@ -56,11 +56,10 @@ function roomOf(app: EncoreApp, code: string): Room | JoinRefusal {
 }
 const refused = (r: Room | JoinRefusal): r is JoinRefusal => 'status' in r;
 
-/** This phone's own singer in this room (still here or away, not gone), from its `encore_singer` cookie alone, or
- *  null. One from before End the night's close (a phone online through it) is not tonight's: Join again gives the
- *  phone a new singer (#4740). */
-function cookieSinger(app: EncoreApp, cookies: Jar, roomId: string): StoredSinger | null {
-	const me = app.singers.bySessionToken(cookies.get(SESSION_COOKIE));
+/** This phone's own singer in this room (still here or away, not gone), from its session cookie alone
+ *  (`locals.caller.session`), or null. One from before End the night's close (a phone online through it) is not
+ *  tonight's: Join again gives the phone a new singer (#4740). */
+function cookieSinger(app: EncoreApp, me: StoredSinger | undefined, roomId: string): StoredSinger | null {
 	if (!me || me.roomId !== roomId) return null;
 	const { here, away } = roomMembership(app, roomId, { lastNight: true });
 	return [...here, ...away].some((s) => s.id === me.id) ? me : null;
@@ -118,7 +117,7 @@ export function joinPreview(
 	const { here, away } = roomMembership(app, room.id);
 	const members = [...here, ...away];
 	const device = readDevice(app, cookies, req);
-	const mine = cookieSinger(app, cookies, room.id);
+	const mine = cookieSinger(app, req.locals.caller.session, room.id);
 	const you = device
 		? { name: device.person.displayName, slot: device.person.slot }
 		: mine
@@ -207,7 +206,7 @@ export function join(app: EncoreApp, body: JoinRequest, cookies: Jar, req: Req, 
 		// The kept person first: their return rotates the device and ends a copied night. Only a phone that is no kept
 		// device, but already one of tonight's singers here, keeps its seat as it is.
 		const device = readDevice(app, cookies, req);
-		const mine = device ? null : cookieSinger(app, cookies, room.id);
+		const mine = device ? null : cookieSinger(app, req.locals.caller.session, room.id);
 		if (mine && !nightEndedFor(app, mine)) {
 			joined = { result: { me: meOfSinger(app, mine) }, token: cookies.get(SESSION_COOKIE)! };
 		} else if (mine) {
