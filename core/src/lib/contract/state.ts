@@ -130,6 +130,9 @@ export interface Now {
 	durationSec: number;
 	pausedBy?: PersonRef;
 	keyShift: number;
+	/** #4514: the key the TV's file was made in, picked at the song's start (`PlaybackState.bakedKey`): what a TV that
+	 *  can't change the key plays (#5645). Absent: the original files. */
+	bakedKey?: number;
 	/** The guide level the song plays at, as the TV plays it: its own override, else the room's default (#3672). */
 	guideLevel: number | null;
 	beat?: BeatData;

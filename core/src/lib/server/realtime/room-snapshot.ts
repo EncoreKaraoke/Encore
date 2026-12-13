@@ -342,6 +342,8 @@ function nowOf(
 		...(facts.headRev !== undefined && { headRev: facts.headRev }),
 		durationSec: songs.get(entry.mediaId)?.durationSec ?? 0,
 		keyShift: playback.keyShift,
+		// #5645: the key the TV's file was made in, so a TV that can't shift live shows the key it really plays.
+		...(playback.bakedKey && { bakedKey: playback.bakedKey }),
 		// The level the TV plays (tv-snapshot.ts): the song's own, else the room's default. Raw, a song with no override
 		// read as Off on the phone while the TV played the default guide (#3672).
 		guideLevel: effectiveGuideLevel(playback, guide),

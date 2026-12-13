@@ -89,13 +89,19 @@ test('#4514: a key the box has made says so under the stepper', async ({ room })
 test("#5645: a TV that can't change the key: Key waits at 0 with the reason, as on Key and guide", async ({ room }) => {
 	const page = await samOnTurn(room);
 	const deck = page.locator(DECK);
-	await whileOnDeck(room, page, 'duet', 'deck-key-ready,key-off', async () => {
-		const key = deck.getByRole('group', { name: 'Key' });
+	const key = deck.getByRole('group', { name: 'Key' });
+	await whileOnDeck(room, page, 'duet', 'key-two,key-off', async () => {
 		await expect(key).toContainText('original');
 		await expect(key.getByRole('button', { name: 'Key down' })).toBeDisabled();
 		await expect(key.getByRole('button', { name: 'Key up' })).toBeDisabled();
 		await expect(key).toHaveAccessibleDescription('Key change is off on this TV.');
 		await expect(deck.locator('[data-region="turn-key-ready"]')).toHaveCount(0);
+	});
+	// A key the box made plays on that TV too, so Key shows it, still waiting, with its ready tag.
+	await whileOnDeck(room, page, 'duet', 'deck-key-ready,key-off', async () => {
+		await expect(key).toContainText('+2');
+		await expect(key.getByRole('button', { name: 'Key up' })).toBeDisabled();
+		await expect(deck.locator('[data-region="turn-key-ready"]')).toHaveText('+2 ready');
 	});
 });
 

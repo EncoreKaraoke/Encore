@@ -19,6 +19,7 @@
 	interface Props {
 		open: boolean;
 		song: SongView;
+		/** The key heard: the turn's own on a TV that shifts live, else the key its file was made in (#5645). */
 		keyShift: number;
 		guideLevel: number | null;
 		/** D-37 `now.canKey`: this TV can change the key. */
@@ -75,7 +76,7 @@
 			<section class="block">
 				<h3 id={keyId} class="lab"><KeyUp aria-hidden="true" />{s.key}</h3>
 				<KeyStepper
-					value={canKey ? keyShift : 0}
+					value={keyShift}
 					min={-4}
 					max={4}
 					onchange={onkey}

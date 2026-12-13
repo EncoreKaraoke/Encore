@@ -434,7 +434,7 @@
 			singer={asPartner && partner ? partner : singer}
 			partner={asPartner ? singer : partner}
 			song={song}
-			keyShift={party.canKey ? now.keyShift : 0}
+			keyShift={party.canKey ? now.keyShift : (now.bakedKey ?? 0)}
 			guideLevel={now.guideLevel}
 			guideSet={now.guideLevel != null && now.guideLevel !== party.room?.settings?.guideLevelDefault}
 			partnerMissing={screen === 'partner'}

@@ -3302,6 +3302,7 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
   - Each change sends `play.key` or `play.guide` at once, shows at once and rolls back on a refusal. A landed key
     change toasts "Key +1 on the TV now" for 2 s.
   - Key waits while the TV can't change it (`party.canKey`, as On deck's) and the guide while the song has none, each saying why.
+    A waiting Key shows the key heard, `now.bakedKey` (or 0).
     Offline both are aria-disabled and a tap toasts "Reconnecting… try again in a moment" (#5130); Done always
     closes.
   - When the song leaves the stage, the sheet goes and its entry is emptied (`dropSheet`), so Back or Forward never
@@ -3355,7 +3356,8 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
   shows at once and rolls back on a refusal (AR-22). The guide's ⋯ opens the same fine level slider as G-26 (#5489).
   Once the box has made the song in that key (`Turn.madeKey`, #4514), an ok tag "+2 ready" shows under the stepper;
   it hides as soon as the key shown differs, before the server answers. While the room's TV can't change the key
-  (`party.canKey`, #5645), Key waits at 0 with G-26's reason and no tag, and You're up names no key.
+  (`party.canKey`, #5645), Key waits with G-26's reason at the key the TV will play: a made key with its tag, else 0.
+  You're up and G-26 show `now.bakedKey` (or 0), the key the song's file was made in.
 - **I'm ready** sends `turn.ready` (toast "Ready"), then the tag "Ready. Waiting for Priya" (the
   lead on stage, or the TV) and I'm not ready after all. Under it: Wait a turn (G-22's rule) and Leave the
   line (`line.step-out`, Undo steps back in). The footer is sticky inside the card. On a screen under 16em wide (320 × 130 %)
