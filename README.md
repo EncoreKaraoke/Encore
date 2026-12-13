@@ -34,6 +34,10 @@ On an NVIDIA box the same command adds the GPU override by itself when Docker ha
 and `nvidia-smi -L` sees a GPU (`--cuda` or `ENCORE_TORCH_EXTRA=cu128` forces it; `ENCORE_TORCH_EXTRA=cpu`
 opts out), and says which worker image it picked and why.
 
+Inside a container the box can't see its own Wi-Fi address. Open Admin from your phone at the machine's address
+(e.g. `http://192.168.1.20:3000/admin`), and Network and joining offers **Use** that address, with no `.env` edit
+or restart.
+
 **Docker on a Mac is CPU-only**: Metal cannot be passed into a Linux container. For Metal separation, run
 the worker natively with `bash dev.sh` (see [The process worker](#the-process-worker)).
 

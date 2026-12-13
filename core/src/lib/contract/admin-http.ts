@@ -131,7 +131,8 @@ export interface StorageInfo {
 /** `GET /api/admin/network` (A-14, D-46): the join address, the ones on offer, and the box's last check of it. */
 export interface NetworkInfo {
 	joinOrigin: string;
-	options: { origin: string; kind: 'proxy' | 'lan' | 'env' }[];
+	/** `here` (#5280): the address this admin's browser used, offered only, never saved by itself. */
+	options: { origin: string; kind: 'proxy' | 'lan' | 'env' | 'here' }[];
 	https: boolean;
 	/** `serverOk`: the box reached its own join address (A-14's split-DNS line). */
 	lastCheck?: { ok: boolean; at: string; error?: string; serverOk?: boolean };
