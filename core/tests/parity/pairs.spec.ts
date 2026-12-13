@@ -1768,9 +1768,7 @@ test.afterEach(async () => {
 
 /** Flaky app-side runs on `main`, by title without `app `. Each one is skipped (`test.fixme`) until its issue
  *  closes. When that happens, remove the entry and get three green main runs. */
-const QUARANTINE: Record<string, string> = {
-	'A-06 Plain http @w1024': '#5433'
-};
+const QUARANTINE: Record<string, string> = {};
 
 // ADM-SH-05: the nav alone, on Admin home's default state, at the laptop widths it shows at (≥ 60em).
 const home = PAIRS.find((p) => p.screen === 'A-06')!;
