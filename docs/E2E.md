@@ -656,7 +656,10 @@ Which legs block a PR:
   `css-baseline --css111`
   (Chrome 111, and the TV denylist over the new TV's CSS: 04 §9's list, plus TV-75's text stroke with a text shadow and
   TV-76's `transition: all`; linear or conic gradients print only). The `tv` project (each T- screen's `tvQuality`
-  over the matrix, ENC-TVP-005) runs in `core-tv` (3 shards), on PRs that touch what the TV draws as well as the flows.
+  over the matrix, ENC-TVP-005) runs in `core-tv` (3 shards), on PRs that touch client or UI code (the `ui` filter),
+  the fixture door (`lib/server/dev`, which `core-component` and `core-parity` also read), the TV specs or what tv-perf
+  watches. Any other server-only PR skips it, and `core-component`, and is caught on the main push and by Probes;
+  `core-gate` counts a skipped `core-tv` as passed.
 - **Also in `core-gate`**: `tv-perf` (`bun run tv:perf`, the `tv-perf` project on the `ENCORE_FIXTURES=1` build). It
   runs on PRs that touch the TV, on every push to main and nightly, and keeps `tv-perf.json` (the Playwright JSON
   report) as an artifact. Like every screen budget it is skipped, and so passes, while `ENCORE_BUDGETS` is off (#3143).
