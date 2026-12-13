@@ -64,6 +64,11 @@ const crateRead = (q: string, token?: string, from?: string) => {
 	});
 	return r?.ok ? r.data : r;
 };
+/** One crate as the door's read answers it. */
+const oneCrate = (id: string, token?: string) => {
+	const r = fixtureRead(event(`/api/room/crates/${id}`, { token }) as never, { kind: 'crate', id });
+	return r?.ok ? r.data : r;
+};
 
 describe('fixture playlists and crates (#3021)', () => {
 	// shortcut: "no room served yet" isn't asserted: the door's room is module state another test file may already have
@@ -148,11 +153,10 @@ describe('fixture playlists and crates (#3021)', () => {
 			['warmup', 7],
 			['lastcall', 6]
 		]);
-		const duets = await dataOf<{ songs: { id: string; duet: boolean }[] }>(
-			await handleFixture(event('/api/room/crates/duets', { token }))
-		);
+		const duets = oneCrate('duets', token) as { songs: { id: string; duet: boolean }[] };
 		expect(duets.songs[0]).toMatchObject({ id: 'shallow', duet: true });
-		expect((await handleFixture(event('/api/room/crates/nope', { token })))?.status).toBe(404);
+		expect(oneCrate('nope', token)).toEqual({ ok: false, status: 404, code: 'not_found' });
+		expect(await handleFixture(event('/api/room/crates/duets', { token }))).toBeNull();
 		expect(crateRead('?for=other', token)).toEqual({ ok: false, status: 400, code: 'bad_request' });
 	});
 

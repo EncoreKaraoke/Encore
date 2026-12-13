@@ -7,18 +7,17 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonPatch } from '$lib/server/http/json-body';
 import { asJoined } from '$lib/server/crates/http';
-import { browsable, byOf, crateOf, deleteCrate, isPhase, summaryOf, withSung } from '$lib/server/crates/service';
+import { byOf, deleteCrate, isPhase, summaryOf } from '$lib/server/crates/service';
+import { crateRead } from '$lib/server/crates/reads';
+import { readResponse } from '$lib/server/reads/result';
 import type { CratePatch } from '$lib/server/crates/repository';
 import { unfeatureIf } from '$lib/server/crates/featured';
 import { playlistName } from '$lib/server/playlists/service';
 
 export const GET: RequestHandler = (event) =>
-	asJoined(event, 'read', (app, singerId, canEdit) => {
-		const row = app.crates.get(app.activeRoomId, event.params.id ?? '');
-		const crate = row && crateOf(app, row, singerId);
-		const all = event.url.searchParams.get('all') === '1';
-		return crate && (all || canEdit || browsable(crate)) ? apiOk(withSung(app, crate)) : apiFail(404, 'not_found');
-	});
+	asJoined(event, 'read', () =>
+		readResponse(crateRead(event, event.params.id ?? '', event.url.searchParams.get('all') === '1'))
+	);
 
 /** The patch a body asks for, or null when any field is malformed. */
 function patchOf(body: Record<string, unknown>): CratePatch | null {

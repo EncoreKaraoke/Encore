@@ -19,4 +19,4 @@ export const readData = <T>(r: Read<T>): T | null => (r.ok ? r.data : null);
 export type ReadEvent = CallerEvent & { getClientAddress(): string };
 
 /** The reads a fixture room can answer. */
-export type ReadKey = { kind: 'crates'; query: URLSearchParams };
+export type ReadKey = { kind: 'crates'; query: URLSearchParams } | { kind: 'crate'; id: string };

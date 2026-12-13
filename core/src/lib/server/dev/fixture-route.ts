@@ -185,29 +185,21 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 		localCaller(event)
 	)
 		return json({ ok: false, code: 'internal', retryable: true } satisfies ApiError, { status: 500 });
-	// #3021: a served room's joined phone reads the prototype's playlists and crates, not the database's. A room that
-	// holds loads (S-04) leaves them to the route's own hold; no join, and the route's 401 answers as usual.
+	// #3021: a served room's joined phone reads the prototype's playlists, not the database's (its crates are reads,
+	// `fixtureRead`). A room that holds loads (S-04) leaves them to the route's own hold; no join, and the route's 401
+	// answers as usual.
 	const lists = request.method === 'GET' ? fixtureListsPath(url.pathname) : null;
-	// The crates list is a read (`fixtureRead`), answered where its route and loads read it.
 	if (
-		lists &&
-		!(lists.kind === 'crates' && lists.id === null) &&
+		lists?.kind === 'playlists' &&
 		current &&
 		!current.holdLoads &&
 		fixturesOn() &&
 		localCaller(event) &&
 		joinedSingerId(event.cookies)
 	) {
-		const data =
-			lists.kind === 'playlists'
-				? lists.id === null
-					? fixturePlaylists(current, q.get('songId'))
-					: fixturePlaylist(current, lists.id)
-				: lists.id === null
-					? fixtureCrates(current, q)
-					: fixtureCratePage(current, lists.id);
-		// A list's refused `for=` is the route's 400; an id that isn't one of them, its 404.
-		if (data === null) return lists.id === null ? refuse(400, 'bad_request') : refuse(404, 'not_found');
+		const data = lists.id === null ? fixturePlaylists(current, q.get('songId')) : fixturePlaylist(current, lists.id);
+		// An id that isn't one of them is the route's 404.
+		if (data === null) return refuse(404, 'not_found');
 		return json({ ok: true, data } satisfies ApiOk<unknown>);
 	}
 	// G-16: Add all's count of one of those lists, a read though it posts. The add itself goes to the route.
@@ -283,7 +275,11 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 export function fixtureRead(event: ReadEvent, key: ReadKey): Read<unknown> | null {
 	if (!current || current.holdLoads || !fixturesOn() || !localCaller(event) || !joinedSingerId(event.cookies))
 		return null;
-	// A list's refused `for=` is the route's 400.
+	// A list's refused `for=` is the route's 400; a crate that isn't one of them, its 404.
+	if (key.kind === 'crate') {
+		const crate = fixtureCratePage(current, key.id);
+		return crate ? readOk(crate) : readFail(404, 'not_found');
+	}
 	const data = fixtureCrates(current, key.query);
 	return data === null ? readFail(400, 'bad_request') : readOk(data);
 }
