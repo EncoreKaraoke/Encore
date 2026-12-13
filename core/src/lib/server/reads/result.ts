@@ -44,4 +44,5 @@ export type ReadKey =
 	| { kind: 'surprise'; not: string | null; seed: string | null }
 	| { kind: 'shelf'; id: string; cursor: string | null; f: string | null }
 	| { kind: 'history' }
+	| { kind: 'song'; id: string }
 	| { kind: 'join'; code: string };

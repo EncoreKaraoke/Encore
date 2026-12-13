@@ -1,11 +1,13 @@
-// D-36's Surprise me read (#5577), for `/api/room/surprise` and G-05 Discover's load (whether the button shows).
-import type { Song } from '$lib/contract';
+// D-36's reads (#5577): Surprise me, for `/api/room/surprise` and G-05 Discover's load (whether the button shows), and
+// a song's detail, for `/api/songs/{mediaId}` and G-28's load (whether the song is known).
+import type { Song, SongDetail } from '$lib/contract';
 import { getApp } from '../app';
 import { roomCallerOf } from '../http/caller';
 import { localFixtureCaller } from '../loopback';
 import { fixtureFirst } from '../reads/fixture-first';
 import { readFail, readOk, type Read, type ReadEvent } from '../reads/result';
-import { surprise } from './catalog';
+import { songDetail, surprise } from './catalog';
+import { missedSong } from './http';
 
 /** A small seeded generator (mulberry32): the same seed, the same picks. */
 function seeded(seed: number): () => number {
@@ -32,5 +34,18 @@ export function surpriseRead(event: ReadEvent, not: string | null, seed: string 
 		}
 		const song = surprise(getApp(), { singerId: c.me.id, owner: c.owner }, not, random);
 		return readOk({ song: song ?? null });
+	});
+}
+
+/** D-36's song detail read, for `/api/songs/{mediaId}` and G-28's cold load: the song whatever its state, the
+ *  caller's playlists that hold it, and three ready alternatives for one that can't be made. Joined; a miss is
+ *  `404`, or `503 starting` while boot is still putting songs back (#3451). */
+export function songRead(event: ReadEvent, id: string): Read<SongDetail> {
+	return fixtureFirst(event, { kind: 'song', id }, () => {
+		const c = roomCallerOf(event.locals.caller);
+		if (!c) return readFail(401, 'not_joined');
+		const app = getApp();
+		const detail = songDetail(app, { singerId: c.me.id, owner: c.owner }, id);
+		return detail ? readOk(detail) : missedSong(app);
 	});
 }

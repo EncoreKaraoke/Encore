@@ -186,7 +186,6 @@ export function fixtureSearchOnline(q: string, limit: number): SearchOnlineResul
 const ok = <T>(data: T) => json({ ok: true, data } satisfies ApiOk<T>);
 const no = (status: number, code: ErrorCode) =>
 	json({ ok: false, code, retryable: false } satisfies ApiError, { status });
-const SONG_PATH = /^\/api\/songs\/([a-z0-9-]+)$/;
 
 /** D-36 `GET /api/songs/{id}` for a library song (G-15 names it under its title), with your lists that hold it; one
  *  the room can't make carries 3 ready ones from the room's favourites, as the route's shelf fallback does. */
@@ -229,9 +228,9 @@ export function fixtureHistory(at: Moment): RoomHistory {
 	};
 }
 
-/** The served room's answer to a library read (G-06's search, G-15's song detail; the shelves, See all, the room's
- *  history and the surprise are reads, `fixtureRead`), with its routes' own checks on the query; null for any other
- *  path, which goes on to the real route. */
+/** The served room's answer to G-06's search (the shelves, See all, the room's history, the surprise and a song's
+ *  detail are reads, `fixtureRead`), with its route's own checks on the query; null for any other path, which goes on
+ *  to the real route. */
 export function answerLibrary(room: FixtureRoom, url: URL): Response | null {
 	const q = url.searchParams;
 	if (url.pathname === '/api/songs/search') {
@@ -246,11 +245,6 @@ export function answerLibrary(room: FixtureRoom, url: URL): Response | null {
 		if (part === 'online' && room.holdOnline)
 			return new Response(new ReadableStream(), { headers: { 'content-type': 'application/json' } });
 		return ok(part === 'library' ? fixtureSearchLibrary(room.at, text, limit) : fixtureSearchOnline(text, limit));
-	}
-	const songId = SONG_PATH.exec(url.pathname)?.[1];
-	if (songId !== undefined && songId !== 'search') {
-		const detail = fixtureSongDetail(room, songId);
-		if (detail) return ok(detail);
 	}
 	return null;
 }

@@ -38,6 +38,7 @@ import { SESSION_COOKIE } from '$lib/server/singers/repository';
 import { fixturesOn, isLoopbackAddress, isLoopbackHost } from '$lib/server/loopback';
 import {
 	answerLibrary,
+	fixtureSongDetail,
 	fixtureCratePage,
 	fixtureHistory,
 	fixtureShelfPage,
@@ -283,6 +284,11 @@ export function fixtureRead(event: ReadEvent, key: ReadKey): Read<unknown> | nul
 	if (!joinedSingerId(event.cookies)) return null;
 	if (key.kind === 'playlists') return readOk(fixturePlaylists(current, key.songId));
 	if (key.kind === 'history') return readOk(fixtureHistory(current.at));
+	// G-15: a library song's detail; any other id goes to the route.
+	if (key.kind === 'song') {
+		const detail = /^[a-z0-9-]+$/.test(key.id) ? fixtureSongDetail(current, key.id) : null;
+		return detail && readOk(detail);
+	}
 	if (key.kind === 'shelf') {
 		// An id the door's path never matched goes to the route, as before.
 		if (!/^[a-z-]+$/.test(key.id)) return null;

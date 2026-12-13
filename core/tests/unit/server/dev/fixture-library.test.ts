@@ -1,6 +1,6 @@
 // #3020: a served fixture room's song library, Discover's shelves and screens, the prototype's own.
 import { expect, test } from 'bun:test';
-import type { ApiOk, SearchLibraryResult, SearchOnlineResult, ShelfPage, Song, SongDetail } from '$lib/contract';
+import type { ApiOk, SearchLibraryResult, SearchOnlineResult, ShelfPage, Song } from '$lib/contract';
 import { buildFixture } from '$lib/server/dev/fixtures';
 import {
 	answerLibrary,
@@ -9,6 +9,7 @@ import {
 	fixtureSearchLibrary,
 	fixtureShelfPage,
 	fixtureShelves,
+	fixtureSongDetail,
 	fixtureSurprise
 } from '$lib/server/dev/fixture-library';
 
@@ -106,17 +107,19 @@ test('the fixture door answers only its library reads, with the routes own check
 	expect(at('/api/library')).toBeNull();
 });
 
-test("G-15: the door answers a library song's detail with the lists that hold it; any other id goes to the route", async () => {
-	const at = (path: string) => answerLibrary(room('theo'), new URL(`http://127.0.0.1${path}`));
-	const detail = await read<SongDetail>(at('/api/songs/bohemian'));
+test("G-15: a library song's detail carries the lists that hold it; any other id goes to the route", () => {
+	const at = (id: string) => fixtureSongDetail(room('theo'), id);
+	const detail = at('bohemian')!;
 	expect(detail.song).toMatchObject({ id: 'bohemian', title: 'Bohemian Rhapsody', artist: 'Queen' });
 	expect(detail.savedIn).toEqual(['pl-road']);
 	// It can't be made tonight: 3 ready ones from the room's favourites, never itself.
 	expect(detail.alternativesFrom).toBe('shelf');
 	expect(detail.alternatives).toHaveLength(3);
 	expect(detail.alternatives!.every((s) => s.state === 'ready' && s.id !== 'bohemian')).toBe(true);
-	expect((await read<SongDetail>(at('/api/songs/valerie'))).alternatives).toBeUndefined();
-	expect(at('/api/songs/nope')).toBeNull();
+	expect(at('valerie')!.alternatives).toBeUndefined();
+	expect(at('nope')).toBeNull();
+	// A read (#5577), not the library door's.
+	expect(answerLibrary(room('theo'), new URL('http://127.0.0.1/api/songs/bohemian'))).toBeNull();
 });
 
 test("#3635: G-08's crate carries the prototype's plays, so its rows tag as the prototype's (Sung 3× and up)", () => {
