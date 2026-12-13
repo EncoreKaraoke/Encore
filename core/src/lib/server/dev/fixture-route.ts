@@ -36,7 +36,8 @@ import type { MeNights, NightRecap, TonightRecap } from '$lib/contract/nights';
 import { joinedSingerId } from '$lib/server/host-gate';
 import { SESSION_COOKIE } from '$lib/server/singers/repository';
 import { fixturesOn, isLoopbackAddress, isLoopbackHost } from '$lib/server/loopback';
-import { answerLibrary, fixtureCratePage, fixtureSongs as librarySongs } from './fixture-library';
+import { answerLibrary, fixtureCratePage, fixtureShelves, fixtureSongs as librarySongs } from './fixture-library';
+import { isPhase } from '$lib/server/crates/service';
 import { answerJoin } from './fixture-join';
 import { answerLibraryDetail, answerMetrics, fixtureJobsOn } from './fixture-metrics';
 import { fixtureMeNights, fixtureNightRecap, fixtureNightsPath, fixtureTonight } from './fixture-nights';
@@ -127,15 +128,6 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 		const answer = answerMetrics(at, url, event, getApp().now()) ?? (await answerLibraryDetail(at, url, event));
 		if (answer) return answer;
 	}
-	// G-05 §5 `?state=ideas-error`: Discover's shelves fail while this room is served, as a broken shelf source would.
-	if (
-		current?.shelvesFail &&
-		request.method === 'GET' &&
-		url.pathname === '/api/room/shelves' &&
-		fixturesOn() &&
-		localCaller(event)
-	)
-		return json({ ok: false, code: 'internal', retryable: true } satisfies ApiError, { status: 500 });
 	// G-10-AT-09 `?state=report-fail`: a lyrics report fails, as a box that couldn't keep it would.
 	if (
 		current?.reportFails &&
@@ -273,8 +265,15 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 /** #3021 / #5577: a served room's joined phone reads the prototype's lists, not the database's. A room that holds loads
  *  (S-04) leaves them to the page's own hold; no join, and the read's own 401 answers as usual. Null: not ours. */
 export function fixtureRead(event: ReadEvent, key: ReadKey): Read<unknown> | null {
+	// G-05 §5 `?state=ideas-error`: Discover's shelves fail while this room is served, as a broken shelf source would.
+	if (key.kind === 'shelves' && current?.shelvesFail && fixturesOn() && localCaller(event))
+		return readFail(500, 'internal', true);
 	if (!current || current.holdLoads || !fixturesOn() || !localCaller(event) || !joinedSingerId(event.cookies))
 		return null;
+	if (key.kind === 'shelves') {
+		if (key.phase !== null && !isPhase(key.phase)) return readFail(400, 'bad_request');
+		return readOk(fixtureShelves(current, key.phase));
+	}
 	// A list's refused `for=` is the route's 400; a crate that isn't one of them, its 404.
 	if (key.kind === 'crate') {
 		const crate = fixtureCratePage(current, key.id);

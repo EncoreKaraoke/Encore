@@ -1,6 +1,6 @@
 // #3020: a served fixture room's song library, Discover's shelves and screens, the prototype's own.
 import { expect, test } from 'bun:test';
-import type { ApiOk, SearchLibraryResult, SearchOnlineResult, Shelf, ShelfPage, Song, SongDetail } from '$lib/contract';
+import type { ApiOk, SearchLibraryResult, SearchOnlineResult, ShelfPage, Song, SongDetail } from '$lib/contract';
 import { buildFixture } from '$lib/server/dev/fixtures';
 import {
 	answerLibrary,
@@ -62,11 +62,9 @@ test("G-05: Discover's shelves are the route's order over the prototype's lists,
 	expect(fixtureShelves(room('late'), null)[0]?.title).toBe('Last call');
 });
 
-test("G-05: the door answers Discover's shelves, and refuses a phase that isn't one", async () => {
-	const at = (path: string) => answerLibrary(room('theo'), new URL(`http://127.0.0.1${path}`));
-	expect((await read<Shelf[]>(at('/api/room/shelves')))[0]?.title).toBe('Belters');
-	expect(at('/api/room/shelves?phase=peak')!.status).toBe(200);
-	expect(at('/api/room/shelves?phase=noon')!.status).toBe(400);
+test("G-05: Discover's shelves are a read (#5577), not the library door's", () => {
+	expect(answerLibrary(room('theo'), new URL('http://127.0.0.1/api/room/shelves'))).toBeNull();
+	expect(fixtureShelves(room('theo'), 'peak')[0]?.title).toBe('Belters');
 });
 
 test('G-06: "queen" finds the ready songs first, the one that cannot be made apart, and online versions', () => {

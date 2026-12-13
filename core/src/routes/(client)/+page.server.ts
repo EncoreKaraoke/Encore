@@ -1,16 +1,16 @@
 // G-05 Discover's lists (D-08, D-09, D-10), streamed so the page and the Now bar draw at once and the shelves follow
-// (S-04). Each comes from its API's own read (the crates', crates/reads.ts) or through `fetch` (#5577 moves the rest),
-// so the API's own rules and redaction hold; a list that fails is
-// null, and the page shows the error line. The heading's facts come with the page (`first`), so its first paint is its
+// (S-04). Each comes from its API's own read (crates/reads.ts, shelves/reads.ts) or through `fetch` (#5577 moves the
+// rest), so the API's own rules and redaction hold; a list that fails is null, and the page shows the error line. The heading's facts come with the page (`first`), so its first paint is its
 // last (p22): the night's phase, whether Surprise me shows, and your name.
 import type { PageServerLoad } from './$types';
-import type { ApiError, ApiOk, CrateSummary, PlaylistSummary, Shelf } from '$lib/contract';
+import type { ApiError, ApiOk, PlaylistSummary } from '$lib/contract';
 import { DISCOVER_LISTS, type DiscoverFirst, type DiscoverLists } from '$lib/client/discover/discover';
 import { getApp } from '$lib/server/app';
 import { fixtureHolds, heldUnlessFixture } from '$lib/server/fixture-fault';
 import { whileStarting } from '$lib/client/moment/starting';
 import { crateList } from '$lib/server/crates/reads';
-import { readData } from '$lib/server/reads/result';
+import { shelvesRead } from '$lib/server/shelves/reads';
+import { readOrNull } from '$lib/server/reads/result';
 
 export const load: PageServerLoad = async (event) => {
 	const { fetch, locals, parent, depends } = event;
@@ -30,10 +30,8 @@ export const load: PageServerLoad = async (event) => {
 	// No `?phase=`: the server reads the room's phase, the one the page shows, and Discover refetches when it moves.
 	const lists = heldUnlessFixture(locals, async (): Promise<DiscoverLists> => {
 		const [shelves, crates, playlists] = await Promise.all([
-			get<Shelf[]>('/api/room/shelves'),
-			Promise.resolve()
-				.then(() => readData(crateList(event, new URLSearchParams())))
-				.catch((): CrateSummary[] | null => null),
+			readOrNull(() => shelvesRead(event, null)),
+			readOrNull(() => crateList(event, new URLSearchParams())),
 			get<PlaylistSummary[]>('/api/me/playlists')
 		]);
 		return { shelves, crates, playlists };

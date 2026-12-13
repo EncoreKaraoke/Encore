@@ -27,7 +27,6 @@ import {
 import type { FixtureRoom, FixtureSnapshot } from './fixtures';
 import type { Moment } from './fixture-registry';
 import { fixtureCrate, fixtureCrates, fixturePlaylists } from './fixture-lists';
-import { isPhase } from '$lib/server/crates/service';
 import { crateShelf, pageOf, shelvesOf } from '$lib/server/shelves/shelves';
 import { LIMIT_MAX, ONLINE_MIN, Q_MAX } from '$lib/server/songs/catalog';
 import { artistsOf } from '$lib/server/media/room-history';
@@ -232,15 +231,11 @@ export function fixtureHistory(at: Moment): RoomHistory {
 	};
 }
 
-/** The served room's answer to a library read (G-05's shelves, G-07's See all, G-06's search, G-11's surprise), with its routes'
- *  own checks on the query; null for any other path, which goes on to the real route. */
+/** The served room's answer to a library read (G-07's See all, G-06's search, G-11's surprise; G-05's shelves are a
+ *  read, `fixtureRead`), with its routes' own checks on the query; null for any other path, which goes on to the real
+ *  route. */
 export function answerLibrary(room: FixtureRoom, url: URL): Response | null {
 	const q = url.searchParams;
-	if (url.pathname === '/api/room/shelves') {
-		const phase = q.get('phase');
-		if (phase !== null && !isPhase(phase)) return no(400, 'bad_request');
-		return ok(fixtureShelves(room, phase));
-	}
 	const shelf = SHELF_PATH.exec(url.pathname)?.[1];
 	if (shelf !== undefined) {
 		if (!(SEE_ALL_SHELVES as readonly string[]).includes(shelf)) return no(404, 'not_found');

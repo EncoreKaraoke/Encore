@@ -177,6 +177,19 @@ describe('fixture playlists and crates (#3021)', () => {
 		await serve({ at: 'theo' });
 	});
 
+	test("Discover's shelves are a read too (#5577): the prototype's, and a phase that isn't one is the route's 400", async () => {
+		on();
+		await serve({ at: 'theo' });
+		const token = joinedToken();
+		const shelves = (phase: string | null, t?: string) =>
+			fixtureRead(event('/api/room/shelves', { token: t }) as never, { kind: 'shelves', phase });
+		const peak = shelves('peak', token);
+		expect(peak?.ok && (peak.data as { title: string }[])[0]?.title).toBe('Belters');
+		expect(shelves('noon', token)).toEqual({ ok: false, status: 400, code: 'bad_request' });
+		expect(shelves(null)).toBeNull();
+		expect(await handleFixture(event('/api/room/shelves', { token }))).toBeNull();
+	});
+
 	test('every other request falls through to the route: fixtures off, not local, not joined, held, a write', async () => {
 		on();
 		await serve({ at: 'theo' });
@@ -200,11 +213,11 @@ describe('fixture playlists and crates (#3021)', () => {
 		await serve({ at: 'theo' });
 	});
 
-	test("the library's reads (shelves, See all, search, surprise) fall through the same way (#3020, #3105)", async () => {
+	test("the library's reads (See all, search, surprise) fall through the same way (#3020, #3105)", async () => {
 		on();
 		await serve({ at: 'theo' });
 		const token = joinedToken();
-		const paths = ['/api/room/shelves', '/api/room/shelves/nope', '/api/songs/search?q=a', '/api/room/surprise'];
+		const paths = ['/api/room/shelves/nope', '/api/songs/search?q=a', '/api/room/surprise'];
 		for (const path of paths) {
 			expect(await handleFixture(event(path, { token }))).not.toBeNull();
 			delete process.env.ENCORE_FIXTURES;
