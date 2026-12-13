@@ -4,6 +4,7 @@ import {
 	canMine,
 	everyoneIdsOf,
 	isOut,
+	letOthersFirst,
 	mineIdsOf,
 	mineSubOf,
 	movedLine,
@@ -12,6 +13,7 @@ import {
 	yourRowScroll
 } from '$lib/client/drawer/line';
 import { en } from '$lib/copy/en';
+import type { RunOptions } from '$lib/party/ops';
 
 // ENC-LINE-120 (G-20 §4, §5; H-06 §4): the line's pure parts.
 
@@ -119,6 +121,33 @@ test('G-21 §6: Let others go first has someone to let by only when someone else
 	expect(someoneBehind(['o1', 'm1', 'm2'], turns, 'm1')).toBe(false);
 	expect(someoneBehind(['o1', 'm2'], turns, 'm2')).toBe(false);
 	expect(someoneBehind(['o1'], turns, 'm1')).toBe(false);
+});
+
+test('#5463: Wait a turn is one rule for the drawer and /turn: nobody behind says so and sends nothing', () => {
+	const turns = new Map([
+		['m1', { place: 1 as number | null, out: false, mine: true }],
+		['o1', { place: 2 as number | null, out: false, mine: false }]
+	]);
+	const said: string[] = [];
+	const sent: { op: unknown; o: RunOptions }[] = [];
+	const run = (op: unknown, o: RunOptions) => (sent.push({ op, o }), 'op1');
+	const none = () => undefined;
+	const settled = () => {};
+	expect(letOthersFirst('o1', { lineOrder: ['m1', 'o1'], turns }, run, (s) => said.push(s))).toBe(false);
+	expect(said).toEqual([en.toast.mineLaterNobody]);
+	expect(sent).toEqual([]);
+
+	expect(letOthersFirst('m1', { lineOrder: ['m1', 'o1'], turns }, run, (s) => said.push(s), settled)).toBe(true);
+	expect(sent[0]!.op).toEqual({ op: 'line.let-others-first', turnId: 'm1' });
+	expect(sent[0]!.o.onSettled).toBe(settled);
+	expect(sent[0]!.o.refusalCopy!('stale')).toBe(en.toast.mineLaterNobody);
+	const message = sent[0]!.o.message as () => string;
+	// The toast reads the place once the deltas land: unchanged says nobody could go first.
+	expect(message()).toBe(en.toast.mineLaterNobody);
+	turns.set('m1', { place: 2, out: false, mine: true });
+	expect(message()).toBe(en.toast.mineLater(2));
+	// No queue yet (`ops()` null): not sent.
+	expect(letOthersFirst('m1', { lineOrder: ['m1', 'o1'], turns }, none, none)).toBe(false);
 });
 
 test('the drawer opened at the line scrolls only when your row is out of view: a row short only of its spare, that far; else to mid-sheet', () => {

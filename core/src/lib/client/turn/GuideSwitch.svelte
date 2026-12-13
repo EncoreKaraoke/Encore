@@ -59,12 +59,9 @@
 		root.querySelector('[data-slot="slider-thumb"]')?.setAttribute('aria-valuetext', t.turn.guidePct(pct));
 	}
 	const OPTIONS: Guide[] = ['off', 'low', 'full'];
-	// The group's own copy of the value, so a tap on the pressed option (which empties a single group) can be undone.
-	// svelte-ignore state_referenced_locally
-	let shown = $state<string>(value);
-	$effect.pre(() => {
-		shown = value;
-	});
+	// The group's own copy of the value, so a tap on the pressed option (which empties a single group) can be undone;
+	// a new value from outside resets it.
+	let shown = $derived<string>(value);
 	function picked(v: string) {
 		if (offline) {
 			shown = value;

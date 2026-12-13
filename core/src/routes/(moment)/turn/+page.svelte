@@ -43,7 +43,7 @@
 	import { failedTurnOf, nextReadyOf, singInstead } from '$lib/client/turn/failed';
 	import type { Turn } from '$lib/contract/state';
 	import type { ErrorCode } from '$lib/contract/errors';
-	import { isOut, mineIdsOf, nobodyBehindCopy, someoneBehind, everyoneIdsOf } from '$lib/client/drawer/line';
+	import { isOut, letOthersFirst, mineIdsOf } from '$lib/client/drawer/line';
 	import { countdownFor } from '$lib/client/turn/countdown';
 	import { connectionBanner } from '$lib/client/state/useConnectionBanner.svelte';
 	import { cantTurnOf, leadInLeft, otherSinger, resolveTurnScreen } from '$lib/client/turn/turnState';
@@ -267,20 +267,13 @@
 	 *  sends nothing. Not optimistic: the toast reads your new place once it lands, with Undo from the ack. */
 	function waitLater(id: string | undefined): void {
 		if (!id || waitPending) return;
-		if (!someoneBehind(everyoneIdsOf(party.lineOrder, party.turns), party.turns, id))
-			return void toast.info(t.toast.mineLaterNobody);
-		const before = party.turns.get(id)?.place ?? null;
 		waitPending = true;
-		const sent = ops()?.run(
-			{ op: 'line.let-others-first', turnId: id },
-			{
-				message: () => {
-					const place = party.turns.get(id)?.place ?? null;
-					return place === before || place === null ? t.toast.mineLaterNobody : t.toast.mineLater(place);
-				},
-				refusalCopy: nobodyBehindCopy,
-				onSettled: () => void (waitPending = false)
-			}
+		const sent = letOthersFirst(
+			id,
+			party,
+			(op, o) => ops()?.run(op, o),
+			(s) => toast.info(s),
+			() => void (waitPending = false)
 		);
 		if (!sent) waitPending = false;
 	}
