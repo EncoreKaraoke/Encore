@@ -6,7 +6,6 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { apiError, requireAdmin } from '$lib/server/host-gate';
 import { apiOk } from '$lib/server/http/api';
-import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE } from '$lib/server/people/repository';
 import {
 	ACCOUNT_UNDO_MS,
 	ACCOUNT_UNDO_USE,
@@ -19,10 +18,9 @@ import {
 export const GET: RequestHandler = async ({ cookies, params, locals }) => {
 	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
-	const app = getApp();
-	const device = cookies.get(DEVICE_COOKIE_SECURE) ?? cookies.get(DEVICE_COOKIE);
-	const me = app.people.byDevice(device, app.now())?.person.id ?? null;
-	const detail = accountDetail(app, params.personId ?? '', me);
+	// `isMe` (A-18's self-delete and admin-off warnings): this phone's kept device, as admin/access reads it.
+	const me = locals.caller.device?.person.id ?? null;
+	const detail = accountDetail(getApp(), params.personId ?? '', me);
 	return detail ? apiOk(detail) : apiError(404, 'not_found');
 };
 

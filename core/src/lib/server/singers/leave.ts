@@ -1,6 +1,7 @@
 // Leaving the room, on purpose: un-queues the leaver's songs (the same carve-out as tapping remove, not the grace timer's decision), forgets them immediately so their name returns to the pool, and the caller clears the session cookie so the phone lands back on /join rather than rehydrating as the same singer. Deliberately does NOT stop the music: a playing entry is left alone (yanking it out from under a watching room is worse than letting it finish; anyone can skip), and an in-flight process runs to completion, since its output is a durable, reusable library asset.
 
-import { serverHub, type EncoreApp } from '../app';
+import type { EncoreApp } from '../app';
+import { serverHub } from '../app-wiring';
 import type { SingersDeps } from './deps';
 import type { QueueEntry, QueueOp } from '../../contract';
 import { QUEUE_CHANGED } from '../realtime/hub';
@@ -37,7 +38,7 @@ export function duetsOnLeave(entries: readonly QueueEntry[], singerId: string): 
 
 type DuetOnLeave = { op: QueueOp; entry: QueueEntry; notice: 'solo' | 'declined' | null };
 
-// The whole app while the hub (`serverHub`) is built from it; it narrows with the hub deps (D slice 3).
+// The whole app: the hub (`serverHub`) is built from all of it.
 export function doLeave(app: EncoreApp, singerId: string): LeaveResult {
 	const doomed = removableOnLeave(app, singerId);
 	const playing = app.state.entries.find((e) => e.singerId === singerId && e.status === 'playing');

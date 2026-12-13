@@ -9,7 +9,8 @@ import {
 	type Media,
 	type ServerEvent
 } from '../../contract';
-import { serverHub, type EncoreApp } from '../app';
+import type { EncoreApp } from '../app';
+import { serverHub } from '../app-wiring';
 import { countInFlightProcesses, maxProcessesPerSinger, processState } from '../jobs/process';
 import { handleQueueCommand } from '../realtime/hub';
 import { bansOf } from '../banned';

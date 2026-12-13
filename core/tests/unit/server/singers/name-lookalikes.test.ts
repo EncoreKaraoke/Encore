@@ -4,12 +4,12 @@
 import { test, expect } from 'bun:test';
 import { assertNameFree, NameTakenError } from '$lib/server/singers/join';
 import { guestName, parseJoinRequest } from '$lib/contract/join';
-import type { EncoreApp } from '$lib/server/app';
+import type { SingersDeps } from '$lib/server/singers/deps';
 
 const ROOM = 'r1';
 
 /** A room where `names` are all connected right now. */
-function roomWith(names: string[]): EncoreApp {
+function roomWith(names: string[]): SingersDeps {
 	const singers = names.map((displayName, i) => ({ id: `s${i}`, displayName, slot: 1 }));
 	return {
 		now: () => 0,
@@ -18,10 +18,10 @@ function roomWith(names: string[]): EncoreApp {
 		nights: { closedAt: () => null },
 		singers: { listPublic: () => singers },
 		state: { entries: [] }
-	} as unknown as EncoreApp;
+	} as unknown as SingersDeps;
 }
 
-const taken = (app: EncoreApp, name: string) => {
+const taken = (app: SingersDeps, name: string) => {
 	try {
 		assertNameFree(app, ROOM, name);
 		return false;
