@@ -2,7 +2,7 @@
 // the host. See docs/SERVER.md#the-room-host.
 import { ROOM_CONTROLS, type AskTarget, type HostState, type RoomControl } from '../../contract/roles';
 import type { ErrorCode } from '../../contract';
-import type { EncoreApp } from '../app';
+import type { RoomsDeps } from './deps';
 import { perApp } from '../per-app';
 import { voidInvites } from './handover';
 
@@ -30,7 +30,7 @@ const stopped = perApp('host-service.stopped', () => new Map<string, Stopped>())
 const writes = perApp('host-service.writes', () => new Map<string, number[]>());
 
 /** Counts a host write; false past 20 a minute for this singer. */
-export function takeHostWrite(app: EncoreApp, singerId: string): boolean {
+export function takeHostWrite(app: RoomsDeps, singerId: string): boolean {
 	const now = app.now();
 	const all = writes(app);
 	const recent = (all.get(singerId) ?? []).filter((t) => now - t < 60_000);
@@ -43,7 +43,7 @@ const isControl = (c: unknown): c is RoomControl => ROOM_CONTROLS.includes(c as 
 
 /** `POST /api/room/host { restore? }`. The current host again is the same state (idempotent). With `restore`, the
  *  singer who stopped within 5 s gets that exact state back, `since` unchanged; after it, `410 undo_expired`. */
-export function takeHost(app: EncoreApp, singerId: string, restore: unknown): HostResult<{ host: HostState }> {
+export function takeHost(app: RoomsDeps, singerId: string, restore: unknown): HostResult<{ host: HostState }> {
 	const room = app.activeRoomId;
 	const was = app.rooms.host(room);
 	if (was?.by.singerId === singerId) return { ok: true, data: { host: was } };
@@ -67,7 +67,7 @@ export function takeHost(app: EncoreApp, singerId: string, restore: unknown): Ho
 }
 
 /** `DELETE /api/room/host`: no host, and its locks and Lock everything go; the state is kept 5 s for Undo. */
-export function stopHost(app: EncoreApp, singerId: string): HostResult<Record<string, never>> {
+export function stopHost(app: RoomsDeps, singerId: string): HostResult<Record<string, never>> {
 	const room = app.activeRoomId;
 	const host = app.rooms.host(room);
 	if (host?.by.singerId !== singerId) return fail(403, 'forbidden');
@@ -87,7 +87,7 @@ export function stopHost(app: EncoreApp, singerId: string): HostResult<Record<st
 
 /** `PUT /api/room/host/locks { locks, all }`. `all` is required and keeps `locks` as they are under it. */
 export function setLocks(
-	app: EncoreApp,
+	app: RoomsDeps,
 	singerId: string,
 	body: Record<string, unknown>
 ): HostResult<{ host: HostState }> {
@@ -110,7 +110,7 @@ export function setLocks(
 }
 
 /** `POST /api/room/host/ask { control }`: nudges the host's phones (`host.asked`). Nothing else is kept. */
-export function askHost(app: EncoreApp, singerId: string, control: unknown): HostResult<Record<string, never>> {
+export function askHost(app: RoomsDeps, singerId: string, control: unknown): HostResult<Record<string, never>> {
 	if (control !== 'host' && !isControl(control)) return fail(400, 'bad_request');
 	const host = app.rooms.host(app.activeRoomId);
 	if (!host || host.by.singerId === singerId) return fail(403, 'forbidden');

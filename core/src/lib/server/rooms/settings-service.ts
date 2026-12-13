@@ -10,7 +10,8 @@ import {
 	type RoomSettingsPatch
 } from '../../contract/settings';
 import type { RoomControl } from '../../contract/roles';
-import type { EncoreApp } from '../app';
+import type { ChecksDeps } from '../checks/deps';
+import type { RoomsDeps } from './deps';
 import type { HostResult } from './host-service';
 import { roomGate } from './room-gate';
 
@@ -26,7 +27,8 @@ function controlsOf(keys: readonly string[]): RoomControl[] {
 
 /** An empty patch names no control and changes nothing, so it is refused rather than broadcast (#5036). */
 export async function saveRoomSettings(
-	app: EncoreApp,
+	// A new output rebuilds the checks, which read their own deps.
+	app: RoomsDeps & ChecksDeps,
 	singerId: string,
 	patch: Record<string, unknown>
 ): Promise<HostResult<RoomSettings>> {
