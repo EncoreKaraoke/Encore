@@ -39,6 +39,8 @@ export type PlaylistItemOp =
 export interface AddAllReport {
 	ready: number;
 	needPrep: number;
+	/** With `needPrep`: whole minutes the longest of them takes to make (#5160). Absent while the box can't tell. */
+	prepMin?: number;
 	cantMake: number;
 	already: number;
 	dontFit: number;

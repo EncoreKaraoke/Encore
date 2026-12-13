@@ -472,6 +472,10 @@ const A18_BACK =
 // #4802 (#4778's batch, FRONTEND "Only ready songs are Ready tonight"): the prototype keeps Under Pressure, still being
 // made, under Ready tonight with its "2 min to get ready" tag; the app moves it to the head of Not ready yet.
 const G06_MAKING = '#4802: a song still being made heads Not ready yet; the prototype lists it under Ready tonight';
+// #5160 (FRONTEND "Only ready songs are Ready tonight"): the prep tag says the box's own make time, or "To make" with
+// none; the prototype's "2 min to get ready" wraps a tile's tag to two lines, so its shelves below sit ~20 px lower.
+const PREP_CLOCK =
+	"#5160: a song still to be made wears the clock tag with the box's own time, or To make; the prototype prints 2 min to get ready";
 // #4802 / #4831 at 320: a row's tags stay one line, cut with "…" ("2 min to get r…", "Sung 6×"), and ✓ Added is its
 // circle, where the prototype folds them into a taller row.
 const ROW_ONE_LINE =
@@ -940,6 +944,32 @@ for (const [k, vps] of [
 	['C-23 Hand over sheet', ['w1024', 'w1440']]
 ] as const)
 	for (const vp of vps) PHONE_KNOWN[k]![vp] = PHONE_KNOWN[k]!.w1280;
+// #5160's prep tag (PREP_CLOCK), at the sizes it moves the page: Discover's shelves (and the pages and sheets over
+// them), Search's and See all's rows and crates. A size this list leaves out passes, or keeps its own mark.
+const P5 = ['p390', 'p320', 't768', 'w1024', 'w1280'] as const;
+const NO_P320 = ['p390', 't768', 'w1024', 'w1280'] as const;
+const WIDE2 = ['w1024', 'w1280'] as const;
+for (const [k, vps] of [
+	['G-05 Default (Sam not in line)', P5],
+	['G-05 In the line (Sam 3rd)', P5],
+	['G-05 Host locked Skip (crates open)', NO_P320],
+	['G-05 Packed', ['p390', 'p320', 't768', 'w1280']],
+	['G-06 Results (library + online)', P5],
+	['G-06 A result already in your songs', NO_P320],
+	['G-07 The room loves', NO_P320],
+	['G-07 A song in your songs', NO_P320],
+	["G-08 Belters (peak's crate)", NO_P320],
+	['G-08 Duets', NO_P320],
+	['G-18 In line, 2nd', P5],
+	['C-25 Expired', WIDE2],
+	['C-25 No invite', WIDE2],
+	['H-08 Prompt: peak → late', WIDE2],
+	['G-27 Pill Clap', WIDE2],
+	['G-28 No invites', WIDE2],
+	['G-28 Who with, nothing picked', WIDE2],
+	['G-28 Invite to answer', ['w1280']]
+] as const)
+	for (const vp of vps) (PHONE_KNOWN[k] ??= {})[vp] = PREP_CLOCK;
 
 /** Pairs that differ today, each with the issue that owns the fix: expected to fail (`test.fail`), so a fix that
  *  makes one pass fails the run until its line goes. */
@@ -1245,6 +1275,16 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 		['w1024', 'w1280'].map((vp) => [`G-22 Waiting, packed (8th, long names) t130 @${vp}`, { why: BAR_FIRST }])
 	),
 	'G-30 packed (long names) t130 @w1280': { why: G30_FIRST },
+	// #5160's prep tag on the Discover page under them, at 130 % as at 100 % (PHONE_KNOWN).
+	...Object.fromEntries(
+		[
+			'G-18 In line, 2nd t130 @t768',
+			'G-18 In line, 2nd t130 @w1024',
+			'G-18 In line, 2nd t130 @w1280',
+			'G-27 Pill Clap t130 @w1024',
+			'G-27 Pill Clap t130 @w1280'
+		].map((k) => [k, { why: PREP_CLOCK }])
+	),
 	// At 1440 the wait's line fits at 130 % too, and passes.
 	...Object.fromEntries(
 		['t768', 'w1024', 'w1280'].map((vp) => [`G-28 Invite to answer t130 @${vp}`, { why: G28_WAIT }])

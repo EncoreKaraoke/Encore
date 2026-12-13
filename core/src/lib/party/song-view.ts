@@ -7,11 +7,12 @@ import type { SongView, TagView } from './types';
 
 /** C2's tags for a song: why it can't be sung at once, then Duet, then "Sung 6× here" from 3 (app.js `tagsFor`; a row
  *  shows up to two, a tile one). */
-export function tagsOf(s: Pick<Song, 'state' | 'duet' | 'sung'>): TagView[] {
+export function tagsOf(s: Pick<Song, 'state' | 'duet' | 'sung' | 'makeMin'>): TagView[] {
 	const tag = enSongTags;
 	const out: TagView[] = [];
+	// #5160: a clock tag with the box's own make time, short enough for 320 × 130 % as it is.
 	if (s.state === 'prep')
-		out.push({ label: tag.prep, variant: 'warn', icon: 'cloud', spoken: tag.prepLabel, short: tag.prepShort });
+		out.push({ label: tag.prep(s.makeMin), variant: 'warn', icon: 'clock', spoken: tag.prepLabel(s.makeMin) });
 	else if (s.state === 'cant') out.push({ label: tag.cant, variant: 'no', icon: 'alert', short: tag.cantShort });
 	else if (s.state === 'held') out.push({ label: tag.held, variant: 'info', icon: 'pause' });
 	if (s.duet) out.push({ label: tag.duet, variant: 'neutral', icon: 'duet' });
@@ -29,5 +30,6 @@ export const songViewOf = (s: Song): SongView => ({
 	duet: s.duet,
 	signColour: s.signColour,
 	tags: tagsOf(s),
-	...(s.art ? { art: s.art } : {})
+	...(s.art ? { art: s.art } : {}),
+	...(s.makeMin ? { makeMin: s.makeMin } : {})
 });

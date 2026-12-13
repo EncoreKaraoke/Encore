@@ -48,7 +48,7 @@
 		{
 			...song('s4', 'Total Eclipse of the Heart', 'Bonnie Tyler', 3),
 			state: 'prep',
-			tags: [{ label: t.song.tag.prep, variant: 'warn', icon: 'cloud' }]
+			tags: [{ label: t.song.tag.prep(7), variant: 'warn', icon: 'clock' }]
 		},
 		song('s5', 'Livin’ on a Prayer', 'Bon Jovi', 4),
 		song('s6', 'I Will Survive', 'Gloria Gaynor', 5),

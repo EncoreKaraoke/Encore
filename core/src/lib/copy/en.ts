@@ -413,7 +413,8 @@ export const en = keepDots({
 		mineRounds: (k: number, min: number) => `In ${k} rounds · about ${min} min`,
 		mineOpen: ' · open to anyone',
 		mineOut: "Waiting: you're out of the line",
-		minePrep: 'Getting ready… about 2 min',
+		// #5160: the box's own figure (`turn.readyMin`), or no number at all.
+		minePrep: (min?: number) => (min ? `Getting ready · about ${min} min` : 'Getting ready'),
 		// A making step past its estimate: T-05's words.
 		mineSlow: 'Taking longer than usual',
 		// Any held row, yours or not: the Now bar's words (D-12).
@@ -1130,7 +1131,8 @@ export const en = keepDots({
 	song: {
 		add: {
 			label: (title: string, artist: string) => `Add ${byArtist(title, artist)}`,
-			prepSuffix: ', needs about 2 minutes to get ready',
+			// #5160: the box's own make time (`makeMin`), or no number while it can't tell.
+			prepSuffix: (min?: number) => (min ? `, about ${min} min to make` : ', needs getting ready first'),
 			cantLabel: (title: string, artist: string) => `Can't add ${byArtist(title, artist)} tonight`,
 			mineLabel: (title: string, artist: string) => `${byArtist(title, artist)} is in your songs`,
 			doneLabel: (title: string, artist: string) => `Added ${byArtist(title, artist)}`,
@@ -1313,7 +1315,6 @@ export const en = keepDots({
 			found: (n: number) => `${n} found`,
 			online: 'Not ready yet',
 			offline: 'From online',
-			onlineEach: 'about 2 min each',
 			// #4652: said once; the group's cards carry no Can't make tag under it.
 			cant: "Can't make tonight"
 		},
@@ -1579,7 +1580,8 @@ export const en = keepDots({
 		crateStopped: 'Stopped featuring.',
 		add: {
 			placed: (title: string, n: number, min: number) => `Added ${title}. You're ${ord(n)}, about ${min} min.`,
-			prep: (title: string) => `Added. Getting ${title} ready, about 2 min.`,
+			prep: (title: string, min?: number) =>
+				min ? `Added. Getting ${title} ready · about ${min} min` : `Added. Getting ${title} ready.`,
 			held: (title: string) => `Added ${title} · held for now`,
 			later: (title: string) => `Added ${title} to your songs.`,
 			dup: 'Already in your songs'
@@ -1780,7 +1782,12 @@ export const en = keepDots({
 			title: (name: string) => `Add all of ${name}?`,
 			// The summary's rows: [the count's words, in bold; the rest].
 			ready: (n: number) => [`${n} ready`, ''] as const,
-			prep: (n: number) => [`${n} need about 2 min`, ' to get ready'] as const,
+			// #5160: the box's own figure for the longest of them (`prepMin`), or no number while it can't tell.
+			prep: (n: number, min?: number) =>
+				(min ? [`${n} to make`, `, up to ${min} min each`] : [`${n} need`, ' getting ready first']) as readonly [
+					string,
+					string
+				],
 			cant: (n: number) => [`${n} can't be made tonight`, ''] as const,
 			already: (n: number) => [`${n} already`, ' in your songs'] as const,
 			dontFit: (n: number) => ['', `Only ${n} fit your picks right now`] as const,

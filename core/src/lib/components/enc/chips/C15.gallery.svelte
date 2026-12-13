@@ -29,7 +29,7 @@
 	<div class="tags">
 		<Tag variant="ok" icon={Check} label={t.chips.tag.ready} />
 		{#if shown === 'all'}
-			<Tag variant="warn" icon={Clock} label={t.song.tag.prep} />
+			<Tag variant="warn" icon={Clock} label={t.song.tag.prep(7)} />
 			<Tag variant="no" icon={Close} label={t.song.tag.cant} />
 		{/if}
 	</div>

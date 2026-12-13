@@ -23,6 +23,16 @@ const CASES = [
 // would put every card on a fraction). The cards' own styles are untouched.
 const SAME_GROUND = '.tile, [data-song-card="tile"] { background: var(--enc-color-bg); align-self: flex-start; }';
 const WHOLE_PIXEL = '.frame { padding-inline: var(--enc-space-base) !important; }';
+const PREP_CLOCK =
+	"#5160: a song still to be made wears the clock tag with the box's own time, or To make; the prototype prints 2 min to get ready";
+// Cases that differ today, by `#${route} @${vp}`: expected to fail, so a fix shows as a pass to unmark.
+const KNOWN: Record<string, string> = {
+	// #5160: Livin' on a Prayer, still to be made, wears the clock tag with "To make"; the prototype prints "2 min to get
+	// ready" (on the tile it wraps to two lines).
+	'#discover @p390': PREP_CLOCK,
+	'#browse/room @p390': PREP_CLOCK,
+	'#discover @w1280': PREP_CLOCK
+};
 
 test.describe.configure({ mode: 'serial' });
 
@@ -46,6 +56,8 @@ for (const { vp, frame, layouts } of CASES)
 	for (const route of ROUTES)
 		test(`C2 song cards from #${route} @${vp}`, async ({ page }, info) => {
 			test.setTimeout(120_000);
+			const known = KNOWN[`#${route} @${vp}`];
+			test.fail(!!known, `known difference: ${known}`);
 			await page.setViewportSize(VIEWPORTS[vp]);
 			await gallery.open(page, `/components/enc/frame?frame=${frame}&section=C2`, '[data-section="C2"]');
 			await injectAppFonts(page);

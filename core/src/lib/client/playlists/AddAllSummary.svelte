@@ -4,12 +4,13 @@
 	import type { AddAllReport } from '$lib/contract';
 	import Alert from '$lib/components/enc/icons/Alert.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
-	import Cloud from '$lib/components/enc/icons/Cloud.svelte';
+	import Clock from '$lib/components/enc/icons/Clock.svelte';
 	import Queue from '$lib/components/enc/icons/Queue.svelte';
 	import { rowsOf } from './addall';
 
 	let { report }: { report: AddAllReport } = $props();
-	const icons = { ready: Check, prep: Cloud, cant: Alert, already: Queue, dontFit: Alert };
+	// #5160: the songs still to be made wear the clock, as their tags do.
+	const icons = { ready: Check, prep: Clock, cant: Alert, already: Queue, dontFit: Alert };
 </script>
 
 <ul class="sumrows">

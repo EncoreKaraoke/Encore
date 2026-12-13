@@ -29,11 +29,13 @@ test('G-16 §3: a row only when it counts something', () => {
 	expect(rowsOf(r({ already: 1 })).map((x) => x.kind)).toEqual(['already']);
 	// The count's words are the bold part (§3).
 	expect(rowsOf(r({ ready: 1 }))[0]!.text).toEqual(['1 ready', '']);
-	expect(rowsOf(r({ ready: 3, needPrep: 2, dontFit: 2 })).map((x) => x.text.join(''))).toEqual([
+	expect(rowsOf(r({ ready: 3, needPrep: 2, prepMin: 9, dontFit: 2 })).map((x) => x.text.join(''))).toEqual([
 		'3 ready',
-		'2 need about 2 min to get ready',
+		'2 to make, up to 9 min each',
 		'Only 3 fit your picks right now'
 	]);
+	// #5160: no make time from the box, no number.
+	expect(rowsOf(r({ needPrep: 2 }))[0]!.text).toEqual(['2 need', ' getting ready first']);
 	// None fitting: no "Only 0 fit" row; the button's reason says the picks are full.
 	const full = r({ needPrep: 1, already: 3, dontFit: 1 });
 	expect(rowsOf(full).map((x) => x.kind)).toEqual(['prep', 'already']);

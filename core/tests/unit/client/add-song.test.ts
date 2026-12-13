@@ -37,7 +37,11 @@ describe('the held toast from each entry point', () => {
 test("the ack's other toasts: started, prep, placed, later", () => {
 	const song = { title: 'Valerie', state: 'ready' } as const;
 	expect(addMessage(song, placed, { started: true, first: true })).toBe('');
-	expect(addMessage({ ...song, state: 'prep' }, placed, at)).toBe(t.toast.add.prep('Valerie'));
+	expect(addMessage({ ...song, state: 'prep' }, placed, at)).toBe('Added. Getting Valerie ready.');
+	// #5160: the box's own figure, when it has one.
+	const seven = addMessage({ ...song, state: 'prep' }, { ...placed, readyMin: 7 }, at);
+	expect(seven).toBe(t.toast.add.prep('Valerie', 7));
+	expect(seven).toContain('about 7 min');
 	expect(addMessage(song, placed, at)).toBe(t.toast.add.placed('Valerie', 3, 9));
 	expect(addMessage(song, placed, { started: false, first: false })).toBe(t.toast.add.later('Valerie'));
 	expect(addMessage(song, undefined, at)).toBe(t.toast.add.later('Valerie'));

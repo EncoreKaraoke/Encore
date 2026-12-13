@@ -51,7 +51,7 @@ function installApp(songs: Media[]) {
 		restoringMedia: () => false,
 		pendingDeletes: new Set<string>(),
 		state: { entries: [] as Record<string, unknown>[] },
-		workerHub: { canMake: () => true },
+		workerHub: { canMake: () => true, makeSecPerAudioSec: () => null },
 		jobs: { songFailed: () => false },
 		clock: T0,
 		now: () => app.clock

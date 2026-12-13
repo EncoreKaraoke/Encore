@@ -20,7 +20,7 @@
 	import SongCard from '$lib/components/enc/song-card/SongCard.svelte';
 	import Tag from '$lib/components/enc/tag/Tag.svelte';
 	import AlertIcon from '$lib/components/enc/icons/Alert.svelte';
-	import Cloud from '$lib/components/enc/icons/Cloud.svelte';
+	import Clock from '$lib/components/enc/icons/Clock.svelte';
 	import Duet from '$lib/components/enc/icons/Duet.svelte';
 	import Pause from '$lib/components/enc/icons/Pause.svelte';
 	import More from '$lib/components/enc/icons/More.svelte';
@@ -91,7 +91,7 @@
 					.slice(0, 3)
 			: []
 	);
-	const TAG_ICONS = { cloud: Cloud, alert: AlertIcon, pause: Pause, duet: Duet } as const;
+	const TAG_ICONS = { clock: Clock, alert: AlertIcon, pause: Pause, duet: Duet } as const;
 	// R5-18: Report a lyrics problem waits in the head's ⋯ menu (C6 RowMenu), not in the body.
 	let menuOpen = $state(false);
 	let moreBtn = $state<HTMLButtonElement | null>(null);

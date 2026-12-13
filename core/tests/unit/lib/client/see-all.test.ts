@@ -23,10 +23,13 @@ test('G-07-AT-14: only `f=ready` is a filter; any other `f` is dropped before a 
 });
 
 test('G-07-AT-06: a ready row carries no prep or can’t tag; prep, can’t and held say why; Duet rides along', () => {
-	const labels = (s: Pick<Song, 'state' | 'duet'>) => tagsOf(s).map((x) => x.label);
+	const labels = (s: Pick<Song, 'state' | 'duet' | 'makeMin'>) => tagsOf(s).map((x) => x.label);
 	expect(labels({ state: 'ready', duet: false })).toEqual([]);
-	expect(labels({ state: 'prep', duet: false })).toEqual(['2 min to get ready']);
-	expect(tagsOf({ state: 'prep', duet: false })[0]?.spoken).toBe('Takes about 2 minutes to get ready');
+	// #5160: the box's own make time, or no number while it can't tell.
+	expect(labels({ state: 'prep', duet: false, makeMin: 7 })).toEqual(['7 min']);
+	expect(tagsOf({ state: 'prep', duet: false, makeMin: 7 })[0]?.spoken).toBe('About 7 min to make');
+	expect(labels({ state: 'prep', duet: false })).toEqual(['To make']);
+	expect(tagsOf({ state: 'prep', duet: false })[0]?.spoken).toBe('Gets made first');
 	expect(labels({ state: 'cant', duet: false })).toEqual(["Can't make tonight"]);
 	expect(labels({ state: 'held', duet: true })).toEqual(['On hold', 'Duet']);
 	expect(labels({ state: 'ready', duet: true })).toEqual(['Duet']);
@@ -36,7 +39,7 @@ test('C2: "Sung 6× here" from 3 plays on the box, after why and Duet (app.js `t
 	const labels = (s: Pick<Song, 'state' | 'duet' | 'sung'>) => tagsOf(s).map((x) => x.label);
 	expect(labels({ state: 'ready', duet: false, sung: 6 })).toEqual(['Sung 6× here']);
 	expect(labels({ state: 'ready', duet: false, sung: 2 })).toEqual([]);
-	expect(labels({ state: 'prep', duet: true, sung: 5 })).toEqual(['2 min to get ready', 'Duet', 'Sung 5× here']);
+	expect(labels({ state: 'prep', duet: true, sung: 5 })).toEqual(['To make', 'Duet', 'Sung 5× here']);
 });
 
 const media = (i: number): Media => {

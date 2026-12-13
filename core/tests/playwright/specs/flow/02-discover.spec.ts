@@ -193,9 +193,27 @@ test('flow 02, a song that needs prep with a worker on: it says so, and Add puts
 	const title = (await world.awaitDemoTrack('believin')).title;
 	await sam.goto(`/crates/${id}`);
 	await expectScreen(sam, 'G-08');
-	await expect(row(sam, title)).toContainText(en.song.tag.prep);
+	// #5160: the clock tag, with the box's make time where its history has one.
+	await expect(row(sam, title)).toContainText(/\d+ min|To make/);
+	// The PR's frames (#5160): SEARCH_SHOTS=<dir> writes Search's clock tag at 390 and 320; any other run skips them.
+	const dir = process.env.SEARCH_SHOTS;
+	if (dir) {
+		for (const width of [390, 320]) {
+			await sam.setViewportSize({ width, height: 700 });
+			await sam.goto(`/search?q=${encodeURIComponent(title)}`);
+			await expect(row(sam, title)).toContainText(/\d+ min|To make/, { timeout: 10_000 });
+			await sam.locator('[data-region="search-bar"] input').blur();
+			await sam.waitForTimeout(300);
+			await sam.screenshot({ path: `${dir}/prep-${width}.png` });
+		}
+		await sam.setViewportSize(PHONE);
+		await sam.goto(`/crates/${id}`);
+	}
 	await row(sam, title).getByRole('button', { name: /^Add / }).click();
-	await expect(toast(sam).getByText(en.toast.add.prep(title))).toBeVisible({ timeout: 10_000 });
+	// #5160: with or without the box's figure, whichever its history gives.
+	await expect(toast(sam).getByText(`Added. Getting ${title} ready`, { exact: false })).toBeVisible({
+		timeout: 10_000
+	});
 	await worker.stop();
 });
 

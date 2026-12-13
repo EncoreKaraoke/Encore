@@ -6,7 +6,7 @@ import type { TurnView } from '$lib/party/types';
 
 export function addMessage(
 	song: { title: string; state: SongState },
-	turn: Pick<TurnView, 'status' | 'place' | 'etaMin'> | undefined,
+	turn: (Pick<TurnView, 'status' | 'place' | 'etaMin'> & { readyMin?: number }) | undefined,
 	/** `started`: the Add started your song (an empty room). `first`: the new turn is your next one. */
 	at: { started: boolean; first: boolean }
 ): string {
@@ -14,7 +14,7 @@ export function addMessage(
 	if (at.started) return '';
 	// D-12: with nothing to make it, the song waits in your place; "Getting it ready" would not be true.
 	if (song.state === 'held' || turn?.status === 'held') return t.toast.add.held(song.title);
-	if (song.state === 'prep') return t.toast.add.prep(song.title);
+	if (song.state === 'prep') return t.toast.add.prep(song.title, turn?.readyMin);
 	if (turn?.place && turn.etaMin != null && at.first) return t.toast.add.placed(song.title, turn.place, turn.etaMin);
 	return t.toast.add.later(song.title);
 }

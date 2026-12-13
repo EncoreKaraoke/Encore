@@ -8,7 +8,7 @@
 	import type { SongView } from '$lib/party/types';
 
 	interface Props {
-		song: Pick<SongView, 'id' | 'title' | 'artist' | 'state'>;
+		song: Pick<SongView, 'id' | 'title' | 'artist' | 'state' | 'makeMin'>;
 		/** Just added: the ✓, held for motion.done by the caller. */
 		added?: boolean;
 		/** Already in your songs: the same ✓ with the ok outline; a tap adds nothing. */
@@ -31,7 +31,7 @@
 					`${a.done}, ${a.mineLabel(song.title, song.artist)}`
 				: kind === 'cant'
 					? a.cantLabel(song.title, song.artist)
-					: a.label(song.title, song.artist) + (kind === 'prep' ? a.prepSuffix : '')
+					: a.label(song.title, song.artist) + (kind === 'prep' ? a.prepSuffix(song.makeMin) : '')
 	);
 	let busy = $state(false);
 	// The prototype's `.add.mine` is a "✓ Added" pill, for a song that was yours once the room's snapshot had landed and

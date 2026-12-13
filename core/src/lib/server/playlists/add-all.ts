@@ -15,6 +15,7 @@ import { handleQueueCommand } from '../realtime/hub';
 import { bansOf } from '../banned';
 import type { PlaylistRow } from './repository';
 import { libraryFor, origin } from './service';
+import { makeMinOf } from '../songs/catalog';
 
 interface Plan {
 	report: AddAllReport;
@@ -45,6 +46,7 @@ function plan(app: EncoreApp, row: PlaylistRow, singerId: string): Plan {
 	const fits: string[] = [];
 	const held = !app.workerHub.canMake();
 	const seen = new Set<string>();
+	let prepMin: number | null = 0;
 	for (const item of app.playlists.itemsOf([row.id])) {
 		const media: Media | undefined = lib.get(origin(item.mediaRefSource, item.mediaRef));
 		// A song that left the library, or a banned one (D-49): the line would refuse it, so it is counted, not tried.
@@ -67,7 +69,12 @@ function plan(app: EncoreApp, row: PlaylistRow, singerId: string): Plan {
 		// D-12: with no maker in the room a song still to be made is held, and waits in its place like a ready one.
 		const noProcess = state === 'ready' || state === 'playing' || held;
 		if (noProcess) report.ready++;
-		else report.needPrep++;
+		else {
+			report.needPrep++;
+			// #5160: the longest make among them, or none once any can't be told.
+			const min = makeMinOf(app, media);
+			prepMin = min === null || prepMin === null ? null : Math.max(prepMin, min);
+		}
 		const newProcess = !noProcess && state !== 'processing';
 		if (picks > 0 && (!newProcess || slots > 0)) {
 			picks--;
@@ -75,6 +82,7 @@ function plan(app: EncoreApp, row: PlaylistRow, singerId: string): Plan {
 			fits.push(media.id);
 		} else report.dontFit++;
 	}
+	if (report.needPrep && prepMin) report.prepMin = prepMin;
 	return { report, fits };
 }
 

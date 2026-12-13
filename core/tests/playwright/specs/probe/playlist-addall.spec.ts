@@ -1,5 +1,5 @@
 // ENC-PL-116 (G-16; D-04, D-08, AR-32): Add all on a real build, previewed (DL-BLD-58), with the demo library's four
-// songs in a list. With no worker they aren't made yet, so they count as "need about 2 min".
+// songs in a list. With no worker they aren't made yet, so they count as needing to get ready.
 // shortcut: no fixtures run in this build, so `?at=theo` parity and the fixture states (AT-02, AT-04, AT-05's
 // Road trip and addall-limit cases) land with the fixture-backed probes; the rows and the toast are unit-tested
 // (playlist-addall.test.ts).
@@ -47,7 +47,8 @@ test.describe('previewed', () => {
 		await expect(page.locator(SHEET)).not.toContainText('in this playlist');
 		// None ready: no "0 ready" row.
 		await expect(page.locator(SHEET)).not.toContainText('0 ready');
-		await expect(page.locator(SHEET)).toContainText('4 need about 2 min to get ready');
+		// #5160: the box's own make time where its history has one, else no number.
+		await expect(page.locator(SHEET)).toContainText(/4 to make, up to \d+ min each|4 need getting ready first/);
 		// The room's pick limit is 3, so one doesn't fit (AT-05's limit case) and the button counts what does.
 		await expect(page.locator(SHEET)).toContainText('Only 3 fit your picks right now');
 		const add = page.getByRole('button', { name: 'Add 3 songs' });

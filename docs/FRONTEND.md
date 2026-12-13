@@ -357,7 +357,7 @@ with ENC-CLN-001 (#2177). Their contracts are kept because a new row meets the s
 - **C3 `SongCard`'s row never shrinks its text below its longest word**: Add drops under it instead (DL-BLD-79).
   See [See all (G-07)](#see-all-g-07). Its tags stay one line, cut with "…", and add nothing to the text's width.
   In a row under 17em (320 at 100 %, and 130 %) "✓ Added" is the ✓ circle, so it keeps Add's side slot; under 12.5em
-  (320 at 130 %) a tag with a short form shows it ("Sung 6×", "2 min", "Can't tonight", each still read in full)
+  (320 at 130 %) a tag with a short form shows it ("Sung 6×", "Can't tonight", each still read in full)
   rather than cut.
 
 ### The dev gallery on `vite dev`
@@ -1939,8 +1939,11 @@ holds the heading, the lock note, the toggle and the notes. The pure parts are `
 - **Everyone sings.** On your own song, ⋯ has Everyone sings, or Just me to undo it (`turn.for-room`). This is on
   your Mine rows and your own Everyone row, and only for the singer. A room song's row carries the People icon after
   its title ("Everyone sings" to a screen reader, `turn.forRoom`) on every phone.
+- **Getting ready.** A Mine row whose song is being made reads the box's own wait, "Getting ready · about 7 min"
+  (`turn.readyMin`: the step running, the steps to come and the jobs ahead on the box), or "Getting ready" with no
+  number while the box can't tell (#5160). The add toast reads the same figure.
 - **Taking longer than usual.** A Mine row whose song is being made, with a step past its estimate (`turn.overdue`,
-  `makingOverdue`), says so in place of "Getting ready… about 2 min".
+  `makingOverdue`), says so in place of "Getting ready".
 - **After a removal** focus moves to the next row's ⋯, else the previous row's, else the line's heading (§6).
 - **The first-open peek** (R3-09) is C6's: once per device on a touch screen, 400 ms after your own row shows, it
   slides 44 px open, holds 520 ms and closes; never with reduced motion or while a swipe is under way.
@@ -2114,7 +2117,9 @@ over it, on the load's own entry (AR-32).
   key asks again (§7, #4997); with nothing to keep it is the error line. A `not_joined` part (the session went)
   re-runs the layout, whose guard sends the phone to Join (#4918).
 - **Only ready songs are Ready tonight.** A library song still being made heads Not ready yet, above the online
-  rows, without its prep tag (the head says "about 2 min each"), and "{n} found" doesn't count it. The split reads
+  rows, and "{n} found" doesn't count it. Each row still to be made wears a clock tag with the box's own make time,
+  "7 min" (`Song.makeMin`, as `/api/search`'s `make`), or "To make" while the box can't tell; the head says no time
+  (#5160). Add's name and Add all's summary read the same figure. The split reads
   the store's live state, so a song that finishes moves up (#4778's batch). The banned-song popup's top row reads
   the same states, so it asks about the row drawn on top.
 - **At 320 × 130 %** the placeholder fits: an empty field's end padding is the small one, as it has no Clear. The

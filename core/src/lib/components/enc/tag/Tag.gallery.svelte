@@ -6,7 +6,7 @@
 <script lang="ts">
 	import { t } from '$lib/copy';
 	import Check from '$lib/components/enc/icons/Check.svelte';
-	import Cloud from '$lib/components/enc/icons/Cloud.svelte';
+	import Clock from '$lib/components/enc/icons/Clock.svelte';
 	import Alert from '$lib/components/enc/icons/Alert.svelte';
 	import Duet from '$lib/components/enc/icons/Duet.svelte';
 	import Host from '$lib/components/enc/icons/Host.svelte';
@@ -17,7 +17,9 @@
 <div class="tags">
 	<Tag variant="ok" icon={Check} label={t.chips.tag.ready} />
 	<!-- The song tags' icons as `tagsOf` gives them (#5101). -->
-	<Tag variant="warn" icon={Cloud} label={t.song.tag.prep} />
+	<!-- #5160: a slow box's make time, then one the box can't tell yet. -->
+	<Tag variant="warn" icon={Clock} label={t.song.tag.prep(14)} />
+	<Tag variant="warn" icon={Clock} label={t.song.tag.prep()} />
 	<Tag variant="info" icon={Pause} label={t.song.tag.held} />
 	<Tag variant="no" icon={Alert} label={t.song.tag.cant} />
 	<Tag icon={Duet} label={t.song.tag.duet} />

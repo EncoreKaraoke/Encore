@@ -73,7 +73,20 @@ function songIn(app: EncoreApp, m: Media): Song {
 	const cover = coverUrlOf(m);
 	const art = cover && `/api/songs/${encodeURIComponent(m.id)}/cover?v=${thumbKey(cover).slice(0, 12)}`;
 	const drawn = art ? { ...song, art } : song;
-	return shame ? { ...drawn, banned: true, shame } : drawn;
+	const timed = song.state === 'prep' ? withMakeMin(app, m, drawn) : drawn;
+	return shame ? { ...timed, banned: true, shame } : timed;
+}
+
+/** #5160: whole minutes the box takes to make `m`, as `/api/search`'s `make` reckons it (the make alone, not the wait
+ *  behind other songs); null while it can't tell. */
+export function makeMinOf(app: EncoreApp, m: Media): number | null {
+	const rate = app.workerHub.makeSecPerAudioSec(m.source === 'local' ? 'local' : 'youtube');
+	return rate == null || !m.durationSec ? null : Math.max(1, Math.round((rate * m.durationSec) / 60));
+}
+
+function withMakeMin(app: EncoreApp, m: Media, s: Song): Song {
+	const makeMin = makeMinOf(app, m);
+	return makeMin === null ? s : { ...s, makeMin };
 }
 
 const coverUrlOf = (m: Media): string | undefined => (m.thumbnail && isCoverUrl(m.thumbnail) ? m.thumbnail : undefined);

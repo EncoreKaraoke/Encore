@@ -73,13 +73,19 @@ function installApp() {
 		publish: () => {},
 		now: (): number => clock.at,
 		// What the real line add (serverHub → handleQueueCommand → prepareTurn) reads beyond the above.
-		workerHub: { canMake: () => maker.on, canFetch: () => true, dispatch: () => {}, isUnservable: () => false },
+		workerHub: {
+			canMake: () => maker.on,
+			canFetch: () => true,
+			dispatch: () => {},
+			isUnservable: () => false,
+			makeSecPerAudioSec: () => maker.rate
+		},
 		media: { upsert: () => {} },
 		mediaStore: { exists: async () => true },
 		popularity: { recordAdd: () => {} }
 	};
 	const clock = { at: T0 };
-	const maker = { on: true };
+	const maker = { on: true, rate: null as number | null };
 	// No songs per guest (D-43) unless a test sets one, so the counts below are about the process cap alone.
 	app.settings.setRoom({ songsPerGuest: null }, room.id);
 	const full = { ...app, clock, maker, signer: createSigner(undefined, app.now) };
@@ -291,6 +297,14 @@ test('AC1: the preview counts match the fixture: ready, unmade, cant (and gone),
 	const { theo, id } = await fixture(app);
 	const r = await json(await preview(theo.sessionToken, id));
 	expect(r).toEqual({ ok: true, data: { ready: 1, needPrep: 2, cantMake: 2, already: 1, dontFit: 0 } });
+});
+
+test('#5160: the preview says how long the songs to be made take, from the box’s own rate', async () => {
+	const app = installApp();
+	const { theo, id } = await fixture(app);
+	// 1.5 s of making per second of a 200 s song: 300 s, 5 min.
+	app.maker.rate = 1.5;
+	expect((await json(await preview(theo.sessionToken, id))).data).toMatchObject({ needPrep: 2, prepMin: 5 });
 });
 
 test('D-49: Add all skips a banned song and counts it in cantMake; every other song is added', async () => {
