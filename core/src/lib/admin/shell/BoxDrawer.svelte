@@ -251,10 +251,6 @@
 		height: var(--enc-size-icon-sm);
 		color: var(--enc-color-status-error-text);
 	}
-	.banner p {
-		margin: var(--enc-space-3xs) 0 0;
-		font-size: var(--enc-font-size-phone-small);
-	}
 	.lnk {
 		display: inline-flex;
 		align-items: center;

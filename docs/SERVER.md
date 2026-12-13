@@ -491,7 +491,8 @@ into a worker's file, so it survives eviction and a remake (`src/lib/server/jobs
     reports, remake options and its lyrics: the shown lines (200, or all with `?lines=all`), their source, the
     sources it has, the nudge and the rev.
   - `PUT /api/admin/library/{id}/lyrics { source?, offsetMs?, lines?: {index, text}[], rev? }` answers
-    `{ undo, lineCount, rev }` and sends a room `queue:sync`, so the TV picks up the new ref at once. `source`
+    `{ undo, lineCount, rev, undoMs }` (`undoMs` is how long `undo` holds, which A-12's toast lasts) and sends a
+    room `queue:sync`, so the TV picks up the new ref at once. `source`
     (`lrclib`, `captions`, `asr`) re-times that stored candidate; `null` is Back to automatic (shortcut: not in
     D-46, for the old song page). `lines` edits the shown lines by index: one past the end adds a line, an empty one
     drops it (up to 400 of 300 characters), and the whole text is re-timed. A source and line edits in one save are
@@ -2353,7 +2354,8 @@ and serves nothing, so the worst case is a byte count in the admin library total
   is who asked and `admin` is the oldest admin login's display name, or null when there is none (the client then
   says "the box's admin", DL-BLD-57). `POST /api/admin/needs-you/ask-{checkId}/seen` (admin only) marks it seen
   (D-46): a `needs_you_seen` row by item id, so the item stays in Needs you with `seen: true` and the phone keeps
-  "Asked …". `DELETE` on the same path is its Undo, within 10 s of the mark (`410 undo_expired` after; `404` when it
+  "Asked …". It answers `{ undoMs }`, the window the admin's Undo toast lasts. `DELETE` on the same path is its
+  Undo, within 10 s of the mark (`410 undo_expired` after; `404` when it
   isn't marked). Asking again, or the check reporting ready, clears the ask and the flag. An ask reaches a connected admin as an
   `admin.needs-you` delta within one 250 ms window ([The admin channel](#the-admin-channel)); otherwise it is stored
   and the admin sees it at their next sign-in.

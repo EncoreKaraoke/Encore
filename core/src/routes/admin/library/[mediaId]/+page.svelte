@@ -6,7 +6,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { DELETE_UNDO_MS, songDisplay, type Media } from '$lib/contract';
+	import { songDisplay, type Media } from '$lib/contract';
 	import type { LibraryDeleteAnswer, LibraryDetail, RemakeAnswer } from '$lib/contract/admin-http';
 	import { auditMedia, LIBRARY_CHANGED, madeWithLine, STATE_TAG } from '$lib/admin/library';
 	import { t } from '$lib/copy/en-admin';
@@ -119,14 +119,18 @@
 		const ok = await lyrics.save(id, edit);
 		if (!ok) return false;
 		await reread();
-		toast.action(f.saved, {
-			durationMs: DELETE_UNDO_MS,
-			label: t.admin.library.undo,
-			onaction: async () => {
-				if (!(await lyrics.undo(id))) toast.fail(t.admin.common.undoFailed, { durationMs: 4000 });
-				else if (id === mediaId) await reread();
-			}
-		});
+		// What is left of the server's window once the re-read is in.
+		const undoMs = lyrics.undoMs(id);
+		if (!undoMs) toast.info(f.saved, { durationMs: 3000 });
+		else
+			toast.action(f.saved, {
+				durationMs: undoMs,
+				label: t.admin.library.undo,
+				onaction: async () => {
+					if (!(await lyrics.undo(id))) toast.fail(t.admin.common.undoFailed, { durationMs: 4000 });
+					else if (id === mediaId) await reread();
+				}
+			});
 		return true;
 	}
 

@@ -42,10 +42,18 @@ const save = (impl: () => Promise<Response>, edit: LyricsEdit = EDIT) =>
 test('a 200 resolves true, says nothing, and opens the undo window', async () => {
 	// The body the endpoint really returns on success, so the shape this reads is the shape it gets.
 	const { out, said } = await withFetch(
-		() => jsonRes({ ok: true, data: { undo: 'u', lineCount: 3, rev: 1 } }, 200),
-		async (s) => ({ ok: await s.save('m1', EDIT), undoable: s.canUndo('m1'), other: s.canUndo('m2') })
+		() => jsonRes({ ok: true, data: { undo: 'u', lineCount: 3, rev: 1, undoMs: 7_000 } }, 200),
+		async (s) => ({
+			ok: await s.save('m1', EDIT),
+			undoable: s.canUndo('m1'),
+			other: s.canUndo('m2'),
+			window: s.undoMs('m1')
+		})
 	);
-	expect(out).toEqual({ ok: true, undoable: true, other: false });
+	// The toast lasts the server's window, not a number of the page's own.
+	expect(out).toMatchObject({ ok: true, undoable: true, other: false });
+	expect(out.window).toBeGreaterThan(6_000);
+	expect(out.window).toBeLessThanOrEqual(7_000);
 	// A landed write is reported by the page re-reading itself, NOT by a refusal.
 	expect(said).toEqual([]);
 });
@@ -167,7 +175,7 @@ async function undoAfterSave(undo: () => Promise<Response>) {
 		(url, init) => {
 			const accept = new Headers(init?.headers).get('accept');
 			sent.push({ url, method: init?.method, accept, body: JSON.parse(String(init?.body)) });
-			return sent.length === 1 ? jsonRes({ ok: true, data: { undo: 'tok' } }, 200) : undo();
+			return sent.length === 1 ? jsonRes({ ok: true, data: { undo: 'tok', undoMs: 10_000 } }, 200) : undo();
 		},
 		async (s) => (await s.save('m 1', EDIT)) && s.undo('m 1')
 	);

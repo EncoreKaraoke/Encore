@@ -446,7 +446,10 @@ test('D-14/D-46 seen: marked seen, the ask stays (flag set) and the phone keeps 
 	expect((await seen(ev(maya.cookies, 'POST', { id: 'ask-make' }))).status).toBe(403);
 	expect((await seen(ev(adminOf(app), 'POST', { id: 'ask-space' }))).status).toBe(404);
 	expect((await seen(ev(adminOf(app), 'POST', { id: 'make' }))).status).toBe(404);
-	expect((await seen(ev(adminOf(app), 'POST', { id: 'ask-make' }))).status).toBe(200);
+	const marked = await seen(ev(adminOf(app), 'POST', { id: 'ask-make' }));
+	expect(marked.status).toBe(200);
+	// The admin home's Undo toast lasts the window the server answers.
+	expect((await marked.json()).data).toEqual({ undoMs: 10_000 });
 	expect(seenIds(app.db)).toEqual(new Set(['ask-make']));
 	expect((await checkOf(maya.cookies, 'make')).askedAdmin).toBeDefined();
 

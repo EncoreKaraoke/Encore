@@ -9,7 +9,7 @@
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy/en-admin';
 	import type { AdminSnapshot } from '$lib/contract/state';
-	import type { Metrics } from '$lib/contract/admin-http';
+	import type { Metrics, NeedsYouSeenAnswer } from '$lib/contract/admin-http';
 	import { adminRequest } from './api';
 	import { adminStore as s } from './store.svelte';
 	import { firstRun, glance, hiddenFor, hiddenTag, needsRows, showsFirstRun, type NeedsRow } from './home';
@@ -37,10 +37,9 @@
 	import { toast } from '$lib/components/enc/toast/toast';
 
 	const h = t.admin.home;
-	// ADM-SH-23, DL-BLD-301: Undo lives in a 5 s toast, except Mark as seen's, which the server takes back only inside
-	// its 10 s window (needs-you-seen.ts), so its toast lasts that window.
+	// ADM-SH-23, DL-BLD-301: Undo lives in a 5 s toast, except Mark as seen's, which lasts the window the server
+	// answers (`undoMs`), since only inside it will the server take the mark back.
 	const UNDO_MS = 5_000;
-	const SEEN_UNDO_MS = 10_000;
 	type CheckId = 'make' | 'space' | 'join';
 	type Hidden = AdminSnapshot['hidden'][number];
 
@@ -154,15 +153,17 @@
 	async function seen(id: string, on = true) {
 		seenOver = { ...seenOver, [id]: on };
 		const res = s.fixture
-			? { ok: true as const }
-			: await call(`/api/admin/needs-you/${encodeURIComponent(id)}/seen`, { method: on ? 'POST' : 'DELETE' });
+			? { ok: true as const, data: { undoMs: UNDO_MS } }
+			: await call<NeedsYouSeenAnswer>(`/api/admin/needs-you/${encodeURIComponent(id)}/seen`, {
+					method: on ? 'POST' : 'DELETE'
+				});
 		if (!res.ok) {
 			seenOver = { ...seenOver, [id]: !on };
 			return failed(!on);
 		}
 		if (on)
 			toast.action(h.toast.seen, {
-				durationMs: SEEN_UNDO_MS,
+				durationMs: res.data.undoMs,
 				label: t.admin.library.undo,
 				onaction: () => void seen(id, false)
 			});
@@ -179,10 +180,10 @@
 	}
 	onMount(() => {
 		void loadMetrics();
-		const seen = () => document.visibilityState === 'visible' && void loadMetrics();
-		const timer = setInterval(seen, 60_000);
-		document.addEventListener('visibilitychange', seen);
-		return () => (clearInterval(timer), document.removeEventListener('visibilitychange', seen));
+		const reread = () => document.visibilityState === 'visible' && void loadMetrics();
+		const timer = setInterval(reread, 60_000);
+		document.addEventListener('visibilitychange', reread);
+		return () => (clearInterval(timer), document.removeEventListener('visibilitychange', reread));
 	});
 
 	const openDrawer = (e: MouseEvent) => {
