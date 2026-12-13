@@ -12,6 +12,7 @@ import {
 	ops,
 	rowOf,
 	rows,
+	SAID,
 	setLocks,
 	shift,
 	singers,
@@ -61,7 +62,7 @@ test('LINE-EDIT-60 (H-06-AT-09, host, a song playing): the host gets no bypass; 
 		await takeHost(sam);
 		await openLine(sam);
 		const title = await titleOf(sam, 'Wu');
-		const live = rowOf(sam, 'Wu').locator('[aria-live="polite"]');
+		const live = sam.locator(SAID);
 		await rowOf(sam, 'Wu').locator('button.grip').focus();
 		for (const key of ['Space', 'ArrowUp', 'ArrowUp', 'ArrowUp']) await sam.keyboard.press(key);
 		await expect(live).toHaveText(en.line.sr.at(title, 2, 4) + en.line.sr.held);
@@ -175,7 +176,7 @@ test('#5310 (H-06 §7, §11): a lock landing mid-drag puts the row back and send
 		await expect(wu.locator('button.grip')).toHaveCount(0, TOAST);
 		await expect(wu).not.toHaveClass(/\bdrag\b/);
 		expect(await wu.evaluate((el) => (el as HTMLElement).style.transform)).toBe('');
-		await expect(wu.locator('[aria-live="polite"]')).toHaveText(en.line.sr.putBack(title, 4));
+		await expect(sam.locator(SAID)).toHaveText(en.line.sr.putBack(title, 4));
 		await sam.mouse.up();
 		// By keyboard: picked up and moved, then the lock lands; the row is not dropped where it was.
 		await setLocks(alex, []);

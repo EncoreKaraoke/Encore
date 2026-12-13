@@ -6,7 +6,19 @@ import { test, expect, expectScreen } from '../../world/flow-room';
 import { en } from '$lib/copy/en';
 import { toast } from '../../world/toast';
 import { sendPlayerCommand } from '../probe/audio-probe-support';
-import { dragGrip, LINE, lineRoom, openLine, ops, rowOf, rows, singers, titleOf, touchPhone } from './line-edit-room';
+import {
+	dragGrip,
+	LINE,
+	lineRoom,
+	openLine,
+	ops,
+	rowOf,
+	rows,
+	SAID,
+	singers,
+	titleOf,
+	touchPhone
+} from './line-edit-room';
 
 const START = ['Yan', 'You', 'Xi', 'Wu'];
 const TOAST = { timeout: 10_000 };
@@ -45,7 +57,7 @@ test('LINE-EDIT-04…09 (G-20-AT-07): Xi`s grip by keyboard says each step, drop
 		await openLine(sam);
 		const title = await titleOf(sam, 'Xi');
 		const grip = rowOf(sam, 'Xi').locator('button.grip');
-		const live = rowOf(sam, 'Xi').locator('[aria-live="polite"]');
+		const live = sam.locator(SAID);
 		await grip.focus();
 		// LINE-EDIT-04: an arrow before Space moves nothing.
 		await sam.keyboard.press('ArrowDown');
@@ -70,7 +82,7 @@ test('LINE-EDIT-04…09 (G-20-AT-07): Xi`s grip by keyboard says each step, drop
 		await sam.keyboard.press('Space');
 		await sam.keyboard.press('ArrowUp');
 		await sam.keyboard.press('Escape');
-		await expect(rowOf(sam, 'Xi').locator('[aria-live="polite"]')).toHaveText(en.line.sr.putBack(title, 4));
+		await expect(sam.locator(SAID)).toHaveText(en.line.sr.putBack(title, 4));
 		await expect(sam.locator(LINE)).toBeVisible();
 		expect(ops(cmds, 'line.move')).toHaveLength(1);
 		expect(await singers(sam)).toEqual(['Yan', 'You', 'Wu', 'Xi']);
@@ -88,10 +100,11 @@ test('LINE-EDIT-10, 11 (H-06-AT-10): Wu`s row by keyboard from 4th to 2nd says s
 		const title = await titleOf(sam, 'Wu');
 		await rowOf(sam, 'Wu').locator('button.grip').focus();
 		// Up two, past Xi and Sam: 2nd, right behind Yan's On deck row, which keeps its spot (proposal 14).
-		for (const key of ['Space', 'ArrowUp', 'ArrowUp', 'Space']) await sam.keyboard.press(key);
-		await expect(rowOf(sam, 'Wu').locator('[aria-live="polite"]')).toContainText(
-			en.line.sr.dropped(title, 2).split('.')[0]!
-		);
+		for (const key of ['Space', 'ArrowUp', 'ArrowUp']) await sam.keyboard.press(key);
+		await expect(sam.locator(SAID)).toContainText(en.line.sr.at(title, 2, 4));
+		await sam.keyboard.press('Space');
+		// The drop's words give way to the move's answer in the line's one region (#5555): Yan is still up next.
+		await expect(sam.locator(SAID)).toHaveText(en.line.sr.saved, TOAST);
 		await expect.poll(() => singers(sam), TOAST).toEqual(['Yan', 'Wu', 'You', 'Xi']);
 		// LINE-EDIT-10
 		await expect(toast(sam).getByText(tvLine('move', 'Wu'))).toBeVisible(TOAST);
@@ -194,7 +207,7 @@ test('LINE-EDIT-18, 19 (G-20-AT-09): Undo after the song on stage changed says i
 		// The song on stage moves on before the tap: Zed's ends, Yan's starts.
 		await sendPlayerCommand(sam, { cmd: 'skip' });
 		await expect(sam.locator(LINE)).not.toContainText('Yan', TOAST);
-		await undo.click();
+		// The toast turns too late the moment the stage moves, with no tap to wait for (G-20 §7, #4964).
 		// LINE-EDIT-18
 		const late = toast(sam).getByText(en.toast.tooLate(en.toast.why.songChanged));
 		await expect(late).toBeVisible(TOAST);
@@ -214,7 +227,7 @@ test('G-20-AT-07, proposal 14: a grip stops one row below Yan`s On deck row, by 
 	try {
 		await openLine(sam);
 		const title = await titleOf(sam, 'You');
-		const live = rowOf(sam, 'You').locator('[aria-live="polite"]');
+		const live = sam.locator(SAID);
 		await rowOf(sam, 'You').locator('button.grip').focus();
 		// Already right behind Yan: up says why it stays, and the drop moves nothing.
 		for (const key of ['Space', 'ArrowUp']) await sam.keyboard.press(key);

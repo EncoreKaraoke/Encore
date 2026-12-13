@@ -55,10 +55,10 @@ test('Flow 06 · previous song ends → the TV stages Sam · Valerie; the phone:
 }) => {
 	const { page, tv } = await samSings(room);
 	await at(room, 'theo', 'youre-up', async () => {
-		// `youre-up` stages Sam's song on the TV (T-04, Sam · Valerie); T-03's own intro is a TV state of its own
-		// (tv/T-03.spec.ts), which this phone state can't load with.
-		await expectScreen(tv.page, 'T-04');
-		const stage = tv.page.locator('[data-screen="T-04"]');
+		// `youre-up` is Sam's song in its intro, so the TV holds it on T-03 (Here we go, Sam · Valerie) until Start (#5399): a song
+		// in its intro plays nothing.
+		await expectScreen(tv.page, 'T-03');
+		const stage = tv.page.locator('[data-screen="T-03"]');
 		await expect(stage).toContainText('Sam', QUICK);
 		await expect(stage).toContainText('Valerie', QUICK);
 		await expectScreen(page, 'G-24');
