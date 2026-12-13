@@ -9,6 +9,7 @@ import { en } from '$lib/copy/en';
 import { quality, watchQuality } from '../../../parity/quality';
 import { readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { toastSaying } from '../../world/toast';
 
 const PAGE = '[data-screen="C-02"]';
 // C13's segmented control is a toggle group (`role="group"`) of radios, named by the row's label.
@@ -127,7 +128,8 @@ test.describe('previewed', () => {
 			await expect.poll(() => samSaid.length, { timeout: 10_000 }).toBe(i + 1);
 		}
 		expect(samSaid).toEqual(['ack', 'ack', 'ack', 'pick_limit']);
-		await expect(sam.getByText(en.errors.pick_limit)).toBeVisible({ timeout: 10_000 });
+		// The toast on screen: the toaster's hidden live region carries the same words (#5450).
+		await expect(toastSaying(sam, en.errors.pick_limit)).toBeVisible({ timeout: 10_000 });
 		await worker.stop();
 	});
 
