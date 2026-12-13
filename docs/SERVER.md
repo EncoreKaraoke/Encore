@@ -3415,7 +3415,7 @@ is the history. The narrative is in `docs/ARCHITECTURE.md` §7; these are the in
   `ENCORE_THREADS` is set by hand. `warmSeparator` (`job_attempts.warm_separator`) says whether torch demucs stayed loaded between songs, so a
   warm stems attempt can be told from a cold one; a fetch gets none, like `threads`. `handSet`
   names which of `PROFILE_SETTINGS` the worker's operator set by hand (comma-joined; `''` means none, and
-  `NULL` means a worker too old to say). hello's `asrCompute` must be one of `ASR_COMPUTE_TYPES`, `warmup` and
+  `NULL` means a worker too old to say); `roformerDevice` there means `ENCORE_ROFORMER_DEVICE` was set (#5660). hello's `asrCompute` must be one of `ASR_COMPUTE_TYPES`, `warmup` and
   `warmSeparator` booleans, and `handSet` an array of at most 32 entries, of which only known names are kept, so nothing but
   the allowlist reaches the column. `warmup` says whether the worker's boot warm-up ran, because without it the
   first song pays every model load, so a slow attempt can be told from a cold box (#4351); a fetch gets none.

@@ -268,6 +268,7 @@ class Config:
             "asrBatch": self.asr_batch is not None,
             "warmup": self.warmup is not None,
             "warmSeparator": self.warm_separator is not None,
+            "roformerDevice": self.roformer_device is not None,
         }
         return tuple(name for name, by_hand in chosen.items() if by_hand)
 
