@@ -2,7 +2,7 @@ import './svelte-module';
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import type { Delta, RoomSnapshot, ServerFrame } from '$lib/party/types';
-import type { PartySocket } from '$lib/party/client';
+import type { ChannelOptions, PartyClientOptions, PartySocket, PhoneOptions } from '$lib/party/client';
 import { LEFT_CLOSE_CODE, TV_RESCREEN_CLOSE_CODE } from '$lib/contract';
 import { ADMIN_REFUSED_CLOSE_CODE } from '$lib/contract/socket';
 import { tvScreenId } from '$lib/tv/screen-id';
@@ -13,6 +13,16 @@ import { at } from '$test';
 const { PartyStore } = await import('$lib/party/store.svelte');
 const { PartyClient, BACKOFF_MS, DIAL_TIMEOUT_MS, FULL_RETRY_MS, HEARTBEAT_MS, LIVENESS_MS, openParty } =
 	await import('$lib/party/client');
+
+/** A channel of any role on a party store: what these tests read of an admin's store, a party store has too. */
+function onParty(
+	role: PartyClientOptions['role'],
+	store: InstanceType<typeof PartyStore>,
+	o: ChannelOptions
+): PartyClientOptions {
+	if (role === 'admin') return { ...o, role, store: store as never };
+	return role === 'tv' ? { ...o, role, store } : { ...o, role, store };
+}
 
 const snap = (m: string): RoomSnapshot =>
 	JSON.parse(readFileSync(at(`tests/fixtures/party/${m}.json`), 'utf8')).snapshot;
@@ -71,7 +81,7 @@ function clock() {
 function setup(
 	o: {
 		online?: () => boolean;
-		coalesce?: ConstructorParameters<typeof PartyClient>[0]['coalesce'];
+		coalesce?: PhoneOptions['coalesce'];
 		onSnapshot?: () => void;
 		onBuild?: (build: string) => void;
 		onNotice?: ConstructorParameters<typeof PartyClient>[0]['onNotice'];
@@ -392,18 +402,18 @@ for (const role of ['phone', 'tv', 'admin'] as const)
 		const c = clock();
 		const sockets: FakeSocket[] = [];
 		let drops = 0;
-		const client = new PartyClient({
-			role,
-			store: new PartyStore() as never,
-			connect: (url) => (sockets.push(new FakeSocket(url)), sockets.at(-1)!),
-			onDrop: () => drops++,
-			bindLifecycle: false,
-			isVisible: () => true,
-			isOnline: () => true,
-			random: () => 0.5,
-			setTimeoutFn: c.set,
-			clearTimeoutFn: c.clear
-		});
+		const client = new PartyClient(
+			onParty(role, new PartyStore(), {
+				connect: (url) => (sockets.push(new FakeSocket(url)), sockets.at(-1)!),
+				onDrop: () => drops++,
+				bindLifecycle: false,
+				isVisible: () => true,
+				isOnline: () => true,
+				random: () => 0.5,
+				setTimeoutFn: c.set,
+				clearTimeoutFn: c.clear
+			})
+		);
 		client.open();
 		const stuck = sockets[0]!;
 		c.advance(DIAL_TIMEOUT_MS - 1);
@@ -1002,16 +1012,16 @@ for (const [code, role] of [
 		const store = new PartyStore();
 		const c = clock();
 		const sockets: FakeSocket[] = [];
-		const client = new PartyClient({
-			role,
-			store,
-			connect: (u) => (sockets.push(new FakeSocket(u)), sockets.at(-1)!),
-			bindLifecycle: false,
-			isVisible: () => true,
-			random: () => 0.5,
-			setTimeoutFn: c.set,
-			clearTimeoutFn: c.clear
-		});
+		const client = new PartyClient(
+			onParty(role, store, {
+				connect: (u) => (sockets.push(new FakeSocket(u)), sockets.at(-1)!),
+				bindLifecycle: false,
+				isVisible: () => true,
+				random: () => 0.5,
+				setTimeoutFn: c.set,
+				clearTimeoutFn: c.clear
+			})
+		);
 		client.open();
 		sockets[0]!.open();
 		sockets[0]!.drop(code);

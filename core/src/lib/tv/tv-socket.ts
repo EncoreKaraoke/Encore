@@ -1,7 +1,7 @@
 // #5463: the TV page's one socket (PartyClient, `role=tv`, TV-46/TV-47), out of TvApp. It dials this page's own
 // origin, times the page against core's clock on each open (#2771), asks the room for whole again when the page is back
 // in view (TV-43, TVS-34), and hands the frames TvApp acts on to its hooks.
-import { openParty, type PartyClient, type PartySocket } from '$lib/party/client';
+import { openParty, type PartyClient } from '$lib/party/client';
 import { createCoalescer } from '$lib/party/coalesce';
 import { tvScreenId } from './screen-id';
 import { reloadFor } from './reload-order';
@@ -39,8 +39,7 @@ export function openTvSocket(o: TvSocketOptions): TvSocket {
 		holdOffline: o.holdOffline,
 		tv: o.store,
 		// TV-46: this page's own origin, never a configured one.
-		connect: (path) =>
-			watchSocket(new WebSocket(`${location.origin.replace(/^http/, 'ws')}${path}`)) as unknown as PartySocket,
+		connect: (path) => watchSocket(new WebSocket(`${location.origin.replace(/^http/, 'ws')}${path}`)),
 		coalesce: (apply) => createCoalescer(1000 / o.uiHz, apply, { leading: true }),
 		screenId: (fresh) => tvScreenId(undefined, fresh),
 		onBuild: o.onBuild,
