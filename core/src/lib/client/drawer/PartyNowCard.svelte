@@ -68,8 +68,8 @@
 		const mine = next.singer.singerId === meId || next.partner?.singerId === meId;
 		return { names: t.cheer.names(name(next.singer.singerId) ?? '', b), many: !!b || mine };
 	});
-	// #2980: an idle room with a ready turn (a reboot healed it idle) gets the old dock's Play: the server's `play`
-	// starts the next ready song when nothing is on. A turn reads `queued` only once its song is ready (`preparing`
+	// #2980: an idle room with a ready turn (it waits behind a between-songs card, #5264) gets the old dock's Play: the
+	// server's `play` ends the card and starts the next ready song. A turn reads `queued` only once its song is ready (`preparing`
 	// while it is made, room-snapshot.ts); `Turn.ready` is the singer's "I'm ready" (D-37), not the song's.
 	const canStart = $derived(!party.now && party.lineOrder.some((id) => party.turns.get(id)?.status === 'queued'));
 	const cheers = $derived({
