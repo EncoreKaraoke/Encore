@@ -92,6 +92,8 @@ export const en = keepDots({
 			loudest: (n: number) => ({ lead: 'Loudest: ', tail: ` · ${people(n)}` }),
 			// Lean (#3548): the night's line alone.
 			savedLine: (nightLine: string) => nightLine,
+			// DL-BLD-320: the one who ended a night nobody sang in.
+			savedNoSongs: 'You ended the night. Thanks for coming.',
 			keep: 'Keep my songs',
 			seeNight: 'See your night',
 			undo: 'Undo: keep the party going',
