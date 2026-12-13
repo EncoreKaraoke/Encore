@@ -231,9 +231,9 @@ export function fixtureHistory(at: Moment): RoomHistory {
 	};
 }
 
-/** The served room's answer to a library read (G-07's See all, G-06's search, G-11's surprise; G-05's shelves are a
- *  read, `fixtureRead`), with its routes' own checks on the query; null for any other path, which goes on to the real
- *  route. */
+/** The served room's answer to a library read (G-07's See all, G-06's search; G-05's shelves and G-11's surprise are
+ *  reads, `fixtureRead`), with its routes' own checks on the query; null for any other path, which goes on to the
+ *  real route. */
 export function answerLibrary(room: FixtureRoom, url: URL): Response | null {
 	const q = url.searchParams;
 	const shelf = SHELF_PATH.exec(url.pathname)?.[1];
@@ -260,14 +260,6 @@ export function answerLibrary(room: FixtureRoom, url: URL): Response | null {
 	if (songId !== undefined && songId !== 'search') {
 		const detail = fixtureSongDetail(room, songId);
 		if (detail) return ok(detail);
-	}
-	if (url.pathname === '/api/room/surprise') {
-		const seed = q.get('seed');
-		if (seed !== null && !/^(\d{1,10}|[a-z0-9-]{1,64})$/.test(seed)) return no(400, 'bad_request');
-		// `surprise-empty` (G-11-AT-07): too few qualify.
-		if (room.surpriseEmpty) return ok({ song: null });
-		const song = fixtureSurprise(room.at, room.snapshot, room.sungTonight, q.get('not'), seed);
-		return ok({ song });
 	}
 	return null;
 }

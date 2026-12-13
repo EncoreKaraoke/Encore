@@ -36,7 +36,13 @@ import type { MeNights, NightRecap, TonightRecap } from '$lib/contract/nights';
 import { joinedSingerId } from '$lib/server/host-gate';
 import { SESSION_COOKIE } from '$lib/server/singers/repository';
 import { fixturesOn, isLoopbackAddress, isLoopbackHost } from '$lib/server/loopback';
-import { answerLibrary, fixtureCratePage, fixtureShelves, fixtureSongs as librarySongs } from './fixture-library';
+import {
+	answerLibrary,
+	fixtureCratePage,
+	fixtureShelves,
+	fixtureSongs as librarySongs,
+	fixtureSurprise
+} from './fixture-library';
 import { isPhase } from '$lib/server/crates/service';
 import { answerJoin } from './fixture-join';
 import { answerLibraryDetail, answerMetrics, fixtureJobsOn } from './fixture-metrics';
@@ -272,6 +278,12 @@ export function fixtureRead(event: ReadEvent, key: ReadKey): Read<unknown> | nul
 	if (!current || current.holdLoads || !fixturesOn() || !localCaller(event) || !joinedSingerId(event.cookies))
 		return null;
 	if (key.kind === 'playlists') return readOk(fixturePlaylists(current, key.songId));
+	if (key.kind === 'surprise') {
+		if (key.seed !== null && !/^(\d{1,10}|[a-z0-9-]{1,64})$/.test(key.seed)) return readFail(400, 'bad_request');
+		// `surprise-empty` (G-11-AT-07): too few qualify.
+		if (current.surpriseEmpty) return readOk({ song: null });
+		return readOk({ song: fixtureSurprise(current.at, current.snapshot, current.sungTonight, key.not, key.seed) });
+	}
 	if (key.kind === 'shelves') {
 		if (key.phase !== null && !isPhase(key.phase)) return readFail(400, 'bad_request');
 		return readOk(fixtureShelves(current, key.phase));

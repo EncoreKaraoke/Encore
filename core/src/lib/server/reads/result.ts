@@ -34,4 +34,5 @@ export type ReadKey =
 	| { kind: 'crates'; query: URLSearchParams }
 	| { kind: 'crate'; id: string }
 	| { kind: 'shelves'; phase: string | null }
-	| { kind: 'playlists'; songId: string | null };
+	| { kind: 'playlists'; songId: string | null }
+	| { kind: 'surprise'; not: string | null; seed: string | null };

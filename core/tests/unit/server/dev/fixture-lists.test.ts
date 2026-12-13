@@ -190,6 +190,24 @@ describe('fixture playlists and crates (#3021)', () => {
 		expect(await handleFixture(event('/api/room/shelves', { token }))).toBeNull();
 	});
 
+	test("Surprise me is a read too (#5577): the prototype's pick, its seed rule, and surprise-empty's none", async () => {
+		on();
+		await serve({ at: 'theo' });
+		const token = joinedToken();
+		const pick = (seed: string | null, t: string | undefined = token) =>
+			fixtureRead(event('/api/room/surprise', { token: t }) as never, { kind: 'surprise', not: null, seed });
+		expect(pick('no such')).toEqual({ ok: false, status: 400, code: 'bad_request' });
+		expect(pick('42')?.ok).toBe(true);
+		// G-11 §6 (#4961): a seed may name the song.
+		expect(pick('valerie')?.ok).toBe(true);
+		expect(pick(null, '')).toBeNull();
+		expect(await handleFixture(event('/api/room/surprise', { token }))).toBeNull();
+		// G-11-AT-07 `surprise-empty`: too few qualify.
+		await serve({ at: 'arrive', state: 'surprise-empty' });
+		expect(pick(null)).toEqual({ ok: true, data: { song: null } });
+		await serve({ at: 'theo' });
+	});
+
 	test('every other request falls through to the route: fixtures off, not local, not joined, held, a write', async () => {
 		on();
 		await serve({ at: 'theo' });
@@ -213,11 +231,11 @@ describe('fixture playlists and crates (#3021)', () => {
 		await serve({ at: 'theo' });
 	});
 
-	test("the library's reads (See all, search, surprise) fall through the same way (#3020, #3105)", async () => {
+	test("the library's reads (See all, search) fall through the same way (#3020, #3105)", async () => {
 		on();
 		await serve({ at: 'theo' });
 		const token = joinedToken();
-		const paths = ['/api/room/shelves/nope', '/api/songs/search?q=a', '/api/room/surprise'];
+		const paths = ['/api/room/shelves/nope', '/api/songs/search?q=a'];
 		for (const path of paths) {
 			expect(await handleFixture(event(path, { token }))).not.toBeNull();
 			delete process.env.ENCORE_FIXTURES;
