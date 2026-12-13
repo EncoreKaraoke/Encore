@@ -672,13 +672,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// H-05's song card is the drawer's, opened at its first snap as G-27's.
 	'H-05 Song card, no host': { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
 	'H-05 Someone else host, Skip locked': { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
-	'H-05 Your own song (End song)': {
-		p390: G27_SNAP,
-		p320: G27_SNAP,
-		t768: G27_SNAP,
-		w1024: SING_PAUSE,
-		w1280: SING_PAUSE
-	},
+	'H-05 Your own song (End song)': { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
 	'H-05 Your own song (End song) 2': {
 		p390: SING_START,
 		p320: SING_START,
