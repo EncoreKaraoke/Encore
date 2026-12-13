@@ -6,6 +6,7 @@
 import { REMOVE_UNDO_MS, type QueueEntry, type RoomPerson } from '../../contract';
 import type { EncoreApp } from '../app';
 import { serverHub } from '../app';
+import { perApp } from '../per-app';
 import { QUEUE_CHANGED } from '../realtime/hub';
 import type { Actor } from '../capabilities';
 import { handlePlayerCommand } from '../realtime/player';
@@ -34,17 +35,16 @@ interface Removed {
 	until: number;
 }
 
-const removedByApp = new WeakMap<EncoreApp, Map<string, Removed>>();
+const removedByApp = perApp('remove.removed', () => new Map<string, Removed>());
 function removedOf(app: EncoreApp): Map<string, Removed> {
-	let m = removedByApp.get(app);
-	if (!m) removedByApp.set(app, (m = new Map()));
+	const m = removedByApp(app);
 	for (const [id, r] of m) if (r.until <= app.now()) m.delete(id);
 	return m;
 }
 
 /** The night's close: a removal's Undo ends with the night it was made in (#4850). */
 export function forgetRemovals(app: EncoreApp): void {
-	removedByApp.delete(app);
+	removedByApp.drop(app);
 }
 
 function mayRemove(app: EncoreApp, actor: Actor, targetId: string): boolean {

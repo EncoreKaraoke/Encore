@@ -18,6 +18,7 @@ import { isPrivateSource } from '../discovery';
 import { isUnreachableJoinOrigin } from '../loopback';
 import { configuredOrigin, joinCandidates, startupAddress } from '../public-origin';
 import { maxPhonesFromEnv } from '../singers/join';
+import { perApp } from '../per-app';
 
 // ── Rules (A-16) ──
 
@@ -67,7 +68,7 @@ export function parseRulesPatch(body: unknown): RulesPatch | null {
 // ── Network (A-14) ──
 
 /** The box's last check of its own join address, per app. */
-const lastChecks = new WeakMap<EncoreApp, NonNullable<NetworkInfo['lastCheck']>>();
+const lastCheckOf = perApp('box-settings.lastCheck', (): { check?: NonNullable<NetworkInfo['lastCheck']> } => ({}));
 
 /** A saved address that is neither the box's own, ENCORE_PUBLIC_ORIGIN nor a browser's LAN address (`here`) is one
  *  typed for an https proxy. */
@@ -128,7 +129,7 @@ export function networkOf(app: EncoreApp, requestUrl?: URL): NetworkInfo {
 	// A browser's address once saved stays a choice, whichever browser asks.
 	if (isHere(stored)) add(stored, 'here');
 	const joinOrigin = startupAddress() ?? '';
-	const check = lastChecks.get(app);
+	const { check } = lastCheckOf(app);
 	return { joinOrigin, options, https: joinOrigin.startsWith('https:'), ...(check ? { lastCheck: check } : {}) };
 }
 
@@ -160,7 +161,7 @@ export async function checkNetwork(
 			error = err instanceof Error && err.name === 'TimeoutError' ? 'no answer in 5 s' : 'could not connect';
 		}
 	const result = { ok, at: new Date(app.now()).toISOString(), ...(error ? { error } : {}) };
-	lastChecks.set(app, { ...result, serverOk: ok });
+	lastCheckOf(app).check = { ...result, serverOk: ok };
 	return result;
 }
 

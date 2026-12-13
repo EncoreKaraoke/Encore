@@ -22,44 +22,45 @@ import { partnerNotReady, turnRole } from './duet-op';
 import { HELD_SEC, REANCHOR_SEC } from './playhead-jump';
 import { firstLineSec } from './lead-in';
 import { playableMadeKey } from '../media/made-keys';
+import { perApp } from '../per-app';
 
-/** The stage's per-room state (the start confirm, the failure hold, the intro, the TV's playhead anchor) and the
- *  numbers its timers check. On globalThis because server.ts and the SvelteKit bundle each load their own copy of this
- *  module: a route's skip and a socket's read must see one hold and one intro (#2663), as night-end's state is (#2646). */
+/** The numbers the stage's timers check, and below, its per-room state (the start confirm, the failure hold, the
+ *  intro, the TV's playhead anchor) in a perApp slot. Both on globalThis because server.ts and the SvelteKit bundle each
+ *  load their own copy of this module: a route's skip and a socket's read must see one hold and one intro (#2663), as
+ *  night-end's state is (#2646). */
 const STAGE_KEY = Symbol.for('encore.playerStage');
 interface Stage {
-	awaiting: WeakMap<object, { id: string; n: number }>;
-	heldForNotice: WeakMap<object, { id: string; hold: number; failedId: string }>;
-	fallbackDue: WeakSet<object>;
-	introFor: WeakMap<object, { id: string; n: number }>;
-	/** The song on the lead-in path (DL-OWN-22) and when T-03 hands it to T-04; `headRev`: the playhead it started on. */
-	leadIn: WeakMap<object, { id: string; until: number; headRev: number }>;
-	/** The turn a pause took out of its intro (#4641). */
-	pausedIntro: WeakMap<object, string>;
-	anchors: WeakMap<object, { entryId: string; sec: number; at: number }>;
-	endWatch: WeakMap<object, EndWatch>;
-	/** The song a skip's Undo put back, by its `startedAt`: its start was already told (#4639 lane). */
-	resumed: WeakMap<object, { id: string; at: number | null }>;
 	awaitCount: number;
 	holdCount: number;
 	introCount: number;
 	endCount: number;
 }
 const stage = ((globalThis as Record<symbol, unknown>)[STAGE_KEY] ??= {
-	awaiting: new WeakMap(),
-	heldForNotice: new WeakMap(),
-	fallbackDue: new WeakSet(),
-	introFor: new WeakMap(),
-	leadIn: new WeakMap(),
-	pausedIntro: new WeakMap(),
-	anchors: new WeakMap(),
-	endWatch: new WeakMap(),
-	resumed: new WeakMap(),
 	awaitCount: 0,
 	holdCount: 0,
 	introCount: 0,
 	endCount: 0
 } satisfies Stage) as Stage;
+
+/** One room's stage, keyed by its state; a field is absent while the room has none. */
+interface RoomStage {
+	awaiting?: { id: string; n: number };
+	heldForNotice?: { id: string; hold: number; failedId: string };
+	/** The fallback came while NO TV was connected: the song stays paused (nobody could hear it, and no phone is told
+	 *  "You're up" for it) until a TV says hello, and then starts from 0 with that TV's card. */
+	fallbackDue?: boolean;
+	introFor?: { id: string; n: number };
+	/** The song on the lead-in path (DL-OWN-22) and when T-03 hands it to T-04; `headRev`: the playhead it started on. */
+	leadIn?: { id: string; until: number; headRev: number };
+	/** The turn a pause took out of its intro (#4641). */
+	pausedIntro?: string;
+	/** #3586: where the room's TV playhead was last told to it, and when. */
+	anchor?: { entryId: string; sec: number; at: number };
+	endWatch?: EndWatch;
+	/** The song a skip's Undo put back, by its `startedAt`: its start was already told (#4639 lane). */
+	resumed?: { id: string; at: number | null };
+}
+const roomOf = perApp('player.room', (): RoomStage => ({}));
 
 /**
  * Fields a NEW song clears. PlaybackState is a long-lived singleton and setPlayback takes a Partial, so
@@ -136,20 +137,19 @@ interface EndWatch {
 	runMs: number;
 	quietMs: number;
 }
-const { endWatch } = stage;
 
 /** Keeps one watch per room running while a song is on stage; a watch already running is left alone. */
 function watchEnd(deps: HubDeps): void {
 	const { state } = deps;
 	const id = state.playback.currentEntryId;
-	if (!id || endWatch.has(state)) return;
+	if (!id || roomOf(state).endWatch) return;
 	const n = ++stage.endCount;
-	endWatch.set(state, { id, n, pos: state.playback.positionSec, runMs: 0, quietMs: 0 });
+	roomOf(state).endWatch = { id, n, pos: state.playback.positionSec, runMs: 0, quietMs: 0 };
 	const tick = (): void => {
-		const w = endWatch.get(state);
+		const w = roomOf(state).endWatch;
 		if (w?.n !== n) return;
 		const p = state.playback;
-		if (!p.currentEntryId) return void endWatch.delete(state);
+		if (!p.currentEntryId) return void delete roomOf(state).endWatch;
 		// A new song, or the playhead moved by a seek or restart: the room's clock runs from there.
 		if (p.currentEntryId !== w.id) Object.assign(w, { id: p.currentEntryId, pos: p.positionSec, runMs: 0, quietMs: 0 });
 		else if (p.positionSec !== w.pos) Object.assign(w, { pos: p.positionSec, runMs: 0 });
@@ -169,7 +169,7 @@ function watchEnd(deps: HubDeps): void {
 
 /** A TV frame for the song on stage: the TV is playing it, and its report is the room's playhead. */
 function heardTv(deps: HubDeps, entryId: string): void {
-	const w = endWatch.get(deps.state);
+	const w = roomOf(deps.state).endWatch;
 	if (w?.id === entryId) Object.assign(w, { pos: deps.state.playback.positionSec, runMs: 0, quietMs: 0 });
 }
 
@@ -177,7 +177,7 @@ function heardTv(deps: HubDeps, entryId: string): void {
  *  Restart at 0 with no TV report). Not a TV signal, so the quiet time stands. Not on `headRev`, which a pause and a
  *  play move too, and the time played before a pause would go. */
 function movedPlayhead(deps: HubDeps): void {
-	const w = endWatch.get(deps.state);
+	const w = roomOf(deps.state).endWatch;
 	if (w?.id === deps.state.playback.currentEntryId)
 		Object.assign(w, { pos: deps.state.playback.positionSec, runMs: 0 });
 }
@@ -185,25 +185,24 @@ function movedPlayhead(deps: HubDeps): void {
 /** How long a playing song waits for the TV's first frame before phones are told anyway: past the intro card and the
  *  TV's own stall verdict on a dead file, so only a TV that went silent reaches it. */
 export const START_CONFIRM_MS = 20_000;
-const { awaiting } = stage;
 
 /** Arms the fallback for the song now playing, once per start; with no TV connected there is nothing to wait for. */
 function awaitStart(deps: HubDeps): void {
 	const { state } = deps;
 	const { currentEntryId: id, isPlaying, startedId } = state.playback;
-	if (!id || startedId === id) return void awaiting.delete(state);
-	if (!isPlaying || awaiting.get(state)?.id === id) return;
+	if (!id || startedId === id) return void delete roomOf(state).awaiting;
+	if (!isPlaying || roomOf(state).awaiting?.id === id) return;
 	if (deps.tvConnected?.() === false) return void confirmStart(deps, id);
 	const n = ++stage.awaitCount;
-	awaiting.set(state, { id, n });
-	setTimeout(() => awaiting.get(state)?.n === n && confirmStart(deps, id), START_CONFIRM_MS);
+	roomOf(state).awaiting = { id, n };
+	setTimeout(() => roomOf(state).awaiting?.n === n && confirmStart(deps, id), START_CONFIRM_MS);
 }
 
 /** The song `id` really started (the TV played it, or the fallback ran out): phones may now say "You're up". True
  *  if the room was told. */
 function confirmStart(deps: HubDeps, id: string): boolean {
 	const { state } = deps;
-	awaiting.delete(state);
+	delete roomOf(state).awaiting;
 	const p = state.playback;
 	if (p.currentEntryId !== id || !p.isPlaying || p.startedId === id) return false;
 	state.setPlayback({ startedId: id });
@@ -284,10 +283,10 @@ export function resumeWait(deps: HubDeps): void {
 	if (isPlaying) return awaitStart(deps);
 	const left = (until: number) => Math.max(0, until - nowMs(deps));
 	if (introUntil && !inIntro(deps, id)) armIntro(deps, id, left(introUntil));
-	else if (heldUntilMs && !heldForNotice.has(state)) {
+	else if (heldUntilMs && !roomOf(state).heldForNotice) {
 		const n = ++stage.holdCount;
 		// shortcut: the failed turn is not saved, so a swap to a ready song (playSwapped) plays after this one instead.
-		heldForNotice.set(state, { id, hold: n, failedId: '' });
+		roomOf(state).heldForNotice = { id, hold: n, failedId: '' };
 		setTimeout(() => fallBack(deps, n), left(heldUntilMs));
 	}
 }
@@ -299,7 +298,6 @@ export function resumeWait(deps: HubDeps): void {
  * Paused (#5231). Keyed on the ROOM's state so two rooms never share one. Lifted by the TV's `resume` telemetry, or by
  * anyone's play/pause/skip, which outranks it.
  */
-const { heldForNotice } = stage;
 /* `stage.holdCount` numbers every hold, so a fallback timer only ever starts the hold that armed it. Keyed by entry it
  * could not: Try again lets the SAME entry be held twice inside one fallback window, and the first timer would start
  * the second early. */
@@ -308,18 +306,15 @@ const { heldForNotice } = stage;
  *  nothing held. A TV that reconnects INSIDE the hold shows its "Now singing" card silent until this fires (at most
  *  ~2 s), because only the TV that raised the notice sends `resume`. */
 export const HOLD_FALLBACK_MS = SKIP_NOTICE_MS + 2000;
-/** The fallback came while NO TV was connected: the song stays paused (nobody could hear it, and no phone is told
- *  "You're up" for it) until a TV says hello, and then starts from 0 with that TV's card. */
-const { fallbackDue } = stage;
 
 /** The held song starts: by the TV's `resume`, or by the fallback. Only the song that was held, only once. */
 function startHeld(deps: HubDeps, id: string): void {
 	const { state } = deps;
-	if (heldForNotice.get(state)?.id !== id || state.playback.currentEntryId !== id) return;
+	if (roomOf(state).heldForNotice?.id !== id || state.playback.currentEntryId !== id) return;
 	// The night is ending (D-23): the TV's resume after a failure, and the fallback, start nothing.
 	if (deps.stageHeld?.()) return;
-	heldForNotice.delete(state);
-	fallbackDue.delete(state);
+	delete roomOf(state).heldForNotice;
+	delete roomOf(state).fallbackDue;
 	state.setPlayback(playing(deps));
 	deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
 	awaitStart(deps);
@@ -327,12 +322,12 @@ function startHeld(deps: HubDeps, id: string): void {
 
 /** The fallback's own rule: start the held song only where a TV can play it. Absent `tvConnected` reads as one. */
 function fallBack(deps: HubDeps, hold: number): void {
-	const held = heldForNotice.get(deps.state);
+	const held = roomOf(deps.state).heldForNotice;
 	if (held?.hold !== hold || deps.state.playback.currentEntryId !== held.id) return;
 	// The night is ending (D-23): as the intro's countdown does, look again each second, so an Undo of End the night
 	// still starts the held song (#3887); a closed night leaves no hold, and that ends the wait.
 	if (deps.stageHeld?.()) return void setTimeout(() => fallBack(deps, hold), INTRO_RECHECK_MS);
-	if (deps.tvConnected?.() === false) fallbackDue.add(deps.state);
+	if (deps.tvConnected?.() === false) roomOf(deps.state).fallbackDue = true;
 	else startHeld(deps, held.id);
 }
 
@@ -344,21 +339,20 @@ function fallBack(deps: HubDeps, hold: number): void {
  * on the TV for `CALL_SEC` instead (#5161, `callsFor`); every other song starts at once. One intro per room state,
  * numbered like the failure hold.
  */
-const { introFor } = stage;
 /** "Tap only" still never stalls the room: the server starts the song after the longest countdown the room may set. */
 export const TAP_ONLY_START_SEC = 30;
 const nowMs = (deps: HubDeps) => deps.now?.() ?? Date.now();
 
 /** Is the song on stage `id` still in its intro? */
 export function inIntro(deps: Pick<HubDeps, 'state'>, id: string | null): boolean {
-	return !!id && introFor.get(deps.state)?.id === id && deps.state.playback.currentEntryId === id;
+	return !!id && roomOf(deps.state).introFor?.id === id && deps.state.playback.currentEntryId === id;
 }
 
 /** In its intro, or paused there and not started since (#4641): a Resume now is D-37's Start. */
 export function awaitsStart(deps: Pick<HubDeps, 'state'>, id: string): boolean {
 	const { playback } = deps.state;
 	if (inIntro(deps, id)) return true;
-	return stage.pausedIntro.get(deps.state) === id && playback.currentEntryId === id && playback.startedAt === null;
+	return roomOf(deps.state).pausedIntro === id && playback.currentEntryId === id && playback.startedAt === null;
 }
 
 /** Does a phone of the song `id`'s singers show its Start? */
@@ -376,7 +370,7 @@ export const CALL_SEC = 30;
  *  in its intro either way (#5513), with no count when no phone shows Start. The caller publishes. */
 function beginIntro(deps: HubDeps, entry: QueueEntry): void {
 	const { state } = deps;
-	introFor.delete(state);
+	delete roomOf(state).introFor;
 	if (!state.playback.isPlaying) return;
 	const singers = [entry.singerId, ...(entry.partnerId ? [entry.partnerId] : [])];
 	const start = startShown(deps, entry.id);
@@ -416,10 +410,10 @@ function startLeadIn(deps: HubDeps, entry: QueueEntry, sec: number): void {
 	state.setPlayback({ isPlaying: true, introUntil: null, startedAt: at, positionSec: 0 });
 	endInvite(deps, entry.id);
 	const until = at + (sec - LEAD_IN_HANDOVER_SEC) * 1000;
-	stage.leadIn.set(state, { id: entry.id, until, headRev: state.headRev });
+	roomOf(state).leadIn = { id: entry.id, until, headRev: state.headRev };
 	setTimeout(() => {
 		if (leadInEndsAt(deps) !== until) return;
-		stage.leadIn.delete(state);
+		delete roomOf(state).leadIn;
 		deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
 	}, until - at);
 }
@@ -428,7 +422,7 @@ function startLeadIn(deps: HubDeps, entry: QueueEntry, sec: number): void {
  *  playhead since it started (a pause, a seek, a restart, the next song) ends it: the stage is T-04's from then. */
 export function leadInEndsAt(deps: Pick<HubDeps, 'state'>): number | null {
 	const { state } = deps;
-	const l = stage.leadIn.get(state);
+	const l = roomOf(state).leadIn;
 	if (!l || l.id !== state.playback.currentEntryId || l.headRev !== state.headRev) return null;
 	return l.until;
 }
@@ -445,8 +439,8 @@ function callsFor(deps: HubDeps, entry: QueueEntry): boolean {
 function armIntro(deps: HubDeps, id: string, ms: number): void {
 	const { state } = deps;
 	const n = ++stage.introCount;
-	introFor.set(state, { id, n });
-	const live = () => introFor.get(state)?.n === n && inIntro(deps, id);
+	roomOf(state).introFor = { id, n };
+	const live = () => roomOf(state).introFor?.n === n && inIntro(deps, id);
 	const start = (): void => {
 		if (!live()) return;
 		// The night is ending (D-23): the countdown starts nothing. The song waits in its intro, looked at again each
@@ -506,8 +500,8 @@ const INTRO_RECHECK_MS = 1000;
  *  command forgets it. shortcut: memory only, so after a core restart that Resume plays the song, as before #4641. */
 function takePausedIntro(deps: HubDeps): QueueEntry | null {
 	const { state } = deps;
-	const id = stage.pausedIntro.get(state);
-	stage.pausedIntro.delete(state);
+	const id = roomOf(state).pausedIntro;
+	delete roomOf(state).pausedIntro;
 	if (!id || id !== state.playback.currentEntryId || state.playback.startedAt !== null) return null;
 	return state.entries.find((e) => e.id === id) ?? null;
 }
@@ -521,7 +515,7 @@ function reIntro(deps: HubDeps, entry: QueueEntry, positionSec = 0): void {
 
 /** The intro ends: the song plays from now. */
 function leaveIntro(deps: HubDeps): void {
-	introFor.delete(deps.state);
+	delete roomOf(deps.state).introFor;
 	deps.state.setPlayback({ isPlaying: true, introUntil: null, startedAt: nowMs(deps) });
 	endInvite(deps, deps.state.playback.currentEntryId);
 }
@@ -540,8 +534,8 @@ function playing(deps: HubDeps): Partial<PlaybackState> {
 
 /** Ends an intro some other way (a pause, a skip, a restart): nothing is waiting any more. */
 function dropIntro(deps: HubDeps): void {
-	if (!introFor.has(deps.state) && !deps.state.playback.introUntil) return;
-	introFor.delete(deps.state);
+	if (!roomOf(deps.state).introFor && !deps.state.playback.introUntil) return;
+	delete roomOf(deps.state).introFor;
 	deps.state.setPlayback({ introUntil: null });
 }
 
@@ -557,7 +551,7 @@ export function introLater(deps: HubDeps, id: string): string | null {
 	const own = (e: QueueEntry) => singers.some((s) => !!s && turnRole(e, s) !== null);
 	const { next } = nextPlayable(state.entries, deps.mediaById, orderingOf(deps), own);
 	if (!next || deps.stemsBusy?.(next.mediaId)) return null;
-	introFor.delete(state);
+	delete roomOf(state).introFor;
 	state.applyQueueOp({ op: 'status', id, status: 'queued' });
 	const line = (state.entries as QueueEntry[]).filter(inLine).sort((a, b) => a.rotationSeq - b.rotationSeq);
 	state.applyQueueOp({ op: 'line.move', id, toIdx: line.findIndex((e) => e.id === next.id) }, { heldId: null });
@@ -577,7 +571,7 @@ export function introBack(deps: HubDeps, movedId: string, letThroughId: string):
 	const { state } = deps;
 	const moved = state.entries.find((e) => e.id === movedId);
 	if (!inIntro(deps, letThroughId) || !moved || !inLine(moved)) return false;
-	introFor.delete(state);
+	delete roomOf(state).introFor;
 	state.applyQueueOp({ op: 'status', id: letThroughId, status: 'queued' });
 	state.applyQueueOp({ op: 'line.move', id: letThroughId, toIdx: 0 }, { heldId: null });
 	beginSinging(deps, moved);
@@ -592,8 +586,8 @@ export function introBack(deps: HubDeps, movedId: string, letThroughId: string):
 /** A TV said hello. If the hold outlived its fallback with no TV to play it, this TV is the one: start it now. */
 export function onTvHello(deps: HubDeps): void {
 	resumeWait(deps);
-	const held = heldForNotice.get(deps.state);
-	if (held && fallbackDue.has(deps.state)) startHeld(deps, held.id);
+	const { heldForNotice: held, fallbackDue } = roomOf(deps.state);
+	if (held && fallbackDue) startHeld(deps, held.id);
 }
 
 /** D-11: the failed turn's singer swapped to a ready song while the room is still held for that failure's notice. The
@@ -603,11 +597,11 @@ export function onTvHello(deps: HubDeps): void {
  *  singer keeps the `lastSungAt` stamp their start wrote, as `advance` notes. */
 export function playSwapped(deps: HubDeps, id: string): void {
 	const { state } = deps;
-	const held = heldForNotice.get(state);
+	const held = roomOf(state).heldForNotice;
 	const turn = state.entries.find((e) => e.id === id);
 	if (held?.failedId !== id || turn?.status !== 'queued' || !isEntryReady(turn, deps.mediaById)) return;
-	heldForNotice.delete(state);
-	fallbackDue.delete(state);
+	delete roomOf(state).heldForNotice;
+	delete roomOf(state).fallbackDue;
 	if (state.playback.currentEntryId === held.id) state.applyQueueOp({ op: 'status', id: held.id, status: 'queued' });
 	beginSinging(deps, turn);
 	state.setPlayback({ ...songStart(turn, deps), currentEntryId: turn.id, isPlaying: true, startedAt: nowMs(deps) });
@@ -633,11 +627,11 @@ function advance(deps: HubDeps, outcome: TurnEnd): QueueEntry | null {
 	const next = nextToStart(deps);
 	if (next) beginSinging(deps, next);
 	const hold = outcome === 'failed' && !!next;
-	heldForNotice.delete(state);
-	fallbackDue.delete(state);
+	delete roomOf(state).heldForNotice;
+	delete roomOf(state).fallbackDue;
 	if (hold) {
 		const n = ++stage.holdCount;
-		heldForNotice.set(state, { id: next.id, hold: n, failedId: cur! });
+		roomOf(state).heldForNotice = { id: next.id, hold: n, failedId: cur! };
 		setTimeout(() => fallBack(deps, n), HOLD_FALLBACK_MS);
 	}
 	state.setPlayback({
@@ -647,7 +641,7 @@ function advance(deps: HubDeps, outcome: TurnEnd): QueueEntry | null {
 		heldUntilMs: hold ? nowMs(deps) + HOLD_FALLBACK_MS : null
 	});
 	// A song held for a failure's notice is not in an intro: the notice is its wait (beginIntro reads `isPlaying`).
-	introFor.delete(state);
+	delete roomOf(state).introFor;
 	if (next && !hold) beginIntro(deps, next);
 	// Only when something ACTUALLY changed — an unchanged snapshot just makes clients redo work.
 	if (cur || next) publishQueue(deps);
@@ -658,7 +652,7 @@ function advance(deps: HubDeps, outcome: TurnEnd): QueueEntry | null {
 /** True while the song on stage is the one a skip's Undo put back: its "You're up" went out when it first started,
  *  and the TV's confirm of the resumed song is not a new start. */
 export function isResumed(state: HubDeps['state']): boolean {
-	const r = stage.resumed.get(state);
+	const r = roomOf(state).resumed;
 	const p = state.playback;
 	return !!r && r.id === p.currentEntryId && r.at === (p.startedAt ?? null);
 }
@@ -686,16 +680,16 @@ export function skippedAs(deps: HubDeps, positionSec: number): SkippedAs {
  *  successor keeps the `lastSungAt` stamp its start wrote. */
 export function unskip(deps: HubDeps, skipped: QueueEntry, successorId: string | null, was: SkippedAs): void {
 	const { state } = deps;
-	heldForNotice.delete(state);
-	fallbackDue.delete(state);
+	delete roomOf(state).heldForNotice;
+	delete roomOf(state).fallbackDue;
 	state.applyQueueOp({ op: 'line.add', entry: { ...skipped, status: 'queued' } }, { heldId: null });
 	if (successorId && state.entries.some((e) => e.id === successorId)) {
 		state.applyQueueOp({ op: 'status', id: successorId, status: 'queued' });
 		state.applyQueueOp({ op: 'line.move', id: successorId, toIdx: 0 }, { heldId: null });
 	}
 	state.applyQueueOp({ op: 'status', id: skipped.id, status: 'playing' });
-	introFor.delete(state);
-	stage.pausedIntro.delete(state);
+	delete roomOf(state).introFor;
+	delete roomOf(state).pausedIntro;
 	const back = { ...songStart(skipped, deps), currentEntryId: skipped.id };
 	if (was.intro) {
 		// Its singer hadn't started it: the intro again, as `beginIntro` gives any song that becomes the one on stage.
@@ -713,7 +707,7 @@ export function unskip(deps: HubDeps, skipped: QueueEntry, successorId: string |
 		// A failure hold's Undo reads as playing: that song starts here, so its invite ends as any start's does.
 		endInvite(deps, skipped.id);
 	}
-	stage.resumed.set(state, { id: skipped.id, at: state.playback.startedAt ?? null });
+	roomOf(state).resumed = { id: skipped.id, at: state.playback.startedAt ?? null };
 	publishQueue(deps);
 	deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
 	emitNowPlaying(deps);
@@ -723,7 +717,7 @@ export function unskip(deps: HubDeps, skipped: QueueEntry, successorId: string |
  *  close (D-23) as `cut`, never sung (#5357). */
 export function endStage(deps: HubDeps, outcome: Extract<TurnEnd, 'skipped' | 'cut'> = 'skipped'): void {
 	if (!deps.state.playback.currentEntryId) return;
-	heldForNotice.delete(deps.state);
+	delete roomOf(deps.state).heldForNotice;
 	advance(deps, outcome);
 	deps.publish({ type: 'playback:state', state: deps.state.playback, rev: deps.state.rev });
 	emitNowPlaying(deps);
@@ -794,7 +788,7 @@ export function handlePlayerCommand(
 	// leave it: they change the song, not whether it plays.
 	let intro: QueueEntry | null = null;
 	if (cmd.cmd === 'play' || cmd.cmd === 'pause' || cmd.cmd === 'skip' || cmd.cmd === 'restart') {
-		heldForNotice.delete(state);
+		delete roomOf(state).heldForNotice;
 		if (state.playback.heldUntilMs) state.setPlayback({ heldUntilMs: null });
 		// #4641: the song waits for its singer's Start still, whatever else the transport did to its intro.
 		intro = takePausedIntro(deps) ?? (inIntro(deps, state.playback.currentEntryId) ? (cur ?? null) : null);
@@ -835,7 +829,7 @@ export function handlePlayerCommand(
 		}
 		case 'pause':
 			dropIntro(deps);
-			if (intro) stage.pausedIntro.set(state, intro.id);
+			if (intro) roomOf(state).pausedIntro = intro.id;
 			// D-05: "Paused by {a}" names whoever sent it (none for a pause no person sent).
 			state.setPlayback({ isPlaying: false, pausedBy: deps.senderSingerId ?? deps.actorSingerId ?? null });
 			break;
@@ -988,8 +982,6 @@ export function handleTelemetry(t: TvTelemetry, deps: HubDeps): void {
 	if (moved && !confirmed) deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
 }
 
-/** #3586: where each room's TV playhead was last told to it, and when. */
-const { anchors } = stage;
 /** At most one re-anchor a second, however a stalling TV's reports jitter. */
 const REANCHOR_EVERY_MS = 1_000;
 
@@ -1000,13 +992,13 @@ const REANCHOR_EVERY_MS = 1_000;
  *  the playhead's last move (`current`) moves it: one with no `headRev` may be from before a seek, and would undo it. */
 function reanchor(deps: HubDeps, entryId: string, sec: number, current: boolean): boolean {
 	const at = nowMs(deps);
-	const was = anchors.get(deps.state);
+	const was = roomOf(deps.state).anchor;
 	const first = !was || was.entryId !== entryId;
 	if (!first) {
 		if (at - was.at < REANCHOR_EVERY_MS) return false;
 		if (Math.abs(was.sec + (at - was.at) / 1000 - sec) <= REANCHOR_SEC) return false;
 	} else if (sec <= 0 || !deps.state.playback.isPlaying) return false;
-	anchors.set(deps.state, { entryId, sec, at });
+	roomOf(deps.state).anchor = { entryId, sec, at };
 	if (!first) return true;
 	if (!current) return false;
 	// A move of the playhead (`headRev`), so every diff passes it on, still running from the report (#4191).

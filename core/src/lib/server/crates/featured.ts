@@ -3,11 +3,12 @@
 // See docs/SERVER.md#crates.
 import type { EncoreApp } from '../app';
 import type { Phase } from '../../contract';
+import { perApp } from '../per-app';
 import { browsable, roomCrates, UNDO_MS } from './service';
 
 /** The crate the featured slot last lost, per rooms store (#5020). In memory: a restart forgets it, as it does the
  *  toast. */
-const lastOff = new WeakMap<EncoreApp['rooms'], { room: string; crateId: string; at: number }>();
+const lastOff = perApp('featured.lastOff', (): { off?: { room: string; crateId: string; at: number } } => ({}));
 
 /** Every write of the featured slot goes through here: a crate it takes off (by hand, a hide or delete, a phase
  *  change, a delete's Undo) is the room's last take-off, so `restore` matches only that one. */
@@ -15,14 +16,14 @@ export function setFeaturedSlot(app: EncoreApp, crateId: string | null, by: stri
 	const room = app.activeRoomId;
 	const was = app.rooms.featured(room).crateId;
 	app.rooms.setFeatured(room, crateId, by, app.now());
-	if (was && was !== crateId) lastOff.set(app.rooms, { room, crateId: was, at: app.now() });
+	if (was && was !== crateId) lastOff(app.rooms).off = { room, crateId: was, at: app.now() };
 }
 
 /** `restore: true` puts back only the crate the room last took off, within its Undo window; it is then used up. */
 export function takeRestore(app: EncoreApp, crateId: string): boolean {
-	const off = lastOff.get(app.rooms);
+	const { off } = lastOff(app.rooms);
 	if (!off || off.room !== app.activeRoomId || off.crateId !== crateId || app.now() - off.at > UNDO_MS) return false;
-	lastOff.delete(app.rooms);
+	lastOff.drop(app.rooms);
 	return true;
 }
 

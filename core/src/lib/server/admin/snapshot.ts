@@ -14,6 +14,7 @@ import type {
 } from '../../contract';
 import { signColourOf } from '../../contract/sign-colour';
 import type { EncoreApp } from '../app';
+import { perApp } from '../per-app';
 import { releaseVersion } from '../release-version';
 import { ADMIN_SESSION_MS } from '../host-key';
 import { dispatchSettings, requiredCapability } from '../jobs/dispatch';
@@ -248,10 +249,9 @@ export function needsYouOf(
 }
 
 /** Each cause's first-seen time, per app; a cause that clears is forgotten, so its next coming is new. */
-const firstSeen = new WeakMap<EncoreApp, Map<string, string>>();
+const firstSeen = perApp('snapshot.firstSeen', () => new Map<string, string>());
 function stamped(app: EncoreApp, build: (since: (id: string) => string) => NeedsYouItem[]): NeedsYouItem[] {
-	const seen = firstSeen.get(app) ?? new Map<string, string>();
-	firstSeen.set(app, seen);
+	const seen = firstSeen(app);
 	const now = iso(app.now());
 	const items = build((id) => seen.get(id) ?? (seen.set(id, now), now));
 	const live = new Set(items.map((i) => i.id));

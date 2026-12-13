@@ -1,6 +1,7 @@
 // A playlist's items (03 D-08): add, remove, move and Undo, each replayed per `Idempotency-Key` for 10 min, so a
 // queued edit sent again after a reconnect is applied once (01 AR-23c). See docs/SERVER.md#playlists.
 import type { EncoreApp } from '../app';
+import { perApp } from '../per-app';
 import type { ErrorCode, PlaylistItem, PlaylistItemOp } from '../../contract';
 import { ulid } from '../../contract';
 import type { HistoryOwner } from '../nights/repository';
@@ -20,10 +21,9 @@ type Inverse =
 export type ItemsReply =
 	{ ok: true; items: PlaylistItem[]; undo?: string } | { ok: false; status: number; code: ErrorCode };
 
-const replies = new WeakMap<EncoreApp, Map<string, { reply: ItemsReply; until: number }>>();
+const replies = perApp('playlist-items.replies', () => new Map<string, { reply: ItemsReply; until: number }>());
 function replayed(app: EncoreApp) {
-	let map = replies.get(app);
-	if (!map) replies.set(app, (map = new Map()));
+	const map = replies(app);
 	const now = app.now();
 	for (const [k, r] of map) if (r.until <= now) map.delete(k);
 	return map;
