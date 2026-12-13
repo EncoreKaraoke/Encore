@@ -1458,11 +1458,12 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
   and covers nothing (#3215). Not while offline, on "You're next" or while the TV is reconnecting, whose line 2 is the
   news: it waits, unseen, and shows once the pill calms. Wide has no pull-up and no hint.
 - **While you sing** (#5495, DL-BLD-202): the tab row stays, and the pill is the singer's mini-bar: "You're
-  singing" over "Valerie · 2:14 left" (" · Paused" after the title while paused), and an End icon (Skip) that opens
-  the End song confirm. A tap opens your song's sheet over the page (`openSinging`, a shallow `singing` entry, so ✕
-  is Back; #5515). The duet
-  partner's bar has no End (DL-OWN-11), and offline it hides; with the TV reconnecting it stays (line 2 says so).
-  No pull-up while you sing: the drawer isn't what the bar opens. The Add toast comes and goes by a short rise
+  singing" over "Valerie · 2:14 left" (" · Paused" after the title while paused), then Pause (Resume while paused,
+  `togglePause`, #5615) and an End icon (Skip) that opens the End song confirm. A tap on the row opens your song's
+  sheet over the page (`openSinging`, a shallow `singing` entry, so ✕ is Back; #5515). The handle and the pull-up
+  still open the drawer, so the line and its controls stay in reach while you sing (#5615). The duet partner's bar
+  has no End (DL-OWN-11), and its Pause is the room's (none under a `playback` lock); offline both hide. With the TV
+  reconnecting they stay (line 2 says so). The Add toast comes and goes by a short rise
   above the pill, never across it.
 - **The beat ring** follows the song's tempo (`beatMsOf`, D-26's `beat.bpm`), held between 300 and 1200 ms a pulse.
 - shortcut: the drawer's parts are placeholders until H-05 and G-20; the "moved up" and duet-invite dots come with
@@ -3218,8 +3219,10 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
   Your turn's start opens it once on `/turn` (`youUp`), where ✕, the grab or a swipe down replace the entry with
   home, the sheet falling in a view transition over the navigation (`shell/sheet-move.ts`). The bar opens it again
   as an overlay of the (client) page it is on (#5515: `SingingOverlay` in the layout, on the shallow `singing`
-  entry; the page and the bar under it are inert): the real page and its tabs are under it the whole time, a swipe
-  shows them under the finger, and ✕, the grab, a swipe or the browser's Back take the entry back. It rises over the
+  entry; the page and the bar's pill under it are inert): the real page is under it the whole time, a swipe shows
+  it under the finger, and ✕, the grab, a swipe or the browser's Back take the entry back. The overlay stops above
+  the tabs (`--tabs-h`, which NowBar publishes; beside the rail on wide), which stay live: a tab replaces the
+  overlay's entry with that place (`goToPlace`), so Back never reopens it (#5615). It rises over the
   page and goes back down into the bar, from where it stood (a swipe's let-go, or mid-rise), in
   `--enc-motion-duration-ui`; reduced motion is a cut. Focus goes back to the bar's handle. Its sheets (Key and
   guide, Report) keep the `singing` mark, so closing one lands on the sheet. When your song leaves the stage under
@@ -3227,7 +3230,8 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
   home); another turn screen (your next You're up, a song that didn't play) moves to `/turn` on the overlay's
   entry. `SingingHost` holds the sheet with its confirm, Restart and sheets for both. "You're singing" is the `h1`,
   read but not drawn (#5195).
-  Then the song, the lyric card, the progress, the cheers and one icon row: End song, Key and guide, Restart (48 px
+  Then the song, the lyric card, the progress, the cheers and one icon row: End song, Pause (Resume while paused,
+  the singer's own as on the drawer's card; a duet partner's is the room's, as Restart; #5615), Key and guide, Restart (48 px
   circles, each named). Search is the tabs' now: there's no search icon here.
   - **⋯** holds Report lyrics (RowMenu, DL-BLD-97).
   - **End song** opens the shared confirm with no history entry (AR-34); End my song sends `play.end-mine`. Its

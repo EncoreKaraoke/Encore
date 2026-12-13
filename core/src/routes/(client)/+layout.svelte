@@ -163,7 +163,8 @@
 {#snippet line()}<PartyLine />{/snippet}
 {#snippet room()}<PartyRoom />{/snippet}
 {#snippet dockBar()}
-	<div class="dock" class:sided={sided} data-region="nowbar" data-sided={sided || undefined} inert={singingUp}>
+	<!-- #5615: the Singing overlay stops above the tabs, so they stay live under it; only the pill it covers is inert. -->
+	<div class="dock" class:sided={sided} data-region="nowbar" data-sided={sided || undefined}>
 		<PartyNowBar tab={current} />
 	</div>
 {/snippet}
@@ -258,7 +259,8 @@
 		.page,
 		.dock,
 		:global(.enc-toaster),
-		:global([data-region='cantmake']) {
+		:global([data-region='cantmake']),
+		:global([data-region='singing-clip']) {
 			--enc-rail-w: var(--enc-size-rail);
 		}
 		/* Either order (#4963): the server draws the dock after the page, as it doesn't know the width; the client moves
@@ -267,8 +269,8 @@
 		.page:has(~ .dock :global([data-region='nav'])) {
 			padding-left: var(--enc-rail-w);
 		}
-		/* S-10 covers the page column, beside the rail as the page is. */
-		.dock:has(:global([data-region='nav'])) ~ :global([data-region='cantmake']) {
+		/* S-10 and the Singing overlay cover the page column, beside the rail as the page is (#5615). */
+		.dock:has(:global([data-region='nav'])) ~ :global(:is([data-region='cantmake'], [data-region='singing-clip'])) {
 			left: var(--enc-rail-w);
 		}
 		.dock:has(:global([data-region='nav'])) {
@@ -286,13 +288,15 @@
 		.page,
 		.dock,
 		:global(.enc-toaster),
-		:global([data-region='cantmake']) {
+		:global([data-region='cantmake']),
+		:global([data-region='singing-clip']) {
 			--enc-rail-w: var(--enc-size-rail-icon);
 		}
 		:global(html[data-text='130']) .page,
 		:global(html[data-text='130']) .dock,
 		:global(html[data-text='130'] .enc-toaster),
-		:global(html[data-text='130'] [data-region='cantmake']) {
+		:global(html[data-text='130'] [data-region='cantmake']),
+		:global(html[data-text='130'] [data-region='singing-clip']) {
 			--enc-rail-w: calc(var(--enc-size-rail-icon) * 1.3);
 		}
 	}

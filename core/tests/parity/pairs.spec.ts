@@ -569,6 +569,10 @@ const SING_TABS =
 	"DL-BLD-202 (#5495): while you sing the phone keeps its tabs and the singer's mini-bar; the prototype drops them";
 const SING_SHEET =
 	'DL-BLD-202 (#5495): Singing is a full-screen sheet: the lyrics fill the height over one icon row, with ✕ and ⋯ in its head';
+// #5615 (intended diff): the singer's own Pause, on Singing's icon row and on the mini-bar beside End; the prototype's
+// singer reaches it only through the drawer.
+const SING_PAUSE =
+	"#5615: the singer's Pause (Resume while paused) is on Singing's icon row and the mini-bar; the prototype's is the drawer's alone";
 // G-19 §5 again: while you sing the app has no Now bar, so no strip to open the panel from.
 const SING_NO_BAR = `${SING_START}; and while you sing the app has no Now bar (G-19 §5), so its panel never opens`;
 const H07_DIALOG = "the dialog's body sits 1 px above the prototype's from 1024 (#4819)";
@@ -885,12 +889,12 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// The finale's tab bar is dropped from the prototype (G-19 §5, PAIR_MASKS), so a phone or tablet differs by the
 	// bar's inset alone. Wide, the dropped rail's column stays: `.scr:has(>.nb .nbnav)` pads the prototype's page.
 	'G-34 Tonight, Sam sang (finale)': {
-		p390: G34_BAR,
-		p320: G34_BAR,
-		t768: G34_BAR,
+		p390: `${G34_BAR}; ${SING_PAUSE}`,
+		p320: `${G34_BAR}; ${SING_PAUSE}`,
+		t768: `${G34_BAR}; ${SING_PAUSE}`,
 		// 1024 passes since the rail stays while you sing (DL-BLD-202).
-		w1280: G34_SING,
-		w1440: G34_SING
+		w1280: `${G34_SING}; ${SING_PAUSE}`,
+		w1440: `${G34_SING}; ${SING_PAUSE}`
 	},
 	// shortcut: marked until the bar clip covers G-21. Swap flow's toast sits above the bar, so the taller bar moves it
 	// too.

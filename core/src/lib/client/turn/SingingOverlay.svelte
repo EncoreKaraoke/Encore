@@ -1,6 +1,6 @@
 <!-- #5515: the Singing sheet as the Now bar's overlay over the (client) pages, on the shallow `singing` entry
-  `openSinging` pushes. The page and the tabs stay under it, so a swipe down shows them under the finger, and Back or
-  ✕ takes the entry back: the sheet falls from where it was into the bar, and focus goes back to the bar's handle.
+  `openSinging` pushes. The page stays under it, so a swipe down shows it under the finger; the tabs stay beside it,
+  live, and a tab leaves the sheet for that place (#5615). Back or ✕ takes the entry back: the sheet falls from where it was into the bar, and focus goes back to the bar's handle.
   When your song leaves the stage under it, the after-song shows in its place (G-24 §7.4), as on `/turn`. Your turn's
   own first opening is still `/turn`'s screen; so is any other turn screen the stage moves to. -->
 <script lang="ts">
@@ -106,24 +106,36 @@
 	});
 </script>
 
-{#if up}
-	<!-- The after-song is a page of its own: on the screen's ground, not over the page's. -->
-	<div class="overlay" class:ground={!singing} data-region="singing-overlay" out:fall>
-		{#if singing}
-			<SingingHost rise onclose={closeSinging} />
-		{:else if after}
-			<AfterHost after={after} />
-		{/if}
-		<ReportOver />
-	</div>
-{/if}
+<!-- #5615: the box stops above the tabs (and beside the wide rail), which stay live, and it clips the sheet's rise and
+  fall at their edge, so the sheet comes out of and goes into the bar. -->
+<div class="clip" data-region="singing-clip">
+	{#if up}
+		<!-- The after-song is a page of its own: on the screen's ground, not over the page's. -->
+		<div class="overlay" class:ground={!singing} data-region="singing-overlay" out:fall>
+			{#if singing}
+				<SingingHost rise onclose={closeSinging} />
+			{:else if after}
+				<AfterHost after={after} />
+			{/if}
+			<ReportOver />
+		</div>
+	{/if}
+</div>
 
 <style>
-	/* Over the page and the bar (40), under the sheets over it (BottomSheet, 50) and the toasts. */
-	.overlay {
+	/* Over the page and the bar's pill (40), under the sheets over it (BottomSheet, 50) and the toasts. */
+	.clip {
 		position: fixed;
-		inset: 0;
+		inset: 0 0 var(--tabs-h, 0px);
 		z-index: 45;
+		overflow: hidden;
+		pointer-events: none;
+	}
+	.overlay {
+		position: absolute;
+		inset: 0;
+		pointer-events: auto;
+		--singing-h: 100%;
 	}
 	.ground {
 		overflow-y: auto;

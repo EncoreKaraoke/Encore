@@ -23,7 +23,8 @@
 		elapsedSec?: number;
 		/** The room's reactions switch (`tvOnScreen.cheers`): off, no Clap at all (G-27 §11, 03 D-06). */
 		reactions?: boolean;
-		onopen: (part: 'song' | 'line') => void;
+		/** `from` is `row` for the row's open button: while you sing it opens the lyrics, where the handle opens the drawer. */
+		onopen: (part: 'song' | 'line', from?: 'row') => void;
 		/** The drawer or side panel it opens is up: the wide strip's Line and controls says so (G-18 §6). */
 		expanded?: boolean;
 		oncheer: () => void;
@@ -31,6 +32,10 @@
 		onready?: () => void;
 		/** #5495: the singer's mini-bar End; the caller asks first. */
 		onend?: () => void;
+		/** #5615: the singer's mini-bar Pause, or Resume while paused. Unset (offline, a locked partner): none. */
+		onpause?: () => void;
+		/** The Singing sheet is over the pill: it leaves the tab order (the tabs beside it stay). */
+		covered?: boolean;
 		/** D-26: one beat of the song on stage, ms, for the beat ring; absent keeps `motion.beat.default`. */
 		beatMs?: number | null;
 		/** The wide strip's middle zone (WIDE.md R2-06): the party's name (icon rail only), who's next, time left. */
@@ -52,6 +57,8 @@
 	import Up from '$lib/components/enc/icons/Up.svelte';
 	import Queue from '$lib/components/enc/icons/Queue.svelte';
 	import Skip from '$lib/components/enc/icons/Skip.svelte';
+	import Pause from '$lib/components/enc/icons/Pause.svelte';
+	import Play from '$lib/components/enc/icons/Play.svelte';
 	import People from '$lib/components/enc/icons/People.svelte';
 	import SingerBubble from '$lib/components/enc/singer/SingerBubble.svelte';
 	import { slotColour } from '$lib/components/enc/singer/singer';
@@ -77,6 +84,8 @@
 		oncheer,
 		onready,
 		onend,
+		onpause,
+		covered = false,
 		beatMs = null,
 		party = '',
 		nextName = '',
@@ -108,7 +117,7 @@
 	}
 </script>
 
-<div class="nbpill" data-pill={p.tone ?? 'calm'}>
+<div class="nbpill" data-pill={p.tone ?? 'calm'} inert={covered}>
 	<div
 		class="pill"
 		class:next={p.tone === 'next'}
@@ -126,9 +135,7 @@
 		<button
 			type="button"
 			class="handle"
-			aria-label={me.kind === 'singing'
-				? n.openLyrics
-				: n.handleAria + (dot && newReason ? n.newReason(newReason) : '')}
+			aria-label={n.handleAria + (dot && newReason ? n.newReason(newReason) : '')}
 			onclick={() => onopen(p.opens)}
 			onkeydown={(e) => {
 				// G-18 §6: ↑ on the handle pulls the drawer up, as the drag does.
@@ -142,7 +149,7 @@
 		</button>
 		<div class="row">
 			<!-- Its name is its own text plus the hidden joins, so it reads as p.aria and keeps the visible words (C-NOW-05). -->
-			<button type="button" class="open" onclick={() => onopen(p.opens)}>
+			<button type="button" class="open" onclick={() => onopen(p.opens, 'row')}>
 				<span
 					class="av"
 					class:off={!now || connection === 'reconnecting' || p.soundOff}
@@ -178,11 +185,20 @@
 				{#if showNext}<span>{n.next('')}<b>{nextName}</b></span>{/if}
 				{#if leftSec !== null}<span class="num">{n.left(formatClock(leftSec))}</span>{/if}
 			</span>
-			{#if p.action === 'end' && onend}
+			{#if me.kind === 'singing' && (onpause || (p.action === 'end' && onend))}
 				<span class="end"
-					><Button variant="quiet" size="tap" aria-label={t.room.playback.endSong} onclick={onend}
-						><Skip aria-hidden="true" /></Button
-					></span
+					>{#if onpause}<Button
+							variant="quiet"
+							size="tap"
+							aria-label={paused ? t.room.playback.resume : t.room.playback.pause}
+							onclick={onpause}
+							>{#if paused}<Play aria-hidden="true" />{:else}<Pause aria-hidden="true" />{/if}</Button
+						>{/if}{#if p.action === 'end' && onend}<Button
+							variant="quiet"
+							size="tap"
+							aria-label={t.room.playback.endSong}
+							onclick={onend}><Skip aria-hidden="true" /></Button
+						>{/if}</span
 				>
 			{:else if p.action === 'ready'}
 				<span class="ready"><Button variant="primary" size="tap" onclick={onready}><Mic />{n.getReady}</Button></span>
@@ -423,7 +439,10 @@
 		display: flex;
 		flex: none;
 	}
-	/* #5495: the singer's End, a 48 px icon circle beside the song; its name is "End song". */
+	/* #5495, #5615: the singer's Pause and End, 48 px icon circles beside the song, each named for what it does. */
+	.end {
+		gap: var(--enc-space-2xs);
+	}
 	.end :global(button) {
 		width: var(--enc-size-tap);
 		padding: 0;

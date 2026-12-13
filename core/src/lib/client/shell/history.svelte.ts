@@ -258,7 +258,8 @@ export const leaveDrawer = (href: string): Promise<void> => goto(href, { replace
  *  entry is replaced, so Back returns to the page beneath and never re-opens the overlay. On that exact path already,
  *  nothing happens. Resolves whether it moved. */
 export async function goToPlace(href: string): Promise<boolean> {
-	const overlay = !!(page.state.drawer || page.state.sheet);
+	// #5615: the Singing overlay too, whose tabs stay live under it: a tab replaces its entry, so Back never reopens it.
+	const overlay = !!(page.state.drawer || page.state.sheet || page.state.singing);
 	if (!overlay && page.url.pathname === href) return false;
 	await goto(href, { replaceState: overlay });
 	return true;

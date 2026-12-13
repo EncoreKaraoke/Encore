@@ -25,6 +25,7 @@
 	import Skip from '$lib/components/enc/icons/Skip.svelte';
 	import { layout } from '$lib/client/layout.svelte';
 	import { ops } from '$lib/client/shell/session';
+	import { togglePause } from '$lib/client/shell/pause';
 	import type { TabBarProps } from '$lib/client/nav/TabBar.svelte';
 	import NowBar from './NowBar.svelte';
 	import type { NowPillProps } from './NowPill.svelte';
@@ -151,9 +152,10 @@
 	// shortcut: rooms have no name yet (RoomView.name is ''), so the rail shows "Encore" alone until one does.
 	const partyName = $derived(party.room?.name ?? '');
 
-	function openFromPill(): void {
-		// #5495: while you sing the bar is the mini-bar, and it opens your song's sheet over this page (#5515).
-		if (me.kind === 'singing') return void openSinging();
+	function openFromPill(_part?: 'song' | 'line', from?: 'row'): void {
+		// #5495: while you sing the bar is the mini-bar, and its row opens your song's sheet over this page (#5515). The
+		// handle and the pull-up still open the drawer, so the line and its controls stay in reach (#5615).
+		if (me.kind === 'singing' && from === 'row') return void openSinging();
 		const at = opensAt(me, !!party.me?.isHost);
 		if (!onTurn || layout.size === 'wide') openDrawer(at);
 		else void goto(at === 'line' ? resolve('/line') : resolve('/now'));
@@ -164,8 +166,14 @@
 	$effect(() => {
 		if (!untrack(() => onTurn)) return onPullOpen(openFromPill);
 	});
-	// While you sing there is no drawer to pull up: a tap opens the sheet.
-	const pull = $derived(layout.size !== 'wide' && !onTurn && me.kind !== 'singing' ? nowPull : undefined);
+	const pull = $derived(layout.size !== 'wide' && !onTurn ? nowPull : undefined);
+	// #5615: the singer's Pause on the mini-bar, as the drawer's (the singer's always; a duet partner's is the room's).
+	// Offline it hides, as End does.
+	const canPause = $derived(
+		me.kind === 'singing' &&
+			connection !== 'reconnecting' &&
+			(party.now?.singer.singerId === party.me?.singerId || party.me?.capabilities?.playback !== 'locked')
+	);
 
 	// #5495: the mini-bar's End asks first, as Singing's does (an event sheet, no history entry, AR-34).
 	const endSheet = lazySheet('end-song', () => import('$lib/components/enc/sheet/Confirm.svelte'));
@@ -207,6 +215,8 @@
 					},
 					...(onTurn ? {} : { onready: () => void goto(resolve('/turn')) }),
 					onend: () => void endSheet.load().then((s) => s && (endOpen = true)),
+					...(canPause ? { onpause: togglePause } : {}),
+					covered: !!page.state.singing,
 					party: partyName,
 					nextName,
 					...(pull ? { pull } : {})

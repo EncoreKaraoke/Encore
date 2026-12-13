@@ -12,6 +12,7 @@
 	import { roomReactionOf } from '$lib/party/derive';
 	import type { RoomControl, RoomOp } from '$lib/contract';
 	import { ops } from '$lib/client/shell/session';
+	import { togglePause } from '$lib/client/shell/pause';
 	import { leaveDrawer } from '$lib/client/shell/history.svelte';
 	import { device } from '$lib/client/device.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
@@ -165,14 +166,6 @@
 			toSec: at
 		});
 	}
-	function togglePause() {
-		// #4641: a Resume that put the song back in its intro played nothing: no toast (read once its deltas are in).
-		const playing = () => (party.now?.state === 'intro' ? '' : t.toast.playing);
-		if (party.now?.state === 'paused')
-			play({ op: 'play.resume' }, playing, t.notice.play({ by: myName }), { op: 'play.pause' });
-		else play({ op: 'play.pause' }, t.toast.paused, t.notice.pause({ by: myName }), { op: 'play.resume' });
-	}
-
 	// AR-08: End song's confirm loads on the tap that opens it; an event sheet, no history entry (AR-34). A locked
 	// control opens C-24's one sheet (PartyLocked).
 	const endSheet = lazySheet('end-song', () => import('$lib/components/enc/sheet/Confirm.svelte'));

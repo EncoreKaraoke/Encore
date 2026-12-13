@@ -68,8 +68,8 @@
 		};
 	});
 
-	// C-NOW-02: one ResizeObserver writes the measured height, 0rem while hidden. AdminShell is the other writer of
-	// --dock-h, and the two never share a page.
+	// C-NOW-02: one ResizeObserver writes the measured height, 0rem while hidden, and the tab row's as --tabs-h.
+	// AdminShell is the other writer of --dock-h, and the two never share a page.
 	$effect(() => {
 		if (!dock || !bar) return;
 		const el = bar;
@@ -78,8 +78,14 @@
 		const root = document.documentElement;
 		const publish = () => {
 			const rem = parseFloat(getComputedStyle(root).fontSize) || 16;
-			const h = hidden ? 0 : el.getBoundingClientRect().height / rem;
+			const box = el.getBoundingClientRect();
+			const h = hidden ? 0 : box.height / rem;
 			root.style.setProperty('--dock-h', `${Number(h.toFixed(3))}rem`);
+			// #5615: the tab row and the inset under it, which the Singing overlay stops above. Wide, the rail is beside
+			// the page (it takes no height).
+			const nav = el.querySelector('nav');
+			const tabs = hidden || !nav || railFirst ? 0 : (box.bottom - nav.getBoundingClientRect().top) / rem;
+			root.style.setProperty('--tabs-h', `${Number(tabs.toFixed(3))}rem`);
 		};
 		const ro = new ResizeObserver(publish);
 		ro.observe(el);
@@ -87,6 +93,7 @@
 		return () => {
 			ro.disconnect();
 			root.style.removeProperty('--dock-h');
+			root.style.removeProperty('--tabs-h');
 			layout.keyboardUp = false;
 		};
 	});

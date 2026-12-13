@@ -20,6 +20,7 @@
 	import { setGuide, setKey } from '$lib/client/turn/sound';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { ops } from '$lib/client/shell/session';
+	import { togglePause } from '$lib/client/shell/pause';
 	import { connectionBanner } from '$lib/client/state/useConnectionBanner.svelte';
 	import { otherSinger } from '$lib/client/turn/turnState';
 	import { markEndedMine, unmarkEndedMine } from '$lib/client/turn/handoff';
@@ -35,8 +36,8 @@
 	const asPartner = $derived(!!partner && now?.partner?.singerId === party.me?.singerId);
 	// Singing names the other singer as the mate, on either phone (#4971).
 	const mate = $derived(otherSinger(singer, partner, party.me?.singerId));
-	// The partner's Restart is the room's (DL-OWN-11, #5337): off under a `playback` lock, as the drawer's (`cap`).
-	const restartLock = $derived.by(() => {
+	// The partner's Restart and Pause are the room's (DL-OWN-11, #5337): off under a `playback` lock, as the drawer's.
+	const playLock = $derived.by(() => {
 		if (!asPartner || party.me?.capabilities?.playback !== 'locked') return null;
 		const by = lockViewOf(party.room?.host ?? null, (id) => party.personView(id), party.serverNow())?.by.firstName;
 		return by ? t.errors.locked(by) : t.room.playback.lockedAriaNoHost(t.room.playback.restart);
@@ -100,7 +101,8 @@
 		onclose={onclose}
 		rise={rise}
 		asPartner={asPartner}
-		restartLock={restartLock}
+		playLock={playLock}
+		onpause={togglePause}
 	/>
 	{#if soundSheet.component}
 		<soundSheet.component
