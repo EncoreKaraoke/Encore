@@ -203,6 +203,11 @@ describe('fixture playlists and crates (#3021)', () => {
 		expect(page('n0pe')).toBeNull();
 		expect(page('room-loves', null, '')).toBeNull();
 		expect(await handleFixture(event('/api/room/shelves/room-loves', { token }))).toBeNull();
+		// #2881: The room loves' head is a read too.
+		const history = (t?: string) => fixtureRead(event('/api/room/history', { token: t }) as never, { kind: 'history' });
+		expect(history(token)?.ok).toBe(true);
+		expect(history()).toBeNull();
+		expect(await handleFixture(event('/api/room/history', { token }))).toBeNull();
 	});
 
 	test("Surprise me is a read too (#5577): the prototype's pick, its seed rule, and surprise-empty's none", async () => {

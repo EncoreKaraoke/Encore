@@ -39,6 +39,7 @@ import { fixturesOn, isLoopbackAddress, isLoopbackHost } from '$lib/server/loopb
 import {
 	answerLibrary,
 	fixtureCratePage,
+	fixtureHistory,
 	fixtureShelfPage,
 	fixtureShelves,
 	fixtureSongs as librarySongs,
@@ -279,6 +280,7 @@ export function fixtureRead(event: ReadEvent, key: ReadKey): Read<unknown> | nul
 	if (!current || current.holdLoads || !fixturesOn() || !localCaller(event) || !joinedSingerId(event.cookies))
 		return null;
 	if (key.kind === 'playlists') return readOk(fixturePlaylists(current, key.songId));
+	if (key.kind === 'history') return readOk(fixtureHistory(current.at));
 	if (key.kind === 'shelf') {
 		// An id the door's path never matched goes to the route, as before.
 		if (!/^[a-z-]+$/.test(key.id)) return null;

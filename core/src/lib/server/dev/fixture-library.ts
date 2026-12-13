@@ -229,12 +229,11 @@ export function fixtureHistory(at: Moment): RoomHistory {
 	};
 }
 
-/** The served room's answer to a library read (G-07's See all, G-06's search; G-05's shelves and G-11's surprise are
- *  reads, `fixtureRead`), with its routes' own checks on the query; null for any other path, which goes on to the
- *  real route. */
+/** The served room's answer to a library read (G-06's search, G-15's song detail; the shelves, See all, the room's
+ *  history and the surprise are reads, `fixtureRead`), with its routes' own checks on the query; null for any other
+ *  path, which goes on to the real route. */
 export function answerLibrary(room: FixtureRoom, url: URL): Response | null {
 	const q = url.searchParams;
-	if (url.pathname === '/api/room/history') return ok(fixtureHistory(room.at));
 	if (url.pathname === '/api/songs/search') {
 		const text = (q.get('q') ?? '').trim();
 		const part = q.get('part') ?? 'library';
