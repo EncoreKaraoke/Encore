@@ -1,9 +1,6 @@
 // "Same song?" (proposal 33, PR 4): the library's likely duplicates, the host's merge, and "They're different".
 // See docs/SERVER.md#same-song.
 
-import { and, eq, sql } from 'drizzle-orm';
-import type { DB } from '../db/index';
-import { crateItems, performances, playlistItems, plays } from '../db/schema';
 import { isWaiting, type Media, type QueueEntry, type QueueOp } from '../../contract';
 import { librarySong, type PendingDeletes } from './library-manage';
 import { readSidecarInOrder, updateSidecar, type MediaSidecar } from './sidecar';
@@ -92,28 +89,6 @@ export function mergeLibrary(keep: MediaSidecar, drop: MediaSidecar | null): Med
 	if (notSame.length) lib.notSame = notSame;
 	else delete lib.notSame;
 	return keep;
-}
-
-/** Plays, recaps, crate items and playlist items of `drop` become `keep`'s, in one transaction. A crate or playlist
- *  holding both keeps one item. */
-export function moveHistory(db: DB, keep: Media, drop: Media): void {
-	db.transaction((tx) => {
-		tx.update(plays).set({ mediaId: keep.id }).where(eq(plays.mediaId, drop.id)).run();
-		// Crate items name the song by id, so they move whatever the origins (#3824).
-		tx.run(sql`UPDATE OR IGNORE ${crateItems} SET media_id = ${keep.id} WHERE media_id = ${drop.id}`);
-		tx.delete(crateItems).where(eq(crateItems.mediaId, drop.id)).run();
-		tx.update(performances).set({ mediaId: keep.id }).where(eq(performances.mediaId, drop.id)).run();
-		// One origin: the items are already the kept song's, and the delete below would take them.
-		if (keep.source === drop.source && keep.sourceRef === drop.sourceRef) return;
-		tx.run(
-			sql`UPDATE OR IGNORE ${playlistItems} SET media_ref_source = ${keep.source}, media_ref = ${keep.sourceRef},
-				title = ${keep.title}, artist = ${keep.artist ?? null}
-				WHERE media_ref_source = ${drop.source} AND media_ref = ${drop.sourceRef}`
-		);
-		tx.delete(playlistItems)
-			.where(and(eq(playlistItems.mediaRefSource, drop.source), eq(playlistItems.mediaRef, drop.sourceRef)))
-			.run();
-	});
 }
 
 export interface MergeDeps {

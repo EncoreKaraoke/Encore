@@ -1,7 +1,7 @@
 // Write-behind on upsert, boot-hydrate on startup. See docs/SERVER.md#media-storage-and-paths.
-import { eq, and, desc, isNotNull, inArray, type SQL } from 'drizzle-orm';
+import { eq, and, desc, isNotNull, inArray, sql, type SQL } from 'drizzle-orm';
 import type { DB } from '../db/index';
-import { media, mediaTags } from '../db/schema';
+import { crateItems, media, mediaTags, performances, playlistItems, plays } from '../db/schema';
 import type { Media, LyricsCandidate } from '../../contract';
 import { readyToSing, normalizeSongProfile, parseLyricsCandidates } from '../../contract';
 import { parseMadeKeys } from './made-keys';
@@ -199,6 +199,36 @@ export class MediaRepository {
 		this.#db.transaction((tx) => {
 			tx.delete(mediaTags).where(eq(mediaTags.mediaId, mediaId)).run();
 			tx.delete(media).where(eq(media.id, mediaId)).run();
+		});
+	}
+
+	/** The storage-layout pass's new paths for a song's stems and lyrics; an empty `fields` writes nothing. */
+	setRefs(mediaId: string, fields: Partial<Record<'instrumentalRef' | 'lyricsRef', string>>): void {
+		const sets: Partial<Record<'instrumentalRef' | 'lyricsRef', string>> = {};
+		if (fields.instrumentalRef) sets.instrumentalRef = fields.instrumentalRef;
+		if (fields.lyricsRef) sets.lyricsRef = fields.lyricsRef;
+		if (Object.keys(sets).length) this.#db.update(media).set(sets).where(eq(media.id, mediaId)).run();
+	}
+
+	/** "Same song?" merge: plays, recaps, crate items and playlist items of `drop` become `keep`'s, in one
+	 *  transaction. A crate or playlist holding both keeps one item. */
+	moveHistory(keep: Media, drop: Media): void {
+		this.#db.transaction((tx) => {
+			tx.update(plays).set({ mediaId: keep.id }).where(eq(plays.mediaId, drop.id)).run();
+			// Crate items name the song by id, so they move whatever the origins (#3824).
+			tx.run(sql`UPDATE OR IGNORE ${crateItems} SET media_id = ${keep.id} WHERE media_id = ${drop.id}`);
+			tx.delete(crateItems).where(eq(crateItems.mediaId, drop.id)).run();
+			tx.update(performances).set({ mediaId: keep.id }).where(eq(performances.mediaId, drop.id)).run();
+			// One origin: the items are already the kept song's, and the delete below would take them.
+			if (keep.source === drop.source && keep.sourceRef === drop.sourceRef) return;
+			tx.run(
+				sql`UPDATE OR IGNORE ${playlistItems} SET media_ref_source = ${keep.source}, media_ref = ${keep.sourceRef},
+					title = ${keep.title}, artist = ${keep.artist ?? null}
+					WHERE media_ref_source = ${drop.source} AND media_ref = ${drop.sourceRef}`
+			);
+			tx.delete(playlistItems)
+				.where(and(eq(playlistItems.mediaRefSource, drop.source), eq(playlistItems.mediaRef, drop.sourceRef)))
+				.run();
 		});
 	}
 
