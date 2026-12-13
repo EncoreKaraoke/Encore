@@ -132,8 +132,8 @@ export function deleteMediaEntirely(mediaId: string, deps: DeleteMediaDeps): Del
 	const cancelDeps: CancelJobsDeps = { ...deps.cancel, remainingEntries: [], songGone: true };
 	cancelJobsForMedia(mediaId, cancelDeps);
 
-	// No FK cascade, so entry rows must be deleted explicitly. If the PLAYING entry is among them,
-	// currentEntryId goes DANGLING and reconcileOnReady skips to the next playable singer.
+	// The live queue is in memory, so its entries go here: the row delete cascades only their flushed copies. If the
+	// PLAYING entry is among them, currentEntryId goes DANGLING and reconcileOnReady skips to the next playable singer.
 	const doomed = hub.state.entries.filter((e: QueueEntry) => e.mediaId === mediaId);
 	const wasPlaying = doomed.some((e: QueueEntry) => e.id === hub.state.playback.currentEntryId);
 	for (const e of doomed) hub.state.applyQueueOp({ op: 'line.remove', id: e.id });

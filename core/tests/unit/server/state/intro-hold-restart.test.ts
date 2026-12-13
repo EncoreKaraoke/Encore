@@ -5,7 +5,7 @@
 // it again: once at boot (the room channel's `bind`), on a TV's hello (`onTvHello`) and from `reconcileOnReady`.
 import { expect, jest, test } from 'bun:test';
 import { EMPTY_SONG_PROFILE, type Media, type QueueEntry } from '$lib/contract';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { hydrate } from '$lib/server/db/migrate';
 import type { HubDeps } from '$lib/server/realtime/hub';
 import {
@@ -41,7 +41,7 @@ const e = (id: string, i: number): QueueEntry => ({
 });
 
 function box() {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['m1'] });
 	const mediaById = new Map([['m1', media('m1')]]);
 	let now = 1_000_000;
 	const depsFor = (state: AuthoritativeState, start: string[]): HubDeps => ({

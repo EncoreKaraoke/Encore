@@ -1,7 +1,7 @@
 // #3987: a worker that refused a job as an "unknown action" is not capable of it, so once the other capable worker
 // leaves the job reads unservable and ends saying what to do, instead of sitting queued forever.
 import { test, expect } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { leasedHub } from './leased-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
@@ -11,7 +11,7 @@ import type { Media } from '$lib/contract';
 const T0 = 1_700_000_000_000;
 
 function setup() {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['m1'] });
 	const attempts = new AttemptLedger(db);
 	const jobs = new JobRepository(db, attempts);
 	const registry = new WorkerRegistry();

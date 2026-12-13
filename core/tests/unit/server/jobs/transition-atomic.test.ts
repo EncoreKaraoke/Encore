@@ -2,14 +2,14 @@
 // the in-memory effects (slot release, #3845's revoke) run only after the commit.
 import { test, expect } from 'bun:test';
 import type { Database } from 'bun:sqlite';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
 
 const T0 = 1_700_000_000_000;
 
 function setup() {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['m1'] });
 	const sqlite = (db as unknown as { $client: Database }).$client;
 	const attempts = new AttemptLedger(db);
 	const jobs = new JobRepository(db, attempts);

@@ -5,7 +5,7 @@
 // with nothing that could make it ready and no failure event, because no job was ever enqueued to fail. So the
 // refusal must be visible at `processState`, the designated answer. Reachable only with SPOTIFY_CLIENT_ID/SECRET set; these tests construct the materialized media such a box persists on every query.
 import { test, expect } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { requestProcess, processState, type ProcessDeps } from '$lib/server/jobs/process';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { AuthoritativeState } from '$lib/server/state/store';
@@ -41,7 +41,7 @@ const entry = (id: string, mediaId: string, singerId = 's1'): QueueEntry => ({
 });
 
 function deps(): ProcessDeps & { mediaById: Map<string, Media> } {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['yt1'] });
 	return { jobs: new JobRepository(db), mediaById: new Map(), state: new AuthoritativeState(), now: () => T0 };
 }
 

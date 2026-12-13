@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import type { Server } from 'bun';
 import { EMPTY_SONG_PROFILE, type Media } from '$lib/contract';
 import type { HubDeps } from '$lib/server/realtime/hub';
+import { seedRows } from '$lib/server/db/test-db';
 import type { SocketData, Ws } from '$lib/server/ws/socket-data';
 
 // getApp() opens DATA_DIR: a temp one, never the checkout's ./data.
@@ -130,6 +131,7 @@ test('#3958: a phone removing the last turn over the socket refreshes Up for gra
 test('#3958 (#3985 review): the TV ending a song, which puts the last waiting turn on stage, refreshes it once', () => {
 	// A turn on stage is not waiting, so the line goes idle as the last waiting one goes on, not when it ends.
 	const app = getApp();
+	seedRows(app.db, { media: ['m1', 'm2'] });
 	app.rooms.start(app.activeRoomId, app.now()); // past H-03's Start the party, so the stage takes the next turn
 	app.state.hydrate(
 		[

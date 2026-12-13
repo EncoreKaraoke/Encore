@@ -45,7 +45,7 @@ function installApp(ids: string[], notReady: string[] = []) {
 	const db = migratedDb();
 	const rooms = new RoomRepository(db);
 	const room = rooms.ensureActive(T0);
-	seedRows(db, { participants: ['s1'], room: 'an-earlier-room' });
+	seedRows(db, { participants: ['s1'], room: 'an-earlier-room', media: [...ids, ...notReady] });
 	const app = {
 		db,
 		rooms,

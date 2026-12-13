@@ -193,13 +193,10 @@ export class MediaRepository {
 		this.#db.insert(media).values(row).onConflictDoUpdate({ target: media.id, set: row }).run();
 	}
 
-	/** Row AND tags in ONE transaction, so either both land or neither. The caller MUST unlink the
-	 *  authoritative sidecar BEFORE calling this, or a rescan rebuilds the row. */
+	/** The row, and through the `media` foreign keys every row that names the song, in one statement. The caller
+	 *  MUST unlink the authoritative sidecar BEFORE calling this, or a rescan rebuilds the row. */
 	remove(mediaId: string): void {
-		this.#db.transaction((tx) => {
-			tx.delete(mediaTags).where(eq(mediaTags.mediaId, mediaId)).run();
-			tx.delete(media).where(eq(media.id, mediaId)).run();
-		});
+		this.#db.delete(media).where(eq(media.id, mediaId)).run();
 	}
 
 	/** The storage-layout pass's new paths for a song's stems and lyrics; an empty `fields` writes nothing. */

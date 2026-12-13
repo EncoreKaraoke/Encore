@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isPlayable, type Media } from '$lib/contract';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { instrumentalKey, processState, requestProcess, type ProcessDeps } from '$lib/server/jobs/process';
@@ -35,7 +35,7 @@ const onDisk = (ref: string) => existsSync(join(root, ...ref.split('/')));
 
 function deps(): ProcessDeps & { mediaById: Map<string, Media> } {
 	return {
-		jobs: new JobRepository(migratedDb()),
+		jobs: new JobRepository(seedRows(migratedDb(), { media: ['m1'] })),
 		mediaById: new Map(),
 		state: new AuthoritativeState(),
 		now: () => T0,

@@ -1,6 +1,6 @@
 // ENC-API-090 (D-16, A-23): GET /api/admin/metrics and /api/admin/metrics/failures over a real attempt ledger.
 import { test, expect, afterEach } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { jobAttempts } from '$lib/server/db/schema';
 import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
@@ -42,7 +42,7 @@ function row(over: Partial<Row> & Pick<Row, 'processingId' | 'jobType' | 'worker
 }
 
 function boot(rows: Row[]) {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: rows.map((r) => r.mediaId) });
 	if (rows.length) db.insert(jobAttempts).values(rows).run();
 	const hostKey = new HostKey(db, KEY);
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = {

@@ -6,7 +6,7 @@
 // pins media.lyricsOverrideRef so dispatch sends the worker `pinnedRef`. These reds if the
 // cancel-then-enqueue is reverted (the enqueue returns the old ready job), or the pin is dropped.
 import { test, expect } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { requestLyricsReselect, editLyricsRef, type ProcessDeps } from '$lib/server/jobs/process';
 import { assignParams } from '$lib/server/jobs/dispatch';
 import { JobRepository } from '$lib/server/jobs/repository';
@@ -33,7 +33,7 @@ const media = (over: Partial<Media> = {}): Media => ({
 });
 
 function deps(): ProcessDeps & { mediaById: Map<string, Media>; jobs: JobRepository; tick: () => void } {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['m1', 'm2'] });
 	let t = T0;
 	return {
 		jobs: new JobRepository(db),

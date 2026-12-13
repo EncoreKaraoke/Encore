@@ -1,6 +1,6 @@
 // #3803: a job waiting only for a busy capable worker's slot is not unservable, and its TTL clock restarts.
 import { test, expect } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { WorkerHub } from '$lib/server/jobs/worker-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
@@ -18,7 +18,7 @@ const media = (id: string): Media => ({
 });
 
 function setup() {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['m1', 'm2'] });
 	const attempts = new AttemptLedger(db);
 	const jobs = new JobRepository(db, attempts);
 	const registry = new WorkerRegistry();

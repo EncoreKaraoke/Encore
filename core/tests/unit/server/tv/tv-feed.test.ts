@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { EMPTY_SONG_PROFILE, type Media } from '$lib/contract';
 import type { RecapTotals, RoomSnapshot, TvSnapshot } from '$lib/contract/state';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { Crates } from '$lib/server/crates/repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { SingerRepository } from '$lib/server/singers/repository';
@@ -235,7 +235,7 @@ describe('the featured crate on the TV (D-47)', () => {
 		}) as Media;
 
 	function appWith(sungTonight: string[]) {
-		const db = migratedDb();
+		const db = seedRows(migratedDb(), { media: ['m1', 'm2', 'm3', 'm4', 'm5'] });
 		const rooms = new RoomRepository(db);
 		const room = rooms.ensureActive(T0);
 		const singers = new SingerRepository(db);

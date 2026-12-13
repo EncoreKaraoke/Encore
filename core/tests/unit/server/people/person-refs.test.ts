@@ -44,7 +44,7 @@ test('every schema column naming a person is merged: in PERSON_REFS or handled b
 
 /** One row per PERSON_REFS column the person can reach outside the tables the repositories write themselves. */
 function seed(db: ReturnType<typeof migratedDb>, personId: string) {
-	seedRows(db, { participants: ['theo', 'ana-old'] });
+	seedRows(db, { participants: ['theo', 'ana-old'], media: ['m1'] });
 	db.insert(performances)
 		.values({
 			id: 'r1',

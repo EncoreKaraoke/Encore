@@ -9,6 +9,7 @@ import { maskLibrary, redactFor, secretMediaFor, surpriseStub } from '$lib/serve
 import { AuthoritativeState } from '$lib/server/state/store';
 import { openDb } from '$lib/server/db/index';
 import { runMigrations, hydrate } from '$lib/server/db/migrate';
+import { seedRows } from '$lib/server/db/test-db';
 import { sqlitePersistence } from '$lib/server/state/persistence';
 import { grabsSource, queueIdle } from '$lib/server/media/up-for-grabs';
 import {
@@ -157,6 +158,7 @@ test('anyone the `line` control lets in can still remove a surprise song they ca
 test('it survives a reboot, and a row written before the column reads as no surprise', () => {
 	const { db } = openDb(':memory:');
 	runMigrations(db);
+	seedRows(db, { media: ['m-open'] });
 	const state = new AuthoritativeState(sqlitePersistence(db, 'room1'));
 	state.hydrate([entry('a', 'theo', { surprise: true }), entry('b', 'maya')], null);
 	state.flushNow();

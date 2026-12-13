@@ -1,7 +1,7 @@
 // The host's lyrics fixes as data (docs/SERVER.md#lyrics-fixes): new words re-time under a new ref, Undo puts
 // back the stored state, and Back to automatic leaves the host's words for real.
 import { test, expect } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { assignParams } from '$lib/server/jobs/dispatch';
@@ -42,7 +42,7 @@ const media = (over: Partial<Media> = {}): Media => ({
 function deps(m: Media) {
 	let t = T0;
 	return {
-		jobs: new JobRepository(migratedDb()),
+		jobs: new JobRepository(seedRows(migratedDb(), { media: [m.id] })),
 		mediaById: new Map([[m.id, m]]),
 		state: new AuthoritativeState(),
 		now: () => (t += 1000)

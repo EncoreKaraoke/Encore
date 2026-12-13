@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import type { Server } from 'bun';
 import { EMPTY_SONG_PROFILE, type ClientEvent, type Media, type TvNotice } from '$lib/contract';
 import type { SocketData, Ws } from '$lib/server/ws/socket-data';
+import { seedRows } from '$lib/server/db/test-db';
 
 const envBefore = process.env.DATA_DIR;
 const dataDir = mkdtempSync(join(tmpdir(), 'enc-2115-'));
@@ -114,6 +115,7 @@ test("a song that fails on stage sends the TV fail.tv, naming its singer, for th
 	const ids = ['fail-m1', 'fail-m2'];
 	try {
 		for (const id of ids) deps.mediaById.set(id, media(id));
+		seedRows(app.db, { media: ids });
 		deps.state.hydrate(
 			ids.map((mediaId, i) => ({
 				id: `fail-t${i + 1}`,
@@ -154,6 +156,7 @@ test("#5005: a song whose making fails sends fail.tv once T-05's hold ends, nami
 	try {
 		// Not made yet: stems still queued, no instrumental.
 		deps.mediaById.set(id, { ...media(id), stemStatus: 'queued', lyricsStatus: 'none', instrumentalRef: undefined });
+		app.media.indexRow(deps.mediaById.get(id)!);
 		deps.state.hydrate(
 			[{ id: 'make-t1', mediaId: id, singerId: ana.id, status: 'queued' as const, rotationSeq: 0, addedAt: 1 }],
 			null

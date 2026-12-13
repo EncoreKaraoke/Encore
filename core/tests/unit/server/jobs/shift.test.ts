@@ -1,6 +1,6 @@
 // Keys made ahead (#4514): a key set on On deck is made on a worker, so the TV can play it without shifting live.
 import { test, expect } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { WorkerHub } from '$lib/server/jobs/worker-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
@@ -33,7 +33,7 @@ const ready = (over: Partial<Media> = {}): Media => ({
 type Entry = { id: string; status: string; mediaId: string; keyShift?: number };
 
 function harness(queue: Entry[], capabilities = ['stems', 'shift']) {
-	const jobs = new JobRepository(migratedDb());
+	const jobs = new JobRepository(seedRows(migratedDb(), { media: ['m1'] }));
 	const mediaById = new Map<string, Media>([['m1', ready()]]);
 	const sent: WorkerCommand[] = [];
 	const broadcasts: ServerEvent[] = [];

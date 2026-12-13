@@ -8,6 +8,7 @@ import { nextPlayable } from '$lib/server/rotation';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { openDb } from '$lib/server/db/index';
 import { runMigrations, hydrate } from '$lib/server/db/migrate';
+import { seedRows } from '$lib/server/db/test-db';
 import { sqlitePersistence } from '$lib/server/state/persistence';
 import { EMPTY_SONG_PROFILE, MAX_RETRIES, canRetry, type Media, type QueueEntry } from '$lib/contract';
 
@@ -254,6 +255,7 @@ test('a re-sent add cannot buy back a spent Try again', () => {
 test('the retry count survives a reboot', () => {
 	const { db } = openDb(':memory:');
 	runMigrations(db);
+	seedRows(db, { media: ['m1'] });
 	const state = new AuthoritativeState(sqlitePersistence(db, 'room1'));
 	state.hydrate([entry('a', 'theo', { status: 'picking', retries: 2 }), entry('b', 'ana')], null);
 	state.flushNow();

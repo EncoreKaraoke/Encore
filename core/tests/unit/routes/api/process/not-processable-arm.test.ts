@@ -14,7 +14,7 @@ import { test, expect, afterEach } from 'bun:test';
 import { POST } from '$routes/api/process/+server';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { JobRepository } from '$lib/server/jobs/repository';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { LocalMediaStore } from '$lib/server/media/store';
 import type { Media } from '$lib/contract';
@@ -35,7 +35,7 @@ const media = (id: string, over: Partial<Media> = {}): Media => ({
 
 /** The real app surface this route reads, with a real job repo + state so nothing under test is faked. */
 function installApp(mediaById: Map<string, Media>) {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: [...mediaById.keys()] });
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = {
 		now: () => 1_700_000_000_000,
 		nights: { closedAt: () => null },

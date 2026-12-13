@@ -1,6 +1,6 @@
 // The play log exists for the one question a counter cannot answer: WHEN.
 import { describe, expect, it } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { PlayLog } from '$lib/server/media/play-log';
 import { PlayTracker } from '$lib/server/media/plays';
 
@@ -8,7 +8,7 @@ const T0 = Date.UTC(2026, 8, 4, 12, 0, 0); // 2026-09-04T12:00:00Z
 const DAY = 86_400_000;
 
 function log(): PlayLog {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['m1', 'm2', 'm3'] });
 	return new PlayLog(db);
 }
 

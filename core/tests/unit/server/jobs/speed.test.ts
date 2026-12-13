@@ -6,7 +6,7 @@ import type { JobAttempt, JobType } from '$lib/contract';
 import { attemptsCsv, classifyError, failures, readySongs, speed } from '$lib/server/jobs/metrics';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
 import { JobRepository } from '$lib/server/jobs/repository';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 
 const T0 = 1_700_000_000_000;
 const S = 1_000;
@@ -32,6 +32,7 @@ function ledger() {
 		end: 'ready' | 'failed' | 'running' = 'ready',
 		m: Machine = {}
 	) => {
+		seedRows(db, { media: [media] });
 		const job = jobs.enqueue(media, type, 0, at(q), pid);
 		const facts = {
 			device: m.device ?? 'mps',
@@ -259,7 +260,7 @@ describe('CSV export', () => {
 
 describe('attempt prune', () => {
 	it('deletes sealed attempts older than the cutoff and never an open one', () => {
-		const db = migratedDb();
+		const db = seedRows(migratedDb(), { media: ['m-old', 'm-open', 'm-new'] });
 		const ledger = new AttemptLedger(db);
 		const jobs = new JobRepository(db, ledger);
 		const old = jobs.enqueue('m-old', 'stems', 0, T0);

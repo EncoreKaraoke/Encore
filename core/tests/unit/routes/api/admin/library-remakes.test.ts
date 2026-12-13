@@ -52,6 +52,7 @@ function boot() {
 		made('new', 'roformer', 'bs-roformer-1297'),
 		made('gone', 'demucs', 'htdemucs')
 	];
+	seedRows(db, { media: media.map((m) => m.id) });
 	let dispatched = 0;
 	const hostKey = new HostKey(db, 'correct-horse-battery-staple-246');
 	const app = {

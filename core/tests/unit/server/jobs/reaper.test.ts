@@ -1,5 +1,5 @@
 import type { Media, ServerEvent } from '$lib/contract';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
 import { planAssignments } from '$lib/server/jobs/dispatch';
 import { DEFAULT_LEASE_CONFIG, ackDeadline, progressDeadline } from '$lib/server/jobs/leases';
@@ -13,7 +13,7 @@ import { expect, jest, spyOn, test } from 'bun:test';
 // reaper with an injected clock — no wall-clock waits.
 
 function setup(now: () => number, onReaped?: () => void) {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['m1', 'm2', 'm3'] });
 	const jobs = new JobRepository(db);
 	const reaper = new JobReaper(jobs, { now, onReaped, tickMs: 1_000_000 }); // tick only when we call it
 	return { jobs, reaper };
@@ -42,7 +42,7 @@ test('ack-timeout: an assigned job that never accepts requeues and burns an atte
 
 test('an offer never acked fails at the attempt cap instead of looping forever (#4573)', () => {
 	let clock = T0;
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['m1'] });
 	const ledger = new AttemptLedger(db);
 	const jobs = new JobRepository(db, ledger);
 	const failed: string[] = [];
@@ -169,7 +169,7 @@ const mkMedia = (id: string, over: Partial<Media> = {}): Media => ({
 
 function exhaustToFailed(jobType: 'stems' | 'align', over: Partial<Media> = {}) {
 	let clock = T0;
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['m1'] });
 	const jobs = new JobRepository(db);
 	const mediaById = new Map<string, Media>([['m1', mkMedia('m1', over)]]);
 	const reaper = new JobReaper(jobs, {
@@ -230,7 +230,7 @@ const mkMedia_ReaperBroadcastOnFailure = (id: string, over: Partial<Media> = {})
 
 function exhaust(jobType: 'stems' | 'align' | 'stems-upgrade', over: Partial<Media> = {}, singerId?: string) {
 	let clock = T0_ReaperBroadcastOnFailure;
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['m1'] });
 	const jobs = new JobRepository(db);
 	const mediaById = new Map<string, Media>([['m1', mkMedia_ReaperBroadcastOnFailure('m1', over)]]);
 	const broadcasts: ServerEvent[] = [];
@@ -372,7 +372,7 @@ const T0_ReaperFailNotSlotRelease = 1_700_000_000_000;
  * registry, so a release event visibly moves the owning worker's slotsFree.
  */
 function fleet() {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['mA', 'mB', 'mC'] });
 	const ledger = new AttemptLedger(db);
 	const jobs = new JobRepository(db, ledger);
 	const registry = new WorkerRegistry();

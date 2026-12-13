@@ -1,7 +1,7 @@
 // ENC-API-084 (D-15 B8): "Test this worker" through the real hub and the admin handlers, with a scripted worker. A test
 // gives one step per job type the worker has on, and leaves the library, the jobs table and the line as they were.
 import { test, expect, afterEach } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
@@ -30,7 +30,7 @@ afterEach(() => {
 });
 
 function boot(answer: Answer = (a) => done(a), writeRef?: (ref: string) => Promise<void>) {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['m1'] });
 	const registry = new WorkerRegistry();
 	const savedWorkers = new SavedWorkers(db);
 	const attempts = new AttemptLedger(db);

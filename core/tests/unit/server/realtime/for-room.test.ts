@@ -8,7 +8,7 @@ import { buildHubDeps, type EncoreApp } from '$lib/server/app';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { openDb } from '$lib/server/db/index';
 import { runMigrations, hydrate } from '$lib/server/db/migrate';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { sqlitePersistence } from '$lib/server/state/persistence';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import {
@@ -142,6 +142,7 @@ test('nothing else about the turn changes: singer, slot, key, guide and the spen
 test('the label survives a reboot, and a row written before it existed reads as not everyone’s', () => {
 	const { db } = openDb(':memory:');
 	runMigrations(db);
+	seedRows(db, { media: ['m1'] });
 	const state = new AuthoritativeState(sqlitePersistence(db, 'room1'));
 	state.hydrate([entry('a', 'theo', { forRoom: true }), entry('b', 'maya')], null);
 	state.flushNow();

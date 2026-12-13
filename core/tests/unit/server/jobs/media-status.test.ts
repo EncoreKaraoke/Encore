@@ -5,7 +5,7 @@
 // decreases — end-to-end deliberately, because the three causes live in three places (the status map, the stage
 // passthrough, the completion handler) and a unit test of any one passes while the guest's line regresses.
 import { test, expect } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { WorkerHub } from '$lib/server/jobs/worker-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
@@ -54,7 +54,7 @@ const job = (over: Partial<Job> = {}): Job =>
 	}) as Job;
 
 function harness(startMedia: Media = media({ stemStatus: 'queued' })) {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: [startMedia.id] });
 	const jobs = new JobRepository(db);
 	const registry = new WorkerRegistry();
 	const mediaById = new Map<string, Media>([[startMedia.id, startMedia]]);

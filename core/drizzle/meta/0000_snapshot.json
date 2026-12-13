@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "37058e6e-4701-4b4e-8d42-fd085681f467",
+  "id": "f819477f-9473-4017-83bb-d65f51a9b91c",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account_merges": {
@@ -71,7 +71,12 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "checkConstraints": {
+        "account_merges_status": {
+          "name": "account_merges_status",
+          "value": "\"account_merges\".\"status\" IN ('pending', 'applied', 'undone')"
+        }
+      }
     },
     "admin_sessions": {
       "name": "admin_sessions",
@@ -153,7 +158,21 @@
           "isUnique": false
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "crate_items_media_id_media_id_fk": {
+          "name": "crate_items_media_id_media_id_fk",
+          "tableFrom": "crate_items",
+          "tableTo": "media",
+          "columnsFrom": [
+            "media_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
@@ -367,8 +386,30 @@
           "autoincrement": false
         }
       },
-      "indexes": {},
-      "foreignKeys": {},
+      "indexes": {
+        "held_completions_media_idx": {
+          "name": "held_completions_media_idx",
+          "columns": [
+            "media_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "held_completions_media_id_media_id_fk": {
+          "name": "held_completions_media_id_media_id_fk",
+          "tableFrom": "held_completions",
+          "tableTo": "media",
+          "columnsFrom": [
+            "media_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
@@ -494,7 +535,12 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "checkConstraints": {
+        "host_invites_status": {
+          "name": "host_invites_status",
+          "value": "\"host_invites\".\"status\" IN ('pending', 'accepted', 'declined', 'expired', 'cancelled')"
+        }
+      }
     },
     "job_attempts": {
       "name": "job_attempts",
@@ -785,7 +831,21 @@
           "isUnique": false
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "job_attempts_media_id_media_id_fk": {
+          "name": "job_attempts_media_id_media_id_fk",
+          "tableFrom": "job_attempts",
+          "tableTo": "media",
+          "columnsFrom": [
+            "media_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
@@ -967,7 +1027,21 @@
           "isUnique": false
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "jobs_media_id_media_id_fk": {
+          "name": "jobs_media_id_media_id_fk",
+          "tableFrom": "jobs",
+          "tableTo": "media",
+          "columnsFrom": [
+            "media_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
@@ -1061,6 +1135,13 @@
           ],
           "isUnique": false
         },
+        "lyrics_reports_media_idx": {
+          "name": "lyrics_reports_media_idx",
+          "columns": [
+            "media_id"
+          ],
+          "isUnique": false
+        },
         "lyrics_reports_open_idx": {
           "name": "lyrics_reports_open_idx",
           "columns": [
@@ -1072,6 +1153,19 @@
         }
       },
       "foreignKeys": {
+        "lyrics_reports_media_id_media_id_fk": {
+          "name": "lyrics_reports_media_id_media_id_fk",
+          "tableFrom": "lyrics_reports",
+          "tableTo": "media",
+          "columnsFrom": [
+            "media_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
         "lyrics_reports_by_singer_id_participants_id_fk": {
           "name": "lyrics_reports_by_singer_id_participants_id_fk",
           "tableFrom": "lyrics_reports",
@@ -1396,7 +1490,21 @@
           "isUnique": true
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "media_tags_media_id_media_id_fk": {
+          "name": "media_tags_media_id_media_id_fk",
+          "tableFrom": "media_tags",
+          "tableTo": "media",
+          "columnsFrom": [
+            "media_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
@@ -2736,7 +2844,21 @@
           "isUnique": true
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "plays_media_id_media_id_fk": {
+          "name": "plays_media_id_media_id_fk",
+          "tableFrom": "plays",
+          "tableTo": "media",
+          "columnsFrom": [
+            "media_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
@@ -2908,9 +3030,30 @@
             "out_at"
           ],
           "isUnique": false
+        },
+        "queue_entries_media_idx": {
+          "name": "queue_entries_media_idx",
+          "columns": [
+            "media_id"
+          ],
+          "isUnique": false
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "queue_entries_media_id_media_id_fk": {
+          "name": "queue_entries_media_id_media_id_fk",
+          "tableFrom": "queue_entries",
+          "tableTo": "media",
+          "columnsFrom": [
+            "media_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}

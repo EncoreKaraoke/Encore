@@ -18,6 +18,8 @@ export async function seedGrabs(world: World): Promise<void> {
 		// never a lie), which leaves "one per artist" nothing to check (#2636).
 		seedMadeLibrary(world.mediaDir, 7, { artist: (i) => ARTISTS[i]!, unready: [6], known: true });
 		const db = new DatabaseSync(join(world.core.dataDir, 'encore.sqlite'));
+		// The songs' media rows come from these sidecars at boot, after the plays that name them.
+		db.exec('PRAGMA foreign_keys = OFF');
 		const add = db.prepare('INSERT INTO plays (id, media_id, entry_id, at) VALUES (?, ?, ?, ?)');
 		let n = 0;
 		const played = (song: number, times: number, ago: number) => {

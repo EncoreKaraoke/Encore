@@ -1,7 +1,7 @@
 // #3807: a worker's report is tied to the assignment it answers, so a stale run can neither publish nor be
 // taken for the current one. The lease is the open attempt row's id; a frame without one never counts (#3986).
 import { test, expect, spyOn } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { WorkerHub, validateWorkerMessage } from '$lib/server/jobs/worker-hub';
 import { LEASE_PROTOCOL, WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
@@ -18,7 +18,7 @@ function setup(
 	verifyInstrumental?: (ref: string) => Promise<'silent' | 'audible'>,
 	protocol: number | null = PROTOCOL
 ) {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['m1'] });
 	const attempts = new AttemptLedger(db);
 	const jobs = new JobRepository(db, attempts);
 	const m: Media = { id: 'm1', source: 'youtube', sourceRef: 'v', title: 'm1', durationSec: 200, stemStatus: 'none' };

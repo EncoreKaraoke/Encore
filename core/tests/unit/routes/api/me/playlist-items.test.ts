@@ -1,7 +1,7 @@
 // ENC-API-041 (03 D-08): a playlist's items (add, remove, move, Undo, replayed per Idempotency-Key) and Add all
 // (preview + add) into the caller's picks, the owner's only (DL-OWN-07).
 import { test, expect, afterEach } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { PeopleRepository } from '$lib/server/people/repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
@@ -47,7 +47,7 @@ const song = (id: string, ready = true, source: MediaSource = 'youtube'): Media 
 });
 
 function installApp() {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['ready1', 'ready2', 'ready3', 'unmade1', 'unmade2', 'meta', 'gone'] });
 	const rooms = new RoomRepository(db);
 	const room = rooms.ensureActive(T0);
 	const app = {

@@ -2,7 +2,7 @@
 // separation. A worker that sends none keeps the single count, exactly as before.
 import { expect, test } from 'bun:test';
 import type { Job, JobType, Media, WorkerCommand } from '$lib/contract';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
 import { planAssignments } from '$lib/server/jobs/dispatch';
 import { WorkerRegistry, workerLanes, type WorkerSession } from '$lib/server/jobs/registry';
@@ -135,7 +135,7 @@ test('workerLanes keeps only a well-shaped pair of whole counts', () => {
 const CAPS = ['fetch:ytdlp', 'stems', 'align'];
 
 function hub() {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['m1', 'm2', 'm3'] });
 	const attempts = new AttemptLedger(db);
 	const jobs = new JobRepository(db, attempts);
 	const registry = new WorkerRegistry();

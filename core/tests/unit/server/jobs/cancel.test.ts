@@ -3,7 +3,7 @@
 // shared process (another entry still needs the media) is NOT cancelled, an already-terminal (ready) job is untouched —
 // all through the real queue-command remove path (handleQueueCommand) exactly as server.ts composes it.
 import { test, expect } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { cancelJobsForMedia } from '$lib/server/jobs/cancel';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { handleQueueCommand, type HubDeps } from '$lib/server/realtime/hub';
@@ -16,7 +16,7 @@ import { readyToSing } from '$lib/contract';
 const T0 = 1_700_000_000_000;
 
 function makeRepo() {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['m1'] });
 	return new JobRepository(db);
 }
 

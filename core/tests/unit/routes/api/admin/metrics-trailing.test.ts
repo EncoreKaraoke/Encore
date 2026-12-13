@@ -1,7 +1,7 @@
 // ENC-API-091 (D-16, A-23, A-24): the metrics' trailing routes. The CSV is the filtered attempts, so its row count is
 // the metrics' `n`, with a formula-looking cell escaped; the queue; one song's log, 404 for a song that isn't there.
 import { test, expect, afterEach } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
 import { EMPTY_SONG_PROFILE, type Media } from '$lib/contract';
 import { GET as metricsRoute } from '$routes/api/admin/metrics/+server';
@@ -35,6 +35,7 @@ function install() {
 	/** One finished attempt `daysAgo` back, failed with `error` when one is given. */
 	const finish = (mediaId: string, daysAgo: number, error?: string) => {
 		const at = NOW - daysAgo * DAY;
+		seedRows(db, { media: [mediaId] });
 		const job = { id: `job-${++n}`, mediaId, processingId: `p-${n}`, jobType: 'stems' as const };
 		attempts.open(job, at - 60_000);
 		attempts.assigned(job.id, 'w1', {}, at - 50_000);

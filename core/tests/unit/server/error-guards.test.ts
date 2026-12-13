@@ -4,7 +4,7 @@ import { afterAll, afterEach, expect, spyOn, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { guarded } from '$lib/server/guarded';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
@@ -100,7 +100,7 @@ test('a completion that throws after its instrumental is measured is logged, not
 	const onUnhandled = (why: unknown) => void unhandled.push(why);
 	process.on('unhandledRejection', onUnhandled);
 	try {
-		const db = migratedDb();
+		const db = seedRows(migratedDb(), { media: ['m1'] });
 		const attempts = new AttemptLedger(db);
 		const jobs = new JobRepository(db, attempts);
 		const hub = leasedHub({

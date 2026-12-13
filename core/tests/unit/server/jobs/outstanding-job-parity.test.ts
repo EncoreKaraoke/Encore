@@ -17,7 +17,7 @@
  * take the `ready` row as live.
  */
 import { expect, test } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { TERMINAL_JOB_STATUSES, type JobStatus, type JobType } from '$lib/contract';
 import { ackDeadline, progressDeadline } from '$lib/server/jobs/leases';
@@ -45,7 +45,7 @@ const ALL_STATUSES: JobStatus[] = ['queued', 'assigned', 'running', 'ready', 'fa
 for (const status of ALL_STATUSES) {
 	const terminal = (TERMINAL_JOB_STATUSES as readonly JobStatus[]).includes(status);
 	test(`a ${status} stems job: both readers agree it is ${terminal ? 'NOT ' : ''}outstanding`, () => {
-		const jobs = new JobRepository(migratedDb());
+		const jobs = new JobRepository(seedRows(migratedDb(), { media: ['m1'] }));
 		jobAt(jobs, 'm1', 'stems', status);
 		const single = jobs.findOutstandingForMedia('m1') !== null;
 		const set = jobs.mediaWithOutstandingJob().has('m1');
@@ -57,7 +57,7 @@ for (const status of ALL_STATUSES) {
 test('a `ready` job does not keep a song outstanding, even though findLive still returns it', () => {
 	// Spelled out beyond the loop because it is the one case where "live" and "outstanding" differ, and the
 	// reason the chain walk tests `status !== 'ready'` rather than mere presence.
-	const jobs = new JobRepository(migratedDb());
+	const jobs = new JobRepository(seedRows(migratedDb(), { media: ['m1'] }));
 	jobAt(jobs, 'm1', 'stems', 'ready');
 	expect(jobs.findLive('m1', 'stems')).not.toBeNull();
 	expect(jobs.findOutstandingForMedia('m1')).toBeNull();
@@ -67,7 +67,7 @@ test('a `ready` job does not keep a song outstanding, even though findLive still
 test('the chain is all three steps: a live align keeps a song outstanding after fetch and stems finished', () => {
 	// The arm NO CLIENT CAN SEE, and therefore the one most likely to be dropped as speculative: such a media
 	// reads 'processing' off the catalog, not 'unacquired', so the phone's own stalled arm never fires for it.
-	const jobs = new JobRepository(migratedDb());
+	const jobs = new JobRepository(seedRows(migratedDb(), { media: ['m1'] }));
 	jobAt(jobs, 'm1', 'fetch', 'ready');
 	jobAt(jobs, 'm1', 'stems', 'ready');
 	jobAt(jobs, 'm1', 'align', 'running');
@@ -78,14 +78,15 @@ test('the chain is all three steps: a live align keeps a song outstanding after 
 test('a stems-upgrade is NOT outstanding: it runs on a song that is already singable', () => {
 	// Both readers must exclude it, or a background re-separation would protect a turn whose required gates
 	// are open — the case `shouldBroadcastProcess` already refuses to report to the room.
-	const jobs = new JobRepository(migratedDb());
+	const jobs = new JobRepository(seedRows(migratedDb(), { media: ['m1'] }));
 	jobAt(jobs, 'm1', 'stems-upgrade', 'running');
 	expect(jobs.findOutstandingForMedia('m1')).toBeNull();
 	expect(jobs.mediaWithOutstandingJob().has('m1')).toBe(false);
 });
 
 test('the set names every song with live work and nothing else, in one call', () => {
-	const jobs = new JobRepository(migratedDb());
+	const media = ['live-fetch', 'live-stems', 'done', 'dead', 'removed'];
+	const jobs = new JobRepository(seedRows(migratedDb(), { media }));
 	jobAt(jobs, 'live-fetch', 'fetch', 'queued');
 	jobAt(jobs, 'live-stems', 'stems', 'running');
 	jobAt(jobs, 'done', 'stems', 'ready');

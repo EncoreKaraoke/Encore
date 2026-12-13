@@ -116,7 +116,10 @@ function songOneWithAPick(first = ana.id): { to: Phase; ids: string[] } {
 	app.tvHoldsClear!();
 	const n = ++night;
 	const ids = [1, 2, 3].map((i) => `h${n}-m${i}`);
-	for (const id of ids) deps.mediaById.set(id, media(id));
+	for (const id of ids) {
+		deps.mediaById.set(id, media(id));
+		app.media.indexRow(media(id));
+	}
 	deps.state.hydrate(
 		ids.map((mediaId, i) => ({
 			id: `h${n}-t${i + 1}`,
@@ -241,6 +244,7 @@ test('one card per gap: a phase that features its crate shows T-09 only, and son
 	// A crate the phase features needs ready songs in it (`featurable`).
 	for (const id of ['c1', 'c2', 'c3', 'c4', 'c5']) {
 		app.mediaById.set(id, media(id));
+		app.media.indexRow(media(id));
 		app.crates.addItem(crate.id, id, app.now());
 	}
 	const { to, ids } = songOneWithAPick();

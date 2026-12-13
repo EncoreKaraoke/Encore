@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { POST } from '$routes/api/process/+server';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { JobRepository } from '$lib/server/jobs/repository';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { LocalMediaStore, type MediaStore } from '$lib/server/media/store';
 import { readSidecar, sidecarFromMedia, writeSidecar } from '$lib/server/media/sidecar';
@@ -32,7 +32,7 @@ afterEach(() => {
 });
 
 function installApp(over: Partial<Media> = {}, mediaStore: Pick<MediaStore, 'exists'> = new LocalMediaStore()): Media {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['m1'] });
 	const m: Media = {
 		id: 'm1',
 		source: 'local',

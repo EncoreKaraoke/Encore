@@ -3,7 +3,7 @@
 // a migration or pragma change can't silently skip a test path that re-implemented its own DB setup.
 import { openDb } from './index';
 import { runMigrations } from './migrate';
-import { participants, people, rooms } from './schema';
+import { media, participants, people, rooms } from './schema';
 import type { DB } from './index';
 
 /** A fresh, fully-migrated in-memory Drizzle handle with the same pragmas production opens with. */
@@ -17,8 +17,19 @@ export function migratedDb(): DB {
  *  here unless it is already a row. */
 export function seedRows(
 	db: DB,
-	rows: { rooms?: readonly string[]; people?: readonly string[]; participants?: readonly string[]; room?: string }
+	rows: {
+		rooms?: readonly string[];
+		people?: readonly string[];
+		participants?: readonly string[];
+		room?: string;
+		media?: readonly string[];
+	}
 ): DB {
+	for (const id of rows.media ?? [])
+		db.insert(media)
+			.values({ id, source: 'youtube', sourceRef: `seed-${id}`, title: id, durationSec: 0 })
+			.onConflictDoNothing()
+			.run();
 	for (const id of rows.rooms ?? []) db.insert(rooms).values({ id, code: id, createdAt: 0 }).run();
 	for (const id of rows.people ?? []) db.insert(people).values({ id, displayName: id, slot: 1, createdAt: 0 }).run();
 	if (!rows.participants?.length) return db;

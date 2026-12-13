@@ -2,7 +2,7 @@
 // worker sent backend only when set by hand and device never, and core dropped both from hello, so
 // `job_attempts.backend` and `device` were empty on every row.
 import { test, expect } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { workerProfile, resolvedFacts } from '$lib/server/jobs/worker-hub';
 import { leasedHub } from './leased-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
@@ -15,7 +15,7 @@ import type { Media, WorkerMessage } from '$lib/contract';
 const T0 = 1_700_000_000_000;
 
 function harness(sent: unknown[] = []) {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['m1', 'm2'] });
 	const attempts = new AttemptLedger(db);
 	const jobs = new JobRepository(db, attempts);
 	const registry = new WorkerRegistry();

@@ -5,7 +5,7 @@
 // (handleQueueCommand -> onEntryAdded -> reprioritizeProcessForMedia) + the real dispatch policy, so
 // the assertion is the observable end effect: the drained dispatch ORDER, not just a priority field.
 import { test, expect } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { planAssignments } from '$lib/server/jobs/dispatch';
 import { reprioritizeProcessForMedia } from '$lib/server/jobs/reprioritize-process';
@@ -18,7 +18,7 @@ import type { WorkerSession } from '$lib/server/jobs/registry';
 const T0 = 1_700_000_000_000;
 
 function makeRepo() {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { media: ['m-backfill', 'm-starved', 'm-other'] });
 	return new JobRepository(db);
 }
 
