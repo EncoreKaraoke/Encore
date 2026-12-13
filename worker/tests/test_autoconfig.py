@@ -1,6 +1,6 @@
 """Settings the worker picks for itself, and the env override that beats each pick.
 
-Demucs `-j` (a worker process per 8 cores: threads returned silent stems), the engines run from THIS
+Demucs `-j` (a worker process per 4 cores: threads returned silent stems), the engines run from THIS
 install rather than PATH, and the two publish encodes at once.
 """
 
@@ -30,9 +30,9 @@ from tests.test_stems_and_separate import wrote_stems
 # ── AC-01: demucs -j ─────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize(("cores", "jobs"), [(4, 1), (8, 1), (16, 2), (32, 4), (64, 4)])
-def test_a_cpu_box_runs_a_demucs_worker_per_eight_cores(cores: int, jobs: int) -> None:
-    """Measured on 32 cores (#1130); a smaller box keeps 1, and 4 is as fast as 8 at half the memory."""
+@pytest.mark.parametrize(("cores", "jobs"), [(4, 1), (7, 1), (8, 2), (12, 3), (16, 4), (32, 4), (64, 4)])
+def test_a_cpu_box_runs_a_demucs_worker_per_four_cores(cores: int, jobs: int) -> None:
+    """8 cores at `-j 2` beat `-j 1` (#4679); 4 is as fast as 8 at half the memory (#1130)."""
     picked = hardware.resolve_demucs_jobs(None, device="cpu", cores=cores)
     assert picked.count == jobs
     assert (hardware.DEMUCS_POOL in picked.why) == (jobs > 1), "the startup line says how -j runs"
@@ -49,7 +49,7 @@ def test_two_jobs_at_once_split_the_demucs_workers() -> None:
             asr_compute=None,
             warmup=False,
             device="cpu",
-            cores=32,
+            cores=16,
         ).demucs_jobs.count
 
     assert (jobs(None), jobs(2)) == (4, 2)
@@ -214,9 +214,11 @@ def test_a_song_alone_keeps_its_demucs_workers_on_half_the_cores_from_16() -> No
     two = box(32)
     assert two.concurrency.count == 2
     assert (two.separator_share(1), two.separator_share(2)) == (16, 16)
-    assert (two.demucs_share(1), two.demucs_share(2)) == (4, 2), "-j comes from the cores, not the threads"
+    assert (two.demucs_share(1), two.demucs_share(2)) == (4, 4), "16 cores each still hold the 4 cap"
     assert "16 for a song alone" in two.lines()[1]
-    assert (box(16).separator_share(1), box(16).demucs_share(1)) == (8, 2)
+    sixteen = box(16)
+    assert (sixteen.separator_share(1), sixteen.demucs_share(1)) == (8, 4), "-j from cores, not threads"
+    assert sixteen.demucs_share(2) == 2
     assert box(8).separator_share(1) == 8, "under 16 cores a song alone keeps every core"
     pinned = hardware.resolve_profile(
         concurrency=2, threads=6, demucs_jobs=None, asr_compute=None, warmup=None, device="cpu", cores=32
@@ -423,19 +425,19 @@ def test_main_hands_the_client_and_the_config_the_resolved_profile(
 ) -> None:
     """The hello's threads are what was PINNED (the probe ran before), and the slots are the picked count.
     At two jobs the models keep every core and each separator child gets half, so two demucs workers."""
-    monkeypatch.setattr(hardware, "cpu_count", lambda **_: 32)
+    monkeypatch.setattr(hardware, "cpu_count", lambda **_: 16)
     got = boot(monkeypatch, Config(media_dir=str(tmp_path), concurrency=2))
     wired = got["client"].wired
-    assert (wired["device"], wired["threads"], wired["demucs_jobs"], got["applied"]) == ("cpu", 32, 2, 32)
+    assert (wired["device"], wired["threads"], wired["demucs_jobs"], got["applied"]) == ("cpu", 16, 2, 16)
     cfg = wired["config"]
-    assert (cfg.concurrency, cfg.threads, cfg.demucs_jobs, cfg.asr_compute) == (2, 32, 2, "float32")
+    assert (cfg.concurrency, cfg.threads, cfg.demucs_jobs, cfg.asr_compute) == (2, 16, 2, "float32")
     got["stems_steps_for"](JobRef(job_id="j", media_id="m", media_dir=str(tmp_path)))
     # The startup fallback is built for two at once; the job's own sees it is running alone.
-    assert [k.get("threads") for k in got["separators"]] == [16, 16], "a lone job: half (#1745)"
+    assert [k.get("threads") for k in got["separators"]] == [8, 8], "a lone job: half (#1745)"
     assert [k.get("demucs_jobs") for k in got["separators"]] == [2, 4], "-j from every core"
     got["client"].running = frozenset({"j", "k"})
     got["stems_steps_for"](JobRef(job_id="k", media_id="m", media_dir=str(tmp_path)))
-    assert (got["separators"][-1]["threads"], got["separators"][-1]["demucs_jobs"]) == (16, 2)
+    assert (got["separators"][-1]["threads"], got["separators"][-1]["demucs_jobs"]) == (8, 2)
 
 
 @pytest.mark.parametrize(
@@ -460,7 +462,7 @@ def test_a_song_alone_gets_the_demucs_workers_its_cores_hold_within_the_ram_cap(
             asr_compute=None,
             warmup=None,
             device="cpu",
-            cores=32,
+            cores=16,
             ram_gb=ram,
         )
 
