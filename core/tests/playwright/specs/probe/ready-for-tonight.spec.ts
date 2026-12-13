@@ -129,6 +129,8 @@ test('a guest reads the checks without admin details; a visitor who never joined
 	expect((await stranger.request.post('/api/room/checks/make/recheck')).status()).toBe(401);
 	expect((await stranger.request.post('/api/room/checks/sound/test')).status()).toBe(401);
 	// Joined, they land back on the page they asked for, and Back never shows the join form (G-01-AT-03).
+	// The boxes take focus once the page hydrates; keys typed before that are lost (#5562).
+	await expect(stranger.getByRole('textbox')).toBeFocused();
 	await stranger.keyboard.type(world.code);
 	await stranger.keyboard.press('Enter');
 	await expect(stranger).toHaveURL(new RegExp(`/join/${world.code}\\?next=%2Froom$`));
