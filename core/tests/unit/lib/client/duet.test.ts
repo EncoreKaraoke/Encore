@@ -14,6 +14,7 @@ import {
 	inviteFor,
 	ranOutOf,
 	turnOrStage,
+	watchedAsks,
 	watchedDuets,
 	whoOf
 } from '$lib/client/duet/duet';
@@ -95,6 +96,19 @@ test('#4515: the asker hears yes once their ask’s turn is joined with them as 
 	expect(asksAnswered(first.pending, [joined], 'sam').yes.map((x) => x.id)).toEqual(['t1']);
 	// A duet you never asked for is not a yes to you.
 	expect(asksAnswered(new Set(), [joined], 'sam').yes).toEqual([]);
+});
+
+test('#5584: an ask whose turn goes on stage is still watched, so a yes in its intro is heard', () => {
+	const ask = turn('t1', { duet: { state: 'invited', to: 'sam', asked: true } });
+	const first = asksAnswered(new Set(), watchedAsks([ask], null), 'sam');
+	const now = (duet: Turn['duet'], partner: Turn['partner']) =>
+		({ turnId: 't1', singer: ask.singer, songId: ask.songId, duet, partner }) as Now;
+	const intro = asksAnswered(first.pending, watchedAsks([], now(ask.duet, null)), 'sam');
+	expect([...intro.pending]).toEqual(['t1']);
+	const yes = asksAnswered(intro.pending, watchedAsks([], now({ state: 'joined' }, { singerId: 'sam' })), 'sam');
+	expect(yes.yes.map((x) => x.id)).toEqual(['t1']);
+	// The turn on stage is listed once, even while the line still holds it.
+	expect(watchedAsks([ask], now(ask.duet, null)).map((x) => x.id)).toEqual(['t1']);
 });
 
 test('G-28-AT-05: Who with is everyone here but you and whoever is singing, in the room order', () => {

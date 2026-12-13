@@ -11,7 +11,7 @@ import type { World } from '../../world/fixtures';
 import type { Moment } from '$lib/server/dev/fixture-registry';
 import { readySong, queueReady } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
-import { holdStage } from '../../world/playback';
+import { holdStage, sendPlayerCommand, serverPlayback } from '../../world/playback';
 import { toast, toastSaying } from '../../world/toast';
 import { ops, recordCmds, type Cmd } from './line-edit-room';
 
@@ -235,6 +235,45 @@ test('flow 08 (#4515): the song is already Sam’s → Sam has it → Sing with 
 		).toBeVisible({ timeout: 10_000 });
 		// B1: the turn stays Sam's, so Priya spends no pick.
 		expect(sentOps(sent.priya, 'line.add')).toEqual([]);
+	});
+	await worker.stop();
+});
+
+test('flow 08 (#5584): Priya asks to join Sam’s song, Sam’s turn comes up, Sam says yes in the intro → Priya hears it', async ({
+	world
+}) => {
+	test.setTimeout(240_000);
+	const { worker, jo, priya, sam, mine, sent } = await room(world);
+	await holdStage(jo);
+	await queueReady(sam, 'caroline');
+	let turnId = '';
+
+	await test.step('Priya asks from the song sheet', async () => {
+		await priya.locator(`${SHELF} [data-song-card="tile"]`).filter({ hasText: mine }).locator('.open').click();
+		await priya.locator(SONG).getByRole('button', { name: 'Sing with Sam' }).click({ timeout: 10_000 });
+		await expect(toastSaying(priya, 'Asked Sam.')).toBeVisible({ timeout: 10_000 });
+		turnId = sentOps(sent.priya, 'duet.ask')[0]?.turnId ?? '';
+		expect(turnId).toMatch(UUID);
+	});
+
+	await test.step('Jo’s song ends → Sam’s turn on stage, held in its intro (no TV)', async () => {
+		await sendPlayerCommand(jo, { cmd: 'play' });
+		await sendPlayerCommand(jo, { cmd: 'skip' });
+		const origin = new URL(jo.url()).origin;
+		await expect
+			.poll(async () => (await serverPlayback(origin)).state, { timeout: 15_000 })
+			.toMatchObject({ currentEntryId: turnId, stage: 'intro' });
+	});
+
+	await test.step('Sam says yes from the banner → Priya: Sam is in, with no line spot', async () => {
+		await sam.goto('/line');
+		const banner = sam.locator('[data-region="duet-invite-banner"]');
+		await expect(banner).toContainText('Priya asked you to sing', { timeout: 10_000 });
+		await banner.click();
+		await sam.locator(INVITE).getByRole('button', { name: 'Sing with Priya' }).click();
+		await expect.poll(() => sentOps(sent.sam, 'duet.accept')).toEqual([{ op: 'duet.accept', turnId }]);
+		await expect(toastSaying(priya, `Sam is in. You're singing ${mine} together.`)).toBeVisible({ timeout: 10_000 });
+		await expect(toast(priya).getByText(/in line\./)).toHaveCount(0);
 	});
 	await worker.stop();
 });

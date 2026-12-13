@@ -11,7 +11,7 @@ import { ops } from '$lib/client/shell/session';
 import { openDuetSheet } from '$lib/client/shell/history.svelte';
 import { reorderLine } from '$lib/client/drawer/line';
 import { lineSpotOf } from '$lib/client/turn/waiting';
-import { asksAnswered, duetChangeOf, watchedDuets } from './duet';
+import { asksAnswered, duetChangeOf, watchedAsks, watchedDuets } from './duet';
 
 const nameOf = (id: string) => party.people.get(id)?.firstName ?? t.state.someone;
 const titleOf = (songId: string) => party.songs.get(songId)?.title ?? '';
@@ -40,23 +40,21 @@ export function useDuetToasts(): void {
 	// #4515: a yes to your ask makes you the partner on their turn, which is not one of yours.
 	let asked = new Set<string>();
 	$effect(() => {
-		// Copied here, tracked, as `watchedDuets` does: the store patches a turn's duet in place.
-		const turns = party.lineOrder
-			.map((id) => party.turns.get(id))
-			.filter((x): x is Turn => !!x)
-			.map((x) => ({
-				id: x.id,
-				singer: x.singer,
-				songId: x.songId,
-				duet: x.duet ? { ...x.duet } : null,
-				partner: x.partner ? { singerId: x.partner.singerId } : null
-			}));
+		// Read here, tracked: the store patches a turn's duet in place. The turn on stage too (#5584).
+		const turns = watchedAsks(
+			party.lineOrder.map((id) => party.turns.get(id)).filter((x): x is Turn => !!x),
+			party.now
+		);
 		const me = party.me?.singerId;
 		untrack(() => {
 			const { yes, pending } = asksAnswered(asked, turns, me);
 			for (const turn of yes) {
-				const spot = lineSpotOf(party.lineOrder, party.turns, turn.id) ?? 1;
-				toast.info(t.toast.duet.yes(titleOf(turn.songId), nameOf(turn.singer.singerId), spot));
+				const name = nameOf(turn.singer.singerId);
+				const spot = party.now?.turnId === turn.id ? null : lineSpotOf(party.lineOrder, party.turns, turn.id);
+				// On stage there is no line spot: you're up now, as a yes to your own invite says.
+				toast.info(
+					spot ? t.toast.duet.yes(titleOf(turn.songId), name, spot) : t.toast.duet.inviteIn(name, titleOf(turn.songId))
+				);
 			}
 			asked = pending;
 		});

@@ -99,6 +99,22 @@ export function firstInvite(
 
 type Asked = Pick<Turn, 'id' | 'singer' | 'songId' | 'duet' | 'partner'>;
 
+/** The turns an ask of yours may be on: the line, then the turn on stage, whose intro may still bring a yes (#5584).
+ *  Copied, as `watchedDuets` does, so a later change to the store's turn is a change seen. */
+export function watchedAsks(line: readonly Asked[], now: Now | null | undefined): Asked[] {
+	const onStage: Asked[] =
+		now && !line.some((x) => x.id === now.turnId)
+			? [{ id: now.turnId, singer: now.singer, songId: now.songId, duet: now.duet ?? null, partner: now.partner }]
+			: [];
+	return [...line, ...onStage].map((x) => ({
+		id: x.id,
+		singer: x.singer,
+		songId: x.songId,
+		duet: x.duet ? { ...x.duet } : null,
+		partner: x.partner ? { singerId: x.partner.singerId } : null
+	}));
+}
+
 /** #4515 on the asker's phone: the turns `pending` asks of yours were on that are now joined with you as the partner,
  *  so their singer said yes; and the asks of yours still pending, to watch next time. */
 export function asksAnswered(
