@@ -48,6 +48,12 @@ export class RoomChecks {
 
 	/** Rebuilds the list; a check that reports ready forgets who hid it. Pushes the change, if any, to the room. */
 	async refresh(app: EncoreApp): Promise<Check[]> {
+		if (await this.rebuild(app)) app.roomChanged?.();
+		return this.#list;
+	}
+
+	/** Rebuilds the list without telling the room; true when it changed, for a caller whose own broadcast carries it. */
+	async rebuild(app: EncoreApp): Promise<boolean> {
 		const facts = await this.#gather(app, this.#sound, this.#recheckAt);
 		facts.space = this.#heldSpace(facts.space);
 		facts.remotePhone = this.#remotePhone;
@@ -57,10 +63,9 @@ export class RoomChecks {
 		for (const ch of next) if (ch.state === 'ready' && marks.has(ch.id)) this.marks.clear(roomId, ch.id);
 		// lastChecked moves on every build; alone it is no reason to tell the room, nor to ride on its next broadcast.
 		// shortcut: so it reads when the list last changed; if H-04's "Last checked" must be fresher, push it on its own.
-		if (JSON.stringify(next.map(still)) === JSON.stringify(this.#list.map(still))) return this.#list;
+		if (JSON.stringify(next.map(still)) === JSON.stringify(this.#list.map(still))) return false;
 		this.#list = next;
-		app.roomChanged?.();
-		return next;
+		return true;
 	}
 
 	/** The space figure the room last saw, kept while the disk only drifts (#4246: a busy disk moved it 0.1 GB a

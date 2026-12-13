@@ -19,7 +19,19 @@ import { buildHubDeps, serverHub, setPublish, type EncoreApp } from '../app';
 import { guarded } from '../guarded';
 import { stageHeld } from '../nights/night-end';
 import { errorLine } from '../../error-report';
-import { createCheers, reactRefusal, type Cheerer } from '../realtime/cheers';
+import { createCheers, reactRefusal } from '../realtime/cheers';
+import {
+	cheerCap,
+	cheererOf,
+	hasPendingSongs,
+	locksEdge,
+	onStageOf,
+	sameMembership,
+	tonightOf,
+	youUpPeople,
+	youUpTurnOf,
+	type Membership
+} from '../realtime/room-rules';
 import { accountsOf } from '../singers/me';
 import { createFrameCoalescer } from '../realtime/frame-coalescer';
 import type { PhaseStep } from '../realtime/phases';
@@ -279,18 +291,10 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 
 	// The song on now's reactions (D-06). One tally for the room: a second tab of the same person adds nothing.
 	const cheers = createCheers(() => app.now());
-	function onStage(): { turnId: string; singerIds: string[] } | null {
-		const current = state.entries.find((e) => e.id === state.playback.currentEntryId);
-		if (!current) return null;
-		// A joined duet partner is on stage too (D-07): neither cheers it, and neither counts toward the cap.
-		const partner = current.duet?.state === 'joined' ? current.partnerId : null;
-		return { turnId: current.id, singerIds: partner ? [current.singerId, partner] : [current.singerId] };
-	}
-	/** Capped at the people here who are not singing (party.js `cap()`). */
+	const onStage = () => onStageOf(state.entries, state.playback);
 	function cheersNow(): Cheers {
 		const stage = onStage();
-		const cap = membership.here.filter((id) => !stage?.singerIds.includes(id)).length;
-		return cheers.view(stage?.turnId ?? null, cap);
+		return cheers.view(stage?.turnId ?? null, cheerCap(membership.here, stage));
 	}
 
 	/** One `react` op: refused with its code, or counted, broadcast as a `cheers` delta and acked. A resend gets its
@@ -396,10 +400,6 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	/** The guide they last finished it with; null when none (the room's default then applies). */
 	const rememberedGuide = (singerId: string, songId: string): number | null =>
 		lastSung(singerId, songId)?.guideLevel ?? null;
-	function cheererOf(s: NonNullable<ReturnType<typeof app.singers.byId>>): Cheerer {
-		const by = s.personId ? { singerId: s.id, personId: s.personId } : { singerId: s.id };
-		return { key: s.personId ?? s.id, by, firstName: s.displayName.split(/\s+/)[0] ?? s.displayName };
-	}
 	// The hooks a room-wide sync reads; nobody's per-socket values are in it.
 	let roomDeps: HubDeps | null = null;
 	const syncNow = (): Sync => syncEvent(state, (roomDeps ??= depsOf(undefined)));
@@ -411,12 +411,10 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	 *  it plays or is paused (#5347: a phone away when it started): the one frame that takes it to /turn went to a
 	 *  socket now gone, or to none, so this one is told, once per start. */
 	function youUpMissed(ws: Ws): void {
-		const { introUntil, currentEntryId, startedId } = state.playback;
-		const id = introUntil || startedId === currentEntryId ? currentEntryId : null;
-		const turn = id ? state.entries.find((x) => x.id === id) : undefined;
+		const turn = youUpTurnOf(state.entries, state.playback);
 		const me = ws.data.singerId;
 		if (!turn || !me || ws.data.role === 'tv' || ws.data.youUpFor === turn.id) return;
-		if (turn.singerId !== me && turn.partnerId !== me) return;
+		if (!youUpPeople(turn).includes(me)) return;
 		ws.data.youUpFor = turn.id;
 		send(ws, { t: 'event', e: { kind: 'turn.you-up', turnId: turn.id } });
 	}
@@ -635,12 +633,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	};
 
 	// `here` holds a socket; `away` is in the room but unreachable, and is still counted.
-	let membership = { here: [] as string[], away: [] as string[] };
-
-	/** A singer holds a stake in the room while any entry of theirs is still waiting to be sung. */
-	function hasPendingSongs(singerId: string): boolean {
-		return state.entries.some((e) => e.singerId === singerId && (isWaiting(e) || e.status === 'playing'));
-	}
+	let membership: Membership = { here: [], away: [] };
 
 	/** Driven by socket edges AND a timer, because "gone" is a function of elapsed time and no socket event
 	 *  announces it. Comparing against the last broadcast keeps a quiet room's sweep silent. */
@@ -648,14 +641,12 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const all = app.presence.evaluate({
 			now: app.now(),
 			graceMs: graceMsOf(app.settings.getRoom(app.activeRoomId).presenceGraceMinutes),
-			hasPendingSongs
+			hasPendingSongs: (id) => hasPendingSongs(state.entries, id)
 		});
-		// #4811: a phone online through End the night's close is not one of tonight's, as `roomMembership` reads it.
 		const closed = app.nights.closedAt(app.activeRoomId);
-		const tonight = (id: string) => closed === null || (app.singers.byId(id)?.joinedAt ?? closed) >= closed;
-		const next = { here: all.here.filter(tonight), away: all.away.filter(tonight) };
-		const same = next.here.join() === membership.here.join() && next.away.join() === membership.away.join();
-		membership = { here: next.here, away: next.away };
+		const next = tonightOf(all, closed, (id) => app.singers.byId(id)?.joinedAt ?? null);
+		const same = sameMembership(next, membership);
+		membership = next;
 		sweepRoomCode(app, app.activeRoomId, next.here.length + next.away.length > 0);
 		// Published only to the served room's topic, so another party never sees this roster. The new client reads
 		// the `person.upsert` deltas this event is diffed into.
@@ -669,11 +660,10 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	function hostAwaySweep(): void {
 		const host = hostNow(app);
 		const open = hostLocksOpen(host, app.now());
-		if (open === locksOpen) return;
+		const edge = locksEdge(host, open, locksOpen, app.now());
+		if (!edge) return;
 		locksOpen = open;
-		// The TV says "Room controls are open." only when something was locked.
-		const locked = !!host && (host.all || host.locks.length > 0);
-		if (open && locked) roomChanged({ key: 'notice.open', by: host.by, at: new Date(app.now()).toISOString() });
+		if (edge.notice) roomChanged(edge.notice);
 		else roomChanged();
 	}
 
@@ -738,7 +728,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		// Kept through the gap between an intro's end and the TV's confirm; forgotten once another turn is on stage.
 		if (started) youUpSent = started;
 		else if (state.playback.currentEntryId !== youUpSent) youUpSent = null;
-		const upTo = new Set(upTurn ? [upTurn.singerId, ...(upTurn.partnerId ? [upTurn.partnerId] : [])] : []);
+		const upTo = new Set(upTurn ? youUpPeople(upTurn) : []);
 		const cheersOnly = cheered && !upTurn && removing.size === 0 && roomWide.every((x) => x.type === 'cheers');
 		// #4308: the phones' copy of a reaction's row, made once.
 		const phoneWide = cheersOnly ? deltasFor(roomWide, undefined) : roomWide;
