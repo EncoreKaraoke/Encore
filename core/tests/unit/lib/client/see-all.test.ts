@@ -27,7 +27,7 @@ test('G-07-AT-06: a ready row carries no prep or can’t tag; prep, can’t and 
 	expect(labels({ state: 'ready', duet: false })).toEqual([]);
 	// #5160: the box's own make time, or no number while it can't tell.
 	expect(labels({ state: 'prep', duet: false, makeMin: 7 })).toEqual(['7 min']);
-	expect(tagsOf({ state: 'prep', duet: false, makeMin: 7 })[0]?.spoken).toBe('Takes about 7 min to get ready');
+	expect(tagsOf({ state: 'prep', duet: false, makeMin: 7 })[0]?.spoken).toBe('About 7 min to make');
 	expect(labels({ state: 'prep', duet: false })).toEqual(['To make']);
 	expect(tagsOf({ state: 'prep', duet: false })[0]?.spoken).toBe('Gets made first');
 	expect(labels({ state: 'cant', duet: false })).toEqual(["Can't make tonight"]);

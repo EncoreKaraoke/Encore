@@ -48,7 +48,7 @@ test.describe('previewed', () => {
 		// None ready: no "0 ready" row.
 		await expect(page.locator(SHEET)).not.toContainText('0 ready');
 		// #5160: the box's own make time where its history has one, else no number.
-		await expect(page.locator(SHEET)).toContainText(/4 need (up to \d+ min to get ready|getting ready first)/);
+		await expect(page.locator(SHEET)).toContainText(/4 to make, up to \d+ min each|4 need getting ready first/);
 		// The room's pick limit is 3, so one doesn't fit (AT-05's limit case) and the button counts what does.
 		await expect(page.locator(SHEET)).toContainText('Only 3 fit your picks right now');
 		const add = page.getByRole('button', { name: 'Add 3 songs' });

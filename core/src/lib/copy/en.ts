@@ -1132,7 +1132,7 @@ export const en = keepDots({
 		add: {
 			label: (title: string, artist: string) => `Add ${byArtist(title, artist)}`,
 			// #5160: the box's own make time (`makeMin`), or no number while it can't tell.
-			prepSuffix: (min?: number) => (min ? `, takes about ${min} min to get ready` : ', needs getting ready first'),
+			prepSuffix: (min?: number) => (min ? `, about ${min} min to make` : ', needs getting ready first'),
 			cantLabel: (title: string, artist: string) => `Can't add ${byArtist(title, artist)} tonight`,
 			mineLabel: (title: string, artist: string) => `${byArtist(title, artist)} is in your songs`,
 			doneLabel: (title: string, artist: string) => `Added ${byArtist(title, artist)}`,
@@ -1784,7 +1784,7 @@ export const en = keepDots({
 			ready: (n: number) => [`${n} ready`, ''] as const,
 			// #5160: the box's own figure for the longest of them (`prepMin`), or no number while it can't tell.
 			prep: (n: number, min?: number) =>
-				(min ? [`${n} need up to ${min} min`, ' to get ready'] : [`${n} need`, ' getting ready first']) as readonly [
+				(min ? [`${n} to make`, `, up to ${min} min each`] : [`${n} need`, ' getting ready first']) as readonly [
 					string,
 					string
 				],

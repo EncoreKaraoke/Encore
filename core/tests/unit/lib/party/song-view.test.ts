@@ -30,7 +30,7 @@ test('a song’s view: its fields, its own colour and its tags', () => {
 		duet: true,
 		signColour: SIGNS[3]!,
 		tags: [
-			{ label: '7 min', variant: 'warn', icon: 'clock', spoken: 'Takes about 7 min to get ready' },
+			{ label: '7 min', variant: 'warn', icon: 'clock', spoken: 'About 7 min to make' },
 			{ label: 'Duet', variant: 'neutral', icon: 'duet' }
 		],
 		makeMin: 7

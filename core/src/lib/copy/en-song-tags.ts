@@ -4,7 +4,7 @@
 export const enSongTags = {
 	// #5160: the box's own make time (`Song.makeMin`), or no number while it can't tell.
 	prep: (min?: number) => (min ? `${min} min` : 'To make'),
-	prepLabel: (min?: number) => (min ? `Takes about ${min} min to get ready` : 'Gets made first'),
+	prepLabel: (min?: number) => (min ? `About ${min} min to make` : 'Gets made first'),
 	cant: "Can't make tonight",
 	held: 'On hold',
 	duet: 'Duet',
