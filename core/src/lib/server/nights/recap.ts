@@ -5,7 +5,7 @@ import { signColourOf, type Media } from '../../contract';
 import type { PersonRef } from '../../contract/roles';
 import type { MyPerformanceTonight, RecapSong, RecapTotals } from '../../contract/state';
 import { myTonightOf, recapOf, type SungEntry } from '../../party/derive';
-import type { EncoreApp } from '../app';
+import type { NightsDeps } from './deps';
 import { perApp } from '../per-app';
 import { SUNG_MIN_PLAY_MS, UNKEPT_HOLD_MS, type HistoryOwner, type RecapTurn } from './repository';
 import { tonightPlays } from './tonight';
@@ -81,7 +81,7 @@ const memo = perApp('recap.memo', (): { last?: { key: string; here: number; pass
 /** The room's pass now, rebuilt only when a turn is written, someone opts in or out, the headcount moves, or a
  *  minute passes (a night ends by time): every socket's snapshot of one broadcast reads the same one. `here` is the
  *  people in the room (here and away); a route leaves it out and gets the room channel's last count. */
-export function recapNow(app: EncoreApp, here = memo(app.nights).last?.here ?? 0): RecapPass {
+export function recapNow(app: NightsDeps, here = memo(app.nights).last?.here ?? 0): RecapPass {
 	const now = app.now();
 	const key = `${app.nights.version}|${app.activeRoomId}|${here}|${Math.floor(now / 60_000)}`;
 	const hit = memo(app.nights).last;

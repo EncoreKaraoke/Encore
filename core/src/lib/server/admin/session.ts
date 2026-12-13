@@ -7,6 +7,9 @@ import { ADMIN_COOKIE } from '../host-key';
 import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE } from '../people/repository';
 import type { AdminSession } from './snapshot';
 
+/** Re-arch D (#5430): what the admin session reads of the app. */
+type SessionApp = Pick<EncoreApp, 'hostKey' | 'now' | 'people'>;
+
 /** One cookie's value from a Cookie header. */
 export function cookieOf(header: string | null, name: string): string | undefined {
 	for (const part of (header ?? '').split(';')) {
@@ -27,7 +30,7 @@ export const adminTokens = (cookie: string | null): AdminTokens => ({
 });
 
 /** The session those tokens hold now, or null: the door's own check (D-03). */
-export function adminSessionOf(app: EncoreApp, t: AdminTokens): AdminSession | null {
+export function adminSessionOf(app: SessionApp, t: AdminTokens): AdminSession | null {
 	if (!hostByTokens(app, t.key, t.device)) return null;
 	if (app.hostKey.isHost(t.key, app.now())) return { via: 'key', until: app.hostKey.until(t.key, app.now()) };
 	return { via: 'login', until: null };

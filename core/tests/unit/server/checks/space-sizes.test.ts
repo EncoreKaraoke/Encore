@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Media } from '$lib/contract';
-import type { EncoreApp } from '$lib/server/app';
+import type { ChecksDeps } from '$lib/server/checks/deps';
 import { space } from '$lib/server/checks/facts';
 
 const dir = mkdtempSync(join(tmpdir(), 'space-sizes-'));
@@ -36,7 +36,7 @@ function library(...ids: string[]) {
 		now: () => now,
 		media: { listReady: () => ready },
 		mediaStore: { size: async () => (sized++, 50e6) }
-	} as unknown as EncoreApp;
+	} as unknown as ChecksDeps;
 	return {
 		app,
 		sized: () => sized,

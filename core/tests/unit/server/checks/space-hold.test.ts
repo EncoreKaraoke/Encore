@@ -4,7 +4,7 @@ import { expect, test } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
 import { RoomChecks } from '$lib/server/checks/service';
 import type { CheckFacts } from '$lib/server/checks/build';
-import type { EncoreApp } from '$lib/server/app';
+import type { ChecksDeps } from '$lib/server/checks/deps';
 
 const T0 = 1_700_000_000_000;
 const MEDIAN = 60e6;
@@ -29,7 +29,7 @@ function room() {
 	});
 	const checks = new RoomChecks(migratedDb(), gather as never);
 	let told = 0;
-	const app = { activeRoomId: 'room-1', roomChanged: () => told++ } as unknown as EncoreApp;
+	const app = { activeRoomId: 'room-1', roomChanged: () => told++ } as unknown as ChecksDeps;
 	const space = () => checks.list().find((c) => c.id === 'space')!;
 	return {
 		checks,

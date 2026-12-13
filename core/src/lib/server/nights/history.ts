@@ -6,7 +6,7 @@ import { signColourOf } from '../../contract/sign-colour';
 import type { MeNights, NightRecap, NightSummary, TonightRecap } from '../../contract/nights';
 import type { PersonRef } from '../../contract/roles';
 import { en } from '../../copy/en';
-import type { EncoreApp } from '../app';
+import type { NightsDeps } from './deps';
 import type { StoredSinger } from '../singers/repository';
 import { songOf } from '../realtime/room-snapshot';
 import { heldWithoutMaker } from '../songs/held';
@@ -41,7 +41,7 @@ const placeOf = (n: Night) => n.place || en.you.nights.placeUnknown;
 
 /** A song as a history row carries it, held while nothing can make it (D-12). One that has left the library keeps its
  *  id and shows as one that can't play. */
-function songFor(app: EncoreApp, id: string): Song {
+function songFor(app: NightsDeps, id: string): Song {
 	const m = app.mediaById.get(id);
 	return m
 		? heldWithoutMaker(songOf(m), app.workerHub.canMake())
@@ -84,7 +84,7 @@ function otherOf(p: Performance, owner: HistoryOwner): PersonRef | null {
 	return { singerId: mine ? p.partnerSingerId : p.singerId };
 }
 
-function summaryOf(app: EncoreApp, g: NightGroup, tz: string | null): NightSummary {
+function summaryOf(app: NightsDeps, g: NightGroup, tz: string | null): NightSummary {
 	const top = best(g.turns);
 	return {
 		id: g.night.id,
@@ -100,7 +100,7 @@ function summaryOf(app: EncoreApp, g: NightGroup, tz: string | null): NightSumma
 
 /** `GET /api/me/nights`. With Keep off the list is empty: G-33's "switch off" block. `keep` reads the singer's own
  *  person even without the device cookie, as recording does (`recordTurn`). */
-export function meNights(app: EncoreApp, me: StoredSinger, owner: HistoryOwner, tz: string | null): MeNights {
+export function meNights(app: NightsDeps, me: StoredSinger, owner: HistoryOwner, tz: string | null): MeNights {
 	const keep = app.nights.isRecording([me.id, me.personId]);
 	const nights = keep
 		? byNight(app.nights.historyOf(owner, app.now()))
@@ -111,7 +111,7 @@ export function meNights(app: EncoreApp, me: StoredSinger, owner: HistoryOwner, 
 }
 
 /** `GET /api/me/nights/{id}`, or null when the owner sang nothing in that ended night (404). */
-export function nightRecap(app: EncoreApp, owner: HistoryOwner, id: string, tz: string | null): NightRecap | null {
+export function nightRecap(app: NightsDeps, owner: HistoryOwner, id: string, tz: string | null): NightRecap | null {
 	const g = byNight(app.nights.historyOf(owner, app.now(), id))[0];
 	if (!g) return null;
 	const summary = summaryOf(app, g, tz);
@@ -138,7 +138,7 @@ export function nightRecap(app: EncoreApp, owner: HistoryOwner, id: string, tz: 
 
 /** `GET /api/me/nights/tonight`: the room's recap exactly as the `recap` delta carries it (the one D-17 pass), and
  *  the caller's own songs from that same pass, oldest first. */
-export function tonightRecap(app: EncoreApp, singerId: string): TonightRecap {
+export function tonightRecap(app: NightsDeps, singerId: string): TonightRecap {
 	const pass = recapNow(app);
 	return { room: pass.recap, mine: [...pass.mine(singerId)].reverse() };
 }

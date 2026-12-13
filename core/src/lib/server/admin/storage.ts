@@ -8,6 +8,10 @@ import { join } from 'node:path';
 import type { Media, StorageInfo } from '../../contract';
 import type { EncoreApp } from '../app';
 import { space } from '../checks/facts';
+import type { ChecksDeps } from '../checks/deps';
+
+/** Re-arch D (#5430): what the storage page reads of the app; the room's free space reads the checks' own deps. */
+type StorageApp = ChecksDeps & Pick<EncoreApp, 'jobs' | 'pendingDeletes' | 'playlists' | 'publish' | 'state'>;
 import { librarySizes } from '../media/library-manage';
 import { audioDir, derivedDir, mediaRoot, metaDir } from '../media/paths';
 import {
@@ -54,7 +58,7 @@ async function files(dir: string, skip?: string): Promise<{ path: string; bytes:
 const total = (fs: { bytes: number }[]) => fs.reduce((n, f) => n + f.bytes, 0);
 
 /** What Clear space would remove now: the songs whose made files go, their bytes, and the thumbnails besides theirs. */
-async function clearPlan(app: EncoreApp) {
+async function clearPlan(app: StorageApp) {
 	const ready = app.media.listReady().filter((m) => !app.pendingDeletes.has(m.id));
 	const edits = await editRefsByMedia(app.mediaStore);
 	const sizes = await derivedBytesOfAll(ready, app.mediaStore, edits);
@@ -79,7 +83,7 @@ async function clearPlan(app: EncoreApp) {
 	return { songs, edits, thumbs, preview: { gb: gb(bytes), songs: songs.length, bytes } };
 }
 
-export async function storageOf(app: EncoreApp): Promise<StorageInfo> {
+export async function storageOf(app: StorageApp): Promise<StorageInfo> {
 	const cap = retentionCapBytes();
 	const ready = app.media.listReady().filter((m) => !app.pendingDeletes.has(m.id));
 	const used = (await librarySizes(ready, app.mediaStore, cap)).totalBytes;
@@ -122,7 +126,7 @@ export async function storageOf(app: EncoreApp): Promise<StorageInfo> {
 /** Clear space. `stale` (with fresh figures) when `expectBytes` is more than 10 % off the server's own. A song that is
  *  kept or joined the line since the plan, or a file that won't go, is skipped and counted. */
 export async function clearStorage(
-	app: EncoreApp,
+	app: StorageApp,
 	expectBytes: number
 ): Promise<{ clearedBytes: number; skipped: number } | { stale: StorageInfo['clearPreview'] }> {
 	const plan = await clearPlan(app);
