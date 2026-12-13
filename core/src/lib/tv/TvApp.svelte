@@ -48,7 +48,7 @@
 	import { tvClock } from './rotation-clock';
 	import { songWash } from './behind';
 	import { flourish, sampleFrames } from './frame';
-	import { FrameWindow, SETTLE_MS } from './frame-guard';
+	import { armed, FrameWindow } from './frame-guard';
 	import { anyOn, blame, extraMounts, extraOn, seeMap, turnOff } from './extras-guard.svelte';
 	import { loadExtra } from './extras-load';
 	import { MediaQuery } from 'svelte/reactivity';
@@ -397,11 +397,9 @@
 		seeMap(map);
 		if (!anyOn(map)) frames.clear();
 		if (!anyOn(map) || link.connection !== 'online') return void sampleFrames(null);
-		let from: number | null = null;
+		const take = armed(frames);
 		sampleFrames((at, ms) => {
-			from ??= at;
-			if (at - from < SETTLE_MS) return;
-			frames.add(at, ms);
+			if (!take(at, ms)) return;
 			const b = blame(
 				frames,
 				untrack(() => tv?.extras ?? {})

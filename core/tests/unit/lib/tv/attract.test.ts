@@ -12,7 +12,7 @@ import { personIn } from '$lib/tv/person';
 const NOW = Date.parse('2026-12-05T19:30:00Z');
 const NONE = { newcomer: null, oldCode: null };
 /** A fixture moment and state, as the hub sends it to a TV (#2587). */
-function tvAt(at: 'doors' | 'theo' | 'crowd8', state?: keyof typeof STATES, people?: string): TvSnapshot {
+function tvAt(at: 'doors' | 'theo' | 'crowd3' | 'crowd8', state?: keyof typeof STATES, people?: string): TvSnapshot {
 	const f = buildFixture(
 		{ at, states: state ? [state] : [], overrides: people ? { people: people as '0' | '1' | '8' } : {} },
 		NOW
@@ -66,15 +66,17 @@ test('#5273: with no address phones can open, no "go to" line, and the default h
 	expect(attractCopy(lone, 'full').hero).toBe('The party is full');
 });
 
-test('§5, §12: the live line by headcount, singer, duet and the line', () => {
+test('§5, §12: the live line by headcount, the duet first and the line', () => {
 	expect(liveLine(tvAt('doors', undefined, '0'))).toBe('Be the first in.');
 	expect(liveLine(tvAt('doors'))).toBe('Alex is setting up');
+	// DL-BLD-152: the T-01 fixtures' live lines; T-01 never has a song on stage.
+	expect(liveLine(tvAt('theo', 'T-01'))).toBe('8 here - Jo sings first');
+	expect(liveLine(tvAt('crowd3', 'T-01'))).toBe('3 here - Bartholomew sings first');
 	const theo = tvAt('theo');
-	expect(liveLine(theo)).toBe(`${theo.here.count} here - Theo is singing`);
-	const duet = { ...theo, now: { ...theo.now!, partner: { singerId: 'jo' } } };
-	expect(liveLine({ ...duet, people: { ...theo.people, jo: { firstName: 'Jo', slot: 4 } } })).toBe(
-		`${theo.here.count} here - Theo & Jo are singing`
-	);
+	// A song on stage is ignored: never "is singing".
+	expect(theo.now).not.toBeNull();
+	expect(liveLine(theo)).toBe(liveLine({ ...theo, now: null }));
+	expect(liveLine(theo)).not.toContain('singing');
 	const queued = { ...theo, now: null };
 	expect(liveLine(queued)).toBe(
 		`${theo.here.count} here - ${personIn(theo, theo.line.turns[0]!.singer.singerId)!.firstName} sings first`

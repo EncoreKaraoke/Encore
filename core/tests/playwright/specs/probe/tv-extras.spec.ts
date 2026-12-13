@@ -10,6 +10,7 @@ import { startFakeWorker } from '../../world/workers';
 import { queueReady, readySong } from '../../world/actors';
 import { TV_VIEWPORT } from '../../world/tv';
 import { soundOn } from '../../world/tv-room';
+import { slowFrames } from '../../world/tv-extra-off';
 import { sendPlayerCommand, serverPlayback } from './audio-probe-support';
 
 const STAGE = 'main.scene[data-screen="T-04"]';
@@ -115,19 +116,10 @@ test.describe('a real room', () => {
 			await play(theo, world.baseURL);
 			await expect(tv.locator(`${STAGE} canvas[data-viz="live"]`)).toBeVisible();
 
-			// Past the guard's settle (SETTLE_MS), then one 60 ms frame on the TV's main thread, as a decode or a GC
+			// Past the guard's settle (SETTLE_MS), then three 60 ms frames on the TV's main thread, as a decode or a GC
 			// would block it.
 			await tv.waitForTimeout(2_500);
-			await tv.evaluate(
-				() =>
-					new Promise<void>((done) =>
-						requestAnimationFrame(() => {
-							const t = performance.now();
-							while (performance.now() - t < 60);
-							done();
-						})
-					)
-			);
+			await slowFrames(tv);
 			await expect(tv.locator(`${STAGE} canvas`)).toHaveCount(0);
 			await expect(tv.locator(`${STAGE} [data-viz="still"]`)).toBeVisible();
 			const row = async () =>

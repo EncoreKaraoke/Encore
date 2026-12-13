@@ -9,6 +9,7 @@ import { test, expect } from '../../world/fixtures';
 import { tvBudget, TV_VIEWPORT } from '../../world/tv';
 import { screenBudget } from '../../world/tv-budgets';
 import { soundOn } from '../../world/tv-room';
+import { slowFrames } from '../../world/tv-extra-off';
 import { resumeStageAudio, serveAudio, tone } from '../../world/audio';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
@@ -204,18 +205,9 @@ test('TV-66: a slow frame turns the extra off on this screen; the lane is back t
 	const { ctx, page } = await open(browser, world.baseURL, 'at=theo&reactions=30&extras=hype-meter');
 	try {
 		await expect(page.locator(METER)).toBeVisible();
-		// Past the guard's settle, then one 60 ms frame on the TV's main thread, as a decode or a GC would block it.
+		// Past the guard's settle, then three 60 ms frames on the TV's main thread, as a decode or a GC would block it.
 		await page.waitForTimeout(2_500);
-		await page.evaluate(
-			() =>
-				new Promise<void>((done) =>
-					requestAnimationFrame(() => {
-						const t = performance.now();
-						while (performance.now() - t < 60);
-						done();
-					})
-				)
-		);
+		await slowFrames(page);
 		await expect(page.locator(METER)).toHaveCount(0, { timeout: 5_000 });
 		await expect(page.locator(`${STAGE} .lane .foot svg`)).toHaveCount(1);
 	} finally {

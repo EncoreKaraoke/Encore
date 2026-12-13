@@ -37,17 +37,17 @@ export const lit = (s: AttractState): boolean => s === 'default' || s === 'joine
 
 const nameOf = (tv: TvSnapshot, id: string | undefined) => (id && tv.people[id]?.firstName) || '';
 
-/** The live line in the default and joined states (T-01 §5). */
+/** The live line in the default and joined states (T-01 §5). T-01 never has a song on stage (DL-BLD-152), so it
+ *  reads the line, never `now`. */
 export function liveLine(tv: TvSnapshot): string {
 	const n = tv.here.count;
 	if (n === 0) return t.tv.t01.live.none;
 	if (n === 1) return t.tv.t01.live.one(nameOf(tv, tv.here.newest[0]?.singerId));
-	// A duet names both singers: "{a} & {b} are singing", and "{a} & {b} sing first" (#5271 nit 3).
+	// A duet first in line names both singers: "{a} & {b} sing first" (#5271 nit 3).
 	const both = (turn: { singer: PersonRef; partner: PersonRef | null }) => {
 		const a = nameOf(tv, turn.singer.singerId);
 		return turn.partner ? `${a} ${t.tv.chip.and} ${nameOf(tv, turn.partner.singerId)}` : a;
 	};
-	if (tv.now) return t.tv.t01.live.singing(n, both(tv.now), !!tv.now.partner);
 	const first = tv.line.turns[0];
 	if (first) return t.tv.t01.live.first(n, both(first), !!first.partner);
 	return t.tv.t01.live.pick(n);

@@ -8,7 +8,7 @@ import { test, expect } from '../../world/fixtures';
 import { openTvRoom } from '../../world/tv-room';
 import { tvBudget } from '../../world/tv';
 import { screenBudget } from '../../world/tv-budgets';
-import { recordSent, sentOf } from '../../world/tv-extra-off';
+import { recordSent, sentOf, slowFrames } from '../../world/tv-extra-off';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
@@ -276,18 +276,9 @@ test('TV-66: a slow frame on T-01 between flickers leaves the extra on, and the 
 		init: recordSent
 	});
 	try {
-		// Past the guard's settle, then one 60 ms frame on the TV's main thread.
+		// Past the guard's settle, then three 60 ms frames on the TV's main thread.
 		await tv.page.waitForTimeout(2_500);
-		await tv.page.evaluate(
-			() =>
-				new Promise<void>((done) =>
-					requestAnimationFrame(() => {
-						const t = performance.now();
-						while (performance.now() - t < 60);
-						done();
-					})
-				)
-		);
+		await slowFrames(tv.page);
 		await tv.page.waitForTimeout(1_000);
 		expect(await sentOf(tv.page)).toEqual([]);
 		await tv.load('doors', 'T-01/joined', ON);
