@@ -14,7 +14,7 @@ import {
 } from '../../contract';
 import { nextPlayable, upNextAfter, isEntryReady } from '../rotation';
 import { entryResolves } from '../state/store';
-import { QUEUE_CHANGED, orderingOf, roomRefusal, type HubDeps } from './hub';
+import { QUEUE_CHANGED, orderingOf, roomRefusal, type HubDeps, type RoomRead } from './hub';
 import type { TurnEnd } from '../nights/repository';
 import type { ErrorCode } from '../../contract/errors';
 import { sweepDuets, tellInviter } from './duet-expiry';
@@ -351,12 +351,12 @@ export const TAP_ONLY_START_SEC = 30;
 const nowMs = (deps: HubDeps) => deps.now?.() ?? Date.now();
 
 /** Is the song on stage `id` still in its intro? */
-export function inIntro(deps: Pick<HubDeps, 'state'>, id: string | null): boolean {
+export function inIntro(deps: Pick<RoomRead, 'state'>, id: string | null): boolean {
 	return !!id && roomOf(deps.state).introFor?.id === id && deps.state.playback.currentEntryId === id;
 }
 
 /** In its intro, or paused there and not started since (#4641): a Resume now is D-37's Start. */
-export function awaitsStart(deps: Pick<HubDeps, 'state'>, id: string): boolean {
+export function awaitsStart(deps: Pick<RoomRead, 'state'>, id: string): boolean {
 	const { playback } = deps.state;
 	if (inIntro(deps, id)) return true;
 	return roomOf(deps.state).pausedIntro === id && playback.currentEntryId === id && playback.startedAt === null;

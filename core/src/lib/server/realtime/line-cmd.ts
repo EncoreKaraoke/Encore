@@ -8,7 +8,7 @@ import { notYetTarget } from '../../on-deck';
 import { storedOrder } from '../../contract/queue/rotation';
 import { inLine } from '../../contract/core/types';
 import { heldOnDeck, isEntryReady, reseq } from '../rotation';
-import { orderingOf, runQueueCommand, type HubDeps } from './hub';
+import { orderingOf, runQueueCommand, type HubDeps, type RoomRead } from './hub';
 import { inIntro, introLater, playSwapped } from './player';
 import { turnRight, turnRole } from './duet-op';
 import { NOBODY_BEHIND } from './on-deck-ops';
@@ -63,13 +63,13 @@ export function mineIds(entries: readonly QueueEntry[], singerId: string | undef
 /** 03 D-38: a turn whose song failed, or that is picking another, has no place to move to (G-20: no grip on it). The
  *  phone hides the controls; the server refuses the op too (H-06 §7, #5311). */
 const FAILED_TURN: Refused = { ok: false, code: 'bad_request', detail: { reason: 'failed_turn' } };
-const failedTurn = (deps: HubDeps, id: string) => {
+const failedTurn = (deps: RoomRead, id: string) => {
 	const status = deps.state.entries.find((e) => e.id === id)?.status;
 	return status === 'picking' || status === 'failed';
 };
 
-/** The QueueOp a line RoomOp means, or the code it is refused with before it reaches the hub. */
-export function toQueueOp(op: LineOp, deps: HubDeps, facts: LineCmdFacts): Translated {
+/** The QueueOp a line RoomOp means, or the code it is refused with before it reaches the hub. Pure (#5428). */
+export function toQueueOp(op: LineOp, deps: RoomRead, facts: LineCmdFacts): Translated {
 	const actor = deps.actorSingerId;
 	switch (op.op) {
 		case 'line.add': {

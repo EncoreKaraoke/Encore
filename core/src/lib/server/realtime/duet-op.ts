@@ -2,7 +2,7 @@
 // See docs/SERVER.md, the duet ops.
 
 import { isWaiting, type DuetQueueOp, type EntryDuet, type QueueEntry } from '../../contract';
-import type { HubDeps } from './hub';
+import type { RoomRead } from './hub';
 import { inIntro } from './player';
 import { NOT_WAITING, notYours, refuse, unknownEntry, type Refusal } from './refusal';
 
@@ -41,14 +41,14 @@ export function turnRight(kind: TurnRight, role: TurnRole): boolean {
 }
 
 /** Is `singerId` in the room (here or away)? With no roster to hand, the known singers stand in. */
-function present(deps: HubDeps, singerId: string): boolean {
+function present(deps: RoomRead, singerId: string): boolean {
 	if (deps.listOnline) return [...deps.listOnline(), ...(deps.listAway?.() ?? [])].includes(singerId);
 	return deps.listSingers?.().some((s) => s.id === singerId) ?? false;
 }
 
 /** The invitee an invite (or a `line.add` partner ask) may name: another singer who is here, as the phone's Who with?
  *  lists them (`whoOf`): online, not away, and not singing now (#5332). */
-export function inviteeRefusal(to: unknown, singerId: string, deps: HubDeps): Refusal | null {
+export function inviteeRefusal(to: unknown, singerId: string, deps: RoomRead): Refusal | null {
 	if (typeof to !== 'string' || !to) return refuse('bad_request', 'missing duet partner');
 	if (to === singerId) return refuse('bad_request', 'you cannot invite yourself');
 	if (!present(deps, to)) return refuse('bad_request', `unknown singer: ${to}`);
@@ -67,7 +67,7 @@ export function inviteLive(duet: EntryDuet | null | undefined, nowMs: number): b
 
 /** A duet with one singer here and the other not, as the phones read it (`listOnline`). With neither here the intro's
  *  countdown still starts it (`player.ts`), so a phone asleep never stalls the room. */
-export function partnerNotReady(deps: HubDeps, id: string): boolean {
+export function partnerNotReady(deps: RoomRead, id: string): boolean {
 	const e = deps.state.entries.find((x) => x.id === id);
 	if (!e?.partnerId || !deps.listOnline) return false;
 	const here = new Set(deps.listOnline());
@@ -75,11 +75,11 @@ export function partnerNotReady(deps: HubDeps, id: string): boolean {
 }
 
 /** The duet on stage in its intro, its partner not ready: G-24's plate, whose Sing it solo the singer may send. */
-const heldForPartner = (deps: HubDeps, id: string): boolean =>
+const heldForPartner = (deps: RoomRead, id: string): boolean =>
 	deps.state.playback.currentEntryId === id && deps.state.playback.introUntil != null && partnerNotReady(deps, id);
 
 /** The one gate for every client duet op. Null when the sender may, else the refusal. */
-export function duetOpRefusal(op: DuetClientOp, deps: HubDeps): Refusal | null {
+export function duetOpRefusal(op: DuetClientOp, deps: RoomRead): Refusal | null {
 	const target = deps.state.entries.find((e) => e.id === op.id);
 	if (!target) return unknownEntry(op.id);
 	const actor = deps.actorSingerId;

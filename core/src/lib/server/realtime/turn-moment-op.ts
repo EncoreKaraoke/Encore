@@ -3,7 +3,7 @@
 
 import { inLine, isWaiting, type TurnMomentQueueOp } from '../../contract';
 import { turnRight, turnRole } from './duet-op';
-import type { HubDeps } from './hub';
+import type { RoomRead } from './hub';
 import { NOT_WAITING, notYours, refuse, unknownEntry, type Refusal } from './refusal';
 
 /** `line.step-out` while the sender's song is on stage: End song is the way out of a song (D-37), and the reject says why. */
@@ -11,7 +11,7 @@ const STEP_OUT_ON_STAGE = refuse('forbidden', 'your song is on stage', { reason:
 /** Step out with nothing in the line, or step in with nothing out: the client's button is stale. */
 const NOTHING_TO_STEP = refuse('stale', 'nothing to step out or in');
 
-export function turnMomentRefusal(op: TurnMomentQueueOp, deps: HubDeps): Refusal | null {
+export function turnMomentRefusal(op: TurnMomentQueueOp, deps: RoomRead): Refusal | null {
 	const actor = deps.actorSingerId!;
 	const entries = deps.state.entries;
 	switch (op.op) {

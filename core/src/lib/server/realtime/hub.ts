@@ -156,6 +156,29 @@ export interface HubDeps {
 	setTimer?: (ms: number, run: () => void) => void;
 }
 
+/** The hooks that change something: the room, the night, a job, the op ledger, a timer, a socket. */
+type HubWriter =
+	| 'publish'
+	| 'onNowPlaying'
+	| 'onSang'
+	| 'recordAdd'
+	| 'seenOp'
+	| 'onEntryRemoved'
+	| 'prepareAdd'
+	| 'onEntryAdded'
+	| 'onSwapped'
+	| 'onKeyChanged'
+	| 'onTurnEnded'
+	| 'endCards'
+	| 'songEnded'
+	| 'notice'
+	| 'noticeTo'
+	| 'setTimer';
+
+/** #5428: the room as a rule reads it. A validator typed on it can refuse or decide, never write: no writer hook, and
+ *  the state's two reads only, so a test hands it plain rows. Every `HubDeps` is one. */
+export type RoomRead = Omit<HubDeps, HubWriter | 'state'> & { state: Pick<AuthoritativeState, 'entries' | 'playback'> };
+
 /**
  * Ops that name an EXISTING entry and may be issued by a client — derived from `QueueOp` rather than listed,
  * so a new `{ id }`-bearing op joins this type automatically. `status` and `play-failed` are excluded because they
@@ -215,7 +238,7 @@ export const turnRefusal = (r: { error: string; reason?: string }): Refusal =>
  *  refusal. Every waiting turn counts, ready, being made or held alike, so no maker in the room books no more than
  *  this. A re-add of a turn already in the line (a resend after a restart, the optimistic echo) books nothing new. */
 export function pickLimitRefusal(
-	deps: Pick<HubDeps, 'getSettings' | 'state'>,
+	deps: Pick<RoomRead, 'getSettings' | 'state'>,
 	entry: Pick<QueueEntry, 'id' | 'singerId'>
 ): Refusal | null {
 	const limit = deps.getSettings?.().room.songsPerGuest;
@@ -242,7 +265,7 @@ export function roomRefusal(deps: Pick<HubDeps, 'roomGate'>, control: RoomContro
 const FAILED_TURN = refuse('bad_request', 'a failed turn cannot move', { reason: 'failed_turn' });
 
 /** `line.move-mine` (D-38): your own waiting turn only, and no room lock reaches it (03 §1.5), but On deck still holds. */
-function mineMoveRefusal(op: Extract<QueueOp, { op: 'line.move-mine' }>, deps: HubDeps): Refusal | null {
+function mineMoveRefusal(op: Extract<QueueOp, { op: 'line.move-mine' }>, deps: RoomRead): Refusal | null {
 	const target = deps.state.entries.find((e) => e.id === op.id);
 	if (!target) return unknownEntry(op.id);
 	if (!Number.isInteger(op.toSeq)) return badRequest(`invalid toSeq: ${String(op.toSeq)}`);
@@ -267,7 +290,7 @@ function mineMoveRefusal(op: Extract<QueueOp, { op: 'line.move-mine' }>, deps: H
  *     not move Theo's On deck entry or land a row in front of it — Ana's own song included (proposal 14,
  *     `heldOnDeck`). Theo keeps every move he has. Removal is not a reorder and is not held.
  */
-function entryOpRefusal(op: Extract<QueueOp, { op: EntryMutatingOp }>, deps: HubDeps): Refusal | null {
+function entryOpRefusal(op: Extract<QueueOp, { op: EntryMutatingOp }>, deps: RoomRead): Refusal | null {
 	const target = deps.state.entries.find((e) => e.id === op.id);
 	if (!target) return unknownEntry(op.id);
 	if (op.op === 'line.move' && !Number.isInteger(op.toIdx)) return badRequest(`invalid toIdx: ${String(op.toIdx)}`);
@@ -330,12 +353,12 @@ function entryOpRefusal(op: Extract<QueueOp, { op: EntryMutatingOp }>, deps: Hub
 }
 
 /** The old wire's text for a refused command, or null if valid; `commandRefusal` carries the code with it. */
-export function validateCommand(cmd: ClientCommand, deps: HubDeps): string | null {
+export function validateCommand(cmd: ClientCommand, deps: RoomRead): string | null {
 	return commandRefusal(cmd, deps)?.reason ?? null;
 }
 
 /** Validate a command against current state: null if valid, else the refusal with its D-01 code. */
-export function commandRefusal(cmd: ClientCommand, deps: HubDeps): Refusal | null {
+export function commandRefusal(cmd: ClientCommand, deps: RoomRead): Refusal | null {
 	// Envelope BEFORE destructuring: a frame with no `command`/`op`/`clientOpId` must fail here, not
 	// crash on the next property read.
 	if (!cmd || typeof cmd !== 'object') return badRequest('malformed command');
@@ -454,7 +477,7 @@ export function handleQueueCommand(cmd: ClientCommand, deps: HubDeps, sendToOrig
 /** An add resent past the ledger's 10 min, or after a restart, whose turn has been on stage since: it applied once, so
  *  it is re-acked rather than booked again, or refused as an id taken (#4172). shortcut: a turn removed before it was
  *  sung leaves no record, so its late resend still adds it. */
-function resentSungAdd(cmd: ClientCommand, deps: HubDeps): boolean {
+function resentSungAdd(cmd: ClientCommand, deps: RoomRead): boolean {
 	const id = cmd?.op?.op === 'line.add' ? cmd.op.entry?.id : undefined;
 	if (!id || !deps.wasStaged) return false;
 	const turn = deps.state.entries.find((e) => e.id === id);
@@ -464,7 +487,7 @@ function resentSungAdd(cmd: ClientCommand, deps: HubDeps): boolean {
 /** A remove whose turn is gone from the line: a resend past the ledger (a restart forgets it) of one that applied, or
  *  another phone's that got there first, or a turn sung and pruned since. The line is as the sender asked, so it is
  *  re-acked, not refused stale (#4603). A turn still in the line, on stage included, keeps every check. */
-function goneRemove(cmd: ClientCommand, deps: HubDeps): boolean {
+function goneRemove(cmd: ClientCommand, deps: RoomRead): boolean {
 	const op = cmd?.op;
 	return (
 		op?.op === 'line.remove' &&
@@ -474,15 +497,21 @@ function goneRemove(cmd: ClientCommand, deps: HubDeps): boolean {
 	);
 }
 
-/** `handleQueueCommand` without the old wire: whether it applied (false for a re-ack), or the refusal for the caller
- *  to send. */
-export function runQueueCommand(cmd: ClientCommand, deps: HubDeps): { applied: boolean } | { refused: Refusal } {
+/** What a queue command does, decided before anything is written (#5428): refused; re-acked with nothing applied
+ *  (`record`: enter it in the op ledger; `resync`: the room hears `changed`); or applied, after the song its new turn
+ *  needs is made (`prepare`, which may still refuse it). */
+export type QueueDecision =
+	| { kind: 'refused'; refused: Refusal }
+	| { kind: 'reack'; record: boolean; resync: boolean }
+	| { kind: 'apply'; prepare?: { mediaId: string; singerId: string } };
+
+const REACK = { kind: 'reack', record: false, resync: true } as const;
+
+/** The rules of one queue command, read off the room and the op ledger alone: no hook here writes. */
+export function decideQueue(cmd: ClientCommand, deps: RoomRead): QueueDecision {
 	// Nothing moved for a gone remove, so only its sender hears, in the ack: no room-wide re-sync.
-	if (goneRemove(cmd, deps)) return { applied: false };
-	if (resentSungAdd(cmd, deps)) {
-		deps.publish(QUEUE_CHANGED);
-		return { applied: false };
-	}
+	if (goneRemove(cmd, deps)) return { kind: 'reack', record: false, resync: false };
+	if (resentSungAdd(cmd, deps)) return REACK;
 	// Validate BEFORE touching any property of `cmd`: the idempotency check below reads
 	// `cmd.clientOpId`, itself a crash when the frame carried no command at all.
 	const err = commandRefusal(cmd, deps);
@@ -491,35 +520,44 @@ export function runQueueCommand(cmd: ClientCommand, deps: HubDeps): { applied: b
 		// validation (its entry was pruned, its id taken), and rejecting it would deny a success.
 		// MUST be the NON-RECORDING `hasOp`, never `seenOp` — recording a genuinely-invalid, never-applied
 		// op here would make its own resend falsely re-ack.
-		if (cmd?.clientOpId && deps.hasOp?.(cmd.clientOpId)) {
-			deps.publish(QUEUE_CHANGED);
-			return { applied: false };
-		}
-		return { refused: err };
+		if (cmd?.clientOpId && deps.hasOp?.(cmd.clientOpId)) return REACK;
+		return { kind: 'refused', refused: err };
 	}
-
 	// An add of a turn already in the line (validation allows only the same singer, song and a waiting row) applied
 	// before: a resend the ledger no longer knows, after a restart or past its 10 min. Re-acked with nothing applied, so
 	// the turn keeps its place (`addedAt`) and its key and guide (#5228).
-	if (cmd.op.op === 'line.add' && deps.state.entries.some((e) => e.id === (cmd.op as { entry: QueueEntry }).entry.id)) {
-		deps.seenOp?.(cmd.clientOpId);
-		deps.publish(QUEUE_CHANGED);
+	if (cmd.op.op === 'line.add' && deps.state.entries.some((e) => e.id === (cmd.op as { entry: QueueEntry }).entry.id))
+		return { kind: 'reack', record: true, resync: true };
+	// A resend already applied makes nothing and books nothing; the shell's `seenOp` re-acks it.
+	if (deps.hasOp?.(cmd.clientOpId)) return { kind: 'apply' };
+	// A new turn past the room's songs per guest (D-43) is refused first, so no job is filed for it. A swap keeps its turn.
+	const overLimit = cmd.op.op === 'line.add' ? pickLimitRefusal(deps, cmd.op.entry) : null;
+	if (overLimit) return { kind: 'refused', refused: overLimit };
+	// A song in a new turn that isn't ready any more is made now, or the add is refused with why (#1162). The job is the
+	// turn's singer's, under their cap, though someone else may swap their song (#4728).
+	if (cmd.op.op === 'line.add')
+		return { kind: 'apply', prepare: { mediaId: cmd.op.entry.mediaId, singerId: deps.actorSingerId! } };
+	if (cmd.op.op === 'line.swap') {
+		const swapped = cmd.op.id;
+		const singerId = deps.state.entries.find((e) => e.id === swapped)!.singerId;
+		return { kind: 'apply', prepare: { mediaId: cmd.op.mediaId, singerId } };
+	}
+	return { kind: 'apply' };
+}
+
+/** `handleQueueCommand` without the old wire: whether it applied (false for a re-ack), or the refusal for the caller
+ *  to send. The shell around `decideQueue`. */
+export function runQueueCommand(cmd: ClientCommand, deps: HubDeps): { applied: boolean } | { refused: Refusal } {
+	const decided = decideQueue(cmd, deps);
+	if (decided.kind === 'refused') return { refused: decided.refused };
+	if (decided.kind === 'reack') {
+		if (decided.record) deps.seenOp?.(cmd.clientOpId);
+		if (decided.resync) deps.publish(QUEUE_CHANGED);
 		return { applied: false };
 	}
-
-	// A song in a new turn that isn't ready any more is made now, or the add is refused with why (#1162). Not for a
-	// resend already applied, and before `seenOp`, so a refused add never enters the ledger.
-	const addedMediaId =
-		cmd.op.op === 'line.add' ? cmd.op.entry.mediaId : cmd.op.op === 'line.swap' ? cmd.op.mediaId : null;
-	// A new turn past the room's songs per guest (D-43) is refused first, so no job is filed for it. A swap keeps its turn.
-	const overLimit =
-		cmd.op.op === 'line.add' && !deps.hasOp?.(cmd.clientOpId) ? pickLimitRefusal(deps, cmd.op.entry) : null;
-	if (overLimit) return { refused: overLimit };
-	if (addedMediaId && deps.prepareAdd && !deps.hasOp?.(cmd.clientOpId)) {
-		// The job is the turn's singer's, under their cap, though someone else may swap their song (#4728).
-		const swapped = cmd.op.op === 'line.swap' ? cmd.op.id : null;
-		const singerId = swapped ? deps.state.entries.find((e) => e.id === swapped)!.singerId : deps.actorSingerId!;
-		const refused = deps.prepareAdd(addedMediaId, singerId);
+	// Before `seenOp`, so a refused add never enters the ledger.
+	if (decided.prepare && deps.prepareAdd) {
+		const refused = deps.prepareAdd(decided.prepare.mediaId, decided.prepare.singerId);
 		if (refused) return { refused: turnRefusal(refused) };
 	}
 
