@@ -59,17 +59,17 @@ jobs:
     outputs:
       # A push to main always runs everything; a PR or a queue group runs what its filter matches.
       core: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && 'true' || steps.filter.outputs.core }}
-      # core-component's PR trigger (#4039): `core` less what no component spec reads. An exclusion list, so a path
-      # nobody listed still runs it. Server code stays in for shard 5, whose 7 specs open real app routes (#4045).
-      # This and the triggers below are off in the queue.
+      # core-component's PR trigger (#4039): the `ui` filter. A server-only PR skips it, as it skips core-parity; shard
+      # 5's app-route specs (#4045) catch a server change on the main push instead. This and the triggers below are off
+      # in the queue.
       component: >-
         ${{ github.event_name != 'merge_group' && (github.event_name != 'pull_request' && 'true' ||
-        steps.filter.outputs.component) || 'false' }}
-      # Which core-component shards a PR runs (#4045): all five, or only shard 5 when the PR changes nothing but
-      # server-only code (`component_client` is `component` less it). Shards 1-4's 21 specs load gallery frames only.
-      component_shards: >-
-        ${{ (github.event_name != 'pull_request' || steps.filter.outputs.component_client == 'true') && '[1,2,3,4,5]'
-        || '[5]' }}
+        steps.filter.outputs.ui) || 'false' }}
+      # core-tv's PR trigger: `ui`, or the TV specs and the fixture door that stages them. A server-only PR is caught on
+      # the main push and by Probes, so a PR that changes no client code spends no TV shards.
+      tv: >-
+        ${{ github.event_name != 'merge_group' && (github.event_name != 'pull_request' && 'true' ||
+        (steps.filter.outputs.ui == 'true' || steps.filter.outputs.tvspec == 'true') && 'true') || 'false' }}
       # core-parity's PR trigger (05 §4.9): what renders a pixel the pairs compare, or the harness that judges it. A
       # server-only change is caught on the main push instead, as probes and gate:measured are.
       parity: >-
@@ -108,22 +108,10 @@ jobs:
               - '!.github/workflows/ci-worker.yml'
               - '!.github/workflows/nightly.yml'
               - '!.github/workflows/ml.yml'
-            component:
-              - '**'
-              - '!worker/**'
-              - '!.github/workflows/ci-worker.yml'
-              - '!.github/workflows/nightly.yml'
-              - '!.github/workflows/ml.yml'
-              - '!docs/**'
-              - '!**/*.md'
-              - '!core/tests/unit/**'
-              - '!core/tests/playwright/specs/**'
-              - '!docker/worker.Dockerfile'
-              - '!docker/compose*.yaml'
-              - '!docker/.env.example'
-            # `component` less server-only code, which only shard 5's app routes run (#4045). Still an exclusion
-            # list: a new client path runs every shard without anyone listing it.
-            component_client:
+            # What a client or UI change can reach: `core` less docs, unit and Playwright specs, the worker's docker
+            # files and server-only code under lib/server. An exclusion list, so a path nobody listed still counts as
+            # UI, and every route (its +server.ts too), component, client, contract, style and tests/parity file does.
+            ui:
               - '**'
               - '!worker/**'
               - '!.github/workflows/ci-worker.yml'
@@ -138,14 +126,14 @@ jobs:
               - '!docker/.env.example'
               - '!core/src/lib/server/**'
               - '!core/src/hooks.server.ts'
-              - '!core/src/routes/api/**'
-              - '!core/src/routes/media/**'
-              - '!core/src/routes/**/+server.ts'
-              - '!core/src/routes/**/+page.server.ts'
-              - '!core/src/routes/**/+layout.server.ts'
               - '!core/server.ts'
               - '!core/drizzle/**'
               - '!core/tsconfig.server.json'
+            # core-tv's own specs, and the server's fixture door they load each T- state through (D-32).
+            tvspec:
+              - 'core/tests/playwright/specs/tv/**'
+              - 'core/src/lib/server/dev/**'
+              - 'core/src/lib/server/ws/tv.ts'
             parity:
               - 'core/src/routes/**'
               - 'core/src/lib/components/**'
@@ -328,7 +316,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.changes.outputs.component_shards) }}
+        shard: [1, 2, 3, 4, 5]
     container:
       image: mcr.microsoft.com/playwright:v1.56.1-noble
       options: --ipc=host
@@ -441,7 +429,7 @@ jobs:
     name: core-tv (${{ matrix.shard }}/3)
     needs: changes
     if: >-
-      (needs.changes.outputs.flow == 'true' || needs.changes.outputs.tvperf == 'true') &&
+      (needs.changes.outputs.tv == 'true' || needs.changes.outputs.tvperf == 'true') &&
       github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     timeout-minutes: 30

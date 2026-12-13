@@ -26,6 +26,7 @@ test('TVS-46: CI runs the tv project sharded in core-tv and the tv-perf project 
 	expect(tv).toContain('ENCORE_FIXTURES=1 bun run build');
 	expect(tv).toContain('bun x playwright test --project=tv --shard=${{ matrix.shard }}/3\n');
 	expect(tv).toContain("needs.changes.outputs.tvperf == 'true'");
+	expect(tv).toContain("needs.changes.outputs.tv == 'true'");
 	const gate = job('../.github/workflows/ci.yml', 'core-gate');
 	expect(gate).toContain(' core-tv,');
 	expect(gate).toContain('ok "$TVFIT"');
