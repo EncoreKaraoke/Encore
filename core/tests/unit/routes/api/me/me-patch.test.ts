@@ -9,7 +9,7 @@ import { PresenceTracker } from '$lib/server/realtime/presence';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { migratedDb } from '$lib/server/db/test-db';
-import { HostKey } from '$lib/server/host-key';
+import { ADMIN_COOKIE, HostKey } from '$lib/server/host-key';
 import { NAME_MAX, type ApiError, type ApiOk, type MeView, type ServerEvent } from '$lib/contract';
 import { routeEvent } from '../../../server/http/route-event';
 
@@ -52,14 +52,20 @@ function room() {
 	return { maya, sam, singers, rooms, people, published };
 }
 
-function patchMe(token: string | undefined, body: unknown) {
+function patchMe(token: string | undefined, body: unknown, jar: Record<string, string> = {}) {
 	const url = new URL('http://x/api/me');
 	const request = new Request(url, {
 		method: 'PATCH',
 		headers: { 'content-type': 'application/json', host: 'x' },
 		body: typeof body === 'string' ? body : JSON.stringify(body)
 	});
-	return PATCH(routeEvent({ request, cookies: { get: () => token, set: () => {}, delete: () => {} }, url }) as never);
+	return PATCH(
+		routeEvent({
+			request,
+			cookies: { get: (name: string) => jar[name] ?? token, set: () => {}, delete: () => {} },
+			url
+		}) as never
+	);
 }
 async function answer(res: Response) {
 	return { status: res.status, body: (await res.json()) as ApiOk<MeView> | ApiError };
@@ -172,6 +178,16 @@ test('D-34 (#2456 review): a colour-only change never re-checks the stored name,
 	expect((body as ApiOk<MeView>).data).toMatchObject({ name: 'v'.repeat(NAME_MAX + 6), slot: 8 });
 	// Sending that same name back is a new name, and it is held to the limit.
 	expect(await code(await patchMe(old.sessionToken, { name: 'v'.repeat(NAME_MAX + 6) }))).toEqual([400, 'bad_request']);
+});
+
+test("#5274, #5577: isAdmin is the request caller's admin key, never a client claim", async () => {
+	const { sam } = room();
+	const app = (globalThis as Record<PropertyKey, unknown>)[APP_KEY] as { hostKey: HostKey };
+	const key = app.hostKey.open(NOW);
+	const me = async (jar: Record<string, string>) =>
+		((await answer(await patchMe(sam.sessionToken, { isAdmin: true }, jar))).body as ApiOk<MeView>).data.isAdmin;
+	expect(await me({})).toBe(false);
+	expect(await me({ [ADMIN_COOKIE]: key })).toBe(true);
 });
 
 test('D-34: 10 writes a minute per singer; the 11th is 429 rate_limited with Retry-After', async () => {

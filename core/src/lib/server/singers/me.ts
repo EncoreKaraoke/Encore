@@ -1,13 +1,9 @@
 // D-34: your own `MeView` over HTTP, as the snapshot builds it, with the account fields only this request can tell:
 // `kept` is this phone's device cookie naming your person, not merely having one (a person kept elsewhere reads false).
-import type { Cookies } from '@sveltejs/kit';
 import type { MeView } from '../../contract';
 import type { EncoreApp } from '../app';
 import type { SingersDeps } from './deps';
-import { adminSessionOf } from '../admin/session';
-import { ADMIN_COOKIE } from '../host-key';
-import { readDevice } from '../people/keep';
-import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE } from '../people/repository';
+import type { Caller } from '../http/caller';
 import { meViewOf } from '../realtime/room-snapshot';
 import { inviteViews } from '../rooms/handover';
 import { hostNow } from '../rooms/room-gate';
@@ -34,24 +30,16 @@ export function accountsOf(app: SingersDeps, ids: () => string[]): (singerId: st
 	};
 }
 
-// The whole app while `readDevice` (people/keep.ts) takes it; it narrows in a later D batch.
-export function meFor(
-	app: EncoreApp,
-	singer: StoredSinger,
-	cookies: Pick<Cookies, 'get' | 'set'>,
-	req: { request: Request; url: URL }
-): MeView {
+export function meFor(app: EncoreApp, singer: StoredSinger, caller: Caller): MeView {
 	// #5274: the admin's own phone, from its admin session cookies (the admin door's check), never a client claim.
-	const device = cookies.get(DEVICE_COOKIE_SECURE) ?? cookies.get(DEVICE_COOKIE);
-	const isAdmin = !!adminSessionOf(app, { key: cookies.get(ADMIN_COOKIE), device });
-	const me = { ...meViewOf(singer, hostNow(app), app.now(), inviteViews(app)), isAdmin };
+	const me = { ...meViewOf(singer, hostNow(app), app.now(), inviteViews(app)), isAdmin: caller.isAdmin };
 	const personId = singer.personId;
 	if (!personId) return me;
 	const login = app.people.loginOf(personId);
 	return {
 		...me,
 		personId,
-		kept: readDevice(app, cookies, req)?.person.id === personId,
+		kept: caller.device?.person.id === personId,
 		hasLogin: !!login,
 		...(login && { username: login.username })
 	};

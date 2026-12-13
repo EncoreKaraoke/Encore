@@ -21,7 +21,7 @@ export const GET: RequestHandler = async ({ locals }) => {
 	return json({ singer: publicSinger(singer) });
 };
 
-export const PATCH: RequestHandler = async ({ request, cookies, url, locals }) => {
+export const PATCH: RequestHandler = async ({ request, locals }) => {
 	const app = getApp();
 	// Joined in this room: the rename is checked against its people and published to it.
 	const me = locals.caller.singer;
@@ -40,7 +40,7 @@ export const PATCH: RequestHandler = async ({ request, cookies, url, locals }) =
 	const name = body.name === undefined ? me.displayName : guestName(body.name);
 	if (body.name !== undefined && (!guestNameKey(name) || name.length > NAME_MAX)) return apiFail(400, 'bad_request');
 	const slot = (body.slot as Slot | undefined) ?? me.slot;
-	const reply = () => apiOk(meFor(app, app.singers.byId(me.id) ?? me, cookies, { request, url }));
+	const reply = () => apiOk(meFor(app, app.singers.byId(me.id) ?? me, locals.caller));
 	if (name === me.displayName && slot === me.slot) return reply();
 
 	try {

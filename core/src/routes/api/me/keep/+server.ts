@@ -29,14 +29,14 @@ export const POST: RequestHandler = async ({ cookies, request, url, locals: { ca
 	if (!takeWrite(app, me)) return limited();
 	const device = caller.device ?? null;
 	// Already kept on this phone: a no-op, not an error.
-	if (keepState(me, device, app).kept) return apiOk(meFor(app, me, cookies, req));
+	if (keepState(me, device, app).kept) return apiOk(meFor(app, me, caller));
 	// Kept on another phone, or this phone is someone else's: Keep would make a second person. Log in instead.
 	if (!keepState(me, device, app).canKeep) return apiFail(403, 'forbidden');
 	const kept = keepSinger(app, me);
 	setDeviceCookie(cookies, kept.deviceToken, req);
 	setSessionCookie(cookies, kept.singerToken, request, url);
 	const singer = app.singers.byId(me.id) ?? me;
-	return apiOk({ ...meFor(app, singer, cookies, req), personId: kept.person.id, kept: true });
+	return apiOk({ ...meFor(app, singer, caller), personId: kept.person.id, kept: true });
 };
 
 /** The person, its devices and sessions, its login, its nights and its playlists go; tonight's playlists go back to
@@ -50,5 +50,5 @@ export const DELETE: RequestHandler = async ({ cookies, request, url, locals }) 
 	forgetPerson(app, caller.device.person.id, caller.me.id);
 	clearDeviceCookie(cookies, req);
 	const singer = app.singers.byId(caller.me.id) ?? caller.me;
-	return apiOk({ ...meFor(app, singer, cookies, req), kept: false, hasLogin: false });
+	return apiOk({ ...meFor(app, singer, locals.caller), kept: false, hasLogin: false });
 };
