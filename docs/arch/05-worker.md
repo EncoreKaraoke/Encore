@@ -1484,18 +1484,20 @@ above was traced to whisper.
 
 **Measured and rejected**, so nobody re-runs them. On 16 cores a song alone spends about half its
 pick-to-ready separating, and nearly all of `time_text` waits on the emission pass. Each lever below was
-measured end to end on the 3 fixed songs, and none kept quality equal or better:
+tried on the 3 fixed songs: int8 and bf16 end to end, the overlap on separation quality alone, and the
+profile as the most it could save. None was worth it:
 
 | lever | why not | where |
 | --- | --- | --- |
 | whisper in int8 on CPU | dropped words, and its slower alignment ate whisper's gain | [#5625][int8] |
-| bf16 maths for the emission pass | words moved by up to 10 s, VAD moved, a 0-15% gain that wasn't steady | [#5633][bf16] |
+| bf16 maths for the emission pass | words moved by up to 10 s, VAD moved, between 9% slower and 15% faster | [#5633][bf16] |
 | demucs overlap under 0.25 | Chosen's SI-SDR fell 0.2-0.7 dB at every lower overlap | [#4679][overlap] |
-| the profile off the critical path | core's stems gate waits on `songProfile`; at most 0.7 s a song | [#4679][overlap] |
+| the profile off the critical path | core's stems gate waits on `songProfile`; at most 0.7 s a song | [#4679][4679] |
 
 [int8]: https://github.com/EncoreKaraoke/Encore/issues/5625
 [bf16]: https://github.com/EncoreKaraoke/Encore/issues/5633
 [overlap]: https://github.com/EncoreKaraoke/Encore/issues/4679#issuecomment-7678154987
+[4679]: https://github.com/EncoreKaraoke/Encore/issues/4679#issuecomment-7678154987
 
 ## 10. Invariants
 
