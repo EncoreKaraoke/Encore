@@ -15,7 +15,7 @@
 	import { toast } from '$lib/components/enc/toast/toast';
 	import Confirm from '$lib/components/enc/sheet/Confirm.svelte';
 	import Skip from '$lib/components/enc/icons/Skip.svelte';
-	import { closeOverlay, openReportHere, openSheet } from '$lib/client/shell/history.svelte';
+	import { closeOverlay, openReportHere, openSoundHere } from '$lib/client/shell/history.svelte';
 	import { lockViewOf } from '$lib/client/host/lock';
 	import { setGuide, setKey } from '$lib/client/turn/sound';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
@@ -74,7 +74,7 @@
 
 	// G-26: Key and guide, a shallow sheet over Singing (its module loads on open, AR-08).
 	const soundSheet = lazySheet('sound', () => import('$lib/client/turn/SoundSheet.svelte'));
-	const soundOpen = $derived(page.state.sheet === 'sound');
+	const soundOpen = $derived(page.state.sheet === 'sound' && page.state.turn === now?.turnId);
 	$effect(() => {
 		if (soundOpen) void soundSheet.load();
 	});
@@ -97,7 +97,7 @@
 			holdReportLine(line);
 			openReportHere(now.songId);
 		}}
-		onsound={() => openSheet('', 'sound')}
+		onsound={() => openSoundHere(now.turnId)}
 		onclose={onclose}
 		rise={rise}
 		asPartner={asPartner}
