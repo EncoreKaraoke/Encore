@@ -20,10 +20,13 @@ import { configuredOrigin, joinCandidates, startupAddress } from '../public-orig
 import { maxPhonesFromEnv } from '../singers/join';
 import { perApp } from '../per-app';
 
+/** Re-arch D (#5430): what the box settings read of the app. */
+type BoxApp = Pick<EncoreApp, 'attempts' | 'now' | 'savedWorkers' | 'settings' | 'workerHub'>;
+
 // ── Rules (A-16) ──
 
 /** The upgrade model as the rules row names it: its label, whether a connected worker has it, its rank. */
-function upgradeModelOf(app: EncoreApp): ModelInfo {
+function upgradeModelOf(app: BoxApp): ModelInfo {
 	const { upgradeEngine, upgradeModel } = app.settings.getProfile().stems;
 	const label = SEPARATOR_ENGINES.flatMap((e) => e.models).find((m) => m.id === upgradeModel)?.label ?? upgradeModel;
 	const downloaded = app.workerHub
@@ -32,7 +35,7 @@ function upgradeModelOf(app: EncoreApp): ModelInfo {
 	return { id: upgradeModel, label, downloaded, rank: qualityRank(upgradeEngine, upgradeModel) };
 }
 
-export function rulesOf(app: EncoreApp): Rules {
+export function rulesOf(app: BoxApp): Rules {
 	const g = app.settings.getGlobal();
 	const env = maxPhonesFromEnv();
 	return {
@@ -84,13 +87,13 @@ const isHere = (origin: string) => {
 };
 
 /** Saves the join address; a proxy one is also kept as the proxy, so it stays a choice once another is picked. */
-export function setJoinOrigin(app: EncoreApp, joinOrigin: string): void {
+export function setJoinOrigin(app: BoxApp, joinOrigin: string): void {
 	app.settings.setGlobal({ joinOrigin });
 	if (isProxy(joinOrigin)) app.settings.setProxyOrigin(joinOrigin);
 }
 
 /** Forgets the kept proxy address; false while it is the join address, which a pick of another has to change first. */
-export function forgetProxyOrigin(app: EncoreApp): boolean {
+export function forgetProxyOrigin(app: BoxApp): boolean {
 	if (isProxy(app.settings.getGlobal().joinOrigin)) return false;
 	app.settings.setProxyOrigin('');
 	return true;
@@ -112,7 +115,7 @@ export function hereOrigin(url: URL | undefined): string | null {
 }
 
 /** `requestUrl`: the admin's request, whose host is offered as a `here` option (`hereOrigin`). */
-export function networkOf(app: EncoreApp, requestUrl?: URL): NetworkInfo {
+export function networkOf(app: BoxApp, requestUrl?: URL): NetworkInfo {
 	const env = configuredOrigin();
 	const stored = app.settings.getGlobal().joinOrigin;
 	const lan = joinCandidates();
@@ -145,7 +148,7 @@ const CHECK_TIMEOUT_MS = 5_000;
 
 /** The box fetches its own join address (5 s, no redirects): can it reach what it puts on the QR? Kept for `lastCheck`. */
 export async function checkNetwork(
-	app: EncoreApp,
+	app: BoxApp,
 	get: (url: string, init: RequestInit) => Promise<Response> = fetch
 ): Promise<{ ok: boolean; at: string; error?: string }> {
 	const origin = networkOf(app).joinOrigin;
@@ -170,7 +173,7 @@ export async function checkNetwork(
 const ENV_KEYS = ['ENCORE_ANNOTATE', 'ENCORE_OFFLINE', 'ENCORE_LRCMUX_URL', 'ENCORE_LRCLIB_URL'] as const;
 const REFUSAL_WINDOW_MS = 24 * 60 * 60 * 1000;
 
-export function sourcesOf(app: EncoreApp): SourcesInfo {
+export function sourcesOf(app: BoxApp): SourcesInfo {
 	const settings = app.settings.getJobSettings();
 	const online = app.workerHub.workers();
 	const nameOf = (id: string) => app.savedWorkers.get(id)?.name ?? id;

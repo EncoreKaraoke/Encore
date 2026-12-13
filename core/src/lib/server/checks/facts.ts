@@ -2,7 +2,7 @@
 // workers' notes and profiles, the speed page's own numbers, the media volume's free space and tonight's plays. Nothing
 // here is stored. See docs/SERVER.md#setup-checks.
 import { statfsSync } from 'node:fs';
-import type { EncoreApp } from '../app';
+import type { ChecksDeps } from './deps';
 import { perApp } from '../per-app';
 import { readySongs, speed } from '../jobs/metrics';
 import { librarySizes } from '../media/library-manage';
@@ -36,7 +36,7 @@ async function bounded<T>(work: () => Promise<T>, fallback: T): Promise<T> {
 }
 
 /** What is free (under the library cap, when one is set), and how many of the library's median song fit in it. */
-export async function space(app: EncoreApp): Promise<CheckFacts['space']> {
+export async function space(app: ChecksDeps): Promise<CheckFacts['space']> {
 	const cap = retentionCapBytes();
 	const { median, totalBytes } = await sized(app, cap);
 	const disk = statfsSync(mediaRoot());
@@ -54,7 +54,7 @@ const sizedFor = perApp(
 
 /** The median song and the library's total, sized only when the ready songs (or the cap) changed, or SIZES_EVERY_MS
  *  passed: sizing stats about 40 files a song, which was nearly all of a quiet room's CPU at once a minute (#4246). */
-async function sized(app: EncoreApp, cap: number | null): Promise<{ median: number; totalBytes: number }> {
+async function sized(app: ChecksDeps, cap: number | null): Promise<{ median: number; totalBytes: number }> {
 	const ready = app.media.listReady();
 	const key = `${cap}:${JSON.stringify(ready)}`;
 	const { last } = sizedFor(app);
@@ -82,7 +82,7 @@ const spaceCounts = perApp(
 );
 
 /** The space fact: one count at a time, a fresh one at most every SPACE_EVERY_MS, and until it lands the last one. */
-function spaceNow(app: EncoreApp): Promise<CheckFacts['space']> {
+function spaceNow(app: ChecksDeps): Promise<CheckFacts['space']> {
 	const count = spaceCounts(app);
 	if (!count.running && app.now() - count.at >= SPACE_EVERY_MS)
 		count.running = space(app)
@@ -93,7 +93,7 @@ function spaceNow(app: EncoreApp): Promise<CheckFacts['space']> {
 }
 
 /** D-16: a typical song's making time in minutes (p50), or null with too few songs; the make check and T-05 read it. */
-export function typicalMinutes(app: EncoreApp): number | null {
+export function typicalMinutes(app: ChecksDeps): number | null {
 	const since = app.now() - SPEED_WINDOW_MS;
 	const s = speed(readySongs(app.attempts.finishedSince(since, 2_000), since).songs);
 	if (s.n < SPEED_MIN_SONGS || s.p50Multiple === null || s.p50AudioSec === null) return null;
@@ -101,7 +101,7 @@ export function typicalMinutes(app: EncoreApp): number | null {
 }
 
 /** shortcut: no short test song ships yet (D-37 plays one); until then the newest song with lyrics played tonight. */
-function lastPlayed(app: EncoreApp): CheckFacts['lastPlayed'] {
+function lastPlayed(app: ChecksDeps): CheckFacts['lastPlayed'] {
 	const plays = app.playLog.since(app.now() - TONIGHT_MS);
 	for (let i = plays.length - 1; i >= 0; i--) {
 		const m = app.mediaById.get(plays[i]!.mediaId);
@@ -116,7 +116,7 @@ export function joinFact(join: string | null): CheckFacts['joinAddress'] {
 	return join && !isUnreachableJoinOrigin(join) ? joinAddressLabel(typedOrigin(join)) : null;
 }
 
-export async function gatherFacts(app: EncoreApp, sound: SoundState, recheckAt: number | null): Promise<CheckFacts> {
+export async function gatherFacts(app: ChecksDeps, sound: SoundState, recheckAt: number | null): Promise<CheckFacts> {
 	const tv = app.screens?.list().find((s) => s.isTv);
 	const join = startupAddress();
 	return {

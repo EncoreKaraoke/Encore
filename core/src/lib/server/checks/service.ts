@@ -1,7 +1,7 @@
 // D-13: the served room's setup checks, kept built so every snapshot reads them at no cost, rebuilt on a timer and
 // after every check action, and pushed as `room.patch {checks, boxWarnings}` when they change. See
 // docs/SERVER.md#setup-checks.
-import type { EncoreApp } from '../app';
+import type { ChecksDeps } from './deps';
 import type { DB } from '../db/index';
 import type { Check, CheckId } from '../../contract';
 import { ALMOST_FULL_SONGS, buildChecks, type CheckFacts, type SoundState } from './build';
@@ -47,13 +47,13 @@ export class RoomChecks {
 	}
 
 	/** Rebuilds the list; a check that reports ready forgets who hid it. Pushes the change, if any, to the room. */
-	async refresh(app: EncoreApp): Promise<Check[]> {
+	async refresh(app: ChecksDeps): Promise<Check[]> {
 		if (await this.rebuild(app)) app.roomChanged?.();
 		return this.#list;
 	}
 
 	/** Rebuilds the list without telling the room; true when it changed, for a caller whose own broadcast carries it. */
-	async rebuild(app: EncoreApp): Promise<boolean> {
+	async rebuild(app: ChecksDeps): Promise<boolean> {
 		const facts = await this.#gather(app, this.#sound, this.#recheckAt);
 		facts.space = this.#heldSpace(facts.space);
 		facts.remotePhone = this.#remotePhone;
@@ -96,14 +96,14 @@ export class RoomChecks {
 	}
 
 	/** #5273: a phone joined from another machine, which proves phones can reach the box. Rebuilds once, the first time. */
-	async phoneJoined(app: EncoreApp): Promise<void> {
+	async phoneJoined(app: ChecksDeps): Promise<void> {
 		if (this.#remotePhone) return;
 		this.#remotePhone = true;
 		await this.refresh(app);
 	}
 
 	/** Every connected karaoke maker runs its lyrics check now. */
-	askMakers(app: EncoreApp): void {
+	askMakers(app: ChecksDeps): void {
 		this.#recheckAt = app.now();
 		app.workerHub.recheck();
 	}
