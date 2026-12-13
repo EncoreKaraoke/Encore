@@ -37,8 +37,10 @@
 	import { toast } from '$lib/components/enc/toast/toast';
 
 	const h = t.admin.home;
-	// ADM-SH-23: Undo lives in a 5 s toast; the server keeps it 10 s, so a late tap still lands.
+	// ADM-SH-23, DL-BLD-301: Undo lives in a 5 s toast, except Mark as seen's, which the server takes back only inside
+	// its 10 s window (needs-you-seen.ts), so its toast lasts that window.
 	const UNDO_MS = 5_000;
+	const SEEN_UNDO_MS = 10_000;
 	type CheckId = 'make' | 'space' | 'join';
 	type Hidden = AdminSnapshot['hidden'][number];
 
@@ -160,13 +162,14 @@
 		}
 		if (on)
 			toast.action(h.toast.seen, {
-				durationMs: UNDO_MS,
+				durationMs: SEEN_UNDO_MS,
 				label: t.admin.library.undo,
 				onaction: () => void seen(id, false)
 			});
 	}
 
-	// D-16: the two numbers The box reads from metrics, fetched on load and every 60 s while the page is visible.
+	// D-16: the two numbers The box reads from metrics, fetched on load, every 60 s while the page is visible, and when
+	// it shows again (ADM-SH-19).
 	let metrics = $state<Metrics['overview'] | null>(null);
 	let metricsFailed = $state(false);
 	async function loadMetrics() {
@@ -176,10 +179,10 @@
 	}
 	onMount(() => {
 		void loadMetrics();
-		const timer = setInterval(() => {
-			if (document.visibilityState === 'visible') void loadMetrics();
-		}, 60_000);
-		return () => clearInterval(timer);
+		const seen = () => document.visibilityState === 'visible' && void loadMetrics();
+		const timer = setInterval(seen, 60_000);
+		document.addEventListener('visibilitychange', seen);
+		return () => (clearInterval(timer), document.removeEventListener('visibilitychange', seen));
 	});
 
 	const openDrawer = (e: MouseEvent) => {

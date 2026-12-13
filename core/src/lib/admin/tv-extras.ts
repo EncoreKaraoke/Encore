@@ -11,7 +11,7 @@ export interface ExtraRow {
 	what: string;
 	fallback: string;
 	budget: string;
-	/** The group's footnote: the budget, and "On since {time}." while it is on (§5). */
+	/** The group's footnote: the budget alone; "On since" is cut (DL-BLD-312), as the switch already says on. */
 	footnote: string;
 	/** The box's switch. */
 	enabled: boolean;
@@ -39,12 +39,11 @@ export function extraRows(x: TvExtrasAdmin, locale?: string): ExtraRow[] {
 			const copy = copyOf(def);
 			const status = s?.status ?? (def.default ? 'on' : 'off');
 			const budget = k.budget(def.budget.maxLayers, def.budget.maxAnimations, def.budget.heapMb);
-			const since = status === 'on' && s?.onSince ? k.onSince(clockOf(s.onSince, locale)) : '';
 			const row: ExtraRow = {
 				key: def.key,
 				...copy,
 				budget,
-				footnote: [budget, since].filter(Boolean).join(' '),
+				footnote: budget,
 				// The auto-off row's switch reads off: the extra is off, and the chip says why (§5).
 				enabled: status === 'on',
 				...(status === 'auto-off' && { chip: { kind: 'warn' as const, text: k.chip.autoOff } })

@@ -271,7 +271,12 @@ test('A-26-AT-10: offline, every control is off with the reason and nothing is s
 	await expect(page.getByRole('button', { name: b.lines.add })).toBeDisabled();
 	await expect(page.getByRole('button', { name: b.lines.reset })).toBeDisabled();
 	await expect(page.getByRole('textbox', { name: b.lines.label })).toBeDisabled();
-	await expect(page.getByRole('switch', { name: b.allowLabel('Sweet Caroline') })).toBeDisabled();
+	const allow = page.getByRole('switch', { name: b.allowLabel('Sweet Caroline') });
+	await expect(allow).toBeDisabled();
+	// DL-BLD-312: a tap says why (the S-01 toast) and moves nothing.
+	await allow.click({ force: true });
+	await expect(page.locator('[data-sonner-toast]').getByText(t.admin.conn.disabled, { exact: true })).toBeVisible();
+	await expect(allow).toHaveAttribute('aria-checked', 'false');
 	await page.context().setOffline(false);
 	expect(sent).toEqual([]);
 });

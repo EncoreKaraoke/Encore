@@ -126,13 +126,17 @@
 		<SettingsGroup title={r.rooms.title}>
 			{#if rl.maxPhonesFromEnv}
 				<!-- C-SET-04 cuts a value past 20 characters, so the env line is the helper and the value the number. -->
+				<!-- DL-BLD-313: the env name in mono, as A-13's cap row draws it. -->
 				<SettingsRow
 					label={r.rooms.label}
-					helper={rl.maxPhones > 0 ? [r.rooms.env, nowLine].filter(Boolean).join(SEP) : r.rooms.envNoLimit}
 					badge={over ? r.overCap : undefined}
 					badgeVariant="warn"
 					control={{ kind: 'info', value: rl.maxPhones > 0 ? String(rl.maxPhones) : r.picking.noLimit }}
-				/>
+				>
+					{#snippet helperLine()}{#if rl.maxPhones > 0}{r.rooms.env}
+							<code class="env">ENCORE_MAX_PHONES</code>{#if nowLine}{SEP}{nowLine}{/if}{:else}{r.rooms
+								.envNoLimit}{/if}{/snippet}
+				</SettingsRow>
 			{:else}
 				<SettingsRow
 					label={r.rooms.label}
@@ -197,6 +201,9 @@
 </AdminPage>
 
 <style>
+	.env {
+		font-family: var(--enc-font-family-mono);
+	}
 	.load {
 		display: grid;
 		gap: var(--enc-space-md);

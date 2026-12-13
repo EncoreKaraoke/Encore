@@ -1,7 +1,8 @@
-// D-46 GET /api/admin/accounts?cursor= -> ApiOk<{ items: AccountRow[]; next? }> (A-17): every kept person, last seen
-// newest first, 50 a page; `next` is the opaque cursor of the page after. Admin only. See
+// D-46 GET /api/admin/accounts?cursor= -> ApiOk<AccountPage> (A-17): every kept person, last seen newest first, 50 a
+// page; `total` counts them all, `next` is the opaque cursor of the page after. Admin only. See
 // docs/SERVER.md#saved-accounts.
 import type { RequestHandler } from '@sveltejs/kit';
+import type { AccountPage } from '$lib/contract/admin-http';
 import { getApp } from '$lib/server/app';
 import { apiError, requireAdmin } from '$lib/server/host-gate';
 import { apiOk } from '$lib/server/http/api';
@@ -21,6 +22,6 @@ export const GET: RequestHandler = async ({ cookies, url, locals }) => {
 	const from = readCursor(url.searchParams.get('cursor'));
 	if (from === null) return apiError(400, 'bad_request');
 	const rows = accountRows(getApp());
-	const items = rows.slice(from, from + PAGE);
-	return apiOk({ items, ...(from + PAGE < rows.length ? { next: cursorOf(from + PAGE) } : {}) });
+	const page: AccountPage = { items: rows.slice(from, from + PAGE), total: rows.length };
+	return apiOk({ ...page, ...(from + PAGE < rows.length ? { next: cursorOf(from + PAGE) } : {}) });
 };

@@ -121,7 +121,7 @@
 		// `''` is a before too (#5280's Use): its Undo clears the address again.
 		if (!undoable || before === undefined) return;
 		toast.action(n.address.saved, {
-			durationMs: 10_000,
+			durationMs: 5_000,
 			label: t.admin.library.undo,
 			onaction: () => void pick(before, false).catch(() => {})
 		});

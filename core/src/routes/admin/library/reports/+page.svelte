@@ -45,7 +45,7 @@
 	 *  snapshot if this read ever shows. */
 	let songs = $state<number | null>(null);
 	async function load(): Promise<void> {
-		void call<LibraryPage>('/api/admin/library').then((r) => r.ok && (songs = r.data.total));
+		void call<LibraryPage>('/api/admin/library').then((r) => r.ok && (songs = r.data.all));
 		const res = await call<{ items: LyricsReportRow[] }>('/api/admin/library/reports');
 		failed = !res.ok;
 		if (!res.ok) return;
@@ -54,9 +54,9 @@
 	}
 	onMount(() => {
 		void load();
-		const focus = () => void load();
-		window.addEventListener('focus', focus);
-		return () => window.removeEventListener('focus', focus);
+		const seen = () => document.visibilityState === 'visible' && void load();
+		document.addEventListener('visibilitychange', seen);
+		return () => document.removeEventListener('visibilitychange', seen);
 	});
 
 	const personOf = (r: LyricsReportRow): PersonView => ({

@@ -145,7 +145,8 @@
 						bind:ref={field}
 						bind:value={key}
 					/>
-					<Button type="button" variant="secondary" size="mini" aria-pressed={shown} onclick={() => (shown = !shown)}
+					<!-- DL-BLD-302: Show is `quiet` at `tap` size. -->
+					<Button type="button" variant="quiet" size="tap" aria-pressed={shown} onclick={() => (shown = !shown)}
 						>{shown ? s.hide : s.show}</Button
 					>
 				</div>

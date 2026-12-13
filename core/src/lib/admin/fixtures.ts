@@ -306,7 +306,8 @@ export function accountsFixture(nowMs: number, at: string | null): AccountDetail
 		admin,
 		isHostNow: personId === 'alex' && at === 'duet',
 		isMe: personId === 'ruth',
-		lastAdminLogin: admin
+		lastAdminLogin: admin,
+		pending: false
 	});
 	return [
 		row('alex', 'Alex', 1, 2, true, 4, 9),

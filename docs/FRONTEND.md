@@ -713,7 +713,10 @@ the same one." to step 2. The browser asks no admin API, because `GET /api/admin
   All, Needs a fix, Being made, Kept. `?q=` and `?show=` follow with `replaceState`, so a reload or a sign-in keeps
   them. Each row is the song's art, then its words (to A-12): the title, "{artist} · {length} · {size} MB" and tags
   only for exceptions (its state when not Ready, Kept, its open reports); then **Log** (A-24). What made a song is on
-  A-12's head and its Log. Show more reads the next page. The list re-reads on focus and on `LIBRARY_CHANGED`
+  A-12's head and its Log. The sub's "{n} songs" is the answer's `all`, the whole library whatever the filter. Show
+  more reads the next page, and its Try again reads that page again. A failed new search or filter drops the old rows;
+  a failed re-read keeps them under its error line (DL-BLD-305). The list re-reads every page shown when the tab shows
+  again (`visibilitychange`, ADM-SH-19) and on `LIBRARY_CHANGED`
   (`$lib/admin/library`), which A-12's delete Undo sends, so a song deleted or put back on A-12 is right (§11). It
   also re-reads when a song joins or leaves the admin queue (§7), so Being made rows flip as their jobs move.
 - **Lyrics reports:** the guests' open reports, newest first: "{title} · {what}" in the phone's report words, the note,
@@ -1037,11 +1040,11 @@ right now, what failed, and the trend. It reads `GET /api/admin/metrics` and `�
 `/admin/tv-extras` (#2144) is one switch per listed TV extra (D-48), every one off until the admin turns it on.
 
 - **Rows:** `extraRows` (`src/lib/admin/tv-extras.ts`) turns the catalogue and state into one C13 toggle row per
-  listed def, in catalogue order, with its budget as the group's footnote (a zero part left out), and "On since
-  {time}." after it while the extra is on (§5; the box's `onSince`, #4820). Only an auto-off
+  listed def, in catalogue order, with its budget as the group's footnote (a zero part left out); "On since" is cut
+  (DL-BLD-312), though the box still sends `onSince`. Only an auto-off
   row has a chip: the switch already says on or off. An unlisted key (`music-video-bg`) draws nothing. Copy comes from each def's label key.
 - **On and off:** on asks first with C13's `confirmOn` and waits for the box (ADM-SH-20); off saves at once. Each
-  toast's Undo writes the other way without asking.
+  toast's Undo writes the other way without asking, for 5 s (DL-BLD-301). The skeleton waits 300 ms (S-04).
 - **Auto-off:** the row's switch reads off and its chip says "Turned off automatically"; a warn plate says only where
   and when (the screen by the name it reported with, its id only when neither is known) with **Turn it back on**,
   whose confirm adds the same. A reload of the screen it names puts the row back to On, or passes it to a screen that
@@ -1054,7 +1057,7 @@ right now, what failed, and the trend. It reads `GET /api/admin/metrics` and `�
 #### A-15 Sources
 
 `/admin/sources` (#2093) is where songs and lyrics come from, and whether they work now, as the workers report it. It
-reads `GET /api/admin/sources` on load and again on focus, and changes nothing.
+reads `GET /api/admin/sources` on load and again when the tab shows again (ADM-SH-19), and changes nothing.
 
 - **Audio:** one ticked radio row, YouTube (yt-dlp), the only source today.
 - **The two checks:** `NeedsYouRow`s. YouTube names the workers that checked at start (up to 3, then "and {n} more")

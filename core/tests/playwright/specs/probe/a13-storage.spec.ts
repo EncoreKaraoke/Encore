@@ -89,7 +89,10 @@ test('A-13-AT-04: a 409 stale reopens the confirm with the server’s new figure
 	await expect(fresh).toContainText(st.clear.confirmBody(3));
 });
 
-test('A-13 §5: a clear that skips files in use says some couldn’t be cleared', async ({ world, browser }) => {
+test('A-13 §5 (DL-BLD-307): a clear that skips files in use says some files were in use', async ({
+	world,
+	browser
+}) => {
 	orphanThumb(world);
 	const page = await admin(world, browser);
 	await page.route('**/api/admin/storage/clear', (route) =>

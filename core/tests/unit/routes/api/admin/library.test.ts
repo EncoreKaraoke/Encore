@@ -137,7 +137,9 @@ describe('GET /api/admin/library (A-11)', () => {
 		const media = Array.from({ length: 120 }, (_, i) => song(`s${String(i).padStart(3, '0')}`, { artist: 'ABBA' }));
 		media.push(song('valerie', { title: 'Valerie', artist: 'Amy' }));
 		expect((await page(deps(media), { q: 'valer' })).items.map((r) => r.song.id)).toEqual(['valerie']);
-		expect((await page(deps(media), { q: 'amy' })).total).toBe(1);
+		// DL-BLD-305: `all` is the whole library, whatever the search or filter, for A-11's "{n} songs".
+		expect(await page(deps(media), { q: 'amy' })).toMatchObject({ total: 1, all: 121 });
+		expect((await page(deps(media), { show: 'kept' })).all).toBe(121);
 
 		const first = await page(deps(media), { q: 'abba' });
 		expect(first.items).toHaveLength(LIBRARY_PAGE_SIZE);

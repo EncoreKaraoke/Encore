@@ -34,10 +34,12 @@ export interface LibraryRow {
 	noLyrics: boolean;
 }
 
-/** `GET /api/admin/library?q=&show=&cursor=`: 50 rows a page, `total` over the whole filter. */
+/** `GET /api/admin/library?q=&show=&cursor=`: 50 rows a page, `total` over the whole filter, `all` over the whole
+ *  library whatever the filter (A-11's "{n} songs"). */
 export interface LibraryPage {
 	items: LibraryRow[];
 	total: number;
+	all: number;
 	next?: string;
 }
 
@@ -356,9 +358,18 @@ export interface AccountRow {
 	isHostNow: boolean;
 }
 
+/** D-46 `GET /api/admin/accounts?cursor=` (A-17): 50 rows a page, `total` over every kept person. */
+export interface AccountPage {
+	items: AccountRow[];
+	total: number;
+	next?: string;
+}
+
 /** D-46 `GET /api/admin/accounts/{personId}` (A-18). `lastAdminLogin`: theirs is the box's only admin login. */
 export interface AccountDetail extends AccountRow {
 	username?: string;
 	isMe: boolean;
 	lastAdminLogin: boolean;
+	/** A merge or delete of it waits out its Undo window, so a write is `409 stale` (DL-BLD-309). */
+	pending: boolean;
 }

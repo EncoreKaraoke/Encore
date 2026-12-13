@@ -40,14 +40,18 @@
 	let q = $state(page.url.searchParams.get('q') ?? '');
 	let show = $state<Show>(SHOWS.find((x) => x === page.url.searchParams.get('show')) ?? 'all');
 	let rows = $state.raw<LibraryRow[] | null>(null);
-	let total = $state(0);
+	let all = $state(0);
 	let next = $state<string | undefined>(undefined);
 	let failed = $state(false);
+	// The read that failed was Show more's, so its Try again asks for that page, not page one (DL-BLD-305).
+	let failedMore = $state(false);
 	let searching = $state(false);
 	let slow = $state(false);
 
 	/** One read at a time: a newer ask makes an older answer moot. `keep` reads again as many rows as Load more has
-	 *  shown, a page at a time, and swaps them in at once, so a refresh doesn't drop the admin back to page one (#4946). */
+	 *  shown, a page at a time, and swaps them in at once, so a refresh doesn't drop the admin back to page one (#4946).
+	 *  A failed refresh or Show more keeps the rows; a failed new search or filter drops them, as they answer the old
+	 *  one (DL-BLD-305). */
 	let asked = 0;
 	async function load(more = false, keep = false): Promise<void> {
 		const mine = ++asked;
@@ -65,9 +69,10 @@
 		if (mine !== asked) return;
 		searching = slow = false;
 		failed = !res.ok;
-		if (!res.ok) return;
+		failedMore = !res.ok && more;
+		if (!res.ok) return void (!more && !keep && (rows = null));
 		rows = more ? [...(rows ?? []), ...items] : items;
-		total = res.data.total;
+		all = res.data.all;
 		next = res.data.next;
 	}
 
@@ -97,13 +102,15 @@
 
 	onMount(() => {
 		void load();
-		// §11: a song deleted on A-12 is gone on return, and one put back by its Undo is back.
-		const focus = () => void load(false, true);
-		window.addEventListener('focus', focus);
-		window.addEventListener(LIBRARY_CHANGED, focus);
+		// §11, ADM-SH-19: a song deleted on A-12 is gone on return, and one put back by its Undo is back; every page
+		// shown is read again when the tab shows again.
+		const again = () => void load(false, true);
+		const seen = () => document.visibilityState === 'visible' && again();
+		document.addEventListener('visibilitychange', seen);
+		window.addEventListener(LIBRARY_CHANGED, again);
 		return () => {
-			window.removeEventListener('focus', focus);
-			window.removeEventListener(LIBRARY_CHANGED, focus);
+			document.removeEventListener('visibilitychange', seen);
+			window.removeEventListener(LIBRARY_CHANGED, again);
 			clearTimeout(typing);
 		};
 	});
@@ -144,7 +151,7 @@
 	const off = $derived(s.offReason ?? undefined);
 </script>
 
-<AdminPage title={c.title} sub={rows ? c.sub(total) : undefined} songsSwitch="library">
+<AdminPage title={c.title} sub={rows ? c.sub(all) : undefined} songsSwitch="library">
 	{#snippet headExtra()}
 		<a class="bans" href={resolve('/admin/banned-songs')}>{t.admin.shell.rows.bannedSongs} ›</a>
 	{/snippet}
@@ -187,8 +194,8 @@
 	{:else if !rows.length}
 		<p class="empty">{q.trim() ? c.noMatch(q.trim()) : show !== 'all' ? c.noneFilter : c.empty}</p>
 	{:else}
-		{#if failed}<p role="alert">
-				{c.loadError}{SEP}<Button variant="quiet" size="mini" onclick={() => void load()}>{c.retry}</Button>
+		{#if failed && !failedMore}<p role="alert">
+				{c.loadError}{SEP}<Button variant="quiet" size="mini" onclick={() => void load(false, true)}>{c.retry}</Button>
 			</p>{/if}
 		<ul class="list" class:dim={searching} data-region="library">
 			{#each rows as r (r.song.id)}
@@ -214,7 +221,10 @@
 				</li>
 			{/each}
 		</ul>
-		{#if next}<Button variant="quiet" size="tap" onclick={() => void load(true)}>{c.more}</Button>{/if}
+		{#if failedMore}<p role="alert">
+				{c.loadError}{SEP}<Button variant="quiet" size="mini" onclick={() => void load(true)}>{c.retry}</Button>
+			</p>
+		{:else if next}<Button variant="quiet" size="tap" onclick={() => void load(true)}>{c.more}</Button>{/if}
 	{/if}
 </AdminPage>
 
