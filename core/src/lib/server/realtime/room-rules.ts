@@ -6,6 +6,7 @@ import type { PlaybackState, QueueEntry } from '../../contract/core/types';
 import type { HostState, PersonRef } from '../../contract/roles';
 import type { RoomNotice } from '../../contract/socket';
 import type { Cheerer } from './cheers';
+import { makingOverdue } from '../tv/making';
 
 /** The turn on stage and who sings it: a joined duet partner is on stage too (D-07). */
 export function onStageOf(
@@ -84,10 +85,38 @@ export function nextHoldWake(cardEndsAt: number | null, testEndsAt: number | nul
 /** The people a turn's "You're up" goes to: its singer and a partner who accepted (`partnerId` is set only then). */
 export const youUpPeople = (turn: QueueEntry): string[] => [turn.singerId, ...(turn.partnerId ? [turn.partnerId] : [])];
 
+/** A phone of the turn's singer or joined partner that (re)connected while the turn waits in its intro (#4628), or
+ *  once it plays (#5347): the frame that takes it to /turn went to a socket now gone, so this one is told, once per
+ *  start (`youUpFor`). Never a TV. */
+export function youUpMissedOf(
+	entries: readonly QueueEntry[],
+	playback: PlaybackState,
+	sock: { singerId?: string; role?: string; youUpFor?: string }
+): QueueEntry | undefined {
+	const turn = youUpTurnOf(entries, playback);
+	if (!turn || !sock.singerId || sock.role === 'tv' || sock.youUpFor === turn.id) return undefined;
+	return youUpPeople(turn).includes(sock.singerId) ? turn : undefined;
+}
+
+/** D-37's "remembered per song": the newest finished performance of the song, its key and guide; undefined: none. */
+export const lastFinishedOf = <T extends { mediaId: string; end: string | null }>(
+	turns: readonly T[],
+	songId: string
+) => turns.findLast((t) => t.mediaId === songId && t.end === 'finished');
+
+/** A song past its time: a live step past its estimate, or the box's line says its turn is late (#5160). */
+export const songOverdueOf = (
+	live: readonly ({ etaSec: number | null } | null | undefined)[],
+	ready: { overdue: boolean } | undefined
+): boolean => makingOverdue(live) || ready?.overdue === true;
+
+/** A singer as a notice names them: their person id too once kept. */
+export const personRefOf = (s: { id: string; personId?: string | null }): PersonRef =>
+	s.personId ? { singerId: s.id, personId: s.personId } : { singerId: s.id };
+
 /** Who a cheer is from: one key per person (their person id once kept), whichever device taps, and a first name. */
 export function cheererOf(s: { id: string; personId?: string | null; displayName: string }): Cheerer {
-	const by: PersonRef = s.personId ? { singerId: s.id, personId: s.personId } : { singerId: s.id };
-	return { key: s.personId ?? s.id, by, firstName: s.displayName.split(/\s+/)[0] ?? s.displayName };
+	return { key: s.personId ?? s.id, by: personRefOf(s), firstName: s.displayName.split(/\s+/)[0] ?? s.displayName };
 }
 
 /** D-02: the quiet host's locks lifting or coming back with their phone. `undefined` while nothing moved; else the
