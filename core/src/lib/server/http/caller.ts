@@ -108,7 +108,7 @@ export function resolveCaller(app: EncoreApp, req: Req): Caller {
 
 /** The socket upgrade's caller: {@link resolveCaller} over the upgrade's Cookie header, so a socket's singer is read
  *  by the same rule as a request's, and the session token the socket keeps (a Leave closes its sockets by it). Only the
- *  session cookie is visible: the socket reads neither the device nor the admin cookie (API-07), and sets none. */
+ *  session cookie is visible: the socket's caller sees neither the device nor the admin cookie (API-07), and sets none. */
 export function socketCaller(app: EncoreApp, request: Request, url: URL) {
 	const sessionToken = readSessionToken(request.headers.get('cookie'));
 	const cookies = { get: (name: string) => (name === SESSION_COOKIE ? sessionToken : undefined), set: () => {} };

@@ -13,7 +13,12 @@ const JOIN = 'src/lib/server/singers/join-request.ts';
 const CALLER = 'src/lib/server/http/caller.ts';
 
 const READS: { what: string; re: RegExp; allowed: string[] }[] = [
-	{ what: 'cookies.get(SESSION_COOKIE)', re: /\.get\(\s*SESSION_COOKIE\s*\)/, allowed: [CALLER, JOIN] },
+	// shortcut: a name held in a variable (`cookies.get(name)`) gets past it; this guards drift, not a determined bypass.
+	{
+		what: 'cookies.get(SESSION_COOKIE)',
+		re: /\.get\(\s*(SESSION_COOKIE|(['"`])encore_singer\2)\s*\)/,
+		allowed: [CALLER, JOIN]
+	},
 	{ what: 'readSessionToken(', re: /\breadSessionToken\(/, allowed: [CALLER, 'src/lib/server/singers/repository.ts'] },
 	{ what: 'bySessionToken(cookies…)', re: /\bbySessionToken\(\s*\w*\.?cookies/, allowed: [] }
 ];
@@ -42,6 +47,7 @@ test('only caller.ts reads the session cookie to find who is asking', () => {
 test('CONTROL: each pattern finds the read it bans', () => {
 	const hits = [
 		'const me = app.singers.bySessionToken(cookies.get(SESSION_COOKIE));',
+		"const token = cookies.get('encore_singer');",
 		"const t = readSessionToken(req.headers.get('cookie'));"
 	];
 	for (const [i, line] of hits.entries())
