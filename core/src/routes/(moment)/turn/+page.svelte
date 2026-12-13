@@ -4,7 +4,7 @@
   first (no history entry, AR-34); Report a lyrics problem is a shallow sheet over `/turn`. When your song leaves the
   stage while this page watches, the after-song shows (§7.4): page memory only, so Back, Forward or a reload never
   reopens it. Waiting (G-22) shows your place and the songs before yours; out of the line, Get back in line. On deck
-  (G-23) sets the key, the guide and I'm ready on your next turn. Song didn't play (G-25) keeps your spot: sing
+  (G-23) is the drawer's subpage now (DL-BLD-205), so this page hands it to `/now/deck`. Song didn't play (G-25) keeps your spot: sing
   another of yours instead, pick one on Discover, or try it once more.
   The stand-in below is left for a state none of them covers yet (DL-BLD-58). -->
 <script module lang="ts">
@@ -24,7 +24,7 @@
 	import { closeSinging, dropSheet, finishMoment } from '$lib/client/shell/history.svelte';
 	import { layout } from '$lib/client/layout.svelte';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
-	import { COALESCE_MS, ops } from '$lib/client/shell/session';
+	import { ops } from '$lib/client/shell/session';
 	import YoureUp from '$lib/client/turn/YoureUp.svelte';
 	import SingingHost from '$lib/client/turn/SingingHost.svelte';
 	import { endedMine } from '$lib/client/turn/handoff';
@@ -35,13 +35,10 @@
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 	import SkeletonRows from '$lib/components/enc/loading/SkeletonRows.svelte';
 	import { useDelayed } from '$lib/components/enc/loading/useDelayed.svelte';
-	import Deck from '$lib/client/turn/Deck.svelte';
 	import PartyNowBar from '$lib/client/nowbar/PartyNowBar.svelte';
-	import { deckPrefsOf, deckWhen } from '$lib/client/turn/deck';
 	import { startSwap, startTurnSwap } from '$lib/client/songs/swap.svelte';
 	import Failed from '$lib/client/turn/Failed.svelte';
 	import { failedTurnOf, nextReadyOf, singInstead } from '$lib/client/turn/failed';
-	import type { Turn } from '$lib/contract/state';
 	import type { ErrorCode } from '$lib/contract/errors';
 	import { isOut, letOthersFirst, mineIdsOf } from '$lib/client/drawer/line';
 	import { countdownFor } from '$lib/client/turn/countdown';
@@ -83,13 +80,15 @@
 	);
 	const screen = $derived(resolved === 'singing' && leadIn !== null ? 'up' : resolved);
 	const up = $derived(screen === 'up' || screen === 'partner');
-	// G-18 R10: Waiting and On deck have the Now bar and the tabs; the rest of the turn is full screen. Singing too: its
-	// pill would repeat the tag, the song and the time (less text).
-	const docked = $derived(screen === 'deck' || screen === 'waiting' || screen === 'none');
-	// G-23 (R5-29, #5170): On deck's `<title>` is its own; the rest of /turn keeps the route's.
+	// G-18 R10: Waiting has the Now bar and the tabs; the rest of the turn is full screen. Singing too: its pill would
+	// repeat the tag, the song and the time (less text).
+	const docked = $derived(screen === 'waiting' || screen === 'none');
+	// G-23 (DL-BLD-205): On deck is the (client) drawer's subpage, so /turn hands it over in this entry's place: a
+	// cold load, a reload, Back or Forward, or the line making you next while Waiting shows. The query (a fixture's
+	// state) goes with it.
 	$effect(() => {
-		layout.screenTitle = screen === 'deck' ? t.turn.deck.label : null;
-		return () => (layout.screenTitle = null);
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve()'s path plus this URL's own query
+		if (screen === 'deck') void goto(`${resolve('/now/deck')}${page.url.search}`, { replaceState: true });
 	});
 	// Wide, the side panel beside the bar (TurnSidePanel), loaded the first time it's wanted.
 	const wide = $derived(layout.size === 'wide');
@@ -277,10 +276,6 @@
 		);
 		if (!sent) waitPending = false;
 	}
-	/** #5339: a joined partner's way out of the duet, where the singer's card has Leave the line (03 D-07). */
-	function dropOut(): void {
-		if (deckId) ops()?.run({ op: 'duet.leave', turnId: deckId });
-	}
 	function stepIn(): void {
 		ops()?.run(
 			{ op: 'line.step-in' },
@@ -288,87 +283,8 @@
 		);
 	}
 
-	// G-23 On deck: your next turn (the TV's Up next), with its key, guide and I'm ready set here.
-	const deckId = $derived(screen === 'deck' ? party.nextUp?.turnId : undefined);
-	const deckTurn = $derived(deckId ? party.turns.get(deckId) : undefined);
-	const deckView = $derived(deckId ? party.turnView(deckId) : null);
-	/** This phone is the deck turn's joined partner, not its singer (D-07). */
-	const deckPartner = $derived(
-		deckTurn?.duet?.state === 'joined' && !!deckView && deckView.singer.id !== party.me?.singerId
-	);
 	// #5137: no room until the first snapshot; S-04's skeleton after 300 ms, never under it.
 	const coldShown = useDelayed(() => !party.room);
-	const deckMate = $derived.by(() => {
-		const tv = deckView;
-		if (!tv || deckTurn?.duet?.state !== 'joined') return null;
-		return tv.singer.id === party.me?.singerId ? tv.partner : tv.singer;
-	});
-	const stage = $derived.by(() => {
-		const n = party.now;
-		const s = n && party.personView(n.singer.singerId);
-		const title = n ? party.songView(n.songId)?.title : undefined;
-		return s && title ? { singer: s.firstName, title } : null;
-	});
-	const deckWhenLine = $derived(deckWhen(stage, deckTurn?.etaMin ?? null));
-	/** Applies `patch` to the deck turn at once; the rollback puts it back (AR-22). */
-	const patchDeck = (patch: Partial<Turn>) => () => (deckId ? party.patchTurn(deckId, patch) : () => {});
-	/** §6: key and guide go together in `turn.prefs` (D-04), shown at once. */
-	// Your latest step, shown until its own delta is in: the delta for the step before it can still sit in the
-	// coalescing window and would step the readout back under your thumb (FRONTEND.md: an optimistic value may not move).
-	type DeckPrefs = { keyShift: number; guideLevel: number; guidePreset: number | null };
-	let prefsTap = $state<(DeckPrefs & { id: string; n: number }) | null>(null);
-	let prefsN = 0;
-	const deckPrefs = $derived<DeckPrefs>(
-		prefsTap && prefsTap.id === deckId
-			? prefsTap
-			: {
-					keyShift: deckTurn?.keyShift ?? 0,
-					guideLevel: deckTurn?.guideLevel ?? 0,
-					guidePreset: deckTurn?.guidePreset ?? null
-				}
-	);
-	function setPrefs(change: Parameters<typeof deckPrefsOf>[1]): void {
-		if (!deckId) return;
-		const { keyShift, guideLevel: guidePreset } = deckPrefsOf(deckPrefs, change);
-		// A key change leaves the guide as it plays: the room's default while the turn has no preset of its own.
-		const shown = { keyShift, guideLevel: guidePreset ?? deckPrefs.guideLevel, guidePreset };
-		const n = ++prefsN;
-		const done = () => void (prefsTap?.n === n && (prefsTap = null));
-		const sent = ops()?.run(
-			{ op: 'turn.prefs', turnId: deckId, keyShift, guideLevel: guidePreset },
-			{
-				apply: patchDeck(shown),
-				// Landed: its delta is in within one window. Refused: rolled back, so the store's value is the truth again.
-				onSettled: (ok) => (ok ? setTimeout(done, COALESCE_MS) : done())
-			}
-		);
-		if (sent) prefsTap = { id: deckId, ...shown, n };
-	}
-	// An op in flight when the socket drops never settles: the store's value, from the resync, is the truth again.
-	$effect(() => {
-		if (offline) prefsTap = null;
-	});
-	let readyPending = $state(false);
-	function setReady(ready: boolean): void {
-		if (!deckId || readyPending) return;
-		readyPending = true;
-		const sent = ops()?.run(
-			{ op: 'turn.ready', turnId: deckId, ready },
-			{
-				apply: patchDeck({ ready }),
-				...(ready ? { message: t.toast.ready } : {}),
-				onSettled: () => void (readyPending = false)
-			}
-		);
-		if (!sent) readyPending = false;
-	}
-	function singSolo(): void {
-		if (deckId) ops()?.run({ op: 'duet.leave', turnId: deckId }, { message: t.toast.soloOpen });
-	}
-	/** §6: your songs are kept; Undo steps you back in. */
-	function stepOut(): void {
-		ops()?.run({ op: 'line.step-out' }, { message: t.toast.leftLine, inverse: { op: 'line.step-in' } });
-	}
 
 	// G-25 Song didn't play: the failed turn (on stage, or yielded and still first), another ready song of yours, and
 	// whether its one retry is left (D-11). Neither op is optimistic: the screen moves on the server's deltas.
@@ -480,34 +396,9 @@
 		onpick={() => void startSwap(failId, failSong.title)}
 		onretry={() => void remake(failSong.id)}
 	/>
-{:else if screen === 'deck' && deckId && deckTurn && deckView && party.me && me}
-	{#key deckId}
-		<Deck
-			turnId={deckId}
-			me={me}
-			mate={deckMate}
-			partner={deckPartner}
-			song={deckView.song}
-			when={deckWhenLine}
-			keyShift={deckPrefs.keyShift}
-			keyReady={deckTurn.madeKey !== undefined && deckTurn.madeKey === deckPrefs.keyShift}
-			canKey={party.canKey}
-			guideLevel={deckPrefs.guideLevel}
-			ready={deckTurn.ready}
-			waitingFor={stage?.singer ?? null}
-			open={deckTurn.duet?.state === 'open'}
-			preparing={deckTurn.status === 'preparing'}
-			offline={offline}
-			readyPending={readyPending}
-			onkey={(k) => setPrefs({ keyShift: k })}
-			onguide={(g) => setPrefs({ guideLevel: g })}
-			onready={setReady}
-			onlater={() => waitLater(deckId)}
-			onsolo={singSolo}
-			onleave={deckPartner ? dropOut : stepOut}
-			onswap={() => void startSwap(deckId, deckView.song.title)}
-		/>
-	{/key}
+{:else if screen === 'deck'}
+	<!-- G-23: handed to `/now/deck` above; nothing for the moment it takes. -->
+
 {:else if !party.room}
 	<!-- #5137 (G-22 / G-24 §5): before the first snapshot, S-04's skeleton after 300 ms, never the stand-in's End song. -->
 	<main data-loading-screen="turn">

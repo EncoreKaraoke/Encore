@@ -10,16 +10,19 @@
 	import { Button } from '$lib/components/ui/button';
 	import { escapeCloses } from '$lib/components/ui/escape';
 	import Close from '$lib/components/enc/icons/Close.svelte';
+	import type { DrawerPart } from './snaps';
 
 	interface Props {
 		open: boolean;
-		at: 'song' | 'line';
+		/** `deck`: G-23 On deck in the parts' place (DL-BLD-205), only while it has a turn to show. */
+		at: DrawerPart;
 		onclose: () => void;
 		card: Snippet;
 		line: Snippet;
 		room?: Snippet;
+		deck?: Snippet;
 	}
-	let { open, at, onclose, card, line, room }: Props = $props();
+	let { open, at, onclose, card, line, room, deck }: Props = $props();
 
 	let heading = $state<HTMLElement | null>(null);
 	let linePart = $state<HTMLElement | null>(null);
@@ -65,7 +68,8 @@
 		opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 		void tick().then(() => {
 			const lineHeading = at === 'line' ? linePart?.querySelector<HTMLElement>('h2, h3') : null;
-			(lineHeading ?? heading)?.focus({ preventScroll: true });
+			const sign = at === 'deck' ? body?.querySelector<HTMLElement>('h1') : null;
+			(sign ?? lineHeading ?? heading)?.focus({ preventScroll: true });
 			finding = !!lineHeading;
 		});
 		return () => {
@@ -97,9 +101,13 @@
 			</Button>
 		</div>
 		<div class="body" bind:this={body}>
-			{@render card()}
-			<div bind:this={linePart} data-part="line">{@render line()}</div>
-			{#if room}{@render room()}{/if}
+			{#if at === 'deck' && deck}
+				{@render deck()}
+			{:else}
+				{@render card()}
+				<div bind:this={linePart} data-part="line">{@render line()}</div>
+				{#if room}{@render room()}{/if}
+			{/if}
 		</div>
 	</aside>
 {/if}

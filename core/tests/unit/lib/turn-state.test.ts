@@ -1,6 +1,13 @@
 // G-24 §1.2 and §7.2: which `/turn` screen shows, row by row, and You're up's countdown.
 import { expect, test } from 'bun:test';
-import { guideName, leadInLeft, otherSinger, resolveTurnScreen, type TurnInput } from '$lib/client/turn/turnState';
+import {
+	deckTurnOf,
+	guideName,
+	leadInLeft,
+	otherSinger,
+	resolveTurnScreen,
+	type TurnInput
+} from '$lib/client/turn/turnState';
 
 test('G-24-AT-17 (DL-OWN-22): the lead-in counts to the first sung line on the song clock, until 2 s before it', () => {
 	const at = Date.parse('2026-12-11T21:00:00.000Z');
@@ -110,6 +117,17 @@ test("D-11 / D-12: your front turn whose song can't be made, or waits for a make
 		['t3', { status: 'failed' as const, mine: true }]
 	]);
 	expect(resolveTurnScreen(base({ now: theo, turns: back, lineOrder: ['t2', 't3'], myTurns: ['t3'] }))).toBe('waiting');
+});
+
+test('#5646 (G-23, DL-BLD-205): the drawer subpage shows your next turn while it is On deck, else nothing', () => {
+	const theo = onStage('playing', undefined, 'theo');
+	const queued = new Map([['t2', { status: 'queued' as const, mine: true }]]);
+	const deck = { now: theo, turns: queued, lineOrder: ['t2'], nextUp: { turnId: 't2' } };
+	expect(deckTurnOf(base(deck))).toBe('t2');
+	// The song just ended: still On deck for the subpage, which has no after-song screen of its own.
+	expect(deckTurnOf(base({ ...deck, afterSong: true }))).toBe('t2');
+	expect(deckTurnOf(base({ now: theo, turns: queued, lineOrder: ['t2'], myTurns: ['t2'] }))).toBeNull();
+	expect(deckTurnOf(base({ ...deck, now: onStage('intro') }))).toBeNull();
 });
 
 test('§7.2: the count ticks to 0 and asks once; it holds offline and comes back at 3; a partner hold stops it', () => {

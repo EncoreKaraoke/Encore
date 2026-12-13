@@ -1,9 +1,10 @@
 <!-- G-23 On deck: "You're next, about 3 min." The warm-up card: the song before yours, your song, the key and the guide
   voice set here so You're up is one tap, then I'm ready. An open duet nobody claimed asks Sing it solo or Wait a turn;
   a song still being made says so. "You're next" flickers on once per turn (the flicker-on exception), never with
-  reduced motion. -->
+  reduced motion. It is the Now bar drawer's subpage (DL-BLD-205): Back, at the top, returns to the drawer's parts. -->
 <script lang="ts">
 	import { tick } from 'svelte';
+	import Back from '$lib/components/enc/icons/Back.svelte';
 	import { t } from '$lib/copy';
 	import { motion } from '$lib/design/motion';
 	import type { PersonView, SongView } from '$lib/party/types';
@@ -22,7 +23,6 @@
 	import TurnSong from './TurnSong.svelte';
 	import { guideName } from './turnState';
 	import { GUIDE_LEVEL } from './deck';
-	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 
 	interface Props {
 		turnId: string;
@@ -56,6 +56,8 @@
 		/** Leave the line; on the partner's card, I drop out. */
 		onleave: () => void;
 		onswap: () => void;
+		/** The drawer's song card, on the same entry. */
+		onback: () => void;
 	}
 	let {
 		turnId,
@@ -80,12 +82,13 @@
 		onlater,
 		onsolo,
 		onleave,
-		onswap
+		onswap,
+		onback
 	}: Props = $props();
 
 	const guideId = $props.id();
-	// AR-23 and S-01 §6: offline every control waits, aria-disabled and focusable, and a tap toasts; the banner says
-	// why, so no reason line.
+	// AR-23 and S-01 §6: offline every control waits, aria-disabled and focusable, and a tap toasts; the drawer's
+	// Reconnecting chip says why, so no reason line.
 	const gated = (fn: () => void) => () => (offline ? tapOfflineSoon() : fn());
 	// #5136: the footer's main button is swapped for another (I'm ready, I'm not ready, Sing it solo); focus follows it
 	// rather than dropping to the page.
@@ -106,14 +109,18 @@
 		sessionStorage.setItem(key, '1');
 		if (!motion.reduced) lit = true;
 	});
-	// §6: focus on the sign on arrival and on the change from Waiting in place.
+	// §6: focus on the sign on arrival.
 	let heading = $state<HTMLElement | null>(null);
 	$effect(() => heading?.focus({ preventScroll: true }));
 </script>
 
-<main data-region="turn" data-turn-screen="deck" data-screen="G-23" aria-label={t.turn.deck.label}>
-	<div class="bd" data-scroll="wait">
-		<ScreenBanner />
+<section data-region="turn" data-turn-screen="deck" data-screen="G-23" aria-label={t.turn.deck.label}>
+	<div class="bd">
+		<div class="head" data-region="deck-head">
+			<Button variant="secondary" size="icon" aria-label={t.nav.back} onclick={onback}
+				><Back aria-hidden="true" /></Button
+			>
+		</div>
 		<div class="deck" data-region="turn-deck">
 			<div data-motion-exception="flicker-on">
 				<h1 class="sign neon-text" class:lit={lit} data-t={t.turn.deck.title} tabindex="-1" bind:this={heading}>
@@ -239,35 +246,25 @@
 			</div>
 		</div>
 	</div>
-</main>
+</section>
 
 <style>
-	main {
-		box-sizing: border-box;
-		min-height: 100dvh;
-		display: flex;
+	/* In the drawer's body (DL-BLD-205), which scrolls and pads it; the card's footer pins to that scroll's bottom. */
+	section {
 		width: 100%;
 		container: deck / inline-size;
 	}
 	.bd {
-		box-sizing: border-box;
-		width: 100%;
-		/* The Now bar /turn docks under this screen (G-23 §3) publishes its height. */
-		padding: var(--enc-space-xs) var(--enc-space-base) calc(var(--enc-space-xl) + var(--dock-h, 0rem));
+		display: grid;
+		gap: var(--enc-space-sm);
+		padding-bottom: var(--enc-space-xl);
 	}
-	/* The prototype's content column: two phones wide, centred on a tablet with at least `xl` either side; wide, it
-	   starts at the content's lead and the rest of the row is the inset on the right. */
-	@media (min-width: 37.5em) {
-		.bd {
-			padding-inline: max(var(--enc-space-xl), (100% - var(--enc-size-phone) * 2) / 2);
-		}
+	.head {
+		display: flex;
 	}
-	@media (min-width: 64em) {
-		.bd {
-			--lead: max(var(--enc-space-xl), (100% - var(--enc-size-content)) / 2);
-			padding-left: var(--lead);
-			padding-right: max(var(--enc-space-xl), 100% - var(--lead) - var(--enc-size-phone) * 2);
-		}
+	.head :global(svg) {
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
 	}
 	/* §3 the deck card: the pink tube. */
 	.deck {
@@ -414,10 +411,10 @@
 	.keyready {
 		justify-self: start;
 	}
-	/* §3 row 9: sticky to the bottom of the scroll (above the Now bar) inside the card, bleeding to its edges. */
+	/* §3 row 9: sticky to the bottom of the drawer's scroll inside the card, bleeding to its edges. */
 	.go {
 		position: sticky;
-		bottom: var(--dock-h, 0rem);
+		bottom: 0;
 		display: grid;
 		gap: var(--enc-space-sm);
 		margin: 0 calc(-1 * var(--enc-space-lg)) calc(-1 * var(--enc-space-xl));
@@ -433,7 +430,7 @@
 		}
 		.pin {
 			position: sticky;
-			bottom: var(--dock-h, 0rem);
+			bottom: 0;
 			margin-inline: calc(-1 * var(--enc-space-md));
 			padding: var(--enc-space-sm) var(--enc-space-md);
 			background: linear-gradient(to bottom, transparent, var(--enc-color-surface-base) var(--enc-space-sm));

@@ -1,10 +1,11 @@
 <!-- C1b the drawer (02 C1b, C-DRW-01/02/04/06) on phone and tablet: BottomSheet (C9) snapping to 50 % and 88 % of the
   screen, dragged by the handle, never by the line, which scrolls. Its parts are the song card (C1c), The line and
   the room row (C1f), passed in by the screen. A PullUp from the Now bar's pill shows it under the finger (C-SHT-05).
-  Wide, the layout shows `SidePanel` with the same parts instead (ENC-WIDE-002). -->
+  Wide, the layout shows `SidePanel` with the same parts instead (ENC-WIDE-002). At `deck` it shows G-23 On deck, the
+  subpage Get ready opens, in their place (DL-BLD-205). -->
 <script lang="ts">
 	import { tick, type Snippet } from 'svelte';
-	import { SNAPS, snapFor } from './snaps';
+	import { SNAPS, snapFor, type DrawerPart } from './snaps';
 	import { followYourRow } from './line';
 	import BottomSheet from '$lib/components/enc/sheet/BottomSheet.svelte';
 	import { noteOpener, returnFocus, type Opener } from '$lib/components/enc/sheet/sheet-focus';
@@ -16,15 +17,17 @@
 
 	interface Props {
 		open: boolean;
-		at: 'song' | 'line';
+		/** `deck` only while On deck has a turn to show; the layout passes `song` otherwise. */
+		at: DrawerPart;
 		onclose: () => void;
 		/** The Now bar's pull-up, when the screen has one. */
 		pull?: PullUp;
 		card: Snippet;
 		line: Snippet;
 		room?: Snippet;
+		deck?: Snippet;
 	}
-	let { open = $bindable(), at, onclose, pull, card, line, room }: Props = $props();
+	let { open = $bindable(), at, onclose, pull, card, line, room, deck }: Props = $props();
 
 	let snap = $state(0);
 	let heading = $state<HTMLElement | null>(null);
@@ -47,6 +50,8 @@
 	async function onOpenAutoFocus(e: Event): Promise<void> {
 		e.preventDefault();
 		opener = noteOpener();
+		// G-23 §6: On deck's own sign takes focus (it focuses itself as it mounts).
+		if (at === 'deck') return body?.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
 		if (at !== 'line') return heading?.focus();
 		await tick();
 		// G-18 §6: opened at the line, focus lands on the line's own heading (`#ds-line`), else the drawer's.
@@ -62,6 +67,13 @@
 	});
 	$effect.pre(() => {
 		if (!open) finding = false;
+	});
+	// G-23 §6: leaving On deck in the open drawer (its Back) puts focus on the drawer's heading, as opening at the card.
+	let was: DrawerPart = 'song';
+	$effect(() => {
+		const left = open && was === 'deck' && at !== 'deck';
+		was = at;
+		if (left) void tick().then(() => heading?.focus({ preventScroll: true }));
 	});
 
 	function close(): void {
@@ -92,9 +104,13 @@
 		<div class="conn" data-region="drawer-conn"><ConnChip offline /></div>
 	{/if}
 	<div class="body" bind:this={body}>
-		{@render card()}
-		<div bind:this={linePart} data-part="line">{@render line()}</div>
-		{#if room}{@render room()}{/if}
+		{#if at === 'deck' && deck}
+			{@render deck()}
+		{:else}
+			{@render card()}
+			<div bind:this={linePart} data-part="line">{@render line()}</div>
+			{#if room}{@render room()}{/if}
+		{/if}
 	</div>
 </BottomSheet>
 

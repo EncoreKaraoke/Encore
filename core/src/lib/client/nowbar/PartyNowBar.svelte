@@ -213,7 +213,8 @@
 						buzzClap();
 						ops()?.run({ op: 'react', turnId: party.now.turnId, kind: 'clap' }, { refusalCopy: cheerRefusal });
 					},
-					...(onTurn ? {} : { onready: () => void goto(resolve('/turn')) }),
+					// G-23 (DL-BLD-205): Get ready opens the drawer on its On deck subpage.
+					...(onTurn ? {} : { onready: () => openDrawer('deck') }),
 					onend: () => void endSheet.load().then((s) => s && (endOpen = true)),
 					...(canPause ? { onpause: togglePause } : {}),
 					covered: !!page.state.singing,

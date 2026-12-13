@@ -8,9 +8,10 @@ import { closeNewest, closeOnShallowPop } from '$lib/components/enc/sheet/back-h
 import { layout } from '$lib/client/layout.svelte';
 import { focusPageHeading } from '$lib/client/shell/focus';
 import { markSheetMove } from '$lib/client/shell/sheet-move';
+import type { DrawerPart } from '$lib/client/drawer/snaps';
 
 // These wrap SvelteKit's navigation for the screens: a caller passes a path it already resolved, and the drawer's
-// `/now` and `/line` are shallow URLs (their routes only serve a cold load, ColdDrawer), so they are written as is.
+// `/now`, `/line` and `/now/deck` are shallow URLs (their routes only serve a cold load, ColdDrawer), so they are written as is.
 /* eslint-disable svelte/no-navigation-without-resolve */
 
 /** AR-31: Back or Forward onto an entry the guard redirects lands on the right page, but SvelteKit writes no history
@@ -156,10 +157,13 @@ export const openAddScreen = (): void => openSheet('/room/screens/add', 'add-scr
 /** G-31 → G-32: the password sheet over Account, a shallow `/you/account/password` entry (AR-32). */
 export const openPasswordSheet = (): void => pushState('/you/account/password', { sheet: 'password' });
 
-/** AR-33: the drawer at its part, on phone and tablet; its URL is `/now` or `/line`, and Back closes it. Wide it is
- *  the side panel (ENC-WIDE-002): layout state, no history entry, so the page beside it keeps Back; asked again for
- *  the part it shows, it closes. */
-export function openDrawer(at: 'song' | 'line'): void {
+/** The drawer part's own URL: `/now`, `/line`, or G-23's `/now/deck` (DL-BLD-205). */
+const drawerPath = (at: DrawerPart): string => (at === 'line' ? '/line' : at === 'deck' ? '/now/deck' : '/now');
+
+/** AR-33: the drawer at its part, on phone and tablet; its URL is `/now`, `/line` or `/now/deck`, and Back closes it.
+ *  Wide it is the side panel (ENC-WIDE-002): layout state, no history entry, so the page beside it keeps Back; asked
+ *  again for the part it shows, it closes. */
+export function openDrawer(at: DrawerPart): void {
 	if (layout.size === 'wide') {
 		// Closing goes through `closePanel`, so a panel that came from a drawer entry gives that entry back too.
 		if (layout.panelOpen && layout.drawerAt === at) return closePanel();
@@ -167,7 +171,17 @@ export function openDrawer(at: 'song' | 'line'): void {
 		layout.panelOpen = true;
 		return;
 	}
-	pushState(at === 'line' ? '/line' : '/now', { drawer: at });
+	pushState(drawerPath(at), { drawer: at });
+}
+
+/** G-23 (DL-BLD-205): On deck's Back shows the drawer's song card on the same entry, so the drawer's close still takes
+ *  it back as before; a cold one stays cold. Wide, the panel's part. */
+export function deckBack(): void {
+	if (layout.size === 'wide') {
+		layout.drawerAt = 'song';
+		return;
+	}
+	replaceState('/now', { drawer: 'song', ...(page.state.cold ? { cold: true } : {}) });
 }
 
 /** G-20 §6 (DL-BLD-192): Everyone or Mine. On the drawer's own `/line` entry it is written to `?view` in place, so a
@@ -215,8 +229,8 @@ export function sheetToDrawer(at: 'song' | 'line'): void {
 	replaceState(at === 'line' ? '/line' : '/now', { drawer: at, ...(page.state.cold ? { cold: true } : {}) });
 }
 
-/** A cold load of `/now` or `/line` (G-18): the drawer opens in place, on this same entry. */
-export function openDrawerCold(at: 'song' | 'line'): void {
+/** A cold load of `/now`, `/line` or `/now/deck` (G-18, G-23): the drawer opens in place, on this same entry. */
+export function openDrawerCold(at: DrawerPart): void {
 	replaceState('', { drawer: at, cold: true });
 }
 

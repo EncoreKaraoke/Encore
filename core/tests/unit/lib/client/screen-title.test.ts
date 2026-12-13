@@ -31,10 +31,8 @@ test('the screens a guest moves between are told apart', () => {
 	expect(screenTitle('/(moment)/turn')).toBe('Your turn');
 });
 
-test('#5170 (G-23, R5-29): a screen the page names wins over its route, and clearing it gives the route back', () => {
-	expect(screenTitle('/(moment)/turn', 'On deck')).toBe('On deck');
-	expect(screenTitle('/(moment)/turn', null)).toBe('Your turn');
-	expect(screenTitle(null, 'On deck')).toBe('On deck');
+test('#5170 (G-23, R5-29): a cold On deck, the drawer subpage (DL-BLD-205), is titled by its own route', () => {
+	expect(screenTitle('/(client)/now/deck')).toBe('On deck');
 });
 
 test('a sheet over Discover keeps its title; an unknown route keeps the fallback', () => {

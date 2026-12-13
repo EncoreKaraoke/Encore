@@ -2,11 +2,12 @@
 // are unit-tested; PartyNowCard and the client layout wire them.
 import type { Capability } from '$lib/party/types';
 import type { RoomControl } from '$lib/contract';
+import type { DrawerPart } from './snaps';
 
 /** C-DRW-05, R3-05: opened at The line on a short or large-text screen, the card is one row until ▾. Only a song's
  *  card: nothing on and before the party starts, it stays whole (app.js `cmp`). */
 export function cardCompact(o: {
-	at: 'song' | 'line';
+	at: DrawerPart;
 	on: boolean;
 	expanded: boolean;
 	innerHeight: number;
