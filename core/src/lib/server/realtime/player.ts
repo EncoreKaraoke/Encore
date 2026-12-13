@@ -62,6 +62,13 @@ interface RoomStage {
 }
 const roomOf = perApp('player.room', (): RoomStage => ({}));
 
+/** Every stage timer runs through the room's `setTimer` (#5428): one seam for whatever wraps a timer's work in the
+ *  room's write. Absent, a plain `setTimeout`, as the stage always ran. */
+function later(deps: HubDeps, run: () => void, ms: number): void {
+	if (deps.setTimer) deps.setTimer(ms, run);
+	else setTimeout(run, ms);
+}
+
 /**
  * Fields a NEW song clears. PlaybackState is a long-lived singleton and setPlayback takes a Partial, so
  * a reset site that forgets ONE of these leaks the previous singer's transpose/background/guide into the
@@ -155,7 +162,7 @@ function watchEnd(deps: HubDeps): void {
 		else if (p.positionSec !== w.pos) Object.assign(w, { pos: p.positionSec, runMs: 0 });
 		if (p.isPlaying) w.runMs += END_CHECK_MS;
 		w.quietMs += END_CHECK_MS;
-		setTimeout(tick, END_CHECK_MS);
+		later(deps, tick, END_CHECK_MS);
 		// shortcut: a song with no known length never ends on this clock; one needs its length from the file then.
 		const sec = deps.mediaById.get(state.entries.find((e) => e.id === w.id)?.mediaId ?? '')?.durationSec ?? 0;
 		const grace = deps.tvConnected?.() === false ? END_GRACE_NO_TV_MS : END_GRACE_MS;
@@ -164,7 +171,7 @@ function watchEnd(deps: HubDeps): void {
 		deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
 		emitNowPlaying(deps);
 	};
-	setTimeout(tick, END_CHECK_MS);
+	later(deps, tick, END_CHECK_MS);
 }
 
 /** A TV frame for the song on stage: the TV is playing it, and its report is the room's playhead. */
@@ -195,7 +202,7 @@ function awaitStart(deps: HubDeps): void {
 	if (deps.tvConnected?.() === false) return void confirmStart(deps, id);
 	const n = ++stage.awaitCount;
 	roomOf(state).awaiting = { id, n };
-	setTimeout(() => roomOf(state).awaiting?.n === n && confirmStart(deps, id), START_CONFIRM_MS);
+	later(deps, () => void (roomOf(state).awaiting?.n === n && confirmStart(deps, id)), START_CONFIRM_MS);
 }
 
 /** The song `id` really started (the TV played it, or the fallback ran out): phones may now say "You're up". True
@@ -287,7 +294,7 @@ export function resumeWait(deps: HubDeps): void {
 		const n = ++stage.holdCount;
 		// shortcut: the failed turn is not saved, so a swap to a ready song (playSwapped) plays after this one instead.
 		roomOf(state).heldForNotice = { id, hold: n, failedId: '' };
-		setTimeout(() => fallBack(deps, n), left(heldUntilMs));
+		later(deps, () => fallBack(deps, n), left(heldUntilMs));
 	}
 }
 
@@ -326,7 +333,7 @@ function fallBack(deps: HubDeps, hold: number): void {
 	if (held?.hold !== hold || deps.state.playback.currentEntryId !== held.id) return;
 	// The night is ending (D-23): as the intro's countdown does, look again each second, so an Undo of End the night
 	// still starts the held song (#3887); a closed night leaves no hold, and that ends the wait.
-	if (deps.stageHeld?.()) return void setTimeout(() => fallBack(deps, hold), INTRO_RECHECK_MS);
+	if (deps.stageHeld?.()) return later(deps, () => fallBack(deps, hold), INTRO_RECHECK_MS);
 	if (deps.tvConnected?.() === false) roomOf(deps.state).fallbackDue = true;
 	else startHeld(deps, held.id);
 }
@@ -411,11 +418,15 @@ function startLeadIn(deps: HubDeps, entry: QueueEntry, sec: number): void {
 	endInvite(deps, entry.id);
 	const until = at + (sec - LEAD_IN_HANDOVER_SEC) * 1000;
 	roomOf(state).leadIn = { id: entry.id, until, headRev: state.headRev };
-	setTimeout(() => {
-		if (leadInEndsAt(deps) !== until) return;
-		delete roomOf(state).leadIn;
-		deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
-	}, until - at);
+	later(
+		deps,
+		() => {
+			if (leadInEndsAt(deps) !== until) return;
+			delete roomOf(state).leadIn;
+			deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
+		},
+		until - at
+	);
 }
 
 /** When T-03 hands the song on stage to T-04 on the lead-in path, or null when it is not on it. Any move of the
@@ -445,18 +456,18 @@ function armIntro(deps: HubDeps, id: string, ms: number): void {
 		if (!live()) return;
 		// The night is ending (D-23): the countdown starts nothing. The song waits in its intro, looked at again each
 		// second, so an Undo of End the night still lets it start, and a closed night (no intro left) ends the wait.
-		if (deps.stageHeld?.()) return void setTimeout(start, INTRO_RECHECK_MS);
+		if (deps.stageHeld?.()) return later(deps, start, INTRO_RECHECK_MS);
 		// #4683, #5513: with no TV the room would hear nothing, so the turn holds in its intro until a TV is back, and
 		// then counts down again (or plays, when no phone shows its Start); a skip or the singer's own Start still ends
 		// the wait.
-		if (deps.tvConnected?.() === false) return void setTimeout(tvWait, INTRO_RECHECK_MS);
+		if (deps.tvConnected?.() === false) return later(deps, tvWait, INTRO_RECHECK_MS);
 		leaveIntro(deps);
 		deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
 		emitNowPlaying(deps);
 	};
 	const tvWait = (): void => {
 		if (!live()) return;
-		if (deps.tvConnected?.() === false) return void setTimeout(tvWait, INTRO_RECHECK_MS);
+		if (deps.tvConnected?.() === false) return later(deps, tvWait, INTRO_RECHECK_MS);
 		if (!startShown(deps, id)) return start();
 		recount();
 	};
@@ -473,18 +484,18 @@ function armIntro(deps: HubDeps, id: string, ms: number): void {
 	const partnerWait = (until: number): void => {
 		if (!live()) return;
 		if (partnerNotReady(deps, id) && nowMs(deps) < until)
-			return void setTimeout(() => partnerWait(until), INTRO_RECHECK_MS);
+			return later(deps, () => partnerWait(until), INTRO_RECHECK_MS);
 		if (partnerNotReady(deps, id)) return start();
 		recount();
 	};
 	const countdownEnds = (): void => {
 		if (!live()) return;
-		if (deps.stageHeld?.()) return void setTimeout(countdownEnds, INTRO_RECHECK_MS);
+		if (deps.stageHeld?.()) return later(deps, countdownEnds, INTRO_RECHECK_MS);
 		if (!partnerNotReady(deps, id)) return start();
 		const until = nowMs(deps) + TAP_ONLY_START_SEC * 1000;
-		setTimeout(() => partnerWait(until), INTRO_RECHECK_MS);
+		later(deps, () => partnerWait(until), INTRO_RECHECK_MS);
 	};
-	setTimeout(countdownEnds, ms);
+	later(deps, countdownEnds, ms);
 }
 
 /** The intro's countdown: the room's `autoStartSec`, or the longest one when it says "tap only". */
@@ -632,7 +643,7 @@ function advance(deps: HubDeps, outcome: TurnEnd): QueueEntry | null {
 	if (hold) {
 		const n = ++stage.holdCount;
 		roomOf(state).heldForNotice = { id: next.id, hold: n, failedId: cur! };
-		setTimeout(() => fallBack(deps, n), HOLD_FALLBACK_MS);
+		later(deps, () => fallBack(deps, n), HOLD_FALLBACK_MS);
 	}
 	state.setPlayback({
 		...(next ? songStart(next, deps) : EPHEMERAL_RESET),

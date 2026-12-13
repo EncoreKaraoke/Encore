@@ -151,7 +151,8 @@ export interface HubDeps {
 	noticeTo?: (singerId: string, n: RoomNotice) => void;
 	/** The room's clock, ms; absent is `Date.now`. A duet invite's expiry is read and stamped from it. */
 	now?: () => number;
-	/** Runs `run` after `ms` (a duet invite's expiry); absent is an unref'd `setTimeout`. Injected by tests. */
+	/** Runs `run` after `ms`: a duet invite's expiry, and every stage timer in `player.ts` (the intro, the start
+	 *  confirm, the failure hold, the end watch). Absent is a `setTimeout` (unref'd for the expiry). Injected by tests. */
 	setTimer?: (ms: number, run: () => void) => void;
 }
 

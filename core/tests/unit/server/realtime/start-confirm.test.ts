@@ -129,3 +129,22 @@ test('a song that fails mid-song and comes back by Try again, with nothing betwe
 	handleTelemetry({ entryId: 'maya', positionSec: 0, started: true }, deps);
 	expect(state.playback.startedId).toBe('maya');
 });
+
+test('#5428: the stage arms its timers through the room setTimer, and the start confirm runs when that timer does', () => {
+	const timers: { ms: number; run: () => void }[] = [];
+	const state = new AuthoritativeState();
+	state.hydrate([entry('maya', 1), entry('theo', 2)], null);
+	const deps: HubDeps = {
+		state,
+		publish: () => {},
+		mediaById: new Map([['m1', media]]),
+		actorSingerId: 'maya',
+		setTimer: (ms, run) => timers.push({ ms, run })
+	};
+	handlePlayerCommand({ cmd: 'play' }, deps);
+	const confirm = timers.filter((t) => t.ms === START_CONFIRM_MS);
+	expect(confirm).toHaveLength(1);
+	expect(state.playback).toMatchObject({ currentEntryId: 'maya', isPlaying: true, startedId: null });
+	confirm[0]!.run();
+	expect(state.playback.startedId).toBe('maya');
+});
