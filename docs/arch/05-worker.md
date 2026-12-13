@@ -1238,7 +1238,7 @@ A cgroup's free RAM leaves out its inactive page cache, which the kernel drops u
 cut-off is 23 GiB, because Linux reports a 24 GB box as about 23.4 GiB (#4614). #1177 kept 2 as an opt-in
 because a song picked alone was slower at 2. Part of that was each separator held to `cores ÷ 2` with nothing else running, so a separator now takes the cores divided
 by the jobs running as it starts (`Profile.separator_share`), and its demucs `-j` follows those cores
-(`Profile.demucs_share`): a song alone gets all 32 and `-j 4`, as at 1 job; two at once get 16 and `-j 4`
+(`Profile.demucs_share`): a song alone gets `-j 4` from all 32, as at 1 job, on half the threads (below); two at once get 16 and `-j 4`
 each (`-j 2` in the tables below, before one worker per 4 cores, §2.6). A job that is only sending its result does not count. The split is fixed as each separator starts, so
 a job starting beside a lone song that already holds all 32 gets 16: for that overlap 48 OMP threads and 8
 demucs pool workers run, 1.5x the cores, while the RAM cap is computed for both jobs at once. Each stems
@@ -1277,6 +1277,22 @@ on names the CPUs sharing its core in Linux sysfs (`topology/core_cpus_list`, `t
 Linux 5.3), and each core counts once, capped by the cgroup quota. Where that can't be read (macOS, Windows,
 a sysfs without topology) the logical count stands. Only this pick moves: every thread count stays logical,
 and the concurrency line names both counts when they differ (`4 cores, 8 threads`).
+
+**A song alone separates on half the cores from 24 (`_HALF_SEPARATOR_MIN_CORES`).** On 32 cores, `-j 4` at 16
+threads beat 32 threads in 7 of 7 rounds (#1745), so the line was drawn at 16 without a smaller box. #4679
+sliced the same box to 16 and 24 cores (`--cpuset-cpus`, `--memory 32g`, fresh main, each song picked alone,
+the arms in alternating order at a 1-minute load of 6–27), half the cores against every core, `-j 4` both:
+
+| separation, s (Chosen / Fly Away / MAYDAY) | half | every core |
+| --- | --- | --- |
+| 16 cores, pair 1 | 43.4 / 39.1 / 48.2 | 42.4 / 37.1 / 46.3 |
+| 16 cores, pair 2 | 44.7 / 38.8 / 47.2 | 43.1 / 36.7 / 46.0 |
+| 24 cores, pair 1 | 34.2 / 29.2 / 36.6 | 35.6 / 30.5 / 38.6 |
+| 24 cores, pair 2 | 35.0 / 29.7 / 36.6 | 35.5 / 30.0 / 37.1 |
+
+At 16 every core was 2–5% faster on every song in both pairs, and pick-to-ready 3–7% sooner. At 24 half was as
+fast or faster. So a 16–23-core box now keeps every core for a song alone, and half starts at 24. The words were
+identical, text and timing, and every stem non-silent and within one 16-bit step of the other arm's.
 
 **A download has a slot of its own (#1176).** The worker's hello names `lanes: {fetch: 1, compute: N}`, with N
 its concurrency, and each heartbeat sends `lanesFree` per lane and the `lanes` again, so a `concurrency` the
