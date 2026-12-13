@@ -8,7 +8,7 @@ import { WorkerHub, validateWorkerMessage } from '$lib/server/jobs/worker-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
-import type { Media, WorkerCommand, WorkerMessage } from '$lib/contract';
+import { PROTOCOL, type Media, type WorkerCommand, type WorkerMessage } from '$lib/contract';
 
 const T0 = 1_700_000_000_000;
 const fixture = JSON.parse(readFileSync(join(import.meta.dir, 'worker-lease-frames.json'), 'utf8')) as {
@@ -34,7 +34,14 @@ function replay(asLease: (current: string) => string) {
 		queueEntries: () => []
 	});
 	const job = jobs.enqueue('m1', 'align', 0, T0);
-	hub.handle({ type: 'worker:hello', workerId: 'w1', capabilities: ['align'], concurrency: 1, version: '1' });
+	hub.handle({
+		type: 'worker:hello',
+		workerId: 'w1',
+		capabilities: ['align'],
+		concurrency: 1,
+		version: '1',
+		protocol: PROTOCOL
+	});
 	const assign = sent.find((c) => c.type === 'job:assign') as { lease?: string };
 	const lease = asLease(assign.lease!);
 	// The fixture's ids are the worker's; the job and lease are this core's.

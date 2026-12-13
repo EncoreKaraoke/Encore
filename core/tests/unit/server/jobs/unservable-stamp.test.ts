@@ -5,7 +5,7 @@ import { WorkerHub } from '$lib/server/jobs/worker-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
-import type { Media } from '$lib/contract';
+import { PROTOCOL, type Media } from '$lib/contract';
 
 const T0 = 1_700_000_000_000;
 const media = (id: string): Media => ({
@@ -41,7 +41,14 @@ function setup() {
 	hub.dispatch(); // no worker at all: both stamped unservable at T0
 	expect(hub.isUnservable(second.id)).toBe(true);
 	clock = T0 + 60_000;
-	hub.handle({ type: 'worker:hello', workerId: 'w1', capabilities: ['align'], concurrency: 1, version: '1' });
+	hub.handle({
+		type: 'worker:hello',
+		workerId: 'w1',
+		capabilities: ['align'],
+		concurrency: 1,
+		version: '1',
+		protocol: PROTOCOL
+	});
 	expect(jobs.byId(first.id)!.status).toBe('assigned');
 	expect(jobs.byId(second.id)!.status).toBe('queued');
 	return { hub, jobs, registry, second, setClock: (t: number) => (clock = t) };

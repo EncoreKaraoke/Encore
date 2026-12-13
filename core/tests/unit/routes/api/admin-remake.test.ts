@@ -11,7 +11,15 @@ import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { POST as remake } from '$routes/api/admin/library/[mediaId]/remake/+server';
 import { DELETE as forget } from '$routes/api/admin/workers/[id]/+server';
 import { createSigner } from '$lib/server/signed-token';
-import type { ApiError, ApiOk, Media, RemakeAnswer, WorkerCommand, WorkerMessage } from '$lib/contract';
+import {
+	PROTOCOL,
+	type ApiError,
+	type ApiOk,
+	type Media,
+	type RemakeAnswer,
+	type WorkerCommand,
+	type WorkerMessage
+} from '$lib/contract';
 import { routeEvent } from '../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
@@ -80,7 +88,14 @@ function boot() {
 }
 
 const hello = (workerId: string, capabilities: string[], slots = 2): WorkerMessage =>
-	({ type: 'worker:hello', workerId, capabilities, concurrency: slots, version: '1' }) as WorkerMessage;
+	({
+		type: 'worker:hello',
+		workerId,
+		capabilities,
+		concurrency: slots,
+		version: '1',
+		protocol: PROTOCOL
+	}) as WorkerMessage;
 
 function post(cookies: unknown, mediaId: string, body: unknown) {
 	const request = new Request(new URL(`/api/admin/library/${mediaId}/remake`, ORIGIN), {

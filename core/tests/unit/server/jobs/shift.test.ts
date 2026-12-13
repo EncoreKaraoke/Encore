@@ -10,7 +10,7 @@ import { applyMadeKeys, liveMadeKeys, parseMadeKeys } from '$lib/server/media/ma
 import { staleStemsOnDisk } from '$lib/server/media/retention';
 import { stemOutputTag } from '$lib/server/media/paths';
 import { queueSidecarTask } from '$lib/server/media/sidecar';
-import type { Media, ServerEvent, WorkerCommand } from '$lib/contract';
+import { PROTOCOL, type Media, type ServerEvent, type WorkerCommand } from '$lib/contract';
 
 const T0 = 1_700_000_000_000;
 const INST = 'derived/stems/m1-instrumental.flac';
@@ -50,7 +50,7 @@ function harness(queue: Entry[], capabilities = ['stems', 'shift']) {
 		queueEntries: () => queue,
 		currentEntryId: () => null
 	});
-	hub.handle({ type: 'worker:hello', workerId: 'w1', capabilities, concurrency: 1, version: '1' });
+	hub.handle({ type: 'worker:hello', workerId: 'w1', capabilities, concurrency: 1, version: '1', protocol: PROTOCOL });
 	return { hub, jobs, mediaById, sent, broadcasts, deleted };
 }
 

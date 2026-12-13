@@ -7,7 +7,7 @@ import { migratedDb } from '$lib/server/db/test-db';
 import { WorkerHub } from '$lib/server/jobs/worker-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
-import type { WorkerCommand, ServerEvent, Media, WorkerHost } from '$lib/contract';
+import { PROTOCOL, type WorkerCommand, type ServerEvent, type Media, type WorkerHost } from '$lib/contract';
 
 const T0 = 1_700_000_000_000;
 
@@ -70,6 +70,7 @@ test('a reported host is stored on the session, so the core can stop guessing at
 		capabilities: ['stems'],
 		concurrency: 1,
 		version: '1',
+		protocol: PROTOCOL,
 		host: HOST
 	});
 	// estimateProcessSeconds takes a hardwareFactor that nothing ever supplied — this is the value that
@@ -81,7 +82,14 @@ test('a worker that reports NO host still registers (the field is additive, not 
 	// An older worker must keep working: the core simply treats its hardware as unknown, exactly as it
 	// did before the field existed.
 	const { hub, registry } = harness();
-	hub.handle({ type: 'worker:hello', workerId: 'w1', capabilities: ['stems'], concurrency: 1, version: '1' });
+	hub.handle({
+		type: 'worker:hello',
+		workerId: 'w1',
+		capabilities: ['stems'],
+		concurrency: 1,
+		version: '1',
+		protocol: PROTOCOL
+	});
 	expect(registry.get('w1')).toBeTruthy();
 	expect(registry.get('w1')!.host).toBeUndefined();
 });
@@ -97,6 +105,7 @@ test('a reconnect REPLACES the reported hardware rather than keeping the stale r
 		capabilities: ['stems'],
 		concurrency: 1,
 		version: '1',
+		protocol: PROTOCOL,
 		host: HOST
 	});
 	hub.handle({
@@ -105,6 +114,7 @@ test('a reconnect REPLACES the reported hardware rather than keeping the stale r
 		capabilities: ['stems'],
 		concurrency: 1,
 		version: '1',
+		protocol: PROTOCOL,
 		host: { ...HOST, accelerator: 'cpu', deviceName: '', vramBytes: null }
 	});
 	expect(registry.get('w1')!.host!.accelerator).toBe('cpu');
@@ -118,7 +128,14 @@ test('a job no connected worker can run is announced as unservable, not silently
 	// reads as a hung worker, and the process gets restarted instead of the fleet getting fixed.
 	const { hub, jobs, broadcasts } = harness();
 	jobs.enqueue('m1', 'align', 0, T0);
-	hub.handle({ type: 'worker:hello', workerId: 'w1', capabilities: ['stems'], concurrency: 1, version: '1' });
+	hub.handle({
+		type: 'worker:hello',
+		workerId: 'w1',
+		capabilities: ['stems'],
+		concurrency: 1,
+		version: '1',
+		protocol: PROTOCOL
+	});
 
 	const unservable = statuses(broadcasts).filter((s) => s.unservable);
 	expect(unservable.length).toBe(1);
@@ -130,7 +147,14 @@ test('an unservable job is reported ONCE, not on every dispatch pass', () => {
 	// the log and bury the one line that matters.
 	const { hub, jobs, broadcasts } = harness();
 	jobs.enqueue('m1', 'align', 0, T0);
-	hub.handle({ type: 'worker:hello', workerId: 'w1', capabilities: ['stems'], concurrency: 1, version: '1' });
+	hub.handle({
+		type: 'worker:hello',
+		workerId: 'w1',
+		capabilities: ['stems'],
+		concurrency: 1,
+		version: '1',
+		protocol: PROTOCOL
+	});
 	hub.dispatch();
 	hub.dispatch();
 	expect(statuses(broadcasts).filter((s) => s.unservable).length).toBe(1);
@@ -142,7 +166,14 @@ test('a job waiting only for a FREE SLOT is never called unservable', () => {
 	const { hub, jobs, broadcasts } = harness();
 	jobs.enqueue('m1', 'stems', 0, T0);
 	jobs.enqueue('m2', 'stems', 1, T0);
-	hub.handle({ type: 'worker:hello', workerId: 'w1', capabilities: ['stems'], concurrency: 1, version: '1' });
+	hub.handle({
+		type: 'worker:hello',
+		workerId: 'w1',
+		capabilities: ['stems'],
+		concurrency: 1,
+		version: '1',
+		protocol: PROTOCOL
+	});
 
 	expect(statuses(broadcasts).some((s) => s.unservable)).toBe(false);
 });
@@ -156,7 +187,14 @@ test('a stalled follow-up does NOT regress an already-playable song to processin
 		m1: { instrumentalRef: 'derived/stems/m1-instrumental.flac', stemStatus: 'ready' }
 	});
 	jobs.enqueue('m1', 'align', 0, T0);
-	hub.handle({ type: 'worker:hello', workerId: 'w1', capabilities: ['stems'], concurrency: 1, version: '1' });
+	hub.handle({
+		type: 'worker:hello',
+		workerId: 'w1',
+		capabilities: ['stems'],
+		concurrency: 1,
+		version: '1',
+		protocol: PROTOCOL
+	});
 
 	expect(statuses(broadcasts).some((s) => s.unservable)).toBe(false);
 });
@@ -166,10 +204,24 @@ test('once a capable worker joins, the job dispatches and the stall is forgotten
 	// of dial-home), and a job marked stuck must un-stick without a core restart.
 	const { hub, jobs, sent, broadcasts } = harness();
 	jobs.enqueue('m1', 'align', 0, T0);
-	hub.handle({ type: 'worker:hello', workerId: 'w1', capabilities: ['stems'], concurrency: 1, version: '1' });
+	hub.handle({
+		type: 'worker:hello',
+		workerId: 'w1',
+		capabilities: ['stems'],
+		concurrency: 1,
+		version: '1',
+		protocol: PROTOCOL
+	});
 	expect(statuses(broadcasts).filter((s) => s.unservable).length).toBe(1);
 
-	hub.handle({ type: 'worker:hello', workerId: 'w2', capabilities: ['align'], concurrency: 1, version: '1' });
+	hub.handle({
+		type: 'worker:hello',
+		workerId: 'w2',
+		capabilities: ['align'],
+		concurrency: 1,
+		version: '1',
+		protocol: PROTOCOL
+	});
 	const assigns = sent.filter((s) => s.cmd.type === 'job:assign');
 	expect(assigns.length).toBe(1);
 	expect(assigns[0].workerId).toBe('w2');

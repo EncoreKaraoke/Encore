@@ -34,6 +34,7 @@ import type {
 	WorkerCommand,
 	WorkerMessage
 } from '$lib/contract';
+import { PROTOCOL } from '../../../src/lib/contract/core/events';
 
 /** Only the parts of the world a worker needs; `core` names core's own output in a failure, and its token. */
 export type WorkerWorld = Pick<World, 'baseURL' | 'mediaDir'> & { core: Pick<Core, 'log' | 'workerToken'> };
@@ -574,6 +575,7 @@ export async function startFakeWorker(world: WorkerWorld, options: FakeWorkerOpt
 			capabilities,
 			concurrency,
 			version: 'pw-fake',
+			protocol: PROTOCOL, // core offers jobs only to a worker that leases (#3986)
 			host: { accelerator: 'cpu', cpuCount: 2, contained: false },
 			warnings,
 			...(lanes ? { lanes } : {}),

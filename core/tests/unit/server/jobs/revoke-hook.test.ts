@@ -8,7 +8,7 @@ import { JobRepository } from '$lib/server/jobs/repository';
 import { JobReaper } from '$lib/server/jobs/reaper';
 import { retimeLyrics } from '$lib/server/jobs/process';
 import { AuthoritativeState } from '$lib/server/state/store';
-import type { JobType, Media, WorkerCommand } from '$lib/contract';
+import { PROTOCOL, type JobType, type Media, type WorkerCommand } from '$lib/contract';
 
 const T0 = 1_700_000_000_000;
 const DAY = 86_400_000;
@@ -31,7 +31,14 @@ function harness() {
 	/** A `jobType` job on m1, assigned to w1, and accepted unless `accept` is false. */
 	const held = (jobType: JobType, accept = true) => {
 		const job = jobs.enqueue('m1', jobType, 0, clock);
-		hub.handle({ type: 'worker:hello', workerId: 'w1', capabilities: [jobType], concurrency: 1, version: '1' });
+		hub.handle({
+			type: 'worker:hello',
+			workerId: 'w1',
+			capabilities: [jobType],
+			concurrency: 1,
+			version: '1',
+			protocol: PROTOCOL
+		});
 		if (accept) hub.handle({ type: 'job:accept', workerId: 'w1', jobId: job.id });
 		sent.length = 0;
 		return job.id;

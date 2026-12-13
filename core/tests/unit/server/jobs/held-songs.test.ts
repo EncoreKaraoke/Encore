@@ -8,7 +8,7 @@ import { JobRepository } from '$lib/server/jobs/repository';
 import { requiredCapability } from '$lib/server/jobs/dispatch';
 import { buildRoomSnapshot, type Sync } from '$lib/server/realtime/room-snapshot';
 import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
-import type { Media, PlaybackState, QueueEntry, WorkerCommand } from '$lib/contract';
+import { PROTOCOL, type Media, type PlaybackState, type QueueEntry, type WorkerCommand } from '$lib/contract';
 
 const T0 = 1_700_000_000_000;
 const MAKER = [requiredCapability('stems'), requiredCapability('align')];
@@ -70,7 +70,14 @@ test('with no maker, a held job outlives the unservable TTL, and a maker joining
 		hub.dispatch();
 		expect([jobs.byId(first.id)!.status, jobs.byId(second.id)!.status]).toEqual(['queued', 'queued']);
 
-		hub.handle({ type: 'worker:hello', workerId: 'w1', capabilities: MAKER, concurrency: 1, version: '1' });
+		hub.handle({
+			type: 'worker:hello',
+			workerId: 'w1',
+			capabilities: MAKER,
+			concurrency: 1,
+			version: '1',
+			protocol: PROTOCOL
+		});
 		expect(hub.canMake()).toBe(true);
 		const assigned = sent.filter((s) => s.cmd.type === 'job:assign').map((s) => (s.cmd as { mediaId: string }).mediaId);
 		expect(assigned).toEqual(['m2']);
@@ -90,7 +97,14 @@ test('with a maker connected nothing is held: a job whose capability is missing 
 			queueEntries: () => [entry('t1', 'm1', 0)]
 		});
 		// A maker, but no fetcher: the room can make songs, and this search result's download has nowhere to run.
-		hub.handle({ type: 'worker:hello', workerId: 'w1', capabilities: MAKER, concurrency: 1, version: '1' });
+		hub.handle({
+			type: 'worker:hello',
+			workerId: 'w1',
+			capabilities: MAKER,
+			concurrency: 1,
+			version: '1',
+			protocol: PROTOCOL
+		});
 		jest.advanceTimersByTime(MAKER_GRACE_MS);
 		expect([hub.canMake(), hub.canFetch()]).toEqual([true, false]);
 		const job = jobs.enqueue('m1', 'fetch', 0, T0);

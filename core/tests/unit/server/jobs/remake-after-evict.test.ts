@@ -10,7 +10,7 @@ import { processState, requestProcess, requestRemake } from '$lib/server/jobs/pr
 import { forgetEvicted } from '$lib/server/media/retention';
 import { queueSidecarTask } from '$lib/server/media/sidecar';
 import { AuthoritativeState } from '$lib/server/state/store';
-import type { Media, WorkerCommand, WorkerMessage } from '$lib/contract';
+import { PROTOCOL, type Media, type WorkerCommand, type WorkerMessage } from '$lib/contract';
 
 const T0 = 1_700_000_000_000;
 
@@ -83,7 +83,8 @@ for (const kind of ['stems-remake', 'stems-upgrade', 'align-remake'] as const) {
 			workerId: 'w1',
 			capabilities: ['stems', 'stems:roformer', 'align'],
 			concurrency: 1,
-			version: '1'
+			version: '1',
+			protocol: PROTOCOL
 		});
 		const assign = sent.find((c) => c.type === 'job:assign') as Extract<WorkerCommand, { type: 'job:assign' }>;
 		expect(assign.jobId).toBe(job.id);
