@@ -6,7 +6,7 @@ import { graceMsOf, LEFT_CLOSE_CODE, type ServerEvent } from '../../contract';
 import type { PlaybackOp, ReactOp, RoomOp, UndoToken } from '../../contract/ops';
 import { parseClientFrame, type RoomNotice, type ServerFrame } from '../../contract/socket';
 import type { Cheers, Delta, Phase, PhoneCheers, PhoneRoom, RoomSnapshot, TvSnapshot } from '../../contract/state';
-import { buildHubDeps, serverHub, setPublish, type EncoreApp } from '../app';
+import { buildHubDeps, forActor, serverHub, setPublish, type EncoreApp, type HubDepsActor } from '../app';
 import { guarded } from '../guarded';
 import { errorLine } from '../../error-report';
 import { createCheers, reactRefusal } from '../realtime/cheers';
@@ -351,9 +351,9 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	/** The guide they last finished it with; null when none (the room's default then applies). */
 	const rememberedGuide = (singerId: string, songId: string): number | null =>
 		lastSung(singerId, songId)?.guideLevel ?? null;
-	// The hooks a room-wide sync reads; nobody's per-socket values are in it.
+	// The room's hooks, built once (`depsOf`); nobody's per-socket values are in it.
 	let roomDeps: HubDeps | null = null;
-	const syncNow = (): Sync => syncEvent(state, (roomDeps ??= depsOf(undefined)));
+	const syncNow = (): Sync => syncEvent(state, depsOf(undefined));
 	// The room as a TV sees it after the last broadcast: what the ring's deltas are taken from.
 	let tvView: RoomSnapshot | null = null;
 	/** The start `turn.you-up` was last sent for, so each start is told once. */
@@ -653,20 +653,25 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	});
 	let stageSeen = state.playback.currentEntryId;
 
-	/** buildHubDeps (app.ts) wires every app-derived hook; only per-socket values are supplied here. */
+	/** The sender's own ledger hooks; with no socket, the room's own (a sync, a reconcile). */
+	const actorOf = (ws: Ws | undefined): HubDepsActor => ({
+		actorSingerId: ws?.data.singerId,
+		seenOp: (id) => ops.record(opKey(ws, id), ws?.data.singerId ?? ''),
+		// NON-recording, for the validation-failure re-ack path: a rejected op must not enter the
+		// ledger, or its own resend would falsely re-ack.
+		hasOp: (id) => ops.has(opKey(ws, id))
+	});
+	/** buildHubDeps (app.ts) wires every app-derived hook, once for the room; a frame swaps in only its sender. */
 	function depsOf(ws: Ws | undefined): HubDeps {
-		return buildHubDeps(app, {
+		roomDeps ??= buildHubDeps(app, {
 			// #3958: the one sink setPublish wraps, as HTTP's, so a socket command emptying the line refreshes Up for grabs.
 			broadcast: (e) => app.publish(e),
-			actorSingerId: ws?.data.singerId,
 			listOnline: () => membership.here,
 			listAway: () => membership.away,
-			seenOp: (id) => ops.record(opKey(ws, id), ws?.data.singerId ?? ''),
-			// NON-recording, for the validation-failure re-ack path: a rejected op must not enter the
-			// ledger, or its own resend would falsely re-ack.
-			hasOp: (id) => ops.has(opKey(ws, id)),
-			tvConnected: tv.connected
+			tvConnected: tv.connected,
+			...actorOf(undefined)
 		});
+		return ws ? forActor(app, roomDeps, actorOf(ws)) : roomDeps;
 	}
 
 	/** The missed revs as this viewer reads them, in ONE frame with this socket's `me` last (#5205): a frame each walked

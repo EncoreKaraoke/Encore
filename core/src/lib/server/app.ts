@@ -770,12 +770,32 @@ export interface HubDepsPerFrame {
 	tvConnected?: () => boolean;
 }
 
+/** The inputs that name a frame's sender; the rest of a HubDeps bag is the room's and can be built once. */
+export type HubDepsActor = Pick<HubDepsPerFrame, 'actorSingerId' | 'seenOp' | 'hasOp'>;
+
+/** `deps` with its sender swapped for `actor`: the room's hooks are kept, only the sender's own keys are new. */
+export function forActor(app: EncoreApp, deps: HubDeps, actor: HubDepsActor): HubDeps {
+	const { actorSingerId, seenOp, hasOp } = actor;
+	return {
+		...deps,
+		actorSingerId,
+		// Read per call from the room's stored host (D-02), so a host who stopped is a guest from the next frame.
+		roomGate: (control) => roomGate(app, actorSingerId, control),
+		isHost: () => !!actorSingerId && hostNow(app)?.by.singerId === actorSingerId,
+		seenOp,
+		hasOp
+	};
+}
+
 /**
  * The single place the hub's optional hooks are wired to live services — a new hook goes HERE, not at
- * every composition site. The hubdeps-composition-parity guard asserts this literal fills every optional
- * HubDeps key, so a dropped hook still reds.
+ * every composition site. The sender's own keys are added by {@link forActor}, so a socket builds the rest once.
  */
 export function buildHubDeps(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps {
+	return forActor(app, roomHooks(app, perFrame), perFrame);
+}
+
+function roomHooks(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps {
 	return {
 		state: app.state,
 		publish: perFrame.broadcast,
@@ -867,12 +887,6 @@ export function buildHubDeps(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps
 		// Still present (here or away) or in a turn, a duet partner's included: narrower than `listTonight` on purpose,
 		// whose since-Start arm keeps a singer who left (#4602).
 		inRoom: (singerId) => app.presence.known().includes(singerId) || singerIdsOf(app.state.entries).includes(singerId),
-		actorSingerId: perFrame.actorSingerId,
-		// Read per call from the room's stored host (D-02), so a host who stopped is a guest from the next frame.
-		roomGate: (control) => roomGate(app, perFrame.actorSingerId, control),
-		isHost: () => !!perFrame.actorSingerId && hostNow(app)?.by.singerId === perFrame.actorSingerId,
-		seenOp: perFrame.seenOp,
-		hasOp: perFrame.hasOp,
 		// The actor's kept person rides along, as on every PersonRef, and the room's clock stamps it.
 		notice: (n) => {
 			const personId = app.singers?.byId(n.by.singerId)?.personId;
