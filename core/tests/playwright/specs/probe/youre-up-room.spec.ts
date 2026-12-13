@@ -7,6 +7,7 @@ import { queueReady, readySong, transportTap } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import { TV_VIEWPORT } from '../../world/tv';
 import { soundOn } from '../../world/tv-room';
+import { gateSocket } from '../../world/socket-gate';
 import { en } from '$lib/copy/en';
 
 const UP = '[data-turn-screen="up"]';
@@ -91,35 +92,23 @@ test.describe('previewed', () => {
 				viewport: { width: 390, height: 844 }
 			});
 			const two = await ctx.newPage();
+			// Phone two's room updates are held while phone one's Start plays, so its Start is still on screen to tap and
+			// its Start goes out stale every run. Two clicks at once raced: phone one's play swapped two's You're up for
+			// Singing between Playwright's stability check and its click, and the click then waited out the test.
+			const gate = await gateSocket(two);
 			await readySong(world, one, 'caroline');
-			// Each phone's answer to its own Start, read off its socket (each opened below), so "no toast" is read once
-			// both answers are in.
-			const answers = [one, two].map(
-				(p) =>
-					new Promise<string>((resolve) => {
-						const ids = new Set<string>();
-						p.on('websocket', (ws) => {
-							ws.on('framesent', ({ payload }) => {
-								const f = JSON.parse(String(payload)) as { t?: string; opId?: string; op?: { op?: string } };
-								if (f.t === 'cmd' && f.op?.op === 'play.resume' && f.opId) ids.add(f.opId);
-							});
-							ws.on('framereceived', ({ payload }) => {
-								const f = JSON.parse(String(payload)) as { t?: string; opId?: string };
-								if ((f.t === 'ack' || f.t === 'reject') && f.opId && ids.has(f.opId)) resolve(f.t);
-							});
-						});
-					})
-			);
 			await two.goto('/turn');
 			await one.goto('/search');
 			await queueReady(one, 'caroline');
 			for (const p of [one, two]) await expect(p.locator(UP)).toBeVisible({ timeout: 20_000 });
-			await Promise.all(
-				[one, two].map((p) => p.locator(UP).getByRole('button', { name: en.turn.up.start, exact: true }).click())
-			);
-			for (const p of [one, two]) await expect(p.locator(SINGING)).toBeVisible({ timeout: 15_000 });
-			// One Start played it; the other's answer is in (`stale`, or ack if the server took it as the same Start).
-			await Promise.all(answers);
+			gate.hold();
+			await one.locator(UP).getByRole('button', { name: en.turn.up.start, exact: true }).click();
+			await expect(one.locator(SINGING)).toBeVisible({ timeout: 15_000 });
+			await two.locator(UP).getByRole('button', { name: en.turn.up.start, exact: true }).click();
+			// Its answer is in before the room's update reaches it (`stale`, or ack if the server took it as the same Start).
+			await expect.poll(() => gate.held.some((m) => /"t":"(ack|reject)"/.test(m)), { timeout: 15_000 }).toBe(true);
+			gate.open();
+			await expect(two.locator(SINGING)).toBeVisible({ timeout: 15_000 });
 			for (const p of [one, two]) await expect(p.locator('[data-sonner-toast]')).toHaveCount(0);
 			await ctx.close();
 		} finally {
