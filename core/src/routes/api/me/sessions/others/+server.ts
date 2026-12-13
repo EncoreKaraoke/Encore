@@ -6,14 +6,13 @@ import { apiFail, apiOk } from '$lib/server/http/api';
 import { takeWrite } from '$lib/server/http/with-caller';
 import { BUCKET_REFILL_MS } from '$lib/server/people/accounts';
 import { keptCaller, rotateDevice, signOutOtherPhones } from '$lib/server/people/keep';
-import { SESSION_COOKIE } from '$lib/server/singers/repository';
 
 const retry = { 'Retry-After': String(BUCKET_REFILL_MS / 1000) };
 
-export const DELETE: RequestHandler = async ({ cookies, request, url }) => {
+export const DELETE: RequestHandler = async ({ cookies, request, url, locals }) => {
 	const app = getApp();
 	const req = { request, url };
-	const me = app.singers.bySessionToken(cookies.get(SESSION_COOKIE));
+	const me = locals.caller.session;
 	if (!me) return apiFail(401, 'not_joined');
 	// A write on the shared bucket, as every other /api/me write (#5036).
 	if (!takeWrite(app, me)) return apiFail(429, 'rate_limited', true, retry);

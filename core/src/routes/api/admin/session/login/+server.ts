@@ -7,7 +7,6 @@ import { getApp } from '$lib/server/app';
 import { apiError, holdsHostKey, requireAdmin } from '$lib/server/host-gate';
 import { readJsonBody } from '$lib/server/http/json-body';
 import { readDevice, rotateDevice, signOutOtherPhones } from '$lib/server/people/keep';
-import { SESSION_COOKIE } from '$lib/server/singers/repository';
 
 export const PUT: RequestHandler = async ({ cookies, request, url, locals }) => {
 	const refused = requireAdmin({ cookies, locals });
@@ -25,8 +24,7 @@ export const PUT: RequestHandler = async ({ cookies, request, url, locals }) => 
 	if (body.use) {
 		// The flag follows the person, so every phone kept for them would be the host. Turning it on signs out the
 		// others and re-keys this one, as Sign out the other phones does: only this phone, and logins after it, count.
-		const me = app.singers.bySessionToken(cookies.get(SESSION_COOKIE));
-		signOutOtherPhones(app, device, me?.id ?? '');
+		signOutOtherPhones(app, device, locals.caller.session?.id ?? '');
 		rotateDevice(app, cookies, device, req);
 	}
 	return json({ ok: true, data: { use: body.use } });

@@ -307,9 +307,7 @@ export class SavedWorkers {
 			if (liveIds.length) tx.update(workers).set({ lastSeen: now }).where(inArray(workers.id, liveIds)).run();
 			return tx
 				.delete(workers)
-				.where(
-					and(kept, notInArray(workers.id, liveIds), lte(workers.lastSeen, now - WORKER_OFFLINE_KEEP_MS))
-				)
+				.where(and(kept, notInArray(workers.id, liveIds), lte(workers.lastSeen, now - WORKER_OFFLINE_KEEP_MS)))
 				.returning({ id: workers.id })
 				.all().length;
 		});

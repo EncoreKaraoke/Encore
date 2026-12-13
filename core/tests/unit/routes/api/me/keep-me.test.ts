@@ -31,6 +31,7 @@ import { GET as preview } from '$routes/api/join/[code]/+server';
 import type { MeView, ServerEvent } from '$lib/contract';
 import type { JoinPreview } from '$lib/contract/join';
 import { joinBody } from '$test';
+import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
 const ORIGIN = 'http://192.168.1.20:3000';
@@ -102,14 +103,13 @@ function event(path: string, method: string, p: Phone, body?: unknown, headers: 
 		},
 		body: body === undefined ? undefined : JSON.stringify(body)
 	});
-	return {
+	return routeEvent({
 		request,
 		url,
 		cookies: p.cookies,
 		route: { id: path },
-		locals: {},
 		getClientAddress: () => '192.168.1.50'
-	} as never;
+	}) as never;
 }
 
 /** `GET /api/join/{code}` as this phone sees it (D-33); `you` is who its cookies say it is. */

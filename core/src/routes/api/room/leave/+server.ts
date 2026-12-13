@@ -14,16 +14,15 @@ import { leaveRoom, nightEndedFor } from '$lib/server/singers/leave';
 import { SESSION_COOKIE } from '$lib/server/singers/repository';
 import { publicOriginIsHttps } from '$lib/server/public-origin';
 
-export const POST: RequestHandler = async ({ cookies, request, url }) => {
+export const POST: RequestHandler = async ({ cookies, request, url, locals }) => {
 	try {
 		const app = getApp();
 		// The clear carries the set's own `secure` (#3891): a Secure clear from a plain-HTTP origin is dropped.
 		const clear = { path: '/', secure: publicOriginIsHttps(request, url) };
-		const token = cookies.get(SESSION_COOKIE);
-		if (!token) return apiFail(401, 'not_joined');
+		if (!locals.caller.sessionCookie) return apiFail(401, 'not_joined');
 		const body = await readBody(request);
 		if (body === BAD || !isEmptyRequest(body)) return apiFail(400, 'bad_request');
-		const me = app.singers.bySessionToken(token);
+		const me = locals.caller.session;
 		// Clear with the SAME path the join set, or the delete does not apply and a reload rehydrates them.
 		if (!me) {
 			cookies.delete(SESSION_COOKIE, clear);
