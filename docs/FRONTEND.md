@@ -2260,6 +2260,13 @@ the pure parts are `surprise.ts`, the card is the local `SurpriseCard.svelte`.
   Add anyway; for a song the box can't make, a disabled Can't add tonight described by the plate above it ("Can't be
   made tonight", "Try one of these"), then 3 ready alternatives (DL-OWN-20, #5415). The place line (`placeLine`) is your pick's server place and eta, else a preview from the
   shared `etaOf` (AR-12a).
+- **The song already in the line under someone else** (#4515, `askableTurn`): the earliest such turn, with no duet
+  on it and its singer here, makes the place line "Jo has it · 2nd" and the primary Sing with Jo (`duet.ask`; the
+  sheet closes with "Asked Jo."). Add mine sits beside Save in Sing together's place. Not in swap mode, at last
+  call or while you sing. Jo answers on G-28's invite sheet, which names the asker (`askerOf`) and drops its "when"
+  line (it is Jo's own turn); the drawer's invite banner leads there. The asker never sees their own ask as an
+  invite. A yes toasts "You're singing … with Jo" (`asksAnswered`); a no, a lapse, or Jo inviting someone else or
+  opening the turn instead comes as `notice.duetDeclined`, whose toast for a turn not yours has no Ask someone else.
 - **Report a lyrics problem** (`ReportSheet.svelte`, `report.ts`, D-29) takes the sheet's entry at
   `/song/{id}/report` (`swapSheet`), so Done or Back returns to the page beneath. A radio group (one tab stop, arrows
   move and pick), a note of 140 at most, and Send, which waits for a reason. `version` goes as `wrong-song`, an empty

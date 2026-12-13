@@ -66,6 +66,13 @@ test('the turn on stage: a plain line, and nothing is removed', () => {
 	expect(sent).toEqual([]);
 });
 
+test('#4515: a no to your ask on their turn: a plain line, and their turn is left alone', () => {
+	party.turns.set('t1', { id: 't1', songId: 'islands', status: 'queued' } as never);
+	expect(declinedToast(notice, new Map())).toBe(true);
+	expect(seen.map((s) => s.kind)).toEqual(['info']);
+	expect(sent).toEqual([]);
+});
+
 test('a pick that reached the stage after the toast: the action removes nothing', () => {
 	party.turns.set('t1', { id: 't1', songId: 'islands', status: 'queued' } as never);
 	declinedToast(notice, mine);

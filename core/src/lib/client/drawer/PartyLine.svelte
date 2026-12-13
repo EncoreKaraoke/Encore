@@ -34,7 +34,7 @@
 	import Browse from '$lib/components/enc/icons/Browse.svelte';
 	import Star from '$lib/components/enc/icons/Star.svelte';
 	import { tick } from 'svelte';
-	import { firstInvite } from '$lib/client/duet/duet';
+	import { askerOf, firstInvite } from '$lib/client/duet/duet';
 	import { startSwap } from '$lib/client/songs/swap.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import { api } from '$lib/party/api';
@@ -93,7 +93,9 @@
 	// An invite has no partner yet: Mine's "Waiting for {name} to answer" names who was asked (G-20 §5, G-28).
 	const partnerOf = (id: TurnId) => {
 		const turn = party.turns.get(id);
-		const p = turn?.partner?.singerId ?? (turn?.duet?.state === 'invited' ? turn.duet.to : undefined);
+		// An ask's `to` is the asker, who waits on you, not you on them (#4515): the banner carries it.
+		const p =
+			turn?.partner?.singerId ?? (turn?.duet?.state === 'invited' && !turn.duet.asked ? turn.duet.to : undefined);
 		return p ? (party.people.get(p)?.firstName ?? null) : null;
 	};
 
@@ -101,7 +103,8 @@
 	// The turn on stage's too, in its intro (#5332 nit 16): no turn row, so its view is its singer and song.
 	const invite = $derived(firstInvite(party.lineOrder, party.turns, party.me?.singerId, party.now));
 	const inviteView = $derived.by(() => {
-		const singer = invite && party.personView(invite.singer.singerId);
+		// An ask on your own turn (#4515) names the one who asked.
+		const singer = invite && party.personView(askerOf(invite));
 		const song = invite && party.songView(invite.songId);
 		return invite && singer && song ? { id: invite.id, singer, song } : null;
 	});

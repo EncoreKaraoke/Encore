@@ -311,7 +311,12 @@ can change this entry` for anyone else, the host and an admin session included (
   deck: an invite made on a turn already On deck (a short line) keeps its 2 minutes. A turn that starts with its
   invite unanswered ends it (DL-BLD-61); one with its open call untaken plays solo with no notice. A partner or
   invitee who leaves the room makes the turn solo. A decline, an expiry, a start and a leave send the inviter alone
-  the same `notice.duetDeclined`, no reason; a partner dropping out tells the room `notice.duetSolo`. Rotation
+  the same `notice.duetDeclined`, no reason; a partner dropping out tells the room `notice.duetSolo`.
+  `duet.ask` (#4515) runs the other way: anyone but the singer asks to join a waiting turn with no duet on it. It is
+  stored as an invite with `asked`, `to` the asker, and the turn's singer answers it. It is refused (`stale`) while
+  the turn's singer or the asker is singing now, or the singer is away. The asker may take it back (`duet.leave`,
+  nobody is told). A no, an expiry, or the singer's own invite (to anyone but the asker) or open call replacing it
+  sends the asker `notice.duetDeclined`. Rotation
   reads only `singerId`, so the partner's own turns keep their place. A joined duet's performance row records
   `partner_singer_id`/`partner_person_id`, cleared by the partner's Delete me. A partner who said "Don't keep my
   nights" is never written there (#2434), and opting out clears them from rows already written; tonight's recap

@@ -26,7 +26,7 @@
 	import CountdownChip from '$lib/components/enc/disclosure/CountdownChip.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import { ops } from '$lib/client/shell/session';
-	import { acceptRefusal, inviteFor, ranOutOf, turnOrStage } from './duet';
+	import { acceptRefusal, askerOf, inviteFor, ranOutOf, turnOrStage } from './duet';
 	import { lineSpotOf } from '$lib/client/turn/waiting';
 
 	let { id, invite, onclose }: { id: string; invite: string; onclose: () => void } = $props();
@@ -43,7 +43,8 @@
 
 	$effect(() => party.hold([id]));
 	const song = $derived(party.songView(live?.songId ?? id));
-	const inviter = $derived(live ? party.personView(live.singer.singerId) : null);
+	// An ask (#4515) is on your own turn, so it came from the one who asked, and its "when" line (your own place) is left out.
+	const inviter = $derived(live ? party.personView(askerOf(live)) : null);
 	const name = $derived(inviter?.firstName ?? '');
 
 	const online = $derived(party.connection === 'online');
@@ -128,7 +129,7 @@
 >
 	<Loading pending={party.room === null} label={t.state.loading.generic} shape="rows" count={3} sub={false}>
 		{#if live && inviter}
-			{@const when = live.etaMin == null ? null : t.duet.invite.when(name, live.etaMin)}
+			{@const when = live.etaMin == null || live.duet?.asked ? null : t.duet.invite.when(name, live.etaMin)}
 			<div class="inv">
 				<!-- Lean §3.6a.4: the time left is the kit's countdown chip beside the inviter's chip, as C-25's. -->
 				<div class="chiprow">

@@ -29,8 +29,13 @@ export function turnOrStage(
 	return { id: now.turnId, singer: now.singer, songId: now.songId, duet: now.duet ?? null, etaMin: null };
 }
 
-/** The invite `turnId` names, while it is still yours to answer: invited, to you, not run out. The turn on stage's
- *  invite lives through its intro, until its singer's Start (#5332 nit 16), and is answered there as well. */
+/** Who an invite on `turn` came from: its singer, or for an ask (#4515) the one who asked, its `to`. */
+export const askerOf = (turn: Pick<Turn, 'singer' | 'duet'>): string =>
+	(turn.duet?.asked ? turn.duet.to : undefined) ?? turn.singer.singerId;
+
+/** The invite `turnId` names, while it is still yours to answer: invited, not run out, and to you, or an ask on your
+ *  own turn (#4515). The one who asked never answers their own ask. The turn on stage's invite lives through its
+ *  intro, until its singer's Start (#5332 nit 16), and is answered there as well. */
 export function inviteFor(
 	turns: ReadonlyMap<string, Turn>,
 	turnId: string | null | undefined,
@@ -39,11 +44,30 @@ export function inviteFor(
 	now?: Now | null
 ): InviteTurn | null {
 	const turn = turnOrStage(turns, turnId, now);
-	if (!turn || !meId || turn.duet?.state !== 'invited' || turn.duet.to !== meId) return null;
+	if (!turn || !meId || turn.duet?.state !== 'invited') return null;
+	if ((turn.duet.asked ? turn.singer.singerId : turn.duet.to) !== meId) return null;
 	// Core takes an answer on stage only in the intro (`duet-op.ts`).
 	if (!turns.has(turn.id) && now?.state !== 'intro') return null;
 	const until = turn.duet.expiresAt ? Date.parse(turn.duet.expiresAt) : NaN;
 	return Number.isFinite(until) && until <= nowMs ? null : turn;
+}
+
+/** #4515: the earliest turn in line with `songId` that you could ask to join: someone else's, with no duet on it yet
+ *  and its singer here to answer and not singing now (core's `duet.ask` gate). The song sheet offers Sing with them
+ *  before Add mine. */
+export function askableTurn(
+	order: readonly string[],
+	turns: ReadonlyMap<string, Turn>,
+	songId: string,
+	meId: string | undefined,
+	here: (singerId: string) => boolean,
+	now?: Pick<Now, 'singer' | 'partner'> | null
+): Turn | null {
+	if (!meId) return null;
+	const turn = order.map((id) => turns.get(id)).find((x) => x?.songId === songId && x.singer.singerId !== meId);
+	if (!turn || turn.duet || !here(turn.singer.singerId)) return null;
+	const s = turn.singer.singerId;
+	return now && (now.singer.singerId === s || now.partner?.singerId === s) ? null : turn;
 }
 
 /** How close to its end core's own expiry may take an invite away (its timer, then the delta's trip), as C-25's. */
@@ -75,6 +99,41 @@ export function firstInvite(
 		if (turn) return turn;
 	}
 	return null;
+}
+
+type Asked = Pick<Turn, 'id' | 'singer' | 'songId' | 'duet' | 'partner'>;
+
+/** The turns an ask of yours may be on: the line, then the turn on stage, whose intro may still bring a yes (#5584).
+ *  Copied, as `watchedDuets` does, so a later change to the store's turn is a change seen. */
+export function watchedAsks(line: readonly Asked[], now: Now | null | undefined): Asked[] {
+	const onStage: Asked[] =
+		now && !line.some((x) => x.id === now.turnId)
+			? [{ id: now.turnId, singer: now.singer, songId: now.songId, duet: now.duet ?? null, partner: now.partner }]
+			: [];
+	return [...line, ...onStage].map((x) => ({
+		id: x.id,
+		singer: x.singer,
+		songId: x.songId,
+		duet: x.duet ? { ...x.duet } : null,
+		partner: x.partner ? { singerId: x.partner.singerId } : null
+	}));
+}
+
+/** #4515 on the asker's phone: the turns `pending` asks of yours were on that are now joined with you as the partner,
+ *  so their singer said yes; and the asks of yours still pending, to watch next time. */
+export function asksAnswered(
+	pending: ReadonlySet<string>,
+	turns: Iterable<Asked>,
+	meId: string | undefined
+): { yes: Asked[]; pending: Set<string> } {
+	const yes: Asked[] = [];
+	const still = new Set<string>();
+	if (!meId) return { yes, pending: still };
+	for (const turn of turns) {
+		if (turn.duet?.state === 'invited' && turn.duet.asked && turn.duet.to === meId) still.add(turn.id);
+		else if (pending.has(turn.id) && turn.duet?.state === 'joined' && turn.partner?.singerId === meId) yes.push(turn);
+	}
+	return { yes, pending: still };
 }
 
 export type DuetChange = { kind: 'in' | 'claimed'; partnerId: string } | null;

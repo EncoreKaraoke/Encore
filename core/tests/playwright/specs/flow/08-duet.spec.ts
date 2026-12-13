@@ -11,7 +11,7 @@ import type { World } from '../../world/fixtures';
 import type { Moment } from '$lib/server/dev/fixture-registry';
 import { readySong, queueReady } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
-import { holdStage } from '../../world/playback';
+import { holdStage, sendPlayerCommand, serverPlayback } from '../../world/playback';
 import { toast, toastSaying } from '../../world/toast';
 import { ops, recordCmds, type Cmd } from './line-edit-room';
 
@@ -186,6 +186,94 @@ test('flow 08: Sam says No thanks → "Sam said not this time" → Ask someone e
 		const open = adds[1];
 		expect(open).toEqual({ op: 'line.add', turnId: expect.stringMatching(UUID), songId, partner: { kind: 'open' } });
 		expect(open.turnId).not.toBe(turnId);
+	});
+	await worker.stop();
+});
+
+test('flow 08 (#4515): the song is already Sam’s → Sam has it → Sing with Sam → Sam says yes on Sam’s own turn', async ({
+	world
+}, testInfo) => {
+	test.setTimeout(240_000);
+	const { worker, jo, priya, sam, mine, sent } = await room(world);
+	await holdStage(jo);
+	await queueReady(sam, 'caroline');
+	let turnId = '';
+
+	await test.step('Priya opens the song: "Sam has it", Sing with Sam first, Add mine beside Save', async () => {
+		await priya.locator(`${SHELF} [data-song-card="tile"]`).filter({ hasText: mine }).locator('.open').click();
+		const sheet = priya.locator(SONG);
+		await expect(sheet.locator('[data-held]')).toHaveText(/Sam has it\s·\s\d+(st|nd|rd|th)/, { timeout: 10_000 });
+		await expect(sheet.getByRole('button', { name: 'Add mine' })).toBeVisible();
+		await expect(sheet.getByRole('button', { name: 'Sing together' })).toHaveCount(0);
+		await priya.screenshot({ path: testInfo.outputPath('g10-sam-has-it-390.png') });
+		await sheet.getByRole('button', { name: 'Sing with Sam' }).click();
+		await expect(toastSaying(priya, 'Asked Sam.')).toBeVisible({ timeout: 10_000 });
+		const asks = sentOps(sent.priya, 'duet.ask');
+		expect(asks).toEqual([{ op: 'duet.ask', turnId: expect.stringMatching(UUID) }]);
+		turnId = asks[0]?.turnId ?? '';
+		// Priya's own phone never offers her ask back to her as an invite.
+		await priya.goto('/line');
+		await expect(priya.locator('[data-region="duet-invite-banner"]')).toHaveCount(0);
+	});
+
+	await test.step('Sam: the banner names Priya; the ask has no "when" line, it is Sam’s own turn', async () => {
+		await sam.goto('/line');
+		const banner = sam.locator('[data-region="duet-invite-banner"]');
+		await expect(banner).toContainText('Priya asked you to sing', { timeout: 10_000 });
+		await banner.click();
+		const invite = sam.locator(INVITE);
+		await expect(invite.getByRole('heading', { name: 'Priya wants to sing with you' })).toBeVisible();
+		await expect(invite.locator('.when')).toHaveCount(0);
+		await sam.screenshot({ path: testInfo.outputPath('g28-priya-asks-390.png') });
+	});
+
+	await test.step('Sam says yes → both phones: singing it together on Sam’s turn', async () => {
+		await sam.locator(INVITE).getByRole('button', { name: 'Sing with Priya' }).click();
+		await expect.poll(() => sentOps(sent.sam, 'duet.accept')).toEqual([{ op: 'duet.accept', turnId }]);
+		await expect(
+			toast(priya).getByText(new RegExp(`You're singing ${mine} with Sam\\. \\d+(st|nd|rd|th) in line\\.`))
+		).toBeVisible({ timeout: 10_000 });
+		// B1: the turn stays Sam's, so Priya spends no pick.
+		expect(sentOps(sent.priya, 'line.add')).toEqual([]);
+	});
+	await worker.stop();
+});
+
+test('flow 08 (#5584): Priya asks to join Sam’s song, Sam’s turn comes up, Sam says yes in the intro → Priya hears it', async ({
+	world
+}) => {
+	test.setTimeout(240_000);
+	const { worker, jo, priya, sam, mine, sent } = await room(world);
+	await holdStage(jo);
+	await queueReady(sam, 'caroline');
+	let turnId = '';
+
+	await test.step('Priya asks from the song sheet', async () => {
+		await priya.locator(`${SHELF} [data-song-card="tile"]`).filter({ hasText: mine }).locator('.open').click();
+		await priya.locator(SONG).getByRole('button', { name: 'Sing with Sam' }).click({ timeout: 10_000 });
+		await expect(toastSaying(priya, 'Asked Sam.')).toBeVisible({ timeout: 10_000 });
+		turnId = sentOps(sent.priya, 'duet.ask')[0]?.turnId ?? '';
+		expect(turnId).toMatch(UUID);
+	});
+
+	await test.step('Jo’s song ends → Sam’s turn on stage, held in its intro (no TV)', async () => {
+		await sendPlayerCommand(jo, { cmd: 'play' });
+		await sendPlayerCommand(jo, { cmd: 'skip' });
+		const origin = new URL(jo.url()).origin;
+		await expect
+			.poll(async () => (await serverPlayback(origin)).state, { timeout: 15_000 })
+			.toMatchObject({ currentEntryId: turnId, stage: 'intro' });
+	});
+
+	await test.step('Sam says yes from the banner → Priya: Sam is in, with no line spot', async () => {
+		await sam.goto('/line');
+		const banner = sam.locator('[data-region="duet-invite-banner"]');
+		await expect(banner).toContainText('Priya asked you to sing', { timeout: 10_000 });
+		await banner.click();
+		await sam.locator(INVITE).getByRole('button', { name: 'Sing with Priya' }).click();
+		await expect.poll(() => sentOps(sent.sam, 'duet.accept')).toEqual([{ op: 'duet.accept', turnId }]);
+		await expect(toastSaying(priya, `Sam is in. You're singing ${mine} together.`)).toBeVisible({ timeout: 10_000 });
+		await expect(toast(priya).getByText(/in line\./)).toHaveCount(0);
 	});
 	await worker.stop();
 });
