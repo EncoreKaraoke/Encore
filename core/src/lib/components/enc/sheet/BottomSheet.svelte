@@ -2,7 +2,7 @@
   aria-modal) plus SheetDrag; no vaul. Closed, it is unmounted.
   With `snaps` (the drawer, C-DRW-02) its height is a snap of the screen and the drag moves its top edge. -->
 <script lang="ts">
-	import { Dialog } from 'bits-ui';
+	import { Dialog } from '$lib/components/ui/primitives';
 	import type { Snippet } from 'svelte';
 	import { SheetDrag } from './useSheetDrag.svelte';
 

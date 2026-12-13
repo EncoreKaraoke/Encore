@@ -54,13 +54,16 @@
 		here, not with PageHeader: this component loads on every route, and PageHeader put ~17 KB gz of JS on /tv. -->
 	<div class="app-shell" data-error-page>
 		<header class="err-head">
-			<a class="err-back" href={page.url.pathname.startsWith('/tv') ? resolve('/tv') : resolve('/')} aria-label="Back"
+			<a
+				class="err-back"
+				href={page.url.pathname.startsWith('/tv') ? resolve('/tv') : resolve('/')}
+				aria-label={enError.back}
 				><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7M19 12H5" /></svg></a
 			>
-			<h1>{notFound ? 'Not found' : enError.error.title}</h1>
+			<h1>{notFound ? enError.notFound.short : enError.error.title}</h1>
 		</header>
 		<main class="err-body">
-			<a href={page.url.pathname.startsWith('/tv') ? resolve('/tv') : resolve('/')}>Back to the room</a>
+			<a href={page.url.pathname.startsWith('/tv') ? resolve('/tv') : resolve('/')}>{enError.backToRoom}</a>
 		</main>
 	</div>
 {:else}

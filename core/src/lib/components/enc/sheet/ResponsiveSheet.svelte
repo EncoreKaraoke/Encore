@@ -1,7 +1,7 @@
 <!-- C9's one sheet (02 C9): BottomSheet on phone and tablet, the shadcn Dialog at ≥ 64em (C-SHT-03). Labelled by its
   own title (C-SHT-06), which takes focus on open (C-SHT-02); bits-ui traps focus and returns it to the opener. -->
 <script lang="ts">
-	import { Dialog as Prim } from 'bits-ui';
+	import { Dialog as Prim } from '$lib/components/ui/primitives';
 	import type { Snippet } from 'svelte';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import Back from '$lib/components/enc/icons/Back.svelte';

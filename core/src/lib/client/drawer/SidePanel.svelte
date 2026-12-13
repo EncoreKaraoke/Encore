@@ -8,6 +8,7 @@
 	import { t } from '$lib/copy';
 	import { followYourRow } from './line';
 	import { Button } from '$lib/components/ui/button';
+	import { escapeCloses } from '$lib/components/ui/escape';
 	import Close from '$lib/components/enc/icons/Close.svelte';
 
 	interface Props {
@@ -76,17 +77,7 @@
 	$effect(() => {
 		if (finding && body && linePart) return followYourRow(body, linePart, () => (finding = false));
 	});
-
-	function onkeydown(e: KeyboardEvent): void {
-		if (!open || e.key !== 'Escape' || e.defaultPrevented) return;
-		// A dialog over the panel (a song, a confirm) takes Esc itself.
-		if (document.querySelector('[role="dialog"][aria-modal="true"], [role="alertdialog"]')) return;
-		e.preventDefault();
-		onclose();
-	}
 </script>
-
-<svelte:window onkeydown={onkeydown} />
 
 {#if open}
 	<aside
@@ -96,6 +87,7 @@
 		data-region="side-panel"
 		inert={covered}
 		bind:this={panel}
+		{@attach escapeCloses(onclose)}
 		onfocusin={(e) => (last = e.target instanceof HTMLElement ? e.target : null)}
 	>
 		<div class="band">
