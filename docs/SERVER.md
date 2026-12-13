@@ -575,7 +575,7 @@ socket), `away` (no socket, still counted, shown greyed), `gone` (grace expired,
   so the clock always eventually runs.
 - **A grace of 0 means "no grace once your songs are done"**, never "vanish the instant your socket drops".
   Pending songs hold a singer at every setting, which is what makes the clock meaningful at all.
-- **The roster every sync carries is tonight's** (#3954, `tonightSingers` in `app.ts`): the singers who joined since
+- **The roster every sync carries is tonight's** (#3954, `tonightSingers` in `app-wiring.ts`): the singers who joined since
   Start the party (`rooms.started_at`), plus any singer a turn names (its duet partner too) and any presence has a
   record of (the night's close forgets every record with no open socket). Before Start it is only those two. A guest from a past party is in none of them, so no phone receives
   their name; their row stays for history, recaps and Your nights, which read `nights`/`performances` and the
@@ -634,7 +634,7 @@ socket), `away` (no socket, still counted, shown greyed), `gone` (grace expired,
 - **The policy map is not the published roster.** The room's socket handler (`lib/server/ws/room.ts`) holds a `membership` CACHE in its closure, and
   that — not `presence` — is what the per-socket replies it builds carry: a snapshot's `queue:sync`,
   via its per-frame `listOnline`/`listAway`, plus the `singer:presence` broadcast. Every
-  `queue:sync` built elsewhere omits `away` (#5240): `roomSyncOf` (`app.ts`; media ready, a maker change, `syncRoom`,
+  `queue:sync` built elsewhere omits `away` (#5240): `roomSyncOf` (`app-wiring.ts`; media ready, a maker change, `syncRoom`,
   an `upForGrabs` settings patch, `/api/me`, `/api/me/password`, the admin library's item route) reads
   `presence.online()` live with no away list, and `serverHub`'s syncs pass `listAway: () => []`. It
   is re-derived on socket edges, on a line `cmd` or its undo and on the 20s sweep, so anything that changes who is
@@ -3060,7 +3060,7 @@ The four storage classes, the ref layout and the audio policy are in `docs/ARCHI
 
 **Where media lives.** `MEDIA_STORE=local` (the default) keeps it on the media volume. `MEDIA_STORE=object` keeps
 audio and derived files in `S3_BUCKET` (#3976), and workers publish into it with no shared volume; the S3 client is
-built lazily, only then (`src/lib/server/app.ts`, `media/object-store.ts`). Boot refuses an object store it can't use, rather
+built lazily, only then (`src/lib/server/compose.ts`, `media/object-store.ts`). Boot refuses an object store it can't use, rather
 than falling back to the volume: no `S3_BUCKET`, or only one of `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`
 (`media/store-problem.ts`, run by `server.ts` and `vite.config.ts`). The refusal names the variable, never a value.
 
