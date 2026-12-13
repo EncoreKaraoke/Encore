@@ -59,22 +59,24 @@ jobs:
     outputs:
       # A push to main always runs everything; a PR or a queue group runs what its filter matches.
       core: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && 'true' || steps.filter.outputs.core }}
-      # core-component's PR trigger (#4039): the `ui` filter. A server-only PR skips it, as it skips core-parity; shard
-      # 5's app-route specs (#4045) catch a server change on the main push instead. This and the triggers below are off
-      # in the queue.
+      # core-component's PR trigger (#4039): `ui`, or the fixture door its app-route specs load states through (shard
+      # 5, #4045). Any other server-only PR skips it, as it skips core-parity, and is caught on the main push instead.
+      # This and the triggers below are off in the queue.
       component: >-
         ${{ github.event_name != 'merge_group' && (github.event_name != 'pull_request' && 'true' ||
-        steps.filter.outputs.ui) || 'false' }}
-      # core-tv's PR trigger: `ui`, or the TV specs and the fixture door that stages them. A server-only PR is caught on
-      # the main push and by Probes, so a PR that changes no client code spends no TV shards.
+        (steps.filter.outputs.ui == 'true' || steps.filter.outputs.fixtures == 'true') && 'true') || 'false' }}
+      # core-tv's PR trigger: `ui`, the fixture door that stages each T- state, or the TV specs. A server-only PR is
+      # caught on the main push and by Probes, so a PR that changes no client code spends no TV shards.
       tv: >-
         ${{ github.event_name != 'merge_group' && (github.event_name != 'pull_request' && 'true' ||
-        (steps.filter.outputs.ui == 'true' || steps.filter.outputs.tvspec == 'true') && 'true') || 'false' }}
-      # core-parity's PR trigger (05 §4.9): what renders a pixel the pairs compare, or the harness that judges it. A
-      # server-only change is caught on the main push instead, as probes and gate:measured are.
+        (steps.filter.outputs.ui == 'true' || steps.filter.outputs.fixtures == 'true' ||
+        steps.filter.outputs.tvspec == 'true') && 'true') || 'false' }}
+      # core-parity's PR trigger (05 §4.9): what renders a pixel the pairs compare (the fixture states they render
+      # included), or the harness that judges it. A server-only change is caught on the main push instead, as probes
+      # and gate:measured are.
       parity: >-
         ${{ github.event_name != 'merge_group' && (github.event_name != 'pull_request' && 'true' ||
-        steps.filter.outputs.parity) || 'false' }}
+        (steps.filter.outputs.parity == 'true' || steps.filter.outputs.fixtures == 'true') && 'true') || 'false' }}
       # core-fuzz's PR trigger: what the fuzzer and the behaviour suites drive (server, party, client, routes). The
       # design system, gallery and CSS are core-component's and core-parity's, and caught on the main push too.
       flow: >-
@@ -129,10 +131,12 @@ jobs:
               - '!core/server.ts'
               - '!core/drizzle/**'
               - '!core/tsconfig.server.json'
-            # core-tv's own specs, and the server's fixture door they load each T- state through (D-32).
+            # The server's fixture door (D-32): component, TV and parity specs load their states through it.
+            fixtures:
+              - 'core/src/lib/server/dev/**'
+            # core-tv's own specs, and the TV's socket.
             tvspec:
               - 'core/tests/playwright/specs/tv/**'
-              - 'core/src/lib/server/dev/**'
               - 'core/src/lib/server/ws/tv.ts'
             parity:
               - 'core/src/routes/**'

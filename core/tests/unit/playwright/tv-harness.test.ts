@@ -27,6 +27,13 @@ test('TVS-46: CI runs the tv project sharded in core-tv and the tv-perf project 
 	expect(tv).toContain('bun x playwright test --project=tv --shard=${{ matrix.shard }}/3\n');
 	expect(tv).toContain("needs.changes.outputs.tvperf == 'true'");
 	expect(tv).toContain("needs.changes.outputs.tv == 'true'");
+	// The fixture door (D-32) stages the states component, TV and parity specs load: each PR trigger reads it.
+	const changes = job('../.github/workflows/ci.yml', 'changes');
+	expect(changes).toContain("fixtures:\n              - 'core/src/lib/server/dev/**'");
+	for (const out of ['component', 'tv', 'parity']) {
+		const expr = changes.split(`\n      ${out}: >-`)[1]!.split('\n      # ')[0]!;
+		expect(expr, out).toContain("steps.filter.outputs.fixtures == 'true'");
+	}
 	const gate = job('../.github/workflows/ci.yml', 'core-gate');
 	expect(gate).toContain(' core-tv,');
 	expect(gate).toContain('ok "$TVFIT"');
