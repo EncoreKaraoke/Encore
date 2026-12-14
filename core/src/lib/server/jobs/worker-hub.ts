@@ -634,6 +634,11 @@ export class WorkerHub {
 		);
 	}
 
+	/** The stems pair `jobId`'s live assignment was sent, if it is still assigned or running (#4060). */
+	sentPair(jobId: string): Pick<ProcessSettings, 'defaultEngine' | 'defaultModel'> | undefined {
+		return this.#sentPair.get(jobId);
+	}
+
 	/** What `job` ran with: the stems pair its last assignment was sent (`#sentPair`), or, with none kept (a restart),
 	 *  the pair its worker would get now. */
 	#ranWith(job: Job): ProcessSettings | undefined {
@@ -1847,10 +1852,13 @@ export class WorkerHub {
 	 *  job:assign. Idempotent — safe after any event that frees capacity or enqueues work. */
 	dispatch(): void {
 		const now = this.#d.now();
-		// Trails of jobs the reaper requeued or failed, or that were cancelled, would leak or reach the next attempt.
-		for (const id of this.#trails.keys()) {
-			const s = this.#d.jobs.byId(id)?.status;
-			if (s !== 'assigned' && s !== 'running') this.#trails.delete(id);
+		// Trails and sent pairs of jobs the reaper requeued or failed, or that were cancelled, would leak or reach
+		// the next attempt.
+		for (const map of [this.#trails, this.#sentPair]) {
+			for (const id of map.keys()) {
+				const s = this.#d.jobs.byId(id)?.status;
+				if (s !== 'assigned' && s !== 'running') map.delete(id);
+			}
 		}
 		// A job cancelled while queued never reaches the hub's terminal paths, so its tracking goes here (#4786),
 		// before the early return: an empty queue is exactly when the last one was cancelled.

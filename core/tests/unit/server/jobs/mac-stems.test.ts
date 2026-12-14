@@ -185,6 +185,16 @@ test('a job a Mac gave back is ranked by the worker that ran it, and gets its up
 	expect(queuedOf(h.jobs)).toContain('stems-upgrade');
 });
 
+test('a cancelled stems job leaves no sent pair behind', () => {
+	const h = harness();
+	const job = h.jobs.enqueue('m1', 'stems', 0, T0);
+	h.hub.handle(hello('w1', MAC));
+	expect(h.hub.sentPair(job.id)).toEqual({ defaultEngine: 'melband', defaultModel: 'melband-kim-vocal-2' });
+	h.jobs.cancel(job.id, T0);
+	h.hub.dispatch();
+	expect(h.hub.sentPair(job.id)).toBeUndefined();
+});
+
 test("'Test this worker' sends a Mac the pair its songs run", async () => {
 	const h = harness();
 	h.hub.handle(hello('w1', MAC));
