@@ -173,6 +173,7 @@ function roomHooks(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps {
 		},
 		// `?.`: some tests hand in a partial app with no play log.
 		wasStaged: (turnId) => (app.playLog?.startedAt(turnId) ?? null) !== null,
+		turnIdElsewhere: (turnId) => app.rooms.turnHeldElsewhere(app.activeRoomId, turnId),
 		// The add-side mirror: a process filed at NO_QUEUE_PRIORITY is pulled to the turn's rotation position and dispatch kicked. No-ops with no process in flight.
 		onEntryAdded: (mediaId: string, entries: QueueEntry[]) =>
 			reprioritizeProcessForMedia(mediaId, {

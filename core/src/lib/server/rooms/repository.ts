@@ -1,10 +1,10 @@
 // Room repository: a party is named by an `id` (the internal handle the rest of the rooms chain scopes playback/queue/singers to) and a `code` (short, human-typeable join code, phone/QR). Deliberately minimal and foundational — creates a room and looks one up by code; per-room playback/queue/singer scoping builds ON this table being real. Kept out of $lib/contract on purpose: the wire contract carries no Room today, and room work is scoped not to cross the shared package boundary.
 
 import { randomInt } from 'node:crypto';
-import { and, asc, eq, isNull, or } from 'drizzle-orm';
+import { and, asc, eq, isNull, ne, or } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { readOnce } from '../db/row-cache';
-import { hostAsks, hostInvites, rooms } from '../db/schema';
+import { hostAsks, hostInvites, queueEntries, rooms } from '../db/schema';
 import { ulid, CODE_ALPHABET, CODE_LENGTH } from '../../contract';
 import { ROOM_CONTROLS, type HostState, type PersonRef, type RoomControl } from '../../contract/roles';
 import type { Phase, PhasePending } from '../../contract/state';
@@ -45,6 +45,15 @@ export class RoomRepository {
 	/** The whole `rooms` row, kept until a write to `rooms` (db/row-cache.ts): every per-room getter below reads it. */
 	#row(id: string) {
 		return readOnce(this.#db, `rooms:${id}`, () => this.#db.select().from(rooms).where(eq(rooms.id, id)).all()[0]);
+	}
+
+	/** Whether a room other than `roomId` has turn `turnId` in its line on disk: phones mint turn ids (#5706). */
+	turnHeldElsewhere(roomId: string, turnId: string): boolean {
+		return !!this.#db
+			.select({ id: queueEntries.id })
+			.from(queueEntries)
+			.where(and(eq(queueEntries.id, turnId), ne(queueEntries.roomId, roomId)))
+			.get();
 	}
 
 	/** Create a room, minting an `id` and a unique join `code`. Retries on a code collision (the `rooms_code_idx` unique constraint) so the caller always gets a room whose code is genuinely free; throws only after exhausting retries, since a persistent failure there is a bug, not a normal path. `mintCode` is injectable so the retry branch is deterministically testable. */
