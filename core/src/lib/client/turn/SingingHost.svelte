@@ -85,12 +85,13 @@
 	const made = $derived(party.keyChange === 'made' && !asPartner);
 	const heard = $derived(now?.bakedKey ?? 0);
 	const keyToast = (m: string, ms: number) => toast.info(m, { durationMs: ms });
-	// A run of taps sends one key once it settles (`settledKey`); the stepper shows the key tapped meanwhile.
+	// A run of taps sends one key once it settles (`settledKey`); the stepper shows the key tapped until the server
+	// answers, so a refused key rolls back with no toast.
 	let pending = $state<{ turn: string; key: number } | null>(null);
 	const keyTaps = settledKey(() => {
 		const p = pending;
-		pending = null;
-		if (p && now?.turnId === p.turn) setKey(now, p.key, runOp, keyToast, true);
+		if (!p || now?.turnId !== p.turn) return void (pending = null);
+		setKey(now, p.key, runOp, keyToast, true, () => pending === p && (pending = null));
 	});
 	$effect(() => () => keyTaps.stop());
 	const asked = $derived(pending && pending.turn === now?.turnId ? pending.key : (now?.keyShift ?? 0));

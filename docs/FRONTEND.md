@@ -3365,7 +3365,8 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
   key the TV will play: a made key with its tag, else 0. You're up and G-26 show the key heard: the turn's own on a TV that shifts, else `now.bakedKey` (or 0).
   On G-26 in `made` mode Key stays on mid-song too (SingingHost): the stepper shows the key asked for, with "+2 ·
   making" under it until `now.bakedKey` catches up. A run of taps sends one `play.key`, 600 ms after the last
-  (`settledKey`), so a step through a key already made (0) never swaps the TV to it. No ack toast goes out, but "Key +2 in about 10 s" does
+  (`settledKey`), so a step through a key already made (0) never swaps the TV to it. The key isn't applied until the
+  server says so (the stepper shows the tapped key meanwhile), so a refused one toasts nothing. No ack toast goes out, but "Key +2 in about 10 s" does
   (`keyLanding`, `sound.ts`), then "Key +2 on the TV now" when the TV starts playing it. On `now.keyUnmade` the
   stepper falls back to the key heard, with "Can't make +2" (warn) under it.
 - **I'm ready** sends `turn.ready` (toast "Ready"), then the tag "Ready. Waiting for Priya" (the

@@ -10,15 +10,19 @@ type Toast = (message: string, durationMs: number) => void;
 
 export const KEY_TOAST_MS = 2_000;
 
-/** `made` (#5645): the TV plays the key once the box has made it, so the landing is told by `keyLanding`, not here. */
-export function setKey(now: Now, keyShift: number, run: Run, toast: Toast, made = false): void {
+/** `made` (#5645): the TV plays the key once the box has made it, so the landing is told by `keyLanding`, not here,
+ *  and `now.keyShift` changes only when the server says so: a refused key is never applied, so it never toasts. The
+ *  caller shows the tapped key until `settled`. */
+export function setKey(now: Now, keyShift: number, run: Run, toast: Toast, made = false, settled?: () => void): void {
 	const before = now.keyShift;
 	run(
 		{ op: 'play.key', turnId: now.turnId, keyShift },
-		{
-			apply: () => ((now.keyShift = keyShift), () => (now.keyShift = before)),
-			onSettled: (ok) => ok && !made && toast(t.toast.keyOnTv(t.turn.key.value(keyShift)), KEY_TOAST_MS)
-		}
+		made
+			? { onSettled: () => settled?.() }
+			: {
+					apply: () => ((now.keyShift = keyShift), () => (now.keyShift = before)),
+					onSettled: (ok) => ok && toast(t.toast.keyOnTv(t.turn.key.value(keyShift)), KEY_TOAST_MS)
+				}
 	);
 }
 

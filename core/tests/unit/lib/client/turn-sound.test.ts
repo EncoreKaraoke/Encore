@@ -50,6 +50,25 @@ describe('#5645: a key on a TV that plays made keys', () => {
 		expect(keyLanding({ key: 2, heard: 0 }, { key: 3, heard: 0, unmade: true })).toBeNull();
 		expect(keyLanding({ key: 2, heard: 0 }, { key: 2, heard: 0, unmade: false })).toBeNull();
 	});
+
+	test('refused (the party not started, the turn moved on): the key is never applied, so nothing toasts', () => {
+		const n = now();
+		const { sent, run } = runner();
+		const toasts: string[] = [];
+		let settled = 0;
+		const toast = (m: string) => void toasts.push(m);
+		setKey(n, 2, run, toast, true, () => settled++);
+		// Only the server moves the key: nothing shows as set before it answers, so a refusal has nothing to roll back.
+		expect(sent[0]!.op).toEqual({ op: 'play.key', turnId: 't1', keyShift: 2 });
+		expect(sent[0]!.undo).toBeUndefined();
+		expect(n.keyShift).toBe(0);
+		sent[0]!.o.onSettled?.(false);
+		expect(settled).toBe(1);
+		expect(n.keyShift).toBe(0);
+		// The landing effect reads the room's key and the key heard, which never moved: no "in about 10 s", no "Key 0".
+		expect(keyLanding({ key: 0, heard: 0 }, { key: n.keyShift, heard: 0, unmade: false })).toBeNull();
+		expect(toasts).toEqual([]);
+	});
 });
 
 describe('setKey', () => {
