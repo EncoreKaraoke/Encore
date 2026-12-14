@@ -73,8 +73,9 @@ jobs:
           key: bun-probes-${{ runner.os }}-${{ hashFiles('core/bun.lock') }}
       # The image pins the browsers `@playwright/test` expects, so there is no browser install to cache. The same
       # Dockerfile builds the local image (docs/E2E.md#running-in-docker).
+      # 20 min: a runner whose registry pull crawls took 10 min for the base layer alone (#5708, #5677 reds).
       - name: image
-        timeout-minutes: 10
+        timeout-minutes: 20
         run: |
           docker build -t encore-pw -f docker/playwright.Dockerfile \
             --build-arg PW_IMAGE="$PW_IMAGE" --build-arg BUN_VERSION="$BUN_VERSION" docker/
