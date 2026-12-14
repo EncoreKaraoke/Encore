@@ -314,9 +314,10 @@ can change this entry` for anyone else, the host and an admin session included (
   an invite only `duet.to`'s; an open duet's accept anyone's but the singer's, first accept wins and the second is
   `stale`; the joined partner may `duet.leave` ("I drop out") and set the guide (`turn.prefs` with the key
   unchanged), and on a failed turn Try again (`turn.retry`) or Pick another (`line.swap`, G-25 §5, #5132; the first
-  op wins), never the key or End song (`turnRight`). On stage the partner's own are the guide (`play.guide`) and
-  the intro's Start; their pause, resume, restart and skip follow the room's rules like any guest's (`playback-cmd.ts`
-  `sendsAsOwner`, DL-OWN-11, #5337), so a `playback` lock or "Who can skip: The singer" holds them.
+  op wins), never the key preset or End song (`turnRight`). On stage the partner's own are the key (`play.key`), the
+  guide (`play.guide`) and the intro's Start, never locked for them (DL-BLD-188 supersedes DL-OWN-11 for the song on
+  stage); their pause, resume, restart and skip follow the room's rules like any guest's (`decide.ts`
+  `sendsAsOwner`, #5337), so a `playback` lock or "Who can skip: The singer" holds them.
   **The partner's guide change sets it for the whole turn**:
   the TV plays one guide track, so there is one `guideLevel` per turn and no per-partner level. An invite expires
   (`duet-expiry.ts`, swept from `emitNowPlaying` and one timer per invite) at 2 min, or when its turn MOVES ONTO On
@@ -1534,14 +1535,17 @@ room (API-07).
   `RoomRepository.host(id)` reads them back as the contract's `HostState { by: { singerId }, since, locks, all }`,
   keeping only real controls, in `ROOM_CONTROLS` order. `hostNow(app)` (`src/lib/server/rooms/room-gate.ts`) adds
   `away`, which is not stored; the gate, the snapshot and a tap on a `/tv` all read the host through it.
-- **The nine room controls** (`ROOM_CONTROLS`, `src/lib/contract/roles.ts`): `playback`, `skip`, `line`, `people`,
-  `screens`, `settings`, `crates`, `phases`, `night`. `canRoom(actor, room, control, now)` is the one rule, shared
+- **The ten room controls** (`ROOM_CONTROLS`, `src/lib/contract/roles.ts`): `playback`, `skip`, `sound`, `line`,
+  `people`, `screens`, `settings`, `crates`, `phases`, `night`. `canRoom(actor, room, control, now)` is the one rule, shared
   by the server and the snapshot: no host, yes; the host, yes; otherwise `locked` when `all` or the control is in
   `locks`. The server asks it through `roomGate(app, singerId, control)` (`src/lib/server/rooms/room-gate.ts`), which
   first needs a singer joined to the active room (`locals.caller.singer`); its HTTP refusals are `401 not_joined` and
   `403 locked` with `detail.host`, the host's singer id. On `/ws` a locked line op or `play.*` op is answered
   `reject` with code `locked`.
-- **Where each control is asked.** `playback`: play, pause, restart and seek on someone else's song. `skip`: a skip
+- **Where each control is asked.** `playback`: play, pause, restart and seek on someone else's song. `sound`: the
+  key and guide of someone else's song on stage (#5674; On deck presets stay the singer's own). Their change plays
+  live, but the turn's night row, which D-37 remembers per song, keeps the turn's own values (`player.ts`
+  `ownSound`). C-23 has no switch for it yet, and the lock counts leave it out until #5674's UI part. `skip`: a skip
   or removing the song playing, on someone else's song. `line`: removing, moving or swapping someone else's turn.
   `people`: removing someone, and undoing a removal someone else asked for. `screens`: every Screens page action and
   a tap on a `/tv`. `settings`: every field of `PUT /api/room/settings` but the phase

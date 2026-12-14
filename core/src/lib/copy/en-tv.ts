@@ -8,6 +8,7 @@ const PHASE: Record<Phase, string> = { warmup: 'Warm-up', peak: 'Peak', late: 'L
 const CONTROL: Record<RoomControl, string> = {
 	skip: 'skip',
 	playback: 'pause and restart',
+	sound: 'key and guide',
 	line: 'the line',
 	settings: 'turns, TV look and sound',
 	phases: 'night phases',
@@ -38,6 +39,7 @@ export const t = {
 			control: {
 				skip: 'Skip',
 				playback: 'Playback',
+				sound: 'Key and guide',
 				line: 'Line',
 				settings: 'Settings',
 				phases: 'Phases',

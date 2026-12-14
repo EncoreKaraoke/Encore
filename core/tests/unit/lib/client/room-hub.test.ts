@@ -85,8 +85,9 @@ describe('hostCardOf', () => {
 		expect(hostCardOf(host({ away, locks: ['skip'] }), 'me', nameOf, NOW - 1)).toMatchObject({ ask: 'skip' });
 	});
 
-	test('locksOf: all nine under Lock everything', () => {
+	test('locksOf: all nine under Lock everything; `sound` has no switch yet (#5674)', () => {
 		expect(locksOf(host({ all: true }))).toHaveLength(9);
+		expect(locksOf(host({ locks: ['sound'] }))).toEqual([]);
 		expect(locksOf(null)).toEqual([]);
 	});
 });

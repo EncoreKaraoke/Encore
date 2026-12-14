@@ -1,5 +1,6 @@
-// While a song plays, its key and guide are its singer's. From any other socket the command does nothing,
-// broadcasts nothing, and only the sender hears why (`player:stale` with `singerOnly`). The transport stays the room's.
+// While a song plays, its key and guide are the room's `sound` control (#5674), as the transport is `playback`: open
+// to everyone, and under the host's lock the singer's and the host's alone. A locked change does nothing, broadcasts
+// nothing, and only the sender hears why (`player:locked`).
 import { test, expect } from 'bun:test';
 import { handlePlayerCommand } from '$lib/server/realtime/player';
 import { AuthoritativeState } from '$lib/server/state/store';
@@ -18,6 +19,7 @@ const media = (id: string): Media => ({
 	guideMixRef: `derived/stems/${id}-guide-mix.flac`,
 	songProfile: EMPTY_SONG_PROFILE
 });
+const HOST = { by: { singerId: 'ana' }, since: '', locks: ['sound' as const], all: false };
 let seq = 0;
 const entry = (id: string, mediaId: string, singerId: string): QueueEntry => ({
 	id,
@@ -56,24 +58,66 @@ test('the singer changes their own key and guide', () => {
 	expect(toOrigin).toEqual([]);
 });
 
-for (const [who, actor] of [
-	['another joined guest', 'theo'],
-	['a socket with no singer (cookieless, or a TV)', undefined]
-] as const) {
-	test(`key and guide from ${who} are refused, told to the sender only, and broadcast nothing`, () => {
-		const { state, deps, published, toOrigin, send } = room(actor);
-		const rev = state.rev;
-		handlePlayerCommand({ cmd: 'key', semitones: 2, entryId: 'maya-song' }, deps, send);
-		handlePlayerCommand({ cmd: 'guide', level: 0.9, entryId: 'maya-song' }, deps, send);
-		expect(state.playback).toMatchObject({ keyShift: 0, guideLevel: null });
-		expect(state.rev).toBe(rev);
-		expect(published).toEqual([]);
-		expect(toOrigin).toEqual([
-			{ type: 'player:stale', cmd: 'key', singerOnly: true },
-			{ type: 'player:stale', cmd: 'guide', singerOnly: true }
-		]);
-	});
-}
+test('another guest changes the key and guide of the song on stage while nothing is locked', () => {
+	const { state, deps, published, toOrigin, send } = room('theo');
+	handlePlayerCommand({ cmd: 'key', semitones: -1, entryId: 'maya-song' }, deps, send);
+	handlePlayerCommand({ cmd: 'guide', level: 0.9, entryId: 'maya-song' }, deps, send);
+	expect(state.playback).toMatchObject({ keyShift: -1, guideLevel: 0.9 });
+	expect(published.filter((e) => e.type === 'playback:state')).toHaveLength(2);
+	expect(toOrigin).toEqual([]);
+});
+
+test('under the host’s `sound` lock, another guest’s key and guide are refused, told to the sender only', () => {
+	const { state, deps, published, toOrigin, send } = room('theo');
+	const asked: string[] = [];
+	const locked: HubDeps = {
+		...deps,
+		roomGate: (c) => (asked.push(c), c === 'sound' ? { ok: false, code: 'locked', host: HOST } : { ok: true })
+	};
+	const rev = state.rev;
+	expect(handlePlayerCommand({ cmd: 'key', semitones: 2, entryId: 'maya-song' }, locked, send)).toBe('locked');
+	expect(handlePlayerCommand({ cmd: 'guide', level: 0.9, entryId: 'maya-song' }, locked, send)).toBe('locked');
+	expect(asked).toEqual(['sound', 'sound']);
+	expect(state.playback).toMatchObject({ keyShift: 0, guideLevel: null });
+	expect(state.rev).toBe(rev);
+	expect(published).toEqual([]);
+	expect(toOrigin).toEqual([
+		{ type: 'player:locked', cmd: 'key' },
+		{ type: 'player:locked', cmd: 'guide' }
+	]);
+	// The lock is `sound` alone: the transport stays open.
+	handlePlayerCommand({ cmd: 'pause' }, locked, send);
+	expect(state.playback.isPlaying).toBe(false);
+});
+
+test('#5674: someone else’s key and guide play live, but the turn ends remembering only the singer’s own', () => {
+	const { state, deps, send } = room('theo');
+	const ended: { keyShift: number; guideLevel: number | null }[] = [];
+	const theo: HubDeps = { ...deps, onTurnEnded: (_e, _end, endedWith) => ended.push(endedWith) };
+	const maya: HubDeps = { ...theo, actorSingerId: 'maya' };
+	handlePlayerCommand({ cmd: 'key', semitones: 2, entryId: 'maya-song' }, maya, send);
+	handlePlayerCommand({ cmd: 'key', semitones: -3, entryId: 'maya-song' }, theo, send);
+	handlePlayerCommand({ cmd: 'guide', level: 0.9, entryId: 'maya-song' }, theo, send);
+	handlePlayerCommand({ cmd: 'guide', level: 0.2, entryId: 'maya-song' }, maya, send);
+	// Live: the last change, whoever made it.
+	expect(state.playback).toMatchObject({ keyShift: -3, guideLevel: 0.2 });
+	handlePlayerCommand({ cmd: 'skip', entryId: 'maya-song' }, maya, send);
+	// Remembered: Maya's own key (+2, from before Theo's) and her own guide.
+	expect(ended).toEqual([{ keyShift: 2, guideLevel: 0.2 }]);
+	// The next turn starts clean: its singer's own change alone is what it ends with.
+	handlePlayerCommand({ cmd: 'key', semitones: 1, entryId: 'theo-song' }, theo, send);
+	handlePlayerCommand({ cmd: 'skip', entryId: 'theo-song' }, theo, send);
+	expect(ended[1]).toEqual({ keyShift: 1, guideLevel: null });
+});
+
+test('the singer’s own key and guide are never locked: the gate is not asked', () => {
+	const { state, deps, toOrigin, send } = room('maya');
+	const locked: HubDeps = { ...deps, roomGate: () => ({ ok: false, code: 'locked', host: HOST }) };
+	handlePlayerCommand({ cmd: 'key', semitones: 2, entryId: 'maya-song' }, locked, send);
+	handlePlayerCommand({ cmd: 'guide', level: 0.2, entryId: 'maya-song' }, locked, send);
+	expect(state.playback).toMatchObject({ keyShift: 2, guideLevel: 0.2 });
+	expect(toOrigin).toEqual([]);
+});
 
 test('the transport stays with everyone while nothing is locked: another guest pauses, restarts, seeks and skips', () => {
 	const { state, deps, toOrigin, send } = room('theo');
@@ -89,13 +133,18 @@ test('the transport stays with everyone while nothing is locked: another guest p
 	expect(toOrigin).toEqual([]);
 });
 
-test('the rule follows the song: after a skip, the new singer owns it and the last one does not', () => {
+test('the rule follows the song: after a skip, the lock holds the last singer and not the new one', () => {
 	const { state, deps, toOrigin, send } = room('maya');
+	const locked = (actorSingerId: string): HubDeps => ({
+		...deps,
+		actorSingerId,
+		roomGate: () => ({ ok: false, code: 'locked', host: HOST })
+	});
 	handlePlayerCommand({ cmd: 'skip', entryId: 'maya-song' }, deps);
-	handlePlayerCommand({ cmd: 'key', semitones: 3, entryId: 'theo-song' }, deps, send);
+	handlePlayerCommand({ cmd: 'key', semitones: 3, entryId: 'theo-song' }, locked('maya'), send);
 	expect(state.playback.keyShift).toBe(0);
-	expect(toOrigin).toEqual([{ type: 'player:stale', cmd: 'key', singerOnly: true }]);
-	handlePlayerCommand({ cmd: 'key', semitones: 3, entryId: 'theo-song' }, { ...deps, actorSingerId: 'theo' });
+	expect(toOrigin).toEqual([{ type: 'player:locked', cmd: 'key' }]);
+	handlePlayerCommand({ cmd: 'key', semitones: 3, entryId: 'theo-song' }, locked('theo'));
 	expect(state.playback.keyShift).toBe(3);
 });
 

@@ -1,7 +1,8 @@
 // C-22 Take host: which of its three views shows, and its three writes (D-02, D-40) as outcomes the sheet acts on.
 // Not optimistic: the server decides who wins (D-02 "first wins"). See docs/FRONTEND.md#c-22-take-host.
 import { api, type ApiResult } from '$lib/party/api';
-import { ROOM_CONTROLS, type HostState } from '$lib/contract/roles';
+import type { HostState } from '$lib/contract/roles';
+import { LOCK_ORDER } from './host-controls';
 
 export type TakeHostView = 'none' | 'other' | 'you';
 
@@ -18,8 +19,9 @@ export function takeHostView(host: HostState | null, meId: string | null): TakeH
 	return meId && host.by.singerId === meId ? 'you' : 'other';
 }
 
-/** The locks as C-22 counts them: Lock everything is every room control, else the single locks. */
-export const lockCount = (host: HostState): number => (host.all ? ROOM_CONTROLS.length : host.locks.length);
+/** The locks as C-22 counts them: Lock everything is every switch C-23 shows, else the single locks among them. */
+export const lockCount = (host: HostState): number =>
+	host.all ? LOCK_ORDER.length : LOCK_ORDER.filter((c) => host.locks.includes(c)).length;
 
 /** HH:MM, the phone's local time (C-22 §8 `youBody`); '' for no time: missing, unreadable, or the epoch a room with
  *  no phase picked sends (`iso(0)`), never "NaN:NaN" or 1970's clock (#3024). */

@@ -29,10 +29,11 @@ export function hostRowOf(
 	return { label: t.host.take.yes, icon: 'host', mine: false };
 }
 
-/** The host's locks in ROOM_CONTROLS order; all nine under "Lock everything". */
+/** The host's locks in ROOM_CONTROLS order, among the ones C-23 has a switch for; all nine under "Lock everything".
+ *  shortcut: `sound` (#5674) is left out until #5674's UI part gives it a switch. */
 export function locksOf(host: Pick<HostState, 'locks' | 'all'> | null): RoomControl[] {
 	if (!host) return [];
-	return ROOM_CONTROLS.filter((c) => host.all || host.locks.includes(c));
+	return ROOM_CONTROLS.filter((c) => c !== 'sound' && (host.all || host.locks.includes(c)));
 }
 
 /** The host as it stands at `nowMs`. Past `opensAt` the quiet host's locks have lifted (D-02, server's

@@ -175,8 +175,9 @@ test('a refusal past validation carries its code too: the songs-per-guest limit,
 
 test('a refused player command returns its code: stale, the singer`s own, locked', () => {
 	expect(handlePlayerCommand({ cmd: 'skip', entryId: 'held' }, room('ana'))).toBe('stale');
-	expect(handlePlayerCommand({ cmd: 'key', entryId: 'live', semitones: 1 }, room('ana'))).toBe('not_yours');
+	expect(handlePlayerCommand({ cmd: 'skip', entryId: 'live' }, room('ana', whoCanSkip))).toBe('not_yours');
 	expect(handlePlayerCommand({ cmd: 'pause' }, room('ana', locked))).toBe('locked');
+	expect(handlePlayerCommand({ cmd: 'key', entryId: 'live', semitones: 1 }, room('ana', locked))).toBe('locked');
 	expect(handlePlayerCommand({ cmd: 'pause' }, room('maya', locked))).toBeNull();
 });
 

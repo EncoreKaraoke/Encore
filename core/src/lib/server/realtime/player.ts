@@ -619,7 +619,12 @@ function advance(deps: HubDeps, outcome: TurnEnd): QueueEntry | null {
 	const { state } = deps;
 	const cur = state.playback.currentEntryId;
 	const ended = state.entries.find((e) => e.id === cur);
-	const endedWith = { keyShift: state.playback.keyShift, guideLevel: state.playback.guideLevel };
+	const own = roomOf(state).ownSound;
+	const endedWith =
+		own && own.id === cur
+			? { keyShift: own.keyShift, guideLevel: own.guideLevel }
+			: { keyShift: state.playback.keyShift, guideLevel: state.playback.guideLevel };
+	delete roomOf(state).ownSound;
 	// shortcut: the failed singer keeps the `lastSungAt` stamp their start wrote, so under least-recently-sung their
 	// NEXT add lands as if they had sung; un-stamp it if a room on that order reports it.
 	if (cur)
@@ -743,6 +748,24 @@ function parkedAtEnd(deps: HubDeps): boolean {
 /** The transport on the song on stage: the `playback` room control when it is someone else's (D-02). */
 const TRANSPORT = new Set<string>(['play', 'pause', 'restart', 'seek']);
 
+/** #5674 (conductor ruling, Dec 14): someone else's key or guide plays live but is not remembered for the singer. The
+ *  first such change keeps the turn's own values aside; the turn's own later changes update them. */
+function keepOwnSound(
+	deps: HubDeps,
+	id: string,
+	othersSong: boolean,
+	change: { keyShift: number } | { guideLevel: number | null }
+): void {
+	const room = roomOf(deps.state);
+	const { keyShift, guideLevel } = deps.state.playback;
+	if (room.ownSound?.id !== id) {
+		if (!othersSong) return;
+		room.ownSound = { id, keyShift, guideLevel };
+		return;
+	}
+	if (!othersSong) Object.assign(room.ownSound, change);
+}
+
 /** The D-01 code a refused player command answers with; the old wire's sender hears `player:stale`/`player:locked`. */
 type PlayerRefusal = Extract<ErrorCode, 'stale' | 'not_yours' | 'locked' | 'room_ended'>;
 
@@ -767,19 +790,26 @@ export function handlePlayerCommand(
 		sendToOrigin?.({ type: 'player:stale', cmd: cmd.cmd });
 		return 'stale';
 	}
-	// The playing song's key and guide are its singer's (ARCHITECTURE.md §10): anyone else's change does nothing, and
-	// only the sender hears why. An entry that does not resolve falls through to the no-ops below.
-	// So is the skip under "Who can skip: the singer" (#1571), except for the room's host (H-05 §5, #4930).
+	// Under "Who can skip: the singer" (#1571) a skip is the singer's and the room host's (H-05 §5, #4930): anyone
+	// else's does nothing, and only the sender hears why. An entry that does not resolve falls through to the no-ops.
 	const cur = state.entries.find((e) => e.id === state.playback.currentEntryId);
 	const othersSong = !!cur && cur.singerId !== deps.actorSingerId;
 	const singerOnlySkip = cmd.cmd === 'skip' && deps.getSettings?.().room.whoCanSkip === 'singer' && !deps.isHost?.();
-	if ((cmd.cmd === 'key' || cmd.cmd === 'guide' || singerOnlySkip) && othersSong) {
+	if (singerOnlySkip && othersSong) {
 		sendToOrigin?.({ type: 'player:stale', cmd: cmd.cmd, singerOnly: true });
 		return 'not_yours';
 	}
-	// D-02: on someone else's song, skip is the `skip` control and the transport (pause, play, restart, seek) is
-	// `playback`, each open unless the room's host locked it. Your own song is always yours.
-	const control = cmd.cmd === 'skip' ? 'skip' : TRANSPORT.has(cmd.cmd) ? 'playback' : null;
+	// D-02: on someone else's song, skip is the `skip` control, the transport (pause, play, restart, seek) is
+	// `playback`, and the key and guide are `sound` (#5674), each open unless the room's host locked it. Your own song
+	// is always yours.
+	const control =
+		cmd.cmd === 'skip'
+			? 'skip'
+			: cmd.cmd === 'key' || cmd.cmd === 'guide'
+				? 'sound'
+				: TRANSPORT.has(cmd.cmd)
+					? 'playback'
+					: null;
 	if (othersSong && control && roomRefusal(deps, control)) {
 		sendToOrigin?.({ type: 'player:locked', cmd: cmd.cmd });
 		return 'locked';
@@ -873,6 +903,7 @@ export function handlePlayerCommand(
 			if (cur && isEntryReady(cur, deps.mediaById)) {
 				const keyShift = clampKeyShift(cmd.semitones);
 				if (keyShift !== state.playback.keyShift) deps.onKeyChanged?.(cur.id);
+				keepOwnSound(deps, cur.id, othersSong, { keyShift });
 				state.setPlayback({ keyShift });
 				// #5645: a TV that can't shift live swaps to the key's made file, or plays on in the key it has.
 				if (deps.tvCanKey?.() === false) state.setPlayback({ bakedKey: heardKey(deps, cur.mediaId) });
@@ -894,7 +925,9 @@ export function handlePlayerCommand(
 			const cur = state.entries.find((e) => e.id === state.playback.currentEntryId);
 			const media = cur && deps.mediaById.get(cur.mediaId);
 			if (cur && media && hasGuidingTrack(media)) {
-				state.setPlayback({ guideLevel: clampGuideLevel(cmd.level) });
+				const guideLevel = clampGuideLevel(cmd.level);
+				keepOwnSound(deps, cur.id, othersSong, { guideLevel });
+				state.setPlayback({ guideLevel });
 			}
 			break;
 		}

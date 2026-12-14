@@ -246,14 +246,22 @@ describe('who may send each op (D-05)', () => {
 		expect(r.stage()).toBe('theo');
 	});
 
-	test('End song, key and guide are the singer’s own; nobody else’s, and never an old turn', () => {
+	test('End song is the singer’s own, never an old turn; key and guide are the sound control (#5674)', () => {
 		const r = room();
-		for (const op of [
-			{ op: 'play.end-mine', turnId: 'maya' },
-			{ op: 'play.key', turnId: 'maya', keyShift: 2 },
-			{ op: 'play.guide', turnId: 'maya', level: 0.5 }
-		] as PlaybackOp[])
-			expect(r.run('ana', op), op.op).toEqual({ ok: false, code: 'not_yours' });
+		expect(r.run('ana', { op: 'play.end-mine', turnId: 'maya' })).toEqual({ ok: false, code: 'not_yours' });
+		// Open to everyone by default.
+		expect(r.run('ana', { op: 'play.key', turnId: 'maya', keyShift: -1 })).toEqual({ ok: true });
+		expect(r.run('ana', { op: 'play.guide', turnId: 'maya', level: 0.5 })).toEqual({ ok: true });
+		expect(r.state.playback.keyShift).toBe(-1);
+		// The host's `sound` lock: the singer's alone (and the host's, whom the gate lets in).
+		r.gate.locks = ['sound'];
+		expect(r.run('ana', { op: 'play.key', turnId: 'maya', keyShift: 1 })).toEqual({ ok: false, code: 'locked' });
+		expect(r.run('ana', { op: 'play.guide', turnId: 'maya', level: 0 })).toEqual({ ok: false, code: 'locked' });
+		expect(r.state.playback.keyShift).toBe(-1);
+		// `playback` and `sound` are separate locks.
+		r.gate.locks = ['playback'];
+		expect(r.run('ana', { op: 'play.key', turnId: 'maya', keyShift: 1 })).toEqual({ ok: true });
+		r.gate.locks = ['sound'];
 		expect(r.run('maya', { op: 'play.key', turnId: 'theo', keyShift: 2 })).toEqual({ ok: false, code: 'stale' });
 		expect(r.run('maya', { op: 'play.key', turnId: 'maya', keyShift: 2 })).toEqual({ ok: true });
 		expect(r.state.playback.keyShift).toBe(2);
@@ -261,14 +269,26 @@ describe('who may send each op (D-05)', () => {
 		expect(r.stage()).toBe('theo');
 	});
 
-	test('#5337 (DL-OWN-11): a joined duet partner has neither the key nor End song; they set the turn guide', () => {
+	test('DL-BLD-188: a joined duet partner sets the live key and guide, never locked; End song stays the singer’s', () => {
 		const r = room(true);
+		r.gate.locks = ['sound'];
 		expect(r.run('jo', { op: 'play.end-mine', turnId: 'maya' })).toEqual({ ok: false, code: 'not_yours' });
-		expect(r.run('jo', { op: 'play.key', turnId: 'maya', keyShift: 3 })).toEqual({ ok: false, code: 'not_yours' });
-		expect(r.state.playback.keyShift).toBe(0);
+		expect(r.run('jo', { op: 'play.key', turnId: 'maya', keyShift: 3 })).toEqual({ ok: true });
+		expect(r.state.playback.keyShift).toBe(3);
 		expect(r.stage()).toBe('maya');
 		expect(r.run('jo', { op: 'play.guide', turnId: 'maya', level: 0.5 })).toEqual({ ok: true });
 		expect(r.run('maya', { op: 'play.end-mine', turnId: 'maya' })).toEqual({ ok: true });
+	});
+
+	test('#5674: a joined duet partner’s key counts as the turn’s own: the night remembers it, not a guest’s', () => {
+		const r = room(true);
+		const ended: { keyShift: number }[] = [];
+		const capture = (who: string): HubDeps => ({ ...r.as(who), onTurnEnded: (_e, _end, w) => ended.push(w) });
+		expect(r.playback.run({ op: 'play.key', turnId: 'maya', keyShift: 3 }, capture('jo'))).toEqual({ ok: true });
+		expect(r.playback.run({ op: 'play.key', turnId: 'maya', keyShift: -2 }, capture('theo'))).toEqual({ ok: true });
+		expect(r.state.playback.keyShift).toBe(-2);
+		expect(r.playback.run({ op: 'play.end-mine', turnId: 'maya' }, capture('maya'))).toEqual({ ok: true });
+		expect(ended).toEqual([expect.objectContaining({ keyShift: 3 })]);
 	});
 
 	test('#5337: the transport is the room’s for a joined partner: the locks and "Who can skip: The singer" hold', () => {

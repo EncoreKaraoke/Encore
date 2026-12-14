@@ -67,7 +67,7 @@ describe('decide', () => {
 		expect(d).toEqual({ ok: true, effects: [{ kind: 'player', cmd: { cmd: 'play' }, asOwner: false }], start: false });
 	});
 
-	test("a joined partner sends Start and the guide as the turn's own, and the key as the room", () => {
+	test("a joined partner sends Start, the guide and the key as the turn's own (DL-BLD-188), the transport as the room", () => {
 		const duet = { turn: turn('maya', 'jo'), awaitsStart: true, inIntro: true, isPlaying: false };
 		const owner = (op: PlaybackOp) => {
 			const d = decide(room(duet), op, 'jo');
@@ -75,7 +75,8 @@ describe('decide', () => {
 		};
 		expect(owner({ op: 'play.resume' })).toBe(true);
 		expect(owner({ op: 'play.guide', turnId: 't1', level: 2 })).toBe(true);
-		expect(owner({ op: 'play.key', turnId: 't1', keyShift: 1 })).toBe(false);
+		expect(owner({ op: 'play.key', turnId: 't1', keyShift: 1 })).toBe(true);
+		expect(owner({ op: 'play.restart' })).toBe(false);
 	});
 
 	test('a Resume in the intro is Start; each op names its engine command', () => {

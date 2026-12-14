@@ -770,11 +770,12 @@ Known and accepted, not an oversight:
 - **A singer is anyone on the LAN.** Any device obtains a session by POSTing `/api/join` with a name, so a
   "joined singer" check is a liveness check. That is why singers hold only the party's capabilities (skip,
   reorder, remove) and the machine's are the host's.
-- **Among singers, ownership is the one narrowing.** A singer's own entry is theirs: On deck moves and prefs, and the playing
-  song's `key` and `guide` (`realtime/player.ts`) are refused from any other socket, the sender alone
-  told why (`player:stale` with `singerOnly`). On someone else's song the transport (play, pause,
-  restart, seek) is the `playback` room control and a skip is the `skip` one (D-02), each open to everyone unless the
-  room's host locked it, and a refusal is `player:locked` to the sender alone; your own song is always yours. When the
+- **Among singers, ownership is the one narrowing.** A singer's own entry is theirs: On deck moves and prefs (the key
+  and guide presets included) are refused from any other socket. On someone else's song the transport (play, pause,
+  restart, seek) is the `playback` room control, a skip is the `skip` one (D-02), and the playing song's `key` and
+  `guide` are the `sound` one (#5674, `realtime/player.ts`), each open to everyone unless the room's host locked it, and
+  a refusal is `player:locked` to the sender alone; your own song is always yours, and a joined duet partner's live key
+  and guide are theirs too (DL-BLD-188). When the
   room's `whoCanSkip` is `singer` (#1571), a skip is the singer's and the room host's (#4930); anyone else's is refused like a key change.
 - **Plain HTTP.** Anyone sniffing an open Wi-Fi can copy any cookie, the host's included. The fix is an HTTPS
   reverse proxy, documented in the README rather than shipped.
