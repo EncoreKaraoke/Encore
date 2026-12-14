@@ -179,7 +179,13 @@ def restart_with(updates: dict[str, str]) -> None:
 def saved_device_checked(config: Config, report: hardware.Report, env: Mapping[str, str]) -> Config:
     """`config` without a device the admin saved from core that this box does not have, dropped from the
     file so it is not reloaded on every boot; the box's own pick then stands. One set by hand that this box
-    does not have stops the boot (#4745), as docs/deploy promises: every job would fail at its model load."""
+    does not have stops the boot (#4745), as docs/deploy promises: every job would fail at its model load.
+    So does an `ENCORE_ROFORMER_DEVICE` this box lacks: every roformer job would fail."""
+    if config.roformer_device is not None and not hardware.has_device(config.roformer_device, report):
+        raise ConfigError(
+            f"ENCORE_ROFORMER_DEVICE={config.roformer_device!r} is not on this box: the probe found "
+            f"{report.accelerator}. Unset it to use roformer's default device."
+        )
     if config.device is not None and env.get("ENCORE_DEVICE", "").strip():
         if hardware.has_device(config.device, report):
             return config

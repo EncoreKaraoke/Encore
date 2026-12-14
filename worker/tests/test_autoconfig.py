@@ -586,6 +586,7 @@ def test_the_hello_says_which_settings_were_set_by_hand() -> None:
     told = Config.from_env({"ENCORE_THREADS": "6", "ENCORE_WARMUP": "0", "ENCORE_DEVICE": "cpu"})
     assert told.hand_set() == ("device", "threads", "warmup")
     assert Config.from_env({}).hand_set() == (), "nothing set means every setting was picked"
+    assert Config.from_env({"ENCORE_ROFORMER_DEVICE": "cpu"}).hand_set() == ("roformerDevice",)
     client = Client(
         config=replace(told, asr_compute="float32"),
         connect=None,  # type: ignore[arg-type]

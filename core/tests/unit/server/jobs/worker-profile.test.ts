@@ -333,6 +333,15 @@ test('the warm separator reaches every attempt and the audit, set by hand or pic
 	expect(workerProfile({ warmSeparator: 'yes' })).toEqual({});
 });
 
+test("a hand-set roformer device reaches every attempt's hand-set list and the audit (#5660)", () => {
+	const { hub, jobs, attempts } = harness();
+	jobs.enqueue('m1', 'stems', 0, T0);
+	hub.handle(hello({ ...PROFILE, handSet: ['roformerDevice', 'threads'] }));
+	const [a] = attempts.byMedia('m1');
+	expect(a.handSet).toBe('threads,roformerDevice');
+	expect(toAudit(a).handSet).toEqual(['threads', 'roformerDevice']);
+});
+
 test('the boot warm-up reaches every model attempt and the audit, set by hand or picked (#4351)', () => {
 	const { hub, jobs, attempts } = harness();
 	jobs.enqueue('m1', 'stems', 0, T0);

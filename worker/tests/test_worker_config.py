@@ -304,6 +304,18 @@ def test_a_device_set_by_hand_that_the_box_lacks_stops_the_boot(tmp_path: Path, 
     assert main.saved_device_checked(Config.from_env({**env, "ENCORE_DEVICE": "cuda"}), one_card, env).device
 
 
+def test_a_roformer_device_the_box_lacks_stops_the_boot(tmp_path: Path) -> None:
+    """Like ENCORE_DEVICE (#4745): otherwise every roformer job fails at `bs-roformer-infer`'s load."""
+    env = {"XDG_CACHE_HOME": str(tmp_path), "ENCORE_ROFORMER_DEVICE": "mps"}
+    refused = r"ENCORE_ROFORMER_DEVICE='mps' is not on this box: the probe found cpu"
+    with pytest.raises(ConfigError, match=refused):
+        main.saved_device_checked(Config.from_env(env), CPU_BOX, env)
+    mac = replace(CPU_BOX, accelerator="mps")
+    assert main.saved_device_checked(Config.from_env(env), mac, env).roformer_device == "mps"
+    cpu = {**env, "ENCORE_ROFORMER_DEVICE": "cpu"}
+    assert main.saved_device_checked(Config.from_env(cpu), mac, cpu).roformer_device == "cpu"
+
+
 def test_has_device_refuses_a_cpu_index_torch_does_not_have() -> None:
     """torch has one CPU: a saved `cpu:7` would fail every boot after it (1706's nit 5)."""
     assert hardware.has_device("cpu:0", CPU_BOX) and not hardware.has_device("cpu:7", CPU_BOX)

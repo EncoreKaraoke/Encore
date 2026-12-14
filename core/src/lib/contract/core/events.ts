@@ -433,7 +433,8 @@ export const PROFILE_SETTINGS = [
 	'asrThreads',
 	'asrBatch',
 	'warmup',
-	'warmSeparator'
+	'warmSeparator',
+	'roformerDevice'
 ] as const;
 export type ProfileSetting = (typeof PROFILE_SETTINGS)[number];
 
