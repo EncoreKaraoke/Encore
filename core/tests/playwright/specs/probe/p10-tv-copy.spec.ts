@@ -19,6 +19,9 @@ import type { World } from '../../world/fixtures';
 
 type Screen = { page: Page; sent: { ended: string[] } };
 
+/** `HTMLMediaElement.HAVE_CURRENT_DATA`: the element has data at its current time. */
+const HAVE_CURRENT_DATA = 2;
+
 /**
  * The room's TV (the world's screen) on its own context, keeping every `ended` it sends and every media `error` on
  * the page. `resumeMs` slows AudioContext.resume(), as a real TV's audio start can be (pitch-shift.ts allows 10 s).
@@ -82,8 +85,12 @@ for (const resumeMs of [0, 3_000, 8_000]) {
 			await queueReadyTrack(ana, TRACKS.caroline);
 			await openBrowseFromHome(bo);
 			await queueReadyTrack(bo, TRACKS.believin);
+			// Heard: playing, with data. An element switching songs keeps the old `currentSrc` until it loads the new one,
+			// unpaused at readyState 0 and time 0 (the nightly's one "Ana" sample), when nothing can be heard.
 			const playingSrc = async () =>
-				(await readStage(tv.page)).elems.filter((m) => !m.paused && !m.muted).map((m) => m.src);
+				(await readStage(tv.page)).elems
+					.filter((m) => !m.paused && !m.muted && m.readyState >= HAVE_CURRENT_DATA)
+					.map((m) => m.src);
 			await expect.poll(async () => (await playingSrc()).join(), { timeout: 60_000 }).toContain(anaMedia);
 			await tv.page.waitForTimeout(4_000);
 			const anaEntry = (await serverPlayback(world.baseURL)).state.currentEntryId;

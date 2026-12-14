@@ -19,6 +19,17 @@ export function noteEntry(nav: Pick<AfterNavigate, 'type'>): void {
 	}
 }
 
+/** AR-31: a room page Back or Forward brought back as its own document comes from the browser's cache, the guard's
+ *  answer from before (a phone removed since saw the room, QA-11). For the layout's `afterNavigate` and `pageshow`:
+ *  whether to ask the guard again. Offline there is no one to ask, and the kept page stands. */
+export function cameBack(nav: Pick<AfterNavigate, 'type'> | PageTransitionEvent): boolean {
+	if (!navigator.onLine) return false;
+	if ('persisted' in nav) return nav.persisted;
+	if (nav.type !== 'enter') return false;
+	const how = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type;
+	return how === 'back_forward';
+}
+
 /** Whether `history.back()` stays in the app. */
 export function hasAppEntryBefore(): boolean {
 	let first: number;

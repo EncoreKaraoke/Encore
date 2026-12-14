@@ -24,7 +24,7 @@
 	import PartyLocked from '$lib/client/host/PartyLocked.svelte';
 	import PartyAddScreen from '$lib/client/room/PartyAddScreen.svelte';
 	import { untrack } from 'svelte';
-	import { afterNavigate, goto } from '$app/navigation';
+	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import {
 		closeOverlay,
@@ -35,7 +35,7 @@
 		useLandedUrl
 	} from '$lib/client/shell/history.svelte';
 	import { useBuildReload } from '$lib/client/shell/build-reload';
-	import { noteEntry } from '$lib/client/shell/back';
+	import { cameBack, noteEntry } from '$lib/client/shell/back';
 	import { useDuetToasts } from '$lib/client/duet/duet-toasts.svelte';
 	import SidePanel from '$lib/client/drawer/SidePanel.svelte';
 	import { layout } from '$lib/client/layout.svelte';
@@ -94,6 +94,8 @@
 	});
 	// Back's first in-app entry for this tab (#4917).
 	afterNavigate(noteEntry);
+	// AR-31: a page brought back from the browser's cache asks the guard again (cameBack).
+	afterNavigate((nav) => void (cameBack(nav) && invalidateAll()));
 	afterNavigate(({ type }) => {
 		if (type === 'enter' && page.route.id === '/(client)/duet/[mediaId]' && page.params.mediaId)
 			openDuetCold(page.params.mediaId, page.url.searchParams.get('invite'));
@@ -175,6 +177,8 @@
 		void goto(`${resolve('/turn')}${page.url.search}`, { replaceState: true });
 	});
 </script>
+
+<svelte:window onpageshow={(e) => void (cameBack(e) && invalidateAll())} />
 
 {#snippet card()}<div data-region="song-card"><PartyNowCard /></div>{/snippet}
 {#snippet line()}<PartyLine />{/snippet}

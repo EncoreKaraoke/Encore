@@ -1,6 +1,6 @@
 // #4917: Back goes back only past the tab's fresh entry into the app (G-02 §3, G-06/G-07 §6); unsure reads as no.
 import { afterEach, beforeEach, expect, test } from 'bun:test';
-import { hasAppEntryBefore, noteEntry } from '$lib/client/shell/back';
+import { cameBack, hasAppEntryBefore, noteEntry } from '$lib/client/shell/back';
 
 type G = { history?: unknown; sessionStorage?: unknown; performance?: unknown };
 const g = globalThis as G;
@@ -67,4 +67,26 @@ test('nothing noted, or no storage, reads as no', () => {
 	};
 	noteEntry({ type: 'enter' });
 	expect(hasAppEntryBefore()).toBe(false);
+});
+
+test('QA-11: a page Back or Forward brought back asks the guard again, online only', () => {
+	const nav = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+	const online = (onLine: boolean) =>
+		Object.defineProperty(globalThis, 'navigator', { value: { onLine }, configurable: true });
+	try {
+		online(true);
+		how = 'back_forward';
+		expect(cameBack({ type: 'enter' })).toBe(true);
+		expect(cameBack({ type: 'popstate' }), 'an in-app Back runs the guard itself').toBe(false);
+		how = 'navigate';
+		expect(cameBack({ type: 'enter' })).toBe(false);
+		expect(cameBack({ persisted: true } as PageTransitionEvent)).toBe(true);
+		expect(cameBack({ persisted: false } as PageTransitionEvent)).toBe(false);
+		online(false);
+		how = 'back_forward';
+		expect(cameBack({ type: 'enter' })).toBe(false);
+		expect(cameBack({ persisted: true } as PageTransitionEvent)).toBe(false);
+	} finally {
+		if (nav) Object.defineProperty(globalThis, 'navigator', nav);
+	}
 });
