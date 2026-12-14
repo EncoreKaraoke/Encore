@@ -3,10 +3,16 @@ reports, and the hand-off to whisper for what Cohere cannot do."""
 
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
+import types
+from pathlib import Path
 from typing import Any
 
 import pytest
 
+import encore_worker
 from encore_worker.adapters import ml
 from encore_worker.adapters.ports import Transcribed
 from encore_worker.host import hardware
@@ -85,6 +91,29 @@ def test_cohere_languages_are_its_fourteen_by_their_base_code() -> None:
     assert ml.cohere_language("ZH") == "zh"
     assert ml.cohere_language("sv") is None and ml.cohere_language(None) is None
     assert len(ml.COHERE_LANGUAGES) == 14
+
+
+def test_importing_the_worker_turns_hub_kernels_off_even_when_asked_for(tmp_path: Path) -> None:
+    root = str(Path(encore_worker.__file__).resolve().parents[1])
+    env = os.environ | {"USE_HUB_KERNELS": "1", "PYTHONPATH": root}
+    code = "import os, encore_worker; print(os.environ['USE_HUB_KERNELS'])"
+    done = subprocess.run(
+        [sys.executable, "-c", code], cwd=tmp_path, env=env, capture_output=True, text=True, timeout=120
+    )
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.strip() == "0"
+
+
+def test_a_cached_snapshot_with_a_stray_file_is_refused_by_its_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name in (*ml.COHERE_FILES, "model.bin"):
+        (tmp_path / name).write_text("")
+    hub = types.ModuleType("huggingface_hub")
+    hub.snapshot_download = lambda *_a, **_k: str(tmp_path)  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "huggingface_hub", hub)
+    with pytest.raises(ml.ModelUnavailable, match=r"holds model\.bin, which"):
+        ml._cohere_folder()
 
 
 class _Whisper:

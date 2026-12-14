@@ -1587,7 +1587,9 @@ reads `cohere` where Cohere served it.
 **Cohere replaces exactly what nobody chose.** Core stamps its default `base` on every align job, so Cohere
 serves the box's own checkpoint (`completion.serves_cohere`), and a job naming another whisper gets it.
 The weights come only from `CohereLabs/cohere-transcribe-2.0` at a pinned commit, safetensors and JSON
-only, loaded with `trust_remote_code` off: the model class is transformers' own.
+only, loaded with `trust_remote_code` off: the model class is transformers' own. Hub kernels are off too
+(`USE_HUB_KERNELS=0`, forced when the worker package loads, and `use_kernels=False`), so no compiled code
+is fetched from the Hub.
 
 **Whisper still decides the language.** Cohere has no detection, so for a song with none `CohereTranscriber`
 reads whisper's language odds on the first 30 s. A language Cohere reads is taken at 0.15 or more, even

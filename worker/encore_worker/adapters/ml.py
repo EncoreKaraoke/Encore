@@ -852,7 +852,10 @@ def _cohere_folder(*, local_only: bool = False) -> str:
     )
     unknown = sorted(set(os.listdir(folder)) - set(COHERE_FILES))
     if unknown:
-        raise ModelUnavailable(f"{COHERE_REPO}@{COHERE_REVISION[:8]} holds unexpected files: {unknown}")
+        raise ModelUnavailable(
+            f"{COHERE_REPO}@{COHERE_REVISION[:8]} in the HF cache holds {', '.join(unknown)}, "
+            "which Encore does not load, so it refuses the folder"
+        )
     return folder
 
 
@@ -902,7 +905,7 @@ class CohereTranscriber:
             auto: Any = transformers
             processor = auto.AutoProcessor.from_pretrained(folder, trust_remote_code=False)
             model = auto.AutoModelForSpeechSeq2Seq.from_pretrained(
-                folder, use_safetensors=True, trust_remote_code=False, dtype=torch.float32
+                folder, use_safetensors=True, trust_remote_code=False, use_kernels=False, dtype=torch.float32
             )
             return processor, model.eval()
 

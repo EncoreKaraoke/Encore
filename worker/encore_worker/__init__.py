@@ -10,3 +10,5 @@ import os
 # Here, before any submodule can import onnxruntime: its telemetry phones home and writes `:memory:.ses` into
 # the working directory (#1307). `setdefault`, so an operator can still turn it back on.
 os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")
+# Forced, not setdefault: transformers would otherwise fetch compiled kernels from the Hub (#5700).
+os.environ["USE_HUB_KERNELS"] = "0"
