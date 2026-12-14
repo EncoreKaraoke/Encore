@@ -12,7 +12,8 @@ import { socketSingerId, type SocketData, type Ws } from '$lib/server/ws/socket-
 const envBefore = process.env.DATA_DIR;
 const dataDir = mkdtempSync(join(tmpdir(), 'enc-2411-'));
 process.env.DATA_DIR = dataDir;
-(await import('../own-app')).ownApp();
+const { ownApp, bootPassesDone } = await import('../own-app');
+ownApp();
 
 const { getApp } = await import('$lib/server/app');
 const { createTvChannel } = await import('$lib/server/ws/tv');
@@ -102,6 +103,7 @@ beforeAll(async () => {
 	server = serve();
 	phone = await connect('role=phone');
 	tv = await connect('role=tv');
+	await bootPassesDone(app); // #5717: the boot pass's `queue:sync` is one such broadcast
 });
 
 afterAll(() => {
@@ -134,7 +136,9 @@ describe('a TV socket holding a guest cookie hears nothing of the guest (#2411)'
 	test('a room broadcast gives the TV only tv.* deltas, never a me.patch', async () => {
 		const tvBefore = tv.frames.length;
 		app.outbox.roomChanged({ key: 'notice.host', by: { singerId: ana.id }, at: new Date(app.now()).toISOString() });
-		await until(() => tv.frames.slice(tvBefore).some((f) => f.t === 'delta'));
+		// #5717: a frame that carries deltas. An earlier broadcast with nothing for the TV flushes as an empty one, which
+		// can still be in flight when `tvBefore` is read.
+		await until(() => tv.frames.slice(tvBefore).some((f) => f.t === 'delta' && (f.d as unknown[] | undefined)?.length));
 		const d = tv.frames.slice(tvBefore).flatMap((f) => (f.d as { type: string }[] | undefined) ?? []);
 		expect(d.length).toBeGreaterThan(0);
 		expect(d.every((x) => x.type.startsWith('tv.'))).toBe(true);
