@@ -130,7 +130,7 @@ test('#2471: a rejoin as someone else in another tab during the window is not th
 // The song on stage skipped before the removal is D-24's, in tests/unit/server/singers/remove.test.ts.
 test('S-08-AT-09: removed while on /turn, the phone goes to /removed from there too', async ({ world }) => {
 	test.setTimeout(120_000);
-	const { page: bo, worker } = await withTurn(world, 'Bo');
+	const { page: bo, worker } = await withTurn(world, 'Bo', { waiting: true });
 	try {
 		const alex = await world.openPhone('Alex');
 		// Waiting, or the stand-in for a turn screen not built yet.

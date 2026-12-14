@@ -10,8 +10,9 @@
 	import { party } from '$lib/party/store.svelte';
 	import { openDrawerCold, openRoomSheet, openRowSheetCold, openSheetCold } from '$lib/client/shell/history.svelte';
 	import { layout } from '$lib/client/layout.svelte';
+	import type { DrawerPart } from './snaps';
 
-	let { at }: { at: 'song' | 'line' } = $props();
+	let { at }: { at: DrawerPart } = $props();
 
 	let navigated = $state(false);
 	afterNavigate(() => (navigated = true));

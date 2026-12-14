@@ -1,5 +1,5 @@
 // G-23 On deck in a real room, previewed (DL-BLD-58): the cases that need the room's own ack or `/turn`'s guard, which
-// the fixture room (flow/deck.spec.ts) can't give. Zed sings a long song, Sam is next, Kai behind him.
+// the fixture room (flow/deck.spec.ts) can't give. On deck is the Now bar drawer's subpage, `/now/deck` (DL-BLD-205). Zed sings a long song, Sam is next, Kai behind him.
 import { test, expect, type World } from '../../world/fixtures';
 import { queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
@@ -21,7 +21,7 @@ async function room(world: World) {
 }
 
 test.describe('previewed', () => {
-	test('G-23-AT-03: the pink pill’s Get ready pushes /turn; Back is Discover, still pink; Forward is On deck with no second flicker', async ({
+	test('G-23-AT-03: the pink pill’s Get ready pushes the drawer’s On deck; Back is Discover, still pink; Forward is On deck with no second flicker', async ({
 		world
 	}) => {
 		test.setTimeout(240_000);
@@ -32,15 +32,15 @@ test.describe('previewed', () => {
 		await expect(bar.locator('[data-pill]')).toHaveAttribute('data-pill', 'next', { timeout: 15_000 });
 		const length = await sam.evaluate(() => history.length);
 		await ready.click();
-		await sam.waitForURL((u) => u.pathname === '/turn');
-		await expect(sam.locator(DECK)).toBeVisible();
-		expect(await sam.evaluate(() => history.length), 'Get ready pushed /turn').toBe(length + 1);
+		await sam.waitForURL((u) => u.pathname === '/now/deck');
+		await expect(sam.getByRole('dialog', { name: en.drawer.label }).locator(DECK)).toBeVisible();
+		expect(await sam.evaluate(() => history.length), 'Get ready pushed /now/deck').toBe(length + 1);
 		await sam.goBack();
 		await sam.waitForURL((u) => u.pathname === '/');
 		await expect(bar.locator('[data-pill]')).toHaveAttribute('data-pill', 'next');
 		await expect(ready).toBeVisible();
 		await sam.goForward();
-		await sam.waitForURL((u) => u.pathname === '/turn');
+		await sam.waitForURL((u) => u.pathname === '/now/deck');
 		await expect(sam.locator(DECK)).toBeVisible();
 		await expect(sam.locator(`${DECK} h1.lit`)).toHaveCount(0);
 		await worker.stop();
@@ -94,7 +94,7 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
-	test('G-23-AT-12: with Kai behind, Wait a turn says "You’re 2nd" and Waiting shows 2nd in place; Undo is On deck again', async ({
+	test('G-23-AT-12: with Kai behind, Wait a turn says "You’re 2nd" and the drawer shows its song card in place; Undo is On deck again', async ({
 		world
 	}) => {
 		test.setTimeout(240_000);
@@ -102,13 +102,15 @@ test.describe('previewed', () => {
 		await sam.goto('/turn');
 		const deck = sam.locator(DECK);
 		await expect(deck).toBeVisible({ timeout: 15_000 });
+		await sam.waitForURL((u) => u.pathname === '/now/deck');
 		const length = await sam.evaluate(() => history.length);
 		await deck.getByRole('button', { name: en.turn.letOthers }).click();
 		const moved = toastSaying(sam, en.toast.mineLater(2));
 		await expect(moved).toBeVisible({ timeout: 10_000 });
-		const waiting = sam.locator('[data-turn-screen="waiting"]');
-		await expect(waiting.getByRole('heading', { level: 1 })).toHaveText('2nd');
-		expect(new URL(sam.url()).pathname).toBe('/turn');
+		// DL-BLD-205: no longer next, the subpage gives way to the drawer's song card on the same entry.
+		await expect(deck).toHaveCount(0);
+		await expect(sam.locator('[data-region="song-card"]')).toBeVisible();
+		expect(new URL(sam.url()).pathname).toBe('/now/deck');
 		expect(await sam.evaluate(() => history.length)).toBe(length);
 		await moved.getByRole('button', { name: 'Undo' }).click();
 		await expect(deck).toBeVisible({ timeout: 10_000 });

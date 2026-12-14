@@ -84,3 +84,7 @@ export function resolveTurnScreen(i: TurnInput): TurnScreen {
 	if (i.myTurns.length) return 'waiting';
 	return 'none';
 }
+
+/** G-23 (DL-BLD-205): the turn On deck shows, the drawer's subpage, when `/turn` would resolve to it; else null. */
+export const deckTurnOf = (i: Omit<TurnInput, 'afterSong'>): string | null =>
+	resolveTurnScreen({ ...i, afterSong: false }) === 'deck' ? (i.nextUp?.turnId ?? null) : null;

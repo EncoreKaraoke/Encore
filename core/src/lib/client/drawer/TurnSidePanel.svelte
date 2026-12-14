@@ -1,5 +1,5 @@
 <!-- /turn's side panel on wide (WIDE.md decision 4): the same SidePanel and parts as (client)'s layout, beside Waiting
-  and On deck. /turn loads it only on wide, so its own chunk carries none of the drawer (AR-08). -->
+  (On deck is the (client) drawer's, DL-BLD-205). /turn loads it only on wide, so its own chunk carries none of the drawer (AR-08). -->
 <script lang="ts">
 	import { layout } from '$lib/client/layout.svelte';
 	import { closePanel } from '$lib/client/shell/history.svelte';

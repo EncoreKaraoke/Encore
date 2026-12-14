@@ -1,6 +1,7 @@
 // Layout state (01 §4.5): this page's size class and pointer, plus the session-only view state the shell sets.
 import { MediaQuery } from 'svelte/reactivity';
 import { COARSE_QUERY, TABLET_QUERY, WIDE_QUERY, pointerOf, sizeOf } from './layout-queries';
+import type { DrawerPart } from './drawer/snaps';
 
 class Layout {
 	#tablet = new MediaQuery(TABLET_QUERY, false);
@@ -11,10 +12,8 @@ class Layout {
 	pointer = $derived(pointerOf(this.#coarse.current));
 	keyboardUp = $state(false);
 	panelOpen = $state(false);
-	drawerAt = $state<'song' | 'line'>('song');
+	drawerAt = $state<DrawerPart>('song');
 	lineView = $state<'everyone' | 'mine'>('everyone');
-	/** A screen's own `<title>` where one route shows several screens (/turn's On deck, R5-29); set by that page. */
-	screenTitle = $state<string | null>(null);
 }
 
 export const layout = new Layout();

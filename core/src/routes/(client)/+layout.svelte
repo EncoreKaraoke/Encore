@@ -17,12 +17,15 @@
 	import PartyNowCard from '$lib/client/drawer/PartyNowCard.svelte';
 	import PartyLine from '$lib/client/drawer/PartyLine.svelte';
 	import PartyRoom from '$lib/client/drawer/PartyRoom.svelte';
+	import PartyDeck, { deckTurnId } from '$lib/client/turn/PartyDeck.svelte';
+	import type { DrawerPart } from '$lib/client/drawer/snaps';
 	import PartyBecomeHost from '$lib/client/host/PartyBecomeHost.svelte';
 	import PartyTakeHost from '$lib/client/host/PartyTakeHost.svelte';
 	import PartyLocked from '$lib/client/host/PartyLocked.svelte';
 	import PartyAddScreen from '$lib/client/room/PartyAddScreen.svelte';
 	import { untrack } from 'svelte';
-	import { afterNavigate } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import {
 		closeOverlay,
 		closePanel,
@@ -137,7 +140,7 @@
 	// A drawer entry becomes the panel when it appears on wide (a cold `/now`, a Room sheet's entry) or when the window
 	// widens with one up. Only on that change: while × takes the entry back (`history.back()` is async) the entry is
 	// still there for a moment, and reading it as "open" then would bring the panel straight back.
-	let seen: { wide: boolean; drawer: 'song' | 'line' | undefined } = { wide: false, drawer: undefined };
+	let seen: { wide: boolean; drawer: DrawerPart | undefined } = { wide: false, drawer: undefined };
 	$effect(() => {
 		const now = { wide, drawer: page.state.drawer };
 		const adopt = now.wide && !!now.drawer && (!seen.wide || !seen.drawer);
@@ -157,11 +160,26 @@
 				if (!page.state.drawer) openDrawer(layout.drawerAt);
 			});
 	});
+	// G-23 (DL-BLD-205): On deck shows only while it has your next turn; otherwise the drawer shows its parts, on the
+	// same entry, and Undo brings it back.
+	const partOf = (at: DrawerPart): DrawerPart => (at === 'deck' && !deckTurnId() ? 'song' : at);
+	// G-23-AT-04: your turn on stage takes On deck's entry for You're up (G-24), as `turn.you-up` does from anywhere.
+	$effect(() => {
+		const onDeck = wide ? sided && layout.drawerAt === 'deck' : page.state.drawer === 'deck';
+		const n = party.now;
+		const me = party.me?.singerId;
+		if (!onDeck || !n || !me || (n.singer.singerId !== me && n.partner?.singerId !== me)) return;
+		if (wide) layout.drawerAt = 'song';
+		// This URL's own query goes along, as `/turn` handed it over (a fixture build's `?at=`).
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve()'s path plus this URL's own query
+		void goto(`${resolve('/turn')}${page.url.search}`, { replaceState: true });
+	});
 </script>
 
 {#snippet card()}<div data-region="song-card"><PartyNowCard /></div>{/snippet}
 {#snippet line()}<PartyLine />{/snippet}
 {#snippet room()}<PartyRoom />{/snippet}
+{#snippet deck()}<PartyDeck />{/snippet}
 {#snippet dockBar()}
 	<!-- #5615: the Singing overlay stops above the tabs, so they stay live under it; only the pill it covers is inert. -->
 	<div class="dock" class:sided={sided} data-region="nowbar" data-sided={sided || undefined}>
@@ -182,19 +200,28 @@
 		<div class="page" class:sided={sided} inert={cantMakeOpen || singingUp}>{@render children()}</div>
 		{#if !wide}{@render dockBar()}{/if}
 		{#if wide}
-			<SidePanel open={sided} at={layout.drawerAt} onclose={closePanel} card={card} line={line} room={room} />
+			<SidePanel
+				open={sided}
+				at={partOf(layout.drawerAt)}
+				onclose={closePanel}
+				card={card}
+				line={line}
+				room={room}
+				deck={deck}
+			/>
 			<!-- H-05: a cold `/now?room=1` on wide is the Room sheet over the page, the panel closed, as the prototype's
 			  `#room` (#3522). -->
 			{#if !sided}<PartyRoom row={false} />{/if}
 		{:else}
 			<NowDrawer
 				open={!!page.state.drawer}
-				at={page.state.drawer ?? 'song'}
+				at={partOf(page.state.drawer ?? 'song')}
 				onclose={closeOverlay}
 				pull={nowPull}
 				card={card}
 				line={line}
 				room={room}
+				deck={deck}
 			/>
 		{/if}
 		{#if songSheet.component && songId}

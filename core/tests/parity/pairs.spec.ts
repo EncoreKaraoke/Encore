@@ -446,8 +446,9 @@ const A06_LAST_TRY =
 const A14_FORGET = `#4938: with a proxy address set, a "Forget the proxy address" row sits under the address list, which the prototype doesn't have, so How guests join is lower; ${CHIP_COLUMN}`;
 const A09_CONTROLS =
 	"at 1024 the stacked columns run the slider and the Stem model select the pane's width: the shared slider's track is thinner than the prototype's range and the shared select's chevron is an icon, where the prototype's `.sel` draws a gradient caret";
-const G23_BAR =
-	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1), so the bar and On deck's actions pinned above it sit higher than the prototype's";
+const G23_SUBPAGE =
+	"#5646 (DL-BLD-205): On deck is a subpage of the Now bar drawer (phone) or the side panel (wide), with a Back icon in its head, where the prototype's `#next` is still a page of its own under the Now bar";
+const G23_KNOWN = { p390: G23_SUBPAGE, p320: G23_SUBPAGE, t768: G23_SUBPAGE, w1024: G23_SUBPAGE, w1280: G23_SUBPAGE };
 const G21_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1), so the bar and the swap toast above it sit higher than the prototype's";
 const G25_TOAST =
@@ -871,12 +872,11 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'G-07 A song in your songs': { p320: ROW_ONE_LINE },
 	"G-08 Belters (peak's crate)": { p320: ROW_ONE_LINE },
 	'G-08 Duets': { p320: ROW_ONE_LINE },
-	// shortcut: marked until the bar clip covers G-23. BAR_BAND's clip alone doesn't: On deck's actions are pinned above
-	// the bar, so the taller bar moves them too (as S-10's). At 390 they match since the pill over On deck is one line
-	// (R5-26).
-	'G-23 On deck, after Priya & Mina': { p320: G23_BAR },
-	'G-23 No partner yet (open duet unclaimed)': { p320: G23_BAR },
-	'G-23 On deck, nobody singing ("As soon as the TV is ready")': { p320: G23_BAR },
+	// #5646 (DL-BLD-205): On deck is the Now bar drawer's subpage, so every width differs from the prototype's
+	// full-page `#next` until EncoreUI-Assets redraws it.
+	'G-23 On deck, after Priya & Mina': G23_KNOWN,
+	'G-23 No partner yet (open duet unclaimed)': G23_KNOWN,
+	'G-23 On deck, nobody singing ("As soon as the TV is ready")': G23_KNOWN,
 	// shortcut: marked until the bar clip covers G-22. Waiting's actions are pinned above the bar too (AT-01), where
 	// the prototype's sit in the page's flow.
 	'G-22 Waiting, 3rd': { p390: G22_BAR, p320: G22_BAR, t768: G22_BAR },
@@ -1444,8 +1444,8 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	),
 	'H-07 Deep-link sheet t130 @t768': { why: SHEET_HEAD_130 },
 	'G-18 Nobody singing, empty t130 @t768': { why: G18_NO_HINT },
-	// The open panel's nothing-on card, where you're up next with a ready song.
-	'G-23 On deck, nobody singing ("As soon as the TV is ready") panel': { why: IDLE_PLAY },
+	// The open panel is On deck itself (DL-BLD-205), where the prototype's panel beside `#next` is its nothing-on card.
+	'G-23 On deck, nobody singing ("As soon as the TV is ready") panel': { why: G23_SUBPAGE },
 	'G-20 Empty panel': { why: IDLE_PLAY },
 	// G-28's sheets over the open panel, as with it closed.
 	...Object.fromEntries(

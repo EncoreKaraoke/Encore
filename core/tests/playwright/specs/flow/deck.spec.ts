@@ -1,6 +1,7 @@
 // G-23 On deck on an ENCORE_FIXTURES=1 build: at `duet` Priya and Mina sing Shallow and Sam's Valerie is next, so
-// Sam's phone on `/turn` shows On deck. Its copy, key and guide, I'm ready, the open duet, `late` (nobody singing,
-// nobody behind), 320 × 130 %, keyboard, and reduced motion.
+// Sam's phone on `/turn` hands over to the Now bar drawer's On deck subpage, `/now/deck` (DL-BLD-205). Its copy, key
+// and guide, I'm ready, the open duet, `late` (nobody singing, nobody behind), Back and the drawer's close,
+// 320 × 130 %, keyboard, and reduced motion.
 import type { Page } from '@playwright/test';
 import { test, expect, firstSnapshot, type FlowRoom } from '../../world/flow-room';
 import { expectOfflineTap, toastSaying } from '../../world/toast';
@@ -49,6 +50,7 @@ test('G-23-AT-06: duet shows On deck, You’re next, after Priya and Mina, Valer
 	const deck = page.locator(DECK);
 	await whileOnDeck(room, page, 'duet', undefined, async () => {
 		// R5-29: no "On deck" eyebrow; the page's title keeps it (#5170). R5-30: the When line names the song alone.
+		await expect(page).toHaveURL(/\/now\/deck\?/);
 		await expect(page).toHaveTitle('On deck');
 		await expect(deck.getByText('On deck', { exact: true })).toHaveCount(0);
 		await expect(deck.getByRole('heading', { level: 1 })).toHaveText("You're next");
@@ -57,7 +59,7 @@ test('G-23-AT-06: duet shows On deck, You’re next, after Priya and Mina, Valer
 		await expect(deck.getByRole('group', { name: 'Key' })).toContainText('original');
 		await expect(deck.getByRole('radio', { name: 'Low' })).toHaveAttribute('aria-checked', 'true');
 	});
-	// The override clears once On deck moves on: You're up is the route's "Your turn" again.
+	// Once On deck moves on to You're up, `/turn` is "Your turn" again.
 	await room.load('theo', 'youre-up');
 	await expect(page.locator(DECK)).toHaveCount(0);
 	await expect(page).toHaveTitle('Your turn');
@@ -129,26 +131,48 @@ test('G-23-AT-07: an open duet nobody claimed asks Sing it solo, Wait a turn or 
 	});
 });
 
-test('G-18 R10: On deck has the Now bar and the tabs under it, with Clap for Get ready; the pill opens /line', async ({
+test('G-23-AT-03 (DL-BLD-205): Get ready opens On deck in the drawer; Back is its song card; the close shuts it', async ({
 	room
 }) => {
-	const page = await samOnTurn(room);
+	const { guest } = await room.open('theo', { guest: '/', host: '/search', tv: '/tv' });
+	const page = guest.page;
 	const bar = page.locator('[data-region="nowbar"]');
-	await whileOnDeck(room, page, 'duet', undefined, async () => {
-		await expect(bar.getByRole('navigation')).toBeVisible();
-		await expect(bar.getByRole('button', { name: 'Clap' })).toBeVisible();
-		await expect(bar.getByRole('button', { name: 'Get ready' })).toHaveCount(0);
-		// The actions stay above the bar: the last one is not under it.
-		const [leave, top] = await Promise.all([
-			page.getByRole('button', { name: 'Leave the line' }).boundingBox(),
-			bar.boundingBox()
-		]);
-		expect(leave!.y + leave!.height).toBeLessThanOrEqual(top!.y + 1);
-	});
-	// In the line, the pill opens the drawer on the line (G-18 §5), which /turn has as its own page. Over On deck it
-	// names the song on stage, not You're next: the screen above says that (R5-26, #3740).
-	await bar.getByRole('button', { name: /^Priya \+ Mina · Shallow\..*Open the line$/ }).click();
-	await expect(page).toHaveURL(/\/line$/);
+	const drawer = page.getByRole('dialog', { name: 'Now playing, the line and the room' });
+	await room.load('duet');
+	const length = await page.evaluate(() => history.length);
+	await bar.getByRole('button', { name: 'Get ready' }).click();
+	await expect(page).toHaveURL(/\/now\/deck$/);
+	await expect(drawer.locator(DECK).getByRole('heading', { level: 1 })).toHaveText("You're next");
+	expect(await page.evaluate(() => history.length)).toBe(length + 1);
+	// Back: the drawer's song card on the same entry, not a step back in history.
+	await drawer.getByRole('button', { name: 'Back', exact: true }).click();
+	await expect(page).toHaveURL(/\/now$/);
+	await expect(drawer.locator(DECK)).toHaveCount(0);
+	await expect(drawer.locator('[data-region="song-card"]')).toBeVisible();
+	expect(await page.evaluate(() => history.length)).toBe(length + 1);
+	// Again, then the drawer's own close: the page under it, with the bar's Get ready.
+	await page.keyboard.press('Escape');
+	await expect(drawer).toHaveCount(0);
+	await bar.getByRole('button', { name: 'Get ready' }).click();
+	await expect(drawer.locator(DECK)).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(drawer).toHaveCount(0);
+	expect(new URL(page.url()).pathname).toBe('/');
+	await expect(bar.getByRole('button', { name: 'Get ready' })).toBeVisible();
+});
+
+test('G-23 (DL-BLD-205): a cold /now/deck opens the drawer on On deck; nobody next there shows the song card', async ({
+	room
+}) => {
+	const { guest } = await room.open('duet', { guest: '/now/deck', host: '/search', tv: '/tv' });
+	const drawer = guest.page.getByRole('dialog', { name: 'Now playing, the line and the room' });
+	await expect(drawer.locator(DECK)).toBeVisible();
+	await room.load('theo');
+	await expect(drawer.locator(DECK)).toHaveCount(0);
+	await expect(drawer.locator('[data-region="song-card"]')).toBeVisible();
+	// Undo, or the line moving back: On deck again on the same entry.
+	await room.load('duet');
+	await expect(drawer.locator(DECK)).toBeVisible();
 });
 
 test('G-23-AT-04: when Sam is up, On deck turns into You’re up in place, with no new entry', async ({ room }) => {
@@ -327,7 +351,9 @@ test('frames: On deck at 320 × 130 %, scrolled top and bottom, at 320 × 200 % 
 			else delete document.documentElement.dataset.text;
 			document.documentElement.style.fontSize = t === '200' ? '200%' : '';
 		}, text);
-		await page.evaluate((e) => window.scrollTo(0, e ? document.body.scrollHeight : 0), end);
+		// The drawer's body scrolls, not the window: bring the subpage's first or last row into view.
+		const row = end ? page.getByRole('button', { name: 'Leave the line' }) : page.locator(`${DECK} h1`);
+		await row.evaluate((el, e) => el.scrollIntoView({ block: e ? 'end' : 'center' }), end);
 		await page.waitForTimeout(400);
 		await page.screenshot({ path: `${dir}/${name}.png` });
 	};
@@ -343,4 +369,29 @@ test('frames: On deck at 320 × 130 %, scrolled top and bottom, at 320 × 200 % 
 		await page.waitForTimeout(400);
 		await page.screenshot({ path: `${dir}/deck-320-130-stepper.png` });
 	});
+});
+
+// The PR's GIF frames: Get ready opens the subpage at 320, Back shows the song card. DECK_SHOTS=<dir> writes them.
+test('frames: Get ready opens On deck in the drawer at 320, and Back returns to the song card', async ({ room }) => {
+	const dir = process.env.DECK_SHOTS;
+	test.skip(!dir, 'DECK_SHOTS not set');
+	const { guest } = await room.open('theo', { guest: '/', host: '/search', tv: '/tv' });
+	const page = guest.page;
+	await page.setViewportSize({ width: 320, height: 640 });
+	await room.load('duet');
+	const bar = page.locator('[data-region="nowbar"]');
+	await expect(bar.getByRole('button', { name: 'Get ready' })).toBeVisible();
+	let n = 0;
+	const frames = async (count: number) => {
+		for (let i = 0; i < count; i++) {
+			await page.screenshot({ path: `${dir}/gif-${String(n++).padStart(3, '0')}.png` });
+			await page.waitForTimeout(60);
+		}
+	};
+	await frames(6);
+	await bar.getByRole('button', { name: 'Get ready' }).click();
+	await frames(14);
+	await page.getByRole('button', { name: 'Back', exact: true }).click();
+	await frames(14);
+	await page.screenshot({ path: `${dir}/deck-320-back.png` });
 });

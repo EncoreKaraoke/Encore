@@ -71,7 +71,7 @@ test('QA-11, AR-31: Back and Forward onto /turn while you wait show Waiting agai
 	world
 }) => {
 	test.setTimeout(120_000);
-	const { page, worker } = await withTurn(world, 'Bo');
+	const { page, worker } = await withTurn(world, 'Bo', { waiting: true });
 	const turn = page.locator('[data-region="turn"], [data-stand-in="turn"]');
 	try {
 		await page.goto('/you');
@@ -104,7 +104,7 @@ test('AR-33: opening the drawer pushes its entry, and Back closes it', async ({ 
 
 test('AR-34: a confirm adds no history entry, and Back closes it without leaving the page', async ({ world }) => {
 	test.setTimeout(120_000);
-	const { page, worker } = await withTurn(world, 'Di');
+	const { page, worker } = await withTurn(world, 'Di', { waiting: true });
 	// Reached in the app, as a phone reaches any page: the entry under it is the app's own, so Back is the app's.
 	await page.goto('/you');
 	await follow(page, '/turn');

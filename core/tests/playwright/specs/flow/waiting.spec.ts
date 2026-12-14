@@ -193,14 +193,17 @@ test('G-22 #4427: when the text size changes with Waiting open, the rows refit',
 	});
 });
 
-test('G-22-AT-07: when Sam becomes next the screen moves to On deck in place, with no navigation', async ({ room }) => {
+test('G-22-AT-07: when Sam becomes next the screen moves to On deck in its place, with no new entry', async ({
+	room
+}) => {
 	const page = await samOnTurn(room);
 	await room.load('jo');
 	await expect(page.locator(WAITING)).toBeVisible();
 	const length = await page.evaluate(() => history.length);
 	await room.load('duet');
 	await expect(page.locator('[data-turn-screen="deck"]').getByRole('heading', { name: "You're next" })).toBeVisible();
-	expect(new URL(page.url()).pathname).toBe('/turn');
+	// DL-BLD-205: On deck is the drawer's subpage, so `/turn` hands its entry over to `/now/deck`.
+	expect(new URL(page.url()).pathname).toBe('/now/deck');
 	expect(await page.evaluate(() => history.length)).toBe(length);
 });
 
@@ -214,7 +217,7 @@ async function follow(page: Page, href: string): Promise<void> {
 	await page.waitForURL((u) => `${u.pathname}${u.search}` === href);
 }
 
-test('G-22-AT-03: opened from Discover, Waiting turning into On deck keeps /turn and the history; Back returns to Discover', async ({
+test('G-22-AT-03: opened from Discover, Waiting turning into On deck takes its entry; Back returns to Discover', async ({
 	room
 }) => {
 	const { guest } = await room.open('jo', { guest: '/', host: '/search', tv: '/tv' });
@@ -225,7 +228,7 @@ test('G-22-AT-03: opened from Discover, Waiting turning into On deck keeps /turn
 	const length = await page.evaluate(() => history.length);
 	await room.load('duet');
 	await expect(page.locator('[data-turn-screen="deck"]').getByRole('heading', { name: "You're next" })).toBeVisible();
-	expect(new URL(page.url()).pathname).toBe('/turn');
+	expect(new URL(page.url()).pathname).toBe('/now/deck');
 	expect(await page.evaluate(() => history.length)).toBe(length);
 	await page.goBack();
 	await page.waitForURL((u) => u.pathname === '/');
