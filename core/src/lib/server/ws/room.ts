@@ -848,8 +848,9 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 							const room = viewOf(ws.data.singerId, syncEvent(state, deps));
 							ws.data.view = ws.data.role === 'tv' ? room : asPhone(room, ws);
 							if (ws.data.role === 'tv') ws.data.tv = tvSnapshotOf(ws, room);
-							// #5205: nothing missed, said, so the phone's "Connected again" waits for an answer as after a replay.
-							else send(ws, { t: 'delta', epoch: ring.epoch, from: frame.rev!, rev: frame.rev!, d: [] });
+							// #5205: nothing missed, said, so the phone's "Connected again" waits for an answer as after a replay,
+							// and the TV's T-16 leaves on it (§5, #4954).
+							send(ws, { t: 'delta', epoch: ring.epoch, from: frame.rev!, rev: frame.rev!, d: [] });
 						}
 						youUpMissed(ws);
 					});

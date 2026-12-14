@@ -43,7 +43,7 @@
 		gap: var(--enc-space-base);
 		inline-size: min(30rem, 100%);
 		text-align: center;
-		animation: flicker-on var(--enc-motion-duration-flicker-tv) steps(1, end) 1;
+		animation: tv-flicker-on var(--enc-motion-duration-flicker-tv) steps(1, end) 1;
 	}
 	.icon {
 		display: inline-flex;
@@ -86,21 +86,7 @@
 		/* T-07-AT-07: no pointer styling on a TV (a button's UA default is `default`). */
 		cursor: auto;
 	}
-	/* §10: the scene flickers on; reduced motion swaps it in. */
-	@keyframes flicker-on {
-		0% {
-			opacity: 0;
-		}
-		20% {
-			opacity: 0.6;
-		}
-		30% {
-			opacity: 0.2;
-		}
-		45% {
-			opacity: 1;
-		}
-	}
+	/* §10: the scene flickers on, on the shared stepped curve (TvApp's `tv-flicker-on`); reduced motion swaps it in. */
 	@media (prefers-reduced-motion: reduce) {
 		.t07 {
 			animation: none;

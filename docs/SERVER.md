@@ -936,8 +936,8 @@ queue and playback state was actually lost.
   in its intro is the `intro` scene, with that end as `introEndsAt`, until the countdown ends and the hub publishes
   the song playing. An intro held past its count (G-24's partner not ready, End the night's hold) stays `intro`, on
   "Here we go", while `now.state` is `intro` (#5353). `now.forRoom` marks a room song ("Everyone's up"). A turn whose
-  singer has no phone showing Start has no intro and goes straight to T-04 (#5361). The TV's `timings.songIntroMs` is
-  not the countdown: T-03 counts to `introEndsAt` (`autoStartSec`, or 30 s for "tap only").
+  singer has no phone showing Start has no intro and goes straight to T-04 (#5361). T-03 counts to `introEndsAt`
+  (`autoStartSec`, or 30 s for "tap only"); `timings` has no intro length (#5361).
   T-05's turn is the first in line (`waiting[0]`): while it is still being picked, T-02 shows, even with a song being
   made behind it (#5361).
 - **The TV feed additions (D-47).** The snapshot also carries:
@@ -1099,7 +1099,7 @@ queue and playback state was actually lost.
 - **Replay.** The ring keeps each broadcast's room-wide deltas, as a TV sees them, and nothing else: never the
   event that caused it. A replay sends the missed revs in one frame (`from` the first, `rev` the last; #5205), with
   `Turn.mine` set for the viewer, and this socket's `me` at the end. A hello with nothing missed gets one empty delta
-  at its rev, so the phone knows it has caught up. A delta logged while a surprise was hidden or held is flagged, and a replay that would include
+  at its rev, so the phone, or the TV leaving T-16 (#4954), knows it has caught up. A delta logged while a surprise was hidden or held is flagged, and a replay that would include
   one is answered with a snapshot instead: redacting it against today's queue could name a song whose hidden turn
   has since gone.
 - **Pacing.** A `hello` (up to 500 deltas, or a snapshot) and a `resync` each cost a whole room, so each socket gets

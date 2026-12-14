@@ -5,7 +5,7 @@ import './svelte-module';
 import { afterAll, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
-import type { PartySocket } from '$lib/party/client';
+import type { PartySocket, TvChannelStore } from '$lib/party/client';
 import type { RoomSnapshot } from '$lib/party/types';
 import { at } from '$test';
 
@@ -113,6 +113,54 @@ test("`online` on a socket still online tests it with a heartbeat, and doesn't r
 		win.dispatchEvent(new win.Event('offline'));
 		win.dispatchEvent(new win.Event('online'));
 		expect(sockets.length).toBe(dialled + 1);
+	} finally {
+		client.close();
+	}
+});
+
+test('T-16 (TV-43, §5, #4954): a hidden TV asks again when shown, and is caught up only once its hello is answered', () => {
+	const link: TvChannelStore = { connection: 'connecting', rev: 0, retryAt: null, clockOffsetMs: 0, catchingUp: false };
+	let visible = true;
+	const timers: (() => void)[] = [];
+	const sockets: FakeSocket[] = [];
+	const client = new PartyClient({
+		role: 'tv',
+		store: link,
+		tv: { snapshot() {}, delta() {} },
+		connect: () => {
+			const s = new FakeSocket();
+			sockets.push(s);
+			return s;
+		},
+		isVisible: () => visible,
+		isOnline: () => true,
+		setTimeoutFn: (fn) => timers.push(fn),
+		clearTimeoutFn: () => {}
+	});
+	client.open();
+	try {
+		sockets.at(-1)!.open();
+		expect(link.catchingUp).toBe(true);
+		sockets.at(-1)!.onmessage?.({ data: JSON.stringify({ t: 'snapshot', epoch: 'e1', rev: 1, room: {} }) });
+		expect(link.catchingUp).toBe(false);
+
+		// Hidden, a drop arms no retry on the backoff.
+		visible = false;
+		const armed = timers.length;
+		sockets.at(-1)!.onclose?.();
+		expect(link.connection).toBe('reconnecting');
+		expect(timers.length).toBe(armed);
+		expect(link.retryAt).toBeNull();
+
+		const dialled = sockets.length;
+		visible = true;
+		win.document.dispatchEvent(new win.Event('visibilitychange'));
+		expect(sockets.length).toBe(dialled + 1);
+		// Open is not caught up: the hello's "nothing missed" is.
+		sockets.at(-1)!.open();
+		expect(link.catchingUp).toBe(true);
+		sockets.at(-1)!.onmessage?.({ data: JSON.stringify({ t: 'delta', epoch: 'e1', from: 1, rev: 1, d: [] }) });
+		expect(link.catchingUp).toBe(false);
 	} finally {
 		client.close();
 	}

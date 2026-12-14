@@ -110,7 +110,12 @@
 	// TVS-06: how long the socket has been off, set once past T-16's threshold (`watchOutage`).
 	let offlineMs = $state(0);
 	const down = { since: null as number | null };
-	$effect(() => watchOutage(link.connection, down, (ms) => (offlineMs = ms)));
+	// T-16 §5 (#4954): back from an outage, the link counts as down until the hello's answer is applied, so T-16 (and
+	// Connected again) leaves on the room as it is now, not the last one painted.
+	const linked = $derived(
+		link.connection === 'online' && link.catchingUp && down.since !== null ? 'reconnecting' : link.connection
+	);
+	$effect(() => watchOutage(linked, down, (ms) => (offlineMs = ms)));
 	// T-07: the page's own sound, from its one AudioContext (`audioClock`, which T-08's tone plays through too); on a
 	// fixtures build, `?state=T-07` holds it blocked until a press.
 	let audio = $state<'ok' | 'blocked' | 'unknown'>('unknown');
@@ -214,7 +219,7 @@
 	$effect(() => {
 		// Only after T-16 itself (#4954 ruling 2): a drop T-04 rode out under its "Reconnecting..." tag has no band.
 		if (screen === 'T-16') wasOff = true;
-		if (link.connection !== 'online' || !wasOff) return;
+		if (linked !== 'online' || !wasOff) return;
 		wasOff = false;
 		const at = serverClock.now();
 		back = { at, until: at + BACK_MS };
@@ -654,7 +659,7 @@
 		/* Not filled forwards: its end is the scene's own opacity, and a held fill keeps the scene its own layer after it,
 		   beside the screen's flourish (TVS-28b). */
 		.scene[data-entering] {
-			animation: flicker-on var(--enc-motion-duration-flicker-tv) steps(1, end) backwards;
+			animation: tv-flicker-on var(--enc-motion-duration-flicker-tv) steps(1, end) backwards;
 		}
 	}
 	@keyframes power-down {
@@ -667,7 +672,8 @@
 			transform: scaleY(0.94);
 		}
 	}
-	@keyframes flicker-on {
+	/* Global: T-07, which flickers itself, takes the same stepped curve (#4954). */
+	@keyframes -global-tv-flicker-on {
 		0% {
 			opacity: 0.1;
 		}

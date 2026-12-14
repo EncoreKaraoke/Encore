@@ -493,7 +493,6 @@ export interface TvFeaturedCrate {
 
 /** Server constants carried in the snapshot, so the TV never hard-codes a hold. */
 export interface TvTimings {
-	songIntroMs: number;
 	noticeMs: number;
 	bandMs: number;
 	featuredMs: number;

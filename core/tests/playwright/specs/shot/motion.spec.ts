@@ -703,7 +703,8 @@ function tvConnection(dir: 'off' | 'on'): Make {
 					? 'New TV 1920x1080 on the lobby: the connection drops; after 3 s the lobby powers down and T-16 flickers on, "Trying again", its spinner turning (the one loop)'
 					: 'New TV 1920x1080 on T-16: the connection returns; the TV resyncs, T-16 powers down, the lobby flickers on and "Connected again" shows for 2 s',
 			stepMs: 33,
-			scale: 0.5,
+			// The return's GIF (lobby, QR and band) is over the 1.5 MB cap at 0.5.
+			scale: dir === 'on' ? 0.4 : 0.5,
 			columns: 5,
 			startTimeoutMs: 1_500,
 			open: async (opts) => {

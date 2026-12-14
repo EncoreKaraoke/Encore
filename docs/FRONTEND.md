@@ -4165,7 +4165,10 @@ too (#4954 ruling 1).
   was on entry, then "Trying again now..." once per attempt, so the seconds are never read. Each attempt is read on
   purpose: the backoff slows them, and a room with a screen reader hears that the box is still being tried (#5254). The spinner is a compositor
   `rotate`, a static arc under reduced motion.
-- **Back online:** the window's `online` dials at once, and the snapshot puts the room's screen back.
+- **Back online:** the window's `online` dials at once. T-16 leaves (and Connected again shows) once the hello is
+  answered, the snapshot or core's "nothing missed", not when the socket opens: `link.catchingUp` holds the outage
+  until then, so the room's screen never paints stale (§5, #4954).
+- **Hidden (TV-43, §12):** a drop while the page is hidden arms no retry; showing the page dials at once (#4954).
 - **A dial that hangs** (a box gone from the LAN) is dropped after `DIAL_TIMEOUT_MS`, 5 s, every time, so a cycle stays
   the 8 s backoff plus 5 s at most (#5269 ruling a).
 - **Reload while offline (DL-TV-22):** a Reload sent while the screen's socket has been silent past one ping and a
@@ -4312,7 +4315,8 @@ variant="words"`, LyricStage's own variant): three centred lines, prev, current 
 the server's `scenePayload.cards` (only cards with something true to say, R4C-14: the cards drop 0 counts, so no Songs sung or
 Cheers tonight card at 0, kept against the spec's "always" by #4954's ruling), each drawn from the recap's own
 `RecapSong` and names (`screens/finale.ts`, pure, and `recap/FinaleCard.svelte`: T-11's `RecapCard` is the three-card
-grid's, and the reel's card is centred, wider and has three more kinds).
+grid's, and the reel's card is centred, wider and has three more kinds; it takes T-11's type, a sign-face title and a
+black stat at .9, #4954).
 
 - **Layout:** "What a night" (48), one card at a time (595 wide, centred, opaque, `contain: layout paint`), then the
   pips and "2 of 6", whose place a live room notice takes. No corner QR and no host chip.
@@ -4359,7 +4363,8 @@ check says so.
   clears its flag and even offline (`screenOf` shows the intro, the stage or the room until the next snapshot, #5263;
   a song still in its intro is T-03's, counting to its `introUntil`, and the stage never plays one, #5352), and focus falls to
   `body` (`focus.ts`); a WebView that still refuses leaves it up with the button focused for another press.
-- **Motion:** the screen flickers on (`flicker-tv`); reduced motion swaps it in. Nothing else moves, and it schedules
+- **Motion:** the screen flickers on (`flicker-tv`), on the scenes' stepped curve (`TvApp`'s global
+  `tv-flicker-on`, #4954); reduced motion swaps it in. Nothing else moves, and it schedules
   no frames.
 - **Fixture:** on a fixtures build, `/tv?at=doors&state=T-07` holds the page's sound blocked until a press
   that lets it run; the room is unchanged. Specs: `tests/playwright/specs/tv/T-07.spec.ts` (its real-path test uses

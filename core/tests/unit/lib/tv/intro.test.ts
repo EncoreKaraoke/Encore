@@ -5,7 +5,7 @@ import { describe, expect, test } from 'bun:test';
 import type { PersonRef, RoomSnapshot, TvSnapshot, TvTurn } from '$lib/contract';
 import { buildFixture } from '$lib/server/dev/fixtures';
 import type { Moment, STATES } from '$lib/server/dev/fixture-registry';
-import { buildTvSnapshot, TV_TIMINGS } from '$lib/server/tv/tv-snapshot';
+import { buildTvSnapshot } from '$lib/server/tv/tv-snapshot';
 import { countText, introLeft, introView, nextStep } from '$lib/tv/screens/intro';
 
 // The server clock is a runes module (its offset is reactive).
@@ -157,7 +157,7 @@ describe("the fixture's T-03 states (§2)", () => {
 		expect(s.scene).toBe('intro');
 		expect(s.scenePayload).toEqual({
 			scene: 'intro',
-			introEndsAt: new Date(NOW + TV_TIMINGS.songIntroMs).toISOString()
+			introEndsAt: new Date(NOW + 5_000).toISOString()
 		});
 		const v = introView(s);
 		expect(v).toMatchObject({ kind: 'solo', a: 'Jo' });
