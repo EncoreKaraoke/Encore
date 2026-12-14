@@ -2,7 +2,8 @@
 # The model-survey bench arms (docs/benchmarks/MODEL-SURVEY.md §7). One arm a command, from the repo root:
 #
 #   bash docs/benchmarks/model-survey/bench-models.sh asr        # Whisper base vs turbo, Qwen3-ASR, Parakeet, Cohere
-#   bash docs/benchmarks/model-survey/bench-models.sh vad        # pyannote vs Silero v6 vs RMS, ASR fallback
+#   bash docs/benchmarks/model-survey/bench-models.sh asr-sizes  # the worker's whisper at base/small/medium x batch 4/8/16 (#4679)
+#   bash docs/benchmarks/model-survey/bench-models.sh vad       # pyannote vs Silero v6 vs RMS, ASR fallback
 #   bash docs/benchmarks/model-survey/bench-models.sh align-ja   # ja alignment: shipped vs reazon wav2vec2
 #   bash docs/benchmarks/model-survey/bench-models.sh align-en-xl  # en alignment: HUBERT_ASR_LARGE vs XLARGE
 #   bash docs/benchmarks/model-survey/bench-models.sh sep-duality  # melband/htdemucs vs the Duality students
@@ -15,7 +16,7 @@
 #    prints the metrics and writes results-<arm>.md and a results.jsonl row per model into BENCH_OUT.
 #
 # The corpus arms also read the alignment bench root (ENCORE_BENCH_ROOT, default ~/encore-bench): asr and vad
-# add every Jamendo, caption and AMLL song with a vocals stem there; align-ja needs the AMLL ja songs and
+# (and asr-sizes) add every Jamendo, caption and AMLL song with a vocals stem there; align-ja needs the AMLL ja songs and
 # align-en-xl the recorded English set. sep-cpu and sep-ceiling exit 2: no candidate passes the trust rule.
 #
 # Environment (all optional):
@@ -42,8 +43,8 @@ die() {
 say() { printf '\n=== %s ===\n' "$*"; }
 
 case "$ARM" in
-asr | vad | align-ja | align-en-xl | sep-duality | shift | sep-cpu | sep-ceiling) ;;
-*) die "usage: bench-models.sh asr|vad|align-ja|align-en-xl|sep-duality|shift|sep-cpu|sep-ceiling (MODEL-SURVEY.md §7)" ;;
+asr | asr-sizes | vad | align-ja | align-en-xl | sep-duality | shift | sep-cpu | sep-ceiling) ;;
+*) die "usage: bench-models.sh asr|asr-sizes|vad|align-ja|align-en-xl|sep-duality|shift|sep-cpu|sep-ceiling (MODEL-SURVEY.md §7)" ;;
 esac
 cd "$ROOT"
 

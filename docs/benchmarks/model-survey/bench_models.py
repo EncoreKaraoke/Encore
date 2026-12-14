@@ -388,6 +388,9 @@ ASR_MODELS = (
     "nvidia/parakeet-tdt-0.6b-v3",
     "CohereLabs/cohere-transcribe-2.0",
 )
+#: The `asr-sizes` arm (#4679 item 3): the worker's own path at each checkpoint `ENCORE_ASR_MODEL` takes
+#: and each `ENCORE_ASR_BATCH` the GPU pick chooses from, `shipped:whisper-<checkpoint>@<batch>`.
+ASR_SIZE_MODELS = tuple(f"shipped:whisper-{m}@{b}" for m in ("base", "small", "medium") for b in (4, 8, 16))
 QWEN_LANGUAGE = {"en": "English", "zh": "Chinese", "ja": "Japanese", "ko": "Korean"}
 #: Models that do not cover all of en/zh/ja/ko: only these languages' songs are decoded (per the model card).
 ASR_LANGUAGES = {"nvidia/parakeet-tdt-0.6b-v3": frozenset({"en"})}
@@ -404,17 +407,21 @@ def windows(audio: np.ndarray, limit: float = 30.0) -> list[np.ndarray]:
 def transcriber(model_id: str) -> tuple[Callable[[np.ndarray, str], str], str]:
     """A `(audio, language) -> text` for one model, and the commit it loaded. Whisper and Qwen decode the
     same fixed 30 s windows; the shipped row runs the worker's own transcriber, VAD included."""
-    if model_id == "shipped:whisper-base":
+    if model_id.startswith("shipped:whisper-"):
         from encore_worker.adapters.ml import WhisperTranscriber
 
-        shipped = WhisperTranscriber(device="cpu" if device() == "mps" else device(), checkpoint="base")
+        checkpoint, _, batch = model_id.removeprefix("shipped:whisper-").partition("@")
+        sized = {"batch_size": int(batch)} if batch else {}
+        shipped = WhisperTranscriber(
+            device="cpu" if device() == "mps" else device(), checkpoint=checkpoint, **sized
+        )
 
         def run_shipped(audio: np.ndarray, language: str) -> str:
             path = Path(os.environ["BENCH_WORK"]) / "shipped-input.wav"
             sf.write(path, audio, RATE, subtype="FLOAT")
             return " ".join(str(s["text"]) for s in shipped.transcribe(str(path), language=language).segments)
 
-        return run_shipped, "worker default"
+        return run_shipped, f"worker path, {checkpoint}" + (f", batch {batch}" if batch else "")
     import torch
 
     folder, sha = fetch(model_id)
@@ -531,10 +538,10 @@ def asr_one(model_id: str, cases_file: Path) -> dict[str, Any]:
     }
 
 
-def arm_asr(out: Path, cases: Sequence[Case]) -> None:
+def arm_asr(out: Path, cases: Sequence[Case], models: Sequence[str] = ASR_MODELS, arm: str = "asr") -> None:
     cases_file = write_cases(out, cases)
     rows = []
-    for model_id in ASR_MODELS:
+    for model_id in models:
         print(f"\n=== asr: {model_id} on {len(cases)} songs ===", flush=True)
         python = sys.executable
         if model_id in OWN_VENV:
@@ -546,8 +553,18 @@ def arm_asr(out: Path, cases: Sequence[Case]) -> None:
         kept = {k: result[k] for k in ("model", "revision", "rtf", "seconds")}
         rows.append({**kept, "peak_mib": peak, **rates})
         name = model_id.replace("/", "_").replace(":", "_")
-        (out / f"asr-{name}.json").write_text(json.dumps(result, indent=1, ensure_ascii=False))
+        (out / f"{arm}-{name}.json").write_text(json.dumps(result, indent=1, ensure_ascii=False))
     rate_columns = sorted({k for r in rows for k in r if k.endswith("%")})
+    columns = ["model", "revision", *rate_columns, "rtf", "seconds", "peak_mib"]
+    if arm == "asr-sizes":
+        note = (
+            f"The worker's own whisper path (whisperx, VAD, CTranslate2 on {device()}, CPU on mps) at each "
+            "checkpoint and batch. WER (en) / CER (zh, ja, ko) against the truth lyrics, summed over songs; "
+            "RTF = decode time / audio time, warm. A bigger default needs a lower error rate in every "
+            "language at an RTF this device can afford (#4679)."
+        )
+        write_rows(out, arm, rows, columns, note)
+        return
     note = (
         "WER (en) / CER (zh, ja, ko) against the truth lyrics, summed over songs; RTF = decode time / audio "
         "time, warm. Shipped = the worker's own path (whisperx, VAD, CTranslate2 on CPU); the others decode "
@@ -555,7 +572,7 @@ def arm_asr(out: Path, cases: Sequence[Case]) -> None:
         "Parakeet decodes the en songs only. GO: every language below shipped, with no song's text gone "
         "(asr-*.json holds each song's text)."
     )
-    write_rows(out, "asr", rows, ["model", "revision", *rate_columns, "rtf", "seconds", "peak_mib"], note)
+    write_rows(out, arm, rows, columns, note)
 
 
 # ── vad ────────────────────────────────────────────────────────────────────────────────────────────
@@ -1132,7 +1149,7 @@ REFUSED_ARMS = {
     "sep-cpu": "SCNet XL IHF ships .ckpt (pickle) weights only, from a personal release.",
     "sep-ceiling": "BS-RoFormer Leap Xe is a personal upload with no licence and .ckpt (pickle) weights.",
 }
-ARMS = ("asr", "vad", "align-ja", "align-en-xl", "sep-duality", "shift", *REFUSED_ARMS)
+ARMS = ("asr", "asr-sizes", "vad", "align-ja", "align-en-xl", "sep-duality", "shift", *REFUSED_ARMS)
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -1162,9 +1179,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     os.environ["BENCH_WORK"] = str(out)
-    if args.arm in ("asr", "vad"):
+    if args.arm in ("asr", "vad", "asr-sizes"):
         cases = corpus_cases(args.clip, out)
-        (arm_asr if args.arm == "asr" else arm_vad)(out, cases)
+        if args.arm == "asr-sizes":
+            arm_asr(out, cases, ASR_SIZE_MODELS, args.arm)
+        else:
+            (arm_asr if args.arm == "asr" else arm_vad)(out, cases)
     elif args.arm == "align-ja":
         arm_align_ja(out, args.clip)
     elif args.arm == "align-en-xl":
