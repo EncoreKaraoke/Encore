@@ -302,7 +302,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		if (code) return void send(ws, { t: 'reject', opId, code });
 		// No event of its own: the broadcast carries the `cheers` delta, whose `recent` the TV's lane flies.
 		broadcast(null, { cheered: true });
-		ackOnce(ws, opId);
+		afterCommand(() => ackOnce(ws, opId));
 	}
 	/** One line op (D-04, D-11): the hub's apply, then its follow-ups, then the answer. */
 	function lineCmd(ws: Ws, opId: string, op: LineOp, deps: HubDeps): void {
@@ -323,9 +323,11 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const plan = fresh ? undoPlanOf(op, result, was.entries, ws.data.singerId) : null;
 		const undo = plan ? lineUndo.tokenOfPlan(plan, was, ws.data.singerId!, state.entries, state.stageTurns) : undefined;
 		// The sender's own change goes out with its ack, not a window later; everyone else still batches.
-		ws.data.frames?.flush();
-		if (fresh) ackOnce(ws, opId, undo);
-		else send(ws, { t: 'ack', opId, rev: ring.rev });
+		afterCommand(() => {
+			ws.data.frames?.flush();
+			if (fresh) ackOnce(ws, opId, undo);
+			else send(ws, { t: 'ack', opId, rev: ring.rev });
+		});
 	}
 	/** `line.undo` (D-04): the inverse against the line as it is now, once. */
 	function undoCmd(ws: Ws, opId: string, undo: UndoToken, deps: HubDeps): void {
@@ -343,8 +345,10 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		}
 		reconcileOnReady(deps);
 		refreshMembership();
-		ws.data.frames?.flush();
-		ackOnce(ws, opId);
+		afterCommand(() => {
+			ws.data.frames?.flush();
+			ackOnce(ws, opId);
+		});
 	}
 	/** One playback op (D-05): applied once per `opId`, its notice to the room and the TV naming the turn it touched, and
 	 *  a skip of someone else's song acked with its Undo. */
@@ -363,7 +367,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const by = app.singers.byId(ws.data.singerId!);
 		if (result.notice && by)
 			roomChanged({ ...result.notice, by: personRefOf(by), at: new Date(app.now()).toISOString() });
-		ackOnce(ws, opId, result.undo);
+		afterCommand(() => ackOnce(ws, opId, result.undo));
 	}
 	/** This person's (or singer's) newest finished performance of the song (D-37's "remembered per song"). */
 	const lastSung = (singerId: string, songId: string) =>
@@ -414,7 +418,6 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		sendSnapshot(ws, ring.epoch, ring.rev, ws.data.tv ?? ws.data.view);
 	}
 
-	const resync = guarded('room:resync', () => broadcast(null));
 	// The TV screens, their cards and T-05's making facts (`room-tv.ts`).
 	const { holds, timedBroadcast, turnWaits, askFeatured, armHold, liveSteps, tvSnapshotOf, tvCards } = createRoomTv({
 		app,
@@ -500,7 +503,35 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	 *  rebuild (a reaction in a 30-phone room was 30 rooms built and diffed to send them one row). Nor is the room
 	 *  read again: it is the one last sent with the new cheers, and a change no publish carried yet waits for the next
 	 *  broadcast, as it would were no one cheering. */
+	// The broadcast a command is waiting to send (`broadcast`); a command that threw leaves one of its own number.
+	let waiting: { command: number; e: ServerEvent | null; cheered: boolean } | null = null;
 	function broadcast(e: ServerEvent | null, { cheered = false }: { cheered?: boolean } = {}): void {
+		const command = state.command;
+		if (command === null) return broadcastNow(e, cheered);
+		// One publish per command (#5428 slice 6): inside one, a broadcast waits for its commit, and all of a command's
+		// become one rev. Its event is kept when it decides how the burst goes out: a playback change's flush, or a
+		// `nowplaying:changed` that may be skipped when it is all there is.
+		if (waiting?.command === command) {
+			const kept = waiting.e?.type === 'playback:state' ? waiting.e : e?.type === 'playback:state' ? e : null;
+			const both = waiting.e?.type === 'nowplaying:changed' && e?.type === 'nowplaying:changed';
+			waiting = { command, e: kept ?? (both ? e : null), cheered: waiting.cheered && cheered };
+			return;
+		}
+		waiting = { command, e, cheered };
+		state.afterCommit(sendWaiting);
+	}
+	function sendWaiting(): void {
+		const w = waiting;
+		waiting = null;
+		if (w) broadcastNow(w.e, w.cheered);
+	}
+	/** After the command's commit, its broadcast, then `fn` (its ack): at once outside a command. */
+	const afterCommand = (fn: () => void) =>
+		state.afterCommit(() => {
+			sendWaiting();
+			fn();
+		});
+	function broadcastNow(e: ServerEvent | null, cheered: boolean): void {
 		const topic = broadcastTopicFor(app.activeRoomId);
 		// The card on show as this broadcast begins: building the views below can run it out (#5475).
 		const cardOnShow = holds.endsAt();
@@ -614,9 +645,11 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		settleEndAfter(app);
 		broadcast(null);
 		const topic = broadcastTopicFor(app.activeRoomId);
-		for (const notice of notices)
-			for (const ws of roomSockets)
-				if (ws.data.role !== 'tv' && ws.isSubscribed(topic)) send(ws, { t: 'event', e: { kind: 'notice', notice } });
+		afterCommand(() => {
+			for (const notice of notices)
+				for (const ws of roomSockets)
+					if (ws.data.role !== 'tv' && ws.isSubscribed(topic)) send(ws, { t: 'event', e: { kind: 'notice', notice } });
+		});
 	}
 	// D-11: a song that failed on stage is the TV's band alone (T-06), held for its 5 s like a notice; the phones have
 	// their own (G-25's sheet, `fail.room`).
@@ -908,11 +941,12 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 							else unrouted(op);
 						});
 					} catch (err) {
-						// #3808: an op that threw part-way may have changed the room in memory, though none of its writes reached
-						// disk. Its sender is told, and every screen is sent the room as it now is.
-						console.error(`[room:cmd] ${frame.op.op} failed, resyncing the room: ${errorLine(err)}`);
+						// #3808, #5428 slice 6: an op that threw part-way is rolled back, on disk and in the line's memory, and its
+						// broadcast and ack were never sent, so no screen has anything to unlearn. Only its sender is told.
+						// shortcut: memory outside the line (a TV notice, a cheer count) is not rolled back, and shows with the
+						// next broadcast; give it a rollback of its own if one ever needs to.
+						console.error(`[room:cmd] ${frame.op.op} failed, rolled back: ${errorLine(err)}`);
 						send(ws, { t: 'reject', opId: frame.opId, code: 'internal' });
-						resync();
 					}
 					return true;
 				}

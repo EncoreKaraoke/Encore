@@ -531,6 +531,36 @@ test('#5428 slice 5: the add-all Undo takes the whole batch out in one transacti
 	expect(runs).toEqual([3]);
 });
 
+test('#5428 slice 6: an add-all Undo that throws part-way takes nothing out of the line', async () => {
+	const app = installApp();
+	const { theo, id } = await fixture(app);
+	const r = await previewThenAdd(app, theo.sessionToken, id);
+	const added: string[] = r.added.added;
+	app.clock.at += 60_000; // past the write cap the fixture spent
+	const before = app.state.entries;
+	const apply = app.state.applyQueueOp.bind(app.state);
+	let removes = 0;
+	const spy = spyOn(app.state, 'applyQueueOp').mockImplementation((op, extra) => {
+		if (op.op === 'line.remove' && ++removes === 2) throw new Error('part-way');
+		return apply(op, extra);
+	});
+	const realError = console.error;
+	console.error = () => {};
+	try {
+		const res = await undoRoute(
+			event(`/api/me/playlists/${id}/add-all/undo`, 'POST', theo.sessionToken, { id }, { turnIds: added })
+		);
+		expect(res.status).toBe(500);
+	} finally {
+		spy.mockRestore();
+		console.error = realError;
+	}
+	// The first remove ran before the throw, and is rolled back with it: all three turns are still in the line.
+	expect(removes).toBe(2);
+	expect(added.every((t) => app.state.entries.some((e) => e.id === t))).toBe(true);
+	expect(app.state.entries).toEqual(before);
+});
+
 test('#5377: a gone seat in a full room cannot Add all its way back in past the phone cap', async () => {
 	const before = process.env.ENCORE_MAX_PHONES;
 	process.env.ENCORE_MAX_PHONES = '2';

@@ -1031,8 +1031,12 @@ queue and playback state was actually lost.
     - A change outside a command (an HTTP route, a job's event) is written at once. Only the TV's position reports,
       about 4 a second, wait `flushDelayMs` (250 ms) and go out as one write. The add-all Undo (`undoAddAll`) is one
       transaction too, so its batch leaves the line in one write or not at all (slice 5).
-    - A command that throws rolls all of it back. Memory keeps what the command did until slice 6, so the line is
-      written again on the retry timer, as the room is resynced to it.
+    - A command that throws rolls all of it back: its writes, and the line and playback in memory. Its sender is
+      rejected `internal`, and no screen is sent anything, so there is no resync (slice 6). Room memory outside the
+      line (a TV notice, a cheer count) is not rolled back, and shows with the next broadcast.
+    - <a id="one-publish-per-command"></a>One publish per command (slice 6): inside a command, a broadcast waits for
+      the commit (`state.afterCommit`), and all of a command's broadcasts are one ring rev. Its ack goes after it, so
+      the ack's rev is the command's own.
     - A failed line write on its own (a full disk) rolls back to its savepoint and is retried with backoff. The
       command's other writes still land, and a stage timer's failure never throws.
     - The row diff writes only the turns that changed. One changed turn costs about 2 ms where the old full replace

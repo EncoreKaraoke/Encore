@@ -1,5 +1,5 @@
 // #3808 review: a phone's own socket op, on the real room channel. A line.remove of One more song's turn settles it
-// onto the next waiting turn, and an op that throws part-way is rejected to its sender while every screen is resynced.
+// onto the next waiting turn, and an op that throws part-way is rejected to its sender and rolled back.
 import { afterAll, afterEach, beforeAll, expect, spyOn, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -166,14 +166,14 @@ test("a react's resend gets its first ack back, not a second count or a cooldown
 	}
 });
 
-test('an op that throws part-way is rejected to its sender, and every screen is sent the room as it now is', () => {
+test('an op that throws part-way is rejected to its sender, rolled back, and no screen hears of it', () => {
 	const { maya, theo } = line();
 	app.rooms.setEndAfter(app.activeRoomId, null);
 	room.flushTo(theo.ws);
 	const heard = theo.frames.length;
 	const err = spyOn(console, 'error').mockImplementation(() => {});
 	spies.push(err);
-	// The op's first write lands, then the room's next write fails: memory keeps the half-change.
+	// The op's change is made in memory, then the room's next write fails part-way.
 	const apply = app.state.applyQueueOp.bind(app.state);
 	const op = spyOn(app.state, 'applyQueueOp').mockImplementation((queueOp) => {
 		apply(queueOp);
@@ -183,8 +183,10 @@ test('an op that throws part-way is rejected to its sender, and every screen is 
 	expect(() => room.envelope(maya.ws, remove('op-2', 'e-1'), room.depsFor(maya.ws))).not.toThrow();
 	expect(maya.frames).toContainEqual(expect.objectContaining({ t: 'reject', opId: 'op-2', code: 'internal' }));
 	room.flushTo(theo.ws);
-	// The op never reached its own publish, so this delta is the resync's: Theo is told the line changed.
-	expect(app.state.entries.map((e) => e.id)).toEqual(['e-2']);
-	expect(theo.frames.slice(heard).filter((f) => f.t === 'delta').length).toBeGreaterThan(0);
+	// #5428 slice 6: the half-change is rolled back with the transaction, so the line is as it was, and with
+	// nothing changed Theo is sent nothing: no resync to unlearn it.
+	expect(app.state.entries.map((e) => e.id)).toEqual(['e-1', 'e-2']);
+	expect(theo.frames.slice(heard).filter((f) => f.t === 'delta')).toEqual([]);
+	expect(maya.frames.some((f) => f.opId === 'op-2' && f.t === 'ack')).toBe(false);
 	expect(err.mock.calls.flat().map(String).join('\n')).toContain('SQLITE_BUSY');
 });

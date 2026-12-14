@@ -50,6 +50,9 @@ export class AuthoritativeState {
 	// Memory has changed since the last write. Inside `atomically` (depth > 0) the write waits for the end of it.
 	#dirty = false;
 	#depth = 0;
+	// What waits for the command's commit (`afterCommit`), and which command it is (`command`).
+	#afterCommit: (() => void)[] = [];
+	#commands = 0;
 	#orderingOf: () => Ordering;
 	// Monotonic source of the server-owned `addedAt` stamp, re-stamped on every add at the hub seam (nextAddedAt) so the ordering input a room ranks singers by is never client-minted. Seeded on hydrate from the max persisted stamp so the monotonic guarantee holds across a reboot, not just within one process lifetime.
 	#lastAddedAt = 0;
@@ -224,15 +227,25 @@ export class AuthoritativeState {
 	}
 
 	/** Runs one command: every write it makes, the room's own and its callbacks' (a sung record, a job), goes in one
-	 *  transaction with the changed queue and playback rows, written once at its end (#5428). A throw rolls all of
-	 *  that back. Memory keeps what the command did until slice 6, so it is written again on the retry timer, as the
-	 *  room is resynced to it. Nested calls join the outer one. */
+	 *  transaction with the changed queue and playback rows, written to disk once, at its end (#5428). A throw rolls
+	 *  all of that back, on disk and in this store's memory, and drops what waited for the commit (`afterCommit`), so
+	 *  no screen hears of it. Nested calls join the outer one. */
 	atomically<T>(run: () => T): T {
 		if (this.#depth) return run();
 		this.#depth++;
+		this.#commands++;
+		const was = {
+			entries: this.#entries,
+			playback: this.#playback,
+			rev: this.#rev,
+			headRev: this.#headRev,
+			stageTurns: this.#stageTurns,
+			positionAt: this.#positionAt
+		};
+		let out: T;
 		try {
 			const atomic = this.#persistence.atomic ?? ((f: () => T) => f());
-			return atomic(() => {
+			out = atomic(() => {
 				const out = run();
 				// A failed line write (a full disk) is rolled back to its own savepoint and retried, as outside a command,
 				// so the command's other writes still land and a stage timer's failure never kills the party.
@@ -240,12 +253,40 @@ export class AuthoritativeState {
 				return out;
 			});
 		} catch (err) {
+			this.#afterCommit = [];
+			this.#entries = was.entries;
+			this.#playback = was.playback;
+			this.#rev = was.rev;
+			this.#headRev = was.headRev;
+			this.#stageTurns = was.stageTurns;
+			this.#positionAt = was.positionAt;
+			// The rollback forgot the rows on disk (`persistence.ts`), so the next write puts this room's rows back whole.
 			this.#dirty = true;
 			this.#scheduleFlush();
 			throw err;
 		} finally {
 			this.#depth--;
 		}
+		// Committed: the command's broadcast and its ack go out now, in the order they were asked for (#5428 slice 6). One
+		// that throws is logged, not thrown: the command is on disk, so its caller must not read it as failed.
+		for (const fn of this.#afterCommit.splice(0))
+			try {
+				fn();
+			} catch (err) {
+				console.error(`[state] after a command's commit: ${errorLine(err)}`);
+			}
+		return out;
+	}
+
+	/** The command running now, as a number no other command has; null outside one. */
+	get command(): number | null {
+		return this.#depth ? this.#commands : null;
+	}
+
+	/** Runs `fn` once the running command commits, and never when it throws; outside a command, at once. */
+	afterCommit(fn: () => void): void {
+		if (this.#depth) this.#afterCommit.push(fn);
+		else fn();
 	}
 
 	#changed(): void {

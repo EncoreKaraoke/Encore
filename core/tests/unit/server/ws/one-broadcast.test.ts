@@ -169,6 +169,27 @@ test('#4242: a nowplaying:changed that finds the room moved still reaches every 
 	expect(told).toBeDefined();
 });
 
+test('#5428 slice 6: a command that publishes twice is one rev, sent once it commits', async () => {
+	const { state } = getApp();
+	const add = (id: string, at: number) =>
+		state.applyQueueOp({
+			op: 'line.add',
+			entry: { id, singerId: ana.id, mediaId: 'm1', status: 'queued', rotationSeq: at, addedAt: at }
+		});
+	const at = frames.length;
+	state.atomically(() => {
+		add('e7', 7);
+		emitNowPlaying(deps());
+		add('e8', 8);
+		emitNowPlaying(deps());
+	});
+	const upserted = (f: Frame, id: string) => f.d?.some((x) => x.type === 'turn.upsert' && x.turn?.id === id);
+	const told = await until(() => frames.slice(at).find((f) => f.t === 'delta' && upserted(f, 'e8')));
+	// Each publish was a rev of its own: now the two adds are one, in one frame.
+	expect(told && upserted(told, 'e7')).toBe(true);
+	expect((told as { from?: number }).from).toBe(told!.rev);
+});
+
 test('a reaction sends each phone only the cheers row, and its view keeps the new cheers', async () => {
 	const app = getApp();
 	const bo = app.singers.create('Bo', 2, app.now(), app.activeRoomId);
