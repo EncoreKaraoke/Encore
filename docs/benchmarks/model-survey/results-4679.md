@@ -14,6 +14,7 @@ which the worker reads as 16 GiB). Main's code; whisper `base`. Memory is the wo
 
 The repeat ran `bench-queue.sh`'s own driver against the same stack (with the reference mixes `prepare.py`
 builds, so the input files differ slightly), which also proves that driver before a Mac runs it.
+On this evidence `TWO_JOBS_MIN_RAM_GB` went from 23 to 15 GiB, so a 16 GB box with 8 cores now runs 2.
 
 ## Whisper size and batch (`bench-models.sh asr-sizes`, CPU)
 

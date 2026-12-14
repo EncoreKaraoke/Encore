@@ -338,7 +338,7 @@ Every song was faster alone in both 8-core pairs (separation 5–12% sooner). In
 ran beside which moved the single songs both ways, but each makespan was 5–7% shorter. The published
 words were identical, text and timing, in every pair, and every stem was non-silent and within one 16-bit
 step of the other arm's (bit-identical where both ran the same `-j`). At 32 cores with two songs at `-j 4`
-each, the worker peaked at 12.7 GiB (cgroup peak, page cache included), under the 23 GiB two jobs need.
+each, the worker peaked at 12.7 GiB (cgroup peak, page cache included), under the 23 GiB two jobs then needed (15 GiB since #4679, §9.2).
 
 End to end, 3 songs picked at once through core on the same box, runs alternating main and the pool:
 
@@ -1233,11 +1233,14 @@ between its chunks, and its progress is the share of chunks done.
 
 ### 9.2 Concurrency and the warm-up pick themselves
 
-**Concurrency is auto 2 on a CPU box with 8 cores and 24 GB of RAM, else 1** (`hardware.resolve_concurrency`),
+**Concurrency is auto 2 on a CPU box with 8 cores and 16 GB of RAM, else 1** (`hardware.resolve_concurrency`),
 and 1 on a GPU or MPS device. The RAM is the smaller of the machine's and the tightest cgroup limit, the
 process's own cgroup and each parent included, so `docker --memory` and a systemd unit's `MemoryMax=` count.
 A cgroup's free RAM leaves out its inactive page cache, which the kernel drops under pressure (#4612). The
-cut-off is 23 GiB, because Linux reports a 24 GB box as about 23.4 GiB (#4614). #1177 kept 2 as an opt-in
+cut-off is 15 GiB, because Linux reports a 16 GB box as about 15.5 GiB (#4614). It was 23 GiB until #4679
+measured an 8-core worker held to 16 GB: 3 songs queued at once were all ready in 387 s at 2 jobs against
+476 s at 1, every song ready, at a 7.0 GiB peak RSS (8.3 GiB with page cache;
+`docs/benchmarks/model-survey/results-4679.md`). #1177 kept 2 as an opt-in
 because a song picked alone was slower at 2. Part of that was each separator held to `cores ÷ 2` with nothing else running, so a separator now takes the cores divided
 by the jobs running as it starts (`Profile.separator_share`), and its demucs `-j` follows those cores
 (`Profile.demucs_share`): a song alone gets `-j 4` from all 32, as at 1 job, on half the threads (below); two at once get 16 and `-j 4`

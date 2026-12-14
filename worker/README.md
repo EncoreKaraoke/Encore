@@ -324,7 +324,7 @@ the model and its `-j` pool workers loaded for the songs after it (`adapters/dem
 4 GB of RAM or 5 GB of disk where the models are cached is free, since loading early would only crowd the
 first song or fill the disk (`hardware.resolve_warmup`).
 
-Concurrency is auto 2 on a CPU box with at least 8 cores and 23.0 GiB of RAM, which a 24 GB box
+Concurrency is auto 2 on a CPU box with at least 8 cores and 15.0 GiB of RAM, which a 16 GB box
 reports (a cgroup's memory limit counting), else 1. The cores are physical where Linux sysfs says which threads share one, so a 4-core
 8-thread box keeps 1; elsewhere the logical count stands. It is always 1 on a GPU or MPS device, where the
 separators take turns on the card. At 2,
@@ -344,7 +344,7 @@ and 17% sooner at 2, at a 7.5 GiB peak on 8 cores (aarch64; no x86 box measured 
 | `ENCORE_WORKER_TOKEN_FILE` | unset | the file core writes its token to when it has no `ENCORE_WORKER_TOKEN` (compose and `dev.sh` set it). Read at every dial, so a worker that starts first picks it up once core writes it |
 | `ENCORE_WORKER_ID` | the id saved in `<ENCORE_DBOS_DB>.worker-id`: `worker-` plus 6 random hex digits, e.g. `worker-3fa2c1`, made at the first start | this worker's id. Core treats a repeated id as the same worker reconnecting, so two live workers must never share one. Unset, the worker keeps its saved id for as long as its state lives, whatever its MAC or hostname do; a state file from before the id was saved keeps the id it had. Set, it wins and nothing is saved |
 | `ENCORE_WORKER_VERSION` | the build's | the version sent in `hello`. Unset, it's the build's, as core's is: `ENCORE_VERSION` (the image's build arg, which `dev.sh compose` sets), else `git describe` of the checkout, else `dev` |
-| `ENCORE_WORKER_CONCURRENCY` | auto: 2 on a CPU box with 8 physical cores and 23.0 GiB (a 24 GB box), else `1` | jobs at once (above). Above 1, each separator child's threads are the cores divided by the jobs running when it starts |
+| `ENCORE_WORKER_CONCURRENCY` | auto: 2 on a CPU box with 8 physical cores and 15.0 GiB (a 16 GB box), else `1` | jobs at once (above). Above 1, each separator child's threads are the cores divided by the jobs running when it starts |
 | `ENCORE_THREADS` | auto: on CPU all cores (each separator child `cores ÷ jobs running`), else torch's own | torch's intra-op threads, and `OMP_NUM_THREADS`/`MKL_NUM_THREADS` for the demucs and roformer children; set, it is used for both, and for voice detection too |
 | `ENCORE_VAD_THREADS` | `ENCORE_THREADS` when that is set, else auto: on CPU measured at boot by the warm-up (a quarter, half or all of the cores, whichever runs the VAD fastest), or half the cores at most 16 with the warm-up off; else torch's own | torch threads for the pyannote models alone: whisperx's voice detection, which runs inside every transcription, and the diarizer. On a 32-core box their pass is 5–12× slower at 32 threads than at 16 (proposal 40, `docs/arch/05-worker.md` §9.2) |
 | `ENCORE_EMISSION_THREADS` | `ENCORE_THREADS` when that is set, else auto: all cores on CPU, else torch's own | torch threads for the alignment model's emission pass, prefetched beside whisper or not, so every word score is the same whichever path made it (`docs/arch/05-worker.md` §9.2) |
