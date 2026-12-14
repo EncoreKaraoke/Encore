@@ -547,12 +547,16 @@ Every flat id-keyed set goes through `makeRegistry`; the two-level separator reg
   advertises `stems:melband-mlx` and the profile still holds the default `demucs`/`htdemucs` pair, dispatch
   sends `melband`/`melband-kim-vocal-2` instead (`settingsOn` in `dispatch.ts`). The #3955 bench on an M5 Pro
   ran it at about a tenth of CPU roformer's time with instrumental SI-SDR within 0.5 dB, and htdemucs is the
-  worst-ranked pair. The pair is chosen per worker, so another worker's pick is unchanged, and it is
-  recomputed from the job's worker at completion: the song records melband, and since melband ties the
-  roformer upgrade at 35, no `stems-upgrade` is queued after it. A hand pick wins: a profile pair other than
-  the default, the worker's own `stems` engine or model override, a pinned remake, or a quality ceiling under
-  rank 35. The profile stores its whole pair, so a profile set by hand to htdemucs reads as the default; to keep a
-  Mac on htdemucs, set that worker's own stems model. The queue's time estimate still uses the profile's pair.
+  worst-ranked pair. The pair is chosen per worker at assignment, so another worker's pick is unchanged, and
+  the hub keeps the pair each stems job was sent: the completion is ranked by it even when the worker has gone
+  or an override changed meanwhile, so the song records melband, and since melband ties the roformer upgrade
+  at 35, no `stems-upgrade` is queued after it. A job given back goes to whichever worker is free and is
+  ranked by what that one ran. "Test this worker" sends the same pair. A hand pick wins: a profile pair other
+  than the default, the worker's own `stems` engine or model override, a pinned remake, or a quality ceiling
+  under rank 35. The profile stores its whole pair, so a profile set by hand to htdemucs reads as the default;
+  to keep a Mac on htdemucs, set that worker's own stems model. Routing still scores a Mac by htdemucs's
+  rank and download state, so a Mac fetches melband's weights on its first job, and the queue's time
+  estimate still uses the profile's pair.
 - **`liveSelectable: false` means upgrade-only** and must never be offered as the live default.
 - **Cost numbers are measurements on ONE box.** `rtFactor` is a ratio for UI estimation and NEVER a gate;
   `provenance: 'estimated'` must never be cited as evidence. Two traps: `cpuPrecision` REVERSES per

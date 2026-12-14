@@ -61,7 +61,7 @@ export interface WorkerTestDeps {
 	settings?: () => Parameters<typeof workerDoes>[2];
 	/** True while the worker has a party job assigned or running: a test waits for the room's songs. */
 	busy: (workerId: string) => boolean;
-	params: (jobType: JobType, media: Media, jobId: string) => JobParams;
+	params: (jobType: JobType, media: Media, jobId: string, workerId: string) => JobParams;
 	writeRef: (ref: string, bytes: Uint8Array) => Promise<void>;
 	deleteRefs: (refs: string[]) => Promise<void>;
 	now: () => number;
@@ -242,7 +242,7 @@ export class WorkerTests {
 		timer.unref?.();
 		run.current = { job, jobId, startedAt: this.#d.now(), timer };
 		// No artist or title: a fetch would otherwise guess one from "Encore test" and ask MusicBrainz about it.
-		const { artist: _a, track: _t, artistCredit: _c, ...params } = this.#d.params(job, run.media, jobId);
+		const { artist: _a, track: _t, artistCredit: _c, ...params } = this.#d.params(job, run.media, jobId, run.workerId);
 		this.#d.toWorker(run.workerId, {
 			type: 'job:assign',
 			jobId,

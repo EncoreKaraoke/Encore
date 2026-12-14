@@ -80,7 +80,7 @@ const withUpgrade: EffectiveSettings = {
 	}
 };
 
-function harness(own: Record<string, StoredWorkerSettings> = {}) {
+function harness(own: Record<string, StoredWorkerSettings> = {}, verify?: () => Promise<'audible'>) {
 	const db = seedRows(migratedDb(), { media: ['m1'] });
 	const jobs = new JobRepository(db);
 	const registry = new WorkerRegistry();
@@ -97,10 +97,23 @@ function harness(own: Record<string, StoredWorkerSettings> = {}) {
 		broadcast: () => {},
 		getSettings: () => withUpgrade,
 		savedWorkers: { seen: () => true, catalogued: () => {}, settings: (id) => own[id] ?? null },
+		verifyInstrumental: verify,
 		now: () => T0
 	});
-	return { hub, jobs, mediaById, sent };
+	return { hub, jobs, registry, mediaById, sent };
 }
+
+const hello = (workerId: string, capabilities: string[]) =>
+	({ type: 'worker:hello', workerId, capabilities, concurrency: 1, version: '1' }) as const;
+const complete = (workerId: string, jobId: string) =>
+	({
+		type: 'job:complete',
+		workerId,
+		jobId,
+		mediaUri: 'x',
+		artifacts: { stems: { instrumental: 'derived/stems/m1-instrumental.flac' } }
+	}) as const;
+const queuedOf = (jobs: JobRepository) => jobs.listByStatus('queued', 'assigned').map((j) => j.jobType);
 
 function separate(capabilities: string[], own: Record<string, StoredWorkerSettings> = {}) {
 	const h = harness(own);
@@ -136,4 +149,50 @@ test('a non-Mac worker is sent htdemucs as before, and its roformer upgrade is s
 test("a Mac worker's own stems model override keeps it off melband", () => {
 	const r = separate(MAC, { w1: { overrides: { stems: { model: 'htdemucs' } }, off: [] } });
 	expect([r.params.engine, r.params.model]).toEqual(['demucs', 'htdemucs']);
+});
+
+test('a Mac gone before its completion is checked, or overridden meanwhile, still records melband', async () => {
+	let audible: (v: 'audible') => void = () => {};
+	const own: Record<string, StoredWorkerSettings> = {};
+	const h = harness(own, () => new Promise((resolve) => (audible = resolve)));
+	const job = h.jobs.enqueue('m1', 'stems', 0, T0);
+	h.hub.handle(hello('w1', MAC));
+	h.hub.handle({ type: 'job:accept', workerId: 'w1', jobId: job.id });
+	h.hub.handle(complete('w1', job.id));
+	// The instrumental check is still decoding: the Mac's socket closes and an admin pins it to htdemucs.
+	h.registry.remove('w1');
+	own.w1 = { overrides: { stems: { model: 'htdemucs' } }, off: [] };
+	audible('audible');
+	await Bun.sleep(0);
+	expect(h.mediaById.get('m1')!.separator).toEqual({ engine: 'melband', model: 'melband-kim-vocal-2' });
+	expect(queuedOf(h.jobs)).not.toContain('stems-upgrade');
+});
+
+test('a job a Mac gave back is ranked by the worker that ran it, and gets its upgrade', () => {
+	const h = harness();
+	const job = h.jobs.enqueue('m1', 'stems', 0, T0);
+	h.hub.handle(hello('w1', MAC));
+	h.hub.handle(hello('w2', LINUX));
+	// The Mac hands it back as it goes, so the requeue goes to the Linux worker.
+	h.registry.remove('w1');
+	h.hub.handle({ type: 'job:reject', workerId: 'w1', jobId: job.id, reason: 'no free slots' });
+	h.hub.dispatch();
+	const assigns = h.sent.filter((c) => c.type === 'job:assign') as Extract<WorkerCommand, { type: 'job:assign' }>[];
+	expect(assigns.map((a) => a.params.engine)).toEqual(['melband', 'demucs']);
+	h.hub.handle({ type: 'job:accept', workerId: 'w2', jobId: job.id });
+	h.hub.handle(complete('w2', job.id));
+	expect(h.mediaById.get('m1')!.separator).toEqual({ engine: 'demucs', model: 'htdemucs' });
+	expect(queuedOf(h.jobs)).toContain('stems-upgrade');
+});
+
+test("'Test this worker' sends a Mac the pair its songs run", async () => {
+	const h = harness();
+	h.hub.handle(hello('w1', MAC));
+	expect(h.hub.tests.start('w1')).toHaveProperty('testId');
+	await Bun.sleep(0); // the sample is written before the first step goes
+	const assign = h.sent.find((c) => c.type === 'job:assign' && c.jobType === 'stems');
+	expect(assign && 'params' in assign && [assign.params.engine, assign.params.model]).toEqual([
+		'melband',
+		'melband-kim-vocal-2'
+	]);
 });
