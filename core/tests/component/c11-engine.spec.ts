@@ -83,8 +83,11 @@ test('T-04 §3 fitLys at ×1.3: as the lines move up, current and next always sh
 				r.getAnimations().every((a) => a.playState !== 'running')
 			)
 		);
-		failures.push(
-			...(await page.evaluate((s) => {
+		// #5654: on a loaded host the line change itself can land after these waits (the engine's check runs from a timer
+		// that fires late), so the read can still find the stack before its fold. Read again until it fits, for up to
+		// 500 ms, short of the next line change (9 s reads before 10 s's line): a stack still cut then is a real fit bug.
+		const read = () =>
+			page.evaluate((s) => {
 				const el = document.querySelector<HTMLElement>('[data-case="live"] .lyrics')!;
 				const box = el.getBoundingClientRect();
 				const out: string[] = [];
@@ -99,8 +102,11 @@ test('T-04 §3 fitLys at ×1.3: as the lines move up, current and next always sh
 					if (r.top < box.top - 1 || r.bottom > box.bottom + 1) out.push(`${s}s: the ${role} line's text is cut`);
 				}
 				return out;
-			}, s))
-		);
+			}, s);
+		let out = await read();
+		for (const until = Date.now() + 500; out.length && Date.now() < until; out = await read())
+			await page.waitForTimeout(100);
+		failures.push(...out);
 	}
 	expect(failures, failures.join('\n')).toEqual([]);
 });
