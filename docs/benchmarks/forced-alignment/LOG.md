@@ -9884,3 +9884,66 @@ token, and Encore never ships gated weights. The lane runs where `HF_TOKEN` is s
 **So:** no ungated model in the worker's current dependencies clears the gate. The TV stays one colour, and
 PR 2 (the off-path job) waits for a model that does: pyannote 3.1 on a host with a token, or another ungated
 embedding (SpeechBrain ECAPA, Apache-2.0, is a new dependency).
+
+
+## W11: Qwen3-ForcedAligner re-times the accepted words (2026-12-14)
+
+**The question.** Can [Qwen3-ForcedAligner-0.6B](https://huggingface.co/Qwen/Qwen3-ForcedAligner-0.6B)
+(Apache-2.0; en, zh, ja, ko and 7 more) time our words better than the shipped CTC decode? Its card reports
+about 43 ms mean onset error on SPEECH against MFA labels, against 130 ms for NFA and 133 ms for WhisperX, and
+lists "Speech" as its only audio type. It is not a CTC model. It writes a `<timestamp>` slot between words and
+classifies each into an 80 ms bin, then repairs non-monotonic slots by a longest-increasing run. So it emits no
+per-frame matrix, and our wrong-text gates (the lift, `lexical.CALIBRATED`) cannot run on it. The only place it
+fits is AFTER them: A chooses and gates the text, Qwen re-times the accepted words.
+
+**Arms.**
+- **A**, today's default: `run_align` with HuBERT-Large, unchanged.
+- **B**, A's gates, text and lines, then Qwen-0.6B re-times every word of a word-timed published document (a
+  line-synced one is left alone). The line's start and end become its first and last word's.
+- **C**, the "large" Qwen: **not runnable.** Qwen publishes one aligner size. Its siblings Qwen3-ASR-0.6B and
+  -1.7B (both Apache-2.0) transcribe; they return timestamps only by calling this same 0.6B aligner, so they
+  cannot re-time a known text. No larger aligner exists on Hugging Face (Qwen's own or a fine-tune).
+
+**Setup.** The 20 JamendoLyrics songs (measured word onsets), modes `truth`, `jit` and `blind`, on a 16-core CPU
+slice of the 32-core aarch64 Linux box, at load 10-32. Stems: htdemucs, two-stem, as the corpus recipe.
+`scripts/qwen_arm.py` runs A through `e2e.py` unchanged, captures each case's published document, writes the
+Qwen request, then re-scores the same cases with Qwen's times through `e2e_lib.row_of`. Qwen runs in its own
+environment (`qwen-asr` 0.0.6 pins transformers 4.57.6; the worker has 5.x), `scripts/qwen_align.py`, fp32 on
+CPU (bf16 gave the same times on the stem in a probe). No Apple-silicon host was available, so there is no MPS cell. The
+non-Latin lane (AMLL zh, ja, ko) did not run: its audio is a local research copy on the bench Mac, not here.
+
+**Chunking.** Qwen takes at most 5 minutes. Windows are cut at A's published line boundaries (line start - 1 s
+.. line end + 1 s): `whole` is the whole stem in one window when the song is 290 s or less (every Jamendo song
+here is; the longest is 284 s), and longer songs group lines up to 290 s; `line` is one line per window.
+
+**Readings** (`results/w11-qwen-readings.json`; every paired word the document publishes, so B is not charged
+for timing words A interpolated; 5685 truth words per mode):
+
+| arm | mode | word median | word p90 | within 40 ms | within 100 ms | gross lines (> 2 s) / 866 | s per song |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| A, HuBERT-L | truth | **38 ms** | **149 ms** | **51.5%** | **83.1%** | **0** | 34.3 |
+| A | jit | 44 ms | 305 ms | 46.3% | 75.8% | 0 | |
+| A | blind | 39 ms | 149 ms | 51.1% | 83.0% | 26 | |
+| B, Qwen per line | truth | 61 ms | 1037 ms | 36.6% | 63.9% | 12 | 34.3 + 25.5 |
+| B, Qwen per line | jit | 60 ms | 1049 ms | 37.2% | 64.0% | 20 | |
+| B, Qwen per line | blind | 62 ms | 1061 ms | 36.5% | 63.3% | 34 | |
+| B, Qwen whole song | truth | 2368 ms | 44262 ms | 16.9% | 28.9% | 512 | 34.3 + 31.4 |
+
+"s per song" is the `truth` case's own seconds, which pay the uncached emission pass; Qwen's are its alignment
+alone, at 16 threads.
+
+**Gates** (`gates/w8.yaml`, its Jamendo and gross rows; the rest count the 32-song corpus). A on CPU here:
+`word-pm100-truth` 85.68 >= 85.54, `word-pm300-truth` 97.36 >= 97.23, `word-pco300-truth` 91.97, every gross
+row 0 — the Mac sweep's numbers, so the CPU box reproduces W10. B per line fails every one: pm100 63.94,
+pm300 77.08, AAE 335 ms, 12 gross `truth` lines (7 of them `high`), 20 under `jit`.
+
+**What goes wrong.** On one probe song (Avercage, "Embers") with the truth's own lines as windows, Qwen gets
+the first word of most lines within 40 ms and then drifts across held notes: "through days of thunders" lands
+at 32.49 / 32.73 / 34.09 / 34.33 s against 32.45 / 32.77 / 32.98 / 33.17. A sustained sung vowel is outside what
+its speech training saw. On a whole song it loses its place after the first line and collapses later words
+onto a few bins (word 20 at 102 s against 47 s), at 30, 60 and 120 s windows too.
+
+**So:** arm A stays. Qwen3-ForcedAligner-0.6B does not re-time sung English better than the shipped decode, at
+any window, and it costs about 25 s a song more on CPU. Nothing is wired into the worker. Owed: the zh, ja and
+ko lane on the bench Mac (ja is the one language where A's own number, 81.95, leaves room), and an MPS cell
+there; neither is likely to reverse a 20-point gap on English.
