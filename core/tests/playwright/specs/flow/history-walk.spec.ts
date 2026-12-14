@@ -178,6 +178,26 @@ test('QA-11 removed (AR-30, AR-31): /removed replaces the room page; Back and Fo
 	expect(path(sam)).toBe('/you');
 });
 
+// The nightly's QA-11 removed red: /search came as its own document, so Back onto home was a cross-document load the
+// browser served from its cache, the room page from before the removal.
+test('QA-11 removed (AR-31): Back onto a room page of another document reaches no room page', async ({ world }) => {
+	const sam = await world.openPhone('Sam');
+	const alex = await world.openPhone('Alex');
+	await sam.goto('/');
+	await expect(sam.locator(ROOM_PAGE)).toBeVisible();
+	await sam.goto('/search');
+	await expect(sam.locator('[data-region="search"]')).toBeVisible();
+	const people = (await (await alex.request.get('/api/people')).json()) as {
+		here: { id: string; displayName: string }[];
+	};
+	const id = people.here.find((p) => p.displayName === 'Sam')!.id;
+	expect((await alex.request.post(`/api/room/people/${id}/remove`)).status()).toBe(200);
+	await sam.waitForURL((u) => u.pathname === '/removed');
+	await sam.goBack();
+	await expect(sam.locator('[data-screen="S-08"]').or(sam.getByRole('group', { name: 'Room code' }))).toBeVisible();
+	await expect(sam.locator(ROOM_PAGE)).toHaveCount(0);
+});
+
 test('QA-11 ended (AR-30, AR-31, AR-31a): /ended replaces the room page; Back and Forward stay on it; a stale room link goes to /ended, You stays', async ({
 	world
 }) => {

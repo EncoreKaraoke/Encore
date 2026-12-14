@@ -1274,6 +1274,12 @@ finished moment's URL (Discover at `/join`). Both group layouts call `useLandedU
 which replaces that entry's URL with the one the page landed on. A shallow entry (Search's `?q=`, `/now`) pops to its
 page's own URL, so only a move that landed somewhere else is rewritten.
 
+A Back or Forward onto another document's entry runs no load at all: the browser serves that page from its cache, as
+the guard answered before. The (moment) pages are `no-store`, so the browser asks again. The (client) pages stay
+cacheable so the service worker can keep them for offline, so their layout calls `invalidateAll()` on such a return
+(`cameBack` in `shell/back.ts`, on `afterNavigate` and on a `pageshow` from the back/forward cache), while online.
+Without it a phone removed since saw the room again (QA-11).
+
 ### The /components/enc gallery (A-03)
 
 The redesign's gallery (DS-25), beside the old one and dev-only the same way. Each component has one section
