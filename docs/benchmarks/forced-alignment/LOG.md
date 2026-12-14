@@ -9918,7 +9918,9 @@ non-Latin lane (AMLL zh, ja, ko) did not run: its audio is a local research copy
 
 **Chunking.** Qwen takes at most 5 minutes. Windows are cut at A's published line boundaries (line start - 1 s
 .. line end + 1 s): `whole` is the whole stem in one window when the song is 290 s or less (every Jamendo song
-here is; the longest is 284 s), and longer songs group lines up to 290 s; `line` is one line per window.
+here is; the longest is 284 s), and longer songs group lines up to 290 s; `line` is one line per window. Qwen
+keeps only letters, digits and `'` of a whitespace token, so each published word maps to one Qwen token or none;
+a word with none keeps A's time and flag.
 
 **Readings** (`results/w11-qwen-readings.json`; every paired word the document publishes, so B is not charged
 for timing words A interpolated; 5685 truth words per mode):

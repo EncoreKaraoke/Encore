@@ -1,29 +1,15 @@
 #!/usr/bin/env python
-"""Qwen3-ForcedAligner as a RE-TIMING arm over the shipped pipeline (LOG.md, "W11: Qwen3-ForcedAligner re-times the
-accepted words"). Bench-only: nothing here reaches the worker.
+"""Qwen3-ForcedAligner as a re-timing arm over the shipped pipeline. Bench-only: none of it ships.
 
-Arm A is `e2e.py` unchanged. Arm B keeps everything A decided — which text, which lines, the gates, the line-sync
-rung — and replaces only the word times of a word-timed published document with Qwen's. Qwen needs
-transformers 4.57 and the worker 5.x, so the arm is three steps in two environments:
+Arm B keeps everything arm A (`e2e.py`, unchanged) decided and replaces only the word times of a word-timed
+published document. Three steps in two environments (Qwen pins transformers 4.57, the worker has 5.x):
 
-    # 1. worker env: arm A, plus every case's (song, claims, published doc) and the Qwen request
-    .venv/bin/python ../docs/benchmarks/forced-alignment/scripts/qwen_arm.py export -- --level run_align --tag A
-    # 2. Qwen env: align the request (qwen_align.py)
-    python qwen_align.py <run>/qwen-request.json <run>/qwen-<model>.json --model <id>
-    # 3. worker env: re-score the same cases with Qwen's word times -> <run>/<arm>/rows.jsonl
-    .venv/bin/python ../docs/benchmarks/forced-alignment/scripts/qwen_arm.py rescore <run> qwen-<model>.json B
+    qwen_arm.py export -- --level run_align --tag A          # worker env: A, its cases, the Qwen request
+    qwen_align.py <run>/qwen-request.json <run>/qwen-X.json   # Qwen env
+    qwen_arm.py rescore <run> qwen-X.json B                   # worker env: the same cases, Qwen's times
 
-CHUNKING (`QWEN_WINDOW`, or `request <run> <window> <name>`). Qwen aligns at most 5 minutes. Windows are cut at
-A's own published line boundaries: consecutive lines are grouped while the window (first line start - 1 s .. last
-line end + 1 s) stays within `window` s (capped at 290), each window is aligned alone and its times are offset
-back. `window` 0 is one line per window (the default: W11 measured a whole sung song in one window collapsing);
-`window` 290 on a song of 290 s or less is one chunk, the whole stem from 0. A's line boundaries are the arm's
-premise anyway (B keeps A's lines).
-
-MAPPING. Qwen tokenises English by whitespace and drops every character but letters, digits and "'", so each
-published word is one Qwen token or none (`clean`). A word with no token keeps A's time and A's `aligned` flag.
-A re-timed word is published `aligned=True` (Qwen timed it against the audio); the line's start and end become its
-first and last word's, as `as_doc` publishes them.
+`request <run> <window> <name>` rebuilds a request at another window. Chunking, word mapping and readings:
+LOG.md, "W11: Qwen3-ForcedAligner re-times the accepted words".
 """
 
 from __future__ import annotations
@@ -58,7 +44,7 @@ def _duration(path: Path) -> float:
 
 
 def chunks_of(doc: list, duration: float, window: float = CHUNK_SEC) -> list[dict]:
-    """The Qwen windows for one published document: [(t0, t1, [(line, word, token)])]. `window` 0 is one line per
+    """The Qwen windows of one published document: [(t0, t1, [(line, word, token)])]. `window` 0: one line per
     window (`QWEN_WINDOW`, LOG.md W11: a whole sung song in one window collapses)."""
     timed = [(i, line) for i, line in enumerate(doc) if line.words]
     if not timed:
@@ -98,7 +84,7 @@ def export(argv: list[str]) -> int:
         return row
 
     lib.row_of = row_of
-    # A bench root holding only the Jamendo set: `discover` reads every YouTube song's truth eagerly, so a song
+    # A bench root with only the Jamendo set: `discover` reads every YouTube song's truth eagerly, so a song
     # whose truth is absent lists with none (it is never selected: `--songs jamendo`).
     load = lib.load_truth_lines
     lib.load_truth_lines = lambda path: load(path) if path.is_file() else ()
@@ -113,7 +99,7 @@ def export(argv: list[str]) -> int:
 
 
 def write_request(run: Path, window: float, name: str) -> int:
-    """The Qwen request for every word-timed published case of `run`, at `window` seconds (0: one line each)."""
+    """The Qwen request for every word-timed published case of `run`, at `window` s (0: one line each)."""
     import e2e_lib as lib  # noqa: PLC0415
 
     with open(run / "cases.pkl", "rb") as f:

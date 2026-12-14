@@ -1,12 +1,12 @@
 #!/usr/bin/env python
-"""Step 2 of `qwen_arm.py`, in the Qwen environment (qwen-asr 0.0.6, transformers 4.57.6): align every chunk of
+"""Step 2 of `qwen_arm.py`, in the Qwen env (qwen-asr 0.0.6, transformers 4.57.6): align every chunk of
 `qwen-request.json` with Qwen3-ForcedAligner and write each word's (start, end) on the song's clock.
 
     python qwen_align.py <run>/qwen-request.json <run>/qwen-<label>.json --model Qwen/Qwen3-ForcedAligner-0.6B
 
 float32 on CPU (bf16 matmuls are emulated on this CPU, and quality is the question, not speed). A chunk is
-aligned alone; its times are offset by the chunk's start. Qwen returns one item per token it kept, in order, and
-the request's tokens are already Qwen-clean, so item k is request word k (checked: a count mismatch is an error).
+aligned alone; its times are offset by the chunk's start. Qwen returns one item per token it kept, in order,
+and the request's tokens are already Qwen-clean, so item k is request word k (a count mismatch is a fault).
 """
 
 from __future__ import annotations
@@ -55,8 +55,16 @@ def main() -> int:
         cases.append({"case": case["case"], "words": words})
         print(f"{case['song']} case {case['case']}: {seconds[str(case['case'])]} s", flush=True)
     Path(args.out).write_text(
-        json.dumps({"model": args.model, "device": args.device, "load_seconds": round(load, 2),
-                    "seconds": seconds, "faults": faults, "cases": cases}),
+        json.dumps(
+            {
+                "model": args.model,
+                "device": args.device,
+                "load_seconds": round(load, 2),
+                "seconds": seconds,
+                "faults": faults,
+                "cases": cases,
+            }
+        ),
         encoding="utf-8",
     )
     print(f"faults: {len(faults)}")
