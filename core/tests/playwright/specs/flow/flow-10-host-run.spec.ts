@@ -11,6 +11,7 @@ import { test, expect, expectScreen, type FlowRoom } from '../../world/flow-room
 import { queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import { sendPlayerCommand, serverPlayback } from '../../world/playback';
+import { toastSaying } from '../../world/toast';
 import { en } from '$lib/copy/en';
 import { t as adminEn } from '$lib/copy/en-admin';
 
@@ -337,7 +338,8 @@ test.describe('a real room', () => {
 		const confirm = admin.getByRole('alertdialog');
 		await expect(confirm).toContainText(ar.confirmTitle('Alex'));
 		await confirm.getByRole('button', { name: ar.release }).click();
-		await expect(admin.getByText(ar.released('Alex'))).toBeVisible();
+		// The toast on screen: the toaster's hidden live region carries the same words (#5449).
+		await expect(toastSaying(admin, ar.released('Alex'))).toBeVisible();
 	});
 
 	test('Flow 10 · the TV drops: the Now bar warns, and Ready for tonight (H-04) has the TV row to fix', async ({

@@ -964,7 +964,18 @@ for (const [k, vps] of [
 	['C-13 Delete confirm', ['w1024', 'w1440']],
 	['C-14 Added', ['w1024', 'w1440']],
 	['C-14 Opening (history list, nothing ticked)', ['w1024', 'w1440']],
-	['C-23 Hand over sheet', ['w1024', 'w1440']]
+	['C-23 Hand over sheet', ['w1024', 'w1440']],
+	// The nightly matrix's 1440 (#5595): the same diff as at 1280.
+	['C-07 Auto, peak', ['w1440']],
+	['C-07 Auto, late', ['w1440']],
+	['C-10 Only you', ['w1440']],
+	['C-12 Default: Belters, Duets, Warm-up, Last call', ['w1440']],
+	['H-07 Deep-link sheet', ['w1440']],
+	['G-24 Singing', ['w1440']],
+	['G-24 Singing 2', ['w1440']],
+	["G-24 You're up", ['w1440']],
+	['G-24 End song confirm', ['w1440']],
+	["G-06 Can't make tonight group", ['w1440']]
 ] as const)
 	for (const vp of vps) PHONE_KNOWN[k]![vp] = PHONE_KNOWN[k]!.w1280;
 // #5160's prep tag (PREP_CLOCK), at the sizes it moves the page: Discover's shelves (and the pages and sheets over
@@ -993,6 +1004,28 @@ for (const [k, vps] of [
 	['G-28 Invite to answer', ['w1280']]
 ] as const)
 	for (const vp of vps) (PHONE_KNOWN[k] ??= {})[vp] = PREP_CLOCK;
+// The nightly matrix's 1440 (#5448): the same prep tag moves the same pages there too.
+for (const k of [
+	'G-05 Default (Sam not in line)',
+	'G-05 In the line (Sam 3rd)',
+	'G-05 Host locked Skip (crates open)',
+	'G-05 Packed',
+	'G-06 Results (library + online)',
+	'G-06 A result already in your songs',
+	'G-07 The room loves',
+	'G-07 A song in your songs',
+	"G-08 Belters (peak's crate)",
+	'G-08 Duets',
+	'G-18 In line, 2nd',
+	'C-25 Expired',
+	'C-25 No invite',
+	'H-08 Prompt: peak → late',
+	'G-27 Pill Clap',
+	'G-28 No invites',
+	'G-28 Who with, nothing picked',
+	'G-28 Invite to answer'
+])
+	(PHONE_KNOWN[k] ??= {}).w1440 = PREP_CLOCK;
 
 /** Pairs that differ today, each with the issue that owns the fix: expected to fail (`test.fail`), so a fix that
  *  makes one pass fails the run until its line goes. */
@@ -1280,6 +1313,45 @@ const WIDE_VPS = ['t768', 'w1024', 'w1280', 'w1440'] as const;
 const MOMENT_TITLE = { why: S02_TITLE, proto: '.fullmo > h2', app: '[data-region="moment-head"] > h1' };
 // The idle now card's Play (#2980), in the open panel.
 const IDLE_PANEL = { why: IDLE_PLAY, app: '[data-now-card="nothing"] .sub + .start' };
+// The nightly matrix's 130 % and panel runs these pages' 100 % marks don't reach (#5448, #5595): the pair, the viewports
+// of its t130 run and of its panel run, and the reason (#5160's prep tag unless named; else the pair's 100 % mark).
+const NO_W1440 = ['t768', 'w1024', 'w1280'] as const;
+const PANELS = ['w1024', 'w1280', 'w1440'] as const;
+const MATRIX_AXES: [string, readonly Vp[], readonly Vp[], string?][] = [
+	['G-05 Default (Sam not in line)', WIDE_VPS, []],
+	['G-05 In the line (Sam 3rd)', WIDE_VPS, []],
+	['G-05 Host locked Skip (crates open)', WIDE_VPS, []],
+	['G-05 Packed', WIDE_VPS, []],
+	['G-06 Results (library + online)', WIDE_VPS, PANELS],
+	['G-06 A result already in your songs', NO_W1440, PANELS],
+	['G-07 The room loves', WIDE_VPS, PANELS],
+	['G-07 A song in your songs', NO_W1440, PANELS],
+	["G-08 Belters (peak's crate)", WIDE_VPS, PANELS],
+	['G-08 Duets', WIDE_VPS, PANELS],
+	['G-18 In line, 2nd', ['w1440'], []],
+	['G-27 Pill Clap', ['w1440'], []],
+	['G-28 No invites', ['w1024', 'w1280', 'w1440'], []],
+	['G-28 Who with, nothing picked', ['w1280', 'w1440'], []],
+	['G-28 Invite to answer', ['w1440'], []],
+	['G-10 In the line, another song ("Goes in your songs, a later round")', ['t768', 'w1024'], ['w1024'], G10_ASK],
+	// At 1440 × 130 % the row's card itself differs: Added is the ✓ circle, as at 320.
+	['G-06 A result already in your songs', ['w1440'], [], ROW_ONE_LINE],
+	['G-07 A song in your songs', ['w1440'], [], ROW_ONE_LINE],
+	['G-24 Singing', ['t768'], [], SING_SHEET],
+	['G-24 Singing', ['w1024', 'w1280', 'w1440'], [], G24_NO_CAPTION],
+	['G-24 Singing 2', ['t768'], [], SING_SHEET],
+	['G-24 Singing 2', ['w1024', 'w1280', 'w1440'], [], G24_NO_CAPTION],
+	["G-24 You're up", ['w1024', 'w1280', 'w1440'], [], G24_NO_SETNOW],
+	['G-24 End song confirm', ['w1024', 'w1280', 'w1440'], [], G24_END_CARD],
+	['G-26 At the finale', ['t768'], [], G24_NO_CAPTION],
+	['G-26 Open over Singing', ['t768'], [], G24_NO_CAPTION],
+	["G-06 Can't make tonight group", WIDE_VPS, PANELS, G06_MAKING],
+	// The tablet's sheets at 130 %: the head's subtitle sits a line lower, and the rows under it with it.
+	['G-10 Report: pick a reason', ['t768'], [], SHEET_HEAD_130],
+	['G-15 default (3 lists, Valerie in Shower songs)', ['t768'], [], SHEET_HEAD_130],
+	['G-15 a song (can still be saved)', ['t768'], [], SHEET_HEAD_130],
+	['G-28 Who with, nothing picked', ['t768'], [], SHEET_HEAD_130]
+];
 /** A pair's known difference on an axis run (`PAIR_AXES`), at every viewport the axis runs: `<screen> <name> <axis>`.
  *  When it is one element, the run drops it on both sides and compares the rest of the screen, where other drift fails;
  *  with no element named, the whole run is known (`test.fail`). */
@@ -1308,7 +1380,13 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 			'G-27 Pill Clap t130 @w1280'
 		].map((k) => [k, { why: PREP_CLOCK }])
 	),
-	// At 1440 the wait's line fits at 130 % too, and passes.
+	...Object.fromEntries(
+		MATRIX_AXES.flatMap(([k, t130, panel, why = PREP_CLOCK]) => [
+			...t130.map((vp) => [`${k} t130 @${vp}`, { why }]),
+			...panel.map((vp) => [`${k} panel @${vp}`, { why }])
+		])
+	),
+	// At 1440 the wait's line fits at 130 %, so only the prep tag below it differs there (MATRIX_AXES).
 	...Object.fromEntries(
 		['t768', 'w1024', 'w1280'].map((vp) => [`G-28 Invite to answer t130 @${vp}`, { why: G28_WAIT }])
 	),
@@ -1346,7 +1424,9 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	),
 	'G-34 Not found t130': { why: S02_TITLE, proto: 'h2.big', app: 'h1.title' },
 	'G-34 Tonight, last call panel': IDLE_PANEL,
-	'G-34 Tonight, Sam sang (finale) panel': { why: G34_SING },
+	// 1024's panel passes since the rail stays while you sing (DL-BLD-202), as at 100 %.
+	'G-34 Tonight, Sam sang (finale) panel @w1280': { why: G34_SING },
+	'G-34 Tonight, Sam sang (finale) panel @w1440': { why: G34_SING },
 	'G-01 Room full t130': MOMENT_TITLE,
 	'G-01 Finding (L) t130': MOMENT_TITLE,
 	'G-01 Ended (X) t130': MOMENT_TITLE,
@@ -1439,7 +1519,7 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	// The line's page with the panel open: its now card at 130 % (#5063), the same for H-06 and H-07's row menu.
 	...Object.fromEntries(
 		['H-06 Alex host, line open (only Skip locked)', 'H-07 Menu, own row, line locked'].flatMap((n) =>
-			(['t768', 'w1024', 'w1280'] as const).map((vp) => [`${n} t130 @${vp}`, { why: NOWCARD_130 }])
+			WIDE_VPS.map((vp) => [`${n} t130 @${vp}`, { why: NOWCARD_130 }])
 		)
 	),
 	'H-07 Deep-link sheet t130 @t768': { why: SHEET_HEAD_130 },
