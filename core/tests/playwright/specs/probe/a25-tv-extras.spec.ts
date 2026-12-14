@@ -140,7 +140,10 @@ test('A-25-AT-08: offline, every switch is off with the reason, nothing is sent;
 	if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a25-offline-p390.png'), fullPage: true });
 	await sw(page, 'Glow flicker').click({ force: true });
 	await page.context().setOffline(false);
-	await expect(page.getByText(t.admin.conn.back, { exact: true })).toBeVisible({ timeout: 15_000 });
+	// Scoped to the banner: the hidden status region says the same words (#5678).
+	await expect(
+		page.locator('[data-region="admin-conn-banner"]').getByText(t.admin.conn.back, { exact: true })
+	).toBeVisible({ timeout: 15_000 });
 	await expect(sw(page, 'Glow flicker')).toBeEnabled();
 	expect(sent).toEqual([]);
 });
