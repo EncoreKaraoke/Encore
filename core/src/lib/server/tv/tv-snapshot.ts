@@ -186,6 +186,7 @@ function tvTurn(t: Turn, endAfter: string | undefined, songs: RoomSnapshot['song
 		partner: t.partner,
 		songId: t.songId,
 		place: t.place,
+		round: t.round,
 		...(t.id === endAfter && { lastSong: true }),
 		...(song && { song: { title: song.title, artist: song.artist } }),
 		// T-05 §1 (#5005): a song that can't be made leaves its singer picking another, as one that failed on stage does.

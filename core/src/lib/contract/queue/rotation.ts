@@ -19,6 +19,12 @@ export function assignSeqs(entries: QueueEntry[], _ordering: Ordering = {}): Que
 	return storedOrder(entries).map((e, i) => ({ ...e, rotationSeq: i }));
 }
 
+/** The singer and duet partner of the entry on stage, for `Ordering.stageSingerIds`. */
+export function stageSingerIdsOf(entries: readonly QueueEntry[]): string[] {
+	const stage = entries.find((e) => e.status === 'playing');
+	return stage ? [stage.singerId, ...(stage.partnerId ? [stage.partnerId] : [])] : [];
+}
+
 /** Insert a NEW entry at the position the room's policy picks, then renumber. The policy is consulted EXACTLY
  *  here and nowhere else, against the stored QUEUED list, and its answer is clamped to just after a held On deck
  *  entry (`ordering.heldId`) so no policy can put a new song in front of it. See docs/SERVER.md#queue-ordering-and-rotation. */
@@ -26,8 +32,7 @@ export function insertEntry(entries: QueueEntry[], entry: QueueEntry, ordering: 
 	const stored = storedOrder(entries.filter((e) => e.id !== entry.id));
 	const { slots, queued } = splitQueued(stored);
 	const held = ordering.heldId ? queued.findIndex((e) => e.id === ordering.heldId) : -1;
-	const stage = stored.find((e) => e.status === 'playing');
-	const stageSingerIds = stage ? [stage.singerId, ...(stage.partnerId ? [stage.partnerId] : [])] : [];
+	const stageSingerIds = stageSingerIdsOf(stored);
 	const at = Math.max(insertIndexFor(queued, entry, { ...ordering, stageSingerIds }), held + 1);
 	const nextQueued = queued.slice();
 	nextQueued.splice(at, 0, entry);

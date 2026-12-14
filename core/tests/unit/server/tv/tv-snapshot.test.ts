@@ -93,6 +93,9 @@ describe('TvSnapshot at every party.js moment', () => {
 		expect(tv.line.turns.length).toBe(Math.min(TV_LINE, waiting.length));
 		expect(tv.line.turns.length + tv.line.more).toBe(waiting.length);
 		expect(tv.line.turns.map((t) => t.place)).toEqual([...tv.line.turns.map((t) => t.place)].sort((a, b) => a! - b!));
+		// #5675: each row carries its turn's fair round, for T-02/T-13's round markers.
+		const roundOf = new Map(r.turns.map((t) => [t.id, t.round]));
+		for (const t of tv.line.turns) expect(t.round).toBe(roundOf.get(t.id)!);
 	});
 
 	test.each(MOMENTS)('%s: a reload rebuilds every screen from the snapshot alone (TV-44)', (moment) => {

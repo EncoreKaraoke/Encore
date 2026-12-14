@@ -28,6 +28,7 @@ const turn = (id: string, over: Partial<TvTurn> = {}): TvTurn => ({
 	partner: null,
 	songId: 's',
 	place: 1,
+	round: 1,
 	...over
 });
 const last = { turnId: 't0', songId: 's0', singer: { singerId: 'theo' }, endedAt: '2026-12-04T20:00:00.000Z' };

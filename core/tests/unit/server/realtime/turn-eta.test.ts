@@ -72,8 +72,16 @@ test('D-25: each turn has its place, round and minutes to start; a singer’s la
 		{ id: 'e1', place: 1, round: 1, etaMin: 1 },
 		{ id: 'e2', place: 2, round: 1, etaMin: 5 },
 		{ id: 'e3', place: null, round: 2, etaMin: 7 },
-		{ id: 'e4', place: 4, round: 1, etaMin: 12 }
+		// #5675: Cy is on stage, so this is Cy's 2nd pick by the fair count; its place is still Cy's first in line.
+		{ id: 'e4', place: 4, round: 2, etaMin: 12 }
 	]);
+});
+
+test('#5675: one singer with five songs carries rounds 1 to 5 (capped), each turn in line order', () => {
+	const solo = [entry('e0', 's1', 'm0', 0, 'playing'), ...[1, 2, 3, 4, 5, 6].map((i) => entry(`a${i}`, 's0', 'm1', i))];
+	const room = roomOf(solo);
+	expect(room.turns.map((t) => t.round)).toEqual([1, 2, 3, 4, 5, 5]);
+	expect(room.turns.map((t) => t.place)).toEqual([1, null, null, null, null, null]);
 });
 
 test('D-25: a reorder updates place and etaMin of the affected turns only', () => {
@@ -87,7 +95,7 @@ test('D-25: a reorder updates place and etaMin of the affected turns only', () =
 	expect(upserts.sort()).toEqual(['e2', 'e3', 'e4']);
 	expect(fields(after)).toEqual([
 		{ id: 'e1', place: 1, round: 1, etaMin: 1 },
-		{ id: 'e4', place: 2, round: 1, etaMin: 5 },
+		{ id: 'e4', place: 2, round: 2, etaMin: 5 },
 		// 60 + 240 + 200 = 500 s and + 120 = 620 s, rounded up.
 		{ id: 'e2', place: 3, round: 1, etaMin: 9 },
 		{ id: 'e3', place: null, round: 2, etaMin: 11 }
