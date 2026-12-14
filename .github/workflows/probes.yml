@@ -35,8 +35,50 @@ env:
   PW_IMAGE: mcr.microsoft.com/playwright:v1.56.1-noble
 
 jobs:
+  # The image is built once and kept in the Actions cache, so the shards load it instead of each pulling the 787 MB
+  # Playwright base from the registry: on some runners that pull crawled (0.4 MB/s) past any step cap (#5710).
+  image:
+    name: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: key
+        env:
+          DOCKERFILE: ${{ hashFiles('docker/playwright.Dockerfile') }}
+        run: echo "key=encore-pw-${PW_IMAGE//[:\/]/-}-bun$BUN_VERSION-$DOCKERFILE" >> "$GITHUB_OUTPUT"
+      - id: cached
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /tmp/encore-pw.tar.zst
+          key: ${{ steps.key.outputs.key }}
+          lookup-only: true
+      # A crawling pull doesn't fail, it just stalls, so each try is cut at 10 min and the next one starts fresh.
+      - if: steps.cached.outputs.cache-hit != 'true'
+        run: |
+          for try in 1 2 3; do
+            timeout 600 docker build -t encore-pw -f docker/playwright.Dockerfile \
+              --build-arg PW_IMAGE="$PW_IMAGE" --build-arg BUN_VERSION="$BUN_VERSION" docker/ && break
+            [ "$try" = 3 ] && exit 1
+            sleep $((try * 30))
+          done
+          docker save encore-pw | zstd -T0 -3 -q -o /tmp/encore-pw.tar.zst
+      - if: steps.cached.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /tmp/encore-pw.tar.zst
+          key: ${{ steps.key.outputs.key }}
+
   run:
     name: ${{ matrix.name }}
+    needs: image
     runs-on: ubuntu-latest
     # A shard with reds and their retries runs past 30 min (probe 3/4 on 30e00dde6 and 6eba93c2b was cut at ~283 of
     # 297 tests and reported nothing); 45, as core-parity.
@@ -72,13 +114,16 @@ jobs:
           path: ~/.bun/install/cache
           key: bun-probes-${{ runner.os }}-${{ hashFiles('core/bun.lock') }}
       # The image pins the browsers `@playwright/test` expects, so there is no browser install to cache. The same
-      # Dockerfile builds the local image (docs/E2E.md#running-in-docker).
-      # 20 min: a runner whose registry pull crawls took 10 min for the base layer alone (#5708, #5677 reds).
+      # Dockerfile builds the local image (docs/E2E.md#running-in-docker). The `image` job built it.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /tmp/encore-pw.tar.zst
+          key: ${{ needs.image.outputs.key }}
+          fail-on-cache-miss: true
       - name: image
-        timeout-minutes: 20
+        timeout-minutes: 10
         run: |
-          docker build -t encore-pw -f docker/playwright.Dockerfile \
-            --build-arg PW_IMAGE="$PW_IMAGE" --build-arg BUN_VERSION="$BUN_VERSION" docker/
+          zstd -dc /tmp/encore-pw.tar.zst | docker load
           docker run --rm encore-pw sh -c 'echo "bun $(bun --version)"; ffmpeg -version | head -1'
           docker network create --internal encore-hermetic
           mkdir -p ~/.bun/install/cache core/results
