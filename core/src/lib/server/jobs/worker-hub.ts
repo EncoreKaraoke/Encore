@@ -806,7 +806,7 @@ export class WorkerHub {
 	 *  say nothing for a minute. It is the make time alone, not the wait behind other songs. */
 	makeSecPerAudioSec(source: 'youtube' | 'local'): number | null {
 		const now = this.#d.now();
-		const sep = separatorFor('stems', this.#processSettings());
+		const sep = this.#etaPair();
 		const key = `${source} ${sep?.engine} ${sep?.model}`;
 		const hit = this.#makeRates.get(key);
 		if (hit && now - hit.at < 60_000) return hit.rate;
@@ -822,9 +822,25 @@ export class WorkerHub {
 		return rate;
 	}
 
-	/** Finished stems runs on the engine and model the room would ask for now, read wide then matched. */
-	#roomStemsRuns(): FinishedRun[] {
-		const sep = separatorFor('stems', this.#processSettings());
+	/** The stems pair an estimate reads runs of (#4060): what `job` was sent, else what every connected separator
+	 *  would be sent now (a fleet of Macs: melband), else the profile's. A mixed fleet keeps the profile's. */
+	#etaPair(job?: Pick<Job, 'id'>): { engine: string; model: string } | null {
+		const sent = job && this.#sentPair.get(job.id);
+		if (sent) return { engine: sent.defaultEngine, model: sent.defaultModel };
+		const settings = this.#processSettings();
+		const cap = requiredCapability('stems', settings);
+		const pairs = this.#d.registry
+			.list()
+			.filter((w) => w.capabilities.includes(cap))
+			.map((w) => separatorFor('stems', this.#settingsOn(settings, { jobType: 'stems' }, w.workerId)));
+		const one = pairs[0];
+		const same = one && pairs.every((p) => p?.engine === one.engine && p?.model === one.model);
+		return (same ? one : separatorFor('stems', settings)) ?? null;
+	}
+
+	/** Finished stems runs on the engine and model `#etaPair` names, read wide then matched. */
+	#roomStemsRuns(job?: Pick<Job, 'id'>): FinishedRun[] {
+		const sep = this.#etaPair(job);
 		const runs = this.#d.attempts?.recentReady('stems', ETA_WINDOW) ?? [];
 		return sameEngine(runs, sep?.engine ?? null, sep?.model ?? null);
 	}
@@ -857,23 +873,28 @@ export class WorkerHub {
 		const ledger = this.#d.attempts;
 		// Read once per step per call: every song asks the same three questions.
 		const rates = new Map<string, number | null>();
-		const rateOf = (type: Job['jobType']) => {
+		// A stems step is rated by the pair its job was sent, so one sent to a Mac reads melband's runs (#4060).
+		let room: { engine: string; model: string } | null | undefined;
+		const rateOf = (type: Job['jobType'], job: Job) => {
 			const step: Job['jobType'] = type.startsWith('stems') ? 'stems' : type === 'align-remake' ? 'align' : type;
-			if (!rates.has(step))
+			const sent = step === 'stems' && type === job.jobType ? job : undefined;
+			const pair = step !== 'stems' ? null : sent ? this.#etaPair(sent) : (room ??= this.#etaPair());
+			const key = pair ? `${step} ${pair.engine} ${pair.model}` : step;
+			if (!rates.has(key))
 				rates.set(
-					step,
+					key,
 					step === 'stems'
-						? workPerAudioSec(this.#roomStemsRuns().slice(0, ETA_SAMPLE))
+						? workPerAudioSec(this.#roomStemsRuns(sent).slice(0, ETA_SAMPLE))
 						: ledger
 							? workPerAudioSec(ledger.recentReady(step, ETA_SAMPLE))
 							: null
 				);
-			return rates.get(step)!;
+			return rates.get(key)!;
 		};
 		const makeSec = (j: Job) => {
 			const audioSec = this.#d.mediaById.get(j.mediaId)?.durationSec;
 			if (audioSec == null || !(audioSec > 0)) return null;
-			const steps = [j.jobType, ...laterSteps(j.jobType)].map(rateOf);
+			const steps = [j.jobType, ...laterSteps(j.jobType)].map((t) => rateOf(t, j));
 			return steps.some((r) => r == null) ? null : steps.reduce<number>((s, r) => s + r! * audioSec, 0);
 		};
 		// One row per song: its first live job, running ones first (a song runs one step at a time).
@@ -1806,6 +1827,7 @@ export class WorkerHub {
 		if (!settings || !profile) return undefined;
 		// Read once a pass: one row per worker.
 		const offOf = new Map<string, readonly JobType[]>();
+		const onOf = new Map<string, ProcessSettings | undefined>();
 		return routeFactsFor({
 			now,
 			settings,
@@ -1814,7 +1836,12 @@ export class WorkerHub {
 				if (!offOf.has(workerId)) offOf.set(workerId, this.#d.savedWorkers?.settings(workerId)?.off ?? []);
 				return offOf.get(workerId)!;
 			},
-			queuedAt: (job) => this.#d.attempts?.openFor(job.id)?.enqueuedAt ?? job.updatedAt
+			queuedAt: (job) => this.#d.attempts?.openFor(job.id)?.enqueuedAt ?? job.updatedAt,
+			on: (w, job) => {
+				const key = `${w.workerId} ${job.jobType} ${job.pinEngine ?? ''} ${job.pinModel ?? ''}`;
+				if (!onOf.has(key)) onOf.set(key, this.#settingsOn(settings, job, w.workerId));
+				return onOf.get(key);
+			}
 		});
 	}
 

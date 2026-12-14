@@ -7,6 +7,7 @@ import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { leasedHub } from './leased-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
+import { AttemptLedger } from '$lib/server/jobs/attempts';
 import { followUps, settingsOn, MAC_STEMS } from '$lib/server/jobs/dispatch';
 import type { StoredWorkerSettings } from '$lib/server/jobs/saved-workers';
 import {
@@ -81,8 +82,9 @@ const withUpgrade: EffectiveSettings = {
 };
 
 function harness(own: Record<string, StoredWorkerSettings> = {}, verify?: () => Promise<'audible'>) {
-	const db = seedRows(migratedDb(), { media: ['m1'] });
-	const jobs = new JobRepository(db);
+	const db = seedRows(migratedDb(), { media: ['m1', 'm-old'] });
+	const attempts = new AttemptLedger(db);
+	const jobs = new JobRepository(db, attempts);
 	const registry = new WorkerRegistry();
 	const mediaById = new Map<string, Media>([
 		['m1', { id: 'm1', source: 'youtube', sourceRef: 'vid-m1', title: 'm1', durationSec: 200, stemStatus: 'queued' }]
@@ -91,6 +93,7 @@ function harness(own: Record<string, StoredWorkerSettings> = {}, verify?: () => 
 	const hub = leasedHub({
 		queueEntries: () => [],
 		jobs,
+		attempts,
 		registry,
 		mediaById,
 		toWorker: (_id, cmd) => void sent.push(cmd),
@@ -100,7 +103,7 @@ function harness(own: Record<string, StoredWorkerSettings> = {}, verify?: () => 
 		verifyInstrumental: verify,
 		now: () => T0
 	});
-	return { hub, jobs, registry, mediaById, sent };
+	return { hub, jobs, attempts, registry, mediaById, sent };
 }
 
 const hello = (workerId: string, capabilities: string[]) =>
@@ -205,4 +208,38 @@ test("'Test this worker' sends a Mac the pair its songs run", async () => {
 		'melband',
 		'melband-kim-vocal-2'
 	]);
+});
+
+// The estimates read runs of the pair a Mac runs, not the profile's (#4060's follow-up).
+
+/** A finished run of `sec` seconds over 100 s of audio, long before T0. */
+function seedRun(a: AttemptLedger, id: string, jobType: 'stems' | 'align', sec: number, engine = '', model = '') {
+	a.open({ id, mediaId: 'm-old', processingId: 'p-old', jobType }, T0 - 500_000);
+	a.assigned(id, 'w-old', { audioSec: 100, engine: engine || null, model: model || null }, T0 - 500_000);
+	a.started(id, T0 - 400_000);
+	a.closed(id, 'ready', T0 - 400_000 + sec * 1000);
+}
+function seeded() {
+	const h = harness();
+	seedRun(h.attempts, 'd', 'stems', 50, 'demucs-mlx', 'htdemucs'); // 0.5 s per s of audio
+	seedRun(h.attempts, 'mb', 'stems', 10, 'melband', 'melband-kim-vocal-2'); // 0.1
+	seedRun(h.attempts, 'a', 'align', 10); // 0.1
+	return h;
+}
+
+test("a fresh pick's make time reads melband's runs while every separator is a Mac, the profile's in a mixed fleet", () => {
+	const h = seeded();
+	h.hub.handle(hello('mac', MAC));
+	expect(h.hub.makeSecPerAudioSec('local')).toBeCloseTo(0.2, 6);
+	h.hub.handle(hello('linux', LINUX));
+	expect(h.hub.makeSecPerAudioSec('local')).toBeCloseTo(0.6, 6);
+});
+
+test("a song separating on a Mac is promised by melband's rate, even beside a Linux worker", () => {
+	const h = seeded();
+	h.jobs.enqueue('m1', 'stems', 0, T0);
+	h.hub.handle(hello('mac', MAC));
+	h.hub.handle(hello('linux', LINUX));
+	// 200 s of audio: 20 s of melband and 20 s of align, where htdemucs's runs would say 100 s and 20 s.
+	expect(h.hub.readyIn().get('m1')?.sec).toBe(40);
 });

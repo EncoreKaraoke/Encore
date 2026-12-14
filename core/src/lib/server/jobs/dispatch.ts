@@ -365,12 +365,15 @@ export function routeFactsFor(d: {
 	profile: Pick<ModelProfile, 'preferGpuForStems' | 'cpuFallbackAfterSec'>;
 	off: (workerId: string) => readonly JobType[];
 	queuedAt?: (job: Job) => number;
+	/** The settings `job` would be sent on `w` (`settingsOn`), so a Mac is ranked by the melband it runs (#4060). */
+	on?: (w: WorkerSession, job: Pick<Job, 'jobType' | 'pinEngine' | 'pinModel'>) => ProcessSettings | undefined;
 }): RouteFacts {
-	// The model a job names, and which catalogue list holds it: a pinned remake's own (B9), else the dispatched one.
+	// The model a job names on `w`, and which catalogue list holds it: a pinned remake's own (B9), else the one sent.
 	const modelOf = (
+		w: WorkerSession,
 		job: Pick<Job, 'jobType' | 'pinEngine' | 'pinModel'>
 	): { list: 'stems' | 'aligners'; id: string } | null => {
-		const settings = settingsFor(d.settings, job)!;
+		const settings = d.on?.(w, job) ?? settingsFor(d.settings, job)!;
 		const t = job.jobType;
 		if (publishesInstrumental(t))
 			return t === 'stems-upgrade'
@@ -384,7 +387,7 @@ export function routeFactsFor(d: {
 		gpu: (w) => isGpuAccelerator(w.host?.accelerator),
 		off: (w, t) => d.off(w.workerId).includes(kindOf(t)),
 		rank: (w, job) => {
-			const want = modelOf(job);
+			const want = modelOf(w, job);
 			const info = want && w.catalogue?.[want.list].find((m) => m.id === want.id);
 			if (!info) return 0;
 			return info.downloaded ? info.rank : null;
