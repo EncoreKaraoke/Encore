@@ -1,6 +1,6 @@
 // ENC-API-041 (03 D-08): a playlist's items (add, remove, move, Undo, replayed per Idempotency-Key) and Add all
 // (preview + add) into the caller's picks, the owner's only (DL-OWN-07).
-import { test, expect, afterEach } from 'bun:test';
+import { test, expect, afterEach, spyOn } from 'bun:test';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { PeopleRepository } from '$lib/server/people/repository';
@@ -501,6 +501,34 @@ test('#5456: the add names your place; its Undo takes the batch out in one step,
 	app.clock.at += 60_000; // past the write cap the fixture spent
 	expect((await undo([...added, 'gone-turn'])).status).toBe(200);
 	expect(ids()).toEqual(['t-maya', 't-mine', added[0]!].sort());
+});
+
+test('#5428 slice 5: the add-all Undo takes the whole batch out in one transaction', async () => {
+	const app = installApp();
+	const { theo, id } = await fixture(app);
+	const r = await previewThenAdd(app, theo.sessionToken, id);
+	const added: string[] = r.added.added;
+	expect(added).toHaveLength(3);
+	app.clock.at += 60_000; // past the write cap the fixture spent
+	const atomically = app.state.atomically.bind(app.state);
+	const runs: number[] = [];
+	const spy = spyOn(app.state, 'atomically').mockImplementation(<T>(run: () => T): T =>
+		atomically(() => {
+			const out = run();
+			runs.push(added.filter((t) => !app.state.entries.some((e) => e.id === t)).length);
+			return out;
+		})
+	);
+	try {
+		const res = await undoRoute(
+			event(`/api/me/playlists/${id}/add-all/undo`, 'POST', theo.sessionToken, { id }, { turnIds: added })
+		);
+		expect(res.status).toBe(200);
+	} finally {
+		spy.mockRestore();
+	}
+	// One transaction, and all three removes ran inside it.
+	expect(runs).toEqual([3]);
 });
 
 test('#5377: a gone seat in a full room cannot Add all its way back in past the phone cap', async () => {

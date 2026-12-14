@@ -137,8 +137,11 @@ export function undoAddAll(app: EncoreApp, singerId: string, turnIds: string[]):
 		if (e.singerId !== singerId) return false;
 		take.push(id);
 	}
-	// Each is the singer's own waiting turn, which no lock or hold refuses (hub.ts `entryOpRefusal`).
+	// Each is the singer's own waiting turn, which no lock or hold refuses (hub.ts `entryOpRefusal`). One transaction
+	// (#5428 slice 5): the line is written once, at its end, and a throw part-way leaves the disk as it was.
 	const hub = app.serverHub(singerId);
-	for (const id of take) handleQueueCommand({ clientOpId: ulid(app.now()), op: { op: 'line.remove', id } }, hub);
+	app.state.atomically(() => {
+		for (const id of take) handleQueueCommand({ clientOpId: ulid(app.now()), op: { op: 'line.remove', id } }, hub);
+	});
 	return true;
 }
