@@ -1,0 +1,1104 @@
+{
+ "meta": {
+  "level": "run_align",
+  "model": "HUBERT_ASR_LARGE",
+  "model_identity": {
+   "en": "16d3538bb11da405"
+  },
+  "device": "cpu",
+  "language": "en",
+  "seed": 0,
+  "wrong_k": 10,
+  "tfr_audio": "youtube",
+  "target": "stem",
+  "align_config": {},
+  "units": "plain",
+  "modes": [
+   "truth",
+   "jit",
+   "blind"
+  ],
+  "songs": [
+   "Avercage_-_Embers",
+   "Color_Out_-_Falling_Star",
+   "Cortez_-_Feel__Stripped_",
+   "Explosive_Ear_Candy_-_Like_The_Sun",
+   "HILA_-_Give_Me_the_Same",
+   "JASON_MILLER_-_CROWD_PLEASER",
+   "Kinematic_-_Peyote",
+   "LUNABLIND_-_Vision__Radio_Edit_",
+   "Lower_Loveday_-_Is_It_Right_",
+   "Moon_I_Mean_-_Wrong_Concept",
+   "Pure_Mids_-_The_Leader",
+   "Quentin_Hannappe_-_Keep_On",
+   "Ridgway_-_Fire_Inside",
+   "Rxbyn_-_Bad_Side",
+   "Slingshot_Miracle_-_Whistler",
+   "Songwriterz_-_Back_In_Time"
+  ],
+  "accuracy_excluded": {},
+  "bench_root": "/b",
+  "git": {
+   "head": null,
+   "dirty": null
+  },
+  "harness": "4badf1c016a70d5d",
+  "code": "82a8789fc0cef571",
+  "row_codes": [
+   "82a8789fc0cef571"
+  ],
+  "emissions": {
+   "disk": 1,
+   "windowed": 8,
+   "computed": 15,
+   "memory": 32
+  },
+  "started": "2026-12-14T03:12:05",
+  "seconds": 580.9,
+  "mode_seconds": {
+   "truth": 536.0,
+   "jit": 23.4,
+   "blind": 21.4
+  },
+  "asr": "off",
+  "sync_mode": "forced",
+  "detector": "off",
+  "romanize": "off"
+ },
+ "summary": {
+  "truth": {
+   "jamendo": {
+    "lines": {
+     "cases": 16,
+     "published": 16,
+     "line_sync": 0,
+     "refused": 0,
+     "error": 0,
+     "truth_lines": 689,
+     "in_text": 689,
+     "missing": 2,
+     "unsung": 0,
+     "scored": 687,
+     "gross": 0,
+     "band": 17,
+     "w500": 670,
+     "w1000": 687,
+     "high": 608,
+     "high_bad": 0,
+     "high_gross": 0,
+     "w500_pct": 97.53,
+     "w1000_pct": 100.0,
+     "w500_text_pct": 97.24,
+     "w1000_text_pct": 99.71,
+     "bias_ms": -10.0,
+     "mad_ms": 38.0,
+     "zero_gross_songs": 16,
+     "pairing_disagreements": 0,
+     "text_paired": 0
+    },
+    "words": {
+     "aligned": 4006,
+     "in_text": 4228,
+     "unpublished": 0,
+     "interpolated": 214,
+     "mismatched": 0,
+     "gross": 0,
+     "w100_pct": 83.92,
+     "w250_pct": 96.43,
+     "w300_pct": 97.1,
+     "pco300_pct": 92.01,
+     "aae_ms": 71.1,
+     "medae_ms": 41.5,
+     "bias_ms": -4.2,
+     "end_scored": 3863,
+     "end100_pct": 78.26,
+     "end250_pct": 95.24,
+     "end_bias_ms": -4.5,
+     "final_end_scored": 603,
+     "final_end100_pct": 59.37,
+     "final_end250_pct": 82.75,
+     "final_end_bias_ms": -4.3,
+     "published100_pct": 81.52,
+     "published250_pct": 94.29,
+     "published300_pct": 95.38,
+     "published_aae_ms": 84.9
+    },
+    "syllables": null,
+    "highlight": {
+     "cases": 16,
+     "unpublished": 0,
+     "hit_sec": 1587.98,
+     "sung_sec": 1946.52,
+     "pct": 81.58
+    },
+    "highlight_wiped": {
+     "cases": 16,
+     "unpublished": 0,
+     "hit_sec": 1425.82,
+     "sung_sec": 1946.52,
+     "pct": 73.25
+    },
+    "policy": {
+     "attempts": 16,
+     "retried": 0,
+     "retimes": {},
+     "mix_published": 0,
+     "changed_vs_first": 0,
+     "asr_requested": 0,
+     "asr_published": 0,
+     "no_lyrics": 0
+    },
+    "ci": {
+     "pm500": [
+      95.9,
+      99.11
+     ],
+     "text_pm500": [
+      95.71,
+      98.71
+     ],
+     "gross": [
+      0.0,
+      0.0
+     ],
+     "word_pm300": [
+      95.52,
+      98.34
+     ],
+     "word_pco300": [
+      87.72,
+      95.53
+     ],
+     "highlight": [
+      78.9,
+      84.03
+     ]
+    }
+   },
+   "scored": {
+    "lines": {
+     "cases": 16,
+     "published": 16,
+     "line_sync": 0,
+     "refused": 0,
+     "error": 0,
+     "truth_lines": 689,
+     "in_text": 689,
+     "missing": 2,
+     "unsung": 0,
+     "scored": 687,
+     "gross": 0,
+     "band": 17,
+     "w500": 670,
+     "w1000": 687,
+     "high": 608,
+     "high_bad": 0,
+     "high_gross": 0,
+     "w500_pct": 97.53,
+     "w1000_pct": 100.0,
+     "w500_text_pct": 97.24,
+     "w1000_text_pct": 99.71,
+     "bias_ms": -10.0,
+     "mad_ms": 38.0,
+     "zero_gross_songs": 16,
+     "pairing_disagreements": 0,
+     "text_paired": 0
+    },
+    "words": {
+     "aligned": 4006,
+     "in_text": 4228,
+     "unpublished": 0,
+     "interpolated": 214,
+     "mismatched": 0,
+     "gross": 0,
+     "w100_pct": 83.92,
+     "w250_pct": 96.43,
+     "w300_pct": 97.1,
+     "pco300_pct": 92.01,
+     "aae_ms": 71.1,
+     "medae_ms": 41.5,
+     "bias_ms": -4.2,
+     "end_scored": 3863,
+     "end100_pct": 78.26,
+     "end250_pct": 95.24,
+     "end_bias_ms": -4.5,
+     "final_end_scored": 603,
+     "final_end100_pct": 59.37,
+     "final_end250_pct": 82.75,
+     "final_end_bias_ms": -4.3,
+     "published100_pct": 81.52,
+     "published250_pct": 94.29,
+     "published300_pct": 95.38,
+     "published_aae_ms": 84.9
+    },
+    "syllables": null,
+    "highlight": {
+     "cases": 16,
+     "unpublished": 0,
+     "hit_sec": 1587.98,
+     "sung_sec": 1946.52,
+     "pct": 81.58
+    },
+    "highlight_wiped": {
+     "cases": 16,
+     "unpublished": 0,
+     "hit_sec": 1425.82,
+     "sung_sec": 1946.52,
+     "pct": 73.25
+    },
+    "policy": {
+     "attempts": 16,
+     "retried": 0,
+     "retimes": {},
+     "mix_published": 0,
+     "changed_vs_first": 0,
+     "asr_requested": 0,
+     "asr_published": 0,
+     "no_lyrics": 0
+    },
+    "ci": {
+     "pm500": [
+      95.94,
+      99.01
+     ],
+     "text_pm500": [
+      95.65,
+      98.76
+     ],
+     "gross": [
+      0.0,
+      0.0
+     ],
+     "word_pm300": [
+      95.42,
+      98.34
+     ],
+     "word_pco300": [
+      87.64,
+      95.39
+     ],
+     "highlight": [
+      78.98,
+      84.1
+     ]
+    }
+   },
+   "all": {
+    "lines": {
+     "cases": 16,
+     "published": 16,
+     "line_sync": 0,
+     "refused": 0,
+     "error": 0,
+     "truth_lines": 689,
+     "in_text": 689,
+     "missing": 2,
+     "unsung": 0,
+     "scored": 687,
+     "gross": 0,
+     "band": 17,
+     "w500": 670,
+     "w1000": 687,
+     "high": 608,
+     "high_bad": 0,
+     "high_gross": 0,
+     "w500_pct": 97.53,
+     "w1000_pct": 100.0,
+     "w500_text_pct": 97.24,
+     "w1000_text_pct": 99.71,
+     "bias_ms": -10.0,
+     "mad_ms": 38.0,
+     "zero_gross_songs": 16,
+     "pairing_disagreements": 0,
+     "text_paired": 0
+    },
+    "words": {
+     "aligned": 4006,
+     "in_text": 4228,
+     "unpublished": 0,
+     "interpolated": 214,
+     "mismatched": 0,
+     "gross": 0,
+     "w100_pct": 83.92,
+     "w250_pct": 96.43,
+     "w300_pct": 97.1,
+     "pco300_pct": 92.01,
+     "aae_ms": 71.1,
+     "medae_ms": 41.5,
+     "bias_ms": -4.2,
+     "end_scored": 3863,
+     "end100_pct": 78.26,
+     "end250_pct": 95.24,
+     "end_bias_ms": -4.5,
+     "final_end_scored": 603,
+     "final_end100_pct": 59.37,
+     "final_end250_pct": 82.75,
+     "final_end_bias_ms": -4.3,
+     "published100_pct": 81.52,
+     "published250_pct": 94.29,
+     "published300_pct": 95.38,
+     "published_aae_ms": 84.9
+    },
+    "syllables": null,
+    "highlight": {
+     "cases": 16,
+     "unpublished": 0,
+     "hit_sec": 1587.98,
+     "sung_sec": 1946.52,
+     "pct": 81.58
+    },
+    "highlight_wiped": {
+     "cases": 16,
+     "unpublished": 0,
+     "hit_sec": 1425.82,
+     "sung_sec": 1946.52,
+     "pct": 73.25
+    },
+    "policy": {
+     "attempts": 16,
+     "retried": 0,
+     "retimes": {},
+     "mix_published": 0,
+     "changed_vs_first": 0,
+     "asr_requested": 0,
+     "asr_published": 0,
+     "no_lyrics": 0
+    },
+    "ci": {
+     "pm500": [
+      95.87,
+      98.96
+     ],
+     "text_pm500": [
+      95.68,
+      98.66
+     ],
+     "gross": [
+      0.0,
+      0.0
+     ],
+     "word_pm300": [
+      95.51,
+      98.27
+     ],
+     "word_pco300": [
+      87.77,
+      95.36
+     ],
+     "highlight": [
+      78.87,
+      84.04
+     ]
+    }
+   }
+  },
+  "jit": {
+   "jamendo": {
+    "lines": {
+     "cases": 16,
+     "published": 16,
+     "line_sync": 0,
+     "refused": 0,
+     "error": 0,
+     "truth_lines": 689,
+     "in_text": 689,
+     "missing": 2,
+     "unsung": 0,
+     "scored": 687,
+     "gross": 0,
+     "band": 47,
+     "w500": 640,
+     "w1000": 678,
+     "high": 370,
+     "high_bad": 5,
+     "high_gross": 0,
+     "w500_pct": 93.16,
+     "w1000_pct": 98.69,
+     "w500_text_pct": 92.89,
+     "w1000_text_pct": 98.4,
+     "bias_ms": -17.7,
+     "mad_ms": 46.4,
+     "zero_gross_songs": 16,
+     "pairing_disagreements": 0,
+     "text_paired": 0
+    },
+    "words": {
+     "aligned": 3734,
+     "in_text": 4228,
+     "unpublished": 0,
+     "interpolated": 486,
+     "mismatched": 0,
+     "gross": 0,
+     "w100_pct": 82.19,
+     "w250_pct": 95.34,
+     "w300_pct": 96.22,
+     "pco300_pct": 84.98,
+     "aae_ms": 78.2,
+     "medae_ms": 42.8,
+     "bias_ms": -4.8,
+     "end_scored": 3560,
+     "end100_pct": 76.99,
+     "end250_pct": 94.27,
+     "end_bias_ms": -4.7,
+     "final_end_scored": 556,
+     "final_end100_pct": 55.76,
+     "final_end250_pct": 78.24,
+     "final_end_bias_ms": 0.2,
+     "published100_pct": 74.45,
+     "published250_pct": 88.41,
+     "published300_pct": 89.83,
+     "published_aae_ms": 120.7
+    },
+    "syllables": null,
+    "highlight": {
+     "cases": 16,
+     "unpublished": 0,
+     "hit_sec": 1507.37,
+     "sung_sec": 1946.52,
+     "pct": 77.44
+    },
+    "highlight_wiped": {
+     "cases": 16,
+     "unpublished": 0,
+     "hit_sec": 868.86,
+     "sung_sec": 1946.52,
+     "pct": 44.64
+    },
+    "policy": {
+     "attempts": 16,
+     "retried": 0,
+     "retimes": {},
+     "mix_published": 0,
+     "changed_vs_first": 0,
+     "asr_requested": 0,
+     "asr_published": 0,
+     "no_lyrics": 0
+    },
+    "ci": {
+     "pm500": [
+      89.82,
+      95.97
+     ],
+     "text_pm500": [
+      89.65,
+      95.69
+     ],
+     "gross": [
+      0.0,
+      0.0
+     ],
+     "word_pm300": [
+      93.89,
+      97.82
+     ],
+     "word_pco300": [
+      79.45,
+      90.28
+     ],
+     "highlight": [
+      73.75,
+      80.92
+     ]
+    }
+   },
+   "scored": {
+    "lines": {
+     "cases": 16,
+     "published": 16,
+     "line_sync": 0,
+     "refused": 0,
+     "error": 0,
+     "truth_lines": 689,
+     "in_text": 689,
+     "missing": 2,
+     "unsung": 0,
+     "scored": 687,
+     "gross": 0,
+     "band": 47,
+     "w500": 640,
+     "w1000": 678,
+     "high": 370,
+     "high_bad": 5,
+     "high_gross": 0,
+     "w500_pct": 93.16,
+     "w1000_pct": 98.69,
+     "w500_text_pct": 92.89,
+     "w1000_text_pct": 98.4,
+     "bias_ms": -17.7,
+     "mad_ms": 46.4,
+     "zero_gross_songs": 16,
+     "pairing_disagreements": 0,
+     "text_paired": 0
+    },
+    "words": {
+     "aligned": 3734,
+     "in_text": 4228,
+     "unpublished": 0,
+     "interpolated": 486,
+     "mismatched": 0,
+     "gross": 0,
+     "w100_pct": 82.19,
+     "w250_pct": 95.34,
+     "w300_pct": 96.22,
+     "pco300_pct": 84.98,
+     "aae_ms": 78.2,
+     "medae_ms": 42.8,
+     "bias_ms": -4.8,
+     "end_scored": 3560,
+     "end100_pct": 76.99,
+     "end250_pct": 94.27,
+     "end_bias_ms": -4.7,
+     "final_end_scored": 556,
+     "final_end100_pct": 55.76,
+     "final_end250_pct": 78.24,
+     "final_end_bias_ms": 0.2,
+     "published100_pct": 74.45,
+     "published250_pct": 88.41,
+     "published300_pct": 89.83,
+     "published_aae_ms": 120.7
+    },
+    "syllables": null,
+    "highlight": {
+     "cases": 16,
+     "unpublished": 0,
+     "hit_sec": 1507.37,
+     "sung_sec": 1946.52,
+     "pct": 77.44
+    },
+    "highlight_wiped": {
+     "cases": 16,
+     "unpublished": 0,
+     "hit_sec": 868.86,
+     "sung_sec": 1946.52,
+     "pct": 44.64
+    },
+    "policy": {
+     "attempts": 16,
+     "retried": 0,
+     "retimes": {},
+     "mix_published": 0,
+     "changed_vs_first": 0,
+     "asr_requested": 0,
+     "asr_published": 0,
+     "no_lyrics": 0
+    },
+    "ci": {
+     "pm500": [
+      90.01,
+      96.12
+     ],
+     "text_pm500": [
+      89.82,
+      95.89
+     ],
+     "gross": [
+      0.0,
+      0.0
+     ],
+     "word_pm300": [
+      93.85,
+      97.79
+     ],
+     "word_pco300": [
+      79.69,
+      90.61
+     ],
+     "highlight": [
+      73.71,
+      81.36
+     ]
+    }
+   },
+   "all": {
+    "lines": {
+     "cases": 16,
+     "published": 16,
+     "line_sync": 0,
+     "refused": 0,
+     "error": 0,
+     "truth_lines": 689,
+     "in_text": 689,
+     "missing": 2,
+     "unsung": 0,
+     "scored": 687,
+     "gross": 0,
+     "band": 47,
+     "w500": 640,
+     "w1000": 678,
+     "high": 370,
+     "high_bad": 5,
+     "high_gross": 0,
+     "w500_pct": 93.16,
+     "w1000_pct": 98.69,
+     "w500_text_pct": 92.89,
+     "w1000_text_pct": 98.4,
+     "bias_ms": -17.7,
+     "mad_ms": 46.4,
+     "zero_gross_songs": 16,
+     "pairing_disagreements": 0,
+     "text_paired": 0
+    },
+    "words": {
+     "aligned": 3734,
+     "in_text": 4228,
+     "unpublished": 0,
+     "interpolated": 486,
+     "mismatched": 0,
+     "gross": 0,
+     "w100_pct": 82.19,
+     "w250_pct": 95.34,
+     "w300_pct": 96.22,
+     "pco300_pct": 84.98,
+     "aae_ms": 78.2,
+     "medae_ms": 42.8,
+     "bias_ms": -4.8,
+     "end_scored": 3560,
+     "end100_pct": 76.99,
+     "end250_pct": 94.27,
+     "end_bias_ms": -4.7,
+     "final_end_scored": 556,
+     "final_end100_pct": 55.76,
+     "final_end250_pct": 78.24,
+     "final_end_bias_ms": 0.2,
+     "published100_pct": 74.45,
+     "published250_pct": 88.41,
+     "published300_pct": 89.83,
+     "published_aae_ms": 120.7
+    },
+    "syllables": null,
+    "highlight": {
+     "cases": 16,
+     "unpublished": 0,
+     "hit_sec": 1507.37,
+     "sung_sec": 1946.52,
+     "pct": 77.44
+    },
+    "highlight_wiped": {
+     "cases": 16,
+     "unpublished": 0,
+     "hit_sec": 868.86,
+     "sung_sec": 1946.52,
+     "pct": 44.64
+    },
+    "policy": {
+     "attempts": 16,
+     "retried": 0,
+     "retimes": {},
+     "mix_published": 0,
+     "changed_vs_first": 0,
+     "asr_requested": 0,
+     "asr_published": 0,
+     "no_lyrics": 0
+    },
+    "ci": {
+     "pm500": [
+      90.2,
+      96.25
+     ],
+     "text_pm500": [
+      89.92,
+      95.79
+     ],
+     "gross": [
+      0.0,
+      0.0
+     ],
+     "word_pm300": [
+      94.01,
+      97.81
+     ],
+     "word_pco300": [
+      79.56,
+      90.4
+     ],
+     "highlight": [
+      73.87,
+      80.75
+     ]
+    }
+   }
+  },
+  "blind": {
+   "jamendo": {
+    "lines": {
+     "cases": 16,
+     "published": 16,
+     "line_sync": 0,
+     "refused": 0,
+     "error": 0,
+     "truth_lines": 689,
+     "in_text": 689,
+     "missing": 2,
+     "unsung": 0,
+     "scored": 687,
+     "gross": 21,
+     "band": 44,
+     "w500": 622,
+     "w1000": 653,
+     "high": 227,
+     "high_bad": 6,
+     "high_gross": 0,
+     "w500_pct": 90.54,
+     "w1000_pct": 95.05,
+     "w500_text_pct": 90.28,
+     "w1000_text_pct": 94.78,
+     "bias_ms": -20.2,
+     "mad_ms": 41.2,
+     "zero_gross_songs": 7,
+     "pairing_disagreements": 0,
+     "text_paired": 0
+    },
+    "words": {
+     "aligned": 4220,
+     "in_text": 4228,
+     "unpublished": 0,
+     "interpolated": 0,
+     "mismatched": 0,
+     "gross": 41,
+     "w100_pct": 81.54,
+     "w250_pct": 94.0,
+     "w300_pct": 94.83,
+     "pco300_pct": 94.65,
+     "aae_ms": 191.1,
+     "medae_ms": 42.9,
+     "bias_ms": -5.5,
+     "end_scored": 3967,
+     "end100_pct": 77.54,
+     "end250_pct": 94.71,
+     "end_bias_ms": -5.0,
+     "final_end_scored": 626,
+     "final_end100_pct": 56.71,
+     "final_end250_pct": 80.19,
+     "final_end_bias_ms": -11.2,
+     "published100_pct": 81.54,
+     "published250_pct": 94.0,
+     "published300_pct": 94.83,
+     "published_aae_ms": 191.1
+    },
+    "syllables": null,
+    "highlight": {
+     "cases": 16,
+     "unpublished": 0,
+     "hit_sec": 1568.49,
+     "sung_sec": 1946.52,
+     "pct": 80.58
+    },
+    "highlight_wiped": {
+     "cases": 16,
+     "unpublished": 0,
+     "hit_sec": 544.63,
+     "sung_sec": 1946.52,
+     "pct": 27.98
+    },
+    "policy": {
+     "attempts": 16,
+     "retried": 0,
+     "retimes": {},
+     "mix_published": 0,
+     "changed_vs_first": 0,
+     "asr_requested": 0,
+     "asr_published": 0,
+     "no_lyrics": 0
+    },
+    "ci": {
+     "pm500": [
+      86.03,
+      94.16
+     ],
+     "text_pm500": [
+      85.85,
+      94.01
+     ],
+     "gross": [
+      11.0,
+      33.0
+     ],
+     "word_pm300": [
+      91.76,
+      97.17
+     ],
+     "word_pco300": [
+      91.46,
+      97.13
+     ],
+     "highlight": [
+      76.22,
+      84.14
+     ]
+    }
+   },
+   "scored": {
+    "lines": {
+     "cases": 16,
+     "published": 16,
+     "line_sync": 0,
+     "refused": 0,
+     "error": 0,
+     "truth_lines": 689,
+     "in_text": 689,
+     "missing": 2,
+     "unsung": 0,
+     "scored": 687,
+     "gross": 21,
+     "band": 44,
+     "w500": 622,
+     "w1000": 653,
+     "high": 227,
+     "high_bad": 6,
+     "high_gross": 0,
+     "w500_pct": 90.54,
+     "w1000_pct": 95.05,
+     "w500_text_pct": 90.28,
+     "w1000_text_pct": 94.78,
+     "bias_ms": -20.2,
+     "mad_ms": 41.2,
+     "zero_gross_songs": 7,
+     "pairing_disagreements": 0,
+     "text_paired": 0
+    },
+    "words": {
+     "aligned": 4220,
+     "in_text": 4228,
+     "unpublished": 0,
+     "interpolated": 0,
+     "mismatched": 0,
+     "gross": 41,
+     "w100_pct": 81.54,
+     "w250_pct": 94.0,
+     "w300_pct": 94.83,
+     "pco300_pct": 94.65,
+     "aae_ms": 191.1,
+     "medae_ms": 42.9,
+     "bias_ms": -5.5,
+     "end_scored": 3967,
+     "end100_pct": 77.54,
+     "end250_pct": 94.71,
+     "end_bias_ms": -5.0,
+     "final_end_scored": 626,
+     "final_end100_pct": 56.71,
+     "final_end250_pct": 80.19,
+     "final_end_bias_ms": -11.2,
+     "published100_pct": 81.54,
+     "published250_pct": 94.0,
+     "published300_pct": 94.83,
+     "published_aae_ms": 191.1
+    },
+    "syllables": null,
+    "highlight": {
+     "cases": 16,
+     "unpublished": 0,
+     "hit_sec": 1568.49,
+     "sung_sec": 1946.52,
+     "pct": 80.58
+    },
+    "highlight_wiped": {
+     "cases": 16,
+     "unpublished": 0,
+     "hit_sec": 544.63,
+     "sung_sec": 1946.52,
+     "pct": 27.98
+    },
+    "policy": {
+     "attempts": 16,
+     "retried": 0,
+     "retimes": {},
+     "mix_published": 0,
+     "changed_vs_first": 0,
+     "asr_requested": 0,
+     "asr_published": 0,
+     "no_lyrics": 0
+    },
+    "ci": {
+     "pm500": [
+      85.41,
+      94.32
+     ],
+     "text_pm500": [
+      85.33,
+      94.07
+     ],
+     "gross": [
+      11.0,
+      33.0
+     ],
+     "word_pm300": [
+      91.38,
+      97.08
+     ],
+     "word_pco300": [
+      91.09,
+      97.08
+     ],
+     "highlight": [
+      76.34,
+      84.11
+     ]
+    }
+   },
+   "all": {
+    "lines": {
+     "cases": 16,
+     "published": 16,
+     "line_sync": 0,
+     "refused": 0,
+     "error": 0,
+     "truth_lines": 689,
+     "in_text": 689,
+     "missing": 2,
+     "unsung": 0,
+     "scored": 687,
+     "gross": 21,
+     "band": 44,
+     "w500": 622,
+     "w1000": 653,
+     "high": 227,
+     "high_bad": 6,
+     "high_gross": 0,
+     "w500_pct": 90.54,
+     "w1000_pct": 95.05,
+     "w500_text_pct": 90.28,
+     "w1000_text_pct": 94.78,
+     "bias_ms": -20.2,
+     "mad_ms": 41.2,
+     "zero_gross_songs": 7,
+     "pairing_disagreements": 0,
+     "text_paired": 0
+    },
+    "words": {
+     "aligned": 4220,
+     "in_text": 4228,
+     "unpublished": 0,
+     "interpolated": 0,
+     "mismatched": 0,
+     "gross": 41,
+     "w100_pct": 81.54,
+     "w250_pct": 94.0,
+     "w300_pct": 94.83,
+     "pco300_pct": 94.65,
+     "aae_ms": 191.1,
+     "medae_ms": 42.9,
+     "bias_ms": -5.5,
+     "end_scored": 3967,
+     "end100_pct": 77.54,
+     "end250_pct": 94.71,
+     "end_bias_ms": -5.0,
+     "final_end_scored": 626,
+     "final_end100_pct": 56.71,
+     "final_end250_pct": 80.19,
+     "final_end_bias_ms": -11.2,
+     "published100_pct": 81.54,
+     "published250_pct": 94.0,
+     "published300_pct": 94.83,
+     "published_aae_ms": 191.1
+    },
+    "syllables": null,
+    "highlight": {
+     "cases": 16,
+     "unpublished": 0,
+     "hit_sec": 1568.49,
+     "sung_sec": 1946.52,
+     "pct": 80.58
+    },
+    "highlight_wiped": {
+     "cases": 16,
+     "unpublished": 0,
+     "hit_sec": 544.63,
+     "sung_sec": 1946.52,
+     "pct": 27.98
+    },
+    "policy": {
+     "attempts": 16,
+     "retried": 0,
+     "retimes": {},
+     "mix_published": 0,
+     "changed_vs_first": 0,
+     "asr_requested": 0,
+     "asr_published": 0,
+     "no_lyrics": 0
+    },
+    "ci": {
+     "pm500": [
+      85.37,
+      94.2
+     ],
+     "text_pm500": [
+      85.2,
+      94.07
+     ],
+     "gross": [
+      11.0,
+      33.0
+     ],
+     "word_pm300": [
+      91.07,
+      96.98
+     ],
+     "word_pco300": [
+      90.78,
+      96.92
+     ],
+     "highlight": [
+      76.01,
+      84.18
+     ]
+    }
+   }
+  }
+ },
+ "songs": {
+  "truth": {
+   "Avercage_-_Embers": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 42.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 4.0, "bias_ms": 34.7, "mad_ms": 34.7, "pm500": 90.48, "pm1000": 100.0, "text_pm500": 90.48, "high_gross": 0.0, "word_pm100": 53.7, "word_pm300": 85.8, "word_pco300": 73.54, "word_published_pm100": 51.85, "word_published_pm300": 83.07, "word_bias_ms": 55.1, "end_pm100": 55.47, "final_end_pm100": 46.15, "highlight": 76.43, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9506, "doc": "71182bb326a6a80d", "onsets": "cf4956406de56769"},
+   "Color_Out_-_Falling_Star": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 37.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 0.0, "bias_ms": 78.0, "mad_ms": 36.6, "pm500": 100.0, "pm1000": 100.0, "text_pm500": 100.0, "high_gross": 0.0, "word_pm100": 58.95, "word_pm300": 98.42, "word_pco300": 83.48, "word_published_pm100": 54.02, "word_published_pm300": 90.62, "word_bias_ms": 78.5, "end_pm100": 65.57, "final_end_pm100": 62.07, "highlight": 74.99, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.878, "doc": "f616a1713c6e1edc", "onsets": "2979106459c3497a"},
+   "Cortez_-_Feel__Stripped_": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 42.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 1.0, "bias_ms": -10.1, "mad_ms": 38.0, "pm500": 97.62, "pm1000": 100.0, "text_pm500": 97.62, "high_gross": 0.0, "word_pm100": 83.38, "word_pm300": 97.38, "word_pco300": 94.08, "word_published_pm100": 81.41, "word_published_pm300": 96.06, "word_bias_ms": 4.9, "end_pm100": 78.08, "final_end_pm100": 58.33, "highlight": 81.38, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9613, "doc": "3f189a9ff77ca381", "onsets": "d0170fc66e53c734"},
+   "Explosive_Ear_Candy_-_Like_The_Sun": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 46.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 1.0, "bias_ms": -50.9, "mad_ms": 34.1, "pm500": 97.83, "pm1000": 100.0, "text_pm500": 97.83, "high_gross": 0.0, "word_pm100": 88.3, "word_pm300": 99.62, "word_pco300": 99.62, "word_published_pm100": 88.3, "word_published_pm300": 99.62, "word_bias_ms": -21.3, "end_pm100": 76.14, "final_end_pm100": 63.04, "highlight": 83.45, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.8423, "doc": "7eab76a98b5ea586", "onsets": "aab8e0810d35d4f5"},
+   "HILA_-_Give_Me_the_Same": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 58.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 4.0, "bias_ms": -8.3, "mad_ms": 37.2, "pm500": 93.1, "pm1000": 100.0, "text_pm500": 93.1, "high_gross": 0.0, "word_pm100": 79.19, "word_pm300": 94.1, "word_pco300": 94.1, "word_published_pm100": 79.19, "word_published_pm300": 94.1, "word_bias_ms": 5.7, "end_pm100": 69.59, "final_end_pm100": 41.18, "highlight": 83.73, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9867, "doc": "3244c8e8c8d967a9", "onsets": "e439889cedd90f5c"},
+   "JASON_MILLER_-_CROWD_PLEASER": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 82.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 0.0, "bias_ms": -19.4, "mad_ms": 28.9, "pm500": 100.0, "pm1000": 100.0, "text_pm500": 100.0, "high_gross": 0.0, "word_pm100": 94.63, "word_pm300": 99.81, "word_pco300": 99.81, "word_published_pm100": 94.63, "word_published_pm300": 99.81, "word_bias_ms": -19.5, "end_pm100": 90.15, "final_end_pm100": 77.78, "highlight": 81.16, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9007, "doc": "748d1e3320416bb4", "onsets": "bbeca998153ecc70"},
+   "Kinematic_-_Peyote": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 14.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 1.0, "bias_ms": -33.2, "mad_ms": 30.2, "pm500": 92.86, "pm1000": 100.0, "text_pm500": 92.86, "high_gross": 0.0, "word_pm100": 80.0, "word_pm300": 95.38, "word_pco300": 84.35, "word_published_pm100": 75.51, "word_published_pm300": 93.2, "word_bias_ms": -20.3, "end_pm100": 81.15, "final_end_pm100": 50.0, "highlight": 79.09, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.7146, "doc": "46dc806ac0e3dfc6", "onsets": "683377c7d5b76e94"},
+   "LUNABLIND_-_Vision__Radio_Edit_": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 53.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 0.0, "bias_ms": 0.0, "mad_ms": 41.6, "pm500": 100.0, "pm1000": 100.0, "text_pm500": 100.0, "high_gross": 0.0, "word_pm100": 94.8, "word_pm300": 100.0, "word_pco300": 86.81, "word_published_pm100": 86.81, "word_published_pm300": 97.57, "word_bias_ms": -1.7, "end_pm100": 86.0, "final_end_pm100": 58.7, "highlight": 83.51, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9691, "doc": "a71d4c7bcf2cd5f8", "onsets": "69c7c7a30ef131ec"},
+   "Lower_Loveday_-_Is_It_Right_": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 26.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 1.0, "bias_ms": -7.4, "mad_ms": 31.0, "pm500": 96.15, "pm1000": 100.0, "text_pm500": 96.15, "high_gross": 0.0, "word_pm100": 85.78, "word_pm300": 97.63, "word_pco300": 97.17, "word_published_pm100": 85.85, "word_published_pm300": 97.64, "word_bias_ms": -4.2, "end_pm100": 75.24, "final_end_pm100": 50.0, "highlight": 83.43, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9462, "doc": "ae464b0035cabac5", "onsets": "ae9fb12cc98c3f56"},
+   "Moon_I_Mean_-_Wrong_Concept": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 43.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 0.0, "bias_ms": -26.4, "mad_ms": 32.6, "pm500": 100.0, "pm1000": 100.0, "text_pm500": 100.0, "high_gross": 0.0, "word_pm100": 84.93, "word_pm300": 97.43, "word_pco300": 97.43, "word_published_pm100": 84.93, "word_published_pm300": 97.43, "word_bias_ms": -18.6, "end_pm100": 74.34, "final_end_pm100": 55.26, "highlight": 88.26, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9126, "doc": "e119f799c1e3d709", "onsets": "8d9fbf1ce6073796"},
+   "Pure_Mids_-_The_Leader": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 20.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 0.0, "bias_ms": 0.0, "mad_ms": 50.0, "pm500": 100.0, "pm1000": 100.0, "text_pm500": 100.0, "high_gross": 0.0, "word_pm100": 67.05, "word_pm300": 88.64, "word_pco300": 68.42, "word_published_pm100": 56.14, "word_published_pm300": 74.56, "word_bias_ms": 26.0, "end_pm100": 61.33, "final_end_pm100": 33.33, "highlight": 68.48, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.7283, "doc": "f8cc7a7a7683d651", "onsets": "a3a239782610bfe1"},
+   "Quentin_Hannappe_-_Keep_On": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 27.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 0.0, "bias_ms": 0.0, "mad_ms": 24.2, "pm500": 100.0, "pm1000": 100.0, "text_pm500": 100.0, "high_gross": 0.0, "word_pm100": 96.03, "word_pm300": 100.0, "word_pco300": 86.29, "word_published_pm100": 93.14, "word_published_pm300": 98.29, "word_bias_ms": -14.5, "end_pm100": 90.67, "final_end_pm100": 95.45, "highlight": 85.48, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.8677, "doc": "dae3cc8b966db3b4", "onsets": "39380bf3cea8bb22"},
+   "Ridgway_-_Fire_Inside": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 48.0, "missing": 2.0, "unsung": 0.0, "gross": 0.0, "band": 0.0, "bias_ms": -19.3, "mad_ms": 20.9, "pm500": 100.0, "pm1000": 100.0, "text_pm500": 96.0, "high_gross": 0.0, "word_pm100": 79.39, "word_pm300": 96.56, "word_pco300": 83.22, "word_published_pm100": 73.65, "word_published_pm300": 92.23, "word_bias_ms": -12.3, "end_pm100": 80.56, "final_end_pm100": 73.17, "highlight": 72.79, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9742, "doc": "31536fe3a4e70982", "onsets": "cabca0f72a5b15d3"},
+   "Rxbyn_-_Bad_Side": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 72.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 4.0, "bias_ms": -13.3, "mad_ms": 31.7, "pm500": 94.44, "pm1000": 100.0, "text_pm500": 94.44, "high_gross": 0.0, "word_pm100": 89.75, "word_pm300": 97.72, "word_pco300": 97.5, "word_published_pm100": 89.77, "word_published_pm300": 97.73, "word_bias_ms": -4.3, "end_pm100": 81.69, "final_end_pm100": 53.73, "highlight": 81.18, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9468, "doc": "2fdfbb1bdc566694", "onsets": "af521f10b179533d"},
+   "Slingshot_Miracle_-_Whistler": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 31.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 0.0, "bias_ms": -19.1, "mad_ms": 23.5, "pm500": 100.0, "pm1000": 100.0, "text_pm500": 100.0, "high_gross": 0.0, "word_pm100": 81.48, "word_pm300": 96.91, "word_pco300": 96.91, "word_published_pm100": 81.48, "word_published_pm300": 96.91, "word_bias_ms": -0.5, "end_pm100": 73.25, "final_end_pm100": 60.71, "highlight": 89.37, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9576, "doc": "8f85f50ae7de5aa1", "onsets": "e03fd317c42f9c33"},
+   "Songwriterz_-_Back_In_Time": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 46.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 1.0, "bias_ms": -25.8, "mad_ms": 22.1, "pm500": 97.83, "pm1000": 100.0, "text_pm500": 97.83, "high_gross": 0.0, "word_pm100": 85.71, "word_pm300": 96.64, "word_pco300": 96.64, "word_published_pm100": 85.71, "word_published_pm300": 96.64, "word_bias_ms": -15.5, "end_pm100": 78.17, "final_end_pm100": 45.24, "highlight": 87.37, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9753, "doc": "e2813d55367b3a36", "onsets": "759ac76097a5eb72"}
+  },
+  "jit": {
+   "Avercage_-_Embers": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 42.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 8.0, "bias_ms": 38.5, "mad_ms": 62.5, "pm500": 80.95, "pm1000": 95.24, "text_pm500": 80.95, "high_gross": 0.0, "word_pm100": 50.56, "word_pm300": 81.11, "word_pco300": 77.25, "word_published_pm100": 48.15, "word_published_pm300": 77.78, "word_bias_ms": 50.0, "end_pm100": 52.14, "final_end_pm100": 42.31, "highlight": 73.37, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9445, "doc": "8d578e31d924cbf1", "onsets": "95d2d291f9bd8316"},
+   "Color_Out_-_Falling_Star": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 37.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 4.0, "bias_ms": 87.1, "mad_ms": 64.3, "pm500": 89.19, "pm1000": 100.0, "text_pm500": 89.19, "high_gross": 0.0, "word_pm100": 54.93, "word_pm300": 95.31, "word_pco300": 90.62, "word_published_pm100": 52.68, "word_published_pm300": 92.41, "word_bias_ms": 80.5, "end_pm100": 62.63, "final_end_pm100": 56.25, "highlight": 75.45, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.878, "doc": "63ca515dc298133e", "onsets": "737763972256704a"},
+   "Cortez_-_Feel__Stripped_": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 42.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 4.0, "bias_ms": -19.5, "mad_ms": 45.4, "pm500": 90.48, "pm1000": 100.0, "text_pm500": 90.48, "high_gross": 0.0, "word_pm100": 82.97, "word_pm300": 97.21, "word_pco300": 88.45, "word_published_pm100": 76.34, "word_published_pm300": 90.7, "word_bias_ms": 4.9, "end_pm100": 77.64, "final_end_pm100": 52.94, "highlight": 76.93, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9613, "doc": "f5ed71aa7672526d", "onsets": "744273b768f3c1c9"},
+   "Explosive_Ear_Candy_-_Like_The_Sun": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 46.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 2.0, "bias_ms": -54.7, "mad_ms": 35.3, "pm500": 95.65, "pm1000": 100.0, "text_pm500": 95.65, "high_gross": 0.0, "word_pm100": 83.54, "word_pm300": 98.35, "word_pco300": 90.19, "word_published_pm100": 77.36, "word_published_pm300": 94.34, "word_bias_ms": -24.8, "end_pm100": 73.42, "final_end_pm100": 53.66, "highlight": 79.11, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.8423, "doc": "e141f60db1c040f5", "onsets": "edbff75d59c4f693"},
+   "HILA_-_Give_Me_the_Same": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 58.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 2.0, "bias_ms": -8.3, "mad_ms": 58.7, "pm500": 96.55, "pm1000": 100.0, "text_pm500": 96.55, "high_gross": 0.0, "word_pm100": 82.33, "word_pm300": 99.2, "word_pco300": 76.71, "word_published_pm100": 69.25, "word_published_pm300": 88.82, "word_bias_ms": 7.6, "end_pm100": 69.14, "final_end_pm100": 43.9, "highlight": 79.39, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9867, "doc": "6188164b389a78aa", "onsets": "f46938b34a50bf17"},
+   "JASON_MILLER_-_CROWD_PLEASER": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 82.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 0.0, "bias_ms": -19.4, "mad_ms": 28.9, "pm500": 100.0, "pm1000": 100.0, "text_pm500": 100.0, "high_gross": 0.0, "word_pm100": 94.63, "word_pm300": 99.81, "word_pco300": 99.81, "word_published_pm100": 94.63, "word_published_pm300": 99.81, "word_bias_ms": -19.5, "end_pm100": 90.15, "final_end_pm100": 77.78, "highlight": 81.16, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9007, "doc": "4464999088034a21", "onsets": "6fa06f59a9ba151c"},
+   "Kinematic_-_Peyote": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 14.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 2.0, "bias_ms": -37.6, "mad_ms": 40.7, "pm500": 85.71, "pm1000": 92.86, "text_pm500": 85.71, "high_gross": 0.0, "word_pm100": 77.57, "word_pm300": 94.39, "word_pco300": 68.71, "word_published_pm100": 59.18, "word_published_pm300": 75.51, "word_bias_ms": -20.8, "end_pm100": 79.59, "final_end_pm100": 50.0, "highlight": 65.65, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.7146, "doc": "c00e6ea21029c6ee", "onsets": "5060a9f189574749"},
+   "LUNABLIND_-_Vision__Radio_Edit_": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 53.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 6.0, "bias_ms": -41.6, "mad_ms": 70.0, "pm500": 88.68, "pm1000": 94.34, "text_pm500": 88.68, "high_gross": 0.0, "word_pm100": 91.1, "word_pm300": 96.61, "word_pco300": 79.17, "word_published_pm100": 76.39, "word_published_pm300": 86.11, "word_bias_ms": -4.5, "end_pm100": 84.21, "final_end_pm100": 51.22, "highlight": 74.03, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9691, "doc": "c03fa6874bccea0b", "onsets": "45ffeaa607aa8ac1"},
+   "Lower_Loveday_-_Is_It_Right_": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 26.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 1.0, "bias_ms": -7.4, "mad_ms": 41.0, "pm500": 96.15, "pm1000": 100.0, "text_pm500": 96.15, "high_gross": 0.0, "word_pm100": 85.38, "word_pm300": 97.64, "word_pco300": 97.64, "word_published_pm100": 85.38, "word_published_pm300": 97.64, "word_bias_ms": -3.6, "end_pm100": 75.24, "final_end_pm100": 50.0, "highlight": 83.16, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9462, "doc": "ec2b0f73dd6cc33e", "onsets": "81a7a70a76ccfac9"},
+   "Moon_I_Mean_-_Wrong_Concept": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 43.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 0.0, "bias_ms": -26.4, "mad_ms": 32.6, "pm500": 100.0, "pm1000": 100.0, "text_pm500": 100.0, "high_gross": 0.0, "word_pm100": 84.93, "word_pm300": 97.43, "word_pco300": 97.43, "word_published_pm100": 84.93, "word_published_pm300": 97.43, "word_bias_ms": -18.6, "end_pm100": 74.34, "final_end_pm100": 55.26, "highlight": 88.26, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9126, "doc": "b46edde55e9c1144", "onsets": "5bbdd70495f08484"},
+   "Pure_Mids_-_The_Leader": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 20.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 1.0, "bias_ms": 6.0, "mad_ms": 61.9, "pm500": 95.0, "pm1000": 100.0, "text_pm500": 95.0, "high_gross": 0.0, "word_pm100": 68.18, "word_pm300": 92.05, "word_pco300": 71.05, "word_published_pm100": 55.26, "word_published_pm300": 77.19, "word_bias_ms": 20.8, "end_pm100": 59.74, "final_end_pm100": 23.08, "highlight": 68.37, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.7415, "doc": "83dd1b3534259179", "onsets": "0369cfcb54da3fa7"},
+   "Quentin_Hannappe_-_Keep_On": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 27.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 2.0, "bias_ms": -1.8, "mad_ms": 45.0, "pm500": 92.59, "pm1000": 100.0, "text_pm500": 92.59, "high_gross": 0.0, "word_pm100": 94.59, "word_pm300": 98.65, "word_pco300": 83.43, "word_published_pm100": 80.57, "word_published_pm300": 90.86, "word_bias_ms": -15.3, "end_pm100": 89.66, "final_end_pm100": 86.96, "highlight": 78.56, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.8675, "doc": "0bd5f51d4b0c5725", "onsets": "93b90a0ad615bb15"},
+   "Ridgway_-_Fire_Inside": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 48.0, "missing": 2.0, "unsung": 0.0, "gross": 0.0, "band": 1.0, "bias_ms": -24.5, "mad_ms": 34.3, "pm500": 97.92, "pm1000": 97.92, "text_pm500": 94.0, "high_gross": 0.0, "word_pm100": 71.31, "word_pm300": 90.72, "word_pco300": 70.72, "word_published_pm100": 59.12, "word_published_pm300": 78.38, "word_bias_ms": -15.1, "end_pm100": 75.23, "final_end_pm100": 61.76, "highlight": 63.7, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9762, "doc": "d3f6d0d0ec409b5b", "onsets": "42a578e3f74d02d1"},
+   "Rxbyn_-_Bad_Side": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 72.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 10.0, "bias_ms": -19.4, "mad_ms": 50.2, "pm500": 86.11, "pm1000": 97.22, "text_pm500": 86.11, "high_gross": 0.0, "word_pm100": 90.49, "word_pm300": 96.25, "word_pco300": 75.91, "word_published_pm100": 76.59, "word_published_pm300": 87.05, "word_bias_ms": -6.9, "end_pm100": 81.63, "final_end_pm100": 45.28, "highlight": 71.27, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9468, "doc": "81c6a309a934fe04", "onsets": "b5bf906541277ae2"},
+   "Slingshot_Miracle_-_Whistler": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 31.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 0.0, "bias_ms": -19.1, "mad_ms": 23.5, "pm500": 100.0, "pm1000": 100.0, "text_pm500": 100.0, "high_gross": 0.0, "word_pm100": 81.48, "word_pm300": 96.91, "word_pco300": 96.91, "word_published_pm100": 81.48, "word_published_pm300": 96.91, "word_bias_ms": -0.5, "end_pm100": 73.25, "final_end_pm100": 60.71, "highlight": 89.37, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9576, "doc": "384a59ad2125903b", "onsets": "e03fd317c42f9c33"},
+   "Songwriterz_-_Back_In_Time": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 46.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 4.0, "bias_ms": -26.7, "mad_ms": 36.0, "pm500": 91.3, "pm1000": 100.0, "text_pm500": 91.3, "high_gross": 0.0, "word_pm100": 85.2, "word_pm300": 96.94, "word_pco300": 79.83, "word_published_pm100": 73.11, "word_published_pm300": 87.82, "word_bias_ms": -17.0, "end_pm100": 77.78, "final_end_pm100": 42.86, "highlight": 80.93, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9753, "doc": "046f99cde2fb5a4a", "onsets": "da3d64978e7fa0e4"}
+  },
+  "blind": {
+   "Avercage_-_Embers": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 42.0, "missing": 0.0, "unsung": 0.0, "gross": 2.0, "band": 9.0, "bias_ms": 34.7, "mad_ms": 68.5, "pm500": 73.81, "pm1000": 83.33, "text_pm500": 73.81, "high_gross": 0.0, "word_pm100": 47.09, "word_pm300": 75.66, "word_pco300": 75.66, "word_published_pm100": 47.09, "word_published_pm300": 75.66, "word_bias_ms": 41.3, "end_pm100": 53.68, "final_end_pm100": 44.0, "highlight": 68.84, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9445, "doc": "d269129c89bb3c5e", "onsets": "c37299526c78377c"},
+   "Color_Out_-_Falling_Star": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 37.0, "missing": 0.0, "unsung": 0.0, "gross": 2.0, "band": 5.0, "bias_ms": 78.0, "mad_ms": 66.6, "pm500": 81.08, "pm1000": 89.19, "text_pm500": 81.08, "high_gross": 0.0, "word_pm100": 52.23, "word_pm300": 92.86, "word_pco300": 92.86, "word_published_pm100": 52.23, "word_published_pm300": 92.86, "word_bias_ms": 79.7, "end_pm100": 61.08, "final_end_pm100": 50.0, "highlight": 75.97, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.878, "doc": "abbd51e084880a32", "onsets": "3b5619d30638af23"},
+   "Cortez_-_Feel__Stripped_": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 42.0, "missing": 0.0, "unsung": 0.0, "gross": 2.0, "band": 2.0, "bias_ms": -22.7, "mad_ms": 42.2, "pm500": 90.48, "pm1000": 92.86, "text_pm500": 90.48, "high_gross": 0.0, "word_pm100": 81.69, "word_pm300": 96.34, "word_pco300": 96.34, "word_published_pm100": 81.69, "word_published_pm300": 96.34, "word_bias_ms": 4.9, "end_pm100": 77.42, "final_end_pm100": 57.89, "highlight": 81.6, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9613, "doc": "9389ddb50a2b12a6", "onsets": "ba774904ef72943d"},
+   "Explosive_Ear_Candy_-_Like_The_Sun": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 46.0, "missing": 0.0, "unsung": 0.0, "gross": 1.0, "band": 1.0, "bias_ms": -50.9, "mad_ms": 36.7, "pm500": 95.65, "pm1000": 97.83, "text_pm500": 95.65, "high_gross": 0.0, "word_pm100": 87.92, "word_pm300": 99.25, "word_pco300": 99.25, "word_published_pm100": 87.92, "word_published_pm300": 99.25, "word_bias_ms": -21.3, "end_pm100": 76.43, "final_end_pm100": 63.04, "highlight": 83.45, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.8423, "doc": "99a11428c5d02292", "onsets": "70ab1c9f6cdfdfae"},
+   "HILA_-_Give_Me_the_Same": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 58.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 4.0, "bias_ms": -11.5, "mad_ms": 35.7, "pm500": 93.1, "pm1000": 100.0, "text_pm500": 93.1, "high_gross": 0.0, "word_pm100": 80.43, "word_pm300": 95.65, "word_pco300": 95.65, "word_published_pm100": 80.43, "word_published_pm300": 95.65, "word_bias_ms": 3.5, "end_pm100": 69.0, "final_end_pm100": 40.38, "highlight": 84.44, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9867, "doc": "5f1b582a6d7235b8", "onsets": "3f8ab1e4f8af3281"},
+   "JASON_MILLER_-_CROWD_PLEASER": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 82.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 0.0, "bias_ms": -19.4, "mad_ms": 28.9, "pm500": 100.0, "pm1000": 100.0, "text_pm500": 100.0, "high_gross": 0.0, "word_pm100": 94.63, "word_pm300": 99.81, "word_pco300": 99.81, "word_published_pm100": 94.63, "word_published_pm300": 99.81, "word_bias_ms": -19.5, "end_pm100": 90.15, "final_end_pm100": 77.78, "highlight": 81.16, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9007, "doc": "9bcd86c1ab06eb21", "onsets": "c5dfbfe987f6f895"},
+   "Kinematic_-_Peyote": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 14.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 6.0, "bias_ms": -54.3, "mad_ms": 31.5, "pm500": 57.14, "pm1000": 78.57, "text_pm500": 57.14, "high_gross": 0.0, "word_pm100": 76.87, "word_pm300": 91.84, "word_pco300": 91.84, "word_published_pm100": 76.87, "word_published_pm300": 91.84, "word_bias_ms": -26.2, "end_pm100": 77.27, "final_end_pm100": 14.29, "highlight": 78.2, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9944, "doc": "61d9624dec5afef7", "onsets": "be9daebb148df249"},
+   "LUNABLIND_-_Vision__Radio_Edit_": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 53.0, "missing": 0.0, "unsung": 0.0, "gross": 2.0, "band": 4.0, "bias_ms": -46.0, "mad_ms": 56.7, "pm500": 88.68, "pm1000": 96.23, "text_pm500": 88.68, "high_gross": 0.0, "word_pm100": 92.36, "word_pm300": 97.22, "word_pco300": 97.22, "word_published_pm100": 92.36, "word_published_pm300": 97.22, "word_bias_ms": -4.5, "end_pm100": 85.36, "final_end_pm100": 56.6, "highlight": 86.47, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9691, "doc": "b40e85738b4b70e9", "onsets": "e1c35b4d10332e8a"},
+   "Lower_Loveday_-_Is_It_Right_": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 26.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 2.0, "bias_ms": -9.3, "mad_ms": 40.8, "pm500": 92.31, "pm1000": 96.15, "text_pm500": 92.31, "high_gross": 0.0, "word_pm100": 85.38, "word_pm300": 97.17, "word_pco300": 97.17, "word_published_pm100": 85.38, "word_published_pm300": 97.17, "word_bias_ms": -4.7, "end_pm100": 74.76, "final_end_pm100": 46.15, "highlight": 82.78, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9462, "doc": "1c979147d288d04d", "onsets": "e98ca313d6d6ca08"},
+   "Moon_I_Mean_-_Wrong_Concept": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 43.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 0.0, "bias_ms": -26.4, "mad_ms": 32.6, "pm500": 100.0, "pm1000": 100.0, "text_pm500": 100.0, "high_gross": 0.0, "word_pm100": 84.93, "word_pm300": 97.43, "word_pco300": 97.43, "word_published_pm100": 84.93, "word_published_pm300": 97.43, "word_bias_ms": -18.6, "end_pm100": 74.34, "final_end_pm100": 55.26, "highlight": 88.26, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9126, "doc": "4659d0fd754da66a", "onsets": "ffe4c05866326a4f"},
+   "Pure_Mids_-_The_Leader": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 20.0, "missing": 0.0, "unsung": 0.0, "gross": 5.0, "band": 0.0, "bias_ms": -50.0, "mad_ms": 92.8, "pm500": 75.0, "pm1000": 75.0, "text_pm500": 75.0, "high_gross": 0.0, "word_pm100": 51.75, "word_pm300": 68.42, "word_pco300": 68.42, "word_published_pm100": 51.75, "word_published_pm300": 68.42, "word_bias_ms": 34.6, "end_pm100": 61.33, "final_end_pm100": 33.33, "highlight": 54.51, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9322, "doc": "71810e812dda22ae", "onsets": "5e7cb205249a75e2"},
+   "Quentin_Hannappe_-_Keep_On": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 27.0, "missing": 0.0, "unsung": 0.0, "gross": 3.0, "band": 4.0, "bias_ms": -19.8, "mad_ms": 44.1, "pm500": 74.07, "pm1000": 88.89, "text_pm500": 74.07, "high_gross": 0.0, "word_pm100": 92.57, "word_pm300": 96.0, "word_pco300": 96.0, "word_published_pm100": 92.57, "word_published_pm300": 96.0, "word_bias_ms": -23.9, "end_pm100": 89.22, "final_end_pm100": 81.48, "highlight": 85.45, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.8675, "doc": "3245c78f5b11a037", "onsets": "dd1b416d717011ed"},
+   "Ridgway_-_Fire_Inside": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 48.0, "missing": 2.0, "unsung": 0.0, "gross": 2.0, "band": 3.0, "bias_ms": -27.5, "mad_ms": 27.2, "pm500": 89.58, "pm1000": 93.75, "text_pm500": 86.0, "high_gross": 0.0, "word_pm100": 73.65, "word_pm300": 90.88, "word_pco300": 88.49, "word_published_pm100": 73.65, "word_published_pm300": 90.88, "word_bias_ms": -15.2, "end_pm100": 79.85, "final_end_pm100": 69.77, "highlight": 73.54, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.966, "doc": "e9db72103a77c316", "onsets": "9e3ebac9549b874b"},
+   "Rxbyn_-_Bad_Side": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 72.0, "missing": 0.0, "unsung": 0.0, "gross": 2.0, "band": 3.0, "bias_ms": -13.3, "mad_ms": 35.5, "pm500": 93.06, "pm1000": 97.22, "text_pm500": 93.06, "high_gross": 0.0, "word_pm100": 89.55, "word_pm300": 97.73, "word_pco300": 97.73, "word_published_pm100": 89.55, "word_published_pm300": 97.73, "word_bias_ms": -4.1, "end_pm100": 80.8, "final_end_pm100": 52.24, "highlight": 80.49, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9467, "doc": "c7558e639276bb3d", "onsets": "21219ea58f34f3c7"},
+   "Slingshot_Miracle_-_Whistler": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 31.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 0.0, "bias_ms": -19.1, "mad_ms": 23.5, "pm500": 100.0, "pm1000": 100.0, "text_pm500": 100.0, "high_gross": 0.0, "word_pm100": 81.48, "word_pm300": 96.91, "word_pco300": 96.91, "word_published_pm100": 81.48, "word_published_pm300": 96.91, "word_bias_ms": -0.5, "end_pm100": 73.25, "final_end_pm100": 60.71, "highlight": 89.37, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9576, "doc": "2eb26a8d8acaaaf9", "onsets": "7e861183cca17cab"},
+   "Songwriterz_-_Back_In_Time": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 46.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 1.0, "bias_ms": -25.8, "mad_ms": 22.1, "pm500": 97.83, "pm1000": 100.0, "text_pm500": 97.83, "high_gross": 0.0, "word_pm100": 85.71, "word_pm300": 96.64, "word_pco300": 96.64, "word_published_pm100": 85.71, "word_published_pm300": 96.64, "word_bias_ms": -15.5, "end_pm100": 78.17, "final_end_pm100": 45.24, "highlight": 87.37, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9753, "doc": "257cb34fbe44883b", "onsets": "8a4d633eb43bb7e3"}
+  }
+ }
+}

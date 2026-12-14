@@ -243,3 +243,62 @@ They prove each arm end to end. They are not readings: one 30 s clip decides not
 | sep-duality | shipped htdemucs (no melband off a Mac), both musetric students on onnxruntime's CPU provider | vocals SI-SDR 6.46 / 8.86 / 8.50 dB, instrumental 12.1 / 14.3 / 14.0 dB; RTF 0.71 / 2.88 / 2.88; peak 1.2 / 2.4 / 2.2 GiB; every check passed |
 | align-en-xl | `HUBERT_ASR_LARGE` and `HUBERT_ASR_XLARGE` through the worker's aligner | both emit 1500 frames on a 30 s clip and have a calibration row; peak 3.0 / 7.8 GiB; no English corpus on that host, so `e2e.py` did not run |
 | sep-cpu, sep-ceiling | — | exit 2 with the reason |
+
+## 8. Readings
+
+### asr, Jamendo 20 (2026-12-14)
+
+The `asr` arm as merged, on the 20 Jamendo songs' htdemucs vocals stems (en). The 3 fixed songs were not fetched
+on that host, and it has no caption or AMLL songs, so this is English only.
+
+- **Conditions:** Linux arm64 CPU in the worker image, 24 cores (torch saw 32 threads), torch 2.8.0 CPU,
+  transformers 5.17.0 (Cohere: its own venv, 5.27.1). Host load 15 to 32 from other work. RTF on that box may
+  read a little high.
+- **No song lost:** every model returned text for all 20.
+
+| Model | Revision | WER en | RTF | Peak RAM |
+|---|---|---|---|---|
+| shipped Whisper `base` | worker default | 37.8 % | 0.097 | 2.1 GiB |
+| `openai/whisper-large-v3-turbo` | `41f01f3` | 48.3 % | 0.162 | 5.0 GiB |
+| `Qwen/Qwen3-ASR-0.6B-hf` | `7f1569a` | 24.1 % | 0.573 | 4.9 GiB |
+| `Qwen/Qwen3-ASR-1.7B-hf` | `bcd2b5b` | **21.8 %** | 0.694 | 12.0 GiB |
+| `nvidia/parakeet-tdt-0.6b-v3` | `541d1f9` | 31.8 % | **0.089** | 3.3 GiB |
+| `CohereLabs/cohere-transcribe-2.0` | `9a3e4a3` | **18.4 %** | 0.189 | 15.5 GiB |
+
+On the same songs, Cohere decoded on fixed 30 s windows instead of its own quiet-point split reads 22.3 % at
+RTF 0.262.
+
+**Verdicts.** Turbo is worse than shipped on both WER and time: SKIP. Parakeet is the only candidate faster than
+shipped, with 6 points less WER, but it has no zh/ja/ko. Cohere and Qwen 1.7B are the most accurate; Cohere is
+the faster of the two.
+
+### ASR fallback swap, end to end (2026-12-14)
+
+Does a better transcript make the fallback publish better lyrics? `forced-alignment/scripts/asr_swap.py` runs
+`e2e.py --level run_align` unchanged on the Jamendo 20 with the lyrics hidden (no captions and no provider text).
+The search therefore goes straight to ASR, and each model's transcript serves that tier. The ladder then runs as
+shipped: HuBERT-L alignment on the stem, then the envelope and confidence gates. The lexical lift exempts an ASR
+text, since its words were heard on this audio.
+
+- **Scoring:** the published words are paired to the truth words in order, by text. "Truth words timed" counts
+  the pairs; the onset columns read their |error|. WER is on the published text.
+- **Transcripts:** Whisper `base` runs through the worker's own transcriber, VAD included. Qwen and Cohere feed
+  one segment per 30 s window, and the ladder re-splits them into lines (median line 2.4 s, against Whisper's
+  2.9 s).
+- **Timing:** ASR seconds come from a separate pass at 12 threads on 12 cores. The ladder ran at 8 threads on 8
+  cores, with the stem's emissions read from disk for all three, so it pays only the text-dependent work.
+
+| ASR text | Ready | WER (published) | Truth words timed | Median | p90 | ±100 ms | ±300 ms | ASR s/song | Ladder s/song |
+|---|---|---|---|---|---|---|---|---|---|
+| Whisper `base`, today | 19/20 | 43.0 % | 3433 / 5693 | 40 ms | 183 ms | 81.9 % | 92.0 % | 24.3 | 5.6 |
+| Qwen3-ASR 0.6B | 19/20 | 31.1 % | 3769 / 5693 | 40 ms | 200 ms | 81.0 % | 91.6 % | 41.7 | 5.8 |
+| Cohere Transcribe 2.0 | **20/20** | **22.5 %** | **4598 / 5693** | 39 ms | 165 ms | 82.3 % | 93.1 % | 33.0 | 6.8 |
+
+- **Ready:** the one song Whisper and Qwen miss ("The One") ends no-lyrics. The envelope gate refused their text
+  (r = 0.21), and Cohere's passed.
+- **Timing accuracy:** onset error on the words each model got right is the same for all three (median 39 to 40
+  ms). The gain is in how many words are right: Cohere times 1165 more truth words than Whisper, 20 % of the
+  song.
+- **Pick-to-ready:** Qwen 0.6B adds about +17.6 s a song and Cohere about +9.9 s, measured as ASR plus ladder
+  seconds against Whisper's. In the worker, ASR runs beside the stem's emission pass, so part of that may
+  overlap; these are the sequential upper bounds. Cohere needs about 15 GiB of RAM, against Whisper's 2.

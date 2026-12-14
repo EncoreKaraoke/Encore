@@ -1,0 +1,152 @@
+{
+ "A-hubert": {
+  "truth": {
+   "cases": 20,
+   "words": 5685,
+   "word_median_ms": 38.4,
+   "word_p90_ms": 149.3,
+   "word_pm40": 51.47,
+   "word_pm100": 83.06,
+   "lines": 866,
+   "line_gross": 0,
+   "align_seconds_mean": 34.3,
+   "qwen_seconds_mean": null
+  },
+  "jit": {
+   "cases": 20,
+   "words": 5685,
+   "word_median_ms": 44.4,
+   "word_p90_ms": 304.7,
+   "word_pm40": 46.26,
+   "word_pm100": 75.78,
+   "lines": 866,
+   "line_gross": 0,
+   "align_seconds_mean": 1.6,
+   "qwen_seconds_mean": null
+  },
+  "blind": {
+   "cases": 20,
+   "words": 5685,
+   "word_median_ms": 38.7,
+   "word_p90_ms": 148.9,
+   "word_pm40": 51.13,
+   "word_pm100": 83.04,
+   "lines": 866,
+   "line_gross": 26,
+   "align_seconds_mean": 1.4,
+   "qwen_seconds_mean": null
+  },
+  "all": {
+   "cases": 60,
+   "words": 17055,
+   "word_median_ms": 40.5,
+   "word_p90_ms": 185.2,
+   "word_pm40": 49.62,
+   "word_pm100": 80.63,
+   "lines": 2598,
+   "line_gross": 26,
+   "align_seconds_mean": 12.4,
+   "qwen_seconds_mean": null
+  }
+ },
+ "B-qwen06b-line": {
+  "truth": {
+   "cases": 20,
+   "words": 5685,
+   "word_median_ms": 60.7,
+   "word_p90_ms": 1036.8,
+   "word_pm40": 36.62,
+   "word_pm100": 63.94,
+   "lines": 866,
+   "line_gross": 12,
+   "align_seconds_mean": 34.3,
+   "qwen_seconds_mean": 25.5
+  },
+  "jit": {
+   "cases": 20,
+   "words": 5685,
+   "word_median_ms": 60.4,
+   "word_p90_ms": 1048.7,
+   "word_pm40": 37.22,
+   "word_pm100": 64.05,
+   "lines": 866,
+   "line_gross": 20,
+   "align_seconds_mean": 1.6,
+   "qwen_seconds_mean": 26.1
+  },
+  "blind": {
+   "cases": 20,
+   "words": 5685,
+   "word_median_ms": 61.8,
+   "word_p90_ms": 1060.9,
+   "word_pm40": 36.52,
+   "word_pm100": 63.25,
+   "lines": 866,
+   "line_gross": 34,
+   "align_seconds_mean": 1.4,
+   "qwen_seconds_mean": 23.5
+  },
+  "all": {
+   "cases": 60,
+   "words": 17055,
+   "word_median_ms": 61.1,
+   "word_p90_ms": 1048.7,
+   "word_pm40": 36.79,
+   "word_pm100": 63.75,
+   "lines": 2598,
+   "line_gross": 66,
+   "align_seconds_mean": 12.4,
+   "qwen_seconds_mean": 25.0
+  }
+ },
+ "B-qwen06b-whole": {
+  "truth": {
+   "cases": 20,
+   "words": 5685,
+   "word_median_ms": 2368.3,
+   "word_p90_ms": 44261.7,
+   "word_pm40": 16.87,
+   "word_pm100": 28.94,
+   "lines": 866,
+   "line_gross": 512,
+   "align_seconds_mean": 34.3,
+   "qwen_seconds_mean": 31.4
+  },
+  "jit": {
+   "cases": 20,
+   "words": 5685,
+   "word_median_ms": 2368.3,
+   "word_p90_ms": 44261.7,
+   "word_pm40": 16.87,
+   "word_pm100": 28.94,
+   "lines": 866,
+   "line_gross": 512,
+   "align_seconds_mean": 1.6,
+   "qwen_seconds_mean": 31.9
+  },
+  "blind": {
+   "cases": 20,
+   "words": 5685,
+   "word_median_ms": 2368.3,
+   "word_p90_ms": 44261.7,
+   "word_pm40": 16.87,
+   "word_pm100": 28.94,
+   "lines": 866,
+   "line_gross": 512,
+   "align_seconds_mean": 1.4,
+   "qwen_seconds_mean": 28.9
+  },
+  "all": {
+   "cases": 60,
+   "words": 17055,
+   "word_median_ms": 2368.3,
+   "word_p90_ms": 44261.7,
+   "word_pm40": 16.87,
+   "word_pm100": 28.94,
+   "lines": 2598,
+   "line_gross": 1536,
+   "align_seconds_mean": 12.4,
+   "qwen_seconds_mean": 30.7
+  }
+ }
+}

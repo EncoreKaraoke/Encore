@@ -195,7 +195,7 @@ export function mergeLyricsCandidate(
 }
 
 // A provider's dangerous failure is a confident MISMATCH, not a miss, and a transcript of what is actually
-// sung is the only same-song signal — which is most of why ASR runs on every process, not just as a fallback.
+// sung is the only same-song signal. ASR runs only after every candidate text is spent.
 
 /** Words, lowercased, punctuation stripped. Deliberately crude — this compares CONTENT, not form. */
 export function lyricsTokens(text: string): string[] {
