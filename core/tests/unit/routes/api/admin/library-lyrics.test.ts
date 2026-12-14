@@ -47,7 +47,7 @@ afterEach(() => {
 });
 
 async function boot(clock = { now: T0 }) {
-	const db = seedRows(migratedDb(), { participants: ['s1'] });
+	const db = seedRows(migratedDb(), { participants: ['s1', 'g1'] });
 	const attempts = new AttemptLedger(db);
 	const song: Media = {
 		id: 'm1',

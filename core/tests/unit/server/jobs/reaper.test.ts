@@ -230,7 +230,7 @@ const mkMedia_ReaperBroadcastOnFailure = (id: string, over: Partial<Media> = {})
 
 function exhaust(jobType: 'stems' | 'align' | 'stems-upgrade', over: Partial<Media> = {}, singerId?: string) {
 	let clock = T0_ReaperBroadcastOnFailure;
-	const db = seedRows(migratedDb(), { media: ['m1'] });
+	const db = seedRows(migratedDb(), { media: ['m1'], participants: singerId ? [singerId] : [] });
 	const jobs = new JobRepository(db);
 	const mediaById = new Map<string, Media>([['m1', mkMedia_ReaperBroadcastOnFailure('m1', over)]]);
 	const broadcasts: ServerEvent[] = [];

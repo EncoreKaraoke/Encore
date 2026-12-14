@@ -51,7 +51,7 @@ const media = (id: string, over: Partial<Media> = {}): Media => ({
 });
 
 function harness() {
-	const db = seedRows(migratedDb(), { media: ['m1', 'm2'] });
+	const db = seedRows(migratedDb(), { media: ['m1', 'm2'], participants: ['singer-abc'] });
 	const attempts = new AttemptLedger(db);
 	const jobs = new JobRepository(db, attempts);
 	const registry = new WorkerRegistry();

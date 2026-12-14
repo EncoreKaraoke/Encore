@@ -41,7 +41,7 @@ const SPEC: { d: string; columns?: Record<string, string>; deleted?: string[] }[
 		columns: {
 			'lyrics_reports.id': 'text, not null, -',
 			'lyrics_reports.media_id': 'text, not null, -',
-			'lyrics_reports.by_singer_id': 'text, not null, -',
+			'lyrics_reports.by_singer_id': 'text, null, -',
 			'lyrics_reports.by_person_id': 'text, null, -',
 			'lyrics_reports.kind': 'text, not null, -',
 			'lyrics_reports.note': 'text, null, -',

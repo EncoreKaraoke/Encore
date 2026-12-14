@@ -3,7 +3,7 @@
 import { expect, test } from 'bun:test';
 import { eq } from 'drizzle-orm';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
-import { nights, performanceCheers, performances } from '$lib/server/db/schema';
+import { nights, participants, performanceCheers, performances } from '$lib/server/db/schema';
 import { GUEST_NIGHTS_RETENTION_MS, NightLog, type Turn } from '$lib/server/nights/repository';
 import { PeopleRepository } from '$lib/server/people/repository';
 
@@ -90,12 +90,27 @@ test('Delete me during a song: the turn, recorded after, keeps no row of theirs 
 	expect(cheers()).toBe(1);
 });
 
+test('a guest pruned during a song (#5617): the turn is recorded without their cheer, not refused', () => {
+	const { db, log, cheers } = setup();
+	log.cheered('e1', jo, T0);
+	log.cheered('e1', maya, T0);
+	db.delete(participants).where(eq(participants.id, 'jo')).run();
+	log.forgetGuests(['jo']);
+	log.record(turn(), log.take('e1'));
+	expect(cheers()).toBe(1);
+	const keys = db.select().from(performanceCheers).all();
+	expect(keys.map((r) => r.singerId)).toEqual(['maya']);
+});
+
 test("deleting a performance deletes who cheered it; Delete me deletes whom you cheered, not others' counts", () => {
 	const { db, log, cheers, rows } = setup();
 	log.cheered('e1', maya, T0);
 	log.cheered('e1', jo, T0);
 	log.record(turn(), log.take('e1'));
+	// Delete me (`forgetPerson`, people/keep.ts): the log's part, then her phone's row and her person go.
 	log.forgetPerson('maya-person', ['maya']);
+	db.delete(participants).where(eq(participants.id, 'maya')).run();
+	new PeopleRepository(db).delete('maya-person');
 	expect(rows()).toBe(1);
 	expect(cheers()).toBe(2);
 	expect(log.sweepGuests(T0 + 180_000 + GUEST_NIGHTS_RETENTION_MS)).toBe(1);

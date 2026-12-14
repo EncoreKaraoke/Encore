@@ -220,6 +220,7 @@ test('buildHubDeps: `roomGate` reads the room’s stored host on every call, and
 	const db = migratedDb();
 	const rooms = new RoomRepository(db);
 	const room = rooms.ensureActive(1_700_000_000_000);
+	seedRows(db, { participants: ['ana'], room: room.id });
 	const app = {
 		state: new AuthoritativeState(),
 		mediaById: new Map(),

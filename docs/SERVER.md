@@ -762,7 +762,7 @@ broadcasts never wait on a DB read. The reconciliation model is in `docs/ARCHITE
 - **The op ledger must only record on a path that actually applies the op.** Use the non-recording peek on
   a validation-failure path: recording an invalid, never-applied op means its resend is falsely re-acked
   instead of rejected.
-- **Presence comes from the socket, never from the `participants` table**, which persists across nights; the daily sweep deletes a guest row idle for 90 days, not online, that no column in `SINGER_REFS` (`singers/singer-refs.ts`; a schema test fails on one left off) or singer playlist still names.
+- **Presence comes from the socket, never from the `participants` table**, which persists across nights; the daily sweep deletes a guest row idle for 90 days that is not online and holds no turn, duet or pause in the live queue, after the guest turn and playlist sweeps; each column naming it then takes or blanks its row at its [foreign key](#schema-and-migrations), and a cheer on the song on now held in memory is dropped (`NightLog.forgetGuests`).
   Presence and settings broadcasts are FULL SNAPSHOTS, because an idempotent snapshot cannot drift the way
   an add/remove stream can after a dropped frame.
 - **Every ephemeral `PlaybackState` field is reset through the single `EPHEMERAL_RESET` object** in
@@ -1791,16 +1791,16 @@ forbidden` otherwise, `401 not_joined` with no session). It deletes every other 
   other night of theirs still signed in (`endSession` and the socket release a Leave uses), rotates this phone's
   token, and answers `{ signedOut }`, the number of phones it signed out.
 - **Delete me** (`DELETE /api/me/keep`, D-34) needs the person's own device cookie (`403 forbidden` otherwise),
-  and the client confirms first. It deletes the person, every device, its login, and every past night's
-  `participants` row. Tonight's row stays, unlinked, so the guest is still in the room; a night still holding a queue
-  entry is unlinked instead of deleted, so the queue keeps its singer. `forgetPerson` also deletes every
-  [night](#your-night) and [playlist](#playlists) of the person, except tonight's playlists (made since tonight's
-  join), which go back to tonight's singer so the night keeps working. Their searches, lyrics reports and pending
-  night drops go too, and so do the records of any account merge naming them. A night they ended, or a room still in
-  End the night's Undo window, no longer names them. Anything else later keyed on a singer or a person
-  must be deleted there too (the `person-refs` test checks no listed column still names them). The deletes are one
-  transaction, so a failure part way leaves the person whole; other phones' sessions end after it commits. It
-  answers the caller's `MeView`, now `kept: false`.
+  and the client confirms first. `forgetPerson` deletes every past night's `participants` row and then the
+  person's, and the [foreign keys](#schema-and-migrations) take the rest: every device, its login, every
+  [night](#your-night) and [playlist](#playlists), their searches, lyrics reports, cheers and pending night drops.
+  Tonight's row stays, unlinked, so the guest is still in the room; a night still holding a queue entry is unlinked
+  instead of deleted, so the queue keeps its singer. Tonight's playlists (made since tonight's join) go back to
+  tonight's singer first, so the night keeps working. The records of any account merge naming them go too. A duet
+  they sang in, a night they ended, or a room still in End the night's Undo window, no longer names them. A column
+  added later naming a person or a participant needs its foreign key, or `db/foreign-keys.test.ts` fails. The deletes
+  are one transaction, so a failure part way leaves the person whole; other phones' sessions end after it commits.
+  It answers the caller's `MeView`, now `kept: false`.
 - **Sign out phones** (`/admin` → Accounts, "Reset phones" on the old page; `POST
 /api/admin/accounts/{personId}/sign-out-phones`, admin only, #2547) is the admin's way to end a kept person's
   phones when their own phone can't: every device is revoked and every signed-in night ended with its sockets
@@ -1955,8 +1955,8 @@ undo_expired` after, or for a token that isn't this person's). While either side
     (pending, then applied or undone; a row a restart left pending is applied at boot, `settleMerges`). Then it
     moves every column naming `from` onto `into`, in ONE transaction (`PeopleRepository.merge`), and deletes
     `from`: phones, nights, history (duets sung as partner too), cheers, searches, lyrics reports and playlists. The
-    columns are listed once in `people/person-refs.ts`, and a unit test fails on a schema column naming a person that
-    the list misses. A song both saved keeps `into`'s row;
+    columns are the ones SQLite lists as pointing at `people` (`moveRefs`), so none can be missed. A song both saved
+    keeps `into`'s row;
     `into`'s login wins, or takes `from`'s when it has none; the stricter night choice wins, so if either had opted
     out of kept nights, `into` ends up opted out. One person is `409 duplicate`, an unknown id `404`. A merge can
     carry an admin login to other phones, so with one on either side it needs the key's own session, as giving admin
@@ -2996,13 +2996,22 @@ a guest phone on the Wi-Fi must not be able to open one. There is always a token
 - **Foreign keys are enforced** (`PRAGMA foreign_keys = ON`), so a row is written after the row it points at, in
   tests too (`seedRows` in `db/test-db.ts`). `participants` (#5429, one phone's place in one room, the wire
   `Singer`) points at `rooms` (`ON DELETE CASCADE`) and `people` (`ON DELETE SET NULL`: deleting a person leaves
-  their nights a guest's). The history tables point at both too: every person column there is `ON DELETE SET
-  NULL`, and a participant's delete takes the rows that are theirs alone (`performances.singer_id`,
-  `night_discards`, `search_log`, `lyrics_reports`) while a partner or the one who ended a night is blanked
-  (`performances.partner_singer_id`, `nights.ended_by_singer_id`). No column holds "a participant or a person"
-  any more: `performance_cheers`, `night_opt_outs` and `playlists` carry `singer_id` and `person_id`, each a
-  foreign key (an opt-out or a playlist has exactly one, a CHECK says so; a cheer always names the participant and
-  the person when kept), and `room_check_state.*_by` is a participant, `SET NULL` on delete. A song's rows point
+  their nights a guest's). Every other column naming a participant or a person has its foreign key too, and
+  that is what Delete me, the guest prune and a merge rely on, with no list of columns kept by hand (#5429):
+  Delete me is the person's delete, the prune a participant's, and a merge moves every column SQLite lists as
+  pointing at `people` (`moveRefs`, `db/foreign-keys.ts`). A row that is someone's own goes with them: their turns,
+  cheers, drops, opt-out, playlists (and their items), searches, devices and login, under either key; an invite or
+  ask to or from them. A row that is the room's or someone else's stays, blanked (`SET NULL`): a duet's partner,
+  who ended a night, the room's host, featured-by, end-after and the check stamps, a crate's maker, a job's asker,
+  a Needs-you seen-by, and a lyrics report's guest, so a pruned guest's report stays the admin's to read. Keep me
+  stamps tonight's rows so far with the person, so their delete reaches them. The exceptions, each tested
+  (`db/foreign-keys.test.ts`): `queue_entries`' singers and `playback_state.paused_by` are the in-memory queue's
+  snapshot, written whole every flush, so the live queue keeps them (Delete me unlinks a singer holding a turn; the
+  prune passes over one, and over anyone online); `account_merges` outlives the person merged away, and
+  `PeopleRepository.delete` clears it. No column holds "a participant or a person": `performance_cheers`,
+  `night_opt_outs` and `playlists` carry `singer_id` and `person_id` (an opt-out or a playlist has exactly one, a
+  CHECK says so; a cheer always names the participant and the person when kept). A delete from `participants` or
+  `people` forgets the whole row cache (`db/row-cache.ts`), since its `SET NULL` reaches `rooms`. A song's rows point
   at `media` with `ON DELETE CASCADE` (`media_tags`, `queue_entries`, `jobs`, `job_attempts`, `held_completions`,
   `crate_items`, `plays`, `lyrics_reports`), so removing it leaves none behind. `performances.media_id` alone has
   no foreign key: a turn keeps the id of a song that left, and the recap shows it as can't-play.

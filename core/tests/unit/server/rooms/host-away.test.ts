@@ -2,7 +2,7 @@
 // locks stop applying, and they come back with the phone (DL-OWN-06). Through the real PresenceTracker, settings and
 // RoomRepository. ENC-API-011 (#1911).
 import { test, expect } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { PresenceTracker, AWAY_AFTER_MS } from '$lib/server/realtime/presence';
@@ -19,6 +19,7 @@ function harness() {
 	const clock = { t: T0 };
 	const app = { rooms, settings, presence, activeRoomId: rooms.create(T0).id, now: () => clock.t };
 	settings.setRoom({ presenceGraceMinutes: GRACE_MIN }, app.activeRoomId);
+	seedRows(db, { participants: ['host', 'guest'], room: app.activeRoomId });
 	rooms.takeHost(app.activeRoomId, 'host', T0);
 	rooms.setHostLocks(app.activeRoomId, ['skip']);
 	presence.connect('host', T0);

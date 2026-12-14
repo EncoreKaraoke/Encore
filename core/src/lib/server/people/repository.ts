@@ -5,7 +5,7 @@ import { and, eq, lte, ne, notInArray, or, sql } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { accountMerges, people, personDevices, personLogins } from '../db/schema';
 import { hashToken } from '../singers/repository';
-import { movePersonRefs } from './person-refs';
+import { moveRefs } from '../db/foreign-keys';
 import { ulid, type Slot } from '../../contract';
 
 export const DEVICE_COOKIE = 'encore_device';
@@ -227,12 +227,10 @@ export class PeopleRepository {
 			.map((row) => ({ ...asPerson(row), phones: row.phones, hasLogin: row.hasLogin }));
 	}
 
-	/** The person, every device, their login and the record of any merge on either side. Their nights are the caller's:
-	 *  see `forgetPerson`. */
+	/** The person and the record of any merge on either side. Every row kept under them goes with the person's row,
+	 *  by its foreign key: devices, login, nights, cheers, playlists, searches, reports (`forgetPerson`). */
 	delete(personId: string): void {
 		this.#db.transaction((tx) => {
-			tx.delete(personDevices).where(eq(personDevices.personId, personId)).run();
-			tx.delete(personLogins).where(eq(personLogins.personId, personId)).run();
 			tx.delete(accountMerges)
 				.where(or(eq(accountMerges.personId, personId), eq(accountMerges.intoPersonId, personId)))
 				.run();
@@ -342,11 +340,11 @@ export class PeopleRepository {
 	}
 
 	/**
-	 * Merge `fromId` into `intoId` in ONE transaction (the admin Accounts page): every column naming the person moves
-	 * (`PERSON_REFS`: phones, nights, duets, cheers, playlists, searches, reports); `intoId`'s login wins
-	 * and `fromId`'s goes with it. The stricter night choice wins: if either opted out, `intoId` ends up opted out
-	 * (#1676). A side whose phones would come out admin without having been is signed out first, as granting admin
-	 * does (#4529).
+	 * Merge `fromId` into `intoId` in ONE transaction (the admin Accounts page): every column with a foreign key to
+	 * the person moves (`moveRefs`: phones, nights, duets, cheers, playlists, searches, reports); `intoId`'s login
+	 * wins and `fromId`'s goes with it. The stricter night choice wins: if either opted out, `intoId` ends up opted
+	 * out (#1676). A side whose phones would come out admin without having been is signed out first, as granting
+	 * admin does (#4529).
 	 */
 	merge(fromId: string, intoId: string): void {
 		this.#db.transaction((tx) => {
@@ -359,10 +357,7 @@ export class PeopleRepository {
 				[intoId, !!into?.admin]
 			] as const)
 				if (admin && !was) tx.delete(personDevices).where(eq(personDevices.personId, id)).run();
-			movePersonRefs(tx, fromId, intoId);
-			const intoHasLogin = tx.select().from(personLogins).where(eq(personLogins.personId, intoId)).all().length > 0;
-			if (intoHasLogin) tx.delete(personLogins).where(eq(personLogins.personId, fromId)).run();
-			else tx.update(personLogins).set({ personId: intoId }).where(eq(personLogins.personId, fromId)).run();
+			moveRefs(tx, 'people', fromId, intoId);
 			tx.delete(people).where(eq(people.id, fromId)).run();
 		});
 	}

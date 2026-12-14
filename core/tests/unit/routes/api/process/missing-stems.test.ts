@@ -32,7 +32,7 @@ afterEach(() => {
 });
 
 function installApp(over: Partial<Media> = {}, mediaStore: Pick<MediaStore, 'exists'> = new LocalMediaStore()): Media {
-	const db = seedRows(migratedDb(), { media: ['m1'] });
+	const db = seedRows(migratedDb(), { media: ['m1'], participants: ['s1'] });
 	const m: Media = {
 		id: 'm1',
 		source: 'local',

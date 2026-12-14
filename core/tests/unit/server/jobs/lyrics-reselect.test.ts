@@ -33,7 +33,7 @@ const media = (over: Partial<Media> = {}): Media => ({
 });
 
 function deps(): ProcessDeps & { mediaById: Map<string, Media>; jobs: JobRepository; tick: () => void } {
-	const db = seedRows(migratedDb(), { media: ['m1', 'm2'] });
+	const db = seedRows(migratedDb(), { media: ['m1', 'm2'], participants: ['s1'] });
 	let t = T0;
 	return {
 		jobs: new JobRepository(db),

@@ -70,7 +70,8 @@ export function keepState(singer: StoredSinger, device: KeptDevice | null, app: 
 	};
 }
 
-/** Keep tonight's singer: a new person, a new device token and a fresh singer token. The caller checks `canKeep`. */
+/** Keep tonight's singer: a new person, a new device token and a fresh singer token. Every row tonight's singer has
+ *  so far is stamped with the person, so Delete me's one delete takes it. The caller checks `canKeep`. */
 export function keepSinger(
 	app: EncoreApp,
 	singer: StoredSinger
@@ -79,6 +80,8 @@ export function keepSinger(
 	const singerToken = app.singers.linkPerson(singer.id, person.id);
 	app.nights.linkPerson(singer.id, person.id, app.now());
 	app.playlists.linkPerson(singer.id, person.id);
+	app.searchLog.linkPerson(singer.id, person.id);
+	app.lyricsReports.linkPerson(singer.id, person.id);
 	return { person, deviceToken: token, singerToken };
 }
 
@@ -130,28 +133,22 @@ export function dailyPersonPrune(app: EncoreApp, since: number): () => void {
 	};
 }
 
-/** Delete me: the person, every device, every past night, every playlist, every logged search and every lyrics report. `keepSingerId` stays in the room tonight as a guest;
- *  a night still holding a turn is unlinked rather than deleted, so the queue keeps its singer. The writes are one
- *  transaction (#5422): a throw part way leaves the person whole. Other phones' sessions and the cheer counts go after. */
+/** Delete me: the person's row, and with it, by the schema's foreign keys, every device, past night, cheer,
+ *  playlist, logged search and lyrics report kept under them (Keep me stamps each, `keepSinger`). Their other phones'
+ *  nights go too, and take their rows; `keepSingerId` stays in the room tonight as a guest, and so does a night still
+ *  holding a turn, so the queue keeps its singer. One transaction (#5422): a throw part way leaves the person whole.
+ *  Other phones' sessions and the cheer counts go after. */
 export function forgetPerson(app: EncoreApp, personId: string, keepSingerId: string | null = null): void {
 	const holding = new Set(app.state.entries.map((e) => e.singerId));
 	const theirs = app.singers.byPerson(personId);
 	const singerIds = theirs.map((s) => s.id);
 	app.db.transaction(() => {
 		app.nights.forgetPerson(personId, singerIds);
-		// D-34: tonight's playlists go back to the singer who stays, so the night keeps working; the rest are deleted.
+		// D-34: tonight's playlists go back to the singer who stays, so the night keeps working.
 		const stays = theirs.find((s) => s.id === keepSingerId);
 		if (stays) app.playlists.handBack(personId, stays.id, stays.joinedAt);
-		app.playlists.forgetPerson(
-			personId,
-			singerIds.filter((id) => id !== keepSingerId)
-		);
-		app.searchLog.forgetPerson(personId, singerIds);
-		app.lyricsReports.forgetPerson(personId, singerIds);
-		for (const s of theirs) {
-			if (s.id === keepSingerId || holding.has(s.id)) app.singers.unlinkPerson(s.id);
-			else app.singers.delete(s.id);
-		}
+		for (const s of theirs) if (s.id !== keepSingerId && !holding.has(s.id)) app.singers.delete(s.id);
+		// The nights left become guests' (`participants.person_id` is ON DELETE SET NULL).
 		app.people.delete(personId);
 	});
 	endSessions(app, theirs, keepSingerId ?? '');

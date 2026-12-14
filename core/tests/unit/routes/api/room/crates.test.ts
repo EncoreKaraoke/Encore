@@ -347,6 +347,7 @@ test('D-09: one phone makes at most 60 crates a minute; edits and reorders are n
 test('D-09: a room holds at most 200 crates, deleted ones counted until the sweep', async () => {
 	const app = installApp();
 	const me = person(app, 'Hana');
+	seedRows(app.db, { participants: ['seed'], room: app.activeRoomId });
 	for (let i = 0; i < 199; i++) app.crates.create(app.activeRoomId, `C${i}`, null, 'seed', T0);
 	const last = (await json(await create(me, { name: 'Last' }))).data.id as string;
 	expect((await remove(me, last)).status).toBe(200);

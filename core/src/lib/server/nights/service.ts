@@ -20,16 +20,17 @@ export function recordTurn(
 	// Cut at the close (#5357): it stopped at End now, a minute before, so that is when it ended.
 	const endedAt = (end === 'cut' && app.rooms.endedAt(app.activeRoomId)) || app.now();
 	const personAtEnd = app.singers.byId(entry.singerId)?.personId ?? null;
-	// A joined duet's partner, read at the end like the singer (D-07); an ask nobody took is a solo.
+	// A joined duet's partner (D-07); an ask nobody took is a solo.
 	const partnerId = entry.duet?.state === 'joined' ? (entry.partnerId ?? null) : null;
-	const partner = partnerId
-		? { partnerSingerId: partnerId, partnerPersonId: app.singers.byId(partnerId)?.personId ?? null }
-		: {};
 	defer(() => {
 		try {
 			const singer = app.singers.byId(entry.singerId);
 			// A Delete me between the end and this write unlinked the singer; the turn was the person's, so it goes too.
 			if (!singer || (personAtEnd && !app.people.exists(personAtEnd))) return;
+			// Read here, as the singer is: a partner's Delete me in between leaves them a guest or gone, and the turn the
+			// lead's solo, not a row their foreign keys refuse (#5605).
+			const mate = partnerId ? app.singers.byId(partnerId) : null;
+			const partner = mate ? { partnerSingerId: mate.id, partnerPersonId: mate.personId } : {};
 			const turn = {
 				roomId: singer.roomId,
 				singerId: singer.id,
@@ -100,8 +101,16 @@ export function sweepGuestNights(app: EncoreApp): void {
 	}
 	// After both, so a guest's last turn and playlists are gone before their row is checked (#3953).
 	try {
-		const gone = app.singers.pruneIdleGuests(app.now() - GUEST_NIGHTS_RETENTION_MS, app.presence.online());
-		if (gone > 0) console.log(`[core] guest singers: deleted ${gone} idle for 90 days`);
+		const { entries, playback } = app.state;
+		const live = [
+			...app.presence.online(),
+			...entries.flatMap((e) => [e.singerId, e.partnerId ?? '']),
+			playback.pausedBy ?? ''
+		];
+		const gone = app.singers.pruneIdleGuests(app.now() - GUEST_NIGHTS_RETENTION_MS, live);
+		// A cheer on the song on now, held in memory, would name them when it is written (#5617).
+		app.nights.forgetGuests(gone);
+		if (gone.length > 0) console.log(`[core] guest singers: deleted ${gone.length} idle for 90 days`);
 	} catch (err) {
 		console.warn(`[core] guest singers sweep skipped: ${(err as Error).message}`);
 	}

@@ -9,7 +9,8 @@ import { readSidecar, sidecarFromMedia, writeSidecar } from '$lib/server/media/s
 import { likelyPairs, markDifferent, mergeSongs, songKey } from '$lib/server/media/same-song';
 import { MediaRepository } from '$lib/server/media/repository';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
-import { crateItems, performances, playlistItems, plays } from '$lib/server/db/schema';
+import { crateItems, performances, playlistItems, playlists, plays } from '$lib/server/db/schema';
+import type { DB } from '$lib/server/db/index';
 
 const NOW = 1_788_400_000_000;
 const song = (id: string, over: Partial<Media> = {}): Media => ({
@@ -142,6 +143,13 @@ describe('mergeSongs', () => {
 	});
 });
 
+/** `s1`'s playlists, which the items below sit in. */
+const listsOf = (db: DB, ids: string[]) =>
+	db
+		.insert(playlists)
+		.values(ids.map((id) => ({ id, singerId: 's1', name: id, createdAt: NOW, updatedAt: NOW })))
+		.run();
+
 describe('MediaRepository.moveHistory', () => {
 	it('moves plays, recaps and saves, and a singer who saved both keeps one', () => {
 		const db = seedRows(migratedDb(), { participants: ['s1'], media: ['keep', 'drop'] });
@@ -161,6 +169,7 @@ describe('MediaRepository.moveHistory', () => {
 				end: 'finished'
 			})
 			.run();
+		listsOf(db, ['l1', 'l2']);
 		const add = (id: string, playlistId: string, mediaRef: string) =>
 			db
 				.insert(playlistItems)
@@ -182,7 +191,8 @@ describe('MediaRepository.moveHistory', () => {
 		expect(db.select().from(playlistItems).where(eq(playlistItems.id, 'v1')).get()?.title).toBe('Mr. Brightside');
 	});
 	it("keeps the kept song's items when both versions share one origin", () => {
-		const db = migratedDb();
+		const db = seedRows(migratedDb(), { participants: ['s1'] });
+		listsOf(db, ['l1']);
 		db.insert(playlistItems)
 			.values({
 				id: 'v1',
