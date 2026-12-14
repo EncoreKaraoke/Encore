@@ -1,5 +1,6 @@
-// While Maya sings, only her phone tunes her song, from `/turn`'s Key and guide sheet (G-26), and the server refuses
-// Theo's, the TV's and a cookieless socket's key and guide. Theo's phone, on Discover under the Now bar, has neither.
+// While Maya sings, her phone tunes her song from `/turn`'s Key and guide sheet (G-26). The server takes Theo's key
+// (the `sound` control, open by default, #5674) and refuses it under the host's lock, and refuses the TV's and a
+// cookieless socket's. Theo's phone, on Discover under the Now bar, has no control for it yet (#5674's UI part).
 import { mkdirSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
@@ -36,7 +37,7 @@ async function cookieless(baseURL: string, command: Record<string, unknown>): Pr
 	ws.close();
 }
 
-test('only the singer changes the playing song key and guide', async ({ world }) => {
+test('the playing song key is the room’s sound control: open, then locked by the host', async ({ world }) => {
 	test.setTimeout(240_000);
 	// A guide mix, so the song HAS a guide to change: a refused guide frame is then a real refusal, not a no-op.
 	const worker = await startFakeWorker(world, { seconds: 60, guideMix: true });
@@ -87,16 +88,23 @@ test('only the singer changes the playing song key and guide', async ({ world })
 		await raise.click();
 		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.keyShift).toBe(2);
 
-		// Theo's app socket, by hand (an old tab that still shows the keycaps): refused as not his, to Theo alone.
+		// #5674: the key and guide are the room's `sound` control, open by default. Theo's app socket, by hand (his phone
+		// has no control for it yet): it lands.
+		fromTheo({ cmd: 'key', semitones: 3, entryId });
+		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.keyShift).toBe(3);
+		// Under the host's `sound` lock it is refused, to Theo alone; the singer's own change still lands.
+		expect((await maya.request.post('/api/room/host')).status()).toBe(200);
+		const lock = { data: { locks: ['sound'], all: false } };
+		expect((await maya.request.put('/api/room/host/locks', lock)).ok()).toBe(true);
 		fromTheo({ cmd: 'key', semitones: 5, entryId });
 		fromTheo({ cmd: 'guide', level: 0.9, entryId });
 		await expect
 			.poll(() => theoHeard.map((m) => JSON.parse(m)))
 			.toEqual([
-				{ t: 'reject', opId: 'theo-2', code: 'not_yours' },
-				{ t: 'reject', opId: 'theo-3', code: 'not_yours' }
+				{ t: 'reject', opId: 'theo-3', code: 'locked' },
+				{ t: 'reject', opId: 'theo-4', code: 'locked' }
 			]);
-		// The TV's socket and a socket with no cookie: refused too.
+		// The TV's socket and a socket with no cookie: refused, as for the transport.
 		await sendPlayerCommand(tv, { cmd: 'key', semitones: -4, entryId });
 		await sendPlayerCommand(tv, { cmd: 'guide', level: 0.9, entryId });
 		await cookieless(world.baseURL, { cmd: 'key', semitones: 7, entryId });
@@ -104,7 +112,7 @@ test('only the singer changes the playing song key and guide', async ({ world })
 		await theo.waitForTimeout(1_000);
 		const after = (await serverPlayback(world.baseURL)).state;
 		// No 0.9 took: the song still plays at the room's default guide (`now.guideLevel` is the level it plays, #3672).
-		expect({ keyShift: after.keyShift, guideLevel: after.guideLevel }).toEqual({ keyShift: 2, guideLevel: 0.35 });
+		expect({ keyShift: after.keyShift, guideLevel: after.guideLevel }).toEqual({ keyShift: 3, guideLevel: 0.35 });
 		await expect(maya.locator('[data-sonner-toast]', { hasText: 'Only' })).toHaveCount(0);
 
 		if (OUT) {

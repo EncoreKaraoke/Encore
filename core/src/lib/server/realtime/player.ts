@@ -767,19 +767,26 @@ export function handlePlayerCommand(
 		sendToOrigin?.({ type: 'player:stale', cmd: cmd.cmd });
 		return 'stale';
 	}
-	// The playing song's key and guide are its singer's (ARCHITECTURE.md §10): anyone else's change does nothing, and
-	// only the sender hears why. An entry that does not resolve falls through to the no-ops below.
-	// So is the skip under "Who can skip: the singer" (#1571), except for the room's host (H-05 §5, #4930).
+	// Under "Who can skip: the singer" (#1571) a skip is the singer's and the room host's (H-05 §5, #4930): anyone
+	// else's does nothing, and only the sender hears why. An entry that does not resolve falls through to the no-ops.
 	const cur = state.entries.find((e) => e.id === state.playback.currentEntryId);
 	const othersSong = !!cur && cur.singerId !== deps.actorSingerId;
 	const singerOnlySkip = cmd.cmd === 'skip' && deps.getSettings?.().room.whoCanSkip === 'singer' && !deps.isHost?.();
-	if ((cmd.cmd === 'key' || cmd.cmd === 'guide' || singerOnlySkip) && othersSong) {
+	if (singerOnlySkip && othersSong) {
 		sendToOrigin?.({ type: 'player:stale', cmd: cmd.cmd, singerOnly: true });
 		return 'not_yours';
 	}
-	// D-02: on someone else's song, skip is the `skip` control and the transport (pause, play, restart, seek) is
-	// `playback`, each open unless the room's host locked it. Your own song is always yours.
-	const control = cmd.cmd === 'skip' ? 'skip' : TRANSPORT.has(cmd.cmd) ? 'playback' : null;
+	// D-02: on someone else's song, skip is the `skip` control, the transport (pause, play, restart, seek) is
+	// `playback`, and the key and guide are `sound` (#5674), each open unless the room's host locked it. Your own song
+	// is always yours.
+	const control =
+		cmd.cmd === 'skip'
+			? 'skip'
+			: cmd.cmd === 'key' || cmd.cmd === 'guide'
+				? 'sound'
+				: TRANSPORT.has(cmd.cmd)
+					? 'playback'
+					: null;
 	if (othersSong && control && roomRefusal(deps, control)) {
 		sendToOrigin?.({ type: 'player:locked', cmd: cmd.cmd });
 		return 'locked';

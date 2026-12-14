@@ -102,13 +102,13 @@ function commandOf(op: PlaybackOp, now: string): PlayerCommand {
 
 const isMine = (turn: QueueEntry | undefined, actor: string) => !!turn && turnRole(turn, actor) !== null;
 
-/** Does the sender send `op` as the turn's own? Its singer, always. A joined partner only for D-37's Start and the
- *  turn's one guide level, which either singer sets (DL-OWN-11, #5337): the key, End song and the transport stay the
- *  singer's, so the partner is the room. */
+/** Does the sender send `op` as the turn's own? Its singer, always. A joined partner for D-37's Start and the song's
+ *  key and guide, which are theirs on stage too (DL-BLD-188, superseding DL-OWN-11 there): never locked for them.
+ *  End song and the transport stay the singer's, so for those the partner is the room. */
 function sendsAsOwner(op: PlaybackOp, room: PlayRoom, actor: string): boolean {
 	const role = room.turn ? turnRole(room.turn, actor) : null;
 	if (role !== 'partner') return role === 'singer';
-	if (op.op === 'play.guide') return turnRight('guide', role);
+	if (op.op === 'play.guide' || op.op === 'play.key') return true;
 	return op.op === 'play.resume' && room.awaitsStart && turnRight('start', role);
 }
 
@@ -133,7 +133,7 @@ export function decide(room: PlayRoom, sent: PlaybackOp, actor: string): PlayDec
 	if ('turnId' in sent && sent.turnId !== stage) return { ok: false, code: 'stale' };
 	const op = breakSkip(room, sent);
 	if ('ok' in op) return op;
-	// End song is the singer's alone, never a duet partner's (DL-OWN-11); the engine checks key and guide the same way.
+	// End song is the singer's alone, never a duet partner's (DL-OWN-11).
 	if (op.op === 'play.end-mine' && !turnRight('end', turn ? turnRole(turn, actor) : null))
 		return { ok: false, code: 'not_yours' };
 	const owner = sendsAsOwner(op, room, actor);
@@ -148,7 +148,7 @@ export function decide(room: PlayRoom, sent: PlaybackOp, actor: string): PlayDec
 		return { ok: false, code: 'stale' };
 	return {
 		ok: true,
-		// The engine reads a joined partner as someone else, which they are, but for Start and their guide (D-07).
+		// The engine reads a joined partner as someone else, which they are, but for Start and their key and guide (D-07, DL-BLD-188).
 		effects: [{ kind: 'player', cmd: commandOf(op, stage ?? ''), asOwner: !!turn && owner }],
 		start: op.op === 'play.resume' && room.inIntro
 	};

@@ -936,6 +936,7 @@ export const t = keepDots({
 			control: {
 				skip: 'Skip',
 				playback: 'Playback',
+				sound: 'Key and guide',
 				line: 'Line',
 				settings: 'Settings',
 				phases: 'Phases',

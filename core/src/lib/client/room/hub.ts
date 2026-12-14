@@ -29,7 +29,7 @@ export function hostRowOf(
 	return { label: t.host.take.yes, icon: 'host', mine: false };
 }
 
-/** The host's locks in ROOM_CONTROLS order; all nine under "Lock everything". */
+/** The host's locks in ROOM_CONTROLS order; all ten under "Lock everything". */
 export function locksOf(host: Pick<HostState, 'locks' | 'all'> | null): RoomControl[] {
 	if (!host) return [];
 	return ROOM_CONTROLS.filter((c) => host.all || host.locks.includes(c));

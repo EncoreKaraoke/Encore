@@ -1,8 +1,10 @@
-// Room capabilities: the nine room controls, the opt-in host and the one decision function (03 §1.5, D-02, D-40).
+// Room capabilities: the ten room controls, the opt-in host and the one decision function (03 §1.5, D-02, D-40).
 
 export const ROOM_CONTROLS = [
 	'playback',
 	'skip',
+	// The key and guide of someone else's song on stage (#5674, DL-BLD-184).
+	'sound',
 	'line',
 	'people',
 	'screens',

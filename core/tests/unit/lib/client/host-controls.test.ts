@@ -26,10 +26,11 @@ function fake<T>(reply: ApiResult<T>) {
 	return { seen, send };
 }
 
-test('C-23 §3: nine switches in the page’s order, every room control once', () => {
+test('C-23 §3: ten switches in the page’s order, every room control once', () => {
 	expect(LOCK_ORDER).toEqual([
 		'skip',
 		'playback',
+		'sound',
 		'line',
 		'settings',
 		'phases',

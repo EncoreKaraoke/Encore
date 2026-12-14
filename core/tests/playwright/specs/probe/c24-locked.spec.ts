@@ -209,6 +209,8 @@ test.describe('previewed', () => {
 		const MAP: Record<RoomControl, { ui: () => Promise<void>; api?: () => Promise<APIResponse> }> = {
 			playback: { ui: () => onCard(/^(Pause|Resume): locked by Alex/) },
 			skip: { ui: () => onCard(/^Skip: locked by Alex/) },
+			// shortcut: no phone entry yet (#5674's H-05 Key and guide row); its lock is in the unit tests until it lands.
+			sound: { ui: async () => {} },
 			line: {
 				ui: async () => {
 					await sam.goto('/line');
