@@ -110,13 +110,16 @@ test('queued and playing mid-remake: the TV plays the old file to the end, then 
 		let after = before;
 		const deadline = Date.now() + 60_000;
 		while (Date.now() < deadline) {
-			const ref = (await libraryRow(guest, id))?.instrumentalRef;
 			const playingOld = (await tvSources(tv)).some((src) => src.includes(before));
+			const old = playingOld ? (await guest.request.get(`/media/${before}`)).status() : null;
+			// The row is read after the file: the turn's end names the new file before the old one goes, so a 404 the row
+			// still names the old file under is the bug, and one the swap landed between is not.
+			const ref = (await libraryRow(guest, id))?.instrumentalRef;
 			if (ref && ref !== before) {
 				after = ref;
 				break;
 			}
-			if (playingOld) expect((await guest.request.get(`/media/${before}`)).status()).toBe(200);
+			if (old !== null) expect(old, 'the old file went while the song still named it').toBe(200);
 			await new Promise((r) => setTimeout(r, 250));
 		}
 		expect(after, 'the remake never swapped in after the turn').not.toBe(before);
