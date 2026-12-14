@@ -5,6 +5,7 @@
 // with itself, and a leave taking the song currently on screen with it.
 import { test, expect } from 'bun:test';
 import { quietOutbox } from '$lib/server/ports/room-outbox';
+import { serverHub } from '$lib/server/app-wiring';
 import { migratedDb } from '$lib/server/db/test-db';
 import { doJoin, assertNameFree, NameTakenError } from '$lib/server/singers/join';
 import { doLeave, removableOnLeave } from '$lib/server/singers/leave';
@@ -71,6 +72,7 @@ function appHarness(): { app: EncoreApp; published: ServerEvent[] } {
 		mediaStoreConfig: { kind: 'local' },
 		publish: (e: ServerEvent) => published.push(e),
 		toWorker: () => {},
+		serverHub: (actor?: string) => serverHub(app as unknown as EncoreApp, actor),
 		outbox: quietOutbox(),
 		now: () => NOW
 	} as unknown as EncoreApp;

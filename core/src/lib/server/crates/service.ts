@@ -8,15 +8,12 @@ import { secretMediaFor } from '../realtime/surprise';
 import { heldWithoutMaker } from '../songs/held';
 import { perApp } from '../per-app';
 import type { CrateItemRow, CrateRow } from './repository';
-// featured.ts reads this module's lists too; both sides only call each other's functions, never at load.
-import { setFeaturedSlot, unfeatureIf } from './featured';
 import { failedTonight } from '../songs/failed-tonight';
 
 /** D-09: a guest's Discover shows a crate only with this many songs it can play. */
 const MIN_READY = 3;
 /** D-42: Delete crate, then Undo while the toast is up; the item ops' tokens live as long. */
 export const UNDO_MS = 10_000;
-const RESTORE_USE = 'crate.restore';
 const ITEMS_UNDO_USE = 'crate.items.undo';
 
 /** With no host every guest may make crates, so creation alone is capped: per singer, and per room. Edits are not. */
@@ -135,41 +132,11 @@ export function cratesFor(all: CrateSummary[], mode: 'browse' | 'feature', canEd
 	return allCrates(mode === 'feature' && canEdit ? all.filter((c) => !c.hidden) : all.filter(browsable));
 }
 
-/** What a restore token carries: the crate, and when it was the featured one, who featured it and what took the slot. */
-interface Restore {
-	id: string;
-	featured?: { by: string | null; next: string | null };
-}
-
 /** D-42 C-12: every crate, featured first, then the room's order. */
 export const allCrates = (all: CrateSummary[]): CrateSummary[] => [
 	...all.filter((c) => c.featured),
 	...all.filter((c) => !c.featured)
 ];
-
-/** Soft-delete the room's crate and stop featuring it; the token brings it back within UNDO_MS. Null when there is no
- *  such crate. */
-export function deleteCrate(app: CratesDeps, id: string): { undo: string; row: CrateRow } | null {
-	const room = app.activeRoomId;
-	const was = app.rooms.featured(room);
-	const row = app.crates.remove(room, id, app.now());
-	if (!row) return null;
-	unfeatureIf(app, id);
-	const data: Restore =
-		was.crateId === id ? { id, featured: { by: was.by, next: app.rooms.featured(room).crateId } } : { id };
-	return { undo: app.signer.sign(RESTORE_USE, data, UNDO_MS), row };
-}
-
-/** Undo a delete: the crate, its items and, D-42, its featured state, when nothing else has been featured since. Null
- *  for an expired, used, forged or another crate's token. */
-export function restoreCrate(app: CratesDeps, id: string, token: unknown): CrateRow | null {
-	const data = app.signer.take<Restore>(token, RESTORE_USE, (t) => t.id === id);
-	if (!data) return null;
-	const row = app.crates.restore(app.activeRoomId, id, app.now());
-	const f = data.featured;
-	if (row && f && app.rooms.featured(app.activeRoomId).crateId === f.next) setFeaturedSlot(app, id, f.by);
-	return row;
-}
 
 /** The op's result, with the token for its inverse (ids and indexes only: tokens are signed, not encrypted). The
  *  inverse is spent by D-42's `{ op: 'undo' }`. */

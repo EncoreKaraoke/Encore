@@ -285,7 +285,7 @@ export function adminSnapshot(app: EncoreApp, session: AdminSession): AdminSnaps
 	// Optional: test harnesses hand in a checks stub with only `list`.
 	const space = app.checks.space?.() ?? null;
 	const cap = retentionCapBytes();
-	const join = startupAddress();
+	const join = startupAddress(app.settings);
 	const https = join?.startsWith('https:') ?? false;
 	const adminName = app.people.adminName();
 	const roomId = app.activeRoomId;

@@ -6,12 +6,16 @@ import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { networkInterfaces, type NetworkInterfaceInfo } from 'node:os';
 import { promisify } from 'node:util';
-import { peekApp } from './app-key';
+import type { EncoreApp } from './app-type';
 import { normalizeJoinOrigin } from '../contract';
 import { isUnreachableJoinOrigin } from './loopback';
 import { mdnsHostFor } from './mdns';
 
 type Interfaces = Record<string, NetworkInterfaceInfo[] | undefined>;
+
+/** Where the saved join address is read, handed in by the caller (#5430: no reach for the app). `undefined` (a check
+ *  with no app, a unit load) reads as nothing saved: the same URL, through the same fallbacks, as an empty setting. */
+export type JoinSettings = Pick<EncoreApp['settings'], 'getGlobal'> | undefined;
 const execFileAsync = promisify(execFile);
 
 /** Comma-separated when proxies chain. */
@@ -79,26 +83,26 @@ export function publicOrigin(request: Request, url: URL): string {
  * Secure flag decided from the advertised origin marks a plain-http phone's cookie Secure, the browser
  * drops it silently, and /join appears to succeed while /api/me 401s.
  */
-export function joinOrigin(request: Request, url: URL): string {
-	return liveJoinOrigin(fallbackJoinOrigin(request, url));
+export function joinOrigin(request: Request, url: URL, settings: JoinSettings): string {
+	return liveJoinOrigin(settings, fallbackJoinOrigin(request, url));
 }
 
 /** `joinOrigin` read now, from a `fallbackJoinOrigin` taken earlier: an open TV's socket keeps its request's fallback
  *  and reads the setting on every snapshot, so a saved or cleared address reaches it without a reload (#2154). */
-export function liveJoinOrigin(fallback: string): string {
-	return storedJoinOrigin() || fallback;
+export function liveJoinOrigin(settings: JoinSettings, fallback: string): string {
+	return storedJoinOrigin(settings) || fallback;
 }
 
 /** The addresses an operator declared: the saved join address and ENCORE_PUBLIC_ORIGIN. */
-export function declaredOrigins(): string[] {
-	return [storedJoinOrigin(), configuredOrigin()].filter((o): o is string => !!o);
+export function declaredOrigins(settings: JoinSettings): string[] {
+	return [storedJoinOrigin(settings), configuredOrigin()].filter((o): o is string => !!o);
 }
 
-/** The saved join address, from the app if one is built (#3906): a host check never builds the server as a side
- *  effect, and with no app (unit load, prerender) there is no saved address. */
-function storedJoinOrigin(): string {
+/** The saved join address, or '' when there is none or no settings to read it from (#3906: a host check never builds
+ *  the server as a side effect, so its caller hands in an already-built app's settings, or none). */
+function storedJoinOrigin(settings: JoinSettings): string {
 	try {
-		return peekApp()?.settings.getGlobal().joinOrigin ?? '';
+		return settings?.getGlobal().joinOrigin ?? '';
 	} catch {
 		// An app whose settings cannot be read (a partial one under unit load, a closed store) has no saved address
 		// either, as before #3906: an origin check must not 500 on it.
@@ -136,8 +140,8 @@ export function joinCandidates(net = machineNetwork()): string[] {
 
 /** The startup line's address, from the same rule as the QR: the saved address, then ENCORE_PUBLIC_ORIGIN, then the
  *  first home-network address; null when nothing is advertisable. */
-export function startupAddress(net = machineNetwork()): string | null {
-	return storedJoinOrigin() || configuredOrigin() || joinCandidates(net)[0] || null;
+export function startupAddress(settings: JoinSettings, net = machineNetwork()): string | null {
+	return storedJoinOrigin(settings) || configuredOrigin() || joinCandidates(net)[0] || null;
 }
 
 /** server.ts's own default, so an address built here names the port it listens on. */

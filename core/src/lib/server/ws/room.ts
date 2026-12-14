@@ -48,7 +48,8 @@ function unrouted(op: never): never {
 	throw new Error(`unrouted RoomOp: ${(op as RoomOp).op}`);
 }
 import { createPlayback } from '../realtime/playback-cmd';
-import { inIntro, isResumed, leadInEndsAt, reconcileOnReady, resumeWait } from '../realtime/player';
+import { isResumed, leadInEndsAt, reconcileOnReady, resumeWait } from '../realtime/player';
+import { inIntro } from '../realtime/stage-room';
 import { warmLeadIn } from '../realtime/lead-in';
 import { DeltaRing, SnapshotPacer } from '../realtime/ring';
 import { deltasFor, diffSnapshots, phoneCheers } from '../realtime/room-diff';

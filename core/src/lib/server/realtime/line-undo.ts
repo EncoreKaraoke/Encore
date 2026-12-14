@@ -9,7 +9,8 @@ import { storedOrder } from '../../contract/queue/rotation';
 import type { Signer } from '../signed-token';
 import { QUEUE_CHANGED, pickLimitRefusal, roomRefusal, turnRefusal, type HubDeps, type RoomRead } from './hub';
 import type { Refusal } from './refusal';
-import { inIntro, introBack } from './player';
+import { introBack } from './player';
+import { inIntro } from './stage-room';
 
 export const LINE_UNDO_USE = 'line-undo';
 /** The server's cap; the phone offers Undo only while its 5 s toast is up. */

@@ -70,6 +70,7 @@ function installApp() {
 			['meta', song('meta', false, 'spotify')]
 		]),
 		pendingDeletes: new PendingDeletes(() => {}),
+		serverHub: (actor?: string) => serverHub(app as unknown as EncoreApp, actor),
 		publish: () => {},
 		now: (): number => clock.at,
 		// What the real line add (serverHub → handleQueueCommand → prepareTurn) reads beyond the above.

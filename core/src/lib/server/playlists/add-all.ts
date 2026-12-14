@@ -10,7 +10,6 @@ import {
 	type ServerEvent
 } from '../../contract';
 import type { EncoreApp } from '../app';
-import { serverHub } from '../app-wiring';
 import { countInFlightProcesses, maxProcessesPerSinger, processState } from '../jobs/process';
 import { handleQueueCommand } from '../realtime/hub';
 import { bansOf } from '../banned';
@@ -97,11 +96,7 @@ export function addTurn(app: EncoreApp, singerId: string, mediaId: string): stri
 	let refused = false;
 	const onReject = (e: ServerEvent) => void (refused ||= e.type === 'op:reject');
 	const entry = { id, mediaId, singerId, status: 'queued' as const, addedAt: app.now(), rotationSeq: 0 };
-	handleQueueCommand(
-		{ clientOpId: ulid(app.now()), op: { op: 'line.add', entry } },
-		serverHub(app, singerId),
-		onReject
-	);
+	handleQueueCommand({ clientOpId: ulid(app.now()), op: { op: 'line.add', entry } }, app.serverHub(singerId), onReject);
 	return refused ? null : id;
 }
 
@@ -143,7 +138,7 @@ export function undoAddAll(app: EncoreApp, singerId: string, turnIds: string[]):
 		take.push(id);
 	}
 	// Each is the singer's own waiting turn, which no lock or hold refuses (hub.ts `entryOpRefusal`).
-	const hub = serverHub(app, singerId);
+	const hub = app.serverHub(singerId);
 	for (const id of take) handleQueueCommand({ clientOpId: ulid(app.now()), op: { op: 'line.remove', id } }, hub);
 	return true;
 }

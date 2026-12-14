@@ -36,6 +36,7 @@ import { PlayTracker } from '$lib/server/media/plays';
 import { syncEvent } from '$lib/server/realtime/hub';
 import type { EncoreApp } from '$lib/server/app';
 import { quietOutbox } from '$lib/server/ports/room-outbox';
+import { serverHub } from '$lib/server/app-wiring';
 
 const NOW = 1_700_000_000_000;
 
@@ -98,6 +99,7 @@ function serverLikeHarness(opts: { wireRefresh: boolean }) {
 		mediaStoreConfig: { kind: 'local' },
 		publish: (e: ServerEvent) => published.push(e),
 		toWorker: () => {},
+		serverHub: (actor?: string) => serverHub(app as unknown as EncoreApp, actor),
 		outbox: quietOutbox(),
 		now: () => NOW
 	} as unknown as EncoreApp;

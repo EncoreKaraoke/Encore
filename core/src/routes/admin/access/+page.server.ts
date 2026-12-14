@@ -20,7 +20,7 @@ export const load: PageServerLoad = async (event) => {
 		via,
 		until: until ? new Date(until).toISOString() : null,
 		fixed: app.hostKey.mintedKey() === null,
-		masked: `${joinOrigin(request, url)}/admin#k=ADMIN-KEY-••••`,
+		masked: `${joinOrigin(request, url, app.settings)}/admin#k=ADMIN-KEY-••••`,
 		me: device && login ? { name: device.person.displayName, admin: login.admin } : null
 	};
 };

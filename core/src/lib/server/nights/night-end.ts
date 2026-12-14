@@ -9,7 +9,6 @@ import type { PersonRef } from '../../contract/roles';
 import type { EndAfterState, EndedState, EndNightResult, EndWhen } from '../../contract/night';
 import type { ErrorCode } from '../../contract/errors';
 import type { EncoreApp } from '../app';
-import { serverHub } from '../app-wiring';
 import { QUEUE_CHANGED } from '../realtime/hub';
 import { endStage, reconcileOnReady } from '../realtime/player';
 import { rotateRoomCode } from '../rooms/code';
@@ -67,7 +66,7 @@ export function startParty(app: EncoreApp): { ok: true; startedAt: string } | { 
 	if (pending(app).at !== null) return { ok: false, code: 'room_ended' };
 	const now = app.now();
 	if (!app.rooms.start(app.activeRoomId, now)) return { ok: false, code: 'stale' };
-	reconcileOnReady(serverHub(app));
+	reconcileOnReady(app.serverHub());
 	app.outbox.roomChanged();
 	return { ok: true, startedAt: iso(now) };
 }
@@ -174,14 +173,14 @@ export function undoEnd(app: EncoreApp): boolean {
 	if (p.at === null) {
 		if (!app.rooms.endAfter(app.activeRoomId)) return false;
 		app.rooms.setEndAfter(app.activeRoomId, null);
-		reconcileOnReady(serverHub(app));
+		reconcileOnReady(app.serverHub());
 		app.outbox.roomChanged();
 		return true;
 	}
 	app.rooms.setEndedAt(app.activeRoomId, null);
 	const paused = p.paused;
 	Object.assign(p, { at: null, paused: false, gen: p.gen + 1 });
-	const hub = serverHub(app);
+	const hub = app.serverHub();
 	if (paused && app.state.playback.currentEntryId) {
 		// Playing again clears "Paused by", as every play does: End the night's pause was no person's.
 		app.state.setPlayback({ isPlaying: true, pausedBy: null });
@@ -268,7 +267,7 @@ function closeNight(app: EncoreApp, at: number): void {
 	}
 	// A song still on stage was cut by End now: never sung, ended at End now (`recordTurn`), as the finale counted it
 	// (#5357). A song with under 30 s left finished inside the window.
-	endStage(serverHub(app), 'cut');
+	endStage(app.serverHub(), 'cut');
 	app.state.closeStage();
 	// T-02's "Nice one" was tonight's (#5354).
 	app.lastSong = null;

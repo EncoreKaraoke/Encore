@@ -47,7 +47,7 @@ test("TV-41: /tv's first paint is the room channel's snapshot for the screen its
 	const page = tvLoad({ cookies, locals: {}, request, url } as never) as {
 		first: { tv: { room: { code: string }; screen: { id: string } } };
 	};
-	expect(page.first).toEqual(app.outbox.tvPageSnapshot({ tvId, joinOrigin: joinOrigin(request, url) })!);
+	expect(page.first).toEqual(app.outbox.tvPageSnapshot({ tvId, joinOrigin: joinOrigin(request, url, app.settings) })!);
 	// It names the cookie's screen, and the room's code.
 	expect(page.first.tv.screen.id).toBe(tvId);
 	expect(page.first.tv.room.code).toBe(app.rooms.byId(app.activeRoomId)!.code);

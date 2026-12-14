@@ -4,7 +4,10 @@
 import type { CratesDeps } from './deps';
 import type { Phase } from '../../contract';
 import { perApp } from '../per-app';
+import type { CrateRow } from './repository';
 import { browsable, roomCrates, UNDO_MS } from './service';
+
+const RESTORE_USE = 'crate.restore';
 
 /** The crate the featured slot last lost, per rooms store (#5020). In memory: a restart forgets it, as it does the
  *  toast. */
@@ -69,4 +72,34 @@ const STARTERS = ['Belters', 'Duets', 'Warm-up', 'Last call'];
 export function starterNames(app: CratesDeps): { name: string }[] {
 	const taken = new Set(app.crates.list(app.activeRoomId).map((c) => c.name.toLowerCase()));
 	return STARTERS.filter((n) => !taken.has(n.toLowerCase())).map((name) => ({ name }));
+}
+
+/** What a restore token carries: the crate, and when it was the featured one, who featured it and what took the slot. */
+interface Restore {
+	id: string;
+	featured?: { by: string | null; next: string | null };
+}
+
+/** Soft-delete the room's crate and stop featuring it; the token brings it back within UNDO_MS. Null when there is no
+ *  such crate. */
+export function deleteCrate(app: CratesDeps, id: string): { undo: string; row: CrateRow } | null {
+	const room = app.activeRoomId;
+	const was = app.rooms.featured(room);
+	const row = app.crates.remove(room, id, app.now());
+	if (!row) return null;
+	unfeatureIf(app, id);
+	const data: Restore =
+		was.crateId === id ? { id, featured: { by: was.by, next: app.rooms.featured(room).crateId } } : { id };
+	return { undo: app.signer.sign(RESTORE_USE, data, UNDO_MS), row };
+}
+
+/** Undo a delete: the crate, its items and, D-42, its featured state, when nothing else has been featured since. Null
+ *  for an expired, used, forged or another crate's token. */
+export function restoreCrate(app: CratesDeps, id: string, token: unknown): CrateRow | null {
+	const data = app.signer.take<Restore>(token, RESTORE_USE, (t) => t.id === id);
+	if (!data) return null;
+	const row = app.crates.restore(app.activeRoomId, id, app.now());
+	const f = data.featured;
+	if (row && f && app.rooms.featured(app.activeRoomId).crateId === f.next) setFeaturedSlot(app, id, f.by);
+	return row;
 }

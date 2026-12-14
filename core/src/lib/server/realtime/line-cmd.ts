@@ -9,7 +9,8 @@ import { storedOrder } from '../../contract/queue/rotation';
 import { inLine } from '../../contract/core/types';
 import { heldOnDeck, isEntryReady, reseq } from '../rotation';
 import { orderingOf, runQueueCommand, type HubDeps, type RoomRead } from './hub';
-import { inIntro, introLater, playSwapped } from './player';
+import { introLater, playSwapped } from './player';
+import { inIntro } from './stage-room';
 import { turnRight, turnRole } from './duet-op';
 import { NOBODY_BEHIND } from './on-deck-ops';
 

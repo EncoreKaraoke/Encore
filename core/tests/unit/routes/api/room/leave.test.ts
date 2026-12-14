@@ -19,6 +19,7 @@ import { EMPTY_SONG_PROFILE, type Media, type QueueEntry, type ServerEvent } fro
 import type { RoomNotice } from '$lib/contract/socket';
 import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { routeEvent } from '../../../server/http/route-event';
+import type { EncoreApp } from '$lib/server/app';
 
 const APP_KEY = Symbol.for('encore.app');
 const ORIGIN = 'http://192.168.1.20:3000';
@@ -64,6 +65,7 @@ function installApp() {
 		plays: { onNowPlaying: () => {} },
 		mediaById: new Map(['m1', 'm2', 'm3'].map((id) => [id, media(id)])),
 		publish: (e: ServerEvent) => void published.push(e),
+		serverHub: (actor?: string) => serverHub(app as unknown as EncoreApp, actor),
 		outbox: {
 			...quietOutbox(),
 			roomChanged: (...n: RoomNotice[]) => void notices.push(...n),

@@ -13,9 +13,9 @@ import {
 	HOLD_FALLBACK_MS,
 	handlePlayerCommand,
 	handleTelemetry,
-	inIntro,
 	TAP_ONLY_START_SEC
 } from '$lib/server/realtime/player';
+import { inIntro } from '$lib/server/realtime/stage-room';
 import { warmLeadIn } from '$lib/server/realtime/lead-in';
 import { buildRoomSnapshot, type Sync } from '$lib/server/realtime/room-snapshot';
 import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';

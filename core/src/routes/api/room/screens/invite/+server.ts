@@ -16,7 +16,7 @@ export const POST: RequestHandler = async ({ request, url, locals }) => {
 	const app = getApp();
 	const code = app.rooms.byId(app.activeRoomId)?.code ?? '';
 	// shortcut: the TV page takes the room as `?room=` (there is no `/{code}/tv` route yet); same room, same screen.
-	const at = `${typedOrigin(joinOrigin(request, url))}/tv${code ? `?room=${encodeURIComponent(code)}` : ''}`;
+	const at = `${typedOrigin(joinOrigin(request, url, app.settings))}/tv${code ? `?room=${encodeURIComponent(code)}` : ''}`;
 	const invite: ScreenInvite = {
 		code: `TV-${c.screens.screens().filter((s) => s.status !== 'removed').length + 1}`,
 		url: at,

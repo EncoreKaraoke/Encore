@@ -1,7 +1,6 @@
 // Leaving the room, on purpose: un-queues the leaver's songs (the same carve-out as tapping remove, not the grace timer's decision), forgets them immediately so their name returns to the pool, and the caller clears the session cookie so the phone lands back on /join rather than rehydrating as the same singer. Deliberately does NOT stop the music: a playing entry is left alone (yanking it out from under a watching room is worse than letting it finish; anyone can skip), and an in-flight process runs to completion, since its output is a durable, reusable library asset.
 
 import type { EncoreApp } from '../app';
-import { serverHub } from '../app-wiring';
 import type { SingersDeps } from './deps';
 import type { QueueEntry, QueueOp } from '../../contract';
 import { QUEUE_CHANGED } from '../realtime/hub';
@@ -38,7 +37,7 @@ export function duetsOnLeave(entries: readonly QueueEntry[], singerId: string): 
 
 type DuetOnLeave = { op: QueueOp; entry: QueueEntry; notice: 'solo' | 'declined' | null };
 
-// The whole app: the hub (`serverHub`) is built from all of it.
+// The whole app: the hub (`app.serverHub`) is built from all of it.
 export function doLeave(app: EncoreApp, singerId: string): LeaveResult {
 	const doomed = removableOnLeave(app, singerId);
 	const playing = app.state.entries.find((e) => e.singerId === singerId && e.status === 'playing');
@@ -78,7 +77,7 @@ export function doLeave(app: EncoreApp, singerId: string): LeaveResult {
 	// One side effect worth naming, since it is the only way this is observable beyond the roster: refreshing re-runs `presence.evaluate`, which starts the grace clock for ANY singer sitting socket-less with nothing queued — up to 20s earlier than the sweep would have. That is the documented intent (the clock starts on an empty queue, not on the socket drop) and is what a line cmd already does. It is NOT affected by where this sits relative to the removals above: those remove only the leaver's own entries, and the leaver is forgotten by the time `evaluate` runs, so no remaining singer's pending set can differ either side of them.
 
 	// Leaving un-queues songs that can change who plays next (the departed singer's queued pick may have been the advertised upNext). Each remove above published only the line change, so nowplaying:changed was never re-derived — re-broadcast the true next once, after the removals, only when something was actually removed. The whole hub (#3909): its duet sweep tells an inviter whose invite the Leave ended, and its onStaged and clock are the room's.
-	if (doomed.length > 0) emitNowPlaying(serverHub(app));
+	if (doomed.length > 0) emitNowPlaying(app.serverHub());
 
 	return { removed: doomed.map((e) => e.id), keptPlaying: playing?.id ?? null };
 }
@@ -94,7 +93,7 @@ export function nightEndedFor(app: SingersDeps, me: StoredSinger): boolean {
  *  stops resolving and every socket opened with it is closed. The device cookie is not touched (Join again). */
 export function leaveRoom(app: EncoreApp, me: StoredSinger): void {
 	const onStage = app.state.entries.find((e) => e.id === app.state.playback.currentEntryId);
-	if (onStage?.singerId === me.id) endStage(serverHub(app));
+	if (onStage?.singerId === me.id) endStage(app.serverHub());
 	doLeave(app, me.id);
 	app.singers.endSession(me.id);
 	app.outbox.releaseSinger(me.id);

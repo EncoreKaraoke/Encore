@@ -12,7 +12,8 @@ import type { PlaybackOp, UndoToken } from '../../contract/ops';
 import type { Signer } from '../signed-token';
 import { roomRefusal, type HubDeps } from './hub';
 import { decide, settle, type PlayRoom } from './decide';
-import { awaitsStart, handlePlayerCommand, inIntro, skippedAs, unskip, type SkippedAs } from './player';
+import { awaitsStart, handlePlayerCommand, skippedAs, unskip, type SkippedAs } from './player';
+import { inIntro } from './stage-room';
 
 export const SKIP_UNDO_USE = 'skip-undo';
 /** The server's cap (D-38); the phone offers Undo while its 5 s toast is up. */

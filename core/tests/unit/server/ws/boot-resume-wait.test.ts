@@ -16,7 +16,7 @@ process.env.DATA_DIR = dataDir;
 const { getApp } = await import('$lib/server/app');
 const { createTvChannel } = await import('$lib/server/ws/tv');
 const { createRoomChannel } = await import('$lib/server/ws/room');
-const { inIntro } = await import('$lib/server/realtime/player');
+const { inIntro } = await import('$lib/server/realtime/stage-room');
 
 afterAll(() => {
 	if (envBefore.data === undefined) delete process.env.DATA_DIR;

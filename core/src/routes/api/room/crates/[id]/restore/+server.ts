@@ -4,7 +4,8 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
 import { asJoined } from '$lib/server/crates/http';
-import { restoreCrate, summaryOf } from '$lib/server/crates/service';
+import { summaryOf } from '$lib/server/crates/service';
+import { restoreCrate } from '$lib/server/crates/featured';
 
 export const POST: RequestHandler = (event) =>
 	asJoined(event, 'write', async (app, singerId) => {

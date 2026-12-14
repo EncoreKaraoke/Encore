@@ -51,6 +51,7 @@ function harness() {
 		nights: new Proxy({}, { get: () => () => undefined }),
 		jobs: new Proxy({}, { get: () => () => [] }),
 		publish: (e: { type: string }) => log.push(`publish ${e.type}`),
+		serverHub: (actor?: string) => serverHub(app as unknown as EncoreApp, actor),
 		outbox: {
 			...quietOutbox(),
 			releaseSinger: (id: string) => log.push(`release ${id}`),
