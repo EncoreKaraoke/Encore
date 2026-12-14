@@ -15,7 +15,8 @@ import type { SocketData, Ws } from '$lib/server/ws/socket-data';
 const envBefore = { data: process.env.DATA_DIR };
 const dataDir = mkdtempSync(join(tmpdir(), 'enc-ack-'));
 process.env.DATA_DIR = dataDir;
-(await import('../own-app')).ownApp();
+const { ownApp, bootPassesDone } = await import('../own-app');
+ownApp();
 
 const { getApp } = await import('$lib/server/app');
 const { createTvChannel } = await import('$lib/server/ws/tv');
@@ -62,19 +63,6 @@ async function connect(who: 'ana' | 'ben'): Promise<Phone> {
 
 beforeAll(async () => {
 	const app = getApp();
-	// As one-broadcast.test.ts (#5679): a boot pass ends in a `queue:sync` (Up for grabs after the library), which opens
-	// Ben's window with nothing in it, so no frame `quiet` could see. Landing after a test's `play`, it took the add in
-	// early; so the tests start after it. Watched from now, and again once bind() puts a new publish in.
-	let bootSynced!: () => void;
-	const booted = new Promise<void>((resolve) => (bootSynced = resolve));
-	const watchPublish = () => {
-		const publish = app.publish;
-		app.publish = (e) => {
-			if (e.type === 'queue:sync') bootSynced();
-			publish(e);
-		};
-	};
-	watchPublish();
 	app.rooms.start(app.activeRoomId, app.now()); // past H-03's Start the party (CLN-001)
 	const tv = createTvChannel(app);
 	room = createRoomChannel(app, tv);
@@ -120,10 +108,11 @@ beforeAll(async () => {
 		}
 	});
 	room.bind(server);
-	watchPublish();
 	await connect('ana');
 	await connect('ben');
-	await booted;
+	// #5679: a boot pass's `queue:sync` opens Ben's window with nothing in it, so no frame `quiet` could see. Landing
+	// after a test's `play`, it took the add in early; so the tests start after the passes.
+	await bootPassesDone(app);
 });
 
 afterAll(() => {
