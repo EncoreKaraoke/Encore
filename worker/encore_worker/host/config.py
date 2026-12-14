@@ -180,6 +180,9 @@ class Config:
     #: torch threads for the alignment model's emission pass, prefetched or not (`ENCORE_EMISSION_THREADS`);
     #: unset means `hardware.resolve_emission_threads`' pick.
     emission_threads: int | None = None
+    #: Alignment bundles kept loaded at once (`ENCORE_ALIGN_MODELS`); unset means
+    #: `hardware.resolve_align_models`' pick from RAM (docs/arch/05-worker.md §9.4).
+    align_models: int | None = None
     media_dir: str = "/media"
     #: Where DBOS keeps its durable state. Per-box machine state: it holds in-flight checkpoints, so it must
     #: not be shared or committed.
@@ -348,6 +351,7 @@ class Config:
             threads=_positive_int(src, "ENCORE_THREADS", 0) or None,
             vad_threads=_positive_int(src, "ENCORE_VAD_THREADS", 0) or None,
             emission_threads=_positive_int(src, "ENCORE_EMISSION_THREADS", 0) or None,
+            align_models=_positive_int(src, "ENCORE_ALIGN_MODELS", 0) or None,
             asr_compute=compute,
             asr_threads=_positive_int(src, "ENCORE_ASR_THREADS", 0) or None,
             asr_batch=_positive_int(src, "ENCORE_ASR_BATCH", 0) or None,

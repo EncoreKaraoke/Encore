@@ -447,9 +447,9 @@ def test_two_bundles_on_one_device_do_not_share_one_loaded_handle(monkeypatch: p
         return str(kw.get("model_name")), {"dictionary": {}}
 
     fake_whisperx(monkeypatch, load_align_model=load)
-    large = WhisperXAligner(device="cpu", model="HUBERT_ASR_LARGE")._aligner("en")
-    xlarge = WhisperXAligner(device="cpu", model="HUBERT_ASR_XLARGE")._aligner("en")
-    default = WhisperXAligner(device="cpu")._aligner("en")
+    large = WhisperXAligner(device="cpu", model="HUBERT_ASR_LARGE", keep=3)._aligner("en")
+    xlarge = WhisperXAligner(device="cpu", model="HUBERT_ASR_XLARGE", keep=3)._aligner("en")
+    default = WhisperXAligner(device="cpu", keep=3)._aligner("en")
     assert large[0] == "HUBERT_ASR_LARGE" and xlarge[0] == "HUBERT_ASR_XLARGE" and default[0] == "None"
     assert set(ml._MODELS) == {
         ("cpu", "align:en:HUBERT_ASR_LARGE"),

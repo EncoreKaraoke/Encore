@@ -1501,6 +1501,63 @@ profile as the most it could save. None was worth it:
 [overlap]: https://github.com/EncoreKaraoke/Encore/issues/4679#issuecomment-7678154987
 [4679]: https://github.com/EncoreKaraoke/Encore/issues/4679#issuecomment-7678154987
 
+### 9.4 Memory across a night
+
+**The worker's memory stays flat from one song to the next** (`host/memory.py`, #5643). An owner's Mac
+failed lyric timing out of memory late in a long night, and a restart cleared it. On Linux the cause measured
+was glibc's allocator, not a cache. Each thread that allocates gets its own malloc arena, up to 8 per core,
+and an arena keeps the pages a job freed. The align job runs on `asyncio.to_thread` threads and starts a new
+emission-prefetch thread per song, so the freed audio, matrices and tensors stayed behind in more and more
+arenas. Two changes:
+
+- **At boot, `MALLOC_ARENA_MAX` is set to 2** through `mallopt` when the operator has not set it, so later
+  threads share two arenas. An operator's own value wins: glibc reads it at start and the worker leaves it.
+- **After every job, `memory.release_after_job`** runs a garbage collection and `malloc_trim(0)`, then empties
+  the device caches of the runtimes already loaded: torch's MPS and CUDA caches and MLX's buffer cache. It
+  imports none of them and takes no `ML_LOCK`, so a second job's model run never holds back this job's
+  completion.
+
+Neither changes a computed value. Measured on the 32-core aarch64 box: 12 songs one after another on one CPU
+worker (Chosen, Fly Away and MAYDAY, each cut at 0, 20, 40 and 60 s into 150 s songs), the worker process's
+RSS read after each one:
+
+| run | after song 1 | after song 12 | growth per song |
+| --- | --- | --- | --- |
+| main | 3141 MiB | 4299 MiB | about 105 MiB |
+| main, again | 2834 MiB | 4226 MiB | about 127 MiB |
+| `MALLOC_ARENA_MAX=2` alone | 2828 MiB | 2903 MiB | none past noise (2748-2994 MiB) |
+| this change | 2462 MiB | 2513 MiB | about 5 MiB |
+
+All 12 songs were ready in every run, and every published stem and word time was identical to main's, as
+two runs of main are to each other. The align job took 20.3 s a song against 20.7 s for the arena cap alone,
+run back to back at a load of 14-30. macOS has no glibc, so on a Mac only the MPS and MLX cache release
+of this part applies.
+
+**Alignment bundles are kept loaded up to a count, the least recently used freed first**
+(`ml._cached_align`). Every language a night brought loaded another bundle into `ml._MODELS` and kept it:
+0.3-0.4 GB for a torchaudio base bundle (es, fr) and 1.8 GB for whisperx's Japanese one, on top of the
+English bundle. `hardware.resolve_align_models` keeps one per 8 GB of RAM, 1 to 4 (2 on a 16 GB box,
+reported as ~15.5 GiB); `ENCORE_ALIGN_MODELS` overrides it, and the boot log says which. A freed bundle goes
+through the same release, so its GPU memory goes back too. Only alignment bundles are evicted; whisper, the
+diarizer and the voice model stay loaded. The cost is a reload, about 1-7 s on CPU, when a freed language
+comes back. Measured with the worker's aligner in one process (`aligner.emissions` on 12 real vocals stems
+in turn, each timed as the next of en, es, fr, ja), RSS after each song:
+
+| songs | main | keep 2 |
+| --- | --- | --- |
+| 1-4 (en, es, fr, ja) | 1847, 2270, 2571, 4399 MiB | 1815, 2195, 2565, 3501 MiB |
+| 5-8 | 4418, 4460, 4462, 4489 MiB | 4346, 3493, 2650, 3495 MiB |
+| 9-12 | 4515, 4489, 4489, 4538 MiB | 4339, 3486, 2644, 3504 MiB |
+
+Main keeps all four bundles; keep 2 holds the last two, so the reading follows which two those are (en and
+ja are both large) and never climbs past them. The audio is English with the language set by hand: the cache
+is keyed by language, so that is what loads each bundle.
+
+**Every job ends with one memory line**, `[worker] job <id> <action> done; memory rss=… MiB`, plus
+`mps=… MiB (driver … MiB)` where torch has MPS and `mlx=… MiB (cache … MiB)` where MLX runs in this process
+(the in-process Mel-Band separator; demucs-mlx is a child and not counted). macOS gives no current RSS
+without a dependency, so there it reads `peak rss`, which shows growth but never a drop.
+
 ## 10. Invariants
 
 | # | Invariant | Why | Held by |

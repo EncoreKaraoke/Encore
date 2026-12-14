@@ -613,8 +613,10 @@ def test_the_host_sizes_the_cache_from_its_configured_concurrency(monkeypatch: p
         model: str | None = None,
         nonlatin_routes: Any = None,
         threads: int = 0,
+        keep: int = 2,
     ) -> Any:
         seen.update(device=device, jobs=jobs, model=model, nonlatin_routes=nonlatin_routes, threads=threads)
+        seen["keep"] = keep
         return _Rigged(_LocalModel(), jobs=jobs)
 
     monkeypatch.setattr(adapters_ml, "build_aligner", spy)
@@ -631,7 +633,10 @@ def test_the_host_sizes_the_cache_from_its_configured_concurrency(monkeypatch: p
         "nonlatin_routes": entry.nonlatin_routes_for(Config(concurrency=3)),
         # A Config built directly, unresolved. `main` rebinds `threads` to the boot's pick before this call.
         "threads": 0,
+        "keep": 2,
     }, "the host must hand the factory its own concurrency and its own bundle"
+    entry.build_adapters(Config(align_models=3), device="cpu")
+    assert seen["keep"] == 3, "and the bundles kept loaded reach it"
     entry.build_adapters(Config(threads=32), device="cpu")
     assert seen["threads"] == 32, "and the boot's torch pick reaches the prefetch"
     entry.build_adapters(Config(align_model="HUBERT_ASR_XLARGE"), device="cpu")

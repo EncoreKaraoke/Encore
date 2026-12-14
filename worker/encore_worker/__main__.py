@@ -27,7 +27,7 @@ from encore_worker.artifacts.local import LocalArtifactStore, Roots
 from encore_worker.artifacts.object import ObjectArtifactStore, S3Like, s3_client
 from encore_worker.artifacts.ports import ArtifactStore, ArtifactStoreError
 from encore_worker.domain.lyrics import language, lexical, romanize, units
-from encore_worker.host import ffmpeg, hardware, overrides
+from encore_worker.host import ffmpeg, hardware, memory, overrides
 from encore_worker.host.config import ASR_MODELS, Config, ConfigError, with_saved_worker_id
 from encore_worker.protocol import frames as f
 from encore_worker.protocol.vocabulary import Stage
@@ -98,6 +98,7 @@ def build_adapters(config: Config, *, device: str) -> Adapters:
             model=align_model_for(config, device),
             nonlatin_routes=nonlatin_routes_for(config),
             threads=config.emission_threads or config.threads or 0,
+            keep=config.align_models or 2,
         ),
         diarizer=ml.build_diarizer(device=device, vad_threads=config.vad_threads or 0),
         # Built ONCE per process: lingua holds n-gram models per language. None without the `text` extra,
@@ -344,6 +345,10 @@ def _least_free_gb(*paths: str) -> float | None:
 
 async def main() -> None:
     config = with_saved_worker_id(Config.from_env())
+    # Before any job thread starts: glibc's arena per thread grew the worker ~100 MB a song (#5643).
+    arenas = memory.cap_arenas(os.environ)
+    if arenas is not None:
+        print(f"[worker] MALLOC_ARENA_MAX={arenas} (set it to choose another)", flush=True)
     # Before the probe imports torch: an op mps lacks then runs on the CPU instead of failing the job.
     if hardware.enable_mps_fallback(os.environ, apple_silicon=hardware.is_apple_silicon()):
         print("[worker] PYTORCH_ENABLE_MPS_FALLBACK=1 (set it to 0 to turn off)", flush=True)
@@ -392,6 +397,8 @@ async def main() -> None:
         warmup=bool(profile.warmup.count),
         warm_separator=warm,
     )
+    kept = hardware.resolve_align_models(config.align_models, ram_gb=ram_gb)
+    config = replace(config, align_models=kept.count)
     caps = hardware.capabilities(
         backend=backend.name,
         ytdlp=config.ytdlp_bin,
@@ -420,6 +427,7 @@ async def main() -> None:
     # line says what `build_adapters` resolves below — and refuses an uncalibrated name before any work.
     print(f"[worker] ffmpeg {ffmpeg.describe(config.ffmpeg_bin)}", flush=True)
     print(f"[worker] align bundle {align_model_for(config, device)} (en; ENCORE_ALIGN_MODEL)", flush=True)
+    print(f"[worker] align bundles kept loaded {kept.count} ({kept.why})", flush=True)
     lyrics_off = asr_off(config, config.asr_model) if "align" in caps else None
     gap = hardware.youtube_gap(config.ytdlp_config_paths) if "fetch:ytdlp" in caps else None
     # Printed as before AND sent to core in `Hello.warnings`, for the host's Ready for tonight page. Not
@@ -911,6 +919,8 @@ async def _dispatch(
         return await _dispatch_with(store, assign, job, config, adapters, separator, client)
     finally:
         _job_stores.pop(job.job_id, None)
+        await asyncio.to_thread(memory.release_after_job)
+        print(f"[worker] job {job.job_id} {assign.action} done; memory {memory.usage()}", flush=True)
 
 
 async def _dispatch_with(

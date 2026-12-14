@@ -25,11 +25,12 @@ from urllib.parse import urlparse
 from encore_worker.adapters.cli import OutOfMemory, looks_like_oom
 from encore_worker.adapters.ports import InfraFault, Transcribed
 from encore_worker.domain.document import Segment
+from encore_worker.host import memory
 from encore_worker.host.hardware import ASR_BATCH, ASR_THREADS_CAP
 from encore_worker.host.mlrt import ML_LOCK, at_threads, threads_for
 
-#: (device, checkpoint) -> loaded handle. MODEL WEIGHTS ONLY, and it must never evict
-#: (docs/arch/04-alignment.md §3.1).
+#: (device, checkpoint) -> loaded handle. MODEL WEIGHTS ONLY; only alignment bundles are evicted, least
+#: recently used past `keep` (`_cached_align`; docs/arch/04-alignment.md §3.1, 05-worker.md §9.4).
 _MODELS: dict[tuple[str, str], Any] = {}
 
 #: Devices CTranslate2, which whisperx runs its transcriber on, will actually accept. Measured, not assumed
@@ -273,11 +274,39 @@ def _is_latin(language: str) -> bool:
     return language in LATIN_LANGUAGES
 
 
+#: Guards every change to `_MODELS`: the CPU emission prefetch thread reaches `_cached_align` outside
+#: `ML_LOCK`. Held across a build so one model never loads twice; no build takes `ML_LOCK`, so no deadlock.
+_MODELS_LOCK = threading.RLock()
+
+
 def _cached(device: str, checkpoint: str, build: Any) -> Any:
     key = (device, checkpoint)
-    if key not in _MODELS:
-        _MODELS[key] = build()
-    return _MODELS[key]
+    with _MODELS_LOCK:
+        if key not in _MODELS:
+            _MODELS[key] = build()
+        return _MODELS[key]
+
+
+#: `_MODELS`' checkpoint prefix for an alignment bundle: the one kind it evicts (`_cached_align`).
+_ALIGN_PREFIX = "align:"
+
+
+def _cached_align(device: str, checkpoint: str, build: Any, keep: int) -> Any:
+    """`_cached` for an alignment bundle, keeping the `keep` most recently used and freeing the rest: a night
+    of many languages loaded ~1 GB each and never let one go (#5643, docs/arch/05-worker.md §9.4)."""
+    key = (device, checkpoint)
+    with _MODELS_LOCK:
+        model = _MODELS.pop(key, None)
+        if model is None:
+            model = build()
+        _MODELS[key] = model  # last = most recent; dicts keep insertion order
+        loaded = [k for k in _MODELS if k[1].startswith(_ALIGN_PREFIX)]
+        gone = loaded[: max(0, len(loaded) - max(1, keep))]
+        for old in gone:
+            del _MODELS[old]
+    if gone:
+        memory.release_after_job()
+    return model
 
 
 @functools.cache
@@ -312,7 +341,8 @@ def _vad_at(pipeline: Any, count: int) -> Iterator[None]:
 
 def clear_cache() -> None:
     """Drop every loaded model, emission matrix and decoded signal: for tests, and for reclaiming VRAM."""
-    _MODELS.clear()
+    with _MODELS_LOCK:
+        _MODELS.clear()
     _EMISSIONS.clear()
     _PASSES.clear()
     # Forgets pending prefetches without stopping them: a running pass finishes and its matrix is dropped.
@@ -770,8 +800,11 @@ class WhisperXAligner:
         model: str | None = None,
         nonlatin_routes: Mapping[str, str] | None = None,
         threads: int = 0,
+        keep: int = 2,
     ) -> None:
         self._device = device
+        #: Alignment bundles kept loaded at once (`hardware.resolve_align_models`).
+        self._keep = keep
         #: torch threads `prefetch`'s pass sets on its thread, the boot's pick; 0 keeps what it starts at.
         self._threads = threads
         #: The emission LRU's bound, from the box's configured concurrency (`_emission_cache_size`).
@@ -789,7 +822,11 @@ class WhisperXAligner:
         """This aligner with another English bundle, for one job's `aligner` (D-15 B5). Cheap: loaded weights
         are cached per bundle in `_MODELS`, so jobs on one bundle share them."""
         twin = WhisperXAligner(
-            device=self._device, model=model, nonlatin_routes=self._nonlatin_routes, threads=self._threads
+            device=self._device,
+            model=model,
+            nonlatin_routes=self._nonlatin_routes,
+            threads=self._threads,
+            keep=self._keep,
         )
         twin._matrices = self._matrices
         return twin
@@ -827,7 +864,9 @@ class WhisperXAligner:
             return loaded
 
         # Keyed by the BUNDLE too: two aligners on one device can want different weights for one language.
-        cached: tuple[Any, Any] = _cached(self._device, f"align:{language}:{bundle or 'default'}", build)
+        cached: tuple[Any, Any] = _cached_align(
+            self._device, f"{_ALIGN_PREFIX}{language}:{bundle or 'default'}", build, self._keep
+        )
         model, metadata = cached
         return model, metadata
 
@@ -1284,6 +1323,7 @@ def build_aligner(
     model: str | None = None,
     nonlatin_routes: Mapping[str, str] | None = None,
     threads: int = 0,
+    keep: int = 2,
 ) -> WhisperXAligner | None:
     """The aligner, or None on a box with no whisperx. `jobs` is `Config.concurrency` and sizes the emission
     LRU; `model` is the English bundle, already checked for a calibration row by `__main__.align_model_for`,
@@ -1299,6 +1339,7 @@ def build_aligner(
         model=model or default_align_model(device),
         nonlatin_routes=nonlatin_routes,
         threads=threads,
+        keep=keep,
     )
 
 
