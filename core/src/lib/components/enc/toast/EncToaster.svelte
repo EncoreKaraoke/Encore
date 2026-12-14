@@ -59,6 +59,10 @@
 		// Fetched, not mounted, once the page settles, as the phone layout does (#1446): the toaster's chunks are then in
 		// the page before a lazy sheet that shares one of them can fail, so its failure toast still shows (#2644).
 		const prefetch = setTimeout(() => import(/* @vite-ignore */ toasterUrl).catch(() => {}), 1e3);
+		// A dimmed control loads the reason it toasts on the tap (tap-offline.ts): offline on a first visit, before the
+		// service worker holds that chunk, the import fails and the tap says nothing. A failed import stays failed, so it
+		// is fetched now, while the page is online, not with the prefetch: a tap can come before that.
+		void import('../disclosure/reason').catch(() => {});
 		// A toast asked for while the chunk failed is held until the toaster mounts, so coming back online tries again too.
 		let wanted = false;
 		const stop = whenToastNeeded(() => ((wanted = true), load()));
