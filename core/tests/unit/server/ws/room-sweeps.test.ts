@@ -27,7 +27,7 @@ const app = getApp();
 const nowBefore = app.now;
 let clock = nowBefore();
 app.now = () => clock;
-// Building the channel wires its hooks onto the app: tvPageSnapshot, refreshMembership, roomChanged.
+// Building the channel puts its outbox on the app: tvPageSnapshot, refreshMembership, roomChanged.
 const tv = createTvChannel(app);
 const room = createRoomChannel(app, tv);
 afterAll(() => {
@@ -37,7 +37,7 @@ afterAll(() => {
 	rmSync(dataDir, { recursive: true, force: true });
 });
 
-const tvRoom = () => app.tvPageSnapshot!({ joinOrigin: 'http://127.0.0.1' }).tv.room;
+const tvRoom = () => app.outbox.tvPageSnapshot({ joinOrigin: 'http://127.0.0.1' })!.tv.room;
 
 test("TV-41: /tv's first paint is the room channel's snapshot for the screen its cookie names", () => {
 	const url = new URL('http://127.0.0.1/tv');
@@ -47,7 +47,7 @@ test("TV-41: /tv's first paint is the room channel's snapshot for the screen its
 	const page = tvLoad({ cookies, locals: {}, request, url } as never) as {
 		first: { tv: { room: { code: string }; screen: { id: string } } };
 	};
-	expect(page.first).toEqual(app.tvPageSnapshot!({ tvId, joinOrigin: joinOrigin(request, url) }));
+	expect(page.first).toEqual(app.outbox.tvPageSnapshot({ tvId, joinOrigin: joinOrigin(request, url) })!);
 	// It names the cookie's screen, and the room's code.
 	expect(page.first.tv.screen.id).toBe(tvId);
 	expect(page.first.tv.room.code).toBe(app.rooms.byId(app.activeRoomId)!.code);
@@ -89,20 +89,20 @@ test("a quiet host's locks lifting sends the phones notice.open once, and again 
 	// The host's phone goes; past the 1-minute grace the locks open.
 	app.presence.disconnect(host.id, clock);
 	clock += AWAY_AFTER_MS + 60_000;
-	app.refreshMembership!();
+	app.outbox.refreshMembership();
 	expect(opened()).toBe(1);
 	// The next sweeps change nothing, so they send nothing.
-	app.refreshMembership!();
+	app.outbox.refreshMembership();
 	clock += 20_000;
-	app.refreshMembership!();
+	app.outbox.refreshMembership();
 	expect(opened()).toBe(1);
 	// Back, and locked again with no notice; gone again, and the next lift is news.
 	app.presence.connect(host.id, clock);
-	app.refreshMembership!();
+	app.outbox.refreshMembership();
 	expect(opened()).toBe(1);
 	app.presence.disconnect(host.id, clock);
 	clock += AWAY_AFTER_MS + 60_000;
-	app.refreshMembership!();
+	app.outbox.refreshMembership();
 	expect(opened()).toBe(2);
 });
 
@@ -131,14 +131,14 @@ test("the room's TV back mid-song waits, and the room's broadcast at the next so
 		expect(tv.seated(standIn)).toBe(true);
 		// A song is on when the room's TV comes back: the stand-in keeps playing it.
 		app.state.setPlayback({ currentEntryId: 'e-1' });
-		app.roomChanged!();
+		app.outbox.roomChanged();
 		const back = screen('tv-room');
 		tv.open(back);
-		app.roomChanged!();
+		app.outbox.roomChanged();
 		expect(tv.seated(back)).toBe(false);
 		// The next song: the room's broadcast is the boundary.
 		app.state.setPlayback({ currentEntryId: 'e-2' });
-		app.roomChanged!();
+		app.outbox.roomChanged();
 		expect(tv.seated(back)).toBe(true);
 		expect(tv.seated(standIn)).toBe(false);
 	} finally {

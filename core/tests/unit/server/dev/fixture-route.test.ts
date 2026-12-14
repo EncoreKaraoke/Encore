@@ -138,7 +138,8 @@ describe('the door (D-32)', () => {
 		on();
 		const app = getApp();
 		const hub: FixtureTv[] = [];
-		app.publishFixture = (f) => void hub.push(f);
+		const was = app.outbox.publishFixture;
+		app.outbox.publishFixture = (f) => void hub.push(f);
 		try {
 			const res = await handleFixture(event('/api/dev/fixture', { method: 'POST', body: { at: 'jo' } }));
 			expect(res?.status).toBe(200);
@@ -155,7 +156,7 @@ describe('the door (D-32)', () => {
 				facts: { loadedAt: expect.any(Number) }
 			});
 		} finally {
-			delete app.publishFixture;
+			app.outbox.publishFixture = was;
 		}
 	});
 

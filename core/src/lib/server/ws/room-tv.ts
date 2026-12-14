@@ -3,6 +3,7 @@
 // this owns what a TV is shown.
 import type { RoomSnapshot, TvSnapshot } from '../../contract/state';
 import type { EncoreApp } from '../app';
+import type { RoomOutbox } from '../ports/room-outbox';
 import { guarded } from '../guarded';
 import { stageHeld } from '../nights/night-end';
 import { leadInEndsAt } from '../realtime/player';
@@ -61,11 +62,14 @@ export function createRoomTv({ app, tv, tvNotices, broadcast, reconcile }: RoomT
 		holdTimer = setTimeout(timedBroadcast, Math.max(0, end - app.now()) + 1);
 		holdTimer.unref?.();
 	}
-	app.tvHold = (card) => (card.kind === 'featured' ? askFeatured() : holds.ask(card));
-	app.tvHoldsClear = () => holds.clear();
-	// Asked as a turn would start, on a clear stage: the gap's card shows from now, TV or none (#5264).
-	app.tvCardsDue = () => (holds.at(app.now(), true, true), holds.due(app.now()));
-	app.tvCardEnd = () => holds.end();
+	/** The cards' part of the room's outbox (`ports/room-outbox.ts`). */
+	const tvCards: Pick<RoomOutbox, 'tvHold' | 'tvHoldsClear' | 'tvCardsDue' | 'tvCardEnd'> = {
+		tvHold: (card) => (card.kind === 'featured' ? askFeatured() : holds.ask(card)),
+		tvHoldsClear: () => holds.clear(),
+		// Asked as a turn would start, on a clear stage: the gap's card shows from now, TV or none (#5264).
+		tvCardsDue: () => (holds.at(app.now(), true, true), holds.due(app.now())),
+		tvCardEnd: () => holds.end()
+	};
 
 	/** Each readiness step's live job for the song, undefined where none runs. */
 	function liveSteps(songId: string) {
@@ -169,5 +173,5 @@ export function createRoomTv({ app, tv, tvNotices, broadcast, reconcile }: RoomT
 		});
 	}
 
-	return { holds, timedBroadcast, turnWaits, askFeatured, armHold, liveSteps, tvSnapshotOf };
+	return { holds, timedBroadcast, turnWaits, askFeatured, armHold, liveSteps, tvSnapshotOf, tvCards };
 }

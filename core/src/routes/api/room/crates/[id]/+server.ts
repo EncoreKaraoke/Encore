@@ -50,7 +50,7 @@ export const PATCH: RequestHandler = (event) =>
 		const row = app.crates.patch(app.activeRoomId, event.params.id ?? '', patch, app.now());
 		if (!row) return apiFail(404, 'not_found');
 		// Hiding the featured crate stops featuring it: one room.patch to every phone and the TV.
-		if (row.hidden && unfeatureIf(app, row.id)) app.roomChanged?.();
+		if (row.hidden && unfeatureIf(app, row.id)) app.outbox.roomChanged();
 		return apiOk(summaryOf(app, row.id, singerId));
 	});
 
@@ -60,7 +60,7 @@ export const DELETE: RequestHandler = (event) =>
 		const gone = deleteCrate(app, event.params.id ?? '');
 		if (!gone) return apiFail(404, 'not_found');
 		const by = byOf(app, singerId)!;
-		app.roomChanged?.({
+		app.outbox.roomChanged({
 			key: 'notice.crate',
 			by,
 			what: 'delete',

@@ -8,6 +8,7 @@ import { PendingDeletes } from '$lib/server/media/library-manage';
 import { Crates } from '$lib/server/crates/repository';
 import { PlayLog } from '$lib/server/media/play-log';
 import { createSigner } from '$lib/server/signed-token';
+import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { routeEvent } from '../../../server/http/route-event';
 import { GET as listRoute, POST as createRoute } from '$routes/api/room/crates/+server';
 import { GET as getRoute, PATCH as patchRoute, DELETE as deleteRoute } from '$routes/api/room/crates/[id]/+server';
@@ -60,7 +61,7 @@ function installApp() {
 		workerHub: { canMake: () => app.maker },
 		pendingDeletes: new PendingDeletes(() => {}),
 		state: { entries: [] as Record<string, unknown>[] },
-		roomChanged: (...n: RoomNotice[]) => void notices.push(...n),
+		outbox: { ...quietOutbox(), roomChanged: (...n: RoomNotice[]) => void notices.push(...n) },
 		notices,
 		// The night's phase, as `realtime/phases.ts` reports it; a test moves it by hand.
 		phase: 'peak' as Phase,

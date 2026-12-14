@@ -49,9 +49,9 @@ export function doLeave(app: EncoreApp, singerId: string): LeaveResult {
 		app.publish(QUEUE_CHANGED);
 		const at = new Date(app.now()).toISOString();
 		if (notice === 'solo')
-			app.roomChanged?.({ key: 'notice.duetSolo', by: { singerId: entry.singerId }, turnId: entry.id, at });
+			app.outbox.roomChanged({ key: 'notice.duetSolo', by: { singerId: entry.singerId }, turnId: entry.id, at });
 		else if (notice === 'declined')
-			app.toSinger?.(entry.singerId, {
+			app.outbox.toSinger(entry.singerId, {
 				t: 'event',
 				e: { kind: 'notice', notice: { key: 'notice.duetDeclined', by: { singerId }, turnId: entry.id, at } }
 			});
@@ -64,17 +64,16 @@ export function doLeave(app: EncoreApp, singerId: string): LeaveResult {
 	}
 
 	// Forget them, then tell server.ts to re-derive. BOTH are needed, and `forget` alone is what this comment used to claim was enough: it deletes the presence record, but the roster in the per-socket replies server.ts builds — the hello reply's queue:sync, via its per-frame `listOnline`/`listAway` — comes from server.ts's CACHED membership snapshot, and that cache is refreshed only on socket edges, on a line cmd and on the 20s sweep. (Not every queue:sync reads it: app.ts's onMediaReady broadcast builds its own from `app.presence.online()`, the live map, with `away` omitted — so that one is never the stale path.) The leaver's own socket closing cannot refresh it either, since `presence.disconnect` is a no-op for a record that is already gone. So without this call the next hello reply — a TV reload, or its 15s heartbeat — re-advertises someone who went home, and the television names them as in the room until the sweep corrects it. The refresh also publishes the `singer:presence` edge both clients already handle, so no new event is needed.
-	// The call is optional because server.ts assigns it and the unit harnesses do not; see EncoreApp.refreshMembership.
 	// An invite to or from someone who left is void (D-02), and the side still here hears it (#4941). First, so the
 	// broadcast below already carries it gone: a Cancel tapped meanwhile is never a 410.
 	voidInvites(app, singerId);
 	app.presence.forget(singerId);
-	app.refreshMembership?.();
+	app.outbox.refreshMembership();
 	// Hosting ends with the host leaving or being removed (D-02), its locks with it, and the room hears it is open.
 	const host = app.rooms.host(app.activeRoomId);
 	if (host?.by.singerId === singerId) {
 		app.rooms.releaseHost(app.activeRoomId);
-		app.roomChanged?.({ key: 'notice.release', by: host.by, at: new Date(app.now()).toISOString() });
+		app.outbox.roomChanged({ key: 'notice.release', by: host.by, at: new Date(app.now()).toISOString() });
 	}
 	// One side effect worth naming, since it is the only way this is observable beyond the roster: refreshing re-runs `presence.evaluate`, which starts the grace clock for ANY singer sitting socket-less with nothing queued — up to 20s earlier than the sweep would have. That is the documented intent (the clock starts on an empty queue, not on the socket drop) and is what a line cmd already does. It is NOT affected by where this sits relative to the removals above: those remove only the leaver's own entries, and the leaver is forgotten by the time `evaluate` runs, so no remaining singer's pending set can differ either side of them.
 
@@ -98,7 +97,7 @@ export function leaveRoom(app: EncoreApp, me: StoredSinger): void {
 	if (onStage?.singerId === me.id) endStage(serverHub(app));
 	doLeave(app, me.id);
 	app.singers.endSession(me.id);
-	app.releaseSinger?.(me.id);
+	app.outbox.releaseSinger(me.id);
 	// Announced apart from the queue patches: a phone with no songs removed gets no patch to infer it from.
 	app.publish({ type: 'singer:left', singerId: me.id });
 }

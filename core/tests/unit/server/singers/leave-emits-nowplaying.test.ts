@@ -13,6 +13,7 @@
 //
 // The expected next is HARD-CODED ('q-stay'), never re-derived with upNextAfter — the re-derivation trap.
 import { test, expect } from 'bun:test';
+import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { migratedDb } from '$lib/server/db/test-db';
 import { doJoin } from '$lib/server/singers/join';
 import { doLeave } from '$lib/server/singers/leave';
@@ -92,6 +93,7 @@ function appHarness(): { app: EncoreApp; published: ServerEvent[]; mediaById: Ma
 		mediaStoreConfig: { kind: 'local' },
 		publish: (e: ServerEvent) => published.push(e),
 		toWorker: () => {},
+		outbox: quietOutbox(),
 		now: () => NOW
 	} as unknown as EncoreApp;
 	return { app, published, mediaById };
@@ -140,7 +142,7 @@ test('leaving re-broadcasts the true next when a departing singer had the advert
 test("#3909: the leave's re-broadcast runs on the room's hub, so an invite it ends tells the inviter", () => {
 	const { app, mediaById } = appHarness();
 	const told: { to: string; frame: unknown }[] = [];
-	(app as { toSinger?: (id: string, f: unknown) => void }).toSinger = (to, frame) => told.push({ to, frame });
+	app.outbox.toSinger = (to, frame) => void told.push({ to, frame });
 	const dana = doJoin(app, { displayName: 'Dana', slot: 1 }).singer;
 	const maya = doJoin(app, { displayName: 'Maya', slot: 2 }).singer;
 	const bo = doJoin(app, { displayName: 'Bo', slot: 3 }).singer;

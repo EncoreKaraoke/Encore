@@ -321,7 +321,7 @@ describe('the TV feed (D-47)', () => {
 		const witness = await connect('tv147e2');
 		const before = copy.frames.length;
 		const heard = witness.frames.length;
-		app.roomChanged?.({ key: 'notice.host', by: alex, at: new Date(app.now()).toISOString() });
+		app.outbox.roomChanged({ key: 'notice.host', by: alex, at: new Date(app.now()).toISOString() });
 		await until(() =>
 			witness.frames.slice(heard).some((f) => f.t === 'delta' && (f.d ?? []).some((d) => d.type !== 'tv.status'))
 		);
@@ -347,7 +347,7 @@ describe('the TV feed (D-47)', () => {
 		expect(app.screens!.screens().find((s) => s.id === 'tv147f')).toMatchObject({ status: 'ok' });
 
 		const before = copy.frames.length;
-		app.roomChanged?.({ key: 'notice.host', by: alex, at: new Date(app.now()).toISOString() });
+		app.outbox.roomChanged({ key: 'notice.host', by: alex, at: new Date(app.now()).toISOString() });
 		await until(() =>
 			copy.frames.slice(before).some((f) => f.t === 'delta' && (f.d ?? []).some((d) => d.type !== 'tv.status'))
 		);

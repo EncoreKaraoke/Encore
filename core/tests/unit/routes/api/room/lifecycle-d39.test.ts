@@ -40,6 +40,7 @@ import type { EndedView } from '$lib/contract/night';
 import type { Slot } from '$lib/contract/state';
 import { routeEvent } from '../../../server/http/route-event';
 import type { RoomNotice } from '$lib/contract/socket';
+import { quietOutbox } from '$lib/server/ports/room-outbox';
 
 const APP_KEY = Symbol.for('encore.app');
 const ORIGIN = 'http://192.168.1.20:3000';
@@ -83,7 +84,7 @@ function installApp(db = migratedDb(), started = true) {
 		plays: { onNowPlaying: () => {} },
 		mediaById: new Map(['m1', 'm2', 'm3'].map((id) => [id, media(id)])),
 		publish: () => {},
-		roomChanged: (...n: RoomNotice[]) => void notices.push(...n),
+		outbox: { ...quietOutbox(), roomChanged: (...n: RoomNotice[]) => void notices.push(...n) },
 		now: () => clock.now
 	};
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
@@ -360,7 +361,7 @@ test('Start inside End the night’s window is 410 room_ended; the close clears 
 	await ok(await end(event(ana.cookies, 'POST', ending)));
 	expect(await refusal(await start(event(ana.cookies, 'POST', '/api/room/start')))).toEqual([410, 'room_ended']);
 	let cleared = 0;
-	(app as { tvHoldsClear?: () => void }).tvHoldsClear = () => void cleared++;
+	app.outbox.tvHoldsClear = () => void cleared++;
 	clock.now = T0 + END_UNDO_MS;
 	settleNightEnd(app as never);
 	expect(app.rooms.startedAt(room.id)).toBeNull();

@@ -62,7 +62,7 @@ export function takeHost(app: RoomsDeps, singerId: string, restore: unknown): Ho
 	const host = app.rooms.host(room)!;
 	// An invite sent while the room had no host is not the new host's to answer for (#5311): it ends, its invitee told.
 	voidInvites(app);
-	app.roomChanged?.({ key: 'notice.host', by: host.by, at: iso(now) });
+	app.outbox.roomChanged({ key: 'notice.host', by: host.by, at: iso(now) });
 	return { ok: true, data: { host } };
 }
 
@@ -81,7 +81,7 @@ export function stopHost(app: RoomsDeps, singerId: string): HostResult<Record<st
 	// Their hand-over goes with hosting (D-02), and its invitee hears why (#4941).
 	voidInvites(app);
 	app.rooms.releaseHost(room);
-	app.roomChanged?.({ key: 'notice.release', by: host.by, at: iso(now) });
+	app.outbox.roomChanged({ key: 'notice.release', by: host.by, at: iso(now) });
 	return { ok: true, data: {} };
 }
 
@@ -105,7 +105,7 @@ export function setLocks(
 	const added: string[] = locks.filter((c) => !was.locks.includes(c));
 	if (body.all && !was.all) added.push('all');
 	if (added.length || locks.length !== was.locks.length || body.all !== was.all)
-		app.roomChanged?.(...added.map((what) => ({ key: 'notice.lock' as const, by: host.by, what, at })));
+		app.outbox.roomChanged(...added.map((what) => ({ key: 'notice.lock' as const, by: host.by, what, at })));
 	return { ok: true, data: { host } };
 }
 
@@ -117,6 +117,6 @@ export function askHost(app: RoomsDeps, singerId: string, control: unknown): Hos
 	if (!app.rooms.ask(app.activeRoomId, singerId, control, app.now(), ASK_COOLDOWN_MS)) return fail(429, 'cooldown');
 	const singer = app.singers.byId(singerId);
 	const by = singer?.personId ? { singerId, personId: singer.personId } : { singerId };
-	app.toSinger?.(host.by.singerId, { t: 'event', e: { kind: 'host.asked', by, control: control as AskTarget } });
+	app.outbox.toSinger(host.by.singerId, { t: 'event', e: { kind: 'host.asked', by, control: control as AskTarget } });
 	return { ok: true, data: {} };
 }

@@ -1,6 +1,7 @@
 // Your night (proposal 29, PR 2): one row per finished, skipped or failed turn, its own singer's only to read, opt out of
 // or delete, and a guest's gone after 90 days.
 import { test, expect, afterEach } from 'bun:test';
+import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { HostKey } from '$lib/server/host-key';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
@@ -69,7 +70,7 @@ function installApp() {
 		workerHub: { canMake: () => true },
 		mediaById: new Map(['m1', 'm2', 'm3', 'm4'].map((id) => [id, song(id)])),
 		publish: (_e: ServerEvent) => {},
-		releaseSinger: (_id: string) => {},
+		outbox: quietOutbox(),
 		clock: T0,
 		now: () => app.clock
 	};
@@ -324,7 +325,7 @@ test('Keep me links tonight to the person, the opt-out follows, and Delete me re
 
 	// The live cheers forget every key of theirs too (D-06), so no screen names them until the song ends.
 	const forgot: string[][] = [];
-	Object.assign(app, { forgetCheerer: (keys: string[]) => void forgot.push(keys) });
+	app.outbox.forgetCheerer = (keys) => void forgot.push(keys);
 	expect((await deleteMe(event('/api/me/keep', 'DELETE', laterPhone))).status).toBe(200);
 	expect(rows(app)).toEqual([]);
 	expect(forgot).toHaveLength(1);

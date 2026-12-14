@@ -20,6 +20,7 @@ import { DELETE as cancel } from '$routes/api/room/host/handover/[id]/+server';
 import { POST as decline } from '$routes/api/room/host/handover/[id]/decline/+server';
 import type { PlaybackState } from '$lib/contract';
 import type { RoomNotice, ServerFrame } from '$lib/contract/socket';
+import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
@@ -41,8 +42,11 @@ function installApp() {
 		settings: new SettingsRepository(db),
 		state: new AuthoritativeState(),
 		publish: () => {},
-		roomChanged: (...n: RoomNotice[]) => void notices.push(...n),
-		toSinger: (id: string, f: ServerFrame) => void sent.push([id, f]),
+		outbox: {
+			...quietOutbox(),
+			roomChanged: (...n: RoomNotice[]) => void notices.push(...n),
+			toSinger: (id: string, f: ServerFrame) => void sent.push([id, f])
+		},
 		now: () => clock.t
 	};
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;

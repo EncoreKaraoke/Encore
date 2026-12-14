@@ -1,5 +1,6 @@
 // Keep me, the returning one-tap join, sign out other phones, delete me and server-side expiry (proposal 30, PR 2).
 import { test, expect, afterEach } from 'bun:test';
+import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { createHash } from 'node:crypto';
 import { eq, isNotNull } from 'drizzle-orm';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
@@ -61,7 +62,7 @@ function installApp() {
 		state: new AuthoritativeState(),
 		presence: new PresenceTracker(),
 		publish: (e: ServerEvent) => published.push(e),
-		releaseSinger: (id: string) => released.push(id),
+		outbox: { ...quietOutbox(), releaseSinger: (id: string) => void released.push(id) },
 		clock: T0,
 		now: () => app.clock
 	};

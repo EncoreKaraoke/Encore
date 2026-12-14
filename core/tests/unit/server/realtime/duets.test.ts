@@ -1,6 +1,7 @@
 // ENC-API-031 (D-07, OPEN-Q7, DL-OWN-11): duets and partners on the D-01 `cmd` path. Every DuetOp gets an accept and a
 // reject, the auth table one reject per row, and the two expiries (2 min, R12; On deck) a turn that plays solo.
 import { test, expect, jest } from 'bun:test';
+import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { eq } from 'drizzle-orm';
 import { emitNowPlaying, handlePlayerCommand, handleTelemetry, reconcileOnReady } from '$lib/server/realtime/player';
 import { handleQueueCommand, validateCommand, type HubDeps } from '$lib/server/realtime/hub';
@@ -632,8 +633,11 @@ test('the partner leaves the room: the turn goes solo with duetSolo; the inviter
 		publish: () => {},
 		presence: { forget: () => {} },
 		rooms: { host: () => null, pendingInvite: () => null },
-		roomChanged: (n?: RoomNotice) => n && room.push(n),
-		toSinger: (to: string, frame: ServerFrame) => toOne.push({ to, frame })
+		outbox: {
+			...quietOutbox(),
+			roomChanged: (n?: RoomNotice) => void (n && room.push(n)),
+			toSinger: (to: string, frame: ServerFrame) => void toOne.push({ to, frame })
+		}
 	} as unknown as EncoreApp;
 	doLeave(app, 'ana');
 	expect(state.entries.map((e) => ({ id: e.id, duet: e.duet, partnerId: e.partnerId }))).toEqual([

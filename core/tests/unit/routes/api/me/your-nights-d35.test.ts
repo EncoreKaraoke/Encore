@@ -2,6 +2,7 @@
 // history. Contract tests per endpoint: the ApiOk shape, each refused role (401 not_joined, 403 forbidden), 404 for a
 // night that is not yours, `bad_request` from the guards, the shared write limit and the 500.
 import { test, expect, afterEach } from 'bun:test';
+import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { migratedDb, seedCheerers } from '$lib/server/db/test-db';
 import { HostKey } from '$lib/server/host-key';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
@@ -83,6 +84,7 @@ function installApp() {
 		lyricsReports: new LyricsReports(db),
 		// A history row's song is held while nothing can make it (D-12); this room can.
 		workerHub: { canMake: () => true },
+		outbox: quietOutbox(),
 		clock: T0,
 		now: () => app.clock
 	};

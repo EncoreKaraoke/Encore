@@ -36,10 +36,10 @@ function serve() {
 	const app = getApp();
 	const tv = createTvChannel(app);
 	const room = createRoomChannel(app, tv);
-	const publish = app.publishFixture;
-	app.publishFixture = (f) => {
+	const publish = app.outbox.publishFixture;
+	app.outbox.publishFixture = (f) => {
 		published.push(f);
-		publish?.(f);
+		publish(f);
 	};
 	const ana = app.singers.create('Ana', 1, app.now(), app.activeRoomId);
 	const s = Bun.serve<SocketData>({

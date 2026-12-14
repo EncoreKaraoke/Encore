@@ -1,6 +1,7 @@
 // A copied singer cookie is not the person (#1232 review, round 2): once the owner's device token has rotated, the
 // copy reads and deletes none of the person's nights or playlists, even while it holds a live socket.
 import { test, expect, afterEach } from 'bun:test';
+import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { migratedDb } from '$lib/server/db/test-db';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { PeopleRepository, DEVICE_COOKIE } from '$lib/server/people/repository';
@@ -58,7 +59,7 @@ function installApp() {
 		presence: new PresenceTracker(),
 		mediaById: new Map([['m1', song]]),
 		publish: () => {},
-		releaseSinger: () => {},
+		outbox: quietOutbox(),
 		clock: T0,
 		now: () => app.clock
 	};

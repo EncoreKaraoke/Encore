@@ -95,12 +95,12 @@ export function removePerson(
 		.filter(isWaiting)
 		.map((entry) => ({ entry, before: neighboursOf(app.state.entries, entry.id) }));
 	const by = { singerId: actor.singerId! };
-	app.removedYou?.(targetId, by);
+	app.outbox.removedYou(targetId, by);
 	doLeave(app, targetId);
 	const session = app.singers.endSession(targetId);
-	app.releaseSinger?.(targetId);
+	app.outbox.releaseSinger(targetId);
 	app.publish({ type: 'singer:left', singerId: targetId });
-	app.roomChanged?.({ key: 'notice.person', by, name: target.displayName, at: new Date(app.now()).toISOString() });
+	app.outbox.roomChanged({ key: 'notice.person', by, name: target.displayName, at: new Date(app.now()).toISOString() });
 
 	const ttl = REMOVE_UNDO_MS + UNDO_GRACE_MS;
 	removedOf(app).set(targetId, {
@@ -197,6 +197,6 @@ export function restorePerson(
 		hub.onEntryAdded?.(entry.mediaId, entries);
 		app.publish(QUEUE_CHANGED);
 	}
-	app.refreshMembership?.();
+	app.outbox.refreshMembership();
 	return 'restored';
 }

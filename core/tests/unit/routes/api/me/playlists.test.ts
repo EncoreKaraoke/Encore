@@ -1,6 +1,7 @@
 // ENC-API-040 (03 D-08): playlist CRUD replaces saved_songs in place. Only ever the caller's own; carried by Keep me,
 // gone with Delete me, a guest's swept after 90 days; no pre-made playlist; every /api/me/songs* route gone.
 import { test, expect, afterEach } from 'bun:test';
+import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
@@ -76,7 +77,7 @@ function installApp() {
 		failed: new Set<string>(),
 		jobs: { songFailed: (id: string) => app.failed.has(id) },
 		publish: () => {},
-		releaseSinger: (_id: string) => {},
+		outbox: quietOutbox(),
 		clock: T0,
 		now: (): number => app.clock
 	};

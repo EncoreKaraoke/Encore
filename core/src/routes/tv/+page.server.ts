@@ -23,7 +23,7 @@ export const load: PageServerLoad = ({ cookies, locals, request, url }) => {
 	try {
 		// A fixture build's `?at=` (D-32): the room the door just loaded paints first.
 		const fixture = fixtureTv(locals);
-		return { first: getApp().tvPageSnapshot?.({ tvId, joinOrigin: joinOrigin(request, url), fixture }) ?? null };
+		return { first: getApp().outbox.tvPageSnapshot({ tvId, joinOrigin: joinOrigin(request, url), fixture }) ?? null };
 	} catch (error) {
 		// Reported (S-02, #5626), then the socket's snapshot paints the screen instead.
 		return { first: loadFault({ url }, error) };

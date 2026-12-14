@@ -113,7 +113,7 @@ let night = 0;
 /** Song 1 on stage with two turns behind it, and a phase other than the room's picked by hand mid-song. */
 function songOneWithAPick(first = ana.id): { to: Phase; ids: string[] } {
 	const deps = room.depsFor(phoneSide!);
-	app.tvHoldsClear!();
+	app.outbox.tvHoldsClear();
 	const n = ++night;
 	const ids = [1, 2, 3].map((i) => `h${n}-m${i}`);
 	for (const id of ids) {
@@ -136,7 +136,7 @@ function songOneWithAPick(first = ana.id): { to: Phase; ids: string[] } {
 	handlePlayerCommand({ cmd: 'play' }, deps);
 	expect(deps.state.playback.currentEntryId).toBe(`h${n}-t1`);
 	const to: Phase = app.phases.view().phase === 'late' ? 'peak' : 'late';
-	app.phaseChanged!(app.phases.pick(to, { singerId: ana.id }));
+	app.outbox.phaseChanged(app.phases.pick(to, { singerId: ana.id }));
 	expect(app.phases.view().phase).not.toBe(to);
 	return { to, ids: ids.map((_, i) => `h${n}-t${i + 1}`) };
 }
@@ -160,10 +160,10 @@ test('with no TV, the card still ends on core clock and song 2 starts: the room 
 	handleTelemetry({ entryId: ids[0], positionSec: 100, ended: true }, deps);
 	expect(app.phases.view().phase).toBe(to);
 	expect(deps.state.playback.currentEntryId).toBeNull();
-	expect(app.tvCardsDue!()).toBe(true);
+	expect(app.outbox.tvCardsDue()).toBe(true);
 	expect(await until(() => deps.state.playback.currentEntryId === ids[1])).toBe(true);
 	expect(Date.now() - endedAt).toBeGreaterThanOrEqual(TV_TIMINGS.phaseMs - 20);
-	expect(app.tvCardsDue!()).toBe(false);
+	expect(app.outbox.tvCardsDue()).toBe(false);
 });
 
 test('#5351: a second pick (or an Undo) inside T-09 shows the way back, and song 2 still starts on its own', async () => {
@@ -172,11 +172,11 @@ test('#5351: a second pick (or an Undo) inside T-09 shows the way back, and song
 	const deps = room.depsFor(phoneSide!);
 	const { to, ids } = songOneWithAPick();
 	handleTelemetry({ entryId: ids[0], positionSec: 100, ended: true }, deps);
-	expect(app.tvCardsDue!()).toBe(true);
+	expect(app.outbox.tvCardsDue()).toBe(true);
 	const back: Phase = to === 'late' ? 'peak' : 'late';
-	app.phaseChanged!(app.phases.pick(back, { singerId: ana.id }), { singerId: ana.id });
+	app.outbox.phaseChanged(app.phases.pick(back, { singerId: ana.id }), { singerId: ana.id });
 	expect(app.phases.view().phase).toBe(back);
-	expect(app.tvCardsDue!()).toBe(true);
+	expect(app.outbox.tvCardsDue()).toBe(true);
 	expect(await until(() => deps.state.playback.currentEntryId === ids[1])).toBe(true);
 });
 
@@ -280,15 +280,15 @@ test('the #5305 review nit: with the stage held before Start the party, two card
 	const { ids } = songOneWithAPick();
 	handleTelemetry({ entryId: ids[0], positionSec: 100, ended: true }, deps);
 	// T-09 on show for the gap, turns in line; then the party is held (as before Start) and T-11 is asked.
-	expect(app.tvCardsDue!()).toBe(true);
+	expect(app.outbox.tvCardsDue()).toBe(true);
 	app.rooms.clearStarted(app.activeRoomId);
 	try {
-		app.tvHold!({ kind: 'so-far' });
+		app.outbox.tvHold({ kind: 'so-far' });
 		room.broadcast(null);
 		// T-09's end: no turn would start, so T-11 shows next rather than waiting for a song.
 		await Bun.sleep(TV_TIMINGS.phaseMs + 100);
 		expect(deps.state.playback.currentEntryId).toBeNull();
-		expect(app.tvCardsDue!()).toBe(true);
+		expect(app.outbox.tvCardsDue()).toBe(true);
 	} finally {
 		app.rooms.start(app.activeRoomId, app.now());
 	}

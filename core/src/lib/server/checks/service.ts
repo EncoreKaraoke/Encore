@@ -48,7 +48,7 @@ export class RoomChecks {
 
 	/** Rebuilds the list; a check that reports ready forgets who hid it. Pushes the change, if any, to the room. */
 	async refresh(app: ChecksDeps): Promise<Check[]> {
-		if (await this.rebuild(app)) app.roomChanged?.();
+		if (await this.rebuild(app)) app.outbox.roomChanged();
 		return this.#list;
 	}
 

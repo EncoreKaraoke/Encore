@@ -29,8 +29,7 @@ import type { NeedsYouSeen } from './admin/needs-you-seen';
 import type { Signer } from './signed-token';
 import type { RoomChecks } from './checks/service';
 import type { SavedWorkers } from './jobs/saved-workers';
-import type { PhaseStep, Phases } from './realtime/phases';
-import type { PersonRef } from '../contract/roles';
+import type { Phases } from './realtime/phases';
 import type { ScreensControl } from './rooms/tv-screens';
 import type { JobReaper } from './jobs/reaper';
 import type { WorkerRegistry } from './jobs/registry';
@@ -38,9 +37,8 @@ import type { WorkerHub } from './jobs/worker-hub';
 import type { MediaStore, MediaStoreConfig } from './media/store';
 import type { PendingDeletes } from './media/library-manage';
 import type { ServerEvent, Media, WorkerCommand, UpForGrabsSong } from '../contract';
-import type { RoomNotice, ServerFrame } from '../contract/socket';
-import type { Cheers, TvLastSong, TvSnapshot } from '../contract/state';
-import type { FixtureTv } from './fixture-tv';
+import type { TvLastSong } from '../contract/state';
+import type { RoomOutbox } from './ports/room-outbox';
 
 export interface EncoreApp {
 	db: DB;
@@ -123,80 +121,23 @@ export interface EncoreApp {
 	publish: (e: ServerEvent) => void; // room broadcast; replaced by server.ts at boot
 	/** Replaced by server.ts with the real socket map. */
 	toWorker: (workerId: string, cmd: WorkerCommand) => void;
-	/** Re-derives the membership snapshot the per-socket replies server.ts builds are made from — the
-	 *  hello reply's `queue:sync`, via its per-frame `listOnline`/`listAway` — and re-broadcasts
-	 *  `singer:presence`. NOT every `queue:sync`: the `onMediaReady` broadcast below builds its own from
-	 *  `app.presence.online()`, the live map, with `away` omitted. Assigned by server.ts, which
-	 *  OWNS that cache; call it after anything that changes who is in the room outside a socket edge.
-	 *  OPTIONAL rather than no-op-by-default like {@link toWorker}, because the unit harnesses build their
-	 *  app with `as unknown as EncoreApp` and a required field would be absent at runtime anyway — so every
-	 *  caller must use `?.()` and get a real no-op instead of a crash. */
-	refreshMembership?: () => void;
-	/** Unbinds and closes every socket of a singer who left (src/lib/server/realtime/singer-sockets.ts). Assigned
-	 *  by server.ts, which owns the sockets; OPTIONAL for the same reason as {@link refreshMembership}. */
-	releaseSinger?: (singerId: string) => void;
-	/** A D-01 frame to one singer's phones only (a host invite, D-02). Assigned by server.ts; OPTIONAL as above. */
-	toSinger?: (singerId: string, frame: ServerFrame) => void;
-	/** `room.removed-you {by}` to a removed singer's phones, at once and ahead of the removal's own deltas (D-24).
-	 *  Assigned by server.ts; OPTIONAL as above. */
-	removedYou?: (singerId: string, by: PersonRef) => void;
-	/** Delete me mid-song: the song on now's cheers stop naming these person keys at once (D-06,
-	 *  `realtime/cheers.ts`). Assigned by server.ts, which owns the tally; OPTIONAL as above. */
-	forgetCheerer?: (keys: string[]) => void;
+	/** The room's sockets, as routes and domain code may reach them (`ports/room-outbox.ts`). Quiet until `ws/room.ts`
+	 *  puts the room's own in. */
+	outbox: RoomOutbox;
 	/** D-42: bumped by every crate change, sent as `room.cratesRev` so an open crate editor refetches. In memory: a
 	 *  restart starts again at 0, and a phone refetches on its new snapshot anyway. */
 	cratesRev?: number;
-	/** D-37: does one of these singers have a phone that shows Start (its `hello` said so)? Assigned by server.ts,
-	 *  which owns the sockets; OPTIONAL as above, and absent reads as no, so a song starts as it always has. */
-	showsStart?: (singerIds: string[]) => boolean;
-	/** #5161: does some TV show T-03? Assigned by server.ts beside `showsStart`; absent reads as no. */
-	tvShowsIntro?: () => boolean;
-	/** TV-41: the `/tv` page's first paint, the `TvSnapshot` this screen's socket would be sent, with its epoch and
-	 *  rev so the socket's own snapshot replaces it only when newer. Assigned by server.ts; OPTIONAL as above. */
-	tvPageSnapshot?: (q: { tvId?: string; joinOrigin: string; fixture?: FixtureTv }) => {
-		epoch: string;
-		rev: number;
-		tv: TvSnapshot;
-	};
-	/** D-32: a fixture room to every socket of the served room, each as its channel reads it (a TV its `TvSnapshot`).
-	 *  Assigned by server.ts; OPTIONAL as above. */
-	publishFixture?: (f: FixtureTv) => void;
-	/** D-32: a fixture room's reaction ticker (`?reactions=`), one `cheers` delta to every socket of the served room, a
-	 *  phone's without who (#4308). Assigned by server.ts; OPTIONAL as above. */
-	publishFixtureCheers?: (epoch: string, rev: number, cheers: Cheers) => void;
-	/** Fixture builds only (#5184): hold the night's end back from one singer's phones (`held`), or let it through
-	 *  again. Only the fixture door calls it. Assigned by server.ts; OPTIONAL as above. */
-	holdEnd?: (singerId: string, held: boolean) => void;
-	/** D-21: ask the TV for a between-songs card (T-10 a newly featured crate, T-11 "Show the night"); it shows once
-	 *  the stage is clear, for its `TvTimings` hold. Call `roomChanged` after. Assigned by server.ts; OPTIONAL as above. */
-	tvHold?: (card: { kind: 'featured' | 'so-far' }) => void;
-	/** The night closed: drop every card on show or waiting. Assigned by server.ts; OPTIONAL as above. */
-	tvHoldsClear?: () => void;
-	/** The gap's between-songs card is on show (#5264): the next turn starts once it ends. OPTIONAL as above. */
-	tvCardsDue?: () => boolean;
-	/** End the card on show, for a person's Play; others keep waiting (#5264). OPTIONAL as above. */
-	tvCardEnd?: () => void;
-	/** The song on stage ended (#5264): a phase switch held for it applies now, and asks its cards. OPTIONAL as above. */
-	songEnded?: () => void;
 	/** The last turn that left the stage tonight: T-02's "Nice one" and its ticker's Last song (#5354), and when a song
 	 *  finishing inside End the night's window ended, for the reel's start (#5355). Null from the night's close.
 	 *  shortcut: in memory, so a restart forgets it until the next song ends. */
 	lastSong?: TvLastSong | null;
-	/** The room changed in a way only the D-01 wire carries (the opt-in host, D-02): send the deltas once, then each
-	 *  notice. Assigned by server.ts; OPTIONAL for the same reason as {@link refreshMembership}. */
-	roomChanged?: (...notices: RoomNotice[]) => void;
-	/** D-11: the song on stage couldn't play; the TV's `fail.tv` band names its singer (T-06). Assigned by server.ts;
-	 *  OPTIONAL as above. */
-	songFailed?: (singer: PersonRef) => void;
-	/** A night-phase step (D-22) out: its deltas, `notice.phase` when `by` switched it, the prompt to its one person.
-	 *  Assigned by server.ts; OPTIONAL as above. */
-	phaseChanged?: (step: PhaseStep, by?: PersonRef) => void;
-	/** A room-wide `queue:sync`, so every screen re-reads a song row a route just changed. OPTIONAL as above. */
+	/** A room-wide `queue:sync`, so every screen re-reads a song row a route just changed. OPTIONAL: unit harnesses
+	 *  build partial apps. */
 	syncRoom?: () => void;
 	/** Up for grabs for the TV lobby (`media/up-for-grabs.ts`); `emptied` picks afresh. OPTIONAL as above. */
 	upForGrabs?: (emptied?: boolean) => UpForGrabsSong[] | undefined;
-	/** The served room's screens, for the host's Screens page. Assigned by server.ts, which owns the TV sockets;
-	 *  OPTIONAL for the same reason as {@link refreshMembership}. */
+	/** The served room's screens, for the host's Screens page. Assigned by `ws/tv.ts`, which owns the TV sockets;
+	 *  OPTIONAL as above. */
 	screens?: ScreensControl;
 	now: () => number;
 }

@@ -1,6 +1,7 @@
 // The host's Reset phones (#1201): only the host key can, and it signs out every phone of that person, the copied
 // one included, so the owner joins fresh.
 import { test, expect, afterEach } from 'bun:test';
+import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { eq } from 'drizzle-orm';
 import { migratedDb } from '$lib/server/db/test-db';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
@@ -50,7 +51,7 @@ function installApp() {
 		state: new AuthoritativeState(),
 		presence: new PresenceTracker(),
 		publish: () => {},
-		releaseSinger: (id: string) => released.push(id),
+		outbox: { ...quietOutbox(), releaseSinger: (id: string) => void released.push(id) },
 		now: () => T0
 	};
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;

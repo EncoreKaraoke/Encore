@@ -1,6 +1,7 @@
 // #4246: a quiet room heard `room.patch {checks}` about once a minute, because the free space moved 0.1 GB as the
 // disk churned. The space figure is news when it moves a gigabyte, or the check turns red or back.
 import { expect, test } from 'bun:test';
+import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { migratedDb } from '$lib/server/db/test-db';
 import { RoomChecks } from '$lib/server/checks/service';
 import type { CheckFacts } from '$lib/server/checks/build';
@@ -29,7 +30,10 @@ function room() {
 	});
 	const checks = new RoomChecks(migratedDb(), gather as never);
 	let told = 0;
-	const app = { activeRoomId: 'room-1', roomChanged: () => told++ } as unknown as ChecksDeps;
+	const app = {
+		activeRoomId: 'room-1',
+		outbox: { ...quietOutbox(), roomChanged: () => void told++ }
+	} as unknown as ChecksDeps;
 	const space = () => checks.list().find((c) => c.id === 'space')!;
 	return {
 		checks,

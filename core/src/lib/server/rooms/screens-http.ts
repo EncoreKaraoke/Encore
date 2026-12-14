@@ -28,5 +28,5 @@ export function screenNamed(screens: ScreensControl, id: string | undefined): Sc
 export function screenNotice(by: PersonRef, what: 'remove' | 'restore', screen: Screen): void {
 	const app = getApp();
 	const at = new Date(app.now()).toISOString();
-	app.roomChanged?.({ key: 'notice.screen', by, what, ...(screen.name ? { name: screen.name } : {}), at });
+	app.outbox.roomChanged({ key: 'notice.screen', by, what, ...(screen.name ? { name: screen.name } : {}), at });
 }

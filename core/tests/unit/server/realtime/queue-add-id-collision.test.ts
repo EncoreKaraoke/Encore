@@ -8,6 +8,7 @@
 // optimistic row, and an evicted clientOpId (seenOps is a bounded FIFO) can legitimately re-deliver one. Driven
 // end-to-end through the real validateCommand + handleQueueCommand + AuthoritativeState.
 import { test, expect } from 'bun:test';
+import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { validateCommand, handleQueueCommand, type HubDeps } from '$lib/server/realtime/hub';
 import { AuthoritativeState } from '$lib/server/state/store';
 import type { Media, QueueEntry, ClientCommand, ServerEvent } from '$lib/contract';
@@ -194,6 +195,7 @@ function playingHarness() {
 		presence: { forget: (_id: string) => {} },
 		// A room with no opt-in host (D-02), so Leave ends no hosting and voids no invite.
 		rooms: { host: () => null, pendingInvite: () => null },
+		outbox: quietOutbox(),
 		now: () => 0
 	} as unknown as EncoreApp;
 	return { ...h, app };

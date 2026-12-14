@@ -3481,7 +3481,7 @@ and its `?ui=next` reroute, with no redirect). Its page renders `src/lib/tv/TvAp
   body face), scoped to `[data-tv-root]`. Its CSS has 0 denylist findings (`css-baseline.mjs --tv` over the files it
   loads).
 
-- **First paint (TV-41):** the load sets the TV cookie (minted once, then kept) and returns `app.tvPageSnapshot`, the `TvSnapshot` this screen's socket would be sent
+- **First paint (TV-41):** the load sets the TV cookie (minted once, then kept) and returns `app.outbox.tvPageSnapshot`, the `TvSnapshot` this screen's socket would be sent
   (built by the room channel's own `tvSnapshotOf`, with no socket), with the ring's epoch and rev. The right scene
   and the room's real data paint before the socket connects.
 - **The store** (`tv-store.svelte.ts`) holds that snapshot. The socket's snapshot of a newer moment replaces it; one of

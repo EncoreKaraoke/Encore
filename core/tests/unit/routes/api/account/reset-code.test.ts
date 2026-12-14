@@ -1,6 +1,7 @@
 // The admin's one-time reset code (proposal 30 v2, PR 5): host only to issue, 8 characters, 15 minutes, single use,
 // an in-memory-keyed HMAC at rest, compared in constant time, under the per-address bucket, never logged.
 import { test, expect, afterEach, spyOn } from 'bun:test';
+import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { createHash } from 'node:crypto';
 import { migratedDb } from '$lib/server/db/test-db';
 import { SingerRepository } from '$lib/server/singers/repository';
@@ -47,7 +48,7 @@ async function installApp() {
 		state: new AuthoritativeState(),
 		presence: new PresenceTracker(),
 		publish: () => {},
-		releaseSinger: () => {},
+		outbox: quietOutbox(),
 		clock: T0,
 		now: () => app.clock
 	};

@@ -1,5 +1,6 @@
 // The admin Accounts page (proposal 30 v2, PR 5b): host only, delete after an Undo window, merge in one transaction.
 import { test, expect, afterEach } from 'bun:test';
+import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { eq } from 'drizzle-orm';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { SingerRepository } from '$lib/server/singers/repository';
@@ -64,7 +65,7 @@ function installApp() {
 		state: new AuthoritativeState(),
 		presence: new PresenceTracker(),
 		publish: () => {},
-		releaseSinger: () => {},
+		outbox: quietOutbox(),
 		signer: createSigner(undefined, () => clock.now),
 		now: () => clock.now
 	};

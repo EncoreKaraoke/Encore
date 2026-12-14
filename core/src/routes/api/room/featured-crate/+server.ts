@@ -32,11 +32,11 @@ export const PUT: RequestHandler = (event) =>
 		const wasName = was ? app.crates.get(room, was)?.name : undefined;
 		featureByHand(app, crate?.id ?? null, singerId);
 		// D-21: a newly featured crate gets its T-10 card on the TV, between songs.
-		if (crate && crate.id !== was) app.tvHold?.({ kind: 'featured' });
+		if (crate && crate.id !== was) app.outbox.tvHold({ kind: 'featured' });
 		const at = new Date(app.now()).toISOString();
 		const by = byOf(app, singerId)!;
-		if (crate) app.roomChanged?.({ key: 'notice.crate', by, what: 'feature', name: crate.name, at });
+		if (crate) app.outbox.roomChanged({ key: 'notice.crate', by, what: 'feature', name: crate.name, at });
 		else if (was)
-			app.roomChanged?.({ key: 'notice.crate', by, what: 'unfeature', ...(wasName && { name: wasName }), at });
+			app.outbox.roomChanged({ key: 'notice.crate', by, what: 'unfeature', ...(wasName && { name: wasName }), at });
 		return apiOk({});
 	});

@@ -20,7 +20,7 @@ export function asJoined(
 		// D-42: every crate change bumps the room's `cratesRev`, so another phone on C-12/C-13 refetches (room.patch).
 		if (kind === 'write' && res.ok) {
 			app.cratesRev = (app.cratesRev ?? 0) + 1;
-			app.roomChanged?.();
+			app.outbox.roomChanged();
 		}
 		return res;
 	});

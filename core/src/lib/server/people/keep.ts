@@ -96,7 +96,7 @@ function endSessions(app: EncoreApp, theirs: StoredSinger[], exceptSingerId: str
 		if (s.id === exceptSingerId) continue;
 		app.singers.endSession(s.id);
 		app.presence.endSession(s.id, app.now());
-		app.releaseSinger?.(s.id);
+		app.outbox.releaseSinger(s.id);
 	}
 }
 
@@ -152,5 +152,5 @@ export function forgetPerson(app: EncoreApp, personId: string, keepSingerId: str
 		app.people.delete(personId);
 	});
 	endSessions(app, theirs, keepSingerId ?? '');
-	app.forgetCheerer?.([personId, ...singerIds]);
+	app.outbox.forgetCheerer([personId, ...singerIds]);
 }

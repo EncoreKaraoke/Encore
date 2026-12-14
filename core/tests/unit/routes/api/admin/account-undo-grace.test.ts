@@ -1,6 +1,7 @@
 // #3835: an account delete or merge waits its PendingDeletes window (10 s + the 2 s grace, "so an Undo tapped as the
 // toast closes still lands"), so its Undo token is good for that whole window, as the library delete's is.
 import { test, expect, afterEach } from 'bun:test';
+import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { migratedDb } from '$lib/server/db/test-db';
 import { SingerRepository } from '$lib/server/singers/repository';
 import { PeopleRepository } from '$lib/server/people/repository';
@@ -44,7 +45,7 @@ function installApp() {
 		state: new AuthoritativeState(),
 		presence: new PresenceTracker(),
 		publish: () => {},
-		releaseSinger: () => {},
+		outbox: quietOutbox(),
 		signer: createSigner(undefined, () => clock.now),
 		now: () => clock.now
 	};

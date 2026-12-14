@@ -135,14 +135,14 @@ function roomHooks(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps {
 		tvCanKey: () => app.screens?.canKey?.(),
 		// Held before Start the party (D-39), from End the night until its Undo or close (D-23), and after One more song.
 		stageHeld: () => stageHeld(app),
-		cardsDue: () => app.tvCardsDue?.() ?? false,
+		cardsDue: () => app.outbox.tvCardsDue(),
 		stemsBusy: (mediaId) => app.stemsConverting?.has(mediaId) ?? false,
-		endCards: () => app.tvCardEnd?.(),
-		songEnded: () => app.songEnded?.(),
+		endCards: () => app.outbox.tvCardEnd(),
+		songEnded: () => app.outbox.songEnded(),
 		nightEnding: () => endedView(app) !== null,
 		partyStarted: () => partyStarted(app),
-		showsStart: (ids) => app.showsStart?.(ids) ?? false,
-		tvShowsIntro: () => app.tvShowsIntro?.() ?? false,
+		showsStart: (ids) => app.outbox.showsStart(ids),
+		tvShowsIntro: () => app.outbox.tvShowsIntro(),
 		singerAway: (id) => app.presence.awaySinceOf(id, app.now()) !== undefined,
 		getSettings: () => app.settings.getEffective(app.activeRoomId),
 		canMake: () => app.workerHub.canMake(),
@@ -203,7 +203,7 @@ function roomHooks(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps {
 					skipped: end !== 'finished',
 					endedAt: new Date(app.now()).toISOString()
 				};
-			if (end === 'failed') app.songFailed?.({ singerId: entry.singerId });
+			if (end === 'failed') app.outbox.songFailed({ singerId: entry.singerId });
 			// D-39: One more song's turn just ended, so the night ends now.
 			settleEndAfter(app);
 		},
@@ -218,10 +218,14 @@ function roomHooks(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps {
 		// The actor's kept person rides along, as on every PersonRef, and the room's clock stamps it.
 		notice: (n) => {
 			const personId = app.singers?.byId(n.by.singerId)?.personId;
-			app.roomChanged?.({ ...n, by: personId ? { ...n.by, personId } : n.by, at: new Date(app.now()).toISOString() });
+			app.outbox.roomChanged({
+				...n,
+				by: personId ? { ...n.by, personId } : n.by,
+				at: new Date(app.now()).toISOString()
+			});
 		},
 		// One person's phones only (D-07's "said not this time" goes to the inviter alone).
-		noticeTo: (singerId, n) => app.toSinger?.(singerId, { t: 'event', e: { kind: 'notice', notice: n } }),
+		noticeTo: (singerId, n) => app.outbox.toSinger(singerId, { t: 'event', e: { kind: 'notice', notice: n } }),
 		now: () => app.now()
 	};
 }

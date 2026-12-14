@@ -104,7 +104,7 @@ test('a phase step between songs sends the TV the phase scene, from the phase it
 	const from = app.phases.view().phase;
 	const to = from === 'late' ? 'peak' : 'late';
 	const before = Date.now();
-	app.phaseChanged!({ changed: true, switched: to });
+	app.outbox.phaseChanged({ changed: true, switched: to });
 	const [card] = await scenes(tv, 1);
 	expect(card?.scene).toBe('phase');
 	expect(card?.payload).toMatchObject({ scene: 'phase', from, to });
@@ -117,7 +117,7 @@ test("#5265: a hand pick unfeatured while its T-10 shows ends the card, though t
 	const { featureByHand, setFeaturedSlot } = await import('$lib/server/crates/featured');
 	const tv = await connect('role=tv');
 	await Bun.sleep(100);
-	app.tvHoldsClear!();
+	app.outbox.tvHoldsClear();
 	const room = app.activeRoomId;
 	const maker = app.singers.create('Mo', 2, app.now(), room).id;
 	const hand = app.crates.create(room, 'Belters', null, maker, app.now());
@@ -137,8 +137,8 @@ test("#5265: a hand pick unfeatured while its T-10 shows ends the card, though t
 	app.media.upsert(app.mediaById.get('m-5265')!);
 	for (const c of [hand, linked]) app.crates.addItem(c.id, 'm-5265', app.now());
 	featureByHand(app, hand.id, maker);
-	app.tvHold!({ kind: 'featured' });
-	app.roomChanged!();
+	app.outbox.tvHold({ kind: 'featured' });
+	app.outbox.roomChanged();
 	const lastScene = async (want: string) => {
 		const deadline = Date.now() + 2_000;
 		while ((await scenes(tv, 0)).at(-1)?.scene !== want && Date.now() < deadline) await Bun.sleep(10);
@@ -147,6 +147,6 @@ test("#5265: a hand pick unfeatured while its T-10 shows ends the card, though t
 	expect(await lastScene('featured')).toBe('featured');
 	// What `unfeatureHand` does when the phase has a crate guests can browse: that crate takes the slot.
 	setFeaturedSlot(app, linked.id, null);
-	app.roomChanged!();
+	app.outbox.roomChanged();
 	expect(await lastScene('lobby')).toBe('lobby');
 });

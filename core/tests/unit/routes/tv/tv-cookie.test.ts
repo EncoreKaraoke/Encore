@@ -5,6 +5,7 @@ import { load } from '$routes/tv/+page.server';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { migratedDb } from '$lib/server/db/test-db';
+import { quietOutbox } from '$lib/server/ports/room-outbox';
 
 const APP_KEY = Symbol.for('encore.app');
 afterEach(() => {
@@ -20,7 +21,8 @@ async function loadTv(cookie?: string, extra: Record<string, string> = {}): Prom
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = {
 		rooms,
 		activeRoomId: active.id,
-		settings: new SettingsRepository(db)
+		settings: new SettingsRepository(db),
+		outbox: quietOutbox()
 	};
 	const url = new URL('http://tv.lan:3000/tv');
 	const request = new Request(url, { headers: { host: 'tv.lan:3000', ...extra, ...(cookie ? { cookie } : {}) } });
@@ -64,8 +66,11 @@ test('behind an https tunnel the cookie is Secure, decided like the singer cooki
 
 test('a first snapshot that throws is reported, and the socket paints the screen instead (#5626)', async () => {
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = {
-		tvPageSnapshot: () => {
-			throw new Error('boom');
+		outbox: {
+			...quietOutbox(),
+			tvPageSnapshot: () => {
+				throw new Error('boom');
+			}
 		}
 	};
 	const url = new URL('http://tv.lan:3000/tv');

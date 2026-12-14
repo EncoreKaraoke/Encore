@@ -9,6 +9,7 @@ import { RoomRepository } from '$lib/server/rooms/repository';
 import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
 import { RoomChecks } from '$lib/server/checks/service';
 import { createSigner } from '$lib/server/signed-token';
+import { quietOutbox } from '$lib/server/ports/room-outbox';
 import type { CheckFacts } from '$lib/server/checks/build';
 import type { RoomNotice } from '$lib/contract/socket';
 import type { Check } from '$lib/contract';
@@ -70,7 +71,7 @@ function installApp() {
 		},
 		needsYouSeen: new NeedsYouSeen(db),
 		workerHub: { recheck: () => ++rechecks },
-		roomChanged: (...n: RoomNotice[]) => void changes.push(n),
+		outbox: { ...quietOutbox(), roomChanged: (...n: RoomNotice[]) => void changes.push(n) },
 		clock: T0,
 		now: (): number => app.clock
 	};

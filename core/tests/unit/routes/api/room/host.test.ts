@@ -1,6 +1,7 @@
 // D-02 contract tests: POST/DELETE /api/room/host and PUT /api/room/host/locks, through the real routes, the real
 // RoomRepository and the real room gate. Acceptance of ENC-API-010 (#1909).
 import { test, expect, afterEach } from 'bun:test';
+import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { migratedDb } from '$lib/server/db/test-db';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { PeopleRepository } from '$lib/server/people/repository';
@@ -29,9 +30,12 @@ function installApp() {
 		singers: new SingerRepository(db),
 		people: new PeopleRepository(db),
 		hostKey: new HostKey(db, 'correct-horse-battery-staple-host'),
-		roomChanged: (...n: RoomNotice[]) => {
-			changes.push(n);
-			notices.push(...n);
+		outbox: {
+			...quietOutbox(),
+			roomChanged: (...n: RoomNotice[]) => {
+				changes.push(n);
+				notices.push(...n);
+			}
 		},
 		now: () => T0
 	};

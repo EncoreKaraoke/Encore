@@ -17,6 +17,7 @@ import { handlePlayerCommand } from '$lib/server/realtime/player';
 import { POST as leave } from '$routes/api/room/leave/+server';
 import { EMPTY_SONG_PROFILE, type Media, type QueueEntry, type ServerEvent } from '$lib/contract';
 import type { RoomNotice } from '$lib/contract/socket';
+import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
@@ -63,9 +64,12 @@ function installApp() {
 		plays: { onNowPlaying: () => {} },
 		mediaById: new Map(['m1', 'm2', 'm3'].map((id) => [id, media(id)])),
 		publish: (e: ServerEvent) => void published.push(e),
-		roomChanged: (...n: RoomNotice[]) => void notices.push(...n),
-		releaseSinger: (id: string) => void released.push(id),
-		refreshMembership: () => void refreshed++,
+		outbox: {
+			...quietOutbox(),
+			roomChanged: (...n: RoomNotice[]) => void notices.push(...n),
+			releaseSinger: (id: string) => void released.push(id),
+			refreshMembership: () => void refreshed++
+		},
 		now: () => clock.now
 	};
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;

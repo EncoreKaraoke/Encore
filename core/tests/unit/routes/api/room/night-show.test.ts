@@ -1,6 +1,7 @@
 // ENC-API-055 (D-17, DL-BLD-32): POST /api/room/night/show -> ApiOk<{ recap }>, "Show the night". The `night` room
 // control (D-02): anyone joined unless the room's host locked it, only between songs. It replaced /api/host/tonight.
 import { test, expect, afterEach } from 'bun:test';
+import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { existsSync } from 'node:fs';
 import { at } from '$test';
 import { migratedDb, seedCheerers, seedRows } from '$lib/server/db/test-db';
@@ -36,7 +37,7 @@ function installApp() {
 			['m2', { id: 'm2', title: 'Mayday' }]
 		]),
 		publish: (e: ServerEvent) => room.push(e),
-		tvHold: (h: unknown) => tv.push(h),
+		outbox: { ...quietOutbox(), tvHold: (h: unknown) => void tv.push(h) },
 		now: () => T0
 	};
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;

@@ -11,9 +11,9 @@ export type ChecksDeps = Pick<
 	| 'mediaById'
 	| 'mediaStore'
 	| 'now'
+	| 'outbox'
 	| 'people'
 	| 'playLog'
-	| 'roomChanged'
 	| 'screens'
 	| 'workerHub'
 >;

@@ -279,7 +279,7 @@ export function doJoin(app: EncoreApp, input: JoinInput): JoinResult {
 			if (s.roomId !== room.id || online.has(s.id) || hasPendingSongs(app, s.id)) continue;
 			app.singers.endSession(s.id);
 			app.presence.forget(s.id);
-			app.releaseSinger?.(s.id);
+			app.outbox.releaseSinger(s.id);
 		}
 	}
 	const takeover = input.personId && input.rotating ? ownQueuedNights(app, room.id, input.personId) : new Set<string>();
