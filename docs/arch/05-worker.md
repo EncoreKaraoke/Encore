@@ -378,6 +378,14 @@ instrumental and vocal pairs. Lengths matched the source to the sample, except F
 (0.9 ms) short at the end. A job making both stems in 2 keys took 32–41 s on a shared 32-core aarch64 box; making
 the played file alone does half that work.
 
+A key set mid-song on a TV that can't shift (#5645) is the same job, sent ahead of every other `shift`. End to
+end on core and one CPU worker, a TV on plain http (no `audioWorklet`), Chosen, Fly Away and MAYDAY each made from
+scratch and ready, the singer set −3 with the guide on, then +2 with it off, from the phone's Key sheet. All six
+keys reached the TV 15–19 s after the last tap, each in one swap, with two toasts ("in about 10 s", "on the TV now"). Each made guide mix had 0 clipped samples, RMS within 0.36 dB of its
+source on every channel, onsets within ±10 ms, and its length to the sample (Fly Away at +2: 41 samples short). A
+recording off the TV's output across each swap had no 10 ms window 40 dB under the music around it: the crossfade
+leaves no gap.
+
 ## 3. The audio profile
 
 Three pure-numpy analyses, each on the stem that can actually answer its question:

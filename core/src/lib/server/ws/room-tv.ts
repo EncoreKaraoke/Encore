@@ -8,7 +8,7 @@ import { stageHeld } from '../nights/night-end';
 import { leadInEndsAt } from '../realtime/player';
 import { nextHoldWake, waitingTurnOf } from '../realtime/room-rules';
 import { nextPlayable } from '../rotation';
-import { FIXTURE_STAGE_AUDIO, fixtureIdeasOf, type FixtureTvFacts } from '../fixture-tv';
+import { FIXTURE_STAGE_AUDIO, FIXTURE_STAGE_AUDIO_MADE, fixtureIdeasOf, type FixtureTvFacts } from '../fixture-tv';
 import { liveJoinOrigin, typedOrigin } from '../public-origin';
 import { tvExtrasOf } from '../tv-extras';
 import { tvFeaturedCrate } from '../tv/featured';
@@ -158,7 +158,11 @@ export function createRoomTv({ app, tv, tvNotices, broadcast, reconcile }: RoomT
 			typed: typedOrigin,
 			// A fixture's songs aren't the box's media; the door serves their lyrics (`fixtureLyricDoc`).
 			stage: fixture
-				? () => ({ stemsUrl: FIXTURE_STAGE_AUDIO, lyricsUrl: fixture.lyrics === false ? '' : 'fixture' })
+				? () => ({
+						stemsUrl: fixture.bakedKey ? FIXTURE_STAGE_AUDIO_MADE : FIXTURE_STAGE_AUDIO,
+						...(fixture.bakedKey && { bakedKey: fixture.bakedKey }),
+						lyricsUrl: fixture.lyrics === false ? '' : 'fixture'
+					})
 				: (songId) => stageMediaOf(app.mediaById.get(songId), state.playback.bakedKey ?? 0),
 			// T-05 reads the box's own jobs; a fixture room brings its own steps (`?state=T-05`), and without them no T-05.
 			...(fixture ? fixture.making && { making: () => fixture.making! } : { making: makingFacts })

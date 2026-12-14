@@ -73,7 +73,7 @@ import {
 	type TerminalFailureDeps
 } from './process';
 import { cleanJobWork } from '../media/migrate-layout';
-import { keysAsked, keysWanted, songsWithKeys } from './shift';
+import { keysAsked, keysWanted, songsWithKeys, type StageKey } from './shift';
 import {
 	ackDeadline,
 	progressDeadline,
@@ -280,6 +280,11 @@ export interface WorkerHubDeps {
 	queueEntries: () => readonly { id?: string; status: string; mediaId: string; keyShift?: number }[];
 	/** The playing entry, so a re-separation waits until the song's turn is over (`waitsForTurn`). */
 	currentEntryId?: () => string | null;
+	/** #5645: the song on stage and the key it is set to, while the room's TV can't shift live; null otherwise. Its key is
+	 *  made first, as the room is waiting to hear it. */
+	stageKey?: () => StageKey | null;
+	/** #5645: a `shift` result was kept for this song, so the stage may swap to it (`landMadeKey`). */
+	onKeysMade?: (mediaId: string) => void;
 	/** Deletes stem files a re-separation replaced, or wrote and lost, once no screen needs them (`settle`). Optional
 	 *  so the hub unit-tests bare. */
 	deleteRefs?: (refs: string[]) => void | Promise<void>;
@@ -871,13 +876,19 @@ export class WorkerHub {
 	#inLineOrder(jobs: readonly Job[], entries = this.#d.queueEntries()): Job[] {
 		const place = (mediaId: string) => entries.findIndex((e) => e.mediaId === mediaId && isWaiting(e));
 		const next = entries.findIndex(isWaiting);
-		// #5645: the next turn's key is what the room hears next, so it goes with the songs still to be made.
+		// #5645: the next turn's key is what the room hears next, so it goes with the songs still to be made. The stage's
+		// is what the room is waiting to hear now, so it goes before everything.
+		const stage = this.#d.stageKey?.()?.mediaId;
 		const chain = (j: Job) =>
-			OUTSTANDING_CHAIN.includes(j.jobType) || (j.jobType === 'shift' && next >= 0 && place(j.mediaId) === next);
+			j.jobType === 'shift' && j.mediaId === stage
+				? -1
+				: OUTSTANDING_CHAIN.includes(j.jobType) || (j.jobType === 'shift' && next >= 0 && place(j.mediaId) === next)
+					? 0
+					: 1;
 		// Background or not, in line or not, then the place, else the priority it was filed with, then age.
 		const key = (j: Job) => {
 			const at = place(j.mediaId);
-			return [chain(j) ? 0 : 1, at >= 0 ? 0 : 1, at >= 0 ? at : j.priority, j.createdAt];
+			return [chain(j), at >= 0 ? 0 : 1, at >= 0 ? at : j.priority, j.createdAt];
 		};
 		const byKey = (a: number[], b: number[]) => a.reduce((d, x, i) => d || x - b[i]!, 0);
 		return jobs
@@ -1744,9 +1755,9 @@ export class WorkerHub {
 		const done = parseMadeKeys(job.mediaId, msg.artifacts?.keys);
 		// Only this job's own files: a frame cannot point the song at files another job wrote.
 		const own = (ref: string) => isShiftTagOf(tag, stemTagOf(job.mediaId, ref.split('/').pop()!) ?? '');
-		// Only keys a waiting turn still wants: one changed, sung or gone while the job ran is not kept. No song ever named
-		// its files, so no TV can be streaming them: they go now, not when the song leaves its turn.
-		const wanted = new Set(keysAsked(job.mediaId, this.#d.queueEntries()));
+		// Only keys a waiting turn or the stage still wants: one changed, sung or gone while the job ran is not kept. No song
+		// ever named its files, so no TV can be streaming them: they go now, not when the song leaves its turn.
+		const wanted = new Set(keysAsked(job.mediaId, this.#d.queueEntries(), this.#d.stageKey?.() ?? null));
 		// A file not this job's own is dropped from its key; a key left with none is not one.
 		for (const k of done?.made ?? []) {
 			if (k.instrumental && !own(k.instrumental)) delete k.instrumental;
@@ -1761,6 +1772,7 @@ export class WorkerHub {
 		this.#d.persistMedia?.(job.mediaId);
 		this.#retire(job.mediaId, displaced);
 		this.#retireOwnOutput(msg, job.mediaId); // anything it reported and the song does not name
+		this.#d.onKeysMade?.(job.mediaId);
 	}
 
 	/** running → requeue (retryable, attempts left) or failed (terminal). Frees the slot either way. */
@@ -1897,7 +1909,8 @@ export class WorkerHub {
 	 *  wanted keys must hold still for KEY_SETTLE_MS first (#5645), so a run of ± taps makes one job, not one per step. */
 	makeKeys(): void {
 		const entries = this.#d.queueEntries();
-		const songs = songsWithKeys(entries);
+		const stage = this.#d.stageKey?.() ?? null;
+		const songs = songsWithKeys(entries, stage);
 		for (const key of this.#keysTried.keys()) if (!songs.includes(key.split('\n')[0]!)) this.#keysTried.delete(key);
 		for (const id of this.#keysSince.keys()) if (!songs.includes(id)) this.#keysSince.delete(id);
 		if (songs.length === 0 || !this.#d.registry.list().some((w) => w.capabilities.includes('shift'))) return;
@@ -1905,7 +1918,7 @@ export class WorkerHub {
 		for (const id of songs) {
 			const m = this.#d.mediaById.get(id);
 			const tried = this.#keysTried.get(`${id}\n${m?.instrumentalRef}`);
-			const wanted = keysWanted(m, entries);
+			const wanted = keysWanted(m, entries, stage);
 			const seen = this.#keysSince.get(id);
 			if (seen?.keys !== wanted.join()) this.#keysSince.set(id, { keys: wanted.join(), at: now });
 			if (now - (this.#keysSince.get(id)?.at ?? now) < KEY_SETTLE_MS) continue;
@@ -1972,7 +1985,7 @@ export class WorkerHub {
 			if (!pending) continue; // vanished between planning and dispatch
 			const media = this.#d.mediaById.get(pending.mediaId);
 			// A `shift` takes the keys wanted NOW: a singer may have changed theirs while it queued (#4514).
-			const keys = pending.jobType === 'shift' ? keysWanted(media, entries) : [];
+			const keys = pending.jobType === 'shift' ? keysWanted(media, entries, this.#d.stageKey?.() ?? null) : [];
 			if (pending.jobType === 'shift' && keys.length === 0) {
 				this.#d.jobs.cancel(jobId, now);
 				continue;

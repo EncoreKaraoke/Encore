@@ -8,6 +8,8 @@
 	import { Button } from '$lib/components/ui/button';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
+	import Alert from '$lib/components/enc/icons/Alert.svelte';
+	import Tag from '$lib/components/enc/tag/Tag.svelte';
 	import KeyUp from '$lib/components/enc/icons/KeyUp.svelte';
 	import Guide from '$lib/components/enc/icons/Guide.svelte';
 	import KeyStepper from './KeyStepper.svelte';
@@ -19,11 +21,15 @@
 	interface Props {
 		open: boolean;
 		song: SongView;
-		/** The key heard: the turn's own on a TV that shifts live, else the key its file was made in (#5645). */
+		/** The key shown: the turn's own, or on a TV that can't change it the key its file was made in (#5645). */
 		keyShift: number;
 		guideLevel: number | null;
-		/** D-37 `now.canKey`: this TV can change the key. */
+		/** #5645 `party.keyChange` isn't `off`: the TV shifts the key, or a worker makes it. */
 		canKey: boolean;
+		/** #5645: the key set, while the box makes it (the room hears the old one until then). */
+		keyMaking?: number;
+		/** #5645: the key set, which the box couldn't make (the stepper shows the key heard). */
+		keyUnmade?: number;
 		/** The song has a guide voice to mix in. */
 		hasGuide: boolean;
 		offline: boolean;
@@ -39,6 +45,8 @@
 		keyShift,
 		guideLevel,
 		canKey,
+		keyMaking,
+		keyUnmade,
 		hasGuide,
 		offline,
 		onkey,
@@ -84,6 +92,15 @@
 					disabledReason={keyWhy}
 					offline={offline && !keyWhy}
 				/>
+				{#if keyUnmade !== undefined}
+					<span class="keytag" data-region="sound-key-made" role="status"
+						><Tag variant="warn" icon={Alert} label={t.turn.deck.keyUnmade(keyUnmade)} /></span
+					>
+				{:else if keyMaking !== undefined}
+					<span class="keytag" data-region="sound-key-made" role="status"
+						><Tag variant="neutral" label={t.turn.deck.keyMaking(keyMaking)} /></span
+					>
+				{/if}
 			</section>
 		{/if}
 		<section class="block">
@@ -121,6 +138,9 @@
 	.block {
 		display: grid;
 		gap: var(--enc-space-2xs);
+	}
+	.keytag {
+		justify-self: start;
 	}
 	.lab {
 		display: flex;

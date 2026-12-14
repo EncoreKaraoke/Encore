@@ -3304,7 +3304,8 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
   - Each change sends `play.key` or `play.guide` at once, shows at once and rolls back on a refusal. A landed key
     change toasts "Key +1 on the TV now" for 2 s.
   - Key waits while the TV can't change it (`party.canKey`) and the guide while the song has none, each saying why. A
-    waiting Key shows the key heard, `now.bakedKey` (or 0), the key the box made the song in (#5645).
+    waiting Key shows the key heard, `now.bakedKey` (or 0), the key the box made the song in (#5645). In `made`
+    mode Key doesn't wait: see You're up's Key below.
     Offline both are aria-disabled and a tap toasts "Reconnecting… try again in a moment" (#5130); Done always
     closes.
   - When the song leaves the stage, the sheet goes and its entry is emptied (`dropSheet`), so Back or Forward never
@@ -3362,7 +3363,11 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
   so Key stays on and the tag says how that's going: "+2 · making" (neutral) until it's made, "+2 ready" once it is,
   "Can't make +2" (warn, `Turn.keyUnmade`) when the box tried and couldn't. `off`: Key waits with G-26's reason at the
   key the TV will play: a made key with its tag, else 0. You're up and G-26 show the key heard: the turn's own on a TV that shifts, else `now.bakedKey` (or 0).
-  Mid-song Key on G-26 stays live-only.
+  On G-26 in `made` mode Key stays on mid-song too (SingingHost): the stepper shows the key asked for, with "+2 ·
+  making" under it until `now.bakedKey` catches up. A run of taps sends one `play.key`, 600 ms after the last
+  (`settledKey`), so a step through a key already made (0) never swaps the TV to it. No ack toast goes out, but "Key +2 in about 10 s" does
+  (`keyLanding`, `sound.ts`), then "Key +2 on the TV now" when the TV starts playing it. On `now.keyUnmade` the
+  stepper falls back to the key heard, with "Can't make +2" (warn) under it.
 - **I'm ready** sends `turn.ready` (toast "Ready"), then the tag "Ready. Waiting for Priya" (the
   lead on stage, or the TV) and I'm not ready after all. Under it: Wait a turn (G-22's rule) and Leave the
   line (`line.step-out`, Undo steps back in). The footer is sticky inside the card. On a screen under 16em wide (320 × 130 %)
@@ -3766,7 +3771,7 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   with no readings it takes the reading's place. No labels. The fold (§3), on a line change, a pause or either
   switch: hide far, then prev, then the next line's reading; dim the current line; then hide the next line, and
   last the current line's reading, so the sung words never clip. Test: `tests/playwright/specs/tv/t04-reading.spec.ts`.
-- **The player (TV-32, `stage/stageAudio.ts`):** the page has one `<audio>` element and one TVF-004 clock, made on
+- **The player (TV-32, `stage/stageAudio.ts`):** the page has one `<audio>` element (and a spare for a key swap, below) and one TVF-004 clock, made on
   the first song and kept for every song after it (`stage/page-audio.ts`). T-03 builds the graph during the intro,
   a task after its first frame (`prepareStageAudio`, #3077), so T-04's arrival doesn't; nothing plays until T-04's
   `update`, which asks for the context again so a suspended one resumes. With the intro off, T-04's first `update`
@@ -3777,6 +3782,13 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   The room's `now` drives it: the file (the song's guide mix whenever it has one, so a guide toggle moves only its gain, #5483; else the stems), play, pause, a
   real jump, the key and the guide level. A new file seeks to the room's playhead once its metadata is in. The old
   TV's player is untouched.
+- **A made key swapped in mid-song (#5645):** the player keeps a second `<audio>` element, each with its own gain
+  into the splitter. When the file changes under the same turn while it plays (a key made for the song on stage),
+  the spare loads it, seeks to the room's playhead, plays, and the two cross-fade over `SWAP_FADE_MS` (150 ms);
+  then the spare becomes the element the clock reads and the old one is paused and emptied. A pause, a jump or a
+  room move during the swap drops it; a spare that hasn't played within `STALL_FAIL_MS` is given up and the file
+  loads the plain way (a gap, not a stall). `t04-audio.spec.ts` checks the level never dips below 0.6 of the
+  median through the swap.
 - **The clock:** the lyrics and the progress read the audio clock, so they follow what the room hears. A new song's
   clock stands still at the room's playhead (`hold()`) until the room hears it, so a TV loaded mid-song with no sound
   yet shows that moment (its progress, and Get ready in the last 20 s, #2890), and a song replacing one still playing

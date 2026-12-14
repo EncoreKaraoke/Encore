@@ -3504,9 +3504,18 @@ instead of shifting it live on its audio thread (#2546). The worker side is docs
 - **Played.** A song start (`songStart`, player.ts) pins `playback.bakedKey`: the preset key, if `playableMadeKey`
   finds the file the TV plays made in it from the stems the song plays now; else 0. The TV snapshot's
   `stageMediaOf` then serves that key's file and `audio.bakedKey`, and the TV shifts only the difference.
-  Pinned at the start, so a key made mid-song never swaps the file under the room; never persisted, so after a
-  restart the song plays its original files and the TV shifts all of it. On deck reads `Turn.madeKey`, the turn's
-  key once it is made; phones read the pinned key as `now.bakedKey`, the key heard on a TV that can't shift.
+  Never persisted, so after a restart the song plays its original files and the TV shifts all of it. On deck reads
+  `Turn.madeKey`, the turn's key once it is made; phones read the pinned key as `now.bakedKey`, the key heard on a
+  TV that can't shift.
+- **Mid-song.** On a TV that shifts (`HubDeps.tvCanKey`, the seat's `tv:caps`), a key set on stage moves only
+  `keyShift` and the TV shifts the difference, as before. On one that can't, the `play.key` cmd sets `bakedKey`
+  to the key the room hears now: the new key if it is made already, else the key it has (0 for the original).
+  `WorkerHub`'s `stageKey` adds the stage's key to the wanted keys, so it is made and kept at completion even
+  with no waiting turn on it, and its `shift` sorts first in `#inLineOrder`, ahead of the next turn's. At
+  completion `onKeysMade` runs `landMadeKey` (player.ts): if that song is still on stage and its key is now
+  made, `bakedKey` moves to it and `playback:state` goes out. The TV gets the made file's URL and swaps it in at
+  the playhead (FRONTEND.md, TV stage audio). `now.keyUnmade` says the stage's key was tried and not made, so the
+  Key sheet says "Can't make +2" and the room keeps hearing `now.bakedKey`.
 
 ### When a song counts as made
 

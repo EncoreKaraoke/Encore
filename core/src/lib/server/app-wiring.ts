@@ -132,6 +132,7 @@ function roomHooks(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps {
 		// Boot's resumeWait and every HTTP path build no socket, so they ask the TV channel itself: without it, a held
 		// song read "unknown" as "a TV is here" and started with no TV (#4137). No TV channel (a test's app): as before.
 		tvConnected: perFrame.tvConnected ?? (() => app.screens?.connected?.() ?? true),
+		tvCanKey: () => app.screens?.canKey?.(),
 		// Held before Start the party (D-39), from End the night until its Undo or close (D-23), and after One more song.
 		stageHeld: () => stageHeld(app),
 		cardsDue: () => app.tvCardsDue?.() ?? false,

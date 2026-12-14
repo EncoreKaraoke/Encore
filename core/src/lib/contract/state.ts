@@ -133,8 +133,11 @@ export interface Now {
 	pausedBy?: PersonRef;
 	keyShift: number;
 	/** #4514: the key the TV's file was made in, picked at the song's start (`PlaybackState.bakedKey`). With
-	 *  `keyChange` 'made' it is the key heard (#5645). Absent: the original files. */
+	 *  `keyChange` 'made' it is the key heard, and moves to a key set mid-song once it is made (#5645). Absent: the
+	 *  original files. */
 	bakedKey?: number;
+	/** #5645: on a TV that can't change the key, `keyShift` was tried and the box couldn't make it. */
+	keyUnmade?: true;
 	/** The guide level the song plays at, as the TV plays it: its own override, else the room's default (#3672). */
 	guideLevel: number | null;
 	beat?: BeatData;

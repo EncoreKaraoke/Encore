@@ -1578,6 +1578,8 @@ export const en = keepDots({
 		playing: 'Playing again.',
 		// G-26: `key` is `turn.key.value`.
 		keyOnTv: (key: string) => `Key ${key} on the TV now`,
+		// #5645: a TV that can't change the key plays it once the box has made it.
+		keySoon: (key: string) => `Key ${key} in about 10 s`,
 		restarted: (title: string) => `Restarted ${title} from the top.`,
 		skipped: (who: string, title: string) => `You skipped ${who}'s ${title}.`,
 		skipRule: 'Only the singer can skip tonight',

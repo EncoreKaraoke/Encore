@@ -2,7 +2,8 @@
 import { describe, expect, test } from 'bun:test';
 import type { Now, RoomOp } from '$lib/contract';
 import type { RunOptions } from '$lib/party/ops';
-import { KEY_TOAST_MS, setGuide, setKey } from '$lib/client/turn/sound';
+import { t } from '$lib/copy';
+import { KEY_TOAST_MS, keyLanding, setGuide, setKey, settledKey } from '$lib/client/turn/sound';
 
 const now = () => ({ turnId: 't1', keyShift: 0, guideLevel: 1 }) as Now;
 function runner() {
@@ -12,6 +13,44 @@ function runner() {
 	};
 	return { sent, run };
 }
+
+describe('#5645: a key on a TV that plays made keys', () => {
+	test('a run of taps sends once, after the last has held still; stop sends nothing', async () => {
+		let sent = 0;
+		const taps = settledKey(() => sent++, 30);
+		for (let i = 0; i < 5; i++) {
+			taps.tap();
+			await Bun.sleep(10);
+		}
+		expect(sent).toBe(0);
+		await Bun.sleep(60);
+		expect(sent).toBe(1);
+		taps.tap();
+		taps.stop();
+		await Bun.sleep(60);
+		expect(sent).toBe(1);
+	});
+
+	test('the ack says nothing; the key heard says when it lands, and a key still being made says it is coming', () => {
+		const n = now();
+		const { sent, run } = runner();
+		const toasts: string[] = [];
+		setKey(n, 2, run, (m) => toasts.push(m), true);
+		sent[0]!.o.onSettled?.(true);
+		expect(toasts).toEqual([]);
+		const was = { key: 0, heard: 0 };
+		expect(keyLanding(was, { key: 2, heard: 0, unmade: false })).toBe('Key +2 in about 10 s');
+		expect(keyLanding({ key: 2, heard: 0 }, { key: 2, heard: 2, unmade: false })).toBe('Key +2 on the TV now');
+		// Already made, or back to the original: it lands at once.
+		expect(keyLanding(was, { key: 2, heard: 2, unmade: false })).toBe('Key +2 on the TV now');
+		expect(keyLanding({ key: 2, heard: 2 }, { key: 0, heard: 0, unmade: false })).toBe(
+			`Key ${t.turn.key.value(0)} on the TV now`
+		);
+		// Couldn't make it: the sheet says so, no toast; nothing moved, nothing said.
+		expect(keyLanding({ key: 2, heard: 0 }, { key: 3, heard: 0, unmade: true })).toBeNull();
+		expect(keyLanding({ key: 2, heard: 0 }, { key: 2, heard: 0, unmade: false })).toBeNull();
+	});
+});
 
 describe('setKey', () => {
 	test('Key + from 0 sends play.key {keyShift: 1}, shows +1 at once, and toasts "Key +1 on the TV now" for 2 s', () => {

@@ -165,6 +165,64 @@ test('TV-34: at key +2 the audio is two semitones up, in tune, at the same tempo
 	}
 });
 
+// #5645: a TV that can't shift live hears a key set mid-song once a worker has made it, as a new file under the same
+// turn. The ear is read every 10 ms over its last 1024 samples (~21 ms), so a gap as short as a reload's shows.
+test('#5645: a made key swapped in mid-song fades across with no gap, and the song plays on in the new key', async ({
+	browser,
+	world
+}) => {
+	ear();
+	const up = A4 * 2 ** (2 / 12);
+	const made = tone({ seconds: 240, hz: [up], rate: 22050, amp: 0.4 });
+	const { ctx, page } = await open(browser, world.baseURL, 'at=theo');
+	try {
+		await page.route('**/media/fixture/stage-made.wav', (r) => serveAudio(r, made));
+		await audible(page);
+		const which = () =>
+			page.evaluate(() => (globalThis as { encStageAudio?: { el: HTMLAudioElement } }).encStageAudio!.el.dataset.was);
+		await page.evaluate(() => {
+			(globalThis as { encStageAudio?: { el: HTMLAudioElement } }).encStageAudio!.el.dataset.was = 'old';
+		});
+		const watch = page.evaluate(
+			() =>
+				new Promise<number[]>((done) => {
+					const a = (globalThis as { encStageAudio?: { tap: AnalyserNode } }).encStageAudio!;
+					const buf = new Float32Array(a.tap.fftSize);
+					const rms: number[] = [];
+					const id = setInterval(() => {
+						a.tap.getFloatTimeDomainData(buf);
+						let s = 0;
+						for (let i = buf.length - 1024; i < buf.length; i++) s += buf[i]! ** 2;
+						rms.push(Math.sqrt(s / 1024));
+					}, 10);
+					setTimeout(() => (clearInterval(id), done(rms)), 4000);
+				})
+		);
+		const res = await fetch(`${world.baseURL}/api/dev/fixture`, {
+			method: 'POST',
+			headers: { 'content-type': 'application/json', origin: world.baseURL },
+			body: JSON.stringify({ at: 'theo', state: 'T-04/key-made' })
+		});
+		expect(res.status).toBe(200);
+		const rms = await watch;
+		expect(rms.length).toBeGreaterThan(200);
+		// A linear fade between two unlike tones dips to √½ of the level at its middle (−3 dB); a gap would be near 0.
+		const level = [...rms].sort((a, b) => a - b)[rms.length >> 1]!;
+		const low = Math.min(...rms);
+		expect(low / level, `quietest ${low.toFixed(3)} against ${level.toFixed(3)}`).toBeGreaterThan(0.6);
+		await expect
+			.poll(async () => Math.abs(((await listen(page))?.peakHz ?? 0) - up) / up, { timeout: 10_000 })
+			.toBeLessThan(0.015);
+		// The new file plays on the other element, which took over; not a reload of the old one.
+		expect(await which(), 'the spare element took over').toBeUndefined();
+		const heard = await audible(page);
+		expect(heard.rms, 'not silent').toBeGreaterThan(0.02);
+		await expect(page.locator(`${STAGE} .ly[data-role="cur"] .ly-wipe`)).toHaveCount(2);
+	} finally {
+		await ctx.close();
+	}
+});
+
 test('T-14: the words-only copy runs the same lines but plays nothing: no player, no song fetched', async ({
 	browser,
 	world

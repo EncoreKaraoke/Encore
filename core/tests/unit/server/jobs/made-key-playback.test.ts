@@ -1,7 +1,7 @@
 // Keys made ahead, played (#4514 part 2): a song starts on the files made in its preset key, the TV shifts live only
 // by what the room changes after that, and On deck says when the key is made.
 import { test, expect } from 'bun:test';
-import { handlePlayerCommand, reconcileOnReady } from '$lib/server/realtime/player';
+import { handlePlayerCommand, landMadeKey, reconcileOnReady } from '$lib/server/realtime/player';
 import { AuthoritativeState } from '$lib/server/state/store';
 import type { HubDeps } from '$lib/server/realtime/hub';
 import { playableMadeKey } from '$lib/server/media/made-keys';
@@ -88,6 +88,33 @@ test('a key made only after the song started is not swapped in under it', () => 
 	expect(state.playback.bakedKey).toBe(0);
 	m.madeKeys = { from: INST, made: [made2] };
 	expect(stageMediaOf(m, state.playback.bakedKey)).toMatchObject({ stemsUrl: `/media/${INST}` });
+});
+
+// #5645: a TV that can't shift live hears only made files, so the stage's file follows the key once it is made.
+test('on a TV that can`t shift, a mid-song key plays its made file, the key it has until then, and 0 the original', () => {
+	const m = song({ madeKeys: undefined });
+	const { state, deps } = room(m);
+	const tv = { ...deps, actorSingerId: 's1', tvCanKey: () => false };
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 0) });
+	reconcileOnReady(deps);
+	handlePlayerCommand({ cmd: 'key', entryId: 'q1', semitones: 2 }, tv);
+	expect([state.playback.keyShift, state.playback.bakedKey]).toEqual([2, 0]);
+	// Made while the song plays: the stage swaps to it, and says so once.
+	const sent: ServerEvent[] = [];
+	m.madeKeys = { from: INST, made: [made2] };
+	expect(landMadeKey({ ...tv, publish: (e) => void sent.push(e) }, 'm1')).toBe(true);
+	expect(state.playback.bakedKey).toBe(2);
+	expect(sent.map((e) => e.type)).toEqual(['playback:state', 'nowplaying:changed']);
+	expect(landMadeKey(tv, 'm1')).toBe(false);
+	// Set to a key not made: the room keeps hearing +2. Back to 0: the original files, at once.
+	handlePlayerCommand({ cmd: 'key', entryId: 'q1', semitones: 3 }, tv);
+	expect(state.playback.bakedKey).toBe(2);
+	handlePlayerCommand({ cmd: 'key', entryId: 'q1', semitones: 0 }, tv);
+	expect(state.playback.bakedKey).toBe(0);
+	// A TV that shifts live keeps its file: landing does nothing there.
+	handlePlayerCommand({ cmd: 'key', entryId: 'q1', semitones: 2 }, { ...tv, tvCanKey: () => true });
+	expect(landMadeKey({ ...tv, tvCanKey: () => undefined }, 'm1')).toBe(false);
+	expect(state.playback.bakedKey).toBe(0);
 });
 
 test('On deck learns the turn`s key is made, and only for the key it is set to', () => {

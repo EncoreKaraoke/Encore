@@ -799,7 +799,10 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 		s.tv.keyChange = name === 'key-made' ? 'made' : 'off';
 		if (s.now) s.now.canKey = false;
 	}
-	if (name === 'key-unmade' && mine[0]) mine[0].keyUnmade = true;
+	if (name === 'key-unmade') {
+		if (s.now && s.now.singer.singerId === s.me?.singerId) s.now.keyUnmade = true;
+		else if (mine[0]) mine[0].keyUnmade = true;
+	}
 	// app.js `#next/open`: the open duet is Islands in the Stream, which nobody has claimed yet.
 	if (name === 'deck-open' && mine[0]) {
 		addIslands(s);
@@ -1047,6 +1050,11 @@ function applyTvState(room: FixtureRoom, name: (typeof STATES)[keyof typeof STAT
 	}
 	if (name === 'T-06/skipped' || name === 'T-06/failed') bandOverLobby(room, name === 'T-06/failed', nowMs);
 	if (name === 'T-04/key-up' && s.now) s.now.keyShift = 2;
+	// #5645: up 2 on a TV that can't shift live, once a worker has made it: the stage plays the made file.
+	if (name === 'T-04/key-made' && s.now) {
+		s.now.keyShift = 2;
+		room.tv.bakedKey = 2;
+	}
 	// T-04: a top-mode notice mid-song, the host locking the room, for its 5 s from the load.
 	if (name === 'T-04/notice') {
 		const at = new Date(nowMs).toISOString();

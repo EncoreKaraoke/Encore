@@ -37,10 +37,10 @@ async function samOnTurn(room: FlowRoom): Promise<Page> {
 }
 
 /** Loads `singing`, opens the sheet from Key and guide, and runs `check`. */
-async function withSheet(room: FlowRoom, page: Page, check: () => Promise<void>): Promise<void> {
+async function withSheet(room: FlowRoom, page: Page, check: () => Promise<void>, state = 'singing'): Promise<void> {
 	// An earlier block may have left the sheet up.
 	if (await page.locator(SHEET).isVisible()) await page.keyboard.press('Escape');
-	await room.load('theo', 'singing');
+	await room.load('theo', state);
 	await expect(page.locator(SINGING)).toBeVisible();
 	await page.locator(SINGING).getByRole('button', { name: 'Key and guide' }).click();
 	await expect(page.locator(SHEET)).toBeVisible();
@@ -165,6 +165,43 @@ test('G-26-AT-07: under reduced motion the sheet appears at once, with nothing a
 	});
 });
 
+test('#5645: on a TV that cannot change the key, with a box that makes it, Key stays on and says the key is being made, or that it could not be', async ({
+	room
+}) => {
+	const page = await samOnTurn(room);
+	const sheet = page.locator(SHEET);
+	const value = sheet.getByRole('group', { name: 'Key' }).locator('b');
+	const tag = sheet.locator('[data-region="sound-key-made"]');
+	await withSheet(
+		room,
+		page,
+		async () => {
+			await expect(sheet.getByRole('button', { name: 'Key up' })).toBeEnabled();
+			await expect(value).toHaveText('+2');
+			await expect(tag).toHaveText('+2 · making');
+			// Two quick taps send one key, once they settle: no key sent, or swapped to, on the way.
+			const ops = await watchOps(page);
+			await sheet.getByRole('button', { name: 'Key up' }).click();
+			await sheet.getByRole('button', { name: 'Key up' }).click();
+			await expect(value).toHaveText('+4');
+			await expect
+				.poll(async () => (await ops()).filter((o) => o.op === 'play.key').map((o) => o.keyShift))
+				.toEqual([4]);
+		},
+		'singing,key-two,key-made'
+	);
+	await withSheet(
+		room,
+		page,
+		async () => {
+			// The made key failed, so the room still hears the song's own key: the stepper says so.
+			await expect(value).toHaveText('0');
+			await expect(tag).toHaveText("Can't make +2");
+		},
+		'singing,key-two,key-made,key-unmade'
+	);
+});
+
 // The PR's frames: G26_SHOTS=<dir> writes them; any other run skips this.
 test('frames: the sheet at 390, at 320 × 130 % and as the wide dialog', async ({ room }) => {
 	const dir = process.env.G26_SHOTS;
@@ -183,4 +220,20 @@ test('frames: the sheet at 390, at 320 × 130 % and as the wide dialog', async (
 			await page.keyboard.press('Escape');
 		});
 	}
+	// #5645: Key mid-song on a TV that plays made keys, at 320 × 130 %.
+	await page.setViewportSize({ width: 320, height: 640 });
+	await page.evaluate(() => (document.documentElement.dataset.text = '130'));
+	for (const [name, state] of [
+		['making', 'singing,key-two,key-made'],
+		['unmade', 'singing,key-two,key-made,key-unmade']
+	] as const)
+		await withSheet(
+			room,
+			page,
+			async () => {
+				await page.waitForTimeout(500);
+				await page.screenshot({ path: `${dir}/sound-made-${name}-320-t130.png` });
+			},
+			state
+		);
 });
