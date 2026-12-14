@@ -1,0 +1,148 @@
+"""Cohere Transcribe as the ASR a box with the RAM for it runs (#5700): the setting, the boot pick, what a job
+reports, and the hand-off to whisper for what Cohere cannot do."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+
+from encore_worker.adapters import ml
+from encore_worker.adapters.ports import Transcribed
+from encore_worker.host import hardware
+from encore_worker.host.config import Config, ConfigError
+from encore_worker.protocol import frames as f
+from encore_worker.steps.completion import asr_reported, serves_cohere
+from encore_worker.steps.records import JobRef
+
+
+def _pick(ram_gb: float | None, **kw: Any) -> hardware.AsrEngine:
+    configured = kw.pop("configured", None)
+    args: dict[str, Any] = {"checkpoint": "base", "device": "cpu", "jobs": 1, "available": True} | kw
+    return hardware.resolve_asr_engine(configured, ram_gb=ram_gb, **args)
+
+
+def test_the_setting_is_read_checked_and_counted_as_set_by_hand() -> None:
+    assert Config.from_env({}).asr_engine is None
+    assert "asrEngine" not in Config.from_env({}).hand_set()
+    told = Config.from_env({"ENCORE_ASR_ENGINE": "Cohere"})
+    assert told.asr_engine == "cohere" and "asrEngine" in told.hand_set()
+    with pytest.raises(ConfigError, match="ENCORE_ASR_ENGINE"):
+        Config.from_env({"ENCORE_ASR_ENGINE": "parakeet"})
+
+
+def test_auto_takes_cohere_only_where_the_ram_holds_the_jobs_and_the_model() -> None:
+    one = hardware.ONE_JOB_RAM_GB + hardware.COHERE_RAM_GB
+    assert _pick(one).name == "cohere"
+    assert _pick(one - 0.5).name == "whisper"
+    assert _pick(2 * hardware.ONE_JOB_RAM_GB + hardware.COHERE_RAM_GB, jobs=2).name == "cohere"
+    assert _pick(one, jobs=2).name == "whisper", "two jobs at once need room for both and Cohere"
+    assert _pick(None).name == "whisper", "unknown RAM keeps whisper"
+
+
+def test_auto_keeps_whisper_where_cohere_is_unmeasured_missing_or_unreachable() -> None:
+    roomy = 128.0
+    assert _pick(roomy, checkpoint="small").name == "whisper", "a box that chose its whisper keeps it"
+    assert _pick(roomy, device="cuda").name == "whisper"
+    assert _pick(roomy, available=False).name == "whisper"
+    assert _pick(roomy, offline=True, cached=False).name == "whisper"
+    assert _pick(roomy, offline=True, cached=True).name == "cohere"
+
+
+def test_the_setting_wins_both_ways() -> None:
+    assert hardware.resolve_asr_engine("cohere", checkpoint="base", device="cuda", ram_gb=4.0, jobs=2,
+                                       available=True).name == "cohere"  # fmt: skip
+    assert _pick(128.0, configured="whisper").name == "whisper"
+
+
+def test_the_boot_profile_reports_the_engine_and_why() -> None:
+    profile = hardware.resolve_profile(
+        concurrency=1, threads=None, demucs_jobs=None, asr_compute=None, warmup=False, device="cpu",
+        cores=8, ram_gb=64.0, cohere_available=True,
+    )  # fmt: skip
+    assert profile.asr_engine.name == "cohere"
+    assert profile.lines()[3].startswith("asr engine cohere (auto (64 GiB RAM")
+    hello = f.Hello(worker_id="w", capabilities=(), concurrency=1, version="v", asr_engine="cohere")
+    assert hello.to_wire()["asrEngine"] == "cohere"
+
+
+def _job(**params: object) -> JobRef:
+    return JobRef(job_id="j", media_id="m", media_dir="/m", params=params)
+
+
+def test_cohere_serves_what_nobody_chose_and_a_named_checkpoint_gets_whisper() -> None:
+    box = Config(asr_model="base", asr_engine="cohere")
+    assert serves_cohere(box, "base") and not serves_cohere(box, "small")
+    # Core stamps its default `base` on every align job: that is the job Cohere takes.
+    assert asr_reported(_job(asrModel="base"), box) == "cohere"
+    assert asr_reported(_job(), box) == "cohere"
+    assert asr_reported(_job(asrModel="small"), box) == "small"
+    assert asr_reported(_job(asrModel="base"), Config(asr_model="base", asr_engine="whisper")) == "base"
+
+
+def test_cohere_languages_are_its_fourteen_by_their_base_code() -> None:
+    assert ml.cohere_language("en-US") == "en" and ml.cohere_language("pt_BR") == "pt"
+    assert ml.cohere_language("ZH") == "zh"
+    assert ml.cohere_language("sv") is None and ml.cohere_language(None) is None
+    assert len(ml.COHERE_LANGUAGES) == 14
+
+
+class _Whisper:
+    """The whisper beside Cohere: hears `odds` (most likely first), and transcribes what is handed to it."""
+
+    model = "base"
+
+    def __init__(self, *odds: tuple[str, float]) -> None:
+        self.odds = list(odds)
+        self.heard = odds[0][0]
+        self.transcribed: list[str | None] = []
+
+    def language_odds(self, _audio: Any) -> list[tuple[str, float]]:
+        return self.odds
+
+    def transcribe(self, _path: str, *, language: str | None = None) -> Transcribed:
+        self.transcribed.append(language)
+        return Transcribed(segments=({"start": 0.0, "end": 1.0, "text": "hej"},), language=self.heard)
+
+
+@pytest.fixture
+def cohere(monkeypatch: pytest.MonkeyPatch) -> list[tuple[int, str]]:
+    """Cohere with no model: 70 s of audio, and each window's decode recorded as (samples, language)."""
+    decoded: list[tuple[int, str]] = []
+    monkeypatch.setattr(ml, "_cohere_folder", lambda **_: "/weights")
+    monkeypatch.setattr(ml.CohereTranscriber, "_audio", staticmethod(lambda _p: [0.0] * (70 * 16000)))
+
+    def decode(_self: Any, _folder: str, audio: Any, language: str) -> str:
+        decoded.append((len(audio), language))
+        return "" if len(decoded) == 2 else f"window {len(decoded)}"
+
+    monkeypatch.setattr(ml.CohereTranscriber, "_decode", decode)
+    return decoded
+
+
+def test_cohere_decodes_thirty_second_windows_in_the_language_whisper_heard(cohere: list[Any]) -> None:
+    whisper = _Whisper(("en", 0.7), ("la", 0.1))
+    heard = ml.CohereTranscriber(whisper=whisper).transcribe("/song.wav")  # type: ignore[arg-type]
+    assert [n for n, _ in cohere] == [30 * 16000, 30 * 16000, 10 * 16000]
+    assert {lang for _, lang in cohere} == {"en"}
+    assert [(s["start"], s["text"]) for s in heard.segments] == [(0.0, "window 1"), (60.0, "window 3")]
+    assert (heard.language, heard.model, whisper.transcribed) == ("en", "cohere", [])
+
+
+def test_a_language_cohere_does_not_read_is_whispers_to_transcribe(cohere: list[Any]) -> None:
+    whisper = _Whisper(("sv", 0.9), ("en", 0.05))
+    heard = ml.CohereTranscriber(whisper=whisper).transcribe("/song.wav")  # type: ignore[arg-type]
+    assert cohere == [] and whisper.transcribed == [None]
+    assert (heard.language, heard.model) == ("sv", "base")
+    asked = ml.CohereTranscriber(whisper=whisper).transcribe("/song.wav", language="fr")  # type: ignore[arg-type]
+    assert {lang for _, lang in cohere} == {"fr"} and asked.model == "cohere", (
+        "a job's own language is not re-detected"
+    )
+
+
+def test_a_language_cohere_reads_at_fair_odds_beats_whispers_misheard_first_pick(cohere: list[Any]) -> None:
+    """whisper base hears sung English as Nynorsk: `nn` 0.58, `en` 0.23 on a Jamendo stem (#5700)."""
+    whisper = _Whisper(("nn", 0.58), ("en", 0.23), ("cy", 0.06))
+    heard = ml.CohereTranscriber(whisper=whisper).transcribe("/song.wav")  # type: ignore[arg-type]
+    assert (heard.language, heard.model, whisper.transcribed) == ("en", "cohere", [])
+    assert {lang for _, lang in cohere} == {"en"}

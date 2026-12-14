@@ -332,6 +332,7 @@ class Client:
             asr_compute=self.config.asr_compute,
             asr_threads=self.config.asr_threads,
             asr_batch=self.config.asr_batch,
+            asr_engine=self.config.asr_engine,
             warmup=self.config.warmup,
             warm_separator=self.config.warm_separator,
             hand_set=self.hand_set,

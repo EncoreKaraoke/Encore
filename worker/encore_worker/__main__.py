@@ -40,6 +40,7 @@ from encore_worker.steps.completion import (
     _stems_completion,
     aligner_of,
     asr_off,
+    serves_cohere,
 )
 from encore_worker.steps.records import JobRef
 from encore_worker.steps.separate_steps import FetchStepsImpl, SeparateStepsImpl
@@ -52,10 +53,13 @@ from encore_worker.workflows.fetch import run_fetch
 _T = TypeVar("_T")
 
 
-def _transcriber(config: Config, device: str, checkpoint: str) -> ml.WhisperTranscriber | None:
+def _transcriber(
+    config: Config, device: str, checkpoint: str
+) -> ml.WhisperTranscriber | ml.CohereTranscriber | None:
+    """`checkpoint`'s transcriber; the default one is Cohere's on a box whose engine is (`serves_cohere`)."""
     if asr_off(config, checkpoint):
         return None
-    return ml.build_transcriber(
+    whisper = ml.build_transcriber(
         device=device,
         checkpoint=checkpoint,
         compute=config.asr_compute,
@@ -64,6 +68,7 @@ def _transcriber(config: Config, device: str, checkpoint: str) -> ml.WhisperTran
         asr_threads=config.asr_threads or hardware.ASR_THREADS_CAP,
         batch_size=config.asr_batch or hardware.ASR_BATCH,
     )
+    return ml.build_cohere_transcriber(whisper) if serves_cohere(config, checkpoint) else whisper
 
 
 def build_adapters(config: Config, *, device: str) -> Adapters:
@@ -76,7 +81,7 @@ def build_adapters(config: Config, *, device: str) -> Adapters:
     cache = config.cache_dir
     default = _transcriber(config, device, config.asr_model)
 
-    def transcriber_for(checkpoint: str) -> ml.WhisperTranscriber | None:
+    def transcriber_for(checkpoint: str) -> ml.WhisperTranscriber | ml.CohereTranscriber | None:
         """A job's own `asrModel`: built on demand, the weights cached per checkpoint in `ml`. Its voice
         detection runs at the default's count, which `_measure_vad` may have set since boot (#4617)."""
         built = _transcriber(config, device, checkpoint)
@@ -382,6 +387,11 @@ async def main() -> None:
         asr_batch=config.asr_batch,
         vram_bytes=report.vram_bytes,
         backend=backend.name,
+        asr_engine=config.asr_engine,
+        asr_model=config.asr_model,
+        cohere_available=hardware.module_available(hardware.COHERE_MODULE),
+        cohere_cached=not (config.offline and ml.cohere_offline_gap()),
+        offline=config.offline,
     )
     warm = bool(profile.warm_separator.count)
     # BEFORE any model loads, so torch and every demucs child run the picked thread count.
@@ -400,6 +410,7 @@ async def main() -> None:
         asr_compute=profile.asr_compute,
         asr_threads=profile.asr_threads.count,
         asr_batch=profile.asr_batch.count,
+        asr_engine=profile.asr_engine.name,
         warmup=bool(profile.warmup.count),
         warm_separator=warm,
     )
@@ -585,7 +596,7 @@ async def main() -> None:
     background = [sweeper, routes]
     if profile.warmup.count:
         steps = warm_steps(config, adapters, separator, device=device)
-        if profile.measure_vad and isinstance(adapters.transcriber, ml.WhisperTranscriber):
+        if profile.measure_vad and isinstance(adapters.transcriber, ml.LISTENERS):
             # After the whisper step, which loads the VAD this times.
             def measure_vad() -> None:
                 # The next heartbeat tells core, so later attempts say the count that runs (#5208).
@@ -624,7 +635,8 @@ def warm_steps(
     if (warm := getattr(adapters.aligner, "warm", None)) is not None:
         steps.append((align_model_for(config, device), warm))
     if (warm := getattr(adapters.transcriber, "warm", None)) is not None:
-        steps.append((f"whisper {config.asr_model} {config.asr_compute or ''}".strip(), warm))
+        whisper = f"whisper {config.asr_model} {config.asr_compute or ''}".strip()
+        steps.append((f"cohere, {whisper}" if serves_cohere(config, config.asr_model) else whisper, warm))
     return steps
 
 
@@ -633,7 +645,7 @@ def _measure_vad(adapters: Adapters, profile: hardware.Profile) -> int:
     every pyannote model at the fastest from here on (proposal 40). A job that starts before this finishes
     keeps the fallback pick. Returns the count picked."""
     transcriber = adapters.transcriber
-    assert isinstance(transcriber, ml.WhisperTranscriber)  # `main` adds this step only for one
+    assert isinstance(transcriber, ml.LISTENERS)  # `main` adds this step only for one
     # The cores the profile was sized for, not its threads, which are 0 (torch's own) on an accelerator.
     counts = hardware.vad_thread_candidates(profile.cores)
     timings = transcriber.time_vad(counts, stop=hardware.vad_timing_turned)
@@ -945,7 +957,7 @@ async def _dispatch_with(
             # "align ran and found no lyrics" for a job nobody finished.
             return f.Failed(config.worker_id, job.job_id, aligned.why, retryable=True)
         listener = getattr(adapters, "transcriber", None)
-        vad = listener.vad_threads if isinstance(listener, ml.WhisperTranscriber) else 0
+        vad = listener.vad_threads if isinstance(listener, ml.LISTENERS) else 0
         return _align_completion(job, config, aligned, device=client.device, vad_threads=vad)
 
     if assign.action in ("stems", "stems-upgrade", "stems-remake"):

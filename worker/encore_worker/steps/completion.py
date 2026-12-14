@@ -46,10 +46,27 @@ class _Separated(Protocol):
     def profile(self) -> Mapping[str, object] | None: ...
 
 
+def serves_cohere(config: Config, checkpoint: str) -> bool:
+    """Whether `checkpoint`'s ASR is Cohere: the box's own checkpoint on a box whose engine is Cohere (#5700).
+    Core stamps its default `base` on every align job, so Cohere replaces what nobody chose; a job naming
+    another checkpoint gets that whisper."""
+    return config.asr_engine == ml.COHERE_MODEL and checkpoint == config.asr_model
+
+
+def asr_reported(job: JobRef, config: Config) -> str:
+    """The `asrModel` a completion reports: `cohere` where Cohere serves the job, else its checkpoint."""
+    checkpoint = asr_model_of(job, config.asr_model)
+    return ml.COHERE_MODEL if serves_cohere(config, checkpoint) else checkpoint
+
+
 def asr_off(config: Config, checkpoint: str) -> str | None:
     """Why ASR is off for `checkpoint`, or None. Offline, an uncached checkpoint fails every load against the
-    Hub, and a failed align is retried: no transcriber completes the job with no lyrics, once (#1221)."""
-    return ml.asr_offline_gap(checkpoint) if config.offline else None
+    Hub, and a failed align is retried: no transcriber completes the job with no lyrics, once (#1221). Cohere
+    needs its whisper too, which detects the language it is asked in."""
+    if not config.offline:
+        return None
+    gap = ml.asr_offline_gap(checkpoint)
+    return gap or (ml.cohere_offline_gap() if serves_cohere(config, checkpoint) else None)
 
 
 #: Worker labels are `provider` / `captions:authored` / `asr:vocals`-shaped; core's `LyricsTextSource` is a
@@ -183,7 +200,7 @@ def _align_facts(
         # The VAD's threads THIS job ran at: the boot measurement's pick once it has run, overwriting hello's.
         **({"vadThreads": vad_threads} if vad_threads else {}),
         "noLyrics": outcome.no_lyrics,
-        "asrModel": asr_model_of(job, config.asr_model),
+        "asrModel": asr_reported(job, config),
         # The English bundle it aligned on (D-15 B5), when it was the job's or this box's own setting rather
         # than the device default; another language may route to its own bundle, which the trail notes.
         **({"aligner": bundle} if (bundle := aligner_of(job, config.align_model)) else {}),

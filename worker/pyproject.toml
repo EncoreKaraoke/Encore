@@ -76,9 +76,12 @@ ml = [
     # where the actual defect was.
     "whisperx==3.8.7rc1",
     "pyannote.audio==4.0.0",
-    # Transitive (whisperx, pyannote), held to the major the real-song A/B verified (#3900), so a re-lock
-    # cannot move it again unseen.
-    "transformers>=5.17,<6",
+    # Transitive (whisperx, pyannote), and a direct need since #5700: Cohere Transcribe 2.0, the ASR a box
+    # with the RAM for it runs (`hardware.resolve_asr_engine`), is `cohere_asr_v2`, which transformers first
+    # ships in 5.27. The floor moved 5.17 -> 5.27 on the same proof the #3900 move had: the `-m ml` tests
+    # (real whisper, real forced alignment) and 3 real songs end to end on both ASR engines. Held under 6 so
+    # a re-lock cannot move the major unseen.
+    "transformers>=5.27,<6",
     "bs-roformer-infer==0.1.5",
     "soundfile>=0.13",
     "pyloudnorm==0.2.0",
@@ -436,6 +439,7 @@ module = [
     "striprtf.*",
     "torch.*",
     "torchaudio.*",
+    "transformers",
     "uroman",
     "websockets.*",
     "whisperx.*",

@@ -806,6 +806,61 @@ def resolve_asr_batch(
     return Jobs(ASR_BATCH, f"auto {ASR_BATCH} ({device})")
 
 
+#: What Cohere Transcribe 2.0 adds while it is loaded: 15.5 GiB peak decoding a whole song, 12.8 GiB on the
+#: 30 s windows it runs on here (#5700), rounded up. It stays loaded, as whisper does.
+COHERE_RAM_GB = 16.0
+#: The RAM each job is counted at before Cohere: half the 23 GiB two jobs were first given. A number of its
+#: own, not `TWO_JOBS_MIN_RAM_GB` halved, so a new concurrency bar cannot move Cohere's: at two jobs whisper's
+#: worker peaked at 11.6 GiB and Cohere's at 19.8 (docs/arch/05-worker.md §9.5).
+ONE_JOB_RAM_GB = 11.5
+#: The transformers module Cohere's model lives in; 5.27 is the first to ship it.
+COHERE_MODULE = "transformers.models.cohere_asr_v2"
+
+
+@dataclass(frozen=True, slots=True)
+class AsrEngine:
+    """The engine behind the default ASR (`config.ASR_ENGINES`), and `why`, for the startup line."""
+
+    name: str
+    why: str
+
+
+def resolve_asr_engine(
+    configured: str | None,
+    *,
+    checkpoint: str,
+    device: str,
+    ram_gb: float | None,
+    jobs: int,
+    available: bool,
+    cached: bool = True,
+    offline: bool = False,
+) -> AsrEngine:
+    """Which engine transcribes: `ENCORE_ASR_ENGINE` wins; auto is Cohere on a CPU box whose RAM holds the
+    `jobs` it runs (`ONE_JOB_RAM_GB` each) plus `COHERE_RAM_GB`, else whisper. Cohere is the better text by
+    far (WER 18.4% against base's 37.8% on Jamendo 20, every song ready, #5700) and about 10 s a song slower.
+
+    Auto keeps whisper when `ENCORE_ASR_MODEL` names a checkpoint other than base (that box chose its
+    whisper), off CPU (unmeasured there), when transformers has no Cohere (`available`), and offline with the
+    weights not `cached`."""
+    if configured is not None:
+        return AsrEngine(configured, "explicitly configured (ENCORE_ASR_ENGINE)")
+    keep = "ENCORE_ASR_ENGINE=cohere runs it anyway"
+    if checkpoint != "base":
+        return AsrEngine("whisper", f"auto (ENCORE_ASR_MODEL={checkpoint}; {keep})")
+    if device_kind(device) != "cpu":
+        return AsrEngine("whisper", f"auto ({device}: Cohere is measured on CPU only; {keep})")
+    if not available:
+        return AsrEngine("whisper", "auto (this transformers has no Cohere Transcribe; 5.27 is the first)")
+    if offline and not cached:
+        return AsrEngine("whisper", "auto (offline, and Cohere's weights are not cached)")
+    need = jobs * ONE_JOB_RAM_GB + COHERE_RAM_GB
+    if ram_gb is None or ram_gb < need:
+        ram = "RAM unknown" if ram_gb is None else f"{ram_gb:.0f} GiB RAM"
+        return AsrEngine("whisper", f"auto ({ram}; Cohere at {jobs} at once needs {need:.1f}; {keep})")
+    return AsrEngine("cohere", f"auto ({ram_gb:.0f} GiB RAM, {need:.1f} for Cohere at {jobs} at once)")
+
+
 @dataclass(frozen=True, slots=True)
 class Profile:
     """Every performance setting this box boots with, each with the `why` the startup lines print."""
@@ -844,6 +899,8 @@ class Profile:
     asr_threads: Jobs = Jobs(ASR_THREADS_CAP, "default")
     #: VAD segments whisper decodes at once (`resolve_asr_batch`).
     asr_batch: Jobs = Jobs(ASR_BATCH, "default")
+    #: The engine behind the default ASR (`resolve_asr_engine`).
+    asr_engine: AsrEngine = AsrEngine("whisper", "default")
 
     def separator_share(self, running: int) -> int:
         """A separator's OMP threads, given how many jobs are running as it starts (itself included). Two at
@@ -883,6 +940,7 @@ class Profile:
             f"threads {threads} ({self.threads.why}){voice}{children}; {jobs}",
             f"asr compute {self.asr_compute} ({self.asr_compute_why}); threads {self.asr_threads.count} "
             f"({self.asr_threads.why}); batch {self.asr_batch.count} ({self.asr_batch.why})",
+            f"asr engine {self.asr_engine.name} ({self.asr_engine.why})",
             f"warm-up {'on' if warm.count else 'off'} ({warm.why})",
             f"warm separator {'on' if self.warm_separator.count else 'off'} ({self.warm_separator.why})",
         )
@@ -984,11 +1042,17 @@ def resolve_profile(
     vram_bytes: int | None = None,
     backend: str = "torch",
     physical: int | None = None,
+    asr_engine: str | None = None,
+    asr_model: str = "base",
+    cohere_available: bool = False,
+    cohere_cached: bool = True,
+    offline: bool = False,
 ) -> Profile:
     """The boot profile: each setting's explicit value when one was set, else the auto pick for this box. The
     RAM and disk figures come from `memory_gb` and `free_disk_gb`, the card's from `Report.vram_bytes`; None
     means the OS would not say. `backend` is the separator's (`resolve_backend`). `physical` is read from the
-    box when `cores` is too; it moves only the concurrency pick, every thread count stays logical."""
+    box when `cores` is too; it moves only the concurrency pick, every thread count stays logical. The
+    `asr_*`/`cohere_*` arguments are `resolve_asr_engine`'s, at the concurrency picked here."""
     n = cores if cores is not None else cpu_count()
     if physical is None and cores is None:
         physical = physical_cores(n)
@@ -1051,6 +1115,16 @@ def resolve_profile(
         cores=n,
         asr_threads=resolve_asr_threads(asr_threads, cores=n),
         asr_batch=resolve_asr_batch(asr_batch, device=device, free_ram_gb=free_ram_gb, vram_bytes=vram_bytes),
+        asr_engine=resolve_asr_engine(
+            asr_engine,
+            checkpoint=asr_model,
+            device=device,
+            ram_gb=ram_gb,
+            jobs=jobs.count,
+            available=cohere_available,
+            cached=cohere_cached,
+            offline=offline,
+        ),
     )
 
 

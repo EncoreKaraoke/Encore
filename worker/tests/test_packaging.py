@@ -75,8 +75,9 @@ def test_the_backends_are_declared_mutually_exclusive(config: dict[str, Any]) ->
 
 def test_transformers_is_held_to_the_verified_major(config: dict[str, Any]) -> None:
     """whisperx and pyannote pull transformers in; 4 -> 5 moved with a re-lock (#3900). Moving the major
-    again must be an edit here, with its own real-song A/B, not a side effect of locking."""
-    assert "transformers>=5.17,<6" in extras(config)["ml"]
+    again must be an edit here, with its own real-song A/B, not a side effect of locking. The floor moved
+    5.17 -> 5.27 for Cohere Transcribe (#5700), on the same proof."""
+    assert "transformers>=5.27,<6" in extras(config)["ml"]
 
 
 def test_every_pytorch_index_is_explicit(config: dict[str, Any]) -> None:

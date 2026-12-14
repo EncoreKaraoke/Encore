@@ -1574,6 +1574,41 @@ is keyed by language, so that is what loads each bundle.
 (the in-process Mel-Band separator; demucs-mlx is a child and not counted). macOS gives no current RSS
 without a dependency, so there it reads `peak rss`, which shows growth but never a drop.
 
+### 9.5 The ASR engine picks itself
+
+**A box with the RAM runs Cohere Transcribe 2.0 as its ASR, and every other box keeps whisper base** (#5700,
+`hardware.resolve_asr_engine`). `ENCORE_ASR_ENGINE` (`whisper` or `cohere`) wins. Unset, the pick is
+Cohere on a CPU box whose RAM holds its jobs at `ONE_JOB_RAM_GB` (11.5 GiB) each plus `COHERE_RAM_GB`
+(16 GiB), so 27.5 GiB at one job and 39 at two. It stays whisper when `ENCORE_ASR_MODEL` names another
+checkpoint, off CPU (unmeasured), offline with the weights uncached, or when transformers predates 5.27.
+The startup log's `asr engine` line and hello's `asrEngine` say which, and an align attempt's `asrModel`
+reads `cohere` where Cohere served it.
+
+**Cohere replaces exactly what nobody chose.** Core stamps its default `base` on every align job, so Cohere
+serves the box's own checkpoint (`completion.serves_cohere`), and a job naming another whisper gets it.
+The weights come only from `CohereLabs/cohere-transcribe-2.0` at a pinned commit, safetensors and JSON
+only, loaded with `trust_remote_code` off: the model class is transformers' own.
+
+**Whisper still decides the language.** Cohere has no detection, so for a song with none `CohereTranscriber`
+reads whisper's language odds on the first 30 s. A language Cohere reads is taken at 0.15 or more, even
+when another leads: whisper base heard sung English as Nynorsk (`nn` 0.58, `en` 0.23) on one of the songs
+below, and handing that song to whisper cost Cohere its text. A language Cohere does not read goes to
+whisper, with an `asr-fallback` note on the trail. Cohere decodes 30 s windows, one segment each, which the
+align step re-lineates and times as it does whisper's VAD blocks.
+
+**Measured.** In the Jamendo 20 swap, Cohere's transcript published WER 22.5% against 43.0% for base, with
+20 of 20 songs ready against 19 (docs/benchmarks/MODEL-SURVEY.md, #5687). Then end to end on one CPU worker at
+two jobs, 32 cores and 124 GiB, with three Jamendo songs, the lyrics providers unreachable and the songs
+picked at once. Words are scored against the hand-timed truth:
+
+| ASR | ready | WER | truth words timed | onsets within 100 / 300 ms, the 387 words both timed | ASR s/song | worker peak |
+| --- | --- | --- | --- | --- | --- | --- |
+| whisper base | 3/3 | 49.0% | 411/991 | 82.9% / 90.7% (p90 217 ms) | 27.9 | 11.6 GiB |
+| Cohere | 3/3 | 27.0% | 748/991 | 87.9% / 95.9% (p90 107 ms) | 71.2 | 19.8 GiB |
+
+Every stem was non-silent in both runs. Cohere cost about 43 s more a song in ASR with a separation beside
+it (the swap measured 10 s on an idle box), and the last of the three was ready at 262 s against 171.
+
 ## 10. Invariants
 
 | # | Invariant | Why | Held by |
