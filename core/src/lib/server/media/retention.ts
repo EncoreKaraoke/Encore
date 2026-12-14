@@ -1,5 +1,5 @@
-// `meta/` and an upload's `audio/` are NEVER touched here: that audio cannot be re-acquired, and meta IS the
-// library. A fetched song's kept original can, so it is evicted with its derived files. Two jobs — RECOMPRESS
+// `meta/` and an upload's `audio/` are NEVER touched here: that audio cannot be re-acquired, and meta is the
+// library's backup. A fetched song's kept original can, so it is evicted with its derived files. Two jobs — RECOMPRESS
 // legacy WAV stems in place, and EVICT derived artifacts over a soft cap. Both planning halves are pure, so the
 // policy tests without a filesystem.
 
@@ -26,7 +26,7 @@ import { candidateVocalsRefs } from './vocals-backfill';
 import { isShiftTagOf, liveMadeKeyRefsOf, madeKeyRefsOf } from './made-keys';
 import { thumbFileOf, thumbRef } from './thumbs';
 import { runCapturing } from './spawn-capture';
-import { clearArtifacts, readSidecarInOrder } from './sidecar';
+import type { MediaLibrary } from './repository';
 import { forgetProcess } from '../jobs/process';
 import { slicer, SLICE_MS } from '../slice';
 import type { JobRepository } from '../jobs/repository';
@@ -183,32 +183,29 @@ export interface EvictionCandidate {
 	lastUsedAt: number;
 }
 
-/** What the eviction pass reads of one song's sidecar. */
-type SidecarLibrary = { library: { lastPlayedAt: number | null; addedAt?: number | null; keep?: boolean } } | null;
-
 /**
  * The eviction pass's candidates, with each song's recency and its Keep. `savedAt` is the latest save per origin
  * (`source \0 sourceRef`), so a saved song counts as used when it was saved (proposal 36).
  */
-export async function evictionCandidates(
+export function evictionCandidates(
 	ready: Pick<Media, 'id' | 'source' | 'sourceRef'>[],
 	sizes: number[],
 	savedAt: ReadonlyMap<string, number>,
-	readSide: (mediaId: string) => Promise<SidecarLibrary>
-): Promise<{ candidates: EvictionCandidate[]; kept: Set<string>; keptBytes: number }> {
+	libraryOf: (mediaId: string) => Pick<MediaLibrary, 'lastPlayedAt' | 'addedAt' | 'kept'> | undefined
+): { candidates: EvictionCandidate[]; kept: Set<string>; keptBytes: number } {
 	const candidates: EvictionCandidate[] = [];
 	const kept = new Set<string>();
 	let keptBytes = 0;
 	for (const [i, m] of ready.entries()) {
-		const side = await readSide(m.id);
-		const used = side?.library.lastPlayedAt ?? side?.library.addedAt ?? 0;
+		const lib = libraryOf(m.id);
+		const used = lib?.lastPlayedAt ?? lib?.addedAt ?? 0;
 		const c = {
 			mediaId: m.id,
 			derivedBytes: sizes[i] ?? 0,
 			lastUsedAt: Math.max(used, savedAt.get(`${m.source}\u0000${m.sourceRef}`) ?? 0)
 		};
 		candidates.push(c);
-		if (side?.library.keep) {
+		if (lib?.kept) {
 			kept.add(m.id);
 			keptBytes += c.derivedBytes;
 		}
@@ -395,7 +392,7 @@ export async function evictDerived(
 }
 
 /** What an evicted song's row forgets, so nothing names a file the eviction deletes and the next process
- *  reads a fetched song's watch URL again. The caller persists the row, then `clearArtifacts` the sidecar. */
+ *  reads a fetched song's watch URL again. The caller persists the row. */
 export function forgetEvicted(m: Media, jobs: Pick<JobRepository, 'supersedeForRerun'>): void {
 	forgetProcess(m, jobs);
 	if (m.source !== 'local') {
@@ -411,7 +408,7 @@ export interface EvictSongDeps {
 	edits?: EditRefs;
 }
 
-/** One song's eviction: the DB row and the sidecar forget the files, so no screen still calls it made, then the
+/** One song's eviction: the DB row forgets the files, so no screen still calls it made, then the
  *  files go. The deletes wait on the store, so the row goes first: a song queued meanwhile reads as not made rather
  *  than playing stems half deleted, and a crash between leaves only files nothing names. */
 export async function evictSong(m: Media, deps: EvictSongDeps): Promise<number> {
@@ -420,8 +417,6 @@ export async function evictSong(m: Media, deps: EvictSongDeps): Promise<number> 
 	const original = m.source !== 'local' ? m.originalRef : undefined;
 	forgetEvicted(m, deps.jobs);
 	deps.upsert(m);
-	// upsert's sidecar merge would RESTORE the refs just cleared — see clearArtifacts.
-	await clearArtifacts(m.id);
 	// The original FIRST: once the row is reset a play can queue its re-fetch, which writes that same ref, and
 	// every delete before it here widens the window for removing the new download instead of the old one.
 	const ordered = original && refs.delete(original) ? [original, ...refs] : refs;
@@ -429,16 +424,16 @@ export async function evictSong(m: Media, deps: EvictSongDeps): Promise<number> 
 }
 
 /** `evictSong`, unless the song is kept NOW. The pass plans from Keep reads taken earlier, so a Keep tapped
- *  since then is read again behind the song's queued writes. @returns the bytes freed, or null when kept. */
+ *  since then is read again. @returns the bytes freed, or null when kept. */
 export async function evictUnlessKept(
 	m: Media,
 	deps: EvictSongDeps,
-	isKept: (mediaId: string) => Promise<boolean> = async (id) => (await readSidecarInOrder(id))?.library.keep === true
+	isKept: (mediaId: string) => boolean
 ): Promise<number | null> {
 	// Listed before the check, so nothing is awaited between it and the eviction's upsert.
 	const edits = deps.edits ?? (await editRefsByMedia(deps.store));
-	if (await isKept(m.id)) return null;
-	// Keep evictSong's steps before its first await synchronous: a queued Keep must not run between check and eviction.
+	if (isKept(m.id)) return null;
+	// Keep evictSong's steps before its first await synchronous: a Keep must not land between check and eviction.
 	return evictSong(m, { ...deps, edits });
 }
 

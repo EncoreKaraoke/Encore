@@ -27,7 +27,7 @@ export function resultToMedia(id: string, r: SearchResult): Media {
 	// Parse the canonicals HERE, at the earliest point the raw title and uploader are both known — a
 	// fresh search hit that skips this never gets a confident artist/title for the `fetch` job's
 	// MusicBrainz lookup to search with, and declines silently. Gated on `confidence !== 'low'`, same
-	// rule as browseArtist/lookupTitle: a guessed title sent to a metadata/lyrics lookup returns
+	// rule as namesOf (names.ts): a guessed title sent to a metadata/lyrics lookup returns
 	// nothing, or another song's data — worse than a miss. An absent key is how a consumer learns to decline.
 	const parsed = parseTrackTitle(r.title, r.artist);
 	// Narrow on the VALUE: `low` must be excluded from the type too, so a future caller can't read a

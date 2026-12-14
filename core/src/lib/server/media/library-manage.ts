@@ -6,14 +6,7 @@ import type { MediaStore } from './store';
 import { candidateAudioRefs } from './paths';
 import { derivedRefsOf } from './retention';
 import { slicer } from '../slice';
-import {
-	readSidecar,
-	readSidecarInOrder,
-	sidecarFromMedia,
-	updateSidecar,
-	type FieldProvenance,
-	type MediaSidecar
-} from './sidecar';
+import type { MediaLibrary } from './repository';
 
 export const NAME_MAX = 200;
 
@@ -31,58 +24,33 @@ export function inTonightsQueue(entries: readonly QueueEntry[], mediaId: string)
 	return entries.some((e) => e.mediaId === mediaId && e.status !== 'done');
 }
 
-/** The host's delete. Keep is read first, so the queue check and the start of the window run with no await
- *  between them, and an add cannot land in that gap. */
-export async function requestDelete(
+/** The host's delete. Keep, the queue check and the start of the window run with no await between them, so neither
+ *  a Keep nor an add can land in that gap. */
+export function requestDelete(
 	app: {
 		mediaById: Map<string, Media>;
 		pendingDeletes: Pick<PendingDeletes, 'has' | 'schedule'>;
 		state: { entries: readonly QueueEntry[] };
+		media: { isKept: (mediaId: string) => boolean };
 	},
-	mediaId: string,
-	// In order behind the song's queued writes, so a Keep tapped a moment ago is seen.
-	isKept: (mediaId: string) => Promise<boolean> = async (id) => (await readSidecarInOrder(id))?.library.keep === true
-): Promise<{ refused: 'unknown' | 'kept' | 'queued' } | { media: Media }> {
-	if (!librarySong(app, mediaId)) return { refused: 'unknown' };
-	const kept = await isKept(mediaId);
+	mediaId: string
+): { refused: 'unknown' | 'kept' | 'queued' } | { media: Media } {
 	const m = librarySong(app, mediaId);
 	if (!m) return { refused: 'unknown' };
 	if (inTonightsQueue(app.state.entries, mediaId)) return { refused: 'queued' };
-	if (kept) return { refused: 'kept' };
+	if (app.media.isKept(mediaId)) return { refused: 'kept' };
 	app.pendingDeletes.schedule(mediaId);
 	return { media: m };
 }
 
-/** Writes the sidecar FIRST with `by: 'manual'`, so the upsert's own sidecar merge keeps the name. */
-export async function renameSong(
-	m: Media,
-	name: { title: string; artist: string | null },
-	upsert: (m: Media) => void
-): Promise<void> {
-	const manual: FieldProvenance = { by: 'manual', confidence: 'high' };
-	await updateSidecar(m.id, (prev) => {
-		const side = prev ?? sidecarFromMedia(m, Date.now());
-		side.canonical = { ...side.canonical, title: name.title, artist: name.artist, artistCredit: name.artist };
-		side.provenance = { ...side.provenance, title: manual, artist: manual };
-		return side;
-	});
+/** The host's rename: a `manual` annotation, which the row's names keep from then on (names.ts). */
+export function renameSong(m: Media, name: { title: string; artist: string | null }, upsert: (m: Media) => void): void {
 	m.title = name.title;
 	m.titleCanonical = name.title;
 	m.artistCanonical = name.artist ?? undefined;
 	m.artistCredit = name.artist ?? undefined;
 	m.annotation = { source: 'manual', confidence: 'high' };
 	upsert(m);
-}
-
-/** False when the song has no sidecar to record it in. */
-export async function setKeep(mediaId: string, keep: boolean): Promise<boolean> {
-	const side = await updateSidecar(mediaId, (s) => {
-		if (!s) return null;
-		if (keep) s.library.keep = true;
-		else delete s.library.keep;
-		return s;
-	});
-	return side !== null;
 }
 
 type SizingStore = Pick<MediaStore, 'size'> & Partial<Pick<MediaStore, 'list' | 'sizes'>>;
@@ -129,7 +97,7 @@ export async function librarySizes(
 	ready: Media[],
 	store: SizingStore,
 	capBytes: number | null,
-	read: (id: string) => Promise<MediaSidecar | null> = readSidecar
+	libraryOf: (id: string) => MediaLibrary | undefined
 ): Promise<LibrarySizes> {
 	const out: LibrarySizes = { songs: {}, totalBytes: 0, keptBytes: 0, capBytes };
 	const sizeOf = folderSizer(store);
@@ -137,9 +105,10 @@ export async function librarySizes(
 	// once (about 40 files a song) held it for 40 s on 3,000 songs, under the setup checks' 15 s refresh.
 	const letIn = slicer();
 	for (const m of ready) {
-		const [bytes, side] = await Promise.all([songBytes(m, store, sizeOf), read(m.id)]);
-		const kept = side?.library.keep === true;
-		out.songs[m.id] = { bytes, plays: side?.library.playCount ?? 0, kept };
+		const bytes = await songBytes(m, store, sizeOf);
+		const lib = libraryOf(m.id);
+		const kept = lib?.kept === true;
+		out.songs[m.id] = { bytes, plays: lib?.playCount ?? 0, kept };
 		out.totalBytes += bytes;
 		if (kept) out.keptBytes += bytes;
 		await letIn();
@@ -150,15 +119,13 @@ export async function librarySizes(
 // A little past the phone's toast, so an Undo tapped as the toast closes still lands.
 const UNDO_GRACE_MS = 2_000;
 
-/** The delete at the end of the Undo window. Keep is read again behind the song's queued writes, because a Keep
- *  that passed its route check just before the delete started can land inside the window: then the song stays. */
-export async function finishDelete(
+/** The delete at the end of the Undo window. Keep is read again, because a Keep tapped inside the window keeps the
+ *  song. */
+export function finishDelete(
 	mediaId: string,
-	deps: { remove: (mediaId: string) => void; restore: (mediaId: string) => void },
-	isKept: (mediaId: string) => Promise<boolean> = async (id) => (await readSidecarInOrder(id))?.library.keep === true
-): Promise<void> {
-	// Keep this step synchronous after the await: a queued Keep must not run between the check and the unlink.
-	if (await isKept(mediaId)) deps.restore(mediaId);
+	deps: { remove: (mediaId: string) => void; restore: (mediaId: string) => void; isKept: (mediaId: string) => boolean }
+): void {
+	if (deps.isKept(mediaId)) deps.restore(mediaId);
 	else deps.remove(mediaId);
 }
 

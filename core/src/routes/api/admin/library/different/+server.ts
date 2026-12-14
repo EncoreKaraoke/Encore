@@ -6,7 +6,6 @@ import { adminError, requireAdmin } from '$lib/server/host-gate';
 import { apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
 import { librarySong } from '$lib/server/media/library-manage';
-import { markDifferent } from '$lib/server/media/same-song';
 
 export const POST: RequestHandler = async ({ request, cookies, locals }) => {
 	const refused = requireAdmin({ cookies, locals });
@@ -18,7 +17,7 @@ export const POST: RequestHandler = async ({ request, cookies, locals }) => {
 		return adminError(400, 'mediaIds must be two different ids');
 	const [a, b] = ids as [string, string];
 	const app = getApp();
-	if (!librarySong(app, a) || !librarySong(app, b) || !(await markDifferent(a, b)))
+	if (!librarySong(app, a) || !librarySong(app, b) || !app.media.markNotSame(a, b))
 		return adminError(404, 'unknown media');
 	return apiOk({});
 };

@@ -10,14 +10,14 @@
 //
 // Four properties: a paste arrives as `pinnedText`; a `ref` pick sends `pinnedRef` and NO `pinnedText`, even
 // after an earlier paste; a whitespace-only paste is refused and enqueues nothing; and the pin survives a
-// restart, through the SQLite index and through the sidecar it is rebuildable from.
+// restart, through the SQLite row and through the meta/ export a DB wipe imports.
 import { test, expect } from 'bun:test';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { requestLyricsReselect, editLyricsRef, type ProcessDeps } from '$lib/server/jobs/process';
 import { assignParams } from '$lib/server/jobs/dispatch';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { MediaRepository } from '$lib/server/media/repository';
-import { sidecarFromMedia, mediaFromSidecar } from '$lib/server/media/sidecar';
+import { afterWipe } from '../media/db-wipe';
 import { AuthoritativeState } from '$lib/server/state/store';
 import type { LyricsCandidate, Media } from '$lib/contract';
 
@@ -167,50 +167,29 @@ test('the pinned paste survives a restart through the SQLite index', () => {
 	expect(r2.byId('m1')!.lyricsOverrideText).toBeUndefined();
 });
 
-test('the pinned paste survives a DB wipe through the sidecar', () => {
+test('the pinned paste survives a DB wipe through the meta/ export', () => {
 	const d = deps();
 	const m = media();
 	d.mediaById.set('m1', m);
 	if (typeof requestLyricsReselect('m1', { text: PASTED }, d, 's1') === 'string') throw new Error('refused');
 
-	const s = sidecarFromMedia(m, T0);
-	expect(s.artifacts.lyricsOverrideText).toBe(PASTED);
-	const back = mediaFromSidecar(s);
+	const back = afterWipe(m)!;
 	expect(back.lyricsOverrideRef).toBe(editLyricsRef('m1', 1));
 	expect(back.lyricsOverrideText).toBe(PASTED);
 	expect(assignParams('align', back).pinnedText).toBe(PASTED);
 });
 
-test('a sidecar rewrite after a ref pick does not resurrect the abandoned paste', () => {
+test('a ref pick after a paste does not bring the abandoned paste back through a wipe', () => {
 	const d = deps();
 	const m = media();
 	d.mediaById.set('m1', m);
 	if (typeof requestLyricsReselect('m1', { text: PASTED }, d, 's1') === 'string') throw new Error('refused');
-	const pasteWrite = sidecarFromMedia(m, T0); // the sidecar written while the paste was pinned
-
 	if (typeof requestLyricsReselect('m1', { ref: STORED }, d, 's1') === 'string') throw new Error('refused');
-	const refWrite = sidecarFromMedia(m, T0 + 1000, pasteWrite);
 
-	// The pasted words belong TO the ref they were pinned under, so the pair moves together: a prev-write
-	// fallback keeping the text alone restores a media whose `pinnedRef` names one candidate and whose
-	// `pinnedText` is an abandoned paste, and the worker re-times the paste over it.
-	expect(refWrite.artifacts.lyricsOverrideRef).toBe(STORED);
-	expect(refWrite.artifacts.lyricsOverrideText).toBeUndefined();
-	expect(assignParams('align', mediaFromSidecar(refWrite)).pinnedText).toBeUndefined();
-
-	// An INDEX-ONLY media must not erase a pin the sidecar already recorded — the same preserve-prior rule
-	// the candidate set and the ref rely on.
-	const indexOnly = media({ lyricsOverrideRef: undefined, lyricsOverrideText: undefined });
-	const rewritten = sidecarFromMedia(indexOnly, T0 + 2000, pasteWrite);
-	expect(rewritten.artifacts.lyricsOverrideRef).toBe(editLyricsRef('m1', 1));
-	expect(rewritten.artifacts.lyricsOverrideText).toBe(PASTED);
-});
-
-test('once the host has changed the lyrics, a rewrite keeps a cleared pin cleared', () => {
-	const m = media({ lyricsEditRev: 3 });
-	const pinned = sidecarFromMedia({ ...m, lyricsOverrideRef: STORED }, T0);
-	// Back to automatic: the runtime clears the pin, and the sidecar must not restore it from `prev`.
-	const cleared = sidecarFromMedia(m, T0 + 1000, pinned);
-	expect(cleared.artifacts.lyricsOverrideRef).toBeUndefined();
-	expect(cleared.artifacts.lyricsEditRev).toBe(3);
+	// The pasted words belong TO the ref they were pinned under, so the pair moves together: a media whose
+	// `pinnedRef` names one candidate and whose `pinnedText` is an abandoned paste has the worker re-time the paste.
+	const back = afterWipe(m)!;
+	expect(back.lyricsOverrideRef).toBe(STORED);
+	expect(back.lyricsOverrideText).toBeUndefined();
+	expect(assignParams('align', back).pinnedText).toBeUndefined();
 });

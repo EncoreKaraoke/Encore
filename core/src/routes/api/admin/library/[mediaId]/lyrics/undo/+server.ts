@@ -7,7 +7,7 @@ import { requireAdmin } from '$lib/server/host-gate';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
 import { clampLyricsOffsetMs } from '$lib/contract';
-import { dropRestored, newestKept, requestLyricsUndo } from '$lib/server/jobs/lyrics-edit';
+import { requestLyricsUndo } from '$lib/server/jobs/lyrics-edit';
 import { adminSong, settleLyrics } from '$lib/server/media/admin-library-app';
 import { LYRICS_UNDO_USE } from '$lib/server/media/admin-lyrics';
 
@@ -34,17 +34,15 @@ export const POST: RequestHandler = async ({ request, cookies, params, locals })
 	if ((m.lyricsEditRev ?? 0) !== inverse.rev) return apiFail(409, 'stale');
 
 	let words;
-	let dropped: Promise<unknown> | undefined;
 	if (inverse.words) {
-		const previous = await newestKept(mediaId);
+		const previous = app.media.lyricsEdits(mediaId).at(-1);
 		const r = requestLyricsUndo(mediaId, inverse.rev, previous, app, locals.caller.singer?.id);
 		if (typeof r === 'string') return apiFail(409, 'stale', false, undefined, { reason: r });
 		words = r;
 		// Same tick as the change, so no other change's history write can land between them.
-		dropped = dropRestored(mediaId, previous!);
+		app.media.dropLyricsEdit(mediaId, previous!);
 	}
 	if (inverse.offsetMs !== undefined) m.lyricsOffsetMs = clampLyricsOffsetMs(inverse.offsetMs);
 	await settleLyrics(app, m, words, `admin:${locals.caller.adminVia}`);
-	await dropped;
 	return apiOk({});
 };

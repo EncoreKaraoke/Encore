@@ -282,7 +282,7 @@ export function ensureLayout(): void {
 	}
 	// The host's drop folder the README names; core only reads it, so its mode is left as made (#5279).
 	mkdirSync(join(mediaRoot(), 'library'), { recursive: true });
-	// Core-only: the authoritative sidecar records. Set explicitly, since the worker shares core's group.
+	// Core-only: the exported song records. Set explicitly, since the worker shares core's group.
 	mkdirSync(metaDir(), { recursive: true });
 	if (leftAlone(metaDir())) return;
 	try {

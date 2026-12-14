@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, expect, spyOn, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { QueueEntry } from '$lib/contract';
+import { EMPTY_SONG_PROFILE, type QueueEntry } from '$lib/contract';
 import type { Ws } from '$lib/server/ws/socket-data';
 
 // getApp() opens DATA_DIR: a temp one, never the checkout's ./data.
@@ -26,6 +26,18 @@ type Frame = { t: string; opId?: string; code?: string; rev?: number };
 const app = getApp();
 const room = createRoomChannel(app, createTvChannel(app));
 beforeAll(() => room.bind({} as never));
+// The rows the turns name, so the write-behind flush lands instead of retrying into later files (#5648).
+for (const id of ['m-e-1', 'm-e-2'])
+	app.media.upsert({
+		id,
+		source: 'youtube',
+		sourceRef: id,
+		title: id,
+		durationSec: 120,
+		stemStatus: 'ready',
+		lyricsStatus: 'ready',
+		songProfile: EMPTY_SONG_PROFILE
+	});
 
 const spies: { mockRestore(): void }[] = [];
 afterEach(() => spies.splice(0).forEach((s) => s.mockRestore()));
@@ -73,6 +85,7 @@ test("a phone's own line.remove of One more song's turn hands it to the next wai
 	room.envelope(maya.ws, remove('op-1', 'e-1'), room.depsFor(maya.ws));
 	expect(app.state.entries.map((e) => e.id)).toEqual(['e-2']);
 	expect(app.rooms.endAfter(app.activeRoomId)?.turnId).toBe('e-2');
+	expect(() => app.state.flushNow()).not.toThrow();
 });
 
 test("#4664: a phone's flood of cmd frames hears rate_limited past its burst, and another phone's op still lands", () => {

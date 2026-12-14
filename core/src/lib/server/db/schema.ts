@@ -282,15 +282,15 @@ export const media = sqliteTable('media', {
 	// One column, not a table: nothing queries inside it. NULL means the job has not run and the gate reads still-processing; an all-nulls profile INSIDE the JSON means analysis ran and found nothing, a FINISHED song. Losing that distinction strands a silent-vocal song forever.
 	songProfile: text('song_profile'),
 	lyricsRef: text('lyrics_ref'),
-	// An index copy of the authoritative sidecar, so a hydrate that has not read meta/ yet still knows each artifact's provenance.
+	// Every text source's document, with its provenance (LyricsCandidate[] as JSON).
 	lyricsCandidates: text('lyrics_candidates'),
-	// An index copy of the sidecar. NULL means no override, and ranking decides.
+	// NULL means no override, and ranking decides.
 	lyricsOverrideRef: text('lyrics_override_ref'),
-	// No file on disk holds this text until the worker writes it, so a restart between enqueue and dispatch needs this copy to re-derive the align job's params.
+	// No file on disk holds this text until the worker writes it, so a restart between enqueue and dispatch needs it to re-derive the align job's params.
 	lyricsOverrideText: text('lyrics_override_text'),
-	// An index copy of the sidecar's lyrics-fix rev, so a restart keeps the stale-save check.
+	// The host's lyrics-fix rev, so a restart keeps the stale-save check.
 	lyricsEditRev: integer('lyrics_edit_rev'),
-	// An index copy of the sidecar's whole-song lyrics nudge.
+	// The host's whole-song lyrics nudge.
 	lyricsOffsetMs: integer('lyrics_offset_ms'),
 	// Grouping by raw `artist` is useless, since that column holds the UPLOADER. NULL on a low-confidence parse: a heading is never a lie.
 	artistCanonical: text('artist_canonical'),
@@ -306,10 +306,28 @@ export const media = sqliteTable('media', {
 	year: integer('year'),
 	// The stems engine and model this song was made with (#3884): the D-46 remake and the upgrade guard read them.
 	separatorEngine: text('separator_engine'),
-	separatorModel: text('separator_model')
+	separatorModel: text('separator_model'),
+	// How each name field was obtained (FieldProvenance per field, as JSON), so a re-parse never undoes a citation or the host's rename.
+	provenance: text('provenance'),
+	// The source's own title and uploader as first seen, which a rename or a search refresh leaves alone. Set on insert only.
+	rawTitle: text('raw_title'),
+	rawUploader: text('raw_uploader'),
+	language: text('language'),
+	// The library's own facts about the song, which `Media` does not carry: set on insert, then only by their own writers.
+	addedAt: integer('added_at')
+		.notNull()
+		.$defaultFn(() => Date.now()),
+	fetchedAt: integer('fetched_at')
+		.notNull()
+		.$defaultFn(() => Date.now()),
+	// The lifetime total retention's LRU reads; `plays` answers WHEN.
+	playCount: integer('play_count').notNull().default(0),
+	lastPlayedAt: integer('last_played_at'),
+	// The host's Keep: retention never evicts the song, and a delete is refused.
+	kept: integer('kept', { mode: 'boolean' }).notNull().default(false)
 });
 
-/** ONE table rather than a column per taxonomy, so every browse query has the same shape and adding "decade" later needs no migration. The sidecar holds the authoritative copy. */
+/** ONE table rather than a column per taxonomy, so every browse query has the same shape and adding "decade" later needs no migration. */
 export const mediaTags = sqliteTable(
 	'media_tags',
 	{
@@ -323,6 +341,31 @@ export const mediaTags = sqliteTable(
 		// a song cannot carry the same tag twice
 		uniq: uniqueIndex('media_tags_unique_idx').on(t.mediaId, t.kind, t.value)
 	})
+);
+
+/** The host's earlier lyrics states, oldest first by `seq`, for Undo (docs/SERVER.md#lyrics-fixes). */
+export const mediaLyricsEdits = sqliteTable(
+	'media_lyrics_edits',
+	{
+		seq: integer('seq').primaryKey({ autoIncrement: true }),
+		mediaId: mediaRef('media_id').notNull(),
+		rev: integer('rev').notNull(),
+		// When this state was replaced.
+		at: integer('at').notNull(),
+		ref: text('ref'),
+		text: text('text')
+	},
+	(t) => ({ byMedia: index('media_lyrics_edits_media_idx').on(t.mediaId, t.seq) })
+);
+
+/** The host's "They're different": one row each way, so either song's rows alone keep the pair apart. */
+export const mediaNotSame = sqliteTable(
+	'media_not_same',
+	{
+		mediaId: mediaRef('media_id').notNull(),
+		otherId: mediaRef('other_id').notNull()
+	},
+	(t) => ({ pk: primaryKey({ columns: [t.mediaId, t.otherId] }) })
 );
 
 export const queueEntries = sqliteTable(
@@ -860,7 +903,7 @@ export const searchLog = sqliteTable(
 	})
 );
 
-/** The sidecar's `library.playCount` stays the authoritative total and drives LRU retention; this answers WHEN, which a counter cannot and `queue_entries` cannot either, being wiped every flush. Deliberately no `singer_id`. */
+/** `media.play_count` is the lifetime total and drives LRU retention; this answers WHEN, which a counter cannot and `queue_entries` cannot either, being wiped every flush. Deliberately no `singer_id`. */
 export const plays = sqliteTable(
 	'plays',
 	{

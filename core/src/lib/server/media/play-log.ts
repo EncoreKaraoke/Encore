@@ -1,5 +1,5 @@
-// One row per performance, the only thing that can answer WHEN. Does NOT replace the sidecar's
-// `library.playCount`, still authoritative for the lifetime total, and `queue_entries` cannot answer either:
+// One row per performance, the only thing that can answer WHEN. Does NOT replace `media.play_count`, the
+// lifetime total, which outlives a pruned play; and `queue_entries` cannot answer either:
 // it is deleted whole on every persistence flush. No singer column, by design.
 
 import { desc, eq, gte, sql } from 'drizzle-orm';
@@ -40,7 +40,7 @@ export class PlayLog {
 		return this.#count();
 	}
 
-	/** The question the sidecar counter cannot answer. */
+	/** The question the play_count counter cannot answer. */
 	totalSince(since: number): number {
 		return this.#count(since);
 	}

@@ -7,6 +7,8 @@ import { MediaRepository } from '$lib/server/media/repository';
 import type { Media } from '$lib/contract';
 import { EMPTY_SONG_PROFILE } from '$lib/contract';
 import { instrumentalKey } from '$lib/server/media/paths';
+import { media as mediaTable } from '$lib/server/db/schema';
+import { eq } from 'drizzle-orm';
 
 const media = (id: string, over: Partial<Media> = {}): Media => ({
 	id,
@@ -29,16 +31,20 @@ const processed = (id: string, over: Partial<Media> = {}) =>
 	});
 
 let repo: MediaRepository;
+let db: ReturnType<typeof migratedDb>;
 
 beforeEach(() => {
-	const db = migratedDb();
+	db = migratedDb();
 	repo = new MediaRepository(db);
 });
 
-describe('canonical metadata in the index', () => {
-	it('stores and reads back canonical artist/album/year', () => {
-		repo.upsert(processed('a'));
-		repo.setCanonical('a', { artist: 'Daft Punk', album: 'Discovery', year: 2001 });
+/** A processed song MusicBrainz named, as the worker's annotation writes it. */
+const named = (id: string, artist: string, over: Partial<Media> = {}) =>
+	processed(id, { artistCanonical: artist, annotation: { source: 'musicbrainz', confidence: 'high' }, ...over });
+
+describe('canonical metadata in the row', () => {
+	it('stores and reads back a cited canonical artist', () => {
+		repo.upsert(named('a', 'Daft Punk'));
 		expect(repo.artistFacets()).toEqual([{ artist: 'Daft Punk', count: 1 }]);
 	});
 
@@ -46,42 +52,18 @@ describe('canonical metadata in the index', () => {
 		// This is the low-confidence case: better no heading than a wrong one. An "Unknown" bucket of
 		// 40 songs would be the uploader-as-artist bug wearing a different hat.
 		repo.upsert(processed('a'));
-		repo.setCanonical('a', { artist: null, album: null, year: null });
 		expect(repo.artistFacets()).toEqual([]);
 	});
 
-	it('a partial patch (album/year OMITTED) leaves a previously-populated album/year intact', async () => {
-		// REGRESSION (FIX 2): album/year used to be written unconditionally, so the boot browse-sync —
-		// which passes them as null for most songs — re-nulled any populated album/year on EVERY restart.
-		// With the undefined-skip guard, omitting them means "do not touch".
-		const { media } = await import('$lib/server/db/schema');
-		const { eq } = await import('drizzle-orm');
-		const db = migratedDb();
-		const r = new MediaRepository(db);
-		r.upsert(processed('a'));
-
-		// A prior good write populated album + year.
-		r.setCanonical('a', { artist: 'Daft Punk', album: 'Discovery', year: 2001 });
-		// A later partial mirror knows only the artist (the boot browse-sync shape): omit album/year.
-		r.setCanonical('a', { artist: 'Daft Punk Deluxe' });
-
-		const row = db.select().from(media).where(eq(media.id, 'a')).all()[0]!;
-		expect(row.artistCanonical).toBe('Daft Punk Deluxe'); // artist updated
-		expect(row.album).toBe('Discovery'); // NOT re-nulled
-		expect(row.year).toBe(2001); // NOT re-nulled
-	});
-
-	it('an EXPLICIT null album/year still clears (a full authoritative mirror can un-set)', async () => {
-		const { media } = await import('$lib/server/db/schema');
-		const { eq } = await import('drizzle-orm');
-		const db = migratedDb();
-		const r = new MediaRepository(db);
-		r.upsert(processed('a'));
-		r.setCanonical('a', { artist: 'X', album: 'Y', year: 1999 });
-		r.setCanonical('a', { artist: 'X', album: null, year: null });
-		const row = db.select().from(media).where(eq(media.id, 'a')).all()[0]!;
-		expect(row.album).toBeNull();
-		expect(row.year).toBeNull();
+	it('a later write of the song leaves its album and year alone', () => {
+		// Album and year are not on Media: only an import writes them, so no ordinary write may re-null them.
+		repo.upsert(named('a', 'Daft Punk'));
+		db.update(mediaTable).set({ album: 'Discovery', year: 2001 }).where(eq(mediaTable.id, 'a')).run();
+		repo.upsert(named('a', 'Daft Punk Deluxe'));
+		const row = db.select().from(mediaTable).where(eq(mediaTable.id, 'a')).get()!;
+		expect(row.artistCanonical).toBe('Daft Punk Deluxe');
+		expect(row.album).toBe('Discovery');
+		expect(row.year).toBe(2001);
 	});
 });
 
@@ -115,14 +97,13 @@ describe('media tags (setTags/tagsOf machinery)', () => {
 describe('browse only shows singable songs', () => {
 	beforeEach(() => {
 		// two processed songs by one artist, one processed by another, and an UNPROCESSED one that must not appear
-		repo.upsert(processed('c1'));
-		repo.upsert(processed('c2'));
-		repo.upsert(processed('c3'));
-		repo.upsert(media('raw1')); // a plain search result — cannot be sung without vocals
-		repo.setCanonical('c1', { artist: 'Daft Punk', album: null, year: null });
-		repo.setCanonical('c2', { artist: 'Daft Punk', album: null, year: null });
-		repo.setCanonical('c3', { artist: 'Queen', album: null, year: null });
-		repo.setCanonical('raw1', { artist: 'Daft Punk', album: null, year: null });
+		repo.upsert(named('c1', 'Daft Punk'));
+		repo.upsert(named('c2', 'Daft Punk'));
+		repo.upsert(named('c3', 'Queen'));
+		// a plain search result — cannot be sung without vocals
+		repo.upsert(
+			media('raw1', { artistCanonical: 'Daft Punk', annotation: { source: 'musicbrainz', confidence: 'high' } })
+		);
 	});
 
 	it('artist facets count only ready songs, most first', () => {

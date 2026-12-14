@@ -86,7 +86,7 @@ export interface EncoreApp {
 	savedWorkers: SavedWorkers;
 	workerHub: WorkerHub;
 	mediaById: Map<string, Media>;
-	/** True until boot's sidecar restore has put back every song it will (#3451): until then a song missing from
+	/** True until boot's meta/ import has put back every song it will (#3451): until then a song missing from
 	 *  `mediaById` may only not be back yet, so a read answers `503 starting`, not `404`. */
 	restoringMedia: () => boolean;
 	/** Durable media catalog: write-behind store behind `mediaById` + the saved-karaoke library. */

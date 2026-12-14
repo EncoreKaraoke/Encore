@@ -348,10 +348,10 @@ on, so a `high` annotation is by construction good enough for the lookup that co
 re-fetch or a backfill would otherwise turn a known-good artist back into a guess. A `normalizer` value
 is always overwritable, because a citation beats a parse even at medium confidence.
 
-That rule needs memory, so the citation persists in all three layers: DB columns (the runtime catalog
-hydrates from the index synchronously at boot, before the async sidecar pass), the sidecar's
-`canonical.mbid` + `provenance.artist` (authoritative), and only ever as a complete source+confidence
-pair. A sidecar write also refuses to downgrade a citation back to a re-parse of the raw title — the
+That rule needs memory, so the citation persists on the `media` row: `mbid`, the annotation's
+source+confidence (only ever as a complete pair), and the per-field `provenance`, all exported to
+`meta/` with the row. Every write of the row decides its names again (`namesOf`, `names.ts`) from the
+row's earlier provenance, and refuses to downgrade a citation back to a re-parse of the raw title — the
 same regression, reintroduced through persistence.
 
 Album and year are deliberately **not** taken from MusicBrainz. Measured against the real service they
@@ -366,10 +366,10 @@ Split by **replaceability**, which makes backup and eviction policy obvious:
 
 | Class   | Default root         | Contents                                     | Policy                          |
 | ------- | -------------------- | -------------------------------------------- | ------------------------------- |
-| state   | `DATA_DIR`           | SQLite index, queue, singers, playback, jobs | small; back up                  |
+| state   | `DATA_DIR`           | SQLite: the library, queue, singers, jobs    | small; back up                  |
 | audio   | `ENCORE_AUDIO_DIR`   | native downloaded originals                  | unrecoverable; never auto-evict |
 | derived | `ENCORE_DERIVED_DIR` | stems, lyrics, captions, video, song colours | regenerable; first to evict     |
-| meta    | `ENCORE_META_DIR`    | authoritative sidecar JSON                   | tiny; portable; back up         |
+| meta    | `ENCORE_META_DIR`    | one-way JSON export of each song's row       | tiny; portable; back up         |
 
 Refs remain portable relative strings whose first segment selects the root:
 
@@ -387,9 +387,12 @@ meta/<id>.json
 work/<jobId>/
 ```
 
-`meta/<id>.json` is authoritative; SQLite is a rebuildable index. Sidecars preserve raw source
-metadata, canonical metadata with provenance/confidence, artifact refs, tags, and play history. IDs,
-not titles, name files. `safeMediaPath` performs containment per root.
+The `media` row is the truth (#5429), with its tags, lyrics edit history and "They're different" pairs
+in their own tables: raw source metadata, canonical metadata with per-field provenance, artifact refs,
+Keep, play count and last play, added and fetched dates. `meta/<id>.json` is a one-way export of it,
+written after every change, which boot imports for any song the database lacks, so `db:reset` keeps
+the library. Runtime code never reads it, and hand edits to it are not supported. IDs, not titles,
+name files. `safeMediaPath` performs containment per root.
 
 ### Audio policy
 
@@ -469,8 +472,8 @@ flight does not fail on the first completion. The worker measures per-stage wall
 progress stream it already emits (so no processor contains timing code) and reports it, plus what it
 actually ran, on `job:complete` — all additive optional fields, so an older worker still completes.
 
-`plays` is the same idea for performances: the sidecar's `playCount` remains the authoritative
-lifetime total, but a counter has no time axis, and `queue_entries` is wiped on every flush and on
+`plays` is the same idea for performances: `media.play_count` remains the lifetime total, but a
+counter has no time axis, and `queue_entries` is wiped on every flush and on
 boot. One row per play, deduped on `entryId` by a unique index so a restart cannot double-count the
 song that was on screen.
 

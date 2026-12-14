@@ -61,8 +61,8 @@ export function safeMediaPath(ref: string): string | null {
 	if (!contained) return null;
 	const { path: candidate, base, real } = contained;
 
-	// Never serve caches or the authoritative sidecar records through the public media route. `meta/`
-	// is the library's source of truth, not media to stream — and carries retained raw uploader metadata. Nor
+	// Never serve caches or the exported song records through the public media route. `meta/`
+	// is the library's backup, not media to stream — and carries retained raw uploader metadata. Nor
 	// `work/`, a job's scratch: no published ref names it, so nothing that plays needs it.
 	// Nor core's own state (#1213): the database and token by name always; DATA_DIR and auth/ whole only when strictly
 	// inside the root, or every song hides. Plain and real paths, case-folded for a case-insensitive volume (macOS).

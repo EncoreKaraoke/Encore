@@ -3,7 +3,6 @@
 
 import { isWaiting, type Media, type QueueEntry, type QueueOp } from '../../contract';
 import { librarySong, type PendingDeletes } from './library-manage';
-import { readSidecarInOrder, updateSidecar, type MediaSidecar } from './sidecar';
 
 /** A lead-in or a fade apart is one song; a live take or an extended mix is not. */
 export const SAME_SONG_SECONDS = 5;
@@ -62,39 +61,11 @@ export function likelyPairs(songs: readonly Media[], notSame: (id: string) => re
 	return pairs;
 }
 
-/** "They're different", on both songs, so either one's record alone keeps the pair apart. */
-export async function markDifferent(a: string, b: string): Promise<boolean> {
-	const note = (id: string, other: string) =>
-		updateSidecar(id, (s) => {
-			if (!s) return null;
-			s.library.notSame = [...new Set([...(s.library.notSame ?? []), other])];
-			return s;
-		});
-	const [x, y] = await Promise.all([note(a, b), note(b, a)]);
-	return x !== null && y !== null;
-}
-
-/** The kept song takes the other's plays, Keep and the earlier added date. */
-export function mergeLibrary(keep: MediaSidecar, drop: MediaSidecar | null): MediaSidecar {
-	if (!drop) return keep;
-	const lib = keep.library;
-	lib.playCount += drop.library.playCount;
-	lib.addedAt = Math.min(lib.addedAt, drop.library.addedAt);
-	const last = Math.max(lib.lastPlayedAt ?? 0, drop.library.lastPlayedAt ?? 0);
-	lib.lastPlayedAt = last || null;
-	if (drop.library.keep) lib.keep = true;
-	const notSame = [...new Set([...(lib.notSame ?? []), ...(drop.library.notSame ?? [])])].filter(
-		(id) => id !== keep.id && id !== drop.id
-	);
-	if (notSame.length) lib.notSame = notSame;
-	else delete lib.notSame;
-	return keep;
-}
-
 export interface MergeDeps {
 	mediaById: Map<string, Media>;
 	pendingDeletes: Pick<PendingDeletes, 'has'>;
 	state: { entries: readonly QueueEntry[]; applyQueueOp: (op: QueueOp) => unknown };
+	/** Moves `drop`'s history and library facts (plays, Keep, added date, pairs) to `keep`. */
 	moveHistory: (keep: Media, drop: Media) => void;
 	publishQueue: () => void;
 	/** The library delete, with no Undo window: the merge itself is the choice. */
@@ -103,13 +74,12 @@ export interface MergeDeps {
 
 /** One song from two. `drop`'s queued turns move to `keep` in their places; a `drop` playing now waits for its
  *  turn. The checks and every move run with no await between them, so a turn added meanwhile is always seen. */
-export async function mergeSongs(
+export function mergeSongs(
 	deps: MergeDeps,
 	keepId: string,
 	dropId: string
-): Promise<{ refused: 'unknown' | 'playing' } | { moved: number }> {
-	if (keepId === dropId || !librarySong(deps, keepId) || !librarySong(deps, dropId)) return { refused: 'unknown' };
-	const dropSide = await readSidecarInOrder(dropId);
+): { refused: 'unknown' | 'playing' } | { moved: number } {
+	if (keepId === dropId) return { refused: 'unknown' };
 	const keep = librarySong(deps, keepId);
 	const drop = librarySong(deps, dropId);
 	if (!keep || !drop) return { refused: 'unknown' };
@@ -128,6 +98,5 @@ export async function mergeSongs(
 	if (turns.length) deps.publishQueue();
 	deps.moveHistory(keep, drop);
 	deps.remove(dropId);
-	await updateSidecar(keepId, (s) => (s ? mergeLibrary(s, dropSide) : null));
 	return { moved: turns.length };
 }

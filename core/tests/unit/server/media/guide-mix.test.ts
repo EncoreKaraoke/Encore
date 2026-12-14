@@ -1,10 +1,7 @@
 // The guide mix through the CORE: the pure path decision, and the two round trips that decide whether a mix
-// survives a restart (the DB index and the authoritative sidecar). `guidePath` exists as a pure function so
+// survives a restart (the row, and the meta/ export a DB wipe imports). `guidePath` exists as a pure function so
 // that "a song with a mix NEVER also mounts a second element" is testable at all.
 import { test, expect, describe } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
-import { tmpdir } from 'node:os';
 import { guidePath, hasGuidingTrack, type Media } from '$lib/contract';
 import { guideMixKey, GUIDE_MIX_EXT } from '$lib/server/media/paths';
 import { derivedRefsOf } from '$lib/server/media/retention';
@@ -18,14 +15,8 @@ import { leasedHub } from '../jobs/leased-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
-import {
-	writeSidecar,
-	readSidecar,
-	sidecarFromMedia,
-	mediaFromSidecar,
-	clearArtifacts,
-	SIDECAR_SCHEMA
-} from '$lib/server/media/sidecar';
+import { exportFromFile } from '$lib/server/media/sidecar';
+import { afterWipe } from './db-wipe';
 
 const ready = (over: Partial<Media> = {}): Media =>
 	({
@@ -189,48 +180,34 @@ describe('setMediaGuideMix ties the mix to the stem generation that produced it'
 	});
 });
 
-describe('the sidecar round trip — a mix must survive a DB wipe', () => {
-	test('written to the sidecar, restored from it, and cleared by eviction', async () => {
-		// The sidecar is AUTHORITATIVE and the DB only its index: without this a DB wipe loses every mix.
-		const dir = mkdtempSync(join(tmpdir(), 'encore-guidemix-'));
-		const prev = process.env.ENCORE_META_DIR;
-		process.env.ENCORE_META_DIR = dir;
-		try {
-			const media = ready({ guideMixRef: guideMixKey('m1'), vocalsRef: 'derived/stems/m1-vocals.flac' });
-			await writeSidecar(sidecarFromMedia(media, Date.now()));
-
-			const back = await readSidecar('m1');
-			expect(back?.artifacts.guideMix).toBe('derived/stems/m1-guidemix.flac');
-			expect(back?.schema).toBe(SIDECAR_SCHEMA);
-			expect(mediaFromSidecar(back!).guideMixRef).toBe('derived/stems/m1-guidemix.flac');
-
-			// Eviction deletes the stems the mix is made of, so it must clear the mix ref too.
-			await clearArtifacts('m1');
-			const cleared = await readSidecar('m1');
-			expect(cleared?.artifacts.guideMix ?? null).toBeNull();
-			expect(mediaFromSidecar(cleared!).guideMixRef).toBeUndefined();
-		} finally {
-			if (prev === undefined) delete process.env.ENCORE_META_DIR;
-			else process.env.ENCORE_META_DIR = prev;
-			rmSync(dir, { recursive: true, force: true });
-		}
+describe('the meta/ round trip — a mix must survive a DB wipe', () => {
+	test('exported with the row and imported back', () => {
+		const back = afterWipe(ready({ guideMixRef: guideMixKey('m1'), vocalsRef: 'derived/stems/m1-vocals.flac' }));
+		expect(back?.guideMixRef).toBe('derived/stems/m1-guidemix.flac');
 	});
 
-	test('a schema-5 sidecar with no mix restores as absent — today s behaviour, unchanged', async () => {
-		const dir = mkdtempSync(join(tmpdir(), 'encore-guidemix-old-'));
-		const prev = process.env.ENCORE_META_DIR;
-		process.env.ENCORE_META_DIR = dir;
-		try {
-			const side = sidecarFromMedia(ready(), Date.now());
-			side.schema = 5;
-			delete (side.artifacts as { guideMix?: unknown }).guideMix;
-			await writeSidecar(side);
-			expect(mediaFromSidecar((await readSidecar('m1'))!).guideMixRef).toBeUndefined();
-		} finally {
-			if (prev === undefined) delete process.env.ENCORE_META_DIR;
-			else process.env.ENCORE_META_DIR = prev;
-			rmSync(dir, { recursive: true, force: true });
-		}
+	test('an older file with no mix imports as absent', () => {
+		const old = {
+			id: 'm1',
+			schema: 5,
+			origin: { source: 'youtube', sourceRef: 'abc', fetchedAt: 1 },
+			canonical: {
+				artist: null,
+				title: 'A Song',
+				album: null,
+				year: null,
+				genre: [],
+				language: null,
+				durationSec: 200
+			},
+			provenance: {},
+			artifacts: { audio: null, instrumental: 'derived/stems/m1-instrumental.flac', vocals: null, lyrics: null },
+			library: { tags: [], addedAt: 1, playCount: 0, lastPlayedAt: null },
+			raw: { uploader: null, rawTitle: 'A Song', thumbnail: null }
+		};
+		const x = exportFromFile('m1', old);
+		expect(x?.media.instrumentalRef).toBe('derived/stems/m1-instrumental.flac');
+		expect(x?.media.guideMixRef).toBeNull();
 	});
 });
 

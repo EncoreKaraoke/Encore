@@ -1,9 +1,7 @@
 // The boot library-maintenance passes (#3910), handed to runBootMaintenance (boot-maintenance.ts) by getApp(). They
 // read only what `deps` gives them, so they can be built without getApp() and app.ts stays construction.
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
 import type { BootTask } from './boot-maintenance';
-import { dataDir } from './db/index';
 import type { JobRepository } from './jobs/repository';
 import { BACKFILL_PRIORITY, needsLyricsBackfill } from './jobs/backfill';
 import { markLyricsQueued } from './jobs/process';
@@ -25,14 +23,7 @@ import {
 import { backfillVocalsRefs } from './media/vocals-backfill';
 import { isDigitalSilence, type ffmpegLoudnessProbe } from './media/loudness';
 import { safeMediaPath } from './media/local-files';
-import {
-	backfillSidecars,
-	canonicalsOf,
-	readAllSidecars,
-	readSidecarInOrder,
-	rebuildIndexFromMeta,
-	sweepSidecarTemps
-} from './media/sidecar';
+import { exportMissing, importSidecars, sweepSidecarTemps } from './media/sidecar';
 import type { Playlists } from './playlists/repository';
 import { slicer } from './slice';
 import type { JobType, Media, ServerEvent } from '../contract';
@@ -53,7 +44,7 @@ export interface BootPassDeps {
 	 *  (#4086). */
 	queued: () => readonly { mediaId: string }[];
 	scanLocalLibrary: () => Promise<void>;
-	/** The sidecar restore has put back every song it will (or failed): a missing song is now really missing (#3451). */
+	/** The meta/ import has put back every song it will (or failed): a missing song is now really missing (#3451). */
 	restored: () => void;
 	/** Called only once a pass runs, after getApp() has built the app they reach. */
 	publish: (e: ServerEvent) => void;
@@ -68,24 +59,6 @@ export interface BootPassDeps {
 	settled?: () => void;
 }
 
-/** Test-only (#1490): with ENCORE_TEST_BROWSE_SYNC_HOLD set, the browse sync waits after its read until that file
- * appears in DATA_DIR, so a probe can land renames mid-pass on any runner. It lets go on its own after
- * BROWSE_SYNC_HOLD_MS, so a core that never gets the file still runs its later boot tasks. */
-const BROWSE_SYNC_HOLD_MS = 60_000;
-async function browseSyncTestHold(): Promise<void> {
-	const name = process.env.ENCORE_TEST_BROWSE_SYNC_HOLD;
-	if (!name) return;
-	console.log('[core] browse index sync held for a test');
-	const until = Date.now() + BROWSE_SYNC_HOLD_MS;
-	while (!existsSync(join(dataDir(), name))) {
-		if (Date.now() >= until) {
-			console.warn(`[core] browse index sync hold timed out after ${BROWSE_SYNC_HOLD_MS / 1000} s, going on`);
-			return;
-		}
-		await new Promise((r) => setTimeout(r, 20));
-	}
-}
-
 /** The passes, in order. Each is ISOLATED: one throwing must not skip the rest, and its failure must be NAMED rather
  *  than folded into one catch that cannot say which pass died. */
 export function bootPasses(deps: BootPassDeps): BootTask[] {
@@ -93,55 +66,32 @@ export function bootPasses(deps: BootPassDeps): BootTask[] {
 	const isQueued = (id: string) => queued().some((e) => e.mediaId === id);
 	return [
 		{
-			name: 'sidecar restore + backfill',
+			name: 'meta/ import + export',
 			run: async () => {
-				// Both directions, which is what makes the volume portable: drop it on a new box, or delete the SQLite file, and the library comes back.
-				const restored = await rebuildIndexFromMeta({
-					hasMedia: (id) => mediaById.has(id),
-					// The row only: the song came from its sidecar, and the browse sync below writes its canonicals and tags.
-					upsert: (m) => {
-						mediaById.set(m.id, m);
-						mediaRepo.indexRow(m);
+				// A song in meta/ the database lacks is put back, which is what brings a library back after `db:reset`;
+				// a song with no file yet gets one, so the backup covers every song.
+				let imported: string[];
+				try {
+					imported = await importSidecars(mediaRepo);
+					const letIn = slicer();
+					for (const id of imported) {
+						await letIn();
+						const m = mediaRepo.byId(id);
+						if (m && !mediaById.has(id)) mediaById.set(id, m);
 					}
-				}).finally(deps.restored);
-				if (restored > 0) console.log(`[core] restored ${restored} media from sidecars in meta/`);
-				const written = await backfillSidecars(mediaRepo.all(), Date.now());
-				if (written > 0) console.log(`[core] backfilled ${written} sidecars into meta/`);
+				} finally {
+					deps.restored();
+				}
+				if (imported.length > 0) console.log(`[core] imported ${imported.length} media from meta/`);
+				const ids = mediaRepo.all().map((m) => m.id);
+				const written = await exportMissing(ids, (id) => mediaRepo.exportOf(id));
+				if (written > 0) console.log(`[core] exported ${written} media into meta/`);
 				const swept = await sweepSidecarTemps(Date.now());
 				if (swept > 0) console.log(`[core] removed ${swept} leftover sidecar temp files from meta/`);
 			}
 		},
 		{
-			name: 'browse index sync',
-			run: async () => {
-				// Its own pass because backfilling a sidecar does not go through upsert, so without it browse only sees songs touched since the process started.
-				let indexed = 0;
-				// One SQLite write per song, so a large library is synced in slices (#1297): 3,000 held the loop 12 s.
-				const letIn = slicer();
-				const snapshots = await readAllSidecars();
-				await browseSyncTestHold();
-				for (const snapshot of snapshots) {
-					await letIn();
-					// Read again in the song's write-queue turn, and apply before any other await: a rename made while
-					// the pass yielded is then either read here or written after this (#1305 review).
-					const sc = (await readSidecarInOrder(snapshot.id)) ?? snapshot;
-					const canonical = canonicalsOf(sc);
-					mediaRepo.setCanonical(sc.id, canonical);
-					// The tag index too, as a sidecar write does: the restore above writes the row alone (#2614).
-					if (sc.library.tags.length) mediaRepo.setTags(sc.id, 'tag', sc.library.tags);
-					// The RUNTIME map too, not just the index: hydrate ran synchronously while this pass is async, so DB-only mirroring leaves in-memory Media without canonicals for the process's life. Patch ONLY these fields — a wholesale replace undoes an entry that flipped to processing since hydrate.
-					const live = mediaById.get(sc.id);
-					if (live) {
-						if (canonical.artist) live.artistCanonical = canonical.artist;
-						if (canonical.title) live.titleCanonical = canonical.title;
-					}
-					indexed++;
-				}
-				if (indexed > 0) console.log(`[core] browse index synced from ${indexed} sidecars`);
-			}
-		},
-		{
-			// Up for grabs picks from the catalog, which the two passes above have only now filled and titled: a pick made
+			// Up for grabs picks from the catalog, which the pass above has only now filled: a pick made
 			// earlier in boot was empty or showed raw titles, and is reused for a minute. Pick afresh and tell the room (#2636).
 			name: 'up for grabs after the library',
 			run: async () => deps.publish(deps.roomSync())
@@ -216,7 +166,7 @@ export function bootPasses(deps: BootPassDeps): BootTask[] {
 				// In place, since the bytes are already here: no download and no Demucs run. Eviction is the wrong tool — it would drop those songs until re-processed.
 				const targets = planRecompress(mediaRepo.all());
 				if (targets.length === 0) return;
-				// Through upsert, so the sidecar follows. Only a vocals ref that names the converted (deleted) file moves: a
+				// Through upsert, so the export follows. Only a vocals ref that names the converted (deleted) file moves: a
 				// guide linked elsewhere stays (#4781).
 				const swap = (t: RecompressTarget) => {
 					const live = mediaById.get(t.mediaId);
@@ -270,12 +220,9 @@ export function bootPasses(deps: BootPassDeps): BootTask[] {
 				const edits = await editRefsByMedia(store);
 				// Counted in slices, so phones and the TV are answered while a large library is counted (#1297).
 				const sizes = await derivedBytesOfAll(ready, store, edits);
-				// The sidecar read waits behind a Keep still in the queue.
-				const { candidates, kept, keptBytes } = await evictionCandidates(
-					ready,
-					sizes,
-					playlists.lastAddedByOrigin(),
-					readSidecarInOrder
+				const libraries = mediaRepo.librariesById();
+				const { candidates, kept, keptBytes } = evictionCandidates(ready, sizes, playlists.lastAddedByOrigin(), (id) =>
+					libraries.get(id)
 				);
 				// Never strip a process out from under a live or queued entry: the LIVE queue, read now, so a restart
 				// mid-party keeps the playing song and a song queued since boot keeps its stems (#4086). Kept songs are
@@ -292,9 +239,11 @@ export function bootPasses(deps: BootPassDeps): BootTask[] {
 				let freed = 0;
 				let evicted = 0;
 				// Read again after the Keep read's await, just before the synchronous eviction: a song queued meanwhile stays.
-				const keptOrQueued = async (id: string) =>
-					(await readSidecarInOrder(id))?.library.keep === true || isQueued(id);
+				const keptOrQueued = (id: string) => mediaRepo.isKept(id) || isQueued(id);
+				// Each eviction is synchronous SQLite work, so a large library is evicted in slices (#1297).
+				const letIn = slicer();
 				for (const id of doomed) {
+					await letIn();
 					const live = mediaById.get(id);
 					if (!live) continue;
 					const bytes = await evictUnlessKept(

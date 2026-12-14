@@ -474,7 +474,7 @@ export function setMediaLyrics(
 			merged = mergeLyricsCandidate(merged, { ...c, ref });
 		}
 		media.lyricsCandidates = merged;
-		// The SHARED resolver, so a live completion and a sidecar restore can never disagree.
+		// The SHARED resolver, so a live completion and a meta/ import can never disagree.
 		const chosen = resolveLyricsRef(merged, media.lyricsOverrideRef);
 		if (chosen) {
 			media.lyricsRef = chosen; // only move the pointer if something is actually showable

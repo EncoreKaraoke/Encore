@@ -10,11 +10,9 @@ import {
 	maxProcessesPerSinger,
 	claimsStems,
 	claimedStemsRef,
-	stemsMissing,
 	forgetProcess,
 	type ProcessState
 } from './process';
-import { clearArtifacts } from '../media/sidecar';
 import type { MediaStore } from '../media/store';
 
 const STORE_CHECK_MS = 2_000;
@@ -80,8 +78,6 @@ export async function startProcess(
 		return capped ? s : { ...s, maxProcessesPerSinger: PROCESSES_UNCAPPED };
 	};
 	const stemsOnDisk = () => present;
-	const media = app.mediaById.get(mediaId);
-	const missing = !!media && stemsMissing(media, { jobs: app.jobs, stemsOnDisk });
 	const job = requestProcess(
 		mediaId,
 		{ jobs: app.jobs, mediaById: app.mediaById, state: app.state, now: app.now, getSettings, stemsOnDisk },
@@ -91,8 +87,6 @@ export async function startProcess(
 	// The media just flipped to a processing file: persist it so a restart mid-process still knows its stems are pending.
 	const m = app.mediaById.get(mediaId);
 	if (m) app.media.upsert(m);
-	// upsert's sidecar merge keeps the old refs; see clearArtifacts.
-	if (missing) await clearArtifacts(mediaId);
 	// Show the live bar, THEN kick the dispatcher. The order is load-bearing: dispatch's unservable sweep says
 	// `unservable: true` once, and a status published after it without the flag reads on every phone as "the stall
 	// cleared". A repeat request gets the same deduped job, so this frame carries the hub's current verdict itself.
@@ -173,8 +167,6 @@ async function forgetMissing(app: JobsDeps, mediaId: string): Promise<void> {
 	if (!media) return;
 	forgetProcess(media, app.jobs);
 	app.media.upsert(media);
-	// upsert's sidecar merge would restore the refs just cleared; see clearArtifacts.
-	await clearArtifacts(mediaId);
 	// A job filed while the files were cleared (another add, a Try again) already told the room it is being made.
 	if (hasLiveJob(app, mediaId)) return;
 	// `canceled` is eviction's quiet exit: open phones settle the song to not made.

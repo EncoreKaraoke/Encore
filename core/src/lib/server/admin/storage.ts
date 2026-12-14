@@ -21,7 +21,6 @@ import {
 	evictUnlessKept,
 	retentionCapBytes
 } from '../media/retention';
-import { readSidecarInOrder } from '../media/sidecar';
 import { THUMB_DIR, thumbFileOf, thumbRef } from '../media/thumbs';
 
 /** A-13: "Songs nobody sang in 90 days can go." */
@@ -62,11 +61,8 @@ async function clearPlan(app: StorageApp) {
 	const ready = app.media.listReady().filter((m) => !app.pendingDeletes.has(m.id));
 	const edits = await editRefsByMedia(app.mediaStore);
 	const sizes = await derivedBytesOfAll(ready, app.mediaStore, edits);
-	const { candidates, kept } = await evictionCandidates(
-		ready,
-		sizes,
-		app.playlists.lastAddedByOrigin(),
-		readSidecarInOrder
+	const { candidates, kept } = evictionCandidates(ready, sizes, app.playlists.lastAddedByOrigin(), (id) =>
+		app.media.libraryOf(id)
 	);
 	const inLine = new Set(app.state.entries.map((e) => e.mediaId));
 	const cutoff = app.now() - CLEAR_AFTER_MS;
@@ -86,7 +82,7 @@ async function clearPlan(app: StorageApp) {
 export async function storageOf(app: StorageApp): Promise<StorageInfo> {
 	const cap = retentionCapBytes();
 	const ready = app.media.listReady().filter((m) => !app.pendingDeletes.has(m.id));
-	const used = (await librarySizes(ready, app.mediaStore, cap)).totalBytes;
+	const used = (await librarySizes(ready, app.mediaStore, cap, (id) => app.media.libraryOf(id))).totalBytes;
 	const disk = await statfs(mediaRoot());
 	const diskFree = disk.bavail * disk.bsize;
 	const room = await space(app);
@@ -135,8 +131,8 @@ export async function clearStorage(
 	let clearedBytes = 0;
 	let skipped = 0;
 	const queued = (id: string) => app.state.entries.some((e) => e.mediaId === id);
-	// Read again after the Keep read's await, as the boot pass does (#4086): a song queued meanwhile stays (#4524).
-	const keptOrQueued = async (id: string) => (await readSidecarInOrder(id))?.library.keep === true || queued(id);
+	// Read again just before each eviction, as the boot pass does (#4086): a song kept or queued meanwhile stays (#4524).
+	const keptOrQueued = (id: string) => app.media.isKept(id) || queued(id);
 	for (const planned of plan.songs) {
 		const live: Media | undefined = app.mediaById.get(planned.id);
 		if (!live || queued(live.id)) {

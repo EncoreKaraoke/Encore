@@ -59,7 +59,7 @@ async function sized(app: ChecksDeps, cap: number | null): Promise<{ median: num
 	const key = `${cap}:${JSON.stringify(ready)}`;
 	const { last } = sizedFor(app);
 	if (last && last.key === key && app.now() - last.at < SIZES_EVERY_MS) return last;
-	const sizes = await librarySizes(ready, app.mediaStore, cap);
+	const sizes = await librarySizes(ready, app.mediaStore, cap, (id) => app.media.libraryOf(id));
 	const bytes = Object.values(sizes.songs)
 		.map((s) => s.bytes)
 		.filter((b) => b > 0)

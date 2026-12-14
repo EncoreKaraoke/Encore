@@ -131,7 +131,6 @@ export async function libraryPage(
 		songs = songs.filter((m) => (d.openReports.get(m.id) ?? 0) > 0 || classOf(m, d) === 'cant' || noLyrics(m));
 	else if (q.show === 'making') songs = songs.filter((m) => classOf(m, d) === 'queued');
 	else if (q.show === 'kept') {
-		// shortcut: Keep lives in each song's sidecar, so this filter reads every one; a `kept` column if it is slow.
 		const kept = await Promise.all(songs.map((m) => d.kept(m.id)));
 		songs = songs.filter((_, i) => kept[i]);
 	}

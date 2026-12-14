@@ -129,7 +129,7 @@ test('a phone of the singer or partner that redials during the intro is told onc
 	const cy1 = await phone('cy');
 	const deps = room.depsFor(anySide!);
 	deps.mediaById.set(media.id, media);
-	app.media.indexRow(media);
+	app.media.upsert(media);
 	deps.state.hydrate(
 		[
 			{

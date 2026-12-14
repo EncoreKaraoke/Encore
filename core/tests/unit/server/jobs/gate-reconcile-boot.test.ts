@@ -56,7 +56,7 @@ function harness(): Harness {
 	const db = migratedDb();
 	const jobs = new JobRepository(db, new AttemptLedger(db));
 	const persisted: string[] = [];
-	const mediaRepo = new MediaRepository(db, (m) => persisted.push(m.id));
+	const mediaRepo = new MediaRepository(db, (id) => persisted.push(id));
 	return {
 		jobs,
 		mediaRepo,

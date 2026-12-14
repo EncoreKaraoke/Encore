@@ -71,6 +71,13 @@ const legacyLyricsRef = (id: string): Media => ({
 	lyricsRef: lyricsKey(id)
 });
 
+/** The song with an artist MusicBrainz named, as the worker's annotation writes it. */
+const by = (m: Media, artist: string): Media => ({
+	...m,
+	artistCanonical: artist,
+	annotation: { source: 'musicbrainz', confidence: 'high' }
+});
+
 let repo: MediaRepository;
 
 describe('every browse reader answers readiness the same way', () => {
@@ -79,22 +86,14 @@ describe('every browse reader answers readiness the same way', () => {
 		// Ready rows are 'a' (finished) and 'h' (legacy lyricsRef). Five not-ready rows share artist 'The Band'
 		// with a, so a leak INFLATES that facet count and lengthens its filter; each not-ready row also holds
 		// its tag ALONE, so the tag readers name WHICH row leaked rather than only reporting a wrong total.
-		repo.upsert(finished('a'));
-		repo.upsert(midAlign('b'));
-		repo.upsert(midAlign('c'));
-		repo.upsert(unacquired('d'));
-		repo.upsert(stemsQueued('e'));
-		repo.upsert(stemsReadyNoArtifact('f'));
-		repo.upsert(lyricsNeverRan('g'));
-		repo.upsert(legacyLyricsRef('h'));
-		repo.setCanonical('a', { artist: 'The Band' });
-		repo.setCanonical('b', { artist: 'The Band' });
-		repo.setCanonical('c', { artist: 'Other' });
-		repo.setCanonical('d', { artist: 'The Band' });
-		repo.setCanonical('e', { artist: 'The Band' });
-		repo.setCanonical('f', { artist: 'The Band' });
-		repo.setCanonical('g', { artist: 'The Band' });
-		repo.setCanonical('h', { artist: 'Legacy Library' });
+		repo.upsert(by(finished('a'), 'The Band'));
+		repo.upsert(by(midAlign('b'), 'The Band'));
+		repo.upsert(by(midAlign('c'), 'Other'));
+		repo.upsert(by(unacquired('d'), 'The Band'));
+		repo.upsert(by(stemsQueued('e'), 'The Band'));
+		repo.upsert(by(stemsReadyNoArtifact('f'), 'The Band'));
+		repo.upsert(by(lyricsNeverRan('g'), 'The Band'));
+		repo.upsert(by(legacyLyricsRef('h'), 'Legacy Library'));
 		repo.setTags('a', 'tag', ['acoustic']);
 		repo.setTags('b', 'tag', ['acoustic']);
 		repo.setTags('c', 'tag', ['ballad']);
@@ -208,8 +207,7 @@ describe('every browse reader answers readiness the same way', () => {
 describe('the same invariants hold for a library of finished songs alone', () => {
 	it('a finished-only library agrees across all five readers', () => {
 		const r = new MediaRepository(migratedDb());
-		r.upsert(finished('a'));
-		r.setCanonical('a', { artist: 'The Band' });
+		r.upsert(by(finished('a'), 'The Band'));
 		r.setTags('a', 'tag', ['acoustic']);
 
 		expect(r.listReady().map((m) => m.id)).toEqual(['a']);

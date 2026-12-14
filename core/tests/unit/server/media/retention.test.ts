@@ -7,7 +7,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Media, ServerEvent } from '$lib/contract';
 import { bootPasses } from '$lib/server/boot-passes';
-import { queueSidecarTask, readSidecar, sidecarFromMedia, writeSidecar } from '$lib/server/media/sidecar';
 import {
 	retentionCapBytes,
 	isLegacyStemRef,
@@ -311,18 +310,18 @@ describe('planEviction', () => {
 
 describe('the eviction pass: a save counts as use (proposal 36)', () => {
 	const song = (id: string) => ({ id, source: 'youtube' as const, sourceRef: `ref-${id}` });
-	const sides: Record<string, { library: { lastPlayedAt: number | null; addedAt?: number; keep?: boolean } }> = {
-		saved: { library: { lastPlayedAt: 100 } },
-		played: { library: { lastPlayedAt: 500 } },
-		kept: { library: { lastPlayedAt: 50, keep: true } },
-		fresh: { library: { lastPlayedAt: null, addedAt: 300 } }
+	const libs: Record<string, { lastPlayedAt: number | null; addedAt: number; kept: boolean }> = {
+		saved: { lastPlayedAt: 100, addedAt: 0, kept: false },
+		played: { lastPlayedAt: 500, addedAt: 0, kept: false },
+		kept: { lastPlayedAt: 50, addedAt: 0, kept: true },
+		fresh: { lastPlayedAt: null, addedAt: 300, kept: false }
 	};
 	const ready = ['saved', 'played', 'kept', 'fresh'].map(song);
-	const read = async (id: string) => sides[id] ?? null;
+	const read = (id: string) => libs[id];
 
-	it('takes the later of the last play and the latest save, so a saved song outlives a newer unsaved one', async () => {
+	it('takes the later of the last play and the latest save, so a saved song outlives a newer unsaved one', () => {
 		const savedAt = new Map([['youtube\u0000ref-saved', 900]]);
-		const { candidates, kept, keptBytes } = await evictionCandidates(ready, [10, 10, 10, 10], savedAt, read);
+		const { candidates, kept, keptBytes } = evictionCandidates(ready, [10, 10, 10, 10], savedAt, read);
 		expect(candidates.map((c) => [c.mediaId, c.lastUsedAt])).toEqual([
 			['saved', 900],
 			['played', 500],
@@ -335,8 +334,8 @@ describe('the eviction pass: a save counts as use (proposal 36)', () => {
 		expect(planEviction(candidates, 20, kept)).toEqual(['fresh', 'played']);
 	});
 
-	it('without the save, the same song is the first to go', async () => {
-		const { candidates, kept } = await evictionCandidates(ready, [10, 10, 10, 10], new Map(), read);
+	it('without the save, the same song is the first to go', () => {
+		const { candidates, kept } = evictionCandidates(ready, [10, 10, 10, 10], new Map(), read);
 		expect(planEviction(candidates, 20, kept)).toEqual(['saved', 'fresh']);
 	});
 });
@@ -747,9 +746,16 @@ describe("the boot pass 'derived eviction' (boot-passes.ts)", () => {
 		const upserted: Media[] = [];
 		const published: ServerEvent[] = [];
 		const savedAt = new Map(songs.map((m, i) => [`youtube\u0000${m.sourceRef}`, i + 1]));
+		const kept = new Set<string>();
 		const pass = bootPasses({
 			mediaById: new Map(songs.map((m) => [m.id, m])),
-			mediaRepo: { listReady: () => songs, upsert: (m: Media) => void upserted.push({ ...m }) } as never,
+			mediaRepo: {
+				listReady: () => songs,
+				upsert: (m: Media) => void upserted.push({ ...m }),
+				librariesById: () =>
+					new Map(songs.map((m) => [m.id, { addedAt: 0, playCount: 0, lastPlayedAt: null, kept: kept.has(m.id) }])),
+				isKept: (id: string) => kept.has(id)
+			} as never,
 			jobs: {
 				supersedeForRerun: () => false,
 				findLive: () => null,
@@ -766,7 +772,7 @@ describe("the boot pass 'derived eviction' (boot-passes.ts)", () => {
 			dispatch: () => {}
 		}).find((t) => t.name === 'derived eviction')!;
 		const onDisk = (id: string) => existsSync(join(root, 'derived', 'stems', `${id}-instrumental.m4a`));
-		return { songs, pass, upserted, published, onDisk };
+		return { songs, pass, upserted, published, onDisk, kept };
 	}
 
 	it('evicts the least recently saved song no queued entry holds, persists it unmade, and tells the phones', async () => {
@@ -783,15 +789,9 @@ describe("the boot pass 'derived eviction' (boot-passes.ts)", () => {
 		expect(['a', 'b', 'c'].map(onDisk)).toEqual([true, true, false]);
 	});
 
-	it('plans from a Keep still queued behind its write: the kept song stays and the next one goes instead', async () => {
-		const { songs, pass, onDisk } = library();
-		await writeSidecar(sidecarFromMedia(songs[1]!, 0));
-		// A Keep tapped just before boot, its write not landed yet.
-		void queueSidecarTask('b', async () => {
-			await Bun.sleep(30);
-			const s = (await readSidecar('b'))!;
-			await writeSidecar({ ...s, library: { ...s.library, keep: true } });
-		});
+	it('plans from the Keep on the row: the kept song stays and the next one goes instead', async () => {
+		const { pass, onDisk, kept } = library();
+		kept.add('b');
 		await pass.run();
 		expect(['a', 'b', 'c'].map(onDisk)).toEqual([true, true, false]);
 	});

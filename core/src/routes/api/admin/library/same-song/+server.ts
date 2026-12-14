@@ -6,14 +6,11 @@ import { requireAdmin } from '$lib/server/host-gate';
 import { apiOk } from '$lib/server/http/api';
 import { librarySong } from '$lib/server/media/library-manage';
 import { likelyPairs } from '$lib/server/media/same-song';
-import { readSidecar } from '$lib/server/media/sidecar';
 
-export const GET: RequestHandler = async ({ cookies, locals }) => {
+export const GET: RequestHandler = ({ cookies, locals }) => {
 	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	const app = getApp();
 	const songs = [...app.mediaById.values()].filter((m) => librarySong(app, m.id));
-	const notSame = new Map<string, string[]>();
-	await Promise.all(songs.map(async (m) => notSame.set(m.id, (await readSidecar(m.id))?.library.notSame ?? [])));
-	return apiOk({ pairs: likelyPairs(songs, (id) => notSame.get(id) ?? []) });
+	return apiOk({ pairs: likelyPairs(songs, (id) => app.media.notSameOf(id)) });
 };

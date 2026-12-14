@@ -169,7 +169,7 @@ export function seedPrototypeLibrary(mediaDir: string, now = Date.now()): number
 				addedAt: extra ? now - (admin.NOW - extra.added) : now,
 				playCount: s.sung,
 				lastPlayedAt: null,
-				// As setKeep writes it: present only when kept.
+				// As a v7 sidecar carried it: present only when kept.
 				...(extra?.kept ? { keep: true } : {})
 			},
 			// The title alone: the Library's row shows it apart from the artist, as the prototype does.

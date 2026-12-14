@@ -3,9 +3,8 @@
 import type { Job, Media } from '../../contract';
 import { clampLyricsOffsetMs, resolveLyricsRef } from '../../contract';
 import { editLyricsRef, retimeLyrics, type ProcessDeps } from './process';
-import { readSidecar, updateSidecar } from '../media/sidecar';
 
-/** One earlier lyrics state, as Undo restores it. Kept only in the sidecar. */
+/** One earlier lyrics state, as Undo restores it (`media_lyrics_edits`). It never rides the wire. */
 export interface LyricsEditSnapshot {
 	rev: number;
 	/** When this state was replaced. */
@@ -58,31 +57,6 @@ export function snapshotOf(m: Media, at: number): LyricsEditSnapshot {
 		...(m.lyricsOverrideRef ? { ref: m.lyricsOverrideRef } : {}),
 		...(m.lyricsOverrideText ? { text: m.lyricsOverrideText } : {})
 	};
-}
-
-/** `history` with `snap` on the end, oldest dropped past the cap. */
-export function pushHistory(history: readonly LyricsEditSnapshot[] | undefined, snap: LyricsEditSnapshot) {
-	return [...(history ?? []), snap].slice(-LYRICS_HISTORY_MAX);
-}
-
-/** The newest kept state, which Undo would restore. */
-export async function newestKept(mediaId: string): Promise<LyricsEditSnapshot | undefined> {
-	return (await readSidecar(mediaId))?.artifacts.lyricsEditHistory?.at(-1);
-}
-
-/** How many states Undo can still go back through. */
-export async function keptCount(mediaId: string): Promise<number> {
-	return (await readSidecar(mediaId))?.artifacts.lyricsEditHistory?.length ?? 0;
-}
-
-/** Forget `restored`, which Undo just put back. Call in the same tick as the undo. */
-export function dropRestored(mediaId: string, restored: LyricsEditSnapshot): Promise<unknown> {
-	return updateSidecar(mediaId, (s) => {
-		const history = s?.artifacts.lyricsEditHistory ?? [];
-		const at = history.findLastIndex((h) => h.rev === restored.rev && h.at === restored.at);
-		if (!s || at < 0) return null;
-		return { ...s, artifacts: { ...s.artifacts, lyricsEditHistory: history.toSpliced(at, 1) } };
-	});
 }
 
 /** Show the words the new state names: at once when that document exists, else from a re-time. */
