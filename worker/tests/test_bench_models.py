@@ -90,6 +90,15 @@ def test_refused_arms_exit_2(arm: str) -> None:
     assert stopped.value.code == 2
 
 
+def test_the_sizes_arm_runs_only_checkpoints_and_batches_the_worker_takes() -> None:
+    from encore_worker.host.config import ASR_MODELS
+
+    for model_id in bm.ASR_SIZE_MODELS:
+        checkpoint, _, batch = model_id.removeprefix("shipped:whisper-").partition("@")
+        assert checkpoint in ASR_MODELS and int(batch) in (4, 8, 16), model_id
+    assert "shipped:whisper-base@16" in bm.ASR_SIZE_MODELS  # the GPU's shipped pick is the baseline row
+
+
 def test_only_torchaudio_bundles_load_as_pickles(tmp_path: Path) -> None:
     assert {"HUBERT_ASR_LARGE", "HUBERT_ASR_XLARGE"} == bm.TORCHAUDIO_BUNDLES
     with pytest.raises(SystemExit) as stopped:

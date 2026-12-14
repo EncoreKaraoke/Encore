@@ -652,8 +652,9 @@ def free_disk_gb(path: str) -> float | None:
 #: From 8 cores: 3 queued songs 17-22% sooner at 8-12 cores (docs/arch/05-worker.md §9.2, #4679).
 #: Physical cores where they can be read, so a 4-core 8-thread box keeps 1 (#5598).
 TWO_JOBS_MIN_CORES = 8
-#: 23, not 24: Linux reports a 24 GB box as about 23.4 GiB once the kernel's reserve is out (#4614).
-TWO_JOBS_MIN_RAM_GB = 23.0
+#: 15, not 16: Linux reports a 16 GB box as about 15.5 GiB once the kernel's reserve is out (#4614). At 8
+#: cores and 16 GB, 2 jobs finished 3 queued songs in 387 s against 476 s, peaking at 7.0 GiB RSS (#4679).
+TWO_JOBS_MIN_RAM_GB = 15.0
 
 
 def resolve_concurrency(
