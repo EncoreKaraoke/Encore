@@ -3,6 +3,7 @@
 import type { TvSnapshot } from '$lib/contract';
 import type { PersonRef } from '$lib/contract/roles';
 import { t } from '$lib/copy/en-tv';
+import { plainName, type NameMark } from '../names';
 
 export type AttractState = 'default' | 'joined' | 'waiting' | 'expired' | 'full';
 
@@ -35,27 +36,32 @@ export function arrival(before: readonly string[] | undefined, newest: TvSnapsho
 /** The OPEN sign lit, the hero's halo humming: only while the door is open (R4C-04). */
 export const lit = (s: AttractState): boolean => s === 'default' || s === 'joined';
 
-const nameOf = (tv: TvSnapshot, id: string | undefined) => (id && tv.people[id]?.firstName) || '';
-
 /** The live line in the default and joined states (T-01 §5). T-01 never has a song on stage (DL-BLD-152), so it
- *  reads the line, never `now`. */
-export function liveLine(tv: TvSnapshot): string {
+ *  reads the line, never `now`. A name not in `people` drops its clause: with no singer named the line falls back to
+ *  the pick line, and a duet with no partner named reads as a solo. */
+export function liveLine(tv: TvSnapshot, mark: NameMark = plainName): string {
+	const nameOf = (id: string | undefined) => {
+		const name = id && tv.people[id]?.firstName;
+		return name ? mark(name) : null;
+	};
 	const n = tv.here.count;
 	if (n === 0) return t.tv.t01.live.none;
-	if (n === 1) return t.tv.t01.live.one(nameOf(tv, tv.here.newest[0]?.singerId));
+	const one = n === 1 ? nameOf(tv.here.newest[0]?.singerId) : null;
+	if (one) return t.tv.t01.live.one(one);
 	// A duet first in line names both singers: "{a} & {b} sing first" (#5271 nit 3).
-	const both = (turn: { singer: PersonRef; partner: PersonRef | null }) => {
-		const a = nameOf(tv, turn.singer.singerId);
-		return turn.partner ? `${a} ${t.tv.chip.and} ${nameOf(tv, turn.partner.singerId)}` : a;
+	const who = (turn: { singer: PersonRef; partner: PersonRef | null }) => {
+		const a = nameOf(turn.singer.singerId);
+		const b = turn.partner && nameOf(turn.partner.singerId);
+		return a && { who: b ? `${a} ${t.tv.chip.and} ${b}` : a, duet: !!b };
 	};
-	const first = tv.line.turns[0];
-	if (first) return t.tv.t01.live.first(n, both(first), !!first.partner);
+	const first = n > 1 && tv.line.turns[0] && who(tv.line.turns[0]);
+	if (first) return t.tv.t01.live.first(n, first.who, first.duet);
 	return t.tv.t01.live.pick(n);
 }
 
 /** Each state's words: the hero, the address line around the bold address, and the live line. */
-export function attractCopy(tv: TvSnapshot, s: AttractState) {
-	const copy = attractWords(tv, s);
+export function attractCopy(tv: TvSnapshot, s: AttractState, mark: NameMark = plainName) {
+	const copy = attractWords(tv, s, mark);
 	// #5273: no address phones can open, so no "go to" line and nothing to scan (the waiting hero); the plate says it
 	// can't show a code.
 	if (tv.room.address) return copy;
@@ -63,7 +69,7 @@ export function attractCopy(tv: TvSnapshot, s: AttractState) {
 	return { ...copy, hero, address: ['', '', ''] as const };
 }
 
-function attractWords(tv: TvSnapshot, s: AttractState) {
+function attractWords(tv: TvSnapshot, s: AttractState, mark: NameMark) {
 	const addr = tv.room.address;
 	if (s === 'waiting')
 		return { hero: t.tv.t01.waiting.hero, address: t.tv.t01.waiting.address(addr), live: t.tv.t01.waiting.live };
@@ -71,5 +77,5 @@ function attractWords(tv: TvSnapshot, s: AttractState) {
 		return { hero: t.tv.t01.expired.hero, address: t.tv.t01.expired.address(addr), live: t.tv.t01.expired.live };
 	if (s === 'full')
 		return { hero: t.tv.t01.full.hero, address: t.tv.t01.full.address(addr), live: t.tv.t01.full.live(tv.room.cap) };
-	return { hero: t.tv.t01.hero, address: t.tv.t01.address(addr), live: liveLine(tv) };
+	return { hero: t.tv.t01.hero, address: t.tv.t01.address(addr), live: liveLine(tv, mark) };
 }

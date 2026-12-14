@@ -4,12 +4,10 @@
   `transform`, still under reduced motion. Nothing is focusable (TVS-33). -->
 <script lang="ts">
 	import type { TvMaking, TvSnapshot } from '$lib/contract';
-	import { t } from '$lib/copy/en-tv-screens';
-	import Alert from '$lib/components/enc/icons/Alert.svelte';
-	import Check from '$lib/components/enc/icons/Check.svelte';
-	import Clock from '$lib/components/enc/icons/Clock.svelte';
-	import Music from '$lib/components/enc/icons/Music.svelte';
 	import TvChip from '../chips/TvChip.svelte';
+	import TvSteps from '../steps/TvSteps.svelte';
+	import Named from '../Named.svelte';
+	import { markName } from '../names';
 	import TvCorner from '../qr/TvCorner.svelte';
 	import HostChip from '../notices/HostChip.svelte';
 	import RoomNotice from '../notices/RoomNotice.svelte';
@@ -24,12 +22,11 @@
 	const EMPTY: TvMaking = { songId: '', title: '', artist: '', for: { singerId: '' }, steps: [], pct: 0 };
 	const making = $derived(tv.scenePayload.scene === 'making' ? tv.scenePayload.making : EMPTY);
 
-	const view = $derived(makingView(tv, making));
+	const view = $derived(makingView(tv, making, markName));
 	const singer = $derived(views.person(making.for.singerId));
 	const partner = $derived(making.partner ? views.person(making.partner.singerId) : null);
 	const host = $derived(views.host);
 	const notices = $derived(views.notices);
-	const ICON = { done: Check, working: Music, next: Clock, failed: Alert };
 
 	// T-05 §3 at font scale 1.3: the footer folds first, then the song line; the hero and the steps always stay.
 	let col = $state<HTMLElement>();
@@ -84,23 +81,10 @@
 		</div>
 		<h1 class="hero" bind:this={hero}><bdi>{view.hero}</bdi></h1>
 		{#if view.song}<p class="song" dir="auto" bind:this={song}>{view.song}</p>{/if}
-		<ol class="steps" data-region="steps" bind:this={steps}>
-			{#each view.steps as step (step.job)}
-				{@const Icon = ICON[step.state]}
-				<li class="step" data-state={step.state} data-job={step.job}>
-					<Icon aria-hidden="true" class="ic" />
-					<span class="name">{t.tv.t05.step[step.job]}</span>
-					<span class="pill">
-						{#if step.state === 'working'}<span class="spin" aria-hidden="true"></span>{/if}
-						{#if step.state === 'done'}<Check aria-hidden="true" class="pic" />{/if}
-						{t.tv.t05.pill[step.state]}
-					</span>
-				</li>
-			{/each}
-		</ol>
+		<TvSteps steps={view.steps} bind:el={steps} />
 		<!-- TVS-17: a live room notice takes the footer's place for its 5 s. -->
 		<RoomNotice notices={notices}>
-			{#if view.footer}<p class="foot" bind:this={foot}>{view.footer}</p>{/if}
+			{#if view.footer}<p class="foot" bind:this={foot}><Named text={view.footer} /></p>{/if}
 		</RoomNotice>
 	</div>
 	{#if host}
@@ -166,101 +150,18 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
-	/* A step changing state repaints only its row (TVS-25c). */
-	.steps {
-		display: grid;
-		gap: min(0.5rem, 1.48vh);
-		inline-size: min(30rem, 100%);
-		margin: 0;
-		padding: 0;
-		list-style: none;
-		contain: layout paint;
-	}
-	.step {
-		display: flex;
-		align-items: center;
-		gap: var(--enc-space-md);
-		padding: min(0.6rem, 1.78vh) 1rem;
-		border-radius: var(--enc-radius-tv-sm);
-		background: var(--enc-color-surface-base);
-		border: var(--enc-border-tv-hairline) solid var(--enc-color-border-subtle);
-		text-align: start;
-	}
-	.step :global(.ic) {
-		flex: none;
-		inline-size: 1.5rem;
-		block-size: 1.5rem;
-	}
-	.name {
-		min-width: 0;
-		font-family: var(--enc-font-family-sign);
-		font-weight: var(--enc-font-weight-bold);
-		font-size: var(--enc-font-size-tv960-name);
-	}
-	.pill {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--enc-space-xs);
-		margin-inline-start: auto;
-		padding: 0.15rem 0.6rem;
-		border-radius: var(--enc-radius-tv-pill);
-		font-size: var(--enc-font-size-tv960-secondary);
-		white-space: nowrap;
-	}
-	.pill :global(.pic) {
-		inline-size: 1rem;
-		block-size: 1rem;
-	}
-	.step[data-state='done'] {
-		border-color: var(--enc-color-status-ok-fg);
-	}
-	.step[data-state='done'] :global(.ic) {
-		color: var(--enc-color-status-ok-fg);
-	}
-	.step[data-state='done'] .pill {
-		background: var(--enc-color-status-ok-plate);
-	}
-	.step[data-state='working'] {
-		border-color: var(--enc-color-status-info-fg);
-	}
-	.step[data-state='working'] .pill {
-		background: var(--enc-color-status-info-plate);
-	}
-	.step[data-state='next'] {
-		border-style: dashed;
-		color: var(--enc-color-text-secondary);
-	}
-	.step[data-state='failed'] {
-		border-color: var(--enc-color-status-error-fg);
-		background: var(--enc-color-status-error-plate);
-		color: var(--enc-color-status-error-text);
-	}
-	.step[data-state='failed'] .pill {
-		background: var(--enc-color-status-error-plate);
-	}
-	.spin {
-		flex: none;
-		inline-size: 1rem;
-		block-size: 1rem;
-		border: var(--enc-border-tv-tube) solid var(--enc-color-border-subtle);
-		border-block-start-color: var(--enc-color-status-info-fg);
-		border-radius: var(--enc-radius-tv-pill);
-	}
-	@media (prefers-reduced-motion: no-preference) {
-		.spin {
-			animation: spin var(--enc-motion-duration-spin) linear infinite;
-		}
-	}
-	@keyframes spin {
-		to {
-			transform: rotate(1turn);
-		}
-	}
+	/* Two lines, then "…" (T-05 §3). */
 	.foot {
 		margin: 0;
+		max-inline-size: 100%;
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-tv960-body);
 		overflow-wrap: anywhere;
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
 	}
 	[data-state='error'] .foot {
 		color: var(--enc-color-text-primary);

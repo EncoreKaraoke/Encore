@@ -136,6 +136,16 @@ test('T-03, on: the singer dot ring flickers once as the screen arrives', async 
 	try {
 		await tv.load('crowd3', 'T-03', ON);
 		await expect.poll(async () => (await flickers(tv.page)).map((f) => f.on), { timeout: 3_000 }).toEqual(['dots']);
+		// #5006: the ring's own layer, never the dot inside it.
+		const on = await tv.page.evaluate(() =>
+			document
+				.getAnimations()
+				.filter((a) => Number(a.effect?.getComputedTiming().duration) === 1200)
+				.map((a) => a.effect as KeyframeEffect)
+				.filter((fx) => !(fx.target as Element).matches('main.scene'))
+				.map((fx) => [(fx.target as Element).className, fx.pseudoElement])
+		);
+		expect(on).toEqual([[expect.stringContaining('ring'), '::before']]);
 		// The steps are per keyframe: lit at 200 ms, dim at 300 ms, lit at 800 ms (not held dark for the whole run).
 		expect(await opacityAt(tv.page, [200, 300, 800])).toEqual([['1', '0.2', '1']]);
 	} finally {

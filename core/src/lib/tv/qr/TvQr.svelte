@@ -79,11 +79,12 @@
 		contain: layout paint;
 	}
 	/* Frame boxes (04 TV-01): sized by the viewport so font scale 1.3 grows the text around them, not the code. T-01's
-	   plate is 288 at 960 × 540: a 3 px edge and 16 px padding round a 250 px code (T-01 §3). */
+	   plate is 288 at 960 × 540: a 3 px edge in `sign.cyan.glow` and 16 px padding round a 250 px code (T-01 §3). */
 	[data-size='tv-attract'] {
 		inline-size: min(18rem, 30vw);
 		padding: min(1rem, calc(30vw / 18));
 		border-width: min(var(--enc-border-tv-tube-pressed), calc(30vw / 96));
+		border-color: var(--enc-color-sign-cyan-glow);
 	}
 	[data-size='tv-mid'] {
 		inline-size: min(10rem, 19vh);

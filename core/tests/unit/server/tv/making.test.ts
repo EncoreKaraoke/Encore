@@ -72,6 +72,13 @@ describe('makingSteps', () => {
 		expect(states(makingSteps({ fetch: 'ready' }, 'stems'))).toEqual(['fetch:done', 'stems:failed']);
 		expect(states(makingSteps({}, 'fetch'))).toEqual(['fetch:failed']);
 	});
+	test('#5006: a step whose live job failed is failed, even when another job failed last', () => {
+		expect(states(makingSteps({ fetch: 'ready', stems: 'failed', align: 'queued' }, 'align'))).toEqual([
+			'fetch:done',
+			'stems:failed'
+		]);
+		expect(states(makingSteps({ fetch: 'ready', stems: 'failed' }, null))).toEqual(['fetch:done', 'stems:failed']);
+	});
 	test('a failed step that was queued again reads as its new job, not failed', () => {
 		expect(states(makingSteps({ fetch: 'ready', stems: 'queued' }, 'stems'))).toEqual([
 			'fetch:done',

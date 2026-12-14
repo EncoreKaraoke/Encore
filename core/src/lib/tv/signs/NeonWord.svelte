@@ -22,9 +22,22 @@
 		lines?: number;
 		/** D-48 `glow-flicker` is on: the halo flickers once as the word arrives, over its hum (T-10, T-11). */
 		flicker?: boolean;
+		/** `text` is a person's name: the word is isolated as a <bdi> is (`dir="auto"`, TVS-12), with no inner box, so a
+		 *  sign's two tight lines never overlap. */
+		name?: boolean;
 	}
 
-	let { text, size, glow, halo, hum = false, dim = false, lines, flicker = false }: NeonWordProps = $props();
+	let {
+		text,
+		size,
+		glow,
+		halo,
+		hum = false,
+		dim = false,
+		lines,
+		flicker = false,
+		name = false
+	}: NeonWordProps = $props();
 
 	const colour = $derived(
 		typeof glow === 'number'
@@ -41,6 +54,7 @@
 
 <span
 	class="word"
+	dir={name ? 'auto' : undefined}
 	data-size={size}
 	data-glow={glows ? '' : undefined}
 	data-halo={lit ? halo : undefined}

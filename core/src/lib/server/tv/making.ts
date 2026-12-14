@@ -38,12 +38,13 @@ const NAME: Record<JobType, string> = {
 type Step = TvMaking['steps'][number];
 
 /** `live`: each step's live job status (none for a step never enqueued); `failed`: the step whose job failed last.
- *  A step the song doesn't need (a local file never fetches) isn't listed; after a failed step, nothing is (R4C-12). */
+ *  A step the song doesn't need (a local file never fetches) isn't listed; after a failed step, nothing is (R4C-12).
+ *  A step is failed when its job failed, whichever job failed last (#5006). */
 export function makingSteps(live: Partial<Record<JobType, JobStatus>>, failed: JobType | null): Step[] {
 	const steps: Step[] = [];
 	for (const job of CHAIN) {
 		const status = live[job];
-		if (job === failed && (!status || status === 'failed')) {
+		if (status === 'failed' || (job === failed && !status)) {
 			steps.push({ job, name: NAME[job], state: 'failed' });
 			break;
 		}

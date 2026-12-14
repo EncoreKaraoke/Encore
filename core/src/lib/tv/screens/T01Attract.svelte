@@ -13,6 +13,8 @@
 	import RoomNotice from '../notices/RoomNotice.svelte';
 	import { besideHostChip } from '../notices/queue';
 	import { tvViews } from '../views';
+	import Named from '../Named.svelte';
+	import { markName } from '../names';
 	import { fitCol, watchFit } from '../fit';
 	import { extraOn } from '../extras-guard.svelte';
 	import { glowFlicker, warmFlicker } from '../glow-flicker';
@@ -54,7 +56,8 @@
 	});
 
 	const mode: AttractState = $derived(attractState(tv, { newcomer, oldCode }));
-	const copy = $derived(attractCopy(tv, mode));
+	// TVS-12: each name in the live line is its own <bdi> (`Named`).
+	const copy = $derived(attractCopy(tv, mode, markName));
 	const open = $derived(lit(mode));
 	const QR_STATE = {
 		default: 'default',
@@ -119,7 +122,7 @@
 					{:else}
 						<span class="spin" aria-hidden="true"></span>
 					{/if}
-					<span class="line">{copy.live}</span>
+					<span class="line"><Named text={copy.live} /></span>
 				</p>
 			</RoomNotice>
 		</div>

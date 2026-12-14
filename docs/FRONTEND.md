@@ -3533,8 +3533,10 @@ open duet.
   its place number and "+ n more" counting the rest, DL-BLD-168, and its rows names only, `titles={false}` (a
   picking row still says so), DL-BLD-175; the tag is `HeldTag`, which a held hero's song line draws too, after the
   title and on its last line when it wraps, DL-BLD-173),
-  `IdeaCard`, `Rotator` (one child at a time on `tvClock`'s slot, a 420 ms opacity fade, a swap under reduced motion;
-  while it rotates, new items show at the next tick, never swapping the card on show, #5271 nit 6) and `WhosHere`
+  `IdeaCard` (the `.tcard` 1 px `border.subtle` edge, DL-BLD-177), `Rotator` (one child at a time on `tvClock`'s
+  slot, a 420 ms crossfade of two: the old child fades out over the new, out of the flow and `data-leaving`, so the
+  fit pass skips it; a swap under reduced motion; while it rotates, new items show at the next tick, never swapping
+  the card on show, #5271 nit 6) and `WhosHere`
   (the bubbles and "n here" at every headcount, DL-OWN-23; the host chip last; the newest arrival, as T-01 reads it,
   lit for the join flourish, #5259; a live notice takes the row, TVS-17).
 - **The snapshot's turns** carry their song, a `picking` or `held` state and an open duet (`TvTurn`), and
@@ -3544,7 +3546,10 @@ open duet.
   each take lines of their own; the name is one line (then "...") and the song 2 lines (then "..."). The card grows inside the right
   column: the line card folds its rows under it, then goes, and a column still short folds the song to 1 line, so
   the instruction is never cut and the border never runs past the column (#5040; `?state=T-02/open-long` is
-  "Maximiliana" and "Bohemian Rhapsody (Remastered 2011)", `T-02/open-wide` the same with 16 wide letters).
+  "Maximiliana" and "Bohemian Rhapsody (Remastered 2011)", `T-02/open-wide` the same with 16 wide letters). It shows at
+  every phase, last call included: the turn is already in line (DL-BLD-177).
+- **Empty room by phase (DL-BLD-177):** warm-up hides "Pick a song on your phone" (its card says it); the lilac late
+  card shows only with a turn in line, as it counts the songs left; last call hides the subline too (no new songs).
 - **Fixtures:** `?state=T-02` puts any moment between songs (the song on stage just ended, so "Nice one" names it);
   `T-02/open`, `T-02/join` and `T-02/held` add an open duet, a newcomer, and a held hero plus the held row after it; `T-02/surprise` makes
   the next song a surprise, so the TV names it "Surprise song" (the stand-in every viewer but its singer gets).
@@ -3728,11 +3733,18 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
 - **Instrumental (#5004):** the server says only playing or paused. A playing song in a lyric gap of 8 s or more before
   the next line (`longGap`, from the song's start for the first) is drawn `instrumental`, with the engine's countdown.
   The countdown is `text.primary`, and the lines waiting under it take `text.secondary` (DL-BLD-171's duet step), so
-  both clear TV-77's 4.5 : 1 over the stage.
+  both clear TV-77's 4.5 : 1 over the stage. The time is a fixed-width box (its characters at tabular `1ch`), so a
+  tick repaints it and lays nothing out (TV-74).
 - **Sung colour (TV-77, DL-BLD-174, DL-BLD-180):** a solo song's sung words, and a duet's slot 1 parts, are
   `text.sung` (the sign pink one step lighter); slot 7's are `text.sung-7`; every other slot keeps its singer colour.
 - **Next up in the fixtures (DL-BLD-176):** a fixture state renders what the app renders, so the pill shows only in
   the last 20 s (`T-04/soon`). A spec that needs it at any time opens the state with `&next=always`.
+- **Top band:** the title is `flex: 1 1 0; min-width: 12em` (T-04 §3).
+- **Last song:** "Last song of the night" appears by opacity alone; with nobody next it has no brighten, so it takes
+  no flourish slot (DL-BLD-177).
+- **Cheers under reduced motion:** a chip appears and goes as a static update, held for the flight's 1.44 s (#5006).
+- Rows the fold hides are `display: none`, not TVS-25c's `content-visibility: auto` with their measured
+  `contain-intrinsic-size`: a row that kept its size would free no room, so the fold could never fit (DL-BLD-204, #5006).
 - **Beat dots:** their `animation-duration` is set once per song from `beat.bpm` (`beatMsOf` in `$lib/beat.ts`, the
   phone's beat ring's too, #5004). A song with no tempo has no dots (spec §8, #5040 ruling); the
   fixtures' song on stage has 120 bpm, so the parity frames keep them (`?state=T-04/no-tempo` has none). The phone's ring keeps its token's 500 ms.
@@ -3956,7 +3968,11 @@ Which band shows is `bandAt` (above).
 - **Fixtures:** `?state=T-01` makes any moment the doors (not started, nothing on stage), so every state runs at every
   crowd (`TV_SCREENS`); `T-01/joined` brings Theo in (where he's here already, the moment's newest), and each repeat
   adds one more newcomer.
-- **Notices:** a live room notice takes the live row's place (`RoomNotice`, row mode).
+- **Notices:** a live room notice takes the live row's place (`RoomNotice`, row mode), fading in over 320 ms (`ui`), as
+  it does on every screen's row.
+- **Names (TVS-12):** each name in the live line is its own `<bdi>` (`names.ts`, `Named.svelte`). A person missing from
+  `people` drops their clause: no singer named reads as the pick line, no partner as a solo (DL-BLD-177).
+- **The plate:** a 3 px `sign.cyan.glow` edge round the 16 px `text.primary` quiet zone (DL-BLD-177).
 - shortcut: with `glow-flicker` on (ENC-TVX-102) the Joined plate and the chip each flicker once (`tv/glow-flicker.ts`;
   the plate whole, its ring being its border); at base, or under reduced motion, both simply show.
 
@@ -4158,16 +4174,18 @@ line while its song is being made, or for 3 s after it failed (SERVER.md, D-47 `
 - **Layout:** one centred column: the singer's lit chip (both singers for a duet), "Getting the song ready", the
   song line in one line with "…", the steps 480 px wide, and the footer. The corner QR is top-right, and the host
   chip has a row of its own below the column, so the two never meet.
-- **Steps:** each row is an icon and a word (Done, Working, Next, Didn't work), in job order, keyed by job. A step
-  changing state swaps a class with no animation, and the panel's `contain: layout paint` repaints only that row.
-  After a failed step nothing is listed, and the hero and footer say the singer keeps their spot. The chip names
+- **Steps:** the shared `steps/TvSteps` (SHARED §3): each row is an icon and a word (Done, Working, Next, Didn't
+  work), in job order, keyed by job. A step changing state swaps a class with no animation, and the panel's `contain:
+  layout paint` repaints only that row. A step is failed when its job failed, whichever job failed last
+  (`makingSteps`, #5006); after it nothing is listed, and the hero and footer say the singer keeps their spot. The chip names
   the singer, so the hero and footer don't (#4830). When the 3 s hold ends the server raises T-06's Couldn't play for
   the turn's singer (`fail.tv`, `holdEnds` in `ws/room-tv.ts`, #5005), and the turn is the line's "Picking another
   song".
 - **Footer:** "About 7 minutes" from `readyMin`, the song's own wait that its singer's phone reads too (#5160), then
   ". If longer, {who} goes first" for the next turn by someone else that can go (not picking or on hold, #5005). With
   no figure (the box can't tell), no number. Once `overdue`, no estimate: the next turn's line, or with none the
-  phone's "Taking longer than usual." (never both, "longer" twice). Spec: `probe/tv-making-overdue`. A live room notice takes its place.
+  phone's "Taking longer than usual." (never both, "longer" twice). Two lines, then "…"; each name a `<bdi>` (TVS-12).
+  Spec: `probe/tv-making-overdue`. A live room notice takes its place.
 - **Fit (TVS-14):** the column's gaps and the steps' padding are frame boxes, so at 1.3 the words grow and the air
   doesn't, and the footer (the wait line) stays. Where a column is still too tall, `fitCol` drops the footer, then the
   song line; the chip, the hero and the steps stay.
@@ -4353,9 +4371,11 @@ phone shows You're up (SERVER.md "The intro"). Its words are `screens/intro.ts`,
   `T-03/lead-in` a song whose first line is 8 s in, playing (T-04 at 6 s). The phone's is `youre-up-leadin`.
 - **Handoff silence** (`specs/tv-perf/handoff.perf.ts`, 04 §9): T-02 → T-03 → T-04 over a lead-in, from T-03's first
   frame to the first frame the stage's analyser is above −50 dBFS; target median at most 1.5 s, report-only.
-- shortcut: the background spill waits for the glow atlas (ENC-TVF-012), and `glow-flicker`'s spill flicker with it
-  (with the extra on, only the singer's dot ring flickers as the screen arrives, ENC-TVX-102); the lyric prefetch
-  waits for T-04 (#2111).
+- **Ahead of T-04:** a task after the first frame, T-03 reads the stage's lyrics (`readAhead`) and warms its templates
+  (`warmStage`), which T-04 takes for the same turn and song.
+- **Then row with nobody after:** with a host, the row is the host chip alone, with no "Then"; with neither, no row.
+- shortcut: `glow-flicker`'s spill flicker waits for the glow atlas (ENC-TVF-012). With the extra on, only the ring
+  flickers as the screen arrives: its 3 px edge is its own layer (`::before`), so the dot inside stays lit (#5006).
 
 ### The chorus
 

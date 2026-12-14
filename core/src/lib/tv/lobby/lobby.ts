@@ -36,16 +36,18 @@ export function niceOneOf(last: TvLastSong | undefined, people: TvSnapshot['peop
 }
 
 /** The waiting turn that asked anyone to sing with them (D-07) and still has no partner, the right column's Open duet
- *  card; never at last call. */
-export const openDuetOf = (line: readonly TvTurn[], look: LobbyLook): TvTurn | null =>
-	look === 'last-call' ? null : (line.find((x) => x.openDuet && !x.partner) ?? null);
+ *  card; at every phase, last call too: the turn is already in line, so a partner is no new song (DL-BLD-177). */
+export const openDuetOf = (line: readonly TvTurn[]): TvTurn | null =>
+	line.find((x) => x.openDuet && !x.partner) ?? null;
 
 /** How many turns are left in all: the rows the TV was sent and the rest. */
 export const lineTotal = (line: TvSnapshot['line']): number => line.turns.length + line.more;
 
-/** The left column's phase card at warm-up and late, in its two parts (the first bold); null at peak (the ticker). */
+/** The left column's phase card at warm-up and late, in its two parts (the first bold); null at peak (the ticker).
+ *  The late (lilac) card counts the songs left, so it shows only with a turn in line (DL-BLD-177). */
 export function phaseCardOf(look: LobbyLook, total: number): readonly [string, string] | null {
 	if (look === 'warmup') return t.tv.t02.warmCard;
+	if (total === 0) return null;
 	if (look === 'late') return t.tv.t02.late.coming(total);
 	if (look === 'last-call') return t.tv.t02.late.lastCall(total);
 	return null;

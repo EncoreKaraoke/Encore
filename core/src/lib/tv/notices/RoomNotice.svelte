@@ -32,10 +32,13 @@
 </script>
 
 {#if shown}
-	<p class="row" data-region="notice">
-		<NoticeSentence notice={shown.notice} size="md" />
-		{#if shown.more}<span class="more">{t.tv.t02.more(shown.more)}</span>{/if}
-	</p>
+	<!-- Each notice fades in over `ui` (320 ms, T-03 §5), by opacity on the compositor; reduced motion shows it at once. -->
+	{#key shown.notice.id}
+		<p class="row" data-region="notice">
+			<NoticeSentence notice={shown.notice} size="md" />
+			{#if shown.more}<span class="more">{t.tv.t02.more(shown.more)}</span>{/if}
+		</p>
+	{/key}
 {:else}
 	{@render children?.()}
 {/if}
@@ -54,6 +57,16 @@
 		font-size: var(--enc-font-size-tv960-name);
 		font-weight: var(--enc-font-weight-semibold);
 		color: var(--enc-color-text-primary);
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.row {
+			animation: in var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
+		}
+	}
+	@keyframes in {
+		from {
+			opacity: 0;
+		}
 	}
 	.row > :global(.notice-sentence) {
 		flex: none;

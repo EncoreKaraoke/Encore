@@ -263,25 +263,15 @@ test('cheers waiting behind a chip that gives way to a flourish fly once the slo
 	}
 });
 
-// As the old TV's discs did, the new TV's chip only fades in place under reduced motion. UI-TENETS: reduced motion cuts.
-test('with reduced motion a cheer fades in place: no rise', async ({ world }) => {
+// T-04 §8 (#5006): under reduced motion a chip appears and goes as a static update. UI-TENETS: reduced motion cuts.
+test('with reduced motion a cheer appears with no motion: no rise, no fade', async ({ world }) => {
 	const { worker, fans, tv } = await stage(world, 1);
 	try {
 		await tv.emulateMedia({ reducedMotion: 'reduce' });
 		await burst(fans);
 		await expect(tv.locator(CHIP)).toHaveCount(1, { timeout: 10_000 });
-		const moves = await tv
-			.locator(CHIP)
-			.evaluate((el) =>
-				el
-					.getAnimations()
-					.flatMap((a) =>
-						((a.effect as KeyframeEffect | null)?.getKeyframes() ?? [])
-							.map((k) => String(k.transform ?? ''))
-							.filter((tf) => tf && tf !== 'none' && tf !== 'translateY(0)' && tf !== 'translateY(0px)')
-					)
-			);
-		expect(moves, 'the chip rises under reduced motion').toEqual([]);
+		const moves = await tv.locator(CHIP).evaluate((el) => el.getAnimations().length);
+		expect(moves, 'the chip animates under reduced motion').toBe(0);
 	} finally {
 		await worker.stop();
 	}

@@ -5,6 +5,7 @@ import type { STATES } from '$lib/server/dev/fixture-registry';
 import { buildTvSnapshot } from '$lib/server/tv/tv-snapshot';
 import { arrival, attractCopy, attractState, liveLine, lit } from '$lib/tv/screens/attract';
 import { personIn } from '$lib/tv/person';
+import { markName, nameParts } from '$lib/tv/names';
 
 // T-01 Attract (§5, §9, §12): each state from the TV snapshot and the screen's two holds, and the live line by
 // headcount. The page half (the holds' timing, layout, budgets) is tests/playwright/specs/tv/T-01.spec.ts.
@@ -94,6 +95,21 @@ test('§5, §12: the live line by headcount, the duet first and the line', () =>
 	expect(liveLine({ ...queued, line: { turns: [], more: 0 } })).toBe(
 		`${theo.here.count} here - pick a song on your phone`
 	);
+});
+
+test('#5006: a name not in `people` drops its clause; each name can be marked for its <bdi>', () => {
+	const theo = tvAt('theo');
+	const n = theo.here.count;
+	// The singer missing: the pick line, never "8 here -  sings first".
+	expect(liveLine({ ...theo, people: {} })).toBe(`${n} here - pick a song on your phone`);
+	// The partner missing: the solo line.
+	const [first, ...rest] = theo.line.turns;
+	const gone = { ...theo, line: { ...theo.line, turns: [{ ...first!, partner: { singerId: 'gone' } }, ...rest] } };
+	expect(liveLine(gone)).toBe(`${n} here - Jo sings first`);
+	const doors = tvAt('doors');
+	expect(liveLine({ ...doors, people: {} })).toBe('1 here - pick a song on your phone');
+	// Marked, each name splits back out as a part of its own.
+	expect(nameParts(liveLine(theo, markName))).toEqual([`${n} here - `, 'Jo', ' sings first']);
 });
 
 test('the joined state names the newest arrival, the host chip names the host', () => {
