@@ -101,6 +101,10 @@ const LOOK_ALIKES: Record<string, string[]> = {
 	'TV speakers': ['room.areas.soundValue.tv', 'room.sound.out.where.tv'],
 	// The peak phase's phone voice, and its Discover sign.
 	'Encore!': ['room.phases.voice.peak', 'discover.sign.peak'],
+	// #5674: the `sound` lock's name (forced by `RoomControl`, no row yet) and the sheet it locks; it and the transport
+	// both act on the song on stage.
+	'Key and guide': ['host.control.sound.label', 'turn.sound.title'],
+	"The song that's playing": ['host.control.playback.hint', 'host.control.sound.hint'],
 	// A starter crate's name, and the warm-up phase a crate is featured at.
 	'Warm-up': ['room.crates.starter.warmup', 'room.crateEdit.warmup'],
 	// The button, and the name a new crate gets.
