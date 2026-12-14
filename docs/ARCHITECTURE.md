@@ -390,8 +390,8 @@ work/<jobId>/
 The `media` row is the truth (#5429), with its tags, lyrics edit history and "They're different" pairs
 in their own tables: raw source metadata, canonical metadata with per-field provenance, artifact refs,
 Keep, play count and last play, added and fetched dates. `meta/<id>.json` is a one-way export of it,
-written after every change, which boot imports for any song the database lacks, so `db:reset` keeps
-the library. Runtime code never reads it, and hand edits to it are not supported. IDs, not titles,
+written after every change, which boot imports into an empty `media` table, so `db:reset` keeps the
+library. Runtime code never reads it, and hand edits to it are not supported. IDs, not titles,
 name files. `safeMediaPath` performs containment per root.
 
 ### Audio policy

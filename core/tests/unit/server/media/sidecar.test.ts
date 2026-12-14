@@ -321,11 +321,23 @@ describe('the import', () => {
 		expect(fresh.byId('b')?.stemStatus).toBe('none');
 	});
 
-	it('leaves a song the database already has alone: the row is the truth', async () => {
+	it('reads nothing into a database that has any song: its rows are the truth, files or not', async () => {
 		const { repo, x } = stored(media({ id: 'a' }));
 		await writeSidecar({ ...x, media: { ...x.media, title: 'FROM THE FILE' } });
+		// A song only meta/ has is not put back either: only a reset database imports.
+		await writeSidecar({ ...x, media: { ...x.media, id: 'b', sourceRef: 'other' } });
 		expect(await importSidecars(repo)).toEqual([]);
 		expect(repo.byId('a')?.title).toBe('Britney Spears - Baby One More Time (Lyrics)');
+		expect(repo.byId('b')).toBeUndefined();
+	});
+
+	it('a song written while a reset database imports does not stop the import', async () => {
+		await writeSidecar(stored(media({ id: 'a' })).x);
+		const fresh = new MediaRepository(migratedDb());
+		const importing = importSidecars(fresh);
+		// A search a phone ran at boot, before the import's first read.
+		fresh.upsert(media({ id: 'searched', sourceRef: 'other' }));
+		expect(await importing).toEqual(['a']);
 	});
 
 	it('writes a pair once both songs are in, whichever file is read first', async () => {

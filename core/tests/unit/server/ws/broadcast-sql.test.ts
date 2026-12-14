@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import type { Server } from 'bun';
 import type { Database } from 'bun:sqlite';
 import type { SocketData, Ws } from '$lib/server/ws/socket-data';
-import type { Media, QueueEntry } from '$lib/contract';
+import { EMPTY_SONG_PROFILE, type Media, type QueueEntry } from '$lib/contract';
 
 // getApp() opens DATA_DIR: a temp one, never the checkout's ./data.
 const envBefore = { data: process.env.DATA_DIR };
@@ -113,15 +113,22 @@ const on = (seen: Map<string, number>, table: string) =>
 test('a published line change reads none of the kept rows', () => {
 	const app = getApp();
 	// A line with a song on stage and one waiting, so ordering, Up next and the stage all read the room.
-	for (const id of ['m1', 'm2'])
-		app.mediaById.set(id, {
+	// Each song's row too, not only the cache: a turn whose song has no row fails the save's foreign key, and the
+	// write-behind flush would retry it forever, into the files that run after this one.
+	for (const id of ['m1', 'm2']) {
+		const song: Media = {
 			id,
 			source: 'youtube',
 			sourceRef: id,
 			title: id,
 			durationSec: 200,
-			stemStatus: 'ready'
-		} as Media);
+			stemStatus: 'ready',
+			lyricsStatus: 'ready',
+			songProfile: EMPTY_SONG_PROFILE
+		};
+		app.media.upsert(song);
+		app.mediaById.set(id, song);
+	}
 	const [a, b] = getApp().singers.listPublic(app.activeRoomId);
 	app.state.applyQueueOp({ op: 'line.add', entry: entry('q1', a.id, 'm1') });
 	app.state.applyQueueOp({ op: 'line.add', entry: entry('q2', b.id, 'm2') });
@@ -232,4 +239,8 @@ test("a write past the repositories, between two of the app's reads a tick apart
 	client.query('UPDATE rooms SET started_at = 4321 WHERE id = ?').run(id);
 	expect(app.rooms.startedAt(id)).toBe(4321);
 	app.rooms.clearStarted(id);
+});
+
+test('the line these tests queued saves: no flush is left retrying into the next file', () => {
+	expect(() => getApp().state.flushNow()).not.toThrow();
 });

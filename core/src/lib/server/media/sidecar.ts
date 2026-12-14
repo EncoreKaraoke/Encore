@@ -326,12 +326,15 @@ async function listSidecarIds(): Promise<string[]> {
 	}
 }
 
-/** Every song in `meta/` the database does not have, written back with its tags, lyrics edits and pairs. A song the
- *  database has is left alone: its row is the truth. @returns the songs written. */
+/** Every song in `meta/`, with its tags, lyrics edits and pairs, into an EMPTY `media` table: that is a database
+ *  thrown away (`db:reset`), and any other is the truth already, so `meta/` is not read at all. Asked before the
+ *  first await, so a row a request writes meanwhile cannot turn a reset into a skip. @returns the songs written. */
 export async function importSidecars(repo: {
+	isEmpty: () => boolean;
 	importSong: (x: MediaExport) => boolean;
 	importNotSame: (mediaId: string, others: string[]) => void;
 }): Promise<string[]> {
+	if (!repo.isEmpty()) return [];
 	const imported: MediaExport[] = [];
 	// One SQLite write per song, so a large library is restored in slices (#1297).
 	const letIn = slicer();

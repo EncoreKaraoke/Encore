@@ -830,8 +830,8 @@ recover orphaned `assigned`/`running` jobs. Only then does `server.ts` start the
 The passes run while the server is already answering phones and the TV, on the same event loop. A pass that
 walks the whole library with synchronous work per song (the `meta/` import's SQLite writes, the eviction pass's
 byte count) gives the loop back every 16 ms (`slice.ts`, `slicer`), so no request waits behind the library
-(#1297). On 3,000 songs the count alone had held the loop for 28 s. The import writes only a song the database
-lacks and never touches a row it has, so a host's rename made while it yields cannot be put back.
+(#1297). On 3,000 songs the count alone had held the loop for 28 s. The import runs only into an empty `media`
+table, decided before its first yield, so it never touches a row a request writes while it runs.
 `probe/eviction-pass-responsive.spec.ts` boots on 3,000 made songs and requires every answer within 500 ms.
 `docs/benchmarks/boot-passes/loop-delay.ts` (not a gate) measures how long the count holds the loop, sliced and not.
 
@@ -3149,8 +3149,9 @@ than falling back to the volume: no `S3_BUCKET`, or only one of `S3_ACCESS_KEY_I
 - **The `media` row is the truth, and `meta/<id>.json` is its one-way export (#5429).** Every write of the
   row decides its canonical names from the row's earlier per-field provenance (`namesOf`, `names.ts`), so a
   write never downgrades a citation to a re-parse and never undoes the host's rename. A `high` citation may
-  never be overwritten by a `medium` one (`applyAnnotation`). Runtime code never reads `meta/`; boot imports a
-  song from it only when the database lacks the song. Hand edits to `meta/*.json` are not supported: the next
+  never be overwritten by a `medium` one (`applyAnnotation`). Runtime code never reads `meta/`; boot imports it
+  only into an empty `media` table (after `db:reset`). An import cut short (power lost mid-boot) leaves a table
+  that is not empty: `db:reset` again finishes it, since the files are untouched. Hand edits to `meta/*.json` are not supported: the next
   change to the song rewrites the file from the row. Schema 7 and older files are still imported.
 - **Status and artifact are written by separate steps, and the ORDER matters**: publish the artifact, then
   flip the status. A status running ahead of its ref hands the player an empty source.
@@ -3224,8 +3225,8 @@ than falling back to the volume: no `S3_BUCKET`, or only one of `S3_ACCESS_KEY_I
   `meta/` by a crash, once they are over a minute old (#1230).
 - **Clearing artifacts is an ordinary upsert.** The row is written whole and the export is the row, so there
   is no merge with an earlier record to bring back just-deleted refs and republish an evicted song as processed.
-- **Delete order: unlink the `meta/` file before the DB row.** A crash between them otherwise lets the boot
-  import resurrect the song from the file that is still there. The delete path must also delegate to retention's
+- **Delete order: unlink the `meta/` file before the DB row.** A crash between them otherwise leaves a file the
+  next `db:reset` would resurrect the song from. The delete path must also delegate to retention's
   ref enumeration rather than keep a rival one.
 - **Eviction is derived-only and true-LRU.** `meta/` and an upload's `audio/` are never touched: that audio
   cannot be re-acquired once its source disappears, and meta is the library's backup. `derived/` and a fetched song's

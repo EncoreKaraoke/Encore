@@ -61,8 +61,9 @@ async function clearPlan(app: StorageApp) {
 	const ready = app.media.listReady().filter((m) => !app.pendingDeletes.has(m.id));
 	const edits = await editRefsByMedia(app.mediaStore);
 	const sizes = await derivedBytesOfAll(ready, app.mediaStore, edits);
+	const libraries = app.media.librariesById();
 	const { candidates, kept } = evictionCandidates(ready, sizes, app.playlists.lastAddedByOrigin(), (id) =>
-		app.media.libraryOf(id)
+		libraries.get(id)
 	);
 	const inLine = new Set(app.state.entries.map((e) => e.mediaId));
 	const cutoff = app.now() - CLEAR_AFTER_MS;
@@ -82,7 +83,8 @@ async function clearPlan(app: StorageApp) {
 export async function storageOf(app: StorageApp): Promise<StorageInfo> {
 	const cap = retentionCapBytes();
 	const ready = app.media.listReady().filter((m) => !app.pendingDeletes.has(m.id));
-	const used = (await librarySizes(ready, app.mediaStore, cap, (id) => app.media.libraryOf(id))).totalBytes;
+	const libraries = app.media.librariesById();
+	const used = (await librarySizes(ready, app.mediaStore, cap, (id) => libraries.get(id))).totalBytes;
 	const disk = await statfs(mediaRoot());
 	const diskFree = disk.bavail * disk.bsize;
 	const room = await space(app);
