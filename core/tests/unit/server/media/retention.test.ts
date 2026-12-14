@@ -752,7 +752,8 @@ describe("the boot pass 'derived eviction' (boot-passes.ts)", () => {
 			mediaRepo: {
 				listReady: () => songs,
 				upsert: (m: Media) => void upserted.push({ ...m }),
-				libraryOf: (id: string) => ({ addedAt: 0, playCount: 0, lastPlayedAt: null, kept: kept.has(id) }),
+				librariesById: () =>
+					new Map(songs.map((m) => [m.id, { addedAt: 0, playCount: 0, lastPlayedAt: null, kept: kept.has(m.id) }])),
 				isKept: (id: string) => kept.has(id)
 			} as never,
 			jobs: {

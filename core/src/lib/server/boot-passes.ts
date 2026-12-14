@@ -25,6 +25,7 @@ import { isDigitalSilence, type ffmpegLoudnessProbe } from './media/loudness';
 import { safeMediaPath } from './media/local-files';
 import { exportMissing, importSidecars, sweepSidecarTemps } from './media/sidecar';
 import type { Playlists } from './playlists/repository';
+import { slicer } from './slice';
 import type { JobType, Media, ServerEvent } from '../contract';
 
 const REMAKES: readonly JobType[] = ['stems-upgrade', 'stems-remake', 'align-remake'];
@@ -72,7 +73,9 @@ export function bootPasses(deps: BootPassDeps): BootTask[] {
 				let imported: string[];
 				try {
 					imported = await importSidecars(mediaRepo);
+					const letIn = slicer();
 					for (const id of imported) {
+						await letIn();
 						const m = mediaRepo.byId(id);
 						if (m && !mediaById.has(id)) mediaById.set(id, m);
 					}
@@ -217,8 +220,9 @@ export function bootPasses(deps: BootPassDeps): BootTask[] {
 				const edits = await editRefsByMedia(store);
 				// Counted in slices, so phones and the TV are answered while a large library is counted (#1297).
 				const sizes = await derivedBytesOfAll(ready, store, edits);
+				const libraries = mediaRepo.librariesById();
 				const { candidates, kept, keptBytes } = evictionCandidates(ready, sizes, playlists.lastAddedByOrigin(), (id) =>
-					mediaRepo.libraryOf(id)
+					libraries.get(id)
 				);
 				// Never strip a process out from under a live or queued entry: the LIVE queue, read now, so a restart
 				// mid-party keeps the playing song and a song queued since boot keeps its stems (#4086). Kept songs are
@@ -236,7 +240,10 @@ export function bootPasses(deps: BootPassDeps): BootTask[] {
 				let evicted = 0;
 				// Read again after the Keep read's await, just before the synchronous eviction: a song queued meanwhile stays.
 				const keptOrQueued = (id: string) => mediaRepo.isKept(id) || isQueued(id);
+				// Each eviction is synchronous SQLite work, so a large library is evicted in slices (#1297).
+				const letIn = slicer();
 				for (const id of doomed) {
+					await letIn();
 					const live = mediaById.get(id);
 					if (!live) continue;
 					const bytes = await evictUnlessKept(

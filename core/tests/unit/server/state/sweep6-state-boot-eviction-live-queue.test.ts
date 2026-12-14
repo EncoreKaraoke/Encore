@@ -62,7 +62,12 @@ it('a song queued after boot, before the eviction pass runs, keeps its stems', a
 	const savedAt = new Map(songs.map((m, i) => [`youtube\u0000${m.sourceRef}`, i + 1]));
 	const pass = bootPasses({
 		mediaById,
-		mediaRepo: { listReady: () => songs, upsert: () => {}, libraryOf: () => undefined, isKept: () => false } as never,
+		mediaRepo: {
+			listReady: () => songs,
+			upsert: () => {},
+			librariesById: () => new Map(),
+			isKept: () => false
+		} as never,
 		jobs: { supersedeForRerun: () => false, findLive: () => null, mediaWithUnfinishedJob: () => new Set() } as never,
 		playlists: { lastAddedByOrigin: () => savedAt } as never,
 		store: new LocalMediaStore(),
@@ -99,7 +104,12 @@ it('#4086: a song queued during the eviction pass, after its plan, keeps its ste
 	let reads = 0;
 	const pass = bootPasses({
 		mediaById,
-		mediaRepo: { listReady: () => songs, upsert: () => {}, libraryOf: () => undefined, isKept: () => false } as never,
+		mediaRepo: {
+			listReady: () => songs,
+			upsert: () => {},
+			librariesById: () => new Map(),
+			isKept: () => false
+		} as never,
 		jobs: { supersedeForRerun: () => false, findLive: () => null, mediaWithUnfinishedJob: () => new Set() } as never,
 		playlists: { lastAddedByOrigin: () => savedAt } as never,
 		store: new LocalMediaStore(),

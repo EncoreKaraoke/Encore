@@ -260,6 +260,21 @@ export class MediaRepository {
 			.get();
 	}
 
+	/** `libraryOf` for every song, in one select: a pass over a large library must not query per song (#5441). */
+	librariesById(): Map<string, MediaLibrary> {
+		const rows = this.#db
+			.select({
+				id: media.id,
+				addedAt: media.addedAt,
+				playCount: media.playCount,
+				lastPlayedAt: media.lastPlayedAt,
+				kept: media.kept
+			})
+			.from(media)
+			.all();
+		return new Map(rows.map(({ id, ...lib }) => [id, lib]));
+	}
+
 	isKept(mediaId: string): boolean {
 		return this.libraryOf(mediaId)?.kept === true;
 	}

@@ -341,7 +341,10 @@ export async function importSidecars(repo: {
 		if (x && repo.importSong(x)) imported.push(x);
 	}
 	// After every song is in: a pair names another song.
-	for (const x of imported) repo.importNotSame(x.media.id, x.notSame);
+	for (const x of imported) {
+		await letIn();
+		repo.importNotSame(x.media.id, x.notSame);
+	}
 	return imported.map((x) => x.media.id);
 }
 
@@ -349,7 +352,9 @@ export async function importSidecars(repo: {
 export async function exportMissing(ids: string[], exportOf: (id: string) => MediaExport | undefined): Promise<number> {
 	const { existsSync } = await import('node:fs');
 	let written = 0;
+	const letIn = slicer();
 	for (const id of ids) {
+		await letIn();
 		if (existsSync(sidecarPath(id))) continue;
 		await exportSidecar(id, exportOf);
 		written++;
