@@ -1,6 +1,7 @@
 // ENC-API-136 (03 D-36): song search (library and online, one endpoint split by `part`), song detail and Surprise,
 // through the real handlers against real repositories. Each refusal D-36 lists has a case here.
 import { test, expect, afterEach, spyOn } from 'bun:test';
+import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -73,7 +74,7 @@ function installApp(songs: Media[] = []) {
 		searchLog: new SearchLog(db),
 		lyricsReports: new LyricsReports(db),
 		presence: new PresenceTracker(),
-		releaseSinger: (_id: string) => {},
+		outbox: quietOutbox(),
 		hostKey: new HostKey(db, 'correct-horse-battery-staple-search'),
 		mediaById: new Map(songs.map((m) => [m.id, m])),
 		pendingDeletes: new Set<string>(),

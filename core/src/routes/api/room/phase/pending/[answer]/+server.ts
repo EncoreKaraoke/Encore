@@ -20,6 +20,6 @@ export const POST: RequestHandler = async ({ locals, params }) => {
 		const gate = roomGate(app, singerId, 'phases');
 		if (!gate.ok) return roomGateRefusal(gate);
 	}
-	app.phaseChanged?.(app.phases.answer(answer), { singerId });
+	app.outbox.phaseChanged(app.phases.answer(answer), { singerId });
 	return json({ ok: true, data: phaseState(app.phases.view()) });
 };

@@ -661,7 +661,7 @@ socket), `away` (no socket, still counted, shown greyed), `gone` (grace expired,
   an `upForGrabs` settings patch, `/api/me`, `/api/me/password`, the admin library's item route) reads
   `presence.online()` live with no away list, and `serverHub`'s syncs pass `listAway: () => []`. It
   is re-derived on socket edges, on a line `cmd` or its undo and on the 20s sweep, so anything that changes who is
-  in the room OUTSIDE those must say so by calling `app.refreshMembership?.()`. An explicit leave is the
+  in the room OUTSIDE those must say so by calling `app.outbox.refreshMembership()`. An explicit leave is the
   live example: `presence.forget` deletes their record, but the leaver's own socket closing cannot refresh the
   cache (`disconnect` is a no-op for a record already deleted), so without the call the next snapshot — a TV
   reload, or its resync after a patch — re-advertises someone who went home and the television names them as in
@@ -743,7 +743,7 @@ broadcasts never wait on a DB read. The reconciliation model is in `docs/ARCHITE
   `line.move-mine`, `line.move` or `line.play-next` is `bad_request` with `detail.reason: 'failed_turn'`. Its own
   current index, or a Play next of the turn already right behind someone else's On deck turn, is an ack with nothing
   applied and no token or notice. When a `line.move`, `line.remove` or `line.play-next` touches someone else's turn,
-  the hub emits one `notice.line` (`HubDeps.notice`, wired to `app.roomChanged`) naming that turn's singer (`name`);
+  the hub emits one `notice.line` (`HubDeps.notice`, wired to `app.outbox.roomChanged`) naming that turn's singer (`name`);
   your own turns emit nothing.
 - **The new socket's line `cmd`s** (`line.add`, `line.move`, `line.move-mine`, `line.remove`, `line.play-next`,
   `line.let-others-first`, `line.swap`, `line.step-out`, `line.step-in`, `turn.prefs`, `turn.retry`, `turn.ready`,
@@ -1574,7 +1574,7 @@ room (API-07).
   whoever sent it) that expires 2 minutes later (`HOST_INVITE_MS`, R12; with `ENCORE_FIXTURES=1` set at run
   time, `ENCORE_HOST_INVITE_MS` shortens it for C-25's AT-07 probe), replaces a pending one (now
   `cancelled`), and sends `event { kind: 'host.invite', id, from, expiresAt }` to the invitee's phones only
-  (`app.toSinger`). **`POST …/handover/{id}/accept`** (→ `ApiOk<{ host }>`) and **`/decline`** (→ `ApiOk<{}>`):
+  (`app.outbox.toSinger`). **`POST …/handover/{id}/accept`** (→ `ApiOk<{ host }>`) and **`/decline`** (→ `ApiOk<{}>`):
   the invitee only (`403 forbidden`);
   past `expires_at`, or once settled, `410 invite_expired`; if hosting moved since the invite was sent, `409 stale`.
   Take host cancels a hostless room's pending invite, as Stop being host does (`host.invite-cancelled`
@@ -1600,7 +1600,7 @@ room (API-07).
   **`POST /api/admin/rooms/{roomId}/release-host`** (A-19; admin only, `404` for no such room, a no-op with no
   host), the host, the locks and every pending invite go, and the served room hears `notice.release`. An invite to
   or from someone who leaves expires.
-- **What every phone hears.** Each change runs `app.roomChanged(...notices)`: the room's snapshot is diffed once, so
+- **What every phone hears.** Each change runs `app.outbox.roomChanged(...notices)`: the room's snapshot is diffed once, so
   phones get a `room.patch` with the new `host` and a `me.patch` with their `capabilities` and `isHost`, then one
   `event` frame per notice: `notice.host`, `notice.hostNow`, `notice.release`, `notice.open`, or one `notice.lock` per
   newly locked control with `what` naming it (`all` when Lock everything turns on). Opening a control sends the deltas and no
@@ -2752,7 +2752,7 @@ the catalogue and state `src/lib/server/tv-extras.ts`.
   extra's label key, the reporting screen's name and the time in `params`.
 - **The TV feed (ENC-TVX-005):** every TV snapshot carries `effectiveFor(screen.id)` as `extras`, and `diffTv` sends
   a change as one `tv.extras` delta with the whole map. The admin's `PUT` republishes the room at once
-  (`app.roomChanged`), so each TV hears it within one delta. A fixture room's `?extras=` map (D-32, loopback and
+  (`app.outbox.roomChanged`), so each TV hears it within one delta. A fixture room's `?extras=` map (D-32, loopback and
   `ENCORE_FIXTURES=1` only) stands in for `effectiveFor` and never writes `tv_extras`.
 - **`tv:extra-off` (ENC-TVX-002):** a screen's report, guarded by hand (`extraOffReport`: a listed key, `fps` or
   `long-frames`, finite numbers; else `reject bad_request`), goes to `reportOff` for that screen. When it turns

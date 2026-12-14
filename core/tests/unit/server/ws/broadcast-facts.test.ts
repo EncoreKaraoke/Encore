@@ -101,7 +101,7 @@ function checkReads(): number {
 		return list();
 	};
 	try {
-		app.roomChanged?.();
+		app.outbox.roomChanged();
 	} finally {
 		app.checks.list = list;
 	}
@@ -121,7 +121,7 @@ test('a broadcast reads the shared room facts once, however many phones it reach
 	app.rooms.handHost(app.activeRoomId, singers[0].id, app.now());
 	app.rooms.invite(app.activeRoomId, singers[0].id, singers[0].id, singers[1].id, app.now());
 	for (const d of deltas) d.length = 0;
-	app.roomChanged?.();
+	app.outbox.roomChanged();
 	/** The last `patch` of that type a phone heard with `key` in it. */
 	const last = (i: number, type: 'room.patch' | 'me.patch', key: string) =>
 		(

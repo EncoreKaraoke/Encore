@@ -3,6 +3,7 @@
 // is never read from a client value, $lib/server/realtime/room-scope); a returning join is proved by cookies only
 // (R1); a repeated `opId` gets its first answer (D-20); and every refusal D-33 lists.
 import { test, expect, afterEach } from 'bun:test';
+import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { routeEvent } from '../../../server/http/route-event';
 import { POST } from '$routes/api/join/+server';
 import { RoomRepository } from '$lib/server/rooms/repository';
@@ -35,6 +36,7 @@ function installApp() {
 		state: new AuthoritativeState(),
 		settings: new SettingsRepository(db),
 		nights: new NightLog(db),
+		outbox: quietOutbox(),
 		now: () => NOW,
 		publish: (e: ServerEvent) => void published.push(e)
 	};

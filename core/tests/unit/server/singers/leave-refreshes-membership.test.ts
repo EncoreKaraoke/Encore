@@ -35,6 +35,7 @@ import { AuthoritativeState } from '$lib/server/state/store';
 import { PlayTracker } from '$lib/server/media/plays';
 import { syncEvent } from '$lib/server/realtime/hub';
 import type { EncoreApp } from '$lib/server/app';
+import { quietOutbox } from '$lib/server/ports/room-outbox';
 
 const NOW = 1_700_000_000_000;
 
@@ -97,6 +98,7 @@ function serverLikeHarness(opts: { wireRefresh: boolean }) {
 		mediaStoreConfig: { kind: 'local' },
 		publish: (e: ServerEvent) => published.push(e),
 		toWorker: () => {},
+		outbox: quietOutbox(),
 		now: () => NOW
 	} as unknown as EncoreApp;
 
@@ -117,7 +119,7 @@ function serverLikeHarness(opts: { wireRefresh: boolean }) {
 		membership = { here: next.here, away: next.away };
 		if (!same) published.push({ type: 'singer:presence', online: next.here, away: next.away } satisfies ServerEvent);
 	}
-	if (opts.wireRefresh) app.refreshMembership = refreshMembership;
+	if (opts.wireRefresh) app.outbox.refreshMembership = refreshMembership;
 
 	/** What a `hello` would be answered with — the payload the TV adopts wholesale. */
 	const helloReply = () =>
@@ -210,14 +212,13 @@ test('a leave only refreshes once, and a singer still holding a socket is untouc
 	expect(app.state.entries.map((e) => e.id)).toEqual(['q-maya']);
 });
 
-test('doLeave still works where no refresh hook is wired at all', () => {
-	// Why the field is OPTIONAL and the call is `?.()`: every other harness, and any embedder that is not
-	// server.ts, hands doLeave an app with no hook. That must be a no-op, never a crash on the leave path.
+test('doLeave still works with no room channel behind the outbox', () => {
+	// Every other harness, and any embedder that is not server.ts, hands doLeave the quiet outbox. Its refresh must
+	// be a no-op, never a crash on the leave path.
 	const { app, helloReply, seed } = serverLikeHarness({ wireRefresh: false });
 	const dana = doJoin(app, { displayName: 'Dana', slot: 1 }).singer;
 	app.presence.connect(dana.id);
 	seed('q-dana', 'm-dana', dana.id);
-	expect(app.refreshMembership).toBeUndefined();
 
 	const res = doLeave(app, dana.id);
 	expect(res.removed).toEqual(['q-dana']);

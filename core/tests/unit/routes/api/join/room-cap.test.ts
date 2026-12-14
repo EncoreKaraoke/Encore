@@ -1,6 +1,7 @@
 // ENC-API-056 (D-18): the party is full. At the cap a new phone gets 409 room_full with the cap; a kept person
 // coming back gets in; ENCORE_MAX_PHONES overrides the setting and 0 means no cap.
 import { test, expect, afterEach } from 'bun:test';
+import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { routeEvent } from '../../../server/http/route-event';
 import { POST } from '$routes/api/join/+server';
 import { RoomRepository } from '$lib/server/rooms/repository';
@@ -34,6 +35,7 @@ function installApp(maxPhones: number) {
 		nights: { closedAt: () => null },
 		state: new AuthoritativeState(),
 		settings,
+		outbox: quietOutbox(),
 		now: () => T0,
 		publish: () => {}
 	};

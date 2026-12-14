@@ -1,5 +1,6 @@
 // Saved accounts (proposal 30 v2, PR 2): one test per security rule in docs/SERVER.md#saved-accounts.
 import { test, expect, afterEach, spyOn } from 'bun:test';
+import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { migratedDb } from '$lib/server/db/test-db';
 import { HostKey } from '$lib/server/host-key';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
@@ -63,7 +64,7 @@ function installApp() {
 		workerHub: { canMake: () => true, canFetch: () => true, canShift: () => true },
 		published: [] as ServerEvent[],
 		publish: (e: ServerEvent) => void app.published.push(e),
-		releaseSinger: () => {},
+		outbox: quietOutbox(),
 		clock: T0,
 		now: () => app.clock
 	};

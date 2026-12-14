@@ -1,6 +1,7 @@
 // ENC-API-067 (D-24): removing someone, at once, and its 10 s restore. Who may (the `people` room control, D-02), what a
 // removal does (their turns, the stage, the host, their phone told first) and what a restore puts back.
 import { test, expect } from 'bun:test';
+import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { assertNameFree, doJoin } from '$lib/server/singers/join';
 import { listPeople, removePerson, restorePerson } from '$lib/server/singers/remove';
@@ -50,9 +51,12 @@ function harness() {
 		nights: new Proxy({}, { get: () => () => undefined }),
 		jobs: new Proxy({}, { get: () => () => [] }),
 		publish: (e: { type: string }) => log.push(`publish ${e.type}`),
-		releaseSinger: (id: string) => log.push(`release ${id}`),
-		removedYou: (id: string, by: { singerId: string }) => log.push(`removed-you ${id} by ${by.singerId}`),
-		roomChanged: (...n: RoomNotice[]) => notices.push(...n),
+		outbox: {
+			...quietOutbox(),
+			releaseSinger: (id: string) => log.push(`release ${id}`),
+			removedYou: (id: string, by: { singerId: string }) => log.push(`removed-you ${id} by ${by.singerId}`),
+			roomChanged: (...n: RoomNotice[]) => notices.push(...n)
+		},
 		now: () => now
 	} as unknown as EncoreApp;
 	const join = (name: string, online = true) => {

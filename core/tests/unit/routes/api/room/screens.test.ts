@@ -1,6 +1,7 @@
 // ENC-API-141 (D-41) over ENC-API-070 (D-28): /api/room/screens… — the list anyone joined reads, every change the
 // `screens` room control; a removal keeps the row and its restore works all night; resync and the invite.
 import { test, expect, afterEach } from 'bun:test';
+import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { migratedDb } from '$lib/server/db/test-db';
 import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
@@ -92,7 +93,7 @@ function installApp() {
 		nights: { closedAt: () => null },
 		screens,
 		signer: createSigner(undefined, () => T0),
-		roomChanged: (...n: RoomNotice[]) => notices.push(...n),
+		outbox: { ...quietOutbox(), roomChanged: (...n: RoomNotice[]) => void notices.push(...n) },
 		now: () => T0
 	};
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;

@@ -20,7 +20,7 @@ export const POST: RequestHandler = async ({ cookies, params, locals }) => {
 		app.rooms.releaseHost(roomId);
 		// The served room's phones and TV hear it; another room's hosting just ends.
 		if (roomId === app.activeRoomId)
-			app.roomChanged?.({ key: 'notice.release', by: host.by, at: new Date(app.now()).toISOString() });
+			app.outbox.roomChanged({ key: 'notice.release', by: host.by, at: new Date(app.now()).toISOString() });
 	}
 	return apiOk({});
 };

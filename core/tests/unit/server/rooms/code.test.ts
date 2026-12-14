@@ -1,6 +1,7 @@
 // ENC-API-057 (D-19, OD-15): a join code rotates on the admin's ask and after 12 h with nobody here. Phones already in
 // stay in, and an old code is told it expired, never what replaced it.
 import { test, expect, afterEach } from 'bun:test';
+import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { POST as join } from '$routes/api/join/+server';
 import { GET as me } from '$routes/api/me/+server';
 import { GET as preview } from '$routes/api/join/[code]/+server';
@@ -50,7 +51,7 @@ function installApp() {
 		state: { entries: [] as unknown[] },
 		publish: (e: ServerEvent) => void published.push(e),
 		// The room broadcast that carries a new code to the TVs.
-		roomChanged: () => void rebroadcasts.push(clock.now),
+		outbox: { ...quietOutbox(), roomChanged: () => void rebroadcasts.push(clock.now) },
 		now: () => clock.now
 	};
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;

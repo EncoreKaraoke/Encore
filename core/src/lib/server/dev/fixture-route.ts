@@ -106,12 +106,12 @@ function holdEnd(event: RequestEvent): Response | null {
 		if (!localCaller(event)) return refuse(403, 'forbidden');
 		const singerId = event.locals.caller.singer?.id;
 		if (!singerId) return refuse(401, 'not_joined');
-		getApp().holdEnd?.(singerId, true);
+		getApp().outbox.holdEnd(singerId, true);
 		return json({ ok: true, data: {} } satisfies ApiOk<object>);
 	}
 	// The session's own singer, not `singer`: a seat from before the close is just the phone the hold is for.
 	const me = unsafe && url.pathname.startsWith('/api/') && fixturesOn() ? event.locals.caller.session : undefined;
-	if (me) getApp().holdEnd?.(me.id, false);
+	if (me) getApp().outbox.holdEnd(me.id, false);
 	return null;
 }
 
@@ -327,12 +327,12 @@ function load(room: FixtureRoom): void {
 	rev += 1;
 	if (ticker) clearInterval(ticker);
 	ticker = null;
-	getApp().publishFixture?.(tvFrame(room));
-	if (!getApp().publishFixtureCheers || !room.reactionsPerSec) return;
+	getApp().outbox.publishFixture(tvFrame(room));
+	if (!room.reactionsPerSec) return;
 	ticker = setInterval(() => {
 		const recent = reactionBursts(room.snapshot, room.reactionsPerSec, Date.now());
 		rev += 1;
-		getApp().publishFixtureCheers?.(EPOCH, rev, { ...room.snapshot.cheers, recent: recent.slice(-8) });
+		getApp().outbox.publishFixtureCheers(EPOCH, rev, { ...room.snapshot.cheers, recent: recent.slice(-8) });
 	}, 1000);
 	ticker.unref?.();
 }

@@ -17,6 +17,7 @@ import { POST as declineRoute } from '$routes/api/room/host/handover/[id]/declin
 import { POST as releaseRoute } from '$routes/api/admin/rooms/[roomId]/release-host/+server';
 import type { RoomNotice, ServerFrame } from '$lib/contract/socket';
 import type { EncoreApp } from '$lib/server/app';
+import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { hooked } from '../../../server/http/route-event';
 
 const [take, handover, accept, decline] = [takeRoute, handoverRoute, acceptRoute, declineRoute].map(hooked);
@@ -42,8 +43,11 @@ function installApp() {
 		settings: new SettingsRepository(db),
 		state: new AuthoritativeState(),
 		publish: () => {},
-		roomChanged: (...n: RoomNotice[]) => void notices.push(...n),
-		toSinger: (id: string, f: ServerFrame) => void sent.push([id, f]),
+		outbox: {
+			...quietOutbox(),
+			roomChanged: (...n: RoomNotice[]) => void notices.push(...n),
+			toSinger: (id: string, f: ServerFrame) => void sent.push([id, f])
+		},
 		now: () => clock.t
 	};
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;

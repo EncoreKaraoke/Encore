@@ -32,7 +32,7 @@ export function inviteViews(app: RoomsDeps): { invite?: HostInvite; to?: string;
 
 /** Tell whoever sent it how it ended (C-23's toasts), host or not. */
 function tellInviter(app: RoomsDeps, row: InviteRow, answer: 'declined' | 'expired'): void {
-	app.toSinger?.(row.askedBy, {
+	app.outbox.toSinger(row.askedBy, {
 		t: 'event',
 		e: { kind: 'host.invite-answer', id: row.id, answer, by: { singerId: row.toSingerId } }
 	});
@@ -43,7 +43,7 @@ export function expireInvite(app: RoomsDeps, id: string): boolean {
 	const row = app.rooms.inviteById(id);
 	if (!row || !app.rooms.settleInvite(id, 'expired')) return false;
 	tellInviter(app, row, 'expired');
-	app.roomChanged?.();
+	app.outbox.roomChanged();
 	return true;
 }
 
@@ -58,7 +58,7 @@ export function voidInvites(app: RoomsDeps, singerId?: string): void {
 	// The inviter hears only an invitee leaving; one whose own hosting ended knows why.
 	if (row.toSingerId === singerId) tellInviter(app, row, 'expired');
 	if (row.toSingerId !== singerId)
-		app.toSinger?.(row.toSingerId, {
+		app.outbox.toSinger(row.toSingerId, {
 			t: 'event',
 			e: { kind: 'host.invite-cancelled', id: row.id, reason: 'stale', from: { singerId: row.askedBy } }
 		});
@@ -82,14 +82,14 @@ export function sendInvite(
 	const replaced = app.rooms.pendingInvite(app.activeRoomId, app.now());
 	const row = app.rooms.invite(app.activeRoomId, host ? fromId : null, fromId, to, app.now());
 	if (replaced)
-		app.toSinger?.(replaced.toSingerId, { t: 'event', e: { kind: 'host.invite-cancelled', id: replaced.id } });
-	app.toSinger?.(to, {
+		app.outbox.toSinger(replaced.toSingerId, { t: 'event', e: { kind: 'host.invite-cancelled', id: replaced.id } });
+	app.outbox.toSinger(to, {
 		t: 'event',
 		e: { kind: 'host.invite', id: row.id, from: { singerId: fromId }, expiresAt: iso(row.expiresAt) }
 	});
 	// The server decides expiry; the phones' countdown is display only.
 	setTimeout(() => expireInvite(app, row.id), row.expiresAt - app.now()).unref?.();
-	app.roomChanged?.();
+	app.outbox.roomChanged();
 	return { ok: true, data: { invite: { id: row.id, to: { singerId: to }, expiresAt: iso(row.expiresAt) } } };
 }
 
@@ -105,8 +105,8 @@ export function cancelInvite(app: RoomsDeps, singerId: string, id: string): Hand
 		return fail(410, 'invite_expired');
 	}
 	if (!app.rooms.settleInvite(id, 'cancelled')) return fail(410, 'invite_expired');
-	app.toSinger?.(row.toSingerId, { t: 'event', e: { kind: 'host.invite-cancelled', id } });
-	app.roomChanged?.();
+	app.outbox.toSinger(row.toSingerId, { t: 'event', e: { kind: 'host.invite-cancelled', id } });
+	app.outbox.roomChanged();
 	return { ok: true, data: {} };
 }
 
@@ -131,20 +131,20 @@ export function answerInvite(
 	if (answer === 'decline') {
 		app.rooms.settleInvite(id, 'declined');
 		tellInviter(app, row, 'declined');
-		app.roomChanged?.();
+		app.outbox.roomChanged();
 		return { ok: true, data: {} };
 	}
 	// The hand-over is the inviter's: if hosting moved since (or someone took a hostless room), it is void.
 	const host = app.rooms.host(app.activeRoomId);
 	if ((host?.by.singerId ?? null) !== row.fromSingerId) {
 		app.rooms.settleInvite(id, 'expired');
-		app.roomChanged?.();
+		app.outbox.roomChanged();
 		return fail(409, 'stale');
 	}
 	if (!app.rooms.settleInvite(id, 'accepted')) return fail(410, 'invite_expired');
 	const next = host
 		? app.rooms.handHost(app.activeRoomId, singerId, now)
 		: app.rooms.takeHost(app.activeRoomId, singerId, now).host;
-	app.roomChanged?.({ key: 'notice.hostNow', by: next.by, at: iso(now) });
+	app.outbox.roomChanged({ key: 'notice.hostNow', by: next.by, at: iso(now) });
 	return { ok: true, data: { host: next } };
 }

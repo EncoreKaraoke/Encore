@@ -145,7 +145,7 @@ test('a published line change reads none of the kept rows', () => {
 test('a broadcast the room channel starts itself, not a hub publish, reads none of them either', () => {
 	const app = getApp();
 	// `roomChanged` (a host's room change, D-02) broadcasts from the channel, with no app.publish around it.
-	const seen = statementsOf(() => app.roomChanged?.());
+	const seen = statementsOf(() => app.outbox.roomChanged());
 	for (const table of KEPT) expect({ table, reads: on(seen, table) }).toEqual({ table, reads: 0 });
 });
 
@@ -201,7 +201,7 @@ test('a reaction builds no room: past its own checks and the cheer it writes, it
 test("a phone's arrival, which refreshes who is here, reads none of them", () => {
 	const app = getApp();
 	// A join's `present` and every beat run this; it reads the grace, sweeps the code and may broadcast the roster.
-	const seen = statementsOf(() => app.refreshMembership?.());
+	const seen = statementsOf(() => app.outbox.refreshMembership());
 	for (const table of KEPT) expect({ table, reads: on(seen, table) }).toEqual({ table, reads: 0 });
 });
 

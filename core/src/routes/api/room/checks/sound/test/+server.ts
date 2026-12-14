@@ -21,6 +21,6 @@ export const POST: RequestHandler = async ({ locals }) => {
 	app.checks.soundAsked(app.now());
 	await app.checks.refresh(app);
 	// The TV's T-08 window opens (or restarts) even when the checks read as before, e.g. a second test.
-	app.roomChanged?.();
+	app.outbox.roomChanged();
 	return apiOk({});
 };

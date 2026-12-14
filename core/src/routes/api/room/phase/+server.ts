@@ -27,11 +27,12 @@ export const PUT: RequestHandler = async ({ locals, request }) => {
 	if (phase === undefined && mode === undefined && lastCall === undefined) return apiError(400, 'bad_request');
 	const by = { singerId: singerId! };
 	// A mode with a phase: the phase is a pick, so it is manual whatever `mode` says.
-	if (mode !== undefined && phase === undefined) app.phaseChanged?.(app.phases.setMode(mode, by, hold === true), by);
-	if (lastCall !== undefined) app.phaseChanged?.(app.phases.setLastCall(lastCall), by);
+	if (mode !== undefined && phase === undefined)
+		app.outbox.phaseChanged(app.phases.setMode(mode, by, hold === true), by);
+	if (lastCall !== undefined) app.outbox.phaseChanged(app.phases.setLastCall(lastCall), by);
 	if (phase !== undefined) {
 		const to = phase as Phase;
-		app.phaseChanged?.(hold ? app.phases.putBack(to, by) : app.phases.pick(to, by), by);
+		app.outbox.phaseChanged(hold ? app.phases.putBack(to, by) : app.phases.pick(to, by), by);
 	}
 	return json({ ok: true, data: phaseState(app.phases.view()) });
 };

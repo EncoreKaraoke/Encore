@@ -1,5 +1,6 @@
 // D-48 over HTTP (A-25): GET and PUT /api/admin/tv-extras, each error, and what the admin channel shows for them.
 import { test, expect, afterEach } from 'bun:test';
+import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { migratedDb } from '$lib/server/db/test-db';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { PeopleRepository } from '$lib/server/people/repository';
@@ -32,6 +33,7 @@ function installApp() {
 		hostKey: new HostKey(db, KEY),
 		singers: new SingerRepository(db),
 		people: new PeopleRepository(db),
+		outbox: quietOutbox(),
 		now: () => T0
 	};
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;

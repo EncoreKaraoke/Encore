@@ -893,7 +893,7 @@ client/data.js's lists. Its room has the prototype's screens: the living room TV
 behind on the Up next board.
 
 Each socket hears the moment as its channel reads it: a phone the `RoomSnapshot`, a TV the `TvSnapshot` the hub builds
-from it (`app.publishFixture`, `ws/room.ts`). `/tv?at=...` paints that `TvSnapshot` first, with the fixture's
+from it (`app.outbox.publishFixture`, `ws/room.ts`). `/tv?at=...` paints that `TvSnapshot` first, with the fixture's
 epoch and rev. The real room's next delta makes every socket resync, and each is sent the loaded fixture again,
 so a phone and a T- screen stay on it. Only a socket in the served room is; a build without the door sends the real room. T-01's states are `T-01/joined` (Theo comes in, the newest here;
 where he is here already, the moment's newest, and each repeat a guest), `T-01/waiting` (the box still starting,

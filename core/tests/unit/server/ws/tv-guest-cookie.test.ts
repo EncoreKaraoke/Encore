@@ -125,7 +125,7 @@ describe('a TV socket holding a guest cookie hears nothing of the guest (#2411)'
 
 	test("an event for Ana's phones reaches her phone and not the TV", async () => {
 		const tvBefore = tv.frames.length;
-		app.toSinger?.(ana.id, { t: 'event', e: { kind: 'host.invite-cancelled', id: 'inv-1' } });
+		app.outbox.toSinger(ana.id, { t: 'event', e: { kind: 'host.invite-cancelled', id: 'inv-1' } });
 		await until(() => phone.frames.some((f) => f.t === 'event'));
 		await Bun.sleep(100);
 		expect(tv.frames.slice(tvBefore).filter((f) => f.t === 'event')).toEqual([]);
@@ -133,7 +133,7 @@ describe('a TV socket holding a guest cookie hears nothing of the guest (#2411)'
 
 	test('a room broadcast gives the TV only tv.* deltas, never a me.patch', async () => {
 		const tvBefore = tv.frames.length;
-		app.roomChanged?.({ key: 'notice.host', by: { singerId: ana.id }, at: new Date(app.now()).toISOString() });
+		app.outbox.roomChanged({ key: 'notice.host', by: { singerId: ana.id }, at: new Date(app.now()).toISOString() });
 		await until(() => tv.frames.slice(tvBefore).some((f) => f.t === 'delta'));
 		const d = tv.frames.slice(tvBefore).flatMap((f) => (f.d as { type: string }[] | undefined) ?? []);
 		expect(d.length).toBeGreaterThan(0);
@@ -141,7 +141,7 @@ describe('a TV socket holding a guest cookie hears nothing of the guest (#2411)'
 	});
 
 	test("Ana's Leave closes her phone, not the TV", async () => {
-		app.releaseSinger?.(ana.id);
+		app.outbox.releaseSinger(ana.id);
 		await until(() => phone.closed);
 		await Bun.sleep(100);
 		expect(tv.closed).toBe(false);

@@ -114,21 +114,21 @@ test('a test tone: tv:chime, then the test scene until the answer; a second test
 	// What POST /api/room/checks/sound/test does.
 	expect(app.screens!.chime()).toBe('ok');
 	app.checks.soundAsked(app.now());
-	app.roomChanged!();
+	app.outbox.roomChanged();
 	await until(() => scenes(tv).at(-1) === 'test');
 	expect(tv.some((f) => f.type === 'tv:chime')).toBe(true);
 	expect(scenes(tv).at(-1)).toBe('test');
 
 	// The answer on the phone ends it.
 	app.checks.soundHeard(true);
-	app.roomChanged!();
+	app.outbox.roomChanged();
 	await until(() => scenes(tv).at(-1) !== 'test');
 	expect(scenes(tv).at(-1)).not.toBe('test');
 
 	// Asked again, its window nearly gone: the TV leaves T-08 on its own once it runs out.
 	const shown = scenes(tv).length;
 	app.checks.soundAsked(app.now() - SOUND_TEST_MS + 300);
-	app.roomChanged!();
+	app.outbox.roomChanged();
 	await until(() => scenes(tv).slice(shown).includes('test'));
 	await until(() => scenes(tv).at(-1) !== 'test');
 	expect(scenes(tv).slice(shown)).toContain('test');

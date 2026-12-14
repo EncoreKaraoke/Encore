@@ -187,7 +187,7 @@ test("the fixture door's reaction ticker: a phone's row names no one, a TV's nam
 	const tv = await connect('role=tv');
 	const [pAt, tAt] = [phone.frames.length, tv.frames.length];
 	const at = new Date(0).toISOString();
-	getApp().publishFixtureCheers!('fixture', 1, {
+	getApp().outbox.publishFixtureCheers('fixture', 1, {
 		people: 1,
 		cheering: ['Ana'],
 		recent: [{ kind: 'love', by: { singerId: 'a' }, at }]

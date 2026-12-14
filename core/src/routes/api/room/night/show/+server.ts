@@ -20,7 +20,7 @@ export const POST: RequestHandler = async ({ locals }) => {
 	const { recap } = recapNow(app);
 	if (recap.songs === 0) return apiError(404, 'not_found', { reason: 'empty' });
 	// D-21: the new TV shows T-11 for `soFarMs`; this broadcast carries the scene.
-	app.tvHold?.({ kind: 'so-far' });
-	app.roomChanged?.();
+	app.outbox.tvHold({ kind: 'so-far' });
+	app.outbox.roomChanged();
 	return apiOk({ recap });
 };

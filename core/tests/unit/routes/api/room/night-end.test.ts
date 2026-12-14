@@ -18,6 +18,7 @@ import { PlayLog } from '$lib/server/media/play-log';
 import { NightLog } from '$lib/server/nights/repository';
 import { serverHub } from '$lib/server/app';
 import { createSigner } from '$lib/server/signed-token';
+import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { createPhases, PROMPT_MS } from '$lib/server/realtime/phases';
 import { Crates } from '$lib/server/crates/repository';
 import { removePerson, restorePerson } from '$lib/server/singers/remove';
@@ -88,7 +89,7 @@ function installApp(db = migratedDb()) {
 		]),
 		signer: createSigner(undefined, () => clock.now),
 		publish: () => {},
-		roomChanged: () => void changes++,
+		outbox: { ...quietOutbox(), roomChanged: () => void changes++ },
 		// T-02's last song (#5354), set by the hub's turn end.
 		lastSong: undefined as TvLastSong | null | undefined,
 		now: () => clock.now

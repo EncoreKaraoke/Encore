@@ -68,7 +68,7 @@ export function startParty(app: EncoreApp): { ok: true; startedAt: string } | { 
 	const now = app.now();
 	if (!app.rooms.start(app.activeRoomId, now)) return { ok: false, code: 'stale' };
 	reconcileOnReady(serverHub(app));
-	app.roomChanged?.();
+	app.outbox.roomChanged();
 	return { ok: true, startedAt: iso(now) };
 }
 
@@ -133,7 +133,7 @@ export function endNight(
 		const next = firstWaiting(app);
 		if (app.rooms.endAfter(app.activeRoomId) || !next) return { ok: false, code: 'stale' };
 		app.rooms.setEndAfter(app.activeRoomId, { turnId: next.id, bySingerId: by.singerId, at: app.now() });
-		app.roomChanged?.();
+		app.outbox.roomChanged();
 		return { ok: true, when, endAfter: endAfterView(app)! };
 	}
 	const now = app.now();
@@ -156,7 +156,7 @@ export function endNight(
 	}
 	arm(app, setTimer);
 	// T-12's "Sam ended the night" (TV SHARED §6.1, #5311).
-	app.roomChanged?.({ key: 'notice.endNight', by, at: iso(now) });
+	app.outbox.roomChanged({ key: 'notice.endNight', by, at: iso(now) });
 	return { ok: true, when: 'now', at: iso(now), undoUntil: iso(now + END_UNDO_MS), by };
 }
 
@@ -175,7 +175,7 @@ export function undoEnd(app: EncoreApp): boolean {
 		if (!app.rooms.endAfter(app.activeRoomId)) return false;
 		app.rooms.setEndAfter(app.activeRoomId, null);
 		reconcileOnReady(serverHub(app));
-		app.roomChanged?.();
+		app.outbox.roomChanged();
 		return true;
 	}
 	app.rooms.setEndedAt(app.activeRoomId, null);
@@ -189,7 +189,7 @@ export function undoEnd(app: EncoreApp): boolean {
 	}
 	// A song that finished inside the window left the stage idle: the next turn starts now.
 	reconcileOnReady(hub);
-	app.roomChanged?.();
+	app.outbox.roomChanged();
 	return true;
 }
 
@@ -212,14 +212,14 @@ export function settleEndAfter(app: EncoreApp, setTimer: SetTimer = defaultTimer
 		const first = sung || app.state.playback.currentEntryId === e.turnId ? null : firstWaiting(app);
 		if (first && first.id !== e.turnId) {
 			app.rooms.setEndAfter(app.activeRoomId, { ...e, turnId: first.id });
-			app.roomChanged?.();
+			app.outbox.roomChanged();
 		}
 		return;
 	}
 	const next = sung ? null : firstWaiting(app);
 	if (next) {
 		app.rooms.setEndAfter(app.activeRoomId, { ...e, turnId: next.id });
-		app.roomChanged?.();
+		app.outbox.roomChanged();
 		return;
 	}
 	const personId = app.singers.byId(e.bySingerId)?.personId;
@@ -290,11 +290,11 @@ function closeNight(app: EncoreApp, at: number): void {
 		featureForPhase(app, 'warmup');
 	}
 	// Phones online through the close are last night's now (#4811): the roster drops them at once, not a sweep later.
-	app.refreshMembership?.();
+	app.outbox.refreshMembership();
 	rotateRoomCode(app, app.activeRoomId);
 	// The durable marker goes last: a crash before here leaves the end on disk, and boot closes it again (#3825).
 	app.rooms.setEndedAt(app.activeRoomId, null);
 	// A TV card still waiting from this night never shows in the next party's lobby (#2677).
-	app.tvHoldsClear?.();
-	app.roomChanged?.();
+	app.outbox.tvHoldsClear();
+	app.outbox.roomChanged();
 }

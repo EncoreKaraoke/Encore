@@ -84,6 +84,7 @@ import { nextPlayable } from './rotation';
 import { type Media, type QueueEntry, type Ordering } from '../contract';
 import type { EncoreApp } from './app-type';
 import { deleteSongNow, roomSyncOf, rosterOf, serverHub } from './app-wiring';
+import { quietOutbox } from './ports/room-outbox';
 
 /** Object-store is LAZY: the S3 client is constructed only once MEDIA_STORE=object resolves to a usable bucket. */
 function buildMediaStore(): { store: MediaStore; config: MediaStoreConfig } {
@@ -438,6 +439,7 @@ export function composeApp(): EncoreApp {
 		// No-op sinks until server.ts wires Bun.serve; routes and state still work without them.
 		publish: () => {},
 		toWorker: () => {},
+		outbox: quietOutbox(),
 		syncRoom: () => app.publish(roomSync()),
 		upForGrabs: grabsSource({
 			enabled: () => app.settings.getRoom(app.activeRoomId).upForGrabs,

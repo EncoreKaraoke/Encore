@@ -16,7 +16,7 @@ export async function hideForRoom(app: ChecksDeps, id: CheckId, by: PersonRef, a
 	const check = (await app.checks.refresh(app)).find((c) => c.id === id);
 	// A check that is ready has nothing to hide (its mark is already gone), so the TV says nothing.
 	if (check?.box && check.hiddenForRoom)
-		app.roomChanged?.({ key: 'notice.box-hidden', by, what: id, at: new Date(at).toISOString() });
+		app.outbox.roomChanged({ key: 'notice.box-hidden', by, what: id, at: new Date(at).toISOString() });
 }
 
 /** D-14 Ask the admin: stored with who and when, so the admin sees it at their next sign-in, and pushed to the room.

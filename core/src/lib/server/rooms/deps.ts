@@ -4,14 +4,5 @@ import type { EncoreApp } from '../app';
 
 export type RoomsDeps = Pick<
 	EncoreApp,
-	| 'activeRoomId'
-	| 'checks'
-	| 'now'
-	| 'publish'
-	| 'roomChanged'
-	| 'rooms'
-	| 'settings'
-	| 'singers'
-	| 'toSinger'
-	| 'upForGrabs'
+	'activeRoomId' | 'checks' | 'now' | 'outbox' | 'publish' | 'rooms' | 'settings' | 'singers' | 'upForGrabs'
 >;

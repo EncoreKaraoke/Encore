@@ -3,6 +3,7 @@
 // queue's snapshot); the prune reaches every row the old 26-way EXISTS kept a guest for; Delete me leaves no row
 // naming the person or a phone of theirs it deleted; a merge leaves none naming the merged person.
 import { expect, spyOn, test } from 'bun:test';
+import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { count, eq, getTableColumns, getTableName, inArray, is, sql, type Column } from 'drizzle-orm';
 import { SQLiteTable } from 'drizzle-orm/sqlite-core';
 import type { DB } from '$lib/server/db/index';
@@ -236,6 +237,7 @@ function deleteMeWorld() {
 		playlists: new Playlists(db),
 		presence: new PresenceTracker(),
 		state: queued('hold'),
+		outbox: quietOutbox(),
 		now: () => NOW
 	};
 	return { db, app, people, seeded };
@@ -272,6 +274,7 @@ test("Keep me stamps tonight's rows so far with the person, so a Delete me on th
 		lyricsReports: new LyricsReports(db),
 		presence: new PresenceTracker(),
 		state: new AuthoritativeState(),
+		outbox: quietOutbox(),
 		now: () => NOW
 	};
 	const { person } = keepSinger(app as never, singers.byId('stay')!);

@@ -49,7 +49,7 @@ export function recordTurn(
 			if (app.nights.isRecording([singer.id, singer.personId])) app.nights.record(turn, counts);
 			else app.nights.holdUnkept(turn, counts);
 			// The write lands after the handoff's frames, so the recap and `sungTonight` go out in one more broadcast.
-			app.roomChanged?.();
+			app.outbox.roomChanged();
 		} catch (err) {
 			console.warn(`[core] could not record a turn in its night: ${(err as Error).message}`);
 		}

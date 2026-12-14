@@ -130,7 +130,7 @@ afterEach(() => {
 describe('the TV channel (D-21)', () => {
 	test('a TV hears tv.* deltas only; a TV reload mid-notice shows the same notice with its remaining time', async () => {
 		const tv = await connect('role=tv&tv=tvA');
-		app.roomChanged?.({ key: 'notice.host', by: { singerId: 's1' }, at: new Date(app.now()).toISOString() });
+		app.outbox.roomChanged({ key: 'notice.host', by: { singerId: 's1' }, at: new Date(app.now()).toISOString() });
 		await until(() => deltas(tv).some((d) => d.type === 'tv.notice'));
 		expect(
 			deltas(tv).every((d) => d.type.startsWith('tv.')),

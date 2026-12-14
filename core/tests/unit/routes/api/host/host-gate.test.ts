@@ -1,5 +1,6 @@
 // Every host-only route refuses a guest, the TV and a cookieless caller, and the key is the one way in (#1080).
 import { test, expect, afterEach } from 'bun:test';
+import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
@@ -59,6 +60,7 @@ function installApp() {
 		playLog: new PlayLog(db),
 		nights: new NightLog(db),
 		publish: () => {},
+		outbox: quietOutbox(),
 		now: () => 1_700_000_000_000
 	};
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;

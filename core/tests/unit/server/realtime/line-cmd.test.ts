@@ -1,6 +1,7 @@
 // ENC-API-020 (D-04, D-11): the line RoomOps on the D-01 `cmd` path. Each one is translated onto a hub
 // QueueOp and answered with the hub's verdict as a D-01 code; the auth table is D-04's.
 import { test, expect } from 'bun:test';
+import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { at } from '$test';
@@ -376,7 +377,7 @@ test('buildHubDeps wires `notice` to the roomâ€™s notices, stamped by the roomâ€
 	const T = Date.parse('2026-12-08T21:00:00Z');
 	const app = {
 		singers: { byId: (id: string) => (id === 'theo' ? { personId: 'p-theo' } : undefined) },
-		roomChanged: (n: RoomNotice) => void sent.push(n),
+		outbox: { ...quietOutbox(), roomChanged: (n: RoomNotice) => void sent.push(n) },
 		now: () => T
 	};
 	const deps = buildHubDeps(app as never, { broadcast: () => {}, actorSingerId: 'theo' } as never);

@@ -2,6 +2,7 @@
 // paused it was only in process memory (night-end.ts `Pending.paused`), while the paused playback was on disk, so after
 // a restart inside the Undo window the Undo answered 200 and the song stayed paused. It is `rooms.ended_paused` now.
 import { test, expect, afterEach } from 'bun:test';
+import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { migratedDb } from '$lib/server/db/test-db';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { PeopleRepository } from '$lib/server/people/repository';
@@ -62,7 +63,7 @@ function installApp(db = migratedDb(), clock = { now: T0 }) {
 			['m2', media('m2', 200)]
 		]),
 		publish: () => {},
-		roomChanged: () => {},
+		outbox: quietOutbox(),
 		now: () => clock.now
 	};
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;

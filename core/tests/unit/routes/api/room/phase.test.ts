@@ -1,6 +1,7 @@
 // D-22 contract tests: PUT /api/room/phase and POST /api/room/phase/pending/{answer}, through the real routes, the
 // real RoomRepository, the real room gate and the real phase engine. ENC-API-065 (#1926).
 import { test, expect, afterEach } from 'bun:test';
+import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { migratedDb } from '$lib/server/db/test-db';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
@@ -33,7 +34,10 @@ function installApp() {
 			load: () => rooms.phase(activeRoomId),
 			save: (patch) => rooms.setPhase(activeRoomId, patch)
 		}),
-		phaseChanged: (step: PhaseStep, by?: PersonRef) => void steps.push({ step, by }),
+		outbox: {
+			...quietOutbox(),
+			phaseChanged: (step: PhaseStep, by?: PersonRef) => void steps.push({ step, by })
+		},
 		now: () => clock.now
 	};
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;

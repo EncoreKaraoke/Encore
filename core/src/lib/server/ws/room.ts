@@ -7,6 +7,7 @@ import type { PlaybackOp, ReactOp, RoomOp, UndoToken } from '../../contract/ops'
 import { parseClientFrame, type RoomNotice, type ServerFrame } from '../../contract/socket';
 import type { Cheers, Delta, Phase, PhoneCheers, PhoneRoom, RoomSnapshot, TvSnapshot } from '../../contract/state';
 import { buildHubDeps, forActor, serverHub, setPublish, type EncoreApp, type HubDepsActor } from '../app';
+import type { RoomOutbox } from '../ports/room-outbox';
 import { guarded } from '../guarded';
 import { errorLine } from '../../error-report';
 import { cheerOnce, createCheers } from '../realtime/cheers';
@@ -148,14 +149,14 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 
 	// A Leave reaches every socket of the leaver, not just the tab that asked (src/lib/server/realtime/singer-sockets.ts).
 	const singerSockets = new SingerSockets<Ws>();
-	app.releaseSinger = (singerId) => singerSockets.release(singerId);
+	const releaseSinger: RoomOutbox['releaseSinger'] = (singerId) => singerSockets.release(singerId);
 	// An event for one person's phones only, such as a host invite (D-02).
-	app.toSinger = (singerId, frame) => {
+	const toSinger: RoomOutbox['toSinger'] = (singerId, frame) => {
 		for (const ws of singerSockets.of(singerId)) send(ws, frame);
 	};
 	// D-24: a removed singer's phones hear `room.removed-you` in a broadcast of its own, before the removal applies.
 	const removing = new Map<string, PersonRef>();
-	app.removedYou = (singerId, by) => {
+	const removedYou: RoomOutbox['removedYou'] = (singerId, by) => {
 		removing.set(singerId, by);
 		try {
 			broadcast(null);
@@ -266,7 +267,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	/** The room a phone is sent (`phoneRoomOf`); a TV's keeps each burst's `by` for T-04's lane. */
 	const asPhone = (room: RoomSnapshot, ws?: Ws): PhoneRoom =>
 		phoneRoomOf(room, { isAdmin: ws?.data.isAdmin, endHeld: holdsEnd(ws) });
-	app.holdEnd = (singerId, held) => {
+	const holdEnd: RoomOutbox['holdEnd'] = (singerId, held) => {
 		if (held) endHeld.add(singerId);
 		// Let through: the next broadcast's diff from the held view sends this phone what it missed.
 		else if (endHeld.delete(singerId)) broadcast(null);
@@ -414,7 +415,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 
 	const resync = guarded('room:resync', () => broadcast(null));
 	// The TV screens, their cards and T-05's making facts (`room-tv.ts`).
-	const { holds, timedBroadcast, turnWaits, askFeatured, armHold, liveSteps, tvSnapshotOf } = createRoomTv({
+	const { holds, timedBroadcast, turnWaits, askFeatured, armHold, liveSteps, tvSnapshotOf, tvCards } = createRoomTv({
 		app,
 		tv,
 		tvNotices,
@@ -425,7 +426,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	// TV-41: `/tv`'s first paint is the snapshot this screen's socket would be sent, built the same way with no socket
 	// (no key, so not the seat, and no shut-out), with the ring's epoch and rev for the store's newer-only rule.
 	// A `?at=` page paints the fixture room the door just loaded, with its epoch and rev (D-32).
-	app.tvPageSnapshot = ({ tvId, joinOrigin, fixture }) => {
+	const tvPageSnapshot: RoomOutbox['tvPageSnapshot'] = ({ tvId, joinOrigin, fixture }) => {
 		const screen = { data: { role: 'tv', roomId: app.activeRoomId, tvId, joinOrigin } } as unknown as Ws;
 		if (fixture)
 			return { epoch: fixture.epoch, rev: fixture.rev, tv: tvSnapshotOf(screen, fixture.room, fixture.facts) };
@@ -436,7 +437,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	// TvSnapshot. Neither socket's view moves: its next real frame is of another epoch, so the client resyncs, and a
 	// phone and a TV are each sent this one again (`snapshotTo`). Only a fixture build loads one.
 	let fixture: FixtureTv | null = null;
-	app.publishFixture = (f) => {
+	const publishFixture: RoomOutbox['publishFixture'] = (f) => {
 		fixture = f;
 		const { epoch, rev, room, facts } = f;
 		const topic = broadcastTopicFor(app.activeRoomId);
@@ -444,7 +445,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			if (ws.isSubscribed(topic))
 				sendSnapshot(ws, epoch, rev, ws.data.role === 'tv' ? tvSnapshotOf(ws, room, facts) : asPhone(room));
 	};
-	app.publishFixtureCheers = (epoch, rev, cheers) => {
+	const publishFixtureCheers: RoomOutbox['publishFixtureCheers'] = (epoch, rev, cheers) => {
 		const frame = (c: PhoneCheers) => JSON.stringify({ t: 'delta', epoch, rev, d: [{ type: 'cheers', ...c }] });
 		const [tvFrame, phoneFrame] = [frame(cheers), frame(phoneCheers(cheers))];
 		const topic = broadcastTopicFor(app.activeRoomId);
@@ -486,16 +487,9 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		else roomChanged();
 	}
 
-	// A hook for the same reason app.toWorker is one: the SvelteKit route bundle shares the app INSTANCE via
-	// the Symbol.for('encore.app') global but not this module's scope, so a route (/api/room/leave) cannot reach
-	// `membership` or the function above. Anything that changes who is in the room without a socket edge has to
-	// say so, or the next hello reply is built from a cache that still lists them.
-	app.refreshMembership = refreshMembership;
-	app.showsStart = (ids) => showsStartIn(roomSockets, ids);
-	app.tvShowsIntro = () => tvShowsIntroIn(roomSockets);
 	// Delete me mid-song: every screen's `cheers` stops naming them now, not when the song ends. A whole `queue:sync`,
 	// re-diffed for every socket, which is what a room-wide re-read costs; Delete me is rare.
-	app.forgetCheerer = (keys) => {
+	const forgetCheerer: RoomOutbox['forgetCheerer'] = (keys) => {
 		if (cheers.forget(keys)) broadcast(syncNow());
 	};
 
@@ -623,10 +617,9 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			for (const ws of roomSockets)
 				if (ws.data.role !== 'tv' && ws.isSubscribed(topic)) send(ws, { t: 'event', e: { kind: 'notice', notice } });
 	}
-	app.roomChanged = roomChanged;
 	// D-11: a song that failed on stage is the TV's band alone (T-06), held for its 5 s like a notice; the phones have
 	// their own (G-25's sheet, `fail.room`).
-	app.songFailed = (singer) => {
+	const stageFailed: RoomOutbox['songFailed'] = (singer) => {
 		tvNotices.add({ key: 'fail.tv', by: singer });
 		broadcast(null);
 	};
@@ -644,7 +637,6 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 				if (ws.data.singerId === ask.askedOf.singerId)
 					send(ws, { t: 'event', e: { kind: 'phase.prompt', to: ask.to, switchesAt: ask.switchesAt } });
 	}
-	app.phaseChanged = phaseChanged;
 	/** D-21: the room's TV shows a switch between songs for `phaseMs` (T-09), then any crate it featured (T-10). */
 	function phaseCards(to: Phase): void {
 		holds.ask(phaseAsk(tvView?.room.phase, to));
@@ -654,7 +646,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	// #5264: a switch held for the song applies as it ends, inside the hand-off, so its cards come before the next turn;
 	// the hand-off's own publish carries the new phase.
 	// A pick held for the song names its picker in `notice.phase` when it lands, as one between songs does (#5361).
-	app.songEnded = () => {
+	const songEnded = () => {
 		const by = app.phases.heldBy();
 		const step = app.phases.songEnded();
 		if (!step.switched) return;
@@ -710,6 +702,29 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		ws.data.frames?.clear();
 		ws.data.view = now;
 	}
+
+	// The room's outbox (`ports/room-outbox.ts`): the SvelteKit route bundle shares the app INSTANCE via the
+	// Symbol.for('encore.app') global but not this module's scope, so a route (/api/room/leave) reaches the sockets,
+	// `membership` and the cards only through it. Anything that changes who is in the room without a socket edge has
+	// to say so (`refreshMembership`), or the next hello reply is built from a cache that still lists them.
+	app.outbox = {
+		refreshMembership,
+		releaseSinger,
+		toSinger,
+		removedYou,
+		forgetCheerer,
+		showsStart: (ids) => showsStartIn(roomSockets, ids),
+		tvShowsIntro: () => tvShowsIntroIn(roomSockets),
+		tvPageSnapshot,
+		publishFixture,
+		publishFixtureCheers,
+		holdEnd,
+		roomChanged,
+		songFailed: stageFailed,
+		phaseChanged,
+		songEnded,
+		...tvCards
+	};
 
 	return {
 		broadcast,
