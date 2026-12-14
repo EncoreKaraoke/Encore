@@ -9925,7 +9925,7 @@ a word with none keeps A's time and flag.
 **Readings** (`results/w11-qwen-readings.json`; every paired word the document publishes, so B is not charged
 for timing words A interpolated; 5685 truth words per mode):
 
-| arm | mode | word median | word p90 | within 40 ms | within 100 ms | gross lines (> 2 s) / 866 | s per song |
+| arm | mode | word median | word p90 | within 40 ms | within 100 ms, all paired words | gross lines (> 2 s) / 866 | s per song |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | A, HuBERT-L | truth | **38 ms** | **149 ms** | **51.5%** | **83.1%** | **0** | 34.3 |
 | A | jit | 44 ms | 305 ms | 46.3% | 75.8% | 0 | |
@@ -9940,7 +9940,9 @@ alone, at 16 threads.
 
 **Gates** (`gates/w8.yaml`, its Jamendo and gross rows; the rest count the 32-song corpus). A on CPU here:
 `word-pm100-truth` 85.68 >= 85.54, `word-pm300-truth` 97.36 >= 97.23, `word-pco300-truth` 91.97, every gross
-row 0 — the Mac sweep's numbers, so the CPU box reproduces W10. B per line fails every one: pm100 63.94,
+row 0. A reproduces W10's ±100, ±300, PCO and highlight rows on this CPU box. It misses two rows on the pooled
+run: word AAE 71.1 ms against `<= 70.6` (by 0.5 ms), and 5378 aligned words against exactly 5373. Neither
+changes the verdict. B per line fails every one: pm100 63.94,
 pm300 77.08, AAE 335 ms, 12 gross `truth` lines (7 of them `high`), 20 under `jit`.
 
 **What goes wrong.** On one probe song (Avercage, "Embers") with the truth's own lines as windows, Qwen gets
