@@ -1029,7 +1029,8 @@ queue and playback state was actually lost.
       the command makes: a sung record, a job, the cheers. The line and playback rows are written once, at its end, as
       a row diff (`state/persistence.ts`).
     - A change outside a command (an HTTP route, a job's event) is written at once. Only the TV's position reports,
-      about 4 a second, wait `flushDelayMs` (250 ms) and go out as one write.
+      about 4 a second, wait `flushDelayMs` (250 ms) and go out as one write. The add-all Undo (`undoAddAll`) is one
+      transaction too, so its batch leaves the line in one write or not at all (slice 5).
     - A command that throws rolls all of it back. Memory keeps what the command did until slice 6, so the line is
       written again on the retry timer, as the room is resynced to it.
     - A failed line write on its own (a full disk) rolls back to its savepoint and is retried with backoff. The
