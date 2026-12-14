@@ -142,12 +142,16 @@ test("a failed line write inside a command throws nothing: the command's own wri
 	expect(onDisk(db)).toEqual(state.entries.map((e) => e.id));
 });
 
-test('a command that throws leaves the database as it was; the line in memory is written again after', async () => {
+test('a command that throws leaves the database and the line in memory as they were, and sends nothing', async () => {
 	const { db, state } = room(5);
 	state.applyQueueOp({ op: 'line.add', entry: entry('a', 1) });
+	const before = { entries: state.entries, playback: state.playback, rev: state.rev };
+	const sent: string[] = [];
 	expect(() =>
 		state.atomically(() => {
 			state.applyQueueOp({ op: 'line.add', entry: entry('b', 2) });
+			state.setPlayback({ currentEntryId: state.entries[0]!.id, isPlaying: true });
+			state.afterCommit(() => sent.push('broadcast'));
 			// A callback's own write, as a sung record or a job is.
 			db.update(media).set({ title: 'changed' }).run();
 			throw new Error('part-way');
@@ -155,7 +159,16 @@ test('a command that throws leaves the database as it was; the line in memory is
 	).toThrow('part-way');
 	expect(onDisk(db)).toHaveLength(1);
 	expect(titles(db)).not.toContain('changed');
-	// Memory kept the add (until slice 6), so the retry writes it, whole, as the room is resynced to it.
+	// #5428 slice 6: memory is rolled back with the disk, and what waited for the commit is dropped.
+	expect({ entries: state.entries, playback: state.playback, rev: state.rev }).toEqual(before);
+	expect(sent).toEqual([]);
 	await Bun.sleep(40);
-	expect(onDisk(db).sort()).toEqual(state.entries.map((e) => e.id).sort());
+	expect(onDisk(db)).toEqual(before.entries.map((e) => e.id));
+	// The next command's own runs after its commit, and the dropped one never does.
+	state.atomically(() => {
+		state.applyQueueOp({ op: 'line.add', entry: entry('c', 3) });
+		state.afterCommit(() => sent.push(`after ${onDisk(db).length}`));
+		expect(sent).toEqual([]);
+	});
+	expect(sent).toEqual(['after 2']);
 });
