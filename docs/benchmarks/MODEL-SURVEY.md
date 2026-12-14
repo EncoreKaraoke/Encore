@@ -12,7 +12,7 @@ The rules every verdict follows:
 - **Text gates need CTC emissions** (`lexical.py` lift, `margin.py` grade, `generate.py` decode). A model with no frame
   posteriors can time words but cannot replace the bundle the gates read.
 - **Trust.** Official org over personal upload; safetensors over pickle (`.ckpt`, `.pth`, `.bin`, `.nemo`); no
-  `trust_remote_code`. A pickle-only candidate is converted to safetensors once, in a sandbox, before any bench.
+  `trust_remote_code`. The bench refuses a pickle-only candidate outright (§7).
 
 Qwen3-ForcedAligner, Nemotron-3.5-ForcedAligner-Ultra-V2 and Cohere Transcribe 2.0 are already being vetted and benched
 in a separate timing/ASR workstream. They are surveyed below so the picture is complete, but they are **not** arms in
@@ -22,7 +22,7 @@ this plan.
 
 | Stage | Model today | What selects it | Measured |
 |---|---|---|---|
-| Stem separation | CPU/CUDA: `htdemucs` (demucs 4.0.1, `--two-stems=vocals --shifts 0`). Mac: MLX `melband-kim-vocal-2` (`mlx-community/mel-roformer-kim-vocal-2-mlx`) since #4060; MLX htdemucs before. Optional: `bs-roformer-1297` CLI, `audio-separator` zoo | `build_separator` (`adapters/separate.py`): job engine first, else backend (`resolve_backend`: `mlx` on Apple silicon with demucs-mlx). Core default `demucs/htdemucs`, roformer upgrade off; Mac dispatch sends melband with no roformer upgrade (#4060) | tfr-flyaway (194 s), M1 Pro: melband Metal 107.8 s, inst/vocal SI-SDR 17.35/10.42 dB; roformer CPU 432.0 s, 17.37/10.46; htdemucs MPS 28.2 s, 14.79/7.69; htdemucs CPU 92.1 s, 14.79/7.68 (stem-separation README). M5 Pro: melband about a tenth of CPU roformer's time, instrumental within 0.5 dB (#4060; no results table committed yet) |
+| Stem separation | CPU/CUDA: `htdemucs` (demucs 4.0.1, `--two-stems=vocals --shifts 0`). Mac: MLX `melband-kim-vocal-2` (`mlx-community/mel-roformer-kim-vocal-2-mlx`) since #4060; MLX htdemucs before. Optional: `bs-roformer-1297` CLI, `audio-separator` zoo | `build_separator` (`adapters/separate.py`): job engine first, else backend (`resolve_backend`: `mlx` on Apple silicon with demucs-mlx). Core default `demucs/htdemucs`, roformer upgrade off; Mac dispatch sends melband with no roformer upgrade (#4060) | tfr-flyaway (194 s), M1 Pro: melband Metal 107.8 s, inst/vocal SI-SDR 17.35/10.42 dB; roformer CPU 432.0 s, 17.37/10.46; htdemucs MPS 28.2 s, 14.79/7.69; htdemucs CPU 92.1 s, 14.79/7.68 (stem-separation README). M5 Pro, 3 fixed songs (#3955): melband median separation 0.16x of song length against roformer CPU 1.58x, pick-to-ready 0.28x against 2.30x, median instrumental SI-SDR 17.35 against 17.37 dB (stem-separation README, "Results — M5 Pro") |
 | Instrumental / vocal activity | No model. Gaps come from forced alignment on the vocals stem; RMS envelope (`activity.py`), dropout and stem-role checks are numpy | Always on | #5676 reuses this; "no new detector" |
 | VAD inside ASR | whisperx's built-in pyannote VAD | `ENCORE_VAD_THREADS`, measured at boot by `time_vad` | Proposal 40: 5-12x slower at 32 threads than at 16 |
 | ASR fallback | Whisper `base` via whisperx 3.8.7 / faster-whisper (CTranslate2) | `ENCORE_ASR_MODEL` or job `asrModel`; runs only when no provider, caption or pasted lyrics exist. CTranslate2 is cpu/cuda only, so a Mac runs it on CPU | 14-17 s per tfr song at batch 8; int8 rejected (dropped words, #5625). **No WER measured anywhere** |
@@ -142,7 +142,7 @@ Every number below except the lyrics-research rows is on speech; singing is hard
 
 | Stage | Candidate | Licence | Verdict |
 |---|---|---|---|
-| Key shift | Rubber Band R3 ("finer") vs R2 ("faster") | GPL-2.0+ (owner-approved, through ffmpeg) | **BENCH (small)**: check which engine ffmpeg's filter runs; R3 is better on vocals but costs more CPU |
+| Key shift | Rubber Band R3 ("finer") vs R2 ("faster") | GPL-2.0+ (owner-approved, through ffmpeg) | **BENCH (small)**: ffmpeg 7.1's `rubberband` filter has no engine option, so the worker runs R2 today (`pitchq=quality` is an R2 setting). R3 needs the `rubberband` CLI or the library called directly; it is better on vocals but costs more CPU |
 | Key shift | Signalsmith Stretch | MIT | **WATCH**: licence-clean rival if GPL ever matters |
 | Key shift | SoundTouch, élastique, neural shifters | LGPL / commercial / none mature | **SKIP** |
 | Key detection | today's KS chroma; Essentia (AGPL), madmom models (NC) | — | **Keep today's** |
@@ -153,16 +153,20 @@ Every number below except the lyrics-research rows is on speech; singing is hard
 Ranked by expected quality or pick-to-ready gain per hour of bench time. Arms the separate timing/ASR workstream owns
 are excluded.
 
-| Rank | Arm | Why | Bench time |
-|---|---|---|---|
-| 1 | **sep-duality**: MelBand Duality v1 and the musetric student vs Kim MelBand, MLX/MPS | Stems feed alignment, ASR and the TV track; +0.3 to +1 dB vocals is the largest quality step with a clean licence | ~1.5 h |
-| 2 | **align-ja**: `reazon-research/japanese-wav2vec2-large-rs35kh` vs today's ja bundle | ja is the weakest lane (89.66 % lines, 82.03 % syllables); safetensors, official org, CTC so gates keep working | ~0.5 h (+ a calibration row) |
-| 3 | **sep-cpu**: SCNet XL IHF vs htdemucs on CPU | Directly moves the warm-CPU pick-to-ready key result: about half htdemucs' CPU time with better vocals | ~1.5 h |
-| 4 | **align-en-xl**: `HUBERT_ASR_XLARGE` vs `HUBERT_ASR_LARGE` on MPS | Zero code: calibrated, and the harness takes `--model`. Small expected gain, so cheap to settle | ~0.7 h |
-| 5 | **asr**: whisper-large-v3-turbo (mlx-whisper) and Qwen3-ASR 0.6B/1.7B (MLX) vs Whisper base | First WER we have ever measured; Qwen3-ASR halves Whisper-v3's Chinese singing WER; MLX takes ASR off the Mac's CPU | ~1.5 h |
-| 6 | **vad**: RMS on stem and Silero v6.3 vs pyannote, inside the ASR fallback | Speed of the fallback path; quality judged by the ASR arm's WER | ~0.5 h |
-| 7 | **shift**: rubberband R3 vs R2 | Per-key render time and a listening check | ~0.3 h |
-| 8 | **sep-ceiling**: Leap Xe (reference only, not shippable) | Tells us how far below the public ceiling the shippable pick is | ~0.7 h |
+The bench downloads only from an official org, only safetensors, and never runs remote code (§7). Four arms pass
+that rule, and four have no candidate that does. The refused arms keep their rank, so it is clear what the rule
+costs.
+
+| Rank | Arm | Why | Bench time | Under the trust rule |
+|---|---|---|---|---|
+| 1 | **sep-duality**: MelBand Duality v1 and the musetric student vs Kim MelBand | Stems feed alignment, ASR and the TV track; +0.3 to +1 dB vocals is the largest quality step with a clean licence | ~1.5 h | **Refused**: Duality v1 is a personal `.ckpt`; the musetric students' safetensors need musetric's own model code |
+| 2 | **align-ja**: `reazon-research/japanese-wav2vec2-large-rs35kh` vs today's ja bundle | ja is the weakest lane (89.66 % lines, 82.03 % syllables); safetensors, official org, CTC so gates keep working | ~0.5 h (+ a calibration row) | Runs |
+| 3 | **sep-cpu**: SCNet XL IHF vs htdemucs on CPU | Directly moves the warm-CPU pick-to-ready key result: about half htdemucs' CPU time with better vocals | ~1.5 h | **Refused**: `.ckpt` only, personal release |
+| 4 | **align-en-xl**: `HUBERT_ASR_XLARGE` vs `HUBERT_ASR_LARGE` on MPS | Calibrated, and the harness takes `--model`. Small expected gain, so cheap to settle | ~0.7 h | **Refused**: a torchaudio `.pth` bundle; the safetensors twin is a `HubertForCTC` the aligner does not load |
+| 5 | **asr**: whisper-large-v3-turbo and Qwen3-ASR 0.6B/1.7B vs the shipped Whisper base | First WER we have ever measured; Qwen3-ASR halves Whisper-v3's Chinese singing WER | ~1.5 h | Runs (transformers on MPS; the mlx-community ports are not official) |
+| 6 | **vad**: RMS on stem and Silero v6 vs pyannote, inside the ASR fallback | Speed of the fallback path; quality judged by the ASR arm's WER | ~0.5 h | Runs (Silero is the ONNX file faster-whisper already ships) |
+| 7 | **shift**: Rubber Band shipped settings vs formant-preserved vs R3 | Per-key render time, interval check and a listening check | ~0.3 h | Runs (R3 only where the `rubberband` CLI is installed) |
+| 8 | **sep-ceiling**: Leap Xe (reference only, not shippable) | Tells us how far below the public ceiling the shippable pick is | ~0.7 h | **Refused**: personal, no licence, `.ckpt` |
 
 **Today's choice is already best for:** language ID (script + lingua), instrumental detection (alignment gaps on the
 stem; no model needed), key detection, romanization, and the zh/ko alignment route (W10 measured `MMS_FA` above the
@@ -184,30 +188,46 @@ Apache-2.0 CTC alternatives, under the owner's licence exception).
   own metrics on stems made by that separator (line ±500 ms, word ±100/±300 ms, AAE, gross lines).
 - **Alignment**: onset error (±100/±300 ms, AAE), lines ±500 ms, wrong texts published.
 - **ASR**: WER (en) and CER (zh/ja/ko) against the truth lyrics.
-- **All arms**: RTF, peak RAM (`/usr/bin/time -l`), and pick-to-ready through `dev.sh` on the 3 fixed songs.
-- **Correctness**: the #3955 checks. Stems finite, above -50 dBFS, within 0.05 s of the input length; every pick
-  ready.
+- **All arms**: RTF and peak RAM (each model runs in its own process, so its peak is its own).
+- **Pick-to-ready**: not measured by these arms. No candidate here is wired into the worker yet; a GO arm earns
+  that wiring, and the #3955 pick phase measures it then.
+- **Correctness**: the #3955 checks. Stems finite, above -50 dBFS, within 0.05 s of the input length.
 
-**Entry point.** One script modelled on `docs/benchmarks/stem-separation/scripts/bench-3955.sh`, to be built:
-`docs/benchmarks/model-survey/bench-models.sh <arm>`. Each arm runs `dev.sh --no-start`, fetches its data, warms,
-measures, runs pick-to-ready where the arm changes the pick path, and writes `results-<arm>.md` with a GO/NO-GO
-against the bar below.
+**Entry point.** `docs/benchmarks/model-survey/bench-models.sh <arm>`, modelled on `bench-3955.sh`. It sets up the
+worker (`dev.sh --no-start`), fetches and prepares the 3 fixed songs, and runs the arm in
+[`bench_models.py`](model-survey/bench_models.py). The arm prints its table, writes `results-<arm>.md` and appends
+one row per model to `results.jsonl` in `BENCH_OUT` (default `~/encore-bench-models`).
 
-- `BENCH_OUT` is honoured as in #3955.
-- Weights are fetched by the arm itself on the owner's Mac, never committed.
-- Pickle checkpoints are converted to safetensors first.
+**The trust rule**, applied by `fetch` to every model the bench downloads:
+
+- The publisher is an official org on the allowlist (`openai`, `Qwen`, `reazon-research`). Personal accounts and
+  re-uploads are refused.
+- The weights are safetensors. Only safetensors, config, vocabulary and template files are downloaded. A repo
+  without safetensors is refused, and so is a download that turns out to hold a pickle.
+- No remote code: a repo shipping `.py` files or an `auto_map` is refused. Every load passes
+  `use_safetensors=True, trust_remote_code=False`.
+- The row records the resolved commit.
+
+Models the worker already ships (the `shipped:` rows: Whisper base, its pyannote VAD, today's ja bundle) load
+exactly as production loads them, as the baseline.
 
 | Arm | One command | Data | Bar to GO | Est. time (M5 Pro) |
 |---|---|---|---|---|
-| sep-duality | `bash docs/benchmarks/model-survey/bench-models.sh sep-duality` | 3 fixed songs (SI-SDR, pick); corpus stems → e2e proxy | vocal and inst SI-SDR ≥ Kim on all 3 songs; e2e proxy not worse; ≤ 2x Kim's time | 1.5 h |
-| align-ja | `bash docs/benchmarks/model-survey/bench-models.sh align-ja` | AMLL ja (+ zh, ko unchanged as a control) | ja syllables ±300 and lines ±500 up; 0 wrong texts published; gate calibration row recorded | 0.5 h |
-| sep-cpu | `bash docs/benchmarks/model-survey/bench-models.sh sep-cpu` | 3 fixed songs on CPU, pick-to-ready warm | SI-SDR ≥ htdemucs on all 3; pick-to-ready down | 1.5 h |
-| align-en-xl | `bash docs/benchmarks/model-survey/bench-models.sh align-en-xl` (wraps `e2e.py --level run_align --modes all --model HUBERT_ASR_XLARGE --gates gates/w10.yaml`) | Jamendo 20 + captions + 3 fixed | W10 gates pass; Jamendo word ±100 up; per-song time recorded | 0.7 h |
-| asr | `bash docs/benchmarks/model-survey/bench-models.sh asr` | 3 fixed + Jamendo 20 + AMLL, vocals stems | WER/CER below base on every language; no babble refusals; RTF recorded | 1.5 h |
-| vad | `bash docs/benchmarks/model-survey/bench-models.sh vad` | same as asr | WER not worse than pyannote VAD; fallback time down | 0.5 h |
-| shift | `bash docs/benchmarks/model-survey/bench-models.sh shift` | 3 fixed songs, ±1/±3/±5 semitones | render time per key; files kept for a listening check | 0.3 h |
-| sep-ceiling | `bash docs/benchmarks/model-survey/bench-models.sh sep-ceiling` | 3 fixed songs | reference row only, never a default | 0.7 h |
+| align-ja | `bash docs/benchmarks/model-survey/bench-models.sh align-ja` | AMLL ja songs under the bench root, through `e2e.py --level run_align --modes truth,wrongtext` | ja syllables ±300 and lines ±500 up; gross 0; no wrong text published; then fit the candidate's own calibration row (`lift_gate.py`), since it runs on a provisional copy of the shipped ja row | 0.5 h |
+| asr | `bash docs/benchmarks/model-survey/bench-models.sh asr` | 3 fixed songs' artist vocals + every Jamendo, caption and AMLL song with a vocals stem | WER/CER below shipped on every language, no song's text gone | 1.5 h |
+| vad | `bash docs/benchmarks/model-survey/bench-models.sh vad` | same as asr | WER/CER not worse than shipped; fallback time down | 0.5 h |
+| shift | `bash docs/benchmarks/model-survey/bench-models.sh shift` | 3 fixed songs' vocals and instrumental, ±1/±3/±5 semitones | every check passes, every interval right, and it sounds better on vocals | 0.3 h |
+| sep-duality, sep-cpu, sep-ceiling, align-en-xl | `bash docs/benchmarks/model-survey/bench-models.sh <arm>` | — | exits 2 with the reason (§6) | — |
 
-Run one arm at a time: parallel alignment runs thrash. The script is not built yet. Building it is one follow-up PR
-(size M): the separation arms reuse `bench_3955.py` with an `audiosep` engine, and the alignment arms wrap `e2e.py`.
-Only `align-en-xl` can run today without it.
+Run one arm at a time: parallel alignment runs thrash. `BENCH_CLIP=30` runs any arm on one 30 s clip as a dry run.
+
+**Dry runs** (2026-12-14, Linux arm64 CPU in the worker image, 8 threads, `BENCH_CLIP=30`, one `tfr-chosen` clip).
+They prove each arm end to end. They are not readings: one 30 s clip decides nothing.
+
+| Arm | What ran | Result |
+|---|---|---|
+| asr | shipped base, whisper-large-v3-turbo, Qwen3-ASR 0.6B and 1.7B | all four transcribed; WER 25.0 / 17.9 / 14.3 / 21.4 %; peak 1.2 / 5.1 / 5.1 / 12.2 GiB |
+| vad | shipped pyannote, Silero v6 ONNX, RMS on the stem | all three ran; WER 25.0 / 25.0 / 17.9 % |
+| align-ja | shipped bundle and reazon, loaded through the worker's own resolution | both load, emit on a 30 s clip and have a calibration row; no AMLL corpus on that host, so `e2e.py` did not run |
+| shift | shipped R2 and formant-preserved (no `rubberband` CLI there, so no R3) | 18 renders, every interval right, every check passed |
+| sep-cpu | — | exits 2 with the reason |

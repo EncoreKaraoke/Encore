@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# The model-survey bench arms (docs/benchmarks/MODEL-SURVEY.md §7). One arm a command, from the repo root:
+#
+#   bash docs/benchmarks/model-survey/bench-models.sh asr        # Whisper base vs turbo vs Qwen3-ASR
+#   bash docs/benchmarks/model-survey/bench-models.sh vad        # pyannote vs Silero v6 vs RMS, ASR fallback
+#   bash docs/benchmarks/model-survey/bench-models.sh align-ja   # ja alignment: shipped vs reazon wav2vec2
+#   bash docs/benchmarks/model-survey/bench-models.sh shift      # Rubber Band: shipped R2 vs formant vs R3
+#
+# 1. Sets up the worker as dev.sh does (`dev.sh --no-start`), unless BENCH_SETUP=0.
+# 2. Fetches the 3 fixed songs' stems (docs/benchmarks/fetch.py) and builds their references (prepare.py).
+# 3. Runs the arm (bench_models.py): every model it downloads passes the trust rule first (official org,
+#    safetensors only, no remote code); it prints the metrics and writes results-<arm>.md and a results.jsonl
+#    row per model into BENCH_OUT.
+#
+# The corpus arms also read the alignment bench root (ENCORE_BENCH_ROOT, default ~/encore-bench): asr and vad
+# add every Jamendo, caption and AMLL song with a vocals stem there; align-ja needs the AMLL ja songs.
+# sep-duality, sep-cpu, sep-ceiling and align-en-xl exit 2: no candidate passes the trust rule (the survey, §7).
+#
+# Environment (all optional):
+#   BENCH_OUT      results folder (default ~/encore-bench-models); results.jsonl accumulates across runs
+#   BENCH_CLIP     seconds: cut each input to one window from its first line, one song (a dry run)
+#   BENCH_DEVICE   torch device for the candidates (default: cuda, else mps, else cpu)
+#   BENCH_SETUP    0 skips dev.sh (a venv that is already set up)
+#   BENCH_PYTHON   the interpreter (default worker/.venv/bin/python)
+#
+# Times on an M5 Pro, full corpus: asr ~1.5 h, vad ~0.5 h, align-ja ~0.5 h, shift ~0.3 h.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
+HERE="$ROOT/docs/benchmarks/model-survey"
+PY="${BENCH_PYTHON:-$ROOT/worker/.venv/bin/python}"
+ARM="${1:-}"
+
+die() {
+	echo "bench-models: $*" >&2
+	exit 1
+}
+say() { printf '\n=== %s ===\n' "$*"; }
+
+case "$ARM" in
+asr | vad | align-ja | shift | sep-duality | sep-cpu | sep-ceiling | align-en-xl) ;;
+*) die "usage: bench-models.sh asr|vad|align-ja|shift (see docs/benchmarks/MODEL-SURVEY.md §7)" ;;
+esac
+cd "$ROOT"
+
+if [ "${BENCH_SETUP:-1}" != 0 ]; then
+	for tool in git uv bun curl; do
+		command -v "$tool" >/dev/null 2>&1 || die "missing $tool on PATH (the README's setup installs it)"
+	done
+	say "worker deps, as dev.sh sets them up"
+	bash dev.sh --no-start || die "dev.sh --no-start failed; its output is above"
+fi
+[ -x "$PY" ] || die "no worker venv at $PY (run without BENCH_SETUP=0, or set BENCH_PYTHON)"
+command -v ffmpeg >/dev/null 2>&1 || die "missing ffmpeg on PATH (the worker needs it too)"
+
+say "bench songs: the artist's stems, then each song's references"
+"$PY" docs/benchmarks/fetch.py || die "could not fetch the bench stems (docs/benchmarks/README.md)"
+(cd docs/benchmarks/stem-separation/scripts && "$PY" prepare.py --skip-download tfr-chosen tfr-flyaway tfr-mayday) ||
+	die "prepare.py could not build the references"
+
+clip=()
+[ -n "${BENCH_CLIP:-}" ] && clip=(--clip "$BENCH_CLIP")
+say "arm: $ARM${BENCH_CLIP:+ (dry run: ${BENCH_CLIP} s clips)}"
+cd worker
+# ${clip[@]+...}: macOS's bash 3.2 calls an empty array unbound under `set -u`.
+exec "$PY" "$HERE/bench_models.py" "$ARM" ${clip[@]+"${clip[@]}"}

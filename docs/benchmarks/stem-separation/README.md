@@ -166,6 +166,30 @@ Plain SDR alongside SI-SDR, since a gain offset separates them:
   there because a broken model scores *near it*, not near zero, and that is not obvious from a single
   number. It is how the silent-failure below was caught.
 
+## Results — M5 Pro, the 3 fixed songs, through the worker (#3955)
+
+`bench-3955.sh` on an Apple M5 Pro (18 cores, 48 GiB, macOS 26.7.3; mlx 0.32.5, mlx-audio 0.5.6, torch 2.8.0,
+bs-roformer-infer 0.1.5; Encore `8a39ea29d`), posted on #3955. Separation is the worker's own adapter on each
+song's `reference-mix.wav`, warm. Pick-to-ready is each song picked alone through core. SI-SDR is the
+instrumental against the artist's stems. **GO**, every correctness check passed.
+
+| song        | length  | engine   | device | separation      | pick-to-ready   | inst SI-SDR | vocals / inst dBFS |
+| ----------- | ------- | -------- | ------ | --------------- | --------------- | ----------- | ------------------ |
+| tfr-chosen  | 229.8 s | roformer | cpu    | 358.9 s (1.56x) | 529.2 s (2.30x) | 11.94 dB    | -23.76 / -17.21    |
+| tfr-chosen  | 229.8 s | melband  | metal  | 34.4 s (0.15x)  | 72.4 s (0.31x)  | 11.51 dB    | -23.50 / -17.26    |
+| tfr-flyaway | 194.1 s | roformer | cpu    | 305.8 s (1.58x) | 470.9 s (2.43x) | 17.37 dB    | -26.42 / -19.29    |
+| tfr-flyaway | 194.1 s | melband  | metal  | 30.4 s (0.16x)  | 54.3 s (0.28x)  | 17.35 dB    | -26.28 / -19.30    |
+| tfr-mayday  | 248.0 s | roformer | cpu    | 395.3 s (1.59x) | 550.0 s (2.22x) | 20.00 dB    | -25.17 / -15.93    |
+| tfr-mayday  | 248.0 s | melband  | metal  | 56.9 s (0.23x)  | 66.4 s (0.27x)  | 19.49 dB    | -24.99 / -15.94    |
+| **median**  |         | roformer |        | 1.58x           | 2.30x           | 17.37 dB    |                    |
+| **median**  |         | melband  |        | 0.16x           | 0.28x           | 17.35 dB    |                    |
+
+- **Melband separates in about a tenth of CPU roformer's time** (median 0.16x against 1.58x of song length), and
+  pick-to-ready falls from 2.30x to 0.28x.
+- **Quality matches on the median** (17.35 against 17.37 dB), which is the GO bar. Per song, melband is
+  0.02-0.51 dB lower. On `tfr-mayday` the gap is 0.51 dB, just past the 0.5 dB bar, so read it as a tie with
+  roformer, not a gain.
+
 ## Why SDR replaced the chord-purity proxy
 
 The first version of this document scored a spectral purity fraction on `mix-7s`. That proxy could not
