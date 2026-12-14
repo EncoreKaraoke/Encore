@@ -17,6 +17,7 @@ line and keeps one song, so a dry run proves the arm end to end on a CPU in minu
 from __future__ import annotations
 
 import argparse
+import importlib
 import json
 import os
 import platform
@@ -41,6 +42,15 @@ ALIGN_SCRIPTS = REPO / "docs" / "benchmarks" / "forced-alignment" / "scripts"
 SEPARATION_SCRIPTS = REPO / "docs" / "benchmarks" / "stem-separation" / "scripts"
 FIXED_SONGS = ("tfr-chosen", "tfr-flyaway", "tfr-mayday")
 RATE = 16000
+
+
+def script(folder: Path, name: str) -> Any:
+    """A sibling bench script (`e2e`, `bench_3955`): not a package and untyped, so it is imported from its
+    folder at run time and read as Any."""
+    if str(folder) not in sys.path:
+        sys.path.insert(0, str(folder))
+    return importlib.import_module(name)
+
 
 # ── trust (pure) ───────────────────────────────────────────────────────────────────────────────────
 
@@ -234,8 +244,7 @@ def corpus_cases(clip: float | None, work: Path) -> list[Case]:
             cases.append(_write_case(slug, "en", vocals, truth, clip, work))
             if clip:
                 return cases
-    sys.path.insert(0, str(ALIGN_SCRIPTS))
-    import e2e_lib as lib
+    lib = script(ALIGN_SCRIPTS, "e2e_lib")
 
     for corpus in lib.CORPORA:
         try:
@@ -375,7 +384,7 @@ def transcriber(model_id: str) -> tuple[Callable[[np.ndarray, str], str], str]:
         def run_shipped(audio: np.ndarray, language: str) -> str:
             path = Path(os.environ["BENCH_WORK"]) / "shipped-input.wav"
             sf.write(path, audio, RATE, subtype="FLOAT")
-            return " ".join(s["text"] for s in shipped.transcribe(str(path), language=language).segments)
+            return " ".join(str(s["text"]) for s in shipped.transcribe(str(path), language=language).segments)
 
         return run_shipped, "worker default"
     import torch
@@ -389,7 +398,7 @@ def transcriber(model_id: str) -> tuple[Callable[[np.ndarray, str], str], str]:
         processor = WhisperProcessor.from_pretrained(folder)
         whisper = WhisperForConditionalGeneration.from_pretrained(
             folder, use_safetensors=True, trust_remote_code=False, dtype=dtype
-        ).to(dev)
+        ).to(dev)  # type: ignore[arg-type]  # transformers types .to() through a decorator that drops self
 
         def run_whisper(audio: np.ndarray, language: str) -> str:
             texts = []
@@ -397,13 +406,14 @@ def transcriber(model_id: str) -> tuple[Callable[[np.ndarray, str], str], str]:
                 features = processor(piece, sampling_rate=RATE, return_tensors="pt").input_features
                 with torch.inference_mode():
                     ids = whisper.generate(features.to(dev, dtype), language=language, task="transcribe")
-                texts.append(processor.batch_decode(ids, skip_special_tokens=True)[0])
+                decoded = processor.batch_decode(ids, skip_special_tokens=True)  # type: ignore[no-untyped-call]  # untyped lib
+                texts.append(decoded[0])
             return " ".join(texts)
 
         return run_whisper, sha
     from transformers import AutoModelForMultimodalLM, AutoProcessor
 
-    qwen_processor = AutoProcessor.from_pretrained(folder)
+    qwen_processor = AutoProcessor.from_pretrained(folder)  # type: ignore[no-untyped-call]  # untyped lib
     qwen = AutoModelForMultimodalLM.from_pretrained(
         folder, use_safetensors=True, trust_remote_code=False, dtype=dtype
     ).to(dev)
@@ -562,13 +572,11 @@ def use_ja_candidate(folder: str) -> None:
 
 def e2e_ja(side: str, out: Path, clip: float | None) -> None:
     """One side of the ja lane through the shipped `run_align` path (`e2e.py`); prints one JSON row."""
-    sys.path.insert(0, str(ALIGN_SCRIPTS))
     revision = "worker default"
     if side == "candidate":
         folder, revision = fetch(JA_CANDIDATE)
         use_ja_candidate(str(folder))
-    import e2e
-    import e2e_lib as lib
+    e2e, lib = script(ALIGN_SCRIPTS, "e2e"), script(ALIGN_SCRIPTS, "e2e_lib")
 
     try:
         corpus = lib.discover(lib.bench_root(), corpus=lib.NONLATIN_CORPUS)
@@ -668,9 +676,7 @@ def e2e_en(bundle: str, out: Path, clip: float | None) -> None:
     """One English bundle through the shipped `run_align` path (`e2e.py --model`); prints one JSON row."""
     if bundle not in TORCHAUDIO_BUNDLES:
         raise Refused(f"{bundle}: not one of torchaudio's pipeline bundles this bench allows")
-    sys.path.insert(0, str(ALIGN_SCRIPTS))
-    import e2e
-    import e2e_lib as lib
+    e2e, lib = script(ALIGN_SCRIPTS, "e2e"), script(ALIGN_SCRIPTS, "e2e_lib")
 
     try:
         corpus = lib.discover(lib.bench_root(), corpus=lib.ENGLISH_CORPUS)
@@ -775,7 +781,7 @@ def overlap_windows(length: int, size: int = CORE_SAMPLES) -> tuple[int, list[in
 
 
 def sep_session(folder: Path) -> tuple[Any, str]:
-    import onnxruntime as ort
+    import onnxruntime as ort  # type: ignore[import-untyped]  # untyped lib
 
     # The Hub cache's files are symlinks into blobs/, which onnxruntime refuses as external data escaping the
     # model's folder; so the graph and its data are copied side by side first.
@@ -860,8 +866,8 @@ def _shipped_separator(engine: str) -> Any:
 def sep_one(model: str, inputs_file: Path, out: Path) -> dict[str, Any]:
     """One separator over every input: vocals and instrumental SI-SDR against the true stems, the #3955 stem
     checks, and the real-time factor. A `shipped:` model goes through the worker's own separator."""
-    sys.path.insert(0, str(SEPARATION_SCRIPTS))
-    from bench_3955 import si_sdr, stem_problems
+    bench_3955 = script(SEPARATION_SCRIPTS, "bench_3955")
+    si_sdr, stem_problems = bench_3955.si_sdr, bench_3955.stem_problems
 
     inputs = json.loads(inputs_file.read_text())
     revision, provider = "worker default", "worker"
@@ -999,8 +1005,7 @@ def arm_shift(out: Path, clip: float | None) -> None:
     #3955 stem checks, and whether the chroma moved by the asked interval."""
     from encore_worker.domain.audio.key import chromagram
 
-    sys.path.insert(0, str(SEPARATION_SCRIPTS))
-    from bench_3955 import stem_problems
+    stem_problems = script(SEPARATION_SCRIPTS, "bench_3955").stem_problems
 
     work = out / "shift"
     inputs = shift_inputs(work, clip)
