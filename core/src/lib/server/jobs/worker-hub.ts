@@ -18,6 +18,7 @@ import type {
 	WorkerProfile
 } from '../../contract';
 import { PROTOCOL, capText, isWaiting, workerCatalogue, workerNotes } from '../../contract';
+import { DEFAULT_MODEL_PROFILE, normalizeOverrides } from '../../contract';
 import { releaseVersion } from '../release-version';
 import { publishStemFormat, toRelativeKey, stemOutputTag, stemTagOf, lyricsTagOf } from '../media/paths';
 import { queueSidecarTask } from '../media/sidecar';
@@ -46,6 +47,7 @@ import {
 	inheritsProcess,
 	hasCapableWorker,
 	settingsFor,
+	settingsOn,
 	type CapabilityFor
 } from './dispatch';
 import {
@@ -604,6 +606,23 @@ export class WorkerHub {
 	#processSettings(): ProcessSettings | undefined {
 		const effective = this.#d.getSettings?.();
 		return effective ? dispatchSettings(effective) : undefined;
+	}
+
+	/** `job`'s settings on the worker that runs it (`settingsOn`): a Mac's first separation may run melband (#4060). */
+	#settingsOn(settings: ProcessSettings | undefined, job: Job, workerId: string | null | undefined) {
+		const w = (workerId && this.#d.registry.get(workerId)) || undefined;
+		const profile = this.#d.getSettings?.()?.profile ?? DEFAULT_MODEL_PROFILE;
+		const stored = workerId ? this.#d.savedWorkers?.settings(workerId)?.overrides : undefined;
+		const own = stored ? normalizeOverrides(stored, profile).stems : undefined;
+		return settingsOn(
+			settings,
+			job,
+			w && {
+				capabilities: w.capabilities,
+				overridden: !!own && ('model' in own || 'engine' in own),
+				maxQualityRank: profile.maxQualityRank
+			}
+		);
 	}
 
 	/** THE FOURTH TERMINAL PATH IS NOT THE HUB'S: the reaper fails a job whose lease expired for the last
@@ -1503,7 +1522,7 @@ export class WorkerHub {
 		this.#d.jobs.release(job.id);
 		// Deleted or evicted meanwhile: nothing to swap into, so its files are lost output.
 		if (!this.#d.mediaById.get(job.mediaId)?.instrumentalRef) return this.#retireOwnOutput(msg, job.mediaId);
-		this.#applyCompletion(job, msg, this.#processSettings());
+		this.#applyCompletion(job, msg, this.#settingsOn(this.#processSettings(), job, job.workerId));
 		this.#d.onMediaReady?.(job.mediaId);
 	}
 
@@ -1525,7 +1544,8 @@ export class WorkerHub {
 		});
 		this.#trails.delete(msg.jobId);
 		this.#unknownTo.delete(msg.jobId);
-		const settings = this.#processSettings();
+		// What THIS job ran with on its worker, so a Mac's melband is ranked as melband and queues no tied upgrade (#4060).
+		const settings = this.#settingsOn(this.#processSettings(), job, job.workerId);
 		// Evicted meanwhile (#4029), as in #swapHeld: publishing would call an unmade song made, so its files are lost output.
 		const remakes = reSeparates(job.jobType) || job.jobType === 'align-remake';
 		const gone = remakes && !this.#d.mediaById.get(job.mediaId)?.instrumentalRef;
@@ -1562,10 +1582,11 @@ export class WorkerHub {
 	#applyCompletion(
 		job: Job,
 		msg: Extract<WorkerMessage, { type: 'job:complete' }>,
+		/** The job's own (`#settingsOn`): pinned and Mac pairs already applied. */
 		settings: ProcessSettings | undefined
 	): void {
 		if (job.jobType === 'shift') return this.#applyKeys(job, msg);
-		const separator = separatorFor(job.jobType, settingsFor(settings, job));
+		const separator = separatorFor(job.jobType, settings);
 		let replaced: string[] = [];
 		let lost = false;
 		if (publishesInstrumental(job.jobType)) {
@@ -1855,7 +1876,8 @@ export class WorkerHub {
 				continue;
 			}
 			if (pending.jobType === 'shift') this.#keysAsked(media!, keys);
-			const params = assignParams(pending.jobType, media, settingsFor(settings, pending), pending.id, keys);
+			const own = this.#settingsOn(settings, pending, workerId);
+			const params = assignParams(pending.jobType, media, own, pending.id, keys);
 			// The REQUEST, not the truth: a worker's own resolved model overwrites these via reportFacts. The
 			// worker's profile is stamped HERE so a failed or abandoned attempt still says what it ran on.
 			const profile = this.#d.registry.get(workerId)?.profile ?? {};

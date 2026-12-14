@@ -543,6 +543,16 @@ Every flat id-keyed set goes through `makeRegistry`; the two-level separator reg
   0.02 dB of `bs-roformer-1297`, so both sit at 35: neither re-separates over the other. Listed after roformer,
   it is never what the quality-ceiling search lands on, so a ceiling cannot move a fleet onto an engine only a
   Mac serves. Its cost stays `estimated` until #3955 times it through the worker.
+- **A Mac MLX worker's first separation is melband (#4060).** When a `stems` job goes to a worker that
+  advertises `stems:melband-mlx` and the profile still holds the default `demucs`/`htdemucs` pair, dispatch
+  sends `melband`/`melband-kim-vocal-2` instead (`settingsOn` in `dispatch.ts`). The #3955 bench on an M5 Pro
+  ran it at about a tenth of CPU roformer's time with instrumental SI-SDR within 0.5 dB, and htdemucs is the
+  worst-ranked pair. The pair is chosen per worker, so another worker's pick is unchanged, and it is
+  recomputed from the job's worker at completion: the song records melband, and since melband ties the
+  roformer upgrade at 35, no `stems-upgrade` is queued after it. A hand pick wins: a profile pair other than
+  the default, the worker's own `stems` engine or model override, a pinned remake, or a quality ceiling under
+  rank 35. The profile stores its whole pair, so a profile set by hand to htdemucs reads as the default; to keep a
+  Mac on htdemucs, set that worker's own stems model. The queue's time estimate still uses the profile's pair.
 - **`liveSelectable: false` means upgrade-only** and must never be offered as the live default.
 - **Cost numbers are measurements on ONE box.** `rtFactor` is a ratio for UI estimation and NEVER a gate;
   `provenance: 'estimated'` must never be cited as evidence. Two traps: `cpuPrecision` REVERSES per

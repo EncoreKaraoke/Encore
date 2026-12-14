@@ -24,6 +24,7 @@ import {
 	isQualityUpgrade,
 	isWaiting,
 	processSettingsOf,
+	qualityRank,
 	resolveProcessSeparator,
 	SEPARATOR_ENGINES,
 	sourceUriFor
@@ -300,6 +301,36 @@ export function settingsFor(
 	return job.pinEngine
 		? { ...base, defaultEngine: job.pinEngine as ProcessSettings['defaultEngine'], defaultModel: job.pinModel }
 		: settings;
+}
+
+/** What a Mac that runs MLX gets instead of the default pair (#4060): the same rank as roformer at about a tenth of
+ *  its time there, and above htdemucs (#3955). */
+export const MAC_STEMS = { engine: 'melband', model: 'melband-kim-vocal-2' } as const;
+const MAC_CAPABILITY = 'stems:melband-mlx';
+
+/**
+ * PURE. The settings one job runs with on one worker: {@link settingsFor}'s, with a first separation on the default
+ * pair moved to {@link MAC_STEMS} when that worker advertises MLX melband (#4060). The params it is sent, the pair its
+ * completion is ranked by and the upgrade after it all read this, so the swap is one decision.
+ *
+ * Not swapped: another job type, a pinned job, a profile pair other than the default, a worker whose own stems
+ * engine or model is overridden (the hand override), or a quality ceiling below melband's rank.
+ */
+export function settingsOn(
+	settings: ProcessSettings | undefined,
+	job: Pick<Job, 'jobType' | 'pinEngine' | 'pinModel'>,
+	worker: { capabilities: readonly string[]; overridden: boolean; maxQualityRank: number | null } | undefined
+): ProcessSettings | undefined {
+	const base = settingsFor(settings, job);
+	if (job.jobType !== 'stems' || job.pinModel || !worker || worker.overridden) return base;
+	if (!worker.capabilities.includes(MAC_CAPABILITY)) return base;
+	// shortcut: the profile stores its whole pair, so a default one set by hand reads as unset; that admin overrides the
+	// worker's stems model instead. Upgrade when the profile records which fields were set.
+	const pair = base ?? processSettingsOf(DEFAULT_MODEL_PROFILE);
+	if (pair.defaultEngine !== DEFAULT_ENGINE || pair.defaultModel !== DEFAULT_MODEL) return base;
+	const cap = worker.maxQualityRank;
+	if (cap !== null && qualityRank(MAC_STEMS.engine, MAC_STEMS.model) > cap) return base;
+	return { ...pair, defaultEngine: MAC_STEMS.engine, defaultModel: MAC_STEMS.model };
 }
 
 /** Whether `w` may take `job`: a remake pinned to a worker goes to that one alone (D-15 B9). */
