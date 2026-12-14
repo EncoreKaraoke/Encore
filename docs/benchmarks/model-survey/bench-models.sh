@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The model-survey bench arms (docs/benchmarks/MODEL-SURVEY.md §7). One arm a command, from the repo root:
 #
-#   bash docs/benchmarks/model-survey/bench-models.sh asr        # Whisper base vs turbo vs Qwen3-ASR
+#   bash docs/benchmarks/model-survey/bench-models.sh asr        # Whisper base vs turbo, Qwen3-ASR, Parakeet, Cohere
 #   bash docs/benchmarks/model-survey/bench-models.sh vad        # pyannote vs Silero v6 vs RMS, ASR fallback
 #   bash docs/benchmarks/model-survey/bench-models.sh align-ja   # ja alignment: shipped vs reazon wav2vec2
 #   bash docs/benchmarks/model-survey/bench-models.sh align-en-xl  # en alignment: HUBERT_ASR_LARGE vs XLARGE
@@ -24,6 +24,7 @@
 #   BENCH_DEVICE   torch device for the candidates (default: cuda, else mps, else cpu)
 #   BENCH_SETUP    0 skips dev.sh (a venv that is already set up)
 #   BENCH_PYTHON   the interpreter (default worker/.venv/bin/python)
+#   BENCH_COHERE_PYTHON  asr: an interpreter with transformers >= 5.27 (default: BENCH_OUT/venv-cohere, built once)
 #
 # Times on an M5 Pro, full corpus: asr ~1.5 h, vad ~0.5 h, align-ja ~0.5 h, shift ~0.3 h.
 set -euo pipefail
@@ -54,6 +55,20 @@ if [ "${BENCH_SETUP:-1}" != 0 ]; then
 fi
 [ -x "$PY" ] || die "no worker venv at $PY (run without BENCH_SETUP=0, or set BENCH_PYTHON)"
 command -v ffmpeg >/dev/null 2>&1 || die "missing ffmpeg on PATH (the worker needs it too)"
+
+# Cohere Transcribe 2 needs a newer transformers than the worker pins, so it gets a venv of its own under
+# BENCH_OUT; the worker's venv is never touched. BENCH_COHERE_PYTHON names a ready one instead.
+if [ "$ARM" = asr ] && [ -z "${BENCH_COHERE_PYTHON:-}" ]; then
+	COHERE_VENV="${BENCH_OUT:-$HOME/encore-bench-models}/venv-cohere"
+	if ! "$COHERE_VENV/bin/python" -c "import transformers, torch, soundfile" >/dev/null 2>&1; then
+		command -v uv >/dev/null 2>&1 || die "missing uv on PATH (needed for Cohere Transcribe's own venv)"
+		say "Cohere Transcribe's own venv (transformers 5.27.1), apart from the worker's"
+		uv venv -q --allow-existing --python 3.12 "$COHERE_VENV" || die "could not create $COHERE_VENV"
+		uv pip install -q --python "$COHERE_VENV/bin/python" "transformers==5.27.1" torch soundfile numpy ||
+			die "could not install Cohere Transcribe's venv"
+	fi
+	export BENCH_COHERE_PYTHON="$COHERE_VENV/bin/python"
+fi
 
 say "bench songs: the artist's stems, then each song's references"
 "$PY" docs/benchmarks/fetch.py || die "could not fetch the bench stems (docs/benchmarks/README.md)"

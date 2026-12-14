@@ -3,6 +3,7 @@ passes, the error rates, the RMS segmentation and the shift check. The arms them
 
 from __future__ import annotations
 
+import fnmatch
 import importlib.util
 import sys
 from pathlib import Path
@@ -63,6 +64,15 @@ def test_an_official_onnx_repo_passes_and_its_graph_and_data_are_downloaded() ->
     assert bm.vet("musetric/mel-band-roformer-duality-student-onnx", files, None) == []
     assert {"*.onnx", "*.onnx.data"} <= set(bm.DOWNLOAD_PATTERNS)
     assert not any(p.endswith(bm.PICKLE_SUFFIXES) for p in bm.DOWNLOAD_PATTERNS)
+
+
+def test_parakeet_is_fetched_as_safetensors_and_its_nemo_is_never_downloaded(tmp_path: Path) -> None:
+    files = ["config.json", "model.safetensors", "parakeet-tdt-0.6b-v3.nemo", "parakeet.q8_0.gguf"]
+    assert bm.vet("nvidia/parakeet-tdt-0.6b-v3", files, {"architectures": ["ParakeetForTDT"]}) == []
+    kept = [f for f in files if any(fnmatch.fnmatch(f, p) for p in bm.DOWNLOAD_PATTERNS)]
+    assert kept == ["config.json", "model.safetensors"]
+    (tmp_path / "parakeet-tdt-0.6b-v3.nemo").write_bytes(b"")
+    assert bm.pickles_in(tmp_path) == ["parakeet-tdt-0.6b-v3.nemo"]  # fetch refuses a download holding one
 
 
 @pytest.mark.parametrize("arm", ["sep-cpu", "sep-ceiling"])

@@ -56,7 +56,7 @@ def script(folder: Path, name: str) -> Any:
 
 #: Orgs that publish their OWN models. A personal account or a re-upload of someone else's model is refused.
 #: musetric trained and publishes the Duality students (Apache-2.0), so its students are its own models.
-OFFICIAL_ORGS = frozenset({"openai", "Qwen", "reazon-research", "musetric"})
+OFFICIAL_ORGS = frozenset({"openai", "Qwen", "reazon-research", "musetric", "CohereLabs", "nvidia"})
 #: Python pickle and archives holding one: loading any of them can run code.
 PICKLE_SUFFIXES = (".bin", ".pt", ".pth", ".ckpt", ".pkl", ".pickle", ".nemo", ".th", ".joblib", ".npz")
 #: Weight formats that hold tensors and no code: safetensors, and an ONNX graph (+ its external data file),
@@ -324,9 +324,10 @@ def _cell(value: Any) -> str:
     return str(value)
 
 
-def run_child(argv: Sequence[str]) -> tuple[dict[str, Any], float]:
-    """Run one model in its own process, so its peak RAM is its own. Returns its JSON result and peak MiB."""
-    proc = subprocess.Popen([sys.executable, __file__, *argv], stdout=subprocess.PIPE, text=True)
+def run_child(argv: Sequence[str], python: str = sys.executable) -> tuple[dict[str, Any], float]:
+    """Run one model in its own process (in `python`'s environment), so its peak RAM is its own. Returns its
+    JSON result and peak MiB."""
+    proc = subprocess.Popen([python, __file__, *argv], stdout=subprocess.PIPE, text=True)
     stdout = proc.stdout.read() if proc.stdout else ""
     _, status, usage = os.wait4(proc.pid, 0)
     proc.returncode = os.waitstatus_to_exitcode(status)
@@ -364,8 +365,15 @@ ASR_MODELS = (
     "openai/whisper-large-v3-turbo",
     "Qwen/Qwen3-ASR-0.6B-hf",
     "Qwen/Qwen3-ASR-1.7B-hf",
+    "nvidia/parakeet-tdt-0.6b-v3",
+    "CohereLabs/cohere-transcribe-2.0",
 )
 QWEN_LANGUAGE = {"en": "English", "zh": "Chinese", "ja": "Japanese", "ko": "Korean"}
+#: Models that do not cover all of en/zh/ja/ko: only these languages' songs are decoded (per the model card).
+ASR_LANGUAGES = {"nvidia/parakeet-tdt-0.6b-v3": frozenset({"en"})}
+#: Cohere Transcribe 2 needs transformers >= 5.27, newer than the worker's, so it runs in its own venv
+#: (bench-models.sh builds it); the worker's environment is never changed for it.
+OWN_VENV = {"CohereLabs/cohere-transcribe-2.0": "BENCH_COHERE_PYTHON"}
 
 
 def windows(audio: np.ndarray, limit: float = 30.0) -> list[np.ndarray]:
@@ -411,6 +419,45 @@ def transcriber(model_id: str) -> tuple[Callable[[np.ndarray, str], str], str]:
             return " ".join(texts)
 
         return run_whisper, sha
+    if model_id.startswith("nvidia/"):
+        from transformers import AutoModelForTDT, AutoProcessor
+
+        tdt_processor = AutoProcessor.from_pretrained(folder)  # type: ignore[no-untyped-call]  # untyped lib
+        tdt = AutoModelForTDT.from_pretrained(
+            folder, use_safetensors=True, trust_remote_code=False, dtype=dtype
+        ).to(dev)
+
+        def run_tdt(audio: np.ndarray, language: str) -> str:
+            texts = []
+            for piece in windows(audio):
+                inputs = tdt_processor(piece, sampling_rate=RATE, return_tensors="pt").to(dev, dtype)
+                with torch.inference_mode():
+                    out = tdt.generate(**inputs, return_dict_in_generate=True)
+                text = tdt_processor.decode(out.sequences, skip_special_tokens=True)
+                texts.append(str(text[0] if isinstance(text, list) else text))
+            return " ".join(texts)
+
+        return run_tdt, sha
+    if model_id.startswith("CohereLabs/"):
+        from transformers import AutoModelForSpeechSeq2Seq, AutoProcessor
+
+        cohere_processor = AutoProcessor.from_pretrained(folder)  # type: ignore[no-untyped-call]  # untyped lib
+        cohere = AutoModelForSpeechSeq2Seq.from_pretrained(
+            folder, use_safetensors=True, trust_remote_code=False, dtype=dtype
+        ).to(dev)
+
+        def run_cohere(audio: np.ndarray, language: str) -> str:
+            # The whole input: the processor splits audio over 35 s at quiet points and rejoins it (card).
+            request = cohere_processor.apply_transcription_request(audio, language=language)
+            inputs = request.to(dev, dtype=dtype)
+            with torch.inference_mode():
+                out = cohere.generate(**inputs)
+            text = cohere_processor.decode(
+                out, skip_special_tokens=True, audio_chunk_index=inputs["audio_chunk_index"]
+            )
+            return str(text[0])
+
+        return run_cohere, sha
     from transformers import AutoModelForMultimodalLM, AutoProcessor
 
     qwen_processor = AutoProcessor.from_pretrained(folder)  # type: ignore[no-untyped-call]  # untyped lib
@@ -437,6 +484,10 @@ def transcriber(model_id: str) -> tuple[Callable[[np.ndarray, str], str], str]:
 def asr_one(model_id: str, cases_file: Path) -> dict[str, Any]:
     """One model over every case: per-language error rate, RTF, the raw text for a reader to check."""
     cases = read_cases(cases_file)
+    if model_id in ASR_LANGUAGES:
+        cases = [c for c in cases if c.language in ASR_LANGUAGES[model_id]]
+    if not cases:
+        return {"model": model_id, "revision": "-", "rates": {}, "rtf": None, "seconds": 0.0, "heard": {}}
     run, sha = transcriber(model_id)
     run(sf.read(cases[0].audio, dtype="float32")[0][: 10 * RATE], cases[0].language)  # warm: load, first call
     edits: dict[str, list[int]] = {}
@@ -465,7 +516,12 @@ def arm_asr(out: Path, cases: Sequence[Case]) -> None:
     rows = []
     for model_id in ASR_MODELS:
         print(f"\n=== asr: {model_id} on {len(cases)} songs ===", flush=True)
-        result, peak = run_child(["asr-one", model_id, str(cases_file)])
+        python = sys.executable
+        if model_id in OWN_VENV:
+            python = os.environ.get(OWN_VENV[model_id], "")
+            if not python:
+                raise SystemExit(f"bench-models: {model_id} needs its own venv: set {OWN_VENV[model_id]}")
+        result, peak = run_child(["asr-one", model_id, str(cases_file)], python)
         rates = {rate_label(lang): rate for lang, rate in sorted(result["rates"].items())}
         kept = {k: result[k] for k in ("model", "revision", "rtf", "seconds")}
         rows.append({**kept, "peak_mib": peak, **rates})
@@ -475,7 +531,8 @@ def arm_asr(out: Path, cases: Sequence[Case]) -> None:
     note = (
         "WER (en) / CER (zh, ja, ko) against the truth lyrics, summed over songs; RTF = decode time / audio "
         "time, warm. Shipped = the worker's own path (whisperx, VAD, CTranslate2 on CPU); the others decode "
-        "fixed 30 s windows on this device. GO: every language below shipped, with no song's text gone "
+        "fixed 30 s windows on this device (Cohere splits at quiet points itself, in its own venv); "
+        "Parakeet decodes the en songs only. GO: every language below shipped, with no song's text gone "
         "(asr-*.json holds each song's text)."
     )
     write_rows(out, "asr", rows, ["model", "revision", *rate_columns, "rtf", "seconds", "peak_mib"], note)

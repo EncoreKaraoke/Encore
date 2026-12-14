@@ -16,8 +16,8 @@ The rules every verdict follows:
   bundles, which the worker already loads (§7).
 
 Qwen3-ForcedAligner, Nemotron-3.5-ForcedAligner-Ultra-V2 and Cohere Transcribe 2.0 are already being vetted and benched
-in a separate timing/ASR workstream. They are surveyed below so the picture is complete, but they are **not** arms in
-this plan.
+in a separate timing/ASR workstream. They are surveyed below so the picture is complete. Their timing benches stay
+there; Cohere Transcribe 2.0 also runs in this plan's `asr` arm, for its WER/CER on sung lyrics.
 
 ## 1. The stack today
 
@@ -79,9 +79,10 @@ Chinese singing sets are the only published singing numbers for CJK.
 | `openai/whisper-large-v3-turbo` | MIT / OpenAI | safetensors | 809 M (~1.6 GB) | yes | mlx-whisper (word timestamps) | slightly below large-v3 | no | **BENCH**: cheapest drop-in upgrade, same code path on CPU/CUDA |
 | `openai/whisper-large-v3` | Apache-2.0 / OpenAI | safetensors | 1.55 B (~3 GB) | yes | mlx-whisper, whisper.cpp | Open ASR avg 8.24; singing WER Opencpop 9.52, M4Singer 13.58 | no | **WATCH**: turbo first |
 | `Qwen/Qwen3-ASR-0.6B` / `-1.7B` | Apache-2.0 / Qwen | safetensors | 0.6 B / 1.7 B | 30 languages incl. all 4, returns LID | mlx-community 4/8-bit, mlx-audio | 1.7B singing WER: Opencpop 3.08, M4Singer 5.98, MIR-1k 6.25, whole songs zh 13.91 / en 14.60 | no | **BENCH**: only general ASR trained and scored on singing |
-| `CohereLabs/cohere-transcribe-2.0` / `-nano` | Apache-2.0 / Cohere Labs | safetensors, no custom code | 2 B / 450 M | yes | MLX (mlx-audio), Core ML, GGUF | FLEURS CER zh 6.84, ja 2.28, ko 2.28; no singing set | CTC-trained timing head, vocabulary CTC unverified | **BENCH (separate workstream)** |
+| `CohereLabs/cohere-transcribe-2.0` / `-nano` | Apache-2.0 / Cohere Labs | safetensors, no custom code | 2 B / 450 M | yes | MLX (mlx-audio), Core ML, GGUF | FLEURS CER zh 6.84, ja 2.28, ko 2.28; no singing set | CTC-trained timing head, vocabulary CTC unverified | **BENCH**: `asr` arm (WER/CER, own venv for transformers 5.27); timing in the separate workstream |
 | distil-whisper large-v3 / v3.5 | MIT | safetensors | 756 M | en only | MLX | — | no | **SKIP**: no CJK |
-| Parakeet TDT 0.6b v2/v3, Canary 1b-flash/v2/qwen-2.5b | CC-BY-4.0 / NVIDIA | `.nemo` | 0.6-2.5 B | no zh/ja/ko | MLX (Parakeet) | strong English | TDT, no | **SKIP**: no CJK |
+| `nvidia/parakeet-tdt-0.6b-v3` | CC-BY-4.0 / NVIDIA | safetensors (transformers `ParakeetForTDT`) beside the `.nemo` | 0.6 B | 25 European languages; no zh/ja/ko | MLX (Parakeet) | strong English | TDT, no | **BENCH**: `asr` arm, en songs only; the `.nemo` is never fetched |
+| Parakeet TDT 0.6b v2, Canary 1b-flash/v2/qwen-2.5b | CC-BY-4.0 / NVIDIA | `.nemo` | 0.6-2.5 B | no zh/ja/ko | MLX (Parakeet) | strong English | TDT, no | **SKIP**: no CJK |
 | `nvidia/parakeet-tdt_ctc-0.6b-ja` | CC-BY-4.0 / NVIDIA | `.nemo` | 0.6 B | ja | mlx port | — | **yes** | **WATCH**: a Japanese CTC head |
 | `nvidia/nemotron-3.5-asr-streaming-0.6b` | OpenMDW-1.1 / NVIDIA | `.nemo`, safetensors | 0.6 B | ja, ko; zh weak tier | GGUF | CJK not on card | RNN-T, no | **WATCH** |
 | SenseVoiceSmall | FunASR model licence (permissive, attribution) | `.pt` pickle; mlx safetensors port | ~234 M | zh/en/ja/ko/yue | mlx-audio | ~15x faster than Whisper large (card) | **yes** | **WATCH**: a cheap CTC model for all four, licence needs a read |
@@ -164,7 +165,7 @@ refused arms keep their rank, so it is clear what the rule costs.
 | 2 | **align-ja**: `reazon-research/japanese-wav2vec2-large-rs35kh` vs today's ja bundle | ja is the weakest lane (89.66 % lines, 82.03 % syllables); safetensors, official org, CTC so gates keep working | ~0.5 h (+ a calibration row) | Runs |
 | 3 | **sep-cpu**: SCNet XL IHF vs htdemucs on CPU | Directly moves the warm-CPU pick-to-ready key result: about half htdemucs' CPU time with better vocals | ~1.5 h | **Refused**: `.ckpt` only, personal release |
 | 4 | **align-en-xl**: `HUBERT_ASR_XLARGE` vs `HUBERT_ASR_LARGE` on MPS | Calibrated, and the harness takes `--model`. Small expected gain, so cheap to settle | ~0.7 h | Runs: torchaudio's own bundle, loaded through the worker's aligner as `HUBERT_ASR_LARGE` is |
-| 5 | **asr**: whisper-large-v3-turbo and Qwen3-ASR 0.6B/1.7B vs the shipped Whisper base | First WER we have ever measured; Qwen3-ASR halves Whisper-v3's Chinese singing WER | ~1.5 h | Runs (transformers on MPS; the mlx-community ports are not official) |
+| 5 | **asr**: whisper-large-v3-turbo, Qwen3-ASR 0.6B/1.7B, Parakeet TDT 0.6b v3 (en) and Cohere Transcribe 2.0 vs the shipped Whisper base | First WER we have ever measured; Qwen3-ASR halves Whisper-v3's Chinese singing WER | ~1.5 h | Runs (transformers on MPS; the mlx-community ports are not official) |
 | 6 | **vad**: RMS on stem and Silero v6 vs pyannote, inside the ASR fallback | Speed of the fallback path; quality judged by the ASR arm's WER | ~0.5 h | Runs (Silero is the ONNX file faster-whisper already ships) |
 | 7 | **shift**: Rubber Band shipped settings vs formant-preserved vs R3 | Per-key render time, interval check and a listening check | ~0.3 h | Runs (R3 only where the `rubberband` CLI is installed) |
 | 8 | **sep-ceiling**: Leap Xe (reference only, not shippable) | Tells us how far below the public ceiling the shippable pick is | ~0.7 h | **Refused**: personal, no licence, `.ckpt` |
@@ -201,8 +202,8 @@ one row per model to `results.jsonl` in `BENCH_OUT` (default `~/encore-bench-mod
 
 **The trust rule**, applied by `fetch` to every model the bench downloads:
 
-- The publisher is an official org on the allowlist (`openai`, `Qwen`, `reazon-research`, `musetric` for its own
-  Duality students). Personal accounts and re-uploads are refused.
+- The publisher is an official org on the allowlist (`openai`, `Qwen`, `reazon-research`, `CohereLabs`, `nvidia`,
+  `musetric` for its own Duality students). Personal accounts and re-uploads are refused.
 - The weights are safetensors or ONNX (a graph and its external data file, run by onnxruntime's own kernels; no
   custom-op library is registered). Only those, config, vocabulary and template files are downloaded. A repo with
   neither is refused, and so is a download that turns out to hold a pickle.
@@ -218,7 +219,7 @@ and, on a Mac, melband) load exactly as production loads them, as the baseline.
 | Arm | One command | Data | Bar to GO | Est. time (M5 Pro) |
 |---|---|---|---|---|
 | align-ja | `bash docs/benchmarks/model-survey/bench-models.sh align-ja` | AMLL ja songs under the bench root, through `e2e.py --level run_align --modes truth,wrongtext` | ja syllables ±300 and lines ±500 up; gross 0; no wrong text published; then fit the candidate's own calibration row (`lift_gate.py`), since it runs on a provisional copy of the shipped ja row | 0.5 h |
-| asr | `bash docs/benchmarks/model-survey/bench-models.sh asr` | 3 fixed songs' artist vocals + every Jamendo, caption and AMLL song with a vocals stem | WER/CER below shipped on every language, no song's text gone | 1.5 h |
+| asr | `bash docs/benchmarks/model-survey/bench-models.sh asr` | 3 fixed songs' artist vocals + every Jamendo, caption and AMLL song with a vocals stem | WER/CER below shipped on every language the model covers, no song's text gone. Cohere runs in its own venv (transformers 5.27.1, built once under `BENCH_OUT`); the worker's venv is untouched | 2 h |
 | vad | `bash docs/benchmarks/model-survey/bench-models.sh vad` | same as asr | WER/CER not worse than shipped; fallback time down | 0.5 h |
 | shift | `bash docs/benchmarks/model-survey/bench-models.sh shift` | 3 fixed songs' vocals and instrumental, ±1/±3/±5 semitones | every check passes, every interval right, and it sounds better on vocals | 0.3 h |
 | sep-duality | `bash docs/benchmarks/model-survey/bench-models.sh sep-duality` | 3 fixed songs' stem-built mix; the students as the ONNX core with the host-side STFT (n_fft 2048, hop 441, 1100-frame windows half-overlapped) their cards give | vocals and instrumental SI-SDR at or above melband's, every check passes; then wire the student into the worker and run `bench-3955.sh` for pick-to-ready | 1.5 h |
@@ -232,7 +233,7 @@ They prove each arm end to end. They are not readings: one 30 s clip decides not
 
 | Arm | What ran | Result |
 |---|---|---|
-| asr | shipped base, whisper-large-v3-turbo, Qwen3-ASR 0.6B and 1.7B | all four transcribed; WER 25.0 / 17.9 / 14.3 / 21.4 %; peak 1.2 / 5.1 / 5.1 / 12.2 GiB |
+| asr | shipped base, whisper-large-v3-turbo, Qwen3-ASR 0.6B and 1.7B, Parakeet TDT 0.6b v3, Cohere Transcribe 2.0 (own venv) | all six transcribed; WER 25.0 / 17.9 / 14.3 / 21.4 / 17.9 / 17.9 %; peak 1.2 / 5.1 / 5.1 / 12.2 / 3.3 / 13.6 GiB; no `.nemo` in the cache |
 | vad | shipped pyannote, Silero v6 ONNX, RMS on the stem | all three ran; WER 25.0 / 25.0 / 17.9 % |
 | align-ja | shipped bundle and reazon, loaded through the worker's own resolution | both load, emit on a 30 s clip and have a calibration row; no AMLL corpus on that host, so `e2e.py` did not run |
 | shift | shipped R2 and formant-preserved (no `rubberband` CLI there, so no R3) | 18 renders, every interval right, every check passed |
