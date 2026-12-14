@@ -53,6 +53,7 @@ import { DeltaRing, SnapshotPacer } from '../realtime/ring';
 import { deltasFor, diffSnapshots, phoneCheers } from '../realtime/room-diff';
 import { buildRoomSnapshot, type Sync } from '../realtime/room-snapshot';
 import { BEAT_REFRESH_MS, StageBeat } from '../realtime/beat';
+import { StageLyrics } from '../realtime/stage-lyrics';
 import { visualKey } from '../media/paths';
 import { broadcastTopicFor, subscribeTopicFor, tvTopicFor } from '../realtime/room-scope';
 import { SingerSockets } from '../realtime/singer-sockets';
@@ -129,7 +130,15 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		return !!a;
 	}
 	const lineUndo = createLineUndo(app.signer, () => app.now());
-	const playback = createPlayback(app.signer, () => app.now());
+	// #5676: a skip of a break checks the song on stage's lines, read when it reached the stage, and snaps to its beat.
+	const playback = createPlayback(
+		app.signer,
+		() => app.now(),
+		(m) => {
+			const lines = stageLyrics.spans(m);
+			return lines && { lines, onsetsMs: stageBeat.onsetsMs(m.id) };
+		}
+	);
 
 	// Every room broadcast, logged under one room-global rev for replay (D-01).
 	// Each rev logs only the room-wide deltas (as a TV sees them, `me` left out), never the event that caused it.
@@ -179,12 +188,18 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		persist: (m) => app.media.upsert(m),
 		ready: () => broadcast(null)
 	});
+	const stageLyrics = new StageLyrics(async (ref) => {
+		const body = await app.mediaStore.get(ref);
+		return body ? new Response(body).json() : null;
+	});
 
 	/** What every viewer's snapshot reads alike, read once per broadcast and shared by its sockets (#2315). */
 	type RoomFacts = Omit<Parameters<typeof buildRoomSnapshot>[2], 'viewer'>;
 	function roomFacts(): RoomFacts {
 		const onStage = state.entries.find((e) => e.id === state.playback.currentEntryId);
-		stageBeat.load(onStage ? app.mediaById.get(onStage.mediaId) : undefined);
+		const onStageMedia = onStage ? app.mediaById.get(onStage.mediaId) : undefined;
+		stageBeat.load(onStageMedia);
+		stageLyrics.load(onStageMedia);
 		// The totals and each phone's own songs (D-17). Away people are still in the room, so going away moves no recap
 		// (one delta per here/away move, D-20).
 		const recap = recapNow(app, membership.here.length + membership.away.length);

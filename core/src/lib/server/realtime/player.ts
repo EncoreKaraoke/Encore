@@ -876,7 +876,7 @@ export function handlePlayerCommand(
 			}
 			break;
 		case 'skip':
-			advance(deps, 'skipped');
+			advance(deps, cmd.sung ? 'finished' : 'skipped');
 			break;
 		case 'key': {
 			// Only for a song whose stems are ready — nothing to re-pitch before separation. `isEntryReady`

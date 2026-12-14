@@ -9,9 +9,14 @@ export type PlaybackOp =
 	| { op: 'play.pause' }
 	| { op: 'play.resume' }
 	| { op: 'play.restart' }
-	| { op: 'play.skip'; turnId: string }
+	/** `fromGap` (#5676, Skip a break): the skip of the outro, the gap after the last line (`fromGap` is the line
+	 *  count). Refused `stale` unless the playhead is still in it. */
+	| { op: 'play.skip'; turnId: string; fromGap?: number }
 	| { op: 'play.end-mine'; turnId: string }
-	| { op: 'play.seek'; turnId: string; toSec: number }
+	/** `fromGap` (#5676, Skip a break): a skip of the intro or a solo, the gap before line `fromGap`. The server works
+	 *  out where it lands (`lyric-gaps.ts skipLanding`), whatever `toSec` says, and refuses `stale` unless the playhead
+	 *  is still in that gap. */
+	| { op: 'play.seek'; turnId: string; toSec: number; fromGap?: number }
 	| { op: 'play.key'; turnId: string; keyShift: number }
 	| { op: 'play.guide'; turnId: string; level: number | null };
 
@@ -157,9 +162,9 @@ const OP_SHAPES: Record<RoomOp['op'], Shape> = {
 	'play.pause': {},
 	'play.resume': {},
 	'play.restart': {},
-	'play.skip': turn,
+	'play.skip': { ...turn, fromGap: { parse: index, optional: true } },
 	'play.end-mine': turn,
-	'play.seek': { ...turn, toSec: { parse: seconds } },
+	'play.seek': { ...turn, toSec: { parse: seconds }, fromGap: { parse: index, optional: true } },
 	'play.key': { ...turn, keyShift: { parse: int } },
 	'play.guide': { ...turn, level: { parse: level } },
 	react: { ...turn, kind: { parse: oneOf(REACTIONS) } },

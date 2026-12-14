@@ -4,7 +4,8 @@
 // else's song mints D-38's `skip` Undo (R3-01). See docs/SERVER.md#playback-ops. Relative imports only: server.ts
 // reaches this.
 
-import type { QueueEntry } from '../../contract';
+import type { Media, QueueEntry } from '../../contract';
+import type { Span } from '../../lyric-gaps';
 import type { ErrorCode } from '../../contract/errors';
 import type { NoticeWireKey } from '../../contract/notices';
 import type { PlaybackOp, UndoToken } from '../../contract/ops';
@@ -21,19 +22,29 @@ export type PlaybackResult =
 	| { ok: true; notice?: { key: NoticeWireKey; turnId: string }; undo?: UndoToken }
 	| { ok: false; code: ErrorCode; detail?: Record<string, string> };
 
-/** The room as `decide` reads it: the stage, its turn and its intro, and the gates on this sender. */
-function playRoomOf(deps: HubDeps): PlayRoom {
+/** #5676: the song on stage's lyric lines (seconds, its offset in) and its beat onsets (ms), as the room has read them;
+ *  null while they are read, or for a song with no timed lyrics. */
+export type StageBreaks = (media: Media) => { lines: readonly Span[]; onsetsMs: readonly number[] } | null;
+
+/** The room as `decide` reads it: the stage, its turn and its intro, and the gates on this sender. The song's breaks
+ *  only for an op that names one. */
+function playRoomOf(deps: HubDeps, op: PlaybackOp, at: number, breaksOf?: StageBreaks): PlayRoom {
 	const { playback, entries } = deps.state;
 	const stage = playback.currentEntryId;
+	const turn = entries.find((e) => e.id === stage);
+	const media = 'fromGap' in op && op.fromGap !== undefined ? deps.mediaById.get(turn?.mediaId ?? '') : undefined;
+	const read = media ? breaksOf?.(media) : null;
+	const breaks = media && read && { ...read, durationSec: media.durationSec ?? 0, positionSec: playheadNow(deps, at) };
 	return {
 		stage,
-		turn: entries.find((e) => e.id === stage),
+		turn,
 		isPlaying: playback.isPlaying,
 		held: !!playback.heldUntilMs,
 		inIntro: inIntro(deps, stage),
 		awaitsStart: !!stage && awaitsStart(deps, stage),
 		partyStarted: deps.partyStarted?.() !== false,
-		playbackLocked: !!roomRefusal(deps, 'playback')
+		playbackLocked: !!roomRefusal(deps, 'playback'),
+		...(breaks && { breaks })
 	};
 }
 
@@ -44,7 +55,7 @@ function playheadNow(deps: HubDeps, at: number): number {
 	return isPlaying && since != null ? positionSec + Math.max(0, at - since) / 1000 : positionSec;
 }
 
-export function createPlayback(signer: Signer, now: () => number) {
+export function createPlayback(signer: Signer, now: () => number, breaksOf?: StageBreaks) {
 	// One per room (D-38): the skip the Undo can take back, and the turn that started after it.
 	// `stage`: the store's `stageTurns` just after the skip, so an idle stage after a whole turn reads changed (#3886).
 	let lastSkip: {
@@ -62,13 +73,13 @@ export function createPlayback(signer: Signer, now: () => number) {
 		run(op: PlaybackOp, deps: HubDeps): PlaybackResult {
 			const actor = deps.actorSingerId;
 			if (!actor) return { ok: false, code: 'not_joined' };
-			const room = playRoomOf(deps);
+			const at = now();
+			const room = playRoomOf(deps, op, at, breaksOf);
 			const decision = decide(room, op, actor);
 			if (!decision.ok) return decision;
 			const [{ cmd, asOwner }] = decision.effects;
 			const { stage, turn } = room;
 			// How the song is now, read before the skip moves the stage on: its Undo puts it back so (#4638, #4677).
-			const at = now();
 			const was = skippedAs(deps, playheadNow(deps, at));
 			const sender = asOwner && turn ? { ...deps, actorSingerId: turn.singerId, senderSingerId: actor } : deps;
 			const refused = handlePlayerCommand(cmd, sender);

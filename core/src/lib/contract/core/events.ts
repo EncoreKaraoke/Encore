@@ -140,7 +140,8 @@ export type PlayerCommand =
 	| { cmd: 'pause' }
 	// The TRANSPORT names the entry it was pressed on, and the server drops one that is no longer current: two
 	// phones tapping skip at the end of a song must take one song, not the next singer's turn too.
-	| { cmd: 'skip'; entryId: string }
+	// `sung`: a skip of the outro (#5676), past the last line, so the turn ends as finished, not skipped.
+	| { cmd: 'skip'; entryId: string; sung?: true }
 	| { cmd: 'restart'; entryId: string }
 	| { cmd: 'seek'; positionSec: number; entryId: string }
 	// Clamped to ±MAX_KEY_SHIFT, and only accepted once the song's stems are ready. Per-song, so it names its

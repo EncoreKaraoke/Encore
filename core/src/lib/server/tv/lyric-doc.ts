@@ -8,6 +8,10 @@ import { parseLyricsDoc } from '../../tv/lyrics';
 type Part = 'a' | 'b' | 'both';
 const isPart = (p: unknown): p is Part => p === 'a' || p === 'b' || p === 'both';
 
+/** A time in the stored file (seconds, null for none) on the song's clock in ms, its own shift `offsetMs` applied. */
+export const songMs = (sec: number | null, offsetMs = 0): number =>
+	sec === null ? 0 : Math.max(0, Math.round(sec * 1000 + offsetMs));
+
 /** `raw` is the stored lyrics file (seconds); null when it has nothing to show. `offsetMs`: the song's own shift. */
 export function lyricDocFor(
 	raw: unknown,
@@ -16,8 +20,7 @@ export function lyricDocFor(
 ): LyricDoc | null {
 	const doc = parseLyricsDoc(raw);
 	if (!doc) return null;
-	const shift = song.offsetMs ?? 0;
-	const ms = (sec: number | null) => (sec === null ? 0 : Math.max(0, Math.round(sec * 1000 + shift)));
+	const ms = (sec: number | null) => songMs(sec, song.offsetMs);
 	// The worker labels its parts 'A' and 'B' (04-alignment §11.1). Once it named a voice, a line it left unlabelled
 	// is unknown, never guessed (#4878); a song it attributed nothing in takes party.js's duet pattern.
 	const own = doc.lines.map((l) => l.part?.toLowerCase());
