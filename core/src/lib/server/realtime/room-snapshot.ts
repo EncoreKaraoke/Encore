@@ -35,6 +35,7 @@ import type {
 	BeatData,
 	Check,
 	Cheers,
+	KeyChange,
 	MeView,
 	MyPerformanceTonight,
 	Now,
@@ -82,6 +83,8 @@ export interface RoomFacts {
 	cap?: number;
 	/** D-37: can the room's TV change the key (its `tv:caps`)? Absent is yes. */
 	canKey?: boolean;
+	/** #5645: a song's key went to a worker and came back unmade (`WorkerHub.keyUnmade`); absent is no. */
+	keyUnmade?: (songId: string, key: number) => boolean;
 	/** DL-OWN-22: the song on stage is on its lead-in (`leadInEndsAt`); absent is no. */
 	leadIn?: boolean;
 	/** The room's opt-in host (D-02); absent or null is no host. */
@@ -269,10 +272,12 @@ function turnOf(
 	guide: number,
 	overdue: (songId: string) => boolean,
 	readySec: (songId: string) => number | null,
-	media: Media | undefined
+	media: Media | undefined,
+	unmade: (songId: string, key: number) => boolean
 ): Turn {
 	const making = song?.state === 'prep';
 	const made = playableMadeKey(media, e.keyShift ?? 0);
+	const cantMake = !made && !!e.keyShift && unmade(e.mediaId, e.keyShift);
 	const late = making && overdue(e.mediaId);
 	const sec = making && !late ? readySec(e.mediaId) : null;
 	return {
@@ -298,6 +303,7 @@ function turnOf(
 		mine: !!viewer && turnRole(e, viewer) !== null,
 		keyShift: e.keyShift ?? 0,
 		...(made && { madeKey: made.key }),
+		...(cantMake && { keyUnmade: true as const }),
 		guideLevel: e.guideLevel ?? guide,
 		guidePreset: e.guideLevel ?? null,
 		ready: e.ready ?? false,
@@ -360,6 +366,12 @@ function nowOf(
 	};
 }
 
+/** #5645: how the room hears a key. The TV's own answer first (absent is yes, as `canKey`), then a worker that makes
+ *  keys ahead (absent is yes, as `canMake`: "no info" keeps the controls on). */
+export function keyChangeOf(canKey: boolean | undefined, canShift: boolean | undefined): KeyChange {
+	return canKey !== false ? 'live' : canShift !== false ? 'made' : 'off';
+}
+
 /** The URL the stage reads a song's words from, or null when it has none. */
 export const lyricsUrlOf = (m: Pick<Media, 'lyricsRef'> | undefined): string | null =>
 	m?.lyricsRef ? `/media/${m.lyricsRef}` : null;
@@ -396,6 +408,7 @@ export function buildRoomSnapshot(sync: Sync, playback: PlaybackState, facts: Ro
 	const now = nowOf(sync, playback, songs, facts, settings.guideLevelDefault);
 	const overdue = (id: string) => facts.songOverdue?.(id) ?? false;
 	const readySec = (id: string) => facts.songReadySec?.(id) ?? null;
+	const unmade = (id: string, key: number) => facts.keyUnmade?.(id, key) ?? false;
 	const mediaOf = new Map((sync.media ?? []).map((m) => [m.id, m]));
 	const turnFor = (e: QueueEntry, place: number) =>
 		turnOf(
@@ -406,7 +419,8 @@ export function buildRoomSnapshot(sync: Sync, playback: PlaybackState, facts: Ro
 			settings.guideLevelDefault,
 			overdue,
 			readySec,
-			mediaOf.get(e.mediaId)
+			mediaOf.get(e.mediaId),
+			unmade
 		);
 	const turns = [
 		...placed(
@@ -442,7 +456,7 @@ export function buildRoomSnapshot(sync: Sync, playback: PlaybackState, facts: Ro
 		songs: [...songs.values()].filter((s) => named.has(s.id)),
 		cheers: facts.cheers,
 		// D-37: the same answer as `now.canKey`, sent with nobody on stage too, so On deck knows it (#5645).
-		tv: { status: facts.tvStatus, canKey: facts.canKey ?? true },
+		tv: { status: facts.tvStatus, canKey: facts.canKey ?? true, keyChange: keyChangeOf(facts.canKey, sync.canShift) },
 		recap: facts.recap ?? recapOf([], people.length, () => [])
 	};
 }

@@ -207,6 +207,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			tvStatus: tv.status(),
 			screens: app.screens?.screens() ?? [],
 			canKey: tv.canKey(),
+			keyUnmade: (id, key) => app.workerHub.keyUnmade(id, key),
 			leadIn: leadInEndsAt({ state }) !== null,
 			now: app.now(),
 			positionAt: state.positionAt,

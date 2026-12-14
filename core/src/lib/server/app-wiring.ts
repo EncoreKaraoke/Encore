@@ -49,6 +49,7 @@ export function roomSyncOf(
 		getSettings: () => app.settings.getEffective(app.activeRoomId),
 		canMake: () => app.workerHub.canMake(),
 		canFetch: () => app.workerHub.canFetch(),
+		canShift: () => app.workerHub.canShift(),
 		upForGrabs: () => app.upForGrabs?.(emptied)
 	});
 }
@@ -145,6 +146,7 @@ function roomHooks(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps {
 		getSettings: () => app.settings.getEffective(app.activeRoomId),
 		canMake: () => app.workerHub.canMake(),
 		canFetch: () => app.workerHub.canFetch(),
+		canShift: () => app.workerHub.canShift(),
 		upForGrabs: () => app.upForGrabs?.(),
 		onNowPlaying: (e) => {
 			app.plays.onNowPlaying(e);

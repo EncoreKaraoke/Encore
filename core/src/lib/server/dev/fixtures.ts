@@ -794,10 +794,12 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 		if (s.now && s.now.singer.singerId === s.me?.singerId) s.now.keyShift = 2;
 		else if (mine[0]) mine[0].keyShift = 2;
 	}
-	if (name === 'key-off') {
+	if (name === 'key-off' || name === 'key-made') {
 		s.tv.canKey = false;
+		s.tv.keyChange = name === 'key-made' ? 'made' : 'off';
 		if (s.now) s.now.canKey = false;
 	}
+	if (name === 'key-unmade' && mine[0]) mine[0].keyUnmade = true;
 	// app.js `#next/open`: the open duet is Islands in the Stream, which nobody has claimed yet.
 	if (name === 'deck-open' && mine[0]) {
 		addIslands(s);

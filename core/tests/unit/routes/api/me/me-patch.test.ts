@@ -41,7 +41,7 @@ function room() {
 		state: new AuthoritativeState(),
 		settings: new SettingsRepository(db),
 		mediaById: new Map(),
-		workerHub: { canMake: () => true, canFetch: () => true },
+		workerHub: { canMake: () => true, canFetch: () => true, canShift: () => false },
 		now: () => NOW,
 		publish: (e: ServerEvent) => published.push(e)
 	};

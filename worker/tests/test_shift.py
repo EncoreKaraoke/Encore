@@ -64,32 +64,20 @@ def _stems(tmp_path: Path) -> None:
         (tmp_path / ref).write_bytes(b"stem")
 
 
-def test_every_key_is_made_for_both_stems_then_placed_under_its_own_name(tmp_path: Path) -> None:
+def test_every_key_is_made_from_the_guide_mix_alone_the_file_the_tv_plays(tmp_path: Path) -> None:
+    # #5645: the TV plays the guide mix whenever the song has one, so that is the only file made.
     _stems(tmp_path)
     shifter, store = _Shifter(), _Store()
     got = asyncio.run(shift.run_shift(_job(tmp_path), store=store, shifter=shifter, owner=_Owner(True)))
-    assert shifter.calls == [
-        ("01m9media-instrumental.flac", -1),
-        ("01m9media-guidemix.flac", -1),
-        ("01m9media-instrumental.flac", 2),
-        ("01m9media-guidemix.flac", 2),
-    ]
+    assert shifter.calls == [("01m9media-guidemix.flac", -1), ("01m9media-guidemix.flac", 2)]
     assert got["keys"] == {
         "from": INST,
         "made": [
-            {
-                "key": -1,
-                "instrumental": f"derived/stems/{MEDIA}-{TAG}km1-instrumental.flac",
-                "guideMix": f"derived/stems/{MEDIA}-{TAG}km1-guidemix.flac",
-            },
-            {
-                "key": 2,
-                "instrumental": f"derived/stems/{MEDIA}-{TAG}kp2-instrumental.flac",
-                "guideMix": f"derived/stems/{MEDIA}-{TAG}kp2-guidemix.flac",
-            },
+            {"key": -1, "guideMix": f"derived/stems/{MEDIA}-{TAG}km1-guidemix.flac"},
+            {"key": 2, "guideMix": f"derived/stems/{MEDIA}-{TAG}kp2-guidemix.flac"},
         ],
     }
-    assert len(store.refs) == 4
+    assert len(store.refs) == 2
 
 
 def test_a_song_without_a_guide_mix_gets_its_instrumental_alone(tmp_path: Path) -> None:

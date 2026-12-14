@@ -60,7 +60,7 @@ function installApp() {
 		state: new AuthoritativeState(),
 		presence: new PresenceTracker(),
 		mediaById: new Map(),
-		workerHub: { canMake: () => true, canFetch: () => true },
+		workerHub: { canMake: () => true, canFetch: () => true, canShift: () => true },
 		published: [] as ServerEvent[],
 		publish: (e: ServerEvent) => void app.published.push(e),
 		releaseSinger: () => {},

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { at } from '$test';
 import type { Media, PlaybackState, PublicSinger, QueueEntry } from '$lib/contract';
 import type { RoomSnapshot } from '$lib/party/types';
-import { buildRoomSnapshot, type RoomFacts, type Sync } from '$lib/server/realtime/room-snapshot';
+import { buildRoomSnapshot, keyChangeOf, type RoomFacts, type Sync } from '$lib/server/realtime/room-snapshot';
 import { diffSnapshots, same } from '$lib/server/realtime/room-diff';
 import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
 
@@ -148,7 +148,7 @@ function held(s: Store): unknown {
 		now: stage,
 		songs: [...s.songs.values()].sort((a, b) => a.id.localeCompare(b.id)),
 		cheers: s.cheers,
-		tv: { status: s.tv, canKey: s.canKey },
+		tv: { status: s.tv, canKey: s.canKey, keyChange: s.keyChange },
 		recap: s.recap
 	};
 }
@@ -255,11 +255,49 @@ describe('applying the deltas to the previous snapshot equals the next snapshot 
 		store.applySnapshot(cant);
 		expect(store.canKey).toBe(false);
 		const back = diffSnapshots(cant, can);
-		expect(back).toEqual([{ type: 'tv.status', status: 'ok', canKey: true }]);
+		expect(back).toEqual([{ type: 'tv.status', status: 'ok', canKey: true, keyChange: 'live' }]);
 		store.applyDeltas(back);
 		expect(store.canKey).toBe(true);
 		store.applyDeltas(diffSnapshots(can, cant));
 		expect(store.canKey).toBe(false);
+	});
+
+	test('#5645: the key mode is the TV first, then a worker that makes keys ahead; no info keeps the key on', () => {
+		const table: [boolean | undefined, boolean | undefined, ReturnType<typeof keyChangeOf>][] = [
+			[undefined, undefined, 'live'],
+			[true, false, 'live'],
+			[false, true, 'made'],
+			[false, undefined, 'made'],
+			[false, false, 'off']
+		];
+		for (const [canKey, canShift, mode] of table)
+			expect(keyChangeOf(canKey, canShift), `${canKey} ${canShift}`).toBe(mode);
+		const w = { media: MEDIA, entries: [] as QueueEntry[], here: ['s0'], away: [], playback: IDLE, seq: 0 };
+		const made = buildRoomSnapshot({ ...syncOf(w), canShift: true }, IDLE, { ...facts('s0', 0), canKey: false });
+		const off = buildRoomSnapshot({ ...syncOf(w), canShift: false }, IDLE, { ...facts('s0', 0), canKey: false });
+		const store = new PartyStore();
+		store.applySnapshot(made);
+		expect([store.canKey, store.keyChange]).toEqual([false, 'made']);
+		store.applyDeltas(diffSnapshots(made, off));
+		expect(store.keyChange).toBe('off');
+	});
+
+	test('#5645: a turn whose key came back unmade says so; a made one or one at 0 never does', () => {
+		const e = (id: string, keyShift: number) =>
+			({
+				id,
+				singerId: 's0',
+				mediaId: MEDIA[0]!.id,
+				status: 'queued',
+				rotationSeq: Number(id.slice(1)),
+				keyShift
+			}) as QueueEntry;
+		const w = { media: MEDIA, entries: [e('e1', 2), e('e2', 0)], here: ['s0'], away: [], playback: IDLE, seq: 0 };
+		const snap = buildRoomSnapshot(syncOf(w), IDLE, { ...facts('s0', 0), keyUnmade: () => true });
+		expect(snap.turns.map((t) => [t.id, t.keyUnmade])).toEqual([
+			['e1', true],
+			['e2', undefined]
+		]);
 	});
 
 	test('#2154: a seek is a playback delta, paused or playing; the playhead playing on is none', () => {

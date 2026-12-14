@@ -289,8 +289,10 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
 - **`tv.canKey` (D-37).** The TV sends `tv:caps { canKey }` once its stage's sound is built (false with no `AudioWorklet` or no pitch
   shifter), again on each reconnect and seat move; only the seat's counts (#5048). Phones read it on the snapshot's
   `tv.canKey` (and its `tv.status` delta), sent with nobody on stage too, true until the TV says; every Key control
-  reads that one value (#5645). `now.canKey` carries the same answer for the TV's own stage. A `line.step-out`
-  refused on stage carries `detail.reason: 'on-stage'`.
+  reads that one value (#5645). `tv.keyChange` says how a key is heard: `live` while the TV can shift, `made` when it
+  can't but a worker can make keys ahead (`queue:sync.canShift`, `WorkerHub.canShift`, the same 10 s grace as
+  `canMake`), `off` when neither can (`keyChangeOf`). `now.canKey` carries the TV's answer for its own stage. A
+  `line.step-out` refused on stage carries `detail.reason: 'on-stage'`.
 - **The for-room op: "Everyone's up" is a label, not a second singer (proposal 41).** `{ op: 'turn.for-room'; id; on }`
   sets `QueueEntry.forRoom` (column `queue_entries.for_room`, default false). It is ABSOLUTE, like
   `turn.prefs`, so a resend is a no-op rather than a toggle, and the reducer touches a waiting entry only.
@@ -3465,19 +3467,29 @@ instead of shifting it live on its audio thread (#2546). The worker side is docs
 - **When.** On every reaper tick, `WorkerHub.makeKeys` looks at each waiting turn whose key is not 0. If its song is
   ready and has not made that key from the stems it plays now (`keysWanted`, `jobs/shift.ts`), the song gets a
   `shift` job at `NO_QUEUE_PRIORITY`. This happens only while some connected worker advertises `shift`, so the job
-  never sits unservable and fails.
+  never sits unservable and fails. A song's wanted keys must hold still for `KEY_SETTLE_MS` (2 s) first, so a run
+  of ± taps files one job, not one per step (#5645).
 - **Which keys.** The job carries no keys of its own. At assignment it is sent the song's published
   `instrumentalRef` and `guideMixRef`, plus every key its waiting turns want then, so a singer who changes key
   while it waits is included. If no key is wanted by then, the job is cancelled. While one runs, keys set since
   wait for the next tick after it ends.
+- **Which file.** Only the file the TV plays (`srcOf`): the guide mix whenever the song has one, at every guide
+  level, else the instrumental (#5645). A made key names whichever it has.
+- **In line.** A `shift` for the next waiting turn's song is ordered with the songs still being made
+  (`#inLineOrder`), ahead of a later song's stems: on a TV that can't shift live it is what the room hears next.
+  Any other `shift` stays background work.
 - **Once per stems.** A key is asked for once per instrumental (`#keysTried`, in memory). A worker that fails or
-  leaves one out does not get asked again on every tick; the TV shifts that key live, as it always has.
+  leaves one out does not get asked again on every tick. A TV that can shift plays that key live, as it always has;
+  for one that can't, `Turn.keyUnmade` (`WorkerHub.keyUnmade`: tried, not made, nothing still making it) lets On
+  deck say "Can't make +2". A `shift` sends no `media:status`, so its terminal failure (`reportTerminalFailure`'s
+  `keysEnded`) republishes the room as a completion does; a retry that requeues still reads as making.
 - **Silent.** `shouldBroadcastProcess` is false for `shift`, so phones never see it and the song stays ready. It
   is left out of ready-in estimates and the pick-to-ready metric (it has its own process id).
-- **What it records.** `media.madeKeys` (`made_keys`, JSON) holds `{ from, made: [{ key, instrumental, guideMix? }] }`.
+- **What it records.** `media.madeKeys` (`made_keys`, JSON) holds `{ from, made: [{ key, instrumental?, guideMix? }] }`.
   The files are tagged stems, `<id>-<tag>k{p|m}<n>-{instrumental|guidemix}.flac`. A completion is read by
   `parseMadeKeys`: every file must be this song's and this job's own (`isShiftTagOf`), and the key must match the
-  file's name. It is kept only if `from` is the song's `instrumentalRef`, merged over the keys already made from it.
+  file's name; a file that isn't is dropped from its key, and a key left with none is not one. The result is kept
+  only if `from` is the song's `instrumentalRef`, merged over the keys already made from it.
   The files of a key made again are retired, and so is a whole result made from stems since replaced. A key no
   waiting turn is set to by completion (`keysAsked`: changed, sung or removed while the job ran) is not kept, and its
   files are deleted at once: no song ever named them, so no TV can be streaming them.
@@ -3486,11 +3498,11 @@ instead of shifting it live on its audio thread (#2546). The worker side is docs
   Eviction and delete name them (`derivedRefsOf`), `forgetProcess` clears them, and the boot sweep keeps the live
   ones and those a live `shift` job is writing (`staleStemsOnDisk`).
 - **Played.** A song start (`songStart`, player.ts) pins `playback.bakedKey`: the preset key, if `playableMadeKey`
-  finds it made from the stems the song plays now, with a guide mix too when the song has one; else 0. The TV
-  snapshot's `stageMediaOf` then serves that key's files and `audio.bakedKey`, and the TV shifts only the difference.
+  finds the file the TV plays made in it from the stems the song plays now; else 0. The TV snapshot's
+  `stageMediaOf` then serves that key's file and `audio.bakedKey`, and the TV shifts only the difference.
   Pinned at the start, so a key made mid-song never swaps the file under the room; never persisted, so after a
   restart the song plays its original files and the TV shifts all of it. On deck reads `Turn.madeKey`, the turn's
-  key once it is made.
+  key once it is made; phones read the pinned key as `now.bakedKey`, the key heard on a TV that can't shift.
 
 ### When a song counts as made
 

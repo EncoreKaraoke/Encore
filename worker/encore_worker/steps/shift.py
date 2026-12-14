@@ -90,7 +90,9 @@ async def run_shift(
     plan = plan_of(job)
     work = scratch.job_dir(job.media_dir, job.job_id)
     os.makedirs(work, exist_ok=True)
-    sources = {"instrumental": plan.instrumental, "guideMix": plan.guide_mix}
+    # Only the file the TV plays (#5645): the guide mix whenever the song has one, at every guide level, else
+    # the instrumental. The instrumental stays the job's `from`, whose change makes these keys stale.
+    sources = {"guideMix": plan.guide_mix} if plan.guide_mix else {"instrumental": plan.instrumental}
     made: list[tuple[int, str, str, str]] = []  # (key, role, scratch path, ref)
     for key in plan.keys:
         for role, ref in sources.items():

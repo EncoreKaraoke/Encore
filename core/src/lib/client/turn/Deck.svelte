@@ -8,6 +8,7 @@
 	import { t } from '$lib/copy';
 	import { motion } from '$lib/design/motion';
 	import type { PersonView, SongView } from '$lib/party/types';
+	import type { KeyChange } from '$lib/contract/state';
 	import { Button } from '$lib/components/ui/button';
 	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
 	import Tag from '$lib/components/enc/tag/Tag.svelte';
@@ -36,9 +37,10 @@
 		keyShift: number;
 		/** #4514: the box made the song in this key, so the TV plays it pre-shifted. */
 		keyReady?: boolean;
-		/** D-37 `party.canKey`: the room's TV can change the key; without it Key waits, as on G-26, at the key the TV
-		 *  will play: the made key, else 0 (#5645). */
-		canKey: boolean;
+		/** #5645 `party.keyChange`: how the key is heard. `off` waits, as on G-26; `made` says whether the box made it. */
+		keyChange: KeyChange;
+		/** #5645: the box tried this key and couldn't make it. */
+		keyUnmade?: boolean;
 		guideLevel: number | null;
 		ready: boolean;
 		/** Who the ready tag waits for (the lead on stage), or null for the TV. */
@@ -68,7 +70,8 @@
 		when,
 		keyShift,
 		keyReady = false,
-		canKey,
+		keyChange,
+		keyUnmade = false,
 		guideLevel,
 		ready,
 		waitingFor,
@@ -87,6 +90,17 @@
 	}: Props = $props();
 
 	const guideId = $props.id();
+	const canKey = $derived(keyChange !== 'off');
+	// #5645: the key's tag. A made key plays on any TV, so its tag shows even off; made ahead, the key is heard only
+	// once it's made, so the tag says how that's going.
+	const keyTag = $derived.by((): { variant: 'ok' | 'neutral' | 'warn'; label: string } | null => {
+		if (keyShift === 0) return null;
+		if (keyReady) return { variant: 'ok', label: t.turn.deck.keyReady(keyShift) };
+		if (keyChange !== 'made') return null;
+		return keyUnmade
+			? { variant: 'warn', label: t.turn.deck.keyUnmade(keyShift) }
+			: { variant: 'neutral', label: t.turn.deck.keyMaking(keyShift) };
+	});
 	// AR-23 and S-01 §6: offline every control waits, aria-disabled and focusable, and a tap toasts; the drawer's
 	// Reconnecting chip says why, so no reason line.
 	const gated = (fn: () => void) => () => (offline ? tapOfflineSoon() : fn());
@@ -174,10 +188,16 @@
 							disabledReason={canKey ? undefined : t.turn.sound.keyOff}
 							offline={offline && canKey}
 						/>
-						<!-- A key the box made plays on any TV, so it shows, and its tag, even when the TV can't shift. -->
-						{#if keyReady && keyShift !== 0}
-							<span class="keyready" data-region="turn-key-ready"
-								><Tag variant="ok" icon={Check} label={t.turn.deck.keyReady(keyShift)} /></span
+						{#if keyTag}
+							<span
+								class="keyready"
+								data-region={keyTag.variant === 'ok' ? 'turn-key-ready' : 'turn-key-made'}
+								role="status"
+								><Tag
+									variant={keyTag.variant}
+									icon={keyTag.variant === 'ok' ? Check : keyTag.variant === 'warn' ? Alert : undefined}
+									label={keyTag.label}
+								/></span
 							>
 						{/if}
 					</div>
