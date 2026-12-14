@@ -94,6 +94,8 @@ export interface HubDeps {
 	songReady?: (mediaId: string) => boolean;
 	/** Whether this turn id has been on stage (the play log): an add naming one off the line was sung already. */
 	wasStaged?: (turnId: string) => boolean;
+	/** Another room's line holds this turn id (phones mint ids), so an add naming it could never be written (#5706). */
+	turnIdElsewhere?: (turnId: string) => boolean;
 	/** Mirror of onEntryRemoved: re-prioritizes any in-flight process for that media. */
 	onEntryAdded?: (mediaId: string, entries: QueueEntry[]) => void;
 	/** A turn's song was swapped `from` → `to` (A-06's ", picked {swap}" on a failed song's row). */
@@ -392,6 +394,8 @@ export function commandRefusal(cmd: ClientCommand, deps: RoomRead): Refusal | nu
 				(existing.singerId !== op.entry.singerId || existing.mediaId !== op.entry.mediaId || !isWaiting(existing))
 			)
 				return badRequest(`entry id already taken: ${op.entry.id}`);
+			// Held by another room's line: the write would fail on the key, and retry forever, holding back the line.
+			if (!existing && deps.turnIdElsewhere?.(op.entry.id)) return badRequest(`entry id already taken: ${op.entry.id}`);
 			// Inside End the night's Undo a new turn would be acked and then cleared by the close; a re-add of a turn
 			// already in the line is still re-acked (#5229).
 			if (!existing && deps.nightEnding?.()) return refuse('room_ended', 'the night is ending');
