@@ -38,7 +38,7 @@ const tile = (page: Page, name: string) => sheet(page).getByRole('button', { nam
 
 async function openSheet(page: Page) {
 	await page.goto('/room');
-	await page.getByRole('link', { name: new RegExp(`^${en.room.areas.featureCrate}`) }).click();
+	await page.getByRole('link', { name: new RegExp(`^${en.crate.feature.title}`) }).click();
 	await expect(sheet(page)).toBeVisible();
 	await expect(tile(page, 'Belters')).toBeVisible({ timeout: 10_000 });
 }
@@ -163,7 +163,7 @@ test.describe('previewed', () => {
 		expect((await sam.request.put('/api/room/featured-crate', { data: { crateId: ids.Belters } })).ok()).toBe(true);
 		await sam.goto('/room');
 		await sam.route('**/api/room/crates?for=feature', (r) => r.fulfill({ status: 500, body: '{}' }));
-		await sam.getByRole('link', { name: new RegExp(`^${en.room.areas.featureCrate}`) }).click();
+		await sam.getByRole('link', { name: new RegExp(`^${en.crate.feature.title}`) }).click();
 		await expect(sheet(sam).getByText(f.loadFailed)).toBeVisible({ timeout: 10_000 });
 		await expect(sheet(sam)).toContainText(f.now('Belters'));
 		await expect(sheet(sam).getByRole('button', { name: f.stop })).toBeVisible();
@@ -198,7 +198,7 @@ test.describe('previewed', () => {
 		for (const width of [390, 1280]) {
 			await di.setViewportSize({ width, height: 844 });
 			await di.goto('/room');
-			await di.getByRole('link', { name: new RegExp(`^${en.room.areas.featureCrate}`) }).click();
+			await di.getByRole('link', { name: new RegExp(`^${en.crate.feature.title}`) }).click();
 			await expect(sheet(di).getByRole('link', { name: f.make })).toBeVisible();
 			await di.waitForTimeout(500);
 			await di.screenshot({ path: `${dir}/empty-${width}.png` });

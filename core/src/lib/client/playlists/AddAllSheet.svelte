@@ -101,7 +101,7 @@
 				size="action"
 				block
 				loading={adding || !report}
-				loadingLabel={adding ? a.adding : t.state.loading.generic}
+				loadingLabel={adding ? t.song.adding : t.state.loading.generic}
 				offline={!online}
 				onclick={() => void add()}><Queue aria-hidden="true" />{a.go(fits)}</Button
 			>

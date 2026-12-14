@@ -29,7 +29,7 @@
 {/snippet}
 {#snippet seeAll()}
 	<Button variant="primary" size="tap" href="#search">{t.browse.empty.search}</Button>
-	<Button variant="quiet" size="tap">{t.browse.empty.back}</Button>
+	<Button variant="quiet" size="tap">{t.browse.back}</Button>
 {/snippet}
 
 <div class="states">

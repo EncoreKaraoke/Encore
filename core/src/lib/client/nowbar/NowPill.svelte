@@ -113,7 +113,7 @@
 	function clap() {
 		if (!cooldown.tap()) return;
 		oncheer();
-		said = cooldown.resting ? t.cheer.niceSr : t.cheer.sent(t.cheer.clap);
+		said = cooldown.resting ? t.cheer.nice : t.cheer.sent(t.cheer.clap);
 	}
 </script>
 
@@ -163,7 +163,7 @@
 				<span class="tx">
 					<span class="l1" class:sign={p.signLine1}
 						>{p.line1}{#if p.forRoom}<People aria-hidden="true" class="room" data-for-room /><span class="join"
-								>{` (${t.line.forRoomAria})`}</span
+								>{` (${t.line.menuForRoom})`}</span
 							>{/if}<span class="join">{n.join}</span></span
 					>
 					<span class="l2" class:hinted={hinted} class:bare={bare}

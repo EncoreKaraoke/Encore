@@ -70,7 +70,10 @@ test('#5147, #5150, C-07-AT-12: a skip and its Undo tell the host nothing more, 
 		// Alex skips Sam's song while Priya's word is still up (a toast lives 5 s): Priya is up, and her turn screen is
 		// hers alone, without the line's word (#5150).
 		const sams = await onStage(world.baseURL);
-		await alex.locator('[data-now-card]').getByRole('button', { name: en.room.playback.skip, exact: true }).click();
+		await alex
+			.locator('[data-now-card]')
+			.getByRole('button', { name: en.host.control.skip.label, exact: true })
+			.click();
 		// Focus in the toast holds its timer (S-05 §5), so the Undo waits for the checks on Priya's phone.
 		const undo = alex.locator('[data-sonner-toast]').getByRole('button', { name: 'Undo' });
 		await undo.focus();

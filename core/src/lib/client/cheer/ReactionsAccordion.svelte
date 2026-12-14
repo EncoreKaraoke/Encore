@@ -65,7 +65,7 @@
 		sent = r;
 		said = t.cheer.sent(labelOf(r));
 		after(durations.ui, () => (sent = null));
-		if (cooldown.resting) said = t.cheer.niceSr;
+		if (cooldown.resting) said = t.cheer.nice;
 	}
 
 	// The room switched to a reaction: its button (or +4 while it is folded away) pulses once, never twice in a row.

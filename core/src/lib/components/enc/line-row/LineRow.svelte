@@ -296,10 +296,10 @@
 			<div class="tx">
 				<b
 					>{turn.song.title}{#if tv?.forRoom}
-						<People role="img" aria-label={t.line.forRoomAria} class="room" data-for-room />{/if}</b
+						<People role="img" aria-label={t.line.menuForRoom} class="room" data-for-room />{/if}</b
 				>
 				{#if failed}
-					<span class="bad">{mine ? t.line.mineFailed : t.line.othersFailed}</span>
+					<span class="bad">{mine ? t.nowbar.cantMake : t.line.othersFailed}</span>
 				{:else if context === 'mine' && laterLabel}
 					{#if heldLink}
 						<button type="button" class="line2 later held" onclick={onheld}><DotLine text={laterLabel} /></button>
@@ -326,8 +326,8 @@
 					{#if picking}<span class="line2">{t.line.picking}</span>{:else if heldLink}<button
 							type="button"
 							class="line2 held"
-							onclick={onheld}>{t.line.mineHeld}</button
-						>{:else if held}<span class="line2">{t.line.mineHeld}</span>{/if}
+							onclick={onheld}>{t.nowbar.held}</button
+						>{:else if held}<span class="line2">{t.nowbar.held}</span>{/if}
 				{/if}
 			</div>
 		{/if}
@@ -371,8 +371,8 @@
 						type="button"
 						class="fixbtn retry"
 						disabled={retrying}
-						data-alt={retrying ? t.line.mineRetry : t.line.mineRetrying}
-						onclick={retry}><span>{retrying ? t.line.mineRetrying : t.line.mineRetry}</span></button
+						data-alt={retrying ? t.state.tryAgain : t.line.mineRetrying}
+						onclick={retry}><span>{retrying ? t.line.mineRetrying : t.state.tryAgain}</span></button
 					>{/if}
 				{#if onswap}<button
 						type="button"
@@ -390,7 +390,7 @@
 				aria-hidden="true"
 				tabindex="-1"
 				style:width="{swipe.pulled}px"
-				onclick={() => onremove(turn.id)}><Minus />{t.line.swipeRemove}</button
+				onclick={() => onremove(turn.id)}><Minus />{t.line.menuRemove}</button
 			>
 		{/if}
 		{#if !onsay}<span class="vh" aria-live="polite">{reorder.said}</span>{/if}

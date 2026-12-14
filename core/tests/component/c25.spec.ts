@@ -104,7 +104,7 @@ test('C-25 §3, §5: the invite, nothing locked, and expired say what C-25 says'
 	// Lean §3.6a.4: the time left is the kit's countdown chip.
 	await expect(s.getByRole('timer')).toHaveAccessibleName(en.state.expiresIn('1:42'));
 	await openC25(page, { state: 'nothing-locked' });
-	await expect(sheet(page)).toContainText(k.nothingLocked);
+	await expect(sheet(page)).toContainText(en.host.take.nothingLocked);
 	await openC25(page, { state: 'expired' });
 	await expect(sheet(page).getByRole('heading', { name: k.expiredTitle })).toBeVisible();
 	await expect(sheet(page)).not.toHaveAttribute('aria-description');
@@ -115,7 +115,7 @@ test('C-25 §6: Accept toasts with Host controls; No thanks tells the host', asy
 	await openC25(page, { state: 'invite' });
 	await sheet(page).getByRole('button', { name: k.accept }).click();
 	await expect(toast(page).getByText(en.toast.host.youAreNow('Alex'))).toBeVisible({ timeout: 10_000 });
-	await expect(page.getByRole('button', { name: en.toast.host.controls })).toBeVisible();
+	await expect(page.getByRole('button', { name: en.host.ctl.title })).toBeVisible();
 	await expect(sheet(page)).toHaveCount(0);
 	await openC25(page, { state: 'invite' });
 	await sheet(page).getByRole('button', { name: k.noThanks }).click();

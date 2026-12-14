@@ -167,7 +167,7 @@ test.describe('previewed', () => {
 		await sam.context().setOffline(true);
 		await expect(picture(sam, k.style.line)).toBeDisabled({ timeout: 15_000 });
 		// S-01's banner is its word and Try again alone since #3676's lean copy.
-		await expect(sam.getByText(en.nowbar.reconnecting).first()).toBeVisible();
+		await expect(sam.getByText(en.state.conn.chip).first()).toBeVisible();
 		for (const o of await group(sam, k.font.label).getByRole('radio').all()) await expect(o).toBeDisabled();
 		await sam.context().setOffline(false);
 		await expect(picture(sam, k.style.line)).toBeEnabled({ timeout: 20_000 });

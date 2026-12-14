@@ -255,7 +255,7 @@
 			<p class="error" role="alert">{t.state.couldntLoad}</p>
 		{:else}
 			<div class="name" data-region="crate-name">
-				<label for="crname">{k.name}</label>
+				<label for="crname">{t.playlist.name.label}</label>
 				<input
 					id="crname"
 					maxlength={24}
@@ -266,7 +266,7 @@
 					onchange={() => void saveName()}
 					onkeydown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()}
 				/>
-				{#if nameSaved}<p class="saved" role="status"><Check aria-hidden="true" />{k.saved}</p>{/if}
+				{#if nameSaved}<p class="saved" role="status"><Check aria-hidden="true" />{t.state.saved}</p>{/if}
 			</div>
 			{#if few}
 				<Alert variant="warn" data-plate="few">
@@ -279,11 +279,11 @@
 				size="action"
 				block
 				onclick={() => void addSheet.open(`/room/crates/${encodeURIComponent(id)}/add`)}
-				data-add-songs><Plus aria-hidden="true" />{k.add}</Button
+				data-add-songs><Plus aria-hidden="true" />{t.room.addSongs.add}</Button
 			>
 			<section class="songs" data-region="crate-songs" aria-labelledby="crsongs">
 				<div class="lbl">
-					<h3 id="crsongs" tabindex="-1">{k.songs}</h3>
+					<h3 id="crsongs" tabindex="-1">{t.playlist.page.songs}</h3>
 				</div>
 				{#if rows.length}
 					<ul class="qlist">
@@ -303,14 +303,14 @@
 						{/each}
 					</ul>
 				{:else}
-					<p class="empty">{k.empty}</p>
+					<p class="empty">{t.line.mineEmpty}</p>
 				{/if}
 			</section>
 			<section data-region="crate-show">
 				<SettingsGroup title={k.showHead}>
 					<SettingsRow
 						label={k.feature}
-						disabledReason={crate.hidden ? k.hiddenNoFeature : few ? k.needThree : undefined}
+						disabledReason={crate.hidden ? k.fewTitle : few ? t.crate.feature.needs3 : undefined}
 						control={{ kind: 'toggle', checked: featured, onchange: setFeatured }}
 					/>
 					<SettingsRow
@@ -329,13 +329,13 @@
 				</SettingsGroup>
 			</section>
 			<Button variant="danger" size="action" block onclick={() => (deleting = true)} data-delete-crate
-				><Close aria-hidden="true" />{k.delete}</Button
+				><Close aria-hidden="true" />{t.confirm.delCrate.yes}</Button
 			>
 			<Confirm
 				open={deleting}
-				title={k.delTitle}
-				body={k.delBody}
-				confirmLabel={k.delYes}
+				title={t.confirm.delCrate.titleGeneric}
+				body={t.confirm.delCrate.body}
+				confirmLabel={t.confirm.delCrate.yes}
 				danger
 				icon={Close}
 				offline={!online}

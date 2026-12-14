@@ -21,5 +21,5 @@ export function crateOrder(crates: CrateSummary[], phase: Phase | null): CrateSu
  *  not `readyCount`'s songs that can still be made (#3926). */
 export function crateCaption(c: CrateSummary): string {
 	const ready = t.discover.crateReady(c.readyNow);
-	return c.featured ? `${ready}${SEP}${t.crates.featuredSuffix}` : ready;
+	return c.featured ? `${ready}${SEP}${t.room.crates.featured}` : ready;
 }

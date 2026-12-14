@@ -10,7 +10,6 @@ import { toast } from '../../world/toast';
 import { en } from '$lib/copy/en';
 import { quality, watchQuality } from '../../../parity/quality';
 
-const h = en.you.home;
 const YOU = '[data-screen="G-29"]';
 const CONFIRM = '[data-region="confirm"]';
 const EXITS = { leave: en.confirm.leave, logout: en.confirm.logout, delhist: en.confirm.delhist } as const;
@@ -141,7 +140,7 @@ test.describe('previewed', () => {
 		await page.locator(CONFIRM).getByRole('button', { name: en.confirm.leave.yes }).click();
 		await expect(page).toHaveURL(/\/join$/);
 		await expect(toast(page).getByText(en.toast.you.left)).toBeVisible();
-		await page.getByRole('button', { name: en.join.code.back }).click();
+		await page.getByRole('button', { name: en.nav.back }).click();
 		await expect(page).toHaveURL(new RegExp(`/join/${world.code}$`));
 		await expect(page.locator('#join-name')).toBeVisible();
 		await expect(toast(page).getByText(en.toast.you.left)).toHaveCount(0);
@@ -160,12 +159,12 @@ test.describe('previewed', () => {
 		await expect(toast(page).getByText(en.toast.you.loggedOut)).toBeVisible();
 		await expect(page.locator(CONFIRM)).toHaveCount(0);
 		await expect(row(page, 'logout')).toHaveCount(0);
-		await expect(page.locator(`${YOU} [data-region="group-about"]`)).toContainText(h.accountTonight);
+		await expect(page.locator(`${YOU} [data-region="group-about"]`)).toContainText(en.room.sheet.tonight);
 		await expect(page).toHaveURL(/\/you$/);
 		await shot(page, 'logged-out');
 		// The room's own view agrees after a reload: this phone is not kept.
 		await page.reload();
-		await expect(page.locator(`${YOU} [data-region="group-about"]`)).toContainText(h.accountTonight);
+		await expect(page.locator(`${YOU} [data-region="group-about"]`)).toContainText(en.room.sheet.tonight);
 		await expect(row(page, 'logout')).toHaveCount(0);
 	});
 
@@ -178,7 +177,7 @@ test.describe('previewed', () => {
 		await page.goto('/you');
 		const nightsRow = page
 			.locator(`${YOU} [data-region="group-about"]`)
-			.getByRole('link', { name: new RegExp(h.nights) });
+			.getByRole('link', { name: new RegExp(en.you.nights.title) });
 		await expect(nightsRow).toContainText('2');
 		const sent = page.waitForRequest((r) => r.url().endsWith('/api/me/history') && r.method() === 'DELETE');
 		await row(page, 'delhist').click();

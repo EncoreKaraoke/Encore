@@ -135,12 +135,12 @@ test('C13: toggle, stepper, segmented and radio save on change, by keyboard, wit
 
 	// Radio rows: a named radiogroup, one tab stop; the arrow keys move and pick.
 	const group = state('radio').getByRole('radiogroup', { name: OUT.label });
-	const tv = group.getByRole('radio', { name: OUT.tv, exact: true });
+	const tv = group.getByRole('radio', { name: en.room.check.tv.name, exact: true });
 	await expect(tv).toHaveAttribute('aria-checked', 'true');
 	await expect(group.locator('[role="radio"][tabindex="0"]')).toHaveCount(1);
 	await tv.focus();
 	await page.keyboard.press('ArrowDown');
-	const soundbar = group.getByRole('radio', { name: OUT.soundbar });
+	const soundbar = group.getByRole('radio', { name: en.room.areas.soundValue.soundbar });
 	await expect(soundbar).toBeFocused();
 	await expect(soundbar).toHaveAttribute('aria-checked', 'true');
 	await expect(tv).toHaveAttribute('aria-checked', 'false');
@@ -153,13 +153,13 @@ test('C13: select picks in a sheet of tick rows; destructive always asks first, 
 	const state = (name: string) => page.locator(`[data-state-name="${name}"]`);
 
 	const select = state('select').getByRole('button', { name: new RegExp(`^${OUT.label}`) });
-	await expect(select).toContainText(OUT.tv);
+	await expect(select).toContainText(en.room.check.tv.name);
 	await select.press('Enter');
 	const sheet = page.getByRole('dialog', { name: OUT.label });
 	await expect(sheet).toBeVisible();
-	await sheet.getByRole('radio', { name: OUT.soundbar }).click();
+	await sheet.getByRole('radio', { name: en.room.areas.soundValue.soundbar }).click();
 	await expect(sheet).toBeHidden();
-	await expect(select).toContainText(OUT.soundbar);
+	await expect(select).toContainText(en.room.areas.soundValue.soundbar);
 
 	const rows = state('destructive').getByRole('button');
 	await expect(rows.nth(0)).toHaveClass(/danger/);

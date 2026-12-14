@@ -287,9 +287,9 @@ test('Flow 04 Â· G-21-AT-12 (as ruled on #5139): a pick that failed to prepare â
 		await openLine(page);
 		await view(page, en.line.mine(4)).click(QUICK);
 		const failed = mine(page).filter({ hasText: 'Zombie' });
-		await expect(failed).toContainText(en.line.mineFailed, QUICK);
+		await expect(failed).toContainText(en.nowbar.cantMake, QUICK);
 		const fix = failed.locator('[data-region="row-fix"]');
-		await expect(fix.getByRole('button', { name: en.line.mineRetry })).toBeVisible(QUICK);
+		await expect(fix.getByRole('button', { name: en.state.tryAgain })).toBeVisible(QUICK);
 		await expect(fix.getByRole('button', { name: en.line.minePick })).toBeVisible(QUICK);
 		// Try again is DL-D-58's second action, so Remove moved to the row's menu (#3005).
 		await failed.locator('button[aria-haspopup="menu"]').click(QUICK);

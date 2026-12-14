@@ -12,7 +12,7 @@ const length = (page: Page) => page.evaluate(() => history.length);
 const confirmSheet = (page: Page) => page.getByRole('alertdialog');
 
 async function openLeave(page: Page): Promise<void> {
-	await page.locator(`${YOU} [data-row="leave"]`).getByRole('button', { name: en.you.home.leave }).click();
+	await page.locator(`${YOU} [data-row="leave"]`).getByRole('button', { name: en.confirm.leave.yes }).click();
 	await expect(confirmSheet(page)).toBeVisible();
 	await expect(confirmSheet(page).getByRole('heading', { name: en.confirm.leave.title })).toBeFocused();
 }

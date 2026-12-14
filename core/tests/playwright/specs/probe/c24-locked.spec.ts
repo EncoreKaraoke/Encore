@@ -129,7 +129,7 @@ test.describe('previewed', () => {
 		await sam.goto('/now?room=1');
 		await sam
 			.locator('[data-room-sheet]')
-			.getByRole('button', { name: new RegExp(`^${en.room.sheet.endNight}`) })
+			.getByRole('button', { name: new RegExp(`^${en.host.control.night.label}`) })
 			.click();
 		const confirm = sam.getByRole('alertdialog', { name: en.confirm.endNight.title });
 		await expect(confirm).toBeVisible();
@@ -172,7 +172,7 @@ test.describe('previewed', () => {
 				await setBigText(sam, big);
 				await sam
 					.locator('[data-region="room-hub-areas"]')
-					.getByRole('button', { name: new RegExp(`^${en.room.areas.endNight}`) })
+					.getByRole('button', { name: new RegExp(`^${en.host.control.night.label}`) })
 					.click();
 				const sheet = sam.getByRole('dialog', { name: 'End the night is locked' });
 				await expect(sheet).toBeVisible();
@@ -195,7 +195,6 @@ test.describe('previewed', () => {
 		const sam = await world.openPhone('Sam');
 		expect((await alex.request.post('/api/room/host')).status()).toBe(200);
 		const anaId = ((await (await ana.request.get('/api/me')).json()) as { singer: { id: string } }).singer.id;
-		const a = en.room.areas;
 		const hub = (label: string) =>
 			sam.locator('[data-region="room-hub-areas"]').getByRole('link', { name: new RegExp(`^${label}`) });
 		const onCard = async (name: RegExp) => {
@@ -205,7 +204,7 @@ test.describe('previewed', () => {
 		};
 		const onRoom = async (label: string) => {
 			await sam.goto('/room');
-			await expect(hub(label)).toContainText(en.room.shell.areaLocked);
+			await expect(hub(label)).toContainText(en.host.locked.tag);
 		};
 		const MAP: Record<RoomControl, { ui: () => Promise<void>; api?: () => Promise<APIResponse> }> = {
 			playback: { ui: () => onCard(/^(Pause|Resume): locked by Alex/) },
@@ -217,27 +216,32 @@ test.describe('previewed', () => {
 				}
 			},
 			people: {
-				ui: () => onRoom(a.people),
+				ui: () => onRoom(en.host.control.people.label),
 				api: () => sam.request.post(`/api/room/people/${anaId}/remove`)
 			},
-			screens: { ui: () => onRoom(a.screens), api: () => sam.request.post('/api/room/screens/invite', { data: {} }) },
+			screens: {
+				ui: () => onRoom(en.host.control.screens.label),
+				api: () => sam.request.post('/api/room/screens/invite', { data: {} })
+			},
 			settings: {
-				ui: () => onRoom(a.turns),
+				ui: () => onRoom(en.room.turns.title),
 				api: () => sam.request.put('/api/room/settings', { data: { patch: { whoCanSkip: 'anyone' } } })
 			},
 			crates: {
-				ui: () => onRoom(a.crates),
+				ui: () => onRoom(en.host.control.crates.label),
 				api: () => sam.request.post('/api/room/crates', { data: { name: 'Mine' } })
 			},
 			phases: {
-				ui: () => onRoom(a.phases),
+				ui: () => onRoom(en.host.control.phases.label),
 				api: () => sam.request.put('/api/room/phase', { data: { phase: 'peak' } })
 			},
 			night: {
 				ui: async () => {
 					await sam.goto('/room');
 					await expect(
-						sam.locator('[data-region="room-hub-areas"]').getByRole('button', { name: new RegExp(`^${a.endNight}`) })
+						sam
+							.locator('[data-region="room-hub-areas"]')
+							.getByRole('button', { name: new RegExp(`^${en.host.control.night.label}`) })
 					).toContainText(en.host.ask('Alex'));
 				},
 				api: () => sam.request.post('/api/room/night/end', { data: { when: 'now' } })

@@ -28,7 +28,7 @@ async function openConfirm(page: Page) {
 	await page.goto('/now?room=1');
 	await page
 		.locator('[data-room-sheet]')
-		.getByRole('button', { name: new RegExp(`^${en.room.sheet.endNight}`) })
+		.getByRole('button', { name: new RegExp(`^${en.host.control.night.label}`) })
 		.click();
 	const confirm = page.getByRole('alertdialog', { name: c.title });
 	await expectScreen(page, 'H-09');
@@ -141,7 +141,7 @@ test('flow 12: End now → Night saved for the host, Party’s over for a guest 
 		await bo.getByRole('link', { name: e.seeNight }).click();
 		await expect(bo).toHaveURL(/\/you\/nights\/tonight$/);
 		await expectScreen(bo, 'G-34');
-		await expect(bo.locator('[data-screen="G-34"] h1')).toHaveText(en.you.night.tonightTitle);
+		await expect(bo.locator('[data-screen="G-34"] h1')).toHaveText(en.room.sheet.tonight);
 	});
 
 	await test.step('close → You › Your nights to see it again', async () => {

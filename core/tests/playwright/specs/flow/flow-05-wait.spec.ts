@@ -102,9 +102,9 @@ test('Flow 05 · next song is mine → On deck, full screen: Valerie, key and gu
 	await at(room, 'duet', undefined, async () => {
 		await expectScreen(page, 'G-23');
 		const deck = page.locator('[data-screen="G-23"]');
-		await expect(deck.getByRole('heading', { level: 1 })).toHaveText(en.turn.deck.title, QUICK);
+		await expect(deck.getByRole('heading', { level: 1 })).toHaveText(en.nowbar.youreNext, QUICK);
 		await expect(deck.locator('[data-region="turn-song"]')).toContainText('Valerie', QUICK);
-		await expect(deck.getByRole('group', { name: en.turn.key.group })).toBeVisible(QUICK);
+		await expect(deck.getByRole('group', { name: en.turn.sound.key })).toBeVisible(QUICK);
 		await expect(deck.getByRole('radio', { name: en.turn.guide.low })).toBeVisible(QUICK);
 		await expect(deck.getByRole('button', { name: en.turn.imReady })).toBeVisible(QUICK);
 		await expect(page.locator(PILL)).toHaveText('', QUICK);
@@ -142,7 +142,7 @@ test('Flow 05 · Let someone go first → moved back one turn, and Waiting says 
 		const turnId = samsNext(guest);
 		expect(turnId).toBeTruthy();
 		await forget(page);
-		await page.locator('[data-screen="G-23"]').getByRole('button', { name: en.turn.letOthers }).click(QUICK);
+		await page.locator('[data-screen="G-23"]').getByRole('button', { name: en.line.menuLater }).click(QUICK);
 		await expect
 			.poll(async () => (await seen(page)).ops, QUICK)
 			.toContainEqual(sentOp('line.let-others-first', { turnId }));
@@ -174,7 +174,7 @@ test('Flow 05 · Not now, leave the line → out of the line, songs kept for lat
 	await at(room, 'theo', 'out-of-line', async () => {
 		await expectScreen(page, 'G-22');
 		await expect(page.getByText(en.turn.outTitle)).toBeVisible(QUICK);
-		await expect(page.getByText(en.turn.outKept)).toBeVisible(QUICK);
+		await expect(page.getByText(en.line.outKept)).toBeVisible(QUICK);
 		await expect(page.getByRole('button', { name: en.turn.getBackIn })).toBeVisible(QUICK);
 		await expect(page.locator(PILL)).toHaveText(en.nowbar.outKept, QUICK);
 	});

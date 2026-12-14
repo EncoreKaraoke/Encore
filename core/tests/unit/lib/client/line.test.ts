@@ -86,7 +86,7 @@ const sub = (o: Partial<Sub> = {}) =>
 
 test('G-20 §5: only the next song is numbered; later ones say the round and when', () => {
 	expect(mineSubOf(sub(), 1, null)).toBe(en.line.mineAbout(10));
-	expect(mineSubOf(sub({ place: 1 }), 1, null)).toBe(en.line.mineNext);
+	expect(mineSubOf(sub({ place: 1 }), 1, null)).toBe(en.nowbar.youreNext);
 	expect(mineSubOf(sub({ place: null, round: 2, etaMin: 25 }), 1, null)).toBe(en.line.mineNextRound(25));
 	expect(mineSubOf(sub({ place: null, round: 3, etaMin: 41 }), 1, null)).toBe(en.line.mineRounds(2, 41));
 	// #5160: the box's own figure, or no number at all; never a fixed one.
@@ -95,7 +95,7 @@ test('G-20 §5: only the next song is numbered; later ones say the round and whe
 	expect(en.line.minePrep(7)).toContain('about 7 min');
 	expect(mineSubOf(sub({ status: 'preparing', readyMin: 7, overdue: true }), 1, null)).toBe(en.line.mineSlow);
 	expect(mineSubOf(sub({ status: 'preparing', overdue: true }), 1, null)).toBe(en.line.mineSlow);
-	expect(mineSubOf(sub({ status: 'held' }), 1, null)).toBe(en.line.mineHeld);
+	expect(mineSubOf(sub({ status: 'held' }), 1, null)).toBe(en.nowbar.held);
 	expect(mineSubOf(sub({ status: 'failed' }), 1, null)).toBeUndefined();
 	// #5328: your turn whose song failed on stage is `picking`: the Failed row, not "You're next".
 	expect(mineSubOf(sub({ status: 'picking', place: 1 }), 1, null)).toBeUndefined();

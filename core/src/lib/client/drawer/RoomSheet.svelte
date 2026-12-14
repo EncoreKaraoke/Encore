@@ -70,10 +70,10 @@
 	const s = t.room.sheet;
 	const hostRow = $derived(
 		host.kind === 'me'
-			? { label: s.hostControls, helper: locks ? s.nLocked(locks) : undefined, icon: Host }
+			? { label: t.host.ctl.title, helper: locks ? s.nLocked(locks) : undefined, icon: Host }
 			: host.kind === 'other'
 				? { label: s.otherHost(host.name), helper: host.quiet ? s.otherQuiet : undefined, icon: Lock }
-				: { label: s.takeHost, helper: undefined, icon: Host }
+				: { label: t.host.take.yes, helper: undefined, icon: Host }
 	);
 	const endNight = $derived({
 		title: t.confirm.endNight.title,
@@ -93,18 +93,18 @@
 <ResponsiveSheet
 	bind:open={open}
 	title={s.title}
-	subtitle={host.kind === 'me' ? s.youHost : undefined}
+	subtitle={host.kind === 'me' ? t.host.take.youTitle : undefined}
 	onclose={onclose}
 	back={{ label: backLabel, onclick: onback }}
 	data-room-sheet={host.kind}
 >
 	{#snippet tag()}
-		{#if host.kind === 'me'}<Tag variant="host" label={t.room.hostTag} />{/if}
+		{#if host.kind === 'me'}<Tag variant="host" label={t.host.badge} />{/if}
 	{/snippet}
 	<div class="groups">
 		<SettingsGroup>
 			<SettingsRow
-				label={s.settings}
+				label={t.room.hub.title}
 				icon={warnCount ? Alert : Settings}
 				control={{ kind: 'navigate', href: '/room', badge: warnCount ? s.toFix(warnCount) : undefined, onnavigate }}
 			/>
@@ -112,13 +112,13 @@
 				label={hostRow.label}
 				helper={hostRow.helper}
 				icon={hostRow.icon}
-				badge={host.kind === 'me' ? t.room.hostTag : undefined}
+				badge={host.kind === 'me' ? t.host.badge : undefined}
 				control={{ kind: 'navigate', href: '/room/host', onnavigate: onHostRow }}
 			/>
 		</SettingsGroup>
 		<SettingsGroup title={s.tonight}>
 			<SettingsRow
-				label={s.endNight}
+				label={t.host.control.night.label}
 				icon={Moon}
 				lock={endLock}
 				onlocked={onlocked}

@@ -74,7 +74,7 @@ test('the admin gives Theo a reset code, and a new phone uses it once', async ({
 		const reset = other.getByRole('dialog', { name: l.reset });
 		await expect(reset.getByLabel(l.newPassword)).toHaveAttribute('autocomplete', 'new-password');
 		expect(await depth()).toBe(before);
-		await reset.getByLabel(l.name).fill('theo');
+		await reset.getByLabel(en.playlist.name.label).fill('theo');
 		await reset.getByLabel(l.code).fill('WRONG234');
 		// A 7-character password is the server's 400, checked before the code.
 		await reset.getByLabel(l.newPassword).fill('song 77');

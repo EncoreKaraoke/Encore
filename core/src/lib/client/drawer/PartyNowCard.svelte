@@ -180,7 +180,7 @@
 	});
 	const skipRule = () =>
 		toast.action(t.toast.skipRule, {
-			label: t.toast.skipRuleAction,
+			label: t.room.turns.title,
 			onaction: () => void leaveDrawer('/room/turns')
 		});
 	function skip() {

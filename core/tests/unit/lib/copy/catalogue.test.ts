@@ -80,6 +80,50 @@ test('QA-15: every leaf is a non-empty string, a string list or a function', () 
 	expect(bad).toEqual([]);
 });
 
+// #5573: one meaning is one key. These words repeat because each key says something different, or sits in a list or
+// a per-screen pair that is read by its place; a new repeat is a choice made here, not an accident.
+const LOOK_ALIKES: Record<string, string[]> = {
+	// A phase toggle, a starter crate's name and the late phase's Discover sign.
+	'Last call': ['room.phases.lastCall', 'room.crates.starter.lastcall', 'discover.sign.late'],
+	// No wait for an answer, a TV row turned off, no guide voice.
+	Off: ['room.turns.call.off', 'room.tvScreen.off', 'turn.guide.off'],
+	// The (i) button's name, and the About section of a person.
+	About: ['state.aboutIt', 'room.person.about'],
+	// The main navigation's landmark, and the main TV.
+	Main: ['nav.label', 'room.screens.main'],
+	// The You tab, and the chip that marks you.
+	You: ['nav.you', 'singer.you'],
+	// One sentence per surface (AR-39), the same today.
+	'The box is nearly full. Ready songs still play.': ['box.storage.tv', 'box.storage.phone'],
+	// A hidden sentence break, and the end of a help line in parts.
+	'.': ['nowbar.join', 'you.help.key2.2'],
+	// A row value, and the same output as a sentence reads it (`where`, lower case for the others).
+	'TV speakers': ['room.areas.soundValue.tv', 'room.sound.out.where.tv'],
+	// The peak phase's phone voice, and its Discover sign.
+	'Encore!': ['room.phases.voice.peak', 'discover.sign.peak'],
+	// A starter crate's name, and the warm-up phase a crate is featured at.
+	'Warm-up': ['room.crates.starter.warmup', 'room.crateEdit.warmup'],
+	// The button, and the name a new crate gets.
+	'New crate': ['room.crates.newCrate', 'room.crates.defaultName'],
+	// A check that passed, and a song that is made.
+	Ready: ['room.check.pill.ready', 'chips.tag.ready'],
+	// Steps of the key list, read by place.
+	lower: ['turn.key.name.1', 'turn.key.name.2'],
+	higher: ['turn.key.name.6', 'turn.key.name.7'],
+	// Turning down a duet invite, and a recap card for a night you didn't sing.
+	'Not this time': ['duet.invite.no', 'you.night.card.notThisTime']
+};
+
+test('#5573: a phone string repeats under two keys only where the keys say different things', () => {
+	const byValue = new Map<string, string[]>();
+	const walk = (node: unknown, path: string) => {
+		if (typeof node === 'string') return void byValue.set(node, [...(byValue.get(node) ?? []), path]);
+		if (node && typeof node === 'object') for (const [k, v] of Object.entries(node)) walk(v, path ? `${path}.${k}` : k);
+	};
+	walk(t, '');
+	expect(Object.fromEntries([...byValue].filter(([, keys]) => keys.length > 1))).toEqual(LOOK_ALIKES);
+});
+
 test('S-01-AT-09 (R4C-07, AR-38): no "Reconnect to", "Offline:" or "server" in guest copy', () => {
 	const words: string[] = [];
 	const walk = (node: unknown) => {

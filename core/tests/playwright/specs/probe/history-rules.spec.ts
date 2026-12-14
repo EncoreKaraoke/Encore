@@ -30,7 +30,7 @@ async function follow(page: Page, href: string): Promise<void> {
 	expect(await page.evaluate(() => (window as { testFollow?: string }).testFollow)).toBe(href);
 }
 const leaveRow = (page: Page) =>
-	you(page).locator('[data-row="leave"]').getByRole('button', { name: en.you.home.leave });
+	you(page).locator('[data-row="leave"]').getByRole('button', { name: en.confirm.leave.yes });
 
 test('QA-11, AR-31: a joined phone that goes to /join is sent home, and Back and Forward never show it', async ({
 	world

@@ -84,7 +84,7 @@ test('Flow 06 · song loads → Singing: Key and guide, Restart, End song', asyn
 		await expectScreen(page, 'G-24');
 		const singing = page.locator(SINGING);
 		await expect(singing).toContainText('Valerie', QUICK);
-		await expect(singing.getByRole('button', { name: en.turn.singing.keyGuide })).toBeVisible(QUICK);
+		await expect(singing.getByRole('button', { name: en.turn.sound.title })).toBeVisible(QUICK);
 		await expect(singing.getByRole('button', { name: en.room.playback.restart })).toBeVisible(QUICK);
 		await expect(singing.getByRole('button', { name: 'End song', exact: true })).toBeVisible(QUICK);
 	});
@@ -94,7 +94,7 @@ test('Flow 06 · song loads → Singing: Key and guide, Restart, End song', asyn
 async function soundSheet(page: Page) {
 	const sheet = page.getByRole('dialog', { name: 'Key and guide' });
 	if (!(await sheet.isVisible()))
-		await page.locator(SINGING).getByRole('button', { name: en.turn.singing.keyGuide }).click(QUICK);
+		await page.locator(SINGING).getByRole('button', { name: en.turn.sound.title }).click(QUICK);
 	await expect(sheet).toBeVisible(QUICK);
 	for (const name of [en.turn.guide.off, en.turn.guide.low, en.turn.guide.full])
 		await expect(sheet.getByRole('radio', { name })).toBeVisible(QUICK);
@@ -195,15 +195,15 @@ test('Flow 06 · song ends → Nice one, Sam, with your next song; nothing left 
 		await room.load('theo');
 		await expectScreen(page, 'G-24');
 		await expect(after.getByRole('heading', { level: 1 })).toHaveText(en.turn.after.niceOne('Sam'), QUICK);
-		await expect(after.getByRole('button', { name: en.turn.after.findSong })).toBeVisible(QUICK);
+		await expect(after.getByRole('button', { name: en.line.findSong })).toBeVisible(QUICK);
 	});
 	// With no song left in the line: the same Find a song, flow 02 (#4656).
 	await at(room, 'theo', 'singing', async () => {
 		await expect(page.locator(SINGING)).toBeVisible(QUICK);
 		await room.load('theo', 'after-song-none');
-		await expect(after.getByRole('button', { name: en.turn.after.findSong })).toBeVisible(QUICK);
+		await expect(after.getByRole('button', { name: en.line.findSong })).toBeVisible(QUICK);
 	});
-	await after.getByRole('button', { name: en.turn.after.findSong }).click();
+	await after.getByRole('button', { name: en.line.findSong }).click();
 	// Discover, flow 02's start.
 	await page.waitForURL((u) => u.pathname === '/');
 });

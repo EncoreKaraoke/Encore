@@ -64,10 +64,10 @@ test('flow 01, a kept name on a new phone: That’s me → G-04 Log in on this p
 	await expect(sheet.getByRole('heading', { name: en.join.login.title })).toBeVisible();
 
 	await test.step('a wrong password → Wrong name or password', async () => {
-		await sheet.getByLabel(en.join.login.name, { exact: true }).fill('priya');
+		await sheet.getByLabel(en.playlist.name.label, { exact: true }).fill('priya');
 		await sheet.getByLabel(en.join.login.password, { exact: true }).fill('not it');
 		await sheet.getByRole('button', { name: en.join.login.cta, exact: true }).click();
-		await expect(sheet.getByRole('alert')).toContainText(en.join.login.errorTitle);
+		await expect(sheet.getByRole('alert')).toContainText(en.errors.bad_login);
 	});
 
 	await test.step('the right one → in, as Priya, on Discover', async () => {

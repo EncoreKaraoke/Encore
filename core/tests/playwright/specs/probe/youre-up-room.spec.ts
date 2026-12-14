@@ -65,7 +65,7 @@ test.describe('previewed', () => {
 			const after = sam.locator('[data-turn-screen="after"]');
 			await expect(after).toBeVisible({ timeout: 15_000 });
 			// The spec's "Find another song" is Find a song in the copy.
-			await after.getByRole('button', { name: en.turn.after.findSong }).click();
+			await after.getByRole('button', { name: en.line.findSong }).click();
 			await sam.waitForURL((u) => u.pathname === '/');
 			await sam.goBack();
 			await sam.waitForURL((u) => u.pathname === '/search');

@@ -86,7 +86,7 @@
 
 	const mineItems = (): RowMenuItem[] => [
 		{ label: t.line.menuSwap, icon: Restart, onselect: noop },
-		{ label: t.line.menuSave, icon: Heart, onselect: noop },
+		{ label: t.song.saveTo, icon: Heart, onselect: noop },
 		{ label: t.line.menuLater, icon: People, onselect: noop }
 	];
 	const personItems = (row: TurnView): RowMenuItem[] => [

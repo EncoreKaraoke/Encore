@@ -15,7 +15,7 @@
 
 	// One name, the visible "Room" first (label in name): "Room: you're the host: 2 setup checks to fix".
 	const name = $derived(
-		t.drawer.roomRow + (isHost ? t.drawer.roomHostVh : '') + (warnCount > 0 ? t.drawer.roomFixVh(warnCount) : '')
+		t.room.sheet.title + (isHost ? t.drawer.roomHostVh : '') + (warnCount > 0 ? t.drawer.roomFixVh(warnCount) : '')
 	);
 </script>
 
@@ -23,8 +23,8 @@
 <button type="button" class="room" aria-haspopup="dialog" onclick={onopen} data-room-row>
 	<span class="vh">{name}</span>
 	<Settings aria-hidden="true" />
-	<span class="label" aria-hidden="true">{t.drawer.roomRow}</span>
-	{#if isHost}<span class="hl" aria-hidden="true">{t.room.hostTag}</span>{/if}
+	<span class="label" aria-hidden="true">{t.room.sheet.title}</span>
+	{#if isHost}<span class="hl" aria-hidden="true">{t.host.badge}</span>{/if}
 	{#if warnCount > 0}<span class="dot" aria-hidden="true" data-warn-dot></span>{/if}
 	<Back class="chev" aria-hidden="true" />
 </button>

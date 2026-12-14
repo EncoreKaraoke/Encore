@@ -338,7 +338,7 @@
 				<Button
 					variant="quiet"
 					size="tap"
-					aria-label={asPartner ? t.turn.sound.guide : t.turn.singing.keyGuide}
+					aria-label={asPartner ? t.turn.sound.guide : t.turn.sound.title}
 					onclick={onsound}
 					data-opener="sound"><Guide aria-hidden="true" /></Button
 				>

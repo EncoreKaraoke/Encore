@@ -58,7 +58,7 @@ export class AddSong {
 
 	/** G-05 §6, AT-13 (#4910): "Already in your songs", with See the line opening The line at Mine (AR-33). */
 	dup(): void {
-		toast.action(t.toast.add.dup, { label: t.toast.seeLine, onaction: seeMine });
+		toast.action(t.errors.duplicate, { label: t.toast.seeLine, onaction: seeMine });
 	}
 }
 

@@ -78,13 +78,13 @@ test.describe('previewed', () => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await openSheet(page, a.loginElsewhere);
 		await expect(page).toHaveURL(/\/you\/account\/password$/);
-		await fill(page, { [p.pw1]: 'typed' });
+		await fill(page, { [en.join.login.password]: 'typed' });
 		await page.goBack();
 		await expect(page).toHaveURL(/\/you\/account$/);
 		await expect(sheet(page)).toHaveCount(0);
 		await page.goForward();
 		await expect(sheet(page)).toBeVisible();
-		await expect(sheet(page).getByLabel(p.pw1, { exact: true })).toHaveValue('');
+		await expect(sheet(page).getByLabel(en.join.login.password, { exact: true })).toHaveValue('');
 		// A cold load opens it over G-31.
 		await page.goto('/you/account/password');
 		await expect(sheet(page)).toBeVisible();
@@ -110,25 +110,27 @@ test.describe('previewed', () => {
 		expect(order[4]).toContain(p.save);
 		// AT-05: too short, then don't match; Password focused each time; nothing sent.
 		const name = uniq();
-		await fill(page, { [u.label]: name, [p.pw1]: 'abc', [p.pw2]: 'abc' });
+		await fill(page, { [u.label]: name, [en.join.login.password]: 'abc', [p.pw2]: 'abc' });
 		await save(page);
 		const plate = sheet(page).getByRole('alert');
 		await expect(plate).toContainText(p.shortTitle);
 		await expect(plate).toContainText('Use 8 letters or more.');
-		await expect(sheet(page).getByLabel(p.pw1, { exact: true })).toBeFocused();
+		await expect(sheet(page).getByLabel(en.join.login.password, { exact: true })).toBeFocused();
 		// #5362: a screen reader hears it with Password, and it is in view, not under the sheet's footer.
-		await expect(sheet(page).getByLabel(p.pw1, { exact: true })).toHaveAccessibleDescription(new RegExp(p.shortTitle));
+		await expect(sheet(page).getByLabel(en.join.login.password, { exact: true })).toHaveAccessibleDescription(
+			new RegExp(p.shortTitle)
+		);
 		await expect(plate).toBeInViewport({ ratio: 1 });
 		await page.screenshot({ path: test.info().outputPath('g32-short-p390.png') });
-		await fill(page, { [p.pw1]: 'abcdefgh', [p.pw2]: 'abcdefgx' });
+		await fill(page, { [en.join.login.password]: 'abcdefgh', [p.pw2]: 'abcdefgx' });
 		await save(page);
 		await expect(plate).toContainText(p.matchTitle);
-		await expect(sheet(page).getByLabel(p.pw1, { exact: true })).toBeFocused();
+		await expect(sheet(page).getByLabel(en.join.login.password, { exact: true })).toBeFocused();
 		// #5362 at 320 and 130 %, where the footer hid it: the plate is scrolled into view.
 		const size = page.viewportSize()!;
 		await page.setViewportSize({ width: 320, height: 568 });
 		await page.evaluate(() => (document.documentElement.dataset.text = '130'));
-		await fill(page, { [p.pw1]: 'abc', [p.pw2]: 'abc' });
+		await fill(page, { [en.join.login.password]: 'abc', [p.pw2]: 'abc' });
 		await save(page);
 		await expect(plate).toContainText(p.shortTitle);
 		await expect(plate).toBeInViewport({ ratio: 1 });
@@ -137,7 +139,7 @@ test.describe('previewed', () => {
 		await page.setViewportSize(size);
 		expect(seen.filter((s) => s.includes('/api/me/password'))).toHaveLength(0);
 		// AT-06 with AT-08's Enter: valid twice, Enter in Type it again saves.
-		await fill(page, { [p.pw1]: PW, [p.pw2]: PW });
+		await fill(page, { [en.join.login.password]: PW, [p.pw2]: PW });
 		await sheet(page).getByLabel(p.pw2, { exact: true }).press('Enter');
 		// The username just set, not the display name (the #4980 ruling on G-32).
 		await expect(toastSaying(page, p.doneSet(name))).toBeVisible();
@@ -183,7 +185,7 @@ test.describe('previewed', () => {
 		page.on('request', (r) => sent.push(`${r.method()} ${r.url()} ${r.postData() ?? ''}`));
 		await page.goto('/you/account');
 		await openSheet(page, a.changePw);
-		await expect(sheet(page).getByRole('heading', { name: p.titleChange })).toBeVisible();
+		await expect(sheet(page).getByRole('heading', { name: en.you.account.changePw })).toBeVisible();
 		// AT-11: the Username row shows the username; Change opens its sheet on the same URL; Back returns here.
 		const row = sheet(page).locator('[data-region="username-row"]');
 		await expect(row).toContainText(name);
@@ -215,7 +217,7 @@ test.describe('previewed', () => {
 		// The count is read with the field, never as a live region (no announcement as it changes).
 		await expect(un.getByLabel(u.label, { exact: true })).toHaveAccessibleDescription(/2\/24/);
 		await expect(un.locator('[aria-live]')).toHaveCount(0);
-		await un.getByRole('button', { name: u.save }).click();
+		await un.getByRole('button', { name: en.you.name.save }).click();
 		await expect(un).toContainText(u.invalid);
 		expect(puts).toBe(0);
 		const taker = await keptSam(world, 'Bo');
@@ -225,23 +227,23 @@ test.describe('previewed', () => {
 		).toBe(200);
 		await un.getByLabel(u.label, { exact: true }).fill(takenName);
 		await un.getByLabel(u.current, { exact: true }).fill(PW);
-		await un.getByRole('button', { name: u.save }).click();
+		await un.getByRole('button', { name: en.you.name.save }).click();
 		await expect(un).toContainText(u.taken);
 		await un.getByLabel(u.label, { exact: true }).fill(name + 'x');
 		await un.getByLabel(u.current, { exact: true }).fill('not it at all');
-		await un.getByRole('button', { name: u.save }).click();
+		await un.getByRole('button', { name: en.you.name.save }).click();
 		await expect(un).toContainText(u.wrongPassword);
 		await expect(un.getByLabel(u.current, { exact: true })).toBeFocused();
 		await page.screenshot({ path: test.info().outputPath('g32-username-wrong-p390.png') });
 		// AT-13: right this time; the toast, back on the password sheet with the new name.
 		await un.getByLabel(u.current, { exact: true }).fill(PW);
-		await un.getByRole('button', { name: u.save }).click();
+		await un.getByRole('button', { name: en.you.name.save }).click();
 		await expect(toastSaying(page, u.done)).toBeVisible();
 		await expect(un).toHaveCount(0);
 		await expect(row).toContainText(name + 'x');
 		// AT-07: change the password; the other phone is signed out.
 		const NEW = 'a new song 2026';
-		await fill(page, { [u.current]: PW, [p.pw1]: NEW, [p.pw2]: NEW });
+		await fill(page, { [u.current]: PW, [en.join.login.password]: NEW, [p.pw2]: NEW });
 		// Username changed's toast sits at the top, clear of Save (#2767).
 		await save(page);
 		await expect(toastSaying(page, p.doneChange)).toBeVisible();
@@ -286,7 +288,7 @@ test.describe('previewed', () => {
 		await page.route('**/api/me/password', (r) =>
 			r.fulfill({ status: 429, json: { ok: false, code: 'rate_limited', retryable: true } })
 		);
-		await fill(page, { [u.label]: uniq(), [p.pw1]: PW, [p.pw2]: PW });
+		await fill(page, { [u.label]: uniq(), [en.join.login.password]: PW, [p.pw2]: PW });
 		await save(page);
 		await expect(sheet(page).getByRole('alert')).toContainText(en.errors.rate_limited);
 		await page.context().setOffline(true);

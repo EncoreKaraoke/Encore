@@ -155,7 +155,7 @@
 
 <ResponsiveSheet
 	open={true}
-	title={s.title}
+	title={t.song.saveTo}
 	subtitle={named ? s.sub(named.title, named.artist) : undefined}
 	size="auto"
 	data-screen="G-15"
@@ -176,7 +176,7 @@
 					<span><Button variant="secondary" size="tap" onclick={() => void load()}>{t.state.tryAgain}</Button></span>
 				</div>
 			{:else if lists.length}
-				<div class="rows" role="group" aria-label={s.group} data-region="lists">
+				<div class="rows" role="group" aria-label={t.playlist.list.title} data-region="lists">
 					{#each lists as pl (pl.id)}
 						<PlaylistTickRow
 							playlist={pl}
@@ -188,7 +188,7 @@
 				</div>
 			{:else}
 				<div class="empty" data-region="lists">
-					<h3>{s.emptyTitle}</h3>
+					<h3>{t.playlist.list.emptyTitle}</h3>
 					<p>{s.emptyBody(named?.title ?? '')}</p>
 				</div>
 			{/if}
@@ -199,7 +199,9 @@
 		>
 	</div>
 	{#snippet footer()}
-		<Button variant="primary" size="action" block onclick={onclose}><Check aria-hidden="true" />{s.done}</Button>
+		<Button variant="primary" size="action" block onclick={onclose}
+			><Check aria-hidden="true" />{t.room.addScreen.done}</Button
+		>
 	{/snippet}
 </ResponsiveSheet>
 

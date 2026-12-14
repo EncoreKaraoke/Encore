@@ -95,7 +95,7 @@ test.describe('previewed', () => {
 		await page.goto('/you');
 		await page
 			.locator('[data-screen="G-29"]')
-			.getByRole('link', { name: new RegExp(en.you.home.account) })
+			.getByRole('link', { name: new RegExp(en.you.account.title) })
 			.click();
 		await expect(page).toHaveURL(/\/you\/account$/);
 		await page

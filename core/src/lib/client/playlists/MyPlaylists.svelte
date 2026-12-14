@@ -23,7 +23,7 @@
 	import { focusOnArrival } from '$lib/client/shell/focus';
 
 	const p = t.playlist.list;
-	const bold = t.playlist.page.emptyBodyBold;
+	const bold = t.song.saveTo;
 	const online = $derived(party.connection === 'online');
 	const kept = $derived(!!party.me?.kept);
 	const list = $derived(playlists.list);
@@ -91,7 +91,7 @@
 		</div>
 		{#if list !== null}
 			<div class="foot" data-region="footnote">
-				<p>{!online ? p.offline : kept ? p.kept : p.tonight}</p>
+				<p>{!online ? t.line.offlineMine : kept ? p.kept : p.tonight}</p>
 				{#if online && !kept}
 					<Button variant="quiet" size="action" block href={resolve('/you/account')}
 						><Star aria-hidden="true" />{p.keepCta}</Button

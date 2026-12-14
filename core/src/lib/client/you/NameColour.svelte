@@ -46,7 +46,7 @@
 	const preview = $derived.by(() => {
 		const me = party.me ? party.personView(party.me.singerId) : null;
 		if (!me) return null;
-		const shown = draft.name.trim() || k.previewYou;
+		const shown = draft.name.trim() || t.singer.you;
 		return { ...me, name: shown, firstName: shown, slot: draft.slot };
 	});
 
@@ -110,7 +110,7 @@
 		}}
 	>
 		<div class="field" data-region="name-field">
-			<label for="nm2">{k.label}</label>
+			<label for="nm2">{t.join.name.label}</label>
 			<input
 				id="nm2"
 				bind:this={field}
@@ -135,11 +135,11 @@
 		</div>
 
 		<div class="colours" data-region="colours">
-			<p class="ctlab">{k.colourLabel}</p>
+			<p class="ctlab">{t.join.colour.group}</p>
 			<SlotPicker
 				bind:value={draft.slot}
 				taken={holders}
-				initial={draft.name.trim() || k.previewYou}
+				initial={draft.name.trim() || t.singer.you}
 				named
 				onchange={() => (draft.touched = true)}
 			/>
@@ -160,7 +160,7 @@
 				size="action"
 				block
 				loading={saving}
-				loadingLabel={k.saving}
+				loadingLabel={t.state.saving}
 				offline={offline}
 				onmousedown={(e: MouseEvent) => e.preventDefault()}><Check aria-hidden="true" />{k.save}</Button
 			>

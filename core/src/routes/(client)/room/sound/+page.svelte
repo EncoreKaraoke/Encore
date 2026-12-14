@@ -164,7 +164,7 @@
 				<div class="box ask" role="group" aria-labelledby="sndq">
 					<div class="lbl">
 						<Tag variant="warn" icon={Info} label={p.pill.needsYou} />
-						<strong id="sndq">{k.test.ask}</strong>
+						<strong id="sndq">{t.room.check.sound.not}</strong>
 					</div>
 					<p>{k.test.askLine(where)}</p>
 					<div class="twin">
@@ -205,9 +205,9 @@
 						kind: 'segmented',
 						value: settings.audioOutput,
 						options: [
-							{ value: 'tv', label: k.out.tv },
-							{ value: 'soundbar', label: k.out.soundbar },
-							{ value: 'box', label: k.out.box }
+							{ value: 'tv', label: t.room.check.tv.name },
+							{ value: 'soundbar', label: t.room.areas.soundValue.soundbar },
+							{ value: 'box', label: t.room.areas.group.box }
 						],
 						onchange: (v) => save({ audioOutput: v as RoomSettings['audioOutput'] })
 					}}
@@ -215,15 +215,15 @@
 			</SettingsGroup>
 			<SettingsGroup title={k.group.every}>
 				<SettingsRow
-					label={k.guide.label}
+					label={t.turn.sound.guide}
 					info={k.guide.info}
 					control={{
 						kind: 'segmented',
 						value: guideOf(settings.guideLevelDefault),
 						options: [
-							{ value: 'off', label: k.guide.off },
-							{ value: 'low', label: k.guide.low },
-							{ value: 'high', label: k.guide.high }
+							{ value: 'off', label: t.turn.guide.off },
+							{ value: 'low', label: t.turn.guide.low },
+							{ value: 'high', label: t.turn.guide.full }
 						],
 						onchange: (v) => save({ guideLevelDefault: LEVEL[v as GuideStep] })
 					}}

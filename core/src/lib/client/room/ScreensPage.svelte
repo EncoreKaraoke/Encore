@@ -167,7 +167,7 @@
 	}
 </script>
 
-<RoomShell title={k.title} back="/room" control="screens" screen="C-08" ownLocked>
+<RoomShell title={t.host.control.screens.label} back="/room" control="screens" screen="C-08" ownLocked>
 	<div class="list" data-region="screen-list">
 		{#each live as s (s.id)}
 			{@const c = card(s)}
@@ -230,11 +230,11 @@
 	<div class="go" data-region="room-actions">
 		{#if locked}
 			<Button variant="primary" size="action" block onclick={() => openLocked('screens')}
-				><Plus aria-hidden="true" />{k.add}</Button
+				><Plus aria-hidden="true" />{t.room.addScreen.title}</Button
 			>
 		{:else}
 			<Button variant="primary" size="action" block onclick={openAddScreen} offline={!online}
-				><Plus aria-hidden="true" />{k.add}</Button
+				><Plus aria-hidden="true" />{t.room.addScreen.title}</Button
 			>
 		{/if}
 	</div>

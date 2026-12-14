@@ -82,15 +82,15 @@ test("a turn whose song can't be made says so on the line, the Now bar and /turn
 		await ana.goto('/line');
 		const fix = ana.locator('[data-region="row-fix"]');
 		await expect(fix).toBeVisible({ timeout: 30_000 });
-		await expect(ana.locator('[data-line-row].err')).toContainText(en.line.mineFailed);
-		await expect(fix.getByRole('button')).toHaveText([en.line.mineRetry, en.line.minePick]);
+		await expect(ana.locator('[data-line-row].err')).toContainText(en.nowbar.cantMake);
+		await expect(fix.getByRole('button')).toHaveText([en.state.tryAgain, en.line.minePick]);
 		await frames(ana, 'line-row-cant', testInfo, fix);
 
 		// Theo sees her row too, as hers, not his: no "your", and none of her two buttons.
 		await theo.goto('/line');
 		const hers = theo.locator('[data-line-row].err');
 		await expect(hers).toContainText(en.line.othersFailed, { timeout: 15_000 });
-		await expect(hers).not.toContainText(en.line.mineFailed);
+		await expect(hers).not.toContainText(en.nowbar.cantMake);
 		await expect(theo.locator('[data-region="row-fix"]')).toHaveCount(0);
 		await theo.screenshot({ path: testInfo.outputPath('line-row-cant-others-390.png') });
 
@@ -126,9 +126,9 @@ test('no maker (D-12): a held row says so, for everyone, and yours has Pick anot
 	const theo = await world.openPhone('Theo');
 	for (const p of [ana, theo]) await p.goto('/line');
 	const row = (p: typeof ana) => p.locator('[data-line-row]', { hasText: 'believin' });
-	await expect(row(ana)).toContainText(en.line.mineHeld, { timeout: 30_000 });
+	await expect(row(ana)).toContainText(en.nowbar.held, { timeout: 30_000 });
 	await expect(row(ana).locator('[data-region="row-fix"]').getByRole('button')).toHaveText([en.line.minePick]);
-	await expect(row(theo)).toContainText(en.line.mineHeld);
+	await expect(row(theo)).toContainText(en.nowbar.held);
 	await expect(row(theo).locator('[data-region="row-fix"]')).toHaveCount(0);
 	await frames(ana, 'line-row-held', testInfo, row(ana));
 });

@@ -48,7 +48,7 @@
 	const host = $derived(party.room?.host ?? null);
 	const roomHint = $derived.by(() => {
 		if (!host) return undefined;
-		if (party.me?.isHost) return h.roomYouHost;
+		if (party.me?.isHost) return t.host.take.youTitle;
 		const name = party.people.get(host.by.singerId)?.firstName ?? t.state.someone;
 		return h.roomOtherHost(name, host.locks.length);
 	});
@@ -57,7 +57,7 @@
 		party.me?.isHost || party.me?.isAdmin ? toFixOf(party.room, device.hiddenOn(party.room?.nightId)) : 0
 	);
 	const accountValue = $derived(
-		party.me?.hasLogin ? h.accountLogin : party.me?.kept ? h.accountKept : h.accountTonight
+		party.me?.hasLogin ? h.accountLogin : party.me?.kept ? h.accountKept : t.room.sheet.tonight
 	);
 	// D-35's session and history routes are a kept phone's (403 otherwise), so both rows need it.
 	const kept = $derived(!!party.me?.kept);
@@ -171,7 +171,7 @@
 
 <main data-screen="G-29" class="g29" onclickcapture={noteOpener}>
 	<div class="top" data-region="page-header">
-		<h1 tabindex="-1">{h.title}</h1>
+		<h1 tabindex="-1">{t.nav.you}</h1>
 	</div>
 	<ScreenBanner />
 
@@ -186,7 +186,7 @@
 		<!-- R5-40: one row, no heading. -->
 		<SettingsGroup>
 			<SettingsRow
-				label={h.roomSettings}
+				label={t.room.hub.title}
 				helper={roomHint}
 				icon={Settings}
 				control={{
@@ -201,22 +201,22 @@
 	<div data-region="group-about">
 		<SettingsGroup title={h.groupAbout} level={2}>
 			<SettingsRow
-				label={h.name}
+				label={t.you.name.title}
 				icon={User}
 				control={{ kind: 'navigate', href: '/you/name', value: party.me?.name ?? '' }}
 			/>
 			<SettingsRow
-				label={h.account}
+				label={t.you.account.title}
 				icon={Star}
 				control={{ kind: 'navigate', href: '/you/account', value: accountValue }}
 			/>
 			<SettingsRow
-				label={h.nights}
+				label={t.you.nights.title}
 				icon={Moon}
 				control={{ kind: 'navigate', href: '/you/nights', value: nights === null ? '–' : String(nights) }}
 			/>
 			<SettingsRow
-				label={h.playlists}
+				label={t.playlist.list.title}
 				icon={Heart}
 				control={{ kind: 'navigate', href: '/playlists', value: playlistCount }}
 			/>
@@ -234,8 +234,8 @@
 					onchange: async (v) => device.setTextSize(v ? 130 : 100)
 				}}
 			/>
-			<SettingsRow label={h.phone} icon={Settings} control={{ kind: 'navigate', href: '/you/phone' }} />
-			<SettingsRow label={h.help} icon={Info} control={{ kind: 'navigate', href: '/you/help' }} />
+			<SettingsRow label={t.you.phone.title} icon={Settings} control={{ kind: 'navigate', href: '/you/phone' }} />
+			<SettingsRow label={t.you.help.title} icon={Info} control={{ kind: 'navigate', href: '/you/help' }} />
 		</SettingsGroup>
 	</div>
 
@@ -243,7 +243,7 @@
 		<SettingsGroup title={h.groupLeave} level={2}>
 			<div data-row="leave">
 				<SettingsRow
-					label={h.leave}
+					label={t.confirm.leave.yes}
 					icon={Close}
 					offline={!online}
 					control={{

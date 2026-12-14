@@ -125,7 +125,7 @@
 	</TheLine>
 {/snippet}
 {#snippet room()}
-	<Button variant="quiet" block>{t.drawer.roomRow}</Button>
+	<Button variant="quiet" block>{t.room.sheet.title}</Button>
 {/snippet}
 
 <style>

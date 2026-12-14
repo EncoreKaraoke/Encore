@@ -66,7 +66,7 @@
 	// H-04 §3: the TV and sound checks link to the page that fixes them, while they are not ready or skipped; not
 	// again when the fix is already that link (a dropped TV's Open Screens).
 	const OPEN: Partial<Record<CheckView['id'], { href: string; area: string }>> = {
-		tv: { href: SCREENS, area: t.room.areas.screens },
+		tv: { href: SCREENS, area: t.host.control.screens.label },
 		sound: { href: '/room/sound', area: t.room.areas.sound }
 	};
 	const more = $derived(

@@ -51,7 +51,9 @@
 	}}
 >
 	<div class="top">
-		<Button variant="secondary" size="icon" aria-label={s.back} onclick={onclose}><Back aria-hidden="true" /></Button>
+		<Button variant="secondary" size="icon" aria-label={t.nav.back} onclick={onclose}
+			><Back aria-hidden="true" /></Button
+		>
 		<h2 class="big" tabindex="-1" bind:this={title}>{off ? s.title : s.onTitle}</h2>
 		<!-- Mounted in both states, so a change either way is announced (at mount the title takes focus instead). -->
 		<p class="vh" role="status">{off ? s.title : s.onTitle}</p>

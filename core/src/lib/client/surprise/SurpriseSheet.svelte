@@ -91,7 +91,7 @@
 	</Loading>
 	{#snippet footer()}
 		{#if pick && 'empty' in pick}
-			<Button variant="quiet" size="tap" block onclick={onclose}>{t.browse.empty.back}</Button>
+			<Button variant="quiet" size="tap" block onclick={onclose}>{t.browse.back}</Button>
 		{:else if pick && 'error' in pick}
 			<Button variant="secondary" size="tap" block onclick={() => void next()}>{t.state.tryAgain}</Button>
 		{:else if view}
@@ -101,7 +101,7 @@
 				>
 			{:else}
 				<Button variant="primary" size="action" block onclick={() => adder.add(view)}
-					><Plus aria-hidden="true" />{t.surprise.add}</Button
+					><Plus aria-hidden="true" />{t.song.addLabel}</Button
 				>
 			{/if}
 			<Button variant="quiet" size="tap" block onclick={() => void next()}

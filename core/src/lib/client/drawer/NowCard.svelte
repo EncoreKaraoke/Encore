@@ -92,7 +92,7 @@
 	function clap() {
 		if (!cooldown.tap()) return;
 		onreact('clap');
-		said = cooldown.resting ? t.cheer.niceSr : t.cheer.sent(t.cheer.clap);
+		said = cooldown.resting ? t.cheer.nice : t.cheer.sent(t.cheer.clap);
 	}
 </script>
 
@@ -102,10 +102,10 @@
 	data-now-card={now ? (mine ? 'mine' : 'playing') : pre ? 'pre' : 'nothing'}
 >
 	{#if pre}
-		<h3>{d.preParty}</h3>
+		<h3>{t.nowbar.preParty}</h3>
 		<span class="start">
 			<Button variant="secondary" size="tap" onclick={onsetup}
-				><Settings />{toFix ? d.setupFix(toFix) : d.startParty}</Button
+				><Settings />{toFix ? d.setupFix(toFix) : t.room.next.start}</Button
 			>
 		</span>
 		<PlaybackRow {...playback} paused={false} mySong={false} />
@@ -128,7 +128,7 @@
 				<h3>
 					{now.song.title}{#if now.forRoom}<People
 							role="img"
-							aria-label={t.line.forRoomAria}
+							aria-label={t.line.menuForRoom}
 							class="room"
 							data-for-room
 						/>{/if}

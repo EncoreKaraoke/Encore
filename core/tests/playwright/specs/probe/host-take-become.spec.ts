@@ -45,7 +45,7 @@ test.describe('previewed', () => {
 				() => (window as unknown as { navigation: { currentEntry: { index: number } } }).navigation.currentEntry.index
 			);
 		const before = await at();
-		await sam.locator(CARD).getByRole('button', { name: en.room.hostCard.take }).click();
+		await sam.locator(CARD).getByRole('button', { name: en.host.take.yes }).click();
 		await expect(take(sam)).toBeVisible();
 		expect(await at()).toBe(before + 1);
 		await take(sam).getByRole('button', { name: en.state.notNow }).click();
@@ -53,7 +53,7 @@ test.describe('previewed', () => {
 		await expect(sam).toHaveURL(/\/room$/);
 		expect(await at()).toBe(before);
 
-		await sam.locator(CARD).getByRole('button', { name: en.room.hostCard.take }).click();
+		await sam.locator(CARD).getByRole('button', { name: en.host.take.yes }).click();
 		await take(sam).getByRole('button', { name: en.host.take.yes }).click();
 		await expect(sam).toHaveURL(/\/room\/host$/);
 		await expect(sam.getByRole('heading', { level: 1, name: 'Host controls' })).toBeVisible();
@@ -69,8 +69,8 @@ test.describe('previewed', () => {
 	}) => {
 		const sam = await world.openPhone('Sam');
 		await sam.goto('/room');
-		await sam.locator(CARD).getByRole('button', { name: en.room.hostCard.take }).click();
-		await expect(sam.locator(TOAST).filter({ hasText: en.toast.host.took })).toBeVisible();
+		await sam.locator(CARD).getByRole('button', { name: en.host.take.yes }).click();
+		await expect(sam.locator(TOAST).filter({ hasText: en.host.take.youTitle })).toBeVisible();
 		await expect(take(sam)).toHaveCount(0);
 		await expect(sam).toHaveURL(/\/room$/);
 		await expect(sam.locator(CARD)).not.toContainText(en.room.hostCard.noneTitle);
@@ -82,17 +82,17 @@ test.describe('previewed', () => {
 		const sam = await world.openPhone('Sam');
 		const jo = await world.openPhone('Jo');
 		await sam.goto('/room');
-		await sam.locator(CARD).getByRole('button', { name: en.room.hostCard.take }).click();
+		await sam.locator(CARD).getByRole('button', { name: en.host.take.yes }).click();
 		await take(sam).getByRole('button', { name: en.host.take.yes }).click();
-		const toast = sam.locator(TOAST).filter({ hasText: en.toast.host.took });
+		const toast = sam.locator(TOAST).filter({ hasText: en.host.take.youTitle });
 		await expect(toast).toBeVisible();
 		await expect(sam).toHaveURL(/\/room\/host$/);
 
 		// The guest: Sam is the host and nothing is locked, on the hub and on its rows.
 		await jo.goto('/room');
 		await expect(jo.locator(CARD)).toContainText('Sam is the host');
-		await expect(jo.locator(CARD)).toContainText(en.room.hostCard.nothing);
-		await expect(jo.locator(HUB)).not.toContainText(en.room.shell.areaLocked);
+		await expect(jo.locator(CARD)).toContainText(en.host.ctl.nothingLocked);
+		await expect(jo.locator(HUB)).not.toContainText(en.host.locked.tag);
 		await expect(jo.locator('[data-region="lock-plate"]')).toHaveCount(0);
 
 		await toast.getByRole('button', { name: 'Undo' }).click();
@@ -123,7 +123,7 @@ test.describe('previewed', () => {
 		await expect(sam.locator(TOAST)).toContainText(en.toast.host.youAreNow('Alex'));
 		await sam.goto('/room');
 		await expect(sam.locator(CARD)).toContainText("You're the host");
-		await expect(sam.locator(HUB)).not.toContainText(en.room.shell.areaLocked);
+		await expect(sam.locator(HUB)).not.toContainText(en.host.locked.tag);
 		await sam.goto('/room/host');
 		const skip = sam.locator('[data-region="host-locks"]').getByRole('switch', { name: /^Skip/ });
 		await expect(skip).toHaveAttribute('aria-checked', 'true');
@@ -131,7 +131,7 @@ test.describe('previewed', () => {
 		await alex.goto('/room');
 		await expect(alex.locator(CARD)).toContainText('Sam is the host');
 		await expect(alex.locator(CARD)).toContainText(/Locked: skip, /);
-		await expect(alex.locator(HUB).getByRole('link', { name: /^Turns/ })).toContainText(en.room.shell.areaLocked);
+		await expect(alex.locator(HUB).getByRole('link', { name: /^Turns/ })).toContainText(en.host.locked.tag);
 	});
 
 	test('C-25-AT-06: No thanks tells Sam "Told Alex: no thanks…", and Alex "Sam said no thanks…"', async ({ world }) => {

@@ -22,7 +22,6 @@ const P390 = { width: 390, height: 844 };
 const P320 = { width: 320, height: 640 };
 const SHEET = '[data-turn-screen="singing"]';
 const BAR = '[data-region="nowbar"]';
-const s = en.turn.singing;
 
 test.describe.configure({ mode: 'default' });
 test.use({ serviceWorkers: 'block' });
@@ -190,7 +189,7 @@ test.describe('the sheet', () => {
 		const box = (await lyrics.boundingBox())!;
 		expect(box.height / P390.height, 'the lyrics take most of the height').toBeGreaterThan(0.45);
 		const row = sheet.locator('[data-region="turn-controls"]');
-		for (const name of [en.room.playback.endSong, s.keyGuide, en.room.playback.restart]) {
+		for (const name of [en.room.playback.endSong, en.turn.sound.title, en.room.playback.restart]) {
 			await expect(row.getByRole('button', { name })).toBeVisible();
 		}
 		await expect(close(page)).toBeVisible();

@@ -383,11 +383,11 @@
 				size="action"
 				block
 				loading={retrying}
-				loadingLabel={t.join.full.retry}
+				loadingLabel={t.state.tryAgain}
 				offline={offline}
-				onclick={() => void retry()}><Restart aria-hidden="true" />{t.join.full.retry}</Button
+				onclick={() => void retry()}><Restart aria-hidden="true" />{t.state.tryAgain}</Button
 			>
-			<Button variant="quiet" size="action" block onclick={toCode}>{t.join.full.start}</Button>
+			<Button variant="quiet" size="action" block onclick={toCode}>{t.state.removed.start}</Button>
 		{/snippet}
 	</MomentShell>
 {:else if data.view !== 'name' || !preview}
@@ -448,7 +448,7 @@
 				  disable with no reason to give (C-BTN-02 over G-03 §5; FRONTEND records it). -->
 				<Button variant="quiet" size="action" block onclick={() => joining || notMe()}>{t.join.name.clashOther}</Button>
 				<Button variant="quiet" size="action" block onclick={() => joining || openLogin(you.name)}
-					><User aria-hidden="true" />{t.join.back.login}</Button
+					><User aria-hidden="true" />{t.join.login.cta}</Button
 				>
 			</div>
 		</div>
@@ -466,7 +466,7 @@
 			<ScreenBanner />
 			{#if colourView}
 				<div class="top" data-region="moment-head">
-					<Button variant="secondary" size="icon" aria-label={t.join.code.back} onclick={() => history.back()}
+					<Button variant="secondary" size="icon" aria-label={t.nav.back} onclick={() => history.back()}
 						><Back aria-hidden="true" /></Button
 					>
 					<h2 class="ctitle" tabindex="-1" bind:this={colourHead}>

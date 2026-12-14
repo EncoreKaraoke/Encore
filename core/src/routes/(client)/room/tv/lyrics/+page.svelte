@@ -95,7 +95,7 @@
 		} catch (e) {
 			if (mine === latest) hold.settle(false);
 			const locked = (e as { code?: string }).code === 'locked';
-			toast.fail(locked ? errorCopy(e as ApiError, (id) => party.people.get(id)?.firstName) : t.room.shell.saveFailed);
+			toast.fail(locked ? errorCopy(e as ApiError, (id) => party.people.get(id)?.firstName) : t.state.couldntSaveShort);
 		}
 	}
 </script>

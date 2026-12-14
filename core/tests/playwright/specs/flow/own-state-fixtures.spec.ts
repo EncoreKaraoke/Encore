@@ -59,7 +59,7 @@ test('G-20 Mine: mine-seed is Valerie, Total Eclipse of the Heart, Superstition,
 		await expect(rows).toHaveCount(4);
 		const titles = ['Valerie', 'Total Eclipse of the Heart', 'Superstition', 'Zombie'];
 		for (const [i, title] of titles.entries()) await expect(rows.nth(i)).toContainText(title);
-		await expect(rows.nth(3)).toContainText(en.line.mineFailed);
+		await expect(rows.nth(3)).toContainText(en.nowbar.cantMake);
 	});
 });
 

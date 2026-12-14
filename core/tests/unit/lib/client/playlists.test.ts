@@ -177,5 +177,5 @@ test('G-12 §8: the line name and the footnotes', () => {
 	expect(`Road trip, ${t.playlist.count(6)}`).toBe('Road trip, 6 songs');
 	expect(t.playlist.count(1)).toBe('1 song');
 	expect(t.playlist.list.kept).toBe('Kept with your account');
-	expect(t.playlist.list.offline).toBe('Saved on this phone');
+	expect(t.line.offlineMine).toBe('Saved on this phone');
 });

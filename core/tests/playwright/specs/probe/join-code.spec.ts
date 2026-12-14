@@ -143,7 +143,7 @@ test.describe('previewed', () => {
 		browser
 	}) => {
 		const page = await (await browser.newContext({ baseURL: world.baseURL })).newPage();
-		const back = page.locator('[data-screen="G-02"]').getByRole('button', { name: en.join.code.back });
+		const back = page.locator('[data-screen="G-02"]').getByRole('button', { name: en.nav.back });
 		const shots = process.env.G02_SHOTS;
 		await openJoin(page);
 		await expect(back).toHaveCount(0);
@@ -223,7 +223,7 @@ test.describe('previewed', () => {
 		await page.getByRole('button', { name: en.join.name.clashMe }).click();
 		const l = en.join.login;
 		const sheet = page.getByRole('dialog', { name: l.title });
-		await sheet.getByLabel(l.name).fill(username);
+		await sheet.getByLabel(en.playlist.name.label).fill(username);
 		await sheet.getByLabel(l.password, { exact: true }).fill(password);
 		const logged = page.waitForResponse((r) => r.url().endsWith('/api/account/login'));
 		await sheet.getByRole('button', { name: l.cta }).click();

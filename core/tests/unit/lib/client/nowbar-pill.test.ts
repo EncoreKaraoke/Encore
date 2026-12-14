@@ -152,7 +152,7 @@ describe('line 2 precedence: each overlapping pair shows the higher one', () => 
 		expect(l2({ connection: 'reconnecting' })).toBe('');
 		expect(l2({ connection: 'reconnecting', me: next })).toBe(en.state.conn.pillPlace(1));
 		expect(pill({ ...base, now: null, connection: 'reconnecting', me: next }).aria).toBe(
-			en.nowbar.pillAriaNobody(`${en.nowbar.reconnecting}${SEP}${en.state.conn.pillPlace(1)}`)
+			en.nowbar.pillAriaNobody(`${en.state.conn.chip}${SEP}${en.state.conn.pillPlace(1)}`)
 		);
 	});
 	test('the 2 s after a reconnect reads as online', () => {
@@ -176,7 +176,7 @@ test("#2982: a room song on stage carries the line row's Everyone tag on line 1,
 	const p = pill({ ...base, now: room });
 	expect(p.forRoom).toBe(true);
 	expect(p.line1).toBe(en.nowbar.line1('Theo', 'Valerie'));
-	expect(p.aria).toContain(`Valerie (${en.line.forRoomAria})`);
+	expect(p.aria).toContain(`Valerie (${en.line.menuForRoom})`);
 	expect(pill(base).forRoom).toBe(false);
 	// Not over You're next, nor once the song has failed.
 	expect(pill({ ...base, now: room, me: next }).forRoom).toBe(false);

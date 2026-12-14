@@ -65,7 +65,7 @@
 						block
 						disabled={place <= first}
 						disabledReason={t.line.sheetFirst}
-						onclick={onplaynext}>{t.line.sheetPlayNext}</Button
+						onclick={onplaynext}>{t.line.menuPlayNext}</Button
 					>
 				{/if}
 				{#if can.remove === 'yes'}
@@ -87,7 +87,7 @@
 						aria-label={t.line.sheetRemovePersonAria(turn.singer.firstName)}
 						onclick={onlocked}
 						>{t.line.sheetRemovePerson}
-						<Tag label={t.line.sheetLockedTag} icon={Lock} /></Button
+						<Tag label={t.host.locked.tag} icon={Lock} /></Button
 					>
 				{/if}
 			</div>

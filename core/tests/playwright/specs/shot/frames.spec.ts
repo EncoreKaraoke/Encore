@@ -138,7 +138,7 @@ const FRAMES: Frame[] = [
 			// The rotation is the drawer's line (G-20 at /line). With no maker attached, the row's "Held" is what proves
 			// the slot is held.
 			await openLine(page);
-			await expect(page.locator('[data-region="line"] [data-line-row]').getByText(en.line.mineHeld)).toBeVisible();
+			await expect(page.locator('[data-region="line"] [data-line-row]').getByText(en.nowbar.held)).toBeVisible();
 		}
 	},
 	// `phone-header-tab` (and its baseline) went with /queue, the last tab that carried the tab header: the new

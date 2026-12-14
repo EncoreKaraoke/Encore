@@ -22,7 +22,7 @@ export interface Card {
 
 /** "Everything" / "Up next board" / "Words only", for "Shows: …" and the saved toast. */
 export const showsLabel = (s: ScreenShows): string =>
-	s === 'board' ? k.showsBoard : s === 'words' ? k.showsWords : k.showsAll;
+	s === 'board' ? k.showsBoard : s === 'words' ? t.room.screen.words : t.room.screen.all;
 
 /** A screen's name, or "Screen {n}" by its place among tonight's screens until it has one. */
 export const nameOf = (s: Screen, all: readonly Screen[]): string =>
@@ -44,7 +44,7 @@ export function cardOf(s: Screen, c: CardContext): Card {
 	if (s.main && (s.status === 'reconnecting' || c.tv === 'reconnecting'))
 		return { tag: RECONNECTING, fix: { kind: 'reload', line: k.tvDown, label: k.reload } };
 	if (s.main && (s.status === 'not-connected' || c.tvCheck === 'not-ready'))
-		return { tag: NOT_CONNECTED, fix: { kind: 'pair', line: k.pairLine(c.addr), label: k.pair } };
+		return { tag: NOT_CONNECTED, fix: { kind: 'pair', line: k.pairLine(c.addr), label: t.room.check.tv.fix } };
 	if (s.status === 'reconnecting') return { tag: RECONNECTING, fix: null };
 	if (s.status === 'not-connected') return { tag: NOT_CONNECTED, fix: null };
 	if (c.fixing || s.sync === 'syncing') return { tag: { variant: 'info', label: k.syncing }, fix: null };

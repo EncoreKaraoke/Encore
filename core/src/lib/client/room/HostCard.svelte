@@ -24,7 +24,7 @@
 	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- shortcut: /room/host is C-23's route (#2066), not on main yet, so resolve() cannot type it. -->
 	<a class="hcard me" href="/room/host" data-region="host-card">
 		<Host aria-hidden="true" class="ic" />
-		<span class="txt"><strong>{c.meTitle}</strong><small>{view.line}</small></span>
+		<span class="txt"><strong>{t.host.take.youTitle}</strong><small>{view.line}</small></span>
 		<Back aria-hidden="true" class="chev" />
 	</a>
 {:else if view.kind === 'other'}
@@ -37,7 +37,7 @@
 	<div class="hcard none" data-region="host-card">
 		<People aria-hidden="true" class="ic" />
 		<p class="txt"><strong>{c.noneTitle}</strong></p>
-		<Button variant="secondary" size="mini" onclick={ontake}>{c.take}</Button>
+		<Button variant="secondary" size="mini" onclick={ontake}>{t.host.take.yes}</Button>
 	</div>
 {/if}
 

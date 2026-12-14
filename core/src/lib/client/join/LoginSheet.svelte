@@ -128,7 +128,7 @@
 		}}
 	>
 		<div class="field">
-			<label for="login-name">{t.join.login.name}</label>
+			<label for="login-name">{t.playlist.name.label}</label>
 			<input
 				id="login-name"
 				bind:value={name}
@@ -173,7 +173,7 @@
 			<Alert variant="error" role="alert" id="login-err" data-plate="error"
 				><AlertIcon aria-hidden="true" />
 				{#if plate === 'wrong'}
-					<AlertTitle>{l.errorTitle}</AlertTitle>
+					<AlertTitle>{t.errors.bad_login}</AlertTitle>
 					<AlertDescription>{l.errorBody}</AlertDescription>
 				{:else if plate === 'wrongCode'}
 					<AlertTitle>{l.wrongCode}</AlertTitle>

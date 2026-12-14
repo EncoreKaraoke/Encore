@@ -91,13 +91,13 @@
 		</div>
 
 		<div data-region="about">
-			<SettingsGroup title={h.groupAbout} level={2}>
+			<SettingsGroup title={t.room.person.about} level={2}>
 				<div data-row="version">
 					<SettingsRow label={h.version} icon={Settings} control={{ kind: 'info', value: version }} />
 				</div>
 				{#if code}
 					<div class="code" data-row="room-code">
-						<SettingsRow label={h.roomCode} icon={Qr} control={{ kind: 'info', value: showCode(code) }} />
+						<SettingsRow label={t.join.code.label} icon={Qr} control={{ kind: 'info', value: showCode(code) }} />
 					</div>
 				{/if}
 				<div data-row="admin">

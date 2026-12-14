@@ -23,7 +23,7 @@ const n = t.you.night;
 export function pastCards(r: NightRecap, nameOf: (p: PersonRef) => string): RecapCardView[] {
 	const best = r.songs.find((s) => s.id === r.bestSongId) ?? r.songs[0];
 	return [
-		{ label: c.yourNight, big: r.date, sub: r.place || t.you.nights.placeUnknown, colour: 'primary' },
+		{ label: t.you.night.title, big: r.date, sub: r.place || t.you.nights.placeUnknown, colour: 'primary' },
 		{ label: c.youSang, big: n.songsN(r.songs.length), sub: r.songs.map((s) => s.title).join(SEP), colour: 'add' },
 		// A saved night counts cheers in people (D-06), so "{n} people", the #4980 ruling on G-34.
 		r.cheers > 0
@@ -49,7 +49,7 @@ export function tonightCards(
 	// C7's word for you, as a chip names you.
 	const who = (p: PersonRef) => (p.singerId === room.meId ? t.singer.you : nameOf(p));
 	return [
-		{ label: c.yourNight, big: n.tonightTitle, sub: room.name, colour: 'primary' },
+		{ label: t.you.night.title, big: t.room.sheet.tonight, sub: room.name, colour: 'primary' },
 		sang
 			? {
 					label: c.youSang,

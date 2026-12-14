@@ -141,8 +141,8 @@
 			size="action"
 			block
 			loading={saving}
-			loadingLabel={t.you.password.saving}
-			offline={!online}><Check aria-hidden="true" />{u.save}</Button
+			loadingLabel={t.state.saving}
+			offline={!online}><Check aria-hidden="true" />{t.you.name.save}</Button
 		>
 	{/snippet}
 </ResponsiveSheet>

@@ -112,11 +112,11 @@
 		<div class="top" data-region="moment-head">
 			<div class="row">
 				{#if left || canBack}
-					<Button variant="secondary" size="icon" aria-label={t.join.code.back} onclick={back}
+					<Button variant="secondary" size="icon" aria-label={t.nav.back} onclick={back}
 						><Back aria-hidden="true" /></Button
 					>
 				{/if}
-				<h1 class="title">{t.join.code.title}</h1>
+				<h1 class="title">{t.join.code.label}</h1>
 			</div>
 		</div>
 

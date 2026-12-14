@@ -67,7 +67,7 @@ test.describe('previewed', () => {
 		await sam.keyboard.press('Tab');
 		await expect(deck.getByRole('button', { name: "I'm ready" })).toBeFocused();
 		await sam.keyboard.press('Enter');
-		await expect(toastSaying(sam, en.toast.ready)).toBeVisible({ timeout: 10_000 });
+		await expect(toastSaying(sam, en.chips.tag.ready)).toBeVisible({ timeout: 10_000 });
 		// The tag names the lead singer on stage, never both.
 		await expect(deck.getByText(en.turn.deck.readyTag('Zed'))).toBeVisible();
 		// The guide pick held: the room's answer kept it.
@@ -79,7 +79,7 @@ test.describe('previewed', () => {
 		test.setTimeout(240_000);
 		const { worker, sam } = await room(world);
 		await sam.goto('/turn');
-		const key = sam.locator(DECK).getByRole('group', { name: en.turn.key.group });
+		const key = sam.locator(DECK).getByRole('group', { name: en.turn.sound.key });
 		await expect(key).toBeVisible({ timeout: 15_000 });
 		const up = key.getByRole('button', { name: en.turn.key.up });
 		const value = key.locator('[aria-live="polite"]');
@@ -104,7 +104,7 @@ test.describe('previewed', () => {
 		await expect(deck).toBeVisible({ timeout: 15_000 });
 		await sam.waitForURL((u) => u.pathname === '/now/deck');
 		const length = await sam.evaluate(() => history.length);
-		await deck.getByRole('button', { name: en.turn.letOthers }).click();
+		await deck.getByRole('button', { name: en.line.menuLater }).click();
 		const moved = toastSaying(sam, en.toast.mineLater(2));
 		await expect(moved).toBeVisible({ timeout: 10_000 });
 		// DL-BLD-205: no longer next, the subpage gives way to the drawer's song card on the same entry.

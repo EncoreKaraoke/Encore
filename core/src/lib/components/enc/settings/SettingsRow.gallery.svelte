@@ -63,9 +63,9 @@
 		{ value: 'huge', label: r.tvLyrics.size.huge }
 	];
 	const outputs = [
-		{ value: 'tv', label: r.sound.out.tv },
-		{ value: 'soundbar', label: r.sound.out.soundbar },
-		{ value: 'box', label: r.sound.out.box }
+		{ value: 'tv', label: t.room.check.tv.name },
+		{ value: 'soundbar', label: t.room.areas.soundValue.soundbar },
+		{ value: 'box', label: t.room.areas.group.box }
 	];
 
 	// Saving and Couldn't save are what a tap leads to, so the gallery taps those rows once.
@@ -82,7 +82,7 @@
 	<div data-state-name="group">
 		<SettingsGroup title={r.areas.group.party}>
 			<SettingsRow
-				label={r.areas.ready}
+				label={t.room.checks.heading}
 				icon={Host}
 				control={{ kind: 'navigate', href: at, tag: { variant: 'warn', label: t.you.home.toFix(2) } }}
 			/>
@@ -121,7 +121,7 @@
 
 	<div data-state-name="variants">
 		<SettingsGroup>
-			<SettingsRow label={t.you.home.name} icon={User} control={{ kind: 'navigate', href: at, value: 'Sam' }} />
+			<SettingsRow label={t.you.name.title} icon={User} control={{ kind: 'navigate', href: at, value: 'Sam' }} />
 			<SettingsRow
 				label={ph.rmLabel}
 				icon={Moon}
@@ -156,7 +156,7 @@
 					}
 				}}
 			/>
-			<SettingsRow label={t.you.help.roomCode} icon={Qr} control={{ kind: 'info', value: 'PINE 42' }} />
+			<SettingsRow label={t.join.code.label} icon={Qr} control={{ kind: 'info', value: 'PINE 42' }} />
 			<SettingsRow label={t.you.help.version} icon={Info} control={{ kind: 'info', value: '2.4.1' }} />
 		</SettingsGroup>
 	</div>

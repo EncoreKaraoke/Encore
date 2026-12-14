@@ -203,9 +203,9 @@
 		</section>
 
 		<section data-region="host-actions">
-			<SettingsGroup title={k.groupHost}>
+			<SettingsGroup title={t.singer.host}>
 				<SettingsRow
-					label={k.handLabel}
+					label={t.host.hand.title}
 					icon={People}
 					control={{
 						kind: 'navigate',
@@ -220,7 +220,7 @@
 					disabledReason={offlineReason ?? (candidates.length ? undefined : k.handNobody)}
 				/>
 				<SettingsRow
-					label={k.stopLabel}
+					label={t.confirm.stopHost.yes}
 					icon={Close}
 					control={{
 						kind: 'destructive',
@@ -260,7 +260,7 @@
 		</section>
 
 		<section data-region="host-line">
-			<SettingsGroup title={k.groupLine}>
+			<SettingsGroup title={t.host.control.line.label}>
 				<!-- #4654: under "The line", the row is its count, not a second "The line". -->
 				<SettingsRow
 					label={k.waiting(party.lineOrder.length)}

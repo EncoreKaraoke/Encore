@@ -163,7 +163,7 @@
 
 <ResponsiveSheet
 	open={true}
-	title={renaming ? n.titleRename : n.titleNew}
+	title={renaming ? n.titleRename : t.playlist.list.new}
 	size="auto"
 	data-screen="G-14"
 	data-region="sheet"
@@ -224,7 +224,7 @@
 			size="action"
 			block
 			loading={saving}
-			loadingLabel={n.saving}
+			loadingLabel={t.state.saving}
 			offline={!online && !renaming}><Check aria-hidden="true" />{renaming ? n.saveName : n.create}</Button
 		>
 	{/snippet}

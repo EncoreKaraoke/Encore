@@ -89,7 +89,7 @@ test('flow 02, a song on a shelf: Add says your place and time; Add again says i
 	const mine = card.getByRole('button', { name: /is in your songs$/ });
 	await expect(mine).toBeVisible({ timeout: 10_000 });
 	await mine.click();
-	await expect(toast(sam).getByText(en.toast.add.dup)).toBeVisible();
+	await expect(toast(sam).getByText(en.errors.duplicate)).toBeVisible();
 	// G-05-AT-13 (#4910): its See the line opens The line at Mine (AR-33).
 	await toast(sam).getByRole('button', { name: en.toast.seeLine }).click();
 	await expect(sam).toHaveURL(/\/line$/);

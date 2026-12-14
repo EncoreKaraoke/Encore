@@ -10,8 +10,7 @@ const NAV = '[data-region="room-areas"]';
 const PAGE = '[data-region="room-page"]';
 /** The h1 as shown: C-01's split title replaces the hub's in the split view. */
 const title = (page: Page) => page.locator('[data-region="room-head"] h1 span:visible');
-const back = (page: Page) =>
-	page.locator('[data-region="room-head"]').getByRole('button', { name: en.room.shell.back });
+const back = (page: Page) => page.locator('[data-region="room-head"]').getByRole('button', { name: en.nav.back });
 
 async function at(page: Page, width: number, text = 100) {
 	await page.setViewportSize({ width, height: 800 });
@@ -37,14 +36,14 @@ test.describe('previewed', () => {
 		await expect(page.locator(NAV)).toBeVisible();
 		expect(await sideBySide(page)).toBe(true);
 		await expect(back(page)).toBeHidden();
-		await expect(title(page)).toHaveText(en.room.hub.titleSplit);
-		await expect(page.locator(NAV).getByRole('link', { name: en.room.areas.ready })).toHaveAttribute(
+		await expect(title(page)).toHaveText(en.room.checks.heading);
+		await expect(page.locator(NAV).getByRole('link', { name: en.room.checks.heading })).toHaveAttribute(
 			'aria-current',
 			'page'
 		);
 		// The in-page area list is the nav's job in the split; Tonight's moments, which the nav lacks, stay (#2156).
 		const hub = page.locator('[data-region="room-hub-areas"]');
-		await expect(hub.getByRole('link', { name: new RegExp(`^${en.room.areas.turns}`) })).toBeHidden();
+		await expect(hub.getByRole('link', { name: new RegExp(`^${en.room.turns.title}`) })).toBeHidden();
 		await expect(hub.locator('[data-region="room-moments"]')).toBeVisible();
 
 		// 390 px: a phone column, one page, with Back and the in-page list.

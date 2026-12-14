@@ -48,9 +48,9 @@
 		{#if next}<TurnSong song={next.song} over={t.turn.after.nextSong(ord(next.place))} />{/if}
 		<div class="go" data-region="turn-actions">
 			<Button variant="primary" size="action" block onclick={onfind}
-				><Browse aria-hidden="true" />{t.turn.after.findSong}</Button
+				><Browse aria-hidden="true" />{t.line.findSong}</Button
 			>
-			{#if next}<Button variant="quiet" size="action" block onclick={onseeline}>{t.turn.after.seeLine}</Button>{/if}
+			{#if next}<Button variant="quiet" size="action" block onclick={onseeline}>{t.toast.seeLine}</Button>{/if}
 		</div>
 	</div>
 </main>

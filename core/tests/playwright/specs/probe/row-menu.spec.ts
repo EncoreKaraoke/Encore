@@ -48,7 +48,7 @@ test.describe('previewed', () => {
 		await sam.getByRole('menuitem', { name: en.line.menuRemovePerson('Xi') }).click();
 		const confirm = sam.getByRole('alertdialog', { name: en.line.rmPersonTitle('Xi') });
 		await expect(confirm).toBeVisible();
-		await confirm.getByRole('button', { name: en.line.rmPersonYes }).click();
+		await confirm.getByRole('button', { name: en.line.menuRemove }).click();
 		await expect(toast(sam).getByText(en.toast.removedPerson('Xi'))).toBeVisible({ timeout: 10_000 });
 		await expect(toast(sam).getByText(en.toast.onTv(en.notice.person({ by: 'Sam', name: 'Xi' })))).toBeVisible();
 		await expect(rowOf(sam, 'Xi')).toHaveCount(0);
@@ -102,10 +102,10 @@ test.describe('previewed', () => {
 		await sam.keyboard.press('Enter');
 		for (const key of ['ArrowDown', 'ArrowDown', 'Enter']) await sam.keyboard.press(key);
 		const confirm = sam.getByRole('alertdialog', { name: en.line.rmPersonTitle('Xi') });
-		await confirm.getByRole('button', { name: en.line.rmPersonYes }).click();
+		await confirm.getByRole('button', { name: en.line.menuRemove }).click();
 		await expect(confirm).toHaveCount(0, { timeout: 10_000 });
 		await expect(rowOf(sam, 'Xi')).toHaveCount(0, { timeout: 10_000 });
-		await expect(sam.locator(LINE).getByRole('heading', { name: en.line.title })).toBeFocused();
+		await expect(sam.locator(LINE).getByRole('heading', { name: en.host.control.line.label })).toBeFocused();
 		await worker.stop();
 	});
 

@@ -27,7 +27,7 @@ const toastsOn = (page: Page) => page.evaluate(() => (window as unknown as { toa
 
 const onStage = (world: World) => serverPlayback(world.baseURL).then(({ state }) => state.currentEntryId);
 const card = (page: Page) => page.locator('[data-now-card]');
-const skip = (page: Page) => card(page).getByRole('button', { name: en.room.playback.skip, exact: true });
+const skip = (page: Page) => card(page).getByRole('button', { name: en.host.control.skip.label, exact: true });
 
 /** Maya on stage with caroline, Theo's believin next, Ana's prayer after. */
 async function room(world: World): Promise<{ maya: Page; theo: Page; ana: Page }> {

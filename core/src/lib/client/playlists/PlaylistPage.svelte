@@ -124,14 +124,14 @@
 	}
 
 	function lead(row: PlaylistRow): RowMenuItem[] {
-		if (row.item.state === 'cant') return [{ label: p.row.cantAdd, icon: Lock, disabled: true, onselect: () => {} }];
+		if (row.item.state === 'cant') return [{ label: t.song.cantAdd, icon: Lock, disabled: true, onselect: () => {} }];
 		if (row.inSongs)
 			return [
 				{
 					label: p.row.inSongsMenu,
 					icon: Check,
 					onselect: () =>
-						toast.action(p.toast.alreadyIn, { label: p.toast.seeLine, onaction: () => openDrawer('line') })
+						toast.action(t.errors.duplicate, { label: t.toast.seeLine, onaction: () => openDrawer('line') })
 				}
 			];
 		return [{ label: p.row.add, icon: Plus, onselect: () => adder.add(row.view.song) }];
@@ -193,7 +193,7 @@
 		{#if one.status === 'gone'}
 			<div class="plate" data-region="songs">
 				<h3>{p.page.goneTitle}</h3>
-				<Button variant="secondary" size="action" block href={resolve('/')}>{p.page.goneBack}</Button>
+				<Button variant="secondary" size="action" block href={resolve('/')}>{t.browse.back}</Button>
 			</div>
 		{:else if !pl}
 			<div class="error" role="alert">
@@ -234,12 +234,12 @@
 				</section>
 			{:else}
 				<!-- §5 empty: the same `.empty` plate as gone (app.js:447), its button the plate's width. -->
-				{@const [lead, end] = p.page.emptyBody.split(p.page.emptyBodyBold)}
+				{@const [lead, end] = t.playlist.list.emptyBody.split(t.song.saveTo)}
 				<div class="plate" data-region="songs">
 					<h3>{p.page.emptyTitle}</h3>
-					<p>{lead}<span class="unit"><b>{p.page.emptyBodyBold}</b>{end}</span></p>
+					<p>{lead}<span class="unit"><b>{t.song.saveTo}</b>{end}</span></p>
 					<Button variant="primary" size="action" block href={resolve('/search')}
-						><Search aria-hidden="true" />{p.page.emptyCta}</Button
+						><Search aria-hidden="true" />{t.line.findSong}</Button
 					>
 				</div>
 			{/if}

@@ -75,7 +75,9 @@
 	const chipAt = $derived(Date.parse(invite.expiresAt) - skewMs);
 	// One polite announcement at 30 s left (C-25 §6), not one a second.
 	const thirty = $derived(!expired && left <= 30 ? k.thirty(from.firstName) : '');
-	const rows = $derived([{ icon: Lock, lead: locks ? k.locked(from.firstName, locks) : k.nothingLocked, text: '' }]);
+	const rows = $derived([
+		{ icon: Lock, lead: locks ? k.locked(from.firstName, locks) : t.host.take.nothingLocked, text: '' }
+	]);
 
 	function finish(): void {
 		open = false;
@@ -94,7 +96,7 @@
 		}
 		if (out.kind === 'failed') return void toast.fail(t.state.couldntSave);
 		if (out.kind === 'accepted')
-			toast.action(t.toast.host.youAreNow(name), { label: t.toast.host.controls, onaction: onhostcontrols });
+			toast.action(t.toast.host.youAreNow(name), { label: t.host.ctl.title, onaction: onhostcontrols });
 		else if (out.kind === 'declined') toast.info(hostless ? t.toast.host.toldNoOpen(name) : t.toast.host.toldNo(name));
 		else toast.info(t.toast.host.inviteExpired(name));
 		finish();

@@ -38,8 +38,8 @@ test.describe('previewed', () => {
 		await openSound(sam);
 		await expect(sam.locator(`${TEST} [data-plate="unchecked"]`)).toContainText(s.test.uncheckedTitle);
 		await expect(sam.getByRole('button', { name: s.test.play })).toBeInViewport();
-		await expect(option(sam, s.out.label, s.out.tv)).toHaveAttribute('aria-checked', 'true');
-		await expect(option(sam, s.guide.label, s.guide.low)).toHaveAttribute('aria-checked', 'true');
+		await expect(option(sam, s.out.label, en.room.check.tv.name)).toHaveAttribute('aria-checked', 'true');
+		await expect(option(sam, en.turn.sound.guide, en.turn.guide.low)).toHaveAttribute('aria-checked', 'true');
 		// No Song intro row: nothing plays it (#3564).
 		await expect(sam.locator(PAGE)).not.toContainText(/quality|song intro/i);
 		await shot(sam, 'c03-unchecked-320-130');
@@ -59,7 +59,7 @@ test.describe('previewed', () => {
 		const sent = sam.waitForRequest((r) => r.url().endsWith('/api/room/checks/sound/test') && r.method() === 'POST');
 		await sam.getByRole('button', { name: s.test.play }).click();
 		await sent;
-		const ask = sam.locator(TEST).getByRole('group', { name: s.test.ask });
+		const ask = sam.locator(TEST).getByRole('group', { name: en.room.check.sound.not });
 		await expect(ask).toBeVisible({ timeout: 15_000 });
 		await expect(ask).toContainText(s.test.askLine('TV speakers'));
 		const yes = ask.getByRole('button', { name: en.room.check.heard });
@@ -92,14 +92,14 @@ test.describe('previewed', () => {
 		await world.openTv();
 		const sam = await world.openPhone('Sam');
 		await openSound(sam);
-		await option(sam, s.out.label, s.out.soundbar).click();
+		await option(sam, s.out.label, en.room.areas.soundValue.soundbar).click();
 		await expect.poll(async () => (await settingsOf(sam)).audioOutput).toBe('soundbar');
 		await sam.getByRole('button', { name: s.test.play }).click();
-		const ask = sam.locator(TEST).getByRole('group', { name: s.test.ask });
+		const ask = sam.locator(TEST).getByRole('group', { name: en.room.check.sound.not });
 		await expect(ask).toContainText(s.test.askLine('soundbar'), { timeout: 15_000 });
 		await expect(sam.locator(PAGE)).not.toContainText(/machine|worker/i);
 		// The guide row writes its own field only.
-		await option(sam, s.guide.label, s.guide.high).click();
+		await option(sam, en.turn.sound.guide, en.turn.guide.full).click();
 		await expect.poll(async () => (await settingsOf(sam)).guideLevelDefault).toBe(1);
 		expect((await settingsOf(sam)).audioOutput).toBe('soundbar');
 	});
@@ -117,7 +117,7 @@ test.describe('previewed', () => {
 		const play = sam.getByRole('button', { name: s.test.play });
 		await expect(play).toBeDisabled();
 		await expect(play).toHaveAccessibleDescription(s.lockedReason);
-		await expect(option(sam, s.out.label, s.out.soundbar)).toBeDisabled();
+		await expect(option(sam, s.out.label, en.room.areas.soundValue.soundbar)).toBeDisabled();
 		await shot(sam, 'c03-locked-390');
 		await sam.goto('/room');
 		const fromRoom = sam.waitForRequest((r) => r.url().endsWith('/api/room/checks/sound/test'));
@@ -133,7 +133,7 @@ test.describe('previewed', () => {
 		const play = sam.getByRole('button', { name: s.test.play });
 		await expect(play).toBeDisabled({ timeout: 15_000 });
 		await expect(play).toHaveAccessibleDescription(en.state.conn.chip);
-		await expect(option(sam, s.out.label, s.out.box)).toBeDisabled();
+		await expect(option(sam, s.out.label, en.room.areas.group.box)).toBeDisabled();
 		await sam.context().setOffline(false);
 		await expect(play).toBeEnabled({ timeout: 20_000 });
 	});

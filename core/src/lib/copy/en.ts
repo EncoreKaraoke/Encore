@@ -110,7 +110,6 @@ export const en = keepDots({
 		// S-10 Can't make songs
 		cantMake: {
 			title: "Can't make songs right now",
-			back: 'Back',
 			// Lean (#3548): the plate is its bold line alone; once made again, the page title says it (R5-91). While
 			// off, the title already says it, so there's no plate (#4653).
 			onTitle: 'Songs can be made again',
@@ -255,7 +254,6 @@ export const en = keepDots({
 			typeCode: 'Type a room code'
 		},
 		code: {
-			title: 'Room code',
 			label: 'Room code',
 			// R5-04: a format example; screen readers hear `format`.
 			placeholder: 'ABCD 12',
@@ -265,21 +263,17 @@ export const en = keepDots({
 			wrongTitle: 'No party with that code',
 			wrongBody: 'Check the code on the TV and try again.',
 			expiredTitle: 'That code has changed',
-			expiredBody: 'Scan the TV again.',
-			back: 'Back'
+			expiredBody: 'Scan the TV again.'
 		},
 		back: {
 			title: (n: string) => `Hi again, ${n}`,
-			cta: 'Start singing',
-			login: 'Log in'
+			cta: 'Start singing'
 		},
 		login: {
 			title: 'Log in on this phone',
-			name: 'Name',
 			password: 'Password',
 			cta: 'Log in',
 			busy: 'Logging in…',
-			errorTitle: 'Wrong name or password',
 			errorBody: 'Passwords are case-sensitive.',
 			needBoth: 'Type your name and password.',
 			done: (n: string) => `Logged in as ${n}. Your playlists are here.`,
@@ -301,15 +295,12 @@ export const en = keepDots({
 		// S-11 Party is full. `n` is always the server's cap (R7); lean (R5-09) names no room.
 		full: {
 			title: 'This party is full',
-			body: (n: number) => `It's full at ${plural(n, 'phone', 'phones')}. Try again in a minute.`,
-			retry: 'Try again',
-			start: 'Back to the start'
+			body: (n: number) => `It's full at ${plural(n, 'phone', 'phones')}. Try again in a minute.`
 		}
 	},
 
 	// ── C1 · Now bar (G-18, G-19, H-05) ──
 	nowbar: {
-		reconnecting: 'Reconnecting…',
 		tvReconnecting: 'TV reconnecting',
 		// #4513: the TV's browser blocks its sound (T-07); only a press on the TV itself unlocks it.
 		tvSoundOff: 'TV sound is off',
@@ -367,22 +358,18 @@ export const en = keepDots({
 		nowPlayingVh: 'Now playing',
 		byline: (names: string, artist: string) => (artist ? `${names} · ${artist}` : names),
 		upNext: (names: string, many: boolean) => `${names} ${many ? 'are' : 'is'} up next.`,
-		preParty: 'Party not started',
 		setupFix: (n: number) => `Setup: ${n} to fix`,
-		startParty: 'Start the party',
 		cardMoreAria: "Show the song's controls: reactions, Restart, Pause, Skip",
 		progressAria: 'Song progress',
 		pausedAt: (time: string) => `Paused · ${time}`,
 		remaining: (time: string) => `−${time}`,
-		roomRow: 'Room',
 		roomHostVh: ": you're the host",
 		roomFixVh: (n: number) => `: ${n} setup ${checks(n)} to fix`
 	},
 
 	// ── C6 · The line and its rows (G-20, G-21, H-06, H-07) ──
+	// The line's title is its lock's label, `host.control.line.label`.
 	line: {
-		title: 'The line',
-		show: 'Show',
 		everyone: 'Everyone',
 		mine: (n: number) => `Mine (${n})`,
 		locked: (host: string) => `${host}'s line`,
@@ -390,10 +377,7 @@ export const en = keepDots({
 		lockedAria: (host: string) => `${host}'s line, locked. Ask ${host}`,
 		// S-05, lean (#3548): the banner says the rest.
 		offlineMine: 'Saved on this phone',
-		tvDown: 'TV reconnecting',
 		empty: 'No one in line yet.',
-		// #1535's songs, in the Everyone view's empty state: a tap adds one as your turn.
-		grabs: 'Up for grabs',
 		grabAria: (title: string) => `Sing ${title}`,
 		findSong: 'Find a song',
 		mineEmpty: 'No songs yet.',
@@ -408,8 +392,6 @@ export const en = keepDots({
 		rowLabel: (title: string, names: string) => `${title}, ${names}`,
 		moreAria: (label: string) => `More for ${label}`,
 		gripAria: (label: string) => `Move ${label}. Press Space to pick it up, then the arrow keys`,
-		swipeRemove: 'Remove',
-		mineNext: "You're next",
 		mineAbout: (min: number) => `About ${min} min`,
 		mineNextRound: (min: number) => `Next round · about ${min} min`,
 		mineRounds: (k: number, min: number) => `In ${k} rounds · about ${min} min`,
@@ -419,15 +401,10 @@ export const en = keepDots({
 		minePrep: (min?: number) => (min ? `Getting ready · about ${min} min` : 'Getting ready'),
 		// A making step past its estimate: T-05's words.
 		mineSlow: 'Taking longer than usual',
-		// Any held row, yours or not: the Now bar's words (D-12).
-		mineHeld: "Held · can't make songs now",
 		mineWaitingFor: (names: string) => `Waiting for ${names} to answer`,
-		// The same words as the Now bar and /turn (D-11); someone else's row isn't "your song".
-		mineFailed: "Can't make your song",
+		// Someone else's row isn't "your song" (`nowbar.cantMake`, D-11).
 		othersFailed: "Can't make this song",
 		problemAria: 'Problem',
-		// C-ROW-08's two (D-11): make it again, or swap in another; Remove is in ⋯.
-		mineRetry: 'Try again',
 		// Try again's own answer, for its 1.5 s hold (UI-TENETS "Deliberate waits").
 		mineRetrying: 'Trying again…',
 		minePick: 'Pick another',
@@ -437,11 +414,9 @@ export const en = keepDots({
 		picking: 'Picking another song',
 		removed: (who: string, title: string) => `Removed ${who}'s ${title}`,
 		removedYours: (title: string) => `Removed your ${title}`,
-		tooLate: 'Too late to undo: the song has changed.',
 		menuMoveUp: 'Move up',
 		menuMoveDown: 'Move down',
 		menuSwap: 'Swap song',
-		menuSave: 'Save to playlist',
 		// #4656: one name for moving your turn back one, as On deck and Waiting say.
 		menuLater: 'Wait a turn',
 		/** #1463, a conductor ruling at G-05's switch: hide your pick until it starts; the second word takes it back. */
@@ -450,7 +425,6 @@ export const en = keepDots({
 		// D-12 `forRoom` ("Everyone's up"): the whole room sings it; the row's People icon says so.
 		menuForRoom: 'Everyone sings',
 		menuForRoomOff: 'Just me',
-		forRoomAria: 'Everyone sings',
 		menuRemove: 'Remove',
 		menuPlayNext: 'Play next',
 		menuRemoveFromLine: 'Remove from the line',
@@ -459,20 +433,17 @@ export const en = keepDots({
 		menuLockedOwn: (host: string) => `${host} locked the line`,
 		sheetLabel: (title: string) => `Options for ${title}`,
 		sheetPlace: (n: number) => `${ord(n)} in line`,
-		sheetPlayNext: 'Play next',
 		sheetRemove: 'Remove from line',
 		// R5-54: the sheet's subtitle names them; screen readers hear the name (`sheetRemovePersonAria`), after the words
 		// on the button, so saying them works (SC 2.5.3, #5156).
 		sheetRemovePerson: 'Remove from room',
 		sheetRemovePersonAria: (name: string) => `Remove from room: ${name}`,
-		sheetLockedTag: 'Locked',
 		sheetFirst: "It's already next.",
 		sheetOwn: 'This is your own song.',
 		sheetGone: 'That song has left the line',
 		sheetBack: 'Back to the line',
 		rmPersonTitle: (name: string) => `Remove ${name} from the room?`,
 		rmPersonBody: (name: string) => `${name}'s songs come out of the line.`,
-		rmPersonYes: 'Remove',
 		sr: {
 			pickedUp: (title: string, n: number, count: number) =>
 				`Picked up ${title}, ${ord(n)} of ${count}. Use the arrow keys to move it, Space to drop it, Escape to put it back.`,
@@ -505,8 +476,6 @@ export const en = keepDots({
 		fewerAria: 'Fewer reactions',
 		sent: (reaction: string) => `Sent: ${reaction}`,
 		nice: 'Nice!',
-		niceSr: 'Nice!',
-		niceAria: 'Nice!',
 		ripple: (count: number, names: string) => `${people(count)}${rippleRest(names)}`,
 		/** G-27 §3: the ripple in its two parts, the count bold ("**4 people** cheered · Jo just now"). */
 		rippleParts: (count: number, names: string) => [people(count), rippleRest(names)] as const,
@@ -515,25 +484,20 @@ export const en = keepDots({
 
 	// ── C1d / C1f · Playback row, Room row and sheet; C12 checks; C-04 settings shell ──
 	room: {
-		hostTag: 'HOST',
 		playback: {
 			label: 'Playback',
 			restart: 'Restart',
 			pause: 'Pause',
 			resume: 'Resume',
 			play: 'Play',
-			skip: 'Skip',
 			endSong: 'End song',
 			lockedAria: (label: string, host: string) => `${label}: locked by ${host}. Ask ${host}`,
 			lockedAriaNoHost: (label: string) => `${label}: locked by the host`
 		},
 		sheet: {
 			title: 'Room',
-			youHost: "You're the host",
 			back: 'Back to the drawer',
-			settings: 'Room settings',
 			toFix: (n: number) => `${n} to fix`,
-			hostControls: 'Host controls',
 			// C-01 §4's Host row (hub.ts) for someone else's host: the count, and a quiet phone.
 			otherHostHint: (n: number) => (n === 0 ? 'Nothing locked' : `${n} room ${controls(n)} locked`),
 			quietSuffix: ' · phone quiet',
@@ -542,76 +506,51 @@ export const en = keepDots({
 			nLocked: (n: number) => `${n} locked`,
 			otherQuiet: 'Phone quiet',
 			otherHost: (name: string) => `${name} is the host`,
-			takeHost: 'Take host',
 			tonight: 'Tonight',
-			endNight: 'End the night',
 			endLocked: (host: string) => `Locked by ${host}`
 		},
 		// C-01 §8: the hub's titles, its host card and its area list. The Host row reuses the Room sheet's words above.
 		hub: {
-			title: 'Room settings',
-			titleSplit: 'Ready for tonight'
+			title: 'Room settings'
 		},
 		hostCard: {
 			noneTitle: 'No host',
-			take: 'Take host',
-			meTitle: "You're the host",
 			meLocked: (n: number) => `${n} locked`,
-			meNone: 'Nothing locked',
 			otherTitle: (host: string) => `${host} is the host`,
 			quiet: (n: number) => `Locks lift in ${n} min`,
 			// `locks` in ROOM_CONTROLS order, joined with ", " as the prototype does (not Intl.ListFormat).
 			lockedSome: (locks: RoomControl[]) => `Locked: ${locks.map((c) => CONTROL[c]).join(', ')}`,
-			what: (c: RoomControl) => CONTROL[c],
-			nothing: 'Nothing locked'
+			what: (c: RoomControl) => CONTROL[c]
 		},
 		areas: {
 			group: {
-				tonight: 'Tonight',
-				host: 'Host',
 				party: 'The party',
 				tv: 'The TV',
 				moments: "Tonight's moments",
 				box: 'The box'
 			},
-			// Lean (#3548): the rows are label and value; only paused phases keep a helper.
-			ready: 'Ready for tonight',
-			readyTag: 'Ready',
-			turns: 'Turns',
+			// Lean (#3548): the rows are label and value; only paused phases keep a helper. A row named by its area's
+			// title reads that title (`room.turns.title`, `host.control.<c>.label`, `room.behind.title`, #5573).
 			skipAnyone: 'Anyone',
 			skipSinger: 'Only the singer',
-			phases: 'Night phases',
 			phasesManual: 'Auto paused',
 			phase: (p: Phase) => PHASE[p],
-			people: 'People',
 			peopleValue: (n: number, m: number) => `${n} here${m ? `, ${m} away` : ''}`,
-			crates: 'Crates',
 			lyrics: 'TV look: lyrics',
-			behind: 'Behind the lyrics',
-			behindValue: { beat: 'Song colours', one: 'One colour', viz: 'Visualizer' },
 			onScreen: 'On screen',
 			sound: 'Sound and output',
 			soundValue: { tv: 'TV speakers', soundbar: 'Soundbar', box: "Box's speaker" },
-			screens: 'Screens',
 			// The Screens row's tag: the row already says "Screens" (less text beats the prototype's "N screens").
 			outOfSync: (n: number) => `${n} out of sync`,
-			featureCrate: 'Feature a crate',
 			showNight: 'Show the night',
 			showNightHint: 'On the TV',
 			showNightBusy: 'Between songs only',
 			showNightEmpty: 'After the first song',
 			showNightOn: 'On the TV now',
-			showNightFailed: "Couldn't show it · Try again",
-			endNight: 'End the night'
+			showNightFailed: "Couldn't show it · Try again"
 		},
 		shell: {
-			back: 'Back',
-			areasTitle: 'Room settings',
-			areasNav: 'Room settings areas',
-			areaLocked: 'Locked',
-			saving: 'Saving…',
-			saved: 'Saved',
-			saveFailed: "Couldn't save"
+			areasNav: 'Room settings areas'
 		},
 		// C-04 TV look: lyrics; the title is the area row's (`room.areas.lyrics`), Saved is C-05's `room.behind.savedOnTv`
 		tvLyrics: {
@@ -653,7 +592,6 @@ export const en = keepDots({
 		// C-07 Night phases; the phase names are `room.areas.phase(p)`. `voice` is each phase's phone voice, and the
 		// peak's "Encore!" is that phase's name (DESIGN.md › Night phases, OD-20).
 		phases: {
-			title: 'Night phases',
 			now: 'Right now',
 			since: (time: string) => `Since ${time}`,
 			nextPeak: (time: string) => `next: Peak around ${time}`,
@@ -715,10 +653,8 @@ export const en = keepDots({
 		},
 		// C-12 Crates (§8): the room's list. A tile's caption is `caption(n)` plus one suffix.
 		crates: {
-			title: 'Crates',
 			caption: (n: number) => plural(n, 'song', 'songs'),
 			featured: 'Featured',
-			hidden: 'Hidden',
 			notYet: "Guests can't see it yet",
 			startTitle: 'Start from a starter',
 			startBody: 'Guests see it at 3 ready songs.',
@@ -736,7 +672,6 @@ export const en = keepDots({
 				heading: 'Test sound',
 				playing: (where: string) => `Playing a short chime on the ${where}…`,
 				playingShort: 'Playing…',
-				ask: 'Did you hear it?',
 				askLine: (where: string) => `A short chime just played on the ${where}.`,
 				noSound: 'No sound',
 				noTitle: (where: string) => `No sound on the ${where}`,
@@ -751,29 +686,22 @@ export const en = keepDots({
 			out: {
 				label: 'Where sound plays',
 				info: 'Pick the one plugged into the box.',
-				tv: 'TV',
-				soundbar: 'Soundbar',
-				box: 'The box',
+				// The choices read `room.check.tv.name`, `room.areas.soundValue.soundbar` and `room.areas.group.box`.
 				// In sentences (R4C-08: never "the machine").
 				where: { tv: 'TV speakers', soundbar: 'soundbar', box: "box's speaker" }
 			},
+			// The label and levels are /turn's (`turn.sound.guide`, `turn.guide`).
 			guide: {
-				label: 'Guide voice',
-				info: "The singer's voice, quietly under theirs.",
-				off: 'Off',
-				low: 'Low',
-				high: 'Full'
+				info: "The singer's voice, quietly under theirs."
 			}
 		},
 		// C-10 People (§8, less text: no intro, a shorter Away note and empty card, owner rule)
 		people: {
-			title: 'People',
 			emptyTitle: 'Only you so far',
 			showCode: 'Show the join code',
 			here: (n: number) => `Here (${n})`,
 			away: (n: number) => `Away (${n})`,
 			you: (name: string) => `${name} (you)`,
-			whereYou: 'You',
 			whereYouHost: 'You · the host',
 			// C-11's Tonight value; a C-10 row is `since`, under its Here group.
 			hereSince: (time: string) => `Here since ${time}`,
@@ -783,29 +711,18 @@ export const en = keepDots({
 		},
 		// C-13 Crate editor; Feature it's toasts and TV line are H-10's (`toast.crateFeatured`, `notice.crate`)
 		crateEdit: {
-			name: 'Name',
-			saved: 'Saved',
 			fewTitle: 'Hidden from guests',
 			fewBody: (r: number) => ` · ${r} of 3 ready`,
-			add: 'Add songs',
-			songs: 'Songs',
-			empty: 'No songs yet.',
 			moved: (title: string) => `Moved ${title}`,
 			removed: (title: string, crate: string) => `Removed ${title} from ${crate}`,
 			showHead: 'Show it',
 			feature: 'Feature it',
-			hiddenNoFeature: 'Hidden from guests',
-			needThree: 'Needs 3 ready songs',
 			hide: 'Hide from guests',
 			phase: 'Feature automatically at',
 			never: 'Never',
 			warmup: 'Warm-up',
 			peak: 'Peak',
 			late: 'Late',
-			delete: 'Delete crate',
-			delTitle: 'Delete this crate?',
-			delBody: 'Guests stop seeing it.',
-			delYes: 'Delete crate',
 			deleted: (name: string) => `Deleted ${name}`,
 			gone: 'That crate was deleted.',
 			libraryRemoved: (n: number) =>
@@ -814,25 +731,21 @@ export const en = keepDots({
 		// C-11 Person. Make host's toast and disabled reason are C-23's (`toast.host.inviteSent`, `host.ctl.handWaiting`).
 		person: {
 			about: 'About',
-			tonight: 'Tonight',
 			awayMin: (m: number) => `Away ${m} min`,
 			hosting: 'Hosting',
 			here: 'Here',
 			songs: 'Songs tonight',
 			actions: 'Actions',
-			you: 'You',
 			makeHost: 'Make host',
 			remove: 'Remove from the room',
 			confirmTitle: (name: string) => `Remove ${name} from the room?`,
 			confirmBody: (name: string) => `${name}'s songs come out of the line.`,
-			confirmYes: 'Remove',
 			toastRemoved: (name: string) => `Removed ${name} from the room`,
 			gone: 'That person has left the room.'
 		},
 		// C-05 TV look: behind the lyrics. `savedOnTv` is C-04's too.
 		behind: {
 			title: 'Behind the lyrics',
-			groupLabel: 'Behind the lyrics',
 			beat: 'Song colours',
 			one: 'One colour',
 			viz: 'Visualizer',
@@ -852,8 +765,6 @@ export const en = keepDots({
 			cheersRow: 'Cheers on the TV',
 			joinHead: 'Joining',
 			qr: 'Join QR',
-			between: 'Between songs',
-			code: 'Room code',
 			codeHelp: (code: string) => `For phones that can't scan: ${code}`,
 			nextPill: 'Next:',
 			cheers: (n: number) => plural(n, 'cheer', 'cheers')
@@ -954,11 +865,8 @@ export const en = keepDots({
 		},
 		// C-08 Screens (§8)
 		screens: {
-			title: 'Screens',
 			main: 'Main',
-			showsAll: 'Everything',
 			showsBoard: 'Up next board',
-			showsWords: 'Words only',
 			/** Self-ruled: a screen not named yet (D-41 `name: null`) by its place in the list, as the old page did. */
 			unnamed: (n: number) => `Screen ${n}`,
 			inSync: 'In sync',
@@ -969,14 +877,12 @@ export const en = keepDots({
 			tvDown: 'The TV lost its connection.',
 			reload: 'Reload the TV',
 			pairLine: (addr: string) => `Open ${addr}/tv on the TV. It shows a 4-digit code to type here.`,
-			pair: 'Pair the TV',
 			behind: (s: number) => `${s.toFixed(1)} s behind the TV`,
 			fix: 'Fix',
 			onlyTv: 'Only the TV',
 			goneHead: 'Taken out tonight',
 			goneHelp: 'It shows the join page until someone lets it back in',
 			letBack: 'Let it back in',
-			add: 'Add a screen',
 			toastSynced: (n: string) => `${n} is in sync again.`,
 			toastReloading: 'Reloading the TV…',
 			toastTvBack: 'The TV is back.',
@@ -985,14 +891,12 @@ export const en = keepDots({
 		},
 		// C-08's one-screen sheet (§8)
 		screen: {
-			name: 'Name',
 			shows: 'What it shows',
 			all: 'Everything',
 			board: 'Up next',
 			words: 'Words only',
 			mainNote: "The main TV can't be removed.",
 			remove: 'Remove this screen',
-			save: 'Save name',
 			toastSaved: (name: string, x: string) => `Saved ${name}. Shows: ${x}.`,
 			goneTitle: 'That screen was removed',
 			goneBack: 'Back to screens'
@@ -1015,7 +919,6 @@ export const en = keepDots({
 			// At one add-many's cap (D-42): a tick more is refused.
 			limit: (n: number) => `${n} at a time. Add these, then tick more.`,
 			addN: (n: number) => `Add ${plural(n, 'song', 'songs')}`,
-			adding: 'Adding…',
 			added: (n: number, crate: string) => `Added ${plural(n, 'song', 'songs')} to ${crate}`
 		}
 	},
@@ -1047,13 +950,10 @@ export const en = keepDots({
 			nLocked: (n: number, total: number) => `${n} of ${total} locked`,
 			nothingLocked: 'Nothing locked',
 			pending: (name: string) => ({ lead: `Waiting for ${name} to accept.`, text: '' }),
-			groupHost: 'Host',
-			handLabel: 'Hand over host',
 			// C-11's Make host reason; Host controls' own row says it with the pending plate (R5-62).
 			handWaiting: 'An invite is waiting for an answer',
 			// Hand over host's reason with nobody else here (C-23 §11).
 			handNobody: 'Nobody else is here',
-			stopLabel: 'Stop being host',
 			groupLocks: 'Lock room controls',
 			allLabel: 'Lock everything',
 			// R5-61: a switch says what it stops; C-24's sheet titles keep the control's own label.
@@ -1061,7 +961,6 @@ export const en = keepDots({
 				({ line: 'Editing the line', people: 'Removing people' })[control],
 			locksNote: (me: string) =>
 				`Guests still see a locked control, with a lock and “Ask ${me}”. It's a friendly “please don't touch”, not a password.`,
-			groupLine: 'The line',
 			waiting: (n: number) => `${n} waiting`,
 			announceLocked: (label: string) => `Locked ${label}`,
 			announceUnlocked: (label: string) => `Unlocked ${label}`,
@@ -1118,7 +1017,6 @@ export const en = keepDots({
 			// Lean (R5-66): read by screen readers as the sheet's description, not shown.
 			question: (name: string) => `${name} wants to make you the host`,
 			locked: (name: string, n: number) => `${name} locked ${plural(n, 'control', 'controls')}`,
-			nothingLocked: 'Nothing is locked',
 			accept: 'Accept',
 			noThanks: 'No thanks',
 			expiredTitle: 'This invite expired'
@@ -1132,8 +1030,7 @@ export const en = keepDots({
 					r.cheers && `${r.cheers} cheers`
 				]
 					.filter(Boolean)
-					.join(' · '),
-			seeNight: 'See your night'
+					.join(' · ')
 		}
 	},
 
@@ -1172,7 +1069,6 @@ export const en = keepDots({
 		addAnyway: 'Add anyway',
 		// G-15's way in from the footer (app.js:657).
 		saveTo: 'Save to playlist',
-		saved: 'Saved',
 		savedAria: 'Saved to a playlist. Change',
 		// G-28's, beside it.
 		singTogether: 'Sing together',
@@ -1202,8 +1098,7 @@ export const en = keepDots({
 			failTitle: "Couldn't send",
 			failBody: 'Your note is still here. Try again.',
 			sentTitle: 'Sent to the admin',
-			sentLead: "Thanks. It's on the admin's list.",
-			done: 'Done'
+			sentLead: "Thanks. It's on the admin's list."
 		}
 	},
 
@@ -1212,8 +1107,7 @@ export const en = keepDots({
 		seeAll: 'See all',
 		shelfMore: (title: string) => `More for ${title}`,
 		error: "Some ideas didn't load.",
-		// ── G-05 Discover (§8) ──
-		door: 'Search',
+		// ── G-05 Discover (§8); its search door is `browse.search` ──
 		youChip: (name: string) => `You: ${name}. Change your name or colour`,
 		/** "What'll you sing, Sam?": the name part is its own span, folded away at 320 and 130 %. */
 		titleLead: 'What’ll you sing',
@@ -1232,9 +1126,7 @@ export const en = keepDots({
 		lastCallTonight: ' tonight',
 		moreCrates: (name: string) => `More crates from ${name}`,
 		moreCratesNone: 'More crates',
-		playlists: 'Your playlists',
 		crateReady: (n: number) => `${n} ready`,
-		surprise: 'Surprise me',
 		surpriseLabel: 'No idea? Surprise me'
 	},
 	// ── G-11 Surprise me (§8) ──
@@ -1242,7 +1134,6 @@ export const en = keepDots({
 		label: 'Surprise me',
 		title: 'How about this?',
 		meta: (artist: string, year?: number) => [artist, year].filter(Boolean).join(' · '),
-		add: 'Add',
 		another: 'Another',
 		added: 'Added · see the line',
 		empty: 'Not enough songs for a surprise yet.',
@@ -1263,8 +1154,7 @@ export const en = keepDots({
 		noneReady: { title: 'None of these are ready now', action: 'Show all' },
 		empty: {
 			title: 'Nothing here yet',
-			search: 'Search for a song',
-			back: 'Back to Discover'
+			search: 'Search for a song'
 		},
 		error: "This list didn't load.",
 		// #4914 (§5, AT-13): a next page that failed says so under the rows, beside Try again.
@@ -1282,8 +1172,7 @@ export const en = keepDots({
 	// ── G-09 All crates (§8). The tile caption is `discover.crateReady`, Back is `browse.back`. ──
 	crates: {
 		title: 'All crates',
-		featuredSuffix: 'Featured',
-		empty: { title: 'No crates yet', action: 'Search' },
+		empty: { title: 'No crates yet' },
 		error: "The crates didn't load."
 	},
 
@@ -1303,7 +1192,6 @@ export const en = keepDots({
 			// #5313 review: the featured crate dropped under 3 ready, so guests' phones lead with the phase's crate.
 			thin: (name: string) => `Guests see the phase's crate until ${name} has 3 ready songs.`,
 			ready: (n: number) => `${n} ready`,
-			emptyTitle: 'No crates yet',
 			make: 'Make a crate',
 			edit: 'Edit crates',
 			stop: 'Stop featuring',
@@ -1323,13 +1211,12 @@ export const en = keepDots({
 	search: {
 		placeholder: 'Song or artist',
 		clear: 'Clear',
+		// Ready tonight is `shelf['ready-tonight'].title`; Can't make tonight is `song.tag.cant`, said once: the
+		// group's cards carry no Can't make tag under it (#4652).
 		group: {
-			ready: 'Ready tonight',
 			found: (n: number) => `${n} found`,
 			online: 'Not ready yet',
-			offline: 'From online',
-			// #4652: said once; the group's cards carry no Can't make tag under it.
-			cant: "Can't make tonight"
+			offline: 'From online'
 		},
 		looking: 'Looking…',
 		offlineOnline: 'Paused',
@@ -1338,7 +1225,6 @@ export const en = keepDots({
 			body: "Try the artist's name, or a crate."
 		},
 		// ── G-06 Search (§8) ──
-		back: 'Back to Discover',
 		recent: 'Your recent searches',
 		tonight: 'People searched tonight',
 		tryCrate: 'Or try a crate:',
@@ -1370,7 +1256,6 @@ export const en = keepDots({
 	// ── C8 · Key stepper and guide switch (G-23 §8) ──
 	turn: {
 		key: {
-			group: 'Key',
 			down: 'Key down',
 			up: 'Key up',
 			value: (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0'),
@@ -1391,8 +1276,7 @@ export const en = keepDots({
 		guideMore: 'More guide levels',
 		guideLevel: 'Guide level',
 		guidePct: (n: number) => `${n}%`,
-		// E4 · Turns (G-22 to G-28). #4656: moving your turn back one is Wait a turn everywhere.
-		letOthers: 'Wait a turn',
+		// E4 · Turns (G-22 to G-28). #4656: moving your turn back one is Wait a turn everywhere (`line.menuLater`).
 		singSolo: 'Sing it solo',
 		leave: 'Leave the line',
 		// 03 D-07: a joined partner's way out of the duet (`duet.leave`), in Leave the line's place (#5339).
@@ -1401,7 +1285,6 @@ export const en = keepDots({
 		imReady: "I'm ready",
 		notReady: "I'm not ready after all",
 		outTitle: "You're out of the line",
-		outKept: 'Your songs are kept.',
 		// G-24 You're up
 		up: {
 			label: "You're up",
@@ -1431,8 +1314,7 @@ export const en = keepDots({
 			both: 'Both',
 			partPrefix: (name: string) => `${name}: `,
 			noLyrics: 'No lyrics for this one. Sing your heart out',
-			instrumental: (left: string) => `♪ Instrumental · ${left}`,
-			keyGuide: 'Key and guide'
+			instrumental: (left: string) => `♪ Instrumental · ${left}`
 		},
 		// G-26 Sound: key and guide, a sheet over Singing
 		sound: {
@@ -1443,7 +1325,6 @@ export const en = keepDots({
 			// R5-36: the (i) popover's sentence on Guide voice.
 			guideHint: 'The singer, quietly underneath you.',
 			remember: (title: string) => `We'll use these next time you sing ${title}.`,
-			done: 'Done',
 			keyOff: 'Key change is off on this TV.',
 			guideOff: 'This song has no guide voice.'
 		},
@@ -1455,9 +1336,7 @@ export const en = keepDots({
 			cheered: (n: number, title: string) => `${people(n)} cheered ${title}`,
 			done: (title: string) => `${title} is done`,
 			endedEarly: (title: string) => `${title} ended early`,
-			nextSong: (place: string) => `Your next song · you're ${place}`,
-			findSong: 'Find a song',
-			seeLine: 'See the line'
+			nextSong: (place: string) => `Your next song · you're ${place}`
 		},
 		// G-22 Waiting (Wait a turn, out of the line and Get back in line are turn.* above)
 		waiting: {
@@ -1470,22 +1349,17 @@ export const en = keepDots({
 			beforeYou: 'Before you',
 			// DL-BLD-81: a packed list's last row, for the rows that don't fit above the actions; opens The line.
 			more: (n: number) => `+${n} more before you`,
-			seeLine: 'See the line',
 			nowSinging: 'Now singing',
 			you: 'YOU',
-			pickAnother: 'Add another song',
 			// R5-28: the first-run coach mark, once per phone.
 			coach: "We'll buzz you. Put your phone down.",
 			coachOk: 'Got it',
-			noneTitle: "You're not in the line yet",
-			findSong: 'Find a song',
-			backAria: 'Back to Discover'
+			noneTitle: "You're not in the line yet"
 		},
 		// G-23 On deck (I'm ready, Sing it solo, Leave the line and Wait a turn are turn.* above; Key and Guide
 		// voice are turn.sound's)
 		deck: {
 			label: 'On deck',
-			title: "You're next",
 			// R5-30: the singer on stage is on the Now bar right below, so the line names only the song.
 			after: (title: string) => `After ${title}`,
 			about: (min: number) => ` · about ${min} min`,
@@ -1578,12 +1452,10 @@ export const en = keepDots({
 		restarted: (title: string) => `Restarted ${title} from the top.`,
 		skipped: (who: string, title: string) => `You skipped ${who}'s ${title}.`,
 		skipRule: 'Only the singer can skip tonight',
-		skipRuleAction: 'Turns',
 		endNight: 'The TV is playing the finale.',
 		// H-09 §8 `toast.endNight.oneMore`, as the prototype (`app.js:2457`): no stop.
 		lastSong: 'Next song is the last',
 		leftLine: 'You left the line. Your songs are kept.',
-		ready: 'Ready',
 		soloOpen: "You'll sing it solo.",
 		kept: 'Kept for next time.',
 		partyBack: "The party's back on",
@@ -1596,10 +1468,9 @@ export const en = keepDots({
 			prep: (title: string, min?: number) =>
 				min ? `Added. Getting ${title} ready · about ${min} min` : `Added. Getting ${title} ready.`,
 			held: (title: string) => `Added ${title} · held for now`,
-			later: (title: string) => `Added ${title} to your songs.`,
-			dup: 'Already in your songs'
+			later: (title: string) => `Added ${title} to your songs.`
 		},
-		// G-28: a duet asked, answered or claimed. Its "Already in your songs" is `add.dup`.
+		// G-28: a duet asked, answered or claimed. Its "Already in your songs" is `errors.duplicate`.
 		duet: {
 			inviteSent: (name: string, title: string) => `Invite sent to ${name}. ${title} is in your songs.`,
 			// #4515: you asked to join their turn.
@@ -1622,13 +1493,11 @@ export const en = keepDots({
 			switched: (phaseLower: string) => `It's ${phaseLower} now`
 		},
 		host: {
-			took: "You're the host",
 			expired: (name: string) => `${name} didn't answer. You're still the host.`,
 			askedYou: (name: string, what: string) => `${name} asked about ${what}.`,
 			asked: (host: string, me: string, what: string) => `Asked ${host}. Their phone shows: ${me} asked about ${what}.`,
 			open: (host: string) => `${host}'s phone went quiet: room controls are open`,
 			youAreNow: (name: string) => `You're the host now. ${name}'s locks stayed.`,
-			controls: 'Host controls',
 			toldNo: (name: string) => `Told ${name}: no thanks. ${name} is still the host.`,
 			// C-25 in a room with no host (an invite from C-11's Make host): nobody "is still the host".
 			toldNoOpen: (name: string) => `Told ${name}: no thanks.`,
@@ -1640,7 +1509,6 @@ export const en = keepDots({
 			inviteCancelled: (name: string) => `Invite to ${name} cancelled.`,
 			accepted: (name: string) => `${name} accepted and is the host now`,
 			declined: (name: string) => `${name} said no thanks`,
-			askElse: 'Ask someone else',
 			stopped: "You're not the host any more"
 		},
 		check: {
@@ -1718,7 +1586,6 @@ export const en = keepDots({
 		copy: 'Copy link',
 		copied: 'Link copied',
 		joined: 'Joined',
-		added: 'Added',
 		making: 'Making a code…',
 		expired: 'Code expired',
 		newCode: 'Show a new code',
@@ -1736,8 +1603,6 @@ export const en = keepDots({
 			emptyBody: 'Open any song and tap Save to playlist.',
 			kept: 'Kept with your account',
 			tonight: 'Tonight only',
-			// G-12 §8, lean: no second sentence; the S-01 banner says the rest.
-			offline: 'Saved on this phone',
 			keepCta: 'Keep for next time',
 			loadFailed: "Your playlists didn't load"
 		},
@@ -1749,30 +1614,22 @@ export const en = keepDots({
 			songs: 'Songs',
 			rename: 'Rename',
 			delete: 'Delete playlist',
+			// Its body is `list.emptyBody`, with `song.saveTo` in bold (G-13 §8: "tap **Save to playlist**").
 			emptyTitle: 'No songs yet',
-			emptyBody: 'Open any song and tap Save to playlist.',
-			/** The words of `emptyBody` in bold (G-13 §8: "tap **Save to playlist**"). */
-			emptyBodyBold: 'Save to playlist',
-			emptyCta: 'Find a song',
 			goneHeading: 'Playlist',
 			goneTitle: 'That playlist is gone',
-			goneBack: 'Back to Discover',
 			loadFailed: "This playlist didn't load"
 		},
 		row: {
 			more: (title: string, artist: string) => `More for ${byArtist(title, artist)}`,
 			add: 'Add to your songs',
-			cantAdd: "Can't add tonight",
 			inSongs: 'In your songs',
 			inSongsMenu: 'In your songs · see the line',
-			moveUp: 'Move up',
-			moveDown: 'Move down',
 			remove: (name: string) => `Remove from ${name}`,
 			gone: 'No longer here'
 		},
 		announce: { moved: (title: string, n: number) => `Moved ${title} to ${ord(n)}` },
 		name: {
-			titleNew: 'New playlist',
 			titleRename: 'Rename playlist',
 			label: 'Name',
 			placeholder: 'Like Warm-ups',
@@ -1781,16 +1638,11 @@ export const en = keepDots({
 			ideaChips: ['Go-tos', 'Warm-ups', 'With Priya', 'Big nights'],
 			goesIn: 'Goes in first',
 			create: 'Create playlist',
-			saveName: 'Save name',
-			saving: 'Saving…'
+			saveName: 'Save name'
 		},
 		save: {
-			title: 'Save to playlist',
 			sub: (title: string, artist: string) => (artist ? `${title} · ${artist}` : title),
-			group: 'Your playlists',
-			emptyTitle: 'No playlists yet',
-			emptyBody: (title: string) => `Make one and ${title} goes straight in.`,
-			done: 'Done'
+			emptyBody: (title: string) => `Make one and ${title} goes straight in.`
 		},
 		addAll: {
 			label: 'Add all to the line',
@@ -1809,7 +1661,6 @@ export const en = keepDots({
 			go: (n: number) => `Add ${plural(n, 'song', 'songs')}`,
 			nothing: 'Nothing to add',
 			nothingWhy: "Every song is already in your songs or can't be made tonight.",
-			adding: 'Adding…',
 			previewFailed: "Couldn't check this playlist"
 		},
 		delete: {
@@ -1821,8 +1672,6 @@ export const en = keepDots({
 		toast: {
 			moved: (title: string) => `Moved ${title}.`,
 			removed: (title: string, name: string) => `Removed ${title} from ${name}`,
-			alreadyIn: 'Already in your songs',
-			seeLine: 'See the line',
 			made: (name: string) => `Made ${name}`,
 			savedNew: (title: string, name: string) => `Saved ${title} to ${name}`,
 			renamed: (name: string) => `Renamed to ${name}`,
@@ -1842,28 +1691,18 @@ export const en = keepDots({
 
 	// ── E6 · You (G-29 to G-32) ──
 	you: {
+		// Its rows read each screen's own title (`you.name.title`, …) and the room's (`room.hub.title`, #5573).
 		home: {
-			title: 'You',
 			at: (party: string) => `At ${party}`,
 			groupAbout: 'About you',
 			groupPhone: 'This phone',
 			groupLeave: 'Leave',
-			roomSettings: 'Room settings',
-			roomYouHost: "You're the host",
 			// " · n locked" only when something is (G-29 §8).
 			roomOtherHost: (name: string, n: number) => (n ? `${name} is the host · ${n} locked` : `${name} is the host`),
 			toFix: (n: number) => `${n} to fix`,
-			name: 'Name and colour',
-			account: 'Account',
-			accountTonight: 'Tonight',
 			accountKept: 'Kept',
 			accountLogin: 'Login set',
-			nights: 'Your nights',
-			playlists: 'Your playlists',
 			bigText: 'Bigger text',
-			phone: 'Phone settings',
-			help: 'Help and about',
-			leave: 'Leave the room',
 			logout: 'Log out on this phone',
 			delhist: 'Delete your history',
 			noHistory: 'Nothing to delete yet'
@@ -1876,9 +1715,8 @@ export const en = keepDots({
 			groupSeeing: 'Seeing',
 			rmLabel: 'Reduce motion',
 			bigLyrLabel: 'Bigger lyrics',
-			preview: 'Preview',
-			// party.js `lyrics[0]`: the preview's one line.
-			previewLine: 'Every light in the room is on you now'
+			// Its one line is party.js `lyrics[0]`, `room.tvPreview.lines[0]`.
+			preview: 'Preview'
 		},
 		// G-36 Help and about. Guest text never names the app (R8); the box is "the box" (AR-38). Rich lines are
 		// [bold lead, rest] or [before, code, after].
@@ -1902,9 +1740,7 @@ export const en = keepDots({
 				'Moby Hyphenator word list, public domain',
 				'SecLists common passwords, MIT'
 			] as const,
-			groupAbout: 'About',
 			version: 'Version',
-			roomCode: 'Room code',
 			// AR-38 bans "server" in guest copy; box.adminWho's words instead.
 			adminLabel: "The box's admin",
 			// The C-01 hub's admin row still says it (#3548 PR 8 decides); G-36's has the name as its value.
@@ -1923,14 +1759,10 @@ export const en = keepDots({
 		},
 		name: {
 			title: 'Name and colour',
-			label: 'Your name',
 			takenTitle: (name: string) => `${name}'s taken`,
 			takenBody: (name: string) => `Someone called ${name} is here tonight. Try another, like ${name} B.`,
-			colourLabel: 'Your colour',
 			slotTaken: (name: string) => `${name} too`,
-			previewYou: 'You',
 			save: 'Save',
-			saving: 'Saving…',
 			saved: (name: string) => `Saved. The TV and the line show ${name} now.`
 		},
 		account: {
@@ -1961,10 +1793,7 @@ export const en = keepDots({
 			forgotten: 'Forgotten on this phone.'
 		},
 		password: {
-			label: 'Set a password',
 			titleSet: 'Set a password',
-			titleChange: 'Change password',
-			pw1: 'Password',
 			pw2: 'Type it again',
 			help: (min: number) => `${min} letters or more.`,
 			shortTitle: 'That password is too short',
@@ -1972,21 +1801,18 @@ export const en = keepDots({
 			matchTitle: "The two don't match",
 			matchBody: 'Type the same password in both boxes.',
 			save: 'Save password',
-			saving: 'Saving…',
 			nameTaken: (name: string) => `Someone else already logs in as ${name}. Change your name first.`,
 			doneSet: (name: string) => `Password set. Log in as ${name} on any phone.`,
 			doneChange: 'Password changed. Other phones signed out.'
 		},
 		// G-32's username (DL-BLD-42): the login's own name, separate from the display name.
 		username: {
-			row: 'Username',
 			change: 'Change',
 			title: 'Change username',
 			label: 'Username',
 			hint: '3-24 letters, numbers or _',
 			count: (n: number) => `${n}/24`,
 			current: 'Current password',
-			save: 'Save',
 			done: 'Username changed',
 			taken: 'That name is taken',
 			invalid: 'Use 3-24 letters, numbers or _',
@@ -2006,12 +1832,8 @@ export const en = keepDots({
 		},
 		// G-34 Your night.
 		night: {
-			saving: 'Saving…',
-			savedPic: 'Saved',
 			title: 'Your night',
-			tonightTitle: 'Tonight',
 			card: {
-				yourNight: 'Your night',
 				youSang: 'You sang',
 				notThisTime: 'Not this time',
 				cheeredInstead: 'You cheered the room on instead',
@@ -2033,8 +1855,7 @@ export const en = keepDots({
 			singersThatNight: (n: number) => `${n} singers`,
 			railLabel: 'Recap cards, swipe for more',
 			cardOf: (i: number, n: number) => `Card ${i} of ${n}`,
-			save: 'Save picture',
-			loading: 'Loading your night'
+			save: 'Save picture'
 		}
 	},
 

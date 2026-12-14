@@ -27,7 +27,7 @@ test.describe('previewed', () => {
 		await page.goto('/you');
 		await expect(page.locator('html')).toHaveAttribute('data-text', '130');
 		const you = page.locator('[data-screen="G-29"]');
-		await clearOfNowBar(page, you.getByRole('link', { name: new RegExp(en.you.home.roomSettings) }), 'Room settings');
+		await clearOfNowBar(page, you.getByRole('link', { name: new RegExp(en.room.hub.title) }), 'Room settings');
 
 		await page.goto('/you/account');
 		const keep = page.locator('[data-screen="G-31"]').getByRole('switch', { name: en.you.account.keep });

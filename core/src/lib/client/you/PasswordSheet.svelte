@@ -97,7 +97,7 @@
 
 <ResponsiveSheet
 	open={true}
-	title={hasLogin ? p.titleChange : p.titleSet}
+	title={hasLogin ? t.you.account.changePw : p.titleSet}
 	size="auto"
 	data-screen="G-32"
 	data-region="sheet"
@@ -116,7 +116,7 @@
 		{#if hasLogin}
 			<div data-region="username-row" bind:this={userRow}>
 				<SettingsRow
-					label={u.row}
+					label={u.label}
 					helper={u.change}
 					control={{
 						kind: 'navigate',
@@ -174,7 +174,7 @@
 			</div>
 		{/if}
 		<div class="field">
-			<Label for="pw1">{p.pw1}</Label>
+			<Label for="pw1">{t.join.login.password}</Label>
 			<Input
 				id="pw1"
 				variant="enc"
@@ -226,7 +226,7 @@
 			size="action"
 			block
 			loading={saving}
-			loadingLabel={p.saving}
+			loadingLabel={t.state.saving}
 			offline={!online}><Check aria-hidden="true" />{p.save}</Button
 		>
 	{/snippet}

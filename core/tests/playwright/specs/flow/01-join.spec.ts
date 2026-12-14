@@ -43,7 +43,7 @@ test('flow 01, typed address: G-02 with no code; a wrong code says so; the TV’
 	const sam = await newPhone(world, browser);
 	await sam.goto('/join');
 	await expectScreen(sam, 'G-02');
-	await expect(sam.getByRole('heading', { name: j.code.title })).toBeVisible();
+	await expect(sam.getByRole('heading', { name: j.code.label })).toBeVisible();
 	// The boxes take focus once the page hydrates; keys typed before that are lost (#5562).
 	await expect(sam.getByRole('textbox')).toBeFocused();
 	await sam.keyboard.type(world.code === 'ZZZZ99' ? 'ZZZZ98' : 'ZZZZ99');

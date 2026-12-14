@@ -30,10 +30,10 @@ export function areaGroups(nav: boolean): AreaGroup[] {
 			id: 'party',
 			title: a.group.party,
 			areas: [
-				{ href: '/room/turns', label: a.turns, icon: 'queue', control: 'settings' },
-				{ href: '/room/phases', label: a.phases, icon: 'moon', control: 'phases' },
-				{ href: '/room/people', label: a.people, icon: 'people', control: 'people' },
-				{ href: '/room/crates', label: a.crates, icon: 'host', control: 'crates' }
+				{ href: '/room/turns', label: t.room.turns.title, icon: 'queue', control: 'settings' },
+				{ href: '/room/phases', label: t.host.control.phases.label, icon: 'moon', control: 'phases' },
+				{ href: '/room/people', label: t.host.control.people.label, icon: 'people', control: 'people' },
+				{ href: '/room/crates', label: t.host.control.crates.label, icon: 'host', control: 'crates' }
 			]
 		},
 		{
@@ -41,10 +41,10 @@ export function areaGroups(nav: boolean): AreaGroup[] {
 			title: a.group.tv,
 			areas: [
 				{ href: '/room/tv/lyrics', label: a.lyrics, icon: 'mic', control: 'settings' },
-				{ href: '/room/tv/behind', label: a.behind, icon: 'bolt', control: 'settings' },
+				{ href: '/room/tv/behind', label: t.room.behind.title, icon: 'bolt', control: 'settings' },
 				{ href: '/room/tv/screen', label: a.onScreen, icon: 'qr', control: 'settings' },
 				{ href: '/room/sound', label: a.sound, icon: 'guide', control: 'settings' },
-				{ href: '/room/screens', label: a.screens, icon: 'browse', control: 'screens' }
+				{ href: '/room/screens', label: t.host.control.screens.label, icon: 'browse', control: 'screens' }
 			]
 		}
 	];
@@ -52,8 +52,8 @@ export function areaGroups(nav: boolean): AreaGroup[] {
 	return [
 		{
 			id: 'tonight',
-			title: a.group.tonight,
-			areas: [{ href: '/room', label: a.ready, icon: 'check', control: null }]
+			title: t.room.sheet.tonight,
+			areas: [{ href: '/room', label: t.room.checks.heading, icon: 'check', control: null }]
 		},
 		...groups
 	];

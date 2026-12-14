@@ -145,7 +145,7 @@
 					>
 				{:else}
 					<button type="button" class="lnk" disabled aria-describedby={offId}>{t.crate.edit}</button>
-					<span id={offId} class="sub off"><Wifi aria-hidden="true" />{t.nowbar.reconnecting}</span>
+					<span id={offId} class="sub off"><Wifi aria-hidden="true" />{t.state.conn.chip}</span>
 				{/if}
 			</div>
 
@@ -183,7 +183,7 @@
 					<EmptyCard icon={Music} title={t.browse.empty.title}>
 						{#snippet actions()}
 							<Button variant="primary" size="tap" href={resolve('/search')}>{t.browse.empty.search}</Button>
-							<Button variant="quiet" size="tap" onclick={back}>{t.browse.empty.back}</Button>
+							<Button variant="quiet" size="tap" onclick={back}>{t.browse.back}</Button>
 						{/snippet}
 					</EmptyCard>
 				</div>

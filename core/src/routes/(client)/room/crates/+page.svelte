@@ -90,7 +90,7 @@
 	}
 </script>
 
-<RoomShell title={k.title} back="/room" control="crates" screen="C-12">
+<RoomShell title={t.host.control.crates.label} back="/room" control="crates" screen="C-12">
 	<Loading pending={list === undefined} label={t.state.loading.generic} shape="tiles" count={4}>
 		{#if list === null}
 			<div class="error" role="alert">

@@ -70,7 +70,7 @@
 		if (!pick || !song || sending) return;
 		// §5: a song already in your songs says so and the sheet closes, sending nothing.
 		if (mine) {
-			toast.info(t.toast.add.dup);
+			toast.info(t.errors.duplicate);
 			return onclose();
 		}
 		sending = true;

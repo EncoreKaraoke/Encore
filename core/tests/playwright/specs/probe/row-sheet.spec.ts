@@ -48,7 +48,7 @@ test.describe('previewed', () => {
 		await expect(sheet).toBeVisible({ timeout: 10_000 });
 		await expect(sheet).toContainText(en.line.sheetPlace(3));
 		await expect(sheet.getByRole('button')).toContainText([
-			en.line.sheetPlayNext,
+			en.line.menuPlayNext,
 			en.line.sheetRemove,
 			en.line.sheetRemovePerson
 		]);
@@ -69,7 +69,7 @@ test.describe('previewed', () => {
 		const xi = await turnOf(sam, 'Xi');
 		await sam.goto(`/line?row=${xi.id}`);
 		const sheet = sam.getByRole('dialog', { name: xi.title });
-		await sheet.getByRole('button', { name: en.line.sheetPlayNext }).click();
+		await sheet.getByRole('button', { name: en.line.menuPlayNext }).click();
 		await expect(sheet).toHaveCount(0);
 		await expect(toast(sam).getByText(en.toast.playsAfter(xi.title, 'Yan'))).toBeVisible({ timeout: 10_000 });
 		await expect(rows(sam).nth(1)).toContainText('Xi');
@@ -105,7 +105,7 @@ test.describe('previewed', () => {
 			await held;
 			await route.continue();
 		});
-		await confirm.getByRole('button', { name: en.line.rmPersonYes }).click();
+		await confirm.getByRole('button', { name: en.line.menuRemove }).click();
 		// The optimistic reorder has taken Xi's row out of the line; the sheet behind the confirm is still Xi's.
 		await expect(rowOf(sam, 'Xi')).toHaveCount(0);
 		await expect(sam.getByRole('dialog', { name: en.line.sheetGone })).toHaveCount(0);

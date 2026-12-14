@@ -110,7 +110,7 @@
 	}
 </script>
 
-<RoomShell title={k.title} back="/room" control="phases" screen="C-07">
+<RoomShell title={t.host.control.phases.label} back="/room" control="phases" screen="C-07">
 	{#if room && settings}
 		<section class="now" data-region="phase-now" aria-labelledby="c07-now">
 			<!-- The pressed card names the phase, so Right now is read, not shown, until a pick waits for the song's end

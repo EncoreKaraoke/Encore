@@ -140,7 +140,7 @@ export function pill(p: PillInput): Pill {
 					? 'clap'
 					: null;
 	// The pill's name still says it when focused: the banner is read once, as it shows.
-	const status = offline ? [n.reconnecting, text(line2)].filter(Boolean).join(SEP) : text(line2);
+	const status = offline ? [t.state.conn.chip, text(line2)].filter(Boolean).join(SEP) : text(line2);
 	return {
 		line1,
 		line2,
@@ -158,7 +158,7 @@ export function pill(p: PillInput): Pill {
 					: signLine1
 						? n.pillAriaNext(status)
 						: sung
-							? n.pillAria(who, forRoom ? `${song} (${t.line.forRoomAria})` : song, status)
+							? n.pillAria(who, forRoom ? `${song} (${t.line.menuForRoom})` : song, status)
 							: n.pillAriaNobody(status),
 		opens: inLine ? 'line' : 'song',
 		forRoom,
