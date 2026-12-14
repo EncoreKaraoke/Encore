@@ -10,15 +10,15 @@ import { ADMIN_COOKIE } from '../host-key';
 import { readDevice } from '../people/keep';
 import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE, type KeptDevice, type Person } from '../people/repository';
 import { nightEndedFor } from '../singers/leave';
-import { SESSION_COOKIE, type StoredSinger } from '../singers/repository';
+import { readSessionToken, SESSION_COOKIE, type StoredSinger } from '../singers/repository';
 
 export interface Caller {
 	/** A session cookie came with the request, live or not: Leave clears a stale one. */
 	readonly sessionCookie: boolean;
 	/** The singer the session cookie names, in any room and any night (Leave, /ended and history read this one). */
 	readonly session: StoredSinger | undefined;
-	/** {@link session}, only when joined to the room on now and from after its last End the night (#4740): what
-	 *  the singer the room's locks and its host are judged against (API-07). */
+	/** {@link session}, only when joined to the room on now and from after its last End the night (#4740): the
+	 *  singer the room's locks and its host are judged against (API-07). */
 	readonly singer: StoredSinger | undefined;
 	/** The session's seat is from before its room's last End the night. */
 	readonly nightEnded: boolean;
@@ -104,6 +104,15 @@ class RequestCaller implements Caller {
 
 export function resolveCaller(app: EncoreApp, req: Req): Caller {
 	return new RequestCaller(app, req);
+}
+
+/** The socket upgrade's caller: {@link resolveCaller} over the upgrade's Cookie header, so a socket's singer is read
+ *  by the same rule as a request's, and the session token the socket keeps (a Leave closes its sockets by it). Only the
+ *  session cookie is visible: the socket's caller sees neither the device nor the admin cookie (API-07), and sets none. */
+export function socketCaller(app: EncoreApp, request: Request, url: URL) {
+	const sessionToken = readSessionToken(request.headers.get('cookie'));
+	const cookies = { get: (name: string) => (name === SESSION_COOKIE ? sessionToken : undefined), set: () => {} };
+	return { caller: resolveCaller(app, { cookies, request, url }), sessionToken };
 }
 
 /** Puts {@link resolveCaller} on `event.locals.caller` behind a lazy getter, so a request that never reads it (an

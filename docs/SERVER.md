@@ -1113,11 +1113,14 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
   room's phase, night, screens, settings, start and history routes, `me` and `me/export`, search, library, process,
   audit and the lyrics routes read `caller` too, and so do the setup checks' routes (`joinedRef(caller)`, the
   singer as a PersonRef), End the night, the People routes (`peopleActor`), the screens' (`screensControl`), the
-  phone pages' AR-31 guard, Discover's load and the admin pages' gate (`requireHost`). Other routes still look the
-  caller up themselves until #5427's later slices move them. The kept-only routes (Keep me's Forget, the password,
-  sign out other phones) take `keptCallerOf(caller)`: the session's singer and this phone's device, naming one
-  person. The shelves, Leave, /ended and the admin routes that ask how this browser is an admin (`caller.adminVia`)
-  read it too, and `joinedSingerId`, `isHost`, `adminVia`, `keptCaller`, `historyOwner` and `roomCaller` are gone.
+  phone pages' AR-31 guard, Discover's load and the admin pages' gate (`requireHost`). The kept-only routes (Keep
+  me's Forget, the password, sign out other phones) take `keptCallerOf(caller)`: the session's singer and this
+  phone's device, naming one person. The shelves, Leave (`caller.sessionCookie`: no cookie at all is its 401), /ended,
+  the join's own-singer check, the admin door's refusal and the admin routes that ask how this browser is an admin
+  (`caller.adminVia`) read it too. The socket upgrade (`server.ts`) reads its singer through `socketCaller`, the same
+  `resolveCaller` over the upgrade's Cookie header, which shows it the session cookie alone (API-07). Nothing else
+  reads the session cookie to find who is asking: `session-cookie-reads.test.ts` fails on one, and the join's
+  comparison of the token it answers with is its only exception.
 
 - **One singer cookie: `encore_singer`.** It is written by exactly one writer, `setSessionCookie`
   (`src/lib/server/singers/session-cookie.ts`), which a join and Keep me call, and cleared by `cookies.delete`
@@ -1128,7 +1131,7 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
   cookie, so they are one singer. `POST /api/room/leave` replaces the singer's token (`endSession`), so no copy of
   the cookie resolves again, and releases every socket opened with it (`singer-sockets.ts`): each stops acting
   as them at once and every phone socket is closed, so its tab reconnects and asks `/api/me`. A socket's
-  singer is still fixed at upgrade, and re-checked at open in case a Leave landed in between. On the phone,
+  singer is still fixed at upgrade (`socketCaller`), and re-checked at open in case a Leave landed in between. On the phone,
   a tab that joins or leaves posts on the `encore-session` BroadcastChannel; every other tab, and any tab
   coming back to the front, asks `/api/me` again. A 401 is the join screen; a different singer reloads the
   tab as that singer.

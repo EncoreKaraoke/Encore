@@ -1,6 +1,7 @@
 // ENC-API-056 (D-18): the party is full. At the cap a new phone gets 409 room_full with the cap; a kept person
 // coming back gets in; ENCORE_MAX_PHONES overrides the setting and 0 means no cap.
 import { test, expect, afterEach } from 'bun:test';
+import { routeEvent } from '../../../server/http/route-event';
 import { POST } from '$routes/api/join/+server';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { SingerRepository } from '$lib/server/singers/repository';
@@ -58,7 +59,7 @@ function post({ displayName }: { displayName: string }) {
 		body: JSON.stringify({ code, opId: `cap-${++op}`, name: displayName, slot: 1 })
 	});
 	const cookies = { get: () => undefined, set: () => {}, delete: () => {} };
-	return POST({ request, cookies, url, getClientAddress: () => `10.2.0.${op}` } as never);
+	return POST(routeEvent({ request, cookies, url, getClientAddress: () => `10.2.0.${op}` }) as never);
 }
 
 test('D-18: at the cap a new phone gets 409 room_full with the cap; below it, a phone gets in', async () => {
@@ -137,13 +138,15 @@ test('D-18, D-33: the room preview says full and the cap, as a join would answer
 	const preview = async () => {
 		const url = new URL(`http://x/api/join/${code}`);
 		const cookies = { get: () => undefined };
-		const res = await previewGET({
-			url,
-			params: { code },
-			cookies,
-			request: new Request(url),
-			getClientAddress: () => '10.0.0.1'
-		} as never);
+		const res = await previewGET(
+			routeEvent({
+				url,
+				params: { code },
+				cookies,
+				request: new Request(url),
+				getClientAddress: () => '10.0.0.1'
+			}) as never
+		);
 		return ((await res.json()) as { data: unknown }).data;
 	};
 	const { person } = app.people.create('Jo', 1, T0);

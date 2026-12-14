@@ -8,10 +8,10 @@ import { adminRefused } from '$lib/server/host-gate';
 import { adminSessionOf, adminTokens } from '$lib/server/admin/session';
 import { errorLine } from '$lib/error-report';
 
-export const GET: RequestHandler = async ({ request, cookies }) => {
+export const GET: RequestHandler = async ({ request, cookies, locals }) => {
 	const app = getApp();
 	const session = adminSessionOf(app, adminTokens(request.headers.get('cookie')));
-	if (!session) return adminRefused(cookies);
+	if (!session) return adminRefused({ cookies, locals });
 	try {
 		return apiOk(adminSnapshot(app, session));
 	} catch (err) {

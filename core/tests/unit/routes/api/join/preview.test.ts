@@ -3,6 +3,7 @@
 // (online AND in this room), and ONE POPULATION, the same `roomMembership` the name check refuses from, so an away
 // member is named and the preview never says "free" for a name the join then refuses.
 import { test, expect, afterEach } from 'bun:test';
+import { routeEvent } from '../../../server/http/route-event';
 import { GET } from '$routes/api/join/[code]/+server';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
@@ -51,13 +52,15 @@ afterEach(() => {
 let nextAddress = 0;
 function call(code: string, cookies: Record<string, string> = {}, address = `10.0.0.${++nextAddress}`) {
 	const url = new URL(`http://x/api/join/${encodeURIComponent(code)}`);
-	return GET({
-		url,
-		params: { code },
-		request: new Request(url),
-		cookies: { get: (n: string) => cookies[n], set: () => {} },
-		getClientAddress: () => address
-	} as never);
+	return GET(
+		routeEvent({
+			url,
+			params: { code },
+			request: new Request(url),
+			cookies: { get: (n: string) => cookies[n], set: () => {} },
+			getClientAddress: () => address
+		}) as never
+	);
 }
 const data = async (r: Response) => ((await r.json()) as { data: JoinPreview }).data;
 

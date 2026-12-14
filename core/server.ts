@@ -16,7 +16,7 @@ import { IN_CONTAINER } from './src/lib/server/in-container';
 import { stateDirProblems } from './src/lib/server/state-dirs';
 import { mediaStoreProblem } from './src/lib/server/media/store-problem';
 import { getApp } from './src/lib/server/app';
-import { readSessionToken } from './src/lib/server/singers/repository';
+import { socketCaller } from './src/lib/server/http/caller';
 import { isForeignRoom, broadcastTopicFor } from './src/lib/server/realtime/room-scope';
 import { tvRoomId } from './src/lib/server/rooms/tv-room';
 import { tvIdOf, readTvScreen } from './src/lib/server/rooms/tv-seat';
@@ -134,9 +134,9 @@ const server = Bun.serve<SocketData>({
 			// Resolved from the session cookie at upgrade, NEVER a client claim; no singerId is an anonymous
 			// spectator. A TV binds via its join code instead. Mutations stay gated per command either way.
 			// See docs/SERVER.md#sessions-and-cookies.
-			const sessionToken = readSessionToken(req.headers.get('cookie'));
+			const { caller, sessionToken } = socketCaller(app, req, url);
 			app.people.seenOnSocket(req.headers.get('cookie'), app.now());
-			const me = app.singers.bySessionToken(sessionToken);
+			const me = caller.session;
 			const roomId =
 				role === 'tv'
 					? tvRoomId(url.searchParams.get('room'), (code) => app.rooms.byCode(code), app.activeRoomId)
