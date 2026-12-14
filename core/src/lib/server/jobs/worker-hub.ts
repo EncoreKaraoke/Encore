@@ -18,6 +18,7 @@ import type {
 	WorkerProfile
 } from '../../contract';
 import { PROTOCOL, capText, isWaiting, workerCatalogue, workerNotes } from '../../contract';
+import { DEFAULT_MODEL_PROFILE, normalizeOverrides, processSettingsOf } from '../../contract';
 import { releaseVersion } from '../release-version';
 import { publishStemFormat, toRelativeKey, stemOutputTag, stemTagOf, lyricsTagOf } from '../media/paths';
 import { queueSidecarTask } from '../media/sidecar';
@@ -46,6 +47,7 @@ import {
 	inheritsProcess,
 	hasCapableWorker,
 	settingsFor,
+	settingsOn,
 	type CapabilityFor
 } from './dispatch';
 import {
@@ -559,6 +561,9 @@ export class WorkerHub {
 	/** The keys a `shift` was sent, by song and the instrumental it was made from (#4514): a key is asked for once
 	 *  per stems, so one a worker failed or left out is shifted live rather than asked for on every tick. */
 	#keysTried = new Map<string, Set<number>>();
+	/** The pair each stems job's last assignment was sent (#4060), so its completion is ranked by what ran even when
+	 *  its worker has gone or an override or the profile changed meanwhile. A requeue's next assignment replaces it. */
+	#sentPair = new Map<string, Pick<ProcessSettings, 'defaultEngine' | 'defaultModel'>>();
 	/** Workers that refused a job as an action they do not know, so it is offered to another. */
 	#unknownTo = new Map<string, Set<string>>();
 	/** The version each refuser said hello with when it refused: a hello with another one forgets its refusals. */
@@ -581,7 +586,9 @@ export class WorkerHub {
 			off: (workerId) => deps.savedWorkers?.settings(workerId)?.off ?? [],
 			settings: () => this.#processSettings(),
 			busy: (workerId) => deps.jobs.listByStatus('assigned', 'running').some((j) => j.workerId === workerId),
-			params: (jobType, media, jobId) => assignParams(jobType, media, this.#processSettings(), jobId),
+			// What this worker's jobs are sent, so a Mac's test runs melband as its songs do (#4060).
+			params: (jobType, media, jobId, workerId) =>
+				assignParams(jobType, media, this.#settingsOn(this.#processSettings(), { jobType }, workerId), jobId),
 			writeRef: async (ref, bytes) => deps.writeRef?.(ref, bytes),
 			deleteRefs: async (refs) => deps.deleteRefs?.(refs),
 			now: () => deps.now()
@@ -604,6 +611,41 @@ export class WorkerHub {
 	#processSettings(): ProcessSettings | undefined {
 		const effective = this.#d.getSettings?.();
 		return effective ? dispatchSettings(effective) : undefined;
+	}
+
+	/** `job`'s settings on the worker that runs it (`settingsOn`): a Mac's first separation may run melband (#4060). */
+	#settingsOn(
+		settings: ProcessSettings | undefined,
+		job: Pick<Job, 'jobType' | 'pinEngine' | 'pinModel'>,
+		workerId: string | null | undefined
+	) {
+		const w = (workerId && this.#d.registry.get(workerId)) || undefined;
+		const profile = this.#d.getSettings?.()?.profile ?? DEFAULT_MODEL_PROFILE;
+		const stored = workerId ? this.#d.savedWorkers?.settings(workerId)?.overrides : undefined;
+		const own = stored ? normalizeOverrides(stored, profile).stems : undefined;
+		return settingsOn(
+			settings,
+			job,
+			w && {
+				capabilities: w.capabilities,
+				overridden: !!own && ('model' in own || 'engine' in own),
+				maxQualityRank: profile.maxQualityRank
+			}
+		);
+	}
+
+	/** The stems pair `jobId`'s live assignment was sent, if it is still assigned or running (#4060). */
+	sentPair(jobId: string): Pick<ProcessSettings, 'defaultEngine' | 'defaultModel'> | undefined {
+		return this.#sentPair.get(jobId);
+	}
+
+	/** What `job` ran with: the stems pair its last assignment was sent (`#sentPair`), or, with none kept (a restart),
+	 *  the pair its worker would get now. */
+	#ranWith(job: Job): ProcessSettings | undefined {
+		const settings = this.#processSettings();
+		const sent = this.#sentPair.get(job.id);
+		if (!sent) return this.#settingsOn(settings, job, job.workerId);
+		return { ...(settingsFor(settings, job) ?? processSettingsOf(DEFAULT_MODEL_PROFILE)), ...sent };
 	}
 
 	/** THE FOURTH TERMINAL PATH IS NOT THE HUB'S: the reaper fails a job whose lease expired for the last
@@ -1503,7 +1545,7 @@ export class WorkerHub {
 		this.#d.jobs.release(job.id);
 		// Deleted or evicted meanwhile: nothing to swap into, so its files are lost output.
 		if (!this.#d.mediaById.get(job.mediaId)?.instrumentalRef) return this.#retireOwnOutput(msg, job.mediaId);
-		this.#applyCompletion(job, msg, this.#processSettings());
+		this.#applyCompletion(job, msg, this.#ranWith(job));
 		this.#d.onMediaReady?.(job.mediaId);
 	}
 
@@ -1525,7 +1567,9 @@ export class WorkerHub {
 		});
 		this.#trails.delete(msg.jobId);
 		this.#unknownTo.delete(msg.jobId);
-		const settings = this.#processSettings();
+		// What THIS job ran with on its worker, so a Mac's melband is ranked as melband and queues no tied upgrade (#4060).
+		const settings = this.#ranWith(job);
+		this.#sentPair.delete(job.id);
 		// Evicted meanwhile (#4029), as in #swapHeld: publishing would call an unmade song made, so its files are lost output.
 		const remakes = reSeparates(job.jobType) || job.jobType === 'align-remake';
 		const gone = remakes && !this.#d.mediaById.get(job.mediaId)?.instrumentalRef;
@@ -1562,10 +1606,11 @@ export class WorkerHub {
 	#applyCompletion(
 		job: Job,
 		msg: Extract<WorkerMessage, { type: 'job:complete' }>,
+		/** The job's own (`#settingsOn`): pinned and Mac pairs already applied. */
 		settings: ProcessSettings | undefined
 	): void {
 		if (job.jobType === 'shift') return this.#applyKeys(job, msg);
-		const separator = separatorFor(job.jobType, settingsFor(settings, job));
+		const separator = separatorFor(job.jobType, settings);
 		let replaced: string[] = [];
 		let lost = false;
 		if (publishesInstrumental(job.jobType)) {
@@ -1663,6 +1708,7 @@ export class WorkerHub {
 		if (!this.#owns(job, msg) || job.status !== 'running') return;
 		this.#unservableSince.delete(msg.jobId); // terminal or requeue — prune stale unservable tracking
 		this.#unknownTo.delete(msg.jobId);
+		this.#sentPair.delete(msg.jobId); // a requeue's next assignment keeps its own
 		this.#trails.delete(msg.jobId); // the attempt closes, and its trail with it (#3805)
 		const attempts = job.attempts + 1;
 		if (msg.retryable && !attemptsExhausted(attempts, job.maxAttempts)) {
@@ -1806,10 +1852,13 @@ export class WorkerHub {
 	 *  job:assign. Idempotent — safe after any event that frees capacity or enqueues work. */
 	dispatch(): void {
 		const now = this.#d.now();
-		// Trails of jobs the reaper requeued or failed, or that were cancelled, would leak or reach the next attempt.
-		for (const id of this.#trails.keys()) {
-			const s = this.#d.jobs.byId(id)?.status;
-			if (s !== 'assigned' && s !== 'running') this.#trails.delete(id);
+		// Trails and sent pairs of jobs the reaper requeued or failed, or that were cancelled, would leak or reach
+		// the next attempt.
+		for (const map of [this.#trails, this.#sentPair]) {
+			for (const id of map.keys()) {
+				const s = this.#d.jobs.byId(id)?.status;
+				if (s !== 'assigned' && s !== 'running') map.delete(id);
+			}
 		}
 		// A job cancelled while queued never reaches the hub's terminal paths, so its tracking goes here (#4786),
 		// before the early return: an empty queue is exactly when the last one was cancelled.
@@ -1855,7 +1904,12 @@ export class WorkerHub {
 				continue;
 			}
 			if (pending.jobType === 'shift') this.#keysAsked(media!, keys);
-			const params = assignParams(pending.jobType, media, settingsFor(settings, pending), pending.id, keys);
+			const own = this.#settingsOn(settings, pending, workerId);
+			const params = assignParams(pending.jobType, media, own, pending.id, keys);
+			if (pending.jobType === 'stems') {
+				const { defaultEngine, defaultModel } = own ?? processSettingsOf(DEFAULT_MODEL_PROFILE);
+				this.#sentPair.set(pending.id, { defaultEngine, defaultModel });
+			}
 			// The REQUEST, not the truth: a worker's own resolved model overwrites these via reportFacts. The
 			// worker's profile is stamped HERE so a failed or abandoned attempt still says what it ran on.
 			const profile = this.#d.registry.get(workerId)?.profile ?? {};
