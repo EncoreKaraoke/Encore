@@ -3480,7 +3480,8 @@ instead of shifting it live on its audio thread (#2546). The worker side is docs
 - **Once per stems.** A key is asked for once per instrumental (`#keysTried`, in memory). A worker that fails or
   leaves one out does not get asked again on every tick. A TV that can shift plays that key live, as it always has;
   for one that can't, `Turn.keyUnmade` (`WorkerHub.keyUnmade`: tried, not made, nothing still making it) lets On
-  deck say "Can't make +2".
+  deck say "Can't make +2". A `shift` sends no `media:status`, so its terminal failure (`reportTerminalFailure`'s
+  `keysEnded`) republishes the room as a completion does; a retry that requeues still reads as making.
 - **Silent.** `shouldBroadcastProcess` is false for `shift`, so phones never see it and the song stays ready. It
   is left out of ready-in estimates and the pick-to-ready metric (it has its own process id).
 - **What it records.** `media.madeKeys` (`made_keys`, JSON) holds `{ from, made: [{ key, instrumental?, guideMix? }] }`.

@@ -38,6 +38,7 @@ function harness(queue: Entry[], capabilities = ['stems', 'shift']) {
 	const sent: WorkerCommand[] = [];
 	const broadcasts: ServerEvent[] = [];
 	const deleted: string[][] = [];
+	const synced: string[] = [];
 	const clock = { at: T0 };
 	const hub = new WorkerHub({
 		jobs,
@@ -49,10 +50,11 @@ function harness(queue: Entry[], capabilities = ['stems', 'shift']) {
 		deleteRefs: (refs) => void deleted.push(refs),
 		now: () => clock.at,
 		queueEntries: () => queue,
-		currentEntryId: () => null
+		currentEntryId: () => null,
+		onMediaReady: (mediaId) => void synced.push(mediaId)
 	});
 	hub.handle({ type: 'worker:hello', workerId: 'w1', capabilities, concurrency: 1, version: '1', protocol: PROTOCOL });
-	return { hub, jobs, mediaById, sent, broadcasts, deleted, clock };
+	return { hub, jobs, mediaById, sent, broadcasts, deleted, clock, synced };
 }
 
 /** The reaper's ticks until the wanted keys have held still for KEY_SETTLE_MS (#5645), as a singer's last tap does. */
@@ -294,6 +296,24 @@ test('a key sent and failed reads as unmade, with nothing still making it; one b
 	h.hub.handle({ type: 'job:failed', workerId: 'w1', jobId: id, error: 'no rubberband', retryable: false });
 	expect(h.hub.keyUnmade('m1', 2)).toBe(true);
 	expect([h.hub.keyUnmade('m1', 0), h.hub.keyUnmade('m1', 3)]).toEqual([false, false]);
+});
+
+test('a key that fails for good republishes the room, so On deck stops saying it is being made; a retry does not', () => {
+	const h = harness([{ id: 'e1', status: 'queued', mediaId: 'm1', keyShift: 2 }]);
+	ask(h);
+	h.hub.dispatch();
+	const id = assigns(h.sent)[0]!.jobId;
+	h.hub.handle({ type: 'job:accept', workerId: 'w1', jobId: id });
+	h.hub.handle({ type: 'job:failed', workerId: 'w1', jobId: id, error: 'busy', retryable: true });
+	expect(h.synced).toEqual([]); // requeued: still making
+	h.clock.at += 60_000;
+	h.hub.dispatch();
+	const again = assigns(h.sent).at(-1)!.jobId;
+	h.hub.handle({ type: 'job:accept', workerId: 'w1', jobId: again });
+	h.hub.handle({ type: 'job:failed', workerId: 'w1', jobId: again, error: 'no rubberband', retryable: false });
+	expect(h.synced).toEqual(['m1']);
+	expect(h.hub.keyUnmade('m1', 2)).toBe(true);
+	expect(h.broadcasts.filter((e) => e.type === 'media:status')).toEqual([]); // the song itself stays ready
 });
 
 test('only the file the TV plays is made: a guide mix alone is a key the song plays, an instrumental alone is not', () => {

@@ -372,6 +372,9 @@ export interface TerminalFailureDeps {
 	 *  `hydrateMediaCatalog` wins at boot off the stored columns — skip it and a restart resurrects the
 	 *  stranding, with nothing a user can do to clear it. */
 	persist?: (mediaId: string) => void;
+	/** A `shift` broadcasts no status, so its end republishes the room: On deck's "+2 · making" turns to
+	 *  "Can't make +2" (`Turn.keyUnmade`), as a completion turns it to "+2 ready" (#5645). */
+	keysEnded?: (mediaId: string) => void;
 }
 
 /** One place, so all three death paths settle identically: settle the gate, broadcast `media:status`, log
@@ -409,6 +412,7 @@ export function reportTerminalFailure(job: Job, cause: TerminalFailureCause, dep
 			`type=${job.jobType} attempts=${job.attempts} reason=${job.error ?? 'unknown'}`
 	);
 	cleanJobWork(job.id);
+	if (job.jobType === 'shift') deps.keysEnded?.(job.mediaId);
 	return settled;
 }
 

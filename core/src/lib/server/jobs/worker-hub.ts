@@ -683,7 +683,8 @@ export class WorkerHub {
 		return {
 			broadcast: (e) => this.#d.broadcast(e),
 			mediaById: this.#d.mediaById,
-			persist: (mediaId) => this.#d.persistMedia?.(mediaId)
+			persist: (mediaId) => this.#d.persistMedia?.(mediaId),
+			keysEnded: (mediaId) => this.#d.onMediaReady?.(mediaId)
 		};
 	}
 
