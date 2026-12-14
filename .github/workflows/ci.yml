@@ -10,14 +10,16 @@
 # suites, 05 §4.3) when it touches what they drive (`flow`), core-tv (the TV's text fit in 3 shards) on `flow` or
 # `tvperf`, and tv-perf (the TV's timing traces, ENC-TVP-012, in core-gate) when it touches the TV (the `tvperf`
 # filter). gate:measured runs on every push to
-# main (nightly.yml re-checks main each night). A push to a release branch, or a run by hand, runs everything plus
+# main (nightly.yml re-checks main each night). A push to main runs core-parity, core-component and core-tv only for
+# a change no PR head ran them for (see `changes`). A push to a release branch, or a run by hand, runs everything plus
 # core-tv-release (tv-perf on a release build, 05 §4.9).
 #
 # `core-gate` runs on every PR and passes when its jobs passed or were skipped, so a skipped PR never waits on
 # "Expected".
 #
 # In the merge queue (docs/CONTRIBUTING.md#merging) a group runs the `core` filter's jobs only: core, core-lint,
-# css-baseline and tv-bundle. The Playwright legs ran on the PR head, and the push to main runs them again.
+# css-baseline and tv-bundle. The Playwright legs ran on the PR head; the push to main runs them only for a
+# server-only change, and nightly.yml re-runs them all.
 name: CI
 
 on:
@@ -56,27 +58,41 @@ jobs:
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # checks: read for `legs`, which reads each merged PR head's check runs. The rest as the workflow's.
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
     outputs:
-      # A push to main always runs everything; a PR or a queue group runs what its filter matches.
+      # A push to main runs everything, the three Playwright legs below as `legs` decides; a PR or a queue group runs
+      # what its filter matches.
       core: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && 'true' || steps.filter.outputs.core }}
+      # The three Playwright legs (component, tv, parity) on a push to main: `steps.legs` (scripts/push-legs.mjs) runs
+      # a leg when any PR squashed into the push did not pass it on its own head, so a change its PR trigger missed
+      # still runs it here, PR by PR in a batched push. A leg every PR head passed is skipped; two such PRs that only
+      # break together are caught by nightly.yml instead. A release branch or a run by hand runs them always, and so
+      # does a push whose `legs` step wrote nothing.
       # core-component's PR trigger (#4039): `ui`, or the fixture door its app-route specs load states through (shard
       # 5, #4045). Any other server-only PR skips it, as it skips core-parity, and is caught on the main push instead.
       # This and the triggers below are off in the queue.
       component: >-
-        ${{ github.event_name != 'merge_group' && (github.event_name != 'pull_request' && 'true' ||
-        (steps.filter.outputs.ui == 'true' || steps.filter.outputs.fixtures == 'true') && 'true') || 'false' }}
+        ${{ github.event_name != 'merge_group' && (github.event_name == 'pull_request' &&
+        ((steps.filter.outputs.ui == 'true' || steps.filter.outputs.fixtures == 'true') && 'true' || 'false') ||
+        steps.legs.outputs.component || 'true') || 'false' }}
       # core-tv's PR trigger: `ui`, the fixture door that stages each T- state, or the TV specs. A server-only PR is
       # caught on the main push and by Probes, so a PR that changes no client code spends no TV shards.
       tv: >-
-        ${{ github.event_name != 'merge_group' && (github.event_name != 'pull_request' && 'true' ||
-        (steps.filter.outputs.ui == 'true' || steps.filter.outputs.fixtures == 'true' ||
-        steps.filter.outputs.tvspec == 'true') && 'true') || 'false' }}
+        ${{ github.event_name != 'merge_group' && (github.event_name == 'pull_request' &&
+        ((steps.filter.outputs.ui == 'true' || steps.filter.outputs.fixtures == 'true' ||
+        steps.filter.outputs.tvspec == 'true') && 'true' || 'false') ||
+        steps.legs.outputs.tv || 'true') || 'false' }}
       # core-parity's PR trigger (05 §4.9): what renders a pixel the pairs compare (the fixture states they render
       # included), or the harness that judges it. A server-only change is caught on the main push instead, as probes
       # and gate:measured are.
       parity: >-
-        ${{ github.event_name != 'merge_group' && (github.event_name != 'pull_request' && 'true' ||
-        (steps.filter.outputs.parity == 'true' || steps.filter.outputs.fixtures == 'true') && 'true') || 'false' }}
+        ${{ github.event_name != 'merge_group' && (github.event_name == 'pull_request' &&
+        ((steps.filter.outputs.parity == 'true' || steps.filter.outputs.fixtures == 'true') && 'true' || 'false') ||
+        steps.legs.outputs.parity || 'true') || 'false' }}
       # core-fuzz's PR trigger: what the fuzzer and the behaviour suites drive (server, party, client, routes). The
       # design system, gallery and CSS are core-component's and core-parity's, and caught on the main push too.
       flow: >-
@@ -94,6 +110,20 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # A push to main reads the PRs it squashed, over the API: only the script is checked out, at depth 1.
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: core/scripts/push-legs.mjs
+          sparse-checkout-cone-mode: false
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        id: legs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+        run: node core/scripts/push-legs.mjs "$BEFORE" "$AFTER"
       # A change that touches only the worker cannot change core's result. The README and docs/ stay in,
       # because core's `readme.test.ts` checks every link the README makes into them.
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -432,8 +462,10 @@ jobs:
   core-tv:
     name: core-tv (${{ matrix.shard }}/3)
     needs: changes
+    # `tvperf` widens only a PR's trigger: every other run already reads `tv`, which a push to main sets as above.
     if: >-
-      (needs.changes.outputs.tv == 'true' || needs.changes.outputs.tvperf == 'true') &&
+      (needs.changes.outputs.tv == 'true' ||
+      github.event_name == 'pull_request' && needs.changes.outputs.tvperf == 'true') &&
       github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     timeout-minutes: 30

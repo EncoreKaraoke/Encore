@@ -29,7 +29,7 @@ CI is `.github/workflows/ci.yml` (`gate:measured` in the `core` job, on a push t
 behaviour suites in its own `core-fuzz` job beside it, on an `ENCORE_FIXTURES=1` build) on every pull request
 that touches more than `worker/**` and the worker/nightly/ml workflow files (its `changes` path filter), and
 `.github/workflows/nightly.yml` (side by side, one job each: `--project=gate --project=flow --project=probe` in 4
-shards, `component`, `parity`, and the parity matrix as its own job in 3 shards; dispatch it alone with `matrix_only`,
+shards, `component`, `parity`, `tv`, and the parity matrix as its own job in 3 shards; dispatch it alone with `matrix_only`,
 narrowed by a `screens` grep). A failing night opens one issue per failing project, labelled `redesign`, or comments on the one already
 open (`scripts/nightly-failures.mjs` reads the JSON reports, QA-036). On a pull request `core-fuzz` runs
 only when its `flow` filter matches: `core/**` outside the design system, design tokens, gallery, CSS, component and
@@ -180,9 +180,10 @@ The TV's pairs:
 Screen builders: mark each song card `[data-song-card]`, in the same order as the prototype's `.songcard` elements.
 The test then compares them card by card, each at 0.1 % of pixels (DL-BLD-10), and fails when the counts differ.
 CI runs the whole `parity` project (the pairs, the harness, quality and song-card specs) in the `core-parity` job,
-in 3 shards, `core-parity (1/3)` to `(3/3)` (ENC-QA-031, 05 §4.9), on every push to `main`, and on a PR that touches what renders: routes, components, client
+in 3 shards, `core-parity (1/3)` to `(3/3)` (ENC-QA-031, 05 §4.9), on a push to `main` that merges a PR whose own head did not pass it (`scripts/push-legs.mjs`, PR by PR), and on a PR that touches what renders: routes, components, client
 code, design, copy, CSS, `app.html`, `static/`, `package.json` and `bun.lock`, the parity tests, the Playwright config
-and image, or `ci.yml` (the `parity` filter). A server-only PR is caught on the main push instead. It runs on an
+and image, or `ci.yml` (the `parity` filter). A server-only PR is caught on the main push instead; two
+PRs that each ran it and only break together are caught nightly. It runs on an
 internal Docker network with no route out, as `probes.yml` does. A screen over its threshold fails it (`tests/parity/match.ts`;
 `harness.spec.ts` › "ENC-QA-031 …"). Branch protection requires it from phase 4.
 
