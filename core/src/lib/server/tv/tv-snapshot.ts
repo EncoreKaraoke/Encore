@@ -39,7 +39,6 @@ import { TV_NOTICE_MS } from './tv-notices';
 
 /** D-47: the holds the TV shows, as server constants in the snapshot (OD-19 changes two numbers here). */
 export const TV_TIMINGS: TvTimings = {
-	songIntroMs: 5_000,
 	noticeMs: TV_NOTICE_MS,
 	bandMs: 5_000,
 	featuredMs: 10_000,

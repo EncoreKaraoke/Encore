@@ -1244,8 +1244,8 @@ function betweenSongs(room: FixtureRoom, name: string, nowMs: number, at?: Momen
 	}
 }
 
-/** T-03's states (#2112, the prototype's picks): a turn takes the stage in its intro, which ends `songIntroMs` from
- *  now. `T-03` the first in the line; `/duet` Bartholomew & Anne-Marie at a crowd moment (Bartholomew's turn, Anne-Marie
+/** T-03's states (#2112, the prototype's picks): a turn takes the stage in its intro, which ends 5 s from now
+ *  (`INTRO_FIXTURE_MS`). `T-03` the first in the line; `/duet` Bartholomew & Anne-Marie at a crowd moment (Bartholomew's turn, Anne-Marie
  *  with him), else Priya & Mina's; `/room` the first in the line as a room song; `/last` Sam's, the night's last. */
 function introOnStage(room: FixtureRoom, name: string, nowMs: number, at: Moment): void {
 	const s = room.snapshot;
@@ -1283,8 +1283,9 @@ function introOnStage(room: FixtureRoom, name: string, nowMs: number, at: Moment
 		s.room.lastCall = true;
 		s.turns = [];
 	}
-	room.tv.introEndsAt = nowMs + (leadIn ? (LEAD_IN_FIXTURE_SEC - 2) * 1000 : TV_TIMINGS.songIntroMs);
+	room.tv.introEndsAt = nowMs + (leadIn ? (LEAD_IN_FIXTURE_SEC - 2) * 1000 : INTRO_FIXTURE_MS);
 }
+const INTRO_FIXTURE_MS = 5_000;
 
 /** The lead-in fixtures' first sung line, seconds (T-03 test 11, G-24-AT-17). */
 const LEAD_IN_FIXTURE_SEC = 8;

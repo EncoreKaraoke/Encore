@@ -24,6 +24,8 @@ export interface TvChannelStore {
 	rev: number;
 	retryAt: number | null;
 	clockOffsetMs: number;
+	/** The socket is open and its hello not yet answered: the room shown may be stale (T-16 §5). */
+	catchingUp: boolean;
 }
 
 /** The TV screen's own store (ENC-TVF-001, `$lib/tv/tv-store`): the TV channel's snapshot and every delta. */
@@ -207,6 +209,8 @@ export class PartyClient {
 	#o: PartyClientOptions & Required<Pick<ChannelOptions, Defaulted>>;
 	/** The phone's party store: what only a phone's socket writes (catching up, `starting`, the turns that were yours). */
 	#phone: PartyStore | null;
+	/** The TV page's link store (`catchingUp`); none on a TV channel with no screen store. */
+	#tvLink: TvChannelStore | null;
 	/** This channel's own frames, read off the socket, and its coalescer's queue. */
 	#ch: { read(data: string): void; clear(): void };
 	#schedule: Schedule;
@@ -239,6 +243,7 @@ export class PartyClient {
 			...o
 		};
 		this.#phone = o.role === 'phone' ? o.store : null;
+		this.#tvLink = o.role === 'tv' && o.tv ? o.store : null;
 		this.#schedule = scheduleOf(o);
 		this.#ch = this.#channel(o);
 	}
@@ -312,6 +317,7 @@ export class PartyClient {
 
 	#caughtUp(): void {
 		if (this.#phone?.catchingUp) this.#phone.catchingUp = false;
+		if (this.#tvLink?.catchingUp) this.#tvLink.catchingUp = false;
 	}
 
 	/** Until this page's first socket opens: a TV says `fresh=1` once, so the server treats it as a reload (D-48). */
@@ -426,6 +432,8 @@ export class PartyClient {
 			);
 			// #5205: a phone back from a drop is caught up by the hello's answer, not by the socket opening.
 			if (this.#phone && catchUp) this.#phone.catchingUp = true;
+			// T-16 §5: a TV leaves T-16 on the room its hello is answered with, whole or caught up.
+			if (this.#tvLink) this.#tvLink.catchingUp = true;
 			// A refused screen asking again stays `full` until its snapshot says it is in.
 			this.#setConnection(this.#full ? 'full' : 'online');
 			this.#beat();
@@ -595,6 +603,8 @@ export class PartyClient {
 		if (this.#closed) return;
 		this.#setConnection(this.#o.isOnline() ? 'reconnecting' : 'offline');
 		this.#o.onDrop?.();
+		// TV-43 (T-16 §12): a hidden TV page asks again when it is shown (`#onVisible`), not on the backoff.
+		if (this.#o.role === 'tv' && this.#bound && !this.#o.isVisible()) return this.#retryAt(null);
 		const base = BACKOFF_MS[Math.min(this.#attempt, BACKOFF_MS.length - 1)]!;
 		this.#attempt++;
 		const wait = base * (0.8 + 0.4 * this.#o.random());

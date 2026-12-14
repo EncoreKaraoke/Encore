@@ -101,16 +101,18 @@
 	h2 {
 		margin: 0;
 	}
+	/* T-11's type (RecapCard, the prototype's `.stat`; #4954): a sign-face title, a black stat at .9. */
 	.title {
+		font-family: var(--enc-font-family-sign);
 		font-size: var(--enc-font-size-tv960-name);
-		font-weight: var(--enc-font-weight-semibold);
+		font-weight: var(--enc-font-weight-bold);
 	}
 	.stat {
 		font-family: var(--enc-font-family-sign);
 		font-size: var(--enc-font-size-tv960-sign);
-		font-weight: var(--enc-font-weight-bold);
+		font-weight: var(--enc-font-weight-black);
 		font-variant-numeric: tabular-nums;
-		line-height: 1;
+		line-height: 0.9;
 	}
 	.sub {
 		color: var(--enc-color-text-secondary);
