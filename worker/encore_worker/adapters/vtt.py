@@ -13,12 +13,13 @@ from encore_worker.domain.document import Segment
 from encore_worker.domain.lyrics.clean import clean_segments
 
 
-def parse_vtt(text: str) -> tuple[Segment, ...]:
+def parse_vtt(text: str, *, authored: bool = False) -> tuple[Segment, ...]:
     """Cues from a WebVTT or SRT body, with YouTube's ROLLING auto-caption shape handled.
 
-    One parser for both formats, body lines joined with SPACES, and four rules for a roll-up — each of them a
-    defect the parser this replaced had: docs/arch/05-worker.md §6.1, with the counts in LOG.md, "Caption
-    cues: the two populations a duration floor separates".
+    One parser for both formats, body lines joined with SPACES (with NEWLINES in an `authored` track: a
+    person's own line breaks), and four rules for a roll-up — each of them a defect the parser this replaced
+    had: docs/arch/05-worker.md §6.1, with the counts in LOG.md, "Caption cues: the two populations a duration
+    floor separates".
     """
     blocks: list[tuple[tuple[float, float], list[str]]] = []
     open_at: tuple[float, float] | None = None
@@ -50,7 +51,7 @@ def parse_vtt(text: str) -> tuple[Segment, ...]:
     rolling = _track_roll(blocks).certain
     cues: list[dict[str, object]] = []
     for span, lines in blocks:
-        cue = _cue_of(span, lines, previous=cues[-1] if cues else None, rolling=rolling)
+        cue = _cue_of(span, lines, previous=cues[-1] if cues else None, rolling=rolling, authored=authored)
         if cue is not None:
             cues.append(cue)
     # CAPTION FORMAT IS NOT LYRIC, and published unfiltered it was drawn on the television as words to sing
@@ -104,11 +105,12 @@ def _cue_of(
     previous: Mapping[str, object] | None,
     *,
     rolling: bool,
+    authored: bool = False,
 ) -> dict[str, object] | None:
     """One cue, or None when it carries no words, is a roll-up marker, or is all carried-over text.
 
     `previous` is the last cue this parse KEPT and `rolling` is the WHOLE TRACK's verdict, decided before the
-    first cue is built; both choices are docs/arch/05-worker.md §6.1.
+    first cue is built; both choices are docs/arch/05-worker.md §6.1, as is an `authored` cue's kept breaks.
     """
     start, end = span
     if end - start < MIN_CUE_SEC:
@@ -119,7 +121,7 @@ def _cue_of(
     lines = _rolled(lines, previous, rolling=rolling)
     if not lines:
         return None
-    text = " ".join(lines).strip()
+    text = ("\n" if authored else " ").join(lines).strip()
     if not text:
         return None
     cue: dict[str, object] = {"start": start, "end": end, "text": text}

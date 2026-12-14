@@ -76,11 +76,58 @@ export interface RowTiming {
 	words: TimedWord[];
 }
 
+/** A unit a line is cut at; `joins` when it runs straight on into the next, as a piece of a unit too wide for a row. */
+type Unit = LyricWord & { joins?: true };
+const gapAfter = (words: readonly Unit[], i: number) => (words[i]!.joins ? '' : wordGap(words, i));
+
+// Made on the first unit too wide for a row, not at load: ICU's break data costs a TV's boot (#3922).
+let wordSegments: Intl.Segmenter | undefined;
+let graphemes: Intl.Segmenter | undefined;
+
+/** #5655: a unit wider than a row (unspaced Thai, a long word) in pieces a row can hold: its words (`Intl.Segmenter`,
+ *  Thai by its dictionary), and a word still too wide in graphemes. Each piece takes its share of the unit's time by
+ *  letters and runs on into the next, so the text reads as before. */
+function piecesOf(w: LyricWord, max: number): Unit[] {
+	if (widthOf(w.word) <= max) return [w];
+	wordSegments ??= new Intl.Segmenter(undefined, { granularity: 'word' });
+	graphemes ??= new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+	const parts = [...wordSegments.segment(w.word)].flatMap(({ segment }) =>
+		widthOf(segment) <= max ? [segment] : [...graphemes!.segment(segment)].map((g) => g.segment)
+	);
+	const letters = (s: string) => [...s].length;
+	const total = letters(w.word);
+	let at = 0;
+	return parts.map((word, i) => {
+		const start = w.start + ((w.end - w.start) * at) / total;
+		at += letters(word);
+		const end = w.start + ((w.end - w.start) * at) / total;
+		return i < parts.length - 1 ? { word, start, end, joins: true } : { word, start, end };
+	});
+}
+
+/** #5656: a line's words in parts at its text's own line breaks (an authored caption cue's lines), each part cut into
+ *  rows of its own. A break is placed by the letters before it, so a line whose words don't spell its text stays one
+ *  part. */
+function partsAtBreaks(text: string, words: LyricWord[]): LyricWord[][] {
+	const letters = (s: string) => [...s.replace(/\s/g, '')].length;
+	const lines = text.split('\n').filter((s) => s.trim());
+	if (lines.length < 2) return [words];
+	const ends = lines.slice(0, -1).map((_, i) => letters(lines.slice(0, i + 1).join('')));
+	const parts: LyricWord[][] = [[]];
+	let seen = 0;
+	for (const w of words) {
+		if (seen === ends[parts.length - 1]) parts.push([]);
+		parts.at(-1)!.push(w);
+		seen += letters(w.word);
+	}
+	return seen === letters(text) && parts.length === lines.length ? parts : [words];
+}
+
 /** The first cut of a too-long line: the word boundary nearest `share` of its text by width whose first row fits
  *  `max` (any, when its first unit alone is wider), and one that leaves no closing mark or small kana starting a row or
  *  opening mark ending one when there is one. */
-function splitAt(words: readonly LyricWord[], share: number, max: number): number {
-	const text = words.map((w, i) => w.word + wordGap(words, i));
+function splitAt(words: readonly Unit[], share: number, max: number): number {
+	const text = words.map((w, i) => w.word + gapAfter(words, i));
 	const total = widthOf(text.join('').trimEnd());
 	let at = 0;
 	let best = [0, Infinity];
@@ -96,13 +143,13 @@ function splitAt(words: readonly LyricWord[], share: number, max: number): numbe
 	return allowed[1] === Infinity ? best[0]! : allowed[0]!;
 }
 
-function rowOf(words: readonly LyricWord[]): { text: string; timing: RowTiming } {
+function rowOf(words: readonly Unit[]): { text: string; timing: RowTiming } {
 	let text = '';
 	const timed = words.map((w, i) => {
 		const from = text.length;
 		text += w.word;
 		const to = text.length;
-		if (i < words.length - 1) text += wordGap(words, i);
+		if (i < words.length - 1) text += gapAfter(words, i);
 		return { start: w.start, end: w.end, from, to };
 	});
 	return { text, timing: { start: timed[0]!.start, end: timed.at(-1)!.end, words: timed } };
@@ -111,12 +158,16 @@ function rowOf(words: readonly LyricWord[]): { text: string; timing: RowTiming }
 /** TV-08: one row, or as many as a line over `max` width units (`widthOf`) needs, cut evenly by width: two split near
  *  the middle, three near each third (#5641: a row the stage had to wrap lit all its visual lines at once). */
 export function splitRows(words: readonly LyricWord[], max = ROW_MAX_CHARS): { text: string; timing: RowTiming }[] {
-	return cutRows(words, max, 0);
+	return cutRows(
+		words.flatMap((w) => piecesOf(w, max)),
+		max,
+		0
+	);
 }
 /** `n` rows at least: the rest of a line keeps the count its first cut was made for. A cut drops the gap at it, so
  *  `rows` rows hold `rows × (max + 1) − 1` units; a row that still comes out wider is cut again. */
-function cutRows(words: readonly LyricWord[], max: number, n: number): { text: string; timing: RowTiming }[] {
-	const text = words.map((w, i) => w.word + wordGap(words, i)).join('');
+function cutRows(words: readonly Unit[], max: number, n: number): { text: string; timing: RowTiming }[] {
+	const text = words.map((w, i) => w.word + gapAfter(words, i)).join('');
 	const width = widthOf(text.trimEnd());
 	const rows = Math.max(n, Math.ceil((width + 1) / (max + 1)));
 	if (rows < 2 || words.length < 2) return [rowOf(words)];
@@ -190,7 +241,8 @@ export function buildLines(doc: LyricsDoc, duet: boolean, o: { fontScale?: numbe
 		const swept = !kept.length && !!bounds && bounds[1] > bounds[0];
 		const words = swept ? sweptWords(line.text, bounds) : kept;
 		if (!words.length || !bounds) return [];
-		const rows = splitRows(words, rowCap(!!part[i], o.fontScale, o.look));
+		const cap = rowCap(!!part[i], o.fontScale, o.look);
+		const rows = partsAtBreaks(line.text, words).flatMap((p) => splitRows(p, cap));
 		// A swept line's reading sweeps the same span whole, in step with the line.
 		const [start, end] = bounds;
 		const readingTiming =

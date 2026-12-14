@@ -148,7 +148,7 @@ class TextSources(StepCore):
             path = os.path.join(job.media_dir, keys.raw_caption_key(job.media_id, kind, ext))
             if os.path.isfile(path):
                 with open(path, encoding="utf-8", errors="replace") as handle:
-                    return cli.parse_vtt(handle.read())
+                    return cli.parse_vtt(handle.read(), authored=kind == "captions")
         return ()
 
     def _caption_ref(self, job: JobRef, cues: Sequence[Segment], *, automatic: bool) -> TextRef | None:

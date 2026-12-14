@@ -509,7 +509,7 @@ class YtDlpCaptions:
                 flush=True,
             )
         with open(path, encoding="utf-8", errors="replace") as handle:
-            return parse_vtt(handle.read())
+            return parse_vtt(handle.read(), authored=not automatic)
 
 
 def find_caption_file(out_dir: str, *, automatic: bool = False) -> str | None:

@@ -170,9 +170,18 @@ def test_parses_webvtt_cues() -> None:
 
 
 def test_a_wrapped_cue_becomes_one_line() -> None:
-    """A caption wrapped for a video player is ONE lyric line; preserving the wrap would publish a lyric
-    broken at whatever width YouTube chose."""
+    """A machine caption wrapped for a video player is ONE lyric line; preserving the wrap would publish a
+    lyric broken at whatever width YouTube chose."""
     assert parse_vtt(VTT)[1]["text"] == "second line wrapped"
+
+
+def test_an_authored_cue_keeps_its_own_line_breaks() -> None:
+    """#5656: a person broke an authored cue where they meant to, so the break reaches the TV as a row break.
+    Each line is cleaned on its own: a speaker dash opening the second line goes too."""
+    assert parse_vtt(VTT, authored=True)[1]["text"] == "second\nline wrapped"
+    two = "WEBVTT\n\n00:00:01.000 --> 00:00:03.000\n- Hello  there\n- ♪ and you\n♪♪\n"
+    assert parse_vtt(two, authored=True)[0]["text"] == "Hello there\nand you"
+    assert parse_vtt(two)[0]["text"] == "Hello there - and you"
 
 
 def test_parses_srt_with_comma_millis_and_index_lines() -> None:
@@ -259,7 +268,7 @@ def test_a_caption_written_before_yt_dlp_fails_is_kept(
     out = tmp_path / "out"
     out.mkdir()
     cues = cli.YtDlpCaptions(_fake_ytdlp(tmp_path, writes=True)).fetch("u", str(out), automatic=False)
-    assert [c["text"] for c in cues] == ["Hello there", "second line wrapped"]
+    assert [c["text"] for c in cues] == ["Hello there", "second\nline wrapped"]
     logged = capsys.readouterr().out
     assert "exited 1 after writing captions.en.vtt" in logged and "429" in logged, "the failure is logged"
 
@@ -270,7 +279,8 @@ def test_a_successful_caption_fetch_returns_its_cues_quietly(
     out = tmp_path / "out"
     out.mkdir()
     cues = cli.YtDlpCaptions(_fake_ytdlp(tmp_path, writes=True, code=0)).fetch("u", str(out), automatic=False)
-    assert [c["text"] for c in cues] == ["Hello there", "second line wrapped"]
+    # An authored track keeps its cue's line break (#5656).
+    assert [c["text"] for c in cues] == ["Hello there", "second\nline wrapped"]
     assert "[captions]" not in capsys.readouterr().out, "a clean exit logs no failure"
 
 
