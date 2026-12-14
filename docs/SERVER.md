@@ -1015,6 +1015,28 @@ queue and playback state was actually lost.
     Every validator takes `RoomRead`, the hub's context without its writer hooks and with the state's reads only
     (the line, playback and the stage count), so the type checker keeps the rules pure and a test hands them plain
     rows.
+  - <a id="skip-a-break"></a>**Skip a break (#5676, 03 D-05).** Anyone can skip a long instrumental gap: the intro,
+    a solo, or the outro. The gaps come from the lyric doc. Lines are aligned on the vocals stem, so a line ends where
+    the voice stops, and no other detector runs. `lyric-gaps.ts` holds the one rule, shared with the TV's Instrumental
+    row (8 s, `longGap`) and the phones:
+    - A gap is the time before a line, from the line before it or from 0. The outro runs from the last line's end to
+      the song's `durationSec`. Unsynced lyrics (every time 0 in the doc) have no gaps.
+    - A gap of 12 s or more can be skipped. The phone offers it while more than 7 s is left. The server takes it while
+      more than 5 s is left, which covers a tap still in flight.
+    - `play.seek {turnId, toSec, fromGap: i}` skips the intro or a solo, the gap before line `i`. The server picks
+      the landing and ignores `toSec`: 4 s before line `i`, moved back to the latest beat onset within 1 s, never
+      before the gap starts. It is the `playback` control, like any seek.
+    - `play.skip {turnId, fromGap: lineCount}` skips the outro. It ends the song as a skip does, under the `skip`
+      control and Who can skip, with the skip's notice and Undo. The outro has no line to land before, and a seek past
+      the last line would park the song at its end instead (#4538).
+    - The server refuses `stale` unless the playhead is still in that gap with more than 5 s left. A gap under 12 s,
+      or lyrics not read yet, also read `stale`. An outro gap sent as a seek, or a solo sent as a skip, is
+      `bad_request`.
+
+    A playback op runs at once and never waits on the store. So the room reads the song on stage's lines once, when
+    the song reaches the stage, and again after a lyrics fix or a new offset (`realtime/stage-lyrics.ts`). They are the
+    lines the TV builds from the same file and offset (`spansOf`). The onsets come from the song's beat record
+    (`StageBeat`).
   - **Undo and reactions.** `line.undo` asks `decideUndo` (`line-undo.ts`) whether a token's inverse may run against
     the room now: refused with its code, or applied once the song a turn back needs is filed again. Its shell
     consumes the token and applies the inverse. A `react` is `cheerOnce` (`cheers.ts`): refused, or counted and

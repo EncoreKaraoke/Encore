@@ -110,6 +110,11 @@ export class StageBeat {
 		if (this.#beat) this.#sentMinute = minuteOf(positionSec);
 	}
 
+	/** Every onset of the song on stage (ms, in order): where a skip of a break snaps to (#5676). Empty until read. */
+	onsetsMs(mediaId: string): readonly number[] {
+		return mediaId === this.#mediaId ? (this.#beat?.onsetsMs ?? []) : [];
+	}
+
 	of(mediaId: string, positionSec: number): BeatData | undefined {
 		if (mediaId !== this.#mediaId || !this.#beat) return undefined;
 		const { onsetsMs, energy, bpm, palette } = this.#beat;

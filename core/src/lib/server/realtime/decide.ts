@@ -7,6 +7,7 @@ import type { PlayerCommand, QueueEntry } from '../../contract';
 import type { ErrorCode } from '../../contract/errors';
 import type { NoticeWireKey } from '../../contract/notices';
 import type { PlaybackOp } from '../../contract/ops';
+import { inGap, skipGap, skipLanding, SKIP_TAKEN_SEC, type Span } from '../../lyric-gaps';
 import { turnRight, turnRole } from './duet-op';
 
 /** The room as a playback op reads it, before anything is applied. */
@@ -24,6 +25,16 @@ export interface PlayRoom {
 	partyStarted: boolean;
 	/** The host's lock refuses this sender `playback` (D-02). */
 	playbackLocked: boolean;
+	/** #5676 Skip a break: the song on stage's lyric lines (seconds, its offset in), its length, its beat onsets and the
+	 *  playhead now. Read only for an op with `fromGap`; null when its lyrics aren't read yet or it has none. */
+	breaks?: Breaks | null;
+}
+
+export interface Breaks {
+	lines: readonly Span[];
+	durationSec: number;
+	onsetsMs: readonly number[];
+	positionSec: number;
 }
 
 /** What `decide` does to the room: for the playback ops, one command to the stage's engine. `asOwner`: sent as the
@@ -99,12 +110,27 @@ function sendsAsOwner(op: PlaybackOp, room: PlayRoom, actor: string): boolean {
 	return op.op === 'play.resume' && room.awaitsStart && turnRight('start', role);
 }
 
+/** #5676 Skip a break: an op with `fromGap` checked against the gap it names, the same rule the phones show Skip by
+ *  (`lyric-gaps.ts`). Stale unless the playhead is still in that gap with more than `SKIP_TAKEN_SEC` of it left. A seek
+ *  lands where the server says; the outro has no line to land before, so its skip is `play.skip`, which ends the song
+ *  under Who can skip (a seek past the last line would park the song at its end instead, #4538). */
+function breakSkip(room: PlayRoom, op: PlaybackOp): PlaybackOp | Refused {
+	if (!('fromGap' in op) || op.fromGap === undefined) return op;
+	const b = room.breaks;
+	const gap = b ? skipGap(b.lines, b.durationSec, op.fromGap) : null;
+	if (!b || !gap || !inGap(gap, b.positionSec, SKIP_TAKEN_SEC)) return { ok: false, code: 'stale' };
+	if ((op.op === 'play.skip') !== (gap.next === b.lines.length)) return { ok: false, code: 'bad_request' };
+	return op.op === 'play.seek' ? { ...op, toSec: skipLanding(gap, b.onsetsMs) } : op;
+}
+
 /** D-05: one playback op from the joined singer `actor`, refused or turned into the engine command it sends. */
-export function decide(room: PlayRoom, op: PlaybackOp, actor: string): PlayDecision {
+export function decide(room: PlayRoom, sent: PlaybackOp, actor: string): PlayDecision {
 	// D-39: nothing plays before the party starts; every playback op waits (ruling R24: retryable `starting`).
 	if (!room.partyStarted) return { ok: false, code: 'starting', detail: { reason: 'not-started' } };
 	const { stage, turn } = room;
-	if ('turnId' in op && op.turnId !== stage) return { ok: false, code: 'stale' };
+	if ('turnId' in sent && sent.turnId !== stage) return { ok: false, code: 'stale' };
+	const op = breakSkip(room, sent);
+	if ('ok' in op) return op;
 	// End song is the singer's alone, never a duet partner's (DL-OWN-11); the engine checks key and guide the same way.
 	if (op.op === 'play.end-mine' && !turnRight('end', turn ? turnRole(turn, actor) : null))
 		return { ok: false, code: 'not_yours' };
