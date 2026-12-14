@@ -147,3 +147,41 @@ test('D-15 B6: when no capable worker has the model downloaded, any capable work
 test('D-15 B6: without route facts, routing is the most free slots, as before', () => {
 	expect(planAssignments([job('s', 'stems')], fixture(), capabilityFor)).toEqual([{ jobId: 's', workerId: 'mini' }]);
 });
+
+// #4060: a Mac is sent melband for a default stems job, so it is ranked by melband, not by the profile's htdemucs.
+test('a Mac is ranked and checked for download by the pair it will be sent', () => {
+	const box = (id: string, free: number, stems: ModelInfo[]): WorkerSession => ({
+		workerId: id,
+		capabilities: ['stems'],
+		concurrency: free,
+		version: '1',
+		slotsFree: free,
+		lastSeen: T0,
+		host: { accelerator: 'cpu' },
+		catalogue: catalogue(stems)
+	});
+	const MELBAND = { ...SETTINGS, defaultEngine: 'melband', defaultModel: 'melband-kim-vocal-2' } as const;
+	const on = (w: WorkerSession) => (w.workerId === 'mac' ? MELBAND : SETTINGS);
+	const route = (workers: WorkerSession[], withOn: boolean) =>
+		planAssignments(
+			[job('s', 'stems')],
+			workers,
+			capabilityFor,
+			() => false,
+			routeFactsFor({
+				now: T0,
+				settings: SETTINGS,
+				profile: DEFAULT_MODEL_PROFILE,
+				off: () => [],
+				...(withOn ? { on } : {})
+			})
+		)[0]?.workerId;
+	const linux = box('linux', 3, [model('htdemucs', 10)]);
+	const mac = box('mac', 1, [model('htdemucs', 10), model('melband-kim-vocal-2', 35)]);
+	// By the profile's htdemucs both rank 10, and the Linux box's free slots win; by what each is sent, melband's 35 does.
+	expect(route([linux, mac], false)).toBe('linux');
+	expect(route([linux, mac], true)).toBe('mac');
+	// A Mac that lists melband as not downloaded waits while the Linux box has its own pair.
+	const fresh = box('mac', 1, [model('htdemucs', 10), model('melband-kim-vocal-2', 35, false)]);
+	expect(route([linux, fresh], true)).toBe('linux');
+});

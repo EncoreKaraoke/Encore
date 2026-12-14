@@ -554,9 +554,13 @@ Every flat id-keyed set goes through `makeRegistry`; the two-level separator reg
   ranked by what that one ran. "Test this worker" sends the same pair. A hand pick wins: a profile pair other
   than the default, the worker's own `stems` engine or model override, a pinned remake, or a quality ceiling
   under rank 35. The profile stores its whole pair, so a profile set by hand to htdemucs reads as the default;
-  to keep a Mac on htdemucs, set that worker's own stems model. Routing still scores a Mac by htdemucs's
-  rank and download state, so a Mac fetches melband's weights on its first job, and the queue's time
-  estimate still uses the profile's pair.
+  to keep a Mac on htdemucs, set that worker's own stems model. Routing ranks each worker by the pair it would
+  be sent (`RouteFacts.on`), so a Mac's melband counts at 35 against another box's htdemucs at 10, and a
+  catalogue that lists melband as not downloaded is passed over while another worker has its own pair. A
+  built-in engine is not probed and always reads as downloaded (`adapters/catalogue.py`), so a Mac still
+  fetches melband's weights on its first job, as any box does for its first htdemucs. The estimates read the
+  runs of the pair each stems job was sent; a step not yet assigned reads the pair every connected separator
+  would be sent, or the profile's in a mixed fleet.
 - **`liveSelectable: false` means upgrade-only** and must never be offered as the live default.
 - **Cost numbers are measurements on ONE box.** `rtFactor` is a ratio for UI estimation and NEVER a gate;
   `provenance: 'estimated'` must never be cited as evidence. Two traps: `cpuPrecision` REVERSES per
