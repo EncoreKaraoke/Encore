@@ -1026,9 +1026,11 @@ queue and playback state was actually lost.
     - `play.seek {turnId, toSec, fromGap: i}` skips the intro or a solo, the gap before line `i`. The server picks
       the landing and ignores `toSec`: 4 s before line `i`, moved back to the latest beat onset within 1 s, never
       before the gap starts. It is the `playback` control, like any seek.
-    - `play.skip {turnId, fromGap: lineCount}` skips the outro. It ends the song as a skip does, under the `skip`
-      control and Who can skip, with the skip's notice and Undo. The outro has no line to land before, and a seek past
-      the last line would park the song at its end instead (#4538).
+    - `play.skip {turnId, fromGap: lineCount}` skips the outro. It ends the song under the `skip` control and Who can
+      skip, with the skip's notice and Undo. Every line was sung, so the turn is recorded `finished`, not `skipped`.
+      The outro has no line to land before, and a seek past the last line would park the song at its end instead
+      (#4538).
+    - Intro and solo skips stay on `playback`, not `skip`: the owner asked for them to be open to everyone.
     - The server refuses `stale` unless the playhead is still in that gap with more than 5 s left. A gap under 12 s,
       or lyrics not read yet, also read `stale`. An outro gap sent as a seek, or a solo sent as a skip, is
       `bad_request`.

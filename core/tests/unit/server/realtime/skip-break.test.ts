@@ -85,7 +85,7 @@ describe('decide', () => {
 
 	test('the outro is a skip that ends the song; a seek past the last line or a skip of a solo is a bad request', () => {
 		const outro: PlaybackOp = { op: 'play.skip', turnId: 't1', fromGap: 4 };
-		expect(cmdOf(decide(room(breaks(101)), outro, 'theo'))).toEqual({ cmd: 'skip', entryId: 't1' });
+		expect(cmdOf(decide(room(breaks(101)), outro, 'theo'))).toEqual({ cmd: 'skip', entryId: 't1', sung: true });
 		expect(decide(room(breaks(116)), outro, 'theo')).toEqual({ ok: false, code: 'stale' });
 		expect(decide(room(breaks(101)), seek(4), 'theo')).toEqual({ ok: false, code: 'bad_request' });
 		expect(decide(room(breaks(52)), { op: 'play.skip', turnId: 't1', fromGap: 2 }, 'theo')).toEqual({
@@ -157,11 +157,13 @@ describe('the room (playback-cmd)', () => {
 		const state = new AuthoritativeState();
 		state.hydrate([entry('maya', 1), entry('ana', 2), entry('theo', 3)], null);
 		const gate = { locks: [] as RoomControl[], whoCanSkip: 'everyone' as 'everyone' | 'singer' };
+		const ends: string[] = [];
 		const deps = (actorSingerId: string): HubDeps => ({
 			state,
 			publish: () => {},
 			mediaById: new Map([['m1', media]]),
 			actorSingerId,
+			onTurnEnded: (e, end) => ends.push(`${e.id}:${end}`),
 			roomGate: (control) =>
 				gate.locks.includes(control) ? ({ ok: false, code: 'locked' } as RoomGate) : { ok: true },
 			getSettings: () => ({ room: { whoCanSkip: gate.whoCanSkip } }) as ReturnType<NonNullable<HubDeps['getSettings']>>
@@ -175,7 +177,7 @@ describe('the room (playback-cmd)', () => {
 			() => now,
 			breaksOf
 		);
-		return { state, gate, run: (who: string, op: PlaybackOp) => playback.run(op, deps(who)) };
+		return { state, gate, ends, run: (who: string, op: PlaybackOp) => playback.run(op, deps(who)) };
 	}
 	const solo: PlaybackOp = { op: 'play.seek', turnId: 'maya', toSec: 0, fromGap: 2 };
 	const outro: PlaybackOp = { op: 'play.skip', turnId: 'maya', fromGap: 4 };
@@ -206,12 +208,19 @@ describe('the room (playback-cmd)', () => {
 		expect(end.state.playback.currentEntryId).toBe('maya');
 	});
 
-	test('an outro skip ends the song, with the skip’s notice and Undo', () => {
+	test('an outro skip ends the song as sung, with the skip’s notice and Undo', () => {
 		const r = stage(101);
 		const res = r.run('theo', outro);
 		expect(res.ok && res.notice).toEqual({ key: 'notice.skip', turnId: 'maya' });
 		expect(res.ok && res.undo?.kind).toBe('skip');
 		expect(r.state.playback.currentEntryId).toBe('ana');
+		expect(r.ends).toEqual(['maya:finished']);
+	});
+
+	test('a plain skip still ends the turn as skipped', () => {
+		const r = stage(101);
+		expect(r.run('theo', { op: 'play.skip', turnId: 'maya' }).ok).toBe(true);
+		expect(r.ends).toEqual(['maya:skipped']);
 	});
 
 	test('the outro skip rides the skip lock', () => {

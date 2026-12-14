@@ -87,6 +87,8 @@ function commandOf(op: PlaybackOp, now: string): PlayerCommand {
 		case 'play.restart':
 			return { cmd: 'restart', entryId: now };
 		case 'play.skip':
+			// An outro skip (checked by `breakSkip`): every line was sung, so it counts as sung (#5676).
+			return { cmd: 'skip', entryId: op.turnId, ...(op.fromGap !== undefined && { sung: true as const }) };
 		case 'play.end-mine':
 			return { cmd: 'skip', entryId: op.turnId };
 		case 'play.seek':
