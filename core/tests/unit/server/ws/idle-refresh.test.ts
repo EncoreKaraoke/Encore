@@ -15,7 +15,8 @@ import type { SocketData, Ws } from '$lib/server/ws/socket-data';
 const envBefore = { data: process.env.DATA_DIR };
 const dataDir = mkdtempSync(join(tmpdir(), 'enc-idle-'));
 process.env.DATA_DIR = dataDir;
-(await import('../own-app')).ownApp();
+const { ownApp, bootPassesDone } = await import('../own-app');
+ownApp();
 
 const { getApp, roomSyncOf, serverHub } = await import('$lib/server/app');
 const { handleQueueCommand } = await import('$lib/server/realtime/hub');
@@ -49,6 +50,11 @@ const media: Media = {
 
 beforeAll(async () => {
 	const app = getApp();
+	upForGrabsBefore = app.upForGrabs;
+	app.upForGrabs = (emptied) => {
+		if (emptied) refreshes++;
+		return [];
+	};
 	room = createRoomChannel(app, createTvChannel(app));
 	ana = app.singers.create('Ana', 1, app.now(), app.activeRoomId);
 	server = Bun.serve<SocketData>({
@@ -77,17 +83,14 @@ beforeAll(async () => {
 		}
 	});
 	room.bind(server);
-	upForGrabsBefore = app.upForGrabs;
-	app.upForGrabs = (emptied) => {
-		if (emptied) refreshes++;
-		return [];
-	};
 	client = new WebSocket(`ws://127.0.0.1:${server.port}/ws`);
 	client.onmessage = (m) => void frames.push(JSON.parse(String(m.data)) as Frame);
 	await new Promise<void>((resolve, reject) => {
 		client.onopen = () => resolve();
 		client.onerror = () => reject(new Error('the socket did not open'));
 	});
+	// #5715: a boot pass refreshes Up for grabs as the line going empty; landing in a test's ack wait, it was one more.
+	await bootPassesDone(app);
 	await Bun.sleep(50);
 });
 

@@ -15,7 +15,8 @@ import type { SocketData, Ws } from '$lib/server/ws/socket-data';
 const envBefore = { data: process.env.DATA_DIR };
 const dataDir = mkdtempSync(join(tmpdir(), 'enc-one-broadcast-'));
 process.env.DATA_DIR = dataDir;
-(await import('../own-app')).ownApp();
+const { ownApp, bootPassesDone } = await import('../own-app');
+ownApp();
 
 const { getApp } = await import('$lib/server/app');
 const { createTvChannel } = await import('$lib/server/ws/tv');
@@ -46,19 +47,6 @@ const making: Media = {
 
 beforeAll(async () => {
 	const app = getApp();
-	// #5679: getApp() runs its boot passes detached, and one of them ends in a `queue:sync` (Up for grabs after the
-	// library). On a slow host it landed between the first test's two acks, a rev more; so the tests start after it.
-	// Watched from now, before any await could let it run, and again once bind() puts a new publish in.
-	let bootSynced!: () => void;
-	const booted = new Promise<void>((resolve) => (bootSynced = resolve));
-	const watchPublish = () => {
-		const publish = app.publish;
-		app.publish = (e) => {
-			if (e.type === 'queue:sync') bootSynced();
-			publish(e);
-		};
-	};
-	watchPublish();
 	seedRows(app.db, { media: ['m1'] });
 	room = createRoomChannel(app, createTvChannel(app));
 	ana = app.singers.create('Ana', 1, app.now(), app.activeRoomId);
@@ -88,7 +76,6 @@ beforeAll(async () => {
 		}
 	});
 	room.bind(server);
-	watchPublish();
 	client = new WebSocket(`ws://127.0.0.1:${server.port}/ws`);
 	client.onmessage = (m) => void frames.push(JSON.parse(String(m.data)) as Frame);
 	await new Promise<void>((resolve, reject) => {
@@ -97,7 +84,8 @@ beforeAll(async () => {
 	});
 	// A view to take deltas from, as a phone's hello gives it.
 	room.envelope(serverWs!, { t: 'hello' }, room.depsFor(serverWs!));
-	await booted;
+	// #5679: a boot pass's `queue:sync` landed between the first test's two acks on a slow host, a rev more.
+	await bootPassesDone(app);
 	await Bun.sleep(50);
 });
 

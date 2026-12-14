@@ -272,8 +272,8 @@ export function composeApp(): EncoreApp {
 		}
 	});
 
-	// Detached — boot must not wait on it. Per-pass isolation lives in runBootMaintenance.
-	void runBootMaintenance(bootTasks, (msg) => console.warn(`[core] ${msg}`));
+	// Detached — boot must not wait on it. Per-pass isolation lives in runBootMaintenance. Kept only so tests can (#5716).
+	const bootMaintenance = runBootMaintenance(bootTasks, (msg) => console.warn(`[core] ${msg}`));
 	watchLibrary(join(mediaRoot(), 'library'), () =>
 		scanLocalLibrary().catch((err) => console.warn('[core] library: rescan failed:', err))
 	);
@@ -396,6 +396,7 @@ export function composeApp(): EncoreApp {
 		workerHub,
 		mediaById,
 		restoringMedia: () => restoringMedia,
+		bootMaintenance,
 		media: mediaRepo,
 		localLibrary,
 		rescanLibrary: scanLocalLibrary,

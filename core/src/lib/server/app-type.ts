@@ -88,6 +88,9 @@ export interface EncoreApp {
 	/** True until boot's meta/ import has put back every song it will (#3451): until then a song missing from
 	 *  `mediaById` may only not be back yet, so a read answers `503 starting`, not `404`. */
 	restoringMedia: () => boolean;
+	/** The boot maintenance passes getApp() starts detached; nothing in the server awaits it. Tests do, so a pass's
+	 *  `queue:sync` cannot land mid-test (#5716). OPTIONAL: a test's hand-built app has none. */
+	bootMaintenance?: Promise<unknown>;
 	/** Durable media catalog: write-behind store behind `mediaById` + the saved-karaoke library. */
 	media: MediaRepository;
 	localLibrary: LocalLibrary;
