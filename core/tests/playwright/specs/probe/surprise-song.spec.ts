@@ -154,7 +154,9 @@ test('an unmade surprise: from the tap, the host and the TV get no frame that na
 	world
 }) => {
 	test.setTimeout(4 * 60_000);
-	const worker = await startFakeWorker(world, { seconds: SECS });
+	// A slow align (2 × 5 s), so the song is still being made when Theo taps: at 120 ms a step it was ready ~1 s before
+	// the tap on a loaded runner, and no frame after the tap said "ready".
+	const worker = await startFakeWorker(world, { seconds: SECS, slowMsFor: { align: 5_000 } });
 	try {
 		const maya = await world.openPhone('Maya');
 		const theo = await world.openPhone('Theo');
