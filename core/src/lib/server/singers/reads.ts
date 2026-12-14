@@ -12,7 +12,7 @@ export function joinRead(event: ReadEvent, code: string): Read<JoinPreview> {
 	return fixtureFirst(event, { kind: 'join', code }, () => {
 		// Normalised as the code entry does, so a QR's raw value and a typed code resolve alike. A malformed code is
 		// joinPreview's 400, after the per-address bucket (#5036).
-		const r = joinPreview(getApp(), normalizeRoomCodeInput(code), event.getClientAddress(), event.cookies, event);
+		const r = joinPreview(getApp(), normalizeRoomCodeInput(code), event.getClientAddress(), event);
 		return 'status' in r ? readFail(r.status, r.code, r.status === 429, r.retryAfter) : readOk(r);
 	});
 }

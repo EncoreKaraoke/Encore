@@ -6,7 +6,7 @@ import type { RequestHandler } from '@sveltejs/kit';
 import type { LoginPerson } from '$lib/contract';
 import { getApp } from '$lib/server/app';
 import { apiFail, apiOk } from '$lib/server/http/api';
-import { readDevice, setDeviceCookie } from '$lib/server/people/keep';
+import { setDeviceCookie } from '$lib/server/people/keep';
 import { BUCKET_REFILL_MS, clientAddress, redeemResetCode } from '$lib/server/people/accounts';
 import { readJsonBody } from '$lib/server/http/json-body';
 
@@ -24,8 +24,8 @@ export const POST: RequestHandler = async (event) => {
 	if (!result.ok) return apiFail(401, 'bad_login');
 	const { person } = result;
 	// The person's own phones were all signed out; a phone kept for someone else stops being theirs.
-	const held = readDevice(app, cookies, { request, url });
-	if (held) app.people.deleteDevice(held.deviceId);
+	const held = event.locals.caller.device;
+	if (held && held.person.id !== person.id) app.people.deleteDevice(held.deviceId);
 	setDeviceCookie(cookies, app.people.addDevice(person.id, app.now()), { request, url });
 	return apiOk({ person: { name: person.displayName, slot: person.slot } satisfies LoginPerson });
 };

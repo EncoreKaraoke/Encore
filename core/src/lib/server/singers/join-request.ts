@@ -10,7 +10,7 @@ import type { EncoreApp } from '../app';
 import { AddressBucket } from '../people/accounts';
 import { fixturesBuilt, isLoopbackAddress } from '../loopback';
 import { perApp } from '../per-app';
-import { readDevice, rotateDevice } from '../people/keep';
+import { rotateDevice } from '../people/keep';
 import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE } from '../people/repository';
 import { meViewOf } from '../realtime/room-snapshot';
 import { inviteViews } from '../rooms/handover';
@@ -100,13 +100,7 @@ export function joinRateLimit(app: EncoreApp, address: string, request: Request)
 }
 
 /** `GET /api/join/{code}`. `you` comes only from this request's cookies; nothing the client sends can produce it. */
-export function joinPreview(
-	app: EncoreApp,
-	code: string,
-	address: string,
-	cookies: Jar,
-	req: Req
-): JoinPreview | JoinRefusal {
+export function joinPreview(app: EncoreApp, code: string, address: string, req: Req): JoinPreview | JoinRefusal {
 	const bucket = previewBucket(app);
 	if (!bucket.take(address, app.now()))
 		return { status: 429, code: 'rate_limited', retryAfter: bucket.retryAfter(address, app.now()) };
@@ -116,7 +110,7 @@ export function joinPreview(
 	if (refused(room)) return room;
 	const { here, away } = roomMembership(app, room.id);
 	const members = [...here, ...away];
-	const device = readDevice(app, cookies, req);
+	const device = req.locals.caller.device;
 	const mine = cookieSinger(app, req.locals.caller.session, room.id);
 	const you = device
 		? { name: device.person.displayName, slot: device.person.slot }
@@ -195,7 +189,7 @@ export function join(app: EncoreApp, body: JoinRequest, cookies: Jar, req: Req, 
 	if (seen && (seen.caller === caller || cookies.get(SESSION_COOKIE) === seen.token)) {
 		// A retry after a lost response: a kept phone still holds the device token the first answer rotated away, and
 		// reading it inside its grace re-sends the current one, as the lost response would have.
-		if (body.returning) readDevice(app, cookies, req);
+		if (body.returning) void req.locals.caller.device;
 		return { ok: true, result: seen.result, token: seen.token };
 	}
 	const room = roomOf(app, body.code);
@@ -205,7 +199,7 @@ export function join(app: EncoreApp, body: JoinRequest, cookies: Jar, req: Req, 
 	if (body.returning) {
 		// The kept person first: their return rotates the device and ends a copied night. Only a phone that is no kept
 		// device, but already one of tonight's singers here, keeps its seat as it is.
-		const device = readDevice(app, cookies, req);
+		const device = req.locals.caller.device;
 		const mine = device ? null : cookieSinger(app, req.locals.caller.session, room.id);
 		if (mine && !nightEndedFor(app, mine)) {
 			joined = { result: { me: meOfSinger(app, mine) }, token: cookies.get(SESSION_COOKIE)! };

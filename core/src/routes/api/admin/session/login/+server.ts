@@ -4,9 +4,9 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
-import { apiError, holdsHostKey, requireAdmin } from '$lib/server/host-gate';
+import { apiError, requireAdmin } from '$lib/server/host-gate';
 import { readJsonBody } from '$lib/server/http/json-body';
-import { readDevice, rotateDevice, signOutOtherPhones } from '$lib/server/people/keep';
+import { rotateDevice, signOutOtherPhones } from '$lib/server/people/keep';
 
 export const PUT: RequestHandler = async ({ cookies, request, url, locals }) => {
 	const refused = requireAdmin({ cookies, locals });
@@ -16,9 +16,9 @@ export const PUT: RequestHandler = async ({ cookies, request, url, locals }) => 
 	if (!body) return apiError(400, 'bad_request');
 	if (typeof body.use !== 'boolean') return apiError(400, 'bad_request');
 	// The key's own session, as link, rotate, `…/admin` and merge say it (#5036).
-	if (body.use && !holdsHostKey(cookies)) return apiError(403, 'forbidden', { need: 'key' });
+	if (body.use && locals.caller.adminVia !== 'key') return apiError(403, 'forbidden', { need: 'key' });
 	const req = { request, url };
-	const device = readDevice(app, cookies, req);
+	const device = locals.caller.device;
 	if (!device || !app.people.setAdmin(device.person.id, body.use, app.now()))
 		return apiError(409, 'stale', { login: 'none' });
 	if (body.use) {

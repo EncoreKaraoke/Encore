@@ -8,7 +8,6 @@ import { getApp } from '$lib/server/app';
 import { ADMIN_COOKIE } from '$lib/server/host-key';
 import { requireAdmin } from '$lib/server/host-gate';
 import { signOutPhones } from '$lib/server/people/keep';
-import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE } from '$lib/server/people/repository';
 import { publicOriginIsHttps } from '$lib/server/public-origin';
 
 export const DELETE: RequestHandler = async ({ cookies, request, url, locals }) => {
@@ -16,7 +15,7 @@ export const DELETE: RequestHandler = async ({ cookies, request, url, locals }) 
 	if (refused) return refused;
 	const app = getApp();
 	if (locals.caller.adminVia === 'login') {
-		const device = app.people.byDevice(cookies.get(DEVICE_COOKIE_SECURE) ?? cookies.get(DEVICE_COOKIE), app.now());
+		const device = locals.caller.anyDevice;
 		if (device) signOutPhones(app, device.person.id);
 		return json({ ok: true, data: { signedIn: false } });
 	}

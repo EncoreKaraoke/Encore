@@ -24,6 +24,9 @@ export interface Caller {
 	readonly nightEnded: boolean;
 	/** This phone's kept device, from the device cookie the origin's scheme names (`readDevice`). */
 	readonly device: KeptDevice | undefined;
+	/** The kept device from either device cookie, whatever the scheme, and never a cookie re-sent: for the reads that
+	 *  only look (a cold /ended, the admin's own-phone mark). {@link device} is the one that keeps a phone signed in. */
+	readonly anyDevice: KeptDevice | undefined;
 	/** The kept person, only when the device names the session singer's own person (#1232): a copied session cookie
 	 *  without the device is not the person. What the kept-only routes need (`keptCallerOf`). */
 	readonly person: Person | undefined;
@@ -78,6 +81,18 @@ class RequestCaller implements Caller {
 		return this.#once('device', () => readDevice(this.#app, this.#req.cookies, this.#req) ?? undefined);
 	}
 
+	get anyDevice() {
+		return this.#once(
+			'anyDevice',
+			() => this.#app.people.byDevice(this.#anyDeviceToken(), this.#app.now()) ?? undefined
+		);
+	}
+
+	#anyDeviceToken(): string | undefined {
+		const { cookies } = this.#req;
+		return cookies.get(DEVICE_COOKIE_SECURE) ?? cookies.get(DEVICE_COOKIE);
+	}
+
 	get person() {
 		// Both read, whichever is missing, so the device's grace is ended or re-sent on every kept-only call.
 		return this.#once('person', () => {
@@ -89,9 +104,9 @@ class RequestCaller implements Caller {
 
 	get isAdmin() {
 		// Either device cookie, whatever the scheme, as the admin gate always read it: this only ever adds a check.
-		const { cookies } = this.#req;
-		const device = cookies.get(DEVICE_COOKIE_SECURE) ?? cookies.get(DEVICE_COOKIE);
-		return this.#once('isAdmin', () => hostByTokens(this.#app, cookies.get(ADMIN_COOKIE), device));
+		return this.#once('isAdmin', () =>
+			hostByTokens(this.#app, this.#req.cookies.get(ADMIN_COOKIE), this.#anyDeviceToken())
+		);
 	}
 
 	get adminVia() {
