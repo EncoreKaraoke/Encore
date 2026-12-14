@@ -80,6 +80,23 @@ describe('MediaRepository.bumpPlay', () => {
 	});
 });
 
+describe('MediaRepository.librariesById', () => {
+	it('gives every song the same plays, times and Keep that libraryOf gives it', () => {
+		// The eviction pass and the size reads use the one select in place of libraryOf per song.
+		const repo = new MediaRepository(migratedDb());
+		for (const id of ['m1', 'm2', 'm3'])
+			repo.upsert({ id, source: 'youtube', sourceRef: id, title: id, durationSec: 1, stemStatus: 'none' });
+		repo.bumpPlay('m1', 500);
+		repo.bumpPlay('m1', 1000);
+		repo.setKept('m2', true);
+		const all = repo.librariesById();
+		expect([...all.keys()].sort()).toEqual(['m1', 'm2', 'm3']);
+		for (const id of ['m1', 'm2', 'm3']) expect(all.get(id)).toEqual(repo.libraryOf(id)!);
+		expect(all.get('m1')).toMatchObject({ playCount: 2, lastPlayedAt: 1000, kept: false });
+		expect(all.get('m2')?.kept).toBe(true);
+	});
+});
+
 describe('the LRU signal this feeds', () => {
 	it('a frequently-played old song now outranks a never-played new one', async () => {
 		// The concrete regression: planEviction sorts by lastUsedAt. With addedAt as the only signal the

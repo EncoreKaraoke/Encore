@@ -85,7 +85,7 @@ function install(songs: Media[] = []) {
 		media: {
 			listReady: () => songs.filter((m) => m.stemStatus === 'ready'),
 			upsert: () => {},
-			libraryOf: (id: string) => lib.get(id),
+			librariesById: () => lib,
 			isKept: (id: string) => lib.get(id)?.kept === true
 		},
 		mediaStore: new LocalMediaStore(),

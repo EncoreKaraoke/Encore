@@ -371,6 +371,11 @@ export class MediaRepository {
 		this.#onPersist?.(mediaId);
 	}
 
+	/** No song at all: a fresh or reset database. */
+	isEmpty(): boolean {
+		return !this.#db.select({ id: media.id }).from(media).limit(1).get();
+	}
+
 	/** One song's whole record, or nothing when there is no such song. */
 	exportOf(mediaId: string): MediaExport | undefined {
 		const row = this.#db.select().from(media).where(eq(media.id, mediaId)).get();

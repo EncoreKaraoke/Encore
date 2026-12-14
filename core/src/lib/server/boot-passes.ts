@@ -68,8 +68,8 @@ export function bootPasses(deps: BootPassDeps): BootTask[] {
 		{
 			name: 'meta/ import + export',
 			run: async () => {
-				// A song in meta/ the database lacks is put back, which is what brings a library back after `db:reset`;
-				// a song with no file yet gets one, so the backup covers every song.
+				// An empty database (after `db:reset`) takes meta/ back whole; any other is the truth already. A song
+				// with no file yet gets one, so the backup covers every song.
 				let imported: string[];
 				try {
 					imported = await importSidecars(mediaRepo);

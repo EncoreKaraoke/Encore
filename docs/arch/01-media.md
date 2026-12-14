@@ -134,8 +134,9 @@ builder. See `XR-MED-10`.
 uploader, the canonical names and their per-field provenance, album, year, language, genre, tags and the
 lyrics edit history all live there. `meta/<id>.json` is a **one-way export** of it (schema 8, the row
 dumped whole), written after every change, and the import that brings the library back after `db:reset`.
-Runtime code never reads it. **Hand edits to `meta/*.json` are not a supported feature**: a file is
-rewritten from the row on the song's next change, and a database that still has the song never reads it.
+Runtime code never reads it, and boot imports it only into an empty `media` table. **Hand edits to
+`meta/*.json` are not a supported feature**: a file is rewritten from the row on the song's next change, and a
+database with any song in it never reads `meta/`.
 Schema 7 and older files are still imported.
 
 ### XR-MED-05 — A write to the record's export is atomic, and a partial file is corruption
