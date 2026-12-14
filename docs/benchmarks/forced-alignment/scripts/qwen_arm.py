@@ -13,10 +13,12 @@ transformers 4.57 and the worker 5.x, so the arm is three steps in two environme
     # 3. worker env: re-score the same cases with Qwen's word times -> <run>/<arm>/rows.jsonl
     .venv/bin/python ../docs/benchmarks/forced-alignment/scripts/qwen_arm.py rescore <run> qwen-<model>.json B
 
-CHUNKING. Qwen aligns at most 5 minutes. A song of 290 s or less is one chunk, the whole stem from 0 (Qwen sees
-everything A saw). A longer one is cut at A's own published line boundaries: consecutive lines are grouped while
-the window (first line start - 1 s .. last line end + 1 s) stays within 290 s, each window is aligned alone and its
-times are offset back. A's line boundaries are the arm's premise anyway (B keeps A's lines).
+CHUNKING (`QWEN_WINDOW`, or `request <run> <window> <name>`). Qwen aligns at most 5 minutes. Windows are cut at
+A's own published line boundaries: consecutive lines are grouped while the window (first line start - 1 s .. last
+line end + 1 s) stays within `window` s (capped at 290), each window is aligned alone and its times are offset
+back. `window` 0 is one line per window (the default: W11 measured a whole sung song in one window collapsing);
+`window` 290 on a song of 290 s or less is one chunk, the whole stem from 0. A's line boundaries are the arm's
+premise anyway (B keeps A's lines).
 
 MAPPING. Qwen tokenises English by whitespace and drops every character but letters, digits and "'", so each
 published word is one Qwen token or none (`clean`). A word with no token keeps A's time and A's `aligned` flag.
