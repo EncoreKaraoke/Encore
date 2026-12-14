@@ -96,6 +96,23 @@ test('TV-08 (#3590): a 40-character line splits into two rows near the middle; 3
 	expect(splitRows(line(0, 'X'.repeat(64)).words).map((r) => r.text)).toEqual(['X'.repeat(64)]);
 });
 
+test('TV-08 (#5641): a line over two caps splits into three even rows, each within the cap, each timed from its words', () => {
+	const l = line(0, ...'We were dancing in the kitchen with the radio on and the windows wide open'.split(' '));
+	expect(l.text.length).toBeGreaterThan(2 * 25);
+	const rows = splitRows(l.words, 25);
+	expect(rows.map((r) => r.text)).toEqual([
+		'We were dancing in the',
+		'kitchen with the radio on',
+		'and the windows wide open'
+	]);
+	expect(rows.every((r) => r.text.length <= 25)).toBe(true);
+	expect(rows.map((r) => r.timing.start)).toEqual([0, 5, 10]);
+	// A first unit wider than the cap still cuts after it, and the rest fits its own rows.
+	expect(splitRows(line(0, 'X'.repeat(30), 'a', 'b').words, 25).map((r) => r.text)).toEqual(['X'.repeat(30), 'a b']);
+	// Built at x1.3 (cap 25), the same line is three rows, not two that the stage would have to wrap.
+	expect(buildLines(doc(l), false, { fontScale: 1.3 })[0]!.rows).toHaveLength(3);
+});
+
 test('TV-08 (#3590): a duet line splits past 31 characters, beside its chip; the same line solo stays one row', () => {
 	const l = line(0, 'Every', 'voice', 'is', 'singing', 'back', 'to', 'you');
 	expect(l.text.length).toBeGreaterThan(DUET_ROW_MAX_CHARS);
@@ -469,6 +486,69 @@ test("a two-row line's second pair is made only as its row starts, so one row ho
 	engine.destroy();
 });
 
+test('#5641: a middle row of three rests sung once its turn is past (`data-sung`), the rows still lit one at a time', async () => {
+	const l = line(0, ...'We were dancing in the kitchen with the radio on and the windows wide open'.split(' '));
+	const [built] = buildLines(doc(l), false, { fontScale: 1.3 });
+	expect(built!.timing!.map((r) => r.start)).toEqual([0, 5, 10]);
+	const clock = { pos: 0.2, playing: true, songSec: () => clock.pos };
+	const engine = createLyricsEngine({ clock, lines: [built!], onLine: () => {}, onCount: () => {} });
+	const rows = built!.rows.map((text, i) => {
+		const r = fakeRow(text);
+		const parent = win.document.createElement('span');
+		Object.assign(r.parts.wipe, { parentElement: parent });
+		engine.row(built!, i, r.parts);
+		return { ...r, parent };
+	});
+	const sung = () => rows.map((r) => r.parent.hasAttribute('data-sung'));
+	await reported();
+	const live = () => rows.map((r) => r.anims.some((a) => a.state !== 'idle'));
+	clock.pos = 7;
+	tick();
+	expect([live(), sung()]).toEqual([
+		[false, true, false],
+		[false, false, false]
+	]);
+	clock.pos = 10.5;
+	tick();
+	expect([live(), sung()]).toEqual([
+		[false, false, true],
+		[false, true, false]
+	]);
+	// Sought back into its turn, it is lit again, not resting sung.
+	clock.pos = 6;
+	tick();
+	expect(sung()).toEqual([false, false, false]);
+	engine.destroy();
+});
+
+test('#5641: at the line change a middle row stays sung until the task that moves the rows, never a frame unsung', async () => {
+	const l = line(0, ...'We were dancing in the kitchen with the radio on and the windows wide open'.split(' '));
+	const built = buildLines(doc(l, line(20, 'and', 'then')), false, { fontScale: 1.3 });
+	const clock = { pos: 10.5, playing: true, songSec: () => clock.pos };
+	const moves: number[] = [];
+	const engine = createLyricsEngine({ clock, lines: built, onLine: (i) => moves.push(i), onCount: () => {} });
+	const rows = built[0]!.rows.map((text, i) => {
+		const r = fakeRow(text);
+		const parent = win.document.createElement('span');
+		Object.assign(r.parts.wipe, { parentElement: parent });
+		engine.row(built[0]!, i, r.parts);
+		return { ...r, parent };
+	});
+	const sung = () => rows.map((r) => r.parent.hasAttribute('data-sung'));
+	await reported();
+	tick();
+	await reported();
+	expect(sung()).toEqual([false, true, false]);
+	moves.length = 0;
+	// The line ends at 14.8 s: the check sees the next line, and the row moves up a task later.
+	clock.pos = 15;
+	tick();
+	expect([moves, sung()]).toEqual([[], [false, true, false]]);
+	await reported();
+	expect([moves, sung()]).toEqual([[1], [false, false, false]]);
+	engine.destroy();
+});
+
 test("rows under one check apart: the check that makes row 2's pair drops row 1's, so never two at once", async () => {
 	// Row 1's last word ends at 3.95 s, row 2's first word starts at 4 s: 50 ms apart.
 	const words = ['And', 'I', 'have', 'been', 'doing', 'just', 'fine', 'tonight', 'yes'].map((word, i) => ({
@@ -562,6 +642,40 @@ test("#3603: with a ResizeObserver, a mounted row is measured at the observer's 
 		engine.row(lines[1]!, 0, fakeRow('c').parts);
 		engine.destroy();
 		expect(observers[1]!.off).toBe(true);
+	} finally {
+		delete g.ResizeObserver;
+	}
+});
+
+test('#5641: a row the fit hid in the frame of its report (not rendered) is measured when it next shows, not at 0', async () => {
+	const observers: { cb: () => void; off: boolean }[] = [];
+	g.ResizeObserver = class {
+		o: { cb: () => void; off: boolean };
+		constructor(cb: () => void) {
+			this.o = { cb, off: false };
+			observers.push(this.o);
+		}
+		observe() {}
+		disconnect() {
+			this.o.off = true;
+		}
+	};
+	try {
+		const lines = buildLines(doc(line(0, 'a', 'b')), false);
+		const clock = { pos: 0.2, playing: true, songSec: () => clock.pos };
+		const engine = createLyricsEngine({ clock, lines, onLine: () => {}, onCount: () => {} });
+		const row = fakeRow('a b');
+		let shown = false;
+		Object.assign(row.parts.wipe, { getClientRects: () => (shown ? [{}] : []) });
+		engine.row(lines[0]!, 0, row.parts);
+		await reported();
+		tick();
+		observers[0]!.cb();
+		expect([row.anims.length, observers.length], 'hidden: not measured, watched again').toEqual([0, 2]);
+		shown = true;
+		observers[1]!.cb();
+		expect(row.anims, 'shown: measured and armed').toHaveLength(2);
+		engine.destroy();
 	} finally {
 		delete g.ResizeObserver;
 	}

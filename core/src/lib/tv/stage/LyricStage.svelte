@@ -201,18 +201,23 @@
 			const b = text.getBoundingClientRect();
 			return { top: Math.min(a.top, b.top), bottom: Math.max(a.bottom, b.bottom) };
 		};
-		const overflows = () => {
+		/** The shown stack's height, by its first and last line. */
+		const span = () => {
 			const shown = [...el.children].filter((c) => c.getAttribute('data-fit') !== 'hidden');
 			const first = shown.at(0);
 			const last = shown.at(-1);
-			if (!first || !last) return false;
-			return extent(last).bottom - extent(first).top > el.clientHeight + 0.5;
+			return first && last ? extent(last).bottom - extent(first).top : 0;
 		};
+		const overflows = () => span() > el.clientHeight + 0.5;
 		const fit = () => {
 			// TV-08: a row that still overflows after the split steps down to the dim size, then may wrap; never clips.
 			// Every line is read before any is written, so each step costs one layout, not one per line.
 			const all = [...el.querySelectorAll<HTMLElement>('.ly')];
-			all.forEach((ly) => ly.removeAttribute('data-step'));
+			all.forEach((ly) => {
+				ly.removeAttribute('data-step');
+				ly.removeAttribute('data-shrink');
+				ly.style.removeProperty('--ly-fit');
+			});
 			const wide = (ly: HTMLElement) =>
 				[...ly.querySelectorAll<HTMLElement>('.row')].some((r) => r.scrollWidth > r.clientWidth + 0.5);
 			const dim = all.filter(wide);
@@ -245,6 +250,14 @@
 			for (const fold of folds) {
 				if (!overflows()) break;
 				fold();
+			}
+			// #5641: a line of many rows (six at ×1.3) can be taller than the region on its own, even at the dim size: it
+			// shrinks below the dim size until it fits, never clips (TV-08). The row gap doesn't scale, so it measures again.
+			const ly = rows('cur')[0];
+			for (let i = 0; ly && i < 3 && overflows(); i++) {
+				const was = Number(ly.style.getPropertyValue('--ly-fit') || 1);
+				ly.setAttribute('data-shrink', '');
+				ly.style.setProperty('--ly-fit', String(Math.floor(((was * el.clientHeight) / span()) * 1000) / 1000));
 			}
 		};
 		// Every fold runs from the observer: a new one always reports once, after the frame's layout and before its paint,

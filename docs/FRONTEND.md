@@ -3642,15 +3642,18 @@ before TvApp mounts.
 turns a `LyricsDoc` into the stage's built lines once per song, and `createLyricsEngine({ clock, lines, onLine,
 onCount })` animates them. `LyricStage`/`LyricRow` take it as `engine`; without one they draw a still `sung` frame.
 
-- **Rows (TV-08):** a line over 38 width units (31 in a duet, beside its chip) splits at the word boundary nearest its
-  middle by width, into two rows at most. `widthOf` counts a full-width character (CJK, kana, Hangul, full-width
+- **Rows (TV-08):** a line over 38 width units (31 in a duet, beside its chip) splits into as many rows as it needs, cut
+  evenly by width at word boundaries: two near its middle, three near each third (#5641: a row has one wipe, so a row
+  the stage had to wrap lit all its visual lines at once). `widthOf` counts a full-width character (CJK, kana, Hangul, full-width
   punctuation) 3 and anything else 1 (DL-BLD-182), so 12 CJK characters fit a row (10 in a duet) and Latin lines split
   as before. The split never starts a row with a closing mark or small kana, or ends one with an opening mark (TV-79).
   38 is the owner's ruling (#3590): lines run about two thirds of the screen, where 04's
   28 split them at about a third. Both are for the default look at the TV's own root size. `rowCap` follows the
   column at a bigger font scale (in rem the column is `60 / scale − 16.375`, less the chip's 7.8125 in a duet, so ×1.3
   gives 25 and 19) and divides by the room's lyric size. T-04 reads both once, as the song's lines are built. Each row keeps its words' times and letter ranges. A row that still overflows (one long word, or a lyric size
-  changed mid-song) is the stage's fit: it steps down to the dim size, then wraps, balanced, never clips.
+  changed mid-song) is the stage's fit: it steps down to the dim size, then wraps, balanced, never clips. A line too
+  tall for the region on its own once every other line has folded (six rows at ×1.3) shrinks below the dim size,
+  by the measured ratio (`data-shrink`, `--ly-fit`), until it fits.
 - **Line-timed lines (#5514):** a line with a start and an end but no word times (the worker's line-sync rung, an
   authored caption track) gets its text's words timed by their letters across the line's span, so its wipe sweeps
   the line evenly, as the phone's one-span fill does; its reading fills over the same span whole. Only a line with no
@@ -3663,10 +3666,12 @@ onCount })` animates them. `LyricStage`/`LyricRow` take it as `engine`; without 
   and its right edge at its end, and the fill mirrors it. The keyframes are in % of the row, and a row is as wide as
   its words, because the row is measured at the dim size one line ahead and wiped at the sung size. A word's share of
   the row is the same at both sizes. In px, a line started a third or more lit and the wipe ran behind its words
-  (#3678). The pair itself exists only while its row is lit: a line's
+  (#3678). A row the stage's fit hid in the frame it was to be measured (a tall next line) is not rendered, so the
+  engine waits for it to show rather than read every edge as 0 (#5641). The pair itself exists only while its row is lit: a line's
   first row from when the line is current, a later row from one check before its first word, each to its last word.
   Chrome composites a paused or delayed animation too, so this is what keeps a two-row line to one wipe. Out of its
-  time a row rests by its own style (`.row[data-live]`): a first row sung, a later row unsung. Fill is `backwards`
+  time a row rests by its own style (`.row[data-live]`): a first row sung, a later row unsung, unless the engine marks
+  it `data-sung` as past its turn on the sung line (a middle row of three, #5641). Fill is `backwards`
   only, so nothing lingers (TV-73). A pair runs `HOLD_SEC` (0.5 s) past its last word, wiped through, so it is the
   check's cancel that ends it, in the line change's frame; a pair that ended on its own dropped its layer and
   repainted the row a frame or two before the swap (#3611). A line's last row is held at its end, wiped through and

@@ -6,11 +6,11 @@ export type LineRole = 'prev' | 'cur' | 'next' | 'far';
 /** Who sings a duet line (03 D-47): the singer, the partner, both, or not a duet line. */
 export type LinePart = 'a' | 'b' | 'both' | null;
 
-/** A line as the stage draws it: one or two rows (TV-08). The engine's `buildLines` adds its time span and each
- *  row's word timings, which its WAAPI wipe reads (TV-21); the gallery's still lines carry none. */
+/** A line as the stage draws it: one row, or as many as fit its column (TV-08). The engine's `buildLines` adds its
+ *  time span and each row's word timings, which its WAAPI wipe reads (TV-21); the gallery's still lines carry none. */
 export interface BuiltLine {
 	id: string;
-	rows: [string] | [string, string];
+	rows: [string, ...string[]];
 	part: LinePart;
 	start?: number;
 	end?: number;

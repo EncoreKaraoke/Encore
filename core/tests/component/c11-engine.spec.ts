@@ -5,6 +5,7 @@ import { startGallery, type Gallery } from '../playwright/world/gallery';
 import { frameQuery } from '$lib/gallery/enc/registry';
 import { HOLD_SEC } from '$lib/tv/stage/lyricsEngine';
 import { tvBudget } from '../playwright/world/tv';
+import { WRAP_LINE_SEC, WRAP_LINES } from '$lib/gallery/enc/wrap-doc';
 
 test.describe.configure({ mode: 'default' });
 
@@ -265,3 +266,77 @@ test('the live stage keeps the TV budget through every row: DOM under 800, at mo
 		expect(await tvBudget(page), `at ${at} s`).toEqual([]);
 	}
 });
+
+// #5641: a line too wide for two TV-08 rows, in each script the owner saw it in, word- and line-timed (`WRAP_DOC`),
+// built for the frame's text size. A row has one wipe, so a row the browser wraps lights all its lines at once: the
+// build's widths must match what the browser draws. Paused a quarter and three fifths into each line: every row sits
+// on one line, at most one is part-sung, every one before it is sung, and none is clipped.
+const sungLines = (page: Page) =>
+	page.evaluate(() => {
+		const ly = document.querySelector('[data-case="live-wrap"] .ly[data-role="cur"]')!;
+		return [...ly.querySelectorAll('.row')].map((row) => {
+			const box = row.getBoundingClientRect();
+			const range = document.createRange();
+			range.selectNodeContents(row.querySelector('.ly-base')!);
+			const sungTo = Math.min(row.querySelector('.ly-wipe')!.getBoundingClientRect().right, box.right) - box.left;
+			const tops = new Map<number, [number, number]>();
+			for (const r of range.getClientRects()) {
+				const [l, rr] = tops.get(Math.round(r.top)) ?? [r.left, r.right];
+				tops.set(Math.round(r.top), [Math.min(l, r.left), Math.max(rr, r.right)]);
+			}
+			return [...tops.values()].map(([l, r]) => {
+				const share = (sungTo - (l - box.left)) / Math.max(r - l, 1);
+				return Math.round(Math.min(1, Math.max(0, share)) * 100) / 100;
+			});
+		});
+	});
+for (const text of [100, 130] as const)
+	test(`#5641 at ${text} %: every row sits on one line and wipes in turn, in every script`, async ({ page }) => {
+		test.setTimeout(120_000);
+		await page.setViewportSize({ width: 960, height: 540 });
+		const q = frameQuery({ frame: 'tv', text, phase: 'peak', reduceMotion: true, section: 'C11' });
+		await page.goto(`${gallery.baseURL}/components/enc/frame?${q}&case=live-wrap`, { waitUntil: 'networkidle' });
+		await page.waitForFunction(() => 'encWrapClock' in window);
+		const failures: string[] = [];
+		const held = async (s: number) => {
+			await page.evaluate((s) => {
+				const c = (window as never as { encWrapClock: Clock }).encWrapClock;
+				c.seek(s);
+				c.pause();
+			}, s);
+			// The fit reports after a frame's layout; then the held wipe is drawn where it stopped.
+			await page.waitForTimeout(400);
+			return sungLines(page);
+		};
+		for (const { name, start } of WRAP_LINES)
+			for (const share of [0.25, 0.6]) {
+				const rows = await held(start + WRAP_LINE_SEC * share);
+				const wrapped = rows.filter((lines) => lines.length > 1);
+				const flat = rows.flat();
+				const partSung = flat.filter((s) => s > 0 && s < 1).length;
+				// In reading order: sung, then the one being sung, then unsung; a row past its turn never rests unsung.
+				const inOrder = flat.every((s, i) => i === 0 || s <= flat[i - 1]!);
+				if (wrapped.length || partSung > 1 || !inOrder) failures.push(`${name} at ${share}: ${JSON.stringify(rows)}`);
+				// TV-08: never clipped.
+				const cut = await page
+					.locator('[data-case="live-wrap"] .ly[data-role="cur"] .row')
+					.evaluateAll((rs) => rs.some((r) => r.scrollWidth > r.clientWidth + 0.5));
+				if (cut) failures.push(`${name} at ${share}: a row is cut off`);
+				// Nor cut at the region's top or bottom (it hides its overflow): a line of six rows is taller than it at ×1.3.
+				const out = await page.evaluate(() => {
+					const box = document.querySelector('[data-case="live-wrap"] .lyrics')!.getBoundingClientRect();
+					const text = document.createRange();
+					text.selectNodeContents(document.querySelector('[data-case="live-wrap"] .ly[data-role="cur"]')!);
+					const r = text.getBoundingClientRect();
+					return Math.max(box.top - r.top, r.bottom - box.bottom);
+				});
+				if (out > 1) failures.push(`${name} at ${share}: the line is cut ${out.toFixed(1)} px at an edge`);
+				expect(await tvBudget(page), `${name} at ${share}`).toEqual([]);
+				// The wipe moves with the clock: 0.3 s on, more is sung (a row measured unrendered never moved).
+				const later = (await held(start + WRAP_LINE_SEC * share + 0.3)).flat();
+				if (!later.some((s, i) => s > (flat[i] ?? 0) + 0.01))
+					failures.push(`${name} at ${share}: the wipe stood still`);
+				await page.evaluate(() => (window as never as { encWrapClock: Clock }).encWrapClock.play());
+			}
+		expect(failures).toEqual([]);
+	});
