@@ -280,6 +280,17 @@ describe('who may send each op (D-05)', () => {
 		expect(r.run('maya', { op: 'play.end-mine', turnId: 'maya' })).toEqual({ ok: true });
 	});
 
+	test('#5674: a joined duet partner’s key counts as the turn’s own: the night remembers it, not a guest’s', () => {
+		const r = room(true);
+		const ended: { keyShift: number }[] = [];
+		const capture = (who: string): HubDeps => ({ ...r.as(who), onTurnEnded: (_e, _end, w) => ended.push(w) });
+		expect(r.playback.run({ op: 'play.key', turnId: 'maya', keyShift: 3 }, capture('jo'))).toEqual({ ok: true });
+		expect(r.playback.run({ op: 'play.key', turnId: 'maya', keyShift: -2 }, capture('theo'))).toEqual({ ok: true });
+		expect(r.state.playback.keyShift).toBe(-2);
+		expect(r.playback.run({ op: 'play.end-mine', turnId: 'maya' }, capture('maya'))).toEqual({ ok: true });
+		expect(ended).toEqual([expect.objectContaining({ keyShift: 3 })]);
+	});
+
 	test('#5337: the transport is the room’s for a joined partner: the locks and "Who can skip: The singer" hold', () => {
 		const r = room(true);
 		r.gate.whoCanSkip = 'singer';

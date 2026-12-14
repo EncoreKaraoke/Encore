@@ -2,7 +2,7 @@
 // says is left out: that they are host, or a lock the chip lists. Anyone else's notice, and a lock it doesn't list, stay.
 import { expect, test } from 'bun:test';
 import { ROOM_CONTROLS } from '$lib/contract/roles';
-import { besideHostChip } from '$lib/tv/notices/queue';
+import { besideHostChip, chipLocks, everythingLocked } from '$lib/tv/notices/queue';
 import type { PersonView, TvNoticeView } from '$lib/party/types';
 
 const alex = { id: 'alex', firstName: 'Alex', slot: 1 } as unknown as PersonView;
@@ -31,4 +31,15 @@ test("the host's notice of what the chip says goes; the rest stay", () => {
 	expect(besideHostChip(list, alex, [...ROOM_CONTROLS]).map((x) => x.id)).toEqual(['s', 'j']);
 	// No host chip: nothing goes.
 	expect(besideHostChip(list, null, locks)).toHaveLength(list.length);
+});
+
+test('#5674: the chip ignores `sound` until its UI ships: nine switches on is still "Everything locked"', () => {
+	const nine = ROOM_CONTROLS.filter((c) => c !== 'sound');
+	expect(everythingLocked(nine)).toBe(true);
+	expect(everythingLocked([...ROOM_CONTROLS])).toBe(true);
+	expect(everythingLocked(nine.slice(1))).toBe(false);
+	// A `sound` lock alone names nothing, so the chip shows no padlock and lists nothing.
+	expect(chipLocks(['sound'])).toEqual([]);
+	expect(chipLocks(['sound', 'skip'])).toEqual(['skip']);
+	expect(besideHostChip([n('all', 'notice.lock', alex, 'all')], alex, nine)).toEqual([]);
 });

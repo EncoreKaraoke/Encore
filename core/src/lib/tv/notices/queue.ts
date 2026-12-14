@@ -2,10 +2,17 @@
 // server holds the notices (D-21), so a reload inside a notice's 5 s shows it again; the TV only hides each at its own
 // `expiresAt`. Skip and pause are bands, never notices (R23). Screens read these; none of them keeps its own queue.
 import type { Now, TvNotice, TvSnapshot } from '$lib/contract';
-import { ROOM_CONTROLS } from '$lib/contract/roles';
+import { ROOM_CONTROLS, type RoomControl } from '$lib/contract/roles';
 import type { PersonView, TvNoticeView } from '$lib/party/types';
 import { personOf } from '../person';
 import type { TvScreenId } from '../screen-of';
+
+/** The controls the host chip names, in ROOM_CONTROLS order. shortcut: `sound` (#5674) is left out, as the phone's
+ *  lock counts leave it out, until #5674's UI part (EncoreUI's mock, the owner's OK) shows it. */
+const CHIP_CONTROLS = ROOM_CONTROLS.filter((c) => c !== 'sound');
+export const chipLocks = (locks: readonly string[]): RoomControl[] => CHIP_CONTROLS.filter((c) => locks.includes(c));
+/** Every control the chip names is locked: the chip says "Everything locked". */
+export const everythingLocked = (locks: readonly string[]): boolean => CHIP_CONTROLS.every((c) => locks.includes(c));
 
 const HOST_NOTICES = new Set(['notice.host', 'notice.hostNow']);
 /** DL-BLD-89 (#4447): the notices a screen with the host chip shows. The host's own notice of what the chip already says
@@ -21,7 +28,7 @@ export function besideHostChip(
 		if (HOST_NOTICES.has(n.key)) return true;
 		if (n.key !== 'notice.lock') return false;
 		// "Locked everything" repeats the chip only when every control is locked: only then does HostChip say so.
-		return !n.what || n.what === 'all' ? locks.length >= ROOM_CONTROLS.length : locks.includes(n.what);
+		return !n.what || n.what === 'all' ? everythingLocked(locks) : chipLocks(locks).includes(n.what as RoomControl);
 	};
 	return notices.filter((n) => !chipSays(n));
 }

@@ -2,7 +2,8 @@
   first name, "is host", and a padlock when any control is locked; `sayLocks` (T-02, between songs) also says the
   locks in words. Placement is the screen's (TVS-20). -->
 <script lang="ts">
-	import { ROOM_CONTROLS, type RoomControl } from '$lib/contract/roles';
+	import type { RoomControl } from '$lib/contract/roles';
+	import { chipLocks, everythingLocked } from './queue';
 	import type { PersonView } from '$lib/party/types';
 	import { t } from '$lib/copy/en-tv';
 	import { personInitial, slotColour } from '$lib/components/enc/singer/singer';
@@ -17,9 +18,7 @@
 
 	let { host, locks, sayLocks = false }: HostChipProps = $props();
 	const lockLine = $derived(
-		locks.length >= ROOM_CONTROLS.length
-			? t.tv.host.lockAll
-			: t.tv.host.locks(ROOM_CONTROLS.filter((c) => locks.includes(c)).map((c) => t.tv.host.control[c]))
+		everythingLocked(locks) ? t.tv.host.lockAll : t.tv.host.locks(chipLocks(locks).map((c) => t.tv.host.control[c]))
 	);
 	// The sentence comes back in parts around the name, which is a node here.
 	const isHost = $derived(host ? t.tv.host.is(host.firstName)[1] : '');
@@ -30,7 +29,7 @@
 		<Host class="icon" aria-hidden="true" />
 		<span class="avatar" aria-hidden="true" style:--c={slotColour(host.slot)}>{personInitial(host)}</span>
 		<span class="who"><b><bdi class="nm">{host.firstName}</bdi></b>{isHost}</span>
-		{#if locks.length}
+		{#if chipLocks(locks).length}
 			<Lock class="icon" aria-hidden="true" />
 			{#if sayLocks}<span class="locks">{lockLine}</span>{/if}
 		{/if}
