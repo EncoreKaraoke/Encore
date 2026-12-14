@@ -1,0 +1,43 @@
+# Deletes a PR's Actions caches once it closes, merged or not. Nothing can restore them after that (a cache is read
+# only by its own ref and main's), yet they count toward the repo's 10 GB until GitHub evicts something, and it evicts
+# the least recently used first, which can be the Probes image main is about to restore (#5710).
+#
+# A PR's caches live on three refs: its merge ref, its head branch (a workflow_dispatch run there, same repo only),
+# and each of its merge-queue branches. Main's caches are never touched.
+#
+# pull_request_target, so a fork's PR gets a token that can delete too. It checks out nothing and runs none of the
+# PR's code: the only inputs are the PR number and head branch, passed as env, never spliced into the script.
+name: Cache cleanup
+
+on:
+  pull_request_target:
+    types: [closed]
+
+permissions: {}
+
+jobs:
+  delete:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+        run: |
+          set -euo pipefail
+          refs=("refs/pull/$PR/merge")
+          if [ "$SAME_REPO" = true ] && [ "$HEAD_REF" != main ]; then refs+=("refs/heads/$HEAD_REF"); fi
+          {
+            for ref in "${refs[@]}"; do
+              gh api --paginate -X GET "repos/$REPO/actions/caches" -f per_page=100 -f ref="$ref" --jq '.actions_caches[].id'
+            done
+            gh api --paginate "repos/$REPO/actions/caches?per_page=100" \
+              --jq ".actions_caches[] | select(.ref | startswith(\"refs/heads/gh-readonly-queue/main/pr-$PR-\")) | .id"
+          } | sort -u > ids.txt
+          while read -r id; do gh api -X DELETE "repos/$REPO/actions/caches/$id" >/dev/null || echo "::warning::cache $id: already gone"; done < ids.txt
+          echo "PR #$PR: deleted $(wc -l < ids.txt) caches" | tee -a "$GITHUB_STEP_SUMMARY"

@@ -519,9 +519,9 @@ frames, and `bun run ui:review` GIFs for anything that moves.
 renders; `ci.yml`'s slow ones run on `main`; a draft PR skips `core-parity`, `core-component` and `core-tv`
 until it is marked ready),
 an advisory `probes.yml` (the probe set, sharded) on `main`, `lint-cache.yml` on `main` (it saves the eslint
-cache a PR's `core-lint` starts from), plus a
-daily `nightly.yml` and a twice-monthly `ml.yml`. `handoff.yml` runs `check-handoff` on every PR and every
-edit of its body: each design ID the body and the tests cite exists, the pinned prototypes match their hashes,
+cache a PR's `core-lint` starts from), `cache-cleanup.yml` (it deletes a closed PR's Actions caches, so they don't
+crowd out main's under the 10 GB limit), plus a daily `nightly.yml` and a twice-monthly `ml.yml`. `handoff.yml`
+runs `check-handoff` on every PR and every edit of its body: each design ID the body and the tests cite exists, the pinned prototypes match their hashes,
 and a redesign PR's body names a screen or requirement ID (see [docs/E2E.md](docs/E2E.md#parity-harness)). The two
 PR workflows run on every PR, a fork's included, with a read-only token and no secrets; each skips its heavy
 jobs when no path they cover changed. Core's checks run as jobs side by side: `core` (unit tests,
