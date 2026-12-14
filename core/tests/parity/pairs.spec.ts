@@ -1593,7 +1593,17 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	'H-07 Deep-link sheet panel': { why: H07_DIALOG },
 	'G-25 Discover turn-swap plate t130 @t768': { why: G25_PLATE },
 	'G-25 Discover turn-swap plate t130': { why: G25_WIDE },
-	'G-25 Discover turn-swap plate panel': { why: G25_WIDE }
+	'G-25 Discover turn-swap plate panel': { why: G25_WIDE },
+	// #5570: wide, at 130 % or beside the open panel, the shelves load as they do at 100 % (PHONE_KNOWN). At 1024 the
+	// open panel leaves the shelves 3 tiles, as the prototype's, and it passes.
+	...Object.fromEntries(
+		(['w1024', 'w1280', 'w1440'] as const).map((vp) => [
+			`S-04 Shelves of tiles (Discover) t130 @${vp}`,
+			{ why: S04_WIDE_SKELETON }
+		])
+	),
+	'S-04 Shelves of tiles (Discover) panel @w1280': { why: S04_WIDE_SKELETON },
+	'S-04 Shelves of tiles (Discover) panel @w1440': { why: S04_WIDE_SKELETON }
 };
 
 /** WIDE.md decision 4: the side panel opened as a guest opens it, with the strip's Line and controls (the prototype's
@@ -1689,14 +1699,17 @@ async function sheetIn(page: Page, proto: Page): Promise<void> {
 }
 
 /** The app's 130 % text (G-35, `html[data-text=130]`); the prototype's comes with its load (`openProto`). */
-async function bigText(page: Page): Promise<void> {
+async function bigText(page: Page, back?: Page): Promise<void> {
 	// The read forces a layout: `fonts.ready` settles only after one, and this page is behind the prototype's, so it may
-	// draw no frame to run it (#5555's S-04 timeouts).
+	// draw no frame to run it (#5555's S-04 timeouts). A layout alone still hung S-04 @t768 t130 in the Dec 14 nightly
+	// (#5570), so the page comes to the front while its fonts settle, and `back` (the prototype's) returns after.
+	await page.bringToFront();
 	await page.evaluate(() => {
 		document.documentElement.dataset.text = '130';
 		void document.documentElement.offsetHeight;
 	});
 	await page.evaluate(() => document.fonts.ready);
+	await back?.bringToFront();
 }
 
 /** ENC-WIDE-001: the shell's own regions, cropped from Discover at theo, at the widths C1 names. Wide, the rail and the
@@ -1996,7 +2009,7 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 			if (own) ownContexts.push(own);
 			const proto = await (own ?? page.context()).newPage();
 			expect(await openProto(proto, pair, vp, big)).toEqual([]);
-			if (big) await bigText(page);
+			if (big) await bigText(page, proto);
 			if (pair.step === 'offline') await goOffline(page, proto);
 			if (pair.step === 'makeoff') await makerOff(proto);
 			if (pair.step === 'answered') await protoAnswered(proto);
