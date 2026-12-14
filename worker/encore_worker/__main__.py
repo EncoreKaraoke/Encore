@@ -184,7 +184,7 @@ def saved_device_checked(config: Config, report: hardware.Report, env: Mapping[s
     if config.roformer_device is not None and not hardware.has_device(config.roformer_device, report):
         raise ConfigError(
             f"ENCORE_ROFORMER_DEVICE={config.roformer_device!r} is not on this box: the probe found "
-            f"{report.accelerator}. Unset it to run roformer on the box device."
+            f"{report.accelerator}. Unset it to use roformer's default device."
         )
     if config.device is not None and env.get("ENCORE_DEVICE", "").strip():
         if hardware.has_device(config.device, report):
