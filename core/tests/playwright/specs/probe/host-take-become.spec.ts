@@ -152,7 +152,7 @@ test.describe('previewed', () => {
 		world
 	}) => {
 		test.setTimeout(120_000);
-		const { page: sam, worker } = await withTurn(world, 'Sam');
+		const { page: sam, worker } = await withTurn(world, 'Sam', { waiting: true });
 		try {
 			const alex = await world.openPhone('Alex');
 			expect((await alex.request.post('/api/room/host')).status()).toBe(200);

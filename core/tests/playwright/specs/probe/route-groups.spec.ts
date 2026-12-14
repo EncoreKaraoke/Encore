@@ -36,8 +36,8 @@ async function follow(page: Page, href: string): Promise<void> {
 test.describe('the shell', () => {
 	test('AR-09: Discover → /turn → Discover keeps one socket; both have the one shell root', async ({ world }) => {
 		test.setTimeout(120_000);
-		// /turn needs a turn of yours (AR-31), so Ana waits behind Zed's.
-		const { page, worker } = await withTurn(world, 'Ana');
+		// /turn needs a turn of yours (AR-31), so Ana waits behind Zed's and Yu's (next is the drawer's On deck).
+		const { page, worker } = await withTurn(world, 'Ana', { waiting: true });
 		const sockets: string[] = [];
 		page.on('websocket', (ws) => {
 			if (ws.url().includes('role=phone')) sockets.push(ws.url());
