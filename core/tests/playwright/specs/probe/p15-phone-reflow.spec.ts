@@ -53,10 +53,14 @@ interface Reading {
  * bits-ui `child` snippet takes the primitive's spread props, and those overwrite `data-slot` (a collapsible's
  * trigger reads `collapsible-trigger`), so a data-slot match never sees that row.
  */
-async function read(page: Page): Promise<Reading> {
-	return page.evaluate(async () => {
+async function read(page: Page, scope?: string): Promise<Reading> {
+	return page.evaluate(async (scope) => {
 		await document.fonts.ready;
 		const de = document.documentElement;
+		// A surface drawn over the page (the drawer) is walked on its own: the page under it is another surface's
+		// claim. The page's sideways scroll is still read off the whole document.
+		const root = scope ? document.querySelector(scope) : de;
+		if (!root) throw new Error(`${scope} is not on the page`);
 		const out: Reading = {
 			scrollWidth: de.scrollWidth,
 			clientWidth: de.clientWidth,
@@ -85,7 +89,7 @@ async function read(page: Page): Promise<Reading> {
 		};
 		// Text nodes too, for the spill arm only: a Button's bare label is a text node, and it is what spills when the
 		// label cannot wrap. A Range measures it; the node is reported by its parent element.
-		const walk = document.createTreeWalker(de, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+		const walk = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
 		const range = document.createRange();
 		for (let n = walk.nextNode(); n; n = walk.nextNode()) {
 			const isText = n.nodeType === Node.TEXT_NODE;
@@ -106,7 +110,7 @@ async function read(page: Page): Promise<Reading> {
 				out.spills.push(spill(el, r, isText ? n : null));
 		}
 		return out;
-	});
+	}, scope);
 }
 
 /**
@@ -116,7 +120,13 @@ async function read(page: Page): Promise<Reading> {
  * THROWS on a surface that is not there to measure: a page with no app in it walks under ten elements, reports
  * a clean 320 and PASSES every arm. An unanswerable environment must be loud, never a skip.
  */
-async function measure(page: Page, label: string, path: string, ready: () => Promise<unknown>): Promise<Reading> {
+async function measure(
+	page: Page,
+	label: string,
+	path: string,
+	ready: () => Promise<unknown>,
+	scope?: string
+): Promise<Reading> {
 	// THE SURFACE IS THE ONE NAMED, checked rather than assumed: `/settings/you` answers 303 to an unjoined guest and
 	// lands on `/`, which walks plenty of elements, measures a clean 320 and passes the arm under the wrong
 	// label. The old driver measured exactly that.
@@ -133,7 +143,7 @@ async function measure(page: Page, label: string, path: string, ready: () => Pro
 	// The surface's own content, rather than a dwell: the app hydrates and THEN fetches, so a read taken before
 	// this is a read of a placeholder.
 	await ready();
-	const m = await read(page);
+	const m = await read(page, scope);
 	if (m.elements < 10) {
 		throw new Error(`${label} rendered only ${m.elements} elements — the surface is not there to measure`);
 	}
@@ -200,14 +210,16 @@ test('On deck (G-23) reflows at 320px with the text doubled', async ({ world }) 
 		await maya.waitForURL((u) => u.pathname === '/now/deck');
 		const deck = maya.locator('[data-turn-screen="deck"]');
 		const settled = () => deck.getByRole('button', { name: 'Wait a turn' }).first().waitFor({ state: 'visible' });
-		assertReflows('/now/deck (On deck)', await measure(maya, '/now/deck (On deck)', '/now/deck', settled));
+		// The drawer's dialog, not the page: Discover's tiles under it are measured on their own surface.
+		const drawer = '[role="dialog"]:has([data-turn-screen="deck"])';
+		assertReflows('/now/deck (On deck)', await measure(maya, '/now/deck (On deck)', '/now/deck', settled, drawer));
 		// The longest key name, "a bit higher", one step up: the readout's fixed slot (#3216) at its widest. By keyboard,
 		// since at 568 tall the sticky actions sit over the stepper.
 		await deck.getByRole('button', { name: 'Key up' }).press('Enter');
 		const stepped = () => deck.getByText('a bit higher').waitFor({ state: 'visible' });
 		assertReflows(
 			'/now/deck (On deck, key up)',
-			await measure(maya, '/now/deck (On deck, key up)', '/now/deck', stepped)
+			await measure(maya, '/now/deck (On deck, key up)', '/now/deck', stepped, drawer)
 		);
 		// The page can stay 320 while the stepper runs past the card, so its edge is held to the song tile's, the
 		// column's other full-width box.
