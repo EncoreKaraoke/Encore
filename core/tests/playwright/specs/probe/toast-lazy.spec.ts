@@ -7,6 +7,7 @@ import { readySong, queueReady, goOffline } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import { joinData } from '../../world/join';
 import { toast } from '../../world/toast';
+import { en } from '$lib/copy/en';
 import type { Browser, Page } from '@playwright/test';
 
 const SHELF = '[data-shelf="ready-tonight"]';
@@ -261,5 +262,34 @@ test('the toast held while the chunk failed shows once back online', async ({ wo
 		expect(state.seen, 'going back online did not fetch the chunk again').toBe(2);
 	} finally {
 		await worker.stop();
+	}
+});
+
+// #5685: a dimmed control's tap loads its reason then, and offline on a first visit that import failed, so the tap
+// said nothing. Tapped at once, before the toaster's prefetch, as a guest who just lost the signal would.
+test('offline on a first visit, a tap on a control dimmed by the connection toasts its reason', async ({
+	world,
+	browser
+}) => {
+	const ctx = await browser.newContext({
+		baseURL: world.baseURL,
+		serviceWorkers: 'block',
+		viewport: { width: 390, height: 844 }
+	});
+	try {
+		const sam = await ctx.newPage();
+		const headers = { origin: world.baseURL };
+		expect((await sam.request.post('/api/join', { data: joinData(world.code, 'Sam'), headers })).ok()).toBe(true);
+		const made = await sam.request.post('/api/me/playlists', { data: { name: 'Road trip' }, headers });
+		const { id } = ((await made.json()) as { data: { id: string } }).data;
+		await sam.goto(`/playlists/${id}`);
+		await expect(sam.getByRole('heading', { level: 1, name: 'Road trip' })).toBeVisible();
+		await goOffline(sam);
+		const del = sam.getByRole('button', { name: 'Delete playlist' });
+		await expect(del).toHaveAttribute('aria-disabled', 'true', { timeout: 6_000 });
+		await del.click({ force: true });
+		await expect(toast(sam)).toContainText(en.state.conn.tapToast);
+	} finally {
+		await ctx.close();
 	}
 });
