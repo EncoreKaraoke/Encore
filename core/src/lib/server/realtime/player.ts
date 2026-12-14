@@ -43,11 +43,12 @@ const stage = ((globalThis as Record<symbol, unknown>)[STAGE_KEY] ??= {
 	endCount: 0
 } satisfies Stage) as Stage;
 
-/** Every stage timer runs through the room's `setTimer` (#5428): one seam for whatever wraps a timer's work in the
- *  room's write. Absent, a plain `setTimeout`, as the stage always ran. */
+/** Every stage timer runs through the room's `setTimer` (#5428), absent a plain `setTimeout`, and its work is one
+ *  transaction, as a command's is (`atomically`). */
 function later(deps: HubDeps, run: () => void, ms: number): void {
-	if (deps.setTimer) deps.setTimer(ms, run);
-	else setTimeout(run, ms);
+	const once = () => deps.state.atomically(run);
+	if (deps.setTimer) deps.setTimer(ms, once);
+	else setTimeout(once, ms);
 }
 
 /**

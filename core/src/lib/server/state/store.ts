@@ -1,4 +1,4 @@
-// In-memory authoritative state — the source of truth on the hot path. Reads never touch disk; a broadcast's deltas are computed from RAM (sub-ms). Writes update memory, bump `rev`, and schedule a write-behind flush to SQLite. Hydrated once on boot. See ARCHITECTURE §9.
+// In-memory authoritative state — the source of truth on the hot path. Reads never touch disk; a broadcast's deltas are computed from RAM (sub-ms). Writes update memory, bump `rev`, and write the changed rows to SQLite: at the end of the command's transaction (`atomically`), else at once. Only the TV's position reports wait for a timer. Hydrated once on boot. See ARCHITECTURE §9.
 
 import {
 	applyAndReseq,
@@ -14,8 +14,10 @@ import {
 import { errorLine } from '../../error-report';
 
 export interface StatePersistence {
-	/** Write-behind sink. Called (debounced) after mutations; must be side-effect-only. */
+	/** Writes the room's queue and playback as they are now; must be side-effect-only. */
 	persist(snapshot: { entries: QueueEntry[]; playback: PlaybackState; positionAt?: number | null }): void;
+	/** Runs `run` in one transaction, nested ones included, rolled back whole if it throws. Absent, `run` just runs. */
+	atomic?<T>(run: () => T): T;
 }
 
 const NOOP_PERSIST: StatePersistence = { persist() {} };
@@ -45,6 +47,9 @@ export class AuthoritativeState {
 	#flushTimer: ReturnType<typeof setTimeout> | null = null;
 	#flushDelayMs: number;
 	#flushFailures = 0;
+	// Memory has changed since the last write. Inside `atomically` (depth > 0) the write waits for the end of it.
+	#dirty = false;
+	#depth = 0;
 	#orderingOf: () => Ordering;
 	// Monotonic source of the server-owned `addedAt` stamp, re-stamped on every add at the hub seam (nextAddedAt) so the ordering input a room ranks singers by is never client-minted. Seeded on hydrate from the max persisted stamp so the monotonic guarantee holds across a reboot, not just within one process lifetime.
 	#lastAddedAt = 0;
@@ -135,7 +140,7 @@ export class AuthoritativeState {
 		if (same) return null;
 		this.#entries = next;
 		this.#rev++;
-		this.#scheduleFlush();
+		this.#changed();
 		return { rev: this.#rev, entries: this.entries };
 	}
 
@@ -152,7 +157,7 @@ export class AuthoritativeState {
 		if (deckWas && deckWas !== this.onDeckOf(this.#entries))
 			this.#entries = this.#entries.map((e) => (e.id === deckWas && e.ready ? { ...e, ready: false } : e));
 		this.#rev++;
-		this.#scheduleFlush();
+		this.#changed();
 		return { rev: this.#rev, canonicalOps: [op], entries: this.entries };
 	}
 
@@ -166,7 +171,7 @@ export class AuthoritativeState {
 		});
 		if (moved) {
 			this.#rev++;
-			this.#scheduleFlush();
+			this.#changed();
 		}
 		return moved;
 	}
@@ -176,7 +181,7 @@ export class AuthoritativeState {
 		if (!this.#entries.some((e) => e.id === id && e.deferred)) return;
 		this.#entries = this.#entries.map((e) => (e.id === id ? { ...e, deferred: undefined } : e));
 		this.#rev++;
-		this.#scheduleFlush();
+		this.#changed();
 	}
 
 	/** Mint the next server-owned `addedAt` for an add op. MONOTONIC: `Math.max(Date.now(), last + 1)` so two adds in the same millisecond still get distinct, strictly increasing stamps — the ordering ranks singers by this value, and the client store's move-as-addedAt-permute needs it total. Per-room state (not a module global), seeded from persisted state on hydrate. */
@@ -202,7 +207,7 @@ export class AuthoritativeState {
 		this.#playback = { ...this.#playback, ...defined };
 		this.#rev++;
 		if (moved) this.#headRev = this.#rev;
-		this.#scheduleFlush();
+		this.#changed();
 		return { rev: this.#rev, playback: this.playback };
 	}
 
@@ -213,7 +218,61 @@ export class AuthoritativeState {
 		this.#positionAt = at ?? null;
 		// Keep SUB-SECOND precision in the broadcast/in-memory position — flooring here made the first ~1.25s of every song (and every restart) broadcast an exact `positionSec: 0`, which guide-sync.ts's `restartToZero` clause reads as an unambiguous rewind, so any command in that window re-seeked the master and guide back to 0. The floor for the `integer` DB column moves to the persistence boundary instead; the negative clamp stays here (a negative playhead is nonsense).
 		this.#playback = { ...this.#playback, positionSec: Math.max(0, positionSec) };
-		this.#scheduleFlush(); // still persisted (write-behind) so a resumed session is roughly correct
+		// About 4 a second, so these wait `flushDelayMs` and go out as one write, or with the next change's.
+		this.#dirty = true;
+		this.#scheduleFlush();
+	}
+
+	/** Runs one command: every write it makes, the room's own and its callbacks' (a sung record, a job), goes in one
+	 *  transaction with the changed queue and playback rows, written once at its end (#5428). A throw rolls all of
+	 *  that back. Memory keeps what the command did until slice 6, so it is written again on the retry timer, as the
+	 *  room is resynced to it. Nested calls join the outer one. */
+	atomically<T>(run: () => T): T {
+		if (this.#depth) return run();
+		this.#depth++;
+		try {
+			const atomic = this.#persistence.atomic ?? ((f: () => T) => f());
+			return atomic(() => {
+				const out = run();
+				// A failed line write (a full disk) is rolled back to its own savepoint and retried, as outside a command,
+				// so the command's other writes still land and a stage timer's failure never kills the party.
+				this.#writeOrRetry();
+				return out;
+			});
+		} catch (err) {
+			this.#dirty = true;
+			this.#scheduleFlush();
+			throw err;
+		} finally {
+			this.#depth--;
+		}
+	}
+
+	#changed(): void {
+		this.#dirty = true;
+		if (!this.#depth) this.#writeOrRetry();
+	}
+
+	#writeOrRetry(): void {
+		try {
+			this.#write();
+		} catch (err) {
+			// SQLITE_FULL on a disk filling with stems, SQLITE_BUSY past busy_timeout: memory stays authoritative, and a
+			// mutation never throws for its write. Logged and retried with backoff; the retry writes the latest snapshot.
+			this.#retryFlush(err);
+		}
+	}
+
+	/** Writes what changed since the last write, if anything did. */
+	#write(): void {
+		if (this.#flushTimer) {
+			clearTimeout(this.#flushTimer);
+			this.#flushTimer = null;
+		}
+		if (!this.#dirty) return;
+		this.#persistence.persist({ entries: this.entries, playback: this.playback, positionAt: this.#positionAt });
+		this.#dirty = false;
+		this.#flushFailures = 0;
 	}
 
 	#scheduleFlush(delayMs = this.#flushDelayMs): void {
@@ -221,8 +280,7 @@ export class AuthoritativeState {
 		this.#flushTimer = setTimeout(() => {
 			this.#flushTimer = null;
 			try {
-				this.#persistence.persist({ entries: this.entries, playback: this.playback, positionAt: this.#positionAt });
-				this.#flushFailures = 0;
+				this.#write();
 			} catch (err) {
 				// A throw out of this timer is an uncaught exception that kills the party (SQLITE_FULL on a disk
 				// filling with stems, SQLITE_BUSY past busy_timeout). Memory stays authoritative, so log loudly and
@@ -244,22 +302,18 @@ export class AuthoritativeState {
 	/** `flushNow` when a write is waiting, else nothing: what must reach disk after the line does (the op ledger,
 	 *  #5278) calls this first. Throws as `flushNow` does. */
 	flushPending(): void {
-		if (this.#flushTimer) this.flushNow();
+		if (this.#dirty) this.flushNow();
 	}
 
 	/** Force a synchronous flush (e.g. on graceful shutdown / in tests). A failed write is retried as the timer's is
 	 *  (#4088), and still thrown, so the caller knows it is not on disk yet. */
 	flushNow(): void {
-		if (this.#flushTimer) {
-			clearTimeout(this.#flushTimer);
-			this.#flushTimer = null;
-		}
 		try {
-			this.#persistence.persist({ entries: this.entries, playback: this.playback, positionAt: this.#positionAt });
+			this.#dirty = true;
+			this.#write();
 		} catch (err) {
 			this.#retryFlush(err);
 			throw err;
 		}
-		this.#flushFailures = 0;
 	}
 }

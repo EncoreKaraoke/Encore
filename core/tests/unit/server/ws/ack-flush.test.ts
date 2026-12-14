@@ -188,6 +188,9 @@ test('the sender’s ack leaves in the same tick as its command; the other phone
 	handlePlayerCommand({ cmd: 'play' }, deps);
 	expect(state.playback.currentEntryId).toBe('e0');
 	await quiet(ben); // past any window the joins and the start opened
+	// A boot pass's publish with nothing for Ben (the library's room sync, a job's status) still opens his window,
+	// sending nothing `quiet` could see; close it, so the add opens one of its own.
+	ben.server!.data.frames!.flush();
 	const [anaSent, benSent] = [ana.sent.length, ben.sent.length];
 	const t0 = performance.now();
 	room.envelope(ana.server!, { t: 'cmd', opId: 'op-ana-1', op: { op: 'line.add', turnId: 'e1', songId: 'm1' } }, deps);

@@ -894,18 +894,22 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 						send(ws, { t: 'reject', opId: frame.opId, code: 'rate_limited' });
 						return true;
 					}
+					const op = frame.op;
 					try {
-						if (frame.nightId !== undefined && frame.nightId !== app.nights.nightOf(app.activeRoomId, app.now()))
-							send(ws, { t: 'reject', opId: frame.opId, code: 'room_ended' });
-						else if (frame.op.op === 'react') react(ws, frame.opId, frame.op);
-						else if (isLineOp(frame.op)) lineCmd(ws, frame.opId, frame.op, deps);
-						else if (frame.op.op === 'line.undo') undoCmd(ws, frame.opId, frame.op.undo, deps);
-						else if (isPlaybackOp(frame.op)) playbackCmd(ws, frame.opId, frame.op, deps);
-						// Every RoomOp is one of the above (#5053): a new one fails to compile here until it is routed.
-						else unrouted(frame.op);
+						// One transaction per command (#5428): its writes land together or not at all.
+						state.atomically(() => {
+							if (frame.nightId !== undefined && frame.nightId !== app.nights.nightOf(app.activeRoomId, app.now()))
+								send(ws, { t: 'reject', opId: frame.opId, code: 'room_ended' });
+							else if (op.op === 'react') react(ws, frame.opId, op);
+							else if (isLineOp(op)) lineCmd(ws, frame.opId, op, deps);
+							else if (op.op === 'line.undo') undoCmd(ws, frame.opId, op.undo, deps);
+							else if (isPlaybackOp(op)) playbackCmd(ws, frame.opId, op, deps);
+							// Every RoomOp is one of the above (#5053): a new one fails to compile here until it is routed.
+							else unrouted(op);
+						});
 					} catch (err) {
-						// #3808: an op that threw part-way may have changed the room in memory. Its sender is told, and every
-						// screen is sent the room as it now is, rather than staying behind until the next change.
+						// #3808: an op that threw part-way may have changed the room in memory, though none of its writes reached
+						// disk. Its sender is told, and every screen is sent the room as it now is.
 						console.error(`[room:cmd] ${frame.op.op} failed, resyncing the room: ${errorLine(err)}`);
 						send(ws, { t: 'reject', opId: frame.opId, code: 'internal' });
 						resync();

@@ -1,6 +1,6 @@
-// Write-behind persistence: snapshots the authoritative queue + playback into SQLite. Replace-the-world per flush is fine — the queue is small (a party), and this never sits on the read/broadcast hot path. See ARCHITECTURE §9.
+// Persistence: writes the authoritative queue + playback into SQLite as a row diff, inside the command's own transaction when there is one (#5428 slice 4). See ARCHITECTURE §9.
 
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { queueEntries, playbackState } from '../db/schema';
 import type { StatePersistence } from './store';
@@ -36,36 +36,65 @@ export function entryOfRow(row: EntryRow): QueueEntry {
 	return { ...rest, partnerId: partnerSingerId, duet };
 }
 
-// `roomId` binds this sink to ONE room: both tables are keyed by room_id, so the queue replace and the playback upsert scope to this room and never touch another room's rows.
-export function sqlitePersistence(db: DB, roomId: string): StatePersistence {
+function rowOf(e: QueueEntry, roomId: string): EntryRow {
 	return {
+		id: e.id,
+		mediaId: e.mediaId,
+		singerId: e.singerId,
+		status: e.status,
+		rotationSeq: e.rotationSeq,
+		addedAt: e.addedAt,
+		keyShift: e.keyShift ?? 0,
+		guideLevel: e.guideLevel ?? null,
+		deferred: e.deferred ?? false,
+		retries: e.retries ?? 0,
+		forRoom: e.forRoom ?? false,
+		surprise: e.surprise ?? false,
+		ready: e.ready ?? false,
+		outAt: e.outAt ?? null,
+		...duetColumnsOf(e),
+		roomId // stamped from the sink's bound room — in-memory entries carry no room field
+	};
+}
+
+// `roomId` binds this sink to ONE room: both tables are keyed by room_id, so every queue write and the playback upsert scope to this room and never touch another room's rows.
+export function sqlitePersistence(db: DB, roomId: string): StatePersistence {
+	// What this sink last wrote, as each row's JSON, so a write touches only the rows that changed. null until the first
+	// write, and again after any rollback, when the next write replaces this room's rows whole.
+	let onDisk: Map<string, string> | null = null;
+	let playbackOnDisk: string | null = null;
+	return {
+		atomic(run) {
+			try {
+				return db.transaction(() => run());
+			} catch (err) {
+				onDisk = null;
+				playbackOnDisk = null;
+				throw err;
+			}
+		},
 		persist({ entries, playback, positionAt = null }: Parameters<StatePersistence['persist']>[0]) {
+			const rows = new Map(entries.map((e) => [e.id, JSON.stringify(rowOf(e, roomId))]));
+			// Cleared while the write runs, so a throw leaves the next write to replace the rows whole.
+			const was = onDisk;
+			const playbackWas = playbackOnDisk;
+			onDisk = null;
+			playbackOnDisk = null;
+			let playbackJson = '';
 			db.transaction((tx) => {
-				// Replace-the-world, but only for THIS room — an unscoped delete would wipe every other room's queue on every flush.
-				tx.delete(queueEntries).where(eq(queueEntries.roomId, roomId)).run();
-				if (entries.length) {
-					tx.insert(queueEntries)
-						.values(
-							entries.map((e) => ({
-								id: e.id,
-								mediaId: e.mediaId,
-								singerId: e.singerId,
-								status: e.status,
-								rotationSeq: e.rotationSeq,
-								addedAt: e.addedAt,
-								keyShift: e.keyShift ?? 0,
-								guideLevel: e.guideLevel ?? null,
-								deferred: e.deferred ?? false,
-								retries: e.retries ?? 0,
-								forRoom: e.forRoom ?? false,
-								surprise: e.surprise ?? false,
-								ready: e.ready ?? false,
-								outAt: e.outAt ?? null,
-								...duetColumnsOf(e),
-								roomId // stamped from the sink's bound room — in-memory entries carry no room field
-							}))
-						)
-						.run();
+				if (!was) {
+					tx.delete(queueEntries).where(eq(queueEntries.roomId, roomId)).run();
+				} else {
+					const gone = [...was.keys()].filter((id) => !rows.has(id));
+					if (gone.length)
+						tx.delete(queueEntries)
+							.where(and(eq(queueEntries.roomId, roomId), inArray(queueEntries.id, gone)))
+							.run();
+				}
+				for (const [id, json] of rows) {
+					if (was?.get(id) === json) continue;
+					const row = JSON.parse(json) as EntryRow;
+					tx.insert(queueEntries).values(row).onConflictDoUpdate({ target: queueEntries.id, set: row }).run();
 				}
 				// Named ONCE and reused as both the insert and the conflict update, so the two cannot drift —
 				// a `Math.floor` written twice is a floor that can be dropped from one of them.
@@ -88,11 +117,15 @@ export function sqlitePersistence(db: DB, roomId: string): StatePersistence {
 					// "Paused by Jo" (D-05), so a restart does not turn it into a pause nobody sent (#4147).
 					pausedBy: playback.pausedBy ?? null
 				};
-				tx.insert(playbackState)
-					.values({ roomId, ...row })
-					.onConflictDoUpdate({ target: playbackState.roomId, set: row })
-					.run();
+				playbackJson = JSON.stringify(row);
+				if (playbackJson !== playbackWas)
+					tx.insert(playbackState)
+						.values({ roomId, ...row })
+						.onConflictDoUpdate({ target: playbackState.roomId, set: row })
+						.run();
 			});
+			onDisk = rows;
+			playbackOnDisk = playbackJson;
 		}
 	};
 }
