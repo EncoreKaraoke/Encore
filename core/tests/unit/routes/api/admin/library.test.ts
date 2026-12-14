@@ -211,7 +211,7 @@ function boot(windowMs = 10_000) {
 		presence: { online: () => [], known: () => [] },
 		rooms: { startedAt: () => null },
 		settings: new SettingsRepository(db),
-		workerHub: { canMake: () => true, canFetch: () => true },
+		workerHub: { canMake: () => true, canFetch: () => true, canShift: () => false },
 		activeRoomId: 'room-1',
 		state: new AuthoritativeState(),
 		publish: (e: { type: string }) => void published.push(e),
