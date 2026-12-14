@@ -94,7 +94,14 @@ export function sqlitePersistence(db: DB, roomId: string): StatePersistence {
 				for (const [id, json] of rows) {
 					if (was?.get(id) === json) continue;
 					const row = JSON.parse(json) as EntryRow;
-					tx.insert(queueEntries).values(row).onConflictDoUpdate({ target: queueEntries.id, set: row }).run();
+					// Ids are minted by clients, so a new one is a plain insert: an id another room holds fails this write
+					// (rolled back and retried, as before) rather than overwriting that room's row. A known one updates only here.
+					if (was?.has(id))
+						tx.update(queueEntries)
+							.set(row)
+							.where(and(eq(queueEntries.roomId, roomId), eq(queueEntries.id, id)))
+							.run();
+					else tx.insert(queueEntries).values(row).run();
 				}
 				// Named ONCE and reused as both the insert and the conflict update, so the two cannot drift —
 				// a `Math.floor` written twice is a floor that can be dropped from one of them.

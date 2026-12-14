@@ -63,15 +63,37 @@ test("after the first write, a change to one turn writes that turn's row only", 
 	const { db, state } = room();
 	for (const at of [1, 2, 3]) state.applyQueueOp({ op: 'line.add', entry: entry('abc'[at - 1]!, at) });
 	const [, second] = state.entries;
-	// A key change touches one turn: one upsert, and the playback row, unchanged, is not written.
+	// A key change touches one turn: one update, and the playback row, unchanged, is not written.
 	const one = writesOf(db, () =>
 		state.applyQueueOp({ op: 'turn.prefs', id: second!.id, keyShift: 2, guideLevel: null })
 	);
-	expect(one).toEqual(['insert queue_entries']);
+	expect(one).toEqual(['update queue_entries']);
 	const gone = writesOf(db, () => state.applyQueueOp({ op: 'line.remove', id: second!.id }));
 	expect(gone.filter((w) => w.startsWith('delete'))).toEqual(['delete queue_entries']);
 	expect(onDisk(db).sort()).toEqual(state.entries.map((e) => e.id).sort());
 	expect(hydrate(db, ROOM).entries.find((e) => e.id === second!.id)).toBeUndefined();
+});
+
+test("a turn id another room holds never overwrites that room's row; this room's write fails safe", () => {
+	const db = seedRows(migratedDb(), { media: ['m-a1', 'm-b2'], rooms: ['room-b'] });
+	const a = new AuthoritativeState(sqlitePersistence(db, ROOM), 10_000);
+	const b = new AuthoritativeState(sqlitePersistence(db, 'room-b'), 10_000);
+	const mine = entry('a', 1);
+	a.applyQueueOp({ op: 'line.add', entry: mine });
+	const realError = console.error;
+	console.error = () => {};
+	try {
+		// Ids are minted by clients: room B adding the same id is refused, and retried, not written over A's.
+		b.applyQueueOp({ op: 'line.add', entry: { ...mine, mediaId: 'm-b2' } });
+		// B's next write, a change to that turn, is refused the same way.
+		b.applyQueueOp({ op: 'turn.prefs', id: mine.id, keyShift: 3, guideLevel: null });
+	} finally {
+		console.error = realError;
+	}
+	const [kept] = hydrate(db, ROOM).entries;
+	expect(kept).toMatchObject({ id: mine.id, mediaId: 'm-a1' });
+	expect(kept!.keyShift ?? 0).toBe(0);
+	expect(hydrate(db, 'room-b').entries).toEqual([]);
 });
 
 test("a command's writes and its line land together, once, at the end of its transaction", () => {
