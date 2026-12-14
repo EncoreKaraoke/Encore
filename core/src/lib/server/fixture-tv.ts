@@ -40,6 +40,8 @@ export interface FixtureTvFacts {
 	loadedAt?: number;
 	/** T-04: the song on stage has lyrics (the door serves them, `fixtureLyricDoc`); false for `T-04/nolyrics`. */
 	lyrics?: boolean;
+	/** `T-04/key-made` (#5645): the song on stage plays the file a worker made in this key. */
+	bakedKey?: number;
 	/** `T-03/*`: when the stage song's intro countdown ends, ms. */
 	introEndsAt?: number;
 	/** `extras=<key,key>|all|none` (D-48, AR-49): the effective map this fixture's TV gets, never the box's switches. */
@@ -58,6 +60,8 @@ export function fixtureIdeasOf(room: Pick<RoomSnapshot, 'songs' | 'turns' | 'now
 /** T-04: where a fixture's song on stage plays from. Nothing is served there: a spec routes it to a tone it writes
  *  (tests/playwright/world/audio.ts), so what the room hears is known to the hertz. */
 export const FIXTURE_STAGE_AUDIO = '/media/fixture/stage.wav';
+/** `T-04/key-made` (#5645): the same song's file in the key a worker made, routed the same way. */
+export const FIXTURE_STAGE_AUDIO_MADE = '/media/fixture/stage-made.wav';
 
 export interface FixtureTv {
 	epoch: string;

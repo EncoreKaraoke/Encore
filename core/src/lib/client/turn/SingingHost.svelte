@@ -17,7 +17,7 @@
 	import Skip from '$lib/components/enc/icons/Skip.svelte';
 	import { closeOverlay, openReportHere, openSoundHere } from '$lib/client/shell/history.svelte';
 	import { lockViewOf } from '$lib/client/host/lock';
-	import { setGuide, setKey } from '$lib/client/turn/sound';
+	import { KEY_TOAST_MS, keyLanding, setGuide, setKey, settledKey } from '$lib/client/turn/sound';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { ops } from '$lib/client/shell/session';
 	import { togglePause } from '$lib/client/shell/pause';
@@ -79,6 +79,30 @@
 		if (soundOpen) void soundSheet.load();
 	});
 	const runOp: Parameters<typeof setGuide>[2] = (op, o) => ops()?.run(op, o);
+
+	// #5645: a TV that can't change the key plays a key set mid-song once the box has made it: the sheet says it's being
+	// made, and the key's landing is told when the room starts hearing it.
+	const made = $derived(party.keyChange === 'made' && !asPartner);
+	const heard = $derived(now?.bakedKey ?? 0);
+	const keyToast = (m: string, ms: number) => toast.info(m, { durationMs: ms });
+	// A run of taps sends one key once it settles (`settledKey`); the stepper shows the key tapped until the server
+	// answers, so a refused key rolls back with no toast.
+	let pending = $state<{ turn: string; key: number } | null>(null);
+	const keyTaps = settledKey(() => {
+		const p = pending;
+		if (!p || now?.turnId !== p.turn) return void (pending = null);
+		setKey(now, p.key, runOp, keyToast, true, () => pending === p && (pending = null));
+	});
+	$effect(() => () => keyTaps.stop());
+	const asked = $derived(pending && pending.turn === now?.turnId ? pending.key : (now?.keyShift ?? 0));
+	const unmade = $derived(!pending && !!now?.keyUnmade);
+	let was: { turn: string; key: number; heard: number } | null = null;
+	$effect(() => {
+		const is = now && made ? { turn: now.turnId, key: now.keyShift, heard, unmade: !!now.keyUnmade } : null;
+		const said = is && was?.turn === is.turn ? keyLanding(was, is) : null;
+		if (said) toast.info(said, { durationMs: KEY_TOAST_MS });
+		was = is;
+	});
 </script>
 
 {#if now && singer && song}
@@ -108,13 +132,19 @@
 		<soundSheet.component
 			open={soundOpen}
 			song={song}
-			keyShift={party.canKey ? now.keyShift : (now.bakedKey ?? 0)}
+			keyShift={party.keyChange === 'live' ? now.keyShift : made && !unmade ? asked : heard}
 			guideLevel={now.guideLevel}
-			canKey={party.canKey}
+			canKey={party.keyChange !== 'off'}
+			keyMaking={made && !unmade && asked !== heard ? asked : undefined}
+			keyUnmade={made && unmade ? now.keyShift : undefined}
 			showKey={!asPartner}
 			hasGuide={!!party.songs.get(now.songId)?.hasGuide}
 			offline={offline}
-			onkey={(v: number) => setKey(now, v, runOp, (m, ms) => toast.info(m, { durationMs: ms }))}
+			onkey={(v: number) => {
+				if (!made) return setKey(now, v, runOp, keyToast);
+				pending = { turn: now.turnId, key: v };
+				keyTaps.tap();
+			}}
 			onguide={(v: number) => setGuide(now, v, runOp)}
 			onclose={closeOverlay}
 		/>

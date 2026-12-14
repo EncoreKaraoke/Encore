@@ -5,7 +5,7 @@ import { KEY_SETTLE_MS, WorkerHub } from '$lib/server/jobs/worker-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { assignParams, requiredCapability } from '$lib/server/jobs/dispatch';
-import { keysAsked, keysWanted } from '$lib/server/jobs/shift';
+import { keysAsked, keysWanted, type StageKey } from '$lib/server/jobs/shift';
 import { applyMadeKeys, liveMadeKeys, parseMadeKeys, playableMadeKey } from '$lib/server/media/made-keys';
 import { staleStemsOnDisk } from '$lib/server/media/retention';
 import { stemOutputTag } from '$lib/server/media/paths';
@@ -32,13 +32,14 @@ const ready = (over: Partial<Media> = {}): Media => ({
 
 type Entry = { id: string; status: string; mediaId: string; keyShift?: number };
 
-function harness(queue: Entry[], capabilities = ['stems', 'shift']) {
+function harness(queue: Entry[], capabilities = ['stems', 'shift'], stage: { on: StageKey | null } = { on: null }) {
 	const jobs = new JobRepository(seedRows(migratedDb(), { media: ['m1', 'm2'] }));
 	const mediaById = new Map<string, Media>([['m1', ready()]]);
 	const sent: WorkerCommand[] = [];
 	const broadcasts: ServerEvent[] = [];
 	const deleted: string[][] = [];
 	const synced: string[] = [];
+	const landed: string[] = [];
 	const clock = { at: T0 };
 	const hub = new WorkerHub({
 		jobs,
@@ -51,10 +52,12 @@ function harness(queue: Entry[], capabilities = ['stems', 'shift']) {
 		now: () => clock.at,
 		queueEntries: () => queue,
 		currentEntryId: () => null,
-		onMediaReady: (mediaId) => void synced.push(mediaId)
+		onMediaReady: (mediaId) => void synced.push(mediaId),
+		stageKey: () => stage.on,
+		onKeysMade: (id) => void landed.push(id)
 	});
 	hub.handle({ type: 'worker:hello', workerId: 'w1', capabilities, concurrency: 1, version: '1', protocol: PROTOCOL });
-	return { hub, jobs, mediaById, sent, broadcasts, deleted, clock, synced };
+	return { hub, jobs, mediaById, sent, broadcasts, deleted, clock, synced, landed };
 }
 
 /** The reaper's ticks until the wanted keys have held still for KEY_SETTLE_MS (#5645), as a singer's last tap does. */
@@ -327,6 +330,29 @@ test('only the file the TV plays is made: a guide mix alone is a key the song pl
 	const noMix = ready({ guideMixRef: undefined, madeKeys: { from: INST, made: [instOnly, mixOnly] } });
 	expect(playableMadeKey(noMix, -1)).toEqual(instOnly);
 	expect(playableMadeKey(noMix, 2)).toBeUndefined();
+});
+
+test('mid-song on a TV that can’t shift, the stage’s key is made first, kept at completion, and the stage told', () => {
+	// The stage's song is m1 (its turn playing, so not waiting); m2's stems wait, and would go first otherwise.
+	const queue: Entry[] = [
+		{ id: 'e1', status: 'playing', mediaId: 'm1', keyShift: 0 },
+		{ id: 'e2', status: 'queued', mediaId: 'm2' }
+	];
+	const stage = { on: { mediaId: 'm1', keyShift: 2 } as StageKey | null };
+	const h = harness(queue, [requiredCapability('stems'), 'shift'], stage);
+	h.mediaById.set('m2', ready({ id: 'm2', stemStatus: 'queued', instrumentalRef: undefined, guideMixRef: undefined }));
+	h.jobs.enqueue('m2', 'stems', 0, T0);
+	ask(h);
+	h.hub.dispatch();
+	const [a] = assigns(h.sent);
+	expect([a?.jobType, a?.mediaId, a?.params?.keys]).toEqual(['shift', 'm1', [2]]);
+	const own = { key: 2, guideMix: made(stemOutputTag(a!.jobId), 2).guideMix };
+	complete(h, a!.jobId, { from: INST, made: [own] });
+	expect(liveMadeKeys(h.mediaById.get('m1'))).toEqual([own]);
+	expect(h.landed).toEqual(['m1']);
+	// A TV that shifts live asks for nothing mid-song.
+	stage.on = null;
+	expect(keysAsked('m1', queue, stage.on)).toEqual([]);
 });
 
 test('a completion with the guide mix alone is kept, and a file not the job’s own is dropped from its key', () => {

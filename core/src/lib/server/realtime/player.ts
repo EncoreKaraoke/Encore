@@ -99,6 +99,28 @@ function songStart(entry: QueueEntry, deps: Pick<HubDeps, 'mediaById'>): Partial
 	return { ...EPHEMERAL_RESET, keyShift, guideLevel: entry.guideLevel ?? null, bakedKey };
 }
 
+/** #5645: the key a TV that can't shift live plays for the stage song at `playback.keyShift`: its made file, the
+ *  original at 0, else the key it plays now until a worker has made the new one. */
+function heardKey(deps: Pick<HubDeps, 'state' | 'mediaById'>, mediaId: string): number {
+	const { keyShift, bakedKey = 0 } = deps.state.playback;
+	if (keyShift === 0) return 0;
+	return playableMadeKey(deps.mediaById.get(mediaId), keyShift)?.key ?? bakedKey;
+}
+
+/** #5645: a key just made for the stage song, on a TV that can't shift live: the TV swaps to it where the song is.
+ *  Returns whether the key the room hears moved. */
+export function landMadeKey(deps: HubDeps, mediaId: string): boolean {
+	const { state } = deps;
+	const cur = state.entries.find((e) => e.id === state.playback.currentEntryId);
+	if (!cur || cur.mediaId !== mediaId || deps.tvCanKey?.() !== false) return false;
+	const bakedKey = heardKey(deps, mediaId);
+	if (bakedKey === (state.playback.bakedKey ?? 0)) return false;
+	state.setPlayback({ bakedKey });
+	deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
+	emitNowPlaying(deps);
+	return true;
+}
+
 /** For a mutation no client command produced (skip/advance/play): without it, clients keep a skipped
  *  song `queued` until an unrelated resync corrects it. One publisher, one broadcast SHAPE. */
 export function publishQueue(deps: HubDeps): void {
@@ -886,6 +908,8 @@ export function handlePlayerCommand(
 				const keyShift = clampKeyShift(cmd.semitones);
 				if (keyShift !== state.playback.keyShift) deps.onKeyChanged?.(cur.id);
 				state.setPlayback({ keyShift });
+				// #5645: a TV that can't shift live swaps to the key's made file, or plays on in the key it has.
+				if (deps.tvCanKey?.() === false) state.setPlayback({ bakedKey: heardKey(deps, cur.mediaId) });
 			}
 			break;
 		}

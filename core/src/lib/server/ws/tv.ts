@@ -167,6 +167,11 @@ export function createTvChannel(
 	// The seat's last `tv:caps` (D-37), kept the same way.
 	let seatCaps: { key: number; canKey: boolean } | null = null;
 	let capsChanged: (() => void) | undefined;
+	/** D-37: can the room's TV change the key? Unknown until the seat's TV says (`tv:caps`). */
+	const canKeyNow = (): boolean | undefined => {
+		const key = tvSeats.holderKey(app.activeRoomId);
+		return seatCaps && seatCaps.key === key ? seatCaps.canKey : undefined;
+	};
 	app.screens = {
 		audio: () => {
 			const key = tvSeats.holderKey(app.activeRoomId);
@@ -187,6 +192,7 @@ export function createTvChannel(
 		},
 		midSong: () => state.playback.currentEntryId !== null,
 		connected: () => tvSeats.hasLiveHolder(app.activeRoomId),
+		canKey: canKeyNow,
 		rename: (id, name) => changed(tvScreens.rename(app.activeRoomId, id, name)),
 		remove: (id, by) => {
 			const room = app.activeRoomId;
@@ -302,11 +308,7 @@ export function createTvChannel(
 		/** THE TV, not any copy: a copy's frames are dropped, so it could neither fail a song nor release a hold. */
 		connected: () => tvSeats.hasLiveHolder(app.activeRoomId),
 		status: () => tvSeats.status(app.activeRoomId),
-		/** D-37: can the room's TV change the key? Unknown until the seat's TV says (`tv:caps`). */
-		canKey: (): boolean | undefined => {
-			const key = tvSeats.holderKey(app.activeRoomId);
-			return seatCaps && seatCaps.key === key ? seatCaps.canKey : undefined;
-		},
+		canKey: canKeyNow,
 		/** The room channel's hook: the seat's caps changed, so phones' `now.canKey` may have. */
 		onCaps(run: () => void): void {
 			capsChanged = run;

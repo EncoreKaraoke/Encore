@@ -300,6 +300,17 @@ describe('applying the deltas to the previous snapshot equals the next snapshot 
 		]);
 	});
 
+	test('#5645: the song on stage says its key came back unmade only on a TV that can’t shift, off the key heard', () => {
+		const e = { id: 'e1', singerId: 's0', mediaId: MEDIA[0]!.id, status: 'playing', rotationSeq: 1 } as QueueEntry;
+		const at = (keyShift: number, bakedKey: number, canKey: boolean) => {
+			const playback = { ...IDLE, currentEntryId: 'e1', isPlaying: true, keyShift, bakedKey };
+			const w = { media: MEDIA, entries: [e], here: ['s0'], away: [], playback, seq: 0 };
+			return buildRoomSnapshot(syncOf(w), playback, { ...facts('s0', 0), canKey, keyUnmade: () => true }).now
+				?.keyUnmade;
+		};
+		expect([at(2, 0, false), at(2, 2, false), at(2, 0, true)]).toEqual([true, undefined, undefined]);
+	});
+
 	test('#2154: a seek is a playback delta, paused or playing; the playhead playing on is none', () => {
 		const jo = JSON.parse(readFileSync(join(at('tests/fixtures/party'), 'jo.json'), 'utf8')).snapshot as RoomSnapshot;
 		const now = jo.now;

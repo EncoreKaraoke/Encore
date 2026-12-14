@@ -74,7 +74,7 @@ import { WorkerHub } from './jobs/worker-hub';
 import { clearLeftoverTests } from './jobs/worker-test';
 import { runBootMaintenance, type BootTask } from './boot-maintenance';
 import { bootPasses } from './boot-passes';
-import { reconcileOnReady } from './realtime/player';
+import { landMadeKey, reconcileOnReady } from './realtime/player';
 import { orderingOf } from './realtime/hub';
 import { resolveMediaStoreConfig, LocalMediaStore, type MediaStore, type MediaStoreConfig } from './media/store';
 import { ObjectMediaStore, bunS3Client } from './media/object-store';
@@ -321,6 +321,14 @@ export function composeApp(): EncoreApp {
 		// Whose "no maker" a worker's arrival makes untrue: the queued turns, read at that moment.
 		queueEntries: () => state.entries,
 		currentEntryId: () => state.playback.currentEntryId ?? null,
+		// #5645: only a TV that can't shift live needs the stage's key made; one that can shifts it at once.
+		stageKey: () => {
+			const cur = state.entries.find((e) => e.id === state.playback.currentEntryId);
+			return cur && app.screens?.canKey?.() === false
+				? { mediaId: cur.mediaId, keyShift: state.playback.keyShift }
+				: null;
+		},
+		onKeysMade: (mediaId) => void landMadeKey(serverHub(app), mediaId),
 		// Through the store, so an object-store box writes and deletes in its bucket (#3976).
 		// All at once, since each is a round trip on a bucket; best effort, as a file left behind goes with the song (delete.ts).
 		deleteRefs: async (refs) => void (await Promise.allSettled(refs.map((ref) => mediaStore.delete(ref)))),

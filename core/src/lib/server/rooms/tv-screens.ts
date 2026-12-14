@@ -362,6 +362,8 @@ export interface ScreensControl {
 	midSong(): boolean;
 	/** Whether the room's TV seat has a live socket (`TvChannel.connected`), for hub deps no socket built (#4137). */
 	connected?(): boolean;
+	/** D-37: whether the room's TV can change the key live; undefined until it says (`tv:caps`). */
+	canKey?(): boolean | undefined;
 	rename(screenId: string, name: string): boolean;
 	/** 'is-tv': the room's TV. A screen standing in for it can be removed, and the seat waits for the TV again. `by` is
 	 *  who took it out, which the screen is told (T-15). */

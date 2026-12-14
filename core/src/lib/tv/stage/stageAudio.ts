@@ -4,7 +4,8 @@
 // speakers. It follows the room's `now` (song, play and pause, a real jump, key and guide level) and anchors the song
 // clock on the element's own events, so the lyrics and progress read what the room hears. A stall shows Catching up
 // after 1 s, reloads at the watchdog's 4 s (not a first fetch still waiting on its first byte) and reports the song
-// failed at 8 s; a play() refused for want of a gesture is no stall (#4505). Timeouts only, nothing per frame.
+// failed at 8 s; a play() refused for want of a gesture is no stall (#4505). Timeouts only, nothing per frame. A new
+// file under the same turn mid-song (a key a worker made, #5645) fades in on a second element, which then takes over.
 // It builds its own graph; from pitch-shift.ts it takes the worklet's source, its load bound, the key's settle and
 // the shifter's delay.
 import { clampKeyShift, type TvSnapshot } from '$lib/contract';
@@ -101,9 +102,16 @@ export function keySender(
 	};
 }
 
+/** #5645: a made key's file swapped in mid-song fades across over this long, the old one out as the new one comes in. */
+export const SWAP_FADE_MS = 150;
+/** #5645: a swap whose file isn't playing by then is loaded the plain way, under the stall watchdog. */
+export const SWAP_GIVE_UP_MS = STALL_FAIL_MS;
+
 /** The graph's nodes, made once per page on the clock's context. */
 interface Graph {
 	ctx: AudioContext;
+	/** Where every element's own gain goes in (the 4-way split). */
+	splitter: ChannelSplitterNode;
 	guide: GainNode;
 	shifter: AudioWorkletNode | null;
 	/** Fixture builds: an analyser after the shifter, the tests' ear on what the room hears. */
@@ -113,7 +121,12 @@ interface Graph {
 // vite.config.ts `define`: true in dev and fixture builds, unless ENCORE_TV_FIXTURES=0 (#3785).
 declare const __ENCORE_TV_FIXTURES__: boolean | undefined;
 
-export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: StageAudioHooks) {
+export function createStageAudio(first: HTMLAudioElement, clock: Clock, hooks: StageAudioHooks) {
+	/** The element the room hears. #5645: a mid-song swap plays the new file on the spare one, then trades them. */
+	let el = first;
+	let spare: HTMLAudioElement | null = null;
+	/** Each element's own gain into the graph, made when it is first captured (once per element, as the browser allows). */
+	const inputs = new Map<HTMLAudioElement, GainNode>();
 	let graph: Graph | null = null;
 	let building: Promise<void> | null = null;
 	let now: TvNow | null = null;
@@ -176,13 +189,20 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 			bus.connect(tap);
 			tap.connect(ctx.destination);
 			// Last: the capture, so nothing after it can throw and leave the element owned by a broken graph.
-			ctx.createMediaElementSource(el).connect(splitter);
-			graph = { ctx, guide, shifter, tap };
+			const own = ctx.createGain();
+			own.connect(splitter);
+			ctx.createMediaElementSource(el).connect(own);
+			inputs.set(el, own);
+			graph = { ctx, splitter, guide, shifter, tap };
 			// The shifter delays the song by the same at every key, key 0 too (#4274): on the clock once, so the lyrics
 			// stay on what the room hears and no key change moves them.
 			if (shifter) clock.shifted(shifterDelaySec(ctx.sampleRate));
 			if (typeof __ENCORE_TV_FIXTURES__ !== 'undefined' && __ENCORE_TV_FIXTURES__)
-				(globalThis as { encStageAudio?: Graph & { el: HTMLAudioElement } }).encStageAudio = { ...graph, el };
+				(globalThis as { encStageAudio?: Graph & { el: HTMLAudioElement } }).encStageAudio = Object.defineProperty(
+					{ ...graph },
+					'el',
+					{ get: () => el, enumerable: true }
+				) as Graph & { el: HTMLAudioElement };
 			apply();
 		})();
 		return building;
@@ -327,9 +347,108 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 		// before its `seeked`, which reads the clock still at the old place under the seek's `headRev` (#4650).
 		['timeupdate', () => !el.paused && !landing && report('playing')]
 	];
-	for (const [type, fn] of listen) el.addEventListener(type, fn);
+	const hear = (e: HTMLAudioElement) => listen.forEach(([type, fn]) => e.addEventListener(type, fn));
+	const unhear = (e: HTMLAudioElement) => listen.forEach(([type, fn]) => e.removeEventListener(type, fn));
+	hear(el);
 
-	return {
+	/** An element's own gain into the graph, captured on first use. */
+	function inputOf(e: HTMLAudioElement): GainNode {
+		let own = inputs.get(e);
+		if (!own && graph) {
+			own = graph.ctx.createGain();
+			own.connect(graph.splitter);
+			graph.ctx.createMediaElementSource(e).connect(own);
+			inputs.set(e, own);
+		}
+		return own!;
+	}
+
+	/** #5645: a made key's file coming in on the spare element while the room hears the old one, under the same turn. */
+	type Swap = { src: string; into: HTMLAudioElement; drop: () => void } & Pick<TvNow, 'turnId' | 'headRev'>;
+	let swap: Swap | null = null;
+	/** The turn `loaded` belongs to: a new file under the same turn mid-song is a key's file, swapped without a gap. */
+	let loadedTurn: string | null = null;
+	/** A file whose swap gave up: it is loaded the plain way. */
+	let plainly: string | null = null;
+
+	function cancelSwap(): void {
+		swap?.drop();
+		swap = null;
+	}
+
+	/** #5645: a TV that can't shift live hears a key set mid-song once a worker has made it, as a new file. The spare
+	 *  element loads it at the room's playhead and starts under the old one; the two fade across over SWAP_FADE_MS and
+	 *  trade places, so the song never stops and the clock and the lyrics keep running. Not playing by SWAP_GIVE_UP_MS
+	 *  (a slow or broken file): it is loaded the plain way, where the stall watchdog has it. */
+	function startSwap(src: string, { turnId, headRev }: Pick<TvNow, 'turnId' | 'headRev'>): void {
+		const into = (spare ??= Object.assign(new Audio(), { preload: 'auto' }));
+		const gIn = inputOf(into);
+		const gOut = inputs.get(el)!;
+		gIn.gain.value = 0;
+		const timers: ReturnType<typeof setTimeout>[] = [];
+		const onMeta = () => now && (into.currentTime = roomSec(now));
+		const onReady = () => void into.play().catch(() => {});
+		const onPlaying = () => {
+			const t = graph!.ctx.currentTime;
+			gOut.gain.setValueAtTime(1, t);
+			gOut.gain.linearRampToValueAtTime(0, t + SWAP_FADE_MS / 1000);
+			gIn.gain.setValueAtTime(0, t);
+			gIn.gain.linearRampToValueAtTime(1, t + SWAP_FADE_MS / 1000);
+			timers.push(setTimeout(land, SWAP_FADE_MS));
+		};
+		const off = () => {
+			timers.forEach(clearTimeout);
+			into.removeEventListener('loadedmetadata', onMeta);
+			into.removeEventListener('canplay', onReady);
+			into.removeEventListener('playing', onPlaying);
+		};
+		const land = () => {
+			off();
+			swap = null;
+			const old = el;
+			unhear(old);
+			old.pause();
+			old.removeAttribute('src');
+			old.load();
+			gOut.gain.cancelScheduledValues(0);
+			gOut.gain.value = 1;
+			spare = old;
+			el = into;
+			hear(el);
+			loaded = src;
+			clock.play(el.currentTime);
+			hooks.onSeek();
+		};
+		into.addEventListener('loadedmetadata', onMeta);
+		into.addEventListener('canplay', onReady, { once: true });
+		into.addEventListener('playing', onPlaying, { once: true });
+		timers.push(
+			setTimeout(() => {
+				cancelSwap();
+				plainly = src;
+				if (now) void api.update({ ...now });
+			}, SWAP_GIVE_UP_MS)
+		);
+		swap = {
+			src,
+			turnId,
+			headRev,
+			into,
+			drop: () => {
+				off();
+				into.pause();
+				into.removeAttribute('src');
+				into.load();
+				gIn.gain.cancelScheduledValues(0);
+				gIn.gain.value = 0;
+				gOut.gain.cancelScheduledValues(0);
+				gOut.gain.value = 1;
+			}
+		};
+		into.src = src;
+	}
+
+	const api = {
 		/** Builds the graph ahead of the first song (#3077); `update` plays. Once per page, like `update`'s own build. */
 		prepare: build,
 		/** The turn the player is on, null when it has none. */
@@ -338,6 +457,7 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 		async update(next: TvNow | null): Promise<void> {
 			now = next;
 			if (!next) {
+				cancelSwap();
 				el.pause();
 				clock.stop();
 				clearStall();
@@ -367,7 +487,25 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 			clock.context();
 			const src = srcOf(next);
 			const at = roomSec(next);
-			if (src !== loaded) {
+			// A swap goes on only while the room plays on under the same turn, towards the same file, from the same place: a
+			// move starts it again where the room went.
+			if (
+				swap &&
+				(swap.src !== src || swap.turnId !== next.turnId || swap.headRev !== next.headRev || next.state !== 'playing')
+			)
+				cancelSwap();
+			const crosses =
+				!swap &&
+				src !== loaded &&
+				src !== plainly &&
+				loaded !== '' &&
+				loadedTurn === next.turnId &&
+				next.state === 'playing' &&
+				!el.paused &&
+				!stuck;
+			if (crosses) startSwap(src, next);
+			if (!swap) loadedTurn = next.turnId;
+			if (src !== loaded && !swap) {
 				loaded = src;
 				landing = false;
 				el.src = src;
@@ -377,9 +515,10 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 				// progress before its sound starts.
 				clock.hold(at);
 				run(false);
-			} else {
+			} else if (!swap) {
 				// A seek or a restart goes to its place however near; a pause or a resume moves the playhead too, but where
-				// the audio stopped is the TV's own word (#3586), so it keeps the drift rule.
+				// the audio stopped is the TV's own word (#3586), so it keeps the drift rule. Mid-swap the file going away
+				// plays on where it is; the one coming in starts at the room's playhead.
 				const moved = next.headRev !== under?.headRev && next.state === under?.state;
 				if (seekPlan(el.currentTime, at, moved)) seek(at);
 			}
@@ -425,12 +564,14 @@ export function createStageAudio(el: HTMLAudioElement, clock: Clock, hooks: Stag
 			onWaiting();
 		},
 		destroy(): void {
+			cancelSwap();
 			clearStall();
 			stopUnlockWait();
 			clearTimeout(clearTimer);
 			keys.stop();
-			for (const [type, fn] of listen) el.removeEventListener(type, fn);
+			unhear(el);
 			el.pause();
 		}
 	};
+	return api;
 }

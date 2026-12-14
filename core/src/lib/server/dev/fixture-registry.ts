@@ -206,8 +206,8 @@ export const STATES = {
 	/** #5645, with another state: the room's TV can't change the key (D-37 `tv:caps`); `key-two`, my turn set two up. */
 	'key-off': 'key-off',
 	'key-two': 'key-two',
-	/** #5645, with another state: the TV can't change the key but the box makes it ahead; `key-unmade`, my next turn's
-	 *  key came back unmade. */
+	/** #5645, with another state: the TV can't change the key but the box makes it ahead; `key-unmade`, the key of my
+	 *  song on stage, else of my next turn, came back unmade. */
 	'key-made': 'key-made',
 	'key-unmade': 'key-unmade',
 	/** #5337-#5339: a duet from its joined partner's phone, Priya leading: on deck, waiting, singing, and You're up
@@ -330,6 +330,8 @@ export const STATES = {
 	'T-07': 'T-07',
 	/** T-04 slice 2: the singer has moved the key up 2 (the audio must follow, in tune). */
 	'T-04/key-up': 'T-04/key-up',
+	/** #5645: up 2 and made by a worker, so the stage plays the made file (a swap mid-song from `T-04`). */
+	'T-04/key-made': 'T-04/key-made',
 	/** T-04 slice 3: a top-mode notice mid-song (the host locked the room), live for its 5 s from the load. */
 	'T-04/notice': 'T-04/notice',
 	/** T-04's other prototype frames (#2876): a duet on stage (the duet moment's, or Bartholomew & Anne-Marie at a

@@ -121,6 +121,9 @@ export interface HubDeps {
 	/** Is a TV connected to this room? The hold's fallback starts a song only where one can play it. Absent reads as
 	 *  yes, the only safe default for a caller that cannot know: it never leaves a room paused for good. */
 	tvConnected?: () => boolean;
+	/** D-37: can the room's TV change the key live? False (#5645): a key set mid-song plays once a worker has made it.
+	 *  Absent or undefined reads as yes. */
+	tvCanKey?: () => boolean | undefined;
 	/** The night is ending (D-23, inside End the night's Undo): no song starts. Absent reads as no. */
 	stageHeld?: () => boolean;
 	/** The gap's between-songs card (T-09, T-10, T-11) is on show, from core's clock with or without a TV: the next turn
