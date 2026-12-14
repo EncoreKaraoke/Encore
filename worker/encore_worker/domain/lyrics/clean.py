@@ -80,9 +80,10 @@ def clean_line(text: str) -> str:
     # opens a line with it; collapsing whitespace afterwards makes the space free where it was not needed.
     out = _NOTES.sub(" ", out)
     out = _INVISIBLE.sub("", out)
-    # AFTER the notes became spaces, so a note-then-dash line still presents the dash; see above.
-    out = _SPEAKER_DASH.sub("", out)
-    out = _WHITESPACE.sub(" ", out).strip()
+    # AFTER the notes became spaces, so a note-then-dash line still presents the dash; see above. Per line: an
+    # authored cue keeps its own line breaks (docs/arch/05-worker.md §6.1), and each of its lines is a line.
+    parts = (_WHITESPACE.sub(" ", _SPEAKER_DASH.sub("", part)).strip() for part in out.split("\n"))
+    out = "\n".join(part for part in parts if part)
     # A line reduced to punctuation is decoration, not a lyric: `[♪♪♪]` leaves `[]`, `- ♪♪ -` leaves `-`.
     if not any(ch.isalnum() for ch in out):
         return ""

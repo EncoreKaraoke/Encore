@@ -53,17 +53,20 @@ const pairs = (page: Page, lineStart: number) =>
 		});
 	}, lineStart);
 
-test('TV-08: the 40-character line is two rows; the 64-letter word steps its row down and never clips', async ({
+test('TV-08: the 40-character line is two rows; the 64-letter word is cut into rows that fit, never wrapped or clipped', async ({
 	page
 }) => {
 	await open(page);
 	await seek(page, 5);
 	await expect(cur(page).locator('.row')).toHaveCount(2);
 	await expect(cur(page).locator('.row .ly-base').first()).toHaveText('And I have been doing');
+	// #5655: cut at its letters, so each row is one visual line under its own wipe.
 	await seek(page, 19.2);
-	await expect(cur(page)).toHaveAttribute('data-step', /dim|wrap/);
-	const row = cur(page).locator('.row');
-	const clipped = await row.evaluate((r) => r.scrollWidth > r.clientWidth + 0.5);
+	await expect(cur(page).locator('.row')).toHaveCount(2);
+	await expect(cur(page)).not.toHaveAttribute('data-step', 'wrap');
+	const clipped = await cur(page)
+		.locator('.row')
+		.evaluateAll((rows) => rows.some((r) => r.scrollWidth > r.clientWidth + 0.5));
 	expect(clipped).toBe(false);
 });
 

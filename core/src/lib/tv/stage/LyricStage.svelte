@@ -212,8 +212,13 @@
 		const fit = () => {
 			// TV-08: a row that still overflows after the split steps down to the dim size, then may wrap; never clips.
 			// Every line is read before any is written, so each step costs one layout, not one per line.
+			// Every row, not only far and prev: a row is kept as its line moves up (far, next, current), so a far line
+			// hidden a moment ago would otherwise stay hidden as next or current. Before the steps read the lines: a line
+			// folded away measures 0 wide and would take no step (#5655).
 			const all = [...el.querySelectorAll<HTMLElement>('.ly')];
 			all.forEach((ly) => {
+				ly.removeAttribute('data-fit');
+				ly.removeAttribute('data-sub');
 				ly.removeAttribute('data-step');
 				ly.removeAttribute('data-shrink');
 				ly.style.removeProperty('--ly-fit');
@@ -228,12 +233,6 @@
 			subs.forEach((r) => r.removeAttribute('data-wrap'));
 			subs.filter((r) => r.scrollWidth > r.clientWidth + 0.5).forEach((r) => r.setAttribute('data-wrap', ''));
 			const rows = (role: string) => el.querySelectorAll<HTMLElement>(`.ly[data-role='${role}']`);
-			// Every row, not only far and prev: a row is kept as its line moves up (far, next, current), so a far line
-			// hidden a moment ago would otherwise stay hidden as next or current.
-			el.querySelectorAll('.ly').forEach((r) => {
-				r.removeAttribute('data-fit');
-				r.removeAttribute('data-sub');
-			});
 			// Far, then prev; then the next line's reading; then the current line steps down to the dim size, as a row too
 			// wide for the region does (TV-08). With readings and the English bar at ×1.3 that can still overflow: the next
 			// line goes, and last the current line's reading, so the sung words never clip. Once the stack fits it stops:

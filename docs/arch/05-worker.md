@@ -795,9 +795,12 @@ answer is "unidentified", not a second guess.
 ### 6.1 The caption parser, and YouTube's rolling tracks
 
 **One parser for WebVTT and SRT**, because they differ only in the timestamp separator and a numeric index
-line, and two parsers for two nearly identical formats are two things to drift. A cue's body lines are joined
-with **spaces**, not newlines: a caption line-wrapped for a video player is one lyric line, and keeping the
-wrap would publish a lyric broken at whatever width YouTube chose.
+line, and two parsers for two nearly identical formats are two things to drift. A **machine** (automatic)
+track's cue lines are joined with **spaces**: its wrap is the player's, and keeping it would publish a lyric
+broken at whatever width YouTube chose. An **authored** track's cue lines are joined with **newlines** (#5656):
+a person broke the cue where they meant to, so the TV keeps the break as a row break (each part still cut to
+the row's width), and `clean_line` cleans each line on its own (a speaker dash opening the second line goes
+too). The phone and alignment read a newline as a space.
 
 An automatic YouTube track is a **roll-up**: the words appear one at a time, so every line of lyric is emitted
 three times — as the growing line with per-word timestamps, as a ~10 ms "the line is now complete" cue, and

@@ -10,8 +10,12 @@ const KO_LONG = `${KO} 다시 또 노래하자 우리 모두 함께`;
 const RU = 'Мы пели громко под бумажными фонарями до самого утра над гаванью';
 /** Word-timed Thai as the worker's words, which the TV spaces (`wordGap`). */
 const TH = 'เรา ร้องเพลง ด้วยกัน ตลอด ทั้งคืน จนถึง เช้า วันใหม่ ที่ สดใส และ ร้อง อีกครั้ง';
-/** A caption cue's two lines: the worker joins them with a space, so the TV gets one long line either way. */
-const CUE = 'We sang it loud under the paper lanterns\nuntil the morning light came up over the harbour';
+/** #5655: Thai as written, with no spaces: one unit wider than a row. */
+const TH_UNSPACED = TH.replaceAll(' ', '');
+/** #5655: a word wider than a row. */
+const LONG_WORD = `We sang ${'la'.repeat(30)} until the morning`;
+/** An authored caption cue's two lines (#5656): each its own row at 100 %, each cut by width at 130 %. */
+const CUE = 'We sang it loud under paper lanterns\nuntil dawn came up over the harbour';
 
 export const WRAP_LINE_SEC = 8;
 
@@ -34,7 +38,10 @@ const CASES = [
 	['cyrillic-worded', worded, RU],
 	['thai-worded', worded, TH],
 	['cue-line-timed', lineTimed, CUE],
-	['cue-worded', worded, CUE]
+	['cue-worded', worded, CUE],
+	['thai-line-timed', lineTimed, TH_UNSPACED],
+	['thai-worded-unspaced', worded, TH_UNSPACED],
+	['long-word', worded, LONG_WORD]
 ] as const;
 
 export const WRAP_LINES = CASES.map(([name], i) => ({ name, start: 1 + i * 10 }));

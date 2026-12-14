@@ -92,8 +92,8 @@ test('TV-08 (#3590): a 40-character line splits into two rows near the middle; 3
 	const long = line(0, 'Every', 'light', 'in', 'the', 'room', 'is', 'on', 'you', 'now!');
 	expect(long.text).toHaveLength(ROW_MAX_CHARS);
 	expect(splitRows(long.words)).toHaveLength(1);
-	// One 64-letter word can't split: it stays one row (the stage steps it down, never clips).
-	expect(splitRows(line(0, 'X'.repeat(64)).words).map((r) => r.text)).toEqual(['X'.repeat(64)]);
+	// One 64-letter word is cut at its letters into even rows (#5655), so no row wraps under one wipe.
+	expect(splitRows(line(0, 'X'.repeat(64)).words).map((r) => r.text)).toEqual(['X'.repeat(32), 'X'.repeat(32)]);
 });
 
 test('TV-08 (#5641): a line over two caps splits into three even rows, each within the cap, each timed from its words', () => {
@@ -107,10 +107,49 @@ test('TV-08 (#5641): a line over two caps splits into three even rows, each with
 	]);
 	expect(rows.every((r) => r.text.length <= 25)).toBe(true);
 	expect(rows.map((r) => r.timing.start)).toEqual([0, 5, 10]);
-	// A first unit wider than the cap still cuts after it, and the rest fits its own rows.
-	expect(splitRows(line(0, 'X'.repeat(30), 'a', 'b').words, 25).map((r) => r.text)).toEqual(['X'.repeat(30), 'a b']);
 	// Built at x1.3 (cap 25), the same line is three rows, not two that the stage would have to wrap.
 	expect(buildLines(doc(l), false, { fontScale: 1.3 })[0]!.rows).toHaveLength(3);
+});
+
+test('TV-08 (#5655): a unit wider than a row is cut inside it, Thai at its words, a long word at its letters', () => {
+	// Unspaced Thai, as one line-timed unit: cut at Thai word boundaries, every row within the cap, the text unchanged.
+	const th = 'เราร้องเพลงด้วยกันตลอดทั้งคืนจนถึงเช้าวันใหม่ที่สดใสและร้องอีกครั้ง';
+	const rows = splitRows([{ word: th, start: 0, end: 8 }], 25);
+	expect(rows.map((r) => r.text)).toEqual([
+		'เราร้องเพลงด้วยกันตลอด',
+		'ทั้งคืนจนถึงเช้าวันใหม่',
+		'ที่สดใสและร้องอีกครั้ง'
+	]);
+	expect(rows.every((r) => [...r.text].length <= 25)).toBe(true);
+	expect(rows.map((r) => r.text).join('')).toBe(th);
+	// Each row is timed by its share of the unit's letters, in turn.
+	expect(rows[0]!.timing.start).toBe(0);
+	expect(rows.at(-1)!.timing.end).toBe(8);
+	expect(rows.every((r, i) => i === 0 || r.timing.start === rows[i - 1]!.timing.end)).toBe(true);
+	// A word wider than the cap is cut at its letters, and the rest of the line keeps its spaces.
+	const long = splitRows(line(0, 'X'.repeat(30), 'a', 'b').words, 25).map((r) => r.text);
+	expect(long).toEqual(['X'.repeat(17), `${'X'.repeat(13)} a b`]);
+});
+
+test('TV-08 (#5656): a caption cue keeps its own line break as a row break, each part still cut by width', () => {
+	const cue = (text: string): LyricLine => ({ start: 0, end: 8, text, words: [] });
+	// Line-timed: each cue line is its row, even where a cut by width alone would fall elsewhere.
+	const text = 'We sang it loud under paper lanterns\nuntil dawn came up over the harbour';
+	const halves: [string, string] = ['We sang it loud under paper lanterns', 'until dawn came up over the harbour'];
+	expect(buildLines(doc(cue(text)), false)[0]!.rows).toEqual(halves);
+	// Word-timed: the words after the break start its row.
+	expect(buildLines(doc({ ...line(0, ...text.split(/\s+/)), text }), false)[0]!.rows).toEqual(halves);
+	// A part too wide for its row is cut by width as before (cap 25 at x1.3).
+	expect(buildLines(doc(cue(text)), false, { fontScale: 1.3 })[0]!.rows).toEqual([
+		'We sang it loud',
+		'under paper lanterns',
+		'until dawn came',
+		'up over the harbour'
+	]);
+	// Words whose letters don't add up to the text's (a cleaned word list) keep it one part, cut by width.
+	expect(buildLines(doc({ ...line(0, 'a', 'b'), text: 'a,\nb!' }), false)[0]!.rows).toEqual(['a b']);
+	// A word across the break does too.
+	expect(buildLines(doc({ ...line(0, 'ab', 'c'), text: 'a\nbc' }), false)[0]!.rows).toEqual(['ab c']);
 });
 
 test('TV-08 (#3590): a duet line splits past 31 characters, beside its chip; the same line solo stays one row', () => {

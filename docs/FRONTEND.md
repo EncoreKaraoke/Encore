@@ -3659,8 +3659,12 @@ onCount })` animates them. `LyricStage`/`LyricRow` take it as `engine`; without 
   38 is the owner's ruling (#3590): lines run about two thirds of the screen, where 04's
   28 split them at about a third. Both are for the default look at the TV's own root size. `rowCap` follows the
   column at a bigger font scale (in rem the column is `60 / scale − 16.375`, less the chip's 7.8125 in a duet, so ×1.3
-  gives 25 and 19) and divides by the room's lyric size. T-04 reads both once, as the song's lines are built. Each row keeps its words' times and letter ranges. A row that still overflows (one long word, or a lyric size
-  changed mid-song) is the stage's fit: it steps down to the dim size, then wraps, balanced, never clips. A line too
+  gives 25 and 19) and divides by the room's lyric size. T-04 reads both once, as the song's lines are built. Each row keeps its words' times and letter ranges. A unit wider than a row (unspaced Thai, one long word) is cut
+  inside it first (#5655): at its words by `Intl.Segmenter` (Thai by its dictionary), a word still too wide at its
+  graphemes; each piece takes its share of the unit's time by letters and runs on into the next with no gap. A row
+  that still overflows (a lyric size changed mid-song) is the stage's fit: it steps down to the dim size, then wraps,
+  balanced, never clips. The fit clears every fold before it measures, so a line folded away as next is measured as it
+  shows. A line too
   tall for the region on its own once every other line has folded (six rows at ×1.3) shrinks below the dim size,
   by the measured ratio (`data-shrink`, `--ly-fit`), until it fits.
 - **Line-timed lines (#5514):** a line with a start and an end but no word times (the worker's line-sync rung, an
