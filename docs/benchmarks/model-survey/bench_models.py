@@ -97,6 +97,24 @@ def pickles_in(folder: Path) -> list[str]:
     return sorted(str(p.relative_to(folder)) for p in folder.rglob("*") if p.name.endswith(PICKLE_SUFFIXES))
 
 
+def _has_auto_map(value: Any) -> bool:
+    """`auto_map` at the top or one level down (a processor config embeds its tokenizer's and feature
+    extractor's). Not deeper, where tokenizer.json's vocabulary could hold that string as a token."""
+    if not isinstance(value, dict):
+        return False
+    return "auto_map" in value or any(isinstance(v, dict) and "auto_map" in v for v in value.values())
+
+
+def remote_code_in(folder: Path) -> list[str]:
+    """Every downloaded JSON (config, processor, preprocessor, tokenizer) naming remote code by `auto_map`:
+    transformers would otherwise only ask on a prompt before loading another repo's code."""
+    return sorted(
+        str(p.relative_to(folder))
+        for p in folder.rglob("*.json")
+        if _has_auto_map(json.loads(p.read_text(encoding="utf-8")))
+    )
+
+
 def fetch(repo_id: str) -> tuple[Path, str]:
     """Vet `repo_id` at its current commit, download only `DOWNLOAD_PATTERNS` at that commit, re-check."""
     from huggingface_hub import HfApi, hf_hub_download, snapshot_download
@@ -112,6 +130,8 @@ def fetch(repo_id: str) -> tuple[Path, str]:
     folder = Path(snapshot_download(repo_id, revision=info.sha, allow_patterns=list(DOWNLOAD_PATTERNS)))
     if found := pickles_in(folder):
         raise Refused(f"{repo_id}: pickle files in the download: {', '.join(found)}")
+    if found := remote_code_in(folder):
+        raise Refused(f"{repo_id}: auto_map (remote code) in {', '.join(found)}")
     return folder, str(info.sha)
 
 
@@ -403,7 +423,7 @@ def transcriber(model_id: str) -> tuple[Callable[[np.ndarray, str], str], str]:
     if model_id.startswith("openai/"):
         from transformers import WhisperForConditionalGeneration, WhisperProcessor
 
-        processor = WhisperProcessor.from_pretrained(folder)
+        processor = WhisperProcessor.from_pretrained(folder, trust_remote_code=False)
         whisper = WhisperForConditionalGeneration.from_pretrained(
             folder, use_safetensors=True, trust_remote_code=False, dtype=dtype
         ).to(dev)  # type: ignore[arg-type]  # transformers types .to() through a decorator that drops self
@@ -422,7 +442,7 @@ def transcriber(model_id: str) -> tuple[Callable[[np.ndarray, str], str], str]:
     if model_id.startswith("nvidia/"):
         from transformers import AutoModelForTDT, AutoProcessor
 
-        tdt_processor = AutoProcessor.from_pretrained(folder)  # type: ignore[no-untyped-call]  # untyped lib
+        tdt_processor = AutoProcessor.from_pretrained(folder, trust_remote_code=False)  # type: ignore[no-untyped-call]
         tdt = AutoModelForTDT.from_pretrained(
             folder, use_safetensors=True, trust_remote_code=False, dtype=dtype
         ).to(dev)
@@ -441,7 +461,7 @@ def transcriber(model_id: str) -> tuple[Callable[[np.ndarray, str], str], str]:
     if model_id.startswith("CohereLabs/"):
         from transformers import AutoModelForSpeechSeq2Seq, AutoProcessor
 
-        cohere_processor = AutoProcessor.from_pretrained(folder)  # type: ignore[no-untyped-call]  # untyped lib
+        cohere_processor = AutoProcessor.from_pretrained(folder, trust_remote_code=False)  # type: ignore[no-untyped-call]
         cohere = AutoModelForSpeechSeq2Seq.from_pretrained(
             folder, use_safetensors=True, trust_remote_code=False, dtype=dtype
         ).to(dev)
@@ -460,7 +480,7 @@ def transcriber(model_id: str) -> tuple[Callable[[np.ndarray, str], str], str]:
         return run_cohere, sha
     from transformers import AutoModelForMultimodalLM, AutoProcessor
 
-    qwen_processor = AutoProcessor.from_pretrained(folder)  # type: ignore[no-untyped-call]  # untyped lib
+    qwen_processor = AutoProcessor.from_pretrained(folder, trust_remote_code=False)  # type: ignore[no-untyped-call]
     qwen = AutoModelForMultimodalLM.from_pretrained(
         folder, use_safetensors=True, trust_remote_code=False, dtype=dtype
     ).to(dev)
