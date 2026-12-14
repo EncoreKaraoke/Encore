@@ -9902,7 +9902,11 @@ fits is AFTER them: A chooses and gates the text, Qwen re-times the accepted wor
   line-synced one is left alone). The line's start and end become its first and last word's.
 - **C**, the "large" Qwen: **not runnable.** Qwen publishes one aligner size. Its siblings Qwen3-ASR-0.6B and
   -1.7B (both Apache-2.0) transcribe; they return timestamps only by calling this same 0.6B aligner, so they
-  cannot re-time a known text. No larger aligner exists on Hugging Face (Qwen's own or a fine-tune).
+  cannot re-time a known text. No larger aligner exists on Hugging Face (Qwen's own or a fine-tune). Qwen's
+  `Qwen3-ForcedAligner-0.6B-hf` (Apache-2.0) is the same model in the transformers-native layout: all 708 of
+  its tensors are byte-identical to a tensor of the original, so it would read exactly as B and is not an arm.
+- **D**, `17slever17/Nemotron-3.5-ForcedAligner-Ultra-V2`: dropped at vetting, never downloaded. A personal
+  upload three days old, with pickle `.pt` heads and a personal wheel to run it.
 
 **Setup.** The 20 JamendoLyrics songs (measured word onsets), modes `truth`, `jit` and `blind`, on a 16-core CPU
 slice of the 32-core aarch64 Linux box, at load 10-32. Stems: htdemucs, two-stem, as the corpus recipe.
