@@ -7,7 +7,7 @@ import type { ErrorCode } from '../../contract/errors';
 import type { UndoToken } from '../../contract/ops';
 import { storedOrder } from '../../contract/queue/rotation';
 import type { Signer } from '../signed-token';
-import { QUEUE_CHANGED, pickLimitRefusal, roomRefusal, turnRefusal, type HubDeps } from './hub';
+import { QUEUE_CHANGED, pickLimitRefusal, roomRefusal, turnRefusal, type HubDeps, type RoomRead } from './hub';
 import type { Refusal } from './refusal';
 import { inIntro, introBack } from './player';
 
@@ -70,7 +70,7 @@ export function undoPlanOf(
 }
 
 /** What the signature covers: ids only. */
-interface Signed {
+export interface Signed {
 	kind: Kind;
 	turnId: string;
 	before: { prevId: string | null; nextId: string | null };
@@ -187,6 +187,44 @@ function comeBack(e: QueueEntry, deps: HubDeps): QueueEntry {
 	return { ...e, outAt: others.length ? (others.find((o) => o.outAt)?.outAt ?? null) : (e.outAt ?? null) };
 }
 
+/** Whether a token's undo may run against the room as it is now (#5428): refused with its code, or applied once the
+ *  song a turn back needs is filed again. `back` is the removed turn's kept row, if any. Pure: the shell files the
+ *  song, consumes the token and applies the inverse. */
+export type UndoDecision =
+	{ kind: 'refused'; code: ErrorCode } | { kind: 'apply'; prepare?: { mediaId: string; singerId: string } };
+const EXPIRED: UndoDecision = { kind: 'refused', code: 'undo_expired' };
+const APPLY: UndoDecision = { kind: 'apply' };
+export function decideUndo(d: Signed, room: RoomRead, actor: string, back: QueueEntry | undefined): UndoDecision {
+	if (d.stage !== room.state.stageTurns) return EXPIRED;
+	const here = room.state.entries.find((e) => e.id === d.turnId);
+	const ok = (yes: boolean) => (yes ? APPLY : EXPIRED);
+	// Move us later is undone while the turn let through is still in its intro, by the moved turn's own people.
+	if (d.intro) return ok(d.by === actor && inIntro(room, d.epochNowTurnId) && !!here && isWaiting(here));
+	// A step-out is undone while that turn is still out: stepping in by hand already did what Undo would.
+	if (d.kind === 'step-out') return ok(d.by === actor && !!here && isWaiting(here) && !!here.outAt);
+	if (d.kind === 'remove' ? here || !back : !here || !isWaiting(here)) return EXPIRED;
+	if (OWN_KINDS.includes(d.kind)) {
+		// Your picks and your turn's song (D-38): only the one who made the change, while the turn is still theirs.
+		if (d.by !== actor || here!.singerId !== actor) return { kind: 'refused', code: 'not_yours' };
+		if (d.kind !== 'swap') return APPLY;
+		// A song that left the library can't go back in, nor a banned one (D-49), as a swap to it is refused
+		// (#4602). A failed turn's swap signs no token (`tokenFor`).
+		const song = d.prevSongId!;
+		if (!room.mediaById.has(song) || room.isDeleting?.(song) || room.bannedShame?.(song)) return EXPIRED;
+		return { kind: 'apply', prepare: { mediaId: song, singerId: actor } };
+	}
+	// The one who made the change, or anyone who may change the room's line.
+	const lineRefusal = d.by !== actor ? roomRefusal(room, 'line') : null;
+	if (lineRefusal) return { kind: 'refused', code: lineRefusal.code };
+	if (d.kind !== 'remove') return APPLY;
+	// A turn back is a turn again: its song must still be in the library and not banned, its singer still in the
+	// room, and it counts for songs per guest (#4602).
+	if (!room.mediaById.has(back!.mediaId) || room.isDeleting?.(back!.mediaId)) return EXPIRED;
+	if (room.bannedShame?.(back!.mediaId) || room.inRoom?.(back!.singerId) === false) return EXPIRED;
+	if (pickLimitRefusal(room, back!)) return { kind: 'refused', code: 'pick_limit' };
+	return { kind: 'apply', prepare: { mediaId: back!.mediaId, singerId: back!.singerId } };
+}
+
 export function createLineUndo(signer: Signer, now: () => number) {
 	// A removed turn's row, kept server-side for as long as its token lives, so the token itself carries only ids.
 	const removed = new Map<string, { entry: QueueEntry; until: number }>();
@@ -299,47 +337,12 @@ export function createLineUndo(signer: Signer, now: () => number) {
 				return false;
 			};
 			const data = signer.take<Signed>(token.id, LINE_UNDO_USE, (d) => {
-				if (d.stage !== deps.state.stageTurns) return false;
-				const here = deps.state.entries.find((e) => e.id === d.turnId);
-				// Move us later is undone while the turn let through is still in its intro, by the moved turn's own people.
-				if (d.intro) return d.by === actor && inIntro(deps, d.epochNowTurnId) && !!here && isWaiting(here);
-				// A step-out is undone while that turn is still out: stepping in by hand already did what Undo would.
-				if (d.kind === 'step-out') return d.by === actor && !!here && isWaiting(here) && !!here.outAt;
-				if (d.kind === 'remove' ? here || !removed.has(d.turnId) : !here || !isWaiting(here)) return false;
-				if (OWN_KINDS.includes(d.kind)) {
-					// Your picks and your turn's song (D-38): only the one who made the change, while the turn is still theirs.
-					if (d.by !== actor || here!.singerId !== actor) {
-						refused = 'not_yours';
-						return false;
-					}
-					// A song that left the library can't go back in, nor a banned one (D-49), as a swap to it is refused
-					// (#4602). A failed turn's swap signs no token (`tokenFor`).
-					if (d.kind === 'swap')
-						return (
-							deps.mediaById.has(d.prevSongId!) &&
-							!deps.isDeleting?.(d.prevSongId!) &&
-							!deps.bannedShame?.(d.prevSongId!) &&
-							filed(d.prevSongId!, actor)
-						);
-					return true;
-				}
-				// The one who made the change, or anyone who may change the room's line.
-				const lineRefusal = d.by !== actor ? roomRefusal(deps, 'line') : null;
-				if (lineRefusal) {
-					refused = lineRefusal.code;
+				const decided = decideUndo(d, deps, actor, removed.get(d.turnId)?.entry);
+				if (decided.kind === 'refused') {
+					refused = decided.code;
 					return false;
 				}
-				if (d.kind !== 'remove') return true;
-				// A turn back is a turn again: its song must still be in the library and not banned, its singer still in the
-				// room, and it counts for songs per guest (#4602).
-				const back = removed.get(d.turnId)!.entry;
-				if (!deps.mediaById.has(back.mediaId) || deps.isDeleting?.(back.mediaId)) return false;
-				if (deps.bannedShame?.(back.mediaId) || deps.inRoom?.(back.singerId) === false) return false;
-				if (pickLimitRefusal(deps, back)) {
-					refused = 'pick_limit';
-					return false;
-				}
-				return filed(back.mediaId, back.singerId);
+				return !decided.prepare || filed(decided.prepare.mediaId, decided.prepare.singerId);
 			});
 			if (!data) {
 				const r = unbooked as Refusal | null;

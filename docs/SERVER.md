@@ -998,8 +998,13 @@ queue and playback state was actually lost.
   - **Queue commands (`hub.ts` `decideQueue`).** The line ops' rules are one pure decision too: refused, re-acked
     with nothing applied (entered in the op ledger or not, the room resynced or not), or applied once the song a new
     turn needs is made. `runQueueCommand` is its shell: the ledger, the job, the write, the hooks, the broadcast.
-    Every validator takes `RoomRead`, the hub's context without its writer hooks and with the state's two reads
-    only, so the type checker keeps the rules pure and a test hands them plain rows.
+    Every validator takes `RoomRead`, the hub's context without its writer hooks and with the state's reads only
+    (the line, playback and the stage count), so the type checker keeps the rules pure and a test hands them plain
+    rows.
+  - **Undo and reactions.** `line.undo` asks `decideUndo` (`line-undo.ts`) whether a token's inverse may run against
+    the room now: refused with its code, or applied once the song a turn back needs is filed again. Its shell
+    consumes the token and applies the inverse. A `react` is `cheerOnce` (`cheers.ts`): refused, or counted and
+    recorded for the night; the socket handler only answers and broadcasts.
 
   The codes:
   - **`stale`:** an op naming a turn (`skip`, `end-mine`, `seek`, `key`, `guide`) that is not the one on stage, so a

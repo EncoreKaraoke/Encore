@@ -46,6 +46,21 @@ export function reactRefusal(turnId: string, ctx: ReactContext): ErrorCode | nul
 	return null;
 }
 
+/** One `react` op (#5428): refused with its code, or counted in `tally` and `record`ed for the night. `who` is null
+ *  only for a socket with no singer, which `reactRefusal` refuses first. */
+export function cheerOnce(
+	tally: Pick<ReturnType<typeof createCheers>, 'react'>,
+	op: { turnId: string; kind: ReactionKind },
+	ctx: ReactContext,
+	who: Cheerer | null,
+	record: (turnId: string, by: PersonRef) => void
+): ErrorCode | null {
+	const code =
+		reactRefusal(op.turnId, ctx) ?? (tally.react(op.turnId, who!, op.kind) === 'cooldown' ? 'cooldown' : null);
+	if (!code) record(op.turnId, who!.by);
+	return code;
+}
+
 export function createCheers(now: () => number = Date.now) {
 	let turnId: string | null = null;
 	// A person who cheers again moves to the end, so the last two are the newest; `at` stays their first cheer.

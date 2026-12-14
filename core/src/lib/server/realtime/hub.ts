@@ -176,8 +176,10 @@ type HubWriter =
 	| 'setTimer';
 
 /** #5428: the room as a rule reads it. A validator typed on it can refuse or decide, never write: no writer hook, and
- *  the state's two reads only, so a test hands it plain rows. Every `HubDeps` is one. */
-export type RoomRead = Omit<HubDeps, HubWriter | 'state'> & { state: Pick<AuthoritativeState, 'entries' | 'playback'> };
+ *  the state's reads only, so a test hands it plain rows. Every `HubDeps` is one. */
+export type RoomRead = Omit<HubDeps, HubWriter | 'state'> & {
+	state: Pick<AuthoritativeState, 'entries' | 'playback' | 'stageTurns'>;
+};
 
 /**
  * Ops that name an EXISTING entry and may be issued by a client — derived from `QueueOp` rather than listed,

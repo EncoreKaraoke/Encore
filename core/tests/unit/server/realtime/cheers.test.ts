@@ -5,6 +5,7 @@ import {
 	COOLDOWN_TAPS,
 	COOLDOWN_WINDOW_MS,
 	RECENT_MAX,
+	cheerOnce,
 	createCheers,
 	reactRefusal,
 	type Cheerer
@@ -128,5 +129,16 @@ describe('who may react (D-06 Auth)', () => {
 	});
 	test('#5133 (G-27 §4): nobody cheers a song still waiting for its Start', () => {
 		expect(reactRefusal('t1', { actorSingerId: 'fan', onStage: stage, intro: true, enabled: true })).toBe('forbidden');
+	});
+	test('#5428: a react is recorded for the night only once counted; a refused or rested tap records nothing', () => {
+		const { cheers } = tally();
+		const recorded: string[] = [];
+		const record = (turnId: string, by: { singerId: string }) => recorded.push(`${turnId}:${by.singerId}`);
+		const ctx = { actorSingerId: 's1', onStage: stage, enabled: true };
+		const tap = { turnId: 't1', kind: 'clap' as const };
+		expect(cheerOnce(cheers, tap, { ...ctx, actorSingerId: undefined }, null, record)).toBe('not_joined');
+		for (let i = 0; i < COOLDOWN_TAPS; i++) expect(cheerOnce(cheers, tap, ctx, fan(1), record)).toBeNull();
+		expect(cheerOnce(cheers, tap, ctx, fan(1), record)).toBe('cooldown');
+		expect(recorded).toEqual(Array(COOLDOWN_TAPS).fill('t1:s1'));
 	});
 });
