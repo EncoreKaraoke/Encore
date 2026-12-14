@@ -17,7 +17,8 @@ const turn = (id: string, singer: string, partner?: string): TvTurn => ({
 	singer: ref(singer),
 	partner: partner ? ref(partner) : null,
 	songId: `s-${id}`,
-	place: 1
+	place: 1,
+	round: 1
 });
 const PEOPLE = Object.fromEntries(
 	['jo', 'priya', 'mina', 'sam', 'bart', 'anne', 'alex', 'kai'].map((id, i) => [

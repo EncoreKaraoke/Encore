@@ -16,6 +16,8 @@ import {
 	type ServerEvent
 } from '../../contract';
 import { toRoomSettings } from '../../contract/settings';
+import { fairRoundsOf } from '../../contract/queue/queue-order';
+import { stageSingerIdsOf } from '../../contract/queue/rotation';
 import {
 	ROOM_CONTROLS,
 	canRoom,
@@ -364,18 +366,20 @@ function nowOf(
 export const lyricsUrlOf = (m: Pick<Media, 'lyricsRef'> | undefined): string | null =>
 	m?.lyricsRef ? `/media/${m.lyricsRef}` : null;
 
-/** D-25: each waiting turn's round (its singer's 1st, 2nd… turn in the line, capped at 5), its place (null after the
- *  first round), and its minutes to start through the shared `etaOf`, all in one pass (`etasOf`, #4244). A turn's
- *  numbers depend only on the turns ahead of it, so a reorder changes the moved range's turns and nobody else's. */
-export function placed(line: Turn[], songs: Map<string, Song>, now: Now | null): Turn[] {
+/** D-25: each waiting turn's round, its place, and its minutes to start through the shared `etaOf`, all in one pass
+ *  (`etasOf`, #4244). `rounds` is the line's `fairRoundsOf`, capped at 5 here (#5675: the round the insert and G-20's
+ *  markers use, so the stage singer's next song is round 2). `place` keeps its own count, null after the singer's first
+ *  waiting turn, so Everyone and Waiting read as before. A turn's numbers depend only on the turns ahead of it, so a
+ *  reorder changes the moved range's turns and nobody else's. */
+export function placed(line: Turn[], songs: Map<string, Song>, now: Now | null, rounds: readonly number[]): Turn[] {
 	const order = { lineOrder: line.map((t) => t.id), turns: new Map(line.map((t) => [t.id, t])), songs, now };
 	const etas = etasOf(order);
 	const seen = new Map<string, number>();
 	return line.map((t, i) => {
 		const k = (seen.get(t.singer.singerId) ?? 0) + 1;
 		seen.set(t.singer.singerId, k);
-		const round = Math.min(k, 5) as Turn['round'];
-		return { ...t, round, place: round > 1 || t.out ? null : t.place, etaMin: etas[i]! };
+		const round = Math.min(rounds[i]!, 5) as Turn['round'];
+		return { ...t, round, place: k > 1 || t.out ? null : t.place, etaMin: etas[i]! };
 	});
 }
 
@@ -408,11 +412,13 @@ export function buildRoomSnapshot(sync: Sync, playback: PlaybackState, facts: Ro
 			readySec,
 			mediaOf.get(e.mediaId)
 		);
+	const line = queued.filter(inLine);
 	const turns = [
 		...placed(
-			queued.filter(inLine).map((e, i) => turnFor(e, i + 1)),
+			line.map((e, i) => turnFor(e, i + 1)),
 			songs,
-			now
+			now,
+			fairRoundsOf(line, { stageSingerIds: stageSingerIdsOf(sync.entries) })
 		),
 		// D-37: a stepped-out turn keeps its row, song and prefs, with no place or time, after the line.
 		...queued.filter((e) => !inLine(e)).map((e) => ({ ...turnFor(e, 0), place: null, out: true }))

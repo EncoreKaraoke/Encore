@@ -78,6 +78,14 @@ function insertFair(queued: readonly QueueEntry[], entry: QueueEntry, ordering: 
 	return at;
 }
 
+/** Each queued entry's fair round, 1-based, counted as `insertFair` counts it (a duet as partner and the turn on stage
+ *  each one pick). So the first entry of round k is where `insertFair` slots a new pick of round k − 1: G-20's round
+ *  markers (#5675) and the insert read one number. Uncapped; `placed()` caps it for `Turn.round`. */
+export function fairRoundsOf(queued: readonly QueueEntry[], ordering: Ordering = {}): number[] {
+	const seen = stageRounds(ordering);
+	return queued.map((e) => takeRound(seen, e) + 1);
+}
+
 /** First come, first served: a new song always appends to the tail. */
 function insertFcfs(queued: readonly QueueEntry[]): number {
 	return queued.length;

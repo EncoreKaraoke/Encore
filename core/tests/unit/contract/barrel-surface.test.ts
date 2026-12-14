@@ -169,6 +169,8 @@ const EXPECTED = [
 	'clampKeyShift',
 	'clampLyricsOffsetMs',
 	'effectiveGuideLevel',
+	// #5675: each queued turn's fair round, as the insert counts it (G-20 round markers).
+	'fairRoundsOf',
 	'fetcherFor',
 	// D-46: a name as stored (screen names, song titles), one fold for both.
 	'foldText',
@@ -277,6 +279,7 @@ const EXPECTED = [
 	'soundingKeyLabel',
 	'surpriseStubId',
 	'sourceUriFor',
+	'stageSingerIdsOf',
 	'storedOrder',
 	'transposePitchClass',
 	'ulid',

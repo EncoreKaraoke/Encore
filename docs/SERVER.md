@@ -874,9 +874,13 @@ queue and playback state was actually lost.
   moves on its next link, or back from the background, with no op awaiting its ack, no sheet up and no field in
   focus. Both count against the TV lazy screens' reload cap (`lib/reload-cap.ts`, two in five minutes); once it
   refuses a build reload, that page stops trying (`onceCap`).
-- **Place and time (D-25).** Every waiting `Turn` carries `round` (its singer's 1st to 5th turn in the line), `place`
-  (1-based, null after the first round or when `out`) and `etaMin`, from the same pure `party/derive.ts` `etaOf` a
+- **Place and time (D-25).** Every waiting `Turn` carries `round` (its fair round, 1 to 5), `place`
+  (1-based, null after the singer's first waiting turn or when `out`) and `etaMin`, from the same pure `party/derive.ts` `etaOf` a
   phone uses for a "You'd be" preview: what is left of the song on stage, plus each turn ahead's song, rounded up. A turn's numbers depend only on the turns ahead of it, so a reorder upserts the moved range.
+  - `round` is the contract's `fairRoundsOf`, the count the fair insert itself uses: the turn on stage and a duet as
+    partner each count as one pick, so the stage singer's next song is round 2. The first turn of round k is where a
+    new pick of round k − 1 lands, which is what G-20's and T-02/T-13's round markers draw (#5675). `TvTurn` carries
+    the same `round`. `place` keeps its own singer-only count, so a screen that reads it is unchanged.
 - **Time to ready (#5160).** A turn whose song is being made carries `readyMin`: what is left of its running step,
   plus its later steps, plus the jobs ahead of it on the box's compute slots (`jobs/eta.ts` `readyInSec`, fed by
   `WorkerHub.readyIn` in dispatch order). Any unknown part (no history, no length, no worker, a job ahead past its

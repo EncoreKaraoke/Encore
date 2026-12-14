@@ -43,6 +43,7 @@ test('turnViewOf: Next up with its song; null for nobody next', () => {
 		partner: null,
 		songId: 's2',
 		place: 1,
+		round: 1 as const,
 		song: { title: 'Dancing Queen', artist: 'ABBA' }
 	};
 	const t = turnViewOf(turn, people);

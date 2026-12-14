@@ -2,6 +2,7 @@ import { test, expect } from 'bun:test';
 import {
 	QUEUE_ORDERS,
 	DEFAULT_QUEUE_ORDER,
+	fairRoundsOf,
 	getQueueOrder,
 	isQueueOrder,
 	insertIndexFor,
@@ -167,4 +168,37 @@ test('singHistoryFrom omits singers with no stamp rather than zeroing them', () 
 	expect(map.get('a')).toBe(10);
 	expect(map.has('b')).toBe(false);
 	expect(map.has('c')).toBe(false);
+});
+
+// ── #5675: the fair round of each queued turn, as the insert counts it ──────────────────────────
+test('fairRoundsOf: one singer with five songs is rounds 1 to 5; the stage singer’s next song is round 2', () => {
+	const solo = build(['a', 'b', 'c', 'd', 'f'].map((id, i) => e(id, 'sam', i)));
+	expect(fairRoundsOf(solo)).toEqual([1, 2, 3, 4, 5]);
+	const line = build([e('t', 'theo', 0), e('j', 'jo', 1)]);
+	expect(fairRoundsOf(line, { stageSingerIds: ['theo'] })).toEqual([2, 1]);
+	// A duet is one pick for its partner too, so Jo's own song after it is Jo's 2nd.
+	const duet = [{ ...e('d', 'sam', 0), partnerId: 'jo' }, e('j2', 'jo', 1)];
+	expect(fairRoundsOf(duet)).toEqual([1, 2]);
+});
+
+test('fairRoundsOf: the first turn of round k + 2 is where a singer with k picks lands, edited lines too', () => {
+	const sam = (id: string, at: number) => e(id, 'sam', at);
+	const mixed = build([sam('s1', 0), sam('s2', 1), e('j1', 'jo', 2), e('p1', 'priya', 3), e('j2', 'jo', 4)]);
+	const lines: [QueueEntry[], string[]][] = [
+		[mixed, []],
+		[mixed, ['priya']],
+		[[{ ...e('d', 'sam', 0), partnerId: 'jo' }, e('j', 'jo', 1), sam('s', 2), e('p', 'priya', 3)], ['kai']],
+		// A host moved Priya's only song to the end: a lower-round turn now sits after round 2's first.
+		[applyAndReseq(mixed, { op: 'line.move', id: 'p1', toIdx: 4 }), []]
+	];
+	for (const [queued, stageSingerIds] of lines) {
+		const rounds = fairRoundsOf(queued, { stageSingerIds });
+		for (const who of ['sam', 'jo', 'priya', 'kai', 'new']) {
+			const picks =
+				queued.filter((q) => q.singerId === who || q.partnerId === who).length + +stageSingerIds.includes(who);
+			const first = rounds.findIndex((r) => r >= picks + 2);
+			const at = insertIndexFor(queued, e('x', who, 99), { stageSingerIds });
+			expect(at, `${who} in ${ids(queued)}`).toBe(first < 0 ? queued.length : first);
+		}
+	}
 });

@@ -385,6 +385,8 @@ export interface TvTurn {
 	partner: PersonRef | null;
 	songId: string;
 	place: number | null;
+	/** The turn's fair round, as `Turn.round` (#5675: T-02/T-13 round markers). */
+	round: Turn['round'];
 	lastSong?: boolean;
 	/** T-02's song line and line rows (SHARED LineRow); absent when the song isn't in the room's list. */
 	song?: { title: string; artist: string };
