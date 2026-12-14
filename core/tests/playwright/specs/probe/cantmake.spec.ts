@@ -126,7 +126,7 @@ test.describe('previewed', () => {
 		await held.click();
 		await expect(page.locator(S10)).toBeVisible();
 		await page.context().setOffline(true);
-		await expect(page.locator(S10).getByText(en.nowbar.reconnecting).first()).toBeVisible({ timeout: 15_000 });
+		await expect(page.locator(S10).getByText(en.state.conn.chip).first()).toBeVisible({ timeout: 15_000 });
 		await frames(page, 'cantmake-offline');
 		await page.context().setOffline(false);
 	});

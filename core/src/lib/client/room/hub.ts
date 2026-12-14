@@ -18,7 +18,7 @@ export function hostRowOf(
 ): { label: string; helper?: string; icon: 'host' | 'lock'; mine: boolean } {
 	const s = t.room.sheet;
 	if (who.kind === 'me')
-		return { label: s.hostControls, helper: locks ? s.nLocked(locks) : undefined, icon: 'host', mine: true };
+		return { label: t.host.ctl.title, helper: locks ? s.nLocked(locks) : undefined, icon: 'host', mine: true };
 	if (who.kind === 'other')
 		return {
 			label: s.otherHost(who.name),
@@ -26,7 +26,7 @@ export function hostRowOf(
 			icon: 'lock',
 			mine: false
 		};
-	return { label: s.takeHost, icon: 'host', mine: false };
+	return { label: t.host.take.yes, icon: 'host', mine: false };
 }
 
 /** The host's locks in ROOM_CONTROLS order; all nine under "Lock everything". */
@@ -53,7 +53,8 @@ export function hostCardOf(
 	if (!host) return { kind: 'none' };
 	const locks = locksOf(host);
 	const c = t.room.hostCard;
-	if (host.by.singerId === meId) return { kind: 'me', line: locks.length ? c.meLocked(locks.length) : c.meNone };
+	if (host.by.singerId === meId)
+		return { kind: 'me', line: locks.length ? c.meLocked(locks.length) : t.host.ctl.nothingLocked };
 	const name = nameOf(host.by.singerId);
 	const away = opensInMin(host.away, nowMs);
 	return {
@@ -61,7 +62,7 @@ export function hostCardOf(
 		title: c.otherTitle(name),
 		name,
 		quiet: away === null ? '' : c.quiet(away),
-		line: host.all ? t.host.locked.allPlate : locks.length ? c.lockedSome(locks) : c.nothing,
+		line: host.all ? t.host.locked.allPlate : locks.length ? c.lockedSome(locks) : t.host.ctl.nothingLocked,
 		// "Ask Alex" asks about the first lock, else about being the host (D-40 `control`).
 		ask: locks[0] ?? 'host'
 	};
@@ -103,7 +104,9 @@ export function areaValues(
 	const sound = checkTag(room, 'sound');
 	return {
 		'/room': {
-			tag: toFix ? { variant: 'warn', label: t.room.sheet.toFix(toFix) } : { variant: 'ok', label: a.readyTag }
+			tag: toFix
+				? { variant: 'warn', label: t.room.sheet.toFix(toFix) }
+				: { variant: 'ok', label: t.room.check.pill.ready }
 		},
 		'/room/turns': { value: s.whoCanSkip === 'singer' ? a.skipSinger : a.skipAnyone },
 		'/room/phases': {
@@ -113,7 +116,7 @@ export function areaValues(
 		'/room/people': { value: a.peopleValue(here, away) },
 		'/room/crates': crates === null ? {} : { value: String(crates) },
 		'/room/tv/lyrics': {},
-		'/room/tv/behind': { value: a.behindValue[s.tvBehind] },
+		'/room/tv/behind': { value: t.room.behind[s.tvBehind] },
 		'/room/tv/screen': {},
 		'/room/sound': sound ? { tag: sound } : { value: a.soundValue[s.audioOutput] },
 		'/room/screens': {

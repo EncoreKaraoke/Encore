@@ -71,8 +71,8 @@
 		else void goto(resolve('/'), { replaceState: true });
 	}
 	// #5001: named for where it goes; history isn't there on the server, so it is read once mounted.
-	let backLabel = $state<string>(t.search.back);
-	$effect(() => void (backLabel = hasAppEntryBefore() ? t.nav.back : t.search.back));
+	let backLabel = $state<string>(t.browse.back);
+	$effect(() => void (backLabel = hasAppEntryBefore() ? t.nav.back : t.browse.back));
 
 	// G-06 §12: a query counts as settled for the banned-song popup 600 ms after the last key (the field reports 150 ms
 	// after it), or at once on Enter or from the URL. Once per query; the banned row then leaves this query's results.
@@ -178,7 +178,7 @@
 </script>
 
 <main class="search" data-region="search" bind:this={root}>
-	<h1 class="vh">{t.discover.door}</h1>
+	<h1 class="vh">{t.browse.search}</h1>
 	<div class="top" data-region="search-bar" role="presentation" onkeydown={onkeydown}>
 		<Button variant="secondary" size="icon" aria-label={backLabel} onclick={back}><Back aria-hidden="true" /></Button>
 		<div class="field">
@@ -263,7 +263,7 @@
 						{#if g.ready.length}
 							<!-- "{n} found" heads Ready tonight and counts its songs (app.js `searchResults`; `groupsOf`). -->
 							<section data-group="ready">
-								<h2 class="grp">{s.group.ready} <small>{s.group.found(g.found)}</small></h2>
+								<h2 class="grp">{t.shelf['ready-tonight'].title} <small>{s.group.found(g.found)}</small></h2>
 								{@render rows(views(g.ready))}
 							</section>
 						{/if}
@@ -294,7 +294,7 @@
 						{/if}
 						{#if g.cant.length}
 							<section data-group="cant">
-								<h2 class="grp">{s.group.cant}</h2>
+								<h2 class="grp">{t.song.tag.cant}</h2>
 								{@render rows(cantViews(g.cant))}
 							</section>
 						{/if}

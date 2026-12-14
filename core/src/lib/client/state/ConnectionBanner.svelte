@@ -54,7 +54,7 @@
 		onfocusout={focusOut}
 	>
 		<Wifi aria-hidden="true" />
-		<p><b>{t.nowbar.reconnecting}</b></p>
+		<p><b>{t.state.conn.chip}</b></p>
 		<Button variant="quiet" size="mini" loading={retrying} onclick={retry}>{t.state.tryAgain}</Button>
 	</div>
 {:else if showFor === 'back'}

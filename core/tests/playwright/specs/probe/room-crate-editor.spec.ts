@@ -63,15 +63,15 @@ test.describe('previewed', () => {
 	}) => {
 		const { alex } = await belters(world, { empty: true });
 		await expect(alex.locator(`${PAGE} [data-plate="few"]`)).toHaveText(k.fewTitle + k.fewBody(0));
-		await expect(alex.locator(PAGE)).toContainText(k.empty);
+		await expect(alex.locator(PAGE)).toContainText(en.line.mineEmpty);
 		const feature = toggle(alex, k.feature);
 		await expect(feature).toBeDisabled();
-		await expect(feature).toHaveAccessibleDescription(new RegExp(k.needThree));
+		await expect(feature).toHaveAccessibleDescription(new RegExp(en.crate.feature.needs3));
 		// Add songs opens C-14's sheet at its own URL (room-add-songs.spec.ts).
-		await expect(alex.locator(PAGE).getByRole('button', { name: k.add })).toBeEnabled();
+		await expect(alex.locator(PAGE).getByRole('button', { name: en.room.addSongs.add })).toBeEnabled();
 		await alex.setViewportSize({ width: 320, height: 568 });
 		await alex.evaluate(() => (document.documentElement.style.fontSize = '130%'));
-		await expect(alex.locator(PAGE).getByRole('button', { name: k.add })).toBeInViewport();
+		await expect(alex.locator(PAGE).getByRole('button', { name: en.room.addSongs.add })).toBeInViewport();
 		await shot(alex, 'c13-empty-320-130');
 	});
 
@@ -86,7 +86,7 @@ test.describe('previewed', () => {
 		await name.press('Enter');
 		expect((await patch).postDataJSON()).toEqual({ name: 'Big ones' });
 		await expect(alex.getByRole('heading', { level: 1, name: 'Big ones' })).toBeVisible();
-		await expect(alex.locator(`${PAGE} [data-region="crate-name"]`).getByRole('status')).toHaveText(k.saved);
+		await expect(alex.locator(`${PAGE} [data-region="crate-name"]`).getByRole('status')).toHaveText(en.state.saved);
 		expect((await crateOf(alex, id)).name).toBe('Big ones');
 		const sent: string[] = [];
 		alex.on('request', (r) => r.method() === 'PATCH' && sent.push(r.url()));
@@ -153,7 +153,7 @@ test.describe('previewed', () => {
 		await expect.poll(async () => (await crateOf(alex, id)).hidden).toBe(true);
 		await expect(toggle(alex, k.hide)).toHaveAttribute('aria-checked', 'true');
 		await expect(toggle(alex, k.feature)).toHaveAttribute('aria-checked', 'false');
-		await expect(toggle(alex, k.feature)).toHaveAccessibleDescription(new RegExp(k.hiddenNoFeature));
+		await expect(toggle(alex, k.feature)).toHaveAccessibleDescription(new RegExp(en.room.crateEdit.fewTitle));
 	});
 
 	test('C-13-AT-03: Delete crate confirms, deletes, and C-12 takes its place with "Deleted Belters" and Undo', async ({
@@ -161,12 +161,12 @@ test.describe('previewed', () => {
 	}) => {
 		test.setTimeout(180_000);
 		const { alex, id } = await belters(world);
-		await alex.getByRole('button', { name: k.delete }).click();
-		const dialog = alex.getByRole('alertdialog', { name: k.delTitle });
+		await alex.getByRole('button', { name: en.confirm.delCrate.yes }).click();
+		const dialog = alex.getByRole('alertdialog', { name: en.confirm.delCrate.titleGeneric });
 		await expect(dialog).toBeVisible();
 		await shot(alex, 'c13-delete-390');
 		const del = alex.waitForRequest((r) => r.url().endsWith(`/api/room/crates/${id}`) && r.method() === 'DELETE');
-		await dialog.getByRole('button', { name: k.delYes }).click();
+		await dialog.getByRole('button', { name: en.confirm.delCrate.yes }).click();
 		await del;
 		await expect(alex).toHaveURL(/\/room\/crates$/);
 		const crates = alex.locator('[data-screen="C-12"]');
@@ -200,7 +200,7 @@ test.describe('previewed', () => {
 		await expect(rows(sam)).toHaveCount(3, { timeout: 15_000 });
 		await expect(firstGrip(sam)).toHaveCount(0);
 		await expect(toggle(sam, k.hide)).toBeDisabled();
-		await expect(sam.getByRole('button', { name: k.delete })).toBeDisabled();
+		await expect(sam.getByRole('button', { name: en.confirm.delCrate.yes })).toBeDisabled();
 		await expect(sam.locator('#crname')).toBeDisabled();
 		await shot(sam, 'c13-locked-390');
 		await alex.context().setOffline(true);

@@ -114,7 +114,7 @@ async function screens(tv: Page, maya: Page) {
 const FAILED = {
 	tv: expect.not.stringContaining(t.tv.t05.hero),
 	mayaBar: expect.stringContaining(en.nowbar.cantMake),
-	mayaRow: expect.stringContaining(en.line.mineFailed)
+	mayaRow: expect.stringContaining(en.nowbar.cantMake)
 };
 const NO_MAKER = {
 	tv: expect.stringContaining(t.tv.box.maker),
@@ -166,7 +166,7 @@ for (const scenario of ['failing stems', 'no worker'] as const) {
 					// The ways on are on her row: Try again and Pick another when the making failed; Pick another alone when
 					// nothing can make songs (D-12), since a retry would only wait for a maker too.
 					await expect(rowFix(maya).getByRole('button')).toHaveText(
-						scenario === 'failing stems' ? [en.line.mineRetry, en.line.minePick] : [en.line.minePick]
+						scenario === 'failing stems' ? [en.state.tryAgain, en.line.minePick] : [en.line.minePick]
 					);
 					// The Now bar never says "You're next" for a song that can't start.
 					await expect(maya.locator(NOW_BAR)).not.toContainText(en.nowbar.youreNext);
@@ -191,14 +191,14 @@ for (const scenario of ['failing stems', 'no worker'] as const) {
 						});
 						const tapped = Date.now();
 						try {
-							await rowFix(maya).getByRole('button', { name: en.line.mineRetry }).click();
+							await rowFix(maya).getByRole('button', { name: en.state.tryAgain }).click();
 							await again.wait;
 						} finally {
 							again.close();
 						}
 						// The worker took the job and failed it again, well before the ceiling: the row already says so.
 						expect(Date.now() - tapped).toBeLessThan(1_200);
-						await expect(mineRow(maya)).toContainText(en.line.mineFailed, { timeout: 250 });
+						await expect(mineRow(maya)).toContainText(en.nowbar.cantMake, { timeout: 250 });
 						await maya.waitForTimeout(1_100);
 						const rows = await maya.evaluate(
 							() => (window as unknown as { __rows: { buttons: number; h: number }[] }).__rows
@@ -272,7 +272,7 @@ test.describe(() => {
 		await agree('past the TTL, a live screen lost the no-maker cause');
 		await Promise.all([maya.reload(), theo.reload(), tv.reload()]);
 		await agree('a reload past the TTL lost the no-maker cause');
-		await expect(mineRow(maya)).not.toContainText(en.line.mineFailed);
+		await expect(mineRow(maya)).not.toContainText(en.nowbar.cantMake);
 		// Theo's Sing tab, searching the held song: nothing on it claims it is being made.
 		await openBrowseFromHome(theo);
 		await theo.locator(SEL.search).fill('sweet caroline');

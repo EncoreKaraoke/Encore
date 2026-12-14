@@ -46,7 +46,7 @@ test('QA-13, S-01: one offline phrase on every tab; a control offline is disable
 		await page.waitForLoadState('networkidle');
 		await goOffline(page);
 		// Lean (#3548): the banner is the word alone, the same in the line or not.
-		await expect(page.locator(`${BANNER} p`), path).toHaveText(en.nowbar.reconnecting, { timeout: 6_000 });
+		await expect(page.locator(`${BANNER} p`), path).toHaveText(en.state.conn.chip, { timeout: 6_000 });
 		// Whatever else the page says about the connection ends on the same words. The shell's hidden status line reads
 		// the banner's own word out (#5253), so it is the banner, not something else said.
 		const said = await page
@@ -80,7 +80,7 @@ test('#4983 S-01-AT-08, AT-11: offline, New playlist stays in the Tab order and 
 	await add.click({ force: true });
 	await expect(toast(page).getByText(en.state.conn.tapToast)).toBeVisible();
 	// "Connected again" follows only a banner that showed, 3 s into the trouble (SHOW_AFTER_MS).
-	await expect(page.locator(`${BANNER} p`)).toHaveText(en.nowbar.reconnecting, { timeout: 6_000 });
+	await expect(page.locator(`${BANNER} p`)).toHaveText(en.state.conn.chip, { timeout: 6_000 });
 	await page.context().setOffline(false);
 	await expect(page.locator(BANNER)).toHaveText('Connected again', { timeout: 10_000 });
 

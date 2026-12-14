@@ -59,7 +59,7 @@
 				}}
 			>
 				<div class="field">
-					<label for="screen-name">{k.name}</label>
+					<label for="screen-name">{t.playlist.name.label}</label>
 					<input
 						id="screen-name"
 						bind:value={typed}
@@ -116,7 +116,7 @@
 				size="action"
 				block
 				disabled={!!disabledReason}
-				disabledReason={disabledReason}><Check aria-hidden="true" />{k.save}</Button
+				disabledReason={disabledReason}><Check aria-hidden="true" />{t.playlist.name.saveName}</Button
 			>
 		{:else}
 			<!-- The prototype's `btn-ghost`: going back is no step forward. -->

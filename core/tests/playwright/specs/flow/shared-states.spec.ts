@@ -12,7 +12,7 @@ test('S-01: offline, the connection banner shows; back online, it goes', async (
 	await page.waitForLoadState('networkidle');
 	await goOffline(page);
 	await expectScreen(page, 'S-01');
-	await expect(screenOf(page, 'S-01')).toContainText(en.nowbar.reconnecting, { timeout: 6_000 });
+	await expect(screenOf(page, 'S-01')).toContainText(en.state.conn.chip, { timeout: 6_000 });
 	await page.context().setOffline(false);
 	await expect(screenOf(page, 'S-01')).toBeHidden({ timeout: 10_000 });
 });

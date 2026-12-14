@@ -53,7 +53,7 @@ export function usePhasePrompt(): void {
 		if (s) {
 			const content = {
 				kind: 'action' as const,
-				message: t.nowbar.reconnecting,
+				message: t.state.conn.chip,
 				opts: { icon: iconOf(s.to), lead: true },
 				label: t.toast.phase.notYet,
 				onaction: tapNotYet

@@ -86,7 +86,7 @@ test.describe('previewed', () => {
 		await page.goto('/you');
 		await page
 			.locator('[data-screen="G-29"]')
-			.getByRole('link', { name: new RegExp(en.you.home.nights) })
+			.getByRole('link', { name: new RegExp(en.you.nights.title) })
 			.click();
 		await expect(page).toHaveURL(/\/you\/nights$/);
 		await october(page, true);
@@ -148,7 +148,7 @@ test.describe('previewed', () => {
 			page.getByRole('link', { name: en.state.backToRoom }).or(page.getByRole('button', { name: en.state.backToRoom }))
 		).toBeVisible();
 		await page.goto('/you/nights/tonight');
-		await expect(page.locator(`${G34} h1`)).toHaveText(n.tonightTitle);
+		await expect(page.locator(`${G34} h1`)).toHaveText(en.room.sheet.tonight);
 		await expect(page.locator(`${G34} [data-card="1"]`)).toContainText(n.card.notThisTime);
 		await expect(page.locator(`${G34} [data-card="1"]`)).toContainText(n.card.cheeredInstead);
 		await shot(page, 'tonight');
@@ -247,7 +247,7 @@ test.describe('previewed', () => {
 		await download;
 		await expect(toast(page).getByText(en.toast.night.picSaved)).toBeVisible();
 		await page.context().setOffline(true);
-		await expect(page.locator('[data-region="conn-banner"]')).toContainText(en.nowbar.reconnecting, {
+		await expect(page.locator('[data-region="conn-banner"]')).toContainText(en.state.conn.chip, {
 			timeout: 15_000
 		});
 		await expect(page.locator(`${G34} [data-card]`)).toHaveCount(5);

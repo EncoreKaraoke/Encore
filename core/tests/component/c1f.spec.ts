@@ -93,10 +93,10 @@ test('H-05 §4: the Room row is a dialog button whose name says host and setup t
 	await openC1f(page);
 	const rows = page.locator('[data-room-row]');
 	await expect(rows.nth(0)).toHaveAttribute('aria-haspopup', 'dialog');
-	await expect(rows.nth(0)).toHaveAccessibleName(en.drawer.roomRow);
-	await expect(rows.nth(1)).toHaveAccessibleName(en.drawer.roomRow + en.drawer.roomHostVh);
-	await expect(rows.nth(1)).toContainText(en.room.hostTag);
-	await expect(rows.nth(2)).toHaveAccessibleName(en.drawer.roomRow + en.drawer.roomHostVh + en.drawer.roomFixVh(2));
+	await expect(rows.nth(0)).toHaveAccessibleName(en.room.sheet.title);
+	await expect(rows.nth(1)).toHaveAccessibleName(en.room.sheet.title + en.drawer.roomHostVh);
+	await expect(rows.nth(1)).toContainText(en.host.badge);
+	await expect(rows.nth(2)).toHaveAccessibleName(en.room.sheet.title + en.drawer.roomHostVh + en.drawer.roomFixVh(2));
 	await expect(rows.nth(2).locator('[data-warn-dot]')).toBeVisible();
 	await expect(rows.nth(0).locator('[data-warn-dot]')).toHaveCount(0);
 	await rows.nth(1).click();
@@ -106,23 +106,23 @@ test('H-05 §4: the Room row is a dialog button whose name says host and setup t
 test('H-05 §5: the host rows: Host controls with HOST, the other host and phone quiet, Take host', async ({ page }) => {
 	await openC1f(page, { state: 'sheet-host' });
 	const host = sheet(page);
-	await expect(host.getByRole('heading', { level: 2 })).toHaveText(`${s.title} ${en.room.hostTag}`);
-	await expect(host).toContainText(s.youHost);
-	await expect(host).toContainText(s.hostControls);
+	await expect(host.getByRole('heading', { level: 2 })).toHaveText(`${s.title} ${en.host.badge}`);
+	await expect(host).toContainText(en.host.take.youTitle);
+	await expect(host).toContainText(en.host.ctl.title);
 	// Lean (#3688): the host row's helper is the lock count, the other host's only says a quiet phone, Take host has none.
 	await expect(host).toContainText(s.nLocked(2));
 
 	await openC1f(page, { state: 'sheet-other' });
 	await expect(sheet(page)).toContainText(s.otherHost('Alex'));
 	await expect(sheet(page)).toContainText(s.otherQuiet);
-	await expect(sheet(page)).not.toContainText(s.youHost);
+	await expect(sheet(page)).not.toContainText(en.host.take.youTitle);
 
 	await openC1f(page, { state: 'sheet-none' });
-	await expect(sheet(page)).toContainText(s.takeHost);
+	await expect(sheet(page)).toContainText(en.host.take.yes);
 
 	await openC1f(page, { state: 'sheet-fix' });
 	await expect(sheet(page)).toContainText(s.toFix(2));
-	await expect(sheet(page)).toContainText(s.settings);
+	await expect(sheet(page)).toContainText(en.room.hub.title);
 });
 
 test('H-05 §6, R3-18: the ‹ back to the drawer shows on phone only, and the focus order starts title, ‹, ×', async ({
@@ -157,7 +157,7 @@ for (const text of [100, 130] as const)
 test('H-09: End the night asks first, with One more song only while songs wait; locked says who', async ({ page }) => {
 	await openC1f(page, { state: 'sheet-host' });
 	await sheet(page)
-		.getByRole('button', { name: new RegExp(s.endNight) })
+		.getByRole('button', { name: new RegExp(en.host.control.night.label) })
 		.click();
 	const confirm = page.getByRole('alertdialog');
 	await expect(confirm).toContainText(en.confirm.endNight.title);
@@ -166,7 +166,7 @@ test('H-09: End the night asks first, with One more song only while songs wait; 
 
 	await openC1f(page, { state: 'sheet-empty' });
 	await sheet(page)
-		.getByRole('button', { name: new RegExp(s.endNight) })
+		.getByRole('button', { name: new RegExp(en.host.control.night.label) })
 		.click();
 	await expect(page.getByRole('alertdialog').getByRole('button', { name: en.confirm.endNight.alt })).toHaveCount(0);
 

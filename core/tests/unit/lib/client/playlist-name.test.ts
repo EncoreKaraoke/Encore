@@ -17,7 +17,7 @@ test('G-14 §6: trimmed; empty or only spaces is no name; 1 to 24 UTF-16 code un
 
 test('G-14 §8: the copy', () => {
 	const n = t.playlist.name;
-	expect([n.titleNew, n.titleRename, n.create, n.saveName]).toEqual([
+	expect([t.playlist.list.new, n.titleRename, n.create, n.saveName]).toEqual([
 		'New playlist',
 		'Rename playlist',
 		'Create playlist',

@@ -126,7 +126,7 @@
 
 	{#snippet footer()}
 		{#if outcome === 'sent'}
-			<Button variant="primary" size="action" block onclick={onclose}>{r.done}</Button>
+			<Button variant="primary" size="action" block onclick={onclose}>{t.room.addScreen.done}</Button>
 		{:else}
 			<!-- The reason sits centred under Send (app.css `.reason`). -->
 			<div class="send">

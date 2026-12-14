@@ -47,7 +47,7 @@
 		'sheet-auto': { title: t.line.sheetLabel(SONG) },
 		'sheet-half': { title: t.line.sheetLabel(SONG), size: 'half', footer: true },
 		'sheet-tall': { title: t.line.sheetLabel(SONG), size: 'tall', footer: true, subtitle: t.line.sheetOwn },
-		'sheet-back': { title: t.room.sheet.title, subtitle: t.room.sheet.youHost, head: 'back' },
+		'sheet-back': { title: t.room.sheet.title, subtitle: t.host.take.youTitle, head: 'back' },
 		'sheet-art': { title: SONG, subtitle: t.song.sub('Amy Winehouse', 2006, '3:53'), size: 'half', head: 'art' },
 		'sheet-long': { title: t.line.rmPersonTitle(LONG) },
 		// C9's Loading (the head, then grey blocks) and Error (one line and Try again inside the sheet).
@@ -76,10 +76,10 @@
 		rmperson: {
 			title: t.line.rmPersonTitle(NAME),
 			body: t.line.rmPersonBody(NAME),
-			yes: t.line.rmPersonYes,
+			yes: t.line.menuRemove,
 			icon: Close
 		},
-		rmguest: { title: t.line.rmPersonTitle(NAME), body: c.rmGuest.body(NAME), yes: t.line.rmPersonYes, icon: Close },
+		rmguest: { title: t.line.rmPersonTitle(NAME), body: c.rmGuest.body(NAME), yes: t.line.menuRemove, icon: Close },
 		// G-31 signs out with a plain confirm: no danger, no icon (Account.svelte).
 		signout: { ...t.you.account.signOutConfirm, danger: false },
 		stophost: { ...c.stopHost, icon: Close }
@@ -95,7 +95,7 @@
 	let opCount = $state(0);
 
 	const toasts: Record<string, () => void> = {
-		'toast-info': () => toast.info(t.toast.ready),
+		'toast-info': () => toast.info(t.chips.tag.ready),
 		'toast-undo': () => toast.undo(t.toast.mineRemoved(SONG), { kind: 'playlist', id: 'pl-road', undo: 'u1' }),
 		// The skip's words as PartyNowCard sends them: the TV says who skipped. (The gallery's Undo goes to its own sender.)
 		'toast-tv': () =>
@@ -107,7 +107,7 @@
 				{ kind: 'host', undo: 'u5' },
 				{ icon: Skip, tv: t.notice.skip({ by: 'Maximiliana' }) }
 			),
-		'toast-action': () => toast.action(t.toast.add.dup, { label: t.toast.seeLine, onaction: () => {} }),
+		'toast-action': () => toast.action(t.errors.duplicate, { label: t.toast.seeLine, onaction: () => {} }),
 		'toast-fail': () => toast.fail(t.state.couldntSave, { onretry: () => {} }),
 		'toast-late': () => toast.undo(t.toast.lineMoved, { kind: 'night', undo: 'u3' }),
 		'toast-throws': () => toast.undo(t.toast.mineRemoved(SONG), { kind: 'crate', id: 'cr1', undo: 'u4' })
@@ -186,7 +186,7 @@
 	</ResponsiveSheet>
 {/each}
 
-{#snippet hostTag()}<Tag variant="host" label={t.room.hostTag} />{/snippet}
+{#snippet hostTag()}<Tag variant="host" label={t.host.badge} />{/snippet}
 {#snippet artLead()}<SongArt song={art} size="row" />{/snippet}
 {#snippet moreBtn()}
 	<Button variant="quiet" size="icon" aria-label={t.song.more(SONG)} aria-haspopup="menu"
@@ -195,7 +195,7 @@
 {/snippet}
 {#snippet foot()}
 	<p>{t.line.sheetPlace(3)}</p>
-	<Button block>{t.line.sheetPlayNext}</Button>
+	<Button block>{t.line.menuPlayNext}</Button>
 {/snippet}
 
 {#each Object.entries(confirms) as [id, k] (id)}

@@ -303,7 +303,7 @@
 					aria-label={detail?.savedIn.length ? t.song.savedAria : undefined}
 					onclick={() => openSaveSheet(id)}
 				>
-					{#if detail?.savedIn.length}<Check aria-hidden="true" />{t.song.saved}{:else}<Heart aria-hidden="true" />{t
+					{#if detail?.savedIn.length}<Check aria-hidden="true" />{t.state.saved}{:else}<Heart aria-hidden="true" />{t
 							.song.saveTo}{/if}
 				</Button>
 				{#if !swapFor && primary === 'late'}

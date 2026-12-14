@@ -84,7 +84,7 @@ for (const size of SIZES)
 			const { alex, sam, songs } = await hostRoom(world, size);
 			await alex.goto('/room/crates');
 			await expectScreen(alex, 'C-12');
-			await expect(alex.getByRole('heading', { level: 1, name: en.room.crates.title })).toBeVisible();
+			await expect(alex.getByRole('heading', { level: 1, name: en.host.control.crates.label })).toBeVisible();
 			await expect(alex.getByText(en.room.crates.startTitle)).toBeVisible();
 			const starters = alex.locator('[data-region="crate-starters"]').getByRole('button');
 			await expect(starters).toHaveText(['Belters', 'Duets', 'Warm-up', 'Last call']);
@@ -98,7 +98,7 @@ for (const size of SIZES)
 			await expect(editor(alex)).toContainText(k.fewTitle + k.fewBody(0));
 
 			// Add songs: search, tick 3, Add 3 songs, back in the editor with all three.
-			await editor(alex).getByRole('button', { name: k.add }).click();
+			await editor(alex).getByRole('button', { name: en.room.addSongs.add }).click();
 			await expectScreen(alex, 'C-14');
 			await expect(picker(alex).getByRole('heading', { name: a.title('Belters') })).toBeVisible();
 			const field = picker(alex).getByRole('textbox', { name: a.searchLabel });
@@ -141,7 +141,7 @@ for (const size of SIZES)
 			await expectScreen(alex, 'C-13');
 			await expect(editor(alex)).toContainText(k.fewTitle + k.fewBody(2));
 			// The Few → Picker edge: the note's way on is Add songs.
-			await expect(editor(alex).getByRole('button', { name: k.add })).toBeEnabled();
+			await expect(editor(alex).getByRole('button', { name: en.room.addSongs.add })).toBeEnabled();
 			await sam.goto('/');
 			await expectScreen(sam, 'G-05');
 			await expect(crateTile(sam, 'Duets')).toBeVisible({ timeout: 10_000 });
@@ -228,11 +228,11 @@ for (const size of SIZES)
 			expect(await sent(alex, 'PATCH', `/api/room/crates/${id}`, () => late.click())).toEqual({ phase: 'late' });
 			await expect(late).toBeChecked();
 
-			await editor(alex).getByRole('button', { name: k.delete }).click();
-			const dialog = alex.getByRole('alertdialog', { name: k.delTitle });
-			await expect(dialog).toContainText(k.delBody);
+			await editor(alex).getByRole('button', { name: en.confirm.delCrate.yes }).click();
+			const dialog = alex.getByRole('alertdialog', { name: en.confirm.delCrate.titleGeneric });
+			await expect(dialog).toContainText(en.confirm.delCrate.body);
 			const del = alex.waitForRequest((r) => r.method() === 'DELETE' && r.url().endsWith(`/api/room/crates/${id}`));
-			await dialog.getByRole('button', { name: k.delYes }).click();
+			await dialog.getByRole('button', { name: en.confirm.delCrate.yes }).click();
 			await del;
 			await expectScreen(alex, 'C-12');
 			await expect(alex).toHaveURL(/\/room\/crates$/);
@@ -279,7 +279,7 @@ for (const size of SIZES)
 			);
 			await crate(alex, 'Few', [songs[0]!.id]);
 			await alex.goto('/room');
-			await alex.getByRole('link', { name: new RegExp(`^${en.room.areas.featureCrate}`) }).click();
+			await alex.getByRole('link', { name: new RegExp(`^${en.crate.feature.title}`) }).click();
 			await expectScreen(alex, 'H-10');
 			const sheet = alex.getByRole('dialog', { name: f.title });
 			await expect(sheet).toContainText(f.none);
@@ -305,10 +305,10 @@ for (const size of SIZES)
 			await world.becomeHost(alex);
 			await alex.setViewportSize(size);
 			await alex.goto('/room');
-			await alex.getByRole('link', { name: new RegExp(`^${en.room.areas.featureCrate}`) }).click();
+			await alex.getByRole('link', { name: new RegExp(`^${en.crate.feature.title}`) }).click();
 			await expectScreen(alex, 'H-10');
 			const sheet = alex.getByRole('dialog', { name: f.title });
-			await expect(sheet.getByRole('heading', { name: f.emptyTitle })).toBeVisible();
+			await expect(sheet.getByRole('heading', { name: en.crates.empty.title })).toBeVisible();
 
 			// Make a crate → C-12's starters → one tap makes it and opens the editor.
 			await sheet.getByRole('link', { name: f.make }).click();

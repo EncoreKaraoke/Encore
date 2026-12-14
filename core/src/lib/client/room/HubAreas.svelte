@@ -123,7 +123,7 @@
 						kind: 'navigate',
 						href: area.href,
 						...(locked(area.control)
-							? { tag: { variant: 'neutral', icon: Lock, label: t.room.shell.areaLocked } }
+							? { tag: { variant: 'neutral', icon: Lock, label: t.host.locked.tag } }
 							: v.tag
 								? { tag: v.tag }
 								: { value: v.value })
@@ -135,7 +135,7 @@
 	<div class="moments" data-region="room-moments">
 		<SettingsGroup title={a.group.moments}>
 			<SettingsRow
-				label={a.featureCrate}
+				label={t.crate.feature.title}
 				helper={featuredName
 					? t.crate.feature.now(featuredName)
 					: party.room?.featuredCrateId
@@ -146,7 +146,7 @@
 					kind: 'navigate',
 					href: '/room',
 					onnavigate: onFeatureRow,
-					...(locked('crates') ? { tag: { variant: 'neutral', icon: Lock, label: t.room.shell.areaLocked } } : {})
+					...(locked('crates') ? { tag: { variant: 'neutral', icon: Lock, label: t.host.locked.tag } } : {})
 				}}
 			/>
 			<SettingsRow
@@ -159,7 +159,7 @@
 				control={{ kind: 'action', onselect: showNight }}
 			/>
 			<SettingsRow
-				label={a.endNight}
+				label={t.host.control.night.label}
 				icon={Moon}
 				lock={endLock}
 				onlocked={openNightLock(t.host.control.night.label)}

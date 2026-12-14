@@ -83,7 +83,7 @@ test('C1c playing: title, byline, reactions for the singer, progress and the pla
 	await expect(s.getByRole('progressbar', { name: en.drawer.progressAria })).toHaveAttribute('aria-valuenow', '38');
 	await expect(s).toContainText('1:24');
 	await expect(s).toContainText('−2:18');
-	await expect(s.getByRole('button', { name: en.room.playback.skip })).toBeEnabled();
+	await expect(s.getByRole('button', { name: en.host.control.skip.label })).toBeEnabled();
 	await expect(state(page, 'paused')).toContainText(en.drawer.pausedAt('1:24'));
 	await expect(state(page, 'paused').getByRole('button', { name: en.room.playback.resume })).toBeVisible();
 	await expect(state(page, 'duet')).toContainText(byline('Theo + Priya', 'Lady Gaga & Bradley Cooper'));
@@ -114,7 +114,7 @@ test('C1c nothing playing: says it once with one Find a song, and no playback ro
 	await expect(next.getByRole('button', { name: en.line.findSong })).toHaveCount(0);
 	const pre = state(page, 'pre-party');
 	await expect(pre.getByRole('button', { name: en.drawer.setupFix(2) })).toBeVisible();
-	await expect(pre.getByRole('button', { name: en.room.playback.skip })).toBeDisabled();
+	await expect(pre.getByRole('button', { name: en.host.control.skip.label })).toBeDisabled();
 });
 
 test('C1c offline: the playback row is disabled and described by the reconnecting line', async ({ page }) => {
@@ -154,7 +154,7 @@ test('QA-08 keyboard: Tab reaches Clap, +4, then Restart, Pause, Skip; Enter ope
 		await page.keyboard.press('Tab');
 		await expect(s.getByRole('button', { name: en.cheer.forAria(name, 'Theo') })).toBeFocused();
 	}
-	for (const name of [en.room.playback.restart, en.room.playback.pause, en.room.playback.skip]) {
+	for (const name of [en.room.playback.restart, en.room.playback.pause, en.host.control.skip.label]) {
 		await page.keyboard.press('Tab');
 		await expect(s.getByRole('button', { name })).toBeFocused();
 	}

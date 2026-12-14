@@ -102,11 +102,11 @@
 <RoomShell title={k.title} back="/room" control="settings" lockWhat={k.title} screen="C-05">
 	{#if settings}
 		<section class="pictures" data-region="behind-pictures">
-			<PicturePicker label={k.groupLabel} value={value} options={options} picture={picture} onchange={pick} />
+			<PicturePicker label={t.room.behind.title} value={value} options={options} picture={picture} onchange={pick} />
 			{#if failed}
 				<Alert variant="error" role="alert" data-plate="error"
 					><AlertIcon aria-hidden="true" />
-					<AlertTitle>{t.room.shell.saveFailed}</AlertTitle>
+					<AlertTitle>{t.state.couldntSaveShort}</AlertTitle>
 					<AlertDescription
 						><Button variant="secondary" size="tap" onclick={() => failed && pick(failed)}>{t.state.tryAgain}</Button
 						></AlertDescription

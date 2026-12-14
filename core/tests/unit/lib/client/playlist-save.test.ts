@@ -115,11 +115,15 @@ test('#5299: a change after G-15 closed tells the song sheet, which reads "Saved
 
 test('G-15 §8: the copy', () => {
 	const s = t.playlist.save;
-	expect([s.title, s.done, s.emptyTitle]).toEqual(['Save to playlist', 'Done', 'No playlists yet']);
+	expect([t.song.saveTo, t.room.addScreen.done, t.playlist.list.emptyTitle]).toEqual([
+		'Save to playlist',
+		'Done',
+		'No playlists yet'
+	]);
 	expect(s.emptyBody('Valerie')).toBe('Make one and Valerie goes straight in.');
 	expect(t.playlist.toast.savedTo('Road trip')).toBe('Saved to Road trip');
 	expect(t.playlist.toast.removedFrom('Shower songs')).toBe('Removed from Shower songs');
-	expect([t.song.saveTo, t.song.saved, t.song.savedAria]).toEqual([
+	expect([t.song.saveTo, t.state.saved, t.song.savedAria]).toEqual([
 		'Save to playlist',
 		'Saved',
 		'Saved to a playlist. Change'

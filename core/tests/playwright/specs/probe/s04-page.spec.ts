@@ -57,7 +57,7 @@ test.describe('previewed', () => {
 		await expect(page.locator(SKELETON).first()).toBeVisible({ timeout: 5_000 });
 		await page.context().setOffline(true);
 		// S-01's banner after its 3 s; S-04's slow line would come at 5 s.
-		await expect(page.locator('[data-region="conn-banner"]')).toContainText(en.nowbar.reconnecting, {
+		await expect(page.locator('[data-region="conn-banner"]')).toContainText(en.state.conn.chip, {
 			timeout: 15_000
 		});
 		await page.waitForTimeout(6_000);

@@ -19,7 +19,7 @@
 	<p class="row"><InfoPop label={t.turn.sound.guide} text={t.turn.sound.guideHint} /></p>
 	<!-- InfoPop's `hover` and DetailsRow are admin-only (A-16, A-23): they are in AdminParts, in admin copy (#5119). -->
 	<div class="row">
-		<Button disabled disabledReason={t.song.report.pickFirst} reasonToast>{t.song.report.done}</Button>
+		<Button disabled disabledReason={t.song.report.pickFirst} reasonToast>{t.room.addScreen.done}</Button>
 		<Button variant="secondary" offline>{t.playlist.row.add}</Button>
 	</div>
 	<div class="row">

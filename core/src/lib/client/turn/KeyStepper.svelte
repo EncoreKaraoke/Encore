@@ -44,7 +44,7 @@
 <div class="stepper grid gap-2xs">
 	<div
 		role="group"
-		aria-label={t.turn.key.group}
+		aria-label={t.turn.sound.key}
 		aria-describedby={disabled && disabledReason ? reasonId : describedby}
 		class="flex items-center justify-between gap-2xs rounded-md bg-surface-base p-2xs [border:var(--enc-border-hairline)_solid_var(--enc-color-border-subtle)]"
 	>

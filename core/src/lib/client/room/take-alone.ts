@@ -12,7 +12,7 @@ export async function takeHostHere(): Promise<void> {
 	const out = await takeHost();
 	if (out.kind === 'taken') return openSheet('', 'take-host');
 	if (out.kind === 'failed') return void toast.fail(t.state.couldntSave);
-	toast.undo(t.toast.host.took, {
+	toast.undo(t.host.take.youTitle, {
 		kind: 'local',
 		run: () => void undoTakeHost().then((ok) => ok || toast.fail(t.state.couldntSave))
 	});

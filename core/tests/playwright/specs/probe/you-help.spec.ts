@@ -99,7 +99,7 @@ test.describe('previewed', () => {
 		await page.goto('/you');
 		await page
 			.locator('[data-screen="G-29"]')
-			.getByRole('link', { name: new RegExp(en.you.home.help) })
+			.getByRole('link', { name: new RegExp(en.you.help.title) })
 			.click();
 		await expect(page).toHaveURL(/\/you\/help$/);
 		// AT-05: the room's code, spaced for reading.

@@ -37,7 +37,7 @@ async function openCrate(p: Page, id: string, n: number): Promise<void> {
 /** A tap before hydration opens nothing, so it is retried until the sheet shows. */
 async function openAdd(p: Page): Promise<void> {
 	await expect(async () => {
-		await p.locator('[data-screen="C-13"]').getByRole('button', { name: en.room.crateEdit.add }).click();
+		await p.locator('[data-screen="C-13"]').getByRole('button', { name: en.room.addSongs.add }).click();
 		await expect(p.locator(SHEET)).toBeVisible({ timeout: 1_000 });
 	}).toPass({ timeout: 15_000 });
 }

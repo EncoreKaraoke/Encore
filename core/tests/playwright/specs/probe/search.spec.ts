@@ -12,7 +12,7 @@ import { en } from '$lib/copy/en';
 const READY = '[data-group="ready"]';
 const ONLINE = '[data-group="online"]';
 const field = (page: Page) => page.getByRole('searchbox', { name: en.search.placeholder });
-const door = (page: Page) => page.locator('[data-region="discover-pin"]').getByRole('link', { name: en.discover.door });
+const door = (page: Page) => page.locator('[data-region="discover-pin"]').getByRole('link', { name: en.browse.search });
 
 /** Sam joined with three songs made, on Discover; `open` goes through the door to Search. */
 async function room(world: World, name = 'Sam') {
@@ -141,7 +141,7 @@ test.describe('previewed', () => {
 		await expect(paused).toHaveText(en.search.offlineOnline, { timeout: 8_000 });
 		// #5253: not a live region; the shell's connection line says why, so a lone "Paused" is never read.
 		await expect(page.locator(`${ONLINE} :is([role="status"], [aria-live])`)).toHaveCount(0);
-		await expect(page.locator('[data-region="conn-status"]')).toHaveText(en.nowbar.reconnecting, { timeout: 6_000 });
+		await expect(page.locator('[data-region="conn-status"]')).toHaveText(en.state.conn.chip, { timeout: 6_000 });
 		await expect(page.locator(READY).locator('li', { hasText: 'sweet-caroline' })).toBeVisible();
 		await page.context().setOffline(false);
 		await expect(paused).toHaveCount(0, { timeout: 15_000 });

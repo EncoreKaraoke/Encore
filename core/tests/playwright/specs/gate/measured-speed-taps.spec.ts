@@ -301,7 +301,7 @@ test('CLAIM 10 Try again answers in the next frame', async ({ world }) => {
 		await maya.locator(SEL.cardAdd).first().click();
 		// The line's own row for it (G-20), with Try again (cant-make-new-screens.spec.ts reads the same row).
 		await maya.goto('/line');
-		const retry = maya.locator('[data-region="row-fix"]').getByRole('button', { name: en.line.mineRetry });
+		const retry = maya.locator('[data-region="row-fix"]').getByRole('button', { name: en.state.tryAgain });
 		await expect(retry).toBeEnabled({ timeout: 30_000 });
 		await instrument(maya);
 		await measure(

@@ -82,7 +82,7 @@
 			</p>
 		{:else if crates && !crates.length}
 			<div class="empty">
-				<h3>{f.emptyTitle}</h3>
+				<h3>{t.crates.empty.title}</h3>
 				<Button variant="primary" size="action" block href={resolve('/room/crates')} onclick={toCrates}
 					><Plus aria-hidden="true" />{f.make}</Button
 				>

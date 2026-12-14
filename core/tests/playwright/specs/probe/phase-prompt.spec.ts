@@ -81,10 +81,10 @@ test.describe('previewed', () => {
 		ana.on('request', (r) => r.url().endsWith('/api/room/phase/pending/not-yet') && sent.push(r.method()));
 		await goOffline(ana);
 		// The banner says so first, so the tap lands offline.
-		await expect(ana.getByText(en.nowbar.reconnecting).first()).toBeVisible({ timeout: 15_000 });
+		await expect(ana.getByText(en.state.conn.chip).first()).toBeVisible({ timeout: 15_000 });
 		const notYet = ana.getByRole('button', { name: en.toast.phase.notYet });
 		await notYet.click();
-		await expect(toastSaying(ana, en.nowbar.reconnecting)).toBeVisible();
+		await expect(toastSaying(ana, en.state.conn.chip)).toBeVisible();
 		await expect(notYet).toBeEnabled();
 		expect(sent).toEqual([]);
 	});

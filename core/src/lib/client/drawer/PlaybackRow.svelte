@@ -64,7 +64,7 @@
 			cap: skipCap,
 			icon: Skip,
 			// Named by its visible label alone (SC 2.5.3); the confirm says "End your song early?".
-			label: mySong ? c.endSong : c.skip,
+			label: mySong ? c.endSong : t.host.control.skip.label,
 			act: onskip
 		}
 	]);

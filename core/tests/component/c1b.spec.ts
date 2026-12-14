@@ -114,7 +114,7 @@ test('C-DRW-01/02/04: the song card opens at 50 %, The line at 88 % with its hea
 	await openC1b(page, { state: 'at-line' });
 	await page.waitForTimeout(500);
 	expect(await height(drawer(page))).toBeCloseTo(844 * 0.88, -1);
-	await expect(drawer(page).getByRole('heading', { name: en.line.title })).toBeInViewport();
+	await expect(drawer(page).getByRole('heading', { name: en.host.control.line.label })).toBeInViewport();
 	const rows = drawer(page).locator('.row');
 	let visible = 0;
 	for (const r of await rows.all())

@@ -32,7 +32,7 @@ export function helperOf(p: PersonView, me: boolean, now: number, time: (iso: st
 		: me
 			? p.isHost
 				? k.whereYouHost
-				: k.whereYou
+				: t.singer.you
 			: k.since(time(p.joinedAt));
 	return `${where}${SEP}${k.songs(p.sungTonight)}`;
 }

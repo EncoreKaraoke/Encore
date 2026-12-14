@@ -17,7 +17,7 @@ const s = en.search;
 const READY = '[data-group="ready"]';
 const SHEET = '[data-region="song-sheet"]';
 const field = (page: Page) => page.getByRole('searchbox', { name: s.placeholder });
-const door = (page: Page) => page.locator('[data-region="discover-pin"]').getByRole('link', { name: en.discover.door });
+const door = (page: Page) => page.locator('[data-region="discover-pin"]').getByRole('link', { name: en.browse.search });
 const placed = (title: string) => new RegExp(`^Added ${title}\\. You're \\d+(st|nd|rd|th), about \\d+ min\\.$`);
 
 /** Sam joined, three songs made, Zed and Yan singing first (so an Add waits in the line with a place), and Sam on
@@ -81,7 +81,7 @@ test('flow 03, results as you type: Ready tonight, the row’s state, and its bi
 	await field(sam).pressSequentially('car', { delay: 250 });
 	const row = sam.locator(READY).locator('li', { hasText: 'sweet-caroline' });
 	await expect(row).toBeVisible({ timeout: 10_000 });
-	await expect(sam.locator(`${READY} h2`)).toContainText(s.group.ready);
+	await expect(sam.locator(`${READY} h2`)).toContainText(en.shelf['ready-tonight'].title);
 	await row.getByRole('button', { name: /^Add / }).click();
 	await expect(toast(sam).getByText(placed('sweet-caroline'))).toBeVisible({ timeout: 10_000 });
 	await worker.stop();
@@ -163,7 +163,7 @@ test('flow 03, a song the box can’t make: it is listed apart, Can’t make ton
 		await expect(cant.locator('li', { hasText: bad.title })).toBeVisible({ timeout: 3_000 });
 	}).toPass({ timeout: 60_000 });
 	// #4652: the head says it once; its rows carry no Can't make tag.
-	await expect(cant.locator('h2')).toHaveText(s.group.cant);
+	await expect(cant.locator('h2')).toHaveText(en.song.tag.cant);
 	await expect(cant.locator('li', { hasText: bad.title })).not.toContainText(en.song.tag.cant);
 	await failing.stop();
 });

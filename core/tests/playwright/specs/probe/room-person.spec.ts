@@ -76,7 +76,7 @@ test.describe('previewed', () => {
 		await expect(removeRow(sam)).toBeFocused();
 
 		await askRemove(sam);
-		await confirm(sam).getByRole('button', { name: k.confirmYes, exact: true }).click();
+		await confirm(sam).getByRole('button', { name: en.line.menuRemove, exact: true }).click();
 		await expect(sam).toHaveURL(/\/room\/people$/);
 		await expect(sam.locator(TOAST)).toContainText(k.toastRemoved('Priya'));
 		await expect(sam.locator('[data-screen="C-10"] [data-person]').filter({ hasText: 'Priya' })).toHaveCount(0);
@@ -103,7 +103,7 @@ test.describe('previewed', () => {
 		await sam.locator(`[data-person="${id}"] a`).click();
 		await expect(sam).toHaveURL(new RegExp(`/room/people/${id}$`));
 		await askRemove(sam);
-		await confirm(sam).getByRole('button', { name: k.confirmYes, exact: true }).click();
+		await confirm(sam).getByRole('button', { name: en.line.menuRemove, exact: true }).click();
 		await expect(sam).toHaveURL(/\/room\/people$/);
 		await sam.goBack();
 		await expect(sam).toHaveURL(/\/room$/);
@@ -144,7 +144,7 @@ test.describe('previewed', () => {
 		await expect(sam.locator(PAGE)).toContainText(k.here);
 		// The prototype's chip and its one Host row: Take host with no hint (lean), no card.
 		await expect(sam.locator(`${PAGE} [data-region="person-head"]`)).toContainText('Sam (you)');
-		const take = sam.locator(PAGE).getByRole('link', { name: new RegExp(en.room.sheet.takeHost) });
+		const take = sam.locator(PAGE).getByRole('link', { name: new RegExp(en.host.take.yes) });
 		await expect(take).toBeVisible();
 		const shots = process.env.C11_SHOTS;
 		if (shots) await sam.screenshot({ path: `${shots}/c11-you-390.png` });
@@ -165,10 +165,8 @@ test.describe('previewed', () => {
 		// (The split view's hidden area list has a Host heading of its own; only what's on screen counts.)
 		await expect(sam.locator(PAGE).getByText(en.singer.host, { exact: true }).filter({ visible: true })).toHaveCount(1);
 		// The row is there (its helper reads the lock count), with no HOST tag of its own.
-		await expect(sam.locator(PAGE).getByRole('link', { name: new RegExp(en.room.sheet.hostControls) })).toBeVisible();
-		await expect(sam.locator(PAGE).getByText(en.room.hostTag, { exact: true }).filter({ visible: true })).toHaveCount(
-			0
-		);
+		await expect(sam.locator(PAGE).getByRole('link', { name: new RegExp(en.host.ctl.title) })).toBeVisible();
+		await expect(sam.locator(PAGE).getByText(en.host.badge, { exact: true }).filter({ visible: true })).toHaveCount(0);
 		const shots = process.env.C11_SHOTS;
 		if (shots)
 			for (const width of [320, 390]) {

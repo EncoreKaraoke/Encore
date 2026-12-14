@@ -63,7 +63,7 @@ test('a worker that goes quiet mid-separation leaves a failed song, not an endle
 
 		// The drawer's line (G-20): her row says her song can't be made.
 		await openLine(maya);
-		await expect(maya.locator('[data-line-row].err', { hasText: /caroline/i })).toContainText(en.line.mineFailed, {
+		await expect(maya.locator('[data-line-row].err', { hasText: /caroline/i })).toContainText(en.nowbar.cantMake, {
 			timeout: 5_000
 		});
 	} finally {

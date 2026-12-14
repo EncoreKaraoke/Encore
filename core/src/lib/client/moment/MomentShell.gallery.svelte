@@ -61,8 +61,8 @@
 
 {#snippet back()}<Button block>{t.state.backToRoom}</Button>{/snippet}
 {#snippet full()}
-	<Button block>{t.join.full.retry}</Button>
-	<Button variant="quiet" block>{t.join.full.start}</Button>
+	<Button block>{t.state.tryAgain}</Button>
+	<Button variant="quiet" block>{t.state.removed.start}</Button>
 {/snippet}
 {#snippet ended()}
 	<Button variant="primary" size="action" block><Heart />{t.state.ended.keep}</Button>

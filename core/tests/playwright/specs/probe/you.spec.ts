@@ -26,9 +26,9 @@ test.describe('previewed', () => {
 		await page.setViewportSize({ width: 320, height: 640 });
 		await page.goto('/you');
 		await page.evaluate(() => (document.documentElement.dataset.text = '130'));
-		await expect(page.locator(`${YOU} h1`)).toHaveText(h.title);
+		await expect(page.locator(`${YOU} h1`)).toHaveText(en.nav.you);
 		await expect(page.locator(`${YOU} h1`)).toBeFocused();
-		await expect(roomRow(page).getByText(h.roomSettings)).toBeInViewport();
+		await expect(roomRow(page).getByText(en.room.hub.title)).toBeInViewport();
 		const chip = page.locator(`${YOU} [data-region="me"]`);
 		await expect(chip).toContainText('Sam');
 		await expect(chip).not.toContainText(en.singer.you);
@@ -51,14 +51,14 @@ test.describe('previewed', () => {
 		await page.goto('/you');
 		// R5-40: no host, no second line.
 		await expect(roomRow(page).locator('small')).toHaveCount(0);
-		await expect(about(page)).toContainText(h.accountTonight);
+		await expect(about(page)).toContainText(en.room.sheet.tonight);
 		await expect(leave(page).getByText(h.logout)).toHaveCount(0);
 		await expect(leave(page).getByText(h.delhist)).toHaveCount(0);
 		await shot(page, 'you-390-default');
 
 		// You take host: the line says so, and the chip shows Host.
 		expect((await page.request.post('/api/room/host', { data: {} })).ok()).toBe(true);
-		await expect(roomRow(page)).toContainText(h.roomYouHost);
+		await expect(roomRow(page)).toContainText(en.host.take.youTitle);
 		await expect(page.locator(`${YOU} [data-region="me"]`)).toContainText(en.singer.host);
 
 		// Someone else is host: their name, no " · 0 locked".
@@ -130,7 +130,7 @@ test.describe('previewed', () => {
 				const at = `${width} at ${big ? 130 : 100} %`;
 				await page.setViewportSize({ width, height });
 				await page.goto('/you');
-				await expect(page.locator(`${YOU} h1`)).toHaveText(h.title);
+				await expect(page.locator(`${YOU} h1`)).toHaveText(en.nav.you);
 				await page.evaluate((on) => {
 					if (on) document.documentElement.dataset.text = '130';
 					else delete document.documentElement.dataset.text;
@@ -166,15 +166,15 @@ test.describe('previewed', () => {
 			return c;
 		});
 		for (const label of [
-			h.roomSettings,
-			h.name,
-			h.account,
-			h.nights,
-			h.playlists,
+			en.room.hub.title,
+			en.you.name.title,
+			en.you.account.title,
+			en.you.nights.title,
+			en.playlist.list.title,
 			h.bigText,
-			h.phone,
-			h.help,
-			h.leave
+			en.you.phone.title,
+			en.you.help.title,
+			en.confirm.leave.yes
 		]) {
 			await page.keyboard.press('Tab');
 			const focused = await page.evaluate((you) => {
@@ -228,7 +228,7 @@ test.describe('previewed', () => {
 		await page.locator('[data-region="nowbar"]').getByRole('link', { name: en.nav.you, exact: true }).first().click();
 		await expect(page.locator(YOU)).toBeVisible();
 		await about(page)
-			.getByRole('link', { name: new RegExp(h.name) })
+			.getByRole('link', { name: new RegExp(en.you.name.title) })
 			.click();
 		await expect(page).toHaveURL(/\/you\/name$/);
 		await page.goBack();
@@ -244,7 +244,7 @@ test.describe('previewed', () => {
 		await page.locator('[data-region="nowbar"]').getByRole('link', { name: en.nav.you, exact: true }).first().click();
 		await expect(page.locator(YOU)).toBeVisible();
 		await about(page)
-			.getByRole('link', { name: new RegExp(h.playlists) })
+			.getByRole('link', { name: new RegExp(en.playlist.list.title) })
 			.click();
 		await expect(page).toHaveURL(/\/playlists$/);
 		await page.goBack();
@@ -276,7 +276,7 @@ test.describe('the night ended while this phone missed it', () => {
 		await expect(flo, 'the held phone is still on You').toHaveURL(/\/you$/);
 		await expect(flo.locator(YOU)).toBeVisible();
 
-		await leave(flo).locator('[data-row="leave"]').getByRole('button', { name: h.leave }).click();
+		await leave(flo).locator('[data-row="leave"]').getByRole('button', { name: en.confirm.leave.yes }).click();
 		await flo.getByRole('alertdialog').getByRole('button', { name: en.confirm.leave.yes }).click();
 		await expect(flo).toHaveURL(/\/ended$/);
 		await expect(flo.locator('[data-screen="S-07"] h1')).toHaveText(en.state.ended.title);

@@ -125,7 +125,7 @@
 					kind: 'segmented',
 					value: room.qr,
 					options: [
-						{ value: 'between', label: k.between },
+						{ value: 'between', label: t.room.turns.group.between },
 						{ value: 'always', label: k.always },
 						{ value: 'off', label: k.off }
 					],
@@ -133,7 +133,7 @@
 				}}
 			/>
 			<SettingsRow
-				label={k.code}
+				label={t.join.code.label}
 				helper={k.codeHelp(code)}
 				control={{ kind: 'toggle', checked: room.code, onchange: (v) => save('code', v) }}
 			/>

@@ -132,7 +132,7 @@ test('C-09-AT-06: a screen that joins turns the plate green: "Added", "Kitchen t
 	await openC09(page, { state: 'joins' });
 	await expect(sheet(page)).toContainText(a.waiting);
 	await expect(sheet(page)).toContainText(a.on('Kitchen tablet'), { timeout: 5000 });
-	await expect(plate(page)).toContainText(en.qr.added);
+	await expect(plate(page)).toContainText(en.song.add.done);
 	await expect(sheet(page)).not.toContainText(a.waiting);
 	// The lean pass (#3548) drops the what-next line and its Screens link: Done lands on Screens.
 	await expect(sheet(page).getByRole('link', { name: 'Screens' })).toHaveCount(0);

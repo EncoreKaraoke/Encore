@@ -34,7 +34,7 @@
 		<div class="plate" role="img" aria-label={t.qr.alt(shown)}>
 			<svg class="qr" viewBox={box} aria-hidden="true"><path d={shape.d} /></svg>
 			{#if state === 'success'}
-				<span class="ovl" aria-hidden="true"><Check />{caption ? t.qr.added : t.qr.joined}</span>
+				<span class="ovl" aria-hidden="true"><Check />{caption ? t.song.add.done : t.qr.joined}</span>
 			{:else if state === 'expired'}
 				<span class="ovl" aria-hidden="true"><Clock />{t.qr.expired}</span>
 			{/if}
@@ -74,7 +74,7 @@
 				<span class="vh" role="status">{t.qr.copied}</span>
 			{:else if state === 'success'}
 				<p class="stat ok" role="status">
-					<Check />{successLabel ?? (caption ? t.qr.added : t.qr.joined)}
+					<Check />{successLabel ?? (caption ? t.song.add.done : t.qr.joined)}
 				</p>
 			{:else if state === 'expired'}
 				<p class="vh" role="status">{t.qr.expired}</p>

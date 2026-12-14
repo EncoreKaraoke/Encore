@@ -132,7 +132,7 @@
 			<section class="before" data-region="turn-before" aria-labelledby="before-h">
 				<div class="lbl">
 					<h3 id="before-h">{t.turn.waiting.beforeYou}</h3>
-					<a class="lnk" href={resolve('/line')}>{t.turn.waiting.seeLine}</a>
+					<a class="lnk" href={resolve('/line')}>{t.toast.seeLine}</a>
 				</div>
 				<ol bind:this={list}>
 					{#each visible as row (row.id)}
@@ -147,15 +147,15 @@
 
 			<div class="go" data-region="turn-actions" bind:this={go}>
 				<Button variant="secondary" size="action" block onclick={onfind}
-					><Browse aria-hidden="true" />{t.turn.waiting.pickAnother}</Button
+					><Browse aria-hidden="true" />{t.line.addAnother}</Button
 				>
 				{#if onlater}<Button variant="quiet" size="mini" block loading={pending} offline={offline} onclick={onlater}
-						>{t.turn.letOthers}</Button
+						>{t.line.menuLater}</Button
 					>{/if}
 			</div>
 		{:else}
 			<div class="top">
-				<Button variant="quiet" size="tap" aria-label={t.turn.waiting.backAria} onclick={onfind}
+				<Button variant="quiet" size="tap" aria-label={t.browse.back} onclick={onfind}
 					><Back aria-hidden="true" /></Button
 				>
 				<h1 tabindex="-1" bind:this={heading}>{t.turn.waiting.label}</h1>
@@ -163,14 +163,14 @@
 			<div class="empty" data-region="turn-empty">
 				{#if mode === 'out'}
 					<p><b>{t.turn.outTitle}</b></p>
-					<p>{t.turn.outKept}</p>
+					<p>{t.line.outKept}</p>
 					<span
 						><Button variant="primary" size="action" offline={offline} onclick={onstepin}>{t.turn.getBackIn}</Button
 						></span
 					>
 				{:else}
 					<p><b>{t.turn.waiting.noneTitle}</b></p>
-					<span><Button variant="primary" size="action" onclick={onfind}>{t.turn.waiting.findSong}</Button></span>
+					<span><Button variant="primary" size="action" onclick={onfind}>{t.line.findSong}</Button></span>
 				{/if}
 			</div>
 		{/if}

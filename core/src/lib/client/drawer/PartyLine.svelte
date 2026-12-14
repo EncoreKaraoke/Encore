@@ -269,7 +269,7 @@
 				disabled: !online,
 				onselect: () => void startSwap(turn.id, turn.song.title)
 			},
-			{ label: t.line.menuSave, icon: Heart, onselect: () => openSaveSheet(turn.song.id) },
+			{ label: t.song.saveTo, icon: Heart, onselect: () => openSaveSheet(turn.song.id) },
 			...(turn.singer.id === meId ? [surpriseItem(turn.id)] : []),
 			...forRoomItems(turn),
 			...(i === 0 && turn.place != null && turn.singer.id === meId
@@ -443,7 +443,7 @@
 						{/if}
 					{:else}
 						<section class="grabs" data-region="line-grabs" aria-labelledby="line-grabs-h">
-							<h4 id="line-grabs-h">{t.line.grabs}</h4>
+							<h4 id="line-grabs-h">{t.room.turns.grabs.label}</h4>
 							<ul>
 								{#each grabs as song (song.songId)}
 									<li>
@@ -539,7 +539,7 @@
 		bind:open={rmOpen}
 		title={t.line.rmPersonTitle(rmPerson.name)}
 		body={t.line.rmPersonBody(rmPerson.name)}
-		confirmLabel={t.line.rmPersonYes}
+		confirmLabel={t.line.menuRemove}
 		icon={Close}
 		offline={!online}
 		onconfirm={removePerson}

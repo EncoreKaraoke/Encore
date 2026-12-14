@@ -9,7 +9,7 @@
 
 <div class="preview" class:big={big} data-region="lyric-preview" aria-hidden="true">
 	<span class="cap"><Music />{t.you.phone.preview}</span>
-	<span class="line">{t.you.phone.previewLine}</span>
+	<span class="line">{t.room.tvPreview.lines[0]}</span>
 </div>
 
 <style>

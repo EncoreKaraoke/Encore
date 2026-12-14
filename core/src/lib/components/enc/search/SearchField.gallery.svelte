@@ -27,7 +27,7 @@
 
 <!-- G-05's door says "Search" (Discover passes its own placeholder). -->
 <div class="row" data-state="door">
-	<SearchField value="" mode="door" placeholder={t.discover.door} oninput={noop} onclear={noop} />
+	<SearchField value="" mode="door" placeholder={t.browse.search} oninput={noop} onclear={noop} />
 </div>
 <!-- As G-06 passes it: a search input, capped at the query's length. -->
 <div class="row" data-state="empty">

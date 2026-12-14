@@ -135,13 +135,13 @@ test('C-22-AT-06: losing to someone else re-renders the sheet as their view, wit
 	await openC22(page, { state: 'taken' });
 	await sheet(page).getByRole('button', { name: k.yes }).click();
 	await expect(sheet(page).getByRole('heading', { name: k.otherTitle('Alex') })).toBeVisible();
-	await expect(page.getByText(en.toast.host.took)).toHaveCount(0);
+	await expect(page.getByText(en.host.take.youTitle)).toHaveCount(0);
 });
 
 test('C-22-AT-05: Take host closes the sheet and toasts with Undo', async ({ page }) => {
 	await openC22(page, { state: 'none' });
 	await sheet(page).getByRole('button', { name: k.yes }).click();
-	await expect(page.locator('[data-region="toast"]').getByText(en.toast.host.took)).toBeVisible({ timeout: 10_000 });
+	await expect(page.locator('[data-region="toast"]').getByText(en.host.take.youTitle)).toBeVisible({ timeout: 10_000 });
 	await expect(page.getByRole('button', { name: /^Undo/ })).toBeVisible();
 	await expect(sheet(page)).toHaveCount(0);
 });

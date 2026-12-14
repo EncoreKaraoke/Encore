@@ -211,7 +211,7 @@ test.describe('host ends', () => {
 		await room.load('theo', undefined, { host: 'me' });
 		await expectScreen(page, 'C-23');
 		const release = page.waitForRequest((r) => r.url().endsWith('/api/room/host') && r.method() === 'DELETE');
-		await page.getByRole('button', { name: new RegExp(`^${en.host.ctl.stopLabel}`) }).click();
+		await page.getByRole('button', { name: new RegExp(`^${en.confirm.stopHost.yes}`) }).click();
 		await page.getByRole('alertdialog').getByRole('button', { name: en.confirm.stopHost.yes }).click();
 		await release;
 	});

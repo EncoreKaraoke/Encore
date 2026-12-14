@@ -16,7 +16,7 @@ test('G-29-AT-05: at duet with maker=off, Room settings says Alex is the host ·
 	// #5195: a guest isn't who sets the room up, so no "to fix" tag on their phone.
 	await expect(room).not.toContainText(h.toFix(1));
 	await page.goto('/you?at=duet&maker=off&host=me');
-	await expect(room).toContainText(h.roomYouHost);
+	await expect(room).toContainText(en.host.take.youTitle);
 	await expect(room).toContainText(h.toFix(1));
 	// The admin can fix the room too, host or not (the pair canHideForRoom uses).
 	await page.goto('/you?at=duet&maker=off&state=me-admin');

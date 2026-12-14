@@ -142,13 +142,16 @@
 				/>
 			</div>
 			<SettingsGroup title={k.about}>
-				<SettingsRow label={k.tonight} control={{ kind: 'info', value: tonightOf(person, me, now, sinceTime) }} />
+				<SettingsRow
+					label={t.room.sheet.tonight}
+					control={{ kind: 'info', value: tonightOf(person, me, now, sinceTime) }}
+				/>
 				<SettingsRow label={k.songs} control={{ kind: 'info', value: String(person.sungTonight) }} />
 			</SettingsGroup>
 			{#if me}
 				<!-- C-01 §4's Host row, as the hub's (the prototype's hostRow): one row. The lean row's Take host has no hint,
 					 and no HOST badge: the name chip above already carries it. -->
-				<SettingsGroup title={k.you}>
+				<SettingsGroup title={t.singer.you}>
 					<SettingsRow
 						label={hostRow.label}
 						helper={hostRow.helper}
@@ -175,7 +178,7 @@
 								confirm: {
 									title: k.confirmTitle(person.firstName),
 									body: k.confirmBody(person.firstName),
-									confirmLabel: k.confirmYes,
+									confirmLabel: t.line.menuRemove,
 									icon: Close,
 									danger: true,
 									offline: !online,

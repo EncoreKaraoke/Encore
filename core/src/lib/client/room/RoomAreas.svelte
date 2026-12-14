@@ -68,7 +68,7 @@
 {#snippet hostGroup()}
 	{@const here = current === HOST_HREF}
 	<section class="group" data-region="areas-host" role="group" aria-labelledby="{uid}-host">
-		<p class="gl" id="{uid}-host">{t.room.areas.group.host}</p>
+		<p class="gl" id="{uid}-host">{t.singer.host}</p>
 		<ul>
 			<li>
 				{#if party.room}
@@ -81,7 +81,7 @@
 						<span class="label">{hostRow.label}</span>
 						<!-- R5-59: on Host controls itself the row carries no HOST tag; the page's status plate says it. -->
 						<span class="end"
-							>{#if hostRow.mine && !here}<Tag variant="host" label={t.room.hostTag} />{/if}<Back
+							>{#if hostRow.mine && !here}<Tag variant="host" label={t.host.badge} />{/if}<Back
 								aria-hidden="true"
 								class="chev"
 							/></span
@@ -100,7 +100,7 @@
 <nav class="areas" aria-label={t.room.shell.areasNav} data-region="room-areas">
 	<!-- Labels, not headings: this nav comes before the page's h1, so an h2 and h3s here put the outline out of
 	  order. The nav keeps its name (areasNav). -->
-	<p class="tt">{t.room.shell.areasTitle}</p>
+	<p class="tt">{t.room.hub.title}</p>
 	<!-- The values come with the room, which the server doesn't have, and one can wrap its row (People's "7 here, 1
 	  away"). The groups take their place from the first paint but stay hidden until the room is here, so nothing seen
 	  moves when they fill in (#2728). -->
@@ -126,11 +126,11 @@
 											>{#if party.room}<Tag
 													variant={toFix ? 'warn' : 'ok'}
 													icon={toFix ? undefined : Check}
-													label={toFix ? t.room.sheet.toFix(toFix) : t.room.areas.readyTag}
+													label={toFix ? t.room.sheet.toFix(toFix) : t.room.check.pill.ready}
 												/>{/if}</span
 										>
 									{:else if locked(area.control)}
-										<Tag icon={Lock} label={t.room.shell.areaLocked} />
+										<Tag icon={Lock} label={t.host.locked.tag} />
 									{:else if v?.tag}
 										<Tag variant={v.tag.variant} label={v.tag.label} />
 									{:else if area.href === '/room/crates'}

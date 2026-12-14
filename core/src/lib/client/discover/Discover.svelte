@@ -214,7 +214,7 @@
 	<!-- G-05 §3.10: the first 3 of your playlists as G-12's lines, its See all, and New playlist (G-14, online only). -->
 	<section class="playlists" data-region="playlists">
 		<div class="lbl">
-			<h2>{d.playlists}</h2>
+			<h2>{t.playlist.list.title}</h2>
 			<span class="acts">
 				<a href={resolve('/playlists')}>{d.seeAll}</a>
 				<Button variant="quiet" size="mini" offline={offline} onclick={() => openPlaylistName()}
@@ -265,7 +265,7 @@
 			<SearchField
 				value=""
 				mode="door"
-				placeholder={d.door}
+				placeholder={t.browse.search}
 				oninput={() => {}}
 				onclear={() => {}}
 				ondoor={() => void goto(resolve('/search'))}
@@ -292,7 +292,7 @@
 						class="surp"
 						aria-label={d.surpriseLabel}
 						onclick={() => void surprise.open('/surprise')}
-						><Star aria-hidden="true" /><span class="surp-word">{d.surprise}</span></Button
+						><Star aria-hidden="true" /><span class="surp-word">{t.surprise.label}</span></Button
 					>
 				{/if}
 			</div>

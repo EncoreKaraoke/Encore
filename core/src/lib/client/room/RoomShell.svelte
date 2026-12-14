@@ -102,7 +102,7 @@
 		<div class="col" data-region="room-page">
 			<div class="head" data-region="room-head">
 				<span class="back"
-					><Button variant="secondary" size="icon" aria-label={t.room.shell.back} onclick={goBack}
+					><Button variant="secondary" size="icon" aria-label={t.nav.back} onclick={goBack}
 						><Back aria-hidden="true" /></Button
 					></span
 				>

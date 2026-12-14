@@ -55,7 +55,7 @@ test.describe('previewed', () => {
 		await page.goto('/you');
 		await page
 			.locator('[data-screen="G-29"]')
-			.getByRole('link', { name: new RegExp(en.you.home.phone) })
+			.getByRole('link', { name: new RegExp(en.you.phone.title) })
 			.click();
 		await expect(page).toHaveURL(/\/you\/phone$/);
 		await expect(page.locator(`${G35} h1`)).toBeFocused();

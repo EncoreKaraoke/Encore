@@ -137,7 +137,7 @@ for (const size of SIZES)
 			await page.locator('[data-room-row]').click();
 			const sheet = page.locator('[data-room-sheet]');
 			await expect(sheet).toBeVisible();
-			await sheet.getByRole('link', { name: new RegExp(`^${en.room.sheet.settings}`) }).click();
+			await sheet.getByRole('link', { name: new RegExp(`^${en.room.hub.title}`) }).click();
 			await expect(page).toHaveURL(/\/room$/);
 			await expectScreen(page, 'C-01');
 		});
@@ -205,15 +205,15 @@ for (const size of SIZES)
 			});
 			const ar = en.room.areas;
 			for (const [label, path, id] of [
-				[ar.turns, '/room/turns', 'C-02'],
-				[ar.phases, '/room/phases', 'C-07'],
-				[ar.people, '/room/people', 'C-10'],
-				[ar.crates, '/room/crates', 'C-12'],
+				[en.room.turns.title, '/room/turns', 'C-02'],
+				[en.host.control.phases.label, '/room/phases', 'C-07'],
+				[en.host.control.people.label, '/room/people', 'C-10'],
+				[en.host.control.crates.label, '/room/crates', 'C-12'],
 				[ar.lyrics, '/room/tv/lyrics', 'C-04'],
-				[ar.behind, '/room/tv/behind', 'C-05'],
+				[en.room.behind.title, '/room/tv/behind', 'C-05'],
 				[ar.onScreen, '/room/tv/screen', 'C-06'],
 				[ar.sound, '/room/sound', 'C-03'],
-				[ar.screens, '/room/screens', 'C-08']
+				[en.host.control.screens.label, '/room/screens', 'C-08']
 			] as const)
 				await test.step(`Room settings → ${label}`, async () => {
 					await page.goto('/room');
@@ -225,7 +225,7 @@ for (const size of SIZES)
 			await test.step('Screens → Add a screen', async () => {
 				await page
 					.locator('[data-screen="C-08"] [data-region="room-actions"]')
-					.getByRole('button', { name: en.room.screens.add })
+					.getByRole('button', { name: en.room.addScreen.title })
 					.click();
 				await expectScreen(page, 'C-09');
 			});
@@ -247,7 +247,7 @@ for (const size of SIZES)
 				// The text, not /^…/: the card button's raw text starts with the space after its icon.
 				await page
 					.locator('[data-region="host-card"] button, [data-region="room-areas"] a')
-					.filter({ hasText: en.room.sheet.takeHost, visible: true })
+					.filter({ hasText: en.host.take.yes, visible: true })
 					.first()
 					.click();
 				await expect(page.locator('[data-region="take-host"]')).toBeVisible();
@@ -370,7 +370,7 @@ for (const size of SIZES)
 			await expect(skip.getByRole('radio', { name: 'Anyone' })).toHaveAttribute('aria-checked', 'true');
 			await sam.waitForLoadState('networkidle');
 			await goOffline(sam);
-			await expect(sam.locator('[data-region="conn-banner"] p')).toHaveText(en.nowbar.reconnecting, { timeout: 6_000 });
+			await expect(sam.locator('[data-region="conn-banner"] p')).toHaveText(en.state.conn.chip, { timeout: 6_000 });
 			for (const o of await skip.getByRole('radio').all()) await expect(o).toBeDisabled();
 			await expect(skip.getByRole('radio', { name: 'Anyone' })).toHaveAttribute('aria-checked', 'true');
 			await sam.context().setOffline(false);

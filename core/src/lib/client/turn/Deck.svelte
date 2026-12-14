@@ -137,8 +137,8 @@
 		</div>
 		<div class="deck" data-region="turn-deck">
 			<div data-motion-exception="flicker-on">
-				<h1 class="sign neon-text" class:lit={lit} data-t={t.turn.deck.title} tabindex="-1" bind:this={heading}>
-					{t.turn.deck.title}
+				<h1 class="sign neon-text" class:lit={lit} data-t={t.nowbar.youreNext} tabindex="-1" bind:this={heading}>
+					{t.nowbar.youreNext}
 				</h1>
 			</div>
 			<p class="when">{when}</p>
@@ -255,7 +255,7 @@
 				<div class="textrow">
 					{#if !partner}
 						<button class="lnk" type="button" aria-disabled={offline || undefined} onclick={gated(onlater)}
-							>{t.turn.letOthers}</button
+							>{t.line.menuLater}</button
 						>
 					{/if}
 					<!-- #5339: the partner leaves the duet, not the line (the turn is the singer's). -->

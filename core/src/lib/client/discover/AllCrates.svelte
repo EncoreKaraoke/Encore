@@ -111,7 +111,7 @@
 				<EmptyCard title={t.crates.empty.title}>
 					{#snippet actions()}
 						<Button variant="primary" size="tap" href={resolve('/search')}
-							><Search aria-hidden="true" />{t.crates.empty.action}</Button
+							><Search aria-hidden="true" />{t.browse.search}</Button
 						>
 					{/snippet}
 				</EmptyCard>

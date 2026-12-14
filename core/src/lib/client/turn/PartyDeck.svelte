@@ -97,7 +97,7 @@
 			{ op: 'turn.ready', turnId: deckId, ready },
 			{
 				apply: patchDeck({ ready }),
-				...(ready ? { message: t.toast.ready } : {}),
+				...(ready ? { message: t.chips.tag.ready } : {}),
 				onSettled: () => void (readyPending = false)
 			}
 		);

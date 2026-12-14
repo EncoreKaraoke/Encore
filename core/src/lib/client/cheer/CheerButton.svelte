@@ -25,7 +25,7 @@
 	data-rx="clap"
 	data-sent={sent || undefined}
 	data-pulse={pulse || undefined}
-	aria-label={resting ? t.cheer.niceAria : t.cheer.clapFor(name)}
+	aria-label={resting ? t.cheer.nice : t.cheer.clapFor(name)}
 	onclick={() => {
 		if (!resting) onclick();
 	}}

@@ -18,7 +18,7 @@ async function openConfirm(page: Page) {
 	await page.goto('/now?room=1');
 	await page
 		.locator('[data-room-sheet]')
-		.getByRole('button', { name: new RegExp(`^${en.room.sheet.endNight}`) })
+		.getByRole('button', { name: new RegExp(`^${en.host.control.night.label}`) })
 		.click();
 	const confirm = page.getByRole('alertdialog', { name: c.title });
 	await expect(confirm).toBeVisible();

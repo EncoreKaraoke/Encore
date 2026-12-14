@@ -8,7 +8,7 @@ type Detail = Record<string, string> | undefined;
 type NameOf = (personId: string) => string | undefined;
 
 const ERROR_COPY: Record<ClientErrorCode, (d: Detail, nameOf: NameOf) => string> = {
-	network: () => en.nowbar.reconnecting,
+	network: () => en.state.conn.chip,
 	locked: (d, nameOf) => en.errors.locked((d?.host && nameOf(d.host)) || en.state.someone),
 	undo_expired: () => en.errors.undo_expired,
 	stale: () => en.errors.stale,

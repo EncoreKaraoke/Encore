@@ -71,7 +71,7 @@
 {/snippet}
 
 <!-- Nothing here writes, so the shell's fieldset never turns Show the join code off (C-09 opens offline and locked). -->
-<RoomShell title={k.title} back="/room" control="people" screen="C-10" ownOffline ownLocked>
+<RoomShell title={t.host.control.people.label} back="/room" control="people" screen="C-10" ownOffline ownLocked>
 	<div class="people" bind:this={page}>
 		{#if alone}
 			<div class="empty" data-region="people-empty">

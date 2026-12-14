@@ -141,7 +141,7 @@ test.describe('previewed', () => {
 		}
 		const forced = await alex.request.put('/api/room/checks/join/hidden', { data: { hidden: true } });
 		expect(forced.status()).toBe(403);
-		await expect(rowOf(di, 'tv').getByRole('link', { name: p.open(en.room.areas.screens) })).toHaveAttribute(
+		await expect(rowOf(di, 'tv').getByRole('link', { name: p.open(en.host.control.screens.label) })).toHaveAttribute(
 			'href',
 			'/room/screens'
 		);

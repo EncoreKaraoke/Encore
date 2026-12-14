@@ -108,7 +108,9 @@
 		{#if showKey}<p class="note">{s.remember(song.title)}</p>{/if}
 	</div>
 	{#snippet footer()}
-		<Button variant="primary" size="action" block onclick={onclose}><Check aria-hidden="true" />{s.done}</Button>
+		<Button variant="primary" size="action" block onclick={onclose}
+			><Check aria-hidden="true" />{t.room.addScreen.done}</Button
+		>
 	{/snippet}
 </ResponsiveSheet>
 

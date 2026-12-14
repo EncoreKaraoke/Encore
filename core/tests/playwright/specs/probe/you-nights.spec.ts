@@ -139,7 +139,7 @@ test.describe('previewed', () => {
 		await expect(page.locator('[data-screen="G-29"] h1')).toBeFocused({ timeout: 15_000 });
 		await page
 			.locator('[data-screen="G-29"]')
-			.getByRole('link', { name: new RegExp(en.you.home.nights) })
+			.getByRole('link', { name: new RegExp(en.you.nights.title) })
 			.click();
 		await expect(page).toHaveURL(/\/you\/nights$/);
 		await expect(page.locator(`${G33} h1`)).toBeFocused();
@@ -189,7 +189,7 @@ test.describe('previewed', () => {
 		}
 		await expect(keep(page)).not.toHaveAttribute('aria-busy', 'true');
 		await page.context().setOffline(true);
-		await expect(page.locator('[data-region="conn-banner"]')).toContainText(en.nowbar.reconnecting, {
+		await expect(page.locator('[data-region="conn-banner"]')).toContainText(en.state.conn.chip, {
 			timeout: 15_000
 		});
 		await expect(keep(page)).toBeDisabled();

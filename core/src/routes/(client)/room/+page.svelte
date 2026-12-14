@@ -54,7 +54,7 @@
 
 <RoomShell
 	title={t.room.hub.title}
-	titleSplit={t.room.hub.titleSplit}
+	titleSplit={t.room.checks.heading}
 	back="/you"
 	control={null}
 	screen="C-01"

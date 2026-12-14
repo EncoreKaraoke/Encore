@@ -44,10 +44,10 @@ test('Theo adds a login, logs in on another phone, and logs that phone out', asy
 		await other.goto(`/join/${encodeURIComponent(world.code)}/login`);
 		const l = en.join.login;
 		const login = other.getByRole('dialog', { name: l.title });
-		await login.getByLabel(l.name).fill('theo');
+		await login.getByLabel(en.playlist.name.label).fill('theo');
 		await login.getByLabel(l.password, { exact: true }).fill('not it');
 		await login.getByRole('button', { name: l.cta }).click();
-		await expect(login.getByRole('alert')).toContainText(l.errorTitle);
+		await expect(login.getByRole('alert')).toContainText(en.errors.bad_login);
 		await frames(other, 'login-wrong', shot);
 		await login.getByLabel(l.password, { exact: true }).fill(PASSWORD);
 		await frames(other, 'login-sheet', shot);

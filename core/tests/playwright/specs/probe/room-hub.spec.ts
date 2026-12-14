@@ -42,7 +42,7 @@ test.describe('previewed', () => {
 		await ana.setViewportSize({ width: 390, height: 844 });
 		await ana.goto('/room');
 		await expect(ana.locator(CARD)).toContainText(en.room.hostCard.noneTitle);
-		await expect(ana.locator(CARD).getByRole('button', { name: en.room.hostCard.take })).toBeVisible();
+		await expect(ana.locator(CARD).getByRole('button', { name: en.host.take.yes })).toBeVisible();
 
 		await lock(alex, ['skip']);
 		await expect(ana.locator(CARD)).toContainText('Alex is the host');
@@ -114,17 +114,17 @@ test.describe('previewed', () => {
 		await ana.setViewportSize({ width: 390, height: 844 });
 		await ana.goto('/room');
 		const a = en.room.areas;
-		for (const name of [a.turns, a.lyrics, a.behind, a.onScreen, a.sound]) {
-			await expect(row(ana, name)).toContainText(en.room.shell.areaLocked);
+		for (const name of [en.room.turns.title, a.lyrics, en.room.behind.title, a.onScreen, a.sound]) {
+			await expect(row(ana, name)).toContainText(en.host.locked.tag);
 		}
-		await expect(row(ana, a.turns)).toHaveAttribute('href', '/room/turns');
-		await expect(row(ana, a.people)).toContainText('here');
-		await expect(row(ana, a.people)).not.toContainText(en.room.shell.areaLocked);
+		await expect(row(ana, en.room.turns.title)).toHaveAttribute('href', '/room/turns');
+		await expect(row(ana, en.host.control.people.label)).toContainText('here');
+		await expect(row(ana, en.host.control.people.label)).not.toContainText(en.host.locked.tag);
 
 		const length = await ana.evaluate(() => history.length);
 		await ana
 			.locator(HUB)
-			.getByRole('button', { name: new RegExp(`^${a.endNight}`) })
+			.getByRole('button', { name: new RegExp(`^${en.host.control.night.label}`) })
 			.click();
 		const sheet = ana.locator('[data-region="locked"]');
 		await expect(sheet).toContainText('End the night is locked');
@@ -132,7 +132,7 @@ test.describe('previewed', () => {
 		await ana.keyboard.press('Escape');
 		await expect(sheet).toBeHidden();
 
-		await row(ana, a.featureCrate).click();
+		await row(ana, en.crate.feature.title).click();
 		await expect(ana.getByRole('dialog', { name: en.host.locked.title(en.host.control.crates.label) })).toBeVisible();
 	});
 
@@ -164,24 +164,24 @@ test.describe('previewed', () => {
 		await start(page);
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.goto('/room');
-		const take = page.locator(CARD).getByRole('button', { name: en.room.hostCard.take });
+		const take = page.locator(CARD).getByRole('button', { name: en.host.take.yes });
 		await expect(take).toBeEnabled();
 		await page.waitForLoadState('networkidle');
 		await page.context().setOffline(true);
 		// S-01 §3, as the prototype: the banner is the page body's first plate, under the title row, not above the page.
 		const banner = page.locator('[data-region="room-body"] > [data-region="conn-banner"]:first-child');
-		await expect(banner).toContainText(en.nowbar.reconnecting, { timeout: 15_000 });
+		await expect(banner).toContainText(en.state.conn.chip, { timeout: 15_000 });
 		await expect(page.locator('[data-region="banner"]')).toHaveCount(0);
 		await expect(take).toBeDisabled();
 		await expect(
-			page.locator(HUB).getByRole('button', { name: new RegExp(`^${en.room.areas.endNight}`) })
+			page.locator(HUB).getByRole('button', { name: new RegExp(`^${en.host.control.night.label}`) })
 		).toBeDisabled();
 		const rows = page.locator(`${CHECKS} [data-check]`);
 		expect(await rows.count()).toBeGreaterThan(0);
 		// Every row is dashed; lean, offline adds no line of its own (the banner says it).
 		for (const r of await rows.all()) await expect(r).toHaveAttribute('data-dashed', '');
 		await expect(page.locator(CHECKS)).not.toContainText('Last checked');
-		await row(page, en.room.areas.turns).click();
+		await row(page, en.room.turns.title).click();
 		await expect(page).toHaveURL(/\/room\/turns$/);
 		await page.context().setOffline(false);
 		await page.goBack();
@@ -197,9 +197,9 @@ test.describe('previewed', () => {
 		await page.goto('/');
 		await page.locator('[data-region="nowbar"]').getByRole('link', { name: en.nav.you, exact: true }).first().click();
 		await expect(page).toHaveURL(/\/you$/);
-		await page.getByRole('link', { name: new RegExp(`^${en.you.home.roomSettings}`) }).click();
+		await page.getByRole('link', { name: new RegExp(`^${en.room.hub.title}`) }).click();
 		await expect(page).toHaveURL(/\/room$/);
-		await row(page, en.room.areas.turns).click();
+		await row(page, en.room.turns.title).click();
 		await expect(page).toHaveURL(/\/room\/turns$/);
 		for (const url of [/\/room$/, /\/you$/, /:\d+\/$/]) {
 			await page.goBack();
@@ -211,7 +211,7 @@ test.describe('previewed', () => {
 		}
 
 		const length = await page.evaluate(() => history.length);
-		await page.locator('[data-region="room-head"]').getByRole('button', { name: en.room.shell.back }).click();
+		await page.locator('[data-region="room-head"]').getByRole('button', { name: en.nav.back }).click();
 		await expect(page).toHaveURL(/\/you$/);
 		expect(await page.evaluate(() => history.length)).toBe(length);
 	});
@@ -226,12 +226,10 @@ test.describe('previewed', () => {
 		await expect(page.locator(CARD)).toBeVisible();
 		await title(page).focus();
 		await page.keyboard.press('Shift+Tab');
-		await expect(
-			page.locator('[data-region="room-head"]').getByRole('button', { name: en.room.shell.back })
-		).toBeFocused();
+		await expect(page.locator('[data-region="room-head"]').getByRole('button', { name: en.nav.back })).toBeFocused();
 		await title(page).focus();
 
-		const turns = row(page, en.room.areas.turns);
+		const turns = row(page, en.room.turns.title);
 		const seen: string[] = [];
 		for (let i = 0; i < 60 && !(await turns.evaluate((el) => el === document.activeElement)); i++) {
 			await page.keyboard.press('Tab');
@@ -296,7 +294,7 @@ test.describe('previewed', () => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.goto('/you');
 		await page.goto('/room');
-		await page.locator(CARD).getByRole('button', { name: en.room.hostCard.take }).click();
+		await page.locator(CARD).getByRole('button', { name: en.host.take.yes }).click();
 		const sheet = page.getByRole('dialog', { name: en.host.take.title });
 		await expect(sheet).toBeVisible();
 		await page.goBack();
@@ -314,19 +312,19 @@ test.describe('previewed', () => {
 		await page.setViewportSize({ width: 1280, height: 800 });
 		await page.goto('/room');
 		const nav = page.getByRole('navigation', { name: en.room.shell.areasNav });
-		const ready = nav.getByRole('link', { name: new RegExp(`^${en.room.areas.ready}`) });
+		const ready = nav.getByRole('link', { name: new RegExp(`^${en.room.checks.heading}`) });
 		await expect(ready).toHaveAttribute('aria-current', 'page');
 		await expect(ready).toContainText(/Ready$|to fix$/);
-		await expect(title(page)).toHaveAccessibleName(en.room.hub.titleSplit);
+		await expect(title(page)).toHaveAccessibleName(en.room.checks.heading);
 		// The hub's own area rows hide; Tonight's moments stay, the nav has no row for them (#2156).
-		await expect(row(page, en.room.areas.turns)).toBeHidden();
-		await expect(row(page, en.room.areas.featureCrate)).toBeVisible();
+		await expect(row(page, en.room.turns.title)).toBeHidden();
+		await expect(row(page, en.crate.feature.title)).toBeVisible();
 		await expect(page.locator(CARD)).toBeVisible();
 
 		// The nav's Host row, after Tonight: with nobody the host it is Take host, opens C-22 over the page, and the
 		// page stays.
 		const hostRow = page.getByRole('navigation', { name: en.room.shell.areasNav }).getByRole('link', {
-			name: new RegExp(`^${en.room.sheet.takeHost}`)
+			name: new RegExp(`^${en.host.take.yes}`)
 		});
 		await expect(hostRow).not.toHaveAttribute('aria-current', 'page');
 		await hostRow.click();
@@ -346,7 +344,7 @@ test.describe('previewed', () => {
 		await expect(page.locator('aside[data-region="side-panel"]')).toBeVisible();
 		await expect(nav).toBeHidden();
 		await expect(title(page)).toHaveAccessibleName(en.room.hub.title);
-		await expect(row(page, en.room.areas.turns)).toBeVisible();
+		await expect(row(page, en.room.turns.title)).toBeVisible();
 
 		const big = await world.openPhone('Kit');
 		await prefs(big, { textSize: 130 });
@@ -358,7 +356,7 @@ test.describe('previewed', () => {
 		await expect(bigNav).toBeHidden();
 		await big.setViewportSize({ width: 1440, height: 900 });
 		await expect(bigNav).toBeVisible();
-		await expect(title(big)).toHaveAccessibleName(en.room.hub.titleSplit);
+		await expect(title(big)).toHaveAccessibleName(en.room.checks.heading);
 	});
 
 	// The PR's frames: ROOM_SHOTS=<dir> writes them; any other run skips this.
@@ -378,7 +376,7 @@ test.describe('previewed', () => {
 				if (width >= 1000) continue;
 				await page
 					.locator(HUB)
-					.getByRole('button', { name: new RegExp(`^${en.room.areas.endNight}`) })
+					.getByRole('button', { name: new RegExp(`^${en.host.control.night.label}`) })
 					.scrollIntoViewIfNeeded();
 				await page.waitForTimeout(300);
 				await page.screenshot({ path: `${dir}/${name}-${width}-end.png` });

@@ -19,6 +19,6 @@ export function inviteAnswerToast(f: ServerFrame, nameOf: (singerId: string) => 
 	if (f.e.kind !== 'host.invite-answer') return false;
 	const name = nameOf(f.e.by.singerId);
 	if (f.e.answer === 'expired') toast.info(t.toast.host.expired(name));
-	else toast.action(t.toast.host.declined(name), { label: t.toast.host.askElse, onaction: askElse });
+	else toast.action(t.toast.host.declined(name), { label: t.duet.askElse, onaction: askElse });
 	return true;
 }

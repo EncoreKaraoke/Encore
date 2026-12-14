@@ -71,12 +71,12 @@ export function mineSubOf(turn: Sub, firstRound: number, partnerName: string | n
 	// Your `picking` turn's song failed on stage: it is the Failed row, with C6's own line (#5328).
 	if (turn.status === 'failed' || turn.status === 'picking') return undefined;
 	if (turn.status === 'preparing') return turn.overdue ? t.line.mineSlow : t.line.minePrep(turn.readyMin);
-	if (turn.status === 'held') return t.line.mineHeld;
+	if (turn.status === 'held') return t.nowbar.held;
 	if (turn.out) return t.line.mineOut;
 	if (turn.duet?.state === 'invited' && partnerName) return t.line.mineWaitingFor(partnerName);
 	let when: string;
 	const min = turn.etaMin ?? 0;
-	if (turn.place != null) when = turn.place === 1 ? t.line.mineNext : t.line.mineAbout(min);
+	if (turn.place != null) when = turn.place === 1 ? t.nowbar.youreNext : t.line.mineAbout(min);
 	else {
 		const k = turn.round - firstRound;
 		when = k <= 1 ? t.line.mineNextRound(min) : t.line.mineRounds(k, min);

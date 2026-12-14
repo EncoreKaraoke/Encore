@@ -37,7 +37,7 @@
 
 	const nameOf = (p: PersonRef) => party.people.get(p.singerId)?.firstName ?? t.state.someone;
 	// R5-43: a past night is "Your night"; its first card keeps the date.
-	const title = $derived(tonight ? n.tonightTitle : n.title);
+	const title = $derived(tonight ? t.room.sheet.tonight : n.title);
 	const cards = $derived.by<RecapCardView[]>(() => {
 		if (!night) return [];
 		if (night.kind === 'past') return pastCards(night.recap, nameOf);
@@ -162,9 +162,9 @@
 				size="action"
 				block
 				loading={saving}
-				loadingLabel={n.saving}
+				loadingLabel={t.state.saving}
 				done={saved}
-				doneLabel={n.savedPic}
+				doneLabel={t.state.saved}
 				onclick={() => void save()}><Check aria-hidden="true" />{n.save}</Button
 			>
 		</div>

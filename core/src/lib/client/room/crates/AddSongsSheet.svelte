@@ -190,7 +190,7 @@
 				size="action"
 				block
 				loading={adding}
-				loadingLabel={a.adding}
+				loadingLabel={t.song.adding}
 				disabled={ticked.length === 0 || offline}
 				disabledReason={ticked.length === 0 ? a.tickFirst : undefined}
 				offline={offline}

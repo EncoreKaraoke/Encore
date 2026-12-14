@@ -106,11 +106,7 @@
 	<!-- S-01's words, read from a region in the page from boot (#5253): the plate comes and goes, in either slot. -->
 	<StatusLine
 		region="conn-status"
-		text={banner.showFor === 'offline'
-			? t.nowbar.reconnecting
-			: banner.showFor === 'back'
-				? t.state.conn.connected
-				: ''}
+		text={banner.showFor === 'offline' ? t.state.conn.chip : banner.showFor === 'back' ? t.state.conn.connected : ''}
 	/>
 	<EncToaster at={toaster} />
 	<!-- G-06 §12: a refused Add opens it from any screen, so it lives with the shell, mounted only while open. -->

@@ -68,7 +68,7 @@ test.describe('previewed', () => {
 			en.line.menuMoveUp,
 			en.line.menuMoveDown,
 			en.line.menuSwap,
-			en.line.menuSave,
+			en.song.saveTo,
 			en.line.menuSurprise,
 			en.line.menuForRoom,
 			en.line.menuLater,
@@ -88,7 +88,7 @@ test.describe('previewed', () => {
 			en.line.menuMoveUp,
 			en.line.menuMoveDown,
 			en.line.menuSwap,
-			en.line.menuSave,
+			en.song.saveTo,
 			en.line.menuSurprise,
 			en.line.menuForRoom,
 			en.line.menuRemove
@@ -282,7 +282,7 @@ test.describe('previewed', () => {
 			await expect(menu.getByRole('menuitem', { name }), name).toBeDisabled();
 		// Your own removal and your playlist edits queue (R3), so these two stay on.
 		await expect(menu.getByRole('menuitem', { name: en.line.menuRemove })).toBeEnabled();
-		await expect(menu.getByRole('menuitem', { name: en.line.menuSave })).toBeEnabled();
+		await expect(menu.getByRole('menuitem', { name: en.song.saveTo })).toBeEnabled();
 		await sam.context().setOffline(false);
 		await worker.stop();
 	});

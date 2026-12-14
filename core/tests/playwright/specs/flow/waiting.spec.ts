@@ -246,7 +246,7 @@ test('G-22-AT-10: offline 3.1 s, the banner says Reconnecting… alone with Try 
 		await page.waitForTimeout(3_100);
 		const banner = page.locator('[data-region="conn-banner"]');
 		// Lean (#3548): the word alone, no second sentence.
-		await expect(banner.locator('p')).toHaveText(en.nowbar.reconnecting, { timeout: 10_000 });
+		await expect(banner.locator('p')).toHaveText(en.state.conn.chip, { timeout: 10_000 });
 		await expect(banner.getByRole('button', { name: en.state.tryAgain })).toBeVisible();
 		await expect(screen.getByRole('heading', { level: 1 })).toHaveText('3rd');
 		await expect(screen.getByRole('button', { name: 'Wait a turn' })).toHaveAttribute('aria-disabled', 'true');

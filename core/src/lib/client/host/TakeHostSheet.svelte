@@ -87,7 +87,7 @@
 		}
 		if (out.kind === 'failed') return fail();
 		open = false;
-		toast.undo(t.toast.host.took, {
+		toast.undo(t.host.take.youTitle, {
 			kind: 'local',
 			run: () => void undo().then((ok) => (ok ? onundone() : fail()))
 		});

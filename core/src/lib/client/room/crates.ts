@@ -13,7 +13,7 @@ const k = t.room.crates;
 export function roomCrateCaption(c: CrateSummary): string {
 	const n = k.caption(c.count);
 	if (c.featured) return `${n}${SEP}${k.featured}`;
-	if (c.hidden) return `${n}${SEP}${k.hidden}`;
+	if (c.hidden) return `${n}${SEP}${t.chips.tag.hidden}`;
 	if (c.readyCount < GUEST_READY_MIN) return `${n}${SEP}${k.notYet}`;
 	return n;
 }

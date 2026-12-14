@@ -54,13 +54,13 @@
 	bind:this={section}
 >
 	<div class="head" bind:this={head} bind:offsetHeight={headHeight}>
-		<h3 id={headingId} tabindex="-1">{t.line.title}</h3>
+		<h3 id={headingId} tabindex="-1">{t.host.control.line.label}</h3>
 		{#if lockedBy}
 			<button type="button" class="lk" aria-label={t.line.lockedAria(lockedBy)} onclick={() => onlocked?.()}
 				><Lock aria-hidden="true" />{t.line.locked(lockedBy)}</button
 			>
 		{/if}
-		<div class="seg" role="group" aria-label={t.line.show}>
+		<div class="seg" role="group" aria-label={t.chips.filter.label}>
 			<button type="button" aria-pressed={layout.lineView === 'everyone'} onclick={() => showLineView('everyone')}
 				>{t.line.everyone}</button
 			>
@@ -71,7 +71,7 @@
 	</div>
 	<!-- Offline, no note: S-01's banner is the one place that says it (G-20 §5, #5348). -->
 	{#if tvDown}
-		<p class="note" data-note="tv"><Browse aria-hidden="true" />{t.line.tvDown}</p>
+		<p class="note" data-note="tv"><Browse aria-hidden="true" />{t.nowbar.tvReconnecting}</p>
 	{/if}
 	{@render children()}
 </section>

@@ -217,7 +217,7 @@
 					<EmptyCard icon={Music} title={t.browse.empty.title}>
 						{#snippet actions()}
 							<Button variant="primary" size="tap" href={resolve('/search')}>{t.browse.empty.search}</Button>
-							<Button variant="quiet" size="tap" onclick={back}>{t.browse.empty.back}</Button>
+							<Button variant="quiet" size="tap" onclick={back}>{t.browse.back}</Button>
 						{/snippet}
 					</EmptyCard>
 				</div>
