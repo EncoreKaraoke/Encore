@@ -2462,10 +2462,9 @@ the split view on wide, no HOST badge: the status plate says it, R5-59); the swi
 - **The switches** are C13 toggle rows, so each shows Saving…, then Saved, and rolls back on a refusal. Each tap
   sends the whole `{ locks, all }`, built on the last one sent, so quick taps on two rows both count. A polite live
   region says "Locked {label}" or "Unlocked {label}", with the row's own label ("Editing the line"). Lock everything is the `all` flag: it keeps the single locks
-  underneath, disables the ten rows (on, with no helper), and its toast's Undo puts back what was there. Key and
-  guide (`sound`, #5674) is the third row (C-23-AT-12).
+  underneath, disables the nine rows (on, with no helper), and its toast's Undo puts back what was there.
 - **Lean copy (ui-lean-2, #3548):** the rows carry no helper lines; the status plate is "You're the host · since
-  {time} · {n} of 10 locked"; a pending invite disables Hand over host and describes it by the pending plate. The
+  {time} · {n} of 9 locked"; a pending invite disables Hand over host and describes it by the pending plate. The
   line's row is its count, "{n} waiting", with no value: a second "The line" under its heading would repeat it
   (#4654).
 - **The locks group's (i)** (R5-60) is the disclosure kit's P1 popover (`SettingsGroup`'s `info`), not a footnote.

@@ -90,6 +90,26 @@ test('under the host’s `sound` lock, another guest’s key and guide are refus
 	expect(state.playback.isPlaying).toBe(false);
 });
 
+test('#5674: someone else’s key and guide play live, but the turn ends remembering only the singer’s own', () => {
+	const { state, deps, send } = room('theo');
+	const ended: { keyShift: number; guideLevel: number | null }[] = [];
+	const theo: HubDeps = { ...deps, onTurnEnded: (_e, _end, endedWith) => ended.push(endedWith) };
+	const maya: HubDeps = { ...theo, actorSingerId: 'maya' };
+	handlePlayerCommand({ cmd: 'key', semitones: 2, entryId: 'maya-song' }, maya, send);
+	handlePlayerCommand({ cmd: 'key', semitones: -3, entryId: 'maya-song' }, theo, send);
+	handlePlayerCommand({ cmd: 'guide', level: 0.9, entryId: 'maya-song' }, theo, send);
+	handlePlayerCommand({ cmd: 'guide', level: 0.2, entryId: 'maya-song' }, maya, send);
+	// Live: the last change, whoever made it.
+	expect(state.playback).toMatchObject({ keyShift: -3, guideLevel: 0.2 });
+	handlePlayerCommand({ cmd: 'skip', entryId: 'maya-song' }, maya, send);
+	// Remembered: Maya's own key (+2, from before Theo's) and her own guide.
+	expect(ended).toEqual([{ keyShift: 2, guideLevel: 0.2 }]);
+	// The next turn starts clean: its singer's own change alone is what it ends with.
+	handlePlayerCommand({ cmd: 'key', semitones: 1, entryId: 'theo-song' }, theo, send);
+	handlePlayerCommand({ cmd: 'skip', entryId: 'theo-song' }, theo, send);
+	expect(ended[1]).toEqual({ keyShift: 1, guideLevel: null });
+});
+
 test('the singer’s own key and guide are never locked: the gate is not asked', () => {
 	const { state, deps, toOrigin, send } = room('maya');
 	const locked: HubDeps = { ...deps, roomGate: () => ({ ok: false, code: 'locked', host: HOST }) };

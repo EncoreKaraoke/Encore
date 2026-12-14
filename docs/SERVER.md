@@ -1543,7 +1543,9 @@ room (API-07).
   `403 locked` with `detail.host`, the host's singer id. On `/ws` a locked line op or `play.*` op is answered
   `reject` with code `locked`.
 - **Where each control is asked.** `playback`: play, pause, restart and seek on someone else's song. `sound`: the
-  key and guide of someone else's song on stage (#5674; On deck presets stay the singer's own). `skip`: a skip
+  key and guide of someone else's song on stage (#5674; On deck presets stay the singer's own). Their change plays
+  live, but the turn's night row, which D-37 remembers per song, keeps the turn's own values (`player.ts`
+  `ownSound`). C-23 has no switch for it yet, and the lock counts leave it out until #5674's UI part. `skip`: a skip
   or removing the song playing, on someone else's song. `line`: removing, moving or swapping someone else's turn.
   `people`: removing someone, and undoing a removal someone else asked for. `screens`: every Screens page action and
   a tap on a `/tv`. `settings`: every field of `PUT /api/room/settings` but the phase

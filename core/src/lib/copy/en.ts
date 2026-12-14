@@ -975,6 +975,7 @@ export const en = keepDots({
 		control: {
 			skip: { label: 'Skip', hint: "Skip anyone's song" },
 			playback: { label: 'Pause and restart', hint: "The song that's playing" },
+			// Forced by `RoomControl` indexing; no C-23 row renders it until #5674's UI part.
 			sound: { label: 'Key and guide', hint: "The song that's playing" },
 			line: { label: 'The line', hint: "Move or remove anyone's song" },
 			settings: {

@@ -30,6 +30,9 @@ interface RoomStage {
 	endWatch?: EndWatch;
 	/** The song a skip's Undo put back, by its `startedAt`: its start was already told (#4639 lane). */
 	resumed?: { id: string; at: number | null };
+	/** #5674: the turn's own key and guide once someone else changed one live. Only these are remembered for the
+	 *  singer's next time. shortcut: in memory, so a restart mid-song remembers the live values; persist if it bites. */
+	ownSound?: { id: string; keyShift: number; guideLevel: number | null };
 }
 export const roomOf = perApp('player.room', (): RoomStage => ({}));
 

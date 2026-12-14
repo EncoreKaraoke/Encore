@@ -7,8 +7,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 
 const TOAST = '[data-sonner-toast][data-removed="false"]';
-const LOCKS = ['Skip', 'Pause and restart', 'Key and guide', 'Editing the line', 'Turns, TV look and sound']
-	.concat(['Night phases'])
+const LOCKS = ['Skip', 'Pause and restart', 'Editing the line', 'Turns, TV look and sound', 'Night phases']
 	.concat(['Crates', 'Screens', 'Removing people', 'End the night'])
 	.map((label) => new RegExp(`^${label}`));
 const sw = (page: Page, name: string | RegExp) =>
@@ -60,14 +59,14 @@ test.describe('previewed', () => {
 		const sam = await world.openPhone('Sam');
 		const jo = await world.openPhone('Jo');
 		await hostAt(sam);
-		const settings = sw(sam, LOCKS[4]!);
+		const settings = sw(sam, LOCKS[3]!);
 		await settings.click();
 		await expect(settings).toHaveAttribute('aria-checked', 'true');
 		await expect(sam.locator('[data-region="host-locks"]')).toContainText('Saved');
 		await expect(sam.locator('[data-region="host-locks"] p[role="status"]')).toHaveText(
 			'Locked Turns, TV look and sound'
 		);
-		await expect(sam.locator('[data-region="host-status"]')).toContainText('1 of 10 locked');
+		await expect(sam.locator('[data-region="host-status"]')).toContainText('1 of 9 locked');
 		const write = () => jo.request.put('/api/room/settings', { data: { patch: { lyricsRomanization: true } } });
 		await expect.poll(async () => (await write()).status()).toBe(403);
 		expect(((await (await write()).json()) as { code: string }).code).toBe('locked');
@@ -79,7 +78,7 @@ test.describe('previewed', () => {
 		await expect.poll(async () => (await write()).status()).toBe(200);
 	});
 
-	test('C-23-AT-06: Lock everything locks all 10 and disables them; off brings back the single locks; Undo flips it', async ({
+	test('C-23-AT-06: Lock everything locks all 9 and disables them; off brings back the single locks; Undo flips it', async ({
 		world
 	}) => {
 		const sam = await world.openPhone('Sam');
@@ -253,7 +252,7 @@ test.describe('previewed', () => {
 		const sam = await world.openPhone('Sam');
 		await hostAt(sam);
 		const seen: string[] = [];
-		for (let i = 0; i < 40 && seen.length < 11; i++) {
+		for (let i = 0; i < 40 && seen.length < 10; i++) {
 			await sam.keyboard.press('Tab');
 			const name = await sam.evaluate(() =>
 				document.activeElement?.getAttribute('role') === 'switch'
