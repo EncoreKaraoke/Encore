@@ -13,7 +13,7 @@ import { test, expect } from 'bun:test';
 import { validateCommand, handleQueueCommand, type HubDeps } from '$lib/server/realtime/hub';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { removableOnLeave } from '$lib/server/singers/leave';
-import type { EncoreApp } from '$lib/server/app';
+import type { SingersDeps } from '$lib/server/singers/deps';
 import { ulid, type ServerEvent, type Media, type QueueEntry, type ClientCommand } from '$lib/contract';
 import { EMPTY_SONG_PROFILE } from '$lib/contract';
 
@@ -93,7 +93,7 @@ test('(a) a forged second "playing" is NOT applied, NOT broadcast, yields op:rej
 	const q2 = state.entries.find((e) => e.id === 'q2')!;
 	expect(q2.status).toBe('queued');
 	expect(state.entries.filter((e) => e.status === 'playing').map((e) => e.id)).toEqual(['q1']);
-	const app = { state } as unknown as EncoreApp;
+	const app = { state } as unknown as SingersDeps;
 	expect(removableOnLeave(app, 'bob').map((e) => e.id)).toEqual(['q2']);
 });
 

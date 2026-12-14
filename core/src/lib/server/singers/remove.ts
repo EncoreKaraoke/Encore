@@ -5,7 +5,7 @@
 
 import { REMOVE_UNDO_MS, type QueueEntry, type RoomPerson } from '../../contract';
 import type { EncoreApp } from '../app';
-import { serverHub } from '../app';
+import { serverHub } from '../app-wiring';
 import type { SingersDeps } from './deps';
 import { perApp } from '../per-app';
 import { QUEUE_CHANGED } from '../realtime/hub';
@@ -71,7 +71,7 @@ export type RemoveRefusal = 'unknown' | 'self' | 'locked' | 'not_yours';
 
 /** Removes `targetId` from `roomId` now, here or away, and returns the restore token. Membership is read on the server.
  *  The singer on stage is skipped first, under D-05's rules for a skip. */
-// The whole app while the hub (`serverHub`) is built from it, here and in `restorePerson`.
+// The whole app: the hub (`serverHub`) is built from all of it, here and in `restorePerson`.
 export function removePerson(
 	app: EncoreApp,
 	roomId: string,
