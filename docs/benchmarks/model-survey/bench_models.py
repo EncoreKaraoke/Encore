@@ -5,9 +5,10 @@ Run by `bench-models.sh <arm>` from `worker/` in the worker venv. Each arm print
 JSON row per (arm, model) to `<out>/results.jsonl` and writes `<out>/results-<arm>.md`.
 
 The trust rule for every model this script fetches (`fetch`): an official org on `OFFICIAL_ORGS`, safetensors
-weights only (pickle files are never downloaded, and a repo without safetensors is refused), no remote code,
+or ONNX weights only (pickle files are never downloaded, and a repo with neither is refused), no remote code,
 and the resolved commit recorded in the row. Models the worker already ships (`shipped:` rows) load exactly as
-production loads them: they are the baseline, not a candidate.
+production loads them: they are the baseline, not a candidate. The one exception is `TORCHAUDIO_BUNDLES`:
+torchaudio's own pipeline bundles, loaded through the worker's aligner exactly as it loads HUBERT_ASR_LARGE.
 
 `--clip SEC` (bench-models.sh's `BENCH_CLIP`) cuts every input to a SEC-second window from its first sung
 line and keeps one song, so a dry run proves the arm end to end on a CPU in minutes.
@@ -44,11 +45,20 @@ RATE = 16000
 # ── trust (pure) ───────────────────────────────────────────────────────────────────────────────────
 
 #: Orgs that publish their OWN models. A personal account or a re-upload of someone else's model is refused.
-OFFICIAL_ORGS = frozenset({"openai", "Qwen", "reazon-research"})
+#: musetric trained and publishes the Duality students (Apache-2.0), so its students are its own models.
+OFFICIAL_ORGS = frozenset({"openai", "Qwen", "reazon-research", "musetric"})
 #: Python pickle and archives holding one: loading any of them can run code.
 PICKLE_SUFFIXES = (".bin", ".pt", ".pth", ".ckpt", ".pkl", ".pickle", ".nemo", ".th", ".joblib", ".npz")
-#: The only files `fetch` downloads. Weights are safetensors; the rest is config, vocabulary and templates.
-DOWNLOAD_PATTERNS = ("*.safetensors", "*.json", "*.txt", "*.jinja", "*.model", "*.tiktoken")
+#: Weight formats that hold tensors and no code: safetensors, and an ONNX graph (+ its external data file),
+#: which onnxruntime runs with its own kernels only (no custom-op library is ever registered here).
+WEIGHT_SUFFIXES = (".safetensors", ".onnx")
+#: The only files `fetch` downloads: safetensors or ONNX weights, then config, vocabulary and templates.
+DOWNLOAD_PATTERNS = (
+    "*.safetensors", "*.onnx", "*.onnx.data", "*.json", "*.txt", "*.jinja", "*.model", "*.tiktoken",
+)  # fmt: skip
+#: torchaudio's own pipeline bundles, the first-party exception to "no pickle": the worker already loads
+#: HUBERT_ASR_LARGE this way (torchaudio's URL, `_ensure_bundle_checkpoint`); no other bundle is allowed.
+TORCHAUDIO_BUNDLES = frozenset({"HUBERT_ASR_LARGE", "HUBERT_ASR_XLARGE"})
 
 
 class Refused(SystemExit):
@@ -65,9 +75,9 @@ def vet(repo_id: str, files: Sequence[str], config: Mapping[str, Any] | None) ->
     org = repo_id.split("/", 1)[0] if "/" in repo_id else ""
     if org not in OFFICIAL_ORGS:
         problems.append(f"{repo_id}: publisher {org or '(none)'!r} is not an official org on the allowlist")
-    if not any(f.endswith(".safetensors") for f in files):
+    if not any(f.endswith(WEIGHT_SUFFIXES) for f in files):
         pickles = sorted({Path(f).suffix for f in files if f.endswith(PICKLE_SUFFIXES)})
-        problems.append(f"{repo_id}: no .safetensors weights (has {', '.join(pickles) or 'none'})")
+        problems.append(f"{repo_id}: no .safetensors or .onnx weights (has {', '.join(pickles) or 'none'})")
     if any(f.endswith(".py") for f in files) or (config is not None and "auto_map" in config):
         problems.append(f"{repo_id}: ships model code, so loading it needs trust_remote_code")
     return problems
@@ -640,6 +650,303 @@ def arm_align_ja(out: Path, clip: float | None) -> None:
     write_rows(out, "align-ja", rows, columns, note)
 
 
+# ── align-en-xl ────────────────────────────────────────────────────────────────────────────────────
+
+EN_SHIPPED = "HUBERT_ASR_LARGE"
+EN_CANDIDATE = "HUBERT_ASR_XLARGE"
+
+
+def _get(tree: Mapping[str, Any], *keys: str) -> Any:
+    for key in keys:
+        if not isinstance(tree, Mapping):
+            return None
+        tree = tree.get(key)  # type: ignore[assignment]
+    return tree
+
+
+def e2e_en(bundle: str, out: Path, clip: float | None) -> None:
+    """One English bundle through the shipped `run_align` path (`e2e.py --model`); prints one JSON row."""
+    if bundle not in TORCHAUDIO_BUNDLES:
+        raise Refused(f"{bundle}: not one of torchaudio's pipeline bundles this bench allows")
+    sys.path.insert(0, str(ALIGN_SCRIPTS))
+    import e2e
+    import e2e_lib as lib
+
+    try:
+        corpus = lib.discover(lib.bench_root(), corpus=lib.ENGLISH_CORPUS)
+    except (OSError, ValueError):
+        corpus = []
+    songs = [s for s in corpus if not s.missing_files()]
+    if not songs:
+        if clip is None:
+            raise SystemExit(
+                "bench-models: no English songs with audio under the bench root "
+                "(docs/benchmarks/forced-alignment/README.md)"
+            )
+        print(json.dumps(en_plumbing(bundle)))
+        return
+    run_dir = out / f"align-en-{bundle}"
+    shutil.rmtree(run_dir, ignore_errors=True)
+    argv = ["--level", "run_align", "--modes", "truth,wrongtext", "--model", bundle]
+    argv += ["--out", str(run_dir), "--tag", f"align-en-{bundle}"]
+    if device() != "cpu":
+        argv += ["--device", device()]
+    began = time.perf_counter()
+    code = e2e.main(argv)
+    summary = json.loads((run_dir / "summary.json").read_text())["summary"]
+    row = {
+        "model": bundle,
+        "songs": len(songs),
+        "lines ±500 %": _get(summary, "truth", "all", "lines", "w500_pct"),
+        "gross": _get(summary, "truth", "all", "lines", "gross"),
+        "jamendo words ±100 %": _get(summary, "truth", "jamendo", "words", "w100_pct"),
+        "jamendo words ±300 %": _get(summary, "truth", "jamendo", "words", "w300_pct"),
+        "aae ms": _get(summary, "truth", "jamendo", "words", "aae_ms"),
+        "wrong published": _get(summary, "wrongtext", "all", "lines", "published"),
+        "wrong cases": _get(summary, "wrongtext", "all", "lines", "cases"),
+        "seconds": round(time.perf_counter() - began, 1),
+        "e2e exit": code,
+    }
+    print(json.dumps(row, ensure_ascii=False))
+
+
+def en_plumbing(bundle: str) -> dict[str, Any]:
+    """The dry run without the English corpus: the worker's own aligner loads `bundle` (torchaudio's URL,
+    checkpoint check), computes emissions on 30 s of a fixed song, and the gates' calibration row is read."""
+    from encore_worker.adapters.ml import WhisperXAligner
+    from encore_worker.domain.lyrics import lexical
+
+    began = time.perf_counter()
+    clip = SONGS_DIR / "tfr-chosen" / "reference-vocals.wav"
+    audio, rate = sf.read(clip, dtype="float32", always_2d=True)
+    path = Path(os.environ.get("BENCH_WORK", ".")) / f"en-plumbing-{bundle}.wav"
+    sf.write(path, audio[int(30 * rate) : int(60 * rate)], rate, subtype="FLOAT")
+    emissions = WhisperXAligner(device=device(), model=bundle).emissions(str(path), "en")
+    return {
+        "model": bundle,
+        "songs": 0,
+        "plumbing": "ok",
+        "emission frames": emissions.frames,
+        "vocab": len(emissions.dictionary),
+        "emissions model": emissions.model,
+        "calibrated": lexical.is_calibrated(bundle, "en"),
+        "seconds": round(time.perf_counter() - began, 1),
+    }
+
+
+def arm_align_en_xl(out: Path, clip: float | None) -> None:
+    rows = []
+    for bundle in (EN_SHIPPED, EN_CANDIDATE):
+        print(f"\n=== align-en-xl: {bundle} ===", flush=True)
+        result, peak = run_child(["e2e-en", bundle, str(out)] + (["--clip", str(clip)] if clip else []))
+        rows.append({**result, "peak_mib": peak})
+    columns = [c for c in rows[0] if c != "e2e exit"]
+    note = (
+        "The recorded English set through the shipped run_align path, truth and wrong-text modes, one "
+        "torchaudio bundle a run (both have their own calibration row). GO for XLARGE: lines and Jamendo "
+        "words up, gross 0, no wrong text published, and its time on MPS acceptable."
+    )
+    write_rows(out, "align-en-xl", rows, columns, note)
+
+
+# ── sep-duality ────────────────────────────────────────────────────────────────────────────────────
+
+SEP_CANDIDATES = (
+    "musetric/mel-band-roformer-duality-student-onnx",
+    "musetric/mel-band-roformer-duality-kara2-student-onnx",
+)
+SEP_REFUSED = {
+    "Aname-Tommy/Mel-Band-Roformer_Duality": "a personal upload with .ckpt (pickle) weights only",
+    "musetric/aname-mel-band-roformer-duality-onnx": (
+        "an ONNX re-export of that personal upload, so its publisher is not the model's own"
+    ),
+}
+#: The students' core (model cards): stereo 44.1 kHz, STFT n_fft 2048 / hop 441, one static 1100-frame window.
+SEP_RATE, N_FFT, HOP, CORE_FRAMES = 44100, 2048, 441, 1100
+CORE_SAMPLES = HOP * (CORE_FRAMES - 1)  # a centred STFT of this many samples has exactly CORE_FRAMES frames
+
+
+def overlap_windows(length: int, size: int = CORE_SAMPLES) -> tuple[int, list[int]]:
+    """Half-overlapping window starts covering `length` samples twice everywhere, and the padded length."""
+    step = size // 2
+    padded = max(length + 2 * step, size + step)
+    padded += -(padded - size) % step
+    return padded, list(range(0, padded - size + 1, step))
+
+
+def sep_session(folder: Path) -> tuple[Any, str]:
+    import onnxruntime as ort
+
+    # The Hub cache's files are symlinks into blobs/, which onnxruntime refuses as external data escaping the
+    # model's folder; so the graph and its data are copied side by side first.
+    real = Path(os.environ.get("BENCH_WORK", ".")) / "onnx" / folder.parent.parent.name
+    real.mkdir(parents=True, exist_ok=True)
+    for src in folder.glob("*.onnx*"):
+        if not (real / src.name).is_file() or (real / src.name).stat().st_size != src.stat().st_size:
+            shutil.copyfile(src, real / src.name)
+    graph = next(real.glob("*.onnx"))
+    providers = [p for p in ("CoreMLExecutionProvider",) if p in ort.get_available_providers()]
+    for chosen in ([*providers, "CPUExecutionProvider"], ["CPUExecutionProvider"]):
+        try:
+            session = ort.InferenceSession(str(graph), providers=chosen)
+            return session, session.get_providers()[0]
+        except Exception as failed:  # a provider refusing the graph: the CPU one is the fallback
+            print(f"bench-models: {chosen[0]} refused the graph ({failed}); trying the CPU", file=sys.stderr)
+    raise SystemExit(f"bench-models: onnxruntime cannot load {graph.name}")
+
+
+def onnx_vocals(session: Any, mix: np.ndarray) -> np.ndarray:
+    """`mix` (samples, 2) at 44.1 kHz -> vocals (samples, 2): the host side the model cards describe (STFT,
+    `(freq, stereo)`-interleaved complex input, complex mask, iSTFT), windows half-overlapped, Hann-faded."""
+    import torch
+
+    window = torch.hann_window(N_FFT)
+    padded, starts = overlap_windows(len(mix))
+    step = CORE_SAMPLES // 2
+    audio = np.zeros((padded, 2), dtype=np.float32)
+    audio[step : step + len(mix)] = mix
+    total = np.zeros_like(audio)
+    weight = np.zeros(padded, dtype=np.float32)
+    fade = np.hanning(CORE_SAMPLES).astype(np.float32) + 1e-4
+    output = session.get_outputs()[0].name
+    for start in starts:
+        chunk = torch.from_numpy(np.ascontiguousarray(audio[start : start + CORE_SAMPLES].T))
+        spec = torch.stft(chunk, N_FFT, HOP, window=window, return_complex=True)  # (2, 1025, T)
+        rep = torch.view_as_real(spec).permute(1, 0, 2, 3).reshape(1, 2 * spec.shape[1], CORE_FRAMES, 2)
+        masks = session.run([output], {"stft_repr": rep.numpy()})[0]
+        mask = torch.from_numpy(masks[0]).reshape(spec.shape[1], 2, CORE_FRAMES, 2).permute(1, 0, 2, 3)
+        vocals = torch.istft(
+            spec * torch.view_as_complex(mask.contiguous()), N_FFT, HOP, window=window, length=CORE_SAMPLES
+        )
+        total[start : start + CORE_SAMPLES] += vocals.numpy().T * fade[:, None]
+        weight[start : start + CORE_SAMPLES] += fade
+    return (total / weight[:, None])[step : step + len(mix)]
+
+
+def sep_inputs(work: Path, clip: float | None) -> list[dict[str, str]]:
+    """The 3 fixed songs' stem-built mix and its true stems (prepare.py); a clip cuts 30 s in, one song."""
+    inputs = []
+    for slug in FIXED_SONGS:
+        files = {r: SONGS_DIR / slug / f"reference-{r}.wav" for r in ("mix", "vocals", "instrumental")}
+        if not all(p.is_file() for p in files.values()):
+            continue
+        entry = {"slug": slug, **{r: str(p) for r, p in files.items()}}
+        if clip:
+            for role, src in files.items():
+                audio, rate = sf.read(src, dtype="float32", always_2d=True)
+                dst = work / "inputs" / f"{slug}-{role}.wav"
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                sf.write(dst, audio[int(30 * rate) : int((30 + clip) * rate)], rate, subtype="FLOAT")
+                entry[role] = str(dst)
+        inputs.append(entry)
+        if clip:
+            break
+    if not inputs:
+        raise SystemExit("bench-models: no reference stems: run docs/benchmarks/fetch.py, prepare.py first")
+    return inputs
+
+
+def _shipped_separator(engine: str) -> Any:
+    from encore_worker.adapters import separate
+    from encore_worker.host.hardware import beside_python
+
+    model = "melband-kim-vocal-2" if engine == "melband" else None
+    return separate.build_separator(
+        "torch", engine=engine if engine == "melband" else None, model=model, device=device(),
+        mlx_bin=beside_python("demucs-mlx"), ffmpeg_bin="ffmpeg",
+    )  # fmt: skip
+
+
+def sep_one(model: str, inputs_file: Path, out: Path) -> dict[str, Any]:
+    """One separator over every input: vocals and instrumental SI-SDR against the true stems, the #3955 stem
+    checks, and the real-time factor. A `shipped:` model goes through the worker's own separator."""
+    sys.path.insert(0, str(SEPARATION_SCRIPTS))
+    from bench_3955 import si_sdr, stem_problems
+
+    inputs = json.loads(inputs_file.read_text())
+    revision, provider = "worker default", "worker"
+    session = separator = None
+    if model.startswith("shipped:"):
+        separator = _shipped_separator(model.split(":", 1)[1])
+        if separator is None:
+            raise SystemExit(f"bench-models: the worker cannot build {model} here")
+    else:
+        folder, revision = fetch(model)
+        session, provider = sep_session(folder)
+    work = out / "sep-duality" / model.replace("/", "--").replace(":", "-")
+    shutil.rmtree(work, ignore_errors=True)
+    work.mkdir(parents=True)
+    if separator is not None:  # load the model on a 10 s clip first, so no timed run includes it (bench_3955)
+        warm, rate = sf.read(inputs[0]["mix"], dtype="float32", always_2d=True, frames=10 * SEP_RATE)
+        sf.write(work / "warm.wav", warm, rate, subtype="FLOAT")
+        separator.separate(str(work / "warm.wav"), str(work / "warm"))
+    took = audio_sec = 0.0
+    vocal_sdr, inst_sdr, problems = [], [], []
+    for entry in inputs:
+        mix, rate = sf.read(entry["mix"], dtype="float32", always_2d=True)
+        began = time.perf_counter()
+        if separator is not None:
+            stems = separator.separate(entry["mix"], str(work / entry["slug"]))
+            vocals = None
+            if stems.vocals_path:
+                vocals = sf.read(stems.vocals_path, dtype="float32", always_2d=True)[0]
+            inst = sf.read(stems.instrumental_path, dtype="float32", always_2d=True)[0]
+        else:
+            if rate != SEP_RATE or mix.shape[1] != 2:
+                raise SystemExit(f"bench-models: {entry['mix']} is not 44.1 kHz stereo")
+            vocals = onnx_vocals(session, mix)
+            inst = mix - vocals
+            sf.write(work / f"{entry['slug']}-vocals.wav", vocals, rate, subtype="FLOAT")
+            sf.write(work / f"{entry['slug']}-instrumental.wav", inst, rate, subtype="FLOAT")
+        took += time.perf_counter() - began
+        audio_sec += len(mix) / rate
+        for role, est in (("vocals", vocals), ("instrumental", inst)):
+            problems += [f"{entry['slug']} {p}" for p in stem_problems(role, est, rate, len(mix), rate)]
+        truth_v = sf.read(entry["vocals"], dtype="float32", always_2d=True)[0]
+        truth_i = sf.read(entry["instrumental"], dtype="float32", always_2d=True)[0]
+        if vocals is not None:
+            vocal_sdr.append(si_sdr(truth_v, vocals))
+        inst_sdr.append(si_sdr(truth_i, inst))
+
+    def med(values: Sequence[float]) -> float | None:
+        return round(float(np.median(values)), 2) if values else None
+
+    return {
+        "model": model,
+        "revision": revision,
+        "provider": provider,
+        "songs": len(inputs),
+        "vocals si-sdr": med(vocal_sdr),
+        "inst si-sdr": med(inst_sdr),
+        "rtf": round(took / audio_sec, 3) if audio_sec else None,
+        "seconds": round(took, 1),
+        "checks": "pass" if not problems else "; ".join(problems[:3]),
+    }
+
+
+def arm_sep_duality(out: Path, clip: float | None) -> None:
+    for repo, why in SEP_REFUSED.items():
+        print(f"bench-models: REFUSED {repo}: {why}", flush=True)
+    inputs = sep_inputs(out / "sep-duality", clip)
+    inputs_file = out / "sep-inputs.json"
+    inputs_file.write_text(json.dumps(inputs), encoding="utf-8")
+    controls = ["shipped:melband"] if sys.platform == "darwin" else []
+    rows = []
+    for model in (*controls, "shipped:htdemucs", *SEP_CANDIDATES):
+        print(f"\n=== sep-duality: {model} ===", flush=True)
+        result, peak = run_child(["sep-one", model, str(inputs_file), str(out)])
+        rows.append({**result, "peak_mib": peak})
+    columns = ["model", "provider", "songs", "vocals si-sdr", "inst si-sdr", "rtf", "seconds", "checks"]
+    note = (
+        "The 3 fixed songs' stem-built mix; SI-SDR (dB) of each stem against the producer's true stem, "
+        "median over songs. The students run as the ONNX core with the host-side STFT their cards give; "
+        "the kara2 student's lead/backing split is not scored. GO for a student: both SI-SDRs at or above "
+        "the shipped Mac separator's (melband), every check passing; then wire it into the worker and run "
+        "bench-3955.sh."
+    )
+    write_rows(out, "sep-duality", rows, [*columns, "peak_mib"], note)
+
+
 # ── shift ──────────────────────────────────────────────────────────────────────────────────────────
 
 SEMITONES = (-5, -3, -1, 1, 3, 5)
@@ -740,25 +1047,15 @@ def arm_shift(out: Path, clip: float | None) -> None:
 # ── refused arms ───────────────────────────────────────────────────────────────────────────────────
 
 REFUSED_ARMS = {
-    "sep-duality": (
-        "MelBand Duality v1 is a personal upload with .ckpt (pickle) weights only; the musetric students' "
-        "safetensors need musetric's own model code (custom bands, pooling), which no installed package has. "
-        "No separation candidate meets official org + safetensors + no remote code."
-    ),
     "sep-cpu": "SCNet XL IHF ships .ckpt (pickle) weights only, from a personal release.",
     "sep-ceiling": "BS-RoFormer Leap Xe is a personal upload with no licence and .ckpt (pickle) weights.",
-    "align-en-xl": (
-        "HUBERT_ASR_XLARGE is a torchaudio .pth (pickle) bundle; its safetensors twin on the Hub "
-        "(facebook/hubert-xlarge-ls960-ft) is a HubertForCTC the worker's aligner does not load, and the "
-        "calibration row belongs to the torchaudio bundle."
-    ),
 }
-ARMS = ("asr", "vad", "align-ja", "shift", *REFUSED_ARMS)
+ARMS = ("asr", "vad", "align-ja", "align-en-xl", "sep-duality", "shift", *REFUSED_ARMS)
 
 
 def main(argv: Sequence[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    ap.add_argument("arm", choices=(*ARMS, "asr-one", "vad-one", "e2e-ja"))
+    ap.add_argument("arm", choices=(*ARMS, "asr-one", "vad-one", "e2e-ja", "e2e-en", "sep-one"))
     ap.add_argument("rest", nargs="*")
     ap.add_argument("--out", default=os.environ.get("BENCH_OUT") or str(Path.home() / "encore-bench-models"))
     ap.add_argument("--clip", type=float, default=None, help="cut every input to this many seconds (dry run)")
@@ -772,6 +1069,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     if args.arm == "e2e-ja":
         e2e_ja(args.rest[0], Path(args.rest[1]), args.clip)
         return
+    if args.arm == "e2e-en":
+        e2e_en(args.rest[0], Path(args.rest[1]), args.clip)
+        return
+    if args.arm == "sep-one":
+        print(json.dumps(sep_one(args.rest[0], Path(args.rest[1]), Path(args.rest[2]))))
+        return
     if args.arm in REFUSED_ARMS:
         raise Refused(f"{args.arm}: {REFUSED_ARMS[args.arm]} See docs/benchmarks/MODEL-SURVEY.md §7.")
     out = Path(args.out)
@@ -782,6 +1085,10 @@ def main(argv: Sequence[str] | None = None) -> None:
         (arm_asr if args.arm == "asr" else arm_vad)(out, cases)
     elif args.arm == "align-ja":
         arm_align_ja(out, args.clip)
+    elif args.arm == "align-en-xl":
+        arm_align_en_xl(out, args.clip)
+    elif args.arm == "sep-duality":
+        arm_sep_duality(out, args.clip)
     else:
         arm_shift(out, args.clip)
 

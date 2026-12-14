@@ -4,17 +4,19 @@
 #   bash docs/benchmarks/model-survey/bench-models.sh asr        # Whisper base vs turbo vs Qwen3-ASR
 #   bash docs/benchmarks/model-survey/bench-models.sh vad        # pyannote vs Silero v6 vs RMS, ASR fallback
 #   bash docs/benchmarks/model-survey/bench-models.sh align-ja   # ja alignment: shipped vs reazon wav2vec2
+#   bash docs/benchmarks/model-survey/bench-models.sh align-en-xl  # en alignment: HUBERT_ASR_LARGE vs XLARGE
+#   bash docs/benchmarks/model-survey/bench-models.sh sep-duality  # melband/htdemucs vs the Duality students
 #   bash docs/benchmarks/model-survey/bench-models.sh shift      # Rubber Band: shipped R2 vs formant vs R3
 #
 # 1. Sets up the worker as dev.sh does (`dev.sh --no-start`), unless BENCH_SETUP=0.
 # 2. Fetches the 3 fixed songs' stems (docs/benchmarks/fetch.py) and builds their references (prepare.py).
 # 3. Runs the arm (bench_models.py): every model it downloads passes the trust rule first (official org,
-#    safetensors only, no remote code); it prints the metrics and writes results-<arm>.md and a results.jsonl
-#    row per model into BENCH_OUT.
+#    safetensors or ONNX only, no remote code; torchaudio's own bundles load as the worker loads them); it
+#    prints the metrics and writes results-<arm>.md and a results.jsonl row per model into BENCH_OUT.
 #
 # The corpus arms also read the alignment bench root (ENCORE_BENCH_ROOT, default ~/encore-bench): asr and vad
-# add every Jamendo, caption and AMLL song with a vocals stem there; align-ja needs the AMLL ja songs.
-# sep-duality, sep-cpu, sep-ceiling and align-en-xl exit 2: no candidate passes the trust rule (the survey, §7).
+# add every Jamendo, caption and AMLL song with a vocals stem there; align-ja needs the AMLL ja songs and
+# align-en-xl the recorded English set. sep-cpu and sep-ceiling exit 2: no candidate passes the trust rule.
 #
 # Environment (all optional):
 #   BENCH_OUT      results folder (default ~/encore-bench-models); results.jsonl accumulates across runs
@@ -38,7 +40,7 @@ die() {
 say() { printf '\n=== %s ===\n' "$*"; }
 
 case "$ARM" in
-asr | vad | align-ja | shift | sep-duality | sep-cpu | sep-ceiling | align-en-xl) ;;
+asr | vad | align-ja | align-en-xl | sep-duality | shift | sep-cpu | sep-ceiling) ;;
 *) die "usage: bench-models.sh asr|vad|align-ja|shift (see docs/benchmarks/MODEL-SURVEY.md §7)" ;;
 esac
 cd "$ROOT"

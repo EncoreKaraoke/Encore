@@ -11,8 +11,9 @@ The rules every verdict follows:
   `MMS_FA` (CC-BY-NC), which the owner cleared for the zh/ko lane; it is noted, not repeated.
 - **Text gates need CTC emissions** (`lexical.py` lift, `margin.py` grade, `generate.py` decode). A model with no frame
   posteriors can time words but cannot replace the bundle the gates read.
-- **Trust.** Official org over personal upload; safetensors over pickle (`.ckpt`, `.pth`, `.bin`, `.nemo`); no
-  `trust_remote_code`. The bench refuses a pickle-only candidate outright (§7).
+- **Trust.** Official org over personal upload; safetensors or ONNX over pickle (`.ckpt`, `.pth`, `.bin`, `.nemo`);
+  no `trust_remote_code`. The bench refuses a pickle-only candidate outright, except torchaudio's own pipeline
+  bundles, which the worker already loads (§7).
 
 Qwen3-ForcedAligner, Nemotron-3.5-ForcedAligner-Ultra-V2 and Cohere Transcribe 2.0 are already being vetted and benched
 in a separate timing/ASR workstream. They are surveyed below so the picture is complete, but they are **not** arms in
@@ -153,16 +154,16 @@ Every number below except the lyrics-research rows is on speech; singing is hard
 Ranked by expected quality or pick-to-ready gain per hour of bench time. Arms the separate timing/ASR workstream owns
 are excluded.
 
-The bench downloads only from an official org, only safetensors, and never runs remote code (§7). Four arms pass
-that rule, and four have no candidate that does. The refused arms keep their rank, so it is clear what the rule
-costs.
+The bench downloads only from an official org, only safetensors or ONNX, and never runs remote code; torchaudio's
+own bundles load as the worker loads them (§7). Six arms pass that rule, and two have no candidate that does. The
+refused arms keep their rank, so it is clear what the rule costs.
 
 | Rank | Arm | Why | Bench time | Under the trust rule |
 |---|---|---|---|---|
-| 1 | **sep-duality**: MelBand Duality v1 and the musetric student vs Kim MelBand | Stems feed alignment, ASR and the TV track; +0.3 to +1 dB vocals is the largest quality step with a clean licence | ~1.5 h | **Refused**: Duality v1 is a personal `.ckpt`; the musetric students' safetensors need musetric's own model code |
+| 1 | **sep-duality**: MelBand Duality v1 and the musetric student vs Kim MelBand | Stems feed alignment, ASR and the TV track; +0.3 to +1 dB vocals is the largest quality step with a clean licence | ~1.5 h | Runs the two musetric students as ONNX (vocals, and kara2) against melband and htdemucs. Duality v1 itself stays refused: a personal `.ckpt`, and its ONNX build is a re-export by another publisher |
 | 2 | **align-ja**: `reazon-research/japanese-wav2vec2-large-rs35kh` vs today's ja bundle | ja is the weakest lane (89.66 % lines, 82.03 % syllables); safetensors, official org, CTC so gates keep working | ~0.5 h (+ a calibration row) | Runs |
 | 3 | **sep-cpu**: SCNet XL IHF vs htdemucs on CPU | Directly moves the warm-CPU pick-to-ready key result: about half htdemucs' CPU time with better vocals | ~1.5 h | **Refused**: `.ckpt` only, personal release |
-| 4 | **align-en-xl**: `HUBERT_ASR_XLARGE` vs `HUBERT_ASR_LARGE` on MPS | Calibrated, and the harness takes `--model`. Small expected gain, so cheap to settle | ~0.7 h | **Refused**: a torchaudio `.pth` bundle; the safetensors twin is a `HubertForCTC` the aligner does not load |
+| 4 | **align-en-xl**: `HUBERT_ASR_XLARGE` vs `HUBERT_ASR_LARGE` on MPS | Calibrated, and the harness takes `--model`. Small expected gain, so cheap to settle | ~0.7 h | Runs: torchaudio's own bundle, loaded through the worker's aligner as `HUBERT_ASR_LARGE` is |
 | 5 | **asr**: whisper-large-v3-turbo and Qwen3-ASR 0.6B/1.7B vs the shipped Whisper base | First WER we have ever measured; Qwen3-ASR halves Whisper-v3's Chinese singing WER | ~1.5 h | Runs (transformers on MPS; the mlx-community ports are not official) |
 | 6 | **vad**: RMS on stem and Silero v6 vs pyannote, inside the ASR fallback | Speed of the fallback path; quality judged by the ASR arm's WER | ~0.5 h | Runs (Silero is the ONNX file faster-whisper already ships) |
 | 7 | **shift**: Rubber Band shipped settings vs formant-preserved vs R3 | Per-key render time, interval check and a listening check | ~0.3 h | Runs (R3 only where the `rubberband` CLI is installed) |
@@ -200,16 +201,19 @@ one row per model to `results.jsonl` in `BENCH_OUT` (default `~/encore-bench-mod
 
 **The trust rule**, applied by `fetch` to every model the bench downloads:
 
-- The publisher is an official org on the allowlist (`openai`, `Qwen`, `reazon-research`). Personal accounts and
-  re-uploads are refused.
-- The weights are safetensors. Only safetensors, config, vocabulary and template files are downloaded. A repo
-  without safetensors is refused, and so is a download that turns out to hold a pickle.
-- No remote code: a repo shipping `.py` files or an `auto_map` is refused. Every load passes
+- The publisher is an official org on the allowlist (`openai`, `Qwen`, `reazon-research`, `musetric` for its own
+  Duality students). Personal accounts and re-uploads are refused.
+- The weights are safetensors or ONNX (a graph and its external data file, run by onnxruntime's own kernels; no
+  custom-op library is registered). Only those, config, vocabulary and template files are downloaded. A repo with
+  neither is refused, and so is a download that turns out to hold a pickle.
+- No remote code: a repo shipping `.py` files or an `auto_map` is refused. Every transformers load passes
   `use_safetensors=True, trust_remote_code=False`.
 - The row records the resolved commit.
+- The one pickle exception: torchaudio's own pipeline bundles (`HUBERT_ASR_LARGE`, `HUBERT_ASR_XLARGE`), a
+  first-party publisher in the format the worker already ships, fetched and loaded by the worker's own aligner.
 
-Models the worker already ships (the `shipped:` rows: Whisper base, its pyannote VAD, today's ja bundle) load
-exactly as production loads them, as the baseline.
+Models the worker already ships (the `shipped:` rows: Whisper base, its pyannote VAD, today's ja bundle, htdemucs
+and, on a Mac, melband) load exactly as production loads them, as the baseline.
 
 | Arm | One command | Data | Bar to GO | Est. time (M5 Pro) |
 |---|---|---|---|---|
@@ -217,7 +221,9 @@ exactly as production loads them, as the baseline.
 | asr | `bash docs/benchmarks/model-survey/bench-models.sh asr` | 3 fixed songs' artist vocals + every Jamendo, caption and AMLL song with a vocals stem | WER/CER below shipped on every language, no song's text gone | 1.5 h |
 | vad | `bash docs/benchmarks/model-survey/bench-models.sh vad` | same as asr | WER/CER not worse than shipped; fallback time down | 0.5 h |
 | shift | `bash docs/benchmarks/model-survey/bench-models.sh shift` | 3 fixed songs' vocals and instrumental, ±1/±3/±5 semitones | every check passes, every interval right, and it sounds better on vocals | 0.3 h |
-| sep-duality, sep-cpu, sep-ceiling, align-en-xl | `bash docs/benchmarks/model-survey/bench-models.sh <arm>` | — | exits 2 with the reason (§6) | — |
+| sep-duality | `bash docs/benchmarks/model-survey/bench-models.sh sep-duality` | 3 fixed songs' stem-built mix; the students as the ONNX core with the host-side STFT (n_fft 2048, hop 441, 1100-frame windows half-overlapped) their cards give | vocals and instrumental SI-SDR at or above melband's, every check passes; then wire the student into the worker and run `bench-3955.sh` for pick-to-ready | 1.5 h |
+| align-en-xl | `bash docs/benchmarks/model-survey/bench-models.sh align-en-xl` | the recorded English set under the bench root, through `e2e.py --level run_align --modes truth,wrongtext --model <bundle>` | lines ±500 and Jamendo words up, gross 0, no wrong text published; time on MPS acceptable | 0.7 h |
+| sep-cpu, sep-ceiling | `bash docs/benchmarks/model-survey/bench-models.sh <arm>` | — | exits 2 with the reason (§6) | — |
 
 Run one arm at a time: parallel alignment runs thrash. `BENCH_CLIP=30` runs any arm on one 30 s clip as a dry run.
 
@@ -230,4 +236,6 @@ They prove each arm end to end. They are not readings: one 30 s clip decides not
 | vad | shipped pyannote, Silero v6 ONNX, RMS on the stem | all three ran; WER 25.0 / 25.0 / 17.9 % |
 | align-ja | shipped bundle and reazon, loaded through the worker's own resolution | both load, emit on a 30 s clip and have a calibration row; no AMLL corpus on that host, so `e2e.py` did not run |
 | shift | shipped R2 and formant-preserved (no `rubberband` CLI there, so no R3) | 18 renders, every interval right, every check passed |
-| sep-cpu | — | exits 2 with the reason |
+| sep-duality | shipped htdemucs (no melband off a Mac), both musetric students on onnxruntime's CPU provider | vocals SI-SDR 6.46 / 8.86 / 8.50 dB, instrumental 12.1 / 14.3 / 14.0 dB; RTF 0.71 / 2.88 / 2.88; peak 1.2 / 2.4 / 2.2 GiB; every check passed |
+| align-en-xl | `HUBERT_ASR_LARGE` and `HUBERT_ASR_XLARGE` through the worker's aligner | both emit 1500 frames on a 30 s clip and have a calibration row; peak 3.0 / 7.8 GiB; no English corpus on that host, so `e2e.py` did not run |
+| sep-cpu, sep-ceiling | — | exit 2 with the reason |

@@ -37,7 +37,8 @@ def test_an_official_safetensors_repo_passes() -> None:
     ("repo", "files", "config", "says"),
     [
         ("17slever17/Nemotron-3.5-ForcedAligner-Ultra-V2", ["model.safetensors"], None, "not an official"),
-        ("Qwen/x", ["pytorch_model.bin", "config.json"], {}, "no .safetensors weights (has .bin)"),
+        ("Qwen/x", ["pytorch_model.bin", "config.json"], {}, "no .safetensors or .onnx weights (has .bin)"),
+        ("Aname-Tommy/Mel-Band-Roformer_Duality", ["model.ckpt"], None, "not an official org"),
         ("Qwen/x", ["model.safetensors", "modeling_x.py"], {}, "trust_remote_code"),
         ("Qwen/x", ["model.safetensors"], {"auto_map": {"AutoModel": "x.X"}}, "trust_remote_code"),
         ("loose-file", ["model.safetensors"], None, "not an official org"),
@@ -57,10 +58,37 @@ def test_a_download_with_a_pickle_in_it_is_found(tmp_path: Path) -> None:
     assert bm.pickles_in(tmp_path) == ["sub/head.pt"]
 
 
-def test_refused_arms_exit_2() -> None:
+def test_an_official_onnx_repo_passes_and_its_graph_and_data_are_downloaded() -> None:
+    files = [".gitattributes", "README.md", "core_t1100.onnx", "core_t1100.onnx.data"]
+    assert bm.vet("musetric/mel-band-roformer-duality-student-onnx", files, None) == []
+    assert {"*.onnx", "*.onnx.data"} <= set(bm.DOWNLOAD_PATTERNS)
+    assert not any(p.endswith(bm.PICKLE_SUFFIXES) for p in bm.DOWNLOAD_PATTERNS)
+
+
+@pytest.mark.parametrize("arm", ["sep-cpu", "sep-ceiling"])
+def test_refused_arms_exit_2(arm: str) -> None:
     with pytest.raises(SystemExit) as stopped:
-        bm.main(["sep-cpu"])
+        bm.main([arm])
     assert stopped.value.code == 2
+
+
+def test_only_torchaudio_bundles_load_as_pickles(tmp_path: Path) -> None:
+    assert {"HUBERT_ASR_LARGE", "HUBERT_ASR_XLARGE"} == bm.TORCHAUDIO_BUNDLES
+    with pytest.raises(SystemExit) as stopped:
+        bm.e2e_en("some/checkpoint.pt", tmp_path, 30.0)
+    assert stopped.value.code == 2
+
+
+@pytest.mark.parametrize("length", [1, 100_000, bm.CORE_SAMPLES, 3 * bm.CORE_SAMPLES + 7])
+def test_the_separation_windows_cover_every_sample_twice(length: int) -> None:
+    padded, starts = bm.overlap_windows(length)
+    cover = np.zeros(padded, dtype=int)
+    for start in starts:
+        assert start + bm.CORE_SAMPLES <= padded
+        cover[start : start + bm.CORE_SAMPLES] += 1
+    step = bm.CORE_SAMPLES // 2
+    # 3 where an odd-sized window's last sample meets the next window's first.
+    assert (cover[step : step + length] >= 2).all()
 
 
 def test_error_rates_are_wer_for_english_and_cer_for_cjk() -> None:
