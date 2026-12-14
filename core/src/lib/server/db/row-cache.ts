@@ -1,8 +1,8 @@
 // #4245, #4346: the room's settings rows and its `rooms` row were read from SQLite dozens of times per join, line op
 // and song second. Each is kept after its first read until a write could change it. Writes are seen on the SQLite
 // handle itself, under drizzle and raw SQL alike: one that names a table forgets that table's rows, and one it cannot
-// name (raw SQL past the pattern, `exec`, a transaction's start or end) forgets every row. No row is kept inside a
-// transaction, so a rolled-back write is never served. A write from another process (the sqlite3 CLI) is not seen.
+// name (raw SQL past the pattern, `exec`) forgets every row. No row is kept inside a transaction, so a rolled-back
+// write is never served. A write from another process (the sqlite3 CLI) is not seen.
 import type { Database, Statement } from 'bun:sqlite';
 
 // On the handle, not in this module: a SvelteKit route's bundle has its own copy of this file (#4336).
@@ -57,7 +57,6 @@ export function watchWrites(sqlite: Database): Map<string, unknown> {
 	const query = s.query.bind(s);
 	const exec = s.exec.bind(s);
 	const run = s.run.bind(s);
-	const transaction = s.transaction.bind(s);
 	s.prepare = ((sql: string, ...rest: unknown[]) =>
 		watched(kept, sql, prepare(sql, ...(rest as [])))) as typeof s.prepare;
 	s.query = ((sql: string) => watched(kept, sql, query(sql))) as typeof s.query;
@@ -77,16 +76,9 @@ export function watchWrites(sqlite: Database): Map<string, unknown> {
 			forget(kept, null);
 		}
 	}) as typeof s.run;
-	// The wrapper runs inside BEGIN and before COMMIT or ROLLBACK; nothing is kept in between (`readOnce`).
-	s.transaction = ((fn: (...a: unknown[]) => unknown) =>
-		transaction(function (this: unknown, ...a: unknown[]) {
-			forget(kept, null);
-			try {
-				return fn.apply(this, a);
-			} finally {
-				forget(kept, null);
-			}
-		})) as typeof s.transaction;
+	// A transaction's start and end forget nothing: a row kept before it is committed, each write inside it forgets its
+	// table, and no row read inside one is kept (`readOnce`), so a rollback leaves nothing stale. Every command runs in
+	// one (#5428), so forgetting there would read the settings again on each.
 	return kept;
 }
 

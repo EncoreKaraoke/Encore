@@ -1,4 +1,4 @@
-// Mutate -> rev bumps -> async persist -> reload-from-db equals memory.
+// Mutate -> rev bumps -> persist -> reload-from-db equals memory.
 import { test, expect, jest, spyOn } from 'bun:test';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { AuthoritativeState } from '$lib/server/state/store';
@@ -116,7 +116,7 @@ test('write-behind: the UPDATE arm round-trips ALL playback fields on a SECOND f
 	expect(reloaded.playback.guideLevel).toBe(0.4);
 });
 
-test('debounced flush coalesces a burst into persisted state', async () => {
+test('a burst of changes is all on disk', async () => {
 	const db = seedRows(migratedDb(), { media: [1, 2, 3, 4, 5].map((i) => `m-a${i}`) });
 	const s = new AuthoritativeState(sqlitePersistence(db, TEST_ROOM), 20);
 	for (let i = 1; i <= 5; i++) s.applyQueueOp({ op: 'line.add', entry: entry('a', i) });

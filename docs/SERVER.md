@@ -1015,15 +1015,30 @@ queue and playback state was actually lost.
     pure functions of the room as read. `decide` refuses the op or names the one engine command it sends, and as
     whom. `settle` reads the room after it ran and picks the notice and whether a skip earns its Undo. The shell
     (`playback-cmd.ts`) reads the room, runs the command and mints the token. The engine still changes the room and
-    publishes from inside, so `decide` doesn't yet return the next room; that waits for slice 4's plain room snapshot.
-    Every stage timer (the intro, the start confirm, the failure hold, the end watch) runs through `HubDeps.setTimer`,
-    the one place slice 4 wraps a timer's work in the room's write.
+    publishes from inside, so `decide` doesn't yet return the next room; that waits for slice 6, with one revision per
+    command. Every stage timer (the intro, the start confirm, the failure hold, the end watch) runs through `later`
+    in `player.ts`, which runs its work in one transaction (below).
   - **Queue commands (`hub.ts` `decideQueue`).** The line ops' rules are one pure decision too: refused, re-acked
     with nothing applied (entered in the op ledger or not, the room resynced or not), or applied once the song a new
     turn needs is made. `runQueueCommand` is its shell: the ledger, the job, the write, the hooks, the broadcast.
     Every validator takes `RoomRead`, the hub's context without its writer hooks and with the state's reads only
     (the line, playback and the stage count), so the type checker keeps the rules pure and a test hands them plain
     rows.
+  - <a id="one-transaction-per-command"></a>**One transaction per command (slice 4, `state.atomically`).**
+    - A socket command and a stage timer's work each run in one SQLite transaction. The transaction holds every write
+      the command makes: a sung record, a job, the cheers. The line and playback rows are written once, at its end, as
+      a row diff (`state/persistence.ts`).
+    - A change outside a command (an HTTP route, a job's event) is written at once. Only the TV's position reports,
+      about 4 a second, wait `flushDelayMs` (250 ms) and go out as one write.
+    - A command that throws rolls all of it back. Memory keeps what the command did until slice 6, so the line is
+      written again on the retry timer, as the room is resynced to it.
+    - A failed line write on its own (a full disk) rolls back to its savepoint and is retried with backoff. The
+      command's other writes still land, and a stage timer's failure never throws.
+    - The row diff writes only the turns that changed. One changed turn costs about 2 ms where the old full replace
+      cost 3.5–13 ms (10–60 turns, on file). The write rate is the command rate plus at most 4 position writes a second,
+      the same ceiling the 250 ms window set.
+    - The settings row cache (`db/row-cache.ts`) no longer forgets every row at a transaction's start and end. Each
+      write still forgets its table, and nothing read inside a transaction is kept.
   - <a id="skip-a-break"></a>**Skip a break (#5676, 03 D-05).** Anyone can skip a long instrumental gap: the intro,
     a solo, or the outro. The gaps come from the lyric doc. Lines are aligned on the vocals stem, so a line ends where
     the voice stops, and no other detector runs. `lyric-gaps.ts` holds the one rule, shared with the TV's Instrumental
