@@ -75,6 +75,14 @@ def test_parakeet_is_fetched_as_safetensors_and_its_nemo_is_never_downloaded(tmp
     assert bm.pickles_in(tmp_path) == ["parakeet-tdt-0.6b-v3.nemo"]  # fetch refuses a download holding one
 
 
+def test_an_auto_map_in_any_downloaded_json_is_found(tmp_path: Path) -> None:
+    (tmp_path / "config.json").write_text('{"model_type": "x"}')
+    (tmp_path / "tokenizer.json").write_text('{"model": {"vocab": {"auto_map": 7}}}')  # a token, not code
+    (tmp_path / "processor_config.json").write_text('{"tokenizer": {"auto_map": {"AutoTokenizer": "x"}}}')
+    (tmp_path / "tokenizer_config.json").write_text('{"auto_map": {"AutoTokenizer": ["o/r--t.T", null]}}')
+    assert bm.remote_code_in(tmp_path) == ["processor_config.json", "tokenizer_config.json"]
+
+
 @pytest.mark.parametrize("arm", ["sep-cpu", "sep-ceiling"])
 def test_refused_arms_exit_2(arm: str) -> None:
     with pytest.raises(SystemExit) as stopped:

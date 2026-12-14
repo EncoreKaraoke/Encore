@@ -207,8 +207,9 @@ one row per model to `results.jsonl` in `BENCH_OUT` (default `~/encore-bench-mod
 - The weights are safetensors or ONNX (a graph and its external data file, run by onnxruntime's own kernels; no
   custom-op library is registered). Only those, config, vocabulary and template files are downloaded. A repo with
   neither is refused, and so is a download that turns out to hold a pickle.
-- No remote code: a repo shipping `.py` files or an `auto_map` is refused. Every transformers load passes
-  `use_safetensors=True, trust_remote_code=False`.
+- No remote code: a repo shipping `.py` files is refused, and so is any downloaded config, processor or
+  tokenizer JSON with an `auto_map`. Every transformers model load passes
+  `use_safetensors=True, trust_remote_code=False`, and every processor load `trust_remote_code=False`.
 - The row records the resolved commit.
 - The one pickle exception: torchaudio's own pipeline bundles (`HUBERT_ASR_LARGE`, `HUBERT_ASR_XLARGE`), a
   first-party publisher in the format the worker already ships, fetched and loaded by the worker's own aligner.

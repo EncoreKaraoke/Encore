@@ -26,7 +26,8 @@
 #   BENCH_PYTHON   the interpreter (default worker/.venv/bin/python)
 #   BENCH_COHERE_PYTHON  asr: an interpreter with transformers >= 5.27 (default: BENCH_OUT/venv-cohere, built once)
 #
-# Times on an M5 Pro, full corpus: asr ~1.5 h, vad ~0.5 h, align-ja ~0.5 h, shift ~0.3 h.
+# Times on an M5 Pro, full corpus (MODEL-SURVEY.md §7): asr ~2 h, vad ~0.5 h, align-ja ~0.5 h,
+# align-en-xl ~0.7 h, sep-duality ~1.5 h, shift ~0.3 h.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -42,7 +43,7 @@ say() { printf '\n=== %s ===\n' "$*"; }
 
 case "$ARM" in
 asr | vad | align-ja | align-en-xl | sep-duality | shift | sep-cpu | sep-ceiling) ;;
-*) die "usage: bench-models.sh asr|vad|align-ja|shift (see docs/benchmarks/MODEL-SURVEY.md §7)" ;;
+*) die "usage: bench-models.sh asr|vad|align-ja|align-en-xl|sep-duality|shift|sep-cpu|sep-ceiling (MODEL-SURVEY.md §7)" ;;
 esac
 cd "$ROOT"
 
@@ -64,7 +65,8 @@ if [ "$ARM" = asr ] && [ -z "${BENCH_COHERE_PYTHON:-}" ]; then
 		command -v uv >/dev/null 2>&1 || die "missing uv on PATH (needed for Cohere Transcribe's own venv)"
 		say "Cohere Transcribe's own venv (transformers 5.27.1), apart from the worker's"
 		uv venv -q --allow-existing --python 3.12 "$COHERE_VENV" || die "could not create $COHERE_VENV"
-		uv pip install -q --python "$COHERE_VENV/bin/python" "transformers==5.27.1" torch soundfile numpy ||
+		uv pip install -q --python "$COHERE_VENV/bin/python" \
+			"transformers==5.27.1" "torch==2.15.0" "numpy==2.5.5" "soundfile==0.14.0" ||
 			die "could not install Cohere Transcribe's venv"
 	fi
 	export BENCH_COHERE_PYTHON="$COHERE_VENV/bin/python"
