@@ -3,6 +3,7 @@ import { json, type Handle, type HandleServerError } from '@sveltejs/kit';
 import { fromOurOrigin, isJsonBody } from '$lib/server/http/same-origin';
 import { adminRefused, needsAdmin } from '$lib/server/host-gate';
 import { attachCaller } from '$lib/server/http/caller';
+import { getApp } from '$lib/server/app';
 import { reportError } from '$lib/error-report';
 import { FONT_PRELOAD_HEADER } from '$lib/design/fonts';
 // Server-only, so the string never reaches a client bundle.
@@ -23,7 +24,9 @@ export const handle: Handle = async ({ event, resolve }) => {
 	attachCaller(event);
 	// Every unsafe method on every path, matched route or not, so no spelling of a path skips it.
 	if (!SAFE_METHODS.has(request.method)) {
-		if (!fromOurOrigin(request, url)) return json({ error: 'request from another site refused' }, { status: 403 });
+		// The app server.ts built at boot (a dev server builds it here, as the route would): its saved join address.
+		if (!fromOurOrigin(request, url, getApp().settings))
+			return json({ error: 'request from another site refused' }, { status: 403 });
 		if (!isJsonBody(request)) return json({ error: 'send application/json' }, { status: 415 });
 	}
 	const fixture = fixtures && (await fixtures.handleFixture(event));

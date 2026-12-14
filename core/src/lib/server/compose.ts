@@ -440,6 +440,7 @@ export function composeApp(): EncoreApp {
 		publish: () => {},
 		toWorker: () => {},
 		outbox: quietOutbox(),
+		serverHub: (actorSingerId) => serverHub(app, actorSingerId),
 		syncRoom: () => app.publish(roomSync()),
 		upForGrabs: grabsSource({
 			enabled: () => app.settings.getRoom(app.activeRoomId).upForGrabs,

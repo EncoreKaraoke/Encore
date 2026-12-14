@@ -12,8 +12,9 @@ export const POST: RequestHandler = async ({ cookies, request, url, locals }) =>
 	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	if (locals.caller.adminVia !== 'key') return apiError(403, 'forbidden', { need: 'key' });
-	const key = getApp().hostKey.rotate(cookies.get(ADMIN_COOKIE));
+	const app = getApp();
+	const key = app.hostKey.rotate(cookies.get(ADMIN_COOKIE));
 	if (!key) return apiError(409, 'stale', { fixed: 'true' });
-	console.log(adminLinkLine(joinOrigin(request, url), key));
+	console.log(adminLinkLine(joinOrigin(request, url, app.settings), key));
 	return json({ ok: true, data: { rotated: true } });
 };

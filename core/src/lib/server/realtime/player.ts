@@ -23,10 +23,10 @@ import { partnerNotReady, turnRole } from './duet-op';
 import { HELD_SEC, REANCHOR_SEC } from './playhead-jump';
 import { firstLineSec } from './lead-in';
 import { playableMadeKey } from '../media/made-keys';
-import { perApp } from '../per-app';
+import { inIntro, roomOf } from './stage-room';
 
-/** The numbers the stage's timers check, and below, its per-room state (the start confirm, the failure hold, the
- *  intro, the TV's playhead anchor) in a perApp slot. Both on globalThis because server.ts and the SvelteKit bundle each
+/** The numbers the stage's timers check, and in stage-room.ts, its per-room state (the start confirm, the failure
+ *  hold, the intro, the TV's playhead anchor) in a perApp slot. Both on globalThis because server.ts and the SvelteKit bundle each
  *  load their own copy of this module: a route's skip and a socket's read must see one hold and one intro (#2663), as
  *  night-end's state is (#2646). */
 const STAGE_KEY = Symbol.for('encore.playerStage');
@@ -42,26 +42,6 @@ const stage = ((globalThis as Record<symbol, unknown>)[STAGE_KEY] ??= {
 	introCount: 0,
 	endCount: 0
 } satisfies Stage) as Stage;
-
-/** One room's stage, keyed by its state; a field is absent while the room has none. */
-interface RoomStage {
-	awaiting?: { id: string; n: number };
-	heldForNotice?: { id: string; hold: number; failedId: string };
-	/** The fallback came while NO TV was connected: the song stays paused (nobody could hear it, and no phone is told
-	 *  "You're up" for it) until a TV says hello, and then starts from 0 with that TV's card. */
-	fallbackDue?: boolean;
-	introFor?: { id: string; n: number };
-	/** The song on the lead-in path (DL-OWN-22) and when T-03 hands it to T-04; `headRev`: the playhead it started on. */
-	leadIn?: { id: string; until: number; headRev: number };
-	/** The turn a pause took out of its intro (#4641). */
-	pausedIntro?: string;
-	/** #3586: where the room's TV playhead was last told to it, and when. */
-	anchor?: { entryId: string; sec: number; at: number };
-	endWatch?: EndWatch;
-	/** The song a skip's Undo put back, by its `startedAt`: its start was already told (#4639 lane). */
-	resumed?: { id: string; at: number | null };
-}
-const roomOf = perApp('player.room', (): RoomStage => ({}));
 
 /** Every stage timer runs through the room's `setTimer` (#5428): one seam for whatever wraps a timer's work in the
  *  room's write. Absent, a plain `setTimeout`, as the stage always ran. */
@@ -158,15 +138,6 @@ export const END_GRACE_NO_TV_MS = 2_000;
 export const END_GRACE_MS = 20_000;
 /** How often the watch looks. */
 export const END_CHECK_MS = 1_000;
-/** The song `id`'s playhead as the room knows it: `pos` (a TV's report, a seek, the start) plus `runMs` played since,
- *  and `quietMs` since the TV's last frame for it. */
-interface EndWatch {
-	id: string;
-	n: number;
-	pos: number;
-	runMs: number;
-	quietMs: number;
-}
 
 /** Keeps one watch per room running while a song is on stage; a watch already running is left alone. */
 function watchEnd(deps: HubDeps): void {
@@ -372,11 +343,6 @@ function fallBack(deps: HubDeps, hold: number): void {
 /** "Tap only" still never stalls the room: the server starts the song after the longest countdown the room may set. */
 export const TAP_ONLY_START_SEC = 30;
 const nowMs = (deps: HubDeps) => deps.now?.() ?? Date.now();
-
-/** Is the song on stage `id` still in its intro? */
-export function inIntro(deps: Pick<RoomRead, 'state'>, id: string | null): boolean {
-	return !!id && roomOf(deps.state).introFor?.id === id && deps.state.playback.currentEntryId === id;
-}
 
 /** In its intro, or paused there and not started since (#4641): a Resume now is D-37's Start. */
 export function awaitsStart(deps: Pick<RoomRead, 'state'>, id: string): boolean {

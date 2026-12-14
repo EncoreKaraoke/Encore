@@ -119,7 +119,7 @@ export function joinFact(join: string | null): CheckFacts['joinAddress'] {
 
 export async function gatherFacts(app: ChecksDeps, sound: SoundState, recheckAt: number | null): Promise<CheckFacts> {
 	const tv = app.screens?.list().find((s) => s.isTv);
-	const join = startupAddress();
+	const join = startupAddress(app.settings);
 	return {
 		now: app.now(),
 		tvName: tv?.name ?? null,

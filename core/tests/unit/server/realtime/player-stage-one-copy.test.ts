@@ -4,6 +4,7 @@ import { expect, test } from 'bun:test';
 import { EMPTY_SONG_PROFILE, type Media, type QueueEntry } from '$lib/contract';
 import type { HubDeps } from '$lib/server/realtime/hub';
 import * as routes from '$lib/server/realtime/player';
+import * as stage from '$lib/server/realtime/stage-room';
 import { AuthoritativeState } from '$lib/server/state/store';
 
 const media: Media = {
@@ -20,8 +21,9 @@ const media: Media = {
 
 test('#2663: the intro one copy of player.ts begins is the one another copy reads', async () => {
 	// A second module instance, as the other bundle has.
-	const sockets = (await import(`$lib/server/realtime/player?copy=${Date.now()}`)) as typeof routes;
-	expect(sockets).not.toBe(routes);
+	// The stage's state lives in stage-room.ts (#5430), so that is the module the other bundle loads again.
+	const sockets = (await import(`$lib/server/realtime/stage-room?copy=${Date.now()}`)) as typeof stage;
+	expect(sockets).not.toBe(stage);
 
 	const state = new AuthoritativeState();
 	const entry: QueueEntry = {
@@ -46,7 +48,7 @@ test('#2663: the intro one copy of player.ts begins is the one another copy read
 
 	routes.handlePlayerCommand({ cmd: 'play' }, deps);
 	expect(state.playback.currentEntryId).toBe('theo');
-	expect(routes.inIntro(deps, 'theo')).toBe(true);
+	expect(stage.inIntro(deps, 'theo')).toBe(true);
 	// Before #2663 the other copy had its own map, and read no intro at all.
 	expect(sockets.inIntro(deps, 'theo')).toBe(true);
 });

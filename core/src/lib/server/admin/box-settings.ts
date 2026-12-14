@@ -131,7 +131,7 @@ export function networkOf(app: BoxApp, requestUrl?: URL): NetworkInfo {
 	add(hereOrigin(requestUrl) ?? '', 'here');
 	// A browser's address once saved stays a choice, whichever browser asks.
 	if (isHere(stored)) add(stored, 'here');
-	const joinOrigin = startupAddress() ?? '';
+	const joinOrigin = startupAddress(app.settings) ?? '';
 	const { check } = lastCheckOf(app);
 	return { joinOrigin, options, https: joinOrigin.startsWith('https:'), ...(check ? { lastCheck: check } : {}) };
 }

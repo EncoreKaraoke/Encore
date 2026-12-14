@@ -22,7 +22,7 @@ export {
 	type HubDepsPerFrame
 } from './app-wiring';
 
-// The singleton's slot is app-key.ts's, so a module this one imports can peek at it without importing app.ts (#3906).
+// The singleton's slot is app-key.ts's (#3906); nothing else reads it: a module is handed the app it needs (#5430).
 /** Idempotent — repeated calls return the same instance. */
 export function getApp(): EncoreApp {
 	const g = globalThis as GlobalWithApp;

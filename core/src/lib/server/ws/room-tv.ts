@@ -158,7 +158,7 @@ export function createRoomTv({ app, tv, tvNotices, broadcast, reconcile }: RoomT
 				: app.lastSong && { payload: { last: app.lastSong } }),
 			// T-11 and T-12 name tonight's singers whose phone has gone (#5356); a fixture room's people are its own.
 			...(!fixture && { named: (id: string) => app.singers.byId(id) ?? undefined }),
-			joinOrigin: liveJoinOrigin(ws.data.joinOrigin ?? ''),
+			joinOrigin: liveJoinOrigin(app.settings, ws.data.joinOrigin ?? ''),
 			typed: typedOrigin,
 			// A fixture's songs aren't the box's media; the door serves their lyrics (`fixtureLyricDoc`).
 			stage: fixture

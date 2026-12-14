@@ -39,6 +39,7 @@ import type { PendingDeletes } from './media/library-manage';
 import type { ServerEvent, Media, WorkerCommand, UpForGrabsSong } from '../contract';
 import type { TvLastSong } from '../contract/state';
 import type { RoomOutbox } from './ports/room-outbox';
+import type { HubDeps } from './realtime/hub';
 
 export interface EncoreApp {
 	db: DB;
@@ -124,6 +125,10 @@ export interface EncoreApp {
 	/** The room's sockets, as routes and domain code may reach them (`ports/room-outbox.ts`). Quiet until `ws/room.ts`
 	 *  puts the room's own in. */
 	outbox: RoomOutbox;
+	/** The hub for a change the server makes itself, not a socket frame (`app-wiring.ts` `serverHub`), filled by
+	 *  `compose.ts`. A member, so the leave, remove, night-end and Add all code reaches it without importing the wiring,
+	 *  which imports night-end back (#5430: no runtime import cycle). */
+	serverHub: (actorSingerId?: string) => HubDeps;
 	/** D-42: bumped by every crate change, sent as `room.cratesRev` so an open crate editor refetches. In memory: a
 	 *  restart starts again at 0, and a phone refetches on its new snapshot anyway. */
 	cratesRev?: number;

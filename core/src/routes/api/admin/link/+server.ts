@@ -11,9 +11,10 @@ export const GET: RequestHandler = async ({ cookies, request, url, locals }) => 
 	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
 	if (locals.caller.adminVia !== 'key') return apiError(403, 'forbidden', { need: 'key' });
-	const key = getApp().hostKey.mintedKey();
+	const app = getApp();
+	const key = app.hostKey.mintedKey();
 	const headers = { 'cache-control': 'no-store' };
 	if (!key) return json({ ok: true, data: { fixed: true } }, { headers });
-	const base = `${joinOrigin(request, url)}/admin#k=`;
+	const base = `${joinOrigin(request, url, app.settings)}/admin#k=`;
 	return json({ ok: true, data: { link: `${base}${key}`, masked: `${base}ADMIN-KEY-••••` } }, { headers });
 };

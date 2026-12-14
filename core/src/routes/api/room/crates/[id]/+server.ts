@@ -7,11 +7,11 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonPatch } from '$lib/server/http/json-body';
 import { asJoined } from '$lib/server/crates/http';
-import { byOf, deleteCrate, isPhase, summaryOf } from '$lib/server/crates/service';
+import { byOf, isPhase, summaryOf } from '$lib/server/crates/service';
 import { crateRead } from '$lib/server/crates/reads';
 import { readResponse } from '$lib/server/reads/result';
 import type { CratePatch } from '$lib/server/crates/repository';
-import { unfeatureIf } from '$lib/server/crates/featured';
+import { deleteCrate, unfeatureIf } from '$lib/server/crates/featured';
 import { playlistName } from '$lib/server/playlists/service';
 
 export const GET: RequestHandler = (event) =>

@@ -50,10 +50,12 @@ for (const host of ['karaoke:3000', '0.0.0.0:3000', '[::]:3000'])
 			const tvUrl = new URL(`http://${host}/tv`);
 			const request = new Request(tvUrl, { headers: { host } });
 			// What the TV's socket keeps at upgrade and its snapshot's QR encodes (ws/room.ts `liveJoinOrigin`).
-			const qr = liveJoinOrigin(fallbackJoinOrigin(request, tvUrl, HOME));
+			const qr = liveJoinOrigin(undefined, fallbackJoinOrigin(request, tvUrl, HOME));
 			const qrUnreachable = isUnreachableJoinOrigin(qr);
 			// The check's own reading of the same box (checks/facts.ts `gatherFacts`).
-			const check = buildChecks(facts(joinFact(startupAddress(HOME))), new Map()).find((c) => c.id === 'join')!;
+			const check = buildChecks(facts(joinFact(startupAddress(undefined, HOME))), new Map()).find(
+				(c) => c.id === 'join'
+			)!;
 			// The check and the QR must agree: an unreachable QR is never "Phones can join: ready".
 			expect({ qr, check: check.state }).toEqual({ qr, check: qrUnreachable ? 'not-ready' : 'ready' });
 		}));

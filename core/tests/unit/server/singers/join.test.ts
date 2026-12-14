@@ -25,6 +25,7 @@ import { AuthoritativeState } from '$lib/server/state/store';
 import { PlayTracker } from '$lib/server/media/plays';
 import type { EncoreApp } from '$lib/server/app';
 import { quietOutbox } from '$lib/server/ports/room-outbox';
+import { serverHub } from '$lib/server/app-wiring';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
 import { PlayLog } from '$lib/server/media/play-log';
 import { NightLog } from '$lib/server/nights/repository';
@@ -107,6 +108,7 @@ function appHarness(): { app: EncoreApp; published: ServerEvent[]; rooms: RoomRe
 		publish: (e) => published.push(e),
 		toWorker: () => {},
 		outbox: quietOutbox(),
+		serverHub: (actor) => serverHub(app, actor),
 		now: () => 1_700_000_000_000
 	};
 	return { app, published, rooms, activeRoomId };

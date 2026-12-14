@@ -110,14 +110,14 @@ const server = Bun.serve<SocketData>({
 		const url = requestUrl(req);
 		if (!url) return unreadableHost();
 		// Before every route, SvelteKit's included, so a DNS-rebinding page reaches nothing.
-		const foreign = refuseForeignHost(req, url);
+		const foreign = refuseForeignHost(req, url, app.settings);
 		if (foreign) return foreign;
 
 		if (url.pathname === '/ws') {
 			const role = socketRole(url.searchParams.get('role'));
 			if (!role) return new Response('unknown socket role', { status: 400 });
 			// CORS does not cover a WebSocket, so a page on another site could otherwise open one with this phone's cookie.
-			if (!fromOurOrigin(req, url)) return new Response('websocket from another site refused', { status: 403 });
+			if (!fromOurOrigin(req, url, app.settings)) return new Response('websocket from another site refused', { status: 403 });
 			// role=worker carries dispatch authority: refuse with 401 rather than upgrading it.
 			if (role === 'worker') {
 				if (!workerTokenMatches(presentedWorkerToken(req.headers), WORKER_TOKEN)) {
@@ -284,7 +284,7 @@ process.on('SIGINT', () => void gracefulShutdown('SIGINT'));
 // The route is read first so the line ranks the home network over a VM bridge.
 await refreshDefaultRoute();
 console.log(
-	`🎤 Encore on ${startupAddress() ?? `http://${HOST}:${PORT}`} (open /tv on the TV)  (ws:/ws · health:/health${DEV_HARNESS ? ' · harness:/harness' : ''} · ui:${svelteKitFetch ? 'SvelteKit' : 'not built'})`
+	`🎤 Encore on ${startupAddress(app.settings) ?? `http://${HOST}:${PORT}`} (open /tv on the TV)  (ws:/ws · health:/health${DEV_HARNESS ? ' · harness:/harness' : ''} · ui:${svelteKitFetch ? 'SvelteKit' : 'not built'})`
 );
 
 // LAN discovery for TV clients (#1691), on the HTTP listener's own address. An ephemeral run keeps no id on disk.
@@ -313,7 +313,7 @@ const boundOrigin = ['0.0.0.0', '::', ''].includes(HOST)
 	? null
 	: `http://${HOST.includes(':') ? `[${HOST}]` : HOST}:${PORT}`;
 const declaredOrigin = app.settings.getGlobal().joinOrigin || process.env.ENCORE_PUBLIC_ORIGIN?.trim();
-const linkOrigin = (boundOrigin && !declaredOrigin ? boundOrigin : startupAddress()) ?? boundOrigin;
+const linkOrigin = (boundOrigin && !declaredOrigin ? boundOrigin : startupAddress(app.settings)) ?? boundOrigin;
 console.log(adminLinkLine(linkOrigin ?? `http://localhost:${PORT}`, app.hostKey.mintedKey()));
 
 // One line either way. With no token every role=worker upgrade gets 401 until the next boot.

@@ -5,7 +5,6 @@
 
 import { REMOVE_UNDO_MS, type QueueEntry, type RoomPerson } from '../../contract';
 import type { EncoreApp } from '../app';
-import { serverHub } from '../app-wiring';
 import type { SingersDeps } from './deps';
 import { perApp } from '../per-app';
 import { QUEUE_CHANGED } from '../realtime/hub';
@@ -71,7 +70,7 @@ export type RemoveRefusal = 'unknown' | 'self' | 'locked' | 'not_yours';
 
 /** Removes `targetId` from `roomId` now, here or away, and returns the restore token. Membership is read on the server.
  *  The singer on stage is skipped first, under D-05's rules for a skip. */
-// The whole app: the hub (`serverHub`) is built from all of it, here and in `restorePerson`.
+// The whole app: the hub (`app.serverHub`) is built from all of it, here and in `restorePerson`.
 export function removePerson(
 	app: EncoreApp,
 	roomId: string,
@@ -87,7 +86,7 @@ export function removePerson(
 	const stage = app.state.entries.find((e) => e.id === app.state.playback.currentEntryId);
 	if (stage?.singerId === targetId) {
 		// A `stale` skip (the song already moved on) leaves nothing on stage to stop the removal.
-		const refused = handlePlayerCommand({ cmd: 'skip', entryId: stage.id }, serverHub(app, actor.singerId));
+		const refused = handlePlayerCommand({ cmd: 'skip', entryId: stage.id }, app.serverHub(actor.singerId));
 		if (refused === 'not_yours' || refused === 'locked') return { refused };
 	}
 
@@ -182,7 +181,7 @@ export function restorePerson(
 	app.presence.connect(data.singerId, app.now());
 	app.presence.disconnect(data.singerId, app.now());
 	endLostSeats(app, r.roomId, r.displayName);
-	const hub = serverHub(app, actor.singerId);
+	const hub = app.serverHub(actor.singerId);
 	for (const { entry, before } of r.turns) {
 		// A song deleted from the library since is not booked again.
 		if (!app.mediaById.has(entry.mediaId) || app.state.entries.some((e) => e.id === entry.id)) continue;

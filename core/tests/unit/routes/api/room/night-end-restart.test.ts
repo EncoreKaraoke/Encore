@@ -20,6 +20,7 @@ import { DELETE as undo, POST as end } from '$routes/api/room/night/end/+server'
 import { routeEvent } from '../../../server/http/route-event';
 import { EMPTY_SONG_PROFILE, type Media, type QueueEntry } from '$lib/contract';
 import type { Slot } from '$lib/contract/state';
+import type { EncoreApp } from '$lib/server/app';
 
 const APP_KEY = Symbol.for('encore.app');
 const ORIGIN = 'http://192.168.1.20:3000';
@@ -63,6 +64,7 @@ function installApp(db = migratedDb(), clock = { now: T0 }) {
 			['m2', media('m2', 200)]
 		]),
 		publish: () => {},
+		serverHub: (actor?: string) => serverHub(app as unknown as EncoreApp, actor),
 		outbox: quietOutbox(),
 		now: () => clock.now
 	};

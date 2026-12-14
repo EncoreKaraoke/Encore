@@ -5,7 +5,7 @@ import { isIP } from 'node:net';
 import { hostname as osHostname } from 'node:os';
 import { IN_CONTAINER } from '../in-container';
 import { mdnsHost } from '../mdns';
-import { declaredOrigins, requestHost } from '../public-origin';
+import { declaredOrigins, requestHost, type JoinSettings } from '../public-origin';
 
 /**
  * The hostname of a host[:port], lowercased, unbracketed and without one trailing dot, or null when it is not one.
@@ -29,9 +29,9 @@ export function ownNames(inContainer = IN_CONTAINER, hostname = osHostname()): s
 
 /** ENCORE_ALLOWED_HOSTS (comma-separated names, ports ignored), the declared addresses, our own names and the mDNS
  *  name we claimed (#1781). Read per call. */
-function namedHosts(): Set<string> {
+function namedHosts(settings: JoinSettings): Set<string> {
 	const names = (process.env.ENCORE_ALLOWED_HOSTS ?? '').split(',').map((h) => hostnameOf(h.trim()));
-	for (const origin of declaredOrigins()) names.push(new URL(origin).hostname.replace(/^\[|\]$/g, ''));
+	for (const origin of declaredOrigins(settings)) names.push(new URL(origin).hostname.replace(/^\[|\]$/g, ''));
 	names.push(...ownNames(), mdnsHost());
 	return new Set(names.filter((n): n is string => !!n));
 }
@@ -41,14 +41,15 @@ function namedHosts(): Set<string> {
  * opened under the attacker's hostname: a browser that sends an IP opened that IP. That covers every LAN address,
  * Docker's port mappings and loopback. `localhost` and `*.localhost` resolve to loopback in the browser itself.
  */
-function nameAllowed(name: string): boolean {
-	return isIP(name) !== 0 || name === 'localhost' || name.endsWith('.localhost') || namedHosts().has(name);
+function nameAllowed(name: string, settings: JoinSettings): boolean {
+	return isIP(name) !== 0 || name === 'localhost' || name.endsWith('.localhost') || namedHosts(settings).has(name);
 }
 
-/** Whether a raw host[:port] is a name we answer to; false when it is not a host at all. */
-export function hostAllowed(host: string): boolean {
+/** Whether a raw host[:port] is a name we answer to; false when it is not a host at all. `settings`: the app's, for
+ *  the saved join address. */
+export function hostAllowed(host: string, settings: JoinSettings): boolean {
 	const name = hostnameOf(host);
-	return name !== null && nameAllowed(name);
+	return name !== null && nameAllowed(name, settings);
 }
 
 const textResponse = (status: number, body: string) =>
@@ -70,12 +71,12 @@ export function requestUrl(request: Request): URL | null {
 }
 
 /** The refusal for a request under a name we do not answer to, or null to let it through. */
-export function refuseForeignHost(request: Request, url: URL): Response | null {
+export function refuseForeignHost(request: Request, url: URL, settings: JoinSettings): Response | null {
 	// A browser always sends Origin on a WebSocket handshake, so one without it is the worker or a script.
 	if (url.pathname === '/ws' && !request.headers.has('origin')) return null;
 	const name = hostnameOf(requestHost(request, url));
 	if (name === null) return unreadableHost();
-	if (nameAllowed(name)) return null;
+	if (nameAllowed(name, settings)) return null;
 	// Echoed as plain text, nosniff, from an already-parsed hostname with anything else replaced, and capped.
 	const shown = name.replace(/[^a-z0-9.\-:_]/g, '?').slice(0, 100);
 	return textResponse(

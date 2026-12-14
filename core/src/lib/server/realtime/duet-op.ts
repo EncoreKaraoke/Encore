@@ -3,7 +3,7 @@
 
 import { isWaiting, type DuetQueueOp, type EntryDuet, type QueueEntry } from '../../contract';
 import type { RoomRead } from './hub';
-import { inIntro } from './player';
+import { inIntro } from './stage-room';
 import { NOT_WAITING, notYours, refuse, unknownEntry, type Refusal } from './refusal';
 
 /** R12: an unanswered invite plays solo after 2 minutes (G-28 `duet.invite.timeout` promises it). */
