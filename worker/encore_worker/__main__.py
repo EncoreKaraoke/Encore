@@ -450,6 +450,7 @@ async def main() -> None:
     separator = separate.build_separator(
         backend.name,
         device=device,
+        roformer_device=config.roformer_device,
         mlx_bin=config.mlx_bin,
         ffmpeg_bin=config.ffmpeg_bin,
         zoo_model_dir=config.zoo_model_dir,
@@ -524,6 +525,7 @@ async def main() -> None:
         built = separate.build_separator(
             backend.name,
             device=device,
+            roformer_device=config.roformer_device,
             mlx_bin=config.mlx_bin,
             ffmpeg_bin=config.ffmpeg_bin,
             engine=engine,
