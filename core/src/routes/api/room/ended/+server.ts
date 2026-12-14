@@ -7,7 +7,7 @@ import { apiError } from '$lib/server/host-gate';
 import { apiOk } from '$lib/server/http/api';
 import { endedViewOf } from '$lib/server/nights/ended-view';
 
-export const GET: RequestHandler = async ({ cookies, locals }) => {
-	const view = endedViewOf(getApp(), { cookies, locals });
+export const GET: RequestHandler = async ({ locals }) => {
+	const view = endedViewOf(getApp(), { locals });
 	return view ? apiOk(view) : apiError(404, 'not_found');
 };

@@ -1138,8 +1138,12 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
   the join's own-singer check, the admin door's refusal and the admin routes that ask how this browser is an admin
   (`caller.adminVia`) read it too. The socket upgrade (`server.ts`) reads its singer through `socketCaller`, the same
   `resolveCaller` over the upgrade's Cookie header, which shows it the session cookie alone (API-07). Nothing else
-  reads the session cookie to find who is asking: `session-cookie-reads.test.ts` fails on one, and the join's
-  comparison of the token it answers with is its only exception.
+  reads the session, device or admin cookie to find who is asking (#5577): `session-cookie-reads.test.ts` fails on
+  one. Its exceptions are token operations, not "who": the join's comparison of the token it answers with, and the
+  admin key's own time left, rotate and revoke. A route that signs a phone in or out (login, reset, Log out, Keep
+  me) reads `caller.device` and writes the cookie itself. `caller.device` reads the device cookie the origin's scheme
+  names and re-sends a token still in its grace; `caller.anyDevice` reads either name and sends nothing, for the
+  reads that only look: a cold /ended, and an admin login's own phones on Sign out everywhere.
 
 - **One singer cookie: `encore_singer`.** It is written by exactly one writer, `setSessionCookie`
   (`src/lib/server/singers/session-cookie.ts`), which a join and Keep me call, and cleared by `cookies.delete`
@@ -1674,8 +1678,8 @@ changes nothing in the room (API-07).
   `encore_device`) that resolves to a kept device whose person's login has the flag. `locals.caller.isAdmin` runs it
   for every HTTP admin gate. The socket never runs it, and reads neither cookie (API-07).
   `PUT /api/admin/session/login { use }` (D-30) sets it on the caller's own login only: turning it on needs the
-  key's own session (`holdsHostKey`, else 403 with `detail.need: 'key'`), turning it off needs an admin; 409 with
-  no login on this phone.
+  key's own session (`locals.caller.adminVia === 'key'`, else 403 with `detail.need: 'key'`), turning it off needs
+  an admin; 409 with no login on this phone.
   **Turning it on signs out the person's other phones** and re-keys this one, as "Sign out the other phones"
   does: the flag follows the person, so without that a phone kept before the login existed would be the host
   too. From then on, only this phone and phones that log in afterwards count.

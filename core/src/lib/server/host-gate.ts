@@ -1,16 +1,9 @@
 // The host check every host-only route and page runs. See docs/SERVER.md#the-host-key.
 import { redirect, type Cookies } from '@sveltejs/kit';
-import { getApp } from '$lib/server/app';
-import { ADMIN_COOKIE, OLD_HOST_COOKIE } from '$lib/server/host-key';
+import { OLD_HOST_COOKIE } from '$lib/server/host-key';
 import type { ApiError, ErrorCode } from '$lib/contract';
 import { apiFail } from '$lib/server/http/api';
 import { signInHref } from '$lib/admin/next';
-
-/** The admin key's own session, without the admin-account path: only a key holder may turn that flag on. */
-export function holdsHostKey(cookies: Pick<Cookies, 'get'>): boolean {
-	const app = getApp();
-	return app.hostKey.isHost(cookies.get(ADMIN_COOKIE), app.now());
-}
 
 /** D-03's refusal for `/api/admin/*`, clearing a leftover `encore_host` (never read) so it does not linger. */
 export function adminRefused({ cookies, locals }: { cookies: Pick<Cookies, 'get'>; locals: App.Locals }): Response {

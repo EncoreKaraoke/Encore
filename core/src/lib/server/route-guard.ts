@@ -1,7 +1,7 @@
 // AR-31: the (client) and (moment) loads send a URL that belongs to a finished moment where it belongs, so Back,
 // Forward or a stale link never re-opens it. `guardRoute` is pure and unit-tested; `routeFacts` reads the session and
 // the room. See docs/FRONTEND.md#route-groups.
-import { redirect, type Cookies } from '@sveltejs/kit';
+import { redirect } from '@sveltejs/kit';
 import { getApp } from './app';
 import { endedView, settleNightEnd } from './nights/night-end';
 import { endedViewOf } from './nights/ended-view';
@@ -55,17 +55,9 @@ function routedPath(raw: string): string {
 }
 
 /** Both groups' load: AR-31. It reads `url`, so it runs on every move, Back and Forward included. */
-export function guardLoad({
-	cookies,
-	url,
-	locals
-}: {
-	cookies: Pick<Cookies, 'get'>;
-	url: URL;
-	locals: App.Locals;
-}): void {
+export function guardLoad({ url, locals }: { url: URL; locals: App.Locals }): void {
 	const path = routedPath(url.pathname);
-	const to = guardRoute(path, routeFacts({ cookies, locals }, path));
+	const to = guardRoute(path, routeFacts({ locals }, path));
 	if (to === '/join') {
 		// #2947: where they were going rides along: this URL, or the `?next=` the settings gate sent to `/`.
 		const asked = path === '/' ? url.searchParams.get('next') : `${url.pathname}${url.search}`;
@@ -74,10 +66,7 @@ export function guardLoad({
 	if (to !== null) redirect(303, to);
 }
 
-export function routeFacts(
-	{ cookies, locals }: { cookies: Pick<Cookies, 'get'>; locals: App.Locals },
-	path = ''
-): RouteFacts {
+export function routeFacts({ locals }: { locals: App.Locals }, path = ''): RouteFacts {
 	const app = getApp();
 	// Settled before the caller's singer is first read: a close that just came due makes last night's seat no one
 	// here (#4740). The layouts run this guard before any page load reads the caller (they await `parent()`).
@@ -91,6 +80,6 @@ export function routeFacts(
 		// shows a night you were in (D-39's cold /ended), or a fixture's ended room.
 		ended:
 			endedView(app) !== null ||
-			(path === '/ended' && (fixtureEnded(locals) !== null || endedViewOf(app, { cookies, locals }) !== null))
+			(path === '/ended' && (fixtureEnded(locals) !== null || endedViewOf(app, { locals }) !== null))
 	};
 }

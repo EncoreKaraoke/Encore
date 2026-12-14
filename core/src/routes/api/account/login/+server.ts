@@ -6,7 +6,7 @@ import type { RequestHandler } from '@sveltejs/kit';
 import type { LoginPerson, LoginRequest } from '$lib/contract';
 import { getApp } from '$lib/server/app';
 import { apiFail, apiOk } from '$lib/server/http/api';
-import { readDevice, rotateDevice, setDeviceCookie } from '$lib/server/people/keep';
+import { rotateDevice, setDeviceCookie } from '$lib/server/people/keep';
 import { BUCKET_REFILL_MS, clientAddress, logIn } from '$lib/server/people/accounts';
 import { readJsonBody } from '$lib/server/http/json-body';
 
@@ -23,7 +23,7 @@ export const POST: RequestHandler = async (event) => {
 		return apiFail(429, 'rate_limited', true, { 'Retry-After': String(result.retryAfter ?? BUCKET_REFILL_MS / 1000) });
 	if (!result.ok) return apiFail(401, 'bad_login');
 	const { person } = result;
-	const held = readDevice(app, cookies, { request, url });
+	const held = event.locals.caller.device;
 	if (held?.person.id === person.id) {
 		rotateDevice(app, cookies, held, { request, url });
 	} else {

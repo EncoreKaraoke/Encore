@@ -5,13 +5,13 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { isEmptyRequest } from '$lib/contract/nights';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { asHistoryCaller, BAD, readBody } from '$lib/server/nights/http';
-import { clearDeviceCookie, readDevice } from '$lib/server/people/keep';
+import { clearDeviceCookie } from '$lib/server/people/keep';
 
 export const DELETE: RequestHandler = (event) =>
 	asHistoryCaller(event, 'kept', async (app, { me }) => {
 		const body = await readBody(event.request);
 		if (body === BAD || !isEmptyRequest(body)) return apiFail(400, 'bad_request');
-		const device = readDevice(app, event.cookies, event);
+		const device = event.locals.caller.device;
 		if (device) app.people.deleteDevice(device.deviceId);
 		clearDeviceCookie(event.cookies, event);
 		app.singers.unlinkPerson(me.id);

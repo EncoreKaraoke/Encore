@@ -6,10 +6,10 @@ import { getApp } from '$lib/server/app';
 import { fixtureEnded, type EndedPage } from '$lib/server/fixture-fault';
 import { endedViewOf } from '$lib/server/nights/ended-view';
 
-export const load: PageServerLoad = ({ cookies, locals }): EndedPage => {
+export const load: PageServerLoad = ({ locals }): EndedPage => {
 	const fixture = fixtureEnded(locals);
 	if (fixture) return fixture;
 	const app = getApp();
 	const name = locals.caller.session?.displayName;
-	return { ended: endedViewOf(app, { cookies, locals }), meName: name?.split(/\s+/)[0] || null };
+	return { ended: endedViewOf(app, { locals }), meName: name?.split(/\s+/)[0] || null };
 };
