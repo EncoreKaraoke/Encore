@@ -76,6 +76,21 @@ test('the close: the night is closed, and the next starts with none of its live 
 	expect(open(db).map((n) => [n.id, n.partyStartedAt, n.phase, n.lastCall])).toEqual([[next, null, 'warmup', false]]);
 });
 
+test('a snapshot between the close and its last step names a fresh next night; the closed one keeps its ender', () => {
+	const { db, rooms, log } = setup();
+	const night = log.nightOf(R, T0);
+	rooms.start(R, T0);
+	rooms.setEndedAt(R, T0 + 60_000, { singerId: 'theo' });
+	log.close(R, T0 + 60_000, { singerId: 'theo' });
+	const next = log.nightOf(R, T0 + 120_001);
+	rooms.closeNight(R);
+	expect(log.lastClosed(R, 0)).toMatchObject({ id: night, by: { singerId: 'theo' } });
+	expect(statusOf(db, night)).toBe('closed');
+	expect(open(db).map((n) => [n.id, n.partyStartedAt, n.endedBySingerId, n.endingAt])).toEqual([
+		[next, null, null, null]
+	]);
+});
+
 test('a night that lapses hands its live state to the next night, which the party goes on in', () => {
 	const { db, rooms, log } = setup();
 	const first = log.nightOf(R, T0);
@@ -148,6 +163,12 @@ test("clearing what a room never set writes no night, and a room's live reads wi
 		null,
 		false
 	]);
+});
+
+test("a phase change with no time of its own opens the night on the repository's clock", () => {
+	const { db } = setup();
+	new RoomRepository(db, () => T0 + 5).setPhase(R, { lastCall: true });
+	expect(open(db).map((n) => [n.startedAt, n.lastCall])).toEqual([[T0 + 5, true]]);
 });
 
 test('Delete me inside the Undo window: the open night no longer names who ended it (#3826)', () => {

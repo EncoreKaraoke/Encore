@@ -38,6 +38,13 @@ export function openNight(db: DB, roomId: string): OpenNight | undefined {
 export function takeOpen(tx: Tx, roomId: string, id: string): void {
 	const was = tx.select().from(nights).where(open(roomId)).all()[0];
 	if (was?.id === id) return;
+	// End the night's close has ended it (`closed_at`), and a snapshot mid-close names the next night: nothing is handed
+	// over. It is closed as it is, keeping who ended it for a cold /ended, and the next night starts with none of it.
+	if (was && was.closedAt !== null) {
+		tx.update(nights).set({ status: 'closed', endingAt: null }).where(eq(nights.id, was.id)).run();
+		tx.update(nights).set({ status: 'open' }).where(eq(nights.id, id)).run();
+		return;
+	}
 	// Who ended it is live only while `ending`: on a night End the night closed, it is that close's (a cold /ended).
 	const ender = was?.status === 'ending' && {
 		endedBySingerId: was.endedBySingerId,

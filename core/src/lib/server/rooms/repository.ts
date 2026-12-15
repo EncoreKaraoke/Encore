@@ -39,8 +39,11 @@ const ROOM = { id: rooms.id, code: rooms.code, createdAt: rooms.createdAt };
 
 export class RoomRepository {
 	#db: DB;
-	constructor(db: DB) {
+	/** The clock a write with no time of its own (a phase change) opens the room's night at. */
+	#now: () => number;
+	constructor(db: DB, now: () => number = Date.now) {
 		this.#db = db;
+		this.#now = now;
 	}
 
 	/** The whole `rooms` row, kept until a write to `rooms` (db/row-cache.ts): every per-room getter below reads it. */
@@ -302,7 +305,7 @@ export class RoomRepository {
 				...(since !== undefined && { phaseSince: since }),
 				...(held !== undefined && { phaseHeld: held && JSON.stringify(held) })
 			},
-			since ?? Date.now()
+			since ?? this.#now()
 		);
 	}
 
@@ -413,10 +416,12 @@ export class RoomRepository {
 		);
 	}
 
-	/** The close's last step: the open night is closed, and the next one starts with none of its live state. */
+	/** The close's last step: the ending night is closed, and the next one starts with none of its live state. A
+	 *  snapshot mid-close may have closed it already and opened the next (open-night.ts), which stays open. */
 	closeNight(id: string): void {
-		const night = this.#night(id)?.id;
-		if (night) this.#db.update(nights).set({ status: 'closed', endingAt: null }).where(eq(nights.id, night)).run();
+		const night = this.#night(id);
+		if (night?.status === 'ending')
+			this.#db.update(nights).set({ status: 'closed', endingAt: null }).where(eq(nights.id, night.id)).run();
 	}
 
 	/** D-23: the end paused the song on stage, so its Undo plays it on (#4085). Cleared by every `setEndedAt`. */

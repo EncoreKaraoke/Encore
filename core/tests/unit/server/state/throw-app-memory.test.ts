@@ -18,7 +18,7 @@ const { getApp } = await import('$lib/server/app');
 const { seedRows } = await import('$lib/server/db/test-db');
 const { createTvChannel } = await import('$lib/server/ws/tv');
 const { createRoomChannel } = await import('$lib/server/ws/room');
-const { endNight, endedView, phaseClockRuns, settleNightEnd } = await import('$lib/server/nights/night-end');
+const { endNight, endedView, phaseClockRuns, settleNightEnd, undoEnd } = await import('$lib/server/nights/night-end');
 const { startProcess } = await import('$lib/server/jobs/start-process');
 
 let app: ReturnType<typeof getApp>;
@@ -125,4 +125,26 @@ test('a job filed in a command that threw reaches no worker, and the song in mem
 	} finally {
 		toWorker.mockRestore();
 	}
+});
+
+test("an Undo whose command threw leaves the night ending, and End now's timer still closes it", () => {
+	app.state.hydrate(
+		[{ id: 'w2', singerId: ana.id, mediaId: 'm0', status: 'queued', rotationSeq: 0, addedAt: 0 }],
+		null
+	);
+	const timers: (() => void)[] = [];
+	expect(endNight(app, { singerId: ana.id }, 'now', (_ms, run) => void timers.push(run)).ok).toBe(true);
+	throwsAfter(() => expect(undoEnd(app)).toBe(true));
+	expect(app.rooms.endedAt(app.activeRoomId)).not.toBeNull();
+	expect(endedView(app)?.by).toEqual({ singerId: ana.id });
+	const later = spyOn(app, 'now').mockReturnValue(Date.now() + 10 * 60_000);
+	try {
+		for (const run of timers) run();
+	} finally {
+		later.mockRestore();
+	}
+	// Closed: the waiting turn is gone and the next party waits for its Start.
+	expect(app.state.entries.map((e) => e.id)).toEqual([]);
+	expect(app.rooms.endedAt(app.activeRoomId)).toBeNull();
+	expect(app.rooms.startedAt(app.activeRoomId)).toBeNull();
 });

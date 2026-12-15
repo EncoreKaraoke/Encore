@@ -185,6 +185,10 @@ export function undoEnd(app: NightEndDeps): boolean {
 	}
 	app.rooms.setEndedAt(app.activeRoomId, null);
 	const paused = p.paused;
+	// A command that throws puts the row's end back, so the window comes back too, with the `gen` its close timer
+	// was armed with, so that timer still closes it (#5740's End now, the other way round).
+	const was = { at: p.at, paused, gen: p.gen };
+	app.state.onRollback(() => Object.assign(p, was));
 	Object.assign(p, { at: null, paused: false, gen: p.gen + 1 });
 	const hub = app.serverHub();
 	if (paused && app.state.playback.currentEntryId) {
