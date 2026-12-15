@@ -8,7 +8,11 @@ import { PeopleRepository } from '$lib/server/people/repository';
 const T0 = 1_800_000_000_000;
 const DAY = 86_400_000;
 const migratedDb = () =>
-	seedRows(emptyDb(), { people: ['p-ana'], participants: ['theo', 'ana', 'ana-old', 'ana-new', 'ana-2'] });
+	seedRows(emptyDb(), {
+		rooms: ['r1'],
+		people: ['p-ana'],
+		participants: ['theo', 'ana', 'ana-old', 'ana-new', 'ana-2']
+	});
 
 function duet(log: NightLog, partnerSingerId: string, partnerPersonId: string | null) {
 	log.record(

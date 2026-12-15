@@ -1555,8 +1555,8 @@ accepted a hand-over. Hosting is opt-in and locks nothing by itself; the host th
 The machine's admin ([The host key](#the-host-key)) is a different role, and an admin session grants nothing in the
 room (API-07).
 
-- **On disk.** `rooms.host_singer_id` and `rooms.host_since` (null: no host), `rooms.host_locks`, a JSON array of
-  room controls (default `[]`), and `rooms.host_lock_all`, Lock everything (D-40). `host_invites` holds the hand-over
+- **On disk.** `rooms.host_singer_id` and `rooms.host_since` (null: no host), a `room_locks` row per locked room
+  control (#5429), and `rooms.host_lock_all`, Lock everything (D-40). `host_invites` holds the hand-over
   invites (below), and `host_asks` only when each person last asked the host about each control.
   `RoomRepository.host(id)` reads them back as the contract's `HostState { by: { singerId }, since, locks, all }`,
   keeping only real controls, in `ROOM_CONTROLS` order. `hostNow(app)` (`src/lib/server/rooms/room-gate.ts`) adds
@@ -3096,7 +3096,9 @@ song's row that boot imports after `db:reset` (`docs/ARCHITECTURE.md` §6).
   `PeopleRepository.delete` clears it. No column holds "a participant or a person": `performance_cheers`,
   `night_opt_outs` and `playlists` carry `singer_id` and `person_id` (an opt-out or a playlist has exactly one, a
   CHECK says so; a cheer always names the participant and the person when kept). A delete from `participants` or
-  `people` forgets the whole row cache (`db/row-cache.ts`), since its `SET NULL` reaches `rooms`. A song's rows point
+  `people` forgets the whole row cache (`db/row-cache.ts`), since its `SET NULL` reaches `rooms`; so does one from
+  `rooms`, whose own rows (`room_locks`, `room_check_state`, `host_invites`, `host_asks`, `nights`) cascade with
+  it. The rest of a room's tables name it with no foreign key yet (#5429 slice 5b). A song's rows point
   at `media` with `ON DELETE CASCADE` (`media_tags`, `queue_entries`, `jobs`, `job_attempts`, `held_completions`,
   `crate_items`, `plays`, `lyrics_reports`), so removing it leaves none behind. `performances.media_id` alone has
   no foreign key: a turn keeps the id of a song that left, and the recap shows it as can't-play.

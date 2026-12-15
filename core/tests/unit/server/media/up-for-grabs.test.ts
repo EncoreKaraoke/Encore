@@ -240,7 +240,7 @@ test('the payload is songs only, at most three, and never a singer id, name or c
 
 test('#4880: a song sung before End the night is up for grabs again in the next party', () => {
 	const T0 = 1_700_000_000_000;
-	const db = seedRows(migratedDb(), { media: ['a'] });
+	const db = seedRows(migratedDb(), { rooms: ['room-1'], media: ['a'] });
 	const playLog = new PlayLog(db);
 	const nights = new NightLog(db);
 	// Sung last week, so the room sings it; sung again an hour ago, before the close.

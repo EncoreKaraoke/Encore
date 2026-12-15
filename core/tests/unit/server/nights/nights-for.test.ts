@@ -20,7 +20,7 @@ const turn = (entryId: string, end: Turn['end'], startedAt: number, playedMs: nu
 });
 
 test('a night counts its songs sung only, with their times; a night of a cut song alone is none', () => {
-	const log = new NightLog(seedRows(migratedDb(), { people: ['p-theo'], participants: ['theo'] }));
+	const log = new NightLog(seedRows(migratedDb(), { rooms: ['room-1'], people: ['p-theo'], participants: ['theo'] }));
 	const play = (t: Turn) => log.record(t, log.take(t.entryId));
 	// Night 1: one finished, one skipped after 40 s (sung), one skipped at 10 s, one failed, one cut by End now.
 	play(turn('e1', 'finished', T0, 180_000));

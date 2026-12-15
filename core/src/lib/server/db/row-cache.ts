@@ -15,7 +15,7 @@ const WRITE =
 const RUNS = new Set<PropertyKey>(['run', 'all', 'get', 'values', 'iterate']);
 // A delete here reaches other tables through their foreign keys (`ON DELETE SET NULL` blanks a `rooms` column),
 // which no statement names, so it forgets every row. Nothing changes these tables' ids, so no update reaches further.
-const CASCADES = new Set(['participants', 'people']);
+const CASCADES = new Set(['participants', 'people', 'rooms']);
 const DELETES = /^\s*(?:delete\s+from|replace\s+into|insert\s+or\s+replace)\b/i;
 
 /** Forgets the rows of `table` (keys `table` and `table:<id>`), or every row when `table` is null. */

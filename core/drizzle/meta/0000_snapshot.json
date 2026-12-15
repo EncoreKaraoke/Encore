@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "9749c2f4-ddf6-40a9-ad9c-a2aa119a77de",
+  "id": "453387b8-d8e9-4de0-ba0f-34a8b22ba21b",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account_merges": {
@@ -462,6 +462,19 @@
       },
       "indexes": {},
       "foreignKeys": {
+        "host_asks_room_id_rooms_id_fk": {
+          "name": "host_asks_room_id_rooms_id_fk",
+          "tableFrom": "host_asks",
+          "tableTo": "rooms",
+          "columnsFrom": [
+            "room_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
         "host_asks_singer_id_participants_id_fk": {
           "name": "host_asks_singer_id_participants_id_fk",
           "tableFrom": "host_asks",
@@ -561,6 +574,19 @@
         }
       },
       "foreignKeys": {
+        "host_invites_room_id_rooms_id_fk": {
+          "name": "host_invites_room_id_rooms_id_fk",
+          "tableFrom": "host_invites",
+          "tableTo": "rooms",
+          "columnsFrom": [
+            "room_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
         "host_invites_from_singer_id_participants_id_fk": {
           "name": "host_invites_from_singer_id_participants_id_fk",
           "tableFrom": "host_invites",
@@ -2119,6 +2145,19 @@
         }
       },
       "foreignKeys": {
+        "nights_room_id_rooms_id_fk": {
+          "name": "nights_room_id_rooms_id_fk",
+          "tableFrom": "nights",
+          "tableTo": "rooms",
+          "columnsFrom": [
+            "room_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
         "nights_ended_by_singer_id_participants_id_fk": {
           "name": "nights_ended_by_singer_id_participants_id_fk",
           "tableFrom": "nights",
@@ -3442,6 +3481,19 @@
       },
       "indexes": {},
       "foreignKeys": {
+        "room_check_state_room_id_rooms_id_fk": {
+          "name": "room_check_state_room_id_rooms_id_fk",
+          "tableFrom": "room_check_state",
+          "tableTo": "rooms",
+          "columnsFrom": [
+            "room_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
         "room_check_state_hidden_by_participants_id_fk": {
           "name": "room_check_state_hidden_by_participants_id_fk",
           "tableFrom": "room_check_state",
@@ -3476,6 +3528,52 @@
             "check_id"
           ],
           "name": "room_check_state_room_id_check_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "room_locks": {
+      "name": "room_locks",
+      "columns": {
+        "room_id": {
+          "name": "room_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "control": {
+          "name": "control",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "room_locks_room_id_rooms_id_fk": {
+          "name": "room_locks_room_id_rooms_id_fk",
+          "tableFrom": "room_locks",
+          "tableTo": "rooms",
+          "columnsFrom": [
+            "room_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "room_locks_room_id_control_pk": {
+          "columns": [
+            "room_id",
+            "control"
+          ],
+          "name": "room_locks_room_id_control_pk"
         }
       },
       "uniqueConstraints": {},
@@ -3802,14 +3900,6 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
-        },
-        "host_locks": {
-          "name": "host_locks",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'[]'"
         },
         "host_lock_all": {
           "name": "host_lock_all",

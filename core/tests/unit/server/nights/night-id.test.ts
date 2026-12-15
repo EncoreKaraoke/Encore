@@ -10,7 +10,7 @@ import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
 import type { PlaybackState } from '$lib/contract';
 
 const T0 = 1_700_000_000_000;
-const migratedDb = () => seedRows(emptyDb(), { participants: ['theo'] });
+const migratedDb = () => seedRows(emptyDb(), { rooms: ['room-1'], participants: ['theo'] });
 const turn = (entryId: string, startedAt: number): Turn => ({
 	roomId: 'room-1',
 	singerId: 'theo',
@@ -83,7 +83,7 @@ test("End the night that fails to write the night's row keeps the named id (#406
 	const log = new NightLog(db);
 	const named = log.nightOf('room-1', T0);
 	// A row already under that id, long over, makes the songless night's insert fail.
-	db.insert(nights).values({ id: named, roomId: 'other', startedAt: 0, endedAt: 0, cheersUnit: 'people' }).run();
+	db.insert(nights).values({ id: named, roomId: 'room-1', startedAt: 0, endedAt: 0, cheersUnit: 'people' }).run();
 	expect(() => log.close('room-1', T0 + 60_000)).toThrow();
 	expect(db.select({ next: rooms.nextNightId }).from(rooms).all()).toEqual([{ next: named }]);
 	// The same instance still names it and holds no close, so phones' replays still match.

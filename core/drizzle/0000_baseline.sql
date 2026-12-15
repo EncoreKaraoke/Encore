@@ -69,6 +69,7 @@ CREATE TABLE `host_asks` (
 	`control` text NOT NULL,
 	`at` integer NOT NULL,
 	PRIMARY KEY(`room_id`, `singer_id`, `control`),
+	FOREIGN KEY (`room_id`) REFERENCES `rooms`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`singer_id`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
@@ -81,6 +82,7 @@ CREATE TABLE `host_invites` (
 	`created_at` integer NOT NULL,
 	`expires_at` integer NOT NULL,
 	`status` text DEFAULT 'pending' NOT NULL,
+	FOREIGN KEY (`room_id`) REFERENCES `rooms`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`from_singer_id`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE set null,
 	FOREIGN KEY (`asked_by`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`to_singer_id`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE cascade,
@@ -300,6 +302,7 @@ CREATE TABLE `nights` (
 	`closed_at` integer,
 	`ended_by_singer_id` text,
 	`ended_by_person_id` text,
+	FOREIGN KEY (`room_id`) REFERENCES `rooms`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`ended_by_singer_id`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE set null,
 	FOREIGN KEY (`ended_by_person_id`) REFERENCES `people`(`id`) ON UPDATE no action ON DELETE set null
 );
@@ -490,8 +493,16 @@ CREATE TABLE `room_check_state` (
 	`asked_by` text,
 	`asked_at` integer,
 	PRIMARY KEY(`room_id`, `check_id`),
+	FOREIGN KEY (`room_id`) REFERENCES `rooms`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`hidden_by`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE set null,
 	FOREIGN KEY (`asked_by`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE set null
+);
+--> statement-breakpoint
+CREATE TABLE `room_locks` (
+	`room_id` text NOT NULL,
+	`control` text NOT NULL,
+	PRIMARY KEY(`room_id`, `control`),
+	FOREIGN KEY (`room_id`) REFERENCES `rooms`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
 CREATE TABLE `room_settings` (
@@ -538,7 +549,6 @@ CREATE TABLE `rooms` (
 	`previous_code_until` integer,
 	`host_singer_id` text,
 	`host_since` integer,
-	`host_locks` text DEFAULT '[]' NOT NULL,
 	`host_lock_all` integer DEFAULT false NOT NULL,
 	`phase` text DEFAULT 'warmup' NOT NULL,
 	`phase_mode` text DEFAULT 'auto' NOT NULL,
