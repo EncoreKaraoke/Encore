@@ -152,8 +152,15 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	const singerSockets = new SingerSockets<Ws>();
 	const releaseSinger: RoomOutbox['releaseSinger'] = (singerId) => singerSockets.release(singerId);
 	// An event for one person's phones only, such as a host invite (D-02).
+	// An event goes as the room's own do: after the command's broadcast, and after the socket's waiting deltas (#5731).
 	const toSinger: RoomOutbox['toSinger'] = (singerId, frame) => {
-		for (const ws of singerSockets.of(singerId)) send(ws, frame);
+		if (frame.t !== 'event') {
+			for (const ws of singerSockets.of(singerId)) send(ws, frame);
+			return;
+		}
+		afterCommand(() => {
+			for (const ws of singerSockets.of(singerId)) sendEvent(ws, frame.e);
+		});
 	};
 	// D-24: a removed singer's phones hear `room.removed-you` in a broadcast of its own, before the removal applies.
 	const removing = new Map<string, PersonRef>();
@@ -177,6 +184,12 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		for (const f of redactedFor(ws, e)) ws.send(JSON.stringify(f));
 	}
 	const send = (ws: Ws, f: ServerFrame) => ws.send(JSON.stringify(f));
+	/** An `event` frame: the deltas waiting in this socket's window go first, so it never lands before the room it
+	 *  describes (#5731). */
+	const sendEvent = (ws: Ws, e: Extract<ServerFrame, { t: 'event' }>['e']) => {
+		ws.data.frames?.flush();
+		send(ws, { t: 'event', e });
+	};
 	/** A TV's or a phone's snapshot, with the build core serves now, so a page on an older one moves at a quiet moment (#4133). */
 	const sendSnapshot = (ws: Ws, epoch: string, rev: number, room: PhoneRoom | TvSnapshot) =>
 		send(ws, { t: 'snapshot', epoch, rev, room, ...(servedBuild.version && { build: servedBuild.version }) });
@@ -391,7 +404,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const turn = youUpMissedOf(state.entries, state.playback, ws.data);
 		if (!turn) return;
 		ws.data.youUpFor = turn.id;
-		send(ws, { t: 'event', e: { kind: 'turn.you-up', turnId: turn.id } });
+		sendEvent(ws, { kind: 'turn.you-up', turnId: turn.id });
 	}
 
 	/** The whole room, as this socket's viewer may see it; its deltas count from here. */
@@ -675,7 +688,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		afterCommand(() => {
 			for (const notice of notices)
 				for (const ws of roomSockets)
-					if (ws.data.role !== 'tv' && ws.isSubscribed(topic)) send(ws, { t: 'event', e: { kind: 'notice', notice } });
+					if (ws.data.role !== 'tv' && ws.isSubscribed(topic)) sendEvent(ws, { kind: 'notice', notice });
 		});
 	}
 	// D-11: a song that failed on stage is the TV's band alone (T-06), held for its 5 s like a notice; the phones have
@@ -697,7 +710,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			afterCommand(() => {
 				for (const ws of roomSockets)
 					if (ws.data.singerId === ask.askedOf.singerId)
-						send(ws, { t: 'event', e: { kind: 'phase.prompt', to: ask.to, switchesAt: ask.switchesAt } });
+						sendEvent(ws, { kind: 'phase.prompt', to: ask.to, switchesAt: ask.switchesAt });
 			});
 	}
 	/** D-21: the room's TV shows a switch between songs for `phaseMs` (T-09), then any crate it featured (T-10). */
@@ -721,7 +734,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		// After the hand-off's broadcast, so a phone hears of the switch with the state it describes (#5721).
 		afterCommand(() => {
 			for (const ws of roomSockets)
-				if (ws.data.role !== 'tv' && ws.isSubscribed(topic)) send(ws, { t: 'event', e: { kind: 'notice', notice } });
+				if (ws.data.role !== 'tv' && ws.isSubscribed(topic)) sendEvent(ws, { kind: 'notice', notice });
 		});
 	};
 	// The clock's turn every 10 s, and at once when the stage changes: a due switch waits for the song to end.
