@@ -9,6 +9,11 @@
 #   bash docs/benchmarks/model-survey/bench-models.sh sep-duality  # melband/htdemucs vs the Duality students
 #   bash docs/benchmarks/model-survey/bench-models.sh shift      # Rubber Band: shipped R2 vs formant vs R3
 #
+# Or several in one go, `bench-models.sh align-ja shift`, or every runnable arm in the order above with
+# `bench-models.sh all`. An arm whose dataset is not on this machine is SKIPPED with one line saying what is
+# missing and how to fetch it, and the next arm runs; the run ends with a summary of the arms that ran, were
+# skipped, refused or failed, and exits 0 unless one failed.
+#
 # 1. Sets up the worker as dev.sh does (`dev.sh --no-start`), unless BENCH_SETUP=0.
 # 2. Fetches the 3 fixed songs' stems (docs/benchmarks/fetch.py) and builds their references (prepare.py).
 # 3. Runs the arm (bench_models.py): every model it downloads passes the trust rule first (official org,
@@ -17,7 +22,8 @@
 #
 # The corpus arms also read the alignment bench root (ENCORE_BENCH_ROOT, default ~/encore-bench): asr and vad
 # (and asr-sizes) add every Jamendo, caption and AMLL song with a vocals stem there; align-ja needs the AMLL ja songs and
-# align-en-xl the recorded English set. sep-cpu and sep-ceiling exit 2: no candidate passes the trust rule.
+# # align-en-xl the recorded English set (each skipped without it, unless BENCH_CLIP makes it a loading check).
+# sep-cpu and sep-ceiling are refused: no candidate passes the trust rule (asked for alone, the run exits 2).
 #
 # Environment (all optional):
 #   BENCH_OUT      results folder (default ~/encore-bench-models); results.jsonl accumulates across runs
@@ -34,7 +40,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 HERE="$ROOT/docs/benchmarks/model-survey"
 PY="${BENCH_PYTHON:-$ROOT/worker/.venv/bin/python}"
-ARM="${1:-}"
+RUNNABLE="asr asr-sizes vad align-ja align-en-xl sep-duality shift"
 
 die() {
 	echo "bench-models: $*" >&2
@@ -42,10 +48,15 @@ die() {
 }
 say() { printf '\n=== %s ===\n' "$*"; }
 
-case "$ARM" in
-asr | asr-sizes | vad | align-ja | align-en-xl | sep-duality | shift | sep-cpu | sep-ceiling) ;;
-*) die "usage: bench-models.sh asr|asr-sizes|vad|align-ja|align-en-xl|sep-duality|shift|sep-cpu|sep-ceiling (MODEL-SURVEY.md §7)" ;;
-esac
+ARMS=""
+for arg in "$@"; do
+	case "$arg" in
+	all) ARMS="$ARMS $RUNNABLE" ;;
+	asr | asr-sizes | vad | align-ja | align-en-xl | sep-duality | shift | sep-cpu | sep-ceiling) ARMS="$ARMS $arg" ;;
+	*) ARMS="" && break ;;
+	esac
+done
+[ -n "$ARMS" ] || die "usage: bench-models.sh ARM... or all; ARM: $RUNNABLE sep-cpu sep-ceiling (MODEL-SURVEY.md §7)"
 cd "$ROOT"
 
 if [ "${BENCH_SETUP:-1}" != 0 ]; then
@@ -60,7 +71,8 @@ command -v ffmpeg >/dev/null 2>&1 || die "missing ffmpeg on PATH (the worker nee
 
 # Cohere Transcribe 2 needs a newer transformers than the worker pins, so it gets a venv of its own under
 # BENCH_OUT; the worker's venv is never touched. BENCH_COHERE_PYTHON names a ready one instead.
-if [ "$ARM" = asr ] && [ -z "${BENCH_COHERE_PYTHON:-}" ]; then
+case " $ARMS " in *" asr "*) wants_asr=1 ;; *) wants_asr=0 ;; esac
+if [ "$wants_asr" = 1 ] && [ -z "${BENCH_COHERE_PYTHON:-}" ]; then
 	COHERE_VENV="${BENCH_OUT:-$HOME/encore-bench-models}/venv-cohere"
 	if ! "$COHERE_VENV/bin/python" -c "import transformers, torch, soundfile" >/dev/null 2>&1; then
 		command -v uv >/dev/null 2>&1 || die "missing uv on PATH (needed for Cohere Transcribe's own venv)"
@@ -80,7 +92,33 @@ say "bench songs: the artist's stems, then each song's references"
 
 clip=()
 [ -n "${BENCH_CLIP:-}" ] && clip=(--clip "$BENCH_CLIP")
-say "arm: $ARM${BENCH_CLIP:+ (dry run: ${BENCH_CLIP} s clips)}"
+# Each arm runs on its own: one whose dataset is not on this machine prints a SKIPPED line saying what to
+# fetch and how (exit 4), a refused one exits 2, and either way the next arm runs.
+BENCH_SKIP_LOG="$(mktemp)"
+export BENCH_SKIP_LOG
+trap 'rm -f "$BENCH_SKIP_LOG"' EXIT
+ran="" skipped="" refused="" failed=""
 cd worker
-# ${clip[@]+...}: macOS's bash 3.2 calls an empty array unbound under `set -u`.
-exec "$PY" "$HERE/bench_models.py" "$ARM" ${clip[@]+"${clip[@]}"}
+for arm in $ARMS; do
+	say "arm: $arm${BENCH_CLIP:+ (dry run: ${BENCH_CLIP} s clips)}"
+	code=0
+	# ${clip[@]+...}: macOS's bash 3.2 calls an empty array unbound under `set -u`.
+	"$PY" "$HERE/bench_models.py" "$arm" ${clip[@]+"${clip[@]}"} || code=$?
+	case "$code" in
+	0) ran="$ran $arm" ;;
+	4) skipped="$skipped $arm" ;;
+	2) refused="$refused $arm" ;;
+	*) failed="$failed $arm(exit $code)" ;;
+	esac
+done
+
+say "summary"
+echo "ran:${ran:- none}"
+echo "skipped:${skipped:- none}"
+[ -s "$BENCH_SKIP_LOG" ] && sed 's/^bench-models: SKIPPED /  /' "$BENCH_SKIP_LOG"
+echo "refused:${refused:- none}"
+echo "failed:${failed:- none}"
+[ -z "$failed" ] || exit 1
+# Asked only for refused arms: exit 2, so a refusal is never read as a pass.
+[ -n "$ran$skipped" ] || [ -z "$refused" ] || exit 2
+exit 0

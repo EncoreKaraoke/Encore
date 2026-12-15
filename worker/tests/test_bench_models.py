@@ -90,6 +90,29 @@ def test_refused_arms_exit_2(arm: str) -> None:
     assert stopped.value.code == 2
 
 
+@pytest.mark.parametrize(("arm", "says"), [("align-ja", "amll.py"), ("align-en-xl", "jamendo.py")])
+def test_an_alignment_arm_without_its_corpus_is_skipped_with_how_to_fetch_it(
+    arm: str, says: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("ENCORE_BENCH_ROOT", str(tmp_path / "empty"))
+    monkeypatch.setenv("BENCH_SKIP_LOG", str(tmp_path / "skipped.log"))
+    with pytest.raises(SystemExit) as stopped:
+        bm.main([arm, "--out", str(tmp_path / "out")])
+    assert stopped.value.code == bm.SKIPPED_EXIT
+    line = capsys.readouterr().err.strip()
+    assert line.startswith(f"bench-models: SKIPPED {arm}: ") and says in line and "\n" not in line
+    assert (tmp_path / "skipped.log").read_text().strip() == line
+
+
+def test_a_child_that_skips_skips_its_arm_rather_than_failing_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ENCORE_BENCH_ROOT", str(tmp_path / "empty"))
+    with pytest.raises(SystemExit) as stopped:
+        bm.run_child(["e2e-ja", "control", str(tmp_path)])
+    assert stopped.value.code == bm.SKIPPED_EXIT
+
+
 def test_the_sizes_arm_runs_only_checkpoints_and_batches_the_worker_takes() -> None:
     from encore_worker.host.config import ASR_MODELS
 

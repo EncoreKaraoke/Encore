@@ -230,6 +230,11 @@ and, on a Mac, melband) load exactly as production loads them, as the baseline.
 | sep-cpu, sep-ceiling | `bash docs/benchmarks/model-survey/bench-models.sh <arm>` | — | exits 2 with the reason (§6) | — |
 
 Run one arm at a time: parallel alignment runs thrash. `BENCH_CLIP=30` runs any arm on one 30 s clip as a dry run.
+`bench-models.sh align-ja shift` runs several in turn and `bench-models.sh all` runs every arm above in order. An
+arm whose dataset is not on the machine (no AMLL ja songs for align-ja, no English set for align-en-xl, no
+reference stems for the rest) prints one `SKIPPED` line naming what is missing and how to fetch it, and the
+next arm runs. The run ends with a summary of the arms that ran, were skipped, refused or failed, and exits 0
+unless one failed.
 
 **Dry runs** (2026-12-14, Linux arm64 CPU in the worker image, 8 threads, `BENCH_CLIP=30`, one `tfr-chosen` clip).
 They prove each arm end to end. They are not readings: one 30 s clip decides nothing.

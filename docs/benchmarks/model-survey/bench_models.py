@@ -30,7 +30,7 @@ import unicodedata
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 import numpy as np
 import soundfile as sf
@@ -77,6 +77,37 @@ class Refused(SystemExit):
     def __init__(self, message: str) -> None:
         print(f"bench-models: REFUSED: {message}", file=sys.stderr)
         super().__init__(2)
+
+
+SKIPPED_EXIT = 4
+#: How each dataset gets onto the machine (docs/benchmarks/forced-alignment/README.md, "Reproducing").
+FETCH_STEMS = "bench-models.sh fetches them before its arms (docs/benchmarks/fetch.py, then prepare.py)"
+FETCH_EN = (
+    "git clone https://github.com/f90/jamendolyrics "
+    '"${ENCORE_BENCH_ROOT:-$HOME/encore-bench}/jamendolyrics", then from worker/: '
+    ".venv/bin/python ../docs/benchmarks/forced-alignment/scripts/jamendo.py and "
+    ".venv/bin/python ../docs/benchmarks/forced-alignment/scripts/e2e.py --prepare-tfr "
+    '(docs/benchmarks/forced-alignment/README.md, "Reproducing")'
+)
+FETCH_JA = (
+    "each song's audio is a local copy, sourced by hand into <bench root>/amll/<slug>/ (mix.wav and "
+    "mix/vocals.wav) per docs/benchmarks/forced-alignment/LOG.md, 'W8: the non-Latin truth set'; "
+    "then from worker/: .venv/bin/python ../docs/benchmarks/forced-alignment/scripts/amll.py"
+)
+
+
+class Skipped(SystemExit):
+    """An arm whose dataset is not on this machine: one line saying what is missing and how to fetch it, then
+    exit 4, which bench-models.sh reports as skipped (not failed) before it goes on to the next arm. The line
+    is also appended to $BENCH_SKIP_LOG when set, for the shell's summary."""
+
+    def __init__(self, arm: str, missing: str, fetch: str) -> None:
+        line = f"bench-models: SKIPPED {arm}: {missing}. To fetch it: {fetch}"
+        print(line, file=sys.stderr, flush=True)
+        if log := os.environ.get("BENCH_SKIP_LOG"):
+            with open(log, "a", encoding="utf-8") as summary:
+                summary.write(line + "\n")
+        super().__init__(SKIPPED_EXIT)
 
 
 def vet(repo_id: str, files: Sequence[str], config: Mapping[str, Any] | None) -> list[str]:
@@ -252,7 +283,7 @@ def _write_case(
     return Case(slug, language, str(path), text, len(audio) / RATE)
 
 
-def corpus_cases(clip: float | None, work: Path) -> list[Case]:
+def corpus_cases(clip: float | None, work: Path, arm: str = "asr") -> list[Case]:
     """The 3 fixed songs' artist vocals (needs prepare.py), then every corpus song whose vocals stem exists
     under the alignment bench root (Jamendo 20, the authored-caption songs, the AMLL zh/ja/ko set). A clip
     keeps only the first song."""
@@ -281,7 +312,7 @@ def corpus_cases(clip: float | None, work: Path) -> list[Case]:
             if clip:
                 return cases
     if not cases:
-        raise SystemExit("bench-models: no input songs: run docs/benchmarks/fetch.py and prepare.py first")
+        raise Skipped(arm, "no input songs (the 3 fixed songs' vocals, or a corpus song)", FETCH_STEMS)
     return cases
 
 
@@ -352,6 +383,8 @@ def run_child(argv: Sequence[str], python: str = sys.executable) -> tuple[dict[s
     _, status, usage = os.wait4(proc.pid, 0)
     proc.returncode = os.waitstatus_to_exitcode(status)
     peak = usage.ru_maxrss / (2**20 if sys.platform == "darwin" else 2**10)
+    if proc.returncode == SKIPPED_EXIT:  # the child printed its SKIPPED line; the arm is skipped with it
+        raise SystemExit(SKIPPED_EXIT)
     if proc.returncode != 0:
         raise SystemExit(f"bench-models: {' '.join(argv[:2])} failed (exit {proc.returncode})")
     return json.loads(stdout.strip().splitlines()[-1]), round(peak)
@@ -409,11 +442,13 @@ def transcriber(model_id: str) -> tuple[Callable[[np.ndarray, str], str], str]:
     same fixed 30 s windows; the shipped row runs the worker's own transcriber, VAD included."""
     if model_id.startswith("shipped:whisper-"):
         from encore_worker.adapters.ml import WhisperTranscriber
+        from encore_worker.host.hardware import ASR_BATCH
 
         checkpoint, _, batch = model_id.removeprefix("shipped:whisper-").partition("@")
-        sized = {"batch_size": int(batch)} if batch else {}
         shipped = WhisperTranscriber(
-            device="cpu" if device() == "mps" else device(), checkpoint=checkpoint, **sized
+            device="cpu" if device() == "mps" else device(),
+            checkpoint=checkpoint,
+            batch_size=int(batch) if batch else ASR_BATCH,
         )
 
         def run_shipped(audio: np.ndarray, language: str) -> str:
@@ -664,25 +699,37 @@ def use_ja_candidate(folder: str) -> None:
     lexical.CALIBRATED[(folder, "ja")] = replace(shipped, model=folder)
 
 
+def corpus_songs(corpus: str) -> list[Any]:
+    """The bench root's songs of `corpus` whose audio is there (none if the root or the corpus is absent)."""
+    lib = script(ALIGN_SCRIPTS, "e2e_lib")
+    try:
+        songs = lib.discover(lib.bench_root(), corpus=corpus)
+    except (OSError, ValueError):
+        songs = []
+    return [s for s in songs if not s.missing_files()]
+
+
+def ja_songs() -> list[Any]:
+    lib = script(ALIGN_SCRIPTS, "e2e_lib")
+    return [s for s in corpus_songs(lib.NONLATIN_CORPUS) if lib.nonlatin_language_of(s.slug) == "ja"]
+
+
+def skip_align_ja() -> NoReturn:
+    root = script(ALIGN_SCRIPTS, "e2e_lib").bench_root()
+    raise Skipped("align-ja", f"no AMLL ja songs with audio under {root}/amll", FETCH_JA)
+
+
 def e2e_ja(side: str, out: Path, clip: float | None) -> None:
     """One side of the ja lane through the shipped `run_align` path (`e2e.py`); prints one JSON row."""
     revision = "worker default"
     if side == "candidate":
         folder, revision = fetch(JA_CANDIDATE)
         use_ja_candidate(str(folder))
-    e2e, lib = script(ALIGN_SCRIPTS, "e2e"), script(ALIGN_SCRIPTS, "e2e_lib")
-
-    try:
-        corpus = lib.discover(lib.bench_root(), corpus=lib.NONLATIN_CORPUS)
-    except (OSError, ValueError):
-        corpus = []
-    songs = [s for s in corpus if lib.nonlatin_language_of(s.slug) == "ja" and not s.missing_files()]
+    e2e = script(ALIGN_SCRIPTS, "e2e")
+    songs = ja_songs()
     if not songs:
         if clip is None:
-            raise SystemExit(
-                "bench-models: no AMLL ja songs with audio under the bench root "
-                "(docs/benchmarks/forced-alignment/LOG.md, 'W8: the non-Latin truth set')"
-            )
+            skip_align_ja()
         print(json.dumps(ja_plumbing(side, revision)))
         return
     run_dir = out / f"align-ja-{side}"
@@ -738,6 +785,8 @@ def ja_plumbing(side: str, revision: str) -> dict[str, Any]:
 
 
 def arm_align_ja(out: Path, clip: float | None) -> None:
+    if clip is None and not ja_songs():  # before the candidate is downloaded; a dry run checks the plumbing
+        skip_align_ja()
     rows = []
     for side in ("control", "candidate"):
         print(f"\n=== align-ja: {side} ===", flush=True)
@@ -766,23 +815,24 @@ def _get(tree: Mapping[str, Any], *keys: str) -> Any:
     return tree
 
 
+def en_songs() -> list[Any]:
+    return corpus_songs(script(ALIGN_SCRIPTS, "e2e_lib").ENGLISH_CORPUS)
+
+
+def skip_align_en() -> NoReturn:
+    root = script(ALIGN_SCRIPTS, "e2e_lib").bench_root()
+    raise Skipped("align-en-xl", f"no English corpus songs with audio under {root}", FETCH_EN)
+
+
 def e2e_en(bundle: str, out: Path, clip: float | None) -> None:
     """One English bundle through the shipped `run_align` path (`e2e.py --model`); prints one JSON row."""
     if bundle not in TORCHAUDIO_BUNDLES:
         raise Refused(f"{bundle}: not one of torchaudio's pipeline bundles this bench allows")
-    e2e, lib = script(ALIGN_SCRIPTS, "e2e"), script(ALIGN_SCRIPTS, "e2e_lib")
-
-    try:
-        corpus = lib.discover(lib.bench_root(), corpus=lib.ENGLISH_CORPUS)
-    except (OSError, ValueError):
-        corpus = []
-    songs = [s for s in corpus if not s.missing_files()]
+    e2e = script(ALIGN_SCRIPTS, "e2e")
+    songs = en_songs()
     if not songs:
         if clip is None:
-            raise SystemExit(
-                "bench-models: no English songs with audio under the bench root "
-                "(docs/benchmarks/forced-alignment/README.md)"
-            )
+            skip_align_en()
         print(json.dumps(en_plumbing(bundle)))
         return
     run_dir = out / f"align-en-{bundle}"
@@ -835,6 +885,8 @@ def en_plumbing(bundle: str) -> dict[str, Any]:
 
 
 def arm_align_en_xl(out: Path, clip: float | None) -> None:
+    if clip is None and not en_songs():  # a dry run checks the plumbing instead
+        skip_align_en()
     rows = []
     for bundle in (EN_SHIPPED, EN_CANDIDATE):
         print(f"\n=== align-en-xl: {bundle} ===", flush=True)
@@ -942,7 +994,7 @@ def sep_inputs(work: Path, clip: float | None) -> list[dict[str, str]]:
         if clip:
             break
     if not inputs:
-        raise SystemExit("bench-models: no reference stems: run docs/benchmarks/fetch.py, prepare.py first")
+        raise Skipped("sep-duality", "no reference stems of the 3 fixed songs", FETCH_STEMS)
     return inputs
 
 
@@ -1088,9 +1140,7 @@ def shift_inputs(work: Path, clip: float | None) -> list[tuple[str, str, Path, n
         if clip and inputs:
             break
     if not inputs:
-        raise SystemExit(
-            "bench-models: no reference stems: run docs/benchmarks/fetch.py and prepare.py first"
-        )
+        raise Skipped("shift", "no reference stems of the 3 fixed songs", FETCH_STEMS)
     return inputs
 
 
@@ -1180,7 +1230,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     out.mkdir(parents=True, exist_ok=True)
     os.environ["BENCH_WORK"] = str(out)
     if args.arm in ("asr", "vad", "asr-sizes"):
-        cases = corpus_cases(args.clip, out)
+        cases = corpus_cases(args.clip, out, args.arm)
         if args.arm == "asr-sizes":
             arm_asr(out, cases, ASR_SIZE_MODELS, args.arm)
         else:
