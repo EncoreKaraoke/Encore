@@ -189,6 +189,23 @@ export class NightLog {
 	/** At boot (#2481): drop what a Delete history or Keep off asked for, for each night that ended while we were down. */
 	settlePending(now: number): void {
 		this.#settle(now);
+		this.#dropEmptyClosed(now);
+	}
+
+	/** #5779: closed nights left with no turn once their discard is gone, or that lapsed with none held for them. Only
+	 *  past UNKEPT_HOLD_MS, which outlasts the night gap and the cold /ended window, so no read of a recent close moves. */
+	#dropEmptyClosed(now: number): void {
+		const at = sql`coalesce(${nights.closedAt}, ${nights.endedAt}, ${nights.startedAt})`;
+		this.#db
+			.delete(nights)
+			.where(
+				and(
+					eq(nights.status, 'closed'),
+					lte(at, now - UNKEPT_HOLD_MS),
+					sql`not exists (select 1 from ${performances} where ${performances.nightId} = ${nights.id})`
+				)
+			)
+			.run();
 	}
 
 	#discardKey(d: Discard) {
@@ -985,12 +1002,13 @@ export class NightLog {
 		});
 	}
 
-	/** Daily: guests' turns past the retention window. The night rows stay (a room id and times, no one's data), and
-	 *  so do opt-outs. */
+	/** Daily: guests' turns past the retention window, then any closed night left with none (#5779). Opt-outs stay. */
 	sweepGuests(now: number): number {
 		const cutoff = now - GUEST_NIGHTS_RETENTION_MS;
-		return this.#db.transaction((tx) =>
+		const dropped = this.#db.transaction((tx) =>
 			this.#drop(tx, and(isNull(performances.personId), lte(performances.endedAt, cutoff)))
 		);
+		this.#dropEmptyClosed(now);
+		return dropped;
 	}
 }

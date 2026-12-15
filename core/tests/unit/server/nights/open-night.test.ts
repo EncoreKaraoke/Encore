@@ -5,7 +5,7 @@ import { expect, test } from 'bun:test';
 import { and, eq, ne } from 'drizzle-orm';
 import { migratedDb as emptyDb, seedRows, unstartParty } from '$lib/server/db/test-db';
 import { nights } from '$lib/server/db/schema';
-import { NIGHT_GAP_MS, NightLog, type Turn } from '$lib/server/nights/repository';
+import { NIGHT_GAP_MS, NightLog, UNKEPT_HOLD_MS, type Turn } from '$lib/server/nights/repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
 
 const T0 = 1_700_000_000_000;
@@ -171,6 +171,38 @@ test('#5773: Delete history after a lapse keeps the open night, and the party st
 	log.historyOf(THEO, later);
 	expect(statusOf(db, night)).toBe('open');
 	expect([rooms.startedAt(R), rooms.phase(R).phase]).toEqual([T0, 'peak']);
+});
+
+test('#5779: a night closed empty after its discard expired goes at boot once the hold passes', () => {
+	const { db, rooms, log } = setup();
+	const night = log.nightOf(R, T0);
+	rooms.start(R, T0);
+	log.record(turn('e1', T0), log.take('e1'));
+	log.setRecording(['theo'], false, T0 + 200_000, { roomId: R, owner: THEO });
+	// The lapse settles the discard while the night is still open, so it stays (#5773).
+	const lapsed = T0 + 180_000 + NIGHT_GAP_MS + 1;
+	log.historyOf(THEO, lapsed);
+	expect(statusOf(db, night)).toBe('open');
+	// The hold passes and the discard goes; only then does the next night close this one, empty.
+	const held = lapsed + UNKEPT_HOLD_MS + 1;
+	log.historyOf(THEO, held);
+	const next = log.nightOf(R, held);
+	expect([statusOf(db, night), statusOf(db, next)]).toEqual(['closed', 'open']);
+	// The next boot drops it, and only it.
+	new NightLog(db).settlePending(held + 1);
+	expect([statusOf(db, night), statusOf(db, next)]).toEqual([undefined, 'open']);
+});
+
+test('#5779: a night End the night closed before its first song stays for cold /ended (D-39) until the hold passes', () => {
+	const { db, rooms, log } = setup();
+	const night = log.nightOf(R, T0);
+	rooms.setEndedAt(R, T0, { singerId: 'theo' });
+	log.close(R, T0, { singerId: 'theo' });
+	rooms.closeNight(R);
+	new NightLog(db).settlePending(T0 + 60_000);
+	expect(new NightLog(db).lastClosed(R, 0)?.id).toBe(night);
+	new NightLog(db).settlePending(T0 + UNKEPT_HOLD_MS + 1);
+	expect(statusOf(db, night)).toBeUndefined();
 });
 
 test('a room has one night not closed, and `ending` always has its time', () => {
