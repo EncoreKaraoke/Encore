@@ -75,9 +75,11 @@ export const EXPIRY_SLACK_MS = 2_000;
 
 /** An invite on screen that went away ran out (Not this time, the #3740 review) only when its turn `after` is still in
  *  the line and has gone solo, within `EXPIRY_SLACK_MS` of its end (core's `duet.expire`). A join, here or on your
- *  other phone, keeps its duet, and a removed turn is gone: neither ran out. */
+ *  other phone, keeps its duet, and a removed turn is gone: neither ran out. One still invited past its end ran out
+ *  too: core's `duet.expire` is on its way, and a re-render before the chip's next tick (a clock sample, any delta)
+ *  drops it from `inviteFor` first (#5762). */
 export const ranOutOf = (after: Pick<Turn, 'duet'> | undefined, endsAt: number, nowMs: number): boolean =>
-	!!after && !after.duet && nowMs >= endsAt - EXPIRY_SLACK_MS;
+	!!after && (after.duet ? after.duet.state === 'invited' && nowMs >= endsAt : nowMs >= endsAt - EXPIRY_SLACK_MS);
 
 /** A refused `duet.accept`'s words (the #4980 ruling 4): the server's `stale` is the invite gone, which the sheet's
  *  "That invite ran out." says (`ranOut`), so no toast; another refusal keeps its own toast. */

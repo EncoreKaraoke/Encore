@@ -104,8 +104,9 @@
 	}
 
 	// Core expires the invite at its end (duet-expiry.ts), and that delta usually lands before the chip's next tick
-	// takes the sheet down: an invite whose turn goes solo at its end ran out the same way (`ranOutOf`). One joined or
-	// removed, or gone earlier, is not, and shows No invites.
+	// takes the sheet down: an invite whose turn goes solo at its end ran out the same way (`ranOutOf`), as does one
+	// still invited past its end, dropped before that tick. One joined or removed, or gone earlier, is not, and shows
+	// No invites.
 	let last: { turnId: string; endsAt: number } | null = null;
 	$effect(() => {
 		if (live) {
