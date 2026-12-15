@@ -1,5 +1,5 @@
-// D-02 on disk: the baseline `db:reset` applies builds rooms with the host and lock columns and the host_invites
-// table, and a seeded room with a host and one without read back through RoomRepository.host().
+// D-02 on disk: the baseline `db:reset` applies builds rooms with the host columns, the room_locks and host_invites
+// tables, and a seeded room with a host and one without read back through RoomRepository.host().
 import { test, expect } from 'bun:test';
 import { openDb } from '$lib/server/db/index';
 import { runMigrations } from '$lib/server/db/migrate';
@@ -15,7 +15,7 @@ function fresh() {
 	return { db, sqlite };
 }
 
-test('the baseline gives rooms host_singer_id, host_since and host_locks (default "[]"), and host_invites', () => {
+test('the baseline gives rooms host_singer_id and host_since, a room_locks row per lock, and host_invites', () => {
 	const { sqlite } = fresh();
 	const cols = sqlite.query('SELECT name, "notnull", dflt_value FROM pragma_table_info(\'rooms\')').all() as {
 		name: string;
@@ -25,7 +25,14 @@ test('the baseline gives rooms host_singer_id, host_since and host_locks (defaul
 	const byName = new Map(cols.map((c) => [c.name, c]));
 	expect(byName.get('host_singer_id')).toMatchObject({ notnull: 0 });
 	expect(byName.get('host_since')).toMatchObject({ notnull: 0 });
-	expect(byName.get('host_locks')).toMatchObject({ notnull: 1, dflt_value: "'[]'" });
+	expect(byName.has('host_locks')).toBe(false);
+	const locks = sqlite.query("SELECT name, pk FROM pragma_table_info('room_locks')").all();
+	expect(locks).toEqual([
+		{ name: 'room_id', pk: 1 },
+		{ name: 'control', pk: 2 }
+	]);
+	const fks = sqlite.query(`SELECT "table", on_delete FROM pragma_foreign_key_list('room_locks')`).all();
+	expect(fks).toEqual([{ table: 'rooms', on_delete: 'CASCADE' }]);
 	const invites = (sqlite.query("SELECT name FROM pragma_table_info('host_invites')").all() as { name: string }[]).map(
 		(c) => c.name
 	);
@@ -57,11 +64,16 @@ test('the seed: a room with a host and one without read back as D-02 HostState a
 		all: false
 	});
 	expect(rooms.host(open.id)).toBeNull();
-	// A row written by hand with junk in host_locks keeps only real controls.
-	sqlite.query('UPDATE rooms SET host_locks = ? WHERE id = ?').run('["skip","nope",3]', hosted.id);
-	expect(rooms.host(hosted.id)?.locks).toEqual(['skip']);
-	sqlite.query('UPDATE rooms SET host_locks = ? WHERE id = ?').run('not json', hosted.id);
-	expect(rooms.host(hosted.id)?.locks).toEqual([]);
+	// A lock row written by hand for no real control is not read.
+	sqlite.query('INSERT INTO room_locks (room_id, control) VALUES (?, ?)').run(hosted.id, 'nope');
+	expect(rooms.host(hosted.id)?.locks).toEqual(['skip', 'line']);
+	// Someone else taking host while Maya has it changes nothing, her locks included.
+	const zed = new SingerRepository(db).create('Zed', 2, T0, hosted.id);
+	expect(rooms.takeHost(hosted.id, zed.id, T0 + 1).taken).toBe(true);
+	expect(rooms.host(hosted.id)?.locks).toEqual(['skip', 'line']);
+	// The room's delete takes its locks (#5429).
+	sqlite.query('DELETE FROM rooms WHERE id = ?').run(hosted.id);
+	expect(sqlite.query('SELECT count(*) AS n FROM room_locks').get()).toEqual({ n: 0 });
 });
 
 test('releasing the host clears the hosting and its locks', () => {

@@ -24,7 +24,8 @@ import { EMPTY_SONG_PROFILE, applyOp, isWaiting, type Media, type PublicSinger, 
 
 const T0 = 1_800_000_000_000;
 const PEOPLE = ['maya', 'theo', 'ana', 'bo', 'kai'];
-const migratedDb = () => seedRows(emptyDb(), { people: ['p-ana', 'p-theo'], participants: PEOPLE, media: ['m1'] });
+const migratedDb = () =>
+	seedRows(emptyDb(), { rooms: ['r1'], people: ['p-ana', 'p-theo'], participants: PEOPLE, media: ['m1'] });
 
 const media = (id: string): Media => ({
 	id,

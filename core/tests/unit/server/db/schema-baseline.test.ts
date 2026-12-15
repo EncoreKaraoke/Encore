@@ -80,7 +80,8 @@ const SPEC: { d: string; columns?: Record<string, string>; deleted?: string[] }[
 		columns: {
 			'rooms.host_singer_id': 'text, null, -',
 			'rooms.host_since': 'integer, null, -',
-			'rooms.host_locks': "text, not null, '[]'",
+			'room_locks.room_id': 'text, not null, -',
+			'room_locks.control': 'text, not null, -',
 			'host_invites.id': 'text, not null, -',
 			'host_invites.room_id': 'text, not null, -',
 			'host_invites.from_singer_id': 'text, null, -',
@@ -89,7 +90,9 @@ const SPEC: { d: string; columns?: Record<string, string>; deleted?: string[] }[
 			'host_invites.created_at': 'integer, not null, -',
 			'host_invites.expires_at': 'integer, not null, -',
 			'host_invites.status': "text, not null, 'pending'"
-		}
+		},
+		// #5429: a room_locks row per lock replaced the JSON list.
+		deleted: ['rooms.host_locks']
 	},
 	{
 		d: 'D-40',

@@ -23,6 +23,8 @@ const personRef = (name: string, onDelete: 'cascade' | 'set null' = 'set null') 
 	text(name).references(() => people.id, { onDelete });
 // #5429: a column naming a song. Removing the song takes the row with it.
 const mediaRef = (name: string) => text(name).references(() => media.id, { onDelete: 'cascade' });
+// #5429: a column naming the room a row belongs to. Removing the room takes the row with it.
+const roomRef = (name: string) => text(name).references((): AnySQLiteColumn => rooms.id, { onDelete: 'cascade' });
 
 export const rooms = sqliteTable(
 	'rooms',
@@ -43,9 +45,7 @@ export const rooms = sqliteTable(
 		// D-02: the opt-in host is the singer session (the phone) that took it; null = no host.
 		hostSingerId: participantRef('host_singer_id', 'set null'),
 		hostSince: integer('host_since'),
-		// JSON RoomControl[]; taking host locks nothing.
-		hostLocks: text('host_locks').notNull().default('[]'),
-		// D-40 Lock everything, a flag: `host_locks` keeps the single locks under it.
+		// D-40 Lock everything, a flag: `room_locks` keeps the single locks under it.
 		hostLockAll: integer('host_lock_all', { mode: 'boolean' }).notNull().default(false),
 		// D-22 night phases: the phase on now, auto (the clock suggests) or manual, Last call, and when it last changed
 		// (null = never: the room's created_at). A night starts at warm-up, the prototype's "doors" (DL-BLD-66).
@@ -86,13 +86,23 @@ export const rooms = sqliteTable(
 	(t) => ({ codeIdx: uniqueIndex('rooms_code_idx').on(t.code) })
 );
 
+// D-40 (#5429): one row per control the host locked; taking host locks none, and the host's release takes them all.
+export const roomLocks = sqliteTable(
+	'room_locks',
+	{
+		roomId: roomRef('room_id').notNull(),
+		control: text('control').notNull()
+	},
+	(t) => ({ pk: primaryKey({ columns: [t.roomId, t.control] }) })
+);
+
 // D-13/D-14: who hid a check for the room tonight ("Skip for tonight"), and who asked the admin about it. `*_by` is the
 // participant, null for nobody (their delete blanks it); `*_at` alone says the stamp is there. A row goes when its check
 // reports ready, so a problem that clears and comes back shows again.
 export const roomCheckState = sqliteTable(
 	'room_check_state',
 	{
-		roomId: text('room_id').notNull(),
+		roomId: roomRef('room_id').notNull(),
 		checkId: text('check_id').notNull(),
 		hiddenBy: participantRef('hidden_by', 'set null'),
 		hiddenAt: integer('hidden_at'),
@@ -107,7 +117,7 @@ export const hostInvites = sqliteTable(
 	'host_invites',
 	{
 		id: text('id').primaryKey(),
-		roomId: text('room_id').notNull(),
+		roomId: roomRef('room_id').notNull(),
 		// The host who handed over; null when the room had none (a plain invite to take it).
 		fromSingerId: participantRef('from_singer_id', 'set null'),
 		// Who sent it, host or not: what the invitee's sheet names and who hears the answer (D-40). Either one's
@@ -131,7 +141,7 @@ export const hostInvites = sqliteTable(
 export const hostAsks = sqliteTable(
 	'host_asks',
 	{
-		roomId: text('room_id').notNull(),
+		roomId: roomRef('room_id').notNull(),
 		singerId: participantRef('singer_id', 'cascade').notNull(),
 		control: text('control').notNull(),
 		at: integer('at').notNull()
@@ -696,7 +706,7 @@ export const nights = sqliteTable(
 	'nights',
 	{
 		id: text('id').primaryKey(),
-		roomId: text('room_id').notNull(),
+		roomId: roomRef('room_id').notNull(),
 		startedAt: integer('started_at').notNull(),
 		endedAt: integer('ended_at').notNull(),
 		// D-35: the unit the night's cheers are in. Every row the baseline makes is 'people' (D-06).

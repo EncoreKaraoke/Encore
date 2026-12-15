@@ -4,7 +4,7 @@ import { randomInt } from 'node:crypto';
 import { and, asc, eq, isNull, ne, or } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { readOnce } from '../db/row-cache';
-import { hostAsks, hostInvites, queueEntries, rooms } from '../db/schema';
+import { hostAsks, hostInvites, queueEntries, roomLocks, rooms } from '../db/schema';
 import { ulid, CODE_ALPHABET, CODE_LENGTH } from '../../contract';
 import { ROOM_CONTROLS, type HostState, type PersonRef, type RoomControl } from '../../contract/roles';
 import type { Phase, PhasePending } from '../../contract/state';
@@ -45,6 +45,24 @@ export class RoomRepository {
 	/** The whole `rooms` row, kept until a write to `rooms` (db/row-cache.ts): every per-room getter below reads it. */
 	#row(id: string) {
 		return readOnce(this.#db, `rooms:${id}`, () => this.#db.select().from(rooms).where(eq(rooms.id, id)).all()[0]);
+	}
+
+	/** The room's locked controls in ROOM_CONTROLS order, kept like {@link #row}; a hand-written unknown one is dropped. */
+	#locks(id: string): RoomControl[] {
+		const rows = readOnce(this.#db, `room_locks:${id}`, () =>
+			this.#db.select({ control: roomLocks.control }).from(roomLocks).where(eq(roomLocks.roomId, id)).all()
+		);
+		return ROOM_CONTROLS.filter((c) => rows.some((r) => r.control === c));
+	}
+
+	/** Replace the room's locks with exactly `locks`. */
+	#setLocks(id: string, locks: readonly RoomControl[]): void {
+		this.#db.delete(roomLocks).where(eq(roomLocks.roomId, id)).run();
+		if (locks.length)
+			this.#db
+				.insert(roomLocks)
+				.values([...new Set(locks)].map((control) => ({ roomId: id, control })))
+				.run();
 	}
 
 	/** Whether a room other than `roomId` has turn `turnId` in its line on disk: phones mint turn ids (#5706). */
@@ -179,7 +197,7 @@ export class RoomRepository {
 		return {
 			by: { singerId: row.hostSingerId },
 			since: new Date(row.hostSince ?? 0).toISOString(),
-			locks: locksOf(row.hostLocks),
+			locks: this.#locks(id),
 			all: row.hostLockAll
 		};
 	}
@@ -191,43 +209,52 @@ export class RoomRepository {
 		singerId: string,
 		r: { locks: readonly RoomControl[]; all: boolean; since: number }
 	): boolean {
-		const rows = this.#db
-			.update(rooms)
-			.set({ hostSingerId: singerId, hostSince: r.since, hostLocks: JSON.stringify(r.locks), hostLockAll: r.all })
-			.where(and(eq(rooms.id, id), isNull(rooms.hostSingerId)))
-			.returning({ id: rooms.id })
-			.all();
-		return rows.length > 0;
+		return this.#db.transaction(() => {
+			const rows = this.#db
+				.update(rooms)
+				.set({ hostSingerId: singerId, hostSince: r.since, hostLockAll: r.all })
+				.where(and(eq(rooms.id, id), isNull(rooms.hostSingerId)))
+				.returning({ id: rooms.id })
+				.all();
+			if (rows.length) this.#setLocks(id, r.locks);
+			return rows.length > 0;
+		});
 	}
 
 	/** Take host for `singerId`. One host per room: the UPDATE only lands on a room with none, so two at once can't both
 	 *  win. The current host taking it again is a no-op that keeps `since`. */
 	takeHost(id: string, singerId: string, now: number): { host: HostState; taken: boolean } {
-		this.#db
-			.update(rooms)
-			.set({ hostSingerId: singerId, hostSince: now, hostLocks: '[]', hostLockAll: false })
-			.where(and(eq(rooms.id, id), isNull(rooms.hostSingerId)))
-			.run();
+		this.#db.transaction(() => {
+			const taken = this.#db
+				.update(rooms)
+				.set({ hostSingerId: singerId, hostSince: now, hostLockAll: false })
+				.where(and(eq(rooms.id, id), isNull(rooms.hostSingerId)))
+				.returning({ id: rooms.id })
+				.all();
+			if (taken.length) this.#setLocks(id, []);
+		});
 		const host = this.host(id)!;
 		return { host, taken: host.by.singerId !== singerId };
 	}
 
 	/** Lock exactly these controls, and Lock everything on or off (it keeps the single locks); taking host locked none. */
 	setHostLocks(id: string, locks: readonly RoomControl[], { all = false }: { all?: boolean } = {}): void {
-		this.#db
-			.update(rooms)
-			.set({ hostLocks: JSON.stringify(locks), hostLockAll: all })
-			.where(eq(rooms.id, id))
-			.run();
+		this.#db.transaction(() => {
+			this.#db.update(rooms).set({ hostLockAll: all }).where(eq(rooms.id, id)).run();
+			this.#setLocks(id, locks);
+		});
 	}
 
 	/** No host, and its locks go with it. */
 	releaseHost(id: string): void {
-		this.#db
-			.update(rooms)
-			.set({ hostSingerId: null, hostSince: null, hostLocks: '[]', hostLockAll: false })
-			.where(eq(rooms.id, id))
-			.run();
+		this.#db.transaction(() => {
+			this.#db
+				.update(rooms)
+				.set({ hostSingerId: null, hostSince: null, hostLockAll: false })
+				.where(eq(rooms.id, id))
+				.run();
+			this.#setLocks(id, []);
+		});
 		// Every pending hand-over goes with the host (D-02).
 		this.endInvites(id, 'cancelled');
 	}
@@ -461,16 +488,6 @@ export interface InviteRow {
 	createdAt: number;
 	expiresAt: number;
 	status: InviteStatus;
-}
-
-/** A stored lock list, keeping only real controls, so a hand-edited row can't lock something that doesn't exist. */
-function locksOf(raw: string): RoomControl[] {
-	try {
-		const parsed: unknown = JSON.parse(raw);
-		return Array.isArray(parsed) ? ROOM_CONTROLS.filter((c) => parsed.includes(c)) : [];
-	} catch {
-		return [];
-	}
 }
 
 /** D-19, OD-15: a code expires after this long with nobody here. */
