@@ -368,7 +368,10 @@ class TextSources(StepCore):
                     f"carry it, so the ASR tier ends here; declare that language on the job to route it",
                     None,
                 )
-            return None
+            if heard.model is None:
+                return None
+            # A wordless text, so the completion's `asrModel` names the whisper that heard nothing (#5772).
+            return TextRef(tier=Tier.ASR, label="asr:empty", segments=(), asr_model=heard.model)
         # WHISPER'S OWN DETECTION, handed to `detect` as ONE signal rather than as the answer. Before
         # `presplit`, which changes no character (docs/arch/04-alignment.md §9).
         detected = self._detect(segments, job=job, heard=heard.language)

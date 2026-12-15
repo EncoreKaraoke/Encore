@@ -151,13 +151,13 @@ async def run_align(job: JobRef, steps: AlignSteps) -> AlignOutcome:
                 attempt_no += 1
                 await steps.note(job, STATE_ASR, attempt_no, "asr-fallback", why, None)
                 # The stem first when there is one: it transcribes materially better than the mix.
-                heard = await _words_heard(job, audio, steps, on_vocals=audio.vocals_path is not None)
+                heard, named = await _words_heard(job, audio, steps, on_vocals=audio.vocals_path is not None)
                 if not isinstance(heard, TextRef) and audio.vocals_path is not None:
                     # A stem that yields nothing (or babble) is often over-suppressed rather than silent, so
                     # the mix gets its own turn before the song is called instrumental.
-                    heard = await _words_heard(job, audio, steps, on_vocals=False) or heard
-                if heard is not None and heard.asr_model is not None:
-                    asr_model = heard.asr_model
+                    on_mix, named_on_mix = await _words_heard(job, audio, steps, on_vocals=False)
+                    heard, named = on_mix or heard, named_on_mix or named
+                asr_model = named or asr_model
                 if isinstance(heard, Babble):
                     step = search.asr_babbled(heard.why)
                     lyrics_note = LYRICS_NOTE_BABBLE
@@ -239,21 +239,20 @@ class Babble:
 
     label: str
     why: str
-    asr_model: str | None = None
 
 
 async def _words_heard(
     job: JobRef, audio: AudioRef, steps: AlignSteps, *, on_vocals: bool
-) -> TextRef | Babble | None:
-    """One transcription, withheld from the pool when it is babble (#1288)."""
+) -> tuple[TextRef | Babble | None, str | None]:
+    """One transcription, withheld from the pool when it is babble (#1288), and the model that ran it."""
     heard = await steps.transcribe(job, audio, on_vocals=on_vocals)
-    if heard is None:
-        return None
+    if heard is None or not heard.segments:  # a wordless text only names the model that heard nothing
+        return None, heard.asr_model if heard is not None else None
     why = babble(str(segment.get("text") or "") for segment in heard.segments)
     if why is None:
-        return heard
+        return heard, heard.asr_model
     await steps.note(job, STATE_ASR, 0, "asr-babble", f"{heard.label} withheld: {why}", None)
-    return Babble(heard.label, why, heard.asr_model)
+    return Babble(heard.label, why), heard.asr_model
 
 
 async def _acquire_pinned(job: JobRef, pin: Pin, steps: AlignSteps) -> list[TextRef]:
