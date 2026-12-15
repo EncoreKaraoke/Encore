@@ -17,7 +17,8 @@ import {
 	type SQL
 } from 'drizzle-orm';
 import type { DB } from '../db/index';
-import { nightDiscards, nightOptOuts, nights, people, performanceCheers, performances, rooms } from '../db/schema';
+import { nightDiscards, nightOptOuts, nights, people, performanceCheers, performances } from '../db/schema';
+import { openNight, takeOpen } from './open-night';
 import { ulid } from '../../contract';
 import type { PersonRef } from '../../contract/roles';
 
@@ -117,9 +118,6 @@ export class NightLog {
 	#tally = new Map<string, TurnCounts>();
 	/** `finishedBy`, read once per singer: every snapshot of every socket asks. */
 	#finished = new Map<string, number>();
-	/** Per room, the id its next night takes when that night's first turn is recorded (`nightOf`). Mirrors its
-	 *  `nights` row not yet begun (`ended_at` null, #4051, #5429), so a restart before that turn keeps the id. */
-	#next = new Map<string, string>();
 	/** Per room, when End the night closed its night (D-23): a turn that starts after it begins the next night. Read
 	 *  back from `nights.closed_at` at start (#2486), so a restart inside NIGHT_GAP_MS still knows. */
 	#closedAt = new Map<string, number>();
@@ -158,12 +156,20 @@ export class NightLog {
 			.all())
 			this.#closedAt.set(r.roomId, Number(r.at));
 		for (const [roomId, at] of this.#closedAt) this.#closedBy.set(roomId, this.lastClosed(roomId, at)?.by ?? null);
-		for (const r of db
-			.select({ id: nights.id, roomId: nights.roomId })
-			.from(nights)
-			.where(isNull(nights.endedAt))
-			.all())
-			this.#next.set(r.roomId, r.id);
+	}
+
+	/** The id the room's next night takes when its first turn is recorded (`nightOf`): its open night not yet begun
+	 *  (`ended_at` null, #4051, #5429), so a restart before that turn keeps the id. */
+	#named(roomId: string, db: Pick<DB, 'select'> = this.#db): string | undefined {
+		const n =
+			db === this.#db
+				? openNight(this.#db, roomId)
+				: db
+						.select({ id: nights.id, endedAt: nights.endedAt })
+						.from(nights)
+						.where(and(eq(nights.roomId, roomId), ne(nights.status, 'closed')))
+						.all()[0];
+		return n && n.endedAt === null ? n.id : undefined;
 	}
 
 	/** The room's latest night that has begun (a turn or End the night gave it `ended_at`), or undefined. */
@@ -233,7 +239,6 @@ export class NightLog {
 			this.#holdPartner(turn.entryId, turn.partnerSingerId, turn.partnerPersonId ?? null, turn.endedAt);
 			turn = { ...turn, partnerSingerId: null, partnerPersonId: null };
 		} else this.#unkeptPartners.delete(turn.entryId);
-		let tookNext = false;
 		this.#db.transaction((tx) => {
 			const last = this.#last(turn.roomId, tx);
 			let nightId: string;
@@ -258,15 +263,14 @@ export class NightLog {
 					endedBySingerId: by?.singerId ?? null,
 					endedByPersonId: by?.personId ?? null
 				};
-				// The row the snapshot already named for this night, if it named one (`nightOf`), begins. An upsert: a
-				// command that threw rolled the named row back while memory kept its id.
-				const named = this.#next.get(turn.roomId);
-				tookNext = named !== undefined;
-				nightId = named ?? ulid(turn.startedAt);
+				// The row the snapshot already named for this night, if it named one (`nightOf`), begins; a new one takes
+				// the live state of the night that lapsed (open-night.ts).
+				nightId = this.#named(turn.roomId, tx) ?? ulid(turn.startedAt);
 				tx.insert(nights)
 					.values({ id: nightId, roomId: turn.roomId, ...begun })
 					.onConflictDoUpdate({ target: nights.id, set: begun })
 					.run();
+				takeOpen(tx, turn.roomId, nightId);
 			}
 			const { place: _place, ...performed } = turn;
 			const row = { ...performed, keyChanges: counts.keyChanges, nightId };
@@ -302,7 +306,6 @@ export class NightLog {
 				.get()!;
 			tx.update(performances).set({ cheers: people }).where(eq(performances.id, id)).run();
 		});
-		if (tookNext) this.#next.delete(turn.roomId);
 	}
 
 	#owns(owner: HistoryOwner) {
@@ -357,7 +360,7 @@ export class NightLog {
 	/** A night is over once it is not the room's current one, nor the id the room's next night will take. */
 	#ended(roomId: string, nightId: string, now: number): boolean {
 		const current = this.currentNight(roomId, now);
-		return current !== nightId && (current !== null || this.#next.get(roomId) !== nightId);
+		return current !== nightId && (current !== null || this.#named(roomId) !== nightId);
 	}
 
 	/** Drops what a discard marked, for each night that has ended since. */
@@ -607,32 +610,35 @@ export class NightLog {
 		this.#version++;
 		// Read against the close before this one, so a night that close ended is never this one.
 		const id = this.currentNight(roomId, at - 1);
-		const named = this.#next.get(roomId);
 		const ended = { closedAt: at, endedBySingerId: by?.singerId ?? null, endedByPersonId: by?.personId ?? null };
-		// One transaction, and memory follows only once it commits, so a failed close keeps the named id (#4061).
+		// One transaction, and memory follows only once it commits, so a failed close keeps the named row (#4061).
 		this.#db.transaction((tx) => {
+			const named = this.#named(roomId, tx);
 			if (id) {
+				// A next night named while this one had lapsed, before a turn End the night stopped brought it back: its
+				// live state comes back here, and it goes, never begun, or a restart would name it again.
+				takeOpen(tx, roomId, id);
+				if (named) tx.delete(nights).where(eq(nights.id, named)).run();
 				tx.update(nights)
 					.set({ endedAt: sql`max(${nights.endedAt}, ${at})`, ...ended })
 					.where(eq(nights.id, id))
 					.run();
-				// A next night named while this one had lapsed, before a turn End the night stopped brought it back: never
-				// begun, so it goes, or a restart would name it again.
-				if (named) tx.delete(nights).where(eq(nights.id, named)).run();
 			}
 			// A night ended before its first song still begins, under the id its snapshots named (`nightOf`), so a cold
-			// /ended finds it after the window (D-39). A turn End the night stopped joins it (`record`). An upsert, as there.
+			// /ended finds it after the window (D-39). A turn End the night stopped joins it (`record`).
 			else {
-				const begun = { startedAt: at, endedAt: at, ...ended };
+				const begun = { startedAt: at, endedAt: at };
+				const night = named ?? ulid(at);
 				tx.insert(nights)
-					.values({ id: named ?? ulid(at), roomId, ...begun })
+					.values({ id: night, roomId, ...begun })
 					.onConflictDoUpdate({ target: nights.id, set: begun })
 					.run();
+				takeOpen(tx, roomId, night);
+				tx.update(nights).set(ended).where(eq(nights.id, night)).run();
 			}
 		});
 		this.#closedAt.set(roomId, at);
 		this.#closedBy.set(roomId, by);
-		this.#next.delete(roomId);
 		// What Delete history or Keep off kept only for tonight goes now (D-35).
 		this.#settle(at);
 	}
@@ -714,15 +720,15 @@ export class NightLog {
 	nightOf(roomId: string, now: number): string {
 		const current = this.currentNight(roomId, now);
 		if (current) return current;
-		let next = this.#next.get(roomId);
-		if (!next) {
-			// Its row, not yet begun, so a restart before its first turn keeps the id phones were sent (#4051).
-			this.#db
-				.insert(nights)
-				.values({ id: (next = ulid(now)), roomId, startedAt: now })
-				.run();
-			this.#next.set(roomId, next);
-		}
+		const named = this.#named(roomId);
+		if (named) return named;
+		// Its row, not yet begun, so a restart before its first turn keeps the id phones were sent (#4051). It is the
+		// room's open night now, with the live state of one that lapsed.
+		const next = ulid(now);
+		this.#db.transaction((tx) => {
+			tx.insert(nights).values({ id: next, roomId, startedAt: now }).run();
+			takeOpen(tx, roomId, next);
+		});
 		return next;
 	}
 
@@ -888,14 +894,12 @@ export class NightLog {
 				? or(eq(performances.partnerPersonId, personId), inArray(performances.partnerSingerId, singerIds))
 				: eq(performances.partnerPersonId, personId);
 			tx.update(performances).set({ partnerSingerId: null, partnerPersonId: null }).where(asPartner).run();
-			// A night they ended stays the room's, no longer naming who ended it, nor does a room still in its Undo
-			// window (#3826).
-			for (const t of [nights, rooms]) {
-				const endedBy = singerIds.length
-					? or(eq(t.endedByPersonId, personId), inArray(t.endedBySingerId, singerIds))
-					: eq(t.endedByPersonId, personId);
-				tx.update(t).set({ endedBySingerId: null, endedByPersonId: null }).where(endedBy).run();
-			}
+			// A night they ended stays the room's, no longer naming who ended it, nor does one still in its Undo window
+			// (#3826).
+			const endedBy = singerIds.length
+				? or(eq(nights.endedByPersonId, personId), inArray(nights.endedBySingerId, singerIds))
+				: eq(nights.endedByPersonId, personId);
+			tx.update(nights).set({ endedBySingerId: null, endedByPersonId: null }).where(endedBy).run();
 		});
 	}
 

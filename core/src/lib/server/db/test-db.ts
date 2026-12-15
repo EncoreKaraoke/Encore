@@ -1,6 +1,7 @@
 // Canonical in-memory test database: the SINGLE source, opening the same way production does
 // (openDb's pragmas) and running the same migration entry point (runMigrations/findMigrationsDir), so
 // a migration or pragma change can't silently skip a test path that re-implemented its own DB setup.
+import { and, eq, ne } from 'drizzle-orm';
 import { openDb } from './index';
 import { runMigrations } from './migrate';
 import { media, nights, participants, people, rooms } from './schema';
@@ -44,6 +45,14 @@ export function seedRows(
 			.onConflictDoNothing()
 			.run();
 	return db;
+}
+
+/** The room's party not started again, its open night going on (the close needs none: its next night starts so). */
+export function unstartParty(db: DB, roomId: string): void {
+	db.update(nights)
+		.set({ partyStartedAt: null })
+		.where(and(eq(nights.roomId, roomId), ne(nights.status, 'closed')))
+		.run();
 }
 
 /** A turn's `cheerers`, each a guest participant seeded in `room` (a cheer row names a participant). */

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "8fca6ca5-f603-43b0-870d-d270c4682440",
+  "id": "25738120-9f25-42c0-9183-04e06d6160d2",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account_merges": {
@@ -2177,6 +2177,102 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'closed'"
+        },
+        "party_started_at": {
+          "name": "party_started_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "phase": {
+          "name": "phase",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'warmup'"
+        },
+        "phase_mode": {
+          "name": "phase_mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'auto'"
+        },
+        "last_call": {
+          "name": "last_call",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "phase_since": {
+          "name": "phase_since",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "phase_held": {
+          "name": "phase_held",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "ending_at": {
+          "name": "ending_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "ended_paused": {
+          "name": "ended_paused",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "end_after_turn_id": {
+          "name": "end_after_turn_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "end_after_by_singer_id": {
+          "name": "end_after_by_singer_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "end_after_at": {
+          "name": "end_after_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "end_after_staged_at": {
+          "name": "end_after_staged_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {
@@ -2194,6 +2290,14 @@
             "ended_at"
           ],
           "isUnique": false
+        },
+        "nights_open_idx": {
+          "name": "nights_open_idx",
+          "columns": [
+            "room_id"
+          ],
+          "isUnique": true,
+          "where": "\"nights\".\"status\" != 'closed'"
         }
       },
       "foreignKeys": {
@@ -2235,11 +2339,33 @@
           ],
           "onDelete": "set null",
           "onUpdate": "no action"
+        },
+        "nights_end_after_by_singer_id_participants_id_fk": {
+          "name": "nights_end_after_by_singer_id_participants_id_fk",
+          "tableFrom": "nights",
+          "tableTo": "participants",
+          "columnsFrom": [
+            "end_after_by_singer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "checkConstraints": {
+        "nights_status": {
+          "name": "nights_status",
+          "value": "\"nights\".\"status\" IN ('open', 'ending', 'closed')"
+        },
+        "nights_ending_at": {
+          "name": "nights_ending_at",
+          "value": "(\"nights\".\"status\" = 'ending') = (\"nights\".\"ending_at\" IS NOT NULL)"
+        }
+      }
     },
     "participants": {
       "name": "participants",
@@ -4028,44 +4154,6 @@
           "autoincrement": false,
           "default": false
         },
-        "phase": {
-          "name": "phase",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'warmup'"
-        },
-        "phase_mode": {
-          "name": "phase_mode",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'auto'"
-        },
-        "last_call": {
-          "name": "last_call",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
-        },
-        "phase_since": {
-          "name": "phase_since",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "phase_held": {
-          "name": "phase_held",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "featured_crate_id": {
           "name": "featured_crate_id",
           "type": "text",
@@ -4082,70 +4170,6 @@
         },
         "featured_at": {
           "name": "featured_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "started_at": {
-          "name": "started_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "ended_at": {
-          "name": "ended_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "ended_by_singer_id": {
-          "name": "ended_by_singer_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "ended_by_person_id": {
-          "name": "ended_by_person_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "ended_paused": {
-          "name": "ended_paused",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
-        },
-        "end_after_turn_id": {
-          "name": "end_after_turn_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "end_after_by_singer_id": {
-          "name": "end_after_by_singer_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "end_after_at": {
-          "name": "end_after_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "end_after_staged_at": {
-          "name": "end_after_staged_at",
           "type": "integer",
           "primaryKey": false,
           "notNull": false,
@@ -4181,45 +4205,6 @@
           "tableTo": "participants",
           "columnsFrom": [
             "featured_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "rooms_ended_by_singer_id_participants_id_fk": {
-          "name": "rooms_ended_by_singer_id_participants_id_fk",
-          "tableFrom": "rooms",
-          "tableTo": "participants",
-          "columnsFrom": [
-            "ended_by_singer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "rooms_ended_by_person_id_people_id_fk": {
-          "name": "rooms_ended_by_person_id_people_id_fk",
-          "tableFrom": "rooms",
-          "tableTo": "people",
-          "columnsFrom": [
-            "ended_by_person_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "rooms_end_after_by_singer_id_participants_id_fk": {
-          "name": "rooms_end_after_by_singer_id_participants_id_fk",
-          "tableFrom": "rooms",
-          "tableTo": "participants",
-          "columnsFrom": [
-            "end_after_by_singer_id"
           ],
           "columnsTo": [
             "id"

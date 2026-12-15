@@ -145,7 +145,7 @@ const SPEC: { d: string; columns?: Record<string, string>; deleted?: string[] }[
 	{
 		d: 'D-13',
 		columns: {
-			'rooms.started_at': 'integer, null, -',
+			'nights.party_started_at': 'integer, null, -',
 			'room_check_state.room_id': 'text, not null, -',
 			'room_check_state.check_id': 'text, not null, -',
 			'room_check_state.hidden_by': 'text, null, -',
@@ -155,15 +155,13 @@ const SPEC: { d: string; columns?: Record<string, string>; deleted?: string[] }[
 		}
 	},
 	// ENC-API-066: End the night's 1-minute Undo window.
-	{ d: 'D-23', columns: { 'rooms.ended_at': 'integer, null, -' } },
+	{ d: 'D-23', columns: { 'nights.ending_at': 'integer, null, -' } },
 	{
 		d: 'D-39',
 		columns: {
-			'rooms.ended_by_singer_id': 'text, null, -',
-			'rooms.ended_by_person_id': 'text, null, -',
-			'rooms.end_after_turn_id': 'text, null, -',
-			'rooms.end_after_by_singer_id': 'text, null, -',
-			'rooms.end_after_at': 'integer, null, -',
+			'nights.end_after_turn_id': 'text, null, -',
+			'nights.end_after_by_singer_id': 'text, null, -',
+			'nights.end_after_at': 'integer, null, -',
 			'nights.ended_by_singer_id': 'text, null, -',
 			'nights.ended_by_person_id': 'text, null, -'
 		}
@@ -225,6 +223,32 @@ const SPEC: { d: string; columns?: Record<string, string>; deleted?: string[] }[
 	{ d: 'D-23 #2486', columns: { 'nights.closed_at': 'integer, null, -' } },
 	// #5429: the room's next night is its row from the first snapshot on, not yet begun until `ended_at` is set.
 	{ d: 'D-20 #5429', columns: { 'nights.ended_at': 'integer, null, -' }, deleted: ['rooms.next_night_id'] },
+	// #5429: the night going on is the room's open `nights` row, so `rooms` keeps none of it.
+	{
+		d: 'D-22 D-23 D-39 #5429',
+		columns: {
+			'nights.status': "text, not null, 'closed'",
+			'nights.phase': "text, not null, 'warmup'",
+			'nights.ended_paused': 'integer, not null, false',
+			'nights.end_after_staged_at': 'integer, null, -'
+		},
+		deleted: [
+			'rooms.phase',
+			'rooms.phase_mode',
+			'rooms.last_call',
+			'rooms.phase_since',
+			'rooms.phase_held',
+			'rooms.started_at',
+			'rooms.ended_at',
+			'rooms.ended_by_singer_id',
+			'rooms.ended_by_person_id',
+			'rooms.ended_paused',
+			'rooms.end_after_turn_id',
+			'rooms.end_after_by_singer_id',
+			'rooms.end_after_at',
+			'rooms.end_after_staged_at'
+		]
+	},
 	// D-46: Forget's 10 s window, and the Needs-you items marked seen.
 	{
 		d: 'D-46',
@@ -421,8 +445,10 @@ test("D-35's nights_place_idx (room_id, ended_at) is one index on those columns;
 	]);
 	sqlite.close();
 	// 03 D-35: "drop it if nights_room_idx already covers it", so one index, never two on the same columns.
+	// #5429's nights_open_idx is on `room_id` alone (a room's one night not closed), so it is not one of those.
 	expect(cols.sort()).toEqual([
 		['nights_ended_idx', ['ended_at']],
+		['nights_open_idx', ['room_id']],
 		['nights_room_idx', ['room_id', 'ended_at']]
 	]);
 });

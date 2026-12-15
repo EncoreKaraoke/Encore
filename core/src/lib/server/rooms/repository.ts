@@ -4,7 +4,8 @@ import { randomInt } from 'node:crypto';
 import { and, asc, eq, isNull, ne, or } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { readOnce } from '../db/row-cache';
-import { hostAsks, hostInvites, queueEntries, roomLocks, rooms } from '../db/schema';
+import { hostAsks, hostInvites, nights, queueEntries, roomLocks, rooms } from '../db/schema';
+import { openNight, type OpenNight } from '../nights/open-night';
 import { ulid, CODE_ALPHABET, CODE_LENGTH } from '../../contract';
 import { ROOM_CONTROLS, type HostState, type PersonRef, type RoomControl } from '../../contract/roles';
 import type { Phase, PhasePending } from '../../contract/state';
@@ -259,32 +260,50 @@ export class RoomRepository {
 		this.endInvites(id, 'cancelled');
 	}
 
-	/** The room's stored phase (D-22). `since` is ms; a room that never switched reads its creation. */
+	/** The room's open night (#5429), whose row keeps the night's phase, Start, End and One more song. */
+	#night(id: string) {
+		return openNight(this.#db, id);
+	}
+
+	/** Writes `set` to the room's open night. With none, `at` opens one, not yet begun (the next night's row, as
+	 *  `NightLog.nightOf` names it); without `at` there is nothing to write (a clear on a night with none of it). */
+	#setNight(id: string, set: Partial<OpenNight>, at?: number): void {
+		const night = this.#night(id)?.id;
+		if (night) return void this.#db.update(nights).set(set).where(eq(nights.id, night)).run();
+		if (at === undefined || !this.#row(id)) return;
+		this.#db
+			.insert(nights)
+			.values({ id: ulid(at), roomId: id, startedAt: at, status: 'open', ...set })
+			.run();
+	}
+
+	/** The room's stored phase (D-22). `since` is ms; a night that never switched reads the room's creation. */
 	phase(id: string): StoredPhase {
 		const row = this.#row(id);
 		if (!row) return { phase: 'warmup', mode: 'auto', lastCall: false, since: 0 };
+		const n = this.#night(id);
 		return {
-			phase: row.phase,
-			mode: row.phaseMode,
-			lastCall: row.lastCall,
-			since: row.phaseSince ?? row.createdAt,
-			...(row.phaseHeld && { held: JSON.parse(row.phaseHeld) as PhasePending })
+			phase: n?.phase ?? 'warmup',
+			mode: n?.phaseMode ?? 'auto',
+			lastCall: n?.lastCall ?? false,
+			since: n?.phaseSince ?? row.createdAt,
+			...(n?.phaseHeld && { held: JSON.parse(n.phaseHeld) as PhasePending })
 		};
 	}
 
 	setPhase(id: string, patch: Partial<StoredPhase>): void {
 		const { phase, mode, lastCall, since, held } = patch;
-		this.#db
-			.update(rooms)
-			.set({
+		this.#setNight(
+			id,
+			{
 				...(phase && { phase }),
 				...(mode && { phaseMode: mode }),
 				...(lastCall !== undefined && { lastCall }),
 				...(since !== undefined && { phaseSince: since }),
 				...(held !== undefined && { phaseHeld: held && JSON.stringify(held) })
-			})
-			.where(eq(rooms.id, id))
-			.run();
+			},
+			since ?? Date.now()
+		);
 	}
 
 	/** Hand host to `singerId` (an accepted invite): `since` restarts, and the room's locks stay as they were. */
@@ -372,66 +391,68 @@ export class RoomRepository {
 			.run();
 	}
 
-	/** D-23: when the night was ended, while its Undo is open; null otherwise. */
+	/** D-23: when the night was ended, while its Undo is open (the open night is `ending`); null otherwise. */
 	endedAt(id: string): number | null {
-		return this.#row(id)?.endedAt ?? null;
+		return this.#night(id)?.endingAt ?? null;
 	}
 
-	/** D-23/D-39: the end and who ended it, or null with nobody. */
+	/** D-23/D-39: End now (`ending`, with who ended it) or its Undo (`open` again, with nobody). */
 	setEndedAt(id: string, at: number | null, by: PersonRef | null = null): void {
 		const who = at === null ? null : by;
-		this.#db
-			.update(rooms)
-			.set({
-				endedAt: at,
+		this.#setNight(
+			id,
+			{
+				status: at === null ? 'open' : 'ending',
+				endingAt: at,
 				// `''` is nobody (a One more song whose asker's phone was deleted), never a participant id.
 				endedBySingerId: who?.singerId || null,
 				endedByPersonId: who?.personId ?? null,
 				endedPaused: false
-			})
-			.where(eq(rooms.id, id))
-			.run();
+			},
+			at ?? undefined
+		);
+	}
+
+	/** The close's last step: the open night is closed, and the next one starts with none of its live state. */
+	closeNight(id: string): void {
+		const night = this.#night(id)?.id;
+		if (night) this.#db.update(nights).set({ status: 'closed', endingAt: null }).where(eq(nights.id, night)).run();
 	}
 
 	/** D-23: the end paused the song on stage, so its Undo plays it on (#4085). Cleared by every `setEndedAt`. */
 	endedPaused(id: string): boolean {
-		return this.#row(id)?.endedPaused ?? false;
+		return this.#night(id)?.endedPaused ?? false;
 	}
 
 	setEndedPaused(id: string, paused: boolean): void {
-		this.#db.update(rooms).set({ endedPaused: paused }).where(eq(rooms.id, id)).run();
+		this.#setNight(id, { endedPaused: paused });
 	}
 
-	/** D-39: the ended row's `by`, kept with `ended_at`. */
+	/** D-39: who ended the night, kept with `ending_at`. */
 	endedBy(id: string): PersonRef | null {
-		const r = this.#row(id);
-		return r?.endedBySingerId
+		const r = this.#night(id);
+		return r?.status === 'ending' && r.endedBySingerId
 			? { singerId: r.endedBySingerId, ...(r.endedByPersonId ? { personId: r.endedByPersonId } : {}) }
 			: null;
 	}
 
 	/** D-39: when Start the party was pressed, or null. */
 	startedAt(id: string): number | null {
-		return this.#row(id)?.startedAt ?? null;
+		return this.#night(id)?.partyStartedAt ?? null;
 	}
 
-	/** Sets `started_at` once; false when it was set already (two Starts at once: the second is stale). The read and
-	 *  the write are one synchronous step on bun:sqlite, as `settleInvite`'s are. */
+	/** Sets `party_started_at` once; false when it was set already (two Starts at once: the second is stale). The read
+	 *  and the write are one synchronous step on bun:sqlite, as `settleInvite`'s are. */
 	start(id: string, at: number): boolean {
 		if (this.startedAt(id) !== null) return false;
-		this.#db.update(rooms).set({ startedAt: at }).where(eq(rooms.id, id)).run();
+		this.#setNight(id, { partyStartedAt: at }, at);
 		return true;
-	}
-
-	/** The close: the next night starts with Start the party again. */
-	clearStarted(id: string): void {
-		this.#db.update(rooms).set({ startedAt: null }).where(eq(rooms.id, id)).run();
 	}
 
 	/** D-39 "One more song, then end": the turn, who asked (a singer, null once their phone is deleted: the request
 	 *  stays, blanked) and when; null when none. */
 	endAfter(id: string): { turnId: string; bySingerId: string | null; at: number } | null {
-		const r = this.#row(id);
+		const r = this.#night(id);
 		return r?.endAfterTurnId && r.endAfterAt !== null
 			? { turnId: r.endAfterTurnId, bySingerId: r.endAfterBySingerId, at: r.endAfterAt }
 			: null;
@@ -439,26 +460,26 @@ export class RoomRepository {
 
 	/** A new or moved One more song turn hasn't reached the stage yet, so this clears `end_after_staged_at` too. */
 	setEndAfter(id: string, v: { turnId: string; bySingerId: string | null; at: number } | null): void {
-		this.#db
-			.update(rooms)
-			.set({
+		this.#setNight(
+			id,
+			{
 				endAfterTurnId: v?.turnId ?? null,
 				endAfterBySingerId: v?.bySingerId ?? null,
 				endAfterAt: v?.at ?? null,
 				endAfterStagedAt: null
-			})
-			.where(eq(rooms.id, id))
-			.run();
+			},
+			v?.at
+		);
 	}
 
 	/** Has One more song's turn reached the stage (#2548)? */
 	endAfterStaged(id: string): boolean {
-		return this.#row(id)?.endAfterStagedAt != null;
+		return this.#night(id)?.endAfterStagedAt != null;
 	}
 
 	/** One more song's turn is on stage: when it leaves, it was sung. */
 	setEndAfterStaged(id: string, at: number): void {
-		this.#db.update(rooms).set({ endAfterStagedAt: at }).where(eq(rooms.id, id)).run();
+		this.#setNight(id, { endAfterStagedAt: at });
 	}
 }
 

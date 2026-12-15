@@ -2,6 +2,7 @@
 // things ask for them and whichever path starts it. Counted on the SQLite handle itself, around a room broadcast to
 // real phones on a loopback port.
 import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { unstartParty } from '$lib/server/db/test-db';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -233,12 +234,13 @@ test("a write past the repositories, between two of the app's reads a tick apart
 	const app = getApp();
 	const id = app.activeRoomId;
 	const client = (app.db as unknown as { $client: Database }).$client;
-	app.rooms.clearStarted(id);
+	app.nights.nightOf(id, app.now());
+	unstartParty(app.db, id);
 	expect(app.rooms.startedAt(id)).toBeNull();
 	await Bun.sleep(1);
-	client.query('UPDATE rooms SET started_at = 4321 WHERE id = ?').run(id);
+	client.query("UPDATE nights SET party_started_at = 4321 WHERE room_id = ? AND status != 'closed'").run(id);
 	expect(app.rooms.startedAt(id)).toBe(4321);
-	app.rooms.clearStarted(id);
+	unstartParty(app.db, id);
 });
 
 test('the line these tests queued saves: no flush is left retrying into the next file', () => {

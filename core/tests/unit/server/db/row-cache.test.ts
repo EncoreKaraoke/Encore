@@ -72,7 +72,7 @@ test("naming the room's next night writes its nights row, and the kept rooms row
 	expect(readsOf(db, 'rooms', () => rooms.tvSeat(room.id))).toBe(0);
 });
 
-test("a person merge's raw tx.run on rooms.ended_by_person_id is read back", () => {
+test("a person merge's raw tx.run on the open night's ended_by_person_id is read back", () => {
 	const { db, rooms, room } = setup();
 	seedRows(db, { people: ['from', 'into'], participants: ['s1'], room: room.id });
 	rooms.setEndedAt(room.id, 3_000, { singerId: 's1', personId: 'from' });
@@ -90,12 +90,22 @@ test("a participant's delete, blanking the rooms row through its foreign key, is
 	expect(rooms.host(room.id)).toBeNull();
 });
 
+test("the open night's row is kept like the rooms row, and a write to nights forgets it (#5429)", () => {
+	const { db, rooms, room } = setup();
+	rooms.setPhase(room.id, { phase: 'peak', since: 2_000 });
+	rooms.phase(room.id);
+	expect(readsOf(db, 'nights', () => rooms.phase(room.id))).toBe(0);
+	rooms.setPhase(room.id, { phase: 'late' });
+	expect(rooms.phase(room.id).phase).toBe('late');
+});
+
 test('raw SQL on the handle past every repository is read back', () => {
 	const { rooms, room, client } = setup();
+	rooms.setPhase(room.id, { since: 2_000 });
 	expect(rooms.startedAt(room.id)).toBeNull();
-	client.query('UPDATE rooms SET started_at = 4321 WHERE id = ?').run(room.id);
+	client.query('UPDATE nights SET party_started_at = 4321 WHERE room_id = ?').run(room.id);
 	expect(rooms.startedAt(room.id)).toBe(4321);
-	client.exec(`UPDATE rooms SET started_at = 99 WHERE id = '${room.id}'`);
+	client.exec(`UPDATE nights SET party_started_at = 99 WHERE room_id = '${room.id}'`);
 	expect(rooms.startedAt(room.id)).toBe(99);
 });
 
@@ -146,6 +156,7 @@ test('a throw: a read that throws keeps nothing, and a write that throws leaves 
 
 test('async: a write another task makes while a reader awaits is what the reader reads next', async () => {
 	const { rooms, room, client } = setup();
+	rooms.setPhase(room.id, { since: 2_000 });
 	// Ordered by a promise, not by which timer fires first (#5475): the reader reads, suspends until the writer says
 	// it wrote, then reads again.
 	let wrote!: () => void;
@@ -157,7 +168,7 @@ test('async: a write another task makes while a reader awaits is what the reader
 	})();
 	const writer = (async () => {
 		await Bun.sleep(1);
-		client.query('UPDATE rooms SET started_at = 77 WHERE id = ?').run(room.id);
+		client.query('UPDATE nights SET party_started_at = 77 WHERE room_id = ?').run(room.id);
 		wrote();
 	})();
 	await writer;

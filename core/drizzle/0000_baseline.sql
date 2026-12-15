@@ -306,13 +306,30 @@ CREATE TABLE `nights` (
 	`closed_at` integer,
 	`ended_by_singer_id` text,
 	`ended_by_person_id` text,
+	`status` text DEFAULT 'closed' NOT NULL,
+	`party_started_at` integer,
+	`phase` text DEFAULT 'warmup' NOT NULL,
+	`phase_mode` text DEFAULT 'auto' NOT NULL,
+	`last_call` integer DEFAULT false NOT NULL,
+	`phase_since` integer,
+	`phase_held` text,
+	`ending_at` integer,
+	`ended_paused` integer DEFAULT false NOT NULL,
+	`end_after_turn_id` text,
+	`end_after_by_singer_id` text,
+	`end_after_at` integer,
+	`end_after_staged_at` integer,
 	FOREIGN KEY (`room_id`) REFERENCES `rooms`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`ended_by_singer_id`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE set null,
-	FOREIGN KEY (`ended_by_person_id`) REFERENCES `people`(`id`) ON UPDATE no action ON DELETE set null
+	FOREIGN KEY (`ended_by_person_id`) REFERENCES `people`(`id`) ON UPDATE no action ON DELETE set null,
+	FOREIGN KEY (`end_after_by_singer_id`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE set null,
+	CONSTRAINT "nights_status" CHECK("nights"."status" IN ('open', 'ending', 'closed')),
+	CONSTRAINT "nights_ending_at" CHECK(("nights"."status" = 'ending') = ("nights"."ending_at" IS NOT NULL))
 );
 --> statement-breakpoint
 CREATE INDEX `nights_room_idx` ON `nights` (`room_id`,`ended_at`);--> statement-breakpoint
 CREATE INDEX `nights_ended_idx` ON `nights` (`ended_at`);--> statement-breakpoint
+CREATE UNIQUE INDEX `nights_open_idx` ON `nights` (`room_id`) WHERE "nights"."status" != 'closed';--> statement-breakpoint
 CREATE TABLE `participants` (
 	`id` text PRIMARY KEY NOT NULL,
 	`display_name` text NOT NULL,
@@ -559,28 +576,11 @@ CREATE TABLE `rooms` (
 	`host_singer_id` text,
 	`host_since` integer,
 	`host_lock_all` integer DEFAULT false NOT NULL,
-	`phase` text DEFAULT 'warmup' NOT NULL,
-	`phase_mode` text DEFAULT 'auto' NOT NULL,
-	`last_call` integer DEFAULT false NOT NULL,
-	`phase_since` integer,
-	`phase_held` text,
 	`featured_crate_id` text,
 	`featured_by` text,
 	`featured_at` integer,
-	`started_at` integer,
-	`ended_at` integer,
-	`ended_by_singer_id` text,
-	`ended_by_person_id` text,
-	`ended_paused` integer DEFAULT false NOT NULL,
-	`end_after_turn_id` text,
-	`end_after_by_singer_id` text,
-	`end_after_at` integer,
-	`end_after_staged_at` integer,
 	FOREIGN KEY (`host_singer_id`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE set null,
-	FOREIGN KEY (`featured_by`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE set null,
-	FOREIGN KEY (`ended_by_singer_id`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE set null,
-	FOREIGN KEY (`ended_by_person_id`) REFERENCES `people`(`id`) ON UPDATE no action ON DELETE set null,
-	FOREIGN KEY (`end_after_by_singer_id`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE set null
+	FOREIGN KEY (`featured_by`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE set null
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `rooms_code_idx` ON `rooms` (`code`);--> statement-breakpoint
