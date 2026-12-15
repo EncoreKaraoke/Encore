@@ -392,6 +392,7 @@ class TextSources(StepCore):
             # which is why `Knob.RESHIFT` is meaningless for it (`TextRef.has_own_timings`).
             timing=TIMING_WORD,
             language=detected.language,
+            asr_model=heard.model,
         )
 
     def _transcriber(self, checkpoint: str) -> ports.Transcriber | None:

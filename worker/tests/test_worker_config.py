@@ -101,6 +101,16 @@ async def test_a_model_that_will_not_load_is_refused_with_its_line_and_nothing_c
     assert c.live_concurrency is None, "a refused change applies none of its fields"
 
 
+async def test_more_slots_than_cohere_s_ram_bar_holds_are_refused() -> None:
+    socket = FakeSocket([_config(concurrency=2)])
+    c = client(socket)
+    c.jobs_refusal = lambda jobs: hardware.cohere_jobs_refusal(jobs, hardware.cohere_ram_need(1))
+    async with Session(c, socket):
+        await _until(lambda: "worker:config-ack" in socket.types())
+    assert _ack(socket)["ok"] is False and "Cohere at 2 jobs" in str(_ack(socket)["error"])
+    assert c.live_concurrency is None
+
+
 async def test_a_worker_that_cannot_load_models_refuses_a_model_change() -> None:
     socket = FakeSocket([_config(asrModel="small")])
     c = client(socket)

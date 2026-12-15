@@ -111,6 +111,11 @@ class TextRef:
     timing: str | None = None
     #: Narrower per-row search spans, when presplit produced them.
     windows: tuple[Segment, ...] = ()
+    #: `Transcribed.model`: whisper's checkpoint where Cohere handed it the song.
+    asr_model: str | None = None
+
+    def __setstate__(self, state: Sequence[object]) -> None:
+        restore_appended(self, state)
 
     @property
     def has_own_timings(self) -> bool:
@@ -221,6 +226,8 @@ class AlignOutcome:
     abandoned: bool = False
     #: Why there are no lyrics, when this job knows (core's `LYRICS_NOTES`): `asr-babble`. None otherwise.
     lyrics_note: str | None = None
+    #: The ASR tier's `TextRef.asr_model`, reported as `asrModel` over the box's engine (#5742).
+    asr_model: str | None = None
 
     def __setstate__(self, state: Sequence[object]) -> None:
         restore_appended(self, state)

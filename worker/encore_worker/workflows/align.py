@@ -105,6 +105,8 @@ async def run_align(job: JobRef, steps: AlignSteps) -> AlignOutcome:
     #: (`AlignOutcome.refused`). A pin is never judged a wrong text, so a pinned job refuses none.
     refused: dict[str, TextRef] = {}
     lyrics_note: str | None = None
+    #: The model the ASR tier named, for the completion's `asrModel` (`AlignOutcome.asr_model`).
+    asr_model: str | None = None
     step = search.begin()
 
     while True:
@@ -154,6 +156,8 @@ async def run_align(job: JobRef, steps: AlignSteps) -> AlignOutcome:
                     # A stem that yields nothing (or babble) is often over-suppressed rather than silent, so
                     # the mix gets its own turn before the song is called instrumental.
                     heard = await _words_heard(job, audio, steps, on_vocals=False) or heard
+                if heard is not None and heard.asr_model is not None:
+                    asr_model = heard.asr_model
                 if isinstance(heard, Babble):
                     step = search.asr_babbled(heard.why)
                     lyrics_note = LYRICS_NOTE_BABBLE
@@ -176,7 +180,7 @@ async def run_align(job: JobRef, steps: AlignSteps) -> AlignOutcome:
                 await steps.note(job, STATE_PUBLISH, attempt_no, "accept", why, None)
                 settled = await steps.diarize(job, audio, chosen)
                 outcome = await _publish(job, steps, settled, why, search, written, pin, refused.values())
-                return replace(outcome, sync_mode=_ran_as(line_only).value)
+                return replace(outcome, sync_mode=_ran_as(line_only).value, asr_model=asr_model)
 
             case GiveUp(why):
                 # A pin that could not be timed concludes nothing about the song: the lyrics core already
@@ -184,7 +188,9 @@ async def run_align(job: JobRef, steps: AlignSteps) -> AlignOutcome:
                 verdict = "no-lyrics" if pin is None else "pin-declined"
                 await steps.note(job, STATE_PUBLISH, attempt_no, verdict, why, None)
                 outcome = await _publish(job, steps, None, why, search, written, pin, refused.values())
-                return replace(outcome, sync_mode=_ran_as(line_only).value, lyrics_note=lyrics_note)
+                return replace(
+                    outcome, sync_mode=_ran_as(line_only).value, lyrics_note=lyrics_note, asr_model=asr_model
+                )
 
             case _ as unreachable:
                 assert_never(unreachable)
@@ -233,6 +239,7 @@ class Babble:
 
     label: str
     why: str
+    asr_model: str | None = None
 
 
 async def _words_heard(
@@ -246,7 +253,7 @@ async def _words_heard(
     if why is None:
         return heard
     await steps.note(job, STATE_ASR, 0, "asr-babble", f"{heard.label} withheld: {why}", None)
-    return Babble(heard.label, why)
+    return Babble(heard.label, why, heard.asr_model)
 
 
 async def _acquire_pinned(job: JobRef, pin: Pin, steps: AlignSteps) -> list[TextRef]:

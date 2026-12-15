@@ -843,6 +843,9 @@ def resolve_asr_engine(
     Auto keeps whisper when `ENCORE_ASR_MODEL` names a checkpoint other than base (that box chose its
     whisper), off CPU (unmeasured there), when transformers has no Cohere (`available`), and offline with the
     weights not `cached`."""
+    if configured == "cohere" and not available:
+        # Set by hand, but every job would fail to load it: whisper transcribes instead.
+        return AsrEngine("whisper", "ENCORE_ASR_ENGINE=cohere, but this transformers has no Cohere")
     if configured is not None:
         return AsrEngine(configured, "explicitly configured (ENCORE_ASR_ENGINE)")
     keep = "ENCORE_ASR_ENGINE=cohere runs it anyway"
@@ -854,11 +857,25 @@ def resolve_asr_engine(
         return AsrEngine("whisper", "auto (this transformers has no Cohere Transcribe; 5.27 is the first)")
     if offline and not cached:
         return AsrEngine("whisper", "auto (offline, and Cohere's weights are not cached)")
-    need = jobs * ONE_JOB_RAM_GB + COHERE_RAM_GB
+    need = cohere_ram_need(jobs)
     if ram_gb is None or ram_gb < need:
         ram = "RAM unknown" if ram_gb is None else f"{ram_gb:.0f} GiB RAM"
         return AsrEngine("whisper", f"auto ({ram}; Cohere at {jobs} at once needs {need:.1f}; {keep})")
     return AsrEngine("cohere", f"auto ({ram_gb:.0f} GiB RAM, {need:.1f} for Cohere at {jobs} at once)")
+
+
+def cohere_ram_need(jobs: int) -> float:
+    """GiB of RAM Cohere needs beside `jobs` jobs at once."""
+    return jobs * ONE_JOB_RAM_GB + COHERE_RAM_GB
+
+
+def cohere_jobs_refusal(jobs: int, ram_gb: float | None) -> str | None:
+    """Why an auto-picked Cohere box may not take `jobs` jobs at once (a later `worker:config`), or None: the
+    boot's RAM bar, checked again for the new count."""
+    need = cohere_ram_need(jobs)
+    if ram_gb is None or ram_gb >= need:
+        return None
+    return f"Cohere at {jobs} jobs at once needs {need:.1f} GiB RAM and this box has {ram_gb:.0f}"
 
 
 @dataclass(frozen=True, slots=True)

@@ -387,6 +387,13 @@ async def test_no_text_at_all_still_transcribes_before_giving_up() -> None:
     assert outcome.published is not None, "ASR alone is enough to publish lyrics"
 
 
+async def test_the_outcome_names_the_model_a_cohere_box_handed_the_song_to() -> None:
+    """#5742: Cohere handed a language it does not read to whisper base; the completion reports base."""
+    fake = Fake(transcribed=replace(asr_text(), asr_model="base"), reports=[CLEAN])
+    assert (await run_align(JOB, fake)).asr_model == "base"
+    assert (await run_align(JOB, Fake(transcribed=asr_text(), reports=[CLEAN]))).asr_model is None
+
+
 async def test_a_silent_stem_falls_back_to_transcribing_the_mix() -> None:
     """An over-suppressed stem yields nothing; the mix is a different question and gets asked."""
     fake = Fake(transcribed=None, transcribed_on_mix=asr_text("asr:mix"), reports=[CLEAN])
