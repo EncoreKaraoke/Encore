@@ -8,6 +8,8 @@ import { expectOfflineTap, toastSaying } from '../../world/toast';
 import type { Moment } from '$lib/server/dev/fixture-registry';
 
 const DECK = '[data-turn-screen="deck"]';
+/** The Now bar's line 2 for a place in the line (`nowbar.you3rd`): "You're 3rd · 10 min", its separator unbreakable. */
+const PLACE = /You're \d+(st|nd|rd|th)\s·\s\d+ min/;
 
 /** Sam's phone on `/turn`, every `cmd` op it sends recorded as it leaves its socket (kept across reloads). `before`
  *  runs ahead of the reload, so a socket route it sets takes the page's new socket. */
@@ -191,6 +193,10 @@ test('G-23 (DL-BLD-205): a cold /now/deck opens the drawer on On deck; nobody ne
 	await room.load('theo');
 	await expect(drawer.locator(DECK)).toHaveCount(0);
 	await expect(drawer.locator('[data-region="song-card"]')).toBeVisible();
+	// #5771: the song card gives no place, so the Now bar's line 2, and its name, say it again.
+	const open = guest.page.locator('[data-region="nowbar"] .open');
+	await expect(open.locator('.l2')).toHaveText(PLACE);
+	await expect(open).toHaveAccessibleName(PLACE);
 	// Undo, or the line moving back: On deck again on the same entry.
 	await room.load('duet');
 	await expect(drawer.locator(DECK)).toBeVisible();
