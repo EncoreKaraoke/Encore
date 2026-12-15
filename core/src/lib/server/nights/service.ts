@@ -7,7 +7,7 @@ import { tonightPlays } from './tonight';
 import { upForGrabs, GRABS_WINDOW_MS } from '../media/up-for-grabs';
 import { GUEST_NIGHTS_RETENTION_MS, NIGHT_SWEEP_EVERY_MS, type TurnEnd } from './repository';
 
-type RecordDeps = Pick<
+export type RecordDeps = Pick<
 	EncoreApp,
 	'activeRoomId' | 'nights' | 'now' | 'outbox' | 'people' | 'playLog' | 'rooms' | 'singers'
 >;

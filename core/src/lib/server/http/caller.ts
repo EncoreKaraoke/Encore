@@ -11,6 +11,11 @@ import { readDevice } from '../people/keep';
 import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE, type KeptDevice, type Person } from '../people/repository';
 import { nightEndedFor } from '../singers/leave';
 import { readSessionToken, SESSION_COOKIE, type StoredSinger } from '../singers/repository';
+import type { PeopleDeps } from '../people/deps';
+import type { SingersDeps } from '../singers/deps';
+
+/** What resolving a caller reads (#5430): the session, device and admin cookies' rows, and the clock. */
+export type CallerDeps = SingersDeps & PeopleDeps & Pick<EncoreApp, 'hostKey'>;
 
 export interface Caller {
 	/** A session cookie came with the request, live or not: Leave clears a stale one. */
@@ -41,11 +46,11 @@ type Req = { cookies: Pick<Cookies, 'get' | 'set'>; request: Request; url: URL }
 /** One request's caller. Each field is looked up on first read and kept for the rest of the request, so it is who was
  *  asking as the request arrived: a route that signs someone in reads its own result, not this. */
 class RequestCaller implements Caller {
-	readonly #app: EncoreApp;
+	readonly #app: CallerDeps;
 	readonly #req: Req;
 	readonly #memo = new Map<keyof Caller, unknown>();
 
-	constructor(app: EncoreApp, req: Req) {
+	constructor(app: CallerDeps, req: Req) {
 		this.#app = app;
 		this.#req = req;
 	}
@@ -117,14 +122,14 @@ class RequestCaller implements Caller {
 	}
 }
 
-export function resolveCaller(app: EncoreApp, req: Req): Caller {
+export function resolveCaller(app: CallerDeps, req: Req): Caller {
 	return new RequestCaller(app, req);
 }
 
 /** The socket upgrade's caller: {@link resolveCaller} over the upgrade's Cookie header, so a socket's singer is read
  *  by the same rule as a request's, and the session token the socket keeps (a Leave closes its sockets by it). Only the
  *  session cookie is visible: the socket's caller sees neither the device nor the admin cookie (API-07), and sets none. */
-export function socketCaller(app: EncoreApp, request: Request, url: URL) {
+export function socketCaller(app: CallerDeps, request: Request, url: URL) {
 	const sessionToken = readSessionToken(request.headers.get('cookie'));
 	const cookies = { get: (name: string) => (name === SESSION_COOKIE ? sessionToken : undefined), set: () => {} };
 	return { caller: resolveCaller(app, { cookies, request, url }), sessionToken };

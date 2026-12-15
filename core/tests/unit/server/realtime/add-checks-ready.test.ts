@@ -14,7 +14,7 @@ import { JobRepository } from '$lib/server/jobs/repository';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { LocalMediaStore } from '$lib/server/media/store';
-import type { EncoreApp } from '$lib/server/app';
+import type { JobsDeps } from '$lib/server/jobs/deps';
 import {
 	EMPTY_SONG_PROFILE,
 	type ClientCommand,
@@ -71,7 +71,7 @@ function room(songs: Media[], entries: QueueEntry[] = []) {
 		mediaStore: new LocalMediaStore(),
 		publish: (e: ServerEvent) => void events.push(e),
 		workerHub: { dispatch: () => void dispatched++, isUnservable: () => false, canMake: () => maker.on }
-	} as unknown as EncoreApp;
+	} as unknown as JobsDeps;
 	const maker = { on: true };
 	const deps: HubDeps = {
 		state,
@@ -100,7 +100,7 @@ function room(songs: Media[], entries: QueueEntry[] = []) {
 	return { app, state, events, rejects, ledger, add, send, maker, dispatched: () => dispatched };
 }
 const turns = (state: AuthoritativeState) => state.entries.map((e) => e.mediaId);
-const stemsJob = (app: EncoreApp, id: string) => app.jobs.findLive(id, 'stems');
+const stemsJob = (app: JobsDeps, id: string) => app.jobs.findLive(id, 'stems');
 /** Lets the store check and the process it may start settle. Only for asserting that nothing happens. */
 const settle = () => new Promise((r) => setTimeout(r, 50));
 /** Polls `cond` on every turn of the event loop, failing by name after 4 s (under the 5 s test timeout). */

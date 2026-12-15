@@ -1,6 +1,5 @@
 // Up for grabs (proposal 42): three ready songs this room sings, none played tonight or queued, one per artist.
 import { afterAll, beforeAll, describe, test, expect, spyOn } from 'bun:test';
-import type { EncoreApp } from '$lib/server/app';
 import {
 	upForGrabs,
 	grabsSource,
@@ -14,6 +13,9 @@ import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { PlayLog } from '$lib/server/media/play-log';
 import { NightLog } from '$lib/server/nights/repository';
 import { upForGrabsFor } from '$lib/server/nights/service';
+import type { EncoreApp } from '$lib/server/app';
+
+type GrabsApp = Parameters<typeof upForGrabsFor>[0];
 import { AuthoritativeState } from '$lib/server/state/store';
 import { EMPTY_SONG_PROFILE, type Media, type ServerEvent, type UpForGrabsSong } from '$lib/contract';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -255,6 +257,6 @@ test('#4880: a song sung before End the night is up for grabs again in the next 
 		state: new AuthoritativeState(),
 		mediaById: new Map(library.map((m) => [m.id, m])),
 		pendingDeletes: new Set<string>()
-	} as unknown as EncoreApp;
+	} as unknown as GrabsApp;
 	expect(ids(upForGrabsFor(app))).toContain('a');
 });

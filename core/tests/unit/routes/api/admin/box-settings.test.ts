@@ -15,7 +15,8 @@ import type { MediaLibrary } from '$lib/server/media/repository';
 import { checkNetwork, hereOrigin, networkOf } from '$lib/server/admin/box-settings';
 import { CLEAR_AFTER_MS } from '$lib/server/admin/storage';
 import { EMPTY_SONG_PROFILE, type Media } from '$lib/contract';
-import type { EncoreApp } from '$lib/server/app';
+
+type BoxApp = Parameters<typeof networkOf>[0];
 import * as rules from '$routes/api/admin/rules/+server';
 import * as network from '$routes/api/admin/network/+server';
 import { POST as checkRoute } from '$routes/api/admin/network/check/+server';
@@ -243,7 +244,7 @@ test('#5280: with no address, GET offers the request`s host once; saved, it stay
 	expect(saved.options.filter((o) => o.origin === ORIGIN)).toEqual([{ origin: ORIGIN, kind: 'here' }]);
 	expect(app.settings.getProxyOrigin()).toBe('');
 	// Another browser on loopback still sees the saved one as a choice.
-	const other = networkOf(app as unknown as EncoreApp, new URL('http://127.0.0.1:3000/admin'));
+	const other = networkOf(app as unknown as BoxApp, new URL('http://127.0.0.1:3000/admin'));
 	expect(other.options).toContainEqual({ origin: ORIGIN, kind: 'here' });
 });
 
@@ -272,17 +273,17 @@ test('network: the saved address is offered as the proxy one; PUT answers Networ
 
 	app.settings.setGlobal({ joinOrigin: 'https://karaoke.example' });
 	const seen: string[] = [];
-	const ok = await checkNetwork(app as unknown as EncoreApp, async (url) => {
+	const ok = await checkNetwork(app as unknown as BoxApp, async (url) => {
 		seen.push(url);
 		return new Response('{}', { status: 200 });
 	});
 	expect(seen).toEqual(['https://karaoke.example/health']);
 	expect(ok).toEqual({ ok: true, at: new Date(NOW).toISOString() });
-	const down = await checkNetwork(app as unknown as EncoreApp, async () => {
+	const down = await checkNetwork(app as unknown as BoxApp, async () => {
 		throw new TypeError('fetch failed');
 	});
 	expect(down).toMatchObject({ ok: false, error: 'could not connect' });
-	expect(networkOf(app as unknown as EncoreApp).lastCheck).toMatchObject({ ok: false, serverOk: false });
+	expect(networkOf(app as unknown as BoxApp).lastCheck).toMatchObject({ ok: false, serverOk: false });
 });
 
 test('sources: YouTube is ok while a connected worker fetches, named by that worker, with its warning', async () => {

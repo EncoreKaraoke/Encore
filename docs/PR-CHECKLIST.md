@@ -90,6 +90,8 @@ should-fix, and the link goes to that PR; a line with no link is a standing proj
   folders stay deletable? (A standing rule since Nov 24.)
 - Can parallel test workers race on a shared cache, such as vite's deps folder? [#1139]
 - Does a dev or test flag do what it says? Check by watching it work. [#1171]
+- Does a hand-built test app take the narrow Deps type the code under test takes, never a cast to `EncoreApp`?
+  (`no-partial-app.test.ts` guards it.) [#5430]
 
 ## Process
 

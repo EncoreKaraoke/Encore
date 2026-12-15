@@ -9,7 +9,7 @@ import { SingerRepository } from '$lib/server/singers/repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { PresenceTracker } from '$lib/server/realtime/presence';
 import { orderingOf } from '$lib/server/realtime/hub';
-import { tonightSingers, type EncoreApp } from '$lib/server/app';
+import { tonightSingers } from '$lib/server/app';
 import type { QueueEntry } from '$lib/contract';
 
 const T0 = 1_700_000_000_000;
@@ -22,7 +22,9 @@ function setup() {
 	const singers = new SingerRepository(db);
 	const presence = new PresenceTracker();
 	const entries: QueueEntry[] = [];
-	const app = { singers, rooms, presence, activeRoomId: room, state: { entries } } as unknown as EncoreApp;
+	const app = { singers, rooms, presence, activeRoomId: room, state: { entries } } as unknown as Parameters<
+		typeof tonightSingers
+	>[0];
 	const ids = () => tonightSingers(app).map((s) => s.id);
 	return { singers, rooms, room, presence, entries, ids };
 }

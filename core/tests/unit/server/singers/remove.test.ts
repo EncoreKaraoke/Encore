@@ -17,8 +17,9 @@ import { handlePlayerCommand } from '$lib/server/realtime/player';
 import { serverHub } from '$lib/server/app';
 import { REMOVE_UNDO_MS, EMPTY_SONG_PROFILE, isWaiting, type Media, type QueueEntry } from '$lib/contract';
 import type { RoomNotice } from '$lib/contract/socket';
-import type { EncoreApp } from '$lib/server/app';
-import { resolveCaller } from '$lib/server/http/caller';
+import type { HubApp } from '$lib/server/app-wiring';
+import type { SingersRoomDeps } from '$lib/server/singers/deps';
+import { resolveCaller, type CallerDeps } from '$lib/server/http/caller';
 
 const T0 = 1_700_000_000_000;
 
@@ -51,7 +52,7 @@ function harness() {
 		nights: new Proxy({}, { get: () => () => undefined }),
 		jobs: new Proxy({}, { get: () => () => [] }),
 		publish: (e: { type: string }) => log.push(`publish ${e.type}`),
-		serverHub: (actor?: string) => serverHub(app as unknown as EncoreApp, actor),
+		serverHub: (actor?: string) => serverHub(app as unknown as HubApp, actor),
 		outbox: {
 			...quietOutbox(),
 			releaseSinger: (id: string) => log.push(`release ${id}`),
@@ -59,7 +60,7 @@ function harness() {
 			roomChanged: (...n: RoomNotice[]) => notices.push(...n)
 		},
 		now: () => now
-	} as unknown as EncoreApp;
+	} as unknown as SingersRoomDeps & HubApp & CallerDeps & Parameters<typeof joinRequest>[0];
 	const join = (name: string, online = true) => {
 		const s = doJoin(app, { displayName: name, slot: 1 }).singer;
 		if (online) app.presence.connect(s.id);

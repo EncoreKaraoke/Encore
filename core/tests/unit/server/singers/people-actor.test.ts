@@ -12,7 +12,6 @@ import { peopleActor } from '$lib/server/singers/people-actor';
 import { GET as listPeople } from '$routes/api/people/+server';
 import { POST as remove } from '$routes/api/room/people/[singerId]/remove/+server';
 import { POST as restore } from '$routes/api/room/people/[singerId]/restore/+server';
-import type { EncoreApp } from '$lib/server/app';
 import { routeEvent } from '../http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
@@ -65,7 +64,7 @@ const event = (cookies: Jar, body?: unknown) =>
 test('a session from another room is no actor, and every People route answers it 401 before doing anything', async () => {
 	const { app, before } = installApp();
 	const old = before();
-	expect(peopleActor(app as unknown as EncoreApp, callerFor(old))).toBeNull();
+	expect(peopleActor(app, callerFor(old))).toBeNull();
 	expect((await listPeople(event(old))).status).toBe(401);
 	for (const route of [remove, restore]) {
 		const res = await route(event(old, { undo: 'x' }));
@@ -101,7 +100,7 @@ test('CONTROL: a singer joined here is the actor, in the active room', () => {
 	const { app, here } = installApp();
 	const me = here();
 	const id = app.singers.bySessionToken(me.get(SESSION_COOKIE))!.id;
-	expect(peopleActor(app as unknown as EncoreApp, callerFor(me))).toEqual({
+	expect(peopleActor(app, callerFor(me))).toEqual({
 		actor: { singerId: id, host: false },
 		roomId: app.activeRoomId
 	});

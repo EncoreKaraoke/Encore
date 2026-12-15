@@ -3,11 +3,12 @@
 import type { TvFeaturedCrate } from '../../contract/state';
 import type { EncoreApp } from '../app';
 import { byOf, crateOf } from '../crates/service';
+import type { CratesDeps } from '../crates/deps';
 
 /** T-10 shows this many. */
 export const TV_CRATE_SONGS = 3;
 
-export function tvFeaturedCrate(app: EncoreApp): TvFeaturedCrate | undefined {
+export function tvFeaturedCrate(app: CratesDeps & Pick<EncoreApp, 'nights'>): TvFeaturedCrate | undefined {
 	const room = app.activeRoomId;
 	const featured = app.rooms.featured(room);
 	const row = featured.crateId ? app.crates.get(room, featured.crateId) : null;
