@@ -3,7 +3,7 @@
 import { expect, test } from 'bun:test';
 import { sql } from 'drizzle-orm';
 import { migratedDb as emptyDb, seedRows } from '$lib/server/db/test-db';
-import { nights, rooms } from '$lib/server/db/schema';
+import { nights, performances, rooms } from '$lib/server/db/schema';
 import { NIGHT_GAP_MS, NightLog, type Turn } from '$lib/server/nights/repository';
 import { diffSnapshots } from '$lib/server/realtime/room-diff';
 import { buildRoomSnapshot, type Sync } from '$lib/server/realtime/room-snapshot';
@@ -97,6 +97,32 @@ test('a next night named while the last one had lapsed goes when End the night c
 	log.close('room-1', lapsed + 120_000);
 	expect(rows(db)).toEqual([{ id: first, endedAt: lapsed + 120_000 }]);
 	expect(new NightLog(db).nightOf('room-1', lapsed + 180_000)).not.toBe(named);
+});
+
+test('a next night named inside a command that throws still takes its turns, and its End the night', () => {
+	const throwing = (db: ReturnType<typeof migratedDb>, log: NightLog) =>
+		expect(() =>
+			db.transaction(() => {
+				log.nightOf('room-1', T0);
+				throw new Error('command failed');
+			})
+		).toThrow('command failed');
+	// The row rolls back with the command; memory keeps the id phones were sent.
+	const db = migratedDb();
+	const log = new NightLog(db);
+	throwing(db, log);
+	expect(rows(db)).toEqual([]);
+	const named = log.nightOf('room-1', T0);
+	log.record(turn('e1', T0), log.take('e1'));
+	expect(rows(db)).toEqual([{ id: named, endedAt: T0 + 180_000 }]);
+	expect(db.select({ night: performances.nightId }).from(performances).all()).toEqual([{ night: named }]);
+
+	const db2 = migratedDb();
+	const log2 = new NightLog(db2);
+	throwing(db2, log2);
+	const named2 = log2.nightOf('room-1', T0);
+	log2.close('room-1', T0 + 60_000);
+	expect(log2.lastClosed('room-1', 0)).toMatchObject({ id: named2, closedAt: T0 + 60_000 });
 });
 
 test("End the night that fails to write the night's row keeps the named id (#4061)", () => {

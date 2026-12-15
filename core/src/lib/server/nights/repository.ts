@@ -258,15 +258,15 @@ export class NightLog {
 					endedBySingerId: by?.singerId ?? null,
 					endedByPersonId: by?.personId ?? null
 				};
-				// The row the snapshot already named for this night, if it named one (`nightOf`), begins.
+				// The row the snapshot already named for this night, if it named one (`nightOf`), begins. An upsert: a
+				// command that threw rolled the named row back while memory kept its id.
 				const named = this.#next.get(turn.roomId);
 				tookNext = named !== undefined;
 				nightId = named ?? ulid(turn.startedAt);
-				if (named) tx.update(nights).set(begun).where(eq(nights.id, named)).run();
-				else
-					tx.insert(nights)
-						.values({ id: nightId, roomId: turn.roomId, ...begun })
-						.run();
+				tx.insert(nights)
+					.values({ id: nightId, roomId: turn.roomId, ...begun })
+					.onConflictDoUpdate({ target: nights.id, set: begun })
+					.run();
 			}
 			const { place: _place, ...performed } = turn;
 			const row = { ...performed, keyChanges: counts.keyChanges, nightId };
@@ -621,16 +621,14 @@ export class NightLog {
 				if (named) tx.delete(nights).where(eq(nights.id, named)).run();
 			}
 			// A night ended before its first song still begins, under the id its snapshots named (`nightOf`), so a cold
-			// /ended finds it after the window (D-39). A turn End the night stopped joins it (`record`).
-			else if (named)
-				tx.update(nights)
-					.set({ startedAt: at, endedAt: at, ...ended })
-					.where(eq(nights.id, named))
-					.run();
-			else
+			// /ended finds it after the window (D-39). A turn End the night stopped joins it (`record`). An upsert, as there.
+			else {
+				const begun = { startedAt: at, endedAt: at, ...ended };
 				tx.insert(nights)
-					.values({ id: ulid(at), roomId, startedAt: at, endedAt: at, ...ended })
+					.values({ id: named ?? ulid(at), roomId, ...begun })
+					.onConflictDoUpdate({ target: nights.id, set: begun })
 					.run();
+			}
 		});
 		this.#closedAt.set(roomId, at);
 		this.#closedBy.set(roomId, by);
