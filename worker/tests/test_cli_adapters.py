@@ -367,9 +367,11 @@ def test_a_broken_process_pool_is_out_of_memory_only_when_its_worker_was_sigkill
 
 
 def _die(how: str) -> None:
+    import faulthandler  # noqa: PLC0415
     import resource  # noqa: PLC0415 - POSIX only, like the test that uses it
 
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))  # no core file left in the checkout
+    faulthandler.disable()  # the fork inherits pytest's, which dumps a traceback on this deliberate crash
     os.kill(os.getpid(), signal.SIGKILL if how == "kill" else signal.SIGSEGV)
 
 

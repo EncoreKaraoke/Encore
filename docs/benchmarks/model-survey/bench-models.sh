@@ -22,7 +22,7 @@
 #
 # The corpus arms also read the alignment bench root (ENCORE_BENCH_ROOT, default ~/encore-bench): asr and vad
 # (and asr-sizes) add every Jamendo, caption and AMLL song with a vocals stem there; align-ja needs the AMLL ja songs and
-# # align-en-xl the recorded English set (each skipped without it, unless BENCH_CLIP makes it a loading check).
+# align-en-xl the recorded English set (each skipped without it, unless BENCH_CLIP makes it a loading check).
 # sep-cpu and sep-ceiling are refused: no candidate passes the trust rule (asked for alone, the run exits 2).
 #
 # Environment (all optional):
@@ -93,7 +93,7 @@ say "bench songs: the artist's stems, then each song's references"
 clip=()
 [ -n "${BENCH_CLIP:-}" ] && clip=(--clip "$BENCH_CLIP")
 # Each arm runs on its own: one whose dataset is not on this machine prints a SKIPPED line saying what to
-# fetch and how (exit 4), a refused one exits 2, and either way the next arm runs.
+# fetch and how (exit 4), a refused one exits 2, and whatever happens the next arm runs.
 BENCH_SKIP_LOG="$(mktemp)"
 export BENCH_SKIP_LOG
 trap 'rm -f "$BENCH_SKIP_LOG"' EXIT
@@ -104,10 +104,12 @@ for arm in $ARMS; do
 	code=0
 	# ${clip[@]+...}: macOS's bash 3.2 calls an empty array unbound under `set -u`.
 	"$PY" "$HERE/bench_models.py" "$arm" ${clip[@]+"${clip[@]}"} || code=$?
-	case "$code" in
-	0) ran="$ran $arm" ;;
-	4) skipped="$skipped $arm" ;;
-	2) refused="$refused $arm" ;;
+	# Only the refused arms count as refused on exit 2; a runnable arm's 2 (a refused download, a bad
+	# BENCH_CLIP) is a failure.
+	case "$code:$arm" in
+	0:*) ran="$ran $arm" ;;
+	4:*) skipped="$skipped $arm" ;;
+	2:sep-cpu | 2:sep-ceiling) refused="$refused $arm" ;;
 	*) failed="$failed $arm(exit $code)" ;;
 	esac
 done
