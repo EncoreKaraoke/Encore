@@ -26,11 +26,14 @@ import { LocalMediaStore } from '$lib/server/media/store';
 import { PresenceTracker } from '$lib/server/realtime/presence';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { PlayTracker } from '$lib/server/media/plays';
-import type { EncoreApp } from '$lib/server/app';
+import type { HubApp } from '$lib/server/app-wiring';
+import type { SingersRoomDeps } from '$lib/server/singers/deps';
+
+type App = SingersRoomDeps & HubApp;
 
 const NOW = 1_700_000_000_000;
 
-function appHarness(): { app: EncoreApp; published: ServerEvent[] } {
+function appHarness(): { app: App; published: ServerEvent[] } {
 	const db = migratedDb();
 	const rooms = new RoomRepository(db);
 	// doJoin resolves the room a join lands in, so the harness mints the single active room.
@@ -39,7 +42,7 @@ function appHarness(): { app: EncoreApp; published: ServerEvent[] } {
 	const jobs = new JobRepository(db);
 	const workers = new WorkerRegistry();
 	const mediaById = new Map<string, Media>();
-	const app: EncoreApp = {
+	const app: App = {
 		db,
 		state: new AuthoritativeState(),
 		singers: new SingerRepository(db),
@@ -72,10 +75,10 @@ function appHarness(): { app: EncoreApp; published: ServerEvent[] } {
 		mediaStoreConfig: { kind: 'local' },
 		publish: (e: ServerEvent) => published.push(e),
 		toWorker: () => {},
-		serverHub: (actor?: string) => serverHub(app as unknown as EncoreApp, actor),
+		serverHub: (actor?: string) => serverHub(app as unknown as App, actor),
 		outbox: quietOutbox(),
 		now: () => NOW
-	} as unknown as EncoreApp;
+	} as unknown as App;
 	return { app, published };
 }
 

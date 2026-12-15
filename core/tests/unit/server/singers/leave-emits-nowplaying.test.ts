@@ -36,7 +36,10 @@ import { LocalMediaStore } from '$lib/server/media/store';
 import { PresenceTracker } from '$lib/server/realtime/presence';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { PlayTracker } from '$lib/server/media/plays';
-import type { EncoreApp } from '$lib/server/app';
+import type { HubApp } from '$lib/server/app-wiring';
+import type { SingersRoomDeps } from '$lib/server/singers/deps';
+
+type App = SingersRoomDeps & HubApp;
 
 const NOW = 1_700_000_000_000;
 
@@ -53,7 +56,7 @@ const readyMedia = (id: string): Media => ({
 	songProfile: EMPTY_SONG_PROFILE
 });
 
-function appHarness(): { app: EncoreApp; published: ServerEvent[]; mediaById: Map<string, Media> } {
+function appHarness(): { app: App; published: ServerEvent[]; mediaById: Map<string, Media> } {
 	const db = migratedDb();
 	const rooms = new RoomRepository(db);
 	const activeRoomId = rooms.ensureActive(NOW).id;
@@ -61,7 +64,7 @@ function appHarness(): { app: EncoreApp; published: ServerEvent[]; mediaById: Ma
 	const jobs = new JobRepository(db);
 	const workers = new WorkerRegistry();
 	const mediaById = new Map<string, Media>();
-	const app: EncoreApp = {
+	const app: App = {
 		db,
 		state: new AuthoritativeState(),
 		singers: new SingerRepository(db),
@@ -94,14 +97,14 @@ function appHarness(): { app: EncoreApp; published: ServerEvent[]; mediaById: Ma
 		mediaStoreConfig: { kind: 'local' },
 		publish: (e: ServerEvent) => published.push(e),
 		toWorker: () => {},
-		serverHub: (actor?: string) => serverHub(app as unknown as EncoreApp, actor),
+		serverHub: (actor?: string) => serverHub(app as unknown as App, actor),
 		outbox: quietOutbox(),
 		now: () => NOW
-	} as unknown as EncoreApp;
+	} as unknown as App;
 	return { app, published, mediaById };
 }
 
-function seed(app: EncoreApp, mediaById: Map<string, Media>, id: string, mediaId: string, singerId: string) {
+function seed(app: App, mediaById: Map<string, Media>, id: string, mediaId: string, singerId: string) {
 	mediaById.set(mediaId, readyMedia(mediaId));
 	app.state.applyQueueOp({
 		op: 'line.add',

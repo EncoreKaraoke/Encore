@@ -19,7 +19,8 @@ import { lyricsOfDoc } from '$lib/tv/screens/t04';
 import { buildLines } from '$lib/tv/stage/lyricsEngine';
 import { diffTv } from '$lib/server/tv/tv-diff';
 import { buildTvSnapshot, TV_TIMINGS, type TvFacts } from '$lib/server/tv/tv-snapshot';
-import type { EncoreApp } from '$lib/server/app';
+
+type FeaturedApp = Parameters<typeof tvFeaturedCrate>[0];
 import { toRoomSettings } from '$lib/contract/settings';
 import { DEFAULT_ROOM_SETTINGS } from '$lib/contract/core/settings';
 import { at } from '$test';
@@ -252,7 +253,7 @@ describe('the featured crate on the TV (D-47)', () => {
 			nights: { currentNight: () => 'n1', nightSongs: () => sungTonight },
 			now: () => T0
 		};
-		return { app: app as unknown as EncoreApp, raw: app };
+		return { app: app as unknown as FeaturedApp, raw: app };
 	}
 
 	test('at most 3 songs, each ready and not sung tonight; by is who featured it, else the maker', () => {

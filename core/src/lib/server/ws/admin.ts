@@ -7,8 +7,7 @@
 
 import { ADMIN_REFUSED_CLOSE_CODE, type AdminFrame } from '../../contract/socket';
 import type { AdminDelta, AdminSnapshot, Worker } from '../../contract/state';
-import type { EncoreApp } from '../app';
-import { adminSnapshot, type AdminSession } from '../admin/snapshot';
+import { adminSnapshot, type AdminApp, type AdminSession } from '../admin/snapshot';
 import { adminSessionOf, type AdminTokens } from '../admin/session';
 import { ADMIN_SESSION_MS } from '../host-key';
 import type { Ws } from './socket-data';
@@ -57,7 +56,7 @@ export function adminDeltas(seen: Seen, s: AdminSnapshot): { d: AdminDelta[]; ne
 }
 
 export function createAdminChannel(
-	app: EncoreApp,
+	app: AdminApp,
 	opts: {
 		every?: (ms: number, run: () => void) => unknown;
 		stop?: (handle: unknown) => void;

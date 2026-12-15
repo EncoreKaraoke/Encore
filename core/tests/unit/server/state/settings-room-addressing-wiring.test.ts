@@ -15,12 +15,13 @@ import { SingerRepository } from '$lib/server/singers/repository';
 import { PresenceTracker } from '$lib/server/realtime/presence';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
-import { buildHubDeps, type EncoreApp } from '$lib/server/app';
+import { buildHubDeps, type HubApp } from '$lib/server/app';
+import type { SingersDeps } from '$lib/server/singers/deps';
 import { assertNameFree } from '$lib/server/singers/join';
 
 const APP_KEY = Symbol.for('encore.app');
 
-function installApp(db: ReturnType<typeof migratedDb>, activeRoomId: string): EncoreApp {
+function installApp(db: ReturnType<typeof migratedDb>, activeRoomId: string): HubApp & SingersDeps {
 	const app = {
 		db,
 		rooms: new RoomRepository(db),
@@ -35,7 +36,7 @@ function installApp(db: ReturnType<typeof migratedDb>, activeRoomId: string): En
 		jobs: {/* unused by the reads under test */},
 		now: () => 1_700_000_000_000,
 		publish: () => {}
-	} as unknown as EncoreApp;
+	} as unknown as HubApp & SingersDeps;
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
 	return app;
 }

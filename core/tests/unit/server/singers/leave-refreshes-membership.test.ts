@@ -34,7 +34,10 @@ import { PresenceTracker } from '$lib/server/realtime/presence';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { PlayTracker } from '$lib/server/media/plays';
 import { syncEvent } from '$lib/server/realtime/hub';
-import type { EncoreApp } from '$lib/server/app';
+import type { HubApp } from '$lib/server/app-wiring';
+import type { SingersRoomDeps } from '$lib/server/singers/deps';
+
+type App = SingersRoomDeps & HubApp;
 import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { serverHub } from '$lib/server/app-wiring';
 
@@ -66,7 +69,7 @@ function serverLikeHarness(opts: { wireRefresh: boolean }) {
 	const jobs = new JobRepository(db);
 	const workers = new WorkerRegistry();
 	const mediaById = new Map<string, Media>();
-	const app: EncoreApp = {
+	const app: App = {
 		db,
 		state: new AuthoritativeState(),
 		singers: new SingerRepository(db),
@@ -99,10 +102,10 @@ function serverLikeHarness(opts: { wireRefresh: boolean }) {
 		mediaStoreConfig: { kind: 'local' },
 		publish: (e: ServerEvent) => published.push(e),
 		toWorker: () => {},
-		serverHub: (actor?: string) => serverHub(app as unknown as EncoreApp, actor),
+		serverHub: (actor?: string) => serverHub(app as unknown as App, actor),
 		outbox: quietOutbox(),
 		now: () => NOW
-	} as unknown as EncoreApp;
+	} as unknown as App;
 
 	// server.ts's cache and its refresher, transcribed: the same `evaluate` call, the same `hasPendingSongs`,
 	// the same silence when nothing moved.

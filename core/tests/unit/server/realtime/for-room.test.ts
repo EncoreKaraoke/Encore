@@ -4,7 +4,7 @@
 import { test, expect } from 'bun:test';
 import { handlePlayerCommand } from '$lib/server/realtime/player';
 import { handleQueueCommand, validateCommand, type HubDeps } from '$lib/server/realtime/hub';
-import { buildHubDeps, type EncoreApp } from '$lib/server/app';
+import { buildHubDeps, type HubApp } from '$lib/server/app';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { openDb } from '$lib/server/db/index';
 import { runMigrations, hydrate } from '$lib/server/db/migrate';
@@ -227,7 +227,7 @@ test('buildHubDeps: `roomGate` reads the room’s stored host on every call, and
 		rooms,
 		activeRoomId: room.id,
 		now: () => 1_700_000_000_000
-	} as unknown as EncoreApp;
+	} as unknown as HubApp;
 	const perFrame = {
 		broadcast: () => {},
 		listOnline: () => [],

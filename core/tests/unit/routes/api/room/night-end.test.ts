@@ -39,7 +39,7 @@ import { routeEvent } from '../../../server/http/route-event';
 import { POST as joinRoom } from '$routes/api/join/+server';
 import { EMPTY_SONG_PROFILE, type ApiError, type ApiOk, type Media, type QueueEntry } from '$lib/contract';
 import type { RoomSnapshot, Slot, TvLastSong } from '$lib/contract/state';
-import type { EncoreApp } from '$lib/server/app';
+import type { HubApp } from '$lib/server/app';
 
 const APP_KEY = Symbol.for('encore.app');
 const ORIGIN = 'http://192.168.1.20:3000';
@@ -90,7 +90,7 @@ function installApp(db = migratedDb()) {
 		]),
 		signer: createSigner(undefined, () => clock.now),
 		publish: () => {},
-		serverHub: (actor?: string) => serverHub(app as unknown as EncoreApp, actor),
+		serverHub: (actor?: string) => serverHub(app as unknown as HubApp, actor),
 		outbox: { ...quietOutbox(), roomChanged: () => void changes++ },
 		// T-02's last song (#5354), set by the hub's turn end.
 		lastSong: undefined as TvLastSong | null | undefined,

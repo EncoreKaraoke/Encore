@@ -11,8 +11,8 @@ import {
 	type JobType,
 	type NeedsYouItem
 } from '$lib/contract';
-import { buildHubDeps, type EncoreApp } from '$lib/server/app';
-import { adminQueue, failedAttempts, failedSongs, needsYouOf } from '$lib/server/admin/snapshot';
+import { buildHubDeps, type HubApp } from '$lib/server/app';
+import { adminQueue, failedAttempts, failedSongs, needsYouOf, type AdminApp } from '$lib/server/admin/snapshot';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
 import { FAILED_TONIGHT_MS, JobRepository } from '$lib/server/jobs/repository';
 import { jobs } from '$lib/server/db/schema';
@@ -26,6 +26,7 @@ import type { Ws } from '$lib/server/ws/socket-data';
 
 const T0 = 1_700_000_000_000;
 const KEY = 'live-key';
+type SnapshotApp = Parameters<typeof failedSongs>[0];
 
 function harness() {
 	let now = T0;
@@ -59,7 +60,7 @@ function harness() {
 		nights: { closedAt: () => null },
 		state: { entries: [] },
 		mediaById: new Map()
-	} as unknown as EncoreApp;
+	} as unknown as AdminApp;
 
 	let tick: (() => void) | null = null;
 	const channel = createAdminChannel(app, {
@@ -250,7 +251,7 @@ test('#3325: failedSongs lists each song whose last step failed tonight, with it
 		},
 		media: { byId: (id: string) => (id === 'oom' ? { title: 'Jolene' } : undefined) },
 		singers: { byId: (id: string) => (id === 's-kai' ? { displayName: 'Kai' } : null) }
-	} as unknown as EncoreApp;
+	} as unknown as SnapshotApp;
 	expect(failedSongs(app, (id) => (id === 'w1' ? 'Stage GPU' : undefined))).toEqual([
 		{
 			mediaId: 'oom',
@@ -289,7 +290,7 @@ test('#4867: a failed song names the song its turn picked instead, until an Undo
 		},
 		media: { byId: (id: string) => ({ title: id === 'wonder' ? 'Wonderwall' : 'Jolene' }) },
 		singers: { byId: () => ({ displayName: 'Kai' }) }
-	} as unknown as EncoreApp;
+	} as unknown as SnapshotApp;
 	expect(failedSongs(app, () => 'Stage GPU')[0]?.swap).toBe('Wonderwall');
 	// The turn was sung (gone from the line): what they picked still stands.
 	entries.length = 0;
@@ -322,7 +323,7 @@ test('#4907 review: a song that fails again after a swapped, sung turn names no 
 		},
 		media: { byId: (id: string) => ({ title: id === 'wonder' ? 'Wonderwall' : 'Jolene' }) },
 		singers: { byId: () => ({ displayName: 'Jo' }) }
-	} as unknown as EncoreApp;
+	} as unknown as SnapshotApp;
 	const [row] = failedSongs(app, () => 'Stage GPU');
 	expect(row?.singer).toBe('Jo');
 	expect(row).not.toHaveProperty('swap');
@@ -336,7 +337,7 @@ test('#4867: a swap away from a song that failed tonight is remembered, and noth
 		// Outside a command: nothing to roll back (#5740).
 		state: { onRollback: () => {} },
 		jobs: { songFailed: (id: string) => id === 'oom', lastChainJob: (id: string) => ({ id: `j-${id}` }) }
-	} as unknown as EncoreApp;
+	} as unknown as HubApp;
 	const noop = () => false;
 	const deps = buildHubDeps(app, {
 		broadcast: () => {},
@@ -385,7 +386,7 @@ test("#4568: the admin queue and Needs you leave out a waiting surprise's song u
 		]),
 		media: { byId: (id: string) => ({ title: id === 'secret' ? 'Bohemian Rhapsody' : 'Jolene' }) },
 		singers: { byId: () => ({ id: 's-theo', displayName: 'Theo' }) }
-	} as unknown as EncoreApp;
+	} as unknown as SnapshotApp;
 	const queue = adminQueue(app);
 	expect(queue.running.map((j) => j.mediaId)).toEqual(['open']);
 	expect(queue.waiting).toEqual([]);
@@ -406,7 +407,7 @@ test("#5202: a running job's since is its attempt's start, not the last progress
 		workerHub: { workers: () => [{}], held: () => false },
 		mediaById: new Map([['m', { title: 'Jolene' }]]),
 		singers: { byId: () => null }
-	} as unknown as EncoreApp;
+	} as unknown as SnapshotApp;
 	expect(adminQueue(app).running[0]!.since).toBe(new Date(T0 - 60_000).toISOString());
 });
 
@@ -452,7 +453,7 @@ test('#3325: Failed today counts the attempts that failed in the last 12 h, from
 	end('b', 'failed', now - 13 * H);
 	end('c', 'ready', now - H);
 	end('d', null, now - H);
-	expect(failedAttempts({ now: () => now, attempts: ledger } as unknown as EncoreApp)).toBe(2);
+	expect(failedAttempts({ now: () => now, attempts: ledger } as unknown as SnapshotApp)).toBe(2);
 });
 
 test('#3325: the window queries read only the last 12 h of failures, never the older ones', () => {

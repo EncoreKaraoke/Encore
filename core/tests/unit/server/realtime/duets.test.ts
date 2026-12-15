@@ -17,7 +17,7 @@ import { migratedDb as emptyDb, seedRows } from '$lib/server/db/test-db';
 import { performances } from '$lib/server/db/schema';
 import { NightLog } from '$lib/server/nights/repository';
 import { doLeave, duetsOnLeave } from '$lib/server/singers/leave';
-import type { EncoreApp } from '$lib/server/app';
+import type { SingersRoomDeps } from '$lib/server/singers/deps';
 import type { RoomNotice, ServerFrame } from '$lib/contract/socket';
 import { parseRoomOp } from '$lib/contract/ops';
 import { EMPTY_SONG_PROFILE, applyOp, isWaiting, type Media, type PublicSinger, type QueueEntry } from '$lib/contract';
@@ -639,7 +639,7 @@ test('the partner leaves the room: the turn goes solo with duetSolo; the inviter
 			roomChanged: (n?: RoomNotice) => void (n && room.push(n)),
 			toSinger: (to: string, frame: ServerFrame) => void toOne.push({ to, frame })
 		}
-	} as unknown as EncoreApp;
+	} as unknown as SingersRoomDeps;
 	doLeave(app, 'ana');
 	expect(state.entries.map((e) => ({ id: e.id, duet: e.duet, partnerId: e.partnerId }))).toEqual([
 		{ id: 'j', duet: null, partnerId: null },

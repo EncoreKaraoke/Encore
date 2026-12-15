@@ -26,7 +26,9 @@ import { POST as previewRoute } from '$routes/api/me/playlists/[id]/add-all/prev
 import { POST as addAllRoute } from '$routes/api/me/playlists/[id]/add-all/+server';
 import { POST as undoRoute } from '$routes/api/me/playlists/[id]/add-all/undo/+server';
 import { EMPTY_SONG_PROFILE, type Media, type MediaSource } from '$lib/contract';
-import type { EncoreApp } from '$lib/server/app';
+import type { HubApp } from '$lib/server/app';
+
+type AddAllApp = Parameters<typeof addAll>[0];
 import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');
@@ -70,7 +72,7 @@ function installApp() {
 			['meta', song('meta', false, 'spotify')]
 		]),
 		pendingDeletes: new PendingDeletes(() => {}),
-		serverHub: (actor?: string) => serverHub(app as unknown as EncoreApp, actor),
+		serverHub: (actor?: string) => serverHub(app as unknown as HubApp, actor),
 		publish: () => {},
 		now: (): number => clock.at,
 		// What the real line add (serverHub → handleQueueCommand → prepareTurn) reads beyond the above.
@@ -289,7 +291,7 @@ test("#4569: Add all counts another singer's waiting Surprise as gone, and never
 	expect(r.data).toMatchObject({ ready: 1, cantMake: 1 });
 	const row = app.playlists.get({ singerId: ana.id, personId: null }, id)!;
 	const asked: string[] = [];
-	addAll(app as unknown as EncoreApp, row, ana.id, (m) => (asked.push(m), `turn-${m}`));
+	addAll(app as unknown as AddAllApp, row, ana.id, (m) => (asked.push(m), `turn-${m}`));
 	expect(asked).toEqual(['ready2']);
 });
 
@@ -311,7 +313,7 @@ test('#5160: the preview says how long the songs to be made take, from the box�
 test('D-49: Add all skips a banned song and counts it in cantMake; every other song is added', async () => {
 	const app = installApp();
 	const { theo, id } = await fixture(app);
-	expect(bansOf(app as unknown as EncoreApp).add('Song ready1', 'Artist ready1', T0).ok).toBe(true);
+	expect(bansOf(app as unknown as Parameters<typeof bansOf>[0]).add('Song ready1', 'Artist ready1', T0).ok).toBe(true);
 	expect((await json(await preview(theo.sessionToken, id))).data).toEqual({
 		ready: 0,
 		needPrep: 2,
@@ -321,7 +323,7 @@ test('D-49: Add all skips a banned song and counts it in cantMake; every other s
 	});
 	const row = app.playlists.get({ singerId: theo.id, personId: null }, id)!;
 	const asked: string[] = [];
-	const report = addAll(app as unknown as EncoreApp, row, theo.id, (m) => (asked.push(m), `turn-${m}`));
+	const report = addAll(app as unknown as AddAllApp, row, theo.id, (m) => (asked.push(m), `turn-${m}`));
 	expect(asked).toEqual(['unmade1', 'unmade2']);
 	expect(report).toMatchObject({ cantMake: 3, added: ['turn-unmade1', 'turn-unmade2'] });
 });
@@ -340,7 +342,7 @@ test('#5296: a song whose making failed tonight counts in cantMake and is never 
 	});
 	const row = app.playlists.get({ singerId: theo.id, personId: null }, id)!;
 	const asked: string[] = [];
-	addAll(app as unknown as EncoreApp, row, theo.id, (m) => (asked.push(m), `turn-${m}`));
+	addAll(app as unknown as AddAllApp, row, theo.id, (m) => (asked.push(m), `turn-${m}`));
 	expect(asked).toEqual(['ready1', 'unmade2']);
 });
 
@@ -357,14 +359,14 @@ test('AC2: Add all never exceeds the pick limit and reports dontFit; it adds onl
 	});
 	const row = app.playlists.get({ singerId: theo.id, personId: null }, id)!;
 	const asked: string[] = [];
-	const report = addAll(app as unknown as EncoreApp, row, theo.id, (m) => {
+	const report = addAll(app as unknown as AddAllApp, row, theo.id, (m) => {
 		asked.push(m);
 		return `turn-${m}`;
 	});
 	expect(asked).toEqual(['ready1', 'unmade1']);
 	expect(report).toMatchObject({ dontFit: 1, added: ['turn-ready1', 'turn-unmade1'] });
 	// A song the line refuses when it runs counts as not fitting.
-	const refused = addAll(app as unknown as EncoreApp, row, theo.id, () => null);
+	const refused = addAll(app as unknown as AddAllApp, row, theo.id, () => null);
 	expect(refused).toMatchObject({ dontFit: 3, added: [] });
 });
 
@@ -421,7 +423,7 @@ test('D-43: a phone add past songs per guest is refused on both wires, ready son
 	const theo = guest(app, 'Theo');
 	app.settings.setRoom({ songsPerGuest: 3 }, app.activeRoomId);
 	app.mediaById.set('ready3', song('ready3'));
-	const hub = serverHub(app as unknown as EncoreApp, theo.id);
+	const hub = serverHub(app as unknown as HubApp, theo.id);
 	const rejects: string[] = [];
 	const add = (mediaId: string) =>
 		handleQueueCommand(

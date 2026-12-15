@@ -24,6 +24,7 @@ import { listWorkers } from '../jobs/saved-workers';
 import { workerTokenTail } from '../jobs/worker-token';
 import { secretMediaFor } from '../realtime/surprise';
 import { roomMembership } from '../singers/join';
+import type { SingersDeps } from '../singers/deps';
 import { startupAddress } from '../public-origin';
 import { retentionCapBytes } from '../media/retention';
 import { TV_EXTRA_DEFS, tvExtrasOf, withScreens } from '../tv-extras';
@@ -274,8 +275,16 @@ function stamped(app: SnapshotApp, build: (since: (id: string) => string) => Nee
 	return items;
 }
 
+/** What the whole snapshot reads: its parts' reads, the room, the checks and the admin's own rows. */
+export type AdminApp = SnapshotApp &
+	SingersDeps &
+	Pick<
+		EncoreApp,
+		'checks' | 'hostKey' | 'lyricsReports' | 'needsYouSeen' | 'people' | 'rooms' | 'screens' | 'tvExtras' | 'workers'
+	>;
+
 /** The whole snapshot for one admin session. */
-export function adminSnapshot(app: EncoreApp, session: AdminSession): AdminSnapshot {
+export function adminSnapshot(app: AdminApp, session: AdminSession): AdminSnapshot {
 	const now = app.now();
 	const busy = new Set(app.jobs.listByStatus('assigned', 'running').map((j) => j.workerId ?? ''));
 	// The same job settings blockedTypes reads, so a row's "off" and the banner never disagree (#2971).

@@ -16,7 +16,7 @@ import { POST as acceptRoute } from '$routes/api/room/host/handover/[id]/accept/
 import { POST as declineRoute } from '$routes/api/room/host/handover/[id]/decline/+server';
 import { POST as releaseRoute } from '$routes/api/admin/rooms/[roomId]/release-host/+server';
 import type { RoomNotice, ServerFrame } from '$lib/contract/socket';
-import type { EncoreApp } from '$lib/server/app';
+import type { SingersRoomDeps } from '$lib/server/singers/deps';
 import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { hooked } from '../../../server/http/route-event';
 
@@ -185,7 +185,7 @@ test('a hostless invite ends when someone takes host (#5311); the host leaving v
 	expect(app.rooms.host(app.activeRoomId)?.by.singerId).toBe(maya.id);
 	// The host leaves: hosting ends, and their pending invite with it.
 	const inv = (await body(await invite(maya.cookies, ana.id))).data!.invite as { id: string };
-	doLeave(app as unknown as EncoreApp, maya.id);
+	doLeave(app as unknown as SingersRoomDeps, maya.id);
 	expect(app.rooms.host(app.activeRoomId)).toBeNull();
 	expect(app.rooms.inviteById(inv.id)?.status).not.toBe('pending');
 	expect((await answer(accept, ana.cookies, inv.id)).status).toBe(410);
@@ -198,7 +198,7 @@ test('an invite to someone who leaves expires', async () => {
 	await take({ cookies: maya.cookies } as never);
 	const inv = (await body(await invite(maya.cookies, ana.id))).data!.invite as { id: string };
 	sent.length = 0;
-	doLeave(app as unknown as EncoreApp, ana.id);
+	doLeave(app as unknown as SingersRoomDeps, ana.id);
 	expect(app.rooms.inviteById(inv.id)?.status).toBe('expired');
 	expect(app.rooms.host(app.activeRoomId)?.by.singerId).toBe(maya.id);
 	// #4941: the host hears it as an invite that ran out (C-23's "didn't answer" toast); the leaver hears nothing.
@@ -226,7 +226,7 @@ test('#4941: an invite whose inviter leaves, stops hosting or is released tells 
 	};
 	// Stop being host.
 	let id = await inviteAna();
-	stopHost(app as unknown as EncoreApp, maya.id);
+	stopHost(app as unknown as SingersRoomDeps, maya.id);
 	expect(app.rooms.inviteById(id)?.status).toBe('cancelled');
 	expect(sent).toEqual([stale(id)]);
 	// The admin's release.
@@ -236,7 +236,7 @@ test('#4941: an invite whose inviter leaves, stops hosting or is released tells 
 	expect(sent).toEqual([stale(id)]);
 	// The host leaves: only the invitee is told; the timer finds it settled and says nothing more.
 	id = await inviteAna();
-	doLeave(app as unknown as EncoreApp, maya.id);
+	doLeave(app as unknown as SingersRoomDeps, maya.id);
 	expect(sent).toEqual([stale(id)]);
 	expect(app.rooms.settleInvite(id, 'expired')).toBe(false);
 });
@@ -275,7 +275,7 @@ test('#4740 review: an invite goes only to someone in the room now, never to a s
 	const maya = joined(app, 'Maya');
 	const ana = joined(app, 'Ana');
 	await take({ cookies: maya.cookies } as never);
-	doLeave(app as unknown as EncoreApp, ana.id);
+	doLeave(app as unknown as SingersRoomDeps, ana.id);
 	app.singers.endSession(ana.id);
 	expect((await invite(maya.cookies, ana.id)).status).toBe(404);
 	expect(app.rooms.pendingInvite(app.activeRoomId, app.now())).toBeNull();

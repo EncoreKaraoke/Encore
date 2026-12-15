@@ -18,6 +18,7 @@ export {
 	roomSyncOf,
 	serverHub,
 	tonightSingers,
+	type HubApp,
 	type HubDepsActor,
 	type HubDepsPerFrame
 } from './app-wiring';

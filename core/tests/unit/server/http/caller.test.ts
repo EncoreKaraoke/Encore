@@ -3,11 +3,17 @@
 // withCaller family reads from it (historyOwnerOf, roomCallerOf) and the hook's lazy attachCaller.
 import { test, expect, beforeEach, afterEach } from 'bun:test';
 import type { Cookies } from '@sveltejs/kit';
-import { attachCaller, historyOwnerOf, resolveCaller, roomCallerOf, socketCaller } from '$lib/server/http/caller';
+import {
+	attachCaller,
+	historyOwnerOf,
+	resolveCaller,
+	roomCallerOf,
+	socketCaller,
+	type CallerDeps
+} from '$lib/server/http/caller';
 import { hostByTokens } from '$lib/server/host-check';
 import { readDevice } from '$lib/server/people/keep';
 import { nightEndedFor } from '$lib/server/singers/leave';
-import type { EncoreApp } from '$lib/server/app';
 import { ADMIN_COOKIE } from '$lib/server/host-key';
 import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE, type KeptDevice, type Person } from '$lib/server/people/repository';
 import { SESSION_COOKIE, type StoredSinger } from '$lib/server/singers/repository';
@@ -54,7 +60,7 @@ const app = {
 	},
 	hostKey: { isHost: (t?: string | null) => (reads.push('key'), t === 'live-key') },
 	nights: { closedAt: (roomId: string) => closedAt.get(roomId) ?? null }
-} as unknown as EncoreApp;
+} as unknown as CallerDeps;
 
 beforeEach(() => {
 	reads = [];

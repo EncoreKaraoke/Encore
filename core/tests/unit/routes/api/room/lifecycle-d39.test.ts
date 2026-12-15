@@ -41,7 +41,7 @@ import type { Slot } from '$lib/contract/state';
 import { routeEvent } from '../../../server/http/route-event';
 import type { RoomNotice } from '$lib/contract/socket';
 import { quietOutbox } from '$lib/server/ports/room-outbox';
-import type { EncoreApp } from '$lib/server/app';
+import type { HubApp } from '$lib/server/app';
 
 const APP_KEY = Symbol.for('encore.app');
 const ORIGIN = 'http://192.168.1.20:3000';
@@ -85,7 +85,7 @@ function installApp(db = migratedDb(), started = true) {
 		plays: { onNowPlaying: () => {} },
 		mediaById: new Map(['m1', 'm2', 'm3'].map((id) => [id, media(id)])),
 		publish: () => {},
-		serverHub: (actor?: string) => serverHub(app as unknown as EncoreApp, actor),
+		serverHub: (actor?: string) => serverHub(app as unknown as HubApp, actor),
 		outbox: { ...quietOutbox(), roomChanged: (...n: RoomNotice[]) => void notices.push(...n) },
 		now: () => clock.now
 	};

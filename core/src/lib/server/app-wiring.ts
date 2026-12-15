@@ -16,9 +16,34 @@ import { syncEvent, type HubDeps, type Publish } from './realtime/hub';
 import { deleteMediaEntirely, type DeleteMediaResult } from './media/delete';
 import { isPlayable, type ServerEvent, type QueueEntry } from '../contract';
 import { perApp } from './per-app';
+import type { NightEndDeps } from './nights/deps';
+import type { RecordDeps } from './nights/service';
+import type { JobsDeps } from './jobs/deps';
+import type { RoomGateDeps } from './rooms/room-gate';
+
+/** What the live roster reads. */
+type RosterDeps = Pick<EncoreApp, 'activeRoomId' | 'presence' | 'rooms' | 'singers' | 'state'>;
+
+/** What the hub's hooks read of the app (#5430): the room's services, not the HTTP or admin side. */
+export type HubApp = RosterDeps &
+	NightEndDeps &
+	JobsDeps &
+	RecordDeps &
+	RoomGateDeps &
+	Pick<
+		EncoreApp,
+		| 'bans'
+		| 'failedSwaps'
+		| 'pendingDeletes'
+		| 'playFailures'
+		| 'plays'
+		| 'popularity'
+		| 'stemsConverting'
+		| 'upForGrabs'
+	>;
 
 /** The live roster (#3954): tonight's joiners, plus anyone a turn or presence still names, so past parties stay out. */
-export function tonightSingers(app: EncoreApp): ReturnType<SingerRepository['listTonight']> {
+export function tonightSingers(app: RosterDeps): ReturnType<SingerRepository['listTonight']> {
 	return rosterOf(app.singers, app.rooms, app.activeRoomId, app.state.entries, app.presence);
 }
 
@@ -38,7 +63,7 @@ const singerIdsOf = (entries: readonly QueueEntry[]): string[] =>
 	entries.flatMap((e) => (e.partnerId ? [e.singerId, e.partnerId] : [e.singerId]));
 
 /** Puts `map`'s entry for `key` back as it is now if the running command throws (`state.onRollback`, #5740). */
-function keepOnRollback<V>(app: EncoreApp, map: Map<string, V> | undefined, key: string): void {
+function keepOnRollback<V>(app: Pick<EncoreApp, 'state'>, map: Map<string, V> | undefined, key: string): void {
 	if (!map) return;
 	const had = map.has(key);
 	const was = map.get(key);
@@ -48,7 +73,7 @@ function keepOnRollback<V>(app: EncoreApp, map: Map<string, V> | undefined, key:
 /** A room-wide `queue:sync`, for the hub's own re-sends (a song turned ready, the maker verdict moved, a rename).
  *  `emptied`: the queue just went empty, so Up for grabs picks its songs again. */
 export function roomSyncOf(
-	app: EncoreApp,
+	app: RosterDeps & Pick<EncoreApp, 'mediaById' | 'settings' | 'upForGrabs' | 'workerHub'>,
 	{ emptied = false }: { emptied?: boolean } = {}
 ): Extract<ServerEvent, { type: 'queue:sync' }> {
 	return syncEvent(app.state, {
@@ -67,7 +92,7 @@ const serverRoomOf = perApp('hub.serverRoom', (): { hooks?: HubDeps } => ({}));
 
 /** For a server-side change that drives applyQueueOp directly, not handleQueueCommand, so a no-op idempotency
  *  ledger is correct. */
-export function serverHub(app: EncoreApp, actorSingerId?: string): HubDeps {
+export function serverHub(app: HubApp, actorSingerId?: string): HubDeps {
 	// The room's hooks are built once per app, as a socket builds its own (#5430); only the sender is per call. Rebuilt
 	// when the two objects the bag holds by value are replaced (a harness swapping in its own state).
 	const slot = serverRoomOf(app);
@@ -118,7 +143,7 @@ export interface HubDepsPerFrame {
 export type HubDepsActor = Pick<HubDepsPerFrame, 'actorSingerId' | 'seenOp' | 'hasOp'>;
 
 /** `deps` with its sender swapped for `actor`: the room's hooks are kept, only the sender's own keys are new. */
-export function forActor(app: EncoreApp, deps: HubDeps, actor: HubDepsActor): HubDeps {
+export function forActor(app: RoomGateDeps, deps: HubDeps, actor: HubDepsActor): HubDeps {
 	const { actorSingerId, seenOp, hasOp } = actor;
 	return {
 		...deps,
@@ -135,11 +160,11 @@ export function forActor(app: EncoreApp, deps: HubDeps, actor: HubDepsActor): Hu
  * The single place the hub's optional hooks are wired to live services — a new hook goes HERE, not at
  * every composition site. The sender's own keys are added by {@link forActor}, so a socket builds the rest once.
  */
-export function buildHubDeps(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps {
+export function buildHubDeps(app: HubApp, perFrame: HubDepsPerFrame): HubDeps {
 	return forActor(app, roomHooks(app, perFrame), perFrame);
 }
 
-function roomHooks(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps {
+function roomHooks(app: HubApp, perFrame: HubDepsPerFrame): HubDeps {
 	return {
 		state: app.state,
 		publish: perFrame.broadcast,

@@ -10,7 +10,6 @@ import { PresenceTracker } from '$lib/server/realtime/presence';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { migratedDb } from '$lib/server/db/test-db';
-import type { EncoreApp } from '$lib/server/app';
 
 const NOW = 1_700_000_000_000;
 
@@ -30,7 +29,7 @@ function harness() {
 		settings: new SettingsRepository(db),
 		now: () => NOW,
 		publish: () => {}
-	} as unknown as EncoreApp;
+	} as unknown as Parameters<typeof doJoin>[0];
 	// Sam's seat is gone: no presence record (the sweep dropped it, or the core restarted).
 	const sam = singers.create('Sam', 1, NOW - 60_000, room.id);
 	return { app, sam };

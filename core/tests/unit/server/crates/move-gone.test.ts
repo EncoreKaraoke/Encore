@@ -2,7 +2,7 @@
 // dropped and the rest renumbered 0..n-1 by `build`), so it is mapped to the stored list, which still holds the gone
 // items. Before, with a gone song ahead of it, a move landed one place off, or not at all.
 import { expect, test } from 'bun:test';
-import type { EncoreApp } from '$lib/server/app';
+import type { CratesDeps } from '$lib/server/crates/deps';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { Crates } from '$lib/server/crates/repository';
 import { applyItemsOp, crateOf } from '$lib/server/crates/service';
@@ -33,15 +33,15 @@ function setup() {
 		activeRoomId: 'room-1',
 		rooms: { featured: () => ({ crateId: null, by: null }) },
 		singers: { byId: () => null }
-	} as unknown as EncoreApp;
+	} as unknown as CratesDeps;
 	const row = crates.create('room-1', 'Belters', null, 'sam', T);
 	for (const id of ['A', 'B', 'C', 'D']) crates.addItem(row.id, id, T);
 	return { app, row, mediaById };
 }
 
-const order = (app: EncoreApp, row: Parameters<typeof crateOf>[1], viewer = 'sam') =>
+const order = (app: CratesDeps, row: Parameters<typeof crateOf>[1], viewer = 'sam') =>
 	crateOf(app, row, viewer).items.map((i) => i.songId);
-const itemOf = (app: EncoreApp, row: Parameters<typeof crateOf>[1], songId: string) =>
+const itemOf = (app: CratesDeps, row: Parameters<typeof crateOf>[1], songId: string) =>
 	crateOf(app, row, 'sam').items.find((i) => i.songId === songId)!;
 
 test('move to a shown index lands there when a gone song sits ahead of it', () => {

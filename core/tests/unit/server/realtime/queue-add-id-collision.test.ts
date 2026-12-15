@@ -174,7 +174,7 @@ test('END-TO-END: the same-media steal is NOT applied/broadcast and s1 still hol
 // removableOnLeave's status!=='playing' filter, so the singer's own Leave removes the song out from under the watching
 // room. So an add may only re-land on a still-'queued' id.
 import { removableOnLeave, doLeave } from '$lib/server/singers/leave';
-import type { EncoreApp } from '$lib/server/app';
+import type { SingersRoomDeps } from '$lib/server/singers/deps';
 
 // s1 re-adds its OWN live song with a fresh clientOpId and a client-minted status:'queued'.
 const readdLiveQ1: ClientCommand = {
@@ -197,7 +197,7 @@ function playingHarness() {
 		rooms: { host: () => null, pendingInvite: () => null },
 		outbox: quietOutbox(),
 		now: () => 0
-	} as unknown as EncoreApp;
+	} as unknown as SingersRoomDeps;
 	return { ...h, app };
 }
 
