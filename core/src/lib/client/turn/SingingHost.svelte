@@ -78,7 +78,9 @@
 	$effect(() => {
 		if (soundOpen) void soundSheet.load();
 	});
-	const runOp: Parameters<typeof setGuide>[2] = (op, o) => ops()?.run(op, o);
+	// A `stale` key or guide refusal (stems or guide track not ready, #5764) rolls back with no toast, never "That song
+	// has moved on" while the song is still on stage (#5774).
+	const runOp: Parameters<typeof setGuide>[2] = (op, o) => ops()?.run(op, { refusalCopy: quietStale, ...o });
 
 	// #5645: a TV that can't change the key plays a key set mid-song once the box has made it: the sheet says it's being
 	// made, and the key's landing is told when the room starts hearing it.
