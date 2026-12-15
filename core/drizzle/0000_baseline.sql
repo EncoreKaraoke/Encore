@@ -21,6 +21,7 @@ CREATE TABLE `crate_items` (
 	`crate_id` text NOT NULL,
 	`media_id` text NOT NULL,
 	`position` integer NOT NULL,
+	FOREIGN KEY (`crate_id`) REFERENCES `crates`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`media_id`) REFERENCES `media`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
@@ -37,6 +38,7 @@ CREATE TABLE `crates` (
 	`created_at` integer NOT NULL,
 	`updated_at` integer NOT NULL,
 	`deleted_at` integer,
+	FOREIGN KEY (`room_id`) REFERENCES `rooms`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`created_by`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE set null
 );
 --> statement-breakpoint
@@ -277,6 +279,8 @@ CREATE TABLE `night_discards` (
 	`sang_before` integer DEFAULT false NOT NULL,
 	`settled_at` integer,
 	PRIMARY KEY(`night_id`, `singer_id`, `why`),
+	FOREIGN KEY (`room_id`) REFERENCES `rooms`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`night_id`) REFERENCES `nights`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`singer_id`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`person_id`) REFERENCES `people`(`id`) ON UPDATE no action ON DELETE cascade
 );
@@ -296,7 +300,7 @@ CREATE TABLE `nights` (
 	`id` text PRIMARY KEY NOT NULL,
 	`room_id` text NOT NULL,
 	`started_at` integer NOT NULL,
-	`ended_at` integer NOT NULL,
+	`ended_at` integer,
 	`cheers_unit` text DEFAULT 'people' NOT NULL,
 	`place` text,
 	`closed_at` integer,
@@ -364,6 +368,8 @@ CREATE TABLE `performances` (
 	`cheers` integer DEFAULT 0 NOT NULL,
 	`partner_singer_id` text,
 	`partner_person_id` text,
+	FOREIGN KEY (`room_id`) REFERENCES `rooms`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`night_id`) REFERENCES `nights`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`singer_id`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`person_id`) REFERENCES `people`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`partner_singer_id`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE set null,
@@ -417,7 +423,8 @@ CREATE TABLE `playback_state` (
 	`guide_level` real,
 	`intro_until` integer,
 	`held_until_ms` integer,
-	`paused_by` text
+	`paused_by` text,
+	FOREIGN KEY (`room_id`) REFERENCES `rooms`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
 CREATE TABLE `playlist_items` (
@@ -479,7 +486,8 @@ CREATE TABLE `queue_entries` (
 	`duet_expires_at` integer,
 	`duet_asked` integer DEFAULT false NOT NULL,
 	`room_id` text NOT NULL,
-	FOREIGN KEY (`media_id`) REFERENCES `media`(`id`) ON UPDATE no action ON DELETE cascade
+	FOREIGN KEY (`media_id`) REFERENCES `media`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`room_id`) REFERENCES `rooms`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
 CREATE INDEX `queue_entries_room_idx` ON `queue_entries` (`room_id`);--> statement-breakpoint
@@ -535,7 +543,8 @@ CREATE TABLE `room_settings` (
 	`audio_output` text DEFAULT 'tv' NOT NULL,
 	`song_intro` text DEFAULT 'short' NOT NULL,
 	`phase_peak_at` integer DEFAULT 1320 NOT NULL,
-	`phase_late_at` integer DEFAULT 1470 NOT NULL
+	`phase_late_at` integer DEFAULT 1470 NOT NULL,
+	FOREIGN KEY (`room_id`) REFERENCES `rooms`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
 CREATE TABLE `rooms` (
@@ -567,7 +576,6 @@ CREATE TABLE `rooms` (
 	`end_after_by_singer_id` text,
 	`end_after_at` integer,
 	`end_after_staged_at` integer,
-	`next_night_id` text,
 	FOREIGN KEY (`host_singer_id`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE set null,
 	FOREIGN KEY (`featured_by`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE set null,
 	FOREIGN KEY (`ended_by_singer_id`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE set null,
@@ -583,6 +591,7 @@ CREATE TABLE `search_log` (
 	`person_id` text,
 	`q` text NOT NULL,
 	`at` integer NOT NULL,
+	FOREIGN KEY (`room_id`) REFERENCES `rooms`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`singer_id`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`person_id`) REFERENCES `people`(`id`) ON UPDATE no action ON DELETE cascade
 );

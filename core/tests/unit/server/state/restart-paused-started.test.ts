@@ -34,7 +34,7 @@ const e = (id: string, i: number): QueueEntry => ({
 });
 
 function box() {
-	const db = seedRows(migratedDb(), { media: ['m1'] });
+	const db = seedRows(migratedDb(), { media: ['m1'], rooms: ['room'] });
 	const mediaById = new Map([['m1', media]]);
 	const deps = (state: AuthoritativeState, tv: boolean, actorSingerId?: string): HubDeps => ({
 		state,

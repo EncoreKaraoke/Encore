@@ -1,6 +1,6 @@
 // join -> singer:joined broadcast -> singer appears (validated via doJoin).
 import { test, expect } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { doJoin, NameTakenError, RoomNotFoundError } from '$lib/server/singers/join';
 import { SingerRepository } from '$lib/server/singers/repository';
 import { PeopleRepository } from '$lib/server/people/repository';
@@ -39,7 +39,8 @@ import { RoomChecks } from '$lib/server/checks/service';
 import { createPhases } from '$lib/server/realtime/phases';
 
 function appHarness(): { app: EncoreApp; published: ServerEvent[]; rooms: RoomRepository; activeRoomId: string } {
-	const db = migratedDb();
+	// `main` too: two tests set its grace, a room of its own (#5429's key on room_settings).
+	const db = seedRows(migratedDb(), { rooms: ['main'] });
 	const rooms = new RoomRepository(db);
 	const activeRoomId = rooms.ensureActive(1_700_000_000_000).id;
 	const published: ServerEvent[] = [];

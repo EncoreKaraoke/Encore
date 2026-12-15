@@ -102,6 +102,7 @@ function event(path: string, cookies: ReturnType<typeof jar>, params: Record<str
 function person(app: App, name: string, song: string, login?: string) {
 	const { person } = app.people.create(name, 1, T0);
 	const s = app.singers.create(name, 1, T0, app.activeRoomId, person.id);
+	seedRows(app.db, { nights: ['n1'], room: app.activeRoomId });
 	app.db
 		.insert(performances)
 		.values({

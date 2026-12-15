@@ -1,5 +1,5 @@
 // #4346: the room's settings rows and `rooms` row are kept across ticks until a write could change them. Each writer
-// path (a repository, nights' `next_night_id`, a person merge's raw `tx.run`, raw SQL on the handle, a rolled-back
+// path (a repository, the next night's `nights` row, a person merge's raw `tx.run`, raw SQL on the handle, a rolled-back
 // transaction) is followed by a read that must see the database as it now is.
 import { expect, test } from 'bun:test';
 import type { Database } from 'bun:sqlite';
@@ -64,12 +64,12 @@ test("a repository's write is read back, and the next reads are kept again", () 
 	expect(settings.getGlobal().maxPhones).toBe(7);
 });
 
-test("nights' own write to the rooms row forgets the kept row", () => {
+test("naming the room's next night writes its nights row, and the kept rooms row stays kept (#5429)", () => {
 	const { db, rooms, room } = setup();
 	const nights = new NightLog(db);
 	rooms.tvSeat(room.id);
 	nights.nightOf(room.id, 2_000);
-	expect(readsOf(db, 'rooms', () => rooms.tvSeat(room.id))).toBe(1);
+	expect(readsOf(db, 'rooms', () => rooms.tvSeat(room.id))).toBe(0);
 });
 
 test("a person merge's raw tx.run on rooms.ended_by_person_id is read back", () => {

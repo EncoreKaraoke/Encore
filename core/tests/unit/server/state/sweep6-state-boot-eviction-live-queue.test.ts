@@ -9,7 +9,7 @@ import type { Media, QueueEntry, ServerEvent } from '$lib/contract';
 import { bootPasses } from '$lib/server/boot-passes';
 import { LocalMediaStore } from '$lib/server/media/store';
 import { MediaRepository } from '$lib/server/media/repository';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { hydrate } from '$lib/server/db/migrate';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { entryOfRow, sqlitePersistence } from '$lib/server/state/persistence';
@@ -52,7 +52,7 @@ it('a song queued after boot, before the eviction pass runs, keeps its stems', a
 	});
 	const mediaById = new Map(songs.map((m) => [m.id, m]));
 	// As app.ts wires it: hydrate() once, the state seeded from it, and the live queue handed to bootPasses.
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { rooms: ['room'] });
 	// The rows the turns name, so the write-behind flush lands instead of retrying into later files (#5648).
 	for (const m of songs) new MediaRepository(db).upsert(m);
 	const state = new AuthoritativeState(sqlitePersistence(db, 'room'), 0);

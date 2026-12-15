@@ -2125,10 +2125,11 @@ are PR 3 ([FRONTEND.md](FRONTEND.md#your-night)); the TV's come later. `src/lib/
   reads it but that count. It goes with its turn, and Delete me deletes the cheerer's rows; the counts on others'
   turns stay. `nights` groups a room's turns: a turn more than 6 hours after the
   room's last one starts a new night (`NIGHT_GAP_MS`). The snapshot names the night as `room.nightId` (D-20,
-  `NightLog.nightOf`): the night still going, else the id the next night's row will take when its first turn is
-  recorded, so a night has one id from its first snapshot on. The phone's offline queue scopes its ops by it. That
-  held id is kept in `rooms.next_night_id` until the night's row takes it (#4051), so a restart before the first
-  turn keeps it and a phone's replay from before the restart still matches. There is no device data, no
+  `NightLog.nightOf`): the night still going, else the next night's, so a night has one id from its first
+  snapshot on. The phone's offline queue scopes its ops by it. The next night is its `nights` row from that first
+  snapshot, not yet begun (`ended_at` null) until its first turn or End the night begins it (#4051, #5429), so a
+  restart before the first turn keeps the id and a phone's replay from before the restart still matches. A row not
+  yet begun is never the current night, in anyone's history or a cold /ended. There is no device data, no
   IP and no user agent.
   `plays` is unchanged and stays singer-free (the old `/api/stats` that read it is gone, #3983).
 - **Recording.** `advance()` in `realtime/player.ts` calls `onTurnEnded`. `recordTurn` takes the turn's counts,
@@ -3111,8 +3112,10 @@ song's row that boot imports after `db:reset` (`docs/ARCHITECTURE.md` §6).
   `night_opt_outs` and `playlists` carry `singer_id` and `person_id` (an opt-out or a playlist has exactly one, a
   CHECK says so; a cheer always names the participant and the person when kept). A delete from `participants` or
   `people` forgets the whole row cache (`db/row-cache.ts`), since its `SET NULL` reaches `rooms`; so does one from
-  `rooms`, whose own rows (`room_locks`, `room_check_state`, `host_invites`, `host_asks`, `nights`) cascade with
-  it. The rest of a room's tables name it with no foreign key yet (#5429 slice 5b). A song's rows point
+  `rooms`, whose own rows cascade with it (#5429): `room_locks`, `room_check_state`, `host_invites`, `host_asks`,
+  `nights`, `performances`, `night_discards`, `queue_entries`, `playback_state`, `room_settings`, `crates` and
+  `search_log`. A night's `performances` and `night_discards` cascade with its `nights` row, and a crate's
+  `crate_items` with it. A song's rows point
   at `media` with `ON DELETE CASCADE` (`media_tags`, `queue_entries`, `jobs`, `job_attempts`, `held_completions`,
   `crate_items`, `plays`, `lyrics_reports`), so removing it leaves none behind. `performances.media_id` alone has
   no foreign key: a turn keeps the id of a song that left, and the recap shows it as can't-play.

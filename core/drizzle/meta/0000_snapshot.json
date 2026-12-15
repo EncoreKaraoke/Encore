@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "453387b8-d8e9-4de0-ba0f-34a8b22ba21b",
+  "id": "8fca6ca5-f603-43b0-870d-d270c4682440",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account_merges": {
@@ -159,6 +159,19 @@
         }
       },
       "foreignKeys": {
+        "crate_items_crate_id_crates_id_fk": {
+          "name": "crate_items_crate_id_crates_id_fk",
+          "tableFrom": "crate_items",
+          "tableTo": "crates",
+          "columnsFrom": [
+            "crate_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
         "crate_items_media_id_media_id_fk": {
           "name": "crate_items_media_id_media_id_fk",
           "tableFrom": "crate_items",
@@ -263,6 +276,19 @@
         }
       },
       "foreignKeys": {
+        "crates_room_id_rooms_id_fk": {
+          "name": "crates_room_id_rooms_id_fk",
+          "tableFrom": "crates",
+          "tableTo": "rooms",
+          "columnsFrom": [
+            "room_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
         "crates_created_by_participants_id_fk": {
           "name": "crates_created_by_participants_id_fk",
           "tableFrom": "crates",
@@ -1941,6 +1967,32 @@
       },
       "indexes": {},
       "foreignKeys": {
+        "night_discards_room_id_rooms_id_fk": {
+          "name": "night_discards_room_id_rooms_id_fk",
+          "tableFrom": "night_discards",
+          "tableTo": "rooms",
+          "columnsFrom": [
+            "room_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "night_discards_night_id_nights_id_fk": {
+          "name": "night_discards_night_id_nights_id_fk",
+          "tableFrom": "night_discards",
+          "tableTo": "nights",
+          "columnsFrom": [
+            "night_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
         "night_discards_singer_id_participants_id_fk": {
           "name": "night_discards_singer_id_participants_id_fk",
           "tableFrom": "night_discards",
@@ -2087,7 +2139,7 @@
           "name": "ended_at",
           "type": "integer",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
         },
         "cheers_unit": {
@@ -2628,6 +2680,32 @@
         }
       },
       "foreignKeys": {
+        "performances_room_id_rooms_id_fk": {
+          "name": "performances_room_id_rooms_id_fk",
+          "tableFrom": "performances",
+          "tableTo": "rooms",
+          "columnsFrom": [
+            "room_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "performances_night_id_nights_id_fk": {
+          "name": "performances_night_id_nights_id_fk",
+          "tableFrom": "performances",
+          "tableTo": "nights",
+          "columnsFrom": [
+            "night_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
         "performances_singer_id_participants_id_fk": {
           "name": "performances_singer_id_participants_id_fk",
           "tableFrom": "performances",
@@ -2969,7 +3047,21 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {},
+      "foreignKeys": {
+        "playback_state_room_id_rooms_id_fk": {
+          "name": "playback_state_room_id_rooms_id_fk",
+          "tableFrom": "playback_state",
+          "tableTo": "rooms",
+          "columnsFrom": [
+            "room_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
@@ -3427,6 +3519,19 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "queue_entries_room_id_rooms_id_fk": {
+          "name": "queue_entries_room_id_rooms_id_fk",
+          "tableFrom": "queue_entries",
+          "tableTo": "rooms",
+          "columnsFrom": [
+            "room_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3823,7 +3928,21 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {},
+      "foreignKeys": {
+        "room_settings_room_id_rooms_id_fk": {
+          "name": "room_settings_room_id_rooms_id_fk",
+          "tableFrom": "room_settings",
+          "tableTo": "rooms",
+          "columnsFrom": [
+            "room_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
@@ -4031,13 +4150,6 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
-        },
-        "next_night_id": {
-          "name": "next_night_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
         }
       },
       "indexes": {
@@ -4193,6 +4305,19 @@
         }
       },
       "foreignKeys": {
+        "search_log_room_id_rooms_id_fk": {
+          "name": "search_log_room_id_rooms_id_fk",
+          "tableFrom": "search_log",
+          "tableTo": "rooms",
+          "columnsFrom": [
+            "room_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
         "search_log_singer_id_participants_id_fk": {
           "name": "search_log_singer_id_participants_id_fk",
           "tableFrom": "search_log",

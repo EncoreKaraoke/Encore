@@ -3,12 +3,14 @@
 import { test, expect } from 'bun:test';
 import { openDb } from '$lib/server/db/index';
 import { runMigrations } from '$lib/server/db/migrate';
+import { seedRows } from '$lib/server/db/test-db';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { DEFAULT_ROOM_SETTINGS, normalizeRoomSettings } from '$lib/contract';
 
 test('both settings survive SQLite, and another field’s save keeps them', () => {
 	const { db } = openDb(':memory:');
 	runMigrations(db);
+	seedRows(db, { rooms: ['new'] });
 	const settings = new SettingsRepository(db);
 	expect(settings.getRoom('new')).toMatchObject({ lyricsTranslation: false, whoCanSkip: 'everyone' });
 

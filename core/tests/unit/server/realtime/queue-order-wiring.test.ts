@@ -43,7 +43,7 @@ const ROOM = 'test-room';
 
 /** A real DB + the same wiring app.ts builds, so this exercises the actual seam, not a mock of it. */
 function harness(order: QueueOrderId = 'fair') {
-	const db = seedRows(migratedDb(), { rooms: [ROOM] });
+	const db = seedRows(migratedDb(), { rooms: [ROOM, 'main'] });
 	const settings = new SettingsRepository(db);
 	const singers = new SingerRepository(db);
 	settings.setRoom({ queueOrder: order }, 'main');

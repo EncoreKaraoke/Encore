@@ -665,7 +665,7 @@ test('the partner leaves the room: the turn goes solo with duetSolo; the inviter
 // ---- persistence -------------------------------------------------------------------------------------------------------
 
 test('the duet and partner survive a reboot through their D-07 columns', () => {
-	const db = migratedDb();
+	const db = seedRows(migratedDb(), { rooms: ['room1'] });
 	const state = new AuthoritativeState(sqlitePersistence(db, 'room1'));
 	const expiresAt = new Date(T0 + DUET_INVITE_MS).toISOString();
 	state.hydrate(

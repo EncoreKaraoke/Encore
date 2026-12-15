@@ -158,7 +158,7 @@ test('anyone the `line` control lets in can still remove a surprise song they ca
 test('it survives a reboot, and a row written before the column reads as no surprise', () => {
 	const { db } = openDb(':memory:');
 	runMigrations(db);
-	seedRows(db, { media: ['m-open'] });
+	seedRows(db, { media: ['m-open'], rooms: ['room1'] });
 	const state = new AuthoritativeState(sqlitePersistence(db, 'room1'));
 	state.hydrate([entry('a', 'theo', { surprise: true }), entry('b', 'maya')], null);
 	state.flushNow();

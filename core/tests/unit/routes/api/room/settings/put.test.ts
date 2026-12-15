@@ -3,7 +3,7 @@
 import { test, expect, afterEach } from 'bun:test';
 import { GET as getRoute, PUT } from '$routes/api/room/settings/+server';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import type { ServerEvent } from '$lib/contract';
 import type { RoomSettings } from '$lib/contract/settings';
 import type { HostState, RoomControl } from '$lib/contract/roles';
@@ -15,7 +15,7 @@ const APP_KEY = Symbol.for('encore.app');
 const ROOM = 'active-room';
 
 function installApp({ joined = true, locks = [] as RoomControl[] } = {}) {
-	const settings = new SettingsRepository(migratedDb());
+	const settings = new SettingsRepository(seedRows(migratedDb(), { rooms: [ROOM] }));
 	const published: ServerEvent[] = [];
 	const sound: string[] = [];
 	const grabs: (boolean | undefined)[] = [];

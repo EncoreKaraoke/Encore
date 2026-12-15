@@ -9,7 +9,7 @@
 // buildHubDeps().getSettings() and assertNameFree read 'main' and never saw a value written to the live
 // room — the getSettings assertion below inverts.
 import { test, expect, afterEach } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { SingerRepository } from '$lib/server/singers/repository';
 import { PresenceTracker } from '$lib/server/realtime/presence';
@@ -70,6 +70,7 @@ test('buildHubDeps().getSettings() reads the ACTIVE room, not \u0027main\u0027 (
 
 	// write distinct values to the live room and to 'main'
 	app.settings.setRoom({ autoStartSec: 17 }, active.id);
+	seedRows(db, { rooms: ['main'] });
 	app.settings.setRoom({ autoStartSec: 22 }, 'main');
 
 	// the reader path this PR threads must return the LIVE room's value
@@ -110,6 +111,7 @@ test('assertNameFree reads presence grace from the ACTIVE room, not \u0027main\u
 	// on its own, but it pins that the join path threads its room parameter (roomId), which is the
 	// active room here. The room-scoped listPublic below is what makes the scoping observable.
 	app.settings.setRoom({ presenceGraceMinutes: 1 }, active.id);
+	seedRows(db, { rooms: ['main'] });
 	app.settings.setRoom({ presenceGraceMinutes: 60 }, 'main');
 
 	// No singers in the active room, so no clash regardless — the assertion is that it does not throw

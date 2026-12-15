@@ -25,6 +25,8 @@ const personRef = (name: string, onDelete: 'cascade' | 'set null' = 'set null') 
 const mediaRef = (name: string) => text(name).references(() => media.id, { onDelete: 'cascade' });
 // #5429: a column naming the room a row belongs to. Removing the room takes the row with it.
 const roomRef = (name: string) => text(name).references((): AnySQLiteColumn => rooms.id, { onDelete: 'cascade' });
+// #5429: a column naming the night a row belongs to. Removing the night takes the row with it.
+const nightRef = (name: string) => text(name).references((): AnySQLiteColumn => nights.id, { onDelete: 'cascade' });
 
 export const rooms = sqliteTable(
 	'rooms',
@@ -78,10 +80,7 @@ export const rooms = sqliteTable(
 		endAfterBySingerId: participantRef('end_after_by_singer_id', 'set null'),
 		endAfterAt: integer('end_after_at'),
 		// When that turn reached the stage, so a restart still reads it leaving as sung (#2548); null until then.
-		endAfterStagedAt: integer('end_after_staged_at'),
-		// D-20: the id the room's next night takes (`NightLog.nightOf`), kept so a restart before its first turn
-		// keeps it (#4051); cleared when that night's row is written.
-		nextNightId: text('next_night_id')
+		endAfterStagedAt: integer('end_after_staged_at')
 	},
 	(t) => ({ codeIdx: uniqueIndex('rooms_code_idx').on(t.code) })
 );
@@ -416,7 +415,7 @@ export const queueEntries = sqliteTable(
 		// `duet.ask` (#4515): the pending ask is `duet_to`'s own, so the singer answers it.
 		duetAsked: integer('duet_asked', { mode: 'boolean' }).notNull().default(false),
 		// Scopes the queue and its rotation to a room, so the write-behind sink and boot-hydrate both touch only THIS room's rows and two rooms hold independent queues.
-		roomId: text('room_id').notNull()
+		roomId: roomRef('room_id').notNull()
 	},
 	(t) => ({
 		roomIdx: index('queue_entries_room_idx').on(t.roomId),
@@ -425,9 +424,9 @@ export const queueEntries = sqliteTable(
 	})
 );
 
-// KEYED BY ROOM, one row minted alongside rooms.id, so concurrent parties hold independent playback. No foreign key yet: #5429 adds the rest table by table.
+// KEYED BY ROOM, one row minted alongside rooms.id, so concurrent parties hold independent playback.
 export const playbackState = sqliteTable('playback_state', {
-	roomId: text('room_id').primaryKey(),
+	roomId: roomRef('room_id').primaryKey(),
 	currentEntryId: text('current_entry_id'),
 	positionSec: integer('position_sec').notNull().default(0),
 	// When the saved position was true (ms), if the TV's report of the song playing on set it; null is "at boot". A TV
@@ -472,7 +471,7 @@ export const globalSettings = sqliteTable('global_settings', {
 
 // Keyed by room, so multi-room is a row rather than a migration. The quality ceiling moved to `model_profile` (D-31).
 export const roomSettings = sqliteTable('room_settings', {
-	roomId: text('room_id').primaryKey(),
+	roomId: roomRef('room_id').primaryKey(),
 	// Enum-constrained at the column, so a hand-edited DB cannot name an algorithm that does not exist.
 	queueOrder: text('queue_order', { enum: ['fair', 'fcfs', 'shuffle', 'least-recently-sung', 'manual'] })
 		.notNull()
@@ -702,13 +701,15 @@ export const jobAttempts = sqliteTable(
 );
 
 // A party: it starts at the first turn after 6 hours with none and ends at its last turn. See docs/SERVER.md#your-night.
+// D-20 (#5429): the room's next night has its row from its first snapshot on, under the id phones were sent, with
+// `ended_at` null until its first turn or End the night, so a restart keeps that id (#4051).
 export const nights = sqliteTable(
 	'nights',
 	{
 		id: text('id').primaryKey(),
 		roomId: roomRef('room_id').notNull(),
 		startedAt: integer('started_at').notNull(),
-		endedAt: integer('ended_at').notNull(),
+		endedAt: integer('ended_at'),
 		// D-35: the unit the night's cheers are in. Every row the baseline makes is 'people' (D-06).
 		cheersUnit: text('cheers_unit', { enum: ['people'] })
 			.notNull()
@@ -734,8 +735,8 @@ export const performances = sqliteTable(
 	'performances',
 	{
 		id: text('id').primaryKey(),
-		roomId: text('room_id').notNull(),
-		nightId: text('night_id').notNull(),
+		roomId: roomRef('room_id').notNull(),
+		nightId: nightRef('night_id').notNull(),
 		singerId: participantRef('singer_id', 'cascade').notNull(),
 		// Stamped when the singer is kept, so the person's delete (Delete me) takes it and the 90-day guest sweep skips it.
 		personId: personRef('person_id', 'cascade'),
@@ -807,8 +808,8 @@ export const nightOptOuts = sqliteTable(
 export const nightDiscards = sqliteTable(
 	'night_discards',
 	{
-		roomId: text('room_id').notNull(),
-		nightId: text('night_id').notNull(),
+		roomId: roomRef('room_id').notNull(),
+		nightId: nightRef('night_id').notNull(),
 		singerId: participantRef('singer_id', 'cascade').notNull(),
 		personId: personRef('person_id', 'cascade'),
 		why: text('why', { enum: ['history', 'keep'] }).notNull(),
@@ -864,7 +865,7 @@ export const crates = sqliteTable(
 	'crates',
 	{
 		id: text('id').primaryKey(),
-		roomId: text('room_id').notNull(),
+		roomId: roomRef('room_id').notNull(),
 		name: text('name').notNull(),
 		phase: text('phase', { enum: ['warmup', 'peak', 'late'] }),
 		hidden: integer('hidden', { mode: 'boolean' }).notNull().default(false),
@@ -882,7 +883,9 @@ export const crateItems = sqliteTable(
 	'crate_items',
 	{
 		id: text('id').primaryKey(),
-		crateId: text('crate_id').notNull(),
+		crateId: text('crate_id')
+			.notNull()
+			.references((): AnySQLiteColumn => crates.id, { onDelete: 'cascade' }),
 		mediaId: mediaRef('media_id').notNull(),
 		position: integer('position').notNull()
 	},
@@ -899,7 +902,7 @@ export const searchLog = sqliteTable(
 	'search_log',
 	{
 		id: text('id').primaryKey(),
-		roomId: text('room_id').notNull(),
+		roomId: roomRef('room_id').notNull(),
 		singerId: participantRef('singer_id', 'cascade'),
 		personId: personRef('person_id', 'cascade'),
 		q: text('q').notNull(),

@@ -143,7 +143,7 @@ test('a phone re-sending its add can neither lift a picking turn, buy back a ret
 test('a picking turn and its retries survive a reboot', () => {
 	const { db } = openDb(':memory:');
 	runMigrations(db);
-	seedRows(db, { media: ['m1'] });
+	seedRows(db, { media: ['m1'], rooms: ['room1'] });
 	const state = new AuthoritativeState(sqlitePersistence(db, 'room1'));
 	state.hydrate([entry('a', 'theo', { status: 'picking', retries: 1 }), entry('b', 'ana')], null);
 	state.flushNow();

@@ -142,7 +142,7 @@ test('nothing else about the turn changes: singer, slot, key, guide and the spen
 test('the label survives a reboot, and a row written before it existed reads as not everyone’s', () => {
 	const { db } = openDb(':memory:');
 	runMigrations(db);
-	seedRows(db, { media: ['m1'] });
+	seedRows(db, { media: ['m1'], rooms: ['room1'] });
 	const state = new AuthoritativeState(sqlitePersistence(db, 'room1'));
 	state.hydrate([entry('a', 'theo', { forRoom: true }), entry('b', 'maya')], null);
 	state.flushNow();

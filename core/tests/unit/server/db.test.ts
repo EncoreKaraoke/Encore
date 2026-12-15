@@ -106,6 +106,7 @@ test('a performance goes with its singer or its person; its partner going leaves
 		db.insert(participants)
 			.values({ id, displayName: id, slot: 1, sessionToken: id, joinedAt: 1, roomId: 'room1' })
 			.run();
+	seedRows(db, { nights: ['n1'], room: 'room1' });
 	const turn = { roomId: 'room1', nightId: 'n1', mediaId: 'm1', startedAt: 1, endedAt: 2, end: 'finished' as const };
 	expect(() =>
 		db
@@ -204,6 +205,7 @@ test('media.lyrics_override_text defaults null and round-trips pasted words', ()
 test('room_settings column defaults: lyrics_ball is off', () => {
 	const { db } = openDb(':memory:');
 	runMigrations(db);
+	seedRows(db, { rooms: ['r1'] });
 	db.insert(roomSettings).values({ roomId: 'r1' }).run();
 	const row = db.select().from(roomSettings).all()[0]!;
 	expect(row.lyricsBall).toBe('off');
