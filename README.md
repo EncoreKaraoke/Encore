@@ -408,7 +408,8 @@ Everything else is an **override**, with a default that suits one worker beside 
   Docker image keeps on a named volume), `ENCORE_PUBLISH_STEM_FORMAT` (`flac`, the only
   format its encoder writes; any other value refuses to start)
 - **Lyrics and metadata** — `ENCORE_ASR_MODEL` (`base`; one of `tiny`, `base`, `small`, `medium`,
-  `large-v2`, `large-v3`, and only a fallback for a job that names none), `ENCORE_ALIGN_MODEL` (the
+  `large-v2`, `large-v3`, and only a fallback for a job that names none), `ENCORE_ASR_ENGINE` (`whisper`
+  or `cohere`; unset = Cohere Transcribe on a CPU box with the RAM for it), `ENCORE_ALIGN_MODEL` (the
   English alignment bundle; unset = this device's default), `ENCORE_LRCMUX_URL` and `ENCORE_LRCLIB_URL`
   (the two lyrics providers, both self-hostable), `ENCORE_HTTPS_PROXY` (for those lookups; unset falls back
   to the standard proxy variables), `ENCORE_OFFLINE` (`1` skips the providers instead of paying their

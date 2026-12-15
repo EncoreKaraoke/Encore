@@ -55,6 +55,9 @@ class Transcribed:
 
     segments: tuple[Segment, ...]
     language: str | None = None
+    #: The model that decoded it, as a job's `asrModel` names one, when a transcriber may hand a song to
+    #: another (`ml.CohereTranscriber`); None from one that only ever runs itself.
+    model: str | None = None
 
     def __bool__(self) -> bool:
         """Truthy exactly when something was heard, so `if not heard:` reads as it did for a list."""

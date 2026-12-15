@@ -344,6 +344,16 @@ class TextSources(StepCore):
             cli.in_job, transcriber.transcribe, target, language=job.param_str("language")
         )
         segments = heard.segments
+        if heard.model is not None and heard.model != "cohere":
+            # Cohere handed the song to its whisper: a language it does not read (`ml.CohereTranscriber`).
+            await self.note(
+                job,
+                "asr-fallback",
+                0,
+                "asr-model",
+                f"Cohere does not read {heard.language!r}; whisper {heard.model} transcribed it",
+                None,
+            )
         if not segments:
             # NOTHING INTELLIGIBLE ENDS THE TIER, but whisper detects the language BEFORE it decodes a word
             # and that is this worker's only measurement of it — so with no text to carry it, it goes on the

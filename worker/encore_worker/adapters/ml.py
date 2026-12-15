@@ -702,6 +702,24 @@ class WhisperTranscriber:
         # Cached under the RESOLVED device, so asking for mps and getting cpu shares one handle.
         return _cached(transcriber_device(self._device), f"whisper:{self._checkpoint}", build)
 
+    @property
+    def model(self) -> str:
+        """The checkpoint, as a job's `asrModel` names it."""
+        return self._checkpoint
+
+    def language_odds(self, audio: Any) -> list[tuple[str, float]]:
+        """whisper's language detection alone, every language most likely first, on `audio`'s first 30 s
+        (16 kHz mono, as `load_audio`), as whisperx's own `detect_language` reads them."""
+        from whisperx.audio import N_SAMPLES, log_mel_spectrogram  # noqa: PLC0415
+
+        with ML_LOCK:
+            pipe = self._model()
+            mels = pipe.model.feat_kwargs.get("feature_size") or 80
+            head = audio[:N_SAMPLES]
+            segment = log_mel_spectrogram(head, n_mels=mels, padding=max(0, N_SAMPLES - len(head)))
+            ranked = pipe.model.model.detect_language(pipe.model.encode(segment))[0]
+        return [(str(token)[2:-2], float(odds)) for token, odds in ranked]
+
     def warm(self) -> None:
         """Load (and fetch) the checkpoint and run it once on silence, ahead of the first song."""
         with threads_for(self._vad_threads):
@@ -787,6 +805,190 @@ class WhisperTranscriber:
                 ),
                 language=spoken,
             )
+
+
+#: Cohere Transcribe 2.0, from its publisher's own repo at the commit the swap measured (#5700). Only these
+#: files: the weights as safetensors and the configs and tokenizer as JSON and Jinja, so nothing in the fetch
+#: can execute, and `trust_remote_code` stays off — the model class is transformers' own (`COHERE_MODULE`).
+COHERE_MODEL = "cohere"
+COHERE_REPO = "CohereLabs/cohere-transcribe-2.0"
+COHERE_REVISION = "9a3e4a35285e4d7a390bd632bc6a90c871fc7531"
+COHERE_FILES = (
+    "model.safetensors",
+    "config.json",
+    "generation_config.json",
+    "processor_config.json",
+    "special_tokens_map.json",
+    "tokenizer.json",
+    "tokenizer_config.json",
+    "chat_template.jinja",
+)
+#: The languages Cohere reads (its model card); `auto` is no detection, so any other goes to whisper.
+COHERE_LANGUAGES = frozenset(
+    ("ar", "de", "el", "en", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "vi", "zh")
+)
+#: Seconds of audio per decode: the windows the swap measured, 12.8 GiB peak against 15.5 for a whole song.
+COHERE_WINDOW_SEC = 30.0
+#: A tail shorter than this is not decoded: a tenth of a second holds no word.
+_COHERE_MIN_TAIL_SEC = 0.1
+#: A language Cohere reads is taken from whisper's odds at this or more, even when another leads: whisper base
+#: hears sung English as Nynorsk (`nn` 0.58, `en` 0.23 on a Jamendo vocals stem, #5700), and handing that
+#: song to whisper cost it its text. A song whisper hears as another language at better odds stays whisper's.
+COHERE_LANGUAGE_FLOOR = 0.15
+
+
+def _cohere_folder(*, local_only: bool = False) -> str:
+    """The pinned snapshot's local directory, fetched first unless `local_only`. Refuses a folder holding
+    anything but `COHERE_FILES`, so a weight that could unpickle never reaches the loader."""
+    from huggingface_hub import snapshot_download  # noqa: PLC0415
+
+    folder = str(
+        snapshot_download(
+            COHERE_REPO,
+            revision=COHERE_REVISION,
+            allow_patterns=list(COHERE_FILES),
+            local_files_only=local_only,
+        )
+    )
+    unknown = sorted(set(os.listdir(folder)) - set(COHERE_FILES))
+    if unknown:
+        raise ModelUnavailable(
+            f"{COHERE_REPO}@{COHERE_REVISION[:8]} in the HF cache holds {', '.join(unknown)}, "
+            "which Encore does not load, so it refuses the folder"
+        )
+    return folder
+
+
+def cohere_offline_gap() -> str | None:
+    """Why Cohere can't run OFFLINE, or None: its pinned snapshot is not in the cache."""
+    try:
+        from huggingface_hub.errors import LocalEntryNotFoundError  # noqa: PLC0415
+    except ImportError:
+        return None
+    try:
+        _cohere_folder(local_only=True)
+    except LocalEntryNotFoundError:
+        return "Cohere Transcribe isn't cached and this worker is offline"
+    return None
+
+
+def cohere_language(language: str | None) -> str | None:
+    """`language` as Cohere names it (`en-US` is `en`), or None when Cohere does not read it."""
+    head = (language or "").strip().lower().replace("_", "-").split("-", 1)[0]
+    return head if head in COHERE_LANGUAGES else None
+
+
+class CohereTranscriber:
+    """`Transcriber` over Cohere Transcribe 2.0 on the CPU (#5700), with whisper beside it for what Cohere
+    cannot do: a song with no language is DETECTED by whisper first (docs/arch/04-alignment.md §9), and a
+    language outside `COHERE_LANGUAGES` is whisper's to transcribe. Decoded in `COHERE_WINDOW_SEC` windows,
+    one segment each, as whisper's VAD blobs are; the align step re-lineates and times the words."""
+
+    def __init__(self, *, whisper: WhisperTranscriber) -> None:
+        self._whisper = whisper
+
+    @property
+    def whisper(self) -> WhisperTranscriber:
+        """The whisper beside it, for the VAD measurement and the languages Cohere does not read."""
+        return self._whisper
+
+    def _model(self, folder: str) -> tuple[Any, Any]:
+        def build() -> tuple[Any, Any]:
+            try:
+                import torch  # noqa: PLC0415
+                import transformers  # noqa: PLC0415
+            except ImportError as missing:
+                raise ModelUnavailable(
+                    f"Cohere Transcribe needs transformers 5.27 or later: {missing}"
+                ) from missing
+            # Through Any: transformers' Auto classes are partly untyped, and absent in the fast suite.
+            auto: Any = transformers
+            processor = auto.AutoProcessor.from_pretrained(folder, trust_remote_code=False)
+            model = auto.AutoModelForSpeechSeq2Seq.from_pretrained(
+                folder, use_safetensors=True, trust_remote_code=False, use_kernels=False, dtype=torch.float32
+            )
+            return processor, model.eval()
+
+        return cast("tuple[Any, Any]", _cached("cpu", f"cohere:{COHERE_REVISION}", build))
+
+    def warm(self) -> None:
+        """Fetch and load both models and run Cohere once on a second of silence."""
+        import numpy as np  # noqa: PLC0415
+
+        self._whisper.warm()
+        folder = _cohere_folder()
+        with ML_LOCK:
+            self._decode(folder, np.zeros(_EMISSION_SAMPLE_RATE, dtype=np.float32), ENGLISH)
+
+    @property
+    def vad_threads(self) -> int:
+        return self._whisper.vad_threads
+
+    def use_vad_threads(self, count: int) -> None:
+        self._whisper.use_vad_threads(count)
+
+    def time_vad(self, counts: Sequence[int], **kwargs: Any) -> dict[int, float]:
+        return self._whisper.time_vad(counts, **kwargs)
+
+    def _decode(self, folder: str, audio: Any, language: str) -> str:
+        import torch  # noqa: PLC0415
+
+        processor, model = self._model(folder)
+        inputs = processor.apply_transcription_request(audio, language=language).to(
+            "cpu", dtype=torch.float32
+        )
+        with torch.inference_mode():
+            out = model.generate(**inputs)
+        said = processor.decode(out, skip_special_tokens=True, audio_chunk_index=inputs["audio_chunk_index"])
+        return str(said[0] if isinstance(said, list | tuple) else said).strip()
+
+    def transcribe(self, audio_path: str, *, language: str | None = None) -> Transcribed:
+        """What was heard and in which language: the job's, else whisper's detection. A language Cohere does
+        not read is whisper's to transcribe, `model` saying so."""
+        folder = _cohere_folder()  # before the lock: a first fetch is 4.3 GB
+        with ML_LOCK:
+            audio = self._audio(audio_path)
+            spoken = language or self._detect(audio)
+            asked = cohere_language(spoken)
+            if asked is None:
+                heard = self._whisper.transcribe(audio_path, language=language)
+                return Transcribed(heard.segments, heard.language, model=self._whisper.model)
+            step = int(COHERE_WINDOW_SEC * _EMISSION_SAMPLE_RATE)
+            segments: list[Segment] = []
+            for start in range(0, len(audio), step):
+                piece = audio[start : start + step]
+                if len(piece) < _COHERE_MIN_TAIL_SEC * _EMISSION_SAMPLE_RATE:
+                    continue
+                if said := self._decode(folder, piece, asked):
+                    end = start + len(piece)
+                    segments.append(
+                        {
+                            "start": start / _EMISSION_SAMPLE_RATE,
+                            "end": end / _EMISSION_SAMPLE_RATE,
+                            "text": said,
+                        }
+                    )
+            return Transcribed(tuple(segments), spoken, model=COHERE_MODEL)
+
+    @staticmethod
+    def _audio(audio_path: str) -> Any:
+        """16 kHz mono float32, decoded by ffmpeg as whisper reads it."""
+        import whisperx  # noqa: PLC0415
+
+        return whisperx.load_audio(audio_path)
+
+    def _detect(self, audio: Any) -> str | None:
+        """whisper's likeliest language Cohere reads, when its odds reach `COHERE_LANGUAGE_FLOOR` or it leads;
+        else whisper's own first pick, which Cohere hands back to whisper."""
+        ranked = self._whisper.language_odds(audio)
+        readable = next(((code, odds) for code, odds in ranked if cohere_language(code)), None)
+        if readable is not None and (readable[0] == ranked[0][0] or readable[1] >= COHERE_LANGUAGE_FLOOR):
+            return readable[0]
+        return ranked[0][0] if ranked else None
+
+
+#: The transcribers whose whisperx VAD the boot measures and each job reports the threads of.
+LISTENERS = (WhisperTranscriber, CohereTranscriber)
 
 
 class WhisperXAligner:
@@ -1314,6 +1516,11 @@ def build_transcriber(
         asr_threads=asr_threads,
         batch_size=batch_size,
     )
+
+
+def build_cohere_transcriber(whisper: WhisperTranscriber | None) -> CohereTranscriber | None:
+    """Cohere in front of `whisper` (`CohereTranscriber`), or None with no whisper to detect the language."""
+    return CohereTranscriber(whisper=whisper) if whisper is not None else None
 
 
 def build_aligner(

@@ -96,6 +96,11 @@ BACKENDS = ("torch", "mlx")
 #: Whisper checkpoints the ASR fallback may load. A job may not name an arbitrary model.
 ASR_MODELS = ("tiny", "base", "small", "medium", "large-v2", "large-v3")
 
+#: The ASR engines `ENCORE_ASR_ENGINE` may name. `whisper` runs `asr_model`'s checkpoint; `cohere` runs Cohere
+#: Transcribe 2.0 in its place and keeps that whisper checkpoint for the languages Cohere does not read
+#: (`adapters.ml.CohereTranscriber`). Unset, `hardware.resolve_asr_engine` picks from the box's RAM (#5700).
+ASR_ENGINES = ("whisper", "cohere")
+
 #: CTranslate2 compute types `ENCORE_ASR_COMPUTE` may name. `int8` is faster on CPU but unmeasured against the
 #: alignment corpus, so it is never the auto pick.
 ASR_COMPUTE_TYPES = ("float32", "float16", "bfloat16", "int8", "int8_float16", "int8_float32")
@@ -194,6 +199,9 @@ class Config:
     #: torch demucs `-j` (`ENCORE_DEMUCS_JOBS`); unset means `hardware.resolve_demucs_jobs`.
     demucs_jobs: int | None = None
     asr_model: str = "base"
+    #: The engine behind the default ASR (`ENCORE_ASR_ENGINE`, one of `ASR_ENGINES`); None means
+    #: `hardware.resolve_asr_engine` picks at boot. A job naming another whisper checkpoint gets whisper.
+    asr_engine: str | None = None
     #: whisper's CTranslate2 compute type (`ENCORE_ASR_COMPUTE`); unset means float16 on CUDA, else float32.
     asr_compute: str | None = None
     #: CTranslate2's threads for whisper (`ENCORE_ASR_THREADS`); unset means `hardware.resolve_asr_threads`.
@@ -263,6 +271,7 @@ class Config:
             "vadThreads": self.vad_threads is not None,
             "demucsJobs": self.demucs_jobs is not None,
             "concurrency": not self.auto_concurrency,
+            "asrEngine": self.asr_engine is not None,
             "asrCompute": self.asr_compute is not None,
             "asrThreads": self.asr_threads is not None,
             "asrBatch": self.asr_batch is not None,
@@ -321,6 +330,13 @@ class Config:
                 f"Expected one of {', '.join(ASR_MODELS)}."
             )
 
+        engine = (optional("ENCORE_ASR_ENGINE") or "").lower() or None
+        if engine is not None and engine not in ASR_ENGINES:
+            raise ConfigError(
+                f"ENCORE_ASR_ENGINE={engine!r} is not an ASR engine this worker runs. "
+                f"Expected one of {', '.join(ASR_ENGINES)}, or leave it unset to pick from the RAM."
+            )
+
         compute = optional("ENCORE_ASR_COMPUTE")
         if compute is not None and compute not in ASR_COMPUTE_TYPES:
             raise ConfigError(
@@ -368,6 +384,7 @@ class Config:
             roformer_device=roformer_device,
             demucs_jobs=_positive_int(src, "ENCORE_DEMUCS_JOBS", 0) or None,
             asr_model=asr,
+            asr_engine=engine,
             # RESOLVED, not read: unset means "pick the best available" (`host.ffmpeg`). `optional` so an
             # empty string reads as unset rather than as a request to exec "".
             ffmpeg_bin=ffmpeg.resolve(optional("ENCORE_FFMPEG_BIN")),
