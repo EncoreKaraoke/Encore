@@ -18,8 +18,8 @@ import {
 export const GET: RequestHandler = async ({ cookies, params, locals }) => {
 	const refused = requireAdmin({ cookies, locals });
 	if (refused) return refused;
-	// `isMe` (A-18's self-delete and admin-off warnings): this phone's kept device, as admin/access reads it.
-	const me = locals.caller.device?.person.id ?? null;
+	// `isMe` (A-18's self-delete and admin-off warnings): this phone's kept device from either cookie, a look-only read.
+	const me = locals.caller.anyDevice?.person.id ?? null;
 	const detail = accountDetail(getApp(), params.personId ?? '', me);
 	return detail ? apiOk(detail) : apiError(404, 'not_found');
 };

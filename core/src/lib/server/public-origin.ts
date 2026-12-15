@@ -98,8 +98,8 @@ export function declaredOrigins(settings: JoinSettings): string[] {
 	return [storedJoinOrigin(settings), configuredOrigin()].filter((o): o is string => !!o);
 }
 
-/** The saved join address, or '' when there is none or the settings cannot be read (#3906: a host check never builds
- *  the server as a side effect, so its caller hands in an already-built app's settings). */
+/** The saved join address, or '' when there is none or the settings cannot be read. The caller hands in the settings
+ *  (#3906): this module never reaches for the app, and hooks.server.ts's `getApp()` finds the one server.ts built. */
 function storedJoinOrigin(settings: JoinSettings): string {
 	try {
 		return settings.getGlobal().joinOrigin ?? '';
