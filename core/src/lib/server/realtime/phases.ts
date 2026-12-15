@@ -31,6 +31,8 @@ export interface PhaseDeps {
 	times?: () => { peakAt: number; lateAt: number };
 	/** Has the party started (D-39)? Before it, and after the night's close, the clock moves nothing (#4944). */
 	started?: () => boolean;
+	/** Hands over how to put this memory back if the running command throws (`state.onRollback`, #5725). */
+	rollback?: (undo: () => void) => void;
 }
 
 export interface PhaseView extends StoredPhase {
@@ -96,6 +98,13 @@ export function createPhases(deps: PhaseDeps) {
 	// A switch due with nobody to ask (or an answer of `switch`), waiting for the song to end.
 	let due: Phase | null = null;
 	const iso = (ms: number) => new Date(ms).toISOString();
+	/** #5725: a step's memory goes back with its command's rollback, as its stored half (`held`, the phase) does. A
+	 *  hand-off that threw otherwise lost the switch held for the song's end until a restart. */
+	function keep(): void {
+		if (!deps.rollback) return;
+		const was = { pending, restored, pendingAuto, heldUntil, autoBy, due };
+		deps.rollback(() => void ({ pending, restored, pendingAuto, heldUntil, autoBy, due } = was));
+	}
 
 	function forget(): void {
 		if (pending && !pendingAuto) deps.save({ held: null });
@@ -118,6 +127,7 @@ export function createPhases(deps: PhaseDeps) {
 
 		/** The night's close (#4876): the next night starts at warm-up, on auto, Last call off, nothing pending or held. */
 		reset(): void {
+			keep();
 			pending = null;
 			pendingAuto = false;
 			heldUntil = null;
@@ -128,6 +138,7 @@ export function createPhases(deps: PhaseDeps) {
 
 		/** A pick by hand (C-07): auto turns off now; the phase changes now, or when the song on stage ends. */
 		pick(to: Phase, by: PersonRef): PhaseStep {
+			keep();
 			restore();
 			deps.save({ mode: 'manual' });
 			const stage = deps.stage();
@@ -141,6 +152,7 @@ export function createPhases(deps: PhaseDeps) {
 
 		/** `hold`: H-08's Undo of an automatic switch, which the clock would otherwise ask again at once (#4929). */
 		setMode(mode: 'auto' | 'manual', by: PersonRef, hold = false): PhaseStep {
+			keep();
 			if (mode === 'auto') autoBy = by;
 			if (hold) heldUntil = deps.now() + HOLD_MS;
 			const was = deps.load().mode;
@@ -166,6 +178,7 @@ export function createPhases(deps: PhaseDeps) {
 
 		/** H-08's answer. `not-yet` holds the prompt 20 min; `switch` switches as soon as no song is on. */
 		answer(answer: 'switch' | 'not-yet'): PhaseStep {
+			keep();
 			restore();
 			if (!pending) return { changed: false };
 			if (answer === 'not-yet') {
@@ -183,6 +196,7 @@ export function createPhases(deps: PhaseDeps) {
 		/** End now (#5087): the clock's own prompt goes, as nothing from the night asks after it; a pick held for the song
 		 *  stays. An Undo of the end lets the clock ask again on its next turn. */
 		drop(): PhaseStep {
+			keep();
 			if (!pending || !pendingAuto) return { changed: false };
 			pending = null;
 			pendingAuto = false;
@@ -192,6 +206,7 @@ export function createPhases(deps: PhaseDeps) {
 		/** The song on stage just ended (#5264): a switch held for it applies now, before the next turn starts, so the TV
 		 *  shows it between the two (T-09). The clock's own prompt keeps its minute, and switches here once that has run. */
 		songEnded(): PhaseStep {
+			keep();
 			restore();
 			if (deps.started && !deps.started()) return { changed: false };
 			if (due) return apply(due);
@@ -215,6 +230,7 @@ export function createPhases(deps: PhaseDeps) {
 		/** The clock's turn: a due switch once no song is on, a suggestion when auto, nothing mid-song. */
 		tick(): PhaseStep {
 			// A closed night stays in warm-up until the next Start the party: at 01:00 the clock would read late (#4944).
+			keep();
 			restore();
 			if (deps.started && !deps.started()) return { changed: false };
 			const now = deps.now();

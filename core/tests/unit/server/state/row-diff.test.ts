@@ -87,6 +87,9 @@ test("a turn id another room holds never overwrites that room's row; this room's
 		b.applyQueueOp({ op: 'line.add', entry: { ...mine, mediaId: 'm-b2' } });
 		// B's next write, a change to that turn, is refused the same way.
 		b.applyQueueOp({ op: 'turn.prefs', id: mine.id, keyShift: 3, guideLevel: null });
+		// B gives the turn up, so its retry lands and stops: left failing, it would retry and log into later test files.
+		b.hydrate([], null);
+		b.flushNow();
 	} finally {
 		console.error = realError;
 	}
@@ -152,6 +155,9 @@ test('a command that throws leaves the database and the line in memory as they w
 			state.applyQueueOp({ op: 'line.add', entry: entry('b', 2) });
 			state.setPlayback({ currentEntryId: state.entries[0]!.id, isPlaying: true });
 			state.afterCommit(() => sent.push('broadcast'));
+			// #5725: memory outside the store goes back too, newest first.
+			state.onRollback(() => sent.push('undo 1'));
+			state.onRollback(() => sent.push('undo 2'));
 			// A callback's own write, as a sung record or a job is.
 			db.update(media).set({ title: 'changed' }).run();
 			throw new Error('part-way');
@@ -161,13 +167,16 @@ test('a command that throws leaves the database and the line in memory as they w
 	expect(titles(db)).not.toContain('changed');
 	// #5428 slice 6: memory is rolled back with the disk, and what waited for the commit is dropped.
 	expect({ entries: state.entries, playback: state.playback, rev: state.rev }).toEqual(before);
-	expect(sent).toEqual([]);
+	expect(sent).toEqual(['undo 2', 'undo 1']);
+	sent.length = 0;
 	await Bun.sleep(40);
 	expect(onDisk(db)).toEqual(before.entries.map((e) => e.id));
 	// The next command's own runs after its commit, and the dropped one never does.
 	state.atomically(() => {
 		state.applyQueueOp({ op: 'line.add', entry: entry('c', 3) });
 		state.afterCommit(() => sent.push(`after ${onDisk(db).length}`));
+		// A command that commits never runs its undo.
+		state.onRollback(() => sent.push('undo 3'));
 		expect(sent).toEqual([]);
 	});
 	expect(sent).toEqual(['after 2']);

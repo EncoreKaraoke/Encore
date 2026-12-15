@@ -431,6 +431,7 @@ export function composeApp(): EncoreApp {
 			host: () => app.rooms.host(app.activeRoomId)?.by ?? null,
 			load: () => app.rooms.phase(app.activeRoomId),
 			save: (patch) => app.rooms.setPhase(app.activeRoomId, patch),
+			rollback: (undo) => app.state.onRollback(undo),
 			// C-07's times (D-43), so a change reaches the next tick.
 			times: () => {
 				const { phasePeakAt, phaseLateAt } = app.settings.getRoom(app.activeRoomId);

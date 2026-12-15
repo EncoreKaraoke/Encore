@@ -17,13 +17,25 @@ export class TvHolds {
 	#gapCard = false;
 	#cut = false;
 
-	constructor(private readonly timings: TvTimings) {}
+	/** `keep` takes the undo of each change, for a command that throws to run (`state.onRollback`, #5727). */
+	constructor(
+		private readonly timings: TvTimings,
+		private readonly keep: (undo: () => void) => void = () => {}
+	) {}
+
+	#saving(): void {
+		const was = { shown: this.#shown, waiting: [...this.#waiting], gapCard: this.#gapCard, cut: this.#cut };
+		this.keep(() => {
+			[this.#shown, this.#waiting, this.#gapCard, this.#cut] = [was.shown, was.waiting, was.gapCard, was.cut];
+		});
+	}
 
 	/** A card the room asked for. A new phase change replaces the phase card on show or waiting (an Undo within the
 	 *  minute shows the way back, D-22) and goes ahead of every waiting card. A featured crate goes right behind a
 	 *  phase card waiting or on show, since a phase start features its crate (D-09); any other card waits its turn,
 	 *  once. */
 	ask(card: Ask): void {
+		this.#saving();
 		const rest = this.#waiting.filter((a) => a.kind !== card.kind);
 		if (card.kind === 'featured') {
 			// A second crate featured while T-10 shows the first: the card on show already draws the new one, so it
@@ -51,6 +63,7 @@ export class TvHolds {
 
 	/** Whether a card on show was cut short since the last call. */
 	cut(): boolean {
+		this.#saving();
 		const was = this.#cut;
 		this.#cut = false;
 		return was;
@@ -58,12 +71,14 @@ export class TvHolds {
 
 	/** The night closed: nothing it asked for shows in the next party (D-23). */
 	clear(): void {
+		this.#saving();
 		this.#shown = null;
 		this.#waiting = [];
 	}
 
 	/** The card a featured crate's end takes with it (D-09: deleted or unfeatured while T-10 shows). */
 	drop(kind: Hold['kind']): void {
+		this.#saving();
 		if (this.#shown?.kind === kind) this.#cutShown();
 		this.#waiting = this.#waiting.filter((a) => a.kind !== kind);
 	}
@@ -73,6 +88,7 @@ export class TvHolds {
 	 *  gets one card (T-09 first if both wait) and the rest wait for the next gap (#5264). The hub calls this on every
 	 *  broadcast, so a card gets its end from core's clock whether or not a TV is there. */
 	at(now: number, stageClear: boolean, turnWaits = false): Hold | null {
+		this.#saving();
 		if (this.#shown && now >= this.#shown.endsAt) this.#shown = null;
 		if (!stageClear) {
 			this.#gapCard = false;
@@ -93,6 +109,7 @@ export class TvHolds {
 
 	/** A person's Play ends the card on show; any card behind it keeps waiting (#5264). */
 	end(): void {
+		this.#saving();
 		this.#shown = null;
 	}
 
