@@ -15,7 +15,6 @@ export type ChecksDeps = Pick<
 	| 'people'
 	| 'playLog'
 	| 'screens'
+	| 'settings'
 	| 'workerHub'
-> &
-	// The saved join address, for "Phones can join"; a harness with no settings reads as none saved.
-	Partial<Pick<EncoreApp, 'settings'>>;
+>;

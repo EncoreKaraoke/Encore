@@ -15,6 +15,7 @@ import { endedView, onStaged, partyStarted, settleEndAfter, stageHeld } from './
 import { syncEvent, type HubDeps, type Publish } from './realtime/hub';
 import { deleteMediaEntirely, type DeleteMediaResult } from './media/delete';
 import { isPlayable, type ServerEvent, type QueueEntry } from '../contract';
+import { perApp } from './per-app';
 
 /** The live roster (#3954): tonight's joiners, plus anyone a turn or presence still names, so past parties stay out. */
 export function tonightSingers(app: EncoreApp): ReturnType<SingerRepository['listTonight']> {
@@ -54,17 +55,26 @@ export function roomSyncOf(
 	});
 }
 
+const serverRoomOf = perApp('hub.serverRoom', (): { hooks?: HubDeps } => ({}));
+
 /** For a server-side change that drives applyQueueOp directly, not handleQueueCommand, so a no-op idempotency
  *  ledger is correct. */
 export function serverHub(app: EncoreApp, actorSingerId?: string): HubDeps {
-	return buildHubDeps(app, {
-		broadcast: (e) => app.publish(e),
-		actorSingerId,
-		listOnline: () => app.presence.online(),
-		listAway: () => [],
-		seenOp: () => false,
-		hasOp: () => false
-	});
+	// The room's hooks are built once per app, as a socket builds its own (#5430); only the sender is per call. Rebuilt
+	// when the two objects the bag holds by value are replaced (a harness swapping in its own state).
+	const slot = serverRoomOf(app);
+	let room = slot.hooks;
+	if (!room || room.state !== app.state || room.mediaById !== app.mediaById) {
+		room = slot.hooks = roomHooks(app, {
+			broadcast: (e) => app.publish(e),
+			actorSingerId: undefined,
+			listOnline: () => app.presence.online(),
+			listAway: () => [],
+			seenOp: () => false,
+			hasOp: () => false
+		});
+	}
+	return forActor(app, room, { actorSingerId, seenOp: () => false, hasOp: () => false });
 }
 
 export function deleteSongNow(app: EncoreApp, mediaId: string, actorSingerId?: string): DeleteMediaResult {
