@@ -287,7 +287,7 @@ function closeNight(app: NightEndDeps, at: number): void {
 	app.state.closeStage();
 	// T-02's "Nice one" was tonight's (#5354).
 	app.lastSong = null;
-	app.nights.close(app.activeRoomId, at, by.singerId ? by : null);
+	app.nights.close(app.activeRoomId, at, by.singerId ? by : null, (undo) => app.state.onRollback(undo));
 	// The next party's roster and duet check read `known()`: a phone that left tonight is not in it.
 	app.presence.forgetOffline();
 	// Last night's host, its locks and invites, and a removal's Undo end with it, as a leave ends them (#4850).
