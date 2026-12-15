@@ -51,11 +51,12 @@
 		text-align: left;
 		cursor: pointer;
 	}
+	/* #5769: no narrower than its longest word, so at 200 % text "anyone" stays whole (it was "anyon / e"); the check
+	   gives up a little of the row's end padding instead. */
 	.who {
 		display: grid;
 		flex: 1;
-		min-width: 0;
-		overflow-wrap: anywhere;
+		overflow-wrap: break-word;
 	}
 	/* A person's chip hugs the name (the prototype's `.pick .singer`); the check keeps the row's end. */
 	.chip {

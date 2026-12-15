@@ -212,6 +212,16 @@ describe('nextUp when the only turns left are someone on stage (R4C-19)', () => 
 		expect(tv.nextUp?.id).toBe(priya.id);
 		expect(tv.nextUp?.singer.singerId).toBe(r.now!.singer.singerId);
 	});
+
+	test('after End now nobody is next, though the line is kept for the Undo (#5768)', () => {
+		const r = room('theo');
+		const by = r.now!.singer;
+		const ended = { at: '2026-12-15T20:00:00Z', undoUntil: '2026-12-15T20:01:00Z', by };
+		const tv = buildTvSnapshot({ ...r, room: { ...r.room, ended } }, facts());
+		expect(buildTvSnapshot(r, facts()).nextUp).not.toBeNull();
+		expect(tv.nextUp).toBeNull();
+		expect(tv.line.turns.length).toBeGreaterThan(0);
+	});
 });
 
 describe('the join address (#1791, DL-BLD-34)', () => {

@@ -215,7 +215,8 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 	// on stage now, never "nobody" (#4304, #4493).
 	const nextTurn = next ? waiting.find((t) => t.id === next.turnId) : undefined;
 	const endAfter = r.endAfter?.turnId;
-	const nextUp = nextTurn ? tvTurn(nextTurn, endAfter, room.songs) : null;
+	// After End now the line is only kept for the Undo: nobody is next, so T-04 says "Last song of the night" (#5768).
+	const nextUp = nextTurn && !r.ended ? tvTurn(nextTurn, endAfter, room.songs) : null;
 	const line = waiting.slice(0, TV_LINE).map((t) => tvTurn(t, endAfter, room.songs));
 	const songOnStage = now ? room.songs.find((s) => s.id === now.songId) : undefined;
 	const songOf = (id: string) => room.songs.find((s) => s.id === id);
@@ -331,7 +332,8 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 			// DL-BLD-87 (#3860): as people type it, no scheme (`joinAddressLabel`).
 			address: joinable ? joinAddressLabel(facts.typed(facts.joinOrigin)) : null,
 			phase: r.phase,
-			lastCall: r.lastCall,
+			// After End now this is the last song too, so T-04 says so (#5768).
+			lastCall: r.lastCall || !!r.ended,
 			started: r.started,
 			// As a join is refused (`roomFull`, D-18): every held seat counts, away ones too, and a cap of 0 is none.
 			full: r.cap > 0 && room.people.length >= r.cap,

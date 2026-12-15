@@ -433,6 +433,26 @@
 	.you > :global(.chip) {
 		min-height: var(--enc-size-tap);
 	}
+	/* #5769: at 320 with the phone's 200 % text the door read "S…". A page under 11em of its own text tightens the pin's
+	   sides, the door's and the initial-only chip's end padding, so "Search" reads whole. */
+	.discover {
+		container-type: inline-size;
+	}
+	@container (width < 11em) {
+		.pin {
+			padding-inline: var(--enc-space-xs);
+		}
+		.door :global(.door) {
+			padding-right: var(--enc-space-xs);
+			padding-left: calc(var(--enc-space-xs) + var(--enc-size-icon-sm) + var(--enc-space-sm));
+		}
+		.door :global(.door .icon) {
+			left: var(--enc-space-xs);
+		}
+		.you > :global(.chip) {
+			padding-right: var(--enc-space-2xs);
+		}
+	}
 	.bd {
 		display: grid;
 		/* One column no wider than the phone, so a rail of crates scrolls in it, never widens the page. */

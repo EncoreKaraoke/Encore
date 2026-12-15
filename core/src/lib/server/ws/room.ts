@@ -723,6 +723,11 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	// the hand-off's own publish carries the new phase.
 	// A pick held for the song names its picker in `notice.phase` when it lands, as one between songs does (#5361).
 	const songEnded = () => {
+		// "Sam pressed play" and "Sam restarted the song" are about the song that just ended: not over the next intro.
+		onCommit(() => {
+			tvNotices.drop('notice.play');
+			tvNotices.drop('notice.restart');
+		});
 		const by = app.phases.heldBy();
 		const step = app.phases.songEnded();
 		if (!step.switched) return;
