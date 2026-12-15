@@ -340,7 +340,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		}
 		// The skip is taken back, so its band goes with it (T-06 §1, #5359).
 		if (undo.kind === 'skip') {
-			tvNotices.drop('notice.skip');
+			onCommit(() => tvNotices.drop('notice.skip'));
 			broadcast(null);
 		}
 		reconcileOnReady(deps);
@@ -503,34 +503,57 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	 *  rebuild (a reaction in a 30-phone room was 30 rooms built and diffed to send them one row). Nor is the room
 	 *  read again: it is the one last sent with the new cheers, and a change no publish carried yet waits for the next
 	 *  broadcast, as it would were no one cheering. */
-	// The broadcast a command is waiting to send (`broadcast`); a command that threw leaves one of its own number.
-	let waiting: { command: number; e: ServerEvent | null; cheered: boolean } | null = null;
 	function broadcast(e: ServerEvent | null, { cheered = false }: { cheered?: boolean } = {}): void {
 		const command = state.command;
 		if (command === null) return broadcastNow(e, cheered);
 		// One publish per command (#5428 slice 6): inside one, a broadcast waits for its commit, and all of a command's
 		// become one rev. Its event is kept when it decides how the burst goes out: a playback change's flush, or a
 		// `nowplaying:changed` that may be skipped when it is all there is.
-		if (waiting?.command === command) {
-			const kept = waiting.e?.type === 'playback:state' ? waiting.e : e?.type === 'playback:state' ? e : null;
-			const both = waiting.e?.type === 'nowplaying:changed' && e?.type === 'nowplaying:changed';
-			waiting = { command, e: kept ?? (both ? e : null), cheered: waiting.cheered && cheered };
-			return;
+		const w = waitingFor(command);
+		if (!w.send) return void Object.assign(w, { send: true, e, cheered });
+		const kept = w.e?.type === 'playback:state' ? w.e : e?.type === 'playback:state' ? e : null;
+		const both = w.e?.type === 'nowplaying:changed' && e?.type === 'nowplaying:changed';
+		Object.assign(w, { e: kept ?? (both ? e : null), cheered: w.cheered && cheered });
+	}
+	// What a command holds for its commit (#5721): the room memory its broadcast carries (a TV notice), then the
+	// broadcast. A command that throws never sends it; the next one starts its own, and its leftover is dropped.
+	let waiting: {
+		command: number;
+		send: boolean;
+		e: ServerEvent | null;
+		cheered: boolean;
+		held: (() => void)[];
+	} | null = null;
+	function waitingFor(command: number) {
+		if (waiting?.command !== command) {
+			waiting = { command, send: false, e: null, cheered: false, held: [] };
+			state.afterCommit(() => sendWaiting(command));
 		}
-		waiting = { command, e, cheered };
-		state.afterCommit(sendWaiting);
+		return waiting;
 	}
-	function sendWaiting(): void {
+	function sendWaiting(command: number | null): void {
 		const w = waiting;
+		if (!w) return;
 		waiting = null;
-		if (w) broadcastNow(w.e, w.cheered);
+		if (w.command !== command) return;
+		for (const fn of w.held) fn();
+		if (w.send) broadcastNow(w.e, w.cheered);
 	}
-	/** After the command's commit, its broadcast, then `fn` (its ack): at once outside a command. */
-	const afterCommand = (fn: () => void) =>
+	/** Room memory the broadcast carries, changed once the command commits, ahead of its broadcast: at once outside
+	 *  one. A command that throws never changes it (#5721). */
+	function onCommit(fn: () => void): void {
+		const command = state.command;
+		if (command === null) fn();
+		else waitingFor(command).held.push(fn);
+	}
+	/** After the command's commit, its broadcast, then `fn` (its ack, a phone's `event`): at once outside a command. */
+	function afterCommand(fn: () => void): void {
+		const command = state.command;
 		state.afterCommit(() => {
-			sendWaiting();
+			sendWaiting(command);
 			fn();
 		});
+	}
 	function broadcastNow(e: ServerEvent | null, cheered: boolean): void {
 		const topic = broadcastTopicFor(app.activeRoomId);
 		// The card on show as this broadcast begins: building the views below can run it out (#5475).
@@ -641,7 +664,9 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	/** A room change only the D-01 wire carries (the opt-in host, D-02): its deltas once, then each notice to every
 	 *  phone as an `event` frame, which bumps no rev. The TV's are held, and reach it as `tv.notice` in those deltas. */
 	function roomChanged(...notices: RoomNotice[]): void {
-		for (const notice of notices) tvNotices.add(notice);
+		onCommit(() => {
+			for (const notice of notices) tvNotices.add(notice);
+		});
 		settleEndAfter(app);
 		broadcast(null);
 		const topic = broadcastTopicFor(app.activeRoomId);
@@ -654,7 +679,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	// D-11: a song that failed on stage is the TV's band alone (T-06), held for its 5 s like a notice; the phones have
 	// their own (G-25's sheet, `fail.room`).
 	const stageFailed: RoomOutbox['songFailed'] = (singer) => {
-		tvNotices.add({ key: 'fail.tv', by: singer });
+		onCommit(() => tvNotices.add({ key: 'fail.tv', by: singer }));
 		broadcast(null);
 	};
 
@@ -667,9 +692,11 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		roomChanged(...(step.switched && by ? [{ key: 'notice.phase' as const, by, what: step.switched, at }] : []));
 		const ask = step.prompt;
 		if (ask)
-			for (const ws of roomSockets)
-				if (ws.data.singerId === ask.askedOf.singerId)
-					send(ws, { t: 'event', e: { kind: 'phase.prompt', to: ask.to, switchesAt: ask.switchesAt } });
+			afterCommand(() => {
+				for (const ws of roomSockets)
+					if (ws.data.singerId === ask.askedOf.singerId)
+						send(ws, { t: 'event', e: { kind: 'phase.prompt', to: ask.to, switchesAt: ask.switchesAt } });
+			});
 	}
 	/** D-21: the room's TV shows a switch between songs for `phaseMs` (T-09), then any crate it featured (T-10). */
 	function phaseCards(to: Phase): void {
@@ -687,10 +714,13 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		phaseCards(step.switched);
 		if (!by) return;
 		const notice = { key: 'notice.phase' as const, by, what: step.switched, at: new Date(app.now()).toISOString() };
-		tvNotices.add(notice);
+		onCommit(() => tvNotices.add(notice));
 		const topic = broadcastTopicFor(app.activeRoomId);
-		for (const ws of roomSockets)
-			if (ws.data.role !== 'tv' && ws.isSubscribed(topic)) send(ws, { t: 'event', e: { kind: 'notice', notice } });
+		// After the hand-off's broadcast, so a phone hears of the switch with the state it describes (#5721).
+		afterCommand(() => {
+			for (const ws of roomSockets)
+				if (ws.data.role !== 'tv' && ws.isSubscribed(topic)) send(ws, { t: 'event', e: { kind: 'notice', notice } });
+		});
 	};
 	// The clock's turn every 10 s, and at once when the stage changes: a due switch waits for the song to end.
 	const phaseTick = guarded('room:phase', () => {
@@ -928,6 +958,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 						return true;
 					}
 					const op = frame.op;
+					// A reaction's count is room memory outside the line: put back by hand if its command throws (#5721).
+					const cheersBack = op.op === 'react' ? cheers.saved() : null;
 					try {
 						// One transaction per command (#5428): its writes land together or not at all.
 						state.atomically(() => {
@@ -942,9 +974,11 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 						});
 					} catch (err) {
 						// #3808, #5428 slice 6: an op that threw part-way is rolled back, on disk and in the line's memory, and its
-						// broadcast and ack were never sent, so no screen has anything to unlearn. Only its sender is told.
-						// shortcut: memory outside the line (a TV notice, a cheer count) is not rolled back, and shows with the
-						// next broadcast; give it a rollback of its own if one ever needs to.
+						// broadcast and ack were never sent, so no screen has anything to unlearn. Only its sender is told. Its
+						// TV notices and phone events waited for the commit too (`onCommit`, `afterCommand`), and its cheer is put
+						// back. shortcut: the TV's cards (`holds`) and the stage state (`stage-room.ts`) are not rolled back
+						// (#5721); give them a rollback if a screen is ever seen wrong after a throw.
+						cheersBack?.();
 						console.error(`[room:cmd] ${frame.op.op} failed, rolled back: ${errorLine(err)}`);
 						send(ws, { t: 'reject', opId: frame.opId, code: 'internal' });
 					}
