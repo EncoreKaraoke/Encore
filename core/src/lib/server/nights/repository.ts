@@ -201,6 +201,8 @@ export class NightLog {
 			.where(
 				and(
 					eq(nights.status, 'closed'),
+					// Begun only: a row a snapshot named mid-close has no `ended_at` until the close's last step opens it.
+					isNotNull(nights.endedAt),
 					lte(at, now - UNKEPT_HOLD_MS),
 					sql`not exists (select 1 from ${performances} where ${performances.nightId} = ${nights.id})`
 				)
