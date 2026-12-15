@@ -1945,45 +1945,49 @@ const panelSkip = (pair: Pair): string | undefined =>
 
 const PASSED = 'passes unmarked in the Dec 15 nightly (49482285399)';
 const NO_STRIP = "skipped in the Dec 15 nightly: the prototype's moment has no Now bar strip";
+const W1440 = ['@w1440'];
+const W1440_ALL = ['@w1440', '@w1440 t130', '@w1440 panel'];
+const WIDE_ALL = ['@t768 t130', '@w1024 t130', '@w1024 panel', '@w1280 t130', '@w1280 panel', ...W1440_ALL];
+const WIDE_T130 = ['@t768 t130', '@w1024 t130', '@w1280 t130', '@w1440', '@w1440 t130'];
 /** #5753: runs only the nightly's matrix makes of a pair marked at 100 % that need no mark: the pair (as its title
- *  starts, without `app `), why, and the runs (`@w1440 t130`), or none for every such run of the pair. */
-const MATRIX_UNMARKED: [string, string, string[]?][] = [
-	['C-03 Sound works (default)', PASSED],
-	['C-05 Default (Song colours)', PASSED],
-	['C-05 Late phase (no beat pulse)', PASSED],
-	['C-06 Default', PASSED],
-	['C-06 Late phase', PASSED],
-	['C-08 Default (TV in sync, Kitchen tablet 0.8 s behind)', PASSED],
-	['C-11 Someone else, no host', PASSED],
-	['C-11 Away person', PASSED],
-	['C-22 No host: Take host?', PASSED],
-	['C-24 Locked control in place (drawer)', PASSED],
+ *  starts, without `app `), why, and each run it covers (`@w1440 t130`), so a new matrix run still needs a look. */
+const MATRIX_UNMARKED: [string, string, string[]][] = [
+	['C-03 Sound works (default)', PASSED, W1440],
+	['C-05 Default (Song colours)', PASSED, W1440],
+	['C-05 Late phase (no beat pulse)', PASSED, W1440],
+	['C-06 Default', PASSED, W1440],
+	['C-06 Late phase', PASSED, W1440],
+	['C-08 Default (TV in sync, Kitchen tablet 0.8 s behind)', PASSED, W1440],
+	['C-11 Someone else, no host', PASSED, W1440],
+	['C-11 Away person', PASSED, W1440],
+	['C-22 No host: Take host?', PASSED, W1440],
+	['C-24 Locked control in place (drawer)', PASSED, W1440],
 	['G-05 Default (Sam not in line)', PASSED, ['@w1024 panel', '@w1280 panel', '@w1440 panel']],
 	['G-05 In the line (Sam 3rd)', PASSED, ['@w1024 panel', '@w1280 panel', '@w1440 panel']],
 	['G-05 Host locked Skip (crates open)', PASSED, ['@w1024 panel', '@w1280 panel', '@w1440 panel']],
 	['G-05 Packed', PASSED, ['@w1024 panel', '@w1280 panel', '@w1440 panel']],
-	['G-10 Ready, not in line ("You\'d be 3rd · about 10 min")', PASSED],
-	['G-10 Your next pick ("Your next turn · 3rd · …")', PASSED],
+	['G-10 Ready, not in line ("You\'d be 3rd · about 10 min")', PASSED, WIDE_ALL],
+	['G-10 Your next pick ("Your next turn · 3rd · …")', PASSED, WIDE_ALL],
 	[
 		'G-10 In the line, another song ("Goes in your songs, a later round")',
 		PASSED,
 		['@w1280 t130', '@w1280 panel', '@w1440', '@w1440 t130', '@w1440 panel']
 	],
-	['G-10 Needs prep', PASSED],
+	['G-10 Needs prep', PASSED, WIDE_ALL],
 	["G-10 Can't make tonight", PASSED, ['@t768 t130']],
 	[
 		'G-10 Last call, might not make it',
 		PASSED,
 		['@t768 t130', '@w1024 t130', '@w1280 t130', '@w1440', '@w1440 t130', '@w1440 panel']
 	],
-	['G-10 Wide (centred dialog)', PASSED],
-	['G-12 packed', PASSED],
-	['G-13 empty (new list)', PASSED],
-	['G-13 late, packed 2', PASSED],
+	['G-10 Wide (centred dialog)', PASSED, WIDE_ALL],
+	['G-12 packed', PASSED, WIDE_ALL],
+	['G-13 empty (new list)', PASSED, WIDE_ALL],
+	['G-13 late, packed 2', PASSED, WIDE_ALL],
 	['G-15 last call', PASSED, ['@t768 t130', '@w1024 t130', '@w1280 t130', '@w1440', '@w1440 t130', '@w1440 panel']],
 	['G-18 In line, 2nd', PASSED, ['@w1440 panel']],
-	['G-18 Nobody singing, empty', PASSED],
-	['G-20 Packed, scrolled to 8th', PASSED],
+	['G-18 Nobody singing, empty', PASSED, W1440_ALL],
+	['G-20 Packed, scrolled to 8th', PASSED, W1440_ALL],
 	['G-21 Swap flow', PASSED, ['@w1440', '@w1440 panel']],
 	[
 		'G-22 Waiting, 3rd',
@@ -2004,21 +2008,21 @@ const MATRIX_UNMARKED: [string, string, string[]?][] = [
 	['G-24 End song confirm', PASSED, ['@t768 t130']],
 	['G-26 Open over Singing', PASSED, ['@w1024 t130', '@w1280 t130', '@w1440', '@w1440 t130']],
 	['G-26 At the finale', PASSED, ['@w1024 t130', '@w1280 t130', '@w1440', '@w1440 t130']],
-	['G-27 Accordion closed', PASSED],
+	['G-27 Accordion closed', PASSED, W1440_ALL],
 	['G-27 Pill Clap', PASSED, ['@w1440 panel']],
-	["G-27 Singer's ripple", PASSED],
+	["G-27 Singer's ripple", PASSED, W1440_ALL],
 	['G-28 Who with, nothing picked', PASSED, ['@w1024 t130', '@w1024 panel', '@w1280 panel', '@w1440 panel']],
 	['G-28 No invites', PASSED, ['@t768 t130', '@w1024 panel', '@w1280 panel', '@w1440 panel']],
-	['G-29 default, no host, tonight only', PASSED],
-	['G-29 someone-else-host (Alex, 1 locked)', PASSED],
+	['G-29 default, no host, tonight only', PASSED, WIDE_ALL],
+	['G-29 someone-else-host (Alex, 1 locked)', PASSED, WIDE_ALL],
 	['G-29 late phase', PASSED, ['@t768 t130', '@w1024 t130', '@w1280 t130', '@w1440', '@w1440 t130']],
-	['G-29 packed (long names)', PASSED],
+	['G-29 packed (long names)', PASSED, WIDE_ALL],
 	[
 		'G-30 default',
 		PASSED,
 		['@w1024 t130', '@w1024 panel', '@w1280 t130', '@w1280 panel', '@w1440', '@w1440 t130', '@w1440 panel']
 	],
-	['G-31 not kept', PASSED],
+	['G-31 not kept', PASSED, WIDE_ALL],
 	[
 		'G-34 Past night (with a duet)',
 		PASSED,
@@ -2036,17 +2040,17 @@ const MATRIX_UNMARKED: [string, string, string[]?][] = [
 	],
 	['G-34 Tonight, Sam sang (finale)', PASSED, ['@w1024 panel']],
 	['G-34 Tonight, last call', PASSED, ['@w1024 t130', '@w1280 t130', '@w1440', '@w1440 t130']],
-	['G-37 After log out / delete', PASSED],
-	['H-03 First run: Phones can join and Making new songs not ready (2 to fix, hard blocker)', PASSED],
-	['H-04 All ready, party on', PASSED],
-	['H-04 Song maker off (box)', PASSED],
-	['H-04 Lock everything', PASSED],
-	['H-05 Song card, no host', PASSED],
-	['H-05 Someone else host, Skip locked', PASSED],
-	['H-05 Your own song (End song)', PASSED],
+	['G-37 After log out / delete', PASSED, WIDE_ALL],
+	['H-03 First run: Phones can join and Making new songs not ready (2 to fix, hard blocker)', PASSED, W1440],
+	['H-04 All ready, party on', PASSED, W1440],
+	['H-04 Song maker off (box)', PASSED, W1440],
+	['H-04 Lock everything', PASSED, W1440],
+	['H-05 Song card, no host', PASSED, W1440_ALL],
+	['H-05 Someone else host, Skip locked', PASSED, W1440_ALL],
+	['H-05 Your own song (End song)', PASSED, W1440_ALL],
 	['H-07 Deep-link sheet', PASSED, ['@w1440 t130']],
-	['H-08 Prompt: late → peak', PASSED],
-	['H-09 Confirm, nothing waiting', PASSED],
+	['H-08 Prompt: late → peak', PASSED, W1440],
+	['H-09 Confirm, nothing waiting', PASSED, W1440],
 	["S-01 You're up (count holds, R4C-05)", PASSED, ['@t768 t130', '@w1024 t130', '@w1280 t130', '@w1440 t130']],
 	["S-01 You're up (count holds, R4C-05)", NO_STRIP, ['@w1024 panel', '@w1280 panel', '@w1440 panel']],
 	['S-04-AT-04: S-04 Shelves of tiles (Discover)', PASSED, ['@t768 t130', '@w1024 panel']],
@@ -2055,9 +2059,9 @@ const MATRIX_UNMARKED: [string, string, string[]?][] = [
 		PASSED,
 		['@w1024 t130', '@w1024 panel', '@w1280 t130', '@w1280 panel', '@w1440 t130', '@w1440 panel']
 	],
-	["S-07 Party's over, you sang", PASSED],
-	['S-07 Already kept (See your night is the button)', PASSED],
-	['S-07 Night saved (you ended it)', PASSED]
+	["S-07 Party's over, you sang", PASSED, WIDE_T130],
+	['S-07 Already kept (See your night is the button)', PASSED, WIDE_T130],
+	['S-07 Night saved (you ended it)', PASSED, WIDE_T130]
 ];
 
 // #5753: a screen PR that marks a pair at 100 % meets the runs only the nightly's matrix makes of it here, on the PR.
@@ -2074,14 +2078,14 @@ test('every run only the matrix makes of a pair marked at 100 % has a mark or a 
 			if (run.panel && panelSkip(pair)) continue;
 			const { axisKnown, known } = marksOf(pair, partOf(pair.screen, pair.name), run);
 			if (axisKnown || known) continue;
-			const at = MATRIX_UNMARKED.findIndex(([p, , runs]) => p === named && (!runs || runs.includes(runLabel(run))));
+			const at = MATRIX_UNMARKED.findIndex(([p, , runs]) => p === named && runs.includes(runLabel(run)));
 			if (at < 0) missing.push(`${named} ${runLabel(run)}`);
 			else (used.get(at) ?? used.set(at, new Set()).get(at)!).add(runLabel(run));
 		}
 	}
-	expect(missing, 'mark each (PHONE_KNOWN, MATRIX_AXES), or list it in MATRIX_UNMARKED with why').toEqual([]);
+	expect.soft(missing, 'mark each (PHONE_KNOWN, MATRIX_AXES), or list it in MATRIX_UNMARKED with why').toEqual([]);
 	const stale = MATRIX_UNMARKED.flatMap(([p, , runs], i) =>
-		(runs ?? ['(every run)']).filter((r) => !(runs ? used.get(i)?.has(r) : used.has(i))).map((r) => `${p} ${r}`)
+		runs.filter((r) => !used.get(i)?.has(r)).map((r) => `${p} ${r}`)
 	);
 	expect(stale, 'MATRIX_UNMARKED rows whose runs are all marked now, or no longer matrix runs').toEqual([]);
 });
