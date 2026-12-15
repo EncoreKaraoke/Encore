@@ -72,6 +72,7 @@
 
 <script lang="ts">
 	import { t } from '$lib/copy';
+	import { tapReasonSoon } from '$lib/components/enc/disclosure/tap-offline';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import { saidElsewhere } from '$lib/components/enc/said-elsewhere';
 
@@ -102,12 +103,9 @@
 	const soft = $derived(off && !href && Boolean(disabledReason) && Boolean(reasonToast || byConnection));
 	function softTap(e: MouseEvent) {
 		e.preventDefault();
-		const reason = disabledReason;
-		const now = Date.now();
 		// Loaded on the tap, so the toast stays out of every screen that only draws a button (the TV's among them).
-		void import('$lib/components/enc/disclosure/reason').then((r) =>
-			byConnection ? r.tapOffline(now) : reason && r.tapReason(reason, undefined, now)
-		);
+		if (byConnection) tapReasonSoon();
+		else if (disabledReason) tapReasonSoon(disabledReason);
 	}
 
 	const elsewhere = saidElsewhere();

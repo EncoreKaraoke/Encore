@@ -293,3 +293,41 @@ test('offline on a first visit, a tap on a control dimmed by the connection toas
 		await ctx.close();
 	}
 });
+
+// #5757: offline before the reason chunk ever came (every fetch of it fails, as offline), a refused Add still says
+// why. The socket never gets its snapshot, so there is no night to keep the Add under and the queue refuses it.
+test('offline before the reason chunk lands, a refused tap still toasts why', async ({ world, browser }) => {
+	const worker = await startFakeWorker(world);
+	const ctx = await browser.newContext({
+		baseURL: world.baseURL,
+		serviceWorkers: 'block',
+		viewport: { width: 390, height: 844 }
+	});
+	try {
+		await busyRoom(world);
+		const sam = await ctx.newPage();
+		const headers = { origin: world.baseURL };
+		expect((await sam.request.post('/api/join', { data: joinData(world.code, 'Sam'), headers })).ok()).toBe(true);
+		let reasonFetches = 0;
+		await ctx.route(
+			(u) => u.pathname.startsWith('/_app/immutable/chunks/') && u.pathname.endsWith('.js'),
+			async (route) => {
+				const res = await route.fetch();
+				const body = await res.text();
+				// reason.ts's own chunk: the only one that exports REASON_GAP_MS.
+				if (!body.includes('REASON_GAP_MS')) return route.fulfill({ response: res, body });
+				reasonFetches++;
+				return route.abort('internetdisconnected');
+			}
+		);
+		await ctx.routeWebSocket(/\/ws/, (ws) => ws.close());
+		await openDiscover(sam);
+		await goOffline(sam);
+		await add(sam);
+		await expect(toast(sam)).toContainText(en.state.conn.tapToast);
+		expect(reasonFetches, 'the reason chunk was never asked for').toBeGreaterThan(0);
+	} finally {
+		await ctx.close();
+		await worker.stop();
+	}
+});
