@@ -84,6 +84,8 @@ function serve() {
 				if (room.envelope(ws, decoded, deps) || decoded === null || typeof decoded !== 'object') return;
 				tvc.message(ws, decoded as ClientEvent, deps);
 			},
+			// As server.ts: a pong keeps the TV's link up past `TV_SILENT_MS` (#5736).
+			pong: (ws: Ws) => tvc.ponged(ws),
 			close(ws: Ws) {
 				tvc.close(ws);
 				room.close(ws);

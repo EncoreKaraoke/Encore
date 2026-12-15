@@ -69,6 +69,8 @@ function serve() {
 				const evt = decoded as ClientEvent;
 				tv.message(ws, evt, deps);
 			},
+			// As server.ts: a pong keeps the TV's link up past `TV_SILENT_MS` (#5736).
+			pong: (ws: Ws) => tv.ponged(ws),
 			close(ws: Ws) {
 				tv.close(ws);
 				room.close(ws);

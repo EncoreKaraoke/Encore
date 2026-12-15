@@ -1,10 +1,14 @@
 // ui-review-media.ts commits in a throwaway clone, which has no local config: its commits must still carry the
 // identity of the clone it runs from, never the machine's global one, because the branch is public.
-import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { afterEach, beforeEach, expect, setDefaultTimeout, test } from 'bun:test';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+// A test runs the script up to three times, each a bun start and a clone, commit and push: past Bun's 5 s on a
+// runner with two busy CPUs (#5736).
+setDefaultTimeout(20_000);
 
 const script = join(import.meta.dir, '../../playwright/ui-review-media.ts');
 const NOREPLY = '22626742+OnlyOneByte@users.noreply.github.com';

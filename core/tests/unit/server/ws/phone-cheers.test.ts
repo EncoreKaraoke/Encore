@@ -83,6 +83,8 @@ beforeAll(() => {
 				if (room.envelope(ws, decoded, deps) || decoded === null || typeof decoded !== 'object') return;
 				if (ws.data.role === 'tv') tv.message(ws, decoded as ClientEvent, deps);
 			},
+			// As server.ts: a pong keeps the TV's link up past `TV_SILENT_MS` (#5736).
+			pong: (ws: Ws) => tv.ponged(ws),
 			close(ws: Ws) {
 				if (ws.data.role === 'tv') tv.close(ws);
 				room.close(ws);
