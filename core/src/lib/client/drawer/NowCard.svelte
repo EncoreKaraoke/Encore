@@ -299,6 +299,33 @@
 			grid-column: 3;
 		}
 	}
+	/* #5769: the phone's own bigger text (200 %) sets no data-text, and one line held "Mr B…" / "Th…". A card under
+	   12em of its own text gets the same two lines and stack. */
+	.compact {
+		container-type: inline-size;
+	}
+	@container (width < 12em) {
+		.compact h3,
+		.compact .tx p {
+			display: -webkit-box;
+			-webkit-box-orient: vertical;
+			-webkit-line-clamp: 2;
+			line-clamp: 2;
+			white-space: normal;
+		}
+		.compact .head:has(> .cmp-clap) {
+			display: grid;
+			grid-template-columns: auto minmax(0, 1fr) auto;
+			align-items: center;
+			row-gap: var(--enc-space-2xs);
+		}
+		.compact .head:has(> .cmp-clap) > :is(.av, .tx) {
+			grid-row: 1 / span 2;
+		}
+		.compact .head:has(> .cmp-clap) > :is(.cmp-clap, .more) {
+			grid-column: 3;
+		}
+	}
 	/* The compact Clap is a 48 px circle; its word stays for screen readers in the button's name. */
 	.cmp-clap {
 		display: flex;

@@ -205,6 +205,39 @@ test('#5359: a skip taken back by its Undo takes its Skipped notice off the TV w
 	tv.ws.close();
 });
 
+test('#5769: "pressed play" is about the song that ended, so the next turn starts without it', async () => {
+	const phone = await connect('as=ana');
+	const tv = await connect('role=tv');
+	await Bun.sleep(50);
+	const deps = room.depsFor(phoneSide!);
+	const { ids } = songOneWithAPick(app.singers.create('Bo', 2, app.now(), app.activeRoomId).id);
+	// Past its intro: a resume inside one plays nothing and says nothing (#4641).
+	deps.state.setPlayback({
+		introUntil: null,
+		isPlaying: true,
+		startedId: ids[0],
+		startedAt: app.now(),
+		positionSec: 5
+	});
+	const lastNotices = () =>
+		deltas(tv.frames)
+			.filter((d) => d.type === 'tv.notice')
+			.at(-1)?.notices as { key: string }[] | undefined;
+	const send = (opId: string, op: Record<string, unknown>) => phone.ws.send(JSON.stringify({ t: 'cmd', opId, op }));
+	const acked = (opId: string) => () =>
+		phone.frames.some((f) => f.t === 'ack' && (f as { opId?: string }).opId === opId);
+	send('pause-5769', { op: 'play.pause' });
+	expect(await until(acked('pause-5769'))).toBe(true);
+	send('play-5769', { op: 'play.resume' });
+	expect(await until(acked('play-5769'))).toBe(true);
+	expect(await until(() => !!lastNotices()?.some((n) => n.key === 'notice.play'))).toBe(true);
+	send('skip-5769', { op: 'play.skip', turnId: ids[0] });
+	expect(await until(() => deps.state.playback.currentEntryId !== ids[0])).toBe(true);
+	expect(await until(() => !lastNotices()?.some((n) => n.key === 'notice.play'))).toBe(true);
+	expect(lastNotices()?.some((n) => n.key === 'notice.skip')).toBe(true);
+	tv.ws.close();
+});
+
 test('a phase picked mid-song: the TV gets T-09 and the new data-phase as song 1 ends, before song 2', async () => {
 	const tv = await connect('role=tv');
 	await Bun.sleep(50);
