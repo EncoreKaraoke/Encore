@@ -199,7 +199,7 @@ test('#5332 nit 16: the turn on stage in its intro is still an invite to answer,
 	expect(turnOrStage(none, 'on', null)).toBeUndefined();
 });
 
-test('an invite that went away in its last 2 s ran out only if its turn went solo; a join or a removal did not', () => {
+test('an invite that went away in its last 2 s ran out only if its turn went solo or is still invited past its end; a join or a removal did not', () => {
 	const end = T + 120_000;
 	const joined = turn('t1', { partner: { singerId: 'sam' }, duet: { state: 'joined', to: 'sam' } });
 	// Joined within the last 2 s (here, or on your other phone): no Not this time.
@@ -212,6 +212,10 @@ test('an invite that went away in its last 2 s ran out only if its turn went sol
 	expect(ranOutOf(turn('t1'), end, end + 500)).toBe(true);
 	// Solo earlier than that is a withdrawal, not a run-out.
 	expect(ranOutOf(turn('t1'), end, end - EXPIRY_SLACK_MS - 1)).toBe(false);
+	// #5762: still invited past its end (core's expire not here yet): run out, but not before its end.
+	const invited = turn('t1', { duet: { state: 'invited', to: 'sam', expiresAt: new Date(end).toISOString() } });
+	expect(ranOutOf(invited, end, end)).toBe(true);
+	expect(ranOutOf(invited, end, end - 1)).toBe(false);
 });
 
 test('your duet joined: an accepted invite says they are in; a claimed open call says who claimed it', () => {
