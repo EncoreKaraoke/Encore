@@ -142,7 +142,8 @@ const CONTAINER_OWNED: Record<'core' | 'worker', string[]> = {
 		'ENCORE_VERSION', // stamped by the image from its build arg (config.py `release_version`, #4134)
 		'HOME', // the zoo dir's fallback base, set by the image
 		'XDG_CACHE_HOME',
-		'XDG_CONFIG_HOME' // yt-dlp config lookup; the image uses /etc/yt-dlp.conf
+		'XDG_CONFIG_HOME', // yt-dlp config lookup; the image uses /etc/yt-dlp.conf
+		'USE_HUB_KERNELS' // forced to 0 by the worker itself before transformers loads (__init__.py), not a knob
 	]
 };
 
