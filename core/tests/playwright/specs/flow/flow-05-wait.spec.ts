@@ -61,6 +61,24 @@ async function at(room: FlowRoom, moment: Moment, state: string | undefined, che
 	}, where).toPass({ timeout: 60_000 });
 }
 
+/** `at` on `/turn`, opened as `room.open` opens it, with the moment's `?at=`: a bare `/turn` loads without the fixture
+ *  room (Sam has no turn there), and one that loads while Sam is next hands On deck to `/now/deck` (DL-BLD-205). */
+async function atTurn(
+	room: FlowRoom,
+	page: Page,
+	moment: Moment,
+	state: string | undefined,
+	check: () => Promise<void>
+) {
+	await at(room, moment, state, async () => {
+		if (new URL(page.url()).pathname !== '/turn') {
+			await page.goto(`/turn?at=${moment}`);
+			await room.load(moment, state);
+		}
+		await check();
+	});
+}
+
 test('Flow 05 · song in my picks → Waiting: 3rd; phone idle, the TV shows Up next', async ({ room }) => {
 	const { page, tv } = await samWaits(room);
 	await at(room, 'theo', undefined, async () => {
@@ -153,8 +171,8 @@ test('Flow 05 · Let someone go first → moved back one turn, and Waiting says 
 		await expect(page.locator('[data-region="song-card"]')).toBeVisible(QUICK);
 	});
 	// `/turn` is Waiting, under the Now bar (Back1 → Bar).
-	await page.goto('/turn');
-	await at(room, 'theo', undefined, async () => {
+	await page.goto('/turn?at=theo');
+	await atTurn(room, page, 'theo', undefined, async () => {
 		await expectScreen(page, 'G-22');
 		await expectScreen(page, 'G-18');
 		await expect(page.locator('[data-screen="G-22"] h1')).toHaveText('3rd', QUICK);
@@ -170,8 +188,8 @@ test('Flow 05 · Not now, leave the line → out of the line, songs kept for lat
 		await expect.poll(async () => (await seen(page)).ops, QUICK).toContainEqual(sentOp('line.step-out'));
 	});
 	// Out of the line, the drawer's subpage gives way to its song card (DL-BLD-205); `/turn` says why.
-	await page.goto('/turn');
-	await at(room, 'theo', 'out-of-line', async () => {
+	await page.goto('/turn?at=theo');
+	await atTurn(room, page, 'theo', 'out-of-line', async () => {
 		await expectScreen(page, 'G-22');
 		await expect(page.getByText(en.turn.outTitle)).toBeVisible(QUICK);
 		await expect(page.getByText(en.line.outKept)).toBeVisible(QUICK);
