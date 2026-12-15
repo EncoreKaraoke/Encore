@@ -94,6 +94,41 @@ function parseKeyLabel(label: string): number | null {
 	return m[1] === '+' ? Number(m[2]) : -Number(m[2]);
 }
 
+/** #5755: each `play.key` the phone sent and the server's answer to it, with ms since the watch began, so a press the
+ *  room never applied says whether it went out and what came back. */
+const keyFrames = new WeakMap<Page, string[]>();
+
+/** Before the phone's socket opens: a socket already open is one Playwright never reports. */
+function watchKeyFrames(phone: Page): void {
+	const log: string[] = [];
+	const t0 = Date.now();
+	const at = () => `${Date.now() - t0}ms`;
+	const sent = new Set<string>();
+	keyFrames.set(phone, log);
+	const read = (payload: string | Buffer): Record<string, unknown> | null => {
+		if (typeof payload !== 'string' || !payload.startsWith('{')) return null;
+		return JSON.parse(payload) as Record<string, unknown>;
+	};
+	phone.on('websocket', (ws) => {
+		log.push(`${at()} socket open`);
+		ws.on('framesent', ({ payload }) => {
+			const f = read(payload);
+			const op = f?.op as { op?: string; keyShift?: number } | undefined;
+			if (f?.t !== 'cmd' || op?.op !== 'play.key') return;
+			sent.add(String(f.opId));
+			log.push(`${at()} sent play.key ${op.keyShift} (${f.opId})`);
+		});
+		ws.on('framereceived', ({ payload }) => {
+			const f = read(payload);
+			if ((f?.t !== 'ack' && f?.t !== 'reject') || !sent.has(String(f.opId))) return;
+			log.push(`${at()} ${f.t}${f.code ? ` ${f.code}` : ''} (${f.opId})`);
+		});
+		ws.on('close', () => log.push(`${at()} socket closed`));
+	});
+}
+
+const framesOf = (phone: Page): string => (keyFrames.get(phone) ?? ['(not watched)']).join('\n  ') || '(none)';
+
 /**
  * Press Key up or Key down until the server holds `target` and the stepper shows it. The stepper moves at once on
  * a tap and rolls back on a refusal (turn-sound.test.ts), so each press waits on the SERVER's keyShift, the round
@@ -106,12 +141,15 @@ async function shiftTo(phone: Page, target: number): Promise<{ value: number | n
 	while (current !== target && safety-- > 0) {
 		const before = current;
 		await sheet.getByRole('button', { name: current < target ? 'Key up' : 'Key down' }).click();
+		// The frames are read when the poll gives up, not when it starts: its `message` is fixed before any answer.
 		await expect
-			.poll(() => serverKey(phone), {
-				timeout: 4_000,
-				message: `the room's keyShift never moved off ${before} after a Key press`
-			})
-			.not.toBe(before);
+			.poll(() => serverKey(phone), { timeout: 4_000 })
+			.not.toBe(before)
+			.catch((err: Error) => {
+				throw new Error(
+					`the room's keyShift never moved off ${before} after a Key press\nplay.key frames:\n  ${framesOf(phone)}\n\n${err.message}`
+				);
+			});
 		current = await serverKey(phone);
 	}
 	await expect.poll(async () => parseKeyLabel(await readKeyLabel(phone))).toBe(current);
@@ -176,6 +214,9 @@ async function stage(world: World, tracks: { title: string; q: string }[] = [TRA
 	// and on the nightly's runner 60 s ran out the same way (the keycap "detached from the DOM", Nov 28 – Dec 3).
 	const worker = await startFakeWorker(world, { seconds: SONG_SECS });
 	const phone = await world.openPhone('P3Singer');
+	// The join opened the phone's socket before anything could watch it, so one reload opens the one that is watched.
+	watchKeyFrames(phone);
+	await phone.reload();
 	await openBrowseFromHome(phone);
 	// The TV first: a song that comes on stage with no TV holds at its start (#5513), with no search on its phone.
 	const tv = await world.openTv();

@@ -3,6 +3,7 @@
 
 import type { Server } from 'bun';
 import { graceMsOf, LEFT_CLOSE_CODE, type ServerEvent } from '../../contract';
+import type { ErrorCode } from '../../contract/errors';
 import type { PlaybackOp, ReactOp, RoomOp, UndoToken } from '../../contract/ops';
 import { parseClientFrame, type RoomNotice, type ServerFrame } from '../../contract/socket';
 import type { Cheers, Delta, Phase, PhoneCheers, PhoneRoom, RoomSnapshot, TvSnapshot } from '../../contract/state';
@@ -124,6 +125,12 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const a: Ack = { t: 'ack', opId, rev: ring.rev, ...(undo ? { undo } : {}) };
 		acks.set(opKey(ws, opId), a, ws.data.singerId ?? '');
 		send(ws, a);
+	}
+	/** Refuses one op with its code, to its sender only. Logged at debug (#5755), so a run's core log says which code a
+	 *  tap that changed nothing was sent. */
+	function refuse(ws: Ws, opId: string, op: string, code: ErrorCode, detail?: Record<string, string>): void {
+		console.debug(`[room:cmd] ${op} refused: ${code}`);
+		send(ws, { t: 'reject', opId, code, ...(detail ? { detail } : {}) });
 	}
 	/** True when `opId` was acked before: its first answer is sent again and nothing is applied. */
 	function replayed(ws: Ws, opId: string): boolean {
@@ -314,7 +321,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			singer ? cheererOf(singer) : null,
 			(turnId, by) => app.nights.cheered(turnId, by, app.now())
 		);
-		if (code) return void send(ws, { t: 'reject', opId, code });
+		if (code) return refuse(ws, opId, op.op, code);
 		// No event of its own: the broadcast carries the `cheers` delta, whose `recent` the TV's lane flies.
 		broadcast(null, { cheered: true });
 		afterCommand(() => ackOnce(ws, opId));
@@ -326,13 +333,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const fresh = !deps.hasOp?.(opId);
 		const was = { entries: [...state.entries], nowTurnId: state.playback.currentEntryId, stage: state.stageTurns };
 		const result = runLineCmd(opId, op, deps, { now: app.now(), rememberedKey, rememberedGuide });
-		if (!result.ok)
-			return void send(ws, {
-				t: 'reject',
-				opId,
-				code: result.code,
-				...(result.detail ? { detail: result.detail } : {})
-			});
+		if (!result.ok) return refuse(ws, opId, op.op, result.code, result.detail);
 		reconcileOnReady(deps);
 		refreshMembership();
 		const plan = fresh ? undoPlanOf(op, result, was.entries, ws.data.singerId) : null;
@@ -351,7 +352,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const result = undo.kind === 'skip' ? playback.undo(undo, opId, deps) : lineUndo.undo(undo, opId, deps);
 		if (!result.ok) {
 			const { detail } = result as { detail?: Record<string, string> };
-			return void send(ws, { t: 'reject', opId, code: result.code, ...(detail ? { detail } : {}) });
+			return refuse(ws, opId, 'line.undo', result.code, detail);
 		}
 		// The skip is taken back, so its band goes with it (T-06 §1, #5359).
 		if (undo.kind === 'skip') {
@@ -371,13 +372,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		if (replayed(ws, opId)) return;
 		if (deps.hasOp?.(opId)) return void send(ws, { t: 'ack', opId, rev: ring.rev });
 		const result = playback.run(op, deps);
-		if (!result.ok)
-			return void send(ws, {
-				t: 'reject',
-				opId,
-				code: result.code,
-				...(result.detail ? { detail: result.detail } : {})
-			});
+		if (!result.ok) return refuse(ws, opId, op.op, result.code, result.detail);
 		deps.seenOp?.(opId);
 		const by = app.singers.byId(ws.data.singerId!);
 		if (result.notice && by)
@@ -974,13 +969,13 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 					// tonight, as on HTTP. Join again gives the phone tonight's singer and a new socket.
 					const me = ws.data.singerId ? app.singers.byId(ws.data.singerId) : null;
 					if (me && nightEndedFor(app, me)) {
-						send(ws, { t: 'reject', opId: frame.opId, code: 'not_joined' });
+						refuse(ws, frame.opId, frame.op.op, 'not_joined');
 						return true;
 					}
 					// A socket with no singer is refused `not_joined` by every op, so it needs no bucket of its own. A resend of an
 					// op already acked costs no token: its op answers it from the memo, so a reconnect's replay is free.
 					if (ws.data.singerId && !acks.get(opKey(ws, frame.opId)) && !cmdBucket.take(ws.data.singerId, app.now())) {
-						send(ws, { t: 'reject', opId: frame.opId, code: 'rate_limited' });
+						refuse(ws, frame.opId, frame.op.op, 'rate_limited');
 						return true;
 					}
 					const op = frame.op;
@@ -988,7 +983,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 						// One transaction per command (#5428): its writes land together or not at all.
 						state.atomically(() => {
 							if (frame.nightId !== undefined && frame.nightId !== app.nights.nightOf(app.activeRoomId, app.now()))
-								send(ws, { t: 'reject', opId: frame.opId, code: 'room_ended' });
+								refuse(ws, frame.opId, op.op, 'room_ended');
 							else if (op.op === 'react') react(ws, frame.opId, op);
 							else if (isLineOp(op)) lineCmd(ws, frame.opId, op, deps);
 							else if (op.op === 'line.undo') undoCmd(ws, frame.opId, op.undo, deps);

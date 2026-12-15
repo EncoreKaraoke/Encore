@@ -19,6 +19,7 @@ const media = (id: string): Media => ({
 	stemStatus: 'ready',
 	lyricsStatus: 'ready',
 	instrumentalRef: `derived/stems/${id}-instrumental.flac`,
+	guideMixRef: `derived/stems/${id}-guide.flac`,
 	songProfile: EMPTY_SONG_PROFILE
 });
 

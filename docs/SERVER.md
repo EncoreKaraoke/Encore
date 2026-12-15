@@ -1010,7 +1010,9 @@ queue and playback state was actually lost.
     since that song failed tonight.
 - <a id="playback-ops"></a>**Playback ops (D-05, `realtime/playback-cmd.ts`).** The `play.*` cmds replace the old
   `player:command` frame, which is gone. Each runs through the old engine, `handlePlayerCommand`, and its refusals
-  become reject codes.
+  become reject codes. A command the song can't take is refused, never acked with nothing changed: a key on a song
+  that isn't ready to sing, a guide on a song with no guide track (`stale`, #5755). Every op refusal is logged at
+  debug, `[room:cmd] <op> refused: <code>`, so a run's core log names the code a phone was sent.
   - <a id="one-decision-per-command"></a>**One decision per command (#5428, `realtime/decide.ts`).** The rules are
     pure functions of the room as read. `decide` refuses the op or names the one engine command it sends, and as
     whom. `settle` reads the room after it ran and picks the notice and whether a skip earns its Undo. The shell
