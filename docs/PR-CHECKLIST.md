@@ -23,6 +23,8 @@ should-fix, and the link goes to that PR; a line with no link is a standing proj
   clamped? [#1135]
 - Does the disk cap and eviction cover every file the PR keeps, and does evicted data come back on the next
   pick? [#1137]
+- Does the PR change a server answer, such as a status code or a refusal? Grep `core/tests` for readers of the
+  old answer, harness waits included, and update them. [#5760]
 
 ## Phone UI
 
@@ -137,3 +139,4 @@ should-fix, and the link goes to that PR; a line with no link is a standing proj
 [#1204]: https://github.com/EncoreKaraoke/Encore/pull/1204
 [#1207]: https://github.com/EncoreKaraoke/Encore/pull/1207
 [#1208]: https://github.com/EncoreKaraoke/Encore/pull/1208
+[#5760]: https://github.com/EncoreKaraoke/Encore/pull/5760
