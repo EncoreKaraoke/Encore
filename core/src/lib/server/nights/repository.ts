@@ -441,7 +441,12 @@ export class NightLog {
 				.map((r) => r.id)
 		);
 		const empty = nightIds.filter((id) => !kept.has(id));
-		if (empty.length) tx.delete(nights).where(inArray(nights.id, empty)).run();
+		// A night not yet closed carries the room's live state and the close's crash marker (#5773): it stays, and the
+		// settle after its close drops it.
+		if (empty.length)
+			tx.delete(nights)
+				.where(and(inArray(nights.id, empty), eq(nights.status, 'closed')))
+				.run();
 	}
 
 	/** Nights whose rows of this person a discard will drop: already out of "You sang last time" (D-10). */

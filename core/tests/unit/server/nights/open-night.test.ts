@@ -141,6 +141,38 @@ test('End the night after a lapse that a stopped turn brought back: the live sta
 	expect(rooms.endedBy(R)).toEqual({ singerId: 'theo' });
 });
 
+const THEO = { singerId: 'theo', personId: null };
+
+test("#5773: a one-singer Keep off night through End the night keeps its row until it's closed", () => {
+	const { db, rooms, log } = setup();
+	const night = log.nightOf(R, T0);
+	rooms.start(R, T0);
+	log.record(turn('e1', T0), log.take('e1'));
+	log.setRecording(['theo'], false, T0 + 200_000, { roomId: R, owner: THEO });
+	rooms.setEndedAt(R, T0 + 300_000, { singerId: 'theo' });
+	log.close(R, T0 + 300_000, { singerId: 'theo' });
+	// The close's crash marker (#3825) outlives the settle, so a boot can still finish the close.
+	expect([statusOf(db, night), rooms.endedAt(R)]).toEqual(['ending', T0 + 300_000]);
+	rooms.closeNight(R);
+	expect(statusOf(db, night)).toBe('closed');
+	// Once closed and empty, the next settle drops it.
+	log.historyOf(THEO, T0 + 400_000);
+	expect(statusOf(db, night)).toBeUndefined();
+});
+
+test('#5773: Delete history after a lapse keeps the open night, and the party stays started', () => {
+	const { db, rooms, log } = setup();
+	const night = log.nightOf(R, T0);
+	rooms.start(R, T0);
+	rooms.setPhase(R, { phase: 'peak', since: T0 + 1 });
+	log.record(turn('e1', T0), log.take('e1'));
+	const later = T0 + 180_000 + NIGHT_GAP_MS + 1;
+	log.deleteFor(THEO, R, T0 + 200_000);
+	log.historyOf(THEO, later);
+	expect(statusOf(db, night)).toBe('open');
+	expect([rooms.startedAt(R), rooms.phase(R).phase]).toEqual([T0, 'peak']);
+});
+
 test('a room has one night not closed, and `ending` always has its time', () => {
 	const { db, rooms } = setup();
 	rooms.start(R, T0);
