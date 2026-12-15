@@ -1585,7 +1585,7 @@ checkpoint, off CPU (unmeasured), offline with the weights uncached or refused, 
 predates 5.27. A slot count core sets later (`worker:config`) is held to the same RAM bar on a box that
 picked Cohere this way. The startup log's `asr engine` line and hello's `asrEngine` say which, and an
 align attempt's `asrModel` reads what transcribed it: `cohere`, or whisper's checkpoint for a song Cohere
-handed to whisper (#5742).
+handed to whisper (#5742), even when it heard no words (#5772).
 
 **Cohere replaces exactly what nobody chose.** Core stamps its default `base` on every align job, so Cohere
 serves the box's own checkpoint (`completion.serves_cohere`), and a job naming another whisper gets it.

@@ -807,6 +807,29 @@ def test_the_asr_fallback_transcribes_with_the_jobs_model(asked: str | None, use
     assert bool(fell_back) == (asked == "turbo")
 
 
+class Silent:
+    def __init__(self, model: str | None) -> None:
+        self.model = model
+
+    def transcribe(self, audio_path: str, *, language: str | None = None) -> ports.Transcribed:
+        return ports.Transcribed(segments=(), language="ko", model=self.model)
+
+
+@pytest.mark.parametrize("model", ["base", None])
+def test_hearing_no_words_still_names_the_whisper_cohere_handed_the_song_to(model: str | None) -> None:
+    """#5772: the no-words return carries the model that ran, so `asrModel` does not read "cohere"."""
+    impl = AlignStepsImpl(
+        config=Config(asr_model="base"), adapters=Adapters(transcriber=Silent(model)), reporter=Spy()
+    )
+    ref = JobRef(job_id="j1", media_id="m1", media_dir="/media/m1", params={})
+    audio = AudioRef(path="/media/m1/mix.wav", duration_sec=200.0)
+    heard = asyncio.run(impl.transcribe(ref, audio, on_vocals=False))
+    if model is None:
+        assert heard is None, "plain whisper hearing nothing is unchanged"
+    else:
+        assert heard is not None and heard.segments == () and heard.asr_model == model
+
+
 def test_the_align_completion_reports_what_actually_ran() -> None:
     """Core records the REQUEST at dispatch and lets the worker's facts overwrite it."""
     from encore_worker.steps.completion import _align_facts

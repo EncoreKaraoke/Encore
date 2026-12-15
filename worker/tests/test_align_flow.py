@@ -394,6 +394,14 @@ async def test_the_outcome_names_the_model_a_cohere_box_handed_the_song_to() -> 
     assert (await run_align(JOB, Fake(transcribed=asr_text(), reports=[CLEAN]))).asr_model is None
 
 
+async def test_a_handed_over_song_with_no_words_still_names_its_model() -> None:
+    """#5772: Cohere's whisper heard no words; the no-lyrics outcome still names the model that ran."""
+    wordless = TextRef(tier=Tier.ASR, label="asr:empty", segments=(), asr_model="base")
+    fake = Fake(transcribed=wordless, transcribed_on_mix=None)
+    outcome = await run_align(JOB, fake)
+    assert outcome.no_lyrics is True and outcome.asr_model == "base"
+
+
 async def test_a_silent_stem_falls_back_to_transcribing_the_mix() -> None:
     """An over-suppressed stem yields nothing; the mix is a different question and gets asked."""
     fake = Fake(transcribed=None, transcribed_on_mix=asr_text("asr:mix"), reports=[CLEAN])
