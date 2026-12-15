@@ -25,8 +25,10 @@ async function discover(world: World, name = 'Sam', busy = false) {
 		] as const)
 			await queueReady(await world.openPhone(who), q);
 	const cmds: { opId: string; op: { op: string; turnId?: string; songId?: string } }[] = [];
+	let snapshots = 0;
 	page.on('websocket', (ws) => {
 		if (!ws.url().includes('role=phone')) return;
+		ws.on('framereceived', (f) => void (String(f.payload).startsWith('{"t":"snapshot"') && snapshots++));
 		ws.on('framesent', (f) => {
 			try {
 				const m = JSON.parse(String(f.payload)) as { t?: string };
@@ -39,6 +41,9 @@ async function discover(world: World, name = 'Sam', busy = false) {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto('/');
 	await expect(page.locator(SHELF)).toBeVisible({ timeout: 15_000 });
+	// The shelf is server-drawn; the phone has joined only once its socket's snapshot is in. An offline tap before that
+	// has no night to keep its Add under (#5726).
+	await expect.poll(() => snapshots, { timeout: 15_000 }).toBeGreaterThan(0);
 	return { worker, page, cmds };
 }
 const adds = <T extends { op: { op: string } }>(cmds: T[]) => cmds.filter((c) => c.op.op === 'line.add');
