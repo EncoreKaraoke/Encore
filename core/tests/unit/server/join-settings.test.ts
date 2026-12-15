@@ -10,6 +10,7 @@ import {
 	type JoinSettings,
 	type Network
 } from '$lib/server/public-origin';
+import { saved } from './saved-join';
 
 const g = globalThis as Record<PropertyKey, unknown>;
 let before: unknown;
@@ -27,7 +28,8 @@ afterEach(() => {
 	else process.env.ENCORE_PUBLIC_ORIGIN = env;
 });
 
-const saved = (joinOrigin: string) => ({ getGlobal: () => ({ joinOrigin }) }) as unknown as JoinSettings;
+// The type requires settings; a partial harness app can still hand in none at runtime.
+const MISSING = undefined as unknown as JoinSettings;
 const unreadable = {
 	getGlobal: () => {
 		throw new Error('store closed');
@@ -54,7 +56,7 @@ function readings(settings: JoinSettings) {
 }
 
 test('no settings, an empty setting and unreadable settings give the same URLs and the same fallbacks', () => {
-	const none = readings(undefined);
+	const none = readings(MISSING);
 	expect(none.lan).toBe('http://192.168.1.20:3000');
 	expect(none.live).toBe('http://192.168.1.20:3000');
 	expect(none.declared).toEqual([]);
@@ -63,7 +65,7 @@ test('no settings, an empty setting and unreadable settings give the same URLs a
 	expect(readings(unreadable)).toEqual(none);
 	// ENCORE_PUBLIC_ORIGIN is the next fallback, the same with or without settings.
 	process.env.ENCORE_PUBLIC_ORIGIN = 'https://party.example';
-	const declared = readings(undefined);
+	const declared = readings(MISSING);
 	expect(declared).toEqual({
 		lan: 'https://party.example',
 		loopback: 'https://party.example',
@@ -87,16 +89,16 @@ test('a saved join address wins everywhere it is read, ahead of ENCORE_PUBLIC_OR
 });
 
 test('the app singleton is never read: a built app with a saved address changes nothing unless handed in', () => {
-	const none = readings(undefined);
+	const none = readings(MISSING);
 	g[APP_KEY] = { settings: saved('http://karaoke.local:5173') };
-	expect(readings(undefined)).toEqual(none);
+	expect(readings(MISSING)).toEqual(none);
 });
 
 test('a malformed ENCORE_PUBLIC_ORIGIN is warned about once per value, not on every request', () => {
 	const warn = spyOn(console, 'warn').mockImplementation(() => {});
 	try {
 		process.env.ENCORE_PUBLIC_ORIGIN = 'ftp://once.example';
-		const read = () => declaredOrigins(undefined);
+		const read = () => declaredOrigins(saved(''));
 		expect([read(), read(), read()]).toEqual([[], [], []]);
 		expect(warn).toHaveBeenCalledTimes(1);
 		process.env.ENCORE_PUBLIC_ORIGIN = 'ftp://twice.example';

@@ -13,9 +13,9 @@ import { mdnsHostFor } from './mdns';
 
 type Interfaces = Record<string, NetworkInterfaceInfo[] | undefined>;
 
-/** Where the saved join address is read, handed in by the caller (#5430: no reach for the app). `undefined` (a check
- *  with no app, a unit load) reads as nothing saved: the same URL, through the same fallbacks, as an empty setting. */
-export type JoinSettings = Pick<EncoreApp['settings'], 'getGlobal'> | undefined;
+/** Where the saved join address is read, handed in by the caller (#5430: no reach for the app). Required: every
+ *  caller names the app's settings. Settings that cannot be read count as nothing saved. */
+export type JoinSettings = Pick<EncoreApp['settings'], 'getGlobal'>;
 const execFileAsync = promisify(execFile);
 
 /** Comma-separated when proxies chain. */
@@ -98,11 +98,11 @@ export function declaredOrigins(settings: JoinSettings): string[] {
 	return [storedJoinOrigin(settings), configuredOrigin()].filter((o): o is string => !!o);
 }
 
-/** The saved join address, or '' when there is none or no settings to read it from (#3906: a host check never builds
- *  the server as a side effect, so its caller hands in an already-built app's settings, or none). */
+/** The saved join address, or '' when there is none or the settings cannot be read (#3906: a host check never builds
+ *  the server as a side effect, so its caller hands in an already-built app's settings). */
 function storedJoinOrigin(settings: JoinSettings): string {
 	try {
-		return settings?.getGlobal().joinOrigin ?? '';
+		return settings.getGlobal().joinOrigin ?? '';
 	} catch {
 		// An app whose settings cannot be read (a partial one under unit load, a closed store) has no saved address
 		// either, as before #3906: an origin check must not 500 on it.

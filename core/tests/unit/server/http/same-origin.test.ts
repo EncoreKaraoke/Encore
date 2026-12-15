@@ -1,7 +1,9 @@
 // The CSRF and cross-site WebSocket guard. docs/SERVER.md#requests-from-other-sites
 import { test, expect, afterEach } from 'bun:test';
 import { fromOurOrigin, isJsonBody } from '$lib/server/http/same-origin';
+import { saved } from '../saved-join';
 
+const NONE = saved('');
 const URL_ = new URL('http://192.168.1.20:3000/api/settings');
 function req(headers: Record<string, string>, body?: string): Request {
 	return new Request(URL_, { method: 'POST', headers: { host: '192.168.1.20:3000', ...headers }, body });
@@ -12,26 +14,38 @@ afterEach(() => {
 });
 
 test('a page of ours passes, by Origin or, failing that, Referer', () => {
-	expect(fromOurOrigin(req({ origin: 'http://192.168.1.20:3000' }), URL_, undefined)).toBe(true);
-	expect(fromOurOrigin(req({ referer: 'http://192.168.1.20:3000/settings' }), URL_, undefined)).toBe(true);
+	expect(fromOurOrigin(req({ origin: 'http://192.168.1.20:3000' }), URL_, NONE)).toBe(true);
+	expect(fromOurOrigin(req({ referer: 'http://192.168.1.20:3000/settings' }), URL_, NONE)).toBe(true);
 });
 
 test('another site on the LAN is refused, including another port on this same machine', () => {
-	expect(fromOurOrigin(req({ origin: 'http://192.168.1.99' }), URL_, undefined)).toBe(false);
-	expect(fromOurOrigin(req({ origin: 'http://192.168.1.20:8080' }), URL_, undefined)).toBe(false);
-	expect(fromOurOrigin(req({ referer: 'https://evil.example/x' }), URL_, undefined)).toBe(false);
+	expect(fromOurOrigin(req({ origin: 'http://192.168.1.99' }), URL_, NONE)).toBe(false);
+	expect(fromOurOrigin(req({ origin: 'http://192.168.1.20:8080' }), URL_, NONE)).toBe(false);
+	expect(fromOurOrigin(req({ referer: 'https://evil.example/x' }), URL_, NONE)).toBe(false);
 	// A sandboxed iframe says "null": a browser that will not name the sender is refused.
-	expect(fromOurOrigin(req({ origin: 'null' }), URL_, undefined)).toBe(false);
+	expect(fromOurOrigin(req({ origin: 'null' }), URL_, NONE)).toBe(false);
 });
 
 test('a non-browser client sends neither header and carries no borrowed cookie, so it passes', () => {
-	expect(fromOurOrigin(req({}), URL_, undefined)).toBe(true);
+	expect(fromOurOrigin(req({}), URL_, NONE)).toBe(true);
 });
 
 test('the configured public origin passes behind a proxy that rewrites Host', () => {
 	process.env.ENCORE_PUBLIC_ORIGIN = 'https://karaoke.example';
-	expect(fromOurOrigin(req({ origin: 'https://karaoke.example' }), URL_, undefined)).toBe(true);
-	expect(fromOurOrigin(req({ origin: 'https://other.example' }), URL_, undefined)).toBe(false);
+	expect(fromOurOrigin(req({ origin: 'https://karaoke.example' }), URL_, NONE)).toBe(true);
+	expect(fromOurOrigin(req({ origin: 'https://other.example' }), URL_, NONE)).toBe(false);
+});
+
+test('the saved join address passes; with settings that cannot be read, the same name is refused', () => {
+	const unreadable = {
+		getGlobal: () => {
+			throw new Error('store closed');
+		}
+	} as unknown as typeof NONE;
+	const sent = req({ origin: 'http://karaoke.local:5173' });
+	expect(fromOurOrigin(sent, URL_, saved('http://karaoke.local:5173'))).toBe(true);
+	expect(fromOurOrigin(sent, URL_, unreadable)).toBe(false);
+	expect(fromOurOrigin(sent, URL_, NONE)).toBe(false);
 });
 
 test('only JSON bodies pass; a cross-site form can send none of what is accepted', () => {

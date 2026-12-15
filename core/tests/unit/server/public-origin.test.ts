@@ -24,7 +24,10 @@ import {
 	typedOrigin,
 	type DefaultRoute
 } from '$lib/server/public-origin';
+import { saved } from './saved-join';
 import { readFileSync } from 'node:fs';
+
+const NONE = saved('');
 import { networkInterfaces, type NetworkInterfaceInfo } from 'node:os';
 
 const req = (headers: Record<string, string> = {}) => new Request('https://ignored.example/tv', { headers });
@@ -202,10 +205,10 @@ test('an empty or absent declaration falls through to the request, so clearing t
 test('with no settings the join address is the env var, then the request', () => {
 	// The settings repository lives on the app, which a caller with none (unit load, a bare check) cannot hand in.
 	// That must degrade to the boot-time declaration rather than throwing and blanking the TV.
-	expect(
-		withOrigin('http://192.168.1.20:3000', () => joinOrigin(req({ host: 'localhost:3000' }), url, undefined))
-	).toBe('http://192.168.1.20:3000');
-	expect(withOrigin(undefined, () => joinOrigin(req({ host: '192.168.1.20:3000' }), url, undefined))).toBe(
+	expect(withOrigin('http://192.168.1.20:3000', () => joinOrigin(req({ host: 'localhost:3000' }), url, NONE))).toBe(
+		'http://192.168.1.20:3000'
+	);
+	expect(withOrigin(undefined, () => joinOrigin(req({ host: '192.168.1.20:3000' }), url, NONE))).toBe(
 		'http://192.168.1.20:3000'
 	);
 });
@@ -215,7 +218,7 @@ test('fallbackJoinOrigin is what an empty setting resolves to, so the UI can sho
 	// actually falls back to, the UI would advertise an address the TV does not use.
 	const r = req({ host: '192.168.1.20:3000' });
 	expect(withOrigin(undefined, () => fallbackJoinOrigin(r, url))).toBe(
-		withOrigin(undefined, () => joinOrigin(r, url, undefined))
+		withOrigin(undefined, () => joinOrigin(r, url, NONE))
 	);
 	expect(withOrigin('http://10.0.0.5:3000', () => fallbackJoinOrigin(r, url))).toBe('http://10.0.0.5:3000');
 });
@@ -554,7 +557,7 @@ test('HOST=127.0.0.1 listens on loopback only, so nothing is advertised', () => 
 		withEnv('HOST', '127.0.0.1', () => {
 			expect(bare(() => fallbackJoinOrigin(local(), url))).toBe('http://localhost:3000');
 			expect(bare(() => joinCandidates())).toEqual([]);
-			expect(bare(() => startupAddress(undefined))).toBeNull();
+			expect(bare(() => startupAddress(NONE))).toBeNull();
 		})
 	);
 });
@@ -566,7 +569,7 @@ test('HOST unset, 0.0.0.0 or :: listens everywhere, so the real interface list i
 	for (const host of [undefined, '0.0.0.0', '::']) {
 		withEnv('ENCORE_TEST_INTERFACES', undefined, () =>
 			withEnv('HOST', host, () => {
-				const line = bare(() => startupAddress(undefined));
+				const line = bare(() => startupAddress(NONE));
 				expect(line === null).toBe(found.length === 0);
 				if (line !== null) expect(found).toContain(new URL(line).hostname);
 			})
@@ -576,9 +579,7 @@ test('HOST unset, 0.0.0.0 or :: listens everywhere, so the real interface list i
 
 test('the test hook stands in for the interfaces; a malformed one is ignored with a warning, never a crash', () => {
 	expect(
-		withEnv('ENCORE_TEST_INTERFACES', JSON.stringify(HOME.interfaces), () =>
-			bare(() => joinOrigin(local(), url, undefined))
-		)
+		withEnv('ENCORE_TEST_INTERFACES', JSON.stringify(HOME.interfaces), () => bare(() => joinOrigin(local(), url, NONE)))
 	).toBe('http://192.168.1.20:3000');
 	const warn = spyOn(console, 'warn').mockImplementation(() => {});
 	try {
@@ -586,7 +587,7 @@ test('the test hook stands in for the interfaces; a malformed one is ignored wit
 		for (const bad of ['{nope', '{"eth0":{"address":"192.168.1.20"}}', '[1]', '{"eth0":[null]}']) {
 			warn.mockClear();
 			const got = withEnv('HOST', '127.0.0.1', () =>
-				withEnv('ENCORE_TEST_INTERFACES', bad, () => bare(() => joinOrigin(local(), url, undefined)))
+				withEnv('ENCORE_TEST_INTERFACES', bad, () => bare(() => joinOrigin(local(), url, NONE)))
 			);
 			expect(got).toBe('http://localhost:3000');
 			expect(warn).toHaveBeenCalledTimes(1);
@@ -597,9 +598,9 @@ test('the test hook stands in for the interfaces; a malformed one is ignored wit
 });
 
 test('the startup line names the same address the QR uses, and a declared one first', () => {
-	expect(bare(() => startupAddress(undefined, HOME))).toBe('http://192.168.1.20:3000');
-	expect(bare(() => startupAddress(undefined, net({ docker0: [nic('172.17.0.1')] })))).toBeNull();
-	expect(withOrigin('https://karaoke.example', () => startupAddress(undefined, HOME))).toBe('https://karaoke.example');
+	expect(bare(() => startupAddress(NONE, HOME))).toBe('http://192.168.1.20:3000');
+	expect(bare(() => startupAddress(NONE, net({ docker0: [nic('172.17.0.1')] })))).toBeNull();
+	expect(withOrigin('https://karaoke.example', () => startupAddress(NONE, HOME))).toBe('https://karaoke.example');
 });
 
 // #1781: once mDNS has claimed a name that resolves to this box's address, the typed address uses it. The QR keeps the

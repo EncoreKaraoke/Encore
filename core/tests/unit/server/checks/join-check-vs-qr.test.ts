@@ -8,6 +8,7 @@ import { buildChecks, type CheckFacts } from '$lib/server/checks/build';
 import { joinFact } from '$lib/server/checks/facts';
 import { isUnreachableJoinOrigin } from '$lib/server/loopback';
 import { fallbackJoinOrigin, liveJoinOrigin, startupAddress, type Network } from '$lib/server/public-origin';
+import { saved } from '../saved-join';
 
 const HOME: Network = {
 	interfaces: { en0: [{ address: '192.168.1.20', family: 'IPv4', internal: false } as never] },
@@ -50,10 +51,10 @@ for (const host of ['karaoke:3000', '0.0.0.0:3000', '[::]:3000'])
 			const tvUrl = new URL(`http://${host}/tv`);
 			const request = new Request(tvUrl, { headers: { host } });
 			// What the TV's socket keeps at upgrade and its snapshot's QR encodes (ws/room.ts `liveJoinOrigin`).
-			const qr = liveJoinOrigin(undefined, fallbackJoinOrigin(request, tvUrl, HOME));
+			const qr = liveJoinOrigin(saved(''), fallbackJoinOrigin(request, tvUrl, HOME));
 			const qrUnreachable = isUnreachableJoinOrigin(qr);
 			// The check's own reading of the same box (checks/facts.ts `gatherFacts`).
-			const check = buildChecks(facts(joinFact(startupAddress(undefined, HOME))), new Map()).find(
+			const check = buildChecks(facts(joinFact(startupAddress(saved(''), HOME))), new Map()).find(
 				(c) => c.id === 'join'
 			)!;
 			// The check and the QR must agree: an unreachable QR is never "Phones can join: ready".

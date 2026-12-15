@@ -4,6 +4,7 @@ import { test, expect } from 'bun:test';
 import { buildChecks, type CheckFacts } from '$lib/server/checks/build';
 import { joinFact } from '$lib/server/checks/facts';
 import { startupAddress } from '$lib/server/public-origin';
+import { saved } from '../saved-join';
 
 const facts = (joinAddress: string | null): CheckFacts => ({
 	now: 0,
@@ -26,12 +27,12 @@ test('a loopback ENCORE_PUBLIC_ORIGIN reads not ready; a home-network one stays 
 	const prior = process.env.ENCORE_PUBLIC_ORIGIN;
 	try {
 		process.env.ENCORE_PUBLIC_ORIGIN = 'http://localhost:3000';
-		const loop = join(joinFact(startupAddress(undefined, null)));
+		const loop = join(joinFact(startupAddress(saved(''), null)));
 		expect(loop.state).toBe('not-ready');
 		// Lean: the Not ready pill says it; the phone's details hold the ask.
 		expect(loop.line).toBe('');
 		process.env.ENCORE_PUBLIC_ORIGIN = 'http://192.168.1.20:3000';
-		expect(join(joinFact(startupAddress(undefined, null))).state).toBe('ready');
+		expect(join(joinFact(startupAddress(saved(''), null))).state).toBe('ready');
 	} finally {
 		if (prior === undefined) delete process.env.ENCORE_PUBLIC_ORIGIN;
 		else process.env.ENCORE_PUBLIC_ORIGIN = prior;
