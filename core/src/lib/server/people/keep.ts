@@ -1,7 +1,7 @@
 // Keep me, the returning phone, sign out other phones and delete me. See docs/SERVER.md#kept-people.
 
 import type { Cookies } from '@sveltejs/kit';
-import type { EncoreApp } from '../app';
+import type { KeptDeps, PeopleDeps, SessionsDeps } from './deps';
 import { publicOriginIsHttps } from '../public-origin';
 import type { StoredSinger } from '../singers/repository';
 import type { Caller } from '../http/caller';
@@ -21,7 +21,7 @@ function cookieName({ request, url }: Req): string {
 
 /** The kept person on this phone, read only from the device cookie, never from the URL or body. A phone still on
  *  the token before a rotation (its response was lost, or another tab) is sent the current one again. */
-export function readDevice(app: EncoreApp, cookies: Pick<Cookies, 'get' | 'set'>, req: Req): KeptDevice | null {
+export function readDevice(app: PeopleDeps, cookies: Pick<Cookies, 'get' | 'set'>, req: Req): KeptDevice | null {
 	const device = app.people.byDevice(cookies.get(cookieName(req)), app.now());
 	if (device?.viaGrace) setDeviceCookie(cookies, device.token, req);
 	return device;
@@ -29,7 +29,7 @@ export function readDevice(app: EncoreApp, cookies: Pick<Cookies, 'get' | 'set'>
 
 /** Rotate on a use of the current token; a grace use already holds the current one, so rotating again would
  *  strand the tab or response that has it. */
-export function rotateDevice(app: EncoreApp, cookies: Pick<Cookies, 'set'>, device: KeptDevice, req: Req): void {
+export function rotateDevice(app: PeopleDeps, cookies: Pick<Cookies, 'set'>, device: KeptDevice, req: Req): void {
 	if (!device.viaGrace) setDeviceCookie(cookies, app.people.rotate(device.deviceId, device.token, app.now()), req);
 }
 
@@ -61,7 +61,7 @@ export function clearDeviceCookie(cookies: Pick<Cookies, 'delete'>, req: Req): v
 
 /** What the You tab offers this singer: Keep at any time (D-34 dropped "sing a song first"), never on a phone kept
  *  for someone else. */
-export function keepState(singer: StoredSinger, device: KeptDevice | null, app: EncoreApp) {
+export function keepState(singer: StoredSinger, device: KeptDevice | null, app: PeopleDeps) {
 	const kept = device !== null && singer.personId === device.person.id;
 	return {
 		kept,
@@ -73,7 +73,7 @@ export function keepState(singer: StoredSinger, device: KeptDevice | null, app: 
 /** Keep tonight's singer: a new person, a new device token and a fresh singer token. Every row tonight's singer has
  *  so far is stamped with the person, so Delete me's one delete takes it. The caller checks `canKeep`. */
 export function keepSinger(
-	app: EncoreApp,
+	app: KeptDeps,
 	singer: StoredSinger
 ): { person: Person; deviceToken: string; singerToken: string } {
 	const { person, token } = app.people.create(singer.displayName, singer.slot, app.now());
@@ -87,11 +87,11 @@ export function keepSinger(
 
 /** End every other night of this person that is still signed in, so a lost phone stops acting as them. Its name
  *  is freed once it holds no queued or playing turn, so nobody else can take the name a turn is waiting under. */
-export function endOtherSessions(app: EncoreApp, personId: string, exceptSingerId: string): void {
+export function endOtherSessions(app: SessionsDeps, personId: string, exceptSingerId: string): void {
 	endSessions(app, app.singers.byPerson(personId), exceptSingerId);
 }
 
-function endSessions(app: EncoreApp, theirs: StoredSinger[], exceptSingerId: string): void {
+function endSessions(app: SessionsDeps, theirs: StoredSinger[], exceptSingerId: string): void {
 	for (const s of theirs) {
 		if (s.id === exceptSingerId) continue;
 		app.singers.endSession(s.id);
@@ -101,7 +101,7 @@ function endSessions(app: EncoreApp, theirs: StoredSinger[], exceptSingerId: str
 }
 
 /** Every other device goes, and this one gets a new token, since a copy of its cookie is the same row. */
-export function signOutOtherPhones(app: EncoreApp, device: KeptDevice, singerId: string): void {
+export function signOutOtherPhones(app: PeopleDeps & SessionsDeps, device: KeptDevice, singerId: string): void {
 	app.people.signOutOthers(device.person.id, device.deviceId);
 	endOtherSessions(app, device.person.id, singerId);
 }
@@ -109,7 +109,7 @@ export function signOutOtherPhones(app: EncoreApp, device: KeptDevice, singerId:
 /** The admin's Sign out phones (A-18, #2547): every phone the person is kept on is signed out and its room session
  *  ends; the account, its login, nights and playlists stay. Answers how many phones that was. A person with no login
  *  and no phone left can't come back, so the next daily prune forgets them, as it does any idle person. */
-export function signOutPhones(app: EncoreApp, personId: string): number {
+export function signOutPhones(app: PeopleDeps & SessionsDeps, personId: string): number {
 	const n = app.people.devicesOf(personId).length;
 	app.people.signOutOthers(personId, '');
 	endOtherSessions(app, personId, '');
@@ -119,12 +119,12 @@ export function signOutPhones(app: EncoreApp, personId: string): number {
 export const PERSON_PRUNE_EVERY_MS = 86_400_000;
 
 /** Delete every person whose phones have all gone idle; they can never come back. */
-export function pruneIdlePeople(app: EncoreApp): void {
+export function pruneIdlePeople(app: KeptDeps): void {
 	for (const personId of app.people.pruneIdle(app.now())) forgetPerson(app, personId);
 }
 
 /** For a periodic tick: the prune at most once a day, the first a day after `since` (boot runs its own). */
-export function dailyPersonPrune(app: EncoreApp, since: number): () => void {
+export function dailyPersonPrune(app: KeptDeps, since: number): () => void {
 	let last = since;
 	return () => {
 		if (app.now() - last < PERSON_PRUNE_EVERY_MS) return;
@@ -138,7 +138,7 @@ export function dailyPersonPrune(app: EncoreApp, since: number): () => void {
  *  nights go too, and take their rows; `keepSingerId` stays in the room tonight as a guest, and so does a night still
  *  holding a turn, so the queue keeps its singer. One transaction (#5422): a throw part way leaves the person whole.
  *  Other phones' sessions and the cheer counts go after. */
-export function forgetPerson(app: EncoreApp, personId: string, keepSingerId: string | null = null): void {
+export function forgetPerson(app: KeptDeps, personId: string, keepSingerId: string | null = null): void {
 	const holding = new Set(app.state.entries.map((e) => e.singerId));
 	const theirs = app.singers.byPerson(personId);
 	const singerIds = theirs.map((s) => s.id);

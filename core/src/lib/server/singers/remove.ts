@@ -4,8 +4,7 @@
 // docs/SERVER.md#removing-people.
 
 import { REMOVE_UNDO_MS, type QueueEntry, type RoomPerson } from '../../contract';
-import type { EncoreApp } from '../app';
-import type { SingersDeps } from './deps';
+import type { SingersDeps, SingersRoomDeps } from './deps';
 import { perApp } from '../per-app';
 import { QUEUE_CHANGED } from '../realtime/hub';
 import type { Actor } from '../capabilities';
@@ -70,9 +69,8 @@ export type RemoveRefusal = 'unknown' | 'self' | 'locked' | 'not_yours';
 
 /** Removes `targetId` from `roomId` now, here or away, and returns the restore token. Membership is read on the server.
  *  The singer on stage is skipped first, under D-05's rules for a skip. */
-// The whole app: the hub (`app.serverHub`) is built from all of it, here and in `restorePerson`.
 export function removePerson(
-	app: EncoreApp,
+	app: SingersRoomDeps,
 	roomId: string,
 	actor: Actor,
 	targetId: string
@@ -138,7 +136,7 @@ export function noteRejoin(app: SingersDeps, sessionCookie: string | undefined):
  *  A refused restore leaves the token for another try in the window. shortcut: a host cleared by the removal stays
  *  cleared, and a skipped song stays skipped. */
 export function restorePerson(
-	app: EncoreApp,
+	app: SingersRoomDeps,
 	actor: Actor,
 	token: unknown,
 	targetId: string

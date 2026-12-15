@@ -5,7 +5,7 @@ import type { Actor } from '../capabilities';
 import type { Caller } from '../http/caller';
 
 export function peopleActor(
-	app: EncoreApp,
+	app: Pick<EncoreApp, 'activeRoomId'>,
 	caller: Pick<Caller, 'singer' | 'isAdmin'>
 ): { actor: Actor; roomId: string } | null {
 	const singerId = caller.singer?.id;

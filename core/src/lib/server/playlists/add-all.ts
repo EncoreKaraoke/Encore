@@ -16,6 +16,12 @@ import { bansOf } from '../banned';
 import type { PlaylistRow } from './repository';
 import { libraryFor, origin } from './service';
 import { makeMinOf } from '../songs/catalog';
+import type { PlaylistsDeps } from './deps';
+
+/** The playlist's songs, the room's pick limit and ban list, and the line's own gate (`serverHub`). */
+type AddAllDeps = PlaylistsDeps & Pick<EncoreApp, 'activeRoomId' | 'bans' | 'serverHub' | 'settings'>;
+/** Adding or taking out turns goes through the line's gate, as a phone's own op does. */
+type LineDeps = Pick<EncoreApp, 'now' | 'serverHub' | 'state'>;
 
 interface Plan {
 	report: AddAllReport;
@@ -27,7 +33,7 @@ interface Plan {
  *  line add counts them); past that it is `dontFit`. A song already being made, or held (D-12), takes no process; one
  *  needing a new process also takes a slot of the singer's cap (`max_processes_per_singer`). A song not ready whose
  *  making failed tonight is `cantMake` (D-11). */
-function plan(app: EncoreApp, row: PlaylistRow, singerId: string): Plan {
+function plan(app: AddAllDeps, row: PlaylistRow, singerId: string): Plan {
 	// Another singer's waiting Surprise counts as gone, as the list shows it (#4569).
 	const lib = libraryFor(app, singerId);
 	const waiting = app.state.entries.filter((e) => e.singerId === singerId && isWaiting(e));
@@ -86,12 +92,12 @@ function plan(app: EncoreApp, row: PlaylistRow, singerId: string): Plan {
 	return { report, fits };
 }
 
-export const addAllPreview = (app: EncoreApp, row: PlaylistRow, singerId: string): AddAllReport =>
+export const addAllPreview = (app: AddAllDeps, row: PlaylistRow, singerId: string): AddAllReport =>
 	plan(app, row, singerId).report;
 
 /** One song into `singerId`'s picks through the line's own gate (hub.ts), broadcast as line deltas: the new turn's id,
  *  or null when the line refused it. */
-export function addTurn(app: EncoreApp, singerId: string, mediaId: string): string | null {
+export function addTurn(app: LineDeps, singerId: string, mediaId: string): string | null {
 	const id = ulid(app.now());
 	let refused = false;
 	const onReject = (e: ServerEvent) => void (refused ||= e.type === 'op:reject');
@@ -103,7 +109,7 @@ export function addTurn(app: EncoreApp, singerId: string, mediaId: string): stri
 /** Counts again and adds what fits now; a song the line refuses at that moment counts as `dontFit`, so `added` may be
  *  smaller than the preview. */
 export function addAll(
-	app: EncoreApp,
+	app: AddAllDeps,
 	row: PlaylistRow,
 	singerId: string,
 	add: (mediaId: string) => string | null = (m) => addTurn(app, singerId, m)
@@ -120,7 +126,7 @@ export function addAll(
 
 /** D-25's place of the singer's first turn in the line, as the room's snapshot numbers it (room-snapshot.ts), so the
  *  toast can name it without waiting for the line's deltas (#5456). shortcut: a duet partner's turn isn't counted. */
-function placeOf(app: EncoreApp, singerId: string): number | null {
+function placeOf(app: Pick<EncoreApp, 'state'>, singerId: string): number | null {
 	const line = app.state.entries.filter((e) => isWaiting(e) && inLine(e)).sort((a, b) => a.rotationSeq - b.rotationSeq);
 	const i = line.findIndex((e) => e.singerId === singerId);
 	return i < 0 ? null : i + 1;
@@ -128,7 +134,7 @@ function placeOf(app: EncoreApp, singerId: string): number | null {
 
 /** G-16's Undo (#5456): the batch out of the line in one step, all or nothing. A turn gone, on stage or sung stays as it
  *  is (#5298); a turn that isn't the singer's refuses the whole batch, so nothing is taken out. */
-export function undoAddAll(app: EncoreApp, singerId: string, turnIds: string[]): boolean {
+export function undoAddAll(app: LineDeps, singerId: string, turnIds: string[]): boolean {
 	const onStage = app.state.playback.currentEntryId;
 	const take: string[] = [];
 	for (const id of turnIds) {

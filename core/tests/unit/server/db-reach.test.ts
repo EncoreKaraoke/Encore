@@ -8,12 +8,18 @@ const CORE = join(import.meta.dir, '../../..');
 
 /** A member `.db` read on anything but a repository's own `this`. */
 const REACH = /(?<!\bthis)\.db\b/;
+/** A `db` taken out by destructuring: `const { db } = app`, `({ db }) =>`, `({ db }: App) =>` (#5743). */
+const DESTRUCTURE = /\{[^{}]*\bdb\b[^{}]*\}\s*(?:=(?![=>])|(?::[^)]*)?\)\s*=>)/;
 
-const ALLOWED: Record<string, string> = {
+/** The lines still allowed to reach it, by file: each line, not the whole file (#5743). */
+const ALLOWED: Record<string, string[]> = {
+	// The composition root opens the database and builds every repository from it.
+	'src/lib/server/compose.ts': ['const { db } = openDb(dbPath);'],
 	// shortcut: forget-me's writes are one transaction across six repositories (#5422); a unit-of-work port replaces
-	// it when the domains take their own Deps (#5430 slices 5-6).
-	'src/lib/server/people/keep.ts': 'one transaction across repositories',
-	'src/lib/server/ws/room.ts': 'reads the database file path, not the data'
+	// it when the domains take their own Deps (#5430).
+	'src/lib/server/people/keep.ts': ['app.db.transaction(() => {'],
+	// The database file's path, not its data.
+	'src/lib/server/ws/room.ts': ['const dbFile = (app.db as']
 };
 
 function serverFiles(): string[] {
@@ -25,15 +31,34 @@ function serverFiles(): string[] {
 	return [...files, 'server.ts'];
 }
 
+const reaches = (line: string) => REACH.test(line) || DESTRUCTURE.test(line);
+
 test('no route or domain file reads the raw database', () => {
 	const files = serverFiles();
 	expect(files.length).toBeGreaterThan(100);
-	const found = files.filter((f) => !(f in ALLOWED) && REACH.test(readFileSync(join(CORE, f), 'utf8')));
+	const found = files.flatMap((f) =>
+		readFileSync(join(CORE, f), 'utf8')
+			.split('\n')
+			.map((line, i) => ({ line, at: `${f}:${i + 1}` }))
+			.filter(({ line }) => reaches(line) && !(ALLOWED[f] ?? []).some((ok) => line.includes(ok)))
+			.map(({ at }) => at)
+	);
 	expect(found).toEqual([]);
 });
 
+test('every allowed line is still there, so a stale allowance is dropped', () => {
+	for (const [f, lines] of Object.entries(ALLOWED)) {
+		const src = readFileSync(join(CORE, f), 'utf8');
+		for (const ok of lines) expect(src.includes(ok)).toBe(true);
+	}
+});
+
 test('CONTROL: the pattern finds a reach-in and passes a repository', () => {
-	expect(REACH.test('app.db.select().from(merges).all();')).toBe(true);
-	expect(REACH.test('const { x } = getApp().db;')).toBe(true);
-	expect(REACH.test('this.db.select().from(globalSettings).all();')).toBe(false);
+	expect(reaches('app.db.select().from(merges).all();')).toBe(true);
+	expect(reaches('const { x } = getApp().db;')).toBe(true);
+	expect(reaches('const { db } = app;')).toBe(true);
+	expect(reaches('const { db, state } = getApp();')).toBe(true);
+	expect(reaches('const wipe = ({ db }: EncoreApp) => db.delete(x);')).toBe(true);
+	expect(reaches('this.db.select().from(globalSettings).all();')).toBe(false);
+	expect(reaches('const repo = new MediaRepository({ db });')).toBe(false);
 });

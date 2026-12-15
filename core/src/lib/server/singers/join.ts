@@ -259,8 +259,10 @@ export function resolveSingerSlot(
 }
 
 /** Validate + create a singer, then broadcast singer:joined. Throws on invalid input. */
-// The whole app while `endOtherSessions` (people/keep.ts) takes it; it narrows in a later D batch.
-export function doJoin(app: EncoreApp, input: JoinInput): JoinResult {
+export function doJoin(
+	app: SingersDeps & Pick<EncoreApp, 'outbox' | 'publish' | 'syncRoom'>,
+	input: JoinInput
+): JoinResult {
 	const room = resolveJoinRoom(app, (input.code ?? '').trim());
 
 	const name = (input.displayName ?? '').trim();

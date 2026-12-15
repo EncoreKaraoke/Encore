@@ -7,10 +7,23 @@ import { tonightPlays } from './tonight';
 import { upForGrabs, GRABS_WINDOW_MS } from '../media/up-for-grabs';
 import { GUEST_NIGHTS_RETENTION_MS, NIGHT_SWEEP_EVERY_MS, type TurnEnd } from './repository';
 
+type RecordDeps = Pick<
+	EncoreApp,
+	'activeRoomId' | 'nights' | 'now' | 'outbox' | 'people' | 'playLog' | 'rooms' | 'singers'
+>;
+type GrabsDeps = Pick<
+	EncoreApp,
+	'activeRoomId' | 'mediaById' | 'nights' | 'now' | 'pendingDeletes' | 'playLog' | 'state'
+>;
+type SweepDeps = Pick<
+	EncoreApp,
+	'crates' | 'nights' | 'now' | 'playlists' | 'presence' | 'searchLog' | 'singers' | 'state'
+>;
+
 /** The hub's `onTurnEnded`. What the turn ended with is read now; only the write waits for `defer`, so it lands
  *  after the handoff's frames are flushed. Never throws: a lost row is not worth a broken handoff. */
 export function recordTurn(
-	app: EncoreApp,
+	app: RecordDeps,
 	entry: QueueEntry,
 	end: TurnEnd,
 	endedWith: { keyShift: number; guideLevel: number | null },
@@ -60,7 +73,7 @@ export function recordTurn(
 const TONIGHT_LOOKBACK_MS = 48 * 3_600_000;
 
 /** Up for grabs from the box's own log: tonight's songs and the queue's are left out, and so is a song being deleted. */
-export function upForGrabsFor(app: EncoreApp): UpForGrabsSong[] {
+export function upForGrabsFor(app: GrabsDeps): UpForGrabsSong[] {
 	const now = app.now();
 	// Tonight starts at the room's last End the night (#4880), as the recap's does.
 	const since = Math.max(now - TONIGHT_LOOKBACK_MS, app.nights.closedAt(app.activeRoomId) ?? -Infinity);
@@ -76,7 +89,7 @@ export function upForGrabsFor(app: EncoreApp): UpForGrabsSong[] {
 }
 
 /** For a periodic tick: the guest sweep at most once a day, the first a day after `since` (boot runs its own). */
-export function dailyNightSweep(app: EncoreApp, since: number): () => void {
+export function dailyNightSweep(app: SweepDeps, since: number): () => void {
 	let last = since;
 	return () => {
 		if (app.now() - last < NIGHT_SWEEP_EVERY_MS) return;
@@ -85,7 +98,7 @@ export function dailyNightSweep(app: EncoreApp, since: number): () => void {
 	};
 }
 
-export function sweepGuestNights(app: EncoreApp): void {
+export function sweepGuestNights(app: SweepDeps): void {
 	try {
 		const gone = app.nights.sweepGuests(app.now());
 		if (gone > 0) console.log(`[core] guest nights: deleted ${gone} turn(s) older than 90 days`);

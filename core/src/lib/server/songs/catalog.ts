@@ -13,7 +13,7 @@ import {
 
 import type { HistoryOwner } from '../nights/repository';
 import { matchesQuery } from '../media/readiness';
-import { originKey, searchOnline } from '../media/online-search';
+import { originKey, searchOnline, type OnlineDeps } from '../media/online-search';
 import { songOf } from '../realtime/room-snapshot';
 import { secretMediaFor } from '../realtime/surprise';
 import { heldWithoutMaker } from './held';
@@ -32,28 +32,47 @@ const VERSIONS_PER_TITLE = 3;
 /** shortcut: "tonight" for the room's chips is the last 6 hours (the nights' gap); read the night once D-39 marks it. */
 const TONIGHT_MS = 6 * 3_600_000;
 
+/** What search, song detail and Surprise read of the app (#5430). */
+type CatalogDeps = Pick<
+	EncoreApp,
+	| 'activeRoomId'
+	| 'bans'
+	| 'crates'
+	| 'jobs'
+	| 'mediaById'
+	| 'nights'
+	| 'now'
+	| 'pendingDeletes'
+	| 'playFailures'
+	| 'playLog'
+	| 'playlists'
+	| 'searchLog'
+	| 'state'
+	| 'workerHub'
+>;
+
 export interface Caller {
 	singerId: string;
 	owner: HistoryOwner;
 }
 
 /** The library as guests may add from it: no song being deleted. */
-const library = (app: EncoreApp): Media[] => [...app.mediaById.values()].filter((m) => !app.pendingDeletes.has(m.id));
+const library = (app: CatalogDeps): Media[] => [...app.mediaById.values()].filter((m) => !app.pendingDeletes.has(m.id));
 
 /** The songs only someone else's hidden Surprise turn names (#1463), which `viewer` must not see by their own id:
  *  `/api/library`'s rule, for search, song detail and the shelves too (#4084). No viewer (an admin) sees none. */
-const secretsFor = (app: EncoreApp, viewer: string | undefined): Set<string> =>
+const secretsFor = (app: CatalogDeps, viewer: string | undefined): Set<string> =>
 	secretMediaFor(app.state.entries, viewer);
 
 /** The library as `viewer` may see it: no song being deleted, none of another singer's Surprise songs. */
-export function libraryFor(app: EncoreApp, viewer: string | undefined): Media[] {
+export function libraryFor(app: CatalogDeps, viewer: string | undefined): Media[] {
 	const secret = secretsFor(app, viewer);
 	return library(app).filter((m) => !secret.has(m.id));
 }
 
 /** A song as the room sees it now: still to be made is `held` while nothing can make it (D-12), and a banned one says
  *  so (D-49), in its place: only the phone decides what to draw. */
-function songIn(app: EncoreApp, m: Media): Song {
+function songIn(app: CatalogDeps, m: Media): Song {
 	// A song whose making failed can't be made (D-11): Search lists it apart, and its Add says so.
 	const s = songOf(m, () => failedTonight(app, m.id));
 	const song = heldWithoutMaker(s, app.workerHub.canMake());
@@ -68,12 +87,12 @@ function songIn(app: EncoreApp, m: Media): Song {
 
 /** #5160: whole minutes the box takes to make `m`, as `/api/search`'s `make` reckons it (the make alone, not the wait
  *  behind other songs); null while it can't tell. */
-export function makeMinOf(app: EncoreApp, m: Media): number | null {
+export function makeMinOf(app: Pick<EncoreApp, 'workerHub'>, m: Media): number | null {
 	const rate = app.workerHub.makeSecPerAudioSec(m.source === 'local' ? 'local' : 'youtube');
 	return rate == null || !m.durationSec ? null : Math.max(1, Math.round((rate * m.durationSec) / 60));
 }
 
-function withMakeMin(app: EncoreApp, m: Media, s: Song): Song {
+function withMakeMin(app: CatalogDeps, m: Media, s: Song): Song {
 	const makeMin = makeMinOf(app, m);
 	return makeMin === null ? s : { ...s, makeMin };
 }
@@ -82,7 +101,7 @@ const coverUrlOf = (m: Media): string | undefined => (m.thumbnail && isCoverUrl(
 
 /** `GET /api/songs/{mediaId}/cover`: the stored cover URL of a song this caller may see. Null for no such song (as
  *  song detail, #4084), undefined for a song with no cover the box will fetch. */
-export function coverOf(app: EncoreApp, caller: Caller, mediaId: string): string | undefined | null {
+export function coverOf(app: CatalogDeps, caller: Caller, mediaId: string): string | undefined | null {
 	const m = app.mediaById.get(mediaId);
 	if (!m || app.pendingDeletes.has(m.id) || secretsFor(app, caller.singerId).has(m.id)) return null;
 	return coverUrlOf(m);
@@ -90,7 +109,7 @@ export function coverOf(app: EncoreApp, caller: Caller, mediaId: string): string
 
 /** `part=library`: every word of `q` in the title or artist (`matchesQuery`), `ready` first by plays.
  *  `viewer` is the caller's singer; a song only another singer's Surprise names is left out (#4084). */
-export function searchLibrary(app: EncoreApp, q: string, limit: number, viewer?: string): SearchLibraryResult {
+export function searchLibrary(app: CatalogDeps, q: string, limit: number, viewer?: string): SearchLibraryResult {
 	const plays = new Map(app.playLog.topSongs(Number.MAX_SAFE_INTEGER).map((p) => [p.mediaId, p.plays]));
 	const hits = libraryFor(app, viewer)
 		.filter((m) => matchesQuery(m, q))
@@ -122,7 +141,7 @@ export function searchLibrary(app: EncoreApp, q: string, limit: number, viewer?:
  *  (it matches `q` there) is left out, so no song shows twice, and so is another singer's Surprise song, which the
  *  library part hides (#4084). Null when no source could be reached. */
 export async function searchOnlineSongs(
-	app: EncoreApp,
+	app: CatalogDeps & OnlineDeps,
 	q: string,
 	limit: number,
 	viewer?: string
@@ -159,7 +178,7 @@ export async function searchOnlineSongs(
 }
 
 /** Empty `q`: this person's recent queries and the room's shared ones tonight. */
-export function suggestions(app: EncoreApp, caller: Caller): SearchSuggestions {
+export function suggestions(app: CatalogDeps, caller: Caller): SearchSuggestions {
 	return {
 		part: 'suggest',
 		recent: app.searchLog.recent(caller.owner),
@@ -168,7 +187,7 @@ export function suggestions(app: EncoreApp, caller: Caller): SearchSuggestions {
 }
 
 /** The media ids of everything in the line (queued, held, on stage), and the caller's own among them. */
-function lineOf(app: EncoreApp, singerId: string): { line: Set<string>; mine: Set<string> } {
+function lineOf(app: CatalogDeps, singerId: string): { line: Set<string>; mine: Set<string> } {
 	const live = app.state.entries.filter((e) => e.status !== 'done' && e.status !== 'failed');
 	return {
 		line: new Set(live.map((e) => e.mediaId)),
@@ -179,7 +198,7 @@ function lineOf(app: EncoreApp, singerId: string): { line: Set<string>; mine: Se
 /** `GET /api/songs/{mediaId}`: the song whatever its state, the caller's playlists holding it, and for a song that
  *  can't be made three ready ones to pick instead. Null for no such song, and for another singer's Surprise song,
  *  which is no song to this caller (#4084). */
-export function songDetail(app: EncoreApp, caller: Caller, mediaId: string): SongDetail | null {
+export function songDetail(app: CatalogDeps, caller: Caller, mediaId: string): SongDetail | null {
 	const m = app.mediaById.get(mediaId);
 	const secret = secretsFor(app, caller.singerId);
 	if (!m || app.pendingDeletes.has(m.id) || secret.has(m.id)) return null;
@@ -230,7 +249,7 @@ export function songDetail(app: EncoreApp, caller: Caller, mediaId: string): Son
 
 /** `GET /api/room/surprise`: one ready song, uniformly at random, that is not on stage, not in the line, not sung
  *  tonight, not banned (D-49) and not `not`. Null when fewer than 3 qualify. */
-export function surprise(app: EncoreApp, caller: Caller, not: string | null, random: () => number): Song | null {
+export function surprise(app: CatalogDeps, caller: Caller, not: string | null, random: () => number): Song | null {
 	const { line } = lineOf(app, caller.singerId);
 	const night = app.nights.currentNight(app.activeRoomId, app.now());
 	const sung = new Set(night ? app.nights.nightSongs(night) : []);

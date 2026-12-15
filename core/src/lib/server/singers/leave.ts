@@ -1,7 +1,6 @@
 // Leaving the room, on purpose: un-queues the leaver's songs (the same carve-out as tapping remove, not the grace timer's decision), forgets them immediately so their name returns to the pool, and the caller clears the session cookie so the phone lands back on /join rather than rehydrating as the same singer. Deliberately does NOT stop the music: a playing entry is left alone (yanking it out from under a watching room is worse than letting it finish; anyone can skip), and an in-flight process runs to completion, since its output is a durable, reusable library asset.
 
-import type { EncoreApp } from '../app';
-import type { SingersDeps } from './deps';
+import type { SingersDeps, SingersRoomDeps } from './deps';
 import type { QueueEntry, QueueOp } from '../../contract';
 import { QUEUE_CHANGED } from '../realtime/hub';
 import { isTerminal } from '../../contract';
@@ -37,8 +36,7 @@ export function duetsOnLeave(entries: readonly QueueEntry[], singerId: string): 
 
 type DuetOnLeave = { op: QueueOp; entry: QueueEntry; notice: 'solo' | 'declined' | null };
 
-// The whole app: the hub (`app.serverHub`) is built from all of it.
-export function doLeave(app: EncoreApp, singerId: string): LeaveResult {
+export function doLeave(app: SingersRoomDeps, singerId: string): LeaveResult {
 	const doomed = removableOnLeave(app, singerId);
 	const playing = app.state.entries.find((e) => e.singerId === singerId && e.status === 'playing');
 
@@ -91,7 +89,7 @@ export function nightEndedFor(app: SingersDeps, me: StoredSinger): boolean {
 /** D-35 Leave (`POST /api/room/leave`): unlike a Remove, the leaver's own song on stage ends first, as End song does
  *  (D-05), so the TV never holds a singer who has gone. Then doLeave, and the session ends on the SERVER: the token
  *  stops resolving and every socket opened with it is closed. The device cookie is not touched (Join again). */
-export function leaveRoom(app: EncoreApp, me: StoredSinger): void {
+export function leaveRoom(app: SingersRoomDeps, me: StoredSinger): void {
 	const onStage = app.state.entries.find((e) => e.id === app.state.playback.currentEntryId);
 	if (onStage?.singerId === me.id) endStage(app.serverHub());
 	doLeave(app, me.id);

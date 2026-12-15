@@ -4,7 +4,7 @@
 
 import type { EndedView } from '../../contract/night';
 import type { PersonRef } from '../../contract/roles';
-import type { EncoreApp } from '../app';
+import type { NightEndDeps } from './deps';
 import { endedView, settleNightEnd } from './night-end';
 import { recapNow, recapPass, recapSongOf } from './recap';
 import { NIGHT_GAP_MS } from './repository';
@@ -19,7 +19,7 @@ export interface EndedCaller {
 	personId: string | null;
 }
 
-const firstNameOf = (app: EncoreApp, by: PersonRef) => {
+const firstNameOf = (app: NightEndDeps, by: PersonRef) => {
 	const name = app.singers.byId(by.singerId)?.displayName ?? '';
 	return name.split(/\s+/)[0] ?? name;
 };
@@ -30,7 +30,7 @@ const isMe = (by: PersonRef, c: EndedCaller) =>
 /** Was the caller in the room's night that ran up to `to`? They sang or cheered in it (kept or not, D-17), or their
  *  singer joined the room for it: after the night before was closed, and no more than NIGHT_GAP_MS before this
  *  one's first song. A cookie from an earlier party passes none of these, so it never reads tonight's numbers. */
-function wasIn(app: EncoreApp, c: EndedCaller, night: { startedAt: number | null }, to: number): boolean {
+function wasIn(app: NightEndDeps, c: EndedCaller, night: { startedAt: number | null }, to: number): boolean {
 	const room = app.activeRoomId;
 	const start = night.startedAt ?? to;
 	const ids = [c.singer?.id, c.singer?.personId, c.personId].filter((x): x is string => !!x);
@@ -42,13 +42,13 @@ function wasIn(app: EncoreApp, c: EndedCaller, night: { startedAt: number | null
 
 /** The caller is this request's session singer (`locals.caller.session`, any room) and either `encore_device`
  *  cookie (`anyDevice`): the API route's and /ended's load. */
-export function endedViewOf(app: EncoreApp, { locals }: { locals: App.Locals }): EndedView | null {
+export function endedViewOf(app: NightEndDeps, { locals }: { locals: App.Locals }): EndedView | null {
 	const { caller } = locals;
 	return endedViewFor(app, { singer: caller.session ?? null, personId: caller.anyDevice?.person.id ?? null });
 }
 
 /** The view, or null for a caller who was in no night that ended in the last 12 h (404). */
-export function endedViewFor(app: EncoreApp, c: EndedCaller): EndedView | null {
+export function endedViewFor(app: NightEndDeps, c: EndedCaller): EndedView | null {
 	settleNightEnd(app);
 	const room = app.activeRoomId;
 	const now = app.now();
