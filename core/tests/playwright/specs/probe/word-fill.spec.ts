@@ -231,10 +231,14 @@ test("P47 · after a seek the wipe crosses the held word in the word's time, onl
 		frames.some((f) => f.at > 0 && f.at < 1),
 		`frames inside the word (of ${frames.length})`
 	).toBe(true);
+	// The held word ends its one-word line, so the row can leave on the frame the wipe would reach 1 (#5749): the last
+	// frame read is at the word's end, or within one frame's step across the word of it.
+	const inside = frames.filter((f) => f.at > 0 && f.at < 1);
+	const step = Math.max(...inside.slice(1).map((f, i) => f.at - inside[i]!.at));
 	expect(
-		frames.some((f) => f.at >= 1),
-		'frames after it'
-	).toBe(true);
+		frames.at(-1)!.at,
+		`the wipe reaches the word's end (a frame's step ${step.toFixed(3)})`
+	).toBeGreaterThanOrEqual(1 - step);
 	const back = frames.filter((f, i) => i > 0 && f.at < frames[i - 1]!.at - 0.01);
 	expect(back, `frames where the wipe went back (of ${frames.length})`).toEqual([]);
 	// The middle half of the word takes half the word's time: the wipe is on the word's own start and end.
