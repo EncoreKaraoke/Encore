@@ -90,7 +90,7 @@ export function endAfterView(app: NightEndDeps): EndAfterState | null {
 }
 
 /** Who asked for One more song; `''` once their phone was deleted (the request stays, #5743), as `endedBy` reads. */
-function askerOf(app: EncoreApp, singerId: string | null): PersonRef {
+function askerOf(app: Pick<EncoreApp, 'singers'>, singerId: string | null): PersonRef {
 	if (!singerId) return { singerId: '' };
 	const personId = app.singers.byId(singerId)?.personId;
 	return personId ? { singerId, personId } : { singerId };

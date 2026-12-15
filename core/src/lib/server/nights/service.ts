@@ -71,7 +71,7 @@ export function recordTurn(
 
 /** The cheerers as they are at the write (#5743): a Delete me, merge or prune since the turn ended moved or removed
  *  their participant, so each is read again, or the cheer rows' foreign keys refuse the whole turn. */
-function cheerersNow(app: EncoreApp, counts: TurnCounts): TurnCounts {
+function cheerersNow(app: Pick<EncoreApp, 'singers'>, counts: TurnCounts): TurnCounts {
 	const cheerers: TurnCounts['cheerers'] = new Map();
 	for (const { by, at } of counts.cheerers.values()) {
 		const s = app.singers.byId(by.singerId);
