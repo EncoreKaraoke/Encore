@@ -337,14 +337,20 @@ export function createLineUndo(signer: Signer, now: () => number) {
 				unbooked = turnRefusal(r);
 				return false;
 			};
-			const data = signer.take<Signed>(token.id, LINE_UNDO_USE, (d) => {
-				const decided = decideUndo(d, deps, actor, removed.get(d.turnId)?.entry);
-				if (decided.kind === 'refused') {
-					refused = decided.code;
-					return false;
-				}
-				return !decided.prepare || filed(decided.prepare.mediaId, decided.prepare.singerId);
-			});
+			// A command that throws gives the token back, so the Undo can be tapped again (#5740).
+			const data = signer.take<Signed>(
+				token.id,
+				LINE_UNDO_USE,
+				(d) => {
+					const decided = decideUndo(d, deps, actor, removed.get(d.turnId)?.entry);
+					if (decided.kind === 'refused') {
+						refused = decided.code;
+						return false;
+					}
+					return !decided.prepare || filed(decided.prepare.mediaId, decided.prepare.singerId);
+				},
+				(undo) => deps.state.onRollback(undo)
+			);
 			if (!data) {
 				const r = unbooked as Refusal | null;
 				return r ? { ok: false, ...r } : { ok: false, code: refused };
@@ -360,8 +366,10 @@ export function createLineUndo(signer: Signer, now: () => number) {
 				return { ok: true };
 			}
 
-			const back = data.kind === 'remove' ? comeBack(removed.get(data.turnId)!.entry, deps) : null;
+			const kept = removed.get(data.turnId);
+			const back = data.kind === 'remove' ? comeBack(kept!.entry, deps) : null;
 			removed.delete(data.turnId);
+			if (kept) deps.state.onRollback(() => removed.set(data.turnId, kept));
 			const swappedTo = data.kind === 'swap' ? deps.state.entries.find((e) => e.id === data.turnId)!.mediaId : null;
 			if (back) {
 				deps.state.applyQueueOp({ op: 'line.add', entry: back }, { heldId: null });

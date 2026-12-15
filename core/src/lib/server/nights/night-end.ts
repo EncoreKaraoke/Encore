@@ -139,6 +139,10 @@ export function endNight(
 	const now = app.now();
 	app.rooms.setEndAfter(app.activeRoomId, null);
 	app.rooms.setEndedAt(app.activeRoomId, now, by);
+	// The row's end goes back with a command that throws, so the window does too, and the bumped `gen` voids the close
+	// timer armed below (#5740).
+	const was = { at: p.at, paused: p.paused };
+	app.state.onRollback(() => Object.assign(p, was, { gen: p.gen + 1 }));
 	Object.assign(p, { at: now, paused: false, gen: p.gen + 1 });
 	// Nothing from the night asks for a decision after End now (#5087); `phases` is absent only in unit harnesses.
 	app.phases?.drop();

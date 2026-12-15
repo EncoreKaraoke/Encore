@@ -3602,7 +3602,9 @@ catalogue) and no `qrcode`. They are shown together in the gallery's `TV-parts` 
   NeonWord's static 4 px text glow is only at `sign` size, never `lyric` (T-02, T-14), so no lyric computes a
   text-shadow (TV-70).
 - **`notices/HostChip`** (TVS-19): nothing with no host; the house, avatar, name and "is host", a padlock when any
-  control is locked, and with `sayLocks` the locks in words ("Skip, Line locked", or "Everything locked").
+  control is locked, and with `sayLocks` the locks in words ("Skip, Line locked", or "Everything locked"). Lock
+  everything reaches the TV as every control (#5743). shortcut: the nine single switches still read "Everything
+  locked" though `sound` stays open, as the list form would name nine controls; a short form waits on the design agent.
 - shortcut: the arriving and catching flickers are the `glow-flicker` extra's (`tv/glow-flicker.ts`, ENC-TVX-102:
   NeonWord's `flicker` and WhosHere's `flicker` props); NeonWord's halo is its
   `::before`, whose opacity `hum` breathes, left unpainted (no gradient or blur on the TV) until the glow atlas's

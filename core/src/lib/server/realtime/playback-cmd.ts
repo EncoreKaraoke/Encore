@@ -94,6 +94,9 @@ export function createPlayback(signer: Signer, now: () => number, breaksOf?: Sta
 			if (!settled.ok || !settled.undoFor) return settled;
 			const { notice, undoFor: skipped } = settled;
 			const id = signer.sign(SKIP_UNDO_USE, { turnId: skipped.id, by: actor }, SKIP_UNDO_MS);
+			// A skip that throws leaves the one before it as the skip to take back (#5740).
+			const before = lastSkip;
+			deps.state.onRollback(() => (lastSkip = before));
 			lastSkip = {
 				undoId: id,
 				skipped,
@@ -122,18 +125,25 @@ export function createPlayback(signer: Signer, now: () => number, breaksOf?: Sta
 			if (deps.stageHeld?.()) return { ok: false, code: 'undo_expired' };
 			const last = lastSkip;
 			let refused: ErrorCode = 'undo_expired';
-			const data = signer.take<{ turnId: string; by: string }>(token.id, SKIP_UNDO_USE, (d) => {
-				if (!last || last.undoId !== token.id || last.until <= now()) return false;
-				if (deps.state.stageTurns !== last.stage) return false;
-				if (!deps.mediaById.has(last.skipped.mediaId) || deps.isDeleting?.(last.skipped.mediaId)) return false;
-				const skipRefusal = roomRefusal(deps, 'skip');
-				if (d.by !== actor && skipRefusal) {
-					refused = skipRefusal.code;
-					return false;
-				}
-				return true;
-			});
+			// A command that throws gives the token and the skip back, so the Undo can be tapped again (#5740).
+			const data = signer.take<{ turnId: string; by: string }>(
+				token.id,
+				SKIP_UNDO_USE,
+				(d) => {
+					if (!last || last.undoId !== token.id || last.until <= now()) return false;
+					if (deps.state.stageTurns !== last.stage) return false;
+					if (!deps.mediaById.has(last.skipped.mediaId) || deps.isDeleting?.(last.skipped.mediaId)) return false;
+					const skipRefusal = roomRefusal(deps, 'skip');
+					if (d.by !== actor && skipRefusal) {
+						refused = skipRefusal.code;
+						return false;
+					}
+					return true;
+				},
+				(undo) => deps.state.onRollback(undo)
+			);
 			if (!data || !last) return { ok: false, code: refused };
+			deps.state.onRollback(() => (lastSkip = last));
 			lastSkip = null;
 			deps.seenOp?.(opId);
 			unskip(deps, last.skipped, last.successorId, last.was);

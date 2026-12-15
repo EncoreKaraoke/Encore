@@ -37,6 +37,14 @@ export function rosterOf(
 const singerIdsOf = (entries: readonly QueueEntry[]): string[] =>
 	entries.flatMap((e) => (e.partnerId ? [e.singerId, e.partnerId] : [e.singerId]));
 
+/** Puts `map`'s entry for `key` back as it is now if the running command throws (`state.onRollback`, #5740). */
+function keepOnRollback<V>(app: EncoreApp, map: Map<string, V> | undefined, key: string): void {
+	if (!map) return;
+	const had = map.has(key);
+	const was = map.get(key);
+	app.state.onRollback(() => (had ? map.set(key, was as V) : map.delete(key)));
+}
+
 /** A room-wide `queue:sync`, for the hub's own re-sends (a song turned ready, the maker verdict moved, a rename).
  *  `emptied`: the queue just went empty, so Up for grabs picks its songs again. */
 export function roomSyncOf(
@@ -194,12 +202,17 @@ function roomHooks(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps {
 			}),
 		onSwapped: (turnId, from, to) => {
 			const job = app.jobs.lastChainJob(from);
-			if (job && app.jobs.songFailed(from, app.now()))
-				app.failedSwaps?.set(from, { jobId: job.id, turnId, mediaId: to });
+			if (!job || !app.jobs.songFailed(from, app.now())) return;
+			keepOnRollback(app, app.failedSwaps, from);
+			app.failedSwaps?.set(from, { jobId: job.id, turnId, mediaId: to });
 		},
 		onKeyChanged: (entryId) => app.nights.keyChanged(entryId),
 		onTurnEnded: (entry, end, endedWith) => {
 			recordTurn(app, entry, end, endedWith);
+			// The hand-off's memory goes back with a command that throws, as its rows do (#5740).
+			const lastSong = app.lastSong;
+			app.state.onRollback(() => (app.lastSong = lastSong));
+			keepOnRollback(app, app.playFailures, entry.mediaId);
 			if (end === 'failed') app.playFailures?.set(entry.mediaId, app.now());
 			else if (end === 'finished') app.playFailures?.delete(entry.mediaId);
 			const partnerId = entry.duet?.state === 'joined' ? entry.partnerId : undefined;

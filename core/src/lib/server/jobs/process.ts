@@ -170,6 +170,12 @@ export function requestProcess(mediaId: string, deps: ProcessDeps, singerId?: st
 		if (countInFlightProcesses(singerId, deps, mediaId) >= cap) return null;
 	}
 
+	// The job and media rows go back with a command that throws, so the song in memory does too (#5741).
+	const was = { ...media };
+	deps.state.onRollback(() => {
+		for (const k of Object.keys(media)) if (!(k in was)) delete (media as unknown as Record<string, unknown>)[k];
+		Object.assign(media, was);
+	});
 	if (stemsMissing(media, deps)) forgetProcess(media, deps.jobs);
 	media.stemStatus = 'queued'; // rotation holds this slot until the instrumental exists
 	const priority = soonestSeqFor(mediaId, deps.state.entries);

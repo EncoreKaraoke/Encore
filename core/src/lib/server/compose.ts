@@ -351,6 +351,8 @@ export function composeApp(): EncoreApp {
 			app.publish(roomSync());
 			void app.checks.refresh(app).catch(() => {});
 		},
+		// A job assigned inside a room command is sent once its row commits (#5741).
+		afterCommit: (fn) => state.afterCommit(fn),
 		now: () => app.now()
 	});
 
