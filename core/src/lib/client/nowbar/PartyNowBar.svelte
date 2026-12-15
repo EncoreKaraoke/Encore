@@ -24,12 +24,24 @@
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import Skip from '$lib/components/enc/icons/Skip.svelte';
 	import { layout } from '$lib/client/layout.svelte';
+	import { deckTurnId } from '$lib/client/turn/PartyDeck.svelte';
 	import { ops } from '$lib/client/shell/session';
 	import { togglePause } from '$lib/client/shell/pause';
 	import type { TabBarProps } from '$lib/client/nav/TabBar.svelte';
 	import NowBar from './NowBar.svelte';
 	import type { NowPillProps } from './NowPill.svelte';
-	import { beatMsOf, dotOf, hintOf, hintPage, nowViewOf, opensAt, soundOffFor, toFixOf, tvOf } from './from-party';
+	import {
+		beatMsOf,
+		dotOf,
+		hintOf,
+		hintPage,
+		nowViewOf,
+		opensAt,
+		overTurnOf,
+		soundOffFor,
+		toFixOf,
+		tvOf
+	} from './from-party';
 	import { playheadSec } from '$lib/playhead';
 	import { pill as pillOf } from './pill';
 	import { cheerRefusal } from '$lib/client/cheer/useCheerCooldown.svelte';
@@ -95,8 +107,16 @@
 	// up for HINT_MS, and opening the drawer both takes it down and stops the "again" one.
 	const HINT_MS = 8000;
 	const songs = $derived(party.recap?.songs ?? 0);
-	// R5-26 holds over On deck, the drawer's subpage now (DL-BLD-205), as over /turn's Waiting.
-	const overTurn = $derived(onTurn || page.state.drawer === 'deck' || (layout.panelOpen && layout.drawerAt === 'deck'));
+	// R5-26 holds over On deck, the drawer's subpage now (DL-BLD-205), as over /turn's Waiting: only while On deck itself
+	// shows, not the song card the drawer gives way to on that entry (#5771).
+	const overTurn = $derived(
+		overTurnOf({
+			onTurn,
+			drawer: page.state.drawer,
+			panelAt: layout.panelOpen ? layout.drawerAt : null,
+			deckTurn: deckTurnId()
+		})
+	);
 	const room = $derived({
 		started: party.room?.started ?? true,
 		toFix,

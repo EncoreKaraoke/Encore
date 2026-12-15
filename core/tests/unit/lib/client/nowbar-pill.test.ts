@@ -3,6 +3,7 @@ import type { MyStatus, NowView, PersonView } from '$lib/party/types';
 import { en } from '$lib/copy/en';
 import { SEP } from '$lib/copy/sep';
 import { pill, type PillInput } from '$lib/client/nowbar/pill';
+import { overTurnOf } from '$lib/client/nowbar/from-party';
 
 // ENC-DS-101 (02 C1, DL-BLD-09): line 1 keeps "singer · song" (+ " · Paused"); line 2 follows Offline (your place
 // only, #4080) > TV reconnecting
@@ -235,6 +236,18 @@ describe('the right side and the edge', () => {
 		// Out of the line, and your own song, keep their line 2.
 		expect(l2({ room: onTurn, me: { kind: 'out' } })).toBe(en.nowbar.outKept);
 		expect(l2({ room: onTurn, me: singing })).toBe(en.nowbar.singingSong('Mr Brightside', '2:14'));
+	});
+	test('#5771: the deck entry showing the song card (On deck has no turn) keeps your place on line 2', () => {
+		const at = (o: Partial<Parameters<typeof overTurnOf>[0]>) =>
+			overTurnOf({ onTurn: false, drawer: undefined, panelAt: null, deckTurn: null, ...o });
+		// "Let someone go first": the drawer's deck entry now shows the song card, so the bar says where you are.
+		const gaveWay = at({ drawer: 'deck' });
+		expect(gaveWay).toBe(false);
+		expect(l2({ room: { started: true, toFix: 0, onTurn: gaveWay }, me: third })).toBe(en.nowbar.you3rd(3, 10));
+		expect(at({ panelAt: 'deck' })).toBe(false);
+		// On deck itself, in the drawer or the wide panel, and /turn hold line 2 (R5-26).
+		expect([at({ drawer: 'deck', deckTurn: 't1' }), at({ panelAt: 'deck', deckTurn: 't1' })]).toEqual([true, true]);
+		expect([at({ onTurn: true }), at({ drawer: 'song', deckTurn: 't1' })]).toEqual([true, false]);
 	});
 	test('the accessible name carries both lines and opens the line when you are in it', () => {
 		expect(pill({ ...base, me: third })).toMatchObject({

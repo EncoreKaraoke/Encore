@@ -5,6 +5,7 @@ import type { CheckId, HostState, RoomView, Screen, TvStatus } from '$lib/contra
 import type { MyStatus, NowView, PersonView, SongView } from '$lib/party/types';
 import type { Now } from '$lib/contract';
 import { needsFix } from '$lib/client/room/checks';
+import { partShown, type DrawerPart } from '$lib/client/drawer/snaps';
 
 /** The song on stage with its people and song resolved; null when nothing is on or a row hasn't arrived yet. */
 export function nowViewOf(
@@ -123,6 +124,18 @@ export function hintOf(p: {
 
 /** D-26: the beat ring's pulse; null without a tempo (the token's default then). Shared with the TV's beat dots. */
 export { beatMsOf } from '$lib/beat';
+
+/** R5-26: the bar is over your turn on /turn and while On deck itself shows, in the drawer or the wide panel; not
+ *  while that entry shows the song card because On deck has no turn (#5771). */
+export const overTurnOf = (o: {
+	onTurn: boolean;
+	drawer: DrawerPart | undefined;
+	panelAt: DrawerPart | null;
+	deckTurn: string | null;
+}): boolean => {
+	const deck = (at: DrawerPart | null | undefined) => !!at && partShown(at, o.deckTurn) === 'deck';
+	return o.onTurn || deck(o.drawer) || deck(o.panelAt);
+};
 
 /** C-DRW-01: where opening lands. The host opens at the song card (Pause and Skip in two taps); in the line, the
  *  line; else the song. */

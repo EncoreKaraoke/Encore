@@ -18,7 +18,7 @@
 	import PartyLine from '$lib/client/drawer/PartyLine.svelte';
 	import PartyRoom from '$lib/client/drawer/PartyRoom.svelte';
 	import PartyDeck, { deckTurnId } from '$lib/client/turn/PartyDeck.svelte';
-	import type { DrawerPart } from '$lib/client/drawer/snaps';
+	import { partShown, type DrawerPart } from '$lib/client/drawer/snaps';
 	import PartyBecomeHost from '$lib/client/host/PartyBecomeHost.svelte';
 	import PartyTakeHost from '$lib/client/host/PartyTakeHost.svelte';
 	import PartyLocked from '$lib/client/host/PartyLocked.svelte';
@@ -164,7 +164,7 @@
 	});
 	// G-23 (DL-BLD-205): On deck shows only while it has your next turn; otherwise the drawer shows its parts, on the
 	// same entry, and Undo brings it back.
-	const partOf = (at: DrawerPart): DrawerPart => (at === 'deck' && !deckTurnId() ? 'song' : at);
+	const partOf = (at: DrawerPart): DrawerPart => partShown(at, deckTurnId());
 	// G-23-AT-04: your turn on stage takes On deck's entry for You're up (G-24), as `turn.you-up` does from anywhere.
 	$effect(() => {
 		const onDeck = wide ? sided && layout.drawerAt === 'deck' : page.state.drawer === 'deck';
