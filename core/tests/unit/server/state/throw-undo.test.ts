@@ -44,7 +44,12 @@ function room() {
 	const as = (actorSingerId: string, over: Partial<HubDeps> = {}): HubDeps => ({ ...base, actorSingerId, ...over });
 	const now = 1_000_000;
 	const signer = createSigner(undefined, () => now);
-	return { state, as, now, undo: createLineUndo(signer, () => now), playback: createPlayback(signer, () => now) };
+	const undo = createLineUndo(
+		signer,
+		() => now,
+		(u) => state.onRollback(u)
+	);
+	return { state, as, now, undo, playback: createPlayback(signer, () => now) };
 }
 
 /** The undo's last hook throws, as a write that fails after the line moved does. */

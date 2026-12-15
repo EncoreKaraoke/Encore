@@ -4,13 +4,25 @@
 // offline before the service worker holds it still has it for the tap.
 import { t } from '$lib/copy';
 
+/** `reason.ts`'s REASON_GAP_MS, held here too: the fallback runs exactly when that chunk failed to load. */
+const GAP_MS = 1500;
+let fellBackAt = -Infinity;
+
 /** A dimmed control's reason as a toast: `reason`, or the connection's when there is none. A failed import stays
- *  failed, so offline before the chunk came the toast goes out without it (#5757), from the page's own toast module. */
+ *  failed, so offline before the chunk came the toast goes out without it (#5757), from the page's own toast module,
+ *  as `tapReason` would: at most one each 1.5 s, the connection's with its Wifi icon when that loads. */
 export function tapReasonSoon(reason?: string): void {
 	const now = Date.now();
 	void import('./reason').then(
 		(r) => (reason ? r.tapReason(reason, undefined, now) : r.tapOffline(now)),
-		() => import('../toast/toast').then(({ toast }) => toast.info(reason ?? t.state.conn.tapToast))
+		() => {
+			if (now - fellBackAt < GAP_MS) return;
+			fellBackAt = now;
+			const icon = reason ? Promise.resolve(null) : import('../icons/Wifi.svelte').catch(() => null);
+			return Promise.all([import('../toast/toast'), icon]).then(([{ toast }, wifi]) =>
+				toast.info(reason ?? t.state.conn.tapToast, wifi ? { icon: wifi.default } : {})
+			);
+		}
 	);
 }
 

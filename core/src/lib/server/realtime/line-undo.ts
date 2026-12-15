@@ -226,7 +226,7 @@ export function decideUndo(d: Signed, room: RoomRead, actor: string, back: Queue
 	return { kind: 'apply', prepare: { mediaId: back!.mediaId, singerId: back!.singerId } };
 }
 
-export function createLineUndo(signer: Signer, now: () => number) {
+export function createLineUndo(signer: Signer, now: () => number, onRollback: (undo: () => void) => void = () => {}) {
 	// A removed turn's row, kept server-side for as long as its token lives, so the token itself carries only ids.
 	const removed = new Map<string, { entry: QueueEntry; until: number }>();
 	const sweep = () => {
@@ -281,7 +281,12 @@ export function createLineUndo(signer: Signer, now: () => number) {
 					: {}),
 				...(op === 'line.let-others-first' && !entry.deferred ? { undefer: true as const } : {})
 			};
-			if (op === 'line.remove') removed.set(turnId, { entry, until: now() + LINE_UNDO_MS });
+			if (op === 'line.remove') {
+				// A remove that throws keeps no row for a token that never went out (#5740).
+				const had = removed.get(turnId);
+				removed.set(turnId, { entry, until: now() + LINE_UNDO_MS });
+				onRollback(() => (had ? removed.set(turnId, had) : removed.delete(turnId)));
+			}
 			return {
 				id: signer.sign(LINE_UNDO_USE, data, LINE_UNDO_MS),
 				kind: data.kind,

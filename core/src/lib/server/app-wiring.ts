@@ -273,8 +273,10 @@ function roomHooks(app: HubApp, perFrame: HubDepsPerFrame): HubDeps {
 				at: new Date(app.now()).toISOString()
 			});
 		},
-		// One person's phones only (D-07's "said not this time" goes to the inviter alone).
-		noticeTo: (singerId, n) => app.outbox.toSinger(singerId, { t: 'event', e: { kind: 'notice', notice: n } }),
+		// One person's phones only (D-07's "said not this time" goes to the inviter alone), once the command commits: one
+		// that throws took the decline back, so it says nothing (#5774).
+		noticeTo: (singerId, n) =>
+			app.state.afterCommit(() => app.outbox.toSinger(singerId, { t: 'event', e: { kind: 'notice', notice: n } })),
 		now: () => app.now()
 	};
 }

@@ -7,10 +7,14 @@ import { participants, roomLocks, rooms } from '../db/schema';
 import { capText, ulid, type Singer, type Slot } from '../../contract';
 
 /** A host's delete blanks `rooms.host_singer_id` (`SET NULL`); the locks they set go with them (#5429), as on a
- *  release, so a room with no host holds none. */
-function dropHostlessLocks(db: Pick<DB, 'delete' | 'select'>): void {
+ *  release, so a room with no host holds none, nor its Lock everything. */
+function dropHostlessLocks(db: Pick<DB, 'delete' | 'select' | 'update'>): void {
 	const hostless = db.select({ id: rooms.id }).from(rooms).where(isNull(rooms.hostSingerId));
 	db.delete(roomLocks).where(inArray(roomLocks.roomId, hostless)).run();
+	db.update(rooms)
+		.set({ hostLockAll: false })
+		.where(and(isNull(rooms.hostSingerId), eq(rooms.hostLockAll, true)))
+		.run();
 }
 
 /** A singer AS STORED: the wire {@link Singer} plus the `room_id` scoping key, surfaced because the server scopes the roster and in-room name-uniqueness by it. A phone DOES learn its own room id — `/api/join` returns it in the response body deliberately. What strips `room_id` is the ROSTER: {@link SingerRepository.listPublic} (and any other wire projection, e.g. /api/me) drops it, since a roster entry of someone else has no use for it and the public shape is the wire `Singer`. */

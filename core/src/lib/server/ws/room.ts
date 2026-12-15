@@ -138,7 +138,11 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		if (a) send(ws, a);
 		return !!a;
 	}
-	const lineUndo = createLineUndo(app.signer, () => app.now());
+	const lineUndo = createLineUndo(
+		app.signer,
+		() => app.now(),
+		(undo) => state.onRollback(undo)
+	);
 	// #5676: a skip of a break checks the song on stage's lines, read when it reached the stage, and snaps to its beat.
 	const playback = createPlayback(
 		app.signer,
