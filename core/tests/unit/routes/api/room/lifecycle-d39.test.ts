@@ -249,6 +249,20 @@ test('One more song: when its turn finishes the night ends by itself, named for 
 	expect(await ok(await undo(event(maya!.cookies, 'DELETE', ending)))).toEqual({});
 });
 
+test("One more song (#5743): its asker's phone deleted, the request stays, naming nobody, and still ends the night", async () => {
+	const { app, room } = installApp();
+	const [, , ana] = line(app);
+	handlePlayerCommand({ cmd: 'play' }, hub(app));
+	await ok(await end(event(ana!.cookies, 'POST', ending, { when: 'after-next' })));
+	app.singers.delete(ana!.id);
+	expect(app.rooms.endAfter(room.id)).toMatchObject({ turnId: 'e-1', bySingerId: null });
+	handleTelemetry({ entryId: 'e-0', positionSec: 200, ended: true }, hub(app));
+	handleTelemetry({ entryId: 'e-1', positionSec: 200, ended: true }, hub(app));
+	expect(app.state.playback.currentEntryId).toBeNull();
+	expect(endedView(app as never)?.by).toEqual({ singerId: '' });
+	expect(app.rooms.endedBy(room.id)).toBeNull();
+});
+
 test('One more song (#2548): a restart while its turn is on stage still ends the night when that turn ends', async () => {
 	const { app, room } = installApp();
 	const [maya] = line(app);

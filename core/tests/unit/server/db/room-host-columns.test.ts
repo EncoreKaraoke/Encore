@@ -88,3 +88,24 @@ test('releasing the host clears the hosting and its locks', () => {
 	rooms.takeHost(room.id, 's2', T0 + 1);
 	expect(rooms.host(room.id)?.locks).toEqual([]);
 });
+
+test("the host's phone deleted, or pruned, takes their locks; another room's host keeps theirs", () => {
+	const { db, sqlite } = fresh();
+	const rooms = new RoomRepository(db);
+	const singers = new SingerRepository(db);
+	const [a, b] = [rooms.create(T0), rooms.create(T0)];
+	seedRows(db, { participants: ['ha'], room: a.id });
+	seedRows(db, { participants: ['hb'], room: b.id });
+	for (const [room, host] of [
+		[a, 'ha'],
+		[b, 'hb']
+	] as const) {
+		rooms.takeHost(room.id, host, T0);
+		rooms.setHostLocks(room.id, ['skip']);
+	}
+	const locked = () => sqlite.query('SELECT room_id FROM room_locks').all();
+	singers.delete('ha');
+	expect(locked()).toEqual([{ room_id: b.id }]);
+	expect(singers.pruneIdleGuests(T0 + 1)).toEqual(['hb']);
+	expect(locked()).toEqual([]);
+});

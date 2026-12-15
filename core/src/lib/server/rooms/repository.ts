@@ -384,7 +384,8 @@ export class RoomRepository {
 			.update(rooms)
 			.set({
 				endedAt: at,
-				endedBySingerId: who?.singerId ?? null,
+				// `''` is nobody (a One more song whose asker's phone was deleted), never a participant id.
+				endedBySingerId: who?.singerId || null,
 				endedByPersonId: who?.personId ?? null,
 				endedPaused: false
 			})
@@ -427,16 +428,17 @@ export class RoomRepository {
 		this.#db.update(rooms).set({ startedAt: null }).where(eq(rooms.id, id)).run();
 	}
 
-	/** D-39 "One more song, then end": the turn, who asked (a singer) and when; null when none. */
-	endAfter(id: string): { turnId: string; bySingerId: string; at: number } | null {
+	/** D-39 "One more song, then end": the turn, who asked (a singer, null once their phone is deleted: the request
+	 *  stays, blanked) and when; null when none. */
+	endAfter(id: string): { turnId: string; bySingerId: string | null; at: number } | null {
 		const r = this.#row(id);
-		return r?.endAfterTurnId && r.endAfterBySingerId && r.endAfterAt !== null
+		return r?.endAfterTurnId && r.endAfterAt !== null
 			? { turnId: r.endAfterTurnId, bySingerId: r.endAfterBySingerId, at: r.endAfterAt }
 			: null;
 	}
 
 	/** A new or moved One more song turn hasn't reached the stage yet, so this clears `end_after_staged_at` too. */
-	setEndAfter(id: string, v: { turnId: string; bySingerId: string; at: number } | null): void {
+	setEndAfter(id: string, v: { turnId: string; bySingerId: string | null; at: number } | null): void {
 		this.#db
 			.update(rooms)
 			.set({

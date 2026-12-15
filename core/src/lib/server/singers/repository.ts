@@ -3,8 +3,15 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { and, eq, gte, inArray, isNull, lte, notInArray, or, sql } from 'drizzle-orm';
 import type { DB } from '../db/index';
-import { participants } from '../db/schema';
+import { participants, roomLocks, rooms } from '../db/schema';
 import { capText, ulid, type Singer, type Slot } from '../../contract';
+
+/** A host's delete blanks `rooms.host_singer_id` (`SET NULL`); the locks they set go with them (#5429), as on a
+ *  release, so a room with no host holds none. */
+function dropHostlessLocks(db: Pick<DB, 'delete' | 'select'>): void {
+	const hostless = db.select({ id: rooms.id }).from(rooms).where(isNull(rooms.hostSingerId));
+	db.delete(roomLocks).where(inArray(roomLocks.roomId, hostless)).run();
+}
 
 /** A singer AS STORED: the wire {@link Singer} plus the `room_id` scoping key, surfaced because the server scopes the roster and in-room name-uniqueness by it. A phone DOES learn its own room id — `/api/join` returns it in the response body deliberately. What strips `room_id` is the ROSTER: {@link SingerRepository.listPublic} (and any other wire projection, e.g. /api/me) drops it, since a roster entry of someone else has no use for it and the public shape is the wire `Singer`. */
 export type StoredSinger = Singer & { roomId: string; personId: string | null };
@@ -89,7 +96,10 @@ export class SingerRepository {
 	}
 
 	delete(id: string): void {
-		this.#db.delete(participants).where(eq(participants.id, id)).run();
+		this.#db.transaction((tx) => {
+			tx.delete(participants).where(eq(participants.id, id)).run();
+			dropHostlessLocks(tx);
+		});
 	}
 
 	/** Resolve the singer behind a session token (from the cookie), or null. Carries `roomId`; its `sessionToken` is the stored hash. */
@@ -189,12 +199,11 @@ export class SingerRepository {
 			or(isNull(participants.lastSungAt), lte(participants.lastSungAt, cutoff)),
 			notInArray(participants.id, [...new Set(live)])
 		);
-		return this.#db
-			.delete(participants)
-			.where(idle)
-			.returning({ id: participants.id })
-			.all()
-			.map((r) => r.id);
+		return this.#db.transaction((tx) => {
+			const gone = tx.delete(participants).where(idle).returning({ id: participants.id }).all();
+			if (gone.length) dropHostlessLocks(tx);
+			return gone.map((r) => r.id);
+		});
 	}
 
 	/** A ROOM's singers, without session tokens (safe to broadcast). Scoped by `room_id` — feeds room membership and the in-room name-uniqueness check, neither of which may see another room's singers; the broadcast roster is `listTonight`. `room_id` is a server-side key, stripped alongside `sessionToken`. */

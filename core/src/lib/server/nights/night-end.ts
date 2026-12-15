@@ -86,13 +86,14 @@ export function endedView(app: App): EndedState | null {
 /** `RoomView.endAfter`: One more song, then end, while it waits. */
 export function endAfterView(app: NightEndDeps): EndAfterState | null {
 	const e = app.rooms.endAfter(app.activeRoomId);
-	if (!e) return null;
-	const personId = app.singers.byId(e.bySingerId)?.personId;
-	return {
-		turnId: e.turnId,
-		by: personId ? { singerId: e.bySingerId, personId } : { singerId: e.bySingerId },
-		at: iso(e.at)
-	};
+	return e && { turnId: e.turnId, by: askerOf(app, e.bySingerId), at: iso(e.at) };
+}
+
+/** Who asked for One more song; `''` once their phone was deleted (the request stays, #5743), as `endedBy` reads. */
+function askerOf(app: EncoreApp, singerId: string | null): PersonRef {
+	if (!singerId) return { singerId: '' };
+	const personId = app.singers.byId(singerId)?.personId;
+	return personId ? { singerId, personId } : { singerId };
 }
 
 /** Nothing new starts: before the party does (D-39), inside End the night's window (D-23), and once One more song's
@@ -226,8 +227,7 @@ export function settleEndAfter(app: NightEndDeps, setTimer: SetTimer = defaultTi
 		app.outbox.roomChanged();
 		return;
 	}
-	const personId = app.singers.byId(e.bySingerId)?.personId;
-	endNight(app, personId ? { singerId: e.bySingerId, personId } : { singerId: e.bySingerId }, 'now', setTimer);
+	endNight(app, askerOf(app, e.bySingerId), 'now', setTimer);
 }
 
 /** The check on read and the timer's: a window that ran out closes now, once. */
