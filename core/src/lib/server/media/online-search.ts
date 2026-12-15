@@ -83,9 +83,12 @@ export interface OnlineHits {
 	reached: boolean;
 }
 
+/** The sources a search asks and the catalog its hits land in. */
+export type OnlineDeps = Pick<EncoreApp, 'localLibrary' | 'media' | 'mediaById' | 'spotify' | 'youtube' | 'ytmusic'>;
+
 /** Ask the online sources (and the local file index) and materialise each hit into a persisted `Media` row. A hit
  *  already in the catalog (by origin) is that row, never a second one. */
-export async function searchOnline(app: EncoreApp, q: string, only: string | null): Promise<OnlineHits> {
+export async function searchOnline(app: OnlineDeps, q: string, only: string | null): Promise<OnlineHits> {
 	const wants = (source: string) => (only ? only === 'all' || only === source : DEFAULT_SOURCES.has(source));
 	const asked = [
 		wants('youtube') ? app.youtube : undefined,

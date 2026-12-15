@@ -7,6 +7,9 @@ import type { Cookies } from '@sveltejs/kit';
 import { CODE_LENGTH, type ErrorCode, type Slot } from '../../contract';
 import type { JoinPreview, JoinRequest, JoinResult } from '../../contract/join';
 import type { EncoreApp } from '../app';
+import type { NightEndDeps } from '../nights/deps';
+import type { RoomsDeps } from '../rooms/deps';
+import type { SingersDeps, SingersRoomDeps } from './deps';
 import { AddressBucket } from '../people/accounts';
 import { fixturesBuilt, isLoopbackAddress } from '../loopback';
 import { perApp } from '../per-app';
@@ -34,6 +37,8 @@ import {
 
 type Req = { request: Request; url: URL; locals: App.Locals };
 type Jar = Pick<Cookies, 'get' | 'set'>;
+/** A returning join may first take last night's seat out of the room (`leaveRoom`). */
+type JoinDeps = NightEndDeps & SingersRoomDeps & Pick<EncoreApp, 'syncRoom'>;
 
 /** A refusal: the status, the D-01 code, and the detail D-33 names for it. */
 export interface JoinRefusal {
@@ -45,7 +50,7 @@ export interface JoinRefusal {
 
 /** The room a code names, or the refusal: `404 not_found`, `410 code_expired` for a rotated-away code (D-19), or
  *  `410 room_ended` while the active room's End the night waits out its Undo (D-39, #5302). */
-function roomOf(app: EncoreApp, code: string): Room | JoinRefusal {
+function roomOf(app: NightEndDeps, code: string): Room | JoinRefusal {
 	// An End the night whose Undo ran out expires its code now, even if its timer never fired (D-23).
 	settleNightEnd(app);
 	const room = app.rooms.byCode(code);
@@ -59,7 +64,7 @@ const refused = (r: Room | JoinRefusal): r is JoinRefusal => 'status' in r;
 /** This phone's own singer in this room (still here or away, not gone), from its session cookie alone
  *  (`locals.caller.session`), or null. One from before End the night's close (a phone online through it) is not
  *  tonight's: Join again gives the phone a new singer (#4740). */
-function cookieSinger(app: EncoreApp, me: StoredSinger | undefined, roomId: string): StoredSinger | null {
+function cookieSinger(app: SingersDeps, me: StoredSinger | undefined, roomId: string): StoredSinger | null {
 	if (!me || me.roomId !== roomId) return null;
 	const { here, away } = roomMembership(app, roomId, { lastNight: true });
 	return [...here, ...away].some((s) => s.id === me.id) ? me : null;
@@ -82,7 +87,7 @@ const joinLimit = perApp('join.limit', () => ({ bucket: new AddressBucket(), pro
  *  loopback request carrying a forwarding header is a proxy on this machine relaying phones, so it is limited. Only a
  *  fixture build has the exemption at all: in a release build a same-box proxy that drops those headers would make
  *  every phone loopback (#3934 review). */
-export function joinRateLimit(app: EncoreApp, address: string, request: Request): JoinRefusal | null {
+export function joinRateLimit(app: Pick<EncoreApp, 'now'>, address: string, request: Request): JoinRefusal | null {
 	const limit = joinLimit(app);
 	if (isLoopbackAddress(address)) {
 		const proxied = request.headers.has('x-forwarded-for') || request.headers.has('forwarded');
@@ -100,7 +105,7 @@ export function joinRateLimit(app: EncoreApp, address: string, request: Request)
 }
 
 /** `GET /api/join/{code}`. `you` comes only from this request's cookies; nothing the client sends can produce it. */
-export function joinPreview(app: EncoreApp, code: string, address: string, req: Req): JoinPreview | JoinRefusal {
+export function joinPreview(app: NightEndDeps, code: string, address: string, req: Req): JoinPreview | JoinRefusal {
 	const bucket = previewBucket(app);
 	if (!bucket.take(address, app.now()))
 		return { status: 429, code: 'rate_limited', retryAfter: bucket.retryAfter(address, app.now()) };
@@ -159,7 +164,7 @@ function callerOf(body: JoinRequest, cookies: Jar, address: string): string {
 		.digest('hex');
 }
 const answeredByApp = perApp('join.answered', () => new Map<string, Answered>());
-function answered(app: EncoreApp): Map<string, Answered> {
+function answered(app: Pick<EncoreApp, 'now'>): Map<string, Answered> {
 	const m = answeredByApp(app);
 	const now = app.now();
 	// Insertion order is time order: drop the expired from the front, and the oldest past the cap.
@@ -173,13 +178,16 @@ function answered(app: EncoreApp): Map<string, Answered> {
 /** What a join hands back: the result, and the session token the route sets as `encore_singer`. */
 export type Joined = { ok: true; result: JoinResult; token: string } | ({ ok: false } & JoinRefusal);
 
-function meOfSinger(app: EncoreApp, singer: { id: string; displayName: string; slot: Slot; personId?: string | null }) {
+function meOfSinger(
+	app: SingersDeps & RoomsDeps,
+	singer: { id: string; displayName: string; slot: Slot; personId?: string | null }
+) {
 	const me = meViewOf(singer, hostNow(app), app.now(), inviteViews(app));
 	return singer.personId ? { ...me, personId: singer.personId, kept: true } : me;
 }
 
 /** `POST /api/join`. A first-time join mints a singer; a returning one is proved by this phone's cookies only (R1). */
-export function join(app: EncoreApp, body: JoinRequest, cookies: Jar, req: Req, address: string): Joined {
+export function join(app: JoinDeps, body: JoinRequest, cookies: Jar, req: Req, address: string): Joined {
 	const caller = callerOf(body, cookies, address);
 	const memo = answered(app).get(body.opId);
 	// An answer whose session has ended since (Leave, Remove) is no answer to replay: the join runs again.
@@ -240,7 +248,7 @@ export function join(app: EncoreApp, body: JoinRequest, cookies: Jar, req: Req, 
 
 /** `doJoin`, its throws turned into D-33's refusals. */
 function tryJoin(
-	app: EncoreApp,
+	app: Parameters<typeof doJoin>[0],
 	input: Parameters<typeof doJoin>[1]
 ): { ok: true; singer: ReturnType<typeof doJoin>['singer'] } | ({ ok: false } & JoinRefusal) {
 	try {

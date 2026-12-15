@@ -1,7 +1,7 @@
 // D-34: your own `MeView` over HTTP, as the snapshot builds it, with the account fields only this request can tell:
 // `kept` is this phone's device cookie naming your person, not merely having one (a person kept elsewhere reads false).
 import type { MeView } from '../../contract';
-import type { EncoreApp } from '../app';
+import type { RoomsDeps } from '../rooms/deps';
 import type { SingersDeps } from './deps';
 import type { Caller } from '../http/caller';
 import { meViewOf } from '../realtime/room-snapshot';
@@ -30,7 +30,7 @@ export function accountsOf(app: SingersDeps, ids: () => string[]): (singerId: st
 	};
 }
 
-export function meFor(app: EncoreApp, singer: StoredSinger, caller: Caller): MeView {
+export function meFor(app: SingersDeps & RoomsDeps, singer: StoredSinger, caller: Caller): MeView {
 	// #5274: the admin's own phone, from its admin session cookies (the admin door's check), never a client claim.
 	const me = { ...meViewOf(singer, hostNow(app), app.now(), inviteViews(app)), isAdmin: caller.isAdmin };
 	const personId = singer.personId;
