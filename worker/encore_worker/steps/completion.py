@@ -53,8 +53,11 @@ def serves_cohere(config: Config, checkpoint: str) -> bool:
     return config.asr_engine == ml.COHERE_MODEL and checkpoint == config.asr_model
 
 
-def asr_reported(job: JobRef, config: Config) -> str:
-    """The `asrModel` a completion reports: `cohere` where Cohere serves the job, else its checkpoint."""
+def asr_reported(job: JobRef, config: Config, ran: str | None = None) -> str:
+    """The `asrModel` a completion reports: the model the ASR tier named (`ran`: whisper's checkpoint where
+    Cohere handed it the song, #5742), else `cohere` where Cohere serves the job, else its checkpoint."""
+    if ran is not None:
+        return ran
     checkpoint = asr_model_of(job, config.asr_model)
     return ml.COHERE_MODEL if serves_cohere(config, checkpoint) else checkpoint
 
@@ -200,7 +203,7 @@ def _align_facts(
         # The VAD's threads THIS job ran at: the boot measurement's pick once it has run, overwriting hello's.
         **({"vadThreads": vad_threads} if vad_threads else {}),
         "noLyrics": outcome.no_lyrics,
-        "asrModel": asr_reported(job, config),
+        "asrModel": asr_reported(job, config, outcome.asr_model),
         # The English bundle it aligned on (D-15 B5), when it was the job's or this box's own setting rather
         # than the device default; another language may route to its own bundle, which the trail notes.
         **({"aligner": bundle} if (bundle := aligner_of(job, config.align_model)) else {}),

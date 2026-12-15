@@ -1577,12 +1577,15 @@ without a dependency, so there it reads `peak rss`, which shows growth but never
 ### 9.5 The ASR engine picks itself
 
 **A box with the RAM runs Cohere Transcribe 2.0 as its ASR, and every other box keeps whisper base** (#5700,
-`hardware.resolve_asr_engine`). `ENCORE_ASR_ENGINE` (`whisper` or `cohere`) wins. Unset, the pick is
+`hardware.resolve_asr_engine`). `ENCORE_ASR_ENGINE` (`whisper` or `cohere`) wins, except that `cohere`
+runs whisper when transformers has no Cohere, since every job would fail to load it. Unset, the pick is
 Cohere on a CPU box whose RAM holds its jobs at `ONE_JOB_RAM_GB` (11.5 GiB) each plus `COHERE_RAM_GB`
 (16 GiB), so 27.5 GiB at one job and 39 at two. It stays whisper when `ENCORE_ASR_MODEL` names another
-checkpoint, off CPU (unmeasured), offline with the weights uncached, or when transformers predates 5.27.
-The startup log's `asr engine` line and hello's `asrEngine` say which, and an align attempt's `asrModel`
-reads `cohere` where Cohere served it.
+checkpoint, off CPU (unmeasured), offline with the weights uncached or refused, or when transformers
+predates 5.27. A slot count core sets later (`worker:config`) is held to the same RAM bar on a box that
+picked Cohere this way. The startup log's `asr engine` line and hello's `asrEngine` say which, and an
+align attempt's `asrModel` reads what transcribed it: `cohere`, or whisper's checkpoint for a song Cohere
+handed to whisper (#5742).
 
 **Cohere replaces exactly what nobody chose.** Core stamps its default `base` on every align job, so Cohere
 serves the box's own checkpoint (`completion.serves_cohere`), and a job naming another whisper gets it.

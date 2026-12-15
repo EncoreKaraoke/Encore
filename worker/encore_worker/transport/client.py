@@ -129,6 +129,9 @@ class Client:
     #: Whether this box has a torch device (`hardware.has_device` on the boot probe), so a device it cannot
     #: run on is refused before it is saved and reloaded on every boot. None takes any device (a test).
     has_device: Callable[[str], bool] | None = None
+    #: Why this box may not run `n` jobs at once, or None: the RAM bar the boot pick of Cohere was made at
+    #: (`hardware.cohere_jobs_refusal`). None takes any count.
+    jobs_refusal: Callable[[int], str | None] | None = None
     #: The compute slots core set live (`worker:config`), None for the boot pick (`Config.concurrency`).
     live_concurrency: int | None = None
     _socket: Socket | None = field(default=None, init=False)
@@ -489,6 +492,8 @@ class Client:
         device = restart.get("ENCORE_DEVICE")
         if device is not None and self.has_device is not None and not self.has_device(device):
             return f"this box has no {device} device"
+        if cfg.concurrency and self.jobs_refusal is not None and (why := self.jobs_refusal(cfg.concurrency)):
+            return why
         if restart and self.restart_with is None:
             return "changing the device or threads needs a restart, which this worker cannot do itself"
         if restart and self._running:

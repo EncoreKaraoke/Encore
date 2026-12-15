@@ -517,6 +517,12 @@ async def main() -> None:
         load_model=lambda kind, model: load_model(adapters, config, kind, model),
         restart_with=restart_with,
         has_device=lambda device: hardware.has_device(device, report),
+        # Cohere picked on RAM at boot keeps that bar for a slot count core sets later; set by hand, it runs.
+        jobs_refusal=(
+            (lambda jobs: hardware.cohere_jobs_refusal(jobs, ram_gb))
+            if config.asr_engine == "cohere" and "asrEngine" not in hand_set
+            else None
+        ),
     )
 
     # ONE registration, before any job: `DBOS.workflow` mutates a global registry. The steps are supplied as

@@ -61,6 +61,28 @@ def test_the_setting_wins_both_ways() -> None:
     assert _pick(128.0, configured="whisper").name == "whisper"
 
 
+def test_cohere_set_by_hand_without_cohere_in_transformers_runs_whisper() -> None:
+    picked = _pick(128.0, configured="cohere", available=False)
+    assert picked.name == "whisper" and "has no Cohere" in picked.why
+
+
+def test_a_later_slot_count_is_held_to_the_boot_ram_bar() -> None:
+    one = hardware.cohere_ram_need(1)
+    assert hardware.cohere_jobs_refusal(1, one) is None
+    assert "needs" in (hardware.cohere_jobs_refusal(2, one) or "")
+    assert hardware.cohere_jobs_refusal(4, None) is None, "unknown RAM refuses nothing"
+
+
+def test_a_cached_folder_cohere_refuses_is_an_offline_gap(monkeypatch: pytest.MonkeyPatch) -> None:
+    pytest.importorskip("huggingface_hub")
+
+    def refused(*, local_only: bool = False) -> str:
+        raise ml.ModelUnavailable("holds extra.bin, which Encore does not load")
+
+    monkeypatch.setattr(ml, "_cohere_folder", refused)
+    assert ml.cohere_offline_gap() == "holds extra.bin, which Encore does not load"
+
+
 def test_the_boot_profile_reports_the_engine_and_why() -> None:
     profile = hardware.resolve_profile(
         concurrency=1, threads=None, demucs_jobs=None, asr_compute=None, warmup=False, device="cpu",
@@ -84,6 +106,8 @@ def test_cohere_serves_what_nobody_chose_and_a_named_checkpoint_gets_whisper() -
     assert asr_reported(_job(), box) == "cohere"
     assert asr_reported(_job(asrModel="small"), box) == "small"
     assert asr_reported(_job(asrModel="base"), Config(asr_model="base", asr_engine="whisper")) == "base"
+    # #5742: what the ASR tier ran wins, so whisper's fallback for a language Cohere doesn't read is base.
+    assert asr_reported(_job(asrModel="base"), box, "base") == "base"
 
 
 def test_cohere_languages_are_its_fourteen_by_their_base_code() -> None:

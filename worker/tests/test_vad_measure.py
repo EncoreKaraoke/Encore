@@ -228,7 +228,7 @@ def test_a_jobs_own_asr_model_runs_at_the_measured_count(monkeypatch: pytest.Mon
 
 
 def test_an_align_job_reports_the_count_its_voice_detection_ran_at() -> None:
-    outcome = SimpleNamespace(no_lyrics=False, sync_mode="words", published=None)
+    outcome = SimpleNamespace(no_lyrics=False, sync_mode="words", published=None, asr_model=None)
     job = SimpleNamespace(param_str=lambda k: None, params={})
     config = Config.from_env({})
     facts = completion._align_facts(job, config, outcome, vad_threads=8)  # type: ignore[arg-type]

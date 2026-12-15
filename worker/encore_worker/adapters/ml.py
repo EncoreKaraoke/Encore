@@ -27,7 +27,7 @@ from encore_worker.adapters.ports import InfraFault, Transcribed
 from encore_worker.domain.document import Segment
 from encore_worker.host import memory
 from encore_worker.host.hardware import ASR_BATCH, ASR_THREADS_CAP
-from encore_worker.host.mlrt import ML_LOCK, at_threads, threads_for
+from encore_worker.host.mlrt import ML_LOCK, TORCH_THREADS, at_threads, threads_for
 
 #: (device, checkpoint) -> loaded handle. MODEL WEIGHTS ONLY; only alignment bundles are evicted, least
 #: recently used past `keep` (`_cached_align`; docs/arch/04-alignment.md §3.1, 05-worker.md §9.4).
@@ -869,6 +869,8 @@ def cohere_offline_gap() -> str | None:
         _cohere_folder(local_only=True)
     except LocalEntryNotFoundError:
         return "Cohere Transcribe isn't cached and this worker is offline"
+    except ModelUnavailable as refused:  # a cached folder it refuses is no use offline either
+        return str(refused)
     return None
 
 
@@ -937,7 +939,8 @@ class CohereTranscriber:
         inputs = processor.apply_transcription_request(audio, language=language).to(
             "cpu", dtype=torch.float32
         )
-        with torch.inference_mode():
+        # `TORCH_THREADS`, as `threads_for` holds it: an emission pass beside it may not move torch's count.
+        with TORCH_THREADS, torch.inference_mode():
             out = model.generate(**inputs)
         said = processor.decode(out, skip_special_tokens=True, audio_chunk_index=inputs["audio_chunk_index"])
         return str(said[0] if isinstance(said, list | tuple) else said).strip()
