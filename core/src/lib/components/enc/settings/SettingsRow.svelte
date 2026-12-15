@@ -85,6 +85,7 @@
 	import { untrack, type Snippet } from 'svelte';
 	import type { LockView } from '$lib/party/types';
 	import { t } from '$lib/copy';
+	import { tapReasonSoon } from '$lib/components/enc/disclosure/tap-offline';
 	import { errorCopy } from '$lib/copy/errors';
 	import { SEP } from '$lib/copy/sep';
 	import { party } from '$lib/party/store.svelte';
@@ -180,11 +181,8 @@
 	const shownReason = $derived(quiet ? undefined : disabledReason);
 	function softTap(e: MouseEvent): void {
 		e.preventDefault();
-		const now = Date.now();
 		// Loaded on the tap, as C8's: the toast stays out of every screen that only draws a row.
-		void import('$lib/components/enc/disclosure/reason').then((r) =>
-			tapReason ? r.tapReason(tapReason, undefined, now) : r.tapOffline(now)
-		);
+		tapReasonSoon(tapReason);
 	}
 
 	// C-SET-01: the value shows at once, the control shows Saving…, then ✓ Saved for 2 s; a failure rolls it back.
