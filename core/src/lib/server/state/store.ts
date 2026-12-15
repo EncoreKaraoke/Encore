@@ -256,7 +256,13 @@ export class AuthoritativeState {
 			});
 		} catch (err) {
 			this.#afterCommit = [];
-			for (const undo of this.#onRollback.splice(0).reverse()) undo();
+			// An undo that throws is logged: the rest, and the restore below, still run, and the command's own error is thrown.
+			for (const undo of this.#onRollback.splice(0).reverse())
+				try {
+					undo();
+				} catch (undoErr) {
+					console.error(`[state] undoing a command that threw: ${errorLine(undoErr)}`);
+				}
 			this.#entries = was.entries;
 			this.#playback = was.playback;
 			this.#rev = was.rev;

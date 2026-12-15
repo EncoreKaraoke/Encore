@@ -1038,8 +1038,10 @@ queue and playback state was actually lost.
       the ack's rev is the command's own.
     - Room memory outside the line waits for the commit too (#5721). A TV notice is added just before the
       command's broadcast (`ws/room.ts` `onCommit`), and a phone's `event` frame (a notice, a phase prompt) goes after it
-      (`afterCommand`). Memory a command changes outside the store registers its own undo with `state.onRollback`,
-      which runs, newest first, only when the command throws (#5725): a cheer's count, and `app.phases`' held or due
+      (`afterCommand`), on the wire too: the socket's frame window is flushed before an `event` frame (#5731).
+      Memory a command changes outside the store registers its own undo with `state.onRollback`, which runs, newest
+      first, only when the command throws (#5725); an undo that throws is logged, and the rest and the store's own
+      restore still run. The undos: a cheer's count, and `app.phases`' held or due
       switch, whose stored half the transaction rolls back; the TV's cards (`tv/holds.ts`); and the room's stage
       (`realtime/stage-room.ts` `roomOf`, saved once per command, the first time it is reached, #5727). A stage timer
       the command armed finds its count gone after the undo and does nothing.

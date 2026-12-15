@@ -1,5 +1,5 @@
 // #5428 slice 4: the line is written as a row diff, at once or at the end of its command's one transaction.
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import type { Database } from 'bun:sqlite';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { hydrate } from '$lib/server/db/migrate';
@@ -150,6 +150,8 @@ test('a command that throws leaves the database and the line in memory as they w
 	state.applyQueueOp({ op: 'line.add', entry: entry('a', 1) });
 	const before = { entries: state.entries, playback: state.playback, rev: state.rev };
 	const sent: string[] = [];
+	const logged: string[] = [];
+	const err = spyOn(console, 'error').mockImplementation((line: unknown) => void logged.push(String(line)));
 	expect(() =>
 		state.atomically(() => {
 			state.applyQueueOp({ op: 'line.add', entry: entry('b', 2) });
@@ -157,12 +159,20 @@ test('a command that throws leaves the database and the line in memory as they w
 			state.afterCommit(() => sent.push('broadcast'));
 			// #5725: memory outside the store goes back too, newest first.
 			state.onRollback(() => sent.push('undo 1'));
+			// One undo that throws stops neither the others nor the restore, and the command's error is the one thrown.
+			state.onRollback(() => {
+				throw new Error('undo broke');
+			});
 			state.onRollback(() => sent.push('undo 2'));
 			// A callback's own write, as a sung record or a job is.
 			db.update(media).set({ title: 'changed' }).run();
 			throw new Error('part-way');
 		})
 	).toThrow('part-way');
+	err.mockRestore();
+	expect(logged).toHaveLength(1);
+	expect(logged[0]).toContain('[state] undoing a command that threw');
+	expect(logged[0]).toContain('undo broke');
 	expect(onDisk(db)).toHaveLength(1);
 	expect(titles(db)).not.toContain('changed');
 	// #5428 slice 6: memory is rolled back with the disk, and what waited for the commit is dropped.

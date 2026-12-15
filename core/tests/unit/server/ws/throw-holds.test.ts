@@ -21,6 +21,7 @@ const { getApp } = await import('$lib/server/app');
 const { createTvChannel } = await import('$lib/server/ws/tv');
 const { createRoomChannel } = await import('$lib/server/ws/room');
 const { emitNowPlaying } = await import('$lib/server/realtime/player');
+const { doLeave } = await import('$lib/server/singers/leave');
 
 type Frame = {
 	t?: string;
@@ -38,6 +39,7 @@ interface Client {
 let server: Server<SocketData>;
 let room: ReturnType<typeof createRoomChannel>;
 let ana: { id: string; sessionToken: string };
+let boId: string;
 let phoneWs: Ws | undefined;
 let phone: Client;
 let tv: Client;
@@ -77,13 +79,17 @@ async function connect(query: string): Promise<Client> {
 	return client;
 }
 
+// This file's app. By the cleanup, `ownApp()` has put the one before it back, so `getApp()` is not it (#5732).
+let owned: ReturnType<typeof getApp>;
+
 beforeAll(async () => {
-	const app = getApp();
+	const app = (owned = getApp());
 	seedRows(app.db, { media: ['m1'] });
 	const tvChannel = createTvChannel(app);
 	room = createRoomChannel(app, tvChannel);
 	ana = app.singers.create('Ana', 1, app.now(), app.activeRoomId);
 	const bo = app.singers.create('Bo', 2, app.now(), app.activeRoomId);
+	boId = bo.id;
 	server = Bun.serve<SocketData>({
 		port: 0,
 		hostname: '127.0.0.1',
@@ -110,6 +116,11 @@ beforeAll(async () => {
 				if (room.envelope(ws, decoded, deps) || decoded === null || typeof decoded !== 'object') return;
 				if (ws.data.role === 'tv') tvChannel.message(ws, decoded as ClientEvent, deps);
 			},
+			// As server.ts: a TV's pong is it heard. Without it the TV, silent after its hello, is dropped 6 s in
+			// (`TV_SILENT_MS`), and a slow run's later tests hear nothing on it (#5732).
+			pong(ws: Ws) {
+				if (ws.data.role === 'tv') tvChannel.ponged(ws);
+			},
 			close(ws: Ws) {
 				if (ws.data.role === 'tv') tvChannel.close(ws);
 				room.close(ws);
@@ -134,8 +145,8 @@ beforeAll(async () => {
 afterAll(() => {
 	phone?.ws.close();
 	tv?.ws.close();
-	getApp().state.hydrate([], null);
-	getApp().state.setPlayback({ currentEntryId: null, isPlaying: false, positionSec: 0 });
+	owned?.state.hydrate([], null);
+	owned?.state.setPlayback({ currentEntryId: null, isPlaying: false, positionSec: 0 });
 	void server?.stop(true);
 	if (envBefore.data === undefined) delete process.env.DATA_DIR;
 	else process.env.DATA_DIR = envBefore.data;
@@ -294,9 +305,35 @@ test("a switch held for the song's end, landing in a command that threw, tells n
 		[pAt, tAt] = [phone.frames.length, tv.frames.length];
 		app.state.atomically(handOff);
 		expect(await until(() => events(phone, pAt, 'notice')[0])).toBeDefined();
+		// #5731: on the wire, the hand-off's delta lands before the notice that describes it.
+		const kinds = phone.frames.slice(pAt).map((f) => f.t);
+		expect(kinds.indexOf('delta')).toBeGreaterThan(-1);
+		expect(kinds.indexOf('delta')).toBeLessThan(kinds.indexOf('event'));
 		expect(await until(() => phaseNotice(tAt)[0])).toBeDefined();
 	} finally {
 		landed.mockRestore();
 		picker.mockRestore();
 	}
+});
+
+// After the phase test: Bo leaves the room.
+test("#5731: a one-person event (Bo's leave declines Ana's duet ask) lands after the delta that ends the ask", async () => {
+	const app = getApp();
+	app.state.applyQueueOp({
+		op: 'line.add',
+		entry: { id: 'a1', singerId: ana.id, mediaId: 'm1', status: 'queued', rotationSeq: 1, addedAt: 1 }
+	});
+	app.state.applyQueueOp({
+		op: 'duet.invite',
+		id: 'a1',
+		to: boId,
+		expiresAt: new Date(app.now() + 60_000).toISOString()
+	});
+	await settle();
+	const pAt = phone.frames.length;
+	doLeave(app, boId);
+	expect(await until(() => events(phone, pAt, 'notice')[0])).toBeDefined();
+	const kinds = phone.frames.slice(pAt).map((f) => f.t);
+	expect(kinds.indexOf('delta')).toBeGreaterThan(-1);
+	expect(kinds.indexOf('delta')).toBeLessThan(kinds.indexOf('event'));
 });
