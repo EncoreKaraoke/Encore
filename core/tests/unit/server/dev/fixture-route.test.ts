@@ -51,8 +51,8 @@ function moment(name: string, served = true) {
 	for (const t of s.turns) if (t.place !== null) t.etaMin ??= expect.any(Number);
 	// G-24: the song on stage reads its words from the door (`fixtureLyricDoc`).
 	if (s.now) s.now.lyricsUrl = `/api/tv/turns/${s.now.turnId}/lyrics`;
-	// G-26: the song on stage has its guide voice.
-	for (const song of s.songs) if (song.id === s.now?.songId) song.hasGuide = true;
+	// G-26, G-23: the song on stage and every made song have their guide voice (#5784).
+	for (const song of s.songs) if (song.id === s.now?.songId || song.state === 'ready') song.hasGuide = true;
 	if (name === 'theo') s.songs.push(expect.objectContaining({ id: 'islands' }));
 	// T-04 §8: the song on stage has a tempo; D-44 Song colours (#2558): Theo's has a palette.
 	if (s.now)
@@ -309,6 +309,9 @@ describe('moments (01 §7.1)', () => {
 			const s = buildFixture(r, T).snapshot;
 			expect(s.songs.find((x) => x.id === s.now?.songId)?.hasGuide).toBe(true);
 		}
+		// #5784: On deck's song is made, so its preset is offered too (duet: Sam's Valerie is next).
+		const duet = buildFixture(req({ at: 'duet' }), T).snapshot;
+		expect(duet.songs.find((x) => x.id === 'valerie')).toMatchObject({ state: 'ready', hasGuide: true });
 	});
 
 	test("every fixture keys a person by singerId, the contract's Person key, and carries no id", () => {

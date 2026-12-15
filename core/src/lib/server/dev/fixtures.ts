@@ -184,8 +184,11 @@ export function readMoment(at: Moment, hidden?: ReadonlySet<string>, joined = fa
 	snapshot.room.screens ??= SCREENS.map((s) => ({ ...s }));
 	snapshot.room.settings ??= toRoomSettings(DEFAULT_ROOM_SETTINGS);
 	if (snapshot.me) snapshot.me.tonight ??= [];
-	// G-26: the song on stage has its guide voice, as every prototype song does (its sheet offers Off, Low and Full).
-	for (const song of snapshot.songs) if (song.id === snapshot.now?.songId) song.hasGuide = true;
+	// G-26, G-23: a made song has its guide voice, as every prototype song does (the Sound sheet and On deck offer Off,
+	// Low and Full; #5784 dims On deck's for a made song without one).
+	for (const song of snapshot.songs) {
+		if (song.id === snapshot.now?.songId || song.state === 'ready') song.hasGuide = true;
+	}
 	// The moments' files name who's cheering by singer id ("jo"); the wire, as the room's own tally, by first name.
 	if (snapshot.cheers) {
 		const first = new Map(snapshot.people.map((p) => [p.singerId, p.firstName]));

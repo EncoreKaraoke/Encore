@@ -8,6 +8,11 @@ export function deckWhen(stage: { title: string } | null, etaMin: number | null)
 	return etaMin === null ? after : after + t.turn.deck.about(etaMin);
 }
 
+/** #5784: a made song with no guide mix (`hasGuide` is `hasGuidingTrack`, #5783) offers no guide. One still being made
+ *  may get one, and an unknown song says nothing. */
+export const noGuideOf = (song: { state: string; hasGuide: boolean } | undefined): boolean =>
+	song?.state === 'ready' && !song.hasGuide;
+
 /** G-23 §6: the guide word's level on the wire (D-37). */
 export const GUIDE_LEVEL = { off: 0, low: 0.5, full: 1 } as const;
 

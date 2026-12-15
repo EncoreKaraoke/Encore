@@ -28,7 +28,7 @@
 	import { startSwap } from '$lib/client/songs/swap.svelte';
 	import type { Turn } from '$lib/contract/state';
 	import Deck from './Deck.svelte';
-	import { deckPrefsOf, deckWhen } from './deck';
+	import { deckPrefsOf, deckWhen, noGuideOf } from './deck';
 
 	const offline = $derived(connectionBanner.showFor === 'offline');
 	const deckId = $derived(deckTurnId() ?? undefined);
@@ -145,6 +145,7 @@
 			keyChange={party.keyChange}
 			keyUnmade={!!deckTurn.keyUnmade && deckTurn.keyShift === deckPrefs.keyShift}
 			guideLevel={deckPrefs.guideLevel}
+			noGuide={noGuideOf(party.songs.get(deckTurn.songId))}
 			ready={deckTurn.ready}
 			waitingFor={stage?.singer ?? null}
 			open={deckTurn.duet?.state === 'open'}
