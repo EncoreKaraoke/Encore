@@ -213,10 +213,7 @@ async function stage(world: World, tracks: { title: string; q: string }[] = [TRA
 	// Not the fixture's 8 s: on a slow runner an 8 s song ended mid-`shiftTo`, unmounting the keycaps for good (#2210),
 	// and on the nightly's runner 60 s ran out the same way (the keycap "detached from the DOM", Nov 28 – Dec 3).
 	const worker = await startFakeWorker(world, { seconds: SONG_SECS });
-	const phone = await world.openPhone('P3Singer');
-	// The join opened the phone's socket before anything could watch it, so one reload opens the one that is watched.
-	watchKeyFrames(phone);
-	await phone.reload();
+	const phone = await world.openPhone('P3Singer', { beforeJoin: watchKeyFrames });
 	await openBrowseFromHome(phone);
 	// The TV first: a song that comes on stage with no TV holds at its start (#5513), with no search on its phone.
 	const tv = await world.openTv();

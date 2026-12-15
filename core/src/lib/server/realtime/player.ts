@@ -6,6 +6,7 @@ import {
 	clampGuideLevel,
 	hasGuidingTrack,
 	inLine,
+	isPlayable,
 	type PlayerCommand,
 	type QueueEntry,
 	type PlaybackState,
@@ -901,11 +902,12 @@ export function handlePlayerCommand(
 			advance(deps, cmd.sung ? 'finished' : 'skipped');
 			break;
 		case 'key': {
-			// Only for a song whose stems are ready — nothing to re-pitch before separation. `isEntryReady`
-			// resolves the media itself and is false when there is none, so no separate lookup is needed.
-			// #5755: a key the song can't take yet is refused, not acked: an ack would show a key that never moved.
+			// Only for a song whose stems are ready — nothing to re-pitch before separation. Its lyrics don't matter: a
+			// lyrics fix on the song on stage re-times them, and the key still applies (#5755). A key the song can't take
+			// is refused, not acked: an ack would show a key that never moved.
 			const cur = state.entries.find((e) => e.id === state.playback.currentEntryId);
-			if (!cur || !isEntryReady(cur, deps.mediaById)) {
+			const media = cur && deps.mediaById.get(cur.mediaId);
+			if (!cur || !media || !isPlayable(media)) {
 				sendToOrigin?.({ type: 'player:stale', cmd: cmd.cmd });
 				return 'stale';
 			}

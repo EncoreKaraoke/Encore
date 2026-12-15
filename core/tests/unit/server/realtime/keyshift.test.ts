@@ -108,8 +108,12 @@ test('key is refused on a file song whose stems are not ready yet', () => {
 	expectRefused({ cmd: 'key', semitones: 4, entryId: 'q1' }, 'm-processing');
 });
 
-test('key is refused on a separated song whose lyrics are not ready yet (#5755)', () => {
-	expectRefused({ cmd: 'key', semitones: 1, entryId: 'q1' }, 'm-no-lyrics');
+test('key applies on a separated song whose lyrics are being re-timed (#5755)', () => {
+	const { state, deps } = harness();
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm-no-lyrics') });
+	state.setPlayback({ currentEntryId: 'q1' });
+	expect(handlePlayerCommand({ cmd: 'key', semitones: 1, entryId: 'q1' }, deps)).toBeNull();
+	expect(state.playback.keyShift).toBe(1);
 });
 
 test('guide is refused on a song with no guide track', () => {
