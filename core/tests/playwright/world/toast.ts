@@ -7,9 +7,12 @@ import { en } from '$lib/copy/en';
 export const toast = (page: Page): Locator => page.locator('[data-region="toast-shown"]');
 
 /** The toast saying `text`. A toast's line is a DotLine (DL-BLD-78, #4111): each dot is a `::before` with empty alt
- *  text, so the toast's text is its items run together, and `getByText` on the dotted copy finds nothing. */
+ *  text, so the toast's text is its items run together, and `getByText` on the dotted copy finds nothing. The toast
+ *  itself, not sonner's item: offline before the toaster chunk loads, EncToaster draws it bare, with no sonner (#5726). */
 export const toastSaying = (page: Page, text: string): Locator =>
-	page.locator('[data-sonner-toast]').filter({ hasText: splitDots(text).join('') });
+	toast(page)
+		.locator('[data-region="toast"]')
+		.filter({ hasText: splitDots(text).join('') });
 
 /** S-01 §6, AT-08: a control dimmed by the connection stays in the Tab order (aria-disabled, never `disabled`), and a
  *  tap says why in a toast. */
