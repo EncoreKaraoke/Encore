@@ -673,6 +673,8 @@ export interface SkippedAs {
 	intro: boolean;
 	paused: boolean;
 	pausedBy: string | null;
+	/** The key and guide the room had set it to (#5674), which its Undo keeps rather than the turn's own (#5743). */
+	sound: Pick<PlaybackState, 'keyShift' | 'guideLevel' | 'bakedKey'>;
 }
 
 /** The song on stage as `SkippedAs`, read before the skip moves the stage on. A failure hold reads as playing, as its
@@ -680,7 +682,8 @@ export interface SkippedAs {
 export function skippedAs(deps: HubDeps, positionSec: number): SkippedAs {
 	const p = deps.state.playback;
 	const intro = p.startedAt == null && !p.heldUntilMs;
-	return { positionSec, intro, paused: !intro && !p.isPlaying && !p.heldUntilMs, pausedBy: p.pausedBy ?? null };
+	const sound = { keyShift: p.keyShift, guideLevel: p.guideLevel, bakedKey: p.bakedKey };
+	return { positionSec, intro, paused: !intro && !p.isPlaying && !p.heldUntilMs, pausedBy: p.pausedBy ?? null, sound };
 }
 
 /** Undo of a skip (D-38, R3-01): the skipped turn, from the row kept when it was skipped, back on stage as it was
@@ -699,7 +702,7 @@ export function unskip(deps: HubDeps, skipped: QueueEntry, successorId: string |
 	state.applyQueueOp({ op: 'status', id: skipped.id, status: 'playing' });
 	delete roomOf(state).introFor;
 	delete roomOf(state).pausedIntro;
-	const back = { ...songStart(skipped, deps), currentEntryId: skipped.id };
+	const back = { ...songStart(skipped, deps), ...was.sound, currentEntryId: skipped.id };
 	if (was.intro) {
 		// Its singer hadn't started it: the intro again, as `beginIntro` gives any song that becomes the one on stage.
 		state.setPlayback({ ...back, isPlaying: true });

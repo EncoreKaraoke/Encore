@@ -1045,6 +1045,17 @@ queue and playback state was actually lost.
       switch, whose stored half the transaction rolls back; the TV's cards (`tv/holds.ts`); and the room's stage
       (`realtime/stage-room.ts` `roomOf`, saved once per command, the first time it is reached, #5727). A stage timer
       the command armed finds its count gone after the undo and does nothing.
+    - The rest of a command's memory goes back the same way (#5740):
+      - an Undo's token is given back and its kept turn kept (`signed-token.ts` `take`'s `rollback`), so the next tap
+        undoes;
+      - the op it recorded is forgotten (`OpLedger.forget`), so a resend applies;
+      - the skip it replaced stays the one to take back;
+      - End now's window closes, and its `gen` bump voids the close timer (`nights/night-end.ts`);
+      - the last song, the night's failures and failed swaps (`app-wiring.ts`), the featured card's crate
+        (`ws/room-tv.ts`), the roster and the host-away locks edge (`ws/room.ts`) are restored.
+    - A song a command files (`requestProcess`) goes back in `mediaById` with its rows, and `WorkerHub.dispatch()`
+      inside a command runs once it commits (`afterCommit`). A worker is never sent a job whose row a throw took back,
+      and a throw's dispatch is left to the reaper's next tick (#5741).
     - A failed line write on its own (a full disk) rolls back to its savepoint and is retried with backoff. The
       command's other writes still land, and a stage timer's failure never throws.
     - The row diff writes only the turns that changed. One changed turn costs about 2 ms where the old full replace
@@ -1104,7 +1115,8 @@ queue and playback state was actually lost.
   isn't taken back (#4639). The server keeps one `lastSkip` per room, the skipped turn's row, how its song was
   (`SkippedAs`), and the turn that started after it, for 10 min. `line.undo` of that token puts the skipped turn back
   on stage as it was: playing from where it was skipped (#4638), paused there with its "Paused by", or in its intro
-  again from 0 when its singer hadn't started it (#4677). The next turn goes back to the front of the line (R3-01).
+  again from 0 when its singer hadn't started it (#4677), in the key and guide the room had set it to (#5743). The
+  next turn goes back to the front of the line (R3-01).
   Its singer was told "You're up" when it first started, so the TV's confirm of the song it was given back sends no
   second `turn.you-up` (`isResumed`). It is `undo_expired` once the song on stage is no longer that next turn, and it
   is its maker's, or anyone's who may skip.

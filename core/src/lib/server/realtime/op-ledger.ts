@@ -93,6 +93,11 @@ export class OpLedger {
 		this.#count.set(sender, (this.#count.get(sender) ?? 0) + 1);
 		return false;
 	}
+
+	/** Takes back a `record` whose command threw (#5740). shortcut: an entry `record` evicted for room stays gone. */
+	forget(opId: string): void {
+		if (this.#at.has(opId)) this.#drop(opId);
+	}
 }
 
 /** D-08, ruling R3: the first `ack` each applied op got, so a replay of that `opId` gets the same answer back (the

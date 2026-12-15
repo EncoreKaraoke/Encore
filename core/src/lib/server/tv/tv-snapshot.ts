@@ -28,6 +28,7 @@ import type {
 	TvTimings,
 	TvTurn
 } from '../../contract/state';
+import { ROOM_CONTROLS } from '../../contract/roles';
 import { nextUpOf } from '../../party/derive';
 import { joinAddressLabel } from '../../tv/join-address';
 import { isUnreachableJoinOrigin } from '../loopback';
@@ -344,7 +345,8 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 		here: {
 			count: here.length,
 			newest: newest.map((p) => ({ singerId: p.singerId })),
-			...(r.host ? { host: { by: r.host.by, locks: r.host.locks } } : {})
+			// Lock everything locks every control, `sound` with them, so the chip's "Everything locked" reads it so (#5743).
+			...(r.host ? { host: { by: r.host.by, locks: r.host.all ? [...ROOM_CONTROLS] : r.host.locks } } : {})
 		},
 		people,
 		line: { turns: line, more: Math.max(0, waiting.length - line.length) },

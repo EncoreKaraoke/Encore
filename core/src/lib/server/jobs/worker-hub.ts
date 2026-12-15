@@ -292,6 +292,9 @@ export interface WorkerHubDeps {
 	writeRef?: (ref: string, bytes: Uint8Array) => void | Promise<void>;
 	/** Fired when `canMake()` or `canFetch()` flips, so app.ts can re-send the room its `queue:sync`. */
 	onMakerChange?: () => void;
+	/** Runs `fn` once the running room command commits, never if it throws, and at once outside one
+	 *  (`state.afterCommit`). Optional so the hub unit-tests bare. */
+	afterCommit?: (fn: () => void) => void;
 	/** The live settings the admin set for this worker (D-15 B7), sent after its hello, since a worker forgets them on
 	 *  a restart. Null when there are none. Optional so the hub unit-tests bare. */
 	configFor?: (workerId: string) => WorkerConfig | null;
@@ -1936,8 +1939,15 @@ export class WorkerHub {
 	}
 
 	/** Plans assignments against live capacity, then per job: assign (ack lease) + claim slot + send
-	 *  job:assign. Idempotent — safe after any event that frees capacity or enqueues work. */
+	 *  job:assign. Idempotent — safe after any event that frees capacity or enqueues work. Inside a room command it runs
+	 *  once that commits (`afterCommit`): a worker must never be sent a job whose row a throw takes back (#5741). */
 	dispatch(): void {
+		// A command that throws never runs it; the reaper's tick dispatches again (tick.ts).
+		if (this.#d.afterCommit) this.#d.afterCommit(() => this.#dispatchNow());
+		else this.#dispatchNow();
+	}
+
+	#dispatchNow(): void {
 		const now = this.#d.now();
 		// Trails and sent pairs of jobs the reaper requeued or failed, or that were cancelled, would leak or reach
 		// the next attempt.

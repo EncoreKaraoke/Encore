@@ -14,8 +14,9 @@ export interface Signer {
 	/** A token for `data` that `take(…, use)` accepts once, until `ttlMs` from now. */
 	sign(use: string, data: unknown, ttlMs: number): string;
 	/** The token's data if it is this signer's, for `use`, unexpired, unused and `accept`ed; it is then spent. Null
-	 *  otherwise, and a refused token is not spent, so a caller it isn't for cannot burn the owner's. */
-	take<T>(token: unknown, use: string, accept?: (data: T) => boolean): T | null;
+	 *  otherwise, and a refused token is not spent, so a caller it isn't for cannot burn the owner's. `rollback` is
+	 *  handed the spend's undo, for a command that throws to give the token back (`state.onRollback`, #5740). */
+	take<T>(token: unknown, use: string, accept?: (data: T) => boolean, rollback?: (undo: () => void) => void): T | null;
 }
 
 const b64 = (b: Buffer | string) => Buffer.from(b).toString('base64url');
@@ -30,7 +31,12 @@ export function createSigner(key: Buffer = randomBytes(32), now: () => number = 
 			const body = b64(JSON.stringify({ use, jti: randomUUID(), exp: now() + ttlMs, data } satisfies Envelope));
 			return `${body}.${b64(mac(body))}`;
 		},
-		take<T>(token: unknown, use: string, accept?: (data: T) => boolean): T | null {
+		take<T>(
+			token: unknown,
+			use: string,
+			accept?: (data: T) => boolean,
+			rollback?: (undo: () => void) => void
+		): T | null {
 			const t = now();
 			for (const [jti, exp] of spent) if (exp <= t) spent.delete(jti);
 			if (typeof token !== 'string' || token.length > 4096) return null;
@@ -48,6 +54,7 @@ export function createSigner(key: Buffer = randomBytes(32), now: () => number = 
 			if (env.use !== use || !(env.exp > t) || spent.has(env.jti)) return null;
 			if (accept && !accept(env.data as T)) return null;
 			spent.set(env.jti, env.exp);
+			rollback?.(() => spent.delete(env.jti));
 			return env.data as T;
 		}
 	};

@@ -333,6 +333,8 @@ test('#4867: a swap away from a song that failed tonight is remembered, and noth
 	const app = {
 		now: () => T0,
 		failedSwaps: new Map(),
+		// Outside a command: nothing to roll back (#5740).
+		state: { onRollback: () => {} },
 		jobs: { songFailed: (id: string) => id === 'oom', lastChainJob: (id: string) => ({ id: `j-${id}` }) }
 	} as unknown as EncoreApp;
 	const noop = () => false;

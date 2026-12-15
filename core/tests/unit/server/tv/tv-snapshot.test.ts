@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { RoomSnapshot, TvSnapshot } from '$lib/contract/state';
 import { qrShape } from '$lib/components/enc/qr/qr';
 import type { Media } from '$lib/contract';
+import { ROOM_CONTROLS, type RoomControl } from '$lib/contract/roles';
 import {
 	buildTvSnapshot,
 	lyricsVersionOf,
@@ -413,4 +414,15 @@ describe("T-02's ticker (R4C-06, #3855)", () => {
 		expect(named(newestSang)).toEqual([here[1]!.singerId]);
 		expect(named(r.people.map((p) => ({ ...p, sungTonight: 1 })))).toEqual([]);
 	});
+});
+
+test('#5743: Lock everything reaches the TV as every control locked, `sound` too; the single switches as they are', () => {
+	const r = room('theo');
+	const by = { singerId: r.people[0]!.singerId };
+	const host = (locks: RoomControl[], all: boolean): RoomSnapshot => ({
+		...r,
+		room: { ...r.room, host: { by, since: '2026-12-05T22:00:00Z', locks, all } }
+	});
+	expect(buildTvSnapshot(host(['skip'], true), facts()).here.host?.locks).toEqual([...ROOM_CONTROLS]);
+	expect(buildTvSnapshot(host(['skip'], false), facts()).here.host?.locks).toEqual(['skip']);
 });

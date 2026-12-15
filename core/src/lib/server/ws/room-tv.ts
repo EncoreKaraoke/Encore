@@ -50,6 +50,9 @@ export function createRoomTv({ app, tv, tvNotices, broadcast, reconcile }: RoomT
 	const turnWaits = () => !stageHeld(app) && nextPlayable(state.entries, app.mediaById).next !== null;
 	/** T-10 for the crate featured now. */
 	function askFeatured(): void {
+		// The card's ask goes back with a command that throws (`holds`), so its crate does too (#5740).
+		const was = cardCrate;
+		state.onRollback(() => (cardCrate = was));
 		cardCrate = app.rooms.featured(app.activeRoomId).crateId;
 		holds.ask({ kind: 'featured' });
 	}

@@ -485,6 +485,9 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const closed = app.nights.closedAt(app.activeRoomId);
 		const next = tonightOf(all, closed, (id) => app.singers.byId(id)?.joinedAt ?? null);
 		const same = sameMembership(next, membership);
+		// A command that throws drops the presence broadcast, so the next refresh must still see the change (#5740).
+		const was = membership;
+		state.onRollback(() => (membership = was));
 		membership = next;
 		sweepRoomCode(app, app.activeRoomId, next.here.length + next.away.length > 0);
 		// Published only to the served room's topic, so another party never sees this roster. The new client reads
@@ -501,6 +504,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const open = hostLocksOpen(host, app.now());
 		const edge = locksEdge(host, open, locksOpen, app.now());
 		if (!edge) return;
+		const was = locksOpen;
+		state.onRollback(() => (locksOpen = was));
 		locksOpen = open;
 		if (edge.notice) roomChanged(edge.notice);
 		else roomChanged();
@@ -747,7 +752,13 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	/** The sender's own ledger hooks; with no socket, the room's own (a sync, a reconcile). */
 	const actorOf = (ws: Ws | undefined): HubDepsActor => ({
 		actorSingerId: ws?.data.singerId,
-		seenOp: (id) => ops.record(opKey(ws, id), ws?.data.singerId ?? ''),
+		// An op whose command throws was never applied, so its resend applies it rather than reading as done (#5740).
+		seenOp: (id) => {
+			const key = opKey(ws, id);
+			const seen = ops.record(key, ws?.data.singerId ?? '');
+			if (!seen) state.onRollback(() => ops.forget(key));
+			return seen;
+		},
 		// NON-recording, for the validation-failure re-ack path: a rejected op must not enter the
 		// ledger, or its own resend would falsely re-ack.
 		hasOp: (id) => ops.has(opKey(ws, id))
