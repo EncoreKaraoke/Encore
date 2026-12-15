@@ -93,6 +93,12 @@ export function createCheers(now: () => number = Date.now) {
 			return 'ok';
 		},
 
+		/** The tally as it is now: the function puts it back, for a reaction whose command threw (#5721). */
+		saved(): () => void {
+			const was = { turnId, people: new Map(people), recent, taps: new Map([...taps].map(([k, v]) => [k, { ...v }])) };
+			return () => void ({ turnId, people, recent, taps } = was);
+		},
+
 		/** Delete me: these person keys leave the count, the names and the bursts now. True when one was there. */
 		forget(keys: string[]): boolean {
 			const gone = new Set(keys);
