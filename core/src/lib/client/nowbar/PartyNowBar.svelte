@@ -95,7 +95,14 @@
 	// up for HINT_MS, and opening the drawer both takes it down and stops the "again" one.
 	const HINT_MS = 8000;
 	const songs = $derived(party.recap?.songs ?? 0);
-	const room = $derived({ started: party.room?.started ?? true, toFix, onHub: page.url.pathname === '/room', onTurn });
+	// R5-26 holds over On deck, the drawer's subpage now (DL-BLD-205), as over /turn's Waiting.
+	const overTurn = $derived(onTurn || page.state.drawer === 'deck' || (layout.panelOpen && layout.drawerAt === 'deck'));
+	const room = $derived({
+		started: party.room?.started ?? true,
+		toFix,
+		onHub: page.url.pathname === '/room',
+		onTurn: overTurn
+	});
 	const paused = $derived(party.now?.state === 'paused');
 	const connection = $derived(pillConnection(connectionBanner.showFor));
 	// A TV that dropped stays "reconnecting" past the seat's grace, when `tv.status` reads `none` (tvOf). `tvLost` is plain,

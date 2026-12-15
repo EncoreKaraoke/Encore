@@ -1447,8 +1447,9 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
   in 1st place, whose song failed tonight, doesn't make its singer next: their bar says "Can't make your song", and
   the turn behind it is next (#4789). Place and eta are the server's (D-25); a later round's turn,
   which has no place, uses its index. "You're next" over a song is line 1, in the sign face, over "After Priya's
-  song" (" · ready" once you are); with nobody on stage it's line 2 and isn't pink (`pill.ts`). Over Waiting and On
-  deck (`/turn`'s own bar, `room.onTurn`), which say your place themselves, line 2 is empty and "You're next" isn't
+  song" (" · ready" once you are); with nobody on stage it's line 2 and isn't pink (`pill.ts`). Over Waiting
+  (`/turn`'s own bar) and On deck (the drawer's `/now/deck`), both `room.onTurn`, which say your place themselves,
+  line 2 is empty and "You're next" isn't
   loud (R5-26); offline it's "Reconnecting" without the place. "Nobody's singing" has no line 2: the page's Add
   buttons say what to do (#5195).
 - **The rest:** `nowViewOf` resolves the song on stage, `toFixOf` counts setup checks to fix, `playheadSec`
