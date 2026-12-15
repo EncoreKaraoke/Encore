@@ -18,7 +18,7 @@ import {
 } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { nightDiscards, nightOptOuts, nights, people, performanceCheers, performances } from '../db/schema';
-import { openNight, takeOpen } from './open-night';
+import { namedMidClose, openNight, takeOpen } from './open-night';
 import { ulid } from '../../contract';
 import type { PersonRef } from '../../contract/roles';
 
@@ -165,11 +165,13 @@ export class NightLog {
 			db === this.#db
 				? openNight(this.#db, roomId)
 				: db
-						.select({ id: nights.id, endedAt: nights.endedAt })
+						.select({ id: nights.id, endedAt: nights.endedAt, closedAt: nights.closedAt })
 						.from(nights)
 						.where(and(eq(nights.roomId, roomId), ne(nights.status, 'closed')))
 						.all()[0];
-		return n && n.endedAt === null ? n.id : undefined;
+		if (n?.endedAt === null) return n.id;
+		// The close is in progress (its night is still `ending`): a snapshot meanwhile named a row it opens at its end.
+		return n && n.closedAt !== null ? namedMidClose(db, roomId) : undefined;
 	}
 
 	/** The room's latest night that has begun (a turn or End the night gave it `ended_at`), or undefined. */

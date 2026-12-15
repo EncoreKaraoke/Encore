@@ -83,6 +83,8 @@ test('a snapshot between the close and its last step names a fresh next night; t
 	rooms.setEndedAt(R, T0 + 60_000, { singerId: 'theo' });
 	log.close(R, T0 + 60_000, { singerId: 'theo' });
 	const next = log.nightOf(R, T0 + 120_001);
+	// Until the close's last step the night is still `ending` (#3825's marker), and every snapshot names one next night.
+	expect([statusOf(db, night), rooms.endedAt(R), log.nightOf(R, T0 + 120_002)]).toEqual(['ending', T0 + 60_000, next]);
 	rooms.closeNight(R);
 	expect(log.lastClosed(R, 0)).toMatchObject({ id: night, by: { singerId: 'theo' } });
 	expect(statusOf(db, night)).toBe('closed');

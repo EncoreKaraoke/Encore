@@ -20,7 +20,7 @@ ownApp();
 const { getApp } = await import('$lib/server/app');
 const { createTvChannel } = await import('$lib/server/ws/tv');
 const { createRoomChannel } = await import('$lib/server/ws/room');
-const { endNight } = await import('$lib/server/nights/night-end');
+const { endNight, resumeNightEnd } = await import('$lib/server/nights/night-end');
 
 let server: Server<SocketData>;
 let app: ReturnType<typeof getApp>;
@@ -115,4 +115,42 @@ test("the timer's close, a phone connected: the night it closed keeps who ended 
 	]);
 	// No stray row: the night closed, and the next one.
 	expect(rows.length).toBe(2);
+});
+
+test('a close cut off before the code rotates, a phone connected: the night is still ending, and boot closes it', () => {
+	const roomId = app.activeRoomId;
+	app.rooms.start(roomId, app.now());
+	const code = app.rooms.byId(roomId)!.code;
+	const timers: (() => void)[] = [];
+	app.state.atomically(() => endNight(app, { singerId: ana.id }, 'now', (_ms, run) => void timers.push(run)));
+	const endedAt = app.rooms.endedAt(roomId);
+	const later = spyOn(app, 'now').mockReturnValue(Date.now() + 61_000);
+	// A snapshot mid-close (any room broadcast, to the connected phone), then a crash at the rotation.
+	const crash = spyOn(app.rooms, 'rotateCode').mockImplementation(() => {
+		app.outbox.roomChanged();
+		throw new Error('crash');
+	});
+	const quiet = spyOn(console, 'error').mockImplementation(() => {});
+	try {
+		for (const run of timers)
+			try {
+				run();
+			} catch {
+				// the crash
+			}
+		expect(crash).toHaveBeenCalledTimes(1);
+		expect(endedAt).not.toBeNull();
+		expect([app.rooms.endedAt(roomId), app.rooms.byId(roomId)!.code]).toEqual([endedAt, code]);
+		// Boot: memory is gone, the row is not, and the close runs again to its end.
+		crash.mockRestore();
+		delete (app as unknown as Record<symbol, unknown>)[Symbol.for('encore.nightEnd')];
+		resumeNightEnd(app, () => {});
+	} finally {
+		crash.mockRestore();
+		quiet.mockRestore();
+		later.mockRestore();
+	}
+	expect(app.rooms.endedAt(roomId)).toBeNull();
+	expect(app.rooms.byId(roomId)!.code).not.toBe(code);
+	expect(app.nights.lastClosed(roomId, endedAt!)?.by).toEqual({ singerId: ana.id });
 });

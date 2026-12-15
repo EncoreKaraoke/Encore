@@ -5,7 +5,7 @@ import { and, asc, eq, isNull, ne, or } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { readOnce } from '../db/row-cache';
 import { hostAsks, hostInvites, nights, queueEntries, roomLocks, rooms } from '../db/schema';
-import { openNight, type OpenNight } from '../nights/open-night';
+import { closeEnding, openNight, type OpenNight } from '../nights/open-night';
 import { ulid, CODE_ALPHABET, CODE_LENGTH } from '../../contract';
 import { ROOM_CONTROLS, type HostState, type PersonRef, type RoomControl } from '../../contract/roles';
 import type { Phase, PhasePending } from '../../contract/state';
@@ -416,12 +416,10 @@ export class RoomRepository {
 		);
 	}
 
-	/** The close's last step: the ending night is closed, and the next one starts with none of its live state. A
-	 *  snapshot mid-close may have closed it already and opened the next (open-night.ts), which stays open. */
+	/** The close's last step: the ending night is closed, and the next one starts with none of its live state; one a
+	 *  snapshot named mid-close opens now (open-night.ts). */
 	closeNight(id: string): void {
-		const night = this.#night(id);
-		if (night?.status === 'ending')
-			this.#db.update(nights).set({ status: 'closed', endingAt: null }).where(eq(nights.id, night.id)).run();
+		closeEnding(this.#db, id);
 	}
 
 	/** D-23: the end paused the song on stage, so its Undo plays it on (#4085). Cleared by every `setEndedAt`. */
