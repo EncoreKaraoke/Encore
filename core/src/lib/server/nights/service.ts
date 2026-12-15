@@ -5,7 +5,7 @@ import type { EncoreApp } from '../app';
 import type { QueueEntry, UpForGrabsSong } from '../../contract';
 import { tonightPlays } from './tonight';
 import { upForGrabs, GRABS_WINDOW_MS } from '../media/up-for-grabs';
-import { GUEST_NIGHTS_RETENTION_MS, NIGHT_SWEEP_EVERY_MS, type TurnEnd } from './repository';
+import { GUEST_NIGHTS_RETENTION_MS, NIGHT_SWEEP_EVERY_MS, type TurnCounts, type TurnEnd } from './repository';
 
 export type RecordDeps = Pick<
 	EncoreApp,
@@ -59,7 +59,7 @@ export function recordTurn(
 				place: null
 			};
 			// "Don't keep my nights": never written, but held so tonight's recap still counts them (D-17, OD-12).
-			if (app.nights.isRecording([singer.id, singer.personId])) app.nights.record(turn, counts);
+			if (app.nights.isRecording([singer.id, singer.personId])) app.nights.record(turn, cheerersNow(app, counts));
 			else app.nights.holdUnkept(turn, counts);
 			// The write lands after the handoff's frames, so the recap and `sungTonight` go out in one more broadcast.
 			app.outbox.roomChanged();
@@ -67,6 +67,20 @@ export function recordTurn(
 			console.warn(`[core] could not record a turn in its night: ${(err as Error).message}`);
 		}
 	});
+}
+
+/** The cheerers as they are at the write (#5743): a Delete me, merge or prune since the turn ended moved or removed
+ *  their participant, so each is read again, or the cheer rows' foreign keys refuse the whole turn. */
+function cheerersNow(app: Pick<EncoreApp, 'singers'>, counts: TurnCounts): TurnCounts {
+	const cheerers: TurnCounts['cheerers'] = new Map();
+	for (const { by, at } of counts.cheerers.values()) {
+		const s = app.singers.byId(by.singerId);
+		if (!s) continue;
+		const key = s.personId ?? s.id;
+		if (!cheerers.has(key))
+			cheerers.set(key, { by: s.personId ? { singerId: s.id, personId: s.personId } : { singerId: s.id }, at });
+	}
+	return { ...counts, cheerers };
 }
 
 /** How far back "Tonight" looks. shortcut: a party longer than this shows only its last two days; widen if one is. */

@@ -255,7 +255,7 @@ test('a re-sent add cannot buy back a spent Try again', () => {
 test('the retry count survives a reboot', () => {
 	const { db } = openDb(':memory:');
 	runMigrations(db);
-	seedRows(db, { media: ['m1'] });
+	seedRows(db, { media: ['m1'], rooms: ['room1'] });
 	const state = new AuthoritativeState(sqlitePersistence(db, 'room1'));
 	state.hydrate([entry('a', 'theo', { status: 'picking', retries: 2 }), entry('b', 'ana')], null);
 	state.flushNow();

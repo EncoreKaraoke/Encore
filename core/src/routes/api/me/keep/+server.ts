@@ -39,8 +39,9 @@ export const POST: RequestHandler = async ({ cookies, request, url, locals: { ca
 	return apiOk({ ...meFor(app, singer, caller), personId: kept.person.id, kept: true });
 };
 
-/** The person, its devices and sessions, its login, its nights and its playlists go; tonight's playlists go back to
- *  this singer, who stays in the room with their turns. The client confirms first: the server does not. */
+/** The person, its devices and sessions, its login, its nights (tonight's recorded turns too) and its playlists go;
+ *  tonight's playlists go back to this singer, who stays in the room as a guest. The client confirms first: the
+ *  server does not. */
 export const DELETE: RequestHandler = async ({ cookies, request, url, locals }) => {
 	const app = getApp();
 	const req = { request, url };

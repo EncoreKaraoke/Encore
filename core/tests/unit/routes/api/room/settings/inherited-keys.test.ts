@@ -3,7 +3,7 @@
 import { test, expect, afterEach } from 'bun:test';
 import { PUT } from '$routes/api/room/settings/+server';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import type { ApiError } from '$lib/contract';
 import { routeEvent } from '../../../../server/http/route-event';
 
@@ -16,7 +16,7 @@ function installApp() {
 		singers: { bySessionToken: () => ({ id: 's1', roomId: ROOM }) },
 		rooms: { host: () => null },
 		now: () => 0,
-		settings: new SettingsRepository(migratedDb()),
+		settings: new SettingsRepository(seedRows(migratedDb(), { rooms: [ROOM] })),
 		activeRoomId: ROOM,
 		nights: { closedAt: () => null },
 		publish: (e: unknown) => published.push(e),

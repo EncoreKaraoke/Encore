@@ -19,7 +19,7 @@ const entry = (singerId: string, addedAt: number): QueueEntry => ({
 });
 
 function room(retryMs = 10_000) {
-	const db = seedRows(migratedDb(), { media: ['m-a1', 'm-b2', 'm-c3'] });
+	const db = seedRows(migratedDb(), { media: ['m-a1', 'm-b2', 'm-c3'], rooms: [ROOM] });
 	const state = new AuthoritativeState(sqlitePersistence(db, ROOM), retryMs);
 	return { db, state };
 }
@@ -75,7 +75,7 @@ test("after the first write, a change to one turn writes that turn's row only", 
 });
 
 test("a turn id another room holds never overwrites that room's row; this room's write fails safe", () => {
-	const db = seedRows(migratedDb(), { media: ['m-a1', 'm-b2'], rooms: ['room-b'] });
+	const db = seedRows(migratedDb(), { media: ['m-a1', 'm-b2'], rooms: [ROOM, 'room-b'] });
 	const a = new AuthoritativeState(sqlitePersistence(db, ROOM), 10_000);
 	const b = new AuthoritativeState(sqlitePersistence(db, 'room-b'), 10_000);
 	const mine = entry('a', 1);
@@ -115,7 +115,7 @@ test("a command's writes and its line land together, once, at the end of its tra
 });
 
 test("a failed line write inside a command throws nothing: the command's own write lands, the line is retried", async () => {
-	const db = seedRows(migratedDb(), { media: ['m-a1'] });
+	const db = seedRows(migratedDb(), { media: ['m-a1'], rooms: [ROOM] });
 	const sink = sqlitePersistence(db, ROOM);
 	let failuresLeft = 1;
 	const state = new AuthoritativeState(

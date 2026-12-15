@@ -8,7 +8,7 @@ import type { Media, QueueEntry, QueueOp } from '$lib/contract';
 import { likelyPairs, mergeSongs, songKey } from '$lib/server/media/same-song';
 import { MediaRepository } from '$lib/server/media/repository';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
-import { crateItems, media, performances, playlistItems, playlists, plays } from '$lib/server/db/schema';
+import { crateItems, crates, media, performances, playlistItems, playlists, plays } from '$lib/server/db/schema';
 import type { DB } from '$lib/server/db/index';
 
 const NOW = 1_788_400_000_000;
@@ -162,7 +162,7 @@ describe('MediaRepository.moveHistory', () => {
 		expect(repo.notSameOf('y')).toEqual(['keep']);
 	});
 	it('moves plays, recaps and saves, and a singer who saved both keeps one', () => {
-		const db = seedRows(migratedDb(), { participants: ['s1'], media: ['keep', 'drop'] });
+		const db = seedRows(migratedDb(), { participants: ['s1'], nights: ['n'], room: 'r', media: ['keep', 'drop'] });
 		const keep = song('keep', { title: 'Mr. Brightside' });
 		const drop = song('drop', { sourceRef: 'yt-drop' });
 		db.insert(plays).values({ id: 'p1', mediaId: 'drop', entryId: 'e1', at: NOW }).run();
@@ -226,7 +226,9 @@ describe('MediaRepository.moveHistory', () => {
 	it('#3824: a crate holding the dropped song holds the kept one; a crate holding both keeps one item', () => {
 		// The second pass shares one origin, where playlist items are left as they are; crate items still move.
 		for (const sourceRef of ['yt-drop', 'yt-keep']) {
-			const db = seedRows(migratedDb(), { media: ['keep', 'drop'] });
+			const db = seedRows(migratedDb(), { media: ['keep', 'drop'], rooms: ['r'] });
+			for (const id of ['k1', 'k2'])
+				db.insert(crates).values({ id, roomId: 'r', name: id, position: 0, createdAt: NOW, updatedAt: NOW }).run();
 			const add = (id: string, crateId: string, mediaId: string) =>
 				db.insert(crateItems).values({ id, crateId, mediaId, position: 0 }).run();
 			add('c1', 'k1', 'drop');

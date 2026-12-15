@@ -106,7 +106,7 @@ function base(t: SQLiteTable, k: string): Record<string, unknown> {
 		[nights, { id: k, roomId: R, startedAt: 1, endedAt: 2 }],
 		[nightOptOuts, { createdAt: 1 }],
 		[playlists, { id: k, name: 'x', createdAt: 1, updatedAt: 1 }],
-		[nightDiscards, { roomId: R, nightId: k, singerId: 'h', why: 'history' }],
+		[nightDiscards, { roomId: R, nightId: 'n', singerId: 'h', why: 'history' }],
 		[lyricsReports, { id: k, mediaId: 'm', bySingerId: 'h', kind: 'timing', createdAt: 1 }],
 		[searchLog, { id: k, roomId: R, singerId: 'h', q: 'x', at: 1 }],
 		[crates, { id: k, roomId: R, name: 'x', position: 0, createdAt: 1, updatedAt: 1 }],
@@ -152,7 +152,7 @@ const COLUMNS = new Map(
 );
 
 function db0(): DB {
-	const db = seedRows(migratedDb(), { media: ['m'], people: ['P', 'Q'], participants: ['h'], room: R });
+	const db = seedRows(migratedDb(), { media: ['m'], people: ['P', 'Q'], participants: ['h'], nights: ['n'], room: R });
 	db.insert(performances)
 		.values(base(performances, 'pf-h') as never)
 		.run();

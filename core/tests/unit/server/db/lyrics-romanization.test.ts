@@ -11,6 +11,7 @@ const DRIZZLE = join(import.meta.dir, '..', '..', '..', '..', 'drizzle');
 test('an existing room reads Romanization on, and a room that turns it off reads off again', () => {
 	const { db, sqlite } = openDb(':memory:');
 	runMigrations(db, DRIZZLE);
+	sqlite.exec("INSERT INTO rooms (id, code, created_at) VALUES ('old', 'OLD', 0)");
 	sqlite.exec("INSERT INTO room_settings (room_id) VALUES ('old')");
 
 	const settings = new SettingsRepository(db);

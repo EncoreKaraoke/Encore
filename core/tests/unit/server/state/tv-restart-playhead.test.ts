@@ -27,7 +27,7 @@ const MEDIA = {
 const JO: QueueEntry = { id: 'jo', mediaId: 'm1', singerId: 'jo', status: 'queued', rotationSeq: 0, addedAt: 1 };
 
 function box() {
-	const db = seedRows(migratedDb(), { media: ['m1'] });
+	const db = seedRows(migratedDb(), { media: ['m1'], rooms: ['room'] });
 	const mediaById = new Map([['m1', MEDIA]]);
 	let now = 1_000_000;
 	const depsFor = (state: AuthoritativeState): HubDeps => ({

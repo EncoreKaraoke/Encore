@@ -179,7 +179,7 @@ test('re-sending the same add keeps a spent "Not yet" spent', () => {
 test('the preset and the spent deferral survive a reboot', () => {
 	const { db } = openDb(':memory:');
 	runMigrations(db);
-	seedRows(db, { media: ['m1'] });
+	seedRows(db, { media: ['m1'], rooms: ['room1'] });
 	const state = new AuthoritativeState(sqlitePersistence(db, 'room1'));
 	state.hydrate([entry('a', 'maya', { ...preset, deferred: true }), entry('b', 'theo')], null);
 	state.flushNow();

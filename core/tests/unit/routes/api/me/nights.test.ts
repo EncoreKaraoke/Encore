@@ -349,6 +349,20 @@ test('a Delete me landing between a turn ending and its row being written leaves
 	expect(rows(app)).toEqual([]);
 });
 
+test("a cheerer's phone deleted before the turn's deferred write leaves the turn written, without their cheer (#5743)", () => {
+	const { app, deps, held } = installApp();
+	const { singer } = guest(app, 'Theo');
+	const a = queue(app, singer.id, 'm1');
+	play(deps);
+	app.nights.cheered(a.id, { singerId: 'fan-1' }, T0);
+	app.nights.cheered(a.id, { singerId: 'fan-2' }, T0);
+	held.on = true;
+	handleTelemetry({ entryId: a.id, positionSec: 200, ended: true }, deps);
+	app.singers.delete('fan-1');
+	for (const write of held.writes) write();
+	expect(rows(app).map((r) => [r.entryId, r.cheers])).toEqual([[a.id, 1]]);
+});
+
 test('a turn that leaves the stage without ending drops its counts when the next turn counts', () => {
 	const { app } = installApp();
 	app.nights.cheered('removed-mid-song', { singerId: 'fan' }, T0);

@@ -223,6 +223,8 @@ const SPEC: { d: string; columns?: Record<string, string>; deleted?: string[] }[
 	},
 	// #2486: End the night's close, kept across a restart.
 	{ d: 'D-23 #2486', columns: { 'nights.closed_at': 'integer, null, -' } },
+	// #5429: the room's next night is its row from the first snapshot on, not yet begun until `ended_at` is set.
+	{ d: 'D-20 #5429', columns: { 'nights.ended_at': 'integer, null, -' }, deleted: ['rooms.next_night_id'] },
 	// D-46: Forget's 10 s window, and the Needs-you items marked seen.
 	{
 		d: 'D-46',
