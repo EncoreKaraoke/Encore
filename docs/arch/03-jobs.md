@@ -299,7 +299,7 @@ only when an unrelated event called `dispatch()` (`XR-JOB-11`).
 6. **Process attribution and priority starvation.** `reprioritize-process.ts` is narrow, documented, only
    ever lowers a priority, and is safe to fire on every add; `repository.ts` explains why it
    cannot go through the state machine. The behaviour is covered by
-   `tests/unit/server/jobs/reprioritize-process.test.ts`; its one call site, in `app.ts`, is unpinned.
+   `tests/unit/server/jobs/reprioritize-process.test.ts`; its one call site, in `app-wiring.ts`, is unpinned.
 7. **Specific values for the lease, the TTL, the debounce or the process cap.** No source supports any of
    them and inventing one would present a choice as a finding. Each appears above as a _stated-policy_
    requirement, never as a number this document chose.
