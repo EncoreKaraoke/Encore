@@ -2195,6 +2195,8 @@ are PR 3 ([FRONTEND.md](FRONTEND.md#your-night)); the TV's come later. `src/lib/
   before the end, they stay.
 - **Delete history** (`DELETE /api/me/history`, `NightLog.deleteFor`): your rows in ended nights, your name on
   others' duets there, and any of those nights left with no row at all; `deleted` counts your nights that went.
+  A night left empty that isn't `closed` yet (lapsed, or mid-close) keeps its row, the room's live state and the
+  close's crash marker, until a settle after its close (#5773).
   "You sang last time" (D-10) reads the same rows, so it empties with them. **Tonight's rows stay**, so the room's
   live recap does not move under everyone else (you still are not counted a first); they are dropped when the
   night ends, as with Keep off. That pending drop is a `night_discards` row (#2481), so it survives a restart: the
