@@ -4,7 +4,14 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { generate } from '../../parity/generate-pairs';
-import { BEHAVIOUR_ONLY_PROTOS, TV_EXTRA_PAIRS, VIEWPORTS } from '../../parity/harness';
+import {
+	BEHAVIOUR_ONLY_PROTOS,
+	TV_EXTRA_PAIRS,
+	VIEWPORTS,
+	matrixOnlyRuns,
+	runLabel,
+	type Pair
+} from '../../parity/harness';
 import { PAIRS, SCREEN_IDS } from '../../parity/pairs';
 import { designRoot } from '../../parity/serve';
 
@@ -271,5 +278,44 @@ describe('generate', () => {
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}
+	});
+});
+
+// #5753: the runs only the nightly makes, which pairs.spec.ts's guard holds a marked pair's marks against.
+describe('matrixOnlyRuns', () => {
+	const pair = (screen: string, viewports: Pair['viewports']): Pair => ({
+		screen,
+		name: 'x',
+		proto: null,
+		app: '/x',
+		viewports,
+		mode: 'visual'
+	});
+	const labels = (p: Pair) => matrixOnlyRuns(p).map(runLabel).sort();
+
+	test('a bar screen with no PR axes: its 1024 and 1440 sizes, and all its 130 % and panel runs', () => {
+		expect(labels(pair('G-23', ['p390', 'p320', 't768', 'w1280']))).toEqual(
+			[
+				'@t768 t130',
+				'@w1024',
+				'@w1024 panel',
+				'@w1024 t130',
+				'@w1280 panel',
+				'@w1280 t130',
+				'@w1440',
+				'@w1440 panel',
+				'@w1440 t130'
+			].sort()
+		);
+	});
+
+	test('a screen whose axes every PR runs: only the sizes the matrix adds, with their axes', () => {
+		expect(labels(pair('G-18', ['p390', 'p320', 't768', 'w1280']))).toEqual(
+			['@w1024', '@w1024 panel', '@w1024 t130', '@w1440', '@w1440 panel', '@w1440 t130'].sort()
+		);
+	});
+
+	test('an admin pair names its own sizes, so the matrix adds none', () => {
+		expect(labels(pair('A-06', ['p390', 'w1024', 'w1280']))).toEqual([]);
 	});
 });

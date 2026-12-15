@@ -29,7 +29,9 @@ import {
 	ruleProtoHalfSheet,
 	ruleProtoTitleTracking,
 	injectAppFonts,
+	matrixOnlyRuns,
 	rescrollProtoDrawer,
+	runLabel,
 	runsOf,
 	type Pair,
 	type Run
@@ -1915,6 +1917,175 @@ const SMALL_BIG = new Set([
 	'A-26'
 ]);
 
+/** A run's marks: its axis entry, and the known difference it fails on. An axis entry wins over an AT's knownBig: one
+ *  that names its element runs as a pass with it dropped. */
+function marksOf(pair: Pair, part: ReturnType<typeof partOf>, { vp, big, panel }: Run) {
+	const key = `${pair.screen} ${pair.name}`;
+	const axis = `${big ? ' t130' : ''}${panel ? ' panel' : ''}`;
+	const partKnown = vp.startsWith('p') ? part?.known?.[pair.name] : undefined;
+	const axisKnown = axis ? (AXIS_KNOWN[`${key}${axis} @${vp}`] ?? AXIS_KNOWN[`${key}${axis}`]) : undefined;
+	const big130 = big ? AT_PAIRS[key]?.knownBig?.[vp] : undefined;
+	const known = pair.screen.startsWith('T-')
+		? TV_KNOWN[key]
+		: axisKnown
+			? axisKnown.app
+				? undefined
+				: axisKnown.why
+			: (big130 ?? (axis ? undefined : (partKnown ?? PHONE_KNOWN[key]?.[vp])));
+	return { axisKnown, known };
+}
+
+/** A panel run a pair's screen never makes: no Now bar to open it from. */
+const panelSkip = (pair: Pair): string | undefined =>
+	SINGING.has(`${pair.screen} ${pair.name}`)
+		? 'G-19: while you sing, no rail or controls'
+		: pair.step === 'key-guide'
+			? 'G-26: its sheet is over Singing, which has no Now bar (G-19 §5)'
+			: undefined;
+
+const PASSED = 'passes unmarked in the Dec 15 nightly (49482285399)';
+const NO_STRIP = "skipped in the Dec 15 nightly: the prototype's moment has no Now bar strip";
+/** #5753: runs only the nightly's matrix makes of a pair marked at 100 % that need no mark: the pair (as its title
+ *  starts, without `app `), why, and the runs (`@w1440 t130`), or none for every such run of the pair. */
+const MATRIX_UNMARKED: [string, string, string[]?][] = [
+	['C-03 Sound works (default)', PASSED],
+	['C-05 Default (Song colours)', PASSED],
+	['C-05 Late phase (no beat pulse)', PASSED],
+	['C-06 Default', PASSED],
+	['C-06 Late phase', PASSED],
+	['C-08 Default (TV in sync, Kitchen tablet 0.8 s behind)', PASSED],
+	['C-11 Someone else, no host', PASSED],
+	['C-11 Away person', PASSED],
+	['C-22 No host: Take host?', PASSED],
+	['C-24 Locked control in place (drawer)', PASSED],
+	['G-05 Default (Sam not in line)', PASSED, ['@w1024 panel', '@w1280 panel', '@w1440 panel']],
+	['G-05 In the line (Sam 3rd)', PASSED, ['@w1024 panel', '@w1280 panel', '@w1440 panel']],
+	['G-05 Host locked Skip (crates open)', PASSED, ['@w1024 panel', '@w1280 panel', '@w1440 panel']],
+	['G-05 Packed', PASSED, ['@w1024 panel', '@w1280 panel', '@w1440 panel']],
+	['G-10 Ready, not in line ("You\'d be 3rd · about 10 min")', PASSED],
+	['G-10 Your next pick ("Your next turn · 3rd · …")', PASSED],
+	[
+		'G-10 In the line, another song ("Goes in your songs, a later round")',
+		PASSED,
+		['@w1280 t130', '@w1280 panel', '@w1440', '@w1440 t130', '@w1440 panel']
+	],
+	['G-10 Needs prep', PASSED],
+	["G-10 Can't make tonight", PASSED, ['@t768 t130']],
+	[
+		'G-10 Last call, might not make it',
+		PASSED,
+		['@t768 t130', '@w1024 t130', '@w1280 t130', '@w1440', '@w1440 t130', '@w1440 panel']
+	],
+	['G-10 Wide (centred dialog)', PASSED],
+	['G-12 packed', PASSED],
+	['G-13 empty (new list)', PASSED],
+	['G-13 late, packed 2', PASSED],
+	['G-15 last call', PASSED, ['@t768 t130', '@w1024 t130', '@w1280 t130', '@w1440', '@w1440 t130', '@w1440 panel']],
+	['G-18 In line, 2nd', PASSED, ['@w1440 panel']],
+	['G-18 Nobody singing, empty', PASSED],
+	['G-20 Packed, scrolled to 8th', PASSED],
+	['G-21 Swap flow', PASSED, ['@w1440', '@w1440 panel']],
+	[
+		'G-22 Waiting, 3rd',
+		PASSED,
+		['@w1024 t130', '@w1024 panel', '@w1280 t130', '@w1280 panel', '@w1440', '@w1440 t130', '@w1440 panel']
+	],
+	[
+		'G-22 Waiting, 2nd',
+		PASSED,
+		['@w1024 t130', '@w1024 panel', '@w1280 t130', '@w1280 panel', '@w1440', '@w1440 t130', '@w1440 panel']
+	],
+	[
+		'G-22 Waiting, packed (8th, long names)',
+		PASSED,
+		['@w1024 panel', '@w1280 panel', '@w1440', '@w1440 t130', '@w1440 panel']
+	],
+	["G-24 You're up", PASSED, ['@t768 t130']],
+	['G-24 End song confirm', PASSED, ['@t768 t130']],
+	['G-26 Open over Singing', PASSED, ['@w1024 t130', '@w1280 t130', '@w1440', '@w1440 t130']],
+	['G-26 At the finale', PASSED, ['@w1024 t130', '@w1280 t130', '@w1440', '@w1440 t130']],
+	['G-27 Accordion closed', PASSED],
+	['G-27 Pill Clap', PASSED, ['@w1440 panel']],
+	["G-27 Singer's ripple", PASSED],
+	['G-28 Who with, nothing picked', PASSED, ['@w1024 t130', '@w1024 panel', '@w1280 panel', '@w1440 panel']],
+	['G-28 No invites', PASSED, ['@t768 t130', '@w1024 panel', '@w1280 panel', '@w1440 panel']],
+	['G-29 default, no host, tonight only', PASSED],
+	['G-29 someone-else-host (Alex, 1 locked)', PASSED],
+	['G-29 late phase', PASSED, ['@t768 t130', '@w1024 t130', '@w1280 t130', '@w1440', '@w1440 t130']],
+	['G-29 packed (long names)', PASSED],
+	[
+		'G-30 default',
+		PASSED,
+		['@w1024 t130', '@w1024 panel', '@w1280 t130', '@w1280 panel', '@w1440', '@w1440 t130', '@w1440 panel']
+	],
+	['G-31 not kept', PASSED],
+	[
+		'G-34 Past night (with a duet)',
+		PASSED,
+		['@w1024 t130', '@w1024 panel', '@w1280 t130', '@w1280 panel', '@w1440', '@w1440 t130', '@w1440 panel']
+	],
+	[
+		'G-34 Past night (no duet)',
+		PASSED,
+		['@w1024 t130', '@w1024 panel', '@w1280 t130', '@w1280 panel', '@w1440', '@w1440 t130', '@w1440 panel']
+	],
+	[
+		"G-34 Tonight, Sam hasn't sung",
+		PASSED,
+		['@w1024 t130', '@w1024 panel', '@w1280 t130', '@w1280 panel', '@w1440', '@w1440 t130', '@w1440 panel']
+	],
+	['G-34 Tonight, Sam sang (finale)', PASSED, ['@w1024 panel']],
+	['G-34 Tonight, last call', PASSED, ['@w1024 t130', '@w1280 t130', '@w1440', '@w1440 t130']],
+	['G-37 After log out / delete', PASSED],
+	['H-03 First run: Phones can join and Making new songs not ready (2 to fix, hard blocker)', PASSED],
+	['H-04 All ready, party on', PASSED],
+	['H-04 Song maker off (box)', PASSED],
+	['H-04 Lock everything', PASSED],
+	['H-05 Song card, no host', PASSED],
+	['H-05 Someone else host, Skip locked', PASSED],
+	['H-05 Your own song (End song)', PASSED],
+	['H-07 Deep-link sheet', PASSED, ['@w1440 t130']],
+	['H-08 Prompt: late → peak', PASSED],
+	['H-09 Confirm, nothing waiting', PASSED],
+	["S-01 You're up (count holds, R4C-05)", PASSED, ['@t768 t130', '@w1024 t130', '@w1280 t130', '@w1440 t130']],
+	["S-01 You're up (count holds, R4C-05)", NO_STRIP, ['@w1024 panel', '@w1280 panel', '@w1440 panel']],
+	['S-04-AT-04: S-04 Shelves of tiles (Discover)', PASSED, ['@t768 t130', '@w1024 panel']],
+	[
+		'S-04 Story card (your night)',
+		PASSED,
+		['@w1024 t130', '@w1024 panel', '@w1280 t130', '@w1280 panel', '@w1440 t130', '@w1440 panel']
+	],
+	["S-07 Party's over, you sang", PASSED],
+	['S-07 Already kept (See your night is the button)', PASSED],
+	['S-07 Night saved (you ended it)', PASSED]
+];
+
+// #5753: a screen PR that marks a pair at 100 % meets the runs only the nightly's matrix makes of it here, on the PR.
+test('every run only the matrix makes of a pair marked at 100 % has a mark or a MATRIX_UNMARKED reason', () => {
+	const missing: string[] = [];
+	const used = new Map<number, Set<string>>();
+	for (const pair of PAIRS) {
+		const key = `${pair.screen} ${pair.name}`;
+		if (!pair.app || !PHONE_KNOWN[key]) continue;
+		const gated = AT_PAIRS[key];
+		const named = `${gated ? `${gated.at}: ` : ''}${key}`;
+		const sized = gated?.sizes ? { ...pair, viewports: gated.sizes } : pair;
+		for (const run of matrixOnlyRuns(sized, gated?.big)) {
+			if (run.panel && panelSkip(pair)) continue;
+			const { axisKnown, known } = marksOf(pair, partOf(pair.screen, pair.name), run);
+			if (axisKnown || known) continue;
+			const at = MATRIX_UNMARKED.findIndex(([p, , runs]) => p === named && (!runs || runs.includes(runLabel(run))));
+			if (at < 0) missing.push(`${named} ${runLabel(run)}`);
+			else (used.get(at) ?? used.set(at, new Set()).get(at)!).add(runLabel(run));
+		}
+	}
+	expect(missing, 'mark each (PHONE_KNOWN, MATRIX_AXES), or list it in MATRIX_UNMARKED with why').toEqual([]);
+	const stale = MATRIX_UNMARKED.flatMap(([p, , runs], i) =>
+		(runs ?? ['(every run)']).filter((r) => !(runs ? used.get(i)?.has(r) : used.has(i))).map((r) => `${p} ${r}`)
+	);
+	expect(stale, 'MATRIX_UNMARKED rows whose runs are all marked now, or no longer matrix runs').toEqual([]);
+});
+
 /** `ui:words`: each phone and TV screen's first state the app draws without a step. */
 const wordsPairs = new Map<string, Pair>();
 for (const p of PAIRS)
@@ -1955,18 +2126,8 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 				NO_APP_STATE[`${pair.screen} ${pair.name}`] ?? 'no app route for this prototype state in 01 §2'
 			);
 			// Marked before either side loads, so a known difference that fails early (a route, a state) is still known.
-			const key = `${pair.screen} ${pair.name}`;
 			const part: ReturnType<typeof partOf> = nav ? ADMIN_NAV : partOf(pair.screen, pair.name);
-			const partKnown = vp.startsWith('p') ? part?.known?.[pair.name] : undefined;
-			const axisKnown = axis ? (AXIS_KNOWN[`${key}${axis} @${vp}`] ?? AXIS_KNOWN[`${key}${axis}`]) : undefined;
-			// An axis entry wins over an AT's knownBig: one that names its element runs as a pass with it dropped.
-			const known = tv
-				? TV_KNOWN[key]
-				: axisKnown
-					? axisKnown.app
-						? undefined
-						: axisKnown.why
-					: ((big ? gated?.knownBig?.[vp] : undefined) ?? (axis ? undefined : (partKnown ?? PHONE_KNOWN[key]?.[vp])));
+			const { axisKnown, known } = marksOf(pair, part, { vp, big, panel });
 			test.fail(!UI_WORDS && !!known, `known difference: ${known}`);
 			if (axisKnown?.app) info.annotations.push({ type: 'known difference', description: axisKnown.why });
 			await page.setViewportSize(tv ? APP_TV_VIEWPORT : VIEWPORTS[vp]);
@@ -2091,8 +2252,7 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 				await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 				await expect(page.locator('[data-region="nowbar"]')).toBeVisible();
 			}
-			test.skip(panel && SINGING.has(`${pair.screen} ${pair.name}`), 'G-19: while you sing, no rail or controls');
-			test.skip(panel && pair.step === 'key-guide', 'G-26: its sheet is over Singing, which has no Now bar (G-19 §5)');
+			test.skip(panel && !!panelSkip(pair), panelSkip(pair));
 			if (panel) await openPanel(page, proto);
 			if (!tv) await sheetIn(page, proto);
 			if (pair.mode === 'visual') {
