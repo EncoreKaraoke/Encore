@@ -148,12 +148,12 @@ test('the rule follows the song: after a skip, the lock holds the last singer an
 	expect(state.playback.keyShift).toBe(3);
 });
 
-test('a current id naming no entry has no singer to name: the old no-op, not a singer-only notice', () => {
+test('a current id naming no entry has no singer to name: refused stale (#5755), not a singer-only notice', () => {
 	const { state, deps, toOrigin, send } = room('theo');
 	state.setPlayback({ currentEntryId: 'ghost' });
-	handlePlayerCommand({ cmd: 'key', semitones: 2, entryId: 'ghost' }, deps, send);
+	expect(handlePlayerCommand({ cmd: 'key', semitones: 2, entryId: 'ghost' }, deps, send)).toBe('stale');
 	expect(state.playback.keyShift).toBe(0);
-	expect(toOrigin).toEqual([]);
+	expect(toOrigin).toEqual([{ type: 'player:stale', cmd: 'key' }]);
 });
 
 test('a stale key tap is still told as stale, not as someone else’s song', () => {

@@ -23,6 +23,8 @@ export interface JoinOptions {
 	/** G-01's colour (C7's ten slots): `Home` is the first slot, `End` the last, a number that slot (1–10). Unset
 	 *  keeps the one picked for you. */
 	stop?: 'Home' | 'End' | number;
+	/** `openPhone` only: runs on the new page before the join opens its socket, so a listener sees that socket. */
+	beforeJoin?: (page: Page) => void;
 }
 
 let ffmpegChecked: string | null | undefined;
@@ -226,6 +228,7 @@ export const test = base.extend<{
 			},
 			openPhone: async (name, options) => {
 				const page = await newPage(browser, { width: 390, height: 844 });
+				options?.beforeJoin?.(page);
 				await joinAs(page, name, options);
 				return page;
 			},

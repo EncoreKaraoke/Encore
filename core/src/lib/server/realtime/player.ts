@@ -6,6 +6,7 @@ import {
 	clampGuideLevel,
 	hasGuidingTrack,
 	inLine,
+	isPlayable,
 	type PlayerCommand,
 	type QueueEntry,
 	type PlaybackState,
@@ -901,17 +902,21 @@ export function handlePlayerCommand(
 			advance(deps, cmd.sung ? 'finished' : 'skipped');
 			break;
 		case 'key': {
-			// Only for a song whose stems are ready — nothing to re-pitch before separation. `isEntryReady`
-			// resolves the media itself and is false when there is none, so no separate lookup is needed.
+			// Only for a song whose stems are ready — nothing to re-pitch before separation. Its lyrics don't matter: a
+			// lyrics fix on the song on stage re-times them, and the key still applies (#5755). A key the song can't take
+			// is refused, not acked: an ack would show a key that never moved.
 			const cur = state.entries.find((e) => e.id === state.playback.currentEntryId);
-			if (cur && isEntryReady(cur, deps.mediaById)) {
-				const keyShift = clampKeyShift(cmd.semitones);
-				if (keyShift !== state.playback.keyShift) deps.onKeyChanged?.(cur.id);
-				keepOwnSound(deps, cur.id, othersSong, { keyShift });
-				state.setPlayback({ keyShift });
-				// #5645: a TV that can't shift live swaps to the key's made file, or plays on in the key it has.
-				if (deps.tvCanKey?.() === false) state.setPlayback({ bakedKey: heardKey(deps, cur.mediaId) });
+			const media = cur && deps.mediaById.get(cur.mediaId);
+			if (!cur || !media || !isPlayable(media)) {
+				sendToOrigin?.({ type: 'player:stale', cmd: cmd.cmd });
+				return 'stale';
 			}
+			const keyShift = clampKeyShift(cmd.semitones);
+			if (keyShift !== state.playback.keyShift) deps.onKeyChanged?.(cur.id);
+			keepOwnSound(deps, cur.id, othersSong, { keyShift });
+			state.setPlayback({ keyShift });
+			// #5645: a TV that can't shift live swaps to the key's made file, or plays on in the key it has.
+			if (deps.tvCanKey?.() === false) state.setPlayback({ bakedKey: heardKey(deps, cur.mediaId) });
 			break;
 		}
 		case 'background': {
@@ -925,14 +930,17 @@ export function handlePlayerCommand(
 		}
 		case 'guide': {
 			// Gates on hasGuidingTrack, not just readiness: a song separated before the guide ref existed
-			// has nothing to turn up. Clamped, not trusted, for the same reason as background above.
+			// has nothing to turn up, so it is refused like the key above (#5755). Clamped, not trusted, for the same
+			// reason as background above.
 			const cur = state.entries.find((e) => e.id === state.playback.currentEntryId);
 			const media = cur && deps.mediaById.get(cur.mediaId);
-			if (cur && media && hasGuidingTrack(media)) {
-				const guideLevel = clampGuideLevel(cmd.level);
-				keepOwnSound(deps, cur.id, othersSong, { guideLevel });
-				state.setPlayback({ guideLevel });
+			if (!cur || !media || !hasGuidingTrack(media)) {
+				sendToOrigin?.({ type: 'player:stale', cmd: cmd.cmd });
+				return 'stale';
 			}
+			const guideLevel = clampGuideLevel(cmd.level);
+			keepOwnSound(deps, cur.id, othersSong, { guideLevel });
+			state.setPlayback({ guideLevel });
 			break;
 		}
 	}

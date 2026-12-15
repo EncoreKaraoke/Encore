@@ -233,7 +233,8 @@ async function queueOp(phone: Page, op: Record<string, unknown>) {
 	}, op);
 }
 
-/** A guide change on Alice's song: core's `now` moves, so it sends a `tv.now` that still names song 1. */
+/** A guide change on Alice's song, which has a guide mix: core's `now` moves, so it sends a `tv.now` that still names
+ *  song 1. */
 const STALE = { cmd: 'guide', level: 0.9 };
 
 // The other #1001 shapes, each at a 150ms round trip, on the new TV. Its `ended` is held, so core still names song 1
@@ -248,7 +249,8 @@ for (const shape of ['dead', 'remove', 'reconnect'] as const) {
 		world
 	}) => {
 		const holdMs = 150;
-		const worker = await startFakeWorker(world);
+		// `dead`'s guide change needs a song with a guide track: on one without, it is refused and no `tv.now` goes out.
+		const worker = await startFakeWorker(world, { guideMix: shape === 'dead' });
 		try {
 			const dead = async (r: Route) =>
 				r.fulfill({ status: 200, contentType: 'audio/wav', body: 'not a wav file at all' });
