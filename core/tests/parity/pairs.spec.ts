@@ -448,7 +448,14 @@ const A09_CONTROLS =
 	"at 1024 the stacked columns run the slider and the Stem model select the pane's width: the shared slider's track is thinner than the prototype's range and the shared select's chevron is an icon, where the prototype's `.sel` draws a gradient caret";
 const G23_SUBPAGE =
 	"#5646 (DL-BLD-205): On deck is a subpage of the Now bar drawer (phone) or the side panel (wide), with a Back icon in its head, where the prototype's `#next` is still a page of its own under the Now bar";
-const G23_KNOWN = { p390: G23_SUBPAGE, p320: G23_SUBPAGE, t768: G23_SUBPAGE, w1024: G23_SUBPAGE, w1280: G23_SUBPAGE };
+const G23_KNOWN = {
+	p390: G23_SUBPAGE,
+	p320: G23_SUBPAGE,
+	t768: G23_SUBPAGE,
+	w1024: G23_SUBPAGE,
+	w1280: G23_SUBPAGE,
+	w1440: G23_SUBPAGE
+};
 const G21_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1), so the bar and the swap toast above it sit higher than the prototype's";
 const G25_TOAST =
@@ -1350,7 +1357,11 @@ const MATRIX_AXES: [string, readonly Vp[], readonly Vp[], string?][] = [
 	['G-10 Report: pick a reason', ['t768'], [], SHEET_HEAD_130],
 	['G-15 default (3 lists, Valerie in Shower songs)', ['t768'], [], SHEET_HEAD_130],
 	['G-15 a song (can still be saved)', ['t768'], [], SHEET_HEAD_130],
-	['G-28 Who with, nothing picked', ['t768'], [], SHEET_HEAD_130]
+	['G-28 Who with, nothing picked', ['t768'], [], SHEET_HEAD_130],
+	// #5670's On deck subpage at the sizes its 100 % marks don't reach (#5753); nobody singing's panel is marked whole.
+	['G-23 On deck, after Priya & Mina', WIDE_VPS, PANELS, G23_SUBPAGE],
+	['G-23 No partner yet (open duet unclaimed)', WIDE_VPS, PANELS, G23_SUBPAGE],
+	['G-23 On deck, nobody singing ("As soon as the TV is ready")', WIDE_VPS, [], G23_SUBPAGE]
 ];
 /** A pair's known difference on an axis run (`PAIR_AXES`), at every viewport the axis runs: `<screen> <name> <axis>`.
  *  When it is one element, the run drops it on both sides and compares the rest of the screen, where other drift fails;
@@ -1708,7 +1719,11 @@ async function bigText(page: Page, back?: Page): Promise<void> {
 		document.documentElement.dataset.text = '130';
 		void document.documentElement.offsetHeight;
 	});
-	await page.evaluate(() => document.fonts.ready);
+	// Bounded: in the Dec 15 nightly it hung at the front too (S-04 @p320 t130, #5753), with every face the page uses
+	// already loaded, so after SETTLE_MS the shot goes ahead and a font really missing shows as a diff, not a timeout.
+	// Timed here, not in the page, whose timers a pair's fake clock may hold.
+	const ready = page.evaluate(() => document.fonts.ready.then(() => undefined)).catch(() => undefined);
+	await Promise.race([ready, new Promise((done) => setTimeout(done, SETTLE_MS))]);
 	await back?.bringToFront();
 }
 
