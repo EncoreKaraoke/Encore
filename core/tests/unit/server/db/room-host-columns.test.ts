@@ -101,11 +101,15 @@ test("the host's phone deleted, or pruned, takes their locks; another room's hos
 		[b, 'hb']
 	] as const) {
 		rooms.takeHost(room.id, host, T0);
-		rooms.setHostLocks(room.id, ['skip']);
+		rooms.setHostLocks(room.id, ['skip'], { all: true });
 	}
 	const locked = () => sqlite.query('SELECT room_id FROM room_locks').all();
+	const lockAll = () => sqlite.query('SELECT id FROM rooms WHERE host_lock_all = 1').all();
 	singers.delete('ha');
 	expect(locked()).toEqual([{ room_id: b.id }]);
+	// Lock everything goes with them too (#5774), so a later host never inherits it.
+	expect(lockAll()).toEqual([{ id: b.id }]);
 	expect(singers.pruneIdleGuests(T0 + 1)).toEqual(['hb']);
 	expect(locked()).toEqual([]);
+	expect(lockAll()).toEqual([]);
 });

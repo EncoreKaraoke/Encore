@@ -44,7 +44,12 @@ function room() {
 	const as = (actorSingerId: string, over: Partial<HubDeps> = {}): HubDeps => ({ ...base, actorSingerId, ...over });
 	const now = 1_000_000;
 	const signer = createSigner(undefined, () => now);
-	return { state, as, now, undo: createLineUndo(signer, () => now), playback: createPlayback(signer, () => now) };
+	const undo = createLineUndo(
+		signer,
+		() => now,
+		(u) => state.onRollback(u)
+	);
+	return { state, as, now, undo, playback: createPlayback(signer, () => now) };
 }
 
 /** The undo's last hook throws, as a write that fails after the line moved does. */
@@ -67,6 +72,26 @@ test('a line Undo whose command throws can be tapped again, and the turn comes b
 
 	expect(state.atomically(() => undo.undo(token, 'u2', as('theo')))).toEqual({ ok: true });
 	expect(state.entries.some((e) => e.id === 'ana')).toBe(true);
+});
+
+test('#5774: a remove whose command threw keeps no row, so its token undoes nothing', () => {
+	const { state, as, now, undo } = room();
+	state.hydrate([entry('theo'), entry('ana')], null);
+	const was = { entries: [...state.entries], nowTurnId: state.playback.currentEntryId, stage: state.stageTurns };
+	let token: ReturnType<typeof undo.tokenFor>;
+	expect(() =>
+		state.atomically(() => {
+			runLineCmd('op-1', { op: 'line.remove', turnId: 'ana' }, as('theo'), { now });
+			token = undo.tokenFor('line.remove', 'ana', was, 'theo');
+			throw new Error('part-way');
+		})
+	).toThrow('part-way');
+	if (!token) throw new Error('no token');
+	expect(state.entries.some((e) => e.id === 'ana')).toBe(true);
+	// Removed for real, with no Undo of its own: the token that never went out must not bring it back.
+	state.atomically(() => runLineCmd('op-2', { op: 'line.remove', turnId: 'ana' }, as('theo'), { now }));
+	expect(state.atomically(() => undo.undo(token!, 'u1', as('theo')))).toEqual({ ok: false, code: 'undo_expired' });
+	expect(state.entries.some((e) => e.id === 'ana')).toBe(false);
 });
 
 test("a skip's Undo whose command throws can be tapped again, and the song is back on stage", () => {

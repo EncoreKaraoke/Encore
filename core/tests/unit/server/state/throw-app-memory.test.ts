@@ -148,3 +148,29 @@ test("an Undo whose command threw leaves the night ending, and End now's timer s
 	expect(app.rooms.endedAt(app.activeRoomId)).toBeNull();
 	expect(app.rooms.startedAt(app.activeRoomId)).toBeNull();
 });
+
+test('#5774: a close whose command threw is still to come, and the next settle closes the night', () => {
+	app.rooms.start(app.activeRoomId, app.now());
+	app.state.hydrate(
+		[{ id: 'w3', singerId: ana.id, mediaId: 'm0', status: 'queued', rotationSeq: 0, addedAt: 0 }],
+		null
+	);
+	const song = { title: 'm0' } as unknown as NonNullable<typeof app.lastSong>;
+	app.lastSong = song;
+	expect(endNight(app, { singerId: ana.id }, 'now', () => {}).ok).toBe(true);
+	const later = spyOn(app, 'now').mockReturnValue(Date.now() + 10 * 60_000);
+	try {
+		throwsAfter(() => settleNightEnd(app));
+		// Taken back whole: still ending, the turn still waiting, tonight's last song kept.
+		expect(app.rooms.endedAt(app.activeRoomId)).not.toBeNull();
+		expect(app.state.entries.map((e) => e.id)).toEqual(['w3']);
+		expect(app.lastSong).toBe(song);
+		// The retry closes it, rather than reading the thrown close as done and reopening the night.
+		app.state.atomically(() => settleNightEnd(app));
+	} finally {
+		later.mockRestore();
+	}
+	expect(app.state.entries.map((e) => e.id)).toEqual([]);
+	expect(app.rooms.endedAt(app.activeRoomId)).toBeNull();
+	expect(app.rooms.startedAt(app.activeRoomId)).toBeNull();
+});

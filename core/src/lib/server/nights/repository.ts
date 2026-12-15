@@ -610,8 +610,14 @@ export class NightLog {
 	}
 
 	/** D-23: End the night closes the room's night at `at` (`nights.ended_at`); the next turn starts a new one. `by`
-	 *  is who ended it (D-39, `nights.ended_by_*`). */
-	close(roomId: string, at: number, by: PersonRef | null = null): void {
+	 *  is who ended it (D-39, `nights.ended_by_*`). `onRollback` takes the close back from memory when the command it
+	 *  runs in throws, so a retry closes again rather than reading it as done (#5774). */
+	close(
+		roomId: string,
+		at: number,
+		by: PersonRef | null = null,
+		onRollback: (undo: () => void) => void = () => {}
+	): void {
 		// The same close again (a boot finishing one a crash cut short, #3825) is done already.
 		if (this.#closedAt.get(roomId) === at) return;
 		this.#version++;
@@ -643,6 +649,14 @@ export class NightLog {
 				takeOpen(tx, roomId, night);
 				tx.update(nights).set(ended).where(eq(nights.id, night)).run();
 			}
+		});
+		const [hadAt, hadBy] = [this.#closedAt.get(roomId), this.#closedBy.get(roomId)];
+		onRollback(() => {
+			this.#version++;
+			if (hadAt === undefined) this.#closedAt.delete(roomId);
+			else this.#closedAt.set(roomId, hadAt);
+			if (hadBy === undefined) this.#closedBy.delete(roomId);
+			else this.#closedBy.set(roomId, hadBy);
 		});
 		this.#closedAt.set(roomId, at);
 		this.#closedBy.set(roomId, by);

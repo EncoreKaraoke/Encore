@@ -261,6 +261,13 @@ function arm(app: NightEndDeps, setTimer: SetTimer): void {
 function closeNight(app: NightEndDeps, at: number): void {
 	const p = pending(app);
 	const by = endedBy(app);
+	// A command that throws part-way keeps the window and tonight's last song, so the next settle closes again (#5774).
+	const was = { ...p };
+	const lastSong = app.lastSong;
+	app.state.onRollback(() => {
+		Object.assign(p, was, { gen: p.gen + 1 });
+		app.lastSong = lastSong;
+	});
 	Object.assign(p, { at: null, paused: false, gen: p.gen + 1 });
 	// The waiting turns go first, so the stage's end below finds nothing to start; on disk now, not 250 ms later. Their
 	// songs are still made: a made song is the library's, as on a leave (jobs/cancel.ts), so no job is cancelled (#5229).
@@ -280,7 +287,7 @@ function closeNight(app: NightEndDeps, at: number): void {
 	app.state.closeStage();
 	// T-02's "Nice one" was tonight's (#5354).
 	app.lastSong = null;
-	app.nights.close(app.activeRoomId, at, by.singerId ? by : null);
+	app.nights.close(app.activeRoomId, at, by.singerId ? by : null, (undo) => app.state.onRollback(undo));
 	// The next party's roster and duet check read `known()`: a phone that left tonight is not in it.
 	app.presence.forgetOffline();
 	// Last night's host, its locks and invites, and a removal's Undo end with it, as a leave ends them (#4850).
