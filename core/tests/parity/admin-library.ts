@@ -48,15 +48,15 @@ const KIND: Record<string, string> = {
 };
 
 /** Core serves before its boot pass has restored the sidecars (app.ts `runBootMaintenance`, not awaited), so a song
- *  reads 404 until that pass reaches it; on a loaded host the first report could lose that race. Waits for every
- *  prototype song, so the reports and A-11's list see the whole library. */
+ *  reads `503 starting` (`missedSong`; 404 before #5666) until that pass reaches it; on a loaded host the first report
+ *  could lose that race. Waits for every prototype song, so the reports and A-11's list see the whole library. */
 async function untilRestored(baseURL: string, cookie: string, ids: string[], ms = 30_000): Promise<void> {
 	const until = Date.now() + ms;
 	for (const id of ids) {
 		for (;;) {
 			const res = await fetch(`${baseURL}/api/songs/${id}`, { headers: { cookie } });
 			if (res.ok) break;
-			if (res.status !== 404 || Date.now() > until)
+			if ((res.status !== 404 && res.status !== 503) || Date.now() > until)
 				throw new Error(`song ${id} not restored: ${res.status} ${await res.text()}`);
 			await new Promise((done) => setTimeout(done, 50));
 		}
