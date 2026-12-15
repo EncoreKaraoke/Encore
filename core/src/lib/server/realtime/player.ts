@@ -23,7 +23,7 @@ import { partnerNotReady, turnRole } from './duet-op';
 import { HELD_SEC, REANCHOR_SEC } from './playhead-jump';
 import { firstLineSec } from './lead-in';
 import { playableMadeKey } from '../media/made-keys';
-import { inIntro, roomOf } from './stage-room';
+import { inIntro, roomOf, stageRead } from './stage-room';
 
 /** The numbers the stage's timers check, and in stage-room.ts, its per-room state (the start confirm, the failure
  *  hold, the intro, the TV's playhead anchor) in a perApp slot. Both on globalThis because server.ts and the SvelteKit bundle each
@@ -349,7 +349,7 @@ const nowMs = (deps: HubDeps) => deps.now?.() ?? Date.now();
 export function awaitsStart(deps: Pick<RoomRead, 'state'>, id: string): boolean {
 	const { playback } = deps.state;
 	if (inIntro(deps, id)) return true;
-	return roomOf(deps.state).pausedIntro === id && playback.currentEntryId === id && playback.startedAt === null;
+	return stageRead(deps.state).pausedIntro === id && playback.currentEntryId === id && playback.startedAt === null;
 }
 
 /** Does a phone of the song `id`'s singers show its Start? */

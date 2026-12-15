@@ -1038,8 +1038,11 @@ queue and playback state was actually lost.
       the ack's rev is the command's own.
     - Room memory outside the line waits for the commit too (#5721). A TV notice is added just before the
       command's broadcast (`ws/room.ts` `onCommit`), and a phone's `event` frame (a notice, a phase prompt) goes after it
-      (`afterCommand`). A cheer's count is put back when its command throws. The TV's cards (`holds`) and the stage state
-      (`stage-room.ts`) are not rolled back yet.
+      (`afterCommand`). Memory a command changes outside the store registers its own undo with `state.onRollback`,
+      which runs, newest first, only when the command throws (#5725): a cheer's count, and `app.phases`' held or due
+      switch, whose stored half the transaction rolls back; the TV's cards (`tv/holds.ts`); and the room's stage
+      (`realtime/stage-room.ts` `roomOf`, saved once per command, the first time it is reached, #5727). A stage timer
+      the command armed finds its count gone after the undo and does nothing.
     - A failed line write on its own (a full disk) rolls back to its savepoint and is retried with backoff. The
       command's other writes still land, and a stage timer's failure never throws.
     - The row diff writes only the turns that changed. One changed turn costs about 2 ms where the old full replace

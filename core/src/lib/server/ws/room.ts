@@ -287,6 +287,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	function react(ws: Ws, opId: string, op: ReactOp): void {
 		if (replayed(ws, opId)) return;
 		const singer = ws.data.singerId ? app.singers.byId(ws.data.singerId) : null;
+		// The count is room memory outside the line: it goes back if the command throws (#5721).
+		state.onRollback(cheers.saved());
 		const code = cheerOnce(
 			cheers,
 			op,
@@ -958,8 +960,6 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 						return true;
 					}
 					const op = frame.op;
-					// A reaction's count is room memory outside the line: put back by hand if its command throws (#5721).
-					const cheersBack = op.op === 'react' ? cheers.saved() : null;
 					try {
 						// One transaction per command (#5428): its writes land together or not at all.
 						state.atomically(() => {
@@ -975,10 +975,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 					} catch (err) {
 						// #3808, #5428 slice 6: an op that threw part-way is rolled back, on disk and in the line's memory, and its
 						// broadcast and ack were never sent, so no screen has anything to unlearn. Only its sender is told. Its
-						// TV notices and phone events waited for the commit too (`onCommit`, `afterCommand`), and its cheer is put
-						// back. shortcut: the TV's cards (`holds`) and the stage state (`stage-room.ts`) are not rolled back
-						// (#5721); give them a rollback if a screen is ever seen wrong after a throw.
-						cheersBack?.();
+						// TV notices and phone events waited for the commit too (`onCommit`, `afterCommand`), and its cheer,
+						// phase switch, TV cards and stage state went back with it (`state.onRollback`, #5725, #5727).
 						console.error(`[room:cmd] ${frame.op.op} failed, rolled back: ${errorLine(err)}`);
 						send(ws, { t: 'reject', opId: frame.opId, code: 'internal' });
 					}

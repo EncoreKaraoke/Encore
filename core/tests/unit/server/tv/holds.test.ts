@@ -4,6 +4,7 @@ import { describe, expect, test } from 'bun:test';
 import { phaseAsk, TvHolds } from '$lib/server/tv/holds';
 import { scene } from '$lib/server/tv/scene';
 import { TV_TIMINGS } from '$lib/server/tv/tv-snapshot';
+import { AuthoritativeState } from '$lib/server/state/store';
 
 const T = 1_000_000;
 const { phaseMs, featuredMs, soFarMs } = TV_TIMINGS;
@@ -181,6 +182,34 @@ describe('TvHolds', () => {
 		expect(f.at(T + 1, true, true)).toBeNull();
 		expect(f.cut()).toBe(true);
 		expect(f.due(T + 1)).toBe(false);
+	});
+
+	test('#5727: a command that throws takes back the cards it asked for, shown or waiting', () => {
+		const state = new AuthoritativeState();
+		const h = new TvHolds(TV_TIMINGS, (undo) => state.onRollback(undo));
+		h.ask({ kind: 'so-far' });
+		expect(h.at(T, true)?.kind).toBe('so-far');
+		const thrown = (run: () => void) =>
+			expect(() =>
+				state.atomically(() => {
+					run();
+					throw new Error('SQLITE_FULL');
+				})
+			).toThrow('SQLITE_FULL');
+		// A phase switch that threw: no card cut, none waiting, and "Show the night" still on show.
+		thrown(() => h.ask(phaseAsk('warmup', 'peak')));
+		expect(h.cut()).toBe(false);
+		expect(h.at(T + 1, true)?.kind).toBe('so-far');
+		expect(h.at(T + soFarMs, true)).toBeNull();
+		// A Play that threw: the card it ended still shows, and the next one still waits behind it.
+		h.ask({ kind: 'featured' });
+		h.ask(phaseAsk('warmup', 'peak'));
+		expect(h.at(T + soFarMs, true)?.kind).toBe('phase');
+		thrown(() => (h.end(), h.at(T + soFarMs + 1, true)));
+		expect(h.at(T + soFarMs + 1, true)?.kind).toBe('phase');
+		// Committed, it holds.
+		state.atomically(() => h.end());
+		expect(h.at(T + soFarMs + 1, true)?.kind).toBe('featured');
 	});
 
 	test("the card is the server's scene between songs in a started room", () => {

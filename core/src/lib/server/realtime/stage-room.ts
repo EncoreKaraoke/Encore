@@ -1,6 +1,7 @@
 // One room's stage state, for player.ts, and the intro check the duet ops read too. Its own module so duet-op.ts need
 // not import player.ts, which imports the hub, which imports duet-op.ts (#5430: no runtime import cycle).
 import type { RoomRead } from './hub';
+import type { AuthoritativeState } from '../state/store';
 import { perApp } from '../per-app';
 
 /** The song `id`'s playhead as the room knows it: `pos` (a TV's report, a seek, the start) plus `runMs` played since,
@@ -34,9 +35,30 @@ interface RoomStage {
 	 *  singer's next time. shortcut: in memory, so a restart mid-song remembers the live values; persist if it bites. */
 	ownSound?: { id: string; keyShift: number; guideLevel: number | null };
 }
-export const roomOf = perApp('player.room', (): RoomStage => ({}));
+/** `savedIn`: the last command whose throw puts `room` back. */
+const stageOf = perApp('player.room', () => ({ room: {} as RoomStage, savedIn: null as number | null }));
+
+/** The room's stage, to read or change. Inside a command, as it was when the command first reached it comes back if
+ *  the command throws (#5727). A timer the command armed then finds its count gone and does nothing. */
+export function roomOf(state: Pick<AuthoritativeState, 'command' | 'onRollback'>): RoomStage {
+	const slot = stageOf(state);
+	const { room } = slot;
+	const command = state.command;
+	if (command !== null && slot.savedIn !== command) {
+		slot.savedIn = command;
+		const was = structuredClone(room);
+		state.onRollback(() => {
+			for (const key of Object.keys(room) as (keyof RoomStage)[]) delete room[key];
+			Object.assign(room, was);
+		});
+	}
+	return room;
+}
+
+/** The room's stage, to read only: a rule reads it from plain rows. */
+export const stageRead = (state: object): Readonly<RoomStage> => stageOf(state).room;
 
 /** Is the song on stage `id` still in its intro? */
 export function inIntro(deps: Pick<RoomRead, 'state'>, id: string | null): boolean {
-	return !!id && roomOf(deps.state).introFor?.id === id && deps.state.playback.currentEntryId === id;
+	return !!id && stageRead(deps.state).introFor?.id === id && deps.state.playback.currentEntryId === id;
 }

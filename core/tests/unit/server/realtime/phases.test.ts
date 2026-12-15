@@ -3,6 +3,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { PersonRef } from '$lib/contract/roles';
 import type { StoredPhase } from '$lib/server/rooms/repository';
+import { AuthoritativeState } from '$lib/server/state/store';
 import {
 	HOLD_MS,
 	PROMPT_MS,
@@ -55,7 +56,14 @@ describe('the zone the clock reads (#2346)', () => {
 });
 const HOST: PersonRef = { singerId: 'host' };
 
-function world(over: { minutes?: number; host?: PersonRef | null; phase?: StoredPhase['phase'] } = {}) {
+function world(
+	over: {
+		minutes?: number;
+		host?: PersonRef | null;
+		phase?: StoredPhase['phase'];
+		rollback?: (undo: () => void) => void;
+	} = {}
+) {
 	const w = {
 		now: T0,
 		minutes: over.minutes ?? 23 * 60,
@@ -69,7 +77,8 @@ function world(over: { minutes?: number; host?: PersonRef | null; phase?: Stored
 		stage: () => (w.song ? { on: true, endsAt: w.song.endsAt } : { on: false, endsAt: w.now }),
 		host: () => w.host,
 		load: () => w.stored,
-		save: (patch) => void (w.stored = { ...w.stored, ...patch })
+		save: (patch) => void (w.stored = { ...w.stored, ...patch }),
+		rollback: over.rollback
 	});
 	return { w, phases };
 }
@@ -294,6 +303,40 @@ describe('never mid-song (OPEN-P1)', () => {
 		expect(asked.phases.songEnded()).toEqual({ changed: false });
 		asked.w.now += PROMPT_MS;
 		expect(asked.phases.songEnded()).toEqual({ changed: true, switched: 'peak' });
+	});
+
+	test("#5725: a hand-off that throws keeps the pick held for the song, and a due switch, for the next song's end", () => {
+		const state = new AuthoritativeState();
+		const rollback = (undo: () => void) => state.onRollback(undo);
+		/** `run` in a command that throws after it; the room record goes back with it, as the transaction does. */
+		const thrown = (w: { stored: StoredPhase }, run: () => void) =>
+			expect(() =>
+				state.atomically(() => {
+					const stored = w.stored;
+					state.onRollback(() => void (w.stored = stored));
+					run();
+					throw new Error('part-way');
+				})
+			).toThrow('part-way');
+		const pick = world({ rollback });
+		pick.w.song = { endsAt: T0 + 120_000 };
+		pick.phases.pick('peak', HOST);
+		thrown(pick.w, () => expect(pick.phases.songEnded().switched).toBe('peak'));
+		expect(pick.w.stored.phase).toBe('warmup');
+		expect(pick.phases.view().pending?.to).toBe('peak');
+		expect(pick.phases.songEnded()).toEqual({ changed: true, switched: 'peak' });
+		// A switch due with nobody to ask is kept in memory only: it was lost for good.
+		const due = world({ host: null, rollback });
+		due.w.song = { endsAt: T0 + 90_000 };
+		due.phases.tick();
+		thrown(due.w, () => expect(due.phases.songEnded().switched).toBe('peak'));
+		expect(due.phases.songEnded()).toEqual({ changed: true, switched: 'peak' });
+		// A command that commits keeps what it did.
+		const kept = world({ rollback });
+		kept.w.song = { endsAt: T0 + 120_000 };
+		kept.phases.pick('late', HOST);
+		state.atomically(() => kept.phases.songEnded());
+		expect(kept.phases.songEnded()).toEqual({ changed: false });
 	});
 
 	test('a pick with no song on switches now; manual mode never prompts', () => {

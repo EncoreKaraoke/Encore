@@ -34,7 +34,7 @@ export function createRoomTv({ app, tv, tvNotices, broadcast, reconcile }: RoomT
 	const state = app.state;
 
 	// D-21: the between-songs cards (T-09, T-10, T-11) and the one timer that ends each, so the TV leaves it on time.
-	const holds = new TvHolds(TV_TIMINGS);
+	const holds = new TvHolds(TV_TIMINGS, (undo) => state.onRollback(undo));
 	let holdTimer: ReturnType<typeof setTimeout> | undefined;
 	// The last card's end starts the turn that waited for it (#5264); its publish broadcasts. Else one broadcast.
 	const timedBroadcast = guarded('room:hold', () => (holds.due(app.now()) ? broadcast() : reconcile()));

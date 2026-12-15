@@ -52,6 +52,8 @@ export class AuthoritativeState {
 	#depth = 0;
 	// What waits for the command's commit (`afterCommit`), and which command it is (`command`).
 	#afterCommit: (() => void)[] = [];
+	// What puts back memory outside this store when the command throws (`onRollback`), newest first.
+	#onRollback: (() => void)[] = [];
 	#commands = 0;
 	#orderingOf: () => Ordering;
 	// Monotonic source of the server-owned `addedAt` stamp, re-stamped on every add at the hub seam (nextAddedAt) so the ordering input a room ranks singers by is never client-minted. Seeded on hydrate from the max persisted stamp so the monotonic guarantee holds across a reboot, not just within one process lifetime.
@@ -254,6 +256,7 @@ export class AuthoritativeState {
 			});
 		} catch (err) {
 			this.#afterCommit = [];
+			for (const undo of this.#onRollback.splice(0).reverse()) undo();
 			this.#entries = was.entries;
 			this.#playback = was.playback;
 			this.#rev = was.rev;
@@ -267,6 +270,7 @@ export class AuthoritativeState {
 		} finally {
 			this.#depth--;
 		}
+		this.#onRollback = [];
 		// Committed: the command's broadcast and its ack go out now, in the order they were asked for (#5428 slice 6). One
 		// that throws is logged, not thrown: the command is on disk, so its caller must not read it as failed.
 		for (const fn of this.#afterCommit.splice(0))
@@ -287,6 +291,12 @@ export class AuthoritativeState {
 	afterCommit(fn: () => void): void {
 		if (this.#depth) this.#afterCommit.push(fn);
 		else fn();
+	}
+
+	/** Runs `undo` if the running command throws, before any earlier one's (#5725): memory a command changes outside
+	 *  this store goes back with it. Outside a command there is nothing to roll back, so it is dropped. */
+	onRollback(undo: () => void): void {
+		if (this.#depth) this.#onRollback.push(undo);
 	}
 
 	#changed(): void {
