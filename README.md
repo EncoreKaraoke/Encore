@@ -168,7 +168,7 @@ bucket too, so it needs `--extra object` on the `uv sync` line above and core's 
 `ENCORE_MEDIA_DIR` can be its own directory.
 The worker picks its threads and its other performance settings at boot and prints why; each has an
 override (`worker/README.md`, Configuration). `ENCORE_WORKER_CONCURRENCY` sets how many jobs run at once
-(auto: 2 on a CPU box with 8 cores and 24 GiB of RAM, so one song separates while another aligns; else 1).
+(auto: 2 on a CPU box with 8 physical cores and 16 GB of RAM, so one song separates while another aligns; else 1).
 
 A native worker also needs a **JavaScript runtime on PATH — install `deno`.** YouTube's player
 challenge (the signature and `n` parameters) cannot be solved without one, and yt-dlp needs its solver
@@ -516,8 +516,8 @@ frames, and `bun run ui:review` GIFs for anything that moves.
 
 [`.github/workflows/`](.github/workflows/) holds the workflow definitions: `ci.yml` (core) and
 `ci-worker.yml` (worker) on pull requests (a PR runs only the fast jobs, plus `core-parity` when it touches what
-renders; `ci.yml`'s slow ones run on `main`; a draft PR skips `core-parity`, `core-component` and `core-tv`
-until it is marked ready),
+renders and `core-component` and `core-tv` when it touches client or UI code; the push to `main` runs those three
+for a merged PR whose head did not pass them; a draft PR skips them until it is marked ready),
 an advisory `probes.yml` (the probe set, sharded) on `main`, `lint-cache.yml` on `main` (it saves the eslint
 cache a PR's `core-lint` starts from), `cache-cleanup.yml` (it deletes a closed PR's Actions caches, so they don't
 crowd out main's under the 10 GB limit), plus a daily `nightly.yml` and a twice-monthly `ml.yml`. `handoff.yml`

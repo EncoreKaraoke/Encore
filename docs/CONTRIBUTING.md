@@ -82,16 +82,17 @@ Add an approved pull request to the queue only once its own checks have passed, 
 ready" button or the GraphQL `enqueuePullRequest` mutation with `expectedHeadOid` set to the reviewed head. The
 repository has auto-merge off, and `gh pr merge` then tries to turn auto-merge on instead of queueing, so it fails.
 The queue builds a temporary commit of `main` plus the entries ahead of it and runs `core-gate` and `worker-gate`
-on it. The entry merges when both pass, and leaves the queue when either fails or takes longer than 120 minutes to
+on it. The entry merges when both pass, and leaves the queue when either fails or takes longer than 360 minutes to
 report. Re-add an entry that timed out; a failed one needs a fix first.
 
 In the queue each workflow runs only the fast jobs behind its gate, picked by the same path filters as a pull
 request but diffed from the group's base commit: `core`, `core-lint`, `css-baseline` and `tv-bundle` in `ci.yml`,
 and `worker` in `ci-worker.yml`. The Playwright jobs (`core-parity`, `core-component`, `core-fuzz`, `core-tv`,
-`tv-perf`), `extras-graduation` and `gate:measured` ran on the pull request's head, and the push to `main` runs
-them again. Each group runs on its own `gh-readonly-queue/...` ref, so no concurrency group cancels its runs: not
-a pull request's, not `main`'s, and not another group's. GitHub itself cancels and rebuilds the groups behind an
-entry that fails or leaves the queue.
+`tv-perf`), `extras-graduation` and `gate:measured` ran on the pull request's head when its filters matched. The
+push to `main` runs `core-parity`, `core-component` and `core-tv` only for a merged PR whose head did not pass them
+(`core/scripts/push-legs.mjs`), and `core-fuzz` always. Each group runs on its own `gh-readonly-queue/...` ref,
+so no concurrency group cancels its runs: not a pull request's, not `main`'s, and not another group's. GitHub
+itself cancels and rebuilds the groups behind an entry that fails or leaves the queue.
 
 Every check the ruleset requires must come from a workflow with a `merge_group` trigger, or the queue waits for
 it until the check timeout and drops the entry. `core/tests/unit/scripts/merge-queue.test.ts` pins both gates'

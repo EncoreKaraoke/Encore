@@ -1102,7 +1102,7 @@ queue and playback state was actually lost.
   a restart and every song change clear it; a pause no person sent names nobody. A failure's notice hold also reads
   `paused` but is no pause: it carries `now.heldUntil` instead, and T-06 shows its notice (#5231, D-11 above).
   - **Shortcuts:** the night log keeps the skip after an Undo; and the old phone's TV `background` command has no
-    op and is dropped. Before the party starts (D-39) every playback op is refused `starting` (`playback-cmd.ts`).
+    op and is dropped. Before the party starts (D-39) every playback op is refused `starting` (`decide.ts`).
 
 - **Reactions (D-06, `realtime/cheers.ts`).** A `react` cmd names the turn on stage and one of the five kinds
   (`clap`, `love`, `fire`, `star`, `again`); any other kind is `bad_request` at the guard. It is refused `not_joined`
