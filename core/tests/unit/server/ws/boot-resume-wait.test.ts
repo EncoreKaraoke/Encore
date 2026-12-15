@@ -1,6 +1,7 @@
 // #4087: a room booted with a saved intro on stage resumes its wait from the room channel's `bind` alone, with no
 // phone, no TV and no other event after boot to run reconcileOnReady.
 import { afterAll, expect, test } from 'bun:test';
+import { unstartParty } from '$lib/server/db/test-db';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -57,7 +58,7 @@ test('#5378: boot starts the ready turn a T-09/T-10 card held, the card lost wit
 	} finally {
 		app.state.hydrate([], null);
 		app.state.setPlayback({ currentEntryId: null, isPlaying: false, startedAt: null, startedId: null });
-		app.rooms.clearStarted(app.activeRoomId);
+		unstartParty(app.db, app.activeRoomId);
 		app.mediaById.delete('m2');
 	}
 });
@@ -88,6 +89,6 @@ test('boot resumes an intro a restart cut short: with no TV yet, it waits in its
 		// whether or not the expectation held.
 		app.state.hydrate([], null);
 		app.state.setPlayback({ currentEntryId: null, isPlaying: false, startedAt: null, startedId: null });
-		app.rooms.clearStarted(app.activeRoomId);
+		unstartParty(app.db, app.activeRoomId);
 	}
 });

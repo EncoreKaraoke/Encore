@@ -1,7 +1,7 @@
 // D-39 party lifecycle on D-23 End the night (H-03, H-09, S-07): Start the party, End now with its 1-minute Undo and
 // the close after it, and One more song then end. Inside the window nothing new starts and the line and code stay;
 // the close ends the night, expires the code (D-19) and clears the line. Who ended it, and the turn the night ends
-// after, are on the room's row, so a restart keeps them. See docs/SERVER.md#party-lifecycle. Relative imports only:
+// after, are on the open night's row (#5429), so a restart keeps them. See docs/SERVER.md#party-lifecycle. Relative imports only:
 // ws/room.ts reaches this.
 
 import { inLine, isWaiting, type ServerEvent } from '../../contract';
@@ -27,9 +27,9 @@ const defaultTimer: SetTimer = (ms, run) => void setTimeout(run, ms).unref?.();
 type App = Pick<EncoreApp, 'rooms' | 'activeRoomId' | 'now'>;
 
 interface Pending {
-	/** `rooms.ended_at`, read once; null while the night goes on. */
+	/** `nights.ending_at`, read once; null while the night goes on. */
 	at: number | null;
-	/** End the night paused the song on stage, so an Undo plays it again. `rooms.ended_paused`, so a restart keeps it. */
+	/** End the night paused the song on stage, so an Undo plays it again. `nights.ended_paused`, so a restart keeps it. */
 	paused: boolean;
 	/** Bumped by every end, Undo and close, so a timer only closes the end that armed it. */
 	gen: number;
@@ -50,7 +50,7 @@ function pending(app: App): Pending {
 
 const iso = (ms: number) => new Date(ms).toISOString();
 
-/** D-39: has the party started? `rooms.started_at !== null`: nothing goes on stage before H-03's Start the party. */
+/** D-39: has the party started? `nights.party_started_at !== null`: nothing goes on stage before H-03's Start the party. */
 export function partyStarted(app: App): boolean {
 	return app.rooms.startedAt(app.activeRoomId) !== null;
 }
@@ -72,7 +72,7 @@ export function startParty(app: NightEndDeps): { ok: true; startedAt: string } |
 	return { ok: true, startedAt: iso(now) };
 }
 
-/** The ender as the room's row keeps it; a row from before D-39 names nobody (`singerId: ''`). */
+/** The ender as the open night's row keeps it; a row from before D-39 names nobody (`singerId: ''`). */
 const endedBy = (app: App): PersonRef => app.rooms.endedBy(app.activeRoomId) ?? { singerId: '' };
 
 /** `RoomView.ended` while the Undo is open, else null. It reads the clock and the room but settles nothing: a window
@@ -185,6 +185,10 @@ export function undoEnd(app: NightEndDeps): boolean {
 	}
 	app.rooms.setEndedAt(app.activeRoomId, null);
 	const paused = p.paused;
+	// A command that throws puts the row's end back, so the window comes back too, with the `gen` its close timer
+	// was armed with, so that timer still closes it (#5740's End now, the other way round).
+	const was = { at: p.at, paused, gen: p.gen };
+	app.state.onRollback(() => Object.assign(p, was));
 	Object.assign(p, { at: null, paused: false, gen: p.gen + 1 });
 	const hub = app.serverHub();
 	if (paused && app.state.playback.currentEntryId) {
@@ -199,7 +203,7 @@ export function undoEnd(app: NightEndDeps): boolean {
 }
 
 /** A turn reached the stage (`onNowPlaying`): One more song's turn, once there, ends the night when it leaves. Kept on
- *  the room's row, so a restart while it's on stage still ends the night after it (#2548). */
+ *  the open night's row, so a restart while it's on stage still ends the night after it (#2548). */
 export function onStaged(app: NightEndDeps, turnId: string | null): void {
 	const e = app.rooms.endAfter(app.activeRoomId);
 	if (turnId && e?.turnId === turnId && !app.rooms.endAfterStaged(app.activeRoomId))
@@ -277,7 +281,6 @@ function closeNight(app: NightEndDeps, at: number): void {
 	// T-02's "Nice one" was tonight's (#5354).
 	app.lastSong = null;
 	app.nights.close(app.activeRoomId, at, by.singerId ? by : null);
-	app.rooms.clearStarted(app.activeRoomId);
 	// The next party's roster and duet check read `known()`: a phone that left tonight is not in it.
 	app.presence.forgetOffline();
 	// Last night's host, its locks and invites, and a removal's Undo end with it, as a leave ends them (#4850).
@@ -285,8 +288,6 @@ function closeNight(app: NightEndDeps, at: number): void {
 	forgetRemovals(app);
 	// A screen taken out tonight (D-41) is let back in for the next party (#4875).
 	app.screens?.restoreAll?.();
-	// Tonight's phase, its mode and Last call: the next night starts fresh (#4876). Optional only for unit harnesses.
-	app.phases?.reset();
 	// A crate featured by hand was tonight's pick: it ends with the night (#4880). The phase is warm-up again, so its
 	// linked crate is featured as at any phase start, replacing a later phase's. `crates` is absent only in unit harnesses.
 	if (app.crates) {
@@ -296,8 +297,12 @@ function closeNight(app: NightEndDeps, at: number): void {
 	// Phones online through the close are last night's now (#4811): the roster drops them at once, not a sweep later.
 	app.outbox.refreshMembership();
 	rotateRoomCode(app, app.activeRoomId);
-	// The durable marker goes last: a crash before here leaves the end on disk, and boot closes it again (#3825).
-	app.rooms.setEndedAt(app.activeRoomId, null);
+	// The durable marker goes last: a crash before here leaves the night `ending` on disk, and boot closes it again
+	// (#3825). Closed, it takes Start the party, End now and One more song with it: the next party waits for its Start.
+	app.rooms.closeNight(app.activeRoomId);
+	// Tonight's phase, its mode and Last call: the next night starts fresh, from now (#4876). Optional only for unit
+	// harnesses.
+	app.phases?.reset();
 	// A TV card still waiting from this night never shows in the next party's lobby (#2677).
 	app.outbox.tvHoldsClear();
 	app.outbox.roomChanged();

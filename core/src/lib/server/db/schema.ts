@@ -49,38 +49,12 @@ export const rooms = sqliteTable(
 		hostSince: integer('host_since'),
 		// D-40 Lock everything, a flag: `room_locks` keeps the single locks under it.
 		hostLockAll: integer('host_lock_all', { mode: 'boolean' }).notNull().default(false),
-		// D-22 night phases: the phase on now, auto (the clock suggests) or manual, Last call, and when it last changed
-		// (null = never: the room's created_at). A night starts at warm-up, the prototype's "doors" (DL-BLD-66).
-		phase: text('phase', { enum: ['warmup', 'peak', 'late'] })
-			.notNull()
-			.default('warmup'),
-		phaseMode: text('phase_mode', { enum: ['auto', 'manual'] })
-			.notNull()
-			.default('auto'),
-		lastCall: integer('last_call', { mode: 'boolean' }).notNull().default(false),
-		phaseSince: integer('phase_since'),
-		// A phase picked by hand mid-song, held for the song's end (PhasePending as JSON): a restart keeps it (#5360).
-		phaseHeld: text('phase_held'),
 		// D-09 the featured crate, first on every phone and the TV. `featured_by` is the singer who featured it by
 		// hand; null with a crate set means the night's phase featured it (DL-BLD-56).
 		featuredCrateId: text('featured_crate_id'),
 		featuredBy: participantRef('featured_by', 'set null'),
-		featuredAt: integer('featured_at'),
-		// D-13/D-39: when Start the party was pressed; null = not started. Written by D-39 (ENC-API-139).
-		startedAt: integer('started_at'),
-		// D-23 End the night: when it was ended, set only while its 1-minute Undo is open; the close clears it.
-		endedAt: integer('ended_at'),
-		// D-39: who ended it (`RoomView.ended.by`), kept with `ended_at` so a restart inside the window still names them.
-		endedBySingerId: participantRef('ended_by_singer_id', 'set null'),
-		endedByPersonId: personRef('ended_by_person_id'),
-		// The end paused the song on stage, so an Undo plays it on, after a restart too (#4085).
-		endedPaused: integer('ended_paused', { mode: 'boolean' }).notNull().default(false),
-		// D-39 "One more song, then end": the turn the night ends after, who asked and when.
-		endAfterTurnId: text('end_after_turn_id'),
-		endAfterBySingerId: participantRef('end_after_by_singer_id', 'set null'),
-		endAfterAt: integer('end_after_at'),
-		// When that turn reached the stage, so a restart still reads it leaving as sung (#2548); null until then.
-		endAfterStagedAt: integer('end_after_staged_at')
+		featuredAt: integer('featured_at')
+		// The night going on (its phase, Start the party, End the night, One more song) is on its `nights` row (#5429).
 	},
 	(t) => ({ codeIdx: uniqueIndex('rooms_code_idx').on(t.code) })
 );
@@ -718,14 +692,50 @@ export const nights = sqliteTable(
 		place: text('place'),
 		// D-23 (#2486): when End the night closed it, so a restart still knows the next turn starts a new night.
 		closedAt: integer('closed_at'),
-		// D-39: who ended it, for a cold /ended's `byMe` and `byFirstName`.
+		// D-39: who ended it, for a cold /ended's `byMe` and `byFirstName`. On the open night, from End now on, so a
+		// restart inside the Undo window still names them (`RoomView.ended.by`).
 		endedBySingerId: participantRef('ended_by_singer_id', 'set null'),
-		endedByPersonId: personRef('ended_by_person_id')
+		endedByPersonId: personRef('ended_by_person_id'),
+		// #5429: the room's night going on is `open`, `ending` inside End the night's 1-minute Undo, then `closed` by the
+		// close; a room has one night not closed at most. The columns below are that night's live state, read only
+		// while it is open: the room's next night starts with none of it (docs/SERVER.md#party-lifecycle).
+		status: text('status', { enum: ['open', 'ending', 'closed'] })
+			.notNull()
+			.default('closed'),
+		// D-13/D-39: when Start the party was pressed; null = not started.
+		partyStartedAt: integer('party_started_at'),
+		// D-22 night phases: the phase on now, auto (the clock suggests) or manual, Last call, and when it last changed
+		// (null = never: the room's created_at). A night starts at warm-up, the prototype's "doors" (DL-BLD-66).
+		phase: text('phase', { enum: ['warmup', 'peak', 'late'] })
+			.notNull()
+			.default('warmup'),
+		phaseMode: text('phase_mode', { enum: ['auto', 'manual'] })
+			.notNull()
+			.default('auto'),
+		lastCall: integer('last_call', { mode: 'boolean' }).notNull().default(false),
+		phaseSince: integer('phase_since'),
+		// A phase picked by hand mid-song, held for the song's end (PhasePending as JSON): a restart keeps it (#5360).
+		phaseHeld: text('phase_held'),
+		// D-23: when End the night was pressed, while `ending`; the close writes it to `closed_at`.
+		endingAt: integer('ending_at'),
+		// The end paused the song on stage, so an Undo plays it on, after a restart too (#4085).
+		endedPaused: integer('ended_paused', { mode: 'boolean' }).notNull().default(false),
+		// D-39 "One more song, then end": the turn the night ends after, who asked and when.
+		endAfterTurnId: text('end_after_turn_id'),
+		endAfterBySingerId: participantRef('end_after_by_singer_id', 'set null'),
+		endAfterAt: integer('end_after_at'),
+		// When that turn reached the stage, so a restart still reads it leaving as sung (#2548); null until then.
+		endAfterStagedAt: integer('end_after_staged_at')
 	},
 	// D-35's `nights_place_idx (room_id, ended_at)` is this index already, so it is not made twice (03 D-35).
 	(t) => ({
 		byRoom: index('nights_room_idx').on(t.roomId, t.endedAt),
-		byEnded: index('nights_ended_idx').on(t.endedAt)
+		byEnded: index('nights_ended_idx').on(t.endedAt),
+		openOne: uniqueIndex('nights_open_idx')
+			.on(t.roomId)
+			.where(sql`${t.status} != 'closed'`),
+		statusKnown: check('nights_status', sql`${t.status} IN ('open', 'ending', 'closed')`),
+		endingAt: check('nights_ending_at', sql`(${t.status} = 'ending') = (${t.endingAt} IS NOT NULL)`)
 	})
 );
 

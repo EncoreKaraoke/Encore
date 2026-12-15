@@ -134,7 +134,8 @@ export function composeApp(): EncoreApp {
 	singers.hashLegacyTokens();
 	const hostKey = new HostKey(db, process.env.ENCORE_ADMIN_TOKEN);
 	hostKey.pruneExpired(Date.now());
-	const rooms = new RoomRepository(db);
+	// The app's clock, read only once the app is built: a phase change that opens a night stamps it (#5429).
+	const rooms = new RoomRepository(db, () => app.now());
 	// Minted on first boot, reused after — gives the QR a code and a bare `/join` a room.
 	const activeRoomId = rooms.ensureActive(Date.now()).id;
 	const presence = new PresenceTracker();

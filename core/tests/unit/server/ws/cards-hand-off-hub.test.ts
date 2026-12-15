@@ -2,6 +2,7 @@
 // mid-song with turns queued switches as song 1 ends, the TV gets T-09 and the new phase before song 2's intro, and
 // song 2 starts at the card's end, with a TV or none. One card per gap: the phase's crate waits for the next gap.
 import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { unstartParty } from '$lib/server/db/test-db';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -283,7 +284,7 @@ test('the #5305 review nit: with the stage held before Start the party, two card
 	handleTelemetry({ entryId: ids[0], positionSec: 100, ended: true }, deps);
 	// T-09 on show for the gap, turns in line; then the party is held (as before Start) and T-11 is asked.
 	expect(app.outbox.tvCardsDue()).toBe(true);
-	app.rooms.clearStarted(app.activeRoomId);
+	unstartParty(app.db, app.activeRoomId);
 	try {
 		app.outbox.tvHold({ kind: 'so-far' });
 		room.broadcast(null);

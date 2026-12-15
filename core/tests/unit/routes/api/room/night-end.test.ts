@@ -588,10 +588,12 @@ test('#3825 a crash after the night was closed: the boot finishes the close with
 	const ana = joined(app, 'Ana');
 	endNight(app as never, { singerId: ana.id }, 'now', () => {});
 	clock.now = T0 + END_UNDO_MS + 1;
-	app.rooms.clearStarted = () => {
+	app.rooms.releaseHost = () => {
 		throw new Error('crash');
 	};
 	expect(() => settleNightEnd(app as never)).toThrow('crash');
+	// Still `ending` on disk: the open night is the marker the boot closes again.
+	expect(app.rooms.endedAt(room.id)).toBe(T0);
 	const rows = () => app.db.select().from(nights).all().length;
 	const closed = rows();
 

@@ -66,7 +66,8 @@ const NO_KEY = [
 ];
 const SNAPSHOT = new Set(NO_KEY.slice(0, 3));
 
-/** The 25 columns the guest prune's EXISTS named before #5429 (`SINGER_REFS`). */
+/** The 25 columns the guest prune's EXISTS named before #5429 (`SINGER_REFS`), where they are now: `rooms`' two live
+ *  night ones are on `nights` (5c), whose `ended_by_singer_id` it already named. */
 const OLD_PRUNE: Column[] = [
 	performances.singerId,
 	performances.partnerSingerId,
@@ -84,8 +85,7 @@ const OLD_PRUNE: Column[] = [
 	needsYouSeen.seenBy,
 	rooms.hostSingerId,
 	rooms.featuredBy,
-	rooms.endedBySingerId,
-	rooms.endAfterBySingerId,
+	nights.endAfterBySingerId,
 	roomCheckState.hiddenBy,
 	roomCheckState.askedBy,
 	hostInvites.fromSingerId,

@@ -2,7 +2,7 @@
 // (H-09), Undo and cancel by their maker or `night`, who ended it on the room's row and the night's, and a cold
 // GET /api/room/ended (S-07) from the night record.
 import { test, expect, afterEach } from 'bun:test';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, unstartParty } from '$lib/server/db/test-db';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { PeopleRepository } from '$lib/server/people/repository';
 import { PresenceTracker } from '$lib/server/realtime/presence';
@@ -195,7 +195,7 @@ test('the start gate: before Start the party nothing goes on stage and every pla
 	expect(app.state.playback).toMatchObject({ currentEntryId: 'e-0', isPlaying: true });
 	expect(playback.run({ op: 'play.pause' }, { ...held, actorSingerId: maya!.id })).toMatchObject({ ok: true });
 	// CLN-001: the hold is always on, with no preview flag: a room not yet started holds the stage.
-	app.rooms.clearStarted(room.id);
+	unstartParty(app.db, room.id);
 	expect(partyStarted(app as never)).toBe(false);
 	expect(stageHeld(app as never)).toBe(true);
 });

@@ -600,7 +600,7 @@ socket), `away` (no socket, still counted, shown greyed), `gone` (grace expired,
 - **A grace of 0 means "no grace once your songs are done"**, never "vanish the instant your socket drops".
   Pending songs hold a singer at every setting, which is what makes the clock meaningful at all.
 - **The roster every sync carries is tonight's** (#3954, `tonightSingers` in `app-wiring.ts`): the singers who joined since
-  Start the party (`rooms.started_at`), plus any singer a turn names (its duet partner too) and any presence has a
+  Start the party (`nights.party_started_at`), plus any singer a turn names (its duet partner too) and any presence has a
   record of (the night's close forgets every record with no open socket). Before Start it is only those two. A guest from a past party is in none of them, so no phone receives
   their name; their row stays for history, recaps and Your nights, which read `nights`/`performances` and the
   `participants` table directly. The room's order reads this same roster's sing-history, so the server and the phones
@@ -1655,8 +1655,8 @@ room (API-07).
 
 ### Night phases
 
-D-22 (ENC-API-065). The room is in warm-up, peak or late (`rooms.phase`, default `warmup`, DL-BLD-66), `auto` or `manual`
-(`rooms.phase_mode`), with a Last call flag; `RoomView.phase`, `phaseSince`, `phaseMode`, `lastCall` and
+D-22 (ENC-API-065). The room is in warm-up, peak or late (`nights.phase`, default `warmup`, DL-BLD-66), `auto` or `manual`
+(`nights.phase_mode`), with a Last call flag; `RoomView.phase`, `phaseSince`, `phaseMode`, `lastCall` and
 `phasePending` carry it, and every change is one `room.patch`. `realtime/phases.ts` decides; `ws/room.ts` ticks it
 every 10 s and whenever the stage changes.
 
@@ -1675,7 +1675,7 @@ every 10 s and whenever the stage changes.
   prompt's minute running out, `switch`, and a pick. A pick (`PUT /api/room/phase { phase }`) turns auto off at once and
   shows as `phasePending` until the song ends, and as the picker's own `MeView.phasePrompt`. The switch lands as the
   song ends, before the next turn starts (#5264, above), with the picker's `notice.phase`. The held pick is stored
-  (`rooms.phase_held`), so a core restart mid-song still lands it (#5360). Turning auto off drops
+  (`nights.phase_held`), so a core restart mid-song still lands it (#5360). Turning auto off drops
   auto's own prompt, whoever turns it off; a held pick stays (#4856).
 - **Who.** `PUT /api/room/phase { phase?, mode?, lastCall?, hold? }` → `ApiOk<PhaseState>` is `canRoom('phases')`. `hold: true` goes only
   with `mode: 'auto'` (H-08's Undo): Auto on, held 20 min as Not yet holds it (#4929); with a phase, that phase comes back
@@ -2273,22 +2273,33 @@ Proposal 29, PR 4. "Show the night" shows the room's recap on the TV (T-11; [The
 D-39 on D-23 (H-03 Start the party, H-09 End the night, S-07 Party's over;
 `src/lib/server/nights/night-end.ts`, `ended-view.ts`, types in `src/lib/contract/night.ts`).
 
+- **The open night (#5429).** The night going on is the room's `nights` row whose `status` is not `closed`:
+  `open`, then `ending` inside End the night's window, then `closed` by the close. A room has one at most
+  (`nights_open_idx`), and `ending` always has its `ending_at` (a CHECK). Its row keeps the night's live state, all
+  below: Start the party, the phase, End now, One more song. `RoomRepository` reads and writes them there
+  (`nights/open-night.ts`), so `rooms` is the room alone. The row is the one the snapshots name (`room.nightId`), made
+  by the first snapshot, or by the first write when none has run. A night that lapses ([Your night](#your-night)'s 6 h)
+  hands that state to the next night's row, so the party goes on there, and a turn End now stopped that brings a lapsed
+  night back takes it back at the close. A night the close has ended (`closed_at`) is never handed over, and it stays
+  `ending` until the close's last step, so a crash before then is closed again at boot, code rotation and all. A
+  snapshot built mid-close names a fresh next night, still `closed` and unbegun; the last step closes the ended night
+  and opens that one, and the closed night keeps who ended it.
 - **Start the party.** `POST /api/room/start {}` → `ApiOk<{ startedAt }>`, joined only (not `canRoom`: the checklist
-  stays open under every lock). It sets `rooms.started_at` once; a second Start is `409 stale`, and one inside End
-  the night's window is `410 room_ended`. `RoomView.started` is `started_at !== null`. Before it, nothing goes on
+  stays open under every lock). It sets `nights.party_started_at` once; a second Start is `409 stale`, and one inside End
+  the night's window is `410 room_ended`. `RoomView.started` is `party_started_at !== null`. Before it, nothing goes on
   stage (`HubDeps.stageHeld`), so the TV stays on `attract`, and every playback op is refused `starting` with
   `detail.reason: not-started` (retryable, ruling R24). Afterwards the first turn starts under the normal rules.
-  The close clears `started_at`, so the next party waits for its own Start. The hold is always on (CLN-001): every
+  The close closes the night, so the next party waits for its own Start. The hold is always on (CLN-001): every
   box runs the new screens, whose H-03 has the Start the party button. Probes start the party right after each join (the world's
   `startParty` option; H-03's own probe turns it off).
 - **End now.** `POST /api/room/night/end { when?: 'now' | 'after-next' }` (absent is `now`) →
   `ApiOk<EndNightResult>`, under the `night` room control (`401 not_joined`, `403 locked`). End now answers
-  `{ when: 'now', at, undoUntil, by }`. It writes `rooms.ended_at` with `rooms.ended_by_*`, so a restart inside the
+  `{ when: 'now', at, undoUntil, by }`. It writes `nights.ending_at` with `nights.ended_by_*`, so a restart inside the
   window still names the ender. The room hears `room.ended { at, undoUntil, by }` at once (`by` is required), and
   the TV `notice.endNight { by }`;
   `RoomView.ended` carries the same while the window is open, and `room.patch { ended: null }` clears it. A second
   end while one is open is `410 room_ended` (the first won). A song on stage with under 30 s left finishes; any
-  other is paused where it is (`rooms.ended_paused`, so an Undo after a restart still plays it on, #4085). Nothing
+  other is paused where it is (`nights.ended_paused`, so an Undo after a restart still plays it on, #4085). Nothing
   new starts while the window is open: a song that finishes leaves the stage idle. A new turn (`line.add`) is
   refused `room_ended` then, since the close would clear it; a re-add of a turn already in the line is re-acked
   (#5229). The close removes every waiting turn but cancels none of their songs' jobs: a made song is the
@@ -2297,13 +2308,13 @@ D-39 on D-23 (H-03 Start the party, H-09 End the night, S-07 Party's over;
   (DL-BLD-116, #5357). The TV shows the finale, after a song left playing has ended (#5355), and the phone's room
   routes go to `/ended`.
 - **One more song, then end.** `when: 'after-next'` answers `{ when: 'after-next', endAfter }` and stores
-  `rooms.end_after_*`: the first waiting turn in line order that can play (queued, not stepped out or picking,
+  `nights.end_after_*`: the first waiting turn in line order that can play (queued, not stepped out or picking,
   #5307), never the one on stage. It is `RoomView.endAfter`, and
   the TV marks that turn `lastSong`. When that turn ends, nothing else starts and End now runs with `by` = who asked.
   The turn removed before it played moves One more song to the next waiting turn; nothing waiting ends the night at
   once. One more song is the next song, not that turn: moved behind another before it reaches the stage (a Wait a
   turn, a move), it moves to the line's new first waiting turn (#5229). Asked with nothing waiting, or while one is pending, it is `409 stale`. End now clears it. When that turn
-  reaches the stage, `rooms.end_after_staged_at` records it, so a restart while it's on stage still ends the night
+  reaches the stage, `nights.end_after_staged_at` records it, so a restart while it's on stage still ends the night
   after it (#2548); a new or moved One more song clears it.
 - **Undo and cancel.** `DELETE /api/room/night/end {}` → `ApiOk<{}>`. Inside the minute it undoes End now: the line
   and the code are as they were, a paused song plays on, and an idle stage starts its next turn. With One more song
@@ -2526,7 +2537,7 @@ and serves nothing, so the worst case is a byte count in the admin library total
 - **Schema.** `room_check_state (room_id, check_id, hidden_by, hidden_at, asked_by, asked_at)`, keyed by room and
   check; `*_by` is the participant id (null for an admin with no phone, or once they are deleted: `*_at` alone
   says the stamp is there), so the guest prune sees it, and the PersonRef is built on read (#5421).
-  `rooms.started_at` is written by D-39's Start the party, and `room.started` is
+  `nights.party_started_at` is written by D-39's Start the party, and `room.started` is
   derived from it (`partyStarted`), so it is `false` before Start ([Party lifecycle](#party-lifecycle)).
 - **Worker notes.** `worker:hello` carries `warnings: [{ code, text, detail? }]`, the lines the worker prints at
   boot: `youtube-gap`, `auto-lyrics-off`, `diarize-off`, `no-capabilities`, and `faster-setup`, which says why
