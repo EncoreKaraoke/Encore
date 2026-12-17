@@ -1721,6 +1721,13 @@ async function bigText(page: Page, back?: Page, held = false): Promise<void> {
 		document.documentElement.dataset.text = '130';
 		void document.documentElement.offsetHeight;
 	});
+	await fontsIn(page, back, held);
+}
+
+/** `page`'s fonts, settled at the front with a bound (`bigText` says why). A held load's 100 % shots come here too: its
+ *  document never finishes loading at any text size (S-04-AT-04 @p320 hung main's CI, #5838). */
+async function fontsIn(page: Page, back?: Page, held = false): Promise<void> {
+	await page.bringToFront();
 	// Bounded: in the Dec 15 nightly it hung at the front too (S-04 @p320 t130, #5753), with every face the page uses
 	// already loaded, so after SETTLE_MS the shot goes ahead and a font really missing shows as a diff, not a timeout.
 	// Timed here, not in the page, whose timers a pair's fake clock may hold. A held load (`heldLoad`) waits on its faces
@@ -1736,7 +1743,7 @@ async function bigText(page: Page, back?: Page, held = false): Promise<void> {
 const heldLoad = (app: string | null | undefined) => /[?&]state=([^&]*,)?loading\b/.test(app ?? '');
 
 /** A shot of `page`. Playwright's screenshot waits on `fonts.ready` with no bound, which a held load may never settle
- *  (S-04 t130 hung a different size each nightly, #5787), so its shots skip that wait: `bigText` waited on the faces.
+ *  (S-04 t130 hung a different size each nightly, #5787), so its shots skip that wait: `fontsIn` waited on the faces.
  *  Playwright reads its switch per shot, and a worker runs one test at a time. */
 async function shotOf<T>(held: boolean, shoot: () => Promise<T>): Promise<T> {
 	if (!held) return shoot();
@@ -2208,9 +2215,10 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 			if (own) ownContexts.push(own);
 			const proto = await (own ?? page.context()).newPage();
 			expect(await openProto(proto, pair, vp, big)).toEqual([]);
-			// Only a held load's 130 % pairs skip the shot's font wait (`shotOf`): there `bigText` waited on the faces.
-			const stuck = big && heldLoad(pair.app);
+			// A held load's shots skip Playwright's font wait (`shotOf`) at every text size: `fontsIn` waited on the faces.
+			const stuck = heldLoad(pair.app);
 			if (big) await bigText(page, proto, stuck);
+			else if (stuck) await fontsIn(page, proto, true);
 			// The fixed clock holds Date.now, not timers, so "Taking longer than usual." (SlowLine) shows 5 s of real time
 			// into a held load; the prototype's loading moment is its first 5 s, and a slow host's shot came later (#5787).
 			if (heldLoad(pair.app))
