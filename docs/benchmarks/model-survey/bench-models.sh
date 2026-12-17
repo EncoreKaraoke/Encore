@@ -3,6 +3,7 @@
 #
 #   bash docs/benchmarks/model-survey/bench-models.sh asr        # Whisper base vs turbo, Qwen3-ASR, Parakeet, Cohere
 #   bash docs/benchmarks/model-survey/bench-models.sh asr-sizes  # the worker's whisper at base/small/medium x batch 4/8/16 (#4679)
+#   bash docs/benchmarks/model-survey/bench-models.sh asr-beam   # the worker's whisper base, batch 8, at beam 1/2/5 (#5738)
 #   bash docs/benchmarks/model-survey/bench-models.sh vad       # pyannote vs Silero v6 vs RMS, ASR fallback
 #   bash docs/benchmarks/model-survey/bench-models.sh align-ja   # ja alignment: shipped vs reazon wav2vec2
 #   bash docs/benchmarks/model-survey/bench-models.sh align-en-xl  # en alignment: HUBERT_ASR_LARGE vs XLARGE
@@ -21,7 +22,7 @@
 #    prints the metrics and writes results-<arm>.md and a results.jsonl row per model into BENCH_OUT.
 #
 # The corpus arms also read the alignment bench root (ENCORE_BENCH_ROOT, default ~/encore-bench): asr and vad
-# (and asr-sizes) add every Jamendo, caption and AMLL song with a vocals stem there; align-ja needs the AMLL ja songs and
+# (and asr-sizes, asr-beam) add every Jamendo, caption and AMLL song with a vocals stem there; align-ja needs the AMLL ja songs and
 # align-en-xl the recorded English set (each skipped without it, unless BENCH_CLIP makes it a loading check).
 # sep-cpu and sep-ceiling are refused: no candidate passes the trust rule (asked for alone, the run exits 2).
 #
@@ -40,7 +41,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 HERE="$ROOT/docs/benchmarks/model-survey"
 PY="${BENCH_PYTHON:-$ROOT/worker/.venv/bin/python}"
-RUNNABLE="asr asr-sizes vad align-ja align-en-xl sep-duality shift"
+RUNNABLE="asr asr-sizes asr-beam vad align-ja align-en-xl sep-duality shift"
 
 die() {
 	echo "bench-models: $*" >&2
@@ -52,7 +53,7 @@ ARMS=""
 for arg in "$@"; do
 	case "$arg" in
 	all) ARMS="$ARMS $RUNNABLE" ;;
-	asr | asr-sizes | vad | align-ja | align-en-xl | sep-duality | shift | sep-cpu | sep-ceiling) ARMS="$ARMS $arg" ;;
+	asr | asr-sizes | asr-beam | vad | align-ja | align-en-xl | sep-duality | shift | sep-cpu | sep-ceiling) ARMS="$ARMS $arg" ;;
 	*) ARMS="" && break ;;
 	esac
 done
