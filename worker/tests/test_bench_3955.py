@@ -125,6 +125,7 @@ def test_go_when_melband_is_clearly_faster_at_matching_quality() -> None:
     [
         (_align("melband", tfr_mayday={"lines_500": 69}), "melband tfr-mayday: 69/75 lines within ±500 ms"),
         (_align("melband", tfr_flyaway={"gross": 1}), "melband tfr-flyaway: 1 gross misses vs roformer 0"),
+        (_align("melband", tfr_flyaway={"missing": 2}), "melband tfr-flyaway: 2 untimed lines vs roformer 0"),
         (_align("melband", tfr_chosen={"published": False}), "melband: 2/3 songs aligned and published"),
         (_align("melband")[:2], "melband: 2/3 songs aligned and published"),
     ],

@@ -294,7 +294,7 @@ fresh core and worker, timed to ready. Every stem must be finite, above -50 dBFS
 alignment must publish, and every pick must reach ready. GO means all of that held and melband separated in
 at most half of roformer's median time, within 0.5 dB of its instrumental SI-SDR, with alignment equal or
 better: on each song the truth scores (not `tfr-chosen`, whose truth is displaced from its audio, see
-`corpus-truth.json`), no fewer lines within ±500 ms and no more gross misses than roformer's vocals give.
+`corpus-truth.json`), no fewer lines within ±500 ms, no more gross misses and no more untimed lines than roformer's vocals give.
 Roformer runs on CPU (`BENCH_ROFORMER_DEVICE`), since it is pathological on MPS (above). The tables land in
 `~/encore-bench-3955/results-3955.md`. `BENCH_PHASES=align` re-aligns the last run's stems alone.
 

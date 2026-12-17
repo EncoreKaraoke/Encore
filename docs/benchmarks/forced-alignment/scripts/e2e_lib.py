@@ -624,10 +624,10 @@ def discover(
     """The 32-song ENGLISH corpus in e2e2's order (20 Jamendo, 9 YouTube, 3 TheFatRat), or
     `NONLATIN_CORPUS`'s AMLL songs — one or the other, never both.
 
-    A Jamendo song without a separated vocals stem is skipped (as e2e2 did); a YouTube/tfr song is always
-    listed, and `Song.missing_files` says whether its audio is there, so a missing file fails loudly at
-    selection instead of shrinking the corpus silently. The Jamendo MIX comes from the dataset checkout under
-    the bench root when present. A song `CORPUS_TRUTH` never measured RAISES: it is measured first.
+    A Jamendo song without a vocals stem, or a YouTube song without its truth, is skipped (as e2e2 did);
+    otherwise a YouTube/tfr song is listed and `Song.missing_files` says whether its audio is there, so a
+    missing file fails loudly at selection. The Jamendo MIX comes from the dataset checkout under the bench
+    root when present. A song `CORPUS_TRUTH` never measured RAISES: it is measured first.
     """
     if tfr_audio not in TFR_AUDIO:
         raise ValueError(f"tfr audio {tfr_audio!r}; expected one of {', '.join(TFR_AUDIO)}")
@@ -683,6 +683,8 @@ def discover(
         )
     for slug in YOUTUBE_SLUGS:
         directory = root / slug
+        if not (directory / "truth-lines.json").is_file():
+            continue
         songs.append(
             Song(
                 slug=slug,

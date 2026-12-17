@@ -51,8 +51,7 @@ LENGTH_TOLERANCE_SEC = 0.05
 GO_SPEED_SHARE = 0.5
 #: ...and its median instrumental SI-SDR no more than this far below roformer's ("matching quality").
 GO_QUALITY_DB = 0.5
-#: ...and its vocals aligning EQUAL OR BETTER: on every song the truth scores, at least as many lines within
-#: ±500 ms of their true start as roformer's vocals give, and no more gross misses (lines off by over 2 s).
+# ...and its vocals aligning equal or better (`alignment_worse`).
 
 #: The alignment harness, run at `--level run_align`: the worker's own alignment job, end to end.
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", ".."))
@@ -142,7 +141,7 @@ def scored_songs(align: Runs) -> list[str]:
 
 def alignment_worse(align: Runs) -> list[str]:
     """Where melband's vocals align WORSE than roformer's, per scored song: fewer lines within ±500 ms of the
-    truth, or more gross misses. Empty means equal or better everywhere."""
+    truth, more gross misses (over 2 s), or more lines left untimed. Empty: equal or better everywhere."""
     worse = []
     for song in scored_songs(align):
         mel, rof = _song(align["melband"], song), _song(align["roformer"], song)
@@ -152,6 +151,10 @@ def alignment_worse(align: Runs) -> list[str]:
             worse.append(f"melband {song}: {m_hit}/{lines} lines within ±500 ms vs roformer {r_hit}/{lines}")
         if (mel.get("gross") or 0) > (rof.get("gross") or 0):
             worse.append(f"melband {song}: {mel.get('gross')} gross misses vs roformer {rof.get('gross')}")
+        # A gross miss turned untimed would lower `gross` with the hits unchanged, so count those too.
+        m_miss, r_miss = mel.get("missing") or 0, rof.get("missing") or 0
+        if m_miss > r_miss:
+            worse.append(f"melband {song}: {m_miss} untimed lines vs roformer {r_miss}")
     return worse
 
 
@@ -279,7 +282,7 @@ def render(machine: Mapping[str, Any], sep: Runs, pick: Runs, align: Runs) -> st
         "Alignment is the worker's own alignment job (the forced-alignment harness at `--level run_align`) "
         "on each engine's vocals stem with the same reference mix, scored against each song's truth line "
         "starts. GO needs melband equal or better on every judged song: no fewer lines within ±500 ms, no "
-        "more gross misses (over 2 s)."
+        "more gross misses (over 2 s), no more untimed lines."
     )
     title = "## #3955 re-measure: melband-kim-vocal-2 (MLX) vs bs-roformer-1297"
     return "\n".join([
@@ -429,7 +432,7 @@ def alignment_rows(summary: Mapping[str, Any], engine: str, song_ids: Iterable[s
             "song": song, "engine": engine, "published": bool(s.get("published")),
             "excluded": bool(s.get("accuracy_excluded")), "lines": lines,
             "lines_500": None if pct is None else round(pct * lines / 100),
-            **{k: s.get(k) for k in ("text_pm500", "pm500", "gross", "bias_ms", "mad_ms")},
+            **{k: s.get(k) for k in ("text_pm500", "pm500", "gross", "missing", "bias_ms", "mad_ms")},
         })  # fmt: skip
     return rows
 
