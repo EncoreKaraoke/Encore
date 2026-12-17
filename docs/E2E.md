@@ -513,7 +513,7 @@ own row, behaviour path only.
 The nightly's `coverage` job runs it over the suite shards' and `parity`'s reports and writes its table to the job summary. Pull
 requests don't run it.
 
-The 107 screens are `tests/parity/screens.json`, generated from the pinned handoff's `docs/screens.md` with
+The 107 P0 + P1 screens (111 with P2) are `tests/parity/screens.json`, generated from the pinned handoff's `docs/screens.md` with
 `--screens <EncoreUI-Assets checkout>`.
 
 ### Words per screen

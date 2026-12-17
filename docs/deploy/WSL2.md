@@ -342,7 +342,7 @@ $EC exec worker python -c \
      with, `localhost` included. This is the normal WSL2 + portproxy case: the proxy forwards traffic
      arriving _from the network_, not the host's own loopback path, so the server machine typically
      cannot open its own LAN address at all — and it is usually the machine attached to the TV.
-   - Or set **Global → Joining → "Address phones join at"** on the phone settings page. Same value, same
+   - Or set **Admin → Network and joining → Join address** (`/admin/network`). Same value, same
      precedence rules (the setting wins over the env var), no restart — which is the one that helps when
      you are standing in the room and the QR says `localhost`. The TV picks up the change live.
 
@@ -369,17 +369,18 @@ $EC exec worker python -c \
 
 ---
 
-## 7. Security: this service has no authentication
+## 7. Security: trusted LAN only
 
-Encore has no accounts and no host role. Anyone who can reach port 3000 can join a room, queue songs,
-control playback, and change global settings. That is fine on a home LAN and is the product's design —
-but it means:
+Anyone who can reach port 3000 can join a room, queue songs, control playback and change the party's
+settings; `/admin` is the host's, behind the `Admin link:` core prints at startup (see the root README's
+Security). It is plain HTTP, so on a network you share a cookie can be copied. That is fine on a home LAN and
+is the product's design — but it means:
 
 - Keep the firewall rule on the **Private** profile. Do not port-forward 3000 from your router.
 - Do not put this on a network you do not control.
 - If you ever need remote access, put it behind a tunnel or reverse proxy that does the
   authentication; do not expose it directly. If you do, make the proxy set `X-Forwarded-Host` and
-  `X-Forwarded-Proto` — `joinOrigin()` and `publicOrigin()` believe both, and with no address declared
+  `X-Forwarded-Proto` — `joinOrigin()` and `publicOrigin()` believe both once `ENCORE_TRUST_PROXY=1` is set, and with no address declared
   they are what make the join QR encode the public hostname and `https` instead of the container's own plain-HTTP address.
 
 ---
@@ -427,7 +428,7 @@ Three things update independently, and conflating them is how "I updated and it 
 **The deployment** — new Encore code. `$EC` is the compose invocation you exported in §4:
 
 ```bash
-cd ~/Encore                       # the WSL-side clone from §3, never /mnt/c
+cd /srv/Encore                    # the WSL-side clone from §3, never /mnt/c
 git pull
 
 $EC --profile stems build         # rebuild core + worker against the new source
