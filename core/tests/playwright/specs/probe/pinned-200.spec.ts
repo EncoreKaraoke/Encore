@@ -16,6 +16,9 @@ const SCREENS: { id: string; path: string; sel?: string }[] = [
 	{ id: 'G-33', path: '/you/nights?at=theo' },
 	{ id: 'G-34', path: '/you/nights/n-oct?at=theo' },
 	{ id: 'G-35', path: '/you/phone?at=theo' },
+	{ id: 'G-30', path: '/you/name?at=theo' },
+	{ id: 'G-30-packed', path: '/you/name?at=packed', sel: '[data-screen="G-30"]' },
+	{ id: 'S-10', path: '/?at=theo&maker=off&state=cantmake' },
 	{ id: 'S-07', path: '/ended?at=finale&state=ended' },
 	{ id: 'H-03', path: '/room?at=theo&state=first', sel: '[data-screen="C-01"]' },
 	{ id: 'H-09', path: '/room?at=late&state=confirm-endnight', sel: SHEET },
@@ -45,13 +48,24 @@ const measure = (page: Page, root: string) =>
 			}
 			return false;
 		};
-		// Before any scroll: how much of the screen's height, from the bottom up, the pinned parts take.
-		const pinned = [...document.querySelectorAll('body *')].filter((e) => {
-			if (!/fixed|sticky/.test(getComputedStyle(e).position)) return false;
-			const r = e.getBoundingClientRect();
-			return r.height > 0 && r.height < vh * 0.9 && r.bottom >= vh - 2 && r.top < vh;
-		});
-		const pinTop = Math.min(vh, ...pinned.map((e) => e.getBoundingClientRect().top));
+		// Before any scroll: how much of the screen's height, from the bottom up, the pinned parts take. A part counts
+		// once it reaches the band below it: the dock at the screen's foot, then a footer pinned above it (#5813).
+		// The screen itself may be fixed (S-10 is a layer over the page), so it and its ancestors are not parts.
+		const screen = document.querySelector(root);
+		const pinned = [...document.querySelectorAll('body *')]
+			.filter((e) => {
+				if (screen && e.contains(screen)) return false;
+				const s = getComputedStyle(e);
+				if (s.position !== 'fixed' && !(s.position === 'sticky' && s.bottom !== 'auto')) return false;
+				const r = e.getBoundingClientRect();
+				// Under 60 % of the screen: a taller one is a layer (a scrim, the toaster's region), not a part.
+				return r.height > 0 && r.height < vh * 0.6 && r.top < vh && r.bottom > 0;
+			})
+			.map((e) => e.getBoundingClientRect())
+			.sort((a, b) => b.bottom - a.bottom);
+		let pinTop = vh;
+		// 48 px of slack: S-10's footer sticks inside its layer's bottom padding, just above the dock.
+		for (const r of pinned) if (r.bottom >= pinTop - 48 && r.top < pinTop) pinTop = r.top;
 		const share = Math.round(((vh - pinTop) / vh) * 100);
 		const scrollers = [document.scrollingElement!, ...document.querySelectorAll('*')].filter(
 			(e) => e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)
