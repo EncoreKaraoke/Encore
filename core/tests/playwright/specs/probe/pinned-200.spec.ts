@@ -1,0 +1,126 @@
+// AT 200 % TEXT THE PINNED PARTS LEAVE THE PAGE READABLE (#5805): the Now bar, the tab bar and a screen's pinned
+// footer cover none of its content once it is scrolled to the end, and at 200 % they take at most 40 % of a page.
+// A sheet whose head and footer outgrow it scrolls as one (#4841, #5189), so its footer is not pinned there.
+// Each screen at 320 x 700 with root text at 100, 130 and 200 %, on an ENCORE_FIXTURES=1 build; every frame is saved.
+import type { Page } from '@playwright/test';
+import { test, expect } from '../../world/flow-room';
+
+const SHEET = ':is([role="dialog"], [role="alertdialog"])';
+const SCREENS: { id: string; path: string; sel?: string }[] = [
+	{ id: 'G-18-next', path: '/?at=duet', sel: '[data-region="nowbar"]' },
+	{ id: 'G-22', path: '/turn?at=theo' },
+	{ id: 'G-22-packed', path: '/turn?at=packed', sel: '[data-screen="G-22"]' },
+	{ id: 'G-24', path: '/turn?at=theo&state=singing' },
+	{ id: 'G-24-up', path: '/turn?at=theo&state=youre-up', sel: '[data-screen="G-24"]' },
+	{ id: 'G-25', path: '/turn?at=theo&state=failed' },
+	{ id: 'G-33', path: '/you/nights?at=theo' },
+	{ id: 'G-34', path: '/you/nights/n-oct?at=theo' },
+	{ id: 'G-35', path: '/you/phone?at=theo' },
+	{ id: 'S-07', path: '/ended?at=finale&state=ended' },
+	{ id: 'H-03', path: '/room?at=theo&state=first', sel: '[data-screen="C-01"]' },
+	{ id: 'H-09', path: '/room?at=late&state=confirm-endnight', sel: SHEET },
+	{ id: 'G-10', path: '/song/valerie?at=arrive&state=joined', sel: SHEET },
+	{ id: 'G-10-last', path: '/song/hallelujah?at=late', sel: SHEET },
+	{ id: 'S-06', path: '/you?at=theo&state=confirm-leave', sel: SHEET }
+];
+const SCALES = [100, 130, 200];
+
+/** Scrolls the page and every scroller in it to the end, then names each piece of content whose centre a pinned part
+ *  (fixed or sticky, other than its own) covers, and each pinned footer that sits below the screen's bottom edge. */
+const measure = (page: Page, root: string) =>
+	page.evaluate((root) => {
+		const pinOf = (el: Element | null): Element | null => {
+			for (let e = el; e && e !== document.body; e = e.parentElement) {
+				const p = getComputedStyle(e).position;
+				if (p === 'fixed' || p === 'sticky') return e;
+			}
+			return null;
+		};
+		const vh = innerHeight;
+		const clipped = (el: Element, y: number) => {
+			for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) {
+				if (getComputedStyle(e).overflowY === 'visible') continue;
+				const c = e.getBoundingClientRect();
+				if (y < c.top || y > c.bottom) return true;
+			}
+			return false;
+		};
+		// Before any scroll: how much of the screen's height, from the bottom up, the pinned parts take.
+		const pinned = [...document.querySelectorAll('body *')].filter((e) => {
+			if (!/fixed|sticky/.test(getComputedStyle(e).position)) return false;
+			const r = e.getBoundingClientRect();
+			return r.height > 0 && r.height < vh * 0.9 && r.bottom >= vh - 2 && r.top < vh;
+		});
+		const pinTop = Math.min(vh, ...pinned.map((e) => e.getBoundingClientRect().top));
+		const share = Math.round(((vh - pinTop) / vh) * 100);
+		const scrollers = [document.scrollingElement!, ...document.querySelectorAll('*')].filter(
+			(e) => e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)
+		);
+		for (const e of [document.scrollingElement!, ...scrollers]) e.scrollTop = e.scrollHeight;
+		const leaves = [...document.querySelectorAll<HTMLElement>(`${root} *`)].filter((el) => {
+			if (el.closest('[aria-hidden="true"], [hidden]')) return false;
+			const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim());
+			return own || el.matches('button, a, input, img, [role="switch"]');
+		});
+		const covered: string[] = [];
+		for (const el of leaves) {
+			const r = el.getBoundingClientRect();
+			if (r.width < 2 || r.height < 2 || r.bottom <= 0 || r.top >= vh) continue;
+			const x = r.left + r.width / 2;
+			const y = Math.min(r.top + r.height / 2, vh - 1);
+			// Scrolled out of its own scroller (a sheet's title once the sheet scrolls), so nothing covers it.
+			if (clipped(el, y)) continue;
+			const hit = document.elementFromPoint(x, y);
+			if (!hit || hit === el || el.contains(hit) || hit.contains(el)) continue;
+			const by = pinOf(hit);
+			if (by && by !== pinOf(el)) covered.push(`${(el.textContent ?? el.tagName).trim().slice(0, 40)}`);
+		}
+		const offscreen = [...document.querySelectorAll(`${root} *`)]
+			.filter((e) => getComputedStyle(e).position === 'sticky' && getComputedStyle(e).bottom !== 'auto')
+			.filter((e) => e.getBoundingClientRect().bottom > vh + 1)
+			.map((e) => (e.textContent ?? '').trim().slice(0, 40));
+		return { share, covered, offscreen };
+	}, root);
+
+for (const s of SCREENS)
+	for (const scale of SCALES)
+		test(`#5805: ${s.id} at 320 with ${scale} % text keeps its content clear`, async ({ world }) => {
+			const page = await world.openPhone('Sam');
+			await page.setViewportSize({ width: 320, height: 700 });
+			// The text size is in place before the page first lays out, as a phone's own setting is.
+			await page.addInitScript((size) => {
+				const put = () => {
+					if (!document.head) return false;
+					const css = document.createElement('style');
+					css.textContent = `html { font-size: ${size}% !important; }`;
+					document.head.append(css);
+					return true;
+				};
+				if (put()) return;
+				const watch = new MutationObserver(() => put() && watch.disconnect());
+				watch.observe(document, { childList: true, subtree: true });
+			}, scale);
+			await page.goto(s.path);
+			const root = s.sel ?? `[data-screen="${s.id}"]`;
+			await expect(page.locator(root).first()).toBeVisible({ timeout: 15_000 });
+			await page.evaluate(() => new Promise((r) => setTimeout(r, 600)));
+			await page.screenshot({ path: test.info().outputPath(`${s.id}-320-${scale}-top.png`) });
+			const m = await measure(page, root);
+			await page.screenshot({ path: test.info().outputPath(`${s.id}-320-${scale}-end.png`) });
+			await test.info().attach('measure', { body: JSON.stringify(m), contentType: 'application/json' });
+			expect(m.covered, 'content under a pinned part at the end of the scroll').toEqual([]);
+			expect(m.offscreen, 'a pinned footer below the screen').toEqual([]);
+			// At 200 % a page's pinned parts (Now bar, tab bar, footer) leave it most of the screen: 31 %, 37 % with a
+			// two-line "You're next", where they took 44 to 50 % before #5805. A sheet covers the screen by design.
+			if (scale === 200 && s.sel !== SHEET) expect(m.share).toBeLessThanOrEqual(40);
+			// Every control on the screen, and on a page the Now bar's, still takes a tap where it is drawn.
+			const scope = s.sel === SHEET ? root : `${root}, [data-region="nowbar"]`;
+			const controls = await page.locator(`:is(${scope}) :is(button, a[href], [role="switch"]):visible`).all();
+			const names: string[] = [];
+			for (const c of controls) {
+				names.push(await c.evaluate((e) => (e.getAttribute('aria-label') ?? e.textContent ?? '').trim().slice(0, 30)));
+				if (await c.isEnabled()) await c.click({ trial: true, timeout: 5_000 });
+			}
+			await test.info().attach('controls', { body: JSON.stringify(names), contentType: 'application/json' });
+			expect(controls.length).toBeGreaterThan(0);
+		});

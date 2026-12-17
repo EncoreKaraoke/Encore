@@ -79,6 +79,8 @@
 		margin-inline: auto;
 		/* The room's ground and glow belong to the page around the column (EncShell, S-02's root), not to it. */
 		background: none;
+		/* Its width in its own text size, for the actions below (#5805). */
+		container: screen / inline-size;
 	}
 	.body {
 		min-width: 0;
@@ -213,6 +215,12 @@
 		/* The column's own bottom padding is the gap under the button, as the prototype's `.go.stick`. */
 		padding: var(--enc-space-lg) 0 0;
 		background: linear-gradient(to bottom, transparent, var(--enc-phase-bg) var(--enc-space-lg));
+	}
+	/* #5805: at 200 % text the actions follow the body instead, so they never cover its cards (as On deck's, #5402). */
+	@container screen (width < 12em) {
+		.actions {
+			position: static;
+		}
 	}
 	/* 1.3 phones wide from breakpoint.tablet, centred; centred both ways from breakpoint.wide. */
 	@media (width > 37.5em) {

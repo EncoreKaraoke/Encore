@@ -486,6 +486,47 @@
 		overflow: hidden;
 		clip-path: inset(50%);
 	}
+	/* #5805: at 200 % text (the row under 12em) the pill keeps one row, so with the tab bar it leaves the screen its
+	   content: line 1 alone, cut with "…", and Clap or Get ready a 48 px circle beside it. Line 2 and the action's word
+	   stay in the buttons' names; the drawer says them whole. */
+	.row {
+		container: nowrow / inline-size;
+	}
+	@container nowrow (width < 12em) {
+		.open {
+			flex-basis: 0;
+		}
+		.l1,
+		.l1.sign + .l2 {
+			-webkit-line-clamp: 1;
+			line-clamp: 1;
+		}
+		/* A sign ("You're next") reads whole on two lines rather than "You're…". */
+		.l1.sign {
+			-webkit-line-clamp: 2;
+			line-clamp: 2;
+		}
+		.l2,
+		.clap :global(.rx span) {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
+		.clap :global(.rx),
+		.ready :global(button) {
+			width: var(--enc-size-tap);
+			padding: 0;
+			border-radius: 50%;
+		}
+		/* Get ready's word is a text node beside its icon, so it is drawn at no size, as the name's joins are. */
+		.ready :global(button) {
+			gap: 0;
+			font-size: 0;
+		}
+	}
 
 	.prog {
 		position: absolute;

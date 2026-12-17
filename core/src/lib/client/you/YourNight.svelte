@@ -180,6 +180,8 @@
 		padding: var(--enc-space-xs) var(--enc-space-base) 0;
 		min-width: 0;
 		min-height: calc(100dvh - var(--dock-h, 0rem));
+		/* Its width in its own text size, for the action below (#5805). */
+		container: screen / inline-size;
 	}
 	.top {
 		display: flex;
@@ -236,6 +238,13 @@
 		bottom: calc(var(--dock-h, 0rem) - var(--enc-space-xl));
 		padding: var(--enc-space-lg) 0 var(--enc-space-xl);
 		background: linear-gradient(to bottom, transparent, var(--enc-phase-bg) var(--enc-space-lg));
+	}
+	/* #5805: at 200 % text the action follows the cards instead, so with the Now bar it never covers them (as On
+	   deck's, #5402). */
+	@container screen (width < 12em) {
+		.go {
+			position: static;
+		}
 	}
 	/* The column is the prototype's 1.8 phones wide inside its gutters, so the max adds them. */
 	@media (width > 37.5em) {
