@@ -58,8 +58,8 @@ env:
   PW_IMAGE: mcr.microsoft.com/playwright:v1.56.1-noble
 
 jobs:
-  # A PR run goes ahead only on a ready head that no run has probed yet: a finished, uncancelled run whose `probes` job
-  # reported, or a dispatched one still going. A PR run still going is in this run's group, which has just cancelled it.
+  # A PR run goes ahead only on a ready head that no run has probed yet: a finished, uncancelled run in which a shard
+  # ran (not just `probes`, which also reports a failed image job), or a dispatched one still going. A PR run still going is in this run's group, which has just cancelled it.
   head:
     name: head
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -93,7 +93,8 @@ jobs:
               else
                 case "$conclusion" in success | failure) ;; *) continue ;; esac
                 reported=$(gh api "repos/$REPO/actions/runs/$id/jobs?per_page=100" --jq \
-                  '[.jobs[] | select(.name == "probes" and (.conclusion == "success" or .conclusion == "failure"))] | length')
+                  '[.jobs[] | select((.name | startswith("probe ")) or .name == "gate:measured")
+                    | select(.conclusion == "success" or .conclusion == "failure")] | length')
                 [ "$reported" -gt 0 ] || continue
               fi
               echo "Probes already ran on $SHA: run $id ($event, $status)" | tee -a "$GITHUB_STEP_SUMMARY"
