@@ -424,6 +424,9 @@ ASR_MODELS = (
 #: The `asr-sizes` arm (#4679 item 3): the worker's own path at each checkpoint `ENCORE_ASR_MODEL` takes
 #: and each `ENCORE_ASR_BATCH` the GPU pick chooses from, `shipped:whisper-<checkpoint>@<batch>`.
 ASR_SIZE_MODELS = tuple(f"shipped:whisper-{m}@{b}" for m in ("base", "small", "medium") for b in (4, 8, 16))
+#: The `asr-beam` arm (#5738): the worker's path, base at batch 8, at each beam size, `...@<batch>/b<beam>`.
+#: Beam 5 is whisperx's own default, and the worker's.
+ASR_BEAM_MODELS = tuple(f"shipped:whisper-base@8/b{n}" for n in (1, 2, 5))
 QWEN_LANGUAGE = {"en": "English", "zh": "Chinese", "ja": "Japanese", "ko": "Korean"}
 #: Models that do not cover all of en/zh/ja/ko: only these languages' songs are decoded (per the model card).
 ASR_LANGUAGES = {"nvidia/parakeet-tdt-0.6b-v3": frozenset({"en"})}
@@ -445,18 +448,27 @@ def transcriber(model_id: str) -> tuple[Callable[[np.ndarray, str], str], str]:
         from encore_worker.host.hardware import ASR_BATCH
 
         checkpoint, _, batch = model_id.removeprefix("shipped:whisper-").partition("@")
+        batch, _, beam = batch.partition("/b")
         shipped = WhisperTranscriber(
             device="cpu" if device() == "mps" else device(),
             checkpoint=checkpoint,
             batch_size=int(batch) if batch else ASR_BATCH,
         )
+        if beam:
+            # The loaded pipeline's own options, as whisperx's `asr_options={"beam_size": n}` would set
+            # them; the worker itself decodes at whisperx's 5 (#5738 measured 1 and 2 and kept it).
+            import dataclasses
+
+            pipe = shipped._model()
+            pipe.options = dataclasses.replace(pipe.options, beam_size=int(beam), best_of=int(beam))
 
         def run_shipped(audio: np.ndarray, language: str) -> str:
             path = Path(os.environ["BENCH_WORK"]) / "shipped-input.wav"
             sf.write(path, audio, RATE, subtype="FLOAT")
             return " ".join(str(s["text"]) for s in shipped.transcribe(str(path), language=language).segments)
 
-        return run_shipped, f"worker path, {checkpoint}" + (f", batch {batch}" if batch else "")
+        named = f"worker path, {checkpoint}" + (f", batch {batch}" if batch else "")
+        return run_shipped, named + (f", beam {beam}" if beam else "")
     import torch
 
     folder, sha = fetch(model_id)
@@ -591,6 +603,15 @@ def arm_asr(out: Path, cases: Sequence[Case], models: Sequence[str] = ASR_MODELS
         (out / f"{arm}-{name}.json").write_text(json.dumps(result, indent=1, ensure_ascii=False))
     rate_columns = sorted({k for r in rows for k in r if k.endswith("%")})
     columns = ["model", "revision", *rate_columns, "rtf", "seconds", "peak_mib"]
+    if arm == "asr-beam":
+        note = (
+            f"The worker's own whisper path (whisperx, VAD, CTranslate2 on {device()}, CPU on mps), base at "
+            "batch 8, at beam 1, 2 and 5 (whisperx's default). WER (en) / CER (zh, ja, ko) against the truth "
+            "lyrics, summed over songs; RTF = decode time / audio time, warm. A smaller beam needs every "
+            "language within 0.5 points of beam 5, then the same timed words end to end (#5738)."
+        )
+        write_rows(out, arm, rows, columns, note)
+        return
     if arm == "asr-sizes":
         note = (
             f"The worker's own whisper path (whisperx, VAD, CTranslate2 on {device()}, CPU on mps) at each "
@@ -1199,7 +1220,9 @@ REFUSED_ARMS = {
     "sep-cpu": "SCNet XL IHF ships .ckpt (pickle) weights only, from a personal release.",
     "sep-ceiling": "BS-RoFormer Leap Xe is a personal upload with no licence and .ckpt (pickle) weights.",
 }
-ARMS = ("asr", "asr-sizes", "vad", "align-ja", "align-en-xl", "sep-duality", "shift", *REFUSED_ARMS)
+ARMS = (
+    "asr", "asr-sizes", "asr-beam", "vad", "align-ja", "align-en-xl", "sep-duality", "shift", *REFUSED_ARMS,
+)  # fmt: skip
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -1229,10 +1252,10 @@ def main(argv: Sequence[str] | None = None) -> None:
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     os.environ["BENCH_WORK"] = str(out)
-    if args.arm in ("asr", "vad", "asr-sizes"):
+    if args.arm in ("asr", "vad", "asr-sizes", "asr-beam"):
         cases = corpus_cases(args.clip, out, args.arm)
-        if args.arm == "asr-sizes":
-            arm_asr(out, cases, ASR_SIZE_MODELS, args.arm)
+        if args.arm in ("asr-sizes", "asr-beam"):
+            arm_asr(out, cases, ASR_SIZE_MODELS if args.arm == "asr-sizes" else ASR_BEAM_MODELS, args.arm)
         else:
             (arm_asr if args.arm == "asr" else arm_vad)(out, cases)
     elif args.arm == "align-ja":
