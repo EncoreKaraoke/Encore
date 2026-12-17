@@ -13,7 +13,9 @@
 	import type { RoomControl, RoomOp } from '$lib/contract';
 	import { ops } from '$lib/client/shell/session';
 	import { togglePause } from '$lib/client/shell/pause';
-	import { leaveDrawer } from '$lib/client/shell/history.svelte';
+	import { leaveDrawer, openSoundOverDrawer } from '$lib/client/shell/history.svelte';
+	import StageSound from '$lib/client/turn/StageSound.svelte';
+	import { guideName } from '$lib/client/turn/turnState';
 	import { device } from '$lib/client/device.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
@@ -126,14 +128,34 @@
 		wrap?.querySelector<HTMLElement>('.pbb:not(:disabled)')?.focus();
 	}
 
-	const cap = (control: RoomControl) =>
+	const cap = (control: RoomControl, own = sings) =>
 		capOf(control, {
 			online,
 			playing: !!party.now,
 			started,
-			mine: sings,
+			mine: own,
 			caps: party.me?.capabilities ?? {}
 		});
+
+	// H-05's Key and guide row (DL-BLD-184): "−1 · Low" (the key alone with no guide track), opening G-26 over the
+	// drawer; the singer's and a joined partner's own (DL-BLD-188), anyone else's under `sound`.
+	const soundCan = $derived(cap('sound', mine));
+	const soundValue = $derived.by(() => {
+		const n = party.now;
+		if (!n) return '';
+		const key = t.turn.key.value(n.keyShift);
+		return party.songs.get(n.songId)?.hasGuide
+			? t.turn.sound.rowValue(key, t.turn.guide[guideName(n.guideLevel)])
+			: t.turn.sound.rowValue(key);
+	});
+	const soundOpen = $derived(page.state.sheet === 'sound-row' && page.state.turn === party.now?.turnId);
+	// G-26 §5: the host locking it while the sheet is open closes the sheet and opens C-24 in its place.
+	$effect(() => {
+		if (soundOpen && soundCan === 'locked') {
+			history.back();
+			openLocked('sound');
+		}
+	});
 
 	// Without the host's row yet, the locked name reads "locked by the host" (DL-BLD-49).
 	const lock = $derived(lockViewOf(party.room?.host ?? null, (id) => party.personView(id), nowMs));
@@ -249,6 +271,15 @@
 			onskip: skip,
 			onlocked: (c) => openLocked(c === 'skip' ? 'skip' : 'playback')
 		}}
+		sound={party.now && started
+			? {
+					value: soundValue,
+					can: soundCan,
+					lock,
+					onopen: () => party.now && openSoundOverDrawer(party.now.turnId),
+					onlocked: () => openLocked('sound')
+				}
+			: undefined}
 		onreact={react}
 		onfind={() => void goto(resolve('/search'))}
 		onsetup={() => void leaveDrawer('/room')}
@@ -256,6 +287,8 @@
 		onexpand={expand}
 	/>
 </div>
+
+<StageSound open={soundOpen} onclose={() => history.back()} />
 
 {#if endSheet.component}
 	<endSheet.component

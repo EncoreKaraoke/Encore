@@ -1,5 +1,5 @@
 // ENC-GATE-6 (#2162): every room control refuses with `locked` over the API when the host locks it. D-02's one
-// server check (`roomGate`, for HTTP and WS alike) and its HTTP refusal, for each of the nine controls in turn.
+// server check (`roomGate`, for HTTP and WS alike) and its HTTP refusal, for each of the ten controls in turn.
 import { test, expect } from 'bun:test';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { RoomRepository } from '$lib/server/rooms/repository';
@@ -28,14 +28,14 @@ test.each([...ROOM_CONTROLS])(
 		const res = roomGateRefusal(gate);
 		expect(res.status).toBe(403);
 		expect(await res.json()).toEqual({ ok: false, code: 'locked', retryable: false, detail: { host: 'host' } });
-		// The host keeps it; the other eight stay open to the guest.
+		// The host keeps it; the other nine stay open to the guest.
 		expect(roomGate(app, 'host', control)).toEqual({ ok: true });
 		for (const other of ROOM_CONTROLS.filter((c) => c !== control))
 			expect(roomGate(app, 'guest', other)).toEqual({ ok: true });
 	}
 );
 
-test('Lock everything: all nine refuse a guest with locked; not joined is 401 not_joined, never locked', () => {
+test('Lock everything: all ten refuse a guest with locked; not joined is 401 not_joined, never locked', () => {
 	const { app, rooms } = room();
 	rooms.setHostLocks(app.activeRoomId, [], { all: true });
 	for (const c of ROOM_CONTROLS) expect(roomGate(app, 'guest', c)).toMatchObject({ ok: false, code: 'locked' });

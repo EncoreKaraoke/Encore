@@ -25,6 +25,7 @@
 	import { connectParty } from './session';
 	import { useBuzz } from '$lib/client/turn/buzz.svelte';
 	import { useDeckBump } from '$lib/client/turn/deck-bump.svelte';
+	import { useSoundBy } from '$lib/client/turn/sound-by.svelte';
 	import { useSheetHost } from './history.svelte';
 	import { useNightEnded } from '$lib/client/moment/night-ended.svelte';
 	import { usePhasePrompt } from '$lib/client/room/phase-prompt.svelte';
@@ -43,6 +44,8 @@
 	useBuzz();
 	// Proposal 14: losing On deck to someone else is said once, on any screen.
 	useDeckBump();
+	// G-26 §5: someone else set the key or guide of your song, told on any screen (DL-OWN-25).
+	useSoundBy();
 	// S-07: the night's end takes every phone to /ended, wherever it is.
 	useNightEnded();
 	// H-08: the phase prompt, on the one phone asked, on any screen but the moments.

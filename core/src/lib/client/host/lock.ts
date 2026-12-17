@@ -27,6 +27,10 @@ export function controlOfOp(op: RoomOp, onStage: string | null = null): RoomCont
 		case 'play.restart':
 		case 'play.seek':
 			return 'playback';
+		// G-26-AT-13: a refused key or guide on someone else's song (DL-BLD-184).
+		case 'play.key':
+		case 'play.guide':
+			return 'sound';
 		case 'line.remove':
 			return op.turnId === onStage ? 'skip' : 'line';
 		case 'line.move':

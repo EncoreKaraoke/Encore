@@ -10,7 +10,7 @@ const CONTROL: Record<RoomControl, string> = {
 	playback: 'pause and restart',
 	sound: 'key and guide',
 	line: 'the line',
-	settings: 'turns, TV look and sound',
+	settings: 'turns and TV look',
 	phases: 'night phases',
 	crates: 'crates',
 	screens: 'screens',

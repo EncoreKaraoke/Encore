@@ -26,6 +26,9 @@ test('H-05 §4 cap(): offline, then nothing on or pre-party, then canRoom; your 
 	expect(capOf('playback', base)).toBe('locked');
 	expect(capOf('skip', base)).toBe('yes');
 	expect(capOf('playback', { ...base, mine: true })).toBe('yes');
+	// #5674: your own song's key and guide are yours too; anyone else's follows the `sound` lock.
+	expect(capOf('sound', { ...base, caps: { sound: 'locked' } })).toBe('locked');
+	expect(capOf('sound', { ...base, caps: { sound: 'locked' }, mine: true })).toBe('yes');
 	expect(capOf('skip', { ...base, online: false })).toBe('offline');
 	expect(capOf('skip', { ...base, playing: false })).toBe('none');
 	expect(capOf('skip', { ...base, started: false })).toBe('none');

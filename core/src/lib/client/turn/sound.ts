@@ -4,6 +4,7 @@
 import type { Now, RoomOp } from '$lib/contract';
 import type { RunOptions } from '$lib/party/ops';
 import { t } from '$lib/copy';
+import { guideName } from './turnState';
 
 type Run = (op: RoomOp, o: RunOptions) => unknown;
 type Toast = (message: string, durationMs: number) => void;
@@ -56,10 +57,55 @@ export function settledKey(send: () => void, ms = KEY_TAP_SETTLE_MS): { tap(): v
 	};
 }
 
-export function setGuide(now: Now, level: number, run: Run): void {
+export function setGuide(now: Now, level: number, run: Run, o: RunOptions = {}): void {
 	const before = now.guideLevel;
 	run(
 		{ op: 'play.guide', turnId: now.turnId, level },
-		{ apply: () => ((now.guideLevel = level), () => (now.guideLevel = before)) }
+		{ apply: () => ((now.guideLevel = level), () => (now.guideLevel = before)), ...o }
 	);
 }
+
+/** G-26 §6: how long "Key −1 for Theo" and the singer's "Theo set your key to −1" stay up, with Undo. */
+export const SOUND_UNDO_MS = 5_000;
+
+/** G-26 §7: one person's run of changes to one turn's key or guide. Its Undo goes back to `before`, the value ahead of
+ *  the run; a change by the same person on the same turn while the run's toast is up extends it. */
+export interface SoundRun {
+	turnId: string;
+	by: string;
+	before: number;
+	until: number;
+}
+
+export function extendRun(run: SoundRun | null, turnId: string, by: string, before: number, at: number): SoundRun {
+	const same = !!run && run.turnId === turnId && run.by === by && at < run.until;
+	return { turnId, by, before: same ? run.before : before, until: at + SOUND_UNDO_MS };
+}
+
+/** The key and guide on stage as one phone last saw them, and who set each (`now.keyBy` / `guideBy`). */
+export interface SoundSeen {
+	turnId: string;
+	key: number;
+	guide: number | null;
+	keyBy: string | null;
+	guideBy: string | null;
+}
+
+/** G-26 §5: which of the key and guide someone other than `me` just moved on the same turn, for the singer's toast.
+ *  `own(kind, value)`: this phone's own change in flight shows that value, before the server names `me` its setter
+ *  (or after a refusal puts it back), so it is not news. */
+export function soundChanges(
+	was: SoundSeen | null,
+	is: SoundSeen | null,
+	me: string,
+	own: (kind: 'key' | 'guide', value: number | null) => boolean = () => false
+): ('key' | 'guide')[] {
+	if (!was || !is || was.turnId !== is.turnId) return [];
+	const out: ('key' | 'guide')[] = [];
+	if (is.key !== was.key && is.keyBy && is.keyBy !== me && !own('key', is.key)) out.push('key');
+	if (is.guide !== was.guide && is.guideBy && is.guideBy !== me && !own('guide', is.guide)) out.push('guide');
+	return out;
+}
+
+/** The guide level a toast says, lower-case: off, low or full. */
+export const guideWord = (level: number | null): string => t.turn.guide[guideName(level)].toLowerCase();

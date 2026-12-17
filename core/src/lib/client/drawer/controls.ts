@@ -30,7 +30,8 @@ export function capOf(
 ): Capability {
 	if (!o.online) return 'offline';
 	if (!o.playing || !o.started) return 'none';
-	if (o.mine && control === 'playback') return 'yes';
+	// Your own key and guide too (DL-BLD-184; a joined partner's as well, DL-BLD-188, so the caller passes `mine`).
+	if (o.mine && (control === 'playback' || control === 'sound')) return 'yes';
 	return o.caps[control] ?? 'none';
 }
 

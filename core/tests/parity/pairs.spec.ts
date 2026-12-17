@@ -1619,6 +1619,40 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	'S-04 Shelves of tiles (Discover) panel @w1440': { why: S04_WIDE_SKELETON }
 };
 
+// #5674 (Assets #110, B1 and B7): what the prototype (ui-lean-3) does not draw yet. Each run listed failed on the PR.
+const SOUND_ROW =
+	"the song card has H-05 §3's Key and guide row under the transport (#5674, Assets #110 B1), so all below it sits a row lower; the prototype's has none";
+const SOUND_WHO =
+	'G-26\'s byline says whose song first ("You · Amy Winehouse", #5674, Assets #110 B7); the prototype\'s names the artist alone';
+const WIDE_SOUND = ['w1024', 'w1280'] as const;
+for (const [k, why, vps, axes] of [
+	['C-24 Locked control in place (drawer)', SOUND_ROW, WIDE_SOUND, []],
+	['C-24 Locked ⋯ items / Room sheet', SOUND_ROW, ['p390', 't768', 'w1024', 'w1280'], []],
+	['G-26 At the finale', SOUND_WHO, ['p320', 'p390'], []],
+	['G-26 Open over Singing', SOUND_WHO, ['p320', 'p390'], []],
+	['G-27 Accordion closed', SOUND_ROW, WIDE_SOUND, ['panel', 't130']],
+	['G-27 Compact Clap', SOUND_ROW, ['p390', 't768', 'w1024', 'w1280'], ['panel']],
+	['G-27 Pill Clap', SOUND_ROW, [], ['panel']],
+	["G-27 Singer's ripple", SOUND_ROW, WIDE_SOUND, ['panel', 't130']],
+	['H-05 C-24 sheet 2', SOUND_ROW, [], ['panel']],
+	['H-05 Compact card', SOUND_ROW, ['p390', 't768', 'w1024', 'w1280'], ['panel']],
+	['H-05 Room sheet: no host / host / other host', SOUND_ROW, [], ['panel']],
+	['H-05 Someone else host, Skip locked', SOUND_ROW, WIDE_SOUND, ['panel', 't130']],
+	['H-05 Song card, no host', SOUND_ROW, WIDE_SOUND, ['panel', 't130']],
+	['H-05 Who can skip: Only the singer', SOUND_ROW, [], ['panel']],
+	['H-05 Your own song (End song)', SOUND_ROW, WIDE_SOUND, ['panel', 't130']]
+] as const) {
+	for (const vp of vps) (PHONE_KNOWN[k] ??= {})[vp] = why;
+	for (const axis of axes) for (const vp of WIDE_SOUND) AXIS_KNOWN[`${k} ${axis} @${vp}`] = { why };
+}
+// The nightly matrix's 1440 draws the same row; the pairs here are the ones it has no other mark for.
+for (const k of ['C-24 Locked ⋯ items / Room sheet', 'C-24 Locked control in place (drawer)'])
+	(PHONE_KNOWN[k] ??= {}).w1440 = SOUND_ROW;
+for (const k of ['G-27 Compact Clap', 'H-05 Compact card']) {
+	(PHONE_KNOWN[k] ??= {}).w1440 = SOUND_ROW;
+	for (const axis of ['t130', 'panel']) AXIS_KNOWN[`${k} ${axis} @w1440`] = { why: SOUND_ROW };
+}
+
 /** WIDE.md decision 4: the side panel opened as a guest opens it, with the strip's Line and controls (the prototype's
  *  `.nbside`), unless a deep link already has it open; then held until its slide in has finished on both sides. The
  *  open panel is the prototype's `#panel` and the app's sided dock; the strip drops the button once it is open.
@@ -1987,7 +2021,6 @@ const MATRIX_UNMARKED: [string, string, string[]][] = [
 	['C-11 Someone else, no host', PASSED, W1440],
 	['C-11 Away person', PASSED, W1440],
 	['C-22 No host: Take host?', PASSED, W1440],
-	['C-24 Locked control in place (drawer)', PASSED, W1440],
 	['G-05 Default (Sam not in line)', PASSED, ['@w1024 panel', '@w1280 panel', '@w1440 panel']],
 	['G-05 In the line (Sam 3rd)', PASSED, ['@w1024 panel', '@w1280 panel', '@w1440 panel']],
 	['G-05 Host locked Skip (crates open)', PASSED, ['@w1024 panel', '@w1280 panel', '@w1440 panel']],

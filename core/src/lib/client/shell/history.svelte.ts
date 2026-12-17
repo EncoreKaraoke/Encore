@@ -102,6 +102,11 @@ export const openReportHere = (song: string): void => pushState('', { sheet: 're
 /** G-26: Key and guide over Singing for `turn`, a shallow state with no URL of its own. */
 export const openSoundHere = (turn: string): void => pushState('', { sheet: 'sound', turn, ...keepSinging() });
 
+/** G-26 from H-05's Key and guide row (DL-BLD-184): over the drawer, which stays where it was. Its own kind, so the
+ *  Singing overlay's sheet never opens with it. */
+export const openSoundOverDrawer = (turn: string): void =>
+	pushState('', { sheet: 'sound-row', turn, ...(page.state.drawer && { drawer: page.state.drawer }) });
+
 /** G-26 §1: a sheet whose moment has gone (the song ended under it) leaves its entry in place but empty, so neither
  *  Back nor Forward can reopen it. Over the Singing overlay the entry stays the overlay's. */
 export const dropSheet = (): void => replaceState('', keepSinging());

@@ -9,6 +9,7 @@
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Alert from '$lib/components/enc/icons/Alert.svelte';
+	import Info from '$lib/components/enc/icons/Info.svelte';
 	import Tag from '$lib/components/enc/tag/Tag.svelte';
 	import KeyUp from '$lib/components/enc/icons/KeyUp.svelte';
 	import Guide from '$lib/components/enc/icons/Guide.svelte';
@@ -36,8 +37,16 @@
 		onkey: (keyShift: number) => void;
 		onguide: (level: number) => void;
 		onclose: () => void;
-		/** False on a duet partner's phone: the key is the singer's (DL-OWN-11, #5337), so the sheet is the guide alone. */
+		/** False for the guide alone (a waiting turn's joined partner: the preset is the singer's, DL-BLD-188). */
 		showKey?: boolean;
+		/** The line under the controls: the singer's "We'll use these…" by default; someone else's song says the singer
+		 *  will see it was you (DL-BLD-184); null for none (a partner's turn isn't remembered, #5374). */
+		note?: string | null;
+		/** G-26 §5: who else set the key or the guide on your own song ("Theo changed this."). */
+		keyBy?: string;
+		guideBy?: string;
+		/** Who sings it, ahead of the artist: "Theo", "You", "Priya + you" (B3, B7, B9). */
+		who?: string;
 	}
 	let {
 		open,
@@ -52,8 +61,13 @@
 		onkey,
 		onguide,
 		onclose,
-		showKey = true
+		showKey = true,
+		note,
+		keyBy,
+		guideBy,
+		who
 	}: Props = $props();
+	const noteText = $derived(note === undefined ? t.turn.sound.remember(song.title) : note);
 
 	const s = t.turn.sound;
 	const LEVEL = { off: 0, low: 0.5, full: 1 } as const;
@@ -77,7 +91,7 @@
 	tag={showKey ? undefined : guideInfo}
 >
 	<div class="body">
-		<TurnSong song={song} />
+		<TurnSong song={song} who={who} />
 		<!-- The prototype's `.ctlab`: key-up for Key, the guide wave for Guide voice. No hint beside Key (R5-31); Guide
 		  voice's sentence is its (i) popover (R5-36, P1). -->
 		{#if showKey}
@@ -101,6 +115,7 @@
 						><Tag variant="neutral" label={t.turn.deck.keyMaking(keyMaking)} /></span
 					>
 				{/if}
+				{#if keyBy}<p class="by" data-region="sound-key-by"><Info aria-hidden="true" />{s.changedBy(keyBy)}</p>{/if}
 			</section>
 		{/if}
 		<section class="block">
@@ -119,10 +134,11 @@
 				offline={offline && !guideWhy}
 				aria-labelledby={showKey ? guideId : undefined}
 			/>
+			{#if guideBy}<p class="by" data-region="sound-guide-by">
+					<Info aria-hidden="true" />{s.changedBy(guideBy)}
+				</p>{/if}
 		</section>
-		<!-- Only the lead's turn is remembered per song (`rememberedGuide` reads the singer's own turns), so the
-		  partner's sheet makes no such promise (#5374). -->
-		{#if showKey}<p class="note">{s.remember(song.title)}</p>{/if}
+		{#if noteText}<p class="note">{noteText}</p>{/if}
 	</div>
 	{#snippet footer()}
 		<Button variant="primary" size="action" block onclick={onclose}
@@ -167,6 +183,20 @@
 		flex-basis: 100%;
 		font-family: var(--enc-font-family-body);
 		font-stretch: normal;
+	}
+	/* G-26 §5 (B7): "Theo changed this." under the control, in the info ink. */
+	.by {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-2xs);
+		margin: 0;
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-status-info-fg);
+	}
+	.by > :global(svg) {
+		flex: none;
+		width: var(--enc-size-icon-xs);
+		height: var(--enc-size-icon-xs);
 	}
 	/* The prototype's paragraph: the reading measure, wrapped pretty. */
 	.note {

@@ -26,10 +26,11 @@ function fake<T>(reply: ApiResult<T>) {
 	return { seen, send };
 }
 
-test('C-23 §3: nine switches in the page’s order, every room control once but `sound`', () => {
+test('C-23 §3: ten switches in the page’s order, Key and guide third, every room control once (#5674)', () => {
 	expect(LOCK_ORDER).toEqual([
 		'skip',
 		'playback',
+		'sound',
 		'line',
 		'settings',
 		'phases',
@@ -38,9 +39,7 @@ test('C-23 §3: nine switches in the page’s order, every room control once but
 		'people',
 		'night'
 	]);
-	// shortcut: `sound` (#5674) has no switch until #5674's UI part ships its C-23 row (EncoreUI mock, owner's OK).
-	const unswitched: string[] = ['sound'];
-	expect([...LOCK_ORDER].sort() as string[]).toEqual(ROOM_CONTROLS.filter((c) => !unswitched.includes(c)).sort());
+	expect([...LOCK_ORDER].sort()).toEqual([...ROOM_CONTROLS].sort());
 });
 
 test('C-23 §11: a switch sends the whole set with it on or off, in 03’s order, nothing else touched', () => {
