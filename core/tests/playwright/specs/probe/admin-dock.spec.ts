@@ -7,6 +7,8 @@ import { join } from 'node:path';
 import { test, expect, type World } from '../../world/fixtures';
 import { formatFailures, quality, setBigText, watchQuality } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
+import { adminFixture, type AdminState } from '$lib/admin/fixtures';
+import { pulse } from '$lib/admin/pulse';
 
 const PHONE = { width: 390, height: 844 };
 const LAPTOP = { width: 1280, height: 800 };
@@ -14,6 +16,9 @@ const SHOTS = process.env.ADMIN_SHOTS;
 const dock = (page: Page) => page.locator('[data-region="admin-dock"]');
 const tabs = (page: Page) => page.getByRole('navigation', { name: t.admin.shell.tabsLabel });
 const pill = (page: Page) => page.locator('[data-region="admin-pill"]');
+/** The page draws the server's seed before the `?state=` fixture lands; the pill's name, its whole pulse, says which. */
+const fixtureIn = (page: Page, state: AdminState) =>
+	expect(pill(page)).toHaveAccessibleName(pulse(adminFixture([state], Date.now())).label);
 
 async function admin(world: World, browser: Browser, viewport = PHONE): Promise<Page> {
 	const context = await browser.newContext({ baseURL: world.baseURL, viewport });
@@ -84,9 +89,11 @@ test('ADM-SH-05 pill: first is "No worker connected" (no), storagelow is no, off
 }) => {
 	const page = await admin(world, browser);
 	await page.goto('/admin/more?state=first');
+	await fixtureIn(page, 'first');
 	await expect(pill(page)).toHaveAttribute('data-level', 'no');
 	await expect(pill(page)).toContainText(t.admin.pulse.noWorker);
 	await page.goto('/admin/more?state=storagelow');
+	await fixtureIn(page, 'storagelow');
 	await expect(pill(page)).toHaveAttribute('data-level', 'no');
 	await page.goto('/admin/more?state=offline');
 	await expect(pill(page)).toHaveAttribute('data-level', 'warn');
