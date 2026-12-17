@@ -3,7 +3,7 @@
   locks in words. Placement is the screen's (TVS-20). -->
 <script lang="ts">
 	import type { RoomControl } from '$lib/contract/roles';
-	import { chipLocks, everythingLocked } from './queue';
+	import { chipLocks, lockWords } from './queue';
 	import type { PersonView } from '$lib/party/types';
 	import { t } from '$lib/copy/en-tv';
 	import { personInitial, slotColour } from '$lib/components/enc/singer/singer';
@@ -19,9 +19,7 @@
 	}
 
 	let { host, locks, sayLocks = false, lockOnly = false }: HostChipProps = $props();
-	const lockLine = $derived(
-		everythingLocked(locks) ? t.tv.host.lockAll : t.tv.host.locks(chipLocks(locks).map((c) => t.tv.host.control[c]))
-	);
+	const lockLine = $derived(lockWords(locks));
 	// The sentence comes back in parts around the name, which is a node here.
 	const isHost = $derived(host ? t.tv.host.is(host.firstName)[1] : '');
 </script>

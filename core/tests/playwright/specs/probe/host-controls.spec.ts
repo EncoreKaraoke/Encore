@@ -7,8 +7,8 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 
 const TOAST = '[data-sonner-toast][data-removed="false"]';
-const LOCKS = ['Skip', 'Pause and restart', 'Editing the line', 'Turns, TV look and sound', 'Night phases']
-	.concat(['Crates', 'Screens', 'Removing people', 'End the night'])
+const LOCKS = ['Skip', 'Pause and restart', 'Key and guide', 'Editing the line', 'Turns and TV look']
+	.concat(['Night phases', 'Crates', 'Screens', 'Removing people', 'End the night'])
 	.map((label) => new RegExp(`^${label}`));
 const sw = (page: Page, name: string | RegExp) =>
 	page.locator('[data-region="host-locks"]').getByRole('switch', { name });
@@ -51,7 +51,7 @@ test.describe('previewed', () => {
 		await expect(sam.locator('[data-screen="C-23"] [data-region="room-areas"]')).toBeHidden();
 	});
 
-	// AT-05 names Skip; with no song on stage here, the guest's side is proven on Turns, TV look and sound, the switch
+	// AT-05 names Skip; with no song on stage here, the guest's side is proven on Turns and TV look, the switch
 	// with an HTTP write of its own (`PUT /api/room/settings`). Skip's lock on the drawer is H-05-AT-09's.
 	test('C-23-AT-05: the host locks a control (Saved, announced); the guest is refused it; unlocking opens it', async ({
 		world
@@ -59,32 +59,28 @@ test.describe('previewed', () => {
 		const sam = await world.openPhone('Sam');
 		const jo = await world.openPhone('Jo');
 		await hostAt(sam);
-		const settings = sw(sam, LOCKS[3]!);
+		const settings = sw(sam, LOCKS[4]!);
 		await settings.click();
 		await expect(settings).toHaveAttribute('aria-checked', 'true');
 		await expect(sam.locator('[data-region="host-locks"]')).toContainText('Saved');
-		await expect(sam.locator('[data-region="host-locks"] p[role="status"]')).toHaveText(
-			'Locked Turns, TV look and sound'
-		);
-		await expect(sam.locator('[data-region="host-status"]')).toContainText('1 of 9 locked');
+		await expect(sam.locator('[data-region="host-locks"] p[role="status"]')).toHaveText('Locked Turns and TV look');
+		await expect(sam.locator('[data-region="host-status"]')).toContainText('1 of 10 locked');
 		const write = () => jo.request.put('/api/room/settings', { data: { patch: { lyricsRomanization: true } } });
 		await expect.poll(async () => (await write()).status()).toBe(403);
 		expect(((await (await write()).json()) as { code: string }).code).toBe('locked');
 		await settings.click();
 		await expect(settings).toHaveAttribute('aria-checked', 'false');
-		await expect(sam.locator('[data-region="host-locks"] p[role="status"]')).toHaveText(
-			'Unlocked Turns, TV look and sound'
-		);
+		await expect(sam.locator('[data-region="host-locks"] p[role="status"]')).toHaveText('Unlocked Turns and TV look');
 		await expect.poll(async () => (await write()).status()).toBe(200);
 	});
 
-	test('C-23-AT-06: Lock everything locks all 9 and disables them; off brings back the single locks; Undo flips it', async ({
+	test('C-23-AT-06: Lock everything locks all 10 and disables them; off brings back the single locks; Undo flips it', async ({
 		world
 	}) => {
 		const sam = await world.openPhone('Sam');
 		await hostAt(sam);
-		await sw(sam, LOCKS[2]!).click();
-		await expect(sw(sam, LOCKS[2]!)).toHaveAttribute('aria-checked', 'true');
+		await sw(sam, LOCKS[3]!).click();
+		await expect(sw(sam, LOCKS[3]!)).toHaveAttribute('aria-checked', 'true');
 		await sw(sam, /^Lock everything/).click();
 		for (const name of LOCKS) {
 			await expect(sw(sam, name)).toHaveAttribute('aria-checked', 'true');
@@ -95,14 +91,14 @@ test.describe('previewed', () => {
 		// Undo: back to the one lock.
 		await sam.locator(TOAST).getByRole('button', { name: 'Undo' }).click();
 		await expect(sw(sam, /^Lock everything/)).toHaveAttribute('aria-checked', 'false');
-		await expect(sw(sam, LOCKS[2]!)).toHaveAttribute('aria-checked', 'true');
+		await expect(sw(sam, LOCKS[3]!)).toHaveAttribute('aria-checked', 'true');
 		await expect(sw(sam, LOCKS[0]!)).toHaveAttribute('aria-checked', 'false');
 		// On, then off: the single lock is still there underneath.
 		await sw(sam, /^Lock everything/).click();
 		await expect(sw(sam, LOCKS[0]!)).toBeDisabled();
 		await sw(sam, /^Lock everything/).click();
 		await expect(sam.locator(TOAST)).toContainText('Lock everything is off');
-		await expect(sw(sam, LOCKS[2]!)).toHaveAttribute('aria-checked', 'true');
+		await expect(sw(sam, LOCKS[3]!)).toHaveAttribute('aria-checked', 'true');
 		await expect(sw(sam, LOCKS[0]!)).toHaveAttribute('aria-checked', 'false');
 		await expect(sw(sam, LOCKS[0]!)).toBeEnabled();
 		// D-40 (#2676): Undo reads the single locks when it runs, so Skip turned on inside its window stays.
@@ -117,7 +113,7 @@ test.describe('previewed', () => {
 		await sw(sam, /^Lock everything/).click();
 		await expect(sw(sam, /^Lock everything/)).toHaveAttribute('aria-checked', 'false');
 		await expect(sw(sam, LOCKS[0]!)).toHaveAttribute('aria-checked', 'true');
-		await expect(sw(sam, LOCKS[2]!)).toHaveAttribute('aria-checked', 'true');
+		await expect(sw(sam, LOCKS[3]!)).toHaveAttribute('aria-checked', 'true');
 	});
 
 	test('C-23-AT-07, AT-08, AT-03: hand over to Priya, the plate survives a reload, Back closes the sheet; she accepts', async ({
@@ -252,7 +248,7 @@ test.describe('previewed', () => {
 		const sam = await world.openPhone('Sam');
 		await hostAt(sam);
 		const seen: string[] = [];
-		for (let i = 0; i < 40 && seen.length < 10; i++) {
+		for (let i = 0; i < 40 && seen.length <= LOCKS.length; i++) {
 			await sam.keyboard.press('Tab');
 			const name = await sam.evaluate(() =>
 				document.activeElement?.getAttribute('role') === 'switch'

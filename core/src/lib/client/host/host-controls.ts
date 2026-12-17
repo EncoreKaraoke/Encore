@@ -1,4 +1,4 @@
-// C-23 Host controls: the nine switches in their order, what a switch sends, and the page's writes (D-02, D-40) as
+// C-23 Host controls: the ten switches in their order, what a switch sends, and the page's writes (D-02, D-40) as
 // outcomes the page acts on. The switches are optimistic (C-SET-01); hand over and stop are not. Nothing is queued
 // offline. See docs/FRONTEND.md#c-23-host-controls.
 import { api, type ApiResult } from '$lib/party/api';
@@ -14,6 +14,7 @@ import {
 export const LOCK_ORDER = [
 	'skip',
 	'playback',
+	'sound',
 	'line',
 	'settings',
 	'phases',

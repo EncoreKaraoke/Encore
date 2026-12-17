@@ -2451,15 +2451,15 @@ default) in RoomShell with the `people` control and Back to C-10. It reads the p
 the split view on wide, no HOST badge: the status plate says it, R5-59); the switch order and writes are
 `client/host/host-controls.ts`, beside C17's `StatusPlate` (ok, warn, hint) and `PersonPick`.
 
-- **Three views from `room.host`:** you (the status plate, Hand over host, Stop being host, Lock everything, the nine
-  switches in C-23 §3's order, and The line), someone else (`{host} is the host` and Ask), and nobody (the hint plate
+- **Three views from `room.host`:** you (the status plate, Hand over host, Stop being host, Lock everything, the ten
+  switches in C-23 §3's order with Key and guide third, and The line), someone else (`{host} is the host` and Ask), and nobody (the hint plate
   and Take host, which opens C-22 over the page and closes back to it).
 - **The switches** are C13 toggle rows, so each shows Saving…, then Saved, and rolls back on a refusal. Each tap
   sends the whole `{ locks, all }`, built on the last one sent, so quick taps on two rows both count. A polite live
   region says "Locked {label}" or "Unlocked {label}", with the row's own label ("Editing the line"). Lock everything is the `all` flag: it keeps the single locks
-  underneath, disables the nine rows (on, with no helper), and its toast's Undo puts back what was there.
+  underneath, disables the ten rows (on, with no helper), and its toast's Undo puts back what was there.
 - **Lean copy (ui-lean-2, #3548):** the rows carry no helper lines; the status plate is "You're the host · since
-  {time} · {n} of 9 locked"; a pending invite disables Hand over host and describes it by the pending plate. The
+  {time} · {n} of 10 locked"; a pending invite disables Hand over host and describes it by the pending plate. The
   line's row is its count, "{n} waiting", with no value: a second "The line" under its heading would repeat it
   (#4654).
 - **The locks group's (i)** (R5-60) is the disclosure kit's P1 popover (`SettingsGroup`'s `info`), not a footnote.
@@ -3325,8 +3325,8 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
 - **Before you:** the song on stage (a mic, "Now singing" for screen readers), then each waiting turn before yours
   with its place, title and singer or "A + B". See the line goes to `/line`. Only whole rows show above
   the actions, then "+{n} more before you" (DL-BLD-81, `fitRows`). No row is ever cut under the actions (#4427).
-  Only the rows that fit stay, and when none does, just the more line. DL-BLD-81's two-row floor
-  gives way where two don't fit, as at 320 × 640 or under the S-01 banner. The fit keeps room for the more line's
+  Only the rows that fit stay, and when none does, just the more line: the floor is 0
+  (DL-BLD-316), as at 320 × 700 or under the S-01 banner. The fit keeps room for the more line's
   own height only (a line of text, not a tap-min), and the actions never move off their pinned place.
 - **Actions,** pinned to the bottom so they stay in view at 320: Add another song (`/`) and
   Wait a turn. That is G-21's rule: with nobody behind you it says so and sends nothing; otherwise
@@ -3593,9 +3593,10 @@ catalogue) and no `qrcode`. They are shown together in the gallery's `TV-parts` 
   NeonWord's static 4 px text glow is only at `sign` size, never `lyric` (T-02, T-14), so no lyric computes a
   text-shadow (TV-70).
 - **`notices/HostChip`** (TVS-19): nothing with no host; the house, avatar, name and "is host", a padlock when any
-  control is locked, and with `sayLocks` the locks in words ("Skip, Line locked", or "Everything locked"). Lock
-  everything reaches the TV as every control (#5743). shortcut: the nine single switches still read "Everything
-  locked" though `sound` stays open, as the list form would name nine controls; a short form waits on the design agent.
+  of the 10 controls is locked, `sound` included, and with `sayLocks` the locks in words (`lockWords`, DL-BLD-318):
+  1 or 2 by label ("Skip, Line locked"), 3 to 9 as "{n} of 10 locked", all 10 "Everything locked". Lock everything
+  reaches the TV as every control (#5743). From 3 locks the chip gives a count, so the host's notice naming one lock
+  stays beside it.
 - shortcut: the arriving and catching flickers are the `glow-flicker` extra's (`tv/glow-flicker.ts`, ENC-TVX-102:
   NeonWord's `flicker` and WhosHere's `flicker` props); NeonWord's halo is its
   `::before`, whose opacity `hum` breathes, left unpainted (no gradient or blur on the TV) until the glow atlas's

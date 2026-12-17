@@ -52,7 +52,7 @@ describe('hostCardOf', () => {
 		expect(some).toMatchObject({
 			kind: 'other',
 			title: 'Alex is the host',
-			line: 'Locked: skip, turns, TV look and sound',
+			line: 'Locked: skip, turns and TV look',
 			ask: 'skip',
 			quiet: ''
 		});
