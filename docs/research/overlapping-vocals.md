@@ -18,7 +18,9 @@ direction below is round 2's.
   spans come out concurrent.
 - **A separate decode of the lead alone (with the worker's `<star>` column) supplies the concurrency, and helps the
   lead.** Pairing today's backing times with a starred lead-only path puts 19 of 29 concurrent spans on screen
-  together with their lead (15 false of 49 solo spans). Lead onsets improve over 7 songs (MAE 0.26 → 0.19 s;
+  together with their lead, with 15 false of 49 solo spans (56 % precision). On the labels that rest on human edges
+  only, it finds 13 of 15, with 10 false of 42. This rule was designed after the per-voice path failed (post hoc,
+  §8). Lead onsets improve over 7 songs (MAE 0.26 → 0.19 s;
   within 0.3 s 89 → 93 %), though not on every song.
 - **A backing voice decoded as its own path over the whole song fails.** On full songs a few backing words have nothing
   to anchor them, and the path lands on the lead singing similar sounds: median onset error 32 s (12 s with
@@ -185,7 +187,7 @@ MedleyVox, the 33 segments above. A phrase is a run of concurrent frames; a hit 
 | Arm | Frame P | Frame R | Phrases hit / truth | False phrases | Median onset error (hits) | CPU cost |
 |---|---|---|---|---|---|---|
 | Karaoke `UVR_MDXNET_KARA_2` | 0.99 | 0.39 | 49 / 94 | 11 | 0.25 s | 1.2x clip length, 8 cores ¹ |
-| Karaoke `bs_roformer_karaoke_anvuew` | 0.96 | **0.65** | **75 / 94** | 24 | 0.07 s | 4.0-4.2x song length for the split alone, 10 cores (§5.4) |
+| Karaoke `bs_roformer_karaoke_anvuew` | 0.96 | **0.65** | **75 / 94** | 24 | 0.07 s | 4.0-4.2x song length for the split alone, 10 cores (§5.4); 5.09x in round 2 (§5.5) |
 | Nemotron-3-Diarization (≥ 2 speakers) | 0.87 | 0.22 | 33 / 94 | 1 | 0.03 s | 0.03x clip length ¹; **0.07x** on a full song (§5.4) |
 | anvuew OR Nemotron | 0.93 | 0.71 | 78 / 94 | 23 | 0.04 s | both |
 
@@ -288,7 +290,8 @@ Errors are onset / offset in seconds. W1 was never clearly better than W2, so it
 | Nemotron-3-Diarization | 17 s | | |
 
 A karaoke pass would take a song from about 0.5x (0.51-0.60x today) to about 5x its length on CPU (4.9x on Mayday,
-4.8x on The Rinn, 4.6x on Orlando), against the worker-speed goal of ≤ 0.5x.
+4.8x on The Rinn, 4.6x on Orlando), against the worker-speed goal of ≤ 0.5x. Round 2 measured the split alone at
+5.09x on its seven songs (§5.5), on a busier host, so the round-1 figures are the low end.
 
 ### 5.5 Round 2 (E4): seven full songs with human-checked truth
 
@@ -309,8 +312,10 @@ their audio is public and nothing but timings is committed.
 
 **Truth.** [`overlapping-vocals-truth.json`](overlapping-vocals-truth.json) holds, per song, every lead line's onset and
 span and every backing span (one per parenthesised group): onset, offset, the source of each edge, whether it is
-words or a vocable, and whether it is concurrent with the lead. It has no lyric text and no audio. Each edge has a
-source:
+words or a vocable, and whether it is concurrent with the lead. The lead spans make every `concurrent` label
+recomputable. It has no lyric text and no audio. The scripts that built and scored it are in
+[`overlapping-vocals-scripts/`](overlapping-vocals-scripts/README.md), and `check_truth.py` there recomputes the labels
+from the file alone. Each edge has a source:
 
 - **human:** a human-corrected timing. These are Jam-ALT line edges where the line is all backing, JamendoLyrics word
   annotations matched to Jam-ALT's parenthesised tokens, or the bench's caption truth for Mayday.
@@ -318,9 +323,14 @@ source:
   edges that no human annotation covers (mostly vocables and Orlando's ad-libs). They are about ±0.2 s at best.
 - **unknown:** no edge was trustworthy enough to keep.
 
-The agent that did this can't play audio, so no edge was set by listening. Every number below uses human edges
-only; eye edges are kept in the file for the next pass. Of 104 backing spans, 29 are known concurrent with the lead,
-49 are known solo, and 26 are unknown:
+The agent that did this can't play audio, so no edge was set by listening.
+
+- **Timing numbers** (onset and offset errors) use human edges only.
+- **Concurrency labels** need both edges of a span. 21 of the 78 labelled spans rest on at least one eye edge:
+  14 of 29 concurrent and 7 of 49 solo. So every concurrency count below is given twice: on all labels, and on the
+  57 human-only labels (15 concurrent, 42 solo).
+
+Of 104 backing spans, 29 are known concurrent with the lead, 49 are known solo, and 26 are unknown:
 
 | Song | Backing spans | Concurrent | Unknown |
 |---|---|---|---|
@@ -348,14 +358,17 @@ the worker's repair ladder.
 
 **Backing timing.** n = 61 human onsets and 84 human offsets:
 
-| Arm | Onset median | ≤ 0.3 s | ≤ 1 s | > 2 s | Concurrent hit / missed | False concurrent (of 49 solo) |
+| Arm | Onset median | ≤ 0.3 s | ≤ 1 s | > 2 s | Concurrent hit / missed: all (of 29) · human (of 15) | False concurrent: all (of 49) · human (of 42) |
 |---|---|---|---|---|---|---|
-| **P0 today** | **0.16 s** | **57 %** | **84 %** | 8 % | 0 / 29 | 0 |
-| P2 per voice | 32.28 s | 0 % | 2 % | 97 % | 29 / 0 | 48 |
-| P2s per voice, starred | 12.10 s | 16 % | 18 % | | 27 / 2 | 40 |
-| H0 ±2 s re-decode | 1.62 s | 33 % | 44 % | | 28 / 1 | 42 |
-| INLINE (proposal 48) | 2.73 s | 0 % | 2 % | | 29 / 0 | 49 |
-| **P0@P2s** | as P0 | as P0 | as P0 | as P0 | **19 / 10** | **15** |
+| **P0 today** | **0.16 s** | **57 %** | **84 %** | 8 % | 0 / 29 · 0 / 15 | 0 · 0 |
+| P2 per voice | 32.28 s | 0 % | 2 % | 97 % | 29 / 0 · 15 / 0 | 48 · 41 |
+| P2s per voice, starred | 12.10 s | 16 % | 18 % | | 27 / 2 · 14 / 1 | 40 · 33 |
+| H0 ±2 s re-decode (post hoc) | 1.62 s | 33 % | 44 % | | 28 / 1 · 15 / 0 | 42 · 36 |
+| INLINE (proposal 48) | 2.73 s | 0 % | 2 % | | 29 / 0 · 15 / 0 | 49 · 42 |
+| **P0@P2s (post hoc)** | as P0 | as P0 | as P0 | as P0 | **19 / 10 · 13 / 2** | **15 · 10** |
+
+- **P0@P2s precision and recall:** on all labels, 19 of 29 found (66 % recall) and 19 of 34 flagged right (56 %
+  precision). On human-only labels, 13 of 15 found (87 %) and 13 of 23 flagged right (57 %).
 
 - **P0's offsets:** median 0.47 s, 67 % within 1 s.
 - **P0 on concurrent spans:** onset median 0.51 s, 35 % within 0.3 s, 82 % within 1 s.
@@ -418,7 +431,7 @@ were measured only, never shipped:
   commercial-clean.
 
 **AMLL backing truth.** The AMLL bench songs' audio is commercial and isn't in the bench release, so they can't be
-scored here. A source-side sample of the [AMLL TTML database](https://github.com/Steve-xmh/amll-ttml-db) (every 11th
+scored here. A source-side sample of the [AMLL TTML database](https://github.com/amll-dev/amll-ttml-db) (every 11th
 file, 319 of 3,507 TTMLs) gives these counts:
 
 - **Backing:** 20 % of songs have `x-bg` spans. Of the 578 spans, 67 % overlap a main line (63 % their own host
@@ -439,7 +452,8 @@ Round 2 replaces round 1's reading of §5.1-5.3:
    and it costs nothing new. It is **not** untimed in place (INLINE: median 2.73 s), and it does **not** get its own
    whole-song path (P2: median 32 s).
 3. **Add a starred lead-only decode for concurrency.** A backing span is concurrent where its P0 span overlaps the
-   lead span from this decode: 19 of 29 found, 15 false of 49. The decode is one extra Viterbi pass over emissions the
+   lead span from this decode. It finds 19 of 29 with 15 false of 49 (56 % precision); on human-only labels it finds
+   13 of 15 with 10 false of 42. The rule is post hoc (§8), so phase 0 re-checks it on held-out songs. The decode is one extra Viterbi pass over emissions the
    worker already has, and it doesn't need the bracket text.
 4. **Which lead time to show is open.** The lead-only path helps on average (MAE 0.26 → 0.19 s) but regresses Ridgway
    (0.03 → 0.22 s). Showing it needs a per-song or per-line rule, chosen on the bench.
@@ -455,7 +469,7 @@ Round 2 replaces round 1's reading of §5.1-5.3:
 | Backing as its own path over the whole song (round 1's P2) | Median onset error 32 s on full songs (12 s starred); the path lands on look-alike lead audio (E4) |
 | Windowed re-decode around today's placement (H0) | Median 1.62 s, worse than not re-decoding (E4) |
 | Untimed backing inside the host line (INLINE, proposal 48) | Median 2.73 s; marks every backing line concurrent (E4) |
-| Karaoke split (anvuew) in the default pipeline | About 5x song length on CPU with today's pipeline (4.6-4.9x, §5.4); worse than today's path for timing (E4); GPL-3.0; `.ckpt` pickle weights, which the worker's model-trust rule (safetensors or ONNX only) refuses without an exception |
+| Karaoke split (anvuew) in the default pipeline | 5x song length or more on CPU: 4.6-4.9x with today's pipeline in round 1 (§5.4), and the split alone took 5.09x in round 2 (§5.5), so about 5.6x with the rest of the pipeline; worse than today's path for timing (E4); GPL-3.0; `.ckpt` pickle weights, which the worker's model-trust rule (safetensors or ONNX only) refuses without an exception |
 | Any of the 9 other karaoke models (UVR MDX/VR, BVE, Mel RoFormers) | Best timing 0.60 s median, worse than today's 0.16 s; no licence stated, or non-commercial (E4) |
 | Nemotron-3-Diarization | Fast and permissive, but recall 0.22 and 0 on same-singer harmony (Mayday) |
 | pyannote 3.1 / community-1 | Not run: gated behind a token (the reason proposal 35 never ran it). In FruitsMusic (Table 3), its DER on singing is 92.9 % on mixes and 69.9 % on separated vocals, and still 50.3 % after in-domain tuning |
@@ -471,8 +485,9 @@ Round 2 replaces round 1's reading of §5.1-5.3:
 - E2's timing truth comes from the same aligner on isolated stems (§5).
 - E3 has seven concurrent lines. It shows that short backing fails, not by how much on average.
 - **E4's truth was not set by listening.** Its human edges come from Jam-ALT, JamendoLyrics and the bench captions.
-  Its eye edges come from spectrograms, are about ±0.2 s at best, and are excluded from every E4 number. 26 of 104
-  spans have no trusted edge, and Colour Out has no human onsets. A listening pass would raise n, mostly on vocables
+  Its eye edges come from spectrograms and are about ±0.2 s at best. They are excluded from every E4 timing number.
+  But 21 of the 78 concurrency labels (14 of 29 concurrent, 7 of 49 solo) rest on an eye edge, so §5.5 also gives
+  each concurrency count on the 57 human-only labels. 26 of 104 spans have no trusted edge, and Colour Out has no human onsets. A listening pass would raise n, mostly on vocables
   and ad-libs.
 - **E4's truth file is generated.** A script matched Jam-ALT's parenthesised tokens to the JamendoLyrics words, and
   three songs got a manual pass on top. Mismatches remain possible where an echo repeats the lead's words; three
