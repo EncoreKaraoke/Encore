@@ -8,9 +8,9 @@ import { en } from '$lib/copy/en';
 
 const DECK = '[data-turn-screen="deck"]';
 
-async function room(world: World) {
-	// Long songs, so Zed is still singing at the end of each test.
-	const worker = await startFakeWorker(world, { seconds: 240 });
+async function room(world: World, guideMix = true) {
+	// Long songs, so Zed is still singing at the end of each test; made with a guide mix unless a test says not.
+	const worker = await startFakeWorker(world, { seconds: 240, guideMix });
 	const sam = await world.openPhone('Sam');
 	for (const q of ['caroline', 'prayer', 'bohemian']) await readySong(world, sam, q);
 	await queueReady(await world.openPhone('Zed'), 'caroline');
@@ -72,6 +72,22 @@ test.describe('previewed', () => {
 		await expect(deck.getByText(en.turn.deck.readyTag('Zed'))).toBeVisible();
 		// The guide pick held: the room's answer kept it.
 		await expect(full).toHaveAttribute('aria-checked', 'true');
+		await worker.stop();
+	});
+
+	test('#5784: a song made with no guide mix shows the guide as Off, greyed out, with its reason', async ({
+		world
+	}) => {
+		test.setTimeout(240_000);
+		const { worker, sam } = await room(world, false);
+		await sam.goto('/turn');
+		const deck = sam.locator(DECK);
+		await expect(deck).toBeVisible({ timeout: 15_000 });
+		const radios = deck.getByRole('radio');
+		await expect(radios).toHaveCount(3);
+		for (const r of await radios.all()) await expect(r).toBeDisabled();
+		await expect(deck.getByRole('radio', { name: en.turn.guide.off })).toHaveAttribute('aria-checked', 'true');
+		await expect(deck.getByText(en.turn.sound.guideOff)).toBeVisible();
 		await worker.stop();
 	});
 

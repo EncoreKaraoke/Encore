@@ -42,6 +42,9 @@
 		/** #5645: the box tried this key and couldn't make it. */
 		keyUnmade?: boolean;
 		guideLevel: number | null;
+		/** #5784: the song is made and has no guide mix (`Song.hasGuide`, `hasGuidingTrack`), so the guide is off, as on
+		 *  the Sound sheet. A song still being made may get one, so its preset stays open. */
+		noGuide: boolean;
 		ready: boolean;
 		/** Who the ready tag waits for (the lead on stage), or null for the TV. */
 		waitingFor: string | null;
@@ -73,6 +76,7 @@
 		keyChange,
 		keyUnmade = false,
 		guideLevel,
+		noGuide,
 		ready,
 		waitingFor,
 		open,
@@ -91,6 +95,8 @@
 
 	const guideId = $props.id();
 	const canKey = $derived(keyChange !== 'off');
+	// With no guide mix nothing sounds, so a preset would promise a guide: the switch shows Off, dimmed with the reason.
+	const guideWhy = $derived(noGuide ? t.turn.sound.guideOff : undefined);
 	// #5645: the key's tag. A made key plays on any TV, so its tag shows even off; made ahead, the key is heard only
 	// once it's made, so the tag says how that's going.
 	const keyTag = $derived.by((): { variant: 'ok' | 'neutral' | 'warn'; label: string } | null => {
@@ -205,11 +211,13 @@
 				<div class="ctl">
 					<p class="ctlab" id={guideId}><Guide aria-hidden="true" />{t.turn.sound.guide}</p>
 					<GuideSwitch
-						value={guideName(guideLevel)}
+						value={guideWhy ? 'off' : guideName(guideLevel)}
 						onchange={(g) => onguide(GUIDE_LEVEL[g])}
-						level={guideLevel}
+						level={guideWhy ? 0 : guideLevel}
 						onlevel={onguide}
-						offline={offline}
+						disabled={!!guideWhy}
+						disabledReason={guideWhy}
+						offline={offline && !guideWhy}
 						aria-labelledby={guideId}
 					/>
 				</div>
