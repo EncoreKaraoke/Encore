@@ -1729,6 +1729,26 @@ async function bigText(page: Page, back?: Page): Promise<void> {
 	await back?.bringToFront();
 }
 
+/** An app shot. Playwright's own shot waits on `fonts.ready` unbounded, and late in a nightly S-04's held page
+ *  (`?state=loading`, a document that never ends) still hung there at t130 (#5787); so, as `bigText`, after SETTLE_MS
+ *  the shot goes ahead without that wait (read per shot by the in-process driver), and a missing font shows as a diff. */
+async function appShot(page: Page, take: () => Promise<Buffer>): Promise<Buffer> {
+	const ready = page
+		.evaluate(() => {
+			void document.documentElement.offsetHeight;
+			return document.fonts.ready.then(() => true);
+		})
+		.catch(() => true);
+	if (await Promise.race([ready, new Promise<boolean>((done) => setTimeout(() => done(false), SETTLE_MS))]))
+		return take();
+	process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1';
+	try {
+		return await take();
+	} finally {
+		delete process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY;
+	}
+}
+
 /** ENC-WIDE-001: the shell's own regions, cropped from Discover at theo, at the widths C1 names. Wide, the rail and the
  *  docked strip match pixel for pixel. On a tablet the tab bar does, and the pill holds the prototype's column: its
  *  top inset is the handle's reach (NowPill's `.pill`), taller than the prototype's on purpose. */
@@ -2366,9 +2386,11 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 				const clip = !part && !dockOnly && BAR_BAND.has(pair.screen) ? await aboveBar(page, proto) : undefined;
 				if (!dockOnly) {
 					const protoShot = await (part ? proto.locator(part.proto).screenshot() : proto.screenshot({ clip }));
-					const appShot = await (part ? page.locator(part.app).screenshot() : page.screenshot({ clip }));
-					await attachShots(info, protoShot, appShot);
-					match(`${base}.png`, protoShot, appShot, SCREEN_MAX_DIFF);
+					const shot = await appShot(page, () =>
+						part ? page.locator(part.app).screenshot() : page.screenshot({ clip })
+					);
+					await attachShots(info, protoShot, shot);
+					match(`${base}.png`, protoShot, shot, SCREEN_MAX_DIFF);
 				}
 				// A part's pair compares the part alone: the page's song cards are its own screen's pairs.
 				if (part) return;
@@ -2387,7 +2409,12 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 						const n = await a.count();
 						expect(n, `the dock's ${d.name}: the app draws as many as the prototype`).toBe(await p.count());
 						if (n && !covered)
-							match(`${base}-${d.name}.png`, await p.screenshot(), await a.screenshot(), SCREEN_MAX_DIFF);
+							match(
+								`${base}-${d.name}.png`,
+								await p.screenshot(),
+								await appShot(page, () => a.screenshot()),
+								SCREEN_MAX_DIFF
+							);
 					}
 				}
 				// The drawer's routes draw the drawer over Discover: the page's song cards are its own screen's pairs (G-05's),
@@ -2405,7 +2432,7 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 					match(
 						`${base}-card${i}.png`,
 						await protoCards.nth(i).screenshot(),
-						await appCards.nth(i).screenshot(),
+						await appShot(page, () => appCards.nth(i).screenshot()),
 						SONG_CARD_MAX_DIFF
 					);
 			} else if (tv && TV_SCREEN_MAPS[pair.screen]) {
