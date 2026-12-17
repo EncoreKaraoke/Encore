@@ -92,7 +92,13 @@ function commandOf(op: PlaybackOp, now: string): PlayerCommand {
 		case 'play.end-mine':
 			return { cmd: 'skip', entryId: op.turnId };
 		case 'play.seek':
-			return { cmd: 'seek', entryId: op.turnId, positionSec: op.toSec };
+			// An intro or solo skip (checked by `breakSkip`) is a skip to the room's locks (#5676).
+			return {
+				cmd: 'seek',
+				entryId: op.turnId,
+				positionSec: op.toSec,
+				...(op.fromGap !== undefined && { gap: true as const })
+			};
 		case 'play.key':
 			return { cmd: 'key', entryId: op.turnId, semitones: op.keyShift };
 		case 'play.guide':
