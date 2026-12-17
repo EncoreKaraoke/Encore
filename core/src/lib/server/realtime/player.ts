@@ -779,11 +779,10 @@ function keepOwnSound(
 	if (!othersSong) Object.assign(room.ownSound, change);
 }
 
-/** #5674: who `soundBy` names for a key or guide change. Someone else's that moves the value names its sender (none for
- *  the admin channel's); the turn's own clears it, so the singer's sheet stops saying "Sam changed this."; someone
- *  else's that moves nothing keeps whoever it named. */
-function soundBy(deps: HubDeps, othersSong: boolean, moved: boolean, was: string | null | undefined): string | null {
-	if (!othersSong) return null;
+/** #5674 (G-26 §7): who set the key or guide now on stage. A change that moves it names its sender, the singer and a
+ *  joined partner included, so each singer's phone hears of the other's (none for the admin channel's); one that moves
+ *  nothing keeps whoever it named. */
+function soundBy(deps: HubDeps, moved: boolean, was: string | null | undefined): string | null {
 	return moved ? (deps.senderSingerId ?? deps.actorSingerId ?? null) : (was ?? null);
 }
 
@@ -931,7 +930,7 @@ export function handlePlayerCommand(
 			if (keyShift !== state.playback.keyShift) deps.onKeyChanged?.(cur.id);
 			keepOwnSound(deps, cur.id, othersSong, { keyShift });
 			const { keyShift: was, keyBy } = state.playback;
-			state.setPlayback({ keyShift, keyBy: soundBy(deps, othersSong, keyShift !== was, keyBy) });
+			state.setPlayback({ keyShift, keyBy: soundBy(deps, keyShift !== was, keyBy) });
 			// #5645: a TV that can't shift live swaps to the key's made file, or plays on in the key it has.
 			if (deps.tvCanKey?.() === false) state.setPlayback({ bakedKey: heardKey(deps, cur.mediaId) });
 			break;
@@ -958,7 +957,7 @@ export function handlePlayerCommand(
 			const guideLevel = clampGuideLevel(cmd.level);
 			keepOwnSound(deps, cur.id, othersSong, { guideLevel });
 			const { guideLevel: was, guideBy } = state.playback;
-			state.setPlayback({ guideLevel, guideBy: soundBy(deps, othersSong, guideLevel !== was, guideBy) });
+			state.setPlayback({ guideLevel, guideBy: soundBy(deps, guideLevel !== was, guideBy) });
 			break;
 		}
 	}

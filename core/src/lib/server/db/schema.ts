@@ -418,7 +418,7 @@ export const playbackState = sqliteTable('playback_state', {
 	heldUntilMs: integer('held_until_ms'),
 	// D-05: the singer whose pause holds the song on stage, so "Paused by Jo" outlives a restart (#4147); null otherwise.
 	pausedBy: text('paused_by'),
-	// #5674: the singer who set the song on stage's key or guide when it wasn't the turn's own; null otherwise.
+	// #5674: the singer who set the song on stage's key or guide; null for the turn's own preset.
 	keyBy: text('key_by'),
 	guideBy: text('guide_by')
 });

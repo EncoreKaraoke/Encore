@@ -292,17 +292,16 @@ describe('who may send each op (D-05)', () => {
 		expect(ended).toEqual([expect.objectContaining({ keyShift: 3 })]);
 	});
 
-	test('#5674: a joined partner’s key and guide name nobody; a guest’s names that guest', () => {
+	test('#5674: a joined partner’s key and guide name the partner, so the singer hears of it; a guest’s, the guest', () => {
 		const r = room(true);
 		expect(r.run('jo', { op: 'play.key', turnId: 'maya', keyShift: 3 })).toEqual({ ok: true });
 		expect(r.run('jo', { op: 'play.guide', turnId: 'maya', level: 0.5 })).toEqual({ ok: true });
-		expect(r.state.playback).toMatchObject({ keyBy: null, guideBy: null });
+		expect(r.state.playback).toMatchObject({ keyBy: 'jo', guideBy: 'jo' });
 		expect(r.run('theo', { op: 'play.key', turnId: 'maya', keyShift: -2 })).toEqual({ ok: true });
 		expect(r.run('ana', { op: 'play.guide', turnId: 'maya', level: 0.9 })).toEqual({ ok: true });
 		expect(r.state.playback).toMatchObject({ keyBy: 'theo', guideBy: 'ana' });
-		// The partner's own change takes it back for the turn.
-		expect(r.run('jo', { op: 'play.key', turnId: 'maya', keyShift: 1 })).toEqual({ ok: true });
-		expect(r.state.playback.keyBy).toBeNull();
+		expect(r.run('maya', { op: 'play.key', turnId: 'maya', keyShift: 1 })).toEqual({ ok: true });
+		expect(r.state.playback.keyBy).toBe('maya');
 	});
 
 	test('#5337: the transport is the room’s for a joined partner: the locks and "Who can skip: The singer" hold', () => {

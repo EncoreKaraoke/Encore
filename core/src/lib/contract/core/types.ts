@@ -233,9 +233,9 @@ export interface PlaybackState {
 	/** D-05: who paused the song on stage (a singer id), for "Paused by {a}" on the TV and phones. Null once it plays
 	 *  again, restarts or changes, and for a pause no person sent. Persisted (`playback_state.paused_by`, #4147). */
 	pausedBy?: string | null;
-	/** #5674: who set the song on stage's key (a singer id) when it wasn't the turn's own singer or joined partner, for
-	 *  the singer's toast and "Sam changed this." Null once the turn's own change follows, at every song change, and for a
-	 *  change no person sent. Persisted, as `pausedBy` is. */
+	/** #5674: who set the song on stage's key (a singer id), its singer and joined partner included, for each singer's
+	 *  toast and "Sam changed this." Null at every song change (the turn's own preset) and for a change no person sent.
+	 *  Persisted, as `pausedBy` is. */
 	keyBy?: string | null;
 	/** #5674: the same as `keyBy`, for the guide level. */
 	guideBy?: string | null;

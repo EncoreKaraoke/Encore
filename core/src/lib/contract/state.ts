@@ -131,8 +131,8 @@ export interface Now {
 	headRev?: number;
 	durationSec: number;
 	pausedBy?: PersonRef;
-	/** #5674: someone else set the key (not the turn's singer or joined partner): the singer's toast and "Sam changed
-	 *  this." name them. Absent once the turn's own change follows, and on the next song. */
+	/** #5674: who set the key now on stage, its singers included; a singer's phone toasts and says "Sam changed this."
+	 *  when it isn't them. Absent at the song's start, which plays the turn's own preset. */
 	keyBy?: PersonRef;
 	/** #5674: the same as `keyBy`, for the guide level. */
 	guideBy?: PersonRef;
