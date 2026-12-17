@@ -2,8 +2,9 @@
 """#3955: MLX `melband-kim-vocal-2` against the roformer pick (`bs-roformer-1297`) on the 3 fixed songs.
 
 Run by `bench-3955.sh` in the worker venv. `machine` records the box, `stage` fills core's library,
-`separate` times the worker's own separator on each song and checks its stems, `pick` times each song
-through a running core to ready, and `report` writes the table and the GO/NO-GO line. Each writes JSON
+`separate` times the worker's own separator on each song and checks its stems, `align` runs the shipped
+lyric alignment on each engine's vocals and scores it against the songs' truth timings, `pick` times each
+song through a running core to ready, and `report` writes the table and the GO/NO-GO line. Each writes JSON
 under `--out`. The input is the stem-built `reference-mix.wav`, so the same run scores each instrumental
 against the artist's stems (README, "The #3955 re-measure, through the worker").
 """
@@ -50,6 +51,12 @@ LENGTH_TOLERANCE_SEC = 0.05
 GO_SPEED_SHARE = 0.5
 #: ...and its median instrumental SI-SDR no more than this far below roformer's ("matching quality").
 GO_QUALITY_DB = 0.5
+#: ...and its vocals aligning EQUAL OR BETTER: on every song the truth scores, at least as many lines within
+#: ±500 ms of their true start as roformer's vocals give, and no more gross misses (lines off by over 2 s).
+
+#: The alignment harness, run at `--level run_align`: the worker's own alignment job, end to end.
+REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", ".."))
+E2E = os.path.join(REPO, "docs", "benchmarks", "forced-alignment", "scripts", "e2e.py")
 
 
 class BenchError(SystemExit):
@@ -122,15 +129,46 @@ def median(values: Iterable[float | None]) -> float | None:
 Runs = Mapping[str, list[dict[str, Any]]]
 
 
-def verdict(sep: Runs, pick: Runs) -> tuple[bool, str]:
-    """GO only when every check passed on both engines and all 3 songs, every pick reached ready, and melband
-    is clearly faster (at most `GO_SPEED_SHARE` of roformer's median separation) at matching quality."""
+def _song(runs: Iterable[Mapping[str, Any]], song: str) -> Mapping[str, Any]:
+    return next((r for r in runs if r["song"] == song), {})
+
+
+def scored_songs(align: Runs) -> list[str]:
+    """The songs alignment is judged on: those the truth scores (`corpus-truth.json` takes out a song whose
+    truth is displaced from its audio, tfr-chosen today). Their rows still show, marked."""
+    rows = [r for runs in align.values() for r in runs]
+    return [s for s in SONG_IDS if not any(r.get("excluded") for r in rows if r["song"] == s)]
+
+
+def alignment_worse(align: Runs) -> list[str]:
+    """Where melband's vocals align WORSE than roformer's, per scored song: fewer lines within ±500 ms of the
+    truth, or more gross misses. Empty means equal or better everywhere."""
+    worse = []
+    for song in scored_songs(align):
+        mel, rof = _song(align["melband"], song), _song(align["roformer"], song)
+        m_hit, r_hit = mel.get("lines_500") or 0, rof.get("lines_500") or 0
+        lines = rof.get("lines") or 0
+        if m_hit < r_hit:
+            worse.append(f"melband {song}: {m_hit}/{lines} lines within ±500 ms vs roformer {r_hit}/{lines}")
+        if (mel.get("gross") or 0) > (rof.get("gross") or 0):
+            worse.append(f"melband {song}: {mel.get('gross')} gross misses vs roformer {rof.get('gross')}")
+    return worse
+
+
+def verdict(sep: Runs, pick: Runs, align: Runs) -> tuple[bool, str]:
+    """GO only when every check passed on both engines and all 3 songs, every pick reached ready, every
+    alignment published, melband is clearly faster (at most `GO_SPEED_SHARE` of roformer's median
+    separation) at matching quality, and its vocals align equal or better (`alignment_worse`)."""
     reasons = []
     for engine in ENGINES:
         runs = sep.get(engine, [])
         if len(runs) < len(SONG_IDS):
             reasons.append(f"{engine}: {len(runs)}/{len(SONG_IDS)} songs separated")
         reasons += [f"{engine} {r['song']}: {p}" for r in runs for p in r["problems"]]
+        aligned = align.get(engine, [])
+        published = sum(1 for a in aligned if a.get("published"))
+        if published < len(SONG_IDS):
+            reasons.append(f"{engine}: {published}/{len(SONG_IDS)} songs aligned and published")
         picks = pick.get(engine, [])
         ready = sum(1 for p in picks if p.get("ready"))
         if ready < len(SONG_IDS):
@@ -146,8 +184,14 @@ def verdict(sep: Runs, pick: Runs) -> tuple[bool, str]:
         return False, f"NO-GO: melband separates in {share:.0%} of roformer's time, needs {need}"
     if mel_q is not None and rof_q is not None and mel_q < rof_q - GO_QUALITY_DB:
         return False, f"NO-GO: melband instrumental SI-SDR {mel_q:.2f} dB vs roformer {rof_q:.2f} dB"
+    worse = alignment_worse(align)
+    if worse:
+        return False, "NO-GO: alignment worse: " + "; ".join(worse)
     quality = "" if mel_q is None or rof_q is None else f", SI-SDR {mel_q:.2f} vs {rof_q:.2f} dB"
-    return True, f"GO: melband separates in {share:.0%} of roformer's time{quality}, every check passed"
+    hits = {e: sum(_song(align[e], s).get("lines_500") or 0 for s in scored_songs(align)) for e in ENGINES}
+    lyrics = f"alignment equal or better ({hits['melband']} vs {hits['roformer']} lines within ±500 ms)"
+    speed = f"melband separates in {share:.0%} of roformer's time"
+    return True, f"GO: {speed}{quality}, {lyrics}, every check passed"
 
 
 def _fmt(sec: float | None, length: float | None) -> str:
@@ -164,9 +208,38 @@ def _x(value: float | None) -> str:
     return "-" if value is None else f"{value:.2f}x"
 
 
-def render(machine: Mapping[str, Any], sep: Runs, pick: Runs) -> str:
+def _ms(value: float | None) -> str:
+    return "-" if value is None else f"{value:+.0f} ms"
+
+
+def render_alignment(align: Runs) -> list[str]:
+    """One row per song and engine: the shipped alignment on that engine's vocals, against the truth."""
+    columns = "song,engine,published,lines within ±500 ms,gross misses,median offset,spread (MAD),judged"
+    head = columns.split(",")
+    rows = [_row(head), _row(["---"] * len(head))]
+    scored = scored_songs(align)
+    for song in SONG_IDS:
+        for engine in ENGINES:
+            a = _song(align.get(engine, []), song)
+            if not a:
+                rows.append(_row((song, engine, "-", "-", "-", "-", "-", "not run")))
+                continue
+            judged = "yes" if song in scored else "no: truth displaced from its audio (corpus-truth.json)"
+            pct = a.get("text_pm500")
+            hits = f"{a.get('lines_500')}/{a.get('lines')} ({pct:.1f}%)" if pct is not None else "-"
+            mad = a.get("mad_ms")
+            rows.append(
+                _row((
+                    song, engine, "yes" if a.get("published") else "**no**", hits, a.get("gross", "-"),
+                    _ms(a.get("bias_ms")), "-" if mad is None else f"{mad:.0f} ms", judged,
+                ))
+            )  # fmt: skip
+    return rows
+
+
+def render(machine: Mapping[str, Any], sep: Runs, pick: Runs, align: Runs) -> str:
     """The markdown the owner pastes on #3955."""
-    _ok, line = verdict(sep, pick)
+    _ok, line = verdict(sep, pick, align)
     head = "song,length,engine,device,separation,pick-to-ready,inst SI-SDR,vocals/inst dBFS,checks".split(",")
     rows = [_row(head), _row(["---"] * len(head))]
     for song in SONG_IDS:
@@ -202,8 +275,17 @@ def render(machine: Mapping[str, Any], sep: Runs, pick: Runs) -> str:
         "ran on a clip first). Pick-to-ready is each song picked alone through core, from the pick to ready. "
         "SI-SDR is the instrumental against the artist's stems."
     )
+    align_note = (
+        "Alignment is the worker's own alignment job (the forced-alignment harness at `--level run_align`) "
+        "on each engine's vocals stem with the same reference mix, scored against each song's truth line "
+        "starts. GO needs melband equal or better on every judged song: no fewer lines within ±500 ms, no "
+        "more gross misses (over 2 s)."
+    )
     title = "## #3955 re-measure: melband-kim-vocal-2 (MLX) vs bs-roformer-1297"
-    return "\n".join([title, "", f"**{line}**", "", *rows, "", note, "", *facts, ""])
+    return "\n".join([
+        title, "", f"**{line}**", "", *rows, "", note, "", "### Lyric alignment on each engine's vocals", "",
+        *render_alignment(align), "", align_note, "", *facts, "",
+    ])  # fmt: skip
 
 
 # ── machine ────────────────────────────────────────────────────────────────────────────────────────
@@ -298,6 +380,7 @@ def run_separate(engine: str, device: str, out: str, song_ids: Iterable[str]) ->
         row = {
             "song": song.song_id, "engine": engine, "device": "metal" if engine == "melband" else device,
             "length_sec": info.frames / info.samplerate, "separate_sec": round(took, 2), "load_1min": load,
+            "vocals_path": stems.vocals_path,
             **check_stems(song.reference_mix, stems.vocals_path, stems.instrumental_path),
         }  # fmt: skip
         if os.path.isfile(song.reference_instrumental) and os.path.isfile(stems.instrumental_path):
@@ -311,6 +394,67 @@ def run_separate(engine: str, device: str, out: str, song_ids: Iterable[str]) ->
         print(f"[{engine}] {song.song_id}: {took:.1f} s, problems: {row['problems'] or 'none'}", flush=True)
         results.append(row)
     return results
+
+
+# ── align ──────────────────────────────────────────────────────────────────────────────────────────
+
+
+def stage_vocals(sep_rows: Iterable[Mapping[str, Any]], song_ids: Iterable[str], into: str) -> None:
+    """Each song's separated vocals as `<into>/<song>/vocals.wav`, the layout `e2e.py --tfr-vocals` reads."""
+    by_song = {r["song"]: r for r in sep_rows}
+    for song in song_ids:
+        src = (by_song.get(song) or {}).get("vocals_path")
+        if not src or not os.path.isfile(src):
+            raise BenchError(f"no separated vocals for {song}: run the separate phase for this engine first")
+        dest = os.path.join(into, song, "vocals.wav")
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        if src.lower().endswith(".wav"):
+            shutil.copyfile(src, dest)
+        else:
+            audio, rate = sf.read(src, dtype="float32", always_2d=True)
+            sf.write(dest, audio, rate, subtype="PCM_16")
+
+
+def alignment_rows(summary: Mapping[str, Any], engine: str, song_ids: Iterable[str]) -> list[dict[str, Any]]:
+    """The harness's `summary.json`, one row per song: its `truth` mode, the real lyrics on the real audio."""
+    truth = (summary.get("songs") or {}).get("truth") or {}
+    rows = []
+    for song in song_ids:
+        s = truth.get(song)
+        if s is None:
+            raise BenchError(f"the alignment run wrote no result for {song} (see its output above)")
+        lines = int((s.get("scored") or 0) + (s.get("missing") or 0))
+        pct = s.get("text_pm500")
+        rows.append({
+            "song": song, "engine": engine, "published": bool(s.get("published")),
+            "excluded": bool(s.get("accuracy_excluded")), "lines": lines,
+            "lines_500": None if pct is None else round(pct * lines / 100),
+            **{k: s.get(k) for k in ("text_pm500", "pm500", "gross", "bias_ms", "mad_ms")},
+        })  # fmt: skip
+    return rows
+
+
+def run_align(engine: str, out: str, song_ids: list[str]) -> list[dict[str, Any]]:
+    """The shipped alignment job on `engine`'s vocals for each song, through the forced-alignment harness.
+    Its bench root is this engine's own folder, so no cache crosses engines and no other run is touched."""
+    sep_json = os.path.join(out, f"sep-{engine}.json")
+    if not os.path.isfile(sep_json):
+        raise BenchError(f"missing {sep_json}: run the separate phase for {engine} first")
+    work = os.path.join(out, f"align-{engine}")
+    shutil.rmtree(work, ignore_errors=True)
+    vocals, run = os.path.join(work, "vocals"), os.path.join(work, "run")
+    stage_vocals(_read(sep_json), song_ids, vocals)
+    argv = [
+        sys.executable, E2E, "--level", "run_align", "--modes", "truth", "--songs", ",".join(song_ids),
+        "--tfr-audio", "reference", "--tfr-vocals", vocals, "--out", run,
+    ]  # fmt: skip
+    env = {**os.environ, "ENCORE_BENCH_ROOT": os.path.join(work, "root")}
+    print(f"[{engine}] aligning {', '.join(song_ids)} on its vocals", flush=True)
+    code = subprocess.run(argv, cwd=os.path.join(REPO, "worker"), env=env).returncode
+    summary = os.path.join(run, "summary.json")
+    if code != 0 or not os.path.isfile(summary):
+        raise BenchError(f"the {engine} alignment run exited {code}; its output is above")
+    return alignment_rows(_read(summary), engine, song_ids)
 
 
 # ── pick ───────────────────────────────────────────────────────────────────────────────────────────
@@ -474,12 +618,12 @@ def main(argv: list[str] | None = None) -> None:
     sys.stdout.reconfigure(line_buffering=True)  # type: ignore[union-attr]
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("machine", "stage", "separate", "pick", "report"):
+    for name in ("machine", "stage", "separate", "align", "pick", "report"):
         p = sub.add_parser(name)
         p.add_argument("--out", required=True, help="the results folder (for stage: core's media folder)")
-        if name in ("stage", "separate", "pick"):
+        if name in ("stage", "separate", "align", "pick"):
             p.add_argument("--songs", nargs="+", default=list(SONG_IDS), choices=SONG_IDS)
-        if name in ("separate", "pick"):
+        if name in ("separate", "align", "pick"):
             p.add_argument("--engine", choices=ENGINES, required=True)
         if name == "separate":
             p.add_argument("--device", default="cpu", help="roformer's torch device (melband is Metal)")
@@ -495,6 +639,9 @@ def main(argv: list[str] | None = None) -> None:
     elif args.cmd == "separate":
         rows = run_separate(args.engine, args.device, out, args.songs)
         _write(os.path.join(out, f"sep-{args.engine}.json"), rows)
+    elif args.cmd == "align":
+        rows = run_align(args.engine, out, args.songs)
+        _write(os.path.join(out, f"align-{args.engine}.json"), rows)
     elif args.cmd == "pick":
         key = os.environ.get("BENCH_KEY") or ""
         if not key:
@@ -502,15 +649,15 @@ def main(argv: list[str] | None = None) -> None:
         rows = run_pick(args.engine, args.base, key, args.timeout, args.songs)
         _write(os.path.join(out, f"pick-{args.engine}.json"), rows)
     else:
-        sep, pick = (_runs(out, kind) for kind in ("sep", "pick"))
+        sep, pick, align = (_runs(out, kind) for kind in ("sep", "pick", "align"))
         machine_json = os.path.join(out, "machine.json")
         machine = _read(machine_json) if os.path.isfile(machine_json) else {}
         machine["load at end (1/5/15 min)"] = " / ".join(f"{x:.2f}" for x in os.getloadavg())
-        text = render(machine, sep, pick)
+        text = render(machine, sep, pick, align)
         with open(os.path.join(out, "results-3955.md"), "w") as f:
             f.write(text)
         print(text)
-        if not verdict(sep, pick)[0]:
+        if not verdict(sep, pick, align)[0]:
             sys.exit(1)
 
 

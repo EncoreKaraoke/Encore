@@ -97,12 +97,124 @@ def _pick(engine: str, ready: bool = True) -> list[dict[str, Any]]:
     ]  # fmt: skip
 
 
+def _align(engine: str, hits: int = 70, gross: int = 0, **per_song: dict[str, Any]) -> list[dict[str, Any]]:
+    """One alignment row a song, shaped as `alignment_rows` writes them; tfr-chosen is the excluded song."""
+    return [
+        {"song": s, "engine": engine, "published": True, "excluded": s == "tfr-chosen", "lines": 75,
+         "lines_500": hits, "text_pm500": hits / 0.75, "gross": gross, "bias_ms": 70.0, "mad_ms": 100.0,
+         **per_song.get(s.replace("-", "_"), {})}
+        for s in bench.SONG_IDS
+    ]  # fmt: skip
+
+
+SAME = {"roformer": _align("roformer"), "melband": _align("melband")}
+
+
 def test_go_when_melband_is_clearly_faster_at_matching_quality() -> None:
     ok, line = bench.verdict(
         {"roformer": _sep("roformer", 400), "melband": _sep("melband", 100, 17.3)},
         {"roformer": _pick("roformer"), "melband": _pick("melband")},
+        SAME,
     )
     assert ok and line.startswith("GO: melband separates in 25%"), line
+    assert "alignment equal or better (140 vs 140 lines within ±500 ms)" in line, "the 2 scored songs"
+
+
+@pytest.mark.parametrize(
+    ("melband", "expect"),
+    [
+        (_align("melband", tfr_mayday={"lines_500": 69}), "melband tfr-mayday: 69/75 lines within ±500 ms"),
+        (_align("melband", tfr_flyaway={"gross": 1}), "melband tfr-flyaway: 1 gross misses vs roformer 0"),
+        (_align("melband", tfr_chosen={"published": False}), "melband: 2/3 songs aligned and published"),
+        (_align("melband")[:2], "melband: 2/3 songs aligned and published"),
+    ],
+)
+def test_alignment_worse_on_a_scored_song_is_no_go(melband: list[dict[str, Any]], expect: str) -> None:
+    ok, line = bench.verdict(
+        {"roformer": _sep("roformer", 400), "melband": _sep("melband", 100)},
+        {"roformer": _pick("roformer"), "melband": _pick("melband")},
+        {"roformer": _align("roformer"), "melband": melband},
+    )
+    assert not ok and line.startswith("NO-GO") and expect in line, line
+
+
+def test_alignment_better_or_worse_only_on_the_excluded_song_stays_go() -> None:
+    """tfr-chosen's truth leads its audio by ~half a second, so its score says nothing about the stems."""
+    for melband in (_align("melband", 72), _align("melband", tfr_chosen={"lines_500": 10, "gross": 9})):
+        ok, line = bench.verdict(
+            {"roformer": _sep("roformer", 400), "melband": _sep("melband", 100)},
+            {"roformer": _pick("roformer"), "melband": _pick("melband")},
+            {"roformer": _align("roformer"), "melband": melband},
+        )
+        assert ok, line
+
+
+def test_alignment_rows_read_the_harness_summary(tmp_path: Path) -> None:
+    truth = {
+        "tfr-chosen": {"published": 1.0, "scored": 32.0, "missing": 5.0, "text_pm500": 64.86, "pm500": 75.0,
+                       "gross": 0.0, "bias_ms": 390.0, "mad_ms": 160.0, "accuracy_excluded": "displaced"},
+        "tfr-flyaway": {"published": 1.0, "scored": 75.0, "missing": 0.0, "text_pm500": 94.67, "gross": 2.0},
+        "tfr-mayday": {"published": 0.0, "scored": 0.0, "missing": 40.0, "text_pm500": None},
+    }  # fmt: skip
+    got = bench.alignment_rows({"songs": {"truth": truth}}, "melband", bench.SONG_IDS)
+    chosen, flyaway, mayday = got
+    assert chosen["excluded"] and (chosen["lines"], chosen["lines_500"]) == (37, 24), "missing lines count"
+    assert not flyaway["excluded"] and flyaway["lines_500"] == 71 and flyaway["gross"] == 2.0
+    assert mayday["published"] is False and mayday["lines_500"] is None
+    partial = {"songs": {"truth": {"tfr-chosen": truth["tfr-chosen"]}}}
+    with pytest.raises(SystemExit, match="no result for tfr-flyaway"):
+        bench.alignment_rows(partial, "melband", bench.SONG_IDS)
+
+
+def test_stage_vocals_lays_out_what_tfr_vocals_reads(tmp_path: Path) -> None:
+    wav, flac = tmp_path / "a.wav", tmp_path / "b.flac"
+    sf.write(wav, _noise(1), RATE, subtype="PCM_16")
+    sf.write(flac, _noise(1), RATE)
+    rows = [{"song": "tfr-chosen", "vocals_path": str(wav)}, {"song": "tfr-mayday", "vocals_path": str(flac)}]
+    bench.stage_vocals(rows, ["tfr-chosen", "tfr-mayday"], str(tmp_path / "v"))
+    for song in ("tfr-chosen", "tfr-mayday"):
+        assert sf.info(str(tmp_path / "v" / song / "vocals.wav")).format == "WAV"
+    with pytest.raises(SystemExit, match="no separated vocals for tfr-flyaway"):
+        bench.stage_vocals(rows, ["tfr-flyaway"], str(tmp_path / "v"))
+
+
+FAKE_E2E = """
+import json, os, sys
+args = sys.argv[1:]
+out = args[args.index("--out") + 1]
+os.makedirs(out)
+row = {"published": 1.0, "scored": 2.0, "missing": 0.0, "text_pm500": 50.0, "gross": 0.0}
+seen = {"argv": args, "root": os.environ["ENCORE_BENCH_ROOT"], "cwd": os.getcwd()}
+with open(os.path.join(out, "summary.json"), "w") as f:
+    json.dump({"songs": {"truth": {"tfr-chosen": row}}, "seen": seen}, f)
+"""
+
+
+def test_run_align_drives_the_harness_on_this_engines_vocals(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The flags are the measurement: the shipped job (`run_align`), real lyrics (`truth`), the reference mix
+    the stems came from, and THIS engine's vocals, under a bench root of its own."""
+    fake = tmp_path / "e2e.py"
+    fake.write_text(FAKE_E2E)
+    monkeypatch.setattr(bench, "E2E", str(fake))
+    out = tmp_path / "out"
+    vocals = tmp_path / "v.wav"
+    sf.write(vocals, _noise(1), RATE, subtype="PCM_16")
+    bench._write(str(out / "sep-melband.json"), [{"song": "tfr-chosen", "vocals_path": str(vocals)}])
+    [row] = bench.run_align("melband", str(out), ["tfr-chosen"])
+    assert row == {**row, "song": "tfr-chosen", "published": True, "lines": 2, "lines_500": 1}
+    seen = json.loads((out / "align-melband" / "run" / "summary.json").read_text())["seen"]
+    staged = str(out / "align-melband" / "vocals")
+    assert seen["argv"] == [
+        "--level", "run_align", "--modes", "truth", "--songs", "tfr-chosen", "--tfr-audio", "reference",
+        "--tfr-vocals", staged, "--out", str(out / "align-melband" / "run"),
+    ]  # fmt: skip
+    assert (out / "align-melband" / "vocals" / "tfr-chosen" / "vocals.wav").is_file()
+    assert seen["root"] == str(out / "align-melband" / "root")
+    assert seen["cwd"] == str(Path(bench.REPO) / "worker")
+    with pytest.raises(SystemExit, match="run the separate phase for roformer first"):
+        bench.run_align("roformer", str(out), ["tfr-chosen"])
 
 
 @pytest.mark.parametrize(
@@ -120,13 +232,14 @@ def test_no_go_names_why(
     ok, line = bench.verdict(
         {"roformer": _sep("roformer", 400), "melband": _sep("melband", mel_sec, mel_sdr, problems)},
         {"roformer": _pick("roformer"), "melband": _pick("melband", mel_ready)},
+        SAME,
     )
     assert not ok and line.startswith("NO-GO") and expect in line, line
 
 
 def test_a_missing_engine_is_no_go_not_a_crash() -> None:
-    ok, line = bench.verdict({"roformer": _sep("roformer", 400)}, {"roformer": _pick("roformer")})
-    assert not ok and "melband: 0/3 songs separated" in line
+    ok, line = bench.verdict({"roformer": _sep("roformer", 400)}, {"roformer": _pick("roformer")}, {})
+    assert not ok and "melband: 0/3 songs separated" in line and "melband: 0/3 songs aligned" in line
 
 
 def test_the_report_has_the_verdict_every_row_and_the_medians() -> None:
@@ -134,10 +247,14 @@ def test_the_report_has_the_verdict_every_row_and_the_medians() -> None:
         {"chip": "Apple M1 Pro"},
         {"roformer": _sep("roformer", 400), "melband": _sep("melband", 100)},
         {"roformer": _pick("roformer"), "melband": _pick("melband")},
+        {"roformer": _align("roformer"), "melband": _align("melband", tfr_mayday={"published": False})},
     )
-    assert "**GO:" in text and "- chip: Apple M1 Pro" in text
-    assert text.count("| tfr-") == 6
+    assert "**NO-GO:" in text and "- chip: Apple M1 Pro" in text
+    assert text.count("| tfr-") == 12, "6 timing rows, 6 alignment rows"
     assert "| **median** |  | melband | picks on cpu | 0.50x | 1.50x |" in text
+    assert "| tfr-flyaway | melband | yes | 70/75 (93.3%) | 0 | +70 ms | 100 ms | yes |" in text
+    assert "| tfr-mayday | melband | **no** |" in text
+    assert "| tfr-chosen | roformer | yes | 70/75 (93.3%) | 0 | +70 ms | 100 ms | no: truth displaced" in text
 
 
 # ── the pick driver, against a fake core ─────────────────────────────────────────────────────────

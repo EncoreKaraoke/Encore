@@ -286,12 +286,17 @@ than this folder's copies, and end to end through core. One command on an Apple 
 bash docs/benchmarks/stem-separation/scripts/bench-3955.sh
 ```
 
-It sets the worker up as `dev.sh` does, builds each song's reference mix, then runs two phases per engine:
-each song through the worker's separator (warm, timed, SI-SDR scored), and each song picked alone through a
-fresh core and worker, timed to ready. Every stem must be finite, above -50 dBFS and the input's length, and
-every pick must reach ready. GO means all of that held and melband separated in at most half of roformer's
-median time, within 0.5 dB of its instrumental SI-SDR. Roformer runs on CPU (`BENCH_ROFORMER_DEVICE`), since
-it is pathological on MPS (above). The table lands in `~/encore-bench-3955/results-3955.md`.
+It sets the worker up as `dev.sh` does, builds each song's reference mix, then runs three phases per engine:
+each song through the worker's separator (warm, timed, SI-SDR scored); the worker's own lyric alignment on
+those vocals, with the same reference mix (the forced-alignment harness at `--level run_align --tfr-audio
+reference --tfr-vocals`), scored against each song's truth line starts; and each song picked alone through a
+fresh core and worker, timed to ready. Every stem must be finite, above -50 dBFS and the input's length, every
+alignment must publish, and every pick must reach ready. GO means all of that held and melband separated in
+at most half of roformer's median time, within 0.5 dB of its instrumental SI-SDR, with alignment equal or
+better: on each song the truth scores (not `tfr-chosen`, whose truth is displaced from its audio, see
+`corpus-truth.json`), no fewer lines within ±500 ms and no more gross misses than roformer's vocals give.
+Roformer runs on CPU (`BENCH_ROFORMER_DEVICE`), since it is pathological on MPS (above). The tables land in
+`~/encore-bench-3955/results-3955.md`. `BENCH_PHASES=align` re-aligns the last run's stems alone.
 
 <details>
 <summary>The synthetic inputs, for the stem-role controls</summary>

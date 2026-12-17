@@ -2865,6 +2865,13 @@ def test_the_tfr_songs_run_on_a_stem_separated_from_the_workers_own_mix_by_defau
     assert (oracle.mix.name, oracle.vocals.name) == ("reference-mix.wav", "reference-vocals.wav")
     with pytest.raises(ValueError, match="tfr audio"):
         lib.discover(root, repo, tfr_audio="stems")
+    # #3955's bench: another separator's vocals, on the reference mix they were separated from.
+    stems = tmp_path / "melband"
+    swapped = lib.discover(root, repo, tfr_audio=lib.TFR_REFERENCE, tfr_vocals=stems)
+    chosen = {s.slug: s for s in swapped}["tfr-chosen"]
+    assert (chosen.mix.name, chosen.vocals) == ("reference-mix.wav", stems / "tfr-chosen" / "vocals.wav")
+    with pytest.raises(ValueError, match="tfr vocals need tfr audio 'reference'"):
+        lib.discover(root, repo, tfr_vocals=stems)
 
 
 # ── run_align: the ports clean like production's, and the file the TV reads is what is scored ────────

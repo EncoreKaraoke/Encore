@@ -7,26 +7,29 @@
 # 1. Sets up the worker exactly as dev.sh does (`dev.sh --no-start`: uv sync with the mlx extra, deno, core build).
 # 2. Fetches the artist's stems (docs/benchmarks/fetch.py) and builds each song's reference mix (prepare.py).
 # 3. Separation: the worker's own separator per engine on each song, warm, timed, checked, SI-SDR scored.
-# 4. Pick-to-ready: per engine, core + worker via dev.sh on a fresh state folder; each song picked alone.
-# 5. Writes results-3955.md (table + GO/NO-GO) into the results folder, to paste on #3955.
+# 4. Alignment: per engine, the worker's own lyric alignment on those vocals (the forced-alignment harness at
+#    --level run_align), scored against each song's truth line starts; melband must be equal or better.
+# 5. Pick-to-ready: per engine, core + worker via dev.sh on a fresh state folder; each song picked alone.
+# 6. Writes results-3955.md (tables + GO/NO-GO) into the results folder, to paste on #3955.
 #
 # Environment (all optional):
 #   BENCH_OUT              results folder (default ~/encore-bench-3955); each run replaces its files
 #   BENCH_ENGINES          "roformer melband" (default); "roformer" alone runs off a Mac too
-#   BENCH_PHASES           "separate pick" (default)
+#   BENCH_PHASES           "separate align pick" (default); align reads the separate phase's stems
 #   BENCH_ROFORMER_DEVICE  torch device for roformer (default cpu: bs-roformer-infer on MPS is pathological,
 #                          see the stem-separation README); the roformer pick's worker runs with ENCORE_DEVICE set to it
 #   BENCH_PORT             core's port for the pick phase (default 3955)
 #   BENCH_PICK_TIMEOUT     seconds one song may take to reach ready (default 3600)
 #
-# Takes about 1.5 h on an M1 Pro, most of it roformer on CPU. Exits non-zero on NO-GO or on any failure.
+# Takes about 1.5 h on an M1 Pro, most of it roformer on CPU; alignment adds minutes (its first run downloads
+# the alignment and ASR models). Exits non-zero on NO-GO or on any failure.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../../../.." && pwd)"
 HERE="$ROOT/docs/benchmarks/stem-separation/scripts"
 OUT="${BENCH_OUT:-$HOME/encore-bench-3955}"
 ENGINES="${BENCH_ENGINES:-roformer melband}"
-PHASES="${BENCH_PHASES:-separate pick}"
+PHASES="${BENCH_PHASES:-separate align pick}"
 ROFORMER_DEVICE="${BENCH_ROFORMER_DEVICE:-cpu}"
 PORT="${BENCH_PORT:-3955}"
 PICK_TIMEOUT="${BENCH_PICK_TIMEOUT:-3600}"
@@ -76,7 +79,16 @@ say "bench songs: the artist's stems, then each song's reference mix"
 (cd "$HERE" && "$PY" prepare.py --skip-download "${SONGS[@]}") || die "prepare.py could not build the reference mixes"
 
 mkdir -p "$OUT"
-rm -f "$OUT"/sep-*.json "$OUT"/pick-*.json "$OUT/results-3955.md"
+# Only the phases that run lose their old results, so BENCH_PHASES=align re-aligns the last run's stems.
+# New stems make the old alignment stale, so separate clears both.
+for phase in $PHASES; do
+	case "$phase" in
+	separate) rm -f "$OUT"/sep-*.json "$OUT"/align-*.json ;;
+	align | pick) rm -f "$OUT/$phase"-*.json ;;
+	*) die "unknown phase in BENCH_PHASES: $phase" ;;
+	esac
+done
+rm -f "$OUT/results-3955.md"
 bench machine --out "$OUT"
 
 case " $PHASES " in
@@ -85,6 +97,15 @@ case " $PHASES " in
 		say "separation: $engine on ${SONGS[*]}"
 		bench separate --engine "$engine" --device "$ROFORMER_DEVICE" --out "$OUT" ||
 			die "the $engine separation run failed; its output is above"
+	done
+	;;
+esac
+
+case " $PHASES " in
+*" align "*)
+	for engine in $ENGINES; do
+		say "alignment: the shipped lyric alignment on $engine's vocals"
+		bench align --engine "$engine" --out "$OUT" || die "the $engine alignment run failed; its output is above"
 	done
 	;;
 esac
