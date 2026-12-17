@@ -179,6 +179,8 @@
 		min-height: 100dvh;
 		display: flex;
 		width: 100%;
+		/* Its width in its own text size, for the actions below (#5805). */
+		container: screen / inline-size;
 	}
 	.ignition {
 		position: relative;
@@ -293,6 +295,12 @@
 		padding: var(--enc-space-lg) 0 var(--enc-space-xl);
 		background: linear-gradient(transparent, var(--enc-phase-bg, var(--enc-color-surface-base)) var(--enc-space-lg));
 		container-type: inline-size;
+	}
+	/* #5805: at 200 % text the actions follow the song instead, so they never cover it (as On deck's, #5402). */
+	@container screen (width < 12em) {
+		.go {
+			position: static;
+		}
 	}
 	/* Offline, Start reads "Waiting for the connection…" at the title size: at 200 % on 320 "connection…" was wider
 	   than the pill. Its padding and size step down to the column there; up to 130 % both stay the C8 ones (#5221). */

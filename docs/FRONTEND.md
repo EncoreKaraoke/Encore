@@ -1465,6 +1465,10 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
 - **Actions:** tapping the pill, the handle or ↑ on the handle opens the drawer at `opensAt` (the host at the song
   card, C-DRW-01; in the line at the line, whose heading `#ds-line` takes focus). Clap is one `react` op through the
   ops queue; Get ready goes to `/turn`.
+- **At 200 % text** (#5805): under 12em of the row's own width (320 at 200 %; 130 % is about 13.3em) the pill is one
+  row: line 1 alone, cut with "…" (a sign such as "You're next" takes two lines so it reads whole), and Clap or
+  Get ready a 48 px circle beside it. Line 2 and the action's word stay in the buttons' names, as at 130 % the Clap
+  circle's does. It was about 190 px tall, Clap on its own row.
 - **The pull-up** (§6, C-SHT-05, #4962): on phone and tablet, dragging the pill up 6 px shows the drawer under the
   finger, 1:1 (`nowPull`, `now-pull.svelte.ts`, one `PullUp` the pill and `NowDrawer` share); a release opens it, as
   a tap would, on an upward fling or once 45 % shows, else it slides back. The click a pull ends in opens nothing
@@ -3207,6 +3211,11 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
   under it, Discover lit; every other turn screen is full screen, Singing included. `/turn` has no drawer, so the pill
   goes to `/line` or `/now`, which draw it; and it has no Get ready, since this is where that goes, so You're next
   keeps Clap. Each screen's bottom padding and sticky actions sit above the bar's `--dock-h`.
+
+- **At 200 % text** (#5805): a pinned footer with the Now bar and the tab bar took 44 to 50 % of a 320 × 700 screen.
+  Under 12em of its own width (320 at 200 %; 130 % is about 14.5em) a screen's actions follow its content instead of
+  pinning: Waiting, Failed and You're up here, G-34's Save picture and the moment shell's (S-07). The screen's root is
+  the `screen` size container they ask. On deck already does this (#5402); a sheet scrolls as one instead (#4841).
 
 - **Getting there:** `turn.you-up` reaches only the turn's singer and joined partner (D-37). `connectParty`'s
   `onYouUp` buzzes and replaces the current entry with `/turn`, from any page, an open sheet or the drawer included

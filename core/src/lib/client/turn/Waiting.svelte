@@ -183,6 +183,8 @@
 		min-height: 100dvh;
 		display: flex;
 		width: 100%;
+		/* Its width in its own text size, for the actions below (#5805). */
+		container: screen / inline-size;
 	}
 	.bd {
 		box-sizing: border-box;
@@ -350,6 +352,13 @@
 		/* The prototype's `.go`: `xs` over the actions, which the list fades under once it scrolls. */
 		padding-top: var(--enc-space-xs);
 		background: linear-gradient(to bottom, transparent, var(--enc-phase-bg) var(--enc-space-xs));
+	}
+	/* #5805: at 200 % text the actions follow the list instead, so with the Now bar they never cover the screen (as
+	   On deck's, #5402). */
+	@container screen (width < 12em) {
+		.go {
+			position: static;
+		}
 	}
 	@media (min-width: 64em) {
 		.bd {
