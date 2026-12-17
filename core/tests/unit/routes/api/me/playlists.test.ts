@@ -309,7 +309,9 @@ test('a used, forged, foreign or other-playlist token is undo_expired, and a for
 	expect((await restore(ana.p, a.id, { undo })).status).toBe(410);
 	expect((await restore(theo.p, b.id, { undo })).status).toBe(410);
 	const [head, sig] = undo.split('.');
-	expect((await restore(theo.p, a.id, { undo: `${head}.${sig.slice(0, -2)}AA` })).status).toBe(410);
+	// Change the first char: all 6 of its bits are data; the last char's low bits are padding and may decode the same.
+	const forged = `${head}.${sig[0] === 'A' ? 'B' : 'A'}${sig.slice(1)}`;
+	expect((await restore(theo.p, a.id, { undo: forged })).status).toBe(410);
 	expect(
 		(await restore(theo.p, a.id, { undo: createSigner().sign('playlist.restore', { id: a.id }, 10_000) })).status
 	).toBe(410);
