@@ -1954,8 +1954,8 @@ holds the heading, the lock note, the toggle and the notes. The pure parts are `
   the later-round and stepped-out ones too. Only your next song is numbered; the others say when they go ("Next
   round · about 25 min"). The toggle is `layout.lineView` and adds no history entry. `/line?view=mine` opens at
   Mine.
-- **Titles** wrap in full in every C6 row, never cut off with "…" (C-ROW-08, the prototype's R4A-19), so a long
-  title makes its row taller, at 320 × 130 % too.
+- **Titles** wrap in full at their spaces in every C6 row (C-ROW-08, the prototype's R4A-19), so a long title makes
+  its row taller, at 320 × 130 % too; only a single word wider than the line is cut there with "…" (DL-BLD-79, #5804).
 - **Moves and removals** are `line.move` (an index into the waiting turns), `line.move-mine` and `line.remove`,
   through the ops queue. A move or removal shows at once and rolls back on a reject; the ack's token is the toast's
   Undo. Get back in is `line.step-in`. The Undo expires the moment the song on stage changes (§7, AT-09, #4964):
@@ -3220,7 +3220,8 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
 
 - **At 200 % text** (#5805): a pinned footer with the Now bar and the tab bar took 44 to 50 % of a 320 × 700 screen.
   Under 12em of its own width (320 at 200 %; 130 % is about 14.5em) a screen's actions follow its content instead of
-  pinning: Waiting, Failed and You're up here, G-34's Save picture, the moment shell's (S-07), and G-30's Save and
+  pinning: Waiting, Failed and You're up here, G-34's Save picture, the moment shell's (S-07, and with it Join, the
+  waking room, `/removed` and the error page), and G-30's Save and
   S-10's Ready songs (#5813). The screen's root is the `screen` size container they ask. On deck already does this
   (#5402); a sheet scrolls as one instead (#4841).
 

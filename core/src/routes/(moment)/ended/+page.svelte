@@ -156,7 +156,9 @@
 	}
 	/* The prototype's `endFacts` is `full()`'s extra, inside `.fullmo`: the head's `md` under the line, not the body's
 	   `lg`. */
+	/* `min-width: 0`: a grid item, so a title word wider than the line is cut in its row (#5827), not the box widened. */
 	.facts {
+		min-width: 0;
 		margin-top: calc(var(--enc-space-md) - var(--enc-space-lg));
 	}
 </style>

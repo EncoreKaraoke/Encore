@@ -564,7 +564,7 @@
 		clip-path: inset(50%);
 		white-space: nowrap;
 	}
-	/* Inline, so line 2's clamp cuts it with "…" at 320 rather than growing the pill. */
+	/* Inline, so line 2's cut ("…", a clamp at 130 %) takes it at 320 rather than growing the pill. */
 	.hl {
 		color: var(--enc-color-accent-add);
 		font-weight: var(--enc-font-weight-semibold);
