@@ -146,6 +146,7 @@ test('#5792: at 320 × 130 % a song with no guide mix shows Guide Off, greyed ou
 			why.boundingBox(),
 			deck.locator('[data-region="turn-deck"]').boundingBox()
 		]);
+		expect(line!.x).toBeGreaterThanOrEqual(card!.x);
 		expect(line!.x + line!.width).toBeLessThanOrEqual(card!.x + card!.width);
 		// The key stays usable: only the guide waits on the song.
 		await expect(deck.getByRole('button', { name: 'Key up' })).toBeEnabled();
@@ -420,14 +421,14 @@ test('frames: On deck at 320 × 130 %, scrolled top and bottom, at 320 × 200 % 
 	});
 	// #5645: the warn tag under Key at 320 × 200 %.
 	await whileOnDeck(room, page, 'duet', 'key-two,key-made,key-unmade', async () => {
-		await shot('deck-unmade-320-200', 320, 640, '200');
+		await shot('deck-unmade-320-200-top', 320, 640, '200');
 		await page.locator('[data-region="turn-key-made"]').evaluate((t) => t.scrollIntoView({ block: 'center' }));
 		await page.waitForTimeout(400);
 		await page.screenshot({ path: `${dir}/deck-unmade-320-200.png` });
 	});
 	// #5792: a song with no guide mix, its Guide Off and greyed out with the reason, at 320 × 130 %.
 	await whileOnDeck(room, page, 'duet', 'deck-no-guide', async () => {
-		await shot('deck-no-guide-320-130', 320, 640, '130');
+		await shot('deck-no-guide-320-130-top', 320, 640, '130');
 		await page.getByText('This song has no guide voice.').evaluate((t) => t.scrollIntoView({ block: 'center' }));
 		await page.waitForTimeout(400);
 		await page.screenshot({ path: `${dir}/deck-no-guide-320-130.png` });
