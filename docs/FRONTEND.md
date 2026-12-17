@@ -3676,6 +3676,9 @@ onCount })` animates them. `LyricStage`/`LyricRow` take it as `engine`; without 
   shows. A line too
   tall for the region on its own once every other line has folded (six rows at ×1.3) shrinks below the dim size,
   by the measured ratio (`data-shrink`, `--ly-fit`), until it fits.
+- **Shape corpus (#5737):** `lyric-shapes.spec.ts` puts 40 generated shapes (`world/lyric-shapes.ts`: scripts, a long
+  word, cues with breaks, word or line timing, a reading) on T-04 at 1280×720 and 1920×1080, ×1 and ×1.3, and reads the
+  drawn rows: one line box and one wipe per row, a cue's break ends a row, never "No lyrics", the reading drawn.
 - **Line-timed lines (#5514):** a line with a start and an end but no word times (the worker's line-sync rung, an
   authored caption track) gets its text's words timed by their letters across the line's span, so its wipe sweeps
   the line evenly, as the phone's one-span fill does; its reading fills over the same span whole. Only a line with no

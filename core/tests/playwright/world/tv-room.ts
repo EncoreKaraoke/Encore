@@ -49,7 +49,10 @@ export async function openTvRoom(
 		/** Fixture overrides (D-32), e.g. `{ role: 'board' }` for T-13. */
 		overrides?: Record<string, string>;
 		scale?: number;
-		init?: () => void;
+		/** An init script (a function, or a script's source). */
+		init?: (() => void) | string;
+		/** The TV's size in CSS px, for a spec at more sizes than the TV's own (#5737). */
+		viewport?: { width: number; height: number };
 		/** `soundOn` first unless `as-is` (the context as the harness leaves it). */
 		sound?: 'on' | 'as-is';
 		/** The `tv` project's fit runs are reduced; the motion checks and traces are not. */
@@ -67,10 +70,10 @@ export async function openTvRoom(
 	if (o.overrides?.drift) needsTvBranch('?drift=');
 	const ctx = await browser.newContext({
 		baseURL,
-		viewport: TV_VIEWPORT,
+		viewport: o.viewport ?? TV_VIEWPORT,
 		deviceScaleFactor: TV_DPR,
 		reducedMotion: o.motion ?? 'reduce',
-		...(o.video && { recordVideo: { dir: o.video, size: TV_VIEWPORT } })
+		...(o.video && { recordVideo: { dir: o.video, size: o.viewport ?? TV_VIEWPORT } })
 	});
 	await ctx.route('**/media/fixture/stage.wav', (r) => serveAudio(r, o.wav ?? STAGE_WAV));
 	if (o.isolated)
