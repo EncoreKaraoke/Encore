@@ -346,11 +346,11 @@ $EC exec worker python -c \
      precedence rules (the setting wins over the env var), no restart — which is the one that helps when
      you are standing in the room and the QR says `localhost`. The TV picks up the change live.
 
-   **Loading the TV at `localhost` is also what keeps ±key transpose working**, so on WSL2 the
-   `ENCORE_PUBLIC_ORIGIN` route is doubly the right one. The transpose runs through an `AudioWorklet`,
-   which browsers only expose in a **secure context** — `https://` or the `localhost` family — and on a
-   plain `http://<lan-ip>` origin it fails silently: the buttons move, the labels update, the audio does
-   not change. Since the Windows host is usually the machine attached to the TV and reaches core over the
+   **Loading the TV at `localhost` is also what keeps ±key live**, so on WSL2 the
+   `ENCORE_PUBLIC_ORIGIN` route is doubly the right one. The live shift runs through an `AudioWorklet`,
+   which browsers only expose in a **secure context** — `https://` or the `localhost` family. On a plain
+   `http://<lan-ip>` origin a key is heard only once a worker has made it, or not at all with no worker that
+   can (the phones' Key control then says it is off). Since the Windows host is usually the machine attached to the TV and reaches core over the
    portproxy at `localhost:3000` anyway, opening `/tv` there gets you a secure context for free while the
    QR still advertises the LAN address. The guiding track is unaffected either way. See
    [`README.md`](README.md) in this directory for the full explanation and the other routes.
@@ -436,11 +436,14 @@ $EC --profile stems ps            # confirm both came back up
 $EC --profile stems logs -f --tail=50 worker
 ```
 
-Migrations apply automatically on core's boot, so there is no separate step. `data/` and `media/`
-survive: they are volumes, not image content.
+There is no migrate step: the schema is one baseline. When an update changes it, core refuses the older
+database at boot, untouched, and names the folder; delete that `data/` folder and start again (from a dev
+checkout, `bun run db:reset` in `core/`). `data/` and `media/` otherwise survive: they are volumes, not image
+content.
 
 A worker rebuild that invalidates the dependency layer re-downloads the CUDA torch wheels
-(`TORCH_EXTRA=cu128`), which is **multi-GB and slow**. When only core changed, name it and skip that entirely: `$EC build core`.
+(`TORCH_EXTRA=cu128`), which is **multi-GB and slow**. When only core changed, name it and skip that
+entirely: `$EC build core`.
 
 **WSL itself** — see §1. `wsl --version`, `wsl --update`, then `wsl --shutdown`. Do this when
 networking misbehaves or a `.wslconfig` key appears to be ignored, not routinely.

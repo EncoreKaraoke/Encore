@@ -103,8 +103,10 @@ bun run build && bun run start     # prod build, served on :3000
 ```
 
 Run this way, without `dev.sh`, core uses `core/data/` and `core/media/` (or `DATA_DIR` and `MEDIA_DIR`),
-created on first boot, and migrations apply automatically, so there is no
-separate migrate step. `ENCORE_EPHEMERAL=1` gives an in-memory DB that leaves nothing behind.
+created on first boot with the schema, so there is no separate migrate step. The schema is one baseline,
+remade when it changes: a database made from an older one is refused at boot, untouched, with a message to
+delete the data folder (from a dev checkout, `bun run db:reset` in `core/`). `ENCORE_EPHEMERAL=1` gives an
+in-memory DB that leaves nothing behind.
 
 Then open **`/tv`** on the television, and **scan the QR** with phones.
 
@@ -113,14 +115,14 @@ Then open **`/tv`** on the television, and **scan the QR** with phones.
 > showing a QR that goes nowhere. Deploying on Windows with an NVIDIA GPU? Read
 > [`docs/deploy/WSL2.md`](docs/deploy/WSL2.md) first — WSL2's NAT is exactly the case that breaks this.
 
-> ⚠️ **The TV is the exception: on a plain `http://<LAN-IP>` origin it silently loses ±key transpose.**
-> The transpose runs through an `AudioWorklet`, which browsers only expose in a **secure context** —
-> `https://` or the `localhost` family. The buttons still move and the sounding-key label still updates;
-> the audio just never changes, and nothing is logged. The guiding track does not use the worklet, so it
-> is unaffected, and so are phones (they run no audio DSP). If the display is driven by the
-> Encore host, open `http://localhost:3000/tv` on it; the QR shows its home-network address. Otherwise see
-> **[`docs/deploy/README.md`](docs/deploy/README.md)** for the four ways to get a secure context,
-> cheapest first.
+> **The TV changes key live only in a secure context.** The live ±key shift runs through an `AudioWorklet`,
+> which browsers only expose on `https://` or the `localhost` family. On a plain `http://<LAN-IP>` TV, a
+> worker makes each key ahead instead (`shift` jobs, rubberband through ffmpeg): a key set on On deck is heard
+> from the song's start, and one set mid-song once it is made. With no worker that can, the phones' Key
+> control says "Key change is off on this TV." The guiding track and the phones are unaffected. If the
+> display is driven by the Encore host, open `http://localhost:3000/tv` on it for live keys; the QR shows its
+> home-network address. Otherwise see **[`docs/deploy/README.md`](docs/deploy/README.md)** for the ways to get
+> a secure context, cheapest first.
 
 > Prefer `bun run start` (→ `server.ts`) over the adapter's `build/index.js`. `server.ts` owns **both**
 > the SvelteKit handler and the WebSocket hub in one process; serving `build/index.js` directly gives
@@ -220,8 +222,8 @@ of failed processes on specific videos is not a broken install.
   [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) §8 and [`docs/arch/04-alignment.md`](docs/arch/04-alignment.md).
 - **Guiding track** — fade the original singer back in, quietly, for a song you don't quite know.
   Per song, with a room default.
-- **Key shift** — ± semitone in the browser, with the sounding key and the range the song demands
-  updating as you move it.
+- **Key shift** — ± semitone, shifted live on the TV, or made ahead on a worker when the TV can't shift,
+  with the sounding key and the range the song demands updating as you move it.
 - **Karaoke library** — processed songs persist in a self-describing media volume, browsable by artist
   and tag.
 - **House rules** — fair rotation (the default: everyone's 1st pick before anyone's 2nd), first come
