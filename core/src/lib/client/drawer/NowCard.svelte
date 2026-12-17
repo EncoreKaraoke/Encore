@@ -52,7 +52,7 @@
 		onreact: (r: Reaction) => void;
 		onfind: () => void;
 		onsetup?: () => void;
-		/** #2980: nothing plays but a ready turn waits (a reboot healed the room idle); Play starts it. */
+		/** #2980: nothing plays but a ready turn waits (behind a between-songs card); Play starts it. */
 		onplay?: () => void;
 		/** ▾ on the compact card: show the whole card. */
 		onexpand?: () => void;
