@@ -688,6 +688,31 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// DL-BLD-82 (#3869): no invites is the sheet's title alone; the prototype's body repeats it ("No invites").
 	'G-28 No invites': { proto: [], app: [], protoDrop: ['[data-scroll="sb-inv"]'] },
 	'G-19': { proto: [], app: [], protoDrop: ['.nb.solo'] },
+	// #5806: at 320 the pill's line 1 is cut where it runs out ("Theo · Mr Bright…"); the prototype's one-line clamp
+	// cuts at its last space ("Theo · Mr…") and leaves the line's end empty. The line is masked, its box kept, on the
+	// pairs where the title runs past 320.
+	...Object.fromEntries(
+		[
+			'G-13 gone',
+			'G-18 Browsing, a song plays',
+			'G-18 In line, 3rd',
+			'G-19 Discover current',
+			'G-19 Playlists current',
+			'G-19 Playlists current 2',
+			'G-19 You current (also Room settings pages)',
+			'G-19 You current (also Room settings pages) 2',
+			'G-19 You current (also Room settings pages) 3',
+			'G-27 Pill Clap',
+			'G-33 Default (3 nights, switch on)'
+		].map((k) => [
+			k,
+			{
+				proto: ['.nowbar .tx > .l1'],
+				app: ['[data-region="nowbar"] .l1'],
+				...(/^G-1[89] /.test(k) && { protoDrop: ['.nb.solo'] })
+			}
+		])
+	),
 	'A-07': {
 		// Copy: the empty state's ENCORE_CORE_URL, the box's own address: the app's comes from its join URL (wss on the
 		// fixture's https box), the prototype's is its Wi-Fi address. It takes the app's, so the line wraps the same.

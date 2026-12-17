@@ -216,16 +216,24 @@ test('C-NOW-05: the pill is one button named by both lines, the handle names a n
 });
 
 test('C-NOW-01: each pill line is one line then "…", two at 130 % text', async ({ page }) => {
-	for (const [text, lines] of [
-		[100, 1],
-		[130, 2]
-	] as const) {
-		await openC1(page, { text });
-		const clamp = await state(page, 'tv-reconnecting')
-			.locator('.l2')
-			.evaluate((el) => getComputedStyle(el).webkitLineClamp);
-		expect(clamp, `text ${text}`).toBe(String(lines));
+	// One line is cut where it runs out (#5806): laid out on one line, with text-overflow's "…", not a clamp's.
+	await openC1(page, { text: 100 });
+	for (const sel of ['.l1', '.l2']) {
+		const one = await state(page, 'tv-reconnecting')
+			.locator(sel)
+			.evaluate((el) => {
+				const r = document.createRange();
+				r.selectNodeContents(el);
+				const tops = new Set([...r.getClientRects()].filter((b) => b.width > 0).map((b) => Math.round(b.top)));
+				return { lines: tops.size, overflow: getComputedStyle(el).textOverflow };
+			});
+		expect(one, `text 100 ${sel}`).toEqual({ lines: 1, overflow: 'ellipsis' });
 	}
+	await openC1(page, { text: 130 });
+	const clamp = await state(page, 'tv-reconnecting')
+		.locator('.l2')
+		.evaluate((el) => getComputedStyle(el).webkitLineClamp);
+	expect(clamp, 'text 130').toBe('2');
 });
 
 test('C-NOW-02, C-NOW-03 (gate claim 3): --dock-h is the bar height, and 0rem while a field has focus on a phone', async ({
