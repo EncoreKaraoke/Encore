@@ -4,7 +4,7 @@
 import { expect, test } from 'bun:test';
 import { and, eq, ne } from 'drizzle-orm';
 import { migratedDb as emptyDb, seedRows, unstartParty } from '$lib/server/db/test-db';
-import { nights } from '$lib/server/db/schema';
+import { nightDiscards, nights, performances } from '$lib/server/db/schema';
 import { NIGHT_GAP_MS, NightLog, UNKEPT_HOLD_MS, type Turn } from '$lib/server/nights/repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
 
@@ -142,6 +142,26 @@ test('End the night after a lapse that a stopped turn brought back: the live sta
 });
 
 const THEO = { singerId: 'theo', personId: null };
+
+test('#5774: Delete history asked in a lapse a stopped turn brought back is that night’s, and its close drops the turn', () => {
+	const db = seedRows(emptyDb(), { rooms: [R], participants: ['theo', 'ana'], people: ['p1'] });
+	const [rooms, log] = [new RoomRepository(db), new NightLog(db)];
+	log.nightOf(R, T0);
+	rooms.start(R, T0);
+	log.record({ ...turn('e1', T0), singerId: 'ana' }, log.take('e1'));
+	// The gap passes with Theo's song on stage: his Delete history then is for the night the snapshots name.
+	const later = T0 + 180_000 + NIGHT_GAP_MS + 1;
+	log.nightOf(R, later);
+	log.deleteFor(THEO, R, later);
+	log.record({ ...turn('e2', T0 + 180_000 + NIGHT_GAP_MS - 1), endedAt: later + 10 }, log.take('e2'));
+	const current = log.currentNight(R, later + 20)!;
+	rooms.setEndedAt(R, later + 30, { singerId: 'ana' });
+	log.close(R, later + 30, { singerId: 'ana' });
+	// Kept for the night that came back, not taken with the named row, so his turn in it goes with the night.
+	const discards = db.select().from(nightDiscards).all();
+	expect(discards.map((d) => [d.nightId, d.singerId, d.why])).toEqual([[current, 'theo', 'history']]);
+	expect(db.select().from(performances).where(eq(performances.singerId, 'theo')).all()).toEqual([]);
+});
 
 test("#5773: a one-singer Keep off night through End the night keeps its row until it's closed", () => {
 	const { db, rooms, log } = setup();

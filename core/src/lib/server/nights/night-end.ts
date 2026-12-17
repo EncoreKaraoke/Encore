@@ -261,7 +261,8 @@ function arm(app: NightEndDeps, setTimer: SetTimer): void {
 function closeNight(app: NightEndDeps, at: number): void {
 	const p = pending(app);
 	const by = endedBy(app);
-	// A command that throws part-way keeps the window and tonight's last song, so the next settle closes again (#5774).
+	// A command that throws part-way keeps the window, tonight's last song and its offline phones, so the next settle
+	// closes again (#5774).
 	const was = { ...p };
 	const lastSong = app.lastSong;
 	app.state.onRollback(() => {
@@ -289,7 +290,7 @@ function closeNight(app: NightEndDeps, at: number): void {
 	app.lastSong = null;
 	app.nights.close(app.activeRoomId, at, by.singerId ? by : null, (undo) => app.state.onRollback(undo));
 	// The next party's roster and duet check read `known()`: a phone that left tonight is not in it.
-	app.presence.forgetOffline();
+	app.presence.forgetOffline((undo) => app.state.onRollback(undo));
 	// Last night's host, its locks and invites, and a removal's Undo end with it, as a leave ends them (#4850).
 	app.rooms.releaseHost(app.activeRoomId);
 	forgetRemovals(app);

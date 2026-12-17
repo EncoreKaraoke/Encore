@@ -157,14 +157,18 @@ test('#5774: a close whose command threw is still to come, and the next settle c
 	);
 	const song = { title: 'm0' } as unknown as NonNullable<typeof app.lastSong>;
 	app.lastSong = song;
+	// Ana's phone went offline tonight: the close forgets it, so the next party's roster doesn't hold her.
+	app.presence.connect(ana.id, app.now());
+	app.presence.disconnect(ana.id, app.now());
 	expect(endNight(app, { singerId: ana.id }, 'now', () => {}).ok).toBe(true);
 	const later = spyOn(app, 'now').mockReturnValue(Date.now() + 10 * 60_000);
 	try {
 		throwsAfter(() => settleNightEnd(app));
-		// Taken back whole: still ending, the turn still waiting, tonight's last song kept.
+		// Taken back whole: still ending, the turn still waiting, tonight's last song and offline phone kept.
 		expect(app.rooms.endedAt(app.activeRoomId)).not.toBeNull();
 		expect(app.state.entries.map((e) => e.id)).toEqual(['w3']);
 		expect(app.lastSong).toBe(song);
+		expect(app.presence.known()).toContain(ana.id);
 		// The retry closes it, rather than reading the thrown close as done and reopening the night.
 		app.state.atomically(() => settleNightEnd(app));
 	} finally {
@@ -173,4 +177,5 @@ test('#5774: a close whose command threw is still to come, and the next settle c
 	expect(app.state.entries.map((e) => e.id)).toEqual([]);
 	expect(app.rooms.endedAt(app.activeRoomId)).toBeNull();
 	expect(app.rooms.startedAt(app.activeRoomId)).toBeNull();
+	expect(app.presence.known()).not.toContain(ana.id);
 });

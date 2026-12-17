@@ -2285,7 +2285,8 @@ D-39 on D-23 (H-03 Start the party, H-09 End the night, S-07 Party's over;
   (`nights/open-night.ts`), so `rooms` is the room alone. The row is the one the snapshots name (`room.nightId`), made
   by the first snapshot, or by the first write when none has run. A night that lapses ([Your night](#your-night)'s 6 h)
   hands that state to the next night's row, so the party goes on there, and a turn End now stopped that brings a lapsed
-  night back takes it back at the close. A night the close has ended (`closed_at`) is never handed over, and it stays
+  night back takes it back at the close, with any Delete history or Keep off asked for the next night meanwhile
+  (#5774). A night the close has ended (`closed_at`) is never handed over, and it stays
   `ending` until the close's last step, so a crash before then is closed again at boot, code rotation and all. A
   snapshot built mid-close names a fresh next night, still `closed` and unbegun; the last step closes the ended night
   and opens that one, and the closed night keeps who ended it.
