@@ -7,11 +7,10 @@
 import type { Media, QueueEntry } from '../../contract';
 import type { Span } from '../../lyric-gaps';
 import type { ErrorCode } from '../../contract/errors';
-import type { NoticeWireKey } from '../../contract/notices';
 import type { PlaybackOp, UndoToken } from '../../contract/ops';
 import type { Signer } from '../signed-token';
 import { roomRefusal, type HubDeps } from './hub';
-import { decide, settle, type PlayRoom } from './decide';
+import { decide, settle, type PlayNotice, type PlayRoom } from './decide';
 import { awaitsStart, handlePlayerCommand, skippedAs, unskip, type SkippedAs } from './player';
 import { inIntro } from './stage-room';
 
@@ -20,8 +19,7 @@ export const SKIP_UNDO_USE = 'skip-undo';
 export const SKIP_UNDO_MS = 10 * 60_000;
 
 export type PlaybackResult =
-	| { ok: true; notice?: { key: NoticeWireKey; turnId: string }; undo?: UndoToken }
-	| { ok: false; code: ErrorCode; detail?: Record<string, string> };
+	{ ok: true; notice?: PlayNotice; undo?: UndoToken } | { ok: false; code: ErrorCode; detail?: Record<string, string> };
 
 /** #5676: the song on stage's lyric lines (seconds, its offset in) and its beat onsets (ms), as the room has read them;
  *  null while they are read, or for a song with no timed lyrics. */

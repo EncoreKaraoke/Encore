@@ -4,6 +4,8 @@
 export const NOTICE_KEYS = [
 	'join',
 	'skip',
+	// #5676: a break skip; `what` is the part, 'intro' | 'solo' | 'outro'.
+	'skipGap',
 	'pause',
 	'play',
 	'restart',

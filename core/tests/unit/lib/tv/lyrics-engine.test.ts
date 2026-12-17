@@ -201,6 +201,22 @@ test('lineAt and the instrumental countdown (TV-25): whole seconds to the next l
 	expect(instrumentalSec(lines, 99)).toBeNull();
 });
 
+test('DL-BLD-197 (T-04 AT-22a): an outro of 8 s or more counts to the song’s end; 7.9 s, or no length, has none', () => {
+	const lines = [
+		{ start: 8, end: 12 },
+		{ start: 15, end: 18 }
+	];
+	expect(instrumentalSec(lines, 18, 50)).toBe(32);
+	expect(instrumentalSec(lines, 30.5, 50)).toBe(20);
+	expect(instrumentalSec(lines, 50, 50)).toBeNull();
+	expect(instrumentalSec(lines, 20, 25.9)).toBeNull();
+	expect(instrumentalSec(lines, 20)).toBeNull();
+	// Before the last line nothing changed: the count is to the next line, the song's length aside.
+	expect(instrumentalSec(lines, 13, 50)).toBe(2);
+	// Unsynced lyrics (every time 0) have no outro.
+	expect(instrumentalSec([{ start: 0, end: 0 }], 5, 50)).toBeNull();
+});
+
 test('#5004 (T-04 §5): Instrumental is a gap of 8 s or more before the next line, the song start counting', () => {
 	const lines = [
 		{ start: 8, end: 12 },
@@ -334,6 +350,26 @@ function fakeRow(text: string) {
 
 // The engine reports a line or a count, and measures a mounted row, from a task after the frame (TVS-38): let it run.
 const reported = () => new Promise((r) => setTimeout(r, 0));
+
+test('DL-BLD-197: in the outro the engine moves past the last line and counts to the song’s end', async () => {
+	const lines = buildLines(doc(line(1, 'a', 'b'), line(10, 'c', 'd')), false);
+	const clock = { pos: 10.5, playing: true, songSec: () => clock.pos };
+	const seen: number[] = [];
+	const counts: (number | null)[] = [];
+	const engine = createLyricsEngine({
+		clock,
+		lines,
+		durationSec: 44,
+		onLine: (i) => seen.push(i),
+		onCount: (s) => counts.push(s)
+	});
+	engine.resync();
+	clock.pos = 12;
+	engine.resync();
+	await reported();
+	engine.destroy();
+	expect([seen, counts]).toEqual([[1, 2], [32]]);
+});
 
 test('the engine: the line moves once per line, the clock starts each pair, and only real drift is corrected', async () => {
 	const lines = buildLines(doc(line(1, 'a', 'b'), line(10, 'c', 'd')), false);

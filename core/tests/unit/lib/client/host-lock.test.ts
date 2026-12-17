@@ -44,6 +44,8 @@ describe('controlOfOp', () => {
 			[{ op: 'play.resume' }, 'playback'],
 			[{ op: 'play.restart' }, 'playback'],
 			[{ op: 'play.seek', turnId: t, toSec: 3 }, 'playback'],
+			// #5676: a break skip is the `skip` control.
+			[{ op: 'play.seek', turnId: t, toSec: 3, fromGap: 2 }, 'skip'],
 			[{ op: 'line.move', turnId: t, toIndex: 0 }, 'line'],
 			[{ op: 'line.remove', turnId: t }, 'line'],
 			[{ op: 'line.play-next', turnId: t }, 'line'],

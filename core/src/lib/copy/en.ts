@@ -28,6 +28,8 @@ const CONTROL: Record<RoomControl, string> = {
 	people: 'people',
 	night: 'end the night'
 };
+// #5676 `skip.part.*`: the break a skip names. "solo" is any break between two lines; an unknown part reads as one.
+const part = (what?: string) => (what === 'intro' || what === 'outro' ? what : 'solo');
 
 // #3732: every " · " keeps its dot with the item before it when the line wraps (sep.ts).
 export const en = keepDots({
@@ -180,6 +182,7 @@ export const en = keepDots({
 	notice: {
 		join: (n: NoticeArgs) => `${n.by} joined`,
 		skip: (n: NoticeArgs) => `${n.by} skipped the song`,
+		skipGap: (n: NoticeArgs) => `${n.by} skipped the ${part(n.what)}`,
 		pause: (n: NoticeArgs) => `Paused by ${n.by}`,
 		play: (n: NoticeArgs) => `${n.by} pressed play`,
 		restart: (n: NoticeArgs) => `${n.by} restarted the song`,
@@ -214,7 +217,8 @@ export const en = keepDots({
 		endNight: (n: NoticeArgs) => `${n.by} ended the night`,
 		phone: {
 			removedYours: (by: string, title: string) => `${by} took your ${title} out of the line`,
-			skippedYours: (by: string) => `${by} skipped your song`
+			skippedYours: (by: string) => `${by} skipped your song`,
+			skippedGap: (by: string, what?: string) => `${by} skipped the ${part(what)}`
 		}
 	},
 
@@ -1316,8 +1320,12 @@ export const en = keepDots({
 			keepGoing: 'Keep going',
 			both: 'Both',
 			partPrefix: (name: string) => `${name}: `,
-			noLyrics: 'No lyrics for this one. Sing your heart out',
-			instrumental: (left: string) => `♪ Instrumental · ${left}`
+			noLyrics: 'No lyrics for this one. Sing your heart out'
+		},
+		// #5676 (G-24 §8, shared with H-05's strip): a break in the lyrics and its Skip.
+		gap: {
+			instrumental: 'Instrumental',
+			skip: { intro: 'Skip intro', solo: 'Skip solo', outro: 'Skip outro' }
 		},
 		// G-26 Sound: key and guide, a sheet over Singing
 		sound: {
@@ -1460,6 +1468,7 @@ export const en = keepDots({
 		restarted: (title: string) => `Restarted ${title} from the top.`,
 		skipped: (who: string, title: string) => `You skipped ${who}'s ${title}.`,
 		skipRule: 'Only the singer can skip tonight',
+		skippedGap: (what: string) => `You skipped the ${part(what)}`,
 		endNight: 'The TV is playing the finale.',
 		// H-09 §8 `toast.endNight.oneMore`, as the prototype (`app.js:2457`): no stop.
 		lastSong: 'Next song is the last',

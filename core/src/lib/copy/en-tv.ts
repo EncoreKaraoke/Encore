@@ -17,6 +17,8 @@ const CONTROL: Record<RoomControl, string> = {
 	people: 'people',
 	night: 'end the night'
 };
+// #5676 `tv.skip.part.*`: "solo" is any break between two lines; an unknown part reads as one.
+const part = (what?: string) => (what === 'intro' || what === 'outro' ? what : 'solo');
 // The lilac card shows only with a turn in line (DL-BLD-177), so n is at least 1.
 const songsLeft = (n: number) => (n === 1 ? ' Last song.' : ` ${n} songs left.`);
 
@@ -56,6 +58,7 @@ export const t = {
 		notice: {
 			join: (n: NoticeArgs) => `${n.by} joined`,
 			skip: (n: NoticeArgs) => `${n.by} skipped the song`,
+			skipGap: (n: NoticeArgs) => `${n.by} skipped the ${part(n.what)}`,
 			pause: (n: NoticeArgs) => `Paused by ${n.by}`,
 			play: (n: NoticeArgs) => `${n.by} pressed play`,
 			restart: (n: NoticeArgs) => `${n.by} restarted the song`,

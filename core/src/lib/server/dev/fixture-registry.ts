@@ -173,6 +173,8 @@ export const STATES = {
 	'youre-up-duet': 'youre-up-duet',
 	/** G-24-AT-17 (DL-OWN-22): the song already plays its 8 s lead-in, 1 s in, so You're up counts to its first line. */
 	'youre-up-leadin': 'youre-up-leadin',
+	/** G-24-AT-20 (d) (#5676): a 24 s lead-in, 1 s in, so You're up offers Skip intro. */
+	'youre-up-leadin-long': 'youre-up-leadin-long',
 	'partner-missing': 'partner-missing',
 	/** G-24: the phone's next turn on stage, a minute in (Singing). */
 	singing: 'singing',
@@ -343,6 +345,12 @@ export const STATES = {
 	'T-04/duet': 'T-04/duet',
 	'T-04/wave': 'T-04/wave',
 	'T-04/instrumental': 'T-04/instrumental',
+	/** #5676 (T-04 AT-22): the song's lyrics have breaks; the playhead in its solo with 24 s left, at its 9.5 s break,
+	 *  32 s from the end (the outro; with `T-04/soon` 15 s), or just after Jo skipped the solo. */
+	'T-04/break': 'T-04/break',
+	'T-04/break-short': 'T-04/break-short',
+	'T-04/outro': 'T-04/outro',
+	'T-04/skipped': 'T-04/skipped',
 	'T-04/slow': 'T-04/slow',
 	/** T-04 §8 (#5040): the song on stage has no tempo, so the band draws no beat dots. */
 	'T-04/no-tempo': 'T-04/no-tempo',

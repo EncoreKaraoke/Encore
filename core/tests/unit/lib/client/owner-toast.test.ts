@@ -16,6 +16,9 @@ const MINE = new Set(['t-mine', 't-duet']);
 test("someone else's remove of your turn is 'removedYours'; their skip of your song is 'skippedYours'", () => {
 	expect(ownerToastOf(notice({ what: 'remove', turnId: 't-mine' }), MINE, 'me')).toBe('removedYours');
 	expect(ownerToastOf(notice({ key: 'notice.skip', turnId: 't-mine' }), MINE, 'me')).toBe('skippedYours');
+	expect(ownerToastOf(notice({ key: 'notice.skipGap', what: 'solo', turnId: 't-mine' }), MINE, 'me')).toBe(
+		'skippedGap'
+	);
 	// A duet turn is in both singers' sets, so both phones toast.
 	expect(ownerToastOf(notice({ what: 'remove', turnId: 't-duet' }), MINE, 'me')).toBe('removedYours');
 });

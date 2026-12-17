@@ -1578,6 +1578,13 @@ The song card's playback row and the drawer's Room › row with its sheet, in `s
 - **Against the spec on purpose (#5311):** offline the row says "Reconnecting…" (H-05 §3 has no note); a `locked`
   refusal opens C-24 with no toast (C-24 §5).
 - **Locked:** a locked button reads "Skip: locked by Alex. Ask Alex" and opens a sheet titled "Skip is locked".
+- **Instrumental strip (#5676, `BreakStrip`):** in a lyric gap of 8 s or more, a strip under the playback row reads
+  "Instrumental" and the count to the next line (or the song's end). In a gap of 12 s or more, with more than 7 s left,
+  it offers Skip intro / solo / outro (`turn/breaks.ts` over the doc the card reads, the TV's rule). The Skip rides
+  the `skip` lock and Who can skip, as the row's Skip does; locked, it is dashed and opens "Skip is locked". The toast
+  "You skipped the solo" has Undo: the seek back while the next line hasn't started, or Skip's own token for the
+  outro. Not on the compact card, and not for the singer, whose Skip is on Singing. There is no Key and guide row yet
+  (#5674's), so the strip sits right under the playback row.
 - **Compact** (C-DRW-05): opened at The line on a screen under 720 px tall or at 130 % text, the card is one row
   until ▾, which focuses the first playback button; a fresh open is compact again.
 - **The Room sheet** is a shallow `/now` entry (`openRoomSheet`, `page.state.sheet === 'room'`); `/now?room=1` cold-loads
@@ -3286,7 +3293,14 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
     reads the turn's `LyricDoc` from `/api/tv/turns/{turnId}/lyrics`, the lines the TV shows, and only when the song
     has lyrics. It fills the height left (a size container), in the phone's display face: the line being sung, with
     its pink fill, its `romanization` under it when the line has one, and the next one dimmed (hidden once the card
-    is under 12rem tall). With no lyrics it says so; an instrumental says how long is left.
+    is under 12rem tall). With no lyrics it says so.
+    - **A break (#5676):** in a lyric gap of 8 s or more (`turn/breaks.ts`, the TV's rule; the server never sends
+      `instrumental` live), the sung line's place is "Instrumental" and the count to the next line, with that line
+      under it. In the outro the count is to the song's end, under the last sung line. In a gap of 12 s or more,
+      while more than 7 s are left, Skip intro / solo / outro sits under the count, inside the card, so nothing
+      outside it moves. It sends `play.seek` or, for the outro, `play.skip`, each with `fromGap`
+      (`shell/skip-gap.ts`). A joined partner gets no Skip outro. You're up's lead-in shows Skip intro in Start's
+      place when the lead-in is 12 s or more. Someone else's skip toasts "Jo skipped the solo", without Undo for now.
     - **Motion (#3694, as the TV's #3684):** `TurnLyric.svelte` wipes each word over its own time, with a WAAPI
       wipe-and-mirror pair on the word's own box (`fillWords` in `turn/singing.ts`). So a line starts unlit at its
       first word, keeps the words' pace, and a sung word stays lit until the line changes. The pairs are set from
@@ -3782,6 +3796,13 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   The countdown is `text.primary`, and the lines waiting under it take `text.secondary` (DL-BLD-171's duet step), so
   both clear TV-77's 4.5 : 1 over the stage. The time is a fixed-width box (its characters at tabular `1ch`), so a
   tick repaints it and lays nothing out (TV-74).
+- **Outro and skips (#5676, DL-BLD-196, DL-BLD-197):** past the last line, an outro of 8 s or more to the song's
+  `durationSec` (`gapsOf`, lyric-gaps.ts) is Instrumental too: the engine's `current` moves past the last line and its
+  count runs to the end, so the row follows the last sung line, with no next row. The row reads the same whether or
+  not the phones offer Skip. A skip is the usual seek, and `notice.skipGap` ("Jo skipped the solo") takes the top
+  band's title place, or the Then row on T-03, as any notice does. Fixtures: `T-04/break`, `T-04/break-short`,
+  `T-04/outro` (with `T-04/soon` for its last 15 s) and `T-04/skipped` serve the breaks doc (a solo, a 9.5 s break,
+  a 32 s outro).
 - **Sung colour (TV-77, DL-BLD-174, DL-BLD-180):** a solo song's sung words, and a duet's slot 1 parts, are
   `text.sung` (the sign pink one step lighter); slot 7's are `text.sung-7`; every other slot keeps its singer colour.
 - **Next up in the fixtures (DL-BLD-176):** a fixture state renders what the app renders, so the pill shows only in

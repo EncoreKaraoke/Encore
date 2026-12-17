@@ -3,7 +3,7 @@
 // gets one toast, without Undo: only the actor holds the token.
 import type { RoomNotice } from '$lib/contract/socket';
 
-export type OwnerToast = 'removedYours' | 'skippedYours';
+export type OwnerToast = 'removedYours' | 'skippedYours' | 'skippedGap';
 
 export function ownerToastOf(n: RoomNotice, myTurnIds: ReadonlySet<string>, meSingerId: string): OwnerToast | null {
 	// Your own action already toasted on your phone.
@@ -11,6 +11,8 @@ export function ownerToastOf(n: RoomNotice, myTurnIds: ReadonlySet<string>, meSi
 	if (!n.turnId || !myTurnIds.has(n.turnId)) return null;
 	if (n.key === 'notice.line' && n.what === 'remove') return 'removedYours';
 	if (n.key === 'notice.skip') return 'skippedYours';
+	// #5676: someone skipped a break of your song ("Jo skipped the solo").
+	if (n.key === 'notice.skipGap') return 'skippedGap';
 	// Move, Play next, pause, play and restart: the pill already says the new place.
 	return null;
 }

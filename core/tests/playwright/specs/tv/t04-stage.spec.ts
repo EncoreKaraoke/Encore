@@ -1120,6 +1120,72 @@ test('T-04 no lyrics: Sing your heart out and the no-lyrics line, the title once
 	}
 });
 
+// #5676 (T-04 AT-22 b, c; DL-BLD-196, DL-BLD-197): the fixture's breaks doc has a 27.5 s solo, a 9.5 s break and a 32 s
+// outro. The row is the same whether or not the phones offer Skip; the outro has the last line above it and no next.
+test('T-04-AT-22: a break reads the same short or long, the outro counts to the end, a skip lands 4 s before a line', async ({
+	browser,
+	world
+}, testInfo) => {
+	test.setTimeout(90_000);
+	const row = (page: Page) => page.locator(`${STAGE} .ly.instrumental`);
+	const ahead = (page: Page) => page.locator(`${STAGE} .ly:is([data-role="next"], [data-role="far"])`);
+	const words = (page: Page) => row(page).evaluate((el) => (el.textContent ?? '').replace(/\d/g, '#'));
+	const seen: string[] = [];
+	for (const [state, name] of [
+		['T-04/break', 'solo'],
+		['T-04/break-short', 'short']
+	] as const) {
+		const { ctx, page } = await open(browser, world.baseURL, `at=theo&state=${state}`);
+		try {
+			// The music icon's row starts with a space.
+			await expect(row(page)).toHaveText(
+				name === 'solo' ? /^\s*Instrumental - 0:2[0-4]$/ : /^\s*Instrumental - 0:\d\d$/
+			);
+			seen.push(await words(page));
+			await page.screenshot({ path: testInfo.outputPath(`tv-5676-${name}.png`) });
+		} finally {
+			await ctx.close();
+		}
+	}
+	expect(seen[0], 'no hint and no extra word when Skip is offered').toBe(seen[1]);
+
+	for (const [states, name] of [
+		['T-04/outro', 'outro'],
+		['T-04/outro,T-04/soon', 'outro-soon']
+	] as const) {
+		const { ctx, page } = await open(browser, world.baseURL, `at=theo&state=${states}`);
+		try {
+			await expect(row(page)).toHaveText(
+				name === 'outro' ? /^\s*Instrumental - 0:(3[0-2]|29)$/ : /^\s*Instrumental - 0:1\d$/
+			);
+			await expect(ahead(page), 'nothing is built after the last line').toHaveCount(0);
+			const last = page.locator(`${STAGE} .ly[data-role="prev"]`);
+			await expect(last).toHaveCount(1);
+			expect((await box(page, `${STAGE} .ly.instrumental`)).t).toBeGreaterThan(
+				(await box(page, `${STAGE} .ly[data-role="prev"]`)).t
+			);
+			if (name === 'outro-soon') await expect(page.locator(`${STAGE} .next`)).toHaveAttribute('data-soon', '');
+			await page.screenshot({ path: testInfo.outputPath(`tv-5676-${name}.png`) });
+		} finally {
+			await ctx.close();
+		}
+	}
+
+	// (c) Just after Jo skipped the solo: the row counts the 4 s lead-in with the next line in view, and the notice
+	// takes the song title's place in the top band, inside the stage's budgets.
+	const { ctx, page } = await open(browser, world.baseURL, 'at=theo&state=T-04/skipped');
+	try {
+		await expect(row(page)).toHaveText(/^\s*Instrumental - 0:0[1-4]$/);
+		await expect(page.locator(`${STAGE} .ly[data-role="next"]`)).toHaveCount(1);
+		await expect(page.locator(`${STAGE} header .notice`)).toContainText('Jo');
+		await expect(page.locator(`${STAGE} header .notice`)).toContainText('skipped the solo');
+		await page.screenshot({ path: testInfo.outputPath('tv-5676-skipped.png') });
+		expect(await tvBudget(page, { maxLayers: TV_BUDGET.layers, sampleMs: 1_500 })).toEqual([]);
+	} finally {
+		await ctx.close();
+	}
+});
+
 // #3837 (#3936): only a 404 is a song with no lyrics. An error or no answer is a blip, tried again with backoff
 // (lyrics-fetch.ts), and the region stays empty meanwhile; tv-lyrics-retry's probe shows the words come up after.
 test('T-04: a 404 lyrics document is the no-lyrics state; an error or no answer is tried again, never "No lyrics"', async ({

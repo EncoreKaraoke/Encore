@@ -812,24 +812,25 @@ export function handlePlayerCommand(
 	}
 	// Under "Who can skip: the singer" (#1571) a skip is the singer's and the room host's (H-05 §5, #4930): anyone
 	// else's does nothing, and only the sender hears why. An entry that does not resolve falls through to the no-ops.
+	// A seek that skips the intro or a solo is a skip (#5676, DL-OWN-26): Who can skip and the Skip lock hold it.
 	const cur = state.entries.find((e) => e.id === state.playback.currentEntryId);
 	const othersSong = !!cur && cur.singerId !== deps.actorSingerId;
-	const singerOnlySkip = cmd.cmd === 'skip' && deps.getSettings?.().room.whoCanSkip === 'singer' && !deps.isHost?.();
+	const isSkip = cmd.cmd === 'skip' || (cmd.cmd === 'seek' && !!cmd.gap);
+	const singerOnlySkip = isSkip && deps.getSettings?.().room.whoCanSkip === 'singer' && !deps.isHost?.();
 	if (singerOnlySkip && othersSong) {
 		sendToOrigin?.({ type: 'player:stale', cmd: cmd.cmd, singerOnly: true });
 		return 'not_yours';
 	}
 	// D-02: on someone else's song, skip is the `skip` control, the transport (pause, play, restart, seek) is
 	// `playback`, and the key and guide are `sound` (#5674), each open unless the room's host locked it. Your own song
-	// is always yours. A seek that skips the intro or a solo is a skip (#5676, owner ruling): the Skip lock holds it.
-	const control =
-		cmd.cmd === 'skip' || (cmd.cmd === 'seek' && cmd.gap)
-			? 'skip'
-			: cmd.cmd === 'key' || cmd.cmd === 'guide'
-				? 'sound'
-				: TRANSPORT.has(cmd.cmd)
-					? 'playback'
-					: null;
+	// is always yours.
+	const control = isSkip
+		? 'skip'
+		: cmd.cmd === 'key' || cmd.cmd === 'guide'
+			? 'sound'
+			: TRANSPORT.has(cmd.cmd)
+				? 'playback'
+				: null;
 	if (othersSong && control && roomRefusal(deps, control)) {
 		sendToOrigin?.({ type: 'player:locked', cmd: cmd.cmd });
 		return 'locked';

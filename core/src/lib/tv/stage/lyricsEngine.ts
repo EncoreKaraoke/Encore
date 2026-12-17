@@ -9,6 +9,7 @@ import { onFrame } from '../frame';
 import { noteDrift, probe } from '../debug';
 import type { createClock } from '../clock';
 import { lineBounds, wordGap, type LyricLine, type LyricsDoc, type LyricWord } from '../lyrics';
+import { gapsOf } from '../../lyric-gaps';
 import type { BuiltLine, LinePart } from './types';
 
 /** TV-08: a longer line splits into rows at build. The owner's ruling (#3590) moves 04's 28 to about two thirds of
@@ -287,11 +288,18 @@ export function lineAt(lines: readonly Pick<BuiltLine, 'start' | 'end'>[], pos: 
 	return at === -1 ? Math.max(0, lines.length - 1) : at;
 }
 
-/** TV-25: whole seconds until the next line starts, or null while one is being sung or none is left. */
-export function instrumentalSec(lines: readonly Pick<BuiltLine, 'start' | 'end'>[], pos: number): number | null {
+/** TV-25: whole seconds until the next line starts, or null while one is being sung or none is left. Past the last
+ *  line, an outro of 8 s or more to the song's end (`durationSec`; 0, none known) counts to that end (DL-BLD-197). */
+export function instrumentalSec(
+	lines: readonly Pick<BuiltLine, 'start' | 'end'>[],
+	pos: number,
+	durationSec = 0
+): number | null {
 	if (lines.some((l) => pos >= l.start! && pos < l.end!)) return null;
 	const next = lines.find((l) => l.start! > pos);
-	return next ? Math.ceil(next.start! - pos) : null;
+	if (next) return Math.ceil(next.start! - pos);
+	const outro = gapsOf(lines, durationSec).at(-1);
+	return outro?.next === lines.length && pos >= outro.from && pos < durationSec ? Math.ceil(durationSec - pos) : null;
 }
 
 // T-04 §5's Instrumental rule, shared with the phones and the server's Skip a break (#5676).
@@ -396,6 +404,8 @@ export function createLyricsEngine(o: {
 	onLine: (index: number) => void;
 	onCount: (sec: number | null) => void;
 	onLines?: (lines: readonly BuiltLine[]) => void;
+	/** The song's length, for its outro's count (DL-BLD-197); without it no outro is found. */
+	durationSec?: number;
 	/** Runs at the start of every check, inside its frame: T-14's re-anchor and drift watch ride the engine's one
 	 *  10 fps callback rather than a second one (#3801). Reads only. */
 	onCheck?: () => void;
@@ -486,10 +496,12 @@ export function createLyricsEngine(o: {
 				retimed = true;
 			}
 		}
-		const at = retimed ? lineAt(lines, pos) : was;
+		const left = instrumentalSec(lines, pos, o.durationSec);
+		// In the outro no line is left to sing: the stage's current line is past the last (DL-BLD-197).
+		const outro = left !== null && !lines.some((l) => l.start! > pos);
+		const at = outro ? lines.length : retimed ? lineAt(lines, pos) : was;
 		const moved = at !== current;
 		if (moved) current = at;
-		const left = instrumentalSec(lines, pos);
 		if (left !== count) {
 			count = left;
 			later(() => o.onCount(left));

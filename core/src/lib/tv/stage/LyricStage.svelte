@@ -304,17 +304,18 @@
 					<p class="none-line">{t.tv.t04.noLyrics}</p>
 				</div>
 			{:else}
+				{#snippet instrumentalRow()}
+					<p class="ly instrumental" data-role="cur">
+						<Music />
+						<span>{instrumentalText.slice(0, -time.length)}</span><span
+							class="count"
+							style:--chars={time.length}
+							data-damage-exempt="instrumental-time">{time}</span
+						>
+					</p>
+				{/snippet}
 				{#each shown as s (`${s.line.id}|${lookKey}`)}
-					{#if instrumental && s.role === 'next'}
-						<p class="ly instrumental" data-role="cur">
-							<Music />
-							<span>{instrumentalText.slice(0, -time.length)}</span><span
-								class="count"
-								style:--chars={time.length}
-								data-damage-exempt="instrumental-time">{time}</span
-							>
-						</p>
-					{/if}
+					{#if instrumental && s.role === 'next'}{@render instrumentalRow()}{/if}
 					<LyricRow
 						line={s.line}
 						role={s.role}
@@ -326,6 +327,8 @@
 						fillSub={fillReading}
 					/>
 				{/each}
+				<!-- DL-BLD-197: the outro has no next line, so its row follows the last sung one. -->
+				{#if instrumental && !lines[current]}{@render instrumentalRow()}{/if}
 			{/if}
 		</div>
 		{#if bar}{#key current}<p class="english">{bar}</p>{/key}{/if}

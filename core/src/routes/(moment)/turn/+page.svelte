@@ -45,6 +45,9 @@
 	import { countdownFor } from '$lib/client/turn/countdown';
 	import { connectionBanner } from '$lib/client/state/useConnectionBanner.svelte';
 	import { cantTurnOf, leadInLeft, otherSinger, resolveTurnScreen } from '$lib/client/turn/turnState';
+	import { introGap } from '$lib/client/turn/breaks';
+	import { skipGap } from '$lib/client/shell/skip-gap';
+	import { playheadSec } from '$lib/playhead';
 	import { remake } from '$lib/client/song/remake';
 	import { watchSong, type AfterSong as AfterMemo, type Sung } from '$lib/client/turn/afterSong';
 
@@ -80,6 +83,14 @@
 		})
 	);
 	const screen = $derived(resolved === 'singing' && leadIn !== null ? 'up' : resolved);
+	// #5676: a lead-in of 12 s or more offers Skip intro while more than 7 s of it are left (G-24 §5).
+	const intro = $derived.by(() => {
+		void leadTick;
+		const n = party.now;
+		return leadIn !== null && n?.firstLineSec != null
+			? introGap(n.firstLineSec, playheadSec(n, party.serverNow()))
+			: null;
+	});
 	const up = $derived(screen === 'up' || screen === 'partner');
 	// G-18 R10: Waiting has the Now bar and the tabs; the rest of the turn is full screen. Singing too: its pill would
 	// repeat the tag, the song and the time (less text).
@@ -359,6 +370,8 @@
 			partnerMissing={screen === 'partner'}
 			left={screen === 'partner' ? null : left}
 			leadIn={leadIn}
+			skipIntro={intro?.skippable ? intro : null}
+			onskipintro={(v) => skipGap(v)}
 			offline={offline}
 			starting={starting}
 			onstart={() => start()}

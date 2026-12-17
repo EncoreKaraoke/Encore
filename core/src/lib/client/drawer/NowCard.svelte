@@ -2,7 +2,7 @@
   and the playback row (C1d). While you sing, the room's cheers arrive as a ripple instead of reactions, and Skip is
   End song (the caller confirms). Nothing playing says so once, with one way forward. Client-only (AR-06). -->
 <script lang="ts">
-	import type { ComponentProps } from 'svelte';
+	import type { ComponentProps, Snippet } from 'svelte';
 	import DotLine from '$lib/components/enc/DotLine.svelte';
 	import type { NowView } from '$lib/party/types';
 	import { t } from '$lib/copy';
@@ -56,6 +56,8 @@
 		onplay?: () => void;
 		/** ▾ on the compact card: show the whole card. */
 		onexpand?: () => void;
+		/** #5676 H-05 §3: the Instrumental strip in a long break; not on the compact card. */
+		strip?: Snippet;
 	}
 	let {
 		now,
@@ -76,7 +78,8 @@
 		onfind,
 		onsetup,
 		onplay,
-		onexpand
+		onexpand,
+		strip
 	}: Props = $props();
 
 	const d = t.drawer;
@@ -201,6 +204,8 @@
 				</div>
 			{/if}
 			<PlaybackRow {...playback} paused={paused} mySong={sings ?? mine} />
+			<!-- #5676: the Instrumental strip, under the row, so no fixed row moves. -->
+			{@render strip?.()}
 		{/if}
 	{/if}
 </section>

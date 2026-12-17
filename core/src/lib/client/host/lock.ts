@@ -22,10 +22,12 @@ export function controlOfOp(op: RoomOp, onStage: string | null = null): RoomCont
 	switch (op.op) {
 		case 'play.skip':
 			return 'skip';
+		case 'play.seek':
+			// #5676: a break skip is a skip; a plain seek (Restart's Undo) is the transport.
+			return op.fromGap !== undefined ? 'skip' : 'playback';
 		case 'play.pause':
 		case 'play.resume':
 		case 'play.restart':
-		case 'play.seek':
 			return 'playback';
 		case 'line.remove':
 			return op.turnId === onStage ? 'skip' : 'line';

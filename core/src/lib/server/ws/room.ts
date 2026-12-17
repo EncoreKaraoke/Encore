@@ -358,9 +358,9 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			const { detail } = result as { detail?: Record<string, string> };
 			return refuse(ws, opId, 'line.undo', result.code, detail);
 		}
-		// The skip is taken back, so its band goes with it (T-06 §1, #5359).
+		// The skip is taken back, so its band goes with it (T-06 §1, #5359), an outro skip's notice too (#5676).
 		if (undo.kind === 'skip') {
-			onCommit(() => tvNotices.drop('notice.skip'));
+			onCommit(() => (tvNotices.drop('notice.skip'), tvNotices.drop('notice.skipGap')));
 			broadcast(null);
 		}
 		reconcileOnReady(deps);

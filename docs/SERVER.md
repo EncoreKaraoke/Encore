@@ -1084,8 +1084,12 @@ queue and playback state was actually lost.
       skip, with the skip's notice and Undo. Every line was sung, so the turn is recorded `finished`, not `skipped`.
       The outro has no line to land before, and a seek past the last line would park the song at its end instead
       (#4538).
-    - Every break skip is gated by the Skip lock (owner ruling): open to everyone by default, and the host may lock
-      it. Who can skip holds only the outro, the one that ends the song.
+    - Every break skip rides the Skip lock and Who can skip, as Skip does (owner ruling, DL-OWN-26): open to everyone
+      by default, and the host may lock it. Your own song's breaks are always yours. A joined duet partner may skip
+      the intro and a solo, not the outro (DL-OWN-11).
+    - Each skip tells the TV `notice.skipGap {by, what: 'intro' | 'solo' | 'outro'}`, "Jo skipped the solo". The
+      intro and a solo undo with the inverse `play.seek`, back to where the skip began, until the next line starts.
+      The outro undoes with Skip's `line.undo` token.
     - The server refuses `stale` unless the playhead is still in that gap with more than 5 s left. A gap under 12 s,
       or lyrics not read yet, also read `stale`. An outro gap sent as a seek, or a solo sent as a skip, is
       `bad_request`.

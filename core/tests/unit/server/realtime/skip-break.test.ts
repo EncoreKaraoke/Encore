@@ -189,9 +189,12 @@ describe('the room (playback-cmd)', () => {
 	const solo: PlaybackOp = { op: 'play.seek', turnId: 'maya', toSec: 0, fromGap: 2 };
 	const outro: PlaybackOp = { op: 'play.skip', turnId: 'maya', fromGap: 4 };
 
-	test('anyone can skip a solo: the song moves to 4 s before the next line', () => {
+	test('anyone can skip a solo: the song moves to 4 s before the next line, and the room hears the part', () => {
 		const r = stage(52);
-		expect(r.run('theo', solo)).toEqual({ ok: true });
+		expect(r.run('theo', solo)).toEqual({
+			ok: true,
+			notice: { key: 'notice.skipGap', turnId: 'maya', what: 'solo' }
+		});
 		expect(r.state.playback.positionSec).toBe(60);
 		expect(r.state.playback.currentEntryId).toBe('maya');
 	});
@@ -202,7 +205,7 @@ describe('the room (playback-cmd)', () => {
 		expect(r.run('theo', solo)).toEqual({ ok: false, code: 'locked' });
 		expect(r.state.playback.positionSec).toBe(52);
 		// Your own song is always yours.
-		expect(r.run('maya', solo)).toEqual({ ok: true });
+		expect(r.run('maya', solo).ok).toBe(true);
 	});
 
 	test('the Pause lock leaves a solo skip open, and still holds a plain seek', () => {
@@ -210,7 +213,7 @@ describe('the room (playback-cmd)', () => {
 		r.gate.locks = ['playback'];
 		expect(r.run('theo', { op: 'play.seek', turnId: 'maya', toSec: 30 })).toEqual({ ok: false, code: 'locked' });
 		expect(r.state.playback.positionSec).toBe(52);
-		expect(r.run('theo', solo)).toEqual({ ok: true });
+		expect(r.run('theo', solo).ok).toBe(true);
 		expect(r.state.playback.positionSec).toBe(60);
 	});
 
@@ -220,13 +223,18 @@ describe('the room (playback-cmd)', () => {
 		r.gate.locks = ['skip'];
 		expect(r.run('theo', intro)).toEqual({ ok: false, code: 'locked' });
 		r.gate.locks = ['playback'];
-		expect(r.run('theo', intro).ok).toBe(true);
+		expect(r.run('theo', intro)).toEqual({
+			ok: true,
+			notice: { key: 'notice.skipGap', turnId: 'maya', what: 'intro' }
+		});
 	});
 
-	test('"Who can skip: the singer" leaves a solo skip open, but holds for the outro', () => {
+	test('"Who can skip: the singer" holds every break skip, and leaves the singer’s own', () => {
 		const r = stage(52);
 		r.gate.whoCanSkip = 'singer';
-		expect(r.run('theo', solo).ok).toBe(true);
+		expect(r.run('theo', solo)).toEqual({ ok: false, code: 'not_yours' });
+		expect(r.state.playback.positionSec).toBe(52);
+		expect(r.run('maya', solo).ok).toBe(true);
 		const end = stage(101);
 		end.gate.whoCanSkip = 'singer';
 		expect(end.run('theo', outro)).toEqual({ ok: false, code: 'not_yours' });
@@ -236,7 +244,7 @@ describe('the room (playback-cmd)', () => {
 	test('an outro skip ends the song as sung, with the skip’s notice and Undo', () => {
 		const r = stage(101);
 		const res = r.run('theo', outro);
-		expect(res.ok && res.notice).toEqual({ key: 'notice.skip', turnId: 'maya' });
+		expect(res.ok && res.notice).toEqual({ key: 'notice.skipGap', turnId: 'maya', what: 'outro' });
 		expect(res.ok && res.undo?.kind).toBe('skip');
 		expect(r.state.playback.currentEntryId).toBe('ana');
 		expect(r.ends).toEqual(['maya:finished']);
