@@ -28,7 +28,8 @@ direction below is round 2's.
   the best one's backing stem times spans at a median 0.60 s (61 % within 1 s), worse than today's path. They cost
   0.4-8.7x song length on CPU, and the weights are GPL-3.0 at best (anvuew), otherwise unlicensed or non-commercial.
 - **Diarization doesn't solve it** (Nemotron recall 0.22, blind to self-harmony; pyannote needs a gated token and was
-  not run). **Echoes stay hard**: tfr-mayday's echo lines are still 2.2 s off (median) on every arm.
+  not run). **Echoes stay hard**: today's path, the best arm, still puts tfr-mayday's echo lines 2.2 s off (median),
+In round 1, over 7 echo and call-back lines × 4 arms, only 4 of the 28 onsets came within 0.3 s (§5.3).
 - **Direction:** voices and backing become first-class in the lyric document. The backing keeps the time today's path
   gives it (or the source's own time, from TTML `x-bg`), and the lead is also decoded alone with `<star>`. A backing
   line is shown as concurrent where its span overlaps the lead's. No new model, no separation. §6 and §7 have the
@@ -77,7 +78,7 @@ The bench's own AMLL songs already carry real concurrency truth (`amll-zh-guangn
 
 | Model | Licence | Overlap | Singing evidence |
 |---|---|---|---|
-| pyannote speaker-diarization-3.1 / segmentation-3.0 | MIT, **gated** (HF token) | Up to 2 at once | FruitsMusic (ISMIR 2024): DER 92.9 % on mixes, 69.9 % on Demucs vocals, 50.3 % after in-domain tuning; human 22.7 % ([paper](https://arxiv.org/abs/2409.12549)) |
+| pyannote speaker-diarization-3.1 / segmentation-3.0 | MIT, **gated** (HF token) | Up to 2 at once | FruitsMusic (ISMIR 2024, Table 3): DER 92.9 % on mixes, 69.9 % on separated vocals; after in-domain tuning 91.3 % on mixes and 50.3 % on separated vocals; human 22.7 % on mixes ([paper](https://arxiv.org/abs/2409.12549)) |
 | pyannote community-1 | CC-BY-4.0, gated | Yes (regular output) | None found. pyannote 4.0 removed the overlapped-speech pipeline ([changelog](https://github.com/pyannote/pyannote-audio/blob/main/CHANGELOG.md)) |
 | Nemotron-3-Diarization | OpenMDW-1.1 (permissive), ungated, safetensors | Up to 8 at once | None published; **measured here** (§5.1) |
 | Streaming Sortformer v2 | CC-BY-4.0 | 4 | None found |
@@ -85,9 +86,10 @@ The bench's own AMLL songs already carry real concurrency truth (`amll-zh-guangn
 | SpeechBrain ECAPA, WeSpeaker, 3D-Speaker, sherpa-onnx | Apache-2.0 | No (one label per segment) | ECAPA beat WavLM as a singer embedding on FruitsMusic |
 
 The strongest recent singing result skips frame-level diarization. It clusters lyric **lines** by singer on
-lead-isolated vocals, then smooths along the song (B3-F1 0.70 vs 0.39 for a commercial diarizer). It *excludes* lines
-sung by several singers (16 % of lines) as an open problem ([Ng 2026](https://arxiv.org/abs/2611.33247)). An
-end-to-end duet diarizer reached DER 23.4 but only with 1,027 h of in-house singing data and no released weights
+lead-isolated vocals, then smooths along the song. It reaches B3-F1 0.70 (Table 2), against 0.39 for a commercial
+speech diarizer (§6.6). It *excludes* lines sung by several singers (16.4 % of lines, §3) as an open problem
+([Ng 2026](https://arxiv.org/abs/2611.33247)). An end-to-end duet diarizer reached DER 23.4 (Table 2), but only with
+1,027 h of in-house singing data (§4.1, Table 1) and no released weights
 ([Munakata et al., Interspeech 2024](https://arxiv.org/abs/2406.16315)).
 
 ### 4.2 Lead vs backing separation
@@ -98,7 +100,7 @@ end-to-end duet diarizer reached DER 23.4 but only with 1,027 h of in-house sing
 
 | audio-separator file | Weights licence | MVSEP lead SDR | Notes |
 |---|---|---|---|
-| `bs_roformer_karaoke_anvuew.ckpt` | GPL-3.0 ([card](https://huggingface.co/anvuew/karaoke_bs_roformer)) | 10.23 | 204 MB pickle; the only top-tier karaoke model with an explicit open licence |
+| `bs_roformer_karaoke_anvuew.ckpt` | GPL-3.0 ([card](https://huggingface.co/anvuew/karaoke_bs_roformer)) | 10.23 | 204 MB `.ckpt` pickle, which the worker's model-trust rule (safetensors or ONNX only) refuses without an exception; the only top-tier karaoke model with an explicit open licence |
 | `bs_roformer_karaoke_frazer_becruily.ckpt` | none; author: non-commercial only | 10.06-10.10 | Rated best at doubles and unusual panning |
 | `mel_band_roformer_karaoke_*` (aufr33/viperx, gabox, becruily) | not stated or non-commercial | 9.3-9.8 | 0.9-1.7 GB; backing SDR 4.7-5.6 dB when run on vocals |
 | `UVR_MDXNET_KARA_2.onnx` | not stated | 4.7 | 53 MB ONNX, cheap |
@@ -182,16 +184,21 @@ MedleyVox, the 33 segments above. A phrase is a run of concurrent frames; a hit 
 
 | Arm | Frame P | Frame R | Phrases hit / truth | False phrases | Median onset error (hits) | CPU cost |
 |---|---|---|---|---|---|---|
-| Karaoke `UVR_MDXNET_KARA_2` | 0.99 | 0.39 | 49 / 94 | 11 | 0.25 s | about 1.2x song length, 8 cores |
-| Karaoke `bs_roformer_karaoke_anvuew` | 0.96 | **0.65** | **75 / 94** | 24 | 0.07 s | about 4x song length, 10 cores (§5.4) |
-| Nemotron-3-Diarization (≥ 2 speakers) | 0.87 | 0.22 | 33 / 94 | 1 | 0.03 s | **0.03x** song length |
+| Karaoke `UVR_MDXNET_KARA_2` | 0.99 | 0.39 | 49 / 94 | 11 | 0.25 s | 1.2x clip length, 8 cores ¹ |
+| Karaoke `bs_roformer_karaoke_anvuew` | 0.96 | **0.65** | **75 / 94** | 24 | 0.07 s | 4.0-4.2x song length for the split alone, 10 cores (§5.4) |
+| Nemotron-3-Diarization (≥ 2 speakers) | 0.87 | 0.22 | 33 / 94 | 1 | 0.03 s | 0.03x clip length ¹; **0.07x** on a full song (§5.4) |
 | anvuew OR Nemotron | 0.93 | 0.71 | 78 / 94 | 23 | 0.04 s | both |
+
+¹ The MDX model and Nemotron also ran on all 179 MedleyVox segments (116 duet, 63 main-vs-rest, 31 min). Their costs
+come from that run: 2,269 s and 50 s of compute for 1,880 s of audio. Nemotron's cost per second is lower on these
+short clips than on a full song.
 
 By category:
 
 - **anvuew** finds 72 % of duet frames and 58 % of main-vs-rest frames. So, against the model author's description,
   it does pull many duet partners out of the lead when they harmonise.
-- **The old MDX model** finds only 15 % of duet frames (all 116 duet segments).
+- **The old MDX model** finds only 15 % of duet frames, measured over all 116 MedleyVox duet segments (the full set
+  in ¹, not only the 33 above).
 - **Nemotron** finds 32 % of duet frames and 14 % of main-vs-rest frames.
 
 **tfr-mayday** is a full song, with the input as production makes it (Demucs vocals of the mix):
@@ -254,11 +261,20 @@ Window strategies for the separate decode:
 
 Errors are onset / offset in seconds. W1 was never clearly better than W2, so it is left out of the table.
 
-- **No arm times these lines reliably.** They are short, quiet, heavily processed (Mayday's echoes) or long held notes
-  (Rinn), and several repeat the lead's own words, so a text-conditioned decode locks onto the lead singing them.
-- **The lead gets better when backing lines leave its path.** Lead onset MAE fell on Mayday (0.358 → 0.244 s) and on
-  Orlando (0.464 → 0.389 s). It moved slightly the other way on The Rinn (0.170 → 0.187 s). Medians were equal or
-  better on all three (0.15 → 0.13, 0.064, 0.043 s).
+- **No arm was reliable.** Of the 28 onsets in the table:
+  - 4 are within 0.3 s: P1 W2 on Mayday 3 (+0.19 s), P1 W3 on Mayday 3 (+0.21 s), P2 W2 on Rinn (-0.03 s) and P1 W2
+    on Orlando (+0.28 s). No arm got more than 2 of the 7 lines within 0.3 s.
+  - 4 are 0.3-2 s off, 18 are 2-6 s off, and 2 are more than 6 s off.
+  - Offsets reach 34 s, on Orlando, where the decode stretched the line across a gap.
+  These lines are short, quiet, heavily processed (Mayday's echoes) or long held notes (Rinn), and several repeat the
+  lead's own words, so a text-conditioned decode locks onto the lead singing them.
+- **The lead improved on 2 of 3 songs when backing lines left its path.** Lead onset, all in one path → lead only:
+
+  | Song | Lead lines | MAE | Median |
+  |---|---|---|---|
+  | tfr-mayday | 47 | 0.358 → 0.244 s | 0.150 → 0.130 s |
+  | Tom Orlando | 71 | 0.464 → 0.389 s | 0.043 → 0.043 s |
+  | The Rinn | 45 | 0.170 → **0.187 s** | 0.064 → 0.064 s |
 
 ### 5.4 Runtime (10 cores of the shared host; full songs)
 
@@ -271,8 +287,8 @@ Errors are onset / offset in seconds. W1 was never clearly better than W2, so it
 | Emissions on the backing stem | 36 s | 32 s | 31 s |
 | Nemotron-3-Diarization | 17 s | | |
 
-A karaoke pass would take a song from about 0.5x to about 4.5x its length on CPU, against the worker-speed goal of
-≤ 0.5x.
+A karaoke pass would take a song from about 0.5x (0.51-0.60x today) to about 5x its length on CPU (4.9x on Mayday,
+4.8x on The Rinn, 4.6x on Orlando), against the worker-speed goal of ≤ 0.5x.
 
 ### 5.5 Round 2 (E4): seven full songs with human-checked truth
 
@@ -374,7 +390,7 @@ Per-song lead onset MAE in seconds:
 
 Taking the backing out of the lead path helps where the backing pulled the lead (Colour Out, Mayday, Orlando). It
 hurts where the backing words were the anchor between lead phrases: Ridgway gets 7x worse, and HILA and Rxbyn get
-slightly worse. Round 1's "holds or improves the lead" does not hold on every song.
+slightly worse. As in round 1 (2 of 3 songs), the lead-only path does not help every song.
 
 **Karaoke models** (lead/backing splits run on the Demucs vocals; the backing stem is the quieter output). These
 were measured only, never shipped:
@@ -439,13 +455,13 @@ Round 2 replaces round 1's reading of §5.1-5.3:
 | Backing as its own path over the whole song (round 1's P2) | Median onset error 32 s on full songs (12 s starred); the path lands on look-alike lead audio (E4) |
 | Windowed re-decode around today's placement (H0) | Median 1.62 s, worse than not re-decoding (E4) |
 | Untimed backing inside the host line (INLINE, proposal 48) | Median 2.73 s; marks every backing line concurrent (E4) |
-| Karaoke split (anvuew) in the default pipeline | 4-5x song length on CPU; worse than today's path for timing (E2, E4); GPL-3.0 pickle weights |
+| Karaoke split (anvuew) in the default pipeline | About 5x song length on CPU with today's pipeline (4.6-4.9x, §5.4); worse than today's path for timing (E4); GPL-3.0; `.ckpt` pickle weights, which the worker's model-trust rule (safetensors or ONNX only) refuses without an exception |
 | Any of the 9 other karaoke models (UVR MDX/VR, BVE, Mel RoFormers) | Best timing 0.60 s median, worse than today's 0.16 s; no licence stated, or non-commercial (E4) |
 | Nemotron-3-Diarization | Fast and permissive, but recall 0.22 and 0 on same-singer harmony (Mayday) |
-| pyannote 3.1 / community-1 | Gated behind a token (the reason proposal 35 never ran it); 70 % DER on singing in the literature |
+| pyannote 3.1 / community-1 | Not run: gated behind a token (the reason proposal 35 never ran it). In FruitsMusic (Table 3), its DER on singing is 92.9 % on mixes and 69.9 % on separated vocals, and still 50.3 % after in-domain tuning |
 | DiariZen, Sortformer v1, ECAPA2, frazer-becruily karaoke | Non-commercial or no licence |
 | Stereo side/mid cue | P 0.57 / R 0.47 on Mayday, the only stereo song measured |
-| Windowed re-alignment of short backing lines (W1-W3) | 2-4 s errors on real songs (E3) |
+| Windowed re-alignment of short backing lines (W1-W3) | On real songs, 4 of 28 onsets within 0.3 s, 18 of 28 2-6 s off, offsets up to 34 s (E3) |
 | Joint two-path Viterbi | No implementation exists; full-song per-voice paths already fail (E4) |
 
 ## 8. Limits
