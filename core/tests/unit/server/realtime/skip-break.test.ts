@@ -52,18 +52,25 @@ describe('decide', () => {
 	const seek = (fromGap: number, toSec = 0): PlaybackOp => ({ op: 'play.seek', turnId: 't1', toSec, fromGap });
 	const cmdOf = (d: ReturnType<typeof decide>) => (d.ok ? d.effects[0].cmd : d);
 
+	// `gap`: the engine holds it to the Skip lock, not the Pause lock.
 	test('a skip of the intro or a solo lands 4 s before the next line, whatever toSec the phone sent', () => {
 		expect(cmdOf(decide(room(breaks(10)), seek(0, 99), 'theo'))).toEqual({
 			cmd: 'seek',
 			entryId: 't1',
-			positionSec: 26
+			positionSec: 26,
+			gap: true
 		});
-		expect(cmdOf(decide(room(breaks(52)), seek(2), 'theo'))).toEqual({ cmd: 'seek', entryId: 't1', positionSec: 60 });
+		expect(cmdOf(decide(room(breaks(52)), seek(2), 'theo'))).toEqual({
+			cmd: 'seek',
+			entryId: 't1',
+			positionSec: 60,
+			gap: true
+		});
 	});
 
 	test('the landing snaps back to a beat onset within 1 s', () => {
 		const d = decide(room(breaks(52, { onsetsMs: [59_250, 61_000] })), seek(2), 'theo');
-		expect(cmdOf(d)).toEqual({ cmd: 'seek', entryId: 't1', positionSec: 59.25 });
+		expect(cmdOf(d)).toEqual({ cmd: 'seek', entryId: 't1', positionSec: 59.25, gap: true });
 	});
 
 	test('a late tap is stale: the gap is over, or 5 s or less of it is left', () => {
@@ -189,13 +196,31 @@ describe('the room (playback-cmd)', () => {
 		expect(r.state.playback.currentEntryId).toBe('maya');
 	});
 
-	test('a solo skip of someone else’s song is the playback control: the host’s lock refuses it', () => {
+	test('a solo skip of someone else’s song is the skip control: the host’s Skip lock refuses it', () => {
 		const r = stage(52);
-		r.gate.locks = ['playback'];
+		r.gate.locks = ['skip'];
 		expect(r.run('theo', solo)).toEqual({ ok: false, code: 'locked' });
 		expect(r.state.playback.positionSec).toBe(52);
 		// Your own song is always yours.
 		expect(r.run('maya', solo)).toEqual({ ok: true });
+	});
+
+	test('the Pause lock leaves a solo skip open, and still holds a plain seek', () => {
+		const r = stage(52);
+		r.gate.locks = ['playback'];
+		expect(r.run('theo', { op: 'play.seek', turnId: 'maya', toSec: 30 })).toEqual({ ok: false, code: 'locked' });
+		expect(r.state.playback.positionSec).toBe(52);
+		expect(r.run('theo', solo)).toEqual({ ok: true });
+		expect(r.state.playback.positionSec).toBe(60);
+	});
+
+	test('an intro skip rides the Skip lock too', () => {
+		const r = stage(8);
+		const intro: PlaybackOp = { op: 'play.seek', turnId: 'maya', toSec: 0, fromGap: 0 };
+		r.gate.locks = ['skip'];
+		expect(r.run('theo', intro)).toEqual({ ok: false, code: 'locked' });
+		r.gate.locks = ['playback'];
+		expect(r.run('theo', intro).ok).toBe(true);
 	});
 
 	test('"Who can skip: the singer" leaves a solo skip open, but holds for the outro', () => {

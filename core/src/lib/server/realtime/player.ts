@@ -806,9 +806,9 @@ export function handlePlayerCommand(
 	}
 	// D-02: on someone else's song, skip is the `skip` control, the transport (pause, play, restart, seek) is
 	// `playback`, and the key and guide are `sound` (#5674), each open unless the room's host locked it. Your own song
-	// is always yours.
+	// is always yours. A seek that skips the intro or a solo is a skip (#5676, owner ruling): the Skip lock holds it.
 	const control =
-		cmd.cmd === 'skip'
+		cmd.cmd === 'skip' || (cmd.cmd === 'seek' && cmd.gap)
 			? 'skip'
 			: cmd.cmd === 'key' || cmd.cmd === 'guide'
 				? 'sound'

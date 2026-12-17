@@ -143,7 +143,8 @@ export type PlayerCommand =
 	// `sung`: a skip of the outro (#5676), past the last line, so the turn ends as finished, not skipped.
 	| { cmd: 'skip'; entryId: string; sung?: true }
 	| { cmd: 'restart'; entryId: string }
-	| { cmd: 'seek'; positionSec: number; entryId: string }
+	// `gap`: a skip of the intro or a solo (#5676), so it is the `skip` room control, not the transport's `playback`.
+	| { cmd: 'seek'; positionSec: number; entryId: string; gap?: true }
 	// Clamped to ±MAX_KEY_SHIFT, and only accepted once the song's stems are ready. Per-song, so it names its
 	// song too: a late key tap must not re-pitch the next singer's song over their On deck preset.
 	| { cmd: 'key'; semitones: number; entryId: string }
