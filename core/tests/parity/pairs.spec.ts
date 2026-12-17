@@ -1712,7 +1712,7 @@ async function sheetIn(page: Page, proto: Page): Promise<void> {
 }
 
 /** The app's 130 % text (G-35, `html[data-text=130]`); the prototype's comes with its load (`openProto`). */
-async function bigText(page: Page, back?: Page): Promise<void> {
+async function bigText(page: Page, back?: Page, held = false): Promise<void> {
 	// The read forces a layout: `fonts.ready` settles only after one, and this page is behind the prototype's, so it may
 	// draw no frame to run it (#5555's S-04 timeouts). A layout alone still hung S-04 @t768 t130 in the Dec 14 nightly
 	// (#5570), so the page comes to the front while its fonts settle, and `back` (the prototype's) returns after.
@@ -1723,10 +1723,29 @@ async function bigText(page: Page, back?: Page): Promise<void> {
 	});
 	// Bounded: in the Dec 15 nightly it hung at the front too (S-04 @p320 t130, #5753), with every face the page uses
 	// already loaded, so after SETTLE_MS the shot goes ahead and a font really missing shows as a diff, not a timeout.
-	// Timed here, not in the page, whose timers a pair's fake clock may hold.
-	const ready = page.evaluate(() => document.fonts.ready.then(() => undefined)).catch(() => undefined);
-	await Promise.race([ready, new Promise((done) => setTimeout(done, SETTLE_MS))]);
+	// Timed here, not in the page, whose timers a pair's fake clock may hold. A held load (`heldLoad`) waits on its faces
+	// instead: its document never finishes loading, and that is what left `fonts.ready` unsettled in those hangs (#5787).
+	const ready = held
+		? page.waitForFunction(() => [...document.fonts].every((f) => f.status !== 'loading'), null, { polling: 100 })
+		: page.evaluate(() => document.fonts.ready);
+	await Promise.race([ready.catch(() => undefined), new Promise((done) => setTimeout(done, SETTLE_MS))]);
 	await back?.bringToFront();
+}
+
+/** S-04's `state=loading`: a load that never settles (`appSkipReason`). */
+const heldLoad = (app: string | null | undefined) => /[?&]state=([^&]*,)?loading\b/.test(app ?? '');
+
+/** A shot of `page`. Playwright's screenshot waits on `fonts.ready` with no bound, which a held load may never settle
+ *  (S-04 t130 hung a different size each nightly, #5787), so its shots skip that wait: `bigText` waited on the faces.
+ *  Playwright reads its switch per shot, and a worker runs one test at a time. */
+async function shotOf<T>(held: boolean, shoot: () => Promise<T>): Promise<T> {
+	if (!held) return shoot();
+	process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1';
+	try {
+		return await shoot();
+	} finally {
+		delete process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY;
+	}
 }
 
 /** ENC-WIDE-001: the shell's own regions, cropped from Discover at theo, at the widths C1 names. Wide, the rail and the
@@ -2189,7 +2208,13 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 			if (own) ownContexts.push(own);
 			const proto = await (own ?? page.context()).newPage();
 			expect(await openProto(proto, pair, vp, big)).toEqual([]);
-			if (big) await bigText(page, proto);
+			// Only a held load's 130 % pairs skip the shot's font wait (`shotOf`): there `bigText` waited on the faces.
+			const stuck = big && heldLoad(pair.app);
+			if (big) await bigText(page, proto, stuck);
+			// The fixed clock holds Date.now, not timers, so "Taking longer than usual." (SlowLine) shows 5 s of real time
+			// into a held load; the prototype's loading moment is its first 5 s, and a slow host's shot came later (#5787).
+			if (heldLoad(pair.app))
+				await page.addStyleTag({ content: 'p.slow[role="status"] { display: none !important; }' });
 			if (pair.step === 'offline') await goOffline(page, proto);
 			if (pair.step === 'makeoff') await makerOff(proto);
 			if (pair.step === 'answered') await protoAnswered(proto);
@@ -2366,7 +2391,9 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 				const clip = !part && !dockOnly && BAR_BAND.has(pair.screen) ? await aboveBar(page, proto) : undefined;
 				if (!dockOnly) {
 					const protoShot = await (part ? proto.locator(part.proto).screenshot() : proto.screenshot({ clip }));
-					const appShot = await (part ? page.locator(part.app).screenshot() : page.screenshot({ clip }));
+					const appShot = await shotOf(stuck, () =>
+						part ? page.locator(part.app).screenshot() : page.screenshot({ clip })
+					);
 					await attachShots(info, protoShot, appShot);
 					match(`${base}.png`, protoShot, appShot, SCREEN_MAX_DIFF);
 				}
@@ -2387,7 +2414,12 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 						const n = await a.count();
 						expect(n, `the dock's ${d.name}: the app draws as many as the prototype`).toBe(await p.count());
 						if (n && !covered)
-							match(`${base}-${d.name}.png`, await p.screenshot(), await a.screenshot(), SCREEN_MAX_DIFF);
+							match(
+								`${base}-${d.name}.png`,
+								await p.screenshot(),
+								await shotOf(stuck, () => a.screenshot()),
+								SCREEN_MAX_DIFF
+							);
 					}
 				}
 				// The drawer's routes draw the drawer over Discover: the page's song cards are its own screen's pairs (G-05's),
@@ -2405,7 +2437,7 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 					match(
 						`${base}-card${i}.png`,
 						await protoCards.nth(i).screenshot(),
-						await appCards.nth(i).screenshot(),
+						await shotOf(stuck, () => appCards.nth(i).screenshot()),
 						SONG_CARD_MAX_DIFF
 					);
 			} else if (tv && TV_SCREEN_MAPS[pair.screen]) {
