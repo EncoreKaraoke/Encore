@@ -38,17 +38,17 @@
 		font-size: var(--enc-font-size-phone-body);
 	}
 	li {
+		min-width: 0;
 		display: flex;
 		align-items: flex-start;
 		gap: var(--enc-space-sm);
 		/* The prototype's rows are `p`s, which wrap `pretty` (no word alone on the last line). */
 		text-wrap: pretty;
 	}
-	/* RoT §3.9.8: a row wraps at spaces; a word wider than the line (a long title) is cut with "…", never split. */
+	/* RoT §3.9.8: a row wraps at spaces; a word wider than the line (a long title) is cut with "…" by DotLine's item,
+	   never split. */
 	li > span {
 		min-width: 0;
-		overflow-x: clip;
-		text-overflow: ellipsis;
 	}
 	li :global(svg) {
 		flex: none;

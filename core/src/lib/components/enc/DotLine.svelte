@@ -37,14 +37,17 @@
 		display: block;
 		margin-inline-start: calc(-1 * var(--dot));
 	}
-	/* Atomic, so the line breaks only between items; one wider than the line still wraps inside, its later lines
-	   starting after the dot's padding rather than in the clipped margin. */
+	/* Atomic, so the line breaks only between items; one wider than the line still wraps inside at its spaces, its
+	   later lines starting after the dot's padding rather than in the clipped margin. RoT §3.9.8: a word wider than
+	   the item is cut here with "…", never split; the clip sits on the item, whose own lines hold the text. */
 	.it {
 		position: relative;
 		display: inline-block;
 		box-sizing: border-box;
 		max-inline-size: 100%;
 		padding-inline-start: var(--dot);
+		overflow-x: clip;
+		text-overflow: ellipsis;
 	}
 	/* A space for alt text: a reader never says the dot, so the clipped one can't open a description or toast with "·",
 	   and a name made from the line keeps its items apart ("made 1 worker", not "made1 worker": SC 2.5.3, #5154). */

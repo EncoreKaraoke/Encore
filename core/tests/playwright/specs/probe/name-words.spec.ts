@@ -24,10 +24,12 @@ const SCREENS: [string, string, string][] = [
 const ROWS = '[data-song-card], .pick, [data-line-row], .plline, .song, [data-region="ended-facts"] li, [data-card]';
 
 /** Words (2+ letters) whose glyphs sit on more than one line; text in a name row whose drawn extent (after its own
- *  clipping) leaves the row or runs into one of the row's controls; and how far the page is wider than the screen. */
+ *  clipping) leaves the row or runs into one of the row's controls; text a box cuts with no "…" (the innermost box
+ *  that cuts it must draw one); and how far the page is wider than the screen. */
 const measure = (page: Page) =>
 	page.evaluate((rows) => {
 		const over: string[] = [];
+		const cut: string[] = [];
 		for (const row of document.querySelectorAll<HTMLElement>(rows)) {
 			if (!row.checkVisibility()) continue;
 			const box = row.getBoundingClientRect();
@@ -47,14 +49,22 @@ const measure = (page: Page) =>
 				let right = Math.max(...rs.map((r) => r.right));
 				const top = Math.min(...rs.map((r) => r.top));
 				const bottom = Math.max(...rs.map((r) => r.bottom));
-				// What is drawn: cut by each box between the text and the row that clips it (ellipsis lines).
-				for (let p: HTMLElement | null = el; p && p !== row.parentElement; p = p.parentElement)
-					if (getComputedStyle(p).overflowX !== 'visible') {
-						const c = p.getBoundingClientRect();
-						left = Math.max(left, c.left);
-						right = Math.min(right, c.right);
-					}
 				const text = n.textContent.trim().slice(0, 24);
+				// What is drawn: cut by each box between the text and the row that clips it (ellipsis lines). The first
+				// box that cuts the text must be one that draws "…" (`text-overflow` acts on a box's own lines only).
+				let cutBy = false;
+				for (let p: HTMLElement | null = el; p && p !== row.parentElement; p = p.parentElement) {
+					const s = getComputedStyle(p);
+					if (s.overflowX === 'visible') continue;
+					const c = p.getBoundingClientRect();
+					if (!cutBy && (left < c.left - 0.5 || right > c.right + 0.5)) {
+						cutBy = true;
+						const by = `${p.tagName.toLowerCase()}.${(p.getAttribute('class') ?? '').split(' ')[0]}`;
+						if (s.textOverflow !== 'ellipsis') cut.push(`${text}: cut with no "…" by ${by}`);
+					}
+					left = Math.max(left, c.left);
+					right = Math.min(right, c.right);
+				}
 				if (left < box.left - 0.5 || right > box.right + 0.5)
 					over.push(
 						`${text}: past its row (${Math.round(left)}..${Math.round(right)} in ${Math.round(box.left)}..${Math.round(box.right)})`
@@ -105,7 +115,12 @@ const measure = (page: Page) =>
 				if (tops.size > 1) split.push(m[0]);
 			}
 		}
-		return { split, over: [...new Set(over)], wider: document.documentElement.scrollWidth - innerWidth };
+		return {
+			split,
+			over: [...new Set(over)],
+			cut: [...new Set(cut)],
+			wider: document.documentElement.scrollWidth - innerWidth
+		};
 	}, ROWS);
 
 async function open(world: World, path: string): Promise<Page> {
@@ -133,7 +148,38 @@ for (const [name, path, word] of SCREENS) {
 			// Polled: the rows settle a frame after the text size changes.
 			await expect
 				.poll(() => measure(page), { message: `${path} at ${pct} %` })
-				.toEqual({ split: [], over: [], wider: 0 });
+				.toEqual({ split: [], over: [], cut: [], wider: 0 });
 		}
+	});
+}
+
+// No fixture title is wider than its line, so these write one in: a word that must be cut, and cut with "…" (#5827:
+// a DotLine row's clip sat outside the item's lines, so the word was cut with none).
+const LONG = 'Supercalifragilisticexpialidocious';
+const CUTS: [string, string, string][] = [
+	['S-07 ended', '/ended?at=finale&state=ended', '[data-region="ended-facts"] li b'],
+	['G-34 night', '/you/nights/tonight?at=late', '[data-card] .line .it']
+];
+
+for (const [name, path, target] of CUTS) {
+	test(`#5827 ${name}: a word wider than its line is cut with "…" at 320 × 200 %`, async ({ world }) => {
+		const page = await open(world, path);
+		await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+		const el = page.locator(target).first();
+		await el.evaluate((e, word) => (e.textContent = word), LONG);
+		// The check below passes on a word that fits, so first: the word's glyphs are wider than its item (a clipping
+		// box reports no scroll overflow, so this measures the text, not `scrollWidth`).
+		await expect
+			.poll(() =>
+				el.evaluate((e) => {
+					const r = document.createRange();
+					r.selectNodeContents(e);
+					return r.getBoundingClientRect().width > e.closest('.it')!.getBoundingClientRect().width + 1;
+				})
+			)
+			.toBe(true);
+		await expect
+			.poll(() => measure(page), { message: `${path} with ${LONG}` })
+			.toEqual({ split: [], over: [], cut: [], wider: 0 });
 	});
 }

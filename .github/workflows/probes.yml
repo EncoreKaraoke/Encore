@@ -19,7 +19,8 @@ on:
       - 'LICENSE'
       - '.github/ISSUE_TEMPLATE/**'
       - '.github/pull_request_template.md'
-  # An allow list here, unlike main's: phone and TV UI, the server's room logic, and the probes themselves. A server
+  # An allow list here, unlike main's: phone and TV UI and its copy, the server's room logic, and the probes, gate
+  # specs and harness (parity/quality.ts included: the probes import it). A server
   # change outside it is still probed on the push to main. A draft runs nothing (the `head` job).
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -30,13 +31,16 @@ on:
       - 'core/src/lib/tv/**'
       - 'core/src/lib/ui/**'
       - 'core/src/lib/party/**'
+      - 'core/src/lib/copy/**'
       - 'core/src/lib/server/ws/**'
       - 'core/src/lib/server/realtime/**'
       - 'core/src/lib/server/rooms/**'
       - 'core/src/lib/server/nights/**'
       - 'core/src/lib/server/singers/**'
       - 'core/tests/playwright/specs/probe/**'
+      - 'core/tests/playwright/specs/gate/**'
       - 'core/tests/playwright/world/**'
+      - 'core/tests/parity/quality.ts'
       - 'core/playwright.config.ts'
       - '.github/workflows/probes.yml'
       - '.github/scripts/probes-summary.mjs'

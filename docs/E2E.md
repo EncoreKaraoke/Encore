@@ -46,8 +46,9 @@ in the Playwright image on an internal Docker network, as [Running in Docker](#r
 not required.
 
 **On a pull request** the same run starts by itself on each ready head that touches what the probes cover: phone and
-TV UI (`routes`, `lib/{components,client,tv,ui,party}`), the server's room logic (`lib/server/{ws,realtime,rooms,nights,singers}`)
-and the probes and their harness (its `pull_request` `paths`). A draft runs none, a new head cancels its old head's run,
+TV UI and its copy (`routes`, `lib/{components,client,tv,ui,party,copy}`), the server's room logic
+(`lib/server/{ws,realtime,rooms,nights,singers}`), and the probe and gate specs and their harness (`world`,
+`parity/quality.ts`; its `pull_request` `paths`). A draft runs none, a new head cancels its old head's run,
 and a head that already has a run (a dispatched one included) is skipped. Reviewers read its `probes` check on the
 head like `core-parity`; dispatch it by hand only to re-run a head. A PR outside those paths is probed on the push to
 `main`. Locally, run only the specs the PR touches, or that exercise a path it changes (grep the probes for the
