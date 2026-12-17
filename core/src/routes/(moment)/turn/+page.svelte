@@ -32,6 +32,7 @@
 	import ReportOver from '$lib/client/turn/ReportOver.svelte';
 	import Waiting, { type BeforeRow } from '$lib/client/turn/Waiting.svelte';
 	import { waitingOf } from '$lib/client/turn/waiting';
+	import { noGuideOf } from '$lib/client/turn/deck';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 	import SkeletonRows from '$lib/components/enc/loading/SkeletonRows.svelte';
 	import { useDelayed } from '$lib/components/enc/loading/useDelayed.svelte';
@@ -105,6 +106,8 @@
 	// Song didn't play names the other singer as the mate, on either phone (#4971).
 	const mate = $derived(otherSinger(singer, partner, party.me?.singerId));
 	const song = $derived(now ? party.songView(now.songId) : null);
+	// #5826: a made song with no guide mix plays no guide, so You're up says Off, as On deck and the Sound sheet do.
+	const noGuide = $derived(noGuideOf(now ? party.songs.get(now.songId) : undefined));
 	// #5348: S-01's own state, after its 3 s, as the Now bar reads it: a redial the page asked for (back to the front)
 	// neither dims Start nor sets the count back to 3. A tap inside the 3 s gets the queue's toast.
 	const offline = $derived(connectionBanner.showFor === 'offline');
@@ -351,8 +354,8 @@
 			partner={asPartner ? singer : partner}
 			song={song}
 			keyShift={party.canKey ? now.keyShift : (now.bakedKey ?? 0)}
-			guideLevel={now.guideLevel}
-			guideSet={now.guideLevel != null && now.guideLevel !== party.room?.settings?.guideLevelDefault}
+			guideLevel={noGuide ? 0 : now.guideLevel}
+			guideSet={!noGuide && now.guideLevel != null && now.guideLevel !== party.room?.settings?.guideLevelDefault}
 			partnerMissing={screen === 'partner'}
 			left={screen === 'partner' ? null : left}
 			leadIn={leadIn}

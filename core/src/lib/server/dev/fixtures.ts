@@ -794,7 +794,9 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 	if (name === 'deck-ready' && mine[0]) mine[0].ready = true;
 	if (name === 'deck-key-ready' && mine[0]) Object.assign(mine[0], { keyShift: 2, madeKey: 2 });
 	if (name === 'deck-no-guide') {
-		const song = s.songs.find((x) => x.id === mine[0]?.songId);
+		// My song on stage (after `youre-up`, #5826), else my next one.
+		const id = s.now && s.now.singer.singerId === s.me?.singerId ? s.now.songId : mine[0]?.songId;
+		const song = s.songs.find((x) => x.id === id);
 		if (song) song.hasGuide = false;
 	}
 	if (name === 'key-two') {
