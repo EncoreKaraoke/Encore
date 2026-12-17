@@ -1495,6 +1495,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         "the producer's oracle stems, only to reproduce the review baseline",
     )
     ap.add_argument(
+        "--tfr-vocals",
+        default=None,
+        help="with --tfr-audio reference: align the tfr songs on DIR/<slug>/vocals.wav, stems separated from "
+        "reference-mix.wav, instead of the oracle vocals (#3955's bench compares two separators this way)",
+    )
+    ap.add_argument(
         "--prepare-tfr",
         action="store_true",
         help="separate each tfr song's youtube-mix.wav into the vocals stem --tfr-audio youtube reads",
@@ -1615,7 +1621,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     root = lib.bench_root()
     if args.prepare_tfr:
         return prepare_tfr(root, config)
-    corpus = lib.discover(root, tfr_audio=args.tfr_audio, corpus=args.corpus)
+    tfr_vocals = Path(args.tfr_vocals).resolve() if args.tfr_vocals else None
+    if tfr_vocals is not None and args.tfr_audio != lib.TFR_REFERENCE:
+        need = f"--tfr-vocals needs --tfr-audio {lib.TFR_REFERENCE}: they were separated from its mix"
+        print(need, file=sys.stderr)
+        return 2
+    corpus = lib.discover(root, tfr_audio=args.tfr_audio, tfr_vocals=tfr_vocals, corpus=args.corpus)
     songs = lib.select(corpus, args.songs)
     missing = [f"{song.slug}: {path}" for song in songs for path in song.missing_files()]
     if missing:
@@ -1701,6 +1712,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         #: Recorded only when it is not the recorded 32, for the same reason, and read back through
         #: `e2e_gates.SETUP_DEFAULTS`: every run before W8 is an `english` one that never said so.
         run_config["corpus"] = args.corpus
+    if tfr_vocals is not None:
+        #: Recorded only when set, the same way: other vocals are other audio, so a `--resume` onto a
+        #: directory aligned on different stems is refused rather than pooled.
+        run_config["tfr_vocals"] = str(tfr_vocals)
     if args.level == "run_align":
         run_config["asr"] = args.asr if args.asr == "off" else f"whisper:{args.asr_model or config.asr_model}"
         run_config["sync_mode"] = args.sync_mode
@@ -1806,6 +1821,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "units": units.rules_for(args.language, config.align_experiments).name,
         **({"uncalibrated": True} if banner is not None else {}),
         **({"corpus": args.corpus} if args.corpus != lib.ENGLISH_CORPUS else {}),
+        **({"tfr_vocals": run_config["tfr_vocals"]} if tfr_vocals is not None else {}),
         "modes": modes,
         "songs": [song.slug for song in songs],
         #: Which of them did NOT score accuracy, and why, so the exclusion is the first thing a reader of

@@ -618,18 +618,21 @@ def discover(
     repo_songs: Path = REPO_SONGS,
     *,
     tfr_audio: str = TFR_YOUTUBE,
+    tfr_vocals: Path | None = None,
     corpus: str = ENGLISH_CORPUS,
 ) -> list[Song]:
     """The 32-song ENGLISH corpus in e2e2's order (20 Jamendo, 9 YouTube, 3 TheFatRat), or
     `NONLATIN_CORPUS`'s AMLL songs — one or the other, never both.
 
-    A Jamendo song without a separated vocals stem is skipped (as e2e2 did); a YouTube/tfr song is always
-    listed, and `Song.missing_files` says whether its audio is there, so a missing file fails loudly at
-    selection instead of shrinking the corpus silently. The Jamendo MIX comes from the dataset checkout under
-    the bench root when present. A song `CORPUS_TRUTH` never measured RAISES: it is measured first.
+    A Jamendo song without a vocals stem, or a YouTube song without its truth, is skipped (as e2e2 did);
+    otherwise a YouTube/tfr song is listed and `Song.missing_files` says whether its audio is there, so a
+    missing file fails loudly at selection. The Jamendo MIX comes from the dataset checkout under the bench
+    root when present. A song `CORPUS_TRUTH` never measured RAISES: it is measured first.
     """
     if tfr_audio not in TFR_AUDIO:
         raise ValueError(f"tfr audio {tfr_audio!r}; expected one of {', '.join(TFR_AUDIO)}")
+    if tfr_vocals is not None and tfr_audio != TFR_REFERENCE:
+        raise ValueError(f"tfr vocals need tfr audio {TFR_REFERENCE!r}: they were separated from its mix")
     if corpus not in CORPORA:
         raise ValueError(f"corpus {corpus!r}; expected one of {', '.join(CORPORA)}")
     measured = load_corpus_truth()
@@ -680,6 +683,8 @@ def discover(
         )
     for slug in YOUTUBE_SLUGS:
         directory = root / slug
+        if not (directory / "truth-lines.json").is_file():
+            continue
         songs.append(
             Song(
                 slug=slug,
@@ -693,12 +698,20 @@ def discover(
     for slug in TFR_SLUGS:
         directory = repo_songs / slug
         youtube = tfr_audio == TFR_YOUTUBE
+        if youtube:
+            vocals = tfr_stem(root, slug)
+        elif tfr_vocals is not None:
+            # `--tfr-vocals`: an engine's stems separated from this same reference mix, so #3955's bench
+            # scores two separators' vocals on one timeline against one truth.
+            vocals = tfr_vocals / slug / "vocals.wav"
+        else:
+            vocals = directory / "reference-vocals.wav"
         songs.append(
             Song(
                 slug=slug,
                 group=YOUTUBE,
                 mix=directory / ("youtube-mix.wav" if youtube else "reference-mix.wav"),
-                vocals=tfr_stem(root, slug) if youtube else directory / "reference-vocals.wav",
+                vocals=vocals,
                 truth=load_truth_lines(directory / "truth-lines.json"),
                 accuracy_excluded=excluded_for(slug),
             )
