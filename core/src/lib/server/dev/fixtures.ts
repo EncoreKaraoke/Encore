@@ -793,6 +793,10 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 		Object.assign(mine[0], { partner: { singerId: 'priya' }, duet: { state: 'joined' } });
 	if (name === 'deck-ready' && mine[0]) mine[0].ready = true;
 	if (name === 'deck-key-ready' && mine[0]) Object.assign(mine[0], { keyShift: 2, madeKey: 2 });
+	if (name === 'deck-no-guide') {
+		const song = s.songs.find((x) => x.id === mine[0]?.songId);
+		if (song) song.hasGuide = false;
+	}
 	if (name === 'key-two') {
 		if (s.now && s.now.singer.singerId === s.me?.singerId) s.now.keyShift = 2;
 		else if (mine[0]) mine[0].keyShift = 2;

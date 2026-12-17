@@ -3388,7 +3388,7 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
 - Offline, every control is aria-disabled and still focusable (C8's `offline`, S-01 §6, #5130): a tap toasts
   "Reconnecting… try again in a moment", nothing is sent, and there is no reason line. When I'm ready or Not ready
   had focus, it stays on the footer's button as it changes (#5136).
-- **Dev fixtures:** `?at=duet`, `?at=late`, `?state=deck-ready`, `deck-duet`, `deck-open` and `deck-key-ready`.
+- **Dev fixtures:** `?at=duet`, `?at=late`, `?state=deck-ready`, `deck-duet`, `deck-open`, `deck-key-ready` and `deck-no-guide` (made with no guide mix, so Guide is Off and greyed out).
   `tests/playwright/specs/flow/deck.spec.ts` runs them on a fixture build.
 
 ### The turn: Song didn't play (G-25)
