@@ -1,7 +1,7 @@
 // #5804, RoT §3.9.8: a song, artist or playlist name wraps at its spaces and is never split inside a word. At 320 px
 // with the page's text at 130 % and 200 %, a word too wide for its line is cut with "…" instead, and the page never
 // widens, and no name's text runs past its row or under the row's controls. Measured on the glyphs: a word whose
-// letters sit on two lines is a split.
+// letters sit on two drawn lines is a split; letters a clipping box hides (an ellipsis or line-clamp cut) are not drawn.
 import { test, expect, type World } from '../../world/fixtures';
 import type { Page } from '@playwright/test';
 
@@ -78,11 +78,30 @@ const measure = (page: Page) =>
 		const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
 		const range = document.createRange();
 		for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-			if (!n.parentElement?.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+			const el = n.parentElement;
+			if (!el?.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+			// The boxes that clip this text: an ellipsis line, or a line-clamp box whose hidden lines still lay out the
+			// rest of the name. A word's glyphs past such a box are cut, not drawn, so only the drawn lines count. A
+			// scroller (auto, scroll) cuts nothing: its rows below the fold are still measured.
+			const clips: { c: DOMRect; x: boolean; y: boolean }[] = [];
+			const cuts = (v: string) => v === 'hidden' || v === 'clip';
+			for (let p: HTMLElement | null = el; p && p !== document.body; p = p.parentElement) {
+				const s = getComputedStyle(p);
+				const x = cuts(s.overflowX);
+				const y = cuts(s.overflowY);
+				if (x || y) clips.push({ c: p.getBoundingClientRect(), x, y });
+			}
+			const drawn = (r: DOMRect) =>
+				clips.every(
+					({ c, x, y }) =>
+						(!x || (r.right > c.left + 0.5 && r.left < c.right - 0.5)) &&
+						(!y || (r.bottom > c.top + 0.5 && r.top < c.bottom - 0.5))
+				);
 			for (const m of (n.textContent ?? '').matchAll(/[^\s/–—-]{2,}/g)) {
 				range.setStart(n, m.index);
 				range.setEnd(n, m.index + m[0].length);
-				const tops = new Set([...range.getClientRects()].filter((r) => r.width > 0.5).map((r) => Math.round(r.top)));
+				const rs = [...range.getClientRects()].filter((r) => r.width > 0.5 && drawn(r));
+				const tops = new Set(rs.map((r) => Math.round(r.top)));
 				if (tops.size > 1) split.push(m[0]);
 			}
 		}
