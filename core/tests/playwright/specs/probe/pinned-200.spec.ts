@@ -1,6 +1,7 @@
 // AT 200 % TEXT THE PINNED PARTS LEAVE THE PAGE READABLE (#5805): the Now bar, the tab bar and a screen's pinned
 // footer cover none of its content once it is scrolled to the end, and at 200 % they take at most 40 % of a page.
-// A sheet whose head and footer outgrow it scrolls as one (#4841, #5189), so its footer is not pinned there.
+// A sheet whose head and footer outgrow it scrolls as one (#4841, #5189), so its footer is not pinned there. Nothing
+// runs past the screen's right edge either (#5822).
 // Each screen at 320 x 700 with root text at 100, 130 and 200 %, on an ENCORE_FIXTURES=1 build; every frame is saved.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/flow-room';
@@ -93,7 +94,20 @@ const measure = (page: Page, root: string) =>
 			.filter((e) => getComputedStyle(e).position === 'sticky' && getComputedStyle(e).bottom !== 'auto')
 			.filter((e) => e.getBoundingClientRect().bottom > vh + 1)
 			.map((e) => (e.textContent ?? '').trim().slice(0, 40));
-		return { share, covered, offscreen };
+		// Anything that runs past the screen's right edge (#5822), other than what a box inside the screen clips or
+		// scrolls sideways (G-34's cards, a line cut to fit). The screen itself never scrolls sideways.
+		const sideways = (el: Element) => {
+			for (let e = el.parentElement; e && e !== screen && !e.contains(screen); e = e.parentElement)
+				if (getComputedStyle(e).overflowX !== 'visible') return true;
+			return false;
+		};
+		const wide = [...document.querySelectorAll<HTMLElement>(`${root} *`)]
+			.filter((e) => e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().right > innerWidth + 1)
+			.filter((e) => !sideways(e))
+			.map(
+				(e) => `${e.tagName.toLowerCase()}.${e.className.split(' ')[0]} ${Math.round(e.getBoundingClientRect().right)}`
+			);
+		return { share, covered, offscreen, wide };
 	}, root);
 
 /** The text size is in place before the page first lays out, as a phone's own setting is. */
@@ -127,6 +141,7 @@ for (const s of SCREENS)
 			await test.info().attach('measure', { body: JSON.stringify(m), contentType: 'application/json' });
 			expect(m.covered, 'content under a pinned part at the end of the scroll').toEqual([]);
 			expect(m.offscreen, 'a pinned footer below the screen').toEqual([]);
+			expect(m.wide, 'content past the screen edge').toEqual([]);
 			// At 200 % a page's pinned parts (Now bar, tab bar, footer) leave it most of the screen: 31 %, 37 % with a
 			// two-line "You're next", where they took 44 to 50 % before #5805. A sheet covers the screen by design.
 			if (scale === 200 && s.sel !== SHEET) expect(m.share).toBeLessThanOrEqual(40);
