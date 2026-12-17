@@ -95,9 +95,9 @@ test('ADM-SH-05 pill: first is "No worker connected" (no), storagelow is no, off
 	);
 	// #5154 (SC 2.5.3): on the Status tab the pill shows its short line only, and its name holds those words.
 	await page.goto('/admin?state=offline');
-	const shown = (await pill(page).locator('b').innerText()).replace(/\s+/g, ' ').trim();
-	expect(shown).toBe('2 to check');
-	await expect(pill(page)).toHaveAccessibleName(new RegExp(shown));
+	// Waited for, not read once: the page first draws the server's seed (this box has no worker), then the fixture's.
+	await expect(pill(page).locator('b')).toHaveText('2 to check');
+	await expect(pill(page)).toHaveAccessibleName(/2 to check/);
 	await page.goto('/admin/more?state=offline');
 	// The Box tab's dot says why in words.
 	await expect(tabs(page).getByRole('link', { name: /^Box\s*, 2 to check$/ })).toBeVisible();
