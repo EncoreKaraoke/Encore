@@ -82,24 +82,27 @@ const measure = (page: Page, root: string) =>
 		return { share, covered, offscreen };
 	}, root);
 
+/** The text size is in place before the page first lays out, as a phone's own setting is. */
+const textAt = (page: Page, scale: number) =>
+	page.addInitScript((size) => {
+		const put = () => {
+			if (!document.head) return false;
+			const css = document.createElement('style');
+			css.textContent = `html { font-size: ${size}% !important; }`;
+			document.head.append(css);
+			return true;
+		};
+		if (put()) return;
+		const watch = new MutationObserver(() => put() && watch.disconnect());
+		watch.observe(document, { childList: true, subtree: true });
+	}, scale);
+
 for (const s of SCREENS)
 	for (const scale of SCALES)
 		test(`#5805: ${s.id} at 320 with ${scale} % text keeps its content clear`, async ({ world }) => {
 			const page = await world.openPhone('Sam');
 			await page.setViewportSize({ width: 320, height: 700 });
-			// The text size is in place before the page first lays out, as a phone's own setting is.
-			await page.addInitScript((size) => {
-				const put = () => {
-					if (!document.head) return false;
-					const css = document.createElement('style');
-					css.textContent = `html { font-size: ${size}% !important; }`;
-					document.head.append(css);
-					return true;
-				};
-				if (put()) return;
-				const watch = new MutationObserver(() => put() && watch.disconnect());
-				watch.observe(document, { childList: true, subtree: true });
-			}, scale);
+			await textAt(page, scale);
 			await page.goto(s.path);
 			const root = s.sel ?? `[data-screen="${s.id}"]`;
 			await expect(page.locator(root).first()).toBeVisible({ timeout: 15_000 });
@@ -124,3 +127,24 @@ for (const s of SCREENS)
 			await test.info().attach('controls', { body: JSON.stringify(names), contentType: 'application/json' });
 			expect(controls.length).toBeGreaterThan(0);
 		});
+
+// #5806: the pill's line 1 is cut where the line runs out. A line clamp wrapped "Brightside" onto a hidden second line
+// and drew "Theo · Mr…" with a third of the line empty; one laid-out line is what lets "…" fall mid-word.
+for (const scale of [100, 200])
+	test(`#5806: at 320 with ${scale} % text the Now bar's line 1 is one line, cut where it runs out`, async ({
+		world
+	}) => {
+		const page = await world.openPhone('Sam');
+		await page.setViewportSize({ width: 320, height: 700 });
+		await textAt(page, scale);
+		await page.goto('/?at=theo');
+		const l1 = page.locator('[data-region="nowbar"] .l1');
+		await expect(l1).toContainText('Theo · Mr Brightside');
+		const tops = await l1.evaluate((el) => {
+			const r = document.createRange();
+			r.selectNodeContents(el);
+			return [...new Set([...r.getClientRects()].filter((b) => b.width > 0).map((b) => Math.round(b.top)))];
+		});
+		expect(tops, 'line 1 laid out on one line').toHaveLength(1);
+		await page.locator('[data-region="nowbar"]').screenshot({ path: test.info().outputPath(`G-18-l1-${scale}.png`) });
+	});

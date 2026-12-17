@@ -1469,6 +1469,9 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
   row: line 1 alone, cut with "…" (a sign such as "You're next" takes two lines so it reads whole), and Clap or
   Get ready a 48 px circle beside it. Line 2 and the action's word stay in the buttons' names, as at 130 % the Clap
   circle's does. It was about 190 px tall, Clap on its own row.
+- **A one-line cut** (#5806): a line held to one line is cut where it runs out ("Theo · Mr Bright…"), by
+  `text-overflow`, not a line clamp, whose "…" fell at the last space that fit ("Theo · Mr…") and left the rest of
+  the line empty. Two-line clamps (the 130 % setting, a sign) keep `line-clamp`, so they wrap between words.
 - **The pull-up** (§6, C-SHT-05, #4962): on phone and tablet, dragging the pill up 6 px shows the drawer under the
   finger, 1:1 (`nowPull`, `now-pull.svelte.ts`, one `PullUp` the pill and `NowDrawer` share); a release opens it, as
   a tap would, on an upward fling or once 45 % shows, else it slides back. The click a pull ends in opens nothing

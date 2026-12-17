@@ -370,7 +370,8 @@
 		}
 	}
 
-	/* C-NOW-01: one line each, then "…" (two each at 130 % text); the full text is the button's name. */
+	/* C-NOW-01: one line each, then "…" (two each at 130 % text); the full text is the button's name. One line is cut
+	   where it runs out, not at its last space: a clamp's "…" left "Theo · Mr…" and a third of the line empty (#5806). */
 	.tx {
 		flex: 1;
 		min-width: 0;
@@ -381,15 +382,16 @@
 	}
 	.l1,
 	.l2 {
-		display: -webkit-box;
-		-webkit-box-orient: vertical;
-		-webkit-line-clamp: 1;
-		line-clamp: 1;
 		overflow: hidden;
 		overflow-wrap: anywhere;
+		white-space: nowrap;
+		text-overflow: ellipsis;
 	}
 	:global(html[data-text='130']) .l1,
 	:global(html[data-text='130']) .l2 {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		white-space: normal;
 		-webkit-line-clamp: 2;
 		line-clamp: 2;
 	}
@@ -496,13 +498,15 @@
 		.open {
 			flex-basis: 0;
 		}
-		.l1,
-		.l1.sign + .l2 {
-			-webkit-line-clamp: 1;
-			line-clamp: 1;
+		.l1 {
+			display: block;
+			white-space: nowrap;
 		}
 		/* A sign ("You're next") reads whole on two lines rather than "You're…". */
 		.l1.sign {
+			display: -webkit-box;
+			-webkit-box-orient: vertical;
+			white-space: normal;
 			-webkit-line-clamp: 2;
 			line-clamp: 2;
 		}
