@@ -89,6 +89,9 @@
 		<span data-host-case="open"><HostChip host={alex} locks={[]} /></span>
 		<span data-host-case="locks"><HostChip host={alex} locks={['line', 'skip']} sayLocks /></span>
 		<span data-host-case="quiet"><HostChip host={alex} locks={['skip']} /></span>
+		<!-- T-04's lock chip (DL-BLD-314): the padlock alone, and nothing with no lock. -->
+		<span data-host-case="lock-only"><HostChip host={alex} locks={['skip']} lockOnly /></span>
+		<span data-host-case="lock-only-open"><HostChip host={alex} locks={[]} lockOnly /></span>
 	</div>
 </div>
 

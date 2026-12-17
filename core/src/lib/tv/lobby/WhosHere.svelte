@@ -2,7 +2,7 @@
   less room (`fitBubbles`, once per change on frame.ts), and "n here"; newest first, the host chip last and never
   shrunk. The newest arrival's bubble is lit and named for the join flourish's 2 s; with the `glow-flicker` extra on,
   it also flickers once, in the flourish slot (`tv/glow-flicker.ts`, TVS-28c). A live room notice takes over the row
-  and its label (TVS-17); the host chip stays. -->
+  (TVS-17); the host chip stays. No label line (DL-OWN-28). -->
 <script lang="ts">
 	import type { TvNoticeView } from '$lib/party/types';
 	import type { TvSnapshot } from '$lib/contract';
@@ -77,8 +77,8 @@
 <div class="here" data-whos-here>
 	<div class="people">
 		<RoomNotice notices={told}>
-			<p class="label">{t.tv.whosHere.label}</p>
-			<div class="row" bind:this={row}>
+			<!-- No label line (DL-OWN-28): the bubbles and "n here" say it, so "Who's here" is the row's name only. -->
+			<div class="row" role="group" aria-label={t.tv.whosHere.label} bind:this={row}>
 				<TvBubbles
 					people={shown}
 					count={here.count}
@@ -107,11 +107,6 @@
 		flex-direction: column;
 		gap: var(--enc-space-2xs);
 		min-width: 0;
-	}
-	.label {
-		margin: 0;
-		font-size: var(--enc-font-size-tv960-secondary);
-		color: var(--enc-color-text-secondary);
 	}
 	.row {
 		display: flex;
