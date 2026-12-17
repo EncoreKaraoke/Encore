@@ -230,10 +230,11 @@ def render_alignment(align: Runs) -> list[str]:
             judged = "yes" if song in scored else "no: truth displaced from its audio (corpus-truth.json)"
             pct = a.get("text_pm500")
             hits = f"{a.get('lines_500')}/{a.get('lines')} ({pct:.1f}%)" if pct is not None else "-"
-            mad = a.get("mad_ms")
+            mad, gross = a.get("mad_ms"), a.get("gross")
+            gross_cell = "-" if gross is None else str(int(gross))
             rows.append(
                 _row((
-                    song, engine, "yes" if a.get("published") else "**no**", hits, a.get("gross", "-"),
+                    song, engine, "yes" if a.get("published") else "**no**", hits, gross_cell,
                     _ms(a.get("bias_ms")), "-" if mad is None else f"{mad:.0f} ms", judged,
                 ))
             )  # fmt: skip

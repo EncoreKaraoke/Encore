@@ -97,7 +97,7 @@ def _pick(engine: str, ready: bool = True) -> list[dict[str, Any]]:
     ]  # fmt: skip
 
 
-def _align(engine: str, hits: int = 70, gross: int = 0, **per_song: dict[str, Any]) -> list[dict[str, Any]]:
+def _align(engine: str, hits: int = 70, gross: float = 0, **per_song: dict[str, Any]) -> list[dict[str, Any]]:
     """One alignment row a song, shaped as `alignment_rows` writes them; tfr-chosen is the excluded song."""
     return [
         {"song": s, "engine": engine, "published": True, "excluded": s == "tfr-chosen", "lines": 75,
@@ -248,7 +248,10 @@ def test_the_report_has_the_verdict_every_row_and_the_medians() -> None:
         {"chip": "Apple M1 Pro"},
         {"roformer": _sep("roformer", 400), "melband": _sep("melband", 100)},
         {"roformer": _pick("roformer"), "melband": _pick("melband")},
-        {"roformer": _align("roformer"), "melband": _align("melband", tfr_mayday={"published": False})},
+        {
+            "roformer": _align("roformer"),
+            "melband": _align("melband", 70, 0.0, tfr_mayday={"published": False}),  # the harness's floats
+        },
     )
     assert "**NO-GO:" in text and "- chip: Apple M1 Pro" in text
     assert text.count("| tfr-") == 12, "6 timing rows, 6 alignment rows"
