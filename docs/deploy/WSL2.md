@@ -436,11 +436,14 @@ $EC --profile stems ps            # confirm both came back up
 $EC --profile stems logs -f --tail=50 worker
 ```
 
-Migrations apply automatically on core's boot, so there is no separate step. `data/` and `media/`
-survive: they are volumes, not image content.
+There is no migrate step: the schema is one baseline. When an update changes it, core refuses the older
+database at boot, untouched, and names the folder; delete that `data/` folder and start again (from a dev
+checkout, `bun run db:reset` in `core/`). `data/` and `media/` otherwise survive: they are volumes, not image
+content.
 
 A worker rebuild that invalidates the dependency layer re-downloads the CUDA torch wheels
-(`TORCH_EXTRA=cu128`), which is **multi-GB and slow**. When only core changed, name it and skip that entirely: `$EC build core`.
+(`TORCH_EXTRA=cu128`), which is **multi-GB and slow**. When only core changed, name it and skip that
+entirely: `$EC build core`.
 
 **WSL itself** — see §1. `wsl --version`, `wsl --update`, then `wsl --shutdown`. Do this when
 networking misbehaves or a `.wslconfig` key appears to be ignored, not routinely.
