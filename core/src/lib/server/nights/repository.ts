@@ -192,8 +192,10 @@ export class NightLog {
 		this.#dropEmptyClosed(now);
 	}
 
-	/** #5779: closed nights left with no turn once their discard is gone, or that lapsed with none held for them. Only
-	 *  past UNKEPT_HOLD_MS, which outlasts the night gap and the cold /ended window, so no read of a recent close moves. */
+	/** #5779: closed nights left with no turn, as a discard's drop or a lapse with none held leaves them. Only past
+	 *  UNKEPT_HOLD_MS, which outlasts the night gap and the cold /ended window, so no read of a recent close moves. A
+	 *  discard still on the night goes with it (`ON DELETE CASCADE`): `#settle` has applied it by then, and a settled
+	 *  one expires after the same hold. */
 	#dropEmptyClosed(now: number): void {
 		const at = sql`coalesce(${nights.closedAt}, ${nights.endedAt}, ${nights.startedAt})`;
 		this.#db
@@ -201,6 +203,8 @@ export class NightLog {
 			.where(
 				and(
 					eq(nights.status, 'closed'),
+					// Begun only: a row a snapshot named mid-close has no `ended_at` until the close's last step opens it.
+					isNotNull(nights.endedAt),
 					lte(at, now - UNKEPT_HOLD_MS),
 					sql`not exists (select 1 from ${performances} where ${performances.nightId} = ${nights.id})`
 				)
@@ -641,6 +645,11 @@ export class NightLog {
 		// Read against the close before this one, so a night that close ended is never this one.
 		const id = this.currentNight(roomId, at - 1);
 		const ended = { closedAt: at, endedBySingerId: by?.singerId ?? null, endedByPersonId: by?.personId ?? null };
+		const hadDiscards = this.#discards;
+		// Asked for this night already: the same ask made for the named row goes with it.
+		const onId = (d: Discard) =>
+			hadDiscards.some((x) => x.nightId === id && x.why === d.why && x.owner.singerId === d.owner.singerId);
+		let moved: Discard[] = [];
 		// One transaction, and memory follows only once it commits, so a failed close keeps the named row (#4061).
 		this.#db.transaction((tx) => {
 			const named = this.#named(roomId, tx);
@@ -648,7 +657,13 @@ export class NightLog {
 				// A next night named while this one had lapsed, before a turn End the night stopped brought it back: its
 				// live state comes back here, and it goes, never begun, or a restart would name it again.
 				takeOpen(tx, roomId, id);
-				if (named) tx.delete(nights).where(eq(nights.id, named)).run();
+				if (named) {
+					// A Delete history or Keep off asked in the lapse was for tonight: it moves here, not out with the row (#5774).
+					moved = hadDiscards.filter((d) => d.nightId === named);
+					for (const d of moved)
+						if (!onId(d)) tx.update(nightDiscards).set({ nightId: id }).where(this.#discardKey(d)).run();
+					tx.delete(nights).where(eq(nights.id, named)).run();
+				}
 				tx.update(nights)
 					.set({ endedAt: sql`max(${nights.endedAt}, ${at})`, ...ended })
 					.where(eq(nights.id, id))
@@ -668,8 +683,11 @@ export class NightLog {
 			}
 		});
 		const [hadAt, hadBy] = [this.#closedAt.get(roomId), this.#closedBy.get(roomId)];
+		if (moved.length)
+			this.#discards = hadDiscards.flatMap((d) => (!moved.includes(d) ? [d] : onId(d) ? [] : [{ ...d, nightId: id! }]));
 		onRollback(() => {
 			this.#version++;
+			if (moved.length) this.#discards = hadDiscards;
 			if (hadAt === undefined) this.#closedAt.delete(roomId);
 			else this.#closedAt.set(roomId, hadAt);
 			if (hadBy === undefined) this.#closedBy.delete(roomId);

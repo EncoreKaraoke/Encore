@@ -56,6 +56,8 @@ test('#5416 (DL-OWN-21): a removal keeps your playlists and their waiting edit; 
 	await sam.goto('/search');
 	// Who the phone is, once its snapshot named Sam (forgetPlaylists writes it).
 	await expect.poll(() => sam.evaluate(() => localStorage.getItem('enc.playlist.owner.v1'))).toBeTruthy();
+	// The edit stays waiting: a pass that sent it would hear `p1` refused and drop it before the removal (#5791).
+	await sam.route('**/api/me/playlists/p1/items', (r) => r.abort());
 	const kept = await sam.evaluate(() => {
 		const { owner } = JSON.parse(localStorage.getItem('enc.playlist.owner.v1')!) as { owner: string };
 		const lists = JSON.stringify({ owner, lists: [{ id: 'p1', name: 'Road trip', count: 1, readyCount: 1 }] });

@@ -137,11 +137,15 @@ export class PresenceTracker {
 		return this.#rec.delete(singerId);
 	}
 
-	/** At the night's close: everyone with no open socket is forgotten, so a past guest's id leaves `known()`. */
-	forgetOffline(): string[] {
-		const gone = [...this.#rec].filter(([, r]) => r.sockets === 0).map(([id]) => id);
-		for (const id of gone) this.#rec.delete(id);
-		return gone;
+	/** At the night's close: everyone with no open socket is forgotten, so a past guest's id leaves `known()`.
+	 *  `onRollback` puts them back when the command running the close throws (#5774). */
+	forgetOffline(onRollback: (undo: () => void) => void = () => {}): string[] {
+		const gone = [...this.#rec].filter(([, r]) => r.sockets === 0);
+		for (const [id] of gone) this.#rec.delete(id);
+		onRollback(() => {
+			for (const [id, r] of gone) if (!this.#rec.has(id)) this.#rec.set(id, r);
+		});
+		return gone.map(([id]) => id);
 	}
 
 	/** The ONLY thing that starts or clears a grace clock, or moves a singer to `gone`, which is a property
