@@ -356,7 +356,7 @@ export function awaitsStart(deps: Pick<RoomRead, 'state'>, id: string): boolean 
 }
 
 /** Does a phone of the song `id`'s singers show its Start? */
-function startShown(deps: HubDeps, id: string): boolean {
+function startShown(deps: Pick<HubDeps, 'state' | 'showsStart'>, id: string): boolean {
 	const entry = deps.state.entries.find((e) => e.id === id);
 	return !!entry && !!deps.showsStart?.([entry.singerId, ...(entry.partnerId ? [entry.partnerId] : [])]);
 }
@@ -389,7 +389,19 @@ function beginIntro(deps: HubDeps, entry: QueueEntry): void {
 	if (lead !== null) return startLeadIn(deps, entry, lead);
 	const ms = call ? wait : start ? introMs(deps) : 0;
 	state.setPlayback({ isPlaying: false, introUntil: nowMs(deps) + ms });
-	armIntro(deps, entry.id, ms);
+	armIntro(deps, entry.id, ms, call);
+}
+
+/** #5161, DL-BLD-315: the song on stage is in a call and its singers still have no Start to tap (no phone of theirs
+ *  shows it, or they are all away), so T-03 reads "Calling" (`now.calling`). False the moment a phone shows Start. */
+export function callingNow(deps: Pick<HubDeps, 'state' | 'showsStart' | 'singerAway'>): boolean {
+	const { state } = deps;
+	const id = state.playback.currentEntryId;
+	if (!stageRead(state).introFor?.call || !inIntro(deps, id)) return false;
+	const entry = state.entries.find((e) => e.id === id);
+	if (!entry) return false;
+	const singers = [entry.singerId, ...(entry.partnerId ? [entry.partnerId] : [])];
+	return !startShown(deps, entry.id) || singers.every((s) => deps.singerAway?.(s));
 }
 
 /** DL-OWN-22 (04 TV-78, 03 D-37 Intro timing): the lead-in path is taken when the song's first sung line starts 3 s or
@@ -443,10 +455,10 @@ function callsFor(deps: HubDeps, entry: QueueEntry): boolean {
 }
 
 /** The intro's countdown for the song `id` on stage: in `ms` the server starts it, unless its Start came first. */
-function armIntro(deps: HubDeps, id: string, ms: number): void {
+function armIntro(deps: HubDeps, id: string, ms: number, call = false): void {
 	const { state } = deps;
 	const n = ++stage.introCount;
-	roomOf(state).introFor = { id, n };
+	roomOf(state).introFor = { id, n, ...(call && { call: true as const }) };
 	const live = () => roomOf(state).introFor?.n === n && inIntro(deps, id);
 	const start = (): void => {
 		if (!live()) return;

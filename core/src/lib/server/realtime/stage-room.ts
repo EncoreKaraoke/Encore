@@ -21,7 +21,8 @@ interface RoomStage {
 	/** The fallback came while NO TV was connected: the song stays paused (nobody could hear it, and no phone is told
 	 *  "You're up" for it) until a TV says hello, and then starts from 0 with that TV's card. */
 	fallbackDue?: boolean;
-	introFor?: { id: string; n: number };
+	/** `call`: the intro is a #5161 call (no Start to tap when it began). */
+	introFor?: { id: string; n: number; call?: true };
 	/** The song on the lead-in path (DL-OWN-22) and when T-03 hands it to T-04; `headRev`: the playhead it started on. */
 	leadIn?: { id: string; until: number; headRev: number };
 	/** The turn a pause took out of its intro (#4641). */

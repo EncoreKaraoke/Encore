@@ -4424,10 +4424,15 @@ phone shows You're up (SERVER.md "The intro"). Its words are `screens/intro.ts`,
   `introEndsAt` on the same clock and the same AudioContext, with no new playback and no power-down gap (TvApp's
   `instant`). A Start sent then is stale. The lead-in is the server's memory only: a restart in it plays on as a song.
   The first line's time is read once per song, as the turn nears the stage (`warmLeadIn`, `lead-in.ts`).
+- **Calling (§5, DL-BLD-315, #5161):** while `now.calling` is set (the singer is called, SERVER.md "The intro"),
+  the kicker reads "Calling" (`tv.t03.calling`) in place of "Now singing" or "Singing together", and the dot (both on a
+  duet) dims to `opacity` 0.4 with its ring (`.ring.away`). Nothing else changes, the count included; no icon, no
+  notice, no animation, so when a phone shows Start the kicker and dot are back in the same update (T-03-AT-12).
 - **Fit (TVS-14):** `fitCol` drops the Then row, then the dots; the kicker, sign, song and count stay.
 - **Fixtures:** `T-03` puts the first turn in line on stage in its 5 s intro, `T-03/duet` a duet (Bartholomew &
   Anne-Marie at a crowd moment, else Priya & Mina), `T-03/room` a room song, `T-03/last` Sam's as the night's last,
-  `T-03/lead-in` a song whose first line is 8 s in, playing (T-04 at 6 s). The phone's is `youre-up-leadin`.
+  `T-03/lead-in` a song whose first line is 8 s in, playing (T-04 at 6 s), `T-03/calling` the first turn called. The
+  phone's is `youre-up-leadin`.
 - **Handoff silence** (`specs/tv-perf/handoff.perf.ts`, 04 §9): T-02 → T-03 → T-04 over a lead-in, from T-03's first
   frame to the first frame the stage's analyser is above −50 dBFS; target median at most 1.5 s, report-only.
 - **Ahead of T-04:** a task after the first frame, T-03 reads the stage's lyrics (`readAhead`) and warms its templates

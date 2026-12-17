@@ -153,6 +153,9 @@ export interface Now {
 	canKey: boolean;
 	/** The turn is a room song ("Everyone's up", D-12 `forRoom`). */
 	forRoom?: true;
+	/** #5161: in its intro the singer is being called (T-03 "Calling"): no phone of theirs shows Start, so the song
+	 *  plays at the end of the room's `callWaitSec`. Gone the moment a phone shows Start. */
+	calling?: true;
 }
 
 export interface ReactionBurst {

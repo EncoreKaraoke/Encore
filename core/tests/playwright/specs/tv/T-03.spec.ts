@@ -21,7 +21,8 @@ const KIND: Record<string, string> = {
 	'one singer': 'solo',
 	duet: 'duet',
 	"everyone's up": 'room',
-	'last song': 'solo'
+	'last song': 'solo',
+	calling: 'solo'
 };
 const intro = (page: Page) => page.locator('.intro');
 const rect = (page: Page, sel: string) =>
@@ -290,15 +291,53 @@ test('T-03 test 11: the music is the countdown; T-04 at 6 s of song time, one Au
 	}
 });
 
+test('T-03-AT-12: Calling reads "Calling" over a 0.4 dot, the count unchanged; answered, it is back in one frame', async ({
+	world,
+	browser
+}) => {
+	const tv = await openTvRoom(browser, world.baseURL, { at: 'theo', state: 'T-03/calling' });
+	try {
+		const kicker = tv.page.locator('.kicker');
+		await expect(kicker).toHaveText('Calling');
+		await expect(tv.page.locator('[data-region="count"]')).toHaveText('Starting in 5');
+		const ring = tv.page.locator('.ring').first();
+		expect(await ring.evaluate((el) => getComputedStyle(el).opacity)).toBe('0.4');
+		const counts = () =>
+			tv.page.evaluate(() => ({
+				nodes: document.querySelectorAll('.intro *').length,
+				animations: document.getAnimations().length
+			}));
+		const before = await counts();
+		// The moment the kicker changes, the dot has already returned: one update, no fade.
+		await kicker.evaluate((el) => {
+			const w = window as unknown as { seen?: string[] };
+			w.seen = [];
+			new MutationObserver(() => {
+				const o = getComputedStyle(document.querySelector('.ring')!).opacity;
+				w.seen!.push(`${el.textContent}|${o}`);
+			}).observe(el, { childList: true, characterData: true, subtree: true });
+		});
+		await tv.load('theo', 'T-03');
+		await expect(kicker).toHaveText('Now singing');
+		const seen = await tv.page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+		expect(seen.length).toBeGreaterThan(0);
+		for (const x of seen) expect(x).toBe('Now singing|1');
+		expect(await counts()).toEqual(before);
+	} finally {
+		await tv.close();
+	}
+});
+
 // The PR's frames: T03_SHOTS=<dir> writes them; any other run skips this.
-test('frames: the four states at ×1 and ×1.3, with a host', async ({ world, browser }) => {
+test('frames: the five states at ×1 and ×1.3, with a host', async ({ world, browser }) => {
 	const dir = process.env.T03_SHOTS;
 	test.skip(!dir, 'T03_SHOTS not set');
 	const shots: [string, string][] = [
 		['theo', 'T-03'],
 		['crowd8', 'T-03/duet'],
 		['theo', 'T-03/room'],
-		['late', 'T-03/last']
+		['late', 'T-03/last'],
+		['theo', 'T-03/calling']
 	];
 	for (const scale of TV_SCALES) {
 		const tv = await openTvRoom(browser, world.baseURL, { at: 'theo', state: 'T-03', scale });

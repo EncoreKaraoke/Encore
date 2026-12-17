@@ -10,6 +10,7 @@ import { runLineCmd } from '$lib/server/realtime/line-cmd';
 import { createLineUndo } from '$lib/server/realtime/line-undo';
 import { createPlayback } from '$lib/server/realtime/playback-cmd';
 import {
+	callingNow,
 	HOLD_FALLBACK_MS,
 	handlePlayerCommand,
 	handleTelemetry,
@@ -212,6 +213,47 @@ test("#5161: during the call the singer's returning Start plays it, and so does 
 		expect(hosted.playback.run({ op: 'play.resume' }, hosted.as('bo'))).toMatchObject({ ok: true });
 		expect(hosted.state.playback.isPlaying).toBe(true);
 	}));
+
+test('#5161 (DL-BLD-315): callingNow holds through the call, and is false once a phone shows Start or it plays', () =>
+	withFakeTimers(() => {
+		const start: string[] = [];
+		const away: string[] = [];
+		const r = room({ tv: true, start, away });
+		const deps = r.as('jo');
+		expect(callingNow(deps)).toBe(false);
+		handlePlayerCommand({ cmd: 'play' }, deps);
+		expect(callingNow(deps)).toBe(true);
+		// Theo's phone shows Start: the call reads answered at once, the count runs on.
+		start.push('theo');
+		expect(callingNow(deps)).toBe(false);
+		// Away again with Start on screen is a call too, as beginIntro has it.
+		away.push('theo', 'ana');
+		expect(callingNow(deps)).toBe(true);
+		r.tick(5_000);
+		expect(r.state.playback.isPlaying).toBe(true);
+		expect(callingNow(deps)).toBe(false);
+		// A Start countdown is never a call.
+		const counted = room({ tv: true, start: ['theo'] });
+		handlePlayerCommand({ cmd: 'play' }, counted.as('jo'));
+		expect(inIntro(counted.as('jo'), 'theo')).toBe(true);
+		expect(callingNow(counted.as('jo'))).toBe(false);
+	}));
+
+test('#5161: now.calling is sent only while the room reads the call', () => {
+	const r = room({ tv: true });
+	handlePlayerCommand({ cmd: 'play' }, r.as('jo'));
+	const sync: Sync = { type: 'queue:sync', rev: r.state.rev, entries: [...r.state.entries], media: [media('m1')] };
+	const base = {
+		roomId: 'r1',
+		code: 'ABC123',
+		viewer: undefined,
+		tvStatus: 'ok' as const,
+		now: 0,
+		cheers: EMPTY_CHEERS
+	};
+	expect(buildRoomSnapshot(sync, r.state.playback, { ...base, calling: true }).now?.calling).toBe(true);
+	expect(buildRoomSnapshot(sync, r.state.playback, base).now).not.toHaveProperty('calling');
+});
 
 test('#5161: no call with no TV showing intros, or with nobody behind the turn', () => {
 	for (const r of [room(), room({ tv: true, solo: true })]) {
