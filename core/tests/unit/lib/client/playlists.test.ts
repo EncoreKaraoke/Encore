@@ -1,6 +1,10 @@
+// The cache re-exports from a runes module: loaded without the Svelte compile, Bun keeps it raw for later files (#5791).
+import '../party/svelte-module';
 import { expect, test } from 'bun:test';
 import type { PlaylistSummary } from '$lib/contract';
-import {
+import { t } from '$lib/copy';
+
+const {
 	CACHE_KEY,
 	OWNER_KEY,
 	carryPending,
@@ -13,8 +17,7 @@ import {
 	phoneOwner,
 	readCache,
 	writeCache
-} from '$lib/client/playlists/cache';
-import { t } from '$lib/copy';
+} = await import('$lib/client/playlists/cache');
 
 // ENC-PL-112 (G-12 §7, §8, AR-04): the lists saved on this phone, only ever for their owner, and the copy.
 

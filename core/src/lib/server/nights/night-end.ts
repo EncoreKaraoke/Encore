@@ -261,12 +261,13 @@ function arm(app: NightEndDeps, setTimer: SetTimer): void {
 function closeNight(app: NightEndDeps, at: number): void {
 	const p = pending(app);
 	const by = endedBy(app);
-	// A command that throws part-way keeps the window, tonight's last song and its offline phones, so the next settle
-	// closes again (#5774).
+	// A command that throws part-way keeps the window, tonight's last song and its offline phones. The window keeps the
+	// `gen` its timer was armed with, so that timer still closes it (#5774, #5791). The timer's own close runs outside
+	// a command, with nothing to take back.
 	const was = { ...p };
 	const lastSong = app.lastSong;
 	app.state.onRollback(() => {
-		Object.assign(p, was, { gen: p.gen + 1 });
+		Object.assign(p, was);
 		app.lastSong = lastSong;
 	});
 	Object.assign(p, { at: null, paused: false, gen: p.gen + 1 });

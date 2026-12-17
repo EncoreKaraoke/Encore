@@ -192,8 +192,10 @@ export class NightLog {
 		this.#dropEmptyClosed(now);
 	}
 
-	/** #5779: closed nights left with no turn once their discard is gone, or that lapsed with none held for them. Only
-	 *  past UNKEPT_HOLD_MS, which outlasts the night gap and the cold /ended window, so no read of a recent close moves. */
+	/** #5779: closed nights left with no turn, as a discard's drop or a lapse with none held leaves them. Only past
+	 *  UNKEPT_HOLD_MS, which outlasts the night gap and the cold /ended window, so no read of a recent close moves. A
+	 *  discard still on the night goes with it (`ON DELETE CASCADE`): `#settle` has applied it by then, and a settled
+	 *  one expires after the same hold. */
 	#dropEmptyClosed(now: number): void {
 		const at = sql`coalesce(${nights.closedAt}, ${nights.endedAt}, ${nights.startedAt})`;
 		this.#db
