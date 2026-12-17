@@ -149,7 +149,6 @@ export class SettingsRepository {
 			callWaitSec: row.callWaitSec,
 			songsPerGuest: row.songsPerGuest as StoredRoomSettings['songsPerGuest'],
 			audioOutput: row.audioOutput,
-			songIntro: row.songIntro,
 			phasePeakAt: row.phasePeakAt,
 			phaseLateAt: row.phaseLateAt
 		});

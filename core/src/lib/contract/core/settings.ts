@@ -228,8 +228,6 @@ export interface StoredRoomSettings {
 	songsPerGuest: 3 | 5 | null;
 	/** D-43: where the box sends the sound. */
 	audioOutput: 'tv' | 'soundbar' | 'box';
-	/** D-43: how much of a song plays before its first words, as the phone offers it. */
-	songIntro: 'short' | 'full';
 	/** D-22's phase times, minutes after local midnight; late may pass 1440 (after midnight) and is after peak. */
 	phasePeakAt: number;
 	phaseLateAt: number;
@@ -246,7 +244,6 @@ export type WhoCanSkip = 'everyone' | 'singer';
 const isWhoCanSkip = (v: unknown): v is WhoCanSkip => v === 'everyone' || v === 'singer';
 const isSongsPerGuest = (v: unknown): v is 3 | 5 | null => v === 3 || v === 5 || v === null;
 const isAudioOutput = (v: unknown): v is 'tv' | 'soundbar' | 'box' => v === 'tv' || v === 'soundbar' || v === 'box';
-const isSongIntro = (v: unknown): v is 'short' | 'full' => v === 'short' || v === 'full';
 /** The last minute a phase time may name: 23:59 the next day. */
 const MAX_PHASE_AT = 2879;
 
@@ -282,7 +279,6 @@ export const DEFAULT_ROOM_SETTINGS: StoredRoomSettings = {
 	callWaitSec: DEFAULT_CALL_WAIT_SEC,
 	songsPerGuest: 3,
 	audioOutput: 'tv',
-	songIntro: 'short',
 	phasePeakAt: 1320,
 	phaseLateAt: 1470
 };
@@ -322,7 +318,6 @@ const ROOM_FIELD_RULES: FieldRules<StoredRoomSettings> = {
 	callWaitSec: clampedInt(0, MAX_CALL_WAIT_SEC),
 	songsPerGuest: admitted(isSongsPerGuest),
 	audioOutput: admitted(isAudioOutput),
-	songIntro: admitted(isSongIntro),
 	// shortcut: each time is held to its range alone; PUT /api/room/settings refuses a late that is not after peak.
 	phasePeakAt: clampedInt(0, MAX_PHASE_AT),
 	phaseLateAt: clampedInt(0, MAX_PHASE_AT)

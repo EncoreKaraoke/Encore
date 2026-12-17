@@ -100,6 +100,7 @@ test('PUT: an unknown key, a read-only key, the ceiling or an out-of-range value
 		[{ audioOutput: 'hdmi' }, 'audioOutput'],
 		[{ autoStartSec: 31 }, 'autoStartSec'],
 		[{ phasePeakAt: 2880 }, 'phasePeakAt'],
+		// #5816: Song intro is gone from the settings, so it is an unknown key now.
 		[{ songIntro: 'full' }, 'songIntro'],
 		[{ whoCanSkip: 'nobody', tvDimLate: false }, 'whoCanSkip']
 	];
@@ -110,7 +111,6 @@ test('PUT: an unknown key, a read-only key, the ceiling or an out-of-range value
 	}
 	expect(settings.getRoom(ROOM)).toMatchObject({
 		queueOrder: 'fair',
-		songIntro: 'short',
 		tvDimLate: true,
 		presenceGraceMinutes: 5
 	});

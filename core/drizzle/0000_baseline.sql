@@ -558,7 +558,6 @@ CREATE TABLE `room_settings` (
 	`call_wait_sec` integer DEFAULT 5 NOT NULL,
 	`songs_per_guest` integer DEFAULT 3,
 	`audio_output` text DEFAULT 'tv' NOT NULL,
-	`song_intro` text DEFAULT 'short' NOT NULL,
 	`phase_peak_at` integer DEFAULT 1320 NOT NULL,
 	`phase_late_at` integer DEFAULT 1470 NOT NULL,
 	FOREIGN KEY (`room_id`) REFERENCES `rooms`(`id`) ON UPDATE no action ON DELETE cascade
