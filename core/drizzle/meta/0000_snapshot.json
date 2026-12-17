@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "25738120-9f25-42c0-9183-04e06d6160d2",
+  "id": "4e4d3071-e24d-499a-bf81-08fdfbf87bd8",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account_merges": {
@@ -4027,14 +4027,6 @@
           "notNull": true,
           "autoincrement": false,
           "default": "'tv'"
-        },
-        "song_intro": {
-          "name": "song_intro",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'short'"
         },
         "phase_peak_at": {
           "name": "phase_peak_at",

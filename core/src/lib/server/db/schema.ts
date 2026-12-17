@@ -513,9 +513,6 @@ export const roomSettings = sqliteTable('room_settings', {
 	audioOutput: text('audio_output', { enum: ['tv', 'soundbar', 'box'] })
 		.notNull()
 		.default('tv'),
-	songIntro: text('song_intro', { enum: ['short', 'full'] })
-		.notNull()
-		.default('short'),
 	// D-22's phase times, minutes after local midnight; late may pass 1440 (after midnight). 22:00 and 00:30 (R27).
 	phasePeakAt: integer('phase_peak_at').notNull().default(1320),
 	phaseLateAt: integer('phase_late_at').notNull().default(1470)

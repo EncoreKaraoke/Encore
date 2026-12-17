@@ -65,7 +65,6 @@ test("D-43 (03 §3): the baseline carries D-43's columns and its two changed def
 	for (const line of [
 		'`songs_per_guest` integer DEFAULT 3,',
 		"`audio_output` text DEFAULT 'tv' NOT NULL",
-		"`song_intro` text DEFAULT 'short' NOT NULL",
 		'`phase_peak_at` integer DEFAULT 1320 NOT NULL',
 		'`phase_late_at` integer DEFAULT 1470 NOT NULL',
 		'`auto_start_sec` integer DEFAULT 5 NOT NULL',
@@ -73,4 +72,6 @@ test("D-43 (03 §3): the baseline carries D-43's columns and its two changed def
 		'`guide_level_default` real DEFAULT 0.35 NOT NULL'
 	])
 		expect(table.slice(0, table.indexOf(');')), line).toContain(line);
+	// #5816: nothing plays a song intro (#3564), so its column is gone.
+	expect(table.slice(0, table.indexOf(');'))).not.toContain('song_intro');
 });

@@ -1731,7 +1731,7 @@ in `client/room/sound.ts`, unit-tested.
   (`audioOutput`) and Guide voice (Off / Low / Full, saved as 0 / 0.35 / 1; any stored level shows its nearest step).
   Each teaches with C13's `info`, the P1 (i) after its label, instead of a helper line. No Quality ceiling: that's the admin's (A-09).
   No Song intro row, though the prototype has one: nothing plays a short or full intro, so the row and its wire field
-  `songIntro` are gone and its stored column stays unread (#3564). The C-03 pairs drop the prototype's row.
+  `songIntro` are gone (#3564), and so is the stored setting (#5816). The C-03 pairs drop the prototype's row.
 - **Locked / offline:** as C-02: the C-24 plate and the shell's fieldset turn every control off, the test included.
 - **A new output:** changing Where sound plays sends the sound check back to Not checked (C-03 §11, G35; the server's
   `PUT /api/room/settings`), so the room tests the output it uses.
