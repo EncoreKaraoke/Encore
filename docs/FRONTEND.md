@@ -3372,8 +3372,8 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
 
 `/turn` while your turn is the TV's Up next (G-24 §1.2 row 7). `Deck.svelte`, the When line in `turn/deck.ts`.
 
-- **The page title** is "On deck" (R5-29): `/turn` sets `layout.screenTitle` while On deck shows, ahead of the
-  route's "Your turn" (#5170).
+- **The page title** is "On deck" (R5-29): `/now/deck`'s own entry in `shell/screen-title.ts`. `/turn` hands On
+  deck to that route (DL-BLD-205) and keeps "Your turn".
 - **The card** (the pink tube): "You're next" (no eyebrow, R5-29; it flickers on once per turn under the `flicker-on`
   exception, `sessionStorage` `enc-deck-lit:<turnId>`, never with reduced motion; then it hums), "After Shallow ·
   about 4 min" (the song alone: its singers are on the Now bar, R5-30; nobody on stage, "As soon as the TV is ready"),
@@ -3395,7 +3395,7 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
 - **I'm ready** sends `turn.ready` (toast "Ready"), then the tag "Ready. Waiting for Priya" (the
   lead on stage, or the TV) and I'm not ready after all. Under it: Wait a turn (G-22's rule) and Leave the
   line (`line.step-out`, Undo steps back in). The footer is sticky inside the card. On a screen under 16em wide (320 × 130 %)
-  only I'm ready is pinned and the links follow it, so the song's title isn't covered; under 13em (200 %) nothing is
+  only I'm ready is pinned and the links follow it, so the song's title isn't covered; under 12em (200 %; the drawer's column is narrower than a page's, #5646) nothing is
   (#5402, ruling A). The key stepper wraps its value above − and + once the row can't fit (#5419).
 - **An open duet nobody claimed:** a warn plate, Sing it solo (`duet.leave`) and Wait a turn. A song still being
   made: a plate with Sing another (Swap); Wait a turn is the actions' own link under it (#4656).

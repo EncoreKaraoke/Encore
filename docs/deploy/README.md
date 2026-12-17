@@ -40,7 +40,7 @@ Both overrides now contain **only what is genuinely host-side**: the GPU device 
 set **no `ENCORE_*` environment at all**. The worker probes its accelerator, derives its alignment
 device from the same decision, and advertises only the capabilities it can prove — so anything these
 files declared would be a second, staler copy of facts the box already knows. (Job concurrency is picked
-too: 1 on a GPU, where the separators take turns on the card, and 2 on a CPU box with 8 cores and 24 GiB;
+too: 1 on a GPU, where the separators take turns on the card, and 2 on a CPU box with 8 physical cores and 15 GiB (a 16 GB box);
 `ENCORE_WORKER_CONCURRENCY`, passed through by the base `compose.yaml`, overrides it.) The drift between an override's capability list and the
 base compose file's is exactly what once left songs stuck at 0%.
 
@@ -95,15 +95,14 @@ installed on the television.
 it is this box's address on the interface whose default route goes through a router, else its first
 192.168.x, else 10.x, always on `PORT` over plain http. A full-tunnel VPN's default route has no router, so it
 never outranks the home network. A VPN that routes through its own gateway can still win: choose the address in
-Settings -> This machine. A 172.16-31.x address (Docker's and WSL2's NAT range) is shown only on the default
+Admin -> Network and joining -> Join address (`/admin/network`). A 172.16-31.x address (Docker's and WSL2's NAT range) is shown only on the default
 route's interface, and never inside a container on a bridge or under WSL2, so there a network on that range gets
-the "Phones can't open this address" warning: type the address in Settings -> This machine, or pick it from the
-choices there. Behind a tunnel or proxy, set
+the "Phones can't reach the box" warning: pick the address from Join address there, or type it. Behind a tunnel or proxy, set
 `ENCORE_PUBLIC_ORIGIN`, which is also a name core answers to, and `ENCORE_TRUST_PROXY=1` if it sets
 `X-Forwarded-Host` and `X-Forwarded-Proto` (core ignores them otherwise). Any other name the browser uses goes in
 `ENCORE_ALLOWED_HOSTS` in `docker/.env` (a native run already answers to its own hostname and `<hostname>.local`), or core answers `421` ([the host allowlist](../SERVER.md#the-host-allowlist)). A tunnel that rewrites `Host` to localhost (`ngrok --host-header=rewrite`) looks
-like the localhost TV, so its visitors see the box's private LAN address in the QR; Settings -> This
-machine also lists those addresses to anyone who has joined.
+like the localhost TV, so its visitors see the box's private LAN address in the QR; Admin -> Network
+and joining also lists those addresses.
 
 ### Why this is not simply fixed in code
 

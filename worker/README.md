@@ -1,7 +1,7 @@
 # worker
 
 Encore's processing worker. It dials the core over a websocket, takes jobs (`fetch`, `stems`,
-`stems-upgrade`, `align`), and publishes what they produce into the shared media directory, or into core's
+`stems-upgrade`, `stems-remake`, `align`, `align-remake`, `shift`), and publishes what they produce into the shared media directory, or into core's
 bucket when core keeps media in one (`MEDIA_STORE=object`): the audio, the separated stems, and timed lyrics.
 
 `align` and `stems` run as [DBOS](https://docs.dbos.dev/) workflows; `fetch` does not, because one
@@ -393,7 +393,7 @@ the image sets it too. Otherwise onnxruntime's telemetry sends usage events to M
 
 ```bash
 uv python install 3.12        # uv fetches a pinned interpreter
-uv sync --extra ffmpeg        # base + the dev group, as CI installs it: no torch download
+uv sync --extra ffmpeg --extra romanize --extra object   # base + the dev group, as CI installs it: no torch
 uv run pytest -m "not ml"     # the fast suite
 uv run ruff check . && uv run ruff format --check .
 uv run mypy
@@ -407,7 +407,7 @@ the Apple-silicon separators, `audiosep` the separator zoo, `ffmpeg` a bundled f
 extraction and language identification, and `romanize` + `nonlatin` the non-Latin lane. `dev.sh` and
 `docker/worker.Dockerfile` both install `romanize` and `nonlatin`. Without them `build_romanizer` answers
 None, so no CJK line gains its second script, and the per-language stage-2 table cannot route zh or ko to
-MMS_FA (04-alignment.md §9.2). They stay extras so the CI install (`uv sync --extra ffmpeg`) has neither,
+MMS_FA (04-alignment.md §9.2). They stay extras so the CI install (above) has no `nonlatin`,
 which is the configuration the hermetic tests assert the absent behaviour on. MMS_FA's CC-BY-NC attribution is
 04-alignment.md §14.2. `translate` is `sentencepiece` alone, for the English line under a CJK lyric (proposal 49,
 04-alignment.md §11.4); `dev.sh` and the image install it too. Without it `build_translator` answers None and no

@@ -1179,7 +1179,8 @@ concurrency, threads, device, aligner, asrModel, each optional), applied all or 
 (`client._on_config`), and the worker answers `worker:config-ack`. Concurrency, aligner and ASR model apply
 live. Device and threads only take effect at boot, so they are saved as `ENCORE_DEVICE` / `ENCORE_THREADS` in
 `config-overrides.json` in the worker cache (`host/overrides.py`) and the worker restarts itself; the file is
-read under the real environment, so a variable set by hand still wins.
+read under the real environment, so a variable set by hand still wins. Core's admin sends only concurrency,
+aligner and asrModel today (`model-settings.changeFor`); no control sends a device or threads yet.
 
 **What this box can do is probed, not assumed**, and two separate questions live in that module: a
 best-effort **description** for the dashboard (a diagnostic must never fail a handshake, so every field is
