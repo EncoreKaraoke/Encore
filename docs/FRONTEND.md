@@ -2175,8 +2175,10 @@ over it, on the load's own entry (AR-32).
   join.
 - **Add** is G-05's. Back goes to the entry before when the app made it, else to Discover in place.
 - **A row's title and artist never break inside a word** (DL-BLD-79). When the longest word and Add don't fit on
-  one line (320 × 130 %: "Wonderwall", "Winehouse"), Add drops to the row's end under them. Only a word wider than
-  the row breaks, at the row's width, so the page never widens (#4449).
+  one line (320 × 130 %: "Wonderwall", "Winehouse"), Add drops to the row's end under them. A word wider than its
+  line is cut there with "…" (`text-overflow` on each line), so the page never widens (#4449, #5804). Line rows,
+  crate picks, playlists, the duet invite, S-07's facts and G-34's recap cards do the same; the recap's sign line
+  shrinks to its card instead, as its glow can't be clipped.
 - **The room loves' head** (#2881, `RoomHistory.svelte`) streams beside the first page from `GET /api/room/history`:
   "N sung here", 12 weekly columns (enc's `Columns`, shared with A-23's TrendColumns) and the top 5 artists with a bar
   each. It shows only from 3 plays, and a failed read just leaves it out. It has no helper copy and no design frame

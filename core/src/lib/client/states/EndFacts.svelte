@@ -41,9 +41,14 @@
 		display: flex;
 		align-items: flex-start;
 		gap: var(--enc-space-sm);
-		overflow-wrap: anywhere;
 		/* The prototype's rows are `p`s, which wrap `pretty` (no word alone on the last line). */
 		text-wrap: pretty;
+	}
+	/* RoT §3.9.8: a row wraps at spaces; a word wider than the line (a long title) is cut with "…", never split. */
+	li > span {
+		min-width: 0;
+		overflow-x: clip;
+		text-overflow: ellipsis;
 	}
 	li :global(svg) {
 		flex: none;

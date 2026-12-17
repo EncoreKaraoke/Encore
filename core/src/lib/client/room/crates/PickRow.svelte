@@ -51,6 +51,8 @@
 		align-items: center;
 		gap: var(--enc-space-md);
 		width: 100%;
+		/* A grid item: without this its longest word (the title can't split, below) widens the sheet. */
+		min-width: 0;
 		min-height: var(--enc-size-row);
 		padding: var(--enc-space-2xs) var(--enc-space-md) var(--enc-space-2xs) var(--enc-space-2xs);
 		border-radius: var(--enc-radius-row);
@@ -73,13 +75,15 @@
 		flex: 1;
 		min-width: 0;
 	}
-	b {
-		overflow-wrap: anywhere;
+	/* RoT §3.9.8: wrap only at spaces; a word wider than the column is cut with "…", never split. */
+	b,
+	.sub {
+		overflow-x: clip;
+		text-overflow: ellipsis;
 	}
 	.sub {
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
-		overflow-wrap: anywhere;
 	}
 	/* C2's match look (C-SONG-03): bold, underlined in the add colour, never colour alone. */
 	mark {
