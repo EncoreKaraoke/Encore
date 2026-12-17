@@ -30,8 +30,8 @@ direction below is round 2's.
   the best one's backing stem times spans at a median 0.60 s (61 % within 1 s), worse than today's path. They cost
   0.4-8.7x song length on CPU, and the weights are GPL-3.0 at best (anvuew), otherwise unlicensed or non-commercial.
 - **Diarization doesn't solve it** (Nemotron recall 0.22, blind to self-harmony; pyannote needs a gated token and was
-  not run). **Echoes stay hard**: today's path, the best arm, still puts tfr-mayday's echo lines 2.2 s off (median),
-In round 1, over 7 echo and call-back lines × 4 arms, only 4 of the 28 onsets came within 0.3 s (§5.3).
+  not run). **Echoes stay hard**: today's path, the best arm, still puts tfr-mayday's echo lines 2.2 s off (median).
+  In round 1, over 7 echo and call-back lines × 4 arms, only 4 of the 28 onsets came within 0.3 s (§5.3).
 - **Direction:** voices and backing become first-class in the lyric document. The backing keeps the time today's path
   gives it (or the source's own time, from TTML `x-bg`), and the lead is also decoded alone with `<star>`. A backing
   line is shown as concurrent where its span overlaps the lead's. No new model, no separation. §6 and §7 have the
