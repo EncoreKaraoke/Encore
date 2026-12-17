@@ -8,6 +8,7 @@ import { readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import { toast, toastSaying } from '../../world/toast';
 import { en } from '$lib/copy/en';
+import type { CrateSummary } from '$lib/contract/crates';
 
 const f = en.crate.feature;
 
@@ -84,6 +85,35 @@ test.describe('previewed', () => {
 		await sam.goBack();
 		await expect(sheet(sam)).toHaveCount(0);
 		await expect(sam).toHaveURL(/\/room$/);
+		await worker.stop();
+	});
+
+	test('#5806: a crate with a song still to make says its songs ready now, features, and stays enabled', async ({
+		world
+	}) => {
+		test.setTimeout(240_000);
+		const { worker, sam } = await room(world);
+		// The three made songs, and one the box can still make, which the 3-song gate counts but isn't ready now.
+		const lib = (await sam.request.get('/api/library').then((r) => r.json())) as { library: { id: string }[] };
+		const toMake = await world.awaitDemoTrack('believin');
+		const made = await sam.request.post('/api/room/crates', { data: { name: 'Most' } });
+		const id = ((await made.json()) as { data: { id: string } }).data.id;
+		const add = { op: 'add-many', songIds: [...lib.library.map((m) => m.id), toMake.id] };
+		expect((await sam.request.put(`/api/room/crates/${id}/items`, { data: add })).ok()).toBe(true);
+		const list = (await sam.request.get('/api/room/crates?for=feature').then((r) => r.json())) as {
+			data: CrateSummary[];
+		};
+		const most = list.data.find((c) => c.id === id)!;
+		expect(most.readyCount, 'a song still to make counts for the gate').toBeGreaterThan(most.readyNow);
+		expect(most.readyNow).toBeGreaterThanOrEqual(3);
+
+		await openSheet(sam);
+		await expect(tile(sam, 'Most')).toContainText(f.ready(most.readyNow));
+		await expect(tile(sam, 'Most')).toBeEnabled();
+		await tile(sam, 'Most').click();
+		await expect(tile(sam, 'Most')).toHaveAttribute('aria-pressed', 'true', { timeout: 10_000 });
+		await expect(tile(sam, 'Most')).toContainText(f.onEveryPhone);
+		await expect(tile(sam, 'Most')).toBeEnabled();
 		await worker.stop();
 	});
 
