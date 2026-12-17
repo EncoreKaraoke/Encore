@@ -160,6 +160,13 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--enc-space-3xs);
+		min-width: 0;
+	}
+	/* "Keeps its place" wraps inside the row at 200 %, not off the screen, in LineRow's rounded box (#5188, #5822). */
+	.tags > :global(.tag) {
+		max-width: 100%;
+		white-space: normal;
+		border-radius: calc(max(0.5lh, var(--enc-size-icon-xs) / 2) + var(--enc-space-3xs));
 	}
 	.who,
 	.note {
