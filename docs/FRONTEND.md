@@ -3220,8 +3220,9 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
 
 - **At 200 % text** (#5805): a pinned footer with the Now bar and the tab bar took 44 to 50 % of a 320 × 700 screen.
   Under 12em of its own width (320 at 200 %; 130 % is about 14.5em) a screen's actions follow its content instead of
-  pinning: Waiting, Failed and You're up here, G-34's Save picture and the moment shell's (S-07). The screen's root is
-  the `screen` size container they ask. On deck already does this (#5402); a sheet scrolls as one instead (#4841).
+  pinning: Waiting, Failed and You're up here, G-34's Save picture, the moment shell's (S-07), and G-30's Save and
+  S-10's Ready songs (#5813). The screen's root is the `screen` size container they ask. On deck already does this
+  (#5402); a sheet scrolls as one instead (#4841).
 
 - **Getting there:** `turn.you-up` reaches only the turn's singer and joined partner (D-37). `connectParty`'s
   `onYouUp` buzzes and replaces the current entry with `/turn`, from any page, an open sheet or the drawer included

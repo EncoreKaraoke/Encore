@@ -177,6 +177,8 @@
 		min-width: 0;
 		/* The page fills the screen above the Now bar, so Save sits at its foot (the prototype's `.go`). */
 		min-height: calc(100dvh - var(--dock-h, 0rem));
+		/* Its width in its own text size, for the actions below (#5813). */
+		container: screen / inline-size;
 	}
 	/* Tablet: one settings column, 1.8 phones of content inside its gutters, centred (§3). Wide: at the content
 	   column's left edge. */
@@ -297,6 +299,12 @@
 	@media (width >= 64em) {
 		.actions {
 			bottom: var(--dock-h, 0rem);
+		}
+	}
+	/* #5813: at 200 % text Save follows the form instead, so with the Now bar it never covers it (as #5805's). */
+	@container screen (width < 12em) {
+		.actions {
+			position: static;
 		}
 	}
 </style>
