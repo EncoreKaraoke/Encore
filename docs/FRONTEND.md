@@ -2229,7 +2229,8 @@ check (#5020).
 
 - **The sheet** (`FeatureCrateSheet`, from C-01's Tonight's moments › Feature a crate, a shallow entry on `/room`,
   loaded when it opens) reads `GET /api/room/crates?for=feature` on each open: tiles in the room's order, the featured
-  one pressed, one under 3 ready songs disabled. A tile features its crate and the sheet stays; Stop featuring clears
+  one pressed, one under 3 ready songs disabled. A tile's "N ready" is its songs ready now (`readyNow`), as Discover's
+  tile says (#5806); the 3-song gate counts the ones that can still be made (`readyCount`). A tile features its crate and the sheet stays; Stop featuring clears
   it. With crates locked, the row reads Locked and opens C-24 instead. Offline the tiles and Stop featuring are disabled.
   With no crates, its empty state's Make a crate goes to C-12's starters. In the split view (55em and up) the hub's
   area list hides, but Tonight's moments (`room-moments`) stay, so the row is there on a laptop too. Its pinned foot
