@@ -203,7 +203,8 @@ export const STATES = {
 	'deck-open': 'deck-open',
 	/** #4514: G-23 with the turn set two up, a key the box has made. */
 	'deck-key-ready': 'deck-key-ready',
-	/** #5792: G-23 with my song made but no guide mix, so its Guide is Off and greyed out (#5784). */
+	/** #5792: G-23 with my song made but no guide mix, so its Guide is Off and greyed out (#5784). After
+	 *  `youre-up`, the song on stage (#5826). */
 	'deck-no-guide': 'deck-no-guide',
 	/** #5645, with another state: the room's TV can't change the key (D-37 `tv:caps`); `key-two`, my turn set two up. */
 	'key-off': 'key-off',

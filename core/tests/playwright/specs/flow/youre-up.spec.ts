@@ -46,6 +46,22 @@ test("#5232: a guide set on deck, the key left at 0, shows You're up's line", as
 	});
 });
 
+test("#5826: a song with no guide mix says the guide is off, and a guide set on deck doesn't show", async ({
+	room
+}) => {
+	const page = await samOnTurn(room);
+	const line = page.locator(`${UP} [data-region="turn-setnow"]`);
+	// The room's default is Low, but this song has no guide to play.
+	await whileShowing(room, page, 'youre-up,key-two,deck-no-guide', async () => {
+		await expect(line).toHaveText('Key +2 (higher) · guide off');
+	});
+	// A guide picked on deck has no guide to play either, so with the key at 0 there is no line.
+	await whileShowing(room, page, 'youre-up-guide,deck-no-guide', async () => {
+		await expect(page.locator(UP)).toBeVisible();
+		await expect(line).toHaveCount(0);
+	});
+});
+
 /** Every `cmd` op the page sends, read as it leaves its socket, from its next load; returns how many were Starts. */
 async function hookResumes(page: Page): Promise<() => Promise<number>> {
 	await page.addInitScript(() => {
