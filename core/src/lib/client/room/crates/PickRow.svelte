@@ -74,6 +74,8 @@
 		display: grid;
 		flex: 1;
 		min-width: 0;
+		/* One column no wider than the text's own box: an auto one grows to the longest word, past the tick box. */
+		grid-template-columns: minmax(0, 1fr);
 	}
 	/* RoT §3.9.8: wrap only at spaces; a word wider than the column is cut with "…", never split. */
 	b,

@@ -223,12 +223,13 @@
 		width: 0;
 		min-width: 100%;
 	}
-	.srow .tags :global(.tag) {
+	/* A tile's tag too: "To make" ran past its tile at 320 × 200 % (#5804 review). */
+	.tags :global(.tag) {
 		max-width: 100%;
 		min-width: 0;
 	}
-	.srow .tags :global(.tag .t),
-	.srow .tags :global(.tag .t-short) {
+	.tags :global(.tag .t),
+	.tags :global(.tag .t-short) {
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;

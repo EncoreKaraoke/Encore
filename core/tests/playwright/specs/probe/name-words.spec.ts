@@ -1,6 +1,7 @@
 // #5804, RoT §3.9.8: a song, artist or playlist name wraps at its spaces and is never split inside a word. At 320 px
 // with the page's text at 130 % and 200 %, a word too wide for its line is cut with "…" instead, and the page never
-// widens. Measured on the glyphs: a word whose letters sit on two lines is a split.
+// widens, and no name's text runs past its row or under the row's controls. Measured on the glyphs: a word whose
+// letters sit on two lines is a split.
 import { test, expect, type World } from '../../world/fixtures';
 import type { Page } from '@playwright/test';
 
@@ -19,9 +20,60 @@ const SCREENS: [string, string, string][] = [
 	['G-34 night', '/you/nights/tonight?at=late', 'Brightside']
 ];
 
-/** Words (2+ letters) whose glyphs sit on more than one line, and how far the page is wider than the screen. */
+// The rows that hold the names: SongCard, PickRow, LineRow, PlaylistLine, the duet invite's song, EndFacts, RecapCard.
+const ROWS = '[data-song-card], .pick, [data-line-row], .plline, .song, [data-region="ended-facts"] li, [data-card]';
+
+/** Words (2+ letters) whose glyphs sit on more than one line; text in a name row whose drawn extent (after its own
+ *  clipping) leaves the row or runs into one of the row's controls; and how far the page is wider than the screen. */
 const measure = (page: Page) =>
-	page.evaluate(() => {
+	page.evaluate((rows) => {
+		const over: string[] = [];
+		for (const row of document.querySelectorAll<HTMLElement>(rows)) {
+			if (!row.checkVisibility()) continue;
+			const box = row.getBoundingClientRect();
+			const controls = [...row.querySelectorAll<HTMLElement>('button, a, [role="checkbox"], .box')];
+			const walk = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+			for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+				const el = n.parentElement;
+				if (!el?.checkVisibility({ visibilityProperty: true }) || !n.textContent?.trim()) continue;
+				// Text for screen readers only (a 1 px `.vh` box, as a live region's) draws nothing.
+				const eb = el.getBoundingClientRect();
+				if (eb.width <= 1 || eb.height <= 1) continue;
+				const range = document.createRange();
+				range.selectNodeContents(n);
+				const rs = [...range.getClientRects()].filter((r) => r.width > 0.5);
+				if (!rs.length) continue;
+				let left = Math.min(...rs.map((r) => r.left));
+				let right = Math.max(...rs.map((r) => r.right));
+				const top = Math.min(...rs.map((r) => r.top));
+				const bottom = Math.max(...rs.map((r) => r.bottom));
+				// What is drawn: cut by each box between the text and the row that clips it (ellipsis lines).
+				for (let p: HTMLElement | null = el; p && p !== row.parentElement; p = p.parentElement)
+					if (getComputedStyle(p).overflowX !== 'visible') {
+						const c = p.getBoundingClientRect();
+						left = Math.max(left, c.left);
+						right = Math.min(right, c.right);
+					}
+				const text = n.textContent.trim().slice(0, 24);
+				if (left < box.left - 0.5 || right > box.right + 0.5)
+					over.push(
+						`${text}: past its row (${Math.round(left)}..${Math.round(right)} in ${Math.round(box.left)}..${Math.round(box.right)})`
+					);
+				// A control laid over the card on purpose (a tile's Add on its art) may cover the rest; its own label is
+				// checked against the row only.
+				const own = controls.find((c) => c.contains(n));
+				if (own && getComputedStyle(own).position === 'absolute') continue;
+				for (const c of controls) {
+					if (c.contains(n)) continue;
+					const r = c.getBoundingClientRect();
+					const hit = left < r.right - 0.5 && right > r.left + 0.5 && top < r.bottom - 0.5 && bottom > r.top + 0.5;
+					const at = `${Math.round(left)}..${Math.round(right)} × ${Math.round(top)}..${Math.round(bottom)}`;
+					const of = `${Math.round(r.left)}..${Math.round(r.right)} × ${Math.round(r.top)}..${Math.round(r.bottom)}`;
+					const name = `${c.tagName.toLowerCase()}${c.className ? '.' + c.className.split(' ')[0] : ''}`;
+					if (hit) over.push(`${text}: under ${name} (${at} in ${of})`);
+				}
+			}
+		}
 		const split: string[] = [];
 		const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
 		const range = document.createRange();
@@ -34,8 +86,8 @@ const measure = (page: Page) =>
 				if (tops.size > 1) split.push(m[0]);
 			}
 		}
-		return { split, wider: document.documentElement.scrollWidth - innerWidth };
-	});
+		return { split, over: [...new Set(over)], wider: document.documentElement.scrollWidth - innerWidth };
+	}, ROWS);
 
 async function open(world: World, path: string): Promise<Page> {
 	const page = await world.openPhone('Sam');
@@ -60,7 +112,9 @@ for (const [name, path, word] of SCREENS) {
 		for (const pct of [130, 200]) {
 			await style.evaluate((s, pct) => (s.textContent = `html { font-size: ${pct}% !important; }`), pct);
 			// Polled: the rows settle a frame after the text size changes.
-			await expect.poll(() => measure(page), { message: `${path} at ${pct} %` }).toEqual({ split: [], wider: 0 });
+			await expect
+				.poll(() => measure(page), { message: `${path} at ${pct} %` })
+				.toEqual({ split: [], over: [], wider: 0 });
 		}
 	});
 }
