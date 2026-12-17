@@ -50,11 +50,12 @@ on:
 permissions:
   contents: read
 
-# Main: one group, so the run in flight finishes and only the newest waiting run is kept (GitHub drops older pending
-# ones); each run tests the newest main, not every merge, and nightly.yml covers main each night. A PR: one group per
-# PR, and a new head cancels its old head's run.
+# Each push to main and each run by hand is its own group, as in ci.yml: a shared group keeps one pending run, so the
+# next push cancelled a waiting one (#5834). A PR: one group per PR, and a new head cancels its old head's run.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || github.ref }}
+  group: >-
+    ${{ github.workflow }}-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || github.ref }}${{
+    (github.event_name == 'workflow_dispatch' || github.event_name == 'push') && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
