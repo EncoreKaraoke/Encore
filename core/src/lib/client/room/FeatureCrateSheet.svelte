@@ -61,9 +61,10 @@
 		e.preventDefault();
 		void goToPlace(resolve('/room/crates'));
 	}
-	// §10: a featured crate under 3 ready songs stays pressed and says so (#5089).
+	// §10: a featured crate under 3 ready songs stays pressed and says so (#5089). "N ready" counts the songs ready
+	// now, as Discover's tile does (#3926, #5806); the 3-song gate counts the ones that can still be made (D-09).
 	const captionOf = (c: CrateSummary) =>
-		c.readyCount < MIN_READY ? f.needs3 : c.id === featuredId ? f.onEveryPhone : f.ready(c.readyCount);
+		c.readyCount < MIN_READY ? f.needs3 : c.id === featuredId ? f.onEveryPhone : f.ready(c.readyNow);
 	const offlineId = $props.id();
 </script>
 
