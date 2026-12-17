@@ -1,5 +1,5 @@
-# The `probe` project and `gate:measured` on every push to main, not on PRs, so PR runs stay cheap. nightly.yml
-# runs both again each night. Advisory: `probes` is not a required check.
+# The `probe` project and `gate:measured` on every push to main, and on a ready PR's head when it touches what the
+# probes cover (#5739). nightly.yml runs both again each night. Advisory: `probes` is not a required check.
 #
 # Hermetic as docs/E2E.md#running-in-docker prescribes: the tests run on an internal Docker network with no route
 # out. Probes that need YouTube carry the `@youtube` tag, are left out here, and still run in nightly.yml.
@@ -7,7 +7,7 @@
 # Actions are pinned by commit SHA (the tag is the comment beside it). No secrets: the token is read-only.
 name: Probes
 
-# An ignore list, not an allow list, so a path nobody thought of still runs the probes.
+# Main: an ignore list, not an allow list, so a path nobody thought of still runs the probes.
 on:
   push:
     branches: [main]
@@ -19,26 +19,96 @@ on:
       - 'LICENSE'
       - '.github/ISSUE_TEMPLATE/**'
       - '.github/pull_request_template.md'
+  # An allow list here, unlike main's: phone and TV UI, the server's room logic, and the probes themselves. A server
+  # change outside it is still probed on the push to main. A draft runs nothing (the `head` job).
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'core/src/routes/**'
+      - 'core/src/lib/components/**'
+      - 'core/src/lib/client/**'
+      - 'core/src/lib/tv/**'
+      - 'core/src/lib/ui/**'
+      - 'core/src/lib/party/**'
+      - 'core/src/lib/server/ws/**'
+      - 'core/src/lib/server/realtime/**'
+      - 'core/src/lib/server/rooms/**'
+      - 'core/src/lib/server/nights/**'
+      - 'core/src/lib/server/singers/**'
+      - 'core/tests/playwright/specs/probe/**'
+      - 'core/tests/playwright/world/**'
+      - 'core/playwright.config.ts'
+      - '.github/workflows/probes.yml'
+      - '.github/scripts/probes-summary.mjs'
+  # By hand, to re-run a head; a ready PR's head needs none.
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# One group per branch: the run in flight finishes, and only the newest waiting run is kept (GitHub drops older
-# pending ones). So each run tests the newest main, not every merge; nightly.yml covers main each night.
+# Main: one group, so the run in flight finishes and only the newest waiting run is kept (GitHub drops older pending
+# ones); each run tests the newest main, not every merge, and nightly.yml covers main each night. A PR: one group per
+# PR, and a new head cancels its old head's run.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   BUN_VERSION: 1.4.3
   PW_IMAGE: mcr.microsoft.com/playwright:v1.56.1-noble
 
 jobs:
+  # A PR run goes ahead only on a ready head that no run has probed yet: a finished, uncancelled run whose `probes` job
+  # reported, or a dispatched one still going. A PR run still going is in this run's group, which has just cancelled it.
+  head:
+    name: head
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      probed: ${{ steps.probed.outputs.probed }}
+    steps:
+      - id: probed
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          BRANCH: ${{ github.head_ref }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          probed=false
+          if [ "$EVENT" = pull_request ]; then
+            # By branch, then by sha: the API's head_sha filter has missed a queued run.
+            runs=$(gh api -X GET "repos/$REPO/actions/workflows/probes.yml/runs" -f branch="$BRANCH" -F per_page=50 --jq \
+              ".workflow_runs[] | select(.head_sha == \"$SHA\" and .id != $RUN_ID)
+                | \"\(.id) \(.status) \(.event) \(.conclusion)\"")
+            while read -r id status event conclusion; do
+              [ -n "$id" ] || continue
+              if [ "$status" != completed ]; then
+                [ "$event" = pull_request ] && continue
+              else
+                case "$conclusion" in success | failure) ;; *) continue ;; esac
+                reported=$(gh api "repos/$REPO/actions/runs/$id/jobs?per_page=100" --jq \
+                  '[.jobs[] | select(.name == "probes" and (.conclusion == "success" or .conclusion == "failure"))] | length')
+                [ "$reported" -gt 0 ] || continue
+              fi
+              echo "Probes already ran on $SHA: run $id ($event, $status)" | tee -a "$GITHUB_STEP_SUMMARY"
+              probed=true
+              break
+            done <<< "$runs"
+          fi
+          echo "probed=$probed" >> "$GITHUB_OUTPUT"
+
   # The image is built once and kept in the Actions cache, so the shards load it instead of each pulling the 787 MB
   # Playwright base from the registry: on some runners that pull crawled (0.4 MB/s) past any step cap (#5710).
   image:
     name: image
+    needs: head
+    if: needs.head.outputs.probed != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     defaults:
@@ -155,8 +225,9 @@ jobs:
 
   probes:
     name: probes
-    needs: run
-    if: always()
+    needs: [image, run]
+    # Reports whenever the image job ran, even when it or a shard failed; a draft or an already-probed head skips it.
+    if: always() && needs.image.result != 'skipped'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
