@@ -521,7 +521,8 @@ frames, and `bun run ui:review` GIFs for anything that moves.
 `ci-worker.yml` (worker) on pull requests (a PR runs only the fast jobs, plus `core-parity` when it touches what
 renders and `core-component` and `core-tv` when it touches client or UI code; the push to `main` runs those three
 for a merged PR whose head did not pass them; a draft PR skips them until it is marked ready),
-an advisory `probes.yml` (the probe set, sharded) on `main`, `lint-cache.yml` on `main` (it saves the eslint
+an advisory `probes.yml` (the probe set, sharded) on `main` and on a ready PR that touches phone or TV UI, room
+logic or the probes, `lint-cache.yml` on `main` (it saves the eslint
 cache a PR's `core-lint` starts from), `cache-cleanup.yml` (it deletes a closed PR's Actions caches, so they don't
 crowd out main's under the 10 GB limit), plus a daily `nightly.yml` and a twice-monthly `ml.yml`. `handoff.yml`
 runs `check-handoff` on every PR and every edit of its body: each design ID the body and the tests cite exists, the pinned prototypes match their hashes,

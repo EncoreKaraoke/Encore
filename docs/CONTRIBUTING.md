@@ -73,7 +73,9 @@ a large machine the workers run out of memory.
   carries phone and TV frames and the [UI checklist](UI-CHECKLIST.md).
 
 Reviewers check the docs and comment lines on every pull request, and the docs get a sweep once a week for
-anything that has drifted from the code.
+anything that has drifted from the code. They read every check run on the head, the advisory ones included: a
+ready PR that touches phone or TV UI, room logic or the probes gets its `probes` run by itself
+([E2E.md](E2E.md#probes-on-github)), so nobody dispatches Probes by hand except to re-run a head.
 
 ## Merging
 

@@ -39,15 +39,20 @@ parity tests and Markdown, or `ci.yml` itself. A push to main runs it always.
 
 `.github/workflows/probes.yml` runs `--project=probe` in seven shards and a `probe slow` job for the slowest specs (`SLOW_PROBES` in
 `playwright.config.ts`, picked by `PROBE_SLOW`), plus `gate:measured`, on every push to `main`
-(not on pull requests; `nightly.yml` runs both again each night) that changes more than docs, Markdown or the worker (its `paths-ignore`). It runs them
+that changes more than docs, Markdown or the worker (its `paths-ignore`); `nightly.yml` runs both again each night. It runs them
 in the Playwright image on an internal Docker network, as [Running in Docker](#running-in-docker) prescribes. Its
 `probes` job lists every failure by file:line in the run summary, then the flaky tests. Each shard's
 `probes-<job>` artifact holds the HTML report, `results.json` and every test's `core.log`. The check is advisory,
 not required.
 
-**A PR's CI runs no probes.** Run locally only the specs the PR touches, or that exercise a path it changes (grep the probes for the changed functions and UI actions). A
-failure there that also fails on `main`, or a flaky test in a spec this PR doesn't add or change, is not the
-PR's.
+**On a pull request** the same run starts by itself on each ready head that touches what the probes cover: phone and
+TV UI (`routes`, `lib/{components,client,tv,ui,party}`), the server's room logic (`lib/server/{ws,realtime,rooms,nights,singers}`)
+and the probes and their harness (its `pull_request` `paths`). A draft runs none, a new head cancels its old head's run,
+and a head that already has a run (a dispatched one included) is skipped. Reviewers read its `probes` check on the
+head like `core-parity`; dispatch it by hand only to re-run a head. A PR outside those paths is probed on the push to
+`main`. Locally, run only the specs the PR touches, or that exercise a path it changes (grep the probes for the
+changed functions and UI actions). A failure that also fails on `main`, or a flaky test in a spec this PR doesn't add
+or change, is not the PR's.
 
 A probe that needs YouTube cannot pass on a network with no route out. End its title with `@youtube`: the
 hermetic run leaves it out and lists it, and `nightly.yml`, which has a network, still runs it.
