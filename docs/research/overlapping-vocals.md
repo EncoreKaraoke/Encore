@@ -8,25 +8,31 @@ highlight every concurrent line at the same time, accurately? What would it take
 
 ## 1. Answer in short
 
-- **Timing a second line is a text problem first, an audio problem second.** If the lyric sheet says which lines
-  belong to which voice, decoding **each voice's lines as its own monotone path** over the same vocal stem times
-  concurrent lines well: 74 % of lines start within 0.3 s on 21 real songs from MedleyVox (§5.2). Today's single path
-  over all lines gets 41 %. This needs no new model and costs one extra Viterbi pass per voice (milliseconds).
-- **A lead/backing ("karaoke") split doesn't time lines better than that.** It's 65 % within 0.3 s on the same lines.
-  It does *detect* when a second voice sings without any text (frame precision 0.96, recall 0.65), but it costs about
-  **4x song length on 10 CPU cores**. The best licence-clean model is GPL-3.0 pickle weights.
-- **Speaker diarization doesn't solve it.** The permissive, overlap-native Nemotron-3-Diarization is fast (under 0.1x song
-  length) but finds only 22 % of concurrent frames. It finds **none** of the same-singer harmonies in tfr-mayday, the
-  most common kind of backing vocal. pyannote is gated behind a token, and published singing results for it are 70 %
-  DER or worse.
-- **Short echoes, ad-libs and call-backs are the hard part.** On three full songs with human line truth, no automatic
-  arm timed them reliably. All arms were 2-4 s off, often stretched across a gap, because these lines are short and
-  quiet and often repeat the lead's own words (§5.3). Where a source carries their timing (Apple-style TTML `x-bg`
-  spans, reviewed to ±100 ms in the AMLL TTML database), that timing is the only trustworthy one.
-- **Direction:** make voices first-class in the lyric document (`voice` and `role` per line), let lines of different
-  voices overlap, and time each voice separately. Keep source timing for backing lines when a source has it, and keep
-  bracketed backing **in place, untimed** (proposal 48's behaviour) when it doesn't. Separation and diarization stay
-  out of the default pipeline. §7 lists what was rejected and why.
+Two rounds. Round 1 (§5.1-5.4) measured MedleyVox clips and three full songs. Round 2 (§5.5) re-scored every arm on
+**7 full songs with human-checked truth** for 104 backing spans. **Round 2 reverses round 1's headline**, and the
+direction below is round 2's.
+
+- **Today's single path already times bracketed backing well, but in sequence.** It decodes the backing words where
+  the sheet puts them, inside one monotone path, and starts 84 % of backing spans within 1 s of the human edge
+  (median 0.16 s; 0.51 s on the truly concurrent ones). But it can never show two lines at once: 0 of 29 concurrent
+  spans come out concurrent.
+- **A separate decode of the lead alone (with the worker's `<star>` column) supplies the concurrency, and helps the
+  lead.** Pairing today's backing times with a starred lead-only path puts 19 of 29 concurrent spans on screen
+  together with their lead (15 false of 49 solo spans). Lead onsets improve over 7 songs (MAE 0.26 → 0.19 s;
+  within 0.3 s 89 → 93 %), though not on every song.
+- **A backing voice decoded as its own path over the whole song fails.** On full songs a few backing words have nothing
+  to anchor them, and the path lands on the lead singing similar sounds: median onset error 32 s (12 s with
+  `<star>`). Round 1's 74 % within 0.3 s held only on 20-second clips where both voices sing densely. Re-decoding
+  each backing span in a ±2 s window around today's placement is also worse (median 1.6 s).
+- **No karaoke split helps.** 10 lead/backing models (UVR MDX/VR, BVE, the Mel and BS RoFormers) on the same 7 songs:
+  the best one's backing stem times spans at a median 0.60 s (61 % within 1 s), worse than today's path. They cost
+  0.4-8.7x song length on CPU, and the weights are GPL-3.0 at best (anvuew), otherwise unlicensed or non-commercial.
+- **Diarization doesn't solve it** (Nemotron recall 0.22, blind to self-harmony; pyannote needs a gated token and was
+  not run). **Echoes stay hard**: tfr-mayday's echo lines are still 2.2 s off (median) on every arm.
+- **Direction:** voices and backing become first-class in the lyric document. The backing keeps the time today's path
+  gives it (or the source's own time, from TTML `x-bg`), and the lead is also decoded alone with `<star>`. A backing
+  line is shown as concurrent where its span overlaps the lead's. No new model, no separation. §6 and §7 have the
+  details and what was rejected.
 
 ## 2. What Encore does today: one voice at every layer
 
@@ -268,31 +274,179 @@ Errors are onset / offset in seconds. W1 was never clearly better than W2, so it
 A karaoke pass would take a song from about 0.5x to about 4.5x its length on CPU, against the worker-speed goal of
 ≤ 0.5x.
 
+### 5.5 Round 2 (E4): seven full songs with human-checked truth
+
+**Songs.** Seven full mixes in five genres, each with backing lines, ad-libs or a second singer:
+
+| Id | Song | Genre | What overlaps | Licence |
+|---|---|---|---|---|
+| `tfr-mayday` | bench fixture | pop | echo lines | bench |
+| `tom-orlando` | Tom Orlando, "The One (feat Tina G)" | R&B | duet, call-backs, ad-libs | CC BY-ND |
+| `ridgway` | Ridgway, "Fire Inside" | reggae | backing answers | CC BY-ND |
+| `wordsmith` | Wordsmith, "The Statement" | hip-hop | hook backing, ad-libs | CC BY-ND |
+| `hila` | HILA, "Give Me The Same" | pop | backing answers | CC BY-ND |
+| `color-out` | Colour Out, "Falling Star" | rock | backing echoes of the lead | CC BY-NC-ND |
+| `rxbyn` | Rxbyn, "Bad Side" | R&B | stacked backing under the lead | CC BY |
+
+The six Jamendo songs are in [Jam-ALT](https://huggingface.co/datasets/jamendolyrics/jam-alt) and JamendoLyrics, so
+their audio is public and nothing but timings is committed.
+
+**Truth.** [`overlapping-vocals-truth.json`](overlapping-vocals-truth.json) holds, per song, every lead line's onset and
+span and every backing span (one per parenthesised group): onset, offset, the source of each edge, whether it is
+words or a vocable, and whether it is concurrent with the lead. It has no lyric text and no audio. Each edge has a
+source:
+
+- **human:** a human-corrected timing. These are Jam-ALT line edges where the line is all backing, JamendoLyrics word
+  annotations matched to Jam-ALT's parenthesised tokens, or the bench's caption truth for Mayday.
+- **eye:** read from a mid/side spectrogram with the RMS envelope and the human word marks drawn on it. These are
+  edges that no human annotation covers (mostly vocables and Orlando's ad-libs). They are about ±0.2 s at best.
+- **unknown:** no edge was trustworthy enough to keep.
+
+The agent that did this can't play audio, so no edge was set by listening. Every number below uses human edges
+only; eye edges are kept in the file for the next pass. Of 104 backing spans, 29 are known concurrent with the lead,
+49 are known solo, and 26 are unknown:
+
+| Song | Backing spans | Concurrent | Unknown |
+|---|---|---|---|
+| tfr-mayday | 5 | 0 | 0 |
+| tom-orlando | 40 | 17 | 20 |
+| ridgway | 16 | 2 | 0 |
+| wordsmith | 15 | 1 | 2 |
+| hila | 10 | 1 | 0 |
+| color-out | 10 | 1 | 4 |
+| rxbyn | 8 | 7 | 0 |
+
+**Arms.** All decode the Demucs vocal stem with the worker's CTC aligner. P0 is the raw `generate()` path, without
+the worker's repair ladder.
+
+- **P0 (today):** one path over every line, with bracketed backing in sheet order.
+- **P2 (round 1's proposal):** the lead lines as one path and the backing spans as a second path, both over the whole
+  song.
+- **P2s:** as P2, with the `<star>` column in both paths.
+- **H0:** each backing span re-decoded, starred, in a ±2 s window around its P0 placement. This was added after P2
+  failed.
+- **INLINE:** proposal 48's behaviour. The backing is untimed and drawn inside its host lead line, so it takes the
+  host's span.
+- **P1 / H1 (per karaoke model):** P2s or H0 run on the model's backing stem instead of the vocal stem.
+- **P0@P2s:** P0's backing times, but the line counts as concurrent where its P0 span overlaps the P2s lead span.
+
+**Backing timing.** n = 61 human onsets and 84 human offsets:
+
+| Arm | Onset median | ≤ 0.3 s | ≤ 1 s | > 2 s | Concurrent hit / missed | False concurrent (of 49 solo) |
+|---|---|---|---|---|---|---|
+| **P0 today** | **0.16 s** | **57 %** | **84 %** | 8 % | 0 / 29 | 0 |
+| P2 per voice | 32.28 s | 0 % | 2 % | 97 % | 29 / 0 | 48 |
+| P2s per voice, starred | 12.10 s | 16 % | 18 % | | 27 / 2 | 40 |
+| H0 ±2 s re-decode | 1.62 s | 33 % | 44 % | | 28 / 1 | 42 |
+| INLINE (proposal 48) | 2.73 s | 0 % | 2 % | | 29 / 0 | 49 |
+| **P0@P2s** | as P0 | as P0 | as P0 | as P0 | **19 / 10** | **15** |
+
+- **P0's offsets:** median 0.47 s, 67 % within 1 s.
+- **P0 on concurrent spans:** onset median 0.51 s, 35 % within 0.3 s, 82 % within 1 s.
+- **P0 on solo spans:** onset median 0.07 s, 69 % within 0.3 s.
+- **P0 per song (onset median):** Wordsmith 0.04 s, Ridgway 0.08 s, HILA 0.14 s, Rxbyn 0.64 s, Orlando 0.89 s,
+  Mayday 2.20 s. Colour Out has no human onsets.
+- The concurrency counts in the P2, P2s, H0 and INLINE rows are near-trivial: their backing spans sprawl across lead
+  lines, so they flag almost every span concurrent.
+- **Why P2 fails on full songs:** a backing path holds a few words spread over four minutes. With little to anchor
+  it, it settles wherever the lead sings similar sounds. In Rxbyn it put the backing about 85 s early. Round 1's
+  20-second MedleyVox clips had dense backing on both sides, which hid this.
+
+**Lead timing.** n = 419 lead onsets:
+
+| Lead path | Median | Mean | ≤ 0.3 s |
+|---|---|---|---|
+| P0 (lead and backing in one path) | 0.04 s | 0.26 s | 89 % |
+| P2 lead alone | 0.04 s | 0.38 s | 90 % |
+| **P2s lead alone, starred** | **0.04 s** | **0.19 s** | **93 %** |
+
+Per-song lead onset MAE in seconds:
+
+| Song | P0 | P2 | P2s |
+|---|---|---|---|
+| color-out | 1.150 | 1.113 | 0.613 |
+| hila | 0.057 | 0.129 | 0.058 |
+| ridgway | 0.033 | 1.709 | 0.217 |
+| rxbyn | 0.113 | 0.143 | 0.130 |
+| tfr-mayday | 0.358 | 0.244 | 0.228 |
+| tom-orlando | 0.393 | 0.266 | 0.264 |
+| wordsmith | 0.039 | 0.038 | 0.029 |
+
+Taking the backing out of the lead path helps where the backing pulled the lead (Colour Out, Mayday, Orlando). It
+hurts where the backing words were the anchor between lead phrases: Ridgway gets 7x worse, and HILA and Rxbyn get
+slightly worse. Round 1's "holds or improves the lead" does not hold on every song.
+
+**Karaoke models** (lead/backing splits run on the Demucs vocals; the backing stem is the quieter output). These
+were measured only, never shipped:
+
+| Model | Frame P | Frame R | Phrases found (of 19) | False phrases | P1 onset median / ≤ 1 s | H1 onset median / ≤ 1 s | Runtime (x song) | Licence finding |
+|---|---|---|---|---|---|---|---|---|
+| UVR 6_HP-Karaoke (VR) | 0.05 | 0.73 | 12 | 188 | 16.94 s / 8 % | 1.51 s / 46 % | 0.91x | none stated |
+| frazer-becruily (Mel RoFormer) | 0.05 | 0.72 | 11 | 174 | 14.74 s / 8 % | 1.57 s / 41 % | 8.65x | none; author says non-commercial |
+| UVR_MDXNET_KARA | 0.08 | 0.69 | 11 | 190 | 35.52 s / 2 % | 0.89 s / 56 % | 0.41x | none stated |
+| UVR_MDXNET_KARA_2 | 0.11 | 0.68 | 11 | 161 | 11.73 s / 13 % | 0.60 s / 61 % | 0.61x | none stated |
+| UVR BVE-4B-1 (VR) | 0.06 | 0.68 | 14 | 147 | 14.30 s / 10 % | 0.85 s / 56 % | 0.67x | none stated |
+| Mel RoFormer karaoke (gabox v2) | 0.11 | 0.66 | 11 | 135 | 24.13 s / 3 % | 1.42 s / 39 % | 2.82x | not stated |
+| Mel RoFormer karaoke (aufr33/viperx) | 0.09 | 0.64 | 11 | 162 | 24.95 s / 8 % | 1.82 s / 38 % | 1.97x | not stated |
+| UVR 5_HP-Karaoke (VR) | 0.05 | 0.63 | 9 | 189 | 14.90 s / 10 % | 1.66 s / 36 % | 0.83x | none stated |
+| Mel RoFormer karaoke (becruily) | 0.10 | 0.62 | 11 | 125 | 12.45 s / 11 % | 1.26 s / 46 % | 2.61x | none stated; author's sibling model is non-commercial |
+| anvuew (BS RoFormer) | 0.03 | 0.40 | 9 | 149 | 28.65 s / 0 % | 1.70 s / 34 % | 5.09x | GPL-3.0 |
+
+- **Detection:** frames and phrases are measured against the human backing spans, pooled over the seven songs.
+  Precision is low partly because Jam-ALT doesn't transcribe every harmony, so some "false" backing is real but
+  unwritten.
+- **Timing:** every model's best arm is worse than P0 (0.16 s, 84 % within 1 s).
+- **Runtime:** the separation alone, on top of today's pipeline, on a shared 10-core host. Ridgway's frazer-becruily
+  run was paused under load and is left out.
+- **Licences:** the UVR files carry no licence ("UVR model; no explicit licence" in the model list), so none is
+  commercial-clean.
+
+**AMLL backing truth.** The AMLL bench songs' audio is commercial and isn't in the bench release, so they can't be
+scored here. A source-side sample of the [AMLL TTML database](https://github.com/Steve-xmh/amll-ttml-db) (every 11th
+file, 319 of 3,507 TTMLs) gives these counts:
+
+- **Backing:** 20 % of songs have `x-bg` spans. Of the 578 spans, 67 % overlap a main line (63 % their own host
+  line). Median length is 1.60 s.
+- **Second singers:** 18 % of songs have more than one singing agent. 38 % of the 894 adjacent line pairs with
+  different agents overlap.
+
+So source-timed backing and overlapping agents are common in the sources Encore imports. That supports keeping
+source timing first, and is the reason phase 0 needs the owner's AMLL audio to score per-agent paths.
+
 ## 6. What this means
 
-1. The cheapest accurate step is structural: **voices in the document, one path per voice**. That's what E2 rewards,
-   it costs nothing at runtime, and it improves the lead.
-2. **Lines that have their own voice in the source** (duet parts, TTML agents) are long enough to time separately
-   (E2).
-3. **Backing lines that a source times** (TTML `x-bg`, word-timed sheets) should keep that timing. Re-alignment
-   should only correct the offset, because E3 shows we can't time short echoes ourselves.
-4. **Backing lines known only from brackets** stay **in place, untimed**, inside their host line as proposal 48 draws
-   them. Claiming a separate time we can't measure would light the wrong words.
-5. Audio-only concurrency detection (karaoke split, diarization) is either too slow on CPU or blind to self-harmony.
-   It isn't needed for any of 1-4.
+Round 2 replaces round 1's reading of §5.1-5.3:
+
+1. **Source timing first.** TTML `x-bg` spans and agents (about one song in five in the AMLL sample) keep their
+   source times. Re-alignment only corrects the offset.
+2. **Bracketed backing keeps today's single-path time.** It is the best backing timing measured (median 0.16 s),
+   and it costs nothing new. It is **not** untimed in place (INLINE: median 2.73 s), and it does **not** get its own
+   whole-song path (P2: median 32 s).
+3. **Add a starred lead-only decode for concurrency.** A backing span is concurrent where its P0 span overlaps the
+   lead span from this decode: 19 of 29 found, 15 false of 49. The decode is one extra Viterbi pass over emissions the
+   worker already has, and it doesn't need the bracket text.
+4. **Which lead time to show is open.** The lead-only path helps on average (MAE 0.26 → 0.19 s) but regresses Ridgway
+   (0.03 → 0.22 s). Showing it needs a per-song or per-line rule, chosen on the bench.
+5. **Per-voice paths only for dense voices.** A duet part or TTML agent that sings many lines is the case E2 rewards.
+   It is unvalidated on full songs, so phase 0 measures it on the owner's AMLL agent songs before it ships.
+6. **No separation or diarization.** Neither is needed for 1-5. No karaoke model beats P0 at timing, and none has a
+   commercial-clean licence.
 
 ## 7. Rejected alternatives
 
 | Option | Why not (now) |
 |---|---|
-| Karaoke split (anvuew) in the default pipeline | About 4x song length on CPU; doesn't beat per-voice decode for timing (E2); GPL-3.0 pickle weights. Revisit as an opt-in on GPU boxes for detection |
-| `UVR_MDXNET_KARA_2` (cheap karaoke) | Recall 0.39, 0.15 on duets; no licence |
+| Backing as its own path over the whole song (round 1's P2) | Median onset error 32 s on full songs (12 s starred); the path lands on look-alike lead audio (E4) |
+| Windowed re-decode around today's placement (H0) | Median 1.62 s, worse than not re-decoding (E4) |
+| Untimed backing inside the host line (INLINE, proposal 48) | Median 2.73 s; marks every backing line concurrent (E4) |
+| Karaoke split (anvuew) in the default pipeline | 4-5x song length on CPU; worse than today's path for timing (E2, E4); GPL-3.0 pickle weights |
+| Any of the 9 other karaoke models (UVR MDX/VR, BVE, Mel RoFormers) | Best timing 0.60 s median, worse than today's 0.16 s; no licence stated, or non-commercial (E4) |
 | Nemotron-3-Diarization | Fast and permissive, but recall 0.22 and 0 on same-singer harmony (Mayday) |
 | pyannote 3.1 / community-1 | Gated behind a token (the reason proposal 35 never ran it); 70 % DER on singing in the literature |
 | DiariZen, Sortformer v1, ECAPA2, frazer-becruily karaoke | Non-commercial or no licence |
 | Stereo side/mid cue | P 0.57 / R 0.47 on Mayday, the only stereo song measured |
 | Windowed re-alignment of short backing lines (W1-W3) | 2-4 s errors on real songs (E3) |
-| Joint two-path Viterbi | No implementation exists; per-voice paths already score 74 % |
+| Joint two-path Viterbi | No implementation exists; full-song per-voice paths already fail (E4) |
 
 ## 8. Limits
 
@@ -300,11 +454,21 @@ A karaoke pass would take a song from about 0.5x to about 4.5x its length on CPU
   separation leakage.
 - E2's timing truth comes from the same aligner on isolated stems (§5).
 - E3 has seven concurrent lines. It shows that short backing fails, not by how much on average.
+- **E4's truth was not set by listening.** Its human edges come from Jam-ALT, JamendoLyrics and the bench captions.
+  Its eye edges come from spectrograms, are about ±0.2 s at best, and are excluded from every E4 number. 26 of 104
+  spans have no trusted edge, and Colour Out has no human onsets. A listening pass would raise n, mostly on vocables
+  and ad-libs.
+- **E4's truth file is generated.** A script matched Jam-ALT's parenthesised tokens to the JamendoLyrics words, and
+  three songs got a manual pass on top. Mismatches remain possible where an echo repeats the lead's words; three
+  such lines in Colour Out were caught and dropped.
+- **E4's H0 and P0@P2s arms were designed after P2's results were seen.** Treat their numbers as a lead for the bench,
+  not a validated result.
+- **P0 is the raw `generate()` path.** The worker's repair ladder may move both the P0 and the lead numbers.
 - Not run:
-  - pyannote (no token).
-  - frazer-becruily and the Mel karaoke models (licences).
+  - **pyannote:** skipped. It is gated behind a sign-in token, and this study used none.
   - Multi-pitch trackers.
-  - The AMLL bench songs' `x-bg` truth (their audio is not in the bench release).
+  - **The AMLL bench songs' `x-bg` and agent truth:** their audio is commercial and only on the owner's machine. E4
+    counts the TTML side only.
 - Runtime is from one busy shared host. A dedicated desktop CPU or a GPU will be several times faster; ratios between
   stages should hold.
 
@@ -318,4 +482,7 @@ A karaoke pass would take a song from about 0.5x to about 4.5x its length on CPU
   33.5 % multi-singer segments; audio fetched from YouTube.
 - **[JamendoLyrics MultiLang](https://huggingface.co/datasets/jamendolyrics/jamendolyrics):** human word and line
   timings, per-song CC licences. Use it as the "single-voice timing must not regress" check.
-- **The bench's AMLL TTML songs:** real `x-bg` and agent truth, once `amll.py` keeps it.
+- **The bench's AMLL TTML songs:** real `x-bg` and agent truth, once `amll.py` keeps it. Phase 0's per-agent check runs
+  here.
+- **[Jam-ALT](https://huggingface.co/datasets/jamendolyrics/jam-alt):** human-corrected lines that mark backing with
+  parentheses. Its overlap with JamendoLyrics gave E4's seven-song truth, and more songs from it can extend that.
