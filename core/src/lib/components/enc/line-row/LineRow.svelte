@@ -485,13 +485,12 @@
 		flex: 1 1 0;
 		min-width: 0;
 	}
-	/* C-ROW-08, R4A-19 (app.css `.qi .tx b`): every row's title wraps in full, never cut off with "…". `hyphens`
-	   (app.html's `lang="en"`) hyphenates where the browser can; capitalised words it leaves alone, so "Superstition"
-	   still breaks mid-word without one. */
+	/* C-ROW-08, R4A-19 (app.css `.qi .tx b`): every row's title wraps in full at its spaces. RoT §3.9.8: a word is
+	   never split, so one wider than the line ("Superstition" at 320 × 130 %) is cut there with "…". */
 	.tx b {
 		display: block;
-		overflow-wrap: anywhere;
-		hyphens: auto;
+		overflow-x: clip;
+		text-overflow: ellipsis;
 	}
 	/* A room song (D-12 `forRoom`): People after the title, in its line, so inline (Preflight makes an svg a block). */
 	.tx b :global(.room) {

@@ -198,7 +198,12 @@
 		display: grid;
 		flex: 1;
 		min-width: 0;
-		overflow-wrap: anywhere;
+		grid-template-columns: minmax(0, 1fr);
+	}
+	/* RoT §3.9.8: title and artist wrap at spaces; a word wider than the line is cut with "…", never split. */
+	.song > span:last-child > * {
+		overflow-x: clip;
+		text-overflow: ellipsis;
 	}
 	.song b {
 		font-family: var(--enc-font-family-sign);

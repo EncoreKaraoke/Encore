@@ -39,10 +39,13 @@
 		background: radial-gradient(90% 60% at 50% 0%, var(--enc-color-surface-raised), var(--enc-color-surface-sunken));
 		box-shadow: var(--enc-glow-sm);
 		scroll-snap-align: center;
+		container-type: inline-size;
 	}
+	/* RoT §3.9.8: lines wrap at spaces; a word wider than the card is cut with "…", never split. */
 	p {
 		margin: 0;
-		overflow-wrap: anywhere;
+		overflow-x: clip;
+		text-overflow: ellipsis;
 	}
 	/* The prototype's `span.small`: the card's own text colour; only the line under it is muted. */
 	.label {
@@ -53,8 +56,12 @@
 		font-family: var(--enc-font-family-sign);
 		font-weight: var(--enc-font-weight-black);
 		font-stretch: condensed;
-		font-size: var(--enc-font-size-phone-heading);
+		/* At large text the sign face shrinks to the card, so "Brightside" (3.7 em wide) stays whole at 320 × 200 %;
+		   at 100 % the cap is far above the heading size. The neon copy behind spills past the line, so it is never
+		   clipped. */
+		font-size: min(var(--enc-font-size-phone-heading), 26cqi);
 		line-height: var(--enc-font-line-height-tight);
+		overflow-x: visible;
 	}
 	/* Not `.sub`: ResponsiveSheet styles any `.sub` on the page globally. */
 	.line {

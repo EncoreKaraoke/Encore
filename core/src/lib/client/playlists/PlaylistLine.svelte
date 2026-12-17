@@ -59,13 +59,16 @@
 		display: grid;
 		flex: 1;
 		min-width: 0;
+		grid-template-columns: minmax(0, 1fr);
 	}
 	b {
 		font-family: var(--enc-font-family-sign);
 		font-weight: var(--enc-font-weight-bold);
 		font-stretch: condensed;
 		font-size: var(--enc-font-size-phone-label);
-		overflow-wrap: anywhere;
+		/* RoT §3.9.8: wraps at spaces; a word wider than the line is cut with "…", never split. */
+		overflow-x: clip;
+		text-overflow: ellipsis;
 	}
 	.n {
 		font-size: var(--enc-font-size-phone-small);

@@ -101,7 +101,13 @@
 	.srow {
 		font-size: var(--enc-font-size-phone-body);
 		line-height: var(--enc-font-line-height-body);
-		overflow-wrap: break-word;
+	}
+	/* RoT §3.9.8: names wrap only at spaces; a word wider than its line is cut with "…", never split. */
+	.tile b,
+	.srow .tx b,
+	.srow .tx .ar {
+		overflow-x: clip;
+		text-overflow: ellipsis;
 	}
 	.tags {
 		display: flex;
@@ -177,8 +183,8 @@
 		background: var(--enc-color-surface-base);
 		min-width: 0;
 		/* DL-BLD-79 (#4449 review): the text never shrinks below its longest word, so when that word and Add don't fit on
-		   one line (G-07 at 320 × 130 %: "Wonderwall", "Winehouse"), Add drops to the row's end under it. Only a word
-		   wider than the row itself breaks, at the row's width (`cqi`), so the row never widens the page. */
+		   one line (G-07 at 320 × 130 %: "Wonderwall", "Winehouse"), Add drops to the row's end under it. A word
+		   wider than the row itself is cut with "…" at the row's width (`cqi`), so the row never widens the page. */
 		flex-wrap: wrap;
 		container-type: inline-size;
 	}
@@ -217,12 +223,13 @@
 		width: 0;
 		min-width: 100%;
 	}
-	.srow .tags :global(.tag) {
+	/* A tile's tag too: "To make" ran past its tile at 320 × 200 % (#5804 review). */
+	.tags :global(.tag) {
 		max-width: 100%;
 		min-width: 0;
 	}
-	.srow .tags :global(.tag .t),
-	.srow .tags :global(.tag .t-short) {
+	.tags :global(.tag .t),
+	.tags :global(.tag .t-short) {
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
