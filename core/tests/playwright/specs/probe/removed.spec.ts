@@ -42,8 +42,8 @@ test('S-08-AT-03 (QA-11): removed on /search, the phone is on /removed in its pl
 	await expect(sam.locator(`${S08} h1`)).toHaveText(en.state.removed.title('Alex'));
 	expect(await sam.evaluate(() => history.length), '/search was replaced, not pushed over').toBe(before);
 	await sam.goBack();
-	// shortcut: `/` is the old home, which is also the join until G-02's switch PR (route-guard.ts JOIN_NOW).
-	await expect(sam).toHaveURL(/\/$/);
+	// `/` is a room page: its cached entry flashes, then the layout asks the guard again and it goes to Join (QA-11).
+	await expect(sam).toHaveURL(/\/join$/);
 	await expect(sam.locator('[data-stand-in], [data-screen="S-08"]')).toHaveCount(0);
 	expect((await sam.request.get('/api/me')).status(), 'no longer in the room').toBe(401);
 });
