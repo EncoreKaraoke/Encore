@@ -370,6 +370,9 @@ function nowOf(
 		canKey: facts.canKey ?? true,
 		// D-05: only while it is paused (T-06's band, G-24's tag).
 		...(pausedBy && { pausedBy: { singerId: pausedBy } }),
+		// #5674: someone else set the key or guide, for the singer's toast and "Sam changed this.".
+		...(playback.keyBy && { keyBy: { singerId: playback.keyBy } }),
+		...(playback.guideBy && { guideBy: { singerId: playback.guideBy } }),
 		...(entry.forRoom && { forRoom: true as const })
 	};
 }

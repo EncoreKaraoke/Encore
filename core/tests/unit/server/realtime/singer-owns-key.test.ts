@@ -110,6 +110,35 @@ test('#5674: someone else’s key and guide play live, but the turn ends remembe
 	expect(ended[1]).toEqual({ keyShift: 1, guideLevel: null });
 });
 
+test('#5674: someone else’s key and guide name who set them, until the singer’s own change or the next song', () => {
+	const { state, deps, send } = room('theo');
+	const maya: HubDeps = { ...deps, actorSingerId: 'maya' };
+	const admin: HubDeps = { ...deps, actorSingerId: undefined };
+	expect(state.playback).toMatchObject({ keyBy: null, guideBy: null });
+	handlePlayerCommand({ cmd: 'key', semitones: 2, entryId: 'maya-song' }, deps, send);
+	handlePlayerCommand({ cmd: 'guide', level: 0.9, entryId: 'maya-song' }, deps, send);
+	expect(state.playback).toMatchObject({ keyShift: 2, keyBy: 'theo', guideLevel: 0.9, guideBy: 'theo' });
+	// A change that moves nothing names nobody new; the admin channel's names no person.
+	handlePlayerCommand({ cmd: 'key', semitones: 2, entryId: 'maya-song' }, admin, send);
+	expect(state.playback.keyBy).toBe('theo');
+	handlePlayerCommand({ cmd: 'guide', level: 0.5, entryId: 'maya-song' }, admin, send);
+	expect(state.playback.guideBy).toBeNull();
+	// The singer's own change, an Undo included, is hers again: the key's name goes, the guide's stays apart.
+	handlePlayerCommand({ cmd: 'guide', level: 0.7, entryId: 'maya-song' }, deps, send);
+	handlePlayerCommand({ cmd: 'key', semitones: 0, entryId: 'maya-song' }, maya, send);
+	expect(state.playback).toMatchObject({ keyShift: 0, keyBy: null, guideBy: 'theo' });
+	// The next song starts naming nobody.
+	handlePlayerCommand({ cmd: 'skip', entryId: 'maya-song' }, maya, send);
+	expect(state.playback).toMatchObject({ currentEntryId: 'theo-song', keyBy: null, guideBy: null });
+});
+
+test('#5674: a locked change names nobody', () => {
+	const { state, deps, send } = room('theo');
+	const locked: HubDeps = { ...deps, roomGate: () => ({ ok: false, code: 'locked', host: HOST }) };
+	handlePlayerCommand({ cmd: 'key', semitones: 2, entryId: 'maya-song' }, locked, send);
+	expect(state.playback).toMatchObject({ keyShift: 0, keyBy: null });
+});
+
 test('the singer’s own key and guide are never locked: the gate is not asked', () => {
 	const { state, deps, toOrigin, send } = room('maya');
 	const locked: HubDeps = { ...deps, roomGate: () => ({ ok: false, code: 'locked', host: HOST }) };

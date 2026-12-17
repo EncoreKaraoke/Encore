@@ -441,6 +441,8 @@ CREATE TABLE `playback_state` (
 	`intro_until` integer,
 	`held_until_ms` integer,
 	`paused_by` text,
+	`key_by` text,
+	`guide_by` text,
 	FOREIGN KEY (`room_id`) REFERENCES `rooms`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint

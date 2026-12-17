@@ -132,7 +132,10 @@ export function sweepGuestNights(app: SweepDeps): void {
 		const live = [
 			...app.presence.online(),
 			...entries.flatMap((e) => [e.singerId, e.partnerId ?? '']),
-			playback.pausedBy ?? ''
+			playback.pausedBy ?? '',
+			// #5674: whoever set the key or guide of the song on now, which its singer's sheet names.
+			playback.keyBy ?? '',
+			playback.guideBy ?? ''
 		];
 		const gone = app.singers.pruneIdleGuests(app.now() - GUEST_NIGHTS_RETENTION_MS, live);
 		// A cheer on the song on now, held in memory, would name them when it is written (#5617).

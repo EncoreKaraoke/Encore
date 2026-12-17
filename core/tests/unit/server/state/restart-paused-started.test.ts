@@ -83,6 +83,21 @@ test('"Paused by Jo" outlives a restart', () => {
 	expect(snap.now?.pausedBy).toEqual({ singerId: 'jo' });
 });
 
+test('#5674: who else set the key outlives a restart, on `now.keyBy`', () => {
+	const b = box();
+	handlePlayerCommand({ cmd: 'play' }, b.deps(b.state, true));
+	handlePlayerCommand({ cmd: 'key', semitones: 2, entryId: 'theo' }, b.deps(b.state, true, 'jo'));
+	const after = b.reboot();
+	expect(after.playback).toMatchObject({ keyShift: 2, keyBy: 'jo', guideBy: null });
+	const snap = buildRoomSnapshot(
+		{ type: 'queue:sync', rev: after.rev, entries: [...after.entries], media: [...b.mediaById.values()] },
+		after.playback,
+		{ roomId: 'room', code: 'ABC123', viewer: undefined, tvStatus: 'ok', now: 1_000_000, cheers: EMPTY_CHEERS }
+	);
+	expect(snap.now?.keyBy).toEqual({ singerId: 'jo' });
+	expect(snap.now?.guideBy).toBeUndefined();
+});
+
 test("a song singing when core restarts is confirmed again: at once with no TV back, on the TV's start with one", () =>
 	withFakeTimers(() => {
 		const b = box();

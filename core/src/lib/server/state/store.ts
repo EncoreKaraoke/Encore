@@ -131,7 +131,9 @@ export class AuthoritativeState {
 					isPlaying: false,
 					introUntil: null,
 					heldUntilMs: null,
-					pausedBy: null
+					pausedBy: null,
+					keyBy: null,
+					guideBy: null
 				};
 				this.#positionAt = null;
 			}

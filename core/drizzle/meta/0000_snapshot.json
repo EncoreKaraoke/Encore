@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "4e4d3071-e24d-499a-bf81-08fdfbf87bd8",
+  "id": "01185553-59f4-4b12-82aa-1c65567d906f",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account_merges": {
@@ -3166,6 +3166,20 @@
         },
         "paused_by": {
           "name": "paused_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "key_by": {
+          "name": "key_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "guide_by": {
+          "name": "guide_by",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

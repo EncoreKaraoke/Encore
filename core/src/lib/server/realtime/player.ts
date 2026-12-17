@@ -69,6 +69,8 @@ const EPHEMERAL_RESET = {
 	heldUntilMs: null,
 	startedAt: null,
 	pausedBy: null,
+	keyBy: null,
+	guideBy: null,
 	bakedKey: 0
 } as const satisfies Partial<PlaybackState>;
 
@@ -675,7 +677,7 @@ export interface SkippedAs {
 	paused: boolean;
 	pausedBy: string | null;
 	/** The key and guide the room had set it to (#5674), which its Undo keeps rather than the turn's own (#5743). */
-	sound: Pick<PlaybackState, 'keyShift' | 'guideLevel' | 'bakedKey'>;
+	sound: Pick<PlaybackState, 'keyShift' | 'guideLevel' | 'bakedKey' | 'keyBy' | 'guideBy'>;
 }
 
 /** The song on stage as `SkippedAs`, read before the skip moves the stage on. A failure hold reads as playing, as its
@@ -683,7 +685,13 @@ export interface SkippedAs {
 export function skippedAs(deps: HubDeps, positionSec: number): SkippedAs {
 	const p = deps.state.playback;
 	const intro = p.startedAt == null && !p.heldUntilMs;
-	const sound = { keyShift: p.keyShift, guideLevel: p.guideLevel, bakedKey: p.bakedKey };
+	const sound = {
+		keyShift: p.keyShift,
+		guideLevel: p.guideLevel,
+		bakedKey: p.bakedKey,
+		keyBy: p.keyBy ?? null,
+		guideBy: p.guideBy ?? null
+	};
 	return { positionSec, intro, paused: !intro && !p.isPlaying && !p.heldUntilMs, pausedBy: p.pausedBy ?? null, sound };
 }
 
@@ -769,6 +777,14 @@ function keepOwnSound(
 		return;
 	}
 	if (!othersSong) Object.assign(room.ownSound, change);
+}
+
+/** #5674: who `soundBy` names for a key or guide change. Someone else's that moves the value names its sender (none for
+ *  the admin channel's); the turn's own clears it, so the singer's sheet stops saying "Sam changed this."; someone
+ *  else's that moves nothing keeps whoever it named. */
+function soundBy(deps: HubDeps, othersSong: boolean, moved: boolean, was: string | null | undefined): string | null {
+	if (!othersSong) return null;
+	return moved ? (deps.senderSingerId ?? deps.actorSingerId ?? null) : (was ?? null);
 }
 
 /** The D-01 code a refused player command answers with; the old wire's sender hears `player:stale`/`player:locked`. */
@@ -914,7 +930,8 @@ export function handlePlayerCommand(
 			const keyShift = clampKeyShift(cmd.semitones);
 			if (keyShift !== state.playback.keyShift) deps.onKeyChanged?.(cur.id);
 			keepOwnSound(deps, cur.id, othersSong, { keyShift });
-			state.setPlayback({ keyShift });
+			const { keyShift: was, keyBy } = state.playback;
+			state.setPlayback({ keyShift, keyBy: soundBy(deps, othersSong, keyShift !== was, keyBy) });
 			// #5645: a TV that can't shift live swaps to the key's made file, or plays on in the key it has.
 			if (deps.tvCanKey?.() === false) state.setPlayback({ bakedKey: heardKey(deps, cur.mediaId) });
 			break;
@@ -940,7 +957,8 @@ export function handlePlayerCommand(
 			}
 			const guideLevel = clampGuideLevel(cmd.level);
 			keepOwnSound(deps, cur.id, othersSong, { guideLevel });
-			state.setPlayback({ guideLevel });
+			const { guideLevel: was, guideBy } = state.playback;
+			state.setPlayback({ guideLevel, guideBy: soundBy(deps, othersSong, guideLevel !== was, guideBy) });
 			break;
 		}
 	}

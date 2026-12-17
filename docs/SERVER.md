@@ -1123,10 +1123,16 @@ queue and playback state was actually lost.
   second `turn.you-up` (`isResumed`). It is `undo_expired` once the song on stage is no longer that next turn, and it
   is its maker's, or anyone's who may skip.
 
-  A pause also records who sent it (`playback.pausedBy`, never persisted), and `now.pausedBy` carries it while the
+  A pause also records who sent it (`playback.pausedBy`, kept in `playback_state.paused_by`), and `now.pausedBy` carries it while the
   song stays paused, so the TV's Paused band (T-06) and the phone's "Paused by {a}" (G-24) name them. Playing again,
   a restart and every song change clear it; a pause no person sent names nobody. A failure's notice hold also reads
   `paused` but is no pause: it carries `now.heldUntil` instead, and T-06 shows its notice (#5231, D-11 above).
+
+  A key or guide change on someone else's song records who sent it the same way (`playback.keyBy` and
+  `playback.guideBy`, kept in `playback_state.key_by` and `guide_by`), and `now.keyBy` and `now.guideBy` carry them, so
+  the singer's toast and "Sam changed this." can name them (#5674). The turn's own change (its singer's, or its joined
+  partner's) clears its one, as does every song change; a change that moves nothing keeps the name it had, and the
+  admin channel's names nobody. A skip's Undo puts them back with the key and guide (`SkippedAs.sound`).
   - **Shortcuts:** the night log keeps the skip after an Undo; and the old phone's TV `background` command has no
     op and is dropped. Before the party starts (D-39) every playback op is refused `starting` (`decide.ts`).
 
@@ -3122,7 +3128,7 @@ song's row that boot imports after `db:reset` (`docs/ARCHITECTURE.md` §6).
   who ended a night, the room's host, featured-by, end-after and the check stamps, a crate's maker, a job's asker,
   a Needs-you seen-by, and a lyrics report's guest, so a pruned guest's report stays the admin's to read. Keep me
   stamps tonight's rows so far with the person, so their delete reaches them. The exceptions, each tested
-  (`db/foreign-keys.test.ts`): `queue_entries`' singers and `playback_state.paused_by` are the in-memory queue's
+  (`db/foreign-keys.test.ts`): `queue_entries`' singers and `playback_state`'s `paused_by`, `key_by` and `guide_by` are the in-memory queue's
   snapshot, written whole every flush, so the live queue keeps them (Delete me unlinks a singer holding a turn; the
   prune passes over one, and over anyone online); `account_merges` outlives the person merged away, and
   `PeopleRepository.delete` clears it. No column holds "a participant or a person": `performance_cheers`,

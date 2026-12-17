@@ -131,6 +131,11 @@ export interface Now {
 	headRev?: number;
 	durationSec: number;
 	pausedBy?: PersonRef;
+	/** #5674: someone else set the key (not the turn's singer or joined partner): the singer's toast and "Sam changed
+	 *  this." name them. Absent once the turn's own change follows, and on the next song. */
+	keyBy?: PersonRef;
+	/** #5674: the same as `keyBy`, for the guide level. */
+	guideBy?: PersonRef;
 	keyShift: number;
 	/** #4514: the key the TV's file was made in, picked at the song's start (`PlaybackState.bakedKey`). With
 	 *  `keyChange` 'made' it is the key heard, and moves to a key set mid-song once it is made (#5645). Absent: the
