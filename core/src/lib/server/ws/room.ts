@@ -727,9 +727,11 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	// the hand-off's own publish carries the new phase.
 	// A pick held for the song names its picker in `notice.phase` when it lands, as one between songs does (#5361).
 	const songEnded = () => {
-		// "Sam pressed play" and "Sam restarted the song" are about the song that just ended: not over the next intro.
+		// "Sam pressed play", "Sam paused" and "Sam restarted the song" are about the song that just ended: not over the
+		// next intro. The Paused band reads `now`, not the notice, so dropping `notice.pause` hides nothing (#5803).
 		onCommit(() => {
 			tvNotices.drop('notice.play');
+			tvNotices.drop('notice.pause');
 			tvNotices.drop('notice.restart');
 		});
 		const by = app.phases.heldBy();

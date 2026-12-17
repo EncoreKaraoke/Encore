@@ -238,6 +238,33 @@ test('#5769: "pressed play" is about the song that ended, so the next turn start
 	tv.ws.close();
 });
 
+test('#5803: "paused" is about the song that ended too, so a skip while paused leaves no pause notice', async () => {
+	const phone = await connect('as=ana');
+	const tv = await connect('role=tv');
+	await Bun.sleep(50);
+	const deps = room.depsFor(phoneSide!);
+	const { ids } = songOneWithAPick(app.singers.create('Bo', 2, app.now(), app.activeRoomId).id);
+	deps.state.setPlayback({
+		introUntil: null,
+		isPlaying: true,
+		startedId: ids[0],
+		startedAt: app.now(),
+		positionSec: 5
+	});
+	const lastNotices = () =>
+		deltas(tv.frames)
+			.filter((d) => d.type === 'tv.notice')
+			.at(-1)?.notices as { key: string }[] | undefined;
+	const send = (opId: string, op: Record<string, unknown>) => phone.ws.send(JSON.stringify({ t: 'cmd', opId, op }));
+	send('pause-5803', { op: 'play.pause' });
+	expect(await until(() => !!lastNotices()?.some((n) => n.key === 'notice.pause'))).toBe(true);
+	send('skip-5803', { op: 'play.skip', turnId: ids[0] });
+	expect(await until(() => deps.state.playback.currentEntryId !== ids[0])).toBe(true);
+	expect(await until(() => !lastNotices()?.some((n) => n.key === 'notice.pause'))).toBe(true);
+	expect(lastNotices()?.some((n) => n.key === 'notice.skip')).toBe(true);
+	tv.ws.close();
+});
+
 test('a phase picked mid-song: the TV gets T-09 and the new data-phase as song 1 ends, before song 2', async () => {
 	const tv = await connect('role=tv');
 	await Bun.sleep(50);
