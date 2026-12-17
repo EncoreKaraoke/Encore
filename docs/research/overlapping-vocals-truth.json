@@ -1,0 +1,2770 @@
+{
+ "doc": "Round-2 truth for docs/research/overlapping-vocals.md. Backing spans are the parenthesised groups of each Jam-ALT line (line index, group k), or the bracketed caption lines of tfr-mayday. Edge sources: jamalt = Jam-ALT human-corrected line timing of a whole-line backing vocal; jamendo = JamendoLyrics human word annotations; jamalt-edge = the Jam-ALT line edge where it extends past the lead by > 0.25 s; captions = authored captions; eye = read by hand off mid/side spectrograms of the separated vocals (approximate); null = not marked. concurrent = both edges known and overlapping a lead span by >= 0.2 s.",
+ "songs": {
+  "tfr-mayday": {
+   "id": "Encore bench tfr-mayday (truth-lines.json line index)",
+   "lead_onsets": [
+    [
+     0,
+     13.14
+    ],
+    [
+     1,
+     15.04
+    ],
+    [
+     2,
+     19.72
+    ],
+    [
+     3,
+     21.38
+    ],
+    [
+     4,
+     25.52
+    ],
+    [
+     5,
+     28.72
+    ],
+    [
+     6,
+     31.4
+    ],
+    [
+     7,
+     32.62
+    ],
+    [
+     8,
+     34.22
+    ],
+    [
+     9,
+     38.62
+    ],
+    [
+     10,
+     41.34
+    ],
+    [
+     13,
+     51.28
+    ],
+    [
+     14,
+     54.36
+    ],
+    [
+     15,
+     58.02
+    ],
+    [
+     16,
+     62.56
+    ],
+    [
+     17,
+     75.42
+    ],
+    [
+     18,
+     90.08
+    ],
+    [
+     19,
+     91.82
+    ],
+    [
+     20,
+     95.52
+    ],
+    [
+     21,
+     96.54
+    ],
+    [
+     22,
+     98.26
+    ],
+    [
+     23,
+     102.52
+    ],
+    [
+     24,
+     105.34
+    ],
+    [
+     25,
+     108.04
+    ],
+    [
+     26,
+     110.98
+    ],
+    [
+     27,
+     115.58
+    ],
+    [
+     28,
+     118.54
+    ],
+    [
+     31,
+     128.26
+    ],
+    [
+     32,
+     131.06
+    ],
+    [
+     33,
+     134.72
+    ],
+    [
+     34,
+     139.5
+    ],
+    [
+     35,
+     152.3
+    ],
+    [
+     36,
+     166.58
+    ],
+    [
+     37,
+     169.0
+    ],
+    [
+     38,
+     172.22
+    ],
+    [
+     39,
+     175.06
+    ],
+    [
+     40,
+     178.32
+    ],
+    [
+     41,
+     181.04
+    ],
+    [
+     42,
+     184.06
+    ],
+    [
+     43,
+     190.62
+    ],
+    [
+     44,
+     203.52
+    ],
+    [
+     45,
+     217.86
+    ],
+    [
+     46,
+     220.92
+    ],
+    [
+     47,
+     224.14
+    ],
+    [
+     48,
+     227.42
+    ],
+    [
+     49,
+     230.46
+    ],
+    [
+     50,
+     233.68
+    ]
+   ],
+   "backing": [
+    {
+     "line": 11,
+     "k": 0,
+     "kind": "words",
+     "on": 44.72,
+     "on_src": "captions",
+     "off": 46.72,
+     "off_src": "captions",
+     "concurrent": false
+    },
+    {
+     "line": 12,
+     "k": 0,
+     "kind": "words",
+     "on": 48.12,
+     "on_src": "captions",
+     "off": 49.98,
+     "off_src": "captions",
+     "concurrent": false
+    },
+    {
+     "line": 29,
+     "k": 0,
+     "kind": "words",
+     "on": 121.64,
+     "on_src": "captions",
+     "off": 123.68,
+     "off_src": "captions",
+     "concurrent": false
+    },
+    {
+     "line": 30,
+     "k": 0,
+     "kind": "words",
+     "on": 125.06,
+     "on_src": "captions",
+     "off": 127.2,
+     "off_src": "captions",
+     "concurrent": false
+    },
+    {
+     "line": 51,
+     "k": 0,
+     "kind": "words",
+     "on": 237.34,
+     "on_src": "captions",
+     "off": 239.34,
+     "off_src": "captions",
+     "concurrent": false
+    }
+   ]
+  },
+  "tom-orlando": {
+   "id": "JamendoLyrics / Jam-ALT Tom_Orlando_-_The_One__feat._Tina_G_",
+   "lead_onsets": [
+    [
+     0,
+     0.35
+    ],
+    [
+     1,
+     5.97
+    ],
+    [
+     2,
+     12.41
+    ],
+    [
+     3,
+     15.54
+    ],
+    [
+     4,
+     18.14
+    ],
+    [
+     5,
+     24.0
+    ],
+    [
+     6,
+     29.83
+    ],
+    [
+     7,
+     33.88
+    ],
+    [
+     8,
+     41.17
+    ],
+    [
+     9,
+     42.25
+    ],
+    [
+     10,
+     43.22
+    ],
+    [
+     11,
+     44.36
+    ],
+    [
+     12,
+     45.0
+    ],
+    [
+     13,
+     46.85
+    ],
+    [
+     14,
+     48.47
+    ],
+    [
+     15,
+     49.71
+    ],
+    [
+     16,
+     51.25
+    ],
+    [
+     17,
+     53.44
+    ],
+    [
+     18,
+     55.12
+    ],
+    [
+     19,
+     57.85
+    ],
+    [
+     20,
+     59.34
+    ],
+    [
+     21,
+     60.81
+    ],
+    [
+     22,
+     62.19
+    ],
+    [
+     23,
+     63.65
+    ],
+    [
+     24,
+     64.46
+    ],
+    [
+     25,
+     66.61
+    ],
+    [
+     26,
+     68.24
+    ],
+    [
+     27,
+     70.41
+    ],
+    [
+     28,
+     72.99
+    ],
+    [
+     29,
+     73.93
+    ],
+    [
+     30,
+     76.29
+    ],
+    [
+     31,
+     78.29
+    ],
+    [
+     32,
+     81.23
+    ],
+    [
+     33,
+     82.89
+    ],
+    [
+     34,
+     84.52
+    ],
+    [
+     35,
+     88.14
+    ],
+    [
+     36,
+     88.39
+    ],
+    [
+     37,
+     94.25
+    ],
+    [
+     38,
+     100.08
+    ],
+    [
+     39,
+     104.11
+    ],
+    [
+     40,
+     107.04
+    ],
+    [
+     41,
+     111.25
+    ],
+    [
+     42,
+     112.72
+    ],
+    [
+     43,
+     115.25
+    ],
+    [
+     44,
+     116.57
+    ],
+    [
+     45,
+     118.17
+    ],
+    [
+     46,
+     119.62
+    ],
+    [
+     47,
+     120.94
+    ],
+    [
+     48,
+     123.15
+    ],
+    [
+     49,
+     125.79
+    ],
+    [
+     50,
+     128.43
+    ],
+    [
+     51,
+     130.02
+    ],
+    [
+     52,
+     131.48
+    ],
+    [
+     53,
+     132.73
+    ],
+    [
+     54,
+     134.8
+    ],
+    [
+     55,
+     137.78
+    ],
+    [
+     56,
+     140.61
+    ],
+    [
+     57,
+     142.17
+    ],
+    [
+     58,
+     144.92
+    ],
+    [
+     59,
+     146.45
+    ],
+    [
+     60,
+     148.94
+    ],
+    [
+     61,
+     151.85
+    ],
+    [
+     62,
+     153.12
+    ],
+    [
+     63,
+     154.75
+    ],
+    [
+     64,
+     158.45
+    ],
+    [
+     65,
+     158.65
+    ],
+    [
+     66,
+     164.47
+    ],
+    [
+     67,
+     170.28
+    ],
+    [
+     68,
+     174.31
+    ],
+    [
+     69,
+     177.26
+    ],
+    [
+     71,
+     182.07
+    ],
+    [
+     73,
+     187.92
+    ],
+    [
+     75,
+     193.77
+    ],
+    [
+     77,
+     197.81
+    ],
+    [
+     79,
+     200.72
+    ],
+    [
+     81,
+     205.33
+    ],
+    [
+     82,
+     215.76
+    ],
+    [
+     83,
+     218.0
+    ],
+    [
+     84,
+     221.93
+    ],
+    [
+     85,
+     227.36
+    ],
+    [
+     86,
+     229.64
+    ],
+    [
+     87,
+     233.68
+    ],
+    [
+     88,
+     239.08
+    ]
+   ],
+   "backing": [
+    {
+     "line": 4,
+     "k": 0,
+     "kind": "vocable",
+     "on": 18.15,
+     "on_src": "eye",
+     "off": 22.2,
+     "off_src": "eye",
+     "concurrent": true
+    },
+    {
+     "line": 5,
+     "k": 0,
+     "kind": "vocable",
+     "on": 22.2,
+     "on_src": "jamalt-edge",
+     "off": 24.0,
+     "off_src": "eye",
+     "concurrent": true
+    },
+    {
+     "line": 5,
+     "k": 1,
+     "kind": "words",
+     "on": 28.95,
+     "on_src": "eye",
+     "off": 29.92,
+     "off_src": "jamalt-edge",
+     "concurrent": false
+    },
+    {
+     "line": 6,
+     "k": 0,
+     "kind": "vocable",
+     "on": 29.85,
+     "on_src": "eye",
+     "off": 33.57,
+     "off_src": "eye",
+     "concurrent": true
+    },
+    {
+     "line": 7,
+     "k": 0,
+     "kind": "vocable",
+     "on": 33.88,
+     "on_src": "eye",
+     "off": 36.8,
+     "off_src": "eye",
+     "concurrent": true
+    },
+    {
+     "line": 8,
+     "k": 0,
+     "kind": "words",
+     "on": 43.4,
+     "on_src": "eye",
+     "off": 44.42,
+     "off_src": "jamalt-edge",
+     "concurrent": true
+    },
+    {
+     "line": 12,
+     "k": 0,
+     "kind": "words",
+     "on": 47.0,
+     "on_src": "eye",
+     "off": 48.03,
+     "off_src": "jamalt-edge",
+     "concurrent": true
+    },
+    {
+     "line": 16,
+     "k": 0,
+     "kind": "words",
+     "on": 52.15,
+     "on_src": "eye",
+     "off": 53.3,
+     "off_src": "eye",
+     "concurrent": true
+    },
+    {
+     "line": 17,
+     "k": 0,
+     "kind": "words",
+     "on": null,
+     "on_src": null,
+     "off": null,
+     "off_src": null,
+     "concurrent": null
+    },
+    {
+     "line": 22,
+     "k": 0,
+     "kind": "words",
+     "on": 63.75,
+     "on_src": "eye",
+     "off": 65.34,
+     "off_src": "jamalt-edge",
+     "concurrent": true
+    },
+    {
+     "line": 24,
+     "k": 0,
+     "kind": "words",
+     "on": null,
+     "on_src": null,
+     "off": 67.49,
+     "off_src": "jamalt-edge",
+     "concurrent": null
+    },
+    {
+     "line": 26,
+     "k": 0,
+     "kind": "words",
+     "on": null,
+     "on_src": null,
+     "off": 71.41,
+     "off_src": "jamalt-edge",
+     "concurrent": null
+    },
+    {
+     "line": 29,
+     "k": 0,
+     "kind": "words",
+     "on": 75.55,
+     "on_src": "eye",
+     "off": 77.26,
+     "off_src": "jamalt-edge",
+     "concurrent": true
+    },
+    {
+     "line": 30,
+     "k": 0,
+     "kind": "words",
+     "on": null,
+     "on_src": null,
+     "off": 78.08,
+     "off_src": "jamalt-edge",
+     "concurrent": null
+    },
+    {
+     "line": 34,
+     "k": 0,
+     "kind": "words",
+     "on": 87.3,
+     "on_src": "eye",
+     "off": 88.39,
+     "off_src": "jamalt-edge",
+     "concurrent": true
+    },
+    {
+     "line": 36,
+     "k": 0,
+     "kind": "vocable",
+     "on": null,
+     "on_src": null,
+     "off": null,
+     "off_src": null,
+     "concurrent": null
+    },
+    {
+     "line": 37,
+     "k": 0,
+     "kind": "vocable",
+     "on": 92.44,
+     "on_src": "jamalt-edge",
+     "off": 94.25,
+     "off_src": "eye",
+     "concurrent": true
+    },
+    {
+     "line": 37,
+     "k": 1,
+     "kind": "words",
+     "on": 98.9,
+     "on_src": "eye",
+     "off": 100.03,
+     "off_src": "jamalt-edge",
+     "concurrent": false
+    },
+    {
+     "line": 38,
+     "k": 0,
+     "kind": "vocable",
+     "on": null,
+     "on_src": null,
+     "off": null,
+     "off_src": null,
+     "concurrent": null
+    },
+    {
+     "line": 39,
+     "k": 0,
+     "kind": "vocable",
+     "on": null,
+     "on_src": null,
+     "off": null,
+     "off_src": null,
+     "concurrent": null
+    },
+    {
+     "line": 40,
+     "k": 0,
+     "kind": "words",
+     "on": null,
+     "on_src": null,
+     "off": 111.84,
+     "off_src": "jamalt-edge",
+     "concurrent": null
+    },
+    {
+     "line": 47,
+     "k": 0,
+     "kind": "words",
+     "on": 122.4,
+     "on_src": "eye",
+     "off": 123.65,
+     "off_src": "jamalt-edge",
+     "concurrent": true
+    },
+    {
+     "line": 53,
+     "k": 0,
+     "kind": "words",
+     "on": null,
+     "on_src": null,
+     "off": 137.51,
+     "off_src": "jamalt-edge",
+     "concurrent": null
+    },
+    {
+     "line": 58,
+     "k": 0,
+     "kind": "words",
+     "on": null,
+     "on_src": null,
+     "off": 147.06,
+     "off_src": "jamalt-edge",
+     "concurrent": null
+    },
+    {
+     "line": 59,
+     "k": 0,
+     "kind": "words",
+     "on": null,
+     "on_src": null,
+     "off": 149.41,
+     "off_src": "jamalt-edge",
+     "concurrent": null
+    },
+    {
+     "line": 65,
+     "k": 0,
+     "kind": "vocable",
+     "on": null,
+     "on_src": null,
+     "off": null,
+     "off_src": null,
+     "concurrent": null
+    },
+    {
+     "line": 66,
+     "k": 0,
+     "kind": "vocable",
+     "on": 162.64,
+     "on_src": "jamalt-edge",
+     "off": null,
+     "off_src": null,
+     "concurrent": null
+    },
+    {
+     "line": 66,
+     "k": 1,
+     "kind": "words",
+     "on": null,
+     "on_src": null,
+     "off": 170.26,
+     "off_src": "jamalt-edge",
+     "concurrent": null
+    },
+    {
+     "line": 67,
+     "k": 0,
+     "kind": "vocable",
+     "on": null,
+     "on_src": null,
+     "off": null,
+     "off_src": null,
+     "concurrent": null
+    },
+    {
+     "line": 68,
+     "k": 0,
+     "kind": "vocable",
+     "on": null,
+     "on_src": null,
+     "off": null,
+     "off_src": null,
+     "concurrent": null
+    },
+    {
+     "line": 70,
+     "k": 0,
+     "kind": "words",
+     "on": 180.61,
+     "on_src": "jamalt",
+     "off": 182.07,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 71,
+     "k": 0,
+     "kind": "vocable",
+     "on": null,
+     "on_src": null,
+     "off": null,
+     "off_src": null,
+     "concurrent": null
+    },
+    {
+     "line": 72,
+     "k": 0,
+     "kind": "words",
+     "on": 184.53,
+     "on_src": "jamalt",
+     "off": 187.21,
+     "off_src": "jamalt",
+     "concurrent": true
+    },
+    {
+     "line": 73,
+     "k": 0,
+     "kind": "vocable",
+     "on": 186.1,
+     "on_src": "jamalt-edge",
+     "off": null,
+     "off_src": null,
+     "concurrent": null
+    },
+    {
+     "line": 74,
+     "k": 0,
+     "kind": "words",
+     "on": 190.43,
+     "on_src": "jamalt",
+     "off": 193.38,
+     "off_src": "jamalt",
+     "concurrent": true
+    },
+    {
+     "line": 75,
+     "k": 0,
+     "kind": "vocable",
+     "on": null,
+     "on_src": null,
+     "off": null,
+     "off_src": null,
+     "concurrent": null
+    },
+    {
+     "line": 76,
+     "k": 0,
+     "kind": "words",
+     "on": 196.32,
+     "on_src": "jamalt",
+     "off": 198.16,
+     "off_src": "jamalt",
+     "concurrent": true
+    },
+    {
+     "line": 77,
+     "k": 0,
+     "kind": "vocable",
+     "on": null,
+     "on_src": null,
+     "off": null,
+     "off_src": null,
+     "concurrent": null
+    },
+    {
+     "line": 78,
+     "k": 0,
+     "kind": "words",
+     "on": 199.2,
+     "on_src": "jamalt",
+     "off": 200.32,
+     "off_src": "jamalt",
+     "concurrent": true
+    },
+    {
+     "line": 80,
+     "k": 0,
+     "kind": "words",
+     "on": 202.17,
+     "on_src": "jamalt",
+     "off": 203.49,
+     "off_src": "jamalt",
+     "concurrent": true
+    }
+   ]
+  },
+  "ridgway": {
+   "id": "JamendoLyrics / Jam-ALT Ridgway_-_Fire_Inside",
+   "lead_onsets": [
+    [
+     0,
+     40.61
+    ],
+    [
+     1,
+     41.9
+    ],
+    [
+     2,
+     43.23
+    ],
+    [
+     3,
+     45.65
+    ],
+    [
+     4,
+     46.83
+    ],
+    [
+     5,
+     48.17
+    ],
+    [
+     6,
+     50.72
+    ],
+    [
+     8,
+     55.55
+    ],
+    [
+     10,
+     70.16
+    ],
+    [
+     11,
+     71.64
+    ],
+    [
+     12,
+     72.85
+    ],
+    [
+     13,
+     74.93
+    ],
+    [
+     14,
+     76.53
+    ],
+    [
+     15,
+     77.81
+    ],
+    [
+     16,
+     80.4
+    ],
+    [
+     18,
+     85.13
+    ],
+    [
+     20,
+     92.16
+    ],
+    [
+     22,
+     97.09
+    ],
+    [
+     24,
+     102.04
+    ],
+    [
+     26,
+     107.02
+    ],
+    [
+     27,
+     129.8
+    ],
+    [
+     28,
+     134.75
+    ],
+    [
+     29,
+     139.67
+    ],
+    [
+     30,
+     144.56
+    ],
+    [
+     31,
+     149.6
+    ],
+    [
+     32,
+     151.99
+    ],
+    [
+     33,
+     154.61
+    ],
+    [
+     35,
+     161.44
+    ],
+    [
+     37,
+     166.37
+    ],
+    [
+     39,
+     171.31
+    ],
+    [
+     41,
+     176.28
+    ],
+    [
+     44,
+     240.78
+    ],
+    [
+     46,
+     245.47
+    ],
+    [
+     48,
+     250.74
+    ],
+    [
+     50,
+     255.35
+    ],
+    [
+     51,
+     261.45
+    ],
+    [
+     52,
+     266.44
+    ],
+    [
+     53,
+     271.42
+    ]
+   ],
+   "backing": [
+    {
+     "line": 7,
+     "k": 0,
+     "kind": "words",
+     "on": 53.18,
+     "on_src": "jamalt",
+     "off": 55.11,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 9,
+     "k": 0,
+     "kind": "words",
+     "on": 57.97,
+     "on_src": "jamalt",
+     "off": 59.77,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 17,
+     "k": 0,
+     "kind": "words",
+     "on": 82.2,
+     "on_src": "jamalt",
+     "off": 84.45,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 19,
+     "k": 0,
+     "kind": "vocable",
+     "on": 89.98,
+     "on_src": "jamalt",
+     "off": 92.36,
+     "off_src": "jamalt",
+     "concurrent": true
+    },
+    {
+     "line": 21,
+     "k": 0,
+     "kind": "vocable",
+     "on": 94.91,
+     "on_src": "jamalt",
+     "off": 97.09,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 23,
+     "k": 0,
+     "kind": "vocable",
+     "on": 99.8,
+     "on_src": "jamalt",
+     "off": 102.04,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 25,
+     "k": 0,
+     "kind": "vocable",
+     "on": 104.8,
+     "on_src": "jamalt",
+     "off": 107.02,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 34,
+     "k": 0,
+     "kind": "vocable",
+     "on": 159.23,
+     "on_src": "jamalt",
+     "off": 161.54,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 36,
+     "k": 0,
+     "kind": "vocable",
+     "on": 164.2,
+     "on_src": "jamalt",
+     "off": 166.37,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 38,
+     "k": 0,
+     "kind": "vocable",
+     "on": 169.13,
+     "on_src": "jamalt",
+     "off": 171.31,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 40,
+     "k": 0,
+     "kind": "vocable",
+     "on": 174.14,
+     "on_src": "jamalt",
+     "off": 176.35,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 42,
+     "k": 0,
+     "kind": "words",
+     "on": 181.83,
+     "on_src": "jamalt",
+     "off": 186.57,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 43,
+     "k": 0,
+     "kind": "vocable",
+     "on": 238.42,
+     "on_src": "jamalt",
+     "off": 240.78,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 45,
+     "k": 0,
+     "kind": "vocable",
+     "on": 243.38,
+     "on_src": "jamalt",
+     "off": 245.34,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 47,
+     "k": 0,
+     "kind": "vocable",
+     "on": 248.33,
+     "on_src": "jamalt",
+     "off": 250.74,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 49,
+     "k": 0,
+     "kind": "vocable",
+     "on": 253.27,
+     "on_src": "jamalt",
+     "off": 255.42,
+     "off_src": "jamalt",
+     "concurrent": true
+    }
+   ]
+  },
+  "wordsmith": {
+   "id": "JamendoLyrics / Jam-ALT Wordsmith_-_The_Statement",
+   "lead_onsets": [
+    [
+     0,
+     15.95
+    ],
+    [
+     1,
+     17.32
+    ],
+    [
+     2,
+     18.91
+    ],
+    [
+     3,
+     20.0
+    ],
+    [
+     4,
+     21.42
+    ],
+    [
+     5,
+     23.03
+    ],
+    [
+     6,
+     25.26
+    ],
+    [
+     7,
+     26.39
+    ],
+    [
+     8,
+     27.99
+    ],
+    [
+     9,
+     29.6
+    ],
+    [
+     10,
+     30.96
+    ],
+    [
+     11,
+     32.59
+    ],
+    [
+     12,
+     34.4
+    ],
+    [
+     13,
+     35.74
+    ],
+    [
+     14,
+     37.4
+    ],
+    [
+     15,
+     38.07
+    ],
+    [
+     16,
+     38.41
+    ],
+    [
+     17,
+     39.59
+    ],
+    [
+     18,
+     41.55
+    ],
+    [
+     19,
+     42.84
+    ],
+    [
+     20,
+     44.79
+    ],
+    [
+     21,
+     45.99
+    ],
+    [
+     22,
+     48.02
+    ],
+    [
+     23,
+     49.25
+    ],
+    [
+     24,
+     51.2
+    ],
+    [
+     25,
+     52.4
+    ],
+    [
+     26,
+     54.39
+    ],
+    [
+     27,
+     55.6
+    ],
+    [
+     28,
+     57.59
+    ],
+    [
+     29,
+     58.82
+    ],
+    [
+     30,
+     60.81
+    ],
+    [
+     31,
+     61.98
+    ],
+    [
+     32,
+     67.11
+    ],
+    [
+     33,
+     68.52
+    ],
+    [
+     34,
+     70.1
+    ],
+    [
+     35,
+     71.18
+    ],
+    [
+     36,
+     72.6
+    ],
+    [
+     37,
+     74.17
+    ],
+    [
+     38,
+     75.68
+    ],
+    [
+     39,
+     76.6
+    ],
+    [
+     40,
+     77.61
+    ],
+    [
+     41,
+     79.21
+    ],
+    [
+     42,
+     80.79
+    ],
+    [
+     43,
+     82.39
+    ],
+    [
+     44,
+     83.66
+    ],
+    [
+     45,
+     85.27
+    ],
+    [
+     46,
+     86.81
+    ],
+    [
+     47,
+     88.41
+    ],
+    [
+     48,
+     89.73
+    ],
+    [
+     49,
+     90.84
+    ],
+    [
+     50,
+     92.81
+    ],
+    [
+     51,
+     93.99
+    ],
+    [
+     52,
+     96.0
+    ],
+    [
+     53,
+     97.23
+    ],
+    [
+     54,
+     99.21
+    ],
+    [
+     55,
+     100.44
+    ],
+    [
+     56,
+     102.4
+    ],
+    [
+     57,
+     103.61
+    ],
+    [
+     58,
+     105.58
+    ],
+    [
+     59,
+     106.84
+    ],
+    [
+     60,
+     108.77
+    ],
+    [
+     61,
+     110.01
+    ],
+    [
+     62,
+     112.0
+    ],
+    [
+     63,
+     113.18
+    ],
+    [
+     64,
+     118.39
+    ],
+    [
+     65,
+     119.98
+    ],
+    [
+     66,
+     121.52
+    ],
+    [
+     67,
+     123.16
+    ],
+    [
+     68,
+     124.73
+    ],
+    [
+     69,
+     126.37
+    ],
+    [
+     70,
+     128.04
+    ],
+    [
+     71,
+     129.3
+    ],
+    [
+     72,
+     130.91
+    ],
+    [
+     73,
+     132.52
+    ],
+    [
+     74,
+     134.13
+    ],
+    [
+     75,
+     135.17
+    ],
+    [
+     76,
+     136.76
+    ],
+    [
+     77,
+     138.32
+    ],
+    [
+     78,
+     139.68
+    ],
+    [
+     79,
+     140.91
+    ],
+    [
+     80,
+     142.02
+    ],
+    [
+     81,
+     144.04
+    ],
+    [
+     82,
+     145.21
+    ],
+    [
+     83,
+     147.18
+    ],
+    [
+     84,
+     148.43
+    ],
+    [
+     85,
+     150.43
+    ],
+    [
+     86,
+     151.62
+    ],
+    [
+     87,
+     153.6
+    ],
+    [
+     88,
+     154.82
+    ],
+    [
+     89,
+     156.78
+    ],
+    [
+     90,
+     158.0
+    ],
+    [
+     91,
+     160.0
+    ],
+    [
+     92,
+     161.19
+    ],
+    [
+     93,
+     163.19
+    ],
+    [
+     94,
+     164.42
+    ]
+   ],
+   "backing": [
+    {
+     "line": 25,
+     "k": 0,
+     "kind": "words",
+     "on": 53.99,
+     "on_src": "jamendo",
+     "off": 54.39,
+     "off_src": "jamendo",
+     "concurrent": false
+    },
+    {
+     "line": 27,
+     "k": 0,
+     "kind": "words",
+     "on": 57.23,
+     "on_src": "jamendo",
+     "off": 57.59,
+     "off_src": "jamendo",
+     "concurrent": false
+    },
+    {
+     "line": 29,
+     "k": 0,
+     "kind": "words",
+     "on": 60.42,
+     "on_src": "jamendo",
+     "off": 60.81,
+     "off_src": "jamendo",
+     "concurrent": false
+    },
+    {
+     "line": 31,
+     "k": 0,
+     "kind": "words",
+     "on": 63.57,
+     "on_src": "jamendo",
+     "off": 64.56,
+     "off_src": "jamendo",
+     "concurrent": false
+    },
+    {
+     "line": 57,
+     "k": 0,
+     "kind": "words",
+     "on": 105.17,
+     "on_src": "jamendo",
+     "off": 105.58,
+     "off_src": "jamendo",
+     "concurrent": false
+    },
+    {
+     "line": 59,
+     "k": 0,
+     "kind": "words",
+     "on": 108.41,
+     "on_src": "jamendo",
+     "off": 108.77,
+     "off_src": "jamendo",
+     "concurrent": false
+    },
+    {
+     "line": 61,
+     "k": 0,
+     "kind": "words",
+     "on": 111.63,
+     "on_src": "jamendo",
+     "off": 112.0,
+     "off_src": "jamendo",
+     "concurrent": false
+    },
+    {
+     "line": 63,
+     "k": 0,
+     "kind": "words",
+     "on": 114.78,
+     "on_src": "jamendo",
+     "off": 115.72,
+     "off_src": "jamendo",
+     "concurrent": false
+    },
+    {
+     "line": 65,
+     "k": 0,
+     "kind": "words",
+     "on": 120.95,
+     "on_src": "eye",
+     "off": 121.87,
+     "off_src": "jamalt-edge",
+     "concurrent": true
+    },
+    {
+     "line": 67,
+     "k": 0,
+     "kind": "words",
+     "on": null,
+     "on_src": null,
+     "off": 125.1,
+     "off_src": "jamalt-edge",
+     "concurrent": null
+    },
+    {
+     "line": 69,
+     "k": 0,
+     "kind": "words",
+     "on": null,
+     "on_src": null,
+     "off": 128.39,
+     "off_src": "jamalt-edge",
+     "concurrent": null
+    },
+    {
+     "line": 88,
+     "k": 0,
+     "kind": "words",
+     "on": 156.39,
+     "on_src": "jamendo",
+     "off": 156.78,
+     "off_src": "jamendo",
+     "concurrent": false
+    },
+    {
+     "line": 90,
+     "k": 0,
+     "kind": "words",
+     "on": 159.64,
+     "on_src": "jamendo",
+     "off": 160.0,
+     "off_src": "jamendo",
+     "concurrent": false
+    },
+    {
+     "line": 92,
+     "k": 0,
+     "kind": "words",
+     "on": 162.85,
+     "on_src": "jamendo",
+     "off": 163.19,
+     "off_src": "jamendo",
+     "concurrent": false
+    },
+    {
+     "line": 94,
+     "k": 0,
+     "kind": "words",
+     "on": 165.96,
+     "on_src": "jamendo",
+     "off": 166.69,
+     "off_src": "jamendo",
+     "concurrent": false
+    }
+   ]
+  },
+  "hila": {
+   "id": "JamendoLyrics / Jam-ALT HILA_-_Give_Me_the_Same",
+   "lead_onsets": [
+    [
+     0,
+     18.62
+    ],
+    [
+     1,
+     20.84
+    ],
+    [
+     2,
+     23.02
+    ],
+    [
+     3,
+     27.46
+    ],
+    [
+     4,
+     29.48
+    ],
+    [
+     5,
+     31.94
+    ],
+    [
+     6,
+     36.19
+    ],
+    [
+     7,
+     38.45
+    ],
+    [
+     8,
+     40.97
+    ],
+    [
+     9,
+     44.42
+    ],
+    [
+     10,
+     50.48
+    ],
+    [
+     11,
+     53.57
+    ],
+    [
+     12,
+     55.24
+    ],
+    [
+     14,
+     62.52
+    ],
+    [
+     16,
+     71.29
+    ],
+    [
+     17,
+     75.79
+    ],
+    [
+     18,
+     79.64
+    ],
+    [
+     19,
+     86.0
+    ],
+    [
+     20,
+     91.89
+    ],
+    [
+     21,
+     94.46
+    ],
+    [
+     22,
+     96.29
+    ],
+    [
+     23,
+     98.42
+    ],
+    [
+     24,
+     100.69
+    ],
+    [
+     25,
+     103.06
+    ],
+    [
+     26,
+     107.44
+    ],
+    [
+     27,
+     109.87
+    ],
+    [
+     28,
+     112.12
+    ],
+    [
+     29,
+     115.33
+    ],
+    [
+     30,
+     121.74
+    ],
+    [
+     31,
+     124.66
+    ],
+    [
+     32,
+     126.34
+    ],
+    [
+     34,
+     133.55
+    ],
+    [
+     35,
+     141.17
+    ],
+    [
+     36,
+     142.54
+    ],
+    [
+     37,
+     146.89
+    ],
+    [
+     38,
+     150.83
+    ],
+    [
+     39,
+     157.13
+    ],
+    [
+     40,
+     160.59
+    ],
+    [
+     42,
+     169.23
+    ],
+    [
+     44,
+     177.94
+    ],
+    [
+     45,
+     182.48
+    ],
+    [
+     46,
+     186.58
+    ],
+    [
+     47,
+     192.65
+    ],
+    [
+     48,
+     195.81
+    ],
+    [
+     49,
+     197.49
+    ],
+    [
+     51,
+     204.74
+    ],
+    [
+     53,
+     213.51
+    ],
+    [
+     54,
+     218.02
+    ],
+    [
+     55,
+     221.93
+    ],
+    [
+     56,
+     228.3
+    ]
+   ],
+   "backing": [
+    {
+     "line": 13,
+     "k": 0,
+     "kind": "words",
+     "on": 61.11,
+     "on_src": "jamalt",
+     "off": 62.14,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 15,
+     "k": 0,
+     "kind": "words",
+     "on": 69.95,
+     "on_src": "jamalt",
+     "off": 71.12,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 33,
+     "k": 0,
+     "kind": "words",
+     "on": 132.21,
+     "on_src": "jamalt",
+     "off": 133.38,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 41,
+     "k": 0,
+     "kind": "words",
+     "on": 165.26,
+     "on_src": "jamalt",
+     "off": 168.96,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 43,
+     "k": 0,
+     "kind": "words",
+     "on": 173.94,
+     "on_src": "jamalt",
+     "off": 177.48,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 44,
+     "k": 0,
+     "kind": "words",
+     "on": 181.33,
+     "on_src": "jamendo",
+     "off": 182.48,
+     "off_src": "jamendo",
+     "concurrent": false
+    },
+    {
+     "line": 50,
+     "k": 0,
+     "kind": "words",
+     "on": 203.34,
+     "on_src": "jamalt",
+     "off": 204.74,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 52,
+     "k": 0,
+     "kind": "words",
+     "on": 212.21,
+     "on_src": "jamalt",
+     "off": 213.42,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 53,
+     "k": 0,
+     "kind": "words",
+     "on": 215.93,
+     "on_src": "jamendo",
+     "off": 218.03,
+     "off_src": "jamendo",
+     "concurrent": true
+    },
+    {
+     "line": 54,
+     "k": 0,
+     "kind": "vocable",
+     "on": 220.99,
+     "on_src": "jamendo",
+     "off": 221.56,
+     "off_src": "jamendo",
+     "concurrent": false
+    }
+   ]
+  },
+  "color-out": {
+   "id": "JamendoLyrics / Jam-ALT Color_Out_-_Falling_Star",
+   "lead_onsets": [
+    [
+     0,
+     13.7
+    ],
+    [
+     1,
+     19.59
+    ],
+    [
+     2,
+     25.61
+    ],
+    [
+     3,
+     31.93
+    ],
+    [
+     4,
+     37.62
+    ],
+    [
+     5,
+     43.68
+    ],
+    [
+     6,
+     49.55
+    ],
+    [
+     7,
+     53.52
+    ],
+    [
+     8,
+     55.62
+    ],
+    [
+     9,
+     60.37
+    ],
+    [
+     10,
+     64.84
+    ],
+    [
+     11,
+     67.52
+    ],
+    [
+     12,
+     72.1
+    ],
+    [
+     13,
+     76.79
+    ],
+    [
+     14,
+     79.94
+    ],
+    [
+     15,
+     84.14
+    ],
+    [
+     16,
+     88.57
+    ],
+    [
+     17,
+     91.61
+    ],
+    [
+     18,
+     95.99
+    ],
+    [
+     19,
+     100.72
+    ],
+    [
+     20,
+     103.64
+    ],
+    [
+     21,
+     108.06
+    ],
+    [
+     22,
+     112.81
+    ],
+    [
+     23,
+     115.61
+    ],
+    [
+     24,
+     120.06
+    ],
+    [
+     25,
+     123.33
+    ],
+    [
+     26,
+     126.52
+    ],
+    [
+     27,
+     130.63
+    ],
+    [
+     28,
+     156.07
+    ],
+    [
+     29,
+     162.18
+    ],
+    [
+     30,
+     168.17
+    ],
+    [
+     31,
+     172.79
+    ],
+    [
+     32,
+     175.45
+    ],
+    [
+     33,
+     180.06
+    ],
+    [
+     34,
+     184.85
+    ],
+    [
+     35,
+     188.03
+    ],
+    [
+     36,
+     190.7
+    ]
+   ],
+   "backing": [
+    {
+     "line": 4,
+     "k": 0,
+     "kind": "words",
+     "on": 41.6,
+     "on_src": "eye",
+     "off": null,
+     "off_src": null,
+     "concurrent": null
+    },
+    {
+     "line": 5,
+     "k": 0,
+     "kind": "words",
+     "on": 46.45,
+     "on_src": "eye",
+     "off": 47.92,
+     "off_src": "jamalt-edge",
+     "concurrent": false
+    },
+    {
+     "line": 8,
+     "k": 0,
+     "kind": "words",
+     "on": 58.3,
+     "on_src": "eye",
+     "off": 60.08,
+     "off_src": "jamalt-edge",
+     "concurrent": false
+    },
+    {
+     "line": 17,
+     "k": 0,
+     "kind": "words",
+     "on": null,
+     "on_src": null,
+     "off": 95.86,
+     "off_src": "jamalt-edge",
+     "concurrent": null
+    },
+    {
+     "line": 20,
+     "k": 0,
+     "kind": "words",
+     "on": 106.45,
+     "on_src": "eye",
+     "off": 107.8,
+     "off_src": "jamalt-edge",
+     "concurrent": false
+    },
+    {
+     "line": 28,
+     "k": 0,
+     "kind": "words",
+     "on": 157.62,
+     "on_src": "eye",
+     "off": 160.97,
+     "off_src": "jamalt-edge",
+     "concurrent": false
+    },
+    {
+     "line": 29,
+     "k": 0,
+     "kind": "words",
+     "on": null,
+     "on_src": null,
+     "off": 168.17,
+     "off_src": "jamalt-edge",
+     "concurrent": null
+    },
+    {
+     "line": 30,
+     "k": 0,
+     "kind": "words",
+     "on": 171.55,
+     "on_src": "eye",
+     "off": 173.94,
+     "off_src": "jamalt-edge",
+     "concurrent": false
+    },
+    {
+     "line": 31,
+     "k": 0,
+     "kind": "words",
+     "on": null,
+     "on_src": null,
+     "off": null,
+     "off_src": null,
+     "concurrent": null
+    },
+    {
+     "line": 32,
+     "k": 0,
+     "kind": "words",
+     "on": 178.6,
+     "on_src": "eye",
+     "off": 183.39,
+     "off_src": "jamalt-edge",
+     "concurrent": true
+    }
+   ]
+  },
+  "rxbyn": {
+   "id": "JamendoLyrics / Jam-ALT Rxbyn_-_Bad_Side",
+   "lead_onsets": [
+    [
+     0,
+     8.76
+    ],
+    [
+     1,
+     10.27
+    ],
+    [
+     2,
+     17.38
+    ],
+    [
+     3,
+     19.08
+    ],
+    [
+     4,
+     21.27
+    ],
+    [
+     5,
+     25.93
+    ],
+    [
+     6,
+     27.44
+    ],
+    [
+     7,
+     29.18
+    ],
+    [
+     8,
+     34.58
+    ],
+    [
+     9,
+     36.56
+    ],
+    [
+     10,
+     38.73
+    ],
+    [
+     11,
+     40.78
+    ],
+    [
+     12,
+     43.29
+    ],
+    [
+     13,
+     44.87
+    ],
+    [
+     14,
+     47.19
+    ],
+    [
+     15,
+     50.19
+    ],
+    [
+     16,
+     52.11
+    ],
+    [
+     17,
+     53.59
+    ],
+    [
+     18,
+     55.88
+    ],
+    [
+     19,
+     58.62
+    ],
+    [
+     20,
+     61.24
+    ],
+    [
+     21,
+     64.08
+    ],
+    [
+     22,
+     68.31
+    ],
+    [
+     23,
+     72.58
+    ],
+    [
+     24,
+     77.09
+    ],
+    [
+     25,
+     79.2
+    ],
+    [
+     26,
+     81.39
+    ],
+    [
+     27,
+     83.01
+    ],
+    [
+     28,
+     84.56
+    ],
+    [
+     29,
+     86.72
+    ],
+    [
+     30,
+     90.84
+    ],
+    [
+     31,
+     91.38
+    ],
+    [
+     32,
+     93.22
+    ],
+    [
+     33,
+     97.66
+    ],
+    [
+     34,
+     100.06
+    ],
+    [
+     35,
+     101.61
+    ],
+    [
+     36,
+     103.39
+    ],
+    [
+     37,
+     108.39
+    ],
+    [
+     38,
+     110.72
+    ],
+    [
+     39,
+     112.76
+    ],
+    [
+     40,
+     114.89
+    ],
+    [
+     41,
+     117.48
+    ],
+    [
+     42,
+     119.04
+    ],
+    [
+     43,
+     121.36
+    ],
+    [
+     44,
+     124.38
+    ],
+    [
+     45,
+     126.21
+    ],
+    [
+     46,
+     127.76
+    ],
+    [
+     47,
+     130.03
+    ],
+    [
+     48,
+     132.76
+    ],
+    [
+     49,
+     135.44
+    ],
+    [
+     50,
+     138.25
+    ],
+    [
+     51,
+     142.61
+    ],
+    [
+     52,
+     146.82
+    ],
+    [
+     53,
+     151.33
+    ],
+    [
+     54,
+     153.38
+    ],
+    [
+     55,
+     155.56
+    ],
+    [
+     58,
+     160.07
+    ],
+    [
+     61,
+     164.29
+    ],
+    [
+     64,
+     168.8
+    ],
+    [
+     66,
+     170.94
+    ],
+    [
+     68,
+     172.99
+    ],
+    [
+     69,
+     174.56
+    ],
+    [
+     70,
+     177.49
+    ],
+    [
+     71,
+     181.89
+    ],
+    [
+     72,
+     186.24
+    ],
+    [
+     73,
+     190.49
+    ],
+    [
+     74,
+     194.88
+    ],
+    [
+     75,
+     199.32
+    ],
+    [
+     76,
+     203.96
+    ]
+   ],
+   "backing": [
+    {
+     "line": 56,
+     "k": 0,
+     "kind": "words",
+     "on": 157.08,
+     "on_src": "jamalt",
+     "off": 158.27,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 57,
+     "k": 0,
+     "kind": "words",
+     "on": 158.33,
+     "on_src": "jamalt",
+     "off": 160.52,
+     "off_src": "jamalt",
+     "concurrent": true
+    },
+    {
+     "line": 59,
+     "k": 0,
+     "kind": "words",
+     "on": 160.7,
+     "on_src": "jamalt",
+     "off": 162.68,
+     "off_src": "jamalt",
+     "concurrent": true
+    },
+    {
+     "line": 60,
+     "k": 0,
+     "kind": "words",
+     "on": 163.68,
+     "on_src": "jamalt",
+     "off": 165.52,
+     "off_src": "jamalt",
+     "concurrent": true
+    },
+    {
+     "line": 62,
+     "k": 0,
+     "kind": "words",
+     "on": 165.52,
+     "on_src": "jamalt",
+     "off": 167.0,
+     "off_src": "jamalt",
+     "concurrent": true
+    },
+    {
+     "line": 63,
+     "k": 0,
+     "kind": "words",
+     "on": 167.0,
+     "on_src": "jamalt",
+     "off": 169.13,
+     "off_src": "jamalt",
+     "concurrent": true
+    },
+    {
+     "line": 65,
+     "k": 0,
+     "kind": "words",
+     "on": 169.39,
+     "on_src": "jamalt",
+     "off": 171.26,
+     "off_src": "jamalt",
+     "concurrent": true
+    },
+    {
+     "line": 67,
+     "k": 0,
+     "kind": "words",
+     "on": 172.24,
+     "on_src": "jamalt",
+     "off": 173.44,
+     "off_src": "jamalt",
+     "concurrent": true
+    }
+   ]
+  }
+ }
+}
