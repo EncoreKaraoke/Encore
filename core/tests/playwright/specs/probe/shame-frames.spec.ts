@@ -1,14 +1,14 @@
 // D-49 (G-06 §12) on a real build, previewed (DL-BLD-58): the rest of #2281's list.
 // - From G-10 the popup opens over the song sheet and closes back to its Add.
 // - G-06-AT-15: a search with no banned row is the same with another ban on the list, and opens nothing.
-// - quality(page) with the popup open on /search?q=sweet%20caroline and over the crate's sheet, p320/p390 × 100/130 %.
+// - quality(page) with the popup open on /search?q=sweet%20caroline and over the crate's sheet, p320 and p390.
 import type { Page } from '@playwright/test';
 import { join } from 'node:path';
 import { test, expect, type World } from '../../world/fixtures';
 import { readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import { DEMO_LIBRARY } from '../../world/seed';
-import { formatFailures, quality, setBigText, watchQuality } from '../../../parity/quality';
+import { formatFailures, quality, watchQuality } from '../../../parity/quality';
 import { en } from '$lib/copy/en';
 
 /** The built-in ban needs Neil Diamond as the artist, which the `Artist - Title.wav` name gives. */
@@ -99,40 +99,37 @@ test('G-06-AT-15: a search with no banned row reads the same with another song b
 	expect(await read()).toBe(before);
 });
 
-for (const [size, viewport] of Object.entries(SIZES))
-	for (const text of [100, 130] as const) {
-		test(`quality(page): the popup on /search?q=sweet%20caroline at ${size}, text ${text} %`, async ({ world }) => {
-			test.setTimeout(120_000);
-			await world.awaitDemoTrack(BANNED);
+for (const [size, viewport] of Object.entries(SIZES)) {
+	test(`quality(page): the popup on /search?q=sweet%20caroline at ${size}`, async ({ world }) => {
+		test.setTimeout(120_000);
+		await world.awaitDemoTrack(BANNED);
+		const sam = await world.openPhone('Sam');
+		await sam.setViewportSize(viewport);
+		await watchQuality(sam);
+		await sam.goto('/search?q=sweet%20caroline');
+		await expect(sam.getByRole('alertdialog')).toBeVisible({ timeout: 15_000 });
+		// Past the 360 ms entrance, so the frame shows it held.
+		await sam.waitForTimeout(500);
+		// The alertdialog focuses its first action, not a title (G-06 §12), so the sheets' focus rule doesn't apply.
+		const failures = await quality(sam, { skip: ['focus'] as const });
+		expect(failures, formatFailures(failures)).toEqual([]);
+		if (SHOTS) await sam.screenshot({ path: join(SHOTS, `search-${size}.png`) });
+	});
+
+	test(`quality(page): the popup over the crate's sheet at ${size}`, async ({ world }) => {
+		test.setTimeout(180_000);
+		const { worker, id } = await crate(world);
+		try {
 			const sam = await world.openPhone('Sam');
 			await sam.setViewportSize(viewport);
 			await watchQuality(sam);
-			await sam.goto('/search?q=sweet%20caroline');
-			await expect(sam.getByRole('alertdialog')).toBeVisible({ timeout: 15_000 });
-			if (text === 130) await setBigText(sam, true);
-			// Past the 360 ms entrance, so the frame shows it held.
+			await popupOverSheet(sam, id);
 			await sam.waitForTimeout(500);
-			// The alertdialog focuses its first action, not a title (G-06 §12), so the sheets' focus rule doesn't apply.
 			const failures = await quality(sam, { skip: ['focus'] as const });
 			expect(failures, formatFailures(failures)).toEqual([]);
-			if (SHOTS) await sam.screenshot({ path: join(SHOTS, `search-${size}-t${text}.png`) });
-		});
-
-		test(`quality(page): the popup over the crate's sheet at ${size}, text ${text} %`, async ({ world }) => {
-			test.setTimeout(180_000);
-			const { worker, id } = await crate(world);
-			try {
-				const sam = await world.openPhone('Sam');
-				await sam.setViewportSize(viewport);
-				await watchQuality(sam);
-				await popupOverSheet(sam, id);
-				if (text === 130) await setBigText(sam, true);
-				await sam.waitForTimeout(500);
-				const failures = await quality(sam, { skip: ['focus'] as const });
-				expect(failures, formatFailures(failures)).toEqual([]);
-				if (SHOTS) await sam.screenshot({ path: join(SHOTS, `sheet-${size}-t${text}.png`) });
-			} finally {
-				await worker.stop();
-			}
-		});
-	}
+			if (SHOTS) await sam.screenshot({ path: join(SHOTS, `sheet-${size}.png`) });
+		} finally {
+			await worker.stop();
+		}
+	});
+}

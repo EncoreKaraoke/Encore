@@ -1,6 +1,6 @@
 // G-22 Waiting on an ENCORE_FIXTURES=1 build: at `theo` Sam's Valerie is 3rd behind Jo and Priya + Mina, with Theo
-// on stage, so Sam's phone on `/turn` shows Waiting. Its copy and rows, `jo` (2nd), the duet, out of the line, 320 ×
-// 130 %, the move to On deck in place, Let someone go first, and reduced motion.
+// on stage, so Sam's phone on `/turn` shows Waiting. Its copy and rows, `jo` (2nd), the duet, out of the line, 320 px,
+// the move to On deck in place, Let someone go first, and reduced motion.
 import type { Page } from '@playwright/test';
 import { test, expect, type FlowRoom } from '../../world/flow-room';
 import type { Moment } from '$lib/server/dev/fixture-registry';
@@ -91,10 +91,9 @@ test("#5339: Wait a turn is the singer's: the duet's partner has none", async ({
 	});
 });
 
-test('G-22-AT-01: at 320 × 130 % the place and Add another song are in view', async ({ room }) => {
+test('G-22-AT-01: at 320 the place and Add another song are in view', async ({ room }) => {
 	const page = await samOnTurn(room);
 	await page.setViewportSize({ width: 320, height: 640 });
-	await page.evaluate(() => (document.documentElement.dataset.text = '130'));
 	const screen = page.locator(WAITING);
 	await whileWaiting(room, page, 'theo', undefined, async () => {
 		await expect(screen.getByRole('heading', { level: 1 })).toBeInViewport({ ratio: 1 });
@@ -108,7 +107,7 @@ test('G-22-AT-01: at 320 × 130 % the place and Add another song are in view', a
 	});
 });
 
-// #4427: at 130 % no Before you row runs under the pinned actions: only whole rows, or just "+{n} more before you".
+// #4427: no Before you row runs under the pinned actions: only whole rows, or just "+{n} more before you".
 async function wholeRows(page: Page, at: Moment, total: number, width: number): Promise<void> {
 	const screen = page.locator(WAITING);
 	const before = screen.locator('[data-region="turn-before"]');
@@ -126,42 +125,30 @@ async function wholeRows(page: Page, at: Moment, total: number, width: number): 
 	} else await expect(more, at).toHaveCount(0);
 }
 
-// At 100 % too: the two-row floor gives way at 320 × 640 rather than cut a row.
-for (const text of [100, 130] as const)
-	for (const width of [390, 320])
-		test(`G-22 #4427: at ${width} × ${text} % every row shown is whole above the actions, with and without the coach mark`, async ({
-			room
-		}) => {
-			const page = await samOnTurn(room);
-			await page.setViewportSize({ width, height: width === 390 ? 844 : 640 });
-			if (text === 130) {
-				// This phone's Bigger text (`enc-device`), as the You page sets it, read before the first paint.
-				await page.evaluate(() => {
-					const rec = JSON.parse(localStorage.getItem('enc-device') ?? '{}');
-					localStorage.setItem('enc-device', JSON.stringify({ ...rec, v: 1, textSize: 130 }));
+// The two-row floor gives way at 320 × 640 rather than cut a row.
+for (const width of [390, 320])
+	test(`G-22 #4427: at ${width} every row shown is whole above the actions, with and without the coach mark`, async ({
+		room
+	}) => {
+		const page = await samOnTurn(room);
+		await page.setViewportSize({ width, height: width === 390 ? 844 : 640 });
+		const screen = page.locator(WAITING);
+		for (const coach of [true, false])
+			for (const [at, total] of [
+				['theo', 3],
+				['packed', 8]
+			] as const)
+				await whileWaiting(room, page, at, undefined, async () => {
+					const mark = screen.locator('[data-region="turn-coach"]');
+					if (!coach && (await mark.count())) await mark.getByRole('button', { name: 'Got it' }).click();
+					await expect(mark).toHaveCount(coach ? 1 : 0);
+					await expect.poll(() => wholeRows(page, at, total, width).then(() => true), { timeout: 5_000 }).toBe(true);
 				});
-				await page.reload();
-				await expect(page.locator('html')).toHaveAttribute('data-text', '130');
-			}
-			const screen = page.locator(WAITING);
-			for (const coach of [true, false])
-				for (const [at, total] of [
-					['theo', 3],
-					['packed', 8]
-				] as const)
-					await whileWaiting(room, page, at, undefined, async () => {
-						const mark = screen.locator('[data-region="turn-coach"]');
-						if (!coach && (await mark.count())) await mark.getByRole('button', { name: 'Got it' }).click();
-						await expect(mark).toHaveCount(coach ? 1 : 0);
-						await expect.poll(() => wholeRows(page, at, total, width).then(() => true), { timeout: 5_000 }).toBe(true);
-					});
-		});
+	});
 
-// #4452: the fit keeps room for the "+{n} more" line's real height only, so on a 390 phone at 100 % packed keeps two
-// rows with the coach mark up, and the actions stay where they are pinned.
-test('G-22 #4452: at 390 × 100 % packed shows two rows and "+6 more", the actions in their pinned place', async ({
-	room
-}) => {
+// #4452: the fit keeps room for the "+{n} more" line's real height only, so on a 390 phone packed keeps two rows with
+// the coach mark up, and the actions stay where they are pinned.
+test('G-22 #4452: at 390 packed shows two rows and "+6 more", the actions in their pinned place', async ({ room }) => {
 	const page = await samOnTurn(room);
 	await page.setViewportSize({ width: 390, height: 844 });
 	const screen = page.locator(WAITING);
@@ -174,22 +161,6 @@ test('G-22 #4452: at 390 × 100 % packed shows two rows and "+6 more", the actio
 			.evaluate((el) => [el.getBoundingClientRect().bottom, innerHeight - parseFloat(getComputedStyle(el).bottom)]);
 		// Where the list ends short of it they sit higher, in the page's flow; never lower.
 		expect(box!, 'the actions are pushed below their pinned place').toBeLessThanOrEqual(pinned! + 1);
-	});
-});
-
-// #4427: the text size can change with Waiting open; the gallery's switch and Bigger text both set the root's `data-text`.
-test('G-22 #4427: when the text size changes with Waiting open, the rows refit', async ({ room }) => {
-	const page = await samOnTurn(room);
-	await page.setViewportSize({ width: 390, height: 844 });
-	const rows = page.locator(`${WAITING} [data-region="turn-before"] li`);
-	await whileWaiting(room, page, 'packed', undefined, async () => {
-		await expect.poll(() => rows.count()).toBeGreaterThanOrEqual(1);
-		const at100 = await rows.count();
-		await page.evaluate(() => document.documentElement.setAttribute('data-text', '130'));
-		await expect.poll(() => rows.count()).toBeLessThan(at100);
-		await expect.poll(() => wholeRows(page, 'packed', 8, 390).then(() => true), { timeout: 5_000 }).toBe(true);
-		await page.evaluate(() => document.documentElement.removeAttribute('data-text'));
-		await expect(rows).toHaveCount(at100);
 	});
 });
 

@@ -1,11 +1,11 @@
 // ENC-ADMA-003 (00-shell §9 tests 4-6) on a real build, with the admin fixtures (`?state=`):
 // the phone dock (pill over four tabs) and its keyboard rule, the pill's level per state and its drawer, the laptop's
-// nav, and quality(page) on the shell at the 7 sizes. A-06 to A-26 aren't built, so a tab's root is the shell around
+// nav, and quality(page) on the shell at the 5 sizes. A-06 to A-26 aren't built, so a tab's root is the shell around
 // today's page there (the old /admin, or the catch-all's 404); /admin/more is this PR's own page.
 import type { Browser, Page } from '@playwright/test';
 import { join } from 'node:path';
 import { test, expect, type World } from '../../world/fixtures';
-import { formatFailures, quality, setBigText, watchQuality } from '../../../parity/quality';
+import { formatFailures, quality, watchQuality } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
 import { adminFixture, type AdminState } from '$lib/admin/fixtures';
 import { pulse } from '$lib/admin/pulse';
@@ -162,23 +162,20 @@ test('ADM-SH-05 laptop: ≥ 60em the left nav marks the current row, shows its b
 });
 
 const SIZES = [
-	{ name: 'p320', viewport: { width: 320, height: 640 }, text: 100 },
-	{ name: 'p320', viewport: { width: 320, height: 640 }, text: 130 },
-	{ name: 'p390', viewport: { width: 390, height: 844 }, text: 100 },
-	{ name: 'p390', viewport: { width: 390, height: 844 }, text: 130 },
-	{ name: 'l1024', viewport: { width: 1024, height: 768 }, text: 100 },
-	{ name: 'l1280', viewport: { width: 1280, height: 800 }, text: 100 },
-	{ name: 'l1440', viewport: { width: 1440, height: 900 }, text: 100 }
+	{ name: 'p320', viewport: { width: 320, height: 640 } },
+	{ name: 'p390', viewport: { width: 390, height: 844 } },
+	{ name: 'l1024', viewport: { width: 1024, height: 768 } },
+	{ name: 'l1280', viewport: { width: 1280, height: 800 } },
+	{ name: 'l1440', viewport: { width: 1440, height: 900 } }
 ] as const;
 
 for (const size of SIZES)
-	test(`ADM-SH-06 quality(page) on /admin/more at ${size.name}, text ${size.text} %`, async ({ world, browser }) => {
+	test(`ADM-SH-06 quality(page) on /admin/more at ${size.name}`, async ({ world, browser }) => {
 		const page = await admin(world, browser, size.viewport);
 		await watchQuality(page);
 		await page.goto('/admin/more?state=offline,storagelow');
 		await expect(page.getByRole('heading', { level: 1, name: t.admin.more.title })).toBeVisible();
-		if (size.text === 130) await setBigText(page, true);
 		const failures = await quality(page, { surface: 'admin' });
 		expect(failures, formatFailures(failures)).toEqual([]);
-		if (SHOTS) await page.screenshot({ path: join(SHOTS, `more-${size.name}-t${size.text}.png`) });
+		if (SHOTS) await page.screenshot({ path: join(SHOTS, `more-${size.name}.png`) });
 	});

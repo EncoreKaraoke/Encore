@@ -1,13 +1,12 @@
 // A-09 Model profile (#2085) on a real build, with fake workers on a real core: the usage
 // counts, a changed default and what a worker's page then says, the Rooms ceiling, the CPU stepper's bounds, the phone's
-// back link and tab, the first model row in view at 320 × 640 at 130 %, and who may reach it.
+// back link and tab, the first model row in view at 320 × 640, and who may reach it.
 // shortcut: AT-3's second half (the room's C-03 drops its Quality row) is the A-09 switch PR's, which moves that
 // control here; AT-7 parity runs in the parity project.
 import type { Browser, Page } from '@playwright/test';
 import { join } from 'node:path';
 import { test, expect, type World } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
-import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
 import { t as shared } from '$lib/copy';
 import { splitDots } from '$lib/copy/sep';
@@ -91,7 +90,7 @@ test('A-09-AT-04: the CPU stepper runs 1 to 10 minutes, and Sooner is disabled a
 	expect(view.profile.cpuFallbackAfterSec).toBe(60);
 });
 
-test('A-09-AT-05, AT-06: the phone says ‹ Workers on the Box tab, and the first model row is in view at 320 × 640 at 130 %', async ({
+test('A-09-AT-05, AT-06: the phone says ‹ Workers on the Box tab, and the first model row is in view at 320 × 640', async ({
 	world,
 	browser
 }) => {
@@ -102,7 +101,6 @@ test('A-09-AT-05, AT-06: the phone says ‹ Workers on the Box tab, and the firs
 		'aria-current',
 		'page'
 	);
-	await setBigText(page, true);
 	// The first model row is the Download card's, as the prototype orders the cards.
 	await expect(page.getByText(j.source.label, { exact: true })).toBeInViewport();
 });

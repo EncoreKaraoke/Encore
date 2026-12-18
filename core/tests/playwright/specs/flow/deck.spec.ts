@@ -1,7 +1,7 @@
 // G-23 On deck on an ENCORE_FIXTURES=1 build: at `duet` Priya and Mina sing Shallow and Sam's Valerie is next, so
 // Sam's phone on `/turn` hands over to the Now bar drawer's On deck subpage, `/now/deck` (DL-BLD-205). Its copy, key
 // and guide, I'm ready, the open duet, `late` (nobody singing, nobody behind), Back and the drawer's close,
-// 320 × 130 %, keyboard, and reduced motion.
+// 320 px, keyboard, and reduced motion.
 import type { Page } from '@playwright/test';
 import { test, expect, firstSnapshot, type FlowRoom } from '../../world/flow-room';
 import { expectOfflineTap, toastSaying } from '../../world/toast';
@@ -130,12 +130,11 @@ test("#5645: a TV that can't change the key with a box that makes it: Key stays 
 	});
 });
 
-test('#5792: at 320 × 130 % a song with no guide mix shows Guide Off, greyed out, its reason inside the card', async ({
+test('#5792: at 320 a song with no guide mix shows Guide Off, greyed out, its reason inside the card', async ({
 	room
 }) => {
 	const page = await samOnTurn(room);
 	await page.setViewportSize({ width: 320, height: 640 });
-	await page.evaluate(() => (document.documentElement.dataset.text = '130'));
 	const deck = page.locator(DECK);
 	await whileOnDeck(room, page, 'duet', 'deck-no-guide', async () => {
 		for (const name of ['Off', 'Low', 'Full']) await expect(deck.getByRole('radio', { name })).toBeDisabled();
@@ -237,10 +236,9 @@ test('G-23-AT-04: when Sam is up, On deck turns into You’re up in place, with 
 	});
 });
 
-test('G-23-AT-01: at 320 × 130 % I’m ready is in view, over neither the song nor past the card', async ({ room }) => {
+test('G-23-AT-01: at 320 I’m ready is in view, over neither the song nor past the card', async ({ room }) => {
 	const page = await samOnTurn(room);
 	await page.setViewportSize({ width: 320, height: 640 });
-	await page.evaluate(() => (document.documentElement.dataset.text = '130'));
 	await whileOnDeck(room, page, 'duet', undefined, async () => {
 		const deck = page.locator(DECK);
 		const ready = deck.getByRole('button', { name: "I'm ready" });
@@ -390,17 +388,12 @@ test('G-23 §9: You’re next flickers on under the flicker-on exception, once p
 });
 
 // The PR's frames: DECK_SHOTS=<dir> writes them; any other run skips this.
-test('frames: On deck at 320 × 130 %, scrolled top and bottom, at 320 × 200 % and 390', async ({ room }) => {
+test('frames: On deck at 320, scrolled top and bottom, and at 390', async ({ room }) => {
 	const dir = process.env.DECK_SHOTS;
 	test.skip(!dir, 'DECK_SHOTS not set');
 	const page = await samOnTurn(room);
-	const shot = async (name: string, width: number, height: number, text: string | null, end = false) => {
+	const shot = async (name: string, width: number, height: number, end = false) => {
 		await page.setViewportSize({ width, height });
-		await page.evaluate((t) => {
-			if (t === '130') document.documentElement.dataset.text = t;
-			else delete document.documentElement.dataset.text;
-			document.documentElement.style.fontSize = t === '200' ? '200%' : '';
-		}, text);
 		// The drawer's body scrolls, not the window: bring the subpage's first or last row into view.
 		const row = end ? page.getByRole('button', { name: 'Leave the line' }) : page.locator(`${DECK} h1`);
 		await row.evaluate((el, e) => el.scrollIntoView({ block: e ? 'end' : 'center' }), end);
@@ -408,30 +401,29 @@ test('frames: On deck at 320 × 130 %, scrolled top and bottom, at 320 × 200 % 
 		await page.screenshot({ path: `${dir}/${name}.png` });
 	};
 	await whileOnDeck(room, page, 'duet', undefined, async () => {
-		await shot('deck-320-130-top', 320, 640, '130');
-		await shot('deck-320-130-end', 320, 640, '130', true);
-		await shot('deck-320-200-top', 320, 640, '200');
-		await shot('deck-390', 390, 844, null);
-		// The stepper's wrapped row (#5419): the value above − and + at 320 × 130 %.
-		await shot('deck-320-130-top', 320, 640, '130');
+		await shot('deck-320-top', 320, 640);
+		await shot('deck-320-end', 320, 640, true);
+		await shot('deck-390', 390, 844);
+		// The stepper's row (#5419): the value and − and + at 320.
+		await shot('deck-320-top', 320, 640);
 		const up = page.locator('[data-region="turn-deck"]').getByRole('button', { name: 'Key up' });
 		await up.evaluate((b) => b.scrollIntoView({ block: 'center' }));
 		await page.waitForTimeout(400);
-		await page.screenshot({ path: `${dir}/deck-320-130-stepper.png` });
+		await page.screenshot({ path: `${dir}/deck-320-stepper.png` });
 	});
-	// #5645: the warn tag under Key at 320 × 200 %.
+	// #5645: the warn tag under Key at 320.
 	await whileOnDeck(room, page, 'duet', 'key-two,key-made,key-unmade', async () => {
-		await shot('deck-unmade-320-200-top', 320, 640, '200');
+		await shot('deck-unmade-320-top', 320, 640);
 		await page.locator('[data-region="turn-key-made"]').evaluate((t) => t.scrollIntoView({ block: 'center' }));
 		await page.waitForTimeout(400);
-		await page.screenshot({ path: `${dir}/deck-unmade-320-200.png` });
+		await page.screenshot({ path: `${dir}/deck-unmade-320.png` });
 	});
-	// #5792: a song with no guide mix, its Guide Off and greyed out with the reason, at 320 × 130 %.
+	// #5792: a song with no guide mix, its Guide Off and greyed out with the reason, at 320.
 	await whileOnDeck(room, page, 'duet', 'deck-no-guide', async () => {
-		await shot('deck-no-guide-320-130-top', 320, 640, '130');
+		await shot('deck-no-guide-320-top', 320, 640);
 		await page.getByText('This song has no guide voice.').evaluate((t) => t.scrollIntoView({ block: 'center' }));
 		await page.waitForTimeout(400);
-		await page.screenshot({ path: `${dir}/deck-no-guide-320-130.png` });
+		await page.screenshot({ path: `${dir}/deck-no-guide-320.png` });
 	});
 });
 

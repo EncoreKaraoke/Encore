@@ -51,7 +51,7 @@
 		text-align: left;
 		cursor: pointer;
 	}
-	/* #5769: no narrower than its longest word, so at 200 % text "anyone" stays whole (it was "anyon / e"); the check
+	/* #5769: no narrower than its longest word, so "anyone" stays whole (it was "anyon / e"); the check
 	   gives up a little of the row's end padding instead. */
 	.who {
 		display: grid;

@@ -1,6 +1,6 @@
 // ENC-ADMA-004 slice 2 (00-shell §6, A-23 §4) on the gallery (section AdminCharts): StackBar, SparkRow, TrendColumns
-// and MetricsTable say their numbers in words, stack at 44em and 30em, and pass quality(page) and axe at 320 and 390,
-// 100 and 130 %, and at 1280.
+// and MetricsTable say their numbers in words, stack at 44em and 30em, and pass quality(page) and axe at 320, 390 and
+// 1280.
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
@@ -32,10 +32,10 @@ test.beforeAll(async ({ browser }) => {
 });
 test.afterAll(async () => gallery?.stop());
 
-async function open(page: Page, size: keyof typeof SIZES = 'p390', text: 100 | 130 = 100) {
+async function open(page: Page, size: keyof typeof SIZES = 'p390') {
 	const s = SIZES[size];
 	await page.setViewportSize({ width: s.width, height: s.height });
-	const q = frameQuery({ frame: s.frame, text, phase: 'peak', reduceMotion: false, section: 'AdminCharts' });
+	const q = frameQuery({ frame: s.frame, phase: 'peak', reduceMotion: false, section: 'AdminCharts' });
 	await page.goto(`${gallery.baseURL}/components/enc/frame?${q}`, { waitUntil: 'networkidle' });
 	await page.locator('[data-part=trend-columns]').waitFor();
 }
@@ -66,12 +66,6 @@ test('StackBar: one img named with every part; the total at the end; the shared 
 		const [inner, outer] = await seg.evaluate((el) => [el.scrollWidth, el.parentElement!.clientWidth]);
 		expect(inner).toBeLessThanOrEqual(outer);
 	}
-});
-
-test('StackBar at 130 %: only the total shows, the img still names every part', async ({ page }) => {
-	await open(page, 'w1280', 130);
-	await expect(page.locator('[data-part=stack-bar] .in').first()).toBeHidden();
-	await expect(page.locator('[data-part=stack-bar]').first().getByRole('img')).toHaveAccessibleName(/Stems 2 min 20 s/);
 });
 
 test('SparkRow: one button named title, now line, the series in words, then "Open the chart"; the line is decorative', async ({
@@ -132,13 +126,12 @@ test('MetricsTable: a table on the laptop; at 44em and under label and value pai
 });
 
 for (const size of Object.keys(SIZES) as (keyof typeof SIZES)[])
-	for (const text of size === 'w1280' ? ([100] as const) : ([100, 130] as const))
-		test(`quality(page) and axe at ${size}, text ${text} %`, async ({ page }) => {
-			await watchQuality(page);
-			await open(page, size, text);
-			const failures = await quality(page, { surface: 'admin' });
-			expect(failures, formatFailures(failures)).toEqual([]);
-			const axe = await new AxeBuilder({ page }).include('.charts').withTags(WCAG_22_AA).analyze();
-			expect(axe.violations.map((v) => v.id)).toEqual([]);
-			if (SHOTS) await page.screenshot({ path: join(SHOTS, `charts-${size}-t${text}.png`), fullPage: true });
-		});
+	test(`quality(page) and axe at ${size}`, async ({ page }) => {
+		await watchQuality(page);
+		await open(page, size);
+		const failures = await quality(page, { surface: 'admin' });
+		expect(failures, formatFailures(failures)).toEqual([]);
+		const axe = await new AxeBuilder({ page }).include('.charts').withTags(WCAG_22_AA).analyze();
+		expect(axe.violations.map((v) => v.id)).toEqual([]);
+		if (SHOTS) await page.screenshot({ path: join(SHOTS, `charts-${size}.png`), fullPage: true });
+	});

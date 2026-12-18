@@ -1,11 +1,11 @@
-// C11 TV lyric stage in the gallery (ENC-DS-115; QA-08, QA-09, DS-25, DL-BLD-08): every state, 960 x 540 only, at
-// font scale 1.0 and 1.3, three phases, reduced motion on and off. No overflow, TV text floors (TV-06), contrast,
+// C11 TV lyric stage in the gallery (ENC-DS-115; QA-08, QA-09, DS-25, DL-BLD-08): every state, 960 x 540 only, in
+// three phases, reduced motion on and off. No overflow, TV text floors (TV-06), contrast,
 // nothing focusable (T-04 §6), no blur (TV-14, TV-70), transform/opacity motion only (TV-13), reduced motion.
 // shortcut: axe-core is ENC-DS-010's harness (#1885); these checks are the QA-08 floor until it lands.
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { startGallery, type Gallery } from '../../world/gallery';
 import { jump, stopClock } from '../../world/clock';
-import { FRAMES, PHASES, TEXT_SIZES, frameQuery } from '$lib/gallery/enc/registry';
+import { FRAMES, PHASES, frameQuery } from '$lib/gallery/enc/registry';
 import { t } from '$lib/copy/en-tv';
 
 const STATES = [
@@ -48,14 +48,13 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => gallery?.stop());
 
-const url = (text: 100 | 130, phase: (typeof PHASES)[number], reduceMotion: boolean) =>
-	`${gallery.baseURL}/components/enc/frame?${frameQuery({ frame: 'tv', text, phase, reduceMotion, section: 'C11' })}`;
+const url = (phase: (typeof PHASES)[number], reduceMotion: boolean) =>
+	`${gallery.baseURL}/components/enc/frame?${frameQuery({ frame: 'tv', phase, reduceMotion, section: 'C11' })}`;
 
-async function open(page: Page, text: 100 | 130, phase: (typeof PHASES)[number], reduceMotion: boolean) {
+async function open(page: Page, phase: (typeof PHASES)[number], reduceMotion: boolean) {
 	await page.setViewportSize({ width: FRAMES.tv.width, height: FRAMES.tv.height });
-	await page.goto(url(text, phase, reduceMotion), { waitUntil: 'networkidle' });
+	await page.goto(url(phase, reduceMotion), { waitUntil: 'networkidle' });
 	await page.locator('[data-section="C11"] [data-case="words-duet"]').waitFor();
-	if (text === 130) await expect(page.locator('html')).toHaveAttribute('data-text', '130');
 }
 
 /** Every QA-08 finding on the page, as strings: an empty list passes. */
@@ -136,41 +135,37 @@ function findings(page: Page) {
 	});
 }
 
-for (const text of TEXT_SIZES)
-	for (const phase of PHASES)
-		for (const reduceMotion of [false, true])
-			test(`C11 at ${text === 100 ? '1.0' : '1.3'}, ${phase}, motion ${reduceMotion ? 'reduced' : 'on'}: every state fits and reads`, async ({
-				page
-			}) => {
-				await open(page, text, phase, reduceMotion);
-				const shown = await page
-					.locator('[data-section="C11"] [data-case]')
-					.evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.case));
-				expect(shown).toEqual(STATES);
-				expect(await findings(page)).toEqual([]);
-				// The current and next lines are never hidden by the fit (T-04 §3).
-				// The song title asks for 12 em (04 §3, checked at 1.0).
-				for (const name of ['singing', 'duet']) {
-					const [w, em] = await page
-						.locator(`[data-case="${name}"] .title`)
-						.evaluate((e) => [e.getBoundingClientRect().width, parseFloat(getComputedStyle(e).fontSize)]);
-					if (text === 100) expect(w, `${name} title width`).toBeGreaterThanOrEqual(12 * em - 1);
-					expect(w, `${name} title is still readable`).toBeGreaterThanOrEqual(6 * em);
-				}
-				for (const name of ['singing', 'duet', 'words-only']) {
-					const screen = page.locator(`[data-case="${name}"]`);
-					await expect(screen.locator('.ly[data-role="cur"]')).toBeVisible();
-					await expect(screen.locator('.ly[data-role="next"]')).toBeVisible();
-				}
-				const beat = page.locator('[data-case="singing"] .beat');
-				if (reduceMotion || phase === 'late') await expect(beat).toHaveCount(phase === 'late' ? 0 : 1);
-				if (reduceMotion) await expect(beat).toBeHidden();
-			});
+for (const phase of PHASES)
+	for (const reduceMotion of [false, true])
+		test(`C11 ${phase}, motion ${reduceMotion ? 'reduced' : 'on'}: every state fits and reads`, async ({ page }) => {
+			await open(page, phase, reduceMotion);
+			const shown = await page
+				.locator('[data-section="C11"] [data-case]')
+				.evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.case));
+			expect(shown).toEqual(STATES);
+			expect(await findings(page)).toEqual([]);
+			// The current and next lines are never hidden by the fit (T-04 §3).
+			// The song title asks for 12 em (04 §3).
+			for (const name of ['singing', 'duet']) {
+				const [w, em] = await page
+					.locator(`[data-case="${name}"] .title`)
+					.evaluate((e) => [e.getBoundingClientRect().width, parseFloat(getComputedStyle(e).fontSize)]);
+				expect(w, `${name} title width`).toBeGreaterThanOrEqual(12 * em - 1);
+			}
+			for (const name of ['singing', 'duet', 'words-only']) {
+				const screen = page.locator(`[data-case="${name}"]`);
+				await expect(screen.locator('.ly[data-role="cur"]')).toBeVisible();
+				await expect(screen.locator('.ly[data-role="next"]')).toBeVisible();
+			}
+			const beat = page.locator('[data-case="singing"] .beat');
+			if (reduceMotion || phase === 'late') await expect(beat).toHaveCount(phase === 'late' ? 0 : 1);
+			if (reduceMotion) await expect(beat).toBeHidden();
+		});
 
 test('C11 motion: transform and opacity only, Get ready brightens once within 1.5 s, reduced motion runs nothing', async ({
 	page
 }) => {
-	await open(page, 100, 'peak', false);
+	await open(page, 'peak', false);
 	const motion = await page.evaluate(() => {
 		// The brighten runs once for 1.2 s from first paint, and a finished animation leaves getAnimations(): on a page
 		// that takes longer than that to settle it was already gone. Replay it, so it is read while it runs.
@@ -215,7 +210,7 @@ test('C11 motion: transform and opacity only, Get ready brightens once within 1.
 	await expect(unsaid).toHaveCSS('opacity', '0.001');
 	await expect(unsaid).toHaveAttribute('aria-hidden', 'true');
 
-	await open(page, 100, 'peak', true);
+	await open(page, 'peak', true);
 	// The live case's wipe is the song's clock, not motion: it runs under reduced motion too (c11-engine.spec.ts).
 	const running = await page.evaluate(
 		() =>
@@ -229,7 +224,7 @@ test('C11 motion: transform and opacity only, Get ready brightens once within 1.
 });
 
 test('C11 lyric rows: the TV-20 DOM, duet labels and the sung colour per part', async ({ page }) => {
-	await open(page, 100, 'peak', false);
+	await open(page, 'peak', false);
 	const cur = page.locator('[data-case="singing"] .ly[data-role="cur"]');
 	await expect(cur).toHaveCSS('font-size', '48px');
 	await expect(page.locator('[data-case="singing"] .ly[data-role="next"]')).toHaveCSS('font-size', '32px');
@@ -254,15 +249,13 @@ test('C11 lyric rows: the TV-20 DOM, duet labels and the sung colour per part', 
 	expect(sung, 'a "both" line wipes in text.sung').toBe(pink);
 });
 
-// PR evidence, not a check: `C11_SHOTS=1` saves every state at 1.0 and 1.3 into the test's output folder.
+// PR evidence, not a check: `C11_SHOTS=1` saves every state into the test's output folder.
 test('C11 frames for review', async ({ page }, info) => {
 	test.skip(!process.env.C11_SHOTS, 'set C11_SHOTS=1 to save the frames');
-	for (const text of TEXT_SIZES) {
-		await open(page, text, 'peak', true);
-		for (const name of STATES) {
-			const shot = page.locator(`[data-case="${name}"]`);
-			await shot.screenshot({ path: info.outputPath(`c11-${name}-${text === 100 ? '1.0' : '1.3'}.png`) });
-		}
+	await open(page, 'peak', true);
+	for (const name of STATES) {
+		const shot = page.locator(`[data-case="${name}"]`);
+		await shot.screenshot({ path: info.outputPath(`c11-${name}.png`) });
 	}
 });
 
@@ -272,7 +265,7 @@ test('C11 motion recording for review', async ({ browser }, info) => {
 	const size = { width: FRAMES.tv.width, height: FRAMES.tv.height };
 	const context = await browser.newContext({ viewport: size, recordVideo: { dir: info.outputPath('video'), size } });
 	const page = await context.newPage();
-	await page.goto(url(100, 'peak', false), { waitUntil: 'networkidle' });
+	await page.goto(url('peak', false), { waitUntil: 'networkidle' });
 	const pill = page.locator('[data-case="get-ready"] .next');
 	await pill.scrollIntoViewIfNeeded();
 	for (let i = 0; i < 2; i++) {
@@ -301,19 +294,19 @@ test('C11 a notice arriving after an idle stretch leaves at its own expiry; one 
 }) => {
 	await page.setViewportSize({ width: FRAMES.tv.width, height: FRAMES.tv.height });
 	await stopClock(page);
-	await page.goto(url(100, 'peak', true), { waitUntil: 'networkidle' });
+	await page.goto(url('peak', true), { waitUntil: 'networkidle' });
 	const late = page.locator('[data-case="room-notice-late"]');
 	const stale = page.locator('[data-case="room-notice-stale"]');
 	await expect(late.locator('.notice')).toHaveCount(0);
 	await jump(page, 6 * 60_000);
 	await expectJoined(late);
 	await expect(stale.locator('.notice'), 'expired before it arrived').toHaveCount(0);
-	await expect(stale.locator('.title')).toHaveText('Mr Brightside - The Killers');
+	await expect(stale.locator('.title')).toHaveText('Mr Brightside');
 	await jump(page, 4_000);
 	await expect(late.locator('.notice'), 'still up a second before it ends').toHaveCount(1);
 	await jump(page, 1_000);
 	await expect(late.locator('.notice')).toHaveCount(0);
-	await expect(late.locator('.title')).toHaveText('Mr Brightside - The Killers');
+	await expect(late.locator('.title')).toHaveText('Mr Brightside');
 });
 
 test('C11 a room notice leaves at its expiry, and the title takes its place again', async ({ browser }, info) => {
@@ -322,7 +315,7 @@ test('C11 a room notice leaves at its expiry, and the title takes its place agai
 	const context = await browser.newContext({ viewport: size, ...film });
 	const page = await context.newPage();
 	await stopClock(page);
-	await page.goto(url(100, 'peak', true), { waitUntil: 'networkidle' });
+	await page.goto(url('peak', true), { waitUntil: 'networkidle' });
 	const ends = page.locator('[data-case="room-notice-ends"]');
 	await ends.scrollIntoViewIfNeeded();
 	await expectJoined(ends);
@@ -332,7 +325,7 @@ test('C11 a room notice leaves at its expiry, and the title takes its place agai
 	if (film.recordVideo) await page.waitForTimeout(1_000);
 	await jump(page, 1_000);
 	await expect(ends.locator('.notice')).toHaveCount(0);
-	await expect(ends.locator('.title')).toHaveText('Mr Brightside - The Killers');
+	await expect(ends.locator('.title')).toHaveText('Mr Brightside');
 	// The one that has not ended stays.
 	await expect(page.locator('[data-case="room-notice"] .notice')).toHaveCount(1);
 	if (film.recordVideo) await page.waitForTimeout(1_000);
@@ -340,7 +333,7 @@ test('C11 a room notice leaves at its expiry, and the title takes its place agai
 });
 
 test('C11 states: the copy each state shows', async ({ page }) => {
-	await open(page, 100, 'peak', false);
+	await open(page, 'peak', false);
 	const s = (name: string) => page.locator(`[data-case="${name}"]`);
 	await expect(s('instrumental').locator('.instrumental')).toHaveText('Instrumental - 0:14');
 	// "Paused by" is T-06's band over the scene, not a line on the stage.
@@ -366,8 +359,8 @@ test('C11 states: the copy each state shows', async ({ page }) => {
 	await expect(s('then-again-soon').locator('.next .label[data-look="ready"]')).toHaveText('Get ready');
 	await expect(s('singing').locator('.next .label[data-look="next"]')).toHaveText('Up next');
 	await expect(s('last-song').locator('.next')).toHaveText('Last song of the night');
-	// DL-OWN-24: no time, and the join mark is the code alone; the artist stays after the title (#5644).
-	await expect(s('singing').locator('.title')).toHaveText('Mr Brightside - The Killers');
+	// DL-OWN-24: the song alone, no time, and the join mark is the code alone.
+	await expect(s('singing').locator('.title')).toHaveText('Mr Brightside');
 	await expect(s('singing').locator('.time')).toHaveCount(0);
 	await expect(s('singing').locator('.join')).toHaveText('PINE 42');
 	for (const words of ['words-only', 'words-duet']) {
@@ -384,7 +377,7 @@ test('C11 states: the copy each state shows', async ({ page }) => {
 test('C11 cheer lane (#5110): empty is the foot alone; one chip, a merged "+3", the fountain and the meter', async ({
 	page
 }) => {
-	await open(page, 100, 'peak', false);
+	await open(page, 'peak', false);
 	const lane = (name: string) => page.locator(`[data-case="${name}"] .lane`);
 	for (const name of ['cheers-empty', 'cheers-one', 'cheers-merged', 'cheers-dense', 'cheers-hype'])
 		await expect(lane(name).locator('.foot')).toHaveCount(1);

@@ -44,7 +44,7 @@
 					<span class="label">{t.tv.t09.upNext}</span>
 					<TvChip person={next.singer} partner={next.partner ?? undefined} size="md" />
 					{#if next.picking}<em class="title">{t.tv.line.picking}</em>
-					{:else if next.song.title}<span class="title">{next.song.title}</span>{/if}
+					{:else if next.song.title}<span class="title" data-song-meta>{next.song.title}</span>{/if}
 				</p>
 			{/if}
 		</RoomNotice>

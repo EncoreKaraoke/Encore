@@ -10,13 +10,12 @@ const make = async (page: Page, name: string) =>
 	expect((await page.request.post('/api/me/playlists', { data: { name } })).ok()).toBe(true);
 
 test.describe('previewed', () => {
-	test('G-12-AT-06, AT-01: a first-time guest gets the empty box with New playlist in view at 320 and 130 %', async ({
+	test('G-12-AT-06, AT-01: a first-time guest gets the empty box with New playlist in view at 320', async ({
 		world
 	}) => {
 		const page = await world.openPhone('Sam');
 		await page.setViewportSize({ width: 320, height: 640 });
 		await page.goto('/playlists');
-		await page.evaluate(() => (document.documentElement.dataset.text = '130'));
 		await expect(page.locator(LIST)).toContainText('No playlists yet');
 		await expect(page.locator(LIST).getByRole('button', { name: 'New playlist' })).toBeInViewport({ ratio: 1 });
 		await expect(page.locator('[data-region="footnote"]')).toContainText('Tonight only');

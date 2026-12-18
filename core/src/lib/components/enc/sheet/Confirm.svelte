@@ -179,7 +179,7 @@
 	:is(p, ul) + :is(p, ul) {
 		margin-block-start: var(--enc-space-base);
 	}
-	/* The prototype's every `p` wraps `pretty`: at 130 % the body's last word never sits alone on its line (G-24). */
+	/* The prototype's every `p` wraps `pretty`: the body's last word never sits alone on its line (G-24). */
 	p {
 		text-wrap: pretty;
 	}

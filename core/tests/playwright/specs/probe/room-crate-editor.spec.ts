@@ -58,7 +58,7 @@ test.describe('previewed', () => {
 		await expect(page.getByRole('heading', { name: "That doesn't exist" })).toBeVisible();
 	});
 
-	test('C-13-AT-08, AT-01: a new empty crate shows the few-ready plate, Feature it waits, Add songs is in view at 320 t130', async ({
+	test('C-13-AT-08, AT-01: a new empty crate shows the few-ready plate, Feature it waits, Add songs is in view at 320', async ({
 		world
 	}) => {
 		const { alex } = await belters(world, { empty: true });
@@ -70,9 +70,8 @@ test.describe('previewed', () => {
 		// Add songs opens C-14's sheet at its own URL (room-add-songs.spec.ts).
 		await expect(alex.locator(PAGE).getByRole('button', { name: en.room.addSongs.add })).toBeEnabled();
 		await alex.setViewportSize({ width: 320, height: 568 });
-		await alex.evaluate(() => (document.documentElement.style.fontSize = '130%'));
 		await expect(alex.locator(PAGE).getByRole('button', { name: en.room.addSongs.add })).toBeInViewport();
-		await shot(alex, 'c13-empty-320-130');
+		await shot(alex, 'c13-empty-320');
 	});
 
 	test('C-13-AT-10: Rename to "Big ones" + Enter saves and retitles; clearing and blurring restores with no request', async ({

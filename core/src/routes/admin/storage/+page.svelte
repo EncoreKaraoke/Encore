@@ -256,8 +256,8 @@
 		margin-left: auto;
 		font-variant-numeric: tabular-nums;
 	}
-	/* The prototype's `.banner.no`: too narrow for its text beside the icon (320 at 130 %), the text
-	   wraps under it, full width. */
+	/* The prototype's `.banner.no`: too narrow for its text beside the icon, the text wraps under it,
+	   full width. */
 	.banner {
 		display: flex;
 		flex-wrap: wrap;
@@ -282,7 +282,7 @@
 		gap: var(--enc-space-3xs);
 		min-width: 0;
 	}
-	/* The hidden-by tag wraps rather than widening the page at 320 and 130 % (00-shell §2.2: no sideways scroll). */
+	/* The hidden-by tag wraps rather than widening the page at 320 (00-shell §2.2: no sideways scroll). */
 	.banner :global(.tag) {
 		white-space: normal;
 	}

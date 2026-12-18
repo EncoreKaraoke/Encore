@@ -8,7 +8,7 @@
 		// The weight as `font-(--…)`: tailwind-merge reads a weight name it does not know (`font-regular`) as a family and drops `font-sign` for it.
 		// The icon-to-label gap is `sm`, as the prototype's `.btn`.
 		// `break-word`, not `anywhere`: a button is at least its longest word wide, so a row wraps or the button grows
-		// before a label breaks inside a word ("I'm read / y" at 200 %, #5221); `max-w-full` keeps a word wider than the
+		// before a label breaks inside a word ("I'm read / y", #5221); `max-w-full` keeps a word wider than the
 		// whole column breaking, as the last resort, rather than pushing the page sideways.
 		base: 'inline-flex items-center justify-center gap-sm rounded-pill font-sign font-(--enc-font-weight-bold) font-stretch-condensed text-[length:var(--enc-font-size-phone-label)] leading-[1.1] text-center whitespace-normal [overflow-wrap:break-word] max-w-full min-h-action px-xl py-xs appearance-none border-0 cursor-pointer select-none no-underline transition-transform duration-tap ease-out [&_svg]:size-icon [&_svg]:shrink-0 aria-disabled:cursor-not-allowed aria-disabled:bg-surface-base aria-disabled:text-text-dim aria-disabled:scale-100 aria-disabled:[border:var(--enc-border-line)_dashed_var(--enc-color-border-strong)] [&:is(a)[aria-disabled=true]]:pointer-events-none',
 		variants: {
@@ -36,7 +36,7 @@
 				// `!`: tailwind-merge doesn't know the base's `min-h-action px-xl py-xs`, so it keeps them, and they
 				// made an icon button 48 × 56 where the prototype's is a 48 px circle. Its glyph is the prototype's `.ibtn svg`,
 				// icon-sm, a step under a labelled button's.
-				// `shrink-0`: beside a long title at 200 % a page head's Back would give up width, to 37 px (#5190).
+				// `shrink-0`: beside a long title a page head's Back would give up width, to 37 px (#5190).
 				icon: 'size-tap shrink-0 min-h-tap! p-[0]! [&_svg]:size-icon-sm'
 			},
 			block: { true: 'w-full' }

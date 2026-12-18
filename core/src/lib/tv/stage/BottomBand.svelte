@@ -209,7 +209,7 @@
 					<span class="label" data-look="ready" aria-hidden={soon ? undefined : 'true'}>{t.tv.t04.getReady}</span>
 				</span>
 				<TvChip person={nextUp.singer} partner={nextUp.partner ?? undefined} size="sm" />
-				<span class="song">
+				<span class="song" data-song-meta={nextUp.picking ? undefined : ''}>
 					<!-- #4305: a picking turn is named with "Picking another song", in italics as on T-02. -->
 					<span class="song-copy" class:picking={nextUp.picking} data-look="next">{songLine}</span>
 					<span class="song-copy" class:picking={nextUp.picking} data-look="ready" aria-hidden="true">{songLine}</span>

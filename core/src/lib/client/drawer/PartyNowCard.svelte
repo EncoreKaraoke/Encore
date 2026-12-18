@@ -120,8 +120,7 @@
 			at: page.state.drawer ?? 'song',
 			on: !!party.now && started,
 			expanded,
-			innerHeight,
-			textSize: device.textSize
+			innerHeight
 		})
 	);
 	async function expand() {

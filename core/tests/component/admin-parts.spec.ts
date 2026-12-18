@@ -1,5 +1,5 @@
 // ENC-ADMA-004 (00-shell §6): every admin part in every state on the gallery's Admin parts section, under quality(page)
-// and axe at the admin's sizes (390 and 1280, 320 at 130 %), then each part's own states.
+// and axe at the admin's sizes (390, 1280 and 320), then each part's own states.
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { startGallery, type Gallery } from '../playwright/world/gallery';
@@ -31,7 +31,6 @@ async function open(page: Page, size: keyof typeof SIZES, p: Partial<FrameParams
 	await watchQuality(page);
 	const q = frameQuery({
 		frame: size === 'wide' ? 'wide' : 'phone',
-		text: p.text ?? 100,
 		phase: 'peak',
 		reduceMotion: !!p.reduceMotion,
 		section: 'AdminParts'
@@ -42,18 +41,11 @@ async function open(page: Page, size: keyof typeof SIZES, p: Partial<FrameParams
 
 const demo = (page: Page, id: string) => page.locator(`[data-demo="${id}"]`);
 
-for (const [size, text] of [
-	['phone', 100],
-	['wide', 100],
-	['small', 130],
-	['wide', 130]
-] as const)
-	test(`ADM parity: every admin part passes quality and axe at ${SIZES[size].width}, text ${text}`, async ({
-		page
-	}, testInfo) => {
-		await open(page, size, { text });
+for (const size of ['phone', 'wide', 'small'] as const)
+	test(`ADM parity: every admin part passes quality and axe at ${SIZES[size].width}`, async ({ page }, testInfo) => {
+		await open(page, size);
 		await page.screenshot({
-			path: testInfo.outputPath(`admin-parts-${SIZES[size].width}-t${text}.png`),
+			path: testInfo.outputPath(`admin-parts-${SIZES[size].width}.png`),
 			fullPage: true
 		});
 		const q = await quality(page, { surface: 'admin', skip: ['focus'] as const });
@@ -170,8 +162,8 @@ test('FilterBar: the primary filter always shows; the rest fold into More filter
 	await expect(bar('fb-none').getByLabel(fl.worker)).toBeVisible();
 	await expect(bar('fb-none').getByLabel(fl.model)).toBeVisible();
 	await shot('filter-bar-1280');
-	await open(page, 'small', { text: 130 });
-	await shot('filter-bar-320-t130');
+	await open(page, 'small');
+	await shot('filter-bar-320');
 });
 
 test('the empty and first-run block is C16 EmptyCard', async ({ page }) => {

@@ -20,7 +20,7 @@
 		>
 		<div class="words">
 			{#if over}<p class="artist"><span>{over}</span></p>{/if}
-			<p class="title">{song.title}</p>
+			<p class="title" data-song-meta>{song.title}</p>
 			<!-- #5195: no empty line for a song with no artist (an untagged local file) and no mate. -->
 			{#if song.artist || mate}
 				<p class="artist">
@@ -44,17 +44,6 @@
 	.words {
 		min-width: 0;
 	}
-	/* Reflow (SC 1.4.10): the art goes above the words when they would get only a sliver beside it. In em, so only
-	   large text on a narrow phone (320 at 200 %) reaches it. */
-	.wrap {
-		container: turnsong / inline-size;
-	}
-	@container turnsong (width < 12em) {
-		.song {
-			flex-direction: column;
-			align-items: flex-start;
-		}
-	}
 	.title {
 		margin: 0;
 		font-family: var(--enc-font-family-sign);
@@ -63,7 +52,7 @@
 		line-height: var(--enc-font-line-height-snug);
 		/* The body's own colour, as the prototype's `.songcard b`, also inside a sheet whose text is quieter (G-26). */
 		color: var(--enc-color-text-primary);
-		/* One long word ("sweet-caroline") wraps too, rather than widening the card at 320 with 200 % text. */
+		/* One long word ("sweet-caroline") wraps too, rather than widening the card. */
 		overflow-wrap: anywhere;
 	}
 	/* The small words sit in a body-size line, as the prototype's `.songcard span` does inside its `div`: the line

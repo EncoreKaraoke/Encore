@@ -404,7 +404,7 @@
 		width: 100%;
 		/* The screen on `/turn`; over a page, the overlay's box, which stops above the tabs (#5615). */
 		height: var(--singing-h, 100dvh);
-		/* At 200 % text on a small phone the column is taller than the screen: it scrolls, nothing overlaps. */
+		/* On a short screen the column can be taller than it: it scrolls, nothing overlaps. */
 		overflow-y: auto;
 		background: var(--enc-phase-bg);
 		transition: transform var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
@@ -639,7 +639,7 @@
 	.big :global(.line) {
 		font-size: calc(var(--line) * 1.35);
 	}
-	/* Too short for both lines (320 at 130 %, a landscape phone): the sung line alone (R4A-05). */
+	/* Too short for both lines (a landscape phone): the sung line alone (R4A-05). */
 	@container (height < 12rem) {
 		.lyrics :global(.next) {
 			display: none;

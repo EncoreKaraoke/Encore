@@ -10,7 +10,7 @@ import { startFakeWorker } from '../../world/workers';
 import { readySong } from '../../world/actors';
 import { NO_LAN } from '../../world/core';
 import { toast } from '../../world/toast';
-import { formatFailures, quality, setBigText, watchQuality } from '../../../parity/quality';
+import { formatFailures, quality, watchQuality } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
 import { splitDots } from '$lib/copy/sep';
 
@@ -240,11 +240,11 @@ test('A-06-AT-08: at 390 × 844 At a glance and no sub; Being made opens the dra
 	await expect(glance).toBeHidden();
 });
 
-test('A-06-AT-09: the first Needs you fix is in view at 390 × 844 and 1280 × 800, and a screen away at 320 × 640 at 130 %', async ({
+test('A-06-AT-09: the first Needs you fix is in view at 390 × 844 and 1280 × 800, and a screen away at 320 × 640', async ({
 	world,
 	browser
 }) => {
-	for (const [viewport, big] of [
+	for (const [viewport, away] of [
 		[PHONE, false],
 		[LAPTOP, false],
 		[{ width: 320, height: 640 }, true]
@@ -252,11 +252,10 @@ test('A-06-AT-09: the first Needs you fix is in view at 390 × 844 and 1280 × 8
 		const page = await admin(world, browser, viewport);
 		await page.goto('/admin?at=theo');
 		await expect(heading(page)).toBeVisible();
-		if (big) await setBigText(page, true);
 		const fix = needs(page).locator('li').first().getByRole('link').first();
 		const b = (await fix.boundingBox())!;
 		expect(b.y + b.height, `${viewport.width} × ${viewport.height}`).toBeLessThanOrEqual(
-			big ? viewport.height * 2 : viewport.height
+			away ? viewport.height * 2 : viewport.height
 		);
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
 		await page.context().close();
@@ -273,23 +272,20 @@ test.describe('on a box without the preview (ENC-ADMA-090)', () => {
 });
 
 const SIZES = [
-	{ name: 'p320', viewport: { width: 320, height: 640 }, text: 100 },
-	{ name: 'p320', viewport: { width: 320, height: 640 }, text: 130 },
-	{ name: 'p390', viewport: PHONE, text: 100 },
-	{ name: 'p390', viewport: PHONE, text: 130 },
-	{ name: 'l1024', viewport: { width: 1024, height: 768 }, text: 100 },
-	{ name: 'l1280', viewport: LAPTOP, text: 100 },
-	{ name: 'l1440', viewport: { width: 1440, height: 900 }, text: 100 }
+	{ name: 'p320', viewport: { width: 320, height: 640 } },
+	{ name: 'p390', viewport: PHONE },
+	{ name: 'l1024', viewport: { width: 1024, height: 768 } },
+	{ name: 'l1280', viewport: LAPTOP },
+	{ name: 'l1440', viewport: { width: 1440, height: 900 } }
 ] as const;
 
 for (const size of SIZES)
-	test(`A-06-AT-10 quality(page) at ${size.name}, text ${size.text} %`, async ({ world, browser }) => {
+	test(`A-06-AT-10 quality(page) at ${size.name}`, async ({ world, browser }) => {
 		const page = await admin(world, browser, size.viewport);
 		await watchQuality(page);
 		await page.goto('/admin?at=theo&state=storagelow,asked');
 		await expect(heading(page)).toBeVisible();
-		if (size.text === 130) await setBigText(page, true);
 		const failures = await quality(page, { surface: 'admin' });
 		expect(failures, formatFailures(failures)).toEqual([]);
-		if (SHOTS) await page.screenshot({ path: join(SHOTS, `a06-${size.name}-t${size.text}.png`), fullPage: true });
+		if (SHOTS) await page.screenshot({ path: join(SHOTS, `a06-${size.name}.png`), fullPage: true });
 	});

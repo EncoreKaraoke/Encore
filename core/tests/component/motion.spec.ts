@@ -79,7 +79,7 @@ for (const frame of APP_FRAMES)
 		}) => {
 			await page.setViewportSize({ width: FRAMES[frame].width, height: FRAMES[frame].height });
 			await page.goto(
-				`${gallery.baseURL}/components/enc/frame?${frameQuery({ frame, text: 100, phase, reduceMotion: false, section: null })}`,
+				`${gallery.baseURL}/components/enc/frame?${frameQuery({ frame, phase, reduceMotion: false, section: null })}`,
 				{ waitUntil: 'networkidle' }
 			);
 			await page.locator('[data-section]').first().waitFor();

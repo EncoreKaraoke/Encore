@@ -207,29 +207,23 @@ test.describe('previewed', () => {
 		await expect(sam.locator('[data-screen="S-03"]')).toBeVisible();
 	});
 
-	test('C-11-AT-01: at 320 × 640 and 130 % Remove from the room ends above the Now bar', async ({ world }) => {
+	test('C-11-AT-01: at 320 × 640 Remove from the room ends above the Now bar', async ({ world }) => {
 		// The room's TV on, so the Now bar is its usual two lines, not "The TV is reconnecting".
 		await world.openTv();
 		const sam = await world.openPhone('Sam');
 		await world.openPhone('Priya');
 		await sam.setViewportSize({ width: 320, height: 640 });
-		// Bigger text the way the phone sets it, so the page loads at 130 % from its first paint.
-		await sam.evaluate(() => {
-			const d = JSON.parse(localStorage.getItem('enc-device') ?? '{}') as Record<string, unknown>;
-			localStorage.setItem('enc-device', JSON.stringify({ ...d, v: 1, textSize: 130 }));
-		});
 		await openPerson(sam, await idOf(sam, 'Priya'), 'Priya');
-		await expect(sam.locator('html')).toHaveAttribute('data-text', '130');
 		// §10: in view without scrolling. The Now bar is fixed over the page's foot, which toBeInViewport doesn't see, so
 		// the whole row's box must end above the bar's top.
 		const row = (await removeRow(sam).boundingBox())!;
 		const bar = (await sam.locator('[data-region="nowbar"]').boundingBox())!;
 		expect(row.y + row.height, 'Remove from the room ends above the Now bar').toBeLessThanOrEqual(bar.y);
 		const shots = process.env.C11_SHOTS;
-		if (shots) await sam.screenshot({ path: `${shots}/c11-at01-p320-t130.png` });
+		if (shots) await sam.screenshot({ path: `${shots}/c11-at01-p320.png` });
 	});
 
-	test('C-11-AT-02: quality() on the page and Confirm at every size, 100 and 130 %', async ({ world }) => {
+	test('C-11-AT-02: quality() on the page and Confirm at every size', async ({ world }) => {
 		test.setTimeout(150_000);
 		const sam = await world.openPhone('Sam');
 		await world.openPhone('Priya');
@@ -241,25 +235,20 @@ test.describe('previewed', () => {
 			[390, 844],
 			[768, 1024],
 			[1280, 800]
-		] as const)
-			for (const text of [false, true]) {
-				await sam.setViewportSize({ width, height });
-				await openPerson(sam, id, 'Priya');
-				await sam.evaluate((big) => {
-					if (big) document.documentElement.dataset.text = '130';
-					else delete document.documentElement.dataset.text;
-				}, text);
-				const at = `${width} at ${text ? 130 : 100} %`;
-				// The wide shell's own brand, as G-36's.
-				const opts = width >= 1024 ? { encoreAllowed: ['Encore'] } : {};
-				expect(await quality(sam, opts), `${at}, page`).toEqual([]);
-				if (shots) await sam.screenshot({ path: `${shots}/c11-${width}-t${text ? 130 : 100}.png` });
-				await askRemove(sam);
-				await sam.waitForTimeout(400);
-				expect(await quality(sam, opts), `${at}, Confirm`).toEqual([]);
-				if (shots) await sam.screenshot({ path: `${shots}/c11-confirm-${width}-t${text ? 130 : 100}.png` });
-				await sam.keyboard.press('Escape');
-				await expect(confirm(sam)).toBeHidden();
-			}
+		] as const) {
+			await sam.setViewportSize({ width, height });
+			await openPerson(sam, id, 'Priya');
+			const at = `${width}`;
+			// The wide shell's own brand, as G-36's.
+			const opts = width >= 1024 ? { encoreAllowed: ['Encore'] } : {};
+			expect(await quality(sam, opts), `${at}, page`).toEqual([]);
+			if (shots) await sam.screenshot({ path: `${shots}/c11-${width}.png` });
+			await askRemove(sam);
+			await sam.waitForTimeout(400);
+			expect(await quality(sam, opts), `${at}, Confirm`).toEqual([]);
+			if (shots) await sam.screenshot({ path: `${shots}/c11-confirm-${width}.png` });
+			await sam.keyboard.press('Escape');
+			await expect(confirm(sam)).toBeHidden();
+		}
 	});
 });

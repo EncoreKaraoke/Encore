@@ -7,7 +7,7 @@
 import type { APIResponse, Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { withTurn } from '../../world/turns';
-import { formatFailures, quality, setBigText, watchQuality } from '../../../parity/quality';
+import { formatFailures, quality, watchQuality } from '../../../parity/quality';
 import { ROOM_CONTROLS, type RoomControl } from '$lib/contract/roles';
 import { en } from '$lib/copy/en';
 
@@ -43,11 +43,10 @@ test.describe('previewed', () => {
 		await lock(alex, ['skip']);
 		const skip = pb(sam, 'Skip: locked by Alex. Ask Alex');
 		await expect(skip).toBeVisible({ timeout: 10_000 });
-		// AT-01 at p320 t130.
-		await sam.evaluate(() => (document.documentElement.style.fontSize = '130%'));
+		// AT-01 at p320.
 		await expect(skip).toBeInViewport();
 		const shots = process.env.C24_SHOTS;
-		if (shots) await sam.screenshot({ path: `${shots}/skip-locked-320-t130.png` });
+		if (shots) await sam.screenshot({ path: `${shots}/skip-locked-320.png` });
 
 		// AT-03, AT-09: the sheet is an event sheet (no entry); focus lands on its title and Esc hands it back.
 		const length = await sam.evaluate(() => history.length);
@@ -60,7 +59,7 @@ test.describe('previewed', () => {
 		expect(await sam.evaluate(() => history.length)).toBe(length);
 		if (shots) {
 			await sam.waitForTimeout(400);
-			await sam.screenshot({ path: `${shots}/sheet-320-t130.png` });
+			await sam.screenshot({ path: `${shots}/sheet-320.png` });
 		}
 		await sam.keyboard.press('Escape');
 		await expect(sheet).toBeHidden();
@@ -149,7 +148,7 @@ test.describe('previewed', () => {
 		['w1280', 1280, 800]
 	] as const;
 	for (const [name, width, height] of SIZES)
-		test(`C-24-AT-02 at ${name}: quality(page) on a locked page and with the sheet open, t100 and t130`, async ({
+		test(`C-24-AT-02 at ${name}: quality(page) on a locked page and with the sheet open`, async ({
 			world
 		}, testInfo) => {
 			const alex = await world.openPhone('Alex');
@@ -160,26 +159,22 @@ test.describe('previewed', () => {
 			await watchQuality(sam);
 			// The wide rail's wordmark, as the other wide quality runs allow it.
 			const opts = width >= 1024 ? { encoreAllowed: ['Encore'] } : {};
-			for (const big of [false, true]) {
-				await sam.goto('/room/turns');
-				await expect(sam.locator('[data-region="room-body"]')).toContainText('Alex is the host');
-				await setBigText(sam, big);
-				let failures = await quality(sam, opts);
-				expect(failures, `turns t${big ? 130 : 100}: ${formatFailures(failures)}`).toEqual([]);
-				await sam.screenshot({ path: testInfo.outputPath(`turns-locked-${name}-t${big ? 130 : 100}.png`) });
+			await sam.goto('/room/turns');
+			await expect(sam.locator('[data-region="room-body"]')).toContainText('Alex is the host');
+			let failures = await quality(sam, opts);
+			expect(failures, `turns: ${formatFailures(failures)}`).toEqual([]);
+			await sam.screenshot({ path: testInfo.outputPath(`turns-locked-${name}.png`) });
 
-				await sam.goto('/room');
-				await setBigText(sam, big);
-				await sam
-					.locator('[data-region="room-hub-areas"]')
-					.getByRole('button', { name: new RegExp(`^${en.host.control.night.label}`) })
-					.click();
-				const sheet = sam.getByRole('dialog', { name: 'End the night is locked' });
-				await expect(sheet).toBeVisible();
-				await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
-				failures = await quality(sam, opts);
-				expect(failures, `sheet t${big ? 130 : 100}: ${formatFailures(failures)}`).toEqual([]);
-			}
+			await sam.goto('/room');
+			await sam
+				.locator('[data-region="room-hub-areas"]')
+				.getByRole('button', { name: new RegExp(`^${en.host.control.night.label}`) })
+				.click();
+			const sheet = sam.getByRole('dialog', { name: 'End the night is locked' });
+			await expect(sheet).toBeVisible();
+			await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+			failures = await quality(sam, opts);
+			expect(failures, `sheet: ${formatFailures(failures)}`).toEqual([]);
 		});
 
 	// AT-11, generated over C-23 §7's map: each control locked alone is refused by its endpoint with `locked` and shows

@@ -44,14 +44,14 @@
 	{:else if card.kind === 'loud'}
 		<h2 class="title">{t.tv.t12.loudTitle}</h2>
 		<!-- A title in any script, isolated as T-11's is. -->
-		<p class="song"><bdi>{card.song}</bdi></p>
+		<p class="song" data-song-meta><bdi>{card.song}</bdi></p>
 		<div class="chips">
 			{#if card.who[0]}<TvChip person={card.who[0]} partner={card.who[1]} size="md" />{/if}
 			<p class="sub">{t.tv.recap.cheeredBy(card.cheers)}</p>
 		</div>
 	{:else if card.kind === 'duet'}
 		<h2 class="title">{t.tv.t12.duetTitle}</h2>
-		<p class="song"><bdi>{card.song}</bdi></p>
+		<p class="song" data-song-meta><bdi>{card.song}</bdi></p>
 		{#if card.who.length}
 			<div class="chips">
 				{#each card.who as p (p.id)}<TvChip person={p} size="md" />{/each}

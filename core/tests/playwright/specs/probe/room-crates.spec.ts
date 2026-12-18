@@ -7,7 +7,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
-import { expectQuality, setBigText, watchQuality } from '../../../parity/quality';
+import { expectQuality, watchQuality } from '../../../parity/quality';
 
 const PAGE = '[data-screen="C-12"]';
 const tiles = (page: Page) => page.locator(`${PAGE} [data-region="crate-tiles"] li`);
@@ -243,35 +243,32 @@ test.describe('previewed', () => {
 		expect(t.at!).toBeLessThan(t.end!);
 	});
 
-	test('C-12-AT-01, AT-02, AT-12: quality at 320/390/768/1280 × 100/130 %; at 320 × 130 % the first tile is in view; reduced motion presses with no transform', async ({
+	test('C-12-AT-01, AT-02, AT-12: quality at 320/390/768/1280; at 320 the first tile is in view; reduced motion presses with no transform', async ({
 		world
 	}, testInfo) => {
 		test.setTimeout(240_000);
 		const { worker, sam } = await twoCrates(world);
 		try {
 			await watchQuality(sam);
-			for (const width of [320, 390, 768, 1280])
-				for (const big of [false, true]) {
-					await sam.setViewportSize({ width, height: width < 768 ? 700 : 900 });
-					await setBigText(sam, big);
-					await openCrates(sam);
-					await expect(tiles(sam)).toHaveCount(2);
-					await sam.screenshot({ path: testInfo.outputPath(`c12-${width}-t${big ? 130 : 100}.png`) });
-					// The wide nav's wordmark names the app at 1024 and up, as on the other wide pages.
-					await expectQuality(sam, {
-						surface: width >= 768 ? 'wide' : 'phone',
-						skip: ['focus'] as const,
-						...(width >= 1024 ? { encoreAllowed: ['Encore'] } : {})
-					});
-					for (const tile of await tiles(sam).all())
-						expect((await tile.boundingBox())!.height, `${width} ${big}`).toBeGreaterThanOrEqual(44);
-					expect((await newCrate(sam).boundingBox())!.height).toBeGreaterThanOrEqual(56);
-					if (width === 320 && big) {
-						const box = (await tiles(sam).first().boundingBox())!;
-						expect(box.y + box.height).toBeLessThanOrEqual(700);
-					}
+			for (const width of [320, 390, 768, 1280]) {
+				await sam.setViewportSize({ width, height: width < 768 ? 700 : 900 });
+				await openCrates(sam);
+				await expect(tiles(sam)).toHaveCount(2);
+				await sam.screenshot({ path: testInfo.outputPath(`c12-${width}.png`) });
+				// The wide nav's wordmark names the app at 1024 and up, as on the other wide pages.
+				await expectQuality(sam, {
+					surface: width >= 768 ? 'wide' : 'phone',
+					skip: ['focus'] as const,
+					...(width >= 1024 ? { encoreAllowed: ['Encore'] } : {})
+				});
+				for (const tile of await tiles(sam).all())
+					expect((await tile.boundingBox())!.height, `${width}`).toBeGreaterThanOrEqual(44);
+				expect((await newCrate(sam).boundingBox())!.height).toBeGreaterThanOrEqual(56);
+				if (width === 320) {
+					const box = (await tiles(sam).first().boundingBox())!;
+					expect(box.y + box.height).toBeLessThanOrEqual(700);
 				}
-			await setBigText(sam, false);
+			}
 			await sam.emulateMedia({ reducedMotion: 'reduce' });
 			await sam.setViewportSize({ width: 390, height: 844 });
 			await openCrates(sam);

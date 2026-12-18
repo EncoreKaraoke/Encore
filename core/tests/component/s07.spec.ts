@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test, expect, type Page, type WebSocketRoute } from '@playwright/test';
 import { startGallery, type Gallery } from '../playwright/world/gallery';
 import { toastSaying } from '../playwright/world/toast';
-import { quality, watchQuality, formatFailures, setBigText } from '../parity/quality';
+import { quality, watchQuality, formatFailures } from '../parity/quality';
 import { en } from '$lib/copy/en';
 
 /** `S07_SHOTS=<dir>` writes each quality(page) frame there, for the PR. */
@@ -87,10 +87,9 @@ test('S-07-AT-05: at late, you cheered everyone on', async ({ page }) => {
 	await expect(facts.nth(1).locator('.it')).toHaveText(['9 songs', '6 singers', '49 cheers']);
 });
 
-test('S-07-AT-01: at 320 × 640 and 130 % text, Keep my songs is in the viewport', async ({ page }) => {
+test('S-07-AT-01: at 320 × 640, Keep my songs is in the viewport', async ({ page }) => {
 	await page.setViewportSize(VIEWPORTS.p320);
 	await open(page);
-	await setBigText(page, true);
 	await expect(keep(page)).toBeInViewport({ ratio: 1 });
 });
 
@@ -173,16 +172,14 @@ test('the sign hums when motion is allowed', async ({ page }) => {
 
 for (const state of ['ended', 'ended-kept', 'ended-by-me'])
 	for (const [vp, size] of Object.entries(VIEWPORTS))
-		for (const big of [false, true])
-			test(`S-07-AT-02: quality(page) for ${state} at ${vp}, text ${big ? 130 : 100} %`, async ({ page }) => {
-				await page.setViewportSize(size);
-				await watchQuality(page);
-				await open(page, `/ended?at=finale&state=${state}`);
-				await setBigText(page, big);
-				const failures = await quality(page, {
-					mainAction: `${S07} [data-region="moment-actions"] > :first-child`
-				});
-				expect(failures, formatFailures(failures)).toEqual([]);
-				if (state === 'ended') expect((await night(page).boundingBox())!.height).toBeGreaterThanOrEqual(44);
-				if (SHOTS) await page.screenshot({ path: join(SHOTS, `S-07-${state}-${vp}-t${big ? 130 : 100}.png`) });
+		test(`S-07-AT-02: quality(page) for ${state} at ${vp}`, async ({ page }) => {
+			await page.setViewportSize(size);
+			await watchQuality(page);
+			await open(page, `/ended?at=finale&state=${state}`);
+			const failures = await quality(page, {
+				mainAction: `${S07} [data-region="moment-actions"] > :first-child`
 			});
+			expect(failures, formatFailures(failures)).toEqual([]);
+			if (state === 'ended') expect((await night(page).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+			if (SHOTS) await page.screenshot({ path: join(SHOTS, `S-07-${state}-${vp}.png`) });
+		});

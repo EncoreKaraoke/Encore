@@ -63,7 +63,6 @@ test.describe('previewed', () => {
 	}) => {
 		const page = await (await browser.newContext({ baseURL: world.baseURL })).newPage();
 		await openJoin(page, '', { width: 320, height: 640 });
-		await page.evaluate(() => (document.documentElement.dataset.text = '130'));
 		await expect(box(page)).toBeFocused();
 
 		const find = page.getByRole('button', { name: FIND });

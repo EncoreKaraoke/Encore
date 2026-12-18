@@ -103,8 +103,6 @@
 		min-height: 100dvh;
 		display: flex;
 		width: 100%;
-		/* Its width in its own text size, for the actions below (#5805). */
-		container: screen / inline-size;
 	}
 	.bd {
 		box-sizing: border-box;
@@ -157,9 +155,6 @@
 			font-size: var(--enc-font-size-phone-heading);
 		}
 	}
-	:global(html[data-text='130']) .sign {
-		font-size: var(--enc-font-size-phone-heading);
-	}
 	/* §3 row 4: the error plate. */
 	.plate {
 		display: flex;
@@ -184,7 +179,7 @@
 	.plate b {
 		display: block;
 	}
-	/* §3 row 5: pinned to the bottom of the scroll, so both actions stay in view at 320 × 130 %. */
+	/* §3 row 5: pinned to the bottom of the scroll, so both actions stay in view at 320. */
 	.go {
 		display: grid;
 		gap: var(--enc-space-sm);
@@ -193,13 +188,6 @@
 		bottom: 0;
 		padding-top: var(--enc-space-lg);
 		background: linear-gradient(to bottom, transparent, var(--enc-phase-bg) var(--enc-space-lg));
-	}
-	/* #5805: at 200 % text the two actions took half the screen over the plate, so they follow it instead (as On
-	   deck's, #5402); up to 130 % they stay pinned. */
-	@container screen (width < 12em) {
-		.go {
-			position: static;
-		}
 	}
 	/* Wide, centred on the page as You're up; after `.go`, so these win over its sticky bottom. */
 	@media (min-width: 64em) {

@@ -70,9 +70,7 @@ const withNights = (page: Page, body: MeNights = NIGHTS) =>
 	);
 
 test.describe('previewed', () => {
-	test('G-33-AT-01, AT-02: three nights; Keep in view at 320 × 130 %; quality() at four widths × 100 and 130 %', async ({
-		world
-	}) => {
+	test('G-33-AT-01, AT-02: three nights; Keep in view at 320; quality() at four widths', async ({ world }) => {
 		const page = await world.openPhone('Sam');
 		await watchQuality(page);
 		await withNights(page);
@@ -81,26 +79,21 @@ test.describe('previewed', () => {
 			[390, 844],
 			[768, 1024],
 			[1280, 800]
-		] as const)
-			for (const text of [false, true]) {
-				await page.setViewportSize({ width, height });
-				await page.goto('/you/nights');
-				await expect(page.locator(`${G33} [data-night]`)).toHaveCount(3);
-				await page.evaluate((big) => {
-					if (big) document.documentElement.dataset.text = '130';
-					else delete document.documentElement.dataset.text;
-				}, text);
-				if (width === 320 && text) {
-					const sw = (await keep(page).locator('.tgl').boundingBox())!;
-					const bar = (await page.locator('[data-region="nowbar"]').boundingBox())!;
-					expect(sw.y + sw.height).toBeLessThanOrEqual(bar.y);
-					await shot(page, 'p320-t130');
-				}
-				if (width === 390 && !text) await shot(page, 'p390');
-				if (width === 768 && !text) await shot(page, 't768');
-				const opts = width >= 1024 ? { encoreAllowed: ['Encore'] } : {};
-				expect(await quality(page, opts), `${width} at ${text ? 130 : 100} %`).toEqual([]);
+		] as const) {
+			await page.setViewportSize({ width, height });
+			await page.goto('/you/nights');
+			await expect(page.locator(`${G33} [data-night]`)).toHaveCount(3);
+			if (width === 320) {
+				const sw = (await keep(page).locator('.tgl').boundingBox())!;
+				const bar = (await page.locator('[data-region="nowbar"]').boundingBox())!;
+				expect(sw.y + sw.height).toBeLessThanOrEqual(bar.y);
+				await shot(page, 'p320');
 			}
+			if (width === 390) await shot(page, 'p390');
+			if (width === 768) await shot(page, 't768');
+			const opts = width >= 1024 ? { encoreAllowed: ['Encore'] } : {};
+			expect(await quality(page, opts), String(width)).toEqual([]);
+		}
 		// The rows, newest first; a night whose room is gone says "a party".
 		const rows = page.locator(`${G33} [data-night]`);
 		await expect(rows.nth(0)).toContainText('Sat 14 Nov');

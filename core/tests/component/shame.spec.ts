@@ -34,16 +34,10 @@ test.afterEach(async ({ page }, info) => {
 	await info.attach('page.txt', { body: page.url() });
 });
 
-async function open(page: Page, o: { size?: keyof typeof SIZES; text?: 100 | 130; reduce?: boolean } = {}) {
+async function open(page: Page, o: { size?: keyof typeof SIZES; reduce?: boolean } = {}) {
 	await page.setViewportSize(SIZES[o.size ?? 'p390']);
 	await page.emulateMedia({ reducedMotion: o.reduce ? 'reduce' : 'no-preference' });
-	const q = frameQuery({
-		frame: 'phone',
-		text: o.text ?? 100,
-		phase: 'peak',
-		reduceMotion: !!o.reduce,
-		section: 'ShamePopup'
-	});
+	const q = frameQuery({ frame: 'phone', phase: 'peak', reduceMotion: !!o.reduce, section: 'ShamePopup' });
 	await page.goto(`${gallery.baseURL}/components/enc/frame?${q}`, { waitUntil: 'networkidle' });
 	await page.locator('[data-demo=settle]').waitFor();
 }
@@ -113,10 +107,10 @@ test('G-06-AT-19: Pick something else empties the search and focuses it; Fine...
 	}
 });
 
-test('G-06-AT-22: alertdialog, aria-modal, labelled and described; Tab and Shift+Tab stay inside; axe at p320 t130', async ({
+test('G-06-AT-22: alertdialog, aria-modal, labelled and described; Tab and Shift+Tab stay inside; axe at p320', async ({
 	page
 }) => {
-	await open(page, { size: 'p320', text: 130 });
+	await open(page, { size: 'p320' });
 	await page.locator('[data-demo=add-builtin]').click();
 	await expect(popup(page)).toHaveAttribute('aria-modal', 'true');
 	await expect(pick(page)).toBeFocused();
@@ -175,15 +169,14 @@ test('G-06-AT-24: the entrance is ≤ 400 ms from scale(0.96); reduced motion is
 });
 
 for (const size of ['p320', 'p390'] as const)
-	for (const text of [100, 130] as const)
-		test(`quality(page) with the popup open at ${size}, text ${text} %`, async ({ page }) => {
-			await open(page, { size, text });
-			await watchQuality(page);
-			await page.locator('[data-demo=add-builtin]').click();
-			await popup(page).waitFor();
-			// Past the 360 ms entrance, so the frame shows it held.
-			await page.waitForTimeout(500);
-			const failures = await quality(page, { skip: ['focus'] as const });
-			expect(failures, formatFailures(failures)).toEqual([]);
-			if (SHOTS) await page.screenshot({ path: join(SHOTS, `shame-${size}-t${text}.png`) });
-		});
+	test(`quality(page) with the popup open at ${size}`, async ({ page }) => {
+		await open(page, { size });
+		await watchQuality(page);
+		await page.locator('[data-demo=add-builtin]').click();
+		await popup(page).waitFor();
+		// Past the 360 ms entrance, so the frame shows it held.
+		await page.waitForTimeout(500);
+		const failures = await quality(page, { skip: ['focus'] as const });
+		expect(failures, formatFailures(failures)).toEqual([]);
+		if (SHOTS) await page.screenshot({ path: join(SHOTS, `shame-${size}.png`) });
+	});

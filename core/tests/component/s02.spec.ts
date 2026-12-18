@@ -4,7 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
 import { startGallery, type Gallery } from '../playwright/world/gallery';
-import { quality, watchQuality, formatFailures, setBigText } from '../parity/quality';
+import { quality, watchQuality, formatFailures } from '../parity/quality';
 import { en } from '$lib/copy/en';
 
 /** `S02_SHOTS=<dir>` writes each quality(page) frame there, for the PR. */
@@ -75,10 +75,9 @@ test('S-02-AT-05: "Something broke", the body and one way back; no stack, no mes
 	await expect(page.getByText('Something went wrong')).toHaveCount(0);
 });
 
-test('S-02-AT-01: at 320 × 640 and 130 % text, Back to the room is in the viewport', async ({ page }) => {
+test('S-02-AT-01: at 320 × 640, Back to the room is in the viewport', async ({ page }) => {
 	await page.setViewportSize(VIEWPORTS.p320);
 	await openError(page);
-	await setBigText(page, true);
 	await expect(button(page)).toBeInViewport({ ratio: 1 });
 });
 
@@ -142,20 +141,14 @@ test('S-02-AT-10: with JavaScript off, the server sends the heading, the text an
 });
 
 for (const [vp, size] of Object.entries(VIEWPORTS))
-	for (const big of [false, true])
-		test(`S-02-AT-02: quality(page) at ${vp}, text ${big ? 130 : 100} %`, async ({ page }) => {
-			await page.setViewportSize(size);
-			await watchQuality(page);
-			await openError(page);
-			await setBigText(page, big);
-			// The focus walk reaches every stop (#2203), so it runs once per frame size, at text 100.
-			const failures = await qualityOf(page, {
-				mainAction: `${S02} [data-region="moment-actions"] a`,
-				...(big ? { skip: ['focus'] as const } : {})
-			});
-			expect(failures, formatFailures(failures)).toEqual([]);
-			if (SHOTS) await page.screenshot({ path: join(SHOTS, `S-02-${vp}-t${big ? 130 : 100}.png`) });
-		});
+	test(`S-02-AT-02: quality(page) at ${vp}`, async ({ page }) => {
+		await page.setViewportSize(size);
+		await watchQuality(page);
+		await openError(page);
+		const failures = await qualityOf(page, { mainAction: `${S02} [data-region="moment-actions"] a` });
+		expect(failures, formatFailures(failures)).toEqual([]);
+		if (SHOTS) await page.screenshot({ path: join(SHOTS, `S-02-${vp}.png`) });
+	});
 
 for (const at of ['doors', 'theo', 'late'])
 	test(`S-02-AT-12: at ?at=${at} the page passes contrast`, async ({ page }) => {

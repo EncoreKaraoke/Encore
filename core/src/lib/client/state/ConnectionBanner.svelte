@@ -96,8 +96,7 @@
 		color: var(--enc-color-status-ok-fg);
 	}
 	/* The prototype's `.warnplate.conn`: the words in the body size, beside Try again. One word ("Reconnecting…") that
-	   can't wrap, so it steps down to fit the plate rather than run past it (320 at 200 %, #5223); the body size up to
-	   130 %. */
+	   can't wrap, so it steps down to fit the plate rather than run past it (#5223); the body size wherever it fits. */
 	p {
 		flex: 1;
 		margin: 0;

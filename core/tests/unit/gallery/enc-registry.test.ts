@@ -70,11 +70,11 @@ test('ENC-ADMA-004: an admin section shows in an app frame only when asked for b
 });
 
 test('DS-25: the frame query round-trips every toggle, and unknown values fall back', () => {
-	const p = { frame: 'tv', text: 130, phase: 'late', reduceMotion: true, section: 'C11' } as const;
+	const p = { frame: 'tv', phase: 'late', reduceMotion: true, section: 'C11' } as const;
 	expect(parseFrameParams(new URLSearchParams(frameQuery(p)))).toEqual(p);
-	expect(parseFrameParams(new URLSearchParams('frame=x&text=7&phase=y&motion=z'))).toEqual({
+	expect(frameQuery(p)).not.toContain('text=');
+	expect(parseFrameParams(new URLSearchParams('frame=x&text=130&phase=y&motion=z'))).toEqual({
 		frame: 'phone',
-		text: 100,
 		phase: 'peak',
 		reduceMotion: false,
 		section: null

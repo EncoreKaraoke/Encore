@@ -259,7 +259,7 @@
 			{/if}
 		</h1>
 		{#if view.song}
-			<p class="song" dir="auto" bind:this={songEl}>
+			<p class="song" dir="auto" data-song-meta bind:this={songEl}>
 				{view.song.title}<span class="artist">{t.tv.t03.byArtist(view.song.artist)}</span>
 			</p>
 		{/if}

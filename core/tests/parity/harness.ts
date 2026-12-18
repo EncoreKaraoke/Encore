@@ -102,75 +102,54 @@ type Vp = keyof typeof VIEWPORTS;
 /** WIDE.md: the side panel is the drawer from 64em (1024 px) up; below that the drawer is a sheet over the page. */
 export const PANEL_VIEWPORTS: ReadonlySet<Vp> = new Set(['w1024', 'w1280', 'w1440']);
 
-/** ENC-WIDE-007, WIDE.md's matrix: a screen's pairs also run at 130 % text (`t130`) and with the side panel open
- *  (`panel`), at the viewports listed. Each WIDE screen's PR adds its own; #2141 owns the full matrix. */
-const WIDE: Vp[] = ['t768', 'w1024', 'w1280', 'w1440'];
-/** #2141: the full wide matrix runs nightly (`PARITY_MATRIX=1`): every client pair at 1024 and 1440 too, and
- *  ENC-WIDE-008…012's screens at 130 % text, with the panel open where they have the bar. A PR runs the axes below. */
+/** ENC-WIDE-007, WIDE.md's matrix: a screen's pairs also run with the side panel open (`panel`), at the viewports
+ *  listed; Encore has one text size (#5848), so there is no text axis. Each WIDE screen's PR adds its own. #2141: the
+ *  full wide matrix runs nightly (`PARITY_MATRIX=1`): every client pair at 1024 and 1440 too, with the panel open
+ *  where they have the bar. A PR runs the axes below. */
 export const MATRIX = process.env.PARITY_MATRIX === '1';
-const BAR = { t130: WIDE, panel: [...PANEL_VIEWPORTS] };
+const BAR = { panel: [...PANEL_VIEWPORTS] };
 /** The full-screen moments (G-24 You're up, S-07, S-08) have no bar, so no panel. */
 const BAR_SCREENS = [
 	...Array.from({ length: 33 }, (_, i) => `G-${String(i + 5).padStart(2, '0')}`).filter((s) => s !== 'G-24'),
 	...['H-05', 'H-06', 'H-07', 'S-01', 'S-04']
 ];
-type Axes = Record<string, { t130?: Vp[]; panel?: Vp[] }>;
-const MATRIX_AXES: Axes = {
-	...Object.fromEntries(BAR_SCREENS.map((s) => [s, BAR])),
-	...Object.fromEntries(['G-24', 'S-07', 'S-08'].map((s) => [s, { t130: WIDE }]))
-};
-/** The axes every PR runs; the nightly's matrix runs `MATRIX_AXES` under them. */
+type Axes = Record<string, { panel?: Vp[] }>;
+const MATRIX_AXES: Axes = Object.fromEntries(BAR_SCREENS.map((s) => [s, BAR]));
+/** The axes every PR runs; the nightly's matrix runs `MATRIX_AXES` under them. Join's moments, S-02/S-03's error page,
+ *  S-09 and S-11's moments, S-06's confirm and S-10's cover have no strip, so no panel (WIDE.md: full-screen moments). */
 const PR_AXES: Axes = {
-	// Join's moments have no strip, so no panel (WIDE.md: full-screen moments).
-	'G-01': { t130: WIDE },
-	'G-02': { t130: WIDE },
-	'G-03': { t130: WIDE },
-	'G-04': { t130: WIDE },
-	// The error page draws no Now bar (S-02 §4), so S-02 and S-03 have no strip either.
-	'S-02': { t130: WIDE },
-	'S-03': { t130: WIDE },
-	// S-09 and S-11 are moments (no strip); S-06 is a modal confirm and S-10 covers the page, so neither opens the panel.
-	// S-10's tablet run is its 100 % one's known difference again (the taller Now bar), so it runs wide only.
-	'S-06': { t130: WIDE },
-	'S-09': { t130: WIDE },
-	'S-10': { t130: ['w1024', 'w1280', 'w1440'] },
-	'S-11': { t130: WIDE },
-	// C-01-AT-04: the phones at 130 % too, and the split view's 130 % break (no split at 1280, a split at 1440).
-	'C-01': { t130: ['p390', 'p320', 'w1280', 'w1440'] },
-	// ENC-WIDE-008 (#2136): the Now bar, drawer and line screens at 130 % and with the panel open, on every PR.
+	// ENC-WIDE-008 (#2136): the Now bar, drawer and line screens with the panel open, on every PR.
 	...Object.fromEntries(['G-18', 'G-19', 'G-20', 'G-21', 'G-27', 'H-05', 'H-06', 'H-07'].map((s) => [s, BAR]))
 };
 const FULL_AXES: Axes = { ...MATRIX_AXES, ...PR_AXES };
 export const PAIR_AXES: Axes = MATRIX ? FULL_AXES : PR_AXES;
 
-/** One run of a pair: its viewport, plus 130 % text or the panel open. `big` adds viewports from elsewhere (an AT's
- *  own 130 % runs). The panel only opens where it is a panel, so other viewports are dropped. */
+/** One run of a pair: its viewport, plus the panel open. The panel only opens where it is a panel, so other viewports
+ *  are dropped. */
 export interface Run {
 	vp: Vp;
-	big: boolean;
 	panel: boolean;
 }
-export function runsOf(pair: Pair, axes = PAIR_AXES[pair.screen], big: readonly Vp[] = [], matrix = MATRIX): Run[] {
+export function runsOf(pair: Pair, axes = PAIR_AXES[pair.screen], matrix = MATRIX): Run[] {
 	// A client pair in the matrix runs at 1024 and 1440 too (admin pairs name their own sizes).
 	const sizes: Vp[] =
 		matrix && pair.viewports.includes('t768') && !pair.screen.startsWith('A-')
 			? [...new Set([...pair.viewports, 'w1024', 'w1440'] as Vp[])]
 			: pair.viewports;
 	return sizes.flatMap((vp) => [
-		{ vp, big: false, panel: false },
-		...(big.includes(vp) || axes?.t130?.includes(vp) ? [{ vp, big: true, panel: false }] : []),
-		...(PANEL_VIEWPORTS.has(vp) && axes?.panel?.includes(vp) ? [{ vp, big: false, panel: true }] : [])
+		{ vp, panel: false },
+		...(PANEL_VIEWPORTS.has(vp) && axes?.panel?.includes(vp) ? [{ vp, panel: true }] : [])
 	]);
 }
 
-/** A run as its test title ends: `@w1440 t130`. */
-export const runLabel = ({ vp, big, panel }: Run): string => `@${vp}${big ? ' t130' : ''}${panel ? ' panel' : ''}`;
+/** A run as its test title ends: `@w1440 panel`. */
+export const runLabel = ({ vp, panel }: Run): string => `@${vp}${panel ? ' panel' : ''}`;
 
 /** The runs only the nightly's matrix makes of a pair (its 1024 and 1440 sizes, and `MATRIX_AXES`), which no PR
  *  runs, so a mark one needs is missed until the nightly (#5753). */
-export function matrixOnlyRuns(pair: Pair, big: readonly Vp[] = []): Run[] {
-	const onPr = new Set(runsOf(pair, PR_AXES[pair.screen], big, false).map(runLabel));
-	return runsOf(pair, FULL_AXES[pair.screen], big, true).filter((r) => !onPr.has(runLabel(r)));
+export function matrixOnlyRuns(pair: Pair): Run[] {
+	const onPr = new Set(runsOf(pair, PR_AXES[pair.screen], false).map(runLabel));
+	return runsOf(pair, FULL_AXES[pair.screen], true).filter((r) => !onPr.has(runLabel(r)));
 }
 
 /** Prototype pages whose picture is not the spec's, so their pairs are behaviour-only. Nothing playing (G-27,

@@ -1116,7 +1116,7 @@ export const en = keepDots({
 		error: "Some ideas didn't load.",
 		// ── G-05 Discover (§8); its search door is `browse.search` ──
 		youChip: (name: string) => `You: ${name}. Change your name or colour`,
-		/** "What'll you sing, Sam?": the name part is its own span, folded away at 320 and 130 %. */
+		/** "What'll you sing, Sam?": the name part is its own span, folded away at 320. */
 		titleLead: 'What’ll you sing',
 		titleName: (name: string) => `, ${name}`,
 		titleEnd: '?',
@@ -1719,7 +1719,6 @@ export const en = keepDots({
 			toFix: (n: number) => `${n} to fix`,
 			accountKept: 'Kept',
 			accountLogin: 'Login set',
-			bigText: 'Bigger text',
 			logout: 'Log out on this phone',
 			delhist: 'Delete your history',
 			noHistory: 'Nothing to delete yet'

@@ -185,7 +185,7 @@
 		background: var(--enc-color-surface-shimmer);
 	}
 	.text {
-		/* No min-width: 0, so a code too wide to sit beside the QR wraps the column under it (02 C14 at 130 %). */
+		/* No min-width: 0, so a code too wide to sit beside the QR wraps the column under it (02 C14). */
 		flex: 1 1 calc(var(--enc-size-tile-rail) * 1.2);
 		display: grid;
 		gap: var(--enc-space-xs);

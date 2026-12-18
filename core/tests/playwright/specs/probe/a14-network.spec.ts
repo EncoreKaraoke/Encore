@@ -1,11 +1,10 @@
 // A-14 Network and joining (#2092) on a real build, on a real core: Check again, picking the http address and its
-// Undo, a new room code behind its confirm, Check again in view at 320 × 640 at 130 %, and who may change the address.
+// Undo, a new room code behind its confirm, Check again in view at 320 × 640, and who may change the address.
 // shortcut: AT-4's TV and old-code halves are the room-code route's (rooms code tests); AT-6 parity runs in the parity
 // project.
 import type { Browser, Page } from '@playwright/test';
 import { join } from 'node:path';
 import { test, expect, type World } from '../../world/fixtures';
-import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
 import { NO_LAN } from '../../world/core';
 import { toast } from '../../world/toast';
@@ -139,12 +138,11 @@ test('A-14-AT-04: a new room code asks first, then the code changes', async ({ w
 	await expect(caption).not.toHaveText(before ?? '');
 });
 
-test('A-14-AT-05: Check again is in view at 320 × 640 at 130 %', async ({ world, browser }) => {
+test('A-14-AT-05: Check again is in view at 320 × 640', async ({ world, browser }) => {
 	const page = await admin(world, browser, { width: 320, height: 640 });
 	await joinHere(world, page);
 	await page.goto('/admin/network');
 	await expect(checkAgain(page)).toBeVisible();
-	await setBigText(page, true);
 	await expect(checkAgain(page)).toBeInViewport();
 });
 

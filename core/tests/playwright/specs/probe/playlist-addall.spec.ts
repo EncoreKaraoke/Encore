@@ -35,11 +35,10 @@ const open = async (page: Page) => {
 };
 
 test.describe('previewed', () => {
-	test('G-16-AT-01, AT-05, AT-07: at 320 and 130 % the summary and Add 3 songs in view; focus and Tab; Esc and Back keep the page', async ({
+	test('G-16-AT-01, AT-05, AT-07: at 320 the summary and Add 3 songs in view; focus and Tab; Esc and Back keep the page', async ({
 		world
 	}) => {
 		const { page, id } = await roadTrip(world, 'Sam', 320, 640);
-		await page.evaluate(() => (document.documentElement.dataset.text = '130'));
 		await open(page);
 		await expect(page.getByRole('heading', { level: 2, name: 'Add all of Road trip?' })).toBeFocused();
 		// G-16 §4 (#4959): the dialog's name is the screen's, not the title's.

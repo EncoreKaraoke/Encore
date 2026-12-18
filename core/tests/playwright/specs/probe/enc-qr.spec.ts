@@ -1,10 +1,10 @@
 // C14 QR BLOCK in the /components/enc gallery (02 C14, TV-18, QA-08): every phone state renders at 390 and 1280,
-// 100 and 130 %, in all three phases and with motion on and off, without overflow, with 44 px targets, readable
+// in all three phases and with motion on and off, without overflow, with 44 px targets, readable
 // text, a keyboard path and reduced motion honoured; the squares stay ink on paper. axe (QA-09) runs over every
 // section once the DS-010 project lands.
 import { test, expect, type Page } from '@playwright/test';
 import { startGallery, type Gallery } from '../../world/gallery';
-import { FRAMES, PHASES, TEXT_SIZES, frameQuery, type FrameParams } from '$lib/gallery/enc/registry';
+import { FRAMES, PHASES, frameQuery, type FrameParams } from '$lib/gallery/enc/registry';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -17,7 +17,7 @@ test.afterAll(async () => gallery?.stop());
 
 const C14 = 'section#C14';
 const STATES = ['default', 'waiting', 'copied', 'success', 'expired', 'loading', 'error'];
-const base: FrameParams = { frame: 'phone', text: 100, phase: 'peak', reduceMotion: false, section: 'C14' };
+const base: FrameParams = { frame: 'phone', phase: 'peak', reduceMotion: false, section: 'C14' };
 const row = (page: Page, s: string) => page.locator(`${C14} [data-state="${s}"]`);
 
 async function open(page: Page, q: FrameParams) {
@@ -47,7 +47,7 @@ function contrastOf(page: Page, selector: string) {
 	});
 }
 
-test('QA-08: every C14 state, at 390 and 1280, 100 and 130 %, three phases, motion on and off: no overflow, 44 px targets, readable', async ({
+test('QA-08: every C14 state, at 390 and 1280, three phases, motion on and off: no overflow, 44 px targets, readable', async ({
 	page
 }) => {
 	test.setTimeout(240_000);
@@ -56,35 +56,34 @@ test('QA-08: every C14 state, at 390 and 1280, 100 and 130 %, three phases, moti
 	await gallery.open(page, '/components/enc/frame?section=C14', C14);
 	for (const frame of ['phone', 'wide'] as const) {
 		await page.setViewportSize({ width: FRAMES[frame].width, height: FRAMES[frame].height });
-		for (const text of TEXT_SIZES)
-			for (const phase of PHASES)
-				for (const reduceMotion of [false, true]) {
-					const q = { frame, text, phase, reduceMotion, section: 'C14' };
-					await open(page, q);
-					const at = frameQuery(q);
-					expect(
-						await page.locator(`${C14} [data-state]`).evaluateAll((els) => els.map((e) => e.dataset.state))
-					).toEqual(STATES);
-					const width = await page.evaluate(() => document.documentElement.clientWidth);
-					const s = await page.locator(C14).evaluate((el) => ({
-						over: el.scrollWidth > el.clientWidth + 1,
-						right: Math.max(...[...el.querySelectorAll('*')].map((c) => c.getBoundingClientRect().right))
-					}));
-					expect(s.over, at).toBe(false);
-					expect(s.right, at).toBeLessThanOrEqual(width);
-					for (const b of await page
-						.locator(`${C14} button`)
-						.evaluateAll((els) => els.map((el) => el.getBoundingClientRect()))) {
-						expect(b.width, at).toBeGreaterThanOrEqual(44);
-						expect(b.height, at).toBeGreaterThanOrEqual(44);
-					}
-					for (const c of await contrastOf(page, `${C14} :is(.code, .caption, .url, .stat, .ovl)`))
-						expect(c.ratio, `${c.text} ${at}`).toBeGreaterThanOrEqual(4.5);
-					const flicker = await row(page, 'success')
-						.locator('.plate')
-						.evaluate((el) => getComputedStyle(el).animationDuration);
-					expect(flicker === '0s', at).toBe(reduceMotion);
+		for (const phase of PHASES)
+			for (const reduceMotion of [false, true]) {
+				const q = { frame, phase, reduceMotion, section: 'C14' };
+				await open(page, q);
+				const at = frameQuery(q);
+				expect(await page.locator(`${C14} [data-state]`).evaluateAll((els) => els.map((e) => e.dataset.state))).toEqual(
+					STATES
+				);
+				const width = await page.evaluate(() => document.documentElement.clientWidth);
+				const s = await page.locator(C14).evaluate((el) => ({
+					over: el.scrollWidth > el.clientWidth + 1,
+					right: Math.max(...[...el.querySelectorAll('*')].map((c) => c.getBoundingClientRect().right))
+				}));
+				expect(s.over, at).toBe(false);
+				expect(s.right, at).toBeLessThanOrEqual(width);
+				for (const b of await page
+					.locator(`${C14} button`)
+					.evaluateAll((els) => els.map((el) => el.getBoundingClientRect()))) {
+					expect(b.width, at).toBeGreaterThanOrEqual(44);
+					expect(b.height, at).toBeGreaterThanOrEqual(44);
 				}
+				for (const c of await contrastOf(page, `${C14} :is(.code, .caption, .url, .stat, .ovl)`))
+					expect(c.ratio, `${c.text} ${at}`).toBeGreaterThanOrEqual(4.5);
+				const flicker = await row(page, 'success')
+					.locator('.plate')
+					.evaluate((el) => getComputedStyle(el).animationDuration);
+				expect(flicker === '0s', at).toBe(reduceMotion);
+			}
 	}
 	expect(seen).toEqual([]);
 });

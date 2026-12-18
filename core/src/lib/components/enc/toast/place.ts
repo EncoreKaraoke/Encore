@@ -8,7 +8,7 @@ const OVER_DRAWER = 'calc(88dvh + var(--enc-space-xs))';
  *  top instead of going off screen (R2-26, the prototype's `align-content: safe end`; EncToast drops it). */
 const ROOM_OVER_DRAWER = 'calc(12dvh - var(--enc-space-xs) - var(--enc-space-3xs))';
 const OVER_DOCK = 'calc(var(--dock-h, 0px) + var(--enc-space-xs))';
-/** The room above the dock, the same way: at 320 × 200 % a two-line phase prompt is taller, and went off the top (#5381). */
+/** The room above the dock, the same way: a two-line phase prompt is taller, and went off the top (#5381). */
 const ROOM_OVER_DOCK =
 	'calc(100dvh - var(--dock-h, 0px) - var(--enc-space-xs) - var(--enc-space-3xs) - env(safe-area-inset-top, 0px))';
 /** Wide: the page column, past the rail (`--enc-rail-w`, ENC-WIDE-001; 0 with no rail) and the side panel when open.

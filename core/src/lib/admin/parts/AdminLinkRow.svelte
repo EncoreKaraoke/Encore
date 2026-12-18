@@ -149,7 +149,7 @@
 		min-width: 0;
 		overflow-wrap: break-word;
 	}
-	/* ENCORE_ADMIN_TOKEN can't fit at 320 and 130 %: like a long name, it may break (QA word-split allows `anywhere`). */
+	/* ENCORE_ADMIN_TOKEN can't fit at 320: like a long name, it may break (QA word-split allows `anywhere`). */
 	.txt > small {
 		overflow-wrap: anywhere;
 	}

@@ -73,7 +73,7 @@
 		overflow-wrap: anywhere;
 	}
 	/* On one line Copy is the row's tallest item, so this is still the prototype's centred row. When the command wraps,
-	   Copy stays at its top, so A-05's first Copy is in view at 320 × 640 at 130 % (AT-04), not centred lines lower. */
+	   Copy stays at its top, so A-05's first Copy is in view at 320 × 640 (AT-04), not centred lines lower. */
 	.cmd > :global(button) {
 		align-self: flex-start;
 	}

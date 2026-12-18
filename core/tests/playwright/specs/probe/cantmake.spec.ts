@@ -18,7 +18,7 @@ const ready = (page: Page) => page.getByRole('button', { name: s.seeReady });
 const plate = (page: Page) => page.locator('[data-region="cantmake-plate"] [role="status"]');
 const heldRow = (page: Page) => page.locator('[data-region="cantmake-held"] li', { hasText: 'sweet-caroline' });
 
-/** With SHOTS: `name` at 390 and 320, text at 100 % and 130 %, then back to 390 at 100 %. */
+/** With SHOTS: `name` at 390 and 320, then back to 390. */
 async function frames(page: Page, name: string): Promise<void> {
 	if (!SHOTS) return;
 	for (const [w, h] of [
@@ -26,13 +26,9 @@ async function frames(page: Page, name: string): Promise<void> {
 		[320, 640]
 	]) {
 		await page.setViewportSize({ width: w, height: h });
-		for (const text of ['100', '130']) {
-			await page.evaluate((v) => document.documentElement.setAttribute('data-text', v), text);
-			await page.waitForTimeout(200);
-			await page.screenshot({ path: join(SHOTS, `${name}-${w}-t${text}.png`) });
-		}
+		await page.waitForTimeout(200);
+		await page.screenshot({ path: join(SHOTS, `${name}-${w}.png`) });
 	}
-	await page.evaluate(() => document.documentElement.removeAttribute('data-text'));
 	await page.setViewportSize({ width: 390, height: 844 });
 }
 
@@ -131,15 +127,11 @@ test.describe('previewed', () => {
 		await page.context().setOffline(false);
 	});
 
-	test('S-10-AT-01, AT-09: at 320 with 130 % text the primary is in view; reduced motion runs nothing', async ({
-		world
-	}) => {
+	test('S-10-AT-01, AT-09: at 320 the primary is in view; reduced motion runs nothing', async ({ world }) => {
 		test.setTimeout(180_000);
 		const page = await heldRoom(world);
 		await page.setViewportSize({ width: 320, height: 640 });
-		await page.evaluate(() => document.documentElement.setAttribute('data-text', '130'));
 		await expect(ready(page)).toBeInViewport({ ratio: 1 });
-		if (SHOTS) await page.screenshot({ path: join(SHOTS, 'cantmake-off-320-t130.png') });
 		await page.emulateMedia({ reducedMotion: 'reduce' });
 		await page.waitForTimeout(300);
 		const running = await page.evaluate(

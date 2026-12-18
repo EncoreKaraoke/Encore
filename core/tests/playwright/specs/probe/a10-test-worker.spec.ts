@@ -1,13 +1,12 @@
 // A-10 Test this worker (#2086), the sheet over A-08, on a real build, with fake workers on a
 // real core: a pass, a failed step, only the jobs that are on, a cold load of `?test`, a close mid-run, the button in
-// view at 320 × 640 at 130 %, and who may start or read a test.
+// view at 320 × 640, and who may start or read a test.
 // shortcut: AT-6 (the library and the line unchanged) is pinned by admin-worker-test.test.ts; AT-8 parity runs in the
 // parity project.
 import type { Browser, Page } from '@playwright/test';
 import { join } from 'node:path';
 import { test, expect, type World } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
-import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
 
 const x = t.admin.test;
@@ -181,13 +180,11 @@ test('A-10-AT-02 #4860: from 60em, Change the model focuses the Stem model selec
 	}
 });
 
-test('A-10-AT-07: at 320 × 640 at 130 % Start the test is in view without scrolling', async ({ world, browser }) => {
+test('A-10-AT-07: at 320 × 640 Start the test is in view without scrolling', async ({ world, browser }) => {
 	const up = await startFakeWorker(world, { workerId: 'a10-small' });
 	try {
 		const page = await admin(world, browser, { width: 320, height: 640 });
 		await openTest(page, 'a10-small');
-		await setBigText(page, true);
-		expect(await page.evaluate(() => document.documentElement.style.fontSize)).toBe('130%');
 		await expect(sheet(page, 'a10-small').getByRole('button', { name: x.start })).toBeInViewport();
 	} finally {
 		await up.stop();

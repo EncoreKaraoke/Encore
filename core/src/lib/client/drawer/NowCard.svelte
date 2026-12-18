@@ -128,7 +128,7 @@
 				{#if now.partner}<SingerBubble person={now.partner} />{/if}
 			</span>
 			<div class="tx">
-				<h3>
+				<h3 data-song-meta>
 					{now.song.title}{#if now.forRoom}<People
 							role="img"
 							aria-label={t.line.menuForRoom}
@@ -277,59 +277,6 @@
 	}
 	.compact h3 {
 		font-size: var(--enc-font-size-phone-label);
-	}
-	/* #5063: at 130 % text a line held about 20 characters beside Clap and ▾, so the byline lost the artist mid-word
-	   ("Bartholomew · Th…"). Each takes two lines there, wrapping between words, before any "…". */
-	:global(html[data-text='130']) .compact h3,
-	:global(html[data-text='130']) .compact .tx p {
-		display: -webkit-box;
-		-webkit-box-orient: vertical;
-		-webkit-line-clamp: 2;
-		line-clamp: 2;
-		white-space: normal;
-	}
-	/* Under 360 px that column was still narrower than one ordinary name ("Bartholom…"): Clap and ▾ stack beside it, so
-	   it gets the Clap's width back. */
-	@media (width < 22.5em) {
-		:global(html[data-text='130']) .compact .head:has(> .cmp-clap) {
-			display: grid;
-			grid-template-columns: auto minmax(0, 1fr) auto;
-			align-items: center;
-			row-gap: var(--enc-space-2xs);
-		}
-		:global(html[data-text='130']) .compact .head:has(> .cmp-clap) > :is(.av, .tx) {
-			grid-row: 1 / span 2;
-		}
-		:global(html[data-text='130']) .compact .head:has(> .cmp-clap) > :is(.cmp-clap, .more) {
-			grid-column: 3;
-		}
-	}
-	/* #5769: the phone's own bigger text (200 %) sets no data-text, and one line held "Mr B…" / "Th…". A card under
-	   12em of its own text gets the same two lines and stack. */
-	.compact {
-		container-type: inline-size;
-	}
-	@container (width < 12em) {
-		.compact h3,
-		.compact .tx p {
-			display: -webkit-box;
-			-webkit-box-orient: vertical;
-			-webkit-line-clamp: 2;
-			line-clamp: 2;
-			white-space: normal;
-		}
-		.compact .head:has(> .cmp-clap) {
-			display: grid;
-			grid-template-columns: auto minmax(0, 1fr) auto;
-			align-items: center;
-			row-gap: var(--enc-space-2xs);
-		}
-		.compact .head:has(> .cmp-clap) > :is(.av, .tx) {
-			grid-row: 1 / span 2;
-		}
-		.compact .head:has(> .cmp-clap) > :is(.cmp-clap, .more) {
-			grid-column: 3;
-		}
 	}
 	/* The compact Clap is a 48 px circle; its word stays for screen readers in the button's name. */
 	.cmp-clap {

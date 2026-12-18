@@ -1,5 +1,5 @@
 // ENC-TVF-008 on the gallery (SHARED §3, §7; TV-09, TV-18, TV-19, TV-70): the TV component variants at 960 × 540 in
-// every phase, at font scale 1 and 1.3: a 63-character name caps at 7.5 em with "…", the QR's squares carry no glow,
+// every phase: a 63-character name caps at 7.5 em with "…", the QR's squares carry no glow,
 // the neon glow is only off the stage and off lyric size, the host chip's three forms, the paint guards and budget.
 import { test, expect, type Page } from '@playwright/test';
 import { startGallery, type Gallery } from '../playwright/world/gallery';
@@ -21,13 +21,7 @@ test.afterAll(async () => gallery?.stop());
 
 async function open(page: Page, p: Partial<FrameParams> = {}): Promise<void> {
 	await page.setViewportSize({ width: 960, height: 540 });
-	const q = frameQuery({
-		frame: 'tv',
-		text: p.text ?? 100,
-		phase: p.phase ?? 'peak',
-		reduceMotion: true,
-		section: 'TV-parts'
-	});
+	const q = frameQuery({ frame: 'tv', phase: p.phase ?? 'peak', reduceMotion: true, section: 'TV-parts' });
 	await page.goto(`${gallery.baseURL}/components/enc/frame?${q}`, { waitUntil: 'networkidle' });
 	await page.locator('[data-part="chips"]').waitFor();
 }
@@ -101,15 +95,14 @@ test('TVS-19: no host is nothing; a host with locks says them in words when aske
 });
 
 for (const phase of PHASES)
-	for (const text of [100, 130] as const)
-		test(`TV-19 at ${phase}, ${text} %: paint guards and the base budget hold`, async ({ page }, testInfo) => {
-			await open(page, { phase, text });
-			expect(await paintGuards(page)).toEqual([]);
-			expect(await tvBudget(page)).toEqual([]);
-			// The QR overlay's words stay inside their frame-sized plate at both font scales.
-			const fits = await page
-				.locator('[data-part="qr"] .ovl')
-				.evaluate((e) => e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1);
-			expect(fits).toBe(true);
-			await page.screenshot({ path: testInfo.outputPath(`tvf008-${phase}-${text}.png`) });
-		});
+	test(`TV-19 at ${phase}: paint guards and the base budget hold`, async ({ page }, testInfo) => {
+		await open(page, { phase });
+		expect(await paintGuards(page)).toEqual([]);
+		expect(await tvBudget(page)).toEqual([]);
+		// The QR overlay's words stay inside their frame-sized plate.
+		const fits = await page
+			.locator('[data-part="qr"] .ovl')
+			.evaluate((e) => e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1);
+		expect(fits).toBe(true);
+		await page.screenshot({ path: testInfo.outputPath(`tvf008-${phase}.png`) });
+	});

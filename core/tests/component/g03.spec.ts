@@ -1,5 +1,5 @@
 // G-03 Join: welcome back, on `vite dev` with the fixture door (D-32): `?state=returning` makes `/join/{code}` greet a
-// phone the preview recognises (Sam, slot 2). Its layout at 320 × 130 %, focus and Tab order, I'm someone else, the
+// phone the preview recognises (Sam, slot 2). Its layout at 320, focus and Tab order, I'm someone else, the
 // offline state, that nothing but the fixture or the phone's own cookies makes Welcome back, and reduced motion.
 // shortcut: Start singing itself needs the room socket `vite dev` doesn't serve; its 401 / 409 fall back to the name
 // view is unit-tested (`returnFallsToName`).
@@ -24,11 +24,10 @@ async function open(page: Page, q = '?at=arrive&state=returning', size = { width
 	await page.goto(`${gallery.baseURL}/join/${code}${q}`);
 }
 
-test('G-03-AT-01, AT-06: at 320 × 130 % the three actions are in view; focus starts on "Hi again, Sam"; Tab reaches them in order', async ({
+test('G-03-AT-01, AT-06: at 320 the three actions are in view; focus starts on "Hi again, Sam"; Tab reaches them in order', async ({
 	page
 }) => {
 	await open(page, '?at=arrive&state=returning', { width: 320, height: 640 });
-	await page.evaluate(() => (document.documentElement.dataset.text = '130'));
 	const screen = page.locator(BACK);
 	const heading = screen.getByRole('heading', { level: 1, name: 'Hi again, Sam' });
 	await expect(heading).toBeFocused({ timeout: 30_000 });

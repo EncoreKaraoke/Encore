@@ -78,9 +78,7 @@ test.describe('previewed', () => {
 		await expect(option(sam, 'Skip a quiet phone after', '5 min')).toHaveAttribute('aria-checked', 'true');
 	});
 
-	test('C-02-AT-02: quality() at p320, p390, t768 and w1280, at 100 % and 130 %; every option at least 48 px', async ({
-		world
-	}) => {
+	test('C-02-AT-02: quality() at p320, p390, t768 and w1280; every option at least 48 px', async ({ world }) => {
 		test.setTimeout(180_000);
 		const sam = await world.openPhone('Sam');
 		await watchQuality(sam);
@@ -89,23 +87,18 @@ test.describe('previewed', () => {
 			[390, 844],
 			[768, 1024],
 			[1280, 800]
-		] as const)
-			for (const big of [false, true]) {
-				const at = `${width} at ${big ? 130 : 100} %`;
-				await sam.setViewportSize({ width, height });
-				await openTurns(sam);
-				await sam.evaluate((b) => {
-					if (b) document.documentElement.dataset.text = '130';
-					else delete document.documentElement.dataset.text;
-				}, big);
-				// The split view's area list names the app (as G-36's does).
-				const opts = width >= 1024 ? { encoreAllowed: ['Encore'] } : {};
-				expect(await quality(sam, opts), at).toEqual([]);
-				for (const o of await sam.locator(PAGE).getByRole('radio').all()) {
-					const box = (await o.boundingBox())!;
-					expect(Math.min(box.width, box.height), `${at}: ${await o.innerText()}`).toBeGreaterThanOrEqual(48);
-				}
+		] as const) {
+			const at = `${width}`;
+			await sam.setViewportSize({ width, height });
+			await openTurns(sam);
+			// The split view's area list names the app (as G-36's does).
+			const opts = width >= 1024 ? { encoreAllowed: ['Encore'] } : {};
+			expect(await quality(sam, opts), at).toEqual([]);
+			for (const o of await sam.locator(PAGE).getByRole('radio').all()) {
+				const box = (await o.boundingBox())!;
+				expect(Math.min(box.width, box.height), `${at}: ${await o.innerText()}`).toBeGreaterThanOrEqual(48);
 			}
+		}
 	});
 
 	test('C-02-AT-09: with Songs per guest at 3 and 3 picks waiting, a fourth Add is refused with G-10’s pick_limit copy', async ({

@@ -1,11 +1,11 @@
-// A-04 Admin sign-in on a real build: AT-01 and AT-04 to AT-09, and quality(page) at the 7 sizes.
+// A-04 Admin sign-in on a real build: AT-01 and AT-04 to AT-09, and quality(page) at the 5 sizes.
 // AT-02 (the log link) and AT-03 (the link while signed in) are admin-shell.spec.ts's ADM-SH-02 tests. A-06 is not
 // built, so "lands on A-06" is today's /admin.
 import type { Browser, Page } from '@playwright/test';
 import { join } from 'node:path';
 import { test, expect, type World } from '../../world/fixtures';
 import { TEST_HOST_KEY } from '../../world/core';
-import { formatFailures, quality, setBigText, watchQuality } from '../../../parity/quality';
+import { formatFailures, quality, watchQuality } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
 
 const s = t.admin.signIn;
@@ -140,13 +140,12 @@ test('A-04-AT-07: ?expired=1 shows the banner with its exact copy', async ({ wor
 	await expect(page.locator('[data-slot="alert"][role="status"]')).toHaveText(s.expiredTitle);
 });
 
-test('A-04-AT-08: at 320 × 640 at 130 % Sign in is in view without scrolling; at 1280 × 800 the card is centred', async ({
+test('A-04-AT-08: at 320 × 640 Sign in is in view without scrolling; at 1280 × 800 the card is centred', async ({
 	world,
 	browser
 }) => {
 	const small = await fresh(browser, world, { width: 320, height: 640 });
 	await small.goto('/admin/sign-in');
-	await setBigText(small, true);
 	const box = (await signInButton(small).boundingBox())!;
 	expect(box.y + box.height).toBeLessThanOrEqual(640);
 	const wide = await fresh(browser, world, { width: 1280, height: 800 });
@@ -156,13 +155,11 @@ test('A-04-AT-08: at 320 × 640 at 130 % Sign in is in view without scrolling; a
 });
 
 const SIZES = [
-	{ name: 'p320', viewport: { width: 320, height: 640 }, text: 100 },
-	{ name: 'p320', viewport: { width: 320, height: 640 }, text: 130 },
-	{ name: 'p390', viewport: { width: 390, height: 844 }, text: 100 },
-	{ name: 'p390', viewport: { width: 390, height: 844 }, text: 130 },
-	{ name: 'l1024', viewport: { width: 1024, height: 768 }, text: 100 },
-	{ name: 'l1280', viewport: { width: 1280, height: 800 }, text: 100 },
-	{ name: 'l1440', viewport: { width: 1440, height: 900 }, text: 100 }
+	{ name: 'p320', viewport: { width: 320, height: 640 } },
+	{ name: 'p390', viewport: { width: 390, height: 844 } },
+	{ name: 'l1024', viewport: { width: 1024, height: 768 } },
+	{ name: 'l1280', viewport: { width: 1280, height: 800 } },
+	{ name: 'l1440', viewport: { width: 1440, height: 900 } }
 ] as const;
 
 for (const size of SIZES)
@@ -171,14 +168,13 @@ for (const size of SIZES)
 		['expired', '/admin/sign-in?expired=1', ''],
 		['guest', '/admin/sign-in?guest', '']
 	] as const)
-		test(`A-04 quality(page): the ${state} at ${size.name}, text ${size.text} %`, async ({ world, browser }) => {
+		test(`A-04 quality(page): the ${state} at ${size.name}`, async ({ world, browser }) => {
 			const page = await fresh(browser, world, size.viewport);
 			await watchQuality(page);
 			await page.goto(path);
 			await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-			if (size.text === 130) await setBigText(page, true);
 			// AT-08's in-view rule is the plain form's; the expired banner and the guest panel may scroll.
 			const failures = await quality(page, { surface: 'admin', mainAction });
 			expect(failures, formatFailures(failures)).toEqual([]);
-			if (SHOTS) await page.screenshot({ path: join(SHOTS, `a04-${state}-${size.name}-t${size.text}.png`) });
+			if (SHOTS) await page.screenshot({ path: join(SHOTS, `a04-${state}-${size.name}.png`) });
 		});

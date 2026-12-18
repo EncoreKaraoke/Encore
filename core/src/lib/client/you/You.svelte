@@ -1,7 +1,7 @@
 <!-- G-29 You (/you): your chip and party, then four groups of C13 rows: Tonight's room (Room settings, with the host's
-  line and the setup checks to fix), About you (name, account, nights, playlists), This phone (Bigger text, phone
-  settings, help) and Leave (G-37's three confirms). Renders from the party store; the one fetch is the nights count
-  (D-35), "–" until it answers. Bigger text is the phone's own (01 §4.5); nothing else here writes.
+  line and the setup checks to fix), About you (name, account, nights, playlists), This phone (phone settings,
+  help) and Leave (G-37's three confirms). Renders from the party store; the one fetch is the nights count (D-35), "–"
+  until it answers; nothing else here writes.
   See docs/FRONTEND.md#g-29-you and #leave-log-out-delete-history-g-37. -->
 <script module lang="ts">
 	/** The row link that last opened a sub-page, so Back lands on it (§6). The page mounts again on return. */
@@ -225,15 +225,6 @@
 
 	<div data-region="group-phone">
 		<SettingsGroup title={h.groupPhone} level={2}>
-			<SettingsRow
-				label={h.bigText}
-				icon={Info}
-				control={{
-					kind: 'toggle',
-					checked: device.textSize === 130,
-					onchange: async (v) => device.setTextSize(v ? 130 : 100)
-				}}
-			/>
 			<SettingsRow label={t.you.phone.title} icon={Settings} control={{ kind: 'navigate', href: '/you/phone' }} />
 			<SettingsRow label={t.you.help.title} icon={Info} control={{ kind: 'navigate', href: '/you/help' }} />
 		</SettingsGroup>
@@ -316,20 +307,12 @@
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 	}
-	/* 320 and 130 %: the title and the chip's name step down. */
+	/* 320: the title and the chip's name step down. */
 	@media (width <= 22.5em) {
 		h1 {
 			font-size: var(--enc-font-size-phone-title);
 		}
 		.mechip :global(.chip.lg) {
-			font-size: var(--enc-font-size-phone-label);
-		}
-	}
-	@media (width < 64em) {
-		:global(html[data-text='130']) h1 {
-			font-size: var(--enc-font-size-phone-title);
-		}
-		:global(html[data-text='130']) .mechip :global(.chip.lg) {
 			font-size: var(--enc-font-size-phone-label);
 		}
 	}
@@ -352,7 +335,7 @@
 			padding-left: var(--lead);
 			padding-right: max(var(--enc-space-xl), 100% - var(--lead) - var(--enc-size-phone) * 1.8);
 		}
-		/* The title at display size, at 130 % too, as the prototype's `.scr>.bd>.top>h2.big`. */
+		/* The title at display size, as the prototype's `.scr>.bd>.top>h2.big`. */
 		h1 {
 			font-size: var(--enc-font-size-phone-display);
 		}

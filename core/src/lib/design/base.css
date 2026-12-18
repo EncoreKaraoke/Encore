@@ -49,10 +49,7 @@ a {
 	outline: none;
 }
 
-/* Bigger text (G-35) and Reduce motion (DS-14). */
-html[data-text='130'] {
-	font-size: 130%;
-}
+/* Reduce motion (DS-14). */
 @media (prefers-reduced-motion: reduce) {
 	:root {
 		--enc-rm: 1;

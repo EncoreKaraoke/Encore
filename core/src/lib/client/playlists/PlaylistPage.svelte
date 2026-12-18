@@ -341,7 +341,7 @@
 		white-space: nowrap;
 	}
 	/* The gone and empty states, the prototype's `.empty` plate: sunken, left-aligned, its button the plate's width. */
-	/* One column no wider than the plate: an auto column grew to its content's min-content at 200 % (#5220). */
+	/* One column no wider than the plate: an auto column grows to its content's min-content (#5220). */
 	.plate {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
@@ -352,7 +352,7 @@
 		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 	}
 	/* The control's name and its full stop are one unit: "Save / to playlist" split at 390. A box rather than nowrap,
-	   so a name wider than the line (320 at 200 %) wraps between its words instead of running out of the plate (#5220). */
+	   so a name wider than the line wraps between its words instead of running out of the plate (#5220). */
 	.plate p .unit {
 		display: inline-block;
 		max-width: 100%;
@@ -371,7 +371,7 @@
 		color: var(--enc-color-text-secondary);
 	}
 	/* A gone list's heading is the plain "Playlist", a page heading's size down (the prototype's h2). */
-	/* One word beside Back: it steps down to fit the row rather than break ("Playlis / t" at 320 × 200 %). */
+	/* One word beside Back: it steps down to fit the row rather than break ("Playlis / t"). */
 	/* `25cqi` is sized for the English "Playlist": a longer word would need a smaller share. */
 	h1.gone {
 		font-size: min(var(--enc-font-size-phone-heading), 25cqi);
@@ -395,12 +395,6 @@
 	}
 	@media (width <= 22.5em) {
 		h1 {
-			font-size: var(--enc-font-size-phone-title);
-		}
-	}
-	/* Below wide only: the prototype's wide title (`.scr>.bd>.top>h2.big`) outranks its 130 % one. */
-	@media (width < 64em) {
-		:global(html[data-text='130']) h1 {
 			font-size: var(--enc-font-size-phone-title);
 		}
 	}

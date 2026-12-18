@@ -1,5 +1,5 @@
 // C-25 Become host? on the gallery (C-25 §3-§10, D-02, D-40): the invite and expired views at 320, 390, 768 and 1280,
-// 100 % and 130 %, under quality(page) and axe; both answers in view at 320 and 130 %; the copy, the answers' toasts,
+// under quality(page) and axe; both answers in view at 320; the copy, the answers' toasts,
 // a 410 to the Expired view, × without answering, the keyboard path, offline, and reduced motion. The two-phone flows
 // (AT-05, AT-06), AT-07's expiry (on the phone's clock), AT-08's reload and AT-09's held invite are
 // probe/host-take-become.spec.ts. shortcut: AT-04's parity waits for the parity harness to join a phone.
@@ -38,17 +38,13 @@ test.afterEach(async ({ page }, info) => {
 	await info.attach('page.txt', { body: page.url() });
 });
 
-async function openC25(
-	page: Page,
-	o: { size?: Size; text?: 100 | 130; state?: string; reduceMotion?: boolean } = {}
-): Promise<void> {
+async function openC25(page: Page, o: { size?: Size; state?: string; reduceMotion?: boolean } = {}): Promise<void> {
 	const size = SIZES[o.size ?? 'p390'];
 	await page.setViewportSize({ width: size.width, height: size.height });
 	await page.emulateMedia({ reducedMotion: o.reduceMotion ? 'reduce' : 'no-preference' });
 	await watchQuality(page);
 	const q = frameQuery({
 		frame: size.frame,
-		text: o.text ?? 100,
 		phase: 'peak',
 		reduceMotion: !!o.reduceMotion,
 		section: 'BecomeHostSheet'
@@ -74,21 +70,20 @@ async function check(page: Page, surface: 'phone' | 'wide', walk: boolean): Prom
 }
 
 for (const size of Object.keys(SIZES) as Size[])
-	for (const text of [100, 130] as const)
-		test(`C-25-AT-02: the invite and expired views pass quality and axe at ${size}, text ${text}`, async ({ page }) => {
-			test.setTimeout(180_000);
-			const found: string[] = [];
-			for (const state of VIEWS) {
-				await openC25(page, { size, text, state });
-				// The focus walk reaches every stop (#2203), so it runs once per size, at text 100.
-				const walk = text === 100 && state === 'invite';
-				for (const f of await check(page, SIZES[size].frame, walk)) found.push(`${state}: ${f}`);
-			}
-			expect(found, found.join('\n')).toEqual([]);
-		});
+	test(`C-25-AT-02: the invite and expired views pass quality and axe at ${size}`, async ({ page }) => {
+		test.setTimeout(180_000);
+		const found: string[] = [];
+		for (const state of VIEWS) {
+			await openC25(page, { size, state });
+			// The focus walk reaches every stop (#2203), so it runs once per size.
+			const walk = state === 'invite';
+			for (const f of await check(page, SIZES[size].frame, walk)) found.push(`${state}: ${f}`);
+		}
+		expect(found, found.join('\n')).toEqual([]);
+	});
 
-test('C-25-AT-01: at 320 and 130 % text, Accept and No thanks are in the viewport', async ({ page }) => {
-	await openC25(page, { size: 'p320', text: 130, state: 'invite' });
+test('C-25-AT-01: at 320, Accept and No thanks are in the viewport', async ({ page }) => {
+	await openC25(page, { size: 'p320', state: 'invite' });
 	await expect(sheet(page).getByRole('button', { name: k.accept })).toBeInViewport({ ratio: 1 });
 	await expect(sheet(page).getByRole('button', { name: k.noThanks })).toBeInViewport({ ratio: 1 });
 });

@@ -20,11 +20,10 @@ async function open(page: Page, path: string, size = { width: 390, height: 844 }
 	await expect(page.locator(WAKING)).toBeVisible({ timeout: 30_000 });
 }
 
-test('S-09-AT-01, AT-08, AT-14: at 320 and 130 % the box is starting, in the box’s words, with nothing else on screen', async ({
+test('S-09-AT-01, AT-08, AT-14: at 320 the box is starting, in the box’s words, with nothing else on screen', async ({
 	page
 }) => {
 	await open(page, '/join?at=doors&state=waking', { width: 320, height: 640 });
-	await page.evaluate(() => (document.documentElement.dataset.text = '130'));
 	const screen = page.locator(WAKING);
 	await expect(screen.getByRole('heading', { name: 'The box is starting' })).toBeInViewport({ ratio: 1 });
 	await expect(screen.getByText('The party opens in a moment.', { exact: true })).toBeInViewport();

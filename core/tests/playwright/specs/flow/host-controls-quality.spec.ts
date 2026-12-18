@@ -1,8 +1,7 @@
 // C-23-AT-02 on an ENCORE_FIXTURES=1 build (#2609): `/room/host` at Theo's in each of its five states, host,
-// lock-all, pending, nobody and other, passes quality(page) at 320, 390, 768 and 1280, 100 % and 130 % text; at 1280
-// the split view's Host row is the page. The fixture reaches open sockets only (D-32), so the page is watched and
+// lock-all, pending, nobody and other, passes quality(page) at 320, 390, 768 and 1280; at 1280 the split view's Host
+// row is the page. The fixture reaches open sockets only (D-32), so the page is watched and
 // reloaded first, then each state is loaded onto it.
-import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/flow-room';
 import { quality, watchQuality, formatFailures } from '../../../parity/quality';
 import { en } from '$lib/copy/en';
@@ -22,10 +21,7 @@ const STATES: { name: string; state?: string; host: 'me' | 'none' | 'alex' }[] =
 	{ name: 'other', host: 'alex' }
 ];
 
-const setText = (page: Page, pct: 100 | 130) =>
-	page.evaluate((p) => (document.documentElement.style.fontSize = p === 100 ? '' : `${p}%`), pct);
-
-test('C-23-AT-02: every state of /room/host passes quality at 320/390/768/1280 × 100/130 %, and at 1280 its Host row is current', async ({
+test('C-23-AT-02: every state of /room/host passes quality at 320/390/768/1280, and at 1280 its Host row is current', async ({
 	room
 }) => {
 	test.setTimeout(300_000);
@@ -40,22 +36,18 @@ test('C-23-AT-02: every state of /room/host passes quality at 320/390/768/1280 �
 		await expect(page.locator('[data-screen="C-23"] [data-region="room-head"]')).toBeVisible();
 		for (const [size, vp] of Object.entries(SIZES)) {
 			await page.setViewportSize(vp);
-			for (const text of [100, 130] as const) {
-				await setText(page, text);
-				await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-				// Wide, the rail's brand line is the product's name (OD-20), as you-phone and you-night allow it.
-				const wide = size === 'w1280';
-				const q = await quality(page, {
-					surface: wide ? 'wide' : 'phone',
-					skip: ['focus'],
-					...(wide ? { encoreAllowed: [en.nav.brand] } : {})
-				});
-				if (q.length) failures.push(`${s.name} ${size} t${text}:\n${formatFailures(q)}`);
-			}
+			await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+			// Wide, the rail's brand line is the product's name (OD-20), as you-phone and you-night allow it.
+			const wide = size === 'w1280';
+			const q = await quality(page, {
+				surface: wide ? 'wide' : 'phone',
+				skip: ['focus'],
+				...(wide ? { encoreAllowed: [en.nav.brand] } : {})
+			});
+			if (q.length) failures.push(`${s.name} ${size}:\n${formatFailures(q)}`);
 		}
 		// C-23 §3: at 1280 the split view marks Host as the page.
 		await page.setViewportSize(SIZES.w1280);
-		await setText(page, 100);
 		const hostRow = page.locator('[data-region="room-areas"] [data-region="areas-host"] a');
 		await expect(hostRow, `${s.name}: the Host row is current`).toHaveAttribute('aria-current', 'page');
 	}

@@ -146,8 +146,8 @@
 </RoomShell>
 
 <style>
-	/* §3: two across at 320 and 390 while a tile keeps its 1.1 rails (rem, so one across at 320 × 130 %), four on a
-	   tablet column, filling the page column on wide (auto-fill). */
+	/* §3: two across at 320 and 390 while a tile keeps its 1.1 rails, four on a tablet column, filling the page column
+	   on wide (auto-fill). */
 	.tiles {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--enc-size-tile-rail) * 1.1)), 1fr));

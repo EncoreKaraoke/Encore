@@ -8,7 +8,6 @@ import { test, expect, type World } from '../../world/fixtures';
 import { TEST_HOST_KEY } from '../../world/core';
 import { toast, toastSaying } from '../../world/toast';
 import { jump } from '../../world/clock';
-import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
 
 const a = t.admin.access;
@@ -203,7 +202,7 @@ test.describe('a minted key', () => {
 		await expect(toggle).toHaveAttribute('aria-checked', 'true');
 	});
 
-	test('A-20-AT-07: Sign out everywhere is within a screen at 320 × 640 at 130 %, and in view at 1024 × 768', async ({
+	test('A-20-AT-07: Sign out everywhere is within a screen at 320 × 640, and in view at 1024 × 768', async ({
 		world,
 		browser
 	}) => {
@@ -211,7 +210,6 @@ test.describe('a minted key', () => {
 		const small = await context(browser, world, { viewport: { width: 320, height: 640 } });
 		await signIn(small, key);
 		await open(small);
-		await setBigText(small, true);
 		const row = small.getByRole('button', { name: new RegExp(`^${a.all.everywhere}`) });
 		const top = await row.evaluate((el) => el.getBoundingClientRect().top);
 		expect(top).toBeLessThan(640 * 2);

@@ -213,6 +213,6 @@ test('ENC-WIDE-003, C-TST-01: wide puts the toast at the page content’s lead, 
 	// The toaster sits outside the (client) page, so the layout gives it the rail's width wherever it sets it.
 	const css = read('src/routes/(client)/+layout.svelte').split('<style>')[1]!;
 	const setsRail = css.match(/[^{}]+\{\s*--enc-rail-w:/g)!;
-	expect(setsRail.length).toBe(3);
+	expect(setsRail.length).toBe(2);
 	for (const rule of setsRail) expect(rule, rule).toContain('.enc-toaster');
 });

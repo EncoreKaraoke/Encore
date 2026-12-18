@@ -26,7 +26,7 @@
 
 	// G-20 §3: `#ds-line`, the heading the drawer focuses when it opens at The line (one per page).
 	const headingId = 'ds-line';
-	// #5158 (SC 2.4.11): a row that takes focus scrolls clear of the sticky head above it, which wraps at 320 and 130 %.
+	// #5158 (SC 2.4.11): a row that takes focus scrolls clear of the sticky head above it, which wraps at 320.
 	// Focus alone doesn't scroll a control that is in the scroller, even under the head, so it is brought out here.
 	// Listened on the section itself: the drawer is portalled out of the root Svelte delegates `focusin` to.
 	let headHeight = $state(0);

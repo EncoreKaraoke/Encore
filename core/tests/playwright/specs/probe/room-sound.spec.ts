@@ -28,13 +28,12 @@ async function openSound(page: Page): Promise<void> {
 }
 
 test.describe('previewed', () => {
-	test('C-03-AT-01, AT-08: at 320 t130 Play a test sound is in view; a new room reads TV · Low, no quality', async ({
+	test('C-03-AT-01, AT-08: at 320 Play a test sound is in view; a new room reads TV · Low, no quality', async ({
 		world
 	}) => {
 		await world.openTv();
 		const sam = await world.openPhone('Sam');
 		await sam.setViewportSize({ width: 320, height: 568 });
-		await sam.evaluate(() => (document.documentElement.style.fontSize = '130%'));
 		await openSound(sam);
 		await expect(sam.locator(`${TEST} [data-plate="unchecked"]`)).toContainText(s.test.uncheckedTitle);
 		await expect(sam.getByRole('button', { name: s.test.play })).toBeInViewport();
@@ -42,7 +41,7 @@ test.describe('previewed', () => {
 		await expect(option(sam, en.turn.sound.guide, en.turn.guide.low)).toHaveAttribute('aria-checked', 'true');
 		// No Song intro row: nothing plays it (#3564).
 		await expect(sam.locator(PAGE)).not.toContainText(/quality|song intro/i);
-		await shot(sam, 'c03-unchecked-320-130');
+		await shot(sam, 'c03-unchecked-320');
 	});
 
 	test('C-03-AT-05, AT-06, AT-03: Play, Did you hear it? with focus on Yes, No sound, again, Yes; Back is /room', async ({

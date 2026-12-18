@@ -14,6 +14,12 @@ const CASES: { name: string; body: string; words: number }[] = [
 		name: 'aria-hidden layer',
 		body: '<p>Hello my love<span aria-hidden="true"><b>Hello my love</b></span></p>',
 		words: 3
+	},
+	{
+		// DL-BLD-326: a song row's title and artist are content; its "Up next" label is UI copy.
+		name: 'song title and artist',
+		body: '<p>Up next <b data-song-meta>Total Eclipse of the Heart</b> <span data-song-meta>Bonnie Tyler</span></p>',
+		words: 2
 	}
 ];
 

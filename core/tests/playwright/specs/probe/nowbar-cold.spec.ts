@@ -1,5 +1,5 @@
 // G-18 (#2835) on a real build, previewed (DL-BLD-58): on a cold load the Now bar holds the pill's place until the
-// room's snapshot lands, so the pill shifts nothing as it comes (CLS < 0.01), at 390 and at 320 × 130 %.
+// room's snapshot lands, so the pill shifts nothing as it comes (CLS < 0.01), at 390 and at 320.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 
@@ -17,16 +17,13 @@ async function watchShifts(page: Page): Promise<() => Promise<number>> {
 }
 
 test.describe('previewed', () => {
-	for (const [width, height, big] of [
-		[390, 844, false],
-		[320, 640, true]
+	for (const [width, height] of [
+		[390, 844],
+		[320, 640]
 	] as const)
-		test(`#2835: a cold /playlists at ${width}${big ? ' × 130 %' : ''}: the pill lands in its held place, CLS < 0.01`, async ({
-			world
-		}) => {
+		test(`#2835: a cold /playlists at ${width}: the pill lands in its held place, CLS < 0.01`, async ({ world }) => {
 			const page = await world.openPhone('Sam');
 			await page.setViewportSize({ width, height });
-			if (big) await page.addInitScript(() => document.documentElement.setAttribute('data-text', '130'));
 			const cls = await watchShifts(page);
 			// The snapshot comes over the socket after the page draws; held back 1 s, the wait is plain to see.
 			await page.routeWebSocket(/\/ws/, async (ws) => {

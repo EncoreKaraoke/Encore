@@ -356,9 +356,7 @@ with ENC-CLN-001 (#2177). Their contracts are kept because a new row meets the s
   the hub's `onEntryAdded` reprioritise when the add lands.
 - **C3 `SongCard`'s row never shrinks its text below its longest word**: Add drops under it instead (DL-BLD-79).
   See [See all (G-07)](#see-all-g-07). Its tags stay one line, cut with "…", and add nothing to the text's width.
-  In a row under 17em (320 at 100 %, and 130 %) "✓ Added" is the ✓ circle, so it keeps Add's side slot; under 12.5em
-  (320 at 130 %) a tag with a short form shows it ("Sung 6×", "Can't tonight", each still read in full)
-  rather than cut.
+  In a row under 17em (320) "✓ Added" is the ✓ circle, so it keeps Add's side slot.
 
 ### The dev gallery on `vite dev`
 
@@ -881,7 +879,7 @@ the scroll and an open sheet.
   The dock publishes `--dock-h` (rem, a ResizeObserver) and the page pads its end by it. While a text field or
   textarea has focus the dock slides away and `--dock-h` reads `0rem`; checkboxes, radios and ranges don't count.
 - **One read of the box.** `src/lib/admin/pulse.ts` is pure: `pulse()` gives the pill's level, its two lines, its
-  short line (the Status tab, and 130 % text) and its label; `badgesOf()` gives the nav's badges, `dotsOf()` the
+  short line (the Status tab) and its label; `badgesOf()` gives the nav's badges, `dotsOf()` the
   tabs' dots and their spoken words, `queueLine()` one job's line. `inputOf(adminStore)` names the store's fields,
   since `$state` fields don't spread. Spec: `tests/unit/lib/admin/pulse.test.ts`.
 - **The box drawer** (`BoxDrawer`) is a tall ResponsiveSheet on a shallow `{ sheet: 'box' }` entry, so Back closes
@@ -904,7 +902,7 @@ the scroll and an open sheet.
 as the prototype draws them. The `/components/enc` gallery shows them in its AdminCharts section.
 
 - **`StackBar`:** one song's time split, against a shared `scale` so bars compare. It is one `role="img"` named with
-  every part. A part's own words show inside it only while they fit (measured, never at 130 % text).
+  every part. A part's own words show inside it only while they fit (measured).
 - **`SparkRow`:** a phone chart row, one button with a decorative sparkline. Its name is the title, the now line,
   the series in words (`words`, which the screen sets for its units), then "Open the chart".
 - **`TrendColumns`:** songs per day, made solid and not made striped, with a legend word for each. One `role="img"`
@@ -917,7 +915,7 @@ as the prototype draws them. The `/components/enc` gallery shows them in its Adm
 
 00-shell §6's shared parts live in `src/lib/admin/parts/` and render in every state on the gallery's **Admin parts**
 section (`AdminParts.gallery.svelte`; spec `tests/component/admin-parts.spec.ts`, quality and axe at 390, 1280 and
-320 at 130 %). Copy is the admin catalogue's (`admin.parts`, `admin.workers`, `admin.common`).
+320). Copy is the admin catalogue's (`admin.parts`, `admin.workers`, `admin.common`).
 
 - **`AdminPage`** is the page column (at most 897 px; `wide` for tables and charts) and its head: the h1 in the sign
   face takes focus on every route change with no scroll, the window goes to the top, and the document title is
@@ -1287,7 +1285,7 @@ file, `<Name>.gallery.svelte`, next to the component anywhere under `src/lib/`; 
 (`id`, `title`, `surfaces`) and renders the component's states. `Frame.svelte` finds the files with
 `import.meta.glob`, so adding one adds its section with no other edit. `src/lib/gallery/enc/registry.ts` lists
 the parts due at GATE-2 (DL-BLD-05); one with no file yet shows as Pending. `/components/enc/frame` renders the
-sections for one frame (`?frame=phone|wide|tv&text=100|130&phase=…&motion=reduce&section=<id>`): app parts at
+sections for one frame (`?frame=phone|wide|tv&phase=…&motion=reduce&section=<id>`): app parts at
 390 / 1280, TV parts only at 960 × 540 (DL-BLD-08), admin parts (`surfaces: ['admin']`: AdminParts, AdminCharts)
 only when asked for by id, so a guest frame carries no admin copy. `/components/enc` puts that page in an iframe of
 the frame's size, with toggles; its Section picker lists every section file's id (`sectionIds`), not only the
@@ -1329,8 +1327,8 @@ as focus does, and leaving starts its whole time again (§5, #4990).
   toasts, `data-region="toast-alert"` (assertive) for a failure and for an Undo that fails in place. The toast on
   screen is no live region: our toast has no role, and sonner's list and item are quietened as they mount (#4686,
   #4704 review). A toast is no Tab stop; its Undo is.
-- A sheet opening (`ResponsiveSheet`) clears the toast; the drawer doesn't. A guest's "On the TV" line drops at
-  130 %; the host's stays. With reduced motion it appears and leaves at once.
+- A sheet opening (`ResponsiveSheet`) clears the toast; the drawer doesn't. With reduced motion it appears and
+  leaves at once.
 
 ### The ops queue
 
@@ -1465,13 +1463,9 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
 - **Actions:** tapping the pill, the handle or ↑ on the handle opens the drawer at `opensAt` (the host at the song
   card, C-DRW-01; in the line at the line, whose heading `#ds-line` takes focus). Clap is one `react` op through the
   ops queue; Get ready goes to `/turn`.
-- **At 200 % text** (#5805): under 12em of the row's own width (320 at 200 %; 130 % is about 13.3em) the pill is one
-  row: line 1 alone, cut with "…" (a sign such as "You're next" takes two lines so it reads whole), and Clap or
-  Get ready a 48 px circle beside it. Line 2 and the action's word stay in the buttons' names, as at 130 % the Clap
-  circle's does. It was about 190 px tall, Clap on its own row.
 - **A one-line cut** (#5806): a line held to one line is cut where it runs out ("Theo · Mr Bright…"), by
   `text-overflow`, not a line clamp, whose "…" fell at the last space that fit ("Theo · Mr…") and left the rest of
-  the line empty. Two-line clamps (the 130 % setting, a sign) keep `line-clamp`, so they wrap between words.
+  the line empty.
 - **The pull-up** (§6, C-SHT-05, #4962): on phone and tablet, dragging the pill up 6 px shows the drawer under the
   finger, 1:1 (`nowPull`, `now-pull.svelte.ts`, one `PullUp` the pill and `NowDrawer` share); a release opens it, as
   a tap would, on an upward fling or once 45 % shows, else it slides back. The click a pull ends in opens nothing
@@ -1500,10 +1494,6 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
 - shortcut: the drawer's parts are placeholders until H-05 and G-20; the "moved up" and duet-invite dots come with
   G-20 and G-23; its "again" count reads the recap's songs, which stay 0 until D-17. The wide side
   panel is `drawer/SidePanel.svelte` (the pill is the strip: [The wide shell](#the-wide-shell-c1)).
-- **130 % text (#5063).** When line 1 is a sign ("You're next"), it takes one line, so at 130 % line 2 gets 3 lines
-  rather than 2. Beside Get ready, "After Maximiliana's song." then reads whole, and the pill is never taller than 2
-  lines each. The drawer's compact now card gives its title and byline 2 lines each at 130 %, wrapping between words.
-  Under 360 px its Clap and ▾ stack, so one ordinary name fits the column.
 
 ### The wide shell (C1)
 
@@ -1514,7 +1504,7 @@ keeps the pill over the tab bar, centred and 1.6 phones wide. The parity pairs "
 rail, tab bar and strip to the prototype at 768, 1024, 1280 and 1440.
 
 - **The rail** is `fixed` on the left at the page's full height, as wide as `--enc-rail-w`, which the layout sets:
-  `size.rail` (224 px) from 80em with "Encore" and the party's name, and `size.rail-icon` (72 px; 1.3× at 130 % text)
+  `size.rail` (224 px) from 80em with "Encore" and the party's name, and `size.rail-icon` (72 px)
   from 64em to 80em, icon over label, with no brand. The page pads left by it, and the dock starts at its edge. It
   adds nothing to `--dock-h`. While you sing there is no rail and no room for one.
 - **The strip** runs along the page column's bottom with the progress line on its top edge, and no handle or hint.
@@ -1585,7 +1575,7 @@ The song card's playback row and the drawer's Room › row with its sheet, in `s
   "You skipped the solo" has Undo: the seek back while the next line hasn't started, or Skip's own token for the
   outro. Not on the compact card, and not for the singer, whose Skip is on Singing. There is no Key and guide row yet
   (#5674's), so the strip sits right under the playback row.
-- **Compact** (C-DRW-05): opened at The line on a screen under 720 px tall or at 130 % text, the card is one row
+- **Compact** (C-DRW-05): opened at The line on a screen under 720 px tall, the card is one row
   until ▾, which focuses the first playback button; a fresh open is compact again.
 - **The Room sheet** is a shallow `/now` entry (`openRoomSheet`, `page.state.sheet === 'room'`); `/now?room=1` cold-loads
   it over the drawer on one entry. ‹, ×, the scrim and Escape all go back to the drawer (`closeRoomSheet`), with focus
@@ -1612,8 +1602,7 @@ Every `/room/*` page renders its body inside `RoomShell` (`src/lib/client/room/`
   ones (#2728). Its other rows carry the hub's values and check tags (`areaValues`), and a value that doesn't fit
   beside its label wraps under it. Values come with the room, so the groups hold their place from the first paint but
   stay hidden until the room is here, and nothing seen moves when they fill in. The page sits
-  beside it, up to 2.2 phones wide, with no Back. Below 55em only the page shows. The query is in em, so at 130 %
-  text the column must be 1144 px.
+  beside it, up to 2.2 phones wide, with no Back. Below 55em only the page shows.
 
 ### Room settings (C-01)
 
@@ -1759,7 +1748,7 @@ control saves one field of `tvLyrics` through `PUT /api/room/settings { patch: {
 - **Preview** (`TvPreview`, sticky under the head): the TV's lyric stage drawn from the settings, never from the TV's
   code (AR-06). The singer's chip (who's singing, else you), the line being sung with its sung 55 % in their colour
   (Fill in colour), a dot at the cut (Bouncing dot) or the whole line (Whole line), and 0, 2 or 3 lines around it.
-  Sizes are container units, so the words scale with the picture, not with text size. `tv-lyrics.ts` holds the cut
+  Sizes are container units, so the words scale with the picture. `tv-lyrics.ts` holds the cut
   and the timing's words, unit-tested.
 - **How the words light up:** C-05's `PicturePicker` at C-04's picture width, under its own heading. The choice shows
   at once and is held by C13's `SaveHold` until the room's value catches up, so a quick Fill → Bounce → Line never
@@ -1772,12 +1761,12 @@ control saves one field of `tvLyrics` through `PUT /api/room/settings { patch: {
   under the words (`lyricsTranslation`, proposal 49), each its own field of the patch; T-04 draws them.
 - **Timing:** C13's stepper in tenths (so ±0.1 never drifts), −1.0 to +1.0 s, its value "+0.3 s" and "Words 0.3 s
   later" under it, both from the held value. Each end's button stays focusable, off, with "Earliest" / "Latest" as
-  its description (`minReason` / `maxReason`), and keeps 44 px at 320 × 130 % (#5127).
+  its description (`minReason` / `maxReason`), and keeps 44 px at 320 (#5127).
 - **Held preview** (#5127): every field changed here shows in the preview at once and holds until the room's value
   catches up, as C-06's does. "Saved · on the TV now" is a status region mounted empty, as C-05's.
 - **Locked / offline:** as C-02. The plate names the page ("TV look: lyrics locked"), as C-03 names its own.
 - C13's segmented options keep equal widths while they fit and never shrink below their label, so a long option wraps
-  the bar at 130 % text instead of overlapping.
+  the bar instead of overlapping.
 
 ### C-07 Night phases
 
@@ -1867,7 +1856,7 @@ the name rule, unit-tested.
   figure is read by its caption, #5127). The page draws what the rows choose
   in its `overlay` (new, `aria-hidden` like the picture): the Next pill (the next singer, else you), the cheers pill
   ("0 cheers"), the QR pill with the code, the code alone when Join QR is Off and Room code on, and the progress bar
-  in the singer's colour. Pills are `rem`, so at 320 × 130 % they stay inside the figure (tested).
+  in the singer's colour. Pills are `rem`, so at 320 they stay inside the figure (tested).
 - **The rows:** Progress bar, Who sings next (Near the end / Always / Off) and Cheers on the TV; Join QR (Between
   songs / Always / Off) and Room code. No intro, and only Room code keeps a helper (the code itself, for phones that
   can't scan; the lean pass, #3548). Each saves its one field as `PUT { patch: { tvOnScreen: { field } } }` (D-44's
@@ -1962,7 +1951,7 @@ holds the heading, the lock note, the toggle and the notes. The pure parts are `
   round · about 25 min"). The toggle is `layout.lineView` and adds no history entry. `/line?view=mine` opens at
   Mine.
 - **Titles** wrap in full at their spaces in every C6 row (C-ROW-08, the prototype's R4A-19), so a long title makes
-  its row taller, at 320 × 130 % too; only a single word wider than the line is cut there with "…" (DL-BLD-79, #5804).
+  its row taller, at 320 too; only a single word wider than the line is cut there with "…" (DL-BLD-79, #5804).
 - **Moves and removals** are `line.move` (an index into the waiting turns), `line.move-mine` and `line.remove`,
   through the ops queue. A move or removal shows at once and rolls back on a reject; the ack's token is the toast's
   Undo. Get back in is `line.step-in`. The Undo expires the moment the song on stage changes (§7, AT-09, #4964):
@@ -1991,8 +1980,6 @@ holds the heading, the lock note, the toggle and the notes. The pure parts are `
 - **After a removal** focus moves to the next row's ⋯, else the previous row's, else the line's heading (§6).
 - **The first-open peek** (R3-09) is C6's: once per device on a touch screen, 400 ms after your own row shows, it
   slides 44 px open, holds 520 ms and closes; never with reduced motion or while a swipe is under way.
-- **130 % under 360 px (#5061).** A row's ⋯ and grip (or its grip's slot) stack, so the text column gets a tap's width
-  back and an ordinary singer name reads whole, not as "Joseph…".
 - shortcut: the wide panel is phase 5.
 
 ### Room controls in the line (H-06)
@@ -2120,9 +2107,8 @@ over it, on the load's own entry (AR-32).
   The load sends no `?phase=`: the server reads the room's phase, the one the page shows.
 - **No first-timer hint** (#5195): the shelves' **+** is the thing to do, and Playlists' own empty state says how to
   save one.
-- **320 and 130 % fold the same:** the name leaves the heading, the status line and the shelves' caption tags go,
-  your chip keeps its initial, and Surprise me is icon-only. 130 % sets the heading at `phone.label`, and at 320 with
-  130 % the last-call line drops " tonight".
+- **320 folds** (≤ 22.5em): the name leaves the heading, the status line and the shelves' caption tags go, your chip
+  keeps its initial, and Surprise me is icon-only.
 - **Your playlists** (§3.10, #5295) sit at the server's `your-playlists` marker, before You sang last time: your first
   3 as G-12's lines (`PlaylistLine`) in a rail, with See all to G-12 and New playlist (G-14's sheet, online only).
   shortcut: the card's "Add one from this" and "Add all" (§4) wait for a `PlaylistCard`; the line opens G-13, which
@@ -2135,8 +2121,8 @@ over it, on the load's own entry (AR-32).
 - **More crates' heading (#5062).** The title is sized from its longest word, so See all and ⋯ drop under it before
   a name would break inside ("Alexandrin / a"). Only a word wider than the whole row (#3722's 63 characters) still
   breaks.
-- **At every text size (#5073).** The rule isn't scoped to 130 %: at 100 % ordinary names keep See all and ⋯ in the
-  row, and only a word too wide to sit beside them (#3722's curator) takes the line, with See all and ⋯ under it.
+- **Ordinary names (#5073)** keep See all and ⋯ in the row, and only a word too wide to sit beside them (#3722's
+  curator) takes the line, with See all and ⋯ under it.
 
 ### Search (G-06)
 
@@ -2166,7 +2152,7 @@ over it, on the load's own entry (AR-32).
   (#5160). Add's name and Add all's summary read the same figure. The split reads
   the store's live state, so a song that finishes moves up (#4778's batch). The banned-song popup's top row reads
   the same states, so it asks about the row drawn on top.
-- **At 320 × 130 %** the placeholder fits: an empty field's end padding is the small one, as it has no Clear. The
+- **At 320** the placeholder fits: an empty field's end padding is the small one, as it has no Clear. The
   "Or try a crate" dots end the link before them, so a wrapped line never starts with "·".
 - shortcut: the crate chips link to G-08's route; the
   fixture-backed cases (`?at=`, `?state=`) come with the fixture probes; the wide layout is phase 5.
@@ -2189,7 +2175,7 @@ over it, on the load's own entry (AR-32).
   join.
 - **Add** is G-05's. Back goes to the entry before when the app made it, else to Discover in place.
 - **A row's title and artist never break inside a word** (DL-BLD-79). When the longest word and Add don't fit on
-  one line (320 × 130 %: "Wonderwall", "Winehouse"), Add drops to the row's end under them. A word wider than its
+  one line, Add drops to the row's end under them. A word wider than its
   line is cut there with "…" (`text-overflow` on each line), so the page never widens (#4449, #5804). Line rows,
   crate picks, playlists, the duet invite, S-07's facts and G-34's recap cards do the same; the recap's sign line
   shrinks to its card instead, as its glow can't be clipped.
@@ -2292,10 +2278,10 @@ the pure parts are `surprise.ts`, the card is the local `SurpriseCard.svelte`.
   `openSongSheet(id)`, a shallow `/song/{id}` entry with `page.state.song` (AR-32); the `(client)` layout mounts the
   sheet, loading its module the first time (AR-08). An alternative inside it, and the Surprise me card, replace the
   open sheet's entry, so one Back returns to the page beneath.
-- **Below 22.5em** (320), at any text size, the title takes its own row under the art, ⋯ and × (C9's phone head
-  with a lead, #4843); from 22.5em it stays beside the art. Where the body would scroll in under about three lines
-  (320 × 568 at 130 %), the whole sheet scrolls instead: head, body and footer in order, so nothing covers the body
-  (any C9 phone sheet, #4841). So does one whose head and footer alone outgrow it (last call at 200 %, #5189).
+- **Below 22.5em** (320), the title takes its own row under the art, ⋯ and × (C9's phone head
+  with a lead, #4843); from 22.5em it stays beside the art. Where the body would scroll in under about three lines,
+  the whole sheet scrolls instead: head, body and footer in order, so nothing covers the body
+  (any C9 phone sheet, #4841). So does one whose head and footer alone outgrow it (#5189).
 - **The song** is the detail's (`GET /api/songs/{id}`, D-36: saved-in, alternatives) with the store's live state over
   it (`party.hold`): a song that fails tonight turns into its can't-make view in place. A failed read shows the error
   line and Try again.
@@ -2396,8 +2382,8 @@ default) in RoomShell with the `people` control and Back to C-10. It reads the p
 - **Actions** (anyone else): the host's **Make host** (no helper) sends the D-02 invite, toasts as C-23's Hand over
   does and goes to `/room/host`; disabled with "An invite is waiting for an answer" while one is out, or offline
   with "Reconnecting…" (nothing is queued).
-  **Remove from the room** is a danger row with its label only (#3773: no helper, the confirm says it, so at 320 × 130 % the row
-  ends above the Now bar), and no footnote; S-06's
+  **Remove from the room** is a danger row with its label only (#3773: no helper, the confirm says it),
+  and no footnote; S-06's
   confirm says "{Name}'s songs come out of the line." and the toast "Removed {Name} from the room" (the lean pass,
   #3548). Then D-24's remove, optimistic (the person and their turns leave the store at
   once, back on a refusal; only their turns go back, so a line change that landed meanwhile stays, #5457), then the toast with Undo and the TV's notice. It leaves for C-10 with `history.back()` when
@@ -2409,8 +2395,6 @@ default) in RoomShell with the `people` control and Back to C-10. It reads the p
   opens `/room/host`; the other two open C-22 over the page.
 - **Live:** someone removed elsewhere while the page is open sends it to C-10 with the same toast.
 - **Locked / offline:** the shell's plate and fieldset disable Remove; offline, Confirm waits too.
-- **320 × 130 %:** the action rows keep their icon beside the wrapping text, the gaps tighten, and About's info rows
-  drop the 64 px row floor, so the whole Remove row is above the Now bar and its tab bar without scrolling (AT-01).
 - shortcut: AT-04's parity and AT-10's `?at=` form need the fixture-backed probes; the probe runs AT-10 on the real
   room.
 
@@ -2458,7 +2442,7 @@ default) in RoomShell with the `people` control and Back to C-10. It reads the p
   controls are open to everyone" when it ends (#5309).
 - **The Room sheet's host row** opens it through `ontakehost` when you're not the host; as the host it goes to
   `/room/host`.
-- **A sheet body that scrolls** (320 at 130 %) takes focus so the keyboard can scroll it; one that fits stays out of
+- **A sheet body that scrolls** takes focus so the keyboard can scroll it; one that fits stays out of
   the tab order (`ResponsiveSheet`).
 - **Over the routes**, `probe/host-take-become.spec.ts` holds AT-03 (from the hub: Not now takes its entry back, Take
   host replaces it with `/room/host`, Back is `/room`) and AT-05 from a guest's phone; it holds C-25's AT-05 to AT-09
@@ -2503,11 +2487,11 @@ host.invite-answer` (`client/host/invite-answer.ts`, wired in the shell); Ask so
   `/room/host` it is the page (`areaOf`), with no HOST tag (R5-59). Before the room arrives the server draws a blank row of the same height, so
   it never claims Take host and nothing under it moves (#2728).
 - **AT-02's quality matrix** is `flow/host-controls-quality.spec.ts` on a fixture build: all five states at 320, 390,
-  768 and 1280, 100 % and 130 %.
+  768 and 1280.
 - **Plates with an action (#5060).** C17's line is sized from its longest word, so Cancel wraps under "Waiting for
-  Maximiliana to accept." at 130 % on a 320 phone rather than squeezing the name until it is clipped.
-- **At every text size (#5073).** The rule isn't scoped to 130 %: at 100 % ordinary names keep Cancel beside the line,
-  and only a word too wide to sit beside it puts Cancel under the line, at the plate's end.
+  Maximiliana to accept." rather than squeezing the name until it is clipped.
+- **Ordinary names (#5073)** keep Cancel beside the line, and only a word too wide to sit beside it puts Cancel
+  under the line, at the plate's end.
 - shortcut: AT-04's parity pairs skip until the parity harness's app side joins a phone and previews (every `(client)`
   pair does today).
 
@@ -2589,8 +2573,8 @@ and the countdown and answers are `become-host.ts`.
   A lost phone that was signed out from elsewhere and stays offline still shows its owner's lists until its next
   snapshot. No push
   channel: it reads again when the page shows, after a reconnect, and when this phone becomes someone else.
-- **The page:** "Your playlists"; one `PlaylistLine` per list (the first three songs' art overlapped, one at 320 and
-  130 %; the name and count; a chevron), named "Road trip, 6 songs"; New playlist; then the footnote (kept with your
+- **The page:** "Your playlists"; one `PlaylistLine` per list (the first three songs' art overlapped, one at 320;
+  the name and count; a chevron), named "Road trip, 6 songs"; New playlist; then the footnote (kept with your
   account, tonight only, or offline) with Keep for next time when they don't last. A first-time guest gets the
   empty box with the one primary, New playlist. Loading is S-04's rows; a failed read with nothing saved is one line
   and Try again.
@@ -2598,7 +2582,7 @@ and the countdown and answers are `become-host.ts`.
   "Reconnecting… try again in a moment" (#4958). The footnote is "Saved on this phone", with no second sentence.
 - **Parity:** `?state=first-time` serves no lists, for the empty box (G-12-AT-01, #4961).
 - **Tablet and wide** (ENC-WIDE-011): over 37.5em the page is centred two phones wide and the lists go two-up. From
-  64em it starts at the content column's left edge, and the title is the display size, at 130 % too (R2-07, R2-08).
+  64em it starts at the content column's left edge, and the title is the display size (R2-07, R2-08).
   With the side panel open the column narrows and nothing else changes.
 - New playlist opens G-14's sheet, and Keep for next time opens G-31's `/you/account` (DL-BLD-191). The empty
   box's line bolds **Save to playlist**, as G-13's does.
@@ -2638,7 +2622,7 @@ and the countdown and answers are `become-host.ts`.
 - Songs refresh on show and reconnect, not on `song.upsert`.
 - **Tablet and wide** (ENC-WIDE-011): over 37.5em the page is centred two phones wide. Its songs stay one column, as
   the prototype renders them (DL-00-34). From 64em it starts at the content column's left edge, the title is the
-  display size at 130 % too, and Add all and Rename take their natural width. Delete
+  display size, and Add all and Rename take their natural width. Delete
   playlist is a quiet underlined link (R2-07 to R2-09). With a mouse the grip waits for the row's hover or focus,
   keeping its 44 px, and ⋯ always shows. A mouse drag never swipes (C-ROW-05, G-13-AT-11).
 
@@ -2700,9 +2684,6 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
 - shortcut: Save as the last-call primary comes later (G-21 Mine's ⋯ › Save to playlist opens it, #2780).
 - **Tablet and wide**: as G-14's sheet. The side panel is layout state, not an entry, so opened from its Mine ⋯ the
   panel is still there when Done closes the dialog.
-- **130 % on a phone (#5063).** In a sheet head with a subtitle and no ‹ or lead (this one, G-28's), the subtitle runs
-  under the title and the × at the head's full width, and an item still wider than that wraps between its words.
-  "Valerie (Live at BBC Maida Vale)" reads whole.
 
 ### Add all to the line (G-16)
 
@@ -2744,13 +2725,13 @@ dialog is named "Add all to the line" (`aria-label`), not by its title, so the n
   is who holds the room ("Alex is the host · 1 locked", the count left out at 0; none with no host) and whose tag
   counts the setup checks to fix, on the host's or admin's phone only (#5195: a guest isn't who sets the room up). **About you:** Name and colour, Account (Tonight,
   Kept or Login set, from `MeView.kept` and `hasLogin`), Your nights and Your playlists with their counts. **This
-  phone:** Bigger text (the phone's own, `device.textSize`, ✓ Saved), Phone settings, Help and about. **Leave:**
+  phone:** Phone settings, Help and about. **Leave:**
   G-37's three confirms as danger rows: Leave the room, then, on a kept phone only (D-35's routes need it), Log out on
   this phone and Delete your history (disabled with "Nothing to delete yet" at 0 nights).
 - **Reads:** all from the party store, except the nights count (`GET /api/me/nights`, D-35) and the playlists count
   from the playlists module. The nights count shows the tab's last count at once and keeps it when a read fails
   (`nights.ts`, #4017); "–" only before any count (a spec deviation, #5139).
-- **Offline:** the links and Bigger text still work; the three Leave rows dim with their helpers kept
+- **Offline:** the links still work; the three Leave rows dim with their helpers kept
   (SettingsRow's `offline`, lean P3, #3706), a tap saying "Reconnecting… try again in a moment" and opening nothing;
   a confirm already open waits (S-06).
 - **Wide:** the column at the content column's left edge, 1.8 phones; the chip is unlit (R2-31).
@@ -2828,12 +2809,12 @@ dialog is named "Add all to the line" (`aria-label`), not by its title, so the n
 `src/lib/client/you/PhoneSettings.svelte` at `/you/phone` (ENC-YOU-135), with `LyricPreview.svelte`.
 
 - **The page:** Back and "Phone settings" (focused on arrival), then two C13 groups of toggle rows with no helper lines.
-  First, with no heading (R5-47): Buzz when I'm next. **Seeing:** Bigger text (the same `device.textSize` switch as
-  You's), Reduce motion and Bigger lyrics, then the lyric preview, one line in the sign face, × 1.35 with Bigger
+  First, with no heading (R5-47): Buzz when I'm next. **Seeing:** Reduce motion and Bigger lyrics, then the lyric
+  preview, one line in the sign face, × 1.35 with Bigger
   lyrics on (decorative, `aria-hidden`).
 - **This phone's own:** every row writes the device store (`device.svelte.ts`, `enc-device`) and nothing reaches the
-  box (AR-43), so the rows work offline and add no history entry. Bigger text and Reduce motion set `html[data-text]`
-  and `html[data-motion]` at once, and `app.html`'s pre-paint script has them from a reload's first paint (AR-44).
+  box (AR-43), so the rows work offline and add no history entry. Reduce motion sets `html[data-motion]` at once, and
+  `app.html`'s pre-paint script has it from a reload's first paint (AR-44).
 - **A phone that can't buzz** (no `navigator.vibrate`): Buzz is disabled and off, its helper "Can't buzz here: the
   screen lights up". A fixture build's `?state=no-buzz` (D-32) draws it on any phone.
 - **Back** (AR-42): the entry before when it is the app's own, else `/you` in its place.
@@ -3146,7 +3127,7 @@ scrim. The shell (`EncShell`) mounts it only while `shamePopup` (`shame.svelte.t
   trigger is `tests/playwright/specs/probe/shame-search.spec.ts`.
 - **From the G-10 sheet:** its Add closes the sheet, except for a banned song. That sheet stays open, so the popup
   opens over it and closes back to its Add. `shame-frames.spec.ts` covers this, G-06-AT-15, and `quality(page)` on
-  Search and over the sheet at p320/p390 × 100/130 %.
+  Search and over the sheet at p320/p390.
 - G-16 Add all shows no popup (it counts the skip); that is #2017's.
 
 ### Room is waking up (S-09)
@@ -3225,13 +3206,6 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
   goes to `/line` or `/now`, which draw it; and it has no Get ready, since this is where that goes, so You're next
   keeps Clap. Each screen's bottom padding and sticky actions sit above the bar's `--dock-h`.
 
-- **At 200 % text** (#5805): a pinned footer with the Now bar and the tab bar took 44 to 50 % of a 320 × 700 screen.
-  Under 12em of its own width (320 at 200 %; 130 % is about 14.5em) a screen's actions follow its content instead of
-  pinning: Waiting, Failed and You're up here, G-34's Save picture, the moment shell's (S-07, and with it Join, the
-  waking room, `/removed` and the error page), and G-30's Save and
-  S-10's Ready songs (#5813). The screen's root is the `screen` size container they ask. On deck already does this
-  (#5402); a sheet scrolls as one instead (#4841).
-
 - **Getting there:** `turn.you-up` reaches only the turn's singer and joined partner (D-37). `connectParty`'s
   `onYouUp` buzzes and replaces the current entry with `/turn`, from any page, an open sheet or the drawer included
   (AR-30). AR-31's guard keeps `/turn` only for a phone with a turn queued or on stage. That redirect is the only
@@ -3308,7 +3282,7 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
       the playhead and corrected past 50 ms of drift. A line change glides the sung line up from the next line's
       place and size, and the new next line fades in: transform and opacity only, `--enc-motion-duration-ui`, none
       under reduced motion. The glide's distance is read before the change, so nothing lays out the new words
-      inside the clock's task. Where the next line isn't drawn (320 wide, 130 % text), the line rises one
+      inside the clock's task. Where the next line isn't drawn (a box under 12rem tall, R4A-05), the line rises one
       line-height into place and fades in instead. A new line's pairs are made in the frame after the change, so
       the change's frame only lays out the words. Under reduced motion (`motion.reduced`: the OS setting or
       `html[data-motion=reduce]`) the wipe counts as motion too: no pairs run, and each word's fill is set at each read
@@ -3366,10 +3340,10 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
 - **Before you:** the song on stage (a mic, "Now singing" for screen readers), then each waiting turn before yours
   with its place, title and singer or "A + B". See the line goes to `/line`. Only whole rows show above
   the actions, then "+{n} more before you" (DL-BLD-81, `fitRows`). No row is ever cut under the actions (#4427).
-  At any text size only the rows that fit stay, and when none does, just the more line. DL-BLD-81's two-row floor
+  Only the rows that fit stay, and when none does, just the more line. DL-BLD-81's two-row floor
   gives way where two don't fit, as at 320 × 640 or under the S-01 banner. The fit keeps room for the more line's
   own height only (a line of text, not a tap-min), and the actions never move off their pinned place.
-- **Actions,** pinned to the bottom so they stay in view at 320 × 130 %: Add another song (`/`) and
+- **Actions,** pinned to the bottom so they stay in view at 320: Add another song (`/`) and
   Wait a turn. That is G-21's rule: with nobody behind you it says so and sends nothing; otherwise
   `line.let-others-first`, not optimistic, and the toast reads your new place on the ack, with Undo from its
   move token (`line-undo.ts`, #5131), which puts the turn back where it was.
@@ -3410,9 +3384,8 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
   stepper falls back to the key heard, with "Can't make +2" (warn) under it.
 - **I'm ready** sends `turn.ready` (toast "Ready"), then the tag "Ready. Waiting for Priya" (the
   lead on stage, or the TV) and I'm not ready after all. Under it: Wait a turn (G-22's rule) and Leave the
-  line (`line.step-out`, Undo steps back in). The footer is sticky inside the card. On a screen under 16em wide (320 × 130 %)
-  only I'm ready is pinned and the links follow it, so the song's title isn't covered; under 12em (200 %; the drawer's column is narrower than a page's, #5646) nothing is
-  (#5402, ruling A). The key stepper wraps its value above − and + once the row can't fit (#5419).
+  line (`line.step-out`, Undo steps back in). The footer is sticky inside the card at every width.
+  The key stepper wraps its value above − and + once the row can't fit (#5419).
 - **An open duet nobody claimed:** a warn plate, Sing it solo (`duet.leave`) and Wait a turn. A song still being
   made: a plate with Sing another (Swap); Wait a turn is the actions' own link under it (#4656).
 - **The joined partner** (D-07, #5132): the key is the lead's, so the partner's card has no Key and no Wait a turn;
@@ -3865,8 +3838,8 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   holds it where it stopped until the resume removes it (#3800). Get ready comes from one 1 Hz `frame.ts` callback
   that writes one attribute, only when it changes. So T-04 has 2 frame users: the engine's 10 fps check and this (and
   a quiet stage a third, its 10 fps clock check).
-- **T-04 shows only the song (DL-OWN-24):** the top band is the singer and "Title - Artist" (the owner kept the artist,
-  #5644; a song with no artist is its title alone, and a long artist is the part cut); the bottom band has no time text, Up next only in the last 20 s (D-44 `next: 'end'`, the default), and the join mark is the code alone.
+- **T-04 shows only the song (DL-OWN-24):** the top band is the singer and the title, no artist; the bottom band has
+  no time text, Up next only in the last 20 s (D-44 `next: 'end'`, the default), and the join mark is the code alone.
 - **Cheer lane (DL-BLD-51):** `CheerLayer`, 150 px right of the lyrics (which are 698 wide), always present, a static
   foot icon. The top band no longer has a cheer pill. The TV snapshot's `cheers` (D-06) feeds it: `stage/cheerQueue.ts`
   keeps the bursts not yet shown (8 at most, TVS-24; the ones the screen first painted with are history, so a reload

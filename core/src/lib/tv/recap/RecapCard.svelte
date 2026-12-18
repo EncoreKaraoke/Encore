@@ -29,7 +29,7 @@
 <div class="card" data-recap-card={kind} data-ring={kind === 'loud' ? '' : undefined}>
 	<h2 class="title">{title}</h2>
 	{#if song}
-		<p class="song"><bdi>{song.title}</bdi></p>
+		<p class="song" data-song-meta><bdi>{song.title}</bdi></p>
 		<div class="who">
 			{#if singer}<TvChip person={singer} partner={partner} size="md" />{/if}
 			<p class="sub">{sub}</p>

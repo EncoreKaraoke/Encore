@@ -80,15 +80,15 @@
 		if (open) toast.dismiss();
 	});
 
-	// A body that scrolls (320 at 130 %, C-SHT-01) takes focus so the keyboard can scroll it (SC 2.1.1); one that fits
+	// A body that scrolls (C-SHT-01) takes focus so the keyboard can scroll it (SC 2.1.1); one that fits
 	// stays out of the tab order. As a stop it is a region named by the title, so a screen reader names it rather than
 	// reading the whole body out (#4686).
 	let body = $state<HTMLElement | null>(null);
 	let scrolls = $state(false);
-	// #4841: a phone sheet whose body would scroll in under about three lines (G-10 at 320 × 568 and 130 %: 21 px, its
-	// tag cut in half) scrolls as one instead: head, body and footer in order, nothing drawn over the body. Set once per
-	// opening, as the body then takes its full height and would no longer look squeezed. So does one whose head and
-	// footer alone outgrow it (G-10's last call at 200 %, #5189), or its footer's buttons would sit off the screen.
+	// #4841: a phone sheet whose body would scroll in under about three lines scrolls as one instead: head, body and
+	// footer in order, nothing drawn over the body. Set once per opening, as the body then takes its full height and
+	// would no longer look squeezed. So does one whose head and footer alone outgrow it (#5189), or its footer's buttons
+	// would sit off the screen.
 	// shortcut: not undone by a resize while open (a rotate); upgrade if a sheet must regain its own scroll in place.
 	let cramped = $state(false);
 	$effect(() => {
@@ -274,18 +274,6 @@
 			margin-inline-end: auto;
 		}
 	}
-	/* A ‹ sheet (H-05's Room sheet) at 130 % text: the title, with its HOST tag, takes its own row under the ‹ and the ×,
-	   so it never breaks inside a word beside them. */
-	:global(html[data-text='130']) .head.phone:has(> .back) {
-		flex-wrap: wrap;
-	}
-	:global(html[data-text='130']) .head.phone:has(> .back) .t {
-		order: 1;
-		flex-basis: 100%;
-	}
-	:global(html[data-text='130']) .head.phone > .back {
-		margin-inline-end: auto;
-	}
 	/* The prototype's `h2` in `.sh`: the sign face, condensed and bold, at title size with display tracking. */
 	.head :global(.title) {
 		margin: 0;
@@ -337,27 +325,6 @@
 		white-space: nowrap;
 		text-overflow: ellipsis;
 		vertical-align: top;
-	}
-	/* #5063: at 130 % text on a phone, beside the × a song's title in the subtitle was cut to about 20 characters
-	   ("Valerie (Live at BBC M…"). There the subtitle runs under the title and the × at the head's full width, and an item
-	   still wider than that wraps between its words. Not a ‹ or lead sheet: their titles already take a row of their own. */
-	:global(html[data-text='130']) .head.phone:not(:has(> .back, > .lead)):has(:global(.enc-sheet-sub)) {
-		flex-wrap: wrap;
-		row-gap: 0;
-	}
-	:global(html[data-text='130']) .head.phone:not(:has(> .back, > .lead)) .t:has(:global(.enc-sheet-sub)) {
-		display: contents;
-	}
-	:global(html[data-text='130']) .head.phone:not(:has(> .back, > .lead)) :global(.title) {
-		flex: 1;
-		min-width: 0;
-	}
-	:global(html[data-text='130']) .head.phone:not(:has(> .back, > .lead)) :global(.enc-sheet-sub) {
-		order: 1;
-		flex-basis: 100%;
-	}
-	:global(html[data-text='130']) .head.phone:not(:has(> .back, > .lead)) :global(.enc-sheet-sub .it) {
-		white-space: normal;
 	}
 	.body {
 		flex: 1;

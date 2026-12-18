@@ -264,8 +264,9 @@
 		{#snippet song()}
 			<SongArt song={turn.song} size="row" lit={!gone} />
 			<span class="tx" class:gone={gone}>
-				<b>{turn.song.title}</b>
-				<span class="line2">{gone ? t.playlist.row.gone : turn.song.artist}</span>
+				<b data-song-meta>{turn.song.title}</b>
+				<span class="line2" data-song-meta={gone ? undefined : ''}>{gone ? t.playlist.row.gone : turn.song.artist}</span
+				>
 				{#if tag}<span class="tag"
 						><Tag
 							label={tag.label}
@@ -486,7 +487,7 @@
 		min-width: 0;
 	}
 	/* C-ROW-08, R4A-19 (app.css `.qi .tx b`): every row's title wraps in full at its spaces. RoT §3.9.8: a word is
-	   never split, so one wider than the line ("Superstition" at 320 × 130 %) is cut there with "…". */
+	   never split, so one wider than the line is cut there with "…". */
 	.tx b {
 		display: block;
 		overflow-x: clip;
@@ -530,8 +531,7 @@
 		text-decoration: line-through;
 		color: var(--enc-color-text-secondary);
 	}
-	/* The tag is the row's reason ("Can't make tonight"), so at 200 % it wraps inside the row, not off the screen
-	   (#5188). */
+	/* The tag is the row's reason ("Can't make tonight"), so it wraps inside the row, not off the screen (#5188). */
 	.tag {
 		display: flex;
 		min-width: 0;
@@ -612,26 +612,6 @@
 		display: flex;
 		flex: none;
 		margin-left: auto;
-	}
-	/* #5061: at 130 % text on a phone under 360 px, ⋯ and the grip side by side left the singer's name about 70 px, so
-	   ordinary names read "Joseph…". Stacked, they give the text column a tap's width back; a row whose grip is only its
-	   slot stacks too, so every ⋯ keeps one column. */
-	@media (width < 22.5em) {
-		:global(html[data-text='130']) .ctl:has(> .more + :is(.grip, .slot)) {
-			flex-direction: column;
-		}
-	}
-	/* The largest text: a row under 11 of its own em (320 at 200 %; 130 % is about 14) left the title about 70 px
-	   beside ⋯ and the grip, and "Dancing Queen" broke as "Dan / cing / Que / en" (#5383). Stacked, as #5061's, and the
-	   place number only as wide as its digits. */
-	@container (width < 11em) {
-		.ctl:has(> .more + :is(.grip, .slot)) {
-			flex-direction: column;
-		}
-		.pl {
-			width: auto;
-			min-width: 1ch;
-		}
 	}
 	.ctl button {
 		appearance: none;

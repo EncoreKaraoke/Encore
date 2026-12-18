@@ -190,29 +190,27 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
-	test('G-28-AT-01, AT-02, AT-08, AT-09, AT-10: 320 × 130 %, quality, the keyboard, reduced motion, offline', async ({
+	test('G-28-AT-01, AT-02, AT-08, AT-09, AT-10: 320, quality, the keyboard, reduced motion, offline', async ({
 		world
 	}) => {
 		test.setTimeout(240_000);
 		const { worker, sam, mine } = await room(world);
 		const who = sam.locator(WHO);
-		// AT-01, AT-02: at 320 × 130 % the sheet passes quality() as it opens; with Priya picked, Send is in view and the
-		// rows are at least 64 tall.
+		// AT-01, AT-02: at 320 the sheet passes quality() as it opens; with Priya picked, Send is in view and the rows are
+		// at least 64 tall.
 		await sam.setViewportSize({ width: 320, height: 640 });
-		await sam.evaluate(() => (document.documentElement.dataset.text = '130'));
 		await singTogether(sam, mine);
 		await expect(who.getByRole('heading', { name: 'Sing it with…' })).toBeFocused();
 		expect(await quality(sam)).toEqual([]);
 		await who.getByRole('radio').nth(1).click();
 		await expect(who.getByRole('button', { name: 'Send invite to Priya' })).toBeInViewport({ ratio: 1 });
-		await sam.screenshot({ path: test.info().outputPath('g28-who-priya-p320-t130.png') });
+		await sam.screenshot({ path: test.info().outputPath('g28-who-priya-p320.png') });
 		for (const row of await who.getByRole('radio').all())
 			expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(64);
 		// AT-09: opened again under reduced motion, nothing runs.
 		await sam.keyboard.press('Escape');
 		await expect(who).toHaveCount(0);
 		await sam.setViewportSize({ width: 390, height: 844 });
-		await sam.evaluate(() => delete document.documentElement.dataset.text);
 		await sam.emulateMedia({ reducedMotion: 'reduce' });
 		await singTogether(sam, mine);
 		const running = await sam.evaluate(

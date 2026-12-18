@@ -176,11 +176,10 @@ test.describe('previewed', () => {
 		await alex.context().setOffline(false);
 	});
 
-	test('C-07-AT-01: at 320 with 130 % text, Right now and Switch phases are in view', async ({ world }) => {
+	test('C-07-AT-01: at 320, Right now and Switch phases are in view', async ({ world }) => {
 		const sam = await world.openPhone('Sam');
 		await sam.setViewportSize({ width: 320, height: 640 });
 		await openPhases(sam);
-		await sam.evaluate(() => (document.documentElement.style.fontSize = '130%'));
 		await expect(sam.locator(`${PAGE} [data-region="phase-now"]`)).toBeInViewport();
 		await expect(mode(sam, 'On their own')).toBeInViewport();
 		expect(await sam.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

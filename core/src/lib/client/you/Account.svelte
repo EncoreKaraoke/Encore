@@ -260,7 +260,7 @@
 			margin-inline: 0;
 			padding-inline: var(--enc-space-xl);
 		}
-		/* The title at display size, at 130 % too, as the prototype's `.scr>.bd>.top>h2.big`. */
+		/* The title at display size, as the prototype's `.scr>.bd>.top>h2.big`. */
 		h1 {
 			font-size: var(--enc-font-size-phone-display);
 		}

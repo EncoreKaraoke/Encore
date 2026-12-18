@@ -13,7 +13,6 @@ import { TV_VIEWPORT } from '../../world/tv';
 import { soundOn } from '../../world/tv-room';
 import { slowFrames } from '../../world/tv-extra-off';
 import { sendPlayerCommand, serverPlayback } from './audio-probe-support';
-import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
 import { splitDots } from '$lib/copy/sep';
 
@@ -159,7 +158,7 @@ test('A-25-AT-09: signed out, the page sends you to sign in and the API is 401',
 	await context.close();
 });
 
-test('A-25-AT-10: the first switch is in view at 390 × 844, and within one screen of scrolling at 320 × 640, 130 %', async ({
+test('A-25-AT-10: the first switch is in view at 390 × 844, and within one screen of scrolling at 320 × 640', async ({
 	world,
 	browser
 }) => {
@@ -167,7 +166,6 @@ test('A-25-AT-10: the first switch is in view at 390 × 844, and within one scre
 	await page.goto('/admin/tv-extras');
 	await expect(sw(page, 'Beat visualizer')).toBeInViewport();
 	const small = await admin(world, browser, { width: 320, height: 640 });
-	await setBigText(small, true);
 	await small.goto('/admin/tv-extras');
 	const top = await sw(small, 'Beat visualizer').evaluate((el) => el.getBoundingClientRect().top);
 	expect(top).toBeLessThan(640 * 2);

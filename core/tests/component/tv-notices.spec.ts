@@ -25,7 +25,7 @@ test.afterAll(async () => gallery?.stop());
 
 async function open(page: Page): Promise<void> {
 	await page.setViewportSize({ width: 960, height: 540 });
-	const q = frameQuery({ frame: 'tv', text: 100, phase: 'peak', reduceMotion: true, section: 'TV-notices' });
+	const q = frameQuery({ frame: 'tv', phase: 'peak', reduceMotion: true, section: 'TV-notices' });
 	await page.goto(`${gallery.baseURL}/components/enc/frame?${q}`, { waitUntil: 'networkidle' });
 	await page.locator('[data-case="queue"]').waitFor();
 }

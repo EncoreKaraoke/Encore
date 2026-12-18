@@ -29,13 +29,12 @@ const openConfirm = async (page: Page) => {
 };
 
 test.describe('previewed', () => {
-	test('G-17-AT-01, AT-03, AT-05, AT-07: at 320 and 130 % both buttons in view; no history entry; the alertdialog; Esc gives focus back', async ({
+	test('G-17-AT-01, AT-03, AT-05, AT-07: at 320 both buttons in view; no history entry; the alertdialog; Esc gives focus back', async ({
 		world
 	}) => {
 		const { page, maybe } = await three(world, 'Sam');
 		await page.setViewportSize({ width: 320, height: 640 });
 		await page.goto(`/playlists/${maybe}`);
-		await page.evaluate(() => (document.documentElement.dataset.text = '130'));
 		await expect(page.getByRole('heading', { level: 1, name: 'Maybe one day' })).toBeVisible();
 		const before = await page.evaluate(() => history.length);
 		await openConfirm(page);

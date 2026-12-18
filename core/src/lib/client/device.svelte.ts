@@ -1,8 +1,8 @@
-// This phone's own settings (01 §4.5, G-35): kept in `enc-device`, never sent to the box (AR-43). Text size and
-// reduce motion go through $lib/design/prefs so admin and the TV can read them without client code (AR-17b).
+// This phone's own settings (01 §4.5, G-35): kept in `enc-device`, never sent to the box (AR-43). Reduce motion
+// goes through $lib/design/prefs so admin and the TV can read it without client code (AR-17b).
 import { browser } from '$app/environment';
 import { SvelteSet } from 'svelte/reactivity';
-import { readDevice, savePrefs, prefsFrom, writeDevice, type TextSize } from '$lib/design/prefs';
+import { readDevice, savePrefs, prefsFrom, writeDevice } from '$lib/design/prefs';
 import type { CheckId } from '$lib/contract/checks';
 
 export type HintKey = 'pill-hint' | 'pill-hint-again' | 'drawer-opened' | 'swipe-peek' | 'wait-coach';
@@ -10,7 +10,6 @@ export type HintKey = 'pill-hint' | 'pill-hint-again' | 'drawer-opened' | 'swipe
 const store = () => (browser ? localStorage : undefined);
 
 class Device {
-	textSize = $state<TextSize>(100);
 	reduceMotion = $state(false);
 	buzz = $state(true);
 	bigLyrics = $state(false);
@@ -24,7 +23,7 @@ class Device {
 		const s = store();
 		if (!s) return;
 		const rec = readDevice(s);
-		({ textSize: this.textSize, reduceMotion: this.reduceMotion } = prefsFrom(rec));
+		this.reduceMotion = prefsFrom(rec).reduceMotion;
 		if (typeof rec.buzz === 'boolean') this.buzz = rec.buzz;
 		this.bigLyrics = rec.bigLyrics === true;
 		if (Array.isArray(rec.seenHints)) for (const k of rec.seenHints) if (typeof k === 'string') this.seenHints.add(k);
@@ -34,10 +33,6 @@ class Device {
 		}
 	}
 
-	setTextSize(v: TextSize) {
-		this.textSize = v;
-		this.#savePrefs();
-	}
 	setReduceMotion(v: boolean) {
 		this.reduceMotion = v;
 		this.#savePrefs();
@@ -79,7 +74,7 @@ class Device {
 
 	#savePrefs() {
 		const s = store();
-		if (s) savePrefs(s, document.documentElement, { textSize: this.textSize, reduceMotion: this.reduceMotion });
+		if (s) savePrefs(s, document.documentElement, { reduceMotion: this.reduceMotion });
 	}
 	#save(patch: Record<string, unknown>) {
 		const s = store();

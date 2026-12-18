@@ -112,7 +112,7 @@
 			font-weight: var(--enc-font-weight-bold);
 		}
 	}
-	/* R4B-05: a small phone (or 130 % text) puts two pairs to a row, each label above its value. */
+	/* R4B-05: a small phone puts two pairs to a row, each label above its value. */
 	@media (width <= 30em) {
 		tr {
 			display: grid;

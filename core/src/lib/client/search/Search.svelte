@@ -364,7 +364,7 @@
 		min-width: 0;
 	}
 	/* `minmax(0, 1fr)`: a grid track is otherwise as wide as its widest row's content, so a row whose title can't wrap
-	   (200% text at 320 px) pushes the column, and its Add button, past the screen (SC 1.4.10). */
+	   pushes the column, and its Add button, past the screen (SC 1.4.10). */
 	.suggest,
 	.results {
 		display: grid;

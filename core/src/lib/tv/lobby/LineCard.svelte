@@ -60,7 +60,7 @@
 								{#if turn.status === 'picking'}
 									<em>{t.tv.line.picking}</em>
 								{:else}
-									<bdi>{turn.song?.title ?? ''}</bdi>
+									<bdi data-song-meta>{turn.song?.title ?? ''}</bdi>
 								{/if}
 							</span>
 						</span>
