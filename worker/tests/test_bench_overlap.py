@@ -112,6 +112,14 @@ def test_round2_numbers_reproduce_from_the_committed_files() -> None:
     ]
 
 
+def test_the_dense_voice_measurement_reproduces_from_the_committed_files() -> None:
+    songs = ov.load_voices(BENCH / "overlap" / "amll-voices")
+    report = ov.score(songs, ov.load_predictions(BENCH / "results" / "overlap-amll-pv"))
+    pv = report.voice_concurrency["PV"]
+    assert len(songs) == 7 and (pv.hit, pv.missed, pv.false, pv.solo) == (35, 5, 240, 82)
+    assert len(ov.regressions(report)) == 7, "PV regresses the lead on every song"
+
+
 def _fake_decode(calls: list[tuple[tuple[str, ...], bool]]) -> Any:
     """Each line placed at its index (start i, end i + 0.9), one word per letter-bearing token."""
 

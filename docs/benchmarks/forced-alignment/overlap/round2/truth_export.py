@@ -32,7 +32,7 @@ out = {
            "(approximate); null = not marked. leads: onset (scored for lead timing) and span = [lead onset, last "
            "matched JamendoLyrics lead word end, else the Jam-ALT line end]; both human. concurrent = both "
            "backing edges known and the backing span overlaps some lead span by >= 0.2 s; it is recomputable "
-           "from this file. Scripts: overlapping-vocals-scripts/.",
+           "from this file. Scripts: overlap/round2/.",
     "songs": {},
 }
 for s in SONGS:

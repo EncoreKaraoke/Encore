@@ -9989,7 +9989,46 @@ CPU), over the round-2 vocals and lines, matched the committed predictions on al
 | lead onset MAE, P0 / P2s (n=419) | 0.26 s / 0.19 s |
 | lead regressions vs P0 | P2 hila 0.057 -> 0.129 s; P2 ridgway 0.033 -> 1.709 s; P2s ridgway 0.033 -> 0.217 s |
 
-**Not measured yet: the dense-voice path on AMLL agent songs.** `PV` (one starred path per agent) needs
-the AMLL audio, which this box does not have. It runs on the bench machine as three steps: `amll.py`, then
-`overlap_decode.py --voices --out <dir>`, then `overlap.py --voices <bench>/amll --pred <dir>`. It ships
-only if it beats `P0` per agent with no lead regression.
+### The dense-voice path on AMLL agent songs: `PV` loses to `P0` on every song
+
+`PV` decodes each agent's lines as their own starred path over the song's one vocals matrix (#5819 step 4).
+It ships only if it beats `P0` per agent with no lead regression. It does neither.
+
+**The set.** The W8 corpus has one agent song (夜に駆ける, whose `v2` sings 4 of 56 lines), so the set was
+widened from the AMLL TTML DB: 431 of its 2,413 zh / ja / ko songs mark 2+ agents, and 153 are balanced
+duets (the second agent sings 30 %+ of 25-90 lines). Eight were taken where an official recording was
+easy to find. Audio came the way the corpus's came, by yt-dlp search, kept only when its length fits the
+TTML's last stamp (official `- Topic` uploads first; covers, live cuts and a cappellas refused). Then
+`separate.decode_argv` and htdemucs (torch, CPU), and `amll.py`. The audio stays in the bench root, as W8's
+does. `truth_displacement.py` read each sheet against its stem. 夜に駆ける reproduced its corpus row exactly
+(median +428 ms, lag -80 ms), so the pipeline matches W8's. Two songs were dropped as displaced rather than
+shifted: STAGE OF SEKAI (sheet leads by 1.45 s on all 5 onsets and the lag) and 醉鬼阿Q (an 8 s longer intro;
+`P0`'s own median error there is 8.3 s).
+
+| song | agents (lines) | recording | `P0` lead MAE | `PV` lead MAE |
+| --- | --- | --- | --- | --- |
+| `amll-ja-yoru-ni-kakeru` 夜に駆ける | 52 / 4 | YOASOBI | 0.166 s | 4.873 s |
+| `amll-ja-sekaiichi-no-yuujin` 世界一の友人だったあなたへ | 33 / 26 | HaKoniwaLily - Topic | 0.143 s | 5.884 s |
+| `amll-ja-deichuu-ni-saku` 泥中に咲く | 28 / 30 | Nightcord at 25:00 - Topic | 0.346 s | 3.386 s |
+| `amll-ja-sugao-no-pixel` 素顔のピクセル | 35 / 24 | Cerise Bouquet - Topic | 0.248 s | 2.216 s |
+| `amll-zh-rensheng-shi-kuangye` 人生是旷野 | 12 / 22 | Release - Topic | 0.144 s | 3.409 s |
+| `amll-zh-xinyi-yijue` 心意已决 | 24 / 17 | 杨胖雨 - Topic | 0.143 s | 2.328 s |
+| `amll-zh-yidiandian` 一点点 | 34 / 21 | lyric-video upload | 0.123 s | 5.005 s |
+
+| reading (7 songs, 362 lines) | `P0` | `PV` |
+| --- | --- | --- |
+| line onset, median / mean | 0.10 s / 0.19 s | 0.18 s / 3.96 s |
+| within 0.3 s / 1 s | 86 % / 98 % | 57 % / 69 % |
+| `v1` onset median (n=218) | 0.10 s | 0.15 s |
+| `v2` onset median (n=144) | 0.09 s | 0.40 s |
+| lines over another voice (40 in truth) | 0 found (one path cannot overlap) | 35 found, 240 false, 13 % precision |
+| lead regressions vs `P0` | - | 7 of 7 songs |
+
+**Why it loses.** One path per agent has nothing to keep it off the other singer's audio: the star
+absorbs the other voice, but in a duet the other voice sounds like the agent's own, so lines slide into the
+partner's phrases. The second agent, with fewer lines and long gaps, slides most (median 0.40 s, mean
+6.8 s). `P0` already times both voices well, at 0.10 s and 0.09 s, because AMLL duets mostly alternate: 40 of
+362 lines (11 %) overlap another voice. So the dense-voice path, as specified, does not ship. What a duet
+needs is the overlap, and `PV`'s 35 found come at 13 % precision. Committed: truth `overlap/amll-voices/`
+(agents and times only, no text), predictions `results/overlap-amll-pv/`, and the test that re-scores
+them.
