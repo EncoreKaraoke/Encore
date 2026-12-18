@@ -4427,7 +4427,7 @@ phone shows You're up (SERVER.md "The intro"). Its words are `screens/intro.ts`,
 - **Calling (§5, DL-BLD-315, #5161):** while `now.calling` is set (the singer is called, SERVER.md "The intro"),
   the kicker reads "Calling" (`tv.t03.calling`) in place of "Now singing" or "Singing together", and the dot (both on a
   duet) dims to `opacity` 0.4 with its ring (`.ring.away`). Nothing else changes, the count included; no icon, no
-  notice, no animation, so when a phone shows Start the kicker and dot are back in the same update (T-03-AT-12).
+  notice, no animation, so when a phone shows Start the kicker and dot are back in the same update (T-03 test 12).
 - **Fit (TVS-14):** `fitCol` drops the Then row, then the dots; the kicker, sign, song and count stay.
 - **Fixtures:** `T-03` puts the first turn in line on stage in its 5 s intro, `T-03/duet` a duet (Bartholomew &
   Anne-Marie at a crowd moment, else Priya & Mina), `T-03/room` a room song, `T-03/last` Sam's as the night's last,

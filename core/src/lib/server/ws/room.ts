@@ -219,7 +219,6 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		return body ? new Response(body).json() : null;
 	});
 
-	/** What every viewer's snapshot reads alike, read once per broadcast and shared by its sockets (#2315). */
 	// #5161: whether T-03 calls the singer moves with their phones' Start, not only with the room's state, so a phone's
 	// hello or close that turns it rebroadcasts (`callTurned`).
 	const callDeps = {
@@ -230,6 +229,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	function callTurned(was: boolean): void {
 		if (callingNow(callDeps) !== was) broadcast(null);
 	}
+	/** What every viewer's snapshot reads alike, read once per broadcast and shared by its sockets (#2315). */
 	type RoomFacts = Omit<Parameters<typeof buildRoomSnapshot>[2], 'viewer'>;
 	function roomFacts(): RoomFacts {
 		const onStage = state.entries.find((e) => e.id === state.playback.currentEntryId);

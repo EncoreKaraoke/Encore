@@ -291,7 +291,7 @@ test('T-03 test 11: the music is the countdown; T-04 at 6 s of song time, one Au
 	}
 });
 
-test('T-03-AT-12: Calling reads "Calling" over a 0.4 dot, the count unchanged; answered, it is back in one frame', async ({
+test('T-03 test 12: Calling reads "Calling" over a 0.4 dot, the count unchanged; answered, it is back in one frame', async ({
 	world,
 	browser
 }) => {
