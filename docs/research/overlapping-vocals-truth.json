@@ -1,0 +1,4859 @@
+{
+ "doc": "Round-2 truth for docs/research/overlapping-vocals.md. Backing spans are the parenthesised groups of each Jam-ALT line (line index, group k), or the bracketed caption lines of tfr-mayday. Edge sources: jamalt = Jam-ALT human-corrected line timing of a whole-line backing vocal; jamendo = JamendoLyrics human word annotations; jamalt-edge = the Jam-ALT line edge where it extends past the lead by > 0.25 s; captions = authored captions; eye = read by hand off mid/side spectrograms of the separated vocals (approximate); null = not marked. leads: onset (scored for lead timing) and span = [lead onset, last matched JamendoLyrics lead word end, else the Jam-ALT line end]; both human. concurrent = both backing edges known and the backing span overlaps some lead span by >= 0.2 s; it is recomputable from this file. Scripts: overlapping-vocals-scripts/.",
+ "songs": {
+  "tfr-mayday": {
+   "id": "Encore bench tfr-mayday (truth-lines.json line index)",
+   "leads": [
+    {
+     "line": 0,
+     "onset": 13.14,
+     "onset_src": "captions",
+     "span": [
+      13.14,
+      15.04
+     ]
+    },
+    {
+     "line": 1,
+     "onset": 15.04,
+     "onset_src": "captions",
+     "span": [
+      15.04,
+      18.66
+     ]
+    },
+    {
+     "line": 2,
+     "onset": 19.72,
+     "onset_src": "captions",
+     "span": [
+      19.72,
+      21.38
+     ]
+    },
+    {
+     "line": 3,
+     "onset": 21.38,
+     "onset_src": "captions",
+     "span": [
+      21.38,
+      25.04
+     ]
+    },
+    {
+     "line": 4,
+     "onset": 25.52,
+     "onset_src": "captions",
+     "span": [
+      25.52,
+      28.72
+     ]
+    },
+    {
+     "line": 5,
+     "onset": 28.72,
+     "onset_src": "captions",
+     "span": [
+      28.72,
+      31.4
+     ]
+    },
+    {
+     "line": 6,
+     "onset": 31.4,
+     "onset_src": "captions",
+     "span": [
+      31.4,
+      32.62
+     ]
+    },
+    {
+     "line": 7,
+     "onset": 32.62,
+     "onset_src": "captions",
+     "span": [
+      32.62,
+      34.22
+     ]
+    },
+    {
+     "line": 8,
+     "onset": 34.22,
+     "onset_src": "captions",
+     "span": [
+      34.22,
+      37.36
+     ]
+    },
+    {
+     "line": 9,
+     "onset": 38.62,
+     "onset_src": "captions",
+     "span": [
+      38.62,
+      41.34
+     ]
+    },
+    {
+     "line": 10,
+     "onset": 41.34,
+     "onset_src": "captions",
+     "span": [
+      41.34,
+      43.34
+     ]
+    },
+    {
+     "line": 13,
+     "onset": 51.28,
+     "onset_src": "captions",
+     "span": [
+      51.28,
+      53.28
+     ]
+    },
+    {
+     "line": 14,
+     "onset": 54.36,
+     "onset_src": "captions",
+     "span": [
+      54.36,
+      56.86
+     ]
+    },
+    {
+     "line": 15,
+     "onset": 58.02,
+     "onset_src": "captions",
+     "span": [
+      58.02,
+      62.52
+     ]
+    },
+    {
+     "line": 16,
+     "onset": 62.56,
+     "onset_src": "captions",
+     "span": [
+      62.56,
+      64.56
+     ]
+    },
+    {
+     "line": 17,
+     "onset": 75.42,
+     "onset_src": "captions",
+     "span": [
+      75.42,
+      77.42
+     ]
+    },
+    {
+     "line": 18,
+     "onset": 90.08,
+     "onset_src": "captions",
+     "span": [
+      90.08,
+      91.82
+     ]
+    },
+    {
+     "line": 19,
+     "onset": 91.82,
+     "onset_src": "captions",
+     "span": [
+      91.82,
+      94.76
+     ]
+    },
+    {
+     "line": 20,
+     "onset": 95.52,
+     "onset_src": "captions",
+     "span": [
+      95.52,
+      96.54
+     ]
+    },
+    {
+     "line": 21,
+     "onset": 96.54,
+     "onset_src": "captions",
+     "span": [
+      96.54,
+      98.26
+     ]
+    },
+    {
+     "line": 22,
+     "onset": 98.26,
+     "onset_src": "captions",
+     "span": [
+      98.26,
+      101.64
+     ]
+    },
+    {
+     "line": 23,
+     "onset": 102.52,
+     "onset_src": "captions",
+     "span": [
+      102.52,
+      105.34
+     ]
+    },
+    {
+     "line": 24,
+     "onset": 105.34,
+     "onset_src": "captions",
+     "span": [
+      105.34,
+      108.04
+     ]
+    },
+    {
+     "line": 25,
+     "onset": 108.04,
+     "onset_src": "captions",
+     "span": [
+      108.04,
+      110.98
+     ]
+    },
+    {
+     "line": 26,
+     "onset": 110.98,
+     "onset_src": "captions",
+     "span": [
+      110.98,
+      114.84
+     ]
+    },
+    {
+     "line": 27,
+     "onset": 115.58,
+     "onset_src": "captions",
+     "span": [
+      115.58,
+      117.58
+     ]
+    },
+    {
+     "line": 28,
+     "onset": 118.54,
+     "onset_src": "captions",
+     "span": [
+      118.54,
+      120.54
+     ]
+    },
+    {
+     "line": 31,
+     "onset": 128.26,
+     "onset_src": "captions",
+     "span": [
+      128.26,
+      130.3
+     ]
+    },
+    {
+     "line": 32,
+     "onset": 131.06,
+     "onset_src": "captions",
+     "span": [
+      131.06,
+      133.78
+     ]
+    },
+    {
+     "line": 33,
+     "onset": 134.72,
+     "onset_src": "captions",
+     "span": [
+      134.72,
+      139.46
+     ]
+    },
+    {
+     "line": 34,
+     "onset": 139.5,
+     "onset_src": "captions",
+     "span": [
+      139.5,
+      141.5
+     ]
+    },
+    {
+     "line": 35,
+     "onset": 152.3,
+     "onset_src": "captions",
+     "span": [
+      152.3,
+      154.3
+     ]
+    },
+    {
+     "line": 36,
+     "onset": 166.58,
+     "onset_src": "captions",
+     "span": [
+      166.58,
+      169.0
+     ]
+    },
+    {
+     "line": 37,
+     "onset": 169.0,
+     "onset_src": "captions",
+     "span": [
+      169.0,
+      172.22
+     ]
+    },
+    {
+     "line": 38,
+     "onset": 172.22,
+     "onset_src": "captions",
+     "span": [
+      172.22,
+      175.06
+     ]
+    },
+    {
+     "line": 39,
+     "onset": 175.06,
+     "onset_src": "captions",
+     "span": [
+      175.06,
+      178.32
+     ]
+    },
+    {
+     "line": 40,
+     "onset": 178.32,
+     "onset_src": "captions",
+     "span": [
+      178.32,
+      181.04
+     ]
+    },
+    {
+     "line": 41,
+     "onset": 181.04,
+     "onset_src": "captions",
+     "span": [
+      181.04,
+      184.06
+     ]
+    },
+    {
+     "line": 42,
+     "onset": 184.06,
+     "onset_src": "captions",
+     "span": [
+      184.06,
+      190.62
+     ]
+    },
+    {
+     "line": 43,
+     "onset": 190.62,
+     "onset_src": "captions",
+     "span": [
+      190.62,
+      192.62
+     ]
+    },
+    {
+     "line": 44,
+     "onset": 203.52,
+     "onset_src": "captions",
+     "span": [
+      203.52,
+      205.52
+     ]
+    },
+    {
+     "line": 45,
+     "onset": 217.86,
+     "onset_src": "captions",
+     "span": [
+      217.86,
+      219.86
+     ]
+    },
+    {
+     "line": 46,
+     "onset": 220.92,
+     "onset_src": "captions",
+     "span": [
+      220.92,
+      222.92
+     ]
+    },
+    {
+     "line": 47,
+     "onset": 224.14,
+     "onset_src": "captions",
+     "span": [
+      224.14,
+      226.14
+     ]
+    },
+    {
+     "line": 48,
+     "onset": 227.42,
+     "onset_src": "captions",
+     "span": [
+      227.42,
+      229.42
+     ]
+    },
+    {
+     "line": 49,
+     "onset": 230.46,
+     "onset_src": "captions",
+     "span": [
+      230.46,
+      232.46
+     ]
+    },
+    {
+     "line": 50,
+     "onset": 233.68,
+     "onset_src": "captions",
+     "span": [
+      233.68,
+      235.68
+     ]
+    }
+   ],
+   "backing": [
+    {
+     "line": 11,
+     "k": 0,
+     "kind": "words",
+     "on": 44.72,
+     "on_src": "captions",
+     "off": 46.72,
+     "off_src": "captions",
+     "concurrent": false
+    },
+    {
+     "line": 12,
+     "k": 0,
+     "kind": "words",
+     "on": 48.12,
+     "on_src": "captions",
+     "off": 49.98,
+     "off_src": "captions",
+     "concurrent": false
+    },
+    {
+     "line": 29,
+     "k": 0,
+     "kind": "words",
+     "on": 121.64,
+     "on_src": "captions",
+     "off": 123.68,
+     "off_src": "captions",
+     "concurrent": false
+    },
+    {
+     "line": 30,
+     "k": 0,
+     "kind": "words",
+     "on": 125.06,
+     "on_src": "captions",
+     "off": 127.2,
+     "off_src": "captions",
+     "concurrent": false
+    },
+    {
+     "line": 51,
+     "k": 0,
+     "kind": "words",
+     "on": 237.34,
+     "on_src": "captions",
+     "off": 239.34,
+     "off_src": "captions",
+     "concurrent": false
+    }
+   ]
+  },
+  "tom-orlando": {
+   "id": "JamendoLyrics / Jam-ALT Tom_Orlando_-_The_One__feat._Tina_G_",
+   "leads": [
+    {
+     "line": 0,
+     "onset": 0.35,
+     "onset_src": "jamalt",
+     "span": [
+      0.35,
+      2.6
+     ]
+    },
+    {
+     "line": 1,
+     "onset": 5.97,
+     "onset_src": "jamalt",
+     "span": [
+      5.97,
+      9.84
+     ]
+    },
+    {
+     "line": 2,
+     "onset": 12.41,
+     "onset_src": "jamalt",
+     "span": [
+      12.89,
+      14.82
+     ]
+    },
+    {
+     "line": 3,
+     "onset": 15.54,
+     "onset_src": "jamalt",
+     "span": [
+      15.54,
+      17.87
+     ]
+    },
+    {
+     "line": 4,
+     "onset": 18.14,
+     "onset_src": "jamendo",
+     "span": [
+      18.14,
+      22.65
+     ]
+    },
+    {
+     "line": 5,
+     "onset": 24.0,
+     "onset_src": "jamendo",
+     "span": [
+      24.0,
+      28.1
+     ]
+    },
+    {
+     "line": 6,
+     "onset": 29.83,
+     "onset_src": "jamendo",
+     "span": [
+      29.83,
+      33.57
+     ]
+    },
+    {
+     "line": 7,
+     "onset": 33.88,
+     "onset_src": "jamendo",
+     "span": [
+      33.88,
+      36.53
+     ]
+    },
+    {
+     "line": 8,
+     "onset": 41.17,
+     "onset_src": "jamalt",
+     "span": [
+      41.17,
+      42.13
+     ]
+    },
+    {
+     "line": 9,
+     "onset": 42.25,
+     "onset_src": "jamalt",
+     "span": [
+      42.25,
+      43.15
+     ]
+    },
+    {
+     "line": 10,
+     "onset": 43.22,
+     "onset_src": "jamalt",
+     "span": [
+      43.22,
+      44.36
+     ]
+    },
+    {
+     "line": 11,
+     "onset": 44.36,
+     "onset_src": "jamalt",
+     "span": [
+      44.36,
+      45.0
+     ]
+    },
+    {
+     "line": 12,
+     "onset": 45.0,
+     "onset_src": "jamalt",
+     "span": [
+      45.0,
+      46.64
+     ]
+    },
+    {
+     "line": 13,
+     "onset": 46.85,
+     "onset_src": "jamalt",
+     "span": [
+      46.85,
+      48.2
+     ]
+    },
+    {
+     "line": 14,
+     "onset": 48.47,
+     "onset_src": "jamalt",
+     "span": [
+      48.47,
+      49.71
+     ]
+    },
+    {
+     "line": 15,
+     "onset": 49.71,
+     "onset_src": "jamalt",
+     "span": [
+      49.71,
+      51.25
+     ]
+    },
+    {
+     "line": 16,
+     "onset": 51.25,
+     "onset_src": "jamalt",
+     "span": [
+      51.25,
+      53.26
+     ]
+    },
+    {
+     "line": 17,
+     "onset": 53.44,
+     "onset_src": "jamalt",
+     "span": [
+      53.43,
+      54.83
+     ]
+    },
+    {
+     "line": 18,
+     "onset": 55.12,
+     "onset_src": "jamalt",
+     "span": [
+      55.12,
+      57.62
+     ]
+    },
+    {
+     "line": 19,
+     "onset": 57.85,
+     "onset_src": "jamalt",
+     "span": [
+      57.85,
+      59.34
+     ]
+    },
+    {
+     "line": 20,
+     "onset": 59.34,
+     "onset_src": "jamalt",
+     "span": [
+      59.34,
+      60.52
+     ]
+    },
+    {
+     "line": 21,
+     "onset": 60.81,
+     "onset_src": "jamalt",
+     "span": [
+      60.81,
+      62.19
+     ]
+    },
+    {
+     "line": 22,
+     "onset": 62.19,
+     "onset_src": "jamalt",
+     "span": [
+      62.19,
+      63.65
+     ]
+    },
+    {
+     "line": 23,
+     "onset": 63.65,
+     "onset_src": "jamalt",
+     "span": [
+      63.65,
+      64.27
+     ]
+    },
+    {
+     "line": 24,
+     "onset": 64.46,
+     "onset_src": "jamalt",
+     "span": [
+      64.76,
+      66.61
+     ]
+    },
+    {
+     "line": 25,
+     "onset": 66.61,
+     "onset_src": "jamalt",
+     "span": [
+      66.61,
+      68.24
+     ]
+    },
+    {
+     "line": 26,
+     "onset": 68.24,
+     "onset_src": "jamalt",
+     "span": [
+      68.24,
+      70.06
+     ]
+    },
+    {
+     "line": 27,
+     "onset": 70.41,
+     "onset_src": "jamalt",
+     "span": [
+      70.41,
+      72.99
+     ]
+    },
+    {
+     "line": 28,
+     "onset": 72.99,
+     "onset_src": "jamalt",
+     "span": [
+      72.99,
+      73.93
+     ]
+    },
+    {
+     "line": 29,
+     "onset": 73.93,
+     "onset_src": "jamalt",
+     "span": [
+      74.29,
+      76.0
+     ]
+    },
+    {
+     "line": 30,
+     "onset": 76.29,
+     "onset_src": "jamalt",
+     "span": [
+      76.44,
+      77.73
+     ]
+    },
+    {
+     "line": 31,
+     "onset": 78.29,
+     "onset_src": "jamalt",
+     "span": [
+      78.29,
+      81.08
+     ]
+    },
+    {
+     "line": 32,
+     "onset": 81.23,
+     "onset_src": "jamalt",
+     "span": [
+      81.4,
+      82.74
+     ]
+    },
+    {
+     "line": 33,
+     "onset": 82.89,
+     "onset_src": "jamalt",
+     "span": [
+      82.89,
+      84.38
+     ]
+    },
+    {
+     "line": 34,
+     "onset": 84.52,
+     "onset_src": "jamalt",
+     "span": [
+      85.24,
+      87.98
+     ]
+    },
+    {
+     "line": 35,
+     "onset": 88.14,
+     "onset_src": "jamalt",
+     "span": [
+      88.14,
+      88.78
+     ]
+    },
+    {
+     "line": 36,
+     "onset": 88.39,
+     "onset_src": "jamendo",
+     "span": [
+      88.39,
+      92.68
+     ]
+    },
+    {
+     "line": 37,
+     "onset": 94.25,
+     "onset_src": "jamendo",
+     "span": [
+      94.25,
+      98.46
+     ]
+    },
+    {
+     "line": 38,
+     "onset": 100.08,
+     "onset_src": "jamendo",
+     "span": [
+      100.08,
+      103.75
+     ]
+    },
+    {
+     "line": 39,
+     "onset": 104.11,
+     "onset_src": "jamendo",
+     "span": [
+      104.11,
+      106.63
+     ]
+    },
+    {
+     "line": 40,
+     "onset": 107.04,
+     "onset_src": "jamalt",
+     "span": [
+      107.04,
+      110.36
+     ]
+    },
+    {
+     "line": 41,
+     "onset": 111.25,
+     "onset_src": "jamalt",
+     "span": [
+      111.81,
+      112.53
+     ]
+    },
+    {
+     "line": 42,
+     "onset": 112.72,
+     "onset_src": "jamalt",
+     "span": [
+      112.72,
+      114.85
+     ]
+    },
+    {
+     "line": 43,
+     "onset": 115.25,
+     "onset_src": "jamalt",
+     "span": [
+      115.25,
+      116.36
+     ]
+    },
+    {
+     "line": 44,
+     "onset": 116.57,
+     "onset_src": "jamalt",
+     "span": [
+      116.57,
+      118.07
+     ]
+    },
+    {
+     "line": 45,
+     "onset": 118.17,
+     "onset_src": "jamalt",
+     "span": [
+      118.67,
+      119.56
+     ]
+    },
+    {
+     "line": 46,
+     "onset": 119.62,
+     "onset_src": "jamalt",
+     "span": [
+      119.62,
+      120.41
+     ]
+    },
+    {
+     "line": 47,
+     "onset": 120.94,
+     "onset_src": "jamalt",
+     "span": [
+      120.94,
+      122.81
+     ]
+    },
+    {
+     "line": 48,
+     "onset": 123.15,
+     "onset_src": "jamalt",
+     "span": [
+      123.15,
+      125.58
+     ]
+    },
+    {
+     "line": 49,
+     "onset": 125.79,
+     "onset_src": "jamalt",
+     "span": [
+      125.79,
+      128.12
+     ]
+    },
+    {
+     "line": 50,
+     "onset": 128.43,
+     "onset_src": "jamalt",
+     "span": [
+      128.43,
+      130.02
+     ]
+    },
+    {
+     "line": 51,
+     "onset": 130.02,
+     "onset_src": "jamalt",
+     "span": [
+      130.02,
+      131.48
+     ]
+    },
+    {
+     "line": 52,
+     "onset": 131.48,
+     "onset_src": "jamalt",
+     "span": [
+      131.7,
+      132.73
+     ]
+    },
+    {
+     "line": 53,
+     "onset": 132.73,
+     "onset_src": "jamalt",
+     "span": [
+      132.73,
+      134.8
+     ]
+    },
+    {
+     "line": 54,
+     "onset": 134.8,
+     "onset_src": "jamalt",
+     "span": [
+      135.19,
+      137.51
+     ]
+    },
+    {
+     "line": 55,
+     "onset": 137.78,
+     "onset_src": "jamalt",
+     "span": [
+      137.77,
+      140.4
+     ]
+    },
+    {
+     "line": 56,
+     "onset": 140.61,
+     "onset_src": "jamalt",
+     "span": [
+      140.61,
+      141.91
+     ]
+    },
+    {
+     "line": 57,
+     "onset": 142.17,
+     "onset_src": "jamalt",
+     "span": [
+      142.17,
+      144.78
+     ]
+    },
+    {
+     "line": 58,
+     "onset": 144.92,
+     "onset_src": "jamalt",
+     "span": [
+      144.92,
+      146.31
+     ]
+    },
+    {
+     "line": 59,
+     "onset": 146.45,
+     "onset_src": "jamalt",
+     "span": [
+      146.45,
+      148.94
+     ]
+    },
+    {
+     "line": 60,
+     "onset": 148.94,
+     "onset_src": "jamalt",
+     "span": [
+      148.94,
+      151.85
+     ]
+    },
+    {
+     "line": 61,
+     "onset": 151.85,
+     "onset_src": "jamalt",
+     "span": [
+      151.85,
+      152.94
+     ]
+    },
+    {
+     "line": 62,
+     "onset": 153.12,
+     "onset_src": "jamalt",
+     "span": [
+      153.12,
+      154.54
+     ]
+    },
+    {
+     "line": 63,
+     "onset": 154.75,
+     "onset_src": "jamalt",
+     "span": [
+      155.5,
+      158.06
+     ]
+    },
+    {
+     "line": 64,
+     "onset": 158.45,
+     "onset_src": "jamalt",
+     "span": [
+      158.45,
+      159.26
+     ]
+    },
+    {
+     "line": 65,
+     "onset": 158.65,
+     "onset_src": "jamendo",
+     "span": [
+      158.65,
+      163.05
+     ]
+    },
+    {
+     "line": 66,
+     "onset": 164.47,
+     "onset_src": "jamendo",
+     "span": [
+      164.47,
+      168.36
+     ]
+    },
+    {
+     "line": 67,
+     "onset": 170.28,
+     "onset_src": "jamendo",
+     "span": [
+      170.28,
+      173.91
+     ]
+    },
+    {
+     "line": 68,
+     "onset": 174.31,
+     "onset_src": "jamendo",
+     "span": [
+      174.31,
+      176.83
+     ]
+    },
+    {
+     "line": 69,
+     "onset": 177.26,
+     "onset_src": "jamalt",
+     "span": [
+      177.26,
+      180.61
+     ]
+    },
+    {
+     "line": 71,
+     "onset": 182.07,
+     "onset_src": "jamendo",
+     "span": [
+      182.07,
+      186.27
+     ]
+    },
+    {
+     "line": 73,
+     "onset": 187.92,
+     "onset_src": "jamendo",
+     "span": [
+      187.92,
+      191.85
+     ]
+    },
+    {
+     "line": 75,
+     "onset": 193.77,
+     "onset_src": "jamendo",
+     "span": [
+      193.77,
+      197.35
+     ]
+    },
+    {
+     "line": 77,
+     "onset": 197.81,
+     "onset_src": "jamendo",
+     "span": [
+      197.81,
+      199.65
+     ]
+    },
+    {
+     "line": 79,
+     "onset": 200.72,
+     "onset_src": "jamalt",
+     "span": [
+      200.72,
+      203.64
+     ]
+    },
+    {
+     "line": 81,
+     "onset": 205.33,
+     "onset_src": "jamalt",
+     "span": [
+      205.33,
+      213.05
+     ]
+    },
+    {
+     "line": 82,
+     "onset": 215.76,
+     "onset_src": "jamalt",
+     "span": [
+      215.76,
+      217.24
+     ]
+    },
+    {
+     "line": 83,
+     "onset": 218.0,
+     "onset_src": "jamalt",
+     "span": [
+      218.0,
+      220.52
+     ]
+    },
+    {
+     "line": 84,
+     "onset": 221.93,
+     "onset_src": "jamalt",
+     "span": [
+      221.93,
+      223.8
+     ]
+    },
+    {
+     "line": 85,
+     "onset": 227.36,
+     "onset_src": "jamalt",
+     "span": [
+      227.36,
+      229.56
+     ]
+    },
+    {
+     "line": 86,
+     "onset": 229.64,
+     "onset_src": "jamalt",
+     "span": [
+      229.64,
+      231.92
+     ]
+    },
+    {
+     "line": 87,
+     "onset": 233.68,
+     "onset_src": "jamalt",
+     "span": [
+      233.68,
+      235.6
+     ]
+    },
+    {
+     "line": 88,
+     "onset": 239.08,
+     "onset_src": "jamalt",
+     "span": [
+      239.08,
+      239.56
+     ]
+    }
+   ],
+   "backing": [
+    {
+     "line": 4,
+     "k": 0,
+     "kind": "vocable",
+     "on": 18.15,
+     "on_src": "eye",
+     "off": 22.2,
+     "off_src": "eye",
+     "concurrent": true
+    },
+    {
+     "line": 5,
+     "k": 0,
+     "kind": "vocable",
+     "on": 22.2,
+     "on_src": "jamalt-edge",
+     "off": 24.0,
+     "off_src": "eye",
+     "concurrent": true
+    },
+    {
+     "line": 5,
+     "k": 1,
+     "kind": "words",
+     "on": 28.95,
+     "on_src": "eye",
+     "off": 29.92,
+     "off_src": "jamalt-edge",
+     "concurrent": false
+    },
+    {
+     "line": 6,
+     "k": 0,
+     "kind": "vocable",
+     "on": 29.85,
+     "on_src": "eye",
+     "off": 33.57,
+     "off_src": "eye",
+     "concurrent": true
+    },
+    {
+     "line": 7,
+     "k": 0,
+     "kind": "vocable",
+     "on": 33.88,
+     "on_src": "eye",
+     "off": 36.8,
+     "off_src": "eye",
+     "concurrent": true
+    },
+    {
+     "line": 8,
+     "k": 0,
+     "kind": "words",
+     "on": 43.4,
+     "on_src": "eye",
+     "off": 44.42,
+     "off_src": "jamalt-edge",
+     "concurrent": true
+    },
+    {
+     "line": 12,
+     "k": 0,
+     "kind": "words",
+     "on": 47.0,
+     "on_src": "eye",
+     "off": 48.03,
+     "off_src": "jamalt-edge",
+     "concurrent": true
+    },
+    {
+     "line": 16,
+     "k": 0,
+     "kind": "words",
+     "on": 52.15,
+     "on_src": "eye",
+     "off": 53.3,
+     "off_src": "eye",
+     "concurrent": true
+    },
+    {
+     "line": 17,
+     "k": 0,
+     "kind": "words",
+     "on": null,
+     "on_src": null,
+     "off": null,
+     "off_src": null,
+     "concurrent": null
+    },
+    {
+     "line": 22,
+     "k": 0,
+     "kind": "words",
+     "on": 63.75,
+     "on_src": "eye",
+     "off": 65.34,
+     "off_src": "jamalt-edge",
+     "concurrent": true
+    },
+    {
+     "line": 24,
+     "k": 0,
+     "kind": "words",
+     "on": null,
+     "on_src": null,
+     "off": 67.49,
+     "off_src": "jamalt-edge",
+     "concurrent": null
+    },
+    {
+     "line": 26,
+     "k": 0,
+     "kind": "words",
+     "on": null,
+     "on_src": null,
+     "off": 71.41,
+     "off_src": "jamalt-edge",
+     "concurrent": null
+    },
+    {
+     "line": 29,
+     "k": 0,
+     "kind": "words",
+     "on": 75.55,
+     "on_src": "eye",
+     "off": 77.26,
+     "off_src": "jamalt-edge",
+     "concurrent": true
+    },
+    {
+     "line": 30,
+     "k": 0,
+     "kind": "words",
+     "on": null,
+     "on_src": null,
+     "off": 78.08,
+     "off_src": "jamalt-edge",
+     "concurrent": null
+    },
+    {
+     "line": 34,
+     "k": 0,
+     "kind": "words",
+     "on": 87.3,
+     "on_src": "eye",
+     "off": 88.39,
+     "off_src": "jamalt-edge",
+     "concurrent": true
+    },
+    {
+     "line": 36,
+     "k": 0,
+     "kind": "vocable",
+     "on": null,
+     "on_src": null,
+     "off": null,
+     "off_src": null,
+     "concurrent": null
+    },
+    {
+     "line": 37,
+     "k": 0,
+     "kind": "vocable",
+     "on": 92.44,
+     "on_src": "jamalt-edge",
+     "off": 94.25,
+     "off_src": "eye",
+     "concurrent": true
+    },
+    {
+     "line": 37,
+     "k": 1,
+     "kind": "words",
+     "on": 98.9,
+     "on_src": "eye",
+     "off": 100.03,
+     "off_src": "jamalt-edge",
+     "concurrent": false
+    },
+    {
+     "line": 38,
+     "k": 0,
+     "kind": "vocable",
+     "on": null,
+     "on_src": null,
+     "off": null,
+     "off_src": null,
+     "concurrent": null
+    },
+    {
+     "line": 39,
+     "k": 0,
+     "kind": "vocable",
+     "on": null,
+     "on_src": null,
+     "off": null,
+     "off_src": null,
+     "concurrent": null
+    },
+    {
+     "line": 40,
+     "k": 0,
+     "kind": "words",
+     "on": null,
+     "on_src": null,
+     "off": 111.84,
+     "off_src": "jamalt-edge",
+     "concurrent": null
+    },
+    {
+     "line": 47,
+     "k": 0,
+     "kind": "words",
+     "on": 122.4,
+     "on_src": "eye",
+     "off": 123.65,
+     "off_src": "jamalt-edge",
+     "concurrent": true
+    },
+    {
+     "line": 53,
+     "k": 0,
+     "kind": "words",
+     "on": null,
+     "on_src": null,
+     "off": 137.51,
+     "off_src": "jamalt-edge",
+     "concurrent": null
+    },
+    {
+     "line": 58,
+     "k": 0,
+     "kind": "words",
+     "on": null,
+     "on_src": null,
+     "off": 147.06,
+     "off_src": "jamalt-edge",
+     "concurrent": null
+    },
+    {
+     "line": 59,
+     "k": 0,
+     "kind": "words",
+     "on": null,
+     "on_src": null,
+     "off": 149.41,
+     "off_src": "jamalt-edge",
+     "concurrent": null
+    },
+    {
+     "line": 65,
+     "k": 0,
+     "kind": "vocable",
+     "on": null,
+     "on_src": null,
+     "off": null,
+     "off_src": null,
+     "concurrent": null
+    },
+    {
+     "line": 66,
+     "k": 0,
+     "kind": "vocable",
+     "on": 162.64,
+     "on_src": "jamalt-edge",
+     "off": null,
+     "off_src": null,
+     "concurrent": null
+    },
+    {
+     "line": 66,
+     "k": 1,
+     "kind": "words",
+     "on": null,
+     "on_src": null,
+     "off": 170.26,
+     "off_src": "jamalt-edge",
+     "concurrent": null
+    },
+    {
+     "line": 67,
+     "k": 0,
+     "kind": "vocable",
+     "on": null,
+     "on_src": null,
+     "off": null,
+     "off_src": null,
+     "concurrent": null
+    },
+    {
+     "line": 68,
+     "k": 0,
+     "kind": "vocable",
+     "on": null,
+     "on_src": null,
+     "off": null,
+     "off_src": null,
+     "concurrent": null
+    },
+    {
+     "line": 70,
+     "k": 0,
+     "kind": "words",
+     "on": 180.61,
+     "on_src": "jamalt",
+     "off": 182.07,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 71,
+     "k": 0,
+     "kind": "vocable",
+     "on": null,
+     "on_src": null,
+     "off": null,
+     "off_src": null,
+     "concurrent": null
+    },
+    {
+     "line": 72,
+     "k": 0,
+     "kind": "words",
+     "on": 184.53,
+     "on_src": "jamalt",
+     "off": 187.21,
+     "off_src": "jamalt",
+     "concurrent": true
+    },
+    {
+     "line": 73,
+     "k": 0,
+     "kind": "vocable",
+     "on": 186.1,
+     "on_src": "jamalt-edge",
+     "off": null,
+     "off_src": null,
+     "concurrent": null
+    },
+    {
+     "line": 74,
+     "k": 0,
+     "kind": "words",
+     "on": 190.43,
+     "on_src": "jamalt",
+     "off": 193.38,
+     "off_src": "jamalt",
+     "concurrent": true
+    },
+    {
+     "line": 75,
+     "k": 0,
+     "kind": "vocable",
+     "on": null,
+     "on_src": null,
+     "off": null,
+     "off_src": null,
+     "concurrent": null
+    },
+    {
+     "line": 76,
+     "k": 0,
+     "kind": "words",
+     "on": 196.32,
+     "on_src": "jamalt",
+     "off": 198.16,
+     "off_src": "jamalt",
+     "concurrent": true
+    },
+    {
+     "line": 77,
+     "k": 0,
+     "kind": "vocable",
+     "on": null,
+     "on_src": null,
+     "off": null,
+     "off_src": null,
+     "concurrent": null
+    },
+    {
+     "line": 78,
+     "k": 0,
+     "kind": "words",
+     "on": 199.2,
+     "on_src": "jamalt",
+     "off": 200.32,
+     "off_src": "jamalt",
+     "concurrent": true
+    },
+    {
+     "line": 80,
+     "k": 0,
+     "kind": "words",
+     "on": 202.17,
+     "on_src": "jamalt",
+     "off": 203.49,
+     "off_src": "jamalt",
+     "concurrent": true
+    }
+   ]
+  },
+  "ridgway": {
+   "id": "JamendoLyrics / Jam-ALT Ridgway_-_Fire_Inside",
+   "leads": [
+    {
+     "line": 0,
+     "onset": 40.61,
+     "onset_src": "jamalt",
+     "span": [
+      40.61,
+      41.9
+     ]
+    },
+    {
+     "line": 1,
+     "onset": 41.9,
+     "onset_src": "jamalt",
+     "span": [
+      41.9,
+      43.28
+     ]
+    },
+    {
+     "line": 2,
+     "onset": 43.23,
+     "onset_src": "jamalt",
+     "span": [
+      43.28,
+      44.89
+     ]
+    },
+    {
+     "line": 3,
+     "onset": 45.65,
+     "onset_src": "jamalt",
+     "span": [
+      45.65,
+      46.82
+     ]
+    },
+    {
+     "line": 4,
+     "onset": 46.83,
+     "onset_src": "jamalt",
+     "span": [
+      46.82,
+      48.17
+     ]
+    },
+    {
+     "line": 5,
+     "onset": 48.17,
+     "onset_src": "jamalt",
+     "span": [
+      48.17,
+      50.23
+     ]
+    },
+    {
+     "line": 6,
+     "onset": 50.72,
+     "onset_src": "jamalt",
+     "span": [
+      50.72,
+      52.45
+     ]
+    },
+    {
+     "line": 8,
+     "onset": 55.55,
+     "onset_src": "jamalt",
+     "span": [
+      55.79,
+      57.97
+     ]
+    },
+    {
+     "line": 10,
+     "onset": 70.16,
+     "onset_src": "jamalt",
+     "span": [
+      69.99,
+      71.58
+     ]
+    },
+    {
+     "line": 11,
+     "onset": 71.64,
+     "onset_src": "jamalt",
+     "span": [
+      71.64,
+      72.85
+     ]
+    },
+    {
+     "line": 12,
+     "onset": 72.85,
+     "onset_src": "jamalt",
+     "span": [
+      72.85,
+      74.51
+     ]
+    },
+    {
+     "line": 13,
+     "onset": 74.93,
+     "onset_src": "jamalt",
+     "span": [
+      74.93,
+      76.53
+     ]
+    },
+    {
+     "line": 14,
+     "onset": 76.53,
+     "onset_src": "jamalt",
+     "span": [
+      76.53,
+      77.81
+     ]
+    },
+    {
+     "line": 15,
+     "onset": 77.81,
+     "onset_src": "jamalt",
+     "span": [
+      77.81,
+      79.64
+     ]
+    },
+    {
+     "line": 16,
+     "onset": 80.4,
+     "onset_src": "jamalt",
+     "span": [
+      80.4,
+      82.32
+     ]
+    },
+    {
+     "line": 18,
+     "onset": 85.13,
+     "onset_src": "jamalt",
+     "span": [
+      85.13,
+      88.61
+     ]
+    },
+    {
+     "line": 20,
+     "onset": 92.16,
+     "onset_src": "jamalt",
+     "span": [
+      92.16,
+      94.45
+     ]
+    },
+    {
+     "line": 22,
+     "onset": 97.09,
+     "onset_src": "jamalt",
+     "span": [
+      97.09,
+      99.41
+     ]
+    },
+    {
+     "line": 24,
+     "onset": 102.04,
+     "onset_src": "jamalt",
+     "span": [
+      102.04,
+      104.35
+     ]
+    },
+    {
+     "line": 26,
+     "onset": 107.02,
+     "onset_src": "jamalt",
+     "span": [
+      107.02,
+      110.07
+     ]
+    },
+    {
+     "line": 27,
+     "onset": 129.8,
+     "onset_src": "jamalt",
+     "span": [
+      129.8,
+      133.18
+     ]
+    },
+    {
+     "line": 28,
+     "onset": 134.75,
+     "onset_src": "jamalt",
+     "span": [
+      134.75,
+      138.87
+     ]
+    },
+    {
+     "line": 29,
+     "onset": 139.67,
+     "onset_src": "jamalt",
+     "span": [
+      139.67,
+      143.43
+     ]
+    },
+    {
+     "line": 30,
+     "onset": 144.56,
+     "onset_src": "jamalt",
+     "span": [
+      144.94,
+      149.35
+     ]
+    },
+    {
+     "line": 31,
+     "onset": 149.6,
+     "onset_src": "jamalt",
+     "span": [
+      149.6,
+      151.47
+     ]
+    },
+    {
+     "line": 32,
+     "onset": 151.99,
+     "onset_src": "jamalt",
+     "span": [
+      151.99,
+      153.85
+     ]
+    },
+    {
+     "line": 33,
+     "onset": 154.61,
+     "onset_src": "jamalt",
+     "span": [
+      154.61,
+      159.23
+     ]
+    },
+    {
+     "line": 35,
+     "onset": 161.44,
+     "onset_src": "jamalt",
+     "span": [
+      161.44,
+      163.74
+     ]
+    },
+    {
+     "line": 37,
+     "onset": 166.37,
+     "onset_src": "jamalt",
+     "span": [
+      166.36,
+      168.68
+     ]
+    },
+    {
+     "line": 39,
+     "onset": 171.31,
+     "onset_src": "jamalt",
+     "span": [
+      171.31,
+      173.59
+     ]
+    },
+    {
+     "line": 41,
+     "onset": 176.28,
+     "onset_src": "jamalt",
+     "span": [
+      176.27,
+      180.82
+     ]
+    },
+    {
+     "line": 44,
+     "onset": 240.78,
+     "onset_src": "jamalt",
+     "span": [
+      240.78,
+      243.38
+     ]
+    },
+    {
+     "line": 46,
+     "onset": 245.47,
+     "onset_src": "jamalt",
+     "span": [
+      245.47,
+      248.33
+     ]
+    },
+    {
+     "line": 48,
+     "onset": 250.74,
+     "onset_src": "jamalt",
+     "span": [
+      250.74,
+      253.59
+     ]
+    },
+    {
+     "line": 50,
+     "onset": 255.35,
+     "onset_src": "jamalt",
+     "span": [
+      255.32,
+      259.45
+     ]
+    },
+    {
+     "line": 51,
+     "onset": 261.45,
+     "onset_src": "jamalt",
+     "span": [
+      266.44,
+      267.31
+     ]
+    },
+    {
+     "line": 52,
+     "onset": 266.44,
+     "onset_src": "jamalt",
+     "span": [
+      267.24,
+      270.45
+     ]
+    },
+    {
+     "line": 53,
+     "onset": 271.42,
+     "onset_src": "jamalt",
+     "span": [
+      271.42,
+      274.28
+     ]
+    }
+   ],
+   "backing": [
+    {
+     "line": 7,
+     "k": 0,
+     "kind": "words",
+     "on": 53.18,
+     "on_src": "jamalt",
+     "off": 55.11,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 9,
+     "k": 0,
+     "kind": "words",
+     "on": 57.97,
+     "on_src": "jamalt",
+     "off": 59.77,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 17,
+     "k": 0,
+     "kind": "words",
+     "on": 82.2,
+     "on_src": "jamalt",
+     "off": 84.45,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 19,
+     "k": 0,
+     "kind": "vocable",
+     "on": 89.98,
+     "on_src": "jamalt",
+     "off": 92.36,
+     "off_src": "jamalt",
+     "concurrent": true
+    },
+    {
+     "line": 21,
+     "k": 0,
+     "kind": "vocable",
+     "on": 94.91,
+     "on_src": "jamalt",
+     "off": 97.09,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 23,
+     "k": 0,
+     "kind": "vocable",
+     "on": 99.8,
+     "on_src": "jamalt",
+     "off": 102.04,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 25,
+     "k": 0,
+     "kind": "vocable",
+     "on": 104.8,
+     "on_src": "jamalt",
+     "off": 107.02,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 34,
+     "k": 0,
+     "kind": "vocable",
+     "on": 159.23,
+     "on_src": "jamalt",
+     "off": 161.54,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 36,
+     "k": 0,
+     "kind": "vocable",
+     "on": 164.2,
+     "on_src": "jamalt",
+     "off": 166.37,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 38,
+     "k": 0,
+     "kind": "vocable",
+     "on": 169.13,
+     "on_src": "jamalt",
+     "off": 171.31,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 40,
+     "k": 0,
+     "kind": "vocable",
+     "on": 174.14,
+     "on_src": "jamalt",
+     "off": 176.35,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 42,
+     "k": 0,
+     "kind": "words",
+     "on": 181.83,
+     "on_src": "jamalt",
+     "off": 186.57,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 43,
+     "k": 0,
+     "kind": "vocable",
+     "on": 238.42,
+     "on_src": "jamalt",
+     "off": 240.78,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 45,
+     "k": 0,
+     "kind": "vocable",
+     "on": 243.38,
+     "on_src": "jamalt",
+     "off": 245.34,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 47,
+     "k": 0,
+     "kind": "vocable",
+     "on": 248.33,
+     "on_src": "jamalt",
+     "off": 250.74,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 49,
+     "k": 0,
+     "kind": "vocable",
+     "on": 253.27,
+     "on_src": "jamalt",
+     "off": 255.42,
+     "off_src": "jamalt",
+     "concurrent": true
+    }
+   ]
+  },
+  "wordsmith": {
+   "id": "JamendoLyrics / Jam-ALT Wordsmith_-_The_Statement",
+   "leads": [
+    {
+     "line": 0,
+     "onset": 15.95,
+     "onset_src": "jamalt",
+     "span": [
+      15.95,
+      17.32
+     ]
+    },
+    {
+     "line": 1,
+     "onset": 17.32,
+     "onset_src": "jamalt",
+     "span": [
+      17.32,
+      18.91
+     ]
+    },
+    {
+     "line": 2,
+     "onset": 18.91,
+     "onset_src": "jamalt",
+     "span": [
+      18.91,
+      19.19
+     ]
+    },
+    {
+     "line": 3,
+     "onset": 20.0,
+     "onset_src": "jamalt",
+     "span": [
+      20.0,
+      21.42
+     ]
+    },
+    {
+     "line": 4,
+     "onset": 21.42,
+     "onset_src": "jamalt",
+     "span": [
+      21.42,
+      23.03
+     ]
+    },
+    {
+     "line": 5,
+     "onset": 23.03,
+     "onset_src": "jamalt",
+     "span": [
+      23.03,
+      25.26
+     ]
+    },
+    {
+     "line": 6,
+     "onset": 25.26,
+     "onset_src": "jamalt",
+     "span": [
+      25.26,
+      25.6
+     ]
+    },
+    {
+     "line": 7,
+     "onset": 26.39,
+     "onset_src": "jamalt",
+     "span": [
+      26.39,
+      27.78
+     ]
+    },
+    {
+     "line": 8,
+     "onset": 27.99,
+     "onset_src": "jamalt",
+     "span": [
+      27.99,
+      29.37
+     ]
+    },
+    {
+     "line": 9,
+     "onset": 29.6,
+     "onset_src": "jamalt",
+     "span": [
+      29.6,
+      30.96
+     ]
+    },
+    {
+     "line": 10,
+     "onset": 30.96,
+     "onset_src": "jamalt",
+     "span": [
+      30.96,
+      32.59
+     ]
+    },
+    {
+     "line": 11,
+     "onset": 32.59,
+     "onset_src": "jamalt",
+     "span": [
+      32.59,
+      34.21
+     ]
+    },
+    {
+     "line": 12,
+     "onset": 34.4,
+     "onset_src": "jamalt",
+     "span": [
+      34.4,
+      35.73
+     ]
+    },
+    {
+     "line": 13,
+     "onset": 35.74,
+     "onset_src": "jamalt",
+     "span": [
+      35.73,
+      36.92
+     ]
+    },
+    {
+     "line": 14,
+     "onset": 37.4,
+     "onset_src": "jamalt",
+     "span": [
+      37.4,
+      38.06
+     ]
+    },
+    {
+     "line": 15,
+     "onset": 38.07,
+     "onset_src": "jamalt",
+     "span": [
+      38.06,
+      38.36
+     ]
+    },
+    {
+     "line": 16,
+     "onset": 38.41,
+     "onset_src": "jamalt",
+     "span": [
+      38.67,
+      39.48
+     ]
+    },
+    {
+     "line": 17,
+     "onset": 39.59,
+     "onset_src": "jamalt",
+     "span": [
+      41.84,
+      42.72
+     ]
+    },
+    {
+     "line": 18,
+     "onset": 41.55,
+     "onset_src": "jamalt",
+     "span": [
+      41.55,
+      42.72
+     ]
+    },
+    {
+     "line": 19,
+     "onset": 42.84,
+     "onset_src": "jamalt",
+     "span": [
+      43.21,
+      44.79
+     ]
+    },
+    {
+     "line": 20,
+     "onset": 44.79,
+     "onset_src": "jamalt",
+     "span": [
+      45.04,
+      45.84
+     ]
+    },
+    {
+     "line": 21,
+     "onset": 45.99,
+     "onset_src": "jamalt",
+     "span": [
+      48.23,
+      49.05
+     ]
+    },
+    {
+     "line": 22,
+     "onset": 48.02,
+     "onset_src": "jamalt",
+     "span": [
+      48.02,
+      49.06
+     ]
+    },
+    {
+     "line": 23,
+     "onset": 49.25,
+     "onset_src": "jamalt",
+     "span": [
+      49.6,
+      51.2
+     ]
+    },
+    {
+     "line": 24,
+     "onset": 51.2,
+     "onset_src": "jamalt",
+     "span": [
+      51.2,
+      52.22
+     ]
+    },
+    {
+     "line": 25,
+     "onset": 52.4,
+     "onset_src": "jamalt",
+     "span": [
+      52.4,
+      53.83
+     ]
+    },
+    {
+     "line": 26,
+     "onset": 54.39,
+     "onset_src": "jamalt",
+     "span": [
+      54.39,
+      55.44
+     ]
+    },
+    {
+     "line": 27,
+     "onset": 55.6,
+     "onset_src": "jamalt",
+     "span": [
+      55.6,
+      57.02
+     ]
+    },
+    {
+     "line": 28,
+     "onset": 57.59,
+     "onset_src": "jamalt",
+     "span": [
+      57.59,
+      58.63
+     ]
+    },
+    {
+     "line": 29,
+     "onset": 58.82,
+     "onset_src": "jamalt",
+     "span": [
+      58.81,
+      60.24
+     ]
+    },
+    {
+     "line": 30,
+     "onset": 60.81,
+     "onset_src": "jamalt",
+     "span": [
+      60.81,
+      61.85
+     ]
+    },
+    {
+     "line": 31,
+     "onset": 61.98,
+     "onset_src": "jamalt",
+     "span": [
+      61.98,
+      63.44
+     ]
+    },
+    {
+     "line": 32,
+     "onset": 67.11,
+     "onset_src": "jamalt",
+     "span": [
+      67.11,
+      68.52
+     ]
+    },
+    {
+     "line": 33,
+     "onset": 68.52,
+     "onset_src": "jamalt",
+     "span": [
+      68.52,
+      70.1
+     ]
+    },
+    {
+     "line": 34,
+     "onset": 70.1,
+     "onset_src": "jamalt",
+     "span": [
+      70.1,
+      70.34
+     ]
+    },
+    {
+     "line": 35,
+     "onset": 71.18,
+     "onset_src": "jamalt",
+     "span": [
+      71.18,
+      72.6
+     ]
+    },
+    {
+     "line": 36,
+     "onset": 72.6,
+     "onset_src": "jamalt",
+     "span": [
+      72.6,
+      74.17
+     ]
+    },
+    {
+     "line": 37,
+     "onset": 74.17,
+     "onset_src": "jamalt",
+     "span": [
+      74.17,
+      75.68
+     ]
+    },
+    {
+     "line": 38,
+     "onset": 75.68,
+     "onset_src": "jamalt",
+     "span": [
+      75.68,
+      76.6
+     ]
+    },
+    {
+     "line": 39,
+     "onset": 76.6,
+     "onset_src": "jamalt",
+     "span": [
+      76.6,
+      76.81
+     ]
+    },
+    {
+     "line": 40,
+     "onset": 77.61,
+     "onset_src": "jamalt",
+     "span": [
+      77.6,
+      78.85
+     ]
+    },
+    {
+     "line": 41,
+     "onset": 79.21,
+     "onset_src": "jamalt",
+     "span": [
+      79.21,
+      80.47
+     ]
+    },
+    {
+     "line": 42,
+     "onset": 80.79,
+     "onset_src": "jamalt",
+     "span": [
+      80.79,
+      82.11
+     ]
+    },
+    {
+     "line": 43,
+     "onset": 82.39,
+     "onset_src": "jamalt",
+     "span": [
+      82.39,
+      83.66
+     ]
+    },
+    {
+     "line": 44,
+     "onset": 83.66,
+     "onset_src": "jamalt",
+     "span": [
+      83.66,
+      85.27
+     ]
+    },
+    {
+     "line": 45,
+     "onset": 85.27,
+     "onset_src": "jamalt",
+     "span": [
+      85.27,
+      86.73
+     ]
+    },
+    {
+     "line": 46,
+     "onset": 86.81,
+     "onset_src": "jamalt",
+     "span": [
+      86.81,
+      88.4
+     ]
+    },
+    {
+     "line": 47,
+     "onset": 88.41,
+     "onset_src": "jamalt",
+     "span": [
+      88.4,
+      89.84
+     ]
+    },
+    {
+     "line": 48,
+     "onset": 89.73,
+     "onset_src": "jamalt",
+     "span": [
+      89.87,
+      90.66
+     ]
+    },
+    {
+     "line": 49,
+     "onset": 90.84,
+     "onset_src": "jamalt",
+     "span": [
+      93.04,
+      93.86
+     ]
+    },
+    {
+     "line": 50,
+     "onset": 92.81,
+     "onset_src": "jamalt",
+     "span": [
+      92.81,
+      93.86
+     ]
+    },
+    {
+     "line": 51,
+     "onset": 93.99,
+     "onset_src": "jamalt",
+     "span": [
+      94.39,
+      96.0
+     ]
+    },
+    {
+     "line": 52,
+     "onset": 96.0,
+     "onset_src": "jamalt",
+     "span": [
+      96.25,
+      97.03
+     ]
+    },
+    {
+     "line": 53,
+     "onset": 97.23,
+     "onset_src": "jamalt",
+     "span": [
+      99.44,
+      100.23
+     ]
+    },
+    {
+     "line": 54,
+     "onset": 99.21,
+     "onset_src": "jamalt",
+     "span": [
+      99.21,
+      100.23
+     ]
+    },
+    {
+     "line": 55,
+     "onset": 100.44,
+     "onset_src": "jamalt",
+     "span": [
+      100.78,
+      102.4
+     ]
+    },
+    {
+     "line": 56,
+     "onset": 102.4,
+     "onset_src": "jamalt",
+     "span": [
+      102.4,
+      103.41
+     ]
+    },
+    {
+     "line": 57,
+     "onset": 103.61,
+     "onset_src": "jamalt",
+     "span": [
+      103.61,
+      105.17
+     ]
+    },
+    {
+     "line": 58,
+     "onset": 105.58,
+     "onset_src": "jamalt",
+     "span": [
+      105.58,
+      106.65
+     ]
+    },
+    {
+     "line": 59,
+     "onset": 106.84,
+     "onset_src": "jamalt",
+     "span": [
+      106.84,
+      108.28
+     ]
+    },
+    {
+     "line": 60,
+     "onset": 108.77,
+     "onset_src": "jamalt",
+     "span": [
+      108.77,
+      109.85
+     ]
+    },
+    {
+     "line": 61,
+     "onset": 110.01,
+     "onset_src": "jamalt",
+     "span": [
+      110.01,
+      111.46
+     ]
+    },
+    {
+     "line": 62,
+     "onset": 112.0,
+     "onset_src": "jamalt",
+     "span": [
+      112.0,
+      113.06
+     ]
+    },
+    {
+     "line": 63,
+     "onset": 113.18,
+     "onset_src": "jamalt",
+     "span": [
+      113.18,
+      114.65
+     ]
+    },
+    {
+     "line": 64,
+     "onset": 118.39,
+     "onset_src": "jamalt",
+     "span": [
+      118.39,
+      119.72
+     ]
+    },
+    {
+     "line": 65,
+     "onset": 119.98,
+     "onset_src": "jamalt",
+     "span": [
+      119.98,
+      120.8
+     ]
+    },
+    {
+     "line": 66,
+     "onset": 121.52,
+     "onset_src": "jamalt",
+     "span": [
+      121.52,
+      122.98
+     ]
+    },
+    {
+     "line": 67,
+     "onset": 123.16,
+     "onset_src": "jamalt",
+     "span": [
+      123.16,
+      123.96
+     ]
+    },
+    {
+     "line": 68,
+     "onset": 124.73,
+     "onset_src": "jamalt",
+     "span": [
+      124.73,
+      126.16
+     ]
+    },
+    {
+     "line": 69,
+     "onset": 126.37,
+     "onset_src": "jamalt",
+     "span": [
+      126.37,
+      127.18
+     ]
+    },
+    {
+     "line": 70,
+     "onset": 128.04,
+     "onset_src": "jamalt",
+     "span": [
+      128.03,
+      129.3
+     ]
+    },
+    {
+     "line": 71,
+     "onset": 129.3,
+     "onset_src": "jamalt",
+     "span": [
+      129.3,
+      130.91
+     ]
+    },
+    {
+     "line": 72,
+     "onset": 130.91,
+     "onset_src": "jamalt",
+     "span": [
+      130.91,
+      132.43
+     ]
+    },
+    {
+     "line": 73,
+     "onset": 132.52,
+     "onset_src": "jamalt",
+     "span": [
+      132.52,
+      134.13
+     ]
+    },
+    {
+     "line": 74,
+     "onset": 134.13,
+     "onset_src": "jamalt",
+     "span": [
+      134.13,
+      134.44
+     ]
+    },
+    {
+     "line": 75,
+     "onset": 135.17,
+     "onset_src": "jamalt",
+     "span": [
+      135.17,
+      136.41
+     ]
+    },
+    {
+     "line": 76,
+     "onset": 136.76,
+     "onset_src": "jamalt",
+     "span": [
+      136.76,
+      138.18
+     ]
+    },
+    {
+     "line": 77,
+     "onset": 138.32,
+     "onset_src": "jamalt",
+     "span": [
+      138.32,
+      139.68
+     ]
+    },
+    {
+     "line": 78,
+     "onset": 139.68,
+     "onset_src": "jamalt",
+     "span": [
+      139.68,
+      140.91
+     ]
+    },
+    {
+     "line": 79,
+     "onset": 140.91,
+     "onset_src": "jamalt",
+     "span": [
+      141.08,
+      141.84
+     ]
+    },
+    {
+     "line": 80,
+     "onset": 142.02,
+     "onset_src": "jamalt",
+     "span": [
+      144.24,
+      145.06
+     ]
+    },
+    {
+     "line": 81,
+     "onset": 144.04,
+     "onset_src": "jamalt",
+     "span": [
+      144.04,
+      145.06
+     ]
+    },
+    {
+     "line": 82,
+     "onset": 145.21,
+     "onset_src": "jamalt",
+     "span": [
+      145.63,
+      147.18
+     ]
+    },
+    {
+     "line": 83,
+     "onset": 147.18,
+     "onset_src": "jamalt",
+     "span": [
+      147.44,
+      148.23
+     ]
+    },
+    {
+     "line": 84,
+     "onset": 148.43,
+     "onset_src": "jamalt",
+     "span": [
+      150.64,
+      151.44
+     ]
+    },
+    {
+     "line": 85,
+     "onset": 150.43,
+     "onset_src": "jamalt",
+     "span": [
+      150.43,
+      151.44
+     ]
+    },
+    {
+     "line": 86,
+     "onset": 151.62,
+     "onset_src": "jamalt",
+     "span": [
+      152.0,
+      153.6
+     ]
+    },
+    {
+     "line": 87,
+     "onset": 153.6,
+     "onset_src": "jamalt",
+     "span": [
+      153.6,
+      154.65
+     ]
+    },
+    {
+     "line": 88,
+     "onset": 154.82,
+     "onset_src": "jamalt",
+     "span": [
+      154.81,
+      156.26
+     ]
+    },
+    {
+     "line": 89,
+     "onset": 156.78,
+     "onset_src": "jamalt",
+     "span": [
+      156.78,
+      157.84
+     ]
+    },
+    {
+     "line": 90,
+     "onset": 158.0,
+     "onset_src": "jamalt",
+     "span": [
+      158.0,
+      159.44
+     ]
+    },
+    {
+     "line": 91,
+     "onset": 160.0,
+     "onset_src": "jamalt",
+     "span": [
+      160.0,
+      161.02
+     ]
+    },
+    {
+     "line": 92,
+     "onset": 161.19,
+     "onset_src": "jamalt",
+     "span": [
+      161.19,
+      162.65
+     ]
+    },
+    {
+     "line": 93,
+     "onset": 163.19,
+     "onset_src": "jamalt",
+     "span": [
+      163.19,
+      164.26
+     ]
+    },
+    {
+     "line": 94,
+     "onset": 164.42,
+     "onset_src": "jamalt",
+     "span": [
+      164.42,
+      165.83
+     ]
+    }
+   ],
+   "backing": [
+    {
+     "line": 25,
+     "k": 0,
+     "kind": "words",
+     "on": 53.99,
+     "on_src": "jamendo",
+     "off": 54.39,
+     "off_src": "jamendo",
+     "concurrent": false
+    },
+    {
+     "line": 27,
+     "k": 0,
+     "kind": "words",
+     "on": 57.23,
+     "on_src": "jamendo",
+     "off": 57.59,
+     "off_src": "jamendo",
+     "concurrent": false
+    },
+    {
+     "line": 29,
+     "k": 0,
+     "kind": "words",
+     "on": 60.42,
+     "on_src": "jamendo",
+     "off": 60.81,
+     "off_src": "jamendo",
+     "concurrent": false
+    },
+    {
+     "line": 31,
+     "k": 0,
+     "kind": "words",
+     "on": 63.57,
+     "on_src": "jamendo",
+     "off": 64.56,
+     "off_src": "jamendo",
+     "concurrent": false
+    },
+    {
+     "line": 57,
+     "k": 0,
+     "kind": "words",
+     "on": 105.17,
+     "on_src": "jamendo",
+     "off": 105.58,
+     "off_src": "jamendo",
+     "concurrent": false
+    },
+    {
+     "line": 59,
+     "k": 0,
+     "kind": "words",
+     "on": 108.41,
+     "on_src": "jamendo",
+     "off": 108.77,
+     "off_src": "jamendo",
+     "concurrent": false
+    },
+    {
+     "line": 61,
+     "k": 0,
+     "kind": "words",
+     "on": 111.63,
+     "on_src": "jamendo",
+     "off": 112.0,
+     "off_src": "jamendo",
+     "concurrent": false
+    },
+    {
+     "line": 63,
+     "k": 0,
+     "kind": "words",
+     "on": 114.78,
+     "on_src": "jamendo",
+     "off": 115.72,
+     "off_src": "jamendo",
+     "concurrent": false
+    },
+    {
+     "line": 65,
+     "k": 0,
+     "kind": "words",
+     "on": 120.95,
+     "on_src": "eye",
+     "off": 121.87,
+     "off_src": "jamalt-edge",
+     "concurrent": true
+    },
+    {
+     "line": 67,
+     "k": 0,
+     "kind": "words",
+     "on": null,
+     "on_src": null,
+     "off": 125.1,
+     "off_src": "jamalt-edge",
+     "concurrent": null
+    },
+    {
+     "line": 69,
+     "k": 0,
+     "kind": "words",
+     "on": null,
+     "on_src": null,
+     "off": 128.39,
+     "off_src": "jamalt-edge",
+     "concurrent": null
+    },
+    {
+     "line": 88,
+     "k": 0,
+     "kind": "words",
+     "on": 156.39,
+     "on_src": "jamendo",
+     "off": 156.78,
+     "off_src": "jamendo",
+     "concurrent": false
+    },
+    {
+     "line": 90,
+     "k": 0,
+     "kind": "words",
+     "on": 159.64,
+     "on_src": "jamendo",
+     "off": 160.0,
+     "off_src": "jamendo",
+     "concurrent": false
+    },
+    {
+     "line": 92,
+     "k": 0,
+     "kind": "words",
+     "on": 162.85,
+     "on_src": "jamendo",
+     "off": 163.19,
+     "off_src": "jamendo",
+     "concurrent": false
+    },
+    {
+     "line": 94,
+     "k": 0,
+     "kind": "words",
+     "on": 165.96,
+     "on_src": "jamendo",
+     "off": 166.69,
+     "off_src": "jamendo",
+     "concurrent": false
+    }
+   ]
+  },
+  "hila": {
+   "id": "JamendoLyrics / Jam-ALT HILA_-_Give_Me_the_Same",
+   "leads": [
+    {
+     "line": 0,
+     "onset": 18.62,
+     "onset_src": "jamalt",
+     "span": [
+      18.62,
+      19.87
+     ]
+    },
+    {
+     "line": 1,
+     "onset": 20.84,
+     "onset_src": "jamalt",
+     "span": [
+      20.84,
+      22.13
+     ]
+    },
+    {
+     "line": 2,
+     "onset": 23.02,
+     "onset_src": "jamalt",
+     "span": [
+      23.02,
+      24.42
+     ]
+    },
+    {
+     "line": 3,
+     "onset": 27.46,
+     "onset_src": "jamalt",
+     "span": [
+      27.46,
+      28.66
+     ]
+    },
+    {
+     "line": 4,
+     "onset": 29.48,
+     "onset_src": "jamalt",
+     "span": [
+      29.48,
+      30.88
+     ]
+    },
+    {
+     "line": 5,
+     "onset": 31.94,
+     "onset_src": "jamalt",
+     "span": [
+      31.94,
+      33.42
+     ]
+    },
+    {
+     "line": 6,
+     "onset": 36.19,
+     "onset_src": "jamalt",
+     "span": [
+      36.19,
+      37.86
+     ]
+    },
+    {
+     "line": 7,
+     "onset": 38.45,
+     "onset_src": "jamalt",
+     "span": [
+      38.45,
+      40.1
+     ]
+    },
+    {
+     "line": 8,
+     "onset": 40.97,
+     "onset_src": "jamalt",
+     "span": [
+      40.97,
+      42.31
+     ]
+    },
+    {
+     "line": 9,
+     "onset": 44.42,
+     "onset_src": "jamalt",
+     "span": [
+      44.42,
+      49.46
+     ]
+    },
+    {
+     "line": 10,
+     "onset": 50.48,
+     "onset_src": "jamalt",
+     "span": [
+      50.48,
+      52.56
+     ]
+    },
+    {
+     "line": 11,
+     "onset": 53.57,
+     "onset_src": "jamalt",
+     "span": [
+      53.57,
+      54.83
+     ]
+    },
+    {
+     "line": 12,
+     "onset": 55.24,
+     "onset_src": "jamalt",
+     "span": [
+      55.24,
+      60.98
+     ]
+    },
+    {
+     "line": 14,
+     "onset": 62.52,
+     "onset_src": "jamalt",
+     "span": [
+      62.52,
+      69.6
+     ]
+    },
+    {
+     "line": 16,
+     "onset": 71.29,
+     "onset_src": "jamalt",
+     "span": [
+      71.29,
+      74.63
+     ]
+    },
+    {
+     "line": 17,
+     "onset": 75.79,
+     "onset_src": "jamalt",
+     "span": [
+      75.79,
+      79.03
+     ]
+    },
+    {
+     "line": 18,
+     "onset": 79.64,
+     "onset_src": "jamalt",
+     "span": [
+      79.64,
+      85.19
+     ]
+    },
+    {
+     "line": 19,
+     "onset": 86.0,
+     "onset_src": "jamalt",
+     "span": [
+      86.0,
+      88.37
+     ]
+    },
+    {
+     "line": 20,
+     "onset": 91.89,
+     "onset_src": "jamalt",
+     "span": [
+      91.89,
+      93.36
+     ]
+    },
+    {
+     "line": 21,
+     "onset": 94.46,
+     "onset_src": "jamalt",
+     "span": [
+      94.46,
+      95.7
+     ]
+    },
+    {
+     "line": 22,
+     "onset": 96.29,
+     "onset_src": "jamalt",
+     "span": [
+      96.29,
+      97.8
+     ]
+    },
+    {
+     "line": 23,
+     "onset": 98.42,
+     "onset_src": "jamalt",
+     "span": [
+      98.42,
+      99.82
+     ]
+    },
+    {
+     "line": 24,
+     "onset": 100.69,
+     "onset_src": "jamalt",
+     "span": [
+      100.69,
+      102.51
+     ]
+    },
+    {
+     "line": 25,
+     "onset": 103.06,
+     "onset_src": "jamalt",
+     "span": [
+      103.06,
+      105.16
+     ]
+    },
+    {
+     "line": 26,
+     "onset": 107.44,
+     "onset_src": "jamalt",
+     "span": [
+      107.44,
+      108.98
+     ]
+    },
+    {
+     "line": 27,
+     "onset": 109.87,
+     "onset_src": "jamalt",
+     "span": [
+      109.87,
+      111.15
+     ]
+    },
+    {
+     "line": 28,
+     "onset": 112.12,
+     "onset_src": "jamalt",
+     "span": [
+      112.12,
+      113.78
+     ]
+    },
+    {
+     "line": 29,
+     "onset": 115.33,
+     "onset_src": "jamalt",
+     "span": [
+      115.33,
+      120.37
+     ]
+    },
+    {
+     "line": 30,
+     "onset": 121.74,
+     "onset_src": "jamalt",
+     "span": [
+      121.74,
+      124.13
+     ]
+    },
+    {
+     "line": 31,
+     "onset": 124.66,
+     "onset_src": "jamalt",
+     "span": [
+      124.66,
+      125.94
+     ]
+    },
+    {
+     "line": 32,
+     "onset": 126.34,
+     "onset_src": "jamalt",
+     "span": [
+      126.34,
+      131.98
+     ]
+    },
+    {
+     "line": 34,
+     "onset": 133.55,
+     "onset_src": "jamalt",
+     "span": [
+      133.55,
+      140.74
+     ]
+    },
+    {
+     "line": 35,
+     "onset": 141.17,
+     "onset_src": "jamalt",
+     "span": [
+      141.17,
+      142.27
+     ]
+    },
+    {
+     "line": 36,
+     "onset": 142.54,
+     "onset_src": "jamalt",
+     "span": [
+      142.54,
+      145.87
+     ]
+    },
+    {
+     "line": 37,
+     "onset": 146.89,
+     "onset_src": "jamalt",
+     "span": [
+      146.89,
+      150.14
+     ]
+    },
+    {
+     "line": 38,
+     "onset": 150.83,
+     "onset_src": "jamalt",
+     "span": [
+      150.83,
+      156.1
+     ]
+    },
+    {
+     "line": 39,
+     "onset": 157.13,
+     "onset_src": "jamalt",
+     "span": [
+      157.13,
+      159.41
+     ]
+    },
+    {
+     "line": 40,
+     "onset": 160.59,
+     "onset_src": "jamalt",
+     "span": [
+      160.59,
+      165.08
+     ]
+    },
+    {
+     "line": 42,
+     "onset": 169.23,
+     "onset_src": "jamalt",
+     "span": [
+      169.23,
+      173.75
+     ]
+    },
+    {
+     "line": 44,
+     "onset": 177.94,
+     "onset_src": "jamalt",
+     "span": [
+      177.94,
+      181.15
+     ]
+    },
+    {
+     "line": 45,
+     "onset": 182.48,
+     "onset_src": "jamalt",
+     "span": [
+      182.48,
+      184.72
+     ]
+    },
+    {
+     "line": 46,
+     "onset": 186.58,
+     "onset_src": "jamalt",
+     "span": [
+      186.58,
+      191.98
+     ]
+    },
+    {
+     "line": 47,
+     "onset": 192.65,
+     "onset_src": "jamalt",
+     "span": [
+      192.65,
+      195.8
+     ]
+    },
+    {
+     "line": 48,
+     "onset": 195.81,
+     "onset_src": "jamalt",
+     "span": [
+      195.8,
+      197.28
+     ]
+    },
+    {
+     "line": 49,
+     "onset": 197.49,
+     "onset_src": "jamalt",
+     "span": [
+      197.49,
+      203.25
+     ]
+    },
+    {
+     "line": 51,
+     "onset": 204.74,
+     "onset_src": "jamalt",
+     "span": [
+      204.74,
+      210.68
+     ]
+    },
+    {
+     "line": 53,
+     "onset": 213.51,
+     "onset_src": "jamalt",
+     "span": [
+      213.51,
+      216.92
+     ]
+    },
+    {
+     "line": 54,
+     "onset": 218.02,
+     "onset_src": "jamalt",
+     "span": [
+      218.03,
+      220.71
+     ]
+    },
+    {
+     "line": 55,
+     "onset": 221.93,
+     "onset_src": "jamalt",
+     "span": [
+      221.93,
+      227.84
+     ]
+    },
+    {
+     "line": 56,
+     "onset": 228.3,
+     "onset_src": "jamalt",
+     "span": [
+      228.3,
+      230.54
+     ]
+    }
+   ],
+   "backing": [
+    {
+     "line": 13,
+     "k": 0,
+     "kind": "words",
+     "on": 61.11,
+     "on_src": "jamalt",
+     "off": 62.14,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 15,
+     "k": 0,
+     "kind": "words",
+     "on": 69.95,
+     "on_src": "jamalt",
+     "off": 71.12,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 33,
+     "k": 0,
+     "kind": "words",
+     "on": 132.21,
+     "on_src": "jamalt",
+     "off": 133.38,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 41,
+     "k": 0,
+     "kind": "words",
+     "on": 165.26,
+     "on_src": "jamalt",
+     "off": 168.96,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 43,
+     "k": 0,
+     "kind": "words",
+     "on": 173.94,
+     "on_src": "jamalt",
+     "off": 177.48,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 44,
+     "k": 0,
+     "kind": "words",
+     "on": 181.33,
+     "on_src": "jamendo",
+     "off": 182.48,
+     "off_src": "jamendo",
+     "concurrent": false
+    },
+    {
+     "line": 50,
+     "k": 0,
+     "kind": "words",
+     "on": 203.34,
+     "on_src": "jamalt",
+     "off": 204.74,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 52,
+     "k": 0,
+     "kind": "words",
+     "on": 212.21,
+     "on_src": "jamalt",
+     "off": 213.42,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 53,
+     "k": 0,
+     "kind": "words",
+     "on": 215.93,
+     "on_src": "jamendo",
+     "off": 218.03,
+     "off_src": "jamendo",
+     "concurrent": true
+    },
+    {
+     "line": 54,
+     "k": 0,
+     "kind": "vocable",
+     "on": 220.99,
+     "on_src": "jamendo",
+     "off": 221.56,
+     "off_src": "jamendo",
+     "concurrent": false
+    }
+   ]
+  },
+  "color-out": {
+   "id": "JamendoLyrics / Jam-ALT Color_Out_-_Falling_Star",
+   "leads": [
+    {
+     "line": 0,
+     "onset": 13.7,
+     "onset_src": "jamalt",
+     "span": [
+      13.7,
+      17.75
+     ]
+    },
+    {
+     "line": 1,
+     "onset": 19.59,
+     "onset_src": "jamalt",
+     "span": [
+      19.59,
+      22.78
+     ]
+    },
+    {
+     "line": 2,
+     "onset": 25.61,
+     "onset_src": "jamalt",
+     "span": [
+      25.61,
+      31.18
+     ]
+    },
+    {
+     "line": 3,
+     "onset": 31.93,
+     "onset_src": "jamalt",
+     "span": [
+      31.92,
+      34.45
+     ]
+    },
+    {
+     "line": 4,
+     "onset": 37.62,
+     "onset_src": "jamalt",
+     "span": null
+    },
+    {
+     "line": 5,
+     "onset": 43.68,
+     "onset_src": "jamalt",
+     "span": [
+      43.68,
+      46.39
+     ]
+    },
+    {
+     "line": 6,
+     "onset": 49.55,
+     "onset_src": "jamalt",
+     "span": [
+      49.62,
+      53.26
+     ]
+    },
+    {
+     "line": 7,
+     "onset": 53.52,
+     "onset_src": "jamalt",
+     "span": [
+      53.52,
+      55.19
+     ]
+    },
+    {
+     "line": 8,
+     "onset": 55.62,
+     "onset_src": "jamalt",
+     "span": [
+      55.62,
+      58.26
+     ]
+    },
+    {
+     "line": 9,
+     "onset": 60.37,
+     "onset_src": "jamalt",
+     "span": [
+      60.65,
+      64.54
+     ]
+    },
+    {
+     "line": 10,
+     "onset": 64.84,
+     "onset_src": "jamalt",
+     "span": [
+      64.84,
+      67.36
+     ]
+    },
+    {
+     "line": 11,
+     "onset": 67.52,
+     "onset_src": "jamalt",
+     "span": [
+      67.52,
+      71.19
+     ]
+    },
+    {
+     "line": 12,
+     "onset": 72.1,
+     "onset_src": "jamalt",
+     "span": [
+      72.23,
+      76.5
+     ]
+    },
+    {
+     "line": 13,
+     "onset": 76.79,
+     "onset_src": "jamalt",
+     "span": [
+      76.79,
+      79.68
+     ]
+    },
+    {
+     "line": 14,
+     "onset": 79.94,
+     "onset_src": "jamalt",
+     "span": [
+      79.94,
+      82.58
+     ]
+    },
+    {
+     "line": 15,
+     "onset": 84.14,
+     "onset_src": "jamalt",
+     "span": [
+      84.14,
+      87.92
+     ]
+    },
+    {
+     "line": 16,
+     "onset": 88.57,
+     "onset_src": "jamalt",
+     "span": [
+      88.57,
+      91.3
+     ]
+    },
+    {
+     "line": 17,
+     "onset": 91.61,
+     "onset_src": "jamalt",
+     "span": [
+      91.61,
+      92.12
+     ]
+    },
+    {
+     "line": 18,
+     "onset": 95.99,
+     "onset_src": "jamalt",
+     "span": [
+      95.99,
+      100.23
+     ]
+    },
+    {
+     "line": 19,
+     "onset": 100.72,
+     "onset_src": "jamalt",
+     "span": [
+      100.72,
+      103.42
+     ]
+    },
+    {
+     "line": 20,
+     "onset": 103.64,
+     "onset_src": "jamalt",
+     "span": [
+      103.64,
+      106.4
+     ]
+    },
+    {
+     "line": 21,
+     "onset": 108.06,
+     "onset_src": "jamalt",
+     "span": [
+      108.51,
+      112.46
+     ]
+    },
+    {
+     "line": 22,
+     "onset": 112.81,
+     "onset_src": "jamalt",
+     "span": [
+      112.81,
+      115.23
+     ]
+    },
+    {
+     "line": 23,
+     "onset": 115.61,
+     "onset_src": "jamalt",
+     "span": [
+      115.61,
+      119.43
+     ]
+    },
+    {
+     "line": 24,
+     "onset": 120.06,
+     "onset_src": "jamalt",
+     "span": [
+      120.06,
+      123.23
+     ]
+    },
+    {
+     "line": 25,
+     "onset": 123.33,
+     "onset_src": "jamalt",
+     "span": [
+      123.33,
+      126.37
+     ]
+    },
+    {
+     "line": 26,
+     "onset": 126.52,
+     "onset_src": "jamalt",
+     "span": [
+      126.51,
+      130.33
+     ]
+    },
+    {
+     "line": 27,
+     "onset": 130.63,
+     "onset_src": "jamalt",
+     "span": [
+      130.63,
+      133.78
+     ]
+    },
+    {
+     "line": 28,
+     "onset": 156.07,
+     "onset_src": "jamalt",
+     "span": [
+      156.67,
+      157.62
+     ]
+    },
+    {
+     "line": 29,
+     "onset": 162.18,
+     "onset_src": "jamalt",
+     "span": [
+      162.55,
+      163.61
+     ]
+    },
+    {
+     "line": 30,
+     "onset": 168.17,
+     "onset_src": "jamalt",
+     "span": [
+      168.69,
+      171.4
+     ]
+    },
+    {
+     "line": 31,
+     "onset": 172.79,
+     "onset_src": "jamalt",
+     "span": null
+    },
+    {
+     "line": 32,
+     "onset": 175.45,
+     "onset_src": "jamalt",
+     "span": [
+      175.45,
+      178.28
+     ]
+    },
+    {
+     "line": 33,
+     "onset": 180.06,
+     "onset_src": "jamalt",
+     "span": [
+      180.16,
+      184.42
+     ]
+    },
+    {
+     "line": 34,
+     "onset": 184.85,
+     "onset_src": "jamalt",
+     "span": [
+      184.85,
+      187.74
+     ]
+    },
+    {
+     "line": 35,
+     "onset": 188.03,
+     "onset_src": "jamalt",
+     "span": [
+      188.03,
+      190.41
+     ]
+    },
+    {
+     "line": 36,
+     "onset": 190.7,
+     "onset_src": "jamalt",
+     "span": [
+      190.7,
+      194.92
+     ]
+    }
+   ],
+   "backing": [
+    {
+     "line": 4,
+     "k": 0,
+     "kind": "words",
+     "on": 41.6,
+     "on_src": "eye",
+     "off": null,
+     "off_src": null,
+     "concurrent": null
+    },
+    {
+     "line": 5,
+     "k": 0,
+     "kind": "words",
+     "on": 46.45,
+     "on_src": "eye",
+     "off": 47.92,
+     "off_src": "jamalt-edge",
+     "concurrent": false
+    },
+    {
+     "line": 8,
+     "k": 0,
+     "kind": "words",
+     "on": 58.3,
+     "on_src": "eye",
+     "off": 60.08,
+     "off_src": "jamalt-edge",
+     "concurrent": false
+    },
+    {
+     "line": 17,
+     "k": 0,
+     "kind": "words",
+     "on": null,
+     "on_src": null,
+     "off": 95.86,
+     "off_src": "jamalt-edge",
+     "concurrent": null
+    },
+    {
+     "line": 20,
+     "k": 0,
+     "kind": "words",
+     "on": 106.45,
+     "on_src": "eye",
+     "off": 107.8,
+     "off_src": "jamalt-edge",
+     "concurrent": false
+    },
+    {
+     "line": 28,
+     "k": 0,
+     "kind": "words",
+     "on": 157.62,
+     "on_src": "eye",
+     "off": 160.97,
+     "off_src": "jamalt-edge",
+     "concurrent": false
+    },
+    {
+     "line": 29,
+     "k": 0,
+     "kind": "words",
+     "on": null,
+     "on_src": null,
+     "off": 168.17,
+     "off_src": "jamalt-edge",
+     "concurrent": null
+    },
+    {
+     "line": 30,
+     "k": 0,
+     "kind": "words",
+     "on": 171.55,
+     "on_src": "eye",
+     "off": 173.94,
+     "off_src": "jamalt-edge",
+     "concurrent": false
+    },
+    {
+     "line": 31,
+     "k": 0,
+     "kind": "words",
+     "on": null,
+     "on_src": null,
+     "off": null,
+     "off_src": null,
+     "concurrent": null
+    },
+    {
+     "line": 32,
+     "k": 0,
+     "kind": "words",
+     "on": 178.6,
+     "on_src": "eye",
+     "off": 183.39,
+     "off_src": "jamalt-edge",
+     "concurrent": true
+    }
+   ]
+  },
+  "rxbyn": {
+   "id": "JamendoLyrics / Jam-ALT Rxbyn_-_Bad_Side",
+   "leads": [
+    {
+     "line": 0,
+     "onset": 8.76,
+     "onset_src": "jamalt",
+     "span": [
+      8.76,
+      10.27
+     ]
+    },
+    {
+     "line": 1,
+     "onset": 10.27,
+     "onset_src": "jamalt",
+     "span": [
+      10.27,
+      14.08
+     ]
+    },
+    {
+     "line": 2,
+     "onset": 17.38,
+     "onset_src": "jamalt",
+     "span": [
+      17.38,
+      19.08
+     ]
+    },
+    {
+     "line": 3,
+     "onset": 19.08,
+     "onset_src": "jamalt",
+     "span": [
+      19.08,
+      21.27
+     ]
+    },
+    {
+     "line": 4,
+     "onset": 21.27,
+     "onset_src": "jamalt",
+     "span": [
+      21.27,
+      24.92
+     ]
+    },
+    {
+     "line": 5,
+     "onset": 25.93,
+     "onset_src": "jamalt",
+     "span": [
+      25.93,
+      27.44
+     ]
+    },
+    {
+     "line": 6,
+     "onset": 27.44,
+     "onset_src": "jamalt",
+     "span": [
+      27.44,
+      29.12
+     ]
+    },
+    {
+     "line": 7,
+     "onset": 29.18,
+     "onset_src": "jamalt",
+     "span": [
+      29.18,
+      32.95
+     ]
+    },
+    {
+     "line": 8,
+     "onset": 34.58,
+     "onset_src": "jamalt",
+     "span": [
+      34.58,
+      36.56
+     ]
+    },
+    {
+     "line": 9,
+     "onset": 36.56,
+     "onset_src": "jamalt",
+     "span": [
+      36.56,
+      38.73
+     ]
+    },
+    {
+     "line": 10,
+     "onset": 38.73,
+     "onset_src": "jamalt",
+     "span": [
+      38.73,
+      39.78
+     ]
+    },
+    {
+     "line": 11,
+     "onset": 40.78,
+     "onset_src": "jamalt",
+     "span": [
+      40.78,
+      43.29
+     ]
+    },
+    {
+     "line": 12,
+     "onset": 43.29,
+     "onset_src": "jamalt",
+     "span": [
+      43.29,
+      44.79
+     ]
+    },
+    {
+     "line": 13,
+     "onset": 44.87,
+     "onset_src": "jamalt",
+     "span": [
+      44.87,
+      47.1
+     ]
+    },
+    {
+     "line": 14,
+     "onset": 47.19,
+     "onset_src": "jamalt",
+     "span": [
+      47.19,
+      49.33
+     ]
+    },
+    {
+     "line": 15,
+     "onset": 50.19,
+     "onset_src": "jamalt",
+     "span": [
+      50.19,
+      52.11
+     ]
+    },
+    {
+     "line": 16,
+     "onset": 52.11,
+     "onset_src": "jamalt",
+     "span": [
+      52.11,
+      53.51
+     ]
+    },
+    {
+     "line": 17,
+     "onset": 53.59,
+     "onset_src": "jamalt",
+     "span": [
+      53.58,
+      55.62
+     ]
+    },
+    {
+     "line": 18,
+     "onset": 55.88,
+     "onset_src": "jamalt",
+     "span": [
+      55.88,
+      57.96
+     ]
+    },
+    {
+     "line": 19,
+     "onset": 58.62,
+     "onset_src": "jamalt",
+     "span": [
+      58.62,
+      61.24
+     ]
+    },
+    {
+     "line": 20,
+     "onset": 61.24,
+     "onset_src": "jamalt",
+     "span": [
+      61.24,
+      61.69
+     ]
+    },
+    {
+     "line": 21,
+     "onset": 64.08,
+     "onset_src": "jamalt",
+     "span": [
+      64.08,
+      65.8
+     ]
+    },
+    {
+     "line": 22,
+     "onset": 68.31,
+     "onset_src": "jamalt",
+     "span": [
+      68.31,
+      70.42
+     ]
+    },
+    {
+     "line": 23,
+     "onset": 72.58,
+     "onset_src": "jamalt",
+     "span": [
+      72.58,
+      74.87
+     ]
+    },
+    {
+     "line": 24,
+     "onset": 77.09,
+     "onset_src": "jamalt",
+     "span": [
+      77.09,
+      78.92
+     ]
+    },
+    {
+     "line": 25,
+     "onset": 79.2,
+     "onset_src": "jamalt",
+     "span": [
+      79.2,
+      81.21
+     ]
+    },
+    {
+     "line": 26,
+     "onset": 81.39,
+     "onset_src": "jamalt",
+     "span": [
+      81.39,
+      83.13
+     ]
+    },
+    {
+     "line": 27,
+     "onset": 83.01,
+     "onset_src": "jamalt",
+     "span": [
+      83.0,
+      84.48
+     ]
+    },
+    {
+     "line": 28,
+     "onset": 84.56,
+     "onset_src": "jamalt",
+     "span": [
+      84.56,
+      86.72
+     ]
+    },
+    {
+     "line": 29,
+     "onset": 86.72,
+     "onset_src": "jamalt",
+     "span": [
+      86.72,
+      90.35
+     ]
+    },
+    {
+     "line": 30,
+     "onset": 90.84,
+     "onset_src": "jamalt",
+     "span": [
+      90.84,
+      91.3
+     ]
+    },
+    {
+     "line": 31,
+     "onset": 91.38,
+     "onset_src": "jamalt",
+     "span": [
+      91.38,
+      93.06
+     ]
+    },
+    {
+     "line": 32,
+     "onset": 93.22,
+     "onset_src": "jamalt",
+     "span": [
+      93.22,
+      96.53
+     ]
+    },
+    {
+     "line": 33,
+     "onset": 97.66,
+     "onset_src": "jamalt",
+     "span": [
+      97.66,
+      99.67
+     ]
+    },
+    {
+     "line": 34,
+     "onset": 100.06,
+     "onset_src": "jamalt",
+     "span": [
+      100.06,
+      101.61
+     ]
+    },
+    {
+     "line": 35,
+     "onset": 101.61,
+     "onset_src": "jamalt",
+     "span": [
+      101.61,
+      103.39
+     ]
+    },
+    {
+     "line": 36,
+     "onset": 103.39,
+     "onset_src": "jamalt",
+     "span": [
+      103.39,
+      107.86
+     ]
+    },
+    {
+     "line": 37,
+     "onset": 108.39,
+     "onset_src": "jamalt",
+     "span": [
+      108.39,
+      110.72
+     ]
+    },
+    {
+     "line": 38,
+     "onset": 110.72,
+     "onset_src": "jamalt",
+     "span": [
+      110.72,
+      112.76
+     ]
+    },
+    {
+     "line": 39,
+     "onset": 112.76,
+     "onset_src": "jamalt",
+     "span": [
+      112.76,
+      113.98
+     ]
+    },
+    {
+     "line": 40,
+     "onset": 114.89,
+     "onset_src": "jamalt",
+     "span": [
+      114.89,
+      116.25
+     ]
+    },
+    {
+     "line": 41,
+     "onset": 117.48,
+     "onset_src": "jamalt",
+     "span": [
+      117.48,
+      119.04
+     ]
+    },
+    {
+     "line": 42,
+     "onset": 119.04,
+     "onset_src": "jamalt",
+     "span": [
+      119.04,
+      121.3
+     ]
+    },
+    {
+     "line": 43,
+     "onset": 121.36,
+     "onset_src": "jamalt",
+     "span": [
+      121.36,
+      123.59
+     ]
+    },
+    {
+     "line": 44,
+     "onset": 124.38,
+     "onset_src": "jamalt",
+     "span": [
+      124.38,
+      126.21
+     ]
+    },
+    {
+     "line": 45,
+     "onset": 126.21,
+     "onset_src": "jamalt",
+     "span": [
+      126.21,
+      127.68
+     ]
+    },
+    {
+     "line": 46,
+     "onset": 127.76,
+     "onset_src": "jamalt",
+     "span": [
+      127.76,
+      129.62
+     ]
+    },
+    {
+     "line": 47,
+     "onset": 130.03,
+     "onset_src": "jamalt",
+     "span": [
+      130.03,
+      132.09
+     ]
+    },
+    {
+     "line": 48,
+     "onset": 132.76,
+     "onset_src": "jamalt",
+     "span": [
+      132.75,
+      135.44
+     ]
+    },
+    {
+     "line": 49,
+     "onset": 135.44,
+     "onset_src": "jamalt",
+     "span": [
+      135.44,
+      135.94
+     ]
+    },
+    {
+     "line": 50,
+     "onset": 138.25,
+     "onset_src": "jamalt",
+     "span": [
+      138.25,
+      140.02
+     ]
+    },
+    {
+     "line": 51,
+     "onset": 142.61,
+     "onset_src": "jamalt",
+     "span": [
+      142.61,
+      144.6
+     ]
+    },
+    {
+     "line": 52,
+     "onset": 146.82,
+     "onset_src": "jamalt",
+     "span": [
+      146.82,
+      149.04
+     ]
+    },
+    {
+     "line": 53,
+     "onset": 151.33,
+     "onset_src": "jamalt",
+     "span": [
+      151.33,
+      153.22
+     ]
+    },
+    {
+     "line": 54,
+     "onset": 153.38,
+     "onset_src": "jamalt",
+     "span": [
+      153.38,
+      155.39
+     ]
+    },
+    {
+     "line": 55,
+     "onset": 155.56,
+     "onset_src": "jamalt",
+     "span": [
+      155.56,
+      157.18
+     ]
+    },
+    {
+     "line": 58,
+     "onset": 160.07,
+     "onset_src": "jamalt",
+     "span": [
+      160.07,
+      161.57
+     ]
+    },
+    {
+     "line": 61,
+     "onset": 164.29,
+     "onset_src": "jamalt",
+     "span": [
+      164.34,
+      166.18
+     ]
+    },
+    {
+     "line": 64,
+     "onset": 168.8,
+     "onset_src": "jamalt",
+     "span": [
+      168.79,
+      170.34
+     ]
+    },
+    {
+     "line": 66,
+     "onset": 170.94,
+     "onset_src": "jamalt",
+     "span": [
+      170.94,
+      172.76
+     ]
+    },
+    {
+     "line": 68,
+     "onset": 172.99,
+     "onset_src": "jamalt",
+     "span": [
+      172.99,
+      174.56
+     ]
+    },
+    {
+     "line": 69,
+     "onset": 174.56,
+     "onset_src": "jamalt",
+     "span": [
+      174.56,
+      175.0
+     ]
+    },
+    {
+     "line": 70,
+     "onset": 177.49,
+     "onset_src": "jamalt",
+     "span": [
+      177.49,
+      179.45
+     ]
+    },
+    {
+     "line": 71,
+     "onset": 181.89,
+     "onset_src": "jamalt",
+     "span": [
+      181.89,
+      183.97
+     ]
+    },
+    {
+     "line": 72,
+     "onset": 186.24,
+     "onset_src": "jamalt",
+     "span": [
+      186.24,
+      187.92
+     ]
+    },
+    {
+     "line": 73,
+     "onset": 190.49,
+     "onset_src": "jamalt",
+     "span": [
+      190.49,
+      192.29
+     ]
+    },
+    {
+     "line": 74,
+     "onset": 194.88,
+     "onset_src": "jamalt",
+     "span": [
+      194.88,
+      199.32
+     ]
+    },
+    {
+     "line": 75,
+     "onset": 199.32,
+     "onset_src": "jamalt",
+     "span": [
+      199.32,
+      200.74
+     ]
+    },
+    {
+     "line": 76,
+     "onset": 203.96,
+     "onset_src": "jamalt",
+     "span": [
+      203.96,
+      205.06
+     ]
+    }
+   ],
+   "backing": [
+    {
+     "line": 56,
+     "k": 0,
+     "kind": "words",
+     "on": 157.08,
+     "on_src": "jamalt",
+     "off": 158.27,
+     "off_src": "jamalt",
+     "concurrent": false
+    },
+    {
+     "line": 57,
+     "k": 0,
+     "kind": "words",
+     "on": 158.33,
+     "on_src": "jamalt",
+     "off": 160.52,
+     "off_src": "jamalt",
+     "concurrent": true
+    },
+    {
+     "line": 59,
+     "k": 0,
+     "kind": "words",
+     "on": 160.7,
+     "on_src": "jamalt",
+     "off": 162.68,
+     "off_src": "jamalt",
+     "concurrent": true
+    },
+    {
+     "line": 60,
+     "k": 0,
+     "kind": "words",
+     "on": 163.68,
+     "on_src": "jamalt",
+     "off": 165.52,
+     "off_src": "jamalt",
+     "concurrent": true
+    },
+    {
+     "line": 62,
+     "k": 0,
+     "kind": "words",
+     "on": 165.52,
+     "on_src": "jamalt",
+     "off": 167.0,
+     "off_src": "jamalt",
+     "concurrent": true
+    },
+    {
+     "line": 63,
+     "k": 0,
+     "kind": "words",
+     "on": 167.0,
+     "on_src": "jamalt",
+     "off": 169.13,
+     "off_src": "jamalt",
+     "concurrent": true
+    },
+    {
+     "line": 65,
+     "k": 0,
+     "kind": "words",
+     "on": 169.39,
+     "on_src": "jamalt",
+     "off": 171.26,
+     "off_src": "jamalt",
+     "concurrent": true
+    },
+    {
+     "line": 67,
+     "k": 0,
+     "kind": "words",
+     "on": 172.24,
+     "on_src": "jamalt",
+     "off": 173.44,
+     "off_src": "jamalt",
+     "concurrent": true
+    }
+   ]
+  }
+ }
+}
