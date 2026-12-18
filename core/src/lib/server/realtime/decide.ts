@@ -86,6 +86,8 @@ export type PlayNotice = { key: NoticeWireKey; turnId: string; what?: GapPart };
 /** The notice an applied op sends: a break skip names its part (the gap before line 0 is the intro). */
 function noticeOf(op: PlaybackOp, turnId: string): { notice?: PlayNotice } {
 	if ('fromGap' in op && op.fromGap !== undefined) {
+		// Its Undo says nothing; the room drops the skip's notice instead.
+		if (op.op === 'play.seek' && op.undo) return {};
 		const what = op.op === 'play.skip' ? 'outro' : op.fromGap === 0 ? 'intro' : 'solo';
 		return { notice: { key: 'notice.skipGap', turnId, what } };
 	}
@@ -139,11 +141,16 @@ function sendsAsOwner(op: PlaybackOp, room: PlayRoom, actor: string): boolean {
 /** #5676 Skip a break: an op with `fromGap` checked against the gap it names, the same rule the phones show Skip by
  *  (`lyric-gaps.ts`). Stale unless the playhead is still in that gap with more than `SKIP_TAKEN_SEC` of it left. A seek
  *  lands where the server says; the outro has no line to land before, so its skip is `play.skip`, which ends the song
- *  under Who can skip (a seek past the last line would park the song at its end instead, #4538). */
+ *  under Who can skip (a seek past the last line would park the song at its end instead, #4538). A seek's Undo
+ *  (`undo`) goes back within the same gap, while the playhead hasn't reached its next line; the phone floors `toSec`. */
 function breakSkip(room: PlayRoom, op: PlaybackOp): PlaybackOp | Refused {
 	if (!('fromGap' in op) || op.fromGap === undefined) return op;
 	const b = room.breaks;
 	const gap = b ? skipGap(b.lines, b.durationSec, op.fromGap) : null;
+	if (op.op === 'play.seek' && op.undo) {
+		if (!b || !gap || b.positionSec < gap.from || b.positionSec >= gap.to) return { ok: false, code: 'stale' };
+		return op.toSec >= Math.floor(gap.from) && op.toSec < gap.to ? op : { ok: false, code: 'bad_request' };
+	}
 	if (!b || !gap || !inGap(gap, b.positionSec, SKIP_TAKEN_SEC)) return { ok: false, code: 'stale' };
 	if ((op.op === 'play.skip') !== (gap.next === b.lines.length)) return { ok: false, code: 'bad_request' };
 	return op.op === 'play.seek' ? { ...op, toSec: skipLanding(gap, b.onsetsMs) } : op;

@@ -110,6 +110,23 @@ describe('decide', () => {
 		});
 	});
 
+	test('an intro or solo Undo goes back to toSec in the same gap, while its next line hasn’t started', () => {
+		const undo = (toSec: number): PlaybackOp => ({ op: 'play.seek', turnId: 't1', toSec, fromGap: 2, undo: true });
+		expect(cmdOf(decide(room(breaks(60)), undo(52), 'theo'))).toEqual({
+			cmd: 'seek',
+			entryId: 't1',
+			positionSec: 52,
+			gap: true
+		});
+		// The next line has started, or the playhead is out of the gap: nothing to take back.
+		expect(decide(room(breaks(64)), undo(52), 'theo')).toEqual({ ok: false, code: 'stale' });
+		expect(decide(room(breaks(41)), undo(52), 'theo')).toEqual({ ok: false, code: 'stale' });
+		expect(decide(room(null), undo(52), 'theo')).toEqual({ ok: false, code: 'stale' });
+		// Never out of the gap it names.
+		expect(decide(room(breaks(60)), undo(30), 'theo')).toEqual({ ok: false, code: 'bad_request' });
+		expect(decide(room(breaks(60)), undo(64), 'theo')).toEqual({ ok: false, code: 'bad_request' });
+	});
+
 	test('an old turnId is stale before the gap is read', () => {
 		expect(decide(room(breaks(10)), { op: 'play.seek', turnId: 't0', toSec: 0, fromGap: 0 }, 'theo')).toEqual({
 			ok: false,
@@ -134,6 +151,9 @@ describe('the op guard', () => {
 		expect(parseRoomOp({ op: 'play.skip', turnId: 't1' })).toEqual({ op: 'play.skip', turnId: 't1' });
 		for (const fromGap of [-1, 1.5, '2', null])
 			expect(parseRoomOp({ op: 'play.seek', turnId: 't1', toSec: 3, fromGap })).toBeNull();
+		const undo: PlaybackOp = { op: 'play.seek', turnId: 't1', toSec: 3, fromGap: 2, undo: true };
+		expect(parseRoomOp(undo)).toEqual(undo);
+		expect(parseRoomOp({ ...undo, undo: 1 })).toBeNull();
 	});
 });
 
@@ -227,6 +247,22 @@ describe('the room (playback-cmd)', () => {
 			ok: true,
 			notice: { key: 'notice.skipGap', turnId: 'maya', what: 'intro' }
 		});
+	});
+
+	test('a solo skip’s Undo is the skip control too: whoever may skip may take it back, under the Pause lock', () => {
+		const back: PlaybackOp = { op: 'play.seek', turnId: 'maya', toSec: 52, fromGap: 2, undo: true };
+		const r = stage(52);
+		expect(r.run('theo', solo).ok).toBe(true);
+		r.gate.locks = ['skip'];
+		expect(r.run('ana', back)).toEqual({ ok: false, code: 'locked' });
+		r.gate.locks = ['playback'];
+		// No notice of its own: the room drops the skip’s.
+		expect(r.run('ana', back)).toEqual({ ok: true });
+		expect(r.state.playback.positionSec).toBe(52);
+		r.gate.locks = [];
+		expect(r.run('theo', solo).ok).toBe(true);
+		r.gate.whoCanSkip = 'singer';
+		expect(r.run('theo', back)).toEqual({ ok: false, code: 'not_yours' });
 	});
 
 	test('"Who can skip: the singer" holds every break skip, and leaves the singer’s own', () => {

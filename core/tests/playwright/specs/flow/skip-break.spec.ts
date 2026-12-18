@@ -96,11 +96,12 @@ test('H-05-AT-19: under the Skip lock the strip’s Skip is locked and opens “
 });
 
 // The PR's frames: SKIP_SHOTS=<dir> writes them; any other run skips this.
-test('frames: the break on Singing, You’re up and the drawer at 390 × 844', async ({ room }) => {
+test('frames: the break on Singing, You’re up and the drawer at 390 × 844, and at 320 wide', async ({ room }) => {
 	const dir = process.env.SKIP_SHOTS;
 	test.skip(!dir, 'SKIP_SHOTS not set');
 	const { guest } = await room.open('theo', { guest: '/turn', host: '/search', tv: '/tv' });
 	const page = guest.page;
+	const turnUrl = page.url();
 	await page.setViewportSize({ width: 390, height: 844 });
 	// Each load reloads too: the drawer reads the turn's doc once, before the first load turns its breaks on.
 	const shot = async (state: string, name: string) => {
@@ -119,4 +120,10 @@ test('frames: the break on Singing, You’re up and the drawer at 390 × 844', a
 	await shot('T-04/break-short', 'now-short');
 	await shot('T-04/outro', 'now-outro');
 	await shot('locked-skip,T-04/break', 'now-locked');
+	// The narrowest phone: the break row and its Skip still fit on one line.
+	await page.setViewportSize({ width: 320, height: 844 });
+	await shot('T-04/break', 'now-solo-320');
+	await page.goto(turnUrl);
+	await shot('singing,T-04/break', 'sing-solo-320');
+	await shot('youre-up-leadin-long', 'up-intro-320');
 });

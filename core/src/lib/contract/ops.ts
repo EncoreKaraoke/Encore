@@ -15,8 +15,9 @@ export type PlaybackOp =
 	| { op: 'play.end-mine'; turnId: string }
 	/** `fromGap` (#5676, Skip a break): a skip of the intro or a solo, the gap before line `fromGap`. The server works
 	 *  out where it lands (`lyric-gaps.ts skipLanding`), whatever `toSec` says, and refuses `stale` unless the playhead
-	 *  is still in that gap. */
-	| { op: 'play.seek'; turnId: string; toSec: number; fromGap?: number }
+	 *  is still in that gap. With `undo`, it is that skip's Undo: back to `toSec`, inside the same gap, while its next line
+	 *  hasn't started, under the same lock as the skip. */
+	| { op: 'play.seek'; turnId: string; toSec: number; fromGap?: number; undo?: boolean }
 	| { op: 'play.key'; turnId: string; keyShift: number }
 	| { op: 'play.guide'; turnId: string; level: number | null };
 
@@ -164,7 +165,12 @@ const OP_SHAPES: Record<RoomOp['op'], Shape> = {
 	'play.restart': {},
 	'play.skip': { ...turn, fromGap: { parse: index, optional: true } },
 	'play.end-mine': turn,
-	'play.seek': { ...turn, toSec: { parse: seconds }, fromGap: { parse: index, optional: true } },
+	'play.seek': {
+		...turn,
+		toSec: { parse: seconds },
+		fromGap: { parse: index, optional: true },
+		undo: { parse: bool, optional: true }
+	},
 	'play.key': { ...turn, keyShift: { parse: int } },
 	'play.guide': { ...turn, level: { parse: level } },
 	react: { ...turn, kind: { parse: oneOf(REACTIONS) } },

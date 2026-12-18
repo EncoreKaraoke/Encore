@@ -1088,8 +1088,11 @@ queue and playback state was actually lost.
       by default, and the host may lock it. Your own song's breaks are always yours. A joined duet partner may skip
       the intro and a solo, not the outro (DL-OWN-11).
     - Each skip tells the TV `notice.skipGap {by, what: 'intro' | 'solo' | 'outro'}`, "Jo skipped the solo". The
-      intro and a solo undo with the inverse `play.seek`, back to where the skip began, until the next line starts.
-      The outro undoes with Skip's `line.undo` token.
+      intro and a solo undo with `play.seek {turnId, toSec, fromGap: i, undo: true}`, back to where the skip began,
+      until the next line starts. It is the `skip` control like the skip, so whoever may skip may take it back. The
+      server keeps `toSec` but refuses `stale` once the playhead has left the gap, and `bad_request` for a `toSec`
+      outside it. It sends no notice and drops `notice.skipGap` from the TV. The outro undoes with Skip's `line.undo`
+      token, which drops it too.
     - The server refuses `stale` unless the playhead is still in that gap with more than 5 s left. A gap under 12 s,
       or lyrics not read yet, also read `stale`. An outro gap sent as a seek, or a solo sent as a skip, is
       `bad_request`.

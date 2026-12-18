@@ -3299,7 +3299,8 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
       under it. In the outro the count is to the song's end, under the last sung line. In a gap of 12 s or more,
       while more than 7 s are left, Skip intro / solo / outro sits under the count, inside the card, so nothing
       outside it moves. It sends `play.seek` or, for the outro, `play.skip`, each with `fromGap`
-      (`shell/skip-gap.ts`). A joined partner gets no Skip outro. You're up's lead-in shows Skip intro in Start's
+      (`shell/skip-gap.ts`); an intro or solo skip's Undo is the seek back, marked `undo` so it rides the Skip lock
+      too. A joined partner gets no Skip outro. You're up's lead-in shows Skip intro in Start's
       place when the lead-in is 12 s or more. Someone else's skip toasts "Jo skipped the solo", without Undo for now.
     - **Motion (#3694, as the TV's #3684):** `TurnLyric.svelte` wipes each word over its own time, with a WAAPI
       wipe-and-mirror pair on the word's own box (`fillWords` in `turn/singing.ts`). So a line starts unlit at its

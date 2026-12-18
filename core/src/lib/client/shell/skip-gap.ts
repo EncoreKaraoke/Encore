@@ -20,7 +20,8 @@ export function skipGap(v: GapView, refused?: (code: ErrorCode) => string | null
 		message: own && v.part === 'outro' ? '' : t.toast.skippedGap(v.part),
 		refusalCopy: (code) => (code === 'stale' ? null : refused?.(code)),
 		...(v.part !== 'outro' && {
-			inverse: { op: 'play.seek', turnId, toSec: was },
+			// Its Undo is a seek back in the same gap, under the Skip lock like the skip (`undo`).
+			inverse: { op: 'play.seek', turnId, toSec: was, fromGap: v.gap.next, undo: true },
 			inverseWhile: () =>
 				!!party.now && party.now.turnId === turnId && playheadSec(party.now, party.serverNow()) < v.gap.to
 		})
