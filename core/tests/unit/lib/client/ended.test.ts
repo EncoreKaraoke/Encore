@@ -44,7 +44,7 @@ test('S-07-AT-05: at late you did not sing, so you cheered everyone on', () => {
 	expect(quiet.facts?.night).toBe(`2 songs${SEP}2 singers`);
 });
 
-test('S-07-AT-11 (DL-BLD-317): one song by one singer with one cheer reads "1 cheer" and "1 person cheered"', () => {
+test('DL-BLD-317: one song by one singer with one cheer reads "1 cheer" and "1 person cheered"', () => {
 	const guest = liveSource(store('late', 'ended'))!;
 	const one = endedCopy({ ...guest, recap: { ...guest.recap!, songs: 1, singers: 1, cheers: 1 } });
 	expect(one.facts?.night).toBe(`1 song${SEP}1 singer${SEP}1 cheer`);
