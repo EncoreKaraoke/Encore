@@ -143,7 +143,7 @@
 		line-height: var(--enc-font-line-height-tight);
 		outline: none;
 	}
-	/* Two across at 390; one a row once two no longer fit, at 130 % text too (G-09 §3.3, auto-fill). */
+	/* Two across at 390; one a row once two no longer fit (G-09 §3.3, auto-fill). */
 	.btiles {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--enc-size-tile-rail) * 1.1)), 1fr));

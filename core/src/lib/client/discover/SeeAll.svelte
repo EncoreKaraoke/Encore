@@ -277,7 +277,7 @@
 	}
 	.rows {
 		display: grid;
-		/* No wider than the list: an `auto` column took a row's min-content, so at 130 % the Added pill ran its row
+		/* No wider than the list: an `auto` column took a row's min-content, so the Added pill could run its row
 		   past a 320 phone's edge (#4449). */
 		grid-template-columns: minmax(0, 1fr);
 		gap: var(--enc-space-2xs);

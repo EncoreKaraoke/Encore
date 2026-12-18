@@ -4,7 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
 import { startGallery, type Gallery } from '../playwright/world/gallery';
-import { quality, watchQuality, formatFailures, setBigText } from '../parity/quality';
+import { quality, watchQuality, formatFailures } from '../parity/quality';
 import { en } from '$lib/copy/en';
 
 /** `S08_SHOTS=<dir>` writes each quality(page) frame there, for the PR. */
@@ -63,10 +63,9 @@ test('S-08-AT-06: the copy names Alex; a cold load says Someone and Join again g
 	await expect(again(page)).toHaveAttribute('href', '/join');
 });
 
-test('S-08-AT-01: at 320 × 640 and 130 % text, Back to the start is in the viewport', async ({ page }) => {
+test('S-08-AT-01: at 320 × 640, Back to the start is in the viewport', async ({ page }) => {
 	await page.setViewportSize(VIEWPORTS.p320);
 	await open(page);
-	await setBigText(page, true);
 	await expect(start(page)).toBeInViewport({ ratio: 1 });
 });
 
@@ -107,13 +106,11 @@ test('S-08-AT-08: reduced motion, no animation runs', async ({ page }) => {
 });
 
 for (const [vp, size] of Object.entries(VIEWPORTS))
-	for (const big of [false, true])
-		test(`S-08-AT-02: quality(page) at ${vp}, text ${big ? 130 : 100} %`, async ({ page }) => {
-			await page.setViewportSize(size);
-			await watchQuality(page);
-			await open(page);
-			await setBigText(page, big);
-			const failures = await quality(page, { mainAction: `${S08} [data-region="moment-actions"] a` });
-			expect(failures, formatFailures(failures)).toEqual([]);
-			if (SHOTS) await page.screenshot({ path: join(SHOTS, `S-08-${vp}-t${big ? 130 : 100}.png`) });
-		});
+	test(`S-08-AT-02: quality(page) at ${vp}`, async ({ page }) => {
+		await page.setViewportSize(size);
+		await watchQuality(page);
+		await open(page);
+		const failures = await quality(page, { mainAction: `${S08} [data-region="moment-actions"] a` });
+		expect(failures, formatFailures(failures)).toEqual([]);
+		if (SHOTS) await page.screenshot({ path: join(SHOTS, `S-08-${vp}.png`) });
+	});

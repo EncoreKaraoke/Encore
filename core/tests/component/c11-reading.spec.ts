@@ -23,7 +23,7 @@ const cur = (page: Page) => page.locator(`${CASE} .ly[data-role="cur"]`);
 
 async function open(page: Page): Promise<void> {
 	await page.setViewportSize({ width: 960, height: 540 });
-	const q = frameQuery({ frame: 'tv', text: 100, phase: 'peak', reduceMotion: true, section: 'C11' });
+	const q = frameQuery({ frame: 'tv', phase: 'peak', reduceMotion: true, section: 'C11' });
 	await page.goto(`${gallery.baseURL}/components/enc/frame?${q}&case=live-reading`, { waitUntil: 'networkidle' });
 	await page.waitForFunction(() => 'encReadingClock' in window);
 }

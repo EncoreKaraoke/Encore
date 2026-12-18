@@ -56,9 +56,8 @@
 		font-family: var(--enc-font-family-sign);
 		font-weight: var(--enc-font-weight-black);
 		font-stretch: condensed;
-		/* At large text the sign face shrinks to the card, so "Brightside" (3.7 em wide) stays whole at 320 × 200 %;
-		   at 100 % the cap is far above the heading size. The neon copy behind spills past the line, so it is never
-		   clipped. */
+		/* Capped at the card's width, so a long word ("Brightside", 3.7 em) stays whole; at 320 the cap is far above
+		   the heading size. The neon copy behind spills past the line, so it is never clipped. */
 		font-size: min(var(--enc-font-size-phone-heading), 26cqi);
 		line-height: var(--enc-font-line-height-tight);
 		overflow-x: visible;

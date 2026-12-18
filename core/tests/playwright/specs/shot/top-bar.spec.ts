@@ -1,21 +1,16 @@
-// THE TOP BAR ON THE 404 PAGE (#1466): the old error page, still /tv's, wears PageHeader's back arrow. Frames at 390x844,
-// 320x568 and 320 with 200% text; `SHOT_OUT=<dir>` writes them there.
+// THE TOP BAR ON THE 404 PAGE (#1466): the old error page, still /tv's, wears PageHeader's back arrow. Frames at 390x844
+// and 320x568; `SHOT_OUT=<dir>` writes them there.
 import { test, expect } from '../../world/fixtures';
 import type { Page, TestInfo } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 const SIZES = [
-	{ tag: '390', width: 390, height: 844, big: false },
-	{ tag: '320', width: 320, height: 568, big: false },
-	{ tag: '320-200', width: 320, height: 568, big: true }
+	{ tag: '390', width: 390, height: 844 },
+	{ tag: '320', width: 320, height: 568 }
 ];
 
-async function shot(page: Page, testInfo: TestInfo, name: string, big: boolean): Promise<void> {
-	if (big) {
-		await page.evaluate(() => document.documentElement.style.setProperty('font-size', '32px'));
-		await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe('32px');
-	}
+async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
 	const out = process.env.SHOT_OUT ?? testInfo.outputDir;
 	mkdirSync(out, { recursive: true });
 	await page.evaluate(() => document.fonts.ready.then(() => true));
@@ -30,7 +25,7 @@ for (const s of SIZES) {
 		const page = await ctx.newPage();
 		expect((await page.goto('/tv/no-such-page'))?.status()).toBe(404);
 		await expect(page.getByRole('link', { name: 'Back to the room' })).toBeVisible();
-		await shot(page, testInfo, `error-404-${s.tag}`, s.big);
+		await shot(page, testInfo, `error-404-${s.tag}`);
 		expect.soft(await page.getByRole('link', { name: 'Back to the room' }).count()).toBeGreaterThan(0);
 		await expect.soft(page.locator('header').getByRole('heading', { level: 1 })).toHaveText('Not found');
 		await ctx.close();

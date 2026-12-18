@@ -1,9 +1,9 @@
 // ENC-DS-117 C13 (02 C13; QA-08): SettingsRow and SettingsGroup in the /components/enc gallery, every state, at 390 /
-// 320 / 1280, 100 % and 130 % text, all three phases, reduced motion on and off: no overflow, 44 px targets, contrast,
+// 320 / 1280, all three phases, reduced motion on and off: no overflow, 44 px targets, contrast,
 // the keyboard paths and no motion. axe (QA-09) runs over the section in the component project (tests/component).
 import { test, expect, type Page } from '@playwright/test';
 import { startGallery, type Gallery } from '../../world/gallery';
-import { PHASES, TEXT_SIZES, frameQuery } from '$lib/gallery/enc/registry';
+import { PHASES, frameQuery } from '$lib/gallery/enc/registry';
 import { en } from '$lib/copy/en';
 
 test.describe.configure({ mode: 'serial' });
@@ -20,8 +20,8 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => gallery?.stop());
 
-const url = (frame: 'phone' | 'wide', text: 100 | 130, phase: string, reduceMotion: boolean) =>
-	`${gallery.baseURL}/components/enc/frame?${frameQuery({ frame, text, phase: phase as 'peak', reduceMotion, section: 'C13' })}`;
+const url = (frame: 'phone' | 'wide', phase: string, reduceMotion: boolean) =>
+	`${gallery.baseURL}/components/enc/frame?${frameQuery({ frame, phase: phase as 'peak', reduceMotion, section: 'C13' })}`;
 
 /** What the checks measure in the section. Disabled controls are exempt from contrast (SC 1.4.3). */
 function measure(page: Page) {
@@ -84,18 +84,17 @@ test('QA-08: every C13 state renders with no overflow, readable contrast, 44 px 
 	for (const width of WIDTHS) {
 		const frame = width === 1280 ? 'wide' : 'phone';
 		await page.setViewportSize({ width, height: 844 });
-		for (const text of TEXT_SIZES)
-			for (const phase of PHASES)
-				for (const reduceMotion of [false, true]) {
-					const where = `C13 ${width} ${text}% ${phase}${reduceMotion ? ' reduced' : ''}`;
-					await page.goto(url(frame, text, phase, reduceMotion), { waitUntil: 'networkidle' });
-					await expect(page.locator('[data-state-name="error"] [role="alert"]').first()).toBeVisible();
-					const m = await measure(page);
-					// The real screens' rows since #5182.
-					expect(m.rows, where).toBe(25);
-					expect(m, where).toMatchObject({ overflow: false, offscreen: false, lowContrast: [], small: 0, moving: 0 });
-					if (reduceMotion) expect(m.spinning, where).toBe(0);
-				}
+		for (const phase of PHASES)
+			for (const reduceMotion of [false, true]) {
+				const where = `C13 ${width} ${phase}${reduceMotion ? ' reduced' : ''}`;
+				await page.goto(url(frame, phase, reduceMotion), { waitUntil: 'networkidle' });
+				await expect(page.locator('[data-state-name="error"] [role="alert"]').first()).toBeVisible();
+				const m = await measure(page);
+				// The real screens' rows since #5182.
+				expect(m.rows, where).toBe(25);
+				expect(m, where).toMatchObject({ overflow: false, offscreen: false, lowContrast: [], small: 0, moving: 0 });
+				if (reduceMotion) expect(m.spinning, where).toBe(0);
+			}
 	}
 	expect(errors).toEqual([]);
 });
@@ -103,7 +102,7 @@ test('QA-08: every C13 state renders with no overflow, readable contrast, 44 px 
 test('C13: toggle, stepper, segmented and radio save on change, by keyboard, with Saving… then ✓ Saved', async ({
 	page
 }) => {
-	await page.goto(url('phone', 100, 'peak', false), { waitUntil: 'networkidle' });
+	await page.goto(url('phone', 'peak', false), { waitUntil: 'networkidle' });
 	const state = (name: string) => page.locator(`[data-state-name="${name}"]`);
 
 	// Toggle: the whole row is the switch, named by its label; Space flips it and the helper shows ✓ Saved.
@@ -149,7 +148,7 @@ test('C13: toggle, stepper, segmented and radio save on change, by keyboard, wit
 test('C13: select picks in a sheet of tick rows; destructive always asks first, red only for a danger', async ({
 	page
 }) => {
-	await page.goto(url('phone', 100, 'peak', false), { waitUntil: 'networkidle' });
+	await page.goto(url('phone', 'peak', false), { waitUntil: 'networkidle' });
 	const state = (name: string) => page.locator(`[data-state-name="${name}"]`);
 
 	const select = state('select').getByRole('button', { name: new RegExp(`^${OUT.label}`) });
@@ -181,7 +180,7 @@ test('C13: select picks in a sheet of tick rows; destructive always asks first, 
 });
 
 test('C13: saving, error, disabled and locked say what is going on', async ({ page }) => {
-	await page.goto(url('phone', 100, 'peak', false), { waitUntil: 'networkidle' });
+	await page.goto(url('phone', 'peak', false), { waitUntil: 'networkidle' });
 	const state = (name: string) => page.locator(`[data-state-name="${name}"]`);
 
 	// Saving: the value shows at once and the control becomes Saving….
@@ -215,7 +214,7 @@ test('C13: saving, error, disabled and locked say what is going on', async ({ pa
 });
 
 test('C13: rapid saves never flash an older value while an earlier save lands', async ({ page }) => {
-	await page.goto(url('phone', 100, 'peak', false), { waitUntil: 'networkidle' });
+	await page.goto(url('phone', 'peak', false), { waitUntil: 'networkidle' });
 	const row = page.locator('[data-state-name="rapid"]').getByRole('switch');
 	await expect(row).toHaveAttribute('aria-checked', 'false');
 	await row.click();

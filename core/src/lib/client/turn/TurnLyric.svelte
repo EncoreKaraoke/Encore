@@ -105,7 +105,7 @@
 	// (clean, so the read is free): how far the next line sits below the sung one, and its size against the sung
 	// line's. The sung line keeps its place in the card, so after the change nothing is read: a read there would lay
 	// out the new words inside the clock's task (38 ms of the frame at 4x CPU). A jump (a seek) has nothing to glide
-	// from. At 320 or 130 % the next line isn't drawn (its box reads 0, #3718 review): the line rises one line-height
+	// from. On a short screen the next line isn't drawn (its box reads 0, #3718 review): the line rises one line-height
 	// into its place and fades in instead.
 	let was: { text: string; dy: number; scale: number; fade: boolean } | null = null;
 	$effect.pre(() => {

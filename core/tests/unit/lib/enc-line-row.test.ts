@@ -101,7 +101,7 @@ test('C-ROW-01: a pointer drag lands past each row whose middle it crosses, clam
 });
 
 test('C-ROW-01: rows of mixed height (wrapped titles) count by where they are, not by the dragged row', () => {
-	// 320 × 130 %: 107, 144 and 244 px rows. The tall one dragged to the top lands 1st, not 2nd.
+	// 320 px wide with wrapped titles: 107, 144 and 244 px rows. The tall one dragged to the top lands 1st, not 2nd.
 	const tall = rest([107, 144, 244], 2);
 	expect(dragTarget(2, 3, -251, tall)).toBe(0);
 	expect(dragTarget(2, 3, -200, tall)).toBe(0);

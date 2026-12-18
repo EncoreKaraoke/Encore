@@ -105,7 +105,7 @@
 </div>
 
 <style>
-	/* A container, so the row's labels never widen the card; `em` here follows the text size (#5387 nit 8). */
+	/* A container, so the row's labels never widen the card (#5387 nit 8). */
 	.row {
 		display: grid;
 		gap: var(--enc-space-xs);
@@ -118,12 +118,6 @@
 		gap: var(--enc-space-sm) var(--enc-space-xl);
 		padding-top: var(--enc-space-sm);
 		border-top: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
-	}
-	/* At 200 % on a phone, Restart, Pause and Skip fit on one line with the smaller gap. */
-	@container (width < 13em) {
-		.pbrow {
-			column-gap: var(--enc-space-sm);
-		}
 	}
 	.pbb {
 		appearance: none;

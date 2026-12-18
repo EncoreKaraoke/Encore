@@ -17,19 +17,10 @@ async function showing(room: FlowRoom, page: Page, state: State, check: () => Pr
 	await check();
 }
 
-const textAt = (page: Page, big: boolean) =>
-	page.evaluate((b) => {
-		if (b) document.documentElement.dataset.text = '130';
-		else delete document.documentElement.dataset.text;
-	}, big);
-
-test('H-03-AT-01: at p320 × 130 %, the primary is in view at the top; at first-ready, Start the party is', async ({
-	room
-}) => {
+test('H-03-AT-01: at p320, the primary is in view at the top; at first-ready, Start the party is', async ({ room }) => {
 	const { guest } = await room.open('theo', { guest: '/room', host: '/search', tv: '/tv' });
 	const page = guest.page;
 	await page.setViewportSize({ width: 320, height: 640 });
-	await textAt(page, true);
 	await showing(room, page, 'first', async () => {
 		await page.evaluate(() => scrollTo(0, 0));
 		await expect(page.locator(`${NEXT} button, ${NEXT} a[href]`).first()).toBeInViewport({ ratio: 1 });
@@ -40,9 +31,7 @@ test('H-03-AT-01: at p320 × 130 %, the primary is in view at the top; at first-
 	});
 });
 
-test('H-03-AT-02: quality() for first, first-soft and first-ready at p320/p390/t768/w1280 × t100/t130', async ({
-	room
-}) => {
+test('H-03-AT-02: quality() for first, first-soft and first-ready at p320/p390/t768/w1280', async ({ room }) => {
 	test.setTimeout(300_000);
 	const { guest } = await room.open('theo', { guest: '/room', host: '/search', tv: '/tv' });
 	const page = guest.page;
@@ -54,15 +43,13 @@ test('H-03-AT-02: quality() for first, first-soft and first-ready at p320/p390/t
 			[390, 844],
 			[768, 1024],
 			[1280, 800]
-		] as const)
-			for (const big of [false, true]) {
-				await page.setViewportSize({ width, height });
-				await textAt(page, big);
-				const opts = width >= 1024 ? { encoreAllowed: ['Encore'] } : {};
-				await showing(room, page, state, async () => {
-					expect(await quality(page, opts), `${state} at ${width}, ${big ? 130 : 100} %`).toEqual([]);
-				});
-			}
+		] as const) {
+			await page.setViewportSize({ width, height });
+			const opts = width >= 1024 ? { encoreAllowed: ['Encore'] } : {};
+			await showing(room, page, state, async () => {
+				expect(await quality(page, opts), `${state} at ${width}`).toEqual([]);
+			});
+		}
 });
 
 test('H-03-AT-07, second half: Back into Room settings focuses the page title', async ({ room }) => {
@@ -109,30 +96,27 @@ test('H-03-AT-11: with reduced motion, the arrival scroll to the first problem i
 // (`#control/first`) is compared from these frames for now.
 const PROTO = join(process.cwd(), 'tests/parity/design/prototypes/app/client/index.html');
 const SIZES = [
-	['p390-t100', 390, 844, false],
-	['p320-t100', 320, 640, false],
-	['p320-t130', 320, 640, true],
-	['w1280', 1280, 800, false]
+	['p390', 390, 844],
+	['p320', 320, 640],
+	['w1280', 1280, 800]
 ] as const;
 
-test('frames: H-03/first, prototype and app, at p390, p320 × t100/t130 and w1280', async ({ room, browser }) => {
+test('frames: H-03/first, prototype and app, at p390, p320 and w1280', async ({ room, browser }) => {
 	const dir = process.env.H03_SHOTS;
 	test.skip(!dir, 'H03_SHOTS not set');
 	test.setTimeout(240_000);
 	const proto = await (await browser.newContext()).newPage();
 	const { guest } = await room.open('theo', { guest: '/room', host: '/search', tv: '/tv' });
 	const page = guest.page;
-	for (const [size, w, h, big] of SIZES) {
+	for (const [size, w, h] of SIZES) {
 		await page.setViewportSize({ width: w, height: h });
 		await proto.setViewportSize({ width: w, height: h });
-		await textAt(page, big);
 		await showing(room, page, 'first', async () => {
 			await page.evaluate(() => scrollTo(0, 0));
 			await page.waitForTimeout(400);
 			await page.screenshot({ path: `${dir}/first-${size}-app.png` });
 		});
 		await proto.goto(`file://${PROTO}?at=theo#control/first`);
-		await proto.evaluate((b) => (document.documentElement.style.fontSize = b ? '130%' : ''), big);
 		await proto.waitForTimeout(500);
 		// The prototype scrolls its own body (`.bd`) to the first problem on arrival, not the window (#2808).
 		await proto.evaluate(() => document.querySelectorAll('.bd').forEach((el) => (el.scrollTop = 0)));

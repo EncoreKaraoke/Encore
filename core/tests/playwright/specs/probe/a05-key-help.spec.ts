@@ -1,10 +1,10 @@
-// A-05 Where's my admin key? on a real build: AT-01 to AT-05, and quality(page) at the 7 sizes.
+// A-05 Where's my admin key? on a real build: AT-01 to AT-05, and quality(page) at the 5 sizes.
 // The test core always sets ENCORE_ADMIN_TOKEN, so signed in it is the fixed-key box (AT-05).
 import type { Browser, Page } from '@playwright/test';
 import { join } from 'node:path';
 import { test, expect, type World } from '../../world/fixtures';
 import { TEST_HOST_KEY } from '../../world/core';
-import { formatFailures, quality, setBigText, watchQuality } from '../../../parity/quality';
+import { formatFailures, quality, watchQuality } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
 
 const k = t.admin.keyHelp;
@@ -103,43 +103,33 @@ test.describe('a minted key', () => {
 	});
 });
 
-test('A-05-AT-04: at 320 × 640 at 130 % nothing scrolls sideways and the first Copy is in view', async ({
-	world,
-	browser
-}) => {
+test('A-05-AT-04: at 320 × 640 nothing scrolls sideways and the first Copy is in view', async ({ world, browser }) => {
 	const page = await fresh(browser, world, { width: 320, height: 640 });
 	await page.goto('/admin/key');
-	await setBigText(page, true);
-	if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a05-out-p320-t130-top.png') });
+	if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a05-out-p320-top.png') });
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 	const first = (await pageOf(page).getByRole('button', { name: t.admin.copy.label }).first().boundingBox())!;
 	expect(first.y + first.height).toBeLessThanOrEqual(640);
 });
 
 const SIZES = [
-	{ name: 'p320', viewport: { width: 320, height: 640 }, text: 100 },
-	{ name: 'p320', viewport: { width: 320, height: 640 }, text: 130 },
-	{ name: 'p390', viewport: { width: 390, height: 844 }, text: 100 },
-	{ name: 'p390', viewport: { width: 390, height: 844 }, text: 130 },
-	{ name: 'l1024', viewport: { width: 1024, height: 768 }, text: 100 },
-	{ name: 'l1280', viewport: { width: 1280, height: 800 }, text: 100 },
-	{ name: 'l1440', viewport: { width: 1440, height: 900 }, text: 100 }
+	{ name: 'p320', viewport: { width: 320, height: 640 } },
+	{ name: 'p390', viewport: { width: 390, height: 844 } },
+	{ name: 'l1024', viewport: { width: 1024, height: 768 } },
+	{ name: 'l1280', viewport: { width: 1280, height: 800 } },
+	{ name: 'l1440', viewport: { width: 1440, height: 900 } }
 ] as const;
 
 for (const size of SIZES)
 	for (const signedIn of [false, true])
-		test(`A-05 quality(page) ${signedIn ? 'signed in' : 'signed out'} at ${size.name}, text ${size.text} %`, async ({
-			world,
-			browser
-		}) => {
+		test(`A-05 quality(page) ${signedIn ? 'signed in' : 'signed out'} at ${size.name}`, async ({ world, browser }) => {
 			const page = await fresh(browser, world, size.viewport);
 			if (signedIn) await world.becomeHost(page);
 			await watchQuality(page);
 			await page.goto('/admin/key');
 			await expect(page.getByRole('heading', { level: 1, name: k.title })).toBeVisible();
-			if (size.text === 130) await setBigText(page, true);
 			const failures = await quality(page, { surface: 'admin' });
 			expect(failures, formatFailures(failures)).toEqual([]);
 			const who = signedIn ? 'in' : 'out';
-			if (SHOTS) await page.screenshot({ path: join(SHOTS, `a05-${who}-${size.name}-t${size.text}.png`) });
+			if (SHOTS) await page.screenshot({ path: join(SHOTS, `a05-${who}-${size.name}.png`) });
 		});

@@ -2,7 +2,7 @@
 // phone's network cut by Playwright. Timings are read in the page (an offline-event stamp and a MutationObserver on
 // the banner), so test-process latency never skews them.
 // shortcut: /you is a stand-in (G-29) and /join is G-02 until their switch PRs; the screen-by-screen parts of
-// AT-01, AT-02 and AT-04 (Discover, You, Join at 320/130 %, parity pairs) land with those screens.
+// AT-01, AT-02 and AT-04 (Discover, You, Join at 320, parity pairs) land with those screens.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { withTurn } from '../../world/turns';
@@ -167,17 +167,13 @@ test.describe('previewed', () => {
 		await expect(page.locator('[data-screen="G-29"] h1')).toBeFocused();
 	});
 
-	test('#2981: on Discover at 320 × 200 %, the banner and the waiting line come and go with CLS < 0.01', async ({
-		world
-	}) => {
+	test('#2981: on Discover at 320, the banner and the waiting line come and go with CLS < 0.01', async ({ world }) => {
 		test.setTimeout(120_000);
 		const { page, worker } = await withTurn(world, 'Ana');
 		await page.setViewportSize({ width: 320, height: 640 });
-		// The root font-size doubled from the first paint, as p15 does: zoom would scale the viewport too.
 		await page.addInitScript(() => {
 			const w = window as unknown as { __cls: number };
 			w.__cls = 0;
-			document.documentElement.style.setProperty('font-size', '32px');
 			new PerformanceObserver((list) => {
 				for (const e of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[])
 					if (!e.hadRecentInput) w.__cls += e.value;

@@ -130,13 +130,10 @@ test.describe('previewed', () => {
 		await alex.context().setOffline(false);
 	});
 
-	test('C-05-AT-01: at 320 with 130 % text the first picture is in view and the switch is reachable', async ({
-		world
-	}) => {
+	test('C-05-AT-01: at 320 the first picture is in view and the switch is reachable', async ({ world }) => {
 		const sam = await world.openPhone('Sam');
 		await sam.setViewportSize({ width: 320, height: 640 });
 		await openBehind(sam);
-		await sam.evaluate(() => (document.documentElement.style.fontSize = '130%'));
 		await expect(picture(sam, 'Song colours')).toBeInViewport();
 		await dim(sam).scrollIntoViewIfNeeded();
 		await expect(dim(sam)).toBeInViewport();

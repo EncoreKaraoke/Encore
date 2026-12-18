@@ -18,7 +18,7 @@ test('the default box: one song being made, one worker offline, so warn', () => 
 	);
 });
 
-test('#5154: the name holds, unbroken, the short line the Status tab and 130 % show, and the 390 pill’s two lines', () => {
+test('#5154: the name holds, unbroken, the short line the Status tab shows, and the 390 pill’s two lines', () => {
 	for (const states of [[], ['offline'], ['storagelow'], ['first'], ['first', 'storagelow']] as AdminState[][]) {
 		const p = pulse(box(...states));
 		expect(p.label).toContain(p.short);

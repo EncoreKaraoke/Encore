@@ -120,7 +120,7 @@ test.describe('previewed', () => {
 		}
 	});
 
-	test('G-09-AT-01, AT-02: at 320 with 130 % text the first tile is in view; every tile is 48 px or more at each size', async ({
+	test('G-09-AT-01, AT-02: at 320 the first tile is in view; every tile is 48 px or more at each size', async ({
 		world
 	}, testInfo) => {
 		test.setTimeout(180_000);
@@ -135,19 +135,15 @@ test.describe('previewed', () => {
 				[1280, 800]
 			] as const) {
 				await page.setViewportSize({ width, height });
-				for (const size of ['', '130%']) {
-					await page.evaluate((s) => (document.documentElement.style.fontSize = s), size);
-					for (const box of await tiles(page).getByRole('link').all())
-						expect((await box.boundingBox())!.height, `${width} ${size}`).toBeGreaterThanOrEqual(48);
-					// No sideways scroll at any size (the page scrolls vertically only).
-					expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-				}
+				for (const box of await tiles(page).getByRole('link').all())
+					expect((await box.boundingBox())!.height, `${width}`).toBeGreaterThanOrEqual(48);
+				// No sideways scroll at any size (the page scrolls vertically only).
+				expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 			}
 			await page.setViewportSize({ width: 320, height: 568 });
-			await page.evaluate(() => (document.documentElement.style.fontSize = '130%'));
 			const b = (await tiles(page).first().boundingBox())!;
 			expect(b.y >= 0 && b.y + b.height <= 568).toBe(true);
-			await page.screenshot({ path: testInfo.outputPath('g09-320-130.png') });
+			await page.screenshot({ path: testInfo.outputPath('g09-320.png') });
 		} finally {
 			await worker.stop();
 		}

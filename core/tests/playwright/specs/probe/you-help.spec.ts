@@ -53,7 +53,7 @@ test("a box with an admin login names them: the row's value and the door say Sam
 });
 
 test.describe('previewed', () => {
-	test('G-36-AT-01, AT-02: at 320 × 130 % the door opens with Open the admin area in view; quality() and the copy, closed and open', async ({
+	test('G-36-AT-01, AT-02: at 320 the door opens with Open the admin area in view; quality() and the copy, closed and open', async ({
 		world
 	}) => {
 		const page = await world.openPhone('Sam');
@@ -63,33 +63,28 @@ test.describe('previewed', () => {
 			[390, 844],
 			[768, 1024],
 			[1280, 800]
-		] as const)
-			for (const text of [false, true]) {
-				await page.setViewportSize({ width, height });
-				await page.goto('/you/help');
-				await expect(page.locator(`${G36} h1`)).toHaveText(h.title);
-				await page.evaluate((big) => {
-					if (big) document.documentElement.dataset.text = '130';
-					else delete document.documentElement.dataset.text;
-				}, text);
-				const opts = width >= 1024 ? { encoreAllowed: ['Encore'] } : {};
-				expect(await quality(page, opts), `${width} at ${text ? 130 : 100} %, closed`).toEqual([]);
-				if (width === 390 && !text) await shot(page, 'p390');
-				await adminRow(page).click();
-				await expect(page.locator(DOOR)).toBeVisible();
-				if (width === 320 && text) {
-					await expect(page.getByRole('link', { name: h.openAdmin })).toBeInViewport({ ratio: 1 });
-					await shot(page, 'door-p320-t130');
-				}
-				if (width === 390 && !text) await shot(page, 'door-p390');
-				expect(await quality(page, opts), `${width} at ${text ? 130 : 100} %, open`).toEqual([]);
-				// The guest text names the box, never the app, a server or its workers (R8, AR-38).
-				const words = await page.locator(`${G36}, ${DOOR}`).allInnerTexts();
-				expect(words.join(' ')).not.toMatch(/\b(Encore|servers?|workers?|machines?)\b/i);
-				expect(words.join(' ')).toMatch(/\bthe box\b/i);
-				await page.keyboard.press('Escape');
-				await expect(page.locator(DOOR)).toHaveCount(0);
+		] as const) {
+			await page.setViewportSize({ width, height });
+			await page.goto('/you/help');
+			await expect(page.locator(`${G36} h1`)).toHaveText(h.title);
+			const opts = width >= 1024 ? { encoreAllowed: ['Encore'] } : {};
+			expect(await quality(page, opts), `${width}, closed`).toEqual([]);
+			if (width === 390) await shot(page, 'p390');
+			await adminRow(page).click();
+			await expect(page.locator(DOOR)).toBeVisible();
+			if (width === 320) {
+				await expect(page.getByRole('link', { name: h.openAdmin })).toBeInViewport({ ratio: 1 });
+				await shot(page, 'door-p320');
 			}
+			if (width === 390) await shot(page, 'door-p390');
+			expect(await quality(page, opts), `${width}, open`).toEqual([]);
+			// The guest text names the box, never the app, a server or its workers (R8, AR-38).
+			const words = await page.locator(`${G36}, ${DOOR}`).allInnerTexts();
+			expect(words.join(' ')).not.toMatch(/\b(Encore|servers?|workers?|machines?)\b/i);
+			expect(words.join(' ')).toMatch(/\bthe box\b/i);
+			await page.keyboard.press('Escape');
+			await expect(page.locator(DOOR)).toHaveCount(0);
+		}
 	});
 
 	test('G-36-AT-03, AT-05, AT-07: You → Help → the door → Back closes it → Back → You; the code; Open the admin area loads /admin', async ({

@@ -19,13 +19,12 @@ const shot = async (page: Page, name: string) => {
 };
 
 test.describe('previewed', () => {
-	test('G-29-AT-01, AT-10: at 320 and 130 % Room settings is in view; the chip names you, with no Host label', async ({
+	test('G-29-AT-01, AT-10: at 320 Room settings is in view; the chip names you, with no Host label', async ({
 		world
 	}) => {
 		const page = await world.openPhone('Sam');
 		await page.setViewportSize({ width: 320, height: 640 });
 		await page.goto('/you');
-		await page.evaluate(() => (document.documentElement.dataset.text = '130'));
 		await expect(page.locator(`${YOU} h1`)).toHaveText(en.nav.you);
 		await expect(page.locator(`${YOU} h1`)).toBeFocused();
 		await expect(roomRow(page).getByText(en.room.hub.title)).toBeInViewport();
@@ -33,8 +32,7 @@ test.describe('previewed', () => {
 		await expect(chip).toContainText('Sam');
 		await expect(chip).not.toContainText(en.singer.you);
 		await expect(chip.getByText(en.singer.host, { exact: true })).toHaveCount(0);
-		await shot(page, 'you-320-130');
-		await page.evaluate(() => delete document.documentElement.dataset.text);
+		await shot(page, 'you-320');
 		for (const [width, height] of [
 			[768, 1024],
 			[1280, 800]
@@ -78,24 +76,7 @@ test.describe('previewed', () => {
 		await expect(delhist.getByRole('button')).toBeDisabled();
 	});
 
-	test('G-29-AT-06: Bigger text sets data-text 130 and says Saved; a reload keeps it', async ({ world }) => {
-		const page = await world.openPhone('Cy');
-		await page.goto('/you');
-		const toggle = page.locator(YOU).getByRole('switch', { name: new RegExp(h.bigText) });
-		await expect(toggle).toHaveAttribute('aria-checked', 'false');
-		await toggle.click();
-		await expect(toggle).toHaveAttribute('aria-checked', 'true');
-		await expect(page.locator('html')).toHaveAttribute('data-text', '130');
-		await expect(page.locator(YOU).getByRole('status').filter({ hasText: en.state.saved })).toBeVisible();
-		await page.reload();
-		await expect(page.locator('html')).toHaveAttribute('data-text', '130');
-		await expect(page.locator(YOU).getByRole('switch', { name: new RegExp(h.bigText) })).toHaveAttribute(
-			'aria-checked',
-			'true'
-		);
-	});
-
-	test('G-29-AT-09: offline, Leave waits and says why; Bigger text still toggles', async ({ world }) => {
+	test('G-29-AT-09: offline, Leave waits and says why', async ({ world }) => {
 		const page = await world.openPhone('Di');
 		await page.goto('/you');
 		await expect(page.locator(YOU)).toBeVisible();
@@ -109,13 +90,10 @@ test.describe('previewed', () => {
 		await leaveRow.click({ force: true });
 		await expect(page.locator('[data-sonner-toaster]').getByText(en.state.conn.tapToast)).toBeVisible();
 		await expect(page.getByRole('alertdialog')).toHaveCount(0);
-		const toggle = page.locator(YOU).getByRole('switch', { name: new RegExp(h.bigText) });
-		await toggle.click();
-		await expect(page.locator('html')).toHaveAttribute('data-text', '130');
 		await page.context().setOffline(false);
 	});
 
-	test('G-29-AT-02: quality() at 320, 390, 768 and 1280 at 100 and 130 %; every row at least size.row; no sideways scroll', async ({
+	test('G-29-AT-02: quality() at 320, 390, 768 and 1280; every row at least size.row; no sideways scroll', async ({
 		world
 	}) => {
 		const page = await world.openPhone('Fay');
@@ -125,35 +103,28 @@ test.describe('previewed', () => {
 			[390, 844],
 			[768, 1024],
 			[1280, 800]
-		] as const)
-			for (const big of [false, true]) {
-				const at = `${width} at ${big ? 130 : 100} %`;
-				await page.setViewportSize({ width, height });
-				await page.goto('/you');
-				await expect(page.locator(`${YOU} h1`)).toHaveText(en.nav.you);
-				await page.evaluate((on) => {
-					if (on) document.documentElement.dataset.text = '130';
-					else delete document.documentElement.dataset.text;
-				}, big);
-				const opts = width >= 1024 ? { encoreAllowed: ['Encore'] } : {};
-				expect(await quality(page, opts), at).toEqual([]);
-				const { rows, row, wide } = await page.evaluate((sel) => {
-					const px = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--enc-size-row'));
-					const heights = [...document.querySelectorAll(`${sel} .setr`)].map((el) => el.getBoundingClientRect().height);
-					const d = document.documentElement;
-					return { rows: heights, row: px, wide: d.scrollWidth > d.clientWidth };
-				}, YOU);
-				expect(rows.length, at).toBeGreaterThan(5);
-				for (const r of rows) expect(r, `${at}: a row under size.row`).toBeGreaterThanOrEqual(row - 0.5);
-				expect(wide, `${at}: sideways scroll`).toBe(false);
-				// The chip's colour comes with its name.
-				await expect(page.locator(`${YOU} [data-region="me"]`)).toContainText('Fay');
-			}
+		] as const) {
+			const at = String(width);
+			await page.setViewportSize({ width, height });
+			await page.goto('/you');
+			await expect(page.locator(`${YOU} h1`)).toHaveText(en.nav.you);
+			const opts = width >= 1024 ? { encoreAllowed: ['Encore'] } : {};
+			expect(await quality(page, opts), at).toEqual([]);
+			const { rows, row, wide } = await page.evaluate((sel) => {
+				const px = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--enc-size-row'));
+				const heights = [...document.querySelectorAll(`${sel} .setr`)].map((el) => el.getBoundingClientRect().height);
+				const d = document.documentElement;
+				return { rows: heights, row: px, wide: d.scrollWidth > d.clientWidth };
+			}, YOU);
+			expect(rows.length, at).toBeGreaterThan(5);
+			for (const r of rows) expect(r, `${at}: a row under size.row`).toBeGreaterThanOrEqual(row - 0.5);
+			expect(wide, `${at}: sideways scroll`).toBe(false);
+			// The chip's colour comes with its name.
+			await expect(page.locator(`${YOU} [data-region="me"]`)).toContainText('Fay');
+		}
 	});
 
-	test('G-29-AT-07: Tab runs the rows in §6’s order, each with the cyan focus ring; Space on Bigger text toggles it', async ({
-		world
-	}) => {
+	test('G-29-AT-07: Tab runs the rows in §6’s order, each with the cyan focus ring', async ({ world }) => {
 		const page = await world.openPhone('Gus');
 		await page.goto('/you');
 		await expect(page.locator(`${YOU} h1`)).toBeFocused();
@@ -171,7 +142,6 @@ test.describe('previewed', () => {
 			en.you.account.title,
 			en.you.nights.title,
 			en.playlist.list.title,
-			h.bigText,
 			en.you.phone.title,
 			en.you.help.title,
 			en.confirm.leave.yes
@@ -189,34 +159,6 @@ test.describe('previewed', () => {
 			expect(focused.row, `${label}: focus on a row`).toBe(true);
 			expect(focused.text, 'the next row in §6').toContain(label);
 			expect(focused.outline, `${label}: the focus ring`).toBe(`solid ${ring}`);
-			if (label === h.bigText) {
-				await page.keyboard.press('Space');
-				await expect(page.locator('html')).toHaveAttribute('data-text', '130');
-				await expect(page.locator(YOU).getByRole('switch', { name: new RegExp(h.bigText) })).toHaveAttribute(
-					'aria-checked',
-					'true'
-				);
-			}
-		}
-	});
-
-	test('G-29-AT-08: under reduced motion, toggling Bigger text runs no animation', async ({ world }) => {
-		const page = await world.openPhone('Hal');
-		await page.emulateMedia({ reducedMotion: 'reduce' });
-		await page.goto('/you');
-		const toggle = page.locator(YOU).getByRole('switch', { name: new RegExp(h.bigText) });
-		await expect(toggle).toHaveAttribute('aria-checked', 'false');
-		const running = () =>
-			page.evaluate(
-				() =>
-					document
-						.getAnimations()
-						.filter((a) => a.playState === 'running' && Number(a.effect?.getTiming().duration) > 1).length
-			);
-		for (const on of ['true', 'false']) {
-			await toggle.click();
-			await expect(toggle).toHaveAttribute('aria-checked', on);
-			expect(await running(), `toggled ${on === 'true' ? 'on' : 'off'}`).toBe(0);
 		}
 	});
 

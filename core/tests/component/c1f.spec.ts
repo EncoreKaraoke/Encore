@@ -1,5 +1,5 @@
-// C1f on the gallery (02 C1f, H-05; QA-08, QA-09): every Room row and Room sheet state at 390 and 1280, 100 % and 130 %,
-// under quality(page) and axe; the row's name, the sheet's host variants, its ‹ on phone only, and End the night.
+// C1f on the gallery (02 C1f, H-05; QA-08, QA-09): every Room row and Room sheet state at 390 and 1280, under
+// quality(page) and axe; the row's name, the sheet's host variants, its ‹ on phone only, and End the night.
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { startGallery, type Gallery } from '../playwright/world/gallery';
@@ -39,7 +39,6 @@ async function openC1f(page: Page, p: Partial<FrameParams> & { state?: string } 
 	await watchQuality(page);
 	const q = frameQuery({
 		frame,
-		text: p.text ?? 100,
 		phase: p.phase ?? 'peak',
 		reduceMotion: !!p.reduceMotion,
 		section: 'C1f'
@@ -52,7 +51,7 @@ async function openC1f(page: Page, p: Partial<FrameParams> & { state?: string } 
 
 const sheet = (page: Page) => page.locator('[data-room-sheet]');
 
-/** `walk`: the focus walk reaches every stop (#2203), so it runs once per frame size, at text 100, peak, motion on. */
+/** `walk`: the focus walk reaches every stop (#2203), so it runs once per frame size, at peak, motion on. */
 async function check(page: Page, frame: 'phone' | 'wide', walk = false): Promise<string[]> {
 	const q = await quality(page, { surface: frame, ...(walk ? {} : { skip: ['focus'] as const }) });
 	const axe = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
@@ -63,21 +62,18 @@ async function check(page: Page, frame: 'phone' | 'wide', walk = false): Promise
 }
 
 for (const frame of ['phone', 'wide'] as const)
-	for (const text of [100, 130] as const)
-		test(`QA-08, QA-09: the Room rows and every Room sheet state pass quality and axe at ${frame}, text ${text}`, async ({
-			page
-		}) => {
-			test.setTimeout(180_000);
-			const found: string[] = [];
-			await openC1f(page, { frame, text });
-			for (const f of await check(page, frame, text === 100)) found.push(`rows: ${f}`);
-			for (const state of STATES) {
-				await openC1f(page, { frame, text, state });
-				await expect(sheet(page), state).toBeVisible();
-				for (const f of await check(page, frame, text === 100)) found.push(`${state}: ${f}`);
-			}
-			expect(found, found.join('\n')).toEqual([]);
-		});
+	test(`QA-08, QA-09: the Room rows and every Room sheet state pass quality and axe at ${frame}`, async ({ page }) => {
+		test.setTimeout(180_000);
+		const found: string[] = [];
+		await openC1f(page, { frame });
+		for (const f of await check(page, frame, true)) found.push(`rows: ${f}`);
+		for (const state of STATES) {
+			await openC1f(page, { frame, state });
+			await expect(sheet(page), state).toBeVisible();
+			for (const f of await check(page, frame, true)) found.push(`${state}: ${f}`);
+		}
+		expect(found, found.join('\n')).toEqual([]);
+	});
 
 test('QA-08: the host Room sheet passes in every phase with reduced motion on and off', async ({ page }) => {
 	const found: string[] = [];
@@ -143,16 +139,13 @@ test('H-05 §6, R3-18: the ‹ back to the drawer shows on phone only, and the f
 	await expect(sheet(page).getByRole('button', { name: s.back })).toHaveCount(0);
 });
 
-for (const text of [100, 130] as const)
-	test(`H-05 at phone × ${text} %: the title and its HOST tag sit ${text === 130 ? 'on their own row under' : 'beside'} the ‹ and the ×`, async ({
-		page
-	}) => {
-		await openC1f(page, { text, state: 'sheet-host' });
-		const d = sheet(page);
-		const title = await d.getByRole('heading', { level: 2 }).boundingBox();
-		const back = await d.getByRole('button', { name: s.back }).boundingBox();
-		expect(title!.y >= back!.y + back!.height - 1).toBe(text === 130);
-	});
+test('H-05 at phone: the title and its HOST tag sit beside the ‹ and the ×', async ({ page }) => {
+	await openC1f(page, { state: 'sheet-host' });
+	const d = sheet(page);
+	const title = await d.getByRole('heading', { level: 2 }).boundingBox();
+	const back = await d.getByRole('button', { name: s.back }).boundingBox();
+	expect(title!.y >= back!.y + back!.height - 1).toBe(false);
+});
 
 test('H-09: End the night asks first, with One more song only while songs wait; locked says who', async ({ page }) => {
 	await openC1f(page, { state: 'sheet-host' });

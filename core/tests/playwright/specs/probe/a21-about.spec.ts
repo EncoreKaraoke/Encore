@@ -3,7 +3,7 @@
 import type { Browser, Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { TEST_HOST_KEY } from '../../world/core';
-import { formatFailures, quality, setBigText, watchQuality } from '../../../parity/quality';
+import { formatFailures, quality, watchQuality } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
 
 const a = t.admin.about;
@@ -16,13 +16,13 @@ async function admin(world: World, browser: Browser, viewport: { width: number; 
 }
 
 const SIZES = [
-	{ name: 'p390', viewport: { width: 390, height: 844 }, text: 100 },
-	{ name: 'p320', viewport: { width: 320, height: 700 }, text: 130 },
-	{ name: 'l1280', viewport: { width: 1280, height: 800 }, text: 100 }
+	{ name: 'p390', viewport: { width: 390, height: 844 } },
+	{ name: 'p320', viewport: { width: 320, height: 700 } },
+	{ name: 'l1280', viewport: { width: 1280, height: 800 } }
 ] as const;
 
 for (const size of SIZES)
-	test(`A-21 at ${size.name}, text ${size.text} %: the settings, the key only as Set, quality(page)`, async ({
+	test(`A-21 at ${size.name}: the settings, the key only as Set, quality(page)`, async ({
 		world,
 		browser
 	}, testInfo) => {
@@ -36,10 +36,9 @@ for (const size of SIZES)
 		// The harness core runs on a fixed admin key: the row says so, and the page never carries the key.
 		await expect(about.getByText(`${a.set} (ENCORE_ADMIN_TOKEN)`, { exact: true })).toBeVisible();
 		expect(await page.content()).not.toContain(TEST_HOST_KEY);
-		if (size.text === 130) await setBigText(page, true);
 		const failures = await quality(page, { surface: 'admin' });
 		expect(failures, formatFailures(failures)).toEqual([]);
-		await page.screenshot({ path: testInfo.outputPath(`a21-${size.name}-t${size.text}.png`), fullPage: true });
+		await page.screenshot({ path: testInfo.outputPath(`a21-${size.name}.png`), fullPage: true });
 	});
 
 test("A-21 is the admin's only: a guest's phone never gets the page", async ({ world }) => {

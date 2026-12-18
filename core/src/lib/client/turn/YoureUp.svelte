@@ -179,8 +179,6 @@
 		min-height: 100dvh;
 		display: flex;
 		width: 100%;
-		/* Its width in its own text size, for the actions below (#5805). */
-		container: screen / inline-size;
 	}
 	.ignition {
 		position: relative;
@@ -243,14 +241,11 @@
 	.sign::before {
 		content: attr(data-t) / '';
 	}
-	/* §3.1: 320 wide or 130 % text, the sign steps down one size. Below 360, so a 360 phone keeps it. */
+	/* §3.1: 320 wide, the sign steps down one size. Below 360, so a 360 phone keeps it. */
 	@media (width < 22.5em) {
 		.sign {
 			font-size: var(--enc-font-size-phone-heading);
 		}
-	}
-	:global(html[data-text='130']) .sign {
-		font-size: var(--enc-font-size-phone-heading);
 	}
 	.setnow {
 		display: flex;
@@ -289,21 +284,15 @@
 		bottom: 0;
 		margin-top: auto;
 		display: grid;
-		/* The column's width, not the buttons' longest word: an auto column pushed the page sideways at 200 % (#5221). */
+		/* The column's width, not the buttons' longest word: an auto column could push the page sideways (#5221). */
 		grid-template-columns: minmax(0, 1fr);
 		gap: var(--enc-space-sm);
 		padding: var(--enc-space-lg) 0 var(--enc-space-xl);
 		background: linear-gradient(transparent, var(--enc-phase-bg, var(--enc-color-surface-base)) var(--enc-space-lg));
 		container-type: inline-size;
 	}
-	/* #5805: at 200 % text the actions follow the song instead, so they never cover it (as On deck's, #5402). */
-	@container screen (width < 12em) {
-		.go {
-			position: static;
-		}
-	}
-	/* Offline, Start reads "Waiting for the connection…" at the title size: at 200 % on 320 "connection…" was wider
-	   than the pill. Its padding and size step down to the column there; up to 130 % both stay the C8 ones (#5221). */
+	/* Offline, Start reads "Waiting for the connection…" at the title size: its padding and size step down to the
+	   column where that would be wider than the pill (#5221). */
 	.go :global(.start) {
 		padding-inline: min(var(--enc-space-xl), 11cqi);
 		font-size: min(var(--enc-font-size-phone-title), 13cqi);

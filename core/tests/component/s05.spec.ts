@@ -1,5 +1,5 @@
-// S-05 Toast with Undo on the C9 gallery: where the toast sits above the dock (§3), its size at 320 and 130 %,
-// Escape giving focus back (§6), the guest's TV line at 130 % (R3-15), and reduced motion (§9).
+// S-05 Toast with Undo on the C9 gallery: where the toast sits above the dock (§3), its size at 320, Escape giving
+// focus back (§6), and reduced motion (§9).
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { startGallery, type Gallery } from '../playwright/world/gallery';
 import { frameQuery } from '$lib/gallery/enc/registry';
@@ -19,16 +19,10 @@ test.afterAll(async () => gallery?.stop());
 
 const DOCK = 120;
 
-async function open(page: Page, o: { width?: number; text?: 100 | 130; reduceMotion?: boolean } = {}) {
+async function open(page: Page, o: { width?: number; reduceMotion?: boolean } = {}) {
 	await page.setViewportSize({ width: o.width ?? 390, height: o.width === 320 ? 640 : 844 });
 	await page.emulateMedia({ reducedMotion: o.reduceMotion ? 'reduce' : 'no-preference' });
-	const q = frameQuery({
-		frame: 'phone',
-		text: o.text ?? 100,
-		phase: 'peak',
-		reduceMotion: !!o.reduceMotion,
-		section: 'C9'
-	});
+	const q = frameQuery({ frame: 'phone', phase: 'peak', reduceMotion: !!o.reduceMotion, section: 'C9' });
 	await page.goto(`${gallery.baseURL}/components/enc/frame?${q}`, { waitUntil: 'networkidle' });
 	await page.locator('[data-c9]').waitFor();
 	// The dock the Now bar publishes (C-NOW-02); the gallery has none of its own.
@@ -36,7 +30,7 @@ async function open(page: Page, o: { width?: number; text?: 100 | 130; reduceMot
 }
 const toastOf = (page: Page) => page.locator('[data-region="toast"]');
 
-test('S-05-AT-09/AT-01: the toast sits just above the dock, across the gutters; at 320 and 130 % it stays ≤ 160 px', async ({
+test('S-05-AT-09/AT-01: the toast sits just above the dock, across the gutters; at 320 it stays ≤ 160 px', async ({
 	page
 }) => {
 	await open(page);
@@ -59,13 +53,13 @@ test('S-05-AT-09/AT-01: the toast sits just above the dock, across the gutters; 
 	expect(box.x, 'left gutter').toBeGreaterThan(0);
 	expect(box.x + box.width, 'right gutter').toBeLessThan(390);
 
-	await open(page, { width: 320, text: 130 });
+	await open(page, { width: 320 });
 	await page.locator('[data-open="toast-tv"]').click();
 	await expect(toastOf(page)).toBeVisible();
 	const small = (await toastOf(page).boundingBox())!;
-	expect(small.height, 'toast height at 320, 130 %').toBeLessThanOrEqual(160);
+	expect(small.height, 'toast height at 320').toBeLessThanOrEqual(160);
 	const undo = (await toastOf(page).getByRole('button', { name: en.toast.undo }).boundingBox())!;
-	// 44 px, less sub-pixel rounding: at 130 % the box measures 43.99997 (as toast-lazy's floor allows).
+	// 44 px, less sub-pixel rounding (as toast-lazy's floor allows).
 	expect(undo.height, 'Undo target').toBeGreaterThanOrEqual(43.9);
 });
 
@@ -106,7 +100,7 @@ test('S-05-AT-07: Escape inside the toast closes it and gives focus back to wher
 	expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
 });
 
-test('S-05-AT-06/AT-11: one toast at a time; a guest’s TV line shows at 100 % and drops at 130 %', async ({ page }) => {
+test('S-05-AT-06/AT-11: one toast at a time; a guest’s TV line shows', async ({ page }) => {
 	await open(page);
 	await page.locator('[data-open="toast-undo"]').click();
 	// The open toast can sit over the next trigger, so it is pressed from the keyboard.
@@ -114,41 +108,6 @@ test('S-05-AT-06/AT-11: one toast at a time; a guest’s TV line shows at 100 % 
 	await expect(toastOf(page)).toHaveCount(1);
 	const line = en.toast.onTv(en.notice.skip({ by: 'Sam' }));
 	await expect(toastOf(page).getByText(line)).toBeVisible();
-
-	await open(page, { text: 130 });
-	await page.locator('[data-open="toast-tv"]').click();
-	await expect(toastOf(page)).toBeVisible();
-	await expect(toastOf(page).getByText(line)).toBeHidden();
-});
-
-test('#5289 follow-up: a host’s toast with an icon and a TV line keeps a long name whole at 320 and 130 %', async ({
-	page
-}) => {
-	await open(page, { width: 320, text: 130 });
-	await page.locator('[data-open="toast-host"]').click();
-	const toast = toastOf(page);
-	await expect(toast).toBeVisible();
-	// The host keeps the TV line at 130 % (R3-15); the gallery's phone is a guest, so it is marked the host's here.
-	await toast.evaluate((el) => el.setAttribute('data-host', ''));
-	await expect(toast.locator('.tv')).toBeVisible();
-	const broken = await toast.evaluate((root) => {
-		const out: string[] = [];
-		const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-		for (let n = walk.nextNode(); n; n = walk.nextNode())
-			for (const m of n.textContent!.matchAll(/\S{2,}/g)) {
-				const word = document.createRange();
-				word.setStart(n, m.index!);
-				word.setEnd(n, m.index! + m[0].length);
-				if (new Set([...word.getClientRects()].filter((q) => q.width > 0).map((q) => Math.round(q.top))).size > 1)
-					out.push(m[0]);
-			}
-		return out;
-	});
-	expect(broken, 'words broken over two lines').toEqual([]);
-	// The message and Undo don't fit side by side, so Undo drops under it.
-	const msg = (await toast.locator('.msg').boundingBox())!;
-	const undo = (await toast.getByRole('button', { name: en.toast.undo }).boundingBox())!;
-	expect(undo.y).toBeGreaterThanOrEqual(msg.y + msg.height - 1);
 });
 
 /** The live regions above the toast's text, nearest first. */

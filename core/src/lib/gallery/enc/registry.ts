@@ -65,9 +65,6 @@ export type FrameName = keyof typeof FRAMES;
 
 export const PHASES = ['warmup', 'peak', 'late'] as const;
 export type Phase = (typeof PHASES)[number];
-/** Text 100 / 130 % on app frames, font scale 1.0 / 1.3 on the TV frame: both reach the page as `html[data-text]`. */
-export const TEXT_SIZES = [100, 130] as const;
-export type TextSize = (typeof TEXT_SIZES)[number];
 
 /**
  * The gallery's sections: one per glob entry, DUE ids first in DUE order, then any other registry part by id.
@@ -89,19 +86,17 @@ export function buildSections(modules: Record<string, SectionModule>): Section[]
 
 export interface FrameParams {
 	frame: FrameName;
-	text: TextSize;
 	phase: Phase;
 	reduceMotion: boolean;
 	section: string | null;
 }
 
-/** Reads the frame route's query; anything unknown falls back to phone, 100 %, peak, motion on. */
+/** Reads the frame route's query; anything unknown falls back to phone, peak, motion on. */
 export function parseFrameParams(q: URLSearchParams): FrameParams {
 	const frame = q.get('frame');
 	const phase = q.get('phase');
 	return {
 		frame: frame === 'wide' || frame === 'tv' ? frame : 'phone',
-		text: q.get('text') === '130' ? 130 : 100,
 		phase: PHASES.find((p) => p === phase) ?? 'peak',
 		reduceMotion: q.get('motion') === 'reduce',
 		section: q.get('section')
@@ -109,7 +104,7 @@ export function parseFrameParams(q: URLSearchParams): FrameParams {
 }
 
 export function frameQuery(p: FrameParams): string {
-	const q = new URLSearchParams({ frame: p.frame, text: String(p.text), phase: p.phase });
+	const q = new URLSearchParams({ frame: p.frame, phase: p.phase });
 	if (p.reduceMotion) q.set('motion', 'reduce');
 	if (p.section) q.set('section', p.section);
 	return q.toString();

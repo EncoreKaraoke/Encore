@@ -7,7 +7,6 @@ import { DEMO_LIBRARY } from '../../world/seed';
 import { startFakeWorker } from '../../world/workers';
 import { readySong } from '../../world/actors';
 import type { Page } from '@playwright/test';
-import { setBigText } from '../../../parity/quality';
 import { TEST_HOST_KEY } from '../../world/core';
 
 const LONG = { file: 'long-take.wav', seconds: 36, hz: [196, 246.94] };
@@ -134,7 +133,7 @@ test('A-12-AT-01: a reported song: edit Line 2, Save, "Saving…", the toast; th
 	}
 });
 
-test('A-12-AT-07, AT-08, AT-09: a focused line hides the dock and keeps Save in view, at 390 and at 320 at 130 %; a stale save says reload', async ({
+test('A-12-AT-07, AT-08, AT-09: a focused line hides the dock and keeps Save in view, at 390 and at 320; a stale save says reload', async ({
 	world,
 	browser
 }) => {
@@ -144,11 +143,10 @@ test('A-12-AT-07, AT-08, AT-09: a focused line hides the dock and keeps Save in 
 		await world.becomeHost(ana);
 		await readySong(world, ana, 'long');
 		const track = await world.awaitDemoTrack('long');
-		const open = async (viewport: { width: number; height: number }, big: boolean) => {
+		const open = async (viewport: { width: number; height: number }) => {
 			const page = await (await browser.newContext({ baseURL: world.baseURL, viewport })).newPage();
 			await world.becomeHost(page);
 			await page.goto(`/admin/library/${track.id}`);
-			if (big) await setBigText(page, true);
 			const line1 = page.getByLabel(f.words.line(1), { exact: true });
 			await line1.focus();
 			await line1.fill('one line');
@@ -159,9 +157,9 @@ test('A-12-AT-07, AT-08, AT-09: a focused line hides the dock and keeps Save in 
 			expect(box.y + box.height).toBeLessThanOrEqual(seen);
 			return page;
 		};
-		const phone = await open({ width: 390, height: 844 }, false);
+		const phone = await open({ width: 390, height: 844 });
 		await expect(phone.locator('[data-region="admin-dock"]')).toBeHidden();
-		await open({ width: 320, height: 640 }, true);
+		await open({ width: 320, height: 640 });
 
 		// AT-09: the server says this draft is stale. Answered here: a real second save reaches the page live and resets the draft first.
 		await phone.route('**/lyrics', (route) =>

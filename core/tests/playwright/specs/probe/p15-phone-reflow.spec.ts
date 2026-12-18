@@ -1,9 +1,6 @@
-// SC 1.4.10 REFLOW at 320 CSS px and 200% text scale, per surface: `scrollWidth <= clientWidth`, plus WHICH
-// element overflowed. Only a driven browser can see it — an overflow here is a SUM of resolved lengths that
-// exist after layout, which no scan over declarations can add up.
-//
-// DOUBLING THE ROOT FONT-SIZE faithfully simulates the guest's text-size setting; page ZOOM does not, because
-// it scales the viewport too and cannot expose this class at all.
+// SC 1.4.10 REFLOW at 320 CSS px, per surface: `scrollWidth <= clientWidth`, plus WHICH element overflowed.
+// Only a driven browser can see it — an overflow here is a SUM of resolved lengths that exist after layout,
+// which no scan over declarations can add up. Encore has one text size, so the root's is the app's own.
 //
 // One test per SURFACE: the verdict and the offender list must describe the same layout, so both arms of a
 // surface's claim are read off one pass.
@@ -16,7 +13,6 @@ import type { Page } from '@playwright/test';
 
 const VIEWPORT_W = 320;
 const VIEWPORT_H = 480;
-const SCALED_ROOT_FONT_SIZE = '32px';
 
 // DPR 2 is the phone this models; the claim itself is in CSS px, which is why the viewport and not zoom is
 // what gets shrunk.
@@ -114,8 +110,7 @@ async function read(page: Page, scope?: string): Promise<Reading> {
 }
 
 /**
- * Scale the root font-size and read, WITHOUT asserting. Re-asserted on EVERY surface, because a fresh document
- * resets it and a scale set once measures at 100%.
+ * Read, WITHOUT asserting.
  *
  * THROWS on a surface that is not there to measure: a page with no app in it walks under ten elements, reports
  * a clean 320 and PASSES every arm. An unanswerable environment must be loud, never a skip.
@@ -134,12 +129,6 @@ async function measure(
 	if (landed !== path) {
 		throw new Error(`${label} was asked for ${path} and landed on ${landed} — the surface named was never measured`);
 	}
-	await page.evaluate((size) => document.documentElement.style.setProperty('font-size', size), SCALED_ROOT_FONT_SIZE);
-	await expect
-		.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).fontSize), {
-			message: `the root font-size never resolved to ${SCALED_ROOT_FONT_SIZE} on ${label}`
-		})
-		.toBe(SCALED_ROOT_FONT_SIZE);
 	// The surface's own content, rather than a dwell: the app hydrates and THEN fetches, so a read taken before
 	// this is a read of a placeholder.
 	await ready();
@@ -161,7 +150,7 @@ function detailOf(m: Reading): string {
 
 /** All three arms of one surface's claim, off ONE reading. */
 function assertReflows(label: string, m: Reading): void {
-	const where = `${label} at ${VIEWPORT_W}px with root font-size ${SCALED_ROOT_FONT_SIZE}`;
+	const where = `${label} at ${VIEWPORT_W}px`;
 	expect(m.scrollWidth, `${where} does not reflow (scrollWidth <= clientWidth)\n${detailOf(m)}`).toBeLessThanOrEqual(
 		m.clientWidth
 	);
@@ -171,7 +160,7 @@ function assertReflows(label: string, m: Reading): void {
 }
 
 /** The join surface is G-02's `/join` (ENC-JOIN-090), and its six-box code entry is the widest fixed row on it. */
-test('the join surface reflows at 320px with the text doubled', async ({ world, page }) => {
+test('the join surface reflows at 320px', async ({ world, page }) => {
 	void world;
 	await page.goto('/join');
 	assertReflows(
@@ -184,9 +173,9 @@ test('the join surface reflows at 320px with the text doubled', async ({ world, 
  * ON DECK, G-23, the Now bar drawer's subpage at `/now/deck` (DL-BLD-205; the old Queue tab's On deck card went with `/queue`): its "Wait a turn" (once "Let
  * someone go first", #4714) is a long label beside the key and guide controls, the shape whose old row ran ~106px past the page. It renders only for
  * the singer up next, so the room is driven the way `shot/on-deck.spec.ts` drives it: three phones, a fake worker so
- * the songs are ready, Theo singing, Maya next, Ana behind her. (flow/deck.spec.ts's G-23-AT-01 holds 320 × 130 %.)
+ * the songs are ready, Theo singing, Maya next, Ana behind her.
  */
-test('On deck (G-23) reflows at 320px with the text doubled', async ({ world }) => {
+test('On deck (G-23) reflows at 320px', async ({ world }) => {
 	const worker = await startFakeWorker(world);
 	try {
 		const theo = await world.openPhone('Theo');
@@ -243,7 +232,7 @@ test('On deck (G-23) reflows at 320px with the text doubled', async ({ world }) 
  * 320 over a surface that never grew the label — vacuous, not a pass. The library fixture deterministically
  * includes songs past the unusual-duration threshold, so every row carries the chip.
  */
-test('the browse surface reflows at 320px with the text doubled', async ({ world, page }) => {
+test('the browse surface reflows at 320px', async ({ world, page }) => {
 	// Joined through the real screen, so the session cookie is on this browser CONTEXT — a join from the test
 	// process would authenticate the test instead, and the browse surface would never render.
 	await world.joinAs(page, 'Reflow');

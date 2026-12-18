@@ -1,6 +1,6 @@
 <script lang="ts">
 	// The full-screen moment column (02 C16, C-MOM-01): S-02, S-03, S-09, S-11 and G-01/G-03. One disc or sign, one
-	// title and one paragraph, then the pinned actions, which stay in view at 320 × 640 at 130 % (R4A-01).
+	// title and one paragraph, then the pinned actions, which stay in view at 320 × 640 (R4A-01).
 	import type { Component, Snippet } from 'svelte';
 	import DotLine from '$lib/components/enc/DotLine.svelte';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
@@ -79,8 +79,6 @@
 		margin-inline: auto;
 		/* The room's ground and glow belong to the page around the column (EncShell, S-02's root), not to it. */
 		background: none;
-		/* Its width in its own text size, for the actions below (#5805). */
-		container: screen / inline-size;
 	}
 	.body {
 		min-width: 0;
@@ -180,16 +178,6 @@
 		text-wrap: balance;
 		overflow-wrap: anywhere;
 	}
-	/* H-09 §3: at 320 × 130 % the sign drops a size, to the heading's, as the title below does (#5387). */
-	@media (width < 22.5em) {
-		:global(html[data-text='130']) .sign {
-			font-size: var(--enc-font-size-phone-heading);
-		}
-	}
-	/* At 130 % the title steps down to the plain title size, so the pinned action stays in view at 320 (S-02 §3). */
-	:global(html[data-text='130']) .title {
-		font-size: var(--enc-font-size-phone-title);
-	}
 	.text {
 		margin: 0;
 		max-width: var(--enc-size-measure);
@@ -215,12 +203,6 @@
 		/* The column's own bottom padding is the gap under the button, as the prototype's `.go.stick`. */
 		padding: var(--enc-space-lg) 0 0;
 		background: linear-gradient(to bottom, transparent, var(--enc-phase-bg) var(--enc-space-lg));
-	}
-	/* #5805: at 200 % text the actions follow the body instead, so they never cover its cards (as On deck's, #5402). */
-	@container screen (width < 12em) {
-		.actions {
-			position: static;
-		}
 	}
 	/* 1.3 phones wide from breakpoint.tablet, centred; centred both ways from breakpoint.wide. */
 	@media (width > 37.5em) {

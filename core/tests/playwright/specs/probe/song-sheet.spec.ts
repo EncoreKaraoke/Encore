@@ -7,7 +7,6 @@ import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
-import { setBigText } from '../../../parity/quality';
 
 const SHELF = '[data-shelf="ready-tonight"]';
 const SHEET = '[data-region="song-sheet"]';
@@ -243,39 +242,36 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
-	test('S-04 (#2666): at 320 × 640 the sheet rises at its loaded height, 100 % and 130 % text; its top edge never moves', async ({
+	test('S-04 (#2666): at 320 × 640 the sheet rises at its loaded height; its top edge never moves', async ({
 		world
 	}) => {
 		test.setTimeout(180_000);
 		const { worker, page } = await discover(world, 'Gus');
 		await page.setViewportSize({ width: 320, height: 640 });
 		await page.emulateMedia({ reducedMotion: 'reduce' });
-		for (const big of [false, true]) {
-			await page.goto('/');
-			await expect(page.locator(SHELF)).toBeVisible({ timeout: 15_000 });
-			await setBigText(page, big);
-			// Every top edge the sheet shows, frame by frame, from the tap until its detail has long been in.
-			const tops = page.evaluate(
-				(sel) =>
-					new Promise<number[]>((resolve) => {
-						const seen: number[] = [];
-						const end = performance.now() + 1_500;
-						const tick = () => {
-							const el = document.querySelector(sel);
-							const y = el && Math.round(el.getBoundingClientRect().top);
-							if (y !== null && seen.at(-1) !== y) seen.push(y);
-							if (performance.now() < end) requestAnimationFrame(tick);
-							else resolve(seen);
-						};
-						requestAnimationFrame(tick);
-					}),
-				SHEET
-			);
-			await firstOpen(page).click();
-			await expect(more(page)).toBeVisible();
-			expect(await tops, `text ${big ? 130 : 100} %`).toHaveLength(1);
-			await page.keyboard.press('Escape');
-		}
+		await page.goto('/');
+		await expect(page.locator(SHELF)).toBeVisible({ timeout: 15_000 });
+		// Every top edge the sheet shows, frame by frame, from the tap until its detail has long been in.
+		const tops = page.evaluate(
+			(sel) =>
+				new Promise<number[]>((resolve) => {
+					const seen: number[] = [];
+					const end = performance.now() + 1_500;
+					const tick = () => {
+						const el = document.querySelector(sel);
+						const y = el && Math.round(el.getBoundingClientRect().top);
+						if (y !== null && seen.at(-1) !== y) seen.push(y);
+						if (performance.now() < end) requestAnimationFrame(tick);
+						else resolve(seen);
+					};
+					requestAnimationFrame(tick);
+				}),
+			SHEET
+		);
+		await firstOpen(page).click();
+		await expect(more(page)).toBeVisible();
+		expect(await tops).toHaveLength(1);
+		await page.keyboard.press('Escape');
 		await worker.stop();
 	});
 

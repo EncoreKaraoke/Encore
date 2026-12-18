@@ -34,13 +34,12 @@ async function openLyrics(page: Page): Promise<void> {
 }
 
 test.describe('previewed', () => {
-	test('C-04-AT-01: at 320 t130 the preview and Fill in colour are in view; a new room reads its defaults', async ({
+	test('C-04-AT-01: at 320 the preview and Fill in colour are in view; a new room reads its defaults', async ({
 		world
 	}) => {
 		const sam = await world.openPhone('Sam');
 		await openLyrics(sam);
 		await sam.setViewportSize({ width: 320, height: 568 });
-		await sam.evaluate(() => (document.documentElement.style.fontSize = '130%'));
 		await sam.evaluate(() => scrollTo(0, 0));
 		await expect(sam.locator(`${PAGE} [data-region="tv-preview"]`)).toBeInViewport({ ratio: 1 });
 		await expect(picture(sam, k.style.fill)).toBeInViewport();
@@ -63,7 +62,7 @@ test.describe('previewed', () => {
 			'aria-checked',
 			'true'
 		);
-		await shot(sam, 'c04-default-320-130');
+		await shot(sam, 'c04-default-320');
 	});
 
 	test('C-04-AT-05: Whole line saves { tvLyrics: { style } }, the preview and Saved follow, another phone sees it', async ({

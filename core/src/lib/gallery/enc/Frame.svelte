@@ -25,8 +25,6 @@
 	$effect(() => {
 		const root = document.documentElement;
 		root.setAttribute('data-phase', params.phase);
-		if (params.text === 130) root.setAttribute('data-text', '130');
-		else root.removeAttribute('data-text');
 		if (params.reduceMotion) root.setAttribute('data-motion', 'reduce');
 		else root.removeAttribute('data-motion');
 	});

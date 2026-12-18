@@ -70,7 +70,7 @@ test.describe('previewed', () => {
 		}
 	});
 
-	test('G-07-AT-14, AT-09, AT-10, AT-01: a foreign `f` is dropped before any request; an unknown shelf is S-03; keys; 320 at 130 %', async ({
+	test('G-07-AT-14, AT-09, AT-10, AT-01: a foreign `f` is dropped before any request; an unknown shelf is S-03; keys; 320', async ({
 		world
 	}, testInfo) => {
 		test.setTimeout(180_000);
@@ -109,9 +109,8 @@ test.describe('previewed', () => {
 			await page.waitForLoadState('networkidle');
 			expect(await focusedChip()).toMatch(/Ready now 3/);
 
-			// AT-01: at 320 with 130 % text, Ready now and the first row's Add are in view without scrolling.
+			// AT-01: at 320, Ready now and the first row's Add are in view without scrolling.
 			await page.setViewportSize({ width: 320, height: 568 });
-			await page.evaluate(() => (document.documentElement.style.fontSize = '130%'));
 			const inView = async (sel: ReturnType<Page['locator']>) => {
 				const b = (await sel.boundingBox())!;
 				return b.y >= 0 && b.y + b.height <= 568;
@@ -120,7 +119,6 @@ test.describe('previewed', () => {
 			expect(await inView(page.locator('[data-song-card="row"]').first().getByRole('button', { name: /^Add / }))).toBe(
 				true
 			);
-			await page.evaluate(() => (document.documentElement.style.fontSize = ''));
 			await page.screenshot({ path: testInfo.outputPath('g07-ready-320.png') });
 
 			// An empty shelf by link: the empty card with its two ways out.

@@ -608,12 +608,12 @@
 		text-decoration: none;
 		transition: background-color var(--enc-motion-duration-tap) var(--enc-motion-easing-out);
 	}
-	/* A switch stays at its row's end at any width or text size, the label and helper wrapping beside it (G-31 §3), so
-	   at 320 × 130 % a page's first switches stay clear of the Now bar (#2705). */
+	/* A switch stays at its row's end at any width, the label and helper wrapping beside it (G-31 §3), so at 320 a
+	   page's first switches stay clear of the Now bar (#2705). */
 	.setr[role='switch'] {
 		flex-wrap: nowrap;
 	}
-	/* So does a link's lone chevron, as the prototype's does: at 320 × 130 % A-06's At a glance rows kept wrapping it
+	/* So does a link's lone chevron, as the prototype's does: at 320 A-06's At a glance rows kept wrapping it
 	   to a line of its own. */
 	.setr.bare {
 		flex-wrap: nowrap;
@@ -771,7 +771,7 @@
 	}
 
 	/* Stepper: − value +, spaced as any end (the prototype's `.setr .end` gap outranks its `.mstep` one). */
-	/* `flex: none`: a narrow row (320 at 130 %) squeezes the value's line, never the 44 px tap (#5127). */
+	/* `flex: none`: a narrow row (320) squeezes the value's line, never the 44 px tap (#5127). */
 	.mstep button {
 		flex: none;
 		display: grid;
@@ -827,8 +827,8 @@
 	}
 	.end :global(.seg [data-slot='toggle-group-item']) {
 		/* Each option takes its label's width plus a share of the rest, as the prototype's do; one never shrinks below
-		   its label (a long one wraps the bar, t130) or below a tap (C-02-AT-02). A label wider than the whole bar (C-04's
-		   "One before, two after" at 320 × 200 %) wraps between its words inside the bar, not off the screen. */
+		   its label (a long one wraps the bar) or below a tap (C-02-AT-02). A label wider than the whole bar wraps
+		   between its words inside the bar, not off the screen. */
 		flex: 1 0 auto;
 		min-width: var(--enc-size-tap);
 		max-width: 100%;

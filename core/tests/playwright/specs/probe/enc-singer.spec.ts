@@ -1,10 +1,10 @@
 // C7 SINGER CHIP, BUBBLES AND SLOTPICKER in the /components/enc gallery (02 C7, C-SLOT-01, DS-06, QA-08): every
-// state renders at 390 and 1280, 100 and 130 %, in all three phases and with motion on and off, without overflow,
+// state renders at 390 and 1280, in all three phases and with motion on and off, without overflow,
 // with 44 px targets, readable text, a keyboard path and reduced motion honoured. axe (QA-09) runs over every
 // section once the DS-010 project lands.
 import { test, expect, type Page } from '@playwright/test';
 import { startGallery, type Gallery } from '../../world/gallery';
-import { FRAMES, PHASES, TEXT_SIZES, frameQuery, type FrameParams } from '$lib/gallery/enc/registry';
+import { FRAMES, PHASES, frameQuery, type FrameParams } from '$lib/gallery/enc/registry';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -20,7 +20,7 @@ const PICKER = 'section#SlotPicker';
 /** The plain picker; the `named` one (G-30) follows it. */
 const PLAIN = `${PICKER} [data-state="picker"]`;
 const names = ['Pink', 'Cyan', 'Orange', 'Lilac', 'Lime', 'Gold', 'Tomato', 'Sky', 'Mint', 'Violet'];
-const base: FrameParams = { frame: 'phone', text: 100, phase: 'peak', reduceMotion: false, section: null };
+const base: FrameParams = { frame: 'phone', phase: 'peak', reduceMotion: false, section: null };
 
 async function open(page: Page, q: FrameParams) {
 	await page.goto(`${gallery.baseURL}/components/enc/frame?${frameQuery(q)}`, { waitUntil: 'networkidle' });
@@ -49,7 +49,7 @@ function contrastOf(page: Page, selector: string) {
 	});
 }
 
-test('QA-08: every C7 and SlotPicker state, at 390 and 1280, 100 and 130 %, three phases, motion on and off: no overflow, 44 px targets, readable', async ({
+test('QA-08: every C7 and SlotPicker state, at 390 and 1280, three phases, motion on and off: no overflow, 44 px targets, readable', async ({
 	page
 }) => {
 	test.setTimeout(240_000);
@@ -58,40 +58,39 @@ test('QA-08: every C7 and SlotPicker state, at 390 and 1280, 100 and 130 %, thre
 	await gallery.open(page, '/components/enc/frame?section=C7', C7);
 	for (const frame of ['phone', 'wide'] as const) {
 		await page.setViewportSize({ width: FRAMES[frame].width, height: FRAMES[frame].height });
-		for (const text of TEXT_SIZES)
-			for (const phase of PHASES)
-				for (const reduceMotion of [false, true]) {
-					const q = { frame, text, phase, reduceMotion, section: null };
-					await open(page, q);
-					const at = frameQuery(q);
-					const width = await page.evaluate(() => document.documentElement.clientWidth);
-					for (const sel of [C7, PICKER]) {
-						const s = await page.locator(sel).evaluate((el) => ({
-							over: el.scrollWidth > el.clientWidth + 1,
-							right: Math.max(...[...el.querySelectorAll('*')].map((c) => c.getBoundingClientRect().right))
-						}));
-						expect(s.over, `${sel} ${at}`).toBe(false);
-						expect(s.right, `${sel} ${at}`).toBeLessThanOrEqual(width);
-					}
-					const swatches = await page.locator(`${PLAIN} button`).evaluateAll((els) =>
-						els.map((el) => {
-							const r = el.getBoundingClientRect();
-							return { w: r.width, h: r.height, duration: getComputedStyle(el).transitionDuration };
-						})
-					);
-					expect(swatches, at).toHaveLength(10);
-					for (const b of swatches) {
-						expect(b.w, at).toBeGreaterThanOrEqual(44);
-						expect(b.h, at).toBeGreaterThanOrEqual(44);
-						expect(b.duration === '0s', at).toBe(reduceMotion);
-					}
-					const texts = [
-						...(await contrastOf(page, `${C7} .name`)),
-						...(await contrastOf(page, `${C7} .more`)),
-						...(await contrastOf(page, `${PICKER} .who`))
-					];
-					for (const c of texts) expect(c.ratio, `${c.text} ${at}`).toBeGreaterThanOrEqual(4.5);
+		for (const phase of PHASES)
+			for (const reduceMotion of [false, true]) {
+				const q = { frame, phase, reduceMotion, section: null };
+				await open(page, q);
+				const at = frameQuery(q);
+				const width = await page.evaluate(() => document.documentElement.clientWidth);
+				for (const sel of [C7, PICKER]) {
+					const s = await page.locator(sel).evaluate((el) => ({
+						over: el.scrollWidth > el.clientWidth + 1,
+						right: Math.max(...[...el.querySelectorAll('*')].map((c) => c.getBoundingClientRect().right))
+					}));
+					expect(s.over, `${sel} ${at}`).toBe(false);
+					expect(s.right, `${sel} ${at}`).toBeLessThanOrEqual(width);
 				}
+				const swatches = await page.locator(`${PLAIN} button`).evaluateAll((els) =>
+					els.map((el) => {
+						const r = el.getBoundingClientRect();
+						return { w: r.width, h: r.height, duration: getComputedStyle(el).transitionDuration };
+					})
+				);
+				expect(swatches, at).toHaveLength(10);
+				for (const b of swatches) {
+					expect(b.w, at).toBeGreaterThanOrEqual(44);
+					expect(b.h, at).toBeGreaterThanOrEqual(44);
+					expect(b.duration === '0s', at).toBe(reduceMotion);
+				}
+				const texts = [
+					...(await contrastOf(page, `${C7} .name`)),
+					...(await contrastOf(page, `${C7} .more`)),
+					...(await contrastOf(page, `${PICKER} .who`))
+				];
+				for (const c of texts) expect(c.ratio, `${c.text} ${at}`).toBeGreaterThanOrEqual(4.5);
+			}
 	}
 	expect(seen).toEqual([]);
 });

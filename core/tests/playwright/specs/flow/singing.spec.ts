@@ -1,6 +1,6 @@
 // G-24 slice 2 (Singing) on an ENCORE_FIXTURES=1 build: `?at=theo&state=singing` puts Sam's song on stage a minute in,
-// and Sam's phone on `/turn` shows Singing. The controls in view at 320 × 130 %, End song's confirm (focus, Escape, End
-// my song sends `play.end-mine`), Restart's inline confirm, the time, no lyrics, and the report sheet.
+// and Sam's phone on `/turn` shows Singing. The controls in view at 320, End song's confirm (focus, Escape, End my
+// song sends `play.end-mine`), Restart's inline confirm, the time, no lyrics, and the report sheet.
 import type { Page } from '@playwright/test';
 import { test, expect, type FlowRoom } from '../../world/flow-room';
 
@@ -38,12 +38,11 @@ async function whileSinging(room: FlowRoom, page: Page, check: () => Promise<voi
 	await check();
 }
 
-test('G-24-AT-02: at 320 × 130 % End song and Restart are in view; the heading, the time and no lyrics show', async ({
+test('G-24-AT-02: at 320 End song and Restart are in view; the heading, the time and no lyrics show', async ({
 	room
 }) => {
 	const page = await samOnTurn(room);
 	await page.setViewportSize({ width: 320, height: 640 });
-	await page.evaluate(() => (document.documentElement.dataset.text = '130'));
 	const screen = page.locator(SINGING);
 	await whileSinging(
 		room,

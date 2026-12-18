@@ -133,23 +133,22 @@ test.describe('previewed', () => {
 		await expect.poll(() => posts).toBe(3);
 	});
 
-	// AT-04's frames: the prototype's `#addscreen` at p390, p320 t130 and w1280.
+	// AT-04's frames: the prototype's `#addscreen` at p390, p320 and w1280.
 	test('frames: C-09 over C-08', async ({ browser, world }) => {
 		const dir = process.env.ADD_SHOTS;
 		test.skip(!dir, 'ADD_SHOTS unset');
 		await openScreen(browser, world, true);
 		const sam = await world.openPhone('Sam');
-		for (const [width, height, text] of [
-			[390, 844, false],
-			[320, 640, true],
-			[1280, 800, false]
+		for (const [width, height] of [
+			[390, 844],
+			[320, 640],
+			[1280, 800]
 		] as const) {
 			await sam.setViewportSize({ width, height });
 			await sam.goto('/room/screens/add');
-			if (text) await sam.evaluate(() => (document.documentElement.dataset.text = '130'));
 			await expect(sam.locator(`${SHEET} [data-region="qr"]`)).toContainText(a.caption, { timeout: 10_000 });
 			await sam.waitForTimeout(500);
-			await sam.screenshot({ path: `${dir}/c09-route-${width}${text ? '-t130' : ''}.png` });
+			await sam.screenshot({ path: `${dir}/c09-route-${width}.png` });
 		}
 	});
 });

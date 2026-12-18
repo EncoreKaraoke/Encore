@@ -272,16 +272,12 @@ async function aboveBar(
 	const bar = page.locator('[data-region="nowbar"]');
 	const box = (await bar.count()) ? await bar.boundingBox() : null;
 	if (!box || vw >= 1024) return undefined;
-	// The page above whichever dock starts higher: at 130 % the prototype's pill is taller than the app's (G-18's pairs
-	// compare the bar itself), so the app's top alone would take a band of the prototype's bar.
+	// The page above whichever dock starts higher (G-18's pairs compare the bar itself), so where the prototype's pill
+	// is the taller the app's top alone never takes a band of the prototype's bar.
 	const nb = proto.locator('.nb').filter({ visible: true }).first();
 	const protoTop = (await nb.count()) ? (await nb.boundingBox())?.y : undefined;
 	return { x: 0, y: 0, width: vw, height: Math.floor(Math.min(box.y, protoTop ?? box.y)) };
 }
-const appBigText = () => {
-	const rec = JSON.parse(localStorage.getItem('enc-device') ?? '{}') as Record<string, unknown>;
-	localStorage.setItem('enc-device', JSON.stringify({ ...rec, v: 1, textSize: 130 }));
-};
 const protoHintSeen = () => localStorage.setItem('enc-nowbar-hint', JSON.stringify({ opened: 1 }));
 const appHintSeen = () => {
 	const rec = JSON.parse(localStorage.getItem('enc-device') ?? '{}') as Record<string, unknown>;
@@ -329,13 +325,11 @@ const CARD_CROPS: Record<string, { proto: (p: Page) => Locator; app: (p: Page) =
 };
 
 /** Opens the prototype side ready to compare and returns its page and console errors. */
-async function openProto(page: Page, pair: Pair, vp: keyof typeof VIEWPORTS, big = false): Promise<string[]> {
+async function openProto(page: Page, pair: Pair, vp: keyof typeof VIEWPORTS): Promise<string[]> {
 	const errors: string[] = [];
 	page.on('pageerror', (e) => errors.push(e.message));
 	page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 	await page.setViewportSize(VIEWPORTS[vp]);
-	// The prototype's Bigger text, as its own switch keeps it (app.js `enc-bigtext`): 130 % and its `bigtext` layout.
-	if (big) await page.addInitScript(() => localStorage.setItem('enc-bigtext', '1'));
 	// The admin prototype opens signed in only on this tab's own sign-in (admin.js `S.signedIn`).
 	if (signedInAdmin(pair.screen)) await page.addInitScript(() => sessionStorage.setItem('enc-admin', 'in'));
 	if (HINT_SEEN.has(pair.screen)) await page.addInitScript(protoHintSeen);
@@ -352,8 +346,6 @@ async function openProto(page: Page, pair: Pair, vp: keyof typeof VIEWPORTS, big
 	}
 	await page.goto(`${PROTO}/${pair.proto}`);
 	if (first) await page.clock.runFor(100);
-	// The admin prototype keeps no switch: its 130 % is the `bigtext` class its Dev panel toggles (admin.js:1348).
-	if (big && pair.screen.startsWith('A-')) await page.evaluate(() => document.documentElement.classList.add('bigtext'));
 	await injectAppFonts(page);
 	if (pair.mode === 'visual') await hideDevChrome(page);
 	if (pair.mode === 'visual') await layerProtoSheet(page);
@@ -416,9 +408,6 @@ const A11_CHIP =
 	"#4868 A-11: a report's singer chip is `sm`, where the prototype's is the default size, so each row is shorter";
 const A23_RANGE_TRACK =
 	"#4730: from 70em the range's column is at least its own min-width, where the prototype's auto-fit column is narrower and the range runs under Worker; so Worker, Model and Job type start further right, and Export's column fits the attempts count beside Download CSV, where the prototype's wraps it under, and the page below is a line higher";
-// The seed sends the prototype's line (#3632), but D-29's POST takes no time, and its kinds are the phone's labels.
-const A12_REPORT =
-	'A-12\'s report banner: its time is when the report was posted; and the reason is the guest report sheet\'s label ("The words come early or late"), where the prototype\'s says "Words come in early"; at 320 the two wrap to different heights';
 const ROW_VALUE =
 	"DL-BLD-73 (#3733): a Settings row's value stays beside its label whenever the two fit; the prototype's fixed label width drops it under";
 const G29_ROWS =
@@ -434,8 +423,6 @@ const A07_CHIP =
 	"00-shell §6: a worker's status is StatusChip, C15's filled Tag, taller than the prototype's bare icon and word (and at 390 the offline one wraps), so each row and the rows below it move";
 const A07_ROWS = `${A07_CHIP}; A-07: the Now line's song title isn't italic, as the app ships no italic face (base.css)`;
 const A07_OFFLINE = `${A07_CHIP}; A-07 order: online workers first, then offline by last seen, where the prototype lists its data's order; A-07 sub line: the offline fixture has a song waiting and the summary says so (", 1 waiting", as A-06's), where the prototype's has none`;
-const A06_CMD =
-	"ADM-SH-22: CommandBlock's command wraps anywhere with Copy at its end (A-05-AT-04), where the prototype's `.pre` wraps Copy under the command, so the step is taller";
 const A06_QUICKSTART =
 	"#5279: step 1's command is the Quickstart's `./dev.sh compose --stems up -d` (#5344), where the prototype's is `docker compose up -d worker`, so at 390 the longer command wraps and the step is taller";
 /** A-10's sheet is the shared ResponsiveSheet: its size, inset and focus are every sheet's, not this screen's. */
@@ -542,9 +529,6 @@ const C10_QUIET = `${C10_ONLY}; #5127 ruling (#5164): Show the join code is the 
 const C12_QUIET = "#5127 ruling (#5164): New crate is the spec's quiet button; the prototype's is filled";
 const C07_LAST_CALL = "DL-BLD-104 (#5168): Times starts with the Last call switch, which the prototype doesn't have";
 const C01_SPLIT = `${SPLIT_MOMENTS}; #5091 (#5128): with the heading hidden, the checks' (i) lines up with the column`;
-const NOWCARD_130 =
-	"#5063 (#5073): at 130 % the compact now card's byline wraps whole onto a second line, where the prototype's cuts it";
-const SHEET_HEAD_130 = "#5063 (#5073): at 130 % the sheet head's subtitle runs under the title and the ×, a line lower";
 // The #5195 lean-copy rulings (#5209) and #5234's (#5251): lines the prototype draws that the app leaves out.
 const G18_NO_HINT = `#5195 (#5209): "Nobody's singing" has no "Be first: add a song" line under it`;
 const G24_NO_SETNOW =
@@ -574,8 +558,6 @@ const DOTS_WHOLE =
 	"#4219: a guest phone's dot lines break only between items (DotLine), a line row's later line too, so a dotted item wraps whole onto its own line where the prototype's breaks inside it";
 const S07_DOTS =
 	"#4148: S-07's recap is a DotLine (#3865), so at 320 a wrapped line never ends on its dot; the prototype's leaves the dot at the line's end";
-const G21_PANEL =
-	"the wide panel opens at The line, where at 130 % the prototype's song card is compact (C-DRW-05: title, Clap and ▾ on one row); the app's keeps its full card, so the line starts 236 px lower";
 const SING_START =
 	"the prototype's bare #singing is Sam's song at its start (0:00, no cheers yet); the app's singing fixture is theo's turn 60 s in, with cheers, as G-24's Singing, which passes";
 // DL-BLD-202 (#5495): while you sing the phone keeps its tabs, and Singing is a full-screen sheet over them.
@@ -1035,6 +1017,21 @@ for (const k of [
 	'G-28 Invite to answer'
 ])
 	(PHONE_KNOWN[k] ??= {}).w1440 = PREP_CLOCK;
+// #5848 (intended diff): one text size (owner ruling Dec 18). You (G-29) and Phone settings (G-35) have no Bigger text
+// row; the prototype still draws it, so every row below it sits a row higher, at every size (the matrix's 1440 too).
+const ONE_SIZE = '#5848 one text size (owner ruling Dec 18): Bigger text row removed; the prototype still draws it';
+const ONE_SIZE_PAIRS = [
+	'G-29 default, no host, tonight only',
+	'G-29 someone-else-host (Alex, 1 locked)',
+	'G-29 late phase',
+	'G-29 packed (long names)',
+	'G-35 Default (can buzz)'
+];
+for (const k of ONE_SIZE_PAIRS)
+	for (const vp of ['p390', 'p320', 't768', 'w1024', 'w1280', 'w1440'] as const) {
+		const was = (PHONE_KNOWN[k] ??= {})[vp];
+		PHONE_KNOWN[k]![vp] = was ? `${ONE_SIZE}; ${was}` : ONE_SIZE;
+	}
 
 /** Pairs that differ today, each with the issue that owns the fix: expected to fail (`test.fail`), so a fix that
  *  makes one pass fails the run until its line goes. */
@@ -1270,273 +1267,68 @@ async function changeOnTv(page: Page, baseURL: string, route: string, heard: str
 	await expect.poll(() => heard.includes(`${data.epoch}:${rev}`), { message: `the TV got ${route}` }).toBe(true);
 }
 
-/** Pairs a screen's spec gates by its own AT, which names 130 % text too: their tests carry the ID and also run at
- *  130 % on both sides, at the phone widths the AT lists (the app's `data-text`, the prototype's root font size).
- *  `sizes` replaces the surface's viewports when the AT names more of them. */
+/** Pairs a screen's spec gates by its own AT: their tests carry the ID. `sizes` replaces the surface's viewports when
+ *  the AT names more of them. */
 type Vp = keyof typeof VIEWPORTS;
-const S02_TITLE =
-	"at 130 % a moment's title steps down to the plain title size (S-02 §3, MomentShell); the prototype's doesn't";
-const AT_PAIRS: Record<string, { at: string; big: Vp[]; sizes?: Vp[]; knownBig?: Partial<Record<Vp, string>> }> = {
-	// The admin shell's 7 sizes (00-shell §2.2): both phones at 100 % and 130 %, and three laptops.
+const AT_PAIRS: Record<string, { at: string; sizes?: Vp[] }> = {
+	// The admin shell's 7 sizes (00-shell §2.2): both phones and three laptops.
 	// shortcut: A-08, A-11 and A-12 only; every admin screen's parity AT names the 7 sizes, so widen `admin` in
 	// generate-pairs.ts once the others pass at them.
-	// At 130 % a phone's header wraps, so StatusChip's plate moves the page below it (each passes drawn bare).
 	...Object.fromEntries(
 		[
 			['A-11 Songs', 'A-11-AT-10'],
 			['A-11 Reports', 'A-11-AT-10'],
-			// The report banner's own 130 % mark (AXIS_KNOWN) still holds at both phones.
 			['A-12 With 1 report', 'A-12-AT-10'],
 			['A-12 No report', 'A-12-AT-10']
-		].map(([key, at]) => [
-			key,
-			{ at, big: ['p320', 'p390'] as Vp[], sizes: ['p320', 'p390', 'w1024', 'w1280', 'w1440'] as Vp[] }
-		])
+		].map(([key, at]) => [key, { at, sizes: ['p320', 'p390', 'w1024', 'w1280', 'w1440'] as Vp[] }])
 	),
 	...Object.fromEntries(
 		['GPU worker with 2 overrides', 'Offline worker', 'Model missing'].map((name) => [
 			`A-08 ${name}`,
-			{
-				at: 'A-08-AT-11',
-				big: ['p320', 'p390'],
-				sizes: ['p320', 'p390', 'w1024', 'w1280', 'w1440'],
-				// Offline, the head has no status chip (the banner says it), so its plate moves nothing.
-				...(name === 'Offline worker' ? {} : { knownBig: { p320: ADMIN_STATUS, p390: ADMIN_STATUS } })
-			}
+			{ at: 'A-08-AT-11', sizes: ['p320', 'p390', 'w1024', 'w1280', 'w1440'] as Vp[] }
 		])
 	),
-	'S-04 Shelves of tiles (Discover)': { at: 'S-04-AT-04', big: ['p390', 'p320'] },
-	'S-08 Removed by Alex': { at: 'S-08-AT-05', big: ['p390', 'p320'], knownBig: { p390: S02_TITLE, p320: S02_TITLE } },
-	'S-06 Leave (plain)': { at: 'S-06-AT-04', big: ['p390', 'p320'] },
-	'S-09 Default': {
-		at: 'S-09-AT-04',
-		big: ['p390', 'p320'],
-		knownBig: { p390: S02_TITLE, p320: S02_TITLE }
-	},
-	'S-10 base route': { at: 'S-10-AT-04', big: ['p320'], knownBig: { p320: S10_PINNED } },
-	'S-11 Default': { at: 'S-11-AT-04', big: ['p390', 'p320'], knownBig: { p390: S02_TITLE, p320: S02_TITLE } }
+	'S-04 Shelves of tiles (Discover)': { at: 'S-04-AT-04' },
+	'S-08 Removed by Alex': { at: 'S-08-AT-05' },
+	'S-06 Leave (plain)': { at: 'S-06-AT-04' },
+	'S-09 Default': { at: 'S-09-AT-04' },
+	'S-10 base route': { at: 'S-10-AT-04' },
+	'S-11 Default': { at: 'S-11-AT-04' }
 };
 
-/** The matrix's t130 sizes past the phones (harness `WIDE`). */
-const WIDE_VPS = ['t768', 'w1024', 'w1280', 'w1440'] as const;
-const MOMENT_TITLE = { why: S02_TITLE, proto: '.fullmo > h2', app: '[data-region="moment-head"] > h1' };
 // The idle now card's Play (#2980), in the open panel.
 const IDLE_PANEL = { why: IDLE_PLAY, app: '[data-now-card="nothing"] .sub + .start' };
-// The nightly matrix's 130 % and panel runs these pages' 100 % marks don't reach (#5448, #5595): the pair, the viewports
-// of its t130 run and of its panel run, and the reason (#5160's prep tag unless named; else the pair's 100 % mark).
-const NO_W1440 = ['t768', 'w1024', 'w1280'] as const;
+// The nightly matrix's panel runs these pages' 100 % marks don't reach (#5448, #5595): the pair, the viewports of its
+// panel run, and the reason (#5160's prep tag unless named; else the pair's 100 % mark).
 const PANELS = ['w1024', 'w1280', 'w1440'] as const;
-const MATRIX_AXES: [string, readonly Vp[], readonly Vp[], string?][] = [
-	['G-05 Default (Sam not in line)', WIDE_VPS, []],
-	['G-05 In the line (Sam 3rd)', WIDE_VPS, []],
-	['G-05 Host locked Skip (crates open)', WIDE_VPS, []],
-	['G-05 Packed', WIDE_VPS, []],
-	['G-06 Results (library + online)', WIDE_VPS, PANELS],
-	['G-06 A result already in your songs', NO_W1440, PANELS],
-	['G-07 The room loves', WIDE_VPS, PANELS],
-	['G-07 A song in your songs', NO_W1440, PANELS],
-	["G-08 Belters (peak's crate)", WIDE_VPS, PANELS],
-	['G-08 Duets', WIDE_VPS, PANELS],
-	['G-18 In line, 2nd', ['w1440'], []],
-	['G-27 Pill Clap', ['w1440'], []],
-	['G-28 No invites', ['w1024', 'w1280', 'w1440'], []],
-	['G-28 Who with, nothing picked', ['w1280', 'w1440'], []],
-	['G-28 Invite to answer', ['w1440'], []],
-	['G-10 In the line, another song ("Goes in your songs, a later round")', ['t768', 'w1024'], ['w1024'], G10_ASK],
-	// At 1440 × 130 % the row's card itself differs: Added is the ✓ circle, as at 320.
-	['G-06 A result already in your songs', ['w1440'], [], ROW_ONE_LINE],
-	['G-07 A song in your songs', ['w1440'], [], ROW_ONE_LINE],
-	['G-24 Singing', ['t768'], [], SING_SHEET],
-	['G-24 Singing', ['w1024', 'w1280', 'w1440'], [], G24_NO_CAPTION],
-	['G-24 Singing 2', ['t768'], [], SING_SHEET],
-	['G-24 Singing 2', ['w1024', 'w1280', 'w1440'], [], G24_NO_CAPTION],
-	["G-24 You're up", ['w1024', 'w1280', 'w1440'], [], G24_NO_SETNOW],
-	['G-24 End song confirm', ['w1024', 'w1280', 'w1440'], [], G24_END_CARD],
-	['G-26 At the finale', ['t768'], [], G24_NO_CAPTION],
-	['G-26 Open over Singing', ['t768'], [], G24_NO_CAPTION],
-	["G-06 Can't make tonight group", WIDE_VPS, PANELS, G06_MAKING],
-	// The tablet's sheets at 130 %: the head's subtitle sits a line lower, and the rows under it with it.
-	['G-10 Report: pick a reason', ['t768'], [], SHEET_HEAD_130],
-	['G-15 default (3 lists, Valerie in Shower songs)', ['t768'], [], SHEET_HEAD_130],
-	['G-15 a song (can still be saved)', ['t768'], [], SHEET_HEAD_130],
-	['G-28 Who with, nothing picked', ['t768'], [], SHEET_HEAD_130],
+const MATRIX_AXES: [string, readonly Vp[], string?][] = [
+	['G-06 Results (library + online)', PANELS],
+	['G-06 A result already in your songs', PANELS],
+	['G-07 The room loves', PANELS],
+	['G-07 A song in your songs', PANELS],
+	["G-08 Belters (peak's crate)", PANELS],
+	['G-08 Duets', PANELS],
+	['G-10 In the line, another song ("Goes in your songs, a later round")', ['w1024'], G10_ASK],
+	["G-06 Can't make tonight group", PANELS, G06_MAKING],
 	// #5670's On deck subpage at the sizes its 100 % marks don't reach (#5753); nobody singing's panel is marked whole.
-	['G-23 On deck, after Priya & Mina', WIDE_VPS, PANELS, G23_SUBPAGE],
-	['G-23 No partner yet (open duet unclaimed)', WIDE_VPS, PANELS, G23_SUBPAGE],
-	['G-23 On deck, nobody singing ("As soon as the TV is ready")', WIDE_VPS, [], G23_SUBPAGE]
+	['G-23 On deck, after Priya & Mina', PANELS, G23_SUBPAGE],
+	['G-23 No partner yet (open duet unclaimed)', PANELS, G23_SUBPAGE]
 ];
 /** A pair's known difference on an axis run (`PAIR_AXES`), at every viewport the axis runs: `<screen> <name> <axis>`.
  *  When it is one element, the run drops it on both sides and compares the rest of the screen, where other drift fails;
  *  with no element named, the whole run is known (`test.fail`). */
 const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> = {
-	'G-20 Empty t130': { why: IDLE_PLAY },
-	'G-21 Swap flow t130 @t768': { why: G21_BAR },
 	...Object.fromEntries(
-		['Waiting, 2nd', 'Waiting, 3rd', 'Waiting, packed (8th, long names)'].map((n) => [
-			`G-22 ${n} t130 @t768`,
-			{ why: G22_BAR }
-		])
+		MATRIX_AXES.flatMap(([k, panel, why = PREP_CLOCK]) => panel.map((vp) => [`${k} panel @${vp}`, { why }]))
 	),
-	// The strip's Next names Bartholomew by first name, so the prototype's middle stacks and its song wraps beside it;
-	// at 1440 both fit on one line.
-	...Object.fromEntries(
-		['w1024', 'w1280'].map((vp) => [`G-22 Waiting, packed (8th, long names) t130 @${vp}`, { why: BAR_FIRST }])
-	),
-	'G-30 packed (long names) t130 @w1280': { why: G30_FIRST },
-	// #5160's prep tag on the Discover page under them, at 130 % as at 100 % (PHONE_KNOWN).
-	...Object.fromEntries(
-		[
-			'G-18 In line, 2nd t130 @t768',
-			'G-18 In line, 2nd t130 @w1024',
-			'G-18 In line, 2nd t130 @w1280',
-			'G-27 Pill Clap t130 @w1024',
-			'G-27 Pill Clap t130 @w1280'
-		].map((k) => [k, { why: PREP_CLOCK }])
-	),
-	...Object.fromEntries(
-		MATRIX_AXES.flatMap(([k, t130, panel, why = PREP_CLOCK]) => [
-			...t130.map((vp) => [`${k} t130 @${vp}`, { why }]),
-			...panel.map((vp) => [`${k} panel @${vp}`, { why }])
-		])
-	),
-	// At 1440 the wait's line fits at 130 %, so only the prep tag below it differs there (MATRIX_AXES).
-	...Object.fromEntries(
-		['t768', 'w1024', 'w1280'].map((vp) => [`G-28 Invite to answer t130 @${vp}`, { why: G28_WAIT }])
-	),
-	...Object.fromEntries(
-		['G-18 Packed (long names, budget)', 'G-18 Packed (long names, budget) 2'].flatMap((k) =>
-			WIDE_VPS.map((vp) => [`${k} t130 @${vp}`, { why: vp === 't768' ? PILL_FIRST_NAME : BAR_FIRST }])
-		)
-	),
-	...Object.fromEntries(
-		(['w1024', 'w1280', 'w1440'] as const).flatMap((vp) => [
-			[`G-10 Can't make tonight t130 @${vp}`, { why: G10_ALT_ROW }],
-			[`G-21 Swap flow t130 @${vp}`, { why: G21_PANEL }]
-		])
-	),
-	'G-29 late phase panel': IDLE_PANEL,
-	...Object.fromEntries(
-		(['t768', 'w1024', 'w1440'] as const).map((vp) => [`G-30 packed (long names) t130 @${vp}`, { why: G30_FIRST }])
-	),
+	// #5848 (intended diff): the Bigger text row is gone beside the open panel too (PHONE_KNOWN's ONE_SIZE).
+	...Object.fromEntries(ONE_SIZE_PAIRS.map((k) => [`${k} panel`, { why: ONE_SIZE }])),
+	'G-29 late phase panel': { why: `${ONE_SIZE}; ${IDLE_PLAY}` },
 	'G-30 packed (long names) panel': { why: G30_FIRST },
-	'G-30 default t130 @t768': { why: G30_BAR },
-	...Object.fromEntries(
-		[
-			'G-34 Past night (with a duet)',
-			'G-34 Past night (no duet)',
-			"G-34 Tonight, Sam hasn't sung",
-			'G-34 Tonight, last call',
-			'G-34 Tonight, Sam sang (finale)'
-		].map((k) => [`${k} t130 @t768`, { why: G34_BAR }])
-	),
-	...Object.fromEntries(
-		(['w1024', 'w1280', 'w1440'] as const).map((vp) => [
-			`G-34 Tonight, Sam sang (finale) t130 @${vp}`,
-			{ why: G34_SING }
-		])
-	),
-	'G-34 Not found t130': { why: S02_TITLE, proto: 'h2.big', app: 'h1.title' },
 	'G-34 Tonight, last call panel': IDLE_PANEL,
 	// 1024's panel passes since the rail stays while you sing (DL-BLD-202), as at 100 %.
 	'G-34 Tonight, Sam sang (finale) panel @w1280': { why: G34_SING },
 	'G-34 Tonight, Sam sang (finale) panel @w1440': { why: G34_SING },
-	'G-01 Room full t130': MOMENT_TITLE,
-	'G-01 Finding (L) t130': MOMENT_TITLE,
-	'G-01 Ended (X) t130': MOMENT_TITLE,
-	'S-02 Default t130': MOMENT_TITLE,
-	'S-03 Default t130': MOMENT_TITLE,
-	'S-03 From a night t130': MOMENT_TITLE,
-	'S-09 Default t130': MOMENT_TITLE,
-	'S-09 130 % t130': MOMENT_TITLE,
-	'S-11 Default t130': MOMENT_TITLE,
-	'S-11 130 % t130': MOMENT_TITLE,
-	// The spec's own 320 rows, which the prototype doesn't draw: A-04 §3 fills the width with the card so Sign in is in
-	// view at 130 % (AT-08), and A-05's steps sit closer so the first Copy is (AT-04).
-	...Object.fromEntries(
-		['Key form', 'Guest panel', 'Guest panel 2', 'Session ran out'].map((name) => [
-			`A-04 ${name} t130`,
-			{ why: "A-04 §3's 320 row: the card fills the width at 130 % so Sign in is in view (AT-08)" }
-		])
-	),
-	'A-05 default t130': { why: 'A-05-AT-04: at 320 the steps sit closer so the first Copy is in view at 130 %' },
-	// At 390 the default state's chips keep their rows the prototype's height; at 320 × 130 % they wrap differently.
-	...Object.fromEntries(
-		[
-			"Default (Kai's song being made)",
-			'A song failed tonight',
-			'Worker offline',
-			'Model missing',
-			'Storage low',
-			'Plain http',
-			'Hidden for the room',
-			'A guest asked'
-		].map((name) => [
-			`A-06 ${name} t130`,
-			{
-				why: "00-shell §6: At a glance's statuses are StatusChip, C15's filled Tag, which at 320 × 130 % is taller and wraps at another width than the prototype's bare icon and word, so the rows below move"
-			}
-		])
-	),
-	// The same differences these pairs already carry at p390 and w1280 (PHONE_KNOWN).
-	'A-07 offline t130': { why: A07_OFFLINE },
-	'A-07 default t130': { why: A07_ROWS },
-	'A-07 model missing t130': { why: A07_ROWS },
-	// At 320 × 130 % the command wraps (A06_CMD).
-	'A-06 First run t130': { why: A06_CMD },
-	'A-07 first run t130': { why: A06_CMD },
-	'A-23 Failures t130': { why: ADMIN_STATUS },
-	'A-17 default t130': { why: A17_ORDER },
-	'A-17 with a host: t130': { why: A17_ORDER },
-	'A-12 With 1 report t130': { why: A12_REPORT },
-	"A-24 Couldn't be made (OOM, then hung twice) t130": { why: `${A24_REMAKE}; ${ADMIN_STATUS}` },
-	'A-24 Failed tonight, singer kept their spot t130': { why: `${A24_REMAKE}; ${ADMIN_STATUS}` },
-	// At 320 the shared sheet's width matches the prototype's; its height, focus and status chips still differ.
-	...Object.fromEntries(
-		['default', 'default 2', 'default 3'].map((name) => [
-			`A-10 ${name} t130`,
-			{
-				why: `C-SHT: the shared sheet rises to 94 % of the screen, the client prototype's height, where the admin prototype's stops at 92 vh; C-SHT-02: it focuses its title on open (no ring), where the prototype focuses its close button; ${ADMIN_STATUS}`
-			}
-		])
-	),
-	// The head's sub, masked at every size: at 320 the prototype's "Demucs htdemucs" wraps a line more than the app's
-	// "HT-Demucs" (separators.ts), so the sub is dropped on both sides there.
-	'A-12 No report t130': {
-		why: "A-12's head names the model as the worker catalogue does (HT-Demucs), shorter than the prototype's, so its sub wraps a line less",
-		proto: '.phead > p',
-		app: '.phead > p.sub'
-	},
-	// H-03's centring above the Now bar, as at 100 %; at 130 % the phone's dock is taller, so the page sits higher still.
-	// At 1280 it matches since #4388 (an empty strip line 2 takes no line).
-	...Object.fromEntries(
-		(['p390', 'p320'] as const).map((vp) => [`C-01 First run (H-03) t130 @${vp}`, { why: H03_CENTRE }])
-	),
-	...Object.fromEntries(
-		// The rest match at 130 % since #3518.
-		['Alex locked everything', "You're the host"].map((n) => [`C-01 ${n} t130 @w1440`, { why: SPLIT_MOMENTS }])
-	),
-	// The 100 % marks hold at 130 %: Take host wraps at 320.
-	...Object.fromEntries(
-		['Party on, every check ready, no host', 'No host, 1 box problem'].map((n) => [
-			`C-01 ${n} t130 @p320`,
-			{ why: C01_WRAP }
-		])
-	),
-	'C-01 Offline t130 @p320': { why: C01_WRAP },
-	// At 130 % the (i)'s move (#5128) takes Offline past its tolerance at 1440 too.
-	'C-01 Offline t130 @w1440': { why: C01_SPLIT },
-	// The conductor's #5235 ruling: the problem card's actions stack at 130 %, the same wrap as #5063.
-	'C-01 No host, 1 box problem t130 @w1440': {
-		why: `${C01_SPLIT}; #5063 and the #5235 ruling: at 130 % Ask Ruth and Hide stack in the problem card`
-	},
-	// The line's page with the panel open: its now card at 130 % (#5063), the same for H-06 and H-07's row menu.
-	...Object.fromEntries(
-		['H-06 Alex host, line open (only Skip locked)', 'H-07 Menu, own row, line locked'].flatMap((n) =>
-			WIDE_VPS.map((vp) => [`${n} t130 @${vp}`, { why: NOWCARD_130 }])
-		)
-	),
-	'H-07 Deep-link sheet t130 @t768': { why: SHEET_HEAD_130 },
-	'G-18 Nobody singing, empty t130 @t768': { why: G18_NO_HINT },
 	// The open panel is On deck itself (DL-BLD-205), where the prototype's panel beside `#next` is its nothing-on card.
 	'G-23 On deck, nobody singing ("As soon as the TV is ready") panel': { why: G23_SUBPAGE },
 	'G-20 Empty panel': { why: IDLE_PLAY },
@@ -1549,46 +1341,16 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 			]
 		])
 	),
-	// #2141's matrix: the difference this pair carries at 100 % (PHONE_KNOWN), on its t130 run.
-	'S-04 Story card (your night) t130 @t768': { why: S04_BAR },
-	// S-02 §3's step-down at 130 %, as at the phones (AT_PAIRS' knownBig): the wide sizes the matrix adds.
-	...Object.fromEntries(
-		['Removed by Alex', 'Removed, (Alex is host)'].flatMap((n) =>
-			WIDE_VPS.map((vp) => [`S-08 ${n} t130 @${vp}`, { why: S02_TITLE }])
-		)
-	),
-	// The nightly matrix (#2141). G-05's error line has no lead crate above it at 130 % and with the panel open too.
-	'G-05 Error t130': { why: ERROR_LEAD },
+	// The nightly matrix (#2141). G-05's error line has no lead crate above it with the panel open too.
 	'G-05 Error panel': { why: ERROR_LEAD },
 	// Late, nothing on and you're next: the panel's now card has #2980's Play, on every page beside it.
 	'G-05 Last call panel': { why: IDLE_PLAY },
 	'G-08 Last call (late) panel': { why: IDLE_PLAY },
 	'G-12 late (late-night phase colours) panel': { why: IDLE_PLAY },
 	'G-13 late, packed panel': { why: IDLE_PLAY },
-	// #2141's matrix: the reasons the same pairs carry at their own sizes (PHONE_KNOWN), at 130 % and with the panel open.
-	// The drawer's first snap is the tablet's; wide, the side panel holds the card at full height and passes.
+	// #2141's matrix: the reasons the same pairs carry at their own sizes (PHONE_KNOWN), with the panel open.
 	...Object.fromEntries(
-		[
-			'G-27 Accordion closed',
-			'H-05 Song card, no host',
-			'H-05 Someone else host, Skip locked',
-			"G-27 Singer's ripple",
-			'H-05 Your own song (End song)'
-		].map((k) => [`${k} t130 @t768`, { why: G27_SNAP }])
-	),
-	// #4843: at 130 % a ‹ sheet's title takes its own row under the ‹ and the × (ResponsiveSheet), where the
-	// prototype's sits beside them, so the rows below move down.
-	'H-05 Room sheet: no host / host / other host t130 @t768': {
-		why: "#4843: at 130 % the Room sheet's title takes its own row under ‹ and ×; the prototype keeps it beside"
-	},
-	// The pane's way out (S-03) under the not-found head: #4868's Back to Accounts, which the prototype's head-alone
-	// pane doesn't draw. The same as its PHONE_KNOWN mark, at 130 %.
-	'A-18 Deleted / unknown t130 @p320': { why: A18_BACK },
-	...Object.fromEntries(
-		["G-27 Singer's ripple 2", 'H-05 Your own song (End song) 2'].flatMap((k) => [
-			[`${k} t130`, { why: SING_START }],
-			[`${k} panel`, { why: SING_NO_BAR }]
-		])
+		["G-27 Singer's ripple 2", 'H-05 Your own song (End song) 2'].map((k) => [`${k} panel`, { why: SING_NO_BAR }])
 	),
 	// The strip beside the open panel is the pill's line 1 (PHONE_KNOWN's mark at 1280 too).
 	'G-18 Packed (long names, budget) panel': { why: PILL_FIRST_NAME },
@@ -1599,22 +1361,14 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	'G-10 Last call, might not make it panel @w1280': { why: IDLE_PLAY },
 	'G-15 last call panel @w1024': { why: IDLE_PLAY },
 	'G-15 last call panel @w1280': { why: IDLE_PLAY },
-	// G-25's plate at 130 % and with the panel open differs as it does closed (PHONE_KNOWN).
 	...Object.fromEntries(
 		(['w1024', 'w1280', 'w1440'] as const).map((vp) => [`G-10 Can't make tonight panel @${vp}`, { why: G10_ALT_ROW }])
 	),
 	'H-07 Deep-link sheet panel': { why: H07_DIALOG },
-	'G-25 Discover turn-swap plate t130 @t768': { why: G25_PLATE },
-	'G-25 Discover turn-swap plate t130': { why: G25_WIDE },
+	// G-25's plate with the panel open differs as it does closed (PHONE_KNOWN).
 	'G-25 Discover turn-swap plate panel': { why: G25_WIDE },
-	// #5570: wide, at 130 % or beside the open panel, the shelves load as they do at 100 % (PHONE_KNOWN). At 1024 the
-	// open panel leaves the shelves 3 tiles, as the prototype's, and it passes.
-	...Object.fromEntries(
-		(['w1024', 'w1280', 'w1440'] as const).map((vp) => [
-			`S-04 Shelves of tiles (Discover) t130 @${vp}`,
-			{ why: S04_WIDE_SKELETON }
-		])
-	),
+	// #5570: wide, beside the open panel, the shelves load as they do closed (PHONE_KNOWN). At 1024 the open panel
+	// leaves the shelves 3 tiles, as the prototype's, and it passes.
 	'S-04 Shelves of tiles (Discover) panel @w1280': { why: S04_WIDE_SKELETON },
 	'S-04 Shelves of tiles (Discover) panel @w1440': { why: S04_WIDE_SKELETON }
 };
@@ -1711,24 +1465,13 @@ async function sheetIn(page: Page, proto: Page): Promise<void> {
 	await still(page);
 }
 
-/** The app's 130 % text (G-35, `html[data-text=130]`); the prototype's comes with its load (`openProto`). */
-async function bigText(page: Page, back?: Page, held = false): Promise<void> {
-	// The read forces a layout: `fonts.ready` settles only after one, and this page is behind the prototype's, so it may
-	// draw no frame to run it (#5555's S-04 timeouts). A layout alone still hung S-04 @t768 t130 in the Dec 14 nightly
-	// (#5570), so the page comes to the front while its fonts settle, and `back` (the prototype's) returns after.
-	await page.bringToFront();
-	await page.evaluate(() => {
-		document.documentElement.dataset.text = '130';
-		void document.documentElement.offsetHeight;
-	});
-	await fontsIn(page, back, held);
-}
-
-/** `page`'s fonts, settled at the front with a bound (`bigText` says why). A held load's 100 % shots come here too: its
- *  document never finishes loading at any text size (S-04-AT-04 @p320 hung main's CI, #5838). */
+/** `page`'s fonts, settled at the front with a bound, for a held load: its document never finishes loading (S-04-AT-04
+ *  @p320 hung main's CI, #5838). This page is behind the prototype's, so it may draw no frame to settle `fonts.ready`
+ *  (#5555's S-04 timeouts, #5570): it comes to the front while its fonts settle, and `back` (the prototype's) returns
+ *  after. */
 async function fontsIn(page: Page, back?: Page, held = false): Promise<void> {
 	await page.bringToFront();
-	// Bounded: in the Dec 15 nightly it hung at the front too (S-04 @p320 t130, #5753), with every face the page uses
+	// Bounded: in the Dec 15 nightly it hung at the front too (S-04 @p320, #5753), with every face the page uses
 	// already loaded, so after SETTLE_MS the shot goes ahead and a font really missing shows as a diff, not a timeout.
 	// Timed here, not in the page, whose timers a pair's fake clock may hold. A held load (`heldLoad`) waits on its faces
 	// instead: its document never finishes loading, and that is what left `fonts.ready` unsettled in those hangs (#5787).
@@ -1743,7 +1486,7 @@ async function fontsIn(page: Page, back?: Page, held = false): Promise<void> {
 const heldLoad = (app: string | null | undefined) => /[?&]state=([^&]*,)?loading\b/.test(app ?? '');
 
 /** A shot of `page`. Playwright's screenshot waits on `fonts.ready` with no bound, which a held load may never settle
- *  (S-04 t130 hung a different size each nightly, #5787), so its shots skip that wait: `fontsIn` waited on the faces.
+ *  (S-04 hung a different size each nightly, #5787), so its shots skip that wait: `fontsIn` waited on the faces.
  *  Playwright reads its switch per shot, and a worker runs one test at a time. */
 async function shotOf<T>(held: boolean, shoot: () => Promise<T>): Promise<T> {
 	if (!held) return shoot();
@@ -1788,25 +1531,6 @@ for (const vp of SHELL_VIEWPORTS)
 			matchShot(info, `C1-shell-${name}-${vp}.png`, await w.screenshot(), await g.screenshot(), SCREEN_MAX_DIFF);
 		}
 	});
-
-/** 64–80em at 130 % text, the strip's Line and controls is a 48 px circle with its label hidden: the icon still draws. */
-test('app C1 strip Line and controls icon at 130 % @w1024', async ({ page, core, phone }) => {
-	await page.setViewportSize(VIEWPORTS.w1024);
-	await asPhone(page, core.baseURL, phone);
-	const clock = momentClock('theo')!;
-	await holdClock(page, clock);
-	const app = `/?at=theo&clock=${clock}`;
-	const heard = snapshotsOf(page);
-	expect(await appSkipReason(page, core.baseURL + app, 'G-18')).toBeNull();
-	await holdMoment(page, core.baseURL, app, heard, true);
-	await bigText(page);
-	const button = page.locator('[data-region="nowbar"]').getByRole('button', { name: 'Line and controls' });
-	expect((await button.boundingBox())!.width).toBeLessThanOrEqual(48);
-	// A clip leaves the icon's box in place, so it is checked by its pixels: hiding it must change the button.
-	const drawn = await button.screenshot({ animations: 'disabled' });
-	await page.addStyleTag({ content: '[data-region="nowbar"] .side svg { visibility: hidden !important; }' });
-	expect((await button.screenshot({ animations: 'disabled' })).equals(drawn)).toBe(false);
-});
 
 /** The `panel` axis's own step, on Discover at theo: from 1024 px up both sides open the side panel the same way, and it
  *  takes the same column (WIDE.md: one phone wide, on the right). */
@@ -1919,45 +1643,22 @@ const QUARANTINE: Record<string, string> = {};
 const home = PAIRS.find((p) => p.screen === 'A-06')!;
 const NAV_PAIR: Pair = { ...home, name: ADMIN_NAV.name, viewports: ['w1024', 'w1280', 'w1440'] };
 
-/** 05 phase 7: the A- screens that also run at 320 × 640 at 130 % (00-shell §2.2, DS-07), added a few at a time as
- *  each matches there or its difference is the spec's (AXIS_KNOWN). A-08 runs it through A-08-AT-11. */
-const SMALL_BIG = new Set([
-	'A-04',
-	'A-05',
-	'A-06',
-	'A-07',
-	'A-09',
-	'A-10',
-	'A-11',
-	'A-12',
-	'A-13',
-	'A-14',
-	'A-15',
-	'A-16',
-	'A-17',
-	'A-18',
-	'A-20',
-	'A-23',
-	'A-24',
-	'A-25',
-	'A-26'
-]);
-
-/** A run's marks: its axis entry, and the known difference it fails on. An axis entry wins over an AT's knownBig: one
- *  that names its element runs as a pass with it dropped. */
-function marksOf(pair: Pair, part: ReturnType<typeof partOf>, { vp, big, panel }: Run) {
+/** A run's marks: its axis entry, and the known difference it fails on. An axis entry that names its element runs as a
+ *  pass with it dropped. */
+function marksOf(pair: Pair, part: ReturnType<typeof partOf>, { vp, panel }: Run) {
 	const key = `${pair.screen} ${pair.name}`;
-	const axis = `${big ? ' t130' : ''}${panel ? ' panel' : ''}`;
+	const axis = panel ? ' panel' : '';
 	const partKnown = vp.startsWith('p') ? part?.known?.[pair.name] : undefined;
 	const axisKnown = axis ? (AXIS_KNOWN[`${key}${axis} @${vp}`] ?? AXIS_KNOWN[`${key}${axis}`]) : undefined;
-	const big130 = big ? AT_PAIRS[key]?.knownBig?.[vp] : undefined;
 	const known = pair.screen.startsWith('T-')
 		? TV_KNOWN[key]
 		: axisKnown
 			? axisKnown.app
 				? undefined
 				: axisKnown.why
-			: (big130 ?? (axis ? undefined : (partKnown ?? PHONE_KNOWN[key]?.[vp])));
+			: axis
+				? undefined
+				: (partKnown ?? PHONE_KNOWN[key]?.[vp]);
 	return { axisKnown, known };
 }
 
@@ -1972,11 +1673,11 @@ const panelSkip = (pair: Pair): string | undefined =>
 const PASSED = 'passes unmarked in the Dec 15 nightly (49482285399)';
 const NO_STRIP = "skipped in the Dec 15 nightly: the prototype's moment has no Now bar strip";
 const W1440 = ['@w1440'];
-const W1440_ALL = ['@w1440', '@w1440 t130', '@w1440 panel'];
-const WIDE_ALL = ['@t768 t130', '@w1024 t130', '@w1024 panel', '@w1280 t130', '@w1280 panel', ...W1440_ALL];
-const WIDE_T130 = ['@t768 t130', '@w1024 t130', '@w1280 t130', '@w1440', '@w1440 t130'];
+const W1440_ALL = ['@w1440', '@w1440 panel'];
+const WIDE_ALL = ['@w1024 panel', '@w1280 panel', ...W1440_ALL];
+const PANEL_ALL = ['@w1024 panel', '@w1280 panel', '@w1440 panel'];
 /** #5753: runs only the nightly's matrix makes of a pair marked at 100 % that need no mark: the pair (as its title
- *  starts, without `app `), why, and each run it covers (`@w1440 t130`), so a new matrix run still needs a look. */
+ *  starts, without `app `), why, and each run it covers (`@w1440 panel`), so a new matrix run still needs a look. */
 const MATRIX_UNMARKED: [string, string, string[]][] = [
 	['C-03 Sound works (default)', PASSED, W1440],
 	['C-05 Default (Song colours)', PASSED, W1440],
@@ -1988,84 +1689,45 @@ const MATRIX_UNMARKED: [string, string, string[]][] = [
 	['C-11 Away person', PASSED, W1440],
 	['C-22 No host: Take host?', PASSED, W1440],
 	['C-24 Locked control in place (drawer)', PASSED, W1440],
-	['G-05 Default (Sam not in line)', PASSED, ['@w1024 panel', '@w1280 panel', '@w1440 panel']],
-	['G-05 In the line (Sam 3rd)', PASSED, ['@w1024 panel', '@w1280 panel', '@w1440 panel']],
-	['G-05 Host locked Skip (crates open)', PASSED, ['@w1024 panel', '@w1280 panel', '@w1440 panel']],
-	['G-05 Packed', PASSED, ['@w1024 panel', '@w1280 panel', '@w1440 panel']],
+	['G-05 Default (Sam not in line)', PASSED, PANEL_ALL],
+	['G-05 In the line (Sam 3rd)', PASSED, PANEL_ALL],
+	['G-05 Host locked Skip (crates open)', PASSED, PANEL_ALL],
+	['G-05 Packed', PASSED, PANEL_ALL],
 	['G-10 Ready, not in line ("You\'d be 3rd · about 10 min")', PASSED, WIDE_ALL],
 	['G-10 Your next pick ("Your next turn · 3rd · …")', PASSED, WIDE_ALL],
 	[
 		'G-10 In the line, another song ("Goes in your songs, a later round")',
 		PASSED,
-		['@w1280 t130', '@w1280 panel', '@w1440', '@w1440 t130', '@w1440 panel']
+		['@w1280 panel', '@w1440', '@w1440 panel']
 	],
 	['G-10 Needs prep', PASSED, WIDE_ALL],
-	["G-10 Can't make tonight", PASSED, ['@t768 t130']],
-	[
-		'G-10 Last call, might not make it',
-		PASSED,
-		['@t768 t130', '@w1024 t130', '@w1280 t130', '@w1440', '@w1440 t130', '@w1440 panel']
-	],
+	['G-10 Last call, might not make it', PASSED, W1440_ALL],
 	['G-10 Wide (centred dialog)', PASSED, WIDE_ALL],
 	['G-12 packed', PASSED, WIDE_ALL],
 	['G-13 empty (new list)', PASSED, WIDE_ALL],
 	['G-13 late, packed 2', PASSED, WIDE_ALL],
-	['G-15 last call', PASSED, ['@t768 t130', '@w1024 t130', '@w1280 t130', '@w1440', '@w1440 t130', '@w1440 panel']],
+	['G-15 last call', PASSED, W1440_ALL],
 	['G-18 In line, 2nd', PASSED, ['@w1440 panel']],
 	['G-18 Nobody singing, empty', PASSED, W1440_ALL],
 	['G-20 Packed, scrolled to 8th', PASSED, W1440_ALL],
-	['G-21 Swap flow', PASSED, ['@w1440', '@w1440 panel']],
-	[
-		'G-22 Waiting, 3rd',
-		PASSED,
-		['@w1024 t130', '@w1024 panel', '@w1280 t130', '@w1280 panel', '@w1440', '@w1440 t130', '@w1440 panel']
-	],
-	[
-		'G-22 Waiting, 2nd',
-		PASSED,
-		['@w1024 t130', '@w1024 panel', '@w1280 t130', '@w1280 panel', '@w1440', '@w1440 t130', '@w1440 panel']
-	],
-	[
-		'G-22 Waiting, packed (8th, long names)',
-		PASSED,
-		['@w1024 panel', '@w1280 panel', '@w1440', '@w1440 t130', '@w1440 panel']
-	],
-	["G-24 You're up", PASSED, ['@t768 t130']],
-	['G-24 End song confirm', PASSED, ['@t768 t130']],
-	['G-26 Open over Singing', PASSED, ['@w1024 t130', '@w1280 t130', '@w1440', '@w1440 t130']],
-	['G-26 At the finale', PASSED, ['@w1024 t130', '@w1280 t130', '@w1440', '@w1440 t130']],
+	['G-21 Swap flow', PASSED, W1440_ALL],
+	['G-22 Waiting, 3rd', PASSED, WIDE_ALL],
+	['G-22 Waiting, 2nd', PASSED, WIDE_ALL],
+	['G-22 Waiting, packed (8th, long names)', PASSED, WIDE_ALL],
+	['G-26 Open over Singing', PASSED, W1440],
+	['G-26 At the finale', PASSED, W1440],
 	['G-27 Accordion closed', PASSED, W1440_ALL],
 	['G-27 Pill Clap', PASSED, ['@w1440 panel']],
 	["G-27 Singer's ripple", PASSED, W1440_ALL],
-	['G-28 Who with, nothing picked', PASSED, ['@w1024 t130', '@w1024 panel', '@w1280 panel', '@w1440 panel']],
-	['G-28 No invites', PASSED, ['@t768 t130', '@w1024 panel', '@w1280 panel', '@w1440 panel']],
-	['G-29 default, no host, tonight only', PASSED, WIDE_ALL],
-	['G-29 someone-else-host (Alex, 1 locked)', PASSED, WIDE_ALL],
-	['G-29 late phase', PASSED, ['@t768 t130', '@w1024 t130', '@w1280 t130', '@w1440', '@w1440 t130']],
-	['G-29 packed (long names)', PASSED, WIDE_ALL],
-	[
-		'G-30 default',
-		PASSED,
-		['@w1024 t130', '@w1024 panel', '@w1280 t130', '@w1280 panel', '@w1440', '@w1440 t130', '@w1440 panel']
-	],
+	['G-28 Who with, nothing picked', PASSED, PANEL_ALL],
+	['G-28 No invites', PASSED, PANEL_ALL],
+	['G-30 default', PASSED, WIDE_ALL],
 	['G-31 not kept', PASSED, WIDE_ALL],
-	[
-		'G-34 Past night (with a duet)',
-		PASSED,
-		['@w1024 t130', '@w1024 panel', '@w1280 t130', '@w1280 panel', '@w1440', '@w1440 t130', '@w1440 panel']
-	],
-	[
-		'G-34 Past night (no duet)',
-		PASSED,
-		['@w1024 t130', '@w1024 panel', '@w1280 t130', '@w1280 panel', '@w1440', '@w1440 t130', '@w1440 panel']
-	],
-	[
-		"G-34 Tonight, Sam hasn't sung",
-		PASSED,
-		['@w1024 t130', '@w1024 panel', '@w1280 t130', '@w1280 panel', '@w1440', '@w1440 t130', '@w1440 panel']
-	],
+	['G-34 Past night (with a duet)', PASSED, WIDE_ALL],
+	['G-34 Past night (no duet)', PASSED, WIDE_ALL],
+	["G-34 Tonight, Sam hasn't sung", PASSED, WIDE_ALL],
 	['G-34 Tonight, Sam sang (finale)', PASSED, ['@w1024 panel']],
-	['G-34 Tonight, last call', PASSED, ['@w1024 t130', '@w1280 t130', '@w1440', '@w1440 t130']],
+	['G-34 Tonight, last call', PASSED, W1440],
 	['G-37 After log out / delete', PASSED, WIDE_ALL],
 	['H-03 First run: Phones can join and Making new songs not ready (2 to fix, hard blocker)', PASSED, W1440],
 	['H-04 All ready, party on', PASSED, W1440],
@@ -2074,20 +1736,14 @@ const MATRIX_UNMARKED: [string, string, string[]][] = [
 	['H-05 Song card, no host', PASSED, W1440_ALL],
 	['H-05 Someone else host, Skip locked', PASSED, W1440_ALL],
 	['H-05 Your own song (End song)', PASSED, W1440_ALL],
-	['H-07 Deep-link sheet', PASSED, ['@w1440 t130']],
 	['H-08 Prompt: late → peak', PASSED, W1440],
 	['H-09 Confirm, nothing waiting', PASSED, W1440],
-	["S-01 You're up (count holds, R4C-05)", PASSED, ['@t768 t130', '@w1024 t130', '@w1280 t130', '@w1440 t130']],
-	["S-01 You're up (count holds, R4C-05)", NO_STRIP, ['@w1024 panel', '@w1280 panel', '@w1440 panel']],
-	['S-04-AT-04: S-04 Shelves of tiles (Discover)', PASSED, ['@t768 t130', '@w1024 panel']],
-	[
-		'S-04 Story card (your night)',
-		PASSED,
-		['@w1024 t130', '@w1024 panel', '@w1280 t130', '@w1280 panel', '@w1440 t130', '@w1440 panel']
-	],
-	["S-07 Party's over, you sang", PASSED, WIDE_T130],
-	['S-07 Already kept (See your night is the button)', PASSED, WIDE_T130],
-	['S-07 Night saved (you ended it)', PASSED, WIDE_T130]
+	["S-01 You're up (count holds, R4C-05)", NO_STRIP, PANEL_ALL],
+	['S-04-AT-04: S-04 Shelves of tiles (Discover)', PASSED, ['@w1024 panel']],
+	['S-04 Story card (your night)', PASSED, PANEL_ALL],
+	["S-07 Party's over, you sang", PASSED, W1440],
+	['S-07 Already kept (See your night is the button)', PASSED, W1440],
+	['S-07 Night saved (you ended it)', PASSED, W1440]
 ];
 
 // #5753: a screen PR that marks a pair at 100 % meets the runs only the nightly's matrix makes of it here, on the PR.
@@ -2100,7 +1756,7 @@ test('every run only the matrix makes of a pair marked at 100 % has a mark or a 
 		const gated = AT_PAIRS[key];
 		const named = `${gated ? `${gated.at}: ` : ''}${key}`;
 		const sized = gated?.sizes ? { ...pair, viewports: gated.sizes } : pair;
-		for (const run of matrixOnlyRuns(sized, gated?.big)) {
+		for (const run of matrixOnlyRuns(sized)) {
 			if (run.panel && panelSkip(pair)) continue;
 			const { axisKnown, known } = marksOf(pair, partOf(pair.screen, pair.name), run);
 			if (axisKnown || known) continue;
@@ -2128,12 +1784,10 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 	const sized = gated?.sizes ? { ...pair, viewports: gated.sizes } : pair;
 	// A phone is counted at 320 px; a TV at the app's TV viewport, whatever its pair's run says.
 	const runs: Run[] = UI_WORDS
-		? [{ vp: pair.screen.startsWith('T-') ? pair.viewports[0]! : 'p320', big: false, panel: false }]
-		: runsOf(sized, PAIR_AXES[pair.screen], gated?.big);
-	if (!UI_WORDS && !nav && SMALL_BIG.has(pair.screen) && !runs.some((r) => r.vp === 'p320' && r.big))
-		runs.push({ vp: 'p320', big: true, panel: false });
-	for (const { vp, big, panel } of runs) {
-		const axis = `${big ? ' t130' : ''}${panel ? ' panel' : ''}`;
+		? [{ vp: pair.screen.startsWith('T-') ? pair.viewports[0]! : 'p320', panel: false }]
+		: runsOf(sized, PAIR_AXES[pair.screen]);
+	for (const { vp, panel } of runs) {
+		const axis = panel ? ' panel' : '';
 		const title = `${gated ? `${gated.at}: ` : ''}${pair.screen} ${pair.name} @${vp}${axis}`;
 		// QA-07: both tests of this pair share one report section.
 		const { screen, name, mode, proto: protoRoute, app } = pair;
@@ -2143,7 +1797,7 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 			test(`proto ${title}`, async ({ page }, info) => {
 				labelPair(info, reportLabel);
 				test.skip(!pair.proto, 'no prototype pair (05 §4.6)');
-				expect(await openProto(page, pair, vp, big)).toEqual([]);
+				expect(await openProto(page, pair, vp)).toEqual([]);
 			});
 
 		const tv = pair.screen.startsWith('T-');
@@ -2157,7 +1811,7 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 			);
 			// Marked before either side loads, so a known difference that fails early (a route, a state) is still known.
 			const part: ReturnType<typeof partOf> = nav ? ADMIN_NAV : partOf(pair.screen, pair.name);
-			const { axisKnown, known } = marksOf(pair, part, { vp, big, panel });
+			const { axisKnown, known } = marksOf(pair, part, { vp, panel });
 			test.fail(!UI_WORDS && !!known, `known difference: ${known}`);
 			if (axisKnown?.app) info.annotations.push({ type: 'known difference', description: axisKnown.why });
 			await page.setViewportSize(tv ? APP_TV_VIEWPORT : VIEWPORTS[vp]);
@@ -2169,9 +1823,6 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 			if (phone && !joining) await asPhone(page, core.baseURL, phone);
 			if (signedInAdmin(pair.screen)) await asAdmin(page, core.baseURL);
 			if (HINT_SEEN.has(pair.screen)) await page.addInitScript(appHintSeen);
-			// A phone at 130 % has G-35's setting before the first paint (app.html), as the prototype has its switch, so what
-			// the page does on arrival (H-03's scroll to the first fix) runs at 130 % too.
-			if (big && phoneSide) await page.addInitScript(appBigText);
 			if (pair.step === 'remove-yours') await page.addInitScript(ackLineRemoves);
 			// The page's clock is pinned at the moment's, and the door builds the room at that same time (`clock=`), so a
 			// song's progress and a state's own times (an undo window, an invite, your turn starting) read as the prototype's.
@@ -2214,11 +1865,10 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 				: null;
 			if (own) ownContexts.push(own);
 			const proto = await (own ?? page.context()).newPage();
-			expect(await openProto(proto, pair, vp, big)).toEqual([]);
-			// A held load's shots skip Playwright's font wait (`shotOf`) at every text size: `fontsIn` waited on the faces.
+			expect(await openProto(proto, pair, vp)).toEqual([]);
+			// A held load's shots skip Playwright's font wait (`shotOf`): `fontsIn` waited on the faces.
 			const stuck = heldLoad(pair.app);
-			if (big) await bigText(page, proto, stuck);
-			else if (stuck) await fontsIn(page, proto, true);
+			if (stuck) await fontsIn(page, proto, true);
 			// The fixed clock holds Date.now, not timers, so "Taking longer than usual." (SlowLine) shows 5 s of real time
 			// into a held load; the prototype's loading moment is its first 5 s, and a slow host's shot came later (#5787).
 			if (heldLoad(pair.app))

@@ -161,8 +161,8 @@
 		font-weight: var(--enc-font-weight-bold);
 		font-size: var(--enc-font-size-phone-small);
 	}
-	/* The other four: a second row under Clap, 4 across or 2 × 2, never 3 + 1 (G-27); labels are never cut. The
-	   query is in em, so 130 % text reaches 2 × 2 at the width where four whole labels stop fitting. */
+	/* The other four: a second row under Clap, 4 across or 2 × 2, never 3 + 1 (G-27); labels are never cut: 2 × 2
+	   at the width where four whole labels stop fitting. */
 	.rxmore-row {
 		flex: 1 1 100%;
 		display: grid;

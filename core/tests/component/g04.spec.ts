@@ -31,10 +31,9 @@ async function openLogin(page: Page) {
 	await expect(page.locator(SHEET).getByRole('heading', { level: 2 })).toBeFocused();
 }
 
-test('G-04-AT-01: at 320 × 130 % cold, Log in is in view; the body scrolls, the footer does not', async ({ page }) => {
+test('G-04-AT-01: at 320 cold, Log in is in view; the body scrolls, the footer does not', async ({ page }) => {
 	await page.setViewportSize({ width: 320, height: 640 });
 	await page.goto(`${gallery.baseURL}/join/${code}/login${RETURNING}`);
-	await page.evaluate(() => (document.documentElement.dataset.text = '130'));
 	const sheet = page.locator(SHEET);
 	await expect(sheet.getByRole('heading', { level: 2, name: 'Log in on this phone' })).toBeFocused({
 		timeout: 30_000

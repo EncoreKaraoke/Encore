@@ -45,7 +45,7 @@
 
 <style>
 	/* The prototype's `.setr` and its `.end`: when the title needs the width, the sparkline and chevron wrap under it
-	   at the end rather than squeezing the text to a word a line (320 at 130 %). */
+	   at the end rather than squeezing the text to a word a line (320). */
 	.row {
 		appearance: none;
 		display: flex;

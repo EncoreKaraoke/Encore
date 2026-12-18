@@ -159,7 +159,7 @@ test('the drawer opened at the line scrolls only when your row is out of view: a
 	expect(yourRowScroll(400, 40, 0, 650)).toBeNull();
 	// Packed: Sam 8th is below the sheet, so it goes to the middle (app.js `scrollPart`).
 	expect(yourRowScroll(809, 40, 0, 650)).toBe(484);
-	// Whole on screen but without a row to spare (G-20 at theo, 320 × 130 %): only that row's height, so the card and
+	// Whole on screen but without a row to spare (G-20 at theo, a short sheet): only that row's height, so the card and
 	// the line's top stay in view (#5385); never past the row's own top.
 	expect(yourRowScroll(580, 40, 0, 650)).toBe(10);
 	expect(yourRowScroll(10, 40, 0, 60)).toBe(10);

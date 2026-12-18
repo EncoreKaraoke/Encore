@@ -77,7 +77,7 @@ async function october(page: Page, there = false): Promise<void> {
 }
 
 test.describe('previewed', () => {
-	test('G-34-AT-01, AT-02, AT-03: a past night: five cards; Save picture in view at 320 × 130 %; quality(); Back, Back to /you', async ({
+	test('G-34-AT-01, AT-02, AT-03: a past night: five cards; Save picture in view at 320; quality(); Back, Back to /you', async ({
 		world
 	}) => {
 		const page = await world.openPhone('Sam');
@@ -103,26 +103,21 @@ test.describe('previewed', () => {
 			[390, 844],
 			[768, 1024],
 			[1280, 800]
-		] as const)
-			for (const text of [false, true]) {
-				await page.setViewportSize({ width, height });
-				await page.evaluate((big) => {
-					if (big) document.documentElement.dataset.text = '130';
-					else delete document.documentElement.dataset.text;
-				}, text);
-				if (width === 320 && text) {
-					await expect(page.getByRole('button', { name: n.save })).toBeInViewport({ ratio: 1 });
-					await shot(page, 'p320-t130');
-				}
-				if (width === 390 && !text) await shot(page, 'p390');
-				// Only the card rail scrolls sideways (AT-02), and Save picture is the main action, in view.
-				const opts = {
-					scrollX: `${G34} [data-region="recap-cards"]`,
-					mainAction: `${G34} [data-region="page-action"] button`,
-					...(width >= 1024 ? { encoreAllowed: ['Encore'] } : {})
-				};
-				expect(await quality(page, opts), `${width} at ${text ? 130 : 100} %`).toEqual([]);
+		] as const) {
+			await page.setViewportSize({ width, height });
+			if (width === 320) {
+				await expect(page.getByRole('button', { name: n.save })).toBeInViewport({ ratio: 1 });
+				await shot(page, 'p320');
 			}
+			if (width === 390) await shot(page, 'p390');
+			// Only the card rail scrolls sideways (AT-02), and Save picture is the main action, in view.
+			const opts = {
+				scrollX: `${G34} [data-region="recap-cards"]`,
+				mainAction: `${G34} [data-region="page-action"] button`,
+				...(width >= 1024 ? { encoreAllowed: ['Encore'] } : {})
+			};
+			expect(await quality(page, opts), String(width)).toEqual([]);
+		}
 		// AT-03: Back to Your nights, Back to You; Forward twice returns to the night.
 		await page.goBack();
 		await expect(page).toHaveURL(/\/you\/nights$/);

@@ -31,14 +31,13 @@ async function lists(world: World, page: Page, q = 'caroline') {
 const row = (page: Page, name: string) => page.locator(ROWS).filter({ hasText: name });
 
 test.describe('previewed', () => {
-	test('G-15-AT-01, AT-05, AT-08: cold /save/…: the song’s list ticked, Done in view at 320 and 130 %, the Tab order; Esc is home', async ({
+	test('G-15-AT-01, AT-05, AT-08: cold /save/…: the song’s list ticked, Done in view at 320, the Tab order; Esc is home', async ({
 		world
 	}) => {
 		const page = await world.openPhone('Sam');
 		const track = await lists(world, page);
 		await page.setViewportSize({ width: 320, height: 640 });
 		await page.goto(`/save/${track.id}`);
-		await page.evaluate(() => (document.documentElement.dataset.text = '130'));
 		await expect(page.locator(ROWS)).toHaveCount(3);
 		await expect(page.getByRole('button', { name: 'Done' })).toBeInViewport({ ratio: 1 });
 		await expect(row(page, 'Shower songs')).toHaveAttribute('aria-pressed', 'true');
@@ -46,7 +45,7 @@ test.describe('previewed', () => {
 		await expect(page.getByRole('group', { name: 'Your playlists' })).toBeVisible();
 		await expect(page.getByRole('heading', { level: 2, name: 'Save to playlist' })).toBeFocused();
 		const names: string[] = [];
-		// A body that scrolls (320 at 130 %) is a tab stop of its own (C-SHT-01), so the order is read among the named ones.
+		// A body that scrolls is a tab stop of its own (C-SHT-01), so the order is read among the named ones.
 		for (let i = 0; i < 7; i++) {
 			await page.keyboard.press('Tab');
 			names.push(

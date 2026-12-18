@@ -1,5 +1,5 @@
-// C1b on the gallery (02 C1b, C9 C-SHT-05; QA-08, QA-09): every drawer state at 390 and 1280, 100 % and 130 %, under
-// quality(page) and axe; its snaps, drag, pull-up, keyboard path and the Everyone · Mine view.
+// C1b on the gallery (02 C1b, C9 C-SHT-05; QA-08, QA-09): every drawer state at 390 and 1280, under quality(page)
+// and axe; its snaps, drag, pull-up, keyboard path and the Everyone · Mine view.
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { startGallery, type Gallery } from '../playwright/world/gallery';
@@ -35,7 +35,6 @@ async function openC1b(page: Page, p: Partial<FrameParams> & { state?: string } 
 	await watchQuality(page);
 	const q = frameQuery({
 		frame,
-		text: p.text ?? 100,
 		phase: p.phase ?? 'peak',
 		reduceMotion: !!p.reduceMotion,
 		section: 'C1b'
@@ -70,7 +69,7 @@ const drag = (el: Locator, pointerType: string, dy: number) =>
 		[pointerType, dy] as const
 	);
 
-/** `walk`: the focus walk reaches every stop (#2203), so it runs once per frame size, at text 100, peak, motion on. */
+/** `walk`: the focus walk reaches every stop (#2203), so it runs once per frame size, at peak, motion on. */
 async function check(page: Page, frame: 'phone' | 'wide', walk = false): Promise<string[]> {
 	const q = await quality(page, { surface: frame, ...(walk ? {} : { skip: ['focus'] as const }) });
 	const axe = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
@@ -81,17 +80,16 @@ async function check(page: Page, frame: 'phone' | 'wide', walk = false): Promise
 }
 
 for (const frame of ['phone', 'wide'] as const)
-	for (const text of [100, 130] as const)
-		test(`QA-08, QA-09: every drawer state passes quality and axe at ${frame}, text ${text}`, async ({ page }) => {
-			test.setTimeout(180_000);
-			const found: string[] = [];
-			for (const state of STATES) {
-				await openC1b(page, { frame, text, state });
-				await expect(drawer(page), state).toBeVisible();
-				for (const f of await check(page, frame, text === 100)) found.push(`${state}: ${f}`);
-			}
-			expect(found, found.join('\n')).toEqual([]);
-		});
+	test(`QA-08, QA-09: every drawer state passes quality and axe at ${frame}`, async ({ page }) => {
+		test.setTimeout(180_000);
+		const found: string[] = [];
+		for (const state of STATES) {
+			await openC1b(page, { frame, state });
+			await expect(drawer(page), state).toBeVisible();
+			for (const f of await check(page, frame, true)) found.push(`${state}: ${f}`);
+		}
+		expect(found, found.join('\n')).toEqual([]);
+	});
 
 test('QA-08: the drawer at The line passes in every phase with reduced motion on and off', async ({ page }) => {
 	const found: string[] = [];

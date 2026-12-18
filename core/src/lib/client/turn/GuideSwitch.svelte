@@ -134,26 +134,3 @@
 		<span id={reasonId} class="text-phone-small text-text-secondary">{disabledReason}</span>
 	{/if}
 </div>
-
-<style>
-	/* Reflow (SC 1.4.10): the three segments stack when their row can't hold them. The query is in em, so only large
-	   text on a narrow phone (320 at 200 %) reaches it. */
-	.guide {
-		container: guide / inline-size;
-	}
-	@container guide (width < 9em) {
-		.guide :global([data-slot='toggle-group']) {
-			grid-template-columns: minmax(0, 1fr);
-			border-radius: var(--enc-radius-md);
-		}
-	}
-	/* The fine level's label goes above the slider and readout when one line can't hold all three (320 at 200 %). */
-	@container guide (width < 12em) {
-		.fine {
-			flex-wrap: wrap;
-		}
-		.fine .lab {
-			flex-basis: 100%;
-		}
-	}
-</style>

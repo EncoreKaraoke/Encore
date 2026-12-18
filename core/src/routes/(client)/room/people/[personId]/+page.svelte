@@ -196,14 +196,14 @@
 </RoomShell>
 
 <style>
-	/* One column no wider than the page: an auto column grew to the rows' min-content at 200 % (C-11's Take host). */
+	/* One column no wider than the page: an auto column would grow to the rows' min-content (C-11's Take host). */
 	.person {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		gap: var(--enc-space-lg);
 		min-width: 0;
 	}
-	/* The action rows keep their icon beside the text, which wraps (§3: nothing moves under at 320 × 130 %). */
+	/* The action rows keep their icon beside the text, which wraps (§3: nothing moves under at 320). */
 	.person :global(:is(button, a).setr) {
 		flex-wrap: nowrap;
 	}
@@ -218,30 +218,6 @@
 	@media (width >= 64em) {
 		.chip :global(.chip.lg) {
 			box-shadow: none;
-		}
-	}
-	/* 320 × 130 %: tighter gaps, and Tonight's value kept on its label's line (narrower insets, the label at its own
-	   width, the value a size down) at body text's 17 px (#2867), so the Remove row is clear of the Now bar (AT-01).
-	   360 at 130 % needs the same fold, so this stays at 22.5em and under. */
-	@media (width <= 22.5em) {
-		:global(html[data-text='130']) .person {
-			gap: var(--enc-space-xs);
-		}
-		:global(html[data-text='130']) .person :global(.setr) {
-			column-gap: var(--enc-space-xs);
-			padding-inline: var(--enc-space-sm);
-		}
-		:global(html[data-text='130']) .person :global(.setr > .tx) {
-			flex-basis: auto;
-		}
-		:global(html[data-text='130']) .person :global(.setr .val) {
-			font-size: var(--enc-font-size-phone-small);
-		}
-		/* About's info rows tap nothing, so they drop the row's 64 px floor: with the tab bar under the Now bar (#2966),
-		   that is what keeps the whole Remove row in view without scrolling (§10, AT-01). Tappable rows keep it. */
-		:global(html[data-text='130']) .person :global(div.setr) {
-			min-height: 0;
-			padding-block: var(--enc-space-2xs);
 		}
 	}
 </style>

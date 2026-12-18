@@ -177,8 +177,6 @@
 		min-width: 0;
 		/* The page fills the screen above the Now bar, so Save sits at its foot (the prototype's `.go`). */
 		min-height: calc(100dvh - var(--dock-h, 0rem));
-		/* Its width in its own text size, for the actions below (#5813). */
-		container: screen / inline-size;
 	}
 	/* Tablet: one settings column, 1.8 phones of content inside its gutters, centred (§3). Wide: at the content
 	   column's left edge. */
@@ -211,14 +209,9 @@
 		font-size: var(--enc-font-size-phone-page);
 		line-height: var(--enc-font-line-height-tight);
 	}
-	/* 320 and 130 %: the title steps down, as on You (G-29). */
+	/* 320: the title steps down, as on You (G-29). */
 	@media (width <= 22.5em) {
 		h1 {
-			font-size: var(--enc-font-size-phone-title);
-		}
-	}
-	@media (width < 64em) {
-		:global(html[data-text='130']) h1 {
 			font-size: var(--enc-font-size-phone-title);
 		}
 	}
@@ -299,12 +292,6 @@
 	@media (width >= 64em) {
 		.actions {
 			bottom: var(--dock-h, 0rem);
-		}
-	}
-	/* #5813: at 200 % text Save follows the form instead, so with the Now bar it never covers it (as #5805's). */
-	@container screen (width < 12em) {
-		.actions {
-			position: static;
 		}
 	}
 </style>

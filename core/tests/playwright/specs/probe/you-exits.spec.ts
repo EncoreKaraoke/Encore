@@ -37,7 +37,7 @@ const finiteAnimations = (page: Page) =>
 	);
 
 test.describe('previewed', () => {
-	test('G-37-AT-01, AT-02: each confirm by ?state, its buttons in view at 320 and 130 %, and quality() at four widths', async ({
+	test('G-37-AT-01, AT-02: each confirm by ?state, its buttons in view at 320, and quality() at four widths', async ({
 		world
 	}) => {
 		const page = await world.openPhone('Sam');
@@ -50,27 +50,22 @@ test.describe('previewed', () => {
 				[390, 844],
 				[768, 1024],
 				[1280, 800]
-			] as const)
-				for (const big of [false, true]) {
-					await page.setViewportSize({ width, height });
-					await page.goto(`/you?state=confirm-${exit}`);
-					await page.evaluate((on) => {
-						if (on) document.documentElement.dataset.text = '130';
-						else delete document.documentElement.dataset.text;
-					}, big);
-					const sheet = page.locator(CONFIRM);
-					await expect(sheet.getByRole('heading', { name: EXITS[exit].title })).toBeFocused();
-					await expect(sheet).toContainText(EXITS[exit].body);
-					if (width === 320 && big) {
-						await expect(sheet.getByRole('button', { name: EXITS[exit].yes })).toBeInViewport({ ratio: 1 });
-						await expect(sheet.getByRole('button', { name: en.state.cancel })).toBeInViewport({ ratio: 1 });
-						await shot(page, `${exit}-p320-t130`);
-					}
-					if (width === 390 && !big) await shot(page, `${exit}-p390`);
-					if (width === 1280 && !big) await shot(page, `${exit}-w1280`);
-					const opts = width >= 1024 ? { encoreAllowed: ['Encore'] } : {};
-					expect(await quality(page, opts), `${exit} at ${width}, ${big ? 130 : 100} %`).toEqual([]);
+			] as const) {
+				await page.setViewportSize({ width, height });
+				await page.goto(`/you?state=confirm-${exit}`);
+				const sheet = page.locator(CONFIRM);
+				await expect(sheet.getByRole('heading', { name: EXITS[exit].title })).toBeFocused();
+				await expect(sheet).toContainText(EXITS[exit].body);
+				if (width === 320) {
+					await expect(sheet.getByRole('button', { name: EXITS[exit].yes })).toBeInViewport({ ratio: 1 });
+					await expect(sheet.getByRole('button', { name: en.state.cancel })).toBeInViewport({ ratio: 1 });
+					await shot(page, `${exit}-p320`);
 				}
+				if (width === 390) await shot(page, `${exit}-p390`);
+				if (width === 1280) await shot(page, `${exit}-w1280`);
+				const opts = width >= 1024 ? { encoreAllowed: ['Encore'] } : {};
+				expect(await quality(page, opts), `${exit} at ${width}`).toEqual([]);
+			}
 	});
 
 	test('G-37-AT-03, AT-05: no history entry; Back closes a confirm; Leave goes to /join with its toast at the top, Back stays there, and the line drops Sam', async ({

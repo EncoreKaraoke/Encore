@@ -1,8 +1,8 @@
-// C8 BUTTONS, KEY STEPPER (ENC-DS-112, QA-08) in the A-03 gallery: every state at 390 and 1280, 100 % and 130 %,
-// three phases, reduced motion on and off. No overflow, tap targets, text contrast, the keyboard path, and motion.
+// C8 BUTTONS, KEY STEPPER (ENC-DS-112, QA-08) in the A-03 gallery: every state at 390 and 1280, three phases,
+// reduced motion on and off. No overflow, tap targets, text contrast, the keyboard path, and motion.
 import { test, expect, type Page } from '@playwright/test';
 import { startGallery, type Gallery } from '../../world/gallery';
-import { FRAMES, PHASES, TEXT_SIZES, frameQuery } from '$lib/gallery/enc/registry';
+import { FRAMES, PHASES, frameQuery } from '$lib/gallery/enc/registry';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -69,46 +69,43 @@ const SECTIONS = ['C8', 'KeyStepper', 'GuideSwitch'] as const;
 const FLOOR = { C8: 15, KeyStepper: 7, GuideSwitch: 11 };
 const box = async (page: Page, sel: string) => (await page.locator(sel).first().boundingBox())!;
 
-test('QA-08: every C8 and KeyStepper state at 390 / 1280 × 100 / 130 % × 3 phases × motion on / off', async ({
-	page
-}) => {
+test('QA-08: every C8 and KeyStepper state at 390 / 1280 × 3 phases × motion on / off', async ({ page }) => {
 	test.setTimeout(240_000);
 	const errors: string[] = [];
 	page.on('pageerror', (e) => errors.push(e.message));
 	await gallery.open(page, '/components/enc/frame?section=C8', '[data-section="C8"]');
 	for (const frame of ['phone', 'wide'] as const) {
 		await page.setViewportSize({ width: FRAMES[frame].width, height: FRAMES[frame].height });
-		for (const text of TEXT_SIZES)
-			for (const phase of PHASES)
-				for (const reduceMotion of [false, true])
-					for (const section of SECTIONS) {
-						const q = frameQuery({ frame, text, phase, reduceMotion, section });
-						await page.goto(`${gallery.baseURL}/components/enc/frame?${q}`, { waitUntil: 'networkidle' });
-						await page.locator(`[data-section="${section}"]`).waitFor();
-						const read = await readButtons(page);
-						expect(read.length, q).toBeGreaterThan(FLOOR[section]);
-						for (const r of read) {
-							const where = `${q} ${r.what}`;
-							expect(r.overflow, `${where}: label overflows`).toBe(false);
-							expect(r.height, `${where}: tap height`).toBeGreaterThanOrEqual(44);
-							if (r.ratio !== null) expect(r.ratio, `${where}: text contrast`).toBeGreaterThanOrEqual(4.5);
-							// The guide items have no transition at all (DS-008); the buttons' press scale goes to 0 s.
-							if (reduceMotion) expect(r.transition, `${where}: transition`).toBe('0s');
-							else if (section !== 'GuideSwitch') expect(r.transition, `${where}: transition`).not.toBe('0s');
-						}
-						if (section === 'C8') {
-							const h = (sel: string) => box(page, sel);
-							expect((await h('[data-size="action"]')).height, q).toBeGreaterThanOrEqual(56);
-							expect((await h('[data-size="tall"]')).height, q).toBeGreaterThanOrEqual(72);
-							const icon = await h('[data-size="icon"]');
-							expect([icon.width >= 48, icon.height >= 48], q).toEqual([true, true]);
-						} else if (section === 'KeyStepper') {
-							const sizes = await page
-								.locator('[data-state="live"] button')
-								.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width));
-							expect(sizes, q).toEqual([52, 52]);
-						}
+		for (const phase of PHASES)
+			for (const reduceMotion of [false, true])
+				for (const section of SECTIONS) {
+					const q = frameQuery({ frame, phase, reduceMotion, section });
+					await page.goto(`${gallery.baseURL}/components/enc/frame?${q}`, { waitUntil: 'networkidle' });
+					await page.locator(`[data-section="${section}"]`).waitFor();
+					const read = await readButtons(page);
+					expect(read.length, q).toBeGreaterThan(FLOOR[section]);
+					for (const r of read) {
+						const where = `${q} ${r.what}`;
+						expect(r.overflow, `${where}: label overflows`).toBe(false);
+						expect(r.height, `${where}: tap height`).toBeGreaterThanOrEqual(44);
+						if (r.ratio !== null) expect(r.ratio, `${where}: text contrast`).toBeGreaterThanOrEqual(4.5);
+						// The guide items have no transition at all (DS-008); the buttons' press scale goes to 0 s.
+						if (reduceMotion) expect(r.transition, `${where}: transition`).toBe('0s');
+						else if (section !== 'GuideSwitch') expect(r.transition, `${where}: transition`).not.toBe('0s');
 					}
+					if (section === 'C8') {
+						const h = (sel: string) => box(page, sel);
+						expect((await h('[data-size="action"]')).height, q).toBeGreaterThanOrEqual(56);
+						expect((await h('[data-size="tall"]')).height, q).toBeGreaterThanOrEqual(72);
+						const icon = await h('[data-size="icon"]');
+						expect([icon.width >= 48, icon.height >= 48], q).toEqual([true, true]);
+					} else if (section === 'KeyStepper') {
+						const sizes = await page
+							.locator('[data-state="live"] button')
+							.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width));
+						expect(sizes, q).toEqual([52, 52]);
+					}
+				}
 	}
 	expect(errors).toEqual([]);
 });

@@ -14,7 +14,7 @@ const TH = 'เรา ร้องเพลง ด้วยกัน ตลอ�
 const TH_UNSPACED = TH.replaceAll(' ', '');
 /** #5655: a word wider than a row. */
 const LONG_WORD = `We sang ${'la'.repeat(30)} until the morning`;
-/** An authored caption cue's two lines (#5656): each its own row at 100 %, each cut by width at 130 %. */
+/** An authored caption cue's two lines (#5656): each its own row. */
 const CUE = 'We sang it loud under paper lanterns\nuntil dawn came up over the harbour';
 
 export const WRAP_LINE_SEC = 8;

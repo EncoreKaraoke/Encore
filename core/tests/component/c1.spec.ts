@@ -1,5 +1,4 @@
-// C1 on the gallery (02 C1, C-NOW-01..05; QA-08, QA-09): every Now bar state at 390 and 1280, 100 % and 130 %, in
-// every phase with reduced motion on and off, under quality(page) and axe; then the lines, Clap, --dock-h and the keyboard.
+// C1 on the gallery (02 C1, C-NOW-01..05; QA-08, QA-09): every Now bar state at 390 and 1280, in every phase with reduced motion on and off, under quality(page) and axe; then the lines, Clap, --dock-h and the keyboard.
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { startGallery, type Gallery } from '../playwright/world/gallery';
@@ -30,7 +29,6 @@ async function openC1(page: Page, p: Partial<FrameParams> = {}): Promise<void> {
 	await watchQuality(page);
 	const q = frameQuery({
 		frame,
-		text: p.text ?? 100,
 		phase: p.phase ?? 'peak',
 		reduceMotion: !!p.reduceMotion,
 		section: 'C1'
@@ -50,7 +48,7 @@ const seen = (page: Page, id: string, line: 'l1' | 'l2') =>
 			return copy.textContent;
 		});
 
-/** `walk`: the focus walk reaches every stop (#2203), so it runs once per frame size, at text 100, peak, motion on. */
+/** `walk`: the focus walk reaches every stop (#2203), so it runs once per frame size, at peak, motion on. */
 async function check(page: Page, frame: 'phone' | 'wide', walk = false): Promise<string[]> {
 	const q = await quality(page, { surface: frame, ...(walk ? {} : { skip: ['focus'] as const }) });
 	const axe = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
@@ -61,13 +59,12 @@ async function check(page: Page, frame: 'phone' | 'wide', walk = false): Promise
 }
 
 for (const frame of ['phone', 'wide'] as const)
-	for (const text of [100, 130] as const)
-		test(`QA-08, QA-09: every Now bar state passes quality and axe at ${frame}, text ${text}`, async ({ page }) => {
-			await openC1(page, { frame, text });
-			expect(await state(page, 'browsing').count()).toBe(1);
-			const found = await check(page, frame, text === 100);
-			expect(found, found.join('\n')).toEqual([]);
-		});
+	test(`QA-08, QA-09: every Now bar state passes quality and axe at ${frame}`, async ({ page }) => {
+		await openC1(page, { frame });
+		expect(await state(page, 'browsing').count()).toBe(1);
+		const found = await check(page, frame, true);
+		expect(found, found.join('\n')).toEqual([]);
+	});
 
 test('QA-08: every Now bar state passes in every phase with reduced motion on and off', async ({ page }) => {
 	test.setTimeout(120_000);
@@ -215,9 +212,9 @@ test('C-NOW-05: the pill is one button named by both lines, the handle names a n
 	await expect(state(page, 'bar-singing').getByRole('navigation')).toHaveCount(1);
 });
 
-test('C-NOW-01: each pill line is one line then "…", two at 130 % text', async ({ page }) => {
+test('C-NOW-01: each pill line is one line then "…"', async ({ page }) => {
 	// One line is cut where it runs out (#5806): laid out on one line, with text-overflow's "…", not a clamp's.
-	await openC1(page, { text: 100 });
+	await openC1(page);
 	for (const sel of ['.l1', '.l2']) {
 		const one = await state(page, 'tv-reconnecting')
 			.locator(sel)
@@ -227,13 +224,8 @@ test('C-NOW-01: each pill line is one line then "…", two at 130 % text', async
 				const tops = new Set([...r.getClientRects()].filter((b) => b.width > 0).map((b) => Math.round(b.top)));
 				return { lines: tops.size, overflow: getComputedStyle(el).textOverflow };
 			});
-		expect(one, `text 100 ${sel}`).toEqual({ lines: 1, overflow: 'ellipsis' });
+		expect(one, sel).toEqual({ lines: 1, overflow: 'ellipsis' });
 	}
-	await openC1(page, { text: 130 });
-	const clamp = await state(page, 'tv-reconnecting')
-		.locator('.l2')
-		.evaluate((el) => getComputedStyle(el).webkitLineClamp);
-	expect(clamp, 'text 130').toBe('2');
 });
 
 test('C-NOW-02, C-NOW-03 (gate claim 3): --dock-h is the bar height, and 0rem while a field has focus on a phone', async ({
@@ -263,7 +255,7 @@ test('C-NOW-03: on a touch phone a keyboard-sized height loss hides the bar, but
 }) => {
 	const ctx = await browser.newContext({ viewport: SIZES.phone, isMobile: true, hasTouch: true });
 	const page = await ctx.newPage();
-	const q = frameQuery({ frame: 'phone', text: 100, phase: 'peak', reduceMotion: false, section: 'C1' });
+	const q = frameQuery({ frame: 'phone', phase: 'peak', reduceMotion: false, section: 'C1' });
 	await page.goto(`${gallery.baseURL}/components/enc/frame?${q}`, { waitUntil: 'networkidle' });
 	const bar = state(page, 'keyboard').locator('[data-dock]');
 	const dockH = () => page.evaluate(() => document.documentElement.style.getPropertyValue('--dock-h'));

@@ -1,5 +1,5 @@
-// C1c on the gallery (02 C1c, C-DRW-05; QA-08, QA-09): every NowCard state at 390 and 1280, 100 % and 130 %, in every
-// phase with reduced motion on and off, under quality(page) and axe; then each state's parts and the keyboard path.
+// C1c on the gallery (02 C1c, C-DRW-05; QA-08, QA-09): every NowCard state at 390 and 1280, in every phase with
+// reduced motion on and off, under quality(page) and axe; then each state's parts and the keyboard path.
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { startGallery, type Gallery } from '../playwright/world/gallery';
@@ -33,7 +33,6 @@ async function openC1c(page: Page, p: Partial<FrameParams> = {}): Promise<void> 
 	await watchQuality(page);
 	const q = frameQuery({
 		frame,
-		text: p.text ?? 100,
 		phase: p.phase ?? 'peak',
 		reduceMotion: !!p.reduceMotion,
 		section: 'C1c'
@@ -44,7 +43,7 @@ async function openC1c(page: Page, p: Partial<FrameParams> = {}): Promise<void> 
 
 const state = (page: Page, id: string) => page.locator(`[data-state-name="${id}"]`);
 
-/** `walk`: the focus walk reaches every stop (#2203), so it runs once per frame size, at text 100, peak, motion on. */
+/** `walk`: the focus walk reaches every stop (#2203), so it runs once per frame size, at peak, motion on. */
 async function check(page: Page, frame: 'phone' | 'wide', walk = false): Promise<string[]> {
 	const q = await quality(page, { surface: frame, ...(walk ? {} : { skip: ['focus'] as const }) });
 	const axe = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
@@ -55,13 +54,12 @@ async function check(page: Page, frame: 'phone' | 'wide', walk = false): Promise
 }
 
 for (const frame of ['phone', 'wide'] as const)
-	for (const text of [100, 130] as const)
-		test(`QA-08, QA-09: every NowCard state passes quality and axe at ${frame}, text ${text}`, async ({ page }) => {
-			await openC1c(page, { frame, text });
-			expect(await state(page, 'playing').count()).toBe(1);
-			const found = await check(page, frame, text === 100);
-			expect(found, found.join('\n')).toEqual([]);
-		});
+	test(`QA-08, QA-09: every NowCard state passes quality and axe at ${frame}`, async ({ page }) => {
+		await openC1c(page, { frame });
+		expect(await state(page, 'playing').count()).toBe(1);
+		const found = await check(page, frame, true);
+		expect(found, found.join('\n')).toEqual([]);
+	});
 
 test('QA-08: every NowCard state passes in every phase with reduced motion on and off', async ({ page }) => {
 	test.setTimeout(120_000);

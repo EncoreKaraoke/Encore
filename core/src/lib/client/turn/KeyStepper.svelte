@@ -88,9 +88,8 @@
 
 <style>
 	/* Reflow (SC 1.4.10): when − value + can't share a row, the value takes its own row above − and +. The width is
-	   the row's own: two 52 px buttons (avatar-lg), the 12ch slot in its 0.875rem text, gaps, padding and border, so
-	   320 at 130 % wraps too (#5419). A query can't read tokens and src/ has no raw px, so the buttons are 6.5rem: the
-	   same at 100 %, a little early (the safe side) at larger text. */
+	   the row's own: two 52 px buttons (avatar-lg), the 12ch slot in its 0.875rem text, gaps, padding and border
+	   (#5419). A query can't read tokens and src/ has no raw px, so the buttons are 6.5rem. */
 	.stepper {
 		container: stepper / inline-size;
 	}

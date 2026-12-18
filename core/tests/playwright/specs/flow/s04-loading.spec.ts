@@ -1,7 +1,6 @@
 // S-04 Loading on an ENCORE_FIXTURES=1 build (#1995): every page AT-02 names, at `?at=theo&state=loading`, shows its
-// skeleton and passes quality() at p320/p390/t768/w1280 × t100/t130. The lists the phone reads itself (My playlists,
+// skeleton and passes quality() at p320/p390/t768/w1280. The lists the phone reads itself (My playlists,
 // Your nights) wait on their API's hold, Your night (G-34) on its load's.
-import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/flow-room';
 import { quality, watchQuality } from '../../../parity/quality';
 
@@ -22,14 +21,6 @@ const PAGES: [path: string, shape: string][] = [
 	['/you/nights/n-oct', 'story']
 ];
 
-async function atSize(page: Page, width: number, height: number, big: boolean): Promise<void> {
-	await page.setViewportSize({ width, height });
-	await page.evaluate((on) => {
-		if (on) document.documentElement.dataset.text = '130';
-		else delete document.documentElement.dataset.text;
-	}, big);
-}
-
 test("S-04 §5: Discover's heading shows Surprise me while the lists load, in the box it keeps when they come", async ({
 	world
 }) => {
@@ -44,23 +35,20 @@ test("S-04 §5: Discover's heading shows Surprise me while the lists load, in th
 		(await head.locator('.status').boundingBox())?.y,
 		await page.evaluate(() => document.documentElement.scrollWidth)
 	];
-	for (const [width, height] of [SIZES[0], SIZES[1]])
-		for (const big of [false, true]) {
-			await page.setViewportSize({ width, height });
-			await page.goto('/?at=theo&state=loading', { waitUntil: 'commit' });
-			await expect(page.locator('[data-loading="shelf"]')).toBeVisible({ timeout: 5_000 });
-			await atSize(page, width, height, big);
-			// Known with the page, so it is there before the lists (the prototype's `#discover/loading`, app.js:343).
-			await expect(surprise).toBeVisible();
-			const held = await boxes();
-			await page.goto('/?at=theo');
-			await atSize(page, width, height, big);
-			await expect(surprise).toBeVisible();
-			await expect.poll(boxes, { message: `${width} × ${big ? 130 : 100} %` }).toEqual(held);
-		}
+	for (const [width, height] of [SIZES[0], SIZES[1]]) {
+		await page.setViewportSize({ width, height });
+		await page.goto('/?at=theo&state=loading', { waitUntil: 'commit' });
+		await expect(page.locator('[data-loading="shelf"]')).toBeVisible({ timeout: 5_000 });
+		// Known with the page, so it is there before the lists (the prototype's `#discover/loading`, app.js:343).
+		await expect(surprise).toBeVisible();
+		const held = await boxes();
+		await page.goto('/?at=theo');
+		await expect(surprise).toBeVisible();
+		await expect.poll(boxes, { message: `${width}` }).toEqual(held);
+	}
 });
 
-test('S-04-AT-01: at 320 × 640 and 130 %, the Now bar and tabs work while Discover loads, its first shelf in view', async ({
+test('S-04-AT-01: at 320 × 640, the Now bar and tabs work while Discover loads, its first shelf in view', async ({
 	world
 }) => {
 	const page = await world.openPhone('Sam');
@@ -68,7 +56,6 @@ test('S-04-AT-01: at 320 × 640 and 130 %, the Now bar and tabs work while Disco
 	await page.goto('/?at=theo&state=loading', { waitUntil: 'commit' });
 	const shelf = page.locator('[data-loading="shelf"]').first();
 	await expect(shelf).toBeVisible({ timeout: 5_000 });
-	await atSize(page, 320, 640, true);
 	const top = (await shelf.boundingBox())!.y;
 	expect(top, 'the first skeleton shelf starts inside the viewport').toBeGreaterThanOrEqual(0);
 	expect(top).toBeLessThan(640);
@@ -123,7 +110,7 @@ test("S-04-AT-08: Discover, its lists 2 s late: the shelves take the skeleton sh
 });
 
 for (const [path, shape] of PAGES)
-	test(`S-04-AT-02: ${path}?state=loading shows its ${shape} skeleton and passes quality() at four widths × 100 and 130 %`, async ({
+	test(`S-04-AT-02: ${path}?state=loading shows its ${shape} skeleton and passes quality() at four widths`, async ({
 		world
 	}) => {
 		const page = await world.openPhone('Sam');
@@ -138,11 +125,10 @@ for (const [path, shape] of PAGES)
 		await expect(loading).toHaveAttribute('data-loading', shape);
 		// Tab never lands on a skeleton (AT-06).
 		await expect(page.locator('[data-loading] [tabindex]:not([tabindex="-1"])')).toHaveCount(0);
-		for (const [width, height] of SIZES)
-			for (const big of [false, true]) {
-				await atSize(page, width, height, big);
-				// "Encore!" is the peak phase's name (OD-20), on the theo moment's phase sign at every width.
-				const opts = { encoreAllowed: width >= 1024 ? ['Encore'] : ['Encore!'] };
-				expect(await quality(page, opts), `${path} at ${width} × ${big ? 130 : 100} %`).toEqual([]);
-			}
+		for (const [width, height] of SIZES) {
+			await page.setViewportSize({ width, height });
+			// "Encore!" is the peak phase's name (OD-20), on the theo moment's phase sign at every width.
+			const opts = { encoreAllowed: width >= 1024 ? ['Encore'] : ['Encore!'] };
+			expect(await quality(page, opts), `${path} at ${width}`).toEqual([]);
+		}
 	});

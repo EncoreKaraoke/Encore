@@ -1,10 +1,9 @@
 // A-15 Sources (#2093) on a real build: the fixture box's default copy with its env names in
-// mono, a worker's YouTube warning, workers that differ, the first check in view at 320 × 640 at 130 %, a box with no
-// worker, and who may reach it. AT-05 parity runs in the parity project.
+// mono, a worker's YouTube warning, workers that differ, the first check in view at 320 × 640, a box with no worker,
+// and who may reach it. AT-05 parity runs in the parity project.
 import type { Browser, Page } from '@playwright/test';
 import { join } from 'node:path';
 import { test, expect, type World } from '../../world/fixtures';
-import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
 import type { SourcesInfo } from '$lib/contract/admin-http';
 
@@ -87,10 +86,9 @@ test('A-15-AT-03: two workers with different ENCORE_OFFLINE read "Differs", one 
 	await expect(row.locator('.per')).toHaveText(['Stage GPU: On', 'Kitchen laptop: Off']);
 });
 
-test('A-15-AT-04: the first check row is in view at 320 × 640 at 130 %', async ({ world, browser }) => {
+test('A-15-AT-04: the first check row is in view at 320 × 640', async ({ world, browser }) => {
 	const page = await admin(world, browser, { width: 320, height: 640 });
 	await page.goto('/admin/sources?at=theo');
-	await setBigText(page, true);
 	await expect(check(page, so.yt.ok)).toBeInViewport();
 });
 

@@ -1,9 +1,8 @@
-// ENC-DS-110 C6 (02 C6; QA-08, QA-15): LineRow in the /components/enc gallery, every state, at 390 / 320 / 1280, 100 %
-// and 130 % text, all three phases, reduced motion on and off: no overflow, 44 px controls, contrast, the grip's
-// keyboard path with its announcements, the ⋯ menu, and a touch swipe. axe (QA-09) runs in the component project.
+// ENC-DS-110 C6 (02 C6; QA-08, QA-15): LineRow in the /components/enc gallery, every state, at 390 / 320 / 1280, all
+// three phases, reduced motion on and off: no overflow, 44 px controls, contrast, the grip's keyboard path with its announcements, the ⋯ menu, and a touch swipe. axe (QA-09) runs in the component project.
 import { test, expect, type Page } from '@playwright/test';
 import { startGallery, type Gallery } from '../../world/gallery';
-import { PHASES, TEXT_SIZES, frameQuery } from '$lib/gallery/enc/registry';
+import { PHASES, frameQuery } from '$lib/gallery/enc/registry';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -16,8 +15,8 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => gallery?.stop());
 
-const url = (frame: 'phone' | 'wide', text: 100 | 130, phase: string, reduceMotion: boolean) =>
-	`${gallery.baseURL}/components/enc/frame?${frameQuery({ frame, text, phase: phase as 'peak', reduceMotion, section: 'C6' })}`;
+const url = (frame: 'phone' | 'wide', phase: string, reduceMotion: boolean) =>
+	`${gallery.baseURL}/components/enc/frame?${frameQuery({ frame, phase: phase as 'peak', reduceMotion, section: 'C6' })}`;
 
 function measure(page: Page) {
 	return page.locator('section#C6').evaluate((sec) => {
@@ -72,17 +71,16 @@ test('QA-08: every C6 state renders with no overflow, readable contrast, 44 px c
 	for (const width of WIDTHS) {
 		const frame = width === 1280 ? 'wide' : 'phone';
 		await page.setViewportSize({ width, height: 844 });
-		for (const text of TEXT_SIZES)
-			for (const phase of PHASES)
-				for (const reduceMotion of [false, true]) {
-					const where = `C6 ${width} ${text}% ${phase}${reduceMotion ? ' reduced' : ''}`;
-					await page.goto(url(frame, text, phase, reduceMotion), { waitUntil: 'networkidle' });
-					await page.locator('section#C6').waitFor();
-					const m = await measure(page);
-					// #5152 added playlist-gone, a crate of three and mine-held.
-					expect(m.rows, where).toBe(19);
-					expect(m, where).toMatchObject({ overflow: false, offscreen: false, lowContrast: [], small: 0, moving: 0 });
-				}
+		for (const phase of PHASES)
+			for (const reduceMotion of [false, true]) {
+				const where = `C6 ${width} ${phase}${reduceMotion ? ' reduced' : ''}`;
+				await page.goto(url(frame, phase, reduceMotion), { waitUntil: 'networkidle' });
+				await page.locator('section#C6').waitFor();
+				const m = await measure(page);
+				// #5152 added playlist-gone, a crate of three and mine-held.
+				expect(m.rows, where).toBe(19);
+				expect(m, where).toMatchObject({ overflow: false, offscreen: false, lowContrast: [], small: 0, moving: 0 });
+			}
 	}
 	expect(errors).toEqual([]);
 });
@@ -90,7 +88,7 @@ test('QA-08: every C6 state renders with no overflow, readable contrast, 44 px c
 test('C6: the grip picks up with Space, moves with the arrows, drops with Enter, and says each step', async ({
 	page
 }) => {
-	await page.goto(url('phone', 100, 'peak', false), { waitUntil: 'networkidle' });
+	await page.goto(url('phone', 'peak', false), { waitUntil: 'networkidle' });
 	const list = page.locator('[data-state-name="everyone"]');
 	const grip = list.getByRole('button', { name: /^Move Dancing Queen, Priya/ });
 	await grip.focus();
@@ -117,18 +115,16 @@ test('C6: the grip picks up with Space, moves with the arrows, drops with Enter,
 	await expect(list.locator('[data-line-row] .tx b').nth(1)).toHaveText('Dancing Queen');
 });
 
-// C-ROW-01: at 320 × 130 % the long title wraps, so the three rows differ in height (the long one is the tallest).
+// C-ROW-01: at 320 the long title wraps, so the three rows differ in height (the long one is the tallest).
 // A drag that brings the row's middle onto another row's middle lands in that row's place, every way round.
-test('C-ROW-01: a grip drag lands where it is dropped when the rows are of mixed height, 320 × 130 %', async ({
-	page
-}) => {
+test('C-ROW-01: a grip drag lands where it is dropped when the rows are of mixed height, 320', async ({ page }) => {
 	const titles = ['Dancing Queen', "Don't Stop Me Now", 'Bohemian Rhapsody, the full seven minute version'];
 	await page.setViewportSize({ width: 320, height: 844 });
 	for (let from = 0; from < 3; from++)
 		for (let to = 0; to < 3; to++) {
 			if (to === from) continue;
 			const where = `drag ${from + 1} → ${to + 1}`;
-			await page.goto(url('phone', 130, 'peak', true), { waitUntil: 'networkidle' });
+			await page.goto(url('phone', 'peak', true), { waitUntil: 'networkidle' });
 			const list = page.locator('[data-state-name="everyone"]');
 			await list.evaluate((el) => el.scrollIntoView({ block: 'start' }));
 			const rows = list.locator('[data-line-row]');
@@ -156,7 +152,7 @@ test('C-ROW-01: a grip drag lands where it is dropped when the rows are of mixed
 });
 
 test('C6: ⋯ opens the menu inline under its row; each context offers its own items', async ({ page }) => {
-	await page.goto(url('phone', 100, 'peak', false), { waitUntil: 'networkidle' });
+	await page.goto(url('phone', 'peak', false), { waitUntil: 'networkidle' });
 	const state = (name: string) => page.locator(`[data-state-name="${name}"]`);
 
 	const more = state('everyone').getByRole('button', { name: /^More for Dancing Queen/ });
@@ -199,7 +195,7 @@ test('C6: ⋯ opens the menu inline under its row; each context offers its own i
 });
 
 test('C6: locked, offline and failed rows lose what they cannot do', async ({ page }) => {
-	await page.goto(url('phone', 100, 'peak', false), { waitUntil: 'networkidle' });
+	await page.goto(url('phone', 'peak', false), { waitUntil: 'networkidle' });
 	const state = (name: string) => page.locator(`[data-state-name="${name}"]`);
 
 	// Locked: others' rows have no grip and no ⋯; your row keeps ⋯ with the note, and no grip.
@@ -239,7 +235,7 @@ test('C6: locked, offline and failed rows lose what they cannot do', async ({ pa
 test('C6: a touch swipe left opens Remove past 44 px; a mostly vertical drag is a scroll', async ({ browser }) => {
 	const ctx = await browser.newContext({ hasTouch: true, viewport: { width: 390, height: 844 } });
 	const page = await ctx.newPage();
-	await page.goto(url('phone', 100, 'peak', true), { waitUntil: 'networkidle' });
+	await page.goto(url('phone', 'peak', true), { waitUntil: 'networkidle' });
 	const row = page.locator('[data-state-name="mine"] [data-line-row]').first();
 	await row.scrollIntoViewIfNeeded();
 	const box = (await row.boundingBox())!;
@@ -271,7 +267,7 @@ test('WIDE-006: with a mouse at 1280 a drag does not swipe and ⋯ shows; the gr
 }) => {
 	const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
 	const page = await ctx.newPage();
-	await page.goto(url('wide', 100, 'peak', true), { waitUntil: 'networkidle' });
+	await page.goto(url('wide', 'peak', true), { waitUntil: 'networkidle' });
 	expect(await page.evaluate(() => matchMedia('(pointer: fine)').matches)).toBe(true);
 	const row = page.locator('[data-state-name="mine"] [data-line-row]').first();
 	const more = row.locator('.more');
@@ -313,7 +309,7 @@ test('frame: a picking row with its ⋯ open, 390', async ({ page }) => {
 	const dir = process.env.H06_SHOTS;
 	test.skip(!dir, 'H06_SHOTS not set');
 	await page.setViewportSize({ width: 390, height: 844 });
-	await page.goto(url('phone', 100, 'peak', true), { waitUntil: 'networkidle' });
+	await page.goto(url('phone', 'peak', true), { waitUntil: 'networkidle' });
 	const state = page.locator('[data-state-name="picking"]');
 	await state.getByRole('button', { name: /^More for/ }).click();
 	await state.scrollIntoViewIfNeeded();
@@ -323,7 +319,7 @@ test('frame: a picking row with its ⋯ open, 390', async ({ page }) => {
 test('C6: from the menu itself, ArrowUp takes the last item and ArrowDown the first (an all-danger menu starts there)', async ({
 	page
 }) => {
-	await page.goto(url('phone', 100, 'peak', false), { waitUntil: 'networkidle' });
+	await page.goto(url('phone', 'peak', false), { waitUntil: 'networkidle' });
 	const row = page.locator('[data-state-name="mine"]');
 	await row.getByRole('button', { name: /^More for Mr. Brightside/ }).click();
 	const menu = row.getByRole('menu');

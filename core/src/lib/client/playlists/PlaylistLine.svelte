@@ -84,14 +84,11 @@
 		width: var(--enc-size-icon-sm);
 		height: var(--enc-size-icon-sm);
 	}
-	/* 320 and 130 %: one art, so the name keeps its width (R4A-22). */
+	/* 320: one art, so the name keeps its width (R4A-22). */
 	@media (width <= 22.5em) {
 		.stack :global(.art + .art) {
 			display: none;
 		}
-	}
-	:global(html[data-text='130']) .stack :global(.art + .art) {
-		display: none;
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.plline {

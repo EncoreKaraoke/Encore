@@ -1,5 +1,5 @@
 // C-14 Add songs to a crate on the gallery (C-14 §3-§11, D-09, D-10, D-36, D-42), part 1 (#2064): the sheet on a held
-// API at 320, 390, 768 and 1280, 100 % and 130 %, under quality(page) and axe; the pinned footer; the history list
+// API at 320, 390, 768 and 1280, under quality(page) and axe; the pinned footer; the history list
 // without the crate's songs; search and its <mark>; one add-many with its toast and Undo; a failed save; locked;
 // offline; the keyboard path; reduced motion.
 // shortcut: the /room/crates/[id]/add route tests (AT-03's history, AT-04's parity, AT-07's C-13 count, AT-10's C-24)
@@ -41,17 +41,13 @@ test.afterEach(async ({ page }, info) => {
 	await info.attach('page.txt', { body: page.url() });
 });
 
-async function openC14(
-	page: Page,
-	o: { size?: Size; text?: 100 | 130; state?: string; reduceMotion?: boolean } = {}
-): Promise<void> {
+async function openC14(page: Page, o: { size?: Size; state?: string; reduceMotion?: boolean } = {}): Promise<void> {
 	const size = SIZES[o.size ?? 'p390'];
 	await page.setViewportSize({ width: size.width, height: size.height });
 	await page.emulateMedia({ reducedMotion: o.reduceMotion ? 'reduce' : 'no-preference' });
 	await watchQuality(page);
 	const q = frameQuery({
 		frame: size.frame,
-		text: o.text ?? 100,
 		phase: 'peak',
 		reduceMotion: !!o.reduceMotion,
 		section: 'AddSongsSheet'
@@ -96,31 +92,26 @@ async function check(page: Page, surface: 'phone' | 'wide', walk: boolean): Prom
 }
 
 for (const size of Object.keys(SIZES) as Size[])
-	for (const text of [100, 130] as const)
-		test(`C-14-AT-02: the sheet passes quality and axe at ${size}, text ${text}; rows 64, field 16, clear 44`, async ({
-			page
-		}) => {
-			test.setTimeout(120_000);
-			const found: string[] = [];
-			await openC14(page, { size, text, state: 'default' });
-			for (const f of await check(page, SIZES[size].frame, text === 100)) found.push(`history: ${f}`);
-			await sheet(page).getByRole('textbox', { name: en.room.addSongs.searchLabel }).fill('dan');
-			await expect(sheet(page).getByText(a.matches)).toBeVisible();
-			for (const f of await check(page, SIZES[size].frame, false)) found.push(`matches: ${f}`);
-			expect(found, found.join('\n')).toEqual([]);
-			expect((await rows(page).first().boundingBox())!.height).toBeGreaterThanOrEqual(64);
-			const px = await sheet(page)
-				.getByRole('textbox', { name: en.room.addSongs.searchLabel })
-				.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
-			expect(px).toBeGreaterThanOrEqual(16);
-			const clear = (await sheet(page).getByRole('button', { name: en.search.clear }).boundingBox())!;
-			expect(Math.min(clear.width, clear.height)).toBeGreaterThanOrEqual(44);
-		});
+	test(`C-14-AT-02: the sheet passes quality and axe at ${size}; rows 64, field 16, clear 44`, async ({ page }) => {
+		test.setTimeout(120_000);
+		const found: string[] = [];
+		await openC14(page, { size, state: 'default' });
+		for (const f of await check(page, SIZES[size].frame, true)) found.push(`history: ${f}`);
+		await sheet(page).getByRole('textbox', { name: en.room.addSongs.searchLabel }).fill('dan');
+		await expect(sheet(page).getByText(a.matches)).toBeVisible();
+		for (const f of await check(page, SIZES[size].frame, false)) found.push(`matches: ${f}`);
+		expect(found, found.join('\n')).toEqual([]);
+		expect((await rows(page).first().boundingBox())!.height).toBeGreaterThanOrEqual(64);
+		const px = await sheet(page)
+			.getByRole('textbox', { name: en.room.addSongs.searchLabel })
+			.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+		expect(px).toBeGreaterThanOrEqual(16);
+		const clear = (await sheet(page).getByRole('button', { name: en.search.clear }).boundingBox())!;
+		expect(Math.min(clear.width, clear.height)).toBeGreaterThanOrEqual(44);
+	});
 
-test('C-14-AT-01: at 320 and 130 % text with 6 ticked, "Add 6 songs" is in view without scrolling', async ({
-	page
-}) => {
-	await openC14(page, { size: 'p320', text: 130, state: 'default' });
+test('C-14-AT-01: at 320 with 6 ticked, "Add 6 songs" is in view without scrolling', async ({ page }) => {
+	await openC14(page, { size: 'p320', state: 'default' });
 	await tick(page, 6);
 	await expect(add(page)).toHaveText(a.addN(6));
 	await expect(add(page)).toBeInViewport({ ratio: 1 });
@@ -298,7 +289,7 @@ test('C-14-AT-12: with reduced motion, opening runs no animation', async ({ page
 });
 
 // The PR's frames: C14_SHOTS=<dir> writes them; any other run skips this.
-test('frames: history, 6 ticked and matches at 390; 6 ticked at 320 130 %; 1280', async ({ page }) => {
+test('frames: history, 6 ticked and matches at 390; 6 ticked at 320; 1280', async ({ page }) => {
 	const dir = process.env.C14_SHOTS;
 	test.skip(!dir, 'C14_SHOTS not set');
 	await openC14(page, { state: 'default', reduceMotion: true });
@@ -308,9 +299,9 @@ test('frames: history, 6 ticked and matches at 390; 6 ticked at 320 130 %; 1280'
 	await sheet(page).getByRole('textbox', { name: en.room.addSongs.searchLabel }).fill('dan');
 	await expect(sheet(page).getByText(a.matches)).toBeVisible();
 	await page.screenshot({ path: `${dir}/c14-matches-p390.png` });
-	await openC14(page, { size: 'p320', text: 130, state: 'default', reduceMotion: true });
+	await openC14(page, { size: 'p320', state: 'default', reduceMotion: true });
 	await tick(page, 6);
-	await page.screenshot({ path: `${dir}/c14-ticked-p320-t130.png` });
+	await page.screenshot({ path: `${dir}/c14-ticked-p320.png` });
 	await openC14(page, { size: 'w1280', state: 'default', reduceMotion: true });
 	await page.screenshot({ path: `${dir}/c14-history-w1280.png` });
 });

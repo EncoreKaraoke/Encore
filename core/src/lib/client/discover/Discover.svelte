@@ -397,7 +397,7 @@
 {/if}
 
 <style>
-	/* One column no wider than the screen: an auto column grows to the shelves' min-content at 200 % (#5187). */
+	/* One column no wider than the screen: an auto column would grow to the shelves' min-content (#5187). */
 	.discover {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
@@ -419,7 +419,7 @@
 		flex: 1;
 		min-width: 0;
 	}
-	/* At least a tap wide too: at 320 (or 130 %) the name hides and the avatar alone is under 44 (DS-05). */
+	/* At least a tap wide too: at 320 the name hides and the avatar alone is under 44 (DS-05). */
 	.you {
 		display: inline-flex;
 		align-items: center;
@@ -433,25 +433,9 @@
 	.you > :global(.chip) {
 		min-height: var(--enc-size-tap);
 	}
-	/* #5769: at 320 with the phone's 200 % text the door read "S…". A page under 11em of its own text tightens the pin's
-	   sides, the door's and the initial-only chip's end padding, so "Search" reads whole. */
+	/* A size container, as other parts' unnamed `@container` queries may resolve to it. */
 	.discover {
 		container-type: inline-size;
-	}
-	@container (width < 11em) {
-		.pin {
-			padding-inline: var(--enc-space-xs);
-		}
-		.door :global(.door) {
-			padding-right: var(--enc-space-xs);
-			padding-left: calc(var(--enc-space-xs) + var(--enc-size-icon-sm) + var(--enc-space-sm));
-		}
-		.door :global(.door .icon) {
-			left: var(--enc-space-xs);
-		}
-		.you > :global(.chip) {
-			padding-right: var(--enc-space-2xs);
-		}
 	}
 	.bd {
 		display: grid;
@@ -590,7 +574,7 @@
 		color: var(--enc-color-accent-late);
 	}
 	/* G-21's swap plate: the warn plate (S-01's look, app.css `.warnplate`), Cancel a link at its end. It wraps: once
-	   the text's longest word and Cancel don't fit side by side (200 %), Cancel drops under it at the end (#5219). */
+	   the text's longest word and Cancel don't fit side by side, Cancel drops under it at the end (#5219). */
 	.plate {
 		display: flex;
 		flex-wrap: wrap;
@@ -632,9 +616,9 @@
 		text-underline-offset: 0.2em;
 		cursor: pointer;
 	}
-	/* Sized from its longest word, at any text size: once that word and See all with ⋯ no longer fit side by side, they
-	   drop under the title, so an ordinary name is never broken inside ("Alexandrin / a", #5062). Ordinary names at 100 %
-	   still fit, so the row is unchanged there. A word wider than the whole row (a 63-character curator, #3722) takes the
+	/* Sized from its longest word: once that word and See all with ⋯ no longer fit side by side, they drop under the
+	   title, so an ordinary name is never broken inside ("Alexandrin / a", #5062). Ordinary names still fit, so the row
+	   is unchanged for them. A word wider than the whole row (a 63-character curator, #3722) takes the
 	   line, with See all and ⋯ under it, and still breaks so the page never scrolls sideways. h2s, as the shelves'
 	   (#4918). */
 	h2 {
@@ -645,8 +629,8 @@
 		overflow-wrap: break-word;
 	}
 	/* H-10 §3 (a): a crate's ⋯, after See all; borderless, 44 px. */
-	/* Each action stays whole, but when See all and New playlist outgrow the row (320 × 200 %) they wrap onto two
-	   lines instead of pushing the page sideways (#5386). */
+	/* Each action stays whole, but when See all and New playlist outgrow the row they wrap onto two lines instead of
+	   pushing the page sideways (#5386). */
 	.acts {
 		flex: 0 1 auto;
 		min-width: 0;
@@ -704,11 +688,9 @@
 		scroll-snap-type: x proximity;
 		scrollbar-width: none;
 	}
-	/* The rail scrolls, so at large text a tile widens with it instead of breaking "Duets" inside the word (#5192);
-	   6rem stays under the px width at 100 % and 130 %, so nothing moves there. */
 	.crates li {
 		flex: none;
-		width: max(calc(var(--enc-size-tile-rail) * 1.1), 6rem);
+		width: calc(var(--enc-size-tile-rail) * 1.1);
 		scroll-snap-align: start;
 	}
 	/* G-12's line, as a rail card: wide enough for its art, name and count, with the next one peeking in. */
@@ -717,9 +699,9 @@
 		width: min(85%, 18rem);
 		scroll-snap-align: start;
 	}
-	/* 320 and 130 % fold the same (G-05 §3): the name leaves the heading, the status line and the shelves' caption tags
-	   go, your chip keeps only its initial (the link's aria-label still names you) and, as the prototype's, its padding,
-	   and Surprise me goes icon-only, a tap-min square. 130 % also sets the heading at phone.label. */
+	/* 320 folds (G-05 §3): the name leaves the heading, the status line and the shelves' caption tags go, your chip
+	   keeps only its initial (the link's aria-label still names you) and, as the prototype's, its padding, and
+	   Surprise me goes icon-only, a tap-min square. */
 	@media (width <= 22.5em) {
 		.nm,
 		.status,
@@ -735,24 +717,6 @@
 			width: var(--enc-size-tap-min);
 			padding: 0;
 		}
-		/* At 320 with 130 % the last-call line drops " tonight". */
-		:global(html[data-text='130']) .lcx {
-			display: none;
-		}
-	}
-	:global(html[data-text='130']) .nm,
-	:global(html[data-text='130']) .status,
-	:global(html[data-text='130']) .surp-word,
-	:global(html[data-text='130']) .you :global(.name),
-	:global(html[data-text='130']) .bd :global([data-shelf] .cap) {
-		display: none;
-	}
-	:global(html[data-text='130']) h1 {
-		font-size: var(--enc-font-size-phone-label);
-	}
-	:global(html[data-text='130']) .top :global(.surp) {
-		width: var(--enc-size-tap-min);
-		padding: 0;
 	}
 	/* Wide (R2-01, G-05-AT-11): the page sits in the content column; the rail names you, so the chip and the status row
 	   go, and the heading sets at phone.display with a borderless Surprise me. Last, so it wins over the phone rules. */

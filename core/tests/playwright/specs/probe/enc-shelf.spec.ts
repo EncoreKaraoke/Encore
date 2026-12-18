@@ -1,10 +1,10 @@
-// C3 SHELF in the /components/enc gallery (02 C3, QA-08): every state renders at 390 and 1280, 100 and 130 %, three
-// phases and motion on and off, with no page overflow; only the rail scrolls sideways (C-SHELF-02); on wide one row
+// C3 SHELF in the /components/enc gallery (02 C3, QA-08): every state renders at 390 and 1280, three phases
+// and motion on and off, with no page overflow; only the rail scrolls sideways (C-SHELF-02); on wide one row
 // shows and a repeat from higher up is hidden (C-SHELF-03); an empty shelf renders nothing and the error line keeps
 // its Try again (C-SHELF-01). axe (QA-09) runs over the section in the `component` project.
 import { test, expect, type Page } from '@playwright/test';
 import { startGallery, type Gallery } from '../../world/gallery';
-import { FRAMES, PHASES, TEXT_SIZES, frameQuery } from '$lib/gallery/enc/registry';
+import { FRAMES, PHASES, frameQuery } from '$lib/gallery/enc/registry';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -18,7 +18,6 @@ test.afterAll(async () => gallery?.stop());
 type Q = Parameters<typeof frameQuery>[0];
 const at = (q: Partial<Q>): Q => ({
 	frame: 'phone',
-	text: 100,
 	phase: 'peak',
 	reduceMotion: false,
 	section: 'C3',
@@ -47,38 +46,35 @@ function cards(page: Page, state: string) {
 	);
 }
 
-test('QA-08: every C3 state, at 390 and 1280, 100 and 130 %, three phases, motion on and off', async ({ page }) => {
+test('QA-08: every C3 state, at 390 and 1280, three phases, motion on and off', async ({ page }) => {
 	test.setTimeout(300_000);
 	const errors: string[] = [];
 	page.on('pageerror', (e) => errors.push(e.message));
 	for (const frame of ['phone', 'wide'] as const)
-		for (const text of TEXT_SIZES)
-			for (const phase of PHASES)
-				for (const reduceMotion of [false, true]) {
-					const q = at({ frame, text, phase, reduceMotion });
-					await open(page, q);
-					const label = frameQuery(q);
-					const page_ = await page.evaluate(() => ({
-						width: document.documentElement.clientWidth,
-						scroll: document.documentElement.scrollWidth
-					}));
-					expect(page_.scroll, `${label}: the page itself never scrolls sideways`).toBeLessThanOrEqual(page_.width);
-					// A rail's cards run past the edge on purpose; everything else stays inside it.
-					const boxes = await page
-						.locator('section#C3 :is(h2, .head a, .cap, .err button, .err p)')
-						.evaluateAll((els) =>
-							els.map((el) => {
-								const r = el.getBoundingClientRect();
-								return { tag: el.tagName, right: r.right, h: r.height, over: el.scrollWidth > el.clientWidth + 1 };
-							})
-						);
-					for (const b of boxes) {
-						expect(b.right, `${label} ${b.tag}`).toBeLessThanOrEqual(page_.width);
-						if (b.tag === 'A' || b.tag === 'BUTTON') expect(b.h, `${label} ${b.tag}`).toBeGreaterThanOrEqual(44);
-						if (b.tag === 'H2') expect(b.over, `${label} ${b.tag}`).toBe(false);
-					}
-					await expect(page.locator('[data-state="lead-crate"] section[data-shelf]')).toBeVisible();
+		for (const phase of PHASES)
+			for (const reduceMotion of [false, true]) {
+				const q = at({ frame, phase, reduceMotion });
+				await open(page, q);
+				const label = frameQuery(q);
+				const page_ = await page.evaluate(() => ({
+					width: document.documentElement.clientWidth,
+					scroll: document.documentElement.scrollWidth
+				}));
+				expect(page_.scroll, `${label}: the page itself never scrolls sideways`).toBeLessThanOrEqual(page_.width);
+				// A rail's cards run past the edge on purpose; everything else stays inside it.
+				const boxes = await page.locator('section#C3 :is(h2, .head a, .cap, .err button, .err p)').evaluateAll((els) =>
+					els.map((el) => {
+						const r = el.getBoundingClientRect();
+						return { tag: el.tagName, right: r.right, h: r.height, over: el.scrollWidth > el.clientWidth + 1 };
+					})
+				);
+				for (const b of boxes) {
+					expect(b.right, `${label} ${b.tag}`).toBeLessThanOrEqual(page_.width);
+					if (b.tag === 'A' || b.tag === 'BUTTON') expect(b.h, `${label} ${b.tag}`).toBeGreaterThanOrEqual(44);
+					if (b.tag === 'H2') expect(b.over, `${label} ${b.tag}`).toBe(false);
 				}
+				await expect(page.locator('[data-state="lead-crate"] section[data-shelf]')).toBeVisible();
+			}
 	expect(errors).toEqual([]);
 });
 

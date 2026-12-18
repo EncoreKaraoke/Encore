@@ -1,12 +1,11 @@
 // ENC-ADMM-518 (A-18 Account, D-46; #2097) on a real build: admin power on and off (R4B-01),
 // the needs-key reason, signing a person's phones out, the one-time reset code, merge and delete with Undo, the host
-// note, and the first row at 320 × 640, 130 %. AT-11's parity runs in the parity project.
+// note, and the first row at 320 × 640. AT-11's parity runs in the parity project.
 // shortcut: a real build has no `?at=duet` box, so AT-09 makes Alex the room's host from his phone instead.
 import type { Browser, Page } from '@playwright/test';
 import { join } from 'node:path';
 import { test, expect, type World } from '../../world/fixtures';
 import { TEST_HOST_KEY } from '../../world/core';
-import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
 
 const PW = 'singalong42';
@@ -295,16 +294,15 @@ test('A-18-AT-09: tonight’s host has the note that hosting gives no admin powe
 	await shot(admin, 'a18-alex-1280');
 });
 
-test('A-18-AT-10: at 320 × 640, 130 %, the first action row is in view; an unknown account says it was deleted', async ({
+test('A-18-AT-10: at 320 × 640 the first action row is in view; an unknown account says it was deleted', async ({
 	world,
 	browser
 }) => {
 	await withLogin(world, 'Theo');
 	const admin = await browserAs(browser, world, withKey, { width: 320, height: 640 });
 	await open(admin, await idOf(admin, 'Theo'));
-	await setBigText(admin, true);
 	await expect(row(admin, a.signIn.phones('Theo'))).toBeInViewport();
-	await shot(admin, 'a18-theo-320-130');
+	await shot(admin, 'a18-theo-320');
 	await admin.goto('/admin/accounts/nobody');
 	await expect(admin.getByText(a.gone)).toBeVisible();
 	await expect(
@@ -312,7 +310,7 @@ test('A-18-AT-10: at 320 × 640, 130 %, the first action row is in view; an unkn
 	).toHaveAttribute('href', '/admin/accounts');
 	// #4868: and a Back to Accounts button under it, as A-08's unknown worker has.
 	await expect(admin.getByRole('link', { name: a.backTo, exact: true })).toHaveAttribute('href', '/admin/accounts');
-	await shot(admin, 'a18-gone-320-130');
+	await shot(admin, 'a18-gone-320');
 });
 
 test('A-18 gate: signed out it sends you to sign in', async ({ world, browser }) => {

@@ -1,9 +1,9 @@
 // ENC-DS-119 C15 (02 C15; QA-08): Tag and FilterChips in the /components/enc gallery, every state, at 390 / 320 /
-// 1280, 100 % and 130 % text, all three phases, reduced motion on and off: no overflow, tap targets, contrast, the
+// 1280, all three phases, reduced motion on and off: no overflow, tap targets, contrast, the
 // keyboard path and no motion. axe (QA-09) runs over these sections in the component project (tests/component).
 import { test, expect, type Page } from '@playwright/test';
 import { startGallery, type Gallery } from '../../world/gallery';
-import { PHASES, TEXT_SIZES, frameQuery } from '$lib/gallery/enc/registry';
+import { PHASES, frameQuery } from '$lib/gallery/enc/registry';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -17,8 +17,8 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => gallery?.stop());
 
-const url = (frame: 'phone' | 'wide', text: 100 | 130, phase: string, reduceMotion: boolean, section: string) =>
-	`${gallery.baseURL}/components/enc/frame?${frameQuery({ frame, text, phase: phase as 'peak', reduceMotion, section })}`;
+const url = (frame: 'phone' | 'wide', phase: string, reduceMotion: boolean, section: string) =>
+	`${gallery.baseURL}/components/enc/frame?${frameQuery({ frame, phase: phase as 'peak', reduceMotion, section })}`;
 
 /** What the checks measure in one section, in the page. */
 function measure(page: Page, id: string) {
@@ -63,41 +63,40 @@ function measure(page: Page, id: string) {
 	});
 }
 
-// One test per width and text size: each frame load pulls every gallery section in dev (Frame.svelte), so all 108
-// loads in one test outgrew its budget as the gallery grew (#2898).
+// One test per width: each frame load pulls every gallery section in dev (Frame.svelte), so every load in one test
+// outgrew its budget as the gallery grew (#2898).
 for (const width of WIDTHS)
-	for (const text of TEXT_SIZES)
-		test(`QA-08 at ${width}, ${text} %: every C15 state renders with no overflow, readable contrast, 44 px chips and no motion`, async ({
-			page
-		}) => {
-			test.setTimeout(120_000);
-			const errors: string[] = [];
-			page.on('pageerror', (e) => errors.push(e.message));
-			await gallery.open(page, '/components/enc/frame?section=Tag', 'section#Tag');
-			const frame = width === 1280 ? 'wide' : 'phone';
-			await page.setViewportSize({ width, height: 844 });
-			for (const phase of PHASES)
-				for (const reduceMotion of [false, true])
-					for (const id of SECTIONS) {
-						const where = `${id} ${width} ${text}% ${phase}${reduceMotion ? ' reduced' : ''}`;
-						await page.goto(url(frame, text, phase, reduceMotion, id), { waitUntil: 'networkidle' });
-						await page.locator(`section#${id}`).waitFor();
-						const m = await measure(page, id);
-						expect(m.count, where).toBeGreaterThan(0);
-						expect(m, where).toMatchObject({
-							overflow: false,
-							offscreen: false,
-							longLabels: [],
-							lowContrast: [],
-							smallChips: 0,
-							moving: 0
-						});
-					}
-			expect(errors).toEqual([]);
-		});
+	test(`QA-08 at ${width}: every C15 state renders with no overflow, readable contrast, 44 px chips and no motion`, async ({
+		page
+	}) => {
+		test.setTimeout(120_000);
+		const errors: string[] = [];
+		page.on('pageerror', (e) => errors.push(e.message));
+		await gallery.open(page, '/components/enc/frame?section=Tag', 'section#Tag');
+		const frame = width === 1280 ? 'wide' : 'phone';
+		await page.setViewportSize({ width, height: 844 });
+		for (const phase of PHASES)
+			for (const reduceMotion of [false, true])
+				for (const id of SECTIONS) {
+					const where = `${id} ${width} ${phase}${reduceMotion ? ' reduced' : ''}`;
+					await page.goto(url(frame, phase, reduceMotion, id), { waitUntil: 'networkidle' });
+					await page.locator(`section#${id}`).waitFor();
+					const m = await measure(page, id);
+					expect(m.count, where).toBeGreaterThan(0);
+					expect(m, where).toMatchObject({
+						overflow: false,
+						offscreen: false,
+						longLabels: [],
+						lowContrast: [],
+						smallChips: 0,
+						moving: 0
+					});
+				}
+		expect(errors).toEqual([]);
+	});
 
 test('Tag: all six variants render, each with its own surface', async ({ page }) => {
-	await page.goto(url('phone', 100, 'peak', false, 'Tag'), { waitUntil: 'networkidle' });
+	await page.goto(url('phone', 'peak', false, 'Tag'), { waitUntil: 'networkidle' });
 	const variants = await page
 		.locator('section#Tag .tag')
 		.evaluateAll((els) => els.map((e) => [e.getAttribute('data-variant'), getComputedStyle(e).backgroundColor]));
@@ -110,7 +109,7 @@ test('Tag: all six variants render, each with its own surface', async ({ page })
 test('FilterChips: one group named "Show", one pressed chip with a check, and the keyboard path picks another', async ({
 	page
 }) => {
-	await page.goto(url('phone', 100, 'peak', false, 'FilterChips'), { waitUntil: 'networkidle' });
+	await page.goto(url('phone', 'peak', false, 'FilterChips'), { waitUntil: 'networkidle' });
 	const first = page.locator('[data-state-name="all"]');
 	const group = first.getByRole('group', { name: 'Show' });
 	await expect(group).toBeVisible();

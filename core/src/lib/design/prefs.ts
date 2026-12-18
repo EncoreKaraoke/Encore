@@ -1,12 +1,10 @@
-// The two device preferences every surface may read (AR-17b): text size and reduce motion. They share the
-// `enc-device` record with the client-only device state (01 §4.5) and never reach the box (AR-43).
+// The device preference every surface may read (AR-17b): reduce motion. It shares the `enc-device` record with the
+// client-only device state (01 §4.5) and never reaches the box (AR-43). Encore has one text size (#5848).
 
 export const DEVICE_KEY = 'enc-device';
 export const DEVICE_VERSION = 1;
 
-export type TextSize = 100 | 130;
 export interface Prefs {
-	textSize: TextSize;
 	reduceMotion: boolean;
 }
 
@@ -38,16 +36,11 @@ export function writeDevice(store: Store, patch: Record<string, unknown>): void 
 }
 
 export function prefsFrom(rec: Record<string, unknown>): Prefs {
-	return {
-		textSize: rec.textSize === 130 ? 130 : 100,
-		reduceMotion: rec.reduceMotion === true
-	};
+	return { reduceMotion: rec.reduceMotion === true };
 }
 
-/** The same attributes app.html's pre-paint script sets (AR-44). */
+/** The same attribute app.html's pre-paint script sets (AR-44). */
 export function applyPrefs(root: Pick<HTMLElement, 'setAttribute' | 'removeAttribute'>, p: Prefs): void {
-	if (p.textSize === 130) root.setAttribute('data-text', '130');
-	else root.removeAttribute('data-text');
 	if (p.reduceMotion) root.setAttribute('data-motion', 'reduce');
 	else root.removeAttribute('data-motion');
 }
@@ -55,6 +48,6 @@ export function applyPrefs(root: Pick<HTMLElement, 'setAttribute' | 'removeAttri
 export const readPrefs = (store: Store): Prefs => prefsFrom(readDevice(store));
 
 export function savePrefs(store: Store, root: Parameters<typeof applyPrefs>[0], p: Prefs): void {
-	writeDevice(store, { textSize: p.textSize, reduceMotion: p.reduceMotion });
+	writeDevice(store, { reduceMotion: p.reduceMotion });
 	applyPrefs(root, p);
 }

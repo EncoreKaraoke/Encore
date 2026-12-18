@@ -1,6 +1,5 @@
 // ENC-WIDE-005 (C-04 §3.1, C-01 §4): the Room settings shell on a real build, previewed (DL-BLD-58). From a 55em page
-// column the area list and the page sit side by side, with no Back; below it they stack and only the page shows. The
-// query is in em, so at 130 % text the column must be wider to split.
+// column the area list and the page sit side by side, with no Back; below it they stack and only the page shows.
 // shortcut: /room is a stand-in for C-01 (#2050); its pages land with C-01 to C-14 and C-23.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
@@ -12,10 +11,9 @@ const PAGE = '[data-region="room-page"]';
 const title = (page: Page) => page.locator('[data-region="room-head"] h1 span:visible');
 const back = (page: Page) => page.locator('[data-region="room-head"]').getByRole('button', { name: en.nav.back });
 
-async function at(page: Page, width: number, text = 100) {
+async function at(page: Page, width: number) {
 	await page.setViewportSize({ width, height: 800 });
 	await page.goto('/room');
-	if (text !== 100) await page.evaluate((t) => (document.documentElement.style.fontSize = `${t}%`), text);
 	await expect(page.locator(PAGE)).toBeVisible();
 }
 
@@ -54,12 +52,9 @@ test.describe('previewed', () => {
 		await expect(page.locator('[data-region="room-hub-areas"]')).toBeVisible();
 		expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
-		// 1000 px: past 55em at 100 % text (880 px), short of it at 130 % (1144 px).
+		// 1000 px: past 55em (880 px).
 		await at(page, 1000);
 		await expect(page.locator(NAV)).toBeVisible();
-		await at(page, 1000, 130);
-		await expect(page.locator(NAV)).toBeHidden();
-		await expect(back(page)).toBeVisible();
 	});
 
 	test('ENC-WIDE-005: Back on a phone goes to the parent page given by the page (the hub’s is /you)', async ({

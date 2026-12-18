@@ -1,6 +1,6 @@
 // G-24 slice 1 (You're up) on an ENCORE_FIXTURES=1 build: `?at=theo&state=youre-up` puts Sam's song on stage in its
-// intro, and the guest phone (Sam) on `/turn` shows You're up. Start in view at 320 × 130 %, focus and Tab, the count's
-// one Start, the duet title, the partner-not-ready form, Move us later waiting for the server, reduced motion, and the
+// intro, and the guest phone (Sam) on `/turn` shows You're up. Start in view at 320, focus and Tab, the count's one
+// Start, the duet title, the partner-not-ready form, Move us later waiting for the server, reduced motion, and the
 // ignition once per turn.
 import type { Page } from '@playwright/test';
 import { test, expect, firstSnapshot, type FlowRoom } from '../../world/flow-room';
@@ -21,12 +21,9 @@ async function whileShowing(room: FlowRoom, page: Page, state: string, check: ()
 	await check();
 }
 
-test('G-24-AT-01, AT-10: at 320 × 130 % Start is in view; focus starts on the sign; Tab reaches Start', async ({
-	room
-}) => {
+test('G-24-AT-01, AT-10: at 320 Start is in view; focus starts on the sign; Tab reaches Start', async ({ room }) => {
 	const page = await samOnTurn(room);
 	await page.setViewportSize({ width: 320, height: 640 });
-	await page.evaluate(() => (document.documentElement.dataset.text = '130'));
 	const screen = page.locator(UP);
 	await whileShowing(room, page, 'youre-up', async () => {
 		await expect(screen.getByRole('heading', { level: 1, name: "You're up, Sam!" })).toBeFocused();

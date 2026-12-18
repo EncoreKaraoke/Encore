@@ -370,7 +370,7 @@
 		}
 	}
 
-	/* C-NOW-01: one line each, then "…" (two each at 130 % text); the full text is the button's name. One line is cut
+	/* C-NOW-01: one line each, then "…"; the full text is the button's name. One line is cut
 	   where it runs out, not at its last space: a clamp's "…" left "Theo · Mr…" and a third of the line empty (#5806). */
 	.tx {
 		flex: 1;
@@ -386,20 +386,6 @@
 		overflow-wrap: anywhere;
 		white-space: nowrap;
 		text-overflow: ellipsis;
-	}
-	:global(html[data-text='130']) .l1,
-	:global(html[data-text='130']) .l2 {
-		display: -webkit-box;
-		-webkit-box-orient: vertical;
-		white-space: normal;
-		-webkit-line-clamp: 2;
-		line-clamp: 2;
-	}
-	/* #5063: line 1 as a sign ("You're next") takes one line, so line 2 has its third: beside Get ready, "After
-	   Maximiliana's song." reads whole, and the pill is never taller than two lines each. */
-	:global(html[data-text='130']) .l1.sign + .l2 {
-		-webkit-line-clamp: 3;
-		line-clamp: 3;
 	}
 	/* The name's joins: read, never seen, and inline so the browser adds no space before them. */
 	.join {
@@ -475,62 +461,6 @@
 		width: var(--enc-size-icon-sm);
 		height: var(--enc-size-icon-sm);
 	}
-	/* At 130 % text Clap is a 48 px circle so the pill keeps one row; its word stays in the button's name. */
-	:global(html[data-text='130']) .clap :global(.rx) {
-		width: var(--enc-size-tap);
-		padding: 0;
-		border-radius: 50%;
-	}
-	:global(html[data-text='130']) .clap :global(.rx span) {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip-path: inset(50%);
-	}
-	/* #5805: at 200 % text (the row under 12em) the pill keeps one row, so with the tab bar it leaves the screen its
-	   content: line 1 alone, cut with "…", and Clap or Get ready a 48 px circle beside it. Line 2 and the action's word
-	   stay in the buttons' names; the drawer says them whole. */
-	.row {
-		container: nowrow / inline-size;
-	}
-	@container nowrow (width < 12em) {
-		.open {
-			flex-basis: 0;
-		}
-		.l1 {
-			display: block;
-			white-space: nowrap;
-		}
-		/* A sign ("You're next") reads whole on two lines rather than "You're…". */
-		.l1.sign {
-			display: -webkit-box;
-			-webkit-box-orient: vertical;
-			white-space: normal;
-			-webkit-line-clamp: 2;
-			line-clamp: 2;
-		}
-		.l2,
-		.clap :global(.rx span) {
-			position: absolute;
-			width: 1px;
-			height: 1px;
-			overflow: hidden;
-			clip-path: inset(50%);
-			white-space: nowrap;
-		}
-		.clap :global(.rx),
-		.ready :global(button) {
-			width: var(--enc-size-tap);
-			padding: 0;
-			border-radius: 50%;
-		}
-		/* Get ready's word is a text node beside its icon, so it is drawn at no size, as the name's joins are. */
-		.ready :global(button) {
-			gap: 0;
-			font-size: 0;
-		}
-	}
 
 	.prog {
 		position: absolute;
@@ -564,7 +494,7 @@
 		clip-path: inset(50%);
 		white-space: nowrap;
 	}
-	/* Inline, so line 2's cut ("…", a clamp at 130 %) takes it at 320 rather than growing the pill. */
+	/* Inline, so line 2's cut ("…") takes it at 320 rather than growing the pill. */
 	.hl {
 		color: var(--enc-color-accent-add);
 		font-weight: var(--enc-font-weight-semibold);
@@ -705,24 +635,6 @@
 			display: inline;
 			font-weight: var(--enc-font-weight-semibold);
 			color: var(--enc-color-text-primary);
-		}
-		/* 130 % text: the progress line carries the time, and Line and controls is a 48 px icon (its name stays). */
-		:global(html[data-text='130']) .mid .num {
-			display: none;
-		}
-		:global(html[data-text='130']) .side :global(button) {
-			width: var(--enc-size-tap);
-			padding: 0;
-			border-radius: 50%;
-		}
-		/* The label alone: Button's own spans hold the icon too. */
-		:global(html[data-text='130']) .side .lbl {
-			position: absolute;
-			width: 1px;
-			height: 1px;
-			overflow: hidden;
-			clip-path: inset(50%);
-			white-space: nowrap;
 		}
 	}
 </style>

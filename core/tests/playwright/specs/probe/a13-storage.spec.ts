@@ -8,7 +8,6 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, expect, type World } from '../../world/fixtures';
 import { toastSaying } from '../../world/toast';
-import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
 
 const st = t.admin.storage;
@@ -108,18 +107,13 @@ test('A-13 §5 (DL-BLD-307): a clear that skips files in use says some files wer
 	await expect(toastSaying(page, st.partial('0.1'))).toBeVisible();
 });
 
-// At 320 × 640 at 130 % the four part rows stack (A-13 §3) and Clear space is about 100 px past one screen of scroll:
-// accepted by the conductor, so it is pinned as reachable.
-test('A-13-AT-06: Clear space is in view at 390 × 844, and reachable at 320 × 640 at 130 %', async ({
-	world,
-	browser
-}) => {
+// At 320 × 640 the four part rows stack (A-13 §3), so Clear space is pinned as reachable rather than in view.
+test('A-13-AT-06: Clear space is in view at 390 × 844, and reachable at 320 × 640', async ({ world, browser }) => {
 	orphanThumb(world);
 	const page = await admin(world, browser);
 	await page.goto('/admin/storage');
 	await expect(clearRow(page)).toBeInViewport();
 	await page.setViewportSize({ width: 320, height: 640 });
-	await setBigText(page, true);
 	await clearRow(page).scrollIntoViewIfNeeded();
 	await expect(clearRow(page)).toBeInViewport();
 });

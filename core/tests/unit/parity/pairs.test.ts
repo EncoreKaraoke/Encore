@@ -293,25 +293,15 @@ describe('matrixOnlyRuns', () => {
 	});
 	const labels = (p: Pair) => matrixOnlyRuns(p).map(runLabel).sort();
 
-	test('a bar screen with no PR axes: its 1024 and 1440 sizes, and all its 130 % and panel runs', () => {
+	test('a bar screen with no PR axes: its 1024 and 1440 sizes, and all its panel runs', () => {
 		expect(labels(pair('G-23', ['p390', 'p320', 't768', 'w1280']))).toEqual(
-			[
-				'@t768 t130',
-				'@w1024',
-				'@w1024 panel',
-				'@w1024 t130',
-				'@w1280 panel',
-				'@w1280 t130',
-				'@w1440',
-				'@w1440 panel',
-				'@w1440 t130'
-			].sort()
+			['@w1024', '@w1024 panel', '@w1280 panel', '@w1440', '@w1440 panel'].sort()
 		);
 	});
 
 	test('a screen whose axes every PR runs: only the sizes the matrix adds, with their axes', () => {
 		expect(labels(pair('G-18', ['p390', 'p320', 't768', 'w1280']))).toEqual(
-			['@w1024', '@w1024 panel', '@w1024 t130', '@w1440', '@w1440 panel', '@w1440 t130'].sort()
+			['@w1024', '@w1024 panel', '@w1440', '@w1440 panel'].sort()
 		);
 	});
 

@@ -85,7 +85,7 @@
 		shown = fitRows(bottoms, end, more);
 		await tick();
 		if (!moreLine) return;
-		// Drawn at its real height: fit again with that, once, when it differs (the first fit, or a new text size).
+		// Drawn at its real height: fit again with that, once, when it differs (the first fit, or a rewrap).
 		const room = moreLine.offsetHeight + parseFloat(getComputedStyle(moreLine).marginTop);
 		if (room !== moreRoom) {
 			moreRoom = room;
@@ -95,12 +95,6 @@
 	$effect(() => {
 		void [rows, coach, list, go];
 		void fit();
-	});
-	// Refit when the root's `data-text` changes with the page open: Bigger text and the gallery's switch both set it.
-	$effect(() => {
-		const watch = new MutationObserver(() => void fit());
-		watch.observe(document.documentElement, { attributeFilter: ['data-text'] });
-		return () => watch.disconnect();
 	});
 </script>
 
@@ -183,8 +177,6 @@
 		min-height: 100dvh;
 		display: flex;
 		width: 100%;
-		/* Its width in its own text size, for the actions below (#5805). */
-		container: screen / inline-size;
 	}
 	.bd {
 		box-sizing: border-box;
@@ -267,14 +259,11 @@
 	:global(html[data-motion='reduce']) .num::before {
 		animation: none;
 	}
-	/* 320 wide or 130 % text: the number steps down to the sign size. Below 360, so a 360 phone keeps it. */
+	/* 320 wide: the number steps down to the sign size. Below 360, so a 360 phone keeps it. */
 	@media (width < 22.5em) {
 		.num {
 			font-size: var(--enc-font-size-phone-sign);
 		}
-	}
-	:global(html[data-text='130']) .num {
-		font-size: var(--enc-font-size-phone-sign);
 	}
 	.lead {
 		font-size: var(--enc-font-size-phone-title);
@@ -352,13 +341,6 @@
 		/* The prototype's `.go`: `xs` over the actions, which the list fades under once it scrolls. */
 		padding-top: var(--enc-space-xs);
 		background: linear-gradient(to bottom, transparent, var(--enc-phase-bg) var(--enc-space-xs));
-	}
-	/* #5805: at 200 % text the actions follow the list instead, so with the Now bar they never cover the screen (as
-	   On deck's, #5402). */
-	@container screen (width < 12em) {
-		.go {
-			position: static;
-		}
 	}
 	@media (min-width: 64em) {
 		.bd {

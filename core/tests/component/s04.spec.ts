@@ -54,7 +54,7 @@ function watchDiscover(page: Page) {
 async function open(page: Page, extra = '', reduceMotion = false): Promise<void> {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.emulateMedia({ reducedMotion: reduceMotion ? 'reduce' : 'no-preference' });
-	const q = frameQuery({ frame: 'phone', text: 100, phase: 'peak', reduceMotion, section: 'Skeletons' });
+	const q = frameQuery({ frame: 'phone', phase: 'peak', reduceMotion, section: 'Skeletons' });
 	await page.goto(`${gallery.baseURL}/components/enc/frame?${q}${extra}`);
 	// Attached, not visible: once a short wait settles, the harness's content is an empty marker.
 	await page.locator('[data-state="discover"][data-began]').waitFor({ state: 'attached' });

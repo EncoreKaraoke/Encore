@@ -2,7 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { hideDevChrome, injectAppFonts } from './harness';
 import { FIXTURES } from './quality-fixtures';
-import { expectQuality, formatFailures, quality, setBigText, watchQuality, type QualityOptions } from './quality';
+import { expectQuality, formatFailures, quality, watchQuality, type QualityOptions } from './quality';
 
 const PROTO = `http://127.0.0.1:${process.env.ENCORE_PARITY_PORT}`;
 
@@ -27,26 +27,24 @@ const PHONE = [
 	{ width: 320, height: 640 }
 ];
 
+// Encore has one text size (#5848), so the phones are checked at 100 % only.
 for (const viewport of PHONE)
-	for (const big of [false, true])
-		for (const motion of [false, true])
-			test(`05 §4.5 quality: client prototype ?at=theo at ${viewport.width} × ${viewport.height}, text ${big ? 130 : 100} %, motion ${motion ? 'on' : 'reduced'}`, async ({
-				page
-			}) => {
-				await page.setViewportSize(viewport);
-				await openPrototype(page, '/prototypes/app/client/?at=theo', motion);
-				await setBigText(page, big);
-				await expectQuality(page, PROTO_PHONE);
-			});
+	for (const motion of [false, true])
+		test(`05 §4.5 quality: client prototype ?at=theo at ${viewport.width} × ${viewport.height}, motion ${motion ? 'on' : 'reduced'}`, async ({
+			page
+		}) => {
+			await page.setViewportSize(viewport);
+			await openPrototype(page, '/prototypes/app/client/?at=theo', motion);
+			await expectQuality(page, PROTO_PHONE);
+		});
 
 // ?at=theo's home has no primary button, so main action in reach is checked on its join screen (G-01, R4A-01).
 for (const motion of [false, true])
-	test(`05 §4.5 quality: client prototype ?at=theo#join-name at 320 × 640, text 130 %, motion ${motion ? 'on' : 'reduced'}`, async ({
+	test(`05 §4.5 quality: client prototype ?at=theo#join-name at 320 × 640, motion ${motion ? 'on' : 'reduced'}`, async ({
 		page
 	}) => {
 		await page.setViewportSize({ width: 320, height: 640 });
 		await openPrototype(page, '/prototypes/app/client/?at=theo#join-name', motion);
-		await setBigText(page, true);
 		await expect(page.locator('.go .btn-primary')).toBeVisible();
 		await expectQuality(page, { ...PROTO_PHONE, mainAction: '.go .btn-primary' });
 	});

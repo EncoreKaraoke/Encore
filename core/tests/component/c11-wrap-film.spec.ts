@@ -17,13 +17,6 @@ test.skip(!OUT, 'WRAP_FILM not set');
 const VIEW = { width: 960, height: 540 };
 const LEAD_MS = 400;
 const WINDOW_MS = WRAP_LINE_SEC * 1000 + LEAD_MS + 300;
-const CASES = [
-	...WRAP_LINES.map((l) => ({ ...l, text: 130 as const })),
-	...WRAP_LINES.filter((l) => ['latin-worded-long', 'korean-worded'].includes(l.name)).map((l) => ({
-		...l,
-		text: 100 as const
-	}))
-];
 
 let gallery: Gallery;
 test.beforeAll(async ({ browser }) => {
@@ -39,12 +32,12 @@ type Clock = { seek(s: number): void; pause(): void; play(): void };
 /** One rendered frame: each visual line's sung share (0..1), in reading order, across the lit line's rows. */
 type Sample = { t: number; lines: number[] };
 
-for (const c of CASES)
-	test(`film: ${c.name} at ${c.text} %`, async ({ browser }) => {
+for (const c of WRAP_LINES)
+	test(`film: ${c.name}`, async ({ browser }) => {
 		test.setTimeout(90_000);
 		const ctx = await browser.newContext({ viewport: VIEW, deviceScaleFactor: 1 });
 		const page = await ctx.newPage();
-		const q = frameQuery({ frame: 'tv', text: c.text, phase: 'peak', reduceMotion: true, section: 'C11' });
+		const q = frameQuery({ frame: 'tv', phase: 'peak', reduceMotion: true, section: 'C11' });
 		await page.goto(`${gallery.baseURL}/components/enc/frame?${q}&case=live-wrap`, { waitUntil: 'networkidle' });
 		await page.waitForFunction(() => 'encWrapClock' in window && document.fonts.status === 'loaded');
 		// Parked just before the line, so it is mounted and fitted before it is sung.
@@ -145,7 +138,7 @@ for (const c of CASES)
 			PNG.bitblt(src, dst, clip.x, clip.y, clip.width, clip.height, 0, 0);
 			frames.push({ ms, width: clip.width, height: clip.height, data: dst.data });
 		}
-		const name = `tv-wrap-${c.name}-${c.text}`;
+		const name = `tv-wrap-${c.name}`;
 		const dir = join(resolve(OUT!), name);
 		mkdirSync(dir, { recursive: true });
 		const gif = encodeRealtimeGif(frames, 'realtime.gif');
@@ -153,8 +146,8 @@ for (const c of CASES)
 		writeFileSync(join(dir, 'filmstrip-realtime.png'), await strip(page, name, frames, trace, summary));
 		const metrics = {
 			name,
-			what: `${c.name} at ${c.text} % text, played in real time on C11's live engine (WRAP_DOC)`,
-			url: `/components/enc/frame?frame=tv&section=C11&text=${c.text}&case=live-wrap`,
+			what: `${c.name}, played in real time on C11's live engine (WRAP_DOC)`,
+			url: '/components/enc/frame?frame=tv&section=C11&case=live-wrap',
 			viewport: VIEW,
 			lineSec: WRAP_LINE_SEC,
 			sampledFrames: samples.length,

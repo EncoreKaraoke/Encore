@@ -107,14 +107,11 @@ test.describe('previewed', () => {
 		await expect(rowOf(sam, 'Priya').locator('a')).toBeFocused();
 	});
 
-	test('C-10-AT-01, AT-10: at 320 with 130 % text you are in view; a long name wraps with no sideways scroll', async ({
-		world
-	}) => {
+	test('C-10-AT-01, AT-10: at 320 you are in view; a long name wraps with no sideways scroll', async ({ world }) => {
 		const sam = await world.openPhone('Sam');
 		await world.openPhone('Anne-Marie Kowalczyk');
 		await sam.setViewportSize({ width: 320, height: 640 });
 		await openPeople(sam, 2);
-		await sam.evaluate(() => (document.documentElement.style.fontSize = '130%'));
 		await expect(rowOf(sam, 'Sam (you)')).toBeInViewport();
 		await expect(rowOf(sam, 'Anne-Marie')).toBeVisible();
 		expect(await sam.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

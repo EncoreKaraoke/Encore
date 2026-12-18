@@ -1,9 +1,8 @@
-// ENC-DS-104 C1d (02 C1d; QA-08): PlaybackRow in the /components/enc gallery, every state, at 390 / 320 / 1280, 100 %
-// and 130 % text, all three phases, reduced motion on and off: no overflow, 44 px targets, contrast, the keyboard path
-// and no motion. axe (QA-09) runs over the section in the component project (tests/component/gallery.spec.ts).
+// ENC-DS-104 C1d (02 C1d; QA-08): PlaybackRow in the /components/enc gallery, every state, at 390 / 320 / 1280, all
+// three phases, reduced motion on and off: no overflow, 44 px targets, contrast, the keyboard path and no motion. axe (QA-09) runs over the section in the component project (tests/component/gallery.spec.ts).
 import { test, expect, type Page } from '@playwright/test';
 import { startGallery, type Gallery } from '../../world/gallery';
-import { PHASES, TEXT_SIZES, frameQuery } from '$lib/gallery/enc/registry';
+import { PHASES, frameQuery } from '$lib/gallery/enc/registry';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -16,8 +15,8 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => gallery?.stop());
 
-const url = (frame: 'phone' | 'wide', text: 100 | 130, phase: string, reduceMotion: boolean) =>
-	`${gallery.baseURL}/components/enc/frame?${frameQuery({ frame, text, phase: phase as 'peak', reduceMotion, section: 'C1d' })}`;
+const url = (frame: 'phone' | 'wide', phase: string, reduceMotion: boolean) =>
+	`${gallery.baseURL}/components/enc/frame?${frameQuery({ frame, phase: phase as 'peak', reduceMotion, section: 'C1d' })}`;
 
 /** What the checks measure in the section, in the page. Disabled buttons are exempt from contrast (SC 1.4.3). */
 function measure(page: Page) {
@@ -69,23 +68,22 @@ test('QA-08: every C1d state renders with no overflow, readable contrast, 44 px 
 	for (const width of WIDTHS) {
 		const frame = width === 1280 ? 'wide' : 'phone';
 		await page.setViewportSize({ width, height: 844 });
-		for (const text of TEXT_SIZES)
-			for (const phase of PHASES)
-				for (const reduceMotion of [false, true]) {
-					const where = `C1d ${width} ${text}% ${phase}${reduceMotion ? ' reduced' : ''}`;
-					await page.goto(url(frame, text, phase, reduceMotion), { waitUntil: 'networkidle' });
-					await page.locator('section#C1d').waitFor();
-					const m = await measure(page);
-					// 21, and the two skip-locked states' buttons since #5182.
-					expect(m.count, where).toBe(27);
-					expect(m, where).toMatchObject({ overflow: false, offscreen: false, lowContrast: [], small: 0, moving: 0 });
-				}
+		for (const phase of PHASES)
+			for (const reduceMotion of [false, true]) {
+				const where = `C1d ${width} ${phase}${reduceMotion ? ' reduced' : ''}`;
+				await page.goto(url(frame, phase, reduceMotion), { waitUntil: 'networkidle' });
+				await page.locator('section#C1d').waitFor();
+				const m = await measure(page);
+				// 21, and the two skip-locked states' buttons since #5182.
+				expect(m.count, where).toBe(27);
+				expect(m, where).toMatchObject({ overflow: false, offscreen: false, lowContrast: [], small: 0, moving: 0 });
+			}
 	}
 	expect(errors).toEqual([]);
 });
 
 test('C1d: each state says what it is, and the keyboard path toggles Pause and Resume', async ({ page }) => {
-	await page.goto(url('phone', 100, 'peak', false), { waitUntil: 'networkidle' });
+	await page.goto(url('phone', 'peak', false), { waitUntil: 'networkidle' });
 	const state = (name: string) => page.locator(`[data-state-name="${name}"]`).getByRole('group', { name: 'Playback' });
 
 	const playing = state('playing');
