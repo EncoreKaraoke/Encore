@@ -559,9 +559,9 @@ export interface TvSnapshot {
 	here: { count: number; newest: PersonRef[]; host?: { by: PersonRef; locks: RoomControl[] } };
 	/** Only people the TV shows. */
 	people: Record<string, { firstName: string; slot: Slot }>;
-	/** `turns` and `more` are each singer's next song (T-02, T-04). `later` (#5675) is every other waiting turn, in play
-	 *  order, with its `round`, so G-20's full line can draw each song; absent from a server before it. */
-	line: { turns: TvTurn[]; more: number; later?: TvTurn[] };
+	/** The first 6 waiting turns in play order, later rounds included, each with its `round` (#5675, DL-OWN-27), and how
+	 *  many more wait after them. */
+	line: { turns: TvTurn[]; more: number };
 	now:
 		| (Now & {
 				lyricsUrl: string;

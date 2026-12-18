@@ -33,8 +33,11 @@ const stageRounds = (ordering: Ordering) =>
 /** Whether a queued entry is one of the singer's picks: their own, or a duet they're the partner on (#4522). */
 const singsIn = (e: QueueEntry, singerId: string) => e.singerId === singerId || e.partnerId === singerId;
 
+/** What a round count reads of an entry: its singer and duet partner. */
+type Picker = Pick<QueueEntry, 'singerId' | 'partnerId'>;
+
 /** A queued entry's round, then counted as one pick for its singer and its duet partner both. */
-function takeRound(seen: Map<string, number>, e: QueueEntry): number {
+function takeRound(seen: Map<string, number>, e: Picker): number {
 	const r = seen.get(e.singerId) ?? 0;
 	seen.set(e.singerId, r + 1);
 	if (e.partnerId && e.partnerId !== e.singerId) seen.set(e.partnerId, (seen.get(e.partnerId) ?? 0) + 1);
@@ -81,9 +84,36 @@ function insertFair(queued: readonly QueueEntry[], entry: QueueEntry, ordering: 
 /** Each queued entry's fair round, 1-based, counted as `insertFair` counts it (a duet as partner and the turn on stage
  *  each one pick). So the first entry of round k is where `insertFair` slots a new pick of round k − 1: G-20's round
  *  markers (#5675) and the insert read one number. Uncapped; `placed()` caps it for `Turn.round`. */
-export function fairRoundsOf(queued: readonly QueueEntry[], ordering: Ordering = {}): number[] {
+export function fairRoundsOf(queued: readonly Picker[], ordering: Ordering = {}): number[] {
 	const seen = stageRounds(ordering);
 	return queued.map((e) => takeRound(seen, e) + 1);
+}
+
+/** The last round a marker names: `Turn.round` stops here, so "Round 5" bounds every later song. */
+export const ROUND_CAP = 5;
+
+/** G-20's round markers (#5675; T-02 and T-13 draw them too): where each "Round k" rule sits in `line`, as index → k.
+ *  Marker k goes just before the first turn whose fair round is k or more, which is where `insertFair` slots a new pick
+ *  of round k − 1, for k = 2 to `ROUND_CAP`. Like `insertEntry`, never above the held On deck turn (`heldId`); never
+ *  before the first row; one per gap, the higher k. Only `fair` and `least-recently-sung` place new picks by round, so
+ *  the other orders get none. The rounds are counted from `line` itself, so a move applied at once marks the line as
+ *  the server will count it. */
+export function roundMarkersOf(
+	line: readonly (Picker & { id: string })[],
+	ordering: Ordering = {}
+): Map<number, number> {
+	const out = new Map<number, number>();
+	const order = ordering.order ?? DEFAULT_QUEUE_ORDER;
+	if (order !== 'fair' && order !== 'least-recently-sung') return out;
+	const rounds = fairRoundsOf(line, ordering);
+	const held = ordering.heldId ? line.findIndex((e) => e.id === ordering.heldId) : -1;
+	for (let k = 2; k <= ROUND_CAP; k++) {
+		const first = rounds.findIndex((r) => r >= k);
+		if (first < 0) break;
+		const at = Math.max(first, held + 1);
+		if (at > 0 && at < line.length) out.set(at, k);
+	}
+	return out;
 }
 
 /** First come, first served: a new song always appends to the tail. */

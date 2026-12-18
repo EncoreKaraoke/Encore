@@ -35,7 +35,9 @@ test('D-11: at the failures fixture the picking turn keeps its place, and the TV
 	]);
 	expect(tv.nextUp?.id).toBe(SAM);
 	// Kai first in line is named, still picking (the TV says "Picking another song"), and alone too.
-	const first = { ...room, turns: room.turns.map((t) => ({ ...t, place: t.id === KAI ? 1 : 2 })) };
+	// The room's turns come in line order (#5675: the TV reads that order, later rounds included).
+	const kaiFirst = [...room.turns].sort((a, b) => +(b.id === KAI) - +(a.id === KAI));
+	const first = { ...room, turns: kaiFirst.map((t) => ({ ...t, place: t.id === KAI ? 1 : 2 })) };
 	expect(buildTvSnapshot(first, facts).nextUp).toMatchObject({ id: KAI, status: 'picking' });
 	const alone = buildTvSnapshot({ ...room, turns: room.turns.filter((t) => t.id === KAI) }, facts);
 	expect(alone.nextUp).toMatchObject({ id: KAI, status: 'picking' });

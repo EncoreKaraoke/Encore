@@ -194,6 +194,12 @@ export const STATES = {
 	'mine-seed': 'mine-seed',
 	/** #4739: mine-seed with Superstition and Zombie stepped out, Valerie and Total Eclipse still in the line. */
 	'out-some': 'out-some',
+	/** #5675 (G-20, T-02, T-13 round markers): the line is Sam's 5 songs only (Valerie, Toxic, Zombie, Hey Ya!,
+	 *  Wonderwall). */
+	'solo-5': 'solo-5',
+	/** #5675: the line is Jo 3, Priya 1 and Sam 2 in mixed rounds (Dancing Queen, Shallow, Valerie, Rolling in the Deep,
+	 *  Toxic, Africa), as the design's exploration draws it. */
+	rounds: 'rounds',
 	/** H-06 at `duet`: before the song on stage ends, so before Kai's song fails (party.js `failures`, `after: 'song'`):
 	 *  Kai's turn is still being made, not picking another, as the phone prototype draws it. */
 	'before-fail': 'before-fail',

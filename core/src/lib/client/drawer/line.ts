@@ -39,9 +39,18 @@ export function canMine(online: boolean, out = false, partner = false): RowCan {
 
 type Row = Pick<Turn, 'place' | 'out' | 'mine'>;
 
-/** Everyone: the turns waiting in the line (`place` set); your later-round turns show only in Mine (G-20 §4). */
-export function everyoneIdsOf(order: readonly TurnId[], turns: ReadonlyMap<TurnId, Row>): TurnId[] {
-	return order.filter((id) => turns.get(id)?.place != null);
+/** Everyone: every turn waiting in the line, in play order, later rounds included (G-20 §4, #5675, DL-OWN-27). A
+ *  stepped-out turn isn't waiting. */
+export function fullLineOf(order: readonly TurnId[], turns: ReadonlyMap<TurnId, Row>): TurnId[] {
+	return order.filter((id) => turns.has(id) && !turns.get(id)!.out);
+}
+
+/** G-20 §8 `line.sr.inRound`: the round marker the row at `at` sits under in `line`, the line as it would be with the
+ *  held row there; none above it is none. */
+export function roundAt(markers: ReadonlyMap<number, number>, at: number): number | null {
+	let k: number | null = null;
+	for (const [i, m] of markers) if (i <= at && (k === null || m > k)) k = m;
+	return k;
 }
 
 /** Mine: your own turns in line order, then the ones you stepped out with, which are not in the line order (D-37). */
@@ -108,7 +117,7 @@ export function letOthersFirst(
 	say: (s: string) => void,
 	onSettled?: (ok: boolean) => void
 ): boolean {
-	if (!someoneBehind(everyoneIdsOf(line.lineOrder, line.turns), line.turns, id)) {
+	if (!someoneBehind(fullLineOf(line.lineOrder, line.turns), line.turns, id)) {
 		say(t.toast.mineLaterNobody);
 		return false;
 	}

@@ -2,13 +2,14 @@ import { expect, test } from 'bun:test';
 import {
 	canFor,
 	canMine,
-	everyoneIdsOf,
+	fullLineOf,
 	isOut,
 	letOthersFirst,
 	mineIdsOf,
 	mineSubOf,
 	movedLine,
 	outCount,
+	roundAt,
 	someoneBehind,
 	yourRowScroll
 } from '$lib/client/drawer/line';
@@ -62,9 +63,14 @@ const turns = new Map([
 	['e', { place: null, out: true, mine: true }]
 ]);
 
-test('G-20 §4: Everyone lists the waiting turns; Mine lists yours, later rounds and stepped-out ones too', () => {
-	const order = ['a', 'b', 'c', 'd'];
-	expect(everyoneIdsOf(order, turns)).toEqual(['a', 'b', 'd']);
+test('G-20 §4 (#5675): Everyone lists every waiting turn, later rounds too; Mine lists yours, stepped-out ones too', () => {
+	const order = ['a', 'b', 'c', 'd', 'e'];
+	expect(fullLineOf(order, turns)).toEqual(['a', 'b', 'c', 'd']);
+	const marks = new Map<number, number>();
+	marks.set(2, 2).set(4, 3);
+	expect(roundAt(marks, 1)).toBeNull();
+	expect(roundAt(marks, 3)).toBe(2);
+	expect(roundAt(marks, 5)).toBe(3);
 	expect(mineIdsOf(order, turns)).toEqual(['b', 'c', 'e']);
 	expect(isOut(['b', 'c'], turns)).toBe(false);
 	expect(isOut(['c', 'e'], turns)).toBe(true);

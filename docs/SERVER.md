@@ -886,9 +886,10 @@ queue and playback state was actually lost.
     partner each count as one pick, so the stage singer's next song is round 2. The first turn of round k is where a
     new pick of round k − 1 lands, which is what G-20's and T-02/T-13's round markers draw (#5675). `TvTurn` carries
     the same `round`. `place` keeps its own singer-only count, so a screen that reads it is unchanged.
-  - The TV's `line.turns` and `line.more` stay each singer's next song. `line.later` carries every other waiting
-    turn (not `out`), in play order with its `round`, and its singers are in `people`, so G-20 can draw the whole
-    line (#5675). A phone already gets every waiting turn in the room snapshot's `turns`.
+  - The TV's `line.turns` is the first 6 waiting turns (not `out`) in play order, later rounds included, each with
+    its `round`; `line.more` counts the rest (#5675, DL-OWN-27). The room snapshot's `turns` are in the same order.
+    G-20's Everyone and T-02/T-13 place their Round markers with the contract's `roundMarkersOf`, over the order
+    they draw, so an optimistic move on the phone re-places them as the server will.
 - **Time to ready (#5160).** A turn whose song is being made carries `readyMin`: what is left of its running step,
   plus its later steps, plus the jobs ahead of it on the box's compute slots (`jobs/eta.ts` `readyInSec`, fed by
   `WorkerHub.readyIn` in dispatch order). Any unknown part (no history, no length, no worker, a job ahead past its

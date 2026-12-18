@@ -41,12 +41,30 @@ test('your first waiting turn, at the server’s place and ETA, with the turns b
 	});
 });
 
-test('a later-round turn (no place) or a stepped-out one is not waiting', () => {
+test('G-22-AT-13 (#5675, DL-OWN-27): "you\'re Nth" counts every turn ahead, a later round\'s too', () => {
+	// Jo's 2nd song, moved up by the host, sits ahead of Sam: 4th, with 3 rows before.
 	const turns = new Map([
 		['jo', row(false, 1)],
-		['sam', row(true, null)]
+		['priya', row(false, 2)],
+		['jo2', row(false, null)],
+		['sam', row(true, 4, 9)]
 	]);
-	expect(waitingOf(['jo', 'sam'], turns)).toBeNull();
+	expect(waitingOf(['jo', 'priya', 'jo2', 'sam'], turns)).toEqual({
+		turnId: 'sam',
+		place: 4,
+		etaMin: 9,
+		before: [
+			{ id: 'jo', place: 1 },
+			{ id: 'priya', place: 2 },
+			{ id: 'jo2', place: 3 }
+		]
+	});
+	// Your only song waiting is a later round's (your first is on stage): it is still your place in line.
+	const later = new Map([['jo', row(false, 1)]]).set('sam', row(true, null));
+	expect(waitingOf(['jo', 'sam'], later)?.place).toBe(2);
+});
+
+test('a stepped-out turn is not waiting', () => {
 	expect(waitingOf(['sam'], new Map([['sam', row(true, null, null, true)]]))).toBeNull();
 	expect(waitingOf([], new Map())).toBeNull();
 });

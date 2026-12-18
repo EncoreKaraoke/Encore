@@ -66,6 +66,8 @@
 		me?: string;
 		/** The list's one polite live region (G-20 §6): the grip's words go there, and the row has none of its own. */
 		onsay?: (s: string) => void;
+		/** Everyone (#5675): the round marker the row would sit under at a place, for the grip's words. */
+		roundOf?: (at: number) => number | null;
 	}
 	let {
 		turn,
@@ -75,6 +77,7 @@
 		index,
 		count,
 		min = 0,
+		roundOf,
 		grips = false,
 		onmove,
 		onremove,
@@ -196,7 +199,7 @@
 	// by `data-grip` after the redraw, since a captured element may be detached by the move (as queue-drag's focusGrip).
 	let backToGrip = false;
 	const reorder = new Reorder(
-		() => ({ index, count, title: turn.song.title, min }),
+		() => ({ index, count, title: turn.song.title, min, roundOf }),
 		(to) => {
 			// G-20-AT-07: a drop from the keyboard keeps focus on the grip; the keyed list's move of the row takes it off.
 			const kept = (document.activeElement as HTMLElement | null)?.dataset?.grip === turn.id;

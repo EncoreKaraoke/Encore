@@ -5,7 +5,7 @@ import { SvelteSet } from 'svelte/reactivity';
 import { readDevice, savePrefs, prefsFrom, writeDevice } from '$lib/design/prefs';
 import type { CheckId } from '$lib/contract/checks';
 
-export type HintKey = 'pill-hint' | 'pill-hint-again' | 'drawer-opened' | 'swipe-peek' | 'wait-coach';
+export type HintKey = 'pill-hint' | 'pill-hint-again' | 'drawer-opened' | 'swipe-peek' | 'wait-coach' | 'round-hint';
 
 const store = () => (browser ? localStorage : undefined);
 

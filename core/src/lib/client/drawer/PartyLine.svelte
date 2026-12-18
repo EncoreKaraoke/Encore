@@ -43,10 +43,16 @@
 	import TheLine from './TheLine.svelte';
 	import { AddSong } from '$lib/client/songs/add.svelte';
 	import { heldEntryId } from '$lib/contract/queue/on-deck-hold';
+	import { roundMarkersOf } from '$lib/contract/queue/queue-order';
+	import { flip } from 'svelte/animate';
+	import { SvelteSet } from 'svelte/reactivity';
+	import { motion } from '$lib/design/motion';
+	import { device } from '$lib/client/device.svelte';
 	import {
 		canFor,
 		canMine,
-		everyoneIdsOf,
+		fullLineOf,
+		roundAt,
 		letOthersFirst,
 		mineIdsOf,
 		outCount,
@@ -63,7 +69,7 @@
 	const lock = $derived(lockedBy && host ? { by: host } : null);
 
 	const views = (ids: TurnId[]) => ids.map((id) => party.turnView(id)).filter((v): v is TurnView => v !== null);
-	const everyoneIds = $derived(everyoneIdsOf(party.lineOrder, party.turns));
+	const everyoneIds = $derived(fullLineOf(party.lineOrder, party.turns));
 	// The waiting order is the place, so a move applied at once numbers its rows before the server's deltas come.
 	const everyone = $derived(views(everyoneIds).map((v, i) => (v.place === i + 1 ? v : { ...v, place: i + 1 })));
 	const mineIds = $derived(mineIdsOf(party.lineOrder, party.turns));
@@ -88,6 +94,60 @@
 	const heldAt = $derived(
 		held !== null && party.turns.get(held)?.singer.singerId !== party.me?.singerId ? everyoneIds.indexOf(held) : -1
 	);
+
+	// G-20 §3 round markers (#5675, DL-BLD-189): counted from the line as this phone holds it, so a move applied at once
+	// is marked as the server will count it, by the insert's own rule (`roundMarkersOf`).
+	const ordering = $derived({
+		order: party.room?.settings?.queueOrder,
+		stageSingerIds: [party.now?.singer.singerId, party.now?.partner?.singerId].filter((x): x is string => !!x),
+		heldId: held
+	});
+	const entriesOf = (ids: readonly TurnId[]) =>
+		ids.map((id) => {
+			const turn = party.turns.get(id);
+			return { id, singerId: turn?.singer.singerId ?? '', partnerId: turn?.partner?.singerId ?? null };
+		});
+	const markers = $derived(roundMarkersOf(entriesOf(everyoneIds), ordering));
+	/** The marker a row would sit under moved to `at`, for the grip's words (`line.sr.inRound`). */
+	const roundOfMove = (id: TurnId) => (at: number) =>
+		roundAt(roundMarkersOf(entriesOf(movedLine(everyoneIds, everyoneIds, id, at)), ordering), at);
+
+	// The first time this device shows a marker with one of your turns past it, the hint sits under the first marker
+	// while the drawer stays open, and never again (`device.seenHints`, as the swipe peek).
+	let hint = $state(false);
+	$effect(() => {
+		if (hint || layout.lineView !== 'everyone' || device.seenHints.has('round-hint')) return;
+		const first = Math.min(...markers.keys());
+		if (everyone.some((v, i) => v.mine && i >= first)) {
+			hint = true;
+			device.seeHint('round-hint');
+		}
+	});
+
+	// A new pick slotting in rises with the add ring for 2 s (G-20 §9); not the rows there when the line first shows.
+	const RING_MS = 2000;
+	const fresh = new SvelteSet<TurnId>();
+	let shown: Set<TurnId> | null = null;
+	$effect(() => {
+		const ids = everyoneIds;
+		if (party.room === null) return;
+		const before = shown;
+		shown = new Set(ids);
+		if (!before) return;
+		for (const id of ids) {
+			if (before.has(id)) continue;
+			fresh.add(id);
+			setTimeout(() => fresh.delete(id), RING_MS);
+		}
+	});
+	type Item = { key: string; round: number } | { key: string; turn: TurnView; i: number };
+	const items = $derived(
+		everyone.flatMap((turn, i): Item[] => {
+			const k = markers.get(i);
+			return [...(k ? [{ key: `round-${k}`, round: k }] : []), { key: turn.id, turn, i }];
+		})
+	);
+	const firstMarker = $derived(items.find((x) => 'round' in x)?.key);
 
 	const titleOf = (id: TurnId) => party.turnView(id)?.song.title ?? '';
 	// An invite has no partner yet: Mine's "Waiting for {name} to answer" names who was asked (G-20 §5, G-28).
@@ -188,7 +248,7 @@
 	function focusAfterRemoval(at: number): void {
 		const list = rowsEl;
 		void tick().then(() => {
-			const rows = list?.querySelectorAll<HTMLElement>(':scope > li') ?? [];
+			const rows = list?.querySelectorAll<HTMLElement>(':scope > li:not([data-rmk])') ?? [];
 			const menu = (li: HTMLElement | undefined) => li?.querySelector<HTMLElement>('button[aria-haspopup="menu"]');
 			const target = menu(rows[at]) ?? menu(rows[at - 1]);
 			if (target) target.focus();
@@ -406,27 +466,43 @@
 		{#if layout.lineView === 'everyone'}
 			{#if everyone.length}
 				<ol class="rows" data-view="everyone" bind:this={rowsEl}>
-					{#each everyone as turn, i (turn.id)}
-						<li>
-							<LineRow
-								turn={turn}
-								me={party.me?.singerId}
-								context="everyone"
-								can={canFor(turn.mine, caps, online, turn.id === held, turn.singer.id === meId)}
-								lock={lock}
-								index={i}
-								count={everyone.length}
-								min={heldAt >= 0 && i > heldAt ? heldAt + 1 : 0}
-								grips={online && caps.line === 'yes'}
-								onmove={move}
-								onsay={say}
-								onremove={(id) => remove(id, 'everyone')}
-								onplaynext={playNext}
-								onmenu={personMenu}
-								onswap={(id) => void startSwap(id, turn.song.title)}
-								onretry={() => void remake(turn.song.id)}
-								onheld={openCantMake}
-							/>
+					{#each items as item (item.key)}
+						<li
+							animate:flip={{ duration: motion.ms('ui') }}
+							role={'round' in item ? 'none' : undefined}
+							data-rmk={'round' in item ? '' : undefined}
+							data-fresh={'turn' in item && fresh.has(item.key) ? '' : undefined}
+						>
+							{#if 'round' in item}
+								<!-- G-20 §3: a light rule, not a heading or a stop for focus. -->
+								<div class="rmk" role="separator" aria-label={t.line.round(item.round)}>
+									<span aria-hidden="true">{t.line.round(item.round)}</span>
+								</div>
+								{#if hint && item.key === firstMarker}<p class="rhint">{t.line.roundHint}</p>{/if}
+							{:else}
+								{@const turn = item.turn}
+								{@const i = item.i}
+								<LineRow
+									turn={turn}
+									me={party.me?.singerId}
+									context="everyone"
+									can={canFor(turn.mine, caps, online, turn.id === held, turn.singer.id === meId)}
+									lock={lock}
+									index={i}
+									count={everyone.length}
+									min={heldAt >= 0 && i > heldAt ? heldAt + 1 : 0}
+									grips={online && caps.line === 'yes'}
+									onmove={move}
+									onsay={say}
+									roundOf={roundOfMove(turn.id)}
+									onremove={(id) => remove(id, 'everyone')}
+									onplaynext={playNext}
+									onmenu={personMenu}
+									onswap={(id) => void startSwap(id, turn.song.title)}
+									onretry={() => void remake(turn.song.id)}
+									onheld={openCantMake}
+								/>
+							{/if}
 						</li>
 					{/each}
 				</ol>
@@ -558,6 +634,48 @@
 		list-style: none;
 		overflow-x: clip;
 		overflow-clip-margin: var(--enc-space-2xs);
+	}
+	/* G-20 §3 round marker (#5675): "Round 2" at the place column's edge, then a hairline; no fill, no icon. */
+	.rmk {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-xs);
+		min-height: var(--enc-space-lg);
+		padding: 0 var(--enc-space-3xs) 0 var(--enc-space-sm);
+		font-size: var(--enc-font-size-phone-min);
+		font-weight: var(--enc-font-weight-semibold);
+		color: var(--enc-color-text-secondary);
+		white-space: nowrap;
+	}
+	.rmk::after {
+		content: '';
+		flex: 1;
+		border-top: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+	}
+	.rhint {
+		margin: calc(var(--enc-space-2xs) * -1) 0 0;
+		padding: 0 var(--enc-space-3xs) 0 var(--enc-space-sm);
+		font-size: var(--enc-font-size-phone-min);
+		color: var(--enc-color-text-secondary);
+	}
+	/* G-20 §9: a new pick rises in, with the add ring for 2 s, gone with no fade; under reduced motion, the ring only. */
+	[data-fresh] :global([data-line-row]) {
+		box-shadow: 0 0 0 var(--enc-border-line) var(--enc-color-accent-add);
+		animation: slot-in var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
+	}
+	@keyframes slot-in {
+		from {
+			opacity: 0;
+			transform: translateY(var(--enc-space-base));
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		[data-fresh] :global([data-line-row]) {
+			animation: none;
+		}
+	}
+	:global(html[data-motion='reduce']) [data-fresh] :global([data-line-row]) {
+		animation: none;
 	}
 	.empty,
 	.out {

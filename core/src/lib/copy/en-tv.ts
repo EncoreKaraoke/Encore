@@ -26,7 +26,8 @@ export const t = {
 		sign: { open: 'Open', upNext: 'Up next', lastCall: 'Last call' },
 		code: (c: string) => `${c.slice(0, 4)} ${c.slice(4)}`,
 		join: { label: 'Join' },
-		line: { onHold: 'On hold', picking: 'Picking another song' },
+		// #5675 (DL-BLD-195): LineCard's round marker, G-20's words.
+		line: { onHold: 'On hold', picking: 'Picking another song', round: (k: number) => `Round ${k}` },
 		box: {
 			maker: 'New songs on hold',
 			storage: 'The box is nearly full'

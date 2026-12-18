@@ -19,7 +19,7 @@
 	import Clock from '$lib/components/enc/icons/Clock.svelte';
 	import Info from '$lib/components/enc/icons/Info.svelte';
 	import LineCard from '../lobby/LineCard.svelte';
-	import { boxLineOf } from '../lobby/lobby';
+	import { boxLineOf, lineOrderingOf } from '../lobby/lobby';
 	import { afterReads, foldRows, overflowOf, shortening, showRows, watchFit } from '../fit';
 	import { untrack } from 'svelte';
 	import { boardChip, boardNow, fillKeyOf, progressAt } from './board';
@@ -58,7 +58,7 @@
 	// What the rows draw, as a string: a snapshot with the same line makes a new `turns` array, and the fit runs once
 	// per change, not per snapshot (#5024, TVS-25).
 	const lineKey = $derived(
-		turns.map((r) => `${r.id}:${r.songId}:${r.partner?.singerId ?? ''}:${r.status ?? ''}`).join()
+		turns.map((r) => `${r.id}:${r.songId}:${r.partner?.singerId ?? ''}:${r.status ?? ''}:${r.round}`).join()
 	);
 	let right = $state<HTMLElement>();
 	$effect(() => {
@@ -168,6 +168,7 @@
 				chip="md"
 				people={tv.people}
 				empty={t.tv.t13.nobodyYet}
+				ordering={lineOrderingOf(tv)}
 			/>
 			{#if box}
 				<p class="box" data-box-line={box.key}>

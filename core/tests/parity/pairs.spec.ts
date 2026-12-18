@@ -394,6 +394,10 @@ const HANDTO_SHEET =
 const PILL_FIRST_NAME =
 	"less text: the pill names the singer by first name (pill.ts whoSings); the prototype's whole name";
 const IDLE_PLAY = "#2980: the nothing-on card's Play for a ready song, which the prototype has no idle room for";
+/** #5675 (DL-OWN-27, DL-BLD-189): Everyone lists every queued song under Round markers; the prototype, round 1 only. */
+const ALL_ROUNDS =
+	"#5675: Everyone lists Sam's later-round songs under Round markers; the prototype's line is round 1 only";
+const IDLE_ALL_ROUNDS = `${IDLE_PLAY}; ${ALL_ROUNDS}`;
 const STRIP_NEXT_NAME =
 	"less text: the strip names who's next by first name (pill.ts); at 1024 the prototype's whole name wraps its middle column to three lines, so its strip is taller";
 // The Songs group's metrics (A-23, A-24), where the spec or a ruling draws them otherwise than the prototype.
@@ -922,12 +926,19 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'C-23 Hand over sheet': { w1280: HANDTO_SHEET },
 	// #2980 (shipped in #2966): with nothing on and a ready song waiting, the now card has Play; the prototype has no idle room.
 	'G-20 Empty': {
-		p390: IDLE_PLAY,
-		p320: IDLE_PLAY,
-		t768: IDLE_PLAY,
-		w1024: IDLE_PLAY,
-		w1280: IDLE_PLAY,
-		w1440: IDLE_PLAY
+		p390: IDLE_ALL_ROUNDS,
+		p320: IDLE_ALL_ROUNDS,
+		t768: IDLE_ALL_ROUNDS,
+		w1024: IDLE_ALL_ROUNDS,
+		w1280: IDLE_ALL_ROUNDS,
+		w1440: IDLE_ALL_ROUNDS
+	},
+	'C-24 Locked ⋯ items / Room sheet': {
+		p390: ALL_ROUNDS,
+		p320: ALL_ROUNDS,
+		t768: ALL_ROUNDS,
+		// w1024 and w1280: the Room sheet covers the line, so the pair matches.
+		w1440: ALL_ROUNDS
 	},
 	// The tablet's sheet shows Sam's 8th row whole without scrolling; the phones' are short of it and scroll as before.
 	'G-20 Packed, scrolled to 8th': { t768: YOUR_ROW_NEAR },
@@ -1308,6 +1319,7 @@ const MATRIX_AXES: [string, readonly Vp[], string?][] = [
  *  When it is one element, the run drops it on both sides and compares the rest of the screen, where other drift fails;
  *  with no element named, the whole run is known (`test.fail`). */
 const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> = {
+	'C-24 Locked ⋯ items / Room sheet panel': { why: ALL_ROUNDS },
 	...Object.fromEntries(
 		MATRIX_AXES.flatMap(([k, panel, why = PREP_CLOCK]) => panel.map((vp) => [`${k} panel @${vp}`, { why }]))
 	),
@@ -1321,7 +1333,7 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	'G-34 Tonight, Sam sang (finale) panel @w1440': { why: G34_SING },
 	// The open panel is On deck itself (DL-BLD-205), where the prototype's panel beside `#next` is its nothing-on card.
 	'G-23 On deck, nobody singing ("As soon as the TV is ready") panel': { why: G23_SUBPAGE },
-	'G-20 Empty panel': { why: IDLE_PLAY },
+	'G-20 Empty panel': { why: IDLE_ALL_ROUNDS },
 	// G-28's sheets over the open panel, as with it closed.
 	...Object.fromEntries(
 		['w1024', 'w1280', 'w1440'].flatMap((vp) => [

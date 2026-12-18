@@ -306,6 +306,76 @@ const MINE_SEED_LOOK = {
 	zombie: { state: 'prep', signColour: 'pink', status: 'failed' }
 } as const;
 
+/** #5675's round-marker lines (`solo-5`, `rounds`): the design exploration's songs, each in line order as [singer, song]. */
+const ROUND_SONGS: FixtureSong[] = [
+	['toxic', 'Toxic', 'Britney Spears', 2003, 199, 'pink'],
+	['zombie', 'Zombie', 'The Cranberries', 1994, 306, 'pink'],
+	['hey-ya', 'Hey Ya!', 'OutKast', 2003, 235, 'lilac'],
+	['wonderwall', 'Wonderwall', 'Oasis', 1995, 258, 'orange'],
+	['rolling-deep', 'Rolling in the Deep', 'Adele', 2010, 228, 'lilac'],
+	['africa', 'Africa', 'Toto', 1982, 295, 'orange']
+].map(([id, title, artist, year, durationSec, signColour]) => ({
+	id: id as string,
+	title: title as string,
+	artist: artist as string,
+	year: year as number,
+	durationSec: durationSec as number,
+	state: 'ready',
+	duet: false,
+	hasGuide: true,
+	signColour: signColour as FixtureSong['signColour']
+}));
+const ROUND_LINES = {
+	'solo-5': [
+		['sam', 'valerie'],
+		['sam', 'toxic'],
+		['sam', 'zombie'],
+		['sam', 'hey-ya'],
+		['sam', 'wonderwall']
+	],
+	rounds: [
+		['jo', 'dancing-queen'],
+		['priya', 'shallow'],
+		['sam', 'valerie'],
+		['jo', 'rolling-deep'],
+		['sam', 'toxic'],
+		['jo', 'africa']
+	]
+} as const;
+
+/** The moment's waiting turns give way to `line`: each singer's first song has its place in line, the later ones none
+ *  (D-25), and each its round; the minutes are filled as the moment's are. */
+function roundsLine(s: FixtureSnapshot, line: readonly (readonly [string, string])[]): void {
+	for (const [, id] of line) {
+		const song = ROUND_SONGS.find((x) => x.id === id) ?? (id === MINE_FIRST.id ? MINE_FIRST : undefined);
+		if (song && !s.songs.some((x) => x.id === id)) s.songs.push({ ...song });
+	}
+	const seen = new Map<string, number>();
+	s.turns = line.map(([singerId, songId], i) => {
+		const k = (seen.get(singerId) ?? 0) + 1;
+		seen.set(singerId, k);
+		return {
+			id: `turn-${singerId}-${songId}`,
+			singer: { singerId },
+			partner: null,
+			duet: null,
+			songId,
+			status: 'queued',
+			place: k === 1 ? i + 1 : null,
+			etaMin: null,
+			mine: singerId === s.me?.singerId,
+			keyShift: 0,
+			guideLevel: 0.35,
+			guidePreset: null,
+			ready: false,
+			retries: 0,
+			out: false,
+			round: Math.min(k, 5) as Turn['round']
+		} satisfies Turn;
+	});
+	fillEta(s);
+}
+
 /** The phone's first pick when a moment has none (`app.js` `#now/songs` adds Valerie first), as theo.json has it. */
 const MINE_FIRST = {
 	id: 'valerie',
@@ -833,6 +903,7 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 		const later = s.turns.filter((x) => x.mine && x.singer.singerId === s.me?.singerId).slice(2);
 		for (const x of later) Object.assign(x, { out: true, place: null, etaMin: null });
 	}
+	if (name === 'solo-5' || name === 'rounds') roundsLine(s, ROUND_LINES[name]);
 	if (name === 'before-fail') for (const t of s.turns) if (t.status === 'picking') t.status = 'preparing';
 	if (name === 'partner-missing') {
 		myTurnOnStage(s, nowMs, 'priya');
@@ -1122,7 +1193,7 @@ function bandOverLobby(room: FixtureRoom, failed: boolean, nowMs: number): void 
 	// It keeps the stage's slot, first in the line (the prototype's queue keeps the entry, #4305).
 	if (kept) {
 		for (const t of s.turns) if (t.place != null) t.place += 1;
-		s.turns.splice(spot, 0, { ...kept, status: 'picking', place: 1 });
+		s.turns.unshift({ ...kept, status: 'picking', place: 1 });
 	}
 	if (room.tv.last) room.tv.last.skipped = true;
 	if (!by) return;
