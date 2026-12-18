@@ -110,6 +110,28 @@ test('S-05-AT-06: one toast at a time; a guest’s TV line shows', async ({ page
 	await expect(toastOf(page).getByText(line)).toBeVisible();
 });
 
+test('#5289 follow-up: a host’s toast with an icon and a TV line keeps a long name whole at 320', async ({ page }) => {
+	await open(page, { width: 320 });
+	await page.locator('[data-open="toast-host"]').click();
+	const toast = toastOf(page);
+	await expect(toast).toBeVisible();
+	await expect(toast.locator('.tv')).toBeVisible();
+	const broken = await toast.evaluate((root) => {
+		const out: string[] = [];
+		const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+		for (let n = walk.nextNode(); n; n = walk.nextNode())
+			for (const m of n.textContent!.matchAll(/\S{2,}/g)) {
+				const word = document.createRange();
+				word.setStart(n, m.index!);
+				word.setEnd(n, m.index! + m[0].length);
+				if (new Set([...word.getClientRects()].filter((q) => q.width > 0).map((q) => Math.round(q.top))).size > 1)
+					out.push(m[0]);
+			}
+		return out;
+	});
+	expect(broken, 'words broken over two lines').toEqual([]);
+});
+
 /** The live regions above the toast's text, nearest first. */
 const liveAbove = (toast: Locator) =>
 	toast.evaluate((el) => {

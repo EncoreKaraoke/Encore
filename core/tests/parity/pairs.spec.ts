@@ -1017,21 +1017,11 @@ for (const k of [
 	'G-28 Invite to answer'
 ])
 	(PHONE_KNOWN[k] ??= {}).w1440 = PREP_CLOCK;
-// #5848 (intended diff): one text size (owner ruling Dec 18). You (G-29) and Phone settings (G-35) have no Bigger text
-// row; the prototype still draws it, so every row below it sits a row higher, at every size (the matrix's 1440 too).
+// #5848 (intended diff): one text size (owner ruling Dec 18). Phone settings (G-35) has no Bigger text row and the
+// prototype still draws it, so the rows below it sit higher. At 1280 it still matches (CI on #5850), and You (G-29)
+// matches wherever it did before (its 320 mark, G29_ROWS, is older).
 const ONE_SIZE = '#5848 one text size (owner ruling Dec 18): Bigger text row removed; the prototype still draws it';
-const ONE_SIZE_PAIRS = [
-	'G-29 default, no host, tonight only',
-	'G-29 someone-else-host (Alex, 1 locked)',
-	'G-29 late phase',
-	'G-29 packed (long names)',
-	'G-35 Default (can buzz)'
-];
-for (const k of ONE_SIZE_PAIRS)
-	for (const vp of ['p390', 'p320', 't768', 'w1024', 'w1280', 'w1440'] as const) {
-		const was = (PHONE_KNOWN[k] ??= {})[vp];
-		PHONE_KNOWN[k]![vp] = was ? `${ONE_SIZE}; ${was}` : ONE_SIZE;
-	}
+PHONE_KNOWN['G-35 Default (can buzz)'] = { p390: ONE_SIZE, p320: ONE_SIZE, t768: ONE_SIZE, w1024: ONE_SIZE };
 
 /** Pairs that differ today, each with the issue that owns the fix: expected to fail (`test.fail`), so a fix that
  *  makes one pass fails the run until its line goes. */
@@ -1321,9 +1311,9 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	...Object.fromEntries(
 		MATRIX_AXES.flatMap(([k, panel, why = PREP_CLOCK]) => panel.map((vp) => [`${k} panel @${vp}`, { why }]))
 	),
-	// #5848 (intended diff): the Bigger text row is gone beside the open panel too (PHONE_KNOWN's ONE_SIZE).
-	...Object.fromEntries(ONE_SIZE_PAIRS.map((k) => [`${k} panel`, { why: ONE_SIZE }])),
-	'G-29 late phase panel': { why: `${ONE_SIZE}; ${IDLE_PLAY}` },
+	// #5848 (intended diff): beside the open panel G-35's page is narrower than at 1280 (PHONE_KNOWN's ONE_SIZE).
+	'G-35 Default (can buzz) panel': { why: ONE_SIZE },
+	'G-29 late phase panel': IDLE_PANEL,
 	'G-30 packed (long names) panel': { why: G30_FIRST },
 	'G-34 Tonight, last call panel': IDLE_PANEL,
 	// 1024's panel passes since the rail stays while you sing (DL-BLD-202), as at 100 %.
@@ -1721,6 +1711,11 @@ const MATRIX_UNMARKED: [string, string, string[]][] = [
 	["G-27 Singer's ripple", PASSED, W1440_ALL],
 	['G-28 Who with, nothing picked', PASSED, PANEL_ALL],
 	['G-28 No invites', PASSED, PANEL_ALL],
+	['G-29 default, no host, tonight only', PASSED, WIDE_ALL],
+	['G-29 someone-else-host (Alex, 1 locked)', PASSED, WIDE_ALL],
+	['G-29 late phase', PASSED, ['@w1440']],
+	['G-29 packed (long names)', PASSED, WIDE_ALL],
+	['G-35 Default (can buzz)', 'passes at 1280 without its Bigger text row (#5850 CI); 1440 is wider', ['@w1440']],
 	['G-30 default', PASSED, WIDE_ALL],
 	['G-31 not kept', PASSED, WIDE_ALL],
 	['G-34 Past night (with a duet)', PASSED, WIDE_ALL],
