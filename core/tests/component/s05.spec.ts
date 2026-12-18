@@ -100,7 +100,7 @@ test('S-05-AT-07: Escape inside the toast closes it and gives focus back to wher
 	expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
 });
 
-test('S-05-AT-06/AT-11: one toast at a time; a guest’s TV line shows', async ({ page }) => {
+test('S-05-AT-06: one toast at a time; a guest’s TV line shows', async ({ page }) => {
 	await open(page);
 	await page.locator('[data-open="toast-undo"]').click();
 	// The open toast can sit over the next trigger, so it is pressed from the keyboard.
