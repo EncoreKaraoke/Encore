@@ -526,7 +526,9 @@ JSON, with the median overall and per surface. It's information for the lean-UI 
   only. Phones load at 320 x 640; TVs at the app's TV viewport, where 320 px means nothing.
 - A word is a whitespace-separated token with a letter or digit, in a visible element larger than 1 px. Icon glyphs
   and screen-reader-only labels don't count, and neither does anything under `aria-hidden="true"`: LyricRow's and
-  TurnLyric's highlight layer draws each lyric line a second time. The count is read once it holds for 1.2 s; a screen
+  TurnLyric's highlight layer draws each lyric line a second time. A song's title and artist don't count either
+  (DL-BLD-326): every element that shows only one carries `data-song-meta`. A line that mixes an artist with UI copy
+  (TurnSong's "Artist · with Sam", a sheet's subtitle) is still counted. The count is read once it holds for 1.2 s; a screen
   whose count never held within 9 s is listed under `unsettled`. `tests/parity/words.spec.ts` covers the exclusions.
 - A screen whose app side isn't built is skipped, so only live screens count. An app side that fails before it is
   measured is listed under `failed`.
@@ -576,8 +578,8 @@ page that passes it and one that fails it (`world/tv-fixture-page.ts`).
   state (DL-BLD-172).
 - **`tv/contrast.spec.ts`** (TV-77) shoots each state with its text hidden and reports any text node whose colour,
   at the 10th percentile of the pixels under it, is under 4.5 : 1; **`tv/word-budget.spec.ts`** (DL-OWN-23, DL-OWN-24)
-  reports T-02's visible-word median against 25 and T-04's, outside the lyrics and the cheer lane, against 5. Both are
-  report-only (annotations) until #5501 is settled.
+  fails when T-02's visible-word median is over 25 or T-04's, outside the lyrics and the cheer lane, is over 5. A
+  song's title and artist (`data-song-meta`) are content, not UI copy, so neither gate counts them (DL-BLD-326).
 - **`tvBudget`** fails on DOM over 800 or the screen's row; more than 4 promoted layers (CDP `LayerTree`, sampled at
   each tree change) or the row; more running animations than the row; and any animation of a property other than
   transform and opacity. Chrome's document layers (root, viewport, root scroller) are the page root and don't

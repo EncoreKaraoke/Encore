@@ -19,7 +19,7 @@
 				>{#if song.duet}<Duet />{/if}</SongArt
 			></span
 		>
-		<b>{song.title}</b>
+		<b data-song-meta>{song.title}</b>
 		<span class="ar">{t.surprise.meta(song.artist, song.year)}</span>
 	</button>
 	{#if song.tags.length}

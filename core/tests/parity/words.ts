@@ -9,13 +9,14 @@ export const WORDS_TAG = '@ui-words';
 
 /** Words in rendered, visible text: a token with a letter or digit, so an icon glyph or a "·" is not a word. Not seen,
  *  so not counted: a screen-reader-only label (a 1 px clipped box), and anything under `aria-hidden="true"`, such as
- *  LyricRow's and TurnLyric's highlight layer, which draws the same line a second time. Runs in the page. */
+ *  LyricRow's and TurnLyric's highlight layer, which draws the same line a second time. A song's title and artist
+ *  (`data-song-meta`) are content, not UI copy, so they aren't counted either (DL-BLD-326). Runs in the page. */
 export function countVisibleWords(): number {
 	const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
 	let words = 0;
 	for (let n = walker.nextNode(); n; n = walker.nextNode()) {
 		const el = n.parentElement;
-		if (!el || el.closest('[aria-hidden="true"]')) continue;
+		if (!el || el.closest('[aria-hidden="true"], [data-song-meta]')) continue;
 		if (!el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
 		const box = el.getBoundingClientRect();
 		if (box.width <= 1 || box.height <= 1) continue;

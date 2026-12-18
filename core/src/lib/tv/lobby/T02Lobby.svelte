@@ -229,7 +229,7 @@
 				{#if next.status === 'picking'}
 					<em>{t.tv.line.picking}</em>
 				{:else if next.song}
-					<bdi class="clamp">{next.song.title}</bdi>
+					<bdi class="clamp" data-song-meta>{next.song.title}</bdi>
 					{#if next.status === 'held'}<HeldTag />{/if}
 				{/if}
 			</p>
@@ -303,7 +303,7 @@
 						<strong class="name">{t.tv.t02.openDuet.title}</strong>
 					</span>
 					<p><strong class="who" data-duet-who>{duetBody.who}</strong>{duetBody.ask}</p>
-					{#if duetBody.song}<p class="song-title" data-duet-song>{duetBody.song}</p>{/if}
+					{#if duetBody.song}<p class="song-title" data-duet-song data-song-meta>{duetBody.song}</p>{/if}
 					<p data-duet-say>{duetBody.say}</p>
 				</div>
 			{:else}

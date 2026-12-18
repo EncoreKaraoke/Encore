@@ -38,7 +38,7 @@
 		{#if why}<span class="why">{why}</span>{/if}
 		<!-- One line: the title, then the artist (an `::after`, in the secondary colour) in what the title leaves, each
 		  with its own "...". -->
-		<span class="song"
+		<span class="song" data-song-meta
 			><bdi class="title" data-tv-role="title">{song.title}</bdi><span class="by"
 				><span class="artist" data-artist={t.tv.t03.byArtist(song.artist)}></span></span
 			></span

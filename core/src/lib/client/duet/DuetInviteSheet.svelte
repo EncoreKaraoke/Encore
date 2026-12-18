@@ -146,7 +146,7 @@
 								>{#if song.duet}<Duet aria-hidden="true" />{/if}</SongArt
 							></span
 						>
-						<span><b>{song.title}</b><small>{song.artist}</small></span>
+						<span data-song-meta><b>{song.title}</b><small>{song.artist}</small></span>
 					</p>
 				{/if}
 				<!-- #5332: stepped out, the inviter has no place or wait, so there is no "when" line. -->

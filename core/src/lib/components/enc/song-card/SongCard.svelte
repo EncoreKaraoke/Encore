@@ -72,8 +72,8 @@
 			<SongArt song={song} size="tile" lit={!song.online}
 				>{#if song.online}<Cloud />{:else if song.duet}<Duet />{/if}</SongArt
 			>
-			<b>{song.title}</b>
-			<span class="ar">{song.artist}</span>
+			<b data-song-meta>{song.title}</b>
+			<span class="ar" data-song-meta>{song.artist}</span>
 			{#if tags.length}<span class="tags">{@render tagList()}</span>{/if}
 		</button>
 		<AddButton song={song} added={added} mine={mine} onadd={() => onadd(song.id)} onmine={() => onmine?.(song.id)} />
@@ -85,9 +85,9 @@
 				>{#if song.online}<Cloud />{:else if song.duet}<Duet />{/if}</SongArt
 			>
 			<span class="tx">
-				<b>{@render marked(song.title)}</b>
+				<b data-song-meta>{@render marked(song.title)}</b>
 				<!-- R5-15: the year stays on the Song sheet, not in list rows. -->
-				<span class="ar">{@render marked(song.artist)}</span>
+				<span class="ar" data-song-meta>{@render marked(song.artist)}</span>
 				<span class="tags">{@render tagList()}</span>
 			</span>
 		</button>

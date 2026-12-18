@@ -3,11 +3,9 @@
 // word is one). T-02's median is at most 25 (T-02 test 15); T-04's, outside the lyric region and the cheer lane, at
 // most 5 (T-04-AT-20). Each state's count and words are an annotation, so the run shows where the words are. A token
 // with no letter or digit is not a word, and the states are the app as built, with no fixture Up next (DL-BLD-175, 176).
-// T-02's is a hard gate: it reads 23 after DL-OWN-28's cuts (31 before). On T-04 (#5585, the conductor's Q2 and Q3) a
-// status tag ("Paused by Sam", "Catching up") is not words, and the long-name crowd states are fit-checked by the
-// text-fit gate and left out of the median. shortcut: T-04 stays report-only. With the lock chip (DL-BLD-314) it reads
-// 6, not DL-BLD-314's 5: the owner's #5644 put the artist back after the title, one word or more on every state.
-// Whether "the song" counts its artist is EncoreUI's call; the gate goes hard on that ruling.
+// A song's title and artist (`data-song-meta`) are content, not UI copy, and no budget counts them (DL-BLD-326). On
+// T-04 (#5585, the conductor's Q2 and Q3) a status tag ("Paused by Sam", "Catching up") is not words, and the long-name
+// crowd states are fit-checked by the text-fit gate and left out of the median. Both medians fail the run over budget.
 import { test, expect } from '../../world/fixtures';
 import { tvStatePage, tvStates, wordsOn } from '../../world/tv-words';
 
@@ -23,25 +21,23 @@ const median = (xs: number[]) => {
 interface Budget {
 	screen: 'T-02' | 'T-04';
 	max: number;
-	/** What isn't counted: regions outside the budget and status tags. */
+	/** What isn't counted besides song metadata: regions outside the budget and status tags. */
 	skip: string[];
 	/** States counted for their fit only, not in the median. */
 	fitOnly?: RegExp;
-	/** The median fails the run over `max`; else it is an annotation only. */
-	hard: boolean;
 }
+const SONG_META = '[data-song-meta]';
 const BUDGETS: Budget[] = [
-	{ screen: 'T-02', max: 25, skip: [], hard: true },
+	{ screen: 'T-02', max: 25, skip: [] },
 	{
 		screen: 'T-04',
 		max: 5,
-		hard: false,
 		skip: ['.middle > .lyrics', '[data-damage-exempt="cheer-lane"]', '[data-region="band"]', 'footer.band .tag'],
 		fitOnly: /[?&]at=crowd\d+/
 	}
 ];
 
-for (const { screen, max, skip, fitOnly, hard } of BUDGETS)
+for (const { screen, max, skip, fitOnly } of BUDGETS)
 	test(`${screen}: the median visible words across its states is ${max} or fewer`, async ({ world, browser }) => {
 		const urls = tvStates(screen);
 		test.setTimeout(30_000 + urls.length * 10_000);
@@ -53,7 +49,7 @@ for (const { screen, max, skip, fitOnly, hard } of BUDGETS)
 				await expect(page.locator('main.scene')).toHaveAttribute('data-screen', screen);
 				// The rotation's fade (420 ms) settles, so only the slot on screen is read.
 				await page.waitForTimeout(600);
-				const words = await wordsOn(page, skip);
+				const words = await wordsOn(page, [SONG_META, ...skip]);
 				const counted = !fitOnly?.test(url);
 				if (counted) counts.push(words.length);
 				const note = `${words.length}${counted ? '' : ' (fit only)'}: ${words.join(' ')}`;
@@ -65,5 +61,5 @@ for (const { screen, max, skip, fitOnly, hard } of BUDGETS)
 		const m = median(counts);
 		test.info().annotations.push({ type: 'median', description: `${m} (budget ${max}): ${counts.join(', ')}` });
 		expect(counts.length, `${screen} has fixture states`).toBeGreaterThan(0);
-		if (hard) expect(m, `${screen}'s median words (${counts.join(', ')})`).toBeLessThanOrEqual(max);
+		expect(m, `${screen}'s median words (${counts.join(', ')})`).toBeLessThanOrEqual(max);
 	});
