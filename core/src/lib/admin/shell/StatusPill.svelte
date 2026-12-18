@@ -1,5 +1,5 @@
 <!-- 00-shell §5.1: the phone's status pill over the tabs (the Now bar variant C pattern). One button that opens the box
-  drawer; `compact` (the Status tab) shows the one short line, and 130 % text does too. -->
+  drawer; `compact` (the Status tab) shows the one short line. -->
 <script lang="ts">
 	import Alert from '$lib/components/enc/icons/Alert.svelte';
 	import Back from '$lib/components/enc/icons/Back.svelte';
@@ -34,10 +34,7 @@
 			{#if compact}
 				<b><DotLine text={pulse.short} /></b>
 			{:else}
-				<b
-					><span class="l1"><DotLine text={pulse.line1} /></span><span class="s1"><DotLine text={pulse.short} /></span
-					></b
-				>
+				<b><DotLine text={pulse.line1} /></b>
 				<small><DotLine text={pulse.line2} /></small>
 			{/if}
 		</span>
@@ -121,17 +118,6 @@
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-phone-min);
 		line-height: 1.25;
-	}
-	.s1 {
-		display: none;
-	}
-	/* R2-19: at 130 % text the pill is one short line too. */
-	:global(html[data-text='130']) .l1,
-	:global(html[data-text='130']) small {
-		display: none;
-	}
-	:global(html[data-text='130']) .s1 {
-		display: block;
 	}
 	.chev {
 		display: flex;

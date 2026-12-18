@@ -57,7 +57,7 @@
 		height: var(--enc-size-icon-sm);
 	}
 	.txt {
-		/* The button sits on the right, and wraps under the text at p320 and 130 % (C-01 §3). */
+		/* The button sits on the right, and wraps under the text at p320 (C-01 §3). */
 		flex: 1 1 calc(var(--enc-size-phone) * 0.4);
 		min-width: 0;
 		margin: 0;

@@ -9,7 +9,7 @@ labels: bug
 **Screen:** <!-- e.g. G-06, T-02, H-04, A-13, or "server" -->
 
 **Steps to reproduce**
-1. <!-- from a known state: build, fixture or ?state=, viewport and text size -->
+1. <!-- from a known state: build, fixture or ?state=, viewport -->
 2.
 3.
 

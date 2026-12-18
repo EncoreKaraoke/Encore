@@ -79,9 +79,8 @@
 		-webkit-tap-highlight-color: transparent;
 		container-type: inline-size;
 	}
-	/* At 200 % text "Playlists" is wider than its third: the label steps down to fit its cell whole ("Playl/ists",
-	   #5192), a no-op at 100 % and 130 %. A longer word (another language) still wraps inside its own column, never over
-	   the next one's (SC 1.4.10). */
+	/* A label wider than its third steps down to fit its cell whole ("Playl/ists", #5192); a no-op for the English
+	   labels. A longer word (another language) still wraps inside its own column, never over the next one's (SC 1.4.10). */
 	a span {
 		font-size: min(1em, 22cqi);
 		max-width: 100%;

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
 import { startGallery, type Gallery } from '../playwright/world/gallery';
 import { joinOverHttp } from '../playwright/world/join';
-import { quality, watchQuality, formatFailures, setBigText } from '../parity/quality';
+import { quality, watchQuality, formatFailures } from '../parity/quality';
 import { en } from '$lib/copy/en';
 
 /** `S03_SHOTS=<dir>` writes each quality(page) frame there, for the PR. */
@@ -75,10 +75,9 @@ test('S-03-AT-05: each way in answers 404 with "That doesn\'t exist" and one way
 	}
 });
 
-test('S-03-AT-01: at 320 × 640 and 130 % text, Back to the room is in the viewport', async ({ page }) => {
+test('S-03-AT-01: at 320 × 640, Back to the room is in the viewport', async ({ page }) => {
 	await page.setViewportSize(VIEWPORTS.p320);
 	await openNotFound(page);
-	await setBigText(page, true);
 	await expect(button(page)).toBeInViewport({ ratio: 1 });
 });
 
@@ -127,13 +126,11 @@ test('a 500 is still S-02, not this page', async ({ page }) => {
 });
 
 for (const [vp, size] of Object.entries(VIEWPORTS))
-	for (const big of [false, true])
-		test(`S-03-AT-02: quality(page) at ${vp}, text ${big ? 130 : 100} %`, async ({ page }) => {
-			await page.setViewportSize(size);
-			await watchQuality(page);
-			await openNotFound(page);
-			await setBigText(page, big);
-			const failures = await qualityOf(page, { mainAction: `${S03} [data-region="moment-actions"] a` });
-			expect(failures, formatFailures(failures)).toEqual([]);
-			if (SHOTS) await page.screenshot({ path: join(SHOTS, `S-03-${vp}-t${big ? 130 : 100}.png`) });
-		});
+	test(`S-03-AT-02: quality(page) at ${vp}`, async ({ page }) => {
+		await page.setViewportSize(size);
+		await watchQuality(page);
+		await openNotFound(page);
+		const failures = await qualityOf(page, { mainAction: `${S03} [data-region="moment-actions"] a` });
+		expect(failures, formatFailures(failures)).toEqual([]);
+		if (SHOTS) await page.screenshot({ path: join(SHOTS, `S-03-${vp}.png`) });
+	});

@@ -9,9 +9,6 @@ const NAV = 'nav[aria-label="Main"]';
 const BAR = '[data-region="nowbar"]';
 const tab = (page: Page, name: string) => page.locator(NAV).getByRole('link', { name, exact: true });
 
-/** 130 % text, as the phone's text size setting: every rem and em scales. */
-const text130 = (page: Page) => page.evaluate(() => (document.documentElement.style.fontSize = '130%'));
-
 test.describe('previewed', () => {
 	test('G-19-AT-01, AT-02 (phone): three tabs in view, each ≥ 48 × 48, no sideways scroll, "Playlists" on one line', async ({
 		world
@@ -19,35 +16,33 @@ test.describe('previewed', () => {
 		test.setTimeout(120_000);
 		const page = await world.openPhone('Ana');
 		for (const width of [320, 390])
-			for (const big of [false, true])
-				for (const path of ['/', '/playlists', '/you']) {
-					await page.setViewportSize({ width, height: 700 });
-					await page.goto(path);
-					await expect(page.locator(NAV)).toBeVisible();
-					if (big) await text130(page);
-					const at = `${path} p${width} t${big ? 130 : 100}`;
-					const vw = await page.evaluate(() => document.documentElement.clientWidth);
-					for (const name of ['Discover', 'Playlists', 'You']) {
-						const box = (await tab(page, name).boundingBox())!;
-						expect(box.width, `${at} ${name} width`).toBeGreaterThanOrEqual(48);
-						expect(box.height, `${at} ${name} height`).toBeGreaterThanOrEqual(48);
-						expect(box.x, at).toBeGreaterThanOrEqual(0);
-						expect(box.x + box.width, at).toBeLessThanOrEqual(vw + 0.5);
-					}
-					expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), at).toBe(true);
-					// One line box for the label: the word is never split or clipped.
-					const lines = await tab(page, 'Playlists')
-						.locator('span')
-						.evaluate((s) => {
-							const r = document.createRange();
-							r.selectNodeContents(s);
-							return {
-								tops: new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size,
-								clipped: s.scrollWidth > s.clientWidth
-							};
-						});
-					expect(lines, at).toEqual({ tops: 1, clipped: false });
+			for (const path of ['/', '/playlists', '/you']) {
+				await page.setViewportSize({ width, height: 700 });
+				await page.goto(path);
+				await expect(page.locator(NAV)).toBeVisible();
+				const at = `${path} p${width}`;
+				const vw = await page.evaluate(() => document.documentElement.clientWidth);
+				for (const name of ['Discover', 'Playlists', 'You']) {
+					const box = (await tab(page, name).boundingBox())!;
+					expect(box.width, `${at} ${name} width`).toBeGreaterThanOrEqual(48);
+					expect(box.height, `${at} ${name} height`).toBeGreaterThanOrEqual(48);
+					expect(box.x, at).toBeGreaterThanOrEqual(0);
+					expect(box.x + box.width, at).toBeLessThanOrEqual(vw + 0.5);
 				}
+				expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), at).toBe(true);
+				// One line box for the label: the word is never split or clipped.
+				const lines = await tab(page, 'Playlists')
+					.locator('span')
+					.evaluate((s) => {
+						const r = document.createRange();
+						r.selectNodeContents(s);
+						return {
+							tops: new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size,
+							clipped: s.scrollWidth > s.clientWidth
+						};
+					});
+				expect(lines, at).toEqual({ tops: 1, clipped: false });
+			}
 	});
 
 	test('G-19-AT-03, AT-05: tabs push entries; from the drawer, You replaces it so Back skips /line; the lit place', async ({

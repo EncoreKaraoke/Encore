@@ -1,9 +1,9 @@
 // C12 check rows and the alert plates in the gallery (ENC-DS-116; QA-08, QA-09, DS-25): every state at 390 and 1280,
-// 100 % and 130 %, three phases, reduced motion on and off. No overflow, tap targets, contrast, keyboard path, motion.
+// three phases, reduced motion on and off. No overflow, tap targets, contrast, keyboard path, motion.
 // shortcut: axe-core is ENC-DS-010's harness (#1885); these checks are the QA-08 floor until it lands.
 import { test, expect, type Page } from '@playwright/test';
 import { startGallery, type Gallery } from '../../world/gallery';
-import { FRAMES, PHASES, TEXT_SIZES, frameQuery, type FrameName } from '$lib/gallery/enc/registry';
+import { FRAMES, PHASES, frameQuery, type FrameName } from '$lib/gallery/enc/registry';
 
 const CASES = [
 	'ready',
@@ -34,7 +34,7 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => gallery?.stop());
 
-type Opts = { frame: FrameName; text: 100 | 130; phase: (typeof PHASES)[number]; reduceMotion: boolean };
+type Opts = { frame: FrameName; phase: (typeof PHASES)[number]; reduceMotion: boolean };
 async function open(page: Page, o: Opts, section: string) {
 	await page.setViewportSize({ width: FRAMES[o.frame].width, height: FRAMES[o.frame].height });
 	const q = frameQuery({ ...o, section });
@@ -91,33 +91,32 @@ function findings(page: Page, section: string) {
 }
 
 for (const frame of ['phone', 'wide'] as const)
-	for (const text of TEXT_SIZES)
-		for (const phase of PHASES)
-			for (const reduceMotion of [false, true])
-				test(`C12 at ${frame} ${text} %, ${phase}, motion ${reduceMotion ? 'reduced' : 'on'}: every state fits and reads`, async ({
-					page
-				}) => {
-					for (const section of SECTIONS) {
-						await open(page, { frame, text, phase, reduceMotion }, section);
-						expect(await findings(page, section), section).toEqual([]);
-					}
-					await open(page, { frame, text, phase, reduceMotion }, 'C12');
-					const shown = await page
-						.locator('[data-section="C12"] [data-case]')
-						.evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.case));
-					expect(shown).toEqual(CASES);
-					if (reduceMotion) {
-						const running = await page.evaluate(
-							() =>
-								document
-									.getAnimations()
-									.filter((a) => a.playState === 'running' && Number(a.effect?.getComputedTiming().duration) > 0).length
-						);
-						expect(running, 'reduced motion: the Checking spinner is a static ring').toBe(0);
-					}
-				});
+	for (const phase of PHASES)
+		for (const reduceMotion of [false, true])
+			test(`C12 at ${frame}, ${phase}, motion ${reduceMotion ? 'reduced' : 'on'}: every state fits and reads`, async ({
+				page
+			}) => {
+				for (const section of SECTIONS) {
+					await open(page, { frame, phase, reduceMotion }, section);
+					expect(await findings(page, section), section).toEqual([]);
+				}
+				await open(page, { frame, phase, reduceMotion }, 'C12');
+				const shown = await page
+					.locator('[data-section="C12"] [data-case]')
+					.evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.case));
+				expect(shown).toEqual(CASES);
+				if (reduceMotion) {
+					const running = await page.evaluate(
+						() =>
+							document
+								.getAnimations()
+								.filter((a) => a.playState === 'running' && Number(a.effect?.getComputedTiming().duration) > 0).length
+					);
+					expect(running, 'reduced motion: the Checking spinner is a static ring').toBe(0);
+				}
+			});
 
-// PR evidence, not a check: `C12_SHOTS=1` saves both sections at 390, 320 and 1280, 100 % and 130 %.
+// PR evidence, not a check: `C12_SHOTS=1` saves both sections at 390, 320 and 1280.
 test('C12 frames for review', async ({ page }, info) => {
 	test.skip(!process.env.C12_SHOTS, 'set C12_SHOTS=1 to save the frames');
 	for (const [frame, width] of [
@@ -125,18 +124,17 @@ test('C12 frames for review', async ({ page }, info) => {
 		['phone', 320],
 		['wide', 1280]
 	] as const)
-		for (const text of TEXT_SIZES)
-			for (const section of SECTIONS) {
-				await open(page, { frame, text, phase: 'peak', reduceMotion: true }, section);
-				await page.setViewportSize({ width, height: FRAMES[frame].height });
-				await page.locator(`[data-section="${section}"]`).screenshot({
-					path: info.outputPath(`${section.toLowerCase()}-${width}-${text}.png`)
-				});
-			}
+		for (const section of SECTIONS) {
+			await open(page, { frame, phase: 'peak', reduceMotion: true }, section);
+			await page.setViewportSize({ width, height: FRAMES[frame].height });
+			await page.locator(`[data-section="${section}"]`).screenshot({
+				path: info.outputPath(`${section.toLowerCase()}-${width}.png`)
+			});
+		}
 });
 
 test('C12 states: tag word, buttons and lines per state (H-04 §5)', async ({ page }) => {
-	await open(page, { frame: 'phone', text: 100, phase: 'peak', reduceMotion: false }, 'C12');
+	await open(page, { frame: 'phone', phase: 'peak', reduceMotion: false }, 'C12');
 	const row = (name: string) => page.locator(`[data-case="${name}"] .chk`);
 	const buttons = async (name: string) => (await row(name).locator('button').allTextContents()).map((s) => s.trim());
 	await expect(row('ready')).toContainText('Ready');
@@ -186,7 +184,7 @@ test('C12 states: tag word, buttons and lines per state (H-04 §5)', async ({ pa
 test('C12 keyboard path: each row top to bottom, its head (Details) first, then its buttons left to right', async ({
 	page
 }) => {
-	await open(page, { frame: 'phone', text: 100, phase: 'peak', reduceMotion: false }, 'C12');
+	await open(page, { frame: 'phone', phase: 'peak', reduceMotion: false }, 'C12');
 	await page.locator('[data-case="ready"]').click({ position: { x: 1, y: 1 } });
 	const order: string[] = [];
 	for (let i = 0; i < 14; i++) {
@@ -213,7 +211,7 @@ test('C12 keyboard path: each row top to bottom, its head (Details) first, then 
 });
 
 test('Alert plates: the three Encore variants, icon and word', async ({ page }) => {
-	await open(page, { frame: 'phone', text: 100, phase: 'peak', reduceMotion: false }, 'AlertPlates');
+	await open(page, { frame: 'phone', phase: 'peak', reduceMotion: false }, 'AlertPlates');
 	const plate = (v: string) => page.locator(`[data-section="AlertPlates"] [data-case="${v}"]`);
 	await expect(plate('error')).toHaveAttribute('role', 'alert');
 	await expect(plate('warn')).toHaveCSS('border-top-style', 'dashed');

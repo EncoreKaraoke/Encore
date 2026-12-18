@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { FRAMES, PHASES, TEXT_SIZES, frameQuery, parseFrameParams, sectionIds, type FrameParams } from './registry';
+	import { FRAMES, PHASES, frameQuery, parseFrameParams, sectionIds, type FrameParams } from './registry';
 
 	// The sections' source text only (no imports), as Frame reads it: every id, DUE or not, admin-only included.
 	const ids = sectionIds(
@@ -12,7 +12,6 @@
 
 	const size = $derived(FRAMES[p.frame]);
 	const src = $derived(`/components/enc/frame?${frameQuery(p)}`);
-	const textLabel = (t: number) => (p.frame === 'tv' ? (t / 100).toFixed(1) : `${t}%`);
 </script>
 
 <div class="index">
@@ -22,11 +21,6 @@
 				<button aria-pressed={p.frame === f} onclick={() => (p.frame = f as FrameParams['frame'])}>
 					{f === 'tv' ? 'TV 960×540' : `${f} ${FRAMES[f as 'phone' | 'wide'].width}`}
 				</button>
-			{/each}
-		</div>
-		<div class="group" role="group" aria-label="Text">
-			{#each TEXT_SIZES as t (t)}
-				<button aria-pressed={p.text === t} onclick={() => (p.text = t)}>{textLabel(t)}</button>
 			{/each}
 		</div>
 		<div class="group" role="group" aria-label="Phase">

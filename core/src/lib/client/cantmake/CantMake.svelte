@@ -108,8 +108,6 @@
 		/* The room's ground and glow, as EncShell paints them under every page (the prototype's `.screen`). */
 		background:
 			radial-gradient(ellipse 90% 45% at 80% -8%, var(--enc-phase-room-glow) 0, transparent 70%), var(--enc-phase-bg);
-		/* Its width in its own text size, for the footer below (#5813). */
-		container: screen / inline-size;
 	}
 	.top {
 		display: flex;
@@ -162,7 +160,7 @@
 		gap: var(--enc-space-3xs);
 		min-width: 0;
 	}
-	/* "Keeps its place" wraps inside the row at 200 %, not off the screen, in LineRow's rounded box (#5188, #5822). */
+	/* "Keeps its place" wraps inside the row, not off the screen, in LineRow's rounded box (#5188, #5822). */
 	.tags > :global(.tag) {
 		max-width: 100%;
 		white-space: normal;
@@ -205,11 +203,5 @@
 		margin-top: auto;
 		padding-top: var(--enc-space-sm);
 		background: var(--enc-phase-bg);
-	}
-	/* #5813: at 200 % text Ready songs follows the list instead, so it never covers the held songs (as #5805's). */
-	@container screen (width < 12em) {
-		.foot {
-			position: static;
-		}
 	}
 </style>

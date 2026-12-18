@@ -1,5 +1,5 @@
-// C9 on the gallery (02 C9, S-05, S-06; QA-08, QA-09): every sheet and confirm state at 390 and 1280, 100 % and 130 %,
-// under quality(page) and axe; its keyboard path; touch drag-to-close; Confirm's working state; and the toast's Undo.
+// C9 on the gallery (02 C9, S-05, S-06; QA-08, QA-09): every sheet and confirm state at 390 and 1280, under
+// quality(page) and axe; its keyboard path; touch drag-to-close; Confirm's working state; and the toast's Undo.
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { startGallery, type Gallery } from '../playwright/world/gallery';
@@ -48,7 +48,6 @@ async function openC9(page: Page, p: Partial<FrameParams> & { state?: string } =
 	await watchQuality(page);
 	const q = frameQuery({
 		frame,
-		text: p.text ?? 100,
 		phase: p.phase ?? 'peak',
 		reduceMotion: !!p.reduceMotion,
 		section: 'C9'
@@ -61,7 +60,7 @@ async function openC9(page: Page, p: Partial<FrameParams> & { state?: string } =
 
 const dialog = (page: Page) => page.locator('[role=dialog], [role=alertdialog]');
 
-/** `walk`: the focus walk reaches every stop (#2203), so it runs once per frame size, at text 100, peak, motion on. */
+/** `walk`: the focus walk reaches every stop (#2203), so it runs once per frame size, at peak, motion on. */
 async function check(page: Page, frame: 'phone' | 'wide', walk = false): Promise<string[]> {
 	const q = await quality(page, { surface: frame, ...(walk ? {} : { skip: ['focus'] as const }) });
 	const axe = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
@@ -72,19 +71,16 @@ async function check(page: Page, frame: 'phone' | 'wide', walk = false): Promise
 }
 
 for (const frame of ['phone', 'wide'] as const)
-	for (const text of [100, 130] as const)
-		test(`QA-08, QA-09: every C9 sheet and confirm passes quality and axe at ${frame}, text ${text}`, async ({
-			page
-		}) => {
-			test.setTimeout(300_000);
-			const found: string[] = [];
-			for (const state of [...SHEETS, ...CONFIRMS]) {
-				await openC9(page, { frame, text, state });
-				await expect(dialog(page), state).toBeVisible();
-				for (const f of await check(page, frame, text === 100)) found.push(`${state}: ${f}`);
-			}
-			expect(found, found.join('\n')).toEqual([]);
-		});
+	test(`QA-08, QA-09: every C9 sheet and confirm passes quality and axe at ${frame}`, async ({ page }) => {
+		test.setTimeout(300_000);
+		const found: string[] = [];
+		for (const state of [...SHEETS, ...CONFIRMS]) {
+			await openC9(page, { frame, state });
+			await expect(dialog(page), state).toBeVisible();
+			for (const f of await check(page, frame, true)) found.push(`${state}: ${f}`);
+		}
+		expect(found, found.join('\n')).toEqual([]);
+	});
 
 test('ENC-WIDE-003, C-SHT-03: every sheet and confirm is a centred dialog at 1280 and a bottom sheet at 390', async ({
 	page
@@ -273,8 +269,8 @@ test('AR-34, S-06 §5 (#2390): Back while a confirm is working stays on the page
 	expect(page.url()).toBe(url);
 });
 
-test('S-06 §1: the end-the-night confirm stacks confirm, alt, Cancel in view at 320 × 640, 130 %', async ({ page }) => {
-	await openC9(page, { text: 130, state: 'confirm-endnight' });
+test('S-06 §1: the end-the-night confirm stacks confirm, alt, Cancel in view at 320 × 640', async ({ page }) => {
+	await openC9(page, { state: 'confirm-endnight' });
 	await page.setViewportSize({ width: 320, height: 640 });
 	for (const sel of ['[data-confirm]', '[data-alt]', '[data-cancel]'])
 		await expect(dialog(page).locator(sel)).toBeInViewport({ ratio: 1 });
@@ -284,27 +280,26 @@ for (const [width, height] of [
 	[390, 844],
 	[320, 640]
 ] as const)
-	for (const text of [100, 130] as const)
-		test(`S-06 §5, S-01 §6 (#5130, #5225): offline, a tap toasts above the sheet and Cancel still closes, ${width}, text ${text}`, async ({
-			page
-		}) => {
-			await openC9(page, { text, reduceMotion: true, state: 'confirm-offline' });
-			await page.setViewportSize({ width, height });
-			const d = dialog(page);
-			await expectOfflineTap(page, d.locator('[data-confirm]'));
-			await expect(d.locator('[data-alt]')).toHaveAttribute('aria-disabled', 'true');
-			// The banner says why: no "Changes wait" line on the sheet (#5153).
-			await expect(d.getByText(en.state.conn.wait)).toHaveCount(0);
-			await d.locator('[data-alt]').click({ force: true });
-			await expect(page.locator('[data-ops]')).toHaveText('0');
-			// #5225: the tap toast sits above the sheet's top edge, clear of its footer, so Cancel takes a pointer tap.
-			const shown = page.locator('[data-sonner-toast][data-front="true"]');
-			await expect(shown).toBeVisible();
-			const [toastBox, sheetBox] = await Promise.all([shown.boundingBox(), d.boundingBox()]);
-			expect(toastBox!.y + toastBox!.height, 'the toast ends above the sheet').toBeLessThanOrEqual(sheetBox!.y);
-			await d.locator('[data-cancel]').click();
-			await expect(d).toHaveCount(0);
-		});
+	test(`S-06 §5, S-01 §6 (#5130, #5225): offline, a tap toasts above the sheet and Cancel still closes, ${width}`, async ({
+		page
+	}) => {
+		await openC9(page, { reduceMotion: true, state: 'confirm-offline' });
+		await page.setViewportSize({ width, height });
+		const d = dialog(page);
+		await expectOfflineTap(page, d.locator('[data-confirm]'));
+		await expect(d.locator('[data-alt]')).toHaveAttribute('aria-disabled', 'true');
+		// The banner says why: no "Changes wait" line on the sheet (#5153).
+		await expect(d.getByText(en.state.conn.wait)).toHaveCount(0);
+		await d.locator('[data-alt]').click({ force: true });
+		await expect(page.locator('[data-ops]')).toHaveText('0');
+		// #5225: the tap toast sits above the sheet's top edge, clear of its footer, so Cancel takes a pointer tap.
+		const shown = page.locator('[data-sonner-toast][data-front="true"]');
+		await expect(shown).toBeVisible();
+		const [toastBox, sheetBox] = await Promise.all([shown.boundingBox(), d.boundingBox()]);
+		expect(toastBox!.y + toastBox!.height, 'the toast ends above the sheet').toBeLessThanOrEqual(sheetBox!.y);
+		await d.locator('[data-cancel]').click();
+		await expect(d).toHaveCount(0);
+	});
 
 test('S-06-AT-05: a locked reject closes the confirm and opens C-24', async ({ page }) => {
 	await openC9(page, { state: 'confirm-locked' });

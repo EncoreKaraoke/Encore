@@ -16,21 +16,17 @@ test.use({
 	demoLibrary: [[...DEMO_LIBRARY, { file: 'long.wav', seconds: 40, hz: [220] }], { scope: 'test' }]
 });
 
-/** The phone's frame at 390, then at 320 with 100 % and 130 % text (the app's own `data-text`), `at` scrolled into
- *  view first; back to 390 at 100 % after. */
+/** The phone's frame at 390, then at 320, `at` scrolled into view first; back to 390 after. */
 async function frames(p: Page, name: string, info: TestInfo, at?: Locator): Promise<void> {
-	for (const [w, h, text] of [
-		[390, 844, '100'],
-		[320, 568, '100'],
-		[320, 568, '130']
+	for (const [w, h] of [
+		[390, 844],
+		[320, 568]
 	] as const) {
 		await p.setViewportSize({ width: w, height: h });
-		await p.evaluate((v) => document.documentElement.setAttribute('data-text', v), text);
 		await at?.scrollIntoViewIfNeeded();
 		await p.waitForTimeout(300);
-		await p.screenshot({ path: info.outputPath(`${name}-${w}-${text}.png`) });
+		await p.screenshot({ path: info.outputPath(`${name}-${w}.png`) });
 	}
-	await p.evaluate(() => document.documentElement.setAttribute('data-text', '100'));
 	await p.setViewportSize({ width: 390, height: 844 });
 }
 

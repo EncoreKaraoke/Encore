@@ -4,16 +4,10 @@ import type { Capability } from '$lib/party/types';
 import type { RoomControl } from '$lib/contract';
 import type { DrawerPart } from './snaps';
 
-/** C-DRW-05, R3-05: opened at The line on a short or large-text screen, the card is one row until ▾. Only a song's
- *  card: nothing on and before the party starts, it stays whole (app.js `cmp`). */
-export function cardCompact(o: {
-	at: DrawerPart;
-	on: boolean;
-	expanded: boolean;
-	innerHeight: number;
-	textSize: number;
-}): boolean {
-	return o.at === 'line' && o.on && !o.expanded && (o.innerHeight < 720 || o.textSize >= 130);
+/** C-DRW-05, R3-05: opened at The line on a short screen, the card is one row until ▾. Only a song's card: nothing
+ *  on and before the party starts, it stays whole (app.js `cmp`). */
+export function cardCompact(o: { at: DrawerPart; on: boolean; expanded: boolean; innerHeight: number }): boolean {
+	return o.at === 'line' && o.on && !o.expanded && o.innerHeight < 720;
 }
 
 /** §4 `cap(c)`: offline first, then nothing to control (nothing on, or the party not started), then the server's

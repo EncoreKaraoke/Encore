@@ -42,11 +42,10 @@ const serverCount = async (page: Page, id: string) =>
 	).data.items.length;
 
 test.describe('previewed', () => {
-	test('G-13-AT-01, §3: the name, the meta line, Add all fully in view at 320 and 130 %; the rows wrap, no sideways scroll', async ({
+	test('G-13-AT-01, §3: the name, the meta line, Add all fully in view at 320; the rows wrap, no sideways scroll', async ({
 		world
 	}) => {
 		const { page } = await roadTrip(world, 'Sam', 320);
-		await page.evaluate(() => (document.documentElement.dataset.text = '130'));
 		await expect(page.getByRole('heading', { level: 1, name: 'Road trip' })).toBeVisible();
 		await expect(page.getByText('4 songs', { exact: true })).toBeVisible();
 		// R5-23 (P1): who sees the list is behind the count's (i).

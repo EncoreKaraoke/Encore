@@ -1,6 +1,5 @@
-<!-- One S-05 toast (02 C9, C-TST-01): one sentence, at most one button, an optional "On the TV" line (a guest's
-  drops it at 130 %). Undo sends the inverse op; too late swaps the toast to "Too late to undo" for 2.5 s. Never takes
-  focus; Escape inside closes it, and focus goes back where it was. -->
+<!-- One S-05 toast (02 C9, C-TST-01): one sentence, at most one button, an optional "On the TV" line. Undo sends
+  the inverse op; too late swaps the toast to "Too late to undo" for 2.5 s. Never takes focus; Escape inside closes it, and focus goes back where it was. -->
 <script lang="ts">
 	import Info from '$lib/components/enc/icons/Info.svelte';
 	import Alert from '$lib/components/enc/icons/Alert.svelte';
@@ -172,7 +171,7 @@
 		translate: 0 max(0px, var(--enc-toast-h, 0px) - var(--enc-toast-room, 100dvh));
 	}
 	/* At least the icon and the message's longest word wide (`.head`, its TV line under it), up to the
-	   whole toast: when that and the action don't fit side by side (200 %), the action drops under it rather than
+	   whole toast: when that and the action don't fit side by side, the action drops under it rather than
 	   breaking a word (#5222). A word wider than the toast still breaks, `.text` being free to shrink. */
 	.msg {
 		display: flex;
@@ -184,7 +183,7 @@
 	}
 	/* The icon and the message, one row that never wraps, so its min-content is the icon and the longest word together;
 	   the TV line under it. A wrapping row let a host's message shrink past a long name beside its icon, which then
-	   broke ("Christopher's" at 320 × 130 %). */
+	   broke ("Christopher's" at 320). */
 	.head {
 		display: flex;
 		align-items: center;
@@ -215,10 +214,6 @@
 	/* Its TV line too, under the message (app.js `.tt`). */
 	.msg:has(> .head > :global(.icon)) > .tv {
 		padding-inline-start: calc(var(--enc-size-icon-sm) + var(--enc-space-xs));
-	}
-	/* R3-15: at 130 % a guest's toast drops the TV line; the host keeps it. */
-	:global(html[data-text='130']) .enc-toast:not([data-host]) .tv {
-		display: none;
 	}
 	.tv :global(.icon-xs) {
 		width: var(--enc-size-icon-xs);

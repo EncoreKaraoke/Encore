@@ -124,7 +124,7 @@
 		border-radius: var(--enc-radius-md);
 		background: var(--enc-color-surface-base);
 	}
-	/* At 320 the steps sit closer, so the first command's Copy is in view at 320 × 640 and 130 % (AT-04) with the text
+	/* At 320 the steps sit closer, so the first command's Copy is in view at 320 × 640 (AT-04) with the text
 	   still at its full size; wider, 360 included, the page keeps the prototype's spacing. */
 	@media (width < 22.5em) {
 		.page {

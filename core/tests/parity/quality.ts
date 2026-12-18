@@ -62,16 +62,6 @@ export async function watchQuality(page: Page): Promise<void> {
 	await page.addInitScript(recordAnimations);
 }
 
-/** The app's 130 % text (G-35, `html[data-text=130]`) and the prototypes' (`html.style.fontSize`), both. */
-export async function setBigText(page: Page, on: boolean): Promise<void> {
-	await page.evaluate((big) => {
-		const html = document.documentElement;
-		html.style.fontSize = big ? '130%' : '';
-		if (big) html.dataset.text = '130';
-		else delete html.dataset.text;
-	}, on);
-}
-
 export async function quality(page: Page, options: QualityOptions = {}): Promise<Failure[]> {
 	const errors = errorLog.get(page);
 	if (!errors) throw new Error('quality(page): call watchQuality(page) before the page loads');

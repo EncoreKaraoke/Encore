@@ -319,7 +319,7 @@
 	:global([data-part='now']) p {
 		margin: 0;
 	}
-	/* The prototype's `.banner` wraps its text under the icon when there's no room beside it (320 at 130 %); C12's
+	/* The prototype's `.banner` wraps its text under the icon when there's no room beside it; C12's
 	   Alert keeps the icon's column, so at 320 its banners stack the same way. */
 	@media (width <= 22.5em) {
 		:global(.enc-alert.enc-alert[data-part]) {

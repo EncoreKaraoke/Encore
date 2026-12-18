@@ -362,8 +362,8 @@
 		display: grid;
 		gap: var(--enc-space-md);
 	}
-	/* The prototype's `.banner.warn`, as A-08's: the icon, then the title over its line; too narrow for both (320 at
-	   130 %), the text wraps under the icon, full width. */
+	/* The prototype's `.banner.warn`, as A-08's: the icon, then the title over its line; too narrow for both, the text
+	   wraps under the icon, full width. */
 	.banner {
 		display: flex;
 		flex-wrap: wrap;

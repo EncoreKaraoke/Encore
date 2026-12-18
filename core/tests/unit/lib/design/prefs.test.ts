@@ -8,7 +8,7 @@ import {
 	writeDevice
 } from '../../../../src/lib/design/prefs';
 
-// AR-17b, AR-43, AR-44: the enc-device record and the two attributes it drives on <html> (G-35).
+// AR-17b, AR-43, AR-44: the enc-device record and the attribute it drives on <html> (G-35).
 function fakeStore(init?: string) {
 	const m = new Map<string, string>(init === undefined ? [] : [[DEVICE_KEY, init]]);
 	return {
@@ -31,32 +31,29 @@ describe('device prefs', () => {
 	test('Reduce motion sets html[data-motion=reduce] and survives a reload', () => {
 		const store = fakeStore();
 		const root = fakeRoot();
-		savePrefs(store, root, { textSize: 100, reduceMotion: true });
+		savePrefs(store, root, { reduceMotion: true });
 		expect(root.attrs.get('data-motion')).toBe('reduce');
-		expect(JSON.parse(store.m.get(DEVICE_KEY)!)).toEqual({ textSize: 100, reduceMotion: true, v: 1 });
+		expect(JSON.parse(store.m.get(DEVICE_KEY)!)).toEqual({ reduceMotion: true, v: 1 });
 
 		const reloaded = fakeRoot();
 		applyPrefs(reloaded, readPrefs(store));
 		expect(reloaded.attrs.get('data-motion')).toBe('reduce');
-		expect(reloaded.attrs.has('data-text')).toBe(false);
 	});
 
-	test('Bigger text sets data-text="130"; turning both off removes the attributes', () => {
+	test('turning Reduce motion off removes the attribute', () => {
 		const root = fakeRoot();
-		applyPrefs(root, { textSize: 130, reduceMotion: true });
-		expect(root.attrs.get('data-text')).toBe('130');
-		applyPrefs(root, { textSize: 100, reduceMotion: false });
+		applyPrefs(root, { reduceMotion: true });
+		applyPrefs(root, { reduceMotion: false });
 		expect(root.attrs.size).toBe(0);
 	});
 
 	test('writes merge into the shared record, so client-only fields stay', () => {
 		const store = fakeStore();
 		writeDevice(store, { buzz: false, seenHints: ['pill-hint'] });
-		savePrefs(store, fakeRoot(), { textSize: 130, reduceMotion: false });
+		savePrefs(store, fakeRoot(), { reduceMotion: false });
 		expect(readDevice(store)).toEqual({
 			buzz: false,
 			seenHints: ['pill-hint'],
-			textSize: 130,
 			reduceMotion: false,
 			v: 1
 		});
@@ -65,7 +62,7 @@ describe('device prefs', () => {
 	test('another version or broken JSON falls back to the defaults, and the old key is removed', () => {
 		for (const raw of ['{"v":0,"reduceMotion":true}', 'not json']) {
 			const store = fakeStore(raw);
-			expect(readPrefs(store)).toEqual({ textSize: 100, reduceMotion: false });
+			expect(readPrefs(store)).toEqual({ reduceMotion: false });
 			if (raw.startsWith('{')) expect(store.m.has(DEVICE_KEY)).toBe(false);
 		}
 	});
@@ -75,8 +72,8 @@ describe('device prefs', () => {
 			throw new Error('denied');
 		};
 		const store = { getItem: boom, setItem: boom, removeItem: boom };
-		expect(readPrefs(store)).toEqual({ textSize: 100, reduceMotion: false });
-		expect(() => savePrefs(store, fakeRoot(), { textSize: 130, reduceMotion: true })).not.toThrow();
+		expect(readPrefs(store)).toEqual({ reduceMotion: false });
+		expect(() => savePrefs(store, fakeRoot(), { reduceMotion: true })).not.toThrow();
 	});
 	// app.html's pre-paint script reads the same record: the device-layout probe reloads with it set (AR-44).
 });

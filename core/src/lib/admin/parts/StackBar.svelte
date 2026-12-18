@@ -1,7 +1,6 @@
 <!-- 00-shell §6 StackBar (A-23 §4): one song's time split as a bar of four parts (waiting striped, download, stems,
   lyrics) against a shared scale, with its label (a link to A-24 when `href` is given) and the total at the end. The
-  bar is one `role="img"` whose label says every part; a part's own words show inside it only when they fit, and never
-  at 130 % text. -->
+  bar is one `role="img"` whose label says every part; a part's own words show inside it only when they fit. -->
 <script lang="ts" module>
 	export type StackPart = { id: 'wait' | 'fetch' | 'stems' | 'lyrics'; sec: number };
 </script>
@@ -113,10 +112,6 @@
 	}
 	.seg[data-k='lyrics'] {
 		background: var(--enc-color-accent-late);
-	}
-	/* A-23 §5: at 130 % only the total shows; the bar's label still says every part. */
-	:global(html[data-text='130']) .in {
-		display: none;
 	}
 	.tot {
 		font-size: var(--enc-font-size-phone-small);

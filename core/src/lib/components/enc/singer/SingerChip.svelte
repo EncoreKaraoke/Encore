@@ -70,7 +70,7 @@
 		background: var(--c);
 		color: var(--enc-color-text-on-neon);
 		font-family: var(--enc-font-family-sign);
-		/* The circle keeps its size at 200 %, so the letter stops at most of it (#5387 nit 7). */
+		/* The letter stops at most of the circle (#5387 nit 7). */
 		font-size: min(var(--enc-font-size-phone-min), var(--av, var(--enc-size-avatar)) * 0.7);
 		line-height: 1;
 		font-style: normal;

@@ -218,13 +218,12 @@ test.describe('previewed', () => {
 		await expect(locked).toBeVisible();
 	});
 
-	test('C-08-AT-01: at 320 with 130 % text, Add a screen is in view without scrolling', async ({ browser, world }) => {
+	test('C-08-AT-01: at 320, Add a screen is in view without scrolling', async ({ browser, world }) => {
 		await openScreen(browser, world, true);
 		await openScreen(browser, world);
 		const sam = await world.openPhone('Sam');
 		await sam.setViewportSize({ width: 320, height: 640 });
 		await openScreens(sam, 2);
-		await sam.evaluate(() => (document.documentElement.style.fontSize = '130%'));
 		await expect(sam.getByRole('button', { name: 'Add a screen' })).toBeInViewport();
 		expect(await sam.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 	});

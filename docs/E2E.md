@@ -130,8 +130,6 @@ The phone and admin pairs (#2810):
   `A-06 Admin nav` at 1024, 1280 and 1440 (`ADMIN_NAV`): the nav region alone, with Banned songs, TV extras and Rooms
   (under People since A-19, Later in the prototype) dropped from both sides. Library's report badge compares: both
   sides count 3 open reports.
-- **The admin's 130 %.** The admin prototype keeps no Bigger text switch, so a 130 % pair sets its `bigtext` class
-  (the one its Dev panel toggles) after load.
 - **Masks are style tags.** Both sides' masks are added with `addStyleTag` before the shot, since the screenshot's own
   `style` option didn't reach the prototype page.
 - **The moment, held.** The page's first paint is the fixture, but its socket's hello is answered with the real room,
@@ -142,10 +140,10 @@ The phone and admin pairs (#2810):
   builds the room then, so a `?state=`'s own times (an undo window, an invite, your turn starting) read as made.
 - **Fonts.** The app's faces are injected as `block` on the app side too, so a cold page doesn't draw the fallback.
 - **Copy masks.** `PAIR_MASKS` also marks deliberate copy differences, each with its one-line reason.
-- **The wide axes** (WIDE.md's matrix). `PAIR_AXES` in `harness.ts` runs a screen's pairs again at 130 % text (`t130`:
-  the prototype's Bigger text, the app's `data-text`) and with the side panel open (`panel`: the strip's Line and
-  controls on both sides, from 1024 px up only), at the viewports it lists; `runsOf` makes the runs. Each WIDE
-  screen's PR adds its screen once it matches. `AXIS_KNOWN` names a run's known difference, one element: the run drops
+- **The wide axis** (WIDE.md's matrix). `PAIR_AXES` in `harness.ts` runs a screen's pairs again with the side panel
+  open (`panel`: the strip's Line and controls on both sides, from 1024 px up only), at the viewports it lists;
+  `runsOf` makes the runs. Each WIDE screen's PR adds its screen once it matches.
+  `AXIS_KNOWN` names a run's known difference, one element: the run drops
   it on both sides and compares the rest, so other drift still fails. `app C1b side panel opens` checks the panel step
   itself on Discover: both sides open it in the same box.
 - **A Dev switch.** A spec whose states all need the prototype's Dev panel (S-10) pairs the base routes its own
@@ -198,7 +196,7 @@ internal Docker network with no route out, as `probes.yml` does. A screen over i
 scroll, clipped text, split words, tap targets (44, TV 48), contrast against the nearest solid background, singer
 colour with a name, reduced motion, the motion budget (phone 400 ms, TV 1.5 s, per iteration, except
 `[data-motion-exception]`), main action in reach, focus ring, order and sheet title, and the copy words. The caller
-picks the viewports and `setBigText(page, true)` for 130 %. `quality.spec.ts` runs it on the prototypes at `?at=theo`
+picks the viewports. `quality.spec.ts` runs it on the prototypes at `?at=theo`
 and on one fixture per check (`quality-fixtures.ts`).
 
 Every run that includes `parity` writes `core/parity-report/index.html` (QA-07): one section per pair and viewport,

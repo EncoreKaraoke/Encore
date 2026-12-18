@@ -17,7 +17,7 @@ for (const rate of TV_RATES)
 		const ctx = await browser.newContext({ viewport: TV_VIEWPORT, deviceScaleFactor: 2 });
 		try {
 			const page = await ctx.newPage();
-			const q = frameQuery({ frame: 'tv', text: 100, phase: 'peak', reduceMotion: false, section: 'TV-notices' });
+			const q = frameQuery({ frame: 'tv', phase: 'peak', reduceMotion: false, section: 'TV-notices' });
 			await page.goto(`${gallery.baseURL}/components/enc/frame?${q}`, { waitUntil: 'networkidle' });
 			await page.locator('[data-case="queue"] [data-region="notice"]').waitFor();
 			expect(await tvPerf(page, { seconds: 5, rate, state: 'notices', testInfo })).toEqual([]);

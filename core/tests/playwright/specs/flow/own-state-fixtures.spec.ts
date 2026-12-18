@@ -24,13 +24,12 @@ test('C-10 Only you: people-empty shows the empty card with Show the join code, 
 	});
 });
 
-test('C-10-AT-10: packed is 14 rows; "Anne-Marie Kowalczyk" wraps with no sideways scroll at 320 × 130 %', async ({
+test('C-10-AT-10: packed is 14 rows; "Anne-Marie Kowalczyk" is whole with no sideways scroll at 320', async ({
 	room
 }) => {
 	const { guest } = await room.open('packed', { guest: '/room/people', host: '/room', tv: '/tv' });
 	const page = guest.page;
 	await page.setViewportSize({ width: 320, height: 640 });
-	await page.evaluate(() => (document.documentElement.style.fontSize = '130%'));
 	await expect(page.locator('[data-screen="C-10"] [data-person]')).toHaveCount(14);
 	const long = page.locator('[data-screen="C-10"] [data-person]').filter({ hasText: 'Anne-Marie Kowalczyk' });
 	await expect(long).toBeVisible();

@@ -1,5 +1,5 @@
 // C5 SEARCH FIELD AND CODE INPUT in the /components/enc gallery (02 C5, C-CODE-01, QA-08): what the field and the
-// room code boxes do with real keys and pastes. Every frame, text size, phase and motion setting, axe included, is the
+// room code boxes do with real keys and pastes. Every frame, phase and motion setting, axe included, is the
 // `component` project's job (DS-010).
 import { test, expect, type Page } from '@playwright/test';
 import { startGallery, type Gallery } from '../../world/gallery';
@@ -15,7 +15,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => gallery?.stop());
 
 const C5 = 'section#C5';
-const base: FrameParams = { frame: 'phone', text: 100, phase: 'peak', reduceMotion: false, section: 'C5' };
+const base: FrameParams = { frame: 'phone', phase: 'peak', reduceMotion: false, section: 'C5' };
 const row = (page: Page, s: string) => page.locator(`${C5} [data-state="${s}"]`);
 
 async function open(page: Page, q: FrameParams = base) {
@@ -109,7 +109,7 @@ test('C-CODE-01: pasting "PINE 42", "pine42" or a join URL fills PINE42', async 
 
 test('02 C5: the invalid code links its error line; the six boxes fit a 320 px phone', async ({ page }) => {
 	await page.setViewportSize({ width: 320, height: FRAMES.phone.height });
-	await open(page, { ...base, text: 130 });
+	await open(page);
 	const input = row(page, 'code-invalid').locator('input');
 	await expect(input).toHaveAttribute('aria-invalid', 'true');
 	// The error line first, then the format (R5-04).

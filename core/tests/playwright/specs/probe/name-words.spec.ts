@@ -1,5 +1,5 @@
 // #5804, RoT §3.9.8: a song, artist or playlist name wraps at its spaces and is never split inside a word. At 320 px
-// with the page's text at 130 % and 200 %, a word too wide for its line is cut with "…" instead, and the page never
+// a word too wide for its line is cut with "…" instead, and the page never
 // widens, and no name's text runs past its row or under the row's controls. Measured on the glyphs: a word whose
 // letters sit on two drawn lines is a split; letters a clipping box hides (an ellipsis or line-clamp cut) are not drawn.
 import { test, expect, type World } from '../../world/fixtures';
@@ -8,7 +8,7 @@ import type { Page } from '@playwright/test';
 test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
 // Fixture moments (parity pairs) whose rows carry the names: search rows, crate picks, line rows, playlists, the
-// duet invite, the ended facts and a night's recap cards. Each with a word main split at 200 %, which must show first.
+// duet invite, the ended facts and a night's recap cards. Each with a word in its names, which must show first.
 const SCREENS: [string, string, string][] = [
 	['G-06 results', '/search?at=arrive&q=valer&state=joined', 'Winehouse'],
 	['C-14 add songs', '/room/crates/belters/add?at=theo', 'Brightside'],
@@ -139,17 +139,13 @@ async function open(world: World, path: string): Promise<Page> {
 }
 
 for (const [name, path, word] of SCREENS) {
-	test(`#5804 ${name}: no word split at 320 × 130 % and 200 %`, async ({ world }) => {
+	test(`#5804 ${name}: no word split at 320`, async ({ world }) => {
 		const page = await open(world, path);
 		await expect(page.getByText(word).first()).toBeAttached();
-		const style = await page.addStyleTag({ content: 'html { font-size: 130% !important; }' });
-		for (const pct of [130, 200]) {
-			await style.evaluate((s, pct) => (s.textContent = `html { font-size: ${pct}% !important; }`), pct);
-			// Polled: the rows settle a frame after the text size changes.
-			await expect
-				.poll(() => measure(page), { message: `${path} at ${pct} %` })
-				.toEqual({ split: [], over: [], cut: [], wider: 0 });
-		}
+		// Polled: the rows settle a frame after the page lays out.
+		await expect
+			.poll(() => measure(page), { message: `${path} at 320` })
+			.toEqual({ split: [], over: [], cut: [], wider: 0 });
 	});
 }
 
@@ -162,9 +158,8 @@ const CUTS: [string, string, string][] = [
 ];
 
 for (const [name, path, target] of CUTS) {
-	test(`#5827 ${name}: a word wider than its line is cut with "…" at 320 × 200 %`, async ({ world }) => {
+	test(`#5827 ${name}: a word wider than its line is cut with "…" at 320`, async ({ world }) => {
 		const page = await open(world, path);
-		await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
 		const el = page.locator(target).first();
 		await el.evaluate((e, word) => (e.textContent = word), LONG);
 		// The check below passes on a word that fits, so first: the word's glyphs are wider than its item (a clipping

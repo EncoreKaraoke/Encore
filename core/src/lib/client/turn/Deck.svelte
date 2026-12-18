@@ -280,7 +280,6 @@
 	/* In the drawer's body (DL-BLD-205), which scrolls and pads it; the card's footer pins to that scroll's bottom. */
 	section {
 		width: 100%;
-		container: deck / inline-size;
 	}
 	.bd {
 		display: grid;
@@ -377,16 +376,6 @@
 			padding-inline: var(--enc-space-md);
 		}
 	}
-	:global(html[data-text='130']) .sign {
-		font-size: var(--enc-font-size-phone-heading);
-	}
-	:global(html[data-text='130']) .deck {
-		padding: var(--enc-space-lg) var(--enc-space-md);
-	}
-	:global(html[data-text='130']) .go {
-		margin-inline: calc(-1 * var(--enc-space-md));
-		padding-inline: var(--enc-space-md);
-	}
 	.together {
 		display: flex;
 		flex-wrap: wrap;
@@ -450,35 +439,12 @@
 		border-radius: 0 0 var(--enc-radius-lg) var(--enc-radius-lg);
 		background: linear-gradient(to bottom, transparent, var(--enc-color-surface-base) var(--enc-space-md));
 	}
-	/* #5402 (ruling A): in em, so it follows the text size. At 320 / 130 % only I'm ready is pinned and the links follow
-	   it in the card, so the song card isn't covered; at 200 % nothing is pinned. */
-	@container deck (width < 16em) {
-		.go {
-			display: contents;
-		}
-		.pin {
-			position: sticky;
-			bottom: 0;
-			margin-inline: calc(-1 * var(--enc-space-md));
-			padding: var(--enc-space-sm) var(--enc-space-md);
-			background: linear-gradient(to bottom, transparent, var(--enc-color-surface-base) var(--enc-space-sm));
-		}
-	}
-	/* 12em, not the page's 13em: the drawer's column is its padding narrower, and 320 at 130 % still pins (#5646). */
-	@container deck (width < 12em) {
-		.pin {
-			position: static;
-			margin-inline: 0;
-			padding: 0;
-			background: none;
-		}
-	}
 	.textrow {
 		display: flex;
 		flex-wrap: wrap;
 		justify-content: center;
 		column-gap: var(--enc-space-lg);
-		/* Wrapped (320 at 130 %), the links' 44 px targets stay apart: Leave the line is never a near miss (#5193). */
+		/* Wrapped, the links' 44 px targets stay apart: Leave the line is never a near miss (#5193). */
 		font-size: var(--enc-font-size-phone-small);
 		row-gap: calc(var(--enc-size-tap-min) - 1lh);
 	}

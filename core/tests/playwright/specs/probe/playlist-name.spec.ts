@@ -13,13 +13,12 @@ const openNew = async (page: Page) => {
 };
 
 test.describe('previewed', () => {
-	test('G-14-AT-01, AT-05, AT-11: at 320 and 130 % Create is in view; an empty name is the error plate; 24 is the cap', async ({
+	test('G-14-AT-01, AT-05, AT-11: at 320 Create is in view; an empty name is the error plate; 24 is the cap', async ({
 		world
 	}) => {
 		const page = await world.openPhone('Sam');
 		await page.setViewportSize({ width: 320, height: 640 });
 		await page.goto('/playlists');
-		await page.evaluate(() => (document.documentElement.dataset.text = '130'));
 		await page.getByRole('button', { name: 'New playlist' }).click();
 		const create = page.getByRole('button', { name: 'Create playlist' });
 		await expect(create).toBeInViewport({ ratio: 1 });

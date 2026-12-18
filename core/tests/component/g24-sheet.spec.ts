@@ -11,7 +11,7 @@ import { applyPalette, GIFEncoder, quantize } from '../playwright/world/motion-r
 import { startGallery, type Gallery } from '../playwright/world/gallery';
 import { joinOverHttp } from '../playwright/world/join';
 import { blockingFaces } from './faces';
-import { watchQuality, quality, formatFailures, setBigText } from '../parity/quality';
+import { watchQuality, quality, formatFailures } from '../parity/quality';
 import { en } from '$lib/copy/en';
 import type { LyricDoc } from '$lib/contract/state';
 
@@ -214,35 +214,11 @@ test.describe('the sheet', () => {
 		await expect(page.getByRole('menuitem')).toHaveCount(0);
 	});
 
-	test('at 320 × 640 and 130 % text, the row and ✕ are on screen', async ({ page }) => {
+	test('at 320 × 640, the row and ✕ are on screen', async ({ page }) => {
 		await page.setViewportSize(P320);
 		await open(page, '/turn?at=theo&state=singing');
-		await setBigText(page, true);
 		await expect(page.locator(`${SHEET} [data-region="turn-controls"]`)).toBeInViewport({ ratio: 1 });
 		await expect(close(page)).toBeInViewport({ ratio: 1 });
-	});
-
-	test('at 320 × 640 and 200 % text, the sheet scrolls to the row, and nothing overlaps', async ({ page }) => {
-		await page.setViewportSize(P320);
-		await open(page, '/turn?at=theo&state=singing');
-		await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
-		// ✕ is on screen as the sheet opens, with nothing scrolled: the singer can always leave.
-		expect(await page.locator(SHEET).evaluate((e) => e.scrollTop), 'not scrolled').toBe(0);
-		await expect(close(page)).toBeInViewport({ ratio: 1 });
-		const row = page.locator(`${SHEET} [data-region="turn-controls"]`);
-		await row.evaluate((e) => e.scrollIntoView({ block: 'center' }));
-		await expect(row).toBeInViewport({ ratio: 1 });
-		// Each part of the column in the flow (not the visually hidden status line) ends before the next starts.
-		const gaps = await page.locator(`${SHEET} .bd > *`).evaluateAll((els) => {
-			const parts = els.filter(
-				(e) => getComputedStyle(e).position !== 'absolute' && e.getBoundingClientRect().height > 1
-			);
-			return parts.slice(1).map((e, i) => ({
-				between: `${parts[i]!.className} / ${e.className}`,
-				gap: e.getBoundingClientRect().top - parts[i]!.getBoundingClientRect().bottom
-			}));
-		});
-		for (const g of gaps) expect(g.gap, g.between).toBeGreaterThanOrEqual(-0.5);
 	});
 });
 

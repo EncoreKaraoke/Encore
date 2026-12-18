@@ -5,7 +5,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { en } from '$lib/copy/en';
-import { quality, setBigText, watchQuality } from '../../../parity/quality';
+import { quality, watchQuality } from '../../../parity/quality';
 
 const CARD = '[data-region="host-card"]';
 const HUB = '[data-region="room-hub-areas"]';
@@ -14,7 +14,7 @@ const row = (page: Page, name: string) => page.locator(HUB).getByRole('link', { 
 const title = (page: Page) => page.locator('[data-region="room-head"] h1');
 
 /** This phone's G-35 settings, in its `enc-device` record, from the next load on (app.html's pre-paint script). */
-const prefs = (page: Page, p: { textSize?: 130; reduceMotion?: true }) =>
+const prefs = (page: Page, p: { reduceMotion?: true }) =>
 	page.addInitScript((patch) => {
 		const old = JSON.parse(localStorage.getItem('enc-device') ?? '{}') as Record<string, unknown>;
 		localStorage.setItem('enc-device', JSON.stringify({ ...old, ...patch, v: 1 }));
@@ -68,7 +68,7 @@ test.describe('previewed', () => {
 		['t768', 768, 1024],
 		['w1280', 1280, 800]
 	] as const)
-		test(`C-01-AT-02 at ${name}: quality(page) on each hub, t100 and t130; area rows ≥ 64 px, host-card buttons ≥ 44 px`, async ({
+		test(`C-01-AT-02 at ${name}: quality(page) on each hub; area rows ≥ 64 px, host-card buttons ≥ 44 px`, async ({
 			world
 		}) => {
 			const ana = await world.openPhone('Ana');
@@ -87,21 +87,18 @@ test.describe('previewed', () => {
 			];
 			for (const [hub, page, arrange, hasButton] of hubs) {
 				await arrange();
-				for (const big of [false, true]) {
-					await page.goto('/room');
-					await expect(page.locator(CARD)).toBeVisible();
-					await setBigText(page, big);
-					const at = `${hub}, t${big ? 130 : 100}`;
-					expect(await quality(page, opts), `${at}: quality`).toEqual([]);
-					// Non-empty, so the height checks can't pass on nothing: the split view still draws Tonight's moments.
-					const rows = await heights(page, `${HUB} :is(a, button)`);
-					expect(rows.length, `${at}: area rows drawn`).toBeGreaterThan(0);
-					for (const h of rows) expect(h, `${at}: an area row`).toBeGreaterThanOrEqual(64);
-					// The prototype's `btn mini`, `size.tap-min` (owner ruling, Dec 7).
-					const buttons = await heights(page, `${CARD} button`);
-					expect(buttons.length > 0, `${at}: host-card buttons drawn`).toBe(hasButton);
-					for (const h of buttons) expect(h, `${at}: a host-card button`).toBeGreaterThanOrEqual(44);
-				}
+				await page.goto('/room');
+				await expect(page.locator(CARD)).toBeVisible();
+				const at = hub;
+				expect(await quality(page, opts), `${at}: quality`).toEqual([]);
+				// Non-empty, so the height checks can't pass on nothing: the split view still draws Tonight's moments.
+				const rows = await heights(page, `${HUB} :is(a, button)`);
+				expect(rows.length, `${at}: area rows drawn`).toBeGreaterThan(0);
+				for (const h of rows) expect(h, `${at}: an area row`).toBeGreaterThanOrEqual(64);
+				// The prototype's `btn mini`, `size.tap-min` (owner ruling, Dec 7).
+				const buttons = await heights(page, `${CARD} button`);
+				expect(buttons.length > 0, `${at}: host-card buttons drawn`).toBe(hasButton);
+				for (const h of buttons) expect(h, `${at}: a host-card button`).toBeGreaterThanOrEqual(44);
 			}
 		});
 
@@ -332,9 +329,7 @@ test.describe('previewed', () => {
 		await expect(page).toHaveURL(/\/room$/);
 	});
 
-	test('C-01-AT-09: the side panel open stacks the page; at 130 % it splits from 1440, not at 1280', async ({
-		world
-	}) => {
+	test('C-01-AT-09: the side panel open stacks the page', async ({ world }) => {
 		const page = await world.openPhone('Jo');
 		await page.setViewportSize({ width: 1280, height: 800 });
 		await page.goto('/room');
@@ -345,18 +340,6 @@ test.describe('previewed', () => {
 		await expect(nav).toBeHidden();
 		await expect(title(page)).toHaveAccessibleName(en.room.hub.title);
 		await expect(row(page, en.room.turns.title)).toBeVisible();
-
-		const big = await world.openPhone('Kit');
-		await prefs(big, { textSize: 130 });
-		await big.setViewportSize({ width: 1280, height: 800 });
-		await big.goto('/room');
-		await expect(big.locator('html')).toHaveAttribute('data-text', '130');
-		const bigNav = big.getByRole('navigation', { name: en.room.shell.areasNav });
-		await expect(title(big)).toHaveAccessibleName(en.room.hub.title);
-		await expect(bigNav).toBeHidden();
-		await big.setViewportSize({ width: 1440, height: 900 });
-		await expect(bigNav).toBeVisible();
-		await expect(title(big)).toHaveAccessibleName(en.room.checks.heading);
 	});
 
 	// The PR's frames: ROOM_SHOTS=<dir> writes them; any other run skips this.
@@ -451,23 +434,20 @@ test.describe('previewed', () => {
 			}
 		});
 
-		// C-SET-04 (#4450): at 320, at 100 % and 130 %, every area value shows whole ("…" only past 20 characters); one
-		// that doesn't fit beside its label drops under it, never clipped to nothing (#4081's ellipsis was).
+		// C-SET-04 (#4450): at 320 every area value shows whole ("…" only past 20 characters); one that doesn't fit
+		// beside its label drops under it, never clipped to nothing (#4081's ellipsis was).
 		test('C-01: at 320 every area value shows whole, beside or under its label', async ({ world }) => {
 			const ana = await world.openPhone('Ana');
 			await ana.setViewportSize({ width: 320, height: 900 });
 			await ana.goto('/room?at=theo&host=me');
 			await expect(row(ana, en.room.areas.sound)).toBeVisible();
 			await ana.evaluate(() => document.fonts.ready);
-			for (const big of [false, true]) {
-				await setBigText(ana, big);
-				const v = await values(ana);
-				expect(v.map((x) => x.text)).toContain(en.room.areas.soundValue.tv);
-				expect(
-					v.filter((x) => x.cut || [...x.text].length > 21).map((x) => x.text),
-					`cut at 320 (big ${big})`
-				).toEqual([]);
-			}
+			const v = await values(ana);
+			expect(v.map((x) => x.text)).toContain(en.room.areas.soundValue.tv);
+			expect(
+				v.filter((x) => x.cut || [...x.text].length > 21).map((x) => x.text),
+				'cut at 320'
+			).toEqual([]);
 		});
 	});
 

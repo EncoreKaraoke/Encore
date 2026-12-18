@@ -16,7 +16,6 @@ const SIZES = {
 const SAVE = '[data-region="actions"] button';
 const field = (page: Page) => page.getByLabel('Your name', { exact: true });
 const slots = (page: Page) => page.getByRole('group', { name: 'Your colour' }).getByRole('button');
-const text130 = (page: Page) => page.evaluate(() => (document.documentElement.style.fontSize = '130%'));
 
 test.describe('previewed', () => {
 	test('G-30-AT-03, AT-07, AT-08: You → Name and colour; Space picks a slot, Enter saves; the toast, then /you shows the new name; Back skips /you/name', async ({
@@ -76,14 +75,13 @@ test.describe('previewed', () => {
 		await expect(sam).toHaveURL(/\/you\/name$/);
 	});
 
-	test('G-30-AT-01, AT-10, #5130: at 320 with 130 % text Save is in view without scrolling; offline it waits, a tap toasts, no reason line', async ({
+	test('G-30-AT-01, AT-10, #5130: at 320 Save is in view without scrolling; offline it waits, a tap toasts, no reason line', async ({
 		world
 	}) => {
 		const sam = await world.openPhone('Sam');
 		await sam.setViewportSize({ width: 320, height: 640 });
 		await sam.goto('/you/name');
 		await expect(field(sam)).toHaveValue('Sam');
-		await text130(sam);
 		await expect(sam.locator(SAVE)).toBeInViewport({ ratio: 1 });
 		expect(await sam.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 		await sam.context().setOffline(true);
@@ -111,7 +109,7 @@ test.describe('previewed', () => {
 		await expect(chip.locator('.avatar')).toHaveAttribute('style', /--c:\s*var\(--enc-color-singer-7\)/);
 	});
 
-	test('G-30-AT-02: quality at 320/390/768/1280 × 100/130 %; every slot is 48 px or more and named beside it', async ({
+	test('G-30-AT-02: quality at 320/390/768/1280; every slot is 48 px or more and named beside it', async ({
 		world
 	}) => {
 		test.setTimeout(120_000);
@@ -122,27 +120,21 @@ test.describe('previewed', () => {
 		const failures: string[] = [];
 		for (const [size, vp] of Object.entries(SIZES)) {
 			await sam.setViewportSize(vp);
-			for (const text of [100, 130] as const) {
-				await sam.evaluate((big) => {
-					if (big) document.documentElement.dataset.text = '130';
-					else delete document.documentElement.dataset.text;
-				}, text === 130);
-				await sam.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-				const wide = size === 'w1280';
-				const q = await quality(sam, {
-					surface: wide ? 'wide' : 'phone',
-					mainAction: SAVE,
-					// A slot's ring fades in over motion.duration.tap, and quality reads its first frame (still
-					// transparent); the ring is checked once settled below.
-					skip: ['focus'],
-					...(wide ? { encoreAllowed: [en.nav.brand] } : {})
-				});
-				if (q.length) failures.push(`${size} t${text}:\n${formatFailures(q)}`);
-				const small = await slots(sam).evaluateAll(
-					(bs) => bs.filter((b) => b.getBoundingClientRect().width < 48 || b.getBoundingClientRect().height < 48).length
-				);
-				if (small) failures.push(`${size} t${text}: ${small} slot buttons under 48 px`);
-			}
+			await sam.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+			const wide = size === 'w1280';
+			const q = await quality(sam, {
+				surface: wide ? 'wide' : 'phone',
+				mainAction: SAVE,
+				// A slot's ring fades in over motion.duration.tap, and quality reads its first frame (still
+				// transparent); the ring is checked once settled below.
+				skip: ['focus'],
+				...(wide ? { encoreAllowed: [en.nav.brand] } : {})
+			});
+			if (q.length) failures.push(`${size}:\n${formatFailures(q)}`);
+			const small = await slots(sam).evaluateAll(
+				(bs) => bs.filter((b) => b.getBoundingClientRect().width < 48 || b.getBoundingClientRect().height < 48).length
+			);
+			if (small) failures.push(`${size}: ${small} slot buttons under 48 px`);
 		}
 		expect(failures, failures.join('\n')).toEqual([]);
 		// The focus ring on a slot that isn't picked, from the keyboard, once its fade is done.

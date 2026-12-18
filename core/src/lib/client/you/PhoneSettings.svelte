@@ -1,6 +1,5 @@
 <!-- G-35 Phone settings (/you/phone): this phone's own, in the device store (01 §4.5) and never sent to the box
-  (AR-43), so every row works offline. Buzz when I'm next (disabled on a phone that can't buzz), Bigger text (the same
-  switch as You's), Reduce motion, and Bigger lyrics with its preview. Each toggle writes at once and adds no history
+  (AR-43), so every row works offline. Buzz when I'm next (disabled on a phone that can't buzz), Reduce motion, and Bigger lyrics with its preview. Each toggle writes at once and adds no history
   entry. -->
 <script module lang="ts">
 	// vite.config.ts `define`: true in dev and fixture builds only.
@@ -67,14 +66,6 @@
 
 		<SettingsGroup title={p.groupSeeing} level={2}>
 			<SettingsRow
-				label={t.you.home.bigText}
-				control={{
-					kind: 'toggle',
-					checked: device.textSize === 130,
-					onchange: async (v) => device.setTextSize(v ? 130 : 100)
-				}}
-			/>
-			<SettingsRow
 				label={p.rmLabel}
 				control={{ kind: 'toggle', checked: device.reduceMotion, onchange: async (v) => device.setReduceMotion(v) }}
 			/>
@@ -116,25 +107,10 @@
 		flex-direction: column;
 		gap: var(--enc-space-lg);
 	}
-	/* 320 and 130 %: the title steps down, as You's. */
+	/* 320: the title steps down, as You's. */
 	@media (width <= 22.5em) {
 		h1 {
 			font-size: var(--enc-font-size-phone-title);
-		}
-	}
-	@media (width < 64em) {
-		:global(html[data-text='130']) h1 {
-			font-size: var(--enc-font-size-phone-title);
-		}
-	}
-	/* 320 at 130 %: tighter gaps and no top inset, so Buzz and Bigger text stay clear of the Now bar at body text's
-	   17 px and 1.55 (G-35-AT-01, #2705). Below 22.5em: 360 keeps its spacing. */
-	@media (width < 22.5em) {
-		:global(html[data-text='130']) :is(.g35, .body) {
-			gap: var(--enc-space-sm);
-		}
-		:global(html[data-text='130']) .g35 {
-			padding-top: 0;
 		}
 	}
 	/* Tablet: the settings column, 1.8 phones, centred. Wide: at the content column's left edge, the title larger. */

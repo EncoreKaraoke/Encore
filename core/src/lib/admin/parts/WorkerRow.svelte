@@ -151,7 +151,7 @@
 		flex-wrap: wrap;
 		gap: var(--enc-space-2xs);
 	}
-	/* 320 px at 130 %: a badge wraps inside the row rather than push it wider. */
+	/* 320 px: a badge wraps inside the row rather than push it wider. */
 	.end :global(.tag),
 	.jobs :global(.tag) {
 		white-space: normal;

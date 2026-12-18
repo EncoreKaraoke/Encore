@@ -59,18 +59,12 @@ test.describe('previewed', () => {
 	}) => {
 		test.setTimeout(120_000);
 		const { page, worker } = await withTurn(world, 'Ana');
-		for (const [width, text] of [
-			[390, '100'],
-			[320, '100'],
-			[320, '130'],
-			[768, '100']
-		] as const) {
+		for (const width of [390, 320, 768]) {
 			await page.setViewportSize({ width, height: 760 });
 			await page.goto('/');
-			await page.evaluate((t) => (document.documentElement.dataset.text = t), text);
 			await expect(handle(page)).toBeVisible();
 			const [h, bar] = await Promise.all([handle(page).boundingBox(), page.locator(BAR).boundingBox()]);
-			const at = `at ${width} px, text ${text} %`;
+			const at = `at ${width} px`;
 			// Half a pixel for subpixel layout; anything past it is a band of the page the handle takes taps from.
 			expect(h!.y, `the handle's top ${at}`).toBeGreaterThanOrEqual(bar!.y - 0.5);
 			expect(h!.x, `the handle's left ${at}`).toBeGreaterThanOrEqual(bar!.x - 0.5);

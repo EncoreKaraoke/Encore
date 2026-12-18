@@ -283,13 +283,6 @@
 			display: inline;
 		}
 	}
-	/* R4B-21: at 320 with 130 % text only the brand word drops, so the bar stays one row (the prototype's 22em: 360 keeps
-	   it). */
-	@media (width < 22.5em) {
-		:global(html[data-text='130']) .word {
-			display: none;
-		}
-	}
 	@media (width >= 60em) {
 		/* The left nav is this shell's rail: the toaster's wide place starts past it (S-05 §3). */
 		.shell {

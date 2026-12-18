@@ -2,7 +2,7 @@
 // sizes, and the More and nav rows that open it.
 import type { Browser, Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
-import { formatFailures, quality, setBigText, watchQuality } from '../../../parity/quality';
+import { formatFailures, quality, watchQuality } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
 
 const a = t.admin.tags;
@@ -16,9 +16,9 @@ async function admin(world: World, browser: Browser, viewport: { width: number; 
 }
 
 const SIZES = [
-	{ name: 'p390', viewport: { width: 390, height: 844 }, text: 100 },
-	{ name: 'p320', viewport: { width: 320, height: 700 }, text: 130 },
-	{ name: 'l1280', viewport: { width: 1280, height: 800 }, text: 100 }
+	{ name: 'p390', viewport: { width: 390, height: 844 } },
+	{ name: 'p320', viewport: { width: 320, height: 700 } },
+	{ name: 'l1280', viewport: { width: 1280, height: 800 } }
 ] as const;
 
 test.describe('a library with tagged songs', () => {
@@ -27,7 +27,7 @@ test.describe('a library with tagged songs', () => {
 	test.use({ madeSongs: 3, madeTags: [[['upbeat', 'disco', 'singalong'], [], ['ballad']], { scope: 'test' }] });
 
 	for (const size of SIZES)
-		test(`A-22 at ${size.name}, text ${size.text} %: each tagged song and its chips, Later, quality(page)`, async ({
+		test(`A-22 at ${size.name}: each tagged song and its chips, Later, quality(page)`, async ({
 			world,
 			browser
 		}, testInfo) => {
@@ -41,10 +41,9 @@ test.describe('a library with tagged songs', () => {
 			await expect(rows.nth(0)).toContainText('Song 0');
 			for (const chip of ['upbeat', 'disco', 'singalong']) await expect(rows.nth(0).getByText(chip)).toBeVisible();
 			await expect(rows.nth(1)).toContainText('Song 2');
-			if (size.text === 130) await setBigText(page, true);
 			const failures = await quality(page, { surface: 'admin' });
 			expect(failures, formatFailures(failures)).toEqual([]);
-			await page.screenshot({ path: testInfo.outputPath(`a22-${size.name}-t${size.text}.png`), fullPage: true });
+			await page.screenshot({ path: testInfo.outputPath(`a22-${size.name}.png`), fullPage: true });
 		});
 });
 

@@ -1,4 +1,4 @@
-// A-07 Workers (#2082) on a real fixture build: AT-01 to AT-06, quality(page) at the 7 sizes, and
+// A-07 Workers (#2082) on a real fixture build: AT-01 to AT-06, quality(page) at the 5 sizes, and
 // the worker token's guard: only its last 4 characters ever reach the page, its HTML or the admin snapshot, and only an
 // admin gets either. shortcut: AT-04 connects a worker that takes no stems jobs; turning a worker's stems off is A-08's
 // flow, which isn't built.
@@ -6,7 +6,7 @@ import type { Browser, Page } from '@playwright/test';
 import { join } from 'node:path';
 import { test, expect, type World } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
-import { formatFailures, quality, setBigText, watchQuality } from '../../../parity/quality';
+import { formatFailures, quality, watchQuality } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
 
 const w = t.admin.workers;
@@ -152,17 +152,13 @@ test('A-07-AT-05: a worker going away flips its row to Offline within 1 s, and t
 	}
 });
 
-test('A-07-AT-06: at 320 × 640 at 130 % nothing scrolls sideways and the first row is in view', async ({
-	world,
-	browser
-}) => {
+test('A-07-AT-06: at 320 × 640 nothing scrolls sideways and the first row is in view', async ({ world, browser }) => {
 	const page = await admin(world, browser, { width: 320, height: 640 });
 	await page.goto('/admin/workers?at=theo');
-	await setBigText(page, true);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 	const first = (await rows(page).first().boundingBox())!;
 	expect(first.y).toBeLessThan(640);
-	if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a07-p320-t130.png') });
+	if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a07-p320.png') });
 });
 
 test.describe('on a box without the preview (ENC-ADMA-090)', () => {
@@ -176,23 +172,20 @@ test.describe('on a box without the preview (ENC-ADMA-090)', () => {
 });
 
 const SIZES = [
-	{ name: 'p320', viewport: { width: 320, height: 640 }, text: 100 },
-	{ name: 'p320', viewport: { width: 320, height: 640 }, text: 130 },
-	{ name: 'p390', viewport: PHONE, text: 100 },
-	{ name: 'p390', viewport: PHONE, text: 130 },
-	{ name: 'l1024', viewport: { width: 1024, height: 768 }, text: 100 },
-	{ name: 'l1280', viewport: LAPTOP, text: 100 },
-	{ name: 'l1440', viewport: { width: 1440, height: 900 }, text: 100 }
+	{ name: 'p320', viewport: { width: 320, height: 640 } },
+	{ name: 'p390', viewport: PHONE },
+	{ name: 'l1024', viewport: { width: 1024, height: 768 } },
+	{ name: 'l1280', viewport: LAPTOP },
+	{ name: 'l1440', viewport: { width: 1440, height: 900 } }
 ] as const;
 
 for (const size of SIZES)
-	test(`A-07-AT-07 quality(page) at ${size.name}, text ${size.text} %`, async ({ world, browser }) => {
+	test(`A-07-AT-07 quality(page) at ${size.name}`, async ({ world, browser }) => {
 		const page = await admin(world, browser, size.viewport);
 		await watchQuality(page);
 		await page.goto('/admin/workers?at=theo');
 		await expect(heading(page)).toBeVisible();
-		if (size.text === 130) await setBigText(page, true);
 		const failures = await quality(page, { surface: 'admin' });
 		expect(failures, formatFailures(failures)).toEqual([]);
-		if (SHOTS) await page.screenshot({ path: join(SHOTS, `a07-${size.name}-t${size.text}.png`), fullPage: true });
+		if (SHOTS) await page.screenshot({ path: join(SHOTS, `a07-${size.name}.png`), fullPage: true });
 	});

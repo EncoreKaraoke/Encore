@@ -3,12 +3,13 @@ import { capOf, cardCompact, hostStateOf, opensInMin, skipActionOf } from '$lib/
 
 // ENC-NOW-305 (H-05 §4-§6): the drawer's room controls read off the party store.
 
-test('H-05-AT-15 C-DRW-05: compact only at The line on a short or 130 % screen, until ▾', () => {
-	const base = { at: 'line', on: true, expanded: false, innerHeight: 640, textSize: 100 } as const;
+test('H-05-AT-15 C-DRW-05: compact only at The line on a short screen, until ▾', () => {
+	const base = { at: 'line', on: true, expanded: false, innerHeight: 640 } as const;
 	expect(cardCompact(base)).toBe(true);
 	// Only a song's card: nothing on, or before the party starts, it stays whole (app.js `cmp`).
 	expect(cardCompact({ ...base, on: false })).toBe(false);
-	expect(cardCompact({ ...base, innerHeight: 844, textSize: 130 })).toBe(true);
+	expect(cardCompact({ ...base, innerHeight: 719 })).toBe(true);
+	expect(cardCompact({ ...base, innerHeight: 720 })).toBe(false);
 	expect(cardCompact({ ...base, innerHeight: 844 })).toBe(false);
 	expect(cardCompact({ ...base, expanded: true })).toBe(false);
 	// Never when opened at the song card.

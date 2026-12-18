@@ -150,13 +150,12 @@ test.describe('previewed', () => {
 		await alex.context().setOffline(false);
 	});
 
-	test('C-06-AT-01: at 320 with 130 % text the preview and Progress bar are in view, and every pill stays inside the preview', async ({
+	test('C-06-AT-01: at 320 the preview and Progress bar are in view, and every pill stays inside the preview', async ({
 		world
 	}) => {
 		const sam = await world.openPhone('Sam');
 		await sam.setViewportSize({ width: 320, height: 640 });
 		await openOnScreen(sam);
-		await sam.evaluate(() => (document.documentElement.style.fontSize = '130%'));
 		await expect(sam.locator(PREVIEW)).toBeInViewport();
 		await expect(toggle(sam, 'Progress bar')).toBeInViewport();
 		const frame = (await sam.locator(`${PREVIEW} figure`).boundingBox())!;

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { clearMeasured, fitCol, fitPasses, fitRow, measuredCount, setMeasureContext, textWidth } from '$lib/tv/fit';
 
 // ENC-TVF-005 (TV-10, TVS-14, TVS-15a; 04 §3): the measured fit's arithmetic against fake elements, the text cache and
-// the headcount tiers. The browser half (a real row at font scale 1.3, and no pass per frame) is tv-fit.spec.ts.
+// the headcount tiers. The browser half (a real row beside the host chip, and no pass per frame) is tv-fit.spec.ts.
 
 type Fake = HTMLElement & { w: number; h: number };
 const el = (w: number, h = 40): Fake => {

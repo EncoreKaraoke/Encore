@@ -184,7 +184,7 @@
 	}
 	h1 {
 		margin: 0;
-		/* phone.css's page title: a size down at 320 and at 130 %, as the prototype's `.top h2.big`. */
+		/* phone.css's page title: a size down at 320, as the prototype's `.top h2.big`. */
 		font-size: var(--enc-font-size-page-title);
 	}
 	h1:focus-visible {
@@ -221,8 +221,7 @@
 			padding-inline: max(var(--enc-space-xl), (100% - var(--enc-size-phone) * 1.8) / 2);
 		}
 	}
-	/* The split view (C-04 §3.1, C-01 §4): the area list on the left, its own scroller, then the page, with no Back.
-	   At 130 % text the column must be wider to split, since the query is in em. */
+	/* The split view (C-04 §3.1, C-01 §4): the area list on the left, its own scroller, then the page, with no Back. */
 	@container main (min-width: 55em) {
 		.split {
 			flex-direction: row;

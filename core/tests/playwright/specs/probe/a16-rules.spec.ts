@@ -1,12 +1,11 @@
 // A-16 Song-making rules (#2094) on a real build, on a real core: the two steppers (the row's own Saved, and the
 // cap's toast with its number), a cap that turns a phone away, ENCORE_MAX_PHONES making the row read-only, the bulk re-make through its
-// confirm, Better copies being A-09's field, the first stepper in view at 320 × 640 at 130 %, and who may reach it.
+// confirm, Better copies being A-09's field, the first stepper in view at 320 × 640, and who may reach it.
 // shortcut: AT-02's TV "The party is full" and AT-04's A-23 queue are their own screens' probes (T-01/full, #2099);
 // AT-07 parity runs in the parity project.
 import type { Browser, Locator, Page } from '@playwright/test';
 import { join } from 'node:path';
 import { test, expect, type World } from '../../world/fixtures';
-import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
 import { t as shared } from '$lib/copy';
 import { splitDots } from '$lib/copy/sep';
@@ -158,10 +157,9 @@ test.describe('the rules page', () => {
 		);
 	});
 
-	test('A-16-AT-06: the first stepper is in view at 320 × 640 at 130 %', async ({ world, browser }) => {
+	test('A-16-AT-06: the first stepper is in view at 320 × 640', async ({ world, browser }) => {
 		const page = await admin(world, browser, { width: 320, height: 640 });
 		await page.goto('/admin/rules');
-		await setBigText(page, true);
 		await expect(stepper(page, r.picking.label)).toBeInViewport();
 	});
 

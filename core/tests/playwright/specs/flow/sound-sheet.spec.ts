@@ -1,5 +1,5 @@
 // G-26 Key and guide on an ENCORE_FIXTURES=1 build: `?at=theo&state=singing` puts Sam's song on stage, and
-// Sam's phone on `/turn` shows Singing, whose Key and guide opens the sheet. Done in view at 320 × 130 %, focus on the
+// Sam's phone on `/turn` shows Singing, whose Key and guide opens the sheet. Done in view at 320, focus on the
 // title and back to its opener, Back closing it, Key + sending `play.key`, offline, the song ending under it (and Back
 // and Forward after that), and reduced motion.
 // The fixture's turn isn't the hub's, so the hub answers
@@ -47,12 +47,11 @@ async function withSheet(room: FlowRoom, page: Page, check: () => Promise<void>,
 	await check();
 }
 
-test('G-26-AT-01, AT-06: at 320 × 130 % Done is in view; focus opens on "Key and guide"; Escape closes back on Key and guide', async ({
+test('G-26-AT-01, AT-06: at 320 Done is in view; focus opens on "Key and guide"; Escape closes back on Key and guide', async ({
 	room
 }) => {
 	const page = await samOnTurn(room);
 	await page.setViewportSize({ width: 320, height: 640 });
-	await page.evaluate(() => (document.documentElement.dataset.text = '130'));
 	const opener = page.locator(SINGING).getByRole('button', { name: 'Key and guide' });
 	await withSheet(room, page, async () => {
 		const sheet = page.getByRole('dialog', { name: 'Key and guide' });
@@ -203,26 +202,24 @@ test('#5645: on a TV that cannot change the key, with a box that makes it, Key s
 });
 
 // The PR's frames: G26_SHOTS=<dir> writes them; any other run skips this.
-test('frames: the sheet at 390, at 320 × 130 % and as the wide dialog', async ({ room }) => {
+test('frames: the sheet at 390, at 320 and as the wide dialog', async ({ room }) => {
 	const dir = process.env.G26_SHOTS;
 	test.skip(!dir, 'G26_SHOTS not set');
 	const page = await samOnTurn(room);
-	for (const [w, h, text] of [
-		[390, 844, '100'],
-		[320, 640, '130'],
-		[1280, 800, '100']
+	for (const [w, h] of [
+		[390, 844],
+		[320, 640],
+		[1280, 800]
 	] as const) {
 		await page.setViewportSize({ width: w, height: h });
-		await page.evaluate((t) => (document.documentElement.dataset.text = t), text);
 		await withSheet(room, page, async () => {
 			await page.waitForTimeout(500);
-			await page.screenshot({ path: `${dir}/sound-${w}-t${text}.png` });
+			await page.screenshot({ path: `${dir}/sound-${w}.png` });
 			await page.keyboard.press('Escape');
 		});
 	}
-	// #5645: Key mid-song on a TV that plays made keys, at 320 × 130 %.
+	// #5645: Key mid-song on a TV that plays made keys, at 320.
 	await page.setViewportSize({ width: 320, height: 640 });
-	await page.evaluate(() => (document.documentElement.dataset.text = '130'));
 	for (const [name, state] of [
 		['making', 'singing,key-two,key-made'],
 		['unmade', 'singing,key-two,key-made,key-unmade']
@@ -232,7 +229,7 @@ test('frames: the sheet at 390, at 320 × 130 % and as the wide dialog', async (
 			page,
 			async () => {
 				await page.waitForTimeout(500);
-				await page.screenshot({ path: `${dir}/sound-made-${name}-320-t130.png` });
+				await page.screenshot({ path: `${dir}/sound-made-${name}-320.png` });
 			},
 			state
 		);

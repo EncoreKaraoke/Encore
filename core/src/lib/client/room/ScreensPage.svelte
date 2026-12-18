@@ -267,7 +267,7 @@
 	.card.problem {
 		border-color: var(--enc-color-status-warn-fg);
 	}
-	/* §3: the fix strip; at 320 / 130 % its button drops under the sentence. */
+	/* §3: the fix strip; at 320 its button drops under the sentence. */
 	.fix {
 		display: flex;
 		flex-wrap: wrap;

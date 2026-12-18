@@ -10,7 +10,6 @@ import { test, expect, type World } from '../../world/fixtures';
 import { readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import { toast } from '../../world/toast';
-import { setBigText } from '../../../parity/quality';
 import { attemptsCsv } from '$lib/server/jobs/metrics';
 import { t } from '$lib/copy/en-admin';
 import { splitDots } from '$lib/copy/sep';
@@ -65,13 +64,12 @@ test('A-23-AT-01: Stage GPU narrows the attempts, and the CSV is that filter, na
 	await expect(page.locator('[data-sonner-toast]').filter({ hasText: said })).toBeVisible();
 });
 
-test('A-23-AT-03: at 390 at 130 % the numbers come first, the rest folds, and each chart opens in a sheet', async ({
+test('A-23-AT-03: at 390 the numbers come first, the rest folds, and each chart opens in a sheet', async ({
 	world,
 	browser
 }) => {
 	const page = await admin(world, browser);
 	await page.goto('/admin/metrics');
-	await setBigText(page, true);
 	const first = page.locator('.facts dd').first();
 	await expect(first).toBeVisible();
 	expect((await first.boundingBox())!.y).toBeLessThanOrEqual(400);
@@ -199,7 +197,7 @@ test('A-23-AT-07: the filters are in the address, so a reload keeps them', async
 	await expect(page.getByRole('radio', { name: mt.filter.d30 })).toBeChecked();
 });
 
-test('A-23-AT-08, AT-09: the filter row reads at 1024, Download CSV is in view at 1280, the range within a scroll at 320 at 130 %', async ({
+test('A-23-AT-08, AT-09: the filter row reads at 1024, Download CSV is in view at 1280, the range within a scroll at 320', async ({
 	world,
 	browser
 }) => {
@@ -230,7 +228,6 @@ test('A-23-AT-08, AT-09: the filter row reads at 1024, Download CSV is in view a
 	expect(primary.x + primary.width, 'the date range runs under Worker').toBeLessThanOrEqual(worker.x);
 
 	await page.setViewportSize({ width: 320, height: 640 });
-	await setBigText(page, true);
 	const range = page.getByRole('radio', { name: mt.filter.today });
 	expect((await range.boundingBox())!.y).toBeLessThanOrEqual(2 * 640);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

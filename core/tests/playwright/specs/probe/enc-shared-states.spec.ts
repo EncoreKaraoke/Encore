@@ -1,10 +1,10 @@
 // C16 SHARED STATES in the /components/enc gallery (02 C16, QA-08): MomentShell, ConnectionBanner, the skeletons,
-// SlowLine and EmptyCard render at 390 and 1280, 100 and 130 %, three phases and motion on and off, with no
-// overflow, 44 px targets, readable text, a keyboard path and a still shimmer under reduced motion. axe (QA-09)
+// SlowLine and EmptyCard render at 390 and 1280, three phases and motion on and off, with no overflow, 44 px
+// targets, readable text, a keyboard path and a still shimmer under reduced motion. axe (QA-09)
 // runs over every section once DS-010 lands.
 import { test, expect, type Page } from '@playwright/test';
 import { startGallery, type Gallery } from '../../world/gallery';
-import { FRAMES, PHASES, TEXT_SIZES, frameQuery } from '$lib/gallery/enc/registry';
+import { FRAMES, PHASES, frameQuery } from '$lib/gallery/enc/registry';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -45,49 +45,48 @@ function contrasts(page: Page, selector: string) {
 	});
 }
 
-test('QA-08: every C16 section, at 390 and 1280, 100 and 130 %, three phases, motion on and off', async ({ page }) => {
+test('QA-08: every C16 section, at 390 and 1280, three phases, motion on and off', async ({ page }) => {
 	test.setTimeout(300_000);
 	const seen: string[] = [];
 	page.on('pageerror', (e) => seen.push(e.message));
 	await gallery.open(page, '/components/enc/frame?section=C16', 'section#C16');
 	for (const frame of ['phone', 'wide'] as const) {
 		await page.setViewportSize({ width: FRAMES[frame].width, height: FRAMES[frame].height });
-		for (const text of TEXT_SIZES)
-			for (const phase of PHASES)
-				for (const reduceMotion of [false, true])
-					for (const section of SECTIONS) {
-						const q = { frame, text, phase, reduceMotion, section };
-						await open(page, q);
-						const at = frameQuery(q);
-						const width = await page.evaluate(() => document.documentElement.clientWidth);
-						const s = page.locator(`section#${section}`);
-						// A shelf's rail runs past the edge on purpose (it scrolls sideways when real), so its tiles are left out.
-						const boxes = await s.locator('button, h1, h2, h3, p, .sk:not(.rail *)').evaluateAll((els) =>
-							els.map((el) => {
-								const r = el.getBoundingClientRect();
-								return {
-									tag: el.tagName,
-									w: r.width,
-									h: r.height,
-									right: r.right,
-									overflowX: el.scrollWidth > el.clientWidth + 1
-								};
-							})
-						);
-						for (const b of boxes) {
-							expect(b.right, `${at} ${b.tag}`).toBeLessThanOrEqual(width);
-							if (b.tag === 'BUTTON') {
-								expect(b.w, at).toBeGreaterThanOrEqual(44);
-								expect(b.h, at).toBeGreaterThanOrEqual(44);
-							}
-							// A skeleton clips its own shimmer band by design; a paragraph wraps.
-							if (b.tag !== 'P' && b.tag !== 'SPAN') expect(b.overflowX, `${at} ${b.tag}`).toBe(false);
+		for (const phase of PHASES)
+			for (const reduceMotion of [false, true])
+				for (const section of SECTIONS) {
+					const q = { frame, phase, reduceMotion, section };
+					await open(page, q);
+					const at = frameQuery(q);
+					const width = await page.evaluate(() => document.documentElement.clientWidth);
+					const s = page.locator(`section#${section}`);
+					// A shelf's rail runs past the edge on purpose (it scrolls sideways when real), so its tiles are left out.
+					const boxes = await s.locator('button, h1, h2, h3, p, .sk:not(.rail *)').evaluateAll((els) =>
+						els.map((el) => {
+							const r = el.getBoundingClientRect();
+							return {
+								tag: el.tagName,
+								w: r.width,
+								h: r.height,
+								right: r.right,
+								overflowX: el.scrollWidth > el.clientWidth + 1
+							};
+						})
+					);
+					for (const b of boxes) {
+						expect(b.right, `${at} ${b.tag}`).toBeLessThanOrEqual(width);
+						if (b.tag === 'BUTTON') {
+							expect(b.w, at).toBeGreaterThanOrEqual(44);
+							expect(b.h, at).toBeGreaterThanOrEqual(44);
 						}
-						const shimmer = await s
-							.locator('.sk')
-							.evaluateAll((els) => els.map((el) => getComputedStyle(el, '::after').animationDuration));
-						for (const d of shimmer) expect(d === '0s', at).toBe(reduceMotion);
+						// A skeleton clips its own shimmer band by design; a paragraph wraps.
+						if (b.tag !== 'P' && b.tag !== 'SPAN') expect(b.overflowX, `${at} ${b.tag}`).toBe(false);
 					}
+					const shimmer = await s
+						.locator('.sk')
+						.evaluateAll((els) => els.map((el) => getComputedStyle(el, '::after').animationDuration));
+					for (const d of shimmer) expect(d === '0s', at).toBe(reduceMotion);
+				}
 	}
 	expect(seen).toEqual([]);
 });
@@ -95,7 +94,7 @@ test('QA-08: every C16 section, at 390 and 1280, 100 and 130 %, three phases, mo
 test('C-SKE-01: every skeleton group is hidden from AT beside a status label, and its shimmer keyframes exist', async ({
 	page
 }) => {
-	await open(page, { frame: 'phone', text: 100, phase: 'peak', reduceMotion: false, section: 'Skeletons' });
+	await open(page, { frame: 'phone', phase: 'peak', reduceMotion: false, section: 'Skeletons' });
 	// The seven fixed shapes (S-04 added story, settings and a second shelf and rows variant). The Loading demos below
 	// them add groups only once their 300 ms gate has passed, so they are left out of the count.
 	const groups = page.locator('section#Skeletons [data-state]:not([data-state^="discover"]) .group');
@@ -121,7 +120,7 @@ test('C-SKE-01: every skeleton group is hidden from AT beside a status label, an
 test('C-MOM-02: the banner is in flow and no live region (#5253); Try again is a 44 px button the keyboard reaches', async ({
 	page
 }) => {
-	await open(page, { frame: 'phone', text: 100, phase: 'peak', reduceMotion: false, section: 'ConnectionBanner' });
+	await open(page, { frame: 'phone', phase: 'peak', reduceMotion: false, section: 'ConnectionBanner' });
 	const inLine = page.locator('[data-state="offline"] [data-region="conn-banner"]');
 	await expect(inLine).toHaveText(/^\s*Reconnecting…\s*Try again\s*$/);
 	await expect(page.locator('[data-state="back"] [data-region="conn-banner"]')).toHaveText('Connected again');
@@ -141,7 +140,7 @@ test('C-MOM-01: the column is 1.3 phones wide on wide screens; regions are named
 	page
 }) => {
 	await page.setViewportSize({ width: 1280, height: 800 });
-	await open(page, { frame: 'wide', text: 100, phase: 'peak', reduceMotion: false, section: 'MomentShell' });
+	await open(page, { frame: 'wide', phase: 'peak', reduceMotion: false, section: 'MomentShell' });
 	const shell = page.locator('[data-state="error"] [data-region="moment"]');
 	await expect(shell.locator('[data-region="moment-head"]')).toBeAttached();
 	await expect(shell.locator('[data-region="moment-actions"]')).toBeAttached();
@@ -160,9 +159,9 @@ test('C-MOM-01: the column is 1.3 phones wide on wide screens; regions are named
 		'Waiting for the box'
 	);
 	for (const r of await contrasts(page, 'section#MomentShell :is(h1, h2, p)')) expect(r).toBeGreaterThanOrEqual(4.5);
-	await open(page, { frame: 'phone', text: 100, phase: 'peak', reduceMotion: false, section: 'EmptyCard' });
+	await open(page, { frame: 'phone', phase: 'peak', reduceMotion: false, section: 'EmptyCard' });
 	for (const r of await contrasts(page, 'section#EmptyCard :is(h3, p)')) expect(r).toBeGreaterThanOrEqual(4.5);
-	await open(page, { frame: 'phone', text: 100, phase: 'peak', reduceMotion: false, section: 'ConnectionBanner' });
+	await open(page, { frame: 'phone', phase: 'peak', reduceMotion: false, section: 'ConnectionBanner' });
 	for (const r of await contrasts(page, 'section#ConnectionBanner [data-region="conn-banner"] p'))
 		expect(r).toBeGreaterThanOrEqual(4.5);
 });
@@ -175,7 +174,7 @@ test('S-04: a skeleton waits 300 ms before it shows (gate claim 12)', async ({ p
 				w.shownAt = performance.now();
 		}).observe(document, { subtree: true, attributes: true, childList: true });
 	});
-	await open(page, { frame: 'phone', text: 100, phase: 'peak', reduceMotion: false, section: 'C16' });
+	await open(page, { frame: 'phone', phase: 'peak', reduceMotion: false, section: 'C16' });
 	const mountedAt = await page.evaluate(() => performance.getEntriesByType('navigation')[0]!.duration);
 	await expect.poll(() => page.evaluate(() => (window as unknown as { shownAt?: number }).shownAt)).toBeDefined();
 	const shownAt = await page.evaluate(() => (window as unknown as { shownAt: number }).shownAt);

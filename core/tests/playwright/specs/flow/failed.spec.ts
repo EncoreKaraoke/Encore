@@ -1,6 +1,6 @@
 // G-25 Song didn't play on an ENCORE_FIXTURES=1 build: `?at=theo&state=failed` puts Sam's Valerie on stage, failed,
 // so Sam's phone on `/turn` shows Song didn't play. The plate, Sing Jolene instead, Pick another song (Discover in
-// swap mode, pushed), the yielded turn, 320 × 130 %, keyboard, offline, and no motion.
+// swap mode, pushed), the yielded turn, 320 px, keyboard, offline, and no motion.
 import type { Page } from '@playwright/test';
 import { test, expect, type FlowRoom } from '../../world/flow-room';
 import { expectOfflineTap } from '../../world/toast';
@@ -96,10 +96,9 @@ test('G-25 §5: a turn yielded while picking (still first in the line) shows the
 	});
 });
 
-test('G-25-AT-01: at 320 × 130 % Pick another song and Try this one again are in view', async ({ room }) => {
+test('G-25-AT-01: at 320 Pick another song and Try this one again are in view', async ({ room }) => {
 	const page = await samOnTurn(room);
 	await page.setViewportSize({ width: 320, height: 640 });
-	await page.evaluate(() => (document.documentElement.dataset.text = '130'));
 	const screen = page.locator(FAILED);
 	await whileFailed(room, page, 'failed', async () => {
 		await expect(screen.getByRole('button', { name: 'Pick another song' })).toBeInViewport({ ratio: 1 });

@@ -237,6 +237,10 @@
 		display: grid;
 		gap: var(--enc-space-base);
 	}
+	/* showPlate's scroll lands on a whole pixel: a margin keeps the plate's last subpixel off the sheet's edge. */
+	.form :global(#pwPlate) {
+		scroll-margin-bottom: var(--enc-space-xs);
+	}
 	.field {
 		display: grid;
 		gap: var(--enc-space-xs);

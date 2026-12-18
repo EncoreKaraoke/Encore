@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { repoRoot } from '../../world/core';
 import { startGallery, type Gallery } from '../../world/gallery';
-import { DUE, FRAMES, PHASES, TEXT_SIZES, frameQuery, type FrameName } from '$lib/gallery/enc/registry';
+import { DUE, FRAMES, PHASES, frameQuery, type FrameName } from '$lib/gallery/enc/registry';
 
 /** Each section file's declared surfaces, read off its `meta`; a DUE id with no file is pending and shows everywhere. */
 function declaredSurfaces(): Map<string, string[]> {
@@ -55,9 +55,7 @@ function errors(page: Page): string[] {
 	return seen;
 }
 
-test('DS-25: every frame × text × phase × motion combination renders every section with no JS error', async ({
-	page
-}) => {
+test('DS-25: every frame × phase × motion combination renders every section with no JS error', async ({ page }) => {
 	test.setTimeout(180_000);
 	const seen = errors(page);
 	await gallery.open(page, '/components/enc/frame', '[data-section="C1"]');
@@ -65,32 +63,20 @@ test('DS-25: every frame × text × phase × motion combination renders every se
 		await page.setViewportSize({ width: FRAMES[frame].width, height: FRAMES[frame].height });
 		// A section this frame shows: C1 is app-only, so waiting on it in the TV frame never resolved.
 		const first = `[data-section="${shownIn(frame)[0]}"]`;
-		for (const text of TEXT_SIZES)
-			for (const phase of PHASES)
-				for (const reduceMotion of [false, true]) {
-					const q = frameQuery({ frame, text, phase, reduceMotion, section: null });
-					await page.goto(`${gallery.baseURL}/components/enc/frame?${q}`, { waitUntil: 'networkidle' });
-					await page.locator(first).waitFor({ timeout: 10_000 });
-					const root = page.locator('html');
-					await expect(root, q).toHaveAttribute('data-phase', phase);
-					if (text === 130) await expect(root, q).toHaveAttribute('data-text', '130');
-					else await expect(root, q).not.toHaveAttribute('data-text');
-					if (reduceMotion) await expect(root, q).toHaveAttribute('data-motion', 'reduce');
-					else await expect(root, q).not.toHaveAttribute('data-motion');
-					const ids = await page.locator('[data-section]').evaluateAll((els) => els.map((e) => e.id));
-					expect(ids, q).toEqual(shownIn(frame));
-				}
+		for (const phase of PHASES)
+			for (const reduceMotion of [false, true]) {
+				const q = frameQuery({ frame, phase, reduceMotion, section: null });
+				await page.goto(`${gallery.baseURL}/components/enc/frame?${q}`, { waitUntil: 'networkidle' });
+				await page.locator(first).waitFor({ timeout: 10_000 });
+				const root = page.locator('html');
+				await expect(root, q).toHaveAttribute('data-phase', phase);
+				if (reduceMotion) await expect(root, q).toHaveAttribute('data-motion', 'reduce');
+				else await expect(root, q).not.toHaveAttribute('data-motion');
+				const ids = await page.locator('[data-section]').evaluateAll((els) => els.map((e) => e.id));
+				expect(ids, q).toEqual(shownIn(frame));
+			}
 	}
 	expect(seen).toEqual([]);
-});
-
-test('DS-25: 130 % text grows the frame root font size; 100 % leaves it alone', async ({ page }) => {
-	const size = async (text: 100 | 130) => {
-		await page.goto(`${gallery.baseURL}/components/enc/frame?text=${text}`, { waitUntil: 'networkidle' });
-		await page.locator('[data-section="C1"]').waitFor();
-		return page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
-	};
-	expect((await size(130)) / (await size(100))).toBeCloseTo(1.3, 2);
 });
 
 test('DS-25: ?section= shows one anchored section', async ({ page }) => {
@@ -123,10 +109,9 @@ test('DS-25, DL-BLD-08: the index frame is 390 / 1280 for app parts and 960 × 5
 	expect((await box())[0]).toBe(1280);
 	await page.getByRole('button', { name: /^TV/ }).click();
 	expect(await box()).toEqual([960, 540]);
-	await page.getByRole('button', { name: '1.3' }).click();
 	await page.getByRole('button', { name: 'late' }).click();
 	await page.getByRole('button', { name: 'Reduce motion' }).click();
-	await expect(frame).toHaveAttribute('src', /frame=tv&text=130&phase=late&motion=reduce/);
+	await expect(frame).toHaveAttribute('src', /frame=tv&phase=late&motion=reduce/);
 	const inner = page.frameLocator('iframe[data-frame]');
 	await expect(inner.locator('html')).toHaveAttribute('data-phase', 'late');
 	await expect(inner.locator('[data-section="C11"]')).toBeAttached();

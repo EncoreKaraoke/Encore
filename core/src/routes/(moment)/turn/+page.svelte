@@ -485,11 +485,5 @@
 		:global(main[data-region='turn']:has(~ .dock [data-region='nav'])) {
 			padding-left: var(--enc-size-rail-icon);
 		}
-		:global(html[data-text='130']) .dock {
-			--enc-rail-w: calc(var(--enc-size-rail-icon) * 1.3);
-		}
-		:global(html[data-text='130'] main[data-region='turn']:has(~ .dock [data-region='nav'])) {
-			padding-left: calc(var(--enc-size-rail-icon) * 1.3);
-		}
 	}
 </style>

@@ -1,6 +1,6 @@
 // ENC-YOU-132 (G-32 Set or change password; D-34, DL-BLD-42): the sheet over G-31 on a real build, previewed
 // (DL-BLD-58), through the real D-34 routes: set (a username and the password twice), change (the current password,
-// other phones signed out), the Username sheet, the checks, the keyboard, reduced motion, 320 × 130 % and quality().
+// other phones signed out), the Username sheet, the checks, the keyboard, reduced motion, 320 and quality().
 // shortcut: `?state=kept` / `state=login` are reached through the real routes (Keep on, a first save), and AT-04's
 // parity pairs run once the parity harness joins a phone.
 import type { Page } from '@playwright/test';
@@ -40,7 +40,7 @@ const save = (page: Page) => sheet(page).getByRole('button', { name: p.save }).c
 const uniq = () => `sam${Date.now().toString(36)}`;
 
 test.describe('previewed', () => {
-	test('G-32-AT-01, AT-02, AT-03: Save in view at 320 × 130 %; quality() at four widths × 100 and 130 %; the URL, Back and Forward', async ({
+	test('G-32-AT-01, AT-02, AT-03: Save in view at 320; quality() at four widths; the URL, Back and Forward', async ({
 		world
 	}) => {
 		const page = await keptSam(world);
@@ -50,30 +50,25 @@ test.describe('previewed', () => {
 			[390, 844],
 			[768, 1024],
 			[1280, 800]
-		] as const)
-			for (const big of [false, true]) {
-				await page.setViewportSize({ width, height });
-				await page.goto('/you/account');
-				await page.evaluate((on) => {
-					if (on) document.documentElement.dataset.text = '130';
-					else delete document.documentElement.dataset.text;
-				}, big);
-				await openSheet(page, a.loginElsewhere);
-				if (width === 320 && big) {
-					await expect(sheet(page).getByRole('button', { name: p.save })).toBeInViewport({ ratio: 1 });
-					await page.screenshot({ path: test.info().outputPath('g32-set-p320-t130.png') });
-				}
-				if (width === 1280 && !big) await page.screenshot({ path: test.info().outputPath('g32-set-w1280.png') });
-				const opts = width >= 1024 ? { encoreAllowed: ['Encore'] } : {};
-				expect(await quality(page, opts), `${width} at ${big ? 130 : 100} %`).toEqual([]);
-				// C5: no field under 16 px.
-				for (const size of await sheet(page)
-					.locator('input')
-					.evaluateAll((els) => els.map((e) => parseFloat(getComputedStyle(e).fontSize))))
-					expect(size).toBeGreaterThanOrEqual(16);
-				await page.keyboard.press('Escape');
-				await expect(sheet(page)).toHaveCount(0);
+		] as const) {
+			await page.setViewportSize({ width, height });
+			await page.goto('/you/account');
+			await openSheet(page, a.loginElsewhere);
+			if (width === 320) {
+				await expect(sheet(page).getByRole('button', { name: p.save })).toBeInViewport({ ratio: 1 });
+				await page.screenshot({ path: test.info().outputPath('g32-set-p320.png') });
 			}
+			if (width === 1280) await page.screenshot({ path: test.info().outputPath('g32-set-w1280.png') });
+			const opts = width >= 1024 ? { encoreAllowed: ['Encore'] } : {};
+			expect(await quality(page, opts), String(width)).toEqual([]);
+			// C5: no field under 16 px.
+			for (const size of await sheet(page)
+				.locator('input')
+				.evaluateAll((els) => els.map((e) => parseFloat(getComputedStyle(e).fontSize))))
+				expect(size).toBeGreaterThanOrEqual(16);
+			await page.keyboard.press('Escape');
+			await expect(sheet(page)).toHaveCount(0);
+		}
 		// AT-03: the sheet's own URL; Back closes it on /you/account; Forward reopens it, its fields empty.
 		await page.setViewportSize({ width: 390, height: 844 });
 		await openSheet(page, a.loginElsewhere);
@@ -126,16 +121,14 @@ test.describe('previewed', () => {
 		await save(page);
 		await expect(plate).toContainText(p.matchTitle);
 		await expect(sheet(page).getByLabel(en.join.login.password, { exact: true })).toBeFocused();
-		// #5362 at 320 and 130 %, where the footer hid it: the plate is scrolled into view.
+		// #5362 at 320 × 568, where the footer hid it: the plate is scrolled into view.
 		const size = page.viewportSize()!;
 		await page.setViewportSize({ width: 320, height: 568 });
-		await page.evaluate(() => (document.documentElement.dataset.text = '130'));
 		await fill(page, { [en.join.login.password]: 'abc', [p.pw2]: 'abc' });
 		await save(page);
 		await expect(plate).toContainText(p.shortTitle);
 		await expect(plate).toBeInViewport({ ratio: 1 });
-		await page.screenshot({ path: test.info().outputPath('g32-short-p320-t130.png') });
-		await page.evaluate(() => delete document.documentElement.dataset.text);
+		await page.screenshot({ path: test.info().outputPath('g32-short-p320.png') });
 		await page.setViewportSize(size);
 		expect(seen.filter((s) => s.includes('/api/me/password'))).toHaveLength(0);
 		// AT-06 with AT-08's Enter: valid twice, Enter in Type it again saves.

@@ -1,5 +1,5 @@
-// #2705 (G-29-AT-01, G-31-AT-01, G-35-AT-01): at 320 × 640 and 130 % text, each You page's first controls are in view
-// without scrolling and clear of the Now bar, which is fixed over the page's foot (toBeInViewport doesn't see it).
+// #2705 (G-29-AT-01, G-31-AT-01, G-35-AT-01): at 320 × 640, each You page's first controls are in view without
+// scrolling and clear of the Now bar, which is fixed over the page's foot (toBeInViewport doesn't see it).
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { en } from '$lib/copy/en';
@@ -12,20 +12,11 @@ async function clearOfNowBar(page: Page, control: Locator, what: string): Promis
 }
 
 test.describe('previewed', () => {
-	test("at 320 × 130 % the Now bar covers none of You's, Account's or Phone settings' first controls", async ({
-		world
-	}) => {
+	test("at 320 the Now bar covers none of You's, Account's or Phone settings' first controls", async ({ world }) => {
 		const page = await world.openPhone('Sam');
 		await page.setViewportSize({ width: 320, height: 640 });
-		await page.goto('/you');
-		// Bigger text the way the phone sets it, so every page loads at 130 % from its first paint.
-		await page.evaluate(() => {
-			const d = JSON.parse(localStorage.getItem('enc-device') ?? '{}') as Record<string, unknown>;
-			localStorage.setItem('enc-device', JSON.stringify({ ...d, v: 1, textSize: 130 }));
-		});
 
 		await page.goto('/you');
-		await expect(page.locator('html')).toHaveAttribute('data-text', '130');
 		const you = page.locator('[data-screen="G-29"]');
 		await clearOfNowBar(page, you.getByRole('link', { name: new RegExp(en.room.hub.title) }), 'Room settings');
 
@@ -35,8 +26,8 @@ test.describe('previewed', () => {
 
 		await page.goto('/you/phone');
 		const phone = page.locator('[data-screen="G-35"]');
-		for (const label of [en.you.phone.buzzLabel, en.you.home.bigText])
+		for (const label of [en.you.phone.buzzLabel, en.you.phone.rmLabel])
 			await clearOfNowBar(page, phone.getByRole('switch', { name: label }).locator('.tgl'), label);
-		await page.screenshot({ path: test.info().outputPath('you-phone-p320-t130.png') });
+		await page.screenshot({ path: test.info().outputPath('you-phone-p320.png') });
 	});
 });

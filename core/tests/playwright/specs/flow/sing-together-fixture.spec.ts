@@ -188,17 +188,12 @@ test("G-28 (#3706, the #3740 review): with the phone 30 s ahead, the chip still 
 // (`#who/islands`, `#invite`) are compared from these frames for now.
 const PROTO = join(process.cwd(), 'tests/parity/design/prototypes/app/client/index.html');
 const SIZES = [
-	['p390-t100', 390, 844, null],
-	['p390-t130', 390, 844, '130'],
-	['p320-t100', 320, 640, null],
-	['p320-t130', 320, 640, '130'],
-	['w1280', 1280, 800, null]
+	['p390', 390, 844],
+	['p320', 320, 640],
+	['w1280', 1280, 800]
 ] as const;
 
-test('frames: Who with and the invite, prototype and app, at p390/p320 × t100/t130 and w1280', async ({
-	room,
-	browser
-}) => {
+test('frames: Who with and the invite, prototype and app, at p390, p320 and w1280', async ({ room, browser }) => {
 	const dir = process.env.G28_SHOTS;
 	test.skip(!dir, 'G28_SHOTS not set');
 	const proto = await (await browser.newContext()).newPage();
@@ -209,13 +204,9 @@ test('frames: Who with and the invite, prototype and app, at p390/p320 × t100/t
 	const { guest } = await room.open('theo', { guest: '/search', host: '/search', tv: '/tv' });
 	for (const [name, path, state, hash, sel] of cases) {
 		await guest.page.goto(path);
-		for (const [size, w, h, text] of SIZES) {
+		for (const [size, w, h] of SIZES) {
 			await guest.page.setViewportSize({ width: w, height: h });
 			await proto.setViewportSize({ width: w, height: h });
-			await guest.page.evaluate((v) => {
-				if (v) document.documentElement.dataset.text = v;
-				else delete document.documentElement.dataset.text;
-			}, text);
 			// Shot once the fixture's song is on the sheet.
 			await whileShowing(room, state, async () => {
 				await expect(guest.page.locator(sel)).toContainText('Islands in the Stream');
@@ -224,8 +215,6 @@ test('frames: Who with and the invite, prototype and app, at p390/p320 × t100/t
 				await guest.page.screenshot({ path: `${dir}/${name}-${size}-app.png` });
 			});
 			await proto.goto(`file://${PROTO}${hash}`);
-			// The prototype's Bigger text: 130 % on the root (app.js `setBig`).
-			await proto.evaluate((v) => (document.documentElement.style.fontSize = v ? '130%' : ''), text);
 			await proto.waitForTimeout(500);
 			await proto.screenshot({ path: `${dir}/${name}-${size}-proto.png` });
 		}

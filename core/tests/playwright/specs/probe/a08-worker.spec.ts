@@ -9,7 +9,6 @@ import { join } from 'node:path';
 import { test, expect, type World } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
 import { toast } from '../../world/toast';
-import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
 import { splitDots } from '$lib/copy/sep';
 
@@ -181,7 +180,7 @@ test('A-08 Rename: the sheet saves a new name, the id stays, and the toast says 
 	}
 });
 
-test('A-08-AT-09: at 320 × 640 at 130 % Test this worker is in view; at 1280 × 800 so is the first toggle', async ({
+test('A-08-AT-09: at 320 × 640 Test this worker is in view; at 1280 × 800 so is the first toggle', async ({
 	world,
 	browser
 }) => {
@@ -189,7 +188,6 @@ test('A-08-AT-09: at 320 × 640 at 130 % Test this worker is in view; at 1280 ×
 	try {
 		const small = await admin(world, browser, { width: 320, height: 640 });
 		await open(small, 'a08-view');
-		await setBigText(small, true);
 		expect(await small.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 		const test1 = (await small.getByRole('link', { name: w.test }).boundingBox())!;
 		expect(test1.y + test1.height).toBeLessThanOrEqual(640);

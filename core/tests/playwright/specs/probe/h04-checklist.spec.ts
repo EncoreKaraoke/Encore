@@ -31,14 +31,13 @@ const checkWrites = (page: Page) => {
 test.describe('previewed', () => {
 	// C-01-AT-01 too: the hermetic box has no karaoke maker (`maker=off`). shortcut: it has no TV either, so the count
 	// is more than the fixture's 1; a TV and a ready maker would make it exactly 1.
-	test('H-04-AT-01, C-01-AT-01: at 320 and 130 % the "N to fix" button is in view; it moves focus to the first fix', async ({
+	test('H-04-AT-01, C-01-AT-01: at 320 the "N to fix" button is in view; it moves focus to the first fix', async ({
 		world
 	}) => {
 		const page = await world.openPhone('Ana');
 		await start(page);
 		await page.setViewportSize({ width: 320, height: 640 });
 		await page.goto('/room');
-		await page.evaluate(() => (document.documentElement.dataset.text = '130'));
 		await expect(rowOf(page, 'make')).toContainText(p.make.not);
 		const next = page.locator(NEXT).getByRole('button', { name: /^\d+ to fix$/ });
 		await expect(next).toBeInViewport({ ratio: 1 });
@@ -48,7 +47,7 @@ test.describe('previewed', () => {
 		).toBeVisible();
 		// Lean (R5-71): the gating rule is the heading's (i), not a sub line.
 		await expect(page.locator(CHECKS).getByRole('button', { name: en.room.checks.howLabel })).toBeVisible();
-		await shot(page, 'h04-320-130');
+		await shot(page, 'h04-320');
 		await next.click();
 		const focused = page.locator(`${CHECKS} [data-check] :focus`);
 		await expect(focused).toBeInViewport();

@@ -201,8 +201,8 @@
 	});
 
 	// #5641's live case (`?case=live-wrap` only): lines whose rows the fit wraps (`WRAP_DOC`), driven as
-	// `window.encWrapClock`. Built for the frame's text size, as T-04 builds for the TV's root size.
-	const wrap = buildLines(WRAP_DOC, false, { fontScale: parseFrameParams(page.url.searchParams).text / 100 });
+	// `window.encWrapClock`.
+	const wrap = buildLines(WRAP_DOC, false);
 	const wrapCase = page.url.searchParams.get('case') === 'live-wrap';
 	let wrapAt = $state(0);
 	let wrapEngine = $state.raw<LyricsEngine | null>(null);

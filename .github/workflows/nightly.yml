@@ -96,7 +96,7 @@ jobs:
           - { slice: suite-2, args: --project=gate --project=flow --project=probe --shard=2/4 }
           - { slice: suite-3, args: --project=gate --project=flow --project=probe --shard=3/4 }
           - { slice: suite-4, args: --project=gate --project=flow --project=probe --shard=4/4 }
-          # The /components/enc gallery in every frame and toggle (phases and text sizes), as core-component runs it.
+          # The /components/enc gallery in every frame and toggle (phases and reduce motion), as core-component runs it.
           - { slice: component, args: --project=component }
           - { slice: parity, args: --project=parity }
           # core-tv's text fit: a push to main skips it after a PR head ran it, so two PRs that break it together show here.
@@ -153,7 +153,7 @@ jobs:
           include-hidden-files: true
           retention-days: 3
 
-  # #2141: the full wide matrix, the runs a PR skips (1024 and 1440, 130 % text, the panel open), in 3 shards. Its
+  # #2141: the full wide matrix, the runs a PR skips (1024 and 1440, the panel open), in 3 shards. Its
   # own job, so it never waits behind the suite, and dispatchable alone (`matrix_only`, with `screens` to narrow it
   # to the screens a polish PR touches). Not in the coverage report, which reads the PR's own runs.
   parity-matrix:
@@ -189,7 +189,7 @@ jobs:
           SCREENS: ${{ inputs.screens }}
         # Only the wide runs; with `screens`, only those that also match it (both lookaheads must hold).
         run: |
-          wide='@w1024|@w1440| t130| panel'
+          wide='@w1024|@w1440| panel'
           if [ -n "$SCREENS" ]; then grep="^(?=.*(${wide}))(?=.*(${SCREENS}))"; else grep="$wide"; fi
           bun x playwright test --project=parity --retries=0 --timeout=45000 --grep "$grep" \
             --shard=${{ matrix.shard }}/3 2>&1 | tee playwright.log

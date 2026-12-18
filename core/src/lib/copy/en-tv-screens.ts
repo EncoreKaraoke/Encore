@@ -3,7 +3,7 @@
 import { t as boot } from './en-tv';
 import { plural } from './format';
 
-// The phone's path, one unbreakable unit: at text 130% a wrap before ">" reads as two things (T-15, T-16).
+// The phone's path, one unbreakable unit: a wrap before ">" reads as two things (T-15, T-16).
 const ROOM_SCREENS = 'Room\u{a0}>\u{a0}Screens';
 export const t = {
 	tv: {

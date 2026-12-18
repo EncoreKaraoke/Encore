@@ -8,7 +8,6 @@ import { test, expect, type World } from '../../world/fixtures';
 import { readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import { toast } from '../../world/toast';
-import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
 import { dots } from '$lib/copy/sep';
 
@@ -72,13 +71,12 @@ test("A-24-AT-02: at late, Livin' on a Prayer's banner is the lean fail line for
 	await expect(page.getByText(line)).toBeVisible();
 });
 
-test('A-24-AT-03, AT-04, AT-08: at 320 at 130 % each attempt is a card, the error two lines with a tap, Re-make in view', async ({
+test('A-24-AT-03, AT-04, AT-08: at 320 each attempt is a card, the error two lines with a tap, Re-make in view', async ({
 	world,
 	browser
 }) => {
 	const page = await admin(world, browser, SMALL);
 	await page.goto('/admin/metrics/bohemian');
-	await setBigText(page, true);
 	await expect(remake(page)).toBeInViewport();
 	expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
@@ -116,16 +114,14 @@ test('A-24-AT-03, AT-04, AT-08: at 320 at 130 % each attempt is a card, the erro
 
 	// AT-04: on a laptop the short hung line isn't cut, so it has no tap.
 	await page.setViewportSize(LAPTOP);
-	await setBigText(page, false);
 	const hung = runs(page).first().locator('tbody.att').filter({ hasText: 'Stopped: no progress' }).first();
 	await expect(hung.locator('code')).toBeVisible();
 	await expect(hung.getByRole('button', { name: more })).toHaveCount(0);
 });
 
-test('A-24-AT-03: the phone frame at 390 at 130 %', async ({ world, browser }) => {
+test('A-24-AT-03: the phone frame at 390', async ({ world, browser }) => {
 	const page = await admin(world, browser, PHONE);
 	await page.goto('/admin/metrics/bohemian');
-	await setBigText(page, true);
 	await expect(runs(page).first()).toBeVisible();
 	expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 	if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a24-log-p390.png'), fullPage: true });
@@ -148,14 +144,13 @@ test("A-24: the worker cell's second line groups each engine's settings and mark
 
 // The longest line is a lyrics step's: the kitchen laptop's, which skipped its warm-up and whose whisper batch was set
 // by hand.
-for (const [name, viewport, big] of [
-	['p320', SMALL, false],
-	['p390', PHONE, true]
+for (const [name, viewport] of [
+	['p320', SMALL],
+	['p390', PHONE]
 ] as const) {
-	test(`A-24: a lyrics step's settings line at ${name}${big ? ' at 130 %' : ''}`, async ({ world, browser }) => {
+	test(`A-24: a lyrics step's settings line at ${name}`, async ({ world, browser }) => {
 		const page = await admin(world, browser, viewport);
 		await page.goto('/admin/metrics/girls-fun');
-		await setBigText(page, big);
 		const s = l.set;
 		const lyrics = runs(page).first().locator('tbody.att').filter({ hasText: t.admin.jobs.name.align });
 		await expect(lyrics.locator('.set')).toHaveText(

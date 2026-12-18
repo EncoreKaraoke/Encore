@@ -4,7 +4,6 @@ import { test, expect } from '../../world/fixtures';
 import { readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import type { Page } from '@playwright/test';
-import { setBigText } from '../../../parity/quality';
 import { t } from '$lib/copy/en-admin';
 import { toastSaying } from '../../world/toast';
 
@@ -251,7 +250,7 @@ test('A-11-AT-06: a song that couldn’t be made reads so, with no made-with lin
 	}
 });
 
-test('A-11-AT-08: the first row’s link to A-12 is in view at 390 and within one screen of scroll at 320 at 130 %', async ({
+test('A-11-AT-08: the first row’s link to A-12 is in view at 390 and within one screen of scroll at 320', async ({
 	world,
 	browser
 }) => {
@@ -263,18 +262,17 @@ test('A-11-AT-08: the first row’s link to A-12 is in view at 390 and within on
 	} finally {
 		await worker.stop();
 	}
-	const fixOf = async (viewport: { width: number; height: number }, big: boolean) => {
+	const fixOf = async (viewport: { width: number; height: number }) => {
 		const page = await (await browser.newContext({ baseURL: world.baseURL, viewport })).newPage();
 		await world.becomeHost(page);
 		await page.goto('/admin/library');
-		if (big) await setBigText(page, true);
 		const fix = rows(page).first().locator('a.tx');
 		await expect(fix).toBeVisible();
 		return (await fix.boundingBox())!;
 	};
-	const phone = await fixOf({ width: 390, height: 844 }, false);
+	const phone = await fixOf({ width: 390, height: 844 });
 	expect(phone.y + phone.height).toBeLessThanOrEqual(844);
-	const small = await fixOf({ width: 320, height: 640 }, true);
+	const small = await fixOf({ width: 320, height: 640 });
 	expect(small.y + small.height).toBeLessThanOrEqual(2 * 640);
 });
 
