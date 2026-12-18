@@ -250,7 +250,7 @@ test.describe('a real room', () => {
 			await alex.goto('/room');
 			await alex.getByRole('button', { name: 'Take host' }).first().click();
 			await expectScreen(alex, 'C-22');
-			await alex.locator('[data-region="take-host-actions"]').getByRole('button', { name: 'Take host' }).click();
+			await alex.locator('[data-region="sheet-foot"]').getByRole('button', { name: 'Take host' }).click();
 			await alex.goto('/room/host');
 			await expectScreen(alex, 'C-23');
 			const skipLock = alex.locator('[data-region="host-locks"]').getByRole('switch', { name: /^Skip/ });

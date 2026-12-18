@@ -2912,6 +2912,10 @@ which reads a named `font-enc-bold` as a family and drops `font-sign` for it. A 
 (`overflow-wrap: break-word`), so a button is never narrower than its longest word and a row wraps or the button
 grows first; `max-w-full` keeps a word wider than the whole column breaking rather than scrolling the page (#5221).
 
+A phone sheet's footer buttons come from `enc/sheet/SheetActions` (#5852): `primary` (filled by default) then
+`secondary` (quiet by default), each action-size and block wide, with any Button prop passed through. Its type asks
+for `disabledReason` whenever `disabled` is set, as the C-BTN-02 lint does for a hand-written Button.
+
 ### Disclosure kit (lean §3.6b, #3548)
 
 `src/lib/components/enc/disclosure/` holds the lean copy's three disclosure patterns and two chips; the gallery's

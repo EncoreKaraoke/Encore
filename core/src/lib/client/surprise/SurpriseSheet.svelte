@@ -8,8 +8,8 @@
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import type { Song } from '$lib/contract';
-	import { Button } from '$lib/components/ui/button';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
+	import SheetActions from '$lib/components/enc/sheet/SheetActions.svelte';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Plus from '$lib/components/enc/icons/Plus.svelte';
@@ -91,22 +91,18 @@
 	</Loading>
 	{#snippet footer()}
 		{#if pick && 'empty' in pick}
-			<Button variant="quiet" size="tap" block onclick={onclose}>{t.browse.back}</Button>
+			<SheetActions secondary={{ label: t.browse.back, size: 'tap', onclick: onclose }} />
 		{:else if pick && 'error' in pick}
-			<Button variant="secondary" size="tap" block onclick={() => void next()}>{t.state.tryAgain}</Button>
+			<SheetActions
+				secondary={{ variant: 'secondary', label: t.state.tryAgain, size: 'tap', onclick: () => void next() }}
+			/>
 		{:else if view}
-			{#if isAdded(view.id)}
-				<Button variant="secondary" size="action" block onclick={() => sheetToDrawer('line')}
-					><Check aria-hidden="true" />{t.surprise.added}</Button
-				>
-			{:else}
-				<Button variant="primary" size="action" block onclick={() => adder.add(view)}
-					><Plus aria-hidden="true" />{t.song.addLabel}</Button
-				>
-			{/if}
-			<Button variant="quiet" size="tap" block onclick={() => void next()}
-				><Restart aria-hidden="true" />{t.surprise.another}</Button
-			>
+			<SheetActions
+				primary={isAdded(view.id)
+					? { variant: 'secondary', label: t.surprise.added, icon: Check, onclick: () => sheetToDrawer('line') }
+					: { label: t.song.addLabel, icon: Plus, onclick: () => adder.add(view) }}
+				secondary={{ label: t.surprise.another, icon: Restart, size: 'tap', onclick: () => void next() }}
+			/>
 		{/if}
 	{/snippet}
 </ResponsiveSheet>

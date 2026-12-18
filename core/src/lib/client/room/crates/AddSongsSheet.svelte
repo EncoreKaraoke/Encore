@@ -9,6 +9,7 @@
 	import type { SearchLibraryResult, Song } from '$lib/contract';
 	import { Button } from '$lib/components/ui/button';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
+	import SheetActions from '$lib/components/enc/sheet/SheetActions.svelte';
 	import SearchField from '$lib/components/enc/search/SearchField.svelte';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
 	import Plus from '$lib/components/enc/icons/Plus.svelte';
@@ -185,19 +186,20 @@
 		<div data-region="sheet-foot">
 			<!-- One add-many takes 50 (D-42): at the cap a tick more is refused, so the footer says why. -->
 			{#if ticked.length >= MAX_ADD_MANY}<p class="limit" role="status" data-limit>{a.limit(MAX_ADD_MANY)}</p>{/if}
-			<Button
-				variant="primary"
-				size="action"
-				block
-				loading={adding}
-				loadingLabel={t.song.adding}
-				disabled={ticked.length === 0 || offline}
-				disabledReason={ticked.length === 0 ? a.tickFirst : undefined}
-				offline={offline}
-				reasonToast
-				onclick={() => void add()}
-				data-add><Plus aria-hidden="true" />{ticked.length ? a.addN(ticked.length) : a.add}</Button
-			>
+			<SheetActions
+				primary={{
+					label: ticked.length ? a.addN(ticked.length) : a.add,
+					icon: Plus,
+					loading: adding,
+					loadingLabel: t.song.adding,
+					disabled: ticked.length === 0 || offline,
+					disabledReason: ticked.length === 0 ? a.tickFirst : undefined,
+					offline,
+					reasonToast: true,
+					onclick: () => void add(),
+					'data-add': ''
+				}}
+			/>
 		</div>
 	{/snippet}
 </ResponsiveSheet>

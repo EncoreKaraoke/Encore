@@ -9,6 +9,7 @@
 	import { party } from '$lib/party/store.svelte';
 	import type { CrateSummary } from '$lib/contract/crates';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
+	import SheetActions from '$lib/components/enc/sheet/SheetActions.svelte';
 	import BrowseTile from '$lib/components/enc/browse-tile/BrowseTile.svelte';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
 	import { Button } from '$lib/components/ui/button';
@@ -110,12 +111,10 @@
 		{/if}
 	</Loading>
 	{#snippet footer()}
-		<Button variant="quiet" size="action" block href={resolve('/room/crates')} onclick={toCrates}
-			><Settings aria-hidden="true" />{f.edit}</Button
-		>
-		{#if featuredId}
-			<Button variant="quiet" size="action" block offline={offline} onclick={() => void pick(null)}>{f.stop}</Button>
-		{/if}
+		<SheetActions
+			primary={{ variant: 'quiet', label: f.edit, icon: Settings, href: resolve('/room/crates'), onclick: toCrates }}
+			secondary={featuredId ? { label: f.stop, offline, onclick: () => void pick(null) } : undefined}
+		/>
 	{/snippet}
 </ResponsiveSheet>
 

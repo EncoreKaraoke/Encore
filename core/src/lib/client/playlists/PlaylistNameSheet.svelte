@@ -18,9 +18,9 @@
 	import type { Playlist, PlaylistSummary } from '$lib/contract';
 	import { api, request } from '$lib/party/api';
 	import { songDetail } from '$lib/client/song/detail';
-	import { Button } from '$lib/components/ui/button';
 	import { Alert, AlertTitle } from '$lib/components/ui/alert';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
+	import SheetActions from '$lib/components/enc/sheet/SheetActions.svelte';
 	import AlertIcon from '$lib/components/enc/icons/Alert.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Heart from '$lib/components/enc/icons/Heart.svelte';
@@ -217,16 +217,17 @@
 		{/if}
 	</form>
 	{#snippet footer()}
-		<Button
-			type="submit"
-			form="plname-form"
-			variant="primary"
-			size="action"
-			block
-			loading={saving}
-			loadingLabel={t.state.saving}
-			offline={!online && !renaming}><Check aria-hidden="true" />{renaming ? n.saveName : n.create}</Button
-		>
+		<SheetActions
+			primary={{
+				type: 'submit',
+				form: 'plname-form',
+				label: renaming ? n.saveName : n.create,
+				icon: Check,
+				loading: saving,
+				loadingLabel: t.state.saving,
+				offline: !online && !renaming
+			}}
+		/>
 	{/snippet}
 </ResponsiveSheet>
 

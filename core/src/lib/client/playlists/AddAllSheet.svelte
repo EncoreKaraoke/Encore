@@ -10,6 +10,7 @@
 	import { api } from '$lib/party/api';
 	import { Button } from '$lib/components/ui/button';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
+	import SheetActions from '$lib/components/enc/sheet/SheetActions.svelte';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
 	import Queue from '$lib/components/enc/icons/Queue.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
@@ -88,24 +89,26 @@
 		</Loading>
 	</div>
 	{#snippet footer()}
+		{@const cancel = { label: t.state.cancel, size: 'tap' as const, onclick: onclose }}
 		{#if report && !fits}
-			<Button variant="primary" size="action" block disabled disabledReason={nothingWhyOf(report)}>{a.nothing}</Button>
+			<SheetActions primary={{ label: a.nothing, disabled: true, disabledReason: nothingWhyOf(report) }} />
 		{:else if failed}
 			<!-- §7: a failed preview is the body's error and its Try again; no count to offer. -->
-			<Button variant="quiet" size="tap" block onclick={onclose}>{t.state.cancel}</Button>
+			<SheetActions secondary={cancel} />
 		{:else}
 			<!-- While the preview loads the button is `loading`, its label kept for its width; add() needs a count. Offline
 			  it dims and a tap says why (lean P3). -->
-			<Button
-				variant="primary"
-				size="action"
-				block
-				loading={adding || !report}
-				loadingLabel={adding ? t.song.adding : t.state.loading.generic}
-				offline={!online}
-				onclick={() => void add()}><Queue aria-hidden="true" />{a.go(fits)}</Button
-			>
-			<Button variant="quiet" size="tap" block onclick={onclose}>{t.state.cancel}</Button>
+			<SheetActions
+				primary={{
+					label: a.go(fits),
+					icon: Queue,
+					loading: adding || !report,
+					loadingLabel: adding ? t.song.adding : t.state.loading.generic,
+					offline: !online,
+					onclick: () => void add()
+				}}
+				secondary={cancel}
+			/>
 		{/if}
 	{/snippet}
 </ResponsiveSheet>

@@ -18,10 +18,10 @@
 	import type { LoginPerson } from '$lib/contract';
 	import { api } from '$lib/party/api';
 	import { PASSWORD_MIN, USERNAME_MAX } from '$lib/contract/me';
-	import { Button } from '$lib/components/ui/button';
 	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
 	import { Spinner } from '$lib/components/ui/spinner';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
+	import SheetActions from '$lib/components/enc/sheet/SheetActions.svelte';
 	import AlertIcon from '$lib/components/enc/icons/Alert.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import { fixtureLoginPlate, loginOutcome } from './login';
@@ -199,19 +199,21 @@
 			</p>{/if}
 	</form>
 	{#snippet footer()}
-		<Button
-			type="submit"
-			form="login-form"
-			variant="primary"
-			size="action"
-			block
-			loading={busy}
-			loadingLabel={resetting ? l.resetCta : l.cta}
-			disabled={!!reason || busy}
-			disabledReason={reason}
-			reasonToast
-			offline={offline}><Check aria-hidden="true" />{resetting ? l.resetCta : l.cta}</Button
-		>
+		{@const cta = resetting ? l.resetCta : l.cta}
+		<SheetActions
+			primary={{
+				type: 'submit',
+				form: 'login-form',
+				label: cta,
+				icon: Check,
+				loading: busy,
+				loadingLabel: cta,
+				disabled: !!reason || busy,
+				disabledReason: reason,
+				reasonToast: true,
+				offline
+			}}
+		/>
 	{/snippet}
 </ResponsiveSheet>
 

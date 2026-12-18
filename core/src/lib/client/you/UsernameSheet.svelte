@@ -8,11 +8,11 @@
 	import { PASSWORD_MAX, USERNAME_MAX } from '$lib/contract/me';
 	import { api } from '$lib/party/api';
 	import { party } from '$lib/party/store.svelte';
-	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
 	import { Label } from '$lib/components/ui/label';
 	import { Alert, AlertTitle } from '$lib/components/ui/alert';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
+	import SheetActions from '$lib/components/enc/sheet/SheetActions.svelte';
 	import AlertIcon from '$lib/components/enc/icons/Alert.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
@@ -134,16 +134,17 @@
 		{/if}
 	</form>
 	{#snippet footer()}
-		<Button
-			type="submit"
-			form="un-form"
-			variant="primary"
-			size="action"
-			block
-			loading={saving}
-			loadingLabel={t.state.saving}
-			offline={!online}><Check aria-hidden="true" />{t.you.name.save}</Button
-		>
+		<SheetActions
+			primary={{
+				type: 'submit',
+				form: 'un-form',
+				label: t.you.name.save,
+				icon: Check,
+				loading: saving,
+				loadingLabel: t.state.saving,
+				offline: !online
+			}}
+		/>
 	{/snippet}
 </ResponsiveSheet>
 

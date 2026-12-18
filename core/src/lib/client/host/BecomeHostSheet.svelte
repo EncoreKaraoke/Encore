@@ -9,7 +9,7 @@
 	import type { PersonView } from '$lib/party/types';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
 	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
-	import { Button } from '$lib/components/ui/button';
+	import SheetActions from '$lib/components/enc/sheet/SheetActions.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Host from '$lib/components/enc/icons/Host.svelte';
@@ -132,40 +132,30 @@
 		</div>
 	{/if}
 	{#snippet footer()}
-		<div class="actions" data-region="become-host-actions">
-			{#if expired}
-				<Button variant="primary" size="action" block onclick={finish} data-ok
-					><Check aria-hidden="true" />{t.state.ok}</Button
-				>
-			{:else}
-				<Button
-					variant="primary"
-					size="action"
-					block
-					loading={pending === 'accept'}
-					loadingLabel={k.accept}
-					disabled={offline}
-					disabledReason={offline ? t.state.conn.chip : undefined}
-					onclick={() => run('accept')}
-					data-accept
-				>
-					<Host aria-hidden="true" />{k.accept}
-				</Button>
-				<Button
-					variant="quiet"
-					size="action"
-					block
-					disabled={offline}
-					disabledReason={offline ? t.state.conn.chip : undefined}
-					reasonToast
-					aria-disabled={offline || pending !== null || undefined}
-					onclick={() => run('decline')}
-					data-no-thanks
-				>
-					{k.noThanks}
-				</Button>
-			{/if}
-		</div>
+		{#if expired}
+			<SheetActions primary={{ label: t.state.ok, icon: Check, onclick: finish, 'data-ok': '' }} />
+		{:else}
+			{@const off = { disabled: offline, disabledReason: offline ? t.state.conn.chip : undefined }}
+			<SheetActions
+				primary={{
+					label: k.accept,
+					icon: Host,
+					loading: pending === 'accept',
+					loadingLabel: k.accept,
+					...off,
+					onclick: () => run('accept'),
+					'data-accept': ''
+				}}
+				secondary={{
+					label: k.noThanks,
+					...off,
+					reasonToast: true,
+					'aria-disabled': offline || pending !== null || undefined,
+					onclick: () => run('decline'),
+					'data-no-thanks': ''
+				}}
+			/>
+		{/if}
 	{/snippet}
 </ResponsiveSheet>
 
@@ -194,9 +184,5 @@
 		overflow: hidden;
 		clip-path: inset(50%);
 		white-space: nowrap;
-	}
-	.actions {
-		display: grid;
-		gap: var(--enc-space-xs);
 	}
 </style>

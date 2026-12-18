@@ -8,6 +8,7 @@
 	import type { Screen } from '$lib/contract';
 	import type { ScreenInvite } from '$lib/contract/screens';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
+	import SheetActions from '$lib/components/enc/sheet/SheetActions.svelte';
 	import QrBlock from '$lib/components/enc/qr/QrBlock.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { toast } from '$lib/components/enc/toast/toast';
@@ -102,9 +103,7 @@
 	</div>
 	{#snippet footer()}
 		<div data-region="sheet-foot">
-			<Button variant="primary" size="action" block onclick={onclose} data-done>
-				<Check aria-hidden="true" />{a.done}
-			</Button>
+			<SheetActions primary={{ label: a.done, icon: Check, onclick: onclose, 'data-done': '' }} />
 		</div>
 	{/snippet}
 </ResponsiveSheet>
