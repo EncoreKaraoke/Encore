@@ -9955,3 +9955,41 @@ onto a few bins (word 20 at 102 s against 47 s), at 30, 60 and 120 s windows too
 any window, and it costs about 25 s a song more on CPU. Nothing is wired into the worker. Owed: the zh, ja and
 ko lane on the bench Mac (ja is the one language where A's own number, 81.95, leaves room), and an MPS cell
 there; neither is likely to reverse a 20-point gap on English.
+
+## Overlapping vocals: the phase-0 bench (2026-12-18)
+
+#5819 phase 0. The research (#5818, round 2) scored its arms with
+one-off scripts; this moves its truth and scoring into the bench, so every later phase is judged the same
+way. Scorer `scripts/overlap.py`, decoder `scripts/overlap_decode.py`, truth `overlap/truth.json`,
+predictions `results/overlap-round2/`, tests `worker/tests/test_bench_overlap.py`.
+
+**What it scores.**
+- Backing onset and offset error, on human edges only (Jam-ALT, JamendoLyrics, captions, TTML).
+- Concurrency: a backing span is concurrent when it overlaps a lead span by at least 0.2 s. Each backing
+  arm is paired with the lead path that decides it (`P0@P2s` is P0's backing against P2s's lead spans).
+  It is reported on all 78 labels and on the human-only ones, because 21 labels rest on a spectrogram edge.
+- Lead onset error per arm and song, and the lead-regression line: a song whose lead MAE is more than
+  0.05 s worse than `P0`'s. `--gate` exits 1 on any, so a later phase cannot buy backing at the lead's cost.
+- AMLL songs (`--voices`): onset error per agent, and voice concurrency, where a line counts as concurrent
+  when it overlaps a line of another agent, in the truth and in the arm's spans.
+
+**AMLL keeps what it dropped.** `amll.py` still writes one lead sequence to `truth-lines.json` and
+`truth-words.json` (unchanged), and now also `truth-voices.json`: each line's `ttm:agent` and every `x-bg`
+span, attached to the line it sits in.
+
+**The decode reproduces round 2 exactly.** `overlap_decode.py --round2` on main's worker code (worker image,
+CPU), over the round-2 vocals and lines, matched the committed predictions on all 7 songs:
+
+| reading | value |
+| --- | --- |
+| P0 backing onset, human edges | median 0.16 s, n=61; 57 % within 0.3 s, 84 % within 1 s |
+| P0 backing offset, human edges | median 0.47 s, n=84 |
+| P0@P2s concurrency, all labels | 19/29 found, 15/49 false, 56 % precision |
+| P0@P2s concurrency, human-only labels | 13/15 found, 10/42 false, 57 % precision |
+| lead onset MAE, P0 / P2s (n=419) | 0.26 s / 0.19 s |
+| lead regressions vs P0 | P2 hila 0.057 -> 0.129 s; P2 ridgway 0.033 -> 1.709 s; P2s ridgway 0.033 -> 0.217 s |
+
+**Not measured yet: the dense-voice path on AMLL agent songs.** `PV` (one starred path per agent) needs
+the AMLL audio, which this box does not have. It runs on the bench machine as three steps: `amll.py`, then
+`overlap_decode.py --voices --out <dir>`, then `overlap.py --voices <bench>/amll --pred <dir>`. It ships
+only if it beats `P0` per agent with no lead regression.

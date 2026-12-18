@@ -110,6 +110,36 @@ cd worker && .venv/bin/python ../docs/benchmarks/forced-alignment/scripts/e2e.py
 Matrices are cached under `$ENCORE_BENCH_ROOT/_emissions`, keyed on the model's loaded weights, the emitting
 code and the library versions, so a cached run is byte-identical to a fresh one.
 
+## Overlapping vocals
+
+The bench for #5819: does a decode time backing vocals and concurrent voices without moving the lead?
+Two truth sets, one scorer (`scripts/overlap.py`, pure JSON):
+
+| truth | songs | what it gives |
+| --- | --- | --- |
+| `overlap/truth.json` (the research round 2, #5818) | 7 English | lead onsets and spans; backing spans with each edge's source and a concurrency label |
+| `<bench>/amll/<slug>/truth-voices.json` (`amll.py`) | AMLL songs | each line's agent and every `x-bg` span, all edges from the TTML |
+
+A prediction file is one `<song>.json`: `{"song", "backing": {arm: {span id: [on, off] or null}}, "leads":
+{arm: {line: [on, off] or null}}}`. The scorer reports backing edge error on human edges only, concurrency
+on all labels and on human-only labels, onset error per agent, voice concurrency (a line over another
+agent's line) and the lead-regression line: every song where an arm's lead onset MAE is more than 0.05 s
+worse than `P0`'s. `--gate` exits 1 on any.
+
+```bash
+# round 2, re-scored from the committed predictions (results/overlap-round2)
+python3 docs/benchmarks/forced-alignment/scripts/overlap.py \
+    --truth docs/benchmarks/forced-alignment/overlap/truth.json \
+    --pred docs/benchmarks/forced-alignment/results/overlap-round2
+
+# the dense-voice path on AMLL agent songs: truth, decode (worker image), score
+cd worker && .venv/bin/python ../docs/benchmarks/forced-alignment/scripts/amll.py
+cd worker && .venv/bin/python ../docs/benchmarks/forced-alignment/scripts/overlap_decode.py --voices --out /tmp/pv
+python3 docs/benchmarks/forced-alignment/scripts/overlap.py --voices "$ENCORE_BENCH_ROOT/amll" --pred /tmp/pv
+```
+
+Method and numbers: `LOG.md`, "Overlapping vocals".
+
 ## What is here
 
 | path | what |
@@ -118,6 +148,8 @@ code and the library versions, so a cached run is byte-identical to a fresh one.
 | `results/` | committed sweeps: `<name>.json` is the summary `--compare` reads. The per-case digests (`<name>.cases.jsonl`) are not committed: `python3 docs/benchmarks/fetch.py --cases` restores them from the `bench-data-v1` release (`scripts/lift_gate.py` reads w1's) |
 | `gates/` | reject-if gate files, one per wave of work, named for it (`w8.yaml` is the English gate the last sweep passed) |
 | `corpus-truth.json` | each song's measured truth displacement, and which songs leave scoring |
+| `overlap/truth.json` | the overlapping-vocals truth (round 2, 7 songs) that `scripts/overlap.py` scores |
 | `LOG.md` | the archived measurement log |
 
-The harness's pure half is unit-tested hermetically in `worker/tests/test_bench_e2e.py`.
+The harness's pure half is unit-tested hermetically in `worker/tests/test_bench_e2e.py`; the overlap bench's
+in `worker/tests/test_bench_overlap.py`.

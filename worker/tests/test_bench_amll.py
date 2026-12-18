@@ -97,6 +97,35 @@ def test_a_paragraph_with_no_lead_voice_is_counted_rather_than_published() -> No
     assert parsed.agents == ("v1",), "a line nobody timed carries no agent into the set"
 
 
+def test_backing_spans_are_kept_with_their_host_line_for_the_overlap_bench(tmp_path: Path) -> None:
+    """`x-bg` stays out of the lead truth, but its timing is kept (#5819): an inline span belongs to its own
+    line, a background-only `<p>` to the lead line before it, and each line numbers its own spans."""
+    two_bg = (
+        '<p begin="00:04.000" end="00:05.000" ttm:agent="v2">'
+        '<span begin="00:04.000" end="00:04.500">啊</span>'
+        '<span ttm:role="x-bg" begin="00:04.000" end="00:05.000">'
+        '<span begin="00:04.100" end="00:04.600">(oh</span><span begin="00:04.600" end="00:04.900">oh)</span>'
+        '</span><span ttm:role="x-bg" begin="00:05.000" end="00:05.400"></span></p>'
+    )
+    only_bg = (
+        '<p begin="00:06.000" end="00:07.000" ttm:agent="v2">'
+        '<span ttm:role="x-bg" begin="00:06.000" end="00:07.000">'
+        '<span begin="00:06.000" end="00:06.500">(ooh)</span></span></p>'
+    )
+    parsed = amll.parse(doc(TWO_WORDS, two_bg, only_bg))
+    assert [line.text for line in parsed.lines] == ["山水 风云雨", "啊"], "the lead truth is unchanged"
+    assert [(b.line, b.k, b.start, b.end) for b in parsed.backing] == [
+        (1, 0, 4.1, 4.9),  # its timed children's extent, not the wrapper's stamps
+        (1, 1, 5.0, 5.4),  # no timed child: the span's own stamps
+        (1, 2, 6.0, 6.5),  # a background-only paragraph: the lead line before it
+    ]
+    amll.write(tmp_path, parsed, tmp_path / "lyrics.ttml")
+    voices = json.loads((tmp_path / "truth-voices.json").read_text(encoding="utf-8"))
+    assert voices["agents"] == ["v1", "v2"]
+    assert [line["agent"] for line in voices["lines"]] == ["v1", "v2"]
+    assert voices["backing"][0] == {"line": 1, "k": 0, "start": 4.1, "end": 4.9}
+
+
 def test_a_paragraph_stamp_that_disagrees_with_its_own_spans_is_reported() -> None:
     """The spans are what is SUNG, so they decide the line's bounds; a `<p>` claiming otherwise is a reading
     the set records rather than a repair it hides."""

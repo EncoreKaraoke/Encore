@@ -6,9 +6,10 @@
 Reads `<bench>/amll/<slug>/lyrics.ttml` (CC0, github.com/amll-dev/amll-ttml-db) and writes that song's
 `truth-lines.json` + `truth-words.json`. The TTML times every SYLLABLE; a WORD here is a run of syllables the
 TTML writes with no space between them, so the truth words and `line.text.split()` are one tokenisation.
-Background vocals, translations and romanisations are dropped — the bench's truth is one voice's line
-sequence. The licence posture, what each song's audio is, and why a displaced song is dropped rather than
-shifted: LOG.md, "W8: the non-Latin truth set".
+Background vocals, translations and romanisations are dropped from those two files — the bench's lead truth
+is one voice's line sequence. Each line's agent and every `x-bg` span go to a third file, `truth-voices.json`,
+which `overlap.py --voices` scores (#5819). The licence posture, what each song's audio is, and why a
+displaced song is dropped rather than shifted: LOG.md, "W8: the non-Latin truth set".
 """
 
 from __future__ import annotations
@@ -80,6 +81,20 @@ class Line:
 
 
 @dataclass(frozen=True, slots=True)
+class BackingSpan:
+    """One `x-bg` span: a background vocal the TTML times on its own, kept for the overlap bench (#5819).
+
+    `line` is the lead line it belongs to: its own `<p>`, or the lead line before a `<p>` that holds only
+    background vocals. `k` numbers the spans of one line.
+    """
+
+    line: int
+    k: int
+    start: float
+    end: float
+
+
+@dataclass(frozen=True, slots=True)
 class Parsed:
     """One TTML file, read: its lines plus what was left out of them."""
 
@@ -90,6 +105,7 @@ class Parsed:
     #: disagree with their own spans by more than a millisecond — both reported rather than repaired.
     wordless_lines: int
     restamped_lines: int
+    backing: tuple[BackingSpan, ...] = ()
 
     @property
     def unknown_roles(self) -> tuple[str, ...]:
@@ -142,6 +158,25 @@ def _syllables(paragraph: ET.Element) -> Iterator[tuple[str, float, float, bool]
         break_before = tail != tail.strip()
 
 
+def _backing_spans(paragraph: ET.Element) -> Iterator[tuple[float, float]]:
+    """`(start, end)` of every `x-bg` span directly under `paragraph`: its timed children's extent, else the
+    span's own stamps."""
+    for span in paragraph:
+        if span.get(f"{TTM}role") != "x-bg":
+            continue
+        times = [
+            (seconds(child.get("begin")), seconds(child.get("end")))
+            for child in span
+            if child.get(f"{TTM}role") is None
+        ]
+        starts = [start for start, _ in times if start is not None]
+        ends = [end for _, end in times if end is not None]
+        start = min(starts) if starts else seconds(span.get("begin"))
+        end = max(ends) if ends else seconds(span.get("end"))
+        if start is not None and end is not None:
+            yield start, max(start, end)
+
+
 def parse(xml: str) -> Parsed:
     """One AMLL TTML document's lead-voice lines, in the order it writes them."""
     root = ET.fromstring(xml)  # noqa: S314 - CC0 text files in the bench corpus, not network input
@@ -152,6 +187,7 @@ def parse(xml: str) -> Parsed:
     }
     dropped: dict[str, int] = {}
     lines: list[Line] = []
+    backing: list[BackingSpan] = []
     wordless = restamped = 0
     for paragraph in root.iter():
         if paragraph.tag not in (f"{TTML}p", "p"):
@@ -177,6 +213,11 @@ def parse(xml: str) -> Parsed:
                 last.syllables + 1,
                 (*last.spans, span),
             )
+        host = len(lines) if words else len(lines) - 1
+        for start, end in _backing_spans(paragraph):
+            if host >= 0:
+                k = sum(1 for b in backing if b.line == host)
+                backing.append(BackingSpan(host, k, start, end))
         if not words:
             wordless += 1
             continue
@@ -187,7 +228,7 @@ def parse(xml: str) -> Parsed:
         elif claimed[1] is not None and abs(claimed[1] - line.end) > 0.001:
             restamped += 1
         lines.append(line)
-    return Parsed(tuple(lines), meta, dropped, wordless, restamped)
+    return Parsed(tuple(lines), meta, dropped, wordless, restamped, tuple(backing))
 
 
 def _offsets(line: Line) -> Iterator[tuple[int, Syllable]]:
@@ -263,6 +304,25 @@ def write(directory: pathlib.Path, parsed: Parsed, ttml: pathlib.Path) -> None:
         + "\n",
         encoding="utf-8",
     )
+    # WHO SINGS WHAT, for the overlap bench (`overlap.py --voices`, #5819): each lead line's agent and every
+    # `x-bg` span. Kept in its own file so the lead truth above, and every row scored on it, stay unchanged.
+    (directory / "truth-voices.json").write_text(
+        json.dumps(
+            {
+                "source": f"{SOURCE}: {ttml.name}",
+                "agents": list(parsed.agents),
+                "lines": [
+                    {"agent": line.agent, "start": line.start, "end": line.end} for line in parsed.lines
+                ],
+                "backing": [
+                    {"line": b.line, "k": b.k, "start": b.start, "end": b.end} for b in parsed.backing
+                ],
+            },
+            indent=1,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
 
 
 def build(root: pathlib.Path) -> int:
@@ -299,7 +359,7 @@ def build(root: pathlib.Path) -> int:
             f"{directory.name:<28} {len(parsed.lines):>3} lines {parsed.syllables:>4} syllables "
             f"{sum(len(line.words) for line in parsed.lines):>4} words "
             f"{parsed.lines[-1].end:>7.2f}s agents={','.join(parsed.agents) or '-'} "
-            f"dropped=[{dropped or '-'}] wordless={parsed.wordless_lines} "
+            f"dropped=[{dropped or '-'}] x-bg kept={len(parsed.backing)} wordless={parsed.wordless_lines} "
             f"restamped={parsed.restamped_lines}",
             flush=True,
         )
