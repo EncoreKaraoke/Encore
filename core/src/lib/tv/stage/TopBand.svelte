@@ -62,7 +62,7 @@
 		<p class="notice"><NoticeSentence notice={notice} size="sm" /></p>
 	{:else}
 		<!-- The title and its artist (#5644 reverses DL-OWN-24's artist half); no " - " for a song with no artist. -->
-		<p class="title" data-tv-role="title">
+		<p class="title" data-tv-role="title" data-song-meta>
 			<span class="song">{song.title}</span>{#if song.artist}<span class="artist">{t.tv.t03.byArtist(song.artist)}</span
 				>{/if}
 		</p>

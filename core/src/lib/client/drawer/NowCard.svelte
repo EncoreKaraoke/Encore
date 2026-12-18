@@ -125,7 +125,7 @@
 				{#if now.partner}<SingerBubble person={now.partner} />{/if}
 			</span>
 			<div class="tx">
-				<h3>
+				<h3 data-song-meta>
 					{now.song.title}{#if now.forRoom}<People
 							role="img"
 							aria-label={t.line.menuForRoom}

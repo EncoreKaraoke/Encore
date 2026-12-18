@@ -112,7 +112,9 @@
 		{#if mode === 'waiting' && song && place !== null}
 			<div class="place" data-region="turn-place">
 				<p class="song">
-					{t.turn.waiting.yourSong}<b>{song.title}</b>{#if mate}{t.turn.waiting.with(mate.firstName)}{/if}
+					{t.turn.waiting.yourSong}<b data-song-meta>{song.title}</b>{#if mate}{t.turn.waiting.with(
+							mate.firstName
+						)}{/if}
 				</p>
 				<h1 class="num neon-text" data-t={String(place)} tabindex="-1" bind:this={heading}>
 					{place}<sup>{suffix}</sup>

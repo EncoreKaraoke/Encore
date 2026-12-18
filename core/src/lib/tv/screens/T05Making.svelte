@@ -80,7 +80,7 @@
 			{#if singer}<TvChip person={singer} partner={partner ?? undefined} size="md" lit />{/if}
 		</div>
 		<h1 class="hero" bind:this={hero}><bdi>{view.hero}</bdi></h1>
-		{#if view.song}<p class="song" dir="auto" bind:this={song}>{view.song}</p>{/if}
+		{#if view.song}<p class="song" dir="auto" data-song-meta bind:this={song}>{view.song}</p>{/if}
 		<TvSteps steps={view.steps} bind:el={steps} />
 		<!-- TVS-17: a live room notice takes the footer's place for its 5 s. -->
 		<RoomNotice notices={notices}>

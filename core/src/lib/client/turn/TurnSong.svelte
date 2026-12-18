@@ -20,7 +20,7 @@
 		>
 		<div class="words">
 			{#if over}<p class="artist"><span>{over}</span></p>{/if}
-			<p class="title">{song.title}</p>
+			<p class="title" data-song-meta>{song.title}</p>
 			<!-- #5195: no empty line for a song with no artist (an untagged local file) and no mate. -->
 			{#if song.artist || mate}
 				<p class="artist">

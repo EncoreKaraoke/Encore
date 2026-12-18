@@ -141,8 +141,8 @@
 				<section class="card now" data-card="now" style:--c={slotColour(now.singer.slot)}>
 					<h2 class="label">{t.tv.t13.nowSinging}</h2>
 					<TvChip person={now.singer} partner={now.partner} size="md" lit />
-					<p class="title">{now.title}</p>
-					<p class="artist" bind:this={artist}>{now.artist}</p>
+					<p class="title" data-song-meta>{now.title}</p>
+					<p class="artist" data-song-meta bind:this={artist}>{now.artist}</p>
 					<div class="bar" aria-hidden="true"><span class="fill" bind:this={fill}></span></div>
 				</section>
 			{:else}

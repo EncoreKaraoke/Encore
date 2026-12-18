@@ -264,8 +264,9 @@
 		{#snippet song()}
 			<SongArt song={turn.song} size="row" lit={!gone} />
 			<span class="tx" class:gone={gone}>
-				<b>{turn.song.title}</b>
-				<span class="line2">{gone ? t.playlist.row.gone : turn.song.artist}</span>
+				<b data-song-meta>{turn.song.title}</b>
+				<span class="line2" data-song-meta={gone ? undefined : ''}>{gone ? t.playlist.row.gone : turn.song.artist}</span
+				>
 				{#if tag}<span class="tag"
 						><Tag
 							label={tag.label}

@@ -33,7 +33,7 @@
 <button type="button" class="pick" aria-pressed={selected} data-song={song.id} onclick={ontoggle}>
 	<SongArt song={song} size="row" />
 	<span class="tx">
-		<b>{@render marked(song.title)}</b>
+		<b data-song-meta>{@render marked(song.title)}</b>
 		<span class="sub"
 			>{@render marked(song.artist)}{#if note}{`${SEP}${t.room.addSongs[note]}`}{/if}</span
 		>

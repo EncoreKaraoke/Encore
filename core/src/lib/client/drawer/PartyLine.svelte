@@ -453,7 +453,7 @@
 											disabled={!online}
 											onclick={() => adder.add({ id: song.songId, title: song.title, state: 'ready' })}
 										>
-											<span
+											<span data-song-meta
 												><b>{song.title}</b>{#if song.artist}<small>{song.artist}</small>{/if}</span
 											>
 											<Plus aria-hidden="true" />
