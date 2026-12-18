@@ -42,7 +42,8 @@ export interface TvSelectors {
 	hereCount: string;
 	hereChip: string;
 	chipName: string;
-	/** The app shows the song alone (T-02, DL-BLD-175), so the prototype's "Title - Artist" is read to its title. */
+	/** The app shows the song alone (T-04, DL-OWN-24; T-02, DL-BLD-175), so the prototype's "Title - Artist" is read
+	 *  to its title. */
 	songTitleOnly?: boolean;
 }
 
@@ -117,7 +118,8 @@ export const PROTO_T04: TvSelectors = {
 	rowNames: '.chip .nm',
 	rowTitle: '.st',
 	hereChip: NONE,
-	chipName: NONE
+	chipName: NONE,
+	songTitleOnly: true
 };
 export const APP_T04: TvSelectors = {
 	...none,
