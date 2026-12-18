@@ -3528,10 +3528,10 @@ open duet.
   its own overflow once per change on `frame.ts` (`watchFit`): the left drops the ticker, then "Nice one", then the "Up next" label (drawn only with no lit UP NEXT sign, R5-94),
   then folds the song line to one line, then drops the phase card, so it never cuts a box (#2734);
   the right folds line rows from the bottom into "+ n more", one row kept (under a T-06 band, which takes
-  60 px, none: at 1.3 the card may fold to its title and "+ n more", #2761), and drops Up for grabs songs from the
+  60 px, none: the card may fold to its title and "+ n more", #2761), and drops Up for grabs songs from the
   bottom the same way, so the list is never cut. Text clamped at two lines
   (the hero, the song line) is clamped on its own box, so a hidden line never reads as cut or overlapping.
-- **The warm-up join card:** the QR plate is 120 (`min(7.5rem, 12.5vw)`, a frame box that 1.3 doesn't grow), beside
+- **The warm-up join card:** the QR plate is 120 (`min(7.5rem, 12.5vw)`, a frame box), beside
   "Join at …" and the code, which wrap inside the column.
 - **The parts:** `LineCard` (C6 on the TV, keyed rows, each one line "{n} {name} · {song}" with the song cut first,
   DL-BLD-74, and left out under 3 em, #4218; "Picking another song" and the quiet On hold tag, always whole: the
@@ -3585,7 +3585,7 @@ catalogue) and no `qrcode`. They are shown together in the gallery's `TV-parts` 
   expired, waiting and full. **`qr/TvCorner`** is the corner QR plate: the "Join" / code label column beside the
   `tv-corner` plate, on a bordered booth plate (about 170 x 77), top-right in the safe frame, on T-02, T-03, T-05,
   T-09 and T-11 (#3721). T-03's and T-05's fit passes fold the word "Join" (`fitCorner`'s `keepCode`) where a
-  long duet's or "Everyone's up!" sign, or a long hero, runs under it at 1.3; the room code stays with the plate, since guests without a
+  long duet's or "Everyone's up!" sign, or a long hero, runs under it; the room code stays with the plate, since guests without a
   camera join by it, and where it still meets the text the corner closes its gap and sets the code at
   the plate's top rather than drop it. The plate never folds, so on T-03 a sign line still under it moves the column's
   content down past it (`clearCorner`), or, where that no longer fits, steps the sign down to 80 % until it clears.
@@ -3656,18 +3656,17 @@ onCount })` animates them. `LyricStage`/`LyricRow` take it as `engine`; without 
   punctuation) 3 and anything else 1 (DL-BLD-182), so 12 CJK characters fit a row (10 in a duet) and Latin lines split
   as before. The split never starts a row with a closing mark or small kana, or ends one with an opening mark (TV-79).
   38 is the owner's ruling (#3590): lines run about two thirds of the screen, where 04's
-  28 split them at about a third. Both are for the default look at the TV's own root size. `rowCap` follows the
-  column at a bigger font scale (in rem the column is `60 / scale − 16.375`, less the chip's 7.8125 in a duet, so ×1.3
-  gives 25 and 19) and divides by the room's lyric size. T-04 reads both once, as the song's lines are built. Each row keeps its words' times and letter ranges. A unit wider than a row (unspaced Thai, one long word) is cut
+  28 split them at about a third. Both are for the default look. The TV has one text size (#5857), so the column is
+  always T-04's 43.625 rem (less a duet chip), and `rowCap` divides by the room's lyric size. T-04 reads it once, as the song's lines are built. Each row keeps its words' times and letter ranges. A unit wider than a row (unspaced Thai, one long word) is cut
   inside it first (#5655): at its words by `Intl.Segmenter` (Thai by its dictionary), a word still too wide at its
   graphemes; each piece takes its share of the unit's time by letters and runs on into the next with no gap. A row
   that still overflows (a lyric size changed mid-song) is the stage's fit: it steps down to the dim size, then wraps,
   balanced, never clips. The fit clears every fold before it measures, so a line folded away as next is measured as it
   shows. A line too
-  tall for the region on its own once every other line has folded (six rows at ×1.3) shrinks below the dim size,
+  tall for the region on its own once every other line has folded shrinks below the dim size,
   by the measured ratio (`data-shrink`, `--ly-fit`), until it fits.
 - **Shape corpus (#5737):** `lyric-shapes.spec.ts` puts 40 generated shapes (`world/lyric-shapes.ts`: scripts, a long
-  word, cues with breaks, word or line timing, a reading) on T-04 at 1280×720 and 1920×1080, ×1 and ×1.3, and reads the
+  word, cues with breaks, word or line timing, a reading) on T-04 at 1280×720 and 1920×1080 and reads the
   drawn rows: one line box and one wipe per row, a cue's break ends a row, never "No lyrics", the reading drawn.
 - **Line-timed lines (#5514):** a line with a start and an end but no word times (the worker's line-sync rung, an
   authored caption track) gets its text's words timed by their letters across the line's span, so its wipe sweeps
@@ -3745,8 +3744,7 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
 - **Paused:** "Paused by [Sam]" is T-06's band over the scene only, over the top band; the stage draws no line of its
   own and keeps no row for one. The Paused band wins over room notices: the top band shows none while paused, and a
   notice live then waits and shows on resume for its whole window from then (`stage/pausedNotices.ts`), so none is lost
-  under the band; the re-timed copy replaces the server's own, and a later pause holds it again. Paused, the lines sit a little closer, and if current and next still overflow (a two-row current line over a
-  two-row next one at ×1.3) the current line steps down to the dim size. The first fold
+  under the band; the re-timed copy replaces the server's own, and a later pause holds it again. Paused, the lines sit a little closer, and if current and next still overflow the current line steps down to the dim size. The first fold
   runs from the stack's ResizeObserver, whose first report comes after the frame's layout and before its paint, so
   the mount's task forces no layout (#3077); a re-run (a line change, a pause) folds at once, so no frame paints
   unfolded.
@@ -3894,7 +3892,7 @@ T-06's bands and the room notices (`RoomNotice`, `TopBand`) expire on it too, as
   first and writes after, so it forces no layout between them. A hidden item keeps the size it was last shown at.
 - **Once per change (TVS-15):** `watchFit(row, pass)` runs `pass` once just after the next frame (`frame.ts`
   `once`, then a 0 ms timeout, so its reads never force a layout inside rAF), and again when the row's parent
-  resizes, the root font size or the visual viewport moves (font scale) or the faces load (`loadingdone`, and
+  resizes, the root font size or the visual viewport moves or the faces load (`loadingdone`, and
   `fonts.ready` only when it mounts mid-load: Chrome updates style for that getter, #3067); membership and name
   changes call its `refit`. Nothing runs while nothing changes. The parent must be sized by the frame, not by the row.
   The passes due after one frame run in one task: every pass reads, then the writes each one gave `afterReads` run,
@@ -3902,7 +3900,7 @@ T-06's bands and the room notices (`RoomNotice`, `TopBand`) expire on it too, as
   its own overflow (T-02, T-13) reads `overflowOf` and each hide's `shortening` in that one read and works out what
   to hide (`cutsToFit`, `foldRows`).
 - **Text measured once (TVS-15a):** `textWidth(text, font)` measures on one offscreen canvas and keeps up to 500
-  widths. `clearMeasured()` (faces, font scale) also marks element sizes stale, so the next pass shows and measures
+  widths. `clearMeasured()` (faces, root size) also marks element sizes stale, so the next pass shows and measures
   the hidden items again: one layout then, never on an ordinary pass.
 - **Who's here (DL-OWN-23):** the bubbles and "n here" at every headcount; `fitBubbles` drops the last bubbles when
   the host chip leaves less room.
@@ -3972,7 +3970,6 @@ Which band shows is `bandAt` (above).
   the screen's one flourish (TVS-28b, #4953), so a cheer in flight gives way and T-04 stays at 4 layers. Each new
   band event fades in again, a second skip by the same person included.
 - **Fixtures:** `T-06/skipped` and `T-06/failed` (E2E.md); Paused is `paused`.
-- shortcut: at ×1.3 T-02's line card can't keep its one row under a band (#2761).
 
 ### T-01 Attract (ENC-TVL-601)
 
@@ -4011,7 +4008,7 @@ the room answers "Did you hear it?" or 30 s pass (SERVER.md "Setup checks").
 - **Layout:** two columns, .7fr / 1.6fr, from y 120 under the corner QR. Left, the sound ring (120, a 3 px
   `accent.add` ring, no glow), the title and the ask; right, a dashed box with the kicker, a current lyric sample at
   48 px with its first words sung (`LyricRow`, static), a dim one at 32 and the smallest sentence at 24. The samples
-  are `tv.t08.sample`, party.js's first two lines. At 1.3 the box is held to its own width
+  are `tv.t08.sample`, party.js's first two lines. The box is held to its own width
   (`minmax(max-content, 16fr)`), never narrower than its lines (the kicker on one line, the rows inside its 19 px
   padding); the left column takes what is left and wraps (#4444).
 - **The tone (TV-35):** TvApp plays it on entering T-08, and again for a `tv:chime` while T-08 shows (a second test).
@@ -4020,7 +4017,7 @@ the room answers "Did you hear it?" or 30 s pass (SERVER.md "Setup checks").
   the server shows T-07.
 - **Motion:** the ring's `::before` pulses (scale 1 → 1.45 and opacity, 1000 ms) only while the tone plays, painted
   above its neighbours so it promotes nothing else; at rest nothing runs. Reduced motion: no pulse.
-- **Fit (§3):** at a larger font scale the box drops the dim sample, then the kicker; the left column rises into the
+- **Fit (§3):** where the page runs short, the box drops the dim sample, then the kicker; the left column rises into the
   free space beside the QR rather than past the safe frame (a shrinking spacer).
 - **No notices, band or host chip; nothing to focus.**
 - **Fixtures:** `T-08` (E2E.md "Fixture moments").
@@ -4216,8 +4213,7 @@ line while its song is being made, or for 3 s after it failed (SERVER.md, D-47 `
   no figure (the box can't tell), no number. Once `overdue`, no estimate: the next turn's line, or with none the
   phone's "Taking longer than usual." (never both, "longer" twice). Two lines, then "…"; each name a `<bdi>` (TVS-12).
   Spec: `probe/tv-making-overdue`. A live room notice takes its place.
-- **Fit (TVS-14):** the column's gaps and the steps' padding are frame boxes, so at 1.3 the words grow and the air
-  doesn't, and the footer (the wait line) stays. Where a column is still too tall, `fitCol` drops the footer, then the
+- **Fit (TVS-14):** the column's gaps and the steps' padding are frame boxes, and the footer (the wait line) stays. Where a column is still too tall, `fitCol` drops the footer, then the
   song line; the chip, the hero and the steps stay.
   Where the shown lines of the hero still run under the corner, "Join" folds and the room code stays with the plate
   (`fitCorner`'s `keepCode`, #4566): guests without a camera join by the code.
@@ -4240,7 +4236,7 @@ not sung tonight; a crate with none ready is not sent, so the card never shows (
   title and then " - {artist}" in what it leaves, each cut with "…", the artist left out under 3 em) and
   the footer, whose place a live room notice takes. The right column (a 200 px frame box): the QR plate at 160, "Join
   at …" and the code. The host chip bottom-right. Nothing takes focus.
-- **Fit:** once per change on `frame.ts`, a name its 2 lines can't hold (the 24-character cap at 1.3) steps down 5% at
+- **Fit:** once per change on `frame.ts`, a name its 2 lines can't hold steps down 5% at
   a time, to 80 % at most, then the column drops the footer first, then songs from the end, one always kept. The
   kicker never shrinks (#4749), so its line is never squeezed under the name.
   While a live room notice holds the footer's place, songs go first and the notice last (TVS-17). The first fit runs
@@ -4250,8 +4246,8 @@ not sung tonight; a crate with none ready is not sent, so the card never shows (
 - **Motion:** the name's halo hums (the screen's one loop, opacity on `::before`); under reduced motion it is still.
   The name paints over its neighbours, so only the hum and the word over it are promoted (2 layers).
 - **Arrival (#3067):** the song rows mount one task after the first frame (`tv/first-paint.svelte.ts`), into empty
-  boxes of the row's own size (`.hold`), so the arrival is two short tasks at 6× and nothing moves (CLS 0, checked at
-  ×1 and ×1.3 in `T-10.spec.ts`).
+  boxes of the row's own size (`.hold`), so the arrival is two short tasks at 6× and nothing moves (CLS 0, checked in
+  `T-10.spec.ts`).
 - **Fixtures:** `T-10`, `T-10/long` (E2E.md "Fixture moments").
 - shortcut: with `glow-flicker` on (ENC-TVX-102) the sign's halo flickers once as the screen arrives, over its hum; the
   halo is unpainted until the glow atlas (ENC-TVF-012), so the flicker runs but can't be seen until then.
@@ -4273,7 +4269,7 @@ not sung tonight; a crate with none ready is not sent, so the card never shows (
   seek, a new song) or the clock jumps past 100 ms or starts or ends its hold, which one `onFrame({ fps: 1 })` check
   reads (§12.1a's one rAF user, #5271 nit 40); paused unless the playhead runs (`playheadRuns`: playing or an
   instrumental, nit 41) and the clock isn't holding. No per-frame writes (TVS-25b).
-- **Fit (TVS-14):** at font scale 1.3 the left column drops the artist, then the "Join at" line; the title, the QR
+- **Fit (TVS-14):** where it runs short, the left column drops the artist, then the "Join at" line; the title, the QR
   and the code stay. The right column folds rows from the bottom into "+ n more", one row kept; "+ n more" shows only when rows fold,
   never for turns past the 5 (#4954 ruling 3). It refits when the rows' turns, songs, partners or tags change, not on
   every snapshot (#5024).
@@ -4400,7 +4396,7 @@ phone shows You're up (SERVER.md "The intro"). Its words are `screens/intro.ts`,
 - **Calling (§5, DL-BLD-315, #5161):** while `now.calling` is set (the singer is called, SERVER.md "The intro"),
   the kicker reads "Calling" (`tv.t03.calling`) in place of "Now singing" or "Singing together", and the dot (both on a
   duet) dims to `opacity` 0.4 with its ring (`.ring.away`). Nothing else changes, the count included; no icon, no
-  notice, no animation, so when a phone shows Start the kicker and dot are back in the same update (T-03 test 12).
+  notice, no animation, so when a phone shows Start the kicker and dot are back in the same update (T-03-AT-12).
 - **Fit (TVS-14):** `fitCol` drops the Then row, then the dots; the kicker, sign, song and count stay.
 - **Fixtures:** `T-03` puts the first turn in line on stage in its 5 s intro, `T-03/duet` a duet (Bartholomew &
   Anne-Marie at a crowd moment, else Priya & Mina), `T-03/room` a room song, `T-03/last` Sam's as the night's last,

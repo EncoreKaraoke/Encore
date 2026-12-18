@@ -182,7 +182,7 @@ export const TV_SCREENS: TvScreen[] = [
 	}
 ];
 
-/** Every run a screen spec makes: each state over host × font scale, and over the crowds when it names no moment. */
+/** Every run a screen spec makes: each state over every host, and over the crowds when it names no moment. */
 export function tvRuns(screen: TvScreen): { state: TvScreenState; at: Moment; c: TvCase }[] {
 	return screen.states.flatMap((state) =>
 		tvMatrix()

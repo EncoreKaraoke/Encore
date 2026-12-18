@@ -3,7 +3,7 @@
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import type { Moment } from '$lib/server/dev/fixture-registry';
 import { expect } from './fixtures';
-import { setTvScale, TV_DPR, TV_VIEWPORT } from './tv';
+import { TV_DPR, TV_VIEWPORT } from './tv';
 import { serveAudio, tone } from './audio';
 import { soundOn } from './sound-on';
 import { needsTvBranch } from './tv-branches';
@@ -48,7 +48,6 @@ export async function openTvRoom(
 		state?: string;
 		/** Fixture overrides (D-32), e.g. `{ role: 'board' }` for T-13. */
 		overrides?: Record<string, string>;
-		scale?: number;
 		/** An init script (a function, or a script's source). */
 		init?: (() => void) | string;
 		/** The TV's size in CSS px, for a spec at more sizes than the TV's own (#5737). */
@@ -118,7 +117,6 @@ export async function openTvRoom(
 	const q = `at=${o.at}${o.state ? `&state=${encodeURIComponent(o.state)}` : ''}${extra ? `&${extra}` : ''}`;
 	await page.goto(`/tv?ui=next&${q}`);
 	await expect(root).toHaveAttribute('data-connection', 'online');
-	await setTvScale(page, o.scale ?? 1);
 	// The socket's own hello is answered with the real room: once it has been, load the fixture again so it holds that.
 	await expect.poll(() => heard.length, { message: 'the TV socket got its first snapshot' }).toBeGreaterThan(0);
 	await load(o.at, o.state, o.overrides);

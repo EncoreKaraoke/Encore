@@ -1,12 +1,11 @@
-// T-08 Test screen (#2118, screens/tv/T-08 §11): the layout at 960 × 540, the text fit and its floors at both font
-// scales, the tone through the page's one AudioContext, no notices even when queued, the D-pad, the §12.1a row with
-// the pulse and at rest, and the words against the prototype. The throttled trace is tv-perf/T-08.perf.ts.
+// T-08 Test screen (#2118, screens/tv/T-08 §11): the layout at 960 × 540, the text fit and its floors, the tone
+// through the page's one AudioContext, no notices even when queued, the D-pad, the §12.1a row with the pulse and at rest, and the words against the prototype. The throttled trace is tv-perf/T-08.perf.ts.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { watchQuality } from '../../../parity/quality';
-import { tvBudget, tvQuality, TV_DPR, TV_SCALES, TV_VIEWPORT, setTvScale } from '../../world/tv';
+import { tvBudget, tvQuality, TV_DPR, TV_VIEWPORT } from '../../world/tv';
 import { TV_SCREENS } from '../../world/tv-screens';
 import { screenBudget } from '../../world/tv-budgets';
 import { openTvRoom } from '../../world/tv-room';
@@ -58,32 +57,26 @@ test('T-08 layout: ring 120, current sample 48 px, dim 32, smallest 24; QR top-r
 	}
 });
 
-for (const scale of TV_SCALES)
-	test(`T-08 text fit at ×${scale}: fits, floors hold on the samples; at 1.3 the dim sample gives way first`, async ({
-		world,
-		browser
-	}, testInfo) => {
-		const tv = await openTvRoom(browser, world.baseURL, { at: 'doors', state: 'T-08', scale });
-		await watchQuality(tv.page);
-		try {
-			await expect(tv.root).toHaveAttribute('data-screen', 'T-08');
-			// The fit runs a frame after a change.
-			await tv.page.waitForTimeout(200);
-			expect(await tvQuality(tv.page)).toEqual([]);
-			const dim = tv.page.locator(".ly[data-role='next']");
-			if (scale === 1) await expect(dim).toBeVisible();
-			else await expect(dim).toBeHidden();
-			// The ask and the samples the room reads always show; the kicker gives way after the dim sample.
-			for (const sel of ['.ring', '.test .title', '.test .body', ".ly[data-role='cur']", '.small'])
-				await expect(tv.page.locator(sel).first(), sel).toBeVisible();
-			// TVS-36's floors on the size check itself: nothing under 20 px, sentences not under 24.
-			expect(await px(tv.page, '.small')).toBeGreaterThanOrEqual(24);
-			expect(await px(tv.page, ".ly[data-role='cur']")).toBeGreaterThanOrEqual(20);
-			await tv.page.screenshot({ path: testInfo.outputPath(`t08-x${scale}.png`) });
-		} finally {
-			await tv.close();
-		}
-	});
+test('T-08 text fit: fits, floors hold on the samples; the dim sample shows', async ({ world, browser }, testInfo) => {
+	const tv = await openTvRoom(browser, world.baseURL, { at: 'doors', state: 'T-08' });
+	await watchQuality(tv.page);
+	try {
+		await expect(tv.root).toHaveAttribute('data-screen', 'T-08');
+		// The fit runs a frame after a change.
+		await tv.page.waitForTimeout(200);
+		expect(await tvQuality(tv.page)).toEqual([]);
+		await expect(tv.page.locator(".ly[data-role='next']")).toBeVisible();
+		// The ask and the samples the room reads always show.
+		for (const sel of ['.ring', '.test .title', '.test .body', ".ly[data-role='cur']", '.small'])
+			await expect(tv.page.locator(sel).first(), sel).toBeVisible();
+		// TVS-36's floors on the size check itself: nothing under 20 px, sentences not under 24.
+		expect(await px(tv.page, '.small')).toBeGreaterThanOrEqual(24);
+		expect(await px(tv.page, ".ly[data-role='cur']")).toBeGreaterThanOrEqual(20);
+		await tv.page.screenshot({ path: testInfo.outputPath('t08-fit.png') });
+	} finally {
+		await tv.close();
+	}
+});
 
 test('T-08 tone (TV-35): played by an AudioBufferSourceNode on entry, no <audio> made; the ring pulses, then rests', async ({
 	world,
@@ -214,7 +207,6 @@ test('T-08 shows no notice or band, even with them queued (T-09 shows the same q
 	try {
 		await page.goto(`/tv?ui=next&at=arrive&state=T-09/peak`);
 		await expect(page.locator('main.scene')).toHaveAttribute('data-connection', 'online');
-		await setTvScale(page, 1);
 		// The premise: the same queue shows on a screen that has a notice row.
 		await load('arrive', 'T-09/peak', 'T-09');
 		await expect(page.locator('[data-notice]').first()).toBeVisible();

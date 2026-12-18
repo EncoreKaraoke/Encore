@@ -1,11 +1,11 @@
 // T-16 The TV can't reach the box (#2127, screens/tv/T-16 §11): `context.setOffline(true)` between songs shows T-16
-// after 3 s and not before; mid-song the room's TV keeps its stage, and a copy shows T-16; the layout and text fit at 1.0 and 1.3; the retry line follows
-// the backoff; nothing is focusable and the copy names neither the app nor the worker; a copy (T-13) offline shows it
-// too; the §12.1a row; and back online the server's screen returns. The retry schedule itself is
+// after 3 s and not before; mid-song the room's TV keeps its stage, and a copy shows T-16; the layout and text fit; the
+// retry line follows the backoff; nothing is focusable and the copy names neither the app nor the worker; a copy (T-13)
+// offline shows it too; the §12.1a row; and back online the server's screen returns. The retry schedule itself is
 // tests/unit/lib/tv/offline.test.ts.
 import { test, expect } from '../../world/fixtures';
 import { watchQuality } from '../../../parity/quality';
-import { tvBudget, tvQuality, TV_SCALES } from '../../world/tv';
+import { tvBudget, tvQuality } from '../../world/tv';
 import { screenBudget } from '../../world/tv-budgets';
 import { openTvRoom } from '../../world/tv-room';
 
@@ -63,46 +63,38 @@ test('AT-01: between songs, offline shows T-16 at 3 s and not before; mid-song t
 	}
 });
 
-for (const scale of TV_SCALES)
-	test(`AT-02, AT-05, AT-07 at ×${scale}: layout, text fit, no focusable, the copy check, the §12.1a row`, async ({
-		world,
-		browser
-	}, testInfo) => {
-		const tv = await openTvRoom(browser, world.baseURL, {
-			at: 'crowd20',
-			state: 'T-02',
-			scale,
-			motion: 'no-preference'
-		});
-		await watchQuality(tv.page);
-		try {
-			await tv.ctx.setOffline(true);
-			await expect(tv.root).toHaveAttribute('data-screen', 'T-16', { timeout: 6_000 });
-			await tv.page.screenshot({ path: testInfo.outputPath(`t16-crowd20-x${scale}.png`) });
-			// The browser logs each reconnect attempt the outage refuses: that is the retry working, not a page error.
-			const refused = /WebSocket connection to .* failed: .*ERR_INTERNET_DISCONNECTED/;
-			expect((await tvQuality(tv.page)).filter((f) => !refused.test(f))).toEqual([]);
-			if (scale === 1) {
-				const left = (await tv.page.locator('[data-offline] .l').boundingBox())!;
-				expect(left.x).toBeCloseTo(48, 0);
-				expect(Math.abs(left.width - 616)).toBeLessThanOrEqual(1);
-				const qr = (await tv.page.locator('[data-offline] [data-size="tv-mid"]').boundingBox())!;
-				expect(Math.abs(qr.width - 160)).toBeLessThanOrEqual(1);
-			}
-			expect(await tv.page.evaluate(focusables)).toBe(0);
-			const text = (await tv.page.locator('[data-tv-root]').textContent()) ?? '';
-			expect(text).not.toMatch(/encore(?!\.local)/i);
-			expect(text.toLowerCase()).not.toContain('worker');
-			// §8: DOM ≤ 100, layers ≤ 2, the spinner the one running animation, transform only.
-			// Last: tvBudget's CDP session, once detached, clears Chromium's offline emulation (the page hears `online`
-			// and gets back in), so it samples T-16 after every other check here.
-			await expect(tv.root).toHaveAttribute('data-screen', 'T-16');
-			expect(await tvBudget(tv.page, { ...screenBudget('T-16'), sampleMs: 400 })).toEqual([]);
-			await tv.ctx.setOffline(false);
-		} finally {
-			await tv.close();
-		}
-	});
+test('AT-02, AT-05, AT-07: layout, text fit, no focusable, the copy check, the §12.1a row', async ({
+	world,
+	browser
+}, testInfo) => {
+	const tv = await openTvRoom(browser, world.baseURL, { at: 'crowd20', state: 'T-02', motion: 'no-preference' });
+	await watchQuality(tv.page);
+	try {
+		await tv.ctx.setOffline(true);
+		await expect(tv.root).toHaveAttribute('data-screen', 'T-16', { timeout: 6_000 });
+		await tv.page.screenshot({ path: testInfo.outputPath('t16-crowd20.png') });
+		// The browser logs each reconnect attempt the outage refuses: that is the retry working, not a page error.
+		const refused = /WebSocket connection to .* failed: .*ERR_INTERNET_DISCONNECTED/;
+		expect((await tvQuality(tv.page)).filter((f) => !refused.test(f))).toEqual([]);
+		const left = (await tv.page.locator('[data-offline] .l').boundingBox())!;
+		expect(left.x).toBeCloseTo(48, 0);
+		expect(Math.abs(left.width - 616)).toBeLessThanOrEqual(1);
+		const qr = (await tv.page.locator('[data-offline] [data-size="tv-mid"]').boundingBox())!;
+		expect(Math.abs(qr.width - 160)).toBeLessThanOrEqual(1);
+		expect(await tv.page.evaluate(focusables)).toBe(0);
+		const text = (await tv.page.locator('[data-tv-root]').textContent()) ?? '';
+		expect(text).not.toMatch(/encore(?!\.local)/i);
+		expect(text.toLowerCase()).not.toContain('worker');
+		// §8: DOM ≤ 100, layers ≤ 2, the spinner the one running animation, transform only.
+		// Last: tvBudget's CDP session, once detached, clears Chromium's offline emulation (the page hears `online`
+		// and gets back in), so it samples T-16 after every other check here.
+		await expect(tv.root).toHaveAttribute('data-screen', 'T-16');
+		expect(await tvBudget(tv.page, { ...screenBudget('T-16'), sampleMs: 400 })).toEqual([]);
+		await tv.ctx.setOffline(false);
+	} finally {
+		await tv.close();
+	}
+});
 
 test('AT-03: the retry line counts down to the next attempt, or says it is trying now', async ({ world, browser }) => {
 	const tv = await openTvRoom(browser, world.baseURL, { at: 'jo', state: 'T-02' });

@@ -234,7 +234,7 @@
 			subs.filter((r) => r.scrollWidth > r.clientWidth + 0.5).forEach((r) => r.setAttribute('data-wrap', ''));
 			const rows = (role: string) => el.querySelectorAll<HTMLElement>(`.ly[data-role='${role}']`);
 			// Far, then prev; then the next line's reading; then the current line steps down to the dim size, as a row too
-			// wide for the region does (TV-08). With readings and the English bar at ×1.3 that can still overflow: the next
+			// wide for the region does (TV-08). With readings, the English bar and a big lyric size that can still overflow: the next
 			// line goes, and last the current line's reading, so the sung words never clip. Once the stack fits it stops:
 			// nothing after changes it (#4345).
 			const hide = (role: string, attr: string) => () => rows(role).forEach((r) => r.setAttribute(attr, 'hidden'));
@@ -250,7 +250,7 @@
 				if (!overflows()) break;
 				fold();
 			}
-			// #5641: a line of many rows (six at ×1.3) can be taller than the region on its own, even at the dim size: it
+			// #5641: a line of many rows can be taller than the region on its own, even at the dim size: it
 			// shrinks below the dim size until it fits, never clips (TV-08). The row gap doesn't scale, so it measures again.
 			const ly = rows('cur')[0];
 			for (let i = 0; ly && i < 3 && overflows(); i++) {
@@ -368,7 +368,7 @@
 	.stage {
 		display: grid;
 		/* The top band, the lyrics, the bottom band. Paused by is T-06's band over the scene, so no row of its own: an
-		   empty row would still cost a row gap the lyrics need at ×1.3. */
+		   empty row would still cost a row gap the lyrics need. */
 		grid-template-rows: auto minmax(0, 1fr) auto;
 		grid-template-columns: minmax(0, 1fr);
 		row-gap: var(--enc-space-base);
@@ -445,7 +445,7 @@
 		overflow: hidden;
 		contain: layout paint;
 	}
-	/* Paused (T-06's band over the top band), the lines sit a little closer: current and next fit at ×1.3. */
+	/* Paused (T-06's band over the top band), the lines sit a little closer, so current and next fit under it. */
 	[data-state='paused'] .lyrics {
 		gap: var(--enc-space-xs);
 	}

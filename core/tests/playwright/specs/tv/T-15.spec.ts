@@ -1,4 +1,4 @@
-// T-15 Copy: shut out (#2125, screens/tv/T-15 §11): both states at 1.0 and 1.3 over every crowd and host, no button,
+// T-15 Copy: shut out (#2125, screens/tv/T-15 §11): both states over every crowd and host, no button,
 // link or focusable, the remover named (never "the host"), the server's limit, the §12.1a row, and a screen let back
 // in leaving T-15 within a second. A too-many screen closes its own socket once told (PartyClient, D-28), so every
 // case opens its own page as a removed screen (whose socket stays up) and then loads its own state. The throttled
@@ -7,7 +7,7 @@ import type { Browser } from '@playwright/test';
 import type { Moment } from '$lib/server/dev/fixture-registry';
 import { test, expect } from '../../world/fixtures';
 import { watchQuality } from '../../../parity/quality';
-import { caseName, tvBudget, tvQuality, TV_SCALES } from '../../world/tv';
+import { caseName, tvBudget, tvQuality } from '../../world/tv';
 import { TV_SCREENS, tvRuns } from '../../world/tv-screens';
 import { screenBudget } from '../../world/tv-budgets';
 import { openTvRoom } from '../../world/tv-room';
@@ -17,8 +17,8 @@ test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 const T15 = TV_SCREENS.find((s) => s.id === 'T-15')!;
 
 /** A shut-out screen at `at` with these overrides, watched for page errors from the start. */
-async function shutOut(browser: Browser, baseURL: string, at: Moment, overrides: Record<string, string>, scale = 1) {
-	const tv = await openTvRoom(browser, baseURL, { at, overrides: { screen: 'removed' }, scale });
+async function shutOut(browser: Browser, baseURL: string, at: Moment, overrides: Record<string, string>) {
+	const tv = await openTvRoom(browser, baseURL, { at, overrides: { screen: 'removed' } });
 	await watchQuality(tv.page);
 	await tv.load(at, undefined, overrides);
 	await expect(tv.root).toHaveAttribute('data-screen', 'T-15');
@@ -29,36 +29,35 @@ const focusables = () =>
 		'[data-tv-root] :is(a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"]))'
 	).length;
 
-for (const scale of TV_SCALES)
-	test(`T-15 text fit at ×${scale}: both states at every crowd and host fit; nothing is focusable; the §12.1a row`, async ({
-		world,
-		browser
-	}, testInfo) => {
-		test.setTimeout(300_000);
-		const failures: string[] = [];
-		for (const { state, at, c } of tvRuns(T15).filter((r) => r.c.scale === scale)) {
-			const overrides = { ...state.overrides!, ...(c.host === 'alex' && { host: 'alex' }) };
-			const tv = await shutOut(browser, world.baseURL, at, overrides, scale);
-			try {
-				const where = `${state.name} at ${caseName(c)}`;
-				for (const f of await tvQuality(tv.page)) failures.push(`${where}: ${f}`);
-				// AT-02 (TVS-33, R4C-18): no button, no link, nothing to focus.
-				const n = await tv.page.evaluate(focusables);
-				if (n) failures.push(`${where}: ${n} focusable`);
-				// The row's DOM 40 is the screen's own (§8, "≈ 12"): counted under the TV root, since the page around it
-				// (head, scripts, frame) is already about 45 nodes; the whole document stays under the global 800.
-				const own = await tv.page.evaluate(() => document.querySelectorAll('[data-tv-root] *').length);
-				if (own > T15.budget.maxDom) failures.push(`${where}: DOM ${own} under the TV root, over ${T15.budget.maxDom}`);
-				const { maxDom: _row, ...rest } = T15.budget;
-				for (const f of await tvBudget(tv.page, { ...rest, sampleMs: 300 })) failures.push(`${where}: ${f}`);
-				if (at === 'crowd20' && c.host === 'alex')
-					await tv.page.screenshot({ path: testInfo.outputPath(`t15-${state.name.replace(' ', '-')}-x${scale}.png`) });
-			} finally {
-				await tv.close();
-			}
+test('T-15 text fit: both states at every crowd and host fit; nothing is focusable; the §12.1a row', async ({
+	world,
+	browser
+}, testInfo) => {
+	test.setTimeout(300_000);
+	const failures: string[] = [];
+	for (const { state, at, c } of tvRuns(T15)) {
+		const overrides = { ...state.overrides!, ...(c.host === 'alex' && { host: 'alex' }) };
+		const tv = await shutOut(browser, world.baseURL, at, overrides);
+		try {
+			const where = `${state.name} at ${caseName(c)}`;
+			for (const f of await tvQuality(tv.page)) failures.push(`${where}: ${f}`);
+			// AT-02 (TVS-33, R4C-18): no button, no link, nothing to focus.
+			const n = await tv.page.evaluate(focusables);
+			if (n) failures.push(`${where}: ${n} focusable`);
+			// The row's DOM 40 is the screen's own (§8, "≈ 12"): counted under the TV root, since the page around it
+			// (head, scripts, frame) is already about 45 nodes; the whole document stays under the global 800.
+			const own = await tv.page.evaluate(() => document.querySelectorAll('[data-tv-root] *').length);
+			if (own > T15.budget.maxDom) failures.push(`${where}: DOM ${own} under the TV root, over ${T15.budget.maxDom}`);
+			const { maxDom: _row, ...rest } = T15.budget;
+			for (const f of await tvBudget(tv.page, { ...rest, sampleMs: 300 })) failures.push(`${where}: ${f}`);
+			if (at === 'crowd20' && c.host === 'alex')
+				await tv.page.screenshot({ path: testInfo.outputPath(`t15-${state.name.replace(' ', '-')}.png`) });
+		} finally {
+			await tv.close();
 		}
-		expect(failures, failures.join('\n')).toEqual([]);
-	});
+	}
+	expect(failures, failures.join('\n')).toEqual([]);
+});
 
 test('AT-03: removed names who took it out, by first name; with no host the word "host" never appears', async ({
 	world,

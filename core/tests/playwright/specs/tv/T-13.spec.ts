@@ -1,13 +1,13 @@
 // T-13 Up next board (#2123, screens/tv/T-13 §11): the board's own parts at 960 × 540 over `role=board` fixtures:
 // the copy chip, the columns, the now card and its 2-line title, the mic-free card, the join row, the progress fill,
-// no notice / band / host chip, nothing focusable, `contain`, and the §12.1a budget over every state, crowd, host and
-// font scale. shortcut: the Up next rows and box line (AT-03, AT-04's order) are T-02's LineCard (#2656); their
-// checks land when it is mounted here. The throttled trace is tv-perf/T-13.perf.ts.
+// no notice / band / host chip, nothing focusable, `contain`, and the §12.1a budget over every state, crowd and host.
+// shortcut: the Up next rows and box line (AT-03, AT-04's order) are T-02's LineCard (#2656); their checks land when
+// it is mounted here. The throttled trace is tv-perf/T-13.perf.ts.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { watchQuality } from '../../../parity/quality';
 import { t } from '$lib/copy/en-tv-screens';
-import { caseName, tvBudget, tvQuality, TV_SCALES } from '../../world/tv';
+import { caseName, tvBudget, tvQuality } from '../../world/tv';
 import { TV_SCREENS, tvRuns } from '../../world/tv-screens';
 import { openTvRoom } from '../../world/tv-room';
 import { needsTvBranch } from '../../world/tv-branches';
@@ -57,21 +57,17 @@ test('T-13-AT-01, AT-09: the chip, two columns 421 wide, the now card contained;
 	}
 });
 
-for (const scale of TV_SCALES)
-	test(`T-13 join row (#4448) x${scale}: the QR plate is 120, as T-02's, and 1.3 doesn't grow it`, async ({
-		world,
-		browser
-	}) => {
-		const tv = await openTvRoom(browser, world.baseURL, { at: 'crowd8', overrides: BOARD, scale });
-		try {
-			await expect(tv.root).toHaveAttribute('data-screen', 'T-13');
-			if (process.env.SHOT_DIR) await tv.page.screenshot({ path: `${process.env.SHOT_DIR}/t13-crowd-${scale}.png` });
-			const plate = await rect(tv.page, '.join [data-size="tv-mid"]');
-			expect(Math.abs(plate.w - 120)).toBeLessThanOrEqual(1);
-		} finally {
-			await tv.close();
-		}
-	});
+test("T-13 join row (#4448): the QR plate is 120, as T-02's", async ({ world, browser }) => {
+	const tv = await openTvRoom(browser, world.baseURL, { at: 'crowd8', overrides: BOARD });
+	try {
+		await expect(tv.root).toHaveAttribute('data-screen', 'T-13');
+		if (process.env.SHOT_DIR) await tv.page.screenshot({ path: `${process.env.SHOT_DIR}/t13-crowd.png` });
+		const plate = await rect(tv.page, '.join [data-size="tv-mid"]');
+		expect(Math.abs(plate.w - 120)).toBeLessThanOrEqual(1);
+	} finally {
+		await tv.close();
+	}
+});
 
 /** A card's border: its top colour and width, beside the lit chip's own Ring colour (TvChip). */
 const ringOf = (page: Page, card: string) =>
@@ -85,29 +81,28 @@ const ringOf = (page: Page, card: string) =>
 		};
 	});
 
-for (const scale of TV_SCALES)
-	test(`T-13 §3 (#5405) x${scale}: the now card's Ring is the singer's colour; the mic-free card has none`, async ({
-		world,
-		browser
-	}) => {
-		const tv = await openTvRoom(browser, world.baseURL, { at: 'theo', overrides: BOARD, scale });
-		try {
-			await expect(tv.root).toHaveAttribute('data-screen', 'T-13');
-			const now = await ringOf(tv.page, '[data-card="now"]');
-			expect(now.width).toBeGreaterThan(0);
-			expect(now.colour).toBe(now.chip!);
-			expect(now.colour).not.toBe('rgba(0, 0, 0, 0)');
-		} finally {
-			await tv.close();
-		}
-		const free = await openTvRoom(browser, world.baseURL, { at: 'doors', overrides: BOARD, scale });
-		try {
-			await expect(free.root).toHaveAttribute('data-screen', 'T-13');
-			expect((await ringOf(free.page, '[data-card="mic-free"]')).width).toBe(0);
-		} finally {
-			await free.close();
-		}
-	});
+test("T-13 §3 (#5405): the now card's Ring is the singer's colour; the mic-free card has none", async ({
+	world,
+	browser
+}) => {
+	const tv = await openTvRoom(browser, world.baseURL, { at: 'theo', overrides: BOARD });
+	try {
+		await expect(tv.root).toHaveAttribute('data-screen', 'T-13');
+		const now = await ringOf(tv.page, '[data-card="now"]');
+		expect(now.width).toBeGreaterThan(0);
+		expect(now.colour).toBe(now.chip!);
+		expect(now.colour).not.toBe('rgba(0, 0, 0, 0)');
+	} finally {
+		await tv.close();
+	}
+	const free = await openTvRoom(browser, world.baseURL, { at: 'doors', overrides: BOARD });
+	try {
+		await expect(free.root).toHaveAttribute('data-screen', 'T-13');
+		expect((await ringOf(free.page, '[data-card="mic-free"]')).width).toBe(0);
+	} finally {
+		await free.close();
+	}
+});
 
 test('T-13 mic free: nobody on stage shows "The mic is free", no fill, and the join row', async ({
 	world,
@@ -129,7 +124,7 @@ test('T-13 mic free: nobody on stage shows "The mic is free", no fill, and the j
 	}
 });
 
-test('T-13-AT-03: at 1.0 a long line shows exactly 5 rows; maker off shows the box line and On hold', async ({
+test('T-13-AT-03: a long line shows exactly 5 rows; maker off shows the box line and On hold', async ({
 	world,
 	browser
 }, testInfo) => {
@@ -203,36 +198,35 @@ test('T-13-AT-05, AT-06: no notice, band or host chip even with a host; nothing 
 	}
 });
 
-for (const scale of TV_SCALES)
-	test(`T-13-AT-02, AT-07 at ×${scale}: every state, crowd and host fits; the title is 2 lines at most; the budget`, async ({
-		world,
-		browser
-	}, testInfo) => {
-		test.setTimeout(240_000);
-		const tv = await openTvRoom(browser, world.baseURL, { at: 'theo', overrides: BOARD, scale });
-		await watchQuality(tv.page);
-		try {
-			const failures: string[] = [];
-			for (const { state, at, c } of tvRuns(T13).filter((r) => r.c.scale === scale)) {
-				await tv.load(at, state.state, { host: c.host, ...state.overrides });
-				await expect(tv.root).toHaveAttribute('data-screen', 'T-13');
-				const where = `${state.name} at ${caseName(c)}`;
-				for (const f of await tvQuality(tv.page)) failures.push(`${where}: ${f}`);
-				const title = tv.page.locator('[data-card="now"] .title');
-				if (await title.count()) {
-					const lines = await title.evaluate((el) => el.scrollHeight / parseFloat(getComputedStyle(el).lineHeight));
-					if (lines > 2.5) failures.push(`${where}: the title runs ${lines.toFixed(1)} lines`);
-				}
-				if (!(await tv.page.locator('.join [data-tv-code]').isVisible())) failures.push(`${where}: the code is hidden`);
-				for (const f of await tvBudget(tv.page, { ...T13.budget, sampleMs: 200 })) failures.push(`${where}: ${f}`);
-				if (at === 'crowd20' && c.host === 'alex' && state.name === 'default')
-					await tv.page.screenshot({ path: testInfo.outputPath(`t13-crowd20-host-x${scale}.png`) });
+test('T-13-AT-02, AT-07: every state, crowd and host fits; the title is 2 lines at most; the budget', async ({
+	world,
+	browser
+}, testInfo) => {
+	test.setTimeout(240_000);
+	const tv = await openTvRoom(browser, world.baseURL, { at: 'theo', overrides: BOARD });
+	await watchQuality(tv.page);
+	try {
+		const failures: string[] = [];
+		for (const { state, at, c } of tvRuns(T13)) {
+			await tv.load(at, state.state, { host: c.host, ...state.overrides });
+			await expect(tv.root).toHaveAttribute('data-screen', 'T-13');
+			const where = `${state.name} at ${caseName(c)}`;
+			for (const f of await tvQuality(tv.page)) failures.push(`${where}: ${f}`);
+			const title = tv.page.locator('[data-card="now"] .title');
+			if (await title.count()) {
+				const lines = await title.evaluate((el) => el.scrollHeight / parseFloat(getComputedStyle(el).lineHeight));
+				if (lines > 2.5) failures.push(`${where}: the title runs ${lines.toFixed(1)} lines`);
 			}
-			expect(failures, failures.join('\n')).toEqual([]);
-		} finally {
-			await tv.close();
+			if (!(await tv.page.locator('.join [data-tv-code]').isVisible())) failures.push(`${where}: the code is hidden`);
+			for (const f of await tvBudget(tv.page, { ...T13.budget, sampleMs: 200 })) failures.push(`${where}: ${f}`);
+			if (at === 'crowd20' && c.host === 'alex' && state.name === 'default')
+				await tv.page.screenshot({ path: testInfo.outputPath('t13-crowd20-host.png') });
 		}
-	});
+		expect(failures, failures.join('\n')).toEqual([]);
+	} finally {
+		await tv.close();
+	}
+});
 
 /** Each progress-fill animation the page makes, with the scaleX it starts from, in `window.__fills`. */
 function countFills() {

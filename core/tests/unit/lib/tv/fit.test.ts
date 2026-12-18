@@ -80,16 +80,16 @@ test('TVS-14: a hidden item keeps the size it had when shown, so a refit can bri
 	const items = [el(100), el(100), el(100)];
 	fitRow(box(250), { items, more, total: 3 });
 	expect(items[2]!.hidden).toBe(true);
-	// The row grows (font scale back to 1, a wider column): the hidden one returns at its measured width.
+	// The row grows (a wider column): the hidden one returns at its measured width.
 	expect(fitRow(box(400), { items, more, total: 3 })).toBe(3);
 	expect(items.every((i) => !i.hidden)).toBe(true);
 });
 
-test('TVS-15: after a font-scale change the hidden items are measured again, so a stale size never over-fits', () => {
+test('TVS-15: after a screen-size change the hidden items are measured again, so a stale size never over-fits', () => {
 	const more = el(0);
 	const items = [el(100), el(100), el(100), el(100)];
 	expect(fitRow(box(420), { items, more, total: 4 })).toBe(3);
-	// Font scale 1.3: every chip is now 130 px, the hidden one included.
+	// A bigger screen (1rem follows it): every chip is now 130 px, the hidden one included.
 	for (const i of items) i.w = 130;
 	clearMeasured();
 	// 2 × 130 + gap + "+ 2 more" fits 420; 3 would not. With the old 100 px size kept, 3 would wrongly show.
@@ -111,7 +111,7 @@ test('fitCol: by height, from the end; with a drop order, those first', () => {
 	expect(title.hidden || body.hidden).toBe(false);
 });
 
-test('TVS-15a: text is measured once and kept, at most 500 entries, until the faces or the scale change', () => {
+test('TVS-15a: text is measured once and kept, at most 500 entries, until the faces or the screen size change', () => {
 	clearMeasured();
 	let calls = 0;
 	setMeasureContext({ font: '', measureText: (s: string) => (calls++, { width: s.length * 10 } as TextMetrics) });
@@ -119,7 +119,7 @@ test('TVS-15a: text is measured once and kept, at most 500 entries, until the fa
 	expect(textWidth('Theo', '600 24px Body')).toBe(40);
 	expect(calls).toBe(1);
 	// Another size is another measurement.
-	textWidth('Theo', '600 31.2px Body');
+	textWidth('Theo', '600 32px Body');
 	expect(calls).toBe(2);
 	for (let i = 0; i < 600; i++) textWidth(`n${i}`, '600 24px Body');
 	expect(measuredCount()).toBe(500);

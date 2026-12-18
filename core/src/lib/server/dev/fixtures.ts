@@ -1225,8 +1225,8 @@ function betweenSongs(room: FixtureRoom, name: string, nowMs: number, at?: Momen
 	const call = waiting[1];
 	const long = OPEN_LONG[name as keyof typeof OPEN_LONG];
 	if ((name === 'T-02/open' || long) && call) Object.assign(call, { partner: null, duet: { state: 'open' } });
-	// #5040's probe and review: a long name and song, and 16 wide letters, which the 1.3 card must hold with its
-	// "Say yes" whole.
+	// #5040's probe and review: a long name and song, and 16 wide letters, which the card must hold with its "Say
+	// yes" whole.
 	if (long && call) {
 		for (const p of s.people) if (p.singerId === call.singer.singerId) p.name = p.firstName = long;
 		for (const song of s.songs) if (song.id === call.songId) song.title = 'Bohemian Rhapsody (Remastered 2011)';

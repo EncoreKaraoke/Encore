@@ -1,11 +1,11 @@
 // T-05 Song being made (#2113, screens/tv/T-05 §11): the layout at 960 × 540, the text fit over both states, every
-// crowd, host and font scale, the steps as icon and word, no "the host" without one, nothing focusable, and the budgets
-// with the spinner the only loop. shortcut: AT-03's hold before T-02 and AT-04's line after a failure are the server's
+// crowd and host, the steps as icon and word, no "the host" without one, nothing focusable, and the budgets with the
+// spinner the only loop. shortcut: AT-03's hold before T-02 and AT-04's line after a failure are the server's
 // (the turn's own failure path); AT-08's parity waits on the T-05 parity pair; the throttled traces on tv-perf.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { watchQuality } from '../../../parity/quality';
-import { caseName, tvBudget, tvQuality, TV_SCALES } from '../../world/tv';
+import { caseName, tvBudget, tvQuality } from '../../world/tv';
 import { TV_SCREENS, tvRuns } from '../../world/tv-screens';
 import { openTvRoom } from '../../world/tv-room';
 
@@ -76,33 +76,28 @@ test('T-05-AT-01, AT-02: steps 480 wide and centred, the hero 32 px, the corner 
 	}
 });
 
-for (const scale of TV_SCALES)
-	test(`T-05-AT-01 at ×${scale}: both states fit at every crowd and host; no "the host" without one`, async ({
-		world,
-		browser
-	}) => {
-		test.setTimeout(240_000);
-		const tv = await openTvRoom(browser, world.baseURL, { at: 'crowd3', state: 'T-05', scale });
-		await watchQuality(tv.page);
-		try {
-			const failures: string[] = [];
-			for (const { state, at: crowd, c } of tvRuns(T05).filter((r) => r.c.scale === scale)) {
-				await tv.load(crowd, state.state!, { host: c.host });
-				await expect(making(tv.page)).toHaveAttribute('data-state', state.name === 'it failed' ? 'error' : 'ready');
-				const where = `${state.name} at ${caseName(c)}`;
-				for (const f of await tvQuality(tv.page)) failures.push(`${where}: ${f}`);
-				// The wait line ("About 2 minutes. If longer, …") folded at 1.3 while the steps kept their rem air: the gaps
-				// and padding are frame boxes now, so it stays.
-				if (!(await tv.page.locator('.making .foot').isVisible())) failures.push(`${where}: the footer folded`);
-				// AT-05 (R4C-15).
-				if (c.host === 'none' && /the host/i.test(await making(tv.page).innerText()))
-					failures.push(`${where}: says "the host" with no host`);
-			}
-			expect(failures, failures.join('\n')).toEqual([]);
-		} finally {
-			await tv.close();
+test('T-05-AT-01: both states fit at every crowd and host; no "the host" without one', async ({ world, browser }) => {
+	test.setTimeout(240_000);
+	const tv = await openTvRoom(browser, world.baseURL, { at: 'crowd3', state: 'T-05' });
+	await watchQuality(tv.page);
+	try {
+		const failures: string[] = [];
+		for (const { state, at: crowd, c } of tvRuns(T05)) {
+			await tv.load(crowd, state.state!, { host: c.host });
+			await expect(making(tv.page)).toHaveAttribute('data-state', state.name === 'it failed' ? 'error' : 'ready');
+			const where = `${state.name} at ${caseName(c)}`;
+			for (const f of await tvQuality(tv.page)) failures.push(`${where}: ${f}`);
+			// The wait line ("About 2 minutes. If longer, …") stays.
+			if (!(await tv.page.locator('.making .foot').isVisible())) failures.push(`${where}: the footer folded`);
+			// AT-05 (R4C-15).
+			if (c.host === 'none' && /the host/i.test(await making(tv.page).innerText()))
+				failures.push(`${where}: says "the host" with no host`);
 		}
-	});
+		expect(failures, failures.join('\n')).toEqual([]);
+	} finally {
+		await tv.close();
+	}
+});
 
 test('T-05-AT-06, AT-07: nothing focusable; the spinner the only loop, on transform; the budgets', async ({
 	world,
@@ -133,57 +128,54 @@ test('T-05-AT-06, AT-07: nothing focusable; the spinner the only loop, on transf
 	}
 });
 
-for (const scale of TV_SCALES)
-	test(`T-05 (#4566) at ×${scale}: the hero's text never runs under the corner QR, at fixture and long names`, async ({
-		world,
-		browser
-	}) => {
-		const tv = await openTvRoom(browser, world.baseURL, { at: 'crowd8', state: 'T-05', scale });
-		try {
-			for (const state of ['T-05', 'T-05/error'])
-				for (const names of [undefined, 'long63']) {
-					await tv.load('crowd8', state, names ? { names } : {});
-					await expect(making(tv.page)).toHaveAttribute('data-state', state === 'T-05' ? 'ready' : 'error');
-					await tv.page.waitForTimeout(300);
-					const SHOT_DIR = process.env.SHOT_DIR;
-					const file = `t05-${state.replace('/', '-')}-${names ?? 'fixture'}-x${scale}.png`;
-					if (SHOT_DIR) await tv.page.screenshot({ path: `${SHOT_DIR}/${file}` });
-					// The lines the clamp shows, each its own box; the code stays whatever the fold does (#4566's ruling).
-					const hits = await tv.page.evaluate(() => {
-						const hero = document.querySelector('.making .hero')!;
-						const range = document.createRange();
-						range.selectNodeContents(hero);
-						const shown = hero.getBoundingClientRect().bottom;
-						const lines = [...range.getClientRects()].filter((r) => r.width > 0 && r.top < shown);
-						return [...document.querySelectorAll<HTMLElement>('.making [data-corner-qr] > *')]
-							.filter((el) => !el.hidden && el.getBoundingClientRect().width > 0)
-							.map((el) => el.getBoundingClientRect())
-							.filter((c) =>
-								lines.some((h) => h.left < c.right && h.right > c.left && h.top < c.bottom && h.bottom > c.top)
-							).length;
-					});
-					expect.soft(hits, `${state} ${names ?? 'fixture names'}`).toBe(0);
-					await expect.soft(tv.page.locator('.making [data-tv-code]')).toBeVisible();
-				}
-		} finally {
-			await tv.close();
-		}
-	});
+test("T-05 (#4566): the hero's text never runs under the corner QR, at fixture and long names", async ({
+	world,
+	browser
+}) => {
+	const tv = await openTvRoom(browser, world.baseURL, { at: 'crowd8', state: 'T-05' });
+	try {
+		for (const state of ['T-05', 'T-05/error'])
+			for (const names of [undefined, 'long63']) {
+				await tv.load('crowd8', state, names ? { names } : {});
+				await expect(making(tv.page)).toHaveAttribute('data-state', state === 'T-05' ? 'ready' : 'error');
+				await tv.page.waitForTimeout(300);
+				const SHOT_DIR = process.env.SHOT_DIR;
+				const file = `t05-${state.replace('/', '-')}-${names ?? 'fixture'}.png`;
+				if (SHOT_DIR) await tv.page.screenshot({ path: `${SHOT_DIR}/${file}` });
+				// The lines the clamp shows, each its own box; the code stays whatever the fold does (#4566's ruling).
+				const hits = await tv.page.evaluate(() => {
+					const hero = document.querySelector('.making .hero')!;
+					const range = document.createRange();
+					range.selectNodeContents(hero);
+					const shown = hero.getBoundingClientRect().bottom;
+					const lines = [...range.getClientRects()].filter((r) => r.width > 0 && r.top < shown);
+					return [...document.querySelectorAll<HTMLElement>('.making [data-corner-qr] > *')]
+						.filter((el) => !el.hidden && el.getBoundingClientRect().width > 0)
+						.map((el) => el.getBoundingClientRect())
+						.filter((c) =>
+							lines.some((h) => h.left < c.right && h.right > c.left && h.top < c.bottom && h.bottom > c.top)
+						).length;
+				});
+				expect.soft(hits, `${state} ${names ?? 'fixture names'}`).toBe(0);
+				await expect.soft(tv.page.locator('.making [data-tv-code]')).toBeVisible();
+			}
+	} finally {
+		await tv.close();
+	}
+});
 
 // The PR's frames: T05_SHOTS=<dir> writes them; any other run skips this.
-test('frames: both states at ×1 and ×1.3, with a host', async ({ world, browser }) => {
+test('frames: both states, with a host', async ({ world, browser }) => {
 	const dir = process.env.T05_SHOTS;
 	test.skip(!dir, 'T05_SHOTS not set');
-	for (const scale of TV_SCALES) {
-		const tv = await openTvRoom(browser, world.baseURL, { at: 'crowd8', state: 'T-05', scale });
-		try {
-			for (const state of ['T-05', 'T-05/error']) {
-				await tv.load('crowd8', state, { host: 'alex' });
-				await tv.page.waitForTimeout(400);
-				await tv.page.screenshot({ path: `${dir}/t05-${state.replace('/', '-')}-x${scale}.png` });
-			}
-		} finally {
-			await tv.close();
+	const tv = await openTvRoom(browser, world.baseURL, { at: 'crowd8', state: 'T-05' });
+	try {
+		for (const state of ['T-05', 'T-05/error']) {
+			await tv.load('crowd8', state, { host: 'alex' });
+			await tv.page.waitForTimeout(400);
+			await tv.page.screenshot({ path: `${dir}/t05-${state.replace('/', '-')}.png` });
 		}
+	} finally {
+		await tv.close();
 	}
 });

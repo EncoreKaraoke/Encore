@@ -29,8 +29,7 @@
 </ol>
 
 <style>
-	/* The steps' gap and padding are frame boxes (their 1.0 value at 540 tall, 1rem being 2.963vh), so 1.3 grows the
-	   words, not the air between them. */
+	/* The steps' gap and padding are frame boxes (their value at 540 tall, 1rem being 2.963vh). */
 	.steps {
 		display: grid;
 		gap: min(0.5rem, 1.48vh);

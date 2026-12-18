@@ -323,7 +323,7 @@
 	.row > :global(.host-slot[hidden]) {
 		display: none;
 	}
-	/* A sentence folds to two lines at 1.3 rather than lose its end (TV-01: fold, never clip). */
+	/* A long sentence folds to two lines rather than lose its end (TV-01: fold, never clip). */
 	.sentence {
 		white-space: normal;
 		border-radius: var(--enc-radius-tv-row);

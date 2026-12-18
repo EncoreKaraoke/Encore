@@ -36,24 +36,14 @@ export const TV_FLOOR = { any: 20, body: 24 } as const;
 /** TVS-35: each screen spec runs every state over this matrix. */
 export const TV_CROWDS = ['crowd3', 'crowd8', 'crowd13', 'crowd20'] as const;
 export const TV_HOSTS = ['none', 'alex'] as const;
-export const TV_SCALES = [1, 1.3] as const;
 export interface TvCase {
 	crowd: (typeof TV_CROWDS)[number];
 	host: (typeof TV_HOSTS)[number];
-	scale: (typeof TV_SCALES)[number];
 }
-/** Every crowd × host × font scale, in a stable order, for a screen spec's `for (const c of tvMatrix())`. */
-export const tvMatrix = (): TvCase[] =>
-	TV_CROWDS.flatMap((crowd) => TV_HOSTS.flatMap((host) => TV_SCALES.map((scale) => ({ crowd, host, scale }))));
-/** A case as a test title part, e.g. `crowd8 host=alex ×1.3`. */
-export const caseName = (c: TvCase): string => `${c.crowd} host=${c.host} ×${c.scale}`;
-
-/** TVS-35: Android font scale reaches the page as a larger root size (04 TV-02, TV-04). */
-export async function setTvScale(page: Page, scale: number): Promise<void> {
-	if (scale === 1) return;
-	// Important: the user's font scale wins over the page's own root rule, as Android's does.
-	await page.addStyleTag({ content: `html{font-size:calc(min(100vw / 60, 100vh / 33.75) * ${scale}) !important}` });
-}
+/** Every crowd × host, in a stable order, for a screen spec's `for (const c of tvMatrix())`. */
+export const tvMatrix = (): TvCase[] => TV_CROWDS.flatMap((crowd) => TV_HOSTS.map((host) => ({ crowd, host })));
+/** A case as a test title part, e.g. `crowd8 host=alex`. */
+export const caseName = (c: TvCase): string => `${c.crowd} host=${c.host}`;
 
 // ── TVS-36 tvQuality ────────────────────────────────────────────────────────────────────────────────────────────
 

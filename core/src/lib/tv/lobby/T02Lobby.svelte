@@ -71,7 +71,7 @@
 	const nextSlot = $derived(next ? (tv.people[next.singer.singerId]?.slot ?? 1) : 1);
 	const notices = $derived(views.notices);
 	// No Add idea at last call (section 3 "Phase looks"); Up for grabs shows them in threes, or in as many as the column
-	// fits (`per`, the right column's fit): at 1.3 a group of three shows one, so the rotation would never reach the other
+	// fits (`per`, the right column's fit): where a group of three shows one, the rotation would never reach the other
 	// two (#4689).
 	const ideas = $derived(look === 'last-call' ? [] : tv.ideas);
 	const ideaIds = $derived(ideas.map((s) => s.id).join(' '));
@@ -137,7 +137,7 @@
 		const open = !!duet;
 		const w = (rightFit = watchFit(col, () => {
 			// One row is always kept (TVS-14), except under a T-06 band, which takes 60 px, or over an open duet, which
-			// always stays: at 1.3 the card may fold to "+ n more" alone rather than be cut (#2761, #4446).
+			// always stays: the card may fold to "+ n more" alone rather than be cut (#2761, #4446).
 			const keep = open || col.closest('.scene[data-band]') ? 0 : 1;
 			// Up for grabs drops its songs from the bottom the same way, so the list is never cut.
 			// Not the Rotator's leaving child, which is out of the flow and fading.
@@ -166,7 +166,7 @@
 				ideas.forEach((el, i) => setHidden(el, i >= ideas.length - dropped.k));
 				per = next;
 				const k = line ? foldRows(col, { ...line, over: dropped.over, cuts }) : 0;
-				// #4446: an open duet that still doesn't fit under the folded card (1.3) takes the card's place.
+				// #4446: an open duet that still doesn't fit under the folded card takes the card's place.
 				if (open && lineCard && k === 0 && overflowOf(col) > 0.5) setHidden(lineCard, true);
 				// #5040: still short, the song title folds to 1 line; "Say yes on your phone." never does.
 				if (duetSong && overflowOf(col) > 0.5) duetSong.dataset.folded = '';
@@ -191,7 +191,7 @@
 	/** The column's height when Up for grabs last took a smaller group. */
 	let shrunkIn = 0;
 	/** Up for grabs' next group size: what showed of this group once `dropped` go; back to three, to be fitted again,
-	 *  only once the column is taller than when it last shrank (1.3 back to 1), so two sizes never take turns. */
+	 *  only once the column is taller than when it last shrank (a T-06 band gone, a bigger window), so two sizes never take turns. */
 	function groupSize(col: HTMLElement, shown: HTMLElement[], dropped: number): number {
 		if (!shown.length) return per;
 		if (dropped) {
@@ -219,7 +219,7 @@
 		{:else}
 			{#if niceOne}<p class="name dim" data-drop="2" data-nice-one>{niceOne}</p>{/if}
 			<!-- R5-94: only with no lit UP NEXT sign (late, last call), which would say it too. Dropped after "Nice one"
-			     when the column still can't fit (1.3). -->
+			     when the column still can't fit. -->
 			<!-- DL-BLD-86 (#3863): a T-06 band hides the lit plate, so the label shows under one too (`.under-band`). -->
 			<p class="name dim" class:under-band={sign === 'up-next'} data-drop="3" data-next-up>{t.tv.t02.nextUp}</p>
 			<p class="hero" data-hero><NeonWord text={namesOf(next, tv.people)} size="lyric" glow={nextSlot} /></p>
@@ -527,7 +527,7 @@
 		align-items: center;
 		gap: var(--enc-space-lg);
 	}
-	/* §3 warm-up: the plate is 120 here (02 C14: tv-mid is 120 to 160 by screen), a frame box that 1.3 doesn't grow. */
+	/* §3 warm-up: the plate is 120 here (02 C14: tv-mid is 120 to 160 by screen), capped by the frame's width. */
 	.join-card :global([data-size='tv-mid']) {
 		flex: none;
 		inline-size: min(7.5rem, 12.5vw);
@@ -540,7 +540,7 @@
 		min-inline-size: 0;
 		container-type: inline-size;
 	}
-	/* #5346: a long address (192.168.100.200:65535) at 1.3 shrinks to its line; 0.6em is wider than any of its characters. */
+	/* #5346: a long address (192.168.100.200:65535) shrinks to its line; 0.6em is wider than any of its characters. */
 	.join-text :global([data-join-address]) {
 		font-size: min(1em, 100cqi / var(--chars) / 0.6);
 	}

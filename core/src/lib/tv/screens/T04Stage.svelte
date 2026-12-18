@@ -224,12 +224,10 @@
 				// A song with no lyrics shows so, never an empty region all song; a fix with none leaves the words on stage
 				// as they were.
 				if (doc === 'none') return void (fix || (lines = null));
-				// TV-08 (#3590): the rows split for the root size the TV has (Android's font scale) and the room's lyric size.
+				// TV-08 (#3590): the rows split for the room's lyric size.
 				// shortcut: a lyric size changed mid-song keeps this song's rows (a too-wide one steps down, TV-08); the
 				// next song builds for it. Rebuild here on a size change if that shows.
-				const root = Math.min(innerWidth / 60, innerHeight / 33.75); // TvApp's TV-02 root size
-				const fontScale = parseFloat(getComputedStyle(document.documentElement).fontSize) / root || 1;
-				const built = buildLines(lyricsOfDoc(doc), duet, { fontScale, look: lookScale(untrack(() => look)) });
+				const built = buildLines(lyricsOfDoc(doc), duet, { look: lookScale(untrack(() => look)) });
 				const running = fix ? untrack(() => engine) : null;
 				if (running) {
 					const kept = running.swap(built);

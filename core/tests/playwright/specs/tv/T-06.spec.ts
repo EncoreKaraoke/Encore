@@ -1,5 +1,5 @@
 // T-06 Notice band (#2115, screens/tv/T-06 §11): the band's box and row at 960 × 540 with the scene starting at y 87
-// under it, the text fit over its kinds at every crowd and scale, a timed band ending at its own `expiresAt`, Connected
+// under it, the text fit over its kinds at every crowd, a timed band ending at its own `expiresAt`, Connected
 // again after T-16, one chip and no "Next up" on a skip, no blur, focus never moved, and its own cost. Which band wins
 // (precedence, R4C-12) is notices.test.ts's; the fixture states are band-fixtures.test.ts's.
 // shortcut: Paused over T-04 (#2111) mounts with that screen (Last call has no band: T-03's plate says it, #4830);
@@ -8,7 +8,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { watchQuality } from '../../../parity/quality';
-import { caseName, tvBudget, tvQuality, TV_BUDGET, TV_SCALES, tvMatrix } from '../../world/tv';
+import { caseName, tvBudget, tvQuality, TV_BUDGET, tvMatrix } from '../../world/tv';
 import { openTvRoom } from '../../world/tv-room';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
@@ -59,41 +59,40 @@ test('T-06-AT-01, AT-05: the band 0 → 75 across the frame, its row in the safe
 	}
 });
 
-for (const scale of TV_SCALES)
-	test(`T-06-AT-02 at ×${scale}: skipped, couldn't play and paused fit at every crowd`, async ({ world, browser }) => {
-		test.setTimeout(240_000);
-		const tv = await openTvRoom(browser, world.baseURL, { at: 'crowd3', state: 'T-06/skipped', scale });
-		await watchQuality(tv.page);
-		try {
-			const failures: string[] = [];
-			const runs = tvMatrix().filter((c) => c.scale === scale && c.host === 'none');
-			for (const c of runs)
-				for (const [state, kind] of [
-					['T-06/skipped', 'skipped'],
-					['T-06/failed', 'failed'],
-					['paused', 'paused']
-				] as const) {
-					await tv.load(c.crowd, state);
-					await expect(tv.page.locator(BAND)).toHaveAttribute('data-band', kind);
-					const where = `${kind} at ${caseName(c)}`;
-					// The band, and T-02 under it refitted to what the band leaves, at ×1 and ×1.3 (#2761: at 1.3 the line
-					// card may fold to its title and "+ n more"). shortcut: Paused's T-04 isn't mounted yet.
-					const ours = (f: string) => kind !== 'paused' || /band/.test(f);
-					let found: string[] = [];
-					await expect
-						.poll(async () => (found = (await tvQuality(tv.page)).filter(ours)).length, { timeout: 2_000 })
-						.toBe(0)
-						.catch(() => undefined);
-					for (const f of found) failures.push(`${where}: ${f}`);
-					// The sentence may end in "…" only at 1.3 (§3).
-					const cut = await tv.page.locator(`${BAND} .say`).evaluate((el) => el.scrollWidth > el.clientWidth + 1);
-					if (cut && scale === 1) failures.push(`${where}: the sentence is cut at ×1`);
-				}
-			expect(failures, failures.join('\n')).toEqual([]);
-		} finally {
-			await tv.close();
-		}
-	});
+test("T-06-AT-02: skipped, couldn't play and paused fit at every crowd", async ({ world, browser }) => {
+	test.setTimeout(240_000);
+	const tv = await openTvRoom(browser, world.baseURL, { at: 'crowd3', state: 'T-06/skipped' });
+	await watchQuality(tv.page);
+	try {
+		const failures: string[] = [];
+		const runs = tvMatrix().filter((c) => c.host === 'none');
+		for (const c of runs)
+			for (const [state, kind] of [
+				['T-06/skipped', 'skipped'],
+				['T-06/failed', 'failed'],
+				['paused', 'paused']
+			] as const) {
+				await tv.load(c.crowd, state);
+				await expect(tv.page.locator(BAND)).toHaveAttribute('data-band', kind);
+				const where = `${kind} at ${caseName(c)}`;
+				// The band, and T-02 under it refitted to what the band leaves (#2761). shortcut: Paused's T-04 isn't
+				// mounted yet.
+				const ours = (f: string) => kind !== 'paused' || /band/.test(f);
+				let found: string[] = [];
+				await expect
+					.poll(async () => (found = (await tvQuality(tv.page)).filter(ours)).length, { timeout: 2_000 })
+					.toBe(0)
+					.catch(() => undefined);
+				for (const f of found) failures.push(`${where}: ${f}`);
+				// The sentence never ends in "…" (§3).
+				const cut = await tv.page.locator(`${BAND} .say`).evaluate((el) => el.scrollWidth > el.clientWidth + 1);
+				if (cut) failures.push(`${where}: the sentence is cut`);
+			}
+		expect(failures, failures.join('\n')).toEqual([]);
+	} finally {
+		await tv.close();
+	}
+});
 
 test('#4756: the band is read from one status line, there before any band, whose text alone changes', async ({
 	world,
@@ -268,19 +267,17 @@ test('T-06-AT-06, AT-07, AT-08: a flat band (no blur, no shadow), focus never mo
 });
 
 // The PR's frames: T06_SHOTS=<dir> writes them; any other run skips this.
-test("frames: skipped, couldn't play and paused at ×1 and ×1.3", async ({ world, browser }) => {
+test("frames: skipped, couldn't play and paused", async ({ world, browser }) => {
 	const dir = process.env.T06_SHOTS;
 	test.skip(!dir, 'T06_SHOTS not set');
-	for (const scale of TV_SCALES) {
-		const tv = await openTvRoom(browser, world.baseURL, { at: 'jo', state: 'T-06/skipped', scale });
-		try {
-			for (const state of ['T-06/skipped', 'T-06/failed', 'paused']) {
-				await tv.load('jo', state);
-				await tv.page.waitForTimeout(400);
-				await tv.page.screenshot({ path: `${dir}/t06-${state.replace('/', '-')}-x${scale}.png` });
-			}
-		} finally {
-			await tv.close();
+	const tv = await openTvRoom(browser, world.baseURL, { at: 'jo', state: 'T-06/skipped' });
+	try {
+		for (const state of ['T-06/skipped', 'T-06/failed', 'paused']) {
+			await tv.load('jo', state);
+			await tv.page.waitForTimeout(400);
+			await tv.page.screenshot({ path: `${dir}/t06-${state.replace('/', '-')}.png` });
 		}
+	} finally {
+		await tv.close();
 	}
 });

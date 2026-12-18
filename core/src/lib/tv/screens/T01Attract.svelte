@@ -1,7 +1,7 @@
 <!-- T-01 Attract (screens/tv/T-01): the big QR and one fun line, to get the first phone in. Two columns in the safe
   frame: the QR plate, and the sign, the hero, the address, the code and the live line. The holds ("Joined" 2 s, the
   struck old code 4 s) are timeouts, so nothing runs per frame while the screen rests (TVS-25); the hum and the
-  spinner are compositor loops. At font scale 1.3 `fitCol` drops the live row, then the address, then the sign. -->
+  spinner are compositor loops. Where the column runs out of room `fitCol` drops the live row, then the address, then the sign. -->
 <script lang="ts">
 	import type { TvSnapshot } from '$lib/contract';
 	import { t } from '$lib/copy/en-tv';
@@ -74,7 +74,7 @@
 	// DL-BLD-89: the host chip is beside the notice, so the host's own notice of what it says is left out.
 	const notices = $derived(besideHostChip(views.notices, host, tv.here.host?.locks ?? []));
 
-	// -- TVS-14 at font scale 1.3: the hero, the code and the QR always stay. --
+	// -- TVS-14: the hero, the code and the QR always stay. --
 	let col = $state<HTMLElement>();
 	let sign = $state<HTMLElement>();
 	let hero = $state<HTMLElement>();

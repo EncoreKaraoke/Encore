@@ -28,7 +28,7 @@
 	const host = $derived(views.host);
 	const notices = $derived(views.notices);
 
-	// T-05 §3 at font scale 1.3: the footer folds first, then the song line; the hero and the steps always stay.
+	// T-05 §3, where the column runs out of room: the footer folds first, then the song line; the hero and the steps always stay.
 	let col = $state<HTMLElement>();
 	let chip = $state<HTMLElement>();
 	let hero = $state<HTMLElement>();
@@ -40,7 +40,7 @@
 		if (!col || !chip || !hero || !steps) return;
 		const [c, k, h, s] = [col, chip, hero, steps];
 		const drop = [foot, song].filter((e): e is HTMLElement => !!e);
-		// Then, where the hero's text still runs under the corner at 1.3, the corner's "Join" folds and the code stays
+		// Then, where the hero's text still runs under the corner (a long name), the corner's "Join" folds and the code stays
 		// (#4566). Only the lines the clamp shows count: a hidden third line is not under anything.
 		fit = watchFit(c, () => {
 			fitCol(c, { items: [k, h, s], dropOrder: drop });
@@ -100,8 +100,8 @@
 		grid-template-rows: minmax(0, 1fr) auto;
 		block-size: 100%;
 	}
-	/* T-05 §3: one centred column, 12.8 apart. The gaps and the steps' padding are frame boxes (their 1.0 value at 540
-	   tall, 1rem being 2.963vh), so 1.3 grows the words, not the air between them, and the wait line keeps its room. */
+	/* T-05 §3: one centred column, 12.8 apart. The gaps and the steps' padding are frame boxes (their value at 540
+	   tall, 1rem being 2.963vh). */
 	.col {
 		display: flex;
 		flex-direction: column;

@@ -109,8 +109,8 @@
 		min-width: 0;
 		overflow: hidden;
 	}
-	/* The chip and the song share what the number and the On hold tag leave (#4533: a guessed tag width clipped it at
-	   1.3). The md between them is the song's own (`.st`), so it goes with the song. */
+	/* The chip and the song share what the number and the On hold tag leave (#4533: a guessed tag width clipped it).
+	   The md between them is the song's own (`.st`), so it goes with the song. */
 	.who {
 		display: flex;
 		align-items: center;
@@ -174,7 +174,7 @@
 	.row > :global([data-held]) {
 		margin-inline-start: calc(var(--enc-space-xs) - var(--enc-space-md));
 	}
-	/* #4690: a row in a frame box narrower than 21rem (the 1.3 text, 351 wide) keeps the clock alone, so the word
+	/* #4690: a row in a frame box narrower than 21rem keeps the clock alone, so the word
 	   doesn't cut the name beside it to a letter ("B… On hold"); the word stays for a screen reader. */
 	@container row (width < 21rem) {
 		.row :global([data-held] .word) {

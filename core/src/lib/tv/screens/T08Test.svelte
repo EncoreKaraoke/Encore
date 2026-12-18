@@ -1,7 +1,7 @@
 <!-- T-08 Test screen (screens/tv/T-08): while someone runs setup on Ready for tonight, the test tone and a size check.
   Left, the sound ring, which pulses only while the tone plays (TvApp plays it), and the ask; right, a dashed box of
   the sizes the room will read: a current lyric with its first words sung, a dim one, and the smallest sentence. No
-  notices, band or host chip; nothing to focus. At font scale 1.3 the dim sample gives way first (§3). -->
+  notices, band or host chip; nothing to focus. Short of room, the dim sample gives way first (§3). -->
 <script lang="ts">
 	import type { TvSnapshot } from '$lib/contract';
 	import { t } from '$lib/copy/en-tv-screens';
@@ -61,8 +61,8 @@
 </div>
 
 <style>
-	/* §3: content from y 120 (below the corner QR) to the safe frame's foot; .7fr / 1.6fr, 32 apart. At 1.3 the size
-	   box is never narrower than its own lines (#4444) and the ask takes the rest (7 / 16: fr under 1 in all would
+	/* §3: content from y 120 (below the corner QR) to the safe frame's foot; .7fr / 1.6fr, 32 apart. The size box
+	   is never narrower than its own lines (#4444) and the ask takes the rest (7 / 16: fr under 1 in all would
 	   leave some of it empty). */
 	.test {
 		--top: calc(7.5rem - var(--enc-size-tv-safe-y));
@@ -72,8 +72,8 @@
 		gap: var(--enc-space-2xl);
 		block-size: 100%;
 	}
-	/* The tone is centred from y 120 down; at a larger font scale it rises into the free space beside the corner QR
-	   rather than past the safe frame's foot: the spacer above it is the one thing that shrinks. */
+	/* The tone is centred from y 120 down; short of room it rises into the free space beside the corner QR rather
+	   than past the safe frame's foot: the spacer above it is the one thing that shrinks. */
 	.left {
 		display: flex;
 		flex-direction: column;

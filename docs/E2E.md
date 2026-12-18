@@ -641,7 +641,7 @@ Each of the two has a seeded regression in its own spec: an array that keeps eve
 rule, and a keydown handler that blocks for 100 ms fails the D-pad rule.
 
 The screens themselves are listed in `world/tv-screens.ts`. Each T- screen task adds its states there, and the
-screen specs run every state over `tvRuns(screen)`: host × font scale, plus every crowd moment for a state that names
+screen specs run every state over `tvRuns(screen)`: with and without a host, plus every crowd moment for a state that names
 none.
 
 ### The budgets file and the tv-perf job

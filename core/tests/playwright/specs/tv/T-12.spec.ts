@@ -1,12 +1,12 @@
-// T-12 Finale (#2122, screens/tv/T-12 §11): the layout at 960 × 540, the text fit of every card over each crowd, host
-// and font scale, the finale's totals, the cards each moment has, privacy, the reel's timing and a reload, the D-pad,
-// the §12.1a row through a card change, and the words against the prototype. The 30 s trace is tv-perf/T-12.perf.ts.
+// T-12 Finale (#2122, screens/tv/T-12 §11): the layout at 960 × 540, the text fit of every card over each crowd and
+// host, the finale's totals, the cards each moment has, privacy, the reel's timing and a reload, the D-pad, the §12.1a
+// row through a card change, and the words against the prototype. The 30 s trace is tv-perf/T-12.perf.ts.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { watchQuality } from '../../../parity/quality';
-import { caseName, tvBudget, tvQuality, TV_SCALES } from '../../world/tv';
+import { caseName, tvBudget, tvQuality } from '../../world/tv';
 import { TV_SCREENS, tvRuns } from '../../world/tv-screens';
 import { screenBudget } from '../../world/tv-budgets';
 import { openTvRoom, type TvRoom } from '../../world/tv-room';
@@ -65,35 +65,31 @@ test('T-12 layout: the card 595 wide and centred, the title at 48 px; no corner 
 	}
 });
 
-for (const scale of TV_SCALES)
-	test(`T-12 text fit at ×${scale}: every card of every crowd fits, with or without a host`, async ({
-		world,
-		browser
-	}, testInfo) => {
-		test.setTimeout(240_000);
-		const tv = await openTvRoom(browser, world.baseURL, { at: 'finale', state: 'T-12', scale });
-		await watchQuality(tv.page);
-		try {
-			const failures: string[] = [];
-			for (const { state, at, c } of tvRuns(T12).filter((r) => r.c.scale === scale && r.state.name !== 'thanks')) {
-				await walk(
-					tv,
-					at,
-					state.state!,
-					async (kind) => {
-						const where = `${kind} at ${at} ${caseName(c)}`;
-						for (const f of await tvQuality(tv.page)) failures.push(`${where}: ${f}`);
-						if (at === 'finale' && c.host === 'none')
-							await tv.page.screenshot({ path: testInfo.outputPath(`t12-${kind}-x${scale}.png`) });
-					},
-					{ host: c.host }
-				);
-			}
-			expect(failures, failures.join('\n')).toEqual([]);
-		} finally {
-			await tv.close();
+test('T-12 text fit: every card of every crowd fits, with or without a host', async ({ world, browser }, testInfo) => {
+	test.setTimeout(240_000);
+	const tv = await openTvRoom(browser, world.baseURL, { at: 'finale', state: 'T-12' });
+	await watchQuality(tv.page);
+	try {
+		const failures: string[] = [];
+		for (const { state, at, c } of tvRuns(T12).filter((r) => r.state.name !== 'thanks')) {
+			await walk(
+				tv,
+				at,
+				state.state!,
+				async (kind) => {
+					const where = `${kind} at ${at} ${caseName(c)}`;
+					for (const f of await tvQuality(tv.page)) failures.push(`${where}: ${f}`);
+					if (at === 'finale' && c.host === 'none')
+						await tv.page.screenshot({ path: testInfo.outputPath(`t12-${kind}.png`) });
+				},
+				{ host: c.host }
+			);
 		}
-	});
+		expect(failures, failures.join('\n')).toEqual([]);
+	} finally {
+		await tv.close();
+	}
+});
 
 test("T-12-AT-03, AT-11: at the finale the cards are the prototype's, in order, with the phone's totals", async ({
 	world,

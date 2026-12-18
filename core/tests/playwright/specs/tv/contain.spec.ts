@@ -4,7 +4,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../../world/flow-room';
 import { openTvFixture } from '../../world/tv-fixture-page';
-import { paintGuards, setTvScale } from '../../world/tv';
+import { paintGuards } from '../../world/tv';
 import { TV_SCREENS, tvRuns } from '../../world/tv-screens';
 
 /** The bands and regions TV-55 names, as the TV's markup marks them. */
@@ -106,13 +106,10 @@ test('every region in the list is found on some screen', async ({ room }) => {
 // time, so the two checks share them (#4094). Each is soft, so a red case names every check it failed.
 for (const screen of TV_SCREENS)
 	for (const { state, at, c } of tvRuns(screen))
-		test(`${screen.id} ${state.name} at ${at}, host=${c.host} ×${c.scale}: contain and paint guards`, async ({
-			room
-		}) => {
+		test(`${screen.id} ${state.name} at ${at}, host=${c.host}: contain and paint guards`, async ({ room }) => {
 			const sep = screen.path.includes('?') ? '&' : '?';
 			const { tv } = await room.open(at, { guest: '/', host: '/', tv: `${screen.path}${sep}at=${at}` });
 			await room.load(at, state.state, { host: c.host, ...state.overrides });
-			await setTvScale(tv.page, c.scale);
 			const { found, failures } = await containment(tv.page);
 			test.info().annotations.push({ type: 'regions', description: found.join(', ') || 'none' });
 			expect.soft(failures, 'TV-55 contain').toEqual([]);

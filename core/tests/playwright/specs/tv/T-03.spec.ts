@@ -1,5 +1,5 @@
 // T-03 Singer intro (#2112, screens/tv/T-03 §11): the layout at 960 × 540, the text fit over the four states, every
-// crowd, host and font scale, the duet's two-line sign, the Then row without the stage's singers (R4C-19), the count
+// crowd and host, the duet's two-line sign, the Then row without the stage's singers (R4C-19), the count
 // stepping each second to "Here we go" on its own deadlines, the glow rules, nothing focusable, and the budgets with
 // no loop and no frame user. shortcut: AT-04's 3 s stall is not forced here (dropping the socket resyncs the TV);
 // AT-05's atlas spill and the `glow-flicker` arrival wait on the glow atlas (ENC-TVF-012) and D-48; AT-08's throttled
@@ -7,7 +7,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { watchQuality } from '../../../parity/quality';
-import { caseName, tvBudget, tvQuality, TV_SCALES } from '../../world/tv';
+import { caseName, tvBudget, tvQuality } from '../../world/tv';
 import { TV_SCREENS, tvRuns } from '../../world/tv-screens';
 import { openTvRoom } from '../../world/tv-room';
 import { resumeStageAudio, tone } from '../../world/audio';
@@ -83,53 +83,52 @@ test('T-03-AT-02, AT-03: at crowd8 the duet sign is "Bartholomew &" / "Anne-Mari
 	}
 });
 
-for (const scale of TV_SCALES)
-	test(`T-03-AT-02 at ×${scale}: the four states fit at every crowd and host`, async ({ world, browser }) => {
-		test.setTimeout(300_000);
-		const tv = await openTvRoom(browser, world.baseURL, { at: 'crowd3', state: 'T-03', scale });
-		await watchQuality(tv.page);
-		try {
-			const failures: string[] = [];
-			for (const { state, at: crowd, c } of tvRuns(T03).filter((r) => r.c.scale === scale)) {
-				await tv.load(crowd, state.state!, { host: c.host });
-				await expect(intro(tv.page)).toHaveAttribute('data-kind', KIND[state.name]!);
-				const where = `${state.name} at ${caseName(c)}`;
-				// The fit passes run a frame after the state lands: read until they have, for at most 2 s.
-				let found: string[] = [];
-				await expect
-					.poll(async () => (found = await tvQuality(tv.page)).length, { timeout: 2_000 })
-					.toBe(0)
-					.catch(() => undefined);
-				for (const f of found) failures.push(`${where}: ${f}`);
-				// The sign, kicker, song and count never drop (§3).
-				for (const sel of ['.kicker', '[data-region="sign"]', '.song', '.pill'])
-					if (!(await tv.page.locator(sel).first().isVisible())) failures.push(`${where}: ${sel} hidden`);
-				// fitCorner: the long duet's sign folds the corner's "Join" at 1.3 only, and the room code always stays, clear
-				// of the sign's lines; nor does any line run under the plate, which the sign steps down to clear (#3721, as #4566).
-				const folded = await tv.page.locator('[data-corner-word]').isHidden();
-				if (state.name === 'duet' && folded !== (scale === 1.3)) failures.push(`${where}: "Join" folded=${folded}`);
-				if (!(await tv.page.locator('[data-tv-code]').isVisible())) failures.push(`${where}: the room code is hidden`);
-				// Polled, as the quality check is: the sign moves or steps down over the fit's last passes, after the fonts load.
-				const underCorner = () =>
-					tv.page.evaluate(() => {
-						const c = document.querySelector('[data-corner-qr]')?.getBoundingClientRect();
-						if (!c) return 0;
-						return [...document.querySelectorAll('[data-region="sign"] .line')]
-							.map((l) => l.getBoundingClientRect())
-							.filter((r) => r.left < c.right && r.right > c.left && r.top < c.bottom && r.bottom > c.top).length;
-					});
-				let under = 0;
-				await expect
-					.poll(async () => (under = await underCorner()), { timeout: 2_000 })
-					.toBe(0)
-					.catch(() => undefined);
-				if (under) failures.push(`${where}: ${under} sign line(s) under the corner`);
-			}
-			expect(failures, failures.join('\n')).toEqual([]);
-		} finally {
-			await tv.close();
+test('T-03-AT-02: the four states fit at every crowd and host', async ({ world, browser }) => {
+	test.setTimeout(300_000);
+	const tv = await openTvRoom(browser, world.baseURL, { at: 'crowd3', state: 'T-03' });
+	await watchQuality(tv.page);
+	try {
+		const failures: string[] = [];
+		for (const { state, at: crowd, c } of tvRuns(T03)) {
+			await tv.load(crowd, state.state!, { host: c.host });
+			await expect(intro(tv.page)).toHaveAttribute('data-kind', KIND[state.name]!);
+			const where = `${state.name} at ${caseName(c)}`;
+			// The fit passes run a frame after the state lands: read until they have, for at most 2 s.
+			let found: string[] = [];
+			await expect
+				.poll(async () => (found = await tvQuality(tv.page)).length, { timeout: 2_000 })
+				.toBe(0)
+				.catch(() => undefined);
+			for (const f of found) failures.push(`${where}: ${f}`);
+			// The sign, kicker, song and count never drop (§3).
+			for (const sel of ['.kicker', '[data-region="sign"]', '.song', '.pill'])
+				if (!(await tv.page.locator(sel).first().isVisible())) failures.push(`${where}: ${sel} hidden`);
+			// fitCorner: the long duet's sign leaves the corner's "Join" in place, and the room code always stays, clear of
+			// the sign's lines; nor does any line run under the plate, which the sign steps down to clear (#3721, as #4566).
+			const folded = await tv.page.locator('[data-corner-word]').isHidden();
+			if (state.name === 'duet' && folded) failures.push(`${where}: "Join" folded=${folded}`);
+			if (!(await tv.page.locator('[data-tv-code]').isVisible())) failures.push(`${where}: the room code is hidden`);
+			// Polled, as the quality check is: the sign moves or steps down over the fit's last passes, after the fonts load.
+			const underCorner = () =>
+				tv.page.evaluate(() => {
+					const c = document.querySelector('[data-corner-qr]')?.getBoundingClientRect();
+					if (!c) return 0;
+					return [...document.querySelectorAll('[data-region="sign"] .line')]
+						.map((l) => l.getBoundingClientRect())
+						.filter((r) => r.left < c.right && r.right > c.left && r.top < c.bottom && r.bottom > c.top).length;
+				});
+			let under = 0;
+			await expect
+				.poll(async () => (under = await underCorner()), { timeout: 2_000 })
+				.toBe(0)
+				.catch(() => undefined);
+			if (under) failures.push(`${where}: ${under} sign line(s) under the corner`);
 		}
-	});
+		expect(failures, failures.join('\n')).toEqual([]);
+	} finally {
+		await tv.close();
+	}
+});
 
 test('T-03-AT-04: the count reads 5, 4, 3, 2, 1 a second apart, then "Here we go", on core\'s clock', async ({
 	world,
@@ -291,7 +290,7 @@ test('T-03 test 11: the music is the countdown; T-04 at 6 s of song time, one Au
 	}
 });
 
-test('T-03 test 12: Calling reads "Calling" over a 0.4 dot, the count unchanged; answered, it is back in one frame', async ({
+test('T-03-AT-12: Calling reads "Calling" over a 0.4 dot, the count unchanged; answered, it is back in one frame', async ({
 	world,
 	browser
 }) => {
@@ -329,7 +328,7 @@ test('T-03 test 12: Calling reads "Calling" over a 0.4 dot, the count unchanged;
 });
 
 // The PR's frames: T03_SHOTS=<dir> writes them; any other run skips this.
-test('frames: the five states at ×1 and ×1.3, with a host', async ({ world, browser }) => {
+test('frames: the five states, with a host', async ({ world, browser }) => {
 	const dir = process.env.T03_SHOTS;
 	test.skip(!dir, 'T03_SHOTS not set');
 	const shots: [string, string][] = [
@@ -339,16 +338,14 @@ test('frames: the five states at ×1 and ×1.3, with a host', async ({ world, br
 		['late', 'T-03/last'],
 		['theo', 'T-03/calling']
 	];
-	for (const scale of TV_SCALES) {
-		const tv = await openTvRoom(browser, world.baseURL, { at: 'theo', state: 'T-03', scale });
-		try {
-			for (const [at, state] of shots) {
-				await tv.load(at as 'theo', state, { host: 'alex' });
-				await tv.page.waitForTimeout(400);
-				await tv.page.screenshot({ path: `${dir}/t03-${at}-${state.replace('/', '-')}-x${scale}.png` });
-			}
-		} finally {
-			await tv.close();
+	const tv = await openTvRoom(browser, world.baseURL, { at: 'theo', state: 'T-03' });
+	try {
+		for (const [at, state] of shots) {
+			await tv.load(at as 'theo', state, { host: 'alex' });
+			await tv.page.waitForTimeout(400);
+			await tv.page.screenshot({ path: `${dir}/t03-${at}-${state.replace('/', '-')}.png` });
 		}
+	} finally {
+		await tv.close();
 	}
 });

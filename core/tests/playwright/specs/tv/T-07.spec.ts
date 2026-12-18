@@ -1,11 +1,11 @@
-// T-07 Tap for sound (#2117, screens/tv/T-07 §11): the layout at 960 × 540, the fit at both scales, focus on mount,
+// T-07 Tap for sound (#2117, screens/tv/T-07 §11): the layout at 960 × 540, the fit, focus on mount,
 // the ring, the D-pad, Back left alone, no hover, the budgets and no "Encore". A blocked context is a mocked one that
 // stays suspended while `__blocked` is set, so a press is refused or lets the sound run as the test says; the last test
 // takes the real path, under world/autoplay.ts's policy. The throttled idle trace is tv-perf/T-07.perf.ts.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { watchQuality } from '../../../parity/quality';
-import { tvBudget, tvQuality, TV_DPR, TV_SCALES, TV_VIEWPORT } from '../../world/tv';
+import { tvBudget, tvQuality, TV_DPR, TV_VIEWPORT } from '../../world/tv';
 import { autoplayIsBlocked, requireActivationForPlayback, revokeActivation } from '../../world/autoplay';
 import { TV_SCREENS } from '../../world/tv-screens';
 import { openTvRoom, type TvRoom } from '../../world/tv-room';
@@ -51,8 +51,8 @@ function mockBlockedAndRecord() {
 	};
 }
 
-const open = (browser: Parameters<typeof openTvRoom>[0], baseURL: string, scale = 1, motion?: 'no-preference') =>
-	openTvRoom(browser, baseURL, { at: 'doors', state: 'T-07', scale, init: mockBlocked, motion });
+const open = (browser: Parameters<typeof openTvRoom>[0], baseURL: string, motion?: 'no-preference') =>
+	openTvRoom(browser, baseURL, { at: 'doors', state: 'T-07', init: mockBlocked, motion });
 const shown = (tv: TvRoom) => expect(tv.root).toHaveAttribute('data-screen', 'T-07');
 const button = (page: Page) => page.getByRole('button', { name: t.tv.t07.button });
 const rect = (page: Page, sel: string) =>
@@ -82,18 +82,17 @@ test('T-07-AT-01, AT-03: the button 480 × 56, centred; hero 48, body 24; focuse
 	}
 });
 
-for (const scale of TV_SCALES)
-	test(`T-07-AT-02 at ×${scale}: it fits, inside the safe frame`, async ({ world, browser }, testInfo) => {
-		const tv = await open(browser, world.baseURL, scale);
-		await watchQuality(tv.page);
-		try {
-			await shown(tv);
-			expect(await tvQuality(tv.page)).toEqual([]);
-			await tv.page.screenshot({ path: testInfo.outputPath(`t07-x${scale}.png`) });
-		} finally {
-			await tv.close();
-		}
-	});
+test('T-07-AT-02: it fits, inside the safe frame', async ({ world, browser }, testInfo) => {
+	const tv = await open(browser, world.baseURL);
+	await watchQuality(tv.page);
+	try {
+		await shown(tv);
+		expect(await tvQuality(tv.page)).toEqual([]);
+		await tv.page.screenshot({ path: testInfo.outputPath('t07-fit.png') });
+	} finally {
+		await tv.close();
+	}
+});
 
 test('T-07-AT-04: the ring is 3 px of rice, 3 px out, after the first key', async ({ world, browser }) => {
 	const tv = await open(browser, world.baseURL);
@@ -181,7 +180,7 @@ test('T-07-AT-06, AT-07, AT-08, AT-10: Back left alone, no hover, the budgets, n
 	world,
 	browser
 }) => {
-	const tv = await open(browser, world.baseURL, 1, 'no-preference');
+	const tv = await open(browser, world.baseURL, 'no-preference');
 	try {
 		await shown(tv);
 		const before = await tv.page.evaluate(() => history.length);
