@@ -1554,7 +1554,8 @@ The song card's playback row and the drawer's Room › row with its sheet, in `s
 
 - **Who may press what** is `capOf`: offline first, then nothing to control (nothing on, or the party not started:
   the row is disabled under the card's "Party not started" heading), then the server's `canRoom` (D-02).
-  Your own song's Restart and Pause are always yours, and its Skip is **End song**, behind S-06's "End your song
+  Your own song's controls are always yours, and a joined partner's key and guide (`ownsControl`, the server's own
+  rule in `contract/controls.ts`, #5852). Its Skip is **End song**, behind S-06's "End your song
   early?" (`play.end-mine`).
 - **No optimism** for playback (AR-22's exception): the state comes from the `playback` delta, the toast on the ack.
   Pause, Resume and Restart toast with Undo as their inverse op (`play.resume`, `play.pause`, `play.seek` to where the
