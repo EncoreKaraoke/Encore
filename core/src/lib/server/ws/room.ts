@@ -49,7 +49,7 @@ function unrouted(op: never): never {
 	throw new Error(`unrouted RoomOp: ${(op as RoomOp).op}`);
 }
 import { createPlayback } from '../realtime/playback-cmd';
-import { isResumed, leadInEndsAt, reconcileOnReady, resumeWait } from '../realtime/player';
+import { callingNow, isResumed, leadInEndsAt, reconcileOnReady, resumeWait } from '../realtime/player';
 import { inIntro } from '../realtime/stage-room';
 import { warmLeadIn } from '../realtime/lead-in';
 import { DeltaRing, SnapshotPacer } from '../realtime/ring';
@@ -219,6 +219,16 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		return body ? new Response(body).json() : null;
 	});
 
+	// #5161: whether T-03 calls the singer moves with their phones' Start, not only with the room's state, so a phone's
+	// hello or close that turns it rebroadcasts (`callTurned`).
+	const callDeps = {
+		state,
+		showsStart: (ids: string[]) => showsStartIn(roomSockets, ids),
+		singerAway: (id: string) => app.presence.awaySinceOf(id, app.now()) !== undefined
+	};
+	function callTurned(was: boolean): void {
+		if (callingNow(callDeps) !== was) broadcast(null);
+	}
 	/** What every viewer's snapshot reads alike, read once per broadcast and shared by its sockets (#2315). */
 	type RoomFacts = Omit<Parameters<typeof buildRoomSnapshot>[2], 'viewer'>;
 	function roomFacts(): RoomFacts {
@@ -250,6 +260,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			canKey: tv.canKey(),
 			keyUnmade: (id, key) => app.workerHub.keyUnmade(id, key),
 			leadIn: leadInEndsAt({ state }) !== null,
+			calling: callingNow(callDeps),
 			now: app.now(),
 			positionAt: state.positionAt,
 			headRev: state.headRev,
@@ -947,7 +958,11 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			switch (frame.t) {
 				case 'hello':
 					// D-37: a phone that shows Start, or a TV that shows the intro (T-03).
-					ws.data.showsStart = frame.start === true;
+					{
+						const was = callingNow(callDeps);
+						ws.data.showsStart = frame.start === true;
+						callTurned(was);
+					}
 					pace(() => {
 						// #3901: a phone holding another singer's room (or none) is sent this one whole, whatever its rev.
 						const stranger = ws.data.role === 'phone' && (frame.viewer ?? '') !== (ws.data.singerId ?? '');
@@ -1021,7 +1036,9 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		close(ws: Ws): void {
 			ws.data.frames?.clear();
 			singerSockets.remove(ws);
+			const was = callingNow(callDeps);
 			roomSockets.delete(ws);
+			callTurned(was);
 			// The last socket closing marks AWAY after 60 s (D-20), not gone: chip, place and songs are kept. Expiry
 			// to `gone` is the sweep's job. A socket released by a Leave has no singer by now, so it marks nothing.
 			if (ws.data.singerId && app.presence.disconnect(ws.data.singerId, app.now()))

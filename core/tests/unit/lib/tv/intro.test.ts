@@ -31,6 +31,7 @@ function tv(o: {
 	singer?: string;
 	partner?: string;
 	forRoom?: boolean;
+	calling?: boolean;
 	turns?: TvTurn[];
 	more?: number;
 	lastCall?: boolean;
@@ -47,12 +48,22 @@ function tv(o: {
 			singer: ref(o.singer ?? 'jo'),
 			partner: o.partner ? ref(o.partner) : null,
 			song: { title: 'Dancing Queen', artist: 'ABBA' },
-			...(o.forRoom && { forRoom: true })
+			...(o.forRoom && { forRoom: true }),
+			...(o.calling && { calling: true })
 		}
 	} as unknown as TvSnapshot;
 }
 
 describe('introView', () => {
+	test('§5 Calling (#5161): "Calling" in place of "Now singing" or "Singing together"; the rest unchanged', () => {
+		const solo = introView(tv({ calling: true, turns: [turn('t2', 'sam')] }));
+		expect(solo).toMatchObject({ kind: 'solo', kicker: 'Calling', calling: true, a: 'Jo' });
+		expect(solo.then.map((x) => x.id)).toEqual(['t2']);
+		expect(introView(tv({ calling: true, partner: 'priya' }))).toMatchObject({ kicker: 'Calling', b: 'Priya' });
+		expect(introView(tv({}))).toMatchObject({ kicker: 'Now singing', calling: false });
+		expect(introView(tv({ calling: true, forRoom: true })).calling).toBe(false);
+	});
+
 	test('one singer: "Now singing", the name, the song, and the Then row in line order', () => {
 		const v = introView(tv({ turns: [turn('t2', 'priya', 'mina'), turn('t3', 'sam')] }));
 		expect(v).toMatchObject({ kind: 'solo', kicker: 'Now singing', a: 'Jo', b: '', last: false, thenMore: 0 });
@@ -183,5 +194,13 @@ describe("the fixture's T-03 states (§2)", () => {
 		const last = tvAt('late', 'T-03/last');
 		expect(last.scene).toBe('intro');
 		expect(introView(last)).toMatchObject({ kind: 'solo', a: 'Sam', last: true, then: [] });
+	});
+
+	test('`T-03/calling` (#5161): T-03 at its 5 s count, Jo called', () => {
+		const s = tvAt('theo', 'T-03/calling');
+		expect(s.scene).toBe('intro');
+		expect(s.now?.calling).toBe(true);
+		expect(introView(s)).toMatchObject({ kind: 'solo', a: 'Jo', kicker: 'Calling', calling: true });
+		expect(tvAt('theo', 'T-03').now?.calling).toBeUndefined();
 	});
 });

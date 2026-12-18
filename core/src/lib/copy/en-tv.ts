@@ -220,6 +220,8 @@ export const t = {
 		t03: {
 			nowSinging: 'Now singing',
 			together: 'Singing together',
+			/** §5 Calling (DL-BLD-315, #5161): the singer has no Start to tap, so the TV calls them. */
+			calling: 'Calling',
 			who: (a: string, b?: string) => (b ? `${a} & ${b}` : a),
 			/** A duet sign's first line, "{a} &", so it can break before the second name. */
 			whoFirst: (a: string) => `${a} &`,

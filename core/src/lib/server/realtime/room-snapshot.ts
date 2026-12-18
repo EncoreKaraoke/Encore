@@ -90,6 +90,8 @@ export interface RoomFacts {
 	keyUnmade?: (songId: string, key: number) => boolean;
 	/** DL-OWN-22: the song on stage is on its lead-in (`leadInEndsAt`); absent is no. */
 	leadIn?: boolean;
+	/** #5161: the song on stage is calling its singer (`callingNow`); absent is no. */
+	calling?: boolean;
 	/** The room's opt-in host (D-02); absent or null is no host. */
 	host?: HostState | null;
 	/** The pending hand-over (D-40): `invite` goes on the host's own `host`, `mine` on the invitee's `me` (`to`). */
@@ -373,7 +375,8 @@ function nowOf(
 		// #5674: who set the key or guide, for the singer's toast and "Sam changed this.".
 		...(playback.keyBy && { keyBy: { singerId: playback.keyBy } }),
 		...(playback.guideBy && { guideBy: { singerId: playback.guideBy } }),
-		...(entry.forRoom && { forRoom: true as const })
+		...(entry.forRoom && { forRoom: true as const }),
+		...(facts.calling && { calling: true as const })
 	};
 }
 

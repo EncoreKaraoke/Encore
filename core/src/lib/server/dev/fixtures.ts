@@ -1263,7 +1263,8 @@ function betweenSongs(room: FixtureRoom, name: string, nowMs: number, at?: Momen
 
 /** T-03's states (#2112, the prototype's picks): a turn takes the stage in its intro, which ends 5 s from now
  *  (`INTRO_FIXTURE_MS`). `T-03` the first in the line; `/duet` Bartholomew & Anne-Marie at a crowd moment (Bartholomew's turn, Anne-Marie
- *  with him), else Priya & Mina's; `/room` the first in the line as a room song; `/last` Sam's, the night's last. */
+ *  with him), else Priya & Mina's; `/room` the first in the line as a room song; `/last` Sam's, the night's last;
+ *  `/calling` the first in the line, called (§5 Calling, #5161). */
 function introOnStage(room: FixtureRoom, name: string, nowMs: number, at: Moment): void {
 	const s = room.snapshot;
 	const waiting = s.turns.filter((t) => t.place !== null).sort((a, b) => a.place! - b.place!);
@@ -1293,7 +1294,8 @@ function introOnStage(room: FixtureRoom, name: string, nowMs: number, at: Moment
 		lyricsUrl: null,
 		firstLineSec: leadIn ? LEAD_IN_FIXTURE_SEC : null,
 		canKey: true,
-		...(name === 'T-03/room' && { forRoom: true as const })
+		...(name === 'T-03/room' && { forRoom: true as const }),
+		...(name === 'T-03/calling' && { calling: true as const })
 	};
 	s.turns = s.turns.filter((t) => t.id !== pick.id);
 	if (name === 'T-03/last') {

@@ -11,6 +11,8 @@ export const ROOM_MAX = 7;
 export interface IntroView {
 	kind: 'solo' | 'duet' | 'room';
 	kicker: string;
+	/** §5 Calling (DL-BLD-315, #5161): the singer is being called, so the kicker reads "Calling" and the dots dim. */
+	calling: boolean;
 	/** The sign's two names; `b` only for a duet. */
 	a: string;
 	b: string;
@@ -38,9 +40,11 @@ export function introView(tv: TvSnapshot): IntroView {
 	const room = kind === 'room' ? tv.here.newest.slice(0, ROOM_MAX) : [];
 	// The room song shows the people here instead (§5); the last song has nothing after it.
 	const noThen = last || kind === 'room';
+	const calling = kind !== 'room' && now?.calling === true;
 	return {
 		kind,
-		kicker: kind === 'duet' ? t.tv.t03.together : t.tv.t03.nowSinging,
+		kicker: calling ? t.tv.t03.calling : kind === 'duet' ? t.tv.t03.together : t.tv.t03.nowSinging,
+		calling,
 		a: kind === 'room' ? t.tv.t03.roomSign : first(now?.singer.singerId),
 		b: kind === 'duet' ? first(now?.partner?.singerId) : '',
 		song: now?.song ?? null,
