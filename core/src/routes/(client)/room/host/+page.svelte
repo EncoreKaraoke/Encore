@@ -1,4 +1,4 @@
-<!-- C-23 Host controls (/room/host): your host status, Hand over host, Stop being host, Lock everything and the nine
+<!-- C-23 Host controls (/room/host): your host status, Hand over host, Stop being host, Lock everything and the ten
   room-control switches, and a row into the line. Anyone else who reaches it sees who the host is (Ask), or that
   nobody is (Take host). Renders from the party store; switches are optimistic (C-SET-01), hand over and stop are not,
   and nothing is sent offline. A Room settings page: the body sits in RoomShell (head, split view, offline fieldset).

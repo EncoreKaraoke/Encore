@@ -335,12 +335,8 @@
 							aria-hidden="true"
 						/>{:else}<Pause aria-hidden="true" />{/if}</Button
 				>
-				<Button
-					variant="quiet"
-					size="tap"
-					aria-label={asPartner ? t.turn.sound.guide : t.turn.sound.title}
-					onclick={onsound}
-					data-opener="sound"><Guide aria-hidden="true" /></Button
+				<Button variant="quiet" size="tap" aria-label={t.turn.sound.title} onclick={onsound} data-opener="sound"
+					><Guide aria-hidden="true" /></Button
 				>
 				<span bind:this={restartBtn}
 					><Button

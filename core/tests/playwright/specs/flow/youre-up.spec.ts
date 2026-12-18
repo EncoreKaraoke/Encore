@@ -217,22 +217,19 @@ test("#5338: on the partner's phone, the lead away, the plate offers only Move u
 	});
 });
 
-test("#5337: singing as the duet's partner, no End song, and the sound sheet has the guide, not the key", async ({
+test("#5337, DL-BLD-188: singing as the duet's partner, no End song, and the sound sheet is the singer's", async ({
 	room
 }) => {
 	const page = await samOnTurn(room);
 	await whileShowing(room, page, 'singing-duet-mate', async () => {
 		const turn = page.locator('[data-region="turn"]');
 		await expect(turn.getByRole('button', { name: 'End song' })).toHaveCount(0);
-		await turn.getByRole('button', { name: 'Guide voice' }).click();
+		await turn.getByRole('button', { name: 'Key and guide' }).click();
 		const sheet = page.getByRole('dialog');
-		await expect(sheet.getByRole('heading', { name: 'Guide voice' })).toBeVisible();
-		await expect(sheet.getByRole('heading', { name: 'Key', exact: true })).toHaveCount(0);
-		// The partner's guide isn't remembered for them, so the sheet promises nothing (#5374).
+		await expect(sheet.getByRole('heading', { name: 'Key and guide' })).toBeVisible();
+		await expect(sheet.getByRole('heading', { name: 'Key', exact: true })).toBeVisible();
+		// The partner's turn isn't remembered for them, so the sheet promises nothing (#5374).
 		await expect(sheet.getByText(/next time you sing/)).toHaveCount(0);
-		// R5-36: the (i) beside the title is the feature's one explanation.
-		await sheet.getByRole('button', { name: 'About', exact: true }).click();
-		await expect(sheet.getByRole('note')).toHaveText('The singer, quietly underneath you.');
 	});
 });
 

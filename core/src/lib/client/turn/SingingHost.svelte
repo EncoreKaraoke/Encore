@@ -12,13 +12,10 @@
 	import { page } from '$app/state';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
-	import { toast } from '$lib/components/enc/toast/toast';
 	import Confirm from '$lib/components/enc/sheet/Confirm.svelte';
 	import Skip from '$lib/components/enc/icons/Skip.svelte';
 	import { closeOverlay, openReportHere, openSoundHere } from '$lib/client/shell/history.svelte';
 	import { lockViewOf } from '$lib/client/host/lock';
-	import { KEY_TOAST_MS, keyLanding, setGuide, setKey, settledKey } from '$lib/client/turn/sound';
-	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { ops } from '$lib/client/shell/session';
 	import { togglePause } from '$lib/client/shell/pause';
 	import { connectionBanner } from '$lib/client/state/useConnectionBanner.svelte';
@@ -26,6 +23,7 @@
 	import { markEndedMine, unmarkEndedMine } from '$lib/client/turn/handoff';
 	import type { ErrorCode } from '$lib/contract/errors';
 	import Singing from './Singing.svelte';
+	import StageSound from './StageSound.svelte';
 	import { holdReportLine } from './ReportOver.svelte';
 
 	let { rise = false, onclose }: { rise?: boolean; onclose: () => void } = $props();
@@ -72,39 +70,8 @@
 	)
 		endOpen = true;
 
-	// G-26: Key and guide, a shallow sheet over Singing (its module loads on open, AR-08).
-	const soundSheet = lazySheet('sound', () => import('$lib/client/turn/SoundSheet.svelte'));
+	// G-26: Key and guide, a shallow sheet over Singing.
 	const soundOpen = $derived(page.state.sheet === 'sound' && page.state.turn === now?.turnId);
-	$effect(() => {
-		if (soundOpen) void soundSheet.load();
-	});
-	// A `stale` key or guide refusal (stems or guide track not ready, #5764) rolls back with no toast, never "That song
-	// has moved on" while the song is still on stage (#5774).
-	const runOp: Parameters<typeof setGuide>[2] = (op, o) => ops()?.run(op, { refusalCopy: quietStale, ...o });
-
-	// #5645: a TV that can't change the key plays a key set mid-song once the box has made it: the sheet says it's being
-	// made, and the key's landing is told when the room starts hearing it.
-	const made = $derived(party.keyChange === 'made' && !asPartner);
-	const heard = $derived(now?.bakedKey ?? 0);
-	const keyToast = (m: string, ms: number) => toast.info(m, { durationMs: ms });
-	// A run of taps sends one key once it settles (`settledKey`); the stepper shows the key tapped until the server
-	// answers, so a refused key rolls back with no toast.
-	let pending = $state<{ turn: string; key: number } | null>(null);
-	const keyTaps = settledKey(() => {
-		const p = pending;
-		if (!p || now?.turnId !== p.turn) return void (pending = null);
-		setKey(now, p.key, runOp, keyToast, true, () => pending === p && (pending = null));
-	});
-	$effect(() => () => keyTaps.stop());
-	const asked = $derived(pending && pending.turn === now?.turnId ? pending.key : (now?.keyShift ?? 0));
-	const unmade = $derived(!pending && !!now?.keyUnmade);
-	let was: { turn: string; key: number; heard: number } | null = null;
-	$effect(() => {
-		const is = now && made ? { turn: now.turnId, key: now.keyShift, heard, unmade: !!now.keyUnmade } : null;
-		const said = is && was?.turn === is.turn ? keyLanding(was, is) : null;
-		if (said) toast.info(said, { durationMs: KEY_TOAST_MS });
-		was = is;
-	});
 </script>
 
 {#if now && singer && song}
@@ -130,27 +97,7 @@
 		playLock={playLock}
 		onpause={togglePause}
 	/>
-	{#if soundSheet.component}
-		<soundSheet.component
-			open={soundOpen}
-			song={song}
-			keyShift={party.keyChange === 'live' ? now.keyShift : made && !unmade ? asked : heard}
-			guideLevel={now.guideLevel}
-			canKey={party.keyChange !== 'off'}
-			keyMaking={made && !unmade && asked !== heard ? asked : undefined}
-			keyUnmade={made && unmade ? now.keyShift : undefined}
-			showKey={!asPartner}
-			hasGuide={!!party.songs.get(now.songId)?.hasGuide}
-			offline={offline}
-			onkey={(v: number) => {
-				if (!made) return setKey(now, v, runOp, keyToast);
-				pending = { turn: now.turnId, key: v };
-				keyTaps.tap();
-			}}
-			onguide={(v: number) => setGuide(now, v, runOp)}
-			onclose={closeOverlay}
-		/>
-	{/if}
+	<StageSound open={soundOpen} onclose={closeOverlay} />
 	<Confirm
 		bind:open={endOpen}
 		title={t.confirm.endSong.title}

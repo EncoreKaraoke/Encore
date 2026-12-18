@@ -3,7 +3,16 @@ import { describe, expect, test } from 'bun:test';
 import type { Now, RoomOp } from '$lib/contract';
 import type { RunOptions } from '$lib/party/ops';
 import { t } from '$lib/copy';
-import { KEY_TOAST_MS, keyLanding, setGuide, setKey, settledKey } from '$lib/client/turn/sound';
+import {
+	KEY_TOAST_MS,
+	SOUND_UNDO_MS,
+	extendRun,
+	keyLanding,
+	setGuide,
+	setKey,
+	settledKey,
+	soundChanges
+} from '$lib/client/turn/sound';
 
 const now = () => ({ turnId: 't1', keyShift: 0, guideLevel: 1 }) as Now;
 function runner() {
@@ -104,5 +113,31 @@ describe('setGuide', () => {
 		expect(n.guideLevel).toBe(0.5);
 		sent[0]!.undo?.();
 		expect(n.guideLevel).toBe(1);
+	});
+});
+
+describe('#5674: who else changed it (G-26 §5-§7)', () => {
+	test('a run keeps its first `before` while its toast is up, for the same person on the same turn', () => {
+		const a = extendRun(null, 't1', 'theo', 0, 1000);
+		expect(a).toEqual({ turnId: 't1', by: 'theo', before: 0, until: 1000 + SOUND_UNDO_MS });
+		expect(extendRun(a, 't1', 'theo', -1, 2000).before).toBe(0);
+		expect(extendRun(a, 't1', 'theo', -1, 1000 + SOUND_UNDO_MS).before).toBe(-1);
+		expect(extendRun(a, 't2', 'theo', -1, 2000).before).toBe(-1);
+		expect(extendRun(a, 't1', 'priya', -1, 2000).before).toBe(-1);
+	});
+	test('the singer hears of a move someone else made, not their own or a new turn', () => {
+		const was = { turnId: 't1', key: 0, guide: 1, keyBy: null, guideBy: null };
+		expect(soundChanges(was, { ...was, key: -1, keyBy: 'theo' }, 'maya')).toEqual(['key']);
+		expect(soundChanges(was, { ...was, key: -1, keyBy: 'theo', guide: 0, guideBy: 'jo' }, 'maya')).toEqual([
+			'key',
+			'guide'
+		]);
+		expect(soundChanges(was, { ...was, key: -1, keyBy: 'maya' }, 'maya')).toEqual([]);
+		// Maya's own −1 in flight still shows Theo as the setter: not news. Theo's −2 after it is.
+		const own = (kind: 'key' | 'guide', v: number | null) => kind === 'key' && (v === 0 || v === -1);
+		expect(soundChanges(was, { ...was, key: -1, keyBy: 'theo' }, 'maya', own)).toEqual([]);
+		expect(soundChanges(was, { ...was, key: -2, keyBy: 'theo' }, 'maya', own)).toEqual(['key']);
+		expect(soundChanges(was, { ...was, turnId: 't2', key: -1, keyBy: 'theo' }, 'maya')).toEqual([]);
+		expect(soundChanges(null, was, 'maya')).toEqual([]);
 	});
 });

@@ -1,6 +1,7 @@
 // While Maya sings, her phone tunes her song from `/turn`'s Key and guide sheet (G-26). The server takes Theo's key
 // (the `sound` control, open by default, #5674) and refuses it under the host's lock, and refuses the TV's and a
-// cookieless socket's. Theo's phone, on Discover under the Now bar, has no control for it yet (#5674's UI part).
+// cookieless socket's. Theo's phone, on Discover under the Now bar, has it only as the drawer song card's Key and
+// guide row (H-05 §3), which shows the lock.
 import { mkdirSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
@@ -72,11 +73,13 @@ test('the playing song key is the room’s sound control: open, then locked by t
 		fromTheo({ cmd: 'pause' });
 		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.isPlaying).toBe(false);
 
-		// Theo's phone: no key or guide control anywhere, nor on the drawer's song card. Maya's sheet has both, live.
+		// Theo's phone: no key or guide control but the drawer song card's row. Maya's sheet has both, live.
 		await expect(theo.getByRole('button', { name: TUNING })).toHaveCount(0);
 		await theo.locator('[data-region="nowbar"] .open').click();
 		await expect(theo.locator('[data-region="song-card"]')).toBeVisible();
 		await expect(theo.getByRole('button', { name: TUNING })).toHaveCount(0);
+		const row = theo.locator('[data-region="sound-row"]');
+		await expect(row).toHaveAccessibleName(/^Key and guide, /);
 		await expect(theo.locator(SHEET)).toHaveCount(0);
 		const sheet = await openSound(maya);
 		await expect(sheet.getByRole('button', { name: 'Key up' })).toBeEnabled();
@@ -88,21 +91,39 @@ test('the playing song key is the room’s sound control: open, then locked by t
 		await raise.click();
 		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.keyShift).toBe(2);
 
-		// #5674: the key and guide are the room's `sound` control, open by default. Theo's app socket, by hand (his phone
-		// has no control for it yet): it lands.
-		fromTheo({ cmd: 'key', semitones: 3, entryId });
+		// #5674: the key and guide are the room's `sound` control, open by default. Theo's row opens G-26 for Maya's
+		// song (B3); his change lands, toasts him with Undo (B8), and Maya hears who did it (B6, B7).
+		await row.click();
+		const theoSheet = theo.locator(SHEET);
+		await expect(theoSheet).toContainText("Maya's phone shows it was you.");
+		await theoSheet.getByRole('button', { name: 'Key up' }).click();
 		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.keyShift).toBe(3);
-		// Under the host's `sound` lock it is refused, to Theo alone; the singer's own change still lands.
+		await expect(theo.locator('[data-sonner-toast]', { hasText: 'Key +3 for Maya' })).toBeVisible();
+		await expect(maya.locator('[data-sonner-toast]', { hasText: 'Theo set your key to +3' })).toBeVisible();
+		await expect(sheet.locator('[data-region="sound-key-by"]')).toHaveText('Theo changed this.');
+		if (OUT)
+			for (const [who, page] of [
+				['fan', theo],
+				['singer', maya]
+			] as const)
+				await page.screenshot({ path: `${OUT}/sheet-by-${who}-390.png` });
+		// Under the host's `sound` lock it is refused, to Theo alone; the singer's own change still lands. Theo's open
+		// sheet closes into C-24, and the row says Locked (B2).
 		expect((await maya.request.post('/api/room/host')).status()).toBe(200);
 		const lock = { data: { locks: ['sound'], all: false } };
 		expect((await maya.request.put('/api/room/host/locks', lock)).ok()).toBe(true);
+		await expect(theo.getByRole('dialog', { name: 'Key and guide is locked' })).toBeVisible({ timeout: 10_000 });
+		await expect(theoSheet).toHaveCount(0);
+		if (OUT) await theo.screenshot({ path: `${OUT}/locked-fan-390.png` });
+		await theo.keyboard.press('Escape');
+		await expect(row).toContainText('Locked');
 		fromTheo({ cmd: 'key', semitones: 5, entryId });
 		fromTheo({ cmd: 'guide', level: 0.9, entryId });
 		await expect
 			.poll(() => theoHeard.map((m) => JSON.parse(m)))
 			.toEqual([
-				{ t: 'reject', opId: 'theo-3', code: 'locked' },
-				{ t: 'reject', opId: 'theo-4', code: 'locked' }
+				{ t: 'reject', opId: 'theo-2', code: 'locked' },
+				{ t: 'reject', opId: 'theo-3', code: 'locked' }
 			]);
 		// The TV's socket and a socket with no cookie: refused, as for the transport.
 		await sendPlayerCommand(tv, { cmd: 'key', semitones: -4, entryId });

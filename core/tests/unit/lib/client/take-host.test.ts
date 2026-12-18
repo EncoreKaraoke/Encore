@@ -21,9 +21,9 @@ test('C-22 §5: no host, someone else (away past grace too), or you', () => {
 
 test('C-22 §3: the locks counted, Lock everything as every switch C-23 shows', () => {
 	expect(lockCount(host('a', { locks: ['skip', 'line'] }))).toBe(2);
-	expect(lockCount(host('a', { locks: ['skip'], all: true }))).toBe(9);
-	// `sound` has no switch yet (#5674's UI part), so it is not counted.
-	expect(lockCount(host('a', { locks: ['skip', 'sound'] }))).toBe(1);
+	expect(lockCount(host('a', { locks: ['skip'], all: true }))).toBe(10);
+	// Key and guide is a switch like the rest (DL-BLD-184).
+	expect(lockCount(host('a', { locks: ['skip', 'sound'] }))).toBe(2);
 	expect(ROOM_CONTROLS).toContain('sound');
 	expect(sinceTime('2026-12-05T09:05:00')).toBe('09:05');
 });

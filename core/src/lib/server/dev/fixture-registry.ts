@@ -91,7 +91,7 @@ export const STATES = {
 	'locked-all': 'lock-all',
 	lockall: 'lock-all',
 	/** C-24: "Skip is locked" open on load (app.js `#locked/skip`); with no host yet, Alex holds the prototype's
-	 *  preset locks (Skip, Turns, TV look and sound). `host-quiet` is that sheet with Alex's phone quiet, its locks lifting in
+	 *  preset locks (Skip, Turns and TV look). `host-quiet` is that sheet with Alex's phone quiet, its locks lifting in
 	 *  the room's 5 min (`#locked/quiet`, `startQuiet`). */
 	'locked-skip': 'locked-skip',
 	'host-quiet': 'host-quiet',

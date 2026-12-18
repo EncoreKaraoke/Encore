@@ -7,8 +7,14 @@
 	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
 	import Duet from '$lib/components/enc/icons/Duet.svelte';
 
-	/** `over`: a line above the title (the after-song's "Your next song · you're 3rd", §3.4). */
-	let { song, mate = null, over }: { song: SongView; mate?: PersonView | null; over?: string } = $props();
+	/** `over`: a line above the title (the after-song's "Your next song · you're 3rd", §3.4). `who`: the singers, ahead
+	 *  of the artist (G-26's "Theo · The Killers", DL-BLD-184). */
+	let {
+		song,
+		mate = null,
+		over,
+		who
+	}: { song: SongView; mate?: PersonView | null; over?: string; who?: string } = $props();
 </script>
 
 <!-- `data-song-card` is the parity crop's hook (DL-BLD-10, as C2's), for the prototype's `.songcard`; it styles nothing. -->
@@ -22,9 +28,9 @@
 			{#if over}<p class="artist"><span>{over}</span></p>{/if}
 			<p class="title">{song.title}</p>
 			<!-- #5195: no empty line for a song with no artist (an untagged local file) and no mate. -->
-			{#if song.artist || mate}
+			{#if song.artist || mate || who}
 				<p class="artist">
-					<span>{[song.artist, mate && t.turn.up.withMate(mate.firstName)].filter(Boolean).join(SEP)}</span>
+					<span>{[who, song.artist, mate && t.turn.up.withMate(mate.firstName)].filter(Boolean).join(SEP)}</span>
 				</p>
 			{/if}
 		</div>

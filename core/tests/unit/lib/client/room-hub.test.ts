@@ -52,7 +52,7 @@ describe('hostCardOf', () => {
 		expect(some).toMatchObject({
 			kind: 'other',
 			title: 'Alex is the host',
-			line: 'Locked: skip, turns, TV look and sound',
+			line: 'Locked: skip, turns and TV look',
 			ask: 'skip',
 			quiet: ''
 		});
@@ -85,9 +85,9 @@ describe('hostCardOf', () => {
 		expect(hostCardOf(host({ away, locks: ['skip'] }), 'me', nameOf, NOW - 1)).toMatchObject({ ask: 'skip' });
 	});
 
-	test('locksOf: all nine under Lock everything; `sound` has no switch yet (#5674)', () => {
-		expect(locksOf(host({ all: true }))).toHaveLength(9);
-		expect(locksOf(host({ locks: ['sound'] }))).toEqual([]);
+	test('locksOf: all ten under Lock everything, Key and guide included (DL-BLD-318)', () => {
+		expect(locksOf(host({ all: true }))).toHaveLength(10);
+		expect(locksOf(host({ locks: ['sound'] }))).toEqual(['sound']);
 		expect(locksOf(null)).toEqual([]);
 	});
 });

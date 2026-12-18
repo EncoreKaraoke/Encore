@@ -20,6 +20,7 @@
 	import ReactionsAccordion, { type Reaction } from '$lib/client/cheer/ReactionsAccordion.svelte';
 	import { useCheerCooldown } from '$lib/client/cheer/useCheerCooldown.svelte';
 	import PlaybackRow from './PlaybackRow.svelte';
+	import SoundRow from './SoundRow.svelte';
 
 	type Playback = Omit<ComponentProps<typeof PlaybackRow>, 'paused' | 'mySong'>;
 	interface Props {
@@ -49,6 +50,8 @@
 		reactions?: 'on' | 'off' | 'offline';
 		roomReaction?: Reaction | null;
 		playback: Playback;
+		/** H-05's Key and guide row under the playback row (DL-BLD-184); absent, no row. */
+		sound?: ComponentProps<typeof SoundRow>;
 		onreact: (r: Reaction) => void;
 		onfind: () => void;
 		onsetup?: () => void;
@@ -72,6 +75,7 @@
 		reactions = 'on',
 		roomReaction = null,
 		playback,
+		sound,
 		onreact,
 		onfind,
 		onsetup,
@@ -201,6 +205,7 @@
 				</div>
 			{/if}
 			<PlaybackRow {...playback} paused={paused} mySong={sings ?? mine} />
+			{#if sound}<SoundRow {...sound} />{/if}
 		{/if}
 	{/if}
 </section>

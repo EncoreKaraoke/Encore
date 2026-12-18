@@ -21,7 +21,7 @@ const CONTROL: Record<RoomControl, string> = {
 	playback: 'pause and restart',
 	sound: 'key and guide',
 	line: 'the line',
-	settings: 'turns, TV look and sound',
+	settings: 'turns and TV look',
 	phases: 'night phases',
 	crates: 'crates',
 	screens: 'screens',
@@ -946,7 +946,7 @@ export const en = keepDots({
 		// C-23 Host controls. A plate whose start is bold is its lead and the rest.
 		ctl: {
 			title: 'Host controls',
-			// Lean (#3548): one status line, "You're the host · since 22:35 · 1 of 9 locked".
+			// Lean (#3548): one status line, "You're the host · since 22:35 · 1 of 10 locked".
 			youAre: (time: string) => ({ lead: "You're the host", text: ` · since ${time} · ` }),
 			nLocked: (n: number, total: number) => `${n} of ${total} locked`,
 			nothingLocked: 'Nothing locked',
@@ -975,11 +975,11 @@ export const en = keepDots({
 		control: {
 			skip: { label: 'Skip', hint: "Skip anyone's song" },
 			playback: { label: 'Pause and restart', hint: "The song that's playing" },
-			// Forced by `RoomControl` indexing; no C-23 row renders it until #5674's UI part.
-			sound: { label: 'Key and guide', hint: "The song that's playing" },
+			sound: { label: 'Key and guide', hint: "The key and guide of anyone's song" },
 			line: { label: 'The line', hint: "Move or remove anyone's song" },
 			settings: {
-				label: 'Turns, TV look and sound',
+				// DL-OWN-29: Key and guide has its own switch.
+				label: 'Turns and TV look',
 				hint: 'Who can skip, songs per guest, lyrics, behind the lyrics, on screen, sound'
 			},
 			phases: { label: 'Night phases', hint: 'Pick a phase, or let it switch' },
@@ -1329,7 +1329,11 @@ export const en = keepDots({
 			guideHint: 'The singer, quietly underneath you.',
 			remember: (title: string) => `We'll use these next time you sing ${title}.`,
 			keyOff: 'Key change is off on this TV.',
-			guideOff: 'This song has no guide voice.'
+			guideOff: 'This song has no guide voice.',
+			// H-05's row (DL-BLD-184): "−1 · Low", the key alone with no guide track.
+			rowValue: (key: string, guide?: string) => (guide ? `${key} · ${guide}` : key),
+			othersNote: (singer: string) => `${singer}'s phone shows it was you.`,
+			changedBy: (name: string) => `${name} changed this.`
 		},
 		// G-24 after-song (the names line is cheer.names)
 		after: {
@@ -1457,6 +1461,14 @@ export const en = keepDots({
 		keyOnTv: (key: string) => `Key ${key} on the TV now`,
 		// #5645: a TV that can't change the key plays it once the box has made it.
 		keySoon: (key: string) => `Key ${key} in about 10 s`,
+		// G-26 (DL-BLD-184): someone else's song. `key` is `turn.key.value`, `level` is off / low / full.
+		sound: {
+			keyBy: (name: string, key: string) => `${name} set your key to ${key}`,
+			guideBy: (name: string, level: string) =>
+				level === 'off' ? `${name} turned your guide off` : `${name} set your guide to ${level}`,
+			keyFor: (key: string, singer: string) => `Key ${key} for ${singer}`,
+			guideFor: (level: string, singer: string) => `Guide ${level} for ${singer}`
+		},
 		restarted: (title: string) => `Restarted ${title} from the top.`,
 		skipped: (who: string, title: string) => `You skipped ${who}'s ${title}.`,
 		skipRule: 'Only the singer can skip tonight',
