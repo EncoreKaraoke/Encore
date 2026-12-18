@@ -231,8 +231,14 @@ export interface PlaybackState {
 	/** D-37: when the song on stage left its intro (or started without one), ms. Null before. Never persisted. */
 	startedAt?: number | null;
 	/** D-05: who paused the song on stage (a singer id), for "Paused by {a}" on the TV and phones. Null once it plays
-	 *  again, restarts or changes, and for a pause no person sent. Never persisted. */
+	 *  again, restarts or changes, and for a pause no person sent. Persisted (`playback_state.paused_by`, #4147). */
 	pausedBy?: string | null;
+	/** #5674: who set the song on stage's key (a singer id), its singer and joined partner included, for each singer's
+	 *  toast and "Sam changed this." Null at every song change (the turn's own preset) and for a change no person sent.
+	 *  Persisted, as `pausedBy` is. */
+	keyBy?: string | null;
+	/** #5674: the same as `keyBy`, for the guide level. */
+	guideBy?: string | null;
 	/** #4514: the key the song on stage's files were made in, picked at its start (`playableMadeKey`), so a key made
 	 *  mid-song never swaps its file; 0 plays the original files. The TV shifts live only by `keyShift - bakedKey`.
 	 *  Never persisted: after a restart the song plays its original files. */

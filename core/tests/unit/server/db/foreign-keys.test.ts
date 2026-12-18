@@ -58,6 +58,9 @@ const NO_KEY = [
 	'queue_entries.singer_id',
 	'queue_entries.partner_singer_id',
 	'playback_state.paused_by',
+	// The same snapshot's who-set-the-key and guide (#5674); the guest prune keeps who they name, as `paused_by`.
+	'playback_state.key_by',
+	'playback_state.guide_by',
 	// An `admin:` label, never a participant.
 	'lyrics_reports.closed_by',
 	// The record of a merge outlives the person merged away; `PeopleRepository.delete` clears it by name.

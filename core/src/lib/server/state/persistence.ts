@@ -122,7 +122,10 @@ export function sqlitePersistence(db: DB, roomId: string): StatePersistence {
 					introUntil: playback.introUntil ?? null,
 					heldUntilMs: playback.heldUntilMs ?? null,
 					// "Paused by Jo" (D-05), so a restart does not turn it into a pause nobody sent (#4147).
-					pausedBy: playback.pausedBy ?? null
+					pausedBy: playback.pausedBy ?? null,
+					// Who else set the key or guide (#5674), so the singer's "Sam changed this." outlives a restart.
+					keyBy: playback.keyBy ?? null,
+					guideBy: playback.guideBy ?? null
 				};
 				playbackJson = JSON.stringify(row);
 				if (playbackJson !== playbackWas)
