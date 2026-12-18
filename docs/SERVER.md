@@ -736,7 +736,12 @@ broadcasts never wait on a DB read. The reconciliation model is in `docs/ARCHITE
   the room gate ([The room host](#the-room-host)): `roomRefusal(deps, control)` asks `canRoom()` for the actor
   against the room's opt-in host and its locks. With no host, or no lock on that control, every joined singer
   may; an unjoined socket never may. An admin session grants nothing here (API-07), and a socket never carries one.
-- **Who may change the line (03 D-04, `ENTRY_OP_GATE`).** `line.move` and `line.play-next` ask the `line` room
+- **What each control covers is one table (#5852).** `src/lib/contract/controls.ts` says which control each op asks
+  for (`controlOf`), that your own song or turn is always yours but for a reorder of the whole line
+  (`controlNeeded`), which song controls a singer or joined partner owns (`ownsControl`), and Who can skip
+  (`othersMaySkip`). The hub, the player, `decide` and the line Undo gate by it, and the phone shows its locks by it,
+  so a new control or op is one row there.
+- **Who may change the line (03 D-04, `controlNeeded`).** `line.move` and `line.play-next` ask the `line` room
   control for EVERY turn, your own included: reordering the line is the line's to lock. `line.remove` and
   `line.swap` of your own turn ask nothing; of someone else's they ask `line`, and removing the one playing is
   `skip`. `line.move-mine` (your own picks among your own slots, D-38) is yours alone (`not_yours` for anyone else),

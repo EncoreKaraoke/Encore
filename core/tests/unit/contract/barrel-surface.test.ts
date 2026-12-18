@@ -129,6 +129,12 @@ const EXPECTED = [
 	'REMOVE_UNDO_MS',
 	'RING_SIZE',
 	'ROOM_CONTROLS',
+	// What each room control covers, for the server's gates and the phone's locks alike (contract/controls.ts, #5852).
+	'SONG_CONTROLS',
+	'controlNeeded',
+	'controlOf',
+	'othersMaySkip',
+	'ownsControl',
 	'SEE_ALL_SHELVES',
 	// The Needs-you seen Undo window (D-46, A-06), which the seen route answers and the admin home's toast reads.
 	'SEEN_UNDO_MS',

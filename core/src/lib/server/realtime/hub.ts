@@ -15,6 +15,7 @@ import type {
 	UpForGrabsSong
 } from '../../contract';
 import { canRetry, inLine, isWaiting, singHistoryFrom } from '../../contract';
+import { controlNeeded, othersMaySkip, type ControlledOp } from '../../contract/controls';
 import { en } from '../../copy/en';
 import type { AuthoritativeState } from '../state/store';
 import type { PersonRef, RoomControl } from '../../contract/roles';
@@ -205,21 +206,6 @@ type EntryMutatingOp = Exclude<
 	| TurnMomentQueueOp['op']
 >;
 
-/**
- * Who may send each entry op (D-04): `others` asks `canRoom(control)` only for someone else's turn, your own being always
- * yours; `all` asks it for every turn, your own included, since it changes the room's order.
- *
- * `satisfies Record<EntryMutatingOp, …>` is the load-bearing part: a new entry-mutating op cannot COMPILE
- * without a gate here.
- */
-const ENTRY_OP_GATE = {
-	'line.remove': { others: 'line' },
-	'line.move': { all: 'line' },
-	'line.play-next': { all: 'line' },
-	// Swapping someone's song takes their pick away exactly as a remove does, so it asks for the same thing.
-	'line.swap': { others: 'line' }
-} as const satisfies Record<EntryMutatingOp, { all: RoomControl } | { others: RoomControl }>;
-
 /** The ops that tell the room when they touch someone else's turn (D-04 Notices), and what the notice says. */
 const LINE_NOTICE = {
 	'line.move': 'move',
@@ -293,8 +279,8 @@ function mineMoveRefusal(op: Extract<QueueOp, { op: 'line.move-mine' }>, deps: R
  * The one gate for every entry op. Order is the whole contract:
  *  1. unknown entry first, so a ghost id never reports as a permission problem;
  *  2. `toIdx` shape next — a non-integer is refused rather than silently clamped to 0 by `moveToIndex`;
- *  3. the room control: an `others` op SHORT-CIRCUITS on ownership, so a locked `line` never reaches your own song
- *     (03 §1.5); an `all` op (`line.move`, `line.play-next`) changes the room's order and asks for every turn (D-04).
+ *  3. the room control (`controlNeeded`, contract/controls.ts): a locked `line` never reaches your own song (03 §1.5),
+ *     but for `line.move` and `line.play-next`, which change the room's order and ask for every turn (D-04).
  *  4. ON DECK IS HELD, last, and keyed on the HELD entry's owner, not the moved one's: a reorder by anyone but Theo may
  *     not move Theo's On deck entry or land a row in front of it — Ana's own song included (proposal 14,
  *     `heldOnDeck`). Theo keeps every move he has. Removal is not a reorder and is not held.
@@ -340,15 +326,14 @@ function entryOpRefusal(op: Extract<QueueOp, { op: EntryMutatingOp }>, deps: Roo
 				return badRequest('the later turn does not hold this song');
 		}
 	}
-	const gate = ENTRY_OP_GATE[op.op];
-	const others = target.singerId !== deps.actorSingerId;
-	// Removing the playing entry ends the song, so it is a skip and obeys Who can skip (#1571). Nothing else a client
-	// sends reaches the playing entry: reorders index waiting rows only, and a swap needs a waiting turn.
-	const ends = others && op.op === 'line.remove' && op.id === deps.state.playback.currentEntryId;
-	// D-02/D-31: someone else's skip needs Who can skip: everyone AND an unlocked `skip`; the host may skip (#4930).
-	if (ends && deps.getSettings?.().room.whoCanSkip === 'singer' && !deps.isHost?.())
+	const mine = target.singerId === deps.actorSingerId;
+	// Removing the playing entry ends the song, so it is a skip (contract/controls.ts). Nothing else a client sends
+	// reaches the playing entry: reorders index waiting rows only, and a swap needs a waiting turn.
+	const onStage = op.op === 'line.remove' && op.id === deps.state.playback.currentEntryId;
+	// `satisfies`: a new entry-mutating op cannot COMPILE until controls.ts says which control it asks for.
+	const control = controlNeeded(op.op satisfies ControlledOp, { onStage, mine });
+	if (control === 'skip' && !othersMaySkip(deps.getSettings?.().room.whoCanSkip, !!deps.isHost?.()))
 		return refuse('not_yours', 'only the singer can skip this song');
-	const control = ends ? 'skip' : 'all' in gate ? gate.all : others ? gate.others : null;
 	const refused = control ? roomRefusal(deps, control) : null;
 	if (refused) return refused;
 	// A swap moves no turn, as a remove does not, so the On deck hold (a guard on reorders) does not judge it:

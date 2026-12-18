@@ -7,6 +7,7 @@ import type { PlayerCommand, QueueEntry } from '../../contract';
 import type { ErrorCode } from '../../contract/errors';
 import type { NoticeWireKey } from '../../contract/notices';
 import type { PlaybackOp } from '../../contract/ops';
+import { controlOf, ownsControl } from '../../contract/controls';
 import { inGap, skipGap, skipLanding, SKIP_TAKEN_SEC, type Span } from '../../lyric-gaps';
 import { turnRight, turnRole } from './duet-op';
 
@@ -113,9 +114,10 @@ const isMine = (turn: QueueEntry | undefined, actor: string) => !!turn && turnRo
  *  End song and the transport stay the singer's, so for those the partner is the room. */
 function sendsAsOwner(op: PlaybackOp, room: PlayRoom, actor: string): boolean {
 	const role = room.turn ? turnRole(room.turn, actor) : null;
-	if (role !== 'partner') return role === 'singer';
-	if (op.op === 'play.guide' || op.op === 'play.key') return true;
-	return op.op === 'play.resume' && room.awaitsStart && turnRight('start', role);
+	if (role === 'singer') return true;
+	if (role === 'partner' && op.op === 'play.resume' && room.awaitsStart && turnRight('start', role)) return true;
+	const control = controlOf(op.op);
+	return !!control && ownsControl(control, role);
 }
 
 /** #5676 Skip a break: an op with `fromGap` checked against the gap it names, the same rule the phones show Skip by

@@ -4,6 +4,7 @@
 
 import { inLine, isWaiting, type QueueEntry, type QueueOp } from '../../contract';
 import type { ErrorCode } from '../../contract/errors';
+import { controlNeeded } from '../../contract/controls';
 import type { UndoToken } from '../../contract/ops';
 import { storedOrder } from '../../contract/queue/rotation';
 import type { Signer } from '../signed-token';
@@ -215,7 +216,8 @@ export function decideUndo(d: Signed, room: RoomRead, actor: string, back: Queue
 		return { kind: 'apply', prepare: { mediaId: song, singerId: actor } };
 	}
 	// The one who made the change, or anyone who may change the room's line.
-	const lineRefusal = d.by !== actor ? roomRefusal(room, 'line') : null;
+	const control = controlNeeded('line.undo', { mine: d.by === actor });
+	const lineRefusal = control ? roomRefusal(room, control) : null;
 	if (lineRefusal) return { kind: 'refused', code: lineRefusal.code };
 	if (d.kind !== 'remove') return APPLY;
 	// A turn back is a turn again: its song must still be in the library and not banned, its singer still in the
