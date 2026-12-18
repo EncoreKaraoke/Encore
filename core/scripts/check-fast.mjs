@@ -1,6 +1,7 @@
 // check:fast — the pre-push check (docs/CONTRIBUTING.md#before-you-push). Run from core/:
 //   bun run check:fast [--base <ref>]   compares against the merge base with <ref>, default origin/main
-// Prettier and ESLint on the changed files, the unit tests that name a changed file, then the full typecheck.
+// Prettier and ESLint on the changed files, the unit tests that name a changed file, the cosmetic ratchet, then the
+// full typecheck.
 // Stops at the first failing step. CI still runs every gate in full.
 import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync, realpathSync } from 'node:fs';
@@ -115,6 +116,7 @@ if (import.meta.main ?? process.argv[1] === fileURLToPath(import.meta.url)) {
 		['eslint ts', linted.filter((f) => !f.endsWith('.svelte')), eslint('.eslintcache')],
 		['eslint svelte', linted.filter((f) => f.endsWith('.svelte')), eslint('.eslintcache-svelte')],
 		['unit', tests.map((t) => `./${t}`), [bun, 'test']],
+		['cosmetic', null, [bun, 'scripts/cosmetic-raw.mjs']],
 		['typecheck', null, [bun, 'run', 'typecheck']]
 	];
 	const worker = changed.filter((f) => f.startsWith('../worker/')).length;
