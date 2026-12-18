@@ -393,7 +393,7 @@ the image sets it too. Otherwise onnxruntime's telemetry sends usage events to M
 
 ```bash
 uv python install 3.12        # uv fetches a pinned interpreter
-uv sync --extra ffmpeg --extra romanize --extra object   # base + the dev group, as CI installs it: no torch
+uv sync --frozen --extra ffmpeg --extra romanize --extra object   # base + the dev group, as CI installs it: no torch
 uv run pytest -m "not ml"     # the fast suite
 uv run ruff check . && uv run ruff format --check .
 uv run mypy

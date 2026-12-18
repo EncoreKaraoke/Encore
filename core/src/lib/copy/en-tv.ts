@@ -10,7 +10,7 @@ const CONTROL: Record<RoomControl, string> = {
 	playback: 'pause and restart',
 	sound: 'key and guide',
 	line: 'the line',
-	settings: 'turns, TV look and sound',
+	settings: 'turns and TV look',
 	phases: 'night phases',
 	crates: 'crates',
 	screens: 'screens',
@@ -35,6 +35,8 @@ export const t = {
 			is: (a: string) => [a, ' is host'] as const,
 			locks: (list: string[]) => `${list.join(', ')} locked`,
 			lockAll: 'Everything locked',
+			// 3 to 9 of the 10 locked, C-23's plate wording (TVS-19, DL-BLD-318).
+			lockCount: (n: number, total: number) => `${n} of ${total} locked`,
 			// The controls as the lock line names them, in a list ("Skip, Line locked", SHARED TVS-19).
 			control: {
 				skip: 'Skip',

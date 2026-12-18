@@ -2,7 +2,7 @@
 // says is left out: that they are host, or a lock the chip lists. Anyone else's notice, and a lock it doesn't list, stay.
 import { expect, test } from 'bun:test';
 import { ROOM_CONTROLS } from '$lib/contract/roles';
-import { besideHostChip, chipLocks, everythingLocked } from '$lib/tv/notices/queue';
+import { besideHostChip, chipLocks, everythingLocked, lockWords } from '$lib/tv/notices/queue';
 import type { PersonView, TvNoticeView } from '$lib/party/types';
 
 const alex = { id: 'alex', firstName: 'Alex', slot: 1 } as unknown as PersonView;
@@ -33,13 +33,25 @@ test("the host's notice of what the chip says goes; the rest stay", () => {
 	expect(besideHostChip(list, null, locks)).toHaveLength(list.length);
 });
 
-test('#5674: the chip ignores `sound` until its UI ships: nine switches on is still "Everything locked"', () => {
+test('DL-BLD-318 (#5802): "Everything" is all 10, `sound` included; nine switches on is "9 of 10 locked"', () => {
 	const nine = ROOM_CONTROLS.filter((c) => c !== 'sound');
-	expect(everythingLocked(nine)).toBe(true);
+	expect(everythingLocked(nine)).toBe(false);
 	expect(everythingLocked([...ROOM_CONTROLS])).toBe(true);
-	expect(everythingLocked(nine.slice(1))).toBe(false);
-	// A `sound` lock alone names nothing, so the chip shows no padlock and lists nothing.
-	expect(chipLocks(['sound'])).toEqual([]);
-	expect(chipLocks(['sound', 'skip'])).toEqual(['skip']);
-	expect(besideHostChip([n('all', 'notice.lock', alex, 'all')], alex, nine)).toEqual([]);
+	expect(lockWords([...ROOM_CONTROLS])).toBe('Everything locked');
+	expect(lockWords(nine)).toBe('9 of 10 locked');
+	expect(lockWords(['skip', 'line', 'night'])).toBe('3 of 10 locked');
+	// 1 or 2 by label, in ROOM_CONTROLS order; a `sound` lock alone shows the padlock and its name.
+	expect(lockWords(['sound'])).toBe('Key and guide locked');
+	expect(lockWords(['line', 'skip'])).toBe('Skip, Line locked');
+	expect(chipLocks(['sound', 'skip'])).toEqual(['skip', 'sound']);
+	// Nine on isn't everything, so the host's "locked everything" notice still shows beside the chip.
+	const all = n('all', 'notice.lock', alex, 'all');
+	expect(besideHostChip([all], alex, nine)).toEqual([all]);
+	expect(besideHostChip([all], alex, [...ROOM_CONTROLS])).toEqual([]);
+});
+
+test("DL-BLD-318: from 3 locks the chip gives a count, so the host's notice naming one lock stays", () => {
+	const skip = n('k', 'notice.lock', alex, 'skip');
+	expect(besideHostChip([skip], alex, ['skip', 'line'])).toEqual([]);
+	expect(besideHostChip([skip], alex, ['skip', 'line', 'night'])).toEqual([skip]);
 });

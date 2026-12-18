@@ -175,7 +175,7 @@ for (const [vp, size] of Object.entries(VIEWPORTS)) {
 			const status = page.locator('[data-region="host-status"]');
 			await expect(status).toContainText('Nothing locked', QUICK);
 			await room.load('theo', 'lock-all', { host: 'me' });
-			await expect(status).toContainText('9 of 9 locked', QUICK);
+			await expect(status).toContainText('10 of 10 locked', QUICK);
 			// Alex hands host to this phone: C-25, 2 minutes to answer.
 			await page.goto('/?at=theo&host=alex&state=become-host');
 			await room.load('theo', 'become-host', { host: 'alex' });

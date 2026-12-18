@@ -33,7 +33,7 @@
 		/** The lock that gates this page (03 §1.5); null for a page no lock closes (C-01, R4B-07). */
 		control: RoomControl | null;
 		/** What the C-24 plate says is locked, as written: the page's own area (C-02 passes "Turns"). Defaults to the
-		 *  control's label ("Turns, TV look and sound"). */
+		 *  control's label ("Turns and TV look"). */
 		lockWhat?: string;
 		/** The screen ID for data-screen (DS-13), e.g. 'C-04'. */
 		screen: string;

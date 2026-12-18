@@ -21,7 +21,7 @@ const CONTROL: Record<RoomControl, string> = {
 	playback: 'pause and restart',
 	sound: 'key and guide',
 	line: 'the line',
-	settings: 'turns, TV look and sound',
+	settings: 'turns and TV look',
 	phases: 'night phases',
 	crates: 'crates',
 	screens: 'screens',
@@ -946,7 +946,7 @@ export const en = keepDots({
 		// C-23 Host controls. A plate whose start is bold is its lead and the rest.
 		ctl: {
 			title: 'Host controls',
-			// Lean (#3548): one status line, "You're the host · since 22:35 · 1 of 9 locked".
+			// Lean (#3548): one status line, "You're the host · since 22:35 · 1 of 10 locked".
 			youAre: (time: string) => ({ lead: "You're the host", text: ` · since ${time} · ` }),
 			nLocked: (n: number, total: number) => `${n} of ${total} locked`,
 			nothingLocked: 'Nothing locked',
@@ -975,11 +975,10 @@ export const en = keepDots({
 		control: {
 			skip: { label: 'Skip', hint: "Skip anyone's song" },
 			playback: { label: 'Pause and restart', hint: "The song that's playing" },
-			// Forced by `RoomControl` indexing; no C-23 row renders it until #5674's UI part.
-			sound: { label: 'Key and guide', hint: "The song that's playing" },
+			sound: { label: 'Key and guide', hint: "The key and guide of anyone's song" },
 			line: { label: 'The line', hint: "Move or remove anyone's song" },
 			settings: {
-				label: 'Turns, TV look and sound',
+				label: 'Turns and TV look',
 				hint: 'Who can skip, songs per guest, lyrics, behind the lyrics, on screen, sound'
 			},
 			phases: { label: 'Night phases', hint: 'Pick a phase, or let it switch' },
@@ -1030,7 +1029,8 @@ export const en = keepDots({
 				[
 					r.songs && plural(r.songs, 'song', 'songs'),
 					r.singers && plural(r.singers, 'singer', 'singers'),
-					r.cheers && `${r.cheers} cheers`
+					// DL-BLD-317: "1 cheer", as C-06's count.
+					r.cheers && plural(r.cheers, 'cheer', 'cheers')
 				]
 					.filter(Boolean)
 					.join(' · ')

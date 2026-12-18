@@ -838,7 +838,7 @@ def resolve_asr_engine(
 ) -> AsrEngine:
     """Which engine transcribes: `ENCORE_ASR_ENGINE` wins; auto is Cohere on a CPU box whose RAM holds the
     `jobs` it runs (`ONE_JOB_RAM_GB` each) plus `COHERE_RAM_GB`, else whisper. Cohere is the better text by
-    far (WER 18.4% against base's 37.8% on Jamendo 20, every song ready, #5700) and about 10 s a song slower.
+    far (WER 18.4% to base's 37.8% on Jamendo 20, 22.5% to 43.0% published, #5700) and 10 s a song slower.
 
     Auto keeps whisper when `ENCORE_ASR_MODEL` names a checkpoint other than base (that box chose its
     whisper), off CPU (unmeasured there), when transformers has no Cohere (`available`), and offline with the
