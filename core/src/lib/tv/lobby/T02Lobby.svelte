@@ -137,7 +137,7 @@
 		const open = !!duet;
 		const w = (rightFit = watchFit(col, () => {
 			// One row is always kept (TVS-14), except under a T-06 band, which takes 60 px, or over an open duet, which
-			// always stays: at 1.3 the card may fold to its title and "+ n more" rather than be cut (#2761, #4446).
+			// always stays: at 1.3 the card may fold to "+ n more" alone rather than be cut (#2761, #4446).
 			const keep = open || col.closest('.scene[data-band]') ? 0 : 1;
 			// Up for grabs drops its songs from the bottom the same way, so the list is never cut.
 			// Not the Rotator's leaving child, which is out of the flow and fading.
@@ -288,6 +288,7 @@
 					turns={tv.line.turns}
 					more={tv.line.more}
 					title={t.tv.t03.then}
+					noTitle
 					maxRows={3}
 					people={tv.people}
 					skip={next?.id}

@@ -14,9 +14,11 @@
 		host: PersonView | null;
 		locks: RoomControl[];
 		sayLocks?: boolean;
+		/** T-04's lock chip (DL-BLD-314): the padlock alone, only while a control is locked, the lock line its name. */
+		lockOnly?: boolean;
 	}
 
-	let { host, locks, sayLocks = false }: HostChipProps = $props();
+	let { host, locks, sayLocks = false, lockOnly = false }: HostChipProps = $props();
 	const lockLine = $derived(
 		everythingLocked(locks) ? t.tv.host.lockAll : t.tv.host.locks(chipLocks(locks).map((c) => t.tv.host.control[c]))
 	);
@@ -24,7 +26,13 @@
 	const isHost = $derived(host ? t.tv.host.is(host.firstName)[1] : '');
 </script>
 
-{#if host}
+{#if host && lockOnly}
+	{#if chipLocks(locks).length}
+		<span class="host" data-host data-lock-only role="img" aria-label={lockLine}
+			><Lock class="icon" aria-hidden="true" /></span
+		>
+	{/if}
+{:else if host}
 	<span class="host" data-host>
 		<Host class="icon" aria-hidden="true" />
 		<span class="avatar" aria-hidden="true" style:--c={slotColour(host.slot)}>{personInitial(host)}</span>

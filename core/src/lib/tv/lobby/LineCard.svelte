@@ -1,4 +1,4 @@
-<!-- SHARED LineCard + LineRow (C6 on the TV, read-only): the title, then up to `maxRows` rows keyed by turn (a reorder
+<!-- SHARED LineCard + LineRow (C6 on the TV, read-only): the title (T-02's `noTitle`: the accessible name only), then up to `maxRows` rows keyed by turn (a reorder
   moves rows, AR-14), each one line, its number, the chip (a duet shows both), "·" and the song, cut first with "…"
   (DL-BLD-74) and left out when only a letter or two would show; "Picking another song" for a picking turn and the quiet On hold tag for a held one. The column
   fit (T-02's right column) folds rows from the bottom into "+ n more". `empty` is the card's own line with no turns
@@ -20,7 +20,8 @@
 		empty,
 		skip,
 		chip = 'sm',
-		titles = true
+		titles = true,
+		noTitle = false
 	}: {
 		turns: readonly TvTurn[];
 		more: number;
@@ -34,6 +35,8 @@
 		chip?: 'sm' | 'md';
 		/** The rows' song titles. T-02's rows are names only (DL-BLD-175): only "Picking another song" takes its place. */
 		titles?: boolean;
+		/** T-02 (DL-OWN-28): the title isn't drawn and is the card's accessible name only; the rows' numbers from 2 say it. */
+		noTitle?: boolean;
 	} = $props();
 
 	const listed = $derived(turns.map((turn, i) => ({ turn, n: i + 1 })).filter((x) => x.turn.id !== skip));
@@ -41,8 +44,8 @@
 	const rest = $derived(listed.length - rows.length + more);
 </script>
 
-<section class="card" data-line-card>
-	<h2 class="title">{title}</h2>
+<section class="card" data-line-card aria-label={noTitle ? title : undefined}>
+	{#if !noTitle}<h2 class="title">{title}</h2>{/if}
 	<ol class="rows">
 		{#each rows as { turn, n } (turn.id)}
 			{@const singer = personOf(people, turn.singer.singerId)}

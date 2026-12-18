@@ -189,7 +189,12 @@ export function readTv(page: Page, sel: TvSelectors): Promise<TvSemantic> {
  *  - DL-BLD-168 (intended diff): T-02's line card starts after the hero ("Then"), so the prototype's first row, the
  *    hero's own, is left out of its rows and its total;
  *  - DL-BLD-175 (intended diff): T-02's "Then" rows are names only, so where the app's row has no title the
- *    prototype's is read to its names (a picking row still says "Picking another song" on both). */
+ *    prototype's is read to its names (a picking row still says "Picking another song" on both);
+ *  - DL-OWN-28 (intended diff, #5647): T-02 draws no "Then" title, no Who's here label and no "Add it on your phone"
+ *    (the idea's plus says it). None is a snapshot field, and the freed height shows a row more, which the line's
+ *    first-ones-in-order rule and its total already allow;
+ *  - DL-BLD-314 (intended diff, #5585): T-04's bottom band has the padlock alone, only while a control is locked, where
+ *    the prototype draws "Alex is host". The host chip is not a T-04 snapshot field (`hereChip` is NONE). */
 export function at960(proto: TvSemantic, app: TvSemantic): [TvSemantic, TvSemantic] {
 	const both = (p: readonly string[], a: readonly string[]) => Math.max(1, Math.min(p.length, a.length));
 	const heroRow = (row: string | undefined) => !!proto.hero && !!row?.startsWith(`${proto.hero}: `);

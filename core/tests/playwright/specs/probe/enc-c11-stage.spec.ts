@@ -374,8 +374,11 @@ test('C11 states: the copy each state shows', async ({ page }) => {
 		await expect(s(words).locator('header, footer')).toHaveCount(0);
 		await expect(s(words).locator('.ly[data-role="far"]')).toHaveCount(0);
 	}
-	await expect(s('host-locks').locator('[data-host]')).toContainText('Alex is host');
-	await expect(s('host-locks').locator('[data-host] svg.icon')).toHaveCount(2);
+	// DL-BLD-314: mid-song the host chip is the lock chip, the padlock alone, its lock line its name.
+	const lock = s('host-locks').locator('[data-host]');
+	await expect(lock).toHaveText('');
+	await expect(lock).toHaveAttribute('aria-label', 'Playback, Skip locked');
+	await expect(lock.locator('svg.icon')).toHaveCount(1);
 });
 
 test('C11 cheer lane (#5110): empty is the foot alone; one chip, a merged "+3", the fountain and the meter', async ({

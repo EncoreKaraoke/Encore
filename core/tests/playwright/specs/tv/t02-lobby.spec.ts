@@ -93,7 +93,8 @@ const unevenDuets = (page: Page) =>
 	);
 
 /** #4690: a line row's chip cuts a name only when the chip already takes the whole of its `.who` (the row has no more
- *  room); a name's text is read through a Range, as `scrollWidth` rounds a sub-pixel cut away. */
+ *  room), or at the name's own 7.5 em cap (T-02 §3 Long names: "Maximiliana-…"); a name's text is read through a
+ *  Range, as `scrollWidth` rounds a sub-pixel cut away. */
 const cutWithRoom = (page: Page) =>
 	page.locator('[data-t02] [data-line-row] .who').evaluateAll((whos) =>
 		whos.flatMap((who) => {
@@ -103,8 +104,10 @@ const cutWithRoom = (page: Page) =>
 			return [...chip.querySelectorAll('.name')].flatMap((n) => {
 				const range = document.createRange();
 				range.selectNodeContents(n);
-				const cut = range.getBoundingClientRect().width > n.getBoundingClientRect().width + 0.01;
-				return cut && room > 1 ? [`${n.textContent} is cut with ${room.toFixed(1)} px free`] : [];
+				const w = n.getBoundingClientRect().width;
+				const cut = range.getBoundingClientRect().width > w + 0.01;
+				const capped = w >= parseFloat(getComputedStyle(n).maxWidth) - 0.5;
+				return cut && !capped && room > 1 ? [`${n.textContent} is cut with ${room.toFixed(1)} px free`] : [];
 			});
 		})
 	);
@@ -393,9 +396,11 @@ test('T-02 tests 4 and 6: the rows and "+ n more" add up; the signs follow the p
 			expect(shown).toBeGreaterThanOrEqual(1);
 			expect(shown).toBeLessThanOrEqual(3);
 			expect(shown + rest).toBeGreaterThanOrEqual(total);
-			// DL-BLD-168: the card starts after the hero, titled "Then"; its first row keeps its place in line, 2.
+			// DL-BLD-168: the card starts after the hero; its first row keeps its place in line, 2. DL-OWN-28: "Then" is
+			// the card's name only, not drawn.
 			const card = page.locator('[data-line-card]');
-			await expect(card.locator('.title')).toHaveText('Then');
+			await expect(card).toHaveAttribute('aria-label', 'Then');
+			await expect(card.locator('.title')).toHaveCount(0);
 			await expect(card.locator('[data-line-row] .n').first()).toHaveText('2');
 		} finally {
 			await ctx.close();
@@ -410,7 +415,9 @@ test("T-02 test 3 (DL-OWN-23): Who's here is bubbles and the count at every head
 	const three = await open(browser, world.baseURL, 'at=crowd3');
 	try {
 		const here = three.page.locator('[data-whos-here]');
-		await expect(here.locator('.label')).toHaveText("Who's here");
+		// DL-OWN-28: no label line; "Who's here" is the row's name.
+		await expect(here.getByRole('group', { name: "Who's here" })).toHaveCount(1);
+		await expect(here.getByText("Who's here")).toHaveCount(0);
 		await expect(here.locator('.bubbles .b')).toHaveCount(3);
 		await expect(here).toContainText('3 here');
 	} finally {
@@ -419,7 +426,7 @@ test("T-02 test 3 (DL-OWN-23): Who's here is bubbles and the count at every head
 	const twenty = await open(browser, world.baseURL, 'at=crowd20&host=alex');
 	try {
 		const here = twenty.page.locator('[data-whos-here]');
-		await expect(here.locator('.label')).toHaveText("Who's here");
+		await expect(here.getByRole('group', { name: "Who's here" })).toHaveCount(1);
 		await expect(here.locator('.bubbles .b')).toHaveCount(8);
 		await expect(here).toContainText('20 here');
 		const last = await here.evaluate(
@@ -516,6 +523,9 @@ test('T-02 AT-7 (#3855, DL-OWN-23): never static: one slot, the ideas and the fa
 		await expect(slot.locator('[data-idea]')).toHaveCount(1);
 		// #4302: every idea here has the same reason, so none says it (the line would only repeat itself).
 		await expect(page.locator('[data-idea] .why')).toHaveCount(0);
+		// DL-OWN-28: the plus in the art square says "add it"; the words are its name, not drawn.
+		await expect(slot.getByRole('img', { name: 'Add it on your phone' })).toHaveCount(1);
+		await expect(slot.getByText('Add it on your phone')).toHaveCount(0);
 		// The idea's turn ends on the 6 s clock, and the fact after it takes the slot.
 		const fact = slot.locator('[data-ticker]');
 		await expect(fact).toHaveAttribute('data-ticker', 'loudest', { timeout: 15_000 });

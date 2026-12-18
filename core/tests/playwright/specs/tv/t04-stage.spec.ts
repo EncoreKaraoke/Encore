@@ -442,15 +442,19 @@ test('T-04-AT-05: at crowd8#duet, Next up never names the two on stage', async (
 	}
 });
 
-test('T-04 (#4303, TVS-20): the host chip sits in the bottom band just before the join mark; no host, no chip', async ({
+test('T-04 (#4303, TVS-20, DL-BLD-314): the lock chip sits just before the join mark; no lock, no chip', async ({
 	browser,
 	world
 }) => {
-	const hosted = await open(browser, world.baseURL, 'at=theo&host=alex');
+	// Alex holds Skip and the TV look locked (the prototype's preset).
+	const hosted = await open(browser, world.baseURL, 'at=theo&host=alex&state=locked-skip');
 	try {
 		const chip = hosted.page.locator(`${STAGE} footer [data-host]`);
 		await expect(chip).toBeVisible();
-		await expect(chip).toContainText('Alex');
+		// The padlock alone: no name, no "is host"; the lock line is its name.
+		await expect(chip).toHaveText('');
+		await expect(chip).toHaveAttribute('aria-label', 'Skip, Settings locked');
+		await expect(hosted.page.locator(`${STAGE} footer`)).not.toContainText('Alex');
 		const [c, j] = [await chip.boundingBox(), await hosted.page.locator(`${STAGE} footer .join`).boundingBox()];
 		expect(c!.x + c!.width, 'before the join mark').toBeLessThanOrEqual(j!.x);
 		// Its row in the band: the chip and the join mark share a line.
@@ -458,20 +462,31 @@ test('T-04 (#4303, TVS-20): the host chip sits in the bottom band just before th
 	} finally {
 		await hosted.ctx.close();
 	}
-	// R4C-26: at ×1.3 Next up's title would be cut under 8 em, so the chip gives way (it's in Who's here too).
-	const big = await open(browser, world.baseURL, 'at=theo&host=alex&next=always', 1.3);
+	// R4C-26: at ×1.3 the lock chip shows only while Next up's title keeps 8 em or its whole width; it is ≈ 45 wide, so
+	// it gives way only to a long title (T-04 §3 width check).
+	const big = await open(browser, world.baseURL, 'at=theo&host=alex&state=locked-skip&next=always', 1.3);
 	try {
 		await expect(big.page.locator(`${STAGE} .next`)).toBeVisible();
-		await expect(big.page.locator(`${STAGE} footer [data-host]`)).toBeHidden();
+		const fits = await big.page.locator(`${STAGE} footer`).evaluate((f) => {
+			const chip = f.querySelector<HTMLElement>('.host-slot');
+			const title = f.querySelector<HTMLElement>('.song-copy[data-look="next"]');
+			if (!chip || chip.hidden || !title) return true;
+			const em = parseFloat(getComputedStyle(title).fontSize);
+			return title.scrollWidth <= title.clientWidth + 0.5 || title.clientWidth >= 8 * em;
+		});
+		expect(fits, 'the lock chip leaves Next up 8 em or its whole title').toBe(true);
 	} finally {
 		await big.ctx.close();
 	}
-	const none = await open(browser, world.baseURL, 'at=theo&host=none');
-	try {
-		await expect(none.page.locator(`${STAGE} footer .join`)).toBeVisible();
-		await expect(none.page.locator(`${STAGE} footer [data-host]`)).toHaveCount(0);
-	} finally {
-		await none.ctx.close();
+	// A host with nothing locked, and no host: nothing in the band.
+	for (const q of ['at=theo&host=alex', 'at=theo&host=none']) {
+		const none = await open(browser, world.baseURL, q);
+		try {
+			await expect(none.page.locator(`${STAGE} footer .join`)).toBeVisible();
+			await expect(none.page.locator(`${STAGE} footer [data-host]`), q).toHaveCount(0);
+		} finally {
+			await none.ctx.close();
+		}
 	}
 });
 
@@ -568,8 +583,8 @@ test('T-04-AT-09: a wave, a notice entering and Get ready inside one second stay
 }) => {
 	test.setTimeout(60_000);
 	// The last 20 s (Get ready brightens once), the host's lock notice entering, and 30 cheers a second, all at load,
-	// with the host chip in the band (TVS-20).
-	const q = 'at=theo&host=alex&state=T-04/soon,T-04/notice&reactions=30';
+	// with the lock chip in the band (TVS-20; it shows only while a control is locked, DL-BLD-314).
+	const q = 'at=theo&host=alex&state=T-04/soon,T-04/notice,locked-skip&reactions=30';
 	const { ctx, page } = await open(browser, world.baseURL, q);
 	try {
 		await expect(page.locator(`${STAGE} .next`)).toHaveAttribute('data-soon', '');
@@ -877,13 +892,13 @@ test('T-04-AT-09: DOM stays under 250 at crowd20 with a 200-long line, and at a 
 	world
 }) => {
 	for (const [q, scale] of [
-		['at=crowd20&line=200&host=alex', 1],
-		['at=duet&host=alex', 1.3]
+		['at=crowd20&line=200&host=alex&state=locked-skip', 1],
+		['at=duet&host=alex&state=locked-skip', 1.3]
 	] as const) {
 		const { ctx, page } = await open(browser, world.baseURL, q, scale);
 		try {
 			await expect(cur(page)).toBeVisible();
-			// The host chip's slot is in the band, shown or given way (TVS-20).
+			// The lock chip's slot is in the band, shown or given way (TVS-20, DL-BLD-314).
 			await expect(page.locator(`${STAGE} footer .host-slot`), q).toHaveCount(1);
 			expect(await page.evaluate(() => document.querySelectorAll('*').length), q).toBeLessThanOrEqual(250);
 		} finally {

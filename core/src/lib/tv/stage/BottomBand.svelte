@@ -15,6 +15,7 @@
 	import type { TvOnScreenSettings } from '$lib/contract';
 	import { joinShow, ON_SCREEN_DEFAULT } from '../on-screen';
 	import HostChip from '../notices/HostChip.svelte';
+	import { chipLocks } from '../notices/queue';
 	import type { PersonView } from '$lib/party/types';
 	import type { RoomControl } from '$lib/contract/roles';
 	import { afterReads, setHidden, watchFit } from '../fit';
@@ -235,9 +236,10 @@
 				<i></i><i></i><i></i><i></i>
 			</span>
 		{/if}
-		{#if host}
-			<!-- TVS-20: inline before the join mark (T-04 sections 3 and 4). -->
-			<span class="host-slot" bind:this={hostSlot}><HostChip host={host} locks={locks} /></span>
+		{#if host && chipLocks(locks).length}
+			<!-- TVS-20: inline before the join mark (T-04 sections 3 and 4). Mid-song it is the lock chip, the padlock alone
+			  and only while a control is locked; the host isn't named (DL-BLD-314). -->
+			<span class="host-slot" bind:this={hostSlot}><HostChip host={host} locks={locks} lockOnly /></span>
 		{/if}
 		<LyricJoin room={room} show={joinShow(onScreen, true)} />
 	</div>

@@ -1,6 +1,7 @@
 <!-- SHARED IdeaCard (C2 on the TV, compact): the art square Ringed in the song's sign colour, then why it's an idea,
-  the song ("title - artist", one line then "..."), and "Add it on your phone" in words with the plus icon, never a
-  button: ideas are hints (R2-22), so nothing here takes focus. `row` (T-10): 56 tall with a hairline, the flame in
+  the song ("title - artist", one line then "..."); `add` puts the plus icon in the art square, with "Add it on your
+  phone" as its accessible name and no drawn words (DL-OWN-28), never a button: ideas are hints (R2-22), so nothing
+  here takes focus. `row` (T-10): 56 tall with a hairline, the flame in
   the art, and no Ready tag: every row T-10 shows is ready. -->
 <script lang="ts">
 	import type { Song } from '$lib/contract';
@@ -24,9 +25,15 @@
 </script>
 
 <div class="idea" data-idea data-variant={variant} style:--sign={`var(--enc-color-sign-${sign}-glow)`}>
-	<span class="art" aria-hidden="true"
-		>{#if variant === 'row'}<Flame class="flame" />{/if}</span
-	>
+	{#if add}
+		<!-- DL-OWN-28: the plus alone says "add it", so the words are its accessible name, not drawn. -->
+		<span class="art" role="img" aria-label={t.tv.idea.add} data-idea-add><Plus class="plus" aria-hidden="true" /></span
+		>
+	{:else}
+		<span class="art" aria-hidden="true"
+			>{#if variant === 'row'}<Flame class="flame" />{/if}</span
+		>
+	{/if}
 	<span class="text">
 		{#if why}<span class="why">{why}</span>{/if}
 		<!-- One line: the title, then the artist (an `::after`, in the secondary colour) in what the title leaves, each
@@ -36,7 +43,6 @@
 				><span class="artist" data-artist={t.tv.t03.byArtist(song.artist)}></span></span
 			></span
 		>
-		{#if add}<span class="add"><Plus class="icon" aria-hidden="true" />{t.tv.idea.add}</span>{/if}
 	</span>
 </div>
 
@@ -79,14 +85,9 @@
 		flex-direction: column;
 		min-width: 0;
 	}
-	.why,
-	.add {
+	.why {
 		font-size: var(--enc-font-size-tv960-secondary);
 		color: var(--enc-color-text-secondary);
-	}
-	/* A sentence, so 24 px (TV-06, DL-BLD-169). */
-	.add {
-		font-size: var(--enc-font-size-tv960-body);
 	}
 	/* The why is one line over the song, as the song is (#4302). */
 	.why,
@@ -126,12 +127,8 @@
 			display: none;
 		}
 	}
-	.add {
-		display: flex;
-		align-items: center;
-		gap: var(--enc-space-2xs);
-	}
-	.add :global(.icon) {
+	/* The plus, 24 in `accent.add`, in the art square (T-02 §3, DL-OWN-28). */
+	.art :global(.plus) {
 		width: 1.5rem;
 		height: 1.5rem;
 		color: var(--enc-color-accent-add);

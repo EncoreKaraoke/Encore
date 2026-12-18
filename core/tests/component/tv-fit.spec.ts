@@ -62,10 +62,11 @@ test('TV-10 at font scale 1.3: bubbles give way, "n here" stays whole at its siz
 	await page.screenshot({ path: testInfo.outputPath('tvf005-fit-130.png') });
 });
 
-test('T-02: 20 people are eight bubbles with "20 here", under the label', async ({ page }) => {
+test('T-02: 20 people are eight bubbles with "20 here", in a row named Who\'s here (DL-OWN-28)', async ({ page }) => {
 	await open(page, 100);
 	const here = page.locator(`${BUBBLES} [data-whos-here]`);
-	await expect(here.locator('.label')).toHaveText("Who's here");
+	await expect(here.getByRole('group', { name: "Who's here" })).toHaveCount(1);
+	await expect(here.getByText("Who's here")).toHaveCount(0);
 	await expect(here.locator('[data-bubble]')).toHaveCount(8);
 	await expect(here.locator('.row .count')).toHaveText('20 here');
 });

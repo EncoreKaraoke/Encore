@@ -92,6 +92,12 @@ test('TVS-19: no host is nothing; a host with locks says them in words when aske
 	await expect(page.locator('[data-host-case="locks"]')).toContainText('Skip, Line locked');
 	await expect(page.locator('[data-host-case="quiet"]')).not.toContainText('locked');
 	await expect(page.locator('[data-host-case="quiet"] svg')).toHaveCount(2);
+	// DL-BLD-314: T-04's lock chip is the padlock alone, named by the lock line; with no lock it is nothing.
+	const lock = page.locator('[data-host-case="lock-only"]');
+	await expect(lock.getByRole('img', { name: 'Skip locked' })).toHaveCount(1);
+	await expect(lock).toHaveText('');
+	await expect(lock.locator('svg')).toHaveCount(1);
+	await expect(page.locator('[data-host-case="lock-only-open"] [data-host]')).toHaveCount(0);
 });
 
 for (const phase of PHASES)

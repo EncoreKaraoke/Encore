@@ -14,7 +14,7 @@ const REGIONS: [name: string, selector: string][] = [
 	// The band itself, not the scene root, which carries `data-band` too while one shows.
 	['notice band', '[data-region="band"]'],
 	['cheer layer', '[data-damage-exempt="cheer-lane"]'],
-	["Who's here row", '[data-whos-here] .label + .row'],
+	["Who's here row", '[data-whos-here] .row[role="group"]'],
 	// The up-next column is the line card: T-13's column lets the card overflow it, so only the card is contained.
 	['line card', '[data-line-card]'],
 	['idea card', '[data-idea]'],
