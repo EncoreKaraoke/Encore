@@ -19,7 +19,7 @@ const ALLOWED: Record<string, string[]> = {
 	// it when the domains take their own Deps (#5430).
 	'src/lib/server/people/keep.ts': ['app.db.transaction(() => {'],
 	// The database file's path, not its data.
-	'src/lib/server/ws/room.ts': ['const dbFile = (app.db as']
+	'src/lib/server/ws/room-ops.ts': ['const dbFile = (app.db as']
 };
 
 function serverFiles(): string[] {

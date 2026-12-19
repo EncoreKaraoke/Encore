@@ -302,8 +302,9 @@ test('#5676: an intro or solo skip taken back by its Undo takes "X skipped the s
 		expect(await until(() => !lastNotices()?.some((n) => n.key === 'notice.skipGap'))).toBe(true);
 	} finally {
 		app.mediaStore.get = get;
+		phone.ws.close();
+		tv.ws.close();
 	}
-	tv.ws.close();
 });
 
 test('a phase picked mid-song: the TV gets T-09 and the new data-phase as song 1 ends, before song 2', async () => {
