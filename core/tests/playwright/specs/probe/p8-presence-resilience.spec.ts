@@ -4,7 +4,7 @@
 // locked phone, a pocket — is counted AWAY: greyed on the TV, still holding their place and their songs.
 // Nothing on the wire announces "gone", so departure is decided by a GRACE CLOCK that the 20s membership sweep
 // (ws/room.ts:MEMBERSHIP_SWEEP_MS) advances. `here` moves on the open edge at once; `away` follows the last close
-// by D-20's 60 s (ws/room.ts close → a timed refreshMembership), shortened to 2 s for this file. No test here
+// by D-20's 60 s (ws/room-presence.ts close → a timed refreshMembership), shortened to 2 s for this file. No test here
 // waits out a sweep.
 //
 // NO GRACE SETTING IS WRITTEN, AND THAT IS THE POINT. `presenceGraceMinutes` defaults to 5 (D-43), so a test of
@@ -432,7 +432,7 @@ test('a severed phone shows as AWAY, keeps its queued song, and returns as here'
 				timeout: PRESENCE_TIMEOUT,
 				message:
 					`the room never let ${away!.name} go as away — the close should schedule a membership ` +
-					`refresh ENCORE_AWAY_AFTER_MS later. src/lib/server/ws/room.ts close(); realtime/presence.ts evaluate`
+					`refresh ENCORE_AWAY_AFTER_MS later. src/lib/server/ws/room-presence.ts close(); realtime/presence.ts evaluate`
 			})
 			.toBe(1);
 

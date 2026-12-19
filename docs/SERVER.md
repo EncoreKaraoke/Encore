@@ -267,7 +267,7 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
   never plays to an empty mic. `callWaitSec` is a party setting anyone in the room may change (whole seconds 0-30,
   5 by default; 0 plays at once, as with no call); nobody answering never moves the turn back. While it lasts, `now`
   says `calling` (`callingNow`, DL-BLD-315) so T-03 reads "Calling"; it goes the moment a phone of the singers shows
-  Start (and no longer all away), and a hello or close that turns it rebroadcasts the room (`callTurned`, `ws/room.ts`).
+  Start (and no longer all away), and a hello or close that turns it rebroadcasts the room (`callTurned`, `ws/room-presence.ts`).
   shortcut: a restart in a call resumes it as a plain intro, without `calling`. A call never takes the lead-in path. A phone back in that time gets You're up and Start, and
   the host's play starts it at any time. With a TV, a room song, the last turn and a TV that shows no T-03 start at once, as before. A failure's
   notice hold is its own wait and gets no intro. A pause in the intro ends its countdown; another
@@ -658,7 +658,7 @@ socket), `away` (no socket, still counted, shown greyed), `gone` (grace expired,
   20, 0 or 4–40), and `ENCORE_MAX_PHONES` overrides it (0 = no cap); while it is set, `PUT /api/admin/rules`
   refuses `maxPhones` with `403 forbidden` and `detail.env`. `GET /api/join/{code}` carries `full` and `cap`, from
   the same `roomFull` the join uses, so a phone sees the full room before it taps; the snapshot's `room.cap` too.
-- **The policy map is not the published roster.** The room's socket handler (`lib/server/ws/room.ts`) holds a `membership` CACHE in its closure, and
+- **The policy map is not the published roster.** The room's socket handler (`lib/server/ws/room-presence.ts`) holds a `membership` CACHE in its closure, and
   that — not `presence` — is what the per-socket replies it builds carry: a snapshot's `queue:sync`,
   via its per-frame `listOnline`/`listAway`, plus the `singer:presence` broadcast. Every
   `queue:sync` built elsewhere omits `away` (#5240): `roomSyncOf` (`app-wiring.ts`; media ready, a maker change, `syncRoom`,
@@ -1066,7 +1066,7 @@ queue and playback state was actually lost.
       - the skip it replaced stays the one to take back;
       - End now's window closes, and its `gen` bump voids the close timer (`nights/night-end.ts`);
       - the last song, the night's failures and failed swaps (`app-wiring.ts`), the featured card's crate
-        (`ws/room-tv.ts`), the roster and the host-away locks edge (`ws/room.ts`) are restored.
+        (`ws/room-tv.ts`), the roster and the host-away locks edge (`ws/room-presence.ts`) are restored.
     - A song a command files (`requestProcess`) goes back in `mediaById` with its rows, and `WorkerHub.dispatch()`
       inside a command runs once it commits (`afterCommit`). A worker is never sent a job whose row a throw took back,
       and a throw's dispatch is left to the reaper's next tick (#5741).
