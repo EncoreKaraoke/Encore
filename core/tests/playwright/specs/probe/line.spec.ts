@@ -59,7 +59,8 @@ test.describe('previewed', () => {
 		test.setTimeout(240_000);
 		const { worker, sam, cmds } = await room(world);
 		await openLine(sam);
-		await expect(rows(sam)).toHaveCount(3);
+		// Yan, Sam, Xi, then Sam's next-round song under Round 2 (#5675).
+		await expect(rows(sam)).toHaveCount(4);
 		// Yan's On deck row is Yan's to move: no grip for Sam.
 		await expect(rows(sam).nth(0).locator('button.grip')).toHaveCount(0);
 		const song = 'livin-on-a-prayer';
@@ -71,9 +72,10 @@ test.describe('previewed', () => {
 		await sam.keyboard.press('ArrowDown');
 		await expect(live).toHaveText(en.line.sr.pressSpace(song));
 		await sam.keyboard.press('Space');
-		await expect(live).toHaveText(en.line.sr.pickedUp(song, 2, 3));
+		await expect(live).toHaveText(en.line.sr.pickedUp(song, 2, 4));
 		await sam.keyboard.press('ArrowDown');
-		await expect(live).toHaveText(en.line.sr.at(song, 3, 3));
+		// Past Xi it is still above Round 2, so no "Round k." is said.
+		await expect(live).toHaveText(en.line.sr.at(song, 3, 4));
 		await sam.keyboard.press('Space');
 		await expect.poll(() => ops(cmds, 'line.move').length).toBe(1);
 		expect(ops(cmds, 'line.move')[0]!.op).toMatchObject({ toIndex: 2 });
@@ -215,7 +217,7 @@ test.describe('previewed', () => {
 		await rows(sam).nth(1).locator('button.more').click();
 		await sam.getByRole('menuitem', { name: en.line.menuRemoveFromLine }).click();
 		await expect(toast(sam).getByText(en.line.offlineMine)).toBeVisible();
-		await expect(rows(sam)).toHaveCount(2);
+		await expect(rows(sam)).toHaveCount(3);
 		expect(ops(cmds, 'line.remove')).toHaveLength(0);
 		await sam.context().setOffline(false);
 		await expect.poll(() => ops(cmds, 'line.remove').length, { timeout: 15_000 }).toBe(1);

@@ -67,12 +67,14 @@ test("the TV's skip and pause bands name Sam when he is here; the couldn't-play 
 });
 
 // D-11: Kai keeps his spot, picking another song (tv.js `qrow`), so the line still counts him.
-test('`T-06/failed` at theo: the failed turn stays in its place in the line as picking', () => {
+// The TV keeps the server's turn order (#5675), so the picking turn sits first in the array too.
+test('`T-06/failed` at theo: the failed turn stays first in the line as picking', () => {
 	const before = buildFixture({ at: 'theo', states: [], overrides: {} }, NOW).snapshot.turns;
 	const turns = buildFixture({ at: 'theo', states: ['T-06/failed'], overrides: {} }, NOW).snapshot.turns;
 	const kai = turns.find((t) => t.singer.singerId === 'kai' && t.songId === 'livin-prayer');
-	expect(kai).toMatchObject({ status: 'picking' });
-	expect(turns.map((t) => t.id)).toEqual(before.map((t) => t.id));
+	expect(kai).toMatchObject({ status: 'picking', place: 1 });
+	const id = kai?.id ?? '';
+	expect(turns.map((t) => t.id)).toEqual([id, ...before.map((t) => t.id).filter((x) => x !== id)]);
 });
 
 // T-06 Paused 3: at `late` nobody is on stage, so the TV's paused frame borrows Theo's song, as tv.js does.

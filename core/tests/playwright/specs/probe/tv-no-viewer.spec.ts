@@ -116,9 +116,9 @@ test('a TV socket holding a guest cookie never receives that guest’s unredacte
 	await sleep(400);
 	tv.ws.close();
 
-	// The TV listed the surprise as a stub; moved behind her public turn it takes no place in the TV's line, so the move
-	// reaches the TV as the public turn stepping up to first.
-	type TvLine = { type: string; line?: { turns: { id: string; place: number }[] } };
+	// The TV lists the surprise as a stub; moved behind her public turn it is a later round with no place (the TV sends
+	// every round, #5675), so the move reaches the TV as the public turn stepping up to first, the stub after it.
+	type TvLine = { type: string; line?: { turns: { id: string; place: number | null }[] } };
 	const moved = tv.raw
 		.slice(seenBefore)
 		.map((f) => JSON.parse(f) as { t?: string; d?: TvLine[] })
@@ -126,7 +126,8 @@ test('a TV socket holding a guest cookie never receives that guest’s unredacte
 		.flatMap((f) => f.d ?? [])
 		.filter((x) => x.type === 'tv.line');
 	expect(moved.at(-1)?.line?.turns, 'the TV heard the move').toEqual([
-		expect.objectContaining({ id: 'e-public', place: 1 })
+		expect.objectContaining({ id: 'e-public', place: 1 }),
+		expect.objectContaining({ id: 'e-secret', place: null, songId: 'surprise:e-secret' })
 	]);
 	expect(tv.raw.join('\n'), 'the TV is told the surprise').not.toContain(secret);
 	// Nor its words: the song's title and artist, as Maya's library names them, never reach the TV either.

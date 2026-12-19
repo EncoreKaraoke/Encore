@@ -17,7 +17,7 @@ import {
 	type ServerEvent
 } from '../../contract';
 import { toRoomSettings } from '../../contract/settings';
-import { fairRoundsOf } from '../../contract/queue/queue-order';
+import { fairRoundsOf, ROUND_CAP } from '../../contract/queue/queue-order';
 import { stageSingerIdsOf } from '../../contract/queue/rotation';
 import {
 	ROOM_CONTROLS,
@@ -402,7 +402,7 @@ export function placed(line: Turn[], songs: Map<string, Song>, now: Now | null, 
 	return line.map((t, i) => {
 		const k = (seen.get(t.singer.singerId) ?? 0) + 1;
 		seen.set(t.singer.singerId, k);
-		const round = Math.min(rounds[i]!, 5) as Turn['round'];
+		const round = Math.min(rounds[i]!, ROUND_CAP) as Turn['round'];
 		return { ...t, round, place: k > 1 || t.out ? null : t.place, etaMin: etas[i]! };
 	});
 }

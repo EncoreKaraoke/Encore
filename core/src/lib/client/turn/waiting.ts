@@ -1,7 +1,7 @@
-// G-22 §7: your first turn waiting in the line, its place, and the turns before it. The place and ETA are the
-// server's (D-25); the index stands in for a place not sent yet. Pure, so it is unit-tested.
+// G-22 §7: your first turn waiting in the line, its place, and the turns before it. The place is its position in the
+// full line; the ETA is the server's (D-25). Pure, so it is unit-tested.
 import type { Turn } from '$lib/contract/state';
-import { everyoneIdsOf } from '$lib/client/drawer/line';
+import { fullLineOf } from '$lib/client/drawer/line';
 
 type Row = Pick<Turn, 'mine' | 'place' | 'etaMin' | 'out'>;
 
@@ -27,14 +27,15 @@ export function lineSpotOf(
 }
 
 export function waitingOf(lineOrder: readonly string[], turns: ReadonlyMap<string, Row>): Waiting | null {
-	const waiting = everyoneIdsOf(lineOrder, turns);
+	// G-22 §7 (#5675, DL-OWN-27): "you're Nth" is 1 + every turn ahead in the full line, later rounds included, so it is
+	// your row's number in Everyone, and Before you lists each of them.
+	const waiting = fullLineOf(lineOrder, turns);
 	const i = waiting.findIndex((id) => turns.get(id)?.mine);
 	if (i < 0) return null;
-	const placeOf = (id: string, at: number) => turns.get(id)?.place ?? at + 1;
 	return {
 		turnId: waiting[i]!,
-		place: placeOf(waiting[i]!, i),
+		place: i + 1,
 		etaMin: turns.get(waiting[i]!)?.etaMin ?? null,
-		before: waiting.slice(0, i).map((id, at) => ({ id, place: placeOf(id, at) }))
+		before: waiting.slice(0, i).map((id, at) => ({ id, place: at + 1 }))
 	};
 }

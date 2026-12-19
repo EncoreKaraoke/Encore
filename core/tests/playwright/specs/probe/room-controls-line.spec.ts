@@ -47,7 +47,8 @@ async function openLine(page: Page) {
 	await page.goto('/');
 	await page.locator('[data-region="nowbar"] .open').click();
 	await expect(page.locator(LINE)).toBeVisible();
-	await expect(rows(page)).toHaveCount(3);
+	// Yan, Sam, Xi, then Sam's second song under Round 2 (#5675).
+	await expect(rows(page)).toHaveCount(4);
 }
 
 test.describe('previewed', () => {
@@ -85,7 +86,7 @@ test.describe('previewed', () => {
 		await expect(toast(sam).getByText(en.line.removed('Xi', title))).toBeVisible({ timeout: 10_000 });
 		const tv = en.notice.line({ by: 'Sam', what: 'remove', name: 'Xi' });
 		await expect(toast(sam).getByText(en.toast.onTv(tv))).toBeVisible();
-		await expect(rows(sam)).toHaveCount(2);
+		await expect(rows(sam)).toHaveCount(3);
 		// D-38: the owner of the touched turn hears it on their own phone (no Undo: only Sam holds the token).
 		await expect(toast(xi).getByText(en.notice.phone.removedYours('Sam', title))).toBeVisible({ timeout: 10_000 });
 		await worker.stop();

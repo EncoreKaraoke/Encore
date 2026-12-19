@@ -202,9 +202,9 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 	const here = room.people.filter((p) => p.here);
 	const newest = [...here].sort((a, b) => b.joinedAt.localeCompare(a.joinedAt)).slice(0, TV_NEWEST);
 
-	const waiting = room.turns
-		.filter((t) => t.id !== now?.turnId && t.place !== null)
-		.sort((a, b) => a.place! - b.place!);
+	// The whole waiting line in play order, later rounds included (#5675, DL-OWN-27): the room's turns come in line order,
+	// then the stepped-out ones, which aren't waiting.
+	const waiting = room.turns.filter((t) => t.id !== now?.turnId && !t.out);
 	const next = nextUpOf(
 		waiting.map((t) => t.id),
 		new Map(waiting.map((t) => [t.id, t])),
@@ -218,10 +218,6 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 	// After End now the line is only kept for the Undo: nobody is next, so T-04 says "Last song of the night" (#5768).
 	const nextUp = nextTurn && !r.ended ? tvTurn(nextTurn, endAfter, room.songs) : null;
 	const line = waiting.slice(0, TV_LINE).map((t) => tvTurn(t, endAfter, room.songs));
-	// #5675: every later waiting turn (each singer's second song on), in play order, for G-20's round markers.
-	const later = room.turns
-		.filter((t) => t.id !== now?.turnId && t.place === null && !t.out)
-		.map((t) => tvTurn(t, endAfter, room.songs));
 	const songOnStage = now ? room.songs.find((s) => s.id === now.songId) : undefined;
 	const songOf = (id: string) => room.songs.find((s) => s.id === id);
 	// T-05: who and what is being made, with its steps (D-47 `TvMaking`).
@@ -286,7 +282,7 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 			? [recap.loud?.singer, recap.loud?.partner, ...recap.duets.flatMap((d) => [d.singer, d.partner]), ...recap.firsts]
 			: []),
 		...newest,
-		...[...line, ...later, ...(nextUp ? [nextUp] : [])].flatMap((t) => [t.singer, t.partner]),
+		...[...line, ...(nextUp ? [nextUp] : [])].flatMap((t) => [t.singer, t.partner]),
 		now?.singer,
 		now?.partner,
 		// T-04's band "Paused by {name}".
@@ -355,7 +351,7 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 			...(r.host ? { host: { by: r.host.by, locks: r.host.all ? [...ROOM_CONTROLS] : r.host.locks } } : {})
 		},
 		people,
-		line: { turns: line, more: Math.max(0, waiting.length - line.length), later },
+		line: { turns: line, more: Math.max(0, waiting.length - line.length) },
 		now:
 			now && media
 				? {

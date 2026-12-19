@@ -126,6 +126,8 @@ const EXPECTED = [
 	'PROTOCOL',
 	'QUEUE_ORDERS',
 	'REACTIONS',
+	// #5675: the last round a round marker names.
+	'ROUND_CAP',
 	'REMOVE_UNDO_MS',
 	'RING_SIZE',
 	'ROOM_CONTROLS',
@@ -257,6 +259,8 @@ const EXPECTED = [
 	'playbackRef',
 	'qualityRank',
 	'queueOrderLabel',
+	// #5675: where G-20's and the TV's round markers go, by the insert's rule.
+	'roundMarkersOf',
 	'rangeBarFractions',
 	'rangeLabel',
 	'rangeOctaves',

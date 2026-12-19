@@ -90,32 +90,26 @@ describe('TvSnapshot at every party.js moment', () => {
 	test.each(MOMENTS)('%s: the line is the first 6 waiting turns plus how many more', (moment) => {
 		const r = room(moment);
 		const tv = buildTvSnapshot(r, facts());
-		const waiting = r.turns.filter((t) => t.id !== r.now?.turnId && t.place !== null);
+		const waiting = r.turns.filter((t) => t.id !== r.now?.turnId && !t.out);
 		expect(tv.line.turns.length).toBe(Math.min(TV_LINE, waiting.length));
 		expect(tv.line.turns.length + tv.line.more).toBe(waiting.length);
-		expect(tv.line.turns.map((t) => t.place)).toEqual([...tv.line.turns.map((t) => t.place)].sort((a, b) => a! - b!));
+		expect(tv.line.turns.map((t) => t.id)).toEqual(waiting.slice(0, TV_LINE).map((t) => t.id));
 		// #5675: each row carries its turn's fair round, for T-02/T-13's round markers.
 		const roundOf = new Map(r.turns.map((t) => [t.id, t.round]));
 		for (const t of tv.line.turns) expect(t.round).toBe(roundOf.get(t.id)!);
 	});
 
-	test.each(MOMENTS)('%s: #5675 `later` is every other waiting turn, in order, with round and people', (moment) => {
+	test.each(MOMENTS)('%s: #5675 the line holds later rounds in play order, never a stepped-out turn', (moment) => {
 		const r = room(moment);
-		const first = r.turns.filter((t) => t.id !== r.now?.turnId && t.place !== null);
-		// Each waiting singer's second and third songs, after the line, as the server orders them, and a stepped-out one.
-		const more = first.flatMap((t, i) =>
-			[2, 3].map((round) => ({ ...t, id: `${t.id}-r${round}`, place: null, round: round as 2 | 3, etaMin: 90 + i }))
-		);
+		const first = r.turns.filter((t) => t.id !== r.now?.turnId && !t.out);
+		// Each waiting singer's second song, after the line as the server orders it, then a stepped-out one.
+		const later = first.map((t, i) => ({ ...t, id: `${t.id}-r2`, place: null, round: 2 as const, etaMin: 90 + i }));
 		const out = first[0] && { ...first[0], id: 'stepped-out', place: null, out: true as const };
-		const withLater = { ...r, turns: [...r.turns, ...more, ...(out ? [out] : [])] };
-		const tv = buildTvSnapshot(withLater, facts());
-		expect(tv.line.later!.map((t) => [t.id, t.round])).toEqual(more.map((t) => [t.id, t.round]));
-		for (const t of tv.line.later!) expect(tv.people[t.singer.singerId]).toBeDefined();
-		// What the screens draw today is unchanged: the first 6, how many more, and who's next.
-		const before = buildTvSnapshot(r, facts());
-		expect(tv.line.turns).toEqual(before.line.turns);
-		expect(tv.line.more).toBe(before.line.more);
-		expect(tv.nextUp).toEqual(before.nextUp);
+		const tv = buildTvSnapshot({ ...r, turns: [...first, ...later, ...(out ? [out] : [])] }, facts());
+		const all = [...first, ...later];
+		expect(tv.line.turns.map((t) => [t.id, t.round])).toEqual(all.slice(0, TV_LINE).map((t) => [t.id, t.round]));
+		expect(tv.line.more).toBe(Math.max(0, all.length - TV_LINE));
+		for (const t of tv.line.turns) expect(tv.people[t.singer.singerId]).toBeDefined();
 	});
 
 	test.each(MOMENTS)('%s: a reload rebuilds every screen from the snapshot alone (TV-44)', (moment) => {

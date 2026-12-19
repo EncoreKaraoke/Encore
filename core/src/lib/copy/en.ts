@@ -458,8 +458,13 @@ export const en = keepDots({
 			putBack: (title: string, n: number) => `Put back. ${title} is ${ord(n)} again.`,
 			orderBack: 'Order put back',
 			saved: 'New order saved',
-			savedNext: (title: string) => `New order saved. Up next: ${title}`
-		}
+			savedNext: (title: string) => `New order saved. Up next: ${title}`,
+			// #5675: after `at` or `dropped`, when the held row sits under a round marker.
+			inRound: (k: number) => `Round ${k}.`
+		},
+		// #5675 (DL-BLD-189): the round marker in Everyone, and its label for a screen reader.
+		round: (k: number) => `Round ${k}`,
+		roundHint: 'New singers go ahead of round 2.'
 	},
 
 	// ── C10 · Cheer and reactions (G-27) ──

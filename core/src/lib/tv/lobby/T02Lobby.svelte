@@ -32,6 +32,7 @@
 		boxLineOf,
 		groupsOf,
 		ideaWhyOf,
+		lineOrderingOf,
 		lineTotal,
 		lookOf,
 		namesOf,
@@ -293,6 +294,7 @@
 					people={tv.people}
 					skip={next?.id}
 					titles={false}
+					ordering={lineOrderingOf(tv)}
 				/>
 			{/if}
 			{#if duet && duetBody}

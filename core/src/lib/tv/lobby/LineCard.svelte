@@ -6,6 +6,7 @@
   (T-02's hero, DL-BLD-168); every row keeps its real place in line as its number. -->
 <script lang="ts">
 	import type { TvSnapshot, TvTurn } from '$lib/contract';
+	import { roundMarkersOf, type Ordering } from '$lib/contract/queue/queue-order';
 	import { t } from '$lib/copy/en-tv';
 	import TvChip from '../chips/TvChip.svelte';
 	import HeldTag from './HeldTag.svelte';
@@ -21,7 +22,8 @@
 		skip,
 		chip = 'sm',
 		titles = true,
-		noTitle = false
+		noTitle = false,
+		ordering = {}
 	}: {
 		turns: readonly TvTurn[];
 		more: number;
@@ -37,9 +39,21 @@
 		titles?: boolean;
 		/** T-02 (DL-OWN-28): the title isn't drawn and is the card's accessible name only; the rows' numbers from 2 say it. */
 		noTitle?: boolean;
+		/** The room's order, the stage's people and the held On deck turn, where the round markers go (`roundMarkersOf`). */
+		ordering?: Ordering;
 	} = $props();
 
-	const listed = $derived(turns.map((turn, i) => ({ turn, n: i + 1 })).filter((x) => x.turn.id !== skip));
+	// G-20's round markers (#5675, DL-BLD-195), by the insert's own rule over the whole line sent, the hero's turn too: a
+	// marker rides in its row's item, so the fit folds it with that row and one never ends the card.
+	const markers = $derived(
+		roundMarkersOf(
+			turns.map((x) => ({ id: x.id, singerId: x.singer.singerId, partnerId: x.partner?.singerId ?? null })),
+			ordering
+		)
+	);
+	const listed = $derived(
+		turns.map((turn, i) => ({ turn, n: i + 1, round: markers.get(i) })).filter((x) => x.turn.id !== skip)
+	);
 	const rows = $derived(listed.slice(0, maxRows));
 	const rest = $derived(listed.length - rows.length + more);
 </script>
@@ -47,27 +61,34 @@
 <section class="card" data-line-card aria-label={noTitle ? title : undefined}>
 	{#if !noTitle}<h2 class="title">{title}</h2>{/if}
 	<ol class="rows">
-		{#each rows as { turn, n } (turn.id)}
+		{#each rows as { turn, n, round } (turn.id)}
 			{@const singer = personOf(people, turn.singer.singerId)}
 			{@const partner = (turn.partner && personOf(people, turn.partner.singerId)) || undefined}
-			<li class="row" data-line-row data-status={turn.status}>
-				<span class="n" aria-hidden="true">{n}</span>
-				<span class="who">
-					{#if singer}<TvChip person={singer} partner={partner} size={chip} />{/if}
-					{#if titles || turn.status === 'picking'}
-						<span class="song">
-							<span class="st">
-								{#if turn.status === 'picking'}
-									<em>{t.tv.line.picking}</em>
-								{:else}
-									<bdi data-song-meta>{turn.song?.title ?? ''}</bdi>
-								{/if}
+			<li class="item" data-line-row data-status={turn.status}>
+				{#if round}
+					<div class="rmk" role="separator" aria-label={t.tv.line.round(round)} data-round={round}>
+						<span aria-hidden="true">{t.tv.line.round(round)}</span>
+					</div>
+				{/if}
+				<div class="row">
+					<span class="n" aria-hidden="true">{n}</span>
+					<span class="who">
+						{#if singer}<TvChip person={singer} partner={partner} size={chip} />{/if}
+						{#if titles || turn.status === 'picking'}
+							<span class="song">
+								<span class="st">
+									{#if turn.status === 'picking'}
+										<em>{t.tv.line.picking}</em>
+									{:else}
+										<bdi data-song-meta>{turn.song?.title ?? ''}</bdi>
+									{/if}
+								</span>
 							</span>
-						</span>
-					{/if}
-				</span>
-				<!-- Beside the song, not in it: the song is cut first and the tag stays whole. -->
-				{#if turn.status === 'held'}<HeldTag />{/if}
+						{/if}
+					</span>
+					<!-- Beside the song, not in it: the song is cut first and the tag stays whole. -->
+					{#if turn.status === 'held'}<HeldTag />{/if}
+				</div>
 			</li>
 		{/each}
 	</ol>
@@ -98,6 +119,29 @@
 		margin: 0;
 		padding: 0;
 		list-style: none;
+	}
+	.item {
+		display: flex;
+		flex-direction: column;
+		gap: var(--enc-space-2xs);
+		min-width: 0;
+	}
+	/* #5675 (DL-BLD-195): G-20's round marker, "Round 2" from the chip's left edge, then a flex rule; no fill, no tag. */
+	.rmk {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-xs);
+		padding-inline-start: calc(1.625rem + var(--enc-space-md));
+		font-size: var(--enc-font-size-tv960-secondary);
+		font-weight: var(--enc-font-weight-semibold);
+		line-height: var(--enc-font-line-height-snug);
+		color: var(--enc-color-text-secondary);
+		white-space: nowrap;
+	}
+	.rmk::after {
+		content: '';
+		flex: 1;
+		border-top: var(--enc-border-tube) solid var(--enc-color-border-subtle);
 	}
 	/* DL-BLD-74 (#3736): every row is one line, "{n} {name} · {song}", so every row is one height and nothing sits
 	   under the number. The song is cut first, with "…". */

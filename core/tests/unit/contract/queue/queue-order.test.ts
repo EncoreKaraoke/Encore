@@ -7,10 +7,11 @@ import {
 	isQueueOrder,
 	insertIndexFor,
 	queueOrderLabel,
+	roundMarkersOf,
 	singHistoryFrom,
 	type QueueOrderId
 } from '$lib/contract';
-import { applyAndReseq, storedOrder } from '$lib/contract';
+import { applyAndReseq, insertEntry, storedOrder } from '$lib/contract';
 import type { QueueEntry } from '$lib/contract';
 
 /** A queued entry at a known STORED position — position is what the model reads now. */
@@ -201,4 +202,59 @@ test('fairRoundsOf: the first turn of round k + 2 is where a singer with k picks
 			expect(at, `${who} in ${ids(queued)}`).toBe(first < 0 ? queued.length : first);
 		}
 	}
+});
+
+// ── G-20-AT-17 (#5675): where the round markers go ───────────────────────────────────────────
+const marks = (m: Map<number, number>) => [...m].sort((a, b) => a[0] - b[0]);
+
+test('roundMarkersOf: one singer × 5 has Round 2 … Round 5 between the rows; mixed rounds mark each round’s start', () => {
+	const solo = ['a', 'b', 'c', 'd', 'f'].map((id, i) => e(id, 'sam', i));
+	expect(marks(roundMarkersOf(solo))).toEqual([
+		[1, 2],
+		[2, 3],
+		[3, 4],
+		[4, 5]
+	]);
+	// Jo, Priya, Sam · Round 2 · Jo, Sam · Round 3 · Jo; none before row 1, none after the last.
+	const who = ['jo', 'priya', 'sam', 'jo', 'sam', 'jo'];
+	const mixed = who.map((s, i) => e(`t${i}`, s, i));
+	expect(marks(roundMarkersOf(mixed))).toEqual([
+		[3, 2],
+		[5, 3]
+	]);
+	// Only round 1: no marker at all. Past 5, "Round 5" bounds the rest.
+	expect(roundMarkersOf(['a', 'b'].map((s, i) => e(s, s, i))).size).toBe(0);
+	expect(marks(roundMarkersOf([...solo, e('g', 'sam', 5)])).at(-1)).toEqual([4, 5]);
+});
+
+test('roundMarkersOf: Round 2 is where a newcomer lands, edited lines, the stage singer and duets too', () => {
+	const mixed = build([e('s1', 'sam', 0), e('s2', 'sam', 1), e('j1', 'jo', 2), e('p1', 'priya', 3), e('j2', 'jo', 4)]);
+	const lines: [QueueEntry[], string[]][] = [
+		[mixed, []],
+		[mixed, ['priya']],
+		[[{ ...e('d', 'sam', 0), partnerId: 'jo' }, e('j', 'jo', 1), e('s', 'sam', 2), e('p', 'priya', 3)], []],
+		[applyAndReseq(mixed, { op: 'line.move', id: 'p1', toIdx: 4 }), []]
+	];
+	for (const [queued, stageSingerIds] of lines) {
+		const at = insertIndexFor(queued, e('x', 'new', 99), { stageSingerIds });
+		const two = marks(roundMarkersOf(queued, { stageSingerIds })).find(([, k]) => k === 2)?.[0];
+		expect(two ?? queued.length, ids(queued).join()).toBe(at);
+	}
+});
+
+test('roundMarkersOf: never above the held On deck turn, and none under fcfs, shuffle or manual', () => {
+	// Theo and Priya sing a duet; Priya's next song, her 2nd pick, is On deck (held): the rule goes just after it, where
+	// `insertEntry` puts a newcomer.
+	const line = [e('p2', 'priya', 0), e('j', 'jo', 1), e('p3', 'priya', 2)];
+	const held = { stageSingerIds: ['theo', 'priya'], heldId: 'p2' };
+	expect(marks(roundMarkersOf(line, held))).toEqual([
+		[1, 2],
+		[2, 3]
+	]);
+	const stage = { ...e('now', 'theo', -1), partnerId: 'priya', status: 'playing' as const };
+	const after = insertEntry([stage, ...line], e('x', 'new', 9), { heldId: 'p2' });
+	expect(after.filter((x) => x.status === 'queued').findIndex((x) => x.id === 'x')).toBe(1);
+	const solo = ['a', 'b'].map((id, i) => e(id, 'sam', i));
+	for (const order of ['fcfs', 'shuffle', 'manual'] as const) expect(roundMarkersOf(solo, { order }).size).toBe(0);
+	expect(roundMarkersOf(solo, { order: 'least-recently-sung' }).size).toBe(1);
 });

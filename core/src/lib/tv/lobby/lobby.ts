@@ -2,6 +2,8 @@
 // test; the components only lay it out.
 import type { Phase, PersonRef, TvIdea, TvLastSong, TvSnapshot, TvTicker, TvTurn } from '$lib/contract';
 import { t } from '$lib/copy/en-tv';
+import { heldEntryId } from '$lib/contract/queue/on-deck-hold';
+import type { Ordering } from '$lib/contract/queue/queue-order';
 
 /** T-02 section 3 "Phase looks": last call is late's own look. */
 export type LobbyLook = 'warmup' | 'peak' | 'late' | 'last-call';
@@ -39,6 +41,18 @@ export function niceOneOf(last: TvLastSong | undefined, people: TvSnapshot['peop
  *  card; at every phase, last call too: the turn is already in line, so a partner is no new song (DL-BLD-177). */
 export const openDuetOf = (line: readonly TvTurn[]): TvTurn | null =>
 	line.find((x) => x.openDuet && !x.partner) ?? null;
+
+/** Where LineCard's round markers go (#5675): the room's order, who is on stage, and the On deck turn the hold keeps,
+ *  as the phones place them. */
+export const lineOrderingOf = (tv: TvSnapshot): Ordering => ({
+	order: tv.room.settings?.queueOrder,
+	stageSingerIds: [tv.now?.singer.singerId, tv.now?.partner?.singerId].filter((x): x is string => !!x),
+	heldId: heldEntryId(
+		tv.nextUp && { id: tv.nextUp.id, singerId: tv.nextUp.singer.singerId },
+		tv.now?.singer.singerId,
+		() => false
+	)
+});
 
 /** How many turns are left in all: the rows the TV was sent and the rest. */
 export const lineTotal = (line: TvSnapshot['line']): number => line.turns.length + line.more;

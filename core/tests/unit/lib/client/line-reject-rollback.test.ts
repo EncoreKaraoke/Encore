@@ -8,7 +8,7 @@ import type { ServerFrame } from '$lib/contract/socket';
 
 const { PartyStore } = await import('$lib/party/store.svelte');
 const { OpQueue } = await import('$lib/party/ops');
-const { movedLine, everyoneIdsOf, reorderLine, undoneLine } = await import('$lib/client/drawer/line');
+const { movedLine, fullLineOf, reorderLine, undoneLine } = await import('$lib/client/drawer/line');
 
 test('a refused move rolled back after another phone added a turn keeps that turn in the line', () => {
 	const party = new PartyStore();
@@ -32,7 +32,7 @@ test('a refused move rolled back after another phone added a turn keeps that tur
 	const reorderTo = (next: string[], ids: string[]) => reorderLine(party, next, ids);
 
 	// PartyLine's move(): t3 to the top, at once.
-	const everyone = everyoneIdsOf(party.lineOrder, party.turns);
+	const everyone = fullLineOf(party.lineOrder, party.turns);
 	q.run(
 		{ op: 'line.move', turnId: 't3', toIndex: 0 },
 		{ apply: reorderTo(movedLine(party.lineOrder, everyone, 't3', 0), ['t3']) }
