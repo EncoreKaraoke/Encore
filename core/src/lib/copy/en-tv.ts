@@ -170,7 +170,7 @@ export const t = {
 				last: (song: string) => ['Last song:', ` ${song}`] as const
 			},
 			openDuet: {
-				// The owner's words (2026-12-07, #5006 ruling 3); the card's layout makes them fit at 1.3, not the words.
+				// The owner's words (2026-12-07, #5006 ruling 3); the card's layout makes them fit, not the words.
 				title: 'Open: anyone?',
 				// The name and the song are bold; a song the room doesn't hold drops its clause. The card draws the song
 				// (clamped) and the instruction (never clamped) on lines of their own (#5040).

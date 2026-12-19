@@ -11,7 +11,7 @@ let passes = 0;
 export const fitPasses = (): number => passes;
 
 /** An item's width or height as last measured while it was shown, and in which measuring generation: a hidden item
- *  keeps its size here until the font scale or the faces change it. */
+ *  keeps its size here until the screen's size or the faces change it. */
 const sizes = new WeakMap<Element, { w: number; h: number; gen: number }>();
 let gen = 0;
 function sizeOf(el: HTMLElement): { w: number; h: number } {
@@ -214,7 +214,7 @@ export function foldRows(
 }
 
 /** The corner plate's "Join" / code column (TvCorner) folds when any of `boxes` (elements, or line boxes already
- *  measured) runs under it, so a sign that fills the frame at 1.3 never overlaps it; the QR plate itself stays. With
+ *  measured) runs under it, so a sign that fills the frame (a long duet's names) never overlaps it; the QR plate itself stays. With
  *  `keepCode` only the word "Join" folds: guests without a camera join by the code, so where it still overlaps the
  *  corner closes its gap and sets the code at the plate's top (`data-corner-tight`), and the code stays (#4566).
  *  shortcut: nothing here moves the text, so the code stays clear of T-05's hero only because the hero is clamped to 2
@@ -274,8 +274,8 @@ export function textWidth(text: string, font: string): number {
 /** For tests and the fit: how many widths are kept. */
 export const measuredCount = (): number => widths.size;
 
-/** The two things that can change a measured width: the faces loading, and the font scale. Element sizes go stale
- *  too, so the next pass measures every item again. */
+/** The two things that can change a measured width: the faces loading, and the screen's size (1rem follows it).
+ *  Element sizes go stale too, so the next pass measures every item again. */
 export function clearMeasured(): void {
 	widths.clear();
 	gen++;
@@ -314,7 +314,7 @@ function guarded(f: () => void): void {
 
 /**
  * Runs `pass` once, just after the next frame, now and on every change that can alter what fits `row`: its parent's size, the
- * visual viewport (a font-scale change), and the faces loading. Membership and name changes call the returned
+ * visual viewport (the window's size, which sets 1rem), and the faces loading. Membership and name changes call the returned
  * `refit`. Returns the cleanup.
  * A fitted row needs a parent whose size its content doesn't set (a frame box, a grid track): the parent is what is
  * watched, and one that grows with the row never reports the change.
@@ -341,8 +341,6 @@ export function watchFit(row: HTMLElement, pass: () => void): { refit: () => voi
 	};
 	const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(remeasure);
 	if (row.parentElement) ro?.observe(row.parentElement);
-	// A parent in frame units keeps its size when the font scale moves the root size: a 1rem probe sees that.
-	if (ro) ro.observe(remProbe());
 	globalThis.visualViewport?.addEventListener('resize', remeasure);
 	// `fonts.ready` is read only mid-load: Chrome brings style up to date for it, which on a mount is the whole new
 	// screen's style inside the snapshot's task (#3067). Later loads end in `loadingdone`.
@@ -360,15 +358,4 @@ export function watchFit(row: HTMLElement, pass: () => void): { refit: () => voi
 			globalThis.visualViewport?.removeEventListener('resize', remeasure);
 		}
 	};
-}
-
-let probe: HTMLElement | null = null;
-/** One invisible 1rem box per page, whose size is the root font size. */
-function remProbe(): HTMLElement {
-	if (probe?.isConnected) return probe;
-	probe = document.createElement('span');
-	probe.setAttribute('aria-hidden', 'true');
-	probe.style.cssText = 'position:fixed;inset:0 auto auto 0;inline-size:1rem;block-size:0;visibility:hidden';
-	document.body.append(probe);
-	return probe;
 }

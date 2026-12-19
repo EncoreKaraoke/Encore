@@ -150,7 +150,7 @@
 		return () => roomFit?.stop();
 	});
 
-	// §3 at font scale 1.3: the Then row folds first, then the dots, then the corner's label; the sign, kicker, song
+	// §3, short of room: the Then row folds first, then the dots, then the corner's label; the sign, kicker, song
 	// and count never drop.
 	/** The smallest the sign steps down to, of its own size, to clear the corner's plate. */
 	const SIGN_MIN = 0.8;
@@ -158,7 +158,7 @@
 	 *  content down past the plate (`padding-block-start`, twice the overlap, as it centres), where it still fits; else
 	 *  the sign steps down 5% (`--sign-k`, to SIGN_MIN at most) and tries again. Each try runs the column's fit again
 	 *  (`refit`), which drops its rows for the room the move takes and gives them back to a smaller sign. A long duet
-	 *  and "Everyone's up!" both reach the plate at 1.3.
+	 *  can reach the plate.
 	 *  shortcut: at SIGN_MIN with a line still under the plate, the sign stays at 80 % and the plate covers it (the fit
 	 *  spec fails); a longer sign than the spec's cases needs the sign to wrap or the plate to move instead. */
 	function clearCorner(scene: HTMLElement, c: HTMLElement, s: HTMLElement, refit: () => void): void {
@@ -200,7 +200,7 @@
 		const [c, k, s] = [col, kicker, sign];
 		const drop = [thenEl, dots].filter((e): e is HTMLElement => !!e);
 		const keep = [k, s, songEl, leadIn ? undefined : count].filter((e): e is HTMLElement => !!e);
-		// Then, where the sign's lines still run under the corner (a long duet at 1.3), its "Join" folds and the room
+		// Then, where the sign's lines still run under the corner (a long duet), its "Join" folds and the room
 		// code stays: guests without a camera join by it (#3721, as T-05's #4566).
 		// The plate itself never folds, so a sign that still runs under the corner then steps down (`clearCorner`).
 		const refit = () => fitCol(c, { items: keep, dropOrder: drop });
@@ -409,8 +409,7 @@
 		max-inline-size: 100%;
 		vertical-align: top;
 	}
-	/* Stepped down to clear the corner's plate (`clearCorner`); 1 unless a long duet or "Everyone's up!" runs under it
-	   at 1.3. */
+	/* Stepped down to clear the corner's plate (`clearCorner`); 1 unless a long duet runs under it. */
 	.sign .line :global([data-size='sign']) {
 		font-size: calc(var(--enc-font-size-tv960-sign) * var(--sign-k, 1));
 	}

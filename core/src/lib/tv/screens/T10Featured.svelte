@@ -47,7 +47,7 @@
 			const songs = [...col.querySelectorAll<HTMLElement>('[data-song-row], .hold')];
 			if (footer) footer.hidden = false;
 			for (const s of songs) s.hidden = false;
-			// A 24-character name cut to "Songs for the whole…" at 1.3: the name steps down 5% at a time until its 2 lines
+			// A 24-character name of wide letters cut to "Songs for the whole…": the name steps down 5% at a time until its 2 lines
 			// hold it. shortcut: at SIGN_MIN a name that still needs a third line keeps its "…".
 			const name = col.querySelector<HTMLElement>('.name');
 			const lines = name?.querySelector<HTMLElement>('.lines');
@@ -108,7 +108,7 @@
 		<TvQr svg={tv.room.qrSvg} code={tv.room.code} size="tv-mid" />
 		<p class="join"><JoinAt address={tv.room.address} /></p>
 		<p class="code" data-tv-code={tv.room.code}>{t.tv.code(tv.room.code)}</p>
-		<!-- In the column's flow, at its foot, so a code that 1.3 brings down meets it rather than runs under it (#4691). -->
+		<!-- In the column's flow, at its foot, so a code that a long address brings down meets it rather than runs under it (#4691). -->
 		{#if host}
 			<div class="host"><HostChip host={host} locks={tv.here.host?.locks ?? []} /></div>
 		{/if}
@@ -119,8 +119,7 @@
 	/* T-10 §3 at 960 × 540: the left column 616 wide, the QR column 200, 48 apart, both centred in the safe frame. */
 	.featured {
 		display: grid;
-		/* The QR column is a frame box (sized by the viewport), so font scale 1.3 grows the text, not the column; only
-		   a word wider than it (the join address at 1.3) widens it, into the gap's side, never past the safe frame (#4691). */
+		/* The QR column is a frame box (sized by the viewport); only a word wider than it (a long join address) widens it, into the gap's side, never past the safe frame (#4691). */
 		grid-template-columns: minmax(0, 1fr) minmax(calc(100vw * 200 / 960), min-content);
 		grid-template-rows: minmax(0, 1fr);
 		column-gap: var(--enc-space-3xl);

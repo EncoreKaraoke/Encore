@@ -1,7 +1,7 @@
-// #5737: the TV lyric shape corpus (world/lyric-shapes.ts) on T-04's stage, at two TV sizes and two text sizes. Each
-// shape is put on every line of the fixture turn's lyrics on their way to the TV, and the drawn rows are read in the
-// page (their boxes, never pixels) for the shape bugs the owner found: a row that wraps (#5641), a unit wider than a
-// row (#5655), a cue's own line break (#5656), "No lyrics" for a line-timed song (#5514), and the reading line.
+// #5737: the TV lyric shape corpus (world/lyric-shapes.ts) on T-04's stage, at two TV sizes. Each shape is put on
+// every line of the fixture turn's lyrics on their way to the TV, and the drawn rows are read in the page (their
+// boxes, never pixels) for the shape bugs the owner found: a row that wraps (#5641), a unit wider than a row (#5655), a
+// cue's own line break (#5656), "No lyrics" for a line-timed song (#5514), and the reading line.
 import type { Browser, Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { openTvRoom } from '../../world/tv-room';
@@ -16,15 +16,10 @@ const SIZES = [
 	{ width: 1920, height: 1080 }
 ];
 type View = (typeof SIZES)[number];
-const SCALES = [1, 1.3];
 
-/** Theo's paused stage, so the rows hold still, with `shape` on every line, the root at `scale` from the first frame:
- *  the rows split for the root size the TV has when the doc comes (T04Stage's `fontScale`). */
-async function open(browser: Browser, baseURL: string, viewport: View, scale: number, shape: LyricShape) {
-	// As `setTvScale`: Android's font scale is a larger root (TVS-35), here before the page's first layout.
-	const root = `calc(min(100vw / 60, 100vh / 33.75) * ${scale})`;
-	const init = `document.documentElement.style.setProperty('font-size', '${root}', 'important')`;
-	const tv = await openTvRoom(browser, baseURL, { at: 'theo', state: 'T-04/paused', viewport, init });
+/** Theo's paused stage, so the rows hold still, with `shape` on every line. */
+async function open(browser: Browser, baseURL: string, viewport: View, shape: LyricShape) {
+	const tv = await openTvRoom(browser, baseURL, { at: 'theo', state: 'T-04/paused', viewport });
 	await tv.ctx.route('**/api/tv/turns/*/lyrics', async (route) => {
 		const doc = (await (await route.fetch()).json()) as LyricDoc;
 		await route.fulfill({ json: shapeDoc(doc, shape) });
@@ -117,13 +112,12 @@ const broken = (page: Page, shape: LyricShape) =>
 	);
 
 for (const view of SIZES)
-	for (const scale of SCALES)
-		for (const shape of LYRIC_SHAPES)
-			test(`${shape.name} at ${view.width}×${view.height} ×${scale}`, async ({ browser, world }) => {
-				const tv = await open(browser, world.baseURL, view, scale, shape);
-				try {
-					expect(await broken(tv.page, shape)).toEqual([]);
-				} finally {
-					await tv.close();
-				}
-			});
+	for (const shape of LYRIC_SHAPES)
+		test(`${shape.name} at ${view.width}×${view.height}`, async ({ browser, world }) => {
+			const tv = await open(browser, world.baseURL, view, shape);
+			try {
+				expect(await broken(tv.page, shape)).toEqual([]);
+			} finally {
+				await tv.close();
+			}
+		});

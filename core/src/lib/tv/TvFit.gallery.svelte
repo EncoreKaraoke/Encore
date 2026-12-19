@@ -12,7 +12,7 @@
 	import type { RoomControl } from '$lib/contract/roles';
 	import WhosHere from './lobby/WhosHere.svelte';
 
-	// Newest first; Alex is the host, whose chip lists its locks, so the row has less room at font scale 1.3.
+	// Newest first; Alex is the host, whose chip lists its locks, so the row has less room.
 	const NAMES = ['Priya', 'Mateo', 'Hannah', 'Jonas', 'Amara', 'Felix', 'Sofia', 'Ravi', 'Ana', 'Lee'].concat([
 		'Kim',
 		'Raj',

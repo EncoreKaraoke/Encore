@@ -7,26 +7,22 @@ import { openTvFixture } from '../../world/tv-fixture-page';
 import { tvBudget, tvMatrix, tvQuality, TV_DPR, TV_VIEWPORT, caseName } from '../../world/tv';
 import { tvRuns } from '../../world/tv-screens';
 
-test('TVS-35: the project runs at 960 × 540, DPR 2, and the matrix is every crowd × host × font scale', async ({
-	page
-}) => {
+test('TVS-35: the project runs at 960 × 540, DPR 2, and the matrix is every crowd × host', async ({ page }) => {
 	expect(page.viewportSize()).toEqual(TV_VIEWPORT);
 	expect(await page.evaluate(() => devicePixelRatio)).toBe(TV_DPR);
 	const m = tvMatrix();
-	expect(m).toHaveLength(4 * 2 * 2);
-	expect(new Set(m.map(caseName)).size).toBe(16);
-	expect(caseName(m[0]!)).toBe('crowd3 host=none ×1');
-	// A screen's runs: a state with no moment goes over every crowd; one with a moment over host × scale only.
+	expect(m).toHaveLength(4 * 2);
+	expect(new Set(m.map(caseName)).size).toBe(8);
+	expect(caseName(m[0]!)).toBe('crowd3 host=none');
+	// A screen's runs: a state with no moment goes over every crowd; one with a moment over the hosts only.
 	const budget = { maxDom: 120, maxLayers: 3, maxAnimations: 3 };
 	const runs = tvRuns({ id: 'T-99', path: '/tv?ui=next', budget, states: [{ name: 'a' }, { name: 'b', at: 'late' }] });
 	expect(runs.filter((r) => r.state.name === 'a').map((r) => r.at)).toEqual(
-		['crowd3', 'crowd8', 'crowd13', 'crowd20'].flatMap((x) => [x, x, x, x])
+		['crowd3', 'crowd8', 'crowd13', 'crowd20'].flatMap((x) => [x, x])
 	);
-	expect(runs.filter((r) => r.state.name === 'b').map((r) => `${r.at} ${r.c.host} ${r.c.scale}`)).toEqual([
-		'late none 1',
-		'late none 1.3',
-		'late alex 1',
-		'late alex 1.3'
+	expect(runs.filter((r) => r.state.name === 'b').map((r) => `${r.at} ${r.c.host}`)).toEqual([
+		'late none',
+		'late alex'
 	]);
 });
 

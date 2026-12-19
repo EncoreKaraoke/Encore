@@ -107,8 +107,8 @@ test('TV-08 (#5641): a line over two caps splits into three even rows, each with
 	]);
 	expect(rows.every((r) => r.text.length <= 25)).toBe(true);
 	expect(rows.map((r) => r.timing.start)).toEqual([0, 5, 10]);
-	// Built at x1.3 (cap 25), the same line is three rows, not two that the stage would have to wrap.
-	expect(buildLines(doc(l), false, { fontScale: 1.3 })[0]!.rows).toHaveLength(3);
+	// Built at the huge look (cap 30), the same line is three rows, not two that the stage would have to wrap.
+	expect(buildLines(doc(l), false, { look: 1.25 })[0]!.rows).toHaveLength(3);
 });
 
 test('TV-08 (#5655): a unit wider than a row is cut inside it, Thai at its words, a long word at its letters', () => {
@@ -139,8 +139,8 @@ test('TV-08 (#5656): a caption cue keeps its own line break as a row break, each
 	expect(buildLines(doc(cue(text)), false)[0]!.rows).toEqual(halves);
 	// Word-timed: the words after the break start its row.
 	expect(buildLines(doc({ ...line(0, ...text.split(/\s+/)), text }), false)[0]!.rows).toEqual(halves);
-	// A part too wide for its row is cut by width as before (cap 25 at x1.3).
-	expect(buildLines(doc(cue(text)), false, { fontScale: 1.3 })[0]!.rows).toEqual([
+	// A part too wide for its row is cut by width as before (cap 30 at the huge look).
+	expect(buildLines(doc(cue(text)), false, { look: 1.25 })[0]!.rows).toEqual([
 		'We sang it loud',
 		'under paper lanterns',
 		'until dawn came',
@@ -159,22 +159,11 @@ test('TV-08 (#3590): a duet line splits past 31 characters, beside its chip; the
 	expect(buildLines(doc(l), false)[0]!.rows).toEqual([l.text]);
 });
 
-test('TV-08 (#3590): the cap follows the column: x1.3 narrows it (25 solo, 19 duet), the look divides it', () => {
+test('TV-08 (#3590): the cap is 38 solo, 31 duet, and the look divides it', () => {
 	expect([rowCap(false), rowCap(true)]).toEqual([ROW_MAX_CHARS, DUET_ROW_MAX_CHARS]);
-	expect([rowCap(false, 1.3), rowCap(true, 1.3)]).toEqual([25, 19]);
-	expect(rowCap(false, 1, 1.25)).toBe(30);
-	// A computed root that rounds (1366 x 768) reads 1.000001: still 38, not 37.
-	expect(rowCap(false, 1.000001)).toBe(38);
+	expect(rowCap(false, 1.25)).toBe(30);
 	const l = line(0, 'Every', 'light', 'in', 'the', 'room', 'is', 'on', 'you', 'now');
 	expect(buildLines(doc(l), false)[0]!.rows).toEqual([l.text]);
-	expect(buildLines(doc(l), false, { fontScale: 1.3 })[0]!.rows).toEqual(['Every light in the', 'room is on you now']);
-	// At x1.3 the edge is 25: a 25-character line is one row, a 26-character one two.
-	const edge = line(0, 'Turn', 'it', 'up,', 'neighbours', 'go');
-	expect(edge.text).toHaveLength(25);
-	expect(buildLines(doc(edge), false, { fontScale: 1.3 })[0]!.rows).toHaveLength(1);
-	const over = line(0, 'Turn', 'it', 'up,', 'neighbours', 'go!');
-	expect(over.text).toHaveLength(26);
-	expect(buildLines(doc(over), false, { fontScale: 1.3 })[0]!.rows).toHaveLength(2);
 });
 
 test('buildLines: timed lines only, each with its span and row timings; solo lines carry no part', () => {
@@ -527,7 +516,7 @@ test("a two-row line's second pair is made only as its row starts, so one row ho
 
 test('#5641: a middle row of three rests sung once its turn is past (`data-sung`), the rows still lit one at a time', async () => {
 	const l = line(0, ...'We were dancing in the kitchen with the radio on and the windows wide open'.split(' '));
-	const [built] = buildLines(doc(l), false, { fontScale: 1.3 });
+	const [built] = buildLines(doc(l), false, { look: 1.25 });
 	expect(built!.timing!.map((r) => r.start)).toEqual([0, 5, 10]);
 	const clock = { pos: 0.2, playing: true, songSec: () => clock.pos };
 	const engine = createLyricsEngine({ clock, lines: [built!], onLine: () => {}, onCount: () => {} });
@@ -562,7 +551,7 @@ test('#5641: a middle row of three rests sung once its turn is past (`data-sung`
 
 test('#5641: at the line change a middle row stays sung until the task that moves the rows, never a frame unsung', async () => {
 	const l = line(0, ...'We were dancing in the kitchen with the radio on and the windows wide open'.split(' '));
-	const built = buildLines(doc(l, line(20, 'and', 'then')), false, { fontScale: 1.3 });
+	const built = buildLines(doc(l, line(20, 'and', 'then')), false, { look: 1.25 });
 	const clock = { pos: 10.5, playing: true, songSec: () => clock.pos };
 	const moves: number[] = [];
 	const engine = createLyricsEngine({ clock, lines: built, onLine: (i) => moves.push(i), onCount: () => {} });

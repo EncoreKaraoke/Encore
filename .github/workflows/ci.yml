@@ -457,7 +457,7 @@ jobs:
 
   # In core-gate, on a PR the `flow` or `tvperf` filter matches (so a TV CSS or design-token PR still runs the text fit)
   # and every push to main: the TV harness (ENC-TVP-001), its helpers on their fixture pages and each T- screen over the
-  # matrix (TVS-35), the text-fit leg (ENC-TVP-005, `tvQuality` at every crowd × host × 1.0/1.3). Its timing traces are
+  # matrix (TVS-35), the text-fit leg (ENC-TVP-005, `tvQuality` at every crowd × host). Its timing traces are
   # tv-perf's. Sharded: about 26 minutes in one job, which left core-fuzz at its 30-minute limit.
   core-tv:
     name: core-tv (${{ matrix.shard }}/3)

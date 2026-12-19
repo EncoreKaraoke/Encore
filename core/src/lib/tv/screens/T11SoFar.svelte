@@ -79,7 +79,7 @@
 		/* A flex box, so the word's inline-block sits at the top, not on a baseline above the safe frame. */
 		display: flex;
 		justify-self: start;
-		/* §3: y 27 → 82, so the cards below start at 120; at 1.3 the word grows it. */
+		/* §3: y 27 → 82, so the cards below start at 120; a taller word grows it. */
 		min-block-size: 3.4375rem;
 		margin: 0;
 		font: inherit;

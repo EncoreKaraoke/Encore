@@ -4,16 +4,7 @@
 import type { Browser, Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { watchQuality } from '../../../parity/quality';
-import {
-	caseName,
-	FRAME_USERS_MARK,
-	frameUsers,
-	tvBudget,
-	tvQuality,
-	TV_BUDGET,
-	TV_SCALES,
-	TV_VIEWPORT
-} from '../../world/tv';
+import { caseName, FRAME_USERS_MARK, frameUsers, tvBudget, tvQuality, TV_BUDGET, TV_VIEWPORT } from '../../world/tv';
 import { screenBudget } from '../../world/tv-budgets';
 import { TV_SCREENS, tvRuns } from '../../world/tv-screens';
 import { openTvRoom, soundOn } from '../../world/tv-room';
@@ -73,19 +64,11 @@ test('T-04 powering down keeps its own bottom band', async ({ world, browser }) 
 	}
 });
 
-async function open(browser: Browser, baseURL: string, q: string, scale = 1, device?: object) {
+async function open(browser: Browser, baseURL: string, q: string, device?: object) {
 	const ctx = await browser.newContext({ baseURL, viewport: TV_VIEWPORT, deviceScaleFactor: 2 });
 	await ctx.addInitScript(soundOn);
 	// This device's own settings (`enc-device`), read by app.html before the first paint.
 	if (device) await ctx.addInitScript((d) => localStorage.setItem('enc-device', JSON.stringify(d)), device);
-	if (scale !== 1)
-		await ctx.addInitScript((s) => {
-			document.addEventListener('DOMContentLoaded', () => {
-				const st = document.createElement('style');
-				st.textContent = `html{font-size:calc(min(100vw / 60, 100vh / 33.75) * ${s}) !important}`;
-				document.head.append(st);
-			});
-		}, scale);
 	const page = await ctx.newPage();
 	// The stage plays the fixture's song: a tone, so the song clock runs off real audio.
 	await page.route('**/media/fixture/stage.wav', (r) => serveAudio(r, WAV));
@@ -154,35 +137,31 @@ test('T-04-AT-01: at theo the bands, the lane and the rows sit where the layout 
 
 const T04 = TV_SCREENS.find((s) => s.id === 'T-04')!;
 
-for (const scale of TV_SCALES)
-	test(`T-04-AT-02 at ×${scale}: every state, crowd and host fits; the lyric lines always show`, async ({
-		browser,
-		world
-	}) => {
-		test.setTimeout(240_000);
-		const tv = await openTvRoom(browser, world.baseURL, { at: 'theo', scale });
-		await tv.page.route('**/media/fixture/stage.wav', (r) => serveAudio(r, WAV));
-		await watchQuality(tv.page);
-		try {
-			const failures: string[] = [];
-			for (const { state, at, c } of tvRuns(T04).filter((r) => r.c.scale === scale)) {
-				await tv.load(at, state.state, { host: c.host });
-				await expect(tv.root).toHaveAttribute('data-screen', 'T-04');
-				const where = `${state.name} at ${caseName(c)}`;
-				for (const f of await tvQuality(tv.page)) failures.push(`${where}: ${f}`);
-				const stage = tv.page.locator('[data-screen-part="T-04"]');
-				if (
-					state.state !== 'T-04/nolyrics' &&
-					!(await stage.locator('.ly[data-role="cur"], .ly[data-role="next"]').count())
-				)
-					failures.push(`${where}: no lyric line`);
-				// Whether Next up shows is D-44's `tvOnScreen.next` (tv-onscreen.spec.ts), not the fit's.
-			}
-			expect(failures, failures.join('\n')).toEqual([]);
-		} finally {
-			await tv.close();
+test('T-04-AT-02: every state, crowd and host fits; the lyric lines always show', async ({ browser, world }) => {
+	test.setTimeout(240_000);
+	const tv = await openTvRoom(browser, world.baseURL, { at: 'theo' });
+	await tv.page.route('**/media/fixture/stage.wav', (r) => serveAudio(r, WAV));
+	await watchQuality(tv.page);
+	try {
+		const failures: string[] = [];
+		for (const { state, at, c } of tvRuns(T04)) {
+			await tv.load(at, state.state, { host: c.host });
+			await expect(tv.root).toHaveAttribute('data-screen', 'T-04');
+			const where = `${state.name} at ${caseName(c)}`;
+			for (const f of await tvQuality(tv.page)) failures.push(`${where}: ${f}`);
+			const stage = tv.page.locator('[data-screen-part="T-04"]');
+			if (
+				state.state !== 'T-04/nolyrics' &&
+				!(await stage.locator('.ly[data-role="cur"], .ly[data-role="next"]').count())
+			)
+				failures.push(`${where}: no lyric line`);
+			// Whether Next up shows is D-44's `tvOnScreen.next` (tv-onscreen.spec.ts), not the fit's.
 		}
-	});
+		expect(failures, failures.join('\n')).toEqual([]);
+	} finally {
+		await tv.close();
+	}
+});
 
 test('T-04-AT-03: a line over 38 characters is two rows; the lane shows its static foot', async ({
 	browser,
@@ -200,27 +179,6 @@ test('T-04-AT-03: a line over 38 characters is two rows; the lane shows its stat
 		expect(rows.every((n) => n >= 1 && n <= 2)).toBe(true);
 		await expect(page.locator(`${STAGE} .lane .foot svg`)).toHaveCount(1);
 		expect(await page.locator(`${STAGE} .lane`).evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
-	} finally {
-		await ctx.close();
-	}
-});
-
-test('T-04-AT-03 at 1.3: the far-ahead line gives way first; current and next always stay', async ({
-	browser,
-	world
-}) => {
-	const { ctx, page } = await open(browser, world.baseURL, 'at=duet', 1.3);
-	try {
-		await expect(cur(page)).toBeVisible();
-		await expect(page.locator(`${STAGE} .ly[data-role="next"]`)).toBeVisible();
-		// At ×1.3 the duet's stack doesn't fit once its lines are in (from the first line change): something gives way.
-		const folded = page.locator(`${STAGE} .ly[data-fit="hidden"]`);
-		await expect.poll(() => folded.count(), { timeout: 15_000 }).toBeGreaterThan(0);
-		const hidden = await folded.evaluateAll((ps) => ps.map((p) => p.getAttribute('data-role')));
-		// The far-ahead line went before the previous one.
-		if (hidden.includes('prev')) expect(hidden).toContain('far');
-		expect(hidden).not.toContain('cur');
-		expect(hidden).not.toContain('next');
 	} finally {
 		await ctx.close();
 	}
@@ -395,7 +353,6 @@ test('T-04-AT-05: Next up names Jo at theo; the finale is the last song; the las
 			browser,
 			world.baseURL,
 			'at=theo&state=T-04/soon',
-			1,
 			how === 'setting' ? { v: 1, reduceMotion: true } : undefined
 		);
 		try {
@@ -444,9 +401,9 @@ test('T-04 (#4303, TVS-20, DL-BLD-314): the lock chip sits just before the join 
 	} finally {
 		await hosted.ctx.close();
 	}
-	// R4C-26: at ×1.3 the lock chip shows only while Next up's title keeps 8 em or its whole width; it is ≈ 45 wide, so
-	// it gives way only to a long title (T-04 §3 width check).
-	const big = await open(browser, world.baseURL, 'at=theo&host=alex&state=locked-skip&next=always', 1.3);
+	// R4C-26: the lock chip shows only while Next up's title keeps 8 em or its whole width; it is ≈ 45 wide, so it
+	// gives way only to a long title (T-04 §3 width check).
+	const big = await open(browser, world.baseURL, 'at=theo&host=alex&state=locked-skip&next=always');
 	try {
 		await expect(big.page.locator(`${STAGE} .next`)).toBeVisible();
 		const fits = await big.page.locator(`${STAGE} footer`).evaluate((f) => {
@@ -541,7 +498,7 @@ test('T-04-AT-06 (a): with no cheers the lane is still there, at 762 → 912 wit
 for (const source of ['system', 'device'] as const)
 	test(`T-04 reduced motion (${source}): a cheer chip appears with no motion`, async ({ browser, world }) => {
 		const device = source === 'device' ? { v: 1, reduceMotion: true } : undefined;
-		const { ctx, page } = await open(browser, world.baseURL, 'at=theo&reactions=30', 1, device);
+		const { ctx, page } = await open(browser, world.baseURL, 'at=theo&reactions=30', device);
 		try {
 			if (source === 'system') await page.emulateMedia({ reducedMotion: 'reduce' });
 			await expect(cur(page)).toBeVisible();
@@ -774,23 +731,6 @@ test('T-04 paused: the Paused band wins; a notice that came meanwhile waits, the
 	}
 });
 
-test('T-04 at ×1.3: a TV that loads paused fits again when the song resumes', async ({ browser, world }) => {
-	test.setTimeout(60_000);
-	const tv = await openTvRoom(browser, world.baseURL, { at: 'theo', scale: 1.3 });
-	await tv.page.route('**/media/fixture/stage.wav', (r) => serveAudio(r, WAV));
-	await watchQuality(tv.page);
-	try {
-		await tv.load('crowd3', 'T-04/paused', { host: 'none' });
-		await expect(tv.root).toHaveAttribute('data-screen', 'T-04');
-		await tv.load('crowd3', undefined, { host: 'none' });
-		await expect(tv.page.locator('[data-region="band"][data-band="paused"]')).toHaveCount(0);
-		const cut = (await tvQuality(tv.page)).filter((f) => f.includes('clipped-text') || f.includes('overlap'));
-		expect(cut, cut.join('\n')).toEqual([]);
-	} finally {
-		await tv.close();
-	}
-});
-
 test('T-04-AT-08: no focusable control; the D-pad leaves focus on body and Back is never handled', async ({
 	browser,
 	world
@@ -869,15 +809,9 @@ test('T-04-AT-09: budgets while each row of a two-row line wipes: DOM under 250,
 	}
 });
 
-test('T-04-AT-09: DOM stays under 250 at crowd20 with a 200-long line, and at a duet at 1.3', async ({
-	browser,
-	world
-}) => {
-	for (const [q, scale] of [
-		['at=crowd20&line=200&host=alex&state=locked-skip', 1],
-		['at=duet&host=alex&state=locked-skip', 1.3]
-	] as const) {
-		const { ctx, page } = await open(browser, world.baseURL, q, scale);
+test('T-04-AT-09: DOM stays under 250 at crowd20 with a 200-long line, and at a duet', async ({ browser, world }) => {
+	for (const q of ['at=crowd20&line=200&host=alex&state=locked-skip', 'at=duet&host=alex&state=locked-skip']) {
+		const { ctx, page } = await open(browser, world.baseURL, q);
 		try {
 			await expect(cur(page)).toBeVisible();
 			// The lock chip's slot is in the band, shown or given way (TVS-20, DL-BLD-314).

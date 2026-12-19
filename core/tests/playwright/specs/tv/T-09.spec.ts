@@ -1,10 +1,10 @@
-// T-09 Phase change (#2119, screens/tv/T-09 §11): the layout at 960 × 540, the text fit over every phase, crowd,
-// host and font scale, the signs per phase, the D-pad, the §12.1a row, and the base tier's change: the backdrop
-// repaints at once and one veil fades out in 320 ms. The throttled trace is tv-perf/T-09.perf.ts.
+// T-09 Phase change (#2119, screens/tv/T-09 §11): the layout at 960 × 540, the text fit over every phase, crowd
+// and host, the signs per phase, the D-pad, the §12.1a row, and the base tier's change: the backdrop repaints at once
+// and one veil fades out in 320 ms. The throttled trace is tv-perf/T-09.perf.ts.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { watchQuality } from '../../../parity/quality';
-import { caseName, tvBudget, tvQuality, TV_SCALES } from '../../world/tv';
+import { caseName, tvBudget, tvQuality } from '../../world/tv';
 import { TV_SCREENS, tvRuns } from '../../world/tv-screens';
 import { screenBudget } from '../../world/tv-budgets';
 import { openTvRoom } from '../../world/tv-room';
@@ -39,30 +39,26 @@ test('T-09 layout: the phase word at 96 px, the column centred in the safe frame
 	}
 });
 
-for (const scale of TV_SCALES)
-	test(`T-09 text fit at ×${scale}: every phase, crowd and host fits; the word always shows`, async ({
-		world,
-		browser
-	}, testInfo) => {
-		test.setTimeout(180_000);
-		const tv = await openTvRoom(browser, world.baseURL, { at: 'doors', scale });
-		await watchQuality(tv.page);
-		try {
-			const failures: string[] = [];
-			for (const { state, at, c } of tvRuns(T09).filter((r) => r.c.scale === scale)) {
-				await tv.load(at, state.state, { host: c.host });
-				await expect(card(tv.page)).toHaveAttribute('data-phase-card', state.name);
-				const where = `${state.name} at ${caseName(c)}`;
-				for (const f of await tvQuality(tv.page)) failures.push(`${where}: ${f}`);
-				if (!(await tv.page.locator('.word').first().isVisible())) failures.push(`${where}: the word is hidden`);
-				if (at === 'crowd20' && c.host === 'alex' && state.name === 'late')
-					await tv.page.screenshot({ path: testInfo.outputPath(`t09-late-crowd20-host-x${scale}.png`) });
-			}
-			expect(failures, failures.join('\n')).toEqual([]);
-		} finally {
-			await tv.close();
+test('T-09 text fit: every phase, crowd and host fits; the word always shows', async ({ world, browser }, testInfo) => {
+	test.setTimeout(180_000);
+	const tv = await openTvRoom(browser, world.baseURL, { at: 'doors' });
+	await watchQuality(tv.page);
+	try {
+		const failures: string[] = [];
+		for (const { state, at, c } of tvRuns(T09)) {
+			await tv.load(at, state.state, { host: c.host });
+			await expect(card(tv.page)).toHaveAttribute('data-phase-card', state.name);
+			const where = `${state.name} at ${caseName(c)}`;
+			for (const f of await tvQuality(tv.page)) failures.push(`${where}: ${f}`);
+			if (!(await tv.page.locator('.word').first().isVisible())) failures.push(`${where}: the word is hidden`);
+			if (at === 'crowd20' && c.host === 'alex' && state.name === 'late')
+				await tv.page.screenshot({ path: testInfo.outputPath('t09-late-crowd20-host.png') });
 		}
-	});
+		expect(failures, failures.join('\n')).toEqual([]);
+	} finally {
+		await tv.close();
+	}
+});
 
 test('T-09 signs (R4C-10): warm-up OPEN, peak none, late LAST CALL only at last call; D-pad; the §12.1a row', async ({
 	world,

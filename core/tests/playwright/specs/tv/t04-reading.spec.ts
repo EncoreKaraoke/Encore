@@ -5,7 +5,7 @@ import type { Browser, Page } from '@playwright/test';
 import { join } from 'node:path';
 import { test, expect } from '../../world/fixtures';
 import { openTvRoom, type TvRoom } from '../../world/tv-room';
-import { setTvScale, tvQuality } from '../../world/tv';
+import { tvQuality } from '../../world/tv';
 import { watchQuality } from '../../../parity/quality';
 import type { LyricDoc } from '$lib/contract';
 
@@ -20,7 +20,7 @@ async function stage(
 	browser: Browser,
 	baseURL: string,
 	add: (l: LyricDoc['lines'][number], i: number) => void,
-	o: { state?: string; overrides?: Record<string, string>; scale?: number } = {}
+	o: { state?: string; overrides?: Record<string, string> } = {}
 ): Promise<TvRoom> {
 	const tv = await openTvRoom(browser, baseURL, { at: 'theo', ...o });
 	await tv.ctx.route('**/api/tv/turns/*/lyrics', async (route) => {
@@ -30,8 +30,6 @@ async function stage(
 	});
 	await watchQuality(tv.page);
 	await tv.page.reload();
-	// The reload drops openTvRoom's scale style, so it goes on again.
-	await setTvScale(tv.page, o.scale ?? 1);
 	await expect(tv.page.locator(`${STAGE} .ly[data-role="cur"]`)).toBeVisible();
 	return tv;
 }
@@ -58,13 +56,10 @@ test('the reading sits under the lines on the stage but the far one, and the swi
 	browser,
 	world
 }) => {
-	// At ×1.3, where the readings take the most room, and paused, so the lines hold still and only the switch changes
-	// the rows: the fit runs again on each switch, so nothing clips.
+	// Paused, so the lines hold still and only the switch changes the rows: the fit runs again on each switch, so
+	// nothing clips.
 	const PAUSED = 'T-04/paused';
-	const tv = await stage(browser, world.baseURL, (l, i) => (l.romanization = `reading ${i}`), {
-		state: PAUSED,
-		scale: 1.3
-	});
+	const tv = await stage(browser, world.baseURL, (l, i) => (l.romanization = `reading ${i}`), { state: PAUSED });
 	try {
 		const read = async () => {
 			const { subs } = await seen(tv.page);
@@ -140,40 +135,38 @@ test('the English bar clears the cheer lane and both bands, and a reading keeps 
 	browser,
 	world
 }) => {
-	for (const scale of [1, 1.3]) {
-		const tv = await stage(
-			browser,
-			world.baseURL,
-			(l) => {
-				l.romanization = '「 ' + l.text.toUpperCase();
-				l.translation = LONG;
-			},
-			{ overrides: { english: 'on' }, scale }
-		);
-		try {
-			await expect(tv.page.locator(`${STAGE} .ly[data-role="cur"] .sub`)).toHaveText(/^「 /);
-			const clash = () =>
-				tv.page.evaluate((sel) => {
-					const box = (s: string) => document.querySelector(`${sel} ${s}`)?.getBoundingClientRect() ?? null;
-					const bar = box('.english');
-					const meet = (o: DOMRect | null) =>
-						!!bar && !!o && bar.left < o.right && o.left < bar.right && bar.top < o.bottom && o.top < bar.bottom;
-					return {
-						bar: !!bar,
-						lane: meet(box('.lane')),
-						top: meet(box('header')),
-						bottom: meet(box('footer')),
-						inside: !!bar && bar.right <= window.innerWidth && bar.bottom <= window.innerHeight
-					};
-				}, STAGE);
-			await expect
-				.poll(clash, { message: `the English bar meets the TV chrome at ×${scale}` })
-				.toEqual({ bar: true, lane: false, top: false, bottom: false, inside: true });
-			// The sung words stay whole with the reading and the bar up: the fit gives way before they clip.
-			expect(await quality(tv.page), `quality at ×${scale}`).toEqual([]);
-			if (SHOTS) await tv.page.screenshot({ path: join(SHOTS, `t04-reading-bar-x${scale}.png`) });
-		} finally {
-			await tv.close();
-		}
+	const tv = await stage(
+		browser,
+		world.baseURL,
+		(l) => {
+			l.romanization = '「 ' + l.text.toUpperCase();
+			l.translation = LONG;
+		},
+		{ overrides: { english: 'on' } }
+	);
+	try {
+		await expect(tv.page.locator(`${STAGE} .ly[data-role="cur"] .sub`)).toHaveText(/^「 /);
+		const clash = () =>
+			tv.page.evaluate((sel) => {
+				const box = (s: string) => document.querySelector(`${sel} ${s}`)?.getBoundingClientRect() ?? null;
+				const bar = box('.english');
+				const meet = (o: DOMRect | null) =>
+					!!bar && !!o && bar.left < o.right && o.left < bar.right && bar.top < o.bottom && o.top < bar.bottom;
+				return {
+					bar: !!bar,
+					lane: meet(box('.lane')),
+					top: meet(box('header')),
+					bottom: meet(box('footer')),
+					inside: !!bar && bar.right <= window.innerWidth && bar.bottom <= window.innerHeight
+				};
+			}, STAGE);
+		await expect
+			.poll(clash, { message: 'the English bar meets the TV chrome' })
+			.toEqual({ bar: true, lane: false, top: false, bottom: false, inside: true });
+		// The sung words stay whole with the reading and the bar up: the fit gives way before they clip.
+		expect(await quality(tv.page), 'quality').toEqual([]);
+		if (SHOTS) await tv.page.screenshot({ path: join(SHOTS, 't04-reading-bar.png') });
+	} finally {
+		await tv.close();
 	}
 });

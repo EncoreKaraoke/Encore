@@ -78,7 +78,7 @@
 		background: var(--enc-color-text-primary);
 		contain: layout paint;
 	}
-	/* Frame boxes (04 TV-01): sized by the viewport so font scale 1.3 grows the text around them, not the code. T-01's
+	/* Frame boxes (04 TV-01): sized by the viewport, never by the text around them. T-01's
 	   plate is 288 at 960 × 540: a 3 px edge in `sign.cyan.glow` and 16 px padding round a 250 px code (T-01 §3). */
 	[data-size='tv-attract'] {
 		inline-size: min(18rem, 30vw);
@@ -89,7 +89,7 @@
 	[data-size='tv-mid'] {
 		inline-size: min(10rem, 19vh);
 	}
-	/* The padding is a frame box too (3 px at 540 tall), so 1.3 doesn't take the code's room. */
+	/* The padding is a frame box too (3 px at 540 tall). */
 	[data-size='tv-corner'] {
 		inline-size: min(3.875rem, 12vh);
 		padding: min(0.1875rem, 0.556vh);
@@ -142,8 +142,8 @@
 		stroke-width: 3;
 		stroke-linecap: round;
 	}
-	/* The plate is a frame box, so the overlay is too: each size stops at its 1.0 value at 540 tall (1rem is 2.963vh),
-	   and at font scale 1.3 the icon and words keep their 1.0 sizes (20 px words, the TV floor) inside it. */
+	/* The plate is a frame box, so the overlay is too: each size stops at its value at 540 tall (1rem is 2.963vh;
+	   20 px words, the TV floor). */
 	.ovl {
 		position: absolute;
 		inset: min(var(--enc-space-sm), 1.778vh);

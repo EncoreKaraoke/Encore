@@ -1,10 +1,10 @@
-// T-01 Attract (#2106, screens/tv/T-01 §11): the layout at 960 × 540, the text fit over every state, crowd, host
-// and font scale, the hum rule, the QR, the joined and expired holds, the full room, the D-pad, the budgets and an
-// idle screen that schedules no frames. The throttled traces are tv-perf/T-01.perf.ts.
+// T-01 Attract (#2106, screens/tv/T-01 §11): the layout at 960 × 540, the text fit over every state, crowd and
+// host, the hum rule, the QR, the joined and expired holds, the full room, the D-pad, the budgets and an idle screen
+// that schedules no frames. The throttled traces are tv-perf/T-01.perf.ts.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { watchQuality } from '../../../parity/quality';
-import { caseName, tvBudget, tvMatrix, tvQuality, TV_SCALES } from '../../world/tv';
+import { caseName, tvBudget, tvMatrix, tvQuality } from '../../world/tv';
 import { TV_SCREENS, tvRuns } from '../../world/tv-screens';
 import { screenBudget } from '../../world/tv-budgets';
 import { openTvRoom, type TvRoom } from '../../world/tv-room';
@@ -91,31 +91,30 @@ test('T-01-AT-01: the plate at 48 × 288, centred in the safe frame; the copy at
 	}
 });
 
-for (const scale of TV_SCALES)
-	test(`T-01-AT-02 at ×${scale}: every state, crowd and host fits; the hero, code and QR always show`, async ({
-		world,
-		browser
-	}, testInfo) => {
-		test.setTimeout(240_000);
-		const tv = await openTvRoom(browser, world.baseURL, { at: 'doors', scale });
-		await watchQuality(tv.page);
-		try {
-			const failures: string[] = [];
-			for (const { state, at: crowd, c } of tvRuns(T01).filter((r) => r.c.scale === scale)) {
-				await at(tv, state.state!, crowd, c.host);
-				await expect(attract(tv.page)).toHaveAttribute('data-state', expected(state.name, crowd));
-				const where = `${state.name} at ${caseName(c)}`;
-				for (const f of await tvQuality(tv.page)) failures.push(`${where}: ${f}`);
-				for (const sel of ['.hero', '.code', '.plate'])
-					if (!(await tv.page.locator(sel).first().isVisible())) failures.push(`${where}: ${sel} is hidden`);
-				if (crowd === 'crowd20' && c.host === 'alex' && state.name === 'default')
-					await tv.page.screenshot({ path: testInfo.outputPath(`t01-crowd20-host-x${scale}.png`) });
-			}
-			expect(failures, failures.join('\n')).toEqual([]);
-		} finally {
-			await tv.close();
+test('T-01-AT-02: every state, crowd and host fits; the hero, code and QR always show', async ({
+	world,
+	browser
+}, testInfo) => {
+	test.setTimeout(240_000);
+	const tv = await openTvRoom(browser, world.baseURL, { at: 'doors' });
+	await watchQuality(tv.page);
+	try {
+		const failures: string[] = [];
+		for (const { state, at: crowd, c } of tvRuns(T01)) {
+			await at(tv, state.state!, crowd, c.host);
+			await expect(attract(tv.page)).toHaveAttribute('data-state', expected(state.name, crowd));
+			const where = `${state.name} at ${caseName(c)}`;
+			for (const f of await tvQuality(tv.page)) failures.push(`${where}: ${f}`);
+			for (const sel of ['.hero', '.code', '.plate'])
+				if (!(await tv.page.locator(sel).first().isVisible())) failures.push(`${where}: ${sel} is hidden`);
+			if (crowd === 'crowd20' && c.host === 'alex' && state.name === 'default')
+				await tv.page.screenshot({ path: testInfo.outputPath('t01-crowd20-host.png') });
 		}
-	});
+		expect(failures, failures.join('\n')).toEqual([]);
+	} finally {
+		await tv.close();
+	}
+});
 
 test('T-01-AT-03, AT-04, AT-07, AT-09: each state its loops, the QR plain, the full room, the budgets', async ({
 	world,
@@ -284,7 +283,7 @@ test('T-01-AT-11: resting on the default state schedules no animation frame for 
 });
 
 // Every case the paint guards and the fit walk, so a T-01 run is named the way paint-guards.spec.ts names it.
-test('T-01 is registered with its §12.1a row and runs over every crowd, host and scale', () => {
+test('T-01 is registered with its §12.1a row and runs over every crowd and host', () => {
 	expect(T01.budget).toEqual(screenBudget('T-01'));
 	expect(tvRuns(T01)).toHaveLength(T01.states.length * tvMatrix().length);
 });

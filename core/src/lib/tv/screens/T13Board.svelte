@@ -30,7 +30,7 @@
 	/** Up next's rows: at most 5 in the DOM, whatever the line's length (§7). */
 	const ROWS = 5;
 
-	// TVS-14 at font scale 1.3: the left column drops the artist, then the "Join at" line, until it fits; the title,
+	// TVS-14: the left column drops the artist, then the "Join at" line, until it fits; the title,
 	// the QR and the code always stay. Once per change (`watchFit`), never in a frame.
 	let left = $state<HTMLElement>();
 	let artist = $state<HTMLElement>();
@@ -314,7 +314,7 @@
 		gap: var(--enc-space-base);
 		margin-block-start: auto;
 	}
-	/* The join plate is 120, as T-02's warm-up card (02 C14: tv-mid is 120 to 160 by screen); 1.3 doesn't grow it. */
+	/* The join plate is 120, as T-02's warm-up card (02 C14: tv-mid is 120 to 160 by screen). */
 	.join :global([data-size='tv-mid']) {
 		flex: none;
 		inline-size: min(7.5rem, 12.5vw);

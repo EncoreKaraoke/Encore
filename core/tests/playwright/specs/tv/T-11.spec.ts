@@ -1,10 +1,10 @@
-// T-11 So far (#2121, screens/tv/T-11 §11): the layout at 960 × 540, the text fit over every crowd, host and font
-// scale, the cards' words at the doors, the D-pad, `contain` on each card, the §12.1a row, and the hum: the one
-// infinite animation, opacity only. The numbers and the opted-out singer are tests/unit/lib/tv/so-far.test.ts; the
+// T-11 So far (#2121, screens/tv/T-11 §11): the layout at 960 × 540, the text fit over every crowd and host, the
+// cards' words at the doors, the D-pad, `contain` on each card, the §12.1a row, and the hum: the one infinite
+// animation, opacity only. The numbers and the opted-out singer are tests/unit/lib/tv/so-far.test.ts; the
 // throttled trace is tv-perf/T-11.perf.ts.
 import { test, expect } from '../../world/fixtures';
 import { watchQuality } from '../../../parity/quality';
-import { caseName, tvBudget, tvQuality, TV_SCALES } from '../../world/tv';
+import { caseName, tvBudget, tvQuality } from '../../world/tv';
 import { TV_SCREENS, tvRuns } from '../../world/tv-screens';
 import { screenBudget } from '../../world/tv-budgets';
 import { openTvRoom } from '../../world/tv-room';
@@ -45,31 +45,27 @@ test('T-11 layout: 3 cards of 277, from y 120, never under the corner QR; the st
 	}
 });
 
-for (const scale of TV_SCALES)
-	test(`T-11 text fit at ×${scale}: every crowd and host fits; the three cards always show`, async ({
-		world,
-		browser
-	}, testInfo) => {
-		test.setTimeout(180_000);
-		const tv = await openTvRoom(browser, world.baseURL, { at: 'duet', scale });
-		await watchQuality(tv.page);
-		try {
-			const failures: string[] = [];
-			for (const { state, at, c } of tvRuns(T11).filter((r) => r.c.scale === scale)) {
-				await tv.load(at, state.state, { host: c.host });
-				await expect(tv.root).toHaveAttribute('data-screen', 'T-11');
-				const where = `${state.name} at ${caseName(c)}`;
-				for (const f of await tvQuality(tv.page)) failures.push(`${where}: ${f}`);
-				if ((await tv.page.locator('[data-recap-card]:visible').count()) !== 3)
-					failures.push(`${where}: a card is hidden`);
-				if (at === 'crowd20' && c.host === 'alex')
-					await tv.page.screenshot({ path: testInfo.outputPath(`t11-crowd20-host-x${scale}.png`) });
-			}
-			expect(failures, failures.join('\n')).toEqual([]);
-		} finally {
-			await tv.close();
+test('T-11 text fit: every crowd and host fits; the three cards always show', async ({ world, browser }, testInfo) => {
+	test.setTimeout(180_000);
+	const tv = await openTvRoom(browser, world.baseURL, { at: 'duet' });
+	await watchQuality(tv.page);
+	try {
+		const failures: string[] = [];
+		for (const { state, at, c } of tvRuns(T11)) {
+			await tv.load(at, state.state, { host: c.host });
+			await expect(tv.root).toHaveAttribute('data-screen', 'T-11');
+			const where = `${state.name} at ${caseName(c)}`;
+			for (const f of await tvQuality(tv.page)) failures.push(`${where}: ${f}`);
+			if ((await tv.page.locator('[data-recap-card]:visible').count()) !== 3)
+				failures.push(`${where}: a card is hidden`);
+			if (at === 'crowd20' && c.host === 'alex')
+				await tv.page.screenshot({ path: testInfo.outputPath('t11-crowd20-host.png') });
 		}
-	});
+		expect(failures, failures.join('\n')).toEqual([]);
+	} finally {
+		await tv.close();
+	}
+});
 
 test('T-11 at the doors: "The first is still to come" and "No cheers yet"', async ({ world, browser }, testInfo) => {
 	const tv = await openTvRoom(browser, world.baseURL, { at: 'doors', state: 'T-11' });
