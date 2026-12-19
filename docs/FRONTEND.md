@@ -4608,6 +4608,10 @@ neighbour it is closer to IN TIME, because both directions occur in real lyrics 
 backwards produces "I want to have control. I". A duet `part` is carried onto every row a source line splits
 into, or a long duet line loses its colour. A word-timed line can carry `romanization` too (#1555); a split
 keeps the whole line's reading on its first row only, because a reading per row would need one per word.
+A word line may also carry `backing` (its bracketed groups as `{text, start, end, timing}`) and `voice` (the
+sheet's own singer tag). Nothing here reads them yet, so `parseLyricsDoc` drops them and the phone and TV show
+the document they always did. The bracketed words are still in the line's `words`. Drawing backing as its own
+row is #5819 phase 3, and goes through design review first (docs/arch/04-alignment.md §11.3).
 
 **TWO LEADS, TWO JOBS, AND BOTH ARE APPLIED AT DISPLAY TIME** so the artifact stays a faithful record of
 where the words are.
