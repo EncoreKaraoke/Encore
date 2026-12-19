@@ -95,7 +95,7 @@ The socket's frames (D-01, `core/src/lib/contract/socket.ts`):
 
 1. The phone sends `cmd`; `parseClientFrame` checks the frame. Its op applies on the phone at once
    (`party/ops.ts`), not through the server's reducer: the deltas that follow are the truth.
-2. `ws/room.ts` routes the op (react, the line ops through `realtime/line-cmd.ts`, `line.undo`, `play.*`); the hub
+2. `ws/room-ops.ts` routes the op (react, the line ops through `realtime/line-cmd.ts`, `line.undo`, `play.*`); the hub
    checks it, and a refusal is `reject` with its code (`locked`, `not_yours`, `stale`, `not_joined`, …).
 3. Applied, the hub persists and publishes `changed {kind: 'queue'}`, a signal with no payload, through the one
    sink (`setPublish`; HTTP routes use the same one).
