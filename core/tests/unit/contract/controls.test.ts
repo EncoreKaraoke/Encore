@@ -62,6 +62,10 @@ test('ownsControl: the singer owns every song control; a joined partner the key 
 	expect(ownsControl('sound', 'partner')).toBe(true);
 	expect(ownsControl('playback', 'partner')).toBe(false);
 	expect(ownsControl('skip', 'partner')).toBe(false);
+	// #5676: an intro or solo skip is the partner's too; the outro (no gap landing) stays the singer's.
+	expect(ownsControl('skip', 'partner', { gap: true })).toBe(true);
+	expect(ownsControl('playback', 'partner', { gap: true })).toBe(false);
+	expect(ownsControl('skip', null, { gap: true })).toBe(false);
 	expect(ownsControl('sound', null)).toBe(false);
 	// Not a song control: no turn makes it yours.
 	expect(ownsControl('line', 'singer')).toBe(false);

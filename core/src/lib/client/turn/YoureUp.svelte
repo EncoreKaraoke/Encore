@@ -16,6 +16,8 @@
 	import KeyUp from '$lib/components/enc/icons/KeyUp.svelte';
 	import { guideName } from './turnState';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
+	import Skip from '$lib/components/enc/icons/Skip.svelte';
+	import type { GapView } from './breaks';
 
 	interface Props {
 		turnId: string;
@@ -32,6 +34,9 @@
 		left: number | null;
 		/** DL-OWN-22: the song already plays its lead-in; whole seconds to the first sung line. No Start then. */
 		leadIn?: number | null;
+		/** #5676: the lead-in's Skip intro, in Start's place while it is offered; null otherwise. */
+		skipIntro?: GapView | null;
+		onskipintro?: (gap: GapView) => void;
 		offline: boolean;
 		starting: boolean;
 		onstart: () => void;
@@ -50,6 +55,8 @@
 		partnerMissing,
 		left,
 		leadIn = null,
+		skipIntro = null,
+		onskipintro,
 		offline,
 		starting,
 		onstart,
@@ -149,6 +156,12 @@
 						{count[0]}<b data-mask="count">{count[1]}</b>
 					</p>
 					<p class="vh" aria-live="polite">{said}</p>
+					{#if skipIntro && onskipintro}
+						{@const gap = skipIntro}
+						<Button variant="secondary" size="action" block offline={offline} onclick={() => onskipintro(gap)}
+							><Skip aria-hidden="true" />{t.turn.gap.skip.intro}</Button
+						>
+					{/if}
 				{:else}
 					<!-- eslint-disable encore-c8/enc-button-props -- off only while its own Start is on its way (the spinner); offline's why is P3's tap -->
 					<Button

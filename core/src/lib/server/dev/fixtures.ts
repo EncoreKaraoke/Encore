@@ -35,6 +35,7 @@ import {
 } from './fixture-registry';
 import type { FixtureTvFacts } from '$lib/server/fixture-tv';
 import { TV_TIMINGS, tvLyricsUrl } from '$lib/server/tv/tv-snapshot';
+import { gapsOf, SKIP_GAP_SEC, SKIP_LEAD_SEC, spansOf } from '$lib/lyric-gaps';
 import type { Phase } from '$lib/contract';
 import songColours from './fixture-song-colours.json';
 import type { EndedPage } from '$lib/server/fixture-fault';
@@ -86,6 +87,8 @@ export interface FixtureRoom {
 	shelvesFail?: true;
 	/** `?state=T-04/line-timed` and `-cjk` (T-04 AT-21): the turn's lyrics are line-timed, with no word times. */
 	lineTimed?: true;
+	/** #5676: the turn's lyrics have breaks (`BREAKS`): a solo, a short break and an outro. */
+	breaks?: true;
 	/** `?state=crates-empty` (C-12-AT-06): the room has no crates, so C-12 offers the starters. */
 	noCrates?: true;
 	/** `?state=crate-thin-featured` / `crate-no-songs` (#5294, #5299): Duets featured with 2 ready, or with no songs. */
@@ -531,6 +534,24 @@ const LINE_TIMED_MS = 16_000;
 const lineTimedStartMs = (cjk: boolean, firstLineSec?: number | null): number =>
 	(firstLineSec ?? 0) * 1000 + (cjk ? 5 : 4) * (LINE_TIMED_MS + GAP_MS);
 
+/** #5676: the breaks doc leaves out the lines starting in these windows (ms from the first line), a 27.5 s solo and a
+ *  9.5 s break, and ends 32 s or more before the song does, its outro. */
+const BREAKS = { skipMs: [60_000, 90_000, 120_000, 129_000], outroSec: 32 } as const;
+
+const BREAK_STATES: ReadonlySet<string> = new Set(['T-04/break', 'T-04/break-short', 'T-04/outro', 'T-04/skipped']);
+
+/** Where a break state's playhead sits in the breaks doc; null leaves it (an outro state already in the outro). */
+function breakAt(now: Parameters<typeof fixtureLyricDoc>[0] & { positionSec: number }, name: string): number | null {
+	const lines = spansOf(fixtureLyricDoc(now, false, true));
+	const gaps = gapsOf(lines, now.durationSec);
+	const solo = gaps.find((g) => g.to - g.from >= SKIP_GAP_SEC && g.next > 0 && g.next < lines.length);
+	if (name === 'T-04/break') return solo ? solo.to - 24 : null;
+	if (name === 'T-04/skipped') return solo ? solo.to - SKIP_LEAD_SEC : null;
+	if (name === 'T-04/break-short') return gaps.find((g) => g.to - g.from < SKIP_GAP_SEC)?.from ?? null;
+	const end = now.durationSec - BREAKS.outroSec;
+	return now.positionSec < end ? end : null;
+}
+
 /** T-04: the fixture turn's `LyricDoc` (D-47), the prototype's lines over the whole song, one every 4.5 s, each
  *  word an even share of its line; a duet's lines take party.js's parts in order (R4C-02). */
 export function fixtureLyricDoc(
@@ -540,7 +561,8 @@ export function fixtureLyricDoc(
 		partner: unknown;
 		firstLineSec?: number | null;
 	},
-	lineTimed?: boolean
+	lineTimed?: boolean,
+	breaks?: boolean
 ): LyricDoc {
 	const parts = ['a', 'b', 'both'] as const;
 	const lines: LyricDoc['lines'] = [];
@@ -548,7 +570,11 @@ export function fixtureLyricDoc(
 	const from = (now.firstLineSec ?? 0) * 1000;
 	// T-04 AT-21: a line-timed doc (no word times), its Latin and CJK lines in turn.
 	const span = lineTimed ? LINE_TIMED_MS : LINE_MS;
-	for (let i = 0, at = from; at + span <= now.durationSec * 1000; i++, at += span + GAP_MS) {
+	const endMs = (now.durationSec - (breaks ? BREAKS.outroSec : 0)) * 1000;
+	const [a, b, c, d] = BREAKS.skipMs;
+	const left = (ms: number) => breaks && ((ms >= a && ms < b) || (ms >= c && ms < d));
+	for (let i = 0, at = from; at + span <= endMs; i++, at += span + GAP_MS) {
+		if (left(at - from)) continue;
 		const text = lineTimed ? LINE_TIMED[i % 2]! : LYRICS[i % LYRICS.length]!;
 		const words = text.split(' ');
 		const step = span / words.length;
@@ -845,13 +871,14 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 	}
 	if (name === 'youre-up-duet') myTurnOnStage(s, nowMs, 'priya');
 	// G-24-AT-17 (DL-OWN-22): the song already plays its 8 s lead-in, 1 s in.
-	if (name === 'youre-up-leadin') {
+	// G-24-AT-20 (d) (#5676): a 24 s lead-in, long enough for Skip intro.
+	if (name === 'youre-up-leadin' || name === 'youre-up-leadin-long') {
 		myTurnOnStage(s, nowMs, null, true);
 		if (s.now)
 			Object.assign(s.now, {
 				startedAt: new Date(nowMs - 1000).toISOString(),
 				positionSec: 1,
-				firstLineSec: LEAD_IN_FIXTURE_SEC
+				firstLineSec: name === 'youre-up-leadin' ? LEAD_IN_FIXTURE_SEC : 24
 			});
 	}
 	if (name === 'singing') myTurnOnStage(s, nowMs, null, true);
@@ -1134,6 +1161,22 @@ function applyTvState(room: FixtureRoom, name: (typeof STATES)[keyof typeof STAT
 	if (name === 'T-04/key-made' && s.now) {
 		s.now.keyShift = 2;
 		room.tv.bakedKey = 2;
+	}
+	// #5676 (T-04 AT-22): the breaks doc, the playhead in its solo with 24 s left, at its short break's start, 32 s from
+	// the end (or nearer, with `T-04/soon`), or just after Jo skipped the solo, 4 s before its next line.
+	if (BREAK_STATES.has(name) && s.now) {
+		room.breaks = true;
+		const at = breakAt(s.now, name);
+		// The moment's own `positionAt` may be long past; the playhead counts from the load.
+		if (at !== null) s.now.positionSec = at;
+		s.now.positionAt = new Date(nowMs).toISOString();
+	}
+	if (name === 'T-04/skipped') {
+		const at = new Date(nowMs).toISOString();
+		const expiresAt = new Date(nowMs + TV_TIMINGS.noticeMs).toISOString();
+		room.tv.notices = [
+			{ id: 'fx-skip-gap', key: 'notice.skipGap', by: { singerId: 'jo' }, what: 'solo', at, expiresAt }
+		];
 	}
 	// T-04: a top-mode notice mid-song, the host locking the room, for its 5 s from the load.
 	if (name === 'T-04/notice') {

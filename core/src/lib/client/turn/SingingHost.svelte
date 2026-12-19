@@ -21,6 +21,7 @@
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { ops } from '$lib/client/shell/session';
 	import { togglePause } from '$lib/client/shell/pause';
+	import { skipGap } from '$lib/client/shell/skip-gap';
 	import { connectionBanner } from '$lib/client/state/useConnectionBanner.svelte';
 	import { otherSinger } from '$lib/client/turn/turnState';
 	import { markEndedMine, unmarkEndedMine } from '$lib/client/turn/handoff';
@@ -129,6 +130,7 @@
 		asPartner={asPartner}
 		playLock={playLock}
 		onpause={togglePause}
+		onskipgap={(v) => skipGap(v)}
 	/>
 	{#if soundSheet.component}
 		<soundSheet.component

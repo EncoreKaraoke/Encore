@@ -33,6 +33,8 @@
 	import TurnSong from './TurnSong.svelte';
 	import TurnLyric from './TurnLyric.svelte';
 	import { lyricAt, nextReadMs, turnLyrics } from './singing';
+	import { gapAt, spansOfLines, type GapView } from './breaks';
+	import Music from '$lib/components/enc/icons/Music.svelte';
 	import { playheadRuns, playheadSec } from '$lib/playhead';
 	import { motion } from '$lib/design/motion';
 	import { party } from '$lib/party/store.svelte';
@@ -65,6 +67,8 @@
 		playLock?: string | null;
 		/** #5615: Pause, or Resume while paused (`togglePause`). */
 		onpause: () => void;
+		/** #5676: Skip intro, solo or outro, offered in a long break. */
+		onskipgap: (gap: GapView) => void;
 	}
 	let {
 		turnId,
@@ -83,7 +87,8 @@
 		rise = false,
 		asPartner = false,
 		playLock = null,
-		onpause
+		onpause,
+		onskipgap
 	}: Props = $props();
 
 	/** Under reduced motion the fill steps at each read of the clock: four a second, the coalesced store's rate (AR-16). */
@@ -132,6 +137,16 @@
 		return () => ctl.abort();
 	});
 	const lyric = $derived(lyricAt(lines ?? [], sec));
+	// #5676: a long break, derived from the doc (DL-BLD-196). A joined partner has no Skip outro: it ends the song,
+	// which is the singer's (DL-OWN-11).
+	const spans = $derived(spansOfLines(lines ?? []));
+	const brk = $derived(gapAt(spans, now.durationSec, sec));
+	const skippable = $derived(!!brk?.skippable && !(asPartner && brk.part === 'outro'));
+	let lyricsBox = $state<HTMLElement | null>(null);
+	// §6: when the Skip goes from under focus, focus moves to the lyric card, never to the body.
+	$effect.pre(() => {
+		if (!skippable && lyricsBox?.contains(document.activeElement)) lyricsBox.focus({ preventScroll: true });
+	});
 
 	// §7.5: the count in people, and the two most recent names, once someone cheers.
 	const names = $derived(cheers.cheering.length ? t.cheer.names(cheers.cheering[0]!, cheers.cheering[1]) : '');
@@ -249,14 +264,35 @@
 		<!-- Mounted for the whole screen, only its text changes, so the drop is announced (a region mounted with its
 		  words isn't reliably read, #4704); the caption below is the visible half. -->
 		<p class="vh" role="status">{party.tv === 'reconnecting' ? t.nowbar.tvReconnecting : ''}</p>
-		<div class="lyrics" class:big={device.bigLyrics} data-region="turn-lyrics" aria-live="off">
+		<div
+			class="lyrics"
+			class:big={device.bigLyrics}
+			data-region="turn-lyrics"
+			aria-live="off"
+			tabindex="-1"
+			bind:this={lyricsBox}
+		>
 			<!-- No caption while the TV is fine (#5195: the card is the lyrics); the Now bar's words while it is gone
 			  (#4648). -->
 			{#if party.tv === 'reconnecting'}
 				<p class="cap"><AlertIcon aria-hidden="true" />{t.nowbar.tvReconnecting}</p>
 			{/if}
-			{#if now.state === 'instrumental'}
-				<p class="line">{t.turn.singing.instrumental(mmss(Math.max(0, now.durationSec - sec)))}</p>
+			{#if brk}
+				<!-- #5676 (§3.3 row 4, In a break): the line's slot is the Instrumental line, counting to the next line, or to
+				  the song's end in the outro under the last sung line; Skip under it, inside the card. -->
+				{#if brk.part === 'outro' && lyric.current}<p class="last" data-mask="lyric">{lyric.current.text}</p>{/if}
+				<p class="brk" data-region="turn-break">
+					<Music aria-hidden="true" /><span class="w">{t.turn.gap.instrumental}</span>
+					<span class="n" data-mask="time">{mmss(brk.left)}</span>
+				</p>
+				{#if skippable}
+					<span class="skip"
+						><Button variant="secondary" size="tap" offline={offline} onclick={() => onskipgap(brk)}
+							><Skip aria-hidden="true" />{t.turn.gap.skip[brk.part]}</Button
+						></span
+					>
+				{/if}
+				{#if brk.part !== 'outro' && lyric.next}<p class="next" data-mask="lyric">{lyric.next.text}</p>{/if}
 			{:else if !lines}
 				<p class="line" aria-hidden="true"></p>
 				<p class="next" aria-hidden="true"></p>
@@ -556,6 +592,42 @@
 	.lyrics :global(.next) {
 		font-size: var(--next);
 		color: var(--enc-color-text-dim);
+	}
+	/* #5676: the break line (icon, word, count; the count wraps under the word), the last sung line above it in the
+	   outro, and Skip under it, start-aligned. */
+	.lyrics:focus {
+		outline: none;
+	}
+	.brk {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		column-gap: var(--enc-space-xs);
+		margin: 0;
+		font-family: var(--enc-font-family-sign);
+		font-weight: var(--enc-font-weight-bold);
+		font-size: var(--enc-font-size-phone-heading);
+		line-height: var(--enc-font-line-height-snug);
+	}
+	.brk :global(svg) {
+		width: var(--enc-size-icon);
+		height: var(--enc-size-icon);
+		color: var(--enc-color-accent-late);
+	}
+	.brk .n {
+		flex-basis: 100%;
+		color: var(--enc-color-text-secondary);
+		font-variant-numeric: tabular-nums;
+	}
+	.last {
+		margin: 0;
+		font-size: var(--enc-font-size-phone-title);
+		font-weight: var(--enc-font-weight-bold);
+		color: var(--enc-color-text-dim);
+		overflow-wrap: anywhere;
+	}
+	.skip {
+		align-self: flex-start;
 	}
 	.lyrics :global(.roman) {
 		margin: 0;

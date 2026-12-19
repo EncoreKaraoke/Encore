@@ -369,9 +369,9 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			const { detail } = result as { detail?: Record<string, string> };
 			return refuse(ws, opId, 'line.undo', result.code, detail);
 		}
-		// The skip is taken back, so its band goes with it (T-06 §1, #5359).
+		// The skip is taken back, so its band goes with it (T-06 §1, #5359), an outro skip's notice too (#5676).
 		if (undo.kind === 'skip') {
-			onCommit(() => tvNotices.drop('notice.skip'));
+			onCommit(() => (tvNotices.drop('notice.skip'), tvNotices.drop('notice.skipGap')));
 			broadcast(null);
 		}
 		reconcileOnReady(deps);
@@ -392,6 +392,11 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const by = app.singers.byId(ws.data.singerId!);
 		if (result.notice && by)
 			roomChanged({ ...result.notice, by: personRefOf(by), at: new Date(app.now()).toISOString() });
+		// An intro or solo skip's Undo takes its notice with it, as an outro skip's does (#5676).
+		if (op.op === 'play.seek' && op.undo) {
+			onCommit(() => tvNotices.drop('notice.skipGap'));
+			broadcast(null);
+		}
 		afterCommand(() => ackOnce(ws, opId, result.undo));
 	}
 	/** This person's (or singer's) newest finished performance of the song (D-37's "remembered per song"). */

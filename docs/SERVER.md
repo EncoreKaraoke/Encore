@@ -741,8 +741,8 @@ broadcasts never wait on a DB read. The reconciliation model is in `docs/ARCHITE
   may; an unjoined socket never may. An admin session grants nothing here (API-07), and a socket never carries one.
 - **What each control covers is one table (#5852).** `src/lib/contract/controls.ts` says which control each op asks
   for (`controlOf`), that your own song or turn is always yours but for a reorder of the whole line
-  (`controlNeeded`), which song controls a singer or joined partner owns (`ownsControl`), and Who can skip
-  (`othersMaySkip`). The hub, the player, `decide` and the line Undo gate by it, and the phone shows its locks by it,
+  (`controlNeeded`), which song controls a singer or joined partner owns (`ownsControl`; a partner's include an
+  intro or solo skip, a seek that lands in a gap), and Who can skip (`othersMaySkip`, every skip, break skips too). The hub, the player, `decide` and the line Undo gate by it, and the phone shows its locks by it,
   so a new control or op is one row there.
 - **Who may change the line (03 D-04, `controlNeeded`).** `line.move` and `line.play-next` ask the `line` room
   control for EVERY turn, your own included: reordering the line is the line's to lock. `line.remove` and
@@ -1093,8 +1093,15 @@ queue and playback state was actually lost.
       skip, with the skip's notice and Undo. Every line was sung, so the turn is recorded `finished`, not `skipped`.
       The outro has no line to land before, and a seek past the last line would park the song at its end instead
       (#4538).
-    - Every break skip is gated by the Skip lock (owner ruling): open to everyone by default, and the host may lock
-      it. Who can skip holds only the outro, the one that ends the song.
+    - Every break skip rides the Skip lock and Who can skip, as Skip does (owner ruling, DL-OWN-26): open to everyone
+      by default, and the host may lock it. Your own song's breaks are always yours. A joined duet partner may skip
+      the intro and a solo, not the outro (DL-OWN-11).
+    - Each skip tells the TV `notice.skipGap {by, what: 'intro' | 'solo' | 'outro'}`, "Jo skipped the solo". The
+      intro and a solo undo with `play.seek {turnId, toSec, fromGap: i, undo: true}`, back to where the skip began,
+      until the next line starts. It is the `skip` control like the skip, so whoever may skip may take it back. The
+      server keeps `toSec` but refuses `stale` once the playhead has left the gap, and `bad_request` for a `toSec`
+      outside it. It sends no notice and drops `notice.skipGap` from the TV. The outro undoes with Skip's `line.undo`
+      token, which drops it too.
     - The server refuses `stale` unless the playhead is still in that gap with more than 5 s left. A gap under 12 s,
       or lyrics not read yet, also read `stale`. An outro gap sent as a seek, or a solo sent as a skip, is
       `bad_request`.

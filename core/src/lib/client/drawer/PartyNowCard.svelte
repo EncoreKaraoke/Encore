@@ -10,7 +10,7 @@
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import { roomReactionOf } from '$lib/party/derive';
-	import type { RoomControl, RoomOp, TurnPart } from '$lib/contract';
+	import { ownsControl, type RoomControl, type RoomOp, type TurnPart } from '$lib/contract';
 	import { ops } from '$lib/client/shell/session';
 	import { togglePause } from '$lib/client/shell/pause';
 	import { leaveDrawer } from '$lib/client/shell/history.svelte';
@@ -29,6 +29,11 @@
 	import { cheerRefusal } from '$lib/client/cheer/useCheerCooldown.svelte';
 	import { buzzClap } from '$lib/client/turn/buzz.svelte';
 	import Skip from '$lib/components/enc/icons/Skip.svelte';
+	import type { Span } from '$lib/lyric-gaps';
+	import { turnLyrics } from '$lib/client/turn/singing';
+	import { gapAt, spansOfLines, type GapView } from '$lib/client/turn/breaks';
+	import { skipGap } from '$lib/client/shell/skip-gap';
+	import BreakStrip from './BreakStrip.svelte';
 
 	// One clock tick a second while visible, for the progress and the room's reaction window, on core's clock (#3586).
 	let nowMs = $state(party.serverNow());
@@ -126,13 +131,14 @@
 		wrap?.querySelector<HTMLElement>('.pbb:not(:disabled)')?.focus();
 	}
 
-	const cap = (control: RoomControl) =>
+	const cap = (control: RoomControl, gap = false) =>
 		capOf(control, {
 			online,
 			playing: !!party.now,
 			started,
 			part,
-			caps: party.me?.capabilities ?? {}
+			caps: party.me?.capabilities ?? {},
+			gap
 		});
 
 	// Without the host's row yet, the locked name reads "locked by the host" (DL-BLD-49).
@@ -216,7 +222,43 @@
 	async function endMine() {
 		if (party.now) ops()?.run({ op: 'play.end-mine', turnId: party.now.turnId });
 	}
+
+	// #5676 H-05 §3: the Instrumental strip, from the doc of the song on stage, read here as the singer's phone reads it
+	// (`turnLyrics`). Not for the singer, whose Skip is the Singing sheet's (G-24).
+	let spans = $state.raw<Span[]>([]);
+	const lyricsUrl = $derived(sings ? null : (party.now?.lyricsUrl ?? null));
+	$effect(() => {
+		const id = party.now?.turnId;
+		spans = [];
+		if (!id || !lyricsUrl) return;
+		const ctl = new AbortController();
+		void turnLyrics(id, ctl.signal).then((got) => {
+			if (!ctl.signal.aborted) spans = spansOfLines(got);
+		});
+		return () => ctl.abort();
+	});
+	const brk = $derived(
+		party.now && !compact ? gapAt(spans, party.now.durationSec, playheadSec(party.now, nowMs)) : null
+	);
+	// A joined partner's intro or solo skip is their own (`ownsControl`), so "Only the singer" doesn't hold it.
+	const skipBreak = (v: GapView) =>
+		!ownsControl('skip', part, { gap: v.part !== 'outro' }) &&
+		skipActionOf({ mine: false, whoCanSkip: party.room?.settings.whoCanSkip, isHost }) === 'rule'
+			? skipRule()
+			: skipGap(v, (code) => (code === 'not_yours' ? (skipRule(), null) : undefined));
 </script>
+
+{#snippet strip()}
+	{#if brk}
+		<BreakStrip
+			gap={brk}
+			canSkip={cap('skip', brk.part !== 'outro')}
+			lock={lock}
+			onskip={skipBreak}
+			onlocked={() => openLocked('skip')}
+		/>
+	{/if}
+{/snippet}
 
 <svelte:window bind:innerHeight={innerHeight} />
 
@@ -254,6 +296,7 @@
 		onsetup={() => void leaveDrawer('/room')}
 		onplay={canStart && online ? () => ops()?.run({ op: 'play.resume' }) : undefined}
 		onexpand={expand}
+		strip={strip}
 	/>
 </div>
 

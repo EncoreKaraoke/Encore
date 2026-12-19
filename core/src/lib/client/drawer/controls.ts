@@ -11,7 +11,8 @@ export function cardCompact(o: { at: DrawerPart; on: boolean; expanded: boolean;
 }
 
 /** §4 `cap(c)`: offline first, then nothing to control (nothing on, or the party not started), then the server's
- *  `canRoom` (D-02). `part`: the sender's in the song on stage, whose own controls no lock reaches (§5 Singing). */
+ *  `canRoom` (D-02). `part`: the sender's in the song on stage, whose own controls no lock reaches (§5 Singing).
+ *  `gap`: a skip of the intro or a solo, which a joined partner owns (#5676). */
 export function capOf(
 	control: RoomControl,
 	o: {
@@ -20,11 +21,12 @@ export function capOf(
 		started: boolean;
 		part: TurnPart;
 		caps: Partial<Record<RoomControl, Capability>>;
+		gap?: boolean;
 	}
 ): Capability {
 	if (!o.online) return 'offline';
 	if (!o.playing || !o.started) return 'none';
-	if (ownsControl(control, o.part)) return 'yes';
+	if (ownsControl(control, o.part, { gap: o.gap })) return 'yes';
 	return o.caps[control] ?? 'none';
 }
 

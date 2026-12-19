@@ -2,7 +2,8 @@
 // run's T-04 pairs (tests/parity/pairs.spec.ts).
 import { expect, test } from 'bun:test';
 import type { RoomSettings } from '$lib/contract/settings';
-import { buildFixture } from '$lib/server/dev/fixtures';
+import { buildFixture, fixtureLyricDoc } from '$lib/server/dev/fixtures';
+import { gapsOf, spansOf } from '$lib/lyric-gaps';
 import type { Moment, STATES } from '$lib/server/dev/fixture-registry';
 
 const NOW = Date.parse('2026-12-05T21:00:00Z');
@@ -31,6 +32,28 @@ test('`T-04/instrumental` plays on in an instrumental stretch; `T-04/slow` is th
 	expect(room('theo', 'T-04/instrumental').snapshot.now?.state).toBe('instrumental');
 	const slow = room('theo', 'T-04/slow').snapshot;
 	expect(slow.now).toEqual(room('theo', 'T-04').snapshot.now);
+});
+
+test('#5676: the break states serve a doc with a solo, a short break and an outro, and put the playhead in them', () => {
+	const at = (...states: (keyof typeof STATES)[]) => {
+		const r = buildFixture({ at: 'theo', states, overrides: {} }, NOW);
+		const now = r.snapshot.now!;
+		const lines = spansOf(fixtureLyricDoc(now, false, r.breaks));
+		const gap = gapsOf(lines, now.durationSec).find((g) => now.positionSec >= g.from && now.positionSec < g.to);
+		return { r, now, lines, left: gap && gap.to - now.positionSec, next: gap?.next };
+	};
+	const solo = at('T-04/break');
+	expect(solo.r.breaks).toBe(true);
+	expect(solo.left).toBe(24);
+	expect(at('T-04/skipped').left).toBe(4);
+	expect(at('T-04/skipped').r.tv.notices?.[0]).toMatchObject({ key: 'notice.skipGap', what: 'solo' });
+	expect(at('T-04/break-short').left).toBe(9.5);
+	const outro = at('T-04/outro');
+	expect([outro.left, outro.next]).toEqual([32, outro.lines.length]);
+	expect(at('T-04/soon', 'T-04/outro').left).toBe(15);
+	expect(at('T-04/outro', 'T-04/soon').left).toBe(15);
+	// Without a break state the doc is as it was: a line every 4.5 s to the song's end.
+	expect(gapsOf(spansOf(fixtureLyricDoc(room('theo', 'T-04').snapshot.now!)), 9999)).toHaveLength(1);
 });
 
 test('DL-BLD-176: each keeps D-44\'s "near the end" Up next; `next=always` is the opt-in', () => {

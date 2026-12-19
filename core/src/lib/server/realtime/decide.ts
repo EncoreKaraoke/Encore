@@ -66,7 +66,7 @@ export type PlaySettled =
 	| Refused
 	| {
 			ok: true;
-			notice?: { key: NoticeWireKey; turnId: string };
+			notice?: PlayNotice;
 			/** A skip of someone else's song: the turn its Undo (D-38) puts back. */
 			undoFor?: QueueEntry;
 	  };
@@ -77,6 +77,24 @@ const NOTICE: Partial<Record<PlaybackOp['op'], NoticeWireKey>> = {
 	'play.restart': 'notice.restart',
 	'play.skip': 'notice.skip'
 };
+
+/** #5676: the break a `fromGap` names, as `notice.skipGap` says it ("Jo skipped the solo"). */
+export type GapPart = 'intro' | 'solo' | 'outro';
+
+/** The notice an applied op sends the room, naming the turn it touched. */
+export type PlayNotice = { key: NoticeWireKey; turnId: string; what?: GapPart };
+
+/** The notice an applied op sends: a break skip names its part (the gap before line 0 is the intro). */
+function noticeOf(op: PlaybackOp, turnId: string): { notice?: PlayNotice } {
+	if ('fromGap' in op && op.fromGap !== undefined) {
+		// Its Undo says nothing; the room drops the skip's notice instead.
+		if (op.op === 'play.seek' && op.undo) return {};
+		const what = op.op === 'play.skip' ? 'outro' : op.fromGap === 0 ? 'intro' : 'solo';
+		return { notice: { key: 'notice.skipGap', turnId, what } };
+	}
+	const key = NOTICE[op.op];
+	return key ? { notice: { key, turnId } } : {};
+}
 
 /** The engine's command for an op on the turn `now`. */
 function commandOf(op: PlaybackOp, now: string): PlayerCommand {
@@ -110,24 +128,32 @@ function commandOf(op: PlaybackOp, now: string): PlayerCommand {
 const isMine = (turn: QueueEntry | undefined, actor: string) => !!turn && turnRole(turn, actor) !== null;
 
 /** Does the sender send `op` as the turn's own? Its singer, always. A joined partner for D-37's Start and the song's
- *  key and guide, which are theirs on stage too (DL-BLD-188, superseding DL-OWN-11 there): never locked for them.
- *  End song and the transport stay the singer's, so for those the partner is the room. */
+ *  key and guide, which are theirs on stage too (DL-BLD-188, superseding DL-OWN-11 there), and an intro or solo skip
+ *  (#5676): never locked for them (`ownsControl`). End song, the outro and the transport stay the singer's, so for
+ *  those the partner is the room. */
 function sendsAsOwner(op: PlaybackOp, room: PlayRoom, actor: string): boolean {
 	const role = room.turn ? turnRole(room.turn, actor) : null;
 	if (role === 'singer') return true;
 	if (role === 'partner' && op.op === 'play.resume' && room.awaitsStart && turnRight('start', role)) return true;
-	const control = controlOf(op.op);
-	return !!control && ownsControl(control, role);
+	// #5676: an intro or solo skip (and its Undo) lands in a gap; the outro's `play.skip` is not one.
+	const at = { gap: op.op === 'play.seek' && op.fromGap !== undefined };
+	const control = controlOf(op.op, at);
+	return !!control && ownsControl(control, role, at);
 }
 
 /** #5676 Skip a break: an op with `fromGap` checked against the gap it names, the same rule the phones show Skip by
  *  (`lyric-gaps.ts`). Stale unless the playhead is still in that gap with more than `SKIP_TAKEN_SEC` of it left. A seek
  *  lands where the server says; the outro has no line to land before, so its skip is `play.skip`, which ends the song
- *  under Who can skip (a seek past the last line would park the song at its end instead, #4538). */
+ *  under Who can skip (a seek past the last line would park the song at its end instead, #4538). A seek's Undo
+ *  (`undo`) goes back within the same gap, while the playhead hasn't reached its next line; the phone floors `toSec`. */
 function breakSkip(room: PlayRoom, op: PlaybackOp): PlaybackOp | Refused {
 	if (!('fromGap' in op) || op.fromGap === undefined) return op;
 	const b = room.breaks;
 	const gap = b ? skipGap(b.lines, b.durationSec, op.fromGap) : null;
+	if (op.op === 'play.seek' && op.undo) {
+		if (!b || !gap || b.positionSec < gap.from || b.positionSec >= gap.to) return { ok: false, code: 'stale' };
+		return op.toSec >= Math.floor(gap.from) && op.toSec < gap.to ? op : { ok: false, code: 'bad_request' };
+	}
 	if (!b || !gap || !inGap(gap, b.positionSec, SKIP_TAKEN_SEC)) return { ok: false, code: 'stale' };
 	if ((op.op === 'play.skip') !== (gap.next === b.lines.length)) return { ok: false, code: 'bad_request' };
 	return op.op === 'play.seek' ? { ...op, toSec: skipLanding(gap, b.onsetsMs) } : op;
@@ -169,8 +195,7 @@ export function settle(room: PlayRoom, op: PlaybackOp, actor: string, start: boo
 	if (!stage && !after.stage) return { ok: false, code: 'stale' };
 	// #4641, #4698: a resume or restart that left the song in its intro played nothing, so the room hears no notice.
 	if (start || ((op.op === 'play.resume' || op.op === 'play.restart') && after.backInIntro)) return { ok: true };
-	const key = NOTICE[op.op];
-	const notice = key && stage ? { notice: { key, turnId: stage } } : {};
+	const notice = stage ? noticeOf(op, stage) : {};
 	// Your own song, or your own turn started next: that isn't undone, so no token (R3-01 `hskip`, #4639).
 	if (op.op !== 'play.skip' || !turn || isMine(turn, actor) || isMine(after.successor, actor))
 		return { ok: true, ...notice };

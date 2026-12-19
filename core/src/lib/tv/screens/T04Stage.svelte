@@ -167,9 +167,10 @@
 	let count = $state<number | null>(null);
 	let engine = $state.raw<LyricsEngine | null>(null);
 	// #5004: the server only says playing or paused; a playing song in a lyric gap of 8 s or more is Instrumental, its
-	// countdown the engine's `count` (TV-25). `current` is then the next line to sing.
+	// countdown the engine's `count` (TV-25). `current` is then the next line to sing, or past the last in the outro
+	// (DL-BLD-197), which the engine counts only when it is 8 s or more.
 	const stageNow = $derived(
-		now?.state === 'playing' && count !== null && lines && longGap(lines, current)
+		now?.state === 'playing' && count !== null && lines?.length && (longGap(lines, current) || current === lines.length)
 			? { ...now, state: 'instrumental' as const }
 			: now
 	);
@@ -247,6 +248,7 @@
 					},
 					// A fix's kept line takes its new times as the stage moves on from it (#3779).
 					onLines: (l) => (lines = [...l]),
+					durationSec: untrack(() => tv.now?.durationSec ?? 0),
 					onCheck: untrack(() => onCheck)
 				});
 				drop();

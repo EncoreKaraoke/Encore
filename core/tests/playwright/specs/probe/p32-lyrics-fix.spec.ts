@@ -29,6 +29,9 @@ test.use({
 /** T-04's sung line. The stage shows only the lines around it, so a row's place in the song is read off its words:
  *  a fix's line i is "<mark> i words", and the automatic words are the fake worker's nine, one per line. */
 const CUR = `${SEL.tvLyricRow}[data-role="cur"]:not(.instrumental)`;
+/** DL-BLD-197: in the outro (an Instrumental row with no line after it) the last sung line is the row above it. */
+const OUTRO_LAST = `${SEL.tvLyricRow}[data-role="prev"]`;
+const AHEAD = `${SEL.tvLyricRow}:is([data-role="next"], [data-role="far"])`;
 const AUTO = ['Sing', 'along', 'with', 'the', 'tone', 'now', 'here', 'we', 'go'];
 
 const GRID = 0.8;
@@ -82,11 +85,13 @@ type WithP32 = { p32: P32Page };
 /** Installs `window.p32` before the TV's app runs. */
 async function installReaders(tv: Page): Promise<void> {
 	await tv.addInitScript(
-		({ curSel, auto }) => {
+		({ curSel, outroSel, aheadSel, auto }) => {
 			const media = () => [...((window as unknown as { __encMedia?: Set<HTMLMediaElement> }).__encMedia ?? [])];
 			(window as unknown as WithP32).p32 = {
 				cur() {
-					const el = document.querySelector(curSel);
+					const el =
+						document.querySelector(curSel) ??
+						(document.querySelector(aheadSel) ? null : document.querySelector(outroSel));
 					const text = [...(el?.querySelectorAll('.ly-base') ?? [])]
 						.map((r) => r.textContent ?? '')
 						.join(' ')
@@ -102,7 +107,7 @@ async function installReaders(tv: Page): Promise<void> {
 				allPaused: () => media().every((m) => m.paused)
 			};
 		},
-		{ curSel: CUR, auto: AUTO }
+		{ curSel: CUR, outroSel: OUTRO_LAST, aheadSel: AHEAD, auto: AUTO }
 	);
 }
 
@@ -383,8 +388,9 @@ test('#1299 an Undo to words that end before the playhead lands mid-song, at the
 	// short gaps, within the 10 s fallback (FIX_WAIT_MAX_MS) and a line, as docs/FRONTEND.md#lyrics-fixes says (#2222).
 	await expect(rowsOf(tv, 'fixed')).toHaveCount(0, { timeout: 12_000 });
 	expect(await position(), 'the Undo waited for the song').toBeLessThan(undoneAt + 12);
-	// The automatic words are back, their last line held as the current row, and the page shifted nothing.
-	await expect(tv.locator(CUR)).toBeAttached();
+	// The automatic words are back, their last line held above the outro's Instrumental row (DL-BLD-197), and the page
+	// shifted nothing.
+	await expect.poll(() => tv.evaluate(() => (window as unknown as WithP32).p32.cur()?.text)).toBe(AUTO.at(-1));
 	await tv.waitForTimeout(1_000);
 	const all = await samples(tv);
 	expect(all.some((s) => s.rows === 9) && all.some((s) => s.rows === 45), 'the sampler saw the swap').toBe(true);

@@ -193,7 +193,15 @@ function ownerToast(n: RoomNotice, mine: ReadonlyMap<string, string>): void {
 	if (!kind) return;
 	const by = party.people.get(n.by.singerId)?.firstName ?? t.state.someone;
 	const title = party.songs.get(mine.get(n.turnId!) ?? '')?.title ?? '';
-	toast.info(kind === 'removedYours' ? t.notice.phone.removedYours(by, title) : t.notice.phone.skippedYours(by));
+	// shortcut: a break skip's toast has no Undo here (G-24 §5 asks one for the intro and a solo); the skipper's phone
+	// has it. Add one once this phone keeps the playhead from before the skip.
+	toast.info(
+		kind === 'removedYours'
+			? t.notice.phone.removedYours(by, title)
+			: kind === 'skippedGap'
+				? t.notice.phone.skippedGap(by, n.what)
+				: t.notice.phone.skippedYours(by)
+	);
 }
 
 const nameOf = (id: string) => party.people.get(id)?.firstName ?? t.state.someone;

@@ -161,6 +161,9 @@ test('AR-39 / DL-BLD-25: every wire notice key has a sentence on the phone and t
 // Every `what` the server sends (03 D-01, D-02, D-05, D-09, D-28), on both surfaces; a 4th entry is the TV's own wording.
 const WIRE_CASES: [string, { by: string; what?: string; name?: string }, string, string?][] = [
 	['notice.join', { by: 'Sam' }, 'Sam joined'],
+	['notice.skipGap', { by: 'Jo', what: 'intro' }, 'Jo skipped the intro'],
+	['notice.skipGap', { by: 'Jo', what: 'solo' }, 'Jo skipped the solo'],
+	['notice.skipGap', { by: 'Jo', what: 'outro' }, 'Jo skipped the outro'],
 	['notice.line', { by: 'Sam', what: 'move' }, 'Sam changed the order'],
 	['notice.line', { by: 'Sam', what: 'remove', name: 'Priya' }, "Sam took Priya's song out"],
 	['notice.line', { by: 'Sam', what: 'play-next', name: 'Priya' }, "Sam moved Priya's song up"],
