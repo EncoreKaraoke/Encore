@@ -12,8 +12,7 @@
 	import { noteOpener, returnFocus, type Opener } from './sheet-focus';
 	import DotLine from '$lib/components/enc/DotLine.svelte';
 	import { toast } from '$lib/ui/toast';
-	import { party } from '$lib/party/store.svelte';
-	import { offlineNow } from '$lib/party/connection-banner.svelte';
+	import { roomStatus } from '../room-status';
 	import ConnChip from '$lib/components/enc/disclosure/ConnChip.svelte';
 
 	interface Props {
@@ -63,7 +62,8 @@
 
 	const wide = $derived(layout.size === 'wide');
 	// The banner's own offline (S-01): connecting at boot isn't, so a page with no room socket never shows the chip.
-	const offline = $derived(offlineNow(party.connection));
+	const room = roomStatus();
+	const offline = $derived(room.offline);
 	const titleId = $props.id();
 	let heading = $state<HTMLElement | null>(null);
 	let content = $state<HTMLElement | null>(null);

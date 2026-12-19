@@ -3,7 +3,7 @@
   offline (the S-01 banner says why). The content replaces the blocks in the same boxes. -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { party } from '$lib/party/store.svelte';
+	import { roomStatus } from '../room-status';
 	import { useDelayed } from './useDelayed.svelte';
 	import SlowLine from './SlowLine.svelte';
 	import SkeletonRows from './SkeletonRows.svelte';
@@ -41,7 +41,8 @@
 		offline,
 		children
 	}: LoadingProps = $props();
-	const isOffline = $derived(offline ?? party.connection !== 'online');
+	const room = roomStatus();
+	const isOffline = $derived(offline ?? room.connection !== 'online');
 
 	const shown = useDelayed(() => pending);
 	// When this wait began, so the slow line counts its 5 s from the start, not from the first block.

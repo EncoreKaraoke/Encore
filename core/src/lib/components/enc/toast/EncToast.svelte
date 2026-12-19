@@ -9,9 +9,10 @@
 	import { t } from '$lib/copy';
 	import { dismiss, hold, replace, sayFailed, sayUndone, type ToastContent } from './toast';
 	import { sendUndo } from './undo';
-	import { party } from '$lib/party/store.svelte';
+	import { roomStatus } from '../room-status';
 
 	let { id, content }: { id: string; content: ToastContent } = $props();
+	const room = roomStatus();
 
 	// S-05 §6: a toast never takes focus; when it closes with focus inside, focus goes back where it was before Tab
 	// moved in, else to the page's first heading.
@@ -65,7 +66,7 @@
 
 	// S-05 §6: offline, an Undo that needs the box is disabled with the reason; nothing is queued.
 	const waits = $derived(
-		content.kind === 'undo' && party.connection !== 'online' && !(content.op?.kind === 'local' && content.op.offline)
+		content.kind === 'undo' && room.connection !== 'online' && !(content.op?.kind === 'local' && content.op.offline)
 	);
 	const waitId = $props.id();
 
@@ -74,7 +75,7 @@
 		content.kind === 'undo' &&
 			content.op?.kind === 'line' &&
 			content.op.onStage !== undefined &&
-			content.op.onStage !== (party.now?.turnId ?? null)
+			content.op.onStage !== room.onStage
 	);
 	// An Undo that went through is done: a skip's Undo moves the stage itself, which is no reason to say too late (#5147).
 	let undone = $state(false);
@@ -112,7 +113,7 @@
 	class="enc-toast"
 	data-region="toast"
 	data-kind={content.kind}
-	data-host={party.me?.isHost ? '' : undefined}
+	data-host={room.isHost ? '' : undefined}
 	onkeydown={(e) => {
 		if (e.key !== 'Escape') return;
 		e.stopPropagation();
