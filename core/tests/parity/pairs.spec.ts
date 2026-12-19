@@ -584,14 +584,8 @@ const S04_WIDE_SKELETON =
 	"wide, each loading shelf fills the shelves' one-row grid; the prototype's draws 3 tiles (S-04, #4990)";
 /** Phone and admin pairs that differ on purpose at a viewport, with the reason: expected to fail, as TV_KNOWN's. */
 const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>>> = {
-	// Box group pairs whose only difference is StatusChip's plate, a little taller than the prototype's bare word, so
-	// each row holding one is too and the page below it moves (each passes with the plate drawn bare). The others still
-	// differ in more and stay red.
-	// A portrait tablet (t768) has the phone shell and 1024 the laptop's (00-shell), so each mark there is its shell's.
-	"A-06 Default (Kai's song being made)": { p390: ADMIN_STATUS, t768: ADMIN_STATUS },
+	// StatusChip's plate (ADMIN_STATUS) is a part mark (PART_MARKS); these are each pair's own differences.
 	'A-06 A song failed tonight': {
-		p390: ADMIN_STATUS,
-		t768: ADMIN_STATUS,
 		w1024: A06_LAST_TRY,
 		w1280: `${CHIP_COLUMN}; ${A06_LAST_TRY}, at 1280 too past the chip column; ${ADMIN_STATUS}`
 	},
@@ -601,17 +595,9 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// w1280 matches since the lock took .iconb's fill and edge (#5167).
 	'A-15 default': { t768: CHIP_COLUMN, w1024: CHIP_COLUMN },
 	'A-14 plain http:': { t768: A14_FORGET, w1024: A14_FORGET },
-	'A-06 Worker offline': { p390: ADMIN_STATUS, t768: ADMIN_STATUS },
-	'A-06 Model missing': { p390: ADMIN_STATUS, t768: ADMIN_STATUS },
-	'A-06 Storage low': { p390: ADMIN_STATUS, t768: ADMIN_STATUS },
-	'A-06 Plain http': { p390: ADMIN_STATUS, t768: ADMIN_STATUS },
-	'A-06 Hidden for the room': { p390: ADMIN_STATUS, t768: ADMIN_STATUS },
-	'A-06 A guest asked': { p390: ADMIN_STATUS, t768: ADMIN_STATUS },
-	// The phones where the header's plate moves the page enough to fail (each passes with the plate drawn bare).
-	'A-08 CPU worker, all default': { p390: ADMIN_STATUS, t768: ADMIN_STATUS, w1024: A08_READOUT },
-	'A-08 Model missing': { p320: ADMIN_STATUS, p390: ADMIN_STATUS, w1440: A08_READOUT },
+	'A-08 CPU worker, all default': { w1024: A08_READOUT },
+	'A-08 Model missing': { w1440: A08_READOUT },
 	'A-11 Reports': { p390: A11_CHIP, w1024: A11_CHIP, w1280: A11_CHIP, w1440: A11_CHIP },
-	'A-23 Failures': { p390: ADMIN_STATUS, t768: ADMIN_STATUS, w1024: ADMIN_STATUS, w1280: ADMIN_STATUS },
 	'A-23 Laptop, 7 days': { w1280: A23_RANGE_TRACK },
 	'A-18 Deleted / unknown': { p390: A18_BACK, t768: A18_BACK, w1024: A18_BACK, w1280: A18_BACK },
 	'A-04 Key form': { p390: A04_SHOW },
@@ -653,10 +639,7 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 		w1440: G30_FIRST
 	},
 	'G-29 packed (long names)': { p320: G29_ROWS, w1024: BAR_FIRST },
-	// G-27's drawer pairs: the app opens the song card at the drawer's first snap (C-DRW-01, snaps.ts).
-	'G-27 Accordion closed': { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
-	// Wide, the rail stays while you sing (DL-BLD-202), as the prototype's does, so these pass there.
-	"G-27 Singer's ripple": { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
+	// G-27's drawer pairs open the song card at its first snap (G27_SNAP, a part mark: PART_MARKS).
 	"G-27 Singer's ripple 2": {
 		p390: SING_START,
 		p320: SING_START,
@@ -670,10 +653,6 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'G-27 Pill Clap': {
 		p390: '#3295\'s parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1), so the bar sits 18 px higher than the prototype\'s; its status line also spaces "here" and sets the apostrophe in "What\'ll" a few pixels apart'
 	},
-	// H-05's song card is the drawer's, opened at its first snap as G-27's.
-	'H-05 Song card, no host': { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
-	'H-05 Someone else host, Skip locked': { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
-	'H-05 Your own song (End song)': { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
 	'H-05 Your own song (End song) 2': {
 		p390: SING_START,
 		p320: SING_START,
@@ -872,11 +851,6 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'G-23 On deck, after Priya & Mina': G23_KNOWN,
 	'G-23 No partner yet (open duet unclaimed)': G23_KNOWN,
 	'G-23 On deck, nobody singing ("As soon as the TV is ready")': G23_KNOWN,
-	// shortcut: marked until the bar clip covers G-22. Waiting's actions are pinned above the bar too (AT-01), where
-	// the prototype's sit in the page's flow.
-	'G-22 Waiting, 3rd': { p390: G22_BAR, p320: G22_BAR, t768: G22_BAR },
-	'G-22 Waiting, 2nd': { p390: G22_BAR, p320: G22_BAR, t768: G22_BAR },
-	'G-22 Waiting, packed (8th, long names)': { p390: G22_BAR, p320: G22_BAR, t768: G22_BAR },
 	// shortcut: marked until the bar clip covers G-34. Save picture is pinned above the bar (the prototype's `.go.stick`).
 	...Object.fromEntries(
 		[
@@ -918,8 +892,6 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 		t768: C14_PROTO,
 		w1280: C14_PROTO
 	},
-	// C-24's drawer pair opens the song card as G-27's do.
-	'C-24 Locked control in place (drawer)': { p390: G27_SNAP, p320: G27_SNAP, t768: G27_SNAP },
 	// The confirm the prototype opens by hash, cold (a fixture state in the app, AR-34).
 	'C-13 Delete confirm': { p390: C13_CONFIRM, p320: C13_CONFIRM, t768: C13_CONFIRM, w1280: C13_CONFIRM },
 	// The phones' and tablet's match since the lean sheet (#3749).
@@ -1033,6 +1005,63 @@ for (const k of [
 // matches wherever it did before (its 320 mark, G29_ROWS, is older).
 const ONE_SIZE = '#5848 one text size (owner ruling Dec 18): Bigger text row removed; the prototype still draws it';
 PHONE_KNOWN['G-35 Default (can buzz)'] = { p390: ONE_SIZE, p320: ONE_SIZE, t768: ONE_SIZE, w1024: ONE_SIZE };
+
+/** #5852 PR 13: a part that draws differently from the prototype's wherever it shows, marked once. Each mark names
+ *  the part, why, and the pairs (with their sizes) that render it where it moves the page enough to fail; a pair's
+ *  own PHONE_KNOWN mark at a size comes first. A pair that renders the part and passes isn't listed. */
+const PART_MARKS: { part: string; why: string; runs: [string, (keyof typeof VIEWPORTS)[]][] }[] = [
+	{
+		// StatusChip's plate is a little taller than the prototype's bare word, so each row holding one is too and the
+		// page below it moves (each passes with the plate drawn bare). A portrait tablet (t768) has the phone shell and
+		// 1024 the laptop's (00-shell), so each size here is its shell's.
+		part: 'StatusChip and ErrorLine (00-shell §6)',
+		why: ADMIN_STATUS,
+		runs: [
+			["A-06 Default (Kai's song being made)", ['p390', 't768']],
+			['A-06 A song failed tonight', ['p390', 't768']],
+			['A-06 Worker offline', ['p390', 't768']],
+			['A-06 Model missing', ['p390', 't768']],
+			['A-06 Storage low', ['p390', 't768']],
+			['A-06 Plain http', ['p390', 't768']],
+			['A-06 Hidden for the room', ['p390', 't768']],
+			['A-06 A guest asked', ['p390', 't768']],
+			// The phones where the header's plate moves the page enough to fail.
+			['A-08 CPU worker, all default', ['p390', 't768']],
+			['A-08 Model missing', ['p320', 'p390']],
+			['A-23 Failures', ['p390', 't768', 'w1024', 'w1280']]
+		]
+	},
+	{
+		// The app opens the song card at the drawer's first snap (C-DRW-01, snaps.ts). Wide, the rail stays while you
+		// sing (DL-BLD-202), as the prototype's does, so these pass there.
+		part: "the drawer's song card",
+		why: G27_SNAP,
+		runs: [
+			['G-27 Accordion closed', ['p390', 'p320', 't768']],
+			["G-27 Singer's ripple", ['p390', 'p320', 't768']],
+			['H-05 Song card, no host', ['p390', 'p320', 't768']],
+			['H-05 Someone else host, Skip locked', ['p390', 'p320', 't768']],
+			['H-05 Your own song (End song)', ['p390', 'p320', 't768']],
+			['C-24 Locked control in place (drawer)', ['p390', 'p320', 't768']]
+		]
+	},
+	{
+		// shortcut: marked until the bar clip covers G-22. Waiting's actions are pinned above the bar too (AT-01),
+		// where the prototype's sit in the page's flow.
+		part: "the Now bar, with Waiting's actions pinned above it",
+		why: G22_BAR,
+		runs: [
+			['G-22 Waiting, 3rd', ['p390', 'p320', 't768']],
+			['G-22 Waiting, 2nd', ['p390', 'p320', 't768']],
+			['G-22 Waiting, packed (8th, long names)', ['p390', 'p320', 't768']]
+		]
+	}
+];
+/** Each part-marked run (`${pair} @${vp}`) and its part's reason. */
+const PART_MARKED = new Map(
+	PART_MARKS.flatMap(({ why, runs }) => runs.flatMap(([k, vps]) => vps.map((vp) => [`${k} @${vp}`, why] as const)))
+);
+const partMarked = (key: string) => PART_MARKS.some(({ runs }) => runs.some(([k]) => k === key));
 
 /** Pairs that differ today, each with the issue that owns the fix: expected to fail (`test.fail`), so a fix that
  *  makes one pass fails the run until its line goes. */
@@ -1660,7 +1689,7 @@ function marksOf(pair: Pair, part: ReturnType<typeof partOf>, { vp, panel }: Run
 				: axisKnown.why
 			: axis
 				? undefined
-				: (partKnown ?? PHONE_KNOWN[key]?.[vp]);
+				: (partKnown ?? PHONE_KNOWN[key]?.[vp] ?? PART_MARKED.get(`${key} @${vp}`));
 	return { axisKnown, known };
 }
 
@@ -1759,7 +1788,7 @@ test('every run only the matrix makes of a pair marked at 100 % has a mark or a 
 	const used = new Map<number, Set<string>>();
 	for (const pair of PAIRS) {
 		const key = `${pair.screen} ${pair.name}`;
-		if (!pair.app || !PHONE_KNOWN[key]) continue;
+		if (!pair.app || !(PHONE_KNOWN[key] || partMarked(key))) continue;
 		const gated = AT_PAIRS[key];
 		const named = `${gated ? `${gated.at}: ` : ''}${key}`;
 		const sized = gated?.sizes ? { ...pair, viewports: gated.sizes } : pair;
@@ -1777,6 +1806,36 @@ test('every run only the matrix makes of a pair marked at 100 % has a mark or a 
 		runs.filter((r) => !used.get(i)?.has(r)).map((r) => `${p} ${r}`)
 	);
 	expect(stale, 'MATRIX_UNMARKED rows whose runs are all marked now, or no longer matrix runs').toEqual([]);
+});
+
+// #5852 PR 13: a part's reason lives in its part mark alone, and each run it lists is one the pair makes.
+test('each part mark lists runs its pairs make, once, and no pair repeats its reason', () => {
+	const whys = new Set(PART_MARKS.map(({ why }) => why));
+	const repeated = Object.entries(PHONE_KNOWN).flatMap(([k, row]) =>
+		Object.entries(row)
+			.filter(([, why]) => whys.has(why))
+			.map(([vp]) => `${k} @${vp}`)
+	);
+	expect.soft(repeated, 'PHONE_KNOWN rows that repeat a part mark: list the run in PART_MARKS').toEqual([]);
+	const listed = PART_MARKS.flatMap(({ runs }) => runs.flatMap(([k, vps]) => vps.map((vp) => `${k} @${vp}`)));
+	const twice = listed.filter((r, i) => listed.indexOf(r) !== i);
+	expect.soft(twice, 'runs listed twice').toEqual([]);
+	const shadowed = PART_MARKS.flatMap(({ runs }) =>
+		runs.flatMap(([k, vps]) => vps.filter((vp) => PHONE_KNOWN[k]?.[vp]).map((vp) => `${k} @${vp}`))
+	);
+	expect.soft(shadowed, "part-marked runs the pair's own PHONE_KNOWN mark already covers").toEqual([]);
+	const made = new Set(
+		PAIRS.flatMap((pair) => {
+			const key = `${pair.screen} ${pair.name}`;
+			const gated = AT_PAIRS[key];
+			const sized = gated?.sizes ? { ...pair, viewports: gated.sizes } : pair;
+			return [...runsOf(sized, PAIR_AXES[pair.screen]), ...matrixOnlyRuns(sized)]
+				.filter((run) => !run.panel)
+				.map((run) => `${key} @${run.vp}`);
+		})
+	);
+	const unmade = listed.filter((r) => !made.has(r));
+	expect(unmade, 'part-marked runs no pair makes').toEqual([]);
 });
 
 /** `ui:words`: each phone and TV screen's first state the app draws without a step. */
