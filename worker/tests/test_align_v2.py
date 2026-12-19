@@ -1823,16 +1823,17 @@ def test_the_trail_records_the_ends_the_clamp_pulled_back(rig: Rig, monkeypatch:
 
 def test_a_bracketed_group_is_copied_to_backing_and_its_host_line_is_unchanged(rig: Rig) -> None:
     """#5819 phase 1: `(home)` becomes the line's `backing` entry with its own word's times, and nothing else
-    in the document moves. A sheet with no brackets gets no `backing` key on any line."""
+    in the document moves. An untagged sheet with no brackets gets no `backing` or `voice` key at all."""
     impl, _aligner, _trail, job, audio, tmp = rig
     plain = doc_of(tmp, asyncio.run(impl.time_text(request(job, audio, timed=False))))
-    assert not any("backing" in line for line in plain["lines"])
+    assert not any("backing" in line or "voice" in line for line in plain["lines"])
     base = request(job, audio, timed=False)
     texts = [str(s["text"]) for s in base.text.segments]
     texts[3] = "carry me (home)"
-    segments = tuple({"text": text} for text in texts)
+    segments = tuple({"text": text, **({"voice": "F"} if n == 1 else {})} for n, text in enumerate(texts))
     bracketed = replace(base, text=replace(base.text, segments=segments))
     doc = doc_of(tmp, asyncio.run(impl.time_text(bracketed)))
+    assert [line.get("voice") for line in doc["lines"][:3]] == [None, "F", None], "the sheet's tag"
     host = doc["lines"][3]
     home = host["words"][-1]
     entry = {"text": "home", "start": home["start"], "end": home["end"], "timing": "aligned"}

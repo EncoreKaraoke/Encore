@@ -255,6 +255,30 @@ def test_every_other_field_on_a_segment_is_carried_through_untouched() -> None:
     assert got[0] == {"text": "hi", "start": 1.0, "end": 2.0, "part": "b"}
 
 
+def test_a_duet_sheets_singer_tag_becomes_the_lines_voice_and_is_not_sung() -> None:
+    """#5819 phase 1: LRC's `M:` / `F:` / `D:` and WebVTT's `<v Name>` are kept as `voice`, out of the text
+    and, in lockstep, out of the word list. Idempotent, and a colon that is lyric stays."""
+    words = ({"word": "F:", "start": 1.0}, {"word": "hello", "start": 1.2})
+    got = clean_segments(
+        [
+            {"text": "M: I love you", "start": 1.0},
+            {"text": "F: hello", "start": 2.0, "words": words},
+            {"text": "<v Esme>It's me</v>", "start": 3.0},
+            {"text": "Baby: I love you", "start": 4.0},
+            {"text": "D:", "start": 5.0},
+        ]
+    )
+    assert [(s["text"], s.get("voice")) for s in got] == [
+        ("I love you", "M"),
+        ("hello", "F"),
+        ("It's me", "Esme"),
+        ("Baby: I love you", None),
+        ("D:", None),
+    ]
+    assert got[1]["words"] == ({"word": "hello", "start": 1.2},)
+    assert clean_segments(got) == got
+
+
 def test_an_empty_input_yields_an_empty_result_rather_than_raising() -> None:
     assert clean_segments([]) == ()
     assert clean_segments([{"text": ""}, {"text": "♪"}, {}]) == ()
