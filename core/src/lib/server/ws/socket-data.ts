@@ -5,8 +5,7 @@ import type { ServerWebSocket } from 'bun';
 import type { TvShow } from '../../contract';
 import type { PhoneRoom, TvSnapshot } from '../../contract/state';
 import type { PersonRef } from '../../contract/roles';
-import type { createFrameCoalescer } from '../realtime/frame-coalescer';
-import type { SnapshotPacer } from '../realtime/ring';
+import type { createFrameCoalescer, SnapshotPacer } from '../realtime';
 
 /** The singer a socket stands for, from its cookie's: none for a TV (#2320), so a /tv in a browser that also joined as a
  *  guest is no viewer and counts nobody as here. */

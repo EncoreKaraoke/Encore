@@ -1,58 +1,62 @@
 // What every phone and TV socket shares: the D-01 envelope (hello, hb, resync, cmd), the delta ring, the room
-// broadcast as per-socket deltas with surprise redaction, and presence. See docs/SERVER.md#the-socket-protocol.
+// broadcast as per-socket deltas with surprise redaction. Ops are `room-ops.ts`, presence `room-presence.ts`.
+// See docs/SERVER.md#the-socket-protocol.
 
 import type { Server } from 'bun';
-import { graceMsOf, LEFT_CLOSE_CODE, type ServerEvent } from '../../contract';
+import type { ServerEvent } from '../../contract';
 import { parseClientFrame, type RoomNotice, type ServerFrame } from '../../contract/socket';
 import type { Cheers, Delta, Phase, PhoneCheers, PhoneRoom, RoomSnapshot, TvSnapshot } from '../../contract/state';
 import { buildHubDeps, forActor, serverHub, setPublish, type EncoreApp } from '../app';
 import type { RoomOutbox } from '../ports/room-outbox';
 import { guarded } from '../guarded';
-import { createCheers } from '../realtime/cheers';
 import {
+	BEAT_REFRESH_MS,
+	broadcastTopicFor,
+	buildRoomSnapshot,
 	cheerCap,
-	hasPendingSongs,
-	locksEdge,
+	createCheers,
+	createFrameCoalescer,
+	deltasFor,
+	DeltaRing,
+	diffSnapshots,
+	hiddenFrom,
+	isResumed,
+	leadInEndsAt,
 	onStageOf,
-	sameMembership,
+	phoneCheers,
+	phoneRoomOf,
+	reconcileOnReady,
+	redactFor,
+	resumeWait,
+	SnapshotPacer,
 	songOverdueOf,
-	tonightOf,
-	youUpMissedOf,
+	StageBeat,
+	StageLyrics,
+	syncEvent,
+	warmLeadIn,
+	withoutEnd,
 	youUpPeople,
 	youUpStart,
-	type Membership
-} from '../realtime/room-rules';
+	type HubDeps,
+	type PhaseStep,
+	type Sync
+} from '../realtime';
 import { createRoomTv } from './room-tv';
-import { phoneRoomOf, withoutEnd } from '../realtime/phone-view';
 import { accountsOf } from '../singers/me';
-import { createFrameCoalescer } from '../realtime/frame-coalescer';
-import type { PhaseStep } from '../realtime/phases';
 import type { PersonRef } from '../../contract/roles';
-import { AWAY_AFTER_MS } from '../realtime/presence';
-import { syncEvent, type HubDeps } from '../realtime/hub';
 
 import { createRoomOps } from './room-ops';
-import { callingNow, isResumed, leadInEndsAt, reconcileOnReady, resumeWait } from '../realtime/player';
-import { warmLeadIn } from '../realtime/lead-in';
-import { DeltaRing, SnapshotPacer } from '../realtime/ring';
-import { deltasFor, diffSnapshots, phoneCheers } from '../realtime/room-diff';
-import { buildRoomSnapshot, type Sync } from '../realtime/room-snapshot';
-import { BEAT_REFRESH_MS, StageBeat } from '../realtime/beat';
-import { StageLyrics } from '../realtime/stage-lyrics';
+import { createRoomPresence } from './room-presence';
 import { visualKey } from '../media/paths';
-import { broadcastTopicFor, subscribeTopicFor, tvTopicFor } from '../realtime/room-scope';
-import { SingerSockets } from '../realtime/singer-sockets';
-import { keepSeatOrEnd, phoneCap } from '../singers/join';
+import { phoneCap } from '../singers/join';
 import { featureForPhase } from '../crates/featured';
-import { hiddenFrom, redactFor } from '../realtime/surprise';
 import { previousCodeOf } from '../tv/tv-snapshot';
 import { phaseAsk } from '../tv/holds';
 import { nextPlayable } from '../rotation';
 import type { FixtureTv } from '../fixture-tv';
 import { diffTv } from '../tv/tv-diff';
 import { createTvNotices } from '../tv/tv-notices';
-import { sweepRoomCode } from '../rooms/code';
-import { hostLocksOpen, hostNow } from '../rooms/room-gate';
+import { hostNow } from '../rooms/room-gate';
 import { inviteViews } from '../rooms/handover';
 import { boxWarnings, forGuest } from '../checks/build';
 import { recapNow } from '../nights/recap';
@@ -78,9 +82,6 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	// What the TV shows of each notice, for 5 s and across a reload (D-21).
 	const tvNotices = createTvNotices(() => app.now());
 
-	// A Leave reaches every socket of the leaver, not just the tab that asked (src/lib/server/realtime/singer-sockets.ts).
-	const singerSockets = new SingerSockets<Ws>();
-	const releaseSinger: RoomOutbox['releaseSinger'] = (singerId) => singerSockets.release(singerId);
 	// An event for one person's phones only, such as a host invite (D-02).
 	// An event goes as the room's own do: after the command's broadcast, and after the socket's waiting deltas (#5731).
 	const toSinger: RoomOutbox['toSinger'] = (singerId, frame) => {
@@ -103,8 +104,6 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		}
 	};
 
-	// Every phone and TV socket, so each gets the room as its viewer may see it (#1463).
-	const roomSockets = new Set<Ws>();
 	function redactedFor(ws: Ws, e: ServerEvent | null): ServerEvent[] {
 		if (!e) return [];
 		return redactFor(e, state.entries, ws.data.singerId, app.mediaById);
@@ -124,6 +123,10 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	const sendSnapshot = (ws: Ws, epoch: string, rev: number, room: PhoneRoom | TvSnapshot) =>
 		send(ws, { t: 'snapshot', epoch, rev, room, ...(servedBuild.version && { build: servedBuild.version }) });
 
+	// Who is in the room: its sockets, here and away, the quiet host's locks and T-03's call (`room-presence.ts`).
+	const presence = createRoomPresence({ app, broadcast, roomChanged, sendEvent });
+	const { sockets: roomSockets, singerSockets, releaseSinger, refreshMembership, youUpMissed } = presence;
+
 	// D-26: the song on stage's beat, read once per song; it goes out with the next broadcast once it is in.
 	const stageBeat = new StageBeat({
 		read: async (id) => {
@@ -138,16 +141,6 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		return body ? new Response(body).json() : null;
 	});
 
-	// #5161: whether T-03 calls the singer moves with their phones' Start, not only with the room's state, so a phone's
-	// hello or close that turns it rebroadcasts (`callTurned`).
-	const callDeps = {
-		state,
-		showsStart: (ids: string[]) => showsStartIn(roomSockets, ids),
-		singerAway: (id: string) => app.presence.awaySinceOf(id, app.now()) !== undefined
-	};
-	function callTurned(was: boolean): void {
-		if (callingNow(callDeps) !== was) broadcast(null);
-	}
 	/** What every viewer's snapshot reads alike, read once per broadcast and shared by its sockets (#2315). */
 	type RoomFacts = Omit<Parameters<typeof buildRoomSnapshot>[2], 'viewer'>;
 	function roomFacts(): RoomFacts {
@@ -157,7 +150,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		stageLyrics.load(onStageMedia);
 		// The totals and each phone's own songs (D-17). Away people are still in the room, so going away moves no recap
 		// (one delta per here/away move, D-20).
-		const recap = recapNow(app, membership.here.length + membership.away.length);
+		const { here, away } = presence.membership();
+		const recap = recapNow(app, here.length + away.length);
 		// Read once per song per broadcast: every socket's view asks the same question.
 		const failed = new Map<string, boolean>();
 		const songFailed = (id: string) => failed.get(id) ?? failed.set(id, failedTonight(app, id)).get(id)!;
@@ -179,7 +173,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			canKey: tv.canKey(),
 			keyUnmade: (id, key) => app.workerHub.keyUnmade(id, key),
 			leadIn: leadInEndsAt({ state }) !== null,
-			calling: callingNow(callDeps),
+			calling: presence.calling(),
 			now: app.now(),
 			positionAt: state.positionAt,
 			headRev: state.headRev,
@@ -233,7 +227,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	const onStage = () => onStageOf(state.entries, state.playback);
 	function cheersNow(): Cheers {
 		const stage = onStage();
-		return cheers.view(stage?.turnId ?? null, cheerCap(membership.here, stage));
+		return cheers.view(stage?.turnId ?? null, cheerCap(presence.membership().here, stage));
 	}
 
 	// The room's ops: the ledger, the acks and each op's route (`room-ops.ts`).
@@ -263,13 +257,6 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	let tvView: RoomSnapshot | null = null;
 	/** The start `turn.you-up` was last sent for, so each start is told once. */
 	let youUpSent: string | null = null;
-	/** The "You're up" a (re)connected phone missed (`youUpMissedOf`), once per start. */
-	function youUpMissed(ws: Ws): void {
-		const turn = youUpMissedOf(state.entries, state.playback, ws.data);
-		if (!turn) return;
-		ws.data.youUpFor = turn.id;
-		sendEvent(ws, { kind: 'turn.you-up', turnId: turn.id });
-	}
 
 	/** The whole room, as this socket's viewer may see it; its deltas count from here. */
 	function snapshotTo(ws: Ws, deps: HubDeps): void {
@@ -334,46 +321,6 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const topic = broadcastTopicFor(app.activeRoomId);
 		for (const ws of roomSockets) if (ws.isSubscribed(topic)) ws.send(ws.data.role === 'tv' ? tvFrame : phoneFrame);
 	};
-
-	// `here` holds a socket; `away` is in the room but unreachable, and is still counted.
-	let membership: Membership = { here: [], away: [] };
-
-	/** Driven by socket edges AND a timer, because "gone" is a function of elapsed time and no socket event
-	 *  announces it. Comparing against the last broadcast keeps a quiet room's sweep silent. */
-	function refreshMembership(): void {
-		const all = app.presence.evaluate({
-			now: app.now(),
-			graceMs: graceMsOf(app.settings.getRoom(app.activeRoomId).presenceGraceMinutes),
-			hasPendingSongs: (id) => hasPendingSongs(state.entries, id)
-		});
-		const closed = app.nights.closedAt(app.activeRoomId);
-		const next = tonightOf(all, closed, (id) => app.singers.byId(id)?.joinedAt ?? null);
-		const same = sameMembership(next, membership);
-		// A command that throws drops the presence broadcast, so the next refresh must still see the change (#5740).
-		const was = membership;
-		state.onRollback(() => (membership = was));
-		membership = next;
-		sweepRoomCode(app, app.activeRoomId, next.here.length + next.away.length > 0);
-		// Published only to the served room's topic, so another party never sees this roster. The new client reads
-		// the `person.upsert` deltas this event is diffed into.
-		if (!same) broadcast({ type: 'singer:presence', online: next.here, away: next.away });
-		hostAwaySweep();
-	}
-
-	// D-02: the quiet host's locks lift at `opensAt` and come back with their phone. Both edges are a time or a return,
-	// not an op, so the sweep and the socket edges look. shortcut: up to one sweep (20 s) late at `opensAt`.
-	let locksOpen = false;
-	function hostAwaySweep(): void {
-		const host = hostNow(app);
-		const open = hostLocksOpen(host, app.now());
-		const edge = locksEdge(host, open, locksOpen, app.now());
-		if (!edge) return;
-		const was = locksOpen;
-		state.onRollback(() => (locksOpen = was));
-		locksOpen = open;
-		if (edge.notice) roomChanged(edge.notice);
-		else roomChanged();
-	}
 
 	// Delete me mid-song: every screen's `cheers` stops naming them now, not when the song ends. A whole `queue:sync`,
 	// re-diffed for every socket, which is what a room-wide re-read costs; Delete me is rare.
@@ -626,8 +573,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		roomDeps ??= buildHubDeps(app, {
 			// #3958: the one sink setPublish wraps, as HTTP's, so a socket command emptying the line refreshes Up for grabs.
 			broadcast: (e) => app.publish(e),
-			listOnline: () => membership.here,
-			listAway: () => membership.away,
+			listOnline: () => presence.membership().here,
+			listAway: () => presence.membership().away,
 			tvConnected: tv.connected,
 			...actorOf(undefined)
 		});
@@ -752,31 +699,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			);
 		},
 
-		/** Joins the room once the socket's role has let it in. */
-		join(ws: Ws): void {
-			// A Leave that landed after the upgrade ended this token, so the socket opens as a spectator.
-			// #5377: so does a gone seat's phone back in a room that filled meanwhile; its tab is closed to join again.
-			let lost = false;
-			singerSockets.bindAtOpen(ws, (token) => {
-				const me = app.singers.bySessionToken(token);
-				if (!me || me.id !== ws.data.singerId || keepSeatOrEnd(app, me)) return me;
-				lost = true;
-				return null;
-			});
-			if (lost && ws.data.role === 'phone') ws.close(LEFT_CLOSE_CODE, 'the room is full');
-			roomSockets.add(ws);
-			// Own room topic only: isolation is between rooms, not against a viewer of the room this box
-			// serves. An unscoped spectator defaults to the served room.
-			ws.subscribe(subscribeTopicFor(ws.data.roomId, app.activeRoomId));
-			// TVs ALSO hear the TV-only topic; a phone never subscribes to it, so it cannot receive `tv:clock`.
-			const tvTopic = tvTopicFor(ws.data.role, ws.data.roomId, app.activeRoomId);
-			if (tvTopic) ws.subscribe(tvTopic);
-		},
-
-		/** After the role's own open: announce only on the 0→1 transition, so a second tab does not spam the roster. */
-		present(ws: Ws): void {
-			if (ws.data.singerId && app.presence.connect(ws.data.singerId, app.now())) refreshMembership();
-		},
+		join: presence.join,
+		present: presence.present,
 
 		depsFor: (ws: Ws) => depsOf(ws),
 
@@ -800,9 +724,9 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 				case 'hello':
 					// D-37: a phone that shows Start, or a TV that shows the intro (T-03).
 					{
-						const was = callingNow(callDeps);
+						const was = presence.calling();
 						ws.data.showsStart = frame.start === true;
-						callTurned(was);
+						presence.callTurned(was);
 					}
 					pace(() => {
 						// #3901: a phone holding another singer's room (or none) is sent this one whole, whatever its rev.
@@ -842,14 +766,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 
 		close(ws: Ws): void {
 			ws.data.frames?.clear();
-			singerSockets.remove(ws);
-			const was = callingNow(callDeps);
-			roomSockets.delete(ws);
-			callTurned(was);
-			// The last socket closing marks AWAY after 60 s (D-20), not gone: chip, place and songs are kept. Expiry
-			// to `gone` is the sweep's job. A socket released by a Leave has no singer by now, so it marks nothing.
-			if (ws.data.singerId && app.presence.disconnect(ws.data.singerId, app.now()))
-				setTimeout(guarded('room:membership', refreshMembership), AWAY_AFTER_MS).unref?.();
+			presence.close(ws);
 		}
 	};
 }
