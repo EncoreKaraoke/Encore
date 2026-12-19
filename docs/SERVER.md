@@ -1051,7 +1051,7 @@ queue and playback state was actually lost.
       the commit (`state.afterCommit`), and all of a command's broadcasts are one ring rev. Its ack goes after it, so
       the ack's rev is the command's own.
     - Room memory outside the line waits for the commit too (#5721). A TV notice is added just before the
-      command's broadcast (`ws/room.ts` `onCommit`), and a phone's `event` frame (a notice, a phase prompt) goes after it
+      command's broadcast (`ws/room-ring.ts` `onCommit`), and a phone's `event` frame (a notice, a phase prompt) goes after it
       (`afterCommand`), on the wire too: the socket's frame window is flushed before an `event` frame (#5731).
       Memory a command changes outside the store registers its own undo with `state.onRollback`, which runs, newest
       first, only when the command throws (#5725); an undo that throws is logged, and the rest and the store's own
