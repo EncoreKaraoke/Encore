@@ -9,7 +9,6 @@ import type {
 	MediaStatus,
 	Media,
 	Job,
-	JobEvent,
 	JobType,
 	MediaStoreConfig,
 	ProcessSettings,
@@ -31,10 +30,12 @@ import {
 	refsOfKey
 } from '../media/made-keys';
 import { PRESENT_BOUND_MS } from '../media/present';
-import { ASR_COMPUTE_TYPES, LYRICS_NOTES, PROFILE_SETTINGS, isTerminalJob, WORKER_STAGES } from '../../contract';
+import { isTerminalJob } from '../../contract';
 import { OUTSTANDING_CHAIN, type JobRepository, type TakenBy } from './repository';
 import { readinessOf } from '../media/readiness';
-import type { AttemptFacts, AttemptLedger } from './attempts-repository';
+import type { AttemptLedger } from './attempts-repository';
+import { helloProtocol, revokeFrame } from './worker-wire';
+import { attemptStagesJson, isCount, resolvedFacts, workerProfile } from './worker-profile';
 import { WorkerRegistry, isOlder, laneOf, leases, workerLanes, type WorkerSession } from './registry';
 import { WORKER_ROWS_MAX } from './saved-workers';
 import type { SavedWorkers } from './saved-workers-repository';
@@ -104,15 +105,6 @@ import { waitPhrase } from '../../phrasing/process-phrasing';
 import { WorkerTests } from './worker-test';
 import { guarded } from '../guarded';
 
-/** What a worker is told when core takes its job (#3845): a cancel is `job:cancel`, anything else `job:revoked`,
- *  with the reasons the reaper always sent. */
-export function revokeFrame(held: Job, event: JobEvent): WorkerCommand {
-	if (event === 'CANCEL') return { type: 'job:cancel', jobId: held.id, reason: 'cancelled' };
-	const expired = held.status === 'assigned' ? 'ack-timeout' : 'progress-lease-expired';
-	const reason = event === 'RECOVER' ? 'core restarted' : event === 'LEASE_EXPIRED' ? expired : 'failed';
-	return { type: 'job:revoked', jobId: held.id, reason };
-}
-
 /** The stem files a song names now, the keys made from them included (#4514). */
 function stemRefsOf(m: Media | undefined): string[] {
 	return [m?.instrumentalRef, m?.vocalsRef, m?.guideMixRef, ...liveMadeKeyRefsOf(m)].filter((r): r is string => !!r);
@@ -164,9 +156,6 @@ const unknownToFleet = (jobType: string) => `this worker does not know '${jobTyp
 
 /** A bound on the lease-less log's memory; past it the log starts over. */
 const LEASELESS_LOGGED_MAX = 256;
-
-/** The wire revision a hello names: 0 for a worker that predates the field, or sends no whole number. */
-const helloProtocol = (p: unknown): number => (typeof p === 'number' && Number.isInteger(p) && p >= 0 ? p : 0);
 
 export type ToWorker = (workerId: string, cmd: WorkerCommand) => void;
 
@@ -301,9 +290,6 @@ export interface WorkerHubDeps {
 	configFor?: (workerId: string) => WorkerConfig | null;
 }
 
-/** Validates an inbound frame BEFORE anything reads a field off it. This family carries DISPATCH
- *  AUTHORITY and any token holder can send it, so a malformed
- *  frame must never throw out of the socket handler. Returns an error string, or null when shape-safe. */
 /** A trail EXPLAINS an outcome, so the most recent decisions are the ones worth keeping. Bounded because a
  *  pathological worker could otherwise stream `job:state` until the process runs out of memory. */
 const TRAIL_CAP = 200;
@@ -316,242 +302,6 @@ const TRAIL_CAP = 200;
  * capability string against a worker's list.
  */
 export const MODEL_CAPABILITY_PREFIX = 'stems:model:';
-
-/** A device or backend NAME as a worker reports it (`cpu`, `cuda:1`, `torch`, `mlx`): short, and nothing a
- *  path or a hostname could hide in, since it is stored and shown on /metrics verbatim. */
-const PROFILE_NAME = /^[a-z0-9][a-z0-9_:.-]{0,31}$/i;
-/** A resolved fact (`htdemucs`, `bs-roformer-1297`, `large-v3`): stored verbatim, so bounded. */
-const FACT_MAX = 128;
-
-const isProfileName = (v: unknown): v is string => typeof v === 'string' && PROFILE_NAME.test(v);
-const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 4096;
-
-/** The well-shaped part of a hello's profile. A bad field is DROPPED rather than refusing the frame: the
- *  profile is a diagnostic, and a diagnostic must never fail a handshake. */
-export function workerProfile(
-	msg: Partial<
-		Record<
-			| 'backend'
-			| 'device'
-			| 'threads'
-			| 'vadThreads'
-			| 'emissionThreads'
-			| 'demucsJobs'
-			| 'concurrency'
-			| 'asrCompute'
-			| 'asrThreads'
-			| 'asrBatch'
-			| 'warmup'
-			| 'warmSeparator'
-			| 'handSet',
-			unknown
-		>
-	>
-): WorkerProfile {
-	const out: WorkerProfile = {};
-	if (isProfileName(msg.backend)) out.backend = msg.backend;
-	if (isProfileName(msg.device)) out.device = msg.device;
-	if (isCount(msg.threads)) out.threads = msg.threads;
-	if (isCount(msg.vadThreads)) out.vadThreads = msg.vadThreads;
-	if (isCount(msg.emissionThreads)) out.emissionThreads = msg.emissionThreads;
-	if (isCount(msg.demucsJobs)) out.demucsJobs = msg.demucsJobs;
-	if (isCount(msg.concurrency)) out.concurrency = msg.concurrency;
-	if ((ASR_COMPUTE_TYPES as readonly unknown[]).includes(msg.asrCompute)) out.asrCompute = msg.asrCompute as string;
-	if (isCount(msg.asrThreads)) out.asrThreads = msg.asrThreads;
-	if (isCount(msg.asrBatch)) out.asrBatch = msg.asrBatch;
-	if (typeof msg.warmup === 'boolean') out.warmup = msg.warmup;
-	if (typeof msg.warmSeparator === 'boolean') out.warmSeparator = msg.warmSeparator;
-	// Known names only, once each and in one order, so the stored list is short and can be shown as is.
-	const handSet = msg.handSet;
-	if (Array.isArray(handSet) && handSet.length <= 32)
-		out.handSet = PROFILE_SETTINGS.filter((name) => handSet.includes(name));
-	return out;
-}
-
-/** The string facts of a completion that are actually strings. Anything else (a null, an object, a number)
- *  is dropped, so it can neither blank what dispatch already recorded nor land in a text column unchecked.
- *  The facts that overwrite what hello stamped are taken only from a job kind that runs them (#1113):
- *  `backend` and `device` from align or stems, whose model may run off the process's device (a Mac's `mps`
- *  worker transcribes on `cpu`; a separator that will not load falls back to CPU), never from a fetch, which
- *  runs none; both held to hello's `PROFILE_NAME`. `threads` and `demucsJobs` from a stems job only: its
- *  separator's share. `vadThreads` from an align job only: the count its voice detection ran at. */
-export function resolvedFacts(facts: unknown, jobType: JobType): AttemptFacts {
-	// An align job's English bundle is what the worker SAYS it ran (D-15 B5): one that names none ran the device
-	// default, so the bundle asked for at assignment is cleared rather than kept as though it had run.
-	const aligning = jobType === 'align' || jobType === 'align-remake';
-	if (!facts || typeof facts !== 'object' || Array.isArray(facts)) return aligning ? { aligner: null } : {};
-	const f = facts as Record<string, unknown>;
-	const out: AttemptFacts = {};
-	for (const k of ['engine', 'model', 'asrModel', 'syncMode'] as const) {
-		const v = f[k];
-		if (typeof v === 'string' && v.length > 0 && v.length <= FACT_MAX) out[k] = v;
-	}
-	if (aligning)
-		out.aligner =
-			typeof f.aligner === 'string' && f.aligner.length > 0 && f.aligner.length <= FACT_MAX ? f.aligner : null;
-	if (jobType !== 'fetch') {
-		for (const k of ['backend', 'device'] as const) {
-			const v = f[k];
-			if (isProfileName(v)) out[k] = v;
-		}
-	}
-	// What this job's separator got once the cores were split between the jobs running, which a lone song
-	// and two at once differ on; it overwrites the boot profile dispatch stamped. Held to hello's bounds.
-	if (publishesInstrumental(jobType)) {
-		for (const k of ['threads', 'demucsJobs'] as const) {
-			const v = f[k];
-			if (isCount(v)) out[k] = v;
-		}
-	}
-	// The voice detection's threads an align job ran at: the boot measurement's pick once it has run (#1417).
-	if ((jobType === 'align' || jobType === 'align-remake') && isCount(f.vadThreads)) out.vadThreads = f.vadThreads;
-	// A known reason only: it reaches the song page, so free text from a worker never does.
-	if ((LYRICS_NOTES as readonly unknown[]).includes(f.lyricsNote)) out.lyricsNote = f.lyricsNote as string;
-	return out;
-}
-
-/** Stages read from one completion; the worker sends about a dozen. */
-const STAGES_MAX = 32;
-/** A stage's longest believable run: a day, longer than any job's ceiling. */
-const STAGE_MS_MAX = 86_400_000;
-
-/** `job:complete`'s `stages` as the attempt row may store them, or undefined for none. A worker's list is held to
- *  `STAGES_MAX` entries, each `ms` a finite count from 0 to `STAGE_MS_MAX` (anything else is dropped), and the
- *  known names only (`WORKER_STAGES`, each with a speed-page label): an unknown name, a newer worker's step, is
- *  summed into one `other` row, so it neither reaches the page as raw text nor grows the list. An older worker
- *  sends none. */
-export function attemptStagesJson(stages: unknown): string | undefined {
-	if (!Array.isArray(stages)) return undefined;
-	const spent = new Map<string, number>();
-	for (const s of stages.slice(0, STAGES_MAX)) {
-		if (!s || typeof s !== 'object') continue;
-		const { stage, ms } = s as { stage?: unknown; ms?: unknown };
-		if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0 || ms > STAGE_MS_MAX) continue;
-		const name = (WORKER_STAGES as readonly unknown[]).includes(stage) ? (stage as string) : 'other';
-		spent.set(name, (spent.get(name) ?? 0) + Math.round(ms));
-	}
-	return spent.size ? JSON.stringify([...spent].map(([stage, ms]) => ({ stage, ms }))) : undefined;
-}
-
-/** DL-BLD-35: the longest worker id core accepts, and the largest `worker:hello` frame. */
-export const WORKER_ID_MAX = 64;
-export const HELLO_MAX_BYTES = 16 * 1024;
-/** #4664: a `job:failed` error and a `job:reject` reason (one line each from a real worker) are cut to these, not
- *  refused: a dropped `job:failed` would leave its job waiting out the lease. A stage is a name, so a longer one is
- *  refused. */
-export const WORKER_ERROR_MAX = 2000;
-export const WORKER_REASON_MAX = 500;
-const STAGE_MAX = 64;
-
-const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
-const optRef = (v: unknown) => v == null || typeof v === 'string';
-
-/** #3804: the refs a completion applies must be strings, checked before the job is readied, so a bad frame is
- *  refused rather than half-applied. */
-function artifactsOk(a: unknown): boolean {
-	if (a == null) return true;
-	if (!isObj(a)) return false;
-	const { stems, lyrics, keys } = a;
-	if (stems != null && !(isObj(stems) && [stems.instrumental, stems.vocals, stems.guideMix].every(optRef)))
-		return false;
-	// A `shift`'s keys: each entry is read again by `parseMadeKeys`, which drops any that names another song's files.
-	if (keys != null && !(isObj(keys) && typeof keys.from === 'string' && Array.isArray(keys.made))) return false;
-	if (keys != null && !(keys.made as unknown[]).every((k) => isObj(k) && optRef(k.instrumental) && optRef(k.guideMix)))
-		return false;
-	if (lyrics == null) return true;
-	if (!isObj(lyrics) || !optRef(lyrics.uri)) return false;
-	const c = lyrics.candidates;
-	return c == null || (Array.isArray(c) && c.every((x) => isObj(x) && typeof x.ref === 'string'));
-}
-
-/** Why a worker frame is refused, or null. A frame it passes has its free-text fields cut to their bounds. */
-export function validateWorkerMessage(msg: unknown): string | null {
-	if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return 'malformed worker frame';
-	const m = msg as Record<string, unknown>;
-	if (typeof m.type !== 'string') return 'missing worker frame type';
-	if (typeof m.workerId !== 'string' || m.workerId.length === 0) return 'missing workerId';
-	if (m.workerId.length > WORKER_ID_MAX) return `workerId over ${WORKER_ID_MAX} chars`;
-	// Every log line that names a worker prints its id, so a newline in one could forge a line.
-	// eslint-disable-next-line no-control-regex
-	if (/[\x00-\x1f\x7f]/.test(m.workerId)) return 'control character in workerId';
-	if (m.lease !== undefined && typeof m.lease !== 'string') return 'malformed lease';
-	switch (m.type) {
-		case 'worker:hello':
-			if (!Array.isArray(m.capabilities) || !m.capabilities.every((c) => typeof c === 'string'))
-				return 'malformed capabilities';
-			if (typeof m.concurrency !== 'number' || !Number.isFinite(m.concurrency)) return 'malformed concurrency';
-			if (typeof m.version !== 'string') return 'malformed version';
-			return null;
-		case 'worker:warnings':
-			return Array.isArray(m.warnings) ? null : 'malformed warnings';
-		case 'worker:config-ack':
-			return typeof m.configId === 'string' && typeof m.ok === 'boolean' ? null : 'malformed config-ack';
-		case 'worker:catalogue':
-			if (!Array.isArray(m.capabilities) || !m.capabilities.every((c) => typeof c === 'string'))
-				return 'malformed capabilities';
-			// Each offer must carry a usable token, because that token is what a job will name and what lands
-			// in `job_attempts.model`. Everything else is display and may be absent.
-			if (
-				!Array.isArray(m.separators) ||
-				!m.separators.every(
-					(o) =>
-						!!o &&
-						typeof o === 'object' &&
-						typeof (o as Record<string, unknown>).token === 'string' &&
-						((o as Record<string, unknown>).token as string).length > 0
-				)
-			)
-				return 'malformed separators';
-			return null;
-		case 'worker:heartbeat':
-			if (typeof m.slotsFree !== 'number' || !Number.isFinite(m.slotsFree)) return 'malformed slotsFree';
-			if (!Array.isArray(m.runningJobIds) || !m.runningJobIds.every((j) => typeof j === 'string'))
-				return 'malformed runningJobIds';
-			return null;
-		case 'job:accept':
-			if (typeof m.jobId !== 'string' || m.jobId.length === 0) return 'missing jobId';
-			return null;
-		case 'job:reject':
-			if (typeof m.jobId !== 'string' || m.jobId.length === 0) return 'missing jobId';
-			if (typeof m.reason !== 'string') return 'malformed reason';
-			m.reason = capText(m.reason, WORKER_REASON_MAX);
-			return null;
-		case 'job:progress':
-			if (typeof m.jobId !== 'string' || m.jobId.length === 0) return 'missing jobId';
-			if (typeof m.stage !== 'string' || m.stage.length > STAGE_MAX) return 'malformed stage';
-			if (typeof m.pct !== 'number' || !Number.isFinite(m.pct)) return 'malformed pct';
-			return null;
-		case 'job:complete':
-			if (typeof m.jobId !== 'string' || m.jobId.length === 0) return 'missing jobId';
-			if (typeof m.mediaUri !== 'string') return 'malformed mediaUri';
-			if (!artifactsOk(m.artifacts)) return 'malformed artifacts';
-			return null;
-		case 'job:failed':
-			if (typeof m.jobId !== 'string' || m.jobId.length === 0) return 'missing jobId';
-			if (typeof m.error !== 'string') return 'malformed error';
-			if (typeof m.retryable !== 'boolean') return 'malformed retryable';
-			m.error = capText(m.error, WORKER_ERROR_MAX);
-			return null;
-		case 'job:state':
-			if (typeof m.jobId !== 'string' || m.jobId.length === 0) return 'missing jobId';
-			if (typeof m.state !== 'string' || m.state.length === 0) return 'malformed state';
-			if (typeof m.attempt !== 'number' || !Number.isFinite(m.attempt)) return 'malformed attempt';
-			return null;
-		case 'job:claim':
-			if (!Array.isArray(m.jobIds) || !m.jobIds.every((j) => typeof j === 'string')) return 'malformed jobIds';
-			if (
-				m.leases !== undefined &&
-				(!m.leases ||
-					typeof m.leases !== 'object' ||
-					Array.isArray(m.leases) ||
-					!Object.values(m.leases).every((l) => typeof l === 'string'))
-			)
-				return 'malformed leases';
-			return null;
-		default:
-			return 'unknown worker frame type';
-	}
-}
 
 export class WorkerHub {
 	#d: WorkerHubDeps;

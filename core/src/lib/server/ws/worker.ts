@@ -3,7 +3,7 @@
 import type { WorkerCommand, WorkerMessage } from '../../contract';
 import type { EncoreApp } from '../app';
 import { guarded } from '../guarded';
-import { HELLO_MAX_BYTES, WORKER_ID_MAX, validateWorkerMessage } from '../jobs/worker-hub';
+import { HELLO_MAX_BYTES, WORKER_ID_MAX, validateWorkerMessage } from '../jobs/worker-wire';
 import { releaseWorkerSocket } from '../jobs/worker-sockets';
 import type { Ws } from './socket-data';
 

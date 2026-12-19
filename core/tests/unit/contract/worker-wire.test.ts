@@ -10,7 +10,7 @@ import { expect, test } from 'bun:test';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PROTOCOL, type WorkerCommand, type WorkerMessage } from '$lib/contract';
-import { validateWorkerMessage } from '$lib/server/jobs/worker-hub';
+import { validateWorkerMessage } from '$lib/server/jobs/worker-wire';
 
 type OnePerType<U extends { type: string }> = { [K in U['type']]: Extract<U, { type: K }> };
 

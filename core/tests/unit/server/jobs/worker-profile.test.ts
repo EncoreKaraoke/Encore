@@ -3,7 +3,7 @@
 // `job_attempts.backend` and `device` were empty on every row.
 import { test, expect } from 'bun:test';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
-import { workerProfile, resolvedFacts } from '$lib/server/jobs/worker-hub';
+import { workerProfile, resolvedFacts } from '$lib/server/jobs/worker-profile';
 import { leasedHub } from './leased-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
