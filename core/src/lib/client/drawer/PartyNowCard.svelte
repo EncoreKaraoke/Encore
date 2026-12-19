@@ -10,7 +10,7 @@
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import { roomReactionOf } from '$lib/party/derive';
-	import type { RoomControl, RoomOp } from '$lib/contract';
+	import type { RoomControl, RoomOp, TurnPart } from '$lib/contract';
 	import { ops } from '$lib/client/shell/session';
 	import { togglePause } from '$lib/client/shell/pause';
 	import { leaveDrawer } from '$lib/client/shell/history.svelte';
@@ -56,6 +56,7 @@
 	);
 	// End song and the transport are the singer's; a joined partner skips and pauses as the room does (DL-OWN-11, #5337).
 	const sings = $derived(!!meId && party.now?.singer.singerId === meId);
+	const part: TurnPart = $derived(sings ? 'singer' : mine ? 'partner' : null);
 	const myName = $derived((meId && party.people.get(meId)?.firstName) || t.state.someone);
 	const isHost = $derived(!!meId && party.room?.host?.by.singerId === meId);
 	const names = $derived.by(() => {
@@ -130,13 +131,14 @@
 		wrap?.querySelector<HTMLElement>('.pbb:not(:disabled)')?.focus();
 	}
 
-	const cap = (control: RoomControl) =>
+	const cap = (control: RoomControl, gap = false) =>
 		capOf(control, {
 			online,
 			playing: !!party.now,
 			started,
-			mine: sings,
-			caps: party.me?.capabilities ?? {}
+			part,
+			caps: party.me?.capabilities ?? {},
+			gap
 		});
 
 	// Without the host's row yet, the locked name reads "locked by the host" (DL-BLD-49).
@@ -246,7 +248,13 @@
 
 {#snippet strip()}
 	{#if brk}
-		<BreakStrip gap={brk} canSkip={cap('skip')} lock={lock} onskip={skipBreak} onlocked={() => openLocked('skip')} />
+		<BreakStrip
+			gap={brk}
+			canSkip={cap('skip', brk.part !== 'outro')}
+			lock={lock}
+			onskip={skipBreak}
+			onlocked={() => openLocked('skip')}
+		/>
 	{/if}
 {/snippet}
 

@@ -1554,7 +1554,8 @@ The song card's playback row and the drawer's Room › row with its sheet, in `s
 
 - **Who may press what** is `capOf`: offline first, then nothing to control (nothing on, or the party not started:
   the row is disabled under the card's "Party not started" heading), then the server's `canRoom` (D-02).
-  Your own song's Restart and Pause are always yours, and its Skip is **End song**, behind S-06's "End your song
+  Your own song's controls are always yours, and a joined partner's key and guide and intro or solo skip
+  (`ownsControl`, the server's own rule in `contract/controls.ts`, #5852, #5676). Its Skip is **End song**, behind S-06's "End your song
   early?" (`play.end-mine`).
 - **No optimism** for playback (AR-22's exception): the state comes from the `playback` delta, the toast on the ack.
   Pause, Resume and Restart toast with Undo as their inverse op (`play.resume`, `play.pause`, `play.seek` to where the
@@ -2458,15 +2459,15 @@ default) in RoomShell with the `people` control and Back to C-10. It reads the p
 the split view on wide, no HOST badge: the status plate says it, R5-59); the switch order and writes are
 `client/host/host-controls.ts`, beside C17's `StatusPlate` (ok, warn, hint) and `PersonPick`.
 
-- **Three views from `room.host`:** you (the status plate, Hand over host, Stop being host, Lock everything, the nine
-  switches in C-23 §3's order, and The line), someone else (`{host} is the host` and Ask), and nobody (the hint plate
+- **Three views from `room.host`:** you (the status plate, Hand over host, Stop being host, Lock everything, the ten
+  switches in C-23 §3's order with Key and guide third, and The line), someone else (`{host} is the host` and Ask), and nobody (the hint plate
   and Take host, which opens C-22 over the page and closes back to it).
 - **The switches** are C13 toggle rows, so each shows Saving…, then Saved, and rolls back on a refusal. Each tap
   sends the whole `{ locks, all }`, built on the last one sent, so quick taps on two rows both count. A polite live
   region says "Locked {label}" or "Unlocked {label}", with the row's own label ("Editing the line"). Lock everything is the `all` flag: it keeps the single locks
-  underneath, disables the nine rows (on, with no helper), and its toast's Undo puts back what was there.
+  underneath, disables the ten rows (on, with no helper), and its toast's Undo puts back what was there.
 - **Lean copy (ui-lean-2, #3548):** the rows carry no helper lines; the status plate is "You're the host · since
-  {time} · {n} of 9 locked"; a pending invite disables Hand over host and describes it by the pending plate. The
+  {time} · {n} of 10 locked"; a pending invite disables Hand over host and describes it by the pending plate. The
   line's row is its count, "{n} waiting", with no value: a second "The line" under its heading would repeat it
   (#4654).
 - **The locks group's (i)** (R5-60) is the disclosure kit's P1 popover (`SettingsGroup`'s `info`), not a footnote.
@@ -3340,8 +3341,8 @@ a yielded turn held for a new pick, the after-song, a turn the box can't make, O
 - **Before you:** the song on stage (a mic, "Now singing" for screen readers), then each waiting turn before yours
   with its place, title and singer or "A + B". See the line goes to `/line`. Only whole rows show above
   the actions, then "+{n} more before you" (DL-BLD-81, `fitRows`). No row is ever cut under the actions (#4427).
-  Only the rows that fit stay, and when none does, just the more line. DL-BLD-81's two-row floor
-  gives way where two don't fit, as at 320 × 640 or under the S-01 banner. The fit keeps room for the more line's
+  Only the rows that fit stay, and when none does, just the more line: the floor is 0
+  (DL-BLD-316), as at 320 × 700 or under the S-01 banner. The fit keeps room for the more line's
   own height only (a line of text, not a tap-min), and the actions never move off their pinned place.
 - **Actions,** pinned to the bottom so they stay in view at 320: Add another song (`/`) and
   Wait a turn. That is G-21's rule: with nobody behind you it says so and sends nothing; otherwise
@@ -3608,9 +3609,10 @@ catalogue) and no `qrcode`. They are shown together in the gallery's `TV-parts` 
   NeonWord's static 4 px text glow is only at `sign` size, never `lyric` (T-02, T-14), so no lyric computes a
   text-shadow (TV-70).
 - **`notices/HostChip`** (TVS-19): nothing with no host; the house, avatar, name and "is host", a padlock when any
-  control is locked, and with `sayLocks` the locks in words ("Skip, Line locked", or "Everything locked"). Lock
-  everything reaches the TV as every control (#5743). shortcut: the nine single switches still read "Everything
-  locked" though `sound` stays open, as the list form would name nine controls; a short form waits on the design agent.
+  of the 10 controls is locked, `sound` included, and with `sayLocks` the locks in words (`lockWords`, DL-BLD-318):
+  1 or 2 by label ("Skip, Line locked"), 3 to 9 as "{n} of 10 locked", all 10 "Everything locked". Lock everything
+  reaches the TV as every control (#5743). From 3 locks the chip gives a count, so the host's notice naming one lock
+  stays beside it.
 - shortcut: the arriving and catching flickers are the `glow-flicker` extra's (`tv/glow-flicker.ts`, ENC-TVX-102:
   NeonWord's `flicker` and WhosHere's `flicker` props); NeonWord's halo is its
   `::before`, whose opacity `hum` breathes, left unpainted (no gradient or blur on the TV) until the glow atlas's
@@ -4419,10 +4421,15 @@ phone shows You're up (SERVER.md "The intro"). Its words are `screens/intro.ts`,
   `introEndsAt` on the same clock and the same AudioContext, with no new playback and no power-down gap (TvApp's
   `instant`). A Start sent then is stale. The lead-in is the server's memory only: a restart in it plays on as a song.
   The first line's time is read once per song, as the turn nears the stage (`warmLeadIn`, `lead-in.ts`).
+- **Calling (§5, DL-BLD-315, #5161):** while `now.calling` is set (the singer is called, SERVER.md "The intro"),
+  the kicker reads "Calling" (`tv.t03.calling`) in place of "Now singing" or "Singing together", and the dot (both on a
+  duet) dims to `opacity` 0.4 with its ring (`.ring.away`). Nothing else changes, the count included; no icon, no
+  notice, no animation, so when a phone shows Start the kicker and dot are back in the same update (T-03 test 12).
 - **Fit (TVS-14):** `fitCol` drops the Then row, then the dots; the kicker, sign, song and count stay.
 - **Fixtures:** `T-03` puts the first turn in line on stage in its 5 s intro, `T-03/duet` a duet (Bartholomew &
   Anne-Marie at a crowd moment, else Priya & Mina), `T-03/room` a room song, `T-03/last` Sam's as the night's last,
-  `T-03/lead-in` a song whose first line is 8 s in, playing (T-04 at 6 s). The phone's is `youre-up-leadin`.
+  `T-03/lead-in` a song whose first line is 8 s in, playing (T-04 at 6 s), `T-03/calling` the first turn called. The
+  phone's is `youre-up-leadin`.
 - **Handoff silence** (`specs/tv-perf/handoff.perf.ts`, 04 §9): T-02 → T-03 → T-04 over a lead-in, from T-03's first
   frame to the first frame the stage's analyser is above −50 dBFS; target median at most 1.5 s, report-only.
 - **Ahead of T-04:** a task after the first frame, T-03 reads the stage's lyrics (`readAhead`) and warms its templates

@@ -30,7 +30,7 @@ describe('lockViewOf', () => {
 test('the page plate says what is locked under "{host} is the host", as written (C-24 shape F: "Turns locked")', () => {
 	const l = en.host.locked;
 	expect(l.plateBody('Turns')).toBe('Turns locked');
-	expect(l.plateBody(en.host.control.settings.label)).toBe('Turns, TV look and sound locked');
+	expect(l.plateBody(en.host.control.settings.label)).toBe('Turns and TV look locked');
 	// R5-135: a quiet host's countdown follows it on the same line.
 	expect(l.plateBody('Turns') + l.plateQuiet(5)).toBe(`Turns locked${SEP}unlocks\u00a0in\u00a05\u00a0min`);
 });
@@ -44,10 +44,12 @@ describe('controlOfOp', () => {
 			[{ op: 'play.resume' }, 'playback'],
 			[{ op: 'play.restart' }, 'playback'],
 			[{ op: 'play.seek', turnId: t, toSec: 3 }, 'playback'],
-			// #5676: a break skip is the `skip` control.
-			[{ op: 'play.seek', turnId: t, toSec: 3, fromGap: 2 }, 'skip'],
-			// Its Undo, too.
+			// #5852: the server's own rule, so a skipped break is a skip and the key and guide are `sound`.
+			[{ op: 'play.seek', turnId: t, toSec: 9, fromGap: 0 }, 'skip'],
+			// #5676: a break skip's Undo is a skip too.
 			[{ op: 'play.seek', turnId: t, toSec: 3, fromGap: 2, undo: true }, 'skip'],
+			[{ op: 'play.key', turnId: t, keyShift: -1 }, 'sound'],
+			[{ op: 'play.guide', turnId: t, level: 0 }, 'sound'],
 			[{ op: 'line.move', turnId: t, toIndex: 0 }, 'line'],
 			[{ op: 'line.remove', turnId: t }, 'line'],
 			[{ op: 'line.play-next', turnId: t }, 'line'],

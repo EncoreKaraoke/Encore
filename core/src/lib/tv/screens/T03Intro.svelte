@@ -227,7 +227,7 @@
 </script>
 
 {#snippet dot(p: NonNullable<typeof singer>)}
-	<span class="ring" style:--c={slotColour(p.slot)} {@attach ringFlicker}
+	<span class="ring" class:away={view.calling} style:--c={slotColour(p.slot)} {@attach ringFlicker}
 		><span class="dot">{personInitial(p)}</span></span
 	>
 {/snippet}
@@ -368,6 +368,10 @@
 		border: 0.1875rem solid var(--c);
 		border-radius: inherit;
 		pointer-events: none;
+	}
+	/* §5 Calling (DL-BLD-315): the dot and its ring dim while the singer is called; static, so it returns at once. */
+	.ring.away {
+		opacity: 0.4;
 	}
 	.dot {
 		display: grid;

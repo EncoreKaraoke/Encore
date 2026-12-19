@@ -1,7 +1,7 @@
 // G-20 The line's pure parts (H-06 §4 canFor, G-20 §4, §5), unit-tested (QA-15): who may do what to a row, which turns
 // each view lists, a Mine row's sub-line, whether Wait a turn has anyone to let by (G-21), and the optimistic
 // reorder of the whole line for a move, and where the drawer scrolls to show your row.
-import type { Turn } from '$lib/contract';
+import { controlNeeded, type ControlledOp, type Turn } from '$lib/contract';
 import type { Capability, TurnId } from '$lib/party/types';
 import { t } from '$lib/copy';
 import type { RunOptions } from '$lib/party/ops';
@@ -21,10 +21,13 @@ type Caps = { line: 'yes' | 'locked'; people: 'yes' | 'locked' };
  *  the turn is your own, not a duet you joined, which the server gates by `line` as anyone else's (OD-09, #5311). */
 export function canFor(mine: boolean, caps: Caps, online: boolean, held = false, own = mine): RowCan {
 	const off = !online;
+	// The server's rule for which ops a `line` lock reaches (contract/controls.ts); none is always yours, offline too.
+	const can = (op: ControlledOp): Capability =>
+		!controlNeeded(op, { mine: own }) ? 'yes' : off ? 'offline' : caps.line;
 	return {
-		reorder: off ? 'offline' : held && !mine ? 'none' : caps.line,
-		remove: own ? 'yes' : off ? 'offline' : caps.line,
-		playNext: off ? 'offline' : caps.line,
+		reorder: held && !mine && !off ? 'none' : can('line.move'),
+		remove: can('line.remove'),
+		playNext: can('line.play-next'),
 		removePerson: mine ? 'none' : off ? 'offline' : caps.people
 	};
 }

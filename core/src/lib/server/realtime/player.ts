@@ -14,6 +14,7 @@ import {
 	SKIP_NOTICE_MS
 } from '../../contract';
 import { DEFAULT_ROOM_SETTINGS } from '../../contract/core/settings';
+import { controlNeeded, othersMaySkip, type ControlledOp } from '../../contract/controls';
 import { nextPlayable, upNextAfter, isEntryReady } from '../rotation';
 import { entryResolves } from '../state/store';
 import { QUEUE_CHANGED, orderingOf, roomRefusal, type HubDeps, type RoomRead } from './hub';
@@ -356,7 +357,7 @@ export function awaitsStart(deps: Pick<RoomRead, 'state'>, id: string): boolean 
 }
 
 /** Does a phone of the song `id`'s singers show its Start? */
-function startShown(deps: HubDeps, id: string): boolean {
+function startShown(deps: Pick<HubDeps, 'state' | 'showsStart'>, id: string): boolean {
 	const entry = deps.state.entries.find((e) => e.id === id);
 	return !!entry && !!deps.showsStart?.([entry.singerId, ...(entry.partnerId ? [entry.partnerId] : [])]);
 }
@@ -389,7 +390,19 @@ function beginIntro(deps: HubDeps, entry: QueueEntry): void {
 	if (lead !== null) return startLeadIn(deps, entry, lead);
 	const ms = call ? wait : start ? introMs(deps) : 0;
 	state.setPlayback({ isPlaying: false, introUntil: nowMs(deps) + ms });
-	armIntro(deps, entry.id, ms);
+	armIntro(deps, entry.id, ms, call);
+}
+
+/** #5161, DL-BLD-315: the song on stage is in a call and its singers still have no Start to tap (no phone of theirs
+ *  shows it, or they are all away), so T-03 reads "Calling" (`now.calling`). False the moment a phone shows Start. */
+export function callingNow(deps: Pick<HubDeps, 'state' | 'showsStart' | 'singerAway'>): boolean {
+	const { state } = deps;
+	const id = state.playback.currentEntryId;
+	if (!stageRead(state).introFor?.call || !inIntro(deps, id)) return false;
+	const entry = state.entries.find((e) => e.id === id);
+	if (!entry) return false;
+	const singers = [entry.singerId, ...(entry.partnerId ? [entry.partnerId] : [])];
+	return !startShown(deps, entry.id) || singers.every((s) => deps.singerAway?.(s));
 }
 
 /** DL-OWN-22 (04 TV-78, 03 D-37 Intro timing): the lead-in path is taken when the song's first sung line starts 3 s or
@@ -443,10 +456,10 @@ function callsFor(deps: HubDeps, entry: QueueEntry): boolean {
 }
 
 /** The intro's countdown for the song `id` on stage: in `ms` the server starts it, unless its Start came first. */
-function armIntro(deps: HubDeps, id: string, ms: number): void {
+function armIntro(deps: HubDeps, id: string, ms: number, call = false): void {
 	const { state } = deps;
 	const n = ++stage.introCount;
-	roomOf(state).introFor = { id, n };
+	roomOf(state).introFor = { id, n, ...(call && { call: true as const }) };
 	const live = () => roomOf(state).introFor?.n === n && inIntro(deps, id);
 	const start = (): void => {
 		if (!live()) return;
@@ -758,8 +771,16 @@ function parkedAtEnd(deps: HubDeps): boolean {
 	return !p.isPlaying && sec > 0 && p.positionSec >= sec;
 }
 
-/** The transport on the song on stage: the `playback` room control when it is someone else's (D-02). */
-const TRANSPORT = new Set<string>(['play', 'pause', 'restart', 'seek']);
+/** The wire op each engine command is, for the room control it asks for (contract/controls.ts). */
+const OP_OF_CMD: Partial<Record<PlayerCommand['cmd'], ControlledOp>> = {
+	play: 'play.resume',
+	pause: 'play.pause',
+	restart: 'play.restart',
+	seek: 'play.seek',
+	skip: 'play.skip',
+	key: 'play.key',
+	guide: 'play.guide'
+};
 
 /** #5674 (conductor ruling, Dec 14): someone else's key or guide plays live but is not remembered for the singer. The
  *  first such change keeps the turn's own values aside; the turn's own later changes update them. */
@@ -815,23 +836,15 @@ export function handlePlayerCommand(
 	// A seek that skips the intro or a solo is a skip (#5676, DL-OWN-26): Who can skip and the Skip lock hold it.
 	const cur = state.entries.find((e) => e.id === state.playback.currentEntryId);
 	const othersSong = !!cur && cur.singerId !== deps.actorSingerId;
-	const isSkip = cmd.cmd === 'skip' || (cmd.cmd === 'seek' && !!cmd.gap);
-	const singerOnlySkip = isSkip && deps.getSettings?.().room.whoCanSkip === 'singer' && !deps.isHost?.();
-	if (singerOnlySkip && othersSong) {
+	// D-02: the control each command asks for, on someone else's song only (contract/controls.ts).
+	const op = OP_OF_CMD[cmd.cmd];
+	const control = op ? controlNeeded(op, { gap: cmd.cmd === 'seek' && !!cmd.gap, mine: !othersSong }) : null;
+	const skips = control === 'skip' && (cmd.cmd === 'skip' || cmd.cmd === 'seek');
+	if (skips && !othersMaySkip(deps.getSettings?.().room.whoCanSkip, !!deps.isHost?.())) {
 		sendToOrigin?.({ type: 'player:stale', cmd: cmd.cmd, singerOnly: true });
 		return 'not_yours';
 	}
-	// D-02: on someone else's song, skip is the `skip` control, the transport (pause, play, restart, seek) is
-	// `playback`, and the key and guide are `sound` (#5674), each open unless the room's host locked it. Your own song
-	// is always yours.
-	const control = isSkip
-		? 'skip'
-		: cmd.cmd === 'key' || cmd.cmd === 'guide'
-			? 'sound'
-			: TRANSPORT.has(cmd.cmd)
-				? 'playback'
-				: null;
-	if (othersSong && control && roomRefusal(deps, control)) {
+	if (control && roomRefusal(deps, control)) {
 		sendToOrigin?.({ type: 'player:locked', cmd: cmd.cmd });
 		return 'locked';
 	}

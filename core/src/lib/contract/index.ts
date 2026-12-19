@@ -36,6 +36,7 @@ export * from './core/room-code';
 export * from './errors';
 export * from './notices';
 export * from './roles';
+export * from './controls';
 export * from './ops';
 export * from './state';
 export * from './sign-colour';

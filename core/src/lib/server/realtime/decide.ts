@@ -7,6 +7,7 @@ import type { PlayerCommand, QueueEntry } from '../../contract';
 import type { ErrorCode } from '../../contract/errors';
 import type { NoticeWireKey } from '../../contract/notices';
 import type { PlaybackOp } from '../../contract/ops';
+import { controlOf, ownsControl } from '../../contract/controls';
 import { inGap, skipGap, skipLanding, SKIP_TAKEN_SEC, type Span } from '../../lyric-gaps';
 import { turnRight, turnRole } from './duet-op';
 
@@ -127,15 +128,17 @@ function commandOf(op: PlaybackOp, now: string): PlayerCommand {
 const isMine = (turn: QueueEntry | undefined, actor: string) => !!turn && turnRole(turn, actor) !== null;
 
 /** Does the sender send `op` as the turn's own? Its singer, always. A joined partner for D-37's Start and the song's
- *  key and guide, which are theirs on stage too (DL-BLD-188, superseding DL-OWN-11 there): never locked for them.
- *  End song and the transport stay the singer's, so for those the partner is the room. */
+ *  key and guide, which are theirs on stage too (DL-BLD-188, superseding DL-OWN-11 there), and an intro or solo skip
+ *  (#5676): never locked for them (`ownsControl`). End song, the outro and the transport stay the singer's, so for
+ *  those the partner is the room. */
 function sendsAsOwner(op: PlaybackOp, room: PlayRoom, actor: string): boolean {
 	const role = room.turn ? turnRole(room.turn, actor) : null;
-	if (role !== 'partner') return role === 'singer';
-	if (op.op === 'play.guide' || op.op === 'play.key') return true;
-	// #5676: an intro or solo skip is theirs too; the outro ends the song, which is the singer's (DL-OWN-11).
-	if (op.op === 'play.seek' && op.fromGap !== undefined) return true;
-	return op.op === 'play.resume' && room.awaitsStart && turnRight('start', role);
+	if (role === 'singer') return true;
+	if (role === 'partner' && op.op === 'play.resume' && room.awaitsStart && turnRight('start', role)) return true;
+	// #5676: an intro or solo skip (and its Undo) lands in a gap; the outro's `play.skip` is not one.
+	const at = { gap: op.op === 'play.seek' && op.fromGap !== undefined };
+	const control = controlOf(op.op, at);
+	return !!control && ownsControl(control, role, at);
 }
 
 /** #5676 Skip a break: an op with `fromGap` checked against the gap it names, the same rule the phones show Skip by

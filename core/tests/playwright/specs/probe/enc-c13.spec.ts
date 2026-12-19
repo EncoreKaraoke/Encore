@@ -206,7 +206,7 @@ test('C13: saving, error, disabled and locked say what is going on', async ({ pa
 	// Locked (C-24): with `onlocked`, a focusable button named by the label and who to ask; without it, inert text.
 	const rows = state('locked').getByRole('button');
 	await expect(rows).toHaveCount(1);
-	await expect(rows).toHaveAccessibleName('Turns, TV look and sound Alex is the host · Ask Alex');
+	await expect(rows).toHaveAccessibleName('Turns and TV look Alex is the host · Ask Alex');
 	const inert = state('locked').locator('div.setr.lock');
 	await expect(inert).toHaveCount(1);
 	await expect(inert).toContainText("Alex's phone is away, controls open in 2 min");

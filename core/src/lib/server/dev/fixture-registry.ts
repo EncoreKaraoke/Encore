@@ -91,7 +91,7 @@ export const STATES = {
 	'locked-all': 'lock-all',
 	lockall: 'lock-all',
 	/** C-24: "Skip is locked" open on load (app.js `#locked/skip`); with no host yet, Alex holds the prototype's
-	 *  preset locks (Skip, Turns, TV look and sound). `host-quiet` is that sheet with Alex's phone quiet, its locks lifting in
+	 *  preset locks (Skip, Turns and TV look). `host-quiet` is that sheet with Alex's phone quiet, its locks lifting in
 	 *  the room's 5 min (`#locked/quiet`, `startQuiet`). */
 	'locked-skip': 'locked-skip',
 	'host-quiet': 'host-quiet',
@@ -300,6 +300,8 @@ export const STATES = {
 	'T-03/duet': 'T-03/duet',
 	'T-03/room': 'T-03/room',
 	'T-03/last': 'T-03/last',
+	/** T-03 §5 Calling (DL-BLD-315, #5161): T-03 with no phone of the singer's showing Start, so the TV calls them. */
+	'T-03/calling': 'T-03/calling',
 	/** T-03 test 11 (DL-OWN-22): the song's first line is 8 s in, so it plays from the intro's start; T-04 at 6 s. */
 	'T-03/lead-in': 'T-03/lead-in',
 	/** T-09 (#2119): the night just changed to that phase, between songs, so the TV shows its 8 s card (D-22). */

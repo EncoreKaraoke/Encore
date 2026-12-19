@@ -26,13 +26,14 @@ const SCRIPTS = {
 	'mixed-ja': '今夜は Starlight Parade で踊ろう、朝まで一緒に Singing all night long'
 } as const;
 
-/** Authored caption cues: two or three lines in one cue, each line its own row or rows (#5656). */
+/** Authored caption cues: two or three lines in one cue, each line its own row or rows (#5656). A short first line
+ *  puts the break far from where an even split falls, so only the break itself can end a row there. */
 const CUES = {
-	'latin-cue2': 'We sang it loud under paper lanterns\nuntil dawn came up over the harbour',
+	'latin-cue2': 'Oh\nwe sang it loud until the dawn',
 	'latin-cue3': 'We sang it loud\nunder the paper lanterns\nuntil the morning came',
 	'hangul-cue2': '우리는 밤새도록 함께 노래를 부르며\n춤을 추었지 그 노래 다시 또',
-	'japanese-cue2': '夜空に光る星たちと、\n今夜も一緒に歌おう',
-	'thai-cue2': 'เราร้องเพลงด้วยกัน\nตลอดทั้งคืนจนถึงเช้า'
+	'japanese-cue2': '夜空に\n光る星たちと一緒に歌おう',
+	'thai-cue2': 'เรา\nร้องเพลง ด้วยกัน ทั้งคืน จนเช้า'
 } as const;
 
 const READINGS: Record<string, string> = {

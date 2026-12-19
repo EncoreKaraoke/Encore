@@ -3,16 +3,23 @@
 // `expiresAt`. Skip and pause are bands, never notices (R23). Screens read these; none of them keeps its own queue.
 import type { Now, TvNotice, TvSnapshot } from '$lib/contract';
 import { ROOM_CONTROLS, type RoomControl } from '$lib/contract/roles';
+import { t } from '$lib/copy/en-tv';
 import type { PersonView, TvNoticeView } from '$lib/party/types';
 import { personOf } from '../person';
 import type { TvScreenId } from '../screen-of';
 
-/** The controls the host chip names, in ROOM_CONTROLS order. shortcut: `sound` (#5674) is left out, as the phone's
- *  lock counts leave it out, until #5674's UI part (EncoreUI's mock, the owner's OK) shows it. */
-const CHIP_CONTROLS = ROOM_CONTROLS.filter((c) => c !== 'sound');
-export const chipLocks = (locks: readonly string[]): RoomControl[] => CHIP_CONTROLS.filter((c) => locks.includes(c));
-/** Every control the chip names is locked: the chip says "Everything locked". */
-export const everythingLocked = (locks: readonly string[]): boolean => CHIP_CONTROLS.every((c) => locks.includes(c));
+/** The locked controls, in ROOM_CONTROLS order: all 10, `sound` included (DL-BLD-318). */
+export const chipLocks = (locks: readonly string[]): RoomControl[] => ROOM_CONTROLS.filter((c) => locks.includes(c));
+/** All 10 are locked: the chip says "Everything locked". */
+export const everythingLocked = (locks: readonly string[]): boolean => chipLocks(locks).length === ROOM_CONTROLS.length;
+
+/** TVS-19's words for the locks: 1 or 2 by label, 3 to 9 as "{n} of 10 locked", all 10 "Everything locked". */
+export function lockWords(locks: readonly string[]): string {
+	const on = chipLocks(locks);
+	if (on.length === ROOM_CONTROLS.length) return t.tv.host.lockAll;
+	if (on.length > 2) return t.tv.host.lockCount(on.length, ROOM_CONTROLS.length);
+	return t.tv.host.locks(on.map((c) => t.tv.host.control[c]));
+}
 
 const HOST_NOTICES = new Set(['notice.host', 'notice.hostNow']);
 /** DL-BLD-89 (#4447): the notices a screen with the host chip shows. The host's own notice of what the chip already says
@@ -27,8 +34,11 @@ export function besideHostChip(
 		if (!host || n.by?.id !== host.id) return false;
 		if (HOST_NOTICES.has(n.key)) return true;
 		if (n.key !== 'notice.lock') return false;
-		// "Locked everything" repeats the chip only when every control is locked: only then does HostChip say so.
-		return !n.what || n.what === 'all' ? everythingLocked(locks) : chipLocks(locks).includes(n.what as RoomControl);
+		// "Locked everything" repeats the chip only when every control is locked: only then does HostChip say so. A single
+		// lock repeats it while the chip names its locks (1 or 2) or says everything; 3 to 9 is a count (DL-BLD-318).
+		if (!n.what || n.what === 'all') return everythingLocked(locks);
+		const on = chipLocks(locks);
+		return (on.length <= 2 || everythingLocked(locks)) && on.includes(n.what as RoomControl);
 	};
 	return notices.filter((n) => !chipSays(n));
 }

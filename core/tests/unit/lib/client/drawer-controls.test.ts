@@ -16,17 +16,22 @@ test('H-05-AT-15 C-DRW-05: compact only at The line on a short screen, until ▾
 	expect(cardCompact({ ...base, at: 'song' })).toBe(false);
 });
 
-test('H-05 §4 cap(): offline, then nothing on or pre-party, then canRoom; your own song’s Restart and Pause are yours', () => {
+test('H-05 §4 cap(): offline, then nothing on or pre-party, then canRoom; your own song’s controls are yours', () => {
 	const base = {
 		online: true,
 		playing: true,
 		started: true,
-		mine: false,
-		caps: { playback: 'locked', skip: 'yes' }
+		part: null,
+		caps: { playback: 'locked', skip: 'yes', sound: 'locked' }
 	} as const;
 	expect(capOf('playback', base)).toBe('locked');
 	expect(capOf('skip', base)).toBe('yes');
-	expect(capOf('playback', { ...base, mine: true })).toBe('yes');
+	expect(capOf('playback', { ...base, part: 'singer' })).toBe('yes');
+	// #5852: the server never locks a singer's own key and guide, nor a joined partner's (DL-BLD-188).
+	expect(capOf('sound', { ...base, part: 'singer' })).toBe('yes');
+	expect(capOf('sound', { ...base, part: 'partner' })).toBe('yes');
+	expect(capOf('playback', { ...base, part: 'partner' })).toBe('locked');
+	expect(capOf('sound', base)).toBe('locked');
 	expect(capOf('skip', { ...base, online: false })).toBe('offline');
 	expect(capOf('skip', { ...base, playing: false })).toBe('none');
 	expect(capOf('skip', { ...base, started: false })).toBe('none');

@@ -90,7 +90,8 @@ export const TV_SCREENS: TvScreen[] = [
 			{ name: 'one singer', state: 'T-03' },
 			{ name: 'duet', state: 'T-03/duet' },
 			{ name: "everyone's up", state: 'T-03/room' },
-			{ name: 'last song', state: 'T-03/last' }
+			{ name: 'last song', state: 'T-03/last' },
+			{ name: 'calling', state: 'T-03/calling' }
 		],
 		budget: screenBudget('T-03')
 	},

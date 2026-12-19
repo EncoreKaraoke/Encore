@@ -265,7 +265,10 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
   to tap (no phone showing it, or every one of the turn's singers away) is called instead (#5161): while a TV shows
   T-03 and another turn could play behind, the song waits in its intro for the room's `callWaitSec`, so a backing track
   never plays to an empty mic. `callWaitSec` is a party setting anyone in the room may change (whole seconds 0-30,
-  5 by default; 0 plays at once, as with no call); nobody answering never moves the turn back. A call never takes the lead-in path. A phone back in that time gets You're up and Start, and
+  5 by default; 0 plays at once, as with no call); nobody answering never moves the turn back. While it lasts, `now`
+  says `calling` (`callingNow`, DL-BLD-315) so T-03 reads "Calling"; it goes the moment a phone of the singers shows
+  Start (and no longer all away), and a hello or close that turns it rebroadcasts the room (`callTurned`, `ws/room.ts`).
+  shortcut: a restart in a call resumes it as a plain intro, without `calling`. A call never takes the lead-in path. A phone back in that time gets You're up and Start, and
   the host's play starts it at any time. With a TV, a room song, the last turn and a TV that shows no T-03 start at once, as before. A failure's
   notice hold is its own wait and gets no intro. A pause in the intro ends its countdown; another
   guest's `play.resume` after it, and any restart in the intro, put the song back at 0 in its intro with a whole
@@ -736,7 +739,12 @@ broadcasts never wait on a DB read. The reconciliation model is in `docs/ARCHITE
   the room gate ([The room host](#the-room-host)): `roomRefusal(deps, control)` asks `canRoom()` for the actor
   against the room's opt-in host and its locks. With no host, or no lock on that control, every joined singer
   may; an unjoined socket never may. An admin session grants nothing here (API-07), and a socket never carries one.
-- **Who may change the line (03 D-04, `ENTRY_OP_GATE`).** `line.move` and `line.play-next` ask the `line` room
+- **What each control covers is one table (#5852).** `src/lib/contract/controls.ts` says which control each op asks
+  for (`controlOf`), that your own song or turn is always yours but for a reorder of the whole line
+  (`controlNeeded`), which song controls a singer or joined partner owns (`ownsControl`; a partner's include an
+  intro or solo skip, a seek that lands in a gap), and Who can skip (`othersMaySkip`, every skip, break skips too). The hub, the player, `decide` and the line Undo gate by it, and the phone shows its locks by it,
+  so a new control or op is one row there.
+- **Who may change the line (03 D-04, `controlNeeded`).** `line.move` and `line.play-next` ask the `line` room
   control for EVERY turn, your own included: reordering the line is the line's to lock. `line.remove` and
   `line.swap` of your own turn ask nothing; of someone else's they ask `line`, and removing the one playing is
   `skip`. `line.move-mine` (your own picks among your own slots, D-38) is yours alone (`not_yours` for anyone else),
