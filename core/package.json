@@ -45,7 +45,8 @@
 		"ui:review": "playwright test --project=shot motion.spec.ts",
 		"ui:review:publish-media": "bun tests/playwright/ui-review-media.ts publish",
 		"ui:review:prune-media": "bun tests/playwright/ui-review-media.ts prune",
-		"ui:words": "bun scripts/ui-words.mjs"
+		"ui:words": "bun scripts/ui-words.mjs",
+		"structure:count": "bun scripts/structure-count.mjs"
 	},
 	"dependencies": {
 		"@lucide/svelte": "^1.43.0",

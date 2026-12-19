@@ -1,5 +1,6 @@
 // Surface split lint rules (AR-06, AR-36, TV-29). Kept apart from eslint.config.mjs so the unit test can lint
 // against these exact blocks without the type-aware ones.
+import tseslint from 'typescript-eslint';
 
 // Matches `$lib/<dir>`, a relative `../<dir>` and any `…/lib/<dir>`, with or without a deeper path.
 const lib = (dir) => `^(\\$lib/|(\\.\\./)+|.*/lib/)${dir}(/|$)`;
@@ -208,6 +209,50 @@ const ERROR_PAGE_IMPORTS = {
 };
 
 const NOT_SERVER = ['**/*.server.ts'];
+
+// #5852 layers: contract -> view ($lib/party) -> parts (lib/components) -> screens. Warn mode: `bun run structure:count`
+// lints with these blocks and prints a count per layer, so `bun run lint` stays quiet (168 warnings at the start). A
+// layer whose count reaches 0 joins surfaceRules as an error. typescript-eslint's rule, under its own name, so these
+// options never replace the AR-06 `no-restricted-imports` errors on the same files.
+const LAYERS = 'Layers (#5852)';
+const layerPlugin = { rules: { imports: tseslint.plugin.rules['no-restricted-imports'] } };
+const LAYER_RULES = [
+	{
+		name: 'parts',
+		files: ['src/lib/components/**'],
+		patterns: [
+			{
+				regex: lib('(copy|party)'),
+				allowTypeImports: true,
+				message: `${LAYERS}: a shared part takes its words and data as props; only screens import $lib/copy and $lib/party.`
+			}
+		]
+	},
+	{
+		name: 'screens',
+		files: ['src/lib/{client,tv}/**/*.svelte', 'src/routes/{(client),(moment),tv}/**/*.svelte'],
+		patterns: [
+			{ regex: lib('contract'), message: `${LAYERS}: a screen reads the room through $lib/party, not $lib/contract.` }
+		]
+	},
+	{
+		name: 'contract',
+		files: ['src/lib/contract/**'],
+		patterns: [
+			{
+				regex: lib('(party|components|client|tv|admin|copy|server)'),
+				message: `${LAYERS}: the contract is the bottom layer and imports nothing above it.`
+			}
+		]
+	}
+];
+/** The layer blocks alone, for `structure:count`. */
+export const layerRules = LAYER_RULES.map(({ name, files, patterns }) => ({
+	name: `layers/${name}`,
+	files,
+	plugins: { 'encore-layers': layerPlugin },
+	rules: { 'encore-layers/imports': ['warn', { patterns }] }
+}));
 
 export const surfaceRules = [
 	{

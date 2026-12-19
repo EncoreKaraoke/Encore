@@ -1,5 +1,5 @@
 // What each room control (D-02) covers: the request a lock holds, whose own turn it never reaches, and Who can skip.
-// The server's gates (hub.ts, player.ts, decide.ts, line-undo.ts, playback-cmd.ts) and the phone's locks (C-24, H-05)
+// The server's gates (hub.ts, player.ts, decide.ts, line-undo.ts) and the phone's locks (C-24, H-05)
 // read these, so a new control or op is one row here (#5852). Whether a control is locked is `canRoom` (roles.ts).
 import type { RoomControl } from './roles';
 import type { WhoCanSkip } from './core/settings';
@@ -32,7 +32,7 @@ export type Landing = { gap?: boolean; onStage?: boolean };
 /** The control `op` asks for, or null when no room lock reaches it (`play.end-mine`, `line.move-mine`, …). */
 export function controlOf(op: string, at: Landing = {}): RoomControl | null {
 	if ((op === 'play.seek' && at.gap) || (op === 'line.remove' && at.onStage)) return 'skip';
-	return COVERS[op as ControlledOp] ?? null;
+	return Object.hasOwn(COVERS, op) ? COVERS[op as ControlledOp] : null;
 }
 
 /** The control the sender needs for `op`, or null when none does. `mine`: it is on the sender's own song or turn,

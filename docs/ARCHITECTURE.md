@@ -857,3 +857,21 @@ Rules are plain data and pure functions; the edges do the I/O and decide nothing
 a file over ~600 lines puts the new logic in a new file. Existing violations are not grandfathered: they are tracked
 debt under #5417, ranked by risk and reach, and fixed on purpose by re-architecture PRs, without waiting for a PR to
 touch them.
+
+### Layers: screens compose from shared parts
+
+> **Status:** approved (#5852); the lint warns until each count is 0, then fails.
+
+Imports point one way: **contract** (wire shapes and pure shared rules, such as `contract/controls.ts`) → **view**
+(`$lib/party`) → **parts** (`lib/components`) → **screens** (`lib/client`, `lib/tv`, the `(client)`, `(moment)` and
+`tv` routes).
+
+- A part takes its words and data as props: it imports neither `$lib/copy` nor `$lib/party` (view types are fine).
+- A screen component reads the room through `$lib/party`, not `$lib/contract`. Its `.ts` helpers may call contract
+  rules.
+- The contract imports nothing above it.
+
+`config/eslint-surfaces.mjs` holds these as warn-mode `encore-layers/imports` blocks (`layerRules`). `bun run
+structure:count`, printed in CI's core-lint, lints with them and counts the files and imports each layer flags, plus
+the copies of patterns that become one part (rows, chips, song cards, hand-written sheet footers). `bun run lint`
+does not print them one by one. A parts PR shows its count going down; a layer at 0 joins the lint as an error.

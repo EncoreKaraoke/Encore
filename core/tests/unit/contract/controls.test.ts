@@ -24,6 +24,10 @@ describe('controlOf: the control each op asks for', () => {
 	];
 	for (const [op, control] of cases) test(`${op} → ${control}`, () => expect(controlOf(op)).toBe(control as never));
 
+	test('an Object.prototype name is no op', () => {
+		for (const op of ['toString', 'constructor', '__proto__']) expect(controlOf(op)).toBeNull();
+	});
+
 	test('a skip of a break (#5676) and a remove of the song on stage (#1571) are skips', () => {
 		expect(controlOf('play.seek', { gap: true })).toBe('skip');
 		expect(controlOf('line.remove', { onStage: true })).toBe('skip');
