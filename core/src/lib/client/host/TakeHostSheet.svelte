@@ -9,7 +9,7 @@
 	import { durations } from '$lib/design/tokens';
 	import type { HostState } from '$lib/contract/roles';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
-	import { Button } from '$lib/components/ui/button';
+	import SheetActions from '$lib/components/enc/sheet/SheetActions.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import Host from '$lib/components/enc/icons/Host.svelte';
 	import People from '$lib/components/enc/icons/People.svelte';
@@ -125,32 +125,32 @@
 		{/if}
 	</div>
 	{#snippet footer()}
-		<div class="actions" data-region="take-host-actions">
-			{#if view === 'none'}
-				<Button
-					variant="primary"
-					size="action"
-					block
-					loading={pending}
-					loadingLabel={k.yes}
-					disabled={offline}
-					disabledReason={offline ? t.state.conn.chip : undefined}
-					onclick={onTake}
-					data-take
-				>
-					<Host aria-hidden="true" />{k.yes}
-				</Button>
-			{:else if view === 'other'}
-				<Button variant="primary" size="action" block onclick={onAsk} data-ask>
-					<People aria-hidden="true" />{t.host.ask(hostName)}
-				</Button>
-			{:else}
-				<Button variant="primary" size="action" block onclick={onOpenControls} data-open-controls>
-					{k.openControls}
-				</Button>
-			{/if}
-			<Button variant="quiet" size="action" block onclick={close} data-not-now>{t.state.notNow}</Button>
-		</div>
+		{@const notNow = { label: t.state.notNow, onclick: close, 'data-not-now': '' }}
+		{#if view === 'none'}
+			<SheetActions
+				primary={{
+					label: k.yes,
+					icon: Host,
+					loading: pending,
+					loadingLabel: k.yes,
+					disabled: offline,
+					disabledReason: offline ? t.state.conn.chip : undefined,
+					onclick: onTake,
+					'data-take': ''
+				}}
+				secondary={notNow}
+			/>
+		{:else if view === 'other'}
+			<SheetActions
+				primary={{ label: t.host.ask(hostName), icon: People, onclick: onAsk, 'data-ask': '' }}
+				secondary={notNow}
+			/>
+		{:else}
+			<SheetActions
+				primary={{ label: k.openControls, onclick: onOpenControls, 'data-open-controls': '' }}
+				secondary={notNow}
+			/>
+		{/if}
 	{/snippet}
 </ResponsiveSheet>
 
@@ -166,9 +166,5 @@
 	}
 	.small {
 		font-size: var(--enc-font-size-phone-small);
-	}
-	.actions {
-		display: grid;
-		gap: var(--enc-space-xs);
 	}
 </style>

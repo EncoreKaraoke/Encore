@@ -7,6 +7,7 @@
 	import { t } from '$lib/copy';
 	import { Button } from '$lib/components/ui/button';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
+	import SheetActions from '$lib/components/enc/sheet/SheetActions.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Close from '$lib/components/enc/icons/Close.svelte';
@@ -109,18 +110,19 @@
 	{/if}
 	{#snippet footer()}
 		{#if screen}
-			<Button
-				type="submit"
-				form="screen-form"
-				variant="primary"
-				size="action"
-				block
-				disabled={!!disabledReason}
-				disabledReason={disabledReason}><Check aria-hidden="true" />{t.playlist.name.saveName}</Button
-			>
+			<SheetActions
+				primary={{
+					type: 'submit',
+					form: 'screen-form',
+					label: t.playlist.name.saveName,
+					icon: Check,
+					disabled: !!disabledReason,
+					disabledReason
+				}}
+			/>
 		{:else}
 			<!-- The prototype's `btn-ghost`: going back is no step forward. -->
-			<Button variant="secondary" size="action" block onclick={onclose}>{k.goneBack}</Button>
+			<SheetActions primary={{ variant: 'secondary', label: k.goneBack, onclick: onclose }} />
 		{/if}
 	{/snippet}
 </ResponsiveSheet>

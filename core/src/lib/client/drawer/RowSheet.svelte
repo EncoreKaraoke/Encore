@@ -4,6 +4,7 @@
 <script lang="ts">
 	import type { PersonView, TurnView } from '$lib/party/types';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
+	import SheetActions from '$lib/components/enc/sheet/SheetActions.svelte';
 	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
 	import Tag from '$lib/components/enc/tag/Tag.svelte';
 	import Lock from '$lib/components/enc/icons/Lock.svelte';
@@ -98,7 +99,7 @@
 {:else}
 	<ResponsiveSheet bind:open={open} title={t.line.sheetGone} data-region="row-sheet" onclose={onclose}>
 		{#snippet footer()}
-			<Button variant="secondary" size="action" block onclick={onclose}>{t.line.sheetBack}</Button>
+			<SheetActions primary={{ variant: 'secondary', label: t.line.sheetBack, onclick: onclose }} />
 		{/snippet}
 	</ResponsiveSheet>
 {/if}

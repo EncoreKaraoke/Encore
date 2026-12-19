@@ -13,6 +13,7 @@
 	import { songName } from '$lib/client/song/detail';
 	import { Button } from '$lib/components/ui/button';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
+	import SheetActions from '$lib/components/enc/sheet/SheetActions.svelte';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Close from '$lib/components/enc/icons/Close.svelte';
@@ -199,9 +200,7 @@
 		>
 	</div>
 	{#snippet footer()}
-		<Button variant="primary" size="action" block onclick={onclose}
-			><Check aria-hidden="true" />{t.room.addScreen.done}</Button
-		>
+		<SheetActions primary={{ label: t.room.addScreen.done, icon: Check, onclick: onclose }} />
 	{/snippet}
 </ResponsiveSheet>
 

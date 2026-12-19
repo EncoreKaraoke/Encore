@@ -17,8 +17,8 @@
 	import { t, ord } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import { durations } from '$lib/design/tokens';
-	import { Button } from '$lib/components/ui/button';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
+	import SheetActions from '$lib/components/enc/sheet/SheetActions.svelte';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
 	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
 	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
@@ -51,6 +51,7 @@
 	// #5134: round 2 on has no server place (D-25); the line's index stands in, never "1st".
 	const spotOf = (turnId: string) => lineSpotOf(party.lineOrder, party.turns, turnId) ?? 1;
 	let answering = $state(false);
+	const off = $derived({ disabled: answering, disabledReason: undefined, offline: !online });
 
 	function yes(): void {
 		if (!live || answering) return;
@@ -160,14 +161,11 @@
 </ResponsiveSheet>
 
 {#snippet footer()}
-	<!-- eslint-disable-next-line encore-c8/enc-button-props -- off only while its own Sing with is on its way (the spinner); offline's why is P3's tap -->
-	<Button variant="primary" size="action" block loading={answering} disabled={answering} offline={!online} onclick={yes}
-		><Duet aria-hidden="true" />{t.duet.invite.yes(name)}</Button
-	>
-	<!-- eslint-disable-next-line encore-c8/enc-button-props -- off only while Sing with beside it is on its way; offline's why is P3's tap -->
-	<Button variant="quiet" size="action" block disabled={answering} offline={!online} onclick={no}
-		>{t.duet.invite.no}</Button
-	>
+	<!-- Both off with no reason only while Sing with is on its way (its spinner); offline's why is P3's tap. -->
+	<SheetActions
+		primary={{ label: t.duet.invite.yes(name), icon: Duet, loading: answering, ...off, onclick: yes }}
+		secondary={{ label: t.duet.invite.no, ...off, onclick: no }}
+	/>
 {/snippet}
 
 <style>

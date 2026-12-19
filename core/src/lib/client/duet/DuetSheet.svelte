@@ -7,8 +7,8 @@
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import { songName } from '$lib/client/song/detail';
-	import { Button } from '$lib/components/ui/button';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
+	import SheetActions from '$lib/components/enc/sheet/SheetActions.svelte';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
 	import Duet from '$lib/components/enc/icons/Duet.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
@@ -118,11 +118,15 @@
 </ResponsiveSheet>
 
 {#snippet footer()}
-	<Button variant="primary" size="action" block loading={sending} offline={!online} onclick={send}
-		><Duet aria-hidden="true" />{pick === 'open'
-			? t.duet.who.postOpen
-			: t.duet.who.send(picked?.firstName ?? '')}</Button
-	>
+	<SheetActions
+		primary={{
+			label: pick === 'open' ? t.duet.who.postOpen : t.duet.who.send(picked?.firstName ?? ''),
+			icon: Duet,
+			loading: sending,
+			offline: !online,
+			onclick: send
+		}}
+	/>
 {/snippet}
 
 <style>
