@@ -1,6 +1,7 @@
 // T-10 Featured crate (#2120, screens/tv/T-10 §11): the layout at 960 × 540, the text fit over every crowd and host,
 // the ready rows, the D-pad, the §12.1a row, and the hum: the one infinite animation, opacity only. The throttled trace
-// is tv-perf/T-10.perf.ts; the 10 s hold and the return to T-02 are the server's (tests/unit/lib/tv/featured.test.ts, tests/unit/server/tv/holds.test.ts).
+// is tv-perf/T-10.perf.ts; the 10 s hold and the return to T-02 are the server's (tests/unit/lib/tv/featured.test.ts,
+// tests/unit/server/tv/holds.test.ts).
 import { test, expect } from '../../world/fixtures';
 import { watchQuality } from '../../../parity/quality';
 import { caseName, tvBudget, tvQuality } from '../../world/tv';

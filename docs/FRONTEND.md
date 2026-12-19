@@ -3898,7 +3898,7 @@ T-06's bands and the room notices (`RoomNotice`, `TopBand`) expire on it too, as
   first and writes after, so it forces no layout between them. A hidden item keeps the size it was last shown at.
 - **Once per change (TVS-15):** `watchFit(row, pass)` runs `pass` once just after the next frame (`frame.ts`
   `once`, then a 0 ms timeout, so its reads never force a layout inside rAF), and again when the row's parent
-  resizes, the root font size or the visual viewport moves or the faces load (`loadingdone`, and
+  resizes, the visual viewport changes size or the faces load (`loadingdone`, and
   `fonts.ready` only when it mounts mid-load: Chrome updates style for that getter, #3067); membership and name
   changes call its `refit`. Nothing runs while nothing changes. The parent must be sized by the frame, not by the row.
   The passes due after one frame run in one task: every pass reads, then the writes each one gave `afterReads` run,

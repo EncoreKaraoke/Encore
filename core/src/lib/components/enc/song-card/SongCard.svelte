@@ -62,7 +62,6 @@
 			variant={tag.variant}
 			icon={tag.icon ? TAG_ICONS[tag.icon] : undefined}
 			spoken={tag.spoken}
-			short={layout === 'row' ? tag.short : undefined}
 		/>{/each}
 {/snippet}
 
@@ -224,8 +223,7 @@
 		max-width: 100%;
 		min-width: 0;
 	}
-	.tags :global(.tag .t),
-	.tags :global(.tag .t-short) {
+	.tags :global(.tag .t) {
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
