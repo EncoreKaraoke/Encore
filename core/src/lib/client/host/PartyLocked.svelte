@@ -7,7 +7,7 @@
 </script>
 
 <script lang="ts">
-	import type { RoomControl } from '$lib/contract';
+	import type { RoomControl } from '$lib/party/phone-view';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import { api } from '$lib/party/api';

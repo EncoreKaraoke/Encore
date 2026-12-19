@@ -4,8 +4,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { t } from '$lib/copy';
-	import type { MeView } from '$lib/contract';
-	import { PASSWORD_MAX, USERNAME_MAX } from '$lib/contract/me';
+	import { PASSWORD_MAX, USERNAME_MAX, type MeView } from '$lib/party/phone-view';
 	import { api } from '$lib/party/api';
 	import { party } from '$lib/party/store.svelte';
 	import { Input } from '$lib/components/ui/input';

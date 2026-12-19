@@ -26,7 +26,7 @@
 	import { connectionBanner } from '$lib/client/state/useConnectionBanner.svelte';
 	import { letOthersFirst } from '$lib/client/drawer/line';
 	import { startSwap } from '$lib/client/songs/swap.svelte';
-	import type { Turn } from '$lib/contract/state';
+	import type { Turn } from '$lib/party/phone-view';
 	import Deck from './Deck.svelte';
 	import { deckPrefsOf, deckWhen, noGuideOf } from './deck';
 

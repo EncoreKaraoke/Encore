@@ -8,7 +8,7 @@
 	import { afterNavigate, goto } from '$app/navigation';
 	import { hasAppEntryBefore } from '$lib/client/shell/back';
 	import { page } from '$app/state';
-	import type { RoomControl } from '$lib/contract';
+	import type { RoomControl } from '$lib/party/phone-view';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import { Button } from '$lib/components/ui/button';

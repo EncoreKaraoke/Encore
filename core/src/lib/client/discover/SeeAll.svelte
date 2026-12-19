@@ -12,7 +12,7 @@
 	import { page } from '$app/state';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
-	import { HISTORY_MIN, type RoomHistory, type SeeAllShelfId, type ShelfPage, type Song } from '$lib/contract';
+	import { HISTORY_MIN, type RoomHistory, type SeeAllShelfId, type ShelfPage, type Song } from '$lib/party/phone-view';
 	import { ShelfPages } from './see-all-pages.svelte';
 	import RoomHistoryHead from './RoomHistory.svelte';
 	import { request } from '$lib/party/api';

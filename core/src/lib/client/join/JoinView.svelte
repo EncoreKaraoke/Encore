@@ -22,8 +22,7 @@
 	import { party } from '$lib/party/store.svelte';
 	import { offlineNow } from '$lib/party/connection-banner.svelte';
 	import { api } from '$lib/party/api';
-	import type { Slot } from '$lib/contract';
-	import { NAME_MAX } from '$lib/contract/join';
+	import { NAME_MAX, type Slot } from '$lib/party/phone-view';
 	import type { PersonView } from '$lib/party/types';
 	import { connectParty } from '$lib/client/shell/session';
 	import { joinNext, withJoinNext } from '$lib/join-next';

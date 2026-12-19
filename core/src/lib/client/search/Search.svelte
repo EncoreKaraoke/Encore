@@ -12,7 +12,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { t } from '$lib/copy';
-	import type { CrateSummary, Song } from '$lib/contract';
+	import type { CrateSummary, Song } from '$lib/party/phone-view';
 	import { party } from '$lib/party/store.svelte';
 	import { connectionBanner } from '$lib/client/state/useConnectionBanner.svelte';
 	import { request } from '$lib/party/api';

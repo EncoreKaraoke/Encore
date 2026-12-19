@@ -10,7 +10,7 @@
 	import { hasAppEntryBefore } from '$lib/client/shell/back';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
-	import type { PersonRef } from '$lib/contract';
+	import type { PersonRef } from '$lib/party/phone-view';
 	import { party } from '$lib/party/store.svelte';
 	import { durations } from '$lib/design/tokens';
 	import { Button } from '$lib/components/ui/button';

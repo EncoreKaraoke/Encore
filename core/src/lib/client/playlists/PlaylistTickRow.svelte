@@ -2,7 +2,7 @@
   button rather than a C13 settings row; ticked is shape and fill, never colour alone (DS-06). -->
 <script lang="ts">
 	import { t } from '$lib/copy';
-	import type { PlaylistSummary } from '$lib/contract';
+	import type { PlaylistSummary } from '$lib/party/phone-view';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 
 	let {

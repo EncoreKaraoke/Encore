@@ -7,8 +7,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import type { Component } from 'svelte';
-	import type { Screen } from '$lib/contract';
-	import type { ScreenShows } from '$lib/contract/screens';
+	import type { Screen, ScreenShows } from '$lib/party/phone-view';
 	import { t } from '$lib/copy';
 	import { api, type ApiResult } from '$lib/party/api';
 	import { party } from '$lib/party/store.svelte';

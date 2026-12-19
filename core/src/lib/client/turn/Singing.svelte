@@ -10,7 +10,7 @@
 	import DotLine from '$lib/components/enc/DotLine.svelte';
 	import { t } from '$lib/copy';
 	import { mmss } from '$lib/copy/format';
-	import type { LyricLine, Now, PhoneCheers } from '$lib/contract/state';
+	import type { LyricLine, Now, PhoneCheers } from '$lib/party/phone-view';
 	import type { PersonView, SongView } from '$lib/party/types';
 	import { Button } from '$lib/components/ui/button';
 	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';

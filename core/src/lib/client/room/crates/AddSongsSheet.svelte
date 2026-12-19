@@ -6,7 +6,7 @@
   -->
 <script lang="ts">
 	import { t } from '$lib/copy';
-	import type { SearchLibraryResult, Song } from '$lib/contract';
+	import { MAX_ADD_MANY, type SearchLibraryResult, type Song } from '$lib/party/phone-view';
 	import { Button } from '$lib/components/ui/button';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
 	import SheetActions from '$lib/components/enc/sheet/SheetActions.svelte';
@@ -17,7 +17,6 @@
 	import { songViewOf } from '$lib/party/song-view';
 	import { ONLINE_MIN } from '$lib/client/search/query.svelte';
 	import PickRow from './PickRow.svelte';
-	import { MAX_ADD_MANY } from '$lib/contract/crates';
 	import { historyOf, matchesOf, serverApi, toggled, type AddSongsApi } from './add-songs';
 
 	let {

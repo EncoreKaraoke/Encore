@@ -3,7 +3,7 @@
   screen that is gone, or taken out meanwhile, turns the sheet into "That screen was removed". The page owns the
   requests; this only draws and asks. -->
 <script lang="ts">
-	import type { Screen } from '$lib/contract';
+	import { SCREEN_NAME_MAX, type Screen, type ScreenShows } from '$lib/party/phone-view';
 	import { t } from '$lib/copy';
 	import { Button } from '$lib/components/ui/button';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
@@ -11,7 +11,6 @@
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Close from '$lib/components/enc/icons/Close.svelte';
-	import { SCREEN_NAME_MAX, type ScreenShows } from '$lib/contract/screens';
 
 	interface Props {
 		/** null: the screen is gone. */

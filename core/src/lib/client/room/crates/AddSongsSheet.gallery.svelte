@@ -10,7 +10,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import { signColourOf, type Shelf, type Song } from '$lib/contract';
+	import { signColourOf, type Shelf, type Song } from '$lib/party/phone-view';
 	import { Button } from '$lib/components/ui/button';
 	import EncToaster from '$lib/components/enc/toast/EncToaster.svelte';
 	import { party } from '$lib/party/store.svelte';

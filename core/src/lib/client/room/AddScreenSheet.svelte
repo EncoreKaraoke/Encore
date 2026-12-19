@@ -5,8 +5,7 @@
 <script lang="ts">
 	import { t } from '$lib/copy';
 	import { durations } from '$lib/design/tokens';
-	import type { Screen } from '$lib/contract';
-	import type { ScreenInvite } from '$lib/contract/screens';
+	import type { Screen, ScreenInvite } from '$lib/party/phone-view';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
 	import SheetActions from '$lib/components/enc/sheet/SheetActions.svelte';
 	import QrBlock from '$lib/components/enc/qr/QrBlock.svelte';

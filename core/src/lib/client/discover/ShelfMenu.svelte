@@ -3,7 +3,7 @@
   featuring, the rest Feature {name} on every phone, disabled under 3 ready songs (each saying so) and offline (the
   menu's foot saying so, once). -->
 <script lang="ts">
-	import type { CrateSummary } from '$lib/contract';
+	import type { CrateSummary } from '$lib/party/phone-view';
 	import { t } from '$lib/copy';
 	import RowMenu, { type RowMenuItem } from '$lib/components/enc/line-row/RowMenu.svelte';
 	import Close from '$lib/components/enc/icons/Close.svelte';

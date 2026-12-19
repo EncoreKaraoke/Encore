@@ -8,7 +8,7 @@
 
 <script lang="ts">
 	import { onMount, untrack, type Snippet } from 'svelte';
-	import type { Phase } from '$lib/contract/state';
+	import type { Phase } from '$lib/party/phone-view';
 	import { nextShownPhase } from './phase';
 	import type { PartyClient } from '$lib/party/client';
 	import FontPreload from '$lib/design/FontPreload.svelte';

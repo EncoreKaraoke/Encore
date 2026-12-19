@@ -1,7 +1,7 @@
 <!-- G-16's summary (screen-local): one row per count that has something, ready always; icon and words, never colour
   alone (DS-06). -->
 <script lang="ts">
-	import type { AddAllReport } from '$lib/contract';
+	import type { AddAllReport } from '$lib/party/phone-view';
 	import Alert from '$lib/components/enc/icons/Alert.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Clock from '$lib/components/enc/icons/Clock.svelte';

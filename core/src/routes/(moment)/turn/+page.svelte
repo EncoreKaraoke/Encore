@@ -40,7 +40,7 @@
 	import { startSwap, startTurnSwap } from '$lib/client/songs/swap.svelte';
 	import Failed from '$lib/client/turn/Failed.svelte';
 	import { failedTurnOf, nextReadyOf, singInstead } from '$lib/client/turn/failed';
-	import type { ErrorCode } from '$lib/contract/errors';
+	import type { ErrorCode } from '$lib/party/phone-view';
 	import { isOut, letOthersFirst, mineIdsOf } from '$lib/client/drawer/line';
 	import { countdownFor } from '$lib/client/turn/countdown';
 	import { connectionBanner } from '$lib/client/state/useConnectionBanner.svelte';

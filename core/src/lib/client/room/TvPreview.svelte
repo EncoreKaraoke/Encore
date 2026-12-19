@@ -7,7 +7,7 @@
   shortcut: C-05 draws its own small pictures in PicturePicker rather than here. -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import type { TvLyricsSettings } from '$lib/contract';
+	import type { TvLyricsSettings } from '$lib/party/phone-view';
 	import type { PersonView } from '$lib/party/types';
 	import { t } from '$lib/copy';
 	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';

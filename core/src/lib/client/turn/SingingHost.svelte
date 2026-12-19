@@ -25,7 +25,7 @@
 	import { connectionBanner } from '$lib/client/state/useConnectionBanner.svelte';
 	import { otherSinger } from '$lib/client/turn/turnState';
 	import { markEndedMine, unmarkEndedMine } from '$lib/client/turn/handoff';
-	import type { ErrorCode } from '$lib/contract/errors';
+	import type { ErrorCode } from '$lib/party/phone-view';
 	import Singing from './Singing.svelte';
 	import { holdReportLine } from './ReportOver.svelte';
 

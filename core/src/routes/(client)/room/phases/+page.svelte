@@ -10,7 +10,7 @@
 	import { SEP } from '$lib/copy/sep';
 	import { api } from '$lib/party/api';
 	import { party } from '$lib/party/store.svelte';
-	import type { Phase, PhaseState } from '$lib/contract';
+	import type { Phase, PhaseState } from '$lib/party/phone-view';
 	import RoomShell from '$lib/client/room/RoomShell.svelte';
 	import PhasePicker from '$lib/client/room/PhasePicker.svelte';
 	import { hm, LATE_MAX_STEP, lateMinStep, PEAK_STEPS, peakPatch } from '$lib/client/room/phases';

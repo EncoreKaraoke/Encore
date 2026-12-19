@@ -11,7 +11,7 @@
 	import { t, mmss } from '$lib/copy';
 	import DotLine from '$lib/components/enc/DotLine.svelte';
 	import { party } from '$lib/party/store.svelte';
-	import type { Song, SongDetail } from '$lib/contract';
+	import type { Song, SongDetail } from '$lib/party/phone-view';
 	import { Button } from '$lib/components/ui/button';
 	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';

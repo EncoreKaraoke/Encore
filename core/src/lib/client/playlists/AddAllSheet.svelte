@@ -6,7 +6,7 @@
 <script lang="ts">
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
-	import type { AddAllReport, Playlist } from '$lib/contract';
+	import type { AddAllReport, Playlist } from '$lib/party/phone-view';
 	import { api } from '$lib/party/api';
 	import { Button } from '$lib/components/ui/button';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';

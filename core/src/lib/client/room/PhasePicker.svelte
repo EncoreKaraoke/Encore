@@ -2,7 +2,7 @@
   wrapping grid, each its icon and its name in the sign face (no caption, #4655: the two say it); the pressed one has the add-colour
   border, the pressed surface and a ✓. Like PicturePicker it relies on RoomShell's fieldset for disabling. -->
 <script lang="ts">
-	import type { Phase } from '$lib/contract';
+	import type { Phase } from '$lib/party/phone-view';
 	import { t } from '$lib/copy';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Flame from '$lib/components/enc/icons/Flame.svelte';

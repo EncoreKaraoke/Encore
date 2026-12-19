@@ -9,7 +9,7 @@
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import { t } from '$lib/copy';
 	import { errorCopy } from '$lib/copy/errors';
-	import type { CheckId } from '$lib/contract';
+	import type { CheckId } from '$lib/party/phone-view';
 	import { party } from '$lib/party/store.svelte';
 	import { api } from '$lib/party/api';
 	import type { CheckView } from '$lib/party/types';

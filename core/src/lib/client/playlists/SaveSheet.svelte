@@ -8,7 +8,7 @@
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import { page } from '$app/state';
-	import type { PlaylistItem, PlaylistItemOp, PlaylistSummary } from '$lib/contract';
+	import type { PlaylistItem, PlaylistItemOp, PlaylistSummary } from '$lib/party/phone-view';
 	import { api, request } from '$lib/party/api';
 	import { songName } from '$lib/client/song/detail';
 	import { Button } from '$lib/components/ui/button';

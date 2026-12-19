@@ -8,7 +8,7 @@
 	import { t } from '$lib/copy';
 	import { api } from '$lib/party/api';
 	import { party } from '$lib/party/store.svelte';
-	import type { RoomSettings } from '$lib/contract';
+	import type { RoomSettings } from '$lib/party/phone-view';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import RoomShell from '$lib/client/room/RoomShell.svelte';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';

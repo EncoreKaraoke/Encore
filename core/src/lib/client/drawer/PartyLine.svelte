@@ -42,8 +42,7 @@
 	import { fixtureState } from '$lib/client/shell/press-on-load.svelte';
 	import TheLine from './TheLine.svelte';
 	import { AddSong } from '$lib/client/songs/add.svelte';
-	import { heldEntryId } from '$lib/contract/queue/on-deck-hold';
-	import { roundMarkersOf } from '$lib/contract/queue/queue-order';
+	import { heldEntryId, roundMarkersOf } from '$lib/party/phone-view';
 	import { flip } from 'svelte/animate';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { motion } from '$lib/design/motion';

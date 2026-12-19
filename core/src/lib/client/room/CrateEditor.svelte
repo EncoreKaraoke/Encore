@@ -12,7 +12,7 @@
 	import { t } from '$lib/copy';
 	import { api } from '$lib/party/api';
 	import { party } from '$lib/party/store.svelte';
-	import type { Crate, CrateItemsOp, CrateSummary, Phase } from '$lib/contract';
+	import type { Crate, CrateItemsOp, CrateSummary, Phase } from '$lib/party/phone-view';
 	import type { Capability } from '$lib/party/types';
 	import RoomShell from '$lib/client/room/RoomShell.svelte';
 	import LineRow from '$lib/components/enc/line-row/LineRow.svelte';
