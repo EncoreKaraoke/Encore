@@ -11,3 +11,12 @@ export const slotColour = (slot: Slot) => `var(--enc-color-singer-${slot})`;
 export const initialOf = (name: string) => ([...name.trim()][0] ?? '').toLocaleUpperCase();
 
 export const personInitial = (p: Pick<PersonView, 'firstName' | 'name'>) => initialOf(p.firstName || p.name);
+
+/** The slot picker's words, from the caller (#5852): the group's name, the ten colours' names, a swatch's label and
+ *  "{Name} too" (its last space is where the name is cut). */
+export interface SlotWords {
+	group: string;
+	names: readonly string[];
+	slotLabel: (colour: string, who?: string) => string;
+	taken: (name: string) => string;
+}

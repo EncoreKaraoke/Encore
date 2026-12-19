@@ -266,6 +266,7 @@
 				value=""
 				mode="door"
 				placeholder={t.browse.search}
+				clearLabel={t.search.clear}
 				oninput={() => {}}
 				onclear={() => {}}
 				ondoor={() => void goto(resolve('/search'))}
@@ -344,7 +345,11 @@
 			{#if loaded}
 				<!-- G-05 §5: the shelves come in one answer, the lead crate with them, so the error line stands alone: nothing
 				  under it (app.js:360). -->
-				{#if !loaded.shelves}<ShelfError onretry={() => void invalidateAll()} />{:else}
+				{#if !loaded.shelves}<ShelfError
+						message={t.discover.error}
+						retry={t.state.tryAgain}
+						onretry={() => void invalidateAll()}
+					/>{:else}
 					{#each blocks as block (block.kind === 'shelf' ? block.shelf.id : block.kind)}
 						{#if block.kind === 'crates'}
 							{@render crateTiles(moreCrates)}
@@ -355,13 +360,14 @@
 							{@const copy = shelfCopy[shelf.id]}
 							{@const isLead = shelf.id === 'featured-crate'}
 							{@const by = isLead && lead?.by && party.people.get(lead.by.singerId)?.firstName}
+							{@const href = !shelf.seeAll ? undefined : isLead ? lead && `/crates/${lead.id}` : seeAll[shelf.id]}
 							<Shelf
 								id={shelf.id}
 								title={copy?.title ?? shelf.title}
 								caption={by ? t.chips.tag.pickedBy(by) : (copy?.caption ?? shelf.caption)}
 								captionIcon={isLead ? (lead && !lead.featured ? Host : Star) : undefined}
 								songs={shownSongs(shelf).map(songViewOf)}
-								seeAllHref={!shelf.seeAll ? undefined : isLead ? lead && `/crates/${lead.id}` : seeAll[shelf.id]}
+								seeAll={href ? { href, label: t.discover.seeAll } : undefined}
 								layout={shelfLayout}
 								seen={seenBy.get(shelf.id)}
 								menu={isLead && lead ? leadMenu : undefined}

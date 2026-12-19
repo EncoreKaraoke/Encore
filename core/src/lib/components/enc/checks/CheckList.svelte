@@ -3,10 +3,12 @@
 <script lang="ts">
 	import type { CheckView } from '$lib/party/types';
 	import CheckRow from './CheckRow.svelte';
+	import type { CheckWords } from './words';
 
 	type Id = CheckView['id'];
 	let {
 		checks,
+		words,
 		canHideForRoom,
 		offline = false,
 		onfix,
@@ -14,6 +16,7 @@
 		onask
 	}: {
 		checks: CheckView[];
+		words: CheckWords;
 		canHideForRoom: (check: CheckView) => boolean;
 		offline?: boolean;
 		onfix: (id: Id, action: string) => void;
@@ -26,6 +29,7 @@
 	{#each checks as check (check.id)}
 		<CheckRow
 			check={check}
+			words={words}
 			canHideForRoom={canHideForRoom(check)}
 			offline={offline}
 			onfix={(action) => onfix(check.id, action)}

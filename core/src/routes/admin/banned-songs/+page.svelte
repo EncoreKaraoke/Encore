@@ -5,6 +5,7 @@
 	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
 	import { t } from '$lib/copy/en-admin';
+	import { t as phone } from '$lib/copy';
 	import { SEP } from '$lib/copy/sep';
 	import type { BannedSong, BannedSongsAdmin, SearchLibraryResult, Song } from '$lib/contract';
 	import { SHAME_PHRASE_MAX, banKey } from '$lib/contract';
@@ -305,6 +306,7 @@
 		value={q}
 		mode="field"
 		placeholder={b.search.placeholder}
+		clearLabel={phone.search.clear}
 		ariaLabel={b.search.placeholder}
 		oninput={search}
 		onclear={() => search('')}

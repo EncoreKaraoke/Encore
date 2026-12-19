@@ -11,7 +11,7 @@
 	import { t } from '$lib/copy';
 	import type { Check } from '$lib/contract';
 	import type { CheckView } from '$lib/party/types';
-	import { toView, type CheckContext } from '$lib/client/room/checks';
+	import { CHECK_WORDS, toView, type CheckContext } from '$lib/client/room/checks';
 	import CheckList from './CheckList.svelte';
 	import CheckRow from './CheckRow.svelte';
 
@@ -74,6 +74,7 @@
 		<ul class="case" role="list" data-case={r.name}>
 			<CheckRow
 				check={r.check}
+				words={CHECK_WORDS}
 				canHideForRoom={r.canHideForRoom ?? false}
 				offline={r.offline}
 				onfix={noop}
@@ -83,7 +84,14 @@
 		</ul>
 	{/each}
 	<div data-case="list">
-		<CheckList checks={list} canHideForRoom={(c) => c.id === 'test'} onfix={noop} onhide={noop} onask={noop} />
+		<CheckList
+			checks={list}
+			words={CHECK_WORDS}
+			canHideForRoom={(c) => c.id === 'test'}
+			onfix={noop}
+			onhide={noop}
+			onask={noop}
+		/>
 	</div>
 </div>
 

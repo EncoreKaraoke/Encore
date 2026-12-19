@@ -3,7 +3,6 @@
 <script lang="ts">
 	import type { Component, Snippet } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
-	import { t } from '$lib/copy';
 	import type { ShelfId } from '$lib/contract';
 	import type { SongId, SongView } from '$lib/party/types';
 	import Tag from '../tag/Tag.svelte';
@@ -14,7 +13,7 @@
 		caption?: string;
 		captionIcon?: Component<{ 'aria-hidden'?: boolean | 'true' | 'false' }>;
 		songs: SongView[];
-		seeAllHref?: string;
+		seeAll?: { href: string; label: string };
 		menu?: Snippet;
 		/** What ⋯ opens, inline under the heading and its tag (H-10 §3: not a popover). */
 		panel?: Snippet;
@@ -25,7 +24,7 @@
 		seen?: ReadonlySet<SongId>;
 	}
 
-	let { id, title, caption, captionIcon, songs, seeAllHref, menu, panel, layout, card, seen }: ShelfProps = $props();
+	let { id, title, caption, captionIcon, songs, seeAll, menu, panel, layout, card, seen }: ShelfProps = $props();
 
 	const uid = $props.id();
 	const wide = new MediaQuery('min-width: 64em');
@@ -68,9 +67,9 @@
 		<div class="head">
 			<!-- An h2: a shelf sits right under Discover's h1 (#4558), and an h3 there skipped a level. -->
 			<h2 id="{uid}-h">{title}</h2>
-			{#if seeAllHref || menu}
+			{#if seeAll || menu}
 				<span class="acts">
-					{#if seeAllHref}<a href={seeAllHref}>{t.discover.seeAll}</a>{/if}
+					{#if seeAll}<a href={seeAll.href}>{seeAll.label}</a>{/if}
 					{@render menu?.()}
 				</span>
 			{/if}

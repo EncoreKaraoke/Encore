@@ -23,8 +23,8 @@
 		<Button variant="secondary" offline>{t.playlist.row.add}</Button>
 	</div>
 	<div class="row">
-		<ConnChip offline />
-		<CountdownChip expiresAt={expiresAt} />
+		<ConnChip offline label={t.state.conn.chip} />
+		<CountdownChip expiresAt={expiresAt} label={t.state.expiresIn} />
 	</div>
 </div>
 

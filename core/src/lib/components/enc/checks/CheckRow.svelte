@@ -2,8 +2,8 @@
      The strings come composed in `check` (H-04's toView); this row only picks which controls show. -->
 <script lang="ts">
 	import type { Component } from 'svelte';
-	import { t } from '$lib/copy';
 	import type { CheckView } from '$lib/party/types';
+	import type { CheckWords } from './words';
 	import { HARD_CHECKS } from '$lib/contract';
 	import { Button } from '$lib/components/ui/button';
 	import { Spinner } from '$lib/components/ui/spinner';
@@ -17,6 +17,7 @@
 
 	let {
 		check,
+		words: p,
 		canHideForRoom,
 		offline = false,
 		onfix,
@@ -24,6 +25,7 @@
 		onask
 	}: {
 		check: CheckView;
+		words: CheckWords;
 		/** Host or admin on a box check, anyone on a room check; never a hard check (H-04 §4). */
 		canHideForRoom: boolean;
 		/** The socket is down: server actions wait; Hide and Show still work (H-04 §5). */
@@ -37,17 +39,17 @@
 	// shortcut: H-04's Screens route (C-08); the new-design route lands with that screen.
 	const SCREENS = '/room/screens';
 
-	const p = t.room.check;
 	const skipped = $derived(check.hiddenFor === 'room');
 	const mine = $derived(check.hiddenFor === 'me');
 	const look = $derived(skipped ? 'skipped' : check.state);
-	const TAGS: Record<CheckView['state'] | 'skipped', { variant: TagVariant; icon: Component; label: string }> = {
-		ready: { variant: 'ok', icon: Check, label: p.pill.ready },
-		'not-ready': { variant: 'no', icon: Alert, label: p.pill.notReady },
-		'needs-you': { variant: 'warn', icon: Info, label: p.pill.needsYou },
-		checking: { variant: 'info', icon: Spinner, label: p.pill.checking },
-		skipped: { variant: 'neutral', icon: Clock, label: p.pill.skipped }
-	};
+	const TAGS: Record<CheckView['state'] | 'skipped', { variant: TagVariant; icon: Component; label: string }> =
+		$derived({
+			ready: { variant: 'ok', icon: Check, label: p.pill.ready },
+			'not-ready': { variant: 'no', icon: Alert, label: p.pill.notReady },
+			'needs-you': { variant: 'warn', icon: Info, label: p.pill.needsYou },
+			checking: { variant: 'info', icon: Spinner, label: p.pill.checking },
+			skipped: { variant: 'neutral', icon: Clock, label: p.pill.skipped }
+		});
 	const tag = $derived(TAGS[look]);
 	// A box check's fix is asking the box's admin; once asked, the row stays Not ready with no Ask (R4B-08).
 	const box = $derived(check.fix?.action === 'admin.ask');
@@ -62,13 +64,13 @@
 			? { label: p.skipTonight, scope: 'room' as const }
 			: { label: p.hideMine, scope: 'me' as const };
 	});
-	const wait = $derived(offline ? t.state.conn.wait : undefined);
+	const wait = $derived(offline ? p.wait : undefined);
 	// H-04 §3: the TV and sound checks link to the page that fixes them, while they are not ready or skipped; not
 	// again when the fix is already that link (a dropped TV's Open Screens).
-	const OPEN: Partial<Record<CheckView['id'], { href: string; area: string }>> = {
-		tv: { href: SCREENS, area: t.host.control.screens.label },
-		sound: { href: '/room/sound', area: t.room.areas.sound }
-	};
+	const OPEN: Partial<Record<CheckView['id'], { href: string; area: string }>> = $derived({
+		tv: { href: SCREENS, area: p.areas.screens },
+		sound: { href: '/room/sound', area: p.areas.sound }
+	});
 	const more = $derived(
 		look === 'ready' || look === 'checking' || fix?.action === 'screens.fix' ? undefined : OPEN[check.id]
 	);

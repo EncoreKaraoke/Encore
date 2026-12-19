@@ -12,8 +12,10 @@
 	import QrBlock from './QrBlock.svelte';
 
 	const a = t.room.addScreen;
-	const room = { url: 'http://encore.local/PINE42', code: 'PINE42', address: 'encore.local' };
+	const words = { ...t.qr, added: t.song.add.done };
+	const room = { url: 'http://encore.local/PINE42', code: 'PINE42', address: 'encore.local', words };
 	const screen = {
+		words,
 		url: 'http://encore.local/tv?room=PINE42',
 		code: 'TV-2',
 		address: 'encore.local/tv',

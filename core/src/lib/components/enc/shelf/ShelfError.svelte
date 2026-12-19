@@ -1,16 +1,15 @@
 <!-- C-SHELF-01: in place of the shelves that didn't load, the line and a quiet Try again (prototype app.js:372).
   The shelves that did load stay above it. -->
 <script lang="ts">
-	import { t } from '$lib/copy';
 	import Button from '$lib/components/ui/button/button.svelte';
 	import Alert from '../icons/Alert.svelte';
 
-	let { onretry }: { onretry: () => void } = $props();
+	let { message, retry, onretry }: { message: string; retry: string; onretry: () => void } = $props();
 </script>
 
 <p class="line" role="status">
-	<Alert aria-hidden="true" /><span>{t.discover.error}</span>
-	<Button variant="quiet" size="tap" onclick={onretry}>{t.state.tryAgain}</Button>
+	<Alert aria-hidden="true" /><span>{message}</span>
+	<Button variant="quiet" size="tap" onclick={onretry}>{retry}</Button>
 </p>
 
 <style>

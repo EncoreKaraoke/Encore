@@ -137,6 +137,7 @@
 				<div class="chiprow">
 					<SingerChip person={inviter} size="lg" showHost />{#if Number.isFinite(chipAt)}<CountdownChip
 							expiresAt={chipAt}
+							label={t.state.expiresIn}
 							onexpire={ranOut}
 						/>{/if}
 				</div>

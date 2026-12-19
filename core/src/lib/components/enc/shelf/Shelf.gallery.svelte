@@ -30,6 +30,7 @@
 	};
 	// A shelf's caption is the server's (`shelf.caption`), so it is data here.
 	const CAPTION = 'Most sung and cheered';
+	const SEE_ALL = { href: '#C3', label: t.discover.seeAll };
 	const COLOURS = ['pink', 'orange', 'cyan', 'lilac'] as const;
 	const song = (id: string, title: string, artist: string, i: number): SongView => ({
 		id,
@@ -103,7 +104,7 @@
 		caption={t.chips.tag.pickedBy('Alex')}
 		captionIcon={Star}
 		songs={crate}
-		seeAllHref="#C3"
+		seeAll={SEE_ALL}
 		menu={crateMenu}
 		layout="rail"
 		card={card}
@@ -117,7 +118,7 @@
 		caption={t.chips.tag.pickedBy('Alex')}
 		captionIcon={Star}
 		songs={crate.slice(0, 4)}
-		seeAllHref="#C3"
+		seeAll={SEE_ALL}
 		menu={crateMenu}
 		panel={leadPanel}
 		layout="rail"
@@ -143,7 +144,7 @@
 		caption={t.chips.tag.pickedBy('Alex')}
 		captionIcon={Host}
 		songs={crate.slice(0, 4)}
-		seeAllHref="#C3"
+		seeAll={SEE_ALL}
 		layout="rail"
 		card={card}
 	/>
@@ -154,7 +155,7 @@
 		title={TITLE.loves}
 		caption={CAPTION}
 		songs={loves}
-		seeAllHref="#C3"
+		seeAll={SEE_ALL}
 		layout="rail"
 		seen={seen[1]}
 		card={card}
@@ -178,14 +179,16 @@
 		id="sung-tonight"
 		title={TITLE.tonight}
 		songs={tonight}
-		seeAllHref="#C3"
+		seeAll={SEE_ALL}
 		layout="grid-one-row"
 		seen={seen[2]}
 		card={card}
 	/>
 </div>
 <!-- Try again reloads the shelves on Discover; here it only counts, for the probe. -->
-<div data-state="error" data-retried={retried}><ShelfError onretry={() => retried++} /></div>
+<div data-state="error" data-retried={retried}>
+	<ShelfError message={t.discover.error} retry={t.state.tryAgain} onretry={() => retried++} />
+</div>
 <div data-state="empty"><Shelf id="sung-tonight" title={TITLE.tonight} songs={[]} layout="rail" card={card} /></div>
 
 <style>

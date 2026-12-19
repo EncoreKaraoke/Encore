@@ -1,13 +1,11 @@
 <script lang="ts">
 	// S-04: your night's story card (G-34) that is loading: the card frame holding a heading, a title and a sub line.
-	import { t } from '$lib/copy';
-
 	interface Props {
 		/** The screen's loading words, read out once; null when a `Loading` around it reads them. */
-		label?: string | null;
+		label: string | null;
 	}
 
-	let { label = t.state.loading.night }: Props = $props();
+	let { label }: Props = $props();
 </script>
 
 <div class="group" data-skeleton="story">
