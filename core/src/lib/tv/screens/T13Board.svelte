@@ -4,7 +4,7 @@
   `now` changes (pause, resume, seek, a new song) or the copy clock jumps or holds (#2863: one fps-1 check),
   never a per-frame write (TVS-25b). The Up next card is T-02's LineCard at 5 rows, with T-02's box line under it. -->
 <script lang="ts">
-	import type { TvSnapshot } from '$lib/contract';
+	import type { TvSnapshot } from '$lib/party/tv-view';
 	import { onFrame } from '../frame';
 	import { serverClock } from '../server-clock.svelte';
 	import { createFollowClock, type Relayed } from '../stage/followClock';

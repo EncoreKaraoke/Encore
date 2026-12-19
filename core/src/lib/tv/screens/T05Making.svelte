@@ -3,7 +3,7 @@
   with nothing after it, and the footer says the singer keeps their spot. No rAF: the spinner is a CSS loop on
   `transform`, still under reduced motion. Nothing is focusable (TVS-33). -->
 <script lang="ts">
-	import type { TvMaking, TvSnapshot } from '$lib/contract';
+	import type { TvMaking, TvSnapshot } from '$lib/party/tv-view';
 	import TvChip from '../chips/TvChip.svelte';
 	import TvSteps from '../steps/TvSteps.svelte';
 	import Named from '../Named.svelte';

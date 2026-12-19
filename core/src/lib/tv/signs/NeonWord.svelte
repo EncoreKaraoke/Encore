@@ -6,7 +6,7 @@
   `hum` breathes its opacity over --enc-phase-hum, a compositor loop (TVS-10b, TVS-27).
   With `flicker` (D-48 `glow-flicker`), the halo flickers once as the word arrives, replacing its hum for 1.2 s. -->
 <script lang="ts">
-	import type { Slot } from '$lib/contract';
+	import type { Slot } from '$lib/party/tv-view';
 	import { slotColour } from '$lib/components/enc/singer/singer';
 	import { glowFlicker } from '../glow-flicker';
 

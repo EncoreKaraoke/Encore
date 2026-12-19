@@ -2,7 +2,7 @@
   first name, "is host", and a padlock when any control is locked; `sayLocks` (T-02, between songs) also says the
   locks in words. Placement is the screen's (TVS-20). -->
 <script lang="ts">
-	import type { RoomControl } from '$lib/contract/roles';
+	import type { RoomControl } from '$lib/party/tv-view';
 	import { chipLocks, lockWords } from './queue';
 	import type { PersonView } from '$lib/party/types';
 	import { t } from '$lib/copy/en-tv';

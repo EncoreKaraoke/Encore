@@ -53,7 +53,7 @@
 	import { loadExtra } from './extras-load';
 	import { MediaQuery } from 'svelte/reactivity';
 	import type { Component } from 'svelte';
-	import type { Phase, TvSnapshot } from '$lib/contract';
+	import type { Phase, TvSnapshot } from '$lib/party/tv-view';
 	import { durations } from '$lib/design/tokens';
 
 	/** Connected again holds for `motion.duration.done` (T-06 §1). */

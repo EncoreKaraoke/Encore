@@ -7,7 +7,7 @@
 	import { untrack } from 'svelte';
 	import type { TelemetryFrame } from '../telemetry';
 	import { pageAudio, quietStageAudio } from '../stage/page-audio';
-	import type { TvSnapshot } from '$lib/contract';
+	import type { TvSnapshot } from '$lib/party/tv-view';
 	import { tvViews } from '../views';
 	import { hostIdOf } from '../person';
 	import LyricStage from '../stage/LyricStage.svelte';

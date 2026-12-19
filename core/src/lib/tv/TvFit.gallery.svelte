@@ -8,8 +8,7 @@
 </script>
 
 <script lang="ts">
-	import type { Slot, TvSnapshot } from '$lib/contract';
-	import type { RoomControl } from '$lib/contract/roles';
+	import type { RoomControl, Slot, TvSnapshot } from '$lib/party/tv-view';
 	import WhosHere from './lobby/WhosHere.svelte';
 
 	// Newest first; Alex is the host, whose chip lists its locks, so the row has less room.

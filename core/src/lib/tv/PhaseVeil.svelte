@@ -4,7 +4,7 @@
   deferral for a phase patch mid-song (DL-BLD-24(3), TVS-07): the server never switches the phase mid-song (#5271 nit 31).
   shortcut: the `phase-crossfade` extra's 8 s two-layer form comes with that extra (ENC-TVX). -->
 <script lang="ts">
-	import type { Phase } from '$lib/contract';
+	import type { Phase } from '$lib/party/tv-view';
 
 	let { phase }: { phase: Phase } = $props();
 

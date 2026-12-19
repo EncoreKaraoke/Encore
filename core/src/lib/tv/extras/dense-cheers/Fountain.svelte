@@ -7,7 +7,7 @@
   "+N" (TVS-24). Late at night, no chips. -->
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import type { Phase, ReactionBurst } from '$lib/contract';
+	import type { Phase, ReactionBurst } from '$lib/party/tv-view';
 	import { durations } from '$lib/design/tokens';
 	import { flourish, laneSlot } from '../../frame';
 	import CheerChip from '../../stage/CheerChip.svelte';

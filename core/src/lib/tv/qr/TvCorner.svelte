@@ -3,7 +3,7 @@
   the code always rides with its QR, stands alone with `qr: off`, and with neither there is no corner. A screen whose
   column can fill the frame (T-03's sign) folds the label beside the plate with `fitCorner` (fit.ts). -->
 <script lang="ts">
-	import type { TvSnapshot } from '$lib/contract';
+	import type { TvSnapshot } from '$lib/party/tv-view';
 	import { t } from '$lib/copy/en-tv';
 	import TvQr from './TvQr.svelte';
 	import { joinShow } from '../on-screen';

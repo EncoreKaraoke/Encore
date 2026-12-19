@@ -5,8 +5,7 @@
   (T-13's "Nobody yet.", #3861), inside the card, never under it. `skip` leaves out the turn the screen already names
   (T-02's hero, DL-BLD-168); every row keeps its real place in line as its number. -->
 <script lang="ts">
-	import type { TvSnapshot, TvTurn } from '$lib/contract';
-	import { roundMarkersOf, type Ordering } from '$lib/contract/queue/queue-order';
+	import { roundMarkersOf, type Ordering, type TvSnapshot, type TvTurn } from '$lib/party/tv-view';
 	import { t } from '$lib/copy/en-tv';
 	import TvChip from '../chips/TvChip.svelte';
 	import HeldTag from './HeldTag.svelte';

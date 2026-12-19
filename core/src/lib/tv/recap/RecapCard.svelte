@@ -2,7 +2,7 @@
   `loud` is Ringed in the cheer accent: the song (2 lines then "…") and a row of the singer's chip with "{n} people
   cheered"; with no singer named it is the song only (OD-12). Each card repaints only itself. -->
 <script lang="ts">
-	import type { RecapSong } from '$lib/contract';
+	import type { RecapSong } from '$lib/party/tv-view';
 	import type { PersonView } from '$lib/party/types';
 	import TvChip from '../chips/TvChip.svelte';
 
