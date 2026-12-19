@@ -7,16 +7,18 @@ match. Every failure is None, which leaves the document as it would have been. d
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import re
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from typing import Any
 
-from encore_worker.adapters.ratelimit import read_by
+from encore_worker.adapters.ratelimit import Answer, RateLimiter, read_by, retry_after
 from encore_worker.domain.lyrics.policy import normalised_words
 from encore_worker.host import log
 
@@ -29,7 +31,10 @@ INDEX_TTL_SEC = 24 * 3600.0
 #: The newest files of one song tried, a song with a second version (another language, another cut) having
 #: two entries, and the caller's line match deciding which describes this sheet.
 MAX_CANDIDATES = 3
+#: Enforced while the answer streams in, so an oversized one is never held whole.
 _MAX_BYTES = 16 * 1024 * 1024
+#: ONE gate for this service, as LRCLIB has its own: paced and retried on 429/503 like every provider call.
+_GATE = RateLimiter()
 _FILE = re.compile(r"[\w.-]+\.ttml")
 _BRACKETED = re.compile(r"\s*[(\[][^)\]]*[)\]]\s*")
 
@@ -59,13 +64,16 @@ class AmllClient:
         base_url: str = BASE_URL,
         proxy: str | None = None,
         opener: urllib.request.OpenerDirector | None = None,
+        gate: RateLimiter | None = None,
         now: Callable[[], float] = time.time,
     ) -> None:
         self._dir = os.path.join(cache_dir, "amll")
         self._base = base_url
         self._now = now
-        handler = urllib.request.ProxyHandler({"https": proxy, "http": proxy} if proxy else None)
-        self._opener = opener if opener is not None else urllib.request.build_opener(handler)
+        self._gate = gate or _GATE  # the shared module gate; injected only by tests
+        proxies = urllib.request.ProxyHandler({"https": proxy, "http": proxy} if proxy else None)
+        same_host = _SameHost(urllib.parse.urlsplit(base_url).hostname or "")
+        self._opener = opener if opener is not None else urllib.request.build_opener(proxies, same_host)
         self._index: list[_Entry] | None = None
         self._index_read_at = 0.0
 
@@ -120,17 +128,38 @@ class AmllClient:
         return None
 
     def _fetch(self, path: str) -> str | None:
+        """`path`'s body, paced by the service's gate; None on any failure or a status other than 200."""
+        try:
+            status, body = self._gate.run(lambda: self._attempt(path))
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError, http.client.HTTPException) as exc:
+            log.dropped(f"amll fetch {path}", exc)
+            return None
+        return body if status == 200 else None
+
+    def _attempt(self, path: str) -> Answer:
         request = urllib.request.Request(self._base + path, headers={"User-Agent": USER_AGENT})  # noqa: S310
         ends = time.monotonic() + TIMEOUT_SEC
         try:
             with self._opener.open(request, timeout=TIMEOUT_SEC) as response:
-                raw = read_by(response, ends)
-        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
-            log.dropped(f"amll fetch {path}", exc)
-            return None
-        if len(raw) > _MAX_BYTES:
-            return None
-        return raw.decode("utf-8", errors="replace")
+                raw = read_by(response, ends, limit=_MAX_BYTES)
+        except urllib.error.HTTPError as failed:
+            return failed.code, "", retry_after(failed.headers)
+        return 200, raw.decode("utf-8", errors="replace")
+
+
+class _SameHost(urllib.request.HTTPRedirectHandler):
+    """Follows a redirect only to `host` over https; any other is refused as the HTTP error it came with."""
+
+    def __init__(self, host: str) -> None:
+        self._host = host
+
+    def redirect_request(
+        self, req: urllib.request.Request, fp: Any, code: int, msg: str, headers: Any, newurl: str
+    ) -> urllib.request.Request | None:
+        target = urllib.parse.urlsplit(newurl)
+        if target.scheme != "https" or target.hostname != self._host:
+            raise urllib.error.HTTPError(newurl, code, f"redirect off {self._host} refused", headers, fp)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 _Entry = tuple[list[str], frozenset[str], str]

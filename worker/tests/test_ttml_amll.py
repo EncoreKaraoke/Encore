@@ -13,7 +13,10 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from encore_worker.adapters import amll
+from encore_worker.adapters.ratelimit import RateLimiter
 from encore_worker.domain.lyrics import ttml
 from encore_worker.host.config import Config
 
@@ -77,9 +80,12 @@ class _Opener(urllib.request.OpenerDirector):
         return io.BytesIO(self.bodies[path].encode())
 
 
-def _client(tmp_path: Path, bodies: dict[str, str], clock: list[float]) -> tuple[amll.AmllClient, _Opener]:
+def _client(
+    tmp_path: Path, bodies: dict[str, str], clock: list[float], gate: RateLimiter | None = None
+) -> tuple[amll.AmllClient, _Opener]:
     opener = _Opener(bodies)
-    return amll.AmllClient(cache_dir=str(tmp_path), opener=opener, now=lambda: clock[0]), opener
+    gate = gate or RateLimiter(0.0)
+    return amll.AmllClient(cache_dir=str(tmp_path), opener=opener, gate=gate, now=lambda: clock[0]), opener
 
 
 def test_lookup_returns_the_matching_documents_newest_first(tmp_path: Path) -> None:
@@ -110,6 +116,52 @@ def test_the_index_is_refreshed_after_a_day_and_kept_when_the_refresh_fails(tmp_
 def test_an_unreachable_database_finds_nothing(tmp_path: Path) -> None:
     client, _ = _client(tmp_path, {}, [0.0])
     assert client.lookup("The Lamps", "Paper Moon") == []
+
+
+def test_every_request_goes_through_the_paced_gate(tmp_path: Path) -> None:
+    slept: list[float] = []
+    gate = RateLimiter(1.0, now=lambda: 0.0, sleep=slept.append)
+    client, _ = _client(tmp_path, {amll.INDEX: _INDEX, "raw-lyrics/300-c.ttml": "x"}, [0.0], gate)
+    client.lookup("The Lamps", "Paper Moon")
+    assert gate.calls == 4, "the index and three files, one at a time"
+    assert slept == [1.0, 1.0, 1.0], "each waited out the interval since the one before"
+
+
+class _Endless:
+    """An answer that never ends: what a hostile or broken server streams."""
+
+    reads = 0
+
+    def read1(self, size: int) -> bytes:
+        self.reads += 1
+        return b"x" * size
+
+    def __enter__(self) -> _Endless:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        return None
+
+
+def test_an_oversized_answer_is_cut_off_while_it_streams(tmp_path: Path, monkeypatch: Any) -> None:
+    monkeypatch.setattr(amll, "_MAX_BYTES", 200_000)
+    endless = _Endless()
+    opener = _Opener({})
+    monkeypatch.setattr(opener, "open", lambda request, timeout=None: endless)
+    client = amll.AmllClient(cache_dir=str(tmp_path), opener=opener, gate=RateLimiter(0.0))
+    assert client.lookup("The Lamps", "Paper Moon") == []
+    assert endless.reads == 4, "stopped at the first read past the cap, not at the end of the body"
+
+
+def test_a_redirect_is_followed_only_to_the_same_host_over_https() -> None:
+    same = amll._SameHost("raw.githubusercontent.com")
+    request = urllib.request.Request("https://raw.githubusercontent.com/a")
+    there = "https://raw.githubusercontent.com/b"
+    moved = same.redirect_request(request, io.BytesIO(), 302, "Found", {}, there)
+    assert moved is not None and moved.full_url == there
+    for elsewhere in ("https://example.com/b", "http://raw.githubusercontent.com/b"):
+        with pytest.raises(urllib.error.HTTPError):
+            same.redirect_request(request, io.BytesIO(), 302, "Found", {}, elsewhere)
 
 
 def test_encore_amll_0_and_offline_turn_the_lookup_off(tmp_path: Path) -> None:

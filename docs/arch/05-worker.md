@@ -740,7 +740,9 @@ GET naming no song, cached on disk for a day; a failed refresh keeps the old cop
 fetched only when an index row's artist is a whole-word part of the job's artist and its title is the
 job's title, with or without the bracketed parts. At most three, newest first, each cached for good. The
 markup is CC0 but the words are the publishers', so nothing is bundled. A file with a DOCTYPE or ENTITY is
-refused before parsing. Each request has an 8 s deadline, and every failure finds nothing.
+refused before parsing. Each request passes the service's own rate gate (below), has an 8 s deadline, is
+cut off once 16 MiB have streamed in, and follows a redirect only to the same host over https. Every
+failure finds nothing.
 `ENCORE_AMLL=0` turns the lookup off, and so does `ENCORE_OFFLINE`.
 
 **Every provider is a candidate.** The chain used to return the first hit, and the multiplexer is first,
