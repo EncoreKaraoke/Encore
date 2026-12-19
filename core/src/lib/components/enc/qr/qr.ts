@@ -4,6 +4,19 @@ import QRCode from 'qrcode';
 
 export const QUIET_ZONE = 4;
 
+/** A QR block's words: `t.qr`, plus `added` for a block with a caption (a screen added, not a person joined). */
+export interface QrWords {
+	copy: string;
+	copied: string;
+	joined: string;
+	added: string;
+	making: string;
+	expired: string;
+	newCode: string;
+	alt: (code: string) => string;
+	expiredCode: (code: string) => string;
+}
+
 export interface QrShape {
 	/** Modules per side, without the quiet zone. */
 	size: number;

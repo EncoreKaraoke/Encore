@@ -1,14 +1,12 @@
 <script lang="ts">
 	// S-04: a room settings page (C13) that is loading: rows the height of a SettingsRow, label and helper lines.
-	import { t } from '$lib/copy';
-
 	interface Props {
 		count?: number;
 		/** The screen's loading words, read out once; null when a `Loading` around it reads them. */
-		label?: string | null;
+		label: string | null;
 	}
 
-	let { count = 4, label = t.state.loading.generic }: Props = $props();
+	let { count = 4, label }: Props = $props();
 </script>
 
 <div class="group" data-skeleton="settings">

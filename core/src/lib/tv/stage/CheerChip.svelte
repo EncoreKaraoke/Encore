@@ -4,7 +4,7 @@
 <script lang="ts">
 	import type { Component } from 'svelte';
 	import type { HTMLAttributes } from 'svelte/elements';
-	import type { ReactionBurst } from '$lib/contract';
+	import type { ReactionBurst } from '$lib/party/tv-view';
 	import { t } from '$lib/copy/en-tv';
 	import Clap from '$lib/components/enc/icons/Clap.svelte';
 	import Flame from '$lib/components/enc/icons/Flame.svelte';

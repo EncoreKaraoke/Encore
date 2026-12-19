@@ -101,7 +101,7 @@
 	<h2 class="vh" tabindex="-1" bind:this={heading}>{t.drawer.nowPlayingVh}</h2>
 	<!-- S-01 R5-90 (#4983): the scrim covers the page's banner, so the drawer's head says Reconnecting… itself. -->
 	{#if offlineNow(party.connection)}
-		<div class="conn" data-region="drawer-conn"><ConnChip offline /></div>
+		<div class="conn" data-region="drawer-conn"><ConnChip offline label={t.state.conn.chip} /></div>
 	{/if}
 	<div class="body" bind:this={body}>
 		{#if at === 'deck' && deck}

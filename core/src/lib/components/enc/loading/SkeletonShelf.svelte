@@ -1,16 +1,14 @@
 <script lang="ts">
 	// S-04: a shelf that is loading, in the shape of what's coming: a heading and a rail (or one row) of song tiles.
-	import { t } from '$lib/copy';
-
 	interface SkeletonGroupProps {
 		count?: number;
 		layout?: 'rail' | 'grid-one-row';
 		sub?: boolean;
 		/** The screen's loading words, read out once; null when a `Loading` around it reads them. */
-		label?: string | null;
+		label: string | null;
 	}
 
-	let { count = 4, layout = 'rail', sub = true, label = t.state.loading.generic }: SkeletonGroupProps = $props();
+	let { count = 4, layout = 'rail', sub = true, label }: SkeletonGroupProps = $props();
 </script>
 
 <div class="group" data-skeleton="shelf">

@@ -4,7 +4,7 @@
   the outgoing one goes; reduced motion swaps. A live room notice takes the pips' place (TVS-17). No corner
   QR, no host chip, nothing to focus (§3, §6). One timeout per card, no rAF (TVS-25). -->
 <script lang="ts">
-	import type { TvSnapshot } from '$lib/contract';
+	import type { TvSnapshot } from '$lib/party/tv-view';
 	import { t } from '$lib/copy/en-tv-screens';
 	import NeonWord from '../signs/NeonWord.svelte';
 	import RoomNotice from '../notices/RoomNotice.svelte';

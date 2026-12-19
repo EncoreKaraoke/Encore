@@ -13,7 +13,7 @@
 	import { parseFrameParams } from '$lib/gallery/enc/registry';
 	import { READING_DOC } from '$lib/gallery/enc/reading-doc';
 	import { WRAP_DOC } from '$lib/gallery/enc/wrap-doc';
-	import type { ReactionBurst, Slot } from '$lib/contract';
+	import type { ReactionBurst, Slot } from '$lib/party/tv-view';
 	import type { NowView, PersonView, SongView, TvNoticeView, TvTurnView } from '$lib/party/types';
 	import LyricStage from './LyricStage.svelte';
 	import { ON_SCREEN_DEFAULT } from '../on-screen';

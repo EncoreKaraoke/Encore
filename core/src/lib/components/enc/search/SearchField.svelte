@@ -3,14 +3,15 @@
 	// typed 150 ms after the last key, and its clear × empties it at once.
 	import { resolve } from '$app/paths';
 	import { Input } from '$lib/components/ui/input';
-	import { t } from '$lib/copy';
 	import Close from '../icons/Close.svelte';
 	import Search from '../icons/Search.svelte';
 
 	interface SearchFieldProps {
 		value: string;
 		mode: 'door' | 'field';
-		placeholder?: string;
+		placeholder: string;
+		/** The clear ×'s name. */
+		clearLabel: string;
 		label?: string;
 		/** The field's name when it has no visible `label` (C-14's "Search songs to add"); else the placeholder. */
 		ariaLabel?: string;
@@ -28,7 +29,8 @@
 	let {
 		value = $bindable(''),
 		mode,
-		placeholder = t.search.placeholder,
+		placeholder,
+		clearLabel,
 		label,
 		ariaLabel,
 		type = 'text',
@@ -85,7 +87,7 @@
 			oninput={typed}
 		/>
 		{#if clearable && value}
-			<button type="button" class="clear" aria-label={t.search.clear} onclick={clear}><Close /></button>
+			<button type="button" class="clear" aria-label={clearLabel} onclick={clear}><Close /></button>
 		{/if}
 	</div>
 {/if}

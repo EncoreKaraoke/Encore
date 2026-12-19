@@ -16,6 +16,8 @@
 	import SearchField from './SearchField.svelte';
 
 	const noop = () => {};
+	// The words every screen passes; the door and the password fields set their own placeholder after them.
+	const words = { placeholder: t.search.placeholder, clearLabel: t.search.clear };
 	const sample = { find: 'Find a song', key: 'Admin key', wrongKey: "That key doesn't match." };
 	let typing = $state('valer');
 	let empty = $state('');
@@ -27,20 +29,37 @@
 
 <!-- G-05's door says "Search" (Discover passes its own placeholder). -->
 <div class="row" data-state="door">
-	<SearchField value="" mode="door" placeholder={t.browse.search} oninput={noop} onclear={noop} />
+	<SearchField {...words} value="" mode="door" placeholder={t.browse.search} oninput={noop} onclear={noop} />
 </div>
 <!-- As G-06 passes it: a search input, capped at the query's length. -->
 <div class="row" data-state="empty">
-	<SearchField bind:value={empty} mode="field" type="search" maxlength={Q_MAX} oninput={noop} onclear={noop} />
+	<SearchField
+		{...words}
+		bind:value={empty}
+		mode="field"
+		type="search"
+		maxlength={Q_MAX}
+		oninput={noop}
+		onclear={noop}
+	/>
 </div>
 <div class="row" data-state="typing">
-	<SearchField bind:value={typing} mode="field" type="search" maxlength={Q_MAX} oninput={noop} onclear={noop} />
+	<SearchField
+		{...words}
+		bind:value={typing}
+		mode="field"
+		type="search"
+		maxlength={Q_MAX}
+		oninput={noop}
+		onclear={noop}
+	/>
 </div>
 <div class="row" data-state="labelled">
-	<SearchField value="" mode="field" label={sample.find} oninput={noop} onclear={noop} />
+	<SearchField {...words} value="" mode="field" label={sample.find} oninput={noop} onclear={noop} />
 </div>
 <div class="row" data-state="password">
 	<SearchField
+		{...words}
 		value="hunter22"
 		mode="field"
 		type="password"
@@ -53,6 +72,7 @@
 </div>
 <div class="row" data-state="invalid">
 	<SearchField
+		{...words}
 		value="x"
 		mode="field"
 		invalid

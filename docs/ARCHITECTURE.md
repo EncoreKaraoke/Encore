@@ -868,7 +868,7 @@ Imports point one way: **contract** (wire shapes and pure shared rules, such as 
 
 - A part takes its words and data as props: it imports neither `$lib/copy` nor `$lib/party` (view types are fine).
 - A screen component reads the room through `$lib/party`, not `$lib/contract`. Its `.ts` helpers may call contract
-  rules.
+  rules. `/tv` screens take the TV's view types (`TvSnapshot`, `Phase`, `Slot`, …) from `party/tv-view.ts`.
 - The contract imports nothing above it.
 
 `config/eslint-surfaces.mjs` holds these as warn-mode `encore-layers/imports` blocks (`layerRules`). `bun run

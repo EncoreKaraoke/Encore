@@ -1,12 +1,12 @@
 <script lang="ts">
 	// C-SLOT-01 (02 C7): any of the 10 colours may be picked, taken or not (R9); a taken one names who has it.
 	import type { Slot } from '$lib/contract';
-	import { t } from '$lib/copy';
 	import Check from '../icons/Check.svelte';
-	import { SLOTS, initialOf, slotColour } from './singer';
+	import { SLOTS, initialOf, slotColour, type SlotWords } from './singer';
 
 	interface SlotPickerProps {
 		value: Slot;
+		words: SlotWords;
 		taken: Partial<Record<Slot, string>>;
 		initial: string;
 		onchange: (s: Slot) => void;
@@ -15,7 +15,7 @@
 		named?: boolean;
 	}
 
-	let { value = $bindable(), taken, initial, onchange, named = false }: SlotPickerProps = $props();
+	let { value = $bindable(), words: w, taken, initial, onchange, named = false }: SlotPickerProps = $props();
 
 	const letter = $derived(initialOf(initial));
 	const pick = (s: Slot) => {
@@ -27,12 +27,12 @@
 <!-- RoT §3.9.8 (DL-BLD-79): "{Name} too" wraps only at its space; a name too long for the slot is cut with "…" and
   the suffix stays. -->
 {#snippet hasIt(who: string)}
-	{@const label = t.you.name.slotTaken(who)}
+	{@const label = w.taken(who)}
 	{@const cut = label.lastIndexOf(' ')}
 	<span class="nm">{label.slice(0, cut)}</span>{label.slice(cut)}
 {/snippet}
 
-<div class="slots" role="group" aria-label={t.join.colour.group}>
+<div class="slots" role="group" aria-label={w.group}>
 	{#each SLOTS as s (s)}
 		{@const who = taken[s]}
 		<div class="slot" class:named={named}>
@@ -41,7 +41,7 @@
 				class="swatch"
 				style="--c: {slotColour(s)}"
 				aria-pressed={value === s}
-				aria-label={t.join.colour.slotLabel(t.join.colour.names[s - 1]!, who)}
+				aria-label={w.slotLabel(w.names[s - 1]!, who)}
 				onclick={() => pick(s)}
 			>
 				<span aria-hidden="true">{letter}</span>
@@ -49,11 +49,11 @@
 			</button>
 			{#if named}
 				<span class="who" class:on={value === s} aria-hidden="true"
-					>{#if who}{@render hasIt(who)}{:else}{t.join.colour.names[s - 1]}{/if}</span
+					>{#if who}{@render hasIt(who)}{:else}{w.names[s - 1]}{/if}</span
 				>
 			{:else}
 				<!-- G-01 §3: the colour's name under the swatch, "Alex too" under that (R5-03, as G-30's). -->
-				<span class="who line" class:on={value === s} aria-hidden="true">{t.join.colour.names[s - 1]}</span>
+				<span class="who line" class:on={value === s} aria-hidden="true">{w.names[s - 1]}</span>
 				{#if who}<span class="who line holder" aria-hidden="true">{@render hasIt(who)}</span>{/if}
 			{/if}
 		</div>

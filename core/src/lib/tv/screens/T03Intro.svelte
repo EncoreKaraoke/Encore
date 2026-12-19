@@ -9,7 +9,7 @@
   song has none, so the phase's room glow shows. It also reads T-04's lyrics ahead (`readAhead`), which T-04 takes for
   the same turn and song. shortcut: `glow-flicker`'s spill flicker (T-03 §Extras, "the scene spill") isn't built yet. -->
 <script lang="ts">
-	import type { TvSnapshot } from '$lib/contract';
+	import type { TvSnapshot } from '$lib/party/tv-view';
 	import { t } from '$lib/copy/en-tv';
 	import { personInitial, slotColour } from '$lib/components/enc/singer/singer';
 	import TvChip from '../chips/TvChip.svelte';

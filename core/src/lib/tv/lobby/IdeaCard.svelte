@@ -4,7 +4,7 @@
   here takes focus. `row` (T-10): 56 tall with a hairline, the flame in
   the art, and no Ready tag: every row T-10 shows is ready. -->
 <script lang="ts">
-	import type { Song } from '$lib/contract';
+	import type { Song } from '$lib/party/tv-view';
 	import { t } from '$lib/copy/en-tv';
 	import Plus from '$lib/components/enc/icons/Plus.svelte';
 	import Flame from '$lib/components/enc/icons/Flame.svelte';

@@ -4,7 +4,7 @@
   phones that can reach the box). The retry line counts down to PartyClient's next attempt (`link.retryAt`, AR-25)
   on frame.ts's one 1 Hz tick, which writes its text and counts attempts. Nothing takes focus. -->
 <script lang="ts">
-	import type { TvSnapshot } from '$lib/contract';
+	import type { TvSnapshot } from '$lib/party/tv-view';
 	import { t } from '$lib/copy/en-tv-screens';
 	import { link } from '../link.svelte';
 	import Wifi from '$lib/components/enc/icons/Wifi.svelte';

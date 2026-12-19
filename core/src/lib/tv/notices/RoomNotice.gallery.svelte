@@ -8,7 +8,7 @@
 </script>
 
 <script lang="ts">
-	import type { Slot } from '$lib/contract';
+	import type { Slot } from '$lib/party/tv-view';
 	import type { PersonView, TvNoticeView } from '$lib/party/types';
 	import { t } from '$lib/copy/en-tv';
 	import NoticeBand from './NoticeBand.svelte';

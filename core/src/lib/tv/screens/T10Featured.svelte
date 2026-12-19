@@ -4,7 +4,7 @@
   column is the join QR. The column fits by height once per change on frame.ts: the footer goes first, then songs
   from the end, one always kept. Nothing here takes focus (section 6). -->
 <script lang="ts">
-	import type { TvSnapshot } from '$lib/contract';
+	import type { TvSnapshot } from '$lib/party/tv-view';
 	import { t } from '$lib/copy/en-tv-screens';
 	import TvQr from '../qr/TvQr.svelte';
 	import JoinAt from '../qr/JoinAt.svelte';

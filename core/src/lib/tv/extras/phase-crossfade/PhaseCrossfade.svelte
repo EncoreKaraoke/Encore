@@ -5,7 +5,7 @@
   `motion.duration.phase` (8 s). Then the backdrop takes the new colour in the same frame the layer goes, so one phase
   layer is left: the backdrop. The only TV animation over 1.5 s, and the only thing that may hold two phase layers. -->
 <script lang="ts">
-	import type { Phase } from '$lib/contract';
+	import type { Phase } from '$lib/party/tv-view';
 	import { durations } from '$lib/design/tokens';
 	import { drawing } from '$lib/tv/extras-guard.svelte';
 

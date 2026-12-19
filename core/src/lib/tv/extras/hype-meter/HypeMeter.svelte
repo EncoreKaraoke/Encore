@@ -7,7 +7,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
-	import type { ReactionBurst } from '$lib/contract';
+	import type { ReactionBurst } from '$lib/party/tv-view';
 	import { t } from '$lib/copy/en-tv';
 	import { flourish, onFrame } from '../../frame';
 	import { createHype, FLARE_MS } from './level';

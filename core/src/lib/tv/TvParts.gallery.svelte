@@ -7,7 +7,7 @@
 </script>
 
 <script lang="ts">
-	import type { Slot } from '$lib/contract';
+	import type { Slot } from '$lib/party/tv-view';
 	import { t } from '$lib/copy/en-tv';
 	import type { PersonView } from '$lib/party/types';
 	import { QUIET_ZONE, qrShape } from '$lib/components/enc/qr/qr';

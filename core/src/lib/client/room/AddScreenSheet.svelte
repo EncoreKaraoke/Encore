@@ -86,6 +86,7 @@
 					code={invite?.code ?? ''}
 					address={invite ? shownAddress(invite.url) : ''}
 					state={plate}
+					words={{ ...t.qr, added: t.song.add.done }}
 					caption={a.caption}
 					waiting={a.waiting}
 					successLabel={joined ? a.on(joined.name ?? a.unnamed) : undefined}

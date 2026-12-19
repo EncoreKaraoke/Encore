@@ -2,7 +2,7 @@
   Keyed by job, so a step changing state repaints only its row (TVS-25c). The spinner is one rotating CSS border arc,
   `transform` only, and still under reduced motion (DL-BLD-177). -->
 <script lang="ts">
-	import type { TvMaking } from '$lib/contract';
+	import type { TvMaking } from '$lib/party/tv-view';
 	import { t } from '$lib/copy/en-tv-screens';
 	import Alert from '$lib/components/enc/icons/Alert.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';

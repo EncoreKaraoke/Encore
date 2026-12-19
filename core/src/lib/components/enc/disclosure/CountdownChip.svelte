@@ -10,16 +10,17 @@
 </script>
 
 <script lang="ts">
-	import { t } from '$lib/copy';
 	import Clock from '$lib/components/enc/icons/Clock.svelte';
 	import Tag from '$lib/components/enc/tag/Tag.svelte';
 
 	interface Props {
 		/** Epoch ms the invite expires at, from core. */
 		expiresAt: number;
+		/** The timer's name from the m:ss left ("Expires in 1:30"). */
+		label: (left: string) => string;
 		onexpire?: () => void;
 	}
-	let { expiresAt, onexpire }: Props = $props();
+	let { expiresAt, label, onexpire }: Props = $props();
 
 	let now = $state(Date.now());
 	const left = $derived(leftLabel(expiresAt, now));
@@ -39,9 +40,7 @@
 </script>
 
 <!-- Tabular figures, so the chip doesn't twitch each second. -->
-<span class="cd" role="timer" aria-label={t.state.expiresIn(left)}
-	><Tag variant="info" icon={Clock} label={left} /></span
->
+<span class="cd" role="timer" aria-label={label(left)}><Tag variant="info" icon={Clock} label={left} /></span>
 
 <style>
 	.cd {

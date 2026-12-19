@@ -3,7 +3,7 @@
   and Up next, whose place a live room notice takes (TVS-17). The corner QR and the host chip sit in the frame's
   corners. The backdrop's change is TvApp's (its veil); nothing here moves but the sign, once. -->
 <script lang="ts">
-	import type { TvSnapshot } from '$lib/contract';
+	import type { TvSnapshot } from '$lib/party/tv-view';
 	import { t } from '$lib/copy/en-tv-screens';
 	import TvCorner from '../qr/TvCorner.svelte';
 	import SignPlate from '../signs/SignPlate.svelte';

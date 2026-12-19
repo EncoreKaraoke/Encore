@@ -36,12 +36,14 @@
 
 <div class="states">
 	<div data-state="shelf-rail"><SkeletonShelf label={t.state.loading.ideas} /></div>
-	<div data-state="shelf-one-row"><SkeletonShelf layout="grid-one-row" count={6} /></div>
+	<div data-state="shelf-one-row">
+		<SkeletonShelf layout="grid-one-row" count={6} label={t.state.loading.generic} />
+	</div>
 	<div data-state="rows"><SkeletonRows count={3} /></div>
 	<div data-state="rows-no-sub"><SkeletonRows count={2} sub={false} /></div>
 	<div data-state="tiles"><SkeletonTiles count={4} /></div>
-	<div data-state="story"><SkeletonStory /></div>
-	<div data-state="settings"><SkeletonSettings /></div>
+	<div data-state="story"><SkeletonStory label={t.state.loading.night} /></div>
+	<div data-state="settings"><SkeletonSettings label={t.state.loading.generic} /></div>
 	<div data-state="slow"><SlowLine label={t.state.loading.generic} since={LONG_AGO} /></div>
 	<div data-state="not-slow-yet"><SlowLine label={t.state.loading.generic} since={now} /></div>
 	<div data-state="slow-offline"><SlowLine label={t.state.loading.generic} since={LONG_AGO} offline /></div>

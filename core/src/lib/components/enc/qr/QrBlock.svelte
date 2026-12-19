@@ -2,17 +2,17 @@
 	// C14 QR block, phone (02 C14): the QR on a sign plate, the code as text beside it. The squares stay ink on paper:
 	// never tinted, glowing or covered, except by the success and expired overlays (TV-18).
 	import { Button } from '$lib/components/ui/button';
-	import { t } from '$lib/copy';
 	import Check from '../icons/Check.svelte';
 	import Clock from '../icons/Clock.svelte';
 	import Restart from '../icons/Restart.svelte';
-	import { QUIET_ZONE, qrShape, showCode } from './qr';
+	import { QUIET_ZONE, qrShape, showCode, type QrWords } from './qr';
 
 	interface QrBlockProps {
 		url: string;
 		code: string;
 		address: string;
 		state: 'default' | 'copied' | 'success' | 'expired' | 'loading' | 'error';
+		words: QrWords;
 		caption?: string;
 		waiting?: string;
 		successLabel?: string;
@@ -20,7 +20,18 @@
 		onnewcode?: () => void;
 	}
 
-	let { url, code, address, state, caption, waiting, successLabel, oncopy, onnewcode }: QrBlockProps = $props();
+	let {
+		url,
+		code,
+		address,
+		state,
+		words: w,
+		caption,
+		waiting,
+		successLabel,
+		oncopy,
+		onnewcode
+	}: QrBlockProps = $props();
 
 	const shown = $derived(showCode(code));
 	const shape = $derived(state === 'loading' ? null : qrShape(url));
@@ -31,12 +42,12 @@
 
 <div class="qrb {state}">
 	{#if shape}
-		<div class="plate" role="img" aria-label={t.qr.alt(shown)}>
+		<div class="plate" role="img" aria-label={w.alt(shown)}>
 			<svg class="qr" viewBox={box} aria-hidden="true"><path d={shape.d} /></svg>
 			{#if state === 'success'}
-				<span class="ovl" aria-hidden="true"><Check />{caption ? t.song.add.done : t.qr.joined}</span>
+				<span class="ovl" aria-hidden="true"><Check />{caption ? w.added : w.joined}</span>
 			{:else if state === 'expired'}
-				<span class="ovl" aria-hidden="true"><Clock />{t.qr.expired}</span>
+				<span class="ovl" aria-hidden="true"><Clock />{w.expired}</span>
 			{/if}
 		</div>
 	{:else}
@@ -47,11 +58,11 @@
 		{#if caption}<p class="caption">{caption}</p>{/if}
 		{#if state === 'loading'}
 			<span class="skel line" aria-hidden="true"></span>
-			<p class="stat" role="status"><span class="spin" aria-hidden="true"></span>{t.qr.making}</p>
+			<p class="stat" role="status"><span class="spin" aria-hidden="true"></span>{w.making}</p>
 		{:else}
 			{#if state === 'expired'}
 				<span class="code struck"
-					><span aria-hidden="true">{shown}</span><span class="vh">{t.qr.expiredCode(shown)}</span></span
+					><span aria-hidden="true">{shown}</span><span class="vh">{w.expiredCode(shown)}</span></span
 				>
 			{:else}
 				<span class="code">{shown}</span>
@@ -65,20 +76,20 @@
 			{/if}
 			{#if state === 'default' || state === 'error'}
 				<!-- The prototype's `btn-ghost mini`. -->
-				{#if oncopy}<Button variant="secondary" size="mini" onclick={oncopy}>{t.qr.copy}</Button>{/if}
+				{#if oncopy}<Button variant="secondary" size="mini" onclick={oncopy}>{w.copy}</Button>{/if}
 				{#if waiting && state === 'default'}
 					<p class="stat"><span class="spin" aria-hidden="true"></span>{waiting}</p>
 				{/if}
 			{:else if state === 'copied'}
-				<Button variant="ok" size="mini" onclick={oncopy}><Check />{t.qr.copied}</Button>
-				<span class="vh" role="status">{t.qr.copied}</span>
+				<Button variant="ok" size="mini" onclick={oncopy}><Check />{w.copied}</Button>
+				<span class="vh" role="status">{w.copied}</span>
 			{:else if state === 'success'}
 				<p class="stat ok" role="status">
-					<Check />{successLabel ?? (caption ? t.song.add.done : t.qr.joined)}
+					<Check />{successLabel ?? (caption ? w.added : w.joined)}
 				</p>
 			{:else if state === 'expired'}
-				<p class="vh" role="status">{t.qr.expired}</p>
-				{#if onnewcode}<Button variant="quiet" size="tap" onclick={onnewcode}><Restart />{t.qr.newCode}</Button>{/if}
+				<p class="vh" role="status">{w.expired}</p>
+				{#if onnewcode}<Button variant="quiet" size="tap" onclick={onnewcode}><Restart />{w.newCode}</Button>{/if}
 			{/if}
 		{/if}
 	</div>

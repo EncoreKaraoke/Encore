@@ -7,7 +7,7 @@
   (owner ruling: less text, so no "Ideas empty" row). The ideas and the ticker facts (#3855) take turns in one Rotator
   in the right column (DL-OWN-23); the "Then" card lists the turns after the hero (DL-BLD-168). -->
 <script lang="ts">
-	import type { TvSnapshot } from '$lib/contract';
+	import type { TvSnapshot } from '$lib/party/tv-view';
 	import { t } from '$lib/copy/en-tv';
 	import SignPlate from '../signs/SignPlate.svelte';
 	import NeonWord from '../signs/NeonWord.svelte';

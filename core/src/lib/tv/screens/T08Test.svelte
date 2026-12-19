@@ -3,7 +3,7 @@
   the sizes the room will read: a current lyric with its first words sung, a dim one, and the smallest sentence. No
   notices, band or host chip; nothing to focus. Short of room, the dim sample gives way first (§3). -->
 <script lang="ts">
-	import type { TvSnapshot } from '$lib/contract';
+	import type { TvSnapshot } from '$lib/party/tv-view';
 	import { t } from '$lib/copy/en-tv-screens';
 	import Sound from '$lib/components/enc/icons/Sound.svelte';
 	import TvCorner from '../qr/TvCorner.svelte';

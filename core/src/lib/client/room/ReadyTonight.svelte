@@ -23,7 +23,7 @@
 	import Tag from '$lib/components/enc/tag/Tag.svelte';
 	import InfoPop from '$lib/components/enc/disclosure/InfoPop.svelte';
 	import NextStep from './NextStep.svelte';
-	import { canHideForRoom, listed, nextStep, toFix, toView } from './checks';
+	import { CHECK_WORDS, canHideForRoom, listed, nextStep, toFix, toView } from './checks';
 	import { fixRequest } from './check-actions';
 	import { playBlocked } from './sound';
 
@@ -243,6 +243,7 @@
 		{#snippet list(checks: CheckView[])}
 			<CheckList
 				checks={checks}
+				words={CHECK_WORDS}
 				canHideForRoom={hideForRoom}
 				offline={offline}
 				onfix={(id, action) => void onfix(id, action)}

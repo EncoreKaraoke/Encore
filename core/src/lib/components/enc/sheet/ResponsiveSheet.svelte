@@ -140,7 +140,7 @@
 			{#if subtitle}<Prim.Description class="enc-sheet-sub"><DotLine text={subtitle} /></Prim.Description>{/if}
 		</div>
 		<!-- S-01 R5-90 (#4983): the scrim covers the page's banner, so the head says Reconnecting… itself. -->
-		{#if offline}<span class="conn"><ConnChip offline /></span>{/if}
+		{#if offline}<span class="conn"><ConnChip offline label={t.state.conn.chip} /></span>{/if}
 		<!-- After the title in the DOM, first on screen: the focus order is title, ‹, × (S-06 §6, H-05 §6). -->
 		{#if withLead && back}
 			<button type="button" class="x back" aria-label={back.label} disabled={busy} onclick={back.onclick}
