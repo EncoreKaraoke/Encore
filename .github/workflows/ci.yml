@@ -413,6 +413,8 @@ jobs:
           restore-keys: eslint-${{ runner.os }}-${{ hashFiles('core/bun.lock') }}-
       - run: bun install --frozen-lockfile
       - run: bun run lint
+      # #5852: the copies and layer counts, information only.
+      - run: bun run structure:count
 
   # In core-gate, on a PR the `flow` filter matches and every push to main: the fuzzer's fixed seeds and the behaviour
   # suites (05 §4.3, QA-10), on a build with the dev fixture door (D-32); the `core` job checks the default build has

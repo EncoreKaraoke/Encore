@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { ESLint, Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import svelteParser from 'svelte-eslint-parser';
-import { surfaceRules } from '../../../config/eslint-surfaces.mjs';
+import { layerRules, surfaceRules } from '../../../config/eslint-surfaces.mjs';
 import { iconRules } from '../../../config/eslint-icons.mjs';
 
 // AR-06, AR-36 and TV-29 lint rules, run on in-memory files against the exact blocks the repo config uses.
@@ -115,6 +115,39 @@ describe('AR-06 surface imports', () => {
 	test('no-restricted-imports is an error in the repo config that bun run lint uses', async () => {
 		const eslint = new ESLint({ cwd: core });
 		const cfg = await eslint.calculateConfigForFile(resolve(core, 'src/lib/tv/x.ts'));
+		expect(cfg.rules['no-restricted-imports'][0]).toBe(2);
+	});
+});
+
+describe('#5852 layers, in warn mode', () => {
+	const W = ['encore-layers/imports:1'];
+	const svelte = (code: string) => `<script lang='ts'>${code}</script>`;
+	const withLayers: Linter.Config[] = [...config, ...layerRules];
+	const ids = (file: string, code: string) =>
+		linter.verify(code, withLayers, { filename: resolve(core, file) }).map((m) => `${m.ruleId}:${m.severity}`);
+	test('a shared part importing copy or the store warns; a view type does not', () => {
+		expect(ids('src/lib/components/enc/X.svelte', svelte("import { t } from '$lib/copy';"))).toEqual(W);
+		expect(ids('src/lib/components/X.ts', "import { party } from '../party/store.svelte';")).toEqual(W);
+		expect(ids('src/lib/components/X.ts', "import type { PersonView } from '$lib/party/types';")).toEqual([]);
+	});
+	test('a screen component importing the contract warns, types too; its .ts helpers and admin do not', () => {
+		for (const file of ['src/lib/client/X.svelte', 'src/lib/tv/X.svelte', 'src/routes/(moment)/turn/+page.svelte'])
+			expect(ids(file, svelte("import type { Phase } from '$lib/contract';")), file).toEqual(W);
+		expect(ids('src/lib/client/x.ts', "import { controlOf } from '$lib/contract';")).toEqual([]);
+		expect(ids('src/lib/admin/X.svelte', svelte("import type { Phase } from '$lib/contract';"))).toEqual([]);
+	});
+	test('the contract imports nothing above it', () => {
+		expect(ids('src/lib/contract/x.ts', "import { t } from '$lib/copy';")).toEqual(W);
+		expect(ids('src/lib/contract/x.ts', "import type { RoomControl } from './roles';")).toEqual([]);
+	});
+	test('a layer warning leaves the AR-06 error on the same file in force', () => {
+		const code = svelte("import x from '$lib/tv/y';\nimport type { Phase } from '$lib/contract';");
+		expect(ids('src/lib/client/X.svelte', code)).toEqual(['no-restricted-imports:2', ...W]);
+	});
+	test('bun run lint stays quiet: the layers are counted by structure:count, not printed per import', async () => {
+		const eslint = new ESLint({ cwd: core });
+		const cfg = await eslint.calculateConfigForFile(resolve(core, 'src/lib/client/host/LockedSheet.svelte'));
+		expect(cfg.rules['encore-layers/imports']).toBeUndefined();
 		expect(cfg.rules['no-restricted-imports'][0]).toBe(2);
 	});
 });

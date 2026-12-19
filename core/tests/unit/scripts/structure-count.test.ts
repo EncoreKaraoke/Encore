@@ -1,0 +1,52 @@
+// #5852: `bun run structure:count`, the copies and layer counts CI prints in core-lint.
+import { describe, expect, test } from 'bun:test';
+import { resolve } from 'node:path';
+// @ts-expect-error -- a plain .mjs script with no declarations
+import { countCopies, countLayers, handFooter, layerOf } from '../../../scripts/structure-count.mjs';
+
+const core = resolve(import.meta.dir, '../../..');
+
+describe('structure:count', () => {
+	test('copies are counted by file name, and only hand-written sheet footers count', () => {
+		const text: Record<string, string> = {
+			'src/lib/client/a/ASheet.svelte': '{#snippet footer()}<Button />{/snippet}',
+			'src/lib/client/b/BSheet.svelte': '{#snippet footer()}<SheetActions primary={p} />{/snippet}',
+			'src/lib/client/c/CSheet.svelte': '<p></p>'
+		};
+		const files = [
+			...Object.keys(text),
+			'src/lib/client/LineRow.svelte',
+			'src/lib/components/SettingsRow.svelte',
+			'src/lib/tv/TvChip.svelte',
+			'src/lib/client/drawer/NowCard.svelte',
+			'src/lib/client/drawer/PartyNowCard.svelte',
+			'src/lib/components/SongCard.svelte',
+			'src/lib/client/RowSheet.svelte'
+		];
+		text['src/lib/client/RowSheet.svelte'] = '';
+		expect(countCopies(files, (f: string) => text[f] ?? '')).toEqual({
+			rows: 2,
+			chips: 1,
+			songCards: 3,
+			sheetFooters: 1
+		});
+		expect(handFooter('{#snippet footer()}<Button />{/snippet}')).toBe(true);
+	});
+
+	test('layers count flagged files and imports, and ignore other rules', () => {
+		const at = (f: string) => resolve(core, f);
+		const layer = { ruleId: 'encore-layers/imports' };
+		const results = [
+			{ filePath: at('src/lib/components/X.svelte'), messages: [layer, layer] },
+			{ filePath: at('src/lib/client/Y.svelte'), messages: [layer] },
+			{ filePath: at('src/lib/tv/Z.svelte'), messages: [{ ruleId: 'no-restricted-imports' }] }
+		];
+		expect(countLayers(results)).toEqual({
+			parts: { files: 1, imports: 2 },
+			screens: { files: 1, imports: 1 },
+			contract: { files: 0, imports: 0 }
+		});
+		expect(layerOf('src/lib/contract/x.ts')).toBe('contract');
+		expect(layerOf('src/routes/tv/+page.svelte')).toBe('screens');
+	});
+});
