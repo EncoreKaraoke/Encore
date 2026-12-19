@@ -60,6 +60,7 @@ class Adapters:
     romanizer: Callable[[str, str], romanize.Romanizer | None] | None = None
     #: A language -> its DISPLAY-ONLY English translator (proposal 49); None translates nothing.
     translator: Callable[[str], ports.Translator | None] | None = None
+    amll: Callable[[str, str], list[str]] | None = None
 
 
 class Reporter(Protocol):

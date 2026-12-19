@@ -19,8 +19,19 @@ from collections.abc import Callable, Coroutine, Mapping, Sequence
 from dataclasses import replace
 from typing import Any, TypeVar
 
+from encore_worker.adapters import (
+    amll,
+    cli,
+    lrclib,
+    lrcmux,
+    ml,
+    musicbrainz,
+    ports,
+    separate,
+    translate,
+    zoo,
+)
 from encore_worker.adapters import catalogue as model_catalogue
-from encore_worker.adapters import cli, lrclib, lrcmux, ml, musicbrainz, ports, separate, translate, zoo
 from encore_worker.adapters.encode import FfmpegEncoder
 from encore_worker.artifacts import scratch
 from encore_worker.artifacts.local import LocalArtifactStore, Roots
@@ -118,7 +129,16 @@ def build_adapters(config: Config, *, device: str) -> Adapters:
         # DISPLAY-ONLY English (proposal 49). None offline: the first use of a language fetches its model.
         # shortcut: an offline box with the model already cached translates nothing; read the cache if asked.
         translator=None if config.offline else functools.partial(translate.build_translator, cache_dir=cache),
+        amll=_amll(config),
     )
+
+
+def _amll(config: Config) -> Callable[[str, str], list[str]] | None:
+    """The TTML lookup for backing vocals; None offline or at `ENCORE_AMLL=0` (docs/arch/05-worker.md §6)."""
+    client = amll.build_client(
+        enabled=config.amll and not config.offline, cache_dir=config.cache_dir, proxy=config.https_proxy
+    )
+    return client.lookup if client is not None else None
 
 
 def build_providers(config: Config) -> tuple[ports.LyricsProvider, ...]:

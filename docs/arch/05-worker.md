@@ -733,6 +733,15 @@ it: `ml.PyannoteDiarizer` hands pyannote a preloaded waveform, which bypasses it
 | the upload's **authored** caption track | a human typed it, for this exact recording |
 | the upload's **automatic** caption track | ASR wearing a caption's clothes |
 | **MusicBrainz** | annotation only, never lyrics |
+| **amll-ttml-db** | backing vocals only, never the lead (docs/arch/04-alignment.md §11.3) |
+
+**amll-ttml-db is read for its backing vocals** (`adapters/amll.py`). Its index (about 1.7 MB) is one plain
+GET naming no song, cached on disk for a day; a failed refresh keeps the old copy. A song's files are
+fetched only when an index row's artist is a whole-word part of the job's artist and its title is the
+job's title, with or without the bracketed parts. At most three, newest first, each cached for good. The
+markup is CC0 but the words are the publishers', so nothing is bundled. A file with a DOCTYPE or ENTITY is
+refused before parsing. Each request has an 8 s deadline, and every failure finds nothing.
+`ENCORE_AMLL=0` turns the lookup off, and so does `ENCORE_OFFLINE`.
 
 **Every provider is a candidate.** The chain used to return the first hit, and the multiplexer is first,
 so the second provider was consulted only when the first was **unreachable** — never when it merely

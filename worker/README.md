@@ -381,6 +381,7 @@ and 17% sooner at 2, at a 7.5 GiB peak on 8 cores (aarch64; no x86 box measured 
 | `ENCORE_SAVE_MUSIC_VIDEOS` | off | each song's first separation also keeps its music video from the watch URL, alongside separation so ready never waits: muted, 480p H.264 (`derived/video/<id>.mp4`, about 13 MB a song), with its brightness beside it, for the TV's backdrop (proposal 31). It saves each video: check you're allowed to |
 | `ENCORE_LRCMUX_URL` | `https://api.lrcmux.dev` | the lyrics multiplexer, tried first |
 | `ENCORE_LRCLIB_URL` | `https://lrclib.net/api/get` | the direct provider |
+| `ENCORE_AMLL` | on | `0` stops looking songs up in amll-ttml-db, read only for backing vocals' timing (docs/arch/05-worker.md §6); off when offline |
 | `ENCORE_HTTPS_PROXY` | unset | an explicit proxy for provider lookups; unset falls back to the standard variables |
 
 One is set rather than read: importing `encore_worker` sets `ORT_DISABLE_TELEMETRY=1` unless it is already set, and

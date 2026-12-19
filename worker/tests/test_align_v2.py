@@ -16,7 +16,7 @@ from __future__ import annotations
 import asyncio
 import json
 import math
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -1841,6 +1841,58 @@ def test_a_bracketed_group_is_copied_to_backing_and_its_host_line_is_unchanged(r
     assert [n for n, line in enumerate(doc["lines"]) if "backing" in line] == [3]
     plain_host = plain["lines"][3]
     assert [w["start"] for w in host["words"]] == [w["start"] for w in plain_host["words"]]
+
+
+def _ttml_of(lines: Sequence[tuple[str, float, float]], lag: float) -> str:
+    """PHRASES as an amll-style TTML `lag` s early, one backing vocal sung over line 2 and none elsewhere."""
+    body = []
+    for n, (text, start, end) in enumerate(lines):
+        at = start - lag
+        bg = f'<span ttm:role="x-bg"><span begin="{at + 0.5}" end="{at + 1.0}">(oh)</span></span>'
+        words = "".join(
+            f'<span begin="{at + i * 0.3}" end="{end - lag}">{word}</span> '
+            for i, word in enumerate(text.split())
+        )
+        body.append(f"<p>{words}{bg if n == 2 else ''}</p>")
+    return (
+        '<tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttm="http://www.w3.org/ns/ttml#metadata"><body><div>'
+        + "".join(body)
+        + "</div></body></tt>"
+    )
+
+
+def test_a_matching_ttml_adds_source_backing_and_any_miss_publishes_phase_one(rig: Rig) -> None:
+    """#5819 phase 2: a TTML whose lines are the sheet's adds its backing at the measured offset, the lead
+    untouched; one of other lines, or a lookup that raises, publishes exactly what no lookup would."""
+    impl, _aligner, trail, job, audio, tmp = rig
+    plain = doc_of(tmp, asyncio.run(impl.time_text(untimed(job, audio))))
+    asked = replace(job, params={"artist": "The Rig", "track": "Fly Away"})
+    other = _ttml_of([("nothing like this sheet", 1.0, 2.0)] * 8, 0.0)
+
+    def run(lookup: Callable[[str, str], list[str]]) -> tuple[dict[str, Any], str]:
+        impl._a = replace(impl._a, amll=lookup)
+        doc = doc_of(tmp, asyncio.run(impl.time_text(untimed(asked, audio))))
+        return doc, str(global_notes(trail)[-1][4])
+
+    def broken(artist: str, track: str) -> list[str]:
+        raise RuntimeError("down")
+
+    misses: list[tuple[Callable[[str, str], list[str]], str]] = [
+        (lambda artist, track: [other], "amll: refused #1 too few of its 8 lines matched"),
+        (broken, "amll: dropped (RuntimeError)"),
+    ]
+    for lookup, said in misses:
+        doc, why = run(lookup)
+        assert doc["lines"] == plain["lines"] and said in why
+    doc, why = run(lambda artist, track: [other, _ttml_of(PHRASES, 0.75)])
+    assert "amll: used #2 of 2, 8/8 lines found at offset" in why and "refused #1 too few" in why
+    assert [n for n, line in enumerate(doc["lines"]) if "backing" in line] == [2]
+    (entry,) = doc["lines"][2]["backing"]
+    offset = plain["lines"][2]["start"] - (PHRASES[2][1] - 0.75)
+    assert entry["timing"] == "source" and entry["concurrent"] is True and entry["text"] == "oh"
+    assert abs(entry["start"] - (PHRASES[2][1] + 0.5 - 0.75 + offset)) < 0.5
+    for got, was in zip(doc["lines"], plain["lines"], strict=True):
+        assert {k: v for k, v in got.items() if k != "backing"} == was, "the lead never moves"
 
 
 def test_the_pull_clause_says_nothing_when_no_end_moved() -> None:

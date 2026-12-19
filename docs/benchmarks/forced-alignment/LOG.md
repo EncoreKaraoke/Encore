@@ -10080,3 +10080,43 @@ three aligned ones (round 2: 0.16 s), so the sheet offset, not the split, domina
 The starred lead-only decode (`P2s`) was also worse than `P0` on the lead for 4 of the 9 songs.
 Committed: truth `overlap/amll-backing/` (times only, no text), predictions `results/overlap-amll-bg/`,
 and the test that re-scores them.
+
+## Overlapping vocals: backing from the source TTML, end to end (2026-12-19)
+
+**Question.** Phase 2 of #5819 adds amll-ttml-db's own `x-bg` spans as `timing: "source"` backing
+entries, with `concurrent` read off the TTML (docs/arch/04-alignment.md §11.3). Does it attach on real
+songs, leave the lead byte-identical, and refuse a TTML that is not this recording?
+
+**Run.** The core and one CPU worker on a private network, the same image for both runs, with main's
+`encore_worker` (phase 1 merged) and then this branch's mounted over it. Each song was processed from a
+fresh library, and both runs ended ready for all seven songs. Six are the held-out songs above whose
+uploads have one AMLL match. The seventh is a made edit of the Try Me upload with 100-130 s cut out (ffmpeg
+`aselect`), named `Try Me (Edit)`, so the lookup finds the album TTML for a recording that is not that cut.
+
+| song | lead words | changed word times | TTML lines found | offset | sheet lead (above) | source entries | concurrent |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| thank u, next | 456 | 0 | 87 / 87 | +0.06 s | +0.08 s | 24 | 17 |
+| Try Me | 424 | 0 | 47 / 54 | +0.01 s | +0.04 s | 26 | 17 |
+| Starboy | 452 | 0 | 64 / 65 | +0.13 s | +0.16 s | 16 | 2 |
+| Havana | 442 | 0 | 58 / 70 | +0.76 s | +0.79 s | 41 | 18 |
+| Tennis Court | 377 | 0 | 36 / 37 | +0.35 s | +0.33 s | 17 | 1 |
+| Running Up That Hill | 386 | 0 | 55 / 59 | +1.17 s | see below | 14 | 14 |
+| Try Me (Edit) | 424 | 0 | 25 / 54: refused | -2.58 s | | 0 | |
+
+**Result.** On every song the document without `backing` and `voice` hashes the same on main and on the
+branch, and no word time moved (0 of 2,961). Stem levels match to 0.1 dB. The offset the worker measures
+agrees with `truth_displacement.py`'s independent reading within 0.03 s on the five songs both read. The
+lookup picked the newer of Running Up That Hill's two files, a remaster about 0.9 s earlier than the one
+scored above, hence +1.17 s against +0.43 s. The edit is refused: 25 of its 54 lines are where the offset
+puts them, under the 80 % guard, so it publishes phase 1's entries. Source entries replace bracket entries
+only on lines the TTML has backing for, so a few decoded entries remain (thank u, next keeps 8).
+Havana's TTML names two agents, so 57 lines also get its `voice`.
+
+An earlier run of the same code with an in-order line match refused four of the six real matches (61-72 %
+of lines): respellings, merged lines and a repeated chorus paired with the wrong occurrence. The matcher
+now aligns the whole word streams for the offset, then finds each line at that offset.
+
+The branch also catches `(oh),`: on the edit's sheet, 7 groups closed by punctuation become entries
+(25 on main, 32 on the branch). A cold lookup (index, 1.7 MB, plus one file) took 0.24 s and a warm one
+0.07 s. Not run: backing onset accuracy against human labels, since the TTML is the truth here, and the
+32-song English corpus and the duets, whose audio is not on this machine.

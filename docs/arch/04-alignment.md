@@ -1467,14 +1467,35 @@ reads the same. The `adlibs` arm (§8) is a separate, default-off question about
   `{text, start, end, timing}`. Unlike R1, a group that opens the line or is the whole line counts. The
   times are the group's own words from the one decode (`timing: "aligned"`). A group with a word the decode
   did not place is `"inline"` and has no times. The line's text, words and times are not touched: the
-  entry is a copy, so the lead cannot move. There is no `concurrent` flag. The rule that would set it,
-  "the backing span overlaps a starred lead-only decode by 0.2 s", found 13 of 15 on round 2's songs but
+  entry is a copy, so the lead cannot move. A decoded entry has no `concurrent` flag. The rule that would
+  set it, "the backing span overlaps a starred lead-only decode by 0.2 s", found 13 of 15 on round 2's songs but
   only 55 % of 144 on nine held-out AMLL songs, while calling 31 % of the solo spans concurrent. That fails
   the gate set before the run (about 87 % found, at most about 24 % false), so the field ships off and no
   extra decode runs (benchmark LOG.md, "Overlapping vocals: the held-out concurrency check").
 - **`voice`** is the sheet's own singer tag, as written: LRC's `M:` / `F:` / `D:` line prefix or WebVTT's
   `<v Name>`, read by `clean.clean_indexed`. The LRC prefix comes out of the sung text and, in lockstep, out
   of the word list, so `M:` is no longer aligned as a word. `part` (§11.1) stays the diarizer's.
+
+**Backing from a word-timed TTML** (#5819 phase 2). The audio cannot say when backing overlaps the lead,
+but amll-ttml-db's TTML often does: each `x-bg` span carries its own times, and `ttm:agent` names the
+singer (`domain/lyrics/ttml.py`; the fetch is docs/arch/05-worker.md §6). After the entries above,
+`backing.from_source` tries up to three of the song's TTML files, newest first, and uses the first that
+passes the guard:
+
+- **Offset.** The two whole word streams are aligned on normalised words, with the sheet's bracketed groups
+  left out. Each TTML line with half its words matched gives a lag: the median of our word start minus its
+  word start. The offset is the median lag over those lines, which needs at least three.
+- **Guard.** A TTML line is found when a decoded line within 1 s of where the offset puts it holds at least
+  half its words; the most words wins, then the nearest start, so a repeated chorus finds its own
+  occurrence. At least 80 % of the TTML's lead lines must be found. A different cut has the same words but
+  not where the offset puts them, so it fails here.
+
+On a found line with TTML backing, its entries replace the bracket entries, as `{text, start, end,
+timing: "source", concurrent}`: the TTML's times plus the offset, and `concurrent` when the span overlaps a
+TTML lead line by at least 0.2 s (round 2's rule, on the source's own spans). Other lines keep the entries
+above. `voice` takes the TTML agent where the sheet named none and the TTML has more than one. Any miss,
+refusal or fault leaves the document as phase 1 wrote it, and the trail's `amll:` clause names the file
+used, the match, the offset and each refused file. The lead's words and times are never read from the TTML.
 
 The bench's `doc_sha256` drops both keys (`e2e_lib.BACKING_KEYS`), as it drops the labels. A second lyric on
 one LRC stamp is still dropped as a translation (docs/arch/05-worker.md §6.2), because nothing in the sheet
