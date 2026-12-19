@@ -6,7 +6,7 @@ import { join, relative } from 'node:path';
 
 const CORE = join(import.meta.dir, '../../..');
 const SCHEMA =
-	/from\s+['"](?:[^'"]*\/db\/schema|drizzle-orm(?:\/[^'"]*)?)['"]|import\(\s*['"](?:[^'"]*\/db\/schema|drizzle-orm)/;
+	/from\s+['"](?:[^'"]*\/db\/schema(?:\.[cm]?[jt]s)?|drizzle-orm(?:\/[^'"]*)?)['"]|import\(\s*['"](?:[^'"]*\/db\/schema|drizzle-orm)/;
 const REPOSITORY = /(^|\/|-)repository\.ts$/;
 
 test('only repositories and db/ import the schema or drizzle', () => {
@@ -24,6 +24,9 @@ test('only repositories and db/ import the schema or drizzle', () => {
 test('the pattern sees each way in', () => {
 	for (const line of [
 		"import { media } from '../db/schema';",
+		"import { media } from './db/schema.ts';",
+		"import { media } from '../db/schema.js';",
+		"const s = await import('../db/schema.ts');",
 		"import { eq } from 'drizzle-orm';",
 		"import type { SQL } from 'drizzle-orm/sqlite-core';",
 		"const s = await import('$lib/server/db/schema');"
