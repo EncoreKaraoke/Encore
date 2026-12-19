@@ -11,7 +11,7 @@ import { handlePlayerCommand, handleTelemetry, resumeWait, START_CONFIRM_MS } fr
 import { buildRoomSnapshot } from '$lib/server/realtime/room-snapshot';
 import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
 import { AuthoritativeState } from '$lib/server/state/store';
-import { entryOfRow, sqlitePersistence } from '$lib/server/state/persistence';
+import { entryOfRow, sqlitePersistence } from '$lib/server/state/persistence-repository';
 
 const media: Media = {
 	id: 'm1',

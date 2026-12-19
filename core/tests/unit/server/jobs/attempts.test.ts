@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'bun:test';
 import { realtimeFactor, attemptSelection } from '$lib/contract';
-import { AttemptLedger } from '$lib/server/jobs/attempts';
+import { AttemptLedger } from '$lib/server/jobs/attempts-repository';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { inheritsProcess } from '$lib/server/jobs/dispatch';
 import type { DB } from '$lib/server/db/index';

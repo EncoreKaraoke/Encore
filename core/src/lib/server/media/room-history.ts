@@ -1,7 +1,7 @@
 // #2881: The room loves' history head, folded from the play log. Aggregate only: the log has no singer column.
 import type { RoomHistory } from '../../contract';
 import type { EncoreApp } from '../app';
-import type { PlayCount } from './play-log';
+import type { PlayCount } from './play-log-repository';
 
 export const WEEKS = 12;
 const WEEK_MS = 7 * 86_400_000;

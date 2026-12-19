@@ -7,7 +7,7 @@ import { RETRY_BACKOFF_MS, RETRY_BACKOFF_MAX_MS } from '$lib/server/jobs/worker-
 import { leasedHub } from './leased-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
-import { AttemptLedger } from '$lib/server/jobs/attempts';
+import { AttemptLedger } from '$lib/server/jobs/attempts-repository';
 import { JobReaper } from '$lib/server/jobs/reaper';
 import type { Media, ServerEvent, WorkerCommand } from '$lib/contract';
 

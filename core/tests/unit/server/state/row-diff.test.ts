@@ -4,7 +4,7 @@ import type { Database } from 'bun:sqlite';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { hydrate } from '$lib/server/db/migrate';
 import { AuthoritativeState } from '$lib/server/state/store';
-import { sqlitePersistence } from '$lib/server/state/persistence';
+import { sqlitePersistence } from '$lib/server/state/persistence-repository';
 import { media } from '$lib/server/db/schema';
 import { ulid, type QueueEntry } from '$lib/contract';
 

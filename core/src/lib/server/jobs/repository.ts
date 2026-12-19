@@ -15,7 +15,7 @@ import {
 	type AttemptOutcome
 } from '../../contract';
 import { assertEvent } from './transitions';
-import { ATTEMPT_RETENTION_MS, type AttemptLedger, type AttemptFacts } from './attempts';
+import { ATTEMPT_RETENTION_MS, type AttemptLedger, type AttemptFacts } from './attempts-repository';
 
 /** How the admin pinned a remake (D-15 B9): the worker that must take it, and the stems pair or aligner it runs. */
 export interface JobPin {

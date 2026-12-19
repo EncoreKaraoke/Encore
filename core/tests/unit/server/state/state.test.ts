@@ -2,7 +2,7 @@
 import { test, expect, jest, spyOn } from 'bun:test';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { AuthoritativeState } from '$lib/server/state/store';
-import { sqlitePersistence } from '$lib/server/state/persistence';
+import { sqlitePersistence } from '$lib/server/state/persistence-repository';
 import { hydrate } from '$lib/server/db/migrate';
 import { ulid, type QueueEntry, type PlaybackState } from '$lib/contract';
 

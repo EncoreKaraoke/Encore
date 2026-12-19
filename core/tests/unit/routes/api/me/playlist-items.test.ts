@@ -12,7 +12,7 @@ import { NightLog } from '$lib/server/nights/repository';
 import { PendingDeletes } from '$lib/server/media/library-manage';
 import { Playlists } from '$lib/server/playlists/repository';
 import { JobRepository } from '$lib/server/jobs/repository';
-import { AttemptLedger } from '$lib/server/jobs/attempts';
+import { AttemptLedger } from '$lib/server/jobs/attempts-repository';
 import { createSigner } from '$lib/server/signed-token';
 import { playlistItems } from '$lib/server/db/schema';
 import { addAll } from '$lib/server/playlists/add-all';

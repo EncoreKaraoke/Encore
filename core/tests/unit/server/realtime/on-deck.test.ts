@@ -7,7 +7,7 @@ import { AuthoritativeState } from '$lib/server/state/store';
 import { openDb } from '$lib/server/db/index';
 import { runMigrations, hydrate } from '$lib/server/db/migrate';
 import { seedRows } from '$lib/server/db/test-db';
-import { sqlitePersistence } from '$lib/server/state/persistence';
+import { sqlitePersistence } from '$lib/server/state/persistence-repository';
 import { EMPTY_SONG_PROFILE, type ClientCommand, type Media, type QueueEntry, type QueueOp } from '$lib/contract';
 import { effectiveGuideLevel } from '$lib/contract/lyrics/guide-level';
 import { deckPrefsOf } from '$lib/client/turn/deck';

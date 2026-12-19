@@ -4,7 +4,7 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
-import { LINE_MAX, LYRICS_REPORT_KINDS, NOTE_MAX } from '$lib/server/songs/lyrics-reports';
+import { LINE_MAX, LYRICS_REPORT_KINDS, NOTE_MAX } from '$lib/server/songs/lyrics-reports-repository';
 import type { LyricsReportKind } from '$lib/contract';
 import { takeWrite } from '$lib/server/http/with-caller';
 import { BUCKET_REFILL_MS } from '$lib/server/people/accounts';

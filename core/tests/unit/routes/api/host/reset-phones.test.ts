@@ -8,7 +8,7 @@ import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository
 import { PeopleRepository, DEVICE_COOKIE } from '$lib/server/people/repository';
 import { NightLog } from '$lib/server/nights/repository';
 import { Playlists } from '$lib/server/playlists/repository';
-import { SearchLog } from '$lib/server/songs/search-log';
+import { SearchLog } from '$lib/server/songs/search-log-repository';
 import { createSigner } from '$lib/server/signed-token';
 import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
 import { RoomRepository } from '$lib/server/rooms/repository';

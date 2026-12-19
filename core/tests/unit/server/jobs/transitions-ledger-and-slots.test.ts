@@ -16,7 +16,7 @@
 //   the same policy.
 import { test, expect } from 'bun:test';
 import { JobRepository } from '$lib/server/jobs/repository';
-import { AttemptLedger } from '$lib/server/jobs/attempts';
+import { AttemptLedger } from '$lib/server/jobs/attempts-repository';
 import { attemptsExhausted, sweep } from '$lib/server/jobs/leases';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import type { Job } from '$lib/contract';

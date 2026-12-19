@@ -271,7 +271,7 @@ export class AuthoritativeState {
 			this.#headRev = was.headRev;
 			this.#stageTurns = was.stageTurns;
 			this.#positionAt = was.positionAt;
-			// The rollback forgot the rows on disk (`persistence.ts`), so the next write puts this room's rows back whole.
+			// The rollback forgot the rows on disk (`persistence-repository.ts`), so the next write puts this room's rows back whole.
 			this.#dirty = true;
 			this.#scheduleFlush();
 			throw err;

@@ -16,8 +16,8 @@ import { GUEST_NIGHTS_RETENTION_MS, NightLog } from '$lib/server/nights/reposito
 import { sweepGuestNights } from '$lib/server/nights/service';
 import { PendingDeletes } from '$lib/server/media/library-manage';
 import { Playlists } from '$lib/server/playlists/repository';
-import { SearchLog } from '$lib/server/songs/search-log';
-import { LyricsReports } from '$lib/server/songs/lyrics-reports';
+import { SearchLog } from '$lib/server/songs/search-log-repository';
+import { LyricsReports } from '$lib/server/songs/lyrics-reports-repository';
 import { createSigner } from '$lib/server/signed-token';
 import { playlistItems, playlists } from '$lib/server/db/schema';
 import { handle } from '$routes/../hooks.server';

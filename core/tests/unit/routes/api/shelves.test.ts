@@ -4,7 +4,7 @@ import { migratedDb, seedCheerers, seedRows } from '$lib/server/db/test-db';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { DEVICE_COOKIE, PeopleRepository } from '$lib/server/people/repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
-import { PlayLog } from '$lib/server/media/play-log';
+import { PlayLog } from '$lib/server/media/play-log-repository';
 import { NIGHT_GAP_MS, NightLog, type TurnEnd } from '$lib/server/nights/repository';
 import { GET as shelves } from '$routes/api/room/shelves/+server';
 import { GET as seeAll } from '$routes/api/room/shelves/[id]/+server';

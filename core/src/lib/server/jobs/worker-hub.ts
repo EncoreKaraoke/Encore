@@ -34,9 +34,10 @@ import { PRESENT_BOUND_MS } from '../media/present';
 import { ASR_COMPUTE_TYPES, LYRICS_NOTES, PROFILE_SETTINGS, isTerminalJob, WORKER_STAGES } from '../../contract';
 import { OUTSTANDING_CHAIN, type JobRepository, type TakenBy } from './repository';
 import { readinessOf } from '../media/readiness';
-import type { AttemptFacts, AttemptLedger } from './attempts';
+import type { AttemptFacts, AttemptLedger } from './attempts-repository';
 import { WorkerRegistry, isOlder, laneOf, leases, workerLanes, type WorkerSession } from './registry';
-import { WORKER_ROWS_MAX, type SavedWorkers } from './saved-workers';
+import { WORKER_ROWS_MAX } from './saved-workers';
+import type { SavedWorkers } from './saved-workers-repository';
 import {
 	planAssignments,
 	routeFactsFor,

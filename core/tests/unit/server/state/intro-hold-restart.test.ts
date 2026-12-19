@@ -18,7 +18,7 @@ import {
 import { buildRoomSnapshot } from '$lib/server/realtime/room-snapshot';
 import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
 import { AuthoritativeState } from '$lib/server/state/store';
-import { entryOfRow, sqlitePersistence } from '$lib/server/state/persistence';
+import { entryOfRow, sqlitePersistence } from '$lib/server/state/persistence-repository';
 
 const media = (id: string): Media => ({
 	id,

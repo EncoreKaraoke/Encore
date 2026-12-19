@@ -13,7 +13,7 @@
 import { test, expect } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
 import { JobRepository } from '$lib/server/jobs/repository';
-import { AttemptLedger } from '$lib/server/jobs/attempts';
+import { AttemptLedger } from '$lib/server/jobs/attempts-repository';
 import { MediaRepository, hydrateMediaCatalog } from '$lib/server/media/repository';
 import { reconcileStrandedGates } from '$lib/server/jobs/gate-reconcile';
 import { instrumentalKey } from '$lib/server/media/paths';

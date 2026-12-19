@@ -23,7 +23,8 @@ import {
 import type { SettingsRepository } from '../state/settings-repository';
 import type { WorkerSession } from './registry';
 import { dispatchSettings } from './dispatch';
-import { storedSettings, workerDoes, type SavedHello, type SavedModels, type SavedWorkers } from './saved-workers';
+import { storedSettings, workerDoes, type SavedHello, type SavedModels } from './saved-workers';
+import type { SavedWorkers } from './saved-workers-repository';
 import { unreportedAlign, unreportedStems } from './model-offers';
 import { perApp } from '../per-app';
 import { CONFIG_TIMEOUT_MS, MODEL_LOAD_TIMEOUT_MS, type ConfigAnswer } from './worker-hub';

@@ -1,5 +1,5 @@
 // The song's row is the truth about it; `meta/<id>.json` is an export of it. See docs/SERVER.md#media-storage-and-paths.
-import { eq, and, desc, isNotNull, inArray, sql, type SQL } from 'drizzle-orm';
+import { eq, and, desc, getTableColumns, isNotNull, inArray, sql, type SQL } from 'drizzle-orm';
 import type { SQLiteUpdateSetSource } from 'drizzle-orm/sqlite-core';
 import type { DB } from '../db/index';
 import {
@@ -30,6 +30,15 @@ export interface MediaExport {
 	lyricsEdits: LyricsEditSnapshot[];
 	notSame: string[];
 }
+
+/** The `media` table's columns, as the sidecar reader checks a file's fields against them. */
+export const MEDIA_COLUMNS = Object.entries(getTableColumns(media)).map(([key, col]) => ({
+	key,
+	notNull: col.notNull,
+	hasDefault: col.hasDefault,
+	dataType: col.dataType,
+	enumValues: col.enumValues as readonly string[] | undefined
+}));
 
 function provenanceOf(raw: string | null): Provenance {
 	const parsed = raw ? safeParse(raw) : null;

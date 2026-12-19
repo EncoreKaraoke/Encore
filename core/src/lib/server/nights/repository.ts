@@ -18,7 +18,7 @@ import {
 } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { nightDiscards, nightOptOuts, nights, people, performanceCheers, performances } from '../db/schema';
-import { namedMidClose, openNight, takeOpen } from './open-night';
+import { namedMidClose, openNight, takeOpen } from './open-night-repository';
 import { ulid } from '../../contract';
 import type { PersonRef } from '../../contract/roles';
 
@@ -287,7 +287,7 @@ export class NightLog {
 					endedByPersonId: by?.personId ?? null
 				};
 				// The row the snapshot already named for this night, if it named one (`nightOf`), begins; a new one takes
-				// the live state of the night that lapsed (open-night.ts).
+				// the live state of the night that lapsed (open-night-repository.ts).
 				nightId = this.#named(turn.roomId, tx) ?? ulid(turn.startedAt);
 				tx.insert(nights)
 					.values({ id: nightId, roomId: turn.roomId, ...begun })

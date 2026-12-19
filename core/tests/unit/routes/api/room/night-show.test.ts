@@ -8,7 +8,7 @@ import { migratedDb, seedCheerers, seedRows } from '$lib/server/db/test-db';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { AuthoritativeState } from '$lib/server/state/store';
-import { PlayLog } from '$lib/server/media/play-log';
+import { PlayLog } from '$lib/server/media/play-log-repository';
 import { NightLog } from '$lib/server/nights/repository';
 import { POST as showNight } from '$routes/api/room/night/show/+server';
 import { signColourOf, type ApiOk, type RecapTotals, type ServerEvent } from '$lib/contract';

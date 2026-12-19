@@ -7,7 +7,7 @@ import { workerProfile, resolvedFacts } from '$lib/server/jobs/worker-hub';
 import { leasedHub } from './leased-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
-import { AttemptLedger } from '$lib/server/jobs/attempts';
+import { AttemptLedger } from '$lib/server/jobs/attempts-repository';
 import { attemptsCsv } from '$lib/server/jobs/metrics';
 import { toAudit } from '../../../../src/routes/api/audit/[mediaId]/audit-shape';
 import type { Media, WorkerMessage } from '$lib/contract';

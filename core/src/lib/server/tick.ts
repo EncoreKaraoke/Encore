@@ -1,7 +1,7 @@
 // The reaper's 3 s tick (#3910): what core does on its one periodic job timer, besides reaping. getApp() hands it to
 // JobReaper as `onTick`; it reads the app only once ticking, which server.ts starts after boot.
 import type { EncoreApp } from './app';
-import { ATTEMPT_PRUNE_EVERY_MS, ATTEMPT_RETENTION_MS } from './jobs/attempts';
+import { ATTEMPT_PRUNE_EVERY_MS, ATTEMPT_RETENTION_MS } from './jobs/attempts-repository';
 import { deadTurns, DeadTurnWatch, type DeadTurn } from './jobs/dead-turns';
 import { dailyWorkerPrune } from './jobs/saved-workers';
 import { dailyNightSweep } from './nights/service';
