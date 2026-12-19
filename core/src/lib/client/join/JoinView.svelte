@@ -473,7 +473,13 @@
 						{t.join.colour.title(trimmed || t.singer.you)}
 					</h2>
 				</div>
-				<SlotPicker bind:value={slot} taken={preview.taken} initial={trimmed} onchange={() => {}} />
+				<SlotPicker
+					bind:value={slot}
+					words={{ ...t.join.colour, taken: t.you.name.slotTaken }}
+					taken={preview.taken}
+					initial={trimmed}
+					onchange={() => {}}
+				/>
 				<div class="preview">
 					<SingerChip person={me} size="lg" blank={!trimmed} truncate />
 				</div>

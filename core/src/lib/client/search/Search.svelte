@@ -187,6 +187,7 @@
 				mode="field"
 				type="search"
 				placeholder={s.placeholder}
+				clearLabel={s.clear}
 				maxlength={Q_MAX}
 				oninput={settle}
 				onclear={() => settle('')}

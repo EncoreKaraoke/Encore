@@ -129,14 +129,14 @@ describe('the countdown and offline chips', () => {
 	});
 
 	test('a timer named "Expires in m:ss"', () => {
-		const out = html(countdown.default, { expiresAt: Date.now() + 102_000 });
+		const out = html(countdown.default, { expiresAt: Date.now() + 102_000, label: en.state.expiresIn });
 		expect(out).toMatch(/role="timer" aria-label="Expires in 1:4[12]"/);
 	});
 
 	test('"Reconnecting…" only while offline, and never a live region', () => {
-		const on = html(ConnChip, { offline: true });
+		const on = html(ConnChip, { offline: true, label: en.state.conn.chip });
 		expect(on).toContain('Reconnecting…');
 		expect(on).not.toContain('role=');
-		expect(html(ConnChip, { offline: false }).trim()).toBe('');
+		expect(html(ConnChip, { offline: false, label: en.state.conn.chip }).trim()).toBe('');
 	});
 });

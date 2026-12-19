@@ -124,7 +124,7 @@
 		<div class="body" data-region="become-host-body">
 			<!-- Lean §3.6a.4: the time left is the kit's countdown chip beside the inviter's chip, not a sentence. -->
 			<div class="chiprow">
-				<SingerChip person={from} size="lg" showHost /><CountdownChip expiresAt={chipAt} />
+				<SingerChip person={from} size="lg" showHost /><CountdownChip expiresAt={chipAt} label={t.state.expiresIn} />
 			</div>
 			<SumRows rows={rows} />
 			<!-- Mounted with the invite, before its one line at 30 s left arrives. -->

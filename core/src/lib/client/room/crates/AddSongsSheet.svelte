@@ -144,6 +144,8 @@
 			<SearchField
 				value={q}
 				mode="field"
+				placeholder={t.search.placeholder}
+				clearLabel={t.search.clear}
 				ariaLabel={a.searchLabel}
 				oninput={(v) => void search(v)}
 				onclear={() => void search('')}

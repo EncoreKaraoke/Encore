@@ -255,6 +255,9 @@ size. See [The mount rung](#the-mount-rung-and-the-rule-it-puts-on-size-bindings
 edit in it is a diff to re-apply and each one is pinned by a guard. `src/lib/ui/` and `src/lib/components/*.svelte`
 are authored. The rules below are the ones an innocent edit breaks.
 
+A kit part under `components/enc` or `components/ui` takes its words as props and imports no `$lib/copy`
+(#5852); `tests/unit/lib/kit-copy.test.ts` lists the parts that still do, and that list only shrinks.
+
 ### The now-playing strip, and the sheet before it
 
 **Both are gone.** The old dock (`NowPlayingStrip.svelte`, its Queue sheet and `/queue`) went after the room

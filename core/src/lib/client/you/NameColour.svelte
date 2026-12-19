@@ -138,6 +138,7 @@
 			<p class="ctlab">{t.join.colour.group}</p>
 			<SlotPicker
 				bind:value={draft.slot}
+				words={{ ...t.join.colour, taken: t.you.name.slotTaken }}
 				taken={holders}
 				initial={draft.name.trim() || t.singer.you}
 				named
