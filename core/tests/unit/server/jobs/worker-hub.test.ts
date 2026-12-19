@@ -3,13 +3,8 @@
 // socket — sinks capture the effects.
 import { test, expect } from 'bun:test';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
-import {
-	WorkerHub,
-	validateWorkerMessage,
-	UNSERVABLE_ERROR_PREFIX,
-	positiveMs,
-	RETRY_BACKOFF_MS
-} from '$lib/server/jobs/worker-hub';
+import { WorkerHub, UNSERVABLE_ERROR_PREFIX, positiveMs, RETRY_BACKOFF_MS } from '$lib/server/jobs/worker-hub';
+import { validateWorkerMessage } from '$lib/server/jobs/worker-wire';
 import { leasedHub } from './leased-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';

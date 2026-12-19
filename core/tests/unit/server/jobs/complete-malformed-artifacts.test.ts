@@ -1,7 +1,7 @@
 // #3804: a job:complete whose artifact refs are not strings is refused at the gate, never half-applied.
 import { test, expect } from 'bun:test';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
-import { validateWorkerMessage } from '$lib/server/jobs/worker-hub';
+import { validateWorkerMessage } from '$lib/server/jobs/worker-wire';
 import { leasedHub } from './leased-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';

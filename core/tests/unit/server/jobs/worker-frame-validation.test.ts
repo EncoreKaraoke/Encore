@@ -13,7 +13,8 @@
 // gate() mirror throws exactly as production did.
 import { test, expect } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
-import { WORKER_ERROR_MAX, WORKER_REASON_MAX, WorkerHub, validateWorkerMessage } from '$lib/server/jobs/worker-hub';
+import { WorkerHub } from '$lib/server/jobs/worker-hub';
+import { WORKER_ERROR_MAX, WORKER_REASON_MAX, validateWorkerMessage } from '$lib/server/jobs/worker-wire';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
 import type { WorkerMessage } from '$lib/contract';

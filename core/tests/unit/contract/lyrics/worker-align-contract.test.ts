@@ -22,7 +22,7 @@ import {
 	pickBestLyrics
 } from '$lib/contract';
 import { setMediaLyrics } from '$lib/server/jobs/process';
-import { validateWorkerMessage } from '$lib/server/jobs/worker-hub';
+import { validateWorkerMessage } from '$lib/server/jobs/worker-wire';
 import { parseLyricsDoc } from '$lib/tv/lyrics';
 
 interface Frame {

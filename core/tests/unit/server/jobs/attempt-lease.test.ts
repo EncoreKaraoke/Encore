@@ -2,7 +2,8 @@
 // taken for the current one. The lease is the open attempt row's id; a frame without one never counts (#3986).
 import { test, expect, spyOn } from 'bun:test';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
-import { WorkerHub, validateWorkerMessage } from '$lib/server/jobs/worker-hub';
+import { WorkerHub } from '$lib/server/jobs/worker-hub';
+import { validateWorkerMessage } from '$lib/server/jobs/worker-wire';
 import { LEASE_PROTOCOL, WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { AttemptLedger } from '$lib/server/jobs/attempts-repository';
