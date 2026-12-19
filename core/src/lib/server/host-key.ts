@@ -1,9 +1,8 @@
 // The admin key: who may change settings, read the operator pages and delete songs. See docs/SERVER.md#the-host-key.
 
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { eq, gt, lte, ne } from 'drizzle-orm';
 import type { DB } from './db/index';
-import { adminSessions } from './db/schema';
+import { KeySessions } from './admin/key-sessions-repository';
 import { hashToken } from './singers/repository';
 import { cleanToken, codePoints } from './secret-text';
 
@@ -39,14 +38,14 @@ export function adminTokenProblem(raw: string | null | undefined): string | null
 }
 
 export class HostKey {
-	#db: DB;
+	#sessions: KeySessions;
 	#key: Buffer;
 	/** The minted key, in memory only, for the boot line and an admin's `GET /api/admin/link` (D-30). Null when it came
 	 *  from ENCORE_ADMIN_TOKEN, which is never handed back. */
 	#minted: string | null;
 
 	constructor(db: DB, adminToken: string | null | undefined) {
-		this.#db = db;
+		this.#sessions = new KeySessions(db);
 		const problem = adminTokenProblem(adminToken);
 		if (problem) throw new Error(problem);
 		const fixed = cleanToken(adminToken) || null;
@@ -72,8 +71,7 @@ export class HostKey {
 		const key = randomBytes(32).toString('base64url');
 		this.#key = digest(key);
 		this.#minted = key;
-		const others = keep ? ne(adminSessions.tokenHash, hashToken(keep)) : undefined;
-		this.#db.delete(adminSessions).where(others).run();
+		this.#sessions.revokeOthers(keep ? hashToken(keep) : undefined);
 		return key;
 	}
 
@@ -87,22 +85,15 @@ export class HostKey {
 	/** A new admin session. The returned token is the cookie value; only its hash is stored. */
 	open(now: number): string {
 		const token = randomBytes(32).toString('base64url');
-		this.#db
-			.insert(adminSessions)
-			.values({ tokenHash: hashToken(token), createdAt: now, expiresAt: now + ADMIN_SESSION_MS })
-			.run();
+		this.#sessions.open(hashToken(token), now, now + ADMIN_SESSION_MS);
 		return token;
 	}
 
 	/** When this live session ends, or null when the token names no live session. */
 	until(token: string | undefined | null, now: number): number | null {
 		if (!token) return null;
-		const row = this.#db
-			.select()
-			.from(adminSessions)
-			.where(eq(adminSessions.tokenHash, hashToken(token)))
-			.all()[0];
-		return row && row.expiresAt > now ? row.expiresAt : null;
+		const expiresAt = this.#sessions.expiresAt(hashToken(token));
+		return expiresAt !== null && expiresAt > now ? expiresAt : null;
 	}
 
 	isHost(token: string | undefined | null, now: number): boolean {
@@ -111,28 +102,20 @@ export class HostKey {
 
 	/** Signs out this one session (this browser). */
 	revoke(token: string | undefined | null): void {
-		if (token)
-			this.#db
-				.delete(adminSessions)
-				.where(eq(adminSessions.tokenHash, hashToken(token)))
-				.run();
+		if (token) this.#sessions.revoke(hashToken(token));
 	}
 
 	/** How many key sessions are open now (D-46): a count, never which browser. */
 	openCount(now: number): number {
-		return this.#db
-			.select({ h: adminSessions.tokenHash })
-			.from(adminSessions)
-			.where(gt(adminSessions.expiresAt, now))
-			.all().length;
+		return this.#sessions.openCount(now);
 	}
 
 	/** Signs out every key session, this one included. */
 	revokeAll(): void {
-		this.#db.delete(adminSessions).run();
+		this.#sessions.revokeOthers(undefined);
 	}
 
 	pruneExpired(now: number): void {
-		this.#db.delete(adminSessions).where(lte(adminSessions.expiresAt, now)).run();
+		this.#sessions.pruneExpired(now);
 	}
 }

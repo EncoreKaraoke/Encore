@@ -17,8 +17,8 @@ import { dailyPersonPrune, PERSON_PRUNE_EVERY_MS, pruneIdlePeople } from '$lib/s
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { NightLog } from '$lib/server/nights/repository';
 import { Playlists } from '$lib/server/playlists/repository';
-import { SearchLog } from '$lib/server/songs/search-log';
-import { LyricsReports } from '$lib/server/songs/lyrics-reports';
+import { SearchLog } from '$lib/server/songs/search-log-repository';
+import { LyricsReports } from '$lib/server/songs/lyrics-reports-repository';
 import { createSigner } from '$lib/server/signed-token';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { AuthoritativeState } from '$lib/server/state/store';

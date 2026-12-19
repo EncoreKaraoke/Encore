@@ -13,15 +13,15 @@ import {
 } from '$lib/contract';
 import { buildHubDeps, type HubApp } from '$lib/server/app';
 import { adminQueue, failedAttempts, failedSongs, needsYouOf, type AdminApp } from '$lib/server/admin/snapshot';
-import { AttemptLedger } from '$lib/server/jobs/attempts';
+import { AttemptLedger } from '$lib/server/jobs/attempts-repository';
 import { FAILED_TONIGHT_MS, JobRepository } from '$lib/server/jobs/repository';
 import { jobs } from '$lib/server/db/schema';
 import { eq } from 'drizzle-orm';
 import { ADMIN_WINDOW_MS, adminDeltas, createAdminChannel, seenOf } from '$lib/server/ws/admin';
 import { cookieOf } from '$lib/server/admin/session';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
-import { NeedsYouSeen } from '$lib/server/admin/needs-you-seen';
-import { LyricsReports } from '$lib/server/songs/lyrics-reports';
+import { NeedsYouSeen } from '$lib/server/admin/needs-you-seen-repository';
+import { LyricsReports } from '$lib/server/songs/lyrics-reports-repository';
 import type { Ws } from '$lib/server/ws/socket-data';
 
 const T0 = 1_700_000_000_000;

@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'bun:test';
 import type { JobAttempt, JobType } from '$lib/contract';
 import { attemptsCsv, classifyError, failures, readySongs, speed } from '$lib/server/jobs/metrics';
-import { AttemptLedger } from '$lib/server/jobs/attempts';
+import { AttemptLedger } from '$lib/server/jobs/attempts-repository';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
 

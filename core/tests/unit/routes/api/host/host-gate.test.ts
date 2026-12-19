@@ -33,9 +33,9 @@ import { POST as showNight } from '$routes/api/room/night/show/+server';
 import { GET as getChecks } from '$routes/api/room/checks/+server';
 import { POST as recheck } from '$routes/api/room/checks/[id]/recheck/+server';
 import { POST as soundTest } from '$routes/api/room/checks/sound/test/+server';
-import { AttemptLedger } from '$lib/server/jobs/attempts';
+import { AttemptLedger } from '$lib/server/jobs/attempts-repository';
 import { MediaRepository } from '$lib/server/media/repository';
-import { PlayLog } from '$lib/server/media/play-log';
+import { PlayLog } from '$lib/server/media/play-log-repository';
 import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');

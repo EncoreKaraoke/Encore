@@ -358,6 +358,23 @@ describe('the lyric document for a turn (D-47)', () => {
 		expect(toRoomSettings(flipped)).toMatchObject({ lyricsRomanization: false, lyricsTranslation: true });
 	});
 
+	test("the worker's `backing` entries and `voice` tags change nothing the phone or TV shows (#5819 phase 1)", () => {
+		const host = {
+			...file.lines[0]!,
+			text: 'one (two)',
+			words: [...file.lines[0]!.words, { word: '(two)', start: 1.5, end: 2 }]
+		};
+		const plain = { lines: [host, file.lines[1]!] };
+		const tags = { voice: 'F', backing: [{ text: 'two', start: 1.5, end: 2, timing: 'aligned' }] };
+		const backed = { lines: [{ ...host, ...tags }, file.lines[1]!] };
+		for (const partner of [null, { singerId: 'priya' }]) {
+			const turn = { singer: { singerId: 'jo' }, partner };
+			const [a, b] = [lyricDocFor(backed, turn, song)!, lyricDocFor(plain, turn, song)!];
+			expect(a).toEqual(b);
+			expect(buildLines(lyricsOfDoc(a), !!partner)).toEqual(buildLines(lyricsOfDoc(b), !!partner));
+		}
+	});
+
 	test('nothing to show is null', () => {
 		expect(lyricDocFor({}, { singer: { singerId: 'theo' }, partner: null }, song)).toBeNull();
 		expect(lyricDocFor('nope', { singer: { singerId: 'theo' }, partner: null }, song)).toBeNull();

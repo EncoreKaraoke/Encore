@@ -4,7 +4,7 @@ import { test, expect } from 'bun:test';
 import type { Database } from 'bun:sqlite';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { JobRepository } from '$lib/server/jobs/repository';
-import { AttemptLedger } from '$lib/server/jobs/attempts';
+import { AttemptLedger } from '$lib/server/jobs/attempts-repository';
 
 const T0 = 1_700_000_000_000;
 

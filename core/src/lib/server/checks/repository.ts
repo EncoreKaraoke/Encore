@@ -4,7 +4,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { participants, roomCheckState } from '../db/schema';
 import type { CheckId, PersonRef } from '../../contract';
-import { clearSeen } from '../admin/needs-you-seen';
+import { clearSeen } from '../admin/needs-you-seen-repository';
 
 /** An ask's Needs-you item id (A-06). */
 export const askItemId = (checkId: CheckId) => `ask-${checkId}`;

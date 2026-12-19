@@ -5,7 +5,7 @@ import { and, asc, eq, isNull, ne, or } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { readOnce } from '../db/row-cache';
 import { hostAsks, hostInvites, nights, queueEntries, roomLocks, rooms } from '../db/schema';
-import { closeEnding, openNight, type OpenNight } from '../nights/open-night';
+import { closeEnding, openNight, type OpenNight } from '../nights/open-night-repository';
 import { ulid, CODE_ALPHABET, CODE_LENGTH } from '../../contract';
 import { ROOM_CONTROLS, type HostState, type PersonRef, type RoomControl } from '../../contract/roles';
 import type { Phase, PhasePending } from '../../contract/state';
@@ -417,7 +417,7 @@ export class RoomRepository {
 	}
 
 	/** The close's last step: the ending night is closed, and the next one starts with none of its live state; one a
-	 *  snapshot named mid-close opens now (open-night.ts). */
+	 *  snapshot named mid-close opens now (open-night-repository.ts). */
 	closeNight(id: string): void {
 		closeEnding(this.#db, id);
 	}

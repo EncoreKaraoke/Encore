@@ -12,7 +12,7 @@ import { MediaRepository } from '$lib/server/media/repository';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { hydrate } from '$lib/server/db/migrate';
 import { AuthoritativeState } from '$lib/server/state/store';
-import { entryOfRow, sqlitePersistence } from '$lib/server/state/persistence';
+import { entryOfRow, sqlitePersistence } from '$lib/server/state/persistence-repository';
 
 const media = (id: string): Media => ({
 	id,

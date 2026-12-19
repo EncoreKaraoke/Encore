@@ -21,7 +21,7 @@ import { POST as soundHeard } from '$routes/api/room/checks/sound/heard/+server'
 import { PUT as adminHide } from '$routes/api/admin/box-warnings/[id]/hidden/+server';
 import { POST as ask } from '$routes/api/room/checks/[id]/ask/+server';
 import { POST as seen, DELETE as unsee } from '$routes/api/admin/needs-you/[id]/seen/+server';
-import { NeedsYouSeen } from '$lib/server/admin/needs-you-seen';
+import { NeedsYouSeen } from '$lib/server/admin/needs-you-seen-repository';
 import { routeEvent } from '../../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');

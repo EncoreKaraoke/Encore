@@ -11,7 +11,7 @@ import { buildRoomSnapshot } from '$lib/server/realtime/room-snapshot';
 import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
 import { playheadSec } from '$lib/playhead';
 import { AuthoritativeState } from '$lib/server/state/store';
-import { entryOfRow, sqlitePersistence } from '$lib/server/state/persistence';
+import { entryOfRow, sqlitePersistence } from '$lib/server/state/persistence-repository';
 
 const MEDIA = {
 	id: 'm1',

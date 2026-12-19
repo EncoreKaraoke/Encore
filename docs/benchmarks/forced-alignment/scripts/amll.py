@@ -92,6 +92,8 @@ class BackingSpan:
     k: int
     start: float
     end: float
+    #: The sung words, for `overlap_decode.py --backing`; never written to a truth file.
+    text: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -158,9 +160,9 @@ def _syllables(paragraph: ET.Element) -> Iterator[tuple[str, float, float, bool]
         break_before = tail != tail.strip()
 
 
-def _backing_spans(paragraph: ET.Element) -> Iterator[tuple[float, float]]:
-    """`(start, end)` of every `x-bg` span directly under `paragraph`: its timed children's extent, else the
-    span's own stamps."""
+def _backing_spans(paragraph: ET.Element) -> Iterator[tuple[float, float, str]]:
+    """`(start, end, text)` of every `x-bg` span directly under `paragraph`: its timed children's extent, else
+    the span's own stamps."""
     for span in paragraph:
         if span.get(f"{TTM}role") != "x-bg":
             continue
@@ -173,8 +175,11 @@ def _backing_spans(paragraph: ET.Element) -> Iterator[tuple[float, float]]:
         ends = [end for _, end in times if end is not None]
         start = min(starts) if starts else seconds(span.get("begin"))
         end = max(ends) if ends else seconds(span.get("end"))
+        text = "".join(
+            (child.text or "") + (child.tail or "") for child in span if child.get(f"{TTM}role") is None
+        )
         if start is not None and end is not None:
-            yield start, max(start, end)
+            yield start, max(start, end), " ".join(text.split())
 
 
 def parse(xml: str) -> Parsed:
@@ -214,10 +219,10 @@ def parse(xml: str) -> Parsed:
                 (*last.spans, span),
             )
         host = len(lines) if words else len(lines) - 1
-        for start, end in _backing_spans(paragraph):
+        for start, end, text in _backing_spans(paragraph):
             if host >= 0:
                 k = sum(1 for b in backing if b.line == host)
-                backing.append(BackingSpan(host, k, start, end))
+                backing.append(BackingSpan(host, k, start, end, text))
         if not words:
             wordless += 1
             continue

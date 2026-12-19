@@ -4,7 +4,7 @@ import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { NIGHT_GAP_MS, NightLog } from '$lib/server/nights/repository';
 import { zoneOrServer } from '$lib/server/nights/year';
-import { PlayLog } from '$lib/server/media/play-log';
+import { PlayLog } from '$lib/server/media/play-log-repository';
 import { GET as listNights } from '$routes/api/me/nights/+server';
 import { routeEvent } from '../../../server/http/route-event';
 

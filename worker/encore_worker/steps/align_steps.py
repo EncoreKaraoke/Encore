@@ -33,6 +33,7 @@ from encore_worker.adapters.ports import InfraFault
 from encore_worker.artifacts.local import write_json_atomically
 from encore_worker.domain.lyrics import (
     attribute,
+    backing,
     claimmap,
     ends,
     lexical,
@@ -1018,6 +1019,13 @@ class AlignStepsImpl(TextSources, LineSyncEngine, WindowedEngine, RepairSteps):
         if isinstance(lines_json, list):
             for line, rendered in zip(generated.lines, lines_json, strict=True):
                 rendered["confidence"] = line_confidence(line.index)
+                # Each bracketed group as its own entry, the line itself untouched (`backing`;
+                # docs/arch/04-alignment.md §11.3). Off the final words: a re-timed group has its new times.
+                if found := backing.entries(line):
+                    rendered["backing"] = found
+                # The sheet's own singer tag (`clean.py`'s `M:` / `F:` / `D:` or `<v Name>`), as it wrote it.
+                if isinstance(voice := req.text.segments[line.index].get("voice"), str):
+                    rendered["voice"] = voice
 
         # NO residual is fed to `measure`: reconcile's fitted offset describes THE CLAIM, so a residual would
         # let `decide` offer RESHIFT, a knob this engine never used. `claims_related` IS fed, and off THE LAST

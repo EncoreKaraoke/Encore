@@ -58,6 +58,11 @@ _INVISIBLE = re.compile("[​﻿⁠]")
 
 _WHITESPACE = re.compile(r"\s+")
 
+#: A duet sheet's singer tag, kept as the line's `voice` (#5819 phase 1): LRC's `M:` / `F:` / `D:` prefix,
+#: which is stripped from the sung text, and WebVTT's `<v Name>`, which `_TAG` already strips.
+_LRC_VOICE = re.compile(r"^([MFD]):\s+(?=\S)")
+_VTT_VOICE = re.compile(r"<v\s+([^<>]*?)\s*>", re.IGNORECASE)
+
 #: A COMPLETE character reference, semicolon included. `html.unescape` alone also decodes HTML5's legacy
 #: semicolon-less names, so a lyric's `love&regret` became `love®ret`.
 _ENTITY = re.compile(r"&(?:[A-Za-z][A-Za-z0-9]*|#[0-9]+|#[xX][0-9A-Fa-f]+);")
@@ -112,7 +117,12 @@ def clean_indexed(
         labelled, text = text, without_section_label(text)
         if not text:  # pragma: no cover - the prefix pattern requires a non-space after the colon
             continue
+        voice = _VTT_VOICE.search(raw[index])
+        if (lrc := _LRC_VOICE.match(text)) is not None:
+            voice, text = lrc, text[lrc.end() :]
         cleaned: dict[str, object] = {**segment, "text": text}
+        if voice is not None and voice.group(1):
+            cleaned["voice"] = voice.group(1)
         words = segment.get("words")
         if isinstance(words, (list, tuple)):
             kept: list[Segment] = []

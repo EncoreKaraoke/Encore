@@ -4,10 +4,11 @@ import { afterAll, afterEach, expect, spyOn, test } from 'bun:test';
 import { PROTOCOL, type WorkerCommand } from '$lib/contract';
 import { versionOf } from '$lib/server/release-version';
 import { migratedDb } from '$lib/server/db/test-db';
-import { AttemptLedger } from '$lib/server/jobs/attempts';
+import { AttemptLedger } from '$lib/server/jobs/attempts-repository';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
-import { listWorkers, SavedWorkers } from '$lib/server/jobs/saved-workers';
+import { listWorkers } from '$lib/server/jobs/saved-workers';
+import { SavedWorkers } from '$lib/server/jobs/saved-workers-repository';
 import { WorkerHub } from '$lib/server/jobs/worker-hub';
 
 // Restored after: bun runs every file in one process, and another file's spy counts its own calls.

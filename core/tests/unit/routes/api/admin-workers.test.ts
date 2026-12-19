@@ -2,10 +2,11 @@
 import { test, expect, afterEach, jest, spyOn } from 'bun:test';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
-import { AttemptLedger } from '$lib/server/jobs/attempts';
+import { AttemptLedger } from '$lib/server/jobs/attempts-repository';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
-import { SavedWorkers, WORKER_ROWS_MAX } from '$lib/server/jobs/saved-workers';
+import { WORKER_ROWS_MAX } from '$lib/server/jobs/saved-workers';
+import { SavedWorkers } from '$lib/server/jobs/saved-workers-repository';
 import { WorkerHub } from '$lib/server/jobs/worker-hub';
 import type { DB } from '$lib/server/db/index';
 import { GET as list } from '$routes/api/admin/workers/+server';

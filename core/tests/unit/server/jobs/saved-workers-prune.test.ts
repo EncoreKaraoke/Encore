@@ -1,7 +1,8 @@
 // #3668: saved workers offline for 30 days drop off A-07, once a day, never a connected one.
 import { test, expect } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
-import { dailyWorkerPrune, listWorkers, SavedWorkers, WORKER_OFFLINE_KEEP_MS } from '$lib/server/jobs/saved-workers';
+import { dailyWorkerPrune, listWorkers, WORKER_OFFLINE_KEEP_MS } from '$lib/server/jobs/saved-workers';
+import { SavedWorkers } from '$lib/server/jobs/saved-workers-repository';
 import { workers } from '$lib/server/db/schema';
 import { eq } from 'drizzle-orm';
 import type { WorkerSession } from '$lib/server/jobs/registry';

@@ -5,7 +5,7 @@ import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { serverHub } from '$lib/server/app-wiring';
 import { validateCommand, type HubDeps } from '$lib/server/realtime/hub';
 import { AuthoritativeState } from '$lib/server/state/store';
-import { sqlitePersistence } from '$lib/server/state/persistence';
+import { sqlitePersistence } from '$lib/server/state/persistence-repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { EMPTY_SONG_PROFILE, type ClientCommand, type Media, type QueueEntry } from '$lib/contract';
 

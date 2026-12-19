@@ -16,7 +16,7 @@ import {
 	performances
 } from '$lib/server/db/schema';
 import { eq } from 'drizzle-orm';
-import { sqlitePersistence } from '$lib/server/state/persistence';
+import { sqlitePersistence } from '$lib/server/state/persistence-repository';
 import type { PlaybackState, QueueEntry } from '$lib/contract';
 
 test('migrations create all tables and every entity round-trips', () => {

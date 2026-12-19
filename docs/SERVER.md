@@ -515,7 +515,7 @@ into a worker's file, so it survives eviction and a remake (`src/lib/server/jobs
 
 ### Lyrics problem reports
 
-A guest can say a song's lyrics are wrong; only the admin fixes them (D-29, `src/lib/server/songs/lyrics-reports.ts`).
+A guest can say a song's lyrics are wrong; only the admin fixes them (D-29, `src/lib/server/songs/lyrics-reports-repository.ts`).
 
 - `POST /api/songs/<mediaId>/lyrics-report {kind, note?, line?}`, joined. `kind` is `timing`, `words`, `wrong-song`
   or `other`; `note` is trimmed and at most 140 characters, counted as code points (`codePoints()`), so an emoji is
@@ -1041,7 +1041,7 @@ queue and playback state was actually lost.
   - <a id="one-transaction-per-command"></a>**One transaction per command (slice 4, `state.atomically`).**
     - A socket command and a stage timer's work each run in one SQLite transaction. The transaction holds every write
       the command makes: a sung record, a job, the cheers. The line and playback rows are written once, at its end, as
-      a row diff (`state/persistence.ts`).
+      a row diff (`state/persistence-repository.ts`).
     - A change outside a command (an HTTP route, a job's event) is written at once. Only the TV's position reports,
       about 4 a second, wait `flushDelayMs` (250 ms) and go out as one write. The add-all Undo (`undoAddAll`) is one
       transaction too, so its batch leaves the line in one write or not at all (slice 5).
@@ -2310,7 +2310,7 @@ D-39 on D-23 (H-03 Start the party, H-09 End the night, S-07 Party's over;
   `open`, then `ending` inside End the night's window, then `closed` by the close. A room has one at most
   (`nights_open_idx`), and `ending` always has its `ending_at` (a CHECK). Its row keeps the night's live state, all
   below: Start the party, the phase, End now, One more song. `RoomRepository` reads and writes them there
-  (`nights/open-night.ts`), so `rooms` is the room alone. The row is the one the snapshots name (`room.nightId`), made
+  (`nights/open-night-repository.ts`), so `rooms` is the room alone. The row is the one the snapshots name (`room.nightId`), made
   by the first snapshot, or by the first write when none has run. A night that lapses ([Your night](#your-night)'s 6 h)
   hands that state to the next night's row, so the party goes on there, and a turn End now stopped that brings a lapsed
   night back takes it back at the close, with any Delete history or Keep off asked for the next night meanwhile

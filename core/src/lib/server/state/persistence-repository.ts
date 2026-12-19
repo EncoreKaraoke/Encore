@@ -8,6 +8,9 @@ import type { QueueEntry } from '../../contract';
 
 type EntryRow = typeof queueEntries.$inferSelect;
 
+/** `queue_entries.status`'s value list, for the hub's operator log (`realtime/hub.ts`). */
+export const ENTRY_STATUSES: readonly string[] = queueEntries.status.enumValues;
+
 /** QueueEntry.partnerId/duet as their D-07 columns; the expiry is stored as ms. */
 export function duetColumnsOf(
 	e: Pick<QueueEntry, 'partnerId' | 'duet'>

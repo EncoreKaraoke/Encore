@@ -9,7 +9,7 @@ import { sql } from 'drizzle-orm';
 import { migratedDb } from '$lib/server/db/test-db';
 import { ADMIN_COOKIE, HostKey } from '$lib/server/host-key';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
-import { SavedWorkers } from '$lib/server/jobs/saved-workers';
+import { SavedWorkers } from '$lib/server/jobs/saved-workers-repository';
 import { LocalMediaStore } from '$lib/server/media/store';
 import type { MediaLibrary } from '$lib/server/media/repository';
 import { checkNetwork, hereOrigin, networkOf } from '$lib/server/admin/box-settings';

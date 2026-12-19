@@ -2226,15 +2226,21 @@ LABEL_KEYS = {"line": "echo", "word": "aside"}
 #: §11.2). Display-only.
 READINGS_KEY = "readings"
 
+#: A line's backing entries and its source voice tag (#5819 phase 1; docs/arch/04-alignment.md §11.3): copies
+#: of what the line's own words and its sheet already say, so not a change to what the TV times.
+BACKING_KEYS = ("backing", "voice")
+
 
 def _drop_labels(loaded: dict[str, Any]) -> bool:
-    """Remove the display labels and the word slices of the reading in place; True if any was there."""
+    """Remove the display labels, the word slices of the reading and `BACKING_KEYS` in place; True if any."""
     found = False
     for line in loaded.get("lines") or []:
         if not isinstance(line, dict):
             continue
         found |= line.pop(LABEL_KEYS["line"], None) is not None
         found |= line.pop(READINGS_KEY, None) is not None
+        for key in BACKING_KEYS:
+            found |= line.pop(key, None) is not None
         for word in line.get("words") or []:
             if isinstance(word, dict):
                 found |= word.pop(LABEL_KEYS["word"], None) is not None
