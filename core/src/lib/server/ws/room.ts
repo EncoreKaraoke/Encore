@@ -1,5 +1,6 @@
-// What every phone and TV socket shares: the D-01 envelope (hello, hb, resync, cmd), the delta ring, the room
-// broadcast as per-socket deltas with surprise redaction. Ops are `room-ops.ts`, presence `room-presence.ts`.
+// What every phone and TV socket shares: the D-01 envelope (hello, hb, resync, cmd) and the room broadcast as
+// per-socket deltas with surprise redaction. Ops are `room-ops.ts`, presence `room-presence.ts`, the delta ring and
+// its per-command hold `room-ring.ts`.
 // See docs/SERVER.md#the-socket-protocol.
 
 import type { Server } from 'bun';
@@ -17,7 +18,6 @@ import {
 	createCheers,
 	createFrameCoalescer,
 	deltasFor,
-	DeltaRing,
 	diffSnapshots,
 	hiddenFrom,
 	isResumed,
@@ -34,7 +34,6 @@ import {
 	StageLyrics,
 	syncEvent,
 	warmLeadIn,
-	withoutEnd,
 	youUpPeople,
 	youUpStart,
 	type HubDeps,
@@ -47,6 +46,7 @@ import type { PersonRef } from '../../contract/roles';
 
 import { createRoomOps } from './room-ops';
 import { createRoomPresence } from './room-presence';
+import { createRoomRing } from './room-ring';
 import { visualKey } from '../media/paths';
 import { phoneCap } from '../singers/join';
 import { featureForPhase } from '../crates/featured';
@@ -76,9 +76,6 @@ const PHASE_TICK_MS = 10_000;
 export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	const state = app.state;
 
-	// Every room broadcast, logged under one room-global rev for replay (D-01).
-	// Each rev logs only the room-wide deltas (as a TV sees them, `me` left out), never the event that caused it.
-	const ring = new DeltaRing<Delta[]>();
 	// What the TV shows of each notice, for 5 s and across a reload (D-21).
 	const tvNotices = createTvNotices(() => app.now());
 
@@ -122,6 +119,15 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	/** A TV's or a phone's snapshot, with the build core serves now, so a page on an older one moves at a quiet moment (#4133). */
 	const sendSnapshot = (ws: Ws, epoch: string, rev: number, room: PhoneRoom | TvSnapshot) =>
 		send(ws, { t: 'snapshot', epoch, rev, room, ...(servedBuild.version && { build: servedBuild.version }) });
+
+	// The delta ring, one rev per command held for its commit, and a phone's replay (`room-ring.ts`).
+	const { ring, broadcast, onCommit, afterCommand, replayTo } = createRoomRing({
+		state,
+		send,
+		broadcastNow,
+		phoneNow: (ws, deps) => asPhone(viewOf(ws.data.singerId, syncEvent(state, deps)), ws),
+		holdsEnd: (ws) => holdsEnd(ws)
+	});
 
 	// Who is in the room: its sockets, here and away, the quiet host's locks and T-03's call (`room-presence.ts`).
 	const presence = createRoomPresence({ app, broadcast, roomChanged, sendEvent });
@@ -328,63 +334,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		if (cheers.forget(keys)) broadcast(syncNow());
 	};
 
-	/** Every room event, as one logged rev: each socket gets the deltas from the room it last had, coalesced. `e` is
-	 *  read only to tell a playback change. `cheered`: a reaction is all that moved, so when the room's only delta is
-	 *  `cheers`, which every viewer's room shares, each phone is sent that row and its view takes the new cheers, no
-	 *  rebuild (a reaction in a 30-phone room was 30 rooms built and diffed to send them one row). Nor is the room
-	 *  read again: it is the one last sent with the new cheers, and a change no publish carried yet waits for the next
-	 *  broadcast, as it would were no one cheering. */
-	function broadcast(e: ServerEvent | null, { cheered = false }: { cheered?: boolean } = {}): void {
-		const command = state.command;
-		if (command === null) return broadcastNow(e, cheered);
-		// One publish per command (#5428 slice 6): inside one, a broadcast waits for its commit, and all of a command's
-		// become one rev. Its event is kept when it decides how the burst goes out: a playback change's flush, or a
-		// `nowplaying:changed` that may be skipped when it is all there is.
-		const w = waitingFor(command);
-		if (!w.send) return void Object.assign(w, { send: true, e, cheered });
-		const kept = w.e?.type === 'playback:state' ? w.e : e?.type === 'playback:state' ? e : null;
-		const both = w.e?.type === 'nowplaying:changed' && e?.type === 'nowplaying:changed';
-		Object.assign(w, { e: kept ?? (both ? e : null), cheered: w.cheered && cheered });
-	}
-	// What a command holds for its commit (#5721): the room memory its broadcast carries (a TV notice), then the
-	// broadcast. A command that throws never sends it; the next one starts its own, and its leftover is dropped.
-	let waiting: {
-		command: number;
-		send: boolean;
-		e: ServerEvent | null;
-		cheered: boolean;
-		held: (() => void)[];
-	} | null = null;
-	function waitingFor(command: number) {
-		if (waiting?.command !== command) {
-			waiting = { command, send: false, e: null, cheered: false, held: [] };
-			state.afterCommit(() => sendWaiting(command));
-		}
-		return waiting;
-	}
-	function sendWaiting(command: number | null): void {
-		const w = waiting;
-		if (!w) return;
-		waiting = null;
-		if (w.command !== command) return;
-		for (const fn of w.held) fn();
-		if (w.send) broadcastNow(w.e, w.cheered);
-	}
-	/** Room memory the broadcast carries, changed once the command commits, ahead of its broadcast: at once outside
-	 *  one. A command that throws never changes it (#5721). */
-	function onCommit(fn: () => void): void {
-		const command = state.command;
-		if (command === null) fn();
-		else waitingFor(command).held.push(fn);
-	}
-	/** After the command's commit, its broadcast, then `fn` (its ack, a phone's `event`): at once outside a command. */
-	function afterCommand(fn: () => void): void {
-		const command = state.command;
-		state.afterCommit(() => {
-			sendWaiting(command);
-			fn();
-		});
-	}
+	/** The room's fan-out (`broadcast`, `room-ring.ts`, calls it once per rev): each socket gets the deltas from the
+	 *  room it last had, coalesced. */
 	function broadcastNow(e: ServerEvent | null, cheered: boolean): void {
 		const topic = broadcastTopicFor(app.activeRoomId);
 		// The card on show as this broadcast begins: building the views below can run it out (#5475).
@@ -579,23 +530,6 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			...actorOf(undefined)
 		});
 		return ws ? forActor(app, roomDeps, actorOf(ws)) : roomDeps;
-	}
-
-	/** The missed revs as this viewer reads them, in ONE frame with this socket's `me` last (#5205): a frame each walked
-	 *  the phone through a song already over, its singing screen and after-song included. */
-	function replayTo(ws: Ws, missed: { rev: number; d: Delta[] }[], deps: HubDeps): void {
-		const now = asPhone(viewOf(ws.data.singerId, syncEvent(state, deps)), ws);
-		const logged = missed.flatMap((entry) => deltasFor(entry.d, ws.data.singerId));
-		const d = holdsEnd(ws) ? withoutEnd(logged) : logged;
-		d.push({ type: 'me.patch', patch: now.me });
-		// The logged deltas are the room as a TV sees it, so the host's own view (D-40) rides here: a pending invite,
-		// or none, clearing one that ended in the gap (#3822).
-		// The host's own socket only: with no host and no singer, both ids are undefined.
-		if (ws.data.singerId && now.room.host?.by.singerId === ws.data.singerId)
-			d.push({ type: 'room.patch', patch: { host: now.room.host } });
-		send(ws, { t: 'delta', epoch: ring.epoch, from: missed[0]!.rev, rev: missed.at(-1)!.rev, d });
-		ws.data.frames?.clear();
-		ws.data.view = now;
 	}
 
 	// The room's outbox (`ports/room-outbox.ts`): the SvelteKit route bundle shares the app INSTANCE via the
