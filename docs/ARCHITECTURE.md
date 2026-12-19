@@ -645,7 +645,7 @@ neither — they override the room's choice for the **current song only**, with 
 
 Each field rides `playback:state`, and each is cleared per song. **That clearing is the trap.**
 `PlaybackState` is a long-lived singleton — nothing rebuilds it per song — so every ephemeral field is
-cleared through `EPHEMERAL_RESET` in `realtime/player.ts`, which every reset site spreads (a song start
+cleared through `EPHEMERAL_RESET` in `realtime/player-stage.ts`, which every reset site spreads (a song start
 through `songStart()`). A field left out of it silently leaks the previous singer's choice into the next
 turn, and the type checker cannot catch it. The two nullable ones reset to `null` (INHERIT, the room default) rather than to a
 concrete value, so a room that wants a permanent faint guide does not lose it at every song boundary.

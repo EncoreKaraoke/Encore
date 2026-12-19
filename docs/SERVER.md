@@ -247,7 +247,7 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
   intro, or while it plays or is paused (`startedId` is the song on stage, #5347), gets it as a `turn.you-up` event
   after the answer, once per socket (`youUpFor`), since the delta went to the socket it had then (#4628). The ring
   logs neither.
-- **The intro and Start (D-37, `player.ts`).** A phone that shows Start says so in its `hello` (`start: true`), and so
+- **The intro and Start (D-37, `player-transport.ts`).** A phone that shows Start says so in its `hello` (`start: true`), and so
   does the new TV, which shows the intro (T-03). A song whose singer or joined partner holds such a phone, in a room
   with such a TV, waits, paused at 0, in its intro (`playback.introUntil`,
   `now.state: 'intro'`); `play.resume` from either of them (anyone else needs `playback`) plays it, stamps `startedAt`
@@ -795,7 +795,7 @@ broadcasts never wait on a DB read. The reconciliation model is in `docs/ARCHITE
   Presence and settings broadcasts are FULL SNAPSHOTS, because an idempotent snapshot cannot drift the way
   an add/remove stream can after a dropped frame.
 - **Every ephemeral `PlaybackState` field is reset through the single `EPHEMERAL_RESET` object** in
-  `src/lib/server/realtime/player.ts`, spread at all of its reset sites — song advance, play-from-idle and
+  `src/lib/server/realtime/player-stage.ts`, spread at all of its reset sites — song advance, play-from-idle and
   `reconcileOnReady`'s song-start branch. Nothing rebuilds that object per song, so a field reset by hand at
   some sites and missed at one leaks the previous singer's choice into the next turn and the type checker
   cannot see it. Adding a field means one edit to that object; the two nullable fields reset to `null`
@@ -1031,7 +1031,10 @@ queue and playback state was actually lost.
     (`playback-cmd.ts`) reads the room, runs the command and mints the token. The engine still changes the room and
     publishes from inside, so `decide` doesn't yet return the next room; that waits for slice 6, with one revision per
     command. Every stage timer (the intro, the start confirm, the failure hold, the end watch) runs through `later`
-    in `player.ts`, which runs its work in one transaction (below).
+    in `player-stage.ts`, which runs its work in one transaction (below). The engine is four files imported one way
+    (#5852): `player-decide.ts` (its reads and `refusalOf`, the gate a player command passes first), `player-stage.ts`,
+    `player-transport.ts` (which song is on stage, its intro and its end) and `player.ts` (the commands and the TV's
+    telemetry), which re-exports the rest.
   - **Queue commands (`hub.ts` `decideQueue`).** The line ops' rules are one pure decision too: refused, re-acked
     with nothing applied (entered in the op ledger or not, the room resynced or not), or applied once the song a new
     turn needs is made. `runQueueCommand` is its shell: the ledger, the job, the write, the hooks, the broadcast.
