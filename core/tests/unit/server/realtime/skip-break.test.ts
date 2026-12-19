@@ -127,6 +127,22 @@ describe('decide', () => {
 		expect(decide(room(breaks(60)), undo(64), 'theo')).toEqual({ ok: false, code: 'bad_request' });
 	});
 
+	test('a joined partner sends an intro or solo skip and its Undo as the turn’s own; the outro and a plain seek not', () => {
+		const duet: PlayRoom = { ...room(null), turn: { ...turn, partnerId: 'jo', duet: { state: 'joined' } } };
+		const asOwner = (b: Breaks, op: PlaybackOp, who = 'jo') => {
+			const d = decide({ ...duet, breaks: b }, op, who);
+			return d.ok ? d.effects[0].asOwner : d;
+		};
+		expect(asOwner(breaks(10), seek(0))).toBe(true);
+		expect(asOwner(breaks(52), seek(2))).toBe(true);
+		expect(asOwner(breaks(60), { op: 'play.seek', turnId: 't1', toSec: 52, fromGap: 2, undo: true })).toBe(true);
+		// The outro ends the song, which is the singer's (DL-OWN-11); a plain seek is the transport.
+		expect(asOwner(breaks(101), { op: 'play.skip', turnId: 't1', fromGap: 4 })).toBe(false);
+		expect(asOwner(breaks(52), { op: 'play.seek', turnId: 't1', toSec: 12 })).toBe(false);
+		// Anyone else's solo skip is the room's.
+		expect(asOwner(breaks(52), seek(2), 'theo')).toBe(false);
+	});
+
 	test('an old turnId is stale before the gap is read', () => {
 		expect(decide(room(breaks(10)), { op: 'play.seek', turnId: 't0', toSec: 0, fromGap: 0 }, 'theo')).toEqual({
 			ok: false,

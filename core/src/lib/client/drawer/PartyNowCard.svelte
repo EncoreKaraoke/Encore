@@ -10,7 +10,7 @@
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import { roomReactionOf } from '$lib/party/derive';
-	import type { RoomControl, RoomOp, TurnPart } from '$lib/contract';
+	import { ownsControl, type RoomControl, type RoomOp, type TurnPart } from '$lib/contract';
 	import { ops } from '$lib/client/shell/session';
 	import { togglePause } from '$lib/client/shell/pause';
 	import { leaveDrawer } from '$lib/client/shell/history.svelte';
@@ -240,7 +240,9 @@
 	const brk = $derived(
 		party.now && !compact ? gapAt(spans, party.now.durationSec, playheadSec(party.now, nowMs)) : null
 	);
+	// A joined partner's intro or solo skip is their own (`ownsControl`), so "Only the singer" doesn't hold it.
 	const skipBreak = (v: GapView) =>
+		!ownsControl('skip', part, { gap: v.part !== 'outro' }) &&
 		skipActionOf({ mine: false, whoCanSkip: party.room?.settings.whoCanSkip, isHost }) === 'rule'
 			? skipRule()
 			: skipGap(v, (code) => (code === 'not_yours' ? (skipRule(), null) : undefined));

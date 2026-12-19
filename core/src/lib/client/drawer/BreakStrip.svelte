@@ -1,7 +1,7 @@
 <!-- H-05 §3 Instrumental strip (#5676, DL-BLD-196): under the playback row, so no fixed row moves when it comes and
   goes. The break's line (icon, word, count to the next line or the song's end) and, while it is offered, Skip intro,
-  solo or outro, which rides the `skip` lock: locked, it takes C-24's dashed shape and opens "Skip is locked". At 130 %
-  or 320 the button wraps under the line. -->
+  solo or outro, which rides the `skip` lock: locked, it takes C-24's dashed shape and opens "Skip is locked". At 320 px
+  the button wraps under the line. -->
 <script lang="ts">
 	import { t } from '$lib/copy';
 	import { mmss } from '$lib/copy/format';

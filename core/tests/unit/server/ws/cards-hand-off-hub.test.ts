@@ -265,6 +265,47 @@ test('#5803: "paused" is about the song that ended too, so a skip while paused l
 	tv.ws.close();
 });
 
+test('#5676: an intro or solo skip taken back by its Undo takes "X skipped the solo" off the TV with it', async () => {
+	const phone = await connect('as=ana');
+	const tv = await connect('role=tv');
+	await Bun.sleep(50);
+	const deps = room.depsFor(phoneSide!);
+	const { ids } = songOneWithAPick(app.singers.create('Bo', 2, app.now(), app.activeRoomId).id);
+	// Song 1 has timed lyrics with a 14 s solo before its third line (50 s to 64 s); the room reads them on stage.
+	const on = deps.state.entries.find((e) => e.id === ids[0])!;
+	const song = { ...media(on.mediaId), durationSec: 120, lyricsRef: `derived/lyrics/${on.mediaId}.json` };
+	deps.mediaById.set(song.id, song);
+	app.mediaById.set(song.id, song);
+	const line = (start: number, end: number) => ({ start, end, text: 'la', words: [{ word: 'la', start, end }] });
+	const doc = { lines: [line(30, 40), line(44, 50), line(64, 70), line(79, 100)] };
+	const get = app.mediaStore.get;
+	app.mediaStore.get = async () => new Response(JSON.stringify(doc)).body;
+	try {
+		// Paused mid-solo, so the playhead holds still.
+		deps.state.setPlayback({ introUntil: null, isPlaying: false, startedId: ids[0], positionSec: 52 });
+		room.broadcast(null);
+		await Bun.sleep(50);
+		const lastNotices = () =>
+			deltas(tv.frames)
+				.filter((d) => d.type === 'tv.notice')
+				.at(-1)?.notices as { key: string }[] | undefined;
+		const send = (opId: string, op: Record<string, unknown>) => phone.ws.send(JSON.stringify({ t: 'cmd', opId, op }));
+		const acked = (opId: string) => () =>
+			phone.frames.some((f) => f.t === 'ack' && (f as { opId?: string }).opId === opId);
+		send('solo-5676', { op: 'play.seek', turnId: ids[0], toSec: 0, fromGap: 2 });
+		expect(await until(acked('solo-5676'))).toBe(true);
+		expect(deps.state.playback.positionSec).toBe(60);
+		expect(await until(() => !!lastNotices()?.some((n) => n.key === 'notice.skipGap'))).toBe(true);
+		send('undo-5676', { op: 'play.seek', turnId: ids[0], toSec: 52, fromGap: 2, undo: true });
+		expect(await until(acked('undo-5676'))).toBe(true);
+		expect(deps.state.playback.positionSec).toBe(52);
+		expect(await until(() => !lastNotices()?.some((n) => n.key === 'notice.skipGap'))).toBe(true);
+	} finally {
+		app.mediaStore.get = get;
+	}
+	tv.ws.close();
+});
+
 test('a phase picked mid-song: the TV gets T-09 and the new data-phase as song 1 ends, before song 2', async () => {
 	const tv = await connect('role=tv');
 	await Bun.sleep(50);
