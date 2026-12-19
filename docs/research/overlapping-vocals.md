@@ -310,12 +310,12 @@ A karaoke pass would take a song from about 0.5x (0.51-0.60x today) to about 5x 
 The six Jamendo songs are in [Jam-ALT](https://huggingface.co/datasets/jamendolyrics/jam-alt) and JamendoLyrics, so
 their audio is public and nothing but timings is committed.
 
-**Truth.** [`overlapping-vocals-truth.json`](overlapping-vocals-truth.json) holds, per song, every lead line's onset and
+**Truth.** [`overlap/truth.json`](../benchmarks/forced-alignment/overlap/truth.json) in the forced-alignment bench holds, per song, every lead line's onset and
 span and every backing span (one per parenthesised group): onset, offset, the source of each edge, whether it is
 words or a vocable, and whether it is concurrent with the lead. The lead spans make every `concurrent` label
-recomputable. It has no lyric text and no audio. The scripts that built and scored it are in
-[`overlapping-vocals-scripts/`](overlapping-vocals-scripts/README.md), and `check_truth.py` there recomputes the labels
-from the file alone. Each edge has a source:
+recomputable. It has no lyric text and no audio. The scripts that built it are in
+[`overlap/round2/`](../benchmarks/forced-alignment/overlap/round2/README.md); the bench's `scripts/overlap.py`
+scores it, and its tests recompute the labels from the file alone. Each edge has a source:
 
 - **human:** a human-corrected timing. These are Jam-ALT line edges where the line is all backing, JamendoLyrics word
   annotations matched to Jam-ALT's parenthesised tokens, or the bench's caption truth for Mayday.
