@@ -251,6 +251,9 @@ class Config:
     #: An explicit HTTPS proxy for provider lookups; unset falls back to the standard env variables
     #: (`adapters/lrcmux.build_opener` for why each client builds its own opener).
     https_proxy: str | None = None
+    #: Look the song up in amll-ttml-db for its backing vocals (docs/arch/05-worker.md §6). On by default;
+    #: `ENCORE_AMLL=0` turns it off, and so does `offline`.
+    amll: bool = True
     #: The default-off alignment arms switched on (`ALIGN_EXPERIMENTS`): the ONE place they live, so a bench
     #: run records exactly which arms it measured (`e2e_lib.align_config` reads every `align_*` field).
     align_experiments: frozenset[str] = frozenset()
@@ -403,6 +406,7 @@ class Config:
             lrcmux_url=text("ENCORE_LRCMUX_URL", "https://api.lrcmux.dev"),
             lrclib_url=text("ENCORE_LRCLIB_URL", "https://lrclib.net/api/get"),
             https_proxy=optional("ENCORE_HTTPS_PROXY"),
+            amll=src.get("ENCORE_AMLL", "").strip().lower() not in ("0", "false", "no", "off"),
             align_experiments=_experiments(src, "ENCORE_ALIGN_EXPERIMENTS"),
             align_model=optional("ENCORE_ALIGN_MODEL"),
         )

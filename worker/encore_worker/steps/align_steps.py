@@ -17,7 +17,7 @@ import asyncio
 import json
 import os
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from functools import partial
 from statistics import median
@@ -40,6 +40,7 @@ from encore_worker.domain.lyrics import (
     margin,
     measure,
     parts,
+    ttml,
     units,
 )
 from encore_worker.domain.lyrics.report import Engine, TimingReport
@@ -1015,6 +1016,7 @@ class AlignStepsImpl(TextSources, LineSyncEngine, WindowedEngine, RepairSteps):
         generated = held
 
         doc = generated.as_doc()
+        amll_note = ""
         lines_json = doc.get("lines")
         if isinstance(lines_json, list):
             for line, rendered in zip(generated.lines, lines_json, strict=True):
@@ -1026,6 +1028,14 @@ class AlignStepsImpl(TextSources, LineSyncEngine, WindowedEngine, RepairSteps):
                 # The sheet's own singer tag (`clean.py`'s `M:` / `F:` / `D:` or `<v Name>`), as it wrote it.
                 if isinstance(voice := req.text.segments[line.index].get("voice"), str):
                     rendered["voice"] = voice
+            # A word-timed TTML's backing, on the lines it matches and the lead never touched; any miss keeps
+            # the entries above (docs/arch/04-alignment.md §11.3).
+            source = await _source_backing(self._a.amll, req.job, generated.lines)
+            for position, found in source.backing.items():
+                lines_json[position]["backing"] = found
+            for position, voice in source.voice.items():
+                lines_json[position].setdefault("voice", voice)
+            amll_note = source.note
 
         # NO residual is fed to `measure`: reconcile's fitted offset describes THE CLAIM, so a residual would
         # let `decide` offer RESHIFT, a knob this engine never used. `claims_related` IS fed, and off THE LAST
@@ -1153,6 +1163,8 @@ class AlignStepsImpl(TextSources, LineSyncEngine, WindowedEngine, RepairSteps):
             # LAST of the evidence clauses because it is the last thing that touched a timing, and it is about
             # ENDS where every clause before it is about a line's placement.
             + f"{ends_note}; "
+            # Whenever a lookup ran: which TTML gave the backing, at what offset, and which were refused.
+            + (f"{amll_note}; " if amll_note else "")
             + f"{graded_high}/{len(generated.lines)} lines high",
             None,
         )
@@ -1212,6 +1224,21 @@ class AlignStepsImpl(TextSources, LineSyncEngine, WindowedEngine, RepairSteps):
             if self._store is not None:
                 await self._store.placed(target)
         return store_ref(job, doc.ref) if doc is not None else ""
+
+
+async def _source_backing(
+    lookup: Callable[[str, str], list[str]] | None, job: JobRef, lines: Sequence[Line]
+) -> backing.Attached:
+    """The song's TTML backing (`backing.from_source`); nothing on any miss or fault, keeping phase 1's."""
+    artist, track = job.param_str("artist"), job.param_str("track")
+    if lookup is None or not artist or not track:
+        return backing.Attached()
+    try:
+        documents = await asyncio.to_thread(lookup, artist, track)
+        return backing.from_source(lines, [ttml.parse(document) for document in documents])
+    except Exception as exc:  # noqa: BLE001 - backing is an add-on: a fault in it must not fail the lead
+        log.dropped("amll backing", exc)
+        return backing.Attached(note=f"amll: dropped ({type(exc).__name__})")
 
 
 def now_ms() -> int:
