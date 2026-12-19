@@ -46,8 +46,11 @@ Answer = tuple[int, str] | tuple[int, str, float | None]
 _CHUNK = 64 * 1024
 
 
-def read_by(response: Any, ends: float, *, now: Callable[[], float] = time.monotonic) -> bytes:
-    """The whole body of `response`, or `TimeoutError` once the clock passes `ends`.
+def read_by(
+    response: Any, ends: float, *, now: Callable[[], float] = time.monotonic, limit: int | None = None
+) -> bytes:
+    """The whole body of `response`, or `TimeoutError` once the clock passes `ends`, or `ValueError` as soon
+    as more than `limit` bytes have arrived, so an oversized answer is never held whole.
 
     A socket `timeout` bounds each READ, not the answer: a server dripping a byte every few seconds never
     trips it, and the gate is held across the request, so every lookup in the process would queue behind it.
@@ -55,8 +58,12 @@ def read_by(response: Any, ends: float, *, now: Callable[[], float] = time.monot
     `ends` plus one read timeout; tighten with the socket's own timeout if that ever matters.
     """
     chunks: list[bytes] = []
+    size = 0
     while chunk := response.read1(_CHUNK):
         chunks.append(chunk)
+        size += len(chunk)
+        if limit is not None and size > limit:
+            raise ValueError(f"the provider's answer is over {limit} bytes")
         if now() > ends:
             raise TimeoutError("the provider's answer did not arrive within its deadline")
     body = b"".join(chunks)
