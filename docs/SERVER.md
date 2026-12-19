@@ -2146,7 +2146,9 @@ room on Settings → People, so their name is free and their turns stop waiting.
 ### Your night
 
 Proposal 29, PR 2 (#1108). Each singer's turns are kept for their own recap ("Your night"). The phone's screens
-are PR 3 ([FRONTEND.md](FRONTEND.md#your-night)); the TV's come later. `src/lib/server/nights/` owns it.
+are PR 3 ([FRONTEND.md](FRONTEND.md#your-night)); the TV's come later. `src/lib/server/nights/` owns it:
+`NightLog` (`repository.ts`) holds what lives in memory and the rules over it, and extends `NightRows`
+(`night-rows-repository.ts`), every query and write that needs no memory; `night-types.ts` has the shapes.
 
 - **Tables.** `performances`: one row per turn that finished, was skipped or failed, with the song, start and
   end, the key and guide it ended on, how many times its singer changed the key, and how many people cheered it
