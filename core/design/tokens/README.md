@@ -60,4 +60,24 @@ Glow shadows (`--enc-glow-sm`, `--enc-glow-lift` and the rest) take their colour
 - a semantic token has no description, or a semantic colour holds a raw hex instead of pointing at a primitive;
 - `tokens.css`, `theme.css` or `tokens.ts` doesn't match what `build.mjs` would make (someone edited it by hand, or forgot to rebuild).
 
+## The cosmetic ratchet
+
+DS-16 keeps raw colours and px at zero. `bun run cosmetic` counts the other raw cosmetic values in `src/`'s `.svelte` and `.css` files. It runs as a `check:fast` step, and as a unit test in CI. It leaves out `src/lib/design/` and the dev galleries, and counts:
+
+- primitive colours used directly;
+- radii and shadows;
+- font sizes, families and weights;
+- line-height and letter-spacing;
+- opacity;
+- durations and easings;
+- gradients with raw stops;
+- `color-mix()` glows.
+
+It prints the counts per area (phone, TV, admin, components) and compares each file's counts with `cosmetic-baseline.json`:
+
+- A count above the baseline fails. Use a token instead of the raw value.
+- A count below it also fails until you run `bun run cosmetic --update` and commit the new baseline. That keeps the total going down. The target is 0 (#5851).
+
+The counts come from regexes over the text, not a CSS parser, so they are approximate. `scripts/cosmetic-raw.mjs` lists each pattern and what it leaves out.
+
 The format is the [W3C Design Tokens (DTCG)](https://www.designtokens.org/tr/drafts/format/) format, so design tools that read DTCG can import `tokens.json`.

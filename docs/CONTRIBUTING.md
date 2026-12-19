@@ -48,7 +48,8 @@ Run `bun run check:fast` in `core/`. It checks only what your branch changed aga
 1. prettier and ESLint on the changed files under `core/`;
 2. the unit tests that name a changed file, by its import path (for example `lib/server/queue`), or by its
    file name for anything that isn't code (for example `compose.yaml`), plus any changed test;
-3. the full `bun run typecheck`.
+3. `bun run cosmetic`, the raw-value ratchet (`core/design/tokens/README.md`);
+4. the full `bun run typecheck`.
 
 A deleted file picks no tests. The typecheck still catches a test that imports it, but a test that reads it by
 path fails only in the full suite. Changes under
