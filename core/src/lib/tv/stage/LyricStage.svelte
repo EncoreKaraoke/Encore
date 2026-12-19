@@ -5,9 +5,8 @@
 	import { t } from '$lib/copy/en-tv';
 	import { mmss } from '$lib/copy/format';
 	import Music from '$lib/components/enc/icons/Music.svelte';
-	import type { Phase, ReactionBurst, TvLyricsSettings, TvOnScreenSettings } from '$lib/contract';
+	import type { Phase, ReactionBurst, RoomControl, TvLyricsSettings, TvOnScreenSettings } from '$lib/party/tv-view';
 	import type { NowView, PersonView, TvNoticeView, TvTurnView } from '$lib/party/types';
-	import type { RoomControl } from '$lib/contract/roles';
 	import BottomBand from './BottomBand.svelte';
 	import LyricRow from './LyricRow.svelte';
 	import TopBand from './TopBand.svelte';

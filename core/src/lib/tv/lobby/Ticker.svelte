@@ -1,7 +1,7 @@
 <!-- T-02's ticker fact (R4C-06, T-02 AT-7, #3855): one of the night's facts the server sends (`tvTickerOf`), shown as
   an item of T-02's one Rotator, between the ideas (DL-OWN-23). -->
 <script lang="ts">
-	import type { TvSnapshot, TvTicker } from '$lib/contract';
+	import type { TvSnapshot, TvTicker } from '$lib/party/tv-view';
 	import { t } from '$lib/copy/en-tv';
 	import Clap from '$lib/components/enc/icons/Clap.svelte';
 	import Music from '$lib/components/enc/icons/Music.svelte';

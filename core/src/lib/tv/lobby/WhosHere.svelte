@@ -5,7 +5,7 @@
   (TVS-17); the host chip stays. No label line (DL-OWN-28). -->
 <script lang="ts">
 	import type { TvNoticeView } from '$lib/party/types';
-	import type { TvSnapshot } from '$lib/contract';
+	import type { TvSnapshot } from '$lib/party/tv-view';
 	import { t } from '$lib/copy/en-tv';
 	import { besideHostChip } from '../notices/queue';
 	import TvBubbles from '../chips/TvBubbles.svelte';

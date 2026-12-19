@@ -3,7 +3,7 @@
   sung, the loudest so far, cheers tonight. Up next at the bottom, whose place a live room notice takes (TVS-17). The
   corner QR and the host chip sit in the frame's corners. Nothing here takes focus (section 6). -->
 <script lang="ts">
-	import type { TvSnapshot } from '$lib/contract';
+	import type { TvSnapshot } from '$lib/party/tv-view';
 	import { t } from '$lib/copy/en-tv-screens';
 	import TvCorner from '../qr/TvCorner.svelte';
 	import NeonWord from '../signs/NeonWord.svelte';

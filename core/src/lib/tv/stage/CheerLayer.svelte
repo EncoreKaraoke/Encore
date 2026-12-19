@@ -6,7 +6,7 @@
   in flight with the fountain, up to 6 chips in 2 groups (`tv/extras/dense-cheers/`), except under reduced motion. -->
 <script lang="ts">
 	import { untrack, type Component } from 'svelte';
-	import type { Phase, ReactionBurst } from '$lib/contract';
+	import type { Phase, ReactionBurst } from '$lib/party/tv-view';
 	import { motion } from '$lib/design/motion';
 	import { durations } from '$lib/design/tokens';
 	import Clap from '$lib/components/enc/icons/Clap.svelte';

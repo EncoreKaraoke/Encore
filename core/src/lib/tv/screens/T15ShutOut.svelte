@@ -3,7 +3,7 @@
   centred column: the screen icon, the hero and the body. When the screen's status is `ok` again, TvApp shows its
   role's screen. Nothing moves and nothing takes focus. -->
 <script lang="ts">
-	import type { TvSnapshot } from '$lib/contract';
+	import type { TvSnapshot } from '$lib/party/tv-view';
 	import { t } from '$lib/copy/en-tv-screens';
 	import Screen from '$lib/components/enc/icons/Screen.svelte';
 	import { tvViews } from '../views';

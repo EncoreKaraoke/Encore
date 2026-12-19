@@ -3,7 +3,7 @@
   struck old code 4 s) are timeouts, so nothing runs per frame while the screen rests (TVS-25); the hum and the
   spinner are compositor loops. Where the column runs out of room `fitCol` drops the live row, then the address, then the sign. -->
 <script lang="ts">
-	import type { TvSnapshot } from '$lib/contract';
+	import type { TvSnapshot } from '$lib/party/tv-view';
 	import { t } from '$lib/copy/en-tv';
 	import TvQr from '../qr/TvQr.svelte';
 	import SignPlate from '../signs/SignPlate.svelte';

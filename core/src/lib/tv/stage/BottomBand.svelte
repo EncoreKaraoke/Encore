@@ -3,7 +3,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { t } from '$lib/copy/en-tv';
-	import type { Phase } from '$lib/contract';
+	import type { Phase, RoomControl, TvOnScreenSettings } from '$lib/party/tv-view';
 	import { durations } from '$lib/design/tokens';
 	import { motion } from '$lib/design/motion';
 	import { flourish, onFrame } from '../frame';
@@ -12,12 +12,10 @@
 	import LyricJoin from './LyricJoin.svelte';
 	import TvChip from '../chips/TvChip.svelte';
 	import type { StageRoom } from './types';
-	import type { TvOnScreenSettings } from '$lib/contract';
 	import { joinShow, ON_SCREEN_DEFAULT } from '../on-screen';
 	import HostChip from '../notices/HostChip.svelte';
 	import { chipLocks } from '../notices/queue';
 	import type { PersonView } from '$lib/party/types';
-	import type { RoomControl } from '$lib/contract/roles';
 	import { afterReads, setHidden, watchFit } from '../fit';
 	import { hostFits, hostKey, remeasureHost } from './band-host';
 

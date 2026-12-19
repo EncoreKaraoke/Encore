@@ -6,7 +6,7 @@
   re-reads it and says "Catching up..." while the room and the TV are 300 ms apart (D-21). The same drift goes to the
   server as `tv:drift` at most every 2 s (§7, #5267), which is what Room › Screens reads for "Out of sync". -->
 <script lang="ts">
-	import type { ClientEvent, TvSnapshot } from '$lib/contract';
+	import type { ClientEvent, TvSnapshot } from '$lib/party/tv-view';
 	import { t } from '$lib/copy/en-tv-screens';
 	import Screen from '$lib/components/enc/icons/Screen.svelte';
 	import NeonWord from '../signs/NeonWord.svelte';
