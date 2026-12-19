@@ -1461,6 +1461,25 @@ are unchanged. The bench's `doc_sha256` digests a labelled document as the same 
 (`e2e_lib.LABEL_KEYS`, as it already does for `sourceLines`), so every recorded row and `doc_changed` gate
 reads the same. The `adlibs` arm (§8) is a separate, default-off question about the decode.
 
+**`backing` and `voice`** (#5819 phase 1) go on a word line from the global engine, next to `confidence`:
+
+- **`backing`** lists each bracketed group of the line in order (`domain/lyrics/backing.py`), as
+  `{text, start, end, timing}`. Unlike R1, a group that opens the line or is the whole line counts. The
+  times are the group's own words from the one decode (`timing: "aligned"`). A group with a word the decode
+  did not place is `"inline"` and has no times. The line's text, words and times are not touched: the
+  entry is a copy, so the lead cannot move. There is no `concurrent` flag. The rule that would set it,
+  "the backing span overlaps a starred lead-only decode by 0.2 s", found 13 of 15 on round 2's songs but
+  only 55 % of 144 on nine held-out AMLL songs, while calling 31 % of the solo spans concurrent. That fails
+  the gate set before the run (about 87 % found, at most about 24 % false), so the field ships off and no
+  extra decode runs (benchmark LOG.md, "Overlapping vocals: the held-out concurrency check").
+- **`voice`** is the sheet's own singer tag, as written: LRC's `M:` / `F:` / `D:` line prefix or WebVTT's
+  `<v Name>`, read by `clean.clean_indexed`. The LRC prefix comes out of the sung text and, in lockstep, out
+  of the word list, so `M:` is no longer aligned as a word. `part` (§11.1) stays the diarizer's.
+
+The bench's `doc_sha256` drops both keys (`e2e_lib.BACKING_KEYS`), as it drops the labels. A second lyric on
+one LRC stamp is still dropped as a translation (docs/arch/05-worker.md §6.2), because nothing in the sheet
+tells a backing line from a translation there.
+
 **Each word's slice of the reading** (`readings`, proposal 49) goes on a word line beside its `romanization`,
 so the TV fills the reading with the words: one in-order `[start, end)` range into `romanization` per word
 (`domain/lyrics/readings.py`, from `romanize.reading_units`). The pieces are the backend's own: one toned

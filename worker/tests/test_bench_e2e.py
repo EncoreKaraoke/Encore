@@ -2582,6 +2582,19 @@ def test_a_document_with_word_slices_of_its_reading_hashes_as_its_twin_without()
     assert lib.doc_digest(json.dumps(sliced, ensure_ascii=False).encode("utf-8")) != lib.doc_digest(before)
 
 
+def test_a_document_with_backing_entries_and_voice_tags_hashes_as_its_twin_without() -> None:
+    """`backing` and `voice` (#5819 phase 1) copy what the words and the sheet say; a moved word counts."""
+    word = {"word": "(oh)", "start": 0.5, "end": 0.9, "score": -0.1}
+    line: dict[str, object] = {"text": "go (oh)", "start": 0.0, "end": 0.9, "words": [word]}
+    before = json.dumps({"language": "en", "lines": [line]}, ensure_ascii=False).encode("utf-8")
+    entry = {"text": "oh", "start": 0.5, "end": 0.9, "timing": "aligned"}
+    tagged = {**line, "voice": "F", "backing": [entry]}
+    body = {"language": "en", "lines": [tagged]}
+    assert lib.doc_digest(json.dumps(body, ensure_ascii=False).encode("utf-8")) == lib.doc_digest(before)
+    word["start"] = 0.6
+    assert lib.doc_digest(json.dumps(body, ensure_ascii=False).encode("utf-8")) != lib.doc_digest(before)
+
+
 def test_documents_are_digested_per_song_for_the_doc_changed_gates() -> None:
     """The reject-if — 'a published doc changes on a song whose stem coverage is
     >= 0.80' — had nothing to read: no document digest and no attempt-1 coverage per song."""
