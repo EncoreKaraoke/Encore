@@ -1,18 +1,19 @@
 <script lang="ts">
 	// C7 bubble stack (02 C7): newest first, overlapped 12 %, then "+ n more" for everyone past `max`.
-	import { t } from '$lib/copy';
 	import type { PersonView } from '$lib/party/types';
 	import SingerBubble from './SingerBubble.svelte';
 
 	interface SingerBubblesProps {
 		people: PersonView[];
+		/** "+ n more", from the caller's copy. */
+		moreLabel: (n: number) => string;
 		/** The real headcount when it is more than `people` holds. */
 		count?: number;
 		max?: number;
 		size?: 'sm' | 'md' | 'lg';
 	}
 
-	let { people, count, max = 8, size = 'md' }: SingerBubblesProps = $props();
+	let { people, moreLabel, count, max = 8, size = 'md' }: SingerBubblesProps = $props();
 
 	const shown = $derived(people.slice(0, max));
 	const more = $derived(Math.max(0, (count ?? people.length) - shown.length));
@@ -22,7 +23,7 @@
 	<ul>
 		{#each shown as p (p.id)}<li><SingerBubble person={p} size={size} /></li>{/each}
 	</ul>
-	{#if more > 0}<span class="more">{t.singer.more(more)}</span>{/if}
+	{#if more > 0}<span class="more">{moreLabel(more)}</span>{/if}
 </span>
 
 <style>

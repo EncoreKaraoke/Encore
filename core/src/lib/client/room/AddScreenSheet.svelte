@@ -4,6 +4,7 @@
   it (shallow, AR-32); every close is `onclose`, which goes back. See docs/FRONTEND.md#c-09-add-a-screen. -->
 <script lang="ts">
 	import { t } from '$lib/copy';
+	import { QR_WORDS } from '$lib/copy/kit';
 	import { durations } from '$lib/design/tokens';
 	import type { Screen, ScreenInvite } from '$lib/party/phone-view';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
@@ -85,7 +86,7 @@
 					code={invite?.code ?? ''}
 					address={invite ? shownAddress(invite.url) : ''}
 					state={plate}
-					words={{ ...t.qr, added: t.song.add.done }}
+					words={QR_WORDS}
 					caption={a.caption}
 					waiting={a.waiting}
 					successLabel={joined ? a.on(joined.name ?? a.unnamed) : undefined}

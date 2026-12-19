@@ -11,7 +11,7 @@
 	import { resolve } from '$app/paths';
 	import { onMount, untrack } from 'svelte';
 	import { t } from '$lib/copy/en-admin';
-	import { t as phone } from '$lib/copy';
+	import { QR_WORDS } from '$lib/copy/kit';
 	import { SEP } from '$lib/copy/sep';
 	import type { NetworkInfo } from '$lib/contract/admin-http';
 	import { adminRequest } from '$lib/admin/api';
@@ -28,7 +28,6 @@
 	import { toast } from '$lib/components/enc/toast/toast';
 
 	const n = t.admin.network;
-	const qrWords = { ...phone.qr, added: phone.song.add.done };
 	const here = '/admin/network';
 	// The href is expiredSignInHref's, built from this same-origin page.
 	// eslint-disable-next-line svelte/no-navigation-without-resolve
@@ -277,10 +276,10 @@
 						caption={n.newCode.group}
 						address={info.joinOrigin.replace(/^https?:\/\//, '')}
 						state="default"
-						words={qrWords}
+						words={QR_WORDS}
 					/>
 				{:else}
-					<QrBlock url="" code="" address="" state="loading" words={qrWords} />
+					<QrBlock url="" code="" address="" state="loading" words={QR_WORDS} />
 				{/if}
 			</div>
 		</section>

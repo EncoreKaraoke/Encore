@@ -10,6 +10,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { t } from '$lib/copy';
+	import { LINE_ROW_WORDS } from '$lib/copy/kit';
 	import { api } from '$lib/party/api';
 	import { party } from '$lib/party/store.svelte';
 	import type { Crate, CrateItemsOp, CrateSummary, Phase } from '$lib/party/phone-view';
@@ -290,6 +291,7 @@
 						{#each rows as row, i (row.item.id)}
 							<li data-item={row.item.id}>
 								<LineRow
+									words={LINE_ROW_WORDS}
 									turn={row.view}
 									context="crate"
 									can={{ reorder: cap, remove: cap, playNext: 'none', removePerson: 'none' }}

@@ -6,6 +6,7 @@
 <script lang="ts">
 	import type { Capability, ListItemView, LockView, PersonView, SongView, TurnView } from '$lib/party/types';
 	import { t } from '$lib/copy';
+	import { LINE_ROW_WORDS } from '$lib/copy/kit';
 	import Heart from '../icons/Heart.svelte';
 	import People from '../icons/People.svelte';
 	import Restart from '../icons/Restart.svelte';
@@ -98,6 +99,7 @@
 	<div data-state-name="everyone" class="qlist">
 		{#each everyone as row, i (row.id)}
 			<LineRow
+				words={LINE_ROW_WORDS}
 				turn={row}
 				me={sam.id}
 				context="everyone"
@@ -116,6 +118,7 @@
 	<div data-state-name="mine" class="qlist">
 		{#each mine as row, i (row.id)}
 			<LineRow
+				words={LINE_ROW_WORDS}
 				turn={row}
 				context="mine"
 				can={{ reorder: 'yes', remove: 'yes', playNext: 'none', removePerson: 'none' }}
@@ -128,6 +131,7 @@
 			/>
 		{/each}
 		<LineRow
+			words={LINE_ROW_WORDS}
 			turn={failed}
 			context="mine"
 			can={{ reorder: 'yes', remove: 'yes', playNext: 'none', removePerson: 'none' }}
@@ -142,6 +146,7 @@
 
 	<div data-state-name="picking" class="qlist">
 		<LineRow
+			words={LINE_ROW_WORDS}
 			turn={turn('p1', 2, songs[2]!, priya, { status: 'picking' })}
 			context="everyone"
 			can={host}
@@ -156,6 +161,7 @@
 
 	<div data-state-name="locked" class="qlist">
 		<LineRow
+			words={LINE_ROW_WORDS}
 			turn={turn('l1', 1, songs[0]!, priya)}
 			context="everyone"
 			can={{ reorder: 'locked', remove: 'locked', playNext: 'locked', removePerson: 'none' }}
@@ -165,6 +171,7 @@
 			onremove={noop}
 		/>
 		<LineRow
+			words={LINE_ROW_WORDS}
 			turn={turn('l2', 2, songs[2]!, sam)}
 			me={sam.id}
 			context="mine"
@@ -179,6 +186,7 @@
 
 	<div data-state-name="offline" class="qlist">
 		<LineRow
+			words={LINE_ROW_WORDS}
 			turn={turn('o1', 1, songs[1]!, priya)}
 			context="everyone"
 			can={all('offline')}
@@ -188,6 +196,7 @@
 			onremove={noop}
 		/>
 		<LineRow
+			words={LINE_ROW_WORDS}
 			turn={turn('o2', 2, songs[2]!, sam)}
 			context="mine"
 			can={{ reorder: 'offline', remove: 'yes', playNext: 'none', removePerson: 'none' }}
@@ -202,6 +211,7 @@
 	<div data-state-name="playlist" class="qlist">
 		{#each items as item, i (item.id)}
 			<LineRow
+				words={LINE_ROW_WORDS}
 				turn={item}
 				context="playlist"
 				can={{ reorder: 'yes', remove: 'yes', playNext: 'none', removePerson: 'none' }}
@@ -217,6 +227,7 @@
 	<!-- A song gone from the box: struck through, unlit art, and ⋯ offers only Remove (02 C-ROW, :636). -->
 	<div data-state-name="playlist-gone" class="qlist">
 		<LineRow
+			words={LINE_ROW_WORDS}
 			turn={{ id: 'ig', place: 1, song: songs[3]! }}
 			context="playlist"
 			can={{ reorder: 'yes', remove: 'yes', playNext: 'none', removePerson: 'none' }}
@@ -233,6 +244,7 @@
 	<div data-state-name="crate" class="qlist">
 		{#each items as item, i (item.id)}
 			<LineRow
+				words={LINE_ROW_WORDS}
 				turn={item}
 				context="crate"
 				can={{ reorder: 'yes', remove: 'yes', playNext: 'none', removePerson: 'none' }}
@@ -248,6 +260,7 @@
 	<!-- D-12: nothing can make songs now, so your held row offers Pick another. -->
 	<div data-state-name="mine-held" class="qlist">
 		<LineRow
+			words={LINE_ROW_WORDS}
 			turn={turn('h1', 2, songs[2]!, sam, { status: 'held' })}
 			context="mine"
 			can={{ reorder: 'yes', remove: 'yes', playNext: 'none', removePerson: 'none' }}

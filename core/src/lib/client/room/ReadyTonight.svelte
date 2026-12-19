@@ -9,6 +9,7 @@
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import { t } from '$lib/copy';
 	import { errorCopy } from '$lib/copy/errors';
+	import { CHECK_WORDS } from '$lib/copy/kit';
 	import type { CheckId } from '$lib/party/phone-view';
 	import { party } from '$lib/party/store.svelte';
 	import { api } from '$lib/party/api';
@@ -23,7 +24,7 @@
 	import Tag from '$lib/components/enc/tag/Tag.svelte';
 	import InfoPop from '$lib/components/enc/disclosure/InfoPop.svelte';
 	import NextStep from './NextStep.svelte';
-	import { CHECK_WORDS, canHideForRoom, listed, nextStep, toFix, toView } from './checks';
+	import { canHideForRoom, listed, nextStep, toFix, toView } from './checks';
 	import { fixRequest } from './check-actions';
 	import { playBlocked } from './sound';
 

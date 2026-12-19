@@ -9,9 +9,10 @@
 
 <script lang="ts">
 	import { t } from '$lib/copy';
+	import { CHECK_WORDS } from '$lib/copy/kit';
 	import type { Check } from '$lib/contract';
 	import type { CheckView } from '$lib/party/types';
-	import { CHECK_WORDS, toView, type CheckContext } from '$lib/client/room/checks';
+	import { toView, type CheckContext } from '$lib/client/room/checks';
 	import CheckList from './CheckList.svelte';
 	import CheckRow from './CheckRow.svelte';
 
