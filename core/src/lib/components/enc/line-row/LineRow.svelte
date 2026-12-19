@@ -3,7 +3,7 @@
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
 	import type { Capability, ListItemView, LockView, TurnView } from '$lib/party/types';
-	import { t } from '$lib/copy';
+	import type { LineRowWords } from './words';
 	import Alert from '../icons/Alert.svelte';
 	import Grip from '../icons/Grip.svelte';
 	import KeyDown from '../icons/KeyDown.svelte';
@@ -27,6 +27,7 @@
 
 	interface Props {
 		turn: TurnView | ListItemView;
+		words: LineRowWords;
 		context: 'everyone' | 'mine' | 'playlist' | 'crate';
 		can: { reorder: Capability; remove: Capability; playNext: Capability; removePerson: Capability };
 		/** Mine: "Next round · about 25 min". */
@@ -71,6 +72,7 @@
 	}
 	let {
 		turn,
+		words: w,
 		context,
 		can,
 		laterLabel,
@@ -108,7 +110,7 @@
 	const picking = $derived(tv?.status === 'picking' && !mine);
 	const heldLink = $derived(held && mine && !!onheld);
 	const names = $derived(tv ? [tv.singer, tv.partner].filter((p) => p !== null).map((p) => p.firstName) : []);
-	const label = $derived(songOnly ? turn.song.title : t.line.rowLabel(turn.song.title, names.join(' + ')));
+	const label = $derived(songOnly ? turn.song.title : w.rowLabel(turn.song.title, names.join(' + ')));
 	const yes = (c: Capability) => c === 'yes';
 
 	// R3-07: a row with nothing left to do has no ⋯; on others' rows the extras are the person actions, on your own
@@ -122,7 +124,7 @@
 		const id = turn.id;
 		const out: RowMenuItem[] = [];
 		const move = (d: -1 | 1): RowMenuItem => ({
-			label: d < 0 ? t.line.menuMoveUp : t.line.menuMoveDown,
+			label: d < 0 ? w.menuMoveUp : w.menuMoveDown,
 			icon: d < 0 ? KeyUp : KeyDown,
 			disabled: d < 0 ? index === 0 : index === count - 1,
 			onselect: () => {
@@ -132,17 +134,16 @@
 		});
 		// A failed row's actions are its own two buttons; ⋯ keeps only Remove.
 		if (failed) {
-			if (yes(can.remove))
-				out.push({ label: t.line.menuRemove, icon: Minus, danger: true, onselect: () => onremove(id) });
+			if (yes(can.remove)) out.push({ label: w.menuRemove, icon: Minus, danger: true, onselect: () => onremove(id) });
 			return out;
 		}
 		if (!gone) out.push(...lead);
 		if (context === 'everyone') {
 			// A failed or picking turn yields its place, so it has no Play next (D-11), as in the row sheet.
 			if (yes(can.playNext) && onplaynext && !picking && !failed)
-				out.push({ label: t.line.menuPlayNext, icon: Play, disabled: index <= min, onselect: () => onplaynext(id) });
+				out.push({ label: w.menuPlayNext, icon: Play, disabled: index <= min, onselect: () => onplaynext(id) });
 			if (yes(can.remove))
-				out.push({ label: t.line.menuRemoveFromLine, icon: Minus, danger: true, onselect: () => onremove(id) });
+				out.push({ label: w.menuRemoveFromLine, icon: Minus, danger: true, onselect: () => onremove(id) });
 			if (extrasOn && tv && onmenu) out.push(...onmenu(tv));
 		} else {
 			// G-21: offline, your own Move up and down stay in the menu, disabled; the card or the line says why.
@@ -152,7 +153,7 @@
 			if (extrasOn && tv && onmenu) out.push(...onmenu(tv));
 			if (yes(can.remove))
 				out.push({
-					label: songOnly && listName ? t.line.menuRemoveFromList(listName) : t.line.menuRemove,
+					label: songOnly && listName ? w.menuRemoveFromList(listName) : w.menuRemove,
 					icon: Minus,
 					danger: true,
 					apart: songOnly && out.length > 0,
@@ -180,9 +181,7 @@
 	const gripOn = $derived(!failed && !picking && yes(can.reorder));
 	const gripSlot = $derived(grips && !gripOn && !failed);
 	const swipeOn = $derived(!failed && yes(can.remove));
-	const lockNote = $derived(
-		mine && can.reorder === 'locked' && lock ? t.line.menuLockedOwn(lock.by.firstName) : undefined
-	);
+	const lockNote = $derived(mine && can.reorder === 'locked' && lock ? w.menuLockedOwn(lock.by.firstName) : undefined);
 
 	let menuOpen = $state(false);
 	let moreBtn = $state<HTMLButtonElement>();
@@ -199,7 +198,7 @@
 	// by `data-grip` after the redraw, since a captured element may be detached by the move (as queue-drag's focusGrip).
 	let backToGrip = false;
 	const reorder = new Reorder(
-		() => ({ index, count, title: turn.song.title, min, roundOf }),
+		() => ({ index, count, title: turn.song.title, min, roundOf, sr: w.sr }),
 		(to) => {
 			// G-20-AT-07: a drop from the keyboard keeps focus on the grip; the keyed list's move of the row takes it off.
 			const kept = (document.activeElement as HTMLElement | null)?.dataset?.grip === turn.id;
@@ -268,8 +267,7 @@
 			<SongArt song={turn.song} size="row" lit={!gone} />
 			<span class="tx" class:gone={gone}>
 				<b data-song-meta>{turn.song.title}</b>
-				<span class="line2" data-song-meta={gone ? undefined : ''}>{gone ? t.playlist.row.gone : turn.song.artist}</span
-				>
+				<span class="line2" data-song-meta={gone ? undefined : ''}>{gone ? w.gone : turn.song.artist}</span>
 				{#if tag}<span class="tag"
 						><Tag
 							label={tag.label}
@@ -284,7 +282,7 @@
 				type="button"
 				class="open"
 				data-open
-				aria-label={[t.song.sheetLabel(turn.song.title, gone ? t.playlist.row.gone : turn.song.artist), tag?.label]
+				aria-label={[w.songLabel(turn.song.title, gone ? w.gone : turn.song.artist), tag?.label]
 					.filter(Boolean)
 					.join(', ')}
 				onclick={() => onopen(turn.id)}>{@render song()}</button
@@ -292,7 +290,7 @@
 		{:else if songOnly}
 			<span class="open">{@render song()}</span>
 		{:else if failed}
-			<span class="pl"><Alert role="img" aria-label={t.line.problemAria} class="bad" /></span>
+			<span class="pl"><Alert role="img" aria-label={w.problemAria} class="bad" /></span>
 		{:else}
 			<span class="pl">{turn.place ?? ''}</span>
 		{/if}
@@ -300,10 +298,10 @@
 			<div class="tx">
 				<b
 					>{turn.song.title}{#if tv?.forRoom}
-						<People role="img" aria-label={t.line.menuForRoom} class="room" data-for-room />{/if}</b
+						<People role="img" aria-label={w.menuForRoom} class="room" data-for-room />{/if}</b
 				>
 				{#if failed}
-					<span class="bad">{mine ? t.nowbar.cantMake : t.line.othersFailed}</span>
+					<span class="bad">{mine ? w.cantMake : w.othersFailed}</span>
 				{:else if context === 'mine' && laterLabel}
 					{#if heldLink}
 						<button type="button" class="line2 later held" onclick={onheld}><DotLine text={laterLabel} /></button>
@@ -317,21 +315,21 @@
 						<span class="one">
 							<SingerBubble person={tv.singer} size="sm" />
 							<!-- R2-12: your own name says "You" beside your bubble, with no chip after it. -->
-							<span class="n" aria-hidden="true">{rowName(tv.singer, me, t.singer.you)}</span>
+							<span class="n" aria-hidden="true">{rowName(tv.singer, me, w.you)}</span>
 							{#if tv.partner}<span aria-hidden="true">+</span>{/if}
 						</span>
 						{#if tv.partner}
 							<span class="one">
 								<SingerBubble person={tv.partner} size="sm" />
-								<span class="n" aria-hidden="true">{rowName(tv.partner, me, t.singer.you)}</span>
+								<span class="n" aria-hidden="true">{rowName(tv.partner, me, w.you)}</span>
 							</span>
 						{/if}
 					</span>
-					{#if picking}<span class="line2">{t.line.picking}</span>{:else if heldLink}<button
+					{#if picking}<span class="line2">{w.picking}</span>{:else if heldLink}<button
 							type="button"
 							class="line2 held"
-							onclick={onheld}>{t.nowbar.held}</button
-						>{:else if held}<span class="line2">{t.nowbar.held}</span>{/if}
+							onclick={onheld}>{w.heldLine}</button
+						>{:else if held}<span class="line2">{w.heldLine}</span>{/if}
 				{/if}
 			</div>
 		{/if}
@@ -344,7 +342,7 @@
 						bind:this={moreBtn}
 						aria-haspopup="menu"
 						aria-expanded={menuOpen}
-						aria-label={t.line.moreAria(label)}
+						aria-label={w.moreAria(label)}
 						onclick={() => (menuOpen = !menuOpen)}><More aria-hidden="true" /></button
 					>
 				{/if}
@@ -354,7 +352,7 @@
 						class="grip"
 						data-grip={turn.id}
 						aria-pressed={reorder.held !== null}
-						aria-label={t.line.gripAria(label)}
+						aria-label={w.gripAria(label)}
 						onkeydown={reorder.key}
 						onblur={reorder.blur}
 						onpointerdown={reorder.down}
@@ -375,14 +373,14 @@
 						type="button"
 						class="fixbtn retry"
 						disabled={retrying}
-						data-alt={retrying ? t.state.tryAgain : t.line.mineRetrying}
-						onclick={retry}><span>{retrying ? t.line.mineRetrying : t.state.tryAgain}</span></button
+						data-alt={retrying ? w.tryAgain : w.mineRetrying}
+						onclick={retry}><span>{retrying ? w.mineRetrying : w.tryAgain}</span></button
 					>{/if}
 				{#if onswap}<button
 						type="button"
 						class="fixbtn"
 						class:quiet={failed && !!onretry}
-						onclick={() => onswap(turn.id)}>{t.line.minePick}</button
+						onclick={() => onswap(turn.id)}>{w.minePick}</button
 					>{/if}
 			</div>
 		{/if}
@@ -394,7 +392,7 @@
 				aria-hidden="true"
 				tabindex="-1"
 				style:width="{swipe.pulled}px"
-				onclick={() => onremove(turn.id)}><Minus />{t.line.menuRemove}</button
+				onclick={() => onremove(turn.id)}><Minus />{w.menuRemove}</button
 			>
 		{/if}
 		{#if !onsay}<span class="vh" aria-live="polite">{reorder.said}</span>{/if}

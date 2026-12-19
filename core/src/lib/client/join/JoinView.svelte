@@ -19,6 +19,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { t } from '$lib/copy';
+	import { SLOT_WORDS } from '$lib/copy/kit';
 	import { party } from '$lib/party/store.svelte';
 	import { offlineNow } from '$lib/party/connection-banner.svelte';
 	import { api } from '$lib/party/api';
@@ -472,13 +473,7 @@
 						{t.join.colour.title(trimmed || t.singer.you)}
 					</h2>
 				</div>
-				<SlotPicker
-					bind:value={slot}
-					words={{ ...t.join.colour, taken: t.you.name.slotTaken }}
-					taken={preview.taken}
-					initial={trimmed}
-					onchange={() => {}}
-				/>
+				<SlotPicker bind:value={slot} words={SLOT_WORDS} taken={preview.taken} initial={trimmed} onchange={() => {}} />
 				<div class="preview">
 					<SingerChip person={me} size="lg" blank={!trimmed} truncate />
 				</div>

@@ -1,7 +1,7 @@
 // C6 reorder (C-ROW-01, C-ROW-02): the grip's keyboard pick-up and its pointer drag. The keyboard part is a pure
 // reducer, so its rules are unit-tested: Space or Enter picks up (G-20 §6, #4963; arrows do nothing before), ↑/↓ move, Space or Enter drops,
 // Escape puts it back, and each step is announced in the polite live region.
-import { t } from '$lib/copy';
+import type { ReorderWords } from './words';
 
 export interface Held {
 	from: number;
@@ -15,16 +15,15 @@ export type ReorderOutcome =
 	| { kind: 'cancel'; say: string }
 	| { kind: 'hint'; say: string };
 
-const sr = t.line.sr;
-
 /** G-20 §8 (#5675): "Round k." after a step or a drop that leaves the row under a round marker. */
-const inRound = (say: string, k: number | null | undefined) =>
+const inRound = (sr: ReorderWords, say: string, k: number | null | undefined) =>
 	k ? `${say}${say.endsWith('.') ? ' ' : '. '}${sr.inRound(k)}` : say;
 
-/** One key on the grip. `held` is the current pick-up (null = not picked up); places are 1-based in the copy. `min` is
- *  the highest place it may go: one below an On deck row that keeps its place (proposal 14). `roundOf`, Everyone's, is
- *  the round marker a row moved to a place would sit under. */
+/** One key on the grip, said in `sr`. `held` is the current pick-up (null = not picked up); places are 1-based in the
+ *  copy. `min` is the highest place it may go: one below an On deck row that keeps its place (proposal 14).
+ *  `roundOf`, Everyone's, is the round marker a row moved to a place would sit under. */
 export function reorderKey(
+	sr: ReorderWords,
 	key: string,
 	held: Held | null,
 	index: number,
@@ -42,7 +41,7 @@ export function reorderKey(
 	if (key === 'ArrowUp' || key === 'ArrowDown') {
 		const at = Math.max(min, Math.min(count - 1, held.at + (key === 'ArrowUp' ? -1 : 1)));
 		const edge = at === held.at ? (key === 'ArrowDown' ? sr.bottom : min > 0 ? sr.held : sr.top) : '';
-		return { kind: 'move', held: { ...held, at }, say: inRound(sr.at(title, at + 1, count) + edge, roundOf?.(at)) };
+		return { kind: 'move', held: { ...held, at }, say: inRound(sr, sr.at(title, at + 1, count) + edge, roundOf?.(at)) };
 	}
 	if (key === ' ' || key === 'Enter')
 		return {
@@ -51,7 +50,7 @@ export function reorderKey(
 			say:
 				held.at === held.from
 					? sr.droppedSame(title, held.at + 1)
-					: inRound(sr.dropped(title, held.at + 1), roundOf?.(held.at))
+					: inRound(sr, sr.dropped(title, held.at + 1), roundOf?.(held.at))
 		};
 	if (key === 'Escape') return { kind: 'cancel', say: sr.putBack(title, held.from + 1) };
 	return { kind: 'none' };
@@ -100,8 +99,15 @@ function restRows(row: HTMLElement | null): RestRows {
 	return { mids, at, top: own.top, bottom: own.bottom, xs };
 }
 
-/** The row's place, the list's length, its title, and the highest place it may go (`reorderKey`'s `min`). */
-type Where = { index: number; count: number; title: string; min?: number; roundOf?: (at: number) => number | null };
+/** The row's place, the list's length, its title, the highest place it may go (`reorderKey`'s `min`) and its words. */
+type Where = {
+	index: number;
+	count: number;
+	title: string;
+	min?: number;
+	roundOf?: (at: number) => number | null;
+	sr: ReorderWords;
+};
 
 /** The grip's state: keyboard pick-up and pointer drag share it, so the row draws one lifted look for both. */
 export class Reorder {
@@ -136,8 +142,8 @@ export class Reorder {
 	}
 
 	key = (e: KeyboardEvent): void => {
-		const { index, count, title, min, roundOf } = this.where();
-		const out = reorderKey(e.key, this.held, index, count, title, min, roundOf);
+		const { index, count, title, min, roundOf, sr } = this.where();
+		const out = reorderKey(sr, e.key, this.held, index, count, title, min, roundOf);
 		if (out.kind === 'none') return;
 		e.preventDefault();
 		this.#say(out.say);
@@ -161,14 +167,15 @@ export class Reorder {
 		this.dragging = false;
 		this.dy = 0;
 		this.dx = 0;
-		this.#say(sr.putBack(this.where().title, (held?.from ?? this.where().index) + 1));
+		const { title, index, sr } = this.where();
+		this.#say(sr.putBack(title, (held?.from ?? index) + 1));
 	};
 
 	/** Blur drops it where it is (C-ROW-02). */
 	blur = (): void => {
 		const held = this.held;
 		if (!held) return;
-		const { index, title } = this.where();
+		const { index, title, sr } = this.where();
 		this.held = null;
 		this.#say(held.at === index ? sr.droppedSame(title, held.at + 1) : sr.dropped(title, held.at + 1));
 		if (held.at !== index) this.onmove(held.at);

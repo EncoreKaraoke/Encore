@@ -9,10 +9,10 @@
 	// making a code and the box-problem error. The screen code's lines are C-09's own (`t.room.addScreen`), and its URL
 	// is the shape the invite route mints.
 	import { t } from '$lib/copy';
+	import { QR_WORDS as words } from '$lib/copy/kit';
 	import QrBlock from './QrBlock.svelte';
 
 	const a = t.room.addScreen;
-	const words = { ...t.qr, added: t.song.add.done };
 	const room = { url: 'http://encore.local/PINE42', code: 'PINE42', address: 'encore.local', words };
 	const screen = {
 		words,

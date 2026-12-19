@@ -5,14 +5,6 @@ import { HARD_CHECKS, isBoxCheck, type Check, type CheckId } from '$lib/contract
 import type { CheckView } from '$lib/party/types';
 import { t } from '$lib/copy';
 import { dots as dot } from '$lib/copy/sep';
-import type { CheckWords } from '$lib/components/enc/checks/words';
-
-/** C12's own words (#5852): the kit takes them as a prop, so the phone's copy stays here. */
-export const CHECK_WORDS: CheckWords = {
-	...t.room.check,
-	wait: t.state.conn.wait,
-	areas: { screens: t.host.control.screens.label, sound: t.room.areas.sound }
-};
 
 /** H-04 §3: the phone's order; `screens` is the admin's and the TV's, never listed here (G18 → D-13). */
 export const CHECK_ORDER = ['tv', 'sound', 'join', 'make', 'space', 'test'] as const satisfies readonly CheckId[];

@@ -8,6 +8,7 @@
 	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
+	import { SLOT_WORDS } from '$lib/copy/kit';
 	import { NAME_MAX, type MeView, type Slot } from '$lib/party/phone-view';
 	import { nameDraft } from './name-draft.svelte';
 	import { api } from '$lib/party/api';
@@ -138,7 +139,7 @@
 			<p class="ctlab">{t.join.colour.group}</p>
 			<SlotPicker
 				bind:value={draft.slot}
-				words={{ ...t.join.colour, taken: t.you.name.slotTaken }}
+				words={SLOT_WORDS}
 				taken={holders}
 				initial={draft.name.trim() || t.singer.you}
 				named

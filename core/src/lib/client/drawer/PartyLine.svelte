@@ -12,6 +12,7 @@
 	import { goto, pushState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
+	import { LINE_ROW_WORDS } from '$lib/copy/kit';
 	import { party } from '$lib/party/store.svelte';
 	import type { TurnId, TurnView } from '$lib/party/types';
 	import { layout } from '$lib/client/layout.svelte';
@@ -482,6 +483,7 @@
 								{@const turn = item.turn}
 								{@const i = item.i}
 								<LineRow
+									words={LINE_ROW_WORDS}
 									turn={turn}
 									me={party.me?.singerId}
 									context="everyone"
@@ -557,6 +559,7 @@
 				{#each mine as turn, i (turn.id)}
 					<li>
 						<LineRow
+							words={LINE_ROW_WORDS}
 							turn={turn}
 							me={party.me?.singerId}
 							context="mine"
