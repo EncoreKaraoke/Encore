@@ -119,6 +119,8 @@ def test_backing_spans_are_kept_with_their_host_line_for_the_overlap_bench(tmp_p
         (1, 1, 5.0, 5.4),  # no timed child: the span's own stamps
         (1, 2, 6.0, 6.5),  # a background-only paragraph: the lead line before it
     ]
+    texts = [b.text for b in parsed.backing]
+    assert texts == ["(ohoh)", "", "(ooh)"], "syllables join; spaces are the markup's"
     amll.write(tmp_path, parsed, tmp_path / "lyrics.ttml")
     voices = json.loads((tmp_path / "truth-voices.json").read_text(encoding="utf-8"))
     assert voices["agents"] == ["v1", "v2"]

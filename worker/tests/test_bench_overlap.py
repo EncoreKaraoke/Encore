@@ -120,6 +120,21 @@ def test_the_dense_voice_measurement_reproduces_from_the_committed_files() -> No
     assert len(ov.regressions(report)) == 7, "PV regresses the lead on every song"
 
 
+def test_the_held_out_concurrency_check_reproduces_and_fails_its_gate() -> None:
+    """Phase 1's gate (LOG.md, "the held-out concurrency check"): ~87 % found, <= ~24 % of solo called."""
+    songs = ov.load_voices(BENCH / "overlap" / "amll-backing")
+    report = ov.score(songs, ov.load_predictions(BENCH / "results" / "overlap-amll-bg"))
+    every, human = report.concurrency["P0@P2s"]
+    assert len(songs) == 9 and (every.hit, every.missed, every.false, every.solo) == (79, 65, 31, 68)
+    assert human == every, "every AMLL edge is from the TTML"
+    assert every.hit / (every.hit + every.missed) < 0.87 or every.false / (every.false + every.solo) > 0.24
+
+
+def test_backing_text_is_appended_to_its_host_line_in_brackets() -> None:
+    texts = dec.with_backing(["hold me", "go", "now"], [(0, "(hold me)"), (0, "oh"), (2, "( )")])
+    assert texts == ["hold me (hold me) (oh)", "go", "now"], "an empty span adds nothing"
+
+
 def _fake_decode(calls: list[tuple[tuple[str, ...], bool]]) -> Any:
     """Each line placed at its index (start i, end i + 0.9), one word per letter-bearing token."""
 

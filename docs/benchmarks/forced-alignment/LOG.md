@@ -10032,3 +10032,51 @@ partner's phrases. The second agent, with fewer lines and long gaps, slides most
 needs is the overlap, and `PV`'s 35 found come at 13 % precision. Committed: truth `overlap/amll-voices/`
 (agents and times only, no text), predictions `results/overlap-amll-pv/`, and the test that re-scores
 them.
+
+## Overlapping vocals: the held-out concurrency check (2026-12-19)
+
+**Question.** Phase 1 of #5819 splits backing out of the host line. Should each backing entry also say
+whether it is sung over the lead (`concurrent`)? Round 2's rule, `P0@P2s`, calls a backing span
+concurrent when `P0`'s backing span overlaps the starred lead-only span (`P2s`) by 0.2 s or more. It found
+13 of 15 on human labels, with 10 of 42 solo spans called concurrent. Those numbers were read on the songs
+the rule was built on. The gate, fixed before this run: on held-out songs the rule must find about 87 %
+(13/15) of the concurrent spans, with no more than about 24 % (10/42) of the solo spans called
+concurrent. Otherwise `concurrent` ships off.
+
+**Set.** 9 English AMLL songs with 15 or more `x-bg` spans each (`amll.py` keeps every `x-bg` span,
+with edges from the TTML). Audio comes from the release upload, picked the way the bench already picks
+audio, and the vocals are htdemucs stems. The sheet given to the decoder is each lead line with its
+`x-bg` text appended in brackets, the shape round 2 decoded (`overlap_decode.py --backing`). Labels come
+from the TTML edges, so every label is human. A tenth song was fetched and dropped before decoding,
+because its upload has an 8 s music-video intro. `truth_displacement.py` flags three of the nine as
+DISPLACED (the sheet leads the audio by 0.33-0.79 s), and four more lead it by 0.5-0.75 s with thin
+evidence. So the check is also read on the three songs whose sheets sit within 0.16 s of the audio.
+
+| song | `x-bg` spans | sheet lead vs audio |
+| --- | --- | --- |
+| `amll-en-baby` | 20 | +0.52 s (thin) |
+| `amll-en-havana` | 45 | +0.79 s (DISPLACED) |
+| `amll-en-insomnia` | 16 | +0.72 s (thin) |
+| `amll-en-running-up-that-hill` | 15 | +0.43 s (DISPLACED) |
+| `amll-en-starboy` | 16 | +0.16 s |
+| `amll-en-tennis-court` | 18 | +0.33 s (DISPLACED) |
+| `amll-en-thank-u-next` | 24 | +0.08 s |
+| `amll-en-try-me` | 27 | +0.04 s |
+| `amll-en-watch-me-work` | 62 | +0.50 s (thin) |
+
+| reading | concurrent found | solo called concurrent | precision |
+| --- | --- | --- | --- |
+| round 2 (the rule's own songs, human labels) | 13 / 15 (87 %) | 10 / 42 (24 %) | 57 % |
+| held out, 9 songs | 79 / 144 (55 %) | 31 / 99 (31 %) | 72 % |
+| held out, the 3 aligned sheets | 28 / 36 (78 %) | 19 / 31 (61 %) | 60 % |
+
+**Result: the rule fails the gate, so `concurrent` ships off.** On all nine songs it misses almost half
+of the concurrent spans. On the three songs whose sheets sit on the audio, it finds more but calls most
+solo spans concurrent. Pop backing in these songs is mostly an echo right next to the lead phrase, so a
+0.2 s overlap is often a matter of how far the starred lead span runs past its last word. Phase 1
+therefore writes the split `backing[]` with times and no `concurrent` flag, and runs no extra decode.
+For the record, `P0`'s backing onsets are median 0.53 s off on all nine songs and 0.14 s off on the
+three aligned ones (round 2: 0.16 s), so the sheet offset, not the split, dominates the all-song number.
+The starred lead-only decode (`P2s`) was also worse than `P0` on the lead for 4 of the 9 songs.
+Committed: truth `overlap/amll-backing/` (times only, no text), predictions `results/overlap-amll-bg/`,
+and the test that re-scores them.

@@ -8,8 +8,8 @@
 
 Arms over the song's one vocals emission matrix: `P0` (today's single path over every line), `P2s` (lead
 lines only, `<star>` absorbing the rest; decides concurrency) and, with `--voices`, `PV` (one starred path
-per agent: the dense-voice path). Only timings are written; audio and lyrics stay in the bench root.
-Method: README.md and LOG.md, "Overlapping vocals".
+per agent). `--backing`: round 2's arms on AMLL sheets, each lead with its `x-bg` text in brackets.
+Only timings are written. Method: README.md and LOG.md, "Overlapping vocals".
 """
 
 from __future__ import annotations
@@ -106,6 +106,16 @@ def voice_arms(texts: Sequence[str], agents: Sequence[str], decode: Decode) -> d
     return {"backing": {}, "leads": {"P0": {str(i): _span(line) for i, line in enumerate(p0)}, "PV": pv}}
 
 
+def with_backing(texts: Sequence[str], spans: Sequence[tuple[int, str]]) -> list[str]:
+    """Each lead line with its `x-bg` spans appended in brackets, in order: the sheet shape round 2 decodes."""
+    out = list(texts)
+    for line, text in spans:
+        words = text.replace("(", " ").replace(")", " ").split()
+        if words:
+            out[line] = f"{out[line]} ({' '.join(words)})"
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:  # pragma: no cover - needs the models and the bench audio
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -113,6 +123,7 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - needs the 
     which = parser.add_mutually_exclusive_group(required=True)
     which.add_argument("--voices", action="store_true")
     which.add_argument("--round2", action="store_true")
+    which.add_argument("--backing", action="store_true")
     parser.add_argument("--out", type=pathlib.Path, required=True)
     parser.add_argument("--songs", default=None, help="comma-separated slugs")
     args = parser.parse_args(argv)
@@ -156,6 +167,20 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - needs the 
         )
         print(f"{slug}: {', '.join(sorted(data['leads']))}", flush=True)
 
+    if args.backing:
+        import amll  # noqa: PLC0415
+
+        for song in lib.discover(root, corpus=lib.NONLATIN_CORPUS):
+            ttml = song.vocals.parent.parent / "lyrics.ttml"
+            if (chosen and song.slug not in chosen) or song.missing_files() or not ttml.is_file():
+                continue
+            spans = amll.parse(ttml.read_text(encoding="utf-8")).backing
+            if not spans:
+                continue
+            texts = with_backing([line.text for line in song.truth], [(b.line, b.text) for b in spans])
+            language = lib.nonlatin_language_of(song.slug) or "en"
+            run(song.slug, song.vocals, language, functools.partial(round2_arms, texts))
+        return 0
     if args.voices:
         for song in lib.discover(root, corpus=lib.NONLATIN_CORPUS):
             voices_path = song.vocals.parent.parent / "truth-voices.json"

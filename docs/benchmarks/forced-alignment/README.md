@@ -119,6 +119,7 @@ Two truth sets, one scorer (`scripts/overlap.py`, pure JSON):
 | --- | --- | --- |
 | `overlap/truth.json` (round 2 of [the research](../../research/overlapping-vocals.md); built by `overlap/round2/`) | 7 English | lead onsets and spans; backing spans with each edge's source and a concurrency label |
 | `<slug>/truth-voices.json` (`amll.py`); the dense-voice set is committed in `overlap/amll-voices/` | 7 zh / ja duets | each line's agent and every `x-bg` span, all edges from the TTML |
+| the same files, the held-out backing set: `overlap/amll-backing/` | 9 English | as above; the songs were picked for their `x-bg` spans |
 
 A prediction file is one `<song>.json`: `{"song", "backing": {arm: {span id: [on, off] or null}}, "leads":
 {arm: {line: [on, off] or null}}}`. The scorer reports backing edge error on human edges only, concurrency
@@ -137,6 +138,11 @@ python3 docs/benchmarks/forced-alignment/scripts/overlap.py \
     --voices docs/benchmarks/forced-alignment/overlap/amll-voices \
     --pred docs/benchmarks/forced-alignment/results/overlap-amll-pv
 
+# the held-out concurrency check (decoded with overlap_decode.py --backing)
+python3 docs/benchmarks/forced-alignment/scripts/overlap.py \
+    --voices docs/benchmarks/forced-alignment/overlap/amll-backing \
+    --pred docs/benchmarks/forced-alignment/results/overlap-amll-bg
+
 # ...and re-decoded from the audio in the bench root: truth, decode (worker image), score
 cd worker && .venv/bin/python ../docs/benchmarks/forced-alignment/scripts/amll.py
 cd worker && .venv/bin/python ../docs/benchmarks/forced-alignment/scripts/overlap_decode.py --voices --out /tmp/pv
@@ -153,7 +159,7 @@ Method and numbers: `LOG.md`, "Overlapping vocals".
 | `results/` | committed sweeps: `<name>.json` is the summary `--compare` reads. The per-case digests (`<name>.cases.jsonl`) are not committed: `python3 docs/benchmarks/fetch.py --cases` restores them from the `bench-data-v1` release (`scripts/lift_gate.py` reads w1's) |
 | `gates/` | reject-if gate files, one per wave of work, named for it (`w8.yaml` is the English gate the last sweep passed) |
 | `corpus-truth.json` | each song's measured truth displacement, and which songs leave scoring |
-| `overlap/` | the overlapping-vocals truth `scripts/overlap.py` scores: `truth.json` (round 2), `amll-voices/` (the duet set) and `round2/` (the scripts that built round 2) |
+| `overlap/` | the overlapping-vocals truth `scripts/overlap.py` scores: `truth.json` (round 2), `amll-voices/` (the duet set), `amll-backing/` (the held-out backing set) and `round2/` (the scripts that built round 2) |
 | `LOG.md` | the archived measurement log |
 
 The harness's pure half is unit-tested hermetically in `worker/tests/test_bench_e2e.py`; the overlap bench's
