@@ -22,6 +22,8 @@
 	import { screenOwnsBanner, waking } from './own-banner';
 	import { page } from '$app/state';
 	import { party } from '$lib/party/store.svelte';
+	import { offlineNow } from '$lib/party/connection-banner.svelte';
+	import { setRoomStatus } from '$lib/components/enc/room-status';
 	import { connectParty } from './session';
 	import { useBuzz } from '$lib/client/turn/buzz.svelte';
 	import { useDeckBump } from '$lib/client/turn/deck-bump.svelte';
@@ -37,6 +39,21 @@
 	// S-09 is in the page's place, so it is S-09's, not the route's ("Discover" under "The box is starting").
 	const title = $derived(waking() ? t.state.waking.title : screenTitle(page.route.id));
 
+	// #5852: the shared parts below (sheets, toasts, loading) read the room from here, not from the store.
+	setRoomStatus({
+		get connection() {
+			return party.connection;
+		},
+		get offline() {
+			return offlineNow(party.connection);
+		},
+		get onStage() {
+			return party.now?.turnId ?? null;
+		},
+		get isHost() {
+			return !!party.me?.isHost;
+		}
+	});
 	// AR-34: Back closes an open confirm or event sheet in place, on every screen of both groups.
 	useSheetHost();
 	// The buzz lives outside the page, so it fires wherever you are (01 §6.3, OD-10).
