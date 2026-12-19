@@ -143,7 +143,7 @@ def _entry(row: str) -> _Entry | None:
         meta = {str(key): value for key, value in data["metadata"]}
         file = str(data["rawLyricFile"])
         artists = [str(name) for name in meta.get("artists") or []]
-        titles = frozenset(key for key in (_key(str(name)) for name in meta.get("musicName") or []) if key)
+        titles = frozenset(key for name in meta.get("musicName") or [] for key in _titles(str(name)))
     except (ValueError, KeyError, TypeError):
         return None
     return (artists, titles, file) if _FILE.fullmatch(file) and titles and artists else None

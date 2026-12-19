@@ -1878,14 +1878,14 @@ def test_a_matching_ttml_adds_source_backing_and_any_miss_publishes_phase_one(ri
         raise RuntimeError("down")
 
     misses: list[tuple[Callable[[str, str], list[str]], str]] = [
-        (lambda artist, track: [other], "amll: refused #1 0/8 lines matched"),
+        (lambda artist, track: [other], "amll: refused #1 too few of its 8 lines matched"),
         (broken, "amll: dropped (RuntimeError)"),
     ]
     for lookup, said in misses:
         doc, why = run(lookup)
         assert doc["lines"] == plain["lines"] and said in why
     doc, why = run(lambda artist, track: [other, _ttml_of(PHRASES, 0.75)])
-    assert "amll: used #2 of 2, 8/8 lines matched" in why and "refused #1 0/8" in why
+    assert "amll: used #2 of 2, 8/8 lines found at offset" in why and "refused #1 too few" in why
     assert [n for n, line in enumerate(doc["lines"]) if "backing" in line] == [2]
     (entry,) = doc["lines"][2]["backing"]
     offset = plain["lines"][2]["start"] - (PHRASES[2][1] - 0.75)

@@ -13,6 +13,7 @@ from __future__ import annotations
 import difflib
 import re
 import statistics
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
@@ -25,15 +26,13 @@ ALIGNED = "aligned"
 INLINE = "inline"
 SOURCE = "source"
 
-#: Share of the TTML's lead lines that must match a sheet line, in order, for its backing to attach.
+#: Share of the TTML's lead lines that must be found in the sheet, at one offset, for its backing to attach.
 MATCH_SHARE = 0.8
-#: Word-level similarity at which a TTML lead line and a sheet line are the same line.
-LINE_SIMILARITY = 0.8
-#: Matched lines whose lag sits this close to the median lag: fewer than `MATCH_SHARE` of them is another cut.
+#: Share of a TTML lead line's words that must sit in one sheet line for the two to be the same line.
+LINE_WORDS = 0.5
+#: How far from where the offset puts a TTML line its sheet line may lie. Another cut's lines lie further.
 LAG_TOLERANCE_SEC = 1.0
 MIN_MATCHED = 3
-#: How far ahead of the last match a TTML line looks for its sheet line (a sheet may repeat or skip some).
-WINDOW = 6
 #: As `overlap.py`'s rule: a backing span sung over a lead line by at least this much is concurrent.
 OVERLAP_SEC = 0.2
 
@@ -107,39 +106,60 @@ def from_source(lines: Sequence[Line], documents: Sequence[tuple[ttml.Line, ...]
     return Attached(note=f"amll: refused {', '.join(refused)}" if refused else "")
 
 
-def _lead_key(text: str) -> list[str]:
-    """A sheet line's words without its bracketed groups, which the TTML holds apart from its lead."""
-    words = text.split()
-    for start, stop in reversed(groups(words)):
-        del words[start:stop]
-    return normalised_words([" ".join(words)]).split()
+def _tokens(words: Sequence[tuple[str, float]], owner: int) -> list[tuple[str, float, int]]:
+    return [(token, start, owner) for text, start in words for token in normalised_words([text]).split()]
 
 
-def _match(lines: Sequence[Line], document: Sequence[ttml.Line]) -> list[tuple[int, int]]:
-    """`(ttml index, line position)` pairs, in order on both sides."""
-    keys = [_lead_key(line.text) for line in lines]
-    pairs: list[tuple[int, int]] = []
-    cursor = 0
-    for index, source in enumerate(document):
-        theirs = normalised_words([source.text]).split()
-        for position in range(cursor, min(cursor + WINDOW, len(lines))):
-            if theirs and difflib.SequenceMatcher(a=theirs, b=keys[position]).ratio() >= LINE_SIMILARITY:
-                pairs.append((index, position))
-                cursor = position + 1
-                break
-    return pairs
+def _sung(line: Line) -> list[tuple[str, float, int]]:
+    """A sheet line's tokens without its bracketed groups, which the TTML holds apart from its lead."""
+    aside = {n for start, stop in groups([word.word for word in line.words]) for n in range(start, stop)}
+    return _tokens([(word.word, word.start) for n, word in enumerate(line.words) if n not in aside], 0)
+
+
+def _offset(sheet: Sequence[list[tuple[str, float, int]]], document: Sequence[ttml.Line]) -> float | None:
+    """The TTML's clock against ours: the median over its lines of each line's median word lag, ours minus
+    theirs, off one alignment of the two whole word streams. None with fewer than `MIN_MATCHED` lines.
+
+    Text alone, so a repeated chorus can pair with the wrong occurrence; the median is robust to that, and
+    `_pairs` then matches every line at this one offset.
+    """
+    ours = [(token, start, position) for position, tokens in enumerate(sheet) for token, start, _ in tokens]
+    theirs = [t for n, src in enumerate(document) for t in _tokens([(w.text, w.start) for w in src.words], n)]
+    blocks = difflib.SequenceMatcher(a=[t[0] for t in theirs], b=[t[0] for t in ours], autojunk=False)
+    lags: dict[int, list[float]] = {}
+    for block in blocks.get_matching_blocks():
+        for k in range(block.size):
+            (_, at, index), (_, start, _) = theirs[block.a + k], ours[block.b + k]
+            lags.setdefault(index, []).append(start - at)
+    sizes = Counter(t[2] for t in theirs)
+    per_line = [statistics.median(lag) for n, lag in lags.items() if len(lag) >= LINE_WORDS * sizes[n]]
+    return statistics.median(per_line) if len(per_line) >= MIN_MATCHED else None
 
 
 def _attach(lines: Sequence[Line], document: Sequence[ttml.Line]) -> tuple[Attached | None, str]:
-    pairs = _match(lines, document)
-    matched = f"{len(pairs)}/{len(document)} lines matched"
+    """Each TTML lead line found at the offset; its backing attached when `MATCH_SHARE` of them are.
+
+    Found: a sheet line within `LAG_TOLERANCE_SEC` of where the offset puts it holds at least `LINE_WORDS` of
+    its words. A respelling, a split or a merged line costs only its own words; another cut's lines are
+    not where the offset puts them, so they are not found.
+    """
+    sheet = [_sung(line) for line in lines]
+    offset = _offset(sheet, document)
+    if offset is None:
+        return None, f"too few of its {len(document)} lines matched"
+    pairs = []
+    for index, source in enumerate(document):
+        theirs = Counter(normalised_words([source.text]).split())
+        start, end = source.start + offset - LAG_TOLERANCE_SEC, source.end + offset + LAG_TOLERANCE_SEC
+        near = [n for n, line in enumerate(lines) if line.start <= end and line.end >= start]
+        shares = {n: sum((theirs & Counter(t[0] for t in sheet[n])).values()) for n in near}
+        # The most of its words, then the nearest start: a repeated line's neighbour holds the same words.
+        at = source.start + offset
+        best = max(near, key=lambda n: (shares[n], -abs(lines[n].start - at)), default=None)
+        if best is not None and theirs and shares[best] >= LINE_WORDS * sum(theirs.values()):
+            pairs.append((index, best))
+    timing = f"{len(pairs)}/{len(document)} lines found at offset {offset:+.2f} s"
     if len(pairs) < MIN_MATCHED or len(pairs) < MATCH_SHARE * len(document):
-        return None, matched
-    lags = [lines[position].start - document[index].start for index, position in pairs]
-    offset = statistics.median(lags)
-    steady = sum(1 for lag in lags if abs(lag - offset) <= LAG_TOLERANCE_SEC) / len(lags)
-    timing = f"{matched}, offset {offset:+.2f} s, {steady:.0%} within {LAG_TOLERANCE_SEC:.0f} s of it"
-    if steady < MATCH_SHARE:
         return None, timing
     leads = [(source.start, source.end) for source in document]
     voiced = len({source.agent for source in document if source.agent}) > 1
@@ -148,10 +168,10 @@ def _attach(lines: Sequence[Line], document: Sequence[ttml.Line]) -> tuple[Attac
     for index, position in pairs:
         source = document[index]
         if voiced and source.agent:
-            voice[position] = source.agent
+            voice.setdefault(position, source.agent)
         found = [_entry(span, offset, leads) for span in source.backing]
         if found := [entry for entry in found if entry["text"]]:
-            backing[position] = found
+            backing.setdefault(position, []).extend(found)  # two TTML lines may share one sheet line
     every = [entry for found in backing.values() for entry in found]
     concurrent = sum(1 for entry in every if entry["concurrent"])
     found_note = f"{len(every)} backing on {len(backing)} lines, {concurrent} concurrent"

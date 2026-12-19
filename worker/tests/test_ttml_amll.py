@@ -85,11 +85,13 @@ def _client(tmp_path: Path, bodies: dict[str, str], clock: list[float]) -> tuple
 def test_lookup_returns_the_matching_documents_newest_first(tmp_path: Path) -> None:
     files = {f"raw-lyrics/{n}": f"<tt>{n}</tt>" for n in ("100-a.ttml", "200-b.ttml", "300-c.ttml")}
     client, opener = _client(tmp_path, {amll.INDEX: _INDEX, **files}, [0.0])
+    # A bracketed part on either side is optional: the live cut is a candidate, and the line match decides.
     assert client.lookup("The Lamps feat. Guest", "Paper Moon") == [
         "<tt>300-c.ttml</tt>",
+        "<tt>200-b.ttml</tt>",
         "<tt>100-a.ttml</tt>",
-    ], "the other artist's and the live title's files are not this song"
-    assert client.lookup("the lamps", "Paper Moon (Live)")[0] == "<tt>300-c.ttml</tt>"
+    ], "the other artist's file is not this song"
+    assert client.lookup("the lamps", "Paper Moon [Remastered]")[0] == "<tt>300-c.ttml</tt>"
     assert client.lookup("The Lamps", "Unknown") == []
     assert opener.asked.count(amll.INDEX) == 1
 

@@ -1480,16 +1480,17 @@ reads the same. The `adlibs` arm (§8) is a separate, default-off question about
 but amll-ttml-db's TTML often does: each `x-bg` span carries its own times, and `ttm:agent` names the
 singer (`domain/lyrics/ttml.py`; the fetch is docs/arch/05-worker.md §6). After the entries above,
 `backing.from_source` tries up to three of the song's TTML files, newest first, and uses the first that
-passes both guards:
+passes the guard:
 
-- **Lines.** Its lead lines are matched in order to the decoded lines, on normalised words with the sheet's
-  bracketed groups taken out (word similarity at least 0.8, looking at most six lines ahead). At least 80 %
-  of its lead lines, and at least three, must match.
-- **Clock.** The offset is the median, over matched lines, of the decoded line start minus the TTML line
-  start. At least 80 % of matched lines must sit within 1 s of it. A different cut of the same song has the
-  same words and fails here.
+- **Offset.** The two whole word streams are aligned on normalised words, with the sheet's bracketed groups
+  left out. Each TTML line with half its words matched gives a lag: the median of our word start minus its
+  word start. The offset is the median lag over those lines, which needs at least three.
+- **Guard.** A TTML line is found when a decoded line within 1 s of where the offset puts it holds at least
+  half its words; the most words wins, then the nearest start, so a repeated chorus finds its own
+  occurrence. At least 80 % of the TTML's lead lines must be found. A different cut has the same words but
+  not where the offset puts them, so it fails here.
 
-On a matched line with TTML backing, its entries replace the bracket entries, as `{text, start, end,
+On a found line with TTML backing, its entries replace the bracket entries, as `{text, start, end,
 timing: "source", concurrent}`: the TTML's times plus the offset, and `concurrent` when the span overlaps a
 TTML lead line by at least 0.2 s (round 2's rule, on the source's own spans). Other lines keep the entries
 above. `voice` takes the TTML agent where the sheet named none and the TTML has more than one. Any miss,
