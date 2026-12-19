@@ -11,7 +11,7 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
-	import type { MeView } from '$lib/contract';
+	import type { MeView } from '$lib/party/phone-view';
 	import { api } from '$lib/party/api';
 	import { party } from '$lib/party/store.svelte';
 	import { Button } from '$lib/components/ui/button';

@@ -2,7 +2,7 @@
   OK. If the lock lifts while it shows, it says the control is open, with OK only. An event sheet: no history entry,
   and Back closes it in place (AR-34). -->
 <script lang="ts">
-	import type { RoomControl } from '$lib/contract';
+	import type { RoomControl } from '$lib/party/phone-view';
 	import DotLine from '$lib/components/enc/DotLine.svelte';
 	import { dots } from '$lib/copy/sep';
 	import type { LockView } from '$lib/party/types';

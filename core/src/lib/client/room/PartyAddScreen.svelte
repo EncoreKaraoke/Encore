@@ -8,7 +8,7 @@
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import { api } from '$lib/party/api';
-	import type { ScreenInvite } from '$lib/contract/screens';
+	import type { ScreenInvite } from '$lib/party/phone-view';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import { closeOverlay, closeSheetTo } from '$lib/client/shell/history.svelte';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';

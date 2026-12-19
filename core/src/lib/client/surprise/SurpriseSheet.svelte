@@ -7,7 +7,7 @@
 	import { page } from '$app/state';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
-	import type { Song } from '$lib/contract';
+	import type { Song } from '$lib/party/phone-view';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
 	import SheetActions from '$lib/components/enc/sheet/SheetActions.svelte';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';

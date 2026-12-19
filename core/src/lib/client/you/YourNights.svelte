@@ -13,7 +13,7 @@
 	import { hasAppEntryBefore } from '$lib/client/shell/back';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
-	import type { MeNights } from '$lib/contract/nights';
+	import type { MeNights } from '$lib/party/phone-view';
 	import { party } from '$lib/party/store.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';

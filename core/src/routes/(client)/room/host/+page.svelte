@@ -12,7 +12,7 @@
 	import RoomShell from '$lib/client/room/RoomShell.svelte';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
-	import type { RoomControl } from '$lib/contract/roles';
+	import type { RoomControl } from '$lib/party/phone-view';
 	import { closeOverlay, openDrawer, openSheet } from '$lib/client/shell/history.svelte';
 	import { pressOnLoad } from '$lib/client/shell/press-on-load.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';

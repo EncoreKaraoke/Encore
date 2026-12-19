@@ -8,7 +8,7 @@
 	import { isRoomRoute } from '$lib/room-routes';
 	import { t } from '$lib/copy';
 	import { errorCopy } from '$lib/copy/errors';
-	import type { EndedView } from '$lib/contract/night';
+	import type { EndedView } from '$lib/party/phone-view';
 	import { api } from '$lib/party/api';
 	import { party } from '$lib/party/store.svelte';
 	import { connectionBanner } from '$lib/client/state/useConnectionBanner.svelte';

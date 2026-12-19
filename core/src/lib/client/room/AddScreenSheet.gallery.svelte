@@ -10,7 +10,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import type { Screen } from '$lib/contract';
+	import type { Screen } from '$lib/party/phone-view';
 	import { Button } from '$lib/components/ui/button';
 	import EncToaster from '$lib/components/enc/toast/EncToaster.svelte';
 	import AddScreenSheet from './AddScreenSheet.svelte';

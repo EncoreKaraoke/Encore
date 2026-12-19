@@ -9,7 +9,7 @@
 	import { goto } from '$app/navigation';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
-	import type { MyHostInvite } from '$lib/contract/roles';
+	import type { MyHostInvite } from '$lib/party/phone-view';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { lockCount } from './take-host';

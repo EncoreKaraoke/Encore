@@ -15,9 +15,8 @@
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import { offlineNow } from '$lib/party/connection-banner.svelte';
-	import type { LoginPerson } from '$lib/contract';
+	import { PASSWORD_MIN, USERNAME_MAX, type LoginPerson } from '$lib/party/phone-view';
 	import { api } from '$lib/party/api';
-	import { PASSWORD_MIN, USERNAME_MAX } from '$lib/contract/me';
 	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
 	import { Spinner } from '$lib/components/ui/spinner';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';

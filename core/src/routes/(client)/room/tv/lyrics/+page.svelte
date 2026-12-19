@@ -7,7 +7,7 @@
 	import { t } from '$lib/copy';
 	import { api } from '$lib/party/api';
 	import { party } from '$lib/party/store.svelte';
-	import type { ApiError, RoomSettingsPatch, TvLyricsSettings } from '$lib/contract';
+	import type { ApiError, RoomSettingsPatch, TvLyricsSettings } from '$lib/party/phone-view';
 	import { errorCopy } from '$lib/copy/errors';
 	import RoomShell from '$lib/client/room/RoomShell.svelte';
 	import TvPreview from '$lib/client/room/TvPreview.svelte';

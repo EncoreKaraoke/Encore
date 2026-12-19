@@ -3,7 +3,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
-	import type { NightSummary } from '$lib/contract/nights';
+	import type { NightSummary } from '$lib/party/phone-view';
 	import DotLine from '$lib/components/enc/DotLine.svelte';
 	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
 	import Back from '$lib/components/enc/icons/Back.svelte';

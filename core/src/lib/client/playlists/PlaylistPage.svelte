@@ -25,7 +25,7 @@
 	import { AddSong } from '$lib/client/songs/add.svelte';
 	import { openAddAll, openDrawer, openPlaylistName, openSongSheet } from '$lib/client/shell/history.svelte';
 	import { pressOnLoad } from '$lib/client/shell/press-on-load.svelte';
-	import type { PlaylistItemOp } from '$lib/contract';
+	import type { PlaylistItemOp } from '$lib/party/phone-view';
 	import { api } from '$lib/party/api';
 	import Confirm from '$lib/components/enc/sheet/Confirm.svelte';
 	import Close from '$lib/components/enc/icons/Close.svelte';

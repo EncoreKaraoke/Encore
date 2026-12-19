@@ -19,7 +19,7 @@
 	import PlaylistLine from '$lib/client/playlists/PlaylistLine.svelte';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
-	import type { CrateSummary, ShelfId } from '$lib/contract';
+	import type { CrateSummary, ShelfId } from '$lib/party/phone-view';
 	import { AddSong } from '$lib/client/songs/add.svelte';
 	import { cancelPlate, cancelSwap, swapping } from '$lib/client/songs/swap.svelte';
 	import { screenBanner } from '$lib/client/shell/screen-banner';

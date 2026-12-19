@@ -11,7 +11,7 @@
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import { connectionBanner } from '$lib/client/state/useConnectionBanner.svelte';
-	import type { Crate, Song } from '$lib/contract';
+	import type { Crate, Song } from '$lib/party/phone-view';
 	import { api } from '$lib/party/api';
 	import { AddSong } from '$lib/client/songs/add.svelte';
 	import { openLocked } from '$lib/client/host/locked.svelte';

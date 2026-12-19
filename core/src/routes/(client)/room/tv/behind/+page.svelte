@@ -9,7 +9,7 @@
 	import { t } from '$lib/copy';
 	import { api } from '$lib/party/api';
 	import { party } from '$lib/party/store.svelte';
-	import type { RoomSettings, TvBehind } from '$lib/contract';
+	import type { RoomSettings, TvBehind } from '$lib/party/phone-view';
 	import { device } from '$lib/client/device.svelte';
 	import RoomShell from '$lib/client/room/RoomShell.svelte';
 	import PicturePicker from '$lib/client/room/PicturePicker.svelte';

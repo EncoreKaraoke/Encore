@@ -7,7 +7,7 @@
 	import { t } from '$lib/copy';
 	import { api } from '$lib/party/api';
 	import { party } from '$lib/party/store.svelte';
-	import type { CrateSummary } from '$lib/contract/crates';
+	import type { CrateSummary } from '$lib/party/phone-view';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
 	import SheetActions from '$lib/components/enc/sheet/SheetActions.svelte';
 	import BrowseTile from '$lib/components/enc/browse-tile/BrowseTile.svelte';

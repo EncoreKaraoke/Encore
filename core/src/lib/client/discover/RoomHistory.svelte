@@ -3,7 +3,7 @@
   line, the count, that opens to the rest, so See all's chips and first Add stay on the first screen (G-07-AT-01). -->
 <script lang="ts">
 	import { t } from '$lib/copy';
-	import type { RoomHistory } from '$lib/contract';
+	import type { RoomHistory } from '$lib/party/phone-view';
 	import Columns from '$lib/components/enc/columns/Columns.svelte';
 
 	let { history, fold = false }: { history: RoomHistory; fold?: boolean } = $props();

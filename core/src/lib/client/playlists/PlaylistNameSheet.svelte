@@ -15,7 +15,7 @@
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
-	import type { Playlist, PlaylistSummary } from '$lib/contract';
+	import type { Playlist, PlaylistSummary } from '$lib/party/phone-view';
 	import { api, request } from '$lib/party/api';
 	import { songDetail } from '$lib/client/song/detail';
 	import { Alert, AlertTitle } from '$lib/components/ui/alert';

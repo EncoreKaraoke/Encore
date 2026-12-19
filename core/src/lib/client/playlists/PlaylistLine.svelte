@@ -3,7 +3,7 @@
   blank art. -->
 <script lang="ts">
 	import { t } from '$lib/copy';
-	import type { PlaylistSummary } from '$lib/contract';
+	import type { PlaylistSummary } from '$lib/party/phone-view';
 	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import { songViewOf } from '$lib/party/song-view';

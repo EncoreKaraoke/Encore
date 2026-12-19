@@ -8,7 +8,7 @@
 	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
-	import { NAME_MAX, type MeView, type Slot } from '$lib/contract';
+	import { NAME_MAX, type MeView, type Slot } from '$lib/party/phone-view';
 	import { nameDraft } from './name-draft.svelte';
 	import { api } from '$lib/party/api';
 	import { party } from '$lib/party/store.svelte';

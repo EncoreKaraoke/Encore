@@ -6,7 +6,7 @@
   the playhead (G-24-AT-11). -->
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import type { LyricLine } from '$lib/contract/state';
+	import type { LyricLine } from '$lib/party/phone-view';
 	import { motion } from '$lib/design/motion';
 	import { fillWords } from './singing';
 

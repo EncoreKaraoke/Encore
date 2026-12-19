@@ -7,7 +7,7 @@
 	import { untrack } from 'svelte';
 	import { t } from '$lib/copy';
 	import { durations } from '$lib/design/tokens';
-	import type { HostState } from '$lib/contract/roles';
+	import type { HostState } from '$lib/party/phone-view';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
 	import SheetActions from '$lib/components/enc/sheet/SheetActions.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';

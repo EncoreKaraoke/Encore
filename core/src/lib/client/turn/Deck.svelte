@@ -8,7 +8,7 @@
 	import { t } from '$lib/copy';
 	import { motion } from '$lib/design/motion';
 	import type { PersonView, SongView } from '$lib/party/types';
-	import type { KeyChange } from '$lib/contract/state';
+	import type { KeyChange } from '$lib/party/phone-view';
 	import { Button } from '$lib/components/ui/button';
 	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
 	import Tag from '$lib/components/enc/tag/Tag.svelte';

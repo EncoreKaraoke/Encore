@@ -11,7 +11,7 @@
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
-	import type { CrateSummary } from '$lib/contract';
+	import type { CrateSummary } from '$lib/party/phone-view';
 	import { Button } from '$lib/components/ui/button';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
 	import EmptyCard from '$lib/components/enc/empty/EmptyCard.svelte';

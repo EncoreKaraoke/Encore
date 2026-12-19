@@ -8,7 +8,7 @@
 	// G-06 §12 (D-49): the popup from a search field (Pick something else clears it) and from an Add (focus returns to
 	// it), built in and custom. The custom pool is this section's own, so the rotation shows without a session.
 	import { t } from '$lib/copy';
-	import { DEFAULT_SHAME_PHRASES } from '$lib/contract';
+	import { DEFAULT_SHAME_PHRASES } from '$lib/party/phone-view';
 	import { Button } from '$lib/components/ui/button';
 	import ShamePopup from './ShamePopup.svelte';
 	import { ShamePopup as Popup } from './shame.svelte';
