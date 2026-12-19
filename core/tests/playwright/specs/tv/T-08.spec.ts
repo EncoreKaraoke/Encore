@@ -1,5 +1,6 @@
 // T-08 Test screen (#2118, screens/tv/T-08 §11): the layout at 960 × 540, the text fit and its floors, the tone
-// through the page's one AudioContext, no notices even when queued, the D-pad, the §12.1a row with the pulse and at rest, and the words against the prototype. The throttled trace is tv-perf/T-08.perf.ts.
+// through the page's one AudioContext, no notices even when queued, the D-pad, the §12.1a row with the pulse and at
+// rest, and the words against the prototype. The throttled trace is tv-perf/T-08.perf.ts.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';

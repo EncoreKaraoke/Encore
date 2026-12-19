@@ -13,10 +13,10 @@ export function tagsOf(s: Pick<Song, 'state' | 'duet' | 'sung' | 'makeMin'>): Ta
 	// #5160: a clock tag with the box's own make time, short enough for 320 as it is.
 	if (s.state === 'prep')
 		out.push({ label: tag.prep(s.makeMin), variant: 'warn', icon: 'clock', spoken: tag.prepLabel(s.makeMin) });
-	else if (s.state === 'cant') out.push({ label: tag.cant, variant: 'no', icon: 'alert', short: tag.cantShort });
+	else if (s.state === 'cant') out.push({ label: tag.cant, variant: 'no', icon: 'alert' });
 	else if (s.state === 'held') out.push({ label: tag.held, variant: 'info', icon: 'pause' });
 	if (s.duet) out.push({ label: tag.duet, variant: 'neutral', icon: 'duet' });
-	if ((s.sung ?? 0) > 2) out.push({ label: tag.sung(s.sung!), variant: 'neutral', short: tag.sungShort(s.sung!) });
+	if ((s.sung ?? 0) > 2) out.push({ label: tag.sung(s.sung!), variant: 'neutral' });
 	return out;
 }
 
