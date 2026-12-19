@@ -85,8 +85,6 @@ export interface TagView {
 	icon?: string;
 	/** Tag's `spoken`: the long form a screen reader hears (R5-13). */
 	spoken?: string;
-	/** Tag's `short`: the label a narrow song row shows in its place, so it never cuts ("Sung 6×"). */
-	short?: string;
 }
 
 export interface SongView {
