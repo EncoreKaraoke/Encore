@@ -6,7 +6,7 @@ import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { PendingDeletes } from '$lib/server/media/library-manage';
 import { Crates } from '$lib/server/crates/repository';
-import { PlayLog } from '$lib/server/media/play-log';
+import { PlayLog } from '$lib/server/media/play-log-repository';
 import { createSigner } from '$lib/server/signed-token';
 import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { routeEvent } from '../../../server/http/route-event';

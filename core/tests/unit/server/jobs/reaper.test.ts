@@ -1,6 +1,6 @@
 import type { Media, ServerEvent } from '$lib/contract';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
-import { AttemptLedger } from '$lib/server/jobs/attempts';
+import { AttemptLedger } from '$lib/server/jobs/attempts-repository';
 import { planAssignments } from '$lib/server/jobs/dispatch';
 import { DEFAULT_LEASE_CONFIG, ackDeadline, progressDeadline } from '$lib/server/jobs/leases';
 import { reportTerminalFailure, settleGatesForFailedJob } from '$lib/server/jobs/process';

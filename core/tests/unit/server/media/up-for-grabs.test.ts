@@ -10,7 +10,7 @@ import {
 } from '$lib/server/media/up-for-grabs';
 import { syncEvent } from '$lib/server/realtime/hub';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
-import { PlayLog } from '$lib/server/media/play-log';
+import { PlayLog } from '$lib/server/media/play-log-repository';
 import { NightLog } from '$lib/server/nights/repository';
 import { upForGrabsFor } from '$lib/server/nights/service';
 import type { EncoreApp } from '$lib/server/app';

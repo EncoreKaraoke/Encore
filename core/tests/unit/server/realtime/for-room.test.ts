@@ -9,7 +9,7 @@ import { AuthoritativeState } from '$lib/server/state/store';
 import { openDb } from '$lib/server/db/index';
 import { runMigrations, hydrate } from '$lib/server/db/migrate';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
-import { sqlitePersistence } from '$lib/server/state/persistence';
+import { sqlitePersistence } from '$lib/server/state/persistence-repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import {
 	EMPTY_SONG_PROFILE,

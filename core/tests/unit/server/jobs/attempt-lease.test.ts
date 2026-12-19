@@ -5,7 +5,7 @@ import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { WorkerHub, validateWorkerMessage } from '$lib/server/jobs/worker-hub';
 import { LEASE_PROTOCOL, WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
-import { AttemptLedger } from '$lib/server/jobs/attempts';
+import { AttemptLedger } from '$lib/server/jobs/attempts-repository';
 import { JobReaper } from '$lib/server/jobs/reaper';
 import { DEFAULT_LEASE_CONFIG } from '$lib/server/jobs/leases';
 import { PROTOCOL, type Media, type WorkerCommand, type WorkerMessage } from '$lib/contract';

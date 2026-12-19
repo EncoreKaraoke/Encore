@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { media } from '$lib/server/db/schema';
 import { JobRepository } from '$lib/server/jobs/repository';
-import { ATTEMPT_RETENTION_MS } from '$lib/server/jobs/attempts';
+import { ATTEMPT_RETENTION_MS } from '$lib/server/jobs/attempts-repository';
 
 const T0 = 1_700_000_000_000;
 const NOW = T0 + ATTEMPT_RETENTION_MS + 1;

@@ -2,7 +2,7 @@
 // the metrics' `n`, with a formula-looking cell escaped; the queue; one song's log, 404 for a song that isn't there.
 import { test, expect, afterEach } from 'bun:test';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
-import { AttemptLedger } from '$lib/server/jobs/attempts';
+import { AttemptLedger } from '$lib/server/jobs/attempts-repository';
 import { EMPTY_SONG_PROFILE, type Media } from '$lib/contract';
 import { GET as metricsRoute } from '$routes/api/admin/metrics/+server';
 import { GET as csvRoute } from '$routes/api/admin/metrics.csv/+server';

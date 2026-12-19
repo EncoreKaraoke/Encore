@@ -63,6 +63,8 @@ async function main() {
 	const copies = countCopies(svelte, (f) => readFileSync(resolve(CORE, f), 'utf8'));
 	const eslint = new ESLint({
 		cwd: CORE,
+		// A layer glob that matches no file yet counts 0; it must not fail core-lint.
+		errorOnUnmatchedPattern: false,
 		overrideConfigFile: true,
 		overrideConfig: [
 			{ files: ['**/*.ts'], languageOptions: { parser: tseslint.parser } },

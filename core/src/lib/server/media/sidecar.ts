@@ -4,12 +4,10 @@
 import { mkdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { getTableColumns } from 'drizzle-orm';
 import type { Media, LyricsCandidate, SongProfile } from '../../contract';
 import { resolveLyricsRef, normalizeSongProfile, clampLyricsOffsetMs } from '../../contract';
-import { media } from '../db/schema';
 import { metaDir, keptOriginalRef } from './paths';
-import { toRow, type MediaExport } from './repository';
+import { MEDIA_COLUMNS, toRow, type MediaExport } from './repository';
 import type { FieldProvenance } from './names';
 import type { LyricsEditSnapshot } from '../jobs/lyrics-edit';
 import { slicer } from '../slice';
@@ -172,7 +170,8 @@ export function exportFromV7(s: SidecarV7): MediaExport {
 function rowFromV8(id: string, raw: unknown): MediaExport['media'] | null {
 	if (!raw || typeof raw !== 'object') return null;
 	const out: Record<string, unknown> = {};
-	for (const [key, col] of Object.entries(getTableColumns(media))) {
+	for (const col of MEDIA_COLUMNS) {
+		const key = col.key;
 		const v = (raw as Record<string, unknown>)[key];
 		if (v === undefined || v === null) {
 			if (col.notNull && !col.hasDefault) return null;
@@ -181,7 +180,7 @@ function rowFromV8(id: string, raw: unknown): MediaExport['media'] | null {
 			continue;
 		}
 		if (typeof v !== col.dataType) return null;
-		const allowed = col.enumValues as readonly string[] | undefined;
+		const allowed = col.enumValues;
 		if (allowed?.length && !allowed.includes(v as string)) return null;
 		out[key] = v;
 	}

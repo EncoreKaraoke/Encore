@@ -11,7 +11,7 @@ import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { HostKey } from '$lib/server/host-key';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { AuthoritativeState } from '$lib/server/state/store';
-import { PlayLog } from '$lib/server/media/play-log';
+import { PlayLog } from '$lib/server/media/play-log-repository';
 import { NightLog } from '$lib/server/nights/repository';
 import { serverHub } from '$lib/server/app';
 import { handlePlayerCommand } from '$lib/server/realtime/player';

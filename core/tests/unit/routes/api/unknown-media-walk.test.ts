@@ -17,7 +17,7 @@ import { PendingDeletes } from '$lib/server/media/library-manage';
 import { createSigner } from '$lib/server/signed-token';
 import { MediaRepository } from '$lib/server/media/repository';
 import { JobRepository } from '$lib/server/jobs/repository';
-import { AttemptLedger } from '$lib/server/jobs/attempts';
+import { AttemptLedger } from '$lib/server/jobs/attempts-repository';
 import { routeEvent } from '../../server/http/route-event';
 
 const APP_KEY = Symbol.for('encore.app');

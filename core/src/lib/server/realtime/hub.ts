@@ -22,7 +22,7 @@ import type { PersonRef, RoomControl } from '../../contract/roles';
 import type { RoomNotice } from '../../contract/socket';
 import { SONG_BANNED_REFUSAL, type BanShame } from '../../contract/banned';
 import type { RoomGate } from '../rooms/room-gate';
-import { queueEntries } from '../db/schema';
+import { ENTRY_STATUSES } from '../state/persistence-repository';
 import { FAILED_TWICE, entryPrefsRefusal, onDeckOpRefusal, type OnDeckOp } from './on-deck-ops';
 import { forRoomOpRefusal, type ForRoomOp } from './for-room-op';
 import { surpriseOpRefusal, type SurpriseOp } from './surprise-op';
@@ -43,7 +43,7 @@ const CANT_TONIGHT = refuse('cant_make', 'this song failed tonight');
 // NOT an enforcing enum at runtime (`text NOT NULL`, no CHECK constraint; drizzle's `enum:` is compile-time only), so what
 // write-behind persistence ACTUALLY rejects is NOT NULL alone — never an enum, never finiteness: an off-enum status or a non-finite
 // addedAt persist SILENTLY. The add-arm guard keeps `status` honest; the nextAddedAt() re-stamp seam does the same for `addedAt`.
-const VALID_ENTRY_STATUSES: readonly string[] = queueEntries.status.enumValues;
+// Its value list is ENTRY_STATUSES, from the queue's repository.
 
 export type Publish = (event: ServerEvent) => void;
 export type SendToOrigin = (event: ServerEvent) => void;
@@ -393,7 +393,7 @@ export function commandRefusal(cmd: ClientCommand, deps: RoomRead): Refusal | nu
 			if (op.entry.status !== 'queued') {
 				// Classify for the operator log only: 'playing'/'done' are real column values but
 				// server-owned lifecycle states a client must never mint directly.
-				const known = VALID_ENTRY_STATUSES.includes(op.entry.status);
+				const known = ENTRY_STATUSES.includes(op.entry.status);
 				return badRequest(
 					`invalid status: ${String(op.entry.status)} (${known ? 'server-owned' : 'off-enum'}; a client may only add a queued entry)`
 				);

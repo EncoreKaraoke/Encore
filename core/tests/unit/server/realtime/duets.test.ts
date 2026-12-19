@@ -11,7 +11,7 @@ import { expireDuets } from '$lib/server/realtime/duet-expiry';
 import { buildRoomSnapshot, type Sync } from '$lib/server/realtime/room-snapshot';
 import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
 import { AuthoritativeState } from '$lib/server/state/store';
-import { entryOfRow, sqlitePersistence } from '$lib/server/state/persistence';
+import { entryOfRow, sqlitePersistence } from '$lib/server/state/persistence-repository';
 import { hydrate } from '$lib/server/db/migrate';
 import { migratedDb as emptyDb, seedRows } from '$lib/server/db/test-db';
 import { performances } from '$lib/server/db/schema';

@@ -3,7 +3,8 @@
 import { test, expect, spyOn, afterEach } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
-import { SavedWorkers, WORKER_ROWS_MAX } from '$lib/server/jobs/saved-workers';
+import { WORKER_ROWS_MAX } from '$lib/server/jobs/saved-workers';
+import { SavedWorkers } from '$lib/server/jobs/saved-workers-repository';
 import { HELLO_MAX_BYTES } from '$lib/server/jobs/worker-hub';
 import { createWorkerChannel } from '$lib/server/ws/worker';
 import type { WorkerMessage } from '$lib/contract';

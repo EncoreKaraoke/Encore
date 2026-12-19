@@ -3,7 +3,7 @@
 // See docs/SERVER.md#up-for-grabs.
 
 import { isPlayable, isWaiting, readyToSing, songDisplay, type Media, type UpForGrabsSong } from '../../contract';
-import type { PlayCount } from './play-log';
+import type { PlayCount } from './play-log-repository';
 
 /** Plays this far back rank a song. */
 export const GRABS_WINDOW_MS = 180 * 86_400_000;

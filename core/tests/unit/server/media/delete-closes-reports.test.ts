@@ -12,7 +12,7 @@ process.env.DATA_DIR = join(root, 'data');
 process.env.MEDIA_DIR = join(root, 'media');
 
 const { getApp } = await import('$lib/server/app');
-const { LyricsReports } = await import('$lib/server/songs/lyrics-reports');
+const { LyricsReports } = await import('$lib/server/songs/lyrics-reports-repository');
 const { adminSnapshot } = await import('$lib/server/admin/snapshot');
 const { participants } = await import('$lib/server/db/schema');
 const APP_KEY = Symbol.for('encore.app');
