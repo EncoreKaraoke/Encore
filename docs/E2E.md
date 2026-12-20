@@ -33,7 +33,10 @@ shards, `component`, `parity`, `tv`, and the parity matrix as its own job in 3 s
 narrowed by a `screens` grep). A failing night opens one issue per failing project, labelled `redesign`, or comments on the one already
 open (`scripts/nightly-failures.mjs` reads the JSON reports, QA-036). On a pull request `core-fuzz` runs
 only when its `flow` filter matches: `core/**` outside the design system, design tokens, gallery, CSS, component and
-parity tests and Markdown, or `ci.yml` itself. A push to main runs it always.
+parity tests and Markdown, or `ci.yml` itself. A push to main runs it always. A ready pull request also runs
+`core-flow`: the other flow specs its change reaches, by Playwright's `--only-changed` (the spec files it changes,
+and those whose imports reach a changed file), picked by `flow-select` (`core/scripts/flow-select.mjs`, #5765) in
+one or two shards. A change no flow spec imports, such as docs, runs none.
 
 ### Probes on GitHub
 
@@ -471,7 +474,8 @@ finished moment (join, You're up → singing → after-song, End your song, leav
 
 Each flow diagram (EncoreUI-Assets `flows/NN-*.md`) is one spec, `specs/flow/NN-<flow>.spec.ts`, with one named test
 per branch of the diagram, on a 390 phone. `01-join.spec.ts` is flow 01. core-fuzz runs `01-join`, `02-discover`
-and `03-search` by name; `07-cheer` to `15-settings` run with the rest of the `flow` project in `nightly.yml`.
+and `03-search` by name; `07-cheer` to `15-settings` run with the rest of the `flow` project in `nightly.yml`, and on
+a pull request whose change they reach (`core-flow`).
 
 It needs a build with the fixture door, `ENCORE_FIXTURES=1 bun run build`; on a default build the load answers 404
 and the spec says so. A socket that connects after a load is sent the real room, so open the surfaces first.
