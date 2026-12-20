@@ -12,11 +12,13 @@ On a cold load of `/surprise`, the sheet asked for its first pick as soon as it 
 
 On main's fixture build the pair passed 20 of 20 locally. With the socket's open and messages held back 1.5 s in the page, it showed the empty line every time. It is a real bug for a guest on a slow network, not only a test flake. #2161 saw the same empty pick when Playwright routed the socket.
 
+The same stuck line had a second way in: a phone whose socket dropped before it first opened (reconnecting or offline) picked offline from that empty shelf, and nothing asked again once it was back online.
+
 ## Fix
 
 The sheet's first pick waits until the phone is no longer `connecting`, then asks the server (D-36). Reconnecting and offline keep the offline pick (G-11-AT-10), and an offline "too few" is asked again once the phone is online, so the sheet never sticks on it. `shouldAsk` in `surprise.ts` holds that rule, with a unit test.
 
-A new probe in `surprise.spec.ts` holds the socket back 1.5 s on a cold load and checks the server is asked for the pick: it fails 3 of 3 on main and passes 5 of 5 with the fix. The surprise probes and G-11 at w1024 (10 of 10) pass on the fix's fixture build.
+Two new probes in `surprise.spec.ts` hold the socket back on a cold load. One checks the server is asked for the pick once connected: it fails 3 of 3 on main and passes 5 of 5 with the fix. The other drops the socket before it opens, sees the offline "too few", and checks the server is asked once the phone is back online: it fails 2 of 2 without the retry and passes 6 of 6 with it. The surprise probes and G-11 at w1024 (10 of 10) pass on the fix's fixture build.
 
 ## What would have caught it
 
