@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, ClassVar, Final, NoReturn
 
-from encore_worker.protocol.vocabulary import Stage
+from encore_worker.protocol.vocabulary import AsrEngineName, Stage
 
 #: The wire's revision, sent in `Hello` (#4134). Bump it with any change an older peer must be told apart
 #: by, such as #3980's per-assignment lease. Core's `PROTOCOL` (`contract/core/events.ts`) must match: a
@@ -124,7 +124,7 @@ class Hello:
     asr_batch: int | None = None
     #: The engine behind the default ASR, `whisper` or `cohere` (`hardware.resolve_asr_engine`, #5700). Core
     #: stamps it on every attempt as `asr_engine`, beside the rest of the profile.
-    asr_engine: str | None = None
+    asr_engine: AsrEngineName | None = None
     #: Cohere windows per `generate` (`hardware.resolve_cohere_batch`).
     cohere_batch: int | None = None
     warmup: bool | None = None

@@ -16,7 +16,7 @@ import subprocess
 import sys
 from collections.abc import Callable, Mapping, MutableMapping
 from dataclasses import dataclass, replace
-from typing import Any
+from typing import Any, Literal, get_args
 
 
 @dataclass(frozen=True, slots=True)
@@ -827,17 +827,28 @@ ONE_JOB_RAM_GB = 11.5
 #: The transformers module Cohere's model lives in; 5.27 is the first to ship it.
 COHERE_MODULE = "transformers.models.cohere_asr_v2"
 
+#: The ASR engines `ENCORE_ASR_ENGINE` may name (#5700): `whisper` runs `asr_model`'s checkpoint, `cohere`
+#: runs Cohere Transcribe 2.0 in its place (`ml.CohereTranscriber`). Unset, `resolve_asr_engine` picks.
+#: `protocol.vocabulary` keeps the same names for hello, held to these by `test_wire_contract`.
+AsrEngineName = Literal["whisper", "cohere"]
+ASR_ENGINES: tuple[AsrEngineName, ...] = get_args(AsrEngineName)
+
+
+def asr_engine(value: str) -> AsrEngineName | None:
+    """`value` as an engine name, or None when it names none."""
+    return next((name for name in ASR_ENGINES if name == value), None)
+
 
 @dataclass(frozen=True, slots=True)
 class AsrEngine:
-    """The engine behind the default ASR (`config.ASR_ENGINES`), and `why`, for the startup line."""
+    """The engine behind the default ASR (`ASR_ENGINES`), and `why`, for the startup line."""
 
-    name: str
+    name: AsrEngineName
     why: str
 
 
 def resolve_asr_engine(
-    configured: str | None,
+    configured: AsrEngineName | None,
     *,
     checkpoint: str,
     device: str,
@@ -1074,7 +1085,7 @@ def resolve_profile(
     vram_bytes: int | None = None,
     backend: str = "torch",
     physical: int | None = None,
-    asr_engine: str | None = None,
+    asr_engine: AsrEngineName | None = None,
     asr_model: str = "base",
     cohere_available: bool = False,
     cohere_cached: bool = True,

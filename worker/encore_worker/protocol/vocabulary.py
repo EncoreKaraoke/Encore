@@ -11,6 +11,11 @@ worker hand-rolled a `_StrEnum` shim; 3.11+ has it in the stdlib.
 from __future__ import annotations
 
 from enum import StrEnum
+from typing import Literal
+
+#: The engine behind the default ASR, as `Hello.asr_engine` names it (#5700). Mirrors core's `AsrEngine`,
+#: which logs and drops any other name, and `hardware.ASR_ENGINES`, as `host` may not import this.
+AsrEngineName = Literal["whisper", "cohere"]
 
 
 class Action(StrEnum):

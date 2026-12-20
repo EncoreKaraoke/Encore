@@ -1,7 +1,7 @@
 // A fake worker socket drives a job to `ready`; also the welcome handshake, dispatch-on-hello,
 // progress→media:status rebroadcast, reject/requeue, retryable vs terminal failure, and need-ordered dispatch. No real
 // socket — sinks capture the effects.
-import { test, expect } from 'bun:test';
+import { test, expect, spyOn } from 'bun:test';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { UNSERVABLE_ERROR_PREFIX, positiveMs, RETRY_BACKOFF_MS } from '$lib/server/jobs/worker-dispatch';
 import { summariseCapabilities, validateWorkerMessage } from '$lib/server/jobs/worker-wire';
@@ -1749,4 +1749,21 @@ test('with no finished run of a step left to do, progress carries no ETA at all'
 	h.setClock(T0 + 40_000);
 	h.hub.handle({ type: 'job:progress', workerId: 'w1', jobId, stage: 'separating', pct: 30 });
 	expect((h.broadcasts.at(-1) as { etaSec?: number }).etaSec).toBeUndefined();
+});
+
+test('an ASR engine core does not know is left off the profile, and said so in the log', () => {
+	const h = harness();
+	const warn = spyOn(console, 'warn').mockImplementation(() => {});
+	try {
+		h.hub.handle({ ...hello('w1', ['align']), asrEngine: 'parakeet' });
+		h.hub.handle({ ...hello('w2', ['align']), asrEngine: 'cohere' });
+		h.hub.handle(hello('w3', ['align']));
+		expect(h.registry.get('w1')?.profile?.asrEngine).toBeUndefined();
+		expect(h.registry.get('w2')?.profile?.asrEngine).toBe('cohere');
+		expect(warn.mock.calls.map((c) => String(c[0]))).toEqual([
+			'[hub] worker w1 names an ASR engine core does not know: parakeet, not recorded'
+		]);
+	} finally {
+		warn.mockRestore();
+	}
 });
