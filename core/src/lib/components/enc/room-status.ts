@@ -1,5 +1,5 @@
 // What a shared part needs of the room (#5852 layers: a part never reads $lib/party's store): the phone's connection,
-// the turn on stage and whether this phone hosts. The phone's shell sets it from the store; anywhere else (admin, a
+// the turn on stage, whether this phone hosts and who is who. The phone's shell sets it from the store; anywhere else (admin, a
 // gallery) a part sees the store's state before any room socket opens.
 import { getContext, setContext } from 'svelte';
 import type { Connection } from '$lib/party/store.svelte';
@@ -10,6 +10,8 @@ export interface RoomStatus {
 	readonly offline: boolean;
 	readonly onStage: string | null;
 	readonly isHost: boolean;
+	/** A person's first name by id, for an error that names someone (a lock's host, #5127); unknown is `undefined`. */
+	nameOf(pid: string): string | undefined;
 }
 
 const KEY = Symbol('room-status');
@@ -19,7 +21,8 @@ const NO_ROOM: RoomStatus = {
 		return typeof navigator !== 'undefined' && navigator.onLine === false;
 	},
 	onStage: null,
-	isHost: false
+	isHost: false,
+	nameOf: () => undefined
 };
 
 /** Called at init by a shell or a gallery; pass getters so the parts follow the live values. */

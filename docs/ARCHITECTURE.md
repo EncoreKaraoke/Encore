@@ -869,6 +869,7 @@ Imports point one way: **contract** (wire shapes and pure shared rules, such as 
 - A part takes its words and data as props: it imports neither `$lib/copy` nor `$lib/party` (view types are fine).
   A part that needs the room's connection, the turn on stage or whether the phone hosts reads `roomStatus()` from
   `components/enc/room-status.ts`, a context the phone's `EncShell` sets (admin and galleries see the no-room default).
+  Its `nameOf` gives a person's first name for an error that names someone (SettingsRow's locked toast).
 - A screen component reads the room through `$lib/party`, not `$lib/contract`. Its `.ts` helpers may call contract
   rules. `/tv` screens take the TV's view types (`TvSnapshot`, `Phase`, `Slot`, …) from `party/tv-view.ts`, and
   phone screens theirs (and the wire limits such as `NAME_MAX`) from `party/phone-view.ts`.

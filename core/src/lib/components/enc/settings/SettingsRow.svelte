@@ -88,7 +88,7 @@
 	import { tapReasonSoon } from '$lib/components/enc/disclosure/tap-offline';
 	import { errorCopy } from '$lib/copy/errors';
 	import { SEP } from '$lib/copy/sep';
-	import { party } from '$lib/party/store.svelte';
+	import { roomStatus } from '../room-status';
 	import * as ToggleGroup from '$lib/components/ui/toggle-group';
 	import { Button } from '$lib/components/ui/button';
 	import Tag from '../tag/Tag.svelte';
@@ -164,6 +164,7 @@
 	}: Props = $props();
 
 	const id = $props.id();
+	const room = roomStatus();
 	const tapRow = $derived(['toggle', 'radio', 'select', 'destructive', 'action'].includes(control.kind));
 	/** Offline on a button row, or a tap reason on a button or link row: aria-disabled, so a tap can say why (P3). */
 	const soft = $derived(
@@ -209,8 +210,7 @@
 			// A lock that landed mid-save: the row rolls back and the toast names the host, not Couldn't save (#5127).
 			if (!ok && isLocked(err)) {
 				status = 'idle';
-				const nameOf = (pid: string) => party.people.get(pid)?.firstName;
-				void import('$lib/components/enc/toast/toast').then((m) => m.toast.fail(errorCopy(err, nameOf)));
+				void import('$lib/components/enc/toast/toast').then((m) => m.toast.fail(errorCopy(err, room.nameOf)));
 				return;
 			}
 			status = ok ? 'saved' : 'error';
