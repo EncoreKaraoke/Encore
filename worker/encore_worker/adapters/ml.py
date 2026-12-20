@@ -886,9 +886,14 @@ class CohereTranscriber:
     language outside `COHERE_LANGUAGES` is whisper's to transcribe. Decoded in `COHERE_WINDOW_SEC` windows,
     one segment each, as whisper's VAD blobs are; the align step re-lineates and times the words."""
 
-    def __init__(self, *, whisper: WhisperTranscriber, batch: int = COHERE_BATCH) -> None:
+    def __init__(
+        self, *, whisper: WhisperTranscriber, batch: int = COHERE_BATCH, beside: bool = False
+    ) -> None:
         self._whisper = whisper
         self._batch = max(1, batch)
+        #: Decode while the emission pass runs, not between its passes: only when that pass keeps torch's
+        #: process count, so neither ever computes at the other's (`build_cohere_transcriber`).
+        self._beside = beside
 
     @property
     def whisper(self) -> WhisperTranscriber:
@@ -941,8 +946,11 @@ class CohereTranscriber:
         inputs = processor.apply_transcription_request(list(pieces), language=language).to(
             "cpu", dtype=torch.float32
         )
-        # `TORCH_THREADS`, as `threads_for` holds it: an emission pass beside it may not move torch's count.
-        with TORCH_THREADS, torch.inference_mode():
+        # `TORCH_THREADS`, as `threads_for` holds it, unless `_beside`: an emission pass at another count may
+        # not move torch's count under it. Beside, the pass runs during the decode: the same matrix and text,
+        # and songs ready about 8 s sooner (docs/arch/05-worker.md §9.2, #4679).
+        held = contextlib.nullcontext() if self._beside else TORCH_THREADS
+        with held, torch.inference_mode():
             out = model.generate(**inputs)
         said = processor.decode(out, skip_special_tokens=True, audio_chunk_index=inputs["audio_chunk_index"])
         texts = list(said) if isinstance(said, list | tuple) else [said]
@@ -1528,10 +1536,11 @@ def build_transcriber(
 
 
 def build_cohere_transcriber(
-    whisper: WhisperTranscriber | None, *, batch: int = COHERE_BATCH
+    whisper: WhisperTranscriber | None, *, batch: int = COHERE_BATCH, beside: bool = False
 ) -> CohereTranscriber | None:
-    """Cohere in front of `whisper` (`CohereTranscriber`), or None with no whisper to detect the language."""
-    return CohereTranscriber(whisper=whisper, batch=batch) if whisper is not None else None
+    """Cohere in front of `whisper` (`CohereTranscriber`), or None with no whisper to detect the language.
+    `beside`: the emission pass runs at torch's process count (or sets none), so Cohere decodes during it."""
+    return CohereTranscriber(whisper=whisper, batch=batch, beside=beside) if whisper is not None else None
 
 
 def build_aligner(

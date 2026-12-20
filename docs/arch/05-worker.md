@@ -1436,6 +1436,18 @@ kernels, so a pass computed at whatever count was in force: the VAD's when it wa
 (`ml._vad_at`), so the two never compute at once at each other's count. `at_threads` holds `TORCH_THREADS`,
 which the VAD must take too, and sets nothing when the count is already in force.
 
+**Cohere decodes beside the emission pass** (#4679). Cohere held `TORCH_THREADS` for each `generate`, so
+the prefetched pass waited for it. With 8 windows per `generate`, the pass ran after Cohere and the align
+step waited about 15 s for it in `time_text`. The pass doesn't need that wait when it keeps the process's
+count, which is the auto pick on CPU, or when it sets no count at all. Then Cohere decodes without the
+lock (`CohereTranscriber(beside=True)`, from `__main__._transcriber`), and the pass runs during the
+decode. An `ENCORE_EMISSION_THREADS` other than the process count keeps the lock, so the pass never moves
+torch's count under a decode. Run together, the matrix and Cohere's text were bit-identical to each one
+alone on 4 songs. In three alternating A/B pairs on the three songs of §9.5, `time_text` fell from about 15 s
+to 0.7 s and songs were ready 8.0 s sooner on average (Chosen 72.3 to 67.6 s, Fly Away 67.7 to 59.6, Mayday
+82.0 to 70.7). The published lyrics were byte-identical. Cohere at 16 threads instead of 32 was measured
+too. Its text was the same, but songs were ready only 2.2 s sooner, so it was dropped.
+
 | setting | emission pass threads |
 | --- | --- |
 | `ENCORE_EMISSION_THREADS` | that count |
@@ -1619,8 +1631,9 @@ align step re-lineates and times as it does whisper's VAD blocks. It decodes 8 w
 (`hardware.resolve_cohere_batch`; `ENCORE_COHERE_BATCH` sets it by hand, and hello's `cohereBatch` and
 `handSet` say which), with the same text per window as one at a time. In three alternating A/B pairs on the
 three songs below, batch 8 made songs ready 10.8 s sooner on average than batch 1, with byte-identical
-lyrics. Its peak RSS was 14.8 GiB against 12.8 GiB, inside `COHERE_RAM_GB` (#4679). The emission pass that
-runs beside Cohere now ends after it, so `time_text` waits about 14 s for it.
+lyrics. Its peak RSS was 14.8 GiB against 12.8 GiB, inside `COHERE_RAM_GB` (#4679). On a box tight on
+RAM, `ENCORE_COHERE_BATCH=1` decodes one window at a time. The emission pass runs during the decode
+(§9.2), so `time_text` doesn't wait for it.
 
 **Measured.** In the Jamendo 20 swap, Cohere's transcript published WER 22.5% against 43.0% for base, with
 20 of 20 songs ready against 19 (docs/benchmarks/MODEL-SURVEY.md, #5687). Then end to end on one CPU worker at
