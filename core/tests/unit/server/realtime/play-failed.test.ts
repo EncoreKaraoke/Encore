@@ -3,7 +3,8 @@
 // held, and the rotation skips it from there.
 import { test, expect, jest } from 'bun:test';
 import { HOLD_FALLBACK_MS, handlePlayerCommand, handleTelemetry, onTvHello } from '$lib/server/realtime/player';
-import { handleQueueCommand, validateCommand, type HubDeps } from '$lib/server/realtime/hub';
+import { handleQueueCommand, type HubDeps } from '$lib/server/realtime/hub';
+import { validateCommand } from '$lib/server/realtime/queue-refusals';
 import { nextPlayable, upNextAfter } from '$lib/server/rotation';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { openDb } from '$lib/server/db/index';

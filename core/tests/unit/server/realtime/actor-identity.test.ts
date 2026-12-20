@@ -2,7 +2,8 @@
 // presence — nothing authorized against it — so any socket could mutate the queue, and an `add` was
 // credited to whatever singerId the client put in the frame. These lock the gate shut.
 import { test, expect } from 'bun:test';
-import { validateCommand, handleQueueCommand, type HubDeps } from '$lib/server/realtime/hub';
+import { handleQueueCommand, type HubDeps } from '$lib/server/realtime/hub';
+import { validateCommand } from '$lib/server/realtime/queue-refusals';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { ulid, type ServerEvent, type Media, type ClientCommand } from '$lib/contract';
 import { EMPTY_SONG_PROFILE } from '$lib/contract';

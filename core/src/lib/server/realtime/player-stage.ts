@@ -3,7 +3,8 @@
 
 import type { PlaybackState, QueueEntry, ServerEvent } from '../../contract';
 import { upNextAfter } from '../rotation';
-import { QUEUE_CHANGED, orderingOf, type HubDeps } from './hub';
+import { QUEUE_CHANGED, type HubDeps } from './hub';
+import { orderingOf } from './queue-refusals';
 import { tellInviter } from './duet-expiry';
 import { playableMadeKey } from '../media/made-keys';
 import { roomOf } from './stage-room';

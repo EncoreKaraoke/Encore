@@ -3,7 +3,8 @@
 // survives a reboot, and that it is ONLY a label: the rotation is identical with and without it, under every order.
 import { test, expect } from 'bun:test';
 import { handlePlayerCommand } from '$lib/server/realtime/player';
-import { handleQueueCommand, validateCommand, type HubDeps } from '$lib/server/realtime/hub';
+import { handleQueueCommand, type HubDeps } from '$lib/server/realtime/hub';
+import { validateCommand } from '$lib/server/realtime/queue-refusals';
 import { buildHubDeps, type HubApp } from '$lib/server/app';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { openDb } from '$lib/server/db/index';

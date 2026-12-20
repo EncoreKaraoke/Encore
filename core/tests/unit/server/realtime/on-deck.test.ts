@@ -2,7 +2,8 @@
 // song — the bug class player.ts's EPHEMERAL_RESET exists for (keyShift once leaked through reconcileOnReady).
 import { test, expect } from 'bun:test';
 import { handlePlayerCommand, handleTelemetry, reconcileOnReady } from '$lib/server/realtime/player';
-import { handleQueueCommand, validateCommand, type HubDeps } from '$lib/server/realtime/hub';
+import { handleQueueCommand, type HubDeps } from '$lib/server/realtime/hub';
+import { validateCommand } from '$lib/server/realtime/queue-refusals';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { openDb } from '$lib/server/db/index';
 import { runMigrations, hydrate } from '$lib/server/db/migrate';

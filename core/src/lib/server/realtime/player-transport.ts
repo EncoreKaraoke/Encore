@@ -5,7 +5,8 @@
 import { SKIP_NOTICE_MS, inLine, type QueueEntry } from '../../contract';
 import { nextPlayable, isEntryReady } from '../rotation';
 import { entryResolves } from '../state/store';
-import { orderingOf, type HubDeps } from './hub';
+import type { HubDeps } from './hub';
+import { orderingOf } from './queue-refusals';
 import type { TurnEnd } from '../nights/repository';
 import { sweepDuets } from './duet-expiry';
 import { partnerNotReady, turnRole } from './duet-op';

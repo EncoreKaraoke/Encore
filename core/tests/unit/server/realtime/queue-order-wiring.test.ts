@@ -7,7 +7,8 @@ import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { SingerRepository } from '$lib/server/singers/repository';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { handlePlayerCommand } from '$lib/server/realtime/player';
-import { orderingOf, type HubDeps } from '$lib/server/realtime/hub';
+import type { HubDeps } from '$lib/server/realtime/hub';
+import { orderingOf } from '$lib/server/realtime/queue-refusals';
 import {
 	singHistoryFrom,
 	type Media,

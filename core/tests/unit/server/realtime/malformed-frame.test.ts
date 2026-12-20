@@ -9,7 +9,8 @@
 // singerId case. The gap was one layer further out: the OP was validated, the thing CONTAINING it was
 // not — and the caller read a property before validation ran at all.
 import { test, expect } from 'bun:test';
-import { validateCommand, handleQueueCommand, type HubDeps } from '$lib/server/realtime/hub';
+import { handleQueueCommand, type HubDeps } from '$lib/server/realtime/hub';
+import { validateCommand } from '$lib/server/realtime/queue-refusals';
 import { handlePlayerCommand, handleTelemetry } from '$lib/server/realtime/player';
 import { AuthoritativeState } from '$lib/server/state/store';
 import type { Media } from '$lib/contract';

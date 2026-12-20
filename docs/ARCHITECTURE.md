@@ -178,7 +178,7 @@ Three things make this work, and all three are load-bearing:
 - **The ordering is threaded, not looked up.** Every function takes an optional `Ordering`
   (`{ order, lastSungAt }`) defaulting to fair, so a caller with no settings to hand behaves as it did
   before the setting existed. The server assembles it in ONE place — `orderingOf(deps)` in
-  `realtime/hub.ts` — because a second source is how the server comes to pick a different "next" than
+  `realtime/queue-refusals.ts` — because a second source is how the server comes to pick a different "next" than
   the queue every client is looking at.
 - **Only the server orders.** `applyAndReseq` runs on the server alone; phones send ops (`party/ops.ts`)
   and take the order from the room's deltas, so no phone predicts with a policy the room isn't using.

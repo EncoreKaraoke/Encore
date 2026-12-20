@@ -4,7 +4,8 @@
 import { test, expect } from 'bun:test';
 import { handlePlayerCommand } from '$lib/server/realtime/player';
 import { AuthoritativeState } from '$lib/server/state/store';
-import { handleQueueCommand, LOCKED_REFUSAL, type HubDeps } from '$lib/server/realtime/hub';
+import { handleQueueCommand, type HubDeps } from '$lib/server/realtime/hub';
+import { LOCKED_REFUSAL } from '$lib/server/realtime/queue-refusals';
 import type { RoomGate } from '$lib/server/rooms/room-gate';
 import {
 	DEFAULT_EFFECTIVE_SETTINGS,

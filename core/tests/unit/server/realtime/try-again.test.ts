@@ -3,7 +3,8 @@
 // with a ready song sets it `queued` in the same place, and a new song starts the count again.
 import { test, expect, jest } from 'bun:test';
 import { HOLD_FALLBACK_MS, handlePlayerCommand, handleTelemetry, reconcileOnReady } from '$lib/server/realtime/player';
-import { handleQueueCommand, validateCommand, type HubDeps } from '$lib/server/realtime/hub';
+import { handleQueueCommand, type HubDeps } from '$lib/server/realtime/hub';
+import { validateCommand } from '$lib/server/realtime/queue-refusals';
 import { nextPlayable } from '$lib/server/rotation';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { openDb } from '$lib/server/db/index';

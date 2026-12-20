@@ -3,7 +3,8 @@
 // a song's live status, `/api/library` and the empty search. Each leak path is its own test, and each checks the whole
 // serialised frame for any trace of the song, not one field.
 import { test, expect } from 'bun:test';
-import { handleQueueCommand, syncEvent, validateCommand, type HubDeps } from '$lib/server/realtime/hub';
+import { handleQueueCommand, syncEvent, type HubDeps } from '$lib/server/realtime/hub';
+import { validateCommand } from '$lib/server/realtime/queue-refusals';
 import { nowPlayingEvent, reconcileOnReady } from '$lib/server/realtime/player';
 import { maskLibrary, redactFor, secretMediaFor, surpriseStub } from '$lib/server/realtime/surprise';
 import { AuthoritativeState } from '$lib/server/state/store';

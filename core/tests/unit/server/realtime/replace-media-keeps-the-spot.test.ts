@@ -3,7 +3,8 @@
 // that song. One reducer (`applyAndReseq` → `applyOp`) serves the phone's optimistic copy and the server, so
 // asserting the server's result asserts the prediction too.
 import { test, expect } from 'bun:test';
-import { handleQueueCommand, validateCommand, type HubDeps } from '$lib/server/realtime/hub';
+import { handleQueueCommand, type HubDeps } from '$lib/server/realtime/hub';
+import { validateCommand } from '$lib/server/realtime/queue-refusals';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { applyOp, type ClientCommand, type Media, type QueueEntry } from '$lib/contract';
 
