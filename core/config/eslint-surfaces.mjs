@@ -210,16 +210,20 @@ const ERROR_PAGE_IMPORTS = {
 
 const NOT_SERVER = ['**/*.server.ts'];
 
-// #5852 layers: contract -> view ($lib/party) -> parts (lib/components) -> screens. Warn mode: `bun run structure:count`
-// lints with these blocks and prints a count per layer, so `bun run lint` stays quiet (168 warnings at the start). A
-// layer whose count reaches 0 joins surfaceRules as an error. typescript-eslint's rule, under its own name, so these
-// options never replace the AR-06 `no-restricted-imports` errors on the same files.
+// #5852 layers: contract -> view ($lib/party) -> parts (lib/components) -> screens. Each layer is an error in
+// surfaceRules, except the files its `still` lists; `bun run structure:count` lints with the warn-mode blocks and
+// prints what is left per layer (168 warnings at the start). A file leaves `still` when it stops reaching across, and
+// none joins it. A gallery is a fixture, not a part, so it may import copy and the store. typescript-eslint's rule,
+// under its own name, so these options never replace the AR-06 `no-restricted-imports` errors on the same files.
 const LAYERS = 'Layers (#5852)';
 const layerPlugin = { rules: { imports: tseslint.plugin.rules['no-restricted-imports'] } };
 const LAYER_RULES = [
 	{
 		name: 'parts',
 		files: ['src/lib/components/**'],
+		ignores: ['**/*.gallery.svelte'],
+		// SettingsRow waits on #5948; SingerChip moves with the Chip part.
+		still: ['src/lib/components/enc/settings/SettingsRow.svelte', 'src/lib/components/enc/singer/SingerChip.svelte'],
 		patterns: [
 			{
 				regex: lib('(copy|party)'),
@@ -231,6 +235,8 @@ const LAYER_RULES = [
 	{
 		name: 'screens',
 		files: ['src/lib/{client,tv}/**/*.svelte', 'src/routes/{(client),(moment),tv}/**/*.svelte'],
+		// The now-playing card is part of the song card redesign.
+		still: ['src/lib/client/drawer/PartyNowCard.svelte'],
 		patterns: [
 			{ regex: lib('contract'), message: `${LAYERS}: a screen reads the room through $lib/party, not $lib/contract.` }
 		]
@@ -246,13 +252,15 @@ const LAYER_RULES = [
 		]
 	}
 ];
-/** The layer blocks alone, for `structure:count`. */
-export const layerRules = LAYER_RULES.map(({ name, files, patterns }) => ({
+const layerBlock = (level, { name, files, ignores = [], patterns }, still = []) => ({
 	name: `layers/${name}`,
 	files,
+	ignores: [...ignores, ...still],
 	plugins: { 'encore-layers': layerPlugin },
-	rules: { 'encore-layers/imports': ['warn', { patterns }] }
-}));
+	rules: { 'encore-layers/imports': [level, { patterns }] }
+});
+/** The layer blocks alone, in warn mode, for `structure:count`. */
+export const layerRules = LAYER_RULES.map((l) => layerBlock('warn', l));
 
 export const surfaceRules = [
 	{
@@ -297,5 +305,6 @@ export const surfaceRules = [
 		files: ['src/lib/{client,admin,tv,components/enc}/**/*.svelte', 'src/routes/admin/sign-in/**/*.svelte'],
 		plugins: { 'encore-c8': { rules: { 'enc-button-props': encButtonProps } } },
 		rules: { 'encore-c8/enc-button-props': 'error' }
-	}
+	},
+	...LAYER_RULES.map((l) => layerBlock('error', l, l.still))
 ];

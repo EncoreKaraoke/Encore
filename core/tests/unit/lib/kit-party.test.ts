@@ -8,11 +8,8 @@ import { join, resolve } from 'node:path';
 const CORE = resolve(import.meta.dir, '../../..');
 const PARTS = 'src/lib/components';
 
-// The song card is being redesigned; these two move with it.
-const STILL_IMPORT_PARTY = [
-	'src/lib/components/enc/song-card/AddButton.svelte',
-	'src/lib/components/enc/song-card/SongCard.gallery.svelte'
-];
+// The song card is being redesigned; its gallery moves with it.
+const STILL_IMPORT_PARTY = ['src/lib/components/enc/song-card/SongCard.gallery.svelte'];
 
 /** A static `import … from '$lib/party…'` that isn't `import type`, or a dynamic `import('$lib/party…')`. */
 const IMPORTS_PARTY = /(?:\bimport\s+(?!type\b)[^;]*?\bfrom\s*|\bimport\(\s*)(['"])\$lib\/party(?:\/[^'"]*)?\1/;

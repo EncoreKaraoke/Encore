@@ -3,9 +3,9 @@
 <script lang="ts">
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Plus from '$lib/components/enc/icons/Plus.svelte';
-	import { t } from '$lib/copy';
-	import { party } from '$lib/party/store.svelte';
 	import type { SongView } from '$lib/party/types';
+	import { kitWords } from '../kit-words';
+	import { roomStatus } from '../room-status';
 
 	interface Props {
 		song: Pick<SongView, 'id' | 'title' | 'artist' | 'state' | 'makeMin'>;
@@ -19,7 +19,8 @@
 	}
 	let { song, added = false, mine = false, onadd, onmine }: Props = $props();
 
-	const a = t.song.add;
+	const a = kitWords().addButton;
+	const room = roomStatus();
 	const kind = $derived(
 		added ? 'done' : mine ? 'mine' : song.state === 'cant' ? 'cant' : song.state === 'prep' ? 'prep' : 'add'
 	);
@@ -41,7 +42,7 @@
 	let settled = false;
 	$effect(() => {
 		const yours = mine && !added;
-		if (!party.me) return;
+		if (!room.joined) return;
 		if (!settled) [settled, pillOk] = [true, yours];
 		else if (!yours) pillOk = false;
 	});

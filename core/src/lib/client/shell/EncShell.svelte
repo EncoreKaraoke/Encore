@@ -57,6 +57,9 @@
 		get isHost() {
 			return !!party.me?.isHost;
 		},
+		get joined() {
+			return !!party.me;
+		},
 		nameOf: (pid) => party.people.get(pid)?.firstName
 	});
 	// AR-34: Back closes an open confirm or event sheet in place, on every screen of both groups.
