@@ -5,6 +5,7 @@ import { pickBestLyrics, type LyricsCandidate } from '../lyrics/lyrics';
 import type { SongProfile } from '../process/song-profile';
 import type { TvBackgroundStyle } from '../presentation/tv-background';
 import type { Slot } from '../state';
+import type { AsrEngine } from './events';
 
 /** Where a song's ORIGIN metadata came from. `youtube` and `local` are ACQUIRABLE; `spotify` is search and
  *  metadata ONLY, and `isProcessableSource` is the one authority that refuses it. See
@@ -401,7 +402,7 @@ export interface JobAttempt {
 	asrBatch: number | null;
 	/** The engine behind the worker's default ASR (`WorkerProfile.asrEngine`), stamped like `threads`; null from a
 	 *  worker that did not say, and on a fetch. */
-	asrEngine: string | null;
+	asrEngine: AsrEngine | null;
 	/** Whether the worker's boot warm-up ran (`WorkerProfile.warmup`), stamped like `warmSeparator`: without it the
 	 *  first job pays the model loads. null from a worker that did not say, and on a fetch, which loads none. */
 	warmup: boolean | null;

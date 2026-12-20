@@ -105,6 +105,24 @@ ASR_ENGINES = ("whisper", "cohere")
 #: alignment corpus, so it is never the auto pick.
 ASR_COMPUTE_TYPES = ("float32", "float16", "bfloat16", "int8", "int8_float16", "int8_float32")
 
+#: The performance settings an operator can set by hand, by their `Hello` wire names (`Config.hand_choices`).
+#: Core's `PROFILE_SETTINGS` must name the same ones; the wire contract's lists fixture checks it.
+HAND_SETTINGS = (
+    "device",
+    "backend",
+    "threads",
+    "vadThreads",
+    "demucsJobs",
+    "concurrency",
+    "asrEngine",
+    "asrCompute",
+    "asrThreads",
+    "asrBatch",
+    "warmup",
+    "warmSeparator",
+    "roformerDevice",
+)
+
 #: Every alignment arm `ENCORE_ALIGN_EXPERIMENTS` may switch on (`Config.align_experiments`); seven of these
 #: names are default-ON features' controls. What each switches, why it is off and what retiring a name costs:
 #: docs/arch/04-alignment.md §14, with the numbers in docs/benchmarks/forced-alignment/README.md.
@@ -267,7 +285,11 @@ class Config:
         """The performance settings set by hand, by their `Hello` wire names; the others were picked at boot
         or kept their default. Read BEFORE `__main__` replaces the unset ones with what the box picked.
         Warm-up counts when `ENCORE_WARMUP` is set either way; unset, `hardware.resolve_warmup` picks."""
-        chosen = {
+        return tuple(name for name, by_hand in self.hand_choices().items() if by_hand)
+
+    def hand_choices(self) -> dict[str, bool]:
+        """Each of `HAND_SETTINGS`, in its order, and whether it was set by hand."""
+        return {
             "device": self.device is not None,
             "backend": self.backend is not None,
             "threads": self.threads is not None,
@@ -282,7 +304,6 @@ class Config:
             "warmSeparator": self.warm_separator is not None,
             "roformerDevice": self.roformer_device is not None,
         }
-        return tuple(name for name, by_hand in chosen.items() if by_hand)
 
     @staticmethod
     def from_env(env: Mapping[str, str] | None = None) -> Config:
