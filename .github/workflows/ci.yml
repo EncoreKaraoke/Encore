@@ -487,7 +487,9 @@ jobs:
           path: ~/.bun/install/cache
           key: bun-host-${{ runner.os }}-${{ hashFiles('core/bun.lock') }}
       - run: bun install --frozen-lockfile
+      # bash, so the run gets -o pipefail and `| tee` cannot hide a failing exit code.
       - id: select
+        shell: bash
         env:
           LESS_FUZZ: ${{ needs.changes.outputs.flow == 'true' && '--less-fuzz' || '' }}
         run: node scripts/flow-select.mjs HEAD^1 $LESS_FUZZ | tee -a "$GITHUB_STEP_SUMMARY"
