@@ -48,7 +48,9 @@ export async function lineRoom(world: World, stage = true) {
 	return { worker, sam, xi, wu, cmds };
 }
 
-export const rows = (page: Page) => page.locator(`${LINE} [data-line-row]`);
+/** This round's rows: Everyone shows every queued round (#5855), and the cases here edit the first one, so a row under
+ *  a round marker (Sam's second song) is left out. */
+export const rows = (page: Page) => page.locator(`${LINE} li:not([data-rmk] ~ li) [data-line-row]`);
 export const rowOf = (page: Page, name: string) =>
 	rows(page).filter({ has: page.locator('.n', { hasText: new RegExp(`^${name}$`) }) });
 export const ops = (cmds: Cmd[], op: string) => cmds.filter((c) => c.op.op === op);
@@ -79,6 +81,7 @@ export async function openLine(page: Page, wide = false, idle = false): Promise<
 	if (!wide) await expect(page).toHaveURL(/\/(line|now)$/);
 	await expectScreen(page, 'G-20');
 	await expect(rows(page)).toHaveCount(4);
+	await expect(page.locator(`${LINE} [data-rmk]`)).toHaveCount(1);
 }
 
 /** Sam's session on a touch phone (hasTouch, coarse pointer), the same person in the same room. */

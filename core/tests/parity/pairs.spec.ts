@@ -908,9 +908,8 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	'C-24 Locked ⋯ items / Room sheet': {
 		p390: ALL_ROUNDS,
 		p320: ALL_ROUNDS,
-		t768: ALL_ROUNDS,
-		// w1024 and w1280: the Room sheet covers the line, so the pair matches.
-		w1440: ALL_ROUNDS
+		// w1024 up: the Room sheet covers the line, so the pair matches (1440 in the Dec 19 nightly, #5881).
+		t768: ALL_ROUNDS
 	},
 	// The tablet's sheet shows Sam's 8th row whole without scrolling; the phones' are short of it and scroll as before.
 	'G-20 Packed, scrolled to 8th': { t768: YOUR_ROW_NEAR },
@@ -1352,8 +1351,9 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	...Object.fromEntries(
 		MATRIX_AXES.flatMap(([k, panel, why = PREP_CLOCK]) => panel.map((vp) => [`${k} panel @${vp}`, { why }]))
 	),
-	// #5848 (intended diff): beside the open panel G-35's page is narrower than at 1280 (PHONE_KNOWN's ONE_SIZE).
-	'G-35 Default (can buzz) panel': { why: ONE_SIZE },
+	// #5848 (intended diff): beside the open panel G-35's page at 1024 is narrower than at 1280 (PHONE_KNOWN's ONE_SIZE);
+	// at 1280 and 1440 the panel runs pass (#5881).
+	'G-35 Default (can buzz) panel @w1024': { why: ONE_SIZE },
 	'G-29 late phase panel': IDLE_PANEL,
 	'G-30 packed (long names) panel': { why: G30_FIRST },
 	'G-34 Tonight, last call panel': IDLE_PANEL,
@@ -1720,6 +1720,7 @@ const MATRIX_UNMARKED: [string, string, string[]][] = [
 	['C-11 Away person', PASSED, W1440],
 	['C-22 No host: Take host?', PASSED, W1440],
 	['C-24 Locked control in place (drawer)', PASSED, W1440],
+	['C-24 Locked ⋯ items / Room sheet', 'passes in the Dec 19 nightly: the Room sheet covers the line (#5881)', W1440],
 	['G-05 Default (Sam not in line)', PASSED, PANEL_ALL],
 	['G-05 In the line (Sam 3rd)', PASSED, PANEL_ALL],
 	['G-05 Host locked Skip (crates open)', PASSED, PANEL_ALL],
@@ -1756,7 +1757,11 @@ const MATRIX_UNMARKED: [string, string, string[]][] = [
 	['G-29 someone-else-host (Alex, 1 locked)', PASSED, WIDE_ALL],
 	['G-29 late phase', PASSED, ['@w1440']],
 	['G-29 packed (long names)', PASSED, WIDE_ALL],
-	['G-35 Default (can buzz)', 'passes at 1280 without its Bigger text row (#5850 CI); 1440 is wider', ['@w1440']],
+	[
+		'G-35 Default (can buzz)',
+		'passes at 1280 without its Bigger text row (#5850 CI); 1440 is wider, and so are both beside the panel (#5881)',
+		['@w1440', '@w1280 panel', '@w1440 panel']
+	],
 	['G-30 default', PASSED, WIDE_ALL],
 	['G-31 not kept', PASSED, WIDE_ALL],
 	['G-34 Past night (with a duet)', PASSED, WIDE_ALL],
