@@ -9,7 +9,7 @@ import { leasedHub } from './leased-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { AttemptLedger } from '$lib/server/jobs/attempts-repository';
-import { requiredCapability } from '$lib/server/jobs/dispatch';
+import { MODEL_CAPABILITY_PREFIX, modelCapability, requiredCapability } from '$lib/server/jobs/dispatch';
 import { attemptSelection } from '$lib/contract';
 import {
 	attemptStages,
@@ -175,6 +175,13 @@ test('capability summarising collapses the per-model tokens', () => {
 test('capability summarising leaves a worker without models exactly as it was', () => {
 	expect(WorkerHub.summariseCapabilities(['align', 'stems'])).toBe('align,stems');
 	expect(WorkerHub.summariseCapabilities([])).toBe('none');
+});
+
+test('capability summarising counts as a model exactly what dispatch routes a model by', () => {
+	// One prefix: the capability `modelCapability` builds for a job is the one the join line counts as a model.
+	const caps = ['stems', modelCapability('a-model'), `${MODEL_CAPABILITY_PREFIX}b-model`];
+	expect(caps[1].startsWith(MODEL_CAPABILITY_PREFIX)).toBe(true);
+	expect(WorkerHub.summariseCapabilities(caps)).toBe('stems,+2 models');
 });
 
 test('validateWorkerMessage refuses a catalogue whose offers carry no token', () => {

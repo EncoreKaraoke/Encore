@@ -19,16 +19,9 @@ import type {
 import { PROTOCOL, capText, isWaiting, workerCatalogue, workerNotes } from '../../contract';
 import { DEFAULT_MODEL_PROFILE, normalizeOverrides, processSettingsOf } from '../../contract';
 import { releaseVersion } from '../release-version';
-import { publishStemFormat, toRelativeKey, stemOutputTag, stemTagOf, lyricsTagOf } from '../media/paths';
+import { publishStemFormat, stemOutputTag, stemTagOf, lyricsTagOf } from '../media/paths';
 import { queueSidecarTask } from '../media/sidecar';
-import {
-	applyMadeKeys,
-	isShiftTagOf,
-	liveMadeKeyRefsOf,
-	liveMadeKeys,
-	parseMadeKeys,
-	refsOfKey
-} from '../media/made-keys';
+import { applyMadeKeys, isShiftTagOf, liveMadeKeys, parseMadeKeys, refsOfKey } from '../media/made-keys';
 import { PRESENT_BOUND_MS } from '../media/present';
 import { isTerminalJob } from '../../contract';
 import { OUTSTANDING_CHAIN, type JobRepository, type TakenBy } from './repository';
@@ -36,6 +29,7 @@ import { readinessOf } from '../media/readiness';
 import type { AttemptLedger } from './attempts-repository';
 import { helloProtocol, revokeFrame } from './worker-wire';
 import { attemptStagesJson, isCount, resolvedFacts, workerProfile } from './worker-profile';
+import { LYRICS_DIR, Settlement, stemRefsOf } from './worker-settle';
 import { WorkerRegistry, isOlder, laneOf, leases, workerLanes, type WorkerSession } from './registry';
 import { WORKER_ROWS_MAX } from './saved-workers';
 import type { SavedWorkers } from './saved-workers-repository';
@@ -47,12 +41,12 @@ import {
 	assignSourceUri,
 	dispatchSettings,
 	followUps,
+	MODEL_CAPABILITY_PREFIX,
 	requiredCapability,
 	separatorFor,
 	publishesInstrumental,
 	reSeparates,
 	waitsForTurn,
-	inTurn,
 	inheritsProcess,
 	hasCapableWorker,
 	settingsFor,
@@ -104,51 +98,6 @@ import {
 import { waitPhrase } from '../../phrasing/process-phrasing';
 import { WorkerTests } from './worker-test';
 import { guarded } from '../guarded';
-
-/** The stem files a song names now, the keys made from them included (#4514). */
-function stemRefsOf(m: Media | undefined): string[] {
-	return [m?.instrumentalRef, m?.vocalsRef, m?.guideMixRef, ...liveMadeKeyRefsOf(m)].filter((r): r is string => !!r);
-}
-
-/** The stem files a completion says it wrote, as store refs: a separation's, or a `shift`'s keys. */
-function reportedStemRefs(msg: Extract<WorkerMessage, { type: 'job:complete' }>): string[] {
-	const s = msg.artifacts?.stems;
-	const made = msg.artifacts?.keys?.made;
-	const keys = Array.isArray(made) ? made.flatMap((k) => [k?.instrumental, k?.guideMix]) : [];
-	return [s?.instrumental, s?.vocals, s?.guideMix, ...keys]
-		.map((u) => (typeof u === 'string' ? toRelativeKey(u) : undefined))
-		.filter((r): r is string => !!r);
-}
-
-const STEMS_DIR = 'derived/stems/';
-const LYRICS_DIR = 'derived/lyrics/';
-
-/** The reported refs that are job `jobId`'s own output: in `derived/stems/`, named `<mediaId>-<its tag>-…`. The only
- *  worker-named files core deletes, so a worker cannot point it at another song's files. */
-function ownStemOutput(
-	refs: string[],
-	jobId: string,
-	mediaId?: string,
-	[dir, tagOf] = [STEMS_DIR, stemTagOf]
-): { mediaId: string; ref: string }[] {
-	const tag = stemOutputTag(jobId);
-	return refs.flatMap((ref) => {
-		const name = ref.startsWith(dir) ? ref.slice(dir.length) : '';
-		const owner = name.slice(0, Math.max(0, name.indexOf(`-${tag}`)));
-		// A `shift` job's files carry its tag and the key (`isShiftTagOf`, #4514).
-		const its = owner ? tagOf(owner, name) : null;
-		if (!owner || (mediaId && owner !== mediaId) || !its || (its !== tag && !isShiftTagOf(tag, its))) return [];
-		return [{ mediaId: owner, ref }];
-	});
-}
-
-/** A completion's lyrics documents, as store refs. */
-function reportedLyricsRefs(msg: Extract<WorkerMessage, { type: 'job:complete' }>): string[] {
-	const l = msg.artifacts?.lyrics;
-	return [l?.uri, ...(l?.candidates ?? []).map((c) => c.ref)]
-		.map((u) => toRelativeKey(u))
-		.filter((r): r is string => !!r);
-}
 
 /** Why a job ends when every worker that could run it refused it as an unknown action. */
 const UPDATE_WORKER = 'update the worker to the same version as core';
@@ -294,15 +243,6 @@ export interface WorkerHubDeps {
  *  pathological worker could otherwise stream `job:state` until the process runs out of memory. */
 const TRAIL_CAP = 200;
 
-/**
- * Prefix of the per-model capability token a worker advertises for each separator it can run.
- *
- * Mirrored in the worker's `adapters/zoo.MODEL_CAPABILITY_PREFIX`. Routing a job to a box that has a
- * particular checkpoint needs no new machinery because of this: `planAssignments` already matches one
- * capability string against a worker's list.
- */
-export const MODEL_CAPABILITY_PREFIX = 'stems:model:';
-
 export class WorkerHub {
 	#d: WorkerHubDeps;
 	#config: LeaseConfig;
@@ -329,11 +269,6 @@ export class WorkerHub {
 	};
 	/** #5645: per song, the keys its waiting turns want and since when, so a run of ± taps makes one job. */
 	#keysSince = new Map<string, { keys: string; at: number }>();
-	/** Stem files a re-separation replaced or lost, by song, deleted once the song is out of its turn (`settle`). */
-	#stale = new Map<string, Set<string>>();
-	/** Re-separations that finished while their song was playing: the TV reloads a changed src from 0, so the new
-	 *  stems go in when the turn ends. Mirrored in `held_completions` (`jobs.hold`), so a restart keeps it (#1317). */
-	#held: { job: Job; msg: Extract<WorkerMessage, { type: 'job:complete' }> }[] = [];
 	/** The keys a `shift` was sent, by song and the instrumental it was made from (#4514): a key is asked for once
 	 *  per stems, so one a worker failed or left out is shifted live rather than asked for on every tick. */
 	#keysTried = new Map<string, Set<number>>();
@@ -353,9 +288,15 @@ export class WorkerHub {
 	#leaseless = new Set<string>();
 	/** "Test this worker" (D-15 B8): its frames are taken before any handler here, so a test never touches a job row. */
 	readonly tests: WorkerTests;
+	/** The settle path (`worker-settle.ts`): replaced or lost files, and re-separations held while their song plays. */
+	readonly settlement: Settlement;
 	constructor(deps: WorkerHubDeps) {
 		this.#d = deps;
 		this.#config = deps.config ?? DEFAULT_LEASE_CONFIG;
+		this.settlement = new Settlement(deps, (job, msg) => {
+			this.#applyCompletion(job, msg, this.#ranWith(job));
+			this.#d.onMediaReady?.(job.mediaId);
+		});
 		this.tests = new WorkerTests({
 			toWorker: (workerId, cmd) => deps.toWorker(workerId, cmd),
 			capabilities: (workerId) => deps.registry.get(workerId)?.capabilities ?? null,
@@ -1169,7 +1110,7 @@ export class WorkerHub {
 	/** running → ready (terminal): publish the instrumental, free the slot, reconcile playback. */
 	#onComplete(msg: Extract<WorkerMessage, { type: 'job:complete' }>): void {
 		const job = this.#d.jobs.byId(msg.jobId);
-		if (!this.#owns(job, msg) || job.status !== 'running') return this.#dropCancelled(msg, job); // stale
+		if (!this.#owns(job, msg) || job.status !== 'running') return this.settlement.dropCancelled(msg, job); // stale
 
 		// Verifying spawns ffmpeg and decodes the whole file, so it gates completion ASYNCHRONOUSLY and
 		// re-checks staleness on entry — the reaper can fail this job while the probe is still decoding.
@@ -1219,7 +1160,7 @@ export class WorkerHub {
 	#refuseSilentInstrumental(msg: Extract<WorkerMessage, { type: 'job:complete' }>, ref: string): void {
 		const job = this.#d.jobs.byId(msg.jobId);
 		// Cancelled while its instrumental was checked: its files are named nowhere, as at `#onComplete` (#4784).
-		if (!this.#owns(job, msg) || job.status !== 'running') return this.#dropCancelled(msg, job);
+		if (!this.#owns(job, msg) || job.status !== 'running') return this.settlement.dropCancelled(msg, job);
 		this.#unservableSince.delete(msg.jobId);
 		this.#unknownTo.delete(msg.jobId);
 		this.#d.registry.releaseSlot(msg.workerId, laneOf(job.jobType));
@@ -1236,7 +1177,7 @@ export class WorkerHub {
 				'which measures at or below the silence floor. The song keeps the stems it had.'
 		);
 		// A refused re-separation's files are named nowhere else.
-		if (reSeparates(job.jobType)) this.#retireOwnOutput(msg, job.mediaId);
+		if (reSeparates(job.jobType)) this.settlement.retireOwnOutput(msg, job.mediaId);
 		reportTerminalFailure(updated, 'worker', this.#failureSinks());
 	}
 
@@ -1244,7 +1185,7 @@ export class WorkerHub {
 	 *  is a worker fault a new attempt can fix, and the song keeps whatever it had until one does. */
 	#refuseMissingStems(msg: Extract<WorkerMessage, { type: 'job:complete' }>): void {
 		const job = this.#d.jobs.byId(msg.jobId);
-		if (!this.#owns(job, msg) || job.status !== 'running') return this.#dropCancelled(msg, job); // as above (#4784)
+		if (!this.#owns(job, msg) || job.status !== 'running') return this.settlement.dropCancelled(msg, job); // as above (#4784)
 		console.warn(
 			`[core] refused a completion for media ${job.mediaId}: core cannot find a stem the worker reported ` +
 				`within ${PRESENT_BOUND_MS} ms, so it is not published as ready.`
@@ -1259,125 +1200,11 @@ export class WorkerHub {
 		});
 	}
 
-	/** A completion for a re-separation that was cancelled (song deleted or evicted, or the job superseded, which
-	 *  deletes its row) is ignored, but the files it wrote are named nowhere: they go. */
-	#dropCancelled(msg: Extract<WorkerMessage, { type: 'job:complete' }>, job: Job | null): void {
-		// A job that is still live, or finished, may be another worker's under the same names.
-		const remakes = job && (reSeparates(job.jobType) || job.jobType === 'align-remake' || job.jobType === 'shift');
-		if (job && (job.status === 'ready' || !isTerminalJob(job.status) || !remakes)) return;
-		this.#retireOwnOutput(msg, job?.mediaId);
-		this.#retireOwnLyrics(msg, job?.mediaId);
-	}
-
-	/** A completion's own lyrics documents that its song does not name, retired (`#retire`). */
-	#retireOwnLyrics(msg: Extract<WorkerMessage, { type: 'job:complete' }>, mediaId?: string): void {
-		// Deduped: the lyrics `uri` is also one of its candidates.
-		const refs = [...new Set(reportedLyricsRefs(msg))];
-		for (const own of ownStemOutput(refs, msg.jobId, mediaId, [LYRICS_DIR, lyricsTagOf])) {
-			const m = this.#d.mediaById.get(own.mediaId);
-			const named = [m?.lyricsRef, m?.lyricsOverrideRef, ...(m?.lyricsCandidates ?? []).map((c) => c.ref)];
-			if (!named.includes(own.ref)) this.#retire(own.mediaId, [own.ref]);
-		}
-	}
-
-	/** A completion's own files that its song does not name, retired (`#retire`). */
-	#retireOwnOutput(msg: Extract<WorkerMessage, { type: 'job:complete' }>, mediaId?: string): void {
-		for (const own of ownStemOutput(reportedStemRefs(msg), msg.jobId, mediaId)) {
-			if (!stemRefsOf(this.#d.mediaById.get(own.mediaId)).includes(own.ref)) this.#retire(own.mediaId, [own.ref]);
-		}
-	}
-
-	/** Deletes `refs` once their song is out of its turn: a TV streams a file by range requests while it plays, and
-	 *  preloads it on deck. Each delete is queued behind the song's sidecar write, so `meta/` never names a deleted file. */
-	#retire(mediaId: string, refs: string[]): void {
-		if (refs.length === 0) return;
-		const set = this.#stale.get(mediaId) ?? new Set<string>();
-		for (const ref of refs) set.add(ref);
-		this.#stale.set(mediaId, set);
-		this.#deleteStale();
-	}
-
-	/** Boot: the completions a restart found still held (`jobs.listHeld`), swapped in by `settle` once their song is
-	 *  out of its turn. A row is dropped unless its job is `ready` and its message is that job's `job:complete`. */
-	restoreHeld(): void {
-		for (const row of this.#d.jobs.listHeld()) {
-			const job = this.#d.jobs.byId(row.jobId);
-			let msg: Extract<WorkerMessage, { type: 'job:complete' }> | null;
-			try {
-				msg = JSON.parse(row.message);
-			} catch {
-				msg = null;
-			}
-			const valid = job?.status === 'ready' && msg?.type === 'job:complete' && msg.jobId === row.jobId;
-			if (!job || !msg || !valid) this.#d.jobs.release(row.jobId);
-			else this.#held.push({ job, msg });
-		}
-	}
-
-	/** The output tags whose stem files a song may have on disk that it does not name yet: its running
-	 *  re-separations', and its held completions' (after `restoreHeld`), so the boot sweep spares both. */
-	writingTags(mediaId: string): string[] {
-		const live = (['stems-upgrade', 'stems-remake'] as const)
-			.map((t) => this.#d.jobs.findLive(mediaId, t))
-			.filter((j) => j && !isTerminalJob(j.status));
-		const held = this.#held.filter((h) => h.job.mediaId === mediaId).map((h) => h.job);
-		return [...live, ...held].map((j) => stemOutputTag(j!.id));
-	}
-
-	/** Boot: what a restart left (`staleStemsOnDisk`), deleted when the song is out of its turn. */
-	retireStale(byMedia: ReadonlyMap<string, readonly string[]>): void {
-		for (const [mediaId, refs] of byMedia) this.#retire(mediaId, [...refs]);
-	}
-
-	/** Every tick and on every retire: swap in what was held while its song played, then delete what no song in
-	 *  its turn still needs. */
-	settle(): void {
-		const playing = this.#playingMediaId();
-		const held = this.#held;
-		this.#held = held.filter((h) => h.job.mediaId === playing);
-		for (const h of held) if (h.job.mediaId !== playing) this.#swapHeld(h.job, h.msg);
-		this.#deleteStale();
-	}
-
-	#playingMediaId(): string | undefined {
-		const current = this.#d.currentEntryId?.() ?? null;
-		return current ? this.#d.queueEntries().find((e) => e.id === current)?.mediaId : undefined;
-	}
-
-	#deleteStale(): void {
-		const entries = this.#d.queueEntries();
-		const current = this.#d.currentEntryId?.() ?? null;
-		for (const [mediaId, refs] of this.#stale) {
-			if (inTurn(mediaId, entries, current)) continue;
-			this.#stale.delete(mediaId);
-			// Named again since it was retired (a held completion swapped in by `settle` just before this): it stays. A frame
-			// whose jobId matches no row is retired by its tag alone, and a tag is case-folded (#4786).
-			const m = this.#d.mediaById.get(mediaId);
-			const named = new Set([
-				...stemRefsOf(m),
-				m?.lyricsRef,
-				m?.lyricsOverrideRef,
-				...(m?.lyricsCandidates ?? []).map((c) => c.ref)
-			]);
-			const doomed = [...refs].filter((ref) => !named.has(ref));
-			if (doomed.length === 0) continue;
-			void queueSidecarTask(mediaId, async () => this.#d.deleteRefs?.(doomed));
-		}
-	}
-
-	#swapHeld(job: Job, msg: Extract<WorkerMessage, { type: 'job:complete' }>): void {
-		this.#d.jobs.release(job.id);
-		// Deleted or evicted meanwhile: nothing to swap into, so its files are lost output.
-		if (!this.#d.mediaById.get(job.mediaId)?.instrumentalRef) return this.#retireOwnOutput(msg, job.mediaId);
-		this.#applyCompletion(job, msg, this.#ranWith(job));
-		this.#d.onMediaReady?.(job.mediaId);
-	}
-
 	/** The completion body proper, reached once the reported instrumental is not measurably silent. */
 	#completeVerified(msg: Extract<WorkerMessage, { type: 'job:complete' }>): void {
 		const job = this.#d.jobs.byId(msg.jobId);
 		// Stale: cancelled (or reaped) while its instrumental was checked, so its files go, as at `#onComplete` (#4784).
-		if (!this.#owns(job, msg) || job.status !== 'running') return this.#dropCancelled(msg, job);
+		if (!this.#owns(job, msg) || job.status !== 'running') return this.settlement.dropCancelled(msg, job);
 		this.#unservableSince.delete(msg.jobId); // terminal — prune any stale unservable tracking
 		// MUST precede `complete`, which seals the attempt row; a sealed row is never written again.
 		this.#d.attempts?.reportFacts(msg.jobId, {
@@ -1394,17 +1221,17 @@ export class WorkerHub {
 		// What THIS job ran with on its worker, so a Mac's melband is ranked as melband and queues no tied upgrade (#4060).
 		const settings = this.#ranWith(job);
 		this.#sentPair.delete(job.id);
-		// Evicted meanwhile (#4029), as in #swapHeld: publishing would call an unmade song made, so its files are lost output.
+		// Evicted meanwhile (#4029), as in `Settlement`'s swap: publishing would call an unmade song made, so its files are lost output.
 		const remakes = reSeparates(job.jobType) || job.jobType === 'align-remake';
 		const gone = remakes && !this.#d.mediaById.get(job.mediaId)?.instrumentalRef;
-		const hold = !gone && reSeparates(job.jobType) && this.#playingMediaId() === job.mediaId;
+		const hold = !gone && reSeparates(job.jobType) && this.settlement.playingMediaId() === job.mediaId;
 		const updated = hold
 			? this.#d.jobs.completeHeld(msg.jobId, JSON.stringify(msg), this.#d.now())
 			: this.#d.jobs.complete(msg.jobId, this.#d.now());
-		if (hold) this.#held.push({ job, msg });
+		if (hold) this.settlement.hold(job, msg);
 		else if (gone) {
-			this.#retireOwnOutput(msg, job.mediaId);
-			this.#retireOwnLyrics(msg, job.mediaId);
+			this.settlement.retireOwnOutput(msg, job.mediaId);
+			this.settlement.retireOwnLyrics(msg, job.mediaId);
 		} else this.#applyCompletion(job, msg, settings);
 		cleanJobWork(msg.jobId);
 		// Follow-ups enqueue AFTER cleanJobWork, so each gets its own scratch dir.
@@ -1494,8 +1321,8 @@ export class WorkerHub {
 		if (job.jobType === 'align') settleLyricsGate(job.mediaId, this.#d.mediaById);
 		this.#d.persistMedia?.(job.mediaId);
 		// After the persist, so each delete queues behind the sidecar write it makes.
-		this.#retire(job.mediaId, replaced);
-		if (lost) this.#retireOwnOutput(msg, job.mediaId);
+		this.settlement.retire(job.mediaId, replaced);
+		if (lost) this.settlement.retireOwnOutput(msg, job.mediaId);
 		// Not held for the turn: the TV reads a lyrics document whole, once, and swaps a changed one in at a gap.
 		const doomed = staleLyrics;
 		if (doomed.length > 0) void queueSidecarTask(job.mediaId, async () => this.#d.deleteRefs?.(doomed));
@@ -1522,10 +1349,10 @@ export class WorkerHub {
 		if (files.length) void queueSidecarTask(job.mediaId, async () => this.#d.deleteRefs?.(files));
 		const made = done && { from: done.from, made: ours.filter((k) => wanted.has(k.key)) };
 		const { applied, displaced } = m && made?.made.length ? applyMadeKeys(m, made) : { applied: false, displaced: [] };
-		if (!applied) return this.#retireOwnOutput(msg, job.mediaId);
+		if (!applied) return this.settlement.retireOwnOutput(msg, job.mediaId);
 		this.#d.persistMedia?.(job.mediaId);
-		this.#retire(job.mediaId, displaced);
-		this.#retireOwnOutput(msg, job.mediaId); // anything it reported and the song does not name
+		this.settlement.retire(job.mediaId, displaced);
+		this.settlement.retireOwnOutput(msg, job.mediaId); // anything it reported and the song does not name
 		this.#d.onKeysMade?.(job.mediaId);
 	}
 

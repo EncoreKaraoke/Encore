@@ -53,7 +53,7 @@ export function reaperTick(app: () => EncoreApp): () => void {
 		// Before dispatch, so a key set on On deck reaches a worker on this tick (#4514).
 		a.workerHub.makeKeys();
 		a.workerHub.dispatch();
-		a.workerHub.settle();
+		a.workerHub.settlement.settle();
 		sweepDeadTurns();
 		const now = a.now();
 		if (now - lastAttemptPrune >= ATTEMPT_PRUNE_EVERY_MS) {

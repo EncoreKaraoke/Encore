@@ -259,7 +259,13 @@ export function dispatchSettings(settings: Pick<EffectiveSettings, 'profile'>): 
 	return { ...processSettingsOf(settings.profile), defaultEngine: engine, defaultModel: model };
 }
 
-/** Mirrored in the worker's `adapters/zoo.MODEL_CAPABILITY_PREFIX`. */
+/**
+ * Prefix of the per-model capability token a worker advertises for each separator it can run.
+ *
+ * Mirrored in the worker's `adapters/zoo.MODEL_CAPABILITY_PREFIX`. Routing a job to a box that has a
+ * particular checkpoint needs no new machinery because of this: `planAssignments` already matches one
+ * capability string against a worker's list.
+ */
 export const MODEL_CAPABILITY_PREFIX = 'stems:model:';
 
 export function modelCapability(token: string): string {

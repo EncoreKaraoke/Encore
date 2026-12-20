@@ -61,12 +61,12 @@ test('a turn that starts because its song became ready enters its intro when its
 	app.jobs.accept(job.id, null, app.now());
 	const done = { type: 'job:complete', workerId: 'w1', jobId: job.id, artifacts: { stems: {} } };
 	app.jobs.completeHeld(job.id, JSON.stringify(done), app.now());
-	app.workerHub.restoreHeld();
+	app.workerHub.settlement.restoreHeld();
 
 	// Fake timers, so the countdown's own timer does not outlive the test.
 	jest.useFakeTimers();
 	try {
-		app.workerHub.settle();
+		app.workerHub.settlement.settle();
 		expect(app.state.playback.currentEntryId).toBe('q1');
 		expect(app.state.playback.isPlaying).toBe(false);
 		expect(app.state.playback.introUntil).toBeGreaterThan(app.now());
