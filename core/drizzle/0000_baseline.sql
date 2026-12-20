@@ -128,6 +128,7 @@ CREATE TABLE `job_attempts` (
 	`warm_separator` integer,
 	`asr_threads` integer,
 	`asr_batch` integer,
+	`asr_engine` text,
 	`warmup` integer,
 	FOREIGN KEY (`media_id`) REFERENCES `media`(`id`) ON UPDATE no action ON DELETE cascade
 );

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "01185553-59f4-4b12-82aa-1c65567d906f",
+  "id": "d9e307bf-fd8f-429e-ad62-b736f7f8bfe8",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account_merges": {
@@ -907,6 +907,13 @@
         "asr_batch": {
           "name": "asr_batch",
           "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "asr_engine": {
+          "name": "asr_engine",
+          "type": "text",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false

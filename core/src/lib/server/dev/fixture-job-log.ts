@@ -58,6 +58,7 @@ type Profile = Pick<
 	| 'warmSeparator'
 	| 'asrThreads'
 	| 'asrBatch'
+	| 'asrEngine'
 	| 'warmup'
 	| 'handSet'
 >;
@@ -73,6 +74,7 @@ const PROFILES: Record<string, Profile> = {
 		warmSeparator: true,
 		asrThreads: 4,
 		asrBatch: 8,
+		asrEngine: 'whisper',
 		warmup: true,
 		handSet: ''
 	},
@@ -84,6 +86,7 @@ const PROFILES: Record<string, Profile> = {
 		warmSeparator: false,
 		asrThreads: 4,
 		asrBatch: 4,
+		asrEngine: 'whisper',
 		warmup: false,
 		handSet: 'demucsJobs,asrBatch'
 	},
@@ -95,6 +98,7 @@ const PROFILES: Record<string, Profile> = {
 		warmSeparator: null,
 		asrThreads: null,
 		asrBatch: null,
+		asrEngine: null,
 		warmup: null,
 		handSet: null
 	}

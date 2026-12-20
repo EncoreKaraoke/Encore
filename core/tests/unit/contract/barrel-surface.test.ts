@@ -40,6 +40,7 @@ const EXPECTED = [
 	'banKey',
 	'namesTitle',
 	'ASR_COMPUTE_TYPES',
+	'ASR_ENGINES',
 	'ASR_MODELS',
 	'ATTEMPT_OUTCOMES',
 	'AXIS_HIGH_MIDI',

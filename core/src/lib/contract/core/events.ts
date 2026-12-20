@@ -245,6 +245,7 @@ export type WorkerMessage =
 			asrCompute?: unknown;
 			asrThreads?: unknown;
 			asrBatch?: unknown;
+			asrEngine?: unknown;
 			warmup?: unknown;
 			warmSeparator?: unknown;
 			handSet?: unknown;
@@ -417,6 +418,8 @@ export interface WorkerProfile {
 	/** whisper's CTranslate2 threads, and how many voice segments it decodes at once. */
 	asrThreads?: number;
 	asrBatch?: number;
+	/** The engine behind the default ASR, one of `ASR_ENGINES` (#5700). */
+	asrEngine?: string;
 	/** Whether the worker loads its models right after boot. */
 	warmup?: boolean;
 	/** Whether torch demucs stays loaded between songs, so a stems attempt skips the model load. */
@@ -437,6 +440,7 @@ export const PROFILE_SETTINGS = [
 	'asrCompute',
 	'asrThreads',
 	'asrBatch',
+	'asrEngine',
 	'warmup',
 	'warmSeparator',
 	'roformerDevice'
@@ -445,6 +449,9 @@ export type ProfileSetting = (typeof PROFILE_SETTINGS)[number];
 
 /** Mirrors the worker's `config.ASR_COMPUTE_TYPES`; anything else is dropped. */
 export const ASR_COMPUTE_TYPES = ['float32', 'float16', 'bfloat16', 'int8', 'int8_float16', 'int8_float32'] as const;
+
+/** Mirrors the worker's `config.ASR_ENGINES`; anything else is dropped. */
+export const ASR_ENGINES = ['whisper', 'cohere'] as const;
 
 /** The stage names core stores from `job:complete`'s `stages`: the coarse progress stages, the worker's timed steps
  *  (`stage_clock`, #1357), `fetch` for a fetch job, and `other`, where core sums a name it does not know. */
