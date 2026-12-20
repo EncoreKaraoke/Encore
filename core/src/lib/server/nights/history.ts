@@ -10,6 +10,7 @@ import type { NightsDeps } from './deps';
 import type { StoredSinger } from '../singers/repository';
 import { songOf } from '../realtime/room-snapshot';
 import { heldWithoutMaker } from '../songs/held';
+import { withArt } from '../songs/art';
 import { recapNow } from './recap';
 import type { HistoryOwner, Night, Performance } from './repository';
 import { zoneOrServer } from './year';
@@ -44,7 +45,7 @@ const placeOf = (n: Night) => n.place || en.you.nights.placeUnknown;
 function songFor(app: NightsDeps, id: string): Song {
 	const m = app.mediaById.get(id);
 	return m
-		? heldWithoutMaker(songOf(m), app.workerHub.canMake())
+		? withArt(m, heldWithoutMaker(songOf(m), app.workerHub.canMake()))
 		: {
 				id,
 				title: '',
