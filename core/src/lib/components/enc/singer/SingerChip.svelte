@@ -52,7 +52,16 @@
 	style="--c: {colour}"
 	data-slot={person.slot}
 >
-	<Avatar tag="i" aria-hidden="true" person={person} size={DISC[size]} text={TEXT[size]} away={away} blank={blank} />
+	<Avatar
+		tag="i"
+		inherit
+		aria-hidden="true"
+		person={person}
+		size={DISC[size]}
+		text={TEXT[size]}
+		away={away}
+		blank={blank}
+	/>
 	<!-- Less text (lean G-01): a blank chip is the swatch alone, with no name to read: the field's label says it (#5195). -->
 	{#if !blank}<span class="name">{name}</span>{/if}
 	{#if away}<span class="away-word">{t.singer.away}</span>{/if}

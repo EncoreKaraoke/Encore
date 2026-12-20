@@ -19,6 +19,9 @@
 		/** The name for screen readers; the initial is then hidden from them. */
 		name?: string;
 		tag?: 'span' | 'i';
+		/** Take the colour (`--c`) from the parent that already paints it (the singer chip, the intro's ring), so the
+		 *  colour stays on the element that carries the name. */
+		inherit?: boolean;
 	}
 
 	let {
@@ -29,6 +32,7 @@
 		blank = false,
 		name,
 		tag = 'span',
+		inherit = false,
 		class: cls = '',
 		...rest
 	}: AvatarProps = $props();
@@ -40,7 +44,7 @@
 	{...rest}
 	class={['avatar', cls]}
 	data-away={away ? '' : undefined}
-	style:--c={slotColour(person.slot)}
+	style:--c={inherit ? undefined : slotColour(person.slot)}
 	style:--avatar-size={size}
 	style:--avatar-text={text}
 >

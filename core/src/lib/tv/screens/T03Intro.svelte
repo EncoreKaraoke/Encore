@@ -231,6 +231,7 @@
 	<span class="ring" class:away={view.calling} style:--c={slotColour(p.slot)} {@attach ringFlicker}
 		><Avatar
 			person={p}
+			inherit
 			class="dot"
 			size={view.kind === 'duet' ? 'calc(var(--enc-space-4xl) * 0.85)' : 'min(calc(var(--enc-space-4xl) * 1.3), 19vh)'}
 			text={view.kind === 'duet'
