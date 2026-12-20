@@ -163,6 +163,8 @@ interface MediaEl {
 	volume: number;
 	currentTime: number;
 	duration: number;
+	/** Played to its end: the turn it held is over, whatever entry the server names by now. */
+	ended: boolean;
 	decoded: number | null;
 	error: { code: number; message: string } | null;
 }
@@ -606,6 +608,7 @@ async function readTv(page: Page): Promise<TvState> {
 			volume: el.volume,
 			currentTime: el.currentTime,
 			duration: el.duration,
+			ended: el.ended,
 			decoded: (el as HTMLMediaElement & { webkitAudioDecodedByteCount?: number }).webkitAudioDecodedByteCount ?? null,
 			error: el.error ? { code: el.error.code, message: el.error.message } : null
 		}));
@@ -968,6 +971,10 @@ function checkI1(w: Room, lastInput: InputName): Violation | null {
 	// to the new turn, which then rightly starts at 0. The last T-04 sample is kept, so the next one is checked against it.
 	if (w.tv.screen !== 'T-04')
 		return skip('I1', "the TV is not on T-04, so its element still holds the last song's playhead");
+	// #5944: the server is read before the TV, so as a turn ends into a repeat of its song the server can already
+	// name the next entry while the element (same src) still sits at the old one's end. Not booked to either turn.
+	if (w.master.ended)
+		return skip('I1', 'the master played to its end: it holds the finished turn, not the current one');
 	const t = w.master.currentTime;
 	const id = w.current?.id ?? null;
 	const prev = lastPos;
