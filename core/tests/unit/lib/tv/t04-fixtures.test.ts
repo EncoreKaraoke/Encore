@@ -2,7 +2,8 @@
 // run's T-04 pairs (tests/parity/pairs.spec.ts).
 import { expect, test } from 'bun:test';
 import type { RoomSettings } from '$lib/contract/settings';
-import { buildFixture, fixtureLyricDoc } from '$lib/server/dev/fixtures';
+import { buildFixture } from '$lib/server/dev/fixtures';
+import { fixtureLyricDoc } from '$lib/server/dev/fixture-tv-states';
 import { gapsOf, spansOf } from '$lib/lyric-gaps';
 import type { Moment, STATES } from '$lib/server/dev/fixture-registry';
 

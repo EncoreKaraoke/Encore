@@ -3,7 +3,7 @@
 import { expect, test } from 'bun:test';
 import type { LyricDoc, TvSnapshot } from '$lib/contract';
 import { lyricsOfDoc, nowViewOf, playheadClock, stageRoomOf, turnViewOf } from '$lib/tv/screens/t04';
-import { fixtureLyricDoc } from '$lib/server/dev/fixtures';
+import { fixtureLyricDoc } from '$lib/server/dev/fixture-tv-states';
 import { buildLines, splitRows } from '$lib/tv/stage/lyricsEngine';
 import { lyricDocFor } from '$lib/server/tv/lyric-doc';
 
