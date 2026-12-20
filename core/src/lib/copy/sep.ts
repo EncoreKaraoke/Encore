@@ -2,9 +2,10 @@
 // the line may only break after it, so a wrapped line never starts with a dot. On the phone's own lines, `DotLine`
 // draws the dots instead (DL-BLD-78), so none is left at a line's end either. The characters and their split live in
 // `$lib/text/dots`, which DotLine, a shared part, reads too (#5852 layers).
-import { SEP, SPACED } from '$lib/text/dots';
+// Relative, as server.ts loads this file at runtime with no SvelteKit aliases.
+import { SEP, SPACED } from '../text/dots';
 
-export { SEP, splitDots } from '$lib/text/dots';
+export { SEP, splitDots } from '../text/dots';
 
 /** Joins the parts that are there with SEP. */
 export const dots = (...parts: (string | false | null | undefined)[]): string => parts.filter(Boolean).join(SEP);
