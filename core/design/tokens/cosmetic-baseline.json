@@ -119,6 +119,10 @@
 	"src/lib/components/enc/browse-tile/BrowseTile.svelte": {
 		"line height": 1
 	},
+	"src/lib/components/enc/chip/Chip.svelte": {
+		"line height": 1,
+		"glow mix": 1
+	},
 	"src/lib/components/enc/columns/Columns.svelte": {
 		"gradient": 1
 	},
@@ -185,10 +189,6 @@
 	},
 	"src/lib/tv/chips/TvBubbles.svelte": {
 		"shadow": 1
-	},
-	"src/lib/tv/chips/TvChip.svelte": {
-		"line height": 1,
-		"glow mix": 1
 	},
 	"src/lib/tv/extras/beat-visualizer/VizCanvas.svelte": {
 		"glow mix": 1
@@ -258,9 +258,6 @@
 		"opacity": 5,
 		"duration": 1,
 		"easing": 1
-	},
-	"src/lib/tv/stage/CheerChip.svelte": {
-		"line height": 1
 	},
 	"src/lib/tv/stage/CheerLayer.svelte": {
 		"opacity": 1

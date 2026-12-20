@@ -13,7 +13,8 @@
 	import DotLine from '$lib/components/enc/DotLine.svelte';
 	import { toast } from '$lib/ui/toast';
 	import { roomStatus } from '../room-status';
-	import ConnChip from '$lib/components/enc/disclosure/ConnChip.svelte';
+	import Tag from '$lib/components/enc/tag/Tag.svelte';
+	import Wifi from '$lib/components/enc/icons/Wifi.svelte';
 
 	interface Props {
 		open: boolean;
@@ -134,13 +135,15 @@
 	<header class="head" class:phone={!wide} data-region="sheet-head">
 		<!-- The prototype's `.sh .t`: the subtitle sits under the title, beside the ×. -->
 		<div class="t">
+			<!-- eslint-disable svelte/no-useless-mustaches -- a block trims a bare space, so the gap before the tag is a string -->
 			<Prim.Title bind:ref={heading} id={titleId} level={2} tabindex={-1} class="title"
 				>{title}{#if tag}{' '}{@render tag()}{/if}</Prim.Title
 			>
+			<!-- eslint-enable svelte/no-useless-mustaches -->
 			{#if subtitle}<Prim.Description class="enc-sheet-sub"><DotLine text={subtitle} /></Prim.Description>{/if}
 		</div>
 		<!-- S-01 R5-90 (#4983): the scrim covers the page's banner, so the head says Reconnecting… itself. -->
-		{#if offline}<span class="conn"><ConnChip offline label={t.state.conn.chip} /></span>{/if}
+		{#if offline}<span class="conn"><Tag variant="warn" icon={Wifi} label={t.state.conn.chip} /></span>{/if}
 		<!-- After the title in the DOM, first on screen: the focus order is title, ‹, × (S-06 §6, H-05 §6). -->
 		{#if withLead && back}
 			<button type="button" class="x back" aria-label={back.label} disabled={busy} onclick={back.onclick}

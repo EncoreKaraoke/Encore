@@ -33,6 +33,16 @@ describe('structure:count', () => {
 		expect(handFooter('{#snippet footer()}<Button />{/snippet}')).toBe(true);
 	});
 
+	test('a chip on the Chip part or the Tag is a use, not a copy; the part itself is not counted', () => {
+		const text: Record<string, string> = {
+			'src/lib/tv/TvChip.svelte': "import Chip from '$lib/components/enc/chip/Chip.svelte';",
+			'src/lib/admin/StatusChip.svelte': "import Tag from '$lib/components/enc/tag/Tag.svelte';",
+			'src/lib/components/enc/chip/Chip.svelte': '<span class="chip"></span>',
+			'src/lib/tv/OwnChip.svelte': '<span class="chip"></span>'
+		};
+		expect(countCopies(Object.keys(text), (f: string) => text[f]).chips).toBe(1);
+	});
+
 	test('layers count flagged files and imports, and ignore other rules', () => {
 		const at = (f: string) => resolve(core, f);
 		const layer = { ruleId: 'encore-layers/imports' };

@@ -6,7 +6,8 @@
 <script lang="ts">
 	import { t } from '$lib/copy';
 	import { Button } from '$lib/components/ui/button';
-	import ConnChip from './ConnChip.svelte';
+	import Tag from '../tag/Tag.svelte';
+	import Wifi from '../icons/Wifi.svelte';
 	import CountdownChip from './CountdownChip.svelte';
 	import InfoPop from './InfoPop.svelte';
 
@@ -23,7 +24,7 @@
 		<Button variant="secondary" offline>{t.playlist.row.add}</Button>
 	</div>
 	<div class="row">
-		<ConnChip offline label={t.state.conn.chip} />
+		<Tag variant="warn" icon={Wifi} label={t.state.conn.chip} />
 		<CountdownChip expiresAt={expiresAt} label={t.state.expiresIn} />
 	</div>
 </div>

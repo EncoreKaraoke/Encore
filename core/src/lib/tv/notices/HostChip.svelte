@@ -9,6 +9,7 @@
 	import { personInitial, slotColour } from '$lib/components/enc/singer/singer';
 	import Host from '$lib/components/enc/icons/Host.svelte';
 	import Lock from '$lib/components/enc/icons/Lock.svelte';
+	import Chip from '$lib/components/enc/chip/Chip.svelte';
 
 	interface HostChipProps {
 		host: PersonView | null;
@@ -26,12 +27,12 @@
 
 {#if host && lockOnly}
 	{#if chipLocks(locks).length}
-		<span class="host" data-host data-lock-only role="img" aria-label={lockLine}
-			><Lock class="icon" aria-hidden="true" /></span
+		<Chip surface="tv" bare class="host" data-host="" data-lock-only="" role="img" aria-label={lockLine}
+			><Lock class="icon" aria-hidden="true" /></Chip
 		>
 	{/if}
 {:else if host}
-	<span class="host" data-host>
+	<Chip surface="tv" bare class="host" data-host="">
 		<Host class="icon" aria-hidden="true" />
 		<span class="avatar" aria-hidden="true" style:--c={slotColour(host.slot)}>{personInitial(host)}</span>
 		<span class="who"><b><bdi class="nm">{host.firstName}</bdi></b>{isHost}</span>
@@ -39,20 +40,11 @@
 			<Lock class="icon" aria-hidden="true" />
 			{#if sayLocks}<span class="locks">{lockLine}</span>{/if}
 		{/if}
-	</span>
+	</Chip>
 {/if}
 
 <style>
-	.host {
-		display: inline-flex;
-		flex: none;
-		align-items: center;
-		gap: var(--enc-space-xs);
-		color: var(--enc-color-text-secondary);
-		font-size: var(--enc-font-size-tv960-secondary);
-		white-space: nowrap;
-	}
-	.host :global(.icon) {
+	:global(.chip.host .icon) {
 		inline-size: 1.25rem;
 		block-size: 1.25rem;
 		flex: none;
