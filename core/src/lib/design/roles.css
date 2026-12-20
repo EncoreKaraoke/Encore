@@ -1,0 +1,33 @@
+/* Roles made of several tokens, which tokens.json can't hold as one value: patterns and a computed line box (#5851).
+   Screens use these names; the primitives and stops live here, in the token layer. */
+:root {
+	/* A waiting segment in the admin's stacked bars: strong-line and raised stripes. */
+	--enc-pattern-wait: repeating-linear-gradient(
+		135deg,
+		var(--enc-color-border-strong) 0 0.2rem,
+		var(--enc-color-surface-raised) 0.2rem 0.4rem
+	);
+	/* A failed segment or column: error and error-plate stripes. */
+	--enc-pattern-failed: repeating-linear-gradient(
+		135deg,
+		var(--enc-color-status-error-fg) 0 0.2rem,
+		var(--enc-color-status-error-plate) 0.2rem 0.4rem
+	);
+	/* The stock skeleton's sweep: four times its box, so only its position moves. */
+	--enc-pattern-skeleton: linear-gradient(
+		90deg,
+		var(--enc-color-surface-raised) 25%,
+		var(--enc-color-surface-pressed) 37%,
+		var(--enc-color-surface-raised) 63%
+	);
+	/* A song with no cover: a record's label on its grooves. */
+	--enc-pattern-record:
+		radial-gradient(circle at 50% 50%, var(--enc-color-surface-base) 0 18%, transparent 19%),
+		repeating-radial-gradient(
+			circle at 50% 50%,
+			var(--enc-color-room-groove-1) 0 var(--enc-space-3xs),
+			var(--enc-color-room-groove-2) var(--enc-space-3xs) var(--enc-space-2xs)
+		);
+	/* One line of phone body text, as a length, for smaller text that keeps the row's line height. */
+	--enc-line-box-phone-body: calc(var(--enc-font-size-phone-body) * var(--enc-font-line-height-body));
+}

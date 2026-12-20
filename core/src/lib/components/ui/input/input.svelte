@@ -85,6 +85,6 @@
 	}
 	.encore-field:disabled {
 		cursor: not-allowed;
-		opacity: 0.5;
+		opacity: var(--enc-opacity-disabled);
 	}
 </style>

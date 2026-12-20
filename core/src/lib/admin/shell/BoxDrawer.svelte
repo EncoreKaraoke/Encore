@@ -188,7 +188,7 @@
 		width: var(--enc-size-icon-lg);
 		height: var(--enc-size-icon-lg);
 		border-radius: var(--enc-radius-sm);
-		background: var(--enc-color-ink-1);
+		background: var(--enc-color-surface-sunken);
 		font-size: var(--enc-font-size-phone-min);
 		font-weight: var(--enc-font-weight-bold);
 	}
@@ -206,7 +206,7 @@
 		display: block;
 		height: var(--enc-space-3xs);
 		border-radius: var(--enc-radius-pill);
-		background: var(--enc-color-ink-1);
+		background: var(--enc-color-surface-sunken);
 		overflow: hidden;
 	}
 	.meter span {
@@ -216,7 +216,7 @@
 	}
 	.meter.busy span {
 		width: 30%;
-		animation: busy 1.6s ease-in-out infinite alternate;
+		animation: busy var(--enc-motion-duration-busy) var(--enc-motion-easing-hum) infinite alternate;
 	}
 	@keyframes busy {
 		to {
@@ -227,7 +227,7 @@
 		.meter.busy span {
 			animation: none;
 			width: 100%;
-			opacity: 0.4;
+			opacity: var(--enc-opacity-dim);
 		}
 	}
 	.card {

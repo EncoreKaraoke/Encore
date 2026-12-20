@@ -282,10 +282,10 @@
 		border-radius: var(--enc-radius-md);
 		background: var(--enc-color-surface-base);
 		overflow: hidden;
-		transition: opacity var(--enc-motion-duration-fast, 0.15s);
+		transition: opacity var(--enc-motion-duration-dim);
 	}
 	.list.dim {
-		opacity: 0.6;
+		opacity: var(--enc-opacity-muted);
 	}
 	.list li {
 		display: flex;

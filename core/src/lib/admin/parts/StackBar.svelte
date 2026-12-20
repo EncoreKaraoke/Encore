@@ -97,11 +97,7 @@
 		border-left: var(--enc-border-hairline) solid var(--enc-color-bg);
 	}
 	.seg[data-k='wait'] {
-		background: repeating-linear-gradient(
-			135deg,
-			var(--enc-color-line-2) 0 0.2rem,
-			var(--enc-color-surface-raised) 0.2rem 0.4rem
-		);
+		background: var(--enc-pattern-wait);
 		color: var(--enc-color-text-primary);
 	}
 	.seg[data-k='fetch'] {

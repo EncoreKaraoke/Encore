@@ -161,7 +161,7 @@
 		font-size: var(--enc-font-size-phone-label);
 		font-weight: var(--enc-font-weight-bold);
 		font-stretch: condensed;
-		line-height: 1.1;
+		line-height: var(--enc-font-line-height-sign);
 	}
 	.ovl :global(svg) {
 		width: var(--enc-size-tap);
@@ -170,7 +170,7 @@
 	.success .plate {
 		border-color: var(--enc-color-status-ok-fg);
 		--enc-glow-color: var(--enc-color-status-ok-fg);
-		animation: flicker-on var(--enc-motion-duration-ui) steps(1) both;
+		animation: enc-flicker-on var(--enc-motion-duration-ui) steps(1) both;
 	}
 	.success .ovl {
 		background: var(--enc-color-status-ok-plate);
@@ -259,27 +259,6 @@
 		border: var(--enc-border-tube) solid var(--enc-color-accent-add);
 		border-right-color: transparent;
 		animation: spin var(--enc-motion-duration-spin) linear infinite;
-	}
-	@keyframes flicker-on {
-		0% {
-			opacity: 0.1;
-		}
-		8% {
-			opacity: 1;
-		}
-		12% {
-			opacity: 0.2;
-		}
-		20% {
-			opacity: 1;
-		}
-		24% {
-			opacity: 0.4;
-		}
-		30%,
-		100% {
-			opacity: 1;
-		}
 	}
 	@keyframes spin {
 		to {

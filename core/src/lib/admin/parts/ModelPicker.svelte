@@ -138,7 +138,7 @@
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-phone-small);
 		/* admin.css `.setr .tx > small`. */
-		line-height: 1.35;
+		line-height: var(--enc-font-line-height-hint);
 	}
 	/* admin.css `.setr.missing`: the warn plate, ringed inside, its helper in the warn colour. */
 	.row.missing,

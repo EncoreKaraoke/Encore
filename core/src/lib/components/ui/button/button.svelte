@@ -10,7 +10,7 @@
 		// `break-word`, not `anywhere`: a button is at least its longest word wide, so a row wraps or the button grows
 		// before a label breaks inside a word ("I'm read / y", #5221); `max-w-full` keeps a word wider than the
 		// whole column breaking, as the last resort, rather than pushing the page sideways.
-		base: 'inline-flex items-center justify-center gap-sm rounded-pill font-sign font-(--enc-font-weight-bold) font-stretch-condensed text-[length:var(--enc-font-size-phone-label)] leading-[1.1] text-center whitespace-normal [overflow-wrap:break-word] max-w-full min-h-action px-xl py-xs appearance-none border-0 cursor-pointer select-none no-underline transition-transform duration-tap ease-out [&_svg]:size-icon [&_svg]:shrink-0 aria-disabled:cursor-not-allowed aria-disabled:bg-surface-base aria-disabled:text-text-dim aria-disabled:scale-100 aria-disabled:[border:var(--enc-border-line)_dashed_var(--enc-color-border-strong)] [&:is(a)[aria-disabled=true]]:pointer-events-none',
+		base: 'inline-flex items-center justify-center gap-sm rounded-pill font-sign font-(--enc-font-weight-bold) font-stretch-condensed text-[length:var(--enc-font-size-phone-label)] leading-(--enc-font-line-height-sign) text-center whitespace-normal [overflow-wrap:break-word] max-w-full min-h-action px-xl py-xs appearance-none border-0 cursor-pointer select-none no-underline transition-transform duration-tap ease-out [&_svg]:size-icon [&_svg]:shrink-0 aria-disabled:cursor-not-allowed aria-disabled:bg-surface-base aria-disabled:text-text-dim aria-disabled:scale-100 aria-disabled:[border:var(--enc-border-line)_dashed_var(--enc-color-border-strong)] [&:is(a)[aria-disabled=true]]:pointer-events-none',
 		variants: {
 			variant: {
 				primary:
@@ -27,12 +27,12 @@
 			size: {
 				action: 'min-h-action',
 				// The length form, because tailwind-merge reads the named type size as a colour and drops the variant's. A
-				// type size also drops the base's `leading-[1.1]` in tailwind-merge, so each size that sets one sets it again.
-				tall: 'min-h-action-lg text-[length:var(--enc-font-size-phone-title)] leading-[1.1]',
+				// type size also drops the base's `leading-(--enc-font-line-height-sign)` in tailwind-merge, so each size that sets one sets it again.
+				tall: 'min-h-action-lg text-[length:var(--enc-font-size-phone-title)] leading-(--enc-font-line-height-sign)',
 				tap: 'min-h-tap px-md',
 				// The prototype's `.btn.mini`: a 44 px row of small controls, such as Singing's End song and Key and guide.
 				// `!` for the same reason as `icon` below.
-				mini: 'min-h-tap-min! py-[0]! px-md! text-[length:var(--enc-font-size-phone-small)] leading-[1.1]',
+				mini: 'min-h-tap-min! py-[0]! px-md! text-[length:var(--enc-font-size-phone-small)] leading-(--enc-font-line-height-sign)',
 				// `!`: tailwind-merge doesn't know the base's `min-h-action px-xl py-xs`, so it keeps them, and they
 				// made an icon button 48 × 56 where the prototype's is a 48 px circle. Its glyph is the prototype's `.ibtn svg`,
 				// icon-sm, a step under a labelled button's.

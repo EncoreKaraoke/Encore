@@ -80,4 +80,6 @@ It prints the counts per area (phone, TV, admin, components) and compares each f
 
 The counts come from regexes over the text, not a CSS parser, so they are approximate. `scripts/cosmetic-raw.mjs` lists each pattern and what it leaves out.
 
+A value one token can hold becomes a token here, such as `opacity.disabled` or `font.line-height.hint`. Some values are built from several tokens: a striped or record pattern, or a computed line box. Those go in `src/lib/design/roles.css` as `--enc-pattern-*` and `--enc-line-box-*`. Keyframes go in `motion.css`. Screens use only the role names.
+
 The format is the [W3C Design Tokens (DTCG)](https://www.designtokens.org/tr/drafts/format/) format, so design tools that read DTCG can import `tokens.json`.

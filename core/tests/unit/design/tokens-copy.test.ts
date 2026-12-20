@@ -71,20 +71,30 @@ const ADDED_3596 = ['color.line.3', 'color.border.control'];
 // TV-77 (DL-BLD-174, DL-BLD-180, #5501): the sung lyric fill's lighter steps clear 4.5 : 1 on the lyric stage.
 const ADDED_TV77 = ['color.neon.pink.lyric', 'color.hue.tomato-lyric', 'color.text.sung', 'color.text.sung-7'];
 
+// #5851 phase 1: the roles that replace raw values in shared parts and admin, each at the value it replaces. They go
+// upstream with phase 0's Assets sync.
+const ADDED_5851 = [
+	'color.text.dimmed-primary',
+	'color.text.dimmed-secondary',
+	...['sign', 'compact', 'hint'].map((n) => `font.line-height.${n}`),
+	...['busy', 'dim', 'toast-fade'].map((n) => `motion.duration.${n}`),
+	...['disabled', 'muted', 'dim', 'fill'].map((n) => `opacity.${n}`)
+];
+
 // ENC-DS-004 (02 §3, DS-19): the two families now name the self-hosted faces and their fallback aliases.
 const CHANGED_DS_19: Record<string, string[]> = {
 	'font.family.sign': ['Encore Sign', 'Encore Sign Fallback', 'system-ui', 'sans-serif'],
 	'font.family.body': ['Encore Body', 'Encore Body Fallback', 'system-ui', 'sans-serif']
 };
 
-test('02 §2.5: tokens.json is the copy plus exactly the §2.5 tokens, the control edge and the sung fill', async () => {
+test('02 §2.5: tokens.json is the copy plus exactly the §2.5 tokens, the control edge, the sung fill and the #5851 roles', async () => {
 	const { collect } = await import('../../../design/tokens/build.mjs');
 	const read = (p: string) => collect(JSON.parse(readFileSync(p, 'utf8')));
 	const copied = read(COPIED);
 	const live = read(join(TOKENS, 'tokens.json'));
 	for (const [key, tok] of copied) expect([key, live.get(key)?.value]).toEqual([key, CHANGED_DS_19[key] ?? tok.value]);
 	expect([...live.keys()].filter((k) => !copied.has(k)).sort()).toEqual(
-		[...ADDED_2_5, ...ADDED_3596, ...ADDED_TV77].sort()
+		[...ADDED_2_5, ...ADDED_3596, ...ADDED_TV77, ...ADDED_5851].sort()
 	);
 	expect(live.get('breakpoint.admin')?.value).toBe('60em');
 	expect(live.get('font.size.tv960.body')?.value).toBe('1.5rem');

@@ -95,11 +95,7 @@
 	}
 	/* StackBar's own segment colours. */
 	.k-wait {
-		background: repeating-linear-gradient(
-			135deg,
-			var(--enc-color-line-2) 0 0.2rem,
-			var(--enc-color-surface-raised) 0.2rem 0.4rem
-		);
+		background: var(--enc-pattern-wait);
 	}
 	.k-fetch {
 		background: var(--enc-color-accent-add);

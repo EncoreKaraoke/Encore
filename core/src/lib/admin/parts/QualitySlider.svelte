@@ -88,7 +88,7 @@
 	.help {
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-phone-small);
-		line-height: 1.35;
+		line-height: var(--enc-font-line-height-hint);
 	}
 	/* The prototype's native range: a thin rail, the add accent filled, a small filled thumb. */
 	.qs :global([data-slot='slider']) {

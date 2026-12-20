@@ -549,7 +549,7 @@
 	}
 	/* The numbers are stale; the error and the filters, which still work offline (§5), stay at full opacity. */
 	.body.dim > :global(:not([role='alert'], [data-filter-bar])) {
-		opacity: 0.6;
+		opacity: var(--enc-opacity-muted);
 	}
 	/* The prototype's `.sect` and its header's 3xs inset (admin.css). */
 	.sect {

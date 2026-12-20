@@ -140,7 +140,7 @@
 		font-weight: var(--enc-font-weight-bold);
 		font-size: var(--enc-font-size-phone-title);
 		/* The prototype's `.btile b`. */
-		line-height: 1.1;
+		line-height: var(--enc-font-line-height-sign);
 		font-stretch: condensed;
 		overflow-wrap: anywhere;
 	}
