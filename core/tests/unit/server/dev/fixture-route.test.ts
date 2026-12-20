@@ -16,17 +16,9 @@ import { heldRead, heldUnlessFixture } from '$lib/server/fixture-fault';
 import { fixtureTv, type FixtureTv } from '$lib/server/fixture-tv';
 import { getApp } from '$lib/server/app';
 import { tvLyricsUrl } from '$lib/server/tv/tv-snapshot';
-import {
-	buildFixture,
-	EXPIRED_CODE,
-	fixtureMeHasTurn,
-	LONG63,
-	parseFixtureRequest,
-	reactionBursts,
-	ROTATED_CODE,
-	STRESS_NAMES,
-	type FixtureRequest
-} from '$lib/server/dev/fixtures';
+import { buildFixture, fixtureMeHasTurn, parseFixtureRequest, type FixtureRequest } from '$lib/server/dev/fixtures';
+import { LONG63, reactionBursts, STRESS_NAMES } from '$lib/server/dev/fixture-people';
+import { EXPIRED_CODE, ROTATED_CODE } from '$lib/server/dev/fixture-tv-states';
 import { fixtureAddAllPreview } from '$lib/server/dev/fixture-lists';
 import { routeEvent } from '../http/route-event';
 

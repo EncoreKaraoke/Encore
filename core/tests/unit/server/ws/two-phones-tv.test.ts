@@ -25,7 +25,7 @@ const { getApp } = await import('$lib/server/app');
 const { createTvChannel } = await import('$lib/server/ws/tv');
 const { createRoomChannel } = await import('$lib/server/ws/room');
 const { handleFixture } = await import('$lib/server/dev/fixture-route');
-const { EXPIRED_CODE, ROTATED_CODE } = await import('$lib/server/dev/fixtures');
+const { EXPIRED_CODE, ROTATED_CODE } = await import('$lib/server/dev/fixture-tv-states');
 const { parseClientFrame } = await import('$lib/contract/socket');
 
 type Frame = { t?: string; rev?: number; room?: RoomSnapshot } & Record<string, unknown>;

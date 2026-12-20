@@ -5,14 +5,9 @@
 import { json, type RequestEvent } from '@sveltejs/kit';
 import { SEE_ALL_SHELVES, type ApiError, type ApiOk, type ErrorCode, type SeeAllShelfId } from '$lib/contract';
 import { getApp } from '$lib/server/app';
-import {
-	buildFixture,
-	fixtureLyricDoc,
-	fixtureMeHasTurn,
-	parseFixtureRequest,
-	reactionBursts,
-	type FixtureRoom
-} from './fixtures';
+import { buildFixture, fixtureMeHasTurn, parseFixtureRequest, type FixtureRoom } from './fixtures';
+import { reactionBursts } from './fixture-people';
+import { fixtureLyricDoc } from './fixture-tv-states';
 import { tvLyricsUrl } from '$lib/server/tv/tv-snapshot';
 import { markFixtureTurn } from '$lib/server/fixture-turn';
 import { markFixtureSongs } from '$lib/server/fixture-songs';
