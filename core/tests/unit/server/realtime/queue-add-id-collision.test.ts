@@ -9,7 +9,8 @@
 // end-to-end through the real validateCommand + handleQueueCommand + AuthoritativeState.
 import { test, expect } from 'bun:test';
 import { quietOutbox } from '$lib/server/ports/room-outbox';
-import { validateCommand, handleQueueCommand, type HubDeps } from '$lib/server/realtime/hub';
+import { handleQueueCommand, type HubDeps } from '$lib/server/realtime/hub';
+import { validateCommand } from '$lib/server/realtime/queue-refusals';
 import { AuthoritativeState } from '$lib/server/state/store';
 import type { Media, QueueEntry, ClientCommand, ServerEvent } from '$lib/contract';
 import { EMPTY_SONG_PROFILE } from '$lib/contract';
@@ -141,7 +142,7 @@ test('CONTROL: a legitimate remove of q1 still fires onEntryRemoved (the process
 	expect(removedCalls[0][0]).toBe('m1'); // m1 lost its claim -> cancelJobsForMedia would run
 });
 
-// The singerId half of hub.ts's identity compare is asserted ONLY here: every collision above also differs on mediaId,
+// The singerId half of queue-refusals.ts's identity compare is asserted ONLY here: every collision above also differs on mediaId,
 // so the mediaId disjunct decides those. The case only singerId rejects is a SAME-MEDIA, DIFFERENT-SINGER collision on a
 // still-'queued' entry — a second guest re-adding the victim's public mediaId under their own singerId, stealing the turn
 // with not even an orphaned process to notice later. Deleting the disjunct reds exactly these two and nothing else.

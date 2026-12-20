@@ -2,7 +2,8 @@
 // sockets as the same singer; leaving from one used to leave the other queuing songs as a guest who had gone home.
 import { test, expect } from 'bun:test';
 import { SingerSockets, type BoundSocket } from '$lib/server/realtime/singer-sockets';
-import { validateCommand, type HubDeps } from '$lib/server/realtime/hub';
+import type { HubDeps } from '$lib/server/realtime/hub';
+import { validateCommand } from '$lib/server/realtime/queue-refusals';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { SingerRepository } from '$lib/server/singers/repository';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';

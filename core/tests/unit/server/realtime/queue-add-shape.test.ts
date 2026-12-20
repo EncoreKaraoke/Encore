@@ -19,7 +19,8 @@
 // (Infinity addedAt / off-enum-or-forged status), re-opening the forged-'playing' hole (a) through the `add` op.
 // The fix rejects all of these at the add arm's seam so nothing bad is ever applied or persisted.
 import { test, expect } from 'bun:test';
-import { validateCommand, handleQueueCommand, type HubDeps } from '$lib/server/realtime/hub';
+import { handleQueueCommand, type HubDeps } from '$lib/server/realtime/hub';
+import { validateCommand } from '$lib/server/realtime/queue-refusals';
 import { AuthoritativeState } from '$lib/server/state/store';
 import type { Media, QueueEntry, ClientCommand, ServerEvent } from '$lib/contract';
 import { EMPTY_SONG_PROFILE } from '$lib/contract';

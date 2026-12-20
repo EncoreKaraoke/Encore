@@ -6,7 +6,8 @@
 import type { DuetQueueOp, QueueEntry } from '../../contract';
 import { perApp } from '../per-app';
 import { heldOnDeck } from '../rotation';
-import { QUEUE_CHANGED, orderingOf, type HubDeps } from './hub';
+import { QUEUE_CHANGED, type HubDeps } from './hub';
+import { orderingOf } from './queue-refusals';
 
 /** One invite, told apart from a later invite on the same turn by its expiry. */
 const inviteKey = (e: QueueEntry) => `${e.id}|${e.duet?.expiresAt ?? ''}`;

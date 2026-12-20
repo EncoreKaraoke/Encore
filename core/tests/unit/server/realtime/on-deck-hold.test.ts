@@ -1,7 +1,8 @@
 // A reorder never silently steals On deck. While a song plays, the room's next playable entry is held
-// against everyone but its owner (hub.ts `entryOpRefusal`, rotation.ts `heldOnDeck`/`stealsHeld`).
+// against everyone but its owner (queue-refusals.ts `entryOpRefusal`, rotation.ts `heldOnDeck`/`stealsHeld`).
 import { test, expect } from 'bun:test';
-import { handleQueueCommand, validateCommand, type HubDeps } from '$lib/server/realtime/hub';
+import { handleQueueCommand, type HubDeps } from '$lib/server/realtime/hub';
+import { validateCommand } from '$lib/server/realtime/queue-refusals';
 import { NOT_YOURS } from '$lib/server/realtime/refusal';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { handlePlayerCommand } from '$lib/server/realtime/player';

@@ -735,7 +735,7 @@ broadcasts never wait on a DB read. The reconciliation model is in `docs/ARCHITE
 - **`roomTopic(roomId)` is the tenancy boundary for broadcasts.** Every event for a room publishes to that
   topic and no other, and the id comes from the internal `rooms.id`. Publishing anywhere else is how one
   room's event reaches another room's clients.
-- **Every command is gated in ONE place**, `validateCommand` in `src/lib/server/realtime/hub.ts`, against
+- **Every command is gated in ONE place**, `validateCommand` in `src/lib/server/realtime/queue-refusals.ts`, against
   the room gate ([The room host](#the-room-host)): `roomRefusal(deps, control)` asks `canRoom()` for the actor
   against the room's opt-in host and its locks. With no host, or no lock on that control, every joined singer
   may; an unjoined socket never may. An admin session grants nothing here (API-07), and a socket never carries one.
@@ -779,7 +779,7 @@ broadcasts never wait on a DB read. The reconciliation model is in `docs/ARCHITE
   whole line (`line.move`, `line.play-next`) is the line's.
 - **The actor identity is resolved from the session cookie at WS upgrade and is never client-supplied.** A
   wire `line.add` carries no singer: the server stamps the socket's own (`line-cmd.ts`), and the hub re-checks
-  that the internal entry's `singerId` MATCHES it (`hub.ts`), or any socket could queue songs as anybody.
+  that the internal entry's `singerId` MATCHES it (`queue-refusals.ts`), or any socket could queue songs as anybody.
 - **`status` is never accepted from the wire.** Only `src/lib/server/realtime/player.ts` applies a status
   change directly. Admitting one from a client lets it forge a second `playing` entry, write an
   off-vocabulary string, or retire a song whose process is still running.

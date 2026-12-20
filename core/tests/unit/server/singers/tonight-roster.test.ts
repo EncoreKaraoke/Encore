@@ -8,7 +8,7 @@ import { PeopleRepository } from '$lib/server/people/repository';
 import { SingerRepository } from '$lib/server/singers/repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { PresenceTracker } from '$lib/server/realtime/presence';
-import { orderingOf } from '$lib/server/realtime/hub';
+import { orderingOf } from '$lib/server/realtime/queue-refusals';
 import { tonightSingers } from '$lib/server/app';
 import type { QueueEntry } from '$lib/contract';
 

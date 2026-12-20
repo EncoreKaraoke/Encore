@@ -1,6 +1,7 @@
 // #3956: every hub refusal carries its D-01 code, so rewording a `reason` can never change the code the phone reads.
 import { expect, test } from 'bun:test';
-import { commandRefusal, runQueueCommand, type HubDeps } from '$lib/server/realtime/hub';
+import { runQueueCommand, type HubDeps } from '$lib/server/realtime/hub';
+import { commandRefusal } from '$lib/server/realtime/queue-refusals';
 import { handlePlayerCommand } from '$lib/server/realtime/player';
 import type { Refusal } from '$lib/server/realtime/refusal';
 import { AuthoritativeState } from '$lib/server/state/store';

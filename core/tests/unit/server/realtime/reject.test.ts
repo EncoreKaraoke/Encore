@@ -1,6 +1,7 @@
 // Bad command -> op:reject{clientOpId,reason} to ORIGINATOR ONLY, no broadcast.
 import { test, expect } from 'bun:test';
-import { handleQueueCommand, validateCommand, type HubDeps } from '$lib/server/realtime/hub';
+import { handleQueueCommand, type HubDeps } from '$lib/server/realtime/hub';
+import { validateCommand } from '$lib/server/realtime/queue-refusals';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { ulid, type ServerEvent, type Media, type ClientCommand } from '$lib/contract';
 import { EMPTY_SONG_PROFILE } from '$lib/contract';

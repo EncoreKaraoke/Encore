@@ -1,7 +1,8 @@
 // guard: the room control (D-02's `line` lock) is about SOMEONE ELSE'S turn. Asking it about a singer's OWN turn
 // would let a locked line refuse them their own song, so ownership is decided before the room is asked.
 import { test, expect } from 'bun:test';
-import { LOCKED_REFUSAL, validateCommand, type HubDeps } from '$lib/server/realtime/hub';
+import type { HubDeps } from '$lib/server/realtime/hub';
+import { LOCKED_REFUSAL, validateCommand } from '$lib/server/realtime/queue-refusals';
 import type { RoomGate } from '$lib/server/rooms/room-gate';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { EMPTY_SONG_PROFILE, type Media, type QueueEntry, type ClientCommand } from '$lib/contract';
