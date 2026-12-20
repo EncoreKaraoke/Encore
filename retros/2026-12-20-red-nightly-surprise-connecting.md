@@ -1,6 +1,6 @@
 # Red nightly on main: the surprise sheet's first pick on a slow socket (Dec 20)
 
-Blameless. No merge since the last green nightly caused it: the race has been in the surprise sheet since it was built (Dec 4), and a slow socket on the nightly runner hit it once.
+Blameless. No merge since the last green nightly caused it: the race has been in the surprise sheet since #2505 built it (Dec 4), and a slow socket on the nightly runner hit it once.
 
 ## What was red
 
@@ -14,9 +14,9 @@ On main's fixture build the pair passed 20 of 20 locally. With the socket's open
 
 ## Fix
 
-The sheet's first pick waits until the phone is no longer `connecting`, then asks the server (D-36). Reconnecting and offline keep the offline pick (G-11-AT-10).
+The sheet's first pick waits until the phone is no longer `connecting`, then asks the server (D-36). Reconnecting and offline keep the offline pick (G-11-AT-10), and an offline "too few" is asked again once the phone is online, so the sheet never sticks on it. `shouldAsk` in `surprise.ts` holds that rule, with a unit test.
 
-A new probe in `surprise.spec.ts` holds the socket back 1.5 s on a cold load and checks the server is asked for the pick: it fails 3 of 3 on main and passes 5 of 5 with the fix. The surprise probes and G-11 at w1024 pass on the fix's fixture build.
+A new probe in `surprise.spec.ts` holds the socket back 1.5 s on a cold load and checks the server is asked for the pick: it fails 3 of 3 on main and passes 5 of 5 with the fix. The surprise probes and G-11 at w1024 (10 of 10) pass on the fix's fixture build.
 
 ## What would have caught it
 

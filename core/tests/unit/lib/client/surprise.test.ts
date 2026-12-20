@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'bun:test';
 import type { Song } from '$lib/contract';
-import { afterAnother, fetchPick, pickOffline } from '$lib/client/surprise/surprise';
+import { afterAnother, fetchPick, pickOffline, shouldAsk } from '$lib/client/surprise/surprise';
 import { t } from '$lib/copy';
 import { SEP } from '$lib/copy/sep';
 
@@ -62,6 +62,20 @@ test('Another with no other song keeps the card showing; with nothing showing, t
 	expect(afterAnother(shown, { error: true })).toEqual({ error: true });
 	expect(afterAnother(null, { empty: true })).toEqual({ empty: true });
 	expect(afterAnother({ empty: true }, { empty: true })).toEqual({ empty: true });
+});
+
+test('#5968: a cold load waits out connecting, and an offline "too few" is asked again once online', () => {
+	// Cold load: nothing asked while connecting, then the first pick once past it, online or not.
+	expect(shouldAsk(null, false, 'connecting')).toBe(false);
+	expect(shouldAsk(null, false, 'online')).toBe(true);
+	expect(shouldAsk(null, false, 'offline')).toBe(true);
+	// An offline empty line is asked again online, once: the server's own answer stands.
+	expect(shouldAsk({ empty: true }, false, 'reconnecting')).toBe(false);
+	expect(shouldAsk({ empty: true }, false, 'online')).toBe(true);
+	expect(shouldAsk({ empty: true }, true, 'online')).toBe(false);
+	// A card showing, or a server error, is never replaced by itself.
+	expect(shouldAsk({ song: song('a') }, false, 'online')).toBe(false);
+	expect(shouldAsk({ error: true }, true, 'online')).toBe(false);
 });
 
 test('G-11 §8: the copy', () => {
