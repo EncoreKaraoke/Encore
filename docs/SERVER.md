@@ -3445,7 +3445,7 @@ stems pair or aligner pin stays.
   - **Never a swap mid-song.** The TV reloads a changed src from 0, so a re-separation that finishes while its
     song is playing is held and swapped in when the turn ends. The held `job:complete` is kept in
     `held_completions` until the swap, written in the same transaction that marks the job `ready`
-    (`jobs.completeHeld`), so a restart during the hold holds it again at boot (`WorkerHub.restoreHeld`, in save
+    (`jobs.completeHeld`), so a restart during the hold holds it again at boot (`Settlement.restoreHeld`, in save
     order, ties broken by job id), the stale sweep spares its files (`writingTags`), and the first tick after the
     turn swaps it in (#1317). A row is dropped unless its job is `ready` and its message is that job's own
     `job:complete` (#1350).

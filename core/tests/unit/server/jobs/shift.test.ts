@@ -167,7 +167,7 @@ test('keys made from stems since replaced are dropped, and their files retired',
 	// Deleted once the song is out of its turn, as any retired stem is.
 	expect(h.deleted).toEqual([]);
 	queue[0]!.status = 'played';
-	h.hub.settle();
+	h.hub.settlement.settle();
 	await queueSidecarTask('m1', async () => {});
 	expect(h.deleted.flat().sort()).toEqual([made(tag, 2).guideMix, made(tag, 2).instrumental].sort());
 });

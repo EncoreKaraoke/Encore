@@ -465,11 +465,11 @@ export function composeApp(): EncoreApp {
 	// A restart drops every worker WS session, so an assigned/running row is orphaned. One-shot, before server.ts starts the reaper tick loop.
 	app.reaper.recoverOnBoot();
 	// A re-separation held for its song's turn when core stopped is held again, and swapped in once the turn ends (#1317).
-	workerHub.restoreHeld();
+	workerHub.settlement.restoreHeld();
 	// What a re-separation replaced or lost but a restart kept from deleting; still held while the song is in its turn.
 	// A running or held re-separation's files are spared: the song does not name them yet.
-	void staleStemsOnDisk(mediaById.values(), (mediaId) => workerHub.writingTags(mediaId), mediaStore).then(
-		(stale) => workerHub.retireStale(stale),
+	void staleStemsOnDisk(mediaById.values(), (mediaId) => workerHub.settlement.writingTags(mediaId), mediaStore).then(
+		(stale) => workerHub.settlement.retireStale(stale),
 		(err) => console.warn('[core] stems: could not list the stems a restart left:', err)
 	);
 	// A worker test a restart cut short left its sample and outputs, which nothing names (D-15 B8).

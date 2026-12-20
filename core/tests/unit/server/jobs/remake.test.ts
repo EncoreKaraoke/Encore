@@ -161,18 +161,18 @@ test('queued after dispatch: the refs swap, and the old files stay until its tur
 	queue.push({ id: 'e1', status: 'queued', mediaId: 'm1' });
 	complete(h, job.id, tagged(tag));
 	expect(h.mediaById.get('m1')!.instrumentalRef).toBe(tagged(tag)[0]);
-	h.hub.settle();
+	h.hub.settlement.settle();
 	await drained();
 	expect(h.deleted).toEqual([]);
 	// Playing it now.
 	now.current = 'e1';
-	h.hub.settle();
+	h.hub.settlement.settle();
 	await drained();
 	expect(h.deleted).toEqual([]);
 	// The turn is over.
 	queue[0]!.status = 'done';
 	now.current = null;
-	h.hub.settle();
+	h.hub.settlement.settle();
 	await drained();
 	expect(h.deleted).toEqual([OLD_REFS]);
 });
@@ -191,11 +191,11 @@ test('finished while the song plays: the swap waits for the turn to end, since t
 	complete(h, job.id, tagged(tag));
 	expect(h.jobs.byId(job.id)!.status).toBe('ready');
 	expect(h.mediaById.get('m1')!.instrumentalRef).toBe(OLD.instrumentalRef);
-	h.hub.settle();
+	h.hub.settlement.settle();
 	expect(h.mediaById.get('m1')!.instrumentalRef).toBe(OLD.instrumentalRef);
 	queue[0]!.status = 'done';
 	now.current = null;
-	h.hub.settle();
+	h.hub.settlement.settle();
 	expect(h.mediaById.get('m1')!.instrumentalRef).toBe(tagged(tag)[0]);
 	await drained();
 	expect(h.deleted).toEqual([OLD_REFS]);
@@ -224,18 +224,22 @@ test('held when core restarts mid-song (#1317): the remake survives, its files a
 		mkdirSync(join(root, 'derived/stems'), { recursive: true });
 		for (const ref of [...OLD_REFS, ...tagged(tag)]) writeFileSync(join(root, ref), 'x');
 		const after = harness(queue, now, db);
-		after.hub.restoreHeld();
+		after.hub.settlement.restoreHeld();
 		// The boot sweep spares the held remake's files, which the song does not name yet.
-		const spared = await staleStemsOnDisk([after.mediaById.get('m1')!], (id) => after.hub.writingTags(id), local);
+		const spared = await staleStemsOnDisk(
+			[after.mediaById.get('m1')!],
+			(id) => after.hub.settlement.writingTags(id),
+			local
+		);
 		expect(spared.get('m1')).toBeUndefined();
 
 		// Still singing: no swap.
-		after.hub.settle();
+		after.hub.settlement.settle();
 		expect(after.mediaById.get('m1')!.instrumentalRef).toBe(OLD.instrumentalRef);
 		// The turn ends: the new sound goes in, the hold is cleared, and the old files go after the sidecar.
 		queue[0]!.status = 'done';
 		now.current = null;
-		after.hub.settle();
+		after.hub.settlement.settle();
 		expect(after.mediaById.get('m1')!.instrumentalRef).toBe(tagged(tag)[0]);
 		expect(after.mediaById.get('m1')!.vocalsRef).toBe(tagged(tag)[1]);
 		expect(after.jobs.listHeld()).toEqual([]);
@@ -253,9 +257,9 @@ test('a held row whose job is gone is dropped at boot, not swapped', () => {
 	const h = harness([], { current: null }, db);
 	h.jobs.hold('nope', 'm1', JSON.stringify({ type: 'job:complete', jobId: 'nope' }), T0);
 	h.jobs.hold('bad', 'm1', '{not json', T0);
-	h.hub.restoreHeld();
+	h.hub.settlement.restoreHeld();
 	expect(h.jobs.listHeld()).toEqual([]);
-	h.hub.settle();
+	h.hub.settlement.settle();
 	expect(h.mediaById.get('m1')!.instrumentalRef).toBe(OLD.instrumentalRef);
 });
 
@@ -278,9 +282,9 @@ test('a held row is swapped only for a ready job whose own completion it saved (
 	// Its own message, but the job never finished.
 	const queued = h.jobs.enqueue('m1', 'stems-upgrade', 0, T0);
 	h.jobs.hold(queued.id, 'm1', other(queued.id, tagged('yy')), T0);
-	h.hub.restoreHeld();
+	h.hub.settlement.restoreHeld();
 	expect(h.jobs.listHeld()).toEqual([]);
-	h.hub.settle();
+	h.hub.settlement.settle();
 	expect(h.mediaById.get('m1')!.instrumentalRef).toBe(swapped);
 });
 
@@ -719,7 +723,7 @@ test('a frame whose jobId matches no row cannot get a held completion’s files 
 	});
 	queue[0]!.status = 'done';
 	now.current = null;
-	h.hub.settle();
+	h.hub.settlement.settle();
 	expect(h.mediaById.get('m1')!.instrumentalRef).toBe(refs[0]);
 	await drained();
 	expect(h.deleted.flat().filter((r) => refs.includes(r))).toEqual([]);
