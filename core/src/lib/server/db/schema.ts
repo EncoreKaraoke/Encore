@@ -12,6 +12,7 @@ import {
 	type AnySQLiteColumn
 } from 'drizzle-orm/sqlite-core';
 import { sql } from 'drizzle-orm';
+import { ASR_ENGINES } from '../../contract/core/events';
 
 // #5429: a column naming a participant or a person, with its foreign key, so the database keeps every link and a
 // delete says per column what happens to the row: `cascade` takes it, `set null` keeps it naming nobody. Delete me
@@ -664,7 +665,7 @@ export const jobAttempts = sqliteTable(
 		asrThreads: integer('asr_threads'),
 		asrBatch: integer('asr_batch'),
 		// The engine behind the worker's default ASR, `whisper` or `cohere` (#5700).
-		asrEngine: text('asr_engine', { enum: ['whisper', 'cohere'] }),
+		asrEngine: text('asr_engine', { enum: ASR_ENGINES }),
 		// Whether the worker's boot warm-up ran, so a slow first job reads as a cold model load (#4351).
 		warmup: integer('warmup', { mode: 'boolean' })
 	},
