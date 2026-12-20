@@ -208,7 +208,7 @@ test('a floor-level instrumental is refused rather than published as ready', asy
 				last.status,
 				`a floor-level instrumental must be refused, not published. transitions=[${watch.transitions()}], ` +
 					`/api/library contains it=${inLibrary}, on-disk stem ${stem.bytes} bytes all-zero=${stem.allZero}. ` +
-					`See src/lib/server/jobs/worker-hub.ts #refuseSilentInstrumental, ` +
+					`See src/lib/server/jobs/worker-complete.ts #refuseSilentInstrumental, ` +
 					`src/lib/server/media/loudness.ts isDigitalSilence, and app.ts's verifyInstrumental — which returns ` +
 					`'unknown' (and so publishes) when ffmpeg cannot measure the file.\n\n${world.core.log()}`
 			).toBe('failed');
