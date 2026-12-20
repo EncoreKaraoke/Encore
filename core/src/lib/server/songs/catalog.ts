@@ -19,7 +19,7 @@ import { secretMediaFor } from '../realtime/surprise';
 import { heldWithoutMaker } from './held';
 import { ROOM_LOVES_WINDOW_MS } from '../shelves/shelves';
 import { failedTonight } from './failed-tonight';
-import { isCoverUrl, thumbKey } from '../media/thumbs';
+import { coverUrlOf, withArt } from './art';
 
 export const Q_MAX = 100;
 export const LIMIT_MAX = 50;
@@ -77,10 +77,7 @@ function songIn(app: CatalogDeps, m: Media): Song {
 	const s = songOf(m, () => failedTonight(app, m.id));
 	const song = heldWithoutMaker(s, app.workerHub.canMake());
 	const shame = app.bans?.shameOf(m);
-	// The box serves the cover (#5484): the phone never reaches the image host. `v` changes with the cover.
-	const cover = coverUrlOf(m);
-	const art = cover && `/api/songs/${encodeURIComponent(m.id)}/cover?v=${thumbKey(cover).slice(0, 12)}`;
-	const drawn = art ? { ...song, art } : song;
+	const drawn = withArt(m, song);
 	const timed = song.state === 'prep' ? withMakeMin(app, m, drawn) : drawn;
 	return shame ? { ...timed, banned: true, shame } : timed;
 }
@@ -96,8 +93,6 @@ function withMakeMin(app: CatalogDeps, m: Media, s: Song): Song {
 	const makeMin = makeMinOf(app, m);
 	return makeMin === null ? s : { ...s, makeMin };
 }
-
-const coverUrlOf = (m: Media): string | undefined => (m.thumbnail && isCoverUrl(m.thumbnail) ? m.thumbnail : undefined);
 
 /** `GET /api/songs/{mediaId}/cover`: the stored cover URL of a song this caller may see. Null for no such song (as
  *  song detail, #4084), undefined for a song with no cover the box will fetch. */
