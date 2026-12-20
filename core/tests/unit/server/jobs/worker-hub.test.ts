@@ -3,8 +3,8 @@
 // socket — sinks capture the effects.
 import { test, expect } from 'bun:test';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
-import { WorkerHub, UNSERVABLE_ERROR_PREFIX, positiveMs, RETRY_BACKOFF_MS } from '$lib/server/jobs/worker-hub';
-import { validateWorkerMessage } from '$lib/server/jobs/worker-wire';
+import { UNSERVABLE_ERROR_PREFIX, positiveMs, RETRY_BACKOFF_MS } from '$lib/server/jobs/worker-dispatch';
+import { summariseCapabilities, validateWorkerMessage } from '$lib/server/jobs/worker-wire';
 import { leasedHub } from './leased-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
@@ -167,21 +167,21 @@ test('capability summarising collapses the per-model tokens', () => {
 	// A zoo worker advertises ~137 tokens, 135 of them `stems:model:*`. Printed verbatim that is a 6 KB log
 	// line that buries the two or three tokens anyone reads a join message for.
 	const many = ['align', 'stems', ...Array.from({ length: 135 }, (_, i) => `stems:model:m${i}`)];
-	const summary = WorkerHub.summariseCapabilities(many);
+	const summary = summariseCapabilities(many);
 	expect(summary).toBe('align,stems,+135 models');
 	expect(summary.length).toBeLessThan(60);
 });
 
 test('capability summarising leaves a worker without models exactly as it was', () => {
-	expect(WorkerHub.summariseCapabilities(['align', 'stems'])).toBe('align,stems');
-	expect(WorkerHub.summariseCapabilities([])).toBe('none');
+	expect(summariseCapabilities(['align', 'stems'])).toBe('align,stems');
+	expect(summariseCapabilities([])).toBe('none');
 });
 
 test('capability summarising counts as a model exactly what dispatch routes a model by', () => {
 	// One prefix: the capability `modelCapability` builds for a job is the one the join line counts as a model.
 	const caps = ['stems', modelCapability('a-model'), `${MODEL_CAPABILITY_PREFIX}b-model`];
 	expect(caps[1].startsWith(MODEL_CAPABILITY_PREFIX)).toBe(true);
-	expect(WorkerHub.summariseCapabilities(caps)).toBe('stems,+2 models');
+	expect(summariseCapabilities(caps)).toBe('stems,+2 models');
 });
 
 test('validateWorkerMessage refuses a catalogue whose offers carry no token', () => {

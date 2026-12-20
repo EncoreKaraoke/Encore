@@ -7,6 +7,21 @@
 
 import type { Job, JobEvent, WorkerCommand } from '../../contract';
 import { capText } from '../../contract';
+import { MODEL_CAPABILITY_PREFIX } from './dispatch';
+
+/**
+ * A worker's capability list, COLLAPSED for a log line.
+ *
+ * A worker offering the model zoo advertises ~137 capability tokens, 135 of them `stems:model:<token>`.
+ * Printed verbatim that is a 6 KB line that buries the two or three tokens anyone reads a join message
+ * for. So the per-model tokens are counted rather than listed, and the base capabilities print as before.
+ */
+export function summariseCapabilities(capabilities: string[]): string {
+	const models = capabilities.filter((c) => c.startsWith(MODEL_CAPABILITY_PREFIX));
+	const base = capabilities.filter((c) => !c.startsWith(MODEL_CAPABILITY_PREFIX));
+	const tail = models.length > 0 ? `,+${models.length} models` : '';
+	return `${base.join(',') || 'none'}${tail}`;
+}
 
 /** What a worker is told when core takes its job (#3845): a cancel is `job:cancel`, anything else `job:revoked`,
  *  with the reasons the reaper always sent. */

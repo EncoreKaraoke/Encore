@@ -3,7 +3,8 @@
 // retryable failure waits RETRY_BACKOFF_MS per attempt spent before it is offered again.
 import { test, expect } from 'bun:test';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
-import { WorkerHub, RETRY_BACKOFF_MS } from '$lib/server/jobs/worker-hub';
+import { WorkerHub } from '$lib/server/jobs/worker-hub';
+import { RETRY_BACKOFF_MS } from '$lib/server/jobs/worker-dispatch';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { requiredCapability } from '$lib/server/jobs/dispatch';

@@ -2,7 +2,8 @@
 // WorkerHub wires on the repository. A worker's own report (its fail, its reject) sends it nothing back.
 import { test, expect } from 'bun:test';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
-import { WorkerHub, RETRY_BACKOFF_MS } from '$lib/server/jobs/worker-hub';
+import { WorkerHub } from '$lib/server/jobs/worker-hub';
+import { RETRY_BACKOFF_MS } from '$lib/server/jobs/worker-dispatch';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { JobReaper } from '$lib/server/jobs/reaper';
