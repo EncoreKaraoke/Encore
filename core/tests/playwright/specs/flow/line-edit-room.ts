@@ -1,6 +1,7 @@
 // QA-12's room for the LINE-EDIT cases (docs/E2E.md#line-editing): a real room, since every edit is the server's to
 // apply and Undo. Zed is on stage, paused so the line holds still; Yan is On deck (proposal 14: Yan's to move); Sam,
 // Xi and Wu wait in that order, and Sam has a second song for the next round. Sam's phone records each `cmd` it sends.
+// #5938 proof only, never merged.
 import type { Browser, Page } from '@playwright/test';
 import { expect, expectScreen } from '../../world/flow-room';
 import type { World } from '../../world/fixtures';
