@@ -1,10 +1,10 @@
 <script lang="ts">
 	// C7 Singer chip (02 C7): the slot colour always beside the name (DS-06).
 	import type { Snippet } from 'svelte';
-	import { t } from '$lib/copy';
 	import type { PersonView } from '$lib/party/types';
 	import Avatar from '../avatar/Avatar.svelte';
 	import Chip from '../chip/Chip.svelte';
+	import { kitWords } from '../kit-words';
 	import { slotColour } from './singer';
 
 	interface SingerChipProps {
@@ -28,7 +28,8 @@
 		children
 	}: SingerChipProps = $props();
 
-	const name = $derived(you ? t.singer.you : person.name);
+	const w = kitWords().singer;
+	const name = $derived(you ? w.you : person.name);
 	const away = $derived(person.away && !blank);
 	const colour = $derived(slotColour(person.slot));
 
@@ -64,8 +65,8 @@
 	/>
 	<!-- Less text (lean G-01): a blank chip is the swatch alone, with no name to read: the field's label says it (#5195). -->
 	{#if !blank}<span class="name">{name}</span>{/if}
-	{#if away}<span class="away-word">{t.singer.away}</span>{/if}
-	{#if showHost && person.isHost && !blank}<span class="host">{t.singer.host}</span>{/if}
+	{#if away}<span class="away-word">{w.away}</span>{/if}
+	{#if showHost && person.isHost && !blank}<span class="host">{w.host}</span>{/if}
 	{@render children?.()}
 </Chip>
 

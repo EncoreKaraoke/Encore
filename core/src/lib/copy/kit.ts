@@ -38,7 +38,8 @@ export const KIT_WORDS: KitWords = {
 		tooLate: t.toast.tooLate,
 		songChanged: t.toast.why.songChanged
 	},
-	addButton: t.song.add
+	addButton: t.song.add,
+	singer: t.singer
 };
 
 export const LINE_ROW_WORDS: LineRowWords = {

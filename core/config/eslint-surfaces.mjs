@@ -222,8 +222,8 @@ const LAYER_RULES = [
 		name: 'parts',
 		files: ['src/lib/components/**'],
 		ignores: ['**/*.gallery.svelte'],
-		// SettingsRow waits on #5948; SingerChip moves with the Chip part.
-		still: ['src/lib/components/enc/settings/SettingsRow.svelte', 'src/lib/components/enc/singer/SingerChip.svelte'],
+		// SettingsRow waits on #5948.
+		still: ['src/lib/components/enc/settings/SettingsRow.svelte'],
 		patterns: [
 			{
 				regex: lib('(copy|party)'),
