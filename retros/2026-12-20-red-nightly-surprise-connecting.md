@@ -1,0 +1,24 @@
+# Red nightly on main: the surprise sheet's first pick on a slow socket (Dec 20)
+
+Blameless. No merge since the last green nightly caused it: the race has been in the surprise sheet since it was built (Dec 4), and a slow socket on the nightly runner hit it once.
+
+## What was red
+
+The nightly on `1b66ebb1c` (green on `1c5d4f241`) failed parity matrix 1/3 on one run: `app G-11 Wide @w1024`, 8 % of pixels different. The app drew "Not enough songs for a surprise yet." where the pick card should be. `G-11 A pick @w1024` loads the same URL and passed in the same run.
+
+## Cause
+
+On a cold load of `/surprise`, the sheet asked for its first pick as soon as it opened. When the phone's socket was still `connecting`, that took the offline path, which picks from Discover's Ready tonight shelf. With the shelf not loaded yet, the pick was empty, and since the sheet only asks again when it has no pick, it stayed on the empty line after the socket came up.
+
+On main's fixture build the pair passed 20 of 20 locally. With the socket's open and messages held back 1.5 s in the page, it showed the empty line every time. It is a real bug for a guest on a slow network, not only a test flake. #2161 saw the same empty pick when Playwright routed the socket.
+
+## Fix
+
+The sheet's first pick waits until the phone is no longer `connecting`, then asks the server (D-36). Reconnecting and offline keep the offline pick (G-11-AT-10).
+
+A new probe in `surprise.spec.ts` holds the socket back 1.5 s on a cold load and checks the server is asked for the pick: it fails 3 of 3 on main and passes 5 of 5 with the fix. The surprise probes and G-11 at w1024 pass on the fix's fixture build.
+
+## What would have caught it
+
+- A probe that loads a screen with a slow socket. The connection's first state is easy to forget when every local run connects at once.
+- A screen whose first data depends on being online can wait for `online` rather than treating `connecting` as offline.

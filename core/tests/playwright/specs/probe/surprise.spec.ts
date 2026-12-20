@@ -111,6 +111,37 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
+	test('a cold load of /surprise on a slow socket waits for it, then asks the server for the pick', async ({
+		world
+	}) => {
+		test.setTimeout(180_000);
+		const { worker, page } = await room(world, 'Eve');
+		// The socket's open and messages land 1.5 s late, so the sheet opens while the phone is still connecting.
+		await page.addInitScript(() => {
+			const late = (fn: (ev: Event) => void) => (ev: Event) => void setTimeout(() => fn(ev), 1_500);
+			for (const k of ['onopen', 'onmessage'] as const) {
+				const d = Object.getOwnPropertyDescriptor(WebSocket.prototype, k)!;
+				Object.defineProperty(WebSocket.prototype, k, {
+					...d,
+					set(this: WebSocket, fn: ((ev: Event) => void) | null) {
+						d.set!.call(this, fn && late(fn));
+					}
+				});
+			}
+			const add = WebSocket.prototype.addEventListener;
+			WebSocket.prototype.addEventListener = function (this: WebSocket, type: string, fn: never, o?: never) {
+				return add.call(this, type, type === 'open' || type === 'message' ? late(fn) : fn, o);
+			} as typeof add;
+		});
+		// The first pick is the server's (D-36), asked once the phone is online, not an offline pick from a cold shelf.
+		const asked = page.waitForRequest((r) => new URL(r.url()).pathname === '/api/room/surprise', { timeout: 15_000 });
+		await page.goto('/surprise');
+		await asked;
+		await expect(page.locator(`${SHEET} [data-region="surprise-card"]`)).toBeVisible({ timeout: 15_000 });
+		await expect(page.locator(SHEET)).not.toContainText('Not enough songs for a surprise yet.');
+		await worker.stop();
+	});
+
 	test('G-11-AT-07: with fewer than 3 songs that qualify, Discover hides Surprise me and /surprise says so', async ({
 		world
 	}) => {

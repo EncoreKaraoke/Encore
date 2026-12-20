@@ -67,8 +67,9 @@
 		const got = await fetchPick(not, mine.signal, pick === null ? page.url.searchParams.get('seed') : null);
 		if (ctl === mine) pick = afterAnother(pick, got);
 	}
+	// The first pick waits out 'connecting': taken then, the offline pick reads a shelf not loaded yet and says too few.
 	$effect(() => {
-		if (open && pick === null) void next();
+		if (open && pick === null && party.connection !== 'connecting') void next();
 	});
 </script>
 
