@@ -8,10 +8,8 @@ const CORE = resolve(import.meta.dir, '../../..');
 const KIT = ['src/lib/components/enc', 'src/lib/components/ui'];
 
 const STILL_READ_COPY = [
-	'src/lib/components/enc/DotLine.svelte',
 	'src/lib/components/enc/settings/SettingsRow.svelte',
-	'src/lib/components/enc/singer/SingerChip.svelte',
-	'src/lib/components/enc/song-card/AddButton.svelte'
+	'src/lib/components/enc/singer/SingerChip.svelte'
 ];
 
 /** A static `from '$lib/copy…'` (type-only included) or a dynamic `import('$lib/copy…')`, either quote. */

@@ -17,6 +17,15 @@ export interface KitWords {
 	/** SkeletonRows and SkeletonTiles' name, SlowLine's title. */
 	loading: { label: string; slow: string };
 	toast: ToastWords;
+	/** AddButton (C2): its name in each state, and the "Added" pill's word. */
+	addButton: {
+		label: (title: string, artist: string) => string;
+		prepSuffix: (makeMin?: number) => string;
+		doneLabel: (title: string, artist: string) => string;
+		mineLabel: (title: string, artist: string) => string;
+		cantLabel: (title: string, artist: string) => string;
+		done: string;
+	};
 }
 
 const KEY = Symbol('kit-words');

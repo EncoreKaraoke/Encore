@@ -860,14 +860,14 @@ touch them.
 
 ### Layers: screens compose from shared parts
 
-> **Status:** approved (#5852); the lint warns until each count is 0, then fails.
+> **Status:** approved (#5852); the lint fails, except for the few files each layer still lists.
 
 Imports point one way: **contract** (wire shapes and pure shared rules, such as `contract/controls.ts`) → **view**
 (`$lib/party`) → **parts** (`lib/components`) → **screens** (`lib/client`, `lib/tv`, the `(client)`, `(moment)` and
 `tv` routes).
 
 - A part takes its words and data as props: it imports neither `$lib/copy` nor `$lib/party` (view types are fine).
-  A part that needs the room's connection, the turn on stage or whether the phone hosts reads `roomStatus()` from
+  A part that needs the room's connection, the turn on stage, or whether the phone hosts or has joined reads `roomStatus()` from
   `components/enc/room-status.ts`, a context the phone's `EncShell` sets (admin and galleries see the no-room default).
   Its `nameOf` gives a person's first name for an error that names someone (SettingsRow's locked toast).
 - A screen component reads the room through `$lib/party`, not `$lib/contract`. Its `.ts` helpers may call contract
@@ -875,7 +875,8 @@ Imports point one way: **contract** (wire shapes and pure shared rules, such as 
   phone screens theirs (and the wire limits such as `NAME_MAX`) from `party/phone-view.ts`.
 - The contract imports nothing above it.
 
-`config/eslint-surfaces.mjs` holds these as warn-mode `encore-layers/imports` blocks (`layerRules`). `bun run
-structure:count`, printed in CI's core-lint, lints with them and counts the files and imports each layer flags, plus
-the copies of patterns that become one part (rows, chips, song cards, hand-written sheet footers). `bun run lint`
-does not print them one by one. A parts PR shows its count going down; a layer at 0 joins the lint as an error.
+`config/eslint-surfaces.mjs` holds these as `encore-layers/imports` errors in `bun run lint`, except the files a
+layer's `still` list names (galleries are fixtures and exempt). `bun run structure:count`, printed in CI's core-lint,
+lints with the warn-mode blocks (`layerRules`) and counts the files and imports still flagged, plus the copies of
+patterns that become one part (rows, chips, song cards, hand-written sheet footers). A file leaves `still` when it
+stops reaching across; none joins it.

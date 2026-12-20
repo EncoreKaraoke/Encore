@@ -10,6 +10,8 @@ export interface RoomStatus {
 	readonly offline: boolean;
 	readonly onStage: string | null;
 	readonly isHost: boolean;
+	/** This phone is in the room (the store's `me` has landed), so what it shows of "yours" is the room's. */
+	readonly joined: boolean;
 	/** A person's first name by id, for an error that names someone (a lock's host, #5127); unknown is `undefined`. */
 	nameOf(pid: string): string | undefined;
 }
@@ -22,6 +24,7 @@ const NO_ROOM: RoomStatus = {
 	},
 	onStage: null,
 	isHost: false,
+	joined: false,
 	nameOf: () => undefined
 };
 

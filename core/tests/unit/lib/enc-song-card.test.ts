@@ -6,8 +6,8 @@ import { compile } from 'svelte/compiler';
 import { render } from 'svelte/server';
 import type { Component } from 'svelte';
 import type { SongView } from '$lib/party/types';
-// The Add reads the party store (a runes module) for when the room's snapshot lands.
-import './party/svelte-module';
+import { kitWordsContext } from '$lib/components/enc/kit-words';
+import { KIT_WORDS } from '$lib/copy/kit';
 
 plugin({
 	name: 'svelte-server',
@@ -39,8 +39,13 @@ const base: SongView = {
 	]
 };
 const strip = (html: string) => html.replace(/<!--[\s\S]*?-->/g, '');
+// The Add's words, as a shell gives them (KitWords).
+const context = kitWordsContext(KIT_WORDS);
 const card = (props: Record<string, unknown>) =>
-	strip(render(SongCard, { props: { song: base, layout: 'row', onopen: () => {}, onadd: () => {}, ...props } }).body);
+	strip(
+		render(SongCard, { props: { song: base, layout: 'row', onopen: () => {}, onadd: () => {}, ...props }, context })
+			.body
+	);
 const addOf = (html: string) => html.match(/<button[^>]*class="add[^"]*"[^>]*>/)?.[0] ?? '';
 const nameOf = (html: string) => addOf(html).match(/aria-label="([^"]+)"/)?.[1];
 

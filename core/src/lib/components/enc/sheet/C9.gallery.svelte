@@ -140,6 +140,7 @@
 		},
 		onStage: null,
 		isHost: false,
+		joined: false,
 		nameOf: () => undefined
 	});
 

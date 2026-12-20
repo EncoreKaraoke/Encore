@@ -119,7 +119,7 @@ describe('AR-06 surface imports', () => {
 	});
 });
 
-describe('#5852 layers, in warn mode', () => {
+describe('#5852 layers, in warn mode for structure:count', () => {
 	const W = ['encore-layers/imports:1'];
 	const svelte = (code: string) => `<script lang='ts'>${code}</script>`;
 	const withLayers: Linter.Config[] = [...config, ...layerRules];
@@ -144,10 +144,31 @@ describe('#5852 layers, in warn mode', () => {
 		const code = svelte("import x from '$lib/tv/y';\nimport type { Phase } from '$lib/contract';");
 		expect(ids('src/lib/client/X.svelte', code)).toEqual(['no-restricted-imports:2', ...W]);
 	});
-	test('bun run lint stays quiet: the layers are counted by structure:count, not printed per import', async () => {
+	test('a gallery is a fixture: it may import copy and the store', () => {
+		const code = svelte("import { t } from '$lib/copy';\nimport { party } from '$lib/party/store.svelte';");
+		expect(ids('src/lib/components/enc/X.gallery.svelte', code)).toEqual([]);
+	});
+});
+
+describe('#5852 layers, as errors in bun run lint', () => {
+	const svelte = (code: string) => `<script lang='ts'>${code}</script>`;
+	const E = ['encore-layers/imports:2'];
+	test('each layer fails outside its still-list', () => {
+		expect(ids('src/lib/components/enc/X.svelte', svelte("import { t } from '$lib/copy';"))).toEqual(E);
+		expect(ids('src/lib/client/X.svelte', svelte("import type { Phase } from '$lib/contract';"))).toEqual(E);
+		expect(ids('src/lib/contract/x.ts', "import { t } from '$lib/copy';")).toEqual(E);
+	});
+	test('the still-listed files and the galleries are left to structure:count', () => {
+		const copy = svelte("import { t } from '$lib/copy';");
+		expect(ids('src/lib/components/enc/settings/SettingsRow.svelte', copy)).toEqual([]);
+		expect(ids('src/lib/components/enc/X.gallery.svelte', copy)).toEqual([]);
+		const contract = svelte("import type { Phase } from '$lib/contract';");
+		expect(ids('src/lib/client/drawer/PartyNowCard.svelte', contract)).toEqual([]);
+	});
+	test('the repo config that bun run lint uses has the layer as an error', async () => {
 		const eslint = new ESLint({ cwd: core });
 		const cfg = await eslint.calculateConfigForFile(resolve(core, 'src/lib/client/host/LockedSheet.svelte'));
-		expect(cfg.rules['encore-layers/imports']).toBeUndefined();
+		expect(cfg.rules['encore-layers/imports'][0]).toBe(2);
 		expect(cfg.rules['no-restricted-imports'][0]).toBe(2);
 	});
 });
