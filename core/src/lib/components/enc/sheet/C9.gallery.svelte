@@ -20,7 +20,6 @@
 	import Moon from '$lib/components/enc/icons/Moon.svelte';
 	import Mic from '$lib/components/enc/icons/Mic.svelte';
 	import { t } from '$lib/copy';
-	import { TOAST_WORDS } from '$lib/copy/kit';
 	import ResponsiveSheet from './ResponsiveSheet.svelte';
 	import Confirm from './Confirm.svelte';
 	import EncToaster from '../toast/EncToaster.svelte';
@@ -157,7 +156,7 @@
 	});
 </script>
 
-<EncToaster words={TOAST_WORDS} />
+<EncToaster />
 
 <div class="c9" data-c9>
 	{#each Object.entries(states) as [id, go] (id)}

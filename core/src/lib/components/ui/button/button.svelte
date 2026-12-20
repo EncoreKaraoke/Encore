@@ -71,8 +71,8 @@
 </script>
 
 <script lang="ts">
-	import { t } from '$lib/copy';
 	import { tapReasonSoon } from '$lib/components/enc/disclosure/tap-offline';
+	import { kitWordsIfAny, need } from '$lib/components/enc/kit-words';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import { saidElsewhere } from '$lib/components/enc/said-elsewhere';
 
@@ -95,11 +95,13 @@
 		children,
 		...restProps
 	}: ButtonProps = $props();
+	// Only `offline` needs the kit's words, so a button with no shell above (the TV's) draws without them.
+	const kit = kitWordsIfAny();
 
 	// P3 and `offline` are a button's: a disabled link is out of the tab order, so it keeps the reason beside it.
 	const byConnection = $derived(Boolean(offline && !href && !(disabled && ownReason)));
 	const off = $derived(Boolean(disabled || byConnection));
-	const disabledReason = $derived(byConnection ? t.state.conn.tapToast : ownReason);
+	const disabledReason = $derived(byConnection ? need(kit).tapOffline : ownReason);
 	const soft = $derived(off && !href && Boolean(disabledReason) && Boolean(reasonToast || byConnection));
 	function softTap(e: MouseEvent) {
 		e.preventDefault();

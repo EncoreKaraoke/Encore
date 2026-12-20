@@ -1,8 +1,8 @@
 <script lang="ts">
 	// S-04: still loading after 5 s says so, once, calmly; before that only the screen's loading words are read.
 	// Offline it never says so: the S-01 banner already says why (S-04 §5).
-	import { t } from '$lib/copy';
 	import Clock from '../icons/Clock.svelte';
+	import { kitWords } from '../kit-words';
 
 	interface SlowLineProps {
 		label: string;
@@ -13,6 +13,7 @@
 	}
 
 	let { label, since, offline = false }: SlowLineProps = $props();
+	const kit = kitWords();
 
 	const SLOW_MS = 5_000;
 	let slow = $state(false);
@@ -31,7 +32,7 @@
 {#if slow && !offline}
 	<p class="slow" role="status">
 		<Clock aria-hidden="true" />
-		<span><b>{t.state.slow.title}</b></span>
+		<span><b>{kit.loading.slow}</b></span>
 	</p>
 {:else}
 	<p class="vh" role="status">{label}</p>

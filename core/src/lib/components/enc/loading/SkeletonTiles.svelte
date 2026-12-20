@@ -1,6 +1,6 @@
 <script lang="ts">
 	// S-04: a grid of browse tiles (C4) that is loading.
-	import { t } from '$lib/copy';
+	import { kitWords } from '../kit-words';
 
 	interface SkeletonGroupProps {
 		count?: number;
@@ -8,7 +8,8 @@
 		label?: string | null;
 	}
 
-	let { count = 4, label = t.state.loading.generic }: SkeletonGroupProps = $props();
+	const kit = kitWords();
+	let { count = 4, label = kit.loading.label }: SkeletonGroupProps = $props();
 </script>
 
 <div class="group" data-skeleton="tiles">

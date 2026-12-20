@@ -7,6 +7,8 @@ import { render } from 'svelte/server';
 import type { Component } from 'svelte';
 import { ERROR_ACTION_CLASS } from '$lib/client/moment/error-action';
 import { KEY } from '$lib/components/enc/said-elsewhere';
+import { kitWordsContext } from '$lib/components/enc/kit-words';
+import { KIT_WORDS } from '$lib/copy/kit';
 
 plugin({
 	name: 'svelte-server',
@@ -27,6 +29,23 @@ const strip = (html: string) => html.replace(/<!--[\s\S]*?-->/g, '');
 const html = (props: Record<string, unknown>) =>
 	strip(render(Button, { props: { children: undefined, ...props } }).body);
 const classOf = (markup: string) => (markup.match(/class="([^"]*)"/)?.[1] ?? '').replaceAll('&amp;', '&');
+
+const InfoPop = ((await import('$lib/components/enc/disclosure/InfoPop.svelte')) as Mod).default;
+
+describe('KitWords (#5852): the kit reads its own words from the shell, never a made-up one', () => {
+	const offline = { children: undefined, offline: true };
+
+	test("with the shell's words, `offline` says the connection's reason, as before", () => {
+		const out = strip(render(Button, { props: offline, context: kitWordsContext(KIT_WORDS) }).body);
+		expect(out).toContain(`>${KIT_WORDS.tapOffline}</span>`);
+	});
+
+	test("with no provider, a part that needs them throws; a button that needs none (the TV's) still draws", () => {
+		expect(() => render(Button, { props: offline }).body).toThrow(/KitWords/);
+		expect(() => render(InfoPop, { props: { label: 'Keep', text: 'Why' } }).body).toThrow(/KitWords/);
+		expect(html({})).toContain('<button');
+	});
+});
 
 describe('the Encore button (02 C8)', () => {
 	test('one set, with no context to pick it: secondary and icon are the Encore ones', () => {

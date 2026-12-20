@@ -8,12 +8,12 @@
 	import { durations } from '$lib/design/tokens';
 	import { dismiss, hold, replace, sayFailed, sayUndone, type ToastContent } from './toast';
 	import { sendUndo } from './undo';
-	import { toastWords } from './words';
+	import { kitWords } from '../kit-words';
 	import { roomStatus } from '../room-status';
 
 	let { id, content }: { id: string; content: ToastContent } = $props();
 	const room = roomStatus();
-	const w = toastWords();
+	const w = kitWords().toast;
 
 	// S-05 §6: a toast never takes focus; when it closes with focus inside, focus goes back where it was before Tab
 	// moved in, else to the page's first heading.

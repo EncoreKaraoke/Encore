@@ -7,7 +7,7 @@
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import Close from '$lib/components/enc/icons/Close.svelte';
 	import { layout } from '$lib/client/layout.svelte';
-	import { t } from '$lib/copy';
+	import { kitWords } from '../kit-words';
 	import BottomSheet from './BottomSheet.svelte';
 	import { noteOpener, returnFocus, type Opener } from './sheet-focus';
 	import DotLine from '$lib/components/enc/DotLine.svelte';
@@ -64,6 +64,7 @@
 	const wide = $derived(layout.size === 'wide');
 	// The banner's own offline (S-01): connecting at boot isn't, so a page with no room socket never shows the chip.
 	const room = roomStatus();
+	const w = kitWords().sheet;
 	const offline = $derived(room.offline);
 	const titleId = $props.id();
 	let heading = $state<HTMLElement | null>(null);
@@ -143,7 +144,7 @@
 			{#if subtitle}<Prim.Description class="enc-sheet-sub"><DotLine text={subtitle} /></Prim.Description>{/if}
 		</div>
 		<!-- S-01 R5-90 (#4983): the scrim covers the page's banner, so the head says Reconnecting… itself. -->
-		{#if offline}<span class="conn"><Tag variant="warn" icon={Wifi} label={t.state.conn.chip} /></span>{/if}
+		{#if offline}<span class="conn"><Tag variant="warn" icon={Wifi} label={w.offline} /></span>{/if}
 		<!-- After the title in the DOM, first on screen: the focus order is title, ‹, × (S-06 §6, H-05 §6). -->
 		{#if withLead && back}
 			<button type="button" class="x back" aria-label={back.label} disabled={busy} onclick={back.onclick}
@@ -151,7 +152,7 @@
 			>
 		{:else if withLead && lead}<span class="lead">{@render lead()}</span>{/if}
 		{@render more?.()}
-		<Prim.Close class="x" aria-label={t.state.close} disabled={busy}><Close aria-hidden="true" /></Prim.Close>
+		<Prim.Close class="x" aria-label={w.close} disabled={busy}><Close aria-hidden="true" /></Prim.Close>
 	</header>
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<div
@@ -195,7 +196,7 @@
 		onCloseAutoFocus={focusBack}
 		onclose={close}
 		aria-labelledby={titleId}
-		grabLabel={t.state.dragClose}
+		grabLabel={w.dragClose}
 		{...rest}
 	>
 		{@render inner(true)}
