@@ -29,6 +29,7 @@ import { MakerVerdicts } from './maker-verdicts';
 import { KeyShifts } from './key-shifts';
 import { Dispatcher, UNSERVABLE_ERROR_PREFIX, UPDATE_WORKER, unknownToFleet } from './worker-dispatch';
 import { Completions } from './worker-complete';
+import { Estimates } from './worker-eta';
 import { WorkerRegistry, isOlder, laneOf, leases, workerLanes, type WorkerSession } from './registry';
 import { WORKER_ROWS_MAX } from './saved-workers';
 import type { SavedWorkers } from './saved-workers-repository';
@@ -38,7 +39,6 @@ import {
 	assignParams,
 	dispatchSettings,
 	requiredCapability,
-	separatorFor,
 	hasCapableWorker,
 	settingsFor,
 	settingsOn,
@@ -48,21 +48,6 @@ import { reportTerminalFailure, type TerminalFailureDeps } from './process';
 import type { StageKey } from './shift';
 import { progressDeadline, attemptsExhausted, lostLease, DEFAULT_LEASE_CONFIG, type LeaseConfig } from './leases';
 import { completedStatusFor, mediaStatusFor, shouldBroadcastProcess } from './media-status';
-import {
-	ETA_SAMPLE,
-	ETA_WINDOW,
-	etaSec,
-	laterSteps,
-	makeRate,
-	overrunAfterSec,
-	promiseOf,
-	readyInSec,
-	sameEngine,
-	workPerAudioSec,
-	type BoxSong,
-	type FinishedRun,
-	type ReadyPromise
-} from './eta';
 import { waitPhrase } from '../../phrasing/process-phrasing';
 import { WorkerTests } from './worker-test';
 
@@ -172,8 +157,8 @@ export class WorkerHub {
 	 *  UNSERVABLE_TTL_MS measures. Pruned on every terminal path or an id for a job that died while
 	 *  queued leaks. */
 	#unservableSince = new Map<string, number>();
-	/** `makeSecPerAudioSec` per source, at most a minute old: a search runs on every debounced keystroke. */
-	#makeRates = new Map<string, { at: number; rate: number }>();
+	/** The readiness and time-left estimates (`worker-eta.ts`), sharing this hub's sent pairs. */
+	#estimates: Estimates;
 	/** Per-job decision trails from `job:state`, bounded. Flushed to the attempt ledger on completion. */
 	#trails = new Map<string, Array<Record<string, unknown>>>();
 	/** The room's make, fetch and shift verdicts (`maker-verdicts.ts`). */
@@ -240,6 +225,12 @@ export class WorkerHub {
 			routeFacts: (settings, now) => this.#routeFacts(settings, now),
 			inLineOrder: (jobs, entries) => this.#inLineOrder(jobs, entries),
 			failureSinks: () => this.#failureSinks()
+		});
+		this.#estimates = new Estimates(deps, {
+			sentPair: this.#sentPair,
+			processSettings: () => this.#processSettings(),
+			settingsOn: (settings, job, workerId) => this.#settingsOn(settings, job, workerId),
+			inLineOrder: (jobs) => this.#inLineOrder(jobs)
 		});
 		this.#completions = new Completions(deps, {
 			config: this.#config,
@@ -459,44 +450,7 @@ export class WorkerHub {
 	 *  step. A rate is cached for a minute per source and separator; "no history" is not, or the first song made would
 	 *  say nothing for a minute. It is the make time alone, not the wait behind other songs. */
 	makeSecPerAudioSec(source: 'youtube' | 'local'): number | null {
-		const now = this.#d.now();
-		const sep = this.#etaPair();
-		const key = `${source} ${sep?.engine} ${sep?.model}`;
-		const hit = this.#makeRates.get(key);
-		if (hit && now - hit.at < 60_000) return hit.rate;
-		const ledger = this.#d.attempts;
-		const rate = ledger
-			? makeRate([
-					...(source === 'youtube' ? [ledger.recentReady('fetch', ETA_SAMPLE)] : []),
-					this.#roomStemsRuns(),
-					ledger.recentReady('align', ETA_SAMPLE)
-				])
-			: null;
-		if (rate != null) this.#makeRates.set(key, { at: now, rate });
-		return rate;
-	}
-
-	/** The stems pair an estimate reads runs of (#4060): what `job` was sent, else what every connected separator
-	 *  would be sent now (a fleet of Macs: melband), else the profile's. A mixed fleet keeps the profile's. */
-	#etaPair(job?: Pick<Job, 'id'>): { engine: string; model: string } | null {
-		const sent = job && this.#sentPair.get(job.id);
-		if (sent) return { engine: sent.defaultEngine, model: sent.defaultModel };
-		const settings = this.#processSettings();
-		const cap = requiredCapability('stems', settings);
-		const pairs = this.#d.registry
-			.list()
-			.filter((w) => w.capabilities.includes(cap))
-			.map((w) => separatorFor('stems', this.#settingsOn(settings, { jobType: 'stems' }, w.workerId)));
-		const one = pairs[0];
-		const same = one && pairs.every((p) => p?.engine === one.engine && p?.model === one.model);
-		return (same ? one : separatorFor('stems', settings)) ?? null;
-	}
-
-	/** Finished stems runs on the engine and model `#etaPair` names, read wide then matched. */
-	#roomStemsRuns(job?: Pick<Job, 'id'>): FinishedRun[] {
-		const sep = this.#etaPair(job);
-		const runs = this.#d.attempts?.recentReady('stems', ETA_WINDOW) ?? [];
-		return sameEngine(runs, sep?.engine ?? null, sep?.model ?? null);
+		return this.#estimates.makeSecPerAudioSec(source);
 	}
 
 	/** In line order as it stands now (D-12): a job's priority is its turn's place when it was filed, and turns held
@@ -527,70 +481,10 @@ export class WorkerHub {
 			.map(({ j }) => j);
 	}
 
-	/** #5160's promise per queued song (`promiseOf`). In memory: a restart requeues everything and promises afresh. */
-	#promised = new Map<string, ReadyPromise>();
-
 	/** #5160: per song with a live job, seconds until it is ready, waiting included (`readyInSec`), and whether it is
 	 *  past that. */
 	readyIn(): Map<string, { sec: number | null; overdue: boolean }> {
-		const now = this.#d.now();
-		const ledger = this.#d.attempts;
-		// Read once per step per call: every song asks the same three questions.
-		const rates = new Map<string, number | null>();
-		// A stems step is rated by the pair its job was sent, so one sent to a Mac reads melband's runs (#4060).
-		let room: { engine: string; model: string } | null | undefined;
-		const rateOf = (type: Job['jobType'], job: Job) => {
-			const step: Job['jobType'] = type.startsWith('stems') ? 'stems' : type === 'align-remake' ? 'align' : type;
-			const sent = step === 'stems' && type === job.jobType ? job : undefined;
-			const pair = step !== 'stems' ? null : sent ? this.#etaPair(sent) : (room ??= this.#etaPair());
-			const key = pair ? `${step} ${pair.engine} ${pair.model}` : step;
-			if (!rates.has(key))
-				rates.set(
-					key,
-					step === 'stems'
-						? workPerAudioSec(this.#roomStemsRuns(sent).slice(0, ETA_SAMPLE))
-						: ledger
-							? workPerAudioSec(ledger.recentReady(step, ETA_SAMPLE))
-							: null
-				);
-			return rates.get(key)!;
-		};
-		const makeSec = (j: Job) => {
-			const audioSec = this.#d.mediaById.get(j.mediaId)?.durationSec;
-			if (audioSec == null || !(audioSec > 0)) return null;
-			const steps = [j.jobType, ...laterSteps(j.jobType)].map((t) => rateOf(t, j));
-			return steps.some((r) => r == null) ? null : steps.reduce<number>((s, r) => s + r! * audioSec, 0);
-		};
-		// One row per song: its first live job, running ones first (a song runs one step at a time).
-		const songs: BoxSong[] = [];
-		const seen = new Set<string>();
-		for (const j of this.#d.jobs.listByStatus('assigned', 'running')) {
-			// A key made ahead runs on a song that is ready already (#4514): no song waits on it.
-			if (seen.has(j.mediaId) || j.jobType === 'shift') continue;
-			seen.add(j.mediaId);
-			const leftSec = j.status === 'running' ? (j.etaSec ?? this.#etaFor(j)) : makeSec(j);
-			songs.push({ songId: j.mediaId, leftSec });
-		}
-		for (const j of this.#inLineOrder(this.#d.jobs.listByStatus('queued'))) {
-			if (seen.has(j.mediaId) || j.jobType === 'shift') continue;
-			seen.add(j.mediaId);
-			songs.push({ songId: j.mediaId, makeSec: makeSec(j) });
-		}
-		const slots = this.#d.registry.list().reduce((n, w) => n + (w.lanes?.compute ?? w.concurrency), 0);
-		const secs = readyInSec(songs, slots);
-		const out = new Map<string, { sec: number | null; overdue: boolean }>();
-		const waiting = new Set<string>();
-		songs.forEach((s, i) => {
-			const sec = secs.get(s.songId) ?? null;
-			if ('leftSec' in s) return void out.set(s.songId, { sec, overdue: s.leftSec != null && s.leftSec < 0 });
-			waiting.add(s.songId);
-			const { promise, overdue } = promiseOf(this.#promised.get(s.songId), { sec, ahead: i }, now);
-			if (promise) this.#promised.set(s.songId, promise);
-			else this.#promised.delete(s.songId);
-			out.set(s.songId, { sec: overdue ? null : sec, overdue });
-		});
-		for (const id of this.#promised.keys()) if (!waiting.has(id)) this.#promised.delete(id);
-		return out;
+		return this.#estimates.readyIn();
 	}
 
 	/** `noMakerMedia` against this hub's workers and settings: what /api/library reports to a client that loads now. */
@@ -916,7 +810,7 @@ export class WorkerHub {
 	#onProgress(msg: Extract<WorkerMessage, { type: 'job:progress' }>): void {
 		const job = this.#d.jobs.byId(msg.jobId);
 		if (!this.#owns(job, msg) || job.status !== 'running') return;
-		const hungSec = this.#hungSec(job);
+		const hungSec = this.#estimates.hungSec(job);
 		if (hungSec != null) {
 			// Not retryable: the next attempt runs the same engine on the same song, and each would hang to its own
 			// 1 h wall clock before the guest hears "didn't work". Core's fail, so the revoke hook stops the engine.
@@ -934,57 +828,12 @@ export class WorkerHub {
 				// the bar would run back to the stage floor every 10 s (`process-progress.ts`'s own invariant).
 				progressPct: job.stage === msg.stage ? Math.max(job.progressPct, msg.pct) : msg.pct,
 				// A worker's own figure wins; today's workers send none, so core works it out from this box's history.
-				etaSec: msg.etaSec ?? this.#etaFor(job),
+				etaSec: msg.etaSec ?? this.#estimates.etaFor(job),
 				leaseExpiresAt: progressDeadline(this.#d.now(), this.#config)
 			},
 			this.#d.now()
 		);
 		this.#emitStatus(updated, msg.stage);
-	}
-
-	/** Seconds until the SONG is ready (`eta.ts`): the running step from runs on its own engine family and
-	 *  model, a later stems step from the room's engine (as the search row's make time), the rest from any. Null
-	 *  without a ledger, a length, or history for every step left. */
-	#etaFor(job: Job): number | null {
-		const ledger = this.#d.attempts;
-		const open = ledger?.openFor(job.id);
-		if (!ledger || open?.startedAt == null) return null;
-		// Read wide, then matched, so another engine's runs cannot crowd this one's out of the sample.
-		const current = sameEngine(ledger.recentReady(job.jobType, ETA_WINDOW), open.engine, open.model);
-		return etaSec({
-			audioSec: open.audioSec ?? this.#d.mediaById.get(job.mediaId)?.durationSec,
-			elapsedSec: (this.#d.now() - open.startedAt) / 1000,
-			current: workPerAudioSec(current.slice(0, ETA_SAMPLE)),
-			later: laterSteps(job.jobType).map((type) =>
-				workPerAudioSec(
-					type === 'stems' ? this.#roomStemsRuns().slice(0, ETA_SAMPLE) : ledger.recentReady(type, ETA_SAMPLE)
-				)
-			)
-		});
-	}
-
-	/** Seconds the open SEPARATION attempt has run once that is past `overrunAfterSec` of its estimate, else
-	 *  null. Null with no history or no length too: an unmeasured step keeps today's bounds (the worker's own
-	 *  wall clock, then the job ceiling), never a guessed one. */
-	#hungSec(job: Job): number | null {
-		// Separations only: fetch has its own silence limit, and align's history mixes every ASR model and sync mode.
-		if (!separatorFor(job.jobType)) return null;
-		const ledger = this.#d.attempts;
-		const open = ledger?.openFor(job.id);
-		if (!ledger || open?.startedAt == null || open.workerId == null) return null;
-		// Narrower than the ETA's sample, because this one kills: only this worker's runs, so another box's speed
-		// can't stop a healthy run. Matched by engine family, as the ETA is: the open attempt holds the request
-		// ('demucs', 'audiosep') and history holds what the worker reported ('demucs-mlx', 'audiosep:<token>').
-		const own = sameEngine(
-			ledger.recentReady(job.jobType, ETA_WINDOW).filter((r) => r.workerId === open.workerId),
-			open.engine,
-			open.model
-		);
-		const rate = workPerAudioSec(own.slice(0, ETA_SAMPLE));
-		const audioSec = open.audioSec ?? this.#d.mediaById.get(job.mediaId)?.durationSec;
-		if (rate == null || audioSec == null || !(audioSec > 0)) return null;
-		const elapsedSec = (this.#d.now() - open.startedAt) / 1000;
-		return elapsedSec > overrunAfterSec(rate * audioSec) ? elapsedSec : null;
 	}
 
 	/** running → requeue (retryable, attempts left) or failed (terminal). Frees the slot either way. */
