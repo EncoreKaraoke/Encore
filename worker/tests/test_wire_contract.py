@@ -52,6 +52,7 @@ SAMPLES: tuple[f.ToCore, ...] = (
         demucs_jobs=4,
         asr_compute="int8",
         asr_engine="cohere",
+        cohere_batch=8,
         warmup=True,
         warm_separator=False,
         hand_set=("threads",),

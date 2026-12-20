@@ -759,6 +759,16 @@ ASR_THREADS_CAP = 4
 #: whisperx's own CLI default: 10-15% faster than unbatched on CPU with the same words (#3899).
 ASR_BATCH = 8
 
+#: Cohere's 30 s windows decoded by one `generate`: the same text per window as one at a time (#4679).
+COHERE_BATCH = 8
+
+
+def resolve_cohere_batch(cohere_batch: int | None) -> Jobs:
+    """Cohere windows per `generate`: `ENCORE_COHERE_BATCH`, else `COHERE_BATCH`."""
+    if cohere_batch:
+        return Jobs(cohere_batch, f"explicitly configured {cohere_batch} (ENCORE_COHERE_BATCH)")
+    return Jobs(COHERE_BATCH, f"auto {COHERE_BATCH}")
+
 
 def resolve_asr_threads(asr_threads: int | None, *, cores: int) -> Jobs:
     """CTranslate2's threads for whisper: `ENCORE_ASR_THREADS`, else the cores up to `ASR_THREADS_CAP`."""
@@ -807,7 +817,8 @@ def resolve_asr_batch(
 
 
 #: What Cohere Transcribe 2.0 adds while it is loaded: 15.5 GiB peak decoding a whole song, 12.8 GiB on the
-#: 30 s windows it runs on here (#5700), rounded up. It stays loaded, as whisper does.
+#: 30 s windows it runs on here (#5700), 14.8 GiB on `COHERE_BATCH` of them at once (#4679), rounded up. It
+#: stays loaded, as whisper does.
 COHERE_RAM_GB = 16.0
 #: The RAM each job is counted at before Cohere: half the 23 GiB two jobs were first given. A number of its
 #: own, not `TWO_JOBS_MIN_RAM_GB` halved, so a new concurrency bar cannot move Cohere's: at two jobs whisper's
@@ -918,6 +929,8 @@ class Profile:
     asr_batch: Jobs = Jobs(ASR_BATCH, "default")
     #: The engine behind the default ASR (`resolve_asr_engine`).
     asr_engine: AsrEngine = AsrEngine("whisper", "default")
+    #: Cohere windows per `generate` (`resolve_cohere_batch`).
+    cohere_batch: Jobs = Jobs(COHERE_BATCH, "default")
 
     def separator_share(self, running: int) -> int:
         """A separator's OMP threads, given how many jobs are running as it starts (itself included). Two at
@@ -957,7 +970,8 @@ class Profile:
             f"threads {threads} ({self.threads.why}){voice}{children}; {jobs}",
             f"asr compute {self.asr_compute} ({self.asr_compute_why}); threads {self.asr_threads.count} "
             f"({self.asr_threads.why}); batch {self.asr_batch.count} ({self.asr_batch.why})",
-            f"asr engine {self.asr_engine.name} ({self.asr_engine.why})",
+            f"asr engine {self.asr_engine.name} ({self.asr_engine.why}); "
+            f"cohere batch {self.cohere_batch.count} ({self.cohere_batch.why})",
             f"warm-up {'on' if warm.count else 'off'} ({warm.why})",
             f"warm separator {'on' if self.warm_separator.count else 'off'} ({self.warm_separator.why})",
         )
@@ -1056,6 +1070,7 @@ def resolve_profile(
     emission_threads: int | None = None,
     asr_threads: int | None = None,
     asr_batch: int | None = None,
+    cohere_batch: int | None = None,
     vram_bytes: int | None = None,
     backend: str = "torch",
     physical: int | None = None,
@@ -1132,6 +1147,7 @@ def resolve_profile(
         cores=n,
         asr_threads=resolve_asr_threads(asr_threads, cores=n),
         asr_batch=resolve_asr_batch(asr_batch, device=device, free_ram_gb=free_ram_gb, vram_bytes=vram_bytes),
+        cohere_batch=resolve_cohere_batch(cohere_batch),
         asr_engine=resolve_asr_engine(
             asr_engine,
             checkpoint=asr_model,

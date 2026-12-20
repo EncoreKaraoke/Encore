@@ -302,6 +302,15 @@ test('alignModels is a count, and it and emissionThreads can be named as set by 
 	expect(workerProfile({ alignModels: 0 })).toEqual({});
 });
 
+test('cohereBatch is a count, and it can be named as set by hand', () => {
+	expect(workerProfile({ cohereBatch: 8, handSet: ['cohereBatch'] })).toEqual({
+		cohereBatch: 8,
+		handSet: ['cohereBatch']
+	});
+	expect(workerProfile({ cohereBatch: '8' })).toEqual({});
+	expect(workerProfile({ cohereBatch: 0 })).toEqual({});
+});
+
 test('the rest of the profile, and what was set by hand, is held to known names and sane values', () => {
 	expect(
 		workerProfile({ concurrency: 2, asrCompute: 'int8', warmup: false, handSet: ['warmup', 'threads', 'threads'] })

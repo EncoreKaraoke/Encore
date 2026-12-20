@@ -79,7 +79,9 @@ def _transcriber(
         asr_threads=config.asr_threads or hardware.ASR_THREADS_CAP,
         batch_size=config.asr_batch or hardware.ASR_BATCH,
     )
-    return ml.build_cohere_transcriber(whisper) if serves_cohere(config, checkpoint) else whisper
+    if not serves_cohere(config, checkpoint):
+        return whisper
+    return ml.build_cohere_transcriber(whisper, batch=config.cohere_batch or hardware.COHERE_BATCH)
 
 
 def build_adapters(config: Config, *, device: str) -> Adapters:
@@ -405,6 +407,7 @@ async def main() -> None:
         emission_threads=config.emission_threads,
         asr_threads=config.asr_threads,
         asr_batch=config.asr_batch,
+        cohere_batch=config.cohere_batch,
         vram_bytes=report.vram_bytes,
         backend=backend.name,
         asr_engine=config.asr_engine,
@@ -430,6 +433,7 @@ async def main() -> None:
         asr_compute=profile.asr_compute,
         asr_threads=profile.asr_threads.count,
         asr_batch=profile.asr_batch.count,
+        cohere_batch=profile.cohere_batch.count,
         asr_engine=profile.asr_engine.name,
         warmup=bool(profile.warmup.count),
         warm_separator=warm,

@@ -120,6 +120,7 @@ HAND_SETTINGS = (
     "asrCompute",
     "asrThreads",
     "asrBatch",
+    "cohereBatch",
     "warmup",
     "warmSeparator",
     "roformerDevice",
@@ -228,6 +229,8 @@ class Config:
     asr_threads: int | None = None
     #: VAD segments whisper decodes at once (`ENCORE_ASR_BATCH`); unset means `hardware.resolve_asr_batch`.
     asr_batch: int | None = None
+    #: Cohere windows per `generate` (`ENCORE_COHERE_BATCH`); unset means `hardware.resolve_cohere_batch`.
+    cohere_batch: int | None = None
     #: Look songs up on MusicBrainz after a fetch (`ENCORE_ANNOTATE`; `0`/`false`/`no`/`off` turn it off).
     annotate: bool = True
     #: Where every downloaded model is cached: XDG_CACHE_HOME, else ~/.cache (`overrides.cache_root`).
@@ -304,6 +307,7 @@ class Config:
             "asrCompute": self.asr_compute is not None,
             "asrThreads": self.asr_threads is not None,
             "asrBatch": self.asr_batch is not None,
+            "cohereBatch": self.cohere_batch is not None,
             "warmup": self.warmup is not None,
             "warmSeparator": self.warm_separator is not None,
             "roformerDevice": self.roformer_device is not None,
@@ -400,6 +404,7 @@ class Config:
             asr_compute=compute,
             asr_threads=_positive_int(src, "ENCORE_ASR_THREADS", 0) or None,
             asr_batch=_positive_int(src, "ENCORE_ASR_BATCH", 0) or None,
+            cohere_batch=_positive_int(src, "ENCORE_COHERE_BATCH", 0) or None,
             annotate=src.get("ENCORE_ANNOTATE", "").strip().lower() not in ("0", "false", "no", "off"),
             cache_dir=cache,
             # Unset is None (auto), not `_flag`'s False: the box decides from its free RAM and disk.

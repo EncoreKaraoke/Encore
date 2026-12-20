@@ -125,6 +125,8 @@ class Hello:
     #: The engine behind the default ASR, `whisper` or `cohere` (`hardware.resolve_asr_engine`, #5700). Core
     #: stamps it on every attempt as `asr_engine`, beside the rest of the profile.
     asr_engine: str | None = None
+    #: Cohere windows per `generate` (`hardware.resolve_cohere_batch`).
+    cohere_batch: int | None = None
     warmup: bool | None = None
     #: Whether torch demucs stays loaded between songs (`hardware.resolve_warm_separator`).
     warm_separator: bool | None = None
@@ -158,6 +160,7 @@ class Hello:
             asrThreads=self.asr_threads,
             asrBatch=self.asr_batch,
             asrEngine=self.asr_engine,
+            cohereBatch=self.cohere_batch,
             warmup=self.warmup,
             warmSeparator=self.warm_separator,
             handSet=list(self.hand_set),

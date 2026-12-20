@@ -165,12 +165,68 @@ def cohere(monkeypatch: pytest.MonkeyPatch) -> list[tuple[int, str]]:
     monkeypatch.setattr(ml, "_cohere_folder", lambda **_: "/weights")
     monkeypatch.setattr(ml.CohereTranscriber, "_audio", staticmethod(lambda _p: [0.0] * (70 * 16000)))
 
-    def decode(_self: Any, _folder: str, audio: Any, language: str) -> str:
-        decoded.append((len(audio), language))
-        return "" if len(decoded) == 2 else f"window {len(decoded)}"
+    def decode(_self: Any, _folder: str, pieces: Any, language: str) -> list[str]:
+        texts = []
+        for audio in pieces:
+            decoded.append((len(audio), language))
+            texts.append("" if len(decoded) == 2 else f"window {len(decoded)}")
+        return texts
 
     monkeypatch.setattr(ml.CohereTranscriber, "_decode", decode)
     return decoded
+
+
+class _Inputs(dict[str, Any]):
+    def to(self, *_args: Any, **_kwargs: Any) -> _Inputs:
+        return self
+
+
+class _CohereStub:
+    """Cohere's processor and model in one: each window's "text" is its first sample and length, and every
+    `generate` is counted, so the windows' texts can be compared across batch sizes."""
+
+    def __init__(self) -> None:
+        self.generates: list[int] = []
+
+    def apply_transcription_request(self, pieces: list[Any], *, language: str) -> _Inputs:
+        return _Inputs(pieces=pieces, language=language, audio_chunk_index=list(range(len(pieces))))
+
+    def generate(self, **inputs: Any) -> list[str]:
+        self.generates.append(len(inputs["pieces"]))
+        return [f"{inputs['language']} {piece[0]:g} {len(piece)}" for piece in inputs["pieces"]]
+
+    def decode(self, out: list[str], *, skip_special_tokens: bool, audio_chunk_index: list[int]) -> list[str]:
+        assert skip_special_tokens and len(audio_chunk_index) == len(out)
+        return [f" {text} " for text in out]
+
+
+@pytest.mark.parametrize("batch", [2, 3, 8])
+def test_batched_windows_decode_the_same_segments_as_one_at_a_time(
+    monkeypatch: pytest.MonkeyPatch, batch: int
+) -> None:
+    pytest.importorskip("torch")
+    # 100 s: three whole windows and a 10 s tail, each window's first sample its own.
+    audio = [float(i // (30 * 16000)) for i in range(100 * 16000)]
+    monkeypatch.setattr(ml, "_cohere_folder", lambda **_: "/weights")
+    monkeypatch.setattr(ml.CohereTranscriber, "_audio", staticmethod(lambda _p: audio))
+
+    def heard(size: int) -> tuple[Transcribed, list[int]]:
+        stub = _CohereStub()
+        monkeypatch.setattr(ml.CohereTranscriber, "_model", lambda _self, _folder: (stub, stub))
+        whisper = _Whisper(("en", 0.9))
+        said = ml.CohereTranscriber(whisper=whisper, batch=size).transcribe("/song.wav")  # type: ignore[arg-type]
+        return said, stub.generates
+
+    alone, one_each = heard(1)
+    batched, generates = heard(batch)
+    assert one_each == [1, 1, 1, 1] and sum(generates) == 4 and max(generates) == min(batch, 4)
+    assert batched == alone
+    assert [s["text"] for s in alone.segments] == [
+        "en 0 480000",
+        "en 1 480000",
+        "en 2 480000",
+        "en 3 160000",
+    ]
 
 
 def test_cohere_decodes_thirty_second_windows_in_the_language_whisper_heard(cohere: list[Any]) -> None:

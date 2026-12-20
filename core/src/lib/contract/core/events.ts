@@ -247,6 +247,7 @@ export type WorkerMessage =
 			asrThreads?: unknown;
 			asrBatch?: unknown;
 			asrEngine?: unknown;
+			cohereBatch?: unknown;
 			warmup?: unknown;
 			warmSeparator?: unknown;
 			handSet?: unknown;
@@ -423,6 +424,8 @@ export interface WorkerProfile {
 	asrBatch?: number;
 	/** The engine behind the default ASR, one of `ASR_ENGINES` (#5700). */
 	asrEngine?: AsrEngine;
+	/** Cohere's 30 s windows decoded by one `generate` (#4679). */
+	cohereBatch?: number;
 	/** Whether the worker loads its models right after boot. */
 	warmup?: boolean;
 	/** Whether torch demucs stays loaded between songs, so a stems attempt skips the model load. */
@@ -446,6 +449,7 @@ export const PROFILE_SETTINGS = [
 	'asrThreads',
 	'asrBatch',
 	'asrEngine',
+	'cohereBatch',
 	'warmup',
 	'warmSeparator',
 	'roformerDevice'

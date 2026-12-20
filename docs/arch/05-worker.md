@@ -1615,7 +1615,12 @@ reads whisper's language odds on the first 30 s. A language Cohere reads is take
 when another leads: whisper base heard sung English as Nynorsk (`nn` 0.58, `en` 0.23) on one of the songs
 below, and handing that song to whisper cost Cohere its text. A language Cohere does not read goes to
 whisper, with an `asr-fallback` note on the trail. Cohere decodes 30 s windows, one segment each, which the
-align step re-lineates and times as it does whisper's VAD blocks.
+align step re-lineates and times as it does whisper's VAD blocks. It decodes 8 windows per `generate`
+(`hardware.resolve_cohere_batch`; `ENCORE_COHERE_BATCH` sets it by hand, and hello's `cohereBatch` and
+`handSet` say which), with the same text per window as one at a time. In three alternating A/B pairs on the
+three songs below, batch 8 made songs ready 10.8 s sooner on average than batch 1, with byte-identical
+lyrics. Its peak RSS was 14.8 GiB against 12.8 GiB, inside `COHERE_RAM_GB` (#4679). The emission pass that
+runs beside Cohere now ends after it, so `time_text` waits about 14 s for it.
 
 **Measured.** In the Jamendo 20 swap, Cohere's transcript published WER 22.5% against 43.0% for base, with
 20 of 20 songs ready against 19 (docs/benchmarks/MODEL-SURVEY.md, #5687). Then end to end on one CPU worker at
