@@ -2,7 +2,8 @@
 // a capable worker joins, false only after the last one has been gone MAKER_GRACE_MS, and each flip re-sends the sync.
 import { test, expect, jest } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
-import { WorkerHub, MAKER_GRACE_MS } from '$lib/server/jobs/worker-hub';
+import { WorkerHub } from '$lib/server/jobs/worker-hub';
+import { MAKER_GRACE_MS } from '$lib/server/jobs/maker-verdicts';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { requiredCapability } from '$lib/server/jobs/dispatch';

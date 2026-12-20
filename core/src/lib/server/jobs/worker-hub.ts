@@ -21,7 +21,7 @@ import { DEFAULT_MODEL_PROFILE, normalizeOverrides, processSettingsOf } from '..
 import { releaseVersion } from '../release-version';
 import { publishStemFormat, stemOutputTag, stemTagOf, lyricsTagOf } from '../media/paths';
 import { queueSidecarTask } from '../media/sidecar';
-import { applyMadeKeys, isShiftTagOf, liveMadeKeys, parseMadeKeys, refsOfKey } from '../media/made-keys';
+import { applyMadeKeys, isShiftTagOf, parseMadeKeys, refsOfKey } from '../media/made-keys';
 import { PRESENT_BOUND_MS } from '../media/present';
 import { isTerminalJob } from '../../contract';
 import { OUTSTANDING_CHAIN, type JobRepository, type TakenBy } from './repository';
@@ -30,6 +30,8 @@ import type { AttemptLedger } from './attempts-repository';
 import { helloProtocol, revokeFrame } from './worker-wire';
 import { attemptStagesJson, isCount, resolvedFacts, workerProfile } from './worker-profile';
 import { LYRICS_DIR, Settlement, stemRefsOf } from './worker-settle';
+import { MakerVerdicts } from './maker-verdicts';
+import { KeyShifts } from './key-shifts';
 import { WorkerRegistry, isOlder, laneOf, leases, workerLanes, type WorkerSession } from './registry';
 import { WORKER_ROWS_MAX } from './saved-workers';
 import type { SavedWorkers } from './saved-workers-repository';
@@ -65,11 +67,10 @@ import {
 	settleLyricsGate,
 	reportTerminalFailure,
 	markLyricsQueued,
-	NO_QUEUE_PRIORITY,
 	type TerminalFailureDeps
 } from './process';
 import { cleanJobWork } from '../media/migrate-layout';
-import { keysAsked, keysWanted, songsWithKeys, type StageKey } from './shift';
+import { keysAsked, keysWanted, type StageKey } from './shift';
 import {
 	ackDeadline,
 	progressDeadline,
@@ -141,23 +142,6 @@ export function positiveMs(raw: string | undefined): number | undefined {
 	const n = Math.floor(Number(raw));
 	return Number.isFinite(n) && n > 0 ? n : undefined;
 }
-
-/** How long the fleet may lack a maker before the room is told it cannot make karaoke, counted from the loss or from
- *  boot. A worker redials 0.5, 1, 2 s apart, then every 3 s, ±50 % jitter (`transport/client.py` BACKOFF_SEC), so it
- *  is back within 4.5 s of core listening, inside this grace for a blip and for a core restart. */
-export const MAKER_GRACE_MS = 10_000;
-
-/** #5645: how long a song's wanted keys hold still before a `shift` is filed. Checked on the 3 s tick. */
-export const KEY_SETTLE_MS = 2_000;
-
-/** The steps EVERY song needs before it can be sung (both gates in `contract/queue/gates.ts`). Not `fetch`: a library
- *  upload needs none, so a fleet without a fetcher still makes those; a search result it cannot fetch is told per turn,
- *  by `unservable`, as before. */
-const MAKES_KARAOKE: readonly JobType[] = ['stems', 'align'];
-
-/** The room verdicts `queue:sync` carries, each a boolean with its own grace clock. `canShift`: something connected
- *  makes keys ahead (#5645), so a TV that can't change the key live still plays the singer's key. */
-type MakerVerdict = 'canMake' | 'canFetch' | 'canShift';
 
 /** How the TTL's failure names its cause in `jobs.error`, read back by /api/library so a client that loads after
  *  the failure still says "no maker" rather than "that song didn't work". */
@@ -257,21 +241,10 @@ export class WorkerHub {
 	#makeRates = new Map<string, { at: number; rate: number }>();
 	/** Per-job decision trails from `job:state`, bounded. Flushed to the attempt ledger on completion. */
 	#trails = new Map<string, Array<Record<string, unknown>>>();
-	/** What the room was last told by `canMake()` and `canFetch()`. TRUE at boot, inside the grace: after a core restart
-	 *  the worker redials within seconds, and starting false flashed "can't make" on the TV until its hello landed. A
-	 *  box with no worker says so once the grace runs out. */
-	#verdict: Record<MakerVerdict, boolean> = { canMake: true, canFetch: true, canShift: true };
-	/** Armed while the fleet lacks one and the room still reads it true (MAKER_GRACE_MS). */
-	#grace: Record<MakerVerdict, ReturnType<typeof setTimeout> | null> = {
-		canMake: null,
-		canFetch: null,
-		canShift: null
-	};
-	/** #5645: per song, the keys its waiting turns want and since when, so a run of ± taps makes one job. */
-	#keysSince = new Map<string, { keys: string; at: number }>();
-	/** The keys a `shift` was sent, by song and the instrumental it was made from (#4514): a key is asked for once
-	 *  per stems, so one a worker failed or left out is shifted live rather than asked for on every tick. */
-	#keysTried = new Map<string, Set<number>>();
+	/** The room's make, fetch and shift verdicts (`maker-verdicts.ts`). */
+	#verdicts: MakerVerdicts;
+	/** The keys made ahead (`key-shifts.ts`, #4514, #5645). */
+	#keys: KeyShifts;
 	/** The pair each stems job's last assignment was sent (#4060), so its completion is ranked by what ran even when
 	 *  its worker has gone or an override or the profile changed meanwhile. A requeue's next assignment replaces it. */
 	#sentPair = new Map<string, Pick<ProcessSettings, 'defaultEngine' | 'defaultModel'>>();
@@ -316,11 +289,8 @@ export class WorkerHub {
 		// The PUSH half of the ownership guard, for every path that takes a job from its worker (#3845): the worker may
 		// be 40 minutes into a separation and must stop it and not publish.
 		this.#d.jobs.setRevokeHook((held, event) => this.#d.toWorker(held.workerId!, revokeFrame(held, event)));
-		// Boot counts as a loss: nothing is connected yet. Armed directly, not via #reviewVerdicts, because app.ts's
-		// settings sink is not wired until the hub is constructed.
-		this.#armGrace('canMake');
-		this.#armGrace('canFetch');
-		this.#armGrace('canShift');
+		this.#verdicts = new MakerVerdicts(() => this.#d.onMakerChange?.());
+		this.#keys = new KeyShifts(deps);
 	}
 
 	/** The model profile's job settings, with its downward-only quality ceiling resolved INTO
@@ -670,7 +640,7 @@ export class WorkerHub {
 	 * the refusal it predicts. Only a boolean leaves the hub: no worker ids, hosts or counts ride `queue:sync`.
 	 */
 	canMake(): boolean {
-		return this.#verdict.canMake;
+		return this.#verdicts.canMake;
 	}
 
 	/** Every connected worker, for the host's Ready for tonight page (defensive copies). */
@@ -740,58 +710,17 @@ export class WorkerHub {
 	/** Whether anything connected can FETCH a search result (the room's fetcher, as dispatch routes `fetch`). A box
 	 *  with no yt-dlp still makes library uploads, so this is its own boolean, with the same grace. */
 	canFetch(): boolean {
-		return this.#verdict.canFetch;
+		return this.#verdicts.canFetch;
 	}
 
 	/** #5645: whether a connected worker can make a key (`shift`), so a TV that can't shift live still plays one. */
 	canShift(): boolean {
-		return this.#verdict.canShift;
+		return this.#verdicts.canShift;
 	}
 
-	/** #5645: the key a waiting turn is set to was sent to a worker and came back unmade, with nothing still making it. */
+	/** #5645: the key a waiting turn is set to was sent to a worker and came back unmade (`KeyShifts.unmade`). */
 	keyUnmade(mediaId: string, key: number): boolean {
-		const m = this.#d.mediaById.get(mediaId);
-		if (key === 0 || !m || liveMadeKeys(m).some((k) => k.key === key)) return false;
-		if (!this.#keysTried.get(`${mediaId}\n${m.instrumentalRef}`)?.has(key)) return false;
-		const live = this.#d.jobs.findLive(mediaId, 'shift');
-		return !live || isTerminalJob(live.status);
-	}
-
-	/** Moves each verdict toward what the fleet offers now: true at once, false only after MAKER_GRACE_MS without. */
-	#reviewVerdicts(offered: Set<string>): void {
-		const settings = this.#processSettings();
-		this.#review(
-			'canMake',
-			MAKES_KARAOKE.every((step) => offered.has(requiredCapability(step, settings)))
-		);
-		this.#review('canFetch', offered.has(requiredCapability('fetch', settings)));
-		this.#review('canShift', offered.has('shift'));
-	}
-
-	#review(key: MakerVerdict, now: boolean): void {
-		const grace = this.#grace[key];
-		if (now) {
-			if (grace) clearTimeout(grace);
-			this.#grace[key] = null;
-			this.#setVerdict(key, true);
-		} else if (this.#verdict[key] && !grace) this.#armGrace(key);
-	}
-
-	/** Counts from the LOSS: a later fleet change still without one neither restarts nor adds a clock. */
-	#armGrace(key: MakerVerdict): void {
-		const grace = setTimeout(() => {
-			this.#grace[key] = null;
-			this.#setVerdict(key, false);
-		}, MAKER_GRACE_MS);
-		// A hub in a test or a short-lived script must not keep the process alive for the grace.
-		grace.unref?.();
-		this.#grace[key] = grace;
-	}
-
-	#setVerdict(key: MakerVerdict, value: boolean): void {
-		if (value === this.#verdict[key]) return;
-		this.#verdict[key] = value;
-		this.#d.onMakerChange?.();
+		return this.#keys.unmade(mediaId, key);
 	}
 
 	/**
@@ -815,7 +744,7 @@ export class WorkerHub {
 	 */
 	#retellOnFleetChange(before: Set<string>): void {
 		const after = this.#offered();
-		this.#reviewVerdicts(after);
+		this.#verdicts.review(after, this.#processSettings());
 		if (after.size === before.size && [...after].every((c) => before.has(c))) return;
 		const entries = this.#d.queueEntries();
 		const was = new Set(this.noMakerMedia(entries, before));
@@ -1418,8 +1347,8 @@ export class WorkerHub {
 			const since = this.#unservableSince.get(job.id);
 			if (since !== undefined) {
 				// D-12: with no maker in the room the song is held, not failed, and its clock restarts until one is back.
-				if (!this.#verdict.canMake) this.#unservableSince.set(job.id, now);
-				if (!this.#verdict.canMake || now - since < UNSERVABLE_TTL_MS) continue;
+				if (!this.#verdicts.canMake) this.#unservableSince.set(job.id, now);
+				if (!this.#verdicts.canMake || now - since < UNSERVABLE_TTL_MS) continue;
 				// Only its refusers or older workers could run it: a skew the host can fix, so say so, as `#onReject` does.
 				const skew = hasCapableWorker(job, fleet, capabilityFor, route);
 				const why = skew ? unknownToFleet(job.jobType) : `${UNSERVABLE_ERROR_PREFIX} '${cap}' within ${ttlSec}s`;
@@ -1433,7 +1362,7 @@ export class WorkerHub {
 			this.#unservableSince.set(job.id, now);
 			console.warn(
 				`[hub] job ${job.id} (${job.jobType}) needs capability '${cap}' and NO connected worker ` +
-					(this.#verdict.canMake
+					(this.#verdicts.canMake
 						? `advertises it — it will stay queued until one does or ${ttlSec}s elapse. `
 						: `advertises it — the room has no maker, so it is held until one connects. `) +
 					`Connected: ${workers.length === 0 ? 'none' : workers.map((w) => `${w.workerId}[${WorkerHub.summariseCapabilities(w.capabilities)}]`).join(' ')}`
@@ -1484,36 +1413,9 @@ export class WorkerHub {
 		this.#retryAt.set(jobId, this.#d.now() + retryDelayMs(attempts));
 	}
 
-	/** Every tick, before `dispatch`: a key a waiting turn is set to that its ready song has not made gets a `shift`
-	 *  job (#4514). Only while some worker can make one, so no job sits unservable and fails. A queued one takes every
-	 *  key wanted when it is assigned; one running leaves the keys set since to the next tick after it ends. A song's
-	 *  wanted keys must hold still for KEY_SETTLE_MS first (#5645), so a run of ± taps makes one job, not one per step. */
+	/** Every tick, before `dispatch`: the keys waiting turns want get their `shift` jobs (`KeyShifts.makeKeys`). */
 	makeKeys(): void {
-		const entries = this.#d.queueEntries();
-		const stage = this.#d.stageKey?.() ?? null;
-		const songs = songsWithKeys(entries, stage);
-		for (const key of this.#keysTried.keys()) if (!songs.includes(key.split('\n')[0]!)) this.#keysTried.delete(key);
-		for (const id of this.#keysSince.keys()) if (!songs.includes(id)) this.#keysSince.delete(id);
-		if (songs.length === 0 || !this.#d.registry.list().some((w) => w.capabilities.includes('shift'))) return;
-		const now = this.#d.now();
-		for (const id of songs) {
-			const m = this.#d.mediaById.get(id);
-			const tried = this.#keysTried.get(`${id}\n${m?.instrumentalRef}`);
-			const wanted = keysWanted(m, entries, stage);
-			const seen = this.#keysSince.get(id);
-			if (seen?.keys !== wanted.join()) this.#keysSince.set(id, { keys: wanted.join(), at: now });
-			if (now - (this.#keysSince.get(id)?.at ?? now) < KEY_SETTLE_MS) continue;
-			if (!wanted.some((k) => !tried?.has(k))) continue;
-			const live = this.#d.jobs.findLive(id, 'shift');
-			if (live && !isTerminalJob(live.status)) continue;
-			this.#d.jobs.supersedeForRerun(id, 'shift');
-			this.#d.jobs.enqueue(id, 'shift', NO_QUEUE_PRIORITY, this.#d.now());
-		}
-	}
-
-	#keysAsked(m: Media, keys: readonly number[]): void {
-		const at = `${m.id}\n${m.instrumentalRef}`;
-		this.#keysTried.set(at, new Set([...(this.#keysTried.get(at) ?? []), ...keys]));
+		this.#keys.makeKeys();
 	}
 
 	/** Plans assignments against live capacity, then per job: assign (ack lease) + claim slot + send
@@ -1578,7 +1480,7 @@ export class WorkerHub {
 				this.#d.jobs.cancel(jobId, now);
 				continue;
 			}
-			if (pending.jobType === 'shift') this.#keysAsked(media!, keys);
+			if (pending.jobType === 'shift') this.#keys.asked(media!, keys);
 			const own = this.#settingsOn(settings, pending, workerId);
 			const params = assignParams(pending.jobType, media, own, pending.id, keys);
 			if (pending.jobType === 'stems') {

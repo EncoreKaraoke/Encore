@@ -1,7 +1,8 @@
 // Keys made ahead (#4514): a key set on On deck is made on a worker, so the TV can play it without shifting live.
 import { test, expect } from 'bun:test';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
-import { KEY_SETTLE_MS, WorkerHub } from '$lib/server/jobs/worker-hub';
+import { WorkerHub } from '$lib/server/jobs/worker-hub';
+import { KEY_SETTLE_MS } from '$lib/server/jobs/key-shifts';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { assignParams, requiredCapability } from '$lib/server/jobs/dispatch';

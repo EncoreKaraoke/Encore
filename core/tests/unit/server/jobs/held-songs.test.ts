@@ -2,7 +2,8 @@
 // place, ready songs still play, and a capable worker connecting dispatches the held jobs in line order.
 import { test, expect, jest } from 'bun:test';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
-import { WorkerHub, MAKER_GRACE_MS } from '$lib/server/jobs/worker-hub';
+import { WorkerHub } from '$lib/server/jobs/worker-hub';
+import { MAKER_GRACE_MS } from '$lib/server/jobs/maker-verdicts';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { requiredCapability } from '$lib/server/jobs/dispatch';
