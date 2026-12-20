@@ -3,7 +3,7 @@
 // its "unknown action" refusals go when it says hello as another version.
 import { expect, test } from 'bun:test';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
-import { RETRY_BACKOFF_MS, RETRY_BACKOFF_MAX_MS } from '$lib/server/jobs/worker-hub';
+import { RETRY_BACKOFF_MS, RETRY_BACKOFF_MAX_MS } from '$lib/server/jobs/worker-dispatch';
 import { leasedHub } from './leased-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';

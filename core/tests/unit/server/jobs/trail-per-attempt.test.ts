@@ -1,7 +1,7 @@
 // #3805: a job's streamed `job:state` trail belongs to one attempt, so closing the attempt clears it.
 import { test, expect } from 'bun:test';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
-import { RETRY_BACKOFF_MS } from '$lib/server/jobs/worker-hub';
+import { RETRY_BACKOFF_MS } from '$lib/server/jobs/worker-dispatch';
 import { leasedHub } from './leased-hub';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';

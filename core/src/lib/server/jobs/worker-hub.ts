@@ -13,8 +13,7 @@ import type {
 	MediaStoreConfig,
 	ProcessSettings,
 	EffectiveSettings,
-	WorkerConfig,
-	WorkerProfile
+	WorkerConfig
 } from '../../contract';
 import { PROTOCOL, capText, isWaiting, workerCatalogue, workerNotes } from '../../contract';
 import { DEFAULT_MODEL_PROFILE, normalizeOverrides, processSettingsOf } from '../../contract';
@@ -23,32 +22,28 @@ import { publishStemFormat, stemOutputTag, stemTagOf, lyricsTagOf } from '../med
 import { queueSidecarTask } from '../media/sidecar';
 import { applyMadeKeys, isShiftTagOf, parseMadeKeys, refsOfKey } from '../media/made-keys';
 import { PRESENT_BOUND_MS } from '../media/present';
-import { isTerminalJob } from '../../contract';
 import { OUTSTANDING_CHAIN, type JobRepository, type TakenBy } from './repository';
 import { readinessOf } from '../media/readiness';
 import type { AttemptLedger } from './attempts-repository';
-import { helloProtocol, revokeFrame } from './worker-wire';
+import { helloProtocol, revokeFrame, summariseCapabilities } from './worker-wire';
 import { attemptStagesJson, isCount, resolvedFacts, workerProfile } from './worker-profile';
 import { LYRICS_DIR, Settlement, stemRefsOf } from './worker-settle';
 import { MakerVerdicts } from './maker-verdicts';
 import { KeyShifts } from './key-shifts';
+import { Dispatcher, UNSERVABLE_ERROR_PREFIX, UPDATE_WORKER, unknownToFleet } from './worker-dispatch';
 import { WorkerRegistry, isOlder, laneOf, leases, workerLanes, type WorkerSession } from './registry';
 import { WORKER_ROWS_MAX } from './saved-workers';
 import type { SavedWorkers } from './saved-workers-repository';
 import {
-	planAssignments,
 	routeFactsFor,
 	type RouteFacts,
 	assignParams,
-	assignSourceUri,
 	dispatchSettings,
 	followUps,
-	MODEL_CAPABILITY_PREFIX,
 	requiredCapability,
 	separatorFor,
 	publishesInstrumental,
 	reSeparates,
-	waitsForTurn,
 	inheritsProcess,
 	hasCapableWorker,
 	settingsFor,
@@ -70,15 +65,8 @@ import {
 	type TerminalFailureDeps
 } from './process';
 import { cleanJobWork } from '../media/migrate-layout';
-import { keysAsked, keysWanted, type StageKey } from './shift';
-import {
-	ackDeadline,
-	progressDeadline,
-	attemptsExhausted,
-	lostLease,
-	DEFAULT_LEASE_CONFIG,
-	type LeaseConfig
-} from './leases';
+import { keysAsked, type StageKey } from './shift';
+import { progressDeadline, attemptsExhausted, lostLease, DEFAULT_LEASE_CONFIG, type LeaseConfig } from './leases';
 import { LOUDNESS_PROBE_TIMEOUT_MS } from '../media/loudness';
 import { completedStatusFor, mediaStatusFor, shouldBroadcastProcess } from './media-status';
 import {
@@ -100,10 +88,6 @@ import { waitPhrase } from '../../phrasing/process-phrasing';
 import { WorkerTests } from './worker-test';
 import { guarded } from '../guarded';
 
-/** Why a job ends when every worker that could run it refused it as an unknown action. */
-const UPDATE_WORKER = 'update the worker to the same version as core';
-const unknownToFleet = (jobType: string) => `this worker does not know '${jobType}' jobs yet — ${UPDATE_WORKER}`;
-
 /** A bound on the lease-less log's memory; past it the log starts over. */
 const LEASELESS_LOGGED_MAX = 256;
 
@@ -122,30 +106,6 @@ export interface ConfigAnswer {
 	restarting?: boolean;
 }
 export type Broadcast = (event: ServerEvent) => void;
-
-/** Ceiling on continuous unservability before terminal `failed`; without it the job parks `queued`
- *  forever. Two minutes rides out a worker restart or a fleet coming up, without hanging a job that is
- *  genuinely unservable. `ENCORE_UNSERVABLE_TTL_MS` shortens it for a probe that films what follows it (the
- *  ui:review row of a Try again after the TTL), which would otherwise wait two minutes per run. */
-const UNSERVABLE_TTL_MS = positiveMs(process.env.ENCORE_UNSERVABLE_TTL_MS) ?? 120_000;
-
-/** A retryable failure, or a lost lease, waits this long per attempt spent before it is offered again (#4684,
- *  #4786): offered at once, a download that hit a network blip, or a job that crashes its worker, spent all three
- *  attempts within seconds. Capped at RETRY_BACKOFF_MAX_MS. The reaper's 3 s tick dispatches it.
- *  shortcut: a fixed linear step, unmeasured; tune it when the ledger shows which failures a wait cures. */
-export const RETRY_BACKOFF_MS = 5_000;
-export const RETRY_BACKOFF_MAX_MS = 30_000;
-const retryDelayMs = (attempts: number) => Math.min(RETRY_BACKOFF_MS * attempts, RETRY_BACKOFF_MAX_MS);
-
-/** A positive whole number of milliseconds, or undefined: a 0 or negative TTL would fail every job on first sight. */
-export function positiveMs(raw: string | undefined): number | undefined {
-	const n = Math.floor(Number(raw));
-	return Number.isFinite(n) && n > 0 ? n : undefined;
-}
-
-/** How the TTL's failure names its cause in `jobs.error`, read back by /api/library so a client that loads after
- *  the failure still says "no maker" rather than "that song didn't work". */
-export const UNSERVABLE_ERROR_PREFIX = 'no connected worker advertised capability';
 
 /**
  * THE ONE ANSWER to "which waiting songs died for want of a maker that is still missing?", shared by /api/library (a
@@ -234,9 +194,6 @@ export class WorkerHub {
 	 *  UNSERVABLE_TTL_MS measures. Pruned on every terminal path or an id for a job that died while
 	 *  queued leaks. */
 	#unservableSince = new Map<string, number>();
-	/** When a job requeued after a retryable failure or a lost lease may be offered again (`backOff`). In memory: a restart's
-	 *  boot recovery requeues everything anyway. */
-	#retryAt = new Map<string, number>();
 	/** `makeSecPerAudioSec` per source, at most a minute old: a search runs on every debounced keystroke. */
 	#makeRates = new Map<string, { at: number; rate: number }>();
 	/** Per-job decision trails from `job:state`, bounded. Flushed to the attempt ledger on completion. */
@@ -245,6 +202,8 @@ export class WorkerHub {
 	#verdicts: MakerVerdicts;
 	/** The keys made ahead (`key-shifts.ts`, #4514, #5645). */
 	#keys: KeyShifts;
+	/** The dispatch pass (`worker-dispatch.ts`), sharing this hub's per-job maps. */
+	#dispatcher: Dispatcher;
 	/** The pair each stems job's last assignment was sent (#4060), so its completion is ranked by what ran even when
 	 *  its worker has gone or an override or the profile changed meanwhile. A requeue's next assignment replaces it. */
 	#sentPair = new Map<string, Pick<ProcessSettings, 'defaultEngine' | 'defaultModel'>>();
@@ -291,6 +250,20 @@ export class WorkerHub {
 		this.#d.jobs.setRevokeHook((held, event) => this.#d.toWorker(held.workerId!, revokeFrame(held, event)));
 		this.#verdicts = new MakerVerdicts(() => this.#d.onMakerChange?.());
 		this.#keys = new KeyShifts(deps);
+		this.#dispatcher = new Dispatcher(deps, {
+			config: this.#config,
+			trails: this.#trails,
+			sentPair: this.#sentPair,
+			unservableSince: this.#unservableSince,
+			unknownTo: this.#unknownTo,
+			keys: this.#keys,
+			canMake: () => this.#verdicts.canMake,
+			processSettings: () => this.#processSettings(),
+			settingsOn: (settings, job, workerId) => this.#settingsOn(settings, job, workerId),
+			routeFacts: (settings, now) => this.#routeFacts(settings, now),
+			inLineOrder: (jobs, entries) => this.#inLineOrder(jobs, entries),
+			failureSinks: () => this.#failureSinks()
+		});
 	}
 
 	/** The model profile's job settings, with its downward-only quality ceiling resolved INTO
@@ -768,20 +741,6 @@ export class WorkerHub {
 	}
 
 	/**
-	 * A worker's capability list, COLLAPSED for a log line.
-	 *
-	 * A worker offering the model zoo advertises ~137 capability tokens, 135 of them `stems:model:<token>`.
-	 * Printed verbatim that is a 6 KB line that buries the two or three tokens anyone reads a join message
-	 * for. So the per-model tokens are counted rather than listed, and the base capabilities print as before.
-	 */
-	static summariseCapabilities(capabilities: string[]): string {
-		const models = capabilities.filter((c) => c.startsWith(MODEL_CAPABILITY_PREFIX));
-		const base = capabilities.filter((c) => !c.startsWith(MODEL_CAPABILITY_PREFIX));
-		const tail = models.length > 0 ? `,+${models.length} models` : '';
-		return `${base.join(',') || 'none'}${tail}`;
-	}
-
-	/**
 	 * A worker reported the models it can run. Applied to the registry, then dispatched — because a job may
 	 * have been sitting unservable waiting for exactly this: `hasCapableWorker` was false for
 	 * `stems:model:<token>` until this frame arrived.
@@ -887,7 +846,7 @@ export class WorkerHub {
 			? `${msg.host.accelerator ?? (msg.host.cuda ? 'cuda' : 'cpu')}/${msg.host.cpuCount ?? '?'}cpu${msg.host.contained ? ' (contained)' : ''}`
 			: 'hardware unreported';
 		console.log(
-			`[hub] worker ${msg.workerId} joined: ${hw}, caps=[${WorkerHub.summariseCapabilities(msg.capabilities)}], slots=${lanes ? `fetch ${lanes.fetch} + compute ${lanes.compute}` : msg.concurrency}`
+			`[hub] worker ${msg.workerId} joined: ${hw}, caps=[${summariseCapabilities(msg.capabilities)}], slots=${lanes ? `fetch ${lanes.fetch} + compute ${lanes.compute}` : msg.concurrency}`
 		);
 		this.#d.toWorker(msg.workerId, {
 			type: 'worker:welcome',
@@ -1312,76 +1271,6 @@ export class WorkerHub {
 		}
 	}
 
-	/**
-	 * Tracks jobs no connected worker can serve, and fails one once it has been unservable for
-	 * UNSERVABLE_TTL_MS. Separate from assignment because "waiting for a slot" and "no worker can EVER run
-	 * this" must stay distinguishable: conflated, a missing capability reads as a hung worker with the song
-	 * at 0% forever.
-	 */
-	#sweepUnservable(
-		queued: Job[],
-		fleet: WorkerSession[],
-		capabilityFor: CapabilityFor,
-		now: number,
-		route: RouteFacts | undefined
-	): Set<string> {
-		const ttlSec = Math.round(UNSERVABLE_TTL_MS / 1000);
-		const ended = new Set<string>();
-		for (const job of queued) {
-			// A worker that refused this job as an unknown action cannot run it, whatever it advertises (#3987).
-			// Nor can one that does not echo the lease: core refuses its frames, so its accept would only time out (#3986).
-			const refusedBy = this.#unknownTo.get(job.id);
-			const workers = fleet.filter((w) => leases(w) && !refusedBy?.has(w.workerId));
-			// Waiting for a capable worker's slot is not unservable, and the TTL counts only unbroken unservable time (#3803).
-			if (hasCapableWorker(job, workers, capabilityFor, route)) {
-				this.#unservableSince.delete(job.id);
-				continue;
-			}
-			// A remake pinned to a saved worker that is away is held for it, not failed (D-15 B9, D-46).
-			// Away means not connected: a pinned worker that refused the job is here, so it takes the clock below.
-			if (job.pinWorkerId && !fleet.some((w) => w.workerId === job.pinWorkerId)) {
-				this.#unservableSince.delete(job.id);
-				continue;
-			}
-			const cap = capabilityFor(job);
-			const since = this.#unservableSince.get(job.id);
-			if (since !== undefined) {
-				// D-12: with no maker in the room the song is held, not failed, and its clock restarts until one is back.
-				if (!this.#verdicts.canMake) this.#unservableSince.set(job.id, now);
-				if (!this.#verdicts.canMake || now - since < UNSERVABLE_TTL_MS) continue;
-				// Only its refusers or older workers could run it: a skew the host can fix, so say so, as `#onReject` does.
-				const skew = hasCapableWorker(job, fleet, capabilityFor, route);
-				const why = skew ? unknownToFleet(job.jobType) : `${UNSERVABLE_ERROR_PREFIX} '${cap}' within ${ttlSec}s`;
-				const updated = this.#d.jobs.fail(job.id, why, now);
-				this.#unservableSince.delete(job.id);
-				this.#unknownTo.delete(job.id);
-				reportTerminalFailure(updated, skew ? 'worker' : 'unservable', this.#failureSinks());
-				ended.add(job.id);
-				continue;
-			}
-			this.#unservableSince.set(job.id, now);
-			console.warn(
-				`[hub] job ${job.id} (${job.jobType}) needs capability '${cap}' and NO connected worker ` +
-					(this.#verdicts.canMake
-						? `advertises it — it will stay queued until one does or ${ttlSec}s elapse. `
-						: `advertises it — the room has no maker, so it is held until one connects. `) +
-					`Connected: ${workers.length === 0 ? 'none' : workers.map((w) => `${w.workerId}[${WorkerHub.summariseCapabilities(w.capabilities)}]`).join(' ')}`
-			);
-			// Only tell the ROOM when the stall blocks singing: broadcasting 'queued' for an unservable
-			// `align` on a playable song would regress a ready row to processing on every phone.
-			const media = this.#d.mediaById.get(job.mediaId);
-			if (media?.instrumentalRef) continue;
-			this.#d.broadcast({
-				type: 'media:status',
-				mediaId: job.mediaId,
-				status: mediaStatusFor(job),
-				pct: job.progressPct,
-				unservable: true
-			});
-		}
-		return ended;
-	}
-
 	/** D-15 B6's facts for one planning pass: the profile's GPU preference and fallback, each worker's job types turned
 	 *  off, and the rank its catalogue gives the model a job names. Undefined without settings (a bare unit test). */
 	#routeFacts(settings: ProcessSettings | undefined, now: number): RouteFacts | undefined {
@@ -1407,10 +1296,9 @@ export class WorkerHub {
 		});
 	}
 
-	/** A job just requeued with `attempts` spent is not offered again for `retryDelayMs(attempts)`: a retryable
-	 *  failure, or a lost lease (the reaper's, through `onRequeued`, and a hello's). */
+	/** A job just requeued with `attempts` spent waits out its retry backoff (`Dispatcher.backOff`). */
 	backOff(jobId: string, attempts: number): void {
-		this.#retryAt.set(jobId, this.#d.now() + retryDelayMs(attempts));
+		this.#dispatcher.backOff(jobId, attempts);
 	}
 
 	/** Every tick, before `dispatch`: the keys waiting turns want get their `shift` jobs (`KeyShifts.makeKeys`). */
@@ -1418,115 +1306,9 @@ export class WorkerHub {
 		this.#keys.makeKeys();
 	}
 
-	/** Plans assignments against live capacity, then per job: assign (ack lease) + claim slot + send
-	 *  job:assign. Idempotent — safe after any event that frees capacity or enqueues work. Inside a room command it runs
-	 *  once that commits (`afterCommit`): a worker must never be sent a job whose row a throw takes back (#5741). */
+	/** Plans queued jobs onto connected workers and sends each its `job:assign` (`Dispatcher.dispatch`). */
 	dispatch(): void {
-		// A command that throws never runs it; the reaper's tick dispatches again (tick.ts).
-		if (this.#d.afterCommit) this.#d.afterCommit(() => this.#dispatchNow());
-		else this.#dispatchNow();
-	}
-
-	#dispatchNow(): void {
-		const now = this.#d.now();
-		// Trails and sent pairs of jobs the reaper requeued or failed, or that were cancelled, would leak or reach
-		// the next attempt.
-		for (const map of [this.#trails, this.#sentPair]) {
-			for (const id of map.keys()) {
-				const s = this.#d.jobs.byId(id)?.status;
-				if (s !== 'assigned' && s !== 'running') map.delete(id);
-			}
-		}
-		// A job cancelled while queued never reaches the hub's terminal paths, so its tracking goes here (#4786),
-		// before the early return: an empty queue is exactly when the last one was cancelled.
-		for (const [id, at] of this.#retryAt)
-			if (at <= now || this.#d.jobs.byId(id)?.status !== 'queued') this.#retryAt.delete(id);
-		for (const map of [this.#unservableSince, this.#unknownTo])
-			for (const id of map.keys()) {
-				const s = this.#d.jobs.byId(id)?.status;
-				if (s === undefined || isTerminalJob(s)) map.delete(id);
-			}
-		const queued = this.#d.jobs.listByStatus('queued');
-		if (queued.length === 0) return;
-		const workers = this.#d.registry.list();
-
-		// Routed by the SETTINGS-resolved capability (e.g. stems:roformer), not the bare job type, so a
-		// room-lowered process quality reaches a matching worker.
-		const settings = this.#processSettings();
-		const capabilityFor: CapabilityFor = (j) => requiredCapability(j.jobType, settingsFor(settings, j));
-
-		const route = this.#routeFacts(settings, now);
-		// The jobs the sweep just failed are no longer queued: planning them would assign a terminal row.
-		const ended = this.#sweepUnservable(queued, workers, capabilityFor, now, route);
-
-		const entries = this.#d.queueEntries();
-		const current = this.#d.currentEntryId?.() ?? null;
-		const runnable = this.#inLineOrder(
-			queued.filter((j) => !ended.has(j.id) && !waitsForTurn(j, entries, current) && !this.#retryAt.has(j.id)),
-			entries
-		).map((j, i) => ({ ...j, priority: i }));
-		const refused = (jobId: string, workerId: string) => this.#unknownTo.get(jobId)?.has(workerId) === true;
-		// Only a worker that echoes the lease is planned: its accept is the only one core takes (#3986).
-		const leased = workers.filter(leases);
-		for (const { jobId, workerId } of planAssignments(runnable, leased, capabilityFor, refused, route)) {
-			this.#unservableSince.delete(jobId); // it found a worker; a later stall is a fresh event
-			this.#trails.delete(jobId); // a new attempt starts with no trail
-			const pending = this.#d.jobs.byId(jobId);
-			if (!pending) continue; // vanished between planning and dispatch
-			const media = this.#d.mediaById.get(pending.mediaId);
-			// A `shift` takes the keys wanted NOW: a singer may have changed theirs while it queued (#4514).
-			const keys = pending.jobType === 'shift' ? keysWanted(media, entries, this.#d.stageKey?.() ?? null) : [];
-			if (pending.jobType === 'shift' && keys.length === 0) {
-				this.#d.jobs.cancel(jobId, now);
-				continue;
-			}
-			if (pending.jobType === 'shift') this.#keys.asked(media!, keys);
-			const own = this.#settingsOn(settings, pending, workerId);
-			const params = assignParams(pending.jobType, media, own, pending.id, keys);
-			if (pending.jobType === 'stems') {
-				const { defaultEngine, defaultModel } = own ?? processSettingsOf(DEFAULT_MODEL_PROFILE);
-				this.#sentPair.set(pending.id, { defaultEngine, defaultModel });
-			}
-			// The REQUEST, not the truth: a worker's own resolved model overwrites these via reportFacts. The
-			// worker's profile is stamped HERE so a failed or abandoned attempt still says what it ran on.
-			const profile = this.#d.registry.get(workerId)?.profile ?? {};
-			// A fetch is yt-dlp and ffmpeg: no model, no accelerator, no torch threads. Stamping the worker's GPU on
-			// it made job history say a download ran on cuda (#1112). Jobs at once and set-by-hand still apply.
-			const compute: WorkerProfile = pending.jobType === 'fetch' ? {} : profile;
-			const job = this.#d.jobs.assign(jobId, workerId, ackDeadline(now, this.#config), now, {
-				backend: compute.backend ?? null,
-				device: compute.device ?? null,
-				threads: compute.threads ?? null,
-				vadThreads: compute.vadThreads ?? null,
-				emissionThreads: compute.emissionThreads ?? null,
-				concurrency: profile.concurrency ?? null,
-				demucsJobs: compute.demucsJobs ?? null,
-				asrCompute: compute.asrCompute ?? null,
-				warmSeparator: compute.warmSeparator ?? null,
-				asrThreads: compute.asrThreads ?? null,
-				asrBatch: compute.asrBatch ?? null,
-				asrEngine: compute.asrEngine ?? null,
-				warmup: compute.warmup ?? null,
-				handSet: profile.handSet?.join(',') ?? null,
-				engine: params.engine ?? null,
-				model: params.model ?? null,
-				asrModel: params.asrModel ?? null,
-				syncMode: params.syncMode ?? null,
-				aligner: params.aligner ?? null,
-				audioSec: media?.durationSec ?? null
-			});
-			this.#d.registry.claimSlot(workerId, laneOf(job.jobType));
-			this.#d.toWorker(workerId, {
-				type: 'job:assign',
-				jobId: job.id, // the span id
-				processingId: job.processingId, // the trace id across a chained fetch→stems→align run
-				mediaId: job.mediaId,
-				jobType: job.jobType,
-				sourceUri: assignSourceUri(pending.jobType, media, this.#d.getSettings?.()?.profile.fetch.source),
-				params,
-				lease: this.#d.attempts?.openFor(job.id)?.id
-			});
-		}
+		this.#dispatcher.dispatch();
 	}
 
 	/** Broadcasts where the SONG is, never the job's own status — media-status.ts owns that translation,
