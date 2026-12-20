@@ -16,11 +16,10 @@
 	import { passModalFocus } from './modal-pass';
 	import { heldSheets } from '../sheet/back-hold';
 	import { layout } from '$lib/client/layout.svelte';
-	import { setToastWords, type ToastWords } from './words';
+	import { kitWords } from '../kit-words';
 
-	let { at = 'dock', words }: { at?: 'dock' | 'top'; words: ToastWords } = $props();
-	// The words are a constant set per shell; sonner's toasts read them from here.
-	setToastWords(untrack(() => words));
+	let { at = 'dock' }: { at?: 'dock' | 'top' } = $props();
+	const words = kitWords().toast;
 
 	// A sheet is up when it is on a history entry (`page.state.sheet`) or is a confirm or event sheet with none (AR-34).
 	const now = $derived(

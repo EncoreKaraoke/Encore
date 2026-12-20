@@ -13,7 +13,8 @@
 	import type { PartyClient } from '$lib/party/client';
 	import FontPreload from '$lib/design/FontPreload.svelte';
 	import EncToaster from '$lib/components/enc/toast/EncToaster.svelte';
-	import { TOAST_WORDS } from '$lib/copy/kit';
+	import { KIT_WORDS } from '$lib/copy/kit';
+	import { setKitWords } from '$lib/components/enc/kit-words';
 	import ConnectionBanner from '$lib/client/state/ConnectionBanner.svelte';
 	import StatusLine from '$lib/components/enc/StatusLine.svelte';
 	import ShamePopup from '$lib/client/shame/ShamePopup.svelte';
@@ -40,7 +41,9 @@
 	// S-09 is in the page's place, so it is S-09's, not the route's ("Discover" under "The box is starting").
 	const title = $derived(waking() ? t.state.waking.title : screenTitle(page.route.id));
 
-	// #5852: the shared parts below (sheets, toasts, loading, settings rows) read the room from here, not from the store.
+	// #5852: the shared parts below (sheets, toasts, loading, settings rows) read the room from here, not from the store,
+	// and the kit's own words.
+	setKitWords(KIT_WORDS);
 	setRoomStatus({
 		get connection() {
 			return party.connection;
@@ -127,7 +130,7 @@
 		region="conn-status"
 		text={banner.showFor === 'offline' ? t.state.conn.chip : banner.showFor === 'back' ? t.state.conn.connected : ''}
 	/>
-	<EncToaster at={toaster} words={TOAST_WORDS} />
+	<EncToaster at={toaster} />
 	<!-- G-06 §12: a refused Add opens it from any screen, so it lives with the shell, mounted only while open. -->
 	{#if shamePopup.open}<ShamePopup />{/if}
 </div>

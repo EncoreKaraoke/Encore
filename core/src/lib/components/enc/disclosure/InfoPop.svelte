@@ -8,8 +8,8 @@
 
 <script lang="ts">
 	import { onDestroy } from 'svelte';
-	import { t } from '$lib/copy';
 	import Info from '$lib/components/enc/icons/Info.svelte';
+	import { kitWords } from '../kit-words';
 	import { holdBack } from '$lib/components/enc/sheet/back-hold';
 
 	interface Props {
@@ -27,6 +27,7 @@
 		bare?: boolean;
 	}
 	let { label, text, hover = false, labelId, about, heading, bare = false }: Props = $props();
+	const kit = kitWords();
 
 	const uid = $props.id();
 	const popId = `${uid}-pop`;
@@ -76,7 +77,7 @@
 		bind:this={btn}
 		class="dp-i"
 		type="button"
-		aria-label={about ?? t.state.about(label)}
+		aria-label={about ?? kit.infoPop.about(label)}
 		aria-expanded={open}
 		aria-controls={popId}
 		onclick={() => set(!open)}

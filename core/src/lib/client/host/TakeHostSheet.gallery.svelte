@@ -13,7 +13,6 @@
 	import type { HostState } from '$lib/party/phone-view';
 	import { Button } from '$lib/components/ui/button';
 	import EncToaster from '$lib/components/enc/toast/EncToaster.svelte';
-	import { TOAST_WORDS } from '$lib/copy/kit';
 	import TakeHostSheet from './TakeHostSheet.svelte';
 	import type { TakeOutcome } from './take-host';
 
@@ -81,7 +80,7 @@
 	{/if}
 {/each}
 <!-- The (client) shell's toaster, so Take host's toast and Undo show here as they will on the page. -->
-<EncToaster words={TOAST_WORDS} />
+<EncToaster />
 
 <style>
 	.open {

@@ -18,10 +18,13 @@
 	import StatusPill from './StatusPill.svelte';
 	import BoxDrawer from './BoxDrawer.svelte';
 	import EncToaster from '$lib/components/enc/toast/EncToaster.svelte';
-	import { TOAST_WORDS } from '$lib/copy/kit';
+	import { KIT_WORDS } from '$lib/copy/kit';
+	import { setKitWords } from '$lib/components/enc/kit-words';
 
 	/** `door`: A-04 and A-05, the top bar (no "Signed in until") over the page; no nav, no dock (ADM-SH-08). */
 	let { door = false, children }: { door?: boolean; children: Snippet } = $props();
+	// #5852: the kit parts on every admin page read their own words from here.
+	setKitWords(KIT_WORDS);
 	const s = t.admin.shell;
 
 	const input = $derived(inputOf(adminStore));
@@ -147,7 +150,7 @@
 
 		<BoxDrawer open={drawerOpen} pulse={p} onclose={closeDrawer} />
 	{/if}
-	<EncToaster words={TOAST_WORDS} />
+	<EncToaster />
 </div>
 
 <style>

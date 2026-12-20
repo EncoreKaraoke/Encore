@@ -2,7 +2,16 @@
 // is loaded on the tap, as C8's Button does, so a control that only might toast keeps the toaster out of its imports
 // (and out of the SSR unit tests that render it). EncToaster fetches it as the page mounts, so a first visit that goes
 // offline before the service worker holds it still has it for the tap.
-import { t } from '$lib/copy';
+
+/** KitWords' `tapOffline`, held here by `setKitWords`: these run on a tap, outside any component's context. */
+let line: string | null = null;
+export const setOfflineLine = (s: string): void => void (line = s);
+
+/** The connection's reason. Throws with no shell above to set it, rather than toasting a made-up line. */
+export function offlineLine(): string {
+	if (line === null) throw new Error('tap-offline needs KitWords: set them with setKitWords in the shell');
+	return line;
+}
 
 /** `reason.ts`'s REASON_GAP_MS, held here too: the fallback runs exactly when that chunk failed to load. */
 const GAP_MS = 1500;
@@ -20,7 +29,7 @@ export function tapReasonSoon(reason?: string): void {
 			fellBackAt = now;
 			const icon = reason ? Promise.resolve(null) : import('../icons/Wifi.svelte').catch(() => null);
 			return Promise.all([import('../toast/toast'), icon]).then(([{ toast }, wifi]) =>
-				toast.info(reason ?? t.state.conn.tapToast, wifi ? { icon: wifi.default } : {})
+				toast.info(reason ?? offlineLine(), wifi ? { icon: wifi.default } : {})
 			);
 		}
 	);

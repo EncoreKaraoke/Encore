@@ -5,7 +5,7 @@
 	import type { Component } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import Alert from '$lib/components/enc/icons/Alert.svelte';
-	import { t } from '$lib/copy';
+	import { kitWords } from '../kit-words';
 	import ResponsiveSheet from './ResponsiveSheet.svelte';
 	import { holdBack } from './back-hold';
 
@@ -50,6 +50,7 @@
 		locked = false,
 		onlocked
 	}: Props = $props();
+	const w = kitWords().confirm;
 
 	// The screen underneath already shows these outcomes, so the sheet just closes (S-06 §5). `room_ended`: the night
 	// ended under it, and the layout's `room.ended` takes the phone to S-07 with no "Couldn't save" first (H-09 §5).
@@ -57,8 +58,8 @@
 	/** The plate's words: Too many tries for `rate_limited`. A `forbidden` (not the host any more) has no Try again, as
 	 *  trying again can't work: AR-27's line for it (`errorCopy`), until 01 §8 keys its own `errors.forbidden`. */
 	function plateFor(code: unknown): string {
-		if (code === 'rate_limited') return t.errors.rate_limited;
-		return code === 'forbidden' ? t.state.couldntSaveShort : t.state.couldntSave;
+		if (code === 'rate_limited') return w.rateLimited;
+		return code === 'forbidden' ? w.couldntSaveShort : w.couldntSave;
 	}
 	// S-01 §6 (#5130): offline the confirm is C8's `offline` (aria-disabled, a tap toasts, the banner says why). A
 	// screen's own `offlineReason` still shows beside it.
@@ -169,7 +170,7 @@
 			onclick={() => !busy && ((open = false), oncancel())}
 			data-cancel
 		>
-			{t.state.cancel}
+			{w.cancel}
 		</Button>
 	{/snippet}
 </ResponsiveSheet>

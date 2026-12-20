@@ -6,6 +6,9 @@ import { compile } from 'svelte/compiler';
 import { render } from 'svelte/server';
 import type { Component } from 'svelte';
 import { en } from '$lib/copy/en';
+import { KIT_WORDS } from '$lib/copy/kit';
+import { kitWordsContext } from '$lib/components/enc/kit-words';
+import { setOfflineLine } from '$lib/components/enc/disclosure/tap-offline';
 
 plugin({
 	name: 'svelte-server',
@@ -33,9 +36,12 @@ const countdown = await load('$lib/components/enc/disclosure/CountdownChip.svelt
 const Tag = (await load('$lib/components/enc/tag/Tag.svelte')).default;
 const leftLabel = countdown.leftLabel as (at: number, now: number) => string;
 
+// As a shell does (setKitWords): the parts' words in context, the tap toast's line in its module.
+setOfflineLine(KIT_WORDS.tapOffline);
+const context = kitWordsContext(KIT_WORDS);
 const strip = (html: string) => html.replace(/<!--[\s\S]*?-->/g, '');
 const html = (C: Component<Record<string, unknown>>, props: Record<string, unknown>) =>
-	strip(render(C, { props }).body);
+	strip(render(C, { props, context }).body);
 const attr = (markup: string, name: string) => markup.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];
 
 describe('P3 tap-for-reason toast', () => {

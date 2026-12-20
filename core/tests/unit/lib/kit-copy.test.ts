@@ -9,18 +9,9 @@ const KIT = ['src/lib/components/enc', 'src/lib/components/ui'];
 
 const STILL_READ_COPY = [
 	'src/lib/components/enc/DotLine.svelte',
-	'src/lib/components/enc/disclosure/InfoPop.svelte',
-	'src/lib/components/enc/disclosure/reason.ts',
-	'src/lib/components/enc/disclosure/tap-offline.ts',
-	'src/lib/components/enc/loading/SkeletonRows.svelte',
-	'src/lib/components/enc/loading/SkeletonTiles.svelte',
-	'src/lib/components/enc/loading/SlowLine.svelte',
 	'src/lib/components/enc/settings/SettingsRow.svelte',
-	'src/lib/components/enc/sheet/Confirm.svelte',
-	'src/lib/components/enc/sheet/ResponsiveSheet.svelte',
 	'src/lib/components/enc/singer/SingerChip.svelte',
-	'src/lib/components/enc/song-card/AddButton.svelte',
-	'src/lib/components/ui/button/button.svelte'
+	'src/lib/components/enc/song-card/AddButton.svelte'
 ];
 
 /** A static `from '$lib/copy…'` (type-only included) or a dynamic `import('$lib/copy…')`, either quote. */
