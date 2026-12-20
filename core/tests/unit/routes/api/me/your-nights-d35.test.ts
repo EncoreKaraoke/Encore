@@ -15,6 +15,7 @@ import { SearchLog } from '$lib/server/songs/search-log-repository';
 import { LyricsReports } from '$lib/server/songs/lyrics-reports-repository';
 import { signColourOf } from '$lib/contract';
 import { nightDate, nightDay } from '$lib/server/nights/history';
+import { thumbKey } from '$lib/server/media/thumbs';
 import { buildRoomSnapshot, type Sync } from '$lib/server/realtime/room-snapshot';
 import { diffSnapshots } from '$lib/server/realtime/room-diff';
 import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
@@ -227,6 +228,21 @@ test('GET /api/me/nights: ApiOk<MeNights>, ended nights only, newest first, with
 	});
 	// Newest first; Maya's cheers are hers.
 	expect(got.nights[0]).toMatchObject({ songCount: 1, cheers: 1, bestSongId: 'm3' });
+});
+
+test('#5942: a night’s songs carry the box’s cover path as `art`, in the list and the recap; none carries none', async () => {
+	const app = installApp();
+	const cover = 'https://i.ytimg.com/vi/m2/mqdefault.jpg';
+	app.mediaById.set('m2', { ...app.mediaById.get('m2')!, thumbnail: cover });
+	const theo = guest(app, 'Theo');
+	sing(app, theo.id, 'm1', { cheers: 1 });
+	sing(app, theo.id, 'm2', { cheers: 7 });
+	nextNight(app);
+	const art = `/api/songs/m2/cover?v=${thumbKey(cover).slice(0, 12)}`;
+	const [n] = (await data<MeNights>(await list(theo.p))).nights;
+	expect(n!.bestSong?.art).toBe(art);
+	const recap = await data<NightRecap>(await night(theo.p, n!.id));
+	expect(Object.fromEntries(recap.songs.map((s) => [s.id, s.art]))).toEqual({ m1: undefined, m2: art });
 });
 
 test('the date is "Sat 14 Nov" in the phone’s zone; a night with a stored place shows it', async () => {

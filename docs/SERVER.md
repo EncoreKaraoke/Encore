@@ -2776,7 +2776,8 @@ limits are `src/lib/contract/banned.ts`, the list `src/lib/server/banned.ts`, th
 - **Search marks, never filters.** `part=library` and `part=online` (and song detail) give a banned `Song`
   `banned: true` and `shame: 'builtin' | 'custom'`, where it would be anyway: order and `total` don't change.
 - **Covers (#5484).** The box serves every cover, so a phone never reaches an image host (G-36's Privacy line).
-  Every `Song` these endpoints build carries `art` = `/api/songs/{mediaId}/cover?v=<key>` when the media's stored
+  Every `Song` these endpoints build, and every song on Discover's shelves and their See-all pages, in a crate, a
+  playlist and Your nights (one rule, `songs/art.ts`'s `withArt`), carries `art` = `/api/songs/{mediaId}/cover?v=<key>` when the media's stored
   `thumbnail` (the YouTube Music cover, the video still, or Spotify's image) is on the allowlist in
   `media/thumbs.ts`: https on the default port, to exact YouTube, YouTube Music and Spotify image hosts. The route
   is joined and keyed by song id. It takes no URL from the caller, so "no route fetches a URL the caller names"

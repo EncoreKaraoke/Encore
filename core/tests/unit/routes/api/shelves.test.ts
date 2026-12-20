@@ -9,7 +9,8 @@ import { NIGHT_GAP_MS, NightLog, type TurnEnd } from '$lib/server/nights/reposit
 import { GET as shelves } from '$routes/api/room/shelves/+server';
 import { GET as seeAll } from '$routes/api/room/shelves/[id]/+server';
 import { GET as history } from '$routes/api/room/history/+server';
-import { shelvesFor, type ShelfSource } from '$lib/server/shelves/shelves';
+import { pageFor, shelvesFor, type ShelfSource } from '$lib/server/shelves/shelves';
+import { thumbKey } from '$lib/server/media/thumbs';
 import { Crates } from '$lib/server/crates/repository';
 import { Playlists } from '$lib/server/playlists/repository';
 import {
@@ -19,6 +20,7 @@ import {
 	type Media,
 	type Phase,
 	type Shelf,
+	type Song,
 	type RoomHistory,
 	type ShelfPage
 } from '$lib/contract';
@@ -396,6 +398,41 @@ test('D-10: the server’s order is the prototype’s: lead crate, room loves, s
 		{ id: 'crates', title: 'shelf.crates.title', songs: [], seeAll: true },
 		{ id: 'your-playlists', title: 'shelf.your-playlists.title', songs: [], seeAll: true }
 	]);
+});
+
+test('#5484: shelf songs carry the box’s cover path as `art`, as Search’s do; off the allowlist or none carries none', () => {
+	const cover = 'https://i.ytimg.com/vi/a/mqdefault.jpg';
+	const lib = [
+		{ ...media('a'), thumbnail: cover },
+		{ ...media('b'), thumbnail: 'https://evil.example/b.jpg' },
+		media('c')
+	];
+	const art = { a: `/api/songs/a/cover?v=${thumbKey(cover).slice(0, 12)}`, b: undefined, c: undefined };
+	const three = () => lib.map((m) => m.id);
+	const src = (history: boolean): ShelfSource => ({
+		roomLoves: history ? three : () => [],
+		sungTonight: history ? three : () => [],
+		lastTime: history ? three : () => [],
+		library: () => lib,
+		plays: () => new Map(),
+		leadCrate: () => (history ? { name: 'Belters', songIds: three() } : null),
+		hasCrates: () => false,
+		hasPlaylists: () => false
+	});
+	const arts = (songs: Song[]) => Object.fromEntries(songs.map((s) => [s.id, s.art]));
+	// Every song shelf Discover draws: the lead crate, the history shelves, and Ready tonight standing in.
+	const shelves = [...shelvesFor(src(true)), ...shelvesFor(src(false))];
+	expect(shelves.map((s) => s.id)).toEqual([
+		'featured-crate',
+		'room-loves',
+		'sung-tonight',
+		'you-sang-last-time',
+		'ready-tonight'
+	]);
+	for (const s of shelves) expect(arts(s.songs)).toEqual(art);
+	// See all's rows too.
+	const page = pageFor(src(true), 'room-loves', null, null);
+	expect(page === 'bad_request' ? page : arts(page.songs)).toEqual(art);
 });
 
 test('D-09/D-10: the lead crate is the featured one, else the asked phase’s', async () => {

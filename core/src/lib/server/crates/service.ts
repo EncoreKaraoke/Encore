@@ -6,6 +6,7 @@ import { MAX_ADD_MANY } from '../../contract/crates';
 import { songOf } from '../realtime/room-snapshot';
 import { secretMediaFor } from '../realtime/surprise';
 import { heldWithoutMaker } from '../songs/held';
+import { withArt } from '../songs/art';
 import { perApp } from '../per-app';
 import type { CrateItemRow, CrateRow } from './repository';
 import { failedTonight } from '../songs/failed-tonight';
@@ -60,9 +61,12 @@ function build(app: CratesDeps, row: CrateRow, order: number, rows: CrateItemRow
 		if (!media || !shown(media.id)) continue;
 		// A song whose making failed can't be made tonight (D-11), and one nothing can make is held (D-12), as Search and
 		// the song sheet say.
-		const song = heldWithoutMaker(
-			songOf(media, () => failedTonight(app, media.id)),
-			app.workerHub.canMake()
+		const song = withArt(
+			media,
+			heldWithoutMaker(
+				songOf(media, () => failedTonight(app, media.id)),
+				app.workerHub.canMake()
+			)
 		);
 		songs.push(song);
 		items.push({ id: it.id, songId: song.id, position: items.length });

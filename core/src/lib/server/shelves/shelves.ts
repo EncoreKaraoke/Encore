@@ -10,6 +10,7 @@ import {
 } from '../../contract';
 import { songOf } from '../realtime/room-snapshot';
 import { heldWithoutMaker } from '../songs/held';
+import { withArt } from '../songs/art';
 
 export const ROOM_LOVES_WINDOW_MS = 90 * 86_400_000;
 /** A Discover shelf shows at most this many; See all has the rest. */
@@ -39,11 +40,14 @@ export interface ShelfSource {
 }
 
 /** A shelf's song as the room sees it now: can't when its making failed (D-11), held while nothing can make it
- *  (D-12), as Search and a crate say (#3944). */
+ *  (D-12), as Search and a crate say (#3944), with its cover as Search draws it. */
 const songIn = (src: ShelfSource, m: Media): Song =>
-	heldWithoutMaker(
-		songOf(m, () => src.songFailed?.(m.id) ?? false),
-		src.canMake?.() ?? true
+	withArt(
+		m,
+		heldWithoutMaker(
+			songOf(m, () => src.songFailed?.(m.id) ?? false),
+			src.canMake?.() ?? true
+		)
 	);
 
 /** A shelf's whole list, as songs still in the library. A song may be on several shelves: no dedupe (D-10). */
@@ -54,7 +58,7 @@ export function listFor(src: ShelfSource, id: SeeAllShelfId): Song[] {
 		return library
 			.filter(isPlayable)
 			.sort((a, b) => (plays.get(b.id) ?? 0) - (plays.get(a.id) ?? 0) || a.title.localeCompare(b.title))
-			.map((m) => songOf(m));
+			.map((m) => withArt(m, songOf(m)));
 	}
 	const byId = new Map(library.map((m) => [m.id, m]));
 	const ids = id === 'room-loves' ? src.roomLoves() : id === 'sung-tonight' ? src.sungTonight() : src.lastTime();

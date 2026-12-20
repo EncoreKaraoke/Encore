@@ -5,6 +5,7 @@ import type { Media, Playlist, PlaylistItem, PlaylistSummary, Song } from '../..
 import { songOf } from '../realtime/room-snapshot';
 import { secretMediaFor } from '../realtime/surprise';
 import { heldWithoutMaker } from '../songs/held';
+import { withArt } from '../songs/art';
 import type { HistoryOwner } from '../nights/repository';
 import type { Deleted, PlaylistItemRow, PlaylistRow } from './repository';
 import { failedTonight } from '../songs/failed-tonight';
@@ -54,9 +55,12 @@ function build(app: PlaylistsDeps, row: PlaylistRow, items: PlaylistItemRow[], l
 			};
 		// A song whose making failed can't be made tonight (D-11), and one nothing can make is held (D-12), as Search and
 		// the song sheet say.
-		const song = heldWithoutMaker(
-			songOf(media, () => failedTonight(app, media.id)),
-			app.workerHub.canMake()
+		const song = withArt(
+			media,
+			heldWithoutMaker(
+				songOf(media, () => failedTonight(app, media.id)),
+				app.workerHub.canMake()
+			)
 		);
 		songs.push(song);
 		return { id: it.id, songId: song.id, addedAt: new Date(it.addedAt).toISOString(), state: song.state };
