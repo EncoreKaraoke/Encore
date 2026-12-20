@@ -25,12 +25,20 @@ export const COPIES = {
 /** A sheet that writes its own footer buttons rather than using SheetActions (#5861). */
 export const handFooter = (text) => text.includes('{#snippet footer') && !text.includes('<SheetActions');
 
+/** A chip that draws its own plate rather than the Chip part (#5852 PR 6) or the kit's Tag. */
+export const ownChip = (file, text) =>
+	!file.endsWith('/chip/Chip.svelte') && !/\/(chip\/Chip|tag\/Tag)\.svelte['"]/.test(text);
+
 /** `files`: repo-relative .svelte paths under src/lib, gallery excluded; `read` gives a file's text. */
 export function countCopies(files, read) {
+	const own = {
+		sheetFooters: (f) => handFooter(read(f)),
+		chips: (f) => ownChip(f, read(f))
+	};
 	const out = {};
 	for (const [key, re] of Object.entries(COPIES)) {
 		const hits = files.filter((f) => re.test(f));
-		out[key] = key === 'sheetFooters' ? hits.filter((f) => handFooter(read(f))).length : hits.length;
+		out[key] = own[key] ? hits.filter(own[key]).length : hits.length;
 	}
 	return out;
 }

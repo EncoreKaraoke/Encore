@@ -2929,8 +2929,8 @@ for `disabledReason` whenever `disabled` is set, as the C-BTN-02 lint does for a
 
 ### Disclosure kit (lean §3.6b, #3548)
 
-`src/lib/components/enc/disclosure/` holds the lean copy's three disclosure patterns and two chips; the gallery's
-Disclosure section shows them all.
+`src/lib/components/enc/disclosure/` holds the lean copy's three disclosure patterns and the countdown chip; the
+gallery's Disclosure section shows them all.
 
 - P1 `InfoPop`: a label and its (i), opening one `role="note"` sentence. Tap only; `hover` adds hover and focus
   for admin desktop. Esc, Back, a tap outside or on (i) closes it.
@@ -2941,8 +2941,13 @@ Disclosure section shows them all.
   Plain `disabled` is unchanged. SettingsRow's `offline` does the same for a button row (its helper stays); a
   link, stepper or segmented row shows that reason as its helper.
 - `CountdownChip` ticks an invite's `expiresAt` as m:ss and only calls `onexpire` at 0:00, since core expires
-  invites. `ConnChip` is a header's "Reconnecting…" while offline; the shell's `conn-status` line reads it
-  (#5253).
+  invites. A header's "Reconnecting…" while offline is a warn `Tag` with the wifi icon, not a live region; the
+  shell's `conn-status` line reads it (#5253).
+
+A chip's plate comes from `enc/chip/Chip` (#5852): the phone's singer chip and the TV's name, cheer and host chips
+draw on it. It owns the outline (`ring`, the TV Ring dimmed by the phase unless `full`; `dashed` for someone away),
+the type step (`size`) and the edge spacing (`lead`); `bare` is the row without a plate. What sits inside, and every
+word, is the caller's. Its selectors stay at one class, so a screen's `.x > .chip` still places it.
 
 ### The error page (S-02, S-03)
 

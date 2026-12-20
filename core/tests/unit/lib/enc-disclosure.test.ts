@@ -30,7 +30,7 @@ const Button = (await load('$lib/components/ui/button/button.svelte')).default;
 const InfoPop = (await load('$lib/components/enc/disclosure/InfoPop.svelte')).default;
 const DetailsRow = (await load('$lib/components/enc/disclosure/DetailsRow.svelte')).default;
 const countdown = await load('$lib/components/enc/disclosure/CountdownChip.svelte');
-const ConnChip = (await load('$lib/components/enc/disclosure/ConnChip.svelte')).default;
+const Tag = (await load('$lib/components/enc/tag/Tag.svelte')).default;
 const leftLabel = countdown.leftLabel as (at: number, now: number) => string;
 
 const strip = (html: string) => html.replace(/<!--[\s\S]*?-->/g, '');
@@ -133,10 +133,9 @@ describe('the countdown and offline chips', () => {
 		expect(out).toMatch(/role="timer" aria-label="Expires in 1:4[12]"/);
 	});
 
-	test('"Reconnecting…" only while offline, and never a live region', () => {
-		const on = html(ConnChip, { offline: true, label: en.state.conn.chip });
+	test('"Reconnecting…" is a plain Tag, never a live region', () => {
+		const on = html(Tag, { variant: 'warn', icon: Wifi, label: en.state.conn.chip });
 		expect(on).toContain('Reconnecting…');
 		expect(on).not.toContain('role=');
-		expect(html(ConnChip, { offline: false, label: en.state.conn.chip }).trim()).toBe('');
 	});
 });

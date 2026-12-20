@@ -6,6 +6,7 @@
 	import type { HTMLAttributes } from 'svelte/elements';
 	import type { ReactionBurst } from '$lib/party/tv-view';
 	import { t } from '$lib/copy/en-tv';
+	import Chip from '$lib/components/enc/chip/Chip.svelte';
 	import Clap from '$lib/components/enc/icons/Clap.svelte';
 	import Flame from '$lib/components/enc/icons/Flame.svelte';
 	import Heart from '$lib/components/enc/icons/Heart.svelte';
@@ -29,28 +30,15 @@
 	const Icon = $derived(ICON[kind]);
 </script>
 
-<span {...rest} class={['chip', cls]} data-cheer={kind}>
+<Chip {...rest} surface="tv" size="sm" lead="icon" class={cls} data-cheer={kind}>
 	<span class="icon"><Icon /></span>
 	<bdi class="name">{name}</bdi>
 	{#if more}<span class="more">{t.tv.cheer.more(more)}</span>{/if}
-</span>
+</Chip>
 
 <style>
-	.chip {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--enc-space-xs);
+	:global(.chip[data-cheer]) {
 		max-inline-size: 100%;
-		padding: var(--enc-space-3xs) var(--enc-space-md) var(--enc-space-3xs) var(--enc-space-xs);
-		border: var(--enc-border-tv-hairline) solid var(--enc-color-border-subtle);
-		border-radius: var(--enc-radius-tv-pill);
-		background: var(--enc-color-surface-base);
-		color: var(--enc-color-text-primary);
-		font-family: var(--enc-font-family-body);
-		font-size: var(--enc-font-size-tv960-secondary);
-		font-weight: var(--enc-font-weight-semibold);
-		line-height: 1.2;
-		white-space: nowrap;
 	}
 	.icon {
 		flex: none;

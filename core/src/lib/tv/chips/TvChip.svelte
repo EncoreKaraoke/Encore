@@ -6,6 +6,7 @@
 	import type { PersonView } from '$lib/party/types';
 	import { t } from '$lib/copy/en-tv';
 	import { personInitial, slotColour } from '$lib/components/enc/singer/singer';
+	import Chip from '$lib/components/enc/chip/Chip.svelte';
 
 	interface TvChipProps {
 		person: PersonView;
@@ -19,18 +20,20 @@
 	let { person, partner, size, showHost = false, lit = false, arriving = false }: TvChipProps = $props();
 </script>
 
-<span
-	class="chip"
-	data-size={size}
+<Chip
+	surface="tv"
+	size={size === 'lg' ? 'lg' : 'md'}
+	ring={lit || arriving ? slotColour(person.slot) : undefined}
+	full={arriving}
+	class="tv-chip"
 	data-lit={lit || arriving ? '' : undefined}
 	data-arriving={arriving ? '' : undefined}
 	data-duet={partner ? '' : undefined}
-	style:--chip={slotColour(person.slot)}
 >
 	<!-- The avatars sit directly in the chip, beside the names their colours belong to (DS-06). -->
-	<span class="avatar" aria-hidden="true" style:--a={slotColour(person.slot)}>{personInitial(person)}</span>
+	<span class="avatar {size}" aria-hidden="true" style:--a={slotColour(person.slot)}>{personInitial(person)}</span>
 	{#if partner}
-		<span class="avatar" aria-hidden="true" style:--a={slotColour(partner.slot)}>{personInitial(partner)}</span>
+		<span class="avatar {size}" aria-hidden="true" style:--a={slotColour(partner.slot)}>{personInitial(partner)}</span>
 	{/if}
 	<bdi class="name" data-tv-role="name">{person.firstName}</bdi>
 	{#if partner}
@@ -38,47 +41,20 @@
 		<bdi class="name" data-tv-role="name">{partner.firstName}</bdi>
 	{/if}
 	{#if showHost && person.isHost}<span class="host">{t.tv.chip.host}</span>{/if}
-</span>
+</Chip>
 
 <style>
-	.chip {
-		--strength: var(--enc-phase-glow-strength, 1);
-		display: inline-flex;
+	:global(.chip.tv-chip) {
 		flex: none;
-		align-items: center;
-		gap: var(--enc-space-xs);
 		min-width: 0;
-		padding: var(--enc-space-3xs) var(--enc-space-md) var(--enc-space-3xs) var(--enc-space-3xs);
-		border: var(--enc-border-tv-hairline) solid var(--enc-color-border-subtle);
-		border-radius: var(--enc-radius-tv-pill);
-		background: var(--enc-color-surface-base);
-		color: var(--enc-color-text-primary);
-		font-family: var(--enc-font-family-body);
-		font-size: var(--enc-font-size-tv960-name);
-		font-weight: var(--enc-font-weight-semibold);
-		line-height: 1.2;
-		white-space: nowrap;
-	}
-	[data-size='lg'] {
-		font-size: var(--enc-font-size-tv960-heading);
 	}
 	/* #4445: a duet capped by its row cuts both names evenly. Each name's track grows from 0 in step with the other's
 	   until it holds its whole name, so a short name stays whole before a long one is cut ("Alex & An…"), and two
 	   long ones keep the same width; flex shrinks by width, cutting the short one to "A..". */
-	.chip[data-duet] {
+	:global(.chip.tv-chip[data-duet]) {
 		display: inline-grid;
 		grid-auto-flow: column;
 		grid-template-columns: auto auto minmax(0, max-content) auto minmax(0, max-content);
-	}
-	/* The Ring (04 §4.1): no blur; the phase dims the outline only, so the name stays at full contrast (TV-19). */
-	.chip[data-lit] {
-		border: var(--enc-border-tv-tube) solid var(--chip);
-		outline: var(--enc-border-tv-hairline) solid
-			color-mix(in srgb, var(--chip) calc(40% * var(--strength)), transparent);
-		outline-offset: var(--enc-border-tv-tube);
-	}
-	.chip[data-arriving] {
-		--strength: 1;
 	}
 	.avatar {
 		flex: none;
@@ -97,11 +73,11 @@
 	.avatar + .avatar {
 		margin-inline-start: calc(-1 * var(--enc-space-xs) - 0.5rem);
 	}
-	[data-size='sm'] .avatar {
+	.avatar.sm {
 		inline-size: 1.75rem;
 		block-size: 1.75rem;
 	}
-	[data-size='lg'] .avatar {
+	.avatar.lg {
 		inline-size: 2.5rem;
 		block-size: 2.5rem;
 	}
