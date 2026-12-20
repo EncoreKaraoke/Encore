@@ -64,10 +64,23 @@ test('TV-08: the 40-character line is two rows; the 64-letter word is cut into r
 	await seek(page, 19.2);
 	await expect(cur(page).locator('.row')).toHaveCount(2);
 	await expect(cur(page)).not.toHaveAttribute('data-step', 'wrap');
-	const clipped = await cur(page)
+	// #5970: clipped means the row's text past its box. scrollWidth also counts the moving wipe's overflow, which read
+	// as 1 px on two nightlies with both rows whole on screen.
+	const rows = await cur(page)
 		.locator('.row')
-		.evaluateAll((rows) => rows.some((r) => r.scrollWidth > r.clientWidth + 0.5));
-	expect(clipped).toBe(false);
+		.evaluateAll((rows) =>
+			rows.map((r) => {
+				const box = r.getBoundingClientRect();
+				const text = document.createRange();
+				text.selectNodeContents(r.querySelector('.ly-base') ?? r);
+				const t = text.getBoundingClientRect();
+				return { left: box.left - t.left, right: t.right - box.right, sw: r.scrollWidth, cw: r.clientWidth };
+			})
+		);
+	expect(
+		rows.some((r) => r.left > 0.5 || r.right > 0.5),
+		JSON.stringify(rows)
+	).toBe(false);
 });
 
 test('T-04 §3 fitLys: as the lines move up, current and next always show and no row text is cut', async ({ page }) => {

@@ -20,6 +20,10 @@ The sheet's first pick waits until the phone is no longer `connecting`, then ask
 
 Two new probes in `surprise.spec.ts` hold the socket back on a cold load. One checks the server is asked for the pick once connected: it fails 3 of 3 on main and passes 5 of 5 with the fix. The other drops the socket before it opens, sees the offline "too few", and checks the server is asked once the phone is back online: it fails 2 of 2 without the retry and passes 6 of 6 with it. The surprise probes and G-11 at w1024 (10 of 10) pass on the fix's fixture build.
 
+## Result
+
+The fix merged as #5969 (`36e5e4cf9`). The nightly on that sha passed all three parity matrix shards, G-11 Wide @w1024 included. That night stayed red on two other tests, tracked apart from this one: `c11-engine.spec.ts` TV-08 in the component project (also red the night before, #5970), and `line.spec.ts:134` in suite-3.
+
 ## What would have caught it
 
 - A probe that loads a screen with a slow socket. The connection's first state is easy to forget when every local run connects at once.
