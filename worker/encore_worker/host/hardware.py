@@ -817,8 +817,9 @@ def resolve_asr_batch(
 
 
 #: What Cohere Transcribe 2.0 adds while it is loaded: 15.5 GiB peak decoding a whole song, 12.8 GiB on the
-#: 30 s windows it runs on here (#5700), 14.8 GiB on `COHERE_BATCH` of them at once (#4679), rounded up. It
-#: stays loaded, as whisper does.
+#: 30 s windows it runs on here (#5700), 14.8 GiB on `COHERE_BATCH` of them at once (#4679), plus at most
+#: 0.67 GiB with the emission pass running beside the decode (#5972), rounded up. It stays loaded, as whisper
+#: does.
 COHERE_RAM_GB = 16.0
 #: The RAM each job is counted at before Cohere: half the 23 GiB two jobs were first given. A number of its
 #: own, not `TWO_JOBS_MIN_RAM_GB` halved, so a new concurrency bar cannot move Cohere's: at two jobs whisper's
