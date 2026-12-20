@@ -6,6 +6,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import threading
 import types
 from pathlib import Path
 from typing import Any
@@ -17,6 +18,7 @@ from encore_worker.adapters import ml
 from encore_worker.adapters.ports import Transcribed
 from encore_worker.host import hardware
 from encore_worker.host.config import Config, ConfigError
+from encore_worker.host.mlrt import TORCH_THREADS
 from encore_worker.protocol import frames as f
 from encore_worker.steps.completion import asr_reported, serves_cohere
 from encore_worker.steps.records import JobRef
@@ -187,12 +189,26 @@ class _CohereStub:
 
     def __init__(self) -> None:
         self.generates: list[int] = []
+        #: Per `generate`, whether an emission pass on another thread could take `TORCH_THREADS` meanwhile.
+        self.free: list[bool] = []
 
     def apply_transcription_request(self, pieces: list[Any], *, language: str) -> _Inputs:
         return _Inputs(pieces=pieces, language=language, audio_chunk_index=list(range(len(pieces))))
 
     def generate(self, **inputs: Any) -> list[str]:
         self.generates.append(len(inputs["pieces"]))
+        took: list[bool] = []
+
+        def try_lock() -> None:
+            got = TORCH_THREADS.acquire(blocking=False)
+            took.append(got)
+            if got:
+                TORCH_THREADS.release()
+
+        other = threading.Thread(target=try_lock)
+        other.start()
+        other.join()
+        self.free += took
         return [f"{inputs['language']} {piece[0]:g} {len(piece)}" for piece in inputs["pieces"]]
 
     def decode(self, out: list[str], *, skip_special_tokens: bool, audio_chunk_index: list[int]) -> list[str]:
@@ -227,6 +243,42 @@ def test_batched_windows_decode_the_same_segments_as_one_at_a_time(
         "en 2 480000",
         "en 3 160000",
     ]
+
+
+@pytest.mark.parametrize("beside", [False, True])
+def test_cohere_lets_the_emission_pass_run_during_a_decode_only_beside_it(
+    monkeypatch: pytest.MonkeyPatch, beside: bool
+) -> None:
+    """Beside (#4679), the emission pass runs during Cohere's decode; else it waits for each `generate`."""
+    pytest.importorskip("torch")
+    monkeypatch.setattr(ml, "_cohere_folder", lambda **_: "/weights")
+    monkeypatch.setattr(ml.CohereTranscriber, "_audio", staticmethod(lambda _p: [0.5] * (40 * 16000)))
+    stub = _CohereStub()
+    monkeypatch.setattr(ml.CohereTranscriber, "_model", lambda _self, _folder: (stub, stub))
+    cohere = ml.CohereTranscriber(whisper=_Whisper(("en", 0.9)), beside=beside)  # type: ignore[arg-type]
+    cohere.transcribe("/song.wav")
+    assert stub.free == [beside]
+
+
+def test_cohere_decodes_beside_the_emission_pass_only_when_that_pass_keeps_the_process_count(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from encore_worker import __main__ as entry
+
+    built: list[bool] = []
+    monkeypatch.setattr(entry, "asr_off", lambda *_: False)
+    monkeypatch.setattr(entry, "serves_cohere", lambda *_: True)
+    monkeypatch.setattr(ml, "build_transcriber", lambda **_: object())
+
+    def cohere(_whisper: object, *, batch: int, beside: bool) -> None:
+        assert batch == hardware.COHERE_BATCH
+        built.append(beside)
+
+    monkeypatch.setattr(ml, "build_cohere_transcriber", cohere)
+    for emission in (None, 32, 8):
+        entry._transcriber(Config(threads=32, emission_threads=emission), "cpu", "base")
+    entry._transcriber(Config(), "cpu", "base")  # neither set: the pass sets no count
+    assert built == [True, True, False, True]
 
 
 def test_cohere_decodes_thirty_second_windows_in_the_language_whisper_heard(cohere: list[Any]) -> None:

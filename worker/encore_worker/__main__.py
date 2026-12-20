@@ -81,7 +81,17 @@ def _transcriber(
     )
     if not serves_cohere(config, checkpoint):
         return whisper
-    return ml.build_cohere_transcriber(whisper, batch=config.cohere_batch or hardware.COHERE_BATCH)
+    return ml.build_cohere_transcriber(
+        whisper,
+        batch=config.cohere_batch or hardware.COHERE_BATCH,
+        # The emission pass keeps torch's process count (the auto pick on CPU, or one that sets none).
+        beside=_emission_threads(config) in (0, config.threads or 0),
+    )
+
+
+def _emission_threads(config: Config) -> int:
+    """The emission pass's torch threads (`WhisperXAligner`); 0 sets none and runs at the process count."""
+    return config.emission_threads or config.threads or 0
 
 
 def build_adapters(config: Config, *, device: str) -> Adapters:
@@ -115,7 +125,7 @@ def build_adapters(config: Config, *, device: str) -> Adapters:
             jobs=config.concurrency,
             model=align_model_for(config, device),
             nonlatin_routes=nonlatin_routes_for(config),
-            threads=config.emission_threads or config.threads or 0,
+            threads=_emission_threads(config),
             keep=config.align_models or 2,
         ),
         diarizer=ml.build_diarizer(device=device, vad_threads=config.vad_threads or 0),
