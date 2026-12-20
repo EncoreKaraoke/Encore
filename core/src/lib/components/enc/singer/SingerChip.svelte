@@ -3,8 +3,9 @@
 	import type { Snippet } from 'svelte';
 	import { t } from '$lib/copy';
 	import type { PersonView } from '$lib/party/types';
+	import Avatar from '../avatar/Avatar.svelte';
 	import Chip from '../chip/Chip.svelte';
-	import { personInitial, slotColour } from './singer';
+	import { slotColour } from './singer';
 
 	interface SingerChipProps {
 		person: PersonView;
@@ -30,6 +31,14 @@
 	const name = $derived(you ? t.singer.you : person.name);
 	const away = $derived(person.away && !blank);
 	const colour = $derived(slotColour(person.slot));
+
+	const DISC = { sm: 'var(--enc-size-avatar-sm)', md: 'var(--enc-size-avatar)', lg: 'var(--enc-size-avatar-lg)' };
+	// The letter stops at most of the circle (#5387 nit 7).
+	const TEXT = {
+		sm: 'min(var(--enc-font-size-phone-min), var(--enc-size-avatar-sm) * 0.7)',
+		md: 'min(var(--enc-font-size-phone-min), var(--enc-size-avatar) * 0.7)',
+		lg: 'min(var(--enc-font-size-phone-title), var(--enc-size-avatar-lg) * 0.7)'
+	};
 </script>
 
 <!-- The classes are the ones screens place the chip by (`.chip.lg`). -->
@@ -43,7 +52,7 @@
 	style="--c: {colour}"
 	data-slot={person.slot}
 >
-	<i aria-hidden="true">{blank ? '' : personInitial(person)}</i>
+	<Avatar tag="i" aria-hidden="true" person={person} size={DISC[size]} text={TEXT[size]} away={away} blank={blank} />
 	<!-- Less text (lean G-01): a blank chip is the swatch alone, with no name to read: the field's label says it (#5195). -->
 	{#if !blank}<span class="name">{name}</span>{/if}
 	{#if away}<span class="away-word">{t.singer.away}</span>{/if}
@@ -52,22 +61,6 @@
 </Chip>
 
 <style>
-	i {
-		flex: none;
-		width: var(--enc-size-avatar);
-		height: var(--enc-size-avatar);
-		display: grid;
-		place-items: center;
-		border-radius: 50%;
-		background: var(--c);
-		color: var(--enc-color-text-on-neon);
-		font-family: var(--enc-font-family-sign);
-		/* The letter stops at most of the circle (#5387 nit 7). */
-		font-size: min(var(--enc-font-size-phone-min), var(--av, var(--enc-size-avatar)) * 0.7);
-		line-height: 1;
-		font-style: normal;
-		font-weight: var(--enc-font-weight-black);
-	}
 	.name {
 		min-width: 0;
 		white-space: nowrap;
@@ -95,23 +88,12 @@
 		letter-spacing: var(--enc-font-tracking-caps);
 		text-transform: uppercase;
 	}
-	:global(.chip.sm) i {
-		--av: var(--enc-size-avatar-sm);
-		width: var(--enc-size-avatar-sm);
-		height: var(--enc-size-avatar-sm);
-	}
-	:global(.chip.lg) i {
-		width: var(--enc-size-avatar-lg);
-		height: var(--enc-size-avatar-lg);
-		font-size: min(var(--enc-font-size-phone-title), var(--enc-size-avatar-lg) * 0.7);
-	}
-	:global(.chip.away) i {
+	/* Away, the ring sits on the chip's own plate. */
+	:global(.chip.away .avatar) {
 		background: transparent;
-		border: var(--enc-border-tube) solid var(--c);
-		color: var(--c);
 	}
 	/* Before a name is typed (R4A-24): your colour with an empty initial, ringed dashed, as the prototype's. */
-	:global(.chip.blank) i {
+	:global(.chip.blank .avatar) {
 		border: var(--enc-border-line) dashed var(--enc-color-text-on-neon);
 	}
 </style>

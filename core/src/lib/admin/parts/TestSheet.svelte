@@ -20,7 +20,7 @@
 	import { ticking } from './clock.svelte';
 	import StatusChip from './StatusChip.svelte';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
-	import { Button } from '$lib/components/ui/button';
+	import SheetActions from '$lib/components/enc/sheet/SheetActions.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 
 	interface Props {
@@ -178,27 +178,31 @@
 
 	{#snippet footer()}
 		{#if nothingOn || refusal?.final || outcome?.ok}
-			<Button size="action" block onclick={onclose}>{x.done}</Button>
+			<SheetActions primary={{ label: x.done, onclick: onclose }} />
 		{:else if outcome}
-			<Button
-				size="action"
-				block
-				variant="secondary"
-				disabled={Boolean(disabledReason)}
-				disabledReason={disabledReason}
-				onclick={() => void start()}>{x.again}</Button
-			>
-			<Button size="action" block onclick={onchangemodel}>{x.changeModel}</Button>
+			<!-- Try again first and outlined; Change model is the filled one. -->
+			<SheetActions
+				primary={{
+					label: x.again,
+					variant: 'secondary',
+					disabled: Boolean(disabledReason),
+					disabledReason,
+					onclick: () => void start()
+				}}
+				secondary={{ label: x.changeModel, variant: 'primary', onclick: onchangemodel }}
+			/>
 		{:else}
-			<Button
-				size="action"
-				block
-				loading={running}
-				loadingLabel={x.testing}
-				disabled={running || Boolean(disabledReason)}
-				disabledReason={disabledReason}
-				onclick={() => void start()}><Check aria-hidden="true" />{x.start}</Button
-			>
+			<SheetActions
+				primary={{
+					label: x.start,
+					icon: Check,
+					loading: running,
+					loadingLabel: x.testing,
+					disabled: running || Boolean(disabledReason),
+					disabledReason,
+					onclick: () => void start()
+				}}
+			/>
 		{/if}
 	{/snippet}
 </ResponsiveSheet>
