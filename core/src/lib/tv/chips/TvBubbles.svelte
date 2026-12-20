@@ -28,7 +28,7 @@
 			text="var(--enc-font-size-tv960-secondary)"
 			name={p.firstName}
 			class="b"
-			data-bubble=""
+			data-bubble
 			data-new={newcomer?.id === p.id ? '' : undefined}
 			{@attach glowFlicker(flicker && newcomer?.id === p.id, { slot: true })}
 		/>

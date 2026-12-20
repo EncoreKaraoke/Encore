@@ -1,20 +1,10 @@
 // #3732: the "middle dot" separator. A no-break space before the dot keeps it on the line of the item before it, and
 // the line may only break after it, so a wrapped line never starts with a dot. On the phone's own lines, `DotLine`
-// draws the dots instead (DL-BLD-78), so none is left at a line's end either.
-// ASCII source (AR-37): the characters are built from their code points.
+// draws the dots instead (DL-BLD-78), so none is left at a line's end either. The characters and their split live in
+// `$lib/text/dots`, which DotLine, a shared part, reads too (#5852 layers).
+import { SEP, SPACED } from '$lib/text/dots';
 
-const DOT = String.fromCharCode(0xb7);
-/** No-break space, dot, space. */
-export const SEP = `${String.fromCharCode(0xa0)}${DOT} `;
-const SPACED = ` ${DOT} `;
-
-/** The items of an "a · b · c" line, for `DotLine` (DL-BLD-78), which draws each dot itself. */
-export const splitDots = (s: string): string[] =>
-	s
-		.split(SEP)
-		.flatMap((p) => p.split(SPACED))
-		.map((p) => p.trim())
-		.filter(Boolean);
+export { SEP, splitDots } from '$lib/text/dots';
 
 /** Joins the parts that are there with SEP. */
 export const dots = (...parts: (string | false | null | undefined)[]): string => parts.filter(Boolean).join(SEP);

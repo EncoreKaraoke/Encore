@@ -130,6 +130,9 @@ describe('#5852 layers, in warn mode', () => {
 		expect(ids('src/lib/components/X.ts', "import { party } from '../party/store.svelte';")).toEqual(W);
 		expect(ids('src/lib/components/X.ts', "import type { PersonView } from '$lib/party/types';")).toEqual([]);
 	});
+	test("a gallery page is the gallery's screen, so it may give the parts it shows their words", () => {
+		expect(ids('src/lib/components/enc/x/X.gallery.svelte', svelte("import { t } from '$lib/copy';"))).toEqual([]);
+	});
 	test('a screen component importing the contract warns, types too; its .ts helpers and admin do not', () => {
 		for (const file of ['src/lib/client/X.svelte', 'src/lib/tv/X.svelte', 'src/routes/(moment)/turn/+page.svelte'])
 			expect(ids(file, svelte("import type { Phase } from '$lib/contract';")), file).toEqual(W);

@@ -3,7 +3,7 @@
   line has its dot clipped. One item (no dot) is plain text. -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { splitDots } from '$lib/copy/sep';
+	import { splitDots } from '$lib/text/dots';
 
 	interface Props {
 		text: string;

@@ -220,6 +220,8 @@ const LAYER_RULES = [
 	{
 		name: 'parts',
 		files: ['src/lib/components/**'],
+		// A gallery page is not a part: it is the dev gallery's screen, which gives the parts it shows their words.
+		ignores: ['**/*.gallery.svelte'],
 		patterns: [
 			{
 				regex: lib('(copy|party)'),
@@ -247,9 +249,10 @@ const LAYER_RULES = [
 	}
 ];
 /** The layer blocks alone, for `structure:count`. */
-export const layerRules = LAYER_RULES.map(({ name, files, patterns }) => ({
+export const layerRules = LAYER_RULES.map(({ name, files, ignores, patterns }) => ({
 	name: `layers/${name}`,
 	files,
+	...(ignores && { ignores }),
 	plugins: { 'encore-layers': layerPlugin },
 	rules: { 'encore-layers/imports': ['warn', { patterns }] }
 }));

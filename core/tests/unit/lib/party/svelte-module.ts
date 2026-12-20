@@ -15,7 +15,9 @@ const ts = new Bun.Transpiler({ loader: 'ts' });
 plugin({
 	name: 'svelte-module',
 	setup(build) {
-		build.onLoad({ filter: /\.svelte\.ts$/ }, ({ path }) => {
+		// A `?query` loads a module of its own (a test's fresh copy); the file is the path before it.
+		build.onLoad({ filter: /\.svelte\.ts(\?.*)?$/ }, ({ path: at }) => {
+			const path = at.replace(/\?.*$/, '');
 			const js = ts.transformSync(readFileSync(path, 'utf8'));
 			let { code } = compileModule(js, { filename: path, generate: 'client' }).js;
 			code = code.replace(
