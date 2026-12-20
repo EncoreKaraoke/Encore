@@ -18,6 +18,7 @@
 	import StatusPill from './StatusPill.svelte';
 	import BoxDrawer from './BoxDrawer.svelte';
 	import EncToaster from '$lib/components/enc/toast/EncToaster.svelte';
+	import { TOAST_WORDS } from '$lib/copy/kit';
 
 	/** `door`: A-04 and A-05, the top bar (no "Signed in until") over the page; no nav, no dock (ADM-SH-08). */
 	let { door = false, children }: { door?: boolean; children: Snippet } = $props();
@@ -146,7 +147,7 @@
 
 		<BoxDrawer open={drawerOpen} pulse={p} onclose={closeDrawer} />
 	{/if}
-	<EncToaster />
+	<EncToaster words={TOAST_WORDS} />
 </div>
 
 <style>

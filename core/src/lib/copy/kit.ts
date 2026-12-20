@@ -4,6 +4,7 @@ import type { CheckWords } from '$lib/components/enc/checks/words';
 import type { LineRowWords } from '$lib/components/enc/line-row/words';
 import type { QrWords } from '$lib/components/enc/qr/qr';
 import type { SlotWords } from '$lib/components/enc/singer/singer';
+import type { ToastWords } from '$lib/components/enc/toast/words';
 import { t } from './index';
 
 export const CHECK_WORDS: CheckWords = {
@@ -15,6 +16,16 @@ export const CHECK_WORDS: CheckWords = {
 export const QR_WORDS: QrWords = { ...t.qr, added: t.song.add.done };
 
 export const SLOT_WORDS: SlotWords = { ...t.join.colour, taken: t.you.name.slotTaken };
+
+export const TOAST_WORDS: ToastWords = {
+	undo: t.toast.undo,
+	tryAgain: t.state.tryAgain,
+	couldntSave: t.state.couldntSave,
+	wait: t.state.conn.wait,
+	onTv: t.toast.onTv,
+	tooLate: t.toast.tooLate,
+	songChanged: t.toast.why.songChanged
+};
 
 export const LINE_ROW_WORDS: LineRowWords = {
 	...t.line,

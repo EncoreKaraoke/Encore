@@ -13,6 +13,7 @@
 	import type { PartyClient } from '$lib/party/client';
 	import FontPreload from '$lib/design/FontPreload.svelte';
 	import EncToaster from '$lib/components/enc/toast/EncToaster.svelte';
+	import { TOAST_WORDS } from '$lib/copy/kit';
 	import ConnectionBanner from '$lib/client/state/ConnectionBanner.svelte';
 	import StatusLine from '$lib/components/enc/StatusLine.svelte';
 	import ShamePopup from '$lib/client/shame/ShamePopup.svelte';
@@ -126,7 +127,7 @@
 		region="conn-status"
 		text={banner.showFor === 'offline' ? t.state.conn.chip : banner.showFor === 'back' ? t.state.conn.connected : ''}
 	/>
-	<EncToaster at={toaster} />
+	<EncToaster at={toaster} words={TOAST_WORDS} />
 	<!-- G-06 §12: a refused Add opens it from any screen, so it lives with the shell, mounted only while open. -->
 	{#if shamePopup.open}<ShamePopup />{/if}
 </div>

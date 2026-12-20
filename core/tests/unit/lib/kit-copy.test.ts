@@ -20,11 +20,7 @@ const STILL_READ_COPY = [
 	'src/lib/components/enc/sheet/ResponsiveSheet.svelte',
 	'src/lib/components/enc/singer/SingerChip.svelte',
 	'src/lib/components/enc/song-card/AddButton.svelte',
-	'src/lib/components/enc/toast/EncToast.svelte',
-	'src/lib/components/enc/toast/EncToaster.svelte',
-	'src/lib/components/ui/button/button.svelte',
-	'src/lib/components/ui/dialog/dialog-content.svelte',
-	'src/lib/components/ui/dialog/dialog-footer.svelte'
+	'src/lib/components/ui/button/button.svelte'
 ];
 
 /** A static `from '$lib/copy…'` (type-only included) or a dynamic `import('$lib/copy…')`, either quote. */

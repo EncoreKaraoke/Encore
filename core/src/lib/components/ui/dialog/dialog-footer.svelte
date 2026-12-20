@@ -2,7 +2,6 @@
   catalogue label, not the shared Button's outline variant (02 §7 deviations 3 and 5). -->
 <script lang="ts">
 	import { Dialog as DialogPrimitive } from 'bits-ui';
-	import { t } from '$lib/copy';
 	import { cn, type WithElementRef } from '$lib/utils.js';
 	import type { HTMLAttributes } from 'svelte/elements';
 
@@ -10,10 +9,11 @@
 		ref = $bindable(null),
 		class: className,
 		children,
-		showCloseButton = false,
+		closeLabel,
 		...restProps
 	}: WithElementRef<HTMLAttributes<HTMLDivElement>> & {
-		showCloseButton?: boolean;
+		/** The close button's label, from the caller (#5852); without one there is no close. */
+		closeLabel?: string;
 	} = $props();
 </script>
 
@@ -24,11 +24,11 @@
 	{...restProps}
 >
 	{@render children?.()}
-	{#if showCloseButton}
+	{#if closeLabel}
 		<DialogPrimitive.Close
 			class="min-h-tap rounded-pill border-hairline border-border-strong bg-transparent px-base text-phone-label text-text-primary"
 		>
-			{t.state.close}
+			{closeLabel}
 		</DialogPrimitive.Close>
 	{/if}
 </div>
