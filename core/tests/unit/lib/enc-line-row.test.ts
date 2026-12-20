@@ -4,6 +4,9 @@ import { test, expect } from 'bun:test';
 import { classifyDrag, swipeRelease, OPEN_PX, REMOVE_PX } from '$lib/components/enc/gesture';
 import { dragTarget, reorderKey } from '$lib/components/enc/line-row/useReorder.svelte';
 import { rowName } from '$lib/components/enc/line-row/who';
+import { LINE_ROW_WORDS } from '$lib/copy/kit';
+
+const sr = LINE_ROW_WORDS.sr;
 
 test('R2-12: your own name reads You, lead or partner; a duet you joined reads "Alex + You"', () => {
 	const alex = { id: 'alex', firstName: 'Alex' };
@@ -35,49 +38,49 @@ test('C-ROW-03: a release opens past 44 px, removes past 60 % of the row, else s
 
 test('C-ROW-02: Space or Enter picks up, arrows move and say where, Space or Enter drops, Escape puts it back', () => {
 	const title = 'Dancing Queen';
-	expect(reorderKey('ArrowDown', null, 1, 13, title)).toEqual({
+	expect(reorderKey(sr, 'ArrowDown', null, 1, 13, title)).toEqual({
 		kind: 'hint',
 		say: 'Press Space to pick up Dancing Queen first.'
 	});
-	const pick = reorderKey(' ', null, 1, 13, title);
+	const pick = reorderKey(sr, ' ', null, 1, 13, title);
 	expect(pick).toEqual({
 		kind: 'pick',
 		held: { from: 1, at: 1 },
 		say: 'Picked up Dancing Queen, 2nd of 13. Use the arrow keys to move it, Space to drop it, Escape to put it back.'
 	});
 	// G-20 §6 (#4963): Enter picks up too.
-	expect(reorderKey('Enter', null, 1, 13, title)).toEqual(pick);
-	const down = reorderKey('ArrowDown', { from: 1, at: 1 }, 1, 13, title);
+	expect(reorderKey(sr, 'Enter', null, 1, 13, title)).toEqual(pick);
+	const down = reorderKey(sr, 'ArrowDown', { from: 1, at: 1 }, 1, 13, title);
 	expect(down).toEqual({ kind: 'move', held: { from: 1, at: 2 }, say: 'Dancing Queen, 3rd of 13' });
-	expect(reorderKey('ArrowUp', { from: 1, at: 0 }, 1, 13, title)).toMatchObject({
+	expect(reorderKey(sr, 'ArrowUp', { from: 1, at: 0 }, 1, 13, title)).toMatchObject({
 		held: { at: 0 },
 		say: "Dancing Queen, 1st of 13 It's at the top."
 	});
-	expect(reorderKey('ArrowDown', { from: 1, at: 12 }, 1, 13, title)).toMatchObject({
+	expect(reorderKey(sr, 'ArrowDown', { from: 1, at: 12 }, 1, 13, title)).toMatchObject({
 		say: "Dancing Queen, 13th of 13 It's at the bottom."
 	});
-	expect(reorderKey('Enter', { from: 1, at: 3 }, 1, 13, title)).toEqual({
+	expect(reorderKey(sr, 'Enter', { from: 1, at: 3 }, 1, 13, title)).toEqual({
 		kind: 'drop',
 		to: 3,
 		say: 'Dropped Dancing Queen at 4th. Undo is in the message.'
 	});
-	expect(reorderKey(' ', { from: 1, at: 1 }, 1, 13, title)).toMatchObject({ kind: 'drop', to: 1 });
-	expect(reorderKey('Escape', { from: 1, at: 5 }, 1, 13, title)).toEqual({
+	expect(reorderKey(sr, ' ', { from: 1, at: 1 }, 1, 13, title)).toMatchObject({ kind: 'drop', to: 1 });
+	expect(reorderKey(sr, 'Escape', { from: 1, at: 5 }, 1, 13, title)).toEqual({
 		kind: 'cancel',
 		say: 'Put back. Dancing Queen is 2nd again.'
 	});
-	expect(reorderKey('a', { from: 1, at: 1 }, 1, 13, title)).toEqual({ kind: 'none' });
+	expect(reorderKey(sr, 'a', { from: 1, at: 1 }, 1, 13, title)).toEqual({ kind: 'none' });
 });
 
 test('proposal 14: the grip stops one row below an On deck row that keeps its place, and says so', () => {
 	const title = 'Dancing Queen';
 	// The held row is 1st, so 2nd is as high as this row goes.
-	expect(reorderKey('ArrowUp', { from: 1, at: 1 }, 1, 4, title, 1)).toEqual({
+	expect(reorderKey(sr, 'ArrowUp', { from: 1, at: 1 }, 1, 4, title, 1)).toEqual({
 		kind: 'move',
 		held: { from: 1, at: 1 },
 		say: 'Dancing Queen, 2nd of 4. On deck keeps its place.'
 	});
-	expect(reorderKey('ArrowUp', { from: 3, at: 2 }, 3, 4, title, 1)).toMatchObject({ held: { from: 3, at: 1 } });
+	expect(reorderKey(sr, 'ArrowUp', { from: 3, at: 2 }, 3, 4, title, 1)).toMatchObject({ held: { from: 3, at: 1 } });
 	const even = rest([56, 56, 56, 56], 3);
 	expect(dragTarget(3, 4, -500, even, 1)).toBe(1);
 });

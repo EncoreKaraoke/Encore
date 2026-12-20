@@ -1,0 +1,27 @@
+// The phone's words for the kit parts that take theirs as a prop (#5852): one set per part, shared by its screens
+// and its gallery, so a part's strings are written once.
+import type { CheckWords } from '$lib/components/enc/checks/words';
+import type { LineRowWords } from '$lib/components/enc/line-row/words';
+import type { QrWords } from '$lib/components/enc/qr/qr';
+import type { SlotWords } from '$lib/components/enc/singer/singer';
+import { t } from './index';
+
+export const CHECK_WORDS: CheckWords = {
+	...t.room.check,
+	wait: t.state.conn.wait,
+	areas: { screens: t.host.control.screens.label, sound: t.room.areas.sound }
+};
+
+export const QR_WORDS: QrWords = { ...t.qr, added: t.song.add.done };
+
+export const SLOT_WORDS: SlotWords = { ...t.join.colour, taken: t.you.name.slotTaken };
+
+export const LINE_ROW_WORDS: LineRowWords = {
+	...t.line,
+	gone: t.playlist.row.gone,
+	songLabel: t.song.sheetLabel,
+	cantMake: t.nowbar.cantMake,
+	you: t.singer.you,
+	heldLine: t.nowbar.held,
+	tryAgain: t.state.tryAgain
+};

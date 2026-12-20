@@ -12,15 +12,12 @@ const STILL_READ_COPY = [
 	'src/lib/components/enc/disclosure/InfoPop.svelte',
 	'src/lib/components/enc/disclosure/reason.ts',
 	'src/lib/components/enc/disclosure/tap-offline.ts',
-	'src/lib/components/enc/line-row/LineRow.svelte',
-	'src/lib/components/enc/line-row/useReorder.svelte.ts',
 	'src/lib/components/enc/loading/SkeletonRows.svelte',
 	'src/lib/components/enc/loading/SkeletonTiles.svelte',
 	'src/lib/components/enc/loading/SlowLine.svelte',
 	'src/lib/components/enc/settings/SettingsRow.svelte',
 	'src/lib/components/enc/sheet/Confirm.svelte',
 	'src/lib/components/enc/sheet/ResponsiveSheet.svelte',
-	'src/lib/components/enc/singer/SingerBubbles.svelte',
 	'src/lib/components/enc/singer/SingerChip.svelte',
 	'src/lib/components/enc/song-card/AddButton.svelte',
 	'src/lib/components/enc/toast/EncToast.svelte',
@@ -30,13 +27,26 @@ const STILL_READ_COPY = [
 	'src/lib/components/ui/dialog/dialog-footer.svelte'
 ];
 
-const READS_COPY = /from '\$lib\/copy(\/[^']*)?'/;
+/** A static `from '$lib/copy…'` (type-only included) or a dynamic `import('$lib/copy…')`, either quote. */
+const READS_COPY = /(?:from\s*|import\(\s*)(['"])\$lib\/copy(?:\/[^'"]*)?\1/;
 
 function kitFiles(): string[] {
 	return KIT.flatMap((dir) =>
 		readdirSync(join(CORE, dir), { recursive: true, encoding: 'utf8' }).map((f) => `${dir}/${f}`)
 	).filter((f) => /\.(svelte|ts)$/.test(f) && !f.includes('.gallery.'));
 }
+
+test('the pattern sees static, type-only and dynamic imports of copy, and nothing else', () => {
+	const hits = [
+		"import { t } from '$lib/copy';",
+		'import type { X } from "$lib/copy/kit";',
+		"const c = await import('$lib/copy');",
+		"void import( '$lib/copy/en' );"
+	];
+	const misses = ["import { t } from '$lib/copyright';", "import x from '$lib/party/copy';", "'$lib/copy'"];
+	expect(hits.filter((s) => !READS_COPY.test(s))).toEqual([]);
+	expect(misses.filter((s) => READS_COPY.test(s))).toEqual([]);
+});
 
 describe('kit parts take their words as props (#5852)', () => {
 	const reading = kitFiles()
