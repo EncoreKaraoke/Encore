@@ -65,10 +65,10 @@ test('LINE-EDIT-04…09 (G-20-AT-07): Xi`s grip by keyboard says each step, drop
 		expect(await singers(sam)).toEqual(START);
 		// LINE-EDIT-05
 		await sam.keyboard.press('Space');
-		await expect(live).toHaveText(en.line.sr.pickedUp(title, 3, 4));
+		await expect(live).toHaveText(en.line.sr.pickedUp(title, 3, 5));
 		// LINE-EDIT-06
 		await sam.keyboard.press('ArrowDown');
-		await expect(live).toContainText(en.line.sr.at(title, 4, 4));
+		await expect(live).toContainText(en.line.sr.at(title, 4, 5));
 		// LINE-EDIT-07: the drop sends one line.move and toasts with Undo.
 		await sam.keyboard.press('Space');
 		await expect.poll(() => ops(cmds, 'line.move').length).toBe(1);
@@ -101,7 +101,7 @@ test('LINE-EDIT-10, 11 (H-06-AT-10): Wu`s row by keyboard from 4th to 2nd says s
 		await rowOf(sam, 'Wu').locator('button.grip').focus();
 		// Up two, past Xi and Sam: 2nd, right behind Yan's On deck row, which keeps its spot (proposal 14).
 		for (const key of ['Space', 'ArrowUp', 'ArrowUp']) await sam.keyboard.press(key);
-		await expect(sam.locator(SAID)).toContainText(en.line.sr.at(title, 2, 4));
+		await expect(sam.locator(SAID)).toContainText(en.line.sr.at(title, 2, 5));
 		await sam.keyboard.press('Space');
 		// The drop's words give way to the move's answer in the line's one region (#5555): Yan is still up next.
 		await expect(sam.locator(SAID)).toHaveText(en.line.sr.saved, TOAST);
@@ -231,7 +231,7 @@ test('G-20-AT-07, proposal 14: a grip stops one row below Yan`s On deck row, by 
 		await rowOf(sam, 'You').locator('button.grip').focus();
 		// Already right behind Yan: up says why it stays, and the drop moves nothing.
 		for (const key of ['Space', 'ArrowUp']) await sam.keyboard.press(key);
-		await expect(live).toHaveText(en.line.sr.at(title, 2, 4) + en.line.sr.held);
+		await expect(live).toHaveText(en.line.sr.at(title, 2, 5) + en.line.sr.held);
 		await sam.keyboard.press('Space');
 		await expect(live).toHaveText(en.line.sr.droppedSame(title, 2));
 		expect(ops(cmds, 'line.move')).toHaveLength(0);

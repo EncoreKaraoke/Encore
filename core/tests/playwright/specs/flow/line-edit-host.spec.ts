@@ -65,7 +65,7 @@ test('LINE-EDIT-60 (H-06-AT-09, host, a song playing): the host gets no bypass; 
 		const live = sam.locator(SAID);
 		await rowOf(sam, 'Wu').locator('button.grip').focus();
 		for (const key of ['Space', 'ArrowUp', 'ArrowUp', 'ArrowUp']) await sam.keyboard.press(key);
-		await expect(live).toHaveText(en.line.sr.at(title, 2, 4) + en.line.sr.held);
+		await expect(live).toHaveText(en.line.sr.at(title, 2, 5) + en.line.sr.held);
 		await sam.keyboard.press('Space');
 		await expect.poll(() => singers(sam), TOAST).toEqual(['Yan', 'Wu', 'You', 'Xi']);
 		// #5311: Wu is as near the front as Yan's On deck row allows, so Wu's Play next is off; You's is on.

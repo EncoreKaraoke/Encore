@@ -80,9 +80,13 @@ test('H-05-AT-18: the drawer’s strip shows the break under the playback row, w
 	const strip = page.locator(STRIP);
 	await expect(strip.getByText('Instrumental', { exact: true })).toBeVisible();
 	await expect(strip.getByRole('button', { name: 'Skip solo' })).toBeVisible();
-	const row = await page.getByRole('group', { name: 'Playback' }).boundingBox();
-	const box = await strip.boundingBox();
-	expect(box!.y).toBeGreaterThan(row!.y + row!.height - 1);
+	// Both boxes in one frame: two boundingBox() calls straddle the sheet's snap and read it at two heights.
+	const gap = () =>
+		strip.evaluate((el) => {
+			const row = document.querySelector('[role="group"][aria-label="Playback"]')!.getBoundingClientRect();
+			return el.getBoundingClientRect().top - row.bottom;
+		});
+	await expect.poll(gap).toBeGreaterThan(-1);
 	await room.load('theo', 'T-04/break-short');
 	await expect(strip.getByRole('button', { name: /^Skip / })).toHaveCount(0);
 });
