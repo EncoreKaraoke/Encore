@@ -64,8 +64,8 @@ test('TV-08: the 40-character line is two rows; the 64-letter word is cut into r
 	await seek(page, 19.2);
 	await expect(cur(page).locator('.row')).toHaveCount(2);
 	await expect(cur(page)).not.toHaveAttribute('data-step', 'wrap');
-	// #5970: clipped means the row's text past its box. scrollWidth also counts the moving wipe's overflow, which read
-	// as 1 px on two nightlies with both rows whole on screen.
+	// #5970: clipped means the row's text past its box. scrollWidth rounds a transformed box's overflow out to a whole
+	// pixel, which read as 1 px on two nightlies with both rows whole on screen.
 	const rows = await cur(page)
 		.locator('.row')
 		.evaluateAll((rows) =>

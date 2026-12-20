@@ -219,7 +219,10 @@ test('T-01-AT-06: a new code strikes the old one under "Code expired" for 4 s, t
 	try {
 		await settled(tv);
 		const qrBefore = await tv.page.locator('.plate .qr path').getAttribute('d');
-		const heard = await tv.load('doors', 'T-01/expired');
+		// #5977: timed from before the load, so before the page sets its 4 s timer. `load`'s own time is when this side
+		// heard the frame, which can come after the page did.
+		const sent = Date.now();
+		await tv.load('doors', 'T-01/expired');
 		await expect(attract(tv.page)).toHaveAttribute('data-state', 'expired');
 		// The fixture's expired code is the prototype's, FERN 17 (`EXPIRED_CODE`); the new one is REED 17.
 		await expect(tv.page.locator('.code s')).toHaveText('FERN 17');
@@ -227,7 +230,7 @@ test('T-01-AT-06: a new code strikes the old one under "Code expired" for 4 s, t
 		// The old code is shown nowhere else.
 		expect((await tv.page.locator('[data-tv-root]').innerText()).split('FERN 17')).toHaveLength(2);
 		await expect(tv.page.locator('.code')).toHaveText('REED 17', { timeout: 6_000 });
-		expect(Date.now() - heard).toBeGreaterThanOrEqual(4_000);
+		expect(Date.now() - sent).toBeGreaterThanOrEqual(4_000);
 		await expect(attract(tv.page)).toHaveAttribute('data-state', 'default');
 		expect(await tv.page.locator('.plate .qr path').getAttribute('d')).not.toBe(qrBefore);
 		expect(await tv.page.locator('[data-tv-root]').innerText()).not.toContain('PINE 42');
