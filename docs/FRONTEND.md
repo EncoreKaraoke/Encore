@@ -2952,6 +2952,11 @@ draw on it. It owns the outline (`ring`, the TV Ring dimmed by the phase unless 
 the type step (`size`) and the edge spacing (`lead`); `bare` is the row without a plate. What sits inside, and every
 word, is the caller's. Its selectors stay at one class, so a screen's `.x > .chip` still places it.
 
+A person's initial disc comes from `enc/avatar/Avatar` (#5852): the phone's bubble and singer chip, and the TV's
+chips, bubbles and intro dot. It takes the disc's and the initial's sizes as CSS lengths, `away` rings it in the
+colour, and `name` adds the screen-reader name and hides the initial. `structure:count` counts any other component
+that calls `personInitial(` as a copy.
+
 ### The error page (S-02, S-03)
 
 `src/routes/+error.svelte` renders S-03 for a 404 on a client route and S-02 for every other failure, each as C16's

@@ -11,7 +11,8 @@
 <script lang="ts">
 	import type { TvSnapshot } from '$lib/party/tv-view';
 	import { t } from '$lib/copy/en-tv';
-	import { personInitial, slotColour } from '$lib/components/enc/singer/singer';
+	import { slotColour } from '$lib/components/enc/singer/singer';
+	import Avatar from '$lib/components/enc/avatar/Avatar.svelte';
 	import TvChip from '../chips/TvChip.svelte';
 	import TvCorner from '../qr/TvCorner.svelte';
 	import NeonWord from '../signs/NeonWord.svelte';
@@ -228,7 +229,15 @@
 
 {#snippet dot(p: NonNullable<typeof singer>)}
 	<span class="ring" class:away={view.calling} style:--c={slotColour(p.slot)} {@attach ringFlicker}
-		><span class="dot">{personInitial(p)}</span></span
+		><Avatar
+			person={p}
+			inherit
+			class="dot"
+			size={view.kind === 'duet' ? 'calc(var(--enc-space-4xl) * 0.85)' : 'min(calc(var(--enc-space-4xl) * 1.3), 19vh)'}
+			text={view.kind === 'duet'
+				? 'calc(var(--enc-font-size-tv960-sign) * 0.4167)'
+				: 'calc(var(--enc-font-size-tv960-sign) * 0.625)'}
+		/></span
 	>
 {/snippet}
 
@@ -372,24 +381,6 @@
 	/* §5 Calling (DL-BLD-315): the dot and its ring dim while the singer is called; static, so it returns at once. */
 	.ring.away {
 		opacity: 0.4;
-	}
-	.dot {
-		display: grid;
-		place-items: center;
-		inline-size: min(calc(var(--enc-space-4xl) * 1.3), 19vh);
-		block-size: min(calc(var(--enc-space-4xl) * 1.3), 19vh);
-		border-radius: var(--enc-radius-tv-pill);
-		background: var(--c);
-		color: var(--enc-color-text-on-neon);
-		font-family: var(--enc-font-family-sign);
-		font-weight: var(--enc-font-weight-black);
-		font-size: calc(var(--enc-font-size-tv960-sign) * 0.625);
-		line-height: 1;
-	}
-	[data-kind='duet'] .dot {
-		inline-size: calc(var(--enc-space-4xl) * 0.85);
-		block-size: calc(var(--enc-space-4xl) * 0.85);
-		font-size: calc(var(--enc-font-size-tv960-sign) * 0.4167);
 	}
 	.kicker {
 		margin: 0;

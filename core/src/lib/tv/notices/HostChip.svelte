@@ -6,7 +6,7 @@
 	import { chipLocks, lockWords } from './queue';
 	import type { PersonView } from '$lib/party/types';
 	import { t } from '$lib/copy/en-tv';
-	import { personInitial, slotColour } from '$lib/components/enc/singer/singer';
+	import Avatar from '$lib/components/enc/avatar/Avatar.svelte';
 	import Host from '$lib/components/enc/icons/Host.svelte';
 	import Lock from '$lib/components/enc/icons/Lock.svelte';
 	import Chip from '$lib/components/enc/chip/Chip.svelte';
@@ -34,7 +34,7 @@
 {:else if host}
 	<Chip surface="tv" bare class="host" data-host="">
 		<Host class="icon" aria-hidden="true" />
-		<span class="avatar" aria-hidden="true" style:--c={slotColour(host.slot)}>{personInitial(host)}</span>
+		<Avatar aria-hidden="true" person={host} size="1.75rem" text="var(--enc-font-size-tv960-secondary)" />
 		<span class="who"><b><bdi class="nm">{host.firstName}</bdi></b>{isHost}</span>
 		{#if chipLocks(locks).length}
 			<Lock class="icon" aria-hidden="true" />
@@ -48,17 +48,6 @@
 		inline-size: 1.25rem;
 		block-size: 1.25rem;
 		flex: none;
-	}
-	.avatar {
-		display: inline-grid;
-		place-items: center;
-		inline-size: 1.75rem;
-		block-size: 1.75rem;
-		border-radius: var(--enc-radius-tv-pill);
-		background: var(--c);
-		color: var(--enc-color-text-on-neon);
-		font-family: var(--enc-font-family-sign);
-		font-weight: var(--enc-font-weight-black);
 	}
 	.who b {
 		color: var(--enc-color-text-primary);

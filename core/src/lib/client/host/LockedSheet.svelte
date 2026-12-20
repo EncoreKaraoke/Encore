@@ -7,7 +7,7 @@
 	import { dots } from '$lib/copy/sep';
 	import type { LockView } from '$lib/party/types';
 	import { t } from '$lib/copy';
-	import { Button } from '$lib/components/ui/button';
+	import SheetActions from '$lib/components/enc/sheet/SheetActions.svelte';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
 	import { holdBack } from '$lib/components/enc/sheet/back-hold';
 	import Clock from '$lib/components/enc/icons/Clock.svelte';
@@ -57,12 +57,10 @@
 		<p>{lock ? l.openBody(host) : l.openNobody}</p>
 	{/if}
 	{#snippet footer()}
-		{#if locked && lock}
-			<Button variant="primary" size="action" block onclick={onask}
-				><People aria-hidden="true" />{t.host.ask(host)}</Button
-			>
-		{/if}
-		<Button variant="quiet" size="action" block onclick={onclose}>{t.state.ok}</Button>
+		<SheetActions
+			primary={locked && lock ? { label: t.host.ask(host), icon: People, onclick: onask } : undefined}
+			secondary={{ label: t.state.ok, onclick: onclose }}
+		/>
 	{/snippet}
 </ResponsiveSheet>
 

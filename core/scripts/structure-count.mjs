@@ -19,7 +19,9 @@ export const COPIES = {
 	rows: /Row\.svelte$/,
 	chips: /Chip\.svelte$/,
 	songCards: /(NowCard|SongCard)\.svelte$/,
-	sheetFooters: /Sheet\.svelte$/
+	sheetFooters: /Sheet\.svelte$/,
+	// Every component, narrowed by `ownAvatar`: an avatar is drawn inline, so no file name finds it.
+	avatars: /\.svelte$/
 };
 
 /** A sheet that writes its own footer buttons rather than using SheetActions (#5861). */
@@ -29,11 +31,15 @@ export const handFooter = (text) => text.includes('{#snippet footer') && !text.i
 export const ownChip = (file, text) =>
 	!file.endsWith('/chip/Chip.svelte') && !/\/(chip\/Chip|tag\/Tag)\.svelte['"]/.test(text);
 
+/** A component that draws a person's initial disc itself rather than with the Avatar part. */
+export const ownAvatar = (file, text) => !file.endsWith('/avatar/Avatar.svelte') && text.includes('personInitial(');
+
 /** `files`: repo-relative .svelte paths under src/lib, gallery excluded; `read` gives a file's text. */
 export function countCopies(files, read) {
 	const own = {
 		sheetFooters: (f) => handFooter(read(f)),
-		chips: (f) => ownChip(f, read(f))
+		chips: (f) => ownChip(f, read(f)),
+		avatars: (f) => ownAvatar(f, read(f))
 	};
 	const out = {};
 	for (const [key, re] of Object.entries(COPIES)) {

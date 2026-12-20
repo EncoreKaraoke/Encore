@@ -28,7 +28,8 @@ describe('structure:count', () => {
 			rows: 2,
 			chips: 1,
 			songCards: 3,
-			sheetFooters: 1
+			sheetFooters: 1,
+			avatars: 0
 		});
 		expect(handFooter('{#snippet footer()}<Button />{/snippet}')).toBe(true);
 	});
@@ -41,6 +42,15 @@ describe('structure:count', () => {
 			'src/lib/tv/OwnChip.svelte': '<span class="chip"></span>'
 		};
 		expect(countCopies(Object.keys(text), (f: string) => text[f]).chips).toBe(1);
+	});
+
+	test('an initial drawn outside the Avatar part is a copy, in any component', () => {
+		const text: Record<string, string> = {
+			'src/lib/components/enc/avatar/Avatar.svelte': '{personInitial(person)}',
+			'src/lib/tv/Own.svelte': '<span>{personInitial(p)}</span>',
+			'src/lib/tv/Uses.svelte': '<Avatar person={p} />'
+		};
+		expect(countCopies(Object.keys(text), (f: string) => text[f]).avatars).toBe(1);
 	});
 
 	test('layers count flagged files and imports, and ignore other rules', () => {
