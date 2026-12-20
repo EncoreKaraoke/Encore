@@ -30,6 +30,25 @@ async function room(world: World, name: string, songs = ['caroline', 'prayer', '
 	await page.setViewportSize({ width: 390, height: 844 });
 	return { worker, page, cmds };
 }
+/** The page's socket hands over its open and messages `ms` late, so a cold load opens the sheet while connecting. */
+async function holdSocket(page: Page, ms: number) {
+	await page.addInitScript((ms) => {
+		const late = (fn: (ev: Event) => void) => (ev: Event) => void setTimeout(() => fn(ev), ms);
+		for (const k of ['onopen', 'onmessage'] as const) {
+			const d = Object.getOwnPropertyDescriptor(WebSocket.prototype, k)!;
+			Object.defineProperty(WebSocket.prototype, k, {
+				...d,
+				set(this: WebSocket, fn: ((ev: Event) => void) | null) {
+					d.set!.call(this, fn && late(fn));
+				}
+			});
+		}
+		const add = WebSocket.prototype.addEventListener;
+		WebSocket.prototype.addEventListener = function (this: WebSocket, type: string, fn: never, o?: never) {
+			return add.call(this, type, type === 'open' || type === 'message' ? late(fn) : fn, o);
+		} as typeof add;
+	}, ms);
+}
 const surpriseMe = (page: Page) => page.getByRole('button', { name: 'No idea? Surprise me' });
 const pickTitle = (page: Page) => page.locator(`${SHEET} [data-region="surprise-card"] b`).innerText();
 async function openSurprise(page: Page) {
@@ -111,6 +130,21 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
+	test('a cold load of /surprise on a slow socket waits for it, then asks the server for the pick', async ({
+		world
+	}) => {
+		test.setTimeout(180_000);
+		const { worker, page } = await room(world, 'Eve');
+		await holdSocket(page, 1_500);
+		// The first pick is the server's (D-36), asked once the phone is online, not an offline pick from a cold shelf.
+		const asked = page.waitForRequest((r) => new URL(r.url()).pathname === '/api/room/surprise', { timeout: 15_000 });
+		await page.goto('/surprise');
+		await asked;
+		await expect(page.locator(`${SHEET} [data-region="surprise-card"]`)).toBeVisible({ timeout: 15_000 });
+		await expect(page.locator(SHEET)).not.toContainText('Not enough songs for a surprise yet.');
+		await worker.stop();
+	});
+
 	test('G-11-AT-07: with fewer than 3 songs that qualify, Discover hides Surprise me and /surprise says so', async ({
 		world
 	}) => {
@@ -180,5 +214,25 @@ test.describe('previewed', () => {
 		await page.waitForTimeout(400);
 		await page.screenshot({ path: `${dir}/discover-320.png` });
 		await worker.stop();
+	});
+});
+
+// The fixture room (G-11's parity moment): its Discover shelf is not in the page, so an offline pick finds too few.
+test.describe('the fixture room', () => {
+	test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
+	test('a "too few" picked while reconnecting is asked again once the phone is back online', async ({ world }) => {
+		test.setTimeout(180_000);
+		const page = await world.openPhone('Sam');
+		await holdSocket(page, 3_000);
+		await page.goto('/surprise?at=arrive&state=joined');
+		// The sheet is in (waiting on the socket), then the socket drops before it opens: reconnecting, the sheet picks
+		// offline and finds too few.
+		await expect(page.locator(SHEET)).toBeVisible({ timeout: 15_000 });
+		await page.context().setOffline(true);
+		await expect(page.locator(SHEET)).toContainText('Not enough songs for a surprise yet.', { timeout: 15_000 });
+		const asked = page.waitForRequest((r) => new URL(r.url()).pathname === '/api/room/surprise', { timeout: 20_000 });
+		await page.context().setOffline(false);
+		await asked;
+		await expect(page.locator(`${SHEET} [data-region="surprise-card"]`)).toBeVisible({ timeout: 15_000 });
 	});
 });

@@ -18,7 +18,7 @@
 	import { AddSong } from '$lib/client/songs/add.svelte';
 	import { openSongSheet, sheetToDrawer } from '$lib/client/shell/history.svelte';
 	import SurpriseCard from './SurpriseCard.svelte';
-	import { afterAnother, fetchPick, pickOffline, type SurprisePick } from './surprise';
+	import { afterAnother, fetchPick, pickOffline, shouldAsk, type SurprisePick } from './surprise';
 
 	interface Props {
 		open: boolean;
@@ -31,6 +31,8 @@
 	let { open, cached, sung, onclose }: Props = $props();
 
 	let pick = $state<SurprisePick | null>(null);
+	/** The pick showing came from the server, not from the offline shelf. */
+	let fromServer = $state(false);
 	let ctl: AbortController | null = null;
 	const shown = $derived(pick && 'song' in pick ? pick.song : null);
 	const view = $derived(shown ? songViewOf(shown) : null);
@@ -60,15 +62,18 @@
 		if (party.connection !== 'online') {
 			const song = pickOffline(cached, busy(), not);
 			pick = afterAnother(pick, song ? { song } : { empty: true });
+			fromServer = false;
 			return;
 		}
 		const mine = (ctl = new AbortController());
 		// The first pick follows the page's `?seed=` (G-11 §6); Another doesn't.
 		const got = await fetchPick(not, mine.signal, pick === null ? page.url.searchParams.get('seed') : null);
-		if (ctl === mine) pick = afterAnother(pick, got);
+		if (ctl !== mine) return;
+		pick = afterAnother(pick, got);
+		fromServer = true;
 	}
 	$effect(() => {
-		if (open && pick === null) void next();
+		if (open && shouldAsk(pick, fromServer, party.connection)) void next();
 	});
 </script>
 
