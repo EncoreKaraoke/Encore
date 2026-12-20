@@ -951,54 +951,6 @@ for (const [k, vps] of [
 	["G-06 Can't make tonight group", ['w1440']]
 ] as const)
 	for (const vp of vps) PHONE_KNOWN[k]![vp] = PHONE_KNOWN[k]!.w1280;
-// #5160's prep tag (PREP_CLOCK), at the sizes it moves the page: Discover's shelves (and the pages and sheets over
-// them), Search's and See all's rows and crates. A size this list leaves out passes, or keeps its own mark.
-const P5 = ['p390', 'p320', 't768', 'w1024', 'w1280'] as const;
-const NO_P320 = ['p390', 't768', 'w1024', 'w1280'] as const;
-const WIDE2 = ['w1024', 'w1280'] as const;
-for (const [k, vps] of [
-	['G-05 Default (Sam not in line)', P5],
-	['G-05 In the line (Sam 3rd)', P5],
-	['G-05 Host locked Skip (crates open)', NO_P320],
-	['G-05 Packed', ['p390', 'p320', 't768', 'w1280']],
-	['G-06 Results (library + online)', P5],
-	['G-06 A result already in your songs', NO_P320],
-	['G-07 The room loves', NO_P320],
-	['G-07 A song in your songs', NO_P320],
-	["G-08 Belters (peak's crate)", NO_P320],
-	['G-08 Duets', NO_P320],
-	['G-18 In line, 2nd', P5],
-	['C-25 Expired', WIDE2],
-	['C-25 No invite', WIDE2],
-	['H-08 Prompt: peak → late', WIDE2],
-	['G-27 Pill Clap', WIDE2],
-	['G-28 No invites', WIDE2],
-	['G-28 Who with, nothing picked', WIDE2],
-	['G-28 Invite to answer', ['w1280']]
-] as const)
-	for (const vp of vps) (PHONE_KNOWN[k] ??= {})[vp] = PREP_CLOCK;
-// The nightly matrix's 1440 (#5448): the same prep tag moves the same pages there too.
-for (const k of [
-	'G-05 Default (Sam not in line)',
-	'G-05 In the line (Sam 3rd)',
-	'G-05 Host locked Skip (crates open)',
-	'G-05 Packed',
-	'G-06 Results (library + online)',
-	'G-06 A result already in your songs',
-	'G-07 The room loves',
-	'G-07 A song in your songs',
-	"G-08 Belters (peak's crate)",
-	'G-08 Duets',
-	'G-18 In line, 2nd',
-	'C-25 Expired',
-	'C-25 No invite',
-	'H-08 Prompt: peak → late',
-	'G-27 Pill Clap',
-	'G-28 No invites',
-	'G-28 Who with, nothing picked',
-	'G-28 Invite to answer'
-])
-	(PHONE_KNOWN[k] ??= {}).w1440 = PREP_CLOCK;
 // #5848 (intended diff): one text size (owner ruling Dec 18). Phone settings (G-35) has no Bigger text row and the
 // prototype still draws it, so the rows below it sit higher. At 1280 it still matches (CI on #5850), and You (G-29)
 // matches wherever it did before (its 320 mark, G29_ROWS, is older).
@@ -1053,6 +1005,33 @@ const PART_MARKS: { part: string; why: string; runs: [string, (keyof typeof VIEW
 			['G-22 Waiting, 3rd', ['p390', 'p320', 't768']],
 			['G-22 Waiting, 2nd', ['p390', 'p320', 't768']],
 			['G-22 Waiting, packed (8th, long names)', ['p390', 'p320', 't768']]
+		]
+	},
+	{
+		// #5160's prep tag, at the sizes it moves the page: Discover's shelves (and the pages and sheets over them),
+		// Search's and See all's rows and crates, and the nightly matrix's 1440 (#5448). A size left out passes, or
+		// keeps the pair's own mark.
+		part: 'the prep tag (#5160)',
+		why: PREP_CLOCK,
+		runs: [
+			['G-05 Default (Sam not in line)', ['p390', 'p320', 't768', 'w1024', 'w1280', 'w1440']],
+			['G-05 In the line (Sam 3rd)', ['p390', 'p320', 't768', 'w1024', 'w1280', 'w1440']],
+			['G-05 Host locked Skip (crates open)', ['p390', 't768', 'w1024', 'w1280', 'w1440']],
+			['G-05 Packed', ['p390', 'p320', 't768', 'w1280', 'w1440']],
+			['G-06 Results (library + online)', ['p390', 'p320', 't768', 'w1024', 'w1280', 'w1440']],
+			['G-06 A result already in your songs', ['p390', 't768', 'w1024', 'w1280', 'w1440']],
+			['G-07 The room loves', ['p390', 't768', 'w1024', 'w1280', 'w1440']],
+			['G-07 A song in your songs', ['p390', 't768', 'w1024', 'w1280', 'w1440']],
+			["G-08 Belters (peak's crate)", ['p390', 't768', 'w1024', 'w1280', 'w1440']],
+			['G-08 Duets', ['p390', 't768', 'w1024', 'w1280', 'w1440']],
+			['G-18 In line, 2nd', ['p390', 'p320', 't768', 'w1024', 'w1280', 'w1440']],
+			['C-25 Expired', ['w1024', 'w1280', 'w1440']],
+			['C-25 No invite', ['w1024', 'w1280', 'w1440']],
+			['H-08 Prompt: peak → late', ['w1024', 'w1280', 'w1440']],
+			['G-27 Pill Clap', ['w1024', 'w1280', 'w1440']],
+			['G-28 No invites', ['w1024', 'w1280', 'w1440']],
+			['G-28 Who with, nothing picked', ['w1024', 'w1280', 'w1440']],
+			['G-28 Invite to answer', ['w1280', 'w1440']]
 		]
 	}
 ];
