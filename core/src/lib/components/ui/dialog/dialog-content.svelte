@@ -7,7 +7,6 @@
 	import { Dialog as DialogPrimitive } from 'bits-ui';
 	import { motion } from '$lib/design/motion';
 	import XIcon from '@lucide/svelte/icons/x';
-	import { t } from '$lib/copy';
 	import { cn, type WithoutChildrenOrChild } from '$lib/utils.js';
 	import DialogOverlay from './dialog-overlay.svelte';
 	import DialogPortal from './dialog-portal.svelte';
@@ -20,12 +19,13 @@
 		style,
 		portalProps,
 		children,
-		showCloseButton = true,
+		closeLabel,
 		...restProps
 	}: WithoutChildrenOrChild<DialogPrimitive.ContentProps> & {
 		portalProps?: WithoutChildrenOrChild<ComponentProps<typeof DialogPortal>>;
 		children: Snippet;
-		showCloseButton?: boolean;
+		/** The corner close's name, from the caller (#5852); without one there is no close. */
+		closeLabel?: string;
 	} = $props();
 </script>
 
@@ -46,13 +46,13 @@
 		style={[style, `transition-duration: ${motion.ms('ui')}ms`].filter(Boolean).join('; ')}
 	>
 		{@render children?.()}
-		{#if showCloseButton}
+		{#if closeLabel}
 			<DialogPrimitive.Close
 				data-slot="dialog-close"
 				class="absolute top-sm right-sm grid size-tap place-items-center rounded-pill border-0 bg-transparent text-text-secondary [&_svg]:size-icon-sm"
 			>
 				<XIcon aria-hidden="true" />
-				<span class="sr-only">{t.state.close}</span>
+				<span class="sr-only">{closeLabel}</span>
 			</DialogPrimitive.Close>
 		{/if}
 	</DialogPrimitive.Content>

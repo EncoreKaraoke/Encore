@@ -6,13 +6,14 @@
 	import Browse from '$lib/components/enc/icons/Browse.svelte';
 	import DotLine from '$lib/components/enc/DotLine.svelte';
 	import { durations } from '$lib/design/tokens';
-	import { t } from '$lib/copy';
 	import { dismiss, hold, replace, sayFailed, sayUndone, type ToastContent } from './toast';
 	import { sendUndo } from './undo';
+	import { toastWords } from './words';
 	import { roomStatus } from '../room-status';
 
 	let { id, content }: { id: string; content: ToastContent } = $props();
 	const room = roomStatus();
+	const w = toastWords();
 
 	// S-05 §6: a toast never takes focus; when it closes with focus inside, focus goes back where it was before Tab
 	// moved in, else to the page's first heading.
@@ -51,16 +52,16 @@
 	let failed = $state(false);
 	// The toaster reads the toast out from its own regions: an Undo that fails in place is read as a failure is.
 	$effect(() => {
-		if (failed) sayFailed(id, t.state.couldntSave);
+		if (failed) sayFailed(id, w.couldntSave);
 	});
 	const Icon = $derived(failed ? Alert : (content.opts.icon ?? (content.kind === 'fail' ? Alert : undefined)));
 	const button = $derived(
 		content.kind === 'undo'
-			? t.toast.undo
+			? w.undo
 			: content.kind === 'action'
 				? content.label
 				: content.kind === 'fail' && content.onretry
-					? t.state.tryAgain
+					? w.tryAgain
 					: null
 	);
 
@@ -80,10 +81,10 @@
 	// An Undo that went through is done: a skip's Undo moves the stage itself, which is no reason to say too late (#5147).
 	let undone = $state(false);
 	$effect(() => {
-		if (stageMoved && !pending && !undone) expire(t.toast.why.songChanged);
+		if (stageMoved && !pending && !undone) expire(w.songChanged);
 	});
 	const expire = (why: string) =>
-		replace(id, { kind: 'info', message: t.toast.tooLate(why), opts: { icon: Info } }, durations['toast-expired']);
+		replace(id, { kind: 'info', message: w.tooLate(why), opts: { icon: Info } }, durations['toast-expired']);
 
 	async function press(): Promise<void> {
 		if (pending || waits) return;
@@ -128,11 +129,11 @@
 		<span class="head">
 			{#if Icon}<Icon aria-hidden="true" class="icon" />{/if}
 			<span class={['text', !failed && content.opts.lead && 'lead']}
-				><DotLine text={failed ? t.state.couldntSave : content.message} lead={!failed && !!content.opts.lead} /></span
+				><DotLine text={failed ? w.couldntSave : content.message} lead={!failed && !!content.opts.lead} /></span
 			>
 		</span>
 		{#if content.opts.tv}
-			<span class="tv"><Browse aria-hidden="true" class="icon-xs" />{t.toast.onTv(content.opts.tv)}</span>
+			<span class="tv"><Browse aria-hidden="true" class="icon-xs" />{w.onTv(content.opts.tv)}</span>
 		{/if}
 	</p>
 	{#if button}
@@ -143,7 +144,7 @@
 			aria-describedby={waits ? waitId : undefined}
 			onclick={press}>{button}</button
 		>
-		{#if waits}<span id={waitId} class="sr-only">{t.state.conn.wait}</span>{/if}
+		{#if waits}<span id={waitId} class="sr-only">{w.wait}</span>{/if}
 	{/if}
 </div>
 

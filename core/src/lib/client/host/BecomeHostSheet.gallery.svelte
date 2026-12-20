@@ -13,6 +13,7 @@
 	import type { PersonView } from '$lib/party/types';
 	import { Button } from '$lib/components/ui/button';
 	import EncToaster from '$lib/components/enc/toast/EncToaster.svelte';
+	import { TOAST_WORDS } from '$lib/copy/kit';
 	import BecomeHostSheet from './BecomeHostSheet.svelte';
 	import type { InviteOutcome } from './become-host';
 
@@ -75,7 +76,7 @@
 	{/if}
 {/each}
 <!-- The (client) shell's toaster, so the answers' toasts show here as they will on a page. -->
-<EncToaster />
+<EncToaster words={TOAST_WORDS} />
 
 <style>
 	.open {

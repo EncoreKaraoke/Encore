@@ -172,7 +172,6 @@
 	<Dialog.Root bind:open={open} onOpenChange={(o) => !o && close()}>
 		<Dialog.Content
 			bind:ref={content}
-			showCloseButton={false}
 			data-enc-sheet="wide"
 			data-size={size}
 			data-region="sheet"

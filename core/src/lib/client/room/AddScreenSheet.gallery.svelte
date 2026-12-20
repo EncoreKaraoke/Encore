@@ -13,6 +13,7 @@
 	import type { Screen } from '$lib/party/phone-view';
 	import { Button } from '$lib/components/ui/button';
 	import EncToaster from '$lib/components/enc/toast/EncToaster.svelte';
+	import { TOAST_WORDS } from '$lib/copy/kit';
 	import AddScreenSheet from './AddScreenSheet.svelte';
 
 	// Fixture data, not copy: the demo night's box (C-09 AT-05), in the URL shape the invite route mints, and the
@@ -90,7 +91,7 @@
 		/>
 	{/if}
 {/each}
-<EncToaster />
+<EncToaster words={TOAST_WORDS} />
 
 <style>
 	.open {

@@ -16,9 +16,11 @@
 	import { passModalFocus } from './modal-pass';
 	import { heldSheets } from '../sheet/back-hold';
 	import { layout } from '$lib/client/layout.svelte';
-	import { t } from '$lib/copy';
+	import { setToastWords, type ToastWords } from './words';
 
-	let { at = 'dock' }: { at?: 'dock' | 'top' } = $props();
+	let { at = 'dock', words }: { at?: 'dock' | 'top'; words: ToastWords } = $props();
+	// The words are a constant set per shell; sonner's toasts read them from here.
+	setToastWords(untrack(() => words));
 
 	// A sheet is up when it is on a history entry (`page.state.sheet`) or is a confirm or event sheet with none (AR-34).
 	const now = $derived(
@@ -85,7 +87,7 @@
 		const l = liveToast.current;
 		polite = assertive = '';
 		if (!l) return;
-		const tv = l.failed || !l.content.opts.tv ? '' : ` ${t.toast.onTv(l.content.opts.tv)}`;
+		const tv = l.failed || !l.content.opts.tv ? '' : ` ${words.onTv(l.content.opts.tv)}`;
 		const text = (l.failed ?? l.content.message) + tv;
 		const loud = !!l.failed || l.content.kind === 'fail';
 		const fill = setTimeout(() => void (loud ? (assertive = text) : (polite = text)), 50);

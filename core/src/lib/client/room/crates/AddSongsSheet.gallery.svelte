@@ -13,6 +13,7 @@
 	import { signColourOf, type Shelf, type Song } from '$lib/party/phone-view';
 	import { Button } from '$lib/components/ui/button';
 	import EncToaster from '$lib/components/enc/toast/EncToaster.svelte';
+	import { TOAST_WORDS } from '$lib/copy/kit';
 	import { setRoomStatus } from '$lib/components/enc/room-status';
 	import AddSongsSheet from './AddSongsSheet.svelte';
 	import type { AddSongsApi } from './add-songs';
@@ -147,7 +148,7 @@
 		/>
 	{/if}
 {/each}
-<EncToaster />
+<EncToaster words={TOAST_WORDS} />
 
 <style>
 	.open {
