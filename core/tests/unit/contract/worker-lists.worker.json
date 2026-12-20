@@ -24,6 +24,7 @@
 		"asrCompute",
 		"asrThreads",
 		"asrBatch",
+		"cohereBatch",
 		"warmup",
 		"warmSeparator",
 		"roformerDevice"

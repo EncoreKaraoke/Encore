@@ -94,5 +94,19 @@ def test_hello_carries_the_asr_threads_and_batch() -> None:
     assert (wire["asrThreads"], wire["asrBatch"]) == (4, 8)
 
 
+def test_the_cohere_batch_is_eight_unless_set_by_hand_and_hello_carries_it() -> None:
+    auto = Config.from_env({"HOME": "/h"})
+    assert auto.cohere_batch is None and "cohereBatch" not in auto.hand_set()
+    hand = Config.from_env({"ENCORE_COHERE_BATCH": "2"})
+    assert hand.cohere_batch == 2 and "cohereBatch" in hand.hand_set()
+    for config, count, why in ((auto, hardware.COHERE_BATCH, "auto 8"), (hand, 2, "ENCORE_COHERE_BATCH")):
+        profile = hardware.resolve_profile(
+            concurrency=None, threads=None, demucs_jobs=None, asr_compute=None, warmup=False, device="cpu",
+            cores=32, cohere_batch=config.cohere_batch,
+        )  # fmt: skip
+        assert profile.cohere_batch.count == count and why in profile.lines()[3]
+    assert f.Hello("w", (), 1, "v", cohere_batch=8).to_wire()["cohereBatch"] == 8
+
+
 def test_a_directly_built_config_caches_under_an_absolute_root() -> None:
     assert os.path.isabs(Config().cache_dir)

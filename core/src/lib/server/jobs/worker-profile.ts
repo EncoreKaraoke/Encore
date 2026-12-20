@@ -32,6 +32,7 @@ export function workerProfile(
 			| 'asrThreads'
 			| 'asrBatch'
 			| 'asrEngine'
+			| 'cohereBatch'
 			| 'warmup'
 			| 'warmSeparator'
 			| 'handSet',
@@ -52,6 +53,7 @@ export function workerProfile(
 	if (isCount(msg.asrThreads)) out.asrThreads = msg.asrThreads;
 	if (isCount(msg.asrBatch)) out.asrBatch = msg.asrBatch;
 	if ((ASR_ENGINES as readonly unknown[]).includes(msg.asrEngine)) out.asrEngine = msg.asrEngine as AsrEngine;
+	if (isCount(msg.cohereBatch)) out.cohereBatch = msg.cohereBatch;
 	if (typeof msg.warmup === 'boolean') out.warmup = msg.warmup;
 	if (typeof msg.warmSeparator === 'boolean') out.warmSeparator = msg.warmSeparator;
 	// Known names only, once each and in one order, so the stored list is short and can be shown as is.

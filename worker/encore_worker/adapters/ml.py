@@ -26,7 +26,7 @@ from encore_worker.adapters.cli import OutOfMemory, looks_like_oom
 from encore_worker.adapters.ports import InfraFault, Transcribed
 from encore_worker.domain.document import Segment
 from encore_worker.host import memory
-from encore_worker.host.hardware import ASR_BATCH, ASR_THREADS_CAP
+from encore_worker.host.hardware import ASR_BATCH, ASR_THREADS_CAP, COHERE_BATCH
 from encore_worker.host.mlrt import ML_LOCK, TORCH_THREADS, at_threads, threads_for
 
 #: (device, checkpoint) -> loaded handle. MODEL WEIGHTS ONLY; only alignment bundles are evicted, least
@@ -886,8 +886,9 @@ class CohereTranscriber:
     language outside `COHERE_LANGUAGES` is whisper's to transcribe. Decoded in `COHERE_WINDOW_SEC` windows,
     one segment each, as whisper's VAD blobs are; the align step re-lineates and times the words."""
 
-    def __init__(self, *, whisper: WhisperTranscriber) -> None:
+    def __init__(self, *, whisper: WhisperTranscriber, batch: int = COHERE_BATCH) -> None:
         self._whisper = whisper
+        self._batch = max(1, batch)
 
     @property
     def whisper(self) -> WhisperTranscriber:
@@ -920,7 +921,7 @@ class CohereTranscriber:
         self._whisper.warm()
         folder = _cohere_folder()
         with ML_LOCK:
-            self._decode(folder, np.zeros(_EMISSION_SAMPLE_RATE, dtype=np.float32), ENGLISH)
+            self._decode(folder, [np.zeros(_EMISSION_SAMPLE_RATE, dtype=np.float32)], ENGLISH)
 
     @property
     def vad_threads(self) -> int:
@@ -932,18 +933,22 @@ class CohereTranscriber:
     def time_vad(self, counts: Sequence[int], **kwargs: Any) -> dict[int, float]:
         return self._whisper.time_vad(counts, **kwargs)
 
-    def _decode(self, folder: str, audio: Any, language: str) -> str:
+    def _decode(self, folder: str, pieces: Sequence[Any], language: str) -> list[str]:
+        """Each piece's text, in order, from one `generate` over all of them."""
         import torch  # noqa: PLC0415
 
         processor, model = self._model(folder)
-        inputs = processor.apply_transcription_request(audio, language=language).to(
+        inputs = processor.apply_transcription_request(list(pieces), language=language).to(
             "cpu", dtype=torch.float32
         )
         # `TORCH_THREADS`, as `threads_for` holds it: an emission pass beside it may not move torch's count.
         with TORCH_THREADS, torch.inference_mode():
             out = model.generate(**inputs)
         said = processor.decode(out, skip_special_tokens=True, audio_chunk_index=inputs["audio_chunk_index"])
-        return str(said[0] if isinstance(said, list | tuple) else said).strip()
+        texts = list(said) if isinstance(said, list | tuple) else [said]
+        if len(texts) != len(pieces):
+            raise RuntimeError(f"Cohere decoded {len(texts)} texts for {len(pieces)} windows")
+        return [str(text).strip() for text in texts]
 
     def transcribe(self, audio_path: str, *, language: str | None = None) -> Transcribed:
         """What was heard and in which language: the job's, else whisper's detection. A language Cohere does
@@ -957,20 +962,21 @@ class CohereTranscriber:
                 heard = self._whisper.transcribe(audio_path, language=language)
                 return Transcribed(heard.segments, heard.language, model=self._whisper.model)
             step = int(COHERE_WINDOW_SEC * _EMISSION_SAMPLE_RATE)
-            segments: list[Segment] = []
-            for start in range(0, len(audio), step):
-                piece = audio[start : start + step]
-                if len(piece) < _COHERE_MIN_TAIL_SEC * _EMISSION_SAMPLE_RATE:
-                    continue
-                if said := self._decode(folder, piece, asked):
-                    end = start + len(piece)
-                    segments.append(
-                        {
-                            "start": start / _EMISSION_SAMPLE_RATE,
-                            "end": end / _EMISSION_SAMPLE_RATE,
-                            "text": said,
-                        }
-                    )
+            spans = [
+                (start, min(start + step, len(audio)))
+                for start in range(0, len(audio), step)
+                if len(audio) - start >= _COHERE_MIN_TAIL_SEC * _EMISSION_SAMPLE_RATE
+            ]
+            # `_batch` windows to a `generate`: the same text per window as one at a time (#4679).
+            texts: list[str] = []
+            for i in range(0, len(spans), self._batch):
+                chunk = spans[i : i + self._batch]
+                texts += self._decode(folder, [audio[a:b] for a, b in chunk], asked)
+            segments: list[Segment] = [
+                {"start": a / _EMISSION_SAMPLE_RATE, "end": b / _EMISSION_SAMPLE_RATE, "text": said}
+                for (a, b), said in zip(spans, texts, strict=True)
+                if said
+            ]
             return Transcribed(tuple(segments), spoken, model=COHERE_MODEL)
 
     @staticmethod
@@ -1521,9 +1527,11 @@ def build_transcriber(
     )
 
 
-def build_cohere_transcriber(whisper: WhisperTranscriber | None) -> CohereTranscriber | None:
+def build_cohere_transcriber(
+    whisper: WhisperTranscriber | None, *, batch: int = COHERE_BATCH
+) -> CohereTranscriber | None:
     """Cohere in front of `whisper` (`CohereTranscriber`), or None with no whisper to detect the language."""
-    return CohereTranscriber(whisper=whisper) if whisper is not None else None
+    return CohereTranscriber(whisper=whisper, batch=batch) if whisper is not None else None
 
 
 def build_aligner(

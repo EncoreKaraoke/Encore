@@ -8,6 +8,7 @@
 			"stems",
 			"align"
 		],
+		"cohereBatch": 8,
 		"concurrency": 2,
 		"demucsJobs": 4,
 		"device": "cpu",
