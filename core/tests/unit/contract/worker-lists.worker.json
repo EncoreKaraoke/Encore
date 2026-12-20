@@ -1,0 +1,29 @@
+{
+	"asrComputeTypes": [
+		"float32",
+		"float16",
+		"bfloat16",
+		"int8",
+		"int8_float16",
+		"int8_float32"
+	],
+	"asrEngines": [
+		"whisper",
+		"cohere"
+	],
+	"handSettings": [
+		"device",
+		"backend",
+		"threads",
+		"vadThreads",
+		"demucsJobs",
+		"concurrency",
+		"asrEngine",
+		"asrCompute",
+		"asrThreads",
+		"asrBatch",
+		"warmup",
+		"warmSeparator",
+		"roformerDevice"
+	]
+}

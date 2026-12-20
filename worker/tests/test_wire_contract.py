@@ -16,12 +16,13 @@ from typing import Any
 
 import pytest
 
-from encore_worker.host import hardware
+from encore_worker.host import config, hardware
 from encore_worker.protocol import frames as f
 from encore_worker.protocol.vocabulary import Stage
 
 CORE_FIXTURE = "tests/unit/contract/worker-wire.core.json"
 WORKER_FIXTURE = "tests/unit/contract/worker-wire.worker.json"
+LISTS_FIXTURE = "tests/unit/contract/worker-lists.worker.json"
 
 #: A core key the worker reads nothing from, and why that is right for now.
 IGNORED: dict[tuple[str, str], str] = {
@@ -131,6 +132,27 @@ def dump() -> str:
     return json.dumps([s.to_wire() for s in SAMPLES], indent="\t", sort_keys=True) + "\n"
 
 
+def dump_lists() -> str:
+    """The worker's own name lists that core mirrors (`PROFILE_SETTINGS`, `ASR_ENGINES`, `ASR_COMPUTE_TYPES`):
+    core's `worker-lists.test.ts` holds its copies to these, so one side adding a name reds CI."""
+    lists = {
+        "asrComputeTypes": list(config.ASR_COMPUTE_TYPES),
+        "asrEngines": list(config.ASR_ENGINES),
+        "handSettings": list(config.HAND_SETTINGS),
+    }
+    return json.dumps(lists, indent="\t", sort_keys=True) + "\n"
+
+
+def test_the_lists_fixture_is_the_worker_own_lists() -> None:
+    assert _core_file(LISTS_FIXTURE).read_text(encoding="utf-8") == dump_lists(), (
+        "regenerate: cd worker && .venv/bin/python -m tests.test_wire_contract"
+    )
+
+
+def test_hand_settings_are_every_name_hand_set_can_report() -> None:
+    assert tuple(config.Config.from_env({}).hand_choices()) == config.HAND_SETTINGS
+
+
 def _core_frames() -> list[dict[str, Any]]:
     frames: list[dict[str, Any]] = json.loads(_core_file(CORE_FIXTURE).read_text(encoding="utf-8"))
     return frames
@@ -167,6 +189,7 @@ def test_every_key_core_sends_is_read(frame: dict[str, Any]) -> None:
 
 
 if __name__ == "__main__":
-    path = _core_file(WORKER_FIXTURE)
-    path.write_text(dump(), encoding="utf-8")
-    print(f"wrote {path}")
+    for relative, text in ((WORKER_FIXTURE, dump()), (LISTS_FIXTURE, dump_lists())):
+        path = _core_file(relative)
+        path.write_text(text, encoding="utf-8")
+        print(f"wrote {path}")

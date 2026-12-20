@@ -664,7 +664,7 @@ export const jobAttempts = sqliteTable(
 		asrThreads: integer('asr_threads'),
 		asrBatch: integer('asr_batch'),
 		// The engine behind the worker's default ASR, `whisper` or `cohere` (#5700).
-		asrEngine: text('asr_engine'),
+		asrEngine: text('asr_engine', { enum: ['whisper', 'cohere'] }),
 		// Whether the worker's boot warm-up ran, so a slow first job reads as a cold model load (#4351).
 		warmup: integer('warmup', { mode: 'boolean' })
 	},

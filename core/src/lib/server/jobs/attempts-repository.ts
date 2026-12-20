@@ -6,7 +6,7 @@
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, notInArray, or, sql } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { jobAttempts } from '../db/schema';
-import { ulid, type AttemptOutcome, type Job, type JobAttempt } from '../../contract';
+import { ulid, type AsrEngine, type AttemptOutcome, type Job, type JobAttempt } from '../../contract';
 
 /** An absent field means "not applicable to this step" and is recorded as NULL, never a placeholder: a
  *  fabricated value corrupts the per-model rollup that reads these columns. */
@@ -33,7 +33,7 @@ export interface AttemptFacts {
 	handSet?: string | null;
 	asrThreads?: number | null;
 	asrBatch?: number | null;
-	asrEngine?: string | null;
+	asrEngine?: AsrEngine | null;
 	warmup?: boolean | null;
 }
 

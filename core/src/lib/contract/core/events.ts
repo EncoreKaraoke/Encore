@@ -419,7 +419,7 @@ export interface WorkerProfile {
 	asrThreads?: number;
 	asrBatch?: number;
 	/** The engine behind the default ASR, one of `ASR_ENGINES` (#5700). */
-	asrEngine?: string;
+	asrEngine?: AsrEngine;
 	/** Whether the worker loads its models right after boot. */
 	warmup?: boolean;
 	/** Whether torch demucs stays loaded between songs, so a stems attempt skips the model load. */
@@ -452,6 +452,7 @@ export const ASR_COMPUTE_TYPES = ['float32', 'float16', 'bfloat16', 'int8', 'int
 
 /** Mirrors the worker's `config.ASR_ENGINES`; anything else is dropped. */
 export const ASR_ENGINES = ['whisper', 'cohere'] as const;
+export type AsrEngine = (typeof ASR_ENGINES)[number];
 
 /** The stage names core stores from `job:complete`'s `stages`: the coarse progress stages, the worker's timed steps
  *  (`stage_clock`, #1357), `fetch` for a fetch job, and `other`, where core sums a name it does not know. */
