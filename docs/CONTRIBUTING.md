@@ -90,8 +90,8 @@ report. Re-add an entry that timed out; a failed one needs a fix first.
 
 In the queue each workflow runs only the fast jobs behind its gate, picked by the same path filters as a pull
 request but diffed from the group's base commit: `core`, `core-lint`, `css-baseline` and `tv-bundle` in `ci.yml`,
-and `worker` in `ci-worker.yml`. The Playwright jobs (`core-parity`, `core-component`, `core-fuzz`, `core-tv`,
-`tv-perf`), `extras-graduation` and `gate:measured` ran on the pull request's head when its filters matched. The
+and `worker` in `ci-worker.yml`. The Playwright jobs (`core-parity`, `core-component`, `core-fuzz`, `core-flow`,
+`core-tv`, `tv-perf`), `extras-graduation` and `gate:measured` ran on the pull request's head when its filters matched. The
 push to `main` runs `core-parity`, `core-component` and `core-tv` only for a merged PR whose head did not pass them
 (`core/scripts/push-legs.mjs`), and `core-fuzz` always. Each group runs on its own `gh-readonly-queue/...` ref,
 so no concurrency group cancels its runs: not a pull request's, not `main`'s, and not another group's. GitHub

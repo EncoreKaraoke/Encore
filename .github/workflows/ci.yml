@@ -7,7 +7,8 @@
 # A PR runs only the fast jobs: core (unit, typecheck, format, build), core-lint, css-baseline, tv-bundle and
 # core-component (the gallery's QA-08 / QA-09 checks in 5 shards, which 05 §4.8 requires on PRs), plus core-parity
 # when it touches what renders (the `parity` filter below, 05 §4.9), core-fuzz (the fixed fuzz seeds and the behaviour
-# suites, 05 §4.3) when it touches what they drive (`flow`), core-tv (the TV's text fit in 3 shards) on `flow` or
+# suites, 05 §4.3) when it touches what they drive (`flow`), core-flow (the other flow specs a ready PR's change reaches,
+# picked by flow-select, #5765), core-tv (the TV's text fit in 3 shards) on `flow` or
 # `tvperf`, and tv-perf (the TV's timing traces, ENC-TVP-012, in core-gate) when it touches the TV (the `tvperf`
 # filter). gate:measured runs on every push to
 # main (nightly.yml re-checks main each night). A push to main runs core-parity, core-component and core-tv only for
@@ -102,6 +103,8 @@ jobs:
       tvperf: >-
         ${{ github.event_name != 'merge_group' && (github.event_name != 'pull_request' && 'true' ||
         steps.filter.outputs.tvperf) || 'false' }}
+      # flow-select's trigger (#5765): any PR core checks. Which flow specs it reaches is flow-select's to say. PRs only.
+      flowreach: ${{ github.event_name == 'pull_request' && steps.filter.outputs.core || 'false' }}
       # extras-graduation's trigger (ENC-TVX-004): a PR that can turn a TV extra on by default. PRs only.
       extras: ${{ github.event_name == 'pull_request' && steps.filter.outputs.extras || 'false' }}
     steps:
@@ -457,6 +460,80 @@ jobs:
           include-hidden-files: true
           retention-days: 3
 
+  # In core-gate, on a ready PR (#5765): the flow specs it reaches, by Playwright's `--only-changed` against the merge
+  # commit's base parent (scripts/flow-select.mjs), less core-fuzz's 5 files when core-fuzz runs too. No build: listing
+  # loads the specs only. Nothing selected skips core-flow. The nightly still runs the whole flow project.
+  flow-select:
+    name: flow-select
+    needs: changes
+    if: needs.changes.outputs.flowreach == 'true' && github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      files: ${{ steps.select.outputs.files }}
+      shards: ${{ steps.select.outputs.shards }}
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      # Depth 2: the PR's merge commit and its first parent, the base it was merged onto.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - run: npm install -g bun@${{ env.BUN_VERSION }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: bun-host-${{ runner.os }}-${{ hashFiles('core/bun.lock') }}
+      - run: bun install --frozen-lockfile
+      - id: select
+        env:
+          LESS_FUZZ: ${{ needs.changes.outputs.flow == 'true' && '--less-fuzz' || '' }}
+        run: node scripts/flow-select.mjs HEAD^1 $LESS_FUZZ | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # In core-gate: the files flow-select picked, on the fixture build core-fuzz runs (one shard for one file, else 2).
+  core-flow:
+    name: core-flow (${{ matrix.shard }}/${{ strategy.job-total }})
+    needs: [changes, flow-select]
+    if: needs.changes.outputs.flowreach == 'true' && needs.flow-select.outputs.files != ''
+    runs-on: ubuntu-latest
+    # The PRs that reach every flow file (a $lib/copy/en or contract change) take about 17 minutes a shard.
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.flow-select.outputs.shards) }}
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble
+      options: --ipc=host
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg
+      - run: npm install -g bun@${{ env.BUN_VERSION }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('core/bun.lock') }}
+      - run: bun install --frozen-lockfile
+      - run: ENCORE_FIXTURES=1 bun run build
+      # FILES is flow-select's spec paths, space-separated, so it splits into arguments unquoted.
+      - env:
+          FILES: ${{ needs.flow-select.outputs.files }}
+        run: bun x playwright test --project=flow --shard=${{ matrix.shard }}/${{ strategy.job-total }} $FILES
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-artifacts-flow-${{ matrix.shard }}
+          path: core/tests/playwright/.artifacts/
+          include-hidden-files: true
+          retention-days: 3
+
   # In core-gate, on a PR the `flow` or `tvperf` filter matches (so a TV CSS or design-token PR still runs the text fit)
   # and every push to main: the TV harness (ENC-TVP-001), its helpers on their fixture pages and each T- screen over the
   # matrix (TVS-35), the text-fit leg (ENC-TVP-005, `tvQuality` at every crowd × host). Its timing traces are
@@ -639,7 +716,7 @@ jobs:
   # Each of the jobs passes, or was skipped (by the path filter).
   core-gate:
     name: core-gate
-    needs: [changes, core, core-lint, core-fuzz, core-tv, css-baseline, tv-bundle, extras-graduation, tv-perf]
+    needs: [changes, core, core-lint, core-fuzz, flow-select, core-flow, core-tv, css-baseline, tv-bundle, extras-graduation, tv-perf]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -649,16 +726,19 @@ jobs:
           CORE: ${{ needs.core.result }}
           LINT: ${{ needs.core-lint.result }}
           FUZZ: ${{ needs.core-fuzz.result }}
+          SELECT: ${{ needs.flow-select.result }}
+          FLOW: ${{ needs.core-flow.result }}
           TVFIT: ${{ needs.core-tv.result }}
           CSS111: ${{ needs.css-baseline.result }}
           TV: ${{ needs.tv-bundle.result }}
           GRAD: ${{ needs.extras-graduation.result }}
           PERF: ${{ needs.tv-perf.result }}
         run: |
-          echo "changes=$CHANGES core=$CORE lint=$LINT fuzz=$FUZZ tvfit=$TVFIT css111=$CSS111 tv=$TV grad=$GRAD perf=$PERF"
+          echo "changes=$CHANGES core=$CORE lint=$LINT fuzz=$FUZZ select=$SELECT flow=$FLOW tvfit=$TVFIT css111=$CSS111"\
+            "tv=$TV grad=$GRAD perf=$PERF"
           ok() { [ "$1" = success ] || [ "$1" = skipped ]; }
-          [ "$CHANGES" = success ] && ok "$CORE" && ok "$LINT" && ok "$FUZZ" && ok "$TVFIT" && ok "$CSS111" && ok "$TV" \
-            && ok "$GRAD" && ok "$PERF"
+          [ "$CHANGES" = success ] && ok "$CORE" && ok "$LINT" && ok "$FUZZ" && ok "$SELECT" && ok "$FLOW" && ok "$TVFIT" \
+            && ok "$CSS111" && ok "$TV" && ok "$GRAD" && ok "$PERF"
 
   # In core-gate (ENC-TVX-004, TV-67): a PR that turns a TV extra on by default changes nothing else, and that extra's
   # trace passed at both rates on each of the last 3 nightly runs on main (their kept tv-perf.json). Fails closed.
