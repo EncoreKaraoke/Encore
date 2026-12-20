@@ -1524,12 +1524,14 @@ profile as the most it could save. None was worth it:
 | demucs overlap under 0.25 | Chosen's SI-SDR fell 0.2-0.7 dB at every lower overlap | [#4679][overlap] |
 | the profile off the critical path | core's stems gate waits on `songProfile`; at most 0.7 s a song | [#4679][4679] |
 | whisper at beam 1 or 2 on CPU | beam 1 looped one chorus line about 40 times on a song end to end (WER 41.0% to 51.6%, onsets within 300 ms 102 to 95 of 254); beam 2 was never faster than 5 | [#5738][beam] |
+| whisper above 4 CTranslate2 threads on CPU | 10-13% faster alone on 8-16 cores with the same words, but end to end no slice was 5% sooner both alone and queued | [#4679][asrthreads] |
 
 [int8]: https://github.com/EncoreKaraoke/Encore/issues/5625
 [bf16]: https://github.com/EncoreKaraoke/Encore/issues/5633
 [overlap]: https://github.com/EncoreKaraoke/Encore/issues/4679#issuecomment-7678154987
 [4679]: https://github.com/EncoreKaraoke/Encore/issues/4679#issuecomment-7678154987
 [beam]: https://github.com/EncoreKaraoke/Encore/issues/5738#issuecomment-7793153869
+[asrthreads]: https://github.com/EncoreKaraoke/Encore/issues/4679#issuecomment-7864372782
 
 ### 9.4 Memory across a night
 

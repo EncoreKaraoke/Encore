@@ -52,6 +52,7 @@ function attempt(over: Partial<JobAttempt>): JobAttempt {
 		warmSeparator: null,
 		asrThreads: null,
 		asrBatch: null,
+		asrEngine: null,
 		warmup: null,
 		...over
 	};

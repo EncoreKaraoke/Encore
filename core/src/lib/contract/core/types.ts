@@ -399,6 +399,9 @@ export interface JobAttempt {
 	/** whisper's CTranslate2 threads and batch (`WorkerProfile.asrThreads`, `asrBatch`), stamped like `threads`. */
 	asrThreads: number | null;
 	asrBatch: number | null;
+	/** The engine behind the worker's default ASR (`WorkerProfile.asrEngine`), stamped like `threads`; null from a
+	 *  worker that did not say, and on a fetch. */
+	asrEngine: string | null;
 	/** Whether the worker's boot warm-up ran (`WorkerProfile.warmup`), stamped like `warmSeparator`: without it the
 	 *  first job pays the model loads. null from a worker that did not say, and on a fetch, which loads none. */
 	warmup: boolean | null;

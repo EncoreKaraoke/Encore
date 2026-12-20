@@ -55,6 +55,63 @@ test('the hello profile is stamped on the attempt at assignment', () => {
 	expect([a.backend, a.device, a.threads]).toEqual(['torch', 'cuda:0', 16]);
 });
 
+test('the whole hello profile lands on the attempt row, the ASR engine and hand-set list included', () => {
+	const { hub, jobs, attempts } = harness();
+	jobs.enqueue('m1', 'stems', 0, T0);
+	hub.handle(
+		hello({
+			concurrency: 2,
+			backend: 'torch',
+			device: 'cpu',
+			threads: 16,
+			vadThreads: 8,
+			emissionThreads: 12,
+			demucsJobs: 4,
+			asrCompute: 'int8',
+			asrThreads: 4,
+			asrBatch: 8,
+			asrEngine: 'cohere',
+			warmup: true,
+			warmSeparator: true,
+			handSet: ['asrEngine', 'device']
+		})
+	);
+	const [a] = attempts.byMedia('m1');
+	expect({
+		concurrency: a.concurrency,
+		backend: a.backend,
+		device: a.device,
+		threads: a.threads,
+		vadThreads: a.vadThreads,
+		emissionThreads: a.emissionThreads,
+		demucsJobs: a.demucsJobs,
+		asrCompute: a.asrCompute,
+		asrThreads: a.asrThreads,
+		asrBatch: a.asrBatch,
+		asrEngine: a.asrEngine,
+		warmup: a.warmup,
+		warmSeparator: a.warmSeparator,
+		handSet: a.handSet
+	}).toEqual({
+		concurrency: 2,
+		backend: 'torch',
+		device: 'cpu',
+		threads: 16,
+		vadThreads: 8,
+		emissionThreads: 12,
+		demucsJobs: 4,
+		asrCompute: 'int8',
+		asrThreads: 4,
+		asrBatch: 8,
+		asrEngine: 'cohere',
+		warmup: true,
+		warmSeparator: true,
+		handSet: 'device,asrEngine'
+	});
+	// An engine core does not know is dropped, as a junk compute type is.
+	expect(workerProfile({ asrEngine: 'parakeet' })).toEqual({});
+});
+
 test('a FAILED attempt still says what it ran on', () => {
 	const { hub, jobs, attempts } = harness();
 	jobs.enqueue('m1', 'stems', 0, T0);

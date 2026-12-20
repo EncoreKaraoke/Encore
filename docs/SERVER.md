@@ -3543,9 +3543,10 @@ is the history. The narrative is in `docs/ARCHITECTURE.md` §7; these are the in
   share. The same field from another kind is dropped. A completion fact that is not a
   bounded string is dropped, and a completion `backend` or `device` must be a name hello would accept, so a
   `null` cannot blank what assign wrote and no path lands in those columns.
-- **`concurrency`, `demucsJobs`, `asrCompute`, `asrThreads`, `asrBatch`, `warmSeparator`, `warmup` and `handSet`
-  finish the profile on every attempt.** `asrThreads` and `asrBatch` are whisper's CTranslate2 threads and batch, counts like
-  `threads`. `vadThreads` (`job_attempts.vad_threads`) is the count voice detection ran at, from an align completion
+- **`concurrency`, `demucsJobs`, `asrCompute`, `asrThreads`, `asrBatch`, `asrEngine`, `warmSeparator`, `warmup` and
+  `handSet` finish the profile on every attempt.** `asrThreads` and `asrBatch` are whisper's CTranslate2 threads and batch, counts like
+  `threads`. `asrEngine` (`job_attempts.asr_engine`, #5700) is the engine behind the default ASR, one of `ASR_ENGINES`
+  (`whisper`, `cohere`); anything else is dropped. `vadThreads` (`job_attempts.vad_threads`) is the count voice detection ran at, from an align completion
   only. `emissionThreads` (`job_attempts.emission_threads`, #5534) is hello's count for the alignment emission
   pass, which decides every word score; a fetch gets none, and an accelerator worker sends none unless `ENCORE_EMISSION_THREADS` or
   `ENCORE_THREADS` is set by hand. `warmSeparator` (`job_attempts.warm_separator`) says whether torch demucs stayed loaded between songs, so a

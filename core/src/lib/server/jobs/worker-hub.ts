@@ -1505,6 +1505,7 @@ export class WorkerHub {
 				warmSeparator: compute.warmSeparator ?? null,
 				asrThreads: compute.asrThreads ?? null,
 				asrBatch: compute.asrBatch ?? null,
+				asrEngine: compute.asrEngine ?? null,
 				warmup: compute.warmup ?? null,
 				handSet: profile.handSet?.join(',') ?? null,
 				engine: params.engine ?? null,
