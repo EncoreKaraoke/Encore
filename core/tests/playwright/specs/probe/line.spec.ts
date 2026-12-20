@@ -43,6 +43,25 @@ async function room(world: World) {
 const rows = (page: Page) => page.locator(`${LINE} [data-line-row]`);
 const mineBtn = (page: Page) => page.locator(LINE).getByRole('button', { name: en.line.mine(2) });
 const ops = (cmds: Cmd[], op: string) => cmds.filter((c) => c.op.op === op);
+const more = (page: Page, i: number) => rows(page).nth(i).locator('button[aria-haspopup="menu"]');
+
+/** Opens row i's ⋯ once the drawer has stopped sliding (it slides in on open and again on Back), so the tap can't miss. */
+async function openMore(page: Page, i: number) {
+	let last = '';
+	await expect
+		.poll(
+			async () => {
+				const box = JSON.stringify(await page.locator(LINE).boundingBox());
+				const still = box === last;
+				last = box;
+				return still;
+			},
+			{ intervals: [100] }
+		)
+		.toBe(true);
+	await more(page, i).click();
+	await expect(more(page, i)).toHaveAttribute('aria-expanded', 'true');
+}
 
 /** From Discover, the pill opens the drawer at The line (Sam is in it). */
 async function openLine(page: Page) {
@@ -117,7 +136,7 @@ test.describe('previewed', () => {
 		await openLine(sam);
 		await mineBtn(sam).click();
 		await expect(rows(sam)).toHaveCount(2);
-		await rows(sam).nth(0).locator('button[aria-haspopup="menu"]').click();
+		await openMore(sam, 0);
 		await sam.getByRole('menuitem', { name: en.song.saveTo }).click();
 		await expect(sam.getByRole('dialog', { name: en.song.saveTo })).toBeVisible();
 		await sam.goBack();
@@ -139,8 +158,7 @@ test.describe('previewed', () => {
 		await openLine(sam);
 		await mineBtn(sam).click();
 		await expect(rows(sam)).toHaveCount(2);
-		const more = (i: number) => rows(sam).nth(i).locator('button[aria-haspopup="menu"]');
-		await more(0).click();
+		await openMore(sam, 0);
 		await sam.getByRole('menuitem', { name: en.song.saveTo }).click();
 		await expect(sam).toHaveURL(/\/save\//);
 		await expect(sam.getByRole('dialog', { name: en.song.saveTo })).toBeVisible();
@@ -150,10 +168,10 @@ test.describe('previewed', () => {
 		// Remove the first of Sam's songs from its ⋯: focus goes to the ⋯ of the row that takes its place.
 		if ((await mineBtn(sam).getAttribute('aria-pressed')) !== 'true') await mineBtn(sam).click();
 		await expect(rows(sam)).toHaveCount(2);
-		await more(0).click();
+		await openMore(sam, 0);
 		await sam.getByRole('menuitem', { name: en.line.menuRemove }).click();
 		await expect(rows(sam)).toHaveCount(1);
-		await expect(more(0)).toBeFocused();
+		await expect(more(sam, 0)).toBeFocused();
 		await worker.stop();
 	});
 
@@ -214,7 +232,7 @@ test.describe('previewed', () => {
 		await expect(sam.locator(`${LINE} [data-note]`)).toHaveCount(0);
 		// Yan's row: nothing to do offline, so no ⋯.
 		await expect(rows(sam).nth(0).locator('button.more')).toHaveCount(0);
-		await rows(sam).nth(1).locator('button.more').click();
+		await openMore(sam, 1);
 		await sam.getByRole('menuitem', { name: en.line.menuRemoveFromLine }).click();
 		await expect(toast(sam).getByText(en.line.offlineMine)).toBeVisible();
 		await expect(rows(sam)).toHaveCount(3);
