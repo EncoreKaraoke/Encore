@@ -26,6 +26,8 @@ export interface KitWords {
 		cantLabel: (title: string, artist: string) => string;
 		done: string;
 	};
+	/** SingerChip (C7): the name for the viewer, and the away and host words. */
+	singer: { you: string; away: string; host: string };
 }
 
 const KEY = Symbol('kit-words');

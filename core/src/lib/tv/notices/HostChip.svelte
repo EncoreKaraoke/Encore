@@ -34,6 +34,7 @@
 {:else if host}
 	<Chip surface="tv" bare class="host" data-host="">
 		<Host class="icon" aria-hidden="true" />
+		<!-- #5956: the initial sets its own size and line height (1) now; it took the chip's before, the same box. -->
 		<Avatar aria-hidden="true" person={host} size="1.75rem" text="var(--enc-font-size-tv960-secondary)" />
 		<span class="who"><b><bdi class="nm">{host.firstName}</bdi></b>{isHost}</span>
 		{#if chipLocks(locks).length}
