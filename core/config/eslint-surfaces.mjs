@@ -25,14 +25,14 @@ const TV_IMPORTS = {
 			message: `${AR06}; that UI primitive is not used on /tv.`
 		},
 		{ regex: lib('components/enc/sheet'), message: `${AR06}; sheets are not used on /tv.` },
-		{ regex: lib('copy/en-admin'), message: 'AR-37a: admin copy is imported only by admin code.' }
+		{ regex: lib('copy/(en-admin|admin)'), message: 'AR-37a: admin copy is imported only by admin code.' }
 	]
 };
 
 const CLIENT_IMPORTS = {
 	patterns: [
 		{ regex: lib('(admin|tv)'), message: `${AR06}; client code must not import admin or tv code.` },
-		{ regex: lib('copy/en-admin'), message: 'AR-37a: admin copy is imported only by admin code.' }
+		{ regex: lib('copy/(en-admin|admin)'), message: 'AR-37a: admin copy is imported only by admin code.' }
 	]
 };
 

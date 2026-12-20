@@ -228,12 +228,12 @@ function importsOf(f: string): string[] {
 	return out;
 }
 
-function reaches(entry: string, target: string): boolean {
+function reaches(entry: string, target: (f: string) => boolean): boolean {
 	const seen = new Set<string>();
 	const stack = [entry];
 	while (stack.length) {
 		const f = stack.pop()!;
-		if (f === target) return true;
+		if (target(f)) return true;
 		if (seen.has(f)) continue;
 		seen.add(f);
 		stack.push(...importsOf(f));
@@ -242,16 +242,18 @@ function reaches(entry: string, target: string): boolean {
 }
 
 test('AR-37a / GAP-A05: no guest or TV module reaches the admin catalogue, so the client chunk has no admin copy', () => {
-	const target = 'src/lib/copy/en-admin.ts';
+	// en-admin.ts and the per-screen files it puts together (copy/admin/).
+	const adminCopy = (f: string) => f === 'src/lib/copy/en-admin.ts' || f.startsWith('src/lib/copy/admin/');
 	const entries = sources
 		.map(({ f }) => f)
-		.filter((f) => !/^src\/(lib|routes)\/admin\//.test(f) && f !== target && !f.endsWith('.server.ts'))
+		.filter((f) => !/^src\/(lib|routes)\/admin\//.test(f) && !adminCopy(f) && !f.endsWith('.server.ts'))
 		.filter((f) => !f.startsWith('src/lib/server/'));
 	expect(entries).toContain('src/lib/copy/index.ts');
-	expect(entries.filter((f) => reaches(f, target))).toEqual([]);
+	expect(entries.filter((f) => reaches(f, adminCopy))).toEqual([]);
 	// Non-vacuity: the walk follows `$lib/` and relative imports through more than one hop.
 	expect(importsOf('src/lib/copy/index.ts')).toContain('src/lib/copy/en.ts');
-	expect(reaches('src/lib/copy/index.ts', 'src/lib/copy/format.ts')).toBe(true);
+	expect(reaches('src/lib/copy/index.ts', (f) => f === 'src/lib/copy/format.ts')).toBe(true);
+	expect(importsOf('src/lib/copy/en-admin.ts')).toContain('src/lib/copy/admin/shell.ts');
 	// And no admin-only sentence was copied into the guest catalogue under another key.
 	const guest = JSON.stringify(t);
 	// Sentences only the admin says: the lean banner ("Can't reach the box", "Reconnecting…") is shared words now.
