@@ -1,5 +1,6 @@
 [
 	{
+		"alignModels": 2,
 		"asrCompute": "int8",
 		"asrEngine": "cohere",
 		"backend": "torch",

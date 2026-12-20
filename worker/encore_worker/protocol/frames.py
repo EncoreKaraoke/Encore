@@ -113,6 +113,8 @@ class Hello:
     vad_threads: int | None = None
     #: torch threads for the alignment emission pass (#5534), which decides every word score; None off CPU.
     emission_threads: int | None = None
+    #: Alignment bundles kept loaded at once (`hardware.resolve_align_models`).
+    align_models: int | None = None
     #: How many tracks torch demucs separates at once (its `-j`). Core accepts it in `WorkerProfile`.
     demucs_jobs: int | None = None
     #: whisper's compute type and whether the boot warm-up runs, the rest of the boot profile.
@@ -150,6 +152,7 @@ class Hello:
             threads=self.threads,
             vadThreads=self.vad_threads,
             emissionThreads=self.emission_threads,
+            alignModels=self.align_models,
             demucsJobs=self.demucs_jobs,
             asrCompute=self.asr_compute,
             asrThreads=self.asr_threads,

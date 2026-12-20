@@ -241,6 +241,7 @@ export type WorkerMessage =
 			threads?: unknown;
 			vadThreads?: unknown;
 			emissionThreads?: unknown;
+			alignModels?: unknown;
 			demucsJobs?: unknown;
 			asrCompute?: unknown;
 			asrThreads?: unknown;
@@ -409,6 +410,8 @@ export interface WorkerProfile {
 	vadThreads?: number;
 	/** torch threads for the alignment emission pass, which decides every word score (#5534). Absent off CPU. */
 	emissionThreads?: number;
+	/** Alignment bundles the worker keeps loaded at once, picked from its RAM. */
+	alignModels?: number;
 	/** How many chunks torch demucs separates at once (its `-j`), the knob that does move stems speed. */
 	demucsJobs?: number;
 	/** Jobs the worker runs at once (hello's `concurrency`). */
@@ -435,6 +438,8 @@ export const PROFILE_SETTINGS = [
 	'backend',
 	'threads',
 	'vadThreads',
+	'emissionThreads',
+	'alignModels',
 	'demucsJobs',
 	'concurrency',
 	'asrCompute',

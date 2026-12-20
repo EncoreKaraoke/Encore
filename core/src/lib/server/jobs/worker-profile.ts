@@ -25,6 +25,7 @@ export function workerProfile(
 			| 'threads'
 			| 'vadThreads'
 			| 'emissionThreads'
+			| 'alignModels'
 			| 'demucsJobs'
 			| 'concurrency'
 			| 'asrCompute'
@@ -44,6 +45,7 @@ export function workerProfile(
 	if (isCount(msg.threads)) out.threads = msg.threads;
 	if (isCount(msg.vadThreads)) out.vadThreads = msg.vadThreads;
 	if (isCount(msg.emissionThreads)) out.emissionThreads = msg.emissionThreads;
+	if (isCount(msg.alignModels)) out.alignModels = msg.alignModels;
 	if (isCount(msg.demucsJobs)) out.demucsJobs = msg.demucsJobs;
 	if (isCount(msg.concurrency)) out.concurrency = msg.concurrency;
 	if ((ASR_COMPUTE_TYPES as readonly unknown[]).includes(msg.asrCompute)) out.asrCompute = msg.asrCompute as string;

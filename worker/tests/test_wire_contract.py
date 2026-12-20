@@ -48,6 +48,7 @@ SAMPLES: tuple[f.ToCore, ...] = (
         threads=8,
         vad_threads=2,
         emission_threads=16,
+        align_models=2,
         demucs_jobs=4,
         asr_compute="int8",
         asr_engine="cohere",

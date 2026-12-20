@@ -293,6 +293,15 @@ test('demucsJobs is a count like threads', () => {
 	expect(workerProfile({ demucsJobs: 0 })).toEqual({});
 });
 
+test('alignModels is a count, and it and emissionThreads can be named as set by hand', () => {
+	expect(workerProfile({ alignModels: 3, handSet: ['alignModels', 'emissionThreads'] })).toEqual({
+		alignModels: 3,
+		handSet: ['emissionThreads', 'alignModels']
+	});
+	expect(workerProfile({ alignModels: '3' })).toEqual({});
+	expect(workerProfile({ alignModels: 0 })).toEqual({});
+});
+
 test('the rest of the profile, and what was set by hand, is held to known names and sane values', () => {
 	expect(
 		workerProfile({ concurrency: 2, asrCompute: 'int8', warmup: false, handSet: ['warmup', 'threads', 'threads'] })

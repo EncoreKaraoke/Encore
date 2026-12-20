@@ -16,6 +16,8 @@
 		"backend",
 		"threads",
 		"vadThreads",
+		"emissionThreads",
+		"alignModels",
 		"demucsJobs",
 		"concurrency",
 		"asrEngine",

@@ -331,6 +331,7 @@ class Client:
             threads=self.threads,
             vad_threads=self.vad_threads,
             emission_threads=self.config.emission_threads,
+            align_models=self.config.align_models,
             demucs_jobs=self.demucs_jobs,
             asr_compute=self.config.asr_compute,
             asr_threads=self.config.asr_threads,
