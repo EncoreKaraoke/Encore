@@ -139,7 +139,8 @@
 			return navigator.onLine === false;
 		},
 		onStage: null,
-		isHost: false
+		isHost: false,
+		nameOf: () => undefined
 	});
 
 	onMount(() => {

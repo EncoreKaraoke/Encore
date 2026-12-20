@@ -39,7 +39,7 @@
 	// S-09 is in the page's place, so it is S-09's, not the route's ("Discover" under "The box is starting").
 	const title = $derived(waking() ? t.state.waking.title : screenTitle(page.route.id));
 
-	// #5852: the shared parts below (sheets, toasts, loading) read the room from here, not from the store.
+	// #5852: the shared parts below (sheets, toasts, loading, settings rows) read the room from here, not from the store.
 	setRoomStatus({
 		get connection() {
 			return party.connection;
@@ -52,7 +52,8 @@
 		},
 		get isHost() {
 			return !!party.me?.isHost;
-		}
+		},
+		nameOf: (pid) => party.people.get(pid)?.firstName
 	});
 	// AR-34: Back closes an open confirm or event sheet in place, on every screen of both groups.
 	useSheetHost();

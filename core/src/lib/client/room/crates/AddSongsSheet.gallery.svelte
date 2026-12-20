@@ -94,7 +94,8 @@
 			return navigator.onLine === false;
 		},
 		onStage: null,
-		isHost: false
+		isHost: false,
+		nameOf: () => undefined
 	});
 	onMount(() => {
 		const want = page.url.searchParams.get('c14');
