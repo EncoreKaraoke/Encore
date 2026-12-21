@@ -50,8 +50,7 @@ export {
 	type Membership
 } from './room-rules';
 export { broadcastTopicFor, isForeignRoom, subscribeTopicFor, tvTopicFor } from './room-scope';
-export { buildRoomSnapshot, firstNameOf, meViewOf, type Sync } from './room-snapshot';
-export { lyricsUrlOf } from './room-turns';
+export { buildRoomSnapshot, meViewOf, type Sync } from './room-snapshot';
 export { SingerSockets } from './singer-sockets';
 export { inIntro } from './stage-room';
 export { StageLyrics } from './stage-lyrics';
