@@ -888,10 +888,10 @@ def resolve_asr_engine(
     cuda_gate_gb: float | None = COHERE_CUDA_VRAM_GB,
 ) -> AsrEngine:
     """Which engine transcribes: `ENCORE_ASR_ENGINE` wins; auto is Cohere on a CPU box whose RAM holds the
-    `jobs` it runs (`ONE_JOB_RAM_GB` each) plus `COHERE_RAM_GB`, and on a CUDA card with `cuda_gate_gb` of
-    VRAM, else whisper: Cohere is the better text by far (#5700). Auto keeps whisper for a checkpoint
-    other than base or one set by hand (`checkpoint_by_hand`, base included), on CUDA until the card
-    bench sets the gate, on other accelerators (unmeasured),
+    `jobs` it runs (`ONE_JOB_RAM_GB` each) plus `COHERE_RAM_GB`, else whisper: Cohere is the better text
+    by far (#5700). Auto keeps whisper for a checkpoint other than base or one set by hand
+    (`checkpoint_by_hand`, base included), on CUDA while `cuda_gate_gb` is None (until the RTX 3080 bench
+    sets it, #4679) or the card's VRAM is unknown or under it, on other accelerators,
     with no Cohere in transformers, and offline without the weights (docs/benchmarks/asr-cuda/README.md)."""
     if configured == "cohere" and not available:
         # Set by hand, but every job would fail to load it: whisper transcribes instead.

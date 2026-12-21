@@ -465,7 +465,7 @@ export type ProfileSetting = (typeof PROFILE_SETTINGS)[number];
 /** Mirrors the worker's `config.ASR_COMPUTE_TYPES`; anything else is dropped. */
 export const ASR_COMPUTE_TYPES = ['float32', 'float16', 'bfloat16', 'int8', 'int8_float16', 'int8_float32'] as const;
 
-/** Mirrors the worker's `config.ASR_ENGINES`; anything else is dropped. */
+/** Mirrors the worker's `hardware.ASR_ENGINES`; anything else is dropped. */
 export const ASR_ENGINES = ['whisper', 'cohere'] as const;
 export type AsrEngine = (typeof ASR_ENGINES)[number];
 

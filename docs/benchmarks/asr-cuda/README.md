@@ -1,8 +1,9 @@
 # Cohere on CUDA (#4679)
 
-The worker can run Cohere Transcribe on an NVIDIA card in float16. Auto picks it there only once this
-bench has measured a card. Until then `COHERE_CUDA_VRAM_GB` in `worker/encore_worker/host/hardware.py`
-is `None`, and auto keeps whisper on CUDA. `ENCORE_ASR_ENGINE=cohere` runs it anyway.
+The worker can run Cohere Transcribe on an NVIDIA card in float16, but auto does not pick it there yet.
+`COHERE_CUDA_VRAM_GB` in `worker/encore_worker/host/hardware.py` is `None` until this bench has run on
+the RTX 3080 (#4679), and while it is `None` auto keeps whisper on CUDA. `ENCORE_ASR_ENGINE=cohere` runs
+Cohere anyway.
 
 ## Running it
 
