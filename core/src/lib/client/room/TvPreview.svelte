@@ -77,15 +77,12 @@
 		/* The picture's width, never its content's: the overlay row's pills shrink into it rather than widen it. */
 		grid-template-columns: minmax(0, 1fr);
 		place-items: center;
-		border: var(--enc-border-tube) solid var(--enc-color-room-tv-bezel);
-		background:
-			radial-gradient(70% 90% at 20% 30%, var(--enc-color-sign-pink-dim), transparent 70%),
-			radial-gradient(70% 90% at 85% 70%, var(--enc-color-sign-cyan-dim), transparent 70%), var(--enc-color-ink-0);
+		border: var(--enc-border-tube) solid var(--enc-color-surface-tv-frame);
+		background: var(--enc-pattern-tv-picture);
 		box-shadow: var(--enc-depth-toast);
 	}
 	:global(html[data-phase='late']) .tvbig {
-		background:
-			radial-gradient(80% 90% at 50% 50%, var(--enc-color-sign-lilac-dim), transparent 75%), var(--enc-color-ink-0);
+		background: var(--enc-pattern-tv-picture-late);
 	}
 	.lines {
 		grid-row: 2;
@@ -102,25 +99,25 @@
 		font-weight: var(--enc-font-weight-bold);
 		font-stretch: condensed;
 		line-height: var(--enc-font-line-height-tight);
-		color: var(--enc-color-paper-rice);
-		font-size: 6.4cqi;
+		color: var(--enc-color-text-primary);
+		font-size: var(--enc-size-preview-lyric);
 	}
 	.lines p.dim {
-		color: var(--enc-color-paper-haze);
-		font-size: 4.4cqi;
+		color: var(--enc-color-text-dim);
+		font-size: var(--enc-size-preview-lyric-dim);
 		font-weight: var(--enc-font-weight-semibold);
 	}
 	.sz-big .lines p {
-		font-size: 5.2cqi;
+		font-size: var(--enc-size-preview-lyric-big);
 	}
 	.sz-big .lines p.dim {
-		font-size: 3.8cqi;
+		font-size: var(--enc-size-preview-lyric-big-dim);
 	}
 	.sz-huge .lines p {
-		font-size: 8cqi;
+		font-size: var(--enc-size-preview-lyric-huge);
 	}
 	.sz-huge .lines p.dim {
-		font-size: 5.2cqi;
+		font-size: var(--enc-size-preview-lyric-huge-dim);
 	}
 	.ft-plain .lines p {
 		font-family: var(--enc-font-family-body);

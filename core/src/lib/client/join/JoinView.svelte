@@ -630,20 +630,7 @@
 	}
 	/* §9: the party's sign flickers on, opacity in steps, under the flicker-on exception (DS-21, OD-03). */
 	.sign.lit {
-		animation: join-flicker var(--enc-motion-duration-flicker) steps(1) both;
-	}
-	@keyframes join-flicker {
-		0%,
-		12%,
-		30% {
-			opacity: 0.15;
-		}
-		8%,
-		22%,
-		40%,
-		100% {
-			opacity: 1;
-		}
+		animation: enc-sign-flicker var(--enc-motion-duration-flicker) steps(1) both;
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.sign.lit {

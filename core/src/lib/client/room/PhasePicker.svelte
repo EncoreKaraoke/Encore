@@ -68,7 +68,7 @@
 	}
 	.ph:disabled {
 		cursor: default;
-		opacity: 0.55;
+		opacity: var(--enc-opacity-faint);
 	}
 	/* The icon is the prototype's bare svg grid item: no text line around it. */
 	.icon {

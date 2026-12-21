@@ -34,7 +34,7 @@
 		text-align: start;
 	}
 	.pick:disabled {
-		opacity: 0.5;
+		opacity: var(--enc-opacity-disabled);
 	}
 	.here {
 		flex: 1;

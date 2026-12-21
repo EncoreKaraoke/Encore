@@ -333,24 +333,11 @@
 			alternate;
 	}
 	.sign.lit {
-		animation: deck-flicker var(--enc-motion-duration-flicker) steps(1) both;
+		animation: enc-sign-flicker var(--enc-motion-duration-flicker) steps(1) both;
 	}
 	@keyframes deck-hum {
 		to {
 			opacity: 0;
-		}
-	}
-	@keyframes deck-flicker {
-		0%,
-		12%,
-		30% {
-			opacity: 0.15;
-		}
-		8%,
-		22%,
-		40%,
-		100% {
-			opacity: 1;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {

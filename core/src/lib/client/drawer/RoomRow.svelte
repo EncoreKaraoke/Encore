@@ -58,7 +58,7 @@
 	/* The host mark, filled as the prototype's `.roomrow .hl` (and SingerChip's), not the shelf caption's outline. */
 	.hl {
 		flex: none;
-		line-height: 1.3;
+		line-height: var(--enc-font-line-height-chip);
 		padding: 0 var(--enc-space-2xs);
 		border-radius: var(--enc-radius-xs);
 		background: var(--enc-color-accent-cheer);

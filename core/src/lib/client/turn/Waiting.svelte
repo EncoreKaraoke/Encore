@@ -226,7 +226,7 @@
 		font-family: var(--enc-font-family-sign);
 		font-weight: var(--enc-font-weight-black);
 		font-size: calc(var(--enc-font-size-phone-sign) * 1.7);
-		line-height: 0.9;
+		line-height: var(--enc-font-line-height-numeral);
 		/* The prototype's `.place .n3`: condensed, with the display tracking. */
 		font-stretch: condensed;
 		letter-spacing: var(--enc-font-tracking-display);
@@ -238,7 +238,7 @@
 	   line above; the prototype has no preflight, so `top: 0` takes it back (#3731). */
 	.num sup {
 		top: 0;
-		font-size: 0.5em;
+		font-size: var(--enc-font-ratio-ordinal);
 		vertical-align: top;
 		line-height: 1;
 	}

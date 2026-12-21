@@ -8,9 +8,8 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { tick, untrack } from 'svelte';
-	import { cubicOut } from 'svelte/easing';
 	import { party } from '$lib/party/store.svelte';
-	import { motion } from '$lib/design/motion';
+	import { motion, transitionEaseOut } from '$lib/design/motion';
 	import { closeSinging, dropSheet, dropSinging } from '$lib/client/shell/history.svelte';
 	import { focusOpener } from '$lib/client/shell/sheet-move';
 	import { resolveTurnScreen } from './turnState';
@@ -87,7 +86,7 @@
 		const rest = Math.max(0, node.offsetHeight - from);
 		return {
 			duration: motion.ms('ui'),
-			easing: cubicOut,
+			easing: transitionEaseOut,
 			css: (_t: number, u: number) => `transform: translateY(${u * rest}px)`
 		};
 	}

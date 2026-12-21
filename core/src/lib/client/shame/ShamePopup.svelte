@@ -81,8 +81,8 @@
 		color: var(--enc-color-text-primary);
 		text-align: center;
 		animation:
-			shame-flicker 360ms steps(1) both,
-			shame-in 360ms var(--enc-motion-easing-out) both;
+			shame-flicker var(--enc-motion-duration-shame) steps(1) both,
+			shame-in var(--enc-motion-duration-shame) var(--enc-motion-easing-out) both;
 	}
 	@media (prefers-reduced-motion: reduce) {
 		:global([data-region='shame'].shame) {

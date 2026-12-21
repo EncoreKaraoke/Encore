@@ -102,8 +102,7 @@
 	/* The night's room, as EncShell draws it (no shell here): the phase's glow over its ground, peak when cold. */
 	.room {
 		min-height: 100dvh;
-		background:
-			radial-gradient(ellipse 90% 45% at 80% -8%, var(--enc-phase-room-glow) 0, transparent 70%), var(--enc-phase-bg);
+		background: var(--enc-pattern-room);
 		color: var(--enc-color-text-primary);
 	}
 </style>

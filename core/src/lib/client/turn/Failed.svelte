@@ -138,7 +138,7 @@
 		font-stretch: condensed;
 		font-size: var(--enc-font-size-phone-sign);
 		/* The prototype's `.yu .sign`, as You're up's. */
-		line-height: 0.95;
+		line-height: var(--enc-font-line-height-moment);
 		letter-spacing: var(--enc-font-tracking-display);
 		overflow-wrap: anywhere;
 		color: var(--enc-color-text-primary);

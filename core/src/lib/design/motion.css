@@ -21,6 +21,22 @@ html[data-motion='reduce'] *::after {
 	transition-delay: 0s !important;
 }
 
+/* A sign catching: two false starts, then it holds (the join sign, You're next, You're up). Run with steps(1)
+   over motion.duration.flicker, under the flicker-on exception. */
+@keyframes enc-sign-flicker {
+	0%,
+	12%,
+	30% {
+		opacity: 0.15;
+	}
+	8%,
+	22%,
+	40%,
+	100% {
+		opacity: 1;
+	}
+}
+
 /* A plate catching like a sign: three false starts, then it holds (C-14's QR). Run with steps(1). */
 @keyframes enc-flicker-on {
 	0% {
