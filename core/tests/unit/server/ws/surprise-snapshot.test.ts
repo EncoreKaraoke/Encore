@@ -73,6 +73,10 @@ function serve() {
 				if (room.envelope(ws, decoded, deps) || decoded === null || typeof decoded !== 'object') return;
 				tvc.message(ws, decoded as ClientEvent, deps);
 			},
+			// As server.ts: a TV's pong is it heard, so the link watch keeps it past `TV_SILENT_MS` (#5736).
+			pong(ws: Ws) {
+				if (ws.data.role === 'tv') tvc.ponged(ws);
+			},
 			close(ws: Ws) {
 				tvc.close(ws);
 				room.close(ws);
