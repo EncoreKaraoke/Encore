@@ -151,6 +151,8 @@
   --leading-moment: var(--enc-font-line-height-moment);
   --leading-label: var(--enc-font-line-height-label);
   --leading-chip: var(--enc-font-line-height-chip);
+  --leading-tv-name: var(--enc-font-line-height-tv-name);
+  --leading-tv-body: var(--enc-font-line-height-tv-body);
   --tracking-display: var(--enc-font-tracking-display);
   --tracking-caps: var(--enc-font-tracking-caps);
   --tracking-code: var(--enc-font-tracking-code);
@@ -170,6 +172,7 @@
   --text-tv-name: var(--enc-font-size-tv960-name);
   --text-tv-body: var(--enc-font-size-tv960-body);
   --text-tv-secondary: var(--enc-font-size-tv960-secondary);
+  --text-tv-icon: var(--enc-font-size-tv960-icon);
   --shadow-glow-sm: var(--enc-glow-sm);
   --shadow-glow-md: var(--enc-glow-md);
   --shadow-glow-lg: var(--enc-glow-lg);
@@ -183,6 +186,7 @@
   --ease-out: var(--enc-motion-easing-out);
   --ease-in: var(--enc-motion-easing-in);
   --ease-hum: var(--enc-motion-easing-hum);
+  --ease-beat: var(--enc-motion-easing-beat);
 }
 
 @utility duration-tap { --tw-duration: var(--enc-motion-duration-tap); transition-duration: var(--enc-motion-duration-tap); animation-duration: var(--enc-motion-duration-tap); }

@@ -43,7 +43,7 @@
 		flex: none;
 	}
 	.bubbles > :global(.b) {
-		box-shadow: 0 0 0 0.1875rem var(--enc-color-bg);
+		box-shadow: 0 0 0 var(--enc-border-tv-tube-pressed) var(--enc-color-bg);
 	}
 	/* Who's here's fit hides the last ones (`fitBubbles`), which the disc's own display would otherwise override. */
 	.bubbles > :global(.b[hidden]) {

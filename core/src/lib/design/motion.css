@@ -1,3 +1,6 @@
+/* The keyframes the TV shares (enc-flicker-on and the TV's own). */
+@import './keyframes.css';
+
 /* Reduce motion (DS-14), from the OS or G-35's switch: finite motion is instant and loops stop.
    The two named exceptions (DS-21) give way too. Svelte transitions take their duration from motion.ms(). */
 @media (prefers-reduced-motion: reduce) {
@@ -32,29 +35,6 @@ html[data-motion='reduce'] *::after {
 	8%,
 	22%,
 	40%,
-	100% {
-		opacity: 1;
-	}
-}
-
-/* A plate catching like a sign: three false starts, then it holds (C-14's QR). Run with steps(1). */
-@keyframes enc-flicker-on {
-	0% {
-		opacity: 0.1;
-	}
-	8% {
-		opacity: 1;
-	}
-	12% {
-		opacity: 0.2;
-	}
-	20% {
-		opacity: 1;
-	}
-	24% {
-		opacity: 0.4;
-	}
-	30%,
 	100% {
 		opacity: 1;
 	}

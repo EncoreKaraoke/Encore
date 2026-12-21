@@ -43,11 +43,11 @@
 		gap: var(--enc-space-base);
 		inline-size: min(30rem, 100%);
 		text-align: center;
-		animation: tv-flicker-on var(--enc-motion-duration-flicker-tv) steps(1, end) 1;
+		animation: enc-flicker-on var(--enc-motion-duration-flicker-tv) steps(1, end) 1;
 	}
 	.icon {
 		display: inline-flex;
-		font-size: 4rem;
+		font-size: var(--enc-font-size-tv960-icon);
 		color: var(--enc-color-accent-add);
 	}
 	.hero {
@@ -63,7 +63,7 @@
 		margin: 0;
 		font-size: var(--enc-font-size-tv960-body);
 		/* The prototype's `.t-body` leading (#3737). */
-		line-height: 1.3;
+		line-height: var(--enc-font-line-height-tv-body);
 		color: var(--enc-color-text-secondary);
 	}
 	/* TVS-08: full-width primary, 56 high (≥ 48, TV-07): no hover, no shadow, no transition; the TV ring (TV-39) is
@@ -86,7 +86,7 @@
 		/* T-07-AT-07: no pointer styling on a TV (a button's UA default is `default`). */
 		cursor: auto;
 	}
-	/* §10: the scene flickers on, on the shared stepped curve (TvApp's `tv-flicker-on`); reduced motion swaps it in. */
+	/* §10: the scene flickers on, on the shared stepped curve (keyframes.css's `enc-flicker-on`); reduced motion swaps it in. */
 	@media (prefers-reduced-motion: reduce) {
 		.t07 {
 			animation: none;

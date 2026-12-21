@@ -353,6 +353,8 @@
   --enc-font-line-height-moment: 0.95; /* A phone sign moment's words: You're up, the failed turn. */
   --enc-font-line-height-label: 1.2; /* A stepper's one-line label beside its buttons. */
   --enc-font-line-height-chip: 1.3; /* Text on a bar or chip: the Now bar's two lines, the host mark. */
+  --enc-font-line-height-tv-name: 1.2; /* A name on a TV chip, one line. */
+  --enc-font-line-height-tv-body: 1.3; /* A TV sentence under a hero line. */
 
   /* font.tracking */
   --enc-font-tracking-display: -0.02em; /* Display and sign words, slightly tight. */
@@ -379,6 +381,7 @@
   --enc-font-size-tv960-name: 1.5rem; /* TV chip names (24 px). */
   --enc-font-size-tv960-body: 1.5rem; /* Every TV sentence (24 px floor). */
   --enc-font-size-tv960-secondary: 1.25rem; /* TV counts, times, "+ N more" (20 px floor). */
+  --enc-font-size-tv960-icon: 4rem; /* A TV scene's hero icon (64 px). */
   --enc-font-size-tv-sign: 200px; /* TV sign moment at 1080p: You're up, Sam. */
   --enc-font-size-tv-lyric: 96px; /* Current lyric line at 1080p (96 to 110px). */
   --enc-font-size-tv-lyric-dim: 64px; /* Previous and next lyric lines at 1080p. */
@@ -393,6 +396,7 @@
   --enc-glow-blur-text: 14px; /* Blur of the glowing copy behind neon words. */
   --enc-glow-blur-tube: 6px; /* Blur of the glow stroke behind a tube or icon. */
   --enc-glow-blur-glass: 8px; /* Frosted glass behind the nav and sheets. */
+  --enc-glow-blur-tv-text: 0.25rem; /* The TV's static glow behind neon words (4 px), painted once. */
 
   /* glow.opacity */
   --enc-glow-opacity-rest: 0.75; /* Hum low point. */
@@ -416,6 +420,9 @@
 
   /* opacity.beat */
   --enc-opacity-beat: 0.7; /* The beat's brightest pulse: the Now bar's ring, a beat look's flash. */
+
+  /* opacity.away */
+  --enc-opacity-away: 0.4; /* A called singer's dot and ring on the TV, held back until they answer. */
 
   /* depth.sheet */
   --enc-depth-sheet: 0px -20px 40px -20px var(--enc-color-shadow); /* A sheet casting shadow up onto the screen. */
@@ -457,6 +464,7 @@
   --enc-motion-easing-out: cubic-bezier(0.16, 1, 0.3, 1); /* Arrives fast, settles long. Nearly everything. */
   --enc-motion-easing-in: cubic-bezier(0.7, 0, 0.84, 0); /* Only for things switching off. */
   --enc-motion-easing-hum: cubic-bezier(0.42, 0, 0.58, 1); /* Ease-in-out: the breathing hum, a busy meter's sweep. */
+  --enc-motion-easing-beat: cubic-bezier(0, 0, 0.58, 1); /* CSS's ease-out: the TV's beat dots falling back each beat. */
 
   /* motion.beat */
   --enc-motion-beat-default: 500ms; /* One beat at 120 bpm; the app sets 60000 / bpm from the song. */

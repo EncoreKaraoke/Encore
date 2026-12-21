@@ -6,7 +6,7 @@
 /* The ring: a tube border in the sign colour plus a 1px outline at 40 %. */
 @utility glow-sm {
 	border: var(--enc-border-tv-tube) solid var(--enc-glow-color);
-	outline: var(--enc-border-tv-hairline) solid color-mix(in srgb, var(--enc-glow-color) 40%, transparent);
+	outline: var(--enc-border-tv-hairline) solid var(--enc-glow-outline);
 	outline-offset: var(--enc-border-tv-tube);
 	opacity: var(--enc-phase-glow-strength);
 }
@@ -42,7 +42,7 @@
 
 /* Painted once, never animated; only on sign words that never repaint during a song, never on lyrics (TV-70). */
 @utility neon-text {
-	text-shadow: 0 0 0.25rem var(--enc-glow-color);
+	text-shadow: 0 0 var(--enc-glow-blur-tv-text) var(--enc-glow-color);
 }
 
 @utility glass {

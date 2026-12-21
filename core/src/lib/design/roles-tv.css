@@ -1,0 +1,25 @@
+/* The TV's roles made of several tokens (#5851), as roles.css is the phone's. A file of its own because roles.css's
+   radial patterns may not reach the TV (RoT §3.2.3, TV-54). next.css loads it for /tv, tv.css for the gallery's TV
+   frame.
+
+   Each role reads an element's own inputs, so it is set on every element, as the glows are (tokens.css): a var() in
+   a custom property resolves where it is declared.
+   - The Ring's outline (04 §4.1, TV-19): the ring colour at 40 %, dimmed by a strength. A ring sets both
+     `--enc-ring-color` and `--enc-ring-strength` (1, the phase's glow strength, or its own).
+   - The glow utilities' outline (glow-tv.css): the element's glow colour at 40 %.
+   - The visualizer's colour: the phase's accent at 45 %, dimmed by the phase.
+   - The still visualizer: bars cut by the night's colour, lit from the foot to `--level` (0 to 1). */
+*,
+::before,
+::after {
+	--enc-ring-outline: color-mix(in srgb, var(--enc-ring-color) calc(40% * var(--enc-ring-strength)), transparent);
+	--enc-glow-outline: color-mix(in srgb, var(--enc-glow-color) 40%, transparent);
+	--enc-viz-color: color-mix(
+		in srgb,
+		var(--enc-phase-accent) calc(45% * var(--enc-phase-glow-strength, 1)),
+		transparent
+	);
+	--enc-pattern-viz-still:
+		repeating-linear-gradient(to right, transparent 0 2.5%, var(--enc-phase-bg) 2.5% 4.1667%),
+		linear-gradient(to top, currentColor, transparent calc(var(--level) * 100%));
+}

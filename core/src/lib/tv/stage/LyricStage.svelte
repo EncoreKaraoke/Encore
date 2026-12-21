@@ -19,9 +19,11 @@
 	import StageViz from './StageViz.svelte';
 	import { motion } from '$lib/design/motion';
 	import { beatMsOf } from '$lib/beat';
+	import { easings } from '$lib/design/tokens';
 
-	/** `--enc-motion-easing-out`: the TV bundle animates by WAAPI (no svelte/transition, #3638), which takes no var(). */
-	const GLIDE_EASING = 'cubic-bezier(0.16, 1, 0.3, 1)';
+	/** `--enc-motion-easing-out`, as its string: the TV bundle animates by WAAPI (no svelte/transition, #3638), which
+	    takes no var(). */
+	const GLIDE_EASING = easings.out;
 
 	let {
 		now,
@@ -477,7 +479,7 @@
 		font-family: var(--enc-font-family-sign);
 		font-size: var(--enc-font-size-tv960-lyric);
 		font-weight: var(--enc-font-weight-bold);
-		line-height: 1.15;
+		line-height: var(--enc-font-line-height-snug);
 	}
 	.instrumental :global(svg) {
 		flex: none;
@@ -511,7 +513,7 @@
 		font-family: var(--enc-font-family-sign);
 		font-size: var(--enc-font-size-tv960-lyric);
 		font-weight: var(--enc-font-weight-bold);
-		line-height: 1.15;
+		line-height: var(--enc-font-line-height-snug);
 	}
 	.none-sing {
 		font-family: var(--enc-font-family-body);

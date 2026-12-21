@@ -380,7 +380,7 @@
 	}
 	/* §5 Calling (DL-BLD-315): the dot and its ring dim while the singer is called; static, so it returns at once. */
 	.ring.away {
-		opacity: 0.4;
+		opacity: var(--enc-opacity-away);
 	}
 	.kicker {
 		margin: 0;

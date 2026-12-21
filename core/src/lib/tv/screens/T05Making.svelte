@@ -133,7 +133,7 @@
 		font-family: var(--enc-font-family-sign);
 		font-weight: var(--enc-font-weight-black);
 		font-size: var(--enc-font-size-tv960-heading);
-		line-height: 1.25;
+		line-height: var(--enc-font-line-height-compact);
 		overflow-wrap: anywhere;
 		display: -webkit-box;
 		-webkit-line-clamp: 2;

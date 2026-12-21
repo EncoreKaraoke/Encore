@@ -103,13 +103,13 @@
 		padding: var(--enc-space-sm) var(--enc-space-lg);
 		border-radius: var(--enc-radius-tv-row);
 		background: var(--enc-color-surface-base);
-		box-shadow: inset 0 0 0 0.0625rem var(--enc-color-border-subtle);
+		box-shadow: inset 0 0 0 var(--enc-border-tv-hairline) var(--enc-color-border-subtle);
 		contain: layout paint;
 	}
 	.title {
 		margin: 0;
 		font-size: var(--enc-font-size-tv960-name);
-		font-weight: 700;
+		font-weight: var(--enc-font-weight-bold);
 	}
 	.rows {
 		display: flex;

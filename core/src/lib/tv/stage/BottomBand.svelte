@@ -387,7 +387,7 @@
 	/* Get ready: the overlay brightens once over flicker-tv in opacity steps; the labels and the song switch at once. */
 	.next[data-soon] .overlay {
 		opacity: var(--shown);
-		animation: brighten var(--enc-motion-duration-flicker-tv) steps(1, end) 1;
+		animation: enc-tv-brighten var(--enc-motion-duration-flicker-tv) steps(1, end) 1;
 	}
 	/* Reduced motion: no flicker, the overlay takes its end opacity at once (#4757), as every flicker-tv swap does. */
 	:global(html[data-motion='reduce']) .next[data-soon] .overlay {
@@ -398,26 +398,6 @@
 			animation: none;
 		}
 	}
-	@keyframes brighten {
-		0% {
-			opacity: 0;
-		}
-		15% {
-			opacity: 0.6;
-		}
-		25% {
-			opacity: 0.1;
-		}
-		50% {
-			opacity: 0.8;
-		}
-		60% {
-			opacity: 0.3;
-		}
-		100% {
-			opacity: 1;
-		}
-	}
 	/* TVS-27: one loop on one element. The four dots pulse together, in place, on the song's beat: the group scales
 	   and fades as one, so the band runs one infinite animation (one layer), not four. Nothing moves across the
 	   band: a dot stepping across it cost main-thread frames at 6× CPU (#2985's perf traces). */
@@ -425,7 +405,7 @@
 		display: flex;
 		gap: var(--enc-space-xs);
 		flex: none;
-		animation: beat 500ms ease-out infinite;
+		animation: enc-tv-beat var(--enc-motion-beat-default) var(--enc-motion-easing-beat) infinite;
 	}
 	/* #3537 (T-04 §8.1, ≤ 4 layers): the band's one loop, the beat or the Reconnecting spinner, paints last in the
 	   band. Inside the band's paint containment the compositor counts anything painted after a running loop as
@@ -441,16 +421,6 @@
 		block-size: var(--enc-space-xs);
 		border-radius: var(--enc-radius-tv-pill);
 		background: var(--enc-color-accent-add);
-	}
-	@keyframes beat {
-		0% {
-			transform: scale(1.15);
-			opacity: 1;
-		}
-		100% {
-			transform: scale(1);
-			opacity: 0.5;
-		}
 	}
 	:global(html[data-motion='reduce']) .beat {
 		display: none;

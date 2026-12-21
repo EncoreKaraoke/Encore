@@ -179,8 +179,9 @@
 		display: grid;
 		place-items: center;
 		color: var(--enc-color-accent-cheer);
-		/* The dim strength (T-04 §3, the late phase's 40 %): faint, static, never a layer. */
-		opacity: 0.4;
+		/* A fixed 40 % (T-04 §3), not the late glow strength that D-44's Dim at late night moves: faint, static, never
+		   a layer. */
+		opacity: var(--enc-opacity-dim);
 	}
 	.foot :global(svg) {
 		inline-size: var(--enc-size-icon);

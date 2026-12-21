@@ -267,9 +267,10 @@
 	}
 	/* §3: the Ring in the singer's colour, a duet's lead's as TvChip's (04 §4.1): static, the phase dims the outline. */
 	[data-card='now'] {
+		--enc-ring-color: var(--c);
+		--enc-ring-strength: var(--enc-phase-glow-strength, 1);
 		border: var(--enc-border-tv-tube) solid var(--c);
-		outline: var(--enc-border-tv-hairline) solid
-			color-mix(in srgb, var(--c) calc(40% * var(--enc-phase-glow-strength, 1)), transparent);
+		outline: var(--enc-border-tv-hairline) solid var(--enc-ring-outline);
 		outline-offset: var(--enc-border-tv-tube);
 	}
 	.label {

@@ -40,11 +40,11 @@
 		padding: var(--enc-space-sm) var(--enc-space-lg);
 		border-radius: var(--enc-radius-tv-row);
 		background: var(--enc-color-surface-base);
-		box-shadow: inset 0 0 0 0.0625rem var(--enc-color-border-subtle);
+		box-shadow: inset 0 0 0 var(--enc-border-tv-hairline) var(--enc-color-border-subtle);
 		font-size: var(--enc-font-size-tv960-body);
 	}
 	.hot {
-		box-shadow: inset 0 0 0 0.125rem var(--enc-color-accent-cheer);
+		box-shadow: inset 0 0 0 var(--enc-border-tv-tube) var(--enc-color-accent-cheer);
 	}
 	/* Two lines, then "..." (the phase card's clamp), so a long title never runs out of the column. */
 	p {
@@ -58,7 +58,7 @@
 		line-clamp: 2;
 	}
 	strong {
-		font-weight: 700;
+		font-weight: var(--enc-font-weight-bold);
 	}
 	/* #4218: the count (the prototype's `.num`) is never cut or parted. "Loudest: {song}" is one line, the song cut
 	   with "...", and "- 9 cheers" sits beside it or on the line under it. */

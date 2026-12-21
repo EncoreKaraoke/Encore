@@ -69,9 +69,10 @@
 		display: grid;
 		place-items: center;
 		padding: var(--enc-space-sm);
+		--enc-ring-color: var(--enc-color-sign-cyan-tube);
+		--enc-ring-strength: var(--enc-phase-glow-strength, 1);
 		border: var(--enc-border-tv-tube) solid var(--enc-color-sign-cyan-tube);
-		outline: var(--enc-border-tv-hairline) solid
-			color-mix(in srgb, var(--enc-color-sign-cyan-tube) calc(40% * var(--enc-phase-glow-strength, 1)), transparent);
+		outline: var(--enc-border-tv-hairline) solid var(--enc-ring-outline);
 		outline-offset: var(--enc-border-tv-tube);
 		border-radius: var(--enc-radius-tv-row);
 		/* Paper and ink as the phone's C14 plate (QrBlock). */
@@ -95,12 +96,9 @@
 		padding: min(0.1875rem, 0.556vh);
 	}
 	[data-state='success'] {
+		--enc-ring-color: var(--enc-color-status-ok-fg);
 		border-color: var(--enc-color-status-ok-fg);
-		outline-color: color-mix(
-			in srgb,
-			var(--enc-color-status-ok-fg) calc(40% * var(--enc-phase-glow-strength, 1)),
-			transparent
-		);
+		outline-color: var(--enc-ring-outline);
 	}
 	[data-state='waiting'] {
 		border-color: var(--enc-color-sign-cyan-dim);
@@ -113,7 +111,7 @@
 		font-family: var(--enc-font-family-sign);
 		font-size: var(--enc-font-size-tv960-secondary);
 		font-weight: var(--enc-font-weight-bold);
-		line-height: 1.1;
+		line-height: var(--enc-font-line-height-sign);
 		color: var(--enc-color-text-primary);
 	}
 	.code-only:not([data-size='tv-corner']) {
