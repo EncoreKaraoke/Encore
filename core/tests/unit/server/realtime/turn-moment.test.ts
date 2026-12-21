@@ -1,8 +1,8 @@
 // ENC-API-137 (D-37): the turn moment's line ops through the D-01 `cmd` path, the one the phones use: I'm ready,
 // step out of the line and back in (with its Undo). Sing it solo (`duet.leave` by the singer) is #2395's.
 import { expect, test } from 'bun:test';
-import { EMPTY_SONG_PROFILE, type Media, type PlaybackState, type QueueEntry } from '$lib/contract';
-import type { HubDeps } from '$lib/server/realtime/hub';
+import { EMPTY_SONG_PROFILE, type ClientCommand, type Media, type PlaybackState, type QueueEntry } from '$lib/contract';
+import { handleQueueCommand, type HubDeps } from '$lib/server/realtime/hub';
 import { runLineCmd, type LineOp } from '$lib/server/realtime/line-cmd';
 import { createLineUndo } from '$lib/server/realtime/line-undo';
 import { handlePlayerCommand } from '$lib/server/realtime/player';
@@ -200,6 +200,18 @@ test('the step-out Undo steps you back in, once, and only for you', () => {
 	expect(r.line()).toEqual(['ana', 'jo', 'theo', 't2']);
 	now += 1;
 	expect(undo.undo(token, 'u3', r.as('theo'))).toEqual({ ok: false, code: 'undo_expired' });
+});
+
+test("step out and in act on the sender's turns: a forged singerId on the old wire is overwritten", () => {
+	const r = room();
+	const forged = (who: string, op: 'line.step-out' | 'line.step-in', singerId: string) =>
+		handleQueueCommand({ clientOpId: `forged-${op}`, op: { op, singerId } } as unknown as ClientCommand, r.as(who));
+	expect(forged('theo', 'line.step-out', 'jo')).toBe(true);
+	expect(r.line()).toEqual(['ana', 'jo']);
+	r.run('jo', { op: 'line.step-out' });
+	expect(forged('jo', 'line.step-in', 'theo')).toBe(true);
+	expect(r.line()).toEqual(['ana', 'jo']);
+	expect(r.turn('theo').out).toBe(true);
 });
 
 test('Now.lyricsUrl is the alignment document the TV reads', () => {
