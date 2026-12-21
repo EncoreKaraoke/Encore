@@ -5,6 +5,7 @@ import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
 import { AuthoritativeState } from '$lib/server/state/store';
 import type { PhaseView } from '$lib/server/realtime/phases';
 import type { PublicSinger } from '$lib/contract';
+import { factsFor, nothingSung, WARMUP } from './room-facts';
 
 const T0 = 1_800_000_000_000;
 const SINGERS: PublicSinger[] = ['maya', 'theo'].map((id, i) => ({
@@ -23,15 +24,23 @@ const ask = {
 };
 const phase: PhaseView = { phase: 'warmup', mode: 'auto', lastCall: false, since: T0, pending: ask, heldUntil: null };
 const snap = (viewer: string | undefined, p: PhaseView | undefined) =>
-	buildRoomSnapshot(sync, new AuthoritativeState().playback, {
-		roomId: 'r1',
-		code: 'ABC123',
-		viewer,
-		tvStatus: 'ok',
-		now: T0,
-		cheers: EMPTY_CHEERS,
-		phase: p
-	});
+	buildRoomSnapshot(
+		sync,
+		new AuthoritativeState().playback,
+		factsFor({
+			roomId: 'r1',
+			code: 'ABC123',
+			viewer,
+			tvStatus: 'ok',
+			now: T0,
+			cheers: EMPTY_CHEERS,
+			phase: p ?? WARMUP,
+			started: true,
+			canKey: true,
+			cap: 20,
+			recap: nothingSung(2)
+		})
+	);
 
 test('RoomView.phasePending never names the person asked, on any phone or the TV', () => {
 	for (const viewer of ['maya', 'theo', undefined]) {

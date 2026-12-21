@@ -4,6 +4,7 @@ import { test, expect } from 'bun:test';
 import type { PlaybackState } from '$lib/contract';
 import { buildRoomSnapshot, type RoomFacts, type Sync } from '$lib/server/realtime/room-snapshot';
 import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
+import { factsFor, nothingSung, WARMUP } from './room-facts';
 
 const SYNC: Sync = { type: 'queue:sync', rev: 1, entries: [], singers: [], media: [], online: [], away: [] };
 const IDLE: PlaybackState = {
@@ -15,15 +16,20 @@ const IDLE: PlaybackState = {
 	guideLevel: null
 };
 const room = (boxAdmin?: string | null) => {
-	const facts: RoomFacts = {
+	const facts: RoomFacts = factsFor({
 		roomId: 'r1',
 		code: 'ABC123',
 		viewer: undefined,
 		tvStatus: 'ok',
 		now: 0,
 		cheers: EMPTY_CHEERS,
-		...(boxAdmin !== undefined && { boxAdmin })
-	};
+		boxAdmin: boxAdmin ?? null,
+		started: true,
+		canKey: true,
+		cap: 20,
+		phase: WARMUP,
+		recap: nothingSung(0)
+	});
 	return buildRoomSnapshot(SYNC, IDLE, facts).room;
 };
 

@@ -4,6 +4,7 @@ import { expect, test } from 'bun:test';
 import type { Media, PlaybackState, PublicSinger, QueueEntry } from '$lib/contract';
 import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
 import { buildRoomSnapshot, type Sync } from '$lib/server/realtime/room-snapshot';
+import { factsFor, nothingSung, WARMUP } from './room-facts';
 
 const MEDIA: Media[] = [{ id: 'm0', source: 'youtube', sourceRef: 'r0', title: 'Song', durationSec: 180 }] as Media[];
 const SINGERS: PublicSinger[] = ['Ana', 'Ben'].map((n, i) => ({
@@ -33,14 +34,23 @@ function turnsFor(viewer: string, surprise: boolean) {
 		online: ['s0', 's1'],
 		away: []
 	};
-	return buildRoomSnapshot(sync, IDLE, {
-		roomId: 'r1',
-		code: 'ABC123',
-		viewer,
-		tvStatus: 'ok',
-		now: 0,
-		cheers: EMPTY_CHEERS
-	}).turns;
+	return buildRoomSnapshot(
+		sync,
+		IDLE,
+		factsFor({
+			roomId: 'r1',
+			code: 'ABC123',
+			viewer,
+			tvStatus: 'ok',
+			now: 0,
+			cheers: EMPTY_CHEERS,
+			started: true,
+			canKey: true,
+			cap: 20,
+			phase: WARMUP,
+			recap: nothingSung(2)
+		})
+	).turns;
 }
 
 test('#1463: the singer sees their own surprise; another viewer, and a turn that is no surprise, carry no flag', () => {

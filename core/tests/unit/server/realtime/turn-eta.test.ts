@@ -6,6 +6,7 @@ import type { Media, PlaybackState, PublicSinger, QueueEntry } from '$lib/contra
 import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
 import { buildRoomSnapshot, type Sync } from '$lib/server/realtime/room-snapshot';
 import { diffSnapshots } from '$lib/server/realtime/room-diff';
+import { factsFor, nothingSung, WARMUP } from './room-facts';
 
 const MEDIA: Media[] = [180, 240, 120, 300, 200].map((durationSec, i) => ({
 	id: `m${i}`,
@@ -54,14 +55,23 @@ function roomOf(entries: QueueEntry[]) {
 		online: SINGERS.map((s) => s.id),
 		away: []
 	};
-	return buildRoomSnapshot(sync, PLAYING, {
-		roomId: 'r1',
-		code: 'ABC123',
-		viewer: 's0',
-		tvStatus: 'ok',
-		now: 0,
-		cheers: EMPTY_CHEERS
-	});
+	return buildRoomSnapshot(
+		sync,
+		PLAYING,
+		factsFor({
+			roomId: 'r1',
+			code: 'ABC123',
+			viewer: 's0',
+			tvStatus: 'ok',
+			now: 0,
+			cheers: EMPTY_CHEERS,
+			started: true,
+			canKey: true,
+			cap: 20,
+			phase: WARMUP,
+			recap: nothingSung(SINGERS.length)
+		})
+	);
 }
 const fields = (room: ReturnType<typeof roomOf>) =>
 	room.turns.map((t) => ({ id: t.id, place: t.place, round: t.round, etaMin: t.etaMin }));

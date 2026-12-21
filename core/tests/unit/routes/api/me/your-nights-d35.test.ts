@@ -39,6 +39,7 @@ import { POST as leave } from '$routes/api/room/leave/+server';
 import { EMPTY_SONG_PROFILE, type ApiOk, type Media } from '$lib/contract';
 import { en } from '$lib/copy/en';
 import { routeEvent } from '../../../server/http/route-event';
+import { factsFor, nothingSung, WARMUP } from '../../../server/realtime/room-facts';
 
 const APP_KEY = Symbol.for('encore.app');
 const ORIGIN = 'http://192.168.1.20:3000';
@@ -436,14 +437,19 @@ test('Tonight’s room is byte-for-byte the recap delta (D-17), and mine is your
 		background: null,
 		guideLevel: null
 	};
-	const facts = {
+	const facts = factsFor({
 		roomId: app.activeRoomId,
 		code: 'ABC123',
 		viewer: theo.id,
 		tvStatus: 'ok' as const,
 		now: app.now(),
-		cheers: EMPTY_CHEERS
-	};
+		cheers: EMPTY_CHEERS,
+		started: true,
+		canKey: true,
+		cap: 20,
+		phase: WARMUP,
+		recap: nothingSung(0)
+	});
 	const before = buildRoomSnapshot(sync, idle, facts);
 	const after = buildRoomSnapshot(sync, idle, { ...facts, recap: pass.recap, tonight: pass.mine });
 	const delta = diffSnapshots(before, after).find((d) => d.type === 'recap') as { recap: unknown };

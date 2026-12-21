@@ -5,6 +5,7 @@ import { expect, test } from 'bun:test';
 import { EMPTY_SONG_PROFILE, type PlaybackState } from '$lib/contract';
 import { buildRoomSnapshot, type RoomFacts, type Sync } from '$lib/server/realtime/room-snapshot';
 import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
+import { factsFor, nothingSung, WARMUP } from './room-facts';
 
 const T0 = Date.parse('2026-12-10T21:00:00Z');
 const sync: Sync = {
@@ -28,14 +29,19 @@ const sync: Sync = {
 	online: [],
 	away: []
 };
-const facts: RoomFacts = {
+const facts: RoomFacts = factsFor({
 	roomId: 'r1',
 	code: 'ABC123',
 	viewer: undefined,
 	tvStatus: 'ok',
 	now: T0,
-	cheers: EMPTY_CHEERS
-};
+	cheers: EMPTY_CHEERS,
+	started: true,
+	canKey: true,
+	cap: 20,
+	phase: WARMUP,
+	recap: nothingSung(0)
+});
 const on = (p: Partial<PlaybackState>): PlaybackState => ({
 	currentEntryId: 'jo',
 	positionSec: 0,

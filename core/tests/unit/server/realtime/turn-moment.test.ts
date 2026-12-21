@@ -11,6 +11,7 @@ import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
 import { nextPlayable } from '$lib/server/rotation';
 import { createSigner } from '$lib/server/signed-token';
 import { AuthoritativeState } from '$lib/server/state/store';
+import { factsFor, nothingSung, WARMUP } from './room-facts';
 
 const media = (id: string): Media => ({
 	id,
@@ -63,14 +64,23 @@ function room() {
 			entries: [...state.entries],
 			media: [...mediaById.values()]
 		};
-		return buildRoomSnapshot(sync, state.playback as PlaybackState, {
-			roomId: 'r1',
-			code: 'ABC123',
-			viewer: undefined,
-			tvStatus: 'ok',
-			now: 0,
-			cheers: EMPTY_CHEERS
-		});
+		return buildRoomSnapshot(
+			sync,
+			state.playback as PlaybackState,
+			factsFor({
+				roomId: 'r1',
+				code: 'ABC123',
+				viewer: undefined,
+				tvStatus: 'ok',
+				now: 0,
+				cheers: EMPTY_CHEERS,
+				started: true,
+				canKey: true,
+				cap: 20,
+				phase: WARMUP,
+				recap: nothingSung(0)
+			})
+		);
 	};
 	const turn = (id: string) => snap().turns.find((t) => t.id === id)!;
 	return { state, as, run, line, snap, turn, mediaById };

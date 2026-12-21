@@ -9,6 +9,7 @@ import { diffSnapshots } from '$lib/server/realtime/room-diff';
 import { buildRoomSnapshot, type Sync } from '$lib/server/realtime/room-snapshot';
 import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
 import type { PlaybackState } from '$lib/contract';
+import { factsFor, nothingSung, WARMUP } from '../realtime/room-facts';
 
 const T0 = 1_700_000_000_000;
 const migratedDb = () => seedRows(emptyDb(), { rooms: ['room-1', 'room-2'], participants: ['theo'] });
@@ -150,15 +151,24 @@ const idle: PlaybackState = {
 };
 const sync: Sync = { type: 'queue:sync', rev: 1, entries: [], singers: [], media: [], online: [], away: [] };
 const snapshotOn = (nightId: string) =>
-	buildRoomSnapshot(sync, idle, {
-		roomId: 'room-1',
-		nightId,
-		code: 'PINE42',
-		viewer: undefined,
-		tvStatus: 'none',
-		now: T0,
-		cheers: EMPTY_CHEERS
-	});
+	buildRoomSnapshot(
+		sync,
+		idle,
+		factsFor({
+			roomId: 'room-1',
+			nightId,
+			code: 'PINE42',
+			viewer: undefined,
+			tvStatus: 'none',
+			now: T0,
+			cheers: EMPTY_CHEERS,
+			started: true,
+			canKey: true,
+			cap: 20,
+			phase: WARMUP,
+			recap: nothingSung(0)
+		})
+	);
 
 test('the snapshot carries it as room.nightId, beside the room id that never changes', () => {
 	expect(snapshotOn('n-1').room).toMatchObject({ id: 'room-1', nightId: 'n-1' });

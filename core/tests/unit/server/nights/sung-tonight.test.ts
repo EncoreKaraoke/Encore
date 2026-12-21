@@ -6,6 +6,7 @@ import { NightLog, type Turn } from '$lib/server/nights/repository';
 import { buildRoomSnapshot, type Sync } from '$lib/server/realtime/room-snapshot';
 import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
 import type { PlaybackState } from '$lib/contract';
+import { factsFor, nothingSung, WARMUP } from '../realtime/room-facts';
 
 const T0 = 1_700_000_000_000;
 const migratedDb = () => seedRows(emptyDb(), { participants: ['theo', 'maya'], room: 'room-1' });
@@ -64,16 +65,24 @@ test("D-20, D-18: the snapshot carries each person's sungTonight and the room's 
 		online: ['s1'],
 		away: []
 	};
-	const room = buildRoomSnapshot(sync, idle, {
-		roomId: 'r1',
-		code: 'ABC123',
-		viewer: undefined,
-		tvStatus: 'none',
-		now: T0,
-		cheers: EMPTY_CHEERS,
-		sungTonight: () => 3,
-		cap: 12
-	});
+	const room = buildRoomSnapshot(
+		sync,
+		idle,
+		factsFor({
+			roomId: 'r1',
+			code: 'ABC123',
+			viewer: undefined,
+			tvStatus: 'none',
+			now: T0,
+			cheers: EMPTY_CHEERS,
+			sungTonight: () => 3,
+			cap: 12,
+			started: true,
+			canKey: true,
+			phase: WARMUP,
+			recap: nothingSung(1)
+		})
+	);
 	expect(room.people[0]!.sungTonight).toBe(3);
 	expect(room.room.cap).toBe(12);
 });

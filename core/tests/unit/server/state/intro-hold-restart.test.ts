@@ -19,6 +19,7 @@ import { buildRoomSnapshot } from '$lib/server/realtime/room-snapshot';
 import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { entryOfRow, sqlitePersistence } from '$lib/server/state/persistence-repository';
+import { factsFor, nothingSung, WARMUP } from '../realtime/room-facts';
 
 const media = (id: string): Media => ({
 	id,
@@ -70,7 +71,19 @@ function box() {
 		buildRoomSnapshot(
 			{ type: 'queue:sync', rev: s.rev, entries: [...s.entries], media: [...mediaById.values()] },
 			s.playback,
-			{ roomId: 'room', code: 'ABC123', viewer: undefined, tvStatus: 'ok', now, cheers: EMPTY_CHEERS }
+			factsFor({
+				roomId: 'room',
+				code: 'ABC123',
+				viewer: undefined,
+				tvStatus: 'ok',
+				now,
+				cheers: EMPTY_CHEERS,
+				started: true,
+				canKey: true,
+				cap: 20,
+				phase: WARMUP,
+				recap: nothingSung(0)
+			})
 		);
 	const tick = (ms: number) => {
 		now += ms;

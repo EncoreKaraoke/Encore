@@ -8,6 +8,8 @@ import { playableMadeKey } from '$lib/server/media/made-keys';
 import { stageMediaOf } from '$lib/server/tv/tv-snapshot';
 import { buildRoomSnapshot } from '$lib/server/realtime/room-snapshot';
 import { EMPTY_SONG_PROFILE, type Media, type QueueEntry, type ServerEvent } from '$lib/contract';
+import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
+import { factsFor, nothingSung, WARMUP } from '../realtime/room-facts';
 
 const INST = 'derived/stems/m1-instrumental.flac';
 const MIX = 'derived/stems/m1-guidemix.flac';
@@ -123,7 +125,19 @@ test('On deck learns the turn`s key is made, and only for the key it is set to',
 		const snap = buildRoomSnapshot(
 			{ type: 'queue:sync', entries: [e], playback: new AuthoritativeState().playback, media: [m] } as never,
 			new AuthoritativeState().playback,
-			{ roomId: 'r1', code: 'ABCD', viewer: 's1', tvStatus: 'none', now: 0 } as never
+			factsFor({
+				roomId: 'r1',
+				code: 'ABCD',
+				viewer: 's1',
+				tvStatus: 'none',
+				now: 0,
+				cheers: EMPTY_CHEERS,
+				started: true,
+				canKey: true,
+				cap: 20,
+				phase: WARMUP,
+				recap: nothingSung(0)
+			})
 		);
 		return snap.turns.find((t) => t.id === 'q1');
 	};

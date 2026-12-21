@@ -21,6 +21,7 @@ import { buildRoomSnapshot, type Sync } from '$lib/server/realtime/room-snapshot
 import { diffSnapshots } from '$lib/server/realtime/room-diff';
 import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
 import { EMPTY_SONG_PROFILE, type Media, type Phase, type PlaybackState, type RoomNotice } from '$lib/contract';
+import { factsFor, nothingSung, WARMUP } from '../../../server/realtime/room-facts';
 
 const APP_KEY = Symbol.for('encore.app');
 const ORIGIN = 'http://192.168.1.20:3000';
@@ -375,16 +376,25 @@ function roomView(app: App) {
 		background: null,
 		guideLevel: null
 	};
-	return buildRoomSnapshot(sync, idle, {
-		roomId: app.activeRoomId,
-		code: 'ABC123',
-		viewer: undefined,
-		tvStatus: 'none',
-		now: app.now(),
-		cheers: EMPTY_CHEERS,
-		featuredCrateId: featuredId(app),
-		cratesRev: cratesRevOf()
-	});
+	return buildRoomSnapshot(
+		sync,
+		idle,
+		factsFor({
+			roomId: app.activeRoomId,
+			code: 'ABC123',
+			viewer: undefined,
+			tvStatus: 'none',
+			now: app.now(),
+			cheers: EMPTY_CHEERS,
+			featuredCrateId: featuredId(app),
+			cratesRev: cratesRevOf(),
+			started: true,
+			canKey: true,
+			cap: 20,
+			phase: WARMUP,
+			recap: nothingSung(0)
+		})
+	);
 }
 /** The installed app's `cratesRev`: routes write it on the app `getApp()` returns, the global copy. */
 const cratesRevOf = () =>
