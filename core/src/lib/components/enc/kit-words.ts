@@ -2,6 +2,7 @@
 // read them from here, so a prop doesn't leak into every row that draws them. One key per part. The phone's and the
 // admin's shells and the gallery layout set it once; a part under no provider throws, never falls back to a string.
 import { getContext, setContext } from 'svelte';
+import type { ApiError } from '$lib/contract';
 import type { ToastWords } from './toast/words';
 import { setOfflineLine } from './disclosure/tap-offline';
 
@@ -28,6 +29,19 @@ export interface KitWords {
 	};
 	/** SingerChip (C7): the name for the viewer, and the away and host words. */
 	singer: { you: string; away: string; host: string };
+	/** SettingsRow (C13): its save states, the stepper's −/+ names, the lock line, and the toast for a mid-save lock. */
+	settingsRow: {
+		saving: string;
+		saved: string;
+		couldntSave: string;
+		couldntSaveShort: string;
+		tryAgain: string;
+		less: (label: string) => string;
+		more: (label: string) => string;
+		lockAway: (host: string, opensInMin: number) => string;
+		locked: (host: string) => string;
+		lockedToast: (err: ApiError, nameOf: (pid: string) => string | undefined) => string;
+	};
 }
 
 const KEY = Symbol('kit-words');

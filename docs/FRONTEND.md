@@ -256,9 +256,10 @@ edit in it is a diff to re-apply and each one is pinned by a guard. `src/lib/ui/
 are authored. The rules below are the ones an innocent edit breaks.
 
 A kit part under `components/enc` or `components/ui` takes its words as props and imports no `$lib/copy`
-(#5852); `tests/unit/lib/kit-copy.test.ts` lists the parts that still do, and that list only shrinks.
+(#5852); `tests/unit/lib/kit-copy.test.ts` keeps it that way, and the lint's parts layer exempts no file.
 Kit parts get words from props, or from `KitWords` (`enc/kit-words.ts`) where a prop would leak into composite rows
-(a sheet, a confirm, a button inside SettingsRow). EncShell, AdminShell and the gallery layout set it with
+(a sheet, a confirm, a button inside SettingsRow, SettingsRow itself). SettingsRow's switch, stepper, segmented bar,
+picker sheet and save state are their own files beside it (`enc/settings/`). EncShell, AdminShell and the gallery layout set it with
 `setKitWords(KIT_WORDS)`; a part under no provider throws rather than showing a made-up line.
 
 ### The now-playing strip, and the sheet before it

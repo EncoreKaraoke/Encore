@@ -6,6 +6,8 @@ import type { QrWords } from '$lib/components/enc/qr/qr';
 import type { SlotWords } from '$lib/components/enc/singer/singer';
 import type { KitWords } from '$lib/components/enc/kit-words';
 import { t } from './index';
+import { errorCopy } from './errors';
+import { SEP } from './sep';
 
 export const CHECK_WORDS: CheckWords = {
 	...t.room.check,
@@ -39,7 +41,19 @@ export const KIT_WORDS: KitWords = {
 		songChanged: t.toast.why.songChanged
 	},
 	addButton: t.song.add,
-	singer: t.singer
+	singer: t.singer,
+	settingsRow: {
+		saving: t.state.saving,
+		saved: t.state.saved,
+		couldntSave: t.state.couldntSave,
+		couldntSaveShort: t.state.couldntSaveShort,
+		tryAgain: t.state.tryAgain,
+		less: t.settings.less,
+		more: t.settings.more,
+		lockAway: t.settings.lockAway,
+		locked: (host) => `${t.host.locked.plateLead(host)}${SEP}${t.host.ask(host)}`,
+		lockedToast: errorCopy
+	}
 };
 
 export const LINE_ROW_WORDS: LineRowWords = {

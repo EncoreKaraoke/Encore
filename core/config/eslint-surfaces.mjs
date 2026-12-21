@@ -228,8 +228,7 @@ const LAYER_RULES = [
 		name: 'parts',
 		files: ['src/lib/components/**'],
 		ignores: ['**/*.gallery.svelte'],
-		// SettingsRow waits on #5948.
-		still: ['src/lib/components/enc/settings/SettingsRow.svelte'],
+		still: [],
 		patterns: [
 			{
 				regex: lib('(copy|party)'),

@@ -179,9 +179,9 @@ describe('#5852 layers, as errors in bun run lint', () => {
 		expect(ids('src/lib/components/enc/X.gallery.svelte', layout)).toEqual([]);
 		expect(ids('src/lib/components/enc/x.ts', "import { viewport } from './viewport.svelte';")).toEqual([]);
 	});
-	test('the still-listed files and the galleries are left to structure:count', () => {
+	test('the still-listed files and the galleries are left to structure:count; the parts list no file', () => {
 		const copy = svelte("import { t } from '$lib/copy';");
-		expect(ids('src/lib/components/enc/settings/SettingsRow.svelte', copy)).toEqual([]);
+		expect(ids('src/lib/components/enc/settings/SettingsRow.svelte', copy)).toEqual(E);
 		expect(ids('src/lib/components/enc/X.gallery.svelte', copy)).toEqual([]);
 		const contract = svelte("import type { Phase } from '$lib/contract';");
 		expect(ids('src/lib/client/drawer/PartyNowCard.svelte', contract)).toEqual([]);
