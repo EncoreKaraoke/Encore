@@ -892,7 +892,7 @@ def resolve_asr_engine(
             vram = "VRAM unknown" if vram_gb is None else f"{vram_gb:.1f} GiB VRAM"
             return AsrEngine("whisper", f"auto ({device}, {vram}; Cohere needs {cuda_gate_gb:.1f}; {keep})")
     elif kind != "cpu":
-        return AsrEngine("whisper", f"auto ({device}: Cohere is measured on CPU and CUDA only; {keep})")
+        return AsrEngine("whisper", f"auto ({device}: Cohere is measured on CPU only; {keep})")
     if not available:
         return AsrEngine("whisper", "auto (this transformers has no Cohere Transcribe; 5.27 is the first)")
     if offline and not cached:

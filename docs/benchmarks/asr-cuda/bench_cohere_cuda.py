@@ -46,6 +46,8 @@ GATE_HEADROOM_GIB = 1.0
 ON_TIME_SEC = 0.5
 #: ...and a gross miss beyond this.
 GROSS_SEC = 2.0
+#: GO needs the alignment judged on at least this many songs, so excluded truth cannot leave one or none.
+MIN_SCORED_SONGS = 2
 
 
 class BenchError(SystemExit):
@@ -348,6 +350,9 @@ def verdict(runs: Mapping[str, Any], card: float) -> tuple[bool, str]:
     cohere_wer, whisper_wer = wer["cohere"]["wer"], wer["whisper"]["wer"]
     if cohere_wer >= whisper_wer:
         return False, f"NO-GO: Cohere's Jamendo WER {cohere_wer:.1%} is not below whisper's {whisper_wer:.1%}"
+    scored = sum(1 for r in pick["cohere"] if not r.get("excluded"))
+    if scored < MIN_SCORED_SONGS:
+        return False, f"NO-GO: alignment judged on {scored} songs, GO needs {MIN_SCORED_SONGS}"
     if bad := worse(pick):
         return False, "NO-GO: Cohere's lyrics align worse: " + "; ".join(bad)
     gate = gate_for(pick["cohere"][0]["peak_gib"])

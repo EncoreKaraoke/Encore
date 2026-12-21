@@ -79,6 +79,7 @@ def test_go_names_the_gate_and_batch_only_when_cohere_is_better_and_aligns_no_wo
     assert ok and "COHERE_CUDA_VRAM_GB = 8.5" in line and "COHERE_CUDA_BATCH = 2" in line
     assert not bench.verdict(_runs(cohere_wer=0.38), 10.0)[0], "WER not below whisper's"
     assert not bench.verdict(_runs(on_time=19), 10.0)[0], "fewer lines on time"
+    assert not bench.verdict(_runs(gross=2), 10.0)[0], "more lines grossly off"
     assert not bench.verdict(_runs(missing=3), 10.0)[0], "more truth lines never published"
     assert not bench.verdict(_runs(ready=False), 10.0)[0]
     assert not bench.verdict(_runs(silent_stems=["x-vocals.flac"]), 10.0)[0]
@@ -89,3 +90,6 @@ def test_a_song_whose_truth_is_excluded_does_not_judge_the_alignment() -> None:
     runs = _runs()
     runs["pick"]["cohere"][0] |= {"on_time": 0, "excluded": "truth displaced from its audio"}
     assert bench.verdict(runs, 10.0)[0]
+    runs["pick"]["cohere"][1] |= {"excluded": "truth displaced from its audio"}
+    ok, line = bench.verdict(runs, 10.0)
+    assert not ok and "judged on 1 songs" in line, "one scored song is too few for GO"

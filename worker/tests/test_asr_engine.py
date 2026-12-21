@@ -68,7 +68,8 @@ def test_auto_takes_cohere_on_cuda_only_once_the_card_bench_sets_a_gate_the_card
     # The card holds it, so the host's RAM bar is not Cohere's there.
     assert _pick(8.0, device="cuda", vram_gb=10.0, cuda_gate_gb=9.5).name == "cohere"
     assert _pick(64.0, device="cuda", vram_gb=10.0, cuda_gate_gb=9.5, available=False).name == "whisper"
-    assert _pick(128.0, device="mps", vram_gb=64.0, cuda_gate_gb=1.0).name == "whisper", "unmeasured"
+    mps = _pick(128.0, device="mps", vram_gb=64.0, cuda_gate_gb=1.0)
+    assert mps.name == "whisper" and "measured on CPU only" in mps.why, "unmeasured"
 
 
 def test_cohere_batches_one_window_on_cuda_until_the_card_bench_measures_more() -> None:
