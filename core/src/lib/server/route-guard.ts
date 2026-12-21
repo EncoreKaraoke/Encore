@@ -9,7 +9,7 @@ import { fixtureEnded } from './fixture-fault';
 import { isRoomRoute } from '../room-routes';
 import { fixtureHasTurn } from './fixture-turn';
 import { withJoinNext } from '../join-next';
-import { turnRole } from './realtime/duet-op';
+import { turnRole } from './realtime';
 
 export interface RouteFacts {
 	joined: boolean;

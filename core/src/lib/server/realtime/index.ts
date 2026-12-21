@@ -4,6 +4,7 @@
 
 export { BEAT_REFRESH_MS, StageBeat } from './beat';
 export { cheerOnce, createCheers } from './cheers';
+export { turnRole } from './duet-op';
 export { createFrameCoalescer } from './frame-coalescer';
 export { QUEUE_CHANGED, handleQueueCommand, syncEvent, type HubDeps } from './hub';
 export { warmLeadIn } from './lead-in';

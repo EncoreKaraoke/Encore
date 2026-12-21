@@ -267,11 +267,17 @@ const LAYER_RULES = [
 		name: 'realtime',
 		files: ['src/lib/server/**', 'src/routes/**/*.ts'],
 		ignores: ['src/lib/server/realtime/**'],
-		// tv-snapshot.ts: Playwright imports it under Node, and the facade would load op-store's bun:sqlite with it.
-		still: ['src/lib/server/tv/tv-snapshot.ts'],
+		still: [
+			// tv-snapshot.ts: Playwright imports it under Node, and the facade reaches bun:sqlite via op-store -> db/index.
+			'src/lib/server/tv/tv-snapshot.ts',
+			// The composition root: these wire realtime's internals together, and nothing else may.
+			'src/lib/server/compose.ts',
+			'src/lib/server/app-wiring.ts',
+			'src/lib/server/app-type.ts'
+		],
 		patterns: [
 			{
-				regex: '^(\\$lib/server/|(\\.\\./)+(server/)?|.*/lib/server/)realtime/',
+				regex: '^(\\$lib/server/|\\./|(\\.\\./)+(server/)?|.*/lib/server/)realtime/',
 				message: `${LAYERS}: outside realtime/, import the room from the realtime facade (realtime/index.ts).`
 			}
 		]
