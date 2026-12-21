@@ -89,7 +89,7 @@
 	}
 	/* glow-tv's neon-text: painted once, never animated. */
 	[data-glow] {
-		text-shadow: 0 0 0.25rem var(--enc-glow-color);
+		text-shadow: 0 0 var(--enc-glow-blur-tv-text) var(--enc-glow-color);
 	}
 	/* The halo: one light behind the word, at the phase's glow strength (TV-19). */
 	/* `fit-content`: in a flex column the word would stretch to the column, and its halo with it (#3854). */
@@ -111,16 +111,8 @@
 	}
 	@media (prefers-reduced-motion: no-preference) {
 		[data-hum]::before {
-			animation: hum var(--enc-phase-hum, var(--enc-motion-duration-hum)) var(--enc-motion-easing-hum) infinite
+			animation: enc-tv-hum var(--enc-phase-hum, var(--enc-motion-duration-hum)) var(--enc-motion-easing-hum) infinite
 				alternate;
-		}
-	}
-	@keyframes hum {
-		from {
-			opacity: 1;
-		}
-		to {
-			opacity: 0.55;
 		}
 	}
 </style>

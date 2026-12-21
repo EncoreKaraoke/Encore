@@ -1,0 +1,93 @@
+/* Keyframes both surfaces load: motion.css imports this file for the phone, next.css for the TV (#5851). Each holds
+   only opacity and transform, so it runs on the compositor. */
+
+/* A plate or scene catching like a sign: three false starts, then it holds (C-14's QR, the TV's scene and T-07).
+   Run with steps(1). */
+@keyframes enc-flicker-on {
+	0% {
+		opacity: 0.1;
+	}
+	8% {
+		opacity: 1;
+	}
+	12% {
+		opacity: 0.2;
+	}
+	20% {
+		opacity: 1;
+	}
+	24% {
+		opacity: 0.4;
+	}
+	30%,
+	100% {
+		opacity: 1;
+	}
+}
+
+/* A TV sign plate catching: two false starts, then it holds. Run with steps(1). */
+@keyframes enc-tv-catch {
+	0% {
+		opacity: 0;
+	}
+	12% {
+		opacity: 1;
+	}
+	20% {
+		opacity: 0.2;
+	}
+	36% {
+		opacity: 1;
+	}
+	44% {
+		opacity: 0.35;
+	}
+	60%,
+	100% {
+		opacity: 1;
+	}
+}
+
+/* The TV's Get ready pill brightening in, once. Run with steps(1). */
+@keyframes enc-tv-brighten {
+	0% {
+		opacity: 0;
+	}
+	15% {
+		opacity: 0.6;
+	}
+	25% {
+		opacity: 0.1;
+	}
+	50% {
+		opacity: 0.8;
+	}
+	60% {
+		opacity: 0.3;
+	}
+	100% {
+		opacity: 1;
+	}
+}
+
+/* The TV's beat dots: a thump on the beat, falling back until the next. */
+@keyframes enc-tv-beat {
+	0% {
+		transform: scale(1.15);
+		opacity: 1;
+	}
+	100% {
+		transform: scale(1);
+		opacity: 0.5;
+	}
+}
+
+/* A TV neon word's hum: full, then down to its low point. */
+@keyframes enc-tv-hum {
+	from {
+		opacity: 1;
+	}
+	to {
+		opacity: 0.55;
+	}
+}

@@ -431,11 +431,11 @@
 		padding: var(--enc-space-sm) var(--enc-space-lg);
 		border-radius: var(--enc-radius-tv-row);
 		background: var(--enc-color-surface-base);
-		box-shadow: inset 0 0 0 0.0625rem var(--enc-color-border-subtle);
+		box-shadow: inset 0 0 0 var(--enc-border-tv-hairline) var(--enc-color-border-subtle);
 		font-size: var(--enc-font-size-tv960-body);
 	}
 	.card strong {
-		font-weight: 700;
+		font-weight: var(--enc-font-weight-bold);
 	}
 	.card p {
 		display: -webkit-box;
@@ -445,12 +445,12 @@
 		line-clamp: 2;
 	}
 	.ring[data-look='warmup'] {
-		box-shadow: inset 0 0 0 0.125rem var(--enc-color-accent-cheer);
+		box-shadow: inset 0 0 0 var(--enc-border-tv-tube) var(--enc-color-accent-cheer);
 	}
 	.ring[data-look='late'],
 	.ring[data-look='last-call'],
 	.duet {
-		box-shadow: inset 0 0 0 0.125rem var(--enc-color-accent-late);
+		box-shadow: inset 0 0 0 var(--enc-border-tv-tube) var(--enc-color-accent-late);
 	}
 	/* The owner's words (#5006 ruling 3), never cut where it matters (#5040): only the song title clamps, at 2 lines;
 	   the name's line and "Say yes on your phone." are whole. The icon sits on the title's row, so the words take the
@@ -484,7 +484,7 @@
 	   the card, so the quality check reads no overlap or cut that isn't drawn. */
 	.duet .song-title {
 		display: -webkit-box;
-		font-weight: 700;
+		font-weight: var(--enc-font-weight-bold);
 		-webkit-line-clamp: 2;
 		line-clamp: 2;
 	}

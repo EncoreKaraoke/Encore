@@ -92,10 +92,11 @@
 	/* The ring: a tube border in the card's colour plus a hairline at 40 %, inset so the card never paints outside its
 	   box (glow-tv's ring, no blur). */
 	[data-ring] {
+		--enc-ring-color: var(--card-ring);
+		--enc-ring-strength: 1;
 		box-shadow:
 			inset 0 0 0 var(--enc-border-tv-tube) var(--card-ring),
-			inset 0 0 0 calc(var(--enc-border-tv-tube) + var(--enc-border-tv-hairline))
-				color-mix(in srgb, var(--card-ring) 40%, transparent);
+			inset 0 0 0 calc(var(--enc-border-tv-tube) + var(--enc-border-tv-hairline)) var(--enc-ring-outline);
 	}
 	p,
 	h2 {
@@ -112,7 +113,7 @@
 		font-size: var(--enc-font-size-tv960-sign);
 		font-weight: var(--enc-font-weight-black);
 		font-variant-numeric: tabular-nums;
-		line-height: 0.9;
+		line-height: var(--enc-font-line-height-numeral);
 	}
 	.sub {
 		color: var(--enc-color-text-secondary);
@@ -131,7 +132,7 @@
 		font-family: var(--enc-font-family-sign);
 		font-size: var(--enc-font-size-tv960-lyric);
 		font-weight: var(--enc-font-weight-bold);
-		line-height: 1.15;
+		line-height: var(--enc-font-line-height-snug);
 	}
 	.chips {
 		display: flex;

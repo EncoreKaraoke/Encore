@@ -110,7 +110,7 @@
 		font-family: var(--ly-face, var(--enc-font-family-sign));
 		font-weight: var(--enc-font-weight-bold);
 		font-size: calc(var(--enc-font-size-tv960-lyric-dim) * var(--ly-scale, 1));
-		line-height: 1.15;
+		line-height: var(--enc-font-line-height-snug);
 		text-transform: var(--ly-case, none);
 		color: var(--enc-color-text-dim);
 	}
@@ -149,7 +149,7 @@
 		font-family: var(--enc-font-family-body);
 		font-size: calc(var(--enc-font-size-tv960-body) * max(1, var(--ly-scale, 1)));
 		font-weight: var(--enc-font-weight-semibold);
-		line-height: 1.25;
+		line-height: var(--enc-font-line-height-compact);
 		text-transform: none;
 		color: var(--enc-color-text-secondary);
 		overflow-wrap: anywhere;

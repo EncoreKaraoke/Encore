@@ -31,7 +31,8 @@ export const durations = {
 export const easings = {
 	"out": "cubic-bezier(0.16, 1, 0.3, 1)",
 	"in": "cubic-bezier(0.7, 0, 0.84, 0)",
-	"hum": "cubic-bezier(0.42, 0, 0.58, 1)"
+	"hum": "cubic-bezier(0.42, 0, 0.58, 1)",
+	"beat": "cubic-bezier(0, 0, 0.58, 1)"
 } as const;
 export const coalesceMs = 250 as const;
 export const cheer = {

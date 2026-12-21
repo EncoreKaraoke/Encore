@@ -109,7 +109,7 @@
 		font-family: var(--enc-font-family-sign);
 		font-size: var(--enc-font-size-tv960-secondary);
 		font-weight: var(--enc-font-weight-bold);
-		line-height: 1.15;
+		line-height: var(--enc-font-line-height-snug);
 		text-align: center;
 		transform-origin: 50% 0;
 	}

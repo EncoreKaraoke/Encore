@@ -134,14 +134,14 @@
 	.title {
 		margin: 0;
 		font-size: var(--enc-font-size-tv960-heading);
-		line-height: 1.05;
+		line-height: var(--enc-font-line-height-tight);
 	}
 	.body,
 	.kicker,
 	.small {
 		margin: 0;
 		font-size: var(--enc-font-size-tv960-body);
-		line-height: 1.15;
+		line-height: var(--enc-font-line-height-snug);
 	}
 	.body,
 	.kicker {

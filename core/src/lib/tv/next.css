@@ -1,8 +1,11 @@
 /* The TV's stylesheet (#2598, TV-13/TV-14): `/tv` loads this and the root layout's, never app.css, whose
    global Tailwind rules (blurs, filters, `transition: all`) the TV may not ship. The design tokens and faces, the TV's
-   glows, and the few base rules the screen relied on app.css for, scoped to the new TV's page. */
+   glows, the roles and keyframes built from tokens (#5851), and the few base rules the screen relied on app.css for,
+   scoped to the new TV's page. */
 @import '../design/tokens.css';
 @import '../design/fonts.css';
+@import '../design/roles-tv.css';
+@import '../design/keyframes.css';
 @import './glow-tv.css';
 
 html:has([data-tv-root]),

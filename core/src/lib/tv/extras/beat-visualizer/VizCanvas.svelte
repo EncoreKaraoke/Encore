@@ -76,7 +76,7 @@
 		inset-block-end: 0;
 		block-size: 40%;
 		inline-size: 100%;
-		color: color-mix(in srgb, var(--enc-phase-accent) calc(45% * var(--enc-phase-glow-strength, 1)), transparent);
+		color: var(--enc-viz-color);
 		pointer-events: none;
 	}
 </style>

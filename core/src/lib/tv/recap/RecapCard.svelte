@@ -52,11 +52,11 @@
 		padding: var(--enc-space-base) 1.1875rem;
 		border-radius: var(--enc-radius-tv-row);
 		background: var(--enc-color-surface-base);
-		box-shadow: inset 0 0 0 0.0625rem var(--enc-color-border-subtle);
+		box-shadow: inset 0 0 0 var(--enc-border-tv-hairline) var(--enc-color-border-subtle);
 		contain: layout paint;
 	}
 	[data-ring] {
-		box-shadow: inset 0 0 0 0.125rem var(--enc-color-accent-cheer);
+		box-shadow: inset 0 0 0 var(--enc-border-tv-tube) var(--enc-color-accent-cheer);
 	}
 	p,
 	h2 {
@@ -83,7 +83,7 @@
 		font-weight: var(--enc-font-weight-black);
 		font-size: var(--enc-font-size-tv960-sign);
 		font-variant-numeric: tabular-nums;
-		line-height: 0.9;
+		line-height: var(--enc-font-line-height-numeral);
 	}
 	.song {
 		font-family: var(--enc-font-family-sign);

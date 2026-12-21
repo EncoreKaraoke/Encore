@@ -659,7 +659,7 @@
 		/* Not filled forwards: its end is the scene's own opacity, and a held fill keeps the scene its own layer after it,
 		   beside the screen's flourish (TVS-28b). */
 		.scene[data-entering] {
-			animation: tv-flicker-on var(--enc-motion-duration-flicker-tv) steps(1, end) backwards;
+			animation: enc-flicker-on var(--enc-motion-duration-flicker-tv) steps(1, end) backwards;
 		}
 	}
 	@keyframes power-down {
@@ -670,28 +670,6 @@
 		to {
 			opacity: 0;
 			transform: scaleY(0.94);
-		}
-	}
-	/* Global: T-07, which flickers itself, takes the same stepped curve (#4954). */
-	@keyframes -global-tv-flicker-on {
-		0% {
-			opacity: 0.1;
-		}
-		8% {
-			opacity: 1;
-		}
-		12% {
-			opacity: 0.2;
-		}
-		20% {
-			opacity: 1;
-		}
-		24% {
-			opacity: 0.4;
-		}
-		30%,
-		100% {
-			opacity: 1;
 		}
 	}
 	/* TV-39: the rice ring, in rem on purpose so it scales with the root (about 3 px at 960 × 540, 6 px at 1080p) and

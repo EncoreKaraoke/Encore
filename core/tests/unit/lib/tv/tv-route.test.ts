@@ -240,5 +240,11 @@ test("#2598 (TV-13/TV-14): /tv's layout brings next.css, never tv.css or app.css
 	expect(layout).not.toMatch(/import\s+['"][^'"]*\/(tv|app)\.css['"]/);
 	const css = read('src/lib/tv/next.css');
 	const imports = [...css.matchAll(/@import\s+'([^']+)'/g)].map((m) => m[1]);
-	expect(imports).toEqual(['../design/tokens.css', '../design/fonts.css', './glow-tv.css']);
+	expect(imports).toEqual([
+		'../design/tokens.css',
+		'../design/fonts.css',
+		'../design/roles-tv.css',
+		'../design/keyframes.css',
+		'./glow-tv.css'
+	]);
 });

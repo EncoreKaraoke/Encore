@@ -62,14 +62,12 @@
 		inset-block-end: 0;
 		block-size: 40%;
 		inline-size: 100%;
-		color: color-mix(in srgb, var(--enc-phase-accent) calc(45% * var(--enc-phase-glow-strength, 1)), transparent);
+		color: var(--enc-viz-color);
 		pointer-events: none;
 	}
 	/* A glow rising from the band's foot to the song's mean level, in 24 bars like the live one's: soft, never a
 	   block. The gaps are painted the night's colour (Visualizer has no song wash), so no mask and no layer. */
 	.still {
-		background:
-			repeating-linear-gradient(to right, transparent 0 2.5%, var(--enc-phase-bg) 2.5% 4.1667%),
-			linear-gradient(to top, currentColor, transparent calc(var(--level) * 100%));
+		background: var(--enc-pattern-viz-still);
 	}
 </style>

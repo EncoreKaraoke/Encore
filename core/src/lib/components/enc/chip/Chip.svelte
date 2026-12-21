@@ -93,7 +93,7 @@
 		border-radius: var(--enc-radius-tv-pill);
 		font-family: var(--enc-font-family-body);
 		font-size: var(--enc-font-size-tv960-name);
-		line-height: 1.2;
+		line-height: var(--enc-font-line-height-tv-name);
 		white-space: nowrap;
 	}
 	.chip:where([data-surface='tv'][data-lead='icon']) {
@@ -107,9 +107,10 @@
 	}
 	/* The Ring: no blur; the phase dims the outline only, so the name stays at full contrast (TV-19). */
 	.chip:where([data-surface='tv'][data-ring]) {
+		--enc-ring-color: var(--ring);
+		--enc-ring-strength: var(--strength);
 		border: var(--enc-border-tv-tube) solid var(--ring);
-		outline: var(--enc-border-tv-hairline) solid
-			color-mix(in srgb, var(--ring) calc(40% * var(--strength)), transparent);
+		outline: var(--enc-border-tv-hairline) solid var(--enc-ring-outline);
 		outline-offset: var(--enc-border-tv-tube);
 	}
 	.chip:where([data-full]) {

@@ -91,7 +91,7 @@
 	}
 	.title :global(.word) {
 		display: inline-block;
-		line-height: 1.15;
+		line-height: var(--enc-font-line-height-snug);
 	}
 	.reel {
 		display: grid;

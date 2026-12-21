@@ -91,6 +91,15 @@ const ADDED_5851_PHONE = [
 	...['faint', 'beat'].map((n) => `opacity.${n}`)
 ];
 
+// #5851 phase 1, the TV: the same, for the TV's screens, in one more Assets sync.
+const ADDED_5851_TV = [
+	...['tv-name', 'tv-body'].map((n) => `font.line-height.${n}`),
+	'font.size.tv960.icon',
+	'glow.blur.tv-text',
+	'motion.easing.beat',
+	'opacity.away'
+];
+
 // ENC-DS-004 (02 §3, DS-19): the two families now name the self-hosted faces and their fallback aliases.
 const CHANGED_DS_19: Record<string, string[]> = {
 	'font.family.sign': ['Encore Sign', 'Encore Sign Fallback', 'system-ui', 'sans-serif'],
@@ -104,7 +113,7 @@ test('02 §2.5: tokens.json is the copy plus exactly the §2.5 tokens, the contr
 	const live = read(join(TOKENS, 'tokens.json'));
 	for (const [key, tok] of copied) expect([key, live.get(key)?.value]).toEqual([key, CHANGED_DS_19[key] ?? tok.value]);
 	expect([...live.keys()].filter((k) => !copied.has(k)).sort()).toEqual(
-		[...ADDED_2_5, ...ADDED_3596, ...ADDED_TV77, ...ADDED_5851, ...ADDED_5851_PHONE].sort()
+		[...ADDED_2_5, ...ADDED_3596, ...ADDED_TV77, ...ADDED_5851, ...ADDED_5851_PHONE, ...ADDED_5851_TV].sort()
 	);
 	expect(live.get('breakpoint.admin')?.value).toBe('60em');
 	expect(live.get('font.size.tv960.body')?.value).toBe('1.5rem');

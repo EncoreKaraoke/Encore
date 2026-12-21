@@ -1,4 +1,4 @@
-<!-- shadcn-svelte@1.6.1, patched (ENC-DS-008): the scrim token replaces bg-black/10, the backdrop blur is removed, and
+<!-- shadcn-svelte@1.6.1, patched (ENC-DS-008): the scrim token replaces a 10 % black, the backdrop blur is removed, and
   tw-animate's fade becomes an opacity transition at motion.ms('ui') (02 §7 deviations 1-2, #2272). -->
 <script lang="ts">
 	import { Dialog as DialogPrimitive } from 'bits-ui';

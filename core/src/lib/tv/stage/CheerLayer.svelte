@@ -180,7 +180,7 @@
 		place-items: center;
 		color: var(--enc-color-accent-cheer);
 		/* The dim strength (T-04 §3, the late phase's 40 %): faint, static, never a layer. */
-		opacity: 0.4;
+		opacity: var(--enc-phase-late-glow-strength);
 	}
 	.foot :global(svg) {
 		inline-size: var(--enc-size-icon);

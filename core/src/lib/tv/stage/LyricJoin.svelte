@@ -39,7 +39,7 @@
 		padding: var(--enc-space-3xs);
 		border-radius: var(--enc-radius-tv-xs);
 		background: var(--enc-color-text-primary);
-		fill: var(--enc-color-ink-2);
+		fill: var(--enc-color-text-on-paper);
 	}
 	.code {
 		margin: 0;

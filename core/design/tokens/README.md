@@ -7,7 +7,7 @@ A **token** is one named design decision: a colour, a size, a timing. Every scre
 | `tokens.json` | **The source of truth.** Every token, its value and a one-line description. | Yes |
 | `core/src/lib/design/tokens.css` | The same tokens as CSS variables (`--enc-...`), made from `tokens.json`. | No, it's rebuilt |
 | `core/src/lib/design/theme.css` | The Tailwind `@theme` names (`bg-surface-base`, `p-md`, ...), with Tailwind's own defaults reset, and the shadcn names, whose values are set on `:root`. | No, it's rebuilt |
-| `core/src/lib/design/tokens.ts` | The numbers code needs: breakpoints in px, durations in ms, cheer, singer slots. | No, it's rebuilt |
+| `core/src/lib/design/tokens.ts` | The numbers code needs: breakpoints in px, durations in ms, easings as CSS strings, cheer, singer slots. | No, it's rebuilt |
 | `build.mjs` | Turns `tokens.json` into the three files above. | Rarely |
 | `check.mjs` | Checks that everything still lines up. | Rarely |
 | `SOURCE` | The EncoreUI-Assets tag and commit `tokens.json` was copied from. Encore has since added the TV, focus and shell tokens of the spec's 02 §2.5. | No |
@@ -80,6 +80,6 @@ It prints the counts per area (phone, TV, admin, components) and compares each f
 
 The counts come from regexes over the text, not a CSS parser, so they are approximate. `scripts/cosmetic-raw.mjs` lists each pattern and what it leaves out.
 
-A value one token can hold becomes a token here, such as `opacity.disabled` or `font.line-height.hint`. Some values are built from several tokens: a striped or record pattern, or a computed line box. Those go in `src/lib/design/roles.css` as `--enc-pattern-*` and `--enc-line-box-*`. Keyframes go in `motion.css`. Screens use only the role names.
+A value one token can hold becomes a token here, such as `opacity.disabled` or `font.line-height.hint`. Some values are built from several tokens: a striped or record pattern, or a computed line box. Those go in `src/lib/design/roles.css` as `--enc-pattern-*` and `--enc-line-box-*`. The TV's go in `roles-tv.css`, since roles.css's radial patterns may not reach the TV. A role that reads an element's own input (the Ring's `--enc-ring-color`, a bar's `--level`) is set on every element there, as the glows are. Keyframes the TV runs go in `keyframes.css`, which both surfaces load; the phone's own stay in `motion.css`. JavaScript that needs an easing (the Web Animations API takes no `var()`) reads `easings` from `tokens.ts`. Screens use only the role names.
 
 The format is the [W3C Design Tokens (DTCG)](https://www.designtokens.org/tr/drafts/format/) format, so design tools that read DTCG can import `tokens.json`.

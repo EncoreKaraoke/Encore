@@ -50,9 +50,10 @@
 	}
 	/* The Ring: no blur; the phase dims the outline (TV-19). */
 	.sign[data-lit] {
+		--enc-ring-color: var(--tube);
+		--enc-ring-strength: var(--enc-phase-glow-strength, 1);
 		border-color: var(--tube);
-		outline: var(--enc-border-tv-hairline) solid
-			color-mix(in srgb, var(--tube) calc(40% * var(--enc-phase-glow-strength, 1)), transparent);
+		outline: var(--enc-border-tv-hairline) solid var(--enc-ring-outline);
 		outline-offset: var(--enc-border-tv-tube);
 		color: var(--enc-color-text-primary);
 	}
@@ -62,28 +63,7 @@
 		.sign[data-catching] {
 			position: relative;
 			z-index: 1;
-			animation: catch var(--enc-motion-duration-flicker-tv) steps(1, end) 1;
-		}
-	}
-	@keyframes catch {
-		0% {
-			opacity: 0;
-		}
-		12% {
-			opacity: 1;
-		}
-		20% {
-			opacity: 0.2;
-		}
-		36% {
-			opacity: 1;
-		}
-		44% {
-			opacity: 0.35;
-		}
-		60%,
-		100% {
-			opacity: 1;
+			animation: enc-tv-catch var(--enc-motion-duration-flicker-tv) steps(1, end) 1;
 		}
 	}
 </style>

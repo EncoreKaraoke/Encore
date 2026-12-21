@@ -64,7 +64,7 @@ test('DS-23: the /tv CSS holds no rule from the phone glow.css; both builds defi
 	for (const phoneOnly of ['box-shadow', 'backdrop-filter', 'filter:', 'drop-shadow', 'radial-gradient'])
 		expect([phoneOnly, tv.includes(phoneOnly)]).toEqual([phoneOnly, false]);
 	expect(tv).toContain('outline-offset: var(--enc-border-tv-tube)');
-	expect(tv).toContain('text-shadow: 0 0 .25rem var(--enc-glow-color)');
+	expect(tv).toContain('text-shadow: 0 0 var(--enc-glow-blur-tv-text) var(--enc-glow-color)');
 });
 
 /** css-baseline.mjs over `files`, each one also passed as /tv CSS. */
