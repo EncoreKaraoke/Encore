@@ -36,7 +36,8 @@ describe('AR-06 surface imports', () => {
 		"import { toast } from 'svelte-sonner';",
 		"import QR from 'qrcode';",
 		"import { X } from '@lucide/svelte';",
-		"import { t } from '$lib/copy/en-admin';"
+		"import { t } from '$lib/copy/en-admin';",
+		"import { home } from '$lib/copy/admin/home';"
 	])('tv rejects %s', (code) => {
 		expect(ids('src/lib/tv/x.ts', code)).toEqual(['no-restricted-imports:2']);
 	});
@@ -50,6 +51,9 @@ describe('AR-06 surface imports', () => {
 	test('client may not import admin or tv; admin may not import client; party stays UI-free', () => {
 		expect(ids('src/lib/client/x.ts', "import x from '$lib/tv/y';")).toEqual(['no-restricted-imports:2']);
 		expect(ids('src/lib/client/x.ts', "import x from '../admin/y';")).toEqual(['no-restricted-imports:2']);
+		expect(ids('src/lib/client/x.ts', "import { home } from '$lib/copy/admin/home';")).toEqual([
+			'no-restricted-imports:2'
+		]);
 		expect(ids('src/lib/admin/x.ts', "import x from '$lib/client/y';")).toEqual(['no-restricted-imports:2']);
 		expect(ids('src/lib/party/x.ts', "import x from '$lib/components/enc/Row.svelte';")).toEqual([
 			'no-restricted-imports:2'

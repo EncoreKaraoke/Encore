@@ -6,7 +6,7 @@ import { readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { at, read } from '$test';
 
-const ROOTS = ['src/lib/admin', 'src/routes/admin', 'src/lib/copy/en-admin.ts'];
+const ROOTS = ['src/lib/admin', 'src/routes/admin', 'src/lib/copy/en-admin.ts', 'src/lib/copy/admin'];
 
 function files(path: string): string[] {
 	const full = at(path);
@@ -22,6 +22,7 @@ const keyShaped = (s: string) =>
 test("the admin's source files, catalogue and fixtures hold nothing key-shaped", () => {
 	const sources = ROOTS.flatMap(files).filter((f) => /\.(ts|svelte)$/.test(f));
 	expect(sources).toContain('src/lib/admin/fixtures.ts');
+	expect(sources).toContain('src/lib/copy/admin/access.ts');
 	expect(sources.some((f) => f.startsWith('src/lib/admin/parts/'))).toBe(true);
 	const found = sources.flatMap((f) => keyShaped(read(f)).map((k) => `${relative('.', f)}: ${k}`));
 	expect(found).toEqual([]);
