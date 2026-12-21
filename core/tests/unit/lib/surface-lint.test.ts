@@ -193,6 +193,9 @@ describe('#5852 layers, as errors in bun run lint', () => {
 		expect(ids('src/lib/server/media/x.ts', "import { endStage } from '../realtime';")).toEqual([]);
 		expect(ids('src/routes/api/x/+server.ts', "import { phaseState } from '$lib/server/realtime';")).toEqual([]);
 		expect(ids('src/lib/server/realtime/x.ts', "import { endStage } from './player';")).toEqual([]);
+		// Still-listed: Playwright loads it under Node, where the facade's bun:sqlite cannot load.
+		const deep = "import { lyricsUrlOf } from '../realtime/room-turns';";
+		expect(ids('src/lib/server/tv/tv-snapshot.ts', deep)).toEqual([]);
 	});
 	test('the repo config that bun run lint uses has the layer as an error', async () => {
 		const eslint = new ESLint({ cwd: core });
