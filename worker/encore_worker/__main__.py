@@ -86,6 +86,7 @@ def _transcriber(
         batch=config.cohere_batch or hardware.COHERE_BATCH,
         # The emission pass keeps torch's process count (the auto pick on CPU, or one that sets none).
         beside=_emission_threads(config) in (0, config.threads or 0),
+        device=device,
     )
 
 

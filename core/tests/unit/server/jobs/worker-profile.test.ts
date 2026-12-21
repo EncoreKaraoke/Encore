@@ -395,6 +395,16 @@ test("whisper's threads and batch reach every attempt and the audit, set by hand
 	expect(workerProfile({ asrThreads: 0, asrBatch: '4' })).toEqual({});
 });
 
+test("Cohere's batch reaches every attempt, set by hand or picked (#4679)", () => {
+	const { hub, jobs, attempts } = harness();
+	jobs.enqueue('m1', 'stems', 0, T0);
+	hub.handle(hello({ ...PROFILE, cohereBatch: 4, handSet: ['cohereBatch'] }));
+	const [a] = attempts.byMedia('m1');
+	expect([a.cohereBatch, a.handSet]).toEqual([4, 'cohereBatch']);
+	expect(stamped('fetch', { ...GPU, cohereBatch: 4 }).cohereBatch).toBeNull(); // a fetch runs no ASR
+	expect(stamped('stems', PROFILE).cohereBatch).toBeNull(); // an older worker does not say
+});
+
 test('the warm separator reaches every attempt and the audit, set by hand or picked', () => {
 	const { hub, jobs, attempts } = harness();
 	jobs.enqueue('m1', 'stems', 0, T0);

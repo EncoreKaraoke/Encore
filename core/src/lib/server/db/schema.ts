@@ -664,7 +664,9 @@ export const jobAttempts = sqliteTable(
 		// The engine behind the worker's default ASR, `whisper` or `cohere` (#5700).
 		asrEngine: text('asr_engine', { enum: ASR_ENGINES }),
 		// Whether the worker's boot warm-up ran, so a slow first job reads as a cold model load (#4351).
-		warmup: integer('warmup', { mode: 'boolean' })
+		warmup: integer('warmup', { mode: 'boolean' }),
+		// Cohere's windows per `generate`, whatever engine the worker defaults to (#4679).
+		cohereBatch: integer('cohere_batch')
 	},
 	(t) => ({
 		byMedia: index('job_attempts_media_idx').on(t.mediaId, t.enqueuedAt),

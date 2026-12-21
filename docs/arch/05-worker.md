@@ -1609,8 +1609,10 @@ without a dependency, so there it reads `peak rss`, which shows growth but never
 runs whisper when transformers has no Cohere, since every job would fail to load it. Unset, the pick is
 Cohere on a CPU box whose RAM holds its jobs at `ONE_JOB_RAM_GB` (11.5 GiB) each plus `COHERE_RAM_GB`
 (16 GiB), so 27.5 GiB at one job and 39 at two. It stays whisper when `ENCORE_ASR_MODEL` names another
-checkpoint, off CPU (unmeasured), offline with the weights uncached or refused, or when transformers
-predates 5.27. A slot count core sets later (`worker:config`) is held to the same RAM bar on a box that
+checkpoint, offline with the weights uncached or refused, or when transformers predates 5.27. On a CUDA
+card Cohere decodes in float16 and auto would pick it once the card's VRAM meets `COHERE_CUDA_VRAM_GB`,
+but that gate ships unset until the card bench measures one (docs/benchmarks/asr-cuda/README.md), so
+auto keeps whisper there for now; other accelerators keep whisper (unmeasured). A slot count core sets later (`worker:config`) is held to the same RAM bar on a box that
 picked Cohere this way. The startup log's `asr engine` line and hello's `asrEngine` say which, and an
 align attempt's `asrModel` reads what transcribed it: `cohere`, or whisper's checkpoint for a song Cohere
 handed to whisper (#5742), even when it heard no words (#5772).
@@ -1627,9 +1629,9 @@ reads whisper's language odds on the first 30 s. A language Cohere reads is take
 when another leads: whisper base heard sung English as Nynorsk (`nn` 0.58, `en` 0.23) on one of the songs
 below, and handing that song to whisper cost Cohere its text. A language Cohere does not read goes to
 whisper, with an `asr-fallback` note on the trail. Cohere decodes 30 s windows, one segment each, which the
-align step re-lineates and times as it does whisper's VAD blocks. It decodes 8 windows per `generate`
-(`hardware.resolve_cohere_batch`; `ENCORE_COHERE_BATCH` sets it by hand, and hello's `cohereBatch` and
-`handSet` say which), with the same text per window as one at a time. In three alternating A/B pairs on the
+align step re-lineates and times as it does whisper's VAD blocks. It decodes 8 windows per `generate`, 1
+on a CUDA card until the card bench measures more (`hardware.resolve_cohere_batch`; `ENCORE_COHERE_BATCH`
+sets it by hand, hello's `cohereBatch` and `handSet` say which, and every job attempt records it), with the same text per window as one at a time. In three alternating A/B pairs on the
 three songs below, batch 8 made songs ready 10.8 s sooner on average than batch 1, with byte-identical
 lyrics. Its peak RSS was 14.8 GiB against 12.8 GiB, inside `COHERE_RAM_GB` (#4679). On a box tight on
 RAM, `ENCORE_COHERE_BATCH=1` decodes one window at a time. The emission pass runs during the decode

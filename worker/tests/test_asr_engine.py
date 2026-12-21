@@ -57,6 +57,35 @@ def test_auto_keeps_whisper_where_cohere_is_unmeasured_missing_or_unreachable() 
     assert _pick(roomy, offline=True, cached=True).name == "cohere"
 
 
+def test_auto_takes_cohere_on_cuda_only_once_the_card_bench_sets_a_gate_the_card_meets() -> None:
+    assert hardware.COHERE_CUDA_VRAM_GB is None, "off until the RTX 3080 reading lands (#4679)"
+    shipped = _pick(64.0, device="cuda", vram_gb=24.0)
+    assert shipped.name == "whisper" and "card bench" in shipped.why
+    assert _pick(64.0, device="cuda:1", vram_gb=10.0, cuda_gate_gb=9.5).name == "cohere"
+    small = _pick(64.0, device="cuda", vram_gb=7.8, cuda_gate_gb=9.5)
+    assert small.name == "whisper" and "needs 9.5" in small.why
+    assert _pick(64.0, device="cuda", vram_gb=None, cuda_gate_gb=9.5).name == "whisper", "unknown VRAM"
+    # The card holds it, so the host's RAM bar is not Cohere's there.
+    assert _pick(8.0, device="cuda", vram_gb=10.0, cuda_gate_gb=9.5).name == "cohere"
+    assert _pick(64.0, device="cuda", vram_gb=10.0, cuda_gate_gb=9.5, available=False).name == "whisper"
+    assert _pick(128.0, device="mps", vram_gb=64.0, cuda_gate_gb=1.0).name == "whisper", "unmeasured"
+
+
+def test_cohere_batches_one_window_on_cuda_until_the_card_bench_measures_more() -> None:
+    assert hardware.resolve_cohere_batch(None).count == hardware.COHERE_BATCH
+    assert hardware.resolve_cohere_batch(None, device="cuda:0").count == hardware.COHERE_CUDA_BATCH == 1
+    assert hardware.resolve_cohere_batch(4, device="cuda").count == 4
+
+
+def test_cohere_decodes_on_a_cuda_card_in_float16_and_on_the_cpu_in_float32() -> None:
+    whisper: Any = object()
+    on = {d: ml.build_cohere_transcriber(whisper, device=d) for d in ("cpu", "cuda:1", "mps", "xpu")}
+    assert {d: t._device for d, t in on.items() if t} == {"cpu": "cpu", "cuda:1": "cuda:1", "mps": "cpu",
+                                                            "xpu": "cpu"}  # fmt: skip
+    torch: Any = types.SimpleNamespace(float32="f32", float16="f16")
+    assert on["cpu"]._dtype(torch) == "f32" and on["cuda:1"]._dtype(torch) == "f16"  # type: ignore[union-attr]
+
+
 def test_the_setting_wins_both_ways() -> None:
     assert hardware.resolve_asr_engine("cohere", checkpoint="base", device="cuda", ram_gb=4.0, jobs=2,
                                        available=True).name == "cohere"  # fmt: skip
@@ -270,15 +299,18 @@ def test_cohere_decodes_beside_the_emission_pass_only_when_that_pass_keeps_the_p
     monkeypatch.setattr(entry, "serves_cohere", lambda *_: True)
     monkeypatch.setattr(ml, "build_transcriber", lambda **_: object())
 
-    def cohere(_whisper: object, *, batch: int, beside: bool) -> None:
+    def cohere(_whisper: object, *, batch: int, beside: bool, device: str) -> None:
         assert batch == hardware.COHERE_BATCH
         built.append(beside)
+        devices.append(device)
 
+    devices: list[str] = []
     monkeypatch.setattr(ml, "build_cohere_transcriber", cohere)
     for emission in (None, 32, 8):
         entry._transcriber(Config(threads=32, emission_threads=emission), "cpu", "base")
-    entry._transcriber(Config(), "cpu", "base")  # neither set: the pass sets no count
+    entry._transcriber(Config(), "cuda:1", "base")  # neither set: the pass sets no count
     assert built == [True, True, False, True]
+    assert devices == ["cpu", "cpu", "cpu", "cuda:1"], "Cohere is handed the box's device"
 
 
 def test_cohere_decodes_thirty_second_windows_in_the_language_whisper_heard(cohere: list[Any]) -> None:

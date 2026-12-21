@@ -130,6 +130,7 @@ CREATE TABLE `job_attempts` (
 	`asr_batch` integer,
 	`asr_engine` text,
 	`warmup` integer,
+	`cohere_batch` integer,
 	FOREIGN KEY (`media_id`) REFERENCES `media`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint

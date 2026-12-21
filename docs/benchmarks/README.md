@@ -5,6 +5,7 @@
 | [`stem-separation/`](stem-separation/README.md) | separator speed and SDR against the artist's own stems |
 | [`forced-alignment/`](forced-alignment/README.md) | lyric timing against human-written truth |
 | [`MODEL-SURVEY.md`](MODEL-SURVEY.md), `model-survey/` | every model-driven stage surveyed, and the one-command arms (`bench-models.sh`, `bench-queue.sh`) with their results |
+| [`asr-cuda/`](asr-cuda/README.md) | Cohere on an NVIDIA card against whisper base: the VRAM gate and batch the worker's auto-pick waits for |
 | `benchmark-songs/` | the three TheFatRat songs: each one's `truth-lines.json` is committed, the audio is fetched |
 | `boot-passes/` | how long core's boot passes hold the event loop (`loop-delay.ts`) |
 
