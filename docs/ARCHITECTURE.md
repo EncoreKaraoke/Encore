@@ -122,7 +122,8 @@ The phone's half of the loop above is owned by ONE object rather than by a route
 `core/src/lib/party/client.ts` (`PartyClient`, one per document), and the store it writes,
 `core/src/lib/party/store.svelte.ts`. It holds the D-01 socket and the room as the last snapshot and deltas left
 it. The old owner, `stores/room.ts`'s `RoomLink` with its `QueueStore` and `WsClient`, went with the old wire
-(#2177).
+(#2177). Beside the client: its options and store types (`client-types.ts`, re-exported by `client.ts`), its four
+timeouts (`socket-timers.ts`) and the phone's turns that were yours (`your-turns.ts`).
 
 The socket is not a property of a route — one phone joins one room once — so two properties of the owner are
 deliberate:

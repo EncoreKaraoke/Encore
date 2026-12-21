@@ -222,6 +222,7 @@ test('TV-46: no hard-coded origin in the new /tv code; the socket dials this pag
 		'src/lib/tv/tv-apply.ts',
 		'src/lib/tv/env.ts',
 		'src/lib/party/client.ts',
+		'src/lib/party/socket-timers.ts',
 		'src/lib/party/coalesce.ts',
 		'src/routes/tv/+page.svelte',
 		'src/routes/tv/+page.server.ts'
