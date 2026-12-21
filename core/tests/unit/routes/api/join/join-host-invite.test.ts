@@ -3,7 +3,8 @@
 import { test, expect, afterEach } from 'bun:test';
 import { routeEvent } from '../../../server/http/route-event';
 import { POST } from '$routes/api/join/+server';
-import { RoomRepository, HOST_INVITE_MS } from '$lib/server/rooms/repository';
+import { RoomRepository } from '$lib/server/rooms/repository';
+import { HOST_INVITE_MS } from '$lib/server/rooms/invite-repository';
 import { SingerRepository } from '$lib/server/singers/repository';
 import { PeopleRepository } from '$lib/server/people/repository';
 import { PresenceTracker } from '$lib/server/realtime/presence';
@@ -68,7 +69,7 @@ test('D-40: a rejoin hands the pending host invite back to the person invited, a
 	const { app, active } = installApp();
 	const { maya, ana, ben } = await threePhones(active.code);
 	app.rooms.takeHost(active.id, maya.id, NOW);
-	const invite = app.rooms.invite(active.id, maya.id, maya.id, ana.id, NOW);
+	const invite = app.rooms.invites.invite(active.id, maya.id, maya.id, ana.id, NOW);
 	const back = (jar: ReturnType<typeof cookieJar>) => post({ code: active.code, returning: true }, jar);
 	expect((await me(await back(ana.jar))).hostInvite).toEqual({
 		id: invite.id,
@@ -78,14 +79,14 @@ test('D-40: a rejoin hands the pending host invite back to the person invited, a
 	expect((await me(await back(ben.jar))).hostInvite).toBeUndefined();
 	expect((await me(await back(maya.jar))).hostInvite).toBeUndefined();
 	// Settled, it is gone from the invitee's `me` too.
-	app.rooms.settleInvite(invite.id, 'declined');
+	app.rooms.invites.settleInvite(invite.id, 'declined');
 	expect((await me(await back(ana.jar))).hostInvite).toBeUndefined();
 });
 
 test('D-40: a hostless invite rejoined names who sent it, not the invitee', async () => {
 	const { app, active } = installApp();
 	const { maya, ana } = await threePhones(active.code);
-	app.rooms.invite(active.id, null, maya.id, ana.id, NOW);
+	app.rooms.invites.invite(active.id, null, maya.id, ana.id, NOW);
 	const mine = (await me(await post({ code: active.code, returning: true }, ana.jar))).hostInvite;
 	expect(mine?.from).toEqual({ singerId: maya.id });
 });

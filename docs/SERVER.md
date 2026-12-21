@@ -1605,7 +1605,8 @@ room (API-07).
 
 - **On disk.** `rooms.host_singer_id` and `rooms.host_since` (null: no host), a `room_locks` row per locked room
   control (#5429), and `rooms.host_lock_all`, Lock everything (D-40). `host_invites` holds the hand-over
-  invites (below), and `host_asks` only when each person last asked the host about each control.
+  invites (below), and `host_asks` only when each person last asked the host about each control; both are read and
+  written through `RoomRepository.invites` (`src/lib/server/rooms/invite-repository.ts`).
   `RoomRepository.host(id)` reads them back as the contract's `HostState { by: { singerId }, since, locks, all }`,
   keeping only real controls, in `ROOM_CONTROLS` order. `hostNow(app)` (`src/lib/server/rooms/room-gate.ts`) adds
   `away`, which is not stored; the gate, the snapshot and a tap on a `/tv` all read the host through it.

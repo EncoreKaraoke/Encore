@@ -634,7 +634,7 @@ test('the partner leaves the room: the turn goes solo with duetSolo; the inviter
 		now: () => T0,
 		publish: () => {},
 		presence: { forget: () => {} },
-		rooms: { host: () => null, pendingInvite: () => null },
+		rooms: { host: () => null, invites: { pendingInvite: () => null } },
 		outbox: {
 			...quietOutbox(),
 			roomChanged: (n?: RoomNotice) => void (n && room.push(n)),

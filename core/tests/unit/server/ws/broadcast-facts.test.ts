@@ -119,7 +119,7 @@ test('a broadcast reads the shared room facts once, however many phones it reach
 	// and only the invitee's `me` carries its side (D-40).
 	const app = getApp();
 	app.rooms.handHost(app.activeRoomId, singers[0].id, app.now());
-	app.rooms.invite(app.activeRoomId, singers[0].id, singers[0].id, singers[1].id, app.now());
+	app.rooms.invites.invite(app.activeRoomId, singers[0].id, singers[0].id, singers[1].id, app.now());
 	for (const d of deltas) d.length = 0;
 	app.outbox.roomChanged();
 	/** The last `patch` of that type a phone heard with `key` in it. */

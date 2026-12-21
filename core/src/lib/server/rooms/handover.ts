@@ -7,7 +7,7 @@ import type { ErrorCode } from '../../contract';
 import type { RoomsDeps } from './deps';
 import type { SingersDeps } from '../singers/deps';
 import { roomMembership } from '../singers/join';
-import type { InviteRow } from './repository';
+import type { InviteRow } from './invite-repository';
 
 const iso = (ms: number) => new Date(ms).toISOString();
 
@@ -20,7 +20,7 @@ const fail = (status: number, code: ErrorCode): { ok: false; status: number; cod
 
 /** The pending invite as the host's phone (`invite`) and the invitee's (`mine`, for `to`) see it; empty when none. */
 export function inviteViews(app: RoomsDeps): { invite?: HostInvite; to?: string; mine?: MyHostInvite } {
-	const row = app.rooms.pendingInvite(app.activeRoomId, app.now());
+	const row = app.rooms.invites.pendingInvite(app.activeRoomId, app.now());
 	if (!row) return {};
 	const expiresAt = iso(row.expiresAt);
 	return {
@@ -40,8 +40,8 @@ function tellInviter(app: RoomsDeps, row: InviteRow, answer: 'declined' | 'expir
 
 /** The invite ran out: settle it, tell the inviter, and clear both phones' state. A no-op once it was answered. */
 export function expireInvite(app: RoomsDeps, id: string): boolean {
-	const row = app.rooms.inviteById(id);
-	if (!row || !app.rooms.settleInvite(id, 'expired')) return false;
+	const row = app.rooms.invites.inviteById(id);
+	if (!row || !app.rooms.invites.settleInvite(id, 'expired')) return false;
 	tellInviter(app, row, 'expired');
 	app.outbox.roomChanged();
 	return true;
@@ -52,9 +52,9 @@ export function expireInvite(app: RoomsDeps, id: string): boolean {
  *  toast), the invitee that it no longer holds (`reason: 'stale'`, C-25's toast). With `singerId`, only an invite to
  *  or from them (who left). The caller's own broadcast clears both phones' state. */
 export function voidInvites(app: RoomsDeps, singerId?: string): void {
-	const row = app.rooms.pendingInvite(app.activeRoomId, app.now());
+	const row = app.rooms.invites.pendingInvite(app.activeRoomId, app.now());
 	if (!row || (singerId && row.toSingerId !== singerId && row.askedBy !== singerId)) return;
-	if (!app.rooms.settleInvite(row.id, row.toSingerId === singerId ? 'expired' : 'cancelled')) return;
+	if (!app.rooms.invites.settleInvite(row.id, row.toSingerId === singerId ? 'expired' : 'cancelled')) return;
 	// The inviter hears only an invitee leaving; one whose own hosting ended knows why.
 	if (row.toSingerId === singerId) tellInviter(app, row, 'expired');
 	if (row.toSingerId !== singerId)
@@ -79,8 +79,8 @@ export function sendInvite(
 	// Only someone in the room now (here or away): not a singer who left, was removed or went home.
 	const { here, away } = roomMembership(app, app.activeRoomId);
 	if (![...here, ...away].some((s) => s.id === to)) return fail(404, 'not_found');
-	const replaced = app.rooms.pendingInvite(app.activeRoomId, app.now());
-	const row = app.rooms.invite(app.activeRoomId, host ? fromId : null, fromId, to, app.now());
+	const replaced = app.rooms.invites.pendingInvite(app.activeRoomId, app.now());
+	const row = app.rooms.invites.invite(app.activeRoomId, host ? fromId : null, fromId, to, app.now());
 	if (replaced)
 		app.outbox.toSinger(replaced.toSingerId, { t: 'event', e: { kind: 'host.invite-cancelled', id: replaced.id } });
 	app.outbox.toSinger(to, {
@@ -97,14 +97,14 @@ export function sendInvite(
  *  invitee's sheet closes. Still theirs once they are no longer host: its accept is `409 stale` by then, so taking it
  *  back only closes that sheet. */
 export function cancelInvite(app: RoomsDeps, singerId: string, id: string): HandoverResult<Record<string, never>> {
-	const row = app.rooms.inviteById(id);
+	const row = app.rooms.invites.inviteById(id);
 	if (!row || row.roomId !== app.activeRoomId) return fail(404, 'not_found');
 	if (row.askedBy !== singerId) return fail(403, 'forbidden');
 	if (row.status !== 'pending' || app.now() >= row.expiresAt) {
 		expireInvite(app, id);
 		return fail(410, 'invite_expired');
 	}
-	if (!app.rooms.settleInvite(id, 'cancelled')) return fail(410, 'invite_expired');
+	if (!app.rooms.invites.settleInvite(id, 'cancelled')) return fail(410, 'invite_expired');
 	app.outbox.toSinger(row.toSingerId, { t: 'event', e: { kind: 'host.invite-cancelled', id } });
 	app.outbox.roomChanged();
 	return { ok: true, data: {} };
@@ -119,7 +119,7 @@ export function answerInvite(
 	id: string,
 	answer: 'accept' | 'decline'
 ): HandoverResult<{ host?: HostState }> {
-	const row = app.rooms.inviteById(id);
+	const row = app.rooms.invites.inviteById(id);
 	if (!row || row.roomId !== app.activeRoomId) return fail(404, 'not_found');
 	if (row.toSingerId !== singerId) return fail(403, 'forbidden');
 	const now = app.now();
@@ -129,7 +129,7 @@ export function answerInvite(
 		return fail(410, 'invite_expired');
 	}
 	if (answer === 'decline') {
-		app.rooms.settleInvite(id, 'declined');
+		app.rooms.invites.settleInvite(id, 'declined');
 		tellInviter(app, row, 'declined');
 		app.outbox.roomChanged();
 		return { ok: true, data: {} };
@@ -137,11 +137,11 @@ export function answerInvite(
 	// The hand-over is the inviter's: if hosting moved since (or someone took a hostless room), it is void.
 	const host = app.rooms.host(app.activeRoomId);
 	if ((host?.by.singerId ?? null) !== row.fromSingerId) {
-		app.rooms.settleInvite(id, 'expired');
+		app.rooms.invites.settleInvite(id, 'expired');
 		app.outbox.roomChanged();
 		return fail(409, 'stale');
 	}
-	if (!app.rooms.settleInvite(id, 'accepted')) return fail(410, 'invite_expired');
+	if (!app.rooms.invites.settleInvite(id, 'accepted')) return fail(410, 'invite_expired');
 	const next = host
 		? app.rooms.handHost(app.activeRoomId, singerId, now)
 		: app.rooms.takeHost(app.activeRoomId, singerId, now).host;
