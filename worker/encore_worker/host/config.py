@@ -111,6 +111,7 @@ HAND_SETTINGS = (
     "alignModels",
     "demucsJobs",
     "concurrency",
+    "asrModel",
     "asrEngine",
     "asrCompute",
     "asrThreads",
@@ -215,6 +216,9 @@ class Config:
     #: torch demucs `-j` (`ENCORE_DEMUCS_JOBS`); unset means `hardware.resolve_demucs_jobs`.
     demucs_jobs: int | None = None
     asr_model: str = "base"
+    #: Whether `ENCORE_ASR_MODEL` was set, even to the default `base`: naming a whisper checkpoint keeps the
+    #: auto engine on whisper, so a hand-set `base` is not swapped for Cohere unseen.
+    asr_model_by_hand: bool = False
     #: The engine behind the default ASR (`ENCORE_ASR_ENGINE`, one of `ASR_ENGINES`); None means
     #: `hardware.resolve_asr_engine` picks at boot. A job naming another whisper checkpoint gets whisper.
     asr_engine: AsrEngineName | None = None
@@ -298,6 +302,7 @@ class Config:
             "alignModels": self.align_models is not None,
             "demucsJobs": self.demucs_jobs is not None,
             "concurrency": not self.auto_concurrency,
+            "asrModel": self.asr_model_by_hand,
             "asrEngine": self.asr_engine is not None,
             "asrCompute": self.asr_compute is not None,
             "asrThreads": self.asr_threads is not None,
@@ -413,6 +418,7 @@ class Config:
             roformer_device=roformer_device,
             demucs_jobs=_positive_int(src, "ENCORE_DEMUCS_JOBS", 0) or None,
             asr_model=asr,
+            asr_model_by_hand=optional("ENCORE_ASR_MODEL") is not None,
             asr_engine=engine,
             # RESOLVED, not read: unset means "pick the best available" (`host.ffmpeg`). `optional` so an
             # empty string reads as unset rather than as a request to exec "".

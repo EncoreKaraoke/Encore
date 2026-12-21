@@ -450,6 +450,7 @@ export const PROFILE_SETTINGS = [
 	'alignModels',
 	'demucsJobs',
 	'concurrency',
+	'asrModel',
 	'asrCompute',
 	'asrThreads',
 	'asrBatch',
