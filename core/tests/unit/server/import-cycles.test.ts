@@ -41,16 +41,16 @@ function resolve(from: string, spec: string): string | undefined {
 	return undefined;
 }
 
-/** The server's import graph, its value edges only. */
-function graph(): Map<string, string[]> {
-	const files = readdirSync(join(CORE, SERVER), { recursive: true, withFileTypes: true })
+/** The import graph of the `.ts` files under `root` (the server's by default), its value edges only. */
+function graph(root = SERVER): Map<string, string[]> {
+	const files = readdirSync(join(CORE, root), { recursive: true, withFileTypes: true })
 		.filter((e) => e.isFile() && /\.ts$/.test(e.name))
 		.map((e) => relative(CORE, join(e.parentPath, e.name)));
 	const g = new Map<string, string[]>();
 	for (const f of files) {
 		const to = valueImports(readFileSync(join(CORE, f), 'utf8'))
 			.map((s) => resolve(f, s))
-			.filter((t): t is string => t !== undefined && t.startsWith(SERVER));
+			.filter((t): t is string => t !== undefined && t.startsWith(root));
 		g.set(f, to);
 	}
 	return g;
@@ -94,6 +94,27 @@ test('the server code has no runtime import cycle', () => {
 	const g = graph();
 	expect(g.size).toBeGreaterThan(100);
 	expect(cycles(g)).toEqual([]);
+});
+
+// #5852: the same for all of src/lib, the phone's client included (its `.ts` and `.svelte.ts` modules).
+test('src/lib has no runtime import cycle', () => {
+	const g = graph('src/lib/');
+	expect(g.size).toBeGreaterThan(500);
+	expect(g.has('src/lib/client/duet/duet-toasts.svelte.ts')).toBe(true);
+	expect(cycles(g)).toEqual([]);
+});
+
+test('CONTROL: importing `ops` back from shell/session.ts closes a cycle the guard finds', () => {
+	const SESSION = 'src/lib/client/shell/session.ts';
+	for (const from of ['src/lib/client/shell/build-reload.ts', 'src/lib/client/duet/duet-toasts.svelte.ts']) {
+		const g = graph('src/lib/');
+		expect(g.get(SESSION)).toContain(from);
+		g.set(from, [...g.get(from)!, SESSION]);
+		expect(
+			cycles(g).some((set) => set.includes(from) && set.includes(SESSION)),
+			from
+		).toBe(true);
+	}
 });
 
 test('CONTROL: a type-only import is no edge; a value import is, and a loop of them is found', () => {

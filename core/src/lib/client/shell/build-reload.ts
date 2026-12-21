@@ -8,7 +8,7 @@ import { page } from '$app/state';
 import { heldSheets } from '$lib/components/enc/sheet/back-hold';
 import { onceCap } from '$lib/reload-cap';
 import { phoneBusy } from './phone-busy';
-import { ops } from './session';
+import { ops } from './ops-queue';
 
 /** A snapshot this long after the page shows again still counts as its coming back (the socket reopens first). */
 const RETURN_MS = 15_000;
