@@ -176,6 +176,7 @@ function attempt(over: Partial<JobAttempt> = {}): JobAttempt {
 		demucsJobs: null,
 		asrCompute: null,
 		handSet: null,
+		profile: null,
 		vadThreads: null,
 		emissionThreads: null,
 		warmSeparator: null,

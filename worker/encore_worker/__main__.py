@@ -531,6 +531,7 @@ async def main() -> None:
         vad_threads=profile.vad_threads.count or None,
         demucs_jobs=profile.demucs_jobs.count,
         hand_set=hand_set,
+        profile=hardware.profile_label(report, device, hand_set),
         host=report.to_wire(),
         warnings=notes,
         # The same providers every song asks, so a green row means songs will get their sheets.

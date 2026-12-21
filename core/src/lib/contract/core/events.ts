@@ -251,6 +251,7 @@ export type WorkerMessage =
 			warmup?: unknown;
 			warmSeparator?: unknown;
 			handSet?: unknown;
+			profile?: unknown;
 			/** What the worker knows is broken or off at boot (proposal 39). UNTRUSTED: `workerNotes` keeps the
 			 *  well-shaped entries. */
 			warnings?: unknown;
@@ -433,6 +434,10 @@ export interface WorkerProfile {
 	/** Which `PROFILE_SETTINGS` were set by hand; the rest were picked at boot. Absent from a worker too old
 	 *  to say, which is not the same as "all picked". */
 	handSet?: ProfileSetting[];
+	/** The setup's one short name, picked at boot from the hardware and the device (`cpu-32c`, `cuda-rtx3080`,
+	 *  `mps`), with `+manual` when any setting was set by hand (#5999). Stamped on every attempt, a fetch's too,
+	 *  since it names the worker's setup rather than what a model ran on. */
+	profile?: string;
 }
 
 /** The worker's boot settings that can be set by hand, by their hello names. */

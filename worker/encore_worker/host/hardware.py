@@ -11,6 +11,7 @@ from __future__ import annotations
 import importlib.util
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -326,6 +327,22 @@ def device_for(configured: str | None, report: Report) -> str:
 def device_kind(device: str) -> str:
     """The device without its index: `cuda:1` is `cuda`."""
     return device.strip().split(":", 1)[0]
+
+
+#: Words in a GPU's name that say nothing about which card it is ("NVIDIA GeForce RTX 3080" is `rtx3080`).
+_NAME_NOISE = re.compile(r"\(r\)|\(tm\)|\b(nvidia|geforce|amd|intel|apple|graphics|gpu|laptop)\b")
+
+
+def profile_label(report: Report, device: str, hand_set: tuple[str, ...]) -> str:
+    """One short name for the setup this worker picked (#5999), stamped on every attempt: the device kind and
+    what it is (`cpu-32c`, `cuda-rtx3080`, `mps`), plus `+manual` when any setting was set by hand."""
+    kind = re.sub(r"[^a-z0-9]", "", device_kind(device).lower())[:8] or "cpu"
+    if kind == "cpu":
+        what = f"{report.cpu_count}c" if report.cpu_count else ""
+    else:
+        what = re.sub(r"[^a-z0-9]", "", _NAME_NOISE.sub("", (report.device_name or "").lower()))[:24]
+    label = f"{kind}-{what}" if what else kind
+    return label + ("+manual" if hand_set else "")
 
 
 def has_device(device: str, report: Report) -> bool:

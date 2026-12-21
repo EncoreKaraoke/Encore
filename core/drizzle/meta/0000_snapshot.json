@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "d4d8a593-9be5-4224-b171-e6ba9c9f935b",
+  "id": "d1d1b1a4-3b7e-4b20-b6de-d44f4afc5a42",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account_merges": {
@@ -871,6 +871,13 @@
         },
         "hand_set": {
           "name": "hand_set",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "profile": {
+          "name": "profile",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

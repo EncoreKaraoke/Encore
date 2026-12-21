@@ -412,6 +412,9 @@ export interface JobAttempt {
 	/** The profile settings set by hand, comma-joined `PROFILE_SETTINGS` names; '' means all were picked and
 	 *  null that the worker did not say. Parse with `attemptHandSet()`. */
 	handSet: string | null;
+	/** The worker setup's label (`WorkerProfile.profile`, #5999), on every attempt; null from a worker too old to
+	 *  send one. */
+	profile: string | null;
 }
 
 /** The hand-set profile names of an attempt, or null when its worker did not say. */
