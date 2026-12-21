@@ -254,6 +254,7 @@ test('AR-37a / GAP-A05: no guest or TV module reaches the admin catalogue, so th
 	expect(importsOf('src/lib/copy/index.ts')).toContain('src/lib/copy/en.ts');
 	expect(reaches('src/lib/copy/index.ts', (f) => f === 'src/lib/copy/format.ts')).toBe(true);
 	expect(importsOf('src/lib/copy/en-admin.ts')).toContain('src/lib/copy/admin/shell.ts');
+	expect(reaches('src/lib/copy/index.ts', (f) => f === 'src/lib/copy/phone/room.ts')).toBe(true);
 	// And no admin-only sentence was copied into the guest catalogue under another key.
 	const guest = JSON.stringify(t);
 	// Sentences only the admin says: the lean banner ("Can't reach the box", "Reconnecting…") is shared words now.

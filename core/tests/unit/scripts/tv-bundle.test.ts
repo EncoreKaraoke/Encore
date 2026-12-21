@@ -181,6 +181,15 @@ test('DS-23: the phone glow.css reached through a CSS @import chain fails; the T
 	);
 });
 
+test('#1931: a piece of the phone catalogue (copy/phone/) reached from the TV fails', () => {
+	const extra = { 'src/lib/copy/phone/room.ts': "export const room = { title: 'Room' };" };
+	const caught = run(core("import { room } from '../copy/phone/room';\nexport const a = room;", { extra }));
+	expect(caught.code).toBe(1);
+	expect(caught.err).toContain(
+		'denylisted module src/lib/copy/phone/room.ts (phone copy catalogue (copy/phone/**)) reached: src/routes/tv/+page.svelte -> src/lib/tv/a.ts -> src/lib/copy/phone/room.ts'
+	);
+});
+
 test("D-48 (TV-65): a TV extra's render path reached statically fails; a dynamic import() passes", () => {
 	const extra = { 'src/lib/tv/extras/beat-visualizer/VizCanvas.svelte': '<canvas></canvas>' };
 	const caught = run(

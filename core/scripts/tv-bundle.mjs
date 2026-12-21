@@ -26,6 +26,8 @@ const DENY = [
 	[/^src\/lib\/design\/glow\.css$/, 'phone glow.css'],
 	// The TV's words are en-tv.ts; the phone catalogue is about 12 KB gz the TV never shows (#1931).
 	[/^src\/lib\/copy\/(en|index)\.ts$/, 'phone copy catalogue'],
+	// en.ts puts its words together from copy/phone/, so one of those files is the same catalogue in part.
+	[/^src\/lib\/copy\/phone\//, 'phone copy catalogue (copy/phone/**)'],
 	// D-48 (TV-65): a TV extra's render path loads with a dynamic import() only while it is on (`tv/extras-load.ts`).
 	[/^src\/lib\/tv\/extras\//, 'src/lib/tv/extras/**']
 ];
