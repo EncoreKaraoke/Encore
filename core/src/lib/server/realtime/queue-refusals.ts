@@ -2,12 +2,11 @@
 // `hub.ts` decides and applies; nothing here writes. See docs/ARCHITECTURE.md §3.
 
 import type { ClientCommand, QueueEntry, Ordering, QueueOp, DuetQueueOp, TurnMomentQueueOp } from '../../contract';
-import { canRetry, inLine, isWaiting, singHistoryFrom } from '../../contract';
+import { ENTRY_STATUSES, canRetry, inLine, isWaiting, singHistoryFrom } from '../../contract';
 import { controlNeeded, othersMaySkip, type ControlledOp } from '../../contract/controls';
 import { en } from '../../copy/en';
 import type { RoomControl } from '../../contract/roles';
 import { SONG_BANNED_REFUSAL } from '../../contract/banned';
-import { ENTRY_STATUSES } from '../state/persistence-repository';
 import { FAILED_TWICE, entryPrefsRefusal, onDeckOpRefusal, type OnDeckOp } from './on-deck-ops';
 import { forRoomOpRefusal, type ForRoomOp } from './for-room-op';
 import { surpriseOpRefusal, type SurpriseOp } from './surprise-op';
@@ -23,12 +22,12 @@ const onDeckHeld = (held: QueueEntry): Refusal => refuse('stale', `${ON_DECK_HEL
 /** D-11: a song that failed tonight takes no new turn and no swap (#5324). */
 const CANT_TONIGHT = refuse('cant_make', 'this song failed tonight');
 
-// queue_entries.status is the single source of truth for the entry-status VALUE LIST; its enumValues are read below ONLY to CLASSIFY
+// ENTRY_STATUSES is the single source of truth for the entry-status VALUE LIST; it is read below ONLY to CLASSIFY
 // a rejected status for the operator log, never to gate the add arm — that allowed set is the single literal 'queued'. The column is
 // NOT an enforcing enum at runtime (`text NOT NULL`, no CHECK constraint; drizzle's `enum:` is compile-time only), so what
 // write-behind persistence ACTUALLY rejects is NOT NULL alone — never an enum, never finiteness: an off-enum status or a non-finite
 // addedAt persist SILENTLY. The add-arm guard keeps `status` honest; the nextAddedAt() re-stamp seam does the same for `addedAt`.
-// Its value list is ENTRY_STATUSES, from the queue's repository.
+// Its value list is the contract's ENTRY_STATUSES, which the column's `enum:` reads too.
 
 /**
  * Ops that name an EXISTING entry and may be issued by a client — derived from `QueueOp` rather than listed,

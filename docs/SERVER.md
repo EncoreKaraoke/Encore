@@ -1531,7 +1531,8 @@ the host). Errors: `400 bad_request` (a name over 24 or empty, an unknown `shows
 not_found`, `409 stale` (removing the main TV, a `shows` other than `all` for the main TV, restoring a screen that is not
 removed, a resync of one whose socket is down), and `503 internal`, retryable, while the core has no screens
 service. `src/lib/server/rooms/tv-screens.ts` keeps the list.
-`server.ts` feeds it socket edges and wires the changes to the sockets and the seat (`app.screens`).
+`server.ts` feeds it socket edges and wires the changes to the sockets and the seat (`app.screens`, built in
+`ws/tv-screens-control.ts`, which also holds a removed screen's delayed shut-out).
 A reload for a screen away tonight is queued: one per screen, the newest, delivered first thing at its next connect
 and then cleared, and dropped after 10 min (`PENDING_RELOAD_MS`, D-47). A screen never seen is `404`.
 

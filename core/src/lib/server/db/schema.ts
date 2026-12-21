@@ -13,6 +13,7 @@ import {
 } from 'drizzle-orm/sqlite-core';
 import { sql } from 'drizzle-orm';
 import { ASR_ENGINES } from '../../contract/core/events';
+import { ENTRY_STATUSES } from '../../contract/core/types';
 
 // #5429: a column naming a participant or a person, with its foreign key, so the database keeps every link and a
 // delete says per column what happens to the row: `cascade` takes it, `set null` keeps it naming nobody. Delete me
@@ -361,11 +362,7 @@ export const queueEntries = sqliteTable(
 		// snapshot, written whole every flush, so the live queue keeps its singers (Delete me unlinks a singer holding a
 		// turn, and the guest prune passes over one) and a key here would only fail a flush.
 		singerId: text('singer_id').notNull(),
-		status: text('status', {
-			enum: ['queued', 'playing', 'done', 'held', 'failed', 'picking']
-		})
-			.notNull()
-			.default('queued'),
+		status: text('status', { enum: ENTRY_STATUSES }).notNull().default('queued'),
 		rotationSeq: integer('rotation_seq').notNull(),
 		addedAt: integer('added_at').notNull(),
 		// The on-deck preset (QueueEntry.keyShift/guideLevel/deferred). NOT NULL with the reset's own values as

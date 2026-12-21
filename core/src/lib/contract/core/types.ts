@@ -153,7 +153,8 @@ export interface Singer {
 
 /** `picking`: the turn's song failed and its singer picks another (D-11); it keeps its place and is passed over for
  *  next up. `held` and `failed` are D-12's, schema only for now. */
-export type EntryStatus = 'queued' | 'playing' | 'done' | 'held' | 'failed' | 'picking';
+export const ENTRY_STATUSES = ['queued', 'playing', 'done', 'held', 'failed', 'picking'] as const;
+export type EntryStatus = (typeof ENTRY_STATUSES)[number];
 
 /** Still in the waiting line, holding its place: a `picking` turn keeps its slot as a queued one does. */
 export function isWaiting(e: { status: string }): boolean {
