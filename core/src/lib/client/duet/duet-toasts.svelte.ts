@@ -7,7 +7,7 @@ import type { Turn } from '$lib/contract';
 import type { RoomNotice } from '$lib/contract/socket';
 import { party } from '$lib/party/store.svelte';
 import { toast } from '$lib/components/enc/toast/toast';
-import { ops } from '$lib/client/shell/session';
+import { ops } from '$lib/client/shell/ops-queue';
 import { openDuetSheet } from '$lib/client/shell/history.svelte';
 import { reorderLine } from '$lib/client/drawer/line';
 import { lineSpotOf } from '$lib/client/turn/waiting';

@@ -34,6 +34,7 @@ import type { PersonRef } from '$lib/contract/roles';
 import { page } from '$app/state';
 import { openSheet } from './history.svelte';
 import { noteBuild, opsSettled } from './build-reload';
+import { ops, setOps } from './ops-queue';
 import { returnRedial } from './redial-on-return';
 import { HAND_OVER_SHEET, inviteAnswerToast } from '$lib/client/host/invite-answer';
 import { askedToast, hostToast, openToast } from '$lib/client/host/lock-toasts';
@@ -48,8 +49,6 @@ const HOST_CONTROLS = '/room/host';
 /** The coalescer's window (01 §4.4). */
 export const COALESCE_MS = 250;
 const storage = () => (typeof localStorage === 'undefined' ? undefined : localStorage);
-
-let queue: OpQueue | null = null;
 
 /** AR-31's guard, asked again: a session ended in another tab lands this one on `/join`; one changed makes it them. */
 const recheck = () => void invalidateAll();
@@ -69,7 +68,7 @@ function redial(): void {
 }
 const onReturn = returnRedial({
 	online: () => party.connection === 'online',
-	sending: () => queue?.sending ?? false,
+	sending: () => ops()?.sending ?? false,
 	recheck,
 	redial
 });
@@ -85,7 +84,7 @@ function listenForSession(): void {
 	// Always a redial: the session cookie is httpOnly, so the page can't tell whether it changed while hidden.
 	document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && onReturn.cameBack());
 	// #4188: another tab wrote the offline queue from its own view; what this tab queued goes back if it was lost.
-	window.addEventListener('storage', (e) => e.key === QUEUE_KEY && queue?.storageChanged());
+	window.addEventListener('storage', (e) => e.key === QUEUE_KEY && ops()?.storageChanged());
 }
 
 /** `holdOffline`: dev fixtures' `?offline=1` (01 §7.1); the page reads offline, so nothing waiting replays.
@@ -102,7 +101,7 @@ export function connectParty(holdOffline = false, keepClock = false): PartyClien
 		onRemovedYou: removedYou,
 		onFrame: (f) => {
 			if (inviteAnswerToast(f, nameOf, askSomeoneElse) || askedToast(f, nameOf) || phasePromptEvent(f)) return;
-			void queue?.onFrame(f);
+			void ops()?.onFrame(f);
 			opsSettled();
 			onReturn.afterFrame();
 		},
@@ -118,7 +117,7 @@ export function connectParty(holdOffline = false, keepClock = false): PartyClien
 			if (!keptAfterRemoval(storage())) forgetPlaylists(storage(), ownerOf(party.me));
 			// A drop between `room.removed-you` and its close loses that close; this snapshot re-asked instead.
 			removedNow = false;
-			if (party.connection === 'online') void queue?.replay();
+			if (party.connection === 'online') void ops()?.replay();
 		},
 		// #996: the server closed this socket because the session left (another tab's Leave, or a request's): the guard,
 		// asked again, sends this tab to `/join`.
@@ -131,10 +130,10 @@ export function connectParty(holdOffline = false, keepClock = false): PartyClien
 			else recheck();
 		},
 		// A short drop gets the missed deltas, not a snapshot (AR-20), so what waited offline goes on the open too.
-		onOpen: () => party.connection === 'online' && queue?.resume(),
+		onOpen: () => party.connection === 'online' && ops()?.resume(),
 		onDrop: () => {
 			onReturn.dropped();
-			queue?.dropped();
+			ops()?.dropped();
 		},
 		onNotice: (n, mine) =>
 			openToast(n, party.me?.singerId, nameOf) ||
@@ -142,6 +141,7 @@ export function connectParty(holdOffline = false, keepClock = false): PartyClien
 			declinedToast(n, mine) ||
 			ownerToast(n, mine)
 	});
+	let queue = ops();
 	queue ??= new OpQueue({
 		client,
 		store: party,
@@ -174,11 +174,12 @@ export function connectParty(holdOffline = false, keepClock = false): PartyClien
 			offline: tapOfflineSoon
 		}
 	});
+	setOps(queue);
 	// G-13's retired store of waiting edits goes onto the queue once, ahead of any snapshot (#5315).
 	queue.adopt(carryPending(storage()));
 	setUndoSender(
 		undoSender({
-			line: (token) => queue!.undo(token),
+			line: (token) => queue.undo(token),
 			onStage: () => party.now?.turnId ?? null,
 			inLine: (turnId) => party.lineOrder.includes(turnId),
 			locked: openLocked,
@@ -238,5 +239,5 @@ function removedYou(by: PersonRef): void {
 	void goto(resolve('/removed'), { replaceState: true, state: { removed } });
 }
 
-/** The page's ops queue, once connectParty() has run. */
-export const ops = (): OpQueue | null => queue;
+/** The page's ops queue, once connectParty() has run; held in ops-queue.ts so session.ts's own imports can read it. */
+export { ops };

@@ -13,7 +13,7 @@ void mock.module('$lib/components/enc/toast/toast', () => ({
 	}
 }));
 const applied: (() => () => void)[] = [];
-void mock.module('$lib/client/shell/session', () => ({
+void mock.module('$lib/client/shell/ops-queue', () => ({
 	ops: () => ({
 		run: (op: unknown, o?: { apply?: () => () => void }) => {
 			sent.push(op);
