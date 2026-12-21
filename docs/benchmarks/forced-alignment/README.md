@@ -77,6 +77,28 @@ Known limits: 2 of ja's 65 `high` lines are more than 0.5 s off; ko has no calib
 for its model yet, so it publishes lines, not words. Both are in `LOG.md`, "W10: the close-out sweep, and the
 lane at the rung a room sees".
 
+### CPU baseline, partial (22/28)
+
+The first sweep on CPU (#6012): main `ef8d92f61`, `run_align`, `--modes all,wrongtext+ownclock`, HuBERT-Large,
+Linux aarch64 on 16 cores, `results/cpu22-run_align.json`. It covers the 20 Jamendo songs plus tfr-flyaway and
+tfr-mayday; the 6 scored caption songs were not on the measuring host, so the w10 column is w10 pooled over the
+same 22 songs. Every stem here is htdemucs on CPU, separated on that host, so a gap mixes device and stems.
+
+| reading (22 scored songs) | CPU | w10 `mps`, same 22 |
+| --- | --- | --- |
+| `truth` lines within ±500 ms | **97.68%** (970/993) | 98.29% (977/994) |
+| gross lines, every right-text mode (12) | 0 | 0 |
+| wrong texts published (`wrongtext`, `wrongtext+ownclock`) | 0/220, 0/220 | 0/220, 0/220 |
+| `blind` lines within ±500 ms | **90.63%** (900/993) | 90.64% (901/994) |
+| `blind` gross lines | 30 | 31 |
+| `blind` Jamendo published-word mean error | 228.7 ms | 253.6 ms |
+
+`gates/w8.yaml` rejects the run, but only on its 28-song pool: the song, line and case counts (28, 32, 1504,
+320) and the per-song comparisons, which refuse a different pool. Two accuracy gates fail as well:
+`truth` Jamendo word AAE 71.1 ms against 70.6 and 5378 words aligned against 5373. In `blind`, most of the
+worst lines come after an instrumental break of 5 s or more and are published 5-29 s early, against the
+previous line. A few repeated or vocalise lines land on another repeat instead.
+
 ## Reproducing
 
 `truth.py` runs from the repo root; everything else runs from `worker/` on its virtualenv, as each line
