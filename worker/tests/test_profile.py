@@ -54,6 +54,8 @@ def _box(**kw: Any) -> hardware.Report:
         ("cuda:1", _box(accelerator="cuda", device_name="NVIDIA GeForce RTX 3080"), (), "cuda-rtx3080"),
         ("xpu", _box(accelerator="xpu", device_name="Intel(R) Arc(TM) A770 Graphics"), (), "xpu-arca770"),
         ("mps", _box(accelerator="mps"), (), "mps"),
+        ("mps", _box(accelerator="mps", device_name="Apple M2 GPU"), (), "mps-m2"),
+        ("cuda", _box(device_name="NVIDIA GeForce RTX 4060 Laptop GPU"), (), "cuda-rtx4060"),
         ("cpu", _box(), ("threads",), "cpu+manual"),
         ("cuda", _box(device_name="RTX 4090"), ("device", "threads"), "cuda-rtx4090+manual"),
     ],
