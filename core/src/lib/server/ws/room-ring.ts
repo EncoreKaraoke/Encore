@@ -1,6 +1,6 @@
 // The room's delta ring (D-01) and how a broadcast reaches it: one logged rev per command, held for its commit
 // (#5428, #5721), and a reconnecting phone's replay of the revs it missed (#5205). `room.ts` builds it once and hands
-// it the fan-out (`broadcastNow`) and the phone's room now (#5852). See docs/SERVER.md#the-socket-protocol.
+// it the fan-out (`broadcastNow`, `room-fanout.ts`) and the phone's room now (#5852). See docs/SERVER.md#the-socket-protocol.
 import type { ServerEvent } from '../../contract';
 import type { ServerFrame } from '../../contract/socket';
 import type { Delta, PhoneRoom } from '../../contract/state';
