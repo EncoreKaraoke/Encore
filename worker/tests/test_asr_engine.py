@@ -136,6 +136,36 @@ def test_the_boot_profile_reports_the_engine_and_why() -> None:
     assert hello.to_wire()["asrEngine"] == "cohere"
 
 
+def _boot(ram_gb: float, **kw: Any) -> hardware.Profile:
+    args: dict[str, Any] = {"concurrency": None, "threads": None, "demucs_jobs": None, "asr_compute": None,
+                            "warmup": False, "device": "cpu", "cores": 8, "physical": 8,
+                            "cohere_available": True} | kw  # fmt: skip
+    return hardware.resolve_profile(ram_gb=ram_gb, **args)
+
+
+def test_a_box_that_holds_cohere_beside_one_job_but_not_two_runs_it_at_one() -> None:
+    """Accuracy first: Cohere at 1 job beats whisper at 2 on every fixed song (results-asr-pick.md)."""
+    picked = _boot(32.0)
+    assert (picked.concurrency.count, picked.asr_engine.name) == (1, "cohere")
+    assert "holds Cohere beside 1 job, not 2" in picked.concurrency.why
+    roomy = _boot(64.0)
+    assert (roomy.concurrency.count, roomy.asr_engine.name) == (2, "cohere"), "room for both: 2 stay"
+    small = _boot(16.0)
+    assert (small.concurrency.count, small.asr_engine.name) == (2, "whisper"), "Cohere fits nowhere: 2 stay"
+
+
+def test_a_hand_set_concurrency_or_engine_is_not_moved_for_cohere() -> None:
+    assert (_boot(32.0, concurrency=2).concurrency.count, _boot(32.0, concurrency=2).asr_engine.name) == (
+        2,
+        "whisper",
+    )
+    told = _boot(32.0, asr_engine="whisper")
+    assert (told.concurrency.count, told.asr_engine.name) == (2, "whisper")
+    base = _boot(32.0, asr_model_by_hand=True)
+    assert (base.concurrency.count, base.asr_engine.name) == (2, "whisper"), "a hand-set base keeps whisper"
+    assert _boot(32.0, cohere_available=False).concurrency.count == 2
+
+
 def _job(**params: object) -> JobRef:
     return JobRef(job_id="j", media_id="m", media_dir="/m", params=params)
 

@@ -1136,11 +1136,33 @@ def resolve_profile(
     RAM and disk figures come from `memory_gb` and `free_disk_gb`, the card's from `Report.vram_bytes`; None
     means the OS would not say. `backend` is the separator's (`resolve_backend`). `physical` is read from the
     box when `cores` is too; it moves only the concurrency pick, every thread count stays logical. The
-    `asr_*`/`cohere_*` arguments are `resolve_asr_engine`'s, at the concurrency picked here."""
+    `asr_*`/`cohere_*` arguments are `resolve_asr_engine`'s, at the concurrency picked here. An auto
+    concurrency drops to 1 when the RAM holds Cohere beside one job but not beside the count it picked."""
     n = cores if cores is not None else cpu_count()
     if physical is None and cores is None:
         physical = physical_cores(n)
     jobs = resolve_concurrency(concurrency, device=device, cores=n, ram_gb=ram_gb, physical=physical)
+
+    def engine_at(count: int) -> AsrEngine:
+        return resolve_asr_engine(
+            asr_engine,
+            checkpoint=asr_model,
+            checkpoint_by_hand=asr_model_by_hand,
+            device=device,
+            ram_gb=ram_gb,
+            vram_gb=None if vram_bytes is None else vram_bytes / 2**30,
+            jobs=count,
+            available=cohere_available,
+            cached=cohere_cached,
+            offline=offline,
+        )
+
+    engine = engine_at(jobs.count)
+    if not concurrency and jobs.count > 1 and engine.name == "whisper" and engine_at(1).name == "cohere":
+        # Accuracy first: Cohere at 1 job beats whisper at 2 on every fixed song's text and line timing, at
+        # 0.63x of song length against 0.51x (docs/benchmarks/model-survey/results-asr-pick.md).
+        engine = engine_at(1)
+        jobs = Jobs(1, f"auto 1 ({ram_gb:.0f} GiB RAM holds Cohere beside 1 job, not {jobs.count})")
     split = 0
     if threads:
         picked_threads = Jobs(threads, f"explicitly configured {threads} (ENCORE_THREADS)")
@@ -1200,18 +1222,7 @@ def resolve_profile(
         asr_threads=resolve_asr_threads(asr_threads, cores=n),
         asr_batch=resolve_asr_batch(asr_batch, device=device, free_ram_gb=free_ram_gb, vram_bytes=vram_bytes),
         cohere_batch=resolve_cohere_batch(cohere_batch, device=device),
-        asr_engine=resolve_asr_engine(
-            asr_engine,
-            checkpoint=asr_model,
-            checkpoint_by_hand=asr_model_by_hand,
-            device=device,
-            ram_gb=ram_gb,
-            vram_gb=None if vram_bytes is None else vram_bytes / 2**30,
-            jobs=jobs.count,
-            available=cohere_available,
-            cached=cohere_cached,
-            offline=offline,
-        ),
+        asr_engine=engine,
     )
 
 

@@ -1608,7 +1608,11 @@ without a dependency, so there it reads `peak rss`, which shows growth but never
 `hardware.resolve_asr_engine`). `ENCORE_ASR_ENGINE` (`whisper` or `cohere`) wins, except that `cohere`
 runs whisper when transformers has no Cohere, since every job would fail to load it. Unset, the pick is
 Cohere on a CPU box whose RAM holds its jobs at `ONE_JOB_RAM_GB` (11.5 GiB) each plus `COHERE_RAM_GB`
-(16 GiB), so 27.5 GiB at one job and 39 at two. It stays whisper when `ENCORE_ASR_MODEL` names another
+(16 GiB), so 27.5 GiB at one job and 39 at two. Accuracy comes first: a box with an auto concurrency of 2
+that holds Cohere beside one job but not two runs Cohere at 1 job. On 8 cores and 32 GiB this lowered WER
+on every fixed song (21.1 / 41.5 / 21.3% to 19.3 / 11.6 / 8.6%) and put more lines within 500 ms, at a
+median 0.63x of song length against 0.51x (docs/benchmarks/model-survey/results-asr-pick.md). A hand-set
+`ENCORE_WORKER_CONCURRENCY` or `ENCORE_ASR_ENGINE` keeps its own value. It stays whisper when `ENCORE_ASR_MODEL` names another
 checkpoint, offline with the weights uncached or refused, or when transformers predates 5.27. On a CUDA
 card Cohere decodes in float16 and auto would pick it once the card's VRAM meets `COHERE_CUDA_VRAM_GB`,
 but that gate ships unset until the card bench measures one (docs/benchmarks/asr-cuda/README.md), so
