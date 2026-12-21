@@ -154,12 +154,10 @@
 		display: block;
 	}
 	.look.beat {
-		background:
-			radial-gradient(circle at 25% 30%, var(--enc-color-sign-pink-dim), transparent 60%),
-			radial-gradient(circle at 75% 70%, var(--enc-color-sign-cyan-dim), transparent 60%);
+		background: var(--enc-pattern-look-beat);
 	}
 	.look.one {
-		background: radial-gradient(circle at 50% 50%, var(--enc-color-sign-lilac-dim), transparent 75%);
+		background: var(--enc-pattern-look-one);
 	}
 	/* The beat: brightness on a pseudo-element's opacity, not a filter (DS-24). */
 	.look.beat::after {
@@ -174,7 +172,7 @@
 	}
 	@keyframes beat {
 		to {
-			opacity: 0.7;
+			opacity: var(--enc-opacity-beat);
 		}
 	}
 	/* The bars fill the picture's foot, as the prototype's `.tvp.viz`. */
@@ -210,10 +208,10 @@
 		width: 100%;
 		height: var(--enc-space-2xs);
 		border-radius: var(--enc-radius-xs);
-		background: var(--enc-color-paper-rice);
+		background: var(--enc-color-text-primary);
 	}
 	.lines i + i {
 		width: 70%;
-		background: var(--enc-color-paper-haze);
+		background: var(--enc-color-text-dim);
 	}
 </style>

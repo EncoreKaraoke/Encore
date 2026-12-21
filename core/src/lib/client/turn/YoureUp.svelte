@@ -205,7 +205,7 @@
 		z-index: 0;
 		pointer-events: none;
 		/* The prototype's `.yu .bloom`: wider than tall, so it lights the sign's row and not the whole page. */
-		background: radial-gradient(80% 50% at 50% 22%, var(--enc-color-accent-bloom), transparent 70%);
+		background: var(--enc-pattern-bloom);
 	}
 	.bd {
 		position: relative;
@@ -242,7 +242,7 @@
 		font-stretch: condensed;
 		font-size: var(--enc-font-size-phone-sign);
 		/* The prototype's `.yu .sign`: tighter than the heading scale's, and the display tracking. */
-		line-height: 0.95;
+		line-height: var(--enc-font-line-height-moment);
 		letter-spacing: var(--enc-font-tracking-display);
 		overflow-wrap: anywhere;
 		/* Cream letters over a blurred pink copy of the words, as the prototype's neon sign (and Failed's). */
@@ -339,7 +339,7 @@
 		animation: rise var(--enc-motion-duration-ui) var(--enc-motion-easing-out) var(--chip-delay) both;
 	}
 	.ignite .sign {
-		animation: flicker var(--enc-motion-duration-flicker) steps(1) var(--sign-delay) both;
+		animation: enc-sign-flicker var(--enc-motion-duration-flicker) steps(1) var(--sign-delay) both;
 	}
 	.ignite .go {
 		animation: rise var(--enc-motion-duration-ui) var(--enc-motion-easing-out) var(--enc-motion-duration-flicker) both;
@@ -361,19 +361,6 @@
 		from {
 			opacity: 0;
 			transform: translateY(var(--enc-space-base));
-		}
-	}
-	@keyframes flicker {
-		0%,
-		12%,
-		30% {
-			opacity: 0.15;
-		}
-		8%,
-		22%,
-		40%,
-		100% {
-			opacity: 1;
 		}
 	}
 </style>

@@ -26,6 +26,7 @@
   --color-surface-raised: var(--enc-color-surface-raised);
   --color-surface-pressed: var(--enc-color-surface-pressed);
   --color-surface-bezel: var(--enc-color-surface-bezel);
+  --color-surface-tv-frame: var(--enc-color-surface-tv-frame);
   --color-surface-glass: var(--enc-color-surface-glass);
   --color-surface-backplate: var(--enc-color-surface-backplate);
   --color-surface-booth: var(--enc-color-surface-booth);
@@ -146,8 +147,13 @@
   --leading-compact: var(--enc-font-line-height-compact);
   --leading-hint: var(--enc-font-line-height-hint);
   --leading-body: var(--enc-font-line-height-body);
+  --leading-numeral: var(--enc-font-line-height-numeral);
+  --leading-moment: var(--enc-font-line-height-moment);
+  --leading-label: var(--enc-font-line-height-label);
+  --leading-chip: var(--enc-font-line-height-chip);
   --tracking-display: var(--enc-font-tracking-display);
   --tracking-caps: var(--enc-font-tracking-caps);
+  --tracking-code: var(--enc-font-tracking-code);
   --text-phone-sign: var(--enc-font-size-phone-sign);
   --text-phone-display: var(--enc-font-size-phone-display);
   --text-phone-heading: var(--enc-font-size-phone-heading);
@@ -194,6 +200,7 @@
 @utility duration-busy { --tw-duration: var(--enc-motion-duration-busy); transition-duration: var(--enc-motion-duration-busy); animation-duration: var(--enc-motion-duration-busy); }
 @utility duration-dim { --tw-duration: var(--enc-motion-duration-dim); transition-duration: var(--enc-motion-duration-dim); animation-duration: var(--enc-motion-duration-dim); }
 @utility duration-toast-fade { --tw-duration: var(--enc-motion-duration-toast-fade); transition-duration: var(--enc-motion-duration-toast-fade); animation-duration: var(--enc-motion-duration-toast-fade); }
+@utility duration-shame { --tw-duration: var(--enc-motion-duration-shame); transition-duration: var(--enc-motion-duration-shame); animation-duration: var(--enc-motion-duration-shame); }
 @utility duration-phase { --tw-duration: var(--enc-motion-duration-phase); transition-duration: var(--enc-motion-duration-phase); animation-duration: var(--enc-motion-duration-phase); }
 @utility duration-done { --tw-duration: var(--enc-motion-duration-done); transition-duration: var(--enc-motion-duration-done); animation-duration: var(--enc-motion-duration-done); }
 @utility duration-toast { --tw-duration: var(--enc-motion-duration-toast); transition-duration: var(--enc-motion-duration-toast); animation-duration: var(--enc-motion-duration-toast); }

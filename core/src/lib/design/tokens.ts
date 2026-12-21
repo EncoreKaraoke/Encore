@@ -20,12 +20,18 @@ export const durations = {
 	"busy": 1600,
 	"dim": 150,
 	"toast-fade": 200,
+	"shame": 360,
 	"phase": 8000,
 	"done": 2000,
 	"toast": 5000,
 	"toast-expired": 2500,
 	"tv-max": 1500,
 	"phone-max": 400
+} as const;
+export const easings = {
+	"out": "cubic-bezier(0.16, 1, 0.3, 1)",
+	"in": "cubic-bezier(0.7, 0, 0.84, 0)",
+	"hum": "cubic-bezier(0.42, 0, 0.58, 1)"
 } as const;
 export const coalesceMs = 250 as const;
 export const cheer = {

@@ -160,9 +160,9 @@
 		padding: var(--enc-space-3xs) var(--enc-space-xs);
 		border-radius: var(--enc-radius-pill);
 		background: var(--enc-color-surface-glass);
-		color: var(--enc-color-paper-rice);
+		color: var(--enc-color-text-primary);
 		font-size: var(--enc-font-size-phone-min);
-		line-height: 1.1;
+		line-height: var(--enc-font-line-height-sign);
 		white-space: nowrap;
 		overflow: hidden;
 	}
@@ -189,14 +189,14 @@
 	}
 	.qr b {
 		font-family: var(--enc-font-family-sign);
-		letter-spacing: 0.08em;
+		letter-spacing: var(--enc-font-tracking-code);
 		text-transform: uppercase;
 	}
 	.bar {
 		position: absolute;
 		inset: auto 0 0;
 		height: 1.2cqi;
-		background: var(--enc-color-ink-3);
+		background: var(--enc-color-surface-base);
 	}
 	.bar i {
 		display: block;

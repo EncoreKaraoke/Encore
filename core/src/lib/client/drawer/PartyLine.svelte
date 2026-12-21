@@ -779,7 +779,7 @@
 	}
 	.grabs button:disabled {
 		cursor: not-allowed;
-		opacity: 0.6;
+		opacity: var(--enc-opacity-muted);
 	}
 	.grabs button > span {
 		display: grid;

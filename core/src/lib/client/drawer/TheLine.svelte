@@ -103,7 +103,7 @@
 	h3 {
 		margin-right: auto;
 		font-size: var(--enc-font-size-phone-title);
-		font-weight: 700;
+		font-weight: var(--enc-font-weight-bold);
 	}
 	h3:focus-visible {
 		outline: none;
@@ -119,7 +119,7 @@
 		color: var(--enc-color-text-secondary);
 		font: inherit;
 		font-size: var(--enc-font-size-phone-small);
-		font-weight: 600;
+		font-weight: var(--enc-font-weight-semibold);
 	}
 	.lk :global(svg) {
 		width: var(--enc-size-icon-xs);
@@ -142,7 +142,7 @@
 		color: var(--enc-color-text-secondary);
 		font-family: var(--enc-font-family-sign);
 		font-size: var(--enc-font-size-phone-small);
-		font-weight: 700;
+		font-weight: var(--enc-font-weight-bold);
 		font-stretch: condensed;
 	}
 	.seg button[aria-pressed='true'] {

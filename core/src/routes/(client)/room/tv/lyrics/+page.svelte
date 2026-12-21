@@ -285,20 +285,20 @@
 		inline-size: 70%;
 		block-size: var(--enc-space-2xs);
 		border-radius: var(--enc-radius-xs);
-		background: var(--enc-color-paper-haze);
+		background: var(--enc-color-text-dim);
 	}
 	.lpic b:nth-child(odd) {
 		inline-size: 50%;
-		opacity: 0.55;
+		opacity: var(--enc-opacity-faint);
 	}
 	.lpic.fill b:nth-child(2) {
-		background: linear-gradient(90deg, var(--enc-color-accent-add) 55%, var(--enc-color-paper-rice) 55%);
+		background: var(--enc-pattern-line-filling);
 	}
 	.lpic.line b:nth-child(2) {
 		background: var(--enc-color-accent-add);
 	}
 	.lpic.bounce b:nth-child(2) {
-		background: var(--enc-color-paper-rice);
+		background: var(--enc-color-text-primary);
 	}
 	.lpic.bounce::after {
 		content: '';

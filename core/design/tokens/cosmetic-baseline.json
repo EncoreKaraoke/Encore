@@ -1,83 +1,4 @@
 {
-	"src/lib/client/cantmake/CantMake.svelte": {
-		"gradient": 1
-	},
-	"src/lib/client/crate/Crate.svelte": {
-		"opacity": 1
-	},
-	"src/lib/client/drawer/PartyLine.svelte": {
-		"opacity": 1
-	},
-	"src/lib/client/drawer/PlaybackRow.svelte": {
-		"opacity": 1
-	},
-	"src/lib/client/drawer/RoomRow.svelte": {
-		"line height": 1
-	},
-	"src/lib/client/drawer/TheLine.svelte": {
-		"font weight": 3
-	},
-	"src/lib/client/host/PersonPick.svelte": {
-		"opacity": 1
-	},
-	"src/lib/client/join/JoinView.svelte": {
-		"opacity": 1
-	},
-	"src/lib/client/nowbar/NowPill.svelte": {
-		"line height": 2,
-		"opacity": 1
-	},
-	"src/lib/client/room/PhasePicker.svelte": {
-		"opacity": 1
-	},
-	"src/lib/client/room/PicturePicker.svelte": {
-		"primitive colour": 2,
-		"opacity": 1
-	},
-	"src/lib/client/room/RoomAreas.svelte": {
-		"font weight": 1
-	},
-	"src/lib/client/room/TvPreview.svelte": {
-		"primitive colour": 5,
-		"font size": 6,
-		"gradient": 3
-	},
-	"src/lib/client/shame/ShamePopup.svelte": {
-		"duration": 2
-	},
-	"src/lib/client/shell/EncShell.svelte": {
-		"gradient": 1
-	},
-	"src/lib/client/song/SongSheet.svelte": {
-		"line height": 1
-	},
-	"src/lib/client/turn/Deck.svelte": {
-		"opacity": 1
-	},
-	"src/lib/client/turn/Failed.svelte": {
-		"line height": 1
-	},
-	"src/lib/client/turn/KeyStepper.svelte": {
-		"line height": 1
-	},
-	"src/lib/client/turn/SingingOverlay.svelte": {
-		"easing": 1
-	},
-	"src/lib/client/turn/TurnLyric.svelte": {
-		"easing": 1
-	},
-	"src/lib/client/turn/Waiting.svelte": {
-		"font size": 1,
-		"line height": 1
-	},
-	"src/lib/client/turn/YoureUp.svelte": {
-		"line height": 1,
-		"opacity": 1,
-		"gradient": 1
-	},
-	"src/lib/client/you/RecapCard.svelte": {
-		"gradient": 1
-	},
 	"src/lib/components/enc/chip/Chip.svelte": {
 		"line height": 1,
 		"glow mix": 1
@@ -173,22 +94,5 @@
 	"src/lib/tv/stage/StageViz.svelte": {
 		"gradient": 2,
 		"glow mix": 1
-	},
-	"src/routes/(client)/room/tv/behind/+page.svelte": {
-		"primitive colour": 2,
-		"opacity": 1,
-		"gradient": 3
-	},
-	"src/routes/(client)/room/tv/lyrics/+page.svelte": {
-		"primitive colour": 3,
-		"opacity": 1,
-		"gradient": 1
-	},
-	"src/routes/(client)/room/tv/screen/+page.svelte": {
-		"primitive colour": 2,
-		"line height": 2
-	},
-	"src/routes/+error.svelte": {
-		"gradient": 1
 	}
 }

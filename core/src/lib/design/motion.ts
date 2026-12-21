@@ -1,7 +1,12 @@
 // The motion helper (02 §5.3, DS-14): one answer to "how long should this move", which is 0 under reduced motion
 // from either source, the OS setting or G-35's Reduce motion (`html[data-motion=reduce]`, AR-17b).
+import { cubicOut } from 'svelte/easing';
 import { MediaQuery } from 'svelte/reactivity';
 import { durations } from './tokens';
+
+/** A Svelte transition's ease-out, as a function: the singing overlay's slide. Not `--enc-motion-easing-out`'s curve;
+    screens take it from here so the choice sits in the design layer (#5851). */
+export const transitionEaseOut = cubicOut;
 
 export type DurationName = keyof typeof durations;
 

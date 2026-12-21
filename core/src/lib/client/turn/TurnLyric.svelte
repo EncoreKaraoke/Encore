@@ -8,10 +8,11 @@
 	import { untrack } from 'svelte';
 	import type { LyricLine } from '$lib/party/phone-view';
 	import { motion } from '$lib/design/motion';
+	import { easings } from '$lib/design/tokens';
 	import { fillWords } from './singing';
 
-	/** `--enc-motion-easing-out`: WAAPI takes no var(). */
-	const GLIDE_EASING = 'cubic-bezier(0.16, 1, 0.3, 1)';
+	/** `--enc-motion-easing-out`, as its string: WAAPI takes no var(). */
+	const GLIDE_EASING = easings.out;
 	/** As the TV's: how far a word's fill may stray from the playhead before it is set again. */
 	const DRIFT_MS = 50;
 	const WIPE: Keyframe[] = [{ transform: 'translateX(-100%)' }, { transform: 'none' }];

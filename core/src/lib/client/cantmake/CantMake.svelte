@@ -106,8 +106,7 @@
 		bottom: var(--dock-h, 0rem);
 		overflow-y: auto;
 		/* The room's ground and glow, as EncShell paints them under every page (the prototype's `.screen`). */
-		background:
-			radial-gradient(ellipse 90% 45% at 80% -8%, var(--enc-phase-room-glow) 0, transparent 70%), var(--enc-phase-bg);
+		background: var(--enc-pattern-room);
 	}
 	.top {
 		display: flex;

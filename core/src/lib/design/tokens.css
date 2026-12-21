@@ -84,6 +84,7 @@
   --enc-color-surface-raised: var(--enc-color-ink-4); /* Secondary buttons and things that sit up off a card. */
   --enc-color-surface-pressed: var(--enc-color-ink-5); /* A row being pressed, dragged or selected. */
   --enc-color-surface-bezel: var(--enc-color-ink-0); /* Outside the screen: device bezels, TV surround, pressed Now bar. */
+  --enc-color-surface-tv-frame: var(--enc-color-room-tv-bezel); /* The TV's own black frame, round the phone's previews of it. */
   --enc-color-surface-glass: var(--enc-color-alpha-glass); /* Frosted nav strip over scrolling content. */
   --enc-color-surface-backplate: var(--enc-color-alpha-backplate); /* Smoked acrylic behind a sign plate. */
   --enc-color-surface-booth: var(--enc-color-alpha-booth); /* The TV side booth over the room glow. */
@@ -348,10 +349,18 @@
   --enc-font-line-height-compact: 1.25; /* Short names and pills that may wrap to two lines. */
   --enc-font-line-height-hint: 1.35; /* Small-print hints under a setting or row. */
   --enc-font-line-height-body: 1.55; /* Body text. */
+  --enc-font-line-height-numeral: 0.9; /* A big numeral standing alone: your place in line. */
+  --enc-font-line-height-moment: 0.95; /* A phone sign moment's words: You're up, the failed turn. */
+  --enc-font-line-height-label: 1.2; /* A stepper's one-line label beside its buttons. */
+  --enc-font-line-height-chip: 1.3; /* Text on a bar or chip: the Now bar's two lines, the host mark. */
 
   /* font.tracking */
   --enc-font-tracking-display: -0.02em; /* Display and sign words, slightly tight. */
   --enc-font-tracking-caps: 0.06em; /* All-caps sign plates and badges. */
+  --enc-font-tracking-code: 0.08em; /* A room code in sign caps, spaced to read across a room. */
+
+  /* font.ratio */
+  --enc-font-ratio-ordinal: 0.5em; /* An ordinal's suffix (st, nd, rd) beside its big numeral. */
 
   /* font.size */
   --enc-font-size-phone-sign: 4rem; /* Phone sign moment, 64px: You're up. */
@@ -402,6 +411,12 @@
   /* opacity.fill */
   --enc-opacity-fill: 0.18; /* The tint under a sparkline. */
 
+  /* opacity.faint */
+  --enc-opacity-faint: 0.55; /* A choice that isn't open right now, or a preview's dimmer line. */
+
+  /* opacity.beat */
+  --enc-opacity-beat: 0.7; /* The beat's brightest pulse: the Now bar's ring, a beat look's flash. */
+
   /* depth.sheet */
   --enc-depth-sheet: 0px -20px 40px -20px var(--enc-color-shadow); /* A sheet casting shadow up onto the screen. */
 
@@ -427,6 +442,7 @@
   --enc-motion-duration-busy: 1600ms; /* One sweep of a busy meter that has no progress to show (loops). */
   --enc-motion-duration-dim: 150ms; /* A list dimming while it reloads. */
   --enc-motion-duration-toast-fade: 200ms; /* A toast behind the front one fading as it leaves. */
+  --enc-motion-duration-shame: 360ms; /* The shame popup flickering in. */
   --enc-motion-duration-phase: 8000ms; /* Crossfade when the night changes phase. */
   --enc-motion-duration-done: 2000ms; /* How long Added or Nice! stays. */
   --enc-motion-duration-toast: 5000ms; /* How long a toast with Undo stays. */

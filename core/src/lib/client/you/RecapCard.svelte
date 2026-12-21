@@ -36,7 +36,7 @@
 		border: var(--enc-border-tube) solid var(--c);
 		border-radius: var(--enc-radius-lg);
 		/* The prototype's `.scard`: the light from the top edge. */
-		background: radial-gradient(90% 60% at 50% 0%, var(--enc-color-surface-raised), var(--enc-color-surface-sunken));
+		background: var(--enc-pattern-card-lit);
 		box-shadow: var(--enc-glow-sm);
 		scroll-snap-align: center;
 		container-type: inline-size;

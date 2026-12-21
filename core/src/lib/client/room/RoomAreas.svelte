@@ -275,7 +275,7 @@
 	.label {
 		flex: 1 1 calc(var(--enc-size-tile-rail) * 1.3);
 		min-width: 0;
-		font-weight: 600;
+		font-weight: var(--enc-font-weight-semibold);
 	}
 	.val {
 		font-variant-numeric: tabular-nums;

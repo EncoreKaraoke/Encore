@@ -361,7 +361,7 @@
 	}
 	@keyframes beat {
 		from {
-			opacity: 0.7;
+			opacity: var(--enc-opacity-beat);
 			transform: scale(1);
 		}
 		to {
@@ -378,7 +378,7 @@
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		/* The prototype's `.nowbar .tx`. */
-		line-height: 1.3;
+		line-height: var(--enc-font-line-height-chip);
 	}
 	.l1,
 	.l2 {
@@ -449,7 +449,7 @@
 		font-stretch: condensed;
 		font-size: var(--enc-font-size-phone-small);
 		/* `.btn`'s line box, so the label's baseline is the prototype's; the pill's alone (not the drawer's Clap). */
-		line-height: 1.1;
+		line-height: var(--enc-font-line-height-sign);
 	}
 	/* The pill's Get ready is the prototype's small button, so line 1 keeps room at 320 px. */
 	.ready :global(button) {

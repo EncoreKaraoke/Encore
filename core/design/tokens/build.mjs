@@ -212,7 +212,8 @@ export function buildTheme(tokens) {
   ].join('\n') + '\n';
 }
 
-// Output 3: the values JS needs, as numbers (breakpoints in px, durations in ms).
+// Output 3: the values JS needs, as numbers (breakpoints in px, durations in ms), and easings as the CSS strings
+// the Web Animations API takes.
 const toMs = (v) => {
   const m = String(v).match(/^([\d.]+)(ms|s)$/);
   if (!m) throw new Error(`not a duration: ${v}`);
@@ -232,6 +233,7 @@ export function buildTs(tokens) {
     '// GENERATED from design/tokens/tokens.json by design/tokens/build.mjs. Do not edit by hand.',
     out('breakpoints', group('breakpoint', toPx)),
     out('durations', group('motion.duration', toMs)),
+    out('easings', group('motion.easing', (v) => `cubic-bezier(${v.join(', ')})`)),
     out('coalesceMs', toMs(tokens.get('motion.coalesce').value)),
     out('cheer', group('motion.cheer', Number)),
     out('singerSlots', [...tokens.keys()].filter((k) => k.startsWith('color.singer.')).length),

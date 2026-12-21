@@ -86,7 +86,7 @@
 	}
 	.pic:disabled {
 		cursor: default;
-		opacity: 0.55;
+		opacity: var(--enc-opacity-faint);
 	}
 	.frame {
 		position: relative;
@@ -94,9 +94,9 @@
 		width: var(--pic-w);
 		aspect-ratio: 16 / 9;
 		overflow: hidden;
-		border: var(--enc-border-line) solid var(--enc-color-room-tv-bezel);
+		border: var(--enc-border-line) solid var(--enc-color-surface-tv-frame);
 		border-radius: var(--enc-radius-sm);
-		background: var(--enc-color-ink-0);
+		background: var(--enc-color-surface-bezel);
 	}
 	/* The text takes the rest of the row, and drops under the picture when less than a picture's width is left. Its
 	   gaps are the prototype's `.pict` (3xs). */

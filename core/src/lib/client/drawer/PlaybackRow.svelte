@@ -162,7 +162,7 @@
 	}
 	.pbb:disabled {
 		cursor: not-allowed;
-		opacity: 0.5;
+		opacity: var(--enc-opacity-disabled);
 	}
 	.note {
 		display: flex;
