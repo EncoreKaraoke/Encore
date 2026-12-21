@@ -28,12 +28,7 @@
 <style>
 	/* The gradient is four times the box so only its POSITION animates — no layout property moves. */
 	.encore-skel {
-		background: linear-gradient(
-			90deg,
-			var(--enc-color-surface-raised) 25%,
-			var(--enc-color-surface-pressed) 37%,
-			var(--enc-color-surface-raised) 63%
-		);
+		background: var(--enc-pattern-skeleton);
 		background-size: 400% 100%;
 	}
 	/* Motion is OPT-IN rather than declared-then-reset: there is no reset here to lose the cascade to a

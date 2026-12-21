@@ -22,7 +22,7 @@
 	bind:checked={checked}
 	data-slot="switch"
 	class={cn(
-		'data-[state=checked]:bg-accent-primary data-[state=unchecked]:bg-border-control aria-invalid:border-status-error-fg shrink-0 rounded-full border border-transparent h-[calc(var(--enc-size-icon-xs)+2*var(--enc-border-hairline))] w-[calc(2*var(--enc-size-icon-xs))] peer group/switch relative inline-flex items-center justify-start p-[0] after:absolute after:-inset-x-md after:inset-y-[calc((100%_-_var(--enc-size-tap-min))/2)] data-disabled:cursor-not-allowed data-disabled:opacity-50',
+		'data-[state=checked]:bg-accent-primary data-[state=unchecked]:bg-border-control aria-invalid:border-status-error-fg shrink-0 rounded-full border border-transparent h-[calc(var(--enc-size-icon-xs)+2*var(--enc-border-hairline))] w-[calc(2*var(--enc-size-icon-xs))] peer group/switch relative inline-flex items-center justify-start p-[0] after:absolute after:-inset-x-md after:inset-y-[calc((100%_-_var(--enc-size-tap-min))/2)] data-disabled:cursor-not-allowed data-disabled:opacity-(--enc-opacity-disabled)',
 		className
 	)}
 	{...restProps}

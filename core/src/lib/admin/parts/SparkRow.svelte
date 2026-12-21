@@ -105,7 +105,7 @@
 	}
 	.area {
 		stroke: none;
-		opacity: 0.18;
+		opacity: var(--enc-opacity-fill);
 	}
 	.spark[data-kind='ok'] {
 		--k: var(--enc-color-accent-add);

@@ -223,7 +223,7 @@
 	.tx small {
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-phone-small);
-		line-height: 1.35;
+		line-height: var(--enc-font-line-height-hint);
 		overflow-wrap: anywhere;
 	}
 	/* admin.css `code`: the mono face at the small size. */

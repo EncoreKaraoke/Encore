@@ -47,13 +47,7 @@
 	.art {
 		display: block;
 		border-radius: var(--enc-radius-row);
-		background:
-			radial-gradient(circle at 50% 50%, var(--enc-color-surface-base) 0 18%, transparent 19%),
-			repeating-radial-gradient(
-				circle at 50% 50%,
-				var(--enc-color-room-groove-1) 0 var(--enc-space-3xs),
-				var(--enc-color-room-groove-2) var(--enc-space-3xs) var(--enc-space-2xs)
-			);
+		background: var(--enc-pattern-record);
 		border: var(--enc-border-line) solid var(--c, var(--enc-color-border-strong));
 		--enc-glow-color: var(--c, transparent);
 		box-shadow: inset var(--enc-glow-sm);

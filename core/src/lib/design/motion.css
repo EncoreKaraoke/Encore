@@ -20,3 +20,26 @@ html[data-motion='reduce'] *::after {
 	transition-duration: 0s !important;
 	transition-delay: 0s !important;
 }
+
+/* A plate catching like a sign: three false starts, then it holds (C-14's QR). Run with steps(1). */
+@keyframes enc-flicker-on {
+	0% {
+		opacity: 0.1;
+	}
+	8% {
+		opacity: 1;
+	}
+	12% {
+		opacity: 0.2;
+	}
+	20% {
+		opacity: 1;
+	}
+	24% {
+		opacity: 0.4;
+	}
+	30%,
+	100% {
+		opacity: 1;
+	}
+}

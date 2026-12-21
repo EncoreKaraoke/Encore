@@ -45,7 +45,7 @@
 		height: calc(100dvh - var(--enc-size-row));
 		overflow-y: auto;
 		padding: var(--enc-space-base) var(--enc-space-xs) var(--enc-space-2xl);
-		background: var(--enc-color-ink-1);
+		background: var(--enc-color-surface-sunken);
 		border-right: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 	}
 	/* Set as the h2 it was: base.css's heading face, which a `p` doesn't get. */

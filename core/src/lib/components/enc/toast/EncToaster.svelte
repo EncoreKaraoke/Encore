@@ -181,7 +181,7 @@
 		) {
 		transition:
 			transform var(--enc-motion-duration-ui),
-			opacity 200ms;
+			opacity var(--enc-motion-duration-toast-fade);
 	}
 	/* Over the dock, sonner slides a toast in from its own height below and out the same way, across the pill's top
 	   edge: it comes and goes by a short rise instead, inside the gap above the pill. */

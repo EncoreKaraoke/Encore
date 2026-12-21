@@ -84,7 +84,7 @@
 	.named .who {
 		text-align: center;
 		white-space: normal;
-		line-height: 1.25;
+		line-height: var(--enc-font-line-height-compact);
 	}
 	/* The name is one unit, cut with "…" when wider than the slot, so "too" keeps its own line. */
 	.nm {
@@ -161,6 +161,6 @@
 	.line {
 		text-align: center;
 		white-space: normal;
-		line-height: 1.25;
+		line-height: var(--enc-font-line-height-compact);
 	}
 </style>

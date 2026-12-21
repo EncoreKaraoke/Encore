@@ -112,12 +112,12 @@
 	b {
 		font-size: var(--enc-font-size-phone-small);
 		font-weight: var(--enc-font-weight-bold);
-		line-height: 1.25;
+		line-height: var(--enc-font-line-height-compact);
 	}
 	small {
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-phone-min);
-		line-height: 1.25;
+		line-height: var(--enc-font-line-height-compact);
 	}
 	.chev {
 		display: flex;

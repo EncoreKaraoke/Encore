@@ -581,7 +581,7 @@
 	.later :global(.dl) {
 		display: inline-block;
 		inline-size: 100%;
-		line-height: calc(var(--enc-font-size-phone-body) * var(--enc-font-line-height-body));
+		line-height: var(--enc-line-box-phone-body);
 		vertical-align: top;
 	}
 	.who {

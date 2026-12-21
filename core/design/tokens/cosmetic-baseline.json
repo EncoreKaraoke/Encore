@@ -1,42 +1,4 @@
 {
-	"src/lib/admin/AdminHome.svelte": {
-		"line height": 1
-	},
-	"src/lib/admin/metrics/TimeGoes.svelte": {
-		"primitive colour": 1,
-		"gradient": 1
-	},
-	"src/lib/admin/parts/ModelPicker.svelte": {
-		"line height": 1
-	},
-	"src/lib/admin/parts/QualitySlider.svelte": {
-		"line height": 1
-	},
-	"src/lib/admin/parts/SparkRow.svelte": {
-		"opacity": 1
-	},
-	"src/lib/admin/parts/StackBar.svelte": {
-		"primitive colour": 1,
-		"gradient": 1
-	},
-	"src/lib/admin/parts/TrendColumns.svelte": {
-		"gradient": 1
-	},
-	"src/lib/admin/shell/AdminNav.svelte": {
-		"primitive colour": 1
-	},
-	"src/lib/admin/shell/AdminShell.svelte": {
-		"line height": 1
-	},
-	"src/lib/admin/shell/BoxDrawer.svelte": {
-		"primitive colour": 2,
-		"opacity": 1,
-		"duration": 1,
-		"easing": 1
-	},
-	"src/lib/admin/shell/StatusPill.svelte": {
-		"line height": 2
-	},
 	"src/lib/client/cantmake/CantMake.svelte": {
 		"gradient": 1
 	},
@@ -116,73 +78,9 @@
 	"src/lib/client/you/RecapCard.svelte": {
 		"gradient": 1
 	},
-	"src/lib/components/enc/browse-tile/BrowseTile.svelte": {
-		"line height": 1
-	},
 	"src/lib/components/enc/chip/Chip.svelte": {
 		"line height": 1,
 		"glow mix": 1
-	},
-	"src/lib/components/enc/columns/Columns.svelte": {
-		"gradient": 1
-	},
-	"src/lib/components/enc/line-row/LineRow.svelte": {
-		"line height": 1
-	},
-	"src/lib/components/enc/qr/QrBlock.svelte": {
-		"line height": 1,
-		"opacity": 3
-	},
-	"src/lib/components/enc/settings/SettingsGroup.svelte": {
-		"primitive colour": 2
-	},
-	"src/lib/components/enc/settings/SettingsRow.svelte": {
-		"line height": 1,
-		"duration": 1
-	},
-	"src/lib/components/enc/sheet/ResponsiveSheet.svelte": {
-		"opacity": 1
-	},
-	"src/lib/components/enc/singer/SlotPicker.svelte": {
-		"line height": 2
-	},
-	"src/lib/components/enc/song-card/SongArt.svelte": {
-		"primitive colour": 2,
-		"gradient": 2
-	},
-	"src/lib/components/enc/toast/EncToast.svelte": {
-		"font weight": 3,
-		"opacity": 1
-	},
-	"src/lib/components/enc/toast/EncToaster.svelte": {
-		"duration": 1
-	},
-	"src/lib/components/ui/button/button.svelte": {
-		"line height": 3
-	},
-	"src/lib/components/ui/input-otp/input-otp.svelte": {
-		"opacity": 1
-	},
-	"src/lib/components/ui/input/input.svelte": {
-		"opacity": 1
-	},
-	"src/lib/components/ui/label/label.svelte": {
-		"opacity": 2
-	},
-	"src/lib/components/ui/native-select/native-select.svelte": {
-		"opacity": 1
-	},
-	"src/lib/components/ui/skeleton/skeleton.svelte": {
-		"gradient": 1
-	},
-	"src/lib/components/ui/slider/slider.svelte": {
-		"opacity": 2
-	},
-	"src/lib/components/ui/switch/switch.svelte": {
-		"opacity": 1
-	},
-	"src/lib/components/ui/toggle/toggle.svelte": {
-		"opacity": 1
 	},
 	"src/lib/tv/TvApp.svelte": {
 		"opacity": 3
@@ -292,15 +190,5 @@
 	},
 	"src/routes/+error.svelte": {
 		"gradient": 1
-	},
-	"src/routes/admin/library/+page.svelte": {
-		"opacity": 1,
-		"duration": 1
-	},
-	"src/routes/admin/metrics/+page.svelte": {
-		"opacity": 1
-	},
-	"src/routes/admin/sources/+page.svelte": {
-		"line height": 1
 	}
 }

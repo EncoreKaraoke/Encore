@@ -99,6 +99,8 @@
   --enc-color-text-primary: var(--enc-color-paper-rice); /* Everything you must read. */
   --enc-color-text-secondary: var(--enc-color-paper-smoke); /* Supporting lines: artist, place, captions. */
   --enc-color-text-dim: var(--enc-color-paper-haze); /* Dim lyric lines and hints; large text only, never small body text. */
+  --enc-color-text-dimmed-primary: var(--enc-color-paper-smoke); /* A switched-off settings card's main lines, a shade down (8.3 : 1 on the card). */
+  --enc-color-text-dimmed-secondary: var(--enc-color-paper-haze); /* A switched-off settings card's secondary lines, a shade down (4.9 : 1 on the card). */
   --enc-color-text-sung: var(--enc-color-neon-pink-lyric); /* The sung part of a TV lyric line: solo songs, and singer slot 1's parts on a duet (TV-77). */
   --enc-color-text-sung-7: var(--enc-color-hue-tomato-lyric); /* The sung part of a TV lyric line for singer slot 7 (tomato) on a duet (TV-77). */
   --enc-color-text-on-neon: var(--enc-color-ink-2); /* Text sitting on a lit neon fill (buttons, avatars). */
@@ -341,7 +343,10 @@
 
   /* font.line-height */
   --enc-font-line-height-tight: 1.05; /* Headings and signs. */
+  --enc-font-line-height-sign: 1.1; /* Sign-face labels: buttons, tiles, the QR caption. */
   --enc-font-line-height-snug: 1.15; /* Lyrics and two-line titles. */
+  --enc-font-line-height-compact: 1.25; /* Short names and pills that may wrap to two lines. */
+  --enc-font-line-height-hint: 1.35; /* Small-print hints under a setting or row. */
   --enc-font-line-height-body: 1.55; /* Body text. */
 
   /* font.tracking */
@@ -385,6 +390,18 @@
   --enc-glow-opacity-full: 1; /* Hum high point. */
   --enc-glow-opacity-text: 0.85; /* Glow behind neon words. */
 
+  /* opacity.disabled */
+  --enc-opacity-disabled: 0.5; /* A control that can't be used right now. */
+
+  /* opacity.muted */
+  --enc-opacity-muted: 0.6; /* Still read but not live: stale numbers, a disabled action on the paper toast. */
+
+  /* opacity.dim */
+  --enc-opacity-dim: 0.4; /* A busy meter held still for reduced motion. */
+
+  /* opacity.fill */
+  --enc-opacity-fill: 0.18; /* The tint under a sparkline. */
+
   /* depth.sheet */
   --enc-depth-sheet: 0px -20px 40px -20px var(--enc-color-shadow); /* A sheet casting shadow up onto the screen. */
 
@@ -407,6 +424,9 @@
   --enc-motion-duration-hum: 3200ms; /* Idle hum at rest (phases override it). */
   --enc-motion-duration-shimmer: 1400ms; /* One sweep of a loading skeleton's shimmer (loops). */
   --enc-motion-duration-spin: 800ms; /* One turn of a spinner (loops). */
+  --enc-motion-duration-busy: 1600ms; /* One sweep of a busy meter that has no progress to show (loops). */
+  --enc-motion-duration-dim: 150ms; /* A list dimming while it reloads. */
+  --enc-motion-duration-toast-fade: 200ms; /* A toast behind the front one fading as it leaves. */
   --enc-motion-duration-phase: 8000ms; /* Crossfade when the night changes phase. */
   --enc-motion-duration-done: 2000ms; /* How long Added or Nice! stays. */
   --enc-motion-duration-toast: 5000ms; /* How long a toast with Undo stays. */
@@ -420,7 +440,7 @@
   /* motion.easing */
   --enc-motion-easing-out: cubic-bezier(0.16, 1, 0.3, 1); /* Arrives fast, settles long. Nearly everything. */
   --enc-motion-easing-in: cubic-bezier(0.7, 0, 0.84, 0); /* Only for things switching off. */
-  --enc-motion-easing-hum: cubic-bezier(0.42, 0, 0.58, 1); /* Ease-in-out for the breathing hum. */
+  --enc-motion-easing-hum: cubic-bezier(0.42, 0, 0.58, 1); /* Ease-in-out: the breathing hum, a busy meter's sweep. */
 
   /* motion.beat */
   --enc-motion-beat-default: 500ms; /* One beat at 120 bpm; the app sets 60000 / bpm from the song. */

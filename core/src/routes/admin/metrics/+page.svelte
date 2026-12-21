@@ -545,11 +545,11 @@
 	}
 	/* Dimmed, all but the section error: it is the one line that is current (#4902). */
 	.body > :global(*) {
-		transition: opacity var(--enc-motion-quick, 0s);
+		transition: opacity var(--enc-motion-duration-dim);
 	}
 	/* The numbers are stale; the error and the filters, which still work offline (§5), stay at full opacity. */
 	.body.dim > :global(:not([role='alert'], [data-filter-bar])) {
-		opacity: 0.6;
+		opacity: var(--enc-opacity-muted);
 	}
 	/* The prototype's `.sect` and its header's 3xs inset (admin.css). */
 	.sect {

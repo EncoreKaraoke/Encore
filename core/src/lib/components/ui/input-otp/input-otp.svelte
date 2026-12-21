@@ -18,6 +18,10 @@
 	bind:value={value}
 	data-slot="input-otp"
 	spellcheck={false}
-	class={cn('flex items-center has-disabled:opacity-50', 'disabled:cursor-not-allowed', className)}
+	class={cn(
+		'flex items-center has-disabled:opacity-(--enc-opacity-disabled)',
+		'disabled:cursor-not-allowed',
+		className
+	)}
 	{...restProps}
 />

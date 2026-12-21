@@ -38,7 +38,7 @@
 	thumbPositioning="exact"
 	style="--p: {p}"
 	class={cn(
-		'data-disabled:cursor-not-allowed data-[orientation=vertical]:min-h-tile relative flex w-full touch-none items-center select-none data-disabled:opacity-50 data-[orientation=vertical]:h-full data-[orientation=vertical]:w-auto data-[orientation=vertical]:flex-col',
+		'data-disabled:cursor-not-allowed data-[orientation=vertical]:min-h-tile relative flex w-full touch-none items-center select-none data-disabled:opacity-(--enc-opacity-disabled) data-[orientation=vertical]:h-full data-[orientation=vertical]:w-auto data-[orientation=vertical]:flex-col',
 		className
 	)}
 	{...restProps}
@@ -58,7 +58,7 @@
 			<SliderPrimitive.Thumb
 				data-slot="slider-thumb"
 				index={thumb.index}
-				class="rounded-full block shrink-0 select-none disabled:pointer-events-none disabled:opacity-50 size-[var(--enc-size-tap-min)]"
+				class="rounded-full block shrink-0 select-none disabled:pointer-events-none disabled:opacity-(--enc-opacity-disabled) size-[var(--enc-size-tap-min)]"
 			/>
 		{/each}
 	{/snippet}

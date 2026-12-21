@@ -22,7 +22,7 @@
 </script>
 
 <div
-	class={cn('group/native-select relative w-full has-[select:disabled]:opacity-50', className)}
+	class={cn('group/native-select relative w-full has-[select:disabled]:opacity-(--enc-opacity-disabled)', className)}
 	data-slot="native-select-wrapper"
 	data-size={size}
 >

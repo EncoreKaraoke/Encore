@@ -591,7 +591,7 @@
 		font-weight: var(--enc-font-weight-semibold);
 	}
 	.hid .tx small {
-		line-height: 1.35;
+		line-height: var(--enc-font-line-height-hint);
 	}
 	.item .tx small {
 		font-size: var(--enc-font-size-phone-small);

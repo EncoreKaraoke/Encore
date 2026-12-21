@@ -230,7 +230,7 @@
 		font-size: var(--enc-font-size-phone-small);
 		font-weight: var(--enc-font-weight-bold);
 		font-stretch: condensed;
-		line-height: 1.1;
+		line-height: var(--enc-font-line-height-sign);
 		text-decoration: none;
 	}
 	.party:hover {

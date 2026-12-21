@@ -164,7 +164,7 @@
 		box-shadow: var(--enc-depth-toast);
 		font-family: var(--enc-font-family-body);
 		font-size: var(--enc-font-size-phone-body);
-		font-weight: 600;
+		font-weight: var(--enc-font-weight-semibold);
 		/* Not sonner's inherited `anywhere`, which let the message's width ignore its words (#5222). */
 		overflow-wrap: break-word;
 		animation: enc-toast-rise var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
@@ -211,7 +211,7 @@
 		align-items: center;
 		gap: var(--enc-space-2xs);
 		font-size: var(--enc-font-size-phone-small);
-		font-weight: 400;
+		font-weight: var(--enc-font-weight-regular);
 	}
 	/* Its TV line too, under the message (app.js `.tt`). */
 	.msg:has(> .head > :global(.icon)) > .tv {
@@ -232,12 +232,12 @@
 		color: var(--enc-color-text-primary);
 		font-family: var(--enc-font-family-sign);
 		font-size: var(--enc-font-size-phone-label);
-		font-weight: 700;
+		font-weight: var(--enc-font-weight-bold);
 		text-decoration: underline;
 		text-underline-offset: 0.2em;
 	}
 	.act:disabled {
-		opacity: 0.6;
+		opacity: var(--enc-opacity-muted);
 	}
 	@keyframes enc-toast-rise {
 		from {

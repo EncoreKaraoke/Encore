@@ -665,7 +665,7 @@
 	.tx > small {
 		contain: inline-size;
 		font-size: var(--enc-font-size-phone-small);
-		line-height: 1.35;
+		line-height: var(--enc-font-line-height-hint);
 		color: var(--enc-color-text-secondary);
 	}
 	.end {
@@ -922,7 +922,7 @@
 		border-radius: 50%;
 		border: var(--enc-border-line) solid var(--enc-color-border-strong);
 		border-top-color: var(--enc-color-accent-add);
-		animation: spin 0.8s linear infinite;
+		animation: spin var(--enc-motion-duration-spin) linear infinite;
 	}
 	@keyframes spin {
 		to {

@@ -311,7 +311,7 @@
 		height: var(--enc-size-icon-sm);
 	}
 	.head :global(.x:disabled) {
-		opacity: 0.5;
+		opacity: var(--enc-opacity-disabled);
 	}
 	/* The subtitle is bits-ui's element, so the rule is global: its own class keeps it to this sheet's subtitle, never
 	   a page's `.sub`. */

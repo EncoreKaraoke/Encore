@@ -58,11 +58,7 @@
 		background: var(--enc-color-accent-add);
 	}
 	[data-k='striped'] {
-		background: repeating-linear-gradient(
-			135deg,
-			var(--enc-color-status-error-fg) 0 0.2rem,
-			var(--enc-color-status-error-plate) 0.2rem 0.4rem
-		);
+		background: var(--enc-pattern-failed);
 	}
 	i {
 		position: absolute;

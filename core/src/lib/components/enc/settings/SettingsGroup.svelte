@@ -100,7 +100,7 @@
 		border-style: dashed;
 	}
 	.dimmed > :global(:not(:first-child)) {
-		--enc-color-text-primary: var(--enc-color-paper-smoke);
-		--enc-color-text-secondary: var(--enc-color-paper-haze);
+		--enc-color-text-primary: var(--enc-color-text-dimmed-primary);
+		--enc-color-text-secondary: var(--enc-color-text-dimmed-secondary);
 	}
 </style>
