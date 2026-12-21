@@ -4,7 +4,9 @@
 // toasts send a line Undo through it.
 import { openParty, type PartyClient } from '$lib/party/client';
 import { createCoalescer } from '$lib/party/coalesce';
-import { forgetRoomOps, OpQueue, QUEUE_KEY } from '$lib/party/ops';
+import { OpQueue } from '$lib/party/ops';
+import { forgetRoomOps, QUEUE_KEY } from '$lib/party/op-store';
+import { opWords } from './op-words';
 import { forgetSessionPages } from '$lib/sw-policy';
 import { party } from '$lib/party/store.svelte';
 import { buzzYouUp } from '$lib/client/turn/buzz.svelte';
@@ -151,6 +153,7 @@ export function connectParty(holdOffline = false, keepClock = false): PartyClien
 		// A toast that names the store's new state (G-05's place) waits out the delta batches behind its ack: the
 		// server's per socket (D-02, 250 ms) and this page's (250 ms). The tick shows at once; the toast follows.
 		settleMs: 2 * COALESCE_MS + 200,
+		words: opWords,
 		sink: {
 			undo: (message, token, o) => toast.undo(message, { kind: 'line', token, onStage: party.now?.turnId ?? null }, o),
 			fail: (message) => toast.fail(message),

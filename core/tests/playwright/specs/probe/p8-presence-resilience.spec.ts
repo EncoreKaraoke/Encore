@@ -496,11 +496,11 @@ test('a queue-add taken while the socket is severed reconciles on reconnect', as
 			toastSaying(origin!.page, 'Saved on this phone'),
 			'the offline tap did not say it was kept on this phone'
 		).toBeVisible();
-		// `enc-ops` is QUEUE_KEY in src/lib/party/ops.ts.
+		// `enc-ops` is QUEUE_KEY in src/lib/party/op-store.ts.
 		const kept = await origin!.page.evaluate(() =>
 			(JSON.parse(localStorage.getItem('enc-ops') ?? '[]') as { op?: { op?: string } }[]).map((q) => q.op?.op)
 		);
-		expect(kept, 'the offline Add was not kept on the phone — src/lib/party/ops.ts #enqueue').toEqual(['line.add']);
+		expect(kept, 'the offline Add was not kept on the phone — src/lib/party/op-store.ts enqueue').toEqual(['line.add']);
 		// Stay on the songs page: see repair (3), `/line` cannot be reached offline.
 
 		await origin!.context.setOffline(false);

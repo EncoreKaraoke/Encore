@@ -52,7 +52,13 @@ const PARTY_IMPORTS = {
 	patterns: [
 		{ regex: lib('(components|client|admin|tv)'), message: `${AR06}; src/lib/party is UI-free.` },
 		{ regex: lib('server'), message: `${AR06}; src/lib/party is shared with the browser, so no server code.` },
-		{ regex: '^@lucide/svelte/', message: `${AR06}; src/lib/party is UI-free.` }
+		{ regex: '^@lucide/svelte/', message: `${AR06}; src/lib/party is UI-free.` },
+		// The song tags' own words are the one exception: the store builds the song view, and /tv imports the store.
+		{
+			regex: lib('copy(?!/en-song-tags$)'),
+			allowTypeImports: true,
+			message: 'Layers (#5852): the view takes its words from the screen (see OpWords); only screens import $lib/copy.'
+		}
 	]
 };
 

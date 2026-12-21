@@ -360,7 +360,7 @@ test.describe('previewed', () => {
 		await expect(page.locator(TOAST)).toContainText('Saved on this phone');
 		await expect(page.locator(ROWS)).toHaveCount(3);
 		expect(puts).toEqual([]);
-		// It waits on the shared own-edit queue (`enc-ops`, QUEUE_KEY in src/lib/party/ops.ts), for this list's items,
+		// It waits on the shared own-edit queue (`enc-ops`, QUEUE_KEY in src/lib/party/op-store.ts), for this list's items,
 		// and the retired page-only store is gone (#5292, #5315).
 		const queued = await page.evaluate(() => JSON.parse(localStorage.getItem('enc-ops') ?? '[]'));
 		expect(queued).toContainEqual(

@@ -3,7 +3,7 @@
 // the last one's, and a copy that isn't theirs is removed. Each function takes the store, so a test passes a fake one;
 // only `forgetThisPhone` reaches localStorage, the op queue and the service worker itself.
 import type { MeView, PlaylistSummary } from '$lib/contract';
-import { forgetQueue } from '$lib/party/ops';
+import { forgetQueue } from '$lib/party/op-store';
 import { forgetSessionPages } from '$lib/sw-policy';
 
 /** Versioned, so a later shape never reads an old one. */

@@ -1,13 +1,15 @@
 import './svelte-module';
 import { expect, test } from 'bun:test';
-import type { QueuedOp } from '$lib/party/ops';
+import type { QueuedOp } from '$lib/party/op-store';
 
 // Two tabs on one phone share the offline queue in localStorage (AR-23). A browser keeps a tab's view of it and
 // syncs the others later, telling them with a `storage` event: a tab that writes from a stale view must not lose
 // the other tab's op.
 
 const { PartyStore } = await import('$lib/party/store.svelte');
-const { OpQueue, QUEUE_KEY } = await import('$lib/party/ops');
+const { OpQueue } = await import('$lib/party/ops');
+const { QUEUE_KEY } = await import('$lib/party/op-store');
+const { opWords } = await import('$lib/client/shell/op-words');
 
 /** One origin's localStorage seen by several tabs: each reads its own view, and `flush` lands the writes in order,
  *  syncs every view to the last one and fires `storage` in the tabs that did not write it. */
@@ -49,7 +51,7 @@ function offlineTab(o: ReturnType<typeof origin>, name: string) {
 	const sink = { undo: () => {}, fail: () => {}, saved: () => {} };
 	let n = 0;
 	const client = { send: () => store.connection === 'online' };
-	const q = new OpQueue({ client, store, sink, storage, newId: () => `${name}-${++n}` });
+	const q = new OpQueue({ client, store, sink, storage, words: opWords, newId: () => `${name}-${++n}` });
 	listen((key) => key === QUEUE_KEY && q.storageChanged());
 	return Object.assign(q, { goOnline: () => (store.connection = 'online') });
 }

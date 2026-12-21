@@ -7,6 +7,7 @@ import type { ServerFrame } from '$lib/contract/socket';
 
 const { PartyStore } = await import('$lib/party/store.svelte');
 const { OpQueue } = await import('$lib/party/ops');
+const { opWords } = await import('$lib/client/shell/op-words');
 
 function harness(connection: 'online' | 'reconnecting') {
 	const store = new PartyStore();
@@ -20,7 +21,14 @@ function harness(connection: 'online' | 'reconnecting') {
 	};
 	const sink = { undo: () => {}, fail: () => {}, saved: () => {} };
 	let n = 0;
-	const q = new OpQueue({ client: { send: () => true }, store, sink, storage, newId: () => `op-${++n}` });
+	const q = new OpQueue({
+		client: { send: () => true },
+		store,
+		sink,
+		storage,
+		words: opWords,
+		newId: () => `op-${++n}`
+	});
 	return { store, q };
 }
 const add = (songId: string) => ({ op: 'line.add', turnId: `t-${songId}`, songId }) as const;
