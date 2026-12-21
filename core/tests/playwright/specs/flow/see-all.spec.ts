@@ -40,22 +40,35 @@ test('G-07 #4913: while a chip reloads, the chips stay mounted and the pressed c
 	const { guest } = await room.open('theo', { guest: '/browse/room', host: '/search', tv: '/tv' });
 	const page = guest.page;
 	const chips = page.locator('[data-region="browse-filters"]');
+	// #6009: a request the service worker makes never meets `page.route`, so the hold held only while the worker was
+	// not yet in charge. The page comes back with none, so the hold always holds.
+	await page.addInitScript(() => {
+		navigator.serviceWorker.register = () => new Promise(() => {});
+	});
+	await page.evaluate(async () => {
+		for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+	});
+	await page.reload();
 	await expect(page.locator('[data-region="browse-list"] [data-song-card="row"]').first()).toBeVisible();
 	let release = () => {};
 	const held = new Promise<void>((r) => (release = r));
-	await page.route(/__data\.json/, async (r) => {
+	let asked = false;
+	// `goto` moves the URL only once the data has come, so the URL is checked after the release.
+	await page.route(/\/browse\/room\/__data\.json\?.*f=ready/, async (r) => {
+		asked = true;
 		await held;
 		await r.continue();
 	});
 	const ready = chips.getByRole('radio', { name: /Ready now/ }).or(chips.getByRole('button', { name: /Ready now/ }));
 	await ready.focus();
 	await page.keyboard.press('Space');
-	await expect(page).toHaveURL(/[?&]f=ready$/);
+	await expect.poll(() => asked, { message: "Ready now's page was asked for" }).toBe(true);
 	// The reload is held: the chips and the rows are still drawn, not S-04's Loading.
 	await expect(chips).toBeVisible();
 	await expect(page.locator('[data-region="browse-list"]')).toBeVisible();
+	await expect(ready).toBeFocused();
 	release();
-	await page.waitForLoadState('networkidle');
+	await expect(page).toHaveURL(/[?&]f=ready$/);
 	await expect(ready).toBeFocused();
 });
 
