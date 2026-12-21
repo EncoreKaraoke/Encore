@@ -3,7 +3,8 @@
 import { test, expect, afterEach } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
-import { RoomRepository, HOST_INVITE_MS } from '$lib/server/rooms/repository';
+import { RoomRepository } from '$lib/server/rooms/repository';
+import { HOST_INVITE_MS } from '$lib/server/rooms/invite-repository';
 import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
 import { PresenceTracker } from '$lib/server/realtime/presence';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
@@ -99,6 +100,9 @@ test('the host invites one person, who alone hears `host.invite`; accepting make
 	// The hand-over keeps the room's locks; the new host holds them.
 	expect(app.rooms.host(app.activeRoomId)).toMatchObject({ by: { singerId: ana.id }, locks: ['skip'] });
 	expect(notices.at(-1)).toMatchObject({ key: 'notice.hostNow', by: { singerId: ana.id } });
+	// The hand-over ends the room's open invite: it is settled, and nothing is pending on either phone.
+	expect(app.rooms.invites.inviteById(inv.id)?.status).toBe('accepted');
+	expect(app.rooms.invites.pendingInvite(app.activeRoomId, app.now())).toBeNull();
 	// Answered once: a second answer is too late.
 	expect((await body(await answer(accept, ana.cookies, inv.id))).code).toBe('invite_expired');
 });
@@ -115,7 +119,7 @@ test('an invite answered after 2 min gets 410 invite_expired, and hosting does n
 	expect(await late.json()).toEqual({ ok: false, code: 'invite_expired', retryable: false });
 	expect((await answer(decline, ana.cookies, inv.id)).status).toBe(410);
 	expect(app.rooms.host(app.activeRoomId)?.by.singerId).toBe(maya.id);
-	expect(app.rooms.inviteById(inv.id)?.status).toBe('expired');
+	expect(app.rooms.invites.inviteById(inv.id)?.status).toBe('expired');
 });
 
 test('a decline leaves the host as they were; only the invitee may answer', async () => {
@@ -131,7 +135,7 @@ test('a decline leaves the host as they were; only the invitee may answer', asyn
 	expect(res.status).toBe(200);
 	expect(await res.json()).toEqual({ ok: true, data: {} });
 	expect(app.rooms.host(app.activeRoomId)?.by.singerId).toBe(maya.id);
-	expect(app.rooms.inviteById(inv.id)?.status).toBe('declined');
+	expect(app.rooms.invites.inviteById(inv.id)?.status).toBe('declined');
 	expect(notices.map((n) => n.key)).toEqual(['notice.host']);
 });
 
@@ -143,7 +147,7 @@ test('a new invite replaces a pending one; the old one can no longer be accepted
 	await take({ cookies: maya.cookies } as never);
 	const first = (await body(await invite(maya.cookies, ana.id))).data!.invite as { id: string };
 	const second = (await body(await invite(maya.cookies, theo.id))).data!.invite as { id: string };
-	expect(app.rooms.inviteById(first.id)?.status).toBe('cancelled');
+	expect(app.rooms.invites.inviteById(first.id)?.status).toBe('cancelled');
 	expect((await answer(accept, ana.cookies, first.id)).status).toBe(410);
 	expect((await answer(accept, theo.cookies, second.id)).status).toBe(200);
 	expect(app.rooms.host(app.activeRoomId)?.by.singerId).toBe(theo.id);
@@ -155,7 +159,7 @@ test('who may invite: the host, or anyone while there is none; never yourself, n
 	const ana = joined(app, 'Ana');
 	// No host: a plain invite to take host.
 	const open = (await body(await invite(ana.cookies, maya.id))).data!.invite as { id: string };
-	expect(app.rooms.inviteById(open.id)?.fromSingerId).toBeNull();
+	expect(app.rooms.invites.inviteById(open.id)?.fromSingerId).toBeNull();
 	expect((await answer(accept, maya.cookies, open.id)).status).toBe(200);
 	expect(app.rooms.host(app.activeRoomId)?.by.singerId).toBe(maya.id);
 	// Now Maya is host: Ana may not hand it over.
@@ -175,8 +179,8 @@ test('a hostless invite ends when someone takes host (#5311); the host leaving v
 	// new host's pending invite.
 	const open = (await body(await invite(ana.cookies, theo.id))).data!.invite as { id: string };
 	await take({ cookies: maya.cookies } as never);
-	expect(app.rooms.inviteById(open.id)?.status).toBe('cancelled');
-	expect(app.rooms.pendingInvite(app.activeRoomId, app.now())).toBeNull();
+	expect(app.rooms.invites.inviteById(open.id)?.status).toBe('cancelled');
+	expect(app.rooms.invites.pendingInvite(app.activeRoomId, app.now())).toBeNull();
 	expect(sent.at(-1)).toEqual([
 		theo.id,
 		{ t: 'event', e: { kind: 'host.invite-cancelled', id: open.id, reason: 'stale', from: { singerId: ana.id } } }
@@ -187,7 +191,7 @@ test('a hostless invite ends when someone takes host (#5311); the host leaving v
 	const inv = (await body(await invite(maya.cookies, ana.id))).data!.invite as { id: string };
 	doLeave(app as unknown as SingersRoomDeps, maya.id);
 	expect(app.rooms.host(app.activeRoomId)).toBeNull();
-	expect(app.rooms.inviteById(inv.id)?.status).not.toBe('pending');
+	expect(app.rooms.invites.inviteById(inv.id)?.status).not.toBe('pending');
 	expect((await answer(accept, ana.cookies, inv.id)).status).toBe(410);
 });
 
@@ -199,7 +203,7 @@ test('an invite to someone who leaves expires', async () => {
 	const inv = (await body(await invite(maya.cookies, ana.id))).data!.invite as { id: string };
 	sent.length = 0;
 	doLeave(app as unknown as SingersRoomDeps, ana.id);
-	expect(app.rooms.inviteById(inv.id)?.status).toBe('expired');
+	expect(app.rooms.invites.inviteById(inv.id)?.status).toBe('expired');
 	expect(app.rooms.host(app.activeRoomId)?.by.singerId).toBe(maya.id);
 	// #4941: the host hears it as an invite that ran out (C-23's "didn't answer" toast); the leaver hears nothing.
 	expect(sent).toEqual([
@@ -227,7 +231,7 @@ test('#4941: an invite whose inviter leaves, stops hosting or is released tells 
 	// Stop being host.
 	let id = await inviteAna();
 	stopHost(app as unknown as SingersRoomDeps, maya.id);
-	expect(app.rooms.inviteById(id)?.status).toBe('cancelled');
+	expect(app.rooms.invites.inviteById(id)?.status).toBe('cancelled');
 	expect(sent).toEqual([stale(id)]);
 	// The admin's release.
 	id = await inviteAna();
@@ -238,7 +242,7 @@ test('#4941: an invite whose inviter leaves, stops hosting or is released tells 
 	id = await inviteAna();
 	doLeave(app as unknown as SingersRoomDeps, maya.id);
 	expect(sent).toEqual([stale(id)]);
-	expect(app.rooms.settleInvite(id, 'expired')).toBe(false);
+	expect(app.rooms.invites.settleInvite(id, 'expired')).toBe(false);
 });
 
 test('admin release clears the host, its locks and invites, and emits notice.release; admin only', async () => {
@@ -259,7 +263,7 @@ test('admin release clears the host, its locks and invites, and emits notice.rel
 	expect(res.status).toBe(200);
 	expect(await res.json()).toEqual({ ok: true, data: {} });
 	expect(app.rooms.host(roomId)).toBeNull();
-	expect(app.rooms.inviteById(inv.id)?.status).toBe('cancelled');
+	expect(app.rooms.invites.inviteById(inv.id)?.status).toBe('cancelled');
 	expect(notices.at(-1)).toMatchObject({ key: 'notice.release', by: { singerId: maya.id } });
 	// Nothing to release: a no-op, no second notice.
 	const count = notices.length;
@@ -278,5 +282,5 @@ test('#4740 review: an invite goes only to someone in the room now, never to a s
 	doLeave(app as unknown as SingersRoomDeps, ana.id);
 	app.singers.endSession(ana.id);
 	expect((await invite(maya.cookies, ana.id)).status).toBe(404);
-	expect(app.rooms.pendingInvite(app.activeRoomId, app.now())).toBeNull();
+	expect(app.rooms.invites.pendingInvite(app.activeRoomId, app.now())).toBeNull();
 });

@@ -1,15 +1,15 @@
 // Room repository: a party is named by an `id` (the internal handle the rest of the rooms chain scopes playback/queue/singers to) and a `code` (short, human-typeable join code, phone/QR). Deliberately minimal and foundational — creates a room and looks one up by code; per-room playback/queue/singer scoping builds ON this table being real. Kept out of $lib/contract on purpose: the wire contract carries no Room today, and room work is scoped not to cross the shared package boundary.
 
 import { randomInt } from 'node:crypto';
-import { and, asc, eq, isNull, ne, or } from 'drizzle-orm';
+import { and, asc, eq, isNull, ne } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { readOnce } from '../db/row-cache';
-import { hostAsks, hostInvites, nights, queueEntries, roomLocks, rooms } from '../db/schema';
+import { nights, queueEntries, roomLocks, rooms } from '../db/schema';
 import { closeEnding, openNight, type OpenNight } from '../nights/open-night-repository';
+import { InviteRepository } from './invite-repository';
 import { ulid, CODE_ALPHABET, CODE_LENGTH } from '../../contract';
 import { ROOM_CONTROLS, type HostState, type PersonRef, type RoomControl } from '../../contract/roles';
 import type { Phase, PhasePending } from '../../contract/state';
-import { fixturesOn } from '../loopback';
 
 // The join-code vocabulary lives in $lib/contract/room-code, so the phone's six-segment entry rejects exactly the characters this server rejects, with no second copy to drift.
 
@@ -41,9 +41,12 @@ export class RoomRepository {
 	#db: DB;
 	/** The clock a write with no time of its own (a phase change) opens the room's night at. */
 	#now: () => number;
+	/** The room's host hand-over invites and asks (`host_invites`, `host_asks`). */
+	readonly invites: InviteRepository;
 	constructor(db: DB, now: () => number = Date.now) {
 		this.#db = db;
 		this.#now = now;
+		this.invites = new InviteRepository(db);
 	}
 
 	/** The whole `rooms` row, kept until a write to `rooms` (db/row-cache.ts): every per-room getter below reads it. */
@@ -260,7 +263,7 @@ export class RoomRepository {
 			this.#setLocks(id, []);
 		});
 		// Every pending hand-over goes with the host (D-02).
-		this.endInvites(id, 'cancelled');
+		this.invites.endInvites(id, 'cancelled');
 	}
 
 	/** The room's open night (#5429), whose row keeps the night's phase, Start, End and One more song. */
@@ -313,71 +316,6 @@ export class RoomRepository {
 	handHost(id: string, singerId: string, now: number): HostState {
 		this.#db.update(rooms).set({ hostSingerId: singerId, hostSince: now }).where(eq(rooms.id, id)).run();
 		return this.host(id)!;
-	}
-
-	/** A new hand-over invite. One per room: a pending one is replaced (it becomes `cancelled`). `from` is null when
-	 *  the room had no host, a plain invite to take it; `askedBy` is who sent it either way. */
-	invite(roomId: string, from: string | null, askedBy: string, to: string, now: number): InviteRow {
-		this.endInvites(roomId, 'cancelled');
-		const row: InviteRow = {
-			id: ulid(now),
-			roomId,
-			fromSingerId: from,
-			askedBy,
-			toSingerId: to,
-			createdAt: now,
-			expiresAt: now + HOST_INVITE_MS,
-			status: 'pending'
-		};
-		this.#db.insert(hostInvites).values(row).run();
-		return row;
-	}
-
-	/** The room's pending, unexpired invite (one per room), which both phones' state is rebuilt from (D-40, AR-04). */
-	pendingInvite(roomId: string, now: number): InviteRow | null {
-		const row = this.#db
-			.select()
-			.from(hostInvites)
-			.where(and(eq(hostInvites.roomId, roomId), eq(hostInvites.status, 'pending')))
-			.all()[0] as InviteRow | undefined;
-		return row && now < row.expiresAt ? row : null;
-	}
-
-	/** Record an ask about `control` unless this person asked about it within `windowMs`. @returns whether it counts. */
-	ask(roomId: string, singerId: string, control: string, now: number, windowMs: number): boolean {
-		const key = and(eq(hostAsks.roomId, roomId), eq(hostAsks.singerId, singerId), eq(hostAsks.control, control));
-		const last = this.#db.select({ at: hostAsks.at }).from(hostAsks).where(key).all()[0];
-		if (last && now - last.at < windowMs) return false;
-		this.#db
-			.insert(hostAsks)
-			.values({ roomId, singerId, control, at: now })
-			.onConflictDoUpdate({ target: [hostAsks.roomId, hostAsks.singerId, hostAsks.control], set: { at: now } })
-			.run();
-		return true;
-	}
-
-	inviteById(id: string): InviteRow | null {
-		return (this.#db.select().from(hostInvites).where(eq(hostInvites.id, id)).all()[0] as InviteRow) ?? null;
-	}
-
-	/** Settle one invite; only a pending one moves. @returns whether it was pending. The read and the write are one
-	 *  synchronous step on bun:sqlite, so two answers cannot both see it pending. */
-	settleInvite(id: string, status: Exclude<InviteStatus, 'pending'>): boolean {
-		if (this.inviteById(id)?.status !== 'pending') return false;
-		this.#db.update(hostInvites).set({ status }).where(eq(hostInvites.id, id)).run();
-		return true;
-	}
-
-	/** End a room's pending invites, or only those to or from `singerId` (who left). */
-	endInvites(roomId: string, status: 'cancelled' | 'expired', singerId?: string): void {
-		const pending = and(eq(hostInvites.roomId, roomId), eq(hostInvites.status, 'pending'));
-		// `asked_by` covers `from_singer_id`: a host's hand-over is asked by that host.
-		const who = singerId ? or(eq(hostInvites.toSingerId, singerId), eq(hostInvites.askedBy, singerId)) : undefined;
-		this.#db
-			.update(hostInvites)
-			.set({ status })
-			.where(who ? and(pending, who) : pending)
-			.run();
 	}
 
 	/** The featured crate (D-09): its id, and the singer who featured it by hand (null: the phase did). */
@@ -493,27 +431,6 @@ export interface StoredPhase {
 	since: number;
 	/** A pick by hand held for the song's end (#5360); null clears it. */
 	held?: PhasePending | null;
-}
-
-/** D-02: a hand-over invite is answered within 2 minutes (R12), or it expires. A fixtures build may shorten it with
- *  `ENCORE_HOST_INVITE_MS`, so C-25's AT-07 probe waits for core's own expiry in seconds (#3744). */
-export const HOST_INVITE_MS =
-	fixturesOn() && Number(process.env.ENCORE_HOST_INVITE_MS) > 0
-		? Number(process.env.ENCORE_HOST_INVITE_MS)
-		: 2 * 60_000;
-
-export type InviteStatus = 'pending' | 'accepted' | 'declined' | 'expired' | 'cancelled';
-
-/** A `host_invites` row. */
-export interface InviteRow {
-	id: string;
-	roomId: string;
-	fromSingerId: string | null;
-	askedBy: string;
-	toSingerId: string;
-	createdAt: number;
-	expiresAt: number;
-	status: InviteStatus;
 }
 
 /** D-19, OD-15: a code expires after this long with nobody here. */

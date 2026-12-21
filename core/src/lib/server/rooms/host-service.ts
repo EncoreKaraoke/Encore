@@ -114,7 +114,8 @@ export function askHost(app: RoomsDeps, singerId: string, control: unknown): Hos
 	if (control !== 'host' && !isControl(control)) return fail(400, 'bad_request');
 	const host = app.rooms.host(app.activeRoomId);
 	if (!host || host.by.singerId === singerId) return fail(403, 'forbidden');
-	if (!app.rooms.ask(app.activeRoomId, singerId, control, app.now(), ASK_COOLDOWN_MS)) return fail(429, 'cooldown');
+	if (!app.rooms.invites.ask(app.activeRoomId, singerId, control, app.now(), ASK_COOLDOWN_MS))
+		return fail(429, 'cooldown');
 	const singer = app.singers.byId(singerId);
 	const by = singer?.personId ? { singerId, personId: singer.personId } : { singerId };
 	app.outbox.toSinger(host.by.singerId, { t: 'event', e: { kind: 'host.asked', by, control: control as AskTarget } });

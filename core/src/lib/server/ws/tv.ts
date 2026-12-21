@@ -37,12 +37,12 @@ export function extraOffReport(evt: Record<string, unknown>): ExtraOffReport | n
 
 /** A removed screen's own sockets are shut out after the toast's Undo window and its grace (#1468). */
 const SHUT_OUT_AFTER_MS = DELETE_UNDO_MS + 2_000;
-export { TV_PING_MS };
 /** #4611: a TV socket that has sent nothing, not even a pong, for this long is gone without a close (a Wi-Fi drop, a
  *  pulled cable). It is dropped, so the seat's gone windows run as they do for a clean close (tv-seat.ts). */
 export const TV_SILENT_MS = 6_000;
 import type { Ws } from './socket-data';
 import { createScreensControl, reloadFrame, TV_PING_MS } from './tv-screens-control';
+export { TV_PING_MS };
 
 type TvEvent = Extract<ClientEvent, { type: `tv:${string}` }>;
 

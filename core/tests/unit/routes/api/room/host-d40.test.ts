@@ -3,7 +3,8 @@
 import { test, expect, afterEach } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
-import { RoomRepository, HOST_INVITE_MS } from '$lib/server/rooms/repository';
+import { RoomRepository } from '$lib/server/rooms/repository';
+import { HOST_INVITE_MS } from '$lib/server/rooms/invite-repository';
 import { PresenceTracker } from '$lib/server/realtime/presence';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { AuthoritativeState } from '$lib/server/state/store';
@@ -135,7 +136,7 @@ test('D-40: the host cancels a pending invite; the invitee hears host.invite-can
 	expect((await call(cancel, { cookies: jar({}) }, 'DELETE', {}, id)).status).toBe(401);
 	expect(await json(await call(cancel, maya, 'DELETE', {}, id))).toEqual({ ok: true, data: {} });
 	expect(eventsTo(sent, ana.id).at(-1)).toEqual({ kind: 'host.invite-cancelled', id });
-	expect(app.rooms.inviteById(id)?.status).toBe('cancelled');
+	expect(app.rooms.invites.inviteById(id)?.status).toBe('cancelled');
 	expect(await json(await call(cancel, maya, 'DELETE', {}, id))).toMatchObject({ code: 'invite_expired' });
 	// A new invite replacing a pending one cancels it to its invitee.
 	const first = (await json(await call(handover, maya, 'POST', { to: ana.id }))).data.invite.id;
@@ -263,7 +264,7 @@ test('D-40: a hostless invite names who sent it on the invitee’s state, and it
 	const maya = joined(app, 'Maya');
 	const ana = joined(app, 'Ana');
 	const inv = (await json(await call(handover, maya, 'POST', { to: ana.id }))).data.invite;
-	expect(app.rooms.inviteById(inv.id)).toMatchObject({ fromSingerId: null, askedBy: maya.id });
+	expect(app.rooms.invites.inviteById(inv.id)).toMatchObject({ fromSingerId: null, askedBy: maya.id });
 	// A reload rebuilds the invitee's sheet from this: it names Maya, not Ana herself.
 	expect(inviteViews(app as never).mine).toEqual({ id: inv.id, from: { singerId: maya.id }, expiresAt: inv.expiresAt });
 	await call(decline, ana, 'POST', {}, inv.id);
@@ -280,5 +281,5 @@ test('#4740 review: whoever sent an invite takes it back, in a room with no host
 	expect((await call(cancel, maya, 'DELETE', {}, id)).status).toBe(403);
 	expect(await json(await call(cancel, ana, 'DELETE', {}, id))).toEqual({ ok: true, data: {} });
 	expect(eventsTo(sent, maya.id).at(-1)).toEqual({ kind: 'host.invite-cancelled', id });
-	expect(app.rooms.inviteById(id)?.status).toBe('cancelled');
+	expect(app.rooms.invites.inviteById(id)?.status).toBe('cancelled');
 });

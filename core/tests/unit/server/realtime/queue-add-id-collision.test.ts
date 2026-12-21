@@ -195,7 +195,7 @@ function playingHarness() {
 		publish: h.deps.publish,
 		presence: { forget: (_id: string) => {} },
 		// A room with no opt-in host (D-02), so Leave ends no hosting and voids no invite.
-		rooms: { host: () => null, pendingInvite: () => null },
+		rooms: { host: () => null, invites: { pendingInvite: () => null } },
 		outbox: quietOutbox(),
 		now: () => 0
 	} as unknown as SingersRoomDeps;
