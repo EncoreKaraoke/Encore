@@ -37,6 +37,7 @@ missing when that word was never published. A song whose truth the corpus marks 
 - Cohere's Jamendo WER is below whisper's;
 - on every scored song, Cohere has no fewer lines on time, no more gross lines and no more missing
   lines than whisper (the owner's rule: Cohere on CUDA must not lower alignment quality);
+- the alignment is judged on at least 2 songs (`MIN_SCORED_SONGS`);
 - the gate fits the card.
 
 The gate is the card's peak during Cohere's pick phase, plus 1.0 GiB of headroom, rounded up to the next
