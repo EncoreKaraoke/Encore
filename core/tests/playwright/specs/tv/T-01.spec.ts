@@ -219,20 +219,22 @@ test('T-01-AT-06: a new code strikes the old one under "Code expired" for 4 s, t
 	try {
 		await settled(tv);
 		const qrBefore = await tv.page.locator('.plate .qr path').getAttribute('d');
-		// #5977: timed from before the load, so before the page sets its 4 s timer. `load`'s own time is when this side
-		// heard the frame, which can come after the page did.
-		const sent = Date.now();
-		const heard = await tv.load('doors', 'T-01/expired');
-		// The load is held short, and so the slack it lends the 4 s below: a strike well under 4 s can't pass.
-		expect(heard - sent).toBeLessThan(250);
+		// #5977: the 4 s is counted on the page's own clock, held still, so a busy runner can neither shorten nor
+		// stretch it: still struck at 3.999 s, the new code at 4 s.
+		await tv.page.clock.install();
+		await tv.page.clock.pauseAt(await tv.page.evaluate(() => Date.now() + 1_000));
+		await tv.load('doors', 'T-01/expired');
 		await expect(attract(tv.page)).toHaveAttribute('data-state', 'expired');
 		// The fixture's expired code is the prototype's, FERN 17 (`EXPIRED_CODE`); the new one is REED 17.
 		await expect(tv.page.locator('.code s')).toHaveText('FERN 17');
 		await expect(tv.page.locator('.ovl')).toHaveText('Code expired');
 		// The old code is shown nowhere else.
 		expect((await tv.page.locator('[data-tv-root]').innerText()).split('FERN 17')).toHaveLength(2);
-		await expect(tv.page.locator('.code')).toHaveText('REED 17', { timeout: 6_000 });
-		expect(Date.now() - sent).toBeGreaterThanOrEqual(4_000);
+		await tv.page.clock.runFor(3_999);
+		await expect(tv.page.locator('.code s')).toHaveText('FERN 17');
+		await tv.page.clock.runFor(1);
+		await expect(tv.page.locator('.code')).toHaveText('REED 17');
+		await tv.page.clock.resume();
 		await expect(attract(tv.page)).toHaveAttribute('data-state', 'default');
 		expect(await tv.page.locator('.plate .qr path').getAttribute('d')).not.toBe(qrBefore);
 		expect(await tv.page.locator('[data-tv-root]').innerText()).not.toContain('PINE 42');
