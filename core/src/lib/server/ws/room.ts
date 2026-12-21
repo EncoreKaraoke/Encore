@@ -1,6 +1,6 @@
 // What every phone and TV socket shares: the D-01 envelope (hello, hb, resync, cmd) and the room broadcast as
 // per-socket deltas with surprise redaction. Ops are `room-ops.ts`, presence `room-presence.ts`, the delta ring and
-// its per-command hold `room-ring.ts`.
+// its per-command hold `room-ring.ts`, and what a viewer's room is `room-view.ts`.
 // See docs/SERVER.md#the-socket-protocol.
 
 import type { Server } from 'bun';
@@ -13,7 +13,6 @@ import { guarded } from '../guarded';
 import {
 	BEAT_REFRESH_MS,
 	broadcastTopicFor,
-	buildRoomSnapshot,
 	cheerCap,
 	createCheers,
 	createFrameCoalescer,
@@ -24,14 +23,10 @@ import {
 	leadInEndsAt,
 	onStageOf,
 	phoneCheers,
-	phoneRoomOf,
 	reconcileOnReady,
 	redactFor,
 	resumeWait,
 	SnapshotPacer,
-	songOverdueOf,
-	StageBeat,
-	StageLyrics,
 	syncEvent,
 	warmLeadIn,
 	youUpPeople,
@@ -41,14 +36,12 @@ import {
 	type Sync
 } from '../realtime';
 import { createRoomTv } from './room-tv';
-import { accountsOf } from '../singers/me';
 import type { PersonRef } from '../../contract/roles';
 
 import { createRoomOps } from './room-ops';
 import { createRoomPresence } from './room-presence';
 import { createRoomRing } from './room-ring';
-import { visualKey } from '../media/paths';
-import { phoneCap } from '../singers/join';
+import { createRoomView } from './room-view';
 import { featureForPhase } from '../crates/featured';
 import { previousCodeOf } from '../tv/tv-snapshot';
 import { phaseAsk } from '../tv/holds';
@@ -56,16 +49,11 @@ import { nextPlayable } from '../rotation';
 import type { FixtureTv } from '../fixture-tv';
 import { diffTv } from '../tv/tv-diff';
 import { createTvNotices } from '../tv/tv-notices';
-import { hostNow } from '../rooms/room-gate';
-import { inviteViews } from '../rooms/handover';
-import { boxWarnings, forGuest } from '../checks/build';
-import { recapNow } from '../nights/recap';
-import { endAfterView, endedView, partyStarted, resumeNightEnd, settleEndAfter } from '../nights/night-end';
+import { resumeNightEnd, settleEndAfter } from '../nights/night-end';
 import { CHECKS_EVERY_MS } from '../checks/service';
 import { showsStartIn, tvShowsIntroIn, type SocketData, type Ws } from './socket-data';
 import type { TvChannel } from './tv';
 import { servedBuild } from '../build-version';
-import { failedTonight } from '../songs/failed-tonight';
 
 // The grace clock starts when a singer's last pending song leaves the queue, so a queue change moves
 // membership as surely as a socket closing. 20s balances timeliness against a per-tick scan.
@@ -133,100 +121,15 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	const presence = createRoomPresence({ app, broadcast, roomChanged, sendEvent });
 	const { sockets: roomSockets, singerSockets, releaseSinger, refreshMembership, youUpMissed } = presence;
 
-	// D-26: the song on stage's beat, read once per song; it goes out with the next broadcast once it is in.
-	const stageBeat = new StageBeat({
-		read: async (id) => {
-			const body = await app.mediaStore.get(visualKey(id));
-			return body ? new Response(body).json() : null;
-		},
-		persist: (m) => app.media.upsert(m),
-		ready: () => broadcast(null)
+	// What a viewer's room is: the facts every snapshot shares and the viewer's redaction (`room-view.ts`).
+	const { stageBeat, stageLyrics, roomFacts, viewOf, asPhone, holdsEnd, holdEnd } = createRoomView({
+		app,
+		tv,
+		presence,
+		broadcast: () => broadcast(null),
+		cheersNow: () => cheersNow(),
+		liveSteps: (id) => liveSteps(id)
 	});
-	const stageLyrics = new StageLyrics(async (ref) => {
-		const body = await app.mediaStore.get(ref);
-		return body ? new Response(body).json() : null;
-	});
-
-	/** What every viewer's snapshot reads alike, read once per broadcast and shared by its sockets (#2315). */
-	type RoomFacts = Omit<Parameters<typeof buildRoomSnapshot>[2], 'viewer'>;
-	function roomFacts(): RoomFacts {
-		const onStage = state.entries.find((e) => e.id === state.playback.currentEntryId);
-		const onStageMedia = onStage ? app.mediaById.get(onStage.mediaId) : undefined;
-		stageBeat.load(onStageMedia);
-		stageLyrics.load(onStageMedia);
-		// The totals and each phone's own songs (D-17). Away people are still in the room, so going away moves no recap
-		// (one delta per here/away move, D-20).
-		const { here, away } = presence.membership();
-		const recap = recapNow(app, here.length + away.length);
-		// Read once per song per broadcast: every socket's view asks the same question.
-		const failed = new Map<string, boolean>();
-		const songFailed = (id: string) => failed.get(id) ?? failed.set(id, failedTonight(app, id)).get(id)!;
-		// #5160: the box's whole line read once, on the first turn that asks.
-		let ready: ReturnType<EncoreApp['workerHub']['readyIn']> | undefined;
-		const readyOf = (id: string) => (ready ??= app.workerHub.readyIn()).get(id);
-		const late = new Map<string, boolean>();
-		const songOverdue = (id: string) =>
-			late.get(id) ?? late.set(id, songOverdueOf(liveSteps(id), readyOf(id))).get(id)!;
-		return {
-			songFailed,
-			songOverdue,
-			songReadySec: (id) => readyOf(id)?.sec ?? null,
-			roomId: app.activeRoomId,
-			nightId: app.nights.nightOf(app.activeRoomId, app.now()),
-			code: app.rooms.byId(app.activeRoomId)?.code ?? '',
-			tvStatus: tv.status(),
-			screens: app.screens?.screens() ?? [],
-			canKey: tv.canKey(),
-			keyUnmade: (id, key) => app.workerHub.keyUnmade(id, key),
-			leadIn: leadInEndsAt({ state }) !== null,
-			calling: presence.calling(),
-			now: app.now(),
-			positionAt: state.positionAt,
-			headRev: state.headRev,
-			cheers: cheersNow(),
-			awaySince: (id) => app.presence.awaySinceOf(id, app.now()),
-			// A turn's row is written just after its handoff frame; recordTurn broadcasts again once it is.
-			sungTonight: (id) => app.nights.finishedBy(id, () => app.singers.byId(id)?.personId ?? null),
-			recap: recap.recap,
-			tonight: recap.mine,
-			cap: phoneCap(app),
-			host: hostNow(app),
-			phase: app.phases.view(),
-			featuredCrateId: app.rooms.featured(app.activeRoomId).crateId,
-			cratesRev: app.cratesRev ?? 0,
-			boxAdmin: app.people.adminName(),
-			handover: inviteViews(app),
-			beat: (id, positionSec) => stageBeat.of(id, positionSec),
-			// shortcut: no socket is an admin's until the admin channel (D-45, ENC-API-092), so every socket gets the
-			// guest copy; the admin reads the details from GET /api/room/checks.
-			checks: forGuest(app.checks.list()),
-			boxWarnings: boxWarnings(app.checks.list(), { canMake: app.workerHub.canMake() }),
-			ended: endedView(app),
-			account: accountsOf(app, () => [...roomSockets].flatMap((ws) => (ws.data.singerId ? [ws.data.singerId] : []))),
-			started: partyStarted(app),
-			endAfter: endAfterView(app)
-		};
-	}
-
-	/** The room as `viewer` may see it: today's state through the same redaction the old wire uses. A broadcast hands
-	 *  every socket the same `facts`; a lone read (a hello, the TV page) reads its own. */
-	function viewOf(viewer: string | undefined, sync: Sync, facts: RoomFacts = roomFacts()): RoomSnapshot {
-		const seen = redactFor(sync, state.entries, viewer, app.mediaById)[0] as Sync;
-		return buildRoomSnapshot(seen, state.playback, { ...facts, viewer });
-	}
-	/** Fixture builds only (#5184): singers whose phones don't hear the night end until their next API write, so a
-	 *  probe can tap Leave on a phone that missed it. Only the fixture door (dev/fixture-route.ts, which only a fixture
-	 *  build contains) fills it, so everywhere else it stays empty. */
-	const endHeld = new Set<string>();
-	const holdsEnd = (ws?: Ws) => !!ws?.data.singerId && endHeld.has(ws.data.singerId);
-	/** The room a phone is sent (`phoneRoomOf`); a TV's keeps each burst's `by` for T-04's lane. */
-	const asPhone = (room: RoomSnapshot, ws?: Ws): PhoneRoom =>
-		phoneRoomOf(room, { isAdmin: ws?.data.isAdmin, endHeld: holdsEnd(ws) });
-	const holdEnd: RoomOutbox['holdEnd'] = (singerId, held) => {
-		if (held) endHeld.add(singerId);
-		// Let through: the next broadcast's diff from the held view sends this phone what it missed.
-		else if (endHeld.delete(singerId)) broadcast(null);
-	};
 
 	// The song on now's reactions (D-06). One tally for the room: a second tab of the same person adds nothing.
 	const cheers = createCheers(() => app.now());
