@@ -222,7 +222,9 @@ test('T-01-AT-06: a new code strikes the old one under "Code expired" for 4 s, t
 		// #5977: timed from before the load, so before the page sets its 4 s timer. `load`'s own time is when this side
 		// heard the frame, which can come after the page did.
 		const sent = Date.now();
-		await tv.load('doors', 'T-01/expired');
+		const heard = await tv.load('doors', 'T-01/expired');
+		// The load is held short, and so the slack it lends the 4 s below: a strike well under 4 s can't pass.
+		expect(heard - sent).toBeLessThan(250);
 		await expect(attract(tv.page)).toHaveAttribute('data-state', 'expired');
 		// The fixture's expired code is the prototype's, FERN 17 (`EXPIRED_CODE`); the new one is REED 17.
 		await expect(tv.page.locator('.code s')).toHaveText('FERN 17');

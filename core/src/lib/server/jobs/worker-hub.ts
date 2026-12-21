@@ -673,6 +673,12 @@ export class WorkerHub {
 	#onHello(msg: Extract<WorkerMessage, { type: 'worker:hello' }>): void {
 		const before = this.#offered();
 		const lanes = workerLanes(msg.lanes, 1);
+		const profile = workerProfile(msg);
+		// An engine core has no name for is left off its attempts, so say so rather than lose it unseen.
+		if (msg.asrEngine != null && profile.asrEngine === undefined)
+			console.warn(
+				`[hub] worker ${msg.workerId} names an ASR engine core does not know: ${String(msg.asrEngine).slice(0, 40)}, not recorded`
+			);
 		const session = this.#d.registry.hello(
 			msg.workerId,
 			msg.capabilities,
@@ -680,7 +686,7 @@ export class WorkerHub {
 			msg.version,
 			this.#d.now(),
 			msg.host,
-			workerProfile(msg),
+			profile,
 			workerNotes(msg.warnings),
 			lanes,
 			helloProtocol(msg.protocol)

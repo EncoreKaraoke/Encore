@@ -23,7 +23,7 @@ from dataclasses import dataclass, field, replace
 from urllib.parse import urlsplit
 
 from encore_worker.host import ffmpeg, overrides
-from encore_worker.host.hardware import beside_python
+from encore_worker.host.hardware import ASR_ENGINES, AsrEngineName, asr_engine, beside_python
 
 #: The containers `adapters/encode.py` WRITES, which is all a publish may be named: `keys.KNOWN_STEM_EXTS`'s
 #: `m4a` and `wav` are older rows' only (#4738). FLAC alone, for sync: AAC's priming would shift one stem
@@ -95,11 +95,6 @@ BACKENDS = ("torch", "mlx")
 
 #: Whisper checkpoints the ASR fallback may load. A job may not name an arbitrary model.
 ASR_MODELS = ("tiny", "base", "small", "medium", "large-v2", "large-v3")
-
-#: The ASR engines `ENCORE_ASR_ENGINE` may name. `whisper` runs `asr_model`'s checkpoint; `cohere` runs Cohere
-#: Transcribe 2.0 in its place and keeps that whisper checkpoint for the languages Cohere does not read
-#: (`adapters.ml.CohereTranscriber`). Unset, `hardware.resolve_asr_engine` picks from the box's RAM (#5700).
-ASR_ENGINES = ("whisper", "cohere")
 
 #: CTranslate2 compute types `ENCORE_ASR_COMPUTE` may name. `int8` is faster on CPU but unmeasured against the
 #: alignment corpus, so it is never the auto pick.
@@ -222,7 +217,7 @@ class Config:
     asr_model: str = "base"
     #: The engine behind the default ASR (`ENCORE_ASR_ENGINE`, one of `ASR_ENGINES`); None means
     #: `hardware.resolve_asr_engine` picks at boot. A job naming another whisper checkpoint gets whisper.
-    asr_engine: str | None = None
+    asr_engine: AsrEngineName | None = None
     #: whisper's CTranslate2 compute type (`ENCORE_ASR_COMPUTE`); unset means float16 on CUDA, else float32.
     asr_compute: str | None = None
     #: CTranslate2's threads for whisper (`ENCORE_ASR_THREADS`); unset means `hardware.resolve_asr_threads`.
@@ -362,10 +357,11 @@ class Config:
                 f"Expected one of {', '.join(ASR_MODELS)}."
             )
 
-        engine = (optional("ENCORE_ASR_ENGINE") or "").lower() or None
-        if engine is not None and engine not in ASR_ENGINES:
+        named = (optional("ENCORE_ASR_ENGINE") or "").lower() or None
+        engine = asr_engine(named) if named is not None else None
+        if named is not None and engine is None:
             raise ConfigError(
-                f"ENCORE_ASR_ENGINE={engine!r} is not an ASR engine this worker runs. "
+                f"ENCORE_ASR_ENGINE={named!r} is not an ASR engine this worker runs. "
                 f"Expected one of {', '.join(ASR_ENGINES)}, or leave it unset to pick from the RAM."
             )
 

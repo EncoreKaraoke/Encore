@@ -18,7 +18,7 @@ import pytest
 
 from encore_worker.host import config, hardware
 from encore_worker.protocol import frames as f
-from encore_worker.protocol.vocabulary import Stage
+from encore_worker.protocol.vocabulary import AsrEngineName, Stage
 
 CORE_FIXTURE = "tests/unit/contract/worker-wire.core.json"
 WORKER_FIXTURE = "tests/unit/contract/worker-wire.worker.json"
@@ -139,7 +139,7 @@ def dump_lists() -> str:
     core's `worker-lists.test.ts` holds its copies to these, so one side adding a name reds CI."""
     lists = {
         "asrComputeTypes": list(config.ASR_COMPUTE_TYPES),
-        "asrEngines": list(config.ASR_ENGINES),
+        "asrEngines": list(hardware.ASR_ENGINES),
         "handSettings": list(config.HAND_SETTINGS),
     }
     return json.dumps(lists, indent="\t", sort_keys=True) + "\n"
@@ -149,6 +149,11 @@ def test_the_lists_fixture_is_the_worker_own_lists() -> None:
     assert _core_file(LISTS_FIXTURE).read_text(encoding="utf-8") == dump_lists(), (
         "regenerate: cd worker && .venv/bin/python -m tests.test_wire_contract"
     )
+
+
+def test_the_wire_names_the_engines_the_host_runs() -> None:
+    # `host` may not import `protocol`, so hello's engine type is a copy of `hardware`'s, held equal here.
+    assert typing.get_args(AsrEngineName) == hardware.ASR_ENGINES
 
 
 def test_hand_settings_are_every_name_hand_set_can_report() -> None:
