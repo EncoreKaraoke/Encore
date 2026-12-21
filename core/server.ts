@@ -17,7 +17,7 @@ import { stateDirProblems } from './src/lib/server/state-dirs';
 import { mediaStoreProblem } from './src/lib/server/media/store-problem';
 import { getApp } from './src/lib/server/app';
 import { socketCaller } from './src/lib/server/http/caller';
-import { isForeignRoom, broadcastTopicFor } from './src/lib/server/realtime/room-scope';
+import { isForeignRoom, broadcastTopicFor } from './src/lib/server/realtime';
 import { tvRoomId } from './src/lib/server/rooms/tv-room';
 import { tvIdOf, readTvScreen } from './src/lib/server/rooms/tv-seat';
 import { parseTvShow } from './src/lib/server/rooms/tv-screens';

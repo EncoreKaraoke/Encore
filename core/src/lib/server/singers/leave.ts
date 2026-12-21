@@ -2,9 +2,8 @@
 
 import type { SingersDeps, SingersRoomDeps } from './deps';
 import type { QueueEntry, QueueOp } from '../../contract';
-import { QUEUE_CHANGED } from '../realtime/hub';
 import { isTerminal } from '../../contract';
-import { emitNowPlaying, endStage } from '../realtime/player';
+import { QUEUE_CHANGED, emitNowPlaying, endStage } from '../realtime';
 import { voidInvites } from '../rooms/handover';
 import type { StoredSinger } from './repository';
 

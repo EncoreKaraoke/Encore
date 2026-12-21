@@ -14,8 +14,8 @@ import {
 import type { HistoryOwner } from '../nights/repository';
 import { matchesQuery } from '../media/readiness';
 import { originKey, searchOnline, type OnlineDeps } from '../media/online-search';
-import { songOf } from '../realtime/room-snapshot';
-import { secretMediaFor } from '../realtime/surprise';
+import { songOf } from './song-of';
+import { secretMediaFor } from '../realtime';
 import { heldWithoutMaker } from './held';
 import { ROOM_LOVES_WINDOW_MS } from '../shelves/shelves';
 import { failedTonight } from './failed-tonight';

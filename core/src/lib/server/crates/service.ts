@@ -3,8 +3,8 @@
 import type { CratesDeps } from './deps';
 import type { Crate, CrateItem, CrateItemsOp, CrateSummary, PersonRef, Phase, Song } from '../../contract';
 import { MAX_ADD_MANY } from '../../contract/crates';
-import { songOf } from '../realtime/room-snapshot';
-import { secretMediaFor } from '../realtime/surprise';
+import { songOf } from '../songs/song-of';
+import { secretMediaFor } from '../realtime';
 import { heldWithoutMaker } from '../songs/held';
 import { withArt } from '../songs/art';
 import { perApp } from '../per-app';

@@ -11,7 +11,7 @@ import { Q_MAX } from '$lib/server/songs/catalog';
 import { searchOnline } from '$lib/server/media/online-search';
 import { partitionSearch } from '$lib/server/media/readiness';
 import type { Media } from '$lib/contract';
-import { secretMediaFor } from '$lib/server/realtime/surprise';
+import { secretMediaFor } from '$lib/server/realtime';
 import { minutesLeft } from '$lib/on-deck';
 import { fail, takeSearch } from '$lib/server/songs/http';
 

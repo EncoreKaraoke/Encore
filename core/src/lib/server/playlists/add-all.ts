@@ -11,7 +11,7 @@ import {
 } from '../../contract';
 import type { EncoreApp } from '../app';
 import { countInFlightProcesses, maxProcessesPerSinger, processState } from '../jobs/process';
-import { handleQueueCommand } from '../realtime/hub';
+import { handleQueueCommand } from '../realtime';
 import { bansOf } from '../banned';
 import type { PlaylistRow } from './repository';
 import { libraryFor, origin } from './service';

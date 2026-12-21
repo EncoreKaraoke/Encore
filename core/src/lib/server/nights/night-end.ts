@@ -10,8 +10,7 @@ import type { EndAfterState, EndedState, EndNightResult, EndWhen } from '../../c
 import type { ErrorCode } from '../../contract/errors';
 import type { EncoreApp } from '../app';
 import type { NightEndDeps } from './deps';
-import { QUEUE_CHANGED } from '../realtime/hub';
-import { endStage, reconcileOnReady } from '../realtime/player';
+import { QUEUE_CHANGED, endStage, reconcileOnReady } from '../realtime';
 import { rotateRoomCode } from '../rooms/code';
 import { forgetRemovals } from '../singers/remove';
 import { featureForPhase, unfeatureHand } from '../crates/featured';

@@ -2,7 +2,8 @@
 // screens and the TV read; with no maker a song still to be made is `held`. Before, both read `prep` / `preparing`.
 import { expect, test } from 'bun:test';
 import { EMPTY_SONG_PROFILE, type Media, type PlaybackState, type QueueEntry } from '$lib/contract';
-import { buildRoomSnapshot, songOf, type RoomFacts, type Sync } from '$lib/server/realtime/room-snapshot';
+import { buildRoomSnapshot, type RoomFacts, type Sync } from '$lib/server/realtime/room-snapshot';
+import { songOf } from '$lib/server/songs/song-of';
 import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
 import { nextUpOf } from '$lib/party/derive';
 import { factsFor, nothingSung, WARMUP } from './room-facts';

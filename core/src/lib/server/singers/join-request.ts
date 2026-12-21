@@ -15,7 +15,7 @@ import { fixturesBuilt, isLoopbackAddress } from '../loopback';
 import { perApp } from '../per-app';
 import { rotateDevice } from '../people/keep';
 import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE } from '../people/repository';
-import { meViewOf } from '../realtime/room-snapshot';
+import { meViewOf } from '../realtime';
 import { inviteViews } from '../rooms/handover';
 import { hostNow } from '../rooms/room-gate';
 import type { Room } from '../rooms/repository';

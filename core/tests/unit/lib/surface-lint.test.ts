@@ -186,6 +186,24 @@ describe('#5852 layers, as errors in bun run lint', () => {
 		const contract = svelte("import type { Phase } from '$lib/contract';");
 		expect(ids('src/lib/client/drawer/PartyNowCard.svelte', contract)).toEqual([]);
 	});
+	test('outside realtime/, server code reads the room through the realtime facade, types too', () => {
+		expect(ids('src/lib/server/media/x.ts', "import { endStage } from '../realtime/player';")).toEqual(E);
+		expect(ids('src/lib/server/ws/x.ts', "import type { HubDeps } from '../realtime/hub';")).toEqual(E);
+		expect(ids('src/routes/api/x/+server.ts', "import { phaseState } from '$lib/server/realtime/phases';")).toEqual(E);
+		expect(ids('src/lib/server/media/x.ts', "import { endStage } from '../realtime';")).toEqual([]);
+		expect(ids('src/routes/api/x/+server.ts', "import { phaseState } from '$lib/server/realtime';")).toEqual([]);
+		expect(ids('src/lib/server/realtime/x.ts', "import { endStage } from './player';")).toEqual([]);
+		// Still-listed: Playwright loads it under Node, where the facade's bun:sqlite cannot load.
+		const deep = "import { lyricsUrlOf } from '../realtime/room-turns';";
+		expect(ids('src/lib/server/tv/tv-snapshot.ts', deep)).toEqual([]);
+	});
+	test('a file directly under server/ reads `./realtime`, not `./realtime/<module>`, but the composition root', () => {
+		expect(ids('src/lib/server/x.ts', "import { publishQueue } from './realtime/player';")).toEqual(E);
+		expect(ids('src/lib/server/x.ts', "import type { HubDeps } from './realtime/hub';")).toEqual(E);
+		expect(ids('src/lib/server/x.ts', "import { publishQueue } from './realtime';")).toEqual([]);
+		for (const file of ['compose.ts', 'app-wiring.ts', 'app-type.ts'])
+			expect(ids(`src/lib/server/${file}`, "import type { HubDeps } from './realtime/hub';"), file).toEqual([]);
+	});
 	test('the repo config that bun run lint uses has the layer as an error', async () => {
 		const eslint = new ESLint({ cwd: core });
 		const cfg = await eslint.calculateConfigForFile(resolve(core, 'src/lib/client/host/LockedSheet.svelte'));

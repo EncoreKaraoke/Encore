@@ -32,8 +32,11 @@ import { ROOM_CONTROLS } from '../../contract/roles';
 import { nextUpOf } from '../../party/derive';
 import { joinAddressLabel } from '../../tv/join-address';
 import { isUnreachableJoinOrigin } from '../loopback';
-import { firstNameOf, songOf } from '../realtime/room-snapshot';
+// Deep on purpose (still-listed in eslint-surfaces.mjs): Playwright imports this file under Node, and the realtime
+// facade would load op-store's bun:sqlite with it.
+import { firstNameOf } from '../realtime/room-snapshot';
 import { lyricsUrlOf } from '../realtime/room-turns';
+import { songOf } from '../songs/song-of';
 import { scene, scenePayload, type PayloadFacts, type SceneInput } from './scene';
 import { makingTurnOf, type MakingFacts } from './making';
 import { playableMadeKey } from '../media/made-keys';

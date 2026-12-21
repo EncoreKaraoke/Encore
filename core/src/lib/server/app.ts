@@ -5,7 +5,7 @@ import type { EncoreApp } from './app-type';
 import { deleteSongNow, roomSyncOf, serverHub } from './app-wiring';
 import { composeApp } from './compose';
 import { queueIdle } from './media/up-for-grabs';
-import { publishQueue } from './realtime/player';
+import { publishQueue } from './realtime';
 import { mergeSongs } from './media/same-song';
 import type { ServerEvent } from '../contract';
 

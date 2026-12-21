@@ -5,7 +5,7 @@ import { EMPTY_SONG_PROFILE, type Media, type QueueEntry } from '$lib/contract';
 import type { HubDeps } from '$lib/server/realtime/hub';
 import { createPlayback } from '$lib/server/realtime/playback-cmd';
 import { reconcileOnReady } from '$lib/server/realtime/player';
-import { songOf } from '$lib/server/realtime/room-snapshot';
+import { songOf } from '$lib/server/songs/song-of';
 import { createSigner } from '$lib/server/signed-token';
 import { AuthoritativeState } from '$lib/server/state/store';
 

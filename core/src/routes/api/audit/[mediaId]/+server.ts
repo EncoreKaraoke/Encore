@@ -9,7 +9,7 @@ import { getApp } from '$lib/server/app';
 import { can } from '$lib/server/capabilities';
 import { latestLyricsNote } from '$lib/server/media/admin-library';
 import { groupProcesses } from './audit-shape';
-import { secretMediaFor } from '$lib/server/realtime/surprise';
+import { secretMediaFor } from '$lib/server/realtime';
 
 export const GET: RequestHandler = async ({ params, locals }) => {
 	const app = getApp();

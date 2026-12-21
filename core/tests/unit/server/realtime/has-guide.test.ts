@@ -2,7 +2,7 @@
 // separated before the guide mix existed has a vocals stem but no guide, so the sheet shows Guide off.
 import { expect, test } from 'bun:test';
 import { EMPTY_SONG_PROFILE, hasGuidingTrack, type Media } from '$lib/contract';
-import { songOf } from '$lib/server/realtime/room-snapshot';
+import { songOf } from '$lib/server/songs/song-of';
 
 const media = (over: Partial<Media>): Media => ({
 	id: 'm1',

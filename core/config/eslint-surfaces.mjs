@@ -260,6 +260,26 @@ const LAYER_RULES = [
 				message: `${LAYERS}: the contract is the bottom layer and imports nothing above it.`
 			}
 		]
+	},
+	{
+		// Server code outside realtime/ reads the room through one facade, types too; `../realtime` itself passes.
+		name: 'realtime',
+		files: ['src/lib/server/**', 'src/routes/**/*.ts'],
+		ignores: ['src/lib/server/realtime/**'],
+		still: [
+			// tv-snapshot.ts: Playwright imports it under Node, and the facade reaches bun:sqlite via op-store -> db/index.
+			'src/lib/server/tv/tv-snapshot.ts',
+			// The composition root: these wire realtime's internals together, and nothing else may.
+			'src/lib/server/compose.ts',
+			'src/lib/server/app-wiring.ts',
+			'src/lib/server/app-type.ts'
+		],
+		patterns: [
+			{
+				regex: '^(\\$lib/server/|\\./|(\\.\\./)+(server/)?|.*/lib/server/)realtime/',
+				message: `${LAYERS}: outside realtime/, import the room from the realtime facade (realtime/index.ts).`
+			}
+		]
 	}
 ];
 const layerBlock = (level, { name, files, ignores = [], patterns }, still = []) => ({

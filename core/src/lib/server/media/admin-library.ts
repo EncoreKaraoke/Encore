@@ -11,7 +11,7 @@ import {
 	type Media,
 	type SongAdminState
 } from '../../contract';
-import { songOf } from '../realtime/room-snapshot';
+import { songOf } from '../songs/song-of';
 import { matchesQuery, readinessOf } from './readiness';
 
 export const LIBRARY_PAGE_SIZE = 50;

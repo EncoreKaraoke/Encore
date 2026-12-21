@@ -10,7 +10,7 @@ import { takeWrite } from '$lib/server/http/with-caller';
 import { BUCKET_REFILL_MS } from '$lib/server/people/accounts';
 import { codePoints } from '$lib/server/secret-text';
 import { missingSong } from '$lib/server/songs/http';
-import { secretMediaFor } from '$lib/server/realtime/surprise';
+import { secretMediaFor } from '$lib/server/realtime';
 
 export const POST: RequestHandler = async ({ request, locals, params }) => {
 	const app = getApp();

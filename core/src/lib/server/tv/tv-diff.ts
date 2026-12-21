@@ -2,7 +2,7 @@
 // server.ts reaches this.
 
 import type { TvDelta, TvSnapshot } from '../../contract/state';
-import { jumped } from '../realtime/playhead-jump';
+import { jumped } from '../realtime';
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 // As `playback` on the phones' channel: the playhead's own ticks move no delta; a seek does (`jumped`).
