@@ -881,16 +881,24 @@ def cohere_language(language: str | None) -> str | None:
 
 
 class CohereTranscriber:
-    """`Transcriber` over Cohere Transcribe 2.0 on the CPU (#5700), with whisper beside it for what Cohere
-    cannot do: a song with no language is DETECTED by whisper first (docs/arch/04-alignment.md §9), and a
-    language outside `COHERE_LANGUAGES` is whisper's to transcribe. Decoded in `COHERE_WINDOW_SEC` windows,
-    one segment each, as whisper's VAD blobs are; the align step re-lineates and times the words."""
+    """`Transcriber` over Cohere Transcribe 2.0 (#5700): float32 on the CPU, float16 on a CUDA card
+    (#4679), with whisper beside it for what Cohere cannot do: a song with no language is DETECTED by
+    whisper first (docs/arch/04-alignment.md §9), and a language outside `COHERE_LANGUAGES` is
+    whisper's to transcribe. Decoded in `COHERE_WINDOW_SEC` windows, one segment each, as whisper's
+    VAD blobs are; the align step re-lineates and times the words."""
 
     def __init__(
-        self, *, whisper: WhisperTranscriber, batch: int = COHERE_BATCH, beside: bool = False
+        self,
+        *,
+        whisper: WhisperTranscriber,
+        batch: int = COHERE_BATCH,
+        beside: bool = False,
+        device: str = "cpu",
     ) -> None:
         self._whisper = whisper
         self._batch = max(1, batch)
+        #: `transcriber_device`'s: `cpu`, or a CUDA card (`cuda`, `cuda:1`) where it decodes in float16.
+        self._device = device
         #: Decode while the emission pass runs, not between its passes: only when that pass keeps torch's
         #: process count, so neither ever computes at the other's (`build_cohere_transcriber`).
         self._beside = beside
@@ -913,11 +921,18 @@ class CohereTranscriber:
             auto: Any = transformers
             processor = auto.AutoProcessor.from_pretrained(folder, trust_remote_code=False)
             model = auto.AutoModelForSpeechSeq2Seq.from_pretrained(
-                folder, use_safetensors=True, trust_remote_code=False, use_kernels=False, dtype=torch.float32
+                folder,
+                use_safetensors=True,
+                trust_remote_code=False,
+                use_kernels=False,
+                dtype=self._dtype(torch),
             )
-            return processor, model.eval()
+            return processor, (model if self._device == "cpu" else model.to(self._device)).eval()
 
-        return cast("tuple[Any, Any]", _cached("cpu", f"cohere:{COHERE_REVISION}", build))
+        return cast("tuple[Any, Any]", _cached(self._device, f"cohere:{COHERE_REVISION}", build))
+
+    def _dtype(self, torch: Any) -> Any:
+        return torch.float32 if self._device == "cpu" else torch.float16
 
     def warm(self) -> None:
         """Fetch and load both models and run Cohere once on a second of silence."""
@@ -944,7 +959,7 @@ class CohereTranscriber:
 
         processor, model = self._model(folder)
         inputs = processor.apply_transcription_request(list(pieces), language=language).to(
-            "cpu", dtype=torch.float32
+            self._device, dtype=self._dtype(torch)
         )
         # `TORCH_THREADS`, as `threads_for` holds it, unless `_beside`: an emission pass at another count may
         # not move torch's count under it. Beside, the pass runs during the decode: the same matrix and text,
@@ -1536,11 +1551,18 @@ def build_transcriber(
 
 
 def build_cohere_transcriber(
-    whisper: WhisperTranscriber | None, *, batch: int = COHERE_BATCH, beside: bool = False
+    whisper: WhisperTranscriber | None,
+    *,
+    batch: int = COHERE_BATCH,
+    beside: bool = False,
+    device: str = "cpu",
 ) -> CohereTranscriber | None:
     """Cohere in front of `whisper` (`CohereTranscriber`), or None with no whisper to detect the language.
-    `beside`: the emission pass runs at torch's process count (or sets none), so Cohere decodes during it."""
-    return CohereTranscriber(whisper=whisper, batch=batch, beside=beside) if whisper is not None else None
+    `beside`: the emission pass runs at torch's process count (or sets none), so Cohere decodes during it.
+    `device` is the box's: a CUDA card decodes there, anything else on the CPU (`transcriber_device`)."""
+    if whisper is None:
+        return None
+    return CohereTranscriber(whisper=whisper, batch=batch, beside=beside, device=transcriber_device(device))
 
 
 def build_aligner(

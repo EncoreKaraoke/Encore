@@ -268,6 +268,7 @@ export class Dispatcher {
 				asrThreads: compute.asrThreads ?? null,
 				asrBatch: compute.asrBatch ?? null,
 				asrEngine: compute.asrEngine ?? null,
+				cohereBatch: compute.cohereBatch ?? null,
 				warmup: compute.warmup ?? null,
 				handSet: profile.handSet?.join(',') ?? null,
 				engine: params.engine ?? null,

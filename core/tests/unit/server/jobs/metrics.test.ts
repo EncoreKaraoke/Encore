@@ -43,6 +43,7 @@ function attempt(over: Partial<JobAttempt> = {}): JobAttempt {
 		asrThreads: null,
 		asrBatch: null,
 		asrEngine: null,
+		cohereBatch: null,
 		warmup: null,
 		...over
 	};

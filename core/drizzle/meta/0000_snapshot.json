@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "d9e307bf-fd8f-429e-ad62-b736f7f8bfe8",
+  "id": "d4d8a593-9be5-4224-b171-e6ba9c9f935b",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account_merges": {
@@ -920,6 +920,13 @@
         },
         "warmup": {
           "name": "warmup",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "cohere_batch": {
+          "name": "cohere_batch",
           "type": "integer",
           "primaryKey": false,
           "notNull": false,

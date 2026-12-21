@@ -761,12 +761,18 @@ ASR_BATCH = 8
 
 #: Cohere's 30 s windows decoded by one `generate`: the same text per window as one at a time (#4679).
 COHERE_BATCH = 8
+#: shortcut: one window at a time on a CUDA card until the card bench measures 1, 2 and 4 (#4679;
+#: docs/benchmarks/asr-cuda/README.md). Its GO line names the batch to set here.
+COHERE_CUDA_BATCH = 1
 
 
-def resolve_cohere_batch(cohere_batch: int | None) -> Jobs:
-    """Cohere windows per `generate`: `ENCORE_COHERE_BATCH`, else `COHERE_BATCH`."""
+def resolve_cohere_batch(cohere_batch: int | None, *, device: str = "cpu") -> Jobs:
+    """Cohere windows per `generate`: `ENCORE_COHERE_BATCH`, else `COHERE_CUDA_BATCH` on a CUDA card and
+    `COHERE_BATCH` elsewhere, where Cohere decodes on the CPU."""
     if cohere_batch:
         return Jobs(cohere_batch, f"explicitly configured {cohere_batch} (ENCORE_COHERE_BATCH)")
+    if device_kind(device) == "cuda":
+        return Jobs(COHERE_CUDA_BATCH, f"auto {COHERE_CUDA_BATCH} (cuda)")
     return Jobs(COHERE_BATCH, f"auto {COHERE_BATCH}")
 
 
@@ -826,6 +832,9 @@ COHERE_RAM_GB = 16.0
 ONE_JOB_RAM_GB = 11.5
 #: The transformers module Cohere's model lives in; 5.27 is the first to ship it.
 COHERE_MODULE = "transformers.models.cohere_asr_v2"
+#: The card VRAM (GiB, as torch reports it) auto needs to pick Cohere in float16 on CUDA. None until the card
+#: bench's GO line gives it (docs/benchmarks/asr-cuda/README.md), so auto keeps whisper on CUDA (#4679).
+COHERE_CUDA_VRAM_GB: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -846,14 +855,14 @@ def resolve_asr_engine(
     available: bool,
     cached: bool = True,
     offline: bool = False,
+    vram_gb: float | None = None,
+    cuda_gate_gb: float | None = COHERE_CUDA_VRAM_GB,
 ) -> AsrEngine:
     """Which engine transcribes: `ENCORE_ASR_ENGINE` wins; auto is Cohere on a CPU box whose RAM holds the
-    `jobs` it runs (`ONE_JOB_RAM_GB` each) plus `COHERE_RAM_GB`, else whisper. Cohere is the better text by
-    far (WER 18.4% to base's 37.8% on Jamendo 20, 22.5% to 43.0% published, #5700) and 10 s a song slower.
-
-    Auto keeps whisper when `ENCORE_ASR_MODEL` names a checkpoint other than base (that box chose its
-    whisper), off CPU (unmeasured there), when transformers has no Cohere (`available`), and offline with the
-    weights not `cached`."""
+    `jobs` it runs (`ONE_JOB_RAM_GB` each) plus `COHERE_RAM_GB`, and on a CUDA card with `cuda_gate_gb` of
+    VRAM, else whisper: Cohere is the better text by far (#5700). Auto keeps whisper for a checkpoint
+    other than base, on CUDA until the card bench sets the gate, on other accelerators (unmeasured),
+    with no Cohere in transformers, and offline without the weights (docs/benchmarks/asr-cuda/README.md)."""
     if configured == "cohere" and not available:
         # Set by hand, but every job would fail to load it: whisper transcribes instead.
         return AsrEngine("whisper", "ENCORE_ASR_ENGINE=cohere, but this transformers has no Cohere")
@@ -862,12 +871,24 @@ def resolve_asr_engine(
     keep = "ENCORE_ASR_ENGINE=cohere runs it anyway"
     if checkpoint != "base":
         return AsrEngine("whisper", f"auto (ENCORE_ASR_MODEL={checkpoint}; {keep})")
-    if device_kind(device) != "cpu":
-        return AsrEngine("whisper", f"auto ({device}: Cohere is measured on CPU only; {keep})")
+    kind = device_kind(device)
+    if kind == "cuda":
+        if cuda_gate_gb is None:
+            return AsrEngine(
+                "whisper", f"auto ({device}: Cohere waits for the card bench's VRAM gate; {keep})"
+            )
+        if vram_gb is None or vram_gb < cuda_gate_gb:
+            vram = "VRAM unknown" if vram_gb is None else f"{vram_gb:.1f} GiB VRAM"
+            return AsrEngine("whisper", f"auto ({device}, {vram}; Cohere needs {cuda_gate_gb:.1f}; {keep})")
+    elif kind != "cpu":
+        return AsrEngine("whisper", f"auto ({device}: Cohere is measured on CPU and CUDA only; {keep})")
     if not available:
         return AsrEngine("whisper", "auto (this transformers has no Cohere Transcribe; 5.27 is the first)")
     if offline and not cached:
         return AsrEngine("whisper", "auto (offline, and Cohere's weights are not cached)")
+    if kind == "cuda":
+        assert vram_gb is not None and cuda_gate_gb is not None  # the gate above returned otherwise
+        return AsrEngine("cohere", f"auto ({device}, {vram_gb:.1f} GiB VRAM, {cuda_gate_gb:.1f} for Cohere)")
     need = cohere_ram_need(jobs)
     if ram_gb is None or ram_gb < need:
         ram = "RAM unknown" if ram_gb is None else f"{ram_gb:.0f} GiB RAM"
@@ -1147,12 +1168,13 @@ def resolve_profile(
         cores=n,
         asr_threads=resolve_asr_threads(asr_threads, cores=n),
         asr_batch=resolve_asr_batch(asr_batch, device=device, free_ram_gb=free_ram_gb, vram_bytes=vram_bytes),
-        cohere_batch=resolve_cohere_batch(cohere_batch),
+        cohere_batch=resolve_cohere_batch(cohere_batch, device=device),
         asr_engine=resolve_asr_engine(
             asr_engine,
             checkpoint=asr_model,
             device=device,
             ram_gb=ram_gb,
+            vram_gb=None if vram_bytes is None else vram_bytes / 2**30,
             jobs=jobs.count,
             available=cohere_available,
             cached=cohere_cached,
