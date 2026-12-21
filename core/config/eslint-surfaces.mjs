@@ -229,6 +229,11 @@ const LAYER_RULES = [
 				regex: lib('(copy|party)'),
 				allowTypeImports: true,
 				message: `${LAYERS}: a shared part takes its words and data as props; only screens import $lib/copy and $lib/party.`
+			},
+			// Types too: a part never reads a screen module (its viewport and page heading are the kit's own).
+			{
+				regex: lib('client'),
+				message: `${LAYERS}: a shared part never imports a screen module; move what it needs into the kit or take a prop.`
 			}
 		]
 	},

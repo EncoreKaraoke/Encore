@@ -4,7 +4,7 @@
 // motion: a cut.
 import { onNavigate } from '$app/navigation';
 import { motion } from '$lib/design/motion';
-import { focusPageHeading } from '$lib/client/shell/focus';
+import { focusPageHeading } from '$lib/components/enc/page-heading';
 
 let next = false;
 

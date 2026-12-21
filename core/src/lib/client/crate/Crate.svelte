@@ -4,7 +4,8 @@
   Back with no in-app entry goes to Discover. shortcut: a banned song's popup is G-06's. -->
 <script lang="ts">
 	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
-	import { firstChip, focusOnArrival, focusPageHeading, keepRowFocus } from '$lib/client/shell/focus';
+	import { firstChip, focusOnArrival, keepRowFocus } from '$lib/client/shell/focus';
+	import { focusPageHeading } from '$lib/components/enc/page-heading';
 	import { hasAppEntryBefore } from '$lib/client/shell/back';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';

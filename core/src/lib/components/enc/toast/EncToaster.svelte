@@ -15,7 +15,7 @@
 	import EncToast from './EncToast.svelte';
 	import { passModalFocus } from './modal-pass';
 	import { heldSheets } from '../sheet/back-hold';
-	import { layout } from '$lib/client/layout.svelte';
+	import { viewport } from '../viewport.svelte';
 	import { kitWords } from '../kit-words';
 
 	let { at = 'dock' }: { at?: 'dock' | 'top' } = $props();
@@ -23,7 +23,7 @@
 
 	// A sheet is up when it is on a history entry (`page.state.sheet`) or is a confirm or event sheet with none (AR-34).
 	const now = $derived(
-		toasterPlace(at, !!page.state.drawer, layout.size === 'wide', !!page.state.sheet || heldSheets.open)
+		toasterPlace(at, !!page.state.drawer, viewport.size === 'wide', !!page.state.sheet || heldSheets.open)
 	);
 	// A toast keeps the place it was shown in until it goes, so a sheet closing under it doesn't move it (#2793).
 	let held = $state<ToasterPlace | null>(null);

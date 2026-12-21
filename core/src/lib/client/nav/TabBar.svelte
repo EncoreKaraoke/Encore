@@ -21,7 +21,7 @@
 	import Heart from '$lib/components/enc/icons/Heart.svelte';
 	import User from '$lib/components/enc/icons/User.svelte';
 	import { goToPlace } from '$lib/client/shell/history.svelte';
-	import { focusPageHeading } from '$lib/client/shell/focus';
+	import { focusPageHeading } from '$lib/components/enc/page-heading';
 
 	let { current, party = '' }: TabBarProps = $props();
 

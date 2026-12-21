@@ -266,10 +266,10 @@ function personOf(
 	};
 }
 
-/** #5645: how the room hears a key. The TV's own answer first (absent is yes, as `canKey`), then a worker that makes
- *  keys ahead (absent is yes, as `canMake`: "no info" keeps the controls on). */
-export function keyChangeOf(canKey: boolean | undefined, canShift: boolean | undefined): KeyChange {
-	return canKey !== false ? 'live' : canShift !== false ? 'made' : 'off';
+/** #5645: how the room hears a key. The TV's own answer first (`canKey`, already true when the TV gave none), then a
+ *  worker that makes keys ahead (absent is yes, as `canMake`: "no info" keeps the controls on). */
+export function keyChangeOf(canKey: boolean, canShift: boolean | undefined): KeyChange {
+	return canKey ? 'live' : canShift !== false ? 'made' : 'off';
 }
 
 /** The whole room as one viewer sees it. `sync` must already be redacted for `facts.viewer`. */

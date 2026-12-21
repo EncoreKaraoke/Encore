@@ -6,7 +6,7 @@
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Wifi from '$lib/components/enc/icons/Wifi.svelte';
 	import { BACKOFF_MS } from '$lib/party/client';
-	import { focusPageHeading } from '$lib/client/shell/focus';
+	import { focusPageHeading } from '$lib/components/enc/page-heading';
 	import type { Connection } from '$lib/party/store.svelte';
 	import type { BannerShow } from './useConnectionBanner.svelte';
 

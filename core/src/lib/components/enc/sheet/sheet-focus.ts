@@ -1,7 +1,7 @@
 // S-06 §6 (#4989, #5157): as a sheet closes, focus goes back to its opener; when closing took that away (a row's
 // Remove), to the heading of the list it was in; when there never was one (a deep link, a sheet the room opened), to
 // the page's heading. Never to the page's top.
-import { focusPageHeading } from '$lib/client/shell/focus';
+import { focusPageHeading } from '../page-heading';
 
 export interface Opener {
 	el: HTMLElement | null;

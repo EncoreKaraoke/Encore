@@ -6,7 +6,7 @@
 	import * as Dialog from '$lib/components/ui/dialog';
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import Close from '$lib/components/enc/icons/Close.svelte';
-	import { layout } from '$lib/client/layout.svelte';
+	import { viewport } from '../viewport.svelte';
 	import { kitWords } from '../kit-words';
 	import BottomSheet from './BottomSheet.svelte';
 	import { noteOpener, returnFocus, type Opener } from './sheet-focus';
@@ -61,7 +61,7 @@
 		...rest
 	}: Props = $props();
 
-	const wide = $derived(layout.size === 'wide');
+	const wide = $derived(viewport.size === 'wide');
 	// The banner's own offline (S-01): connecting at boot isn't, so a page with no room socket never shows the chip.
 	const room = roomStatus();
 	const w = kitWords().sheet;
