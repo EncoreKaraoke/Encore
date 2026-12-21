@@ -655,6 +655,8 @@ export const jobAttempts = sqliteTable(
 		demucsJobs: integer('demucs_jobs'),
 		asrCompute: text('asr_compute'),
 		handSet: text('hand_set'),
+		// The setup's one short name from hello (`cpu-32c`, `cuda-rtx3080+manual`, #5999).
+		profile: text('profile'),
 		vadThreads: integer('vad_threads'),
 		emissionThreads: integer('emission_threads'),
 		warmSeparator: integer('warm_separator', { mode: 'boolean' }),

@@ -41,6 +41,8 @@ export interface AuditAttempt {
 	};
 	/** Which of the worker's profile settings were set by hand; null when it did not say. */
 	handSet: string[] | null;
+	/** The worker setup's label (`cpu-32c`, `cuda-rtx3080+manual`, #5999); null from a worker too old to send one. */
+	profile: string | null;
 	stages: { stage: string; ms: number }[];
 	// WHY this lyric won, when the attempt recorded it. Null on every non-align attempt.
 	selection: SelectionRecord | null;
@@ -114,6 +116,7 @@ export function toAudit(a: JobAttempt): AuditAttempt {
 			syncMode: a.syncMode
 		},
 		handSet: attemptHandSet(a),
+		profile: a.profile,
 		stages: attemptStages(a),
 		selection: attemptSelection(a)
 	};

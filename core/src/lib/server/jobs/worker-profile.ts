@@ -9,6 +9,8 @@ import { publishesInstrumental } from './dispatch';
 /** A device or backend NAME as a worker reports it (`cpu`, `cuda:1`, `torch`, `mlx`): short, and nothing a
  *  path or a hostname could hide in, since it is stored and shown on /metrics verbatim. */
 const PROFILE_NAME = /^[a-z0-9][a-z0-9_:.-]{0,31}$/i;
+/** A profile LABEL (`cpu-32c`, `cuda-rtx3080+manual`, #5999): a name, plus the one suffix a label can carry. */
+const PROFILE_LABEL = /^[a-z0-9][a-z0-9.-]{0,39}(\+manual)?$/;
 /** A resolved fact (`htdemucs`, `bs-roformer-1297`, `large-v3`): stored verbatim, so bounded. */
 const FACT_MAX = 128;
 
@@ -35,7 +37,8 @@ export function workerProfile(
 			| 'cohereBatch'
 			| 'warmup'
 			| 'warmSeparator'
-			| 'handSet',
+			| 'handSet'
+			| 'profile',
 			unknown
 		>
 	>
@@ -60,6 +63,7 @@ export function workerProfile(
 	const handSet = msg.handSet;
 	if (Array.isArray(handSet) && handSet.length <= 32)
 		out.handSet = PROFILE_SETTINGS.filter((name) => handSet.includes(name));
+	if (typeof msg.profile === 'string' && PROFILE_LABEL.test(msg.profile)) out.profile = msg.profile;
 	return out;
 }
 

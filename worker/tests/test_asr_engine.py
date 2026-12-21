@@ -57,6 +57,16 @@ def test_auto_keeps_whisper_where_cohere_is_unmeasured_missing_or_unreachable() 
     assert _pick(roomy, offline=True, cached=True).name == "cohere"
 
 
+def test_a_hand_set_base_checkpoint_keeps_whisper_and_shows_as_set_by_hand() -> None:
+    """`ENCORE_ASR_MODEL=base` read the same as unset, so auto still took Cohere and nobody saw it (#5999)."""
+    assert "asrModel" not in Config.from_env({}).hand_set()
+    told = Config.from_env({"ENCORE_ASR_MODEL": "base"})
+    assert told.asr_model_by_hand and "asrModel" in told.hand_set()
+    picked = _pick(128.0, checkpoint_by_hand=True)
+    assert picked.name == "whisper" and "ENCORE_ASR_MODEL=base" in picked.why
+    assert _pick(128.0, configured="cohere", checkpoint_by_hand=True).name == "cohere", "engine setting wins"
+
+
 def test_auto_takes_cohere_on_cuda_only_once_the_card_bench_sets_a_gate_the_card_meets() -> None:
     assert hardware.COHERE_CUDA_VRAM_GB is None, "off until the RTX 3080 reading lands (#4679)"
     shipped = _pick(64.0, device="cuda", vram_gb=24.0)

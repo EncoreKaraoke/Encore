@@ -62,6 +62,7 @@ type Profile = Pick<
 	| 'cohereBatch'
 	| 'warmup'
 	| 'handSet'
+	| 'profile'
 >;
 /** Each worker's hello profile, which the prototype has no column for (A-24's settings line): the GPU picked it all,
  *  the laptop's owner set demucs's jobs and whisper's batch by hand and it skipped its warm-up (too little free RAM),
@@ -78,7 +79,8 @@ const PROFILES: Record<string, Profile> = {
 		asrEngine: 'whisper',
 		cohereBatch: 1,
 		warmup: true,
-		handSet: ''
+		handSet: '',
+		profile: 'cuda-rtx3080'
 	},
 	'kitchen-laptop': {
 		demucsJobs: 2,
@@ -91,7 +93,8 @@ const PROFILES: Record<string, Profile> = {
 		asrEngine: 'whisper',
 		cohereBatch: 8,
 		warmup: false,
-		handSet: 'demucsJobs,asrBatch'
+		handSet: 'demucsJobs,asrBatch',
+		profile: 'cpu-8c+manual'
 	},
 	'old-mini': {
 		demucsJobs: null,
@@ -104,7 +107,8 @@ const PROFILES: Record<string, Profile> = {
 		asrEngine: null,
 		cohereBatch: null,
 		warmup: null,
-		handSet: null
+		handSet: null,
+		profile: null
 	}
 };
 

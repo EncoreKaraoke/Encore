@@ -42,6 +42,35 @@ def test_hello_carries_the_resolved_device_and_threads_not_the_env_pin() -> None
     assert (wire["backend"], wire["device"], wire["threads"]) == ("torch", "cuda", 12)
 
 
+def _box(**kw: Any) -> hardware.Report:
+    return hardware.Report(machine="x86_64", python="3.12", platform="Linux", **kw)
+
+
+@pytest.mark.parametrize(
+    ("device", "report", "hand_set", "label"),
+    [
+        ("cpu", _box(cpu_count=32), (), "cpu-32c"),
+        ("cpu", _box(accelerator="cuda", device_name="RTX 3060", cpu_count=8), (), "cpu-8c"),
+        ("cuda:1", _box(accelerator="cuda", device_name="NVIDIA GeForce RTX 3080"), (), "cuda-rtx3080"),
+        ("xpu", _box(accelerator="xpu", device_name="Intel(R) Arc(TM) A770 Graphics"), (), "xpu-arca770"),
+        ("mps", _box(accelerator="mps"), (), "mps"),
+        ("cpu", _box(), ("threads",), "cpu+manual"),
+        ("cuda", _box(device_name="RTX 4090"), ("device", "threads"), "cuda-rtx4090+manual"),
+    ],
+)
+def test_the_profile_label_names_the_device_and_what_it_is(
+    device: str, report: hardware.Report, hand_set: tuple[str, ...], label: str
+) -> None:
+    """#5999: one short name per setup, stamped on every attempt, so two boxes' rows can be told apart."""
+    assert hardware.profile_label(report, device, hand_set) == label
+
+
+def test_hello_carries_the_profile_label_and_omits_none() -> None:
+    hello = f.Hello(worker_id="w", capabilities=(), concurrency=1, version="1", profile="cpu-32c")
+    assert hello.to_wire()["profile"] == "cpu-32c"
+    assert "profile" not in f.Hello(worker_id="w", capabilities=(), concurrency=1, version="1").to_wire()
+
+
 def test_an_unknown_thread_count_is_omitted_not_sent_as_null() -> None:
     assert "threads" not in f.Hello(worker_id="w", capabilities=(), concurrency=1, version="1").to_wire()
 

@@ -271,6 +271,8 @@ export class Dispatcher {
 				cohereBatch: compute.cohereBatch ?? null,
 				warmup: compute.warmup ?? null,
 				handSet: profile.handSet?.join(',') ?? null,
+				// The setup's name, not what a model ran on, so a fetch carries it too (#5999).
+				profile: profile.profile ?? null,
 				engine: params.engine ?? null,
 				model: params.model ?? null,
 				asrModel: params.asrModel ?? null,

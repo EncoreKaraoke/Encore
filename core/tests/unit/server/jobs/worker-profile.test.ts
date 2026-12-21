@@ -302,6 +302,26 @@ test('alignModels is a count, and it and emissionThreads can be named as set by 
 	expect(workerProfile({ alignModels: 0 })).toEqual({});
 });
 
+test('the profile label is a short name with at most a +manual suffix (#5999)', () => {
+	for (const profile of ['cpu-32c', 'cuda-rtx3080', 'mps', 'cuda-rtx3080+manual'])
+		expect(workerProfile({ profile })).toEqual({ profile });
+	for (const profile of ['', 'CPU-32c', 'cpu 32c', 'cpu+auto', '+manual', 'a'.repeat(41), '/home/x', 7])
+		expect(workerProfile({ profile })).toEqual({});
+});
+
+test('the profile label lands on every attempt, a fetch included (#5999)', () => {
+	const { hub, jobs, attempts } = harness();
+	jobs.enqueue('m1', 'fetch', 0, T0);
+	jobs.enqueue('m2', 'stems', 0, T0);
+	hub.handle(
+		hello({ ...PROFILE, capabilities: ['stems', 'fetch:ytdlp'], concurrency: 2, profile: 'cuda-rtx3080+manual' })
+	);
+	const [fetch] = attempts.byMedia('m1');
+	const [stems] = attempts.byMedia('m2');
+	expect([fetch.profile, fetch.device]).toEqual(['cuda-rtx3080+manual', null]);
+	expect([stems.profile, stems.device]).toEqual(['cuda-rtx3080+manual', 'cuda:0']);
+});
+
 test('cohereBatch is a count, and it can be named as set by hand', () => {
 	expect(workerProfile({ cohereBatch: 8, handSet: ['cohereBatch'] })).toEqual({
 		cohereBatch: 8,

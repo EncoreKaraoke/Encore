@@ -423,6 +423,7 @@ async def main() -> None:
         backend=backend.name,
         asr_engine=config.asr_engine,
         asr_model=config.asr_model,
+        asr_model_by_hand=config.asr_model_by_hand,
         cohere_available=hardware.module_available(hardware.COHERE_MODULE),
         cohere_cached=not (config.offline and ml.cohere_offline_gap()),
         offline=config.offline,
@@ -531,6 +532,7 @@ async def main() -> None:
         vad_threads=profile.vad_threads.count or None,
         demucs_jobs=profile.demucs_jobs.count,
         hand_set=hand_set,
+        profile=hardware.profile_label(report, device, hand_set),
         host=report.to_wire(),
         warnings=notes,
         # The same providers every song asks, so a green row means songs will get their sheets.

@@ -39,6 +39,7 @@ function attempt(over: Partial<JobAttempt> = {}): JobAttempt {
 		demucsJobs: null,
 		asrCompute: null,
 		handSet: null,
+		profile: null,
 		vadThreads: null,
 		emissionThreads: null,
 		warmSeparator: null,
@@ -88,5 +89,14 @@ describe('toAudit — selection provenance', () => {
 
 	it('is null when the attempt recorded no selection', () => {
 		expect(toAudit(attempt({ selection: null })).selection).toBeNull();
+	});
+});
+
+describe('toAudit — the worker profile label (#5999)', () => {
+	it('carries the label the attempt was stamped with, outside the printed models bag', () => {
+		const out = toAudit(attempt({ profile: 'cpu-32c+manual' }));
+		expect(out.profile).toBe('cpu-32c+manual');
+		expect(out.models).not.toHaveProperty('profile');
+		expect(toAudit(attempt()).profile).toBeNull();
 	});
 });

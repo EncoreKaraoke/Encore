@@ -31,6 +31,7 @@ export interface AttemptFacts {
 	asrCompute?: string | null;
 	warmSeparator?: boolean | null;
 	handSet?: string | null;
+	profile?: string | null; // the setup's label (#5999), from hello, at assignment
 	asrThreads?: number | null;
 	asrBatch?: number | null;
 	asrEngine?: AsrEngine | null;
@@ -86,6 +87,7 @@ export class AttemptLedger {
 			demucsJobs: null,
 			asrCompute: null,
 			handSet: null,
+			profile: null,
 			vadThreads: null,
 			emissionThreads: null,
 			warmSeparator: null,
@@ -310,6 +312,7 @@ function pickFacts(facts: AttemptFacts): Partial<JobAttempt> {
 		'asrCompute',
 		'warmSeparator',
 		'handSet',
+		'profile',
 		'asrThreads',
 		'asrBatch',
 		'asrEngine',

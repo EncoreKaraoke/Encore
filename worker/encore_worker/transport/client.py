@@ -85,6 +85,8 @@ class Client:
     demucs_jobs: int | None = None
     #: The settings set by hand (`Config.hand_set`), read before boot filled in the picked ones.
     hand_set: tuple[str, ...] = ()
+    #: The setup's one-word name (`hardware.profile_label`, #5999), stamped on every attempt.
+    profile: str | None = None
     #: `Hello.host`, what `hardware.probe()` measured. Diagnostic only, so None simply omits it.
     host: dict[str, object] | None = None
 
@@ -341,6 +343,7 @@ class Client:
             warmup=self.config.warmup,
             warm_separator=self.config.warm_separator,
             hand_set=self.hand_set,
+            profile=self.profile,
             host=self.host,
             warnings=self._notes(),
             lanes=self._lane_sizes(),

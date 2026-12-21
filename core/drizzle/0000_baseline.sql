@@ -123,6 +123,7 @@ CREATE TABLE `job_attempts` (
 	`demucs_jobs` integer,
 	`asr_compute` text,
 	`hand_set` text,
+	`profile` text,
 	`vad_threads` integer,
 	`emission_threads` integer,
 	`warm_separator` integer,

@@ -132,6 +132,8 @@ class Hello:
     warm_separator: bool | None = None
     #: Which of the profile's settings were set by hand (`Config.hand_set`); the others were picked at boot.
     hand_set: tuple[str, ...] = ()
+    #: The setup's one-word name, e.g. `cpu-32c`, `cuda-rtx3080+manual` (`hardware.profile_label`, #5999).
+    profile: str | None = None
     host: dict[str, Any] | None = None
     #: What this box knows is broken or off at boot; a fresh set follows in `Warnings`.
     warnings: tuple[Note, ...] = ()
@@ -164,6 +166,7 @@ class Hello:
             warmup=self.warmup,
             warmSeparator=self.warm_separator,
             handSet=list(self.hand_set),
+            profile=self.profile,
             host=self.host,
             warnings=[w.to_wire() for w in self.warnings],
             lanes=self.lanes,

@@ -56,6 +56,7 @@ SAMPLES: tuple[f.ToCore, ...] = (
         warmup=True,
         warm_separator=False,
         hand_set=("threads",),
+        profile="cpu-8c+manual",
         # The real probe's shape, every field set (#4256, #4278), so a renamed host key shows in core too.
         host=hardware.Report(
             machine="x86_64",
