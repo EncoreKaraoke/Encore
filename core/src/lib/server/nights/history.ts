@@ -8,7 +8,7 @@ import type { PersonRef } from '../../contract/roles';
 import { en } from '../../copy/en';
 import type { NightsDeps } from './deps';
 import type { StoredSinger } from '../singers/repository';
-import { songOf } from '../realtime/room-snapshot';
+import { songOf } from '../songs/song-of';
 import { heldWithoutMaker } from '../songs/held';
 import { withArt } from '../songs/art';
 import { recapNow } from './recap';

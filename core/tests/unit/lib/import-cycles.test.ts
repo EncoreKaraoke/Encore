@@ -1,5 +1,5 @@
-// #5430 slice 2: no runtime import cycle in the server code. A type-only import is erased at build, so it never counts;
-// a value import that closes a loop does, whichever file it is in.
+// #5430 slice 2, #5852: no runtime import cycle in the server code, nor in all of src/lib. A type-only import is erased
+// at build, so it never counts; a value import that closes a loop does, whichever file it is in.
 import { test, expect } from 'bun:test';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';

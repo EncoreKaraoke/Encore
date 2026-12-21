@@ -8,7 +8,7 @@ import {
 	type ShelfPage,
 	type Song
 } from '../../contract';
-import { songOf } from '../realtime/room-snapshot';
+import { songOf } from '../songs/song-of';
 import { heldWithoutMaker } from '../songs/held';
 import { withArt } from '../songs/art';
 

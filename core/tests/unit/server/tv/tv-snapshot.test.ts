@@ -16,7 +16,7 @@ import {
 	tvTickerOf,
 	type TvFacts
 } from '$lib/server/tv/tv-snapshot';
-import { songOf } from '$lib/server/realtime/room-snapshot';
+import { songOf } from '$lib/server/songs/song-of';
 import { diffTv } from '$lib/server/tv/tv-diff';
 import { typedOrigin } from '$lib/server/public-origin';
 import { at } from '$test';

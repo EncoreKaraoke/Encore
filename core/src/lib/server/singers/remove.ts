@@ -6,10 +6,8 @@
 import { REMOVE_UNDO_MS, type QueueEntry, type RoomPerson } from '../../contract';
 import type { SingersDeps, SingersRoomDeps } from './deps';
 import { perApp } from '../per-app';
-import { QUEUE_CHANGED } from '../realtime/hub';
 import type { Actor } from '../capabilities';
-import { handlePlayerCommand } from '../realtime/player';
-import { neighboursOf, undoIndex } from '../realtime/line-undo';
+import { QUEUE_CHANGED, handlePlayerCommand, neighboursOf, undoIndex } from '../realtime';
 import { storedOrder } from '../../contract/queue/rotation';
 import { isWaiting } from '../../contract';
 import { roomGate } from '../rooms/room-gate';

@@ -2,8 +2,8 @@
 import type { PlaylistsDeps } from './deps';
 import { perApp } from '../per-app';
 import type { Media, Playlist, PlaylistItem, PlaylistSummary, Song } from '../../contract';
-import { songOf } from '../realtime/room-snapshot';
-import { secretMediaFor } from '../realtime/surprise';
+import { songOf } from '../songs/song-of';
+import { secretMediaFor } from '../realtime';
 import { heldWithoutMaker } from '../songs/held';
 import { withArt } from '../songs/art';
 import type { HistoryOwner } from '../nights/repository';

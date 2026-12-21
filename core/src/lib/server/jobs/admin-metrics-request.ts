@@ -2,7 +2,7 @@
 // `model?`, `jobType?`), and the names, titles and hidden songs their rows are read with.
 import { clampDays, songDisplay, type JobAttempt } from '../../contract';
 import type { getApp } from '../app';
-import { secretMediaFor } from '../realtime/surprise';
+import { secretMediaFor } from '../realtime';
 import { localDay, type MetricsContext } from './admin-metrics';
 import type { AskedBy } from './song-log';
 

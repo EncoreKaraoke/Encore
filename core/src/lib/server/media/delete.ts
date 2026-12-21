@@ -3,9 +3,8 @@
 // meta/ whole, so the export MUST be unlinked FIRST or a crash mid-delete leaves the song to come back.
 
 import type { QueueEntry, ServerEvent, Media } from '../../contract';
-import type { HubDeps } from '../realtime/hub';
 import { cancelJobsForMedia, type CancelJobsDeps } from '../jobs/cancel';
-import { reconcileOnReady, emitNowPlaying, publishQueue } from '../realtime/player';
+import { reconcileOnReady, emitNowPlaying, publishQueue, type HubDeps } from '../realtime';
 import type { MediaRepository } from './repository';
 import { derivedRefsOf, editRefsOnDisk } from './retention';
 import type { MediaStore } from './store';

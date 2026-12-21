@@ -4,7 +4,7 @@ import type { MeView } from '../../contract';
 import type { RoomsDeps } from '../rooms/deps';
 import type { SingersDeps } from './deps';
 import type { Caller } from '../http/caller';
-import { meViewOf } from '../realtime/room-snapshot';
+import { meViewOf } from '../realtime';
 import { inviteViews } from '../rooms/handover';
 import { hostNow } from '../rooms/room-gate';
 import type { StoredSinger } from './repository';

@@ -4,7 +4,7 @@ import type { getApp } from '../app';
 import { metricsContext } from '../jobs/admin-metrics-request';
 import { LYRICS_HISTORY_MAX, type LyricsEditResult } from '../jobs/lyrics-edit';
 import { mediaStatusFor } from '../jobs/media-status';
-import { songOf } from '../realtime/room-snapshot';
+import { songOf } from '../songs/song-of';
 import { latestLyricsNote, madeWithOf, stateOf, type AdminLibraryDeps } from './admin-library';
 import { DETAIL_LINES, candidatesOf, shownLines, sourceOf, type ReadRef } from './admin-lyrics';
 import { songBytes } from './library-manage';

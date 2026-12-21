@@ -879,6 +879,9 @@ Imports point one way: **contract** (wire shapes and pure shared rules, such as 
 - The view takes its words from the screen: `$lib/party` imports no `$lib/copy` (the ops queue's come in as
   `OpWords`), except the song tags' own `en-song-tags`, which the TV shares.
 - The contract imports nothing above it.
+- On the server, code outside `realtime/` (`ws/`, the domains that act on a room, the routes) reads the room through
+  its one facade, `realtime/index.ts`, types included. What a song looks like on the wire (`songOf`) is
+  `songs/song-of.ts`, so song and library code need no room code for it.
 
 `config/eslint-surfaces.mjs` holds these as `encore-layers/imports` errors in `bun run lint`, except the files a
 layer's `still` list names (galleries are fixtures and exempt). `bun run structure:count`, printed in CI's core-lint,

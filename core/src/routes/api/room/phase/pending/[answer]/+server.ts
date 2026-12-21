@@ -5,7 +5,7 @@ import { json } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { apiError } from '$lib/server/host-gate';
 import { roomGate, roomGateRefusal } from '$lib/server/rooms/room-gate';
-import { phaseState } from '$lib/server/realtime/phases';
+import { phaseState } from '$lib/server/realtime';
 
 export const POST: RequestHandler = async ({ locals, params }) => {
 	const answer = params.answer;

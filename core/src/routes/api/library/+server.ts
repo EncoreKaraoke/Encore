@@ -6,7 +6,7 @@ import { hydrateMediaCatalog } from '$lib/server/media/repository';
 import { readinessOf } from '$lib/server/media/readiness';
 import { mediaStatusFor } from '$lib/server/jobs/media-status';
 import type { MediaStatus } from '$lib/contract';
-import { hiddenFrom, maskLibrary } from '$lib/server/realtime/surprise';
+import { hiddenFrom, maskLibrary } from '$lib/server/realtime';
 
 export const GET: RequestHandler = async ({ url, request, locals }) => {
 	const app = getApp();

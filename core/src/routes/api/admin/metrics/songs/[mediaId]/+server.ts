@@ -6,7 +6,7 @@ import { requireAdmin } from '$lib/server/host-gate';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { askedBy, metricsContext } from '$lib/server/jobs/admin-metrics-request';
 import { songLog } from '$lib/server/jobs/song-log';
-import { songOf } from '$lib/server/realtime/room-snapshot';
+import { songOf } from '$lib/server/songs/song-of';
 
 export const GET: RequestHandler = async ({ cookies, params, locals }) => {
 	const refused = requireAdmin({ cookies, locals });

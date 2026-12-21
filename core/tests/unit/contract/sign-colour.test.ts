@@ -2,7 +2,7 @@
 // every server path that builds a Song (one `songOf`, the history stub, the recap) carries it.
 import { test, expect } from 'bun:test';
 import { SIGNS, signColourOf, type Media } from '$lib/contract';
-import { songOf } from '$lib/server/realtime/room-snapshot';
+import { songOf } from '$lib/server/songs/song-of';
 import { recapSongOf } from '$lib/server/nights/recap';
 
 test('the same id always gives the same colour', () => {

@@ -7,7 +7,7 @@ import { ulid } from '../../contract';
 import type { HistoryOwner } from '../nights/repository';
 import type { PlaylistItemRow, PlaylistRow } from './repository';
 import { playlistOf } from './service';
-import { secretMediaFor } from '../realtime/surprise';
+import { secretMediaFor } from '../realtime';
 
 /** An item op's reply, and the Undo token, live this long (D-08). */
 export const ITEMS_TTL_MS = 10 * 60_000;

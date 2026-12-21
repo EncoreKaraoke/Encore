@@ -5,7 +5,7 @@ import type { PersonRef } from '../../contract/roles';
 import type { RoomNotice, ServerFrame } from '../../contract/socket';
 import type { Cheers, TvSnapshot } from '../../contract/state';
 import type { FixtureTv } from '../fixture-tv';
-import type { PhaseStep } from '../realtime/phases';
+import type { PhaseStep } from '../realtime';
 
 export interface RoomOutbox {
 	/** Re-derives the membership the per-socket replies are built from and re-broadcasts `singer:presence`. Call it

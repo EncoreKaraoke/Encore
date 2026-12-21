@@ -4,7 +4,7 @@
 
 import { canRoom, type HostState, type RoomControl } from '../../contract/roles';
 import { graceMsOf, type ApiError } from '../../contract';
-import { AWAY_AFTER_MS, type PresenceTracker } from '../realtime/presence';
+import { AWAY_AFTER_MS, type PresenceTracker } from '../realtime';
 import { perApp } from '../per-app';
 import type { SettingsRepository } from '../state/settings-repository';
 import type { RoomRepository } from './repository';

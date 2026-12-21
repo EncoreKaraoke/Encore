@@ -261,6 +261,18 @@ const LAYER_RULES = [
 				message: `${LAYERS}: the contract is the bottom layer and imports nothing above it.`
 			}
 		]
+	},
+	{
+		// Server code outside realtime/ reads the room through one facade, types too; `../realtime` itself passes.
+		name: 'realtime',
+		files: ['src/lib/server/**', 'src/routes/**/*.ts'],
+		ignores: ['src/lib/server/realtime/**'],
+		patterns: [
+			{
+				regex: '^(\\$lib/server/|(\\.\\./)+(server/)?|.*/lib/server/)realtime/',
+				message: `${LAYERS}: outside realtime/, import the room from the realtime facade (realtime/index.ts).`
+			}
+		]
 	}
 ];
 const layerBlock = (level, { name, files, ignores = [], patterns }, still = []) => ({

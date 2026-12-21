@@ -6,7 +6,7 @@ import { getApp } from '$lib/server/app';
 import { apiError } from '$lib/server/host-gate';
 import { readJsonBody } from '$lib/server/http/json-body';
 import { roomGate, roomGateRefusal } from '$lib/server/rooms/room-gate';
-import { phaseState } from '$lib/server/realtime/phases';
+import { phaseState } from '$lib/server/realtime';
 import type { Phase } from '$lib/contract/state';
 
 const PHASES: Phase[] = ['warmup', 'peak', 'late'];

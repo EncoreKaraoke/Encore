@@ -22,7 +22,7 @@ import { classifyError } from '../jobs/metrics';
 import { FAILED_TONIGHT_MS } from '../jobs/repository';
 import { listWorkers } from '../jobs/saved-workers';
 import { workerTokenTail } from '../jobs/worker-token';
-import { secretMediaFor } from '../realtime/surprise';
+import { secretMediaFor } from '../realtime';
 import { roomMembership } from '../singers/join';
 import type { SingersDeps } from '../singers/deps';
 import { startupAddress } from '../public-origin';
