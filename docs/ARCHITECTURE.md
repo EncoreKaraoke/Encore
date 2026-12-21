@@ -873,6 +873,8 @@ Imports point one way: **contract** (wire shapes and pure shared rules, such as 
 - A screen component reads the room through `$lib/party`, not `$lib/contract`. Its `.ts` helpers may call contract
   rules. `/tv` screens take the TV's view types (`TvSnapshot`, `Phase`, `Slot`, …) from `party/tv-view.ts`, and
   phone screens theirs (and the wire limits such as `NAME_MAX`) from `party/phone-view.ts`.
+- The view takes its words from the screen: `$lib/party` imports no `$lib/copy` (the ops queue's come in as
+  `OpWords`), except the song tags' own `en-song-tags`, which the TV shares.
 - The contract imports nothing above it.
 
 `config/eslint-surfaces.mjs` holds these as `encore-layers/imports` errors in `bun run lint`, except the files a

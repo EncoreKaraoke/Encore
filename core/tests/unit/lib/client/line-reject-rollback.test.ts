@@ -8,6 +8,7 @@ import type { ServerFrame } from '$lib/contract/socket';
 
 const { PartyStore } = await import('$lib/party/store.svelte');
 const { OpQueue } = await import('$lib/party/ops');
+const { opWords } = await import('$lib/client/shell/op-words');
 const { movedLine, fullLineOf, reorderLine, undoneLine } = await import('$lib/client/drawer/line');
 
 test('a refused move rolled back after another phone added a turn keeps that turn in the line', () => {
@@ -26,6 +27,7 @@ test('a refused move rolled back after another phone added a turn keeps that tur
 	const q = new OpQueue({
 		client: { send: (f: object) => (sent.push(f as never), true) },
 		store: party,
+		words: opWords,
 		sink: { undo() {}, fail: (m) => void fails.push(m), saved() {} },
 		newId: () => 'op-1'
 	});

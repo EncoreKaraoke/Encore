@@ -1339,7 +1339,9 @@ as focus does, and leaving starts its whole time again (§5, #4990).
 ### The ops queue
 
 `src/lib/party/ops.ts` (`OpQueue`, ENC-ST-005) is how a new screen changes the line (01 §5.3). It is UI-free: the
-`(client)` and `(moment)` shell builds one in `connectParty()` and hands it C9's toasts.
+`(client)` and `(moment)` shell builds one in `connectParty()` and hands it C9's toasts and their words
+(`shell/op-words.ts`, the queue's `OpWords`), so the view imports no copy (#5852). What waits offline is kept in
+localStorage by `party/op-store.ts` (`OpStore`, `QUEUE_KEY`, `forgetQueue`, `forgetRoomOps`).
 
 - **Online** (AR-21, AR-22): `run(op, { apply, message })` applies at once, sends `{ t: 'cmd', opId, op }` and is
   done on its `ack`. An ack with an `undo` token shows the Undo toast with `message`. A `reject` rolls back and toasts

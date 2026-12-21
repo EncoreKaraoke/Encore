@@ -12,6 +12,7 @@ import { at } from '$test';
 const { PartyStore } = await import('$lib/party/store.svelte');
 const { PartyClient } = await import('$lib/party/client');
 const { OpQueue } = await import('$lib/party/ops');
+const { opWords } = await import('$lib/client/shell/op-words');
 
 class FakeSocket implements PartySocket {
 	sent: { t: string }[] = [];
@@ -65,7 +66,13 @@ test('an Add queued offline on night n1 goes back tagged n1; refused room_ended,
 		onDrop: () => queue?.dropped()
 	});
 	const failed: string[] = [];
-	queue = new OpQueue({ client, store, storage, sink: { undo() {}, fail: (m) => void failed.push(m), saved() {} } });
+	queue = new OpQueue({
+		client,
+		store,
+		storage,
+		words: opWords,
+		sink: { undo() {}, fail: (m) => void failed.push(m), saved() {} }
+	});
 	client.open();
 	socks[0]!.open();
 	socks[0]!.frame({ t: 'snapshot', epoch: 'e1', rev: 5, room: snapOf('n1') } as ServerFrame);
@@ -123,6 +130,7 @@ test('#4664: a replayed Add refused rate_limited stays queued with no toast, and
 		client,
 		store,
 		storage,
+		words: opWords,
 		sink: { undo() {}, fail: (m) => void failed.push(m), saved() {} },
 		// The flood waits only (200 ms to 3.2 s), not the wait on each replay's answer.
 		setTimeoutFn: (fn, ms) => void (ms <= 3_200 && timers.push({ fn, ms }))
@@ -192,7 +200,7 @@ test('an Add the last singer left queued on this phone never goes out as the nex
 			onSnapshot: () => void (store.connection === 'online' && queue?.replay()),
 			onOpen: () => void (store.connection === 'online' && queue?.resume())
 		});
-		queue = new OpQueue({ client, store, storage, sink: { undo() {}, fail() {}, saved() {} } });
+		queue = new OpQueue({ client, store, storage, words: opWords, sink: { undo() {}, fail() {}, saved() {} } });
 		client.open();
 		sock.open();
 		const cmds = () => sock.sent.filter((f) => f.t === 'cmd');

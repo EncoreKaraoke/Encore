@@ -2,14 +2,27 @@
 // done on its `ack`; a `reject` rolls it back and says why in the code's own words. Offline, only your own ops queue
 // (your Add, removing your pick, your playlist edits), in localStorage, and replay once after the next snapshot with
 // their original opId, which the server dedupes (D-20). Undo is `line.undo` with the ack's token (AR-24). UI-free: the
-// layout hands in the toasts. See docs/FRONTEND.md#the-ops-queue.
-import { en } from '../copy/en';
+// layout hands in the toasts and their words (#5852). See docs/FRONTEND.md#the-ops-queue.
 import type { Component } from 'svelte';
 import type { BanShame, ErrorCode, OpId, RoomOp, UndoToken } from '../contract';
 import type { ServerFrame } from '../contract/socket';
 import { request } from './api';
+import { OpStore, type QueuedOp } from './op-store';
 import type { PartyStore } from './store.svelte';
 import { uuid } from '$lib/uuid';
+
+/** The queue's sentences, from the screen's catalogue (the shell's `opWords`): the view picks none (#5852).
+ *  `refusal` is a code in its own words (AR-27), undefined when it has none; `host` names a host with no name known. */
+export interface OpWords {
+	offlineMine: string;
+	couldntSave: string;
+	overLimit: string;
+	tooManyTaps: string;
+	songChanged: string;
+	locked: (host: string) => string;
+	host: string;
+	refusal: (code: ErrorCode | 'network') => string | undefined;
+}
 
 /** Where a finished op tells the phone (the layout wires these to C9's toasts). */
 export interface OpSink {
@@ -43,19 +56,6 @@ export interface Sender {
 	send(frame: object): boolean;
 }
 
-type Store = Pick<Storage, 'getItem' | 'setItem'>;
-
-/** An own op kept on this phone while offline: a socket command, or a playlist write over HTTP. `nightId` is the night
- *  it was made in (`RoomView.nightId`, D-20): it replays only then, so an Add left from an earlier night never lands in
- *  the next one, though a box keeps one room for good. A command's `title` is its song's, so a replayed Add refused
- *  `song_banned` can still name it after a reload (D-49). `singerId` is who made it: it replays only for them, so the
- *  next singer on a handed-over phone never sends it (#4601). A playlist write is the person's own data, not the
- *  room's: it is bound to its `owner` (the person, else the singer) instead, so it outlives the night and is kept
- *  even before the first snapshot names one (#5315). */
-export type QueuedOp = { opId: OpId; nightId: string; singerId: string } & (
-	| { kind: 'cmd'; op: RoomOp; title?: string }
-	| { kind: 'http'; method: 'PUT' | 'PATCH'; path: string; body: unknown; owner?: string }
-);
 type HttpOp = Extract<QueuedOp, { kind: 'http' }>;
 
 export interface RunOptions {
@@ -82,37 +82,10 @@ export interface RunOptions {
 	refusalCopy?: (code: ErrorCode) => string | null | undefined;
 }
 
-export const QUEUE_KEY = 'enc-ops';
-/** The opIds last taken off the queue, so another tab doesn't put them back (#4188). */
-export const DONE_KEY = 'enc-ops-done';
-const DONE_KEPT = 100;
 const RETRY_MS = 200;
 const RETRY_MAX_MS = 3_200;
 /** How long a replayed command's answer is waited on before it is sent again, then before the socket is redialed. */
 const ANSWER_MS = 10_000;
-
-/** This phone's person changed (Leave, a new join): the last one's waiting ops go with them (#4601). */
-export function forgetQueue(storage: Pick<Storage, 'removeItem'> | undefined): void {
-	try {
-		storage?.removeItem(QUEUE_KEY);
-		storage?.removeItem(DONE_KEY);
-	} catch {
-		// private mode: nothing was kept
-	}
-}
-
-/** Removed from the room (S-08, DL-OWN-21): the room's waiting commands go (#4601), but your playlist edits are your
- *  own data and stay, bound to their owner (#5315), as your lists do. */
-export function forgetRoomOps(storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | undefined): void {
-	try {
-		const list: unknown = JSON.parse(storage?.getItem(QUEUE_KEY) ?? '[]');
-		const own = Array.isArray(list) ? list.filter((q: QueuedOp) => q?.kind === 'http' && !!q.owner) : [];
-		forgetQueue(storage);
-		if (own.length) storage?.setItem(QUEUE_KEY, JSON.stringify(own));
-	} catch {
-		forgetQueue(storage);
-	}
-}
 
 interface Pending {
 	rollback: () => void;
@@ -145,11 +118,10 @@ export class OpQueue {
 	#client: Sender;
 	#store: PartyStore;
 	#sink: OpSink;
-	#storage: Store | null;
+	#words: OpWords;
+	#kept: OpStore;
 	#newId: () => OpId;
 	#pending = new Map<OpId, Pending>();
-	/** The ops this tab queued that no tab has taken off yet: another tab writing from a stale view may drop them. */
-	#mine = new Map<OpId, QueuedOp>();
 	#replaying = false;
 	/** A replay was asked for while a pass ran. */
 	#again = false;
@@ -173,8 +145,9 @@ export class OpQueue {
 		client: Sender;
 		store: PartyStore;
 		sink: OpSink;
+		words: OpWords;
 		onStuck?: () => void;
-		storage?: Store | null;
+		storage?: Pick<Storage, 'getItem' | 'setItem'> | null;
 		newId?: () => OpId;
 		settleMs?: number;
 		setTimeoutFn?: (fn: () => void, ms: number) => unknown;
@@ -185,7 +158,8 @@ export class OpQueue {
 		this.#client = o.client;
 		this.#store = o.store;
 		this.#sink = o.sink;
-		this.#storage = o.storage ?? null;
+		this.#words = o.words;
+		this.#kept = new OpStore(o.storage ?? null);
 		this.#newId = o.newId ?? uuid;
 		this.#settleMs = o.settleMs ?? 0;
 		this.#setTimeout = o.setTimeoutFn ?? ((fn, ms) => setTimeout(fn, ms));
@@ -229,7 +203,7 @@ export class OpQueue {
 			}
 			o.apply?.();
 			this.#enqueue({ kind: 'cmd', opId, nightId, singerId, op, ...(o.title !== undefined && { title: o.title }) });
-			this.#sink.saved(en.line.offlineMine);
+			this.#sink.saved(this.#words.offlineMine);
 			return opId;
 		}
 		const own = this.#ownQueueable(op);
@@ -261,7 +235,7 @@ export class OpQueue {
 		this.#pending.set(opId, p);
 		if (this.#client.send(p.frame!)) return opId;
 		// The store still reads online, but the socket is gone: your own op waits for it, as on a drop (AR-23).
-		if (this.#keep(opId, p)) this.#sink.saved(en.line.offlineMine);
+		if (this.#keep(opId, p)) this.#sink.saved(this.#words.offlineMine);
 		else this.#settle(opId, 'network');
 		return opId;
 	}
@@ -303,7 +277,7 @@ export class OpQueue {
 		const q = { kind: 'http', opId, nightId: '', singerId: '', method, path, body, owner: owner ?? '' } as const;
 		if (!this.online) {
 			this.#enqueue(q);
-			this.#sink.saved(en.line.offlineMine);
+			this.#sink.saved(this.#words.offlineMine);
 			return true;
 		}
 		const res = await this.#http(q);
@@ -347,11 +321,11 @@ export class OpQueue {
 					r.ok
 						? resolve(r)
 						: r.code === 'undo_expired'
-							? resolve({ ok: false, why: en.toast.why.songChanged })
+							? resolve({ ok: false, why: this.#words.songChanged })
 							: r.code === 'locked'
 								? resolve({ ok: false, locked: true })
 								: overLimit(r.detail)
-									? resolve({ ok: false, line: en.errors.overLimit })
+									? resolve({ ok: false, line: this.#words.overLimit })
 									: reject(new Error(r.code))
 			});
 			if (!this.#client.send(frame)) this.#settle(opId, 'network');
@@ -436,7 +410,7 @@ export class OpQueue {
 			else if (p.frame && !p.resent) this.#hold(opId, { ...p, held: true });
 			else this.#settle(opId, 'network');
 		}
-		if (kept) this.#sink.saved(en.line.offlineMine);
+		if (kept) this.#sink.saved(this.#words.offlineMine);
 	}
 
 	#hold(opId: OpId, held: Pending): void {
@@ -508,7 +482,7 @@ export class OpQueue {
 			// An Add the list already has landed: its own first send after a restart, or another phone's, as the save
 			// sheet reads it (§11). No word (#5277).
 			if (res.code === 'duplicate' && (q.body as { op?: string } | null)?.op === 'add') continue;
-			this.#sink.fail(en.state.couldntSaveShort);
+			this.#sink.fail(this.#words.couldntSave);
 		}
 	}
 
@@ -534,7 +508,7 @@ export class OpQueue {
 			if (!live && code === 'stale' && p.op?.op === 'line.remove') return;
 		}
 		// #4743: past the singer's cap, the cap's own line, whatever the op's own words would be.
-		const own = overLimit(detail) ? en.errors.overLimit : code === 'network' ? undefined : p.refusalCopy?.(code);
+		const own = overLimit(detail) ? this.#words.overLimit : code === 'network' ? undefined : p.refusalCopy?.(code);
 		if (own === null) return;
 		// C-24 §5 Refused: rolled back above, then the sheet for that control (D-02 "the client shows C-24").
 		if (code === 'locked' && p.op && this.#sink.locked?.(p.op)) return;
@@ -574,18 +548,17 @@ export class OpQueue {
 
 	/** A code in its own words (AR-27); `locked` is C-24's sentence, naming the host. */
 	#copy(code: ErrorCode | 'network', via: 'socket' | 'http' = 'socket'): string {
-		if (code === 'locked') return en.host.locked.body(this.#hostName());
+		if (code === 'locked') return this.#words.locked(this.#hostName());
 		// #5332: the socket's per-singer bucket refills in about 100 ms, so "wait a minute" overstates it. An HTTP route's
 		// window may be longer, so a playlist write keeps the code's own words.
-		if (code === 'rate_limited' && via === 'socket') return en.errors.tooManyTaps;
-		const words = (en.errors as Record<string, unknown>)[code];
+		if (code === 'rate_limited' && via === 'socket') return this.#words.tooManyTaps;
 		// The toast has no Try again button, so its words promise none (#5332).
-		return typeof words === 'string' ? words : en.state.couldntSaveShort;
+		return this.#words.refusal(code) ?? this.#words.couldntSave;
 	}
 
 	#hostName(): string {
 		const host = this.#store.room?.host?.by.singerId;
-		return (host && this.#store.people.get(host)?.firstName) || en.singer.host;
+		return (host && this.#store.people.get(host)?.firstName) || this.#words.host;
 	}
 
 	#ownQueueable(op: RoomOp): boolean {
@@ -612,47 +585,12 @@ export class OpQueue {
 		return res;
 	}
 
-	/** Another tab wrote the queue (the layout's `storage` event, #4188). It wrote from its own view, which may not
-	 *  have had this tab's latest ops yet: any of them now missing, and not taken off by some tab, go back on. */
+	/** Another tab wrote the queue (the layout's `storage` event, #4188): OpStore puts this tab's lost ops back. */
 	storageChanged(): void {
-		const done = new Set(this.#list<OpId>(DONE_KEY));
-		for (const opId of done) this.#mine.delete(opId);
-		const list = this.#queued();
-		const missing = [...this.#mine.values()].filter((m) => !list.some((q) => q.opId === m.opId));
-		if (missing.length) this.#save([...list, ...missing]);
+		this.#kept.storageChanged();
 	}
 
-	#list<T>(key: string): T[] {
-		try {
-			const raw = this.#storage?.getItem(key);
-			const list: unknown = raw ? JSON.parse(raw) : [];
-			return Array.isArray(list) ? (list as T[]) : [];
-		} catch {
-			return [];
-		}
-	}
-
-	#queued(): QueuedOp[] {
-		return this.#list<QueuedOp>(QUEUE_KEY);
-	}
-
-	#save(list: QueuedOp[]): void {
-		this.#storage?.setItem(QUEUE_KEY, JSON.stringify(list));
-	}
-
-	#enqueue(q: QueuedOp): void {
-		this.#mine.set(q.opId, q);
-		this.#save([...this.#queued(), q]);
-	}
-
-	/** Taken off, and kept as done first, so a tab told of the new list already knows they aren't lost. */
-	#unqueue(...opIds: OpId[]): void {
-		for (const opId of opIds) this.#mine.delete(opId);
-		const list = this.#queued();
-		const rest = list.filter((q) => !opIds.includes(q.opId));
-		if (rest.length === list.length) return;
-		const gone = list.filter((q) => opIds.includes(q.opId)).map((q) => q.opId);
-		this.#storage?.setItem(DONE_KEY, JSON.stringify([...this.#list<OpId>(DONE_KEY), ...gone].slice(-DONE_KEPT)));
-		this.#save(rest);
-	}
+	#queued = (): QueuedOp[] => this.#kept.queued();
+	#enqueue = (q: QueuedOp): void => this.#kept.enqueue(q);
+	#unqueue = (...opIds: OpId[]): void => this.#kept.unqueue(...opIds);
 }

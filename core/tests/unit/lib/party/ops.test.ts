@@ -2,13 +2,15 @@ import './svelte-module';
 import { expect, test } from 'bun:test';
 import type { UndoToken } from '$lib/contract';
 import type { ServerFrame } from '$lib/contract/socket';
-import type { QueuedOp } from '$lib/party/ops';
+import type { QueuedOp } from '$lib/party/op-store';
 import { en } from '$lib/copy/en';
 
 // ENC-ST-005 (01 §5.3; AR-21 to AR-24, AR-23c): the ops queue against a scripted sender, a store and a fake storage.
 
 const { PartyStore } = await import('$lib/party/store.svelte');
-const { OpQueue, QUEUE_KEY, DONE_KEY, forgetQueue, forgetRoomOps } = await import('$lib/party/ops');
+const { OpQueue } = await import('$lib/party/ops');
+const { QUEUE_KEY, DONE_KEY, forgetQueue, forgetRoomOps } = await import('$lib/party/op-store');
+const { opWords } = await import('$lib/client/shell/op-words');
 
 test('#5416 (DL-OWN-21): a removal takes the room’s waiting ops and keeps your playlist edits and lists', () => {
 	const edit = { kind: 'http', opId: 'op-edit', method: 'PUT', path: '/api/me/playlists/p1/items', owner: 'p-sam' };
@@ -51,7 +53,7 @@ test('#4601: an op queued before ops named their singer is dropped unsent, not r
 	};
 	const sent: object[] = [];
 	const client = { send: (f: object) => (sent.push(f), true) };
-	const q = new OpQueue({ client, store, storage, sink: { undo() {}, fail() {}, saved() {} } });
+	const q = new OpQueue({ client, store, storage, words: opWords, sink: { undo() {}, fail() {}, saved() {} } });
 	await q.replay();
 	expect(sent).toEqual([]);
 	expect(JSON.parse(kept.get(QUEUE_KEY)!)).toEqual([]);
@@ -84,7 +86,7 @@ function harness(
 		offline: () => void toasts.push('offline')
 	};
 	let n = 0;
-	const q = new OpQueue({ client, store, sink, storage, newId: () => `op-${++n}`, setTimeoutFn });
+	const q = new OpQueue({ client, store, sink, storage, words: opWords, newId: () => `op-${++n}`, setTimeoutFn });
 	const queued = () => JSON.parse(kept.get(QUEUE_KEY) ?? '[]') as QueuedOp[];
 	return { store, q, sent, toasts, undos, queued, sink, storage, close: () => (open = false) };
 }
@@ -134,6 +136,7 @@ test('#4479: the Undo toast gets the op icon and its TV line; neither, and it ge
 	const q = new OpQueue({
 		client: { send: () => true },
 		store: h.store,
+		words: opWords,
 		sink: { undo: (_m, _t, o) => void lines.push(o), fail: () => {}, saved: () => {} },
 		newId: (() => {
 			let n = 0;
@@ -224,6 +227,7 @@ test('G-05 §6: an op with an inverse and no token gets Undo that sends the inve
 	const q = new OpQueue({
 		client: { send: (f: object) => (h.sent.push(f as never), true) },
 		store: h.store,
+		words: opWords,
 		sink: {
 			undo: () => {},
 			fail: () => {},
@@ -252,6 +256,7 @@ test('S-05 §6 (#5019): the inverse says whether the queue holds it offline; Tak
 	const q = new OpQueue({
 		client: { send: (f: object) => (h.sent.push(f as never), true) },
 		store: h.store,
+		words: opWords,
 		sink: { undo: () => {}, fail: () => {}, saved: () => {}, inverse: (m, _r, _o, qs) => queues.push([m, qs]) },
 		newId: () => `x-${++n}`
 	});
@@ -275,6 +280,7 @@ test('H-05 §6-§7: a playback toast carries the TV line, and its inverse Undo s
 	const q = new OpQueue({
 		client: { send: (f: object) => (h.sent.push(f as never), true) },
 		store: h.store,
+		words: opWords,
 		sink: {
 			undo: () => {},
 			fail: () => {},
@@ -318,6 +324,7 @@ test('C-24-AT-08: with a `locked` sink, a refused op rolls back and opens the sh
 	const q = new OpQueue({
 		client: { send: () => true },
 		store: h.store,
+		words: opWords,
 		sink: {
 			undo: () => {},
 			fail: (m) => void seen.push(`fail:${m}`),
@@ -448,6 +455,7 @@ test('#5204: a held op fails only once it is really lost: no open in time, or a 
 	const q = new OpQueue({
 		client: { send: (f: object) => (h.sent.push(f as never), true) },
 		store: h.store,
+		words: opWords,
 		sink: { undo() {}, fail: (m) => void h.toasts.push(`fail:${m}`), saved() {} },
 		newId: () => `op-${++n}`,
 		setTimeoutFn: (fn, ms) => void timers.push({ fn, ms })
@@ -723,6 +731,7 @@ test('#5315: offline before any snapshot, a playlist edit is kept for its owner 
 	const q = new OpQueue({
 		client: { send: () => true },
 		store: h.store,
+		words: opWords,
 		sink: h.sink,
 		storage: h.storage,
 		owner: () => owner
@@ -888,6 +897,7 @@ test('D-49, G-06 §12: a song_banned reject rolls back and opens the popup, neve
 	const q = new OpQueue({
 		client: { send: (f: object) => (h.sent.push(f as never), true) },
 		store: h.store,
+		words: opWords,
 		sink: {
 			undo: () => {},
 			fail: (m) => void h.toasts.push(`fail:${m}`),
@@ -923,6 +933,7 @@ test('D-49, G-06 §12: a song_banned reject rolls back and opens the popup, neve
 		new OpQueue({
 			client: { send: (f: object) => (off.sent.push(f as never), true) },
 			store: off.store,
+			words: opWords,
 			sink: {
 				undo: () => {},
 				fail: (m) => void off.toasts.push(`fail:${m}`),
@@ -997,6 +1008,7 @@ function twoQueuedAdds() {
 	const q = new OpQueue({
 		client: { send: (f: object) => (h.sent.push(f as never), true) },
 		store: h.store,
+		words: opWords,
 		onStuck: () => void redials++,
 		sink: { undo() {}, fail: (m) => void h.toasts.push(`fail:${m}`), saved() {} },
 		storage: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v) },
@@ -1112,6 +1124,7 @@ test('a song_banned refusal tells a screen waiting on the answer, as any refusal
 	const q = new OpQueue({
 		client: { send: () => true },
 		store: h.store,
+		words: opWords,
 		sink: { undo() {}, fail() {}, saved() {}, banned() {} },
 		storage: { getItem: () => null, setItem: () => {} },
 		newId: () => 'op-ban'

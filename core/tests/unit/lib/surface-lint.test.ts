@@ -62,6 +62,14 @@ describe('AR-06 surface imports', () => {
 		expect(ids('src/lib/client/x.ts', "import x from '$lib/party/store.svelte';")).toEqual([]);
 	});
 
+	test('#5852: the view takes its words from the screen, except the song tags the TV shares', () => {
+		const E = ['no-restricted-imports:2'];
+		expect(ids('src/lib/party/ops.ts', "import { en } from '../copy/en';")).toEqual(E);
+		expect(ids('src/lib/party/x.ts', "import { t } from '$lib/copy';")).toEqual(E);
+		expect(ids('src/lib/party/x.ts', "import { room } from '$lib/copy/phone/room';")).toEqual(E);
+		expect(ids('src/lib/party/song-view.ts', "import { enSongTags } from '$lib/copy/en-song-tags';")).toEqual([]);
+	});
+
 	test('API-07: no room socket or realtime module reads the admin session or the host check; ws/admin.ts does', () => {
 		for (const file of ['src/lib/server/ws/room.ts', 'src/lib/server/realtime/hub.ts']) {
 			expect(ids(file, "import { readAdminSession } from '../admin/session';"), file).toEqual([
