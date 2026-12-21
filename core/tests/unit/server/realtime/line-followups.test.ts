@@ -4,6 +4,7 @@ import { expect, test } from 'bun:test';
 import type { Media, PlaybackState, PublicSinger, QueueEntry, UpForGrabsSong } from '$lib/contract';
 import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
 import { buildRoomSnapshot, type RoomFacts, type Sync } from '$lib/server/realtime/room-snapshot';
+import { factsFor, nothingSung, WARMUP } from './room-facts';
 
 const MEDIA: Media[] = [
 	{ id: 'm0', source: 'youtube', sourceRef: 'r0', title: 'Making', durationSec: 180 },
@@ -39,7 +40,11 @@ function snap(entries: Partial<QueueEntry>[], extra: Partial<Sync> = {}, facts: 
 		...extra
 	};
 	const base = { roomId: 'r1', code: 'ABC123', viewer: 's0', tvStatus: 'ok', now: 0, cheers: EMPTY_CHEERS } as const;
-	return buildRoomSnapshot(sync, IDLE, { ...base, ...facts });
+	return buildRoomSnapshot(
+		sync,
+		IDLE,
+		factsFor({ ...base, started: true, canKey: true, cap: 20, phase: WARMUP, recap: nothingSung(1), ...facts })
+	);
 }
 
 test('D-12: a room song`s turn carries forRoom; any other turn has no flag', () => {

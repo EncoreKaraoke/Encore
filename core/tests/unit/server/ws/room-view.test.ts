@@ -84,6 +84,16 @@ test("one broadcast's facts read each song's failed-tonight once, and the next b
 	expect(reads).toHaveBeenCalledTimes(3);
 });
 
+test("until the room's TV says whether it can key, the facts read that it can", () => {
+	const v = view();
+	const said = spyOn(tv, 'canKey');
+	spies.push(said);
+	said.mockReturnValue(undefined);
+	expect(v.roomFacts().canKey).toBe(true);
+	said.mockReturnValue(false);
+	expect(v.roomFacts().canKey).toBe(false);
+});
+
 test('a phone let through the end hold is broadcast to once; one never held is not', () => {
 	const v = view();
 	const ws = { data: { role: 'phone', singerId: 's-held' } } as unknown as Ws;

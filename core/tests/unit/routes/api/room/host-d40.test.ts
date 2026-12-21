@@ -23,6 +23,7 @@ import type { PlaybackState } from '$lib/contract';
 import type { RoomNotice, ServerFrame } from '$lib/contract/socket';
 import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { routeEvent } from '../../../server/http/route-event';
+import { factsFor, nothingSung, WARMUP } from '../../../server/realtime/room-facts';
 
 const APP_KEY = Symbol.for('encore.app');
 const T0 = 1_700_000_000_000;
@@ -192,16 +193,25 @@ test("D-40: the pending invite is on the host's own state and the invitee's me, 
 		guideLevel: null
 	};
 	const as = (viewer: string | undefined) =>
-		buildRoomSnapshot(sync, idle, {
-			roomId: app.activeRoomId,
-			code: 'ABC123',
-			viewer,
-			tvStatus: 'none',
-			now: app.now(),
-			cheers: EMPTY_CHEERS,
-			host: app.rooms.host(app.activeRoomId),
-			handover: inviteViews(app as never)
-		});
+		buildRoomSnapshot(
+			sync,
+			idle,
+			factsFor({
+				roomId: app.activeRoomId,
+				code: 'ABC123',
+				viewer,
+				tvStatus: 'none',
+				now: app.now(),
+				cheers: EMPTY_CHEERS,
+				host: app.rooms.host(app.activeRoomId),
+				handover: inviteViews(app as never),
+				started: true,
+				canKey: true,
+				cap: 20,
+				phase: WARMUP,
+				recap: nothingSung(0)
+			})
+		);
 	expect(as(maya.id).room.host?.invite).toEqual(inv);
 	expect(as(ana.id).room.host?.invite).toBeUndefined();
 	expect(as(ana.id).me.hostInvite).toEqual({ id: inv.id, from: { singerId: maya.id }, expiresAt: inv.expiresAt });

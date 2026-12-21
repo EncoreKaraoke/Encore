@@ -7,6 +7,7 @@ import { NightLog, SUNG_MIN_PLAY_MS, type TurnEnd } from '$lib/server/nights/rep
 import { countsAsSung, recapNow } from '$lib/server/nights/recap';
 import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
 import { buildRoomSnapshot, type Sync } from '$lib/server/realtime/room-snapshot';
+import { factsFor, nothingSung, WARMUP } from '../realtime/room-facts';
 
 const T0 = 1_700_000_000_000;
 const ROOM = 'room-1';
@@ -201,5 +202,17 @@ function sync(media: Media[]): Sync {
 	return { type: 'queue:sync', rev: 1, entries: [], singers: SINGERS, media, online: ['mina'], away: [] };
 }
 function facts(viewer: string | undefined) {
-	return { roomId: ROOM, code: 'ABC123', viewer, tvStatus: 'ok' as const, now: T0, cheers: EMPTY_CHEERS };
+	return factsFor({
+		roomId: ROOM,
+		code: 'ABC123',
+		viewer,
+		tvStatus: 'ok' as const,
+		now: T0,
+		cheers: EMPTY_CHEERS,
+		started: true,
+		canKey: true,
+		cap: 20,
+		phase: WARMUP,
+		recap: nothingSung(1)
+	});
 }

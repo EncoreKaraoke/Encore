@@ -12,6 +12,7 @@ import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
 import { playheadSec } from '$lib/playhead';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { entryOfRow, sqlitePersistence } from '$lib/server/state/persistence-repository';
+import { factsFor, nothingSung, WARMUP } from '../realtime/room-facts';
 
 const MEDIA = {
 	id: 'm1',
@@ -54,15 +55,20 @@ function box() {
 		const snap = buildRoomSnapshot(
 			{ type: 'queue:sync', rev: s.rev, entries: [...s.entries], media: [MEDIA] },
 			s.playback,
-			{
+			factsFor({
 				roomId: 'room',
 				code: 'ABC123',
 				viewer: undefined,
 				tvStatus: 'ok',
 				now,
 				cheers: EMPTY_CHEERS,
-				positionAt: s.positionAt
-			}
+				positionAt: s.positionAt,
+				started: true,
+				canKey: true,
+				cap: 20,
+				phase: WARMUP,
+				recap: nothingSung(0)
+			})
 		);
 		return playheadSec(snap.now, now);
 	};

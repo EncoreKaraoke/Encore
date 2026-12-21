@@ -23,6 +23,7 @@ import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
 import type { RoomGate } from '$lib/server/rooms/room-gate';
 import { createSigner } from '$lib/server/signed-token';
 import { AuthoritativeState } from '$lib/server/state/store';
+import { factsFor, nothingSung, WARMUP } from './room-facts';
 
 const media = (id: string, lyricsRef?: string): Media => ({
 	id,
@@ -124,14 +125,23 @@ function room(
 			entries: [...state.entries],
 			media: [...mediaById.values()]
 		};
-		return buildRoomSnapshot(sync, state.playback, {
-			roomId: 'r1',
-			code: 'ABC123',
-			viewer: undefined,
-			tvStatus: 'ok',
-			now,
-			cheers: EMPTY_CHEERS
-		});
+		return buildRoomSnapshot(
+			sync,
+			state.playback,
+			factsFor({
+				roomId: 'r1',
+				code: 'ABC123',
+				viewer: undefined,
+				tvStatus: 'ok',
+				now,
+				cheers: EMPTY_CHEERS,
+				started: true,
+				canKey: true,
+				cap: 20,
+				phase: WARMUP,
+				recap: nothingSung(0)
+			})
+		);
 	};
 	const tick = (ms: number) => {
 		now += ms;
@@ -243,14 +253,19 @@ test('#5161: now.calling is sent only while the room reads the call', () => {
 	const r = room({ tv: true });
 	handlePlayerCommand({ cmd: 'play' }, r.as('jo'));
 	const sync: Sync = { type: 'queue:sync', rev: r.state.rev, entries: [...r.state.entries], media: [media('m1')] };
-	const base = {
+	const base = factsFor({
 		roomId: 'r1',
 		code: 'ABC123',
 		viewer: undefined,
 		tvStatus: 'ok' as const,
 		now: 0,
-		cheers: EMPTY_CHEERS
-	};
+		cheers: EMPTY_CHEERS,
+		started: true,
+		canKey: true,
+		cap: 20,
+		phase: WARMUP,
+		recap: nothingSung(0)
+	});
 	expect(buildRoomSnapshot(sync, r.state.playback, { ...base, calling: true }).now?.calling).toBe(true);
 	expect(buildRoomSnapshot(sync, r.state.playback, base).now).not.toHaveProperty('calling');
 });
@@ -776,7 +791,19 @@ test('now.canKey follows the room’s TV; a hello may say the phone shows Start,
 	const r = room();
 	handlePlayerCommand({ cmd: 'play' }, r.as('theo'));
 	const sync: Sync = { type: 'queue:sync', rev: 1, entries: [...r.state.entries], media: [media('m1')] };
-	const facts = { roomId: 'r1', code: 'C', viewer: undefined, tvStatus: 'ok' as const, now: 0, cheers: EMPTY_CHEERS };
+	const facts = factsFor({
+		roomId: 'r1',
+		code: 'C',
+		viewer: undefined,
+		tvStatus: 'ok' as const,
+		now: 0,
+		cheers: EMPTY_CHEERS,
+		started: true,
+		canKey: true,
+		cap: 20,
+		phase: WARMUP,
+		recap: nothingSung(0)
+	});
 	expect(buildRoomSnapshot(sync, r.state.playback, facts).now?.canKey).toBe(true);
 	expect(buildRoomSnapshot(sync, r.state.playback, { ...facts, canKey: false }).now?.canKey).toBe(false);
 	expect(parseClientFrame({ t: 'hello', start: true })).toEqual({ ok: true, frame: { t: 'hello', start: true } });

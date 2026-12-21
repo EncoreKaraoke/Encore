@@ -8,6 +8,7 @@ import type { RoomSnapshot } from '$lib/party/types';
 import { buildRoomSnapshot, keyChangeOf, type RoomFacts, type Sync } from '$lib/server/realtime/room-snapshot';
 import { diffSnapshots, same } from '$lib/server/realtime/room-diff';
 import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
+import { factsFor, nothingSung, WARMUP } from '../../server/realtime/room-facts';
 
 // ENC-API-002 AC3 (D-01): the deltas the server emits, applied by the real client store to the previous snapshot, give
 // the next snapshot. A seeded random walk over today's room state: songs made, singers coming and going, turns added,
@@ -128,14 +129,21 @@ function syncOf(w: World): Sync {
 	};
 }
 
-const facts = (viewer: string | undefined, now: number): RoomFacts => ({
-	roomId: 'r1',
-	code: 'ABC123',
-	viewer,
-	tvStatus: 'ok',
-	now,
-	cheers: EMPTY_CHEERS
-});
+/** `people`: how many are here or away, the count tonight's recap starts from (D-17). */
+const facts = (viewer: string | undefined, now: number, people = 0): RoomFacts =>
+	factsFor({
+		roomId: 'r1',
+		code: 'ABC123',
+		viewer,
+		tvStatus: 'ok',
+		now,
+		cheers: EMPTY_CHEERS,
+		started: true,
+		canKey: true,
+		cap: 20,
+		phase: WARMUP,
+		recap: nothingSung(people)
+	});
 
 /** What the store holds, in the snapshot's own shape and order. The playhead is the TV clock's, not a delta's. */
 function held(s: Store): unknown {
@@ -185,7 +193,8 @@ describe('applying the deltas to the previous snapshot equals the next snapshot 
 				store.applySnapshot(prev);
 				for (let i = 1; i <= 200; i++) {
 					step(w, r);
-					const next = buildRoomSnapshot(syncOf(w), w.playback, facts(viewer, i * 1000));
+					const people = w.here.length + w.away.length;
+					const next = buildRoomSnapshot(syncOf(w), w.playback, facts(viewer, i * 1000, people));
 					// #4243: the diff's compare answers as the JSON compare it replaced did, row by row and part by part.
 					for (const k of ['songs', 'people', 'turns'] as const)
 						for (const a of prev[k]) for (const b of next[k]) asJson(a, b);

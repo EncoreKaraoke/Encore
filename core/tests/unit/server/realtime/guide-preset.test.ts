@@ -4,6 +4,7 @@ import { expect, test } from 'bun:test';
 import { DEFAULT_ROOM_SETTINGS, EMPTY_SONG_PROFILE, type PlaybackState, type QueueEntry } from '$lib/contract';
 import { buildRoomSnapshot, type RoomFacts, type Sync } from '$lib/server/realtime/room-snapshot';
 import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
+import { factsFor, nothingSung, WARMUP } from './room-facts';
 
 const entry = (id: string, i: number, guideLevel?: number | null): QueueEntry => ({
 	id,
@@ -43,14 +44,19 @@ const sync: Sync = {
 	online: [],
 	away: []
 };
-const facts: RoomFacts = {
+const facts: RoomFacts = factsFor({
 	roomId: 'r1',
 	code: 'ABC123',
 	viewer: undefined,
 	tvStatus: 'ok',
 	now: 0,
-	cheers: EMPTY_CHEERS
-};
+	cheers: EMPTY_CHEERS,
+	started: true,
+	canKey: true,
+	cap: 20,
+	phase: WARMUP,
+	recap: nothingSung(0)
+});
 
 test('a turn with no preset plays the room`s default and has no preset; one with a preset (Off included) has it', () => {
 	const turns = buildRoomSnapshot(sync, IDLE, facts).turns;

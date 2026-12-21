@@ -22,6 +22,7 @@ import type { SingersRoomDeps } from '$lib/server/singers/deps';
 import type { RoomNotice, ServerFrame } from '$lib/contract/socket';
 import { parseRoomOp } from '$lib/contract/ops';
 import { EMPTY_SONG_PROFILE, applyOp, isWaiting, type Media, type PublicSinger, type QueueEntry } from '$lib/contract';
+import { factsFor, nothingSung, WARMUP } from './room-facts';
 
 const T0 = 1_800_000_000_000;
 const PEOPLE = ['maya', 'theo', 'ana', 'bo', 'kai'];
@@ -584,14 +585,20 @@ const syncOf = (state: AuthoritativeState): Sync => ({
 	online: PEOPLE,
 	away: []
 });
-const factsOf = (viewer: string | undefined) => ({
-	roomId: 'r1',
-	code: 'ABC123',
-	viewer,
-	tvStatus: 'ok' as const,
-	now: T0,
-	cheers: EMPTY_CHEERS
-});
+const factsOf = (viewer: string | undefined) =>
+	factsFor({
+		roomId: 'r1',
+		code: 'ABC123',
+		viewer,
+		tvStatus: 'ok' as const,
+		now: T0,
+		cheers: EMPTY_CHEERS,
+		started: true,
+		canKey: true,
+		cap: 20,
+		phase: WARMUP,
+		recap: nothingSung(PEOPLE.length)
+	});
 
 test('the snapshot: partner and duet on the turn; mine for the singer and a joined partner, not an invited one', () => {
 	const { state, theo, as } = room();

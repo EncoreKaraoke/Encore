@@ -87,7 +87,8 @@ export function createRoomView({ app, tv, presence, broadcast, cheersNow, liveSt
 			code: app.rooms.byId(app.activeRoomId)?.code ?? '',
 			tvStatus: tv.status(),
 			screens: app.screens?.screens() ?? [],
-			canKey: tv.canKey(),
+			// Until the room's TV says (`tv:caps`), it can: today's TVs try, and fall back.
+			canKey: tv.canKey() !== false,
 			keyUnmade: (id, key) => app.workerHub.keyUnmade(id, key),
 			leadIn: leadInEndsAt({ state }) !== null,
 			calling: presence.calling(),

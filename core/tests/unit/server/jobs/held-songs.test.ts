@@ -10,6 +10,7 @@ import { requiredCapability } from '$lib/server/jobs/dispatch';
 import { buildRoomSnapshot, type Sync } from '$lib/server/realtime/room-snapshot';
 import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
 import { PROTOCOL, type Media, type PlaybackState, type QueueEntry, type WorkerCommand } from '$lib/contract';
+import { factsFor, nothingSung, WARMUP } from '../realtime/room-facts';
 
 const T0 = 1_700_000_000_000;
 const MAKER = [requiredCapability('stems'), requiredCapability('align')];
@@ -139,14 +140,23 @@ const sync = (canMake: boolean | undefined): Sync => ({
 	canMake
 });
 const snap = (canMake: boolean | undefined) =>
-	buildRoomSnapshot(sync(canMake), IDLE, {
-		roomId: 'r1',
-		code: 'ABC123',
-		viewer: 's0',
-		tvStatus: 'ok',
-		now: T0,
-		cheers: EMPTY_CHEERS
-	});
+	buildRoomSnapshot(
+		sync(canMake),
+		IDLE,
+		factsFor({
+			roomId: 'r1',
+			code: 'ABC123',
+			viewer: 's0',
+			tvStatus: 'ok',
+			now: T0,
+			cheers: EMPTY_CHEERS,
+			started: true,
+			canKey: true,
+			cap: 20,
+			phase: WARMUP,
+			recap: nothingSung(1)
+		})
+	);
 
 test('with no maker, the unmade song and its turn are held in their place; the ready one still plays', () => {
 	const s = snap(false);

@@ -5,6 +5,7 @@ import { EMPTY_SONG_PROFILE, type Media, type PlaybackState, type QueueEntry } f
 import { buildRoomSnapshot, songOf, type RoomFacts, type Sync } from '$lib/server/realtime/room-snapshot';
 import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
 import { nextUpOf } from '$lib/party/derive';
+import { factsFor, nothingSung, WARMUP } from './room-facts';
 
 const media = (id: string, ready: boolean): Media => ({
 	id,
@@ -43,15 +44,21 @@ const sync = (canMake?: boolean): Sync => ({
 	away: [],
 	...(canMake !== undefined && { canMake })
 });
-const facts = (failed: string[]): RoomFacts => ({
-	roomId: 'r1',
-	code: 'ABC123',
-	viewer: undefined,
-	tvStatus: 'ok',
-	now: 0,
-	cheers: EMPTY_CHEERS,
-	songFailed: (id) => failed.includes(id)
-});
+const facts = (failed: string[]): RoomFacts =>
+	factsFor({
+		roomId: 'r1',
+		code: 'ABC123',
+		viewer: undefined,
+		tvStatus: 'ok',
+		now: 0,
+		cheers: EMPTY_CHEERS,
+		songFailed: (id) => failed.includes(id),
+		started: true,
+		canKey: true,
+		cap: 20,
+		phase: WARMUP,
+		recap: nothingSung(0)
+	});
 
 test('songOf: a failed making is cant only while the song isn’t ready; asked only then', () => {
 	let asked = 0;

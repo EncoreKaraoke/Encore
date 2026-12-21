@@ -5,6 +5,7 @@ import { boxWarnings, buildChecks, forGuest, type CheckFacts } from '$lib/server
 import { buildRoomSnapshot } from '$lib/server/realtime/room-snapshot';
 import { diffSnapshots } from '$lib/server/realtime/room-diff';
 import type { Check, CheckId } from '$lib/contract';
+import { factsFor, nothingSung, WARMUP } from '../realtime/room-facts';
 
 const T0 = 1_700_000_000_000;
 
@@ -180,14 +181,19 @@ test('forGuest drops details and nothing else', () => {
 test('D-01: the snapshot carries the checks and box warnings, and a change is a room.patch', () => {
 	const sync = { type: 'queue:sync', entries: [], rev: 0 } as never;
 	const playback = { currentEntryId: null, isPlaying: false, positionSec: 0, keyShift: 0, guideLevel: 0 } as never;
-	const base = {
+	const base = factsFor({
 		roomId: 'r',
 		code: 'ABCDEF',
 		viewer: undefined,
 		tvStatus: 'ok' as const,
 		now: T0,
-		cheers: {} as never
-	};
+		cheers: {} as never,
+		started: true,
+		canKey: true,
+		cap: 20,
+		phase: WARMUP,
+		recap: nothingSung(0)
+	});
 	const ready = forGuest(buildChecks(facts(), new Map()));
 	const before = buildRoomSnapshot(sync, playback, { ...base, checks: ready, boxWarnings: [] });
 	expect(before.room.checks).toEqual(ready);

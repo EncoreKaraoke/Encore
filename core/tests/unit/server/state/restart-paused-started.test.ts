@@ -12,6 +12,7 @@ import { buildRoomSnapshot } from '$lib/server/realtime/room-snapshot';
 import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { entryOfRow, sqlitePersistence } from '$lib/server/state/persistence-repository';
+import { factsFor, nothingSung, WARMUP } from '../realtime/room-facts';
 
 const media: Media = {
 	id: 'm1',
@@ -78,7 +79,19 @@ test('"Paused by Jo" outlives a restart', () => {
 	const snap = buildRoomSnapshot(
 		{ type: 'queue:sync', rev: after.rev, entries: [...after.entries], media: [...b.mediaById.values()] },
 		after.playback,
-		{ roomId: 'room', code: 'ABC123', viewer: undefined, tvStatus: 'ok', now: 1_000_000, cheers: EMPTY_CHEERS }
+		factsFor({
+			roomId: 'room',
+			code: 'ABC123',
+			viewer: undefined,
+			tvStatus: 'ok',
+			now: 1_000_000,
+			cheers: EMPTY_CHEERS,
+			started: true,
+			canKey: true,
+			cap: 20,
+			phase: WARMUP,
+			recap: nothingSung(0)
+		})
 	);
 	expect(snap.now?.pausedBy).toEqual({ singerId: 'jo' });
 });
@@ -92,7 +105,19 @@ test('#5674: who else set the key outlives a restart, on `now.keyBy`', () => {
 	const snap = buildRoomSnapshot(
 		{ type: 'queue:sync', rev: after.rev, entries: [...after.entries], media: [...b.mediaById.values()] },
 		after.playback,
-		{ roomId: 'room', code: 'ABC123', viewer: undefined, tvStatus: 'ok', now: 1_000_000, cheers: EMPTY_CHEERS }
+		factsFor({
+			roomId: 'room',
+			code: 'ABC123',
+			viewer: undefined,
+			tvStatus: 'ok',
+			now: 1_000_000,
+			cheers: EMPTY_CHEERS,
+			started: true,
+			canKey: true,
+			cap: 20,
+			phase: WARMUP,
+			recap: nothingSung(0)
+		})
 	);
 	expect(snap.now?.keyBy).toEqual({ singerId: 'jo' });
 	expect(snap.now?.guideBy).toBeUndefined();

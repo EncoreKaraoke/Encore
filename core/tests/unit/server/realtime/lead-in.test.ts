@@ -11,6 +11,7 @@ import { buildRoomSnapshot } from '$lib/server/realtime/room-snapshot';
 import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
 import { createSigner } from '$lib/server/signed-token';
 import { AuthoritativeState } from '$lib/server/state/store';
+import { factsFor, nothingSung, WARMUP } from './room-facts';
 
 const doc = (start: number) => ({ lines: [{ start, end: start + 2, text: 'la la', words: [] }] });
 const store = (files: Record<string, unknown>) => ({
@@ -70,15 +71,24 @@ async function room(
 	};
 	// The room's `now`, its lead-in fact read as `room.ts` reads it.
 	const shown = () =>
-		buildRoomSnapshot({ type: 'queue:sync', rev: state.rev, entries: [...state.entries], media: [m] }, state.playback, {
-			roomId: 'r1',
-			code: 'ABC123',
-			viewer: undefined,
-			tvStatus: 'ok',
-			now,
-			cheers: EMPTY_CHEERS,
-			leadIn: leadInEndsAt(deps) !== null
-		}).now;
+		buildRoomSnapshot(
+			{ type: 'queue:sync', rev: state.rev, entries: [...state.entries], media: [m] },
+			state.playback,
+			factsFor({
+				roomId: 'r1',
+				code: 'ABC123',
+				viewer: undefined,
+				tvStatus: 'ok',
+				now,
+				cheers: EMPTY_CHEERS,
+				leadIn: leadInEndsAt(deps) !== null,
+				started: true,
+				canKey: true,
+				cap: 20,
+				phase: WARMUP,
+				recap: nothingSung(0)
+			})
+		).now;
 	return { state, deps, tick, published, now: shown };
 }
 

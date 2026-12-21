@@ -6,6 +6,7 @@ import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
 import { PresenceTracker } from '$lib/server/realtime/presence';
 import { buildRoomSnapshot, type Sync } from '$lib/server/realtime/room-snapshot';
 import { diffSnapshots } from '$lib/server/realtime/room-diff';
+import { factsFor, nothingSung, WARMUP } from './room-facts';
 
 const T0 = 1_700_000_000_000;
 const SINGERS: PublicSinger[] = [
@@ -32,15 +33,24 @@ function roomAt(p: PresenceTracker, now: number) {
 		online: m.here,
 		away: m.away
 	};
-	return buildRoomSnapshot(sync, IDLE, {
-		roomId: 'r1',
-		code: 'ABC123',
-		viewer: undefined,
-		tvStatus: 'none',
-		now,
-		cheers: EMPTY_CHEERS,
-		awaySince: (id) => p.awaySinceOf(id)
-	});
+	return buildRoomSnapshot(
+		sync,
+		IDLE,
+		factsFor({
+			roomId: 'r1',
+			code: 'ABC123',
+			viewer: undefined,
+			tvStatus: 'none',
+			now,
+			cheers: EMPTY_CHEERS,
+			awaySince: (id) => p.awaySinceOf(id),
+			started: true,
+			canKey: true,
+			cap: 20,
+			phase: WARMUP,
+			recap: nothingSung(m.here.length + m.away.length)
+		})
+	);
 }
 
 test('D-20: closing a socket marks the person away after 60 s and emits one person.upsert', () => {

@@ -6,6 +6,7 @@ import type { HostState } from '$lib/contract/roles';
 import { buildRoomSnapshot, type RoomFacts, type Sync } from '$lib/server/realtime/room-snapshot';
 import { diffSnapshots } from '$lib/server/realtime/room-diff';
 import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
+import { factsFor, nothingSung, WARMUP } from './room-facts';
 
 const T0 = 1_700_000_000_000;
 const SINGERS: PublicSinger[] = ['Maya', 'Ana'].map((n, i) => ({
@@ -32,15 +33,21 @@ const IDLE: PlaybackState = {
 	background: null,
 	guideLevel: null
 };
-const facts = (viewer: string | undefined, host: HostState | null): RoomFacts => ({
-	roomId: 'r1',
-	code: 'ABC123',
-	viewer,
-	tvStatus: 'ok',
-	now: T0,
-	cheers: EMPTY_CHEERS,
-	host
-});
+const facts = (viewer: string | undefined, host: HostState | null): RoomFacts =>
+	factsFor({
+		roomId: 'r1',
+		code: 'ABC123',
+		viewer,
+		tvStatus: 'ok',
+		now: T0,
+		cheers: EMPTY_CHEERS,
+		host,
+		started: true,
+		canKey: true,
+		cap: 20,
+		phase: WARMUP,
+		recap: nothingSung(2)
+	});
 const hostedBy = (singerId: string, locks: HostState['locks'] = []): HostState => ({
 	by: { singerId },
 	since: new Date(T0).toISOString(),

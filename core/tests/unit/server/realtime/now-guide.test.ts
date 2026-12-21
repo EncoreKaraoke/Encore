@@ -4,16 +4,22 @@ import { expect, test } from 'bun:test';
 import { DEFAULT_ROOM_SETTINGS, type EffectiveSettings, type PlaybackState, type QueueEntry } from '$lib/contract';
 import { buildRoomSnapshot, type Sync } from '$lib/server/realtime/room-snapshot';
 import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
+import { factsFor, nothingSung, WARMUP } from './room-facts';
 
 const entry = { id: 'e1', mediaId: 'm1', singerId: 'ana', status: 'playing', addedAt: 0, rotationSeq: 0 };
-const facts = {
+const facts = factsFor({
 	roomId: 'r1',
 	code: 'PINE42',
 	viewer: undefined,
 	tvStatus: 'none' as const,
 	now: 0,
-	cheers: EMPTY_CHEERS
-};
+	cheers: EMPTY_CHEERS,
+	started: true,
+	canKey: true,
+	cap: 20,
+	phase: WARMUP,
+	recap: nothingSung(0)
+});
 const playing = (guideLevel: number | null): PlaybackState => ({
 	currentEntryId: 'e1',
 	positionSec: 5,

@@ -13,6 +13,7 @@ import {
 } from '$lib/server/realtime/beat';
 import { buildRoomSnapshot, type Sync } from '$lib/server/realtime/room-snapshot';
 import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
+import { factsFor, nothingSung, WARMUP } from './room-facts';
 
 /** Onsets every `gapMs` from 0 for `seconds`. */
 const steady = (gapMs: number, seconds: number) =>
@@ -214,14 +215,19 @@ test('the snapshot carries it as now.beat once it is in, and leaves it out befor
 		online: [],
 		away: []
 	};
-	const facts = {
+	const facts = factsFor({
 		roomId: 'r1',
 		code: 'PINE42',
 		viewer: undefined,
 		tvStatus: 'none' as const,
 		now: 0,
-		cheers: EMPTY_CHEERS
-	};
+		cheers: EMPTY_CHEERS,
+		started: true,
+		canKey: true,
+		cap: 20,
+		phase: WARMUP,
+		recap: nothingSung(0)
+	});
 	expect(buildRoomSnapshot(sync, playing, facts).now).not.toHaveProperty('beat');
 	const beat = { bpm: 150, onsetsMs: onsetsAfter(visual.onsetsMs, 65_000), energy: energyPerSecond(visual) };
 	const now = buildRoomSnapshot(sync, playing, {
