@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 const CORE = resolve(import.meta.dir, '../../..');
 const KIT = ['src/lib/components/enc', 'src/lib/components/ui'];
 
-const STILL_READ_COPY = ['src/lib/components/enc/settings/SettingsRow.svelte'];
+const STILL_READ_COPY: string[] = [];
 
 /** A static `from '$lib/copy…'` (type-only included) or a dynamic `import('$lib/copy…')`, either quote. */
 const READS_COPY = /(?:from\s*|import\(\s*)(['"])\$lib\/copy(?:\/[^'"]*)?\1/;
