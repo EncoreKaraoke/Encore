@@ -1,0 +1,232 @@
+// Finding a song: C2 the song card and sheet, C3 shelves, Discover, See all, crates, C5 search, the banned-song popup
+// and C15 chips (G-05 to G-11). en.ts puts them into `en`.
+import { byArtist, ord, plural } from '../format';
+import { enSongTags } from '../en-song-tags';
+
+// ── C2 · Song card (G-05 §8) ──
+export const song = {
+	add: {
+		label: (title: string, artist: string) => `Add ${byArtist(title, artist)}`,
+		// #5160: the box's own make time (`makeMin`), or no number while it can't tell.
+		prepSuffix: (min?: number) => (min ? `, about ${min} min to make` : ', needs getting ready first'),
+		cantLabel: (title: string, artist: string) => `Can't add ${byArtist(title, artist)} tonight`,
+		mineLabel: (title: string, artist: string) => `${byArtist(title, artist)} is in your songs`,
+		doneLabel: (title: string, artist: string) => `Added ${byArtist(title, artist)}`,
+		done: 'Added'
+	},
+	tag: enSongTags,
+	// ── G-10 Song sheet (§8) ──
+	sheetLabel: byArtist,
+	sub: (artist: string, year: number | undefined, len: string) => [artist, year, len].filter(Boolean).join(' · '),
+	when: {
+		youdBe: (place: number, min: number) => `You'd be ${ord(place)} · about ${min} min`,
+		next: (place: number, min: number) => `Your next turn · ${ord(place)} · about ${min} min`,
+		later: 'In your songs · a later round',
+		laterRound: 'Goes in your songs, a later round',
+		lastCallFits: (n: number) => `Last call: about ${plural(n, 'song', 'songs')} left tonight · you'd be last`,
+		lastCallLead: (n: number) => `Last call: about ${plural(n, 'song', 'songs')} left tonight · `,
+		lastCallLate: 'might not make it tonight',
+		replaces: (title: string) => `Takes the place of ${title}`,
+		// #4515: the song is already someone else's turn in the line.
+		has: (name: string, place: number) => `${name} has it · ${ord(place)}`
+	},
+	addLabel: 'Add',
+	addMine: 'Add mine',
+	swapIn: 'Swap it in',
+	adding: 'Adding…',
+	seeLine: 'See it in the line',
+	addAnyway: 'Add anyway',
+	// G-15's way in from the footer (app.js:657).
+	saveTo: 'Save to playlist',
+	savedAria: 'Saved to a playlist. Change',
+	// G-28's, beside it.
+	singTogether: 'Sing together',
+	cant: { title: "Can't be made tonight", body: 'Try one of these' },
+	cantAdd: "Can't add tonight",
+	error: "This song didn't load.",
+	more: (title: string) => `More for ${title}`,
+	// ── G-10 Report a lyrics problem (§8) ──
+	report: {
+		open: 'Report lyrics',
+		title: 'Report a lyrics problem',
+		sub: (title: string, artist: string) => [title, artist].filter(Boolean).join(' · '),
+		intro: "Say what's off.",
+		group: "What's wrong",
+		reason: {
+			words: 'The words are wrong',
+			timing: 'The words come early or late',
+			version: 'Wrong song or version',
+			other: 'Something else'
+		},
+		noteLabel: 'Note for the admin',
+		noteOptional: '(optional)',
+		notePlaceholder: 'Like: line 2 says hole, not whole',
+		send: 'Send to the admin',
+		sending: 'Sending…',
+		pickFirst: "Pick what's wrong first.",
+		failTitle: "Couldn't send",
+		failBody: 'Your note is still here. Try again.',
+		sentTitle: 'Sent to the admin',
+		sentLead: "Thanks. It's on the admin's list."
+	}
+} as const;
+
+// ── C3 · Shelf (G-05 §8 keys the shelf renders) ──
+export const discover = {
+	seeAll: 'See all',
+	shelfMore: (title: string) => `More for ${title}`,
+	error: "Some ideas didn't load.",
+	// ── G-05 Discover (§8); its search door is `browse.search` ──
+	youChip: (name: string) => `You: ${name}. Change your name or colour`,
+	/** "What'll you sing, Sam?": the name part is its own span, folded away at 320. */
+	titleLead: 'What’ll you sing',
+	titleName: (name: string) => `, ${name}`,
+	titleEnd: '?',
+	friend: 'friend',
+	// "Encore!" names the night's peak phase (DESIGN.md › Night phases), as tv.phase.peak.word does.
+	sign: { warmup: 'Open', peak: 'Encore!', late: 'Last call' },
+	status: (n: number) => `${n} here`,
+	lastCallLead: 'Last call:',
+	lastCall: (n: number) => ` about ${plural(n, 'song', 'songs')} left`,
+	// G-21 swap plate: "Swapping **{title}**".
+	swapPlateLead: 'Swapping ',
+	// G-25's turn swap (G-05 `discover.turnSwapPlate`), all bold.
+	turnSwapPlate: 'Pick a ready song instead',
+	lastCallTonight: ' tonight',
+	moreCrates: (name: string) => `More crates from ${name}`,
+	moreCratesNone: 'More crates',
+	crateReady: (n: number) => `${n} ready`,
+	surpriseLabel: 'No idea? Surprise me'
+} as const;
+
+// ── G-11 Surprise me (§8) ──
+export const surprise = {
+	label: 'Surprise me',
+	title: 'How about this?',
+	meta: (artist: string, year?: number) => [artist, year].filter(Boolean).join(' · '),
+	another: 'Another',
+	added: 'Added · see the line',
+	empty: 'Not enough songs for a surprise yet.',
+	error: "Couldn't pick one."
+} as const;
+
+// Server-keyed (D-10): a shelf's `title` and `caption` are `shelf.<id>.title` and `shelf.<id>.caption`.
+export const shelf = {
+	'room-loves': { title: 'The room loves' },
+	'sung-tonight': { title: 'Sung tonight' },
+	'you-sang-last-time': { title: 'You sang last time' },
+	'ready-tonight': { title: 'Ready tonight' }
+} as const;
+
+// ── G-07 See all (§8). The titles are `shelf.<id>.title`; the chips are `chips.filter`. ──
+export const browse = {
+	back: 'Back to Discover',
+	search: 'Search',
+	sub: { 'sung-tonight': 'Newest first' } as Partial<Record<string, string>>,
+	noneReady: { title: 'None of these are ready now', action: 'Show all' },
+	empty: {
+		title: 'Nothing here yet',
+		search: 'Search for a song'
+	},
+	error: "This list didn't load.",
+	// #4914 (§5, AT-13): a next page that failed says so under the rows, beside Try again.
+	moreError: "The next songs didn't load.",
+	// #2881: The room loves' head, all time; the chart's ends name its weeks, its label every one.
+	history: {
+		sung: (n: number) => `${n.toLocaleString('en')} sung here`,
+		week: (back: number, n: number) => `${back ? plural(back, 'week', 'weeks') + ' ago' : 'This week'}: ${n}`,
+		weeks: 'Songs sung per week',
+		ago: '12 weeks ago',
+		now: 'This week',
+		artists: 'Top artists'
+	}
+} as const;
+
+// ── G-09 All crates (§8). The tile caption is `discover.crateReady`, Back is `browse.back`. ──
+export const crates = {
+	title: 'All crates',
+	empty: { title: 'No crates yet' },
+	error: "The crates didn't load."
+} as const;
+
+// ── G-08 Crate (§8); its top row, chips and lines are G-07's `browse` and `chips.filter` ──
+export const crate = {
+	// R5-16: the maker's chip reads "Alex's crate"; with no maker known (DL-00-32) the by line is only Edit crate.
+	byline: (name: string) => `${name}'s crate`,
+	edit: 'Edit crate',
+	editLocked: (host: string) => `Edit crate: locked by ${host}. Ask ${host}`,
+	// ── H-10 Feature a crate (§8) ──
+	feature: {
+		title: 'Feature a crate',
+		now: (name: string) => `Now: ${name}`,
+		none: 'None featured',
+		onEveryPhone: 'Featured · on every phone now',
+		needs3: 'Needs 3 ready songs',
+		// #5313 review: the featured crate dropped under 3 ready, so guests' phones lead with the phase's crate.
+		thin: (name: string) => `Guests see the phase's crate until ${name} has 3 ready songs.`,
+		ready: (n: number) => `${n} ready`,
+		make: 'Make a crate',
+		edit: 'Edit crates',
+		stop: 'Stop featuring',
+		loadFailed: "Some crates didn't load",
+		gone: 'That crate is gone.'
+	},
+	// H-10 §3 (a): Discover's crate shelf ⋯.
+	menu: {
+		label: 'Crate options',
+		more: (title: string) => `More for ${title}`,
+		feature: (name: string) => `Feature ${name} on every phone`,
+		stop: (name: string) => `Stop featuring ${name}`
+	}
+} as const;
+
+// ── C5 · Search field and its result groups (G-06 §8) ──
+export const search = {
+	placeholder: 'Song or artist',
+	clear: 'Clear',
+	// Ready tonight is `shelf['ready-tonight'].title`; Can't make tonight is `song.tag.cant`, said once: the
+	// group's cards carry no Can't make tag under it (#4652).
+	group: {
+		found: (n: number) => `${n} found`,
+		online: 'Not ready yet',
+		offline: 'From online'
+	},
+	looking: 'Looking…',
+	offlineOnline: 'Paused',
+	empty: {
+		title: (q: string) => `No match for “${q}”`,
+		body: "Try the artist's name, or a crate."
+	},
+	// ── G-06 Search (§8) ──
+	recent: 'Your recent searches',
+	tonight: 'People searched tonight',
+	tryCrate: 'Or try a crate:',
+	error: "Search didn't load.",
+	onlineError: "Can't search online right now. Showing songs here only.",
+	// C-14 §5 offline: the online part's place.
+	onlineOffline: 'Online search needs a connection'
+} as const;
+
+// ── G-06 §12 · The banned-song popup (D-49); a custom ban's headline is the server's pool, not copy ──
+export const shame = {
+	builtin: { headline: 'Good times never seemed so... no.', gag: 'BA BA BAA' },
+	body: (song: string) => `${song} is on the do-not-sing list.`,
+	thatSong: 'That song',
+	pick: 'Pick something else',
+	fine: 'Fine...',
+	custom: { fallback: 'Are you sure about this?' }
+} as const;
+
+// ── C15 · Chips, tags and filter chips (G-05, G-07) ──
+export const chips = {
+	tag: {
+		ready: 'Ready',
+		hidden: 'Hidden',
+		pickedBy: (name: string) => `Picked by ${name}`
+	},
+	filter: {
+		label: 'Show',
+		all: 'All',
+		ready: 'Ready now'
+	}
+} as const;
