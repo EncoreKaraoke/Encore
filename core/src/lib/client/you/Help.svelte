@@ -25,7 +25,7 @@
 	import Qr from '$lib/components/enc/icons/Qr.svelte';
 	import Settings from '$lib/components/enc/icons/Settings.svelte';
 	import User from '$lib/components/enc/icons/User.svelte';
-	import { focusPageHeading } from '$lib/client/shell/focus';
+	import { focusPageHeading } from '$lib/components/enc/page-heading';
 	import { hasAppEntryBefore } from '$lib/client/shell/back';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 	import { openSheet, openSheetCold } from '$lib/client/shell/history.svelte';

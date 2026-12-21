@@ -870,6 +870,8 @@ Imports point one way: **contract** (wire shapes and pure shared rules, such as 
   A part that needs the room's connection, the turn on stage, or whether the phone hosts or has joined reads `roomStatus()` from
   `components/enc/room-status.ts`, a context the phone's `EncShell` sets (admin and galleries see the no-room default).
   Its `nameOf` gives a person's first name for an error that names someone (SettingsRow's locked toast).
+  Nor does a part import `$lib/client`, types included: the size class is the kit's `viewport.svelte.ts` (the
+  screens' `layout` reads it), and the page heading that takes focus is its `page-heading.ts`.
 - A screen component reads the room through `$lib/party`, not `$lib/contract`. Its `.ts` helpers may call contract
   rules. `/tv` screens take the TV's view types (`TvSnapshot`, `Phase`, `Slot`, …) from `party/tv-view.ts`, and
   phone screens theirs (and the wire limits such as `NAME_MAX`) from `party/phone-view.ts`.

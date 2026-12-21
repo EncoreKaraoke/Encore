@@ -14,7 +14,7 @@
 	import { hasAppEntryBefore } from '$lib/client/shell/back';
 	import { t } from '$lib/copy';
 	import { device } from '$lib/client/device.svelte';
-	import { focusPageHeading } from '$lib/client/shell/focus';
+	import { focusPageHeading } from '$lib/components/enc/page-heading';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';

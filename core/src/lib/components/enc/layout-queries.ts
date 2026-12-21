@@ -1,4 +1,4 @@
-// Media queries behind the layout store, from breakpoint.tablet and breakpoint.wide (core/design/tokens).
+// Media queries behind viewport.svelte.ts, from breakpoint.tablet and breakpoint.wide (core/design/tokens).
 export const TABLET_QUERY = '(width > 37.5em)';
 export const WIDE_QUERY = '(width >= 64em)';
 export const COARSE_QUERY = '(pointer: coarse)';

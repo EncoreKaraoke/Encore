@@ -170,6 +170,15 @@ describe('#5852 layers, as errors in bun run lint', () => {
 		expect(ids('src/lib/client/X.svelte', svelte("import type { Phase } from '$lib/contract';"))).toEqual(E);
 		expect(ids('src/lib/contract/x.ts', "import { t } from '$lib/copy';")).toEqual(E);
 	});
+	test('a shared part never imports a screen module, types included; its gallery may', () => {
+		const layout = svelte("import { layout } from '$lib/client/layout.svelte';");
+		expect(ids('src/lib/components/enc/sheet/ResponsiveSheet.svelte', layout)).toEqual(E);
+		expect(ids('src/lib/components/enc/sheet/x.ts', "import { f } from '../../../client/shell/focus';")).toEqual(E);
+		const type = "import type { DrawerPart } from '$lib/client/drawer/snaps';";
+		expect(ids('src/lib/components/enc/x.ts', type)).toEqual(E);
+		expect(ids('src/lib/components/enc/X.gallery.svelte', layout)).toEqual([]);
+		expect(ids('src/lib/components/enc/x.ts', "import { viewport } from './viewport.svelte';")).toEqual([]);
+	});
 	test('the still-listed files and the galleries are left to structure:count', () => {
 		const copy = svelte("import { t } from '$lib/copy';");
 		expect(ids('src/lib/components/enc/settings/SettingsRow.svelte', copy)).toEqual([]);

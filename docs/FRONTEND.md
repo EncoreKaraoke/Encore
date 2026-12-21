@@ -1434,7 +1434,7 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
   sits over Discover, so Discover is lit (DL-BLD-192).
 - **A tap** goes through `goToPlace` (`history.svelte.ts`): with a sheet or the drawer open its shallow entry is
   replaced, so Back returns to the page beneath and never re-opens it; on the same path it does nothing. Focus then
-  moves to the new page's heading (`focusPageHeading`, `shell/focus.ts`, which S-01 shares).
+  moves to the new page's heading (`focusPageHeading`, the kit's `page-heading.ts`, which S-01 shares).
 - **Hidden** while an on-screen keyboard is up (NowBar's own rule, `--dock-h` 0), while you sing (the pill alone),
   and under the drawer on phone and tablet, which covers it. The page ends at `--dock-h`.
 - **DOM order** (§6, #4963): wide, the rail comes first, then the page, then the Now strip. The layout renders the

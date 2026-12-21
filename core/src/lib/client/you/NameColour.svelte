@@ -22,7 +22,7 @@
 	import AlertIcon from '$lib/components/enc/icons/Alert.svelte';
 	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
 	import SlotPicker from '$lib/components/enc/singer/SlotPicker.svelte';
-	import { focusPageHeading } from '$lib/client/shell/focus';
+	import { focusPageHeading } from '$lib/components/enc/page-heading';
 	import { hasAppEntryBefore } from '$lib/client/shell/back';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 

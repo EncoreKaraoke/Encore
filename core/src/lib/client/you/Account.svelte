@@ -24,7 +24,7 @@
 	import Info from '$lib/components/enc/icons/Info.svelte';
 	import User from '$lib/components/enc/icons/User.svelte';
 	import { tapOffline } from '$lib/components/enc/disclosure/reason';
-	import { focusPageHeading } from '$lib/client/shell/focus';
+	import { focusPageHeading } from '$lib/components/enc/page-heading';
 	import { hasAppEntryBefore } from '$lib/client/shell/back';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 	import { closeSheetTo, openPasswordSheet, openSheetCold } from '$lib/client/shell/history.svelte';

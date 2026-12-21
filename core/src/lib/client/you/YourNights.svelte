@@ -21,7 +21,7 @@
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import Moon from '$lib/components/enc/icons/Moon.svelte';
-	import { focusPageHeading } from '$lib/client/shell/focus';
+	import { focusPageHeading } from '$lib/components/enc/page-heading';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 	import { NIGHT_ROUTE, cameFromYou, keepIntent, lastNights, loadNights, saveKeep } from './nights';
 	import NightRow from './NightRow.svelte';

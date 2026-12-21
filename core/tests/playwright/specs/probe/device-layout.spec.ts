@@ -2,7 +2,13 @@
 // store's media queries give phone at 390, wide at 1280 and the right pointer, in a real Chromium.
 import { test, expect } from '../../world/fixtures';
 import { DEVICE_KEY, DEVICE_VERSION } from '../../../../src/lib/design/prefs';
-import { COARSE_QUERY, TABLET_QUERY, WIDE_QUERY, pointerOf, sizeOf } from '../../../../src/lib/client/layout-queries';
+import {
+	COARSE_QUERY,
+	TABLET_QUERY,
+	WIDE_QUERY,
+	pointerOf,
+	sizeOf
+} from '../../../../src/lib/components/enc/layout-queries';
 
 test('Reduce motion sets html[data-motion=reduce] and survives a reload', async ({ world, browser }) => {
 	const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: { width: 390, height: 844 } });

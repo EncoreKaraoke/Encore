@@ -17,7 +17,7 @@
 	import { toast } from '$lib/components/enc/toast/toast';
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
-	import { focusPageHeading } from '$lib/client/shell/focus';
+	import { focusPageHeading } from '$lib/components/enc/page-heading';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
 	import { device } from '$lib/client/device.svelte';

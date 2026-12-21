@@ -21,7 +21,7 @@
 	import { forgetThisPhone, ownerOf } from '$lib/client/playlists/cache';
 	import { toFixOf } from '$lib/client/nowbar/from-party';
 	import { finishMoment } from '$lib/client/shell/history.svelte';
-	import { focusPageHeading } from '$lib/client/shell/focus';
+	import { focusPageHeading } from '$lib/components/enc/page-heading';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 	import { loadNights, nightsCount, nightsDeleted } from './nights';
 	import { leaveOutcome } from './leave';

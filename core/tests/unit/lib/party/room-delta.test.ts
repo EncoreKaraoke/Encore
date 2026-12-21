@@ -272,8 +272,8 @@ describe('applying the deltas to the previous snapshot equals the next snapshot 
 	});
 
 	test('#5645: the key mode is the TV first, then a worker that makes keys ahead; no info keeps the key on', () => {
-		const table: [boolean | undefined, boolean | undefined, ReturnType<typeof keyChangeOf>][] = [
-			[undefined, undefined, 'live'],
+		const table: [boolean, boolean | undefined, ReturnType<typeof keyChangeOf>][] = [
+			[true, undefined, 'live'],
 			[true, false, 'live'],
 			[false, true, 'made'],
 			[false, undefined, 'made'],

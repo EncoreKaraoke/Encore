@@ -1,16 +1,7 @@
-// Where focus goes when the thing that had it goes away or the page changes (G-19 §6, S-01 §6): the page's heading,
-// made focusable with tabindex=-1, never the page's top.
+// Where focus goes when the thing that had it goes away or the page changes (G-19 §6, S-01 §6): the page's heading
+// (the kit's focusPageHeading), never the page's top.
 import type { AfterNavigate } from '@sveltejs/kit';
-
-/** Focus the new screen's heading (its `h1`, else `h2`). False when the page has none. */
-export function focusPageHeading(): boolean {
-	const root = document.body;
-	const heading = root.querySelector<HTMLElement>('main h1, h1') ?? root.querySelector<HTMLElement>('main h2, h2');
-	if (!heading) return false;
-	if (!heading.hasAttribute('tabindex')) heading.tabIndex = -1;
-	heading.focus({ preventScroll: true });
-	return true;
-}
+import { focusPageHeading } from '$lib/components/enc/page-heading';
 
 /** A browse screen's first filter chip (All): where Show all leaves focus, as its card goes (G-07 §6, #4999). */
 export const firstChip = (): HTMLElement | null =>

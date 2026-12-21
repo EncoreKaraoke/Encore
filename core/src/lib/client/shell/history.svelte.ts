@@ -6,7 +6,7 @@ import { afterNavigate, beforeNavigate, goto, pushState, replaceState } from '$a
 import { page } from '$app/state';
 import { closeNewest, closeOnShallowPop } from '$lib/components/enc/sheet/back-hold';
 import { layout } from '$lib/client/layout.svelte';
-import { focusPageHeading } from '$lib/client/shell/focus';
+import { focusPageHeading } from '$lib/components/enc/page-heading';
 import { markSheetMove } from '$lib/client/shell/sheet-move';
 import type { DrawerPart } from '$lib/client/drawer/snaps';
 
