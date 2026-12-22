@@ -19,6 +19,7 @@
 <TickRow
 	kind="radio"
 	on={checked}
+	fade
 	tabindex={focusable ? 0 : -1}
 	data-who={person ? person.id : 'open'}
 	onclick={onpick}

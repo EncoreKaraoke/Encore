@@ -59,14 +59,17 @@ describe('structure:count', () => {
 		const results = [
 			{ filePath: at('src/lib/components/X.svelte'), messages: [layer, layer] },
 			{ filePath: at('src/lib/client/Y.svelte'), messages: [layer] },
-			{ filePath: at('src/lib/tv/Z.svelte'), messages: [{ ruleId: 'no-restricted-imports' }] }
+			{ filePath: at('src/lib/tv/Z.svelte'), messages: [{ ruleId: 'no-restricted-imports' }] },
+			{ filePath: at('src/lib/server/compose.ts'), messages: [layer, layer, layer] }
 		];
 		expect(countLayers(results)).toEqual({
 			parts: { files: 1, imports: 2 },
 			screens: { files: 1, imports: 1 },
-			contract: { files: 0, imports: 0 }
+			contract: { files: 0, imports: 0 },
+			server: { files: 1, imports: 3 }
 		});
 		expect(layerOf('src/lib/contract/x.ts')).toBe('contract');
 		expect(layerOf('src/routes/tv/+page.svelte')).toBe('screens');
+		expect(layerOf('src/routes/api/songs/+server.ts')).toBe('server');
 	});
 });

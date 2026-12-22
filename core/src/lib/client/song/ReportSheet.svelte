@@ -10,6 +10,7 @@
 	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
 	import SheetActions from '$lib/components/enc/sheet/SheetActions.svelte';
+	import TickRow from '$lib/components/enc/tick-row/TickRow.svelte';
 	import AlertIcon from '$lib/components/enc/icons/Alert.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import { REASONS, reportBody, sentFrom, type Reason } from './report';
@@ -92,16 +93,9 @@
 				{#each REASONS as k (k)}
 					{@const on = reason === k}
 					<!-- The prototype's `.pick`: the reason in bold, its round check at the row's end. -->
-					<button
-						type="button"
-						role="radio"
-						class="pick"
-						aria-checked={on}
-						tabindex={on || (!reason && k === REASONS[0]) ? 0 : -1}
-						onclick={() => pick(k)}
-					>
-						<b class="lbl">{r.reason[k]}</b><span class="dot" aria-hidden="true"><Check /></span>
-					</button>
+					<TickRow kind="radio" on={on} tabindex={on || (!reason && k === REASONS[0]) ? 0 : -1} onclick={() => pick(k)}>
+						<b class="lbl">{r.reason[k]}</b>
+					</TickRow>
 				{/each}
 			</div>
 			<div class="field">
@@ -174,54 +168,10 @@
 		gap: var(--enc-space-2xs);
 		outline: none;
 	}
-	/* A pick row (§3, app.css `.pick`): a row's height, the reason in bold, its round check at the end, the picked one
-	  lit and pressed. */
-	.pick {
-		appearance: none;
-		display: flex;
-		align-items: center;
-		gap: var(--enc-space-sm);
-		width: 100%;
-		min-height: var(--enc-size-row);
-		padding: var(--enc-space-2xs) var(--enc-space-md) var(--enc-space-2xs) var(--enc-space-2xs);
-		border: var(--enc-border-line) solid var(--enc-color-border-subtle);
-		border-radius: var(--enc-radius-row);
-		background: var(--enc-color-surface-raised);
-		color: var(--enc-color-text-primary);
-		font: inherit;
-		text-align: left;
-		cursor: pointer;
-	}
-	.pick[aria-checked='true'] {
-		border-color: var(--enc-color-accent-add);
-		background: var(--enc-color-surface-pressed);
-	}
+	/* A pick row (§3, app.css `.pick`, the kit's TickRow): the reason in bold, its round check at the end. */
 	.lbl {
 		flex: 1;
 		min-width: 0;
-	}
-	.dot {
-		display: grid;
-		place-items: center;
-		flex: none;
-		margin-left: auto;
-		width: var(--enc-size-icon);
-		height: var(--enc-size-icon);
-		border-radius: 50%;
-		border: var(--enc-border-tube) solid var(--enc-color-border-strong);
-	}
-	.pick[aria-checked='true'] .dot {
-		background: var(--enc-color-accent-add);
-		border-color: var(--enc-color-accent-add);
-		color: var(--enc-color-text-on-neon);
-	}
-	.dot :global(svg) {
-		width: var(--enc-size-icon-xs);
-		height: var(--enc-size-icon-xs);
-		opacity: 0;
-	}
-	.pick[aria-checked='true'] .dot :global(svg) {
-		opacity: 1;
 	}
 	.field {
 		display: grid;

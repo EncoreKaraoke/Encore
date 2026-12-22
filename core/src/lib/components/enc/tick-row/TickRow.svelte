@@ -15,10 +15,12 @@
 		mark?: 'xs' | 'sm';
 		/** A grid item: it may shrink below its longest word instead of widening the column. */
 		shrink?: boolean;
+		/** A radio's mark fades in when picked (Who with); otherwise it shows at once, as the prototype's `.pick .ck`. */
+		fade?: boolean;
 		children: Snippet;
 	}
 
-	let { kind, on, gap = 'sm', mark = 'xs', shrink = false, children, ...rest }: TickRowProps = $props();
+	let { kind, on, gap = 'sm', mark = 'xs', shrink = false, fade = false, children, ...rest }: TickRowProps = $props();
 </script>
 
 <button
@@ -31,6 +33,7 @@
 	data-kind={kind}
 	data-gap={gap}
 	data-shrink={shrink ? '' : undefined}
+	data-fade={fade ? '' : undefined}
 	data-on={on ? '' : undefined}
 >
 	{@render children()}
@@ -100,6 +103,8 @@
 	}
 	.pick[data-kind='radio'] .tick :global(svg) {
 		opacity: 0;
+	}
+	.pick[data-kind='radio'][data-fade] .tick :global(svg) {
 		transition: opacity var(--enc-motion-duration-tap) var(--enc-motion-easing-out);
 	}
 	.pick[data-on] .tick {

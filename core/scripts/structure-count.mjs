@@ -49,16 +49,24 @@ export function countCopies(files, read) {
 	return out;
 }
 
-/** The layer a flagged file belongs to; the layer blocks' file sets are disjoint. */
+/** The layer a flagged file belongs to. Server code (realtime's facade, the repositories) is its own row, so its
+ *  `still` files never read as screens. */
 export const layerOf = (file) =>
-	file.startsWith('src/lib/components/') ? 'parts' : file.startsWith('src/lib/contract/') ? 'contract' : 'screens';
+	file.startsWith('src/lib/components/')
+		? 'parts'
+		: file.startsWith('src/lib/contract/')
+			? 'contract'
+			: file.startsWith('src/lib/server/') || (file.startsWith('src/routes/') && file.endsWith('.ts'))
+				? 'server'
+				: 'screens';
 
 /** ESLint results, reduced to files and imports flagged per layer. */
 export function countLayers(results) {
 	const out = {
 		parts: { files: 0, imports: 0 },
 		screens: { files: 0, imports: 0 },
-		contract: { files: 0, imports: 0 }
+		contract: { files: 0, imports: 0 },
+		server: { files: 0, imports: 0 }
 	};
 	for (const r of results) {
 		const n = r.messages.filter((m) => m.ruleId === 'encore-layers/imports').length;
