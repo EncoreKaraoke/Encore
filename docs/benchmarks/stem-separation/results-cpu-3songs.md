@@ -42,7 +42,7 @@ all three TheFatRat songs, and checks what a better stem does downstream. The pr
 | | MAYDAY | 16.94 | 8.14 | 276.3 s | 1.114 | 1.0 GiB |
 | | **median** | **14.78** | **7.91** | | **1.125** | |
 
-- **Both roformers clear 17 dB on the median and htdemucs does not.** htdemucs is 2.6 dB short at 14.80.
+- **Both roformers clear 17 dB on the median and htdemucs does not.** htdemucs is 2.2 dB short at 14.80, and 2.6 dB behind the roformers.
   The gain is not uniform: on Chosen both roformers score below htdemucs, on instrumental and vocals alike.
   So the median is carried by Fly Away and MAYDAY, which is a reason to widen the song set before switching.
 - **Mel-Band Kim on CPU is the same model as the Mac's `melband-kim-vocal-2`.** The zoo's
