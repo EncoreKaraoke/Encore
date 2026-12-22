@@ -1,0 +1,62 @@
+/* The (client) shells' page and dock (ENC-NGF-001): PhoneShell below 64em, WideShell at 64em and up. One sheet for
+   both: the server draws PhoneShell at every width, so its first frame on a wide screen must already look wide. */
+
+/* The page ends above the bar: NowBar publishes its height, 0 while the keyboard hides it (C-NOW-02). */
+.enc-shell-page {
+	padding-bottom: var(--dock-h, 0rem);
+}
+/* Under every sheet and the drawer (BottomSheet sits at 50), which cover it on phone and tablet (G-19 §5). */
+.enc-shell-dock {
+	position: fixed;
+	inset-inline: 0;
+	bottom: 0;
+	z-index: 40;
+}
+/* The page ends at the bar, as the prototype's column does (#2925): the bar's open insets show the screen's own
+   ground, which fades with the phase, never the page scrolling under it. Wide keeps the docked strip's own look. */
+@media (width < 64em) {
+	.enc-shell-dock {
+		background: var(--enc-phase-bg);
+	}
+}
+/* Wide (ENC-WIDE-001): the rail on the left, and the strip along the bottom of the page column only, so the rail
+   keeps its full height. No rail (while you sing), no room for one. */
+/* The toaster too (EncShell's, outside the page): a wide toast starts at the rail's edge (ENC-WIDE-003). */
+@media (width >= 64em) {
+	.enc-shell-page,
+	.enc-shell-dock,
+	.enc-toaster,
+	[data-region='cantmake'],
+	[data-region='singing-clip'] {
+		--enc-rail-w: var(--enc-size-rail);
+	}
+	/* Either order (#4963): the server draws the dock after the page (PhoneShell), as it doesn't know the width;
+	   WideShell draws it first. Padding only one of them shifts the page on hydration (#2728). */
+	.enc-shell-dock:has([data-region='nav']) ~ .enc-shell-page,
+	.enc-shell-page:has(~ .enc-shell-dock [data-region='nav']) {
+		padding-left: var(--enc-rail-w);
+	}
+	/* S-10 and the Singing overlay cover the page column, beside the rail as the page is (#5615). */
+	.enc-shell-dock:has([data-region='nav']) ~ :is([data-region='cantmake'], [data-region='singing-clip']) {
+		left: var(--enc-rail-w);
+	}
+	.enc-shell-dock:has([data-region='nav']) {
+		left: var(--enc-rail-w);
+	}
+	/* The side panel open: the page column and the strip end at its edge. */
+	.enc-shell-page.sided {
+		padding-right: var(--enc-size-panel);
+	}
+	.enc-shell-dock.sided {
+		right: var(--enc-size-panel);
+	}
+}
+@media (width >= 64em) and (width < 80em) {
+	.enc-shell-page,
+	.enc-shell-dock,
+	.enc-toaster,
+	[data-region='cantmake'],
+	[data-region='singing-clip'] {
+		--enc-rail-w: var(--enc-size-rail-icon);
+	}
+}

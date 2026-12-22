@@ -210,8 +210,8 @@ test('ENC-WIDE-003, C-TST-01: wide puts the toast at the page content’s lead, 
 	expect(sided.width).toContain('(100% - var(--enc-rail-w, 0px) - var(--enc-size-panel))');
 	// A full-screen moment keeps its toast at the top at every size.
 	expect(toasterPlace('top', false, true).position).toBe('top-center');
-	// The toaster sits outside the (client) page, so the layout gives it the rail's width wherever it sets it.
-	const css = read('src/routes/(client)/+layout.svelte').split('<style>')[1]!;
+	// The toaster sits outside the (client) page, so the shells' sheet gives it the rail's width wherever it sets it.
+	const css = read('src/lib/client/shell/shell.css');
 	const setsRail = css.match(/[^{}]+\{\s*--enc-rail-w:/g)!;
 	expect(setsRail.length).toBe(2);
 	for (const rule of setsRail) expect(rule, rule).toContain('.enc-toaster');

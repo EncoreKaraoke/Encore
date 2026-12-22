@@ -1,7 +1,8 @@
 <!-- (client) (01 §3, AR-09): the shell, the shared PartyClient, the banner slot, the Toaster, the Now bar (G-18) with
   the app navigation (G-19), and the drawer it opens with the song card and its reactions (G-27) over The line (G-20).
-  The room controls (H-05) are the card's playback row and the Room row and sheet. Wide, the bar is the rail and the
-  docked strip (ENC-WIDE-001), and the drawer is the side panel beside the page (ENC-WIDE-002). -->
+  The room controls (H-05) are the card's playback row and the Room row and sheet. ENC-NGF-001: below 64em the page,
+  bar and drawer are PhoneShell; at 64em and up WideShell, where the bar is the rail and the docked strip
+  (ENC-WIDE-001) and the drawer is the side panel beside the page (ENC-WIDE-002). This hub keeps what both share. -->
 <script module lang="ts">
 	// vite.config.ts `define`: true in dev and fixture builds only.
 	declare const __ENCORE_FIXTURES__: boolean | undefined;
@@ -9,11 +10,11 @@
 
 <script lang="ts">
 	import '../../phone.css';
+	import '$lib/client/shell/shell.css';
 	import { page } from '$app/state';
 	import EncShell from '$lib/client/shell/EncShell.svelte';
-	import PartyNowBar from '$lib/client/nowbar/PartyNowBar.svelte';
-	import NowDrawer from '$lib/client/drawer/NowDrawer.svelte';
-	import { nowPull } from '$lib/client/nowbar/now-pull.svelte';
+	import PhoneShell from '$lib/client/shell/PhoneShell.svelte';
+	import WideShell from '$lib/client/shell/WideShell.svelte';
 	import PartyNowCard from '$lib/client/drawer/PartyNowCard.svelte';
 	import PartyLine from '$lib/client/drawer/PartyLine.svelte';
 	import PartyRoom from '$lib/client/drawer/PartyRoom.svelte';
@@ -28,7 +29,6 @@
 	import { resolve } from '$app/paths';
 	import {
 		closeOverlay,
-		closePanel,
 		openDrawer,
 		openDuetCold,
 		openSheetCold,
@@ -37,7 +37,6 @@
 	import { useBuildReload } from '$lib/client/shell/build-reload';
 	import { cameBack, noteEntry } from '$lib/client/shell/back';
 	import { useDuetToasts } from '$lib/client/duet/duet-toasts.svelte';
-	import SidePanel from '$lib/client/drawer/SidePanel.svelte';
 	import { layout } from '$lib/client/layout.svelte';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { currentPlace } from '$lib/client/nav/place';
@@ -184,12 +183,6 @@
 {#snippet line()}<PartyLine />{/snippet}
 {#snippet room()}<PartyRoom />{/snippet}
 {#snippet deck()}<PartyDeck />{/snippet}
-{#snippet dockBar()}
-	<!-- #5615: the Singing overlay stops above the tabs, so they stay live under it; only the pill it covers is inert. -->
-	<div class="dock" class:sided={sided} data-region="nowbar" data-sided={sided || undefined}>
-		<PartyNowBar tab={current} />
-	</div>
-{/snippet}
 
 <EncShell toaster="dock">
 	<!-- S-09: while the box is starting (the layout's load, or the socket's answer mid-session: AT-11), the waiting
@@ -197,36 +190,28 @@
 	{#if data.starting || party.starting}
 		<WakingRoom />
 	{:else}
-		<!-- G-19 §6 (#4963): wide, the rail comes first in DOM order, so the dock it's in goes before the page; both
-		  are fixed there, so nothing moves on screen. Phone and tablet keep the page first. -->
-		{#if wide}{@render dockBar()}{/if}
-		<!-- S-10 and the Singing overlay cover the page, so the page leaves the tab order while they show. -->
-		<div class="page" class:sided={sided} inert={cantMakeOpen || singingUp}>{@render children()}</div>
-		{#if !wide}{@render dockBar()}{/if}
+		<!-- ENC-NGF-001: one shell or the other, by width. Crossing 64em swaps them and keeps the route, the party and
+		  the drawer's place (the effects above). -->
 		{#if wide}
-			<SidePanel
-				open={sided}
-				at={partOf(layout.drawerAt)}
-				onclose={closePanel}
+			<WideShell
+				tab={current}
+				inert={cantMakeOpen || singingUp}
+				partOf={partOf}
 				card={card}
 				line={line}
 				room={room}
-				deck={deck}
-			/>
-			<!-- H-05: a cold `/now?room=1` on wide is the Room sheet over the page, the panel closed, as the prototype's
-			  `#room` (#3522). -->
-			{#if !sided}<PartyRoom row={false} />{/if}
+				deck={deck}>{@render children()}</WideShell
+			>
 		{:else}
-			<NowDrawer
-				open={!!page.state.drawer}
-				at={partOf(page.state.drawer ?? 'song')}
-				onclose={closeOverlay}
-				pull={nowPull}
+			<PhoneShell
+				tab={current}
+				inert={cantMakeOpen || singingUp}
+				partOf={partOf}
 				card={card}
 				line={line}
 				room={room}
-				deck={deck}
-			/>
+				deck={deck}>{@render children()}</PhoneShell
+			>
 		{/if}
 		{#if songSheet.component && songId}
 			{#key songId}<songSheet.component id={songId} onclose={closeOverlay} />{/key}
@@ -263,65 +248,3 @@
 		{#key addingAll}<addAllSheet.component id={addingAll} onclose={closeOverlay} />{/key}
 	{/if}
 </EncShell>
-
-<style>
-	/* The page ends above the bar: NowBar publishes its height, 0 while the keyboard hides it (C-NOW-02). */
-	.page {
-		padding-bottom: var(--dock-h, 0rem);
-	}
-	/* Under every sheet and the drawer (BottomSheet sits at 50), which cover it on phone and tablet (G-19 §5). */
-	.dock {
-		position: fixed;
-		inset-inline: 0;
-		bottom: 0;
-		z-index: 40;
-	}
-	/* The page ends at the bar, as the prototype's column does (#2925): the bar's open insets show the screen's own
-	   ground, which fades with the phase, never the page scrolling under it. Wide keeps the docked strip's own look. */
-	@media (width < 64em) {
-		.dock {
-			background: var(--enc-phase-bg);
-		}
-	}
-	/* Wide (ENC-WIDE-001): the rail on the left, and the strip along the bottom of the page column only, so the rail
-	   keeps its full height. No rail (while you sing), no room for one. */
-	/* The toaster too (EncShell's, outside .page): a wide toast starts at the rail's edge (ENC-WIDE-003). */
-	@media (width >= 64em) {
-		.page,
-		.dock,
-		:global(.enc-toaster),
-		:global([data-region='cantmake']),
-		:global([data-region='singing-clip']) {
-			--enc-rail-w: var(--enc-size-rail);
-		}
-		/* Either order (#4963): the server draws the dock after the page, as it doesn't know the width; the client moves
-		   it first once it's wide. Padding only one of them shifts the page on hydration (#2728). */
-		.dock:has(:global([data-region='nav'])) ~ .page,
-		.page:has(~ .dock :global([data-region='nav'])) {
-			padding-left: var(--enc-rail-w);
-		}
-		/* S-10 and the Singing overlay cover the page column, beside the rail as the page is (#5615). */
-		.dock:has(:global([data-region='nav'])) ~ :global(:is([data-region='cantmake'], [data-region='singing-clip'])) {
-			left: var(--enc-rail-w);
-		}
-		.dock:has(:global([data-region='nav'])) {
-			left: var(--enc-rail-w);
-		}
-		/* The side panel open: the page column and the strip end at its edge. */
-		.page.sided {
-			padding-right: var(--enc-size-panel);
-		}
-		.dock.sided {
-			right: var(--enc-size-panel);
-		}
-	}
-	@media (width >= 64em) and (width < 80em) {
-		.page,
-		.dock,
-		:global(.enc-toaster),
-		:global([data-region='cantmake']),
-		:global([data-region='singing-clip']) {
-			--enc-rail-w: var(--enc-size-rail-icon);
-		}
-	}
-</style>
