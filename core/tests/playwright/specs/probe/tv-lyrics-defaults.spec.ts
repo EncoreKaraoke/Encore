@@ -78,7 +78,8 @@ test('#2714: a new room’s TV lyrics are the sign face, one line behind and two
 	expect(face).toContain('Encore Sign');
 	// On screen: the current line, one behind and two ahead (T-04's owner decision, #2558), none hidden by the fit pass.
 	await expect(tv.locator(`${LINE}:not([data-fit="hidden"])`)).toHaveCount(4);
-	const roles = await tv.locator(LINE).evaluateAll((ls) => ls.map((l) => l.getAttribute('data-role')));
-	expect(roles).toEqual(['prev', 'cur', 'next', 'far']);
+	// Polled, as the count is: the lines move on while the song plays, and one read can land mid-change (#6021).
+	const roles = () => tv.locator(LINE).evaluateAll((ls) => ls.map((l) => l.getAttribute('data-role')));
+	await expect.poll(roles).toEqual(['prev', 'cur', 'next', 'far']);
 	await ctx.close();
 });
