@@ -6,7 +6,7 @@
 	import type { Snippet } from 'svelte';
 	import { t } from '$lib/copy/en-tv';
 	import Qr from '$lib/components/enc/icons/Qr.svelte';
-	import WifiOff from '$lib/components/enc/icons/WifiOff.svelte';
+	import Wifi from '$lib/components/enc/icons/Wifi.svelte';
 	import TvChip from '../chips/TvChip.svelte';
 	import type { Header } from './header';
 
@@ -49,7 +49,7 @@
 >
 	<div class="hl" data-slot="left">
 		<span class="hw" data-slot="word">
-			{#if header.state === 'offline'}<WifiOff class="ic" aria-hidden="true" />{/if}{say[header.word]}
+			{#if header.state === 'offline'}<Wifi class="ic" aria-hidden="true" />{/if}{say[header.word]}
 		</span>
 		{#if header.who}
 			<TvChip person={header.who.person} partner={header.who.partner} size="md" lit={header.who.lit} />
