@@ -2134,12 +2134,14 @@ def test_h2_fixed_the_thin_coverage_stem_document_publishes_with_no_mix_retry(
     row = job.run(e2e.Case(song, "blind", 0))
     (first,) = row["attempts"]
     assert (first["knobs"], first["decision"], first["coverage"] < 0.8) == ([], "accept", True)
-    assert (first["gross"], first["w500"]) == (1, 6)
+    # (0, 7), not the (1, 6) this rig read before the lead-word pass: its one gross line was a first word
+    # stranded in the stem's silence, which a claim-less decode now keeps inside its line (`lead.py`).
+    assert (first["gross"], first["w500"]) == (0, 7)
     assert (row["published_attempt"], row["published_knobs"], row["published_file_attempt"]) == (1, [], 1)
     assert (row["outcome"], row["gross"], row["w500"], row["changed_vs_first"]) == (
         lib.PUBLISHED,
-        1,
-        6,
+        0,
+        7,
         False,
     )
     policy = lib.summarize([row])["blind"]["all"]["policy"]
