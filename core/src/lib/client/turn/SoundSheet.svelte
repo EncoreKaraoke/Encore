@@ -5,8 +5,8 @@
 <script lang="ts">
 	import { t } from '$lib/copy';
 	import type { SongView } from '$lib/party/types';
-	import { Button } from '$lib/components/ui/button';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
+	import SheetActions from '$lib/components/enc/sheet/SheetActions.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Alert from '$lib/components/enc/icons/Alert.svelte';
 	import Tag from '$lib/components/enc/tag/Tag.svelte';
@@ -125,9 +125,7 @@
 		{#if showKey}<p class="note">{s.remember(song.title)}</p>{/if}
 	</div>
 	{#snippet footer()}
-		<Button variant="primary" size="action" block onclick={onclose}
-			><Check aria-hidden="true" />{t.room.addScreen.done}</Button
-		>
+		<SheetActions primary={{ label: t.room.addScreen.done, icon: Check, onclick: onclose }} />
 	{/snippet}
 </ResponsiveSheet>
 
