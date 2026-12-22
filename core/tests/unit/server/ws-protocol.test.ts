@@ -1,6 +1,6 @@
 // D-01 over a real core (API-04, API-05): hello is answered with a snapshot, nothing, or the missed deltas; hb with hb;
 // a signed-out role=admin is refused at the upgrade (D-45). No build needed: the hub answers these itself.
-import { test, expect, beforeAll, afterAll } from 'bun:test';
+import { test, expect, beforeAll, afterAll, setDefaultTimeout } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -20,39 +20,64 @@ afterAll(async () => {
 	rmSync(mediaDir, { recursive: true, force: true });
 });
 
-const settle = () => new Promise((r) => setTimeout(r, 200));
+// Answers are awaited, not slept on: a busy runner can take well past 200 ms to answer.
+const WAIT_MS = 5_000;
+setDefaultTimeout(4 * WAIT_MS);
 
-async function open(role = 'phone'): Promise<{ ws: WebSocket; frames: ServerFrame[]; closed: Promise<number> }> {
+/** A short window in which nothing more may come. It only catches an extra frame; a slow one can't fail it. */
+const quiet = () => new Promise((r) => setTimeout(r, 200));
+
+type Sock = { ws: WebSocket; frames: ServerFrame[]; at: number[]; closed: Promise<number> };
+
+/** Waits until `s` has received `n` frames, or fails naming what it waited for and what came. */
+async function until(s: Sock, n: number, what: string): Promise<void> {
+	const deadline = Date.now() + WAIT_MS;
+	while (s.frames.length < n) {
+		if (Date.now() > deadline)
+			throw new Error(`waited ${WAIT_MS} ms for ${what}: ${s.frames.length}/${n} frames, ${JSON.stringify(s.frames)}`);
+		await new Promise((r) => setTimeout(r, 10));
+	}
+}
+
+async function open(role = 'phone'): Promise<Sock> {
 	const ws = new WebSocket(`${core.baseURL.replace(/^http/, 'ws')}/ws?role=${role}`);
 	const frames: ServerFrame[] = [];
-	ws.onmessage = (m) => frames.push(JSON.parse(String(m.data)));
+	const at: number[] = [];
+	ws.onmessage = (m) => {
+		frames.push(JSON.parse(String(m.data)));
+		at.push(Date.now());
+	};
 	const closed = new Promise<number>((resolve) => (ws.onclose = (e) => resolve(e.code)));
 	await new Promise((resolve, reject) => {
 		ws.onopen = resolve;
 		ws.onerror = reject;
 	});
-	return { ws, frames, closed };
+	return { ws, frames, at, closed };
 }
 
 test('ENC-API-070 AC2: a 5th cookieless screen receives a snapshot with status too-many, and is not closed', async () => {
 	const first = await Promise.all([0, 1, 2, 3].map(() => open('tv')));
-	await settle();
+	// An hb answered on each proves core has taken all four in before the 5th opens.
+	for (const s of first) s.ws.send(JSON.stringify({ t: 'hb' }));
+	await Promise.all(first.map((s) => until(s, 1, 'hb answer on screens 1-4')));
 	const fifth = await open('tv');
-	await settle();
+	await until(fifth, 1, "the 5th screen's snapshot");
 	const snap = fifth.frames.find((f) => f.t === 'snapshot');
 	expect(snap && 'screen' in snap.room ? snap.room.screen.status : null).toBe('too-many');
 	expect(fifth.ws.readyState).toBe(WebSocket.OPEN);
 	// It joined nothing: what it sends is dropped, so a hello gets no second snapshot.
 	fifth.ws.send(JSON.stringify({ t: 'hello' }));
-	await settle();
+	await quiet();
 	expect(fifth.frames.filter((f) => f.t === 'snapshot')).toHaveLength(1);
 	for (const s of [...first, fifth]) s.ws.close();
 });
 
-async function hello(frame: object) {
+/** Sends `frame` on a fresh socket and returns what came: `answers` frames awaited, then a quiet window for extras. */
+async function hello(frame: object, answers = 1) {
 	const s = await open();
 	s.ws.send(JSON.stringify(frame));
-	await settle();
+	await until(s, answers, `answer to ${JSON.stringify(frame)}`);
+	await quiet();
 	s.ws.close();
 	return s.frames;
 }
@@ -98,7 +123,8 @@ test("#3901: a current epoch and rev held for another singer get this socket's r
 test('AC4: a heartbeat is answered with hb, never a resync', async () => {
 	const s = await open();
 	for (let i = 0; i < 3; i++) s.ws.send(JSON.stringify({ t: 'hb' }));
-	await settle();
+	await until(s, 3, 'three hb answers');
+	await quiet();
 	s.ws.close();
 	expect(s.frames).toEqual([{ t: 'hb' }, { t: 'hb' }, { t: 'hb' }]);
 });
@@ -107,34 +133,33 @@ test("#3586: a heartbeat with t0 is answered with it and core's wall clock, so a
 	const s = await open();
 	const before = Date.now();
 	s.ws.send(JSON.stringify({ t: 'hb', t0: 42 }));
-	await settle();
+	await until(s, 1, 'the hb answer');
+	await quiet();
 	s.ws.close();
 	expect(s.frames).toEqual([{ t: 'hb', t0: 42, at: expect.any(Number) }]);
 	expect((s.frames[0] as { at: number }).at).toBeGreaterThanOrEqual(before);
 });
 
-test('a resync is answered with a snapshot, and back-to-back asks are paced to one per second', async () => {
+/** Five asks at once get one answer, then one trailing answer no sooner than a second after they were sent. */
+async function paced(t: 'resync' | 'hello') {
 	const s = await open();
-	for (let i = 0; i < 5; i++) s.ws.send(JSON.stringify({ t: 'resync' }));
-	await settle();
-	expect(s.frames.map((f) => f.t)).toEqual(['snapshot']);
-	await new Promise((r) => setTimeout(r, 1000));
+	const sent = Date.now();
+	for (let i = 0; i < 5; i++) s.ws.send(JSON.stringify({ t }));
+	await until(s, 2, `the answer and the trailing answer to 5 ${t}s`);
+	await quiet();
 	s.ws.close();
 	expect(s.frames.map((f) => f.t)).toEqual(['snapshot', 'snapshot']);
-});
+	// The pacer's window is 1000 ms from the first answer, which went out after `sent`; 50 ms of timer slack.
+	expect(s.at[1]! - sent).toBeGreaterThanOrEqual(950);
+}
 
-test('repeated hellos on one socket are paced too: one answer, then one trailing answer a second later', async () => {
-	const s = await open();
-	for (let i = 0; i < 5; i++) s.ws.send(JSON.stringify({ t: 'hello' }));
-	await settle();
-	expect(s.frames.map((f) => f.t)).toEqual(['snapshot']);
-	await new Promise((r) => setTimeout(r, 1000));
-	s.ws.close();
-	expect(s.frames.map((f) => f.t)).toEqual(['snapshot', 'snapshot']);
-});
+test('a resync is answered with a snapshot, and back-to-back asks are paced to one per second', () => paced('resync'));
+
+test('repeated hellos on one socket are paced too: one answer, then one trailing answer a second later', () =>
+	paced('hello'));
 
 test('a malformed envelope frame is refused; a cmd with an opId gets its reject', async () => {
-	const frames = await hello({ t: 'hello', epoch: 7 });
+	const frames = await hello({ t: 'hello', epoch: 7 }, 0);
 	expect(frames).toEqual([]);
 	const cmd = await hello({ t: 'cmd', opId: 'op-1', op: { op: 'nope' } });
 	expect(cmd).toEqual([{ t: 'reject', opId: 'op-1', code: 'bad_request' }]);
@@ -183,11 +208,11 @@ test('ENC-API-025: a playback op reaches the playback path (a spectator is not_j
 });
 
 test('the old `player:command` frame is gone: it changes nothing and gets no answer', async () => {
-	expect(await hello({ type: 'player:command', command: { cmd: 'pause' } })).toEqual([]);
+	expect(await hello({ type: 'player:command', command: { cmd: 'pause' } }, 0)).toEqual([]);
 });
 
 test('the old `room:react` frame is gone: it changes nothing and gets no answer', async () => {
-	expect(await hello({ type: 'room:react', kind: 'clap' })).toEqual([]);
+	expect(await hello({ type: 'room:react', kind: 'clap' }, 0)).toEqual([]);
 });
 
 test('ENC-API-092 AC1: a signed-out socket asking for role=admin is refused at the upgrade with 401', async () => {
