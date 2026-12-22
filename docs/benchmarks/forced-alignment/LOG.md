@@ -10120,3 +10120,41 @@ The branch also catches `(oh),`: on the edit's sheet, 7 groups closed by punctua
 (25 on main, 32 on the branch). A cold lookup (index, 1.7 MB, plus one file) took 0.24 s and a warm one
 0.07 s. Not run: backing onset accuracy against human labels, since the TTML is the truth here, and the
 32-song English corpus and the duets, whose audio is not on this machine.
+
+## Lead words kept inside their lines (#6014 Fix 1) (2026-12-22)
+
+With no timings, the global decode can start a line's first word on a stray frame that is seconds before
+the rest of the line. On the 22-song CPU baseline (#6013), 20 of the 30 `blind` lines more than 2 s off had
+that shape: word 2 within 2 s of the truth, word 1 stranded earlier. `domain/lyrics/lead.py` moves word 1
+forward when it is more than 1.5 s before word 2 and the stem is voiced for under 80% of the gap. Word 1
+then starts where the voiced run reaching word 2 begins, at most 0.6 s before word 2. The pass runs only on
+a `NO_CLAIMS` decode, on a stem (docs/arch/04-alignment.md §10.1).
+
+**The constants came from an offline what-if on the baseline's published documents.** It moved 0 lines in
+`truth`, `extraverse` and `drop20`, and 1 in `jit` (Avercage L12, outside ±500 ms before and after). Without
+the stem check, the timed modes gained gross lines. `activity.voiced_spans` costs about 7 ms a song.
+
+**End to end, 22 songs, CPU, both arms on the same code** (`results/cpu22-leadraw-run_align.json`,
+`results/cpu22-lead-run_align.json`; README, "Lead words kept inside their lines"):
+
+| `blind`, 22 scored songs | `lead-raw` | default |
+| --- | --- | --- |
+| lines within ±500 ms | 90.63% (900/993) | 91.84% (912/993) |
+| gross lines | 30 | 19 |
+| Jamendo published-word mean error | 228.7 ms | 213.6 ms |
+
+Every other mode publishes the same onset digest in both arms, for all 759 of its cases. 14 `blind` lines
+moved on 9 scored songs. 11 went from gross to within ±560 ms (Avercage L30 −28.8 → −0.21 s, Color Out L28
+−22.7 → −0.22 s, Quentin Hannappe L2/L4/L5 −3.2/−5.0/−5.1 → +0.04/−0.38/−0.36 s), and 3 got closer. None got
+worse. The what-if had predicted 30 → 20 gross. The extra line fixed end to end is Pure Mids L11
+(−2.39 → −0.06 s).
+
+**One miss, on the unscored tfr-chosen.** L27 went from +0.03 to +10.5 s. Word 1 was right, and the decode
+had put words 2-4 on the next repeat 10 s later, so the pass moved word 1 after them. In all 16 moves, word 1
+sits inside a voiced run that started 0.8-40 s earlier, so the stem cannot tell this line apart. It stays
+unscored here, because the song's truth is displaced (corpus-truth.json).
+
+**What is left:** the 19 remaining gross lines are mostly sung repeats or echoes the text does not carry
+(the proposal's cause 2), plus lead strays where word 2 is also off. That is Fix 2's work, a whisper-base
+clock on no-timings jobs.
+

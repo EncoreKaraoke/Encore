@@ -8,7 +8,7 @@ one moves forward to where the voiced run that reaches the second word begins, n
 `MAX_LEAD_SEC` before that word and never earlier than where the decode put it.
 
 PURE: the step measures the voiced spans (`activity.voiced_spans`) and hands them over. Why this is not the
-onset snap §13 rejects, and why XA-01 reads the way it does: docs/arch/04-alignment.md §10.1.
+rejected onset snap, and why XA-01 reads the way it does: docs/arch/04-alignment.md §10.1.
 """
 
 from __future__ import annotations
