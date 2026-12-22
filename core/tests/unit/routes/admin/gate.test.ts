@@ -7,6 +7,7 @@ import { isHttpError, isRedirect } from '@sveltejs/kit';
 import { repoRoot } from '$test';
 import { migratedDb } from '$lib/server/db/test-db';
 import { ADMIN_COOKIE, HostKey } from '$lib/server/host-key';
+import { KeySessions } from '$lib/server/admin/key-sessions-repository';
 import { SingerRepository } from '$lib/server/singers/repository';
 import { handle } from '$routes/../hooks.server';
 import { load as layoutGate } from '$routes/admin/+layout.server';
@@ -25,7 +26,7 @@ const NOW = 1_700_000_000_000;
 function installApp() {
 	const db = migratedDb();
 	// `singers`: an admin-only route's refusal reads the caller's session (D-49's banned songs, #2482).
-	const app = { hostKey: new HostKey(db, KEY), singers: new SingerRepository(db), now: () => NOW };
+	const app = { hostKey: new HostKey(new KeySessions(db), KEY), singers: new SingerRepository(db), now: () => NOW };
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
 	return app;
 }

@@ -9,6 +9,7 @@ import { PeopleRepository } from '$lib/server/people/repository';
 import { PresenceTracker } from '$lib/server/realtime/presence';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { HostKey } from '$lib/server/host-key';
+import { KeySessions } from '$lib/server/admin/key-sessions-repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { PlayLog } from '$lib/server/media/play-log-repository';
@@ -54,7 +55,7 @@ function installApp(db = migratedDb(), clock = { now: T0 }) {
 		people: new PeopleRepository(db),
 		presence: new PresenceTracker(),
 		settings: new SettingsRepository(db),
-		hostKey: new HostKey(db, 'correct-horse-battery-staple-admin'),
+		hostKey: new HostKey(new KeySessions(db), 'correct-horse-battery-staple-admin'),
 		state: new AuthoritativeState(),
 		playLog: new PlayLog(db),
 		nights: new NightLog(db),

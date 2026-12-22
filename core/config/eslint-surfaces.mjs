@@ -291,7 +291,7 @@ const LAYER_RULES = [
 		ignores: ['src/lib/server/**/*repository.ts', 'src/lib/server/db/**'],
 		patterns: [
 			{
-				regex: '(^drizzle-orm|(^|/)db/schema)$',
+				regex: '(^drizzle-orm(/.*)?|(^|/)db/schema)$',
 				message: `${LAYERS}: only a repository reads the schema or drizzle-orm; call the repository.`
 			}
 		]
@@ -303,15 +303,11 @@ const LAYER_RULES = [
 		rule: 'repositories',
 		files: ['src/lib/server/**', 'src/routes/**/*.ts'],
 		ignores: ['src/lib/server/**/*repository.ts'],
-		still: [
-			// The composition root, which builds every repository.
-			'src/lib/server/compose.ts',
-			// Builds its own KeySessions until #6025 has compose.ts build it.
-			'src/lib/server/host-key.ts'
-		],
+		// compose.ts: the composition root, which builds every repository.
+		still: ['src/lib/server/compose.ts'],
 		patterns: [
 			{
-				regex: '^(\\$lib/server/|\\./[a-z-]+/|(\\.\\./)+)([a-z-]+/)*[a-z-]*repository$',
+				regex: '^(\\$lib/server/|\\./[\\w-]+/|(\\.\\./)+)([\\w-]+/)*[\\w-]*repository$',
 				allowTypeImports: true,
 				message: `${LAYERS}: another domain's repository is reached by type only; import its values from their own module.`
 			}

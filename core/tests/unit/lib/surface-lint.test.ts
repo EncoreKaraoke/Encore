@@ -209,6 +209,8 @@ describe('#5852 layers, as errors in bun run lint', () => {
 		expect(ids('src/lib/server/media/x.ts', "import { media } from '../db/schema';")).toEqual(P);
 		expect(ids('src/routes/api/x/+server.ts', "import { eq } from 'drizzle-orm';")).toEqual(P);
 		expect(ids('src/lib/server/media/x.ts', "import type { SQL } from 'drizzle-orm';")).toEqual(P);
+		const sub = "import { sqliteTable } from 'drizzle-orm/sqlite-core';";
+		expect(ids('src/lib/server/media/x.ts', sub)).toEqual(P);
 		expect(ids('src/lib/server/media/repository.ts', "import { media } from '../db/schema';")).toEqual([]);
 		expect(ids('src/lib/server/songs/search-log-repository.ts', "import { eq } from 'drizzle-orm';")).toEqual([]);
 		expect(ids('src/lib/server/db/migrate.ts', "import { media } from './schema';")).toEqual([]);
@@ -219,14 +221,18 @@ describe('#5852 layers, as errors in bun run lint', () => {
 		expect(ids('src/lib/server/x.ts', "import { hashToken } from './singers/repository';")).toEqual(R);
 		const limits = "import { NOTE_MAX } from '$lib/server/songs/lyrics-reports-repository';";
 		expect(ids('src/routes/api/x/+server.ts', limits)).toEqual(R);
+		const odd = "import { X } from '$lib/server/v2_jobs/batch_2/repository';";
+		expect(ids('src/routes/api/x/+server.ts', odd)).toEqual(R);
 		expect(ids('src/lib/server/admin/x.ts', "import type { JobRepository } from '../jobs/repository';")).toEqual([]);
 		expect(ids('src/lib/server/jobs/x.ts', "import { OUTSTANDING_CHAIN } from './repository';")).toEqual([]);
 		const night = "import { openNight } from '../nights/open-night-repository';";
 		expect(ids('src/lib/server/rooms/repository.ts', night)).toEqual([]);
-		// Still-listed: the composition root builds every repository; host-key.ts until #6025.
+		// Still-listed: the composition root builds every repository, KeySessions included (#6025).
 		expect(ids('src/lib/server/compose.ts', "import { JobRepository } from './jobs/repository';")).toEqual([]);
 		const keys = "import { KeySessions } from './admin/key-sessions-repository';";
-		expect(ids('src/lib/server/host-key.ts', keys)).toEqual([]);
+		expect(ids('src/lib/server/host-key.ts', keys)).toEqual(R);
+		const keyType = "import type { KeySessions } from './admin/key-sessions-repository';";
+		expect(ids('src/lib/server/host-key.ts', keyType)).toEqual([]);
 		// Its own rule id, so on the same file the realtime layer still reports alongside it.
 		const both = "import { JobRepository } from '../jobs/repository';\nimport { endStage } from '../realtime/player';";
 		expect(ids('src/lib/server/media/x.ts', both)).toEqual(['encore-layers/repositories:2', 'encore-layers/imports:2']);

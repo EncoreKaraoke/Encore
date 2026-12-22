@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { ADMIN_COOKIE, HostKey } from '$lib/server/host-key';
+import { KeySessions } from '$lib/server/admin/key-sessions-repository';
 import { SESSION_COOKIE } from '$lib/server/singers/repository';
 import { createSigner } from '$lib/server/signed-token';
 import { AttemptLedger } from '$lib/server/jobs/attempts-repository';
@@ -69,7 +70,7 @@ async function boot(clock = { now: T0 }) {
 		[ASR, doc('well some times', 'i go out')]
 	]);
 	const synced: string[] = [];
-	const hostKey = new HostKey(db, 'correct-horse-battery-staple-146b');
+	const hostKey = new HostKey(new KeySessions(db), 'correct-horse-battery-staple-146b');
 	const app = {
 		db,
 		lyricsReports: new LyricsReports(db),

@@ -1,8 +1,7 @@
 // The admin key: who may change settings, read the operator pages and delete songs. See docs/SERVER.md#the-host-key.
 
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import type { DB } from './db/index';
-import { KeySessions } from './admin/key-sessions-repository';
+import type { KeySessions } from './admin/key-sessions-repository';
 import { hashToken } from './singers/session-token';
 import { cleanToken, codePoints } from './secret-text';
 
@@ -44,8 +43,8 @@ export class HostKey {
 	 *  from ENCORE_ADMIN_TOKEN, which is never handed back. */
 	#minted: string | null;
 
-	constructor(db: DB, adminToken: string | null | undefined) {
-		this.#sessions = new KeySessions(db);
+	constructor(sessions: KeySessions, adminToken: string | null | undefined) {
+		this.#sessions = sessions;
 		const problem = adminTokenProblem(adminToken);
 		if (problem) throw new Error(problem);
 		const fixed = cleanToken(adminToken) || null;

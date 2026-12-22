@@ -10,6 +10,7 @@ import { join, relative } from 'node:path';
 import { repoRoot } from '$test';
 import { migratedDb } from '$lib/server/db/test-db';
 import { HostKey } from '$lib/server/host-key';
+import { KeySessions } from '$lib/server/admin/key-sessions-repository';
 import { PeopleRepository } from '$lib/server/people/repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { SESSION_COOKIE, SingerRepository } from '$lib/server/singers/repository';
@@ -78,7 +79,7 @@ function installApp(joined = false): string | undefined {
 	// guest's gate also reads the room (is this the host?) and whether its night has closed.
 	const base: Record<PropertyKey, unknown> = {
 		singers,
-		hostKey: new HostKey(db, 'ADMIN-KEY-EXAMPLE-PLACEHOLDER'),
+		hostKey: new HostKey(new KeySessions(db), 'ADMIN-KEY-EXAMPLE-PLACEHOLDER'),
 		people: new PeopleRepository(db),
 		activeRoomId: room.id,
 		now: () => NOW,

@@ -5,6 +5,7 @@ import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
+import { KeySessions } from '$lib/server/admin/key-sessions-repository';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { PresenceTracker } from '$lib/server/realtime/presence';
 import { handle } from '$routes/../hooks.server';
@@ -47,7 +48,7 @@ function installApp() {
 	const app = {
 		db,
 		singers: new SingerRepository(db),
-		hostKey: new HostKey(db, KEY),
+		hostKey: new HostKey(new KeySessions(db), KEY),
 		settings: new SettingsRepository(db),
 		state: new AuthoritativeState(),
 		presence: new PresenceTracker(),

@@ -9,6 +9,7 @@ import { accountDeletes, accountMerges, settleMerges } from '$lib/server/people/
 import { createSigner } from '$lib/server/signed-token';
 import { accountMerges as mergeRows, nights } from '$lib/server/db/schema';
 import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
+import { KeySessions } from '$lib/server/admin/key-sessions-repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { NightLog } from '$lib/server/nights/repository';
 import { Playlists } from '$lib/server/playlists/repository';
@@ -60,7 +61,7 @@ function installApp() {
 		playlists: new Playlists(db),
 		searchLog: new SearchLog(db),
 		lyricsReports: new LyricsReports(db),
-		hostKey: new HostKey(db, KEY),
+		hostKey: new HostKey(new KeySessions(db), KEY),
 		settings: new SettingsRepository(db),
 		state: new AuthoritativeState(),
 		presence: new PresenceTracker(),

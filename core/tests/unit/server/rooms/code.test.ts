@@ -12,6 +12,7 @@ import { PeopleRepository } from '$lib/server/people/repository';
 import { PresenceTracker } from '$lib/server/realtime/presence';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
+import { KeySessions } from '$lib/server/admin/key-sessions-repository';
 import { rotateRoomCode, sweepRoomCode } from '$lib/server/rooms/code';
 import { migratedDb } from '$lib/server/db/test-db';
 import { buildTvSnapshot, previousCodeOf, type TvFacts } from '$lib/server/tv/tv-snapshot';
@@ -47,7 +48,7 @@ function installApp() {
 		presence: new PresenceTracker(),
 		nights: { closedAt: () => null },
 		settings: new SettingsRepository(db),
-		hostKey: new HostKey(db, 'correct-horse-battery-staple-admin'),
+		hostKey: new HostKey(new KeySessions(db), 'correct-horse-battery-staple-admin'),
 		state: { entries: [] as unknown[] },
 		publish: (e: ServerEvent) => void published.push(e),
 		// The room broadcast that carries a new code to the TVs.

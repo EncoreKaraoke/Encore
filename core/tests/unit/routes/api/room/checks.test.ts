@@ -7,6 +7,7 @@ import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository
 import { PeopleRepository } from '$lib/server/people/repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
+import { KeySessions } from '$lib/server/admin/key-sessions-repository';
 import { RoomChecks } from '$lib/server/checks/service';
 import { createSigner } from '$lib/server/signed-token';
 import { quietOutbox } from '$lib/server/ports/room-outbox';
@@ -57,7 +58,7 @@ function installApp() {
 		nights: { closedAt: () => null },
 		singers: new SingerRepository(db),
 		people: new PeopleRepository(db),
-		hostKey: new HostKey(db, 'correct-horse-battery-staple-host'),
+		hostKey: new HostKey(new KeySessions(db), 'correct-horse-battery-staple-host'),
 		signer: createSigner(undefined, (): number => app.clock),
 		checks: new RoomChecks(db, async (a, sound, recheckAt): Promise<CheckFacts> => {
 			builds++;

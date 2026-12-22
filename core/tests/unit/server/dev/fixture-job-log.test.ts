@@ -11,6 +11,7 @@ import { attemptsCsv } from '$lib/server/jobs/metrics';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { jobAttempts } from '$lib/server/db/schema';
 import { ADMIN_COOKIE, HostKey } from '$lib/server/host-key';
+import { KeySessions } from '$lib/server/admin/key-sessions-repository';
 import { AttemptLedger } from '$lib/server/jobs/attempts-repository';
 import { SavedWorkers } from '$lib/server/jobs/saved-workers-repository';
 import { GET as metricsGET } from '$routes/api/admin/metrics/+server';
@@ -53,7 +54,7 @@ afterEach(() => {
 function boot(rows: (typeof jobAttempts.$inferInsert)[] = []) {
 	const db = seedRows(migratedDb(), { media: [...new Set(rows.map((r) => r.mediaId))] });
 	if (rows.length) db.insert(jobAttempts).values(rows).run();
-	const hostKey = new HostKey(db, KEY);
+	const hostKey = new HostKey(new KeySessions(db), KEY);
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = {
 		db,
 		attempts: new AttemptLedger(db),

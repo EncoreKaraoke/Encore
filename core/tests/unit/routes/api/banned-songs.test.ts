@@ -13,6 +13,7 @@ import { SearchLog } from '$lib/server/songs/search-log-repository';
 import { PresenceTracker } from '$lib/server/realtime/presence';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { ADMIN_COOKIE, HostKey } from '$lib/server/host-key';
+import { KeySessions } from '$lib/server/admin/key-sessions-repository';
 import { BanList } from '$lib/server/banned';
 import { surprise as pick } from '$lib/server/songs/catalog';
 import { handle } from '$routes/../hooks.server';
@@ -67,7 +68,7 @@ function installApp(songs: Media[] = LIBRARY) {
 		activeRoomId: room.id,
 		settings,
 		bans: new BanList(settings),
-		hostKey: new HostKey(db, KEY),
+		hostKey: new HostKey(new KeySessions(db), KEY),
 		singers: new SingerRepository(db),
 		people: new PeopleRepository(db),
 		nights: new NightLog(db),

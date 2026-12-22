@@ -6,6 +6,7 @@ import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { HOST_INVITE_MS } from '$lib/server/rooms/invite-repository';
 import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
+import { KeySessions } from '$lib/server/admin/key-sessions-repository';
 import { PresenceTracker } from '$lib/server/realtime/presence';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { AuthoritativeState } from '$lib/server/state/store';
@@ -39,7 +40,7 @@ function installApp() {
 		activeRoomId: rooms.create(T0).id,
 		nights: { closedAt: () => null },
 		singers: new SingerRepository(db),
-		hostKey: new HostKey(db, 'correct-horse-battery-staple-handover'),
+		hostKey: new HostKey(new KeySessions(db), 'correct-horse-battery-staple-handover'),
 		presence: new PresenceTracker(),
 		settings: new SettingsRepository(db),
 		state: new AuthoritativeState(),

@@ -5,6 +5,7 @@ import { migratedDb } from '$lib/server/db/test-db';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { PeopleRepository } from '$lib/server/people/repository';
 import { ADMIN_COOKIE, HostKey } from '$lib/server/host-key';
+import { KeySessions } from '$lib/server/admin/key-sessions-repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { PresenceTracker } from '$lib/server/realtime/presence';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
@@ -34,7 +35,7 @@ function installApp() {
 		presence: new PresenceTracker(),
 		settings: new SettingsRepository(db),
 		state: { entries: [], playback: { currentEntryId: null } },
-		hostKey: new HostKey(db, 'correct-horse-battery-staple-admin'),
+		hostKey: new HostKey(new KeySessions(db), 'correct-horse-battery-staple-admin'),
 		now: () => T0
 	};
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;

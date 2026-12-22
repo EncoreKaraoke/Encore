@@ -7,6 +7,7 @@ import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository
 import { PeopleRepository } from '$lib/server/people/repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
+import { KeySessions } from '$lib/server/admin/key-sessions-repository';
 import { roomGate } from '$lib/server/rooms/room-gate';
 import { POST as take, DELETE as stop } from '$routes/api/room/host/+server';
 import { PUT as putLocks } from '$routes/api/room/host/locks/+server';
@@ -29,7 +30,7 @@ function installApp() {
 		nights: { closedAt: () => null },
 		singers: new SingerRepository(db),
 		people: new PeopleRepository(db),
-		hostKey: new HostKey(db, 'correct-horse-battery-staple-host'),
+		hostKey: new HostKey(new KeySessions(db), 'correct-horse-battery-staple-host'),
 		outbox: {
 			...quietOutbox(),
 			roomChanged: (...n: RoomNotice[]) => {

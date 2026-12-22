@@ -22,6 +22,7 @@ import { sweepGuestNights } from '$lib/server/nights/service';
 import { playlistItems } from '$lib/server/db/schema';
 import type { MediaResolver, SearchResult as Hit } from '$lib/server/media/resolver';
 import { ADMIN_COOKIE, HostKey } from '$lib/server/host-key';
+import { KeySessions } from '$lib/server/admin/key-sessions-repository';
 import { GET as search } from '$routes/api/songs/search/+server';
 import { GET as detail } from '$routes/api/songs/[mediaId]/+server';
 import { GET as coverRoute } from '$routes/api/songs/[mediaId]/cover/+server';
@@ -75,7 +76,7 @@ function installApp(songs: Media[] = []) {
 		lyricsReports: new LyricsReports(db),
 		presence: new PresenceTracker(),
 		outbox: quietOutbox(),
-		hostKey: new HostKey(db, 'correct-horse-battery-staple-search'),
+		hostKey: new HostKey(new KeySessions(db), 'correct-horse-battery-staple-search'),
 		mediaById: new Map(songs.map((m) => [m.id, m])),
 		pendingDeletes: new Set<string>(),
 		state: { entries },
