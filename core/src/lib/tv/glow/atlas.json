@@ -1,7 +1,7 @@
 {
 	"image": "/tv/glow/atlas.webp",
 	"scale": 1,
-	"width": 320,
+	"width": 384,
 	"height": 468,
 	"cells": {
 		"halo-pink-pill": {
@@ -153,11 +153,24 @@
 			"y": 432,
 			"w": 64,
 			"h": 36
+		},
+		"splash-pool": {
+			"x": 320,
+			"y": 0,
+			"w": 64,
+			"h": 36
+		},
+		"splash-sweep": {
+			"x": 320,
+			"y": 36,
+			"w": 16,
+			"h": 48
 		}
 	},
 	"groupBytes": {
 		"halo": 18786,
 		"room": 2730,
-		"spill": 6660
+		"spill": 6660,
+		"splash": 1236
 	}
 }
