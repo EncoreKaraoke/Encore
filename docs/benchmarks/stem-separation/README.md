@@ -330,11 +330,10 @@ power fraction.
 
 Listed so the gaps are visible rather than assumed closed.
 
-- **`tfr-mayday` and `tfr-chosen`.** Prepared and ready; only `tfr-flyaway` has been run through every
-  engine. A single song cannot separate a model that is genuinely better from one that suits this mix.
-- `htdemucs_ft`, `htdemucs_6s` — allowlisted, never run.
-- Any CUDA, ROCm or Intel figure. Every number here is `m1pro`; nothing in this document says what a GPU
-  box does, and the MPS-versus-CPU gap above is a reason to expect the ordering to change on one.
+- `htdemucs_6s`: allowlisted, never run. All three songs through htdemucs, `htdemucs_ft`, roformer and a
+  torch Mel-Band Kim on an 8-core Linux CPU are in `results-cpu-3songs.md`.
+- Any CUDA, ROCm or Intel figure. Nothing in this document says what a GPU box does, and the MPS-versus-CPU
+  gap above is a reason to expect the ordering to change on one.
 - `audiosep` (169-model UVR zoo), `instrumental_becruily`, and any ensemble — no runtime adapter yet.
 - A listening test. SDR is a proxy; 17.4 dB versus 14.8 dB is a real difference but this document does not
   claim to know how it sounds on a karaoke track.
