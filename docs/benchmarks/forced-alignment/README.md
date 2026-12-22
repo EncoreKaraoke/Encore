@@ -99,6 +99,29 @@ same 22 songs. Every stem here is htdemucs on CPU, separated on that host, so a 
 worst lines come after an instrumental break of 5 s or more and are published 5-29 s early, against the
 previous line. A few repeated or vocalise lines land on another repeat instead.
 
+### Lead words kept inside their lines, partial (22/28)
+
+#6014 Fix 1 (docs/arch/04-alignment.md §10.1) on the same host, songs and stems as the CPU baseline. Both arms
+ran on the same code: `results/cpu22-leadraw-run_align.json` (the `lead-raw` control) and
+`results/cpu22-lead-run_align.json` (default). The control reproduces `cpu22-run_align.json` line for line.
+
+| reading (22 scored songs) | control (`lead-raw`) | default |
+| --- | --- | --- |
+| `truth` lines within ±500 ms | 97.68% (970/993) | 97.68% (970/993) |
+| gross lines, the 12 right-text modes the baseline reads 0 in | 0 | 0 |
+| wrong texts published | 0/220, 0/220 | 0/220, 0/220 |
+| `blind` lines within ±500 ms | 90.63% (900/993) | **91.84%** (912/993) |
+| `blind` gross lines | 30 | **19** |
+| `blind` Jamendo published-word mean error | 228.7 ms | **213.6 ms** |
+
+Only `blind` moves. Every other mode's published onsets have the same digest in both arms, case for case
+(299 right-text and 460 wrong-text cases). In `blind` the pass changed 14 lines on 9 scored songs. 11 of them
+were more than 2 s off and are now within ±560 ms, and the other 3 got closer. No line in any song got
+worse, unscored tfr-chosen included: its one changed line improved (L34, −35.1 → −23.6 s). An earlier
+run moved tfr-chosen L27 from +0.03 to +10.5 s. The decode had put that line's tail on the next line's
+repeat, with word 1 right. The pass now refuses that shape: a tail repeating the next line, with word 1
+on singing (LOG.md, "Lead words kept inside their lines (#6014 Fix 1)").
+
 ## Reproducing
 
 `truth.py` runs from the repo root; everything else runs from `worker/` on its virtualenv, as each line

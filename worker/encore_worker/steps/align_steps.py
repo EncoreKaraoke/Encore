@@ -36,6 +36,7 @@ from encore_worker.domain.lyrics import (
     backing,
     claimmap,
     ends,
+    lead,
     lexical,
     margin,
     measure,
@@ -996,6 +997,29 @@ class AlignStepsImpl(TextSources, LineSyncEngine, WindowedEngine, RepairSteps):
             repeats=repeats,
         ).line_confidence
 
+        # ── LEAD WORDS, kept inside their lines (`domain/lyrics/lead.py`; docs/arch/04-alignment.md §10.1) ──
+        # A CLAIM-LESS decode only, where no claim window bounds a line and the global decode strands a first
+        # word in the silence before its line (#6014). ON A STEM ONLY, the voiced spans being a stem's
+        # silence. Before the end post-pass, so a moved word's end is then held from where it now sits.
+        # `lead-raw` is the CONTROL. Any other verdict leaves the document untouched and the trail unchanged.
+        lead_note = ""
+        if blind_verdict.verdict == rc.NO_CLAIMS:
+            if "lead-raw" in experiments:
+                lead_note = "lead words: the raw decode's (lead-raw)"
+            elif not on_stem:
+                lead_note = "lead words: the raw decode's (no vocals stem)"
+            else:
+                voiced = activity.voiced_spans(signal, rate)
+                kept = lead.keep_leads(generated, voiced, env.tolist(), activity.HOP_SEC)
+                moved = lead.moved_leads(generated, kept)
+                lead_note = (
+                    f"lead words: moved {len(moved)} of {len(generated.lines)} into their lines, median "
+                    f"+{moved[len(moved) // 2]:.2f}s, worst +{moved[-1]:.2f}s"
+                    if moved
+                    else f"lead words: none of {len(generated.lines)} stranded"
+                )
+                generated = kept
+
         # ── word ENDS, held through the singing (`domain/lyrics/ends.py`; docs/arch/04-alignment.md §10) ──
         # Walked forward while the target's envelope still calls it singing, and STARTS NEVER MOVE (XA-01).
         # ON A STEM ONLY, `ends.ACTIVE_LEVEL` being no test at all on a mix. HERE AND NOT INSIDE `generate`,
@@ -1162,6 +1186,7 @@ class AlignStepsImpl(TextSources, LineSyncEngine, WindowedEngine, RepairSteps):
             + (f"{adlibs.why()}; " if "adlibs" in experiments else "")
             # LAST of the evidence clauses because it is the last thing that touched a timing, and it is about
             # ENDS where every clause before it is about a line's placement.
+            + (f"{lead_note}; " if lead_note else "")
             + f"{ends_note}; "
             # Whenever a lookup ran: which TTML gave the backing, at what offset, and which were refused.
             + (f"{amll_note}; " if amll_note else "")
