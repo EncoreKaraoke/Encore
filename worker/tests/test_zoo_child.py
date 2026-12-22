@@ -12,7 +12,9 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
+import soundfile as sf
 
 from encore_worker.adapters import audiosep, proc, zoo
 from encore_worker.host.mlrt import ML_LOCK
@@ -22,8 +24,8 @@ import os, time
 import numpy as np, soundfile as sf
 
 class Separator:
-    def __init__(self, output_dir, model_file_dir, log_level):
-        self.out, self.models = output_dir, model_file_dir
+    def __init__(self, output_dir, model_file_dir, log_level, mdxc_params):
+        self.out, self.models, self.mdxc = output_dir, model_file_dir, mdxc_params
 
     def download_file_if_not_exists(self, url, output_path):
         if os.path.isfile(output_path):
@@ -45,10 +47,14 @@ class Separator:
         with open(os.path.join(self.out, "cuda.txt"), "w") as f:
             f.write(os.environ.get("CUDA_VISIBLE_DEVICES", "unset"))
         time.sleep({"hang": 8, "slow": 1.5}.get(how, 0))
+        # The library's own fault: its long segment crashes from 10 s up to the checkpoint's 11 s chunk.
+        if 10.0 <= sf.info(path).duration < 11.0 and not self.mdxc["override_model_segment_size"]:
+            raise RuntimeError("The size of tensor a (0) must match the size of tensor b")
         t = np.arange(44100) / 44100
         for name, freqs in (("bass", (55.0, 80.0, 110.0)), ("treble", (330.0, 660.0, 990.0))):
             wave = sum(0.3 * np.sin(2 * np.pi * f * t) for f in freqs)
-            sf.write(os.path.join(self.out, name + ".wav"), wave, 44100)
+            # It writes stems at the input's bit depth, so a 24-bit input gives 24-bit stems.
+            sf.write(os.path.join(self.out, name + ".wav"), wave, 44100, subtype=sf.info(path).subtype)
 """
 
 
@@ -64,7 +70,12 @@ def zoo_sep(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> audiosep.ZooSepa
         monkeypatch.delitem(sys.modules, name, raising=False)
     monkeypatch.setattr(zoo, "by_token", lambda token: SimpleNamespace(token=token, filename="fake.ckpt"))
     (tmp_path / "out").mkdir()
+    write_input(tmp_path, seconds=1.0)
     return audiosep.ZooSeparator(token="fake", model_file_dir=str(tmp_path / "models"))
+
+
+def write_input(tmp_path: Path, *, seconds: float, subtype: str = "PCM_16") -> None:
+    sf.write(tmp_path / "in.wav", np.zeros((int(seconds * 44100), 2)), 44100, subtype=subtype)
 
 
 def run(sep: audiosep.ZooSeparator, tmp_path: Path) -> audiosep.ZooSeparation:
@@ -77,6 +88,25 @@ def test_a_zoo_separation_still_names_its_stems_by_measurement(
     monkeypatch.setenv("FAKE_ZOO", "ok")
     got = run(zoo_sep, tmp_path)
     assert Path(got.stems.instrumental_path).name == "bass.wav"
+    assert Path(str(got.stems.vocals_path)).name == "treble.wav"
+
+
+def test_a_24_bit_input_is_named_by_measurement_not_refused_after_separating(
+    zoo_sep: audiosep.ZooSeparator, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_ZOO", "ok")
+    write_input(tmp_path, seconds=1.0, subtype="PCM_24")
+    got = run(zoo_sep, tmp_path)
+    assert Path(got.stems.instrumental_path).name == "bass.wav"
+
+
+@pytest.mark.parametrize("seconds", [10.0, 10.5])
+def test_an_input_between_10_s_and_the_chunk_separates_on_the_short_segment(
+    zoo_sep: audiosep.ZooSeparator, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, seconds: float
+) -> None:
+    monkeypatch.setenv("FAKE_ZOO", "ok")
+    write_input(tmp_path, seconds=seconds)
+    got = run(zoo_sep, tmp_path)
     assert Path(str(got.stems.vocals_path)).name == "treble.wav"
 
 
