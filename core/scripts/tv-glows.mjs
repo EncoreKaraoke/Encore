@@ -49,6 +49,9 @@ const SHAPE = { pill: [120, 20], plate: [96, 32], circle: [32, 32] };
 const haloCell = (shape) => SHAPE[shape].map((n) => (n + 2 * REACH) * HALF);
 // The room glow and the spill are full-screen soft light, stretched 7.5× over 960 × 540: 16:9, like the screen.
 const WASH = [64, 36];
+// ENC-NGTV-003 (DL-BLD-331): the You're up splash's white light, for the flood in any singer colour: the pool behind
+// the mark and the name (a wash), and the band of the sweep, tall and thin (it is skewed and slid in CSS).
+const BAND = [16, 48];
 
 /** Cells in atlas px: a row of the 3 halo shapes per sign colour, then the room glows and spills in one column. */
 function layout() {
@@ -67,6 +70,9 @@ function layout() {
 	[...PHASES.map((p) => `room-${p}`), ...SLOTS.map((s) => `spill-${s}`)].forEach(
 		(name, i) => (cells[name] = { x, y: i * wh, w: ww, h: wh })
 	);
+	const [bw, bh] = BAND.map((n) => n * SCALE);
+	cells['splash-pool'] = { x: x + ww, y: 0, w: ww, h: wh };
+	cells['splash-sweep'] = { x: x + ww, y: wh, w: bw, h: bh };
 	const width = Math.max(...Object.values(cells).map((c) => c.x + c.w));
 	const height = Math.max(...Object.values(cells).map((c) => c.y + c.h));
 	return { width, height, cells };
@@ -114,6 +120,15 @@ function page({ width, height, cells }) {
 				`background:radial-gradient(45% 55% at 50% 38%, color-mix(in oklch, ${token(`--enc-color-singer-${s}`)} 22%, transparent), transparent 70%)`
 			)
 		);
+	// The handoff's a3 page (tv.css `.c-a3[data-phase="flood"] .pool`, `.sweep::before`), in white.
+	const white = (n) => `color-mix(in oklch, white ${n}%, transparent)`;
+	out.push(
+		box(
+			cells['splash-pool'],
+			`background:radial-gradient(closest-side, ${white(34)}, ${white(12)} 60%, transparent)`
+		),
+		box(cells['splash-sweep'], `background:linear-gradient(90deg, transparent, ${white(26)}, transparent)`)
+	);
 	return `<!doctype html><html><body style="margin:0;width:${px(width)};height:${px(height)};position:relative;background:transparent">${out.join('')}</body></html>`;
 }
 
@@ -162,7 +177,8 @@ async function render(atlas) {
 		const groups = {
 			halo: bounds(atlas.cells, 'halo-'),
 			room: bounds(atlas.cells, 'room-'),
-			spill: bounds(atlas.cells, 'spill-')
+			spill: bounds(atlas.cells, 'spill-'),
+			splash: bounds(atlas.cells, 'splash-')
 		};
 		const out = await tab.evaluate(
 			async ({ src, groups, q }) => {

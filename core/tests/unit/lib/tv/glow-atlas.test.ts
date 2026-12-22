@@ -13,7 +13,7 @@ const atlas = JSON.parse(readFileSync(at('src/lib/tv/glow/atlas.json'), 'utf8'))
 	width: number;
 	height: number;
 	cells: Record<string, Cell>;
-	groupBytes: { halo: number; room: number; spill: number };
+	groupBytes: { halo: number; room: number; spill: number; splash: number };
 };
 const webp = readFileSync(at('static/tv/glow/atlas.webp'));
 const KB = 1024;
@@ -23,7 +23,9 @@ const NAMES = [
 	'room-warmup',
 	'room-peak',
 	'room-late',
-	...Array.from({ length: 10 }, (_, i) => `spill-${i + 1}`)
+	...Array.from({ length: 10 }, (_, i) => `spill-${i + 1}`),
+	'splash-pool',
+	'splash-sweep'
 ];
 
 /** The canvas size from a WebP's header: VP8X (alpha), VP8L (lossless) or VP8 (lossy). */
@@ -39,7 +41,7 @@ function size(b: Buffer): { width: number; height: number } {
 	return { width: b.readUInt16LE(26) & 0x3fff, height: b.readUInt16LE(28) & 0x3fff };
 }
 
-test('TV-54, TV-72: the one atlas names all 25 cells, each inside it and none over another', () => {
+test('TV-54, TV-72: the one atlas names all 27 cells, each inside it and none over another', () => {
 	expect(Object.keys(atlas.cells).sort()).toEqual([...NAMES].sort());
 	const cells = Object.values(atlas.cells);
 	for (const c of cells) {
@@ -53,14 +55,16 @@ test('TV-54, TV-72: the one atlas names all 25 cells, each inside it and none ov
 			if (a !== b) expect(a.x >= b.x + b.w || b.x >= a.x + a.w || a.y >= b.y + b.h || b.y >= a.y + a.h).toBe(true);
 });
 
-test('DL-BLD-21, DL-BLD-24: at most 64 KB and 1024 × 1024; halos 48 KB, room glows 8 KB, spills 8 KB', () => {
+// ENC-NGTV-003 gives the splash's light 4 KB of the halos' 48 (they use about 19).
+test('DL-BLD-21, DL-BLD-24: at most 64 KB and 1024 × 1024; halos 44 KB, rooms 8, spills 8, splash 4', () => {
 	expect(webp.length).toBeLessThanOrEqual(64 * KB);
 	expect(size(webp)).toEqual({ width: atlas.width, height: atlas.height });
 	expect(atlas.width).toBeLessThanOrEqual(1024);
 	expect(atlas.height).toBeLessThanOrEqual(1024);
-	expect(atlas.groupBytes.halo).toBeLessThanOrEqual(48 * KB);
+	expect(atlas.groupBytes.halo).toBeLessThanOrEqual(44 * KB);
 	expect(atlas.groupBytes.room).toBeLessThanOrEqual(8 * KB);
 	expect(atlas.groupBytes.spill).toBeLessThanOrEqual(8 * KB);
+	expect(atlas.groupBytes.splash).toBeLessThanOrEqual(4 * KB);
 });
 
 test('atlas.css gives each cell the background-position and -size that show exactly that cell', () => {

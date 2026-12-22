@@ -222,6 +222,10 @@ export const t = {
 			peak: 'The room loves this!'
 		},
 
+		// -- Next-gen Between and the You're up splash (next-gen tv.md section 5); "+ N more" and "Then" are t02's and t03's --
+		between: { whosNext: "Who's next?" },
+		splash: { kick: "You're up", startsIn: 'Starts in' },
+
 		// -- T-03 singer intro (T-03 section 9) --
 		t03: {
 			nowSinging: 'Now singing',
