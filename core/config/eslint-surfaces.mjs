@@ -222,7 +222,8 @@ const NOT_SERVER = ['**/*.server.ts'];
 // none joins it. A gallery is a fixture, not a part, so it may import copy and the store. typescript-eslint's rule,
 // under its own name, so these options never replace the AR-06 `no-restricted-imports` errors on the same files.
 const LAYERS = 'Layers (#5852)';
-const layerPlugin = { rules: { imports: tseslint.plugin.rules['no-restricted-imports'] } };
+const restricted = tseslint.plugin.rules['no-restricted-imports'];
+const layerPlugin = { rules: { imports: restricted, persistence: restricted, repositories: restricted } };
 const LAYER_RULES = [
 	{
 		name: 'parts',
@@ -280,14 +281,49 @@ const LAYER_RULES = [
 				message: `${LAYERS}: outside realtime/, import the room from the realtime facade (realtime/index.ts).`
 			}
 		]
+	},
+	{
+		// Repositories are the only code that touches the database's tables. Its own rule id, as the next one's: on the
+		// same files as `realtime`, a shared id would replace that layer's options.
+		name: 'persistence',
+		rule: 'persistence',
+		files: ['src/lib/server/**', 'src/routes/**/*.ts'],
+		ignores: ['src/lib/server/**/*repository.ts', 'src/lib/server/db/**'],
+		patterns: [
+			{
+				regex: '(^drizzle-orm|(^|/)db/schema)$',
+				message: `${LAYERS}: only a repository reads the schema or drizzle-orm; call the repository.`
+			}
+		]
+	},
+	{
+		// Another domain's repository is reached by type only (the instance is injected); its values live outside it.
+		// `./repository` in the same folder passes, as do repositories calling each other's db helpers.
+		name: 'repositories',
+		rule: 'repositories',
+		files: ['src/lib/server/**', 'src/routes/**/*.ts'],
+		ignores: ['src/lib/server/**/*repository.ts'],
+		still: [
+			// The composition root, which builds every repository.
+			'src/lib/server/compose.ts',
+			// Builds its own KeySessions until #6025 has compose.ts build it.
+			'src/lib/server/host-key.ts'
+		],
+		patterns: [
+			{
+				regex: '^(\\$lib/server/|\\./[a-z-]+/|(\\.\\./)+)([a-z-]+/)*[a-z-]*repository$',
+				allowTypeImports: true,
+				message: `${LAYERS}: another domain's repository is reached by type only; import its values from their own module.`
+			}
+		]
 	}
 ];
-const layerBlock = (level, { name, files, ignores = [], patterns }, still = []) => ({
+const layerBlock = (level, { name, rule = 'imports', files, ignores = [], patterns }, still = []) => ({
 	name: `layers/${name}`,
 	files,
 	ignores: [...ignores, ...still],
 	plugins: { 'encore-layers': layerPlugin },
-	rules: { 'encore-layers/imports': [level, { patterns }] }
+	rules: { [`encore-layers/${rule}`]: [level, { patterns }] }
 });
 /** The layer blocks alone, in warn mode, for `structure:count`. */
 export const layerRules = LAYER_RULES.map((l) => layerBlock('warn', l));

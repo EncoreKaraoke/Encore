@@ -1,10 +1,15 @@
-// Singer repository + session tokens. Singers are ephemeral identities (name + color) — no signup wall (ARCHITECTURE §1/§10). A crypto session token is minted on join and stored in a cookie; subsequent requests resolve the singer by that token.
+// Singer repository. Singers are ephemeral identities (name + color) — no signup wall (ARCHITECTURE §1/§10). A crypto session token (session-token.ts) is minted on join and stored in a cookie; subsequent requests resolve the singer by that token.
 
-import { createHash, randomBytes } from 'node:crypto';
 import { and, eq, gte, inArray, isNull, lte, notInArray, or, sql } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { participants, roomLocks, rooms } from '../db/schema';
 import { capText, ulid, type Singer, type Slot } from '../../contract';
+import { hashToken, mintSessionToken } from './session-token';
+import { publicSinger } from './public-singer';
+
+// Kept where the tests import them from; server code outside singers/ takes them from their own modules (#5852).
+export { SESSION_COOKIE, hashToken, mintSessionToken, readSessionToken } from './session-token';
+export { publicSinger } from './public-singer';
 
 /** A host's delete blanks `rooms.host_singer_id` (`SET NULL`); the locks they set go with them (#5429), as on a
  *  release, so a room with no host holds none, nor its Lock everything. */
@@ -20,27 +25,9 @@ function dropHostlessLocks(db: Pick<DB, 'delete' | 'select' | 'update'>): void {
 /** A singer AS STORED: the wire {@link Singer} plus the `room_id` scoping key, surfaced because the server scopes the roster and in-room name-uniqueness by it. A phone DOES learn its own room id — `/api/join` returns it in the response body deliberately. What strips `room_id` is the ROSTER: {@link SingerRepository.listPublic} (and any other wire projection, e.g. /api/me) drops it, since a roster entry of someone else has no use for it and the public shape is the wire `Singer`. */
 export type StoredSinger = Singer & { roomId: string; personId: string | null };
 
-/** The wire shape: no token, and none of the server-side keys. */
-export function publicSinger(s: Singer | StoredSinger): Omit<Singer, 'sessionToken'> {
-	const { sessionToken: _t, roomId: _r, personId: _p, ...rest } = s as Partial<StoredSinger> & Singer;
-	return rest;
-}
-
 /** A stored row as a singer, its slot typed. */
 function asSinger(row: typeof participants.$inferSelect): StoredSinger {
 	return { ...row, slot: row.slot as Slot };
-}
-
-export const SESSION_COOKIE = 'encore_singer';
-
-/** Cryptographically-strong, URL-safe session token (NOT the ulid helper — that's for entry ids). */
-export function mintSessionToken(): string {
-	return randomBytes(24).toString('base64url');
-}
-
-/** What the DB holds for a token. A lookup by this hash leaks nothing a timing attack could use: the input is 192 random bits. */
-export function hashToken(token: string): string {
-	return createHash('sha256').update(token).digest('hex');
 }
 
 /** A minted token is 32 base64url chars and its hash is 64 hex chars, so a row of any other length predates hashing. */
@@ -219,16 +206,6 @@ export class SingerRepository {
 			.all()
 			.map((row) => publicSinger(asSinger(row)));
 	}
-}
-
-/** Parse our session token out of a Cookie header. */
-export function readSessionToken(cookieHeader: string | null): string | undefined {
-	if (!cookieHeader) return undefined;
-	for (const part of cookieHeader.split(';')) {
-		const [k, v] = part.trim().split('=');
-		if (k === SESSION_COOKIE) return v;
-	}
-	return undefined;
 }
 
 /** {@link SingerRepository.listTonight}'s statement, with `keep` as one JSON array so its shape never changes. */

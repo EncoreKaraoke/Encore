@@ -4,10 +4,6 @@ import type { DB } from '../db/index';
 import { lyricsReports, media, participants } from '../db/schema';
 import { ulid, type LyricsReportKind, type LyricsReportRow, type Slot } from '../../contract';
 
-export const LYRICS_REPORT_KINDS: readonly LyricsReportKind[] = ['timing', 'words', 'wrong-song', 'other'];
-export const NOTE_MAX = 140;
-/** A reported line is cut to this many characters rather than refused: the guest didn't type it. */
-export const LINE_MAX = 200;
 /** A closed report can be reopened this long after its close (D-46, the toast's Undo). */
 export const REOPEN_WINDOW_MS = 10_000;
 

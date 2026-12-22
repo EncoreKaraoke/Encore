@@ -3,7 +3,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { DB } from './db/index';
 import { KeySessions } from './admin/key-sessions-repository';
-import { hashToken } from './singers/repository';
+import { hashToken } from './singers/session-token';
 import { cleanToken, codePoints } from './secret-text';
 
 export const ADMIN_COOKIE = 'encore_admin';

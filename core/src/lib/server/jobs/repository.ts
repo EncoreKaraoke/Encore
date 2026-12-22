@@ -15,7 +15,11 @@ import {
 	type AttemptOutcome
 } from '../../contract';
 import { assertEvent } from './transitions';
-import { ATTEMPT_RETENTION_MS, type AttemptLedger, type AttemptFacts } from './attempts-repository';
+import type { AttemptLedger, AttemptFacts } from './attempts-repository';
+import { ATTEMPT_RETENTION_MS, FAILED_TONIGHT_MS } from './windows';
+
+// Kept where the tests import it from; code outside jobs/ takes it from windows.ts (#5852).
+export { FAILED_TONIGHT_MS } from './windows';
 
 /** How the admin pinned a remake (D-15 B9): the worker that must take it, and the stems pair or aligner it runs. */
 export interface JobPin {
@@ -27,8 +31,6 @@ export interface JobPin {
 // A (mediaId, jobType) is "taken" by any job NOT failed/canceled — the same set the partial unique index
 // `jobs_live_media_type_idx` enforces. A `ready` job STILL occupies the slot; only failed/canceled frees it.
 const SLOT_FREEING_STATUSES: JobStatus[] = ['failed', 'canceled'];
-/** How long a failed making reads as "can't be made tonight" (D-11, `songFailed`). */
-export const FAILED_TONIGHT_MS = 12 * 60 * 60 * 1000;
 
 // The steps that can still close one of a song's readiness gates, in pipeline order. `stems-upgrade` is
 // deliberately absent: it runs on an ALREADY singable song, so it is never what the room is waiting on.

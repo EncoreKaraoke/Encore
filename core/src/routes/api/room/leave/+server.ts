@@ -11,7 +11,7 @@ import { takeWrite } from '$lib/server/http/with-caller';
 import { BAD, readBody } from '$lib/server/nights/http';
 import { BUCKET_REFILL_MS } from '$lib/server/people/accounts';
 import { leaveRoom, nightEndedFor } from '$lib/server/singers/leave';
-import { SESSION_COOKIE } from '$lib/server/singers/repository';
+import { SESSION_COOKIE } from '$lib/server/singers/session-token';
 import { publicOriginIsHttps } from '$lib/server/public-origin';
 
 export const POST: RequestHandler = async ({ cookies, request, url, locals }) => {

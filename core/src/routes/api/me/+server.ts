@@ -12,7 +12,7 @@ import { takeWrite } from '$lib/server/http/with-caller';
 import { BUCKET_REFILL_MS } from '$lib/server/people/accounts';
 import { assertNameFree, endLostSeats, isSlot, NameTakenError } from '$lib/server/singers/join';
 import { meFor } from '$lib/server/singers/me';
-import { publicSinger } from '$lib/server/singers/repository';
+import { publicSinger } from '$lib/server/singers/public-singer';
 
 export const GET: RequestHandler = async ({ locals }) => {
 	// Joined in this room, as PATCH reads it: another room's session, or a seat from before End the night, is no one (#5033).

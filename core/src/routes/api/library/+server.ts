@@ -2,7 +2,7 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { gzipJson } from '$lib/server/http/gzip-json';
-import { hydrateMediaCatalog } from '$lib/server/media/repository';
+import { hydrateMediaCatalog } from '$lib/server/media/hydrate-catalog';
 import { readinessOf } from '$lib/server/media/readiness';
 import { mediaStatusFor } from '$lib/server/jobs/media-status';
 import type { MediaStatus } from '$lib/contract';

@@ -6,7 +6,8 @@ import { singerSlots } from '../../design/tokens';
 import type { EncoreApp } from '../app';
 import type { SingersDeps } from './deps';
 import type { Room } from '../rooms/repository';
-import { publicSinger, storedDisplayName } from './repository';
+import { storedDisplayName } from './repository';
+import { publicSinger } from './public-singer';
 import { endOtherSessions } from '../people/keep';
 
 export interface JoinInput {

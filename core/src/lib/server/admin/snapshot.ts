@@ -19,7 +19,7 @@ import { releaseVersion } from '../release-version';
 import { ADMIN_SESSION_MS } from '../host-key';
 import { dispatchSettings, requiredCapability } from '../jobs/dispatch';
 import { classifyError } from '../jobs/metrics';
-import { FAILED_TONIGHT_MS } from '../jobs/repository';
+import { FAILED_TONIGHT_MS } from '../jobs/windows';
 import { listWorkers } from '../jobs/saved-workers';
 import { workerTokenTail } from '../jobs/worker-token';
 import { secretMediaFor } from '../realtime';

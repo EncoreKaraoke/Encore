@@ -1,7 +1,7 @@
 // The `encore_singer` cookie, set by a join and swapped by Keep me. See docs/SERVER.md#sessions-and-cookies.
 import type { Cookies } from '@sveltejs/kit';
 import { publicOriginIsHttps } from '../public-origin';
-import { SESSION_COOKIE } from './repository';
+import { SESSION_COOKIE } from './session-token';
 
 export function setSessionCookie(cookies: Pick<Cookies, 'set'>, token: string, request: Request, url: URL): void {
 	cookies.set(SESSION_COOKIE, token, {

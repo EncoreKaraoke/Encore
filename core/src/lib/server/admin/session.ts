@@ -4,7 +4,7 @@
 import type { EncoreApp } from '../app';
 import { hostByTokens } from '../host-check';
 import { ADMIN_COOKIE } from '../host-key';
-import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE } from '../people/repository';
+import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE } from '../people/device-cookie';
 import type { AdminSession } from './snapshot';
 
 /** Re-arch D (#5430): what the admin session reads of the app. */

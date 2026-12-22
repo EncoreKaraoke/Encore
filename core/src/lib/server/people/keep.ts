@@ -5,13 +5,8 @@ import type { KeptDeps, PeopleDeps, SessionsDeps } from './deps';
 import { publicOriginIsHttps } from '../public-origin';
 import type { StoredSinger } from '../singers/repository';
 import type { Caller } from '../http/caller';
-import {
-	DEVICE_COOKIE,
-	DEVICE_COOKIE_MAX_AGE_S,
-	DEVICE_COOKIE_SECURE,
-	type KeptDevice,
-	type Person
-} from './repository';
+import type { KeptDevice, Person } from './repository';
+import { DEVICE_COOKIE, DEVICE_COOKIE_MAX_AGE_S, DEVICE_COOKIE_SECURE } from './device-cookie';
 
 type Req = { request: Request; url: URL };
 

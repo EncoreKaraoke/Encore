@@ -19,7 +19,11 @@ const READS: { what: string; re: RegExp; allowed: string[] }[] = [
 		re: /\.get\(\s*(SESSION_COOKIE|(['"`])encore_singer\2)\s*\)/,
 		allowed: [CALLER, JOIN]
 	},
-	{ what: 'readSessionToken(', re: /\breadSessionToken\(/, allowed: [CALLER, 'src/lib/server/singers/repository.ts'] },
+	{
+		what: 'readSessionToken(',
+		re: /\breadSessionToken\(/,
+		allowed: [CALLER, 'src/lib/server/singers/session-token.ts']
+	},
 	{ what: 'bySessionToken(cookies…)', re: /\bbySessionToken\(\s*\w*\.?cookies/, allowed: [] },
 	// #5577: the device and admin cookies too. `caller.device` keeps a phone signed in, `caller.anyDevice` only looks.
 	{ what: 'cookies.get(DEVICE_COOKIE…)', re: /\.get\(\s*DEVICE_COOKIE(_SECURE)?\s*\)/, allowed: [CALLER] },

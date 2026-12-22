@@ -569,14 +569,5 @@ export class MediaRepository {
 	}
 }
 
-/** Runs BEFORE the first client syncs, or a queue entry can reference an unresolvable media. Existing
- *  runtime entries WIN: a durable row must never clobber a live object already referenced. */
-export function hydrateMediaCatalog(rows: Media[], mediaById: Map<string, Media>): number {
-	let added = 0;
-	for (const m of rows) {
-		if (mediaById.has(m.id)) continue;
-		mediaById.set(m.id, m);
-		added++;
-	}
-	return added;
-}
+// Kept where the tests import it from; code outside media/ takes it from hydrate-catalog.ts (#5852).
+export { hydrateMediaCatalog } from './hydrate-catalog';
