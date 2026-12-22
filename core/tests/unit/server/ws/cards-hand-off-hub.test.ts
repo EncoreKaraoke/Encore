@@ -360,7 +360,7 @@ test('one card per gap: a phase that features its crate shows T-09 only, and son
 	expect(await until(() => deps.state.playback.currentEntryId === ids[1])).toBe(true);
 	const gap = Date.now() - endedAt;
 	expect(gap).toBeGreaterThanOrEqual(TV_TIMINGS.phaseMs - 20);
-	expect(gap).toBeLessThan(TV_TIMINGS.phaseMs + TV_TIMINGS.featuredMs);
+	// No upper wall-clock bound: a loaded runner lands late (#6064). One card per gap is the scenes below.
 	const shown = deltas(tv.frames.slice(from))
 		.filter((d) => d.type === 'tv.scene')
 		.map((d) => d.scene);
