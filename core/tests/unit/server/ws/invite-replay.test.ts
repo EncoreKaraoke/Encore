@@ -8,10 +8,14 @@ import { join } from 'node:path';
 import type { Server } from 'bun';
 import type { SocketData, Ws } from '$lib/server/ws/socket-data';
 
-const envBefore = { data: process.env.DATA_DIR };
+const envBefore = { data: process.env.DATA_DIR, backfill: process.env.ENCORE_LYRICS_BACKFILL };
 const dataDir = mkdtempSync(join(tmpdir(), 'enc-invite-replay-'));
 process.env.DATA_DIR = dataDir;
-(await import('../own-app')).ownApp();
+// No backfill align jobs: with no worker, each one's first dispatch publishes a `media:status`, and one landing between
+// a replay and the next hello moves the rev that hello names, so the "nothing missed" answer never comes.
+process.env.ENCORE_LYRICS_BACKFILL = '0';
+const { ownApp, bootPassesDone } = await import('../own-app');
+ownApp();
 
 const { getApp } = await import('$lib/server/app');
 const { createTvChannel } = await import('$lib/server/ws/tv');
@@ -32,8 +36,10 @@ let room: ReturnType<typeof createRoomChannel>;
 let ana: { id: string; sessionToken: string };
 let ben: { id: string; sessionToken: string };
 
-beforeAll(() => {
+beforeAll(async () => {
 	const app = getApp();
+	// The boot passes end in a `queue:sync`, which would move the rev mid-test too.
+	await bootPassesDone(app);
 	room = createRoomChannel(app, createTvChannel(app));
 	ana = app.singers.create('Ana', 1, app.now(), app.activeRoomId);
 	ben = app.singers.create('Ben', 2, app.now(), app.activeRoomId);
@@ -77,6 +83,8 @@ afterAll(() => {
 	void server?.stop(true);
 	if (envBefore.data === undefined) delete process.env.DATA_DIR;
 	else process.env.DATA_DIR = envBefore.data;
+	if (envBefore.backfill === undefined) delete process.env.ENCORE_LYRICS_BACKFILL;
+	else process.env.ENCORE_LYRICS_BACKFILL = envBefore.backfill;
 	rmSync(dataDir, { recursive: true, force: true });
 });
 
