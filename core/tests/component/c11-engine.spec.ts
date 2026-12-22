@@ -63,24 +63,26 @@ test('TV-08: the 40-character line is two rows; the 64-letter word is cut into r
 	// #5655: cut at its letters, so each row is one visual line under its own wipe.
 	await seek(page, 19.2);
 	await expect(cur(page).locator('.row')).toHaveCount(2);
-	await expect(cur(page)).not.toHaveAttribute('data-step', 'wrap');
 	// #5970: clipped means the row's text past its box. scrollWidth rounds a transformed box's overflow out to a whole
 	// pixel, which read as 1 px on two nightlies with both rows whole on screen.
-	const rows = await cur(page)
-		.locator('.row')
-		.evaluateAll((rows) =>
-			rows.map((r) => {
-				const box = r.getBoundingClientRect();
-				const text = document.createRange();
-				text.selectNodeContents(r.querySelector('.ly-base') ?? r);
-				const t = text.getBoundingClientRect();
-				return { left: box.left - t.left, right: t.right - box.right, sw: r.scrollWidth, cw: r.clientWidth };
-			})
-		);
-	expect(
-		rows.some((r) => r.left > 0.5 || r.right > 0.5),
-		JSON.stringify(rows)
-	).toBe(false);
+	const cut = async () => {
+		const rows = await cur(page)
+			.locator('.row')
+			.evaluateAll((rows) =>
+				rows.map((r) => {
+					const box = r.getBoundingClientRect();
+					const text = document.createRange();
+					text.selectNodeContents(r.querySelector('.ly-base') ?? r);
+					const t = text.getBoundingClientRect();
+					return { left: box.left - t.left, right: t.right - box.right, sw: r.scrollWidth, cw: r.clientWidth };
+				})
+			);
+		return rows.some((r) => r.left > 0.5 || r.right > 0.5) ? JSON.stringify(rows) : '';
+	};
+	// #6060: the fit runs from a ResizeObserver in the frame after the line change; a read before it finds the rows at
+	// full size, unfolded and never painted (704 px in 698). Read until it fits: a row still cut after 1 s is a real clip.
+	await expect.poll(cut, { timeout: 1000 }).toBe('');
+	await expect(cur(page)).not.toHaveAttribute('data-step', 'wrap');
 });
 
 test('T-04 §3 fitLys: as the lines move up, current and next always show and no row text is cut', async ({ page }) => {
