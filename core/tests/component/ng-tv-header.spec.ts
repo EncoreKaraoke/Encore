@@ -74,7 +74,9 @@ for (const [w, h] of [
 test('the anchor reads the room: code, count, and one label', async ({ page }) => {
 	await open(page);
 	const anchor = page.locator('[data-part="up-next"] [data-slot="anchor"]');
-	await expect(anchor).toHaveAttribute('aria-label', t.tv.header.join('PINE 42', 14));
+	// One spoken line (hidden text: a bare div may not carry aria-label); the drawn parts are aria-hidden.
+	await expect(anchor.locator('.vh')).toHaveText(t.tv.header.join('PINE 42', 14));
+	expect(await anchor.evaluate((e) => [...e.children].filter((c) => !c.matches('.vh, [aria-hidden]')).length)).toBe(0);
 	await expect(anchor).toContainText('PINE 42');
 	await expect(anchor).toContainText('14 here');
 });
@@ -84,8 +86,24 @@ test('AT-TV-02: Reconnecting in warn, the retry, and the anchor dims', async ({ 
 	const h = page.locator('[data-part="offline"] [data-tv-header]');
 	await expect(h.locator('[data-slot="word"]')).toHaveText(t.tv.header.reconnecting);
 	await expect(h.locator('[data-slot="left"]')).toContainText(t.tv.header.retry(8));
-	const o = await h.locator('[data-slot="anchor"]').evaluate((e) => Number(getComputedStyle(e).opacity));
-	expect(o).toBeLessThan(1);
+	// The mark fades; the words step down to secondary ink and keep full opacity, so they keep contrast (QA-08).
+	const a = h.locator('[data-slot="anchor"]');
+	const look = await a.evaluate((e) => {
+		const s = (q: string) => getComputedStyle(e.querySelector(q) as Element);
+		return {
+			anchor: Number(getComputedStyle(e).opacity),
+			mark: Number(s('.qm').opacity),
+			code: s('.code').color,
+			cnt: s('.cnt').color
+		};
+	});
+	expect(look.mark).toBeLessThan(1);
+	expect(look.anchor).toBe(1);
+	expect(look.code).toBe(look.cnt);
+	const live = await page
+		.locator('[data-part="last-call"] [data-slot="anchor"] .code')
+		.evaluate((e) => getComputedStyle(e).color);
+	expect(look.code).not.toBe(live);
 });
 
 test("AT-TV-03, AT-TV-04: Last call and Couldn't play take only the left slot", async ({ page }) => {

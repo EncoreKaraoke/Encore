@@ -63,7 +63,8 @@
 		{#if detail}<span class="dt">{detail}</span>{/if}
 	</div>
 	<div class="hm" data-slot="cheers">{@render cheers?.()}</div>
-	<div class="hr" data-slot="anchor" aria-label={say.join(shown, here)}>
+	<div class="hr" data-slot="anchor">
+		<span class="vh">{say.join(shown, here)}</span>
 		<Qr class="qm" aria-hidden="true" />
 		<span class="code" aria-hidden="true">{shown}</span>
 		<span class="sep" aria-hidden="true"></span>
@@ -184,8 +185,12 @@
 		color: var(--enc-color-text-secondary);
 		font-size: var(--enc-font-size-tv960-secondary);
 	}
-	/* Reconnecting: the room's anchor waits dimmed with the stage. */
-	[data-dim] .hr {
+	/* Reconnecting: the room's anchor waits dimmed with the stage. The words step down to secondary
+	   ink rather than fading, so they keep their contrast (QA-08); only the mark fades. */
+	[data-dim] .code {
+		color: var(--enc-color-text-secondary);
+	}
+	[data-dim] .hr :global(.qm) {
 		opacity: var(--enc-opacity-away);
 	}
 	/* The thread: song progress while singing, the moment's colour otherwise; transform only (TV-13). */
