@@ -39,10 +39,9 @@ _EDGE_SEC = (0.2, 0.3)
 #: grid, halved.
 _REACH_SEC = 0.25
 
-#: The stem's mean envelope level (a fraction of its own loud level, `activity.envelope`) over the first
-#: `_OPENS_SEC` of word 1 at or above which word 1 sits ON singing. Read only when the line's tail repeats
-#: the next line's words, where the tail may sit on that repeat and word 1 be the right one (#6063 review:
-#: tfr-chosen L27 reads 0.54; the one repeat-tailed line the pass fixes, Color Out L28, reads 0.07).
+#: Mean `activity.envelope` level (a fraction of the stem's loud level) over word 1's first `_OPENS_SEC`
+#: at or above which word 1 sits ON singing. Read only before a repeated tail; the calibration is LOG.md,
+#: "Lead words kept inside their lines (#6014 Fix 1)".
 SUNG_LEVEL = 0.3
 _OPENS_SEC = 2.0
 
@@ -58,14 +57,11 @@ def keep_leads(
 ) -> Generated:
     """`generated` with each stranded lead word moved forward into its line. Only a line's FIRST word moves.
 
-    `voiced` is the vocals STEM's `activity.voiced_spans`, in seconds and in order. A line moves only when
-    its first two onsets are more than `MIN_GAP_SEC` apart and the stem is voiced for under `SILENT_SHARE`
-    of the stretch between them. The word then starts at the later of the voiced run reaching the second
-    word and `MAX_LEAD_SEC` before it, never before its own start. Identity on a line that does not qualify.
-
-    ONE REFUSAL: when the line's words after the first repeat the next line's words, the decode may have put
-    them on that repeat with word 1 right where it is. Then the word stays put if the stem's `env` (one
-    level per `hop` seconds) is singing at `SUNG_LEVEL` or more where word 1 sits.
+    `voiced` is the STEM's `activity.voiced_spans`; `env` its envelope, one level per `hop` seconds. A line
+    moves when its first two onsets are over `MIN_GAP_SEC` apart and the stem is voiced for under
+    `SILENT_SHARE` of the gap, to the voiced run reaching word 2, capped at `MAX_LEAD_SEC` before it.
+    REFUSED when the rest of the line repeats the next line's words and word 1 sits on singing (`SUNG_LEVEL`):
+    the decode may have put the tail on that repeat with word 1 right (docs/arch/04-alignment.md §10.1).
     """
     if not voiced:
         return generated

@@ -1316,7 +1316,10 @@ published more than 2 s off (#6014). `domain/lyrics/lead.py` moves that word, an
   of the stretch between them. A held opening word is voiced through the gap and does not move;
 * **forward only, toward its own line, bounded** — the word starts where the voiced run reaching the second
   word begins, never more than 0.6 s before that word, never earlier than where the decode put it and never
-  past the second word's onset. Its length and syllables travel with it, and its end is then held by §10.
+  past the second word's onset. Its length and syllables travel with it, and its end is then held by §10;
+* **not before a repeated tail sung over** — when the line's words after the first repeat the next line's
+  words (two or more), the decode may have put them on that repeat with word 1 right. If the stem's
+  envelope averages 0.3 or more over word 1's first 2 s, word 1 is on singing and stays put.
 
 **Why this is not the onset snap §13 rejects.** The snap jumped every onset to the nearest energy rise, so a
 word landed on a NEIGHBOUR's onset and the word it jumped over was then wrong by a whole word. This moves
