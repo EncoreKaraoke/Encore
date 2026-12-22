@@ -40,7 +40,7 @@ async function read(page: Page): Promise<Reading> {
 		const rem = parseFloat(getComputedStyle(root).fontSize) || 16;
 		const token = parseFloat(root.style.getPropertyValue('--dock-h')) * rem;
 		const bar = document.querySelector(sel)!.getBoundingClientRect();
-		const col = document.querySelector<HTMLElement>('.page')!;
+		const col = document.querySelector<HTMLElement>('.enc-shell-page')!;
 		window.scrollTo(0, root.scrollHeight);
 		const reserve = parseFloat(getComputedStyle(col).paddingBottom);
 		const under = col.getBoundingClientRect().bottom - reserve - bar.top;

@@ -243,7 +243,7 @@ const groundAt = (page: Page, y: number) =>
 	page.evaluate((y) => {
 		const sheet = document.querySelector('[data-region="singing-overlay"] main')?.getBoundingClientRect();
 		if (sheet && sheet.top <= y) return 'sheet';
-		const under = document.querySelector('.page')?.getBoundingClientRect();
+		const under = document.querySelector('.enc-shell-page')?.getBoundingClientRect();
 		return under && under.top <= y && under.bottom > y ? 'page' : 'none';
 	}, y);
 
@@ -257,7 +257,7 @@ test('the bar opens the sheet over the page; ✕, Back and a swipe close it into
 	await mine(page).click();
 	await expect(page.locator(SHEET)).toBeVisible();
 	expect(page.url()).toBe(url);
-	await expect(page.locator('.page')).toHaveAttribute('inert', '');
+	await expect(page.locator('.enc-shell-page')).toHaveAttribute('inert', '');
 	await close(page).click();
 	await expect(page.locator(SHEET)).toHaveCount(0);
 	await expect(mine(page)).toBeVisible();
@@ -299,7 +299,7 @@ test("Forward onto the sheet's entry after your song left the stage: the page, l
 	await expect(other(page)).toBeVisible();
 	await page.goForward();
 	await expect(page.locator(SHEET)).toHaveCount(0);
-	await expect(page.locator('.page')).not.toHaveAttribute('inert', '');
+	await expect(page.locator('.enc-shell-page')).not.toHaveAttribute('inert', '');
 	await expect(page.locator(BAR)).not.toHaveAttribute('inert', '');
 	await other(page).click();
 	await expect(page.locator(SHEET)).toHaveCount(0);

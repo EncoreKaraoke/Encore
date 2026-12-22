@@ -32,9 +32,9 @@ test.describe('previewed', () => {
 		await page.locator(PANEL).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
 		const panel = (await page.locator(PANEL).boundingBox())!;
 		expect(panel.x + panel.width).toBeCloseTo(1280, 0);
-		const pad = await page.locator('.page').evaluate((el) => parseFloat(getComputedStyle(el).paddingRight));
+		const pad = await page.locator('.enc-shell-page').evaluate((el) => parseFloat(getComputedStyle(el).paddingRight));
 		expect(pad).toBeCloseTo(panel.width, 0);
-		expect(await page.locator('.page').evaluate((el) => el.closest('[inert]') === null)).toBe(true);
+		expect(await page.locator('.enc-shell-page').evaluate((el) => el.closest('[inert]') === null)).toBe(true);
 		// With the panel open the strip keeps only the singer and the song.
 		await expect(lineAndControls(page)).toBeHidden();
 		await shot(page, 'panel-1280x800');

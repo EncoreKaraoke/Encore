@@ -77,9 +77,9 @@ test.describe('previewed', () => {
 		);
 		expect(railFirst).toBe(true);
 		// The page makes room for the rail: nothing of it under the rail.
-		const main = (await page.locator('.page').first().boundingBox())!;
+		const main = (await page.locator('.enc-shell-page').first().boundingBox())!;
 		const pad = await page
-			.locator('.page')
+			.locator('.enc-shell-page')
 			.first()
 			.evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft));
 		expect(main.x + pad).toBeCloseTo(nav.width, 0);

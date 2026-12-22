@@ -18,8 +18,11 @@ test('AT-F-02: resizing across 64em swaps the shells and keeps the route and par
 		[1280, 'wide'],
 		[390, 'phone']
 	] as const) {
+		// A tablet's rotate: the place on the page comes along (the swap remounts the page column).
+		expect(await page.evaluate(() => (scrollTo(0, 300), scrollY))).toBe(300);
 		await page.setViewportSize({ width, height: 800 });
 		await expect(page.locator(`[data-shell="${shell}"]`)).toHaveCount(1);
+		await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(200);
 		await expect(page.locator('[data-shell]')).toHaveCount(1);
 		await expect(page.locator('[data-region="nowbar"] [data-region="nav"]')).toBeVisible();
 		await expect(page.locator(`[data-shelf="${shelf}"]`)).toBeVisible();

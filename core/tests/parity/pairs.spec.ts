@@ -1529,7 +1529,7 @@ for (const vp of SHELL_VIEWPORTS)
 		// The same ground behind both: the strip's track is see-through, and the pages under it differ.
 		const ground = (sels: string) => ({ content: `${sels} { visibility: hidden !important; }` });
 		await proto.addStyleTag(ground('.scr > .bd, .scr > .pin, .nbhint'));
-		await page.addStyleTag(ground('.page, .hint'));
+		await page.addStyleTag(ground('.enc-shell-page, .hint'));
 		const regions = { nav: ['.nbnav', 'nav[data-region="nav"]'], strip: ['.nowbar', '[data-region="nowbar"] .pill'] };
 		for (const [name, [want, got]] of Object.entries(regions)) {
 			const [w, g] = [proto.locator(want), page.locator(got)];

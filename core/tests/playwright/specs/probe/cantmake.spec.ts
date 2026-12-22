@@ -61,7 +61,7 @@ test.describe('previewed', () => {
 		await expect(page.locator('[data-region="cantmake-note"]')).toHaveText(s.adminToldNone);
 		// The Now bar stays, and the page beneath leaves the tab order.
 		await expect(page.locator('[data-region="nowbar"]')).toBeVisible();
-		await expect(page.locator('.page')).toHaveAttribute('inert', '');
+		await expect(page.locator('.enc-shell-page')).toHaveAttribute('inert', '');
 		if (SHOTS) {
 			await page.screenshot({ path: join(SHOTS, 'cantmake-off-390.png') });
 			await page.setViewportSize({ width: 320, height: 640 });

@@ -283,14 +283,14 @@ const MINE_AND_DISCOVER: PairMask = {
  *  prototype's locked sheet without the quiet line has no body (no `sb-lk`), so its label marks it too. */
 const LOCKED_OVER = {
 	proto: ['body:has([data-scroll="sb-lk"]) #view', 'body:has(.sheet[aria-label$=" is locked"]) #view'],
-	app: ['body:has([data-region="locked"]) .page', 'body:has([data-region="locked"]) [data-region="nowbar"]']
+	app: ['body:has([data-region="locked"]) .enc-shell-page', 'body:has([data-region="locked"]) [data-region="nowbar"]']
 };
 /** The Room sheet opens from the drawer (H-05 "Ways in", its ‹ goes back to it); the prototype's `#room` opens it
  *  over Discover. The drawer and the page under the sheet are G-18/G-20's and G-05's pairs, so they're masked (#3707). */
 const roomOver = (m: PairMask): PairMask => ({
 	...m,
 	proto: [...m.proto, 'body:has([data-scroll="sb-room"]) #view'],
-	app: [...m.app, 'body:has([data-room-sheet]) .page', 'body:has([data-room-sheet]) [data-region="nowbar"]']
+	app: [...m.app, 'body:has([data-room-sheet]) .enc-shell-page', 'body:has([data-room-sheet]) [data-region="nowbar"]']
 });
 /** From Host controls' and Turns' split view: the left area list is C-01's. Its C-24 sheets are C-24's (LOCKED_OVER).
  *  Who can skip is C-02's page, so C-02's app-only parts leave the app's layout here too, as in C-02's pairs. */
@@ -307,7 +307,7 @@ const C24: PairMask = {
 	app: ['[data-view="everyone"] > li:first-child .ctl .slot', ...LOCKED_OVER.app]
 };
 /** G-16's and G-17's sheets over a playlist: the page under them is G-13's pairs to compare. */
-const LIST_UNDER: PairMask = { proto: ['#view'], app: ['.page', '[data-region="nowbar"]'] };
+const LIST_UNDER: PairMask = { proto: ['#view'], app: ['.enc-shell-page', '[data-region="nowbar"]'] };
 /** A worker's machine line without the prototype's OS hostname (DL-OWN-09), so it wraps as the app's does. On its
  *  own page (`at`), only that worker's line is there to edit. */
 const NO_HOST = (sel: string, own = false): [string, string, string, string?][] =>
@@ -349,7 +349,7 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// Wide, the app's cold `/line` opens its panel, so its card and line go on both sides once the prototype's is open too.
 	'H-07 Confirm': {
 		proto: ['.scr > :not(.nb)', '#panel .dsec:not([data-sec="room"])'],
-		app: ['.page', '[data-region="line"]', '[data-region="song-card"]']
+		app: ['.enc-shell-page', '[data-region="line"]', '[data-region="song-card"]']
 	},
 	// G-23, G-26: #3216's fixed slot sets the key's value at its start, so a step changes only the glyphs; the
 	// prototype centres it. Under G-26's sheet, Singing's tag moves along the row for its search icon (G-24's).
@@ -412,7 +412,10 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// the sheet's scrim is G-05's, whose own pairs compare it (its search bar and dock too); the sheet, portalled out of
 	// the page, stays.
 	...Object.fromEntries(
-		['G-10', 'G-11', 'G-14', 'G-15'].map((s) => [s, { proto: ['#view'], app: ['.page', '[data-region="nowbar"]'] }])
+		['G-10', 'G-11', 'G-14', 'G-15'].map((s) => [
+			s,
+			{ proto: ['#view'], app: ['.enc-shell-page', '[data-region="nowbar"]'] }
+		])
 	),
 	// Last call with the song already saved (G-10's sheet, which G-15's last call pair is too): DL-BLD-80 (#3867) made
 	// "Saved" a done state, secondary, so nothing on the sheet is primary; the prototype's is still primary at last
@@ -422,7 +425,7 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 			k,
 			{
 				proto: ['#view', '.sheet .sfoot [data-go^="save/"][aria-label]'],
-				app: ['.page', '[data-region="nowbar"]', '.twin > button[aria-label]']
+				app: ['.enc-shell-page', '[data-region="nowbar"]', '.twin > button[aria-label]']
 			}
 		])
 	),
@@ -810,7 +813,7 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	// Less text (#3685 review): the plate already says "Password set", so Change password shows no "Set" value.
 	'G-31 has login': { proto: [], app: [], protoDrop: ['a[data-go="password"] .val'] },
 	// The page under the sheet; both draw the can't-make plate (DL-OWN-20, #5415).
-	"G-10 Can't make tonight": { proto: ['#view'], app: ['.page', '[data-region="nowbar"]'] },
+	"G-10 Can't make tonight": { proto: ['#view'], app: ['.enc-shell-page', '[data-region="nowbar"]'] },
 	'C-24': C24,
 	'C-24 Locked ⋯ items / Room sheet 2': roomOver(C24)
 };

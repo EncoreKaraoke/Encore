@@ -138,6 +138,21 @@
 	// replaces an overlay's entry) never closes it, however it opened.
 	const wide = $derived(layout.size === 'wide');
 	const sided = $derived(wide && layout.panelOpen);
+	// Crossing 64em remounts the page column, which drops the window's scroll (a tablet's rotate): carry it across.
+	let shellWide: boolean | undefined;
+	let swapY = 0;
+	$effect.pre(() => {
+		if (wide !== shellWide && shellWide !== undefined) swapY = scrollY;
+	});
+	$effect(() => {
+		// The new page's content lands a frame or so after the swap: wait (10 frames at most) until it is tall enough.
+		const put = (y: number, frames: number): unknown =>
+			frames && document.documentElement.scrollHeight < y + innerHeight
+				? requestAnimationFrame(() => put(y, frames - 1))
+				: scrollTo(0, y);
+		if (wide !== shellWide && shellWide !== undefined) put(swapY, 10);
+		shellWide = wide;
+	});
 	// A drawer entry becomes the panel when it appears on wide (a cold `/now`, a Room sheet's entry) or when the window
 	// widens with one up. Only on that change: while × takes the entry back (`history.back()` is async) the entry is
 	// still there for a moment, and reading it as "open" then would bring the panel straight back.
