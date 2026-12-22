@@ -33,6 +33,8 @@
 	import { readAhead } from '../stage/lyrics-fetch';
 	import { warmStage } from './t04-warm';
 	import { untrack } from 'svelte';
+	import TvSplash from '../splash/TvSplash.svelte';
+	import { beatMsOf } from '$lib/beat';
 
 	/** `quiet`: a copy, which never builds the graph (only the room's TV plays). `send`: the player's reports, on the
 	 *  lead-in path. */
@@ -241,79 +243,103 @@
 	>
 {/snippet}
 
-<div
-	class="intro"
-	data-kind={view.kind}
-	data-spill={spill}
-	style:--enc-tv-spill-pos={spill ? `var(--enc-tv-glow-spill-${spill}-pos)` : undefined}
-	style:--enc-tv-spill-size={spill ? `var(--enc-tv-glow-spill-${spill}-size)` : undefined}
->
-	<TvCorner room={tv.room} />
-	{#if view.last}<div class="last"><SignPlate word="last-song" lit /></div>{/if}
-	<div class="col" bind:this={col}>
-		{#if view.kind !== 'room' && singer}
-			<div class="dots" data-region="dots" bind:this={dots}>
-				{@render dot(singer)}
-				{#if view.kind === 'duet' && partner}{@render dot(partner)}{/if}
-			</div>
-		{/if}
-		<p class="kicker" bind:this={kicker}>{view.kicker}</p>
-		<h1 class="sign" data-region="sign" bind:this={sign}>
-			<!-- TVS-12: each name isolated as a <bdi> is (`name`); a room song's sign is our words, not a name. -->
-			{#if view.b}
-				<span class="line"><NeonWord text={t.tv.t03.whoFirst(view.a)} name size="sign" glow={glow} /></span>
-				<span class="line"><NeonWord text={view.b} name size="sign" glow={glow} /></span>
-			{:else}
-				<span class="line"><NeonWord text={view.a} name={view.kind !== 'room'} size="sign" glow={glow} /></span>
-			{/if}
-		</h1>
-		{#if view.song}
-			<p class="song" dir="auto" data-song-meta bind:this={songEl}>
-				{view.song.title}<span class="artist">{t.tv.t03.byArtist(view.song.artist)}</span>
-			</p>
-		{/if}
-		{#if !leadIn}
-			<p class="count" data-region="count" bind:this={count}><span class="pill">{countText(left)}</span></p>
-		{/if}
-		{#if view.kind === 'room'}
-			<div class="chips" data-region="room-chips" bind:this={roomRow}>
-				{#each view.room as ref (ref.singerId)}
-					{@const p = views.person(ref.singerId)}
-					{#if p}<span class="slot" data-room-chip><TvChip person={p} size="md" /></span>{/if}
-				{/each}
-				<span class="more" bind:this={roomMore} hidden></span>
-			</div>
-		{:else if !view.last}
-			<!-- The Then row; with nobody after this turn, a notice or the host chip still has its row. -->
-			<div class="then" bind:this={thenEl}>
-				<RoomNotice notices={notices}>
-					{#if view.then.length || host}
-						<div class="row" data-region="then">
-							{#if view.then.length}<span class="label">{t.tv.t03.then}</span>{/if}
-							<!-- The chips that fit and "+ n more"; the label and the host chip beside it are never shrunk. -->
-							<span class="fit" bind:this={row}>
-								{#each view.then as turn (turn.id)}
-									{@const p = views.person(turn.singer.singerId)}
-									{#if p}
-										<span class="slot" data-then-chip
-											><TvChip person={p} partner={views.person(turn.partner?.singerId) ?? undefined} size="md" /></span
-										>
-									{/if}
-								{/each}
-								<span class="more" bind:this={more} hidden></span>
-							</span>
-							{#if host}
-								<span class="host"><HostChip host={host} locks={tv.here.host?.locks ?? []} /></span>
-							{/if}
-						</div>
-					{/if}
-				</RoomNotice>
-			</div>
-		{/if}
+<!-- ENC-NGTV-003: a singer's turn is the You're up splash (hero A). A room song, which has no singer to flood the
+  screen with, keeps T-03's column, as does the night's last song, whose Last song plate the splash has no place for
+  (tv.md section 4 names none). -->
+{#if view.kind !== 'room' && !view.last && singer && view.song}
+	<div class="flooded" data-tv-ng="splash">
+		<TvSplash
+			who={singer}
+			partner={view.kind === 'duet' ? (partner ?? undefined) : undefined}
+			song={view.song}
+			left={leadIn ? 0 : left}
+			beatMs={beatMsOf(tv.now?.beat?.bpm) ?? undefined}
+		/>
 	</div>
-</div>
+{:else}
+	<div
+		class="intro"
+		data-kind={view.kind}
+		data-spill={spill}
+		style:--enc-tv-spill-pos={spill ? `var(--enc-tv-glow-spill-${spill}-pos)` : undefined}
+		style:--enc-tv-spill-size={spill ? `var(--enc-tv-glow-spill-${spill}-size)` : undefined}
+	>
+		<TvCorner room={tv.room} />
+		{#if view.last}<div class="last"><SignPlate word="last-song" lit /></div>{/if}
+		<div class="col" bind:this={col}>
+			{#if view.kind !== 'room' && singer}
+				<div class="dots" data-region="dots" bind:this={dots}>
+					{@render dot(singer)}
+					{#if view.kind === 'duet' && partner}{@render dot(partner)}{/if}
+				</div>
+			{/if}
+			<p class="kicker" bind:this={kicker}>{view.kicker}</p>
+			<h1 class="sign" data-region="sign" bind:this={sign}>
+				<!-- TVS-12: each name isolated as a <bdi> is (`name`); a room song's sign is our words, not a name. -->
+				{#if view.b}
+					<span class="line"><NeonWord text={t.tv.t03.whoFirst(view.a)} name size="sign" glow={glow} /></span>
+					<span class="line"><NeonWord text={view.b} name size="sign" glow={glow} /></span>
+				{:else}
+					<span class="line"><NeonWord text={view.a} name={view.kind !== 'room'} size="sign" glow={glow} /></span>
+				{/if}
+			</h1>
+			{#if view.song}
+				<p class="song" dir="auto" data-song-meta bind:this={songEl}>
+					{view.song.title}<span class="artist">{t.tv.t03.byArtist(view.song.artist)}</span>
+				</p>
+			{/if}
+			{#if !leadIn}
+				<p class="count" data-region="count" bind:this={count}><span class="pill">{countText(left)}</span></p>
+			{/if}
+			{#if view.kind === 'room'}
+				<div class="chips" data-region="room-chips" bind:this={roomRow}>
+					{#each view.room as ref (ref.singerId)}
+						{@const p = views.person(ref.singerId)}
+						{#if p}<span class="slot" data-room-chip><TvChip person={p} size="md" /></span>{/if}
+					{/each}
+					<span class="more" bind:this={roomMore} hidden></span>
+				</div>
+			{:else if !view.last}
+				<!-- The Then row; with nobody after this turn, a notice or the host chip still has its row. -->
+				<div class="then" bind:this={thenEl}>
+					<RoomNotice notices={notices}>
+						{#if view.then.length || host}
+							<div class="row" data-region="then">
+								{#if view.then.length}<span class="label">{t.tv.t03.then}</span>{/if}
+								<!-- The chips that fit and "+ n more"; the label and the host chip beside it are never shrunk. -->
+								<span class="fit" bind:this={row}>
+									{#each view.then as turn (turn.id)}
+										{@const p = views.person(turn.singer.singerId)}
+										{#if p}
+											<span class="slot" data-then-chip
+												><TvChip
+													person={p}
+													partner={views.person(turn.partner?.singerId) ?? undefined}
+													size="md"
+												/></span
+											>
+										{/if}
+									{/each}
+									<span class="more" bind:this={more} hidden></span>
+								</span>
+								{#if host}
+									<span class="host"><HostChip host={host} locks={tv.here.host?.locks ?? []} /></span>
+								{/if}
+							</div>
+						{/if}
+					</RoomNotice>
+				</div>
+			{/if}
+		</div>
+	</div>
+{/if}
 
 <style>
+	/* The flood fills the whole screen, past the safe frame (tv.md §4 You're up); its type stays inside the frame. */
+	.flooded {
+		position: absolute;
+		inset: calc(-1 * var(--enc-size-tv-safe-y)) calc(-1 * var(--enc-size-tv-safe-x));
+	}
 	/* The last-song plate's row (empty without it), then the column in what is left, so fitCol sees that height. */
 	.intro {
 		position: relative;

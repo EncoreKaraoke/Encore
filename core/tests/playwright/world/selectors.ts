@@ -116,8 +116,8 @@ export const SEL = {
 	tvWhosHere: '[data-whos-here]',
 	/** The join QR (qr/TvQr.svelte): T-02's corner, T-03's and T-05's too. */
 	tvQr: '[data-tv-root] svg.qr',
-	/** T-03's sign: who sings next. */
-	tvIntroSign: '.intro .sign',
+	/** T-03's sign: who sings next. A singer's turn is the You're up splash's name (#6053); a room song keeps the column. */
+	tvIntroSign: ':is([data-tv-splash], .intro) .sign',
 	/** A new-TV screen that is not THE TV: a copy (T-14, words only) or a screen shut out (T-15). */
 	tvCopyOrShutOut: 'main.scene[data-screen="T-14"], main.scene[data-screen="T-15"]',
 	/** The new TV's Up next board (T-13), and one turn on it. */

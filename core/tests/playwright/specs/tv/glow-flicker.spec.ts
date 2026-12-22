@@ -1,5 +1,5 @@
 // ENC-TVX-102 (D-48 `glow-flicker`, 04 §12.1, TVS-10b, TVS-28c): the tube flicker on T-01's Joined plate and chip,
-// T-02's newcomer bubble, T-03's singer dot ring, T-04's lit ring and T-10/T-11's halo, on a fixture build with
+// T-02's newcomer bubble, T-03's singer dot ring (a room song's; a singer's T-03 is the splash), T-04's lit ring and T-10/T-11's halo, on a fixture build with
 // `?extras=glow-flicker`. The traces are tests/playwright/specs/tv-perf/extras/glow-flicker.perf.ts.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -62,25 +62,6 @@ const flickers = (page: Page) =>
 			.filter((f) => f.props.length === 1 && f.props[0] === 'opacity')
 	);
 
-/** Each flicker's computed opacity at these times into it (the runs are paused there). */
-const opacityAt = (page: Page, ms: number[]) =>
-	page.evaluate(
-		(ms) =>
-			document
-				.getAnimations()
-				.filter((a) => Number(a.effect?.getComputedTiming().duration) === 1200)
-				.filter((a) => !((a.effect as KeyframeEffect | null)?.target as Element | null)?.matches('main.scene'))
-				.map((a) => {
-					const fx = a.effect as KeyframeEffect;
-					a.pause();
-					return ms.map((t) => {
-						a.currentTime = t;
-						return getComputedStyle(fx.target as Element, fx.pseudoElement).opacity;
-					});
-				}),
-		ms
-	);
-
 test('T-01 joined, on: the Joined plate and the chip flicker once each; ≤ 4 layers while they do', async ({
 	browser,
 	world
@@ -126,7 +107,9 @@ test('T-02 newcomer, on: the newcomer bubble flickers once, in the flourish slot
 	}
 });
 
-test('T-03, on: the singer dot ring flickers once as the screen arrives', async ({ browser, world }) => {
+// Intended diff (#6053): a singer's T-03 is the You're up splash, whose arrival is the flood; it has no dot ring to
+// flicker, so with the extra on nothing on it flickers but the scene.
+test("T-03, on: the You're up splash has no ring to flicker; only the scene does", async ({ browser, world }) => {
 	const tv = await openTvRoom(browser, world.baseURL, {
 		at: 'arrive',
 		state: 'T-02/open',
@@ -135,19 +118,14 @@ test('T-03, on: the singer dot ring flickers once as the screen arrives', async 
 	});
 	try {
 		await tv.load('crowd3', 'T-03', ON);
-		await expect.poll(async () => (await flickers(tv.page)).map((f) => f.on), { timeout: 3_000 }).toEqual(['dots']);
-		// #5006: the ring's own layer, never the dot inside it.
-		const on = await tv.page.evaluate(() =>
-			document
-				.getAnimations()
-				.filter((a) => Number(a.effect?.getComputedTiming().duration) === 1200)
-				.map((a) => a.effect as KeyframeEffect)
-				.filter((fx) => !(fx.target as Element).matches('main.scene'))
-				.map((fx) => [(fx.target as Element).className, fx.pseudoElement])
-		);
-		expect(on).toEqual([[expect.stringContaining('ring'), '::before']]);
-		// The steps are per keyframe: lit at 200 ms, dim at 300 ms, lit at 800 ms (not held dark for the whole run).
-		expect(await opacityAt(tv.page, [200, 300, 800])).toEqual([['1', '0.2', '1']]);
+		await expect(tv.page.locator('[data-tv-splash]')).toBeVisible();
+		// Read through a flicker's whole 1.2 s run: none starts.
+		const seen: string[] = [];
+		for (let i = 0; i < 8; i++) {
+			seen.push(...(await flickers(tv.page)).map((f) => f.on));
+			await tv.page.waitForTimeout(200);
+		}
+		expect(seen).toEqual([]);
 	} finally {
 		await tv.close();
 	}
