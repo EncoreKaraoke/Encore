@@ -241,6 +241,26 @@ export const t = {
 			byArtist: (artist: string) => (artist ? ` - ${artist}` : '')
 		},
 
+		// -- Next-gen TV header (ENC-NGTV-001, tv.md §5): one word, then the dim words a state carries --
+		header: {
+			label: 'Now',
+			openMic: 'Open mic',
+			upNext: 'Up next',
+			niceOne: 'Nice one',
+			singing: 'Singing',
+			getReady: 'Get ready',
+			reconnecting: 'Reconnecting',
+			couldntPlay: "Couldn't play",
+			paused: 'Paused',
+			skipped: 'Skipped',
+			lastCall: 'Last call',
+			left: (n: number) => (n === 1 ? '1 song left' : `${n} songs left`),
+			songOf: (a?: string) => (a ? `${a}'s song` : 'The song'),
+			retry: (s: number) => `Trying again in ${s} s`,
+			join: (code: string, n: number) => `Join ${code}, ${n} here`,
+			cheers: 'Cheers'
+		},
+
 		// -- C14 TV QR block overlays --
 		qr: {
 			headline: 'Scan to sing',
