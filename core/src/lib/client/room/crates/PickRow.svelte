@@ -1,12 +1,12 @@
 <!-- C-14's pick row (02 §7.0; C2's card has no tick, so this row is its own): the song's art with its lit edge, the
-  title over the artist and its state note, and a tick box at the end. A pressed button, multi-select; ticked is
-  shape and fill, never colour alone (DS-06). Search matches draw their letters in <mark> (C-SONG-03). -->
+  title over the artist and its state note, and a tick box at the end. A pressed button, multi-select; the row and its
+  box are the kit's TickRow. Search matches draw their letters in <mark> (C-SONG-03). -->
 <script lang="ts">
 	import { t } from '$lib/copy';
 	import { SEP } from '$lib/copy/sep';
 	import type { SongView } from '$lib/party/types';
-	import Check from '$lib/components/enc/icons/Check.svelte';
 	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
+	import TickRow from '$lib/components/enc/tick-row/TickRow.svelte';
 	import { noteOf } from './add-songs';
 
 	let {
@@ -30,7 +30,8 @@
 	{@const [before, hit, after] = parts(text)}{before}{#if hit}<mark>{hit}</mark>{/if}{after}
 {/snippet}
 
-<button type="button" class="pick" aria-pressed={selected} data-song={song.id} onclick={ontoggle}>
+<!-- A grid item, so `shrink`: without it the title's longest word (it can't split, below) widens the sheet. -->
+<TickRow kind="box" on={selected} gap="md" mark="sm" shrink data-song={song.id} onclick={ontoggle}>
 	<SongArt song={song} size="row" />
 	<span class="tx">
 		<b data-song-meta>{@render marked(song.title)}</b>
@@ -38,38 +39,9 @@
 			>{@render marked(song.artist)}{#if note}{`${SEP}${t.room.addSongs[note]}`}{/if}</span
 		>
 	</span>
-	<span class="box" aria-hidden="true"
-		>{#if selected}<Check />{/if}</span
-	>
-</button>
+</TickRow>
 
 <style>
-	/* §3: size.row tall; 2xs md 2xs 2xs; radius.row; surface.raised with a subtle line. */
-	.pick {
-		appearance: none;
-		display: flex;
-		align-items: center;
-		gap: var(--enc-space-md);
-		width: 100%;
-		/* A grid item: without this its longest word (the title can't split, below) widens the sheet. */
-		min-width: 0;
-		min-height: var(--enc-size-row);
-		padding: var(--enc-space-2xs) var(--enc-space-md) var(--enc-space-2xs) var(--enc-space-2xs);
-		border-radius: var(--enc-radius-row);
-		border: var(--enc-border-line) solid var(--enc-color-border-subtle);
-		background: var(--enc-color-surface-raised);
-		color: var(--enc-color-text-primary);
-		font: inherit;
-		text-align: left;
-		cursor: pointer;
-		transition:
-			background var(--enc-motion-duration-tap) var(--enc-motion-easing-out),
-			border-color var(--enc-motion-duration-tap) var(--enc-motion-easing-out);
-	}
-	.pick[aria-pressed='true'] {
-		border-color: var(--enc-color-accent-add);
-		background: var(--enc-color-surface-pressed);
-	}
 	.tx {
 		display: grid;
 		flex: 1;
@@ -95,30 +67,5 @@
 		text-decoration: underline;
 		text-decoration-color: var(--enc-color-accent-add);
 		text-underline-offset: 0.18em;
-	}
-	.box {
-		flex: none;
-		display: grid;
-		place-items: center;
-		width: var(--enc-size-icon);
-		height: var(--enc-size-icon);
-		border-radius: var(--enc-radius-xs);
-		border: var(--enc-border-tube) solid var(--enc-color-border-strong);
-		color: var(--enc-color-text-on-neon);
-		transition: background var(--enc-motion-duration-tap) var(--enc-motion-easing-out);
-	}
-	.pick[aria-pressed='true'] .box {
-		border-color: var(--enc-color-accent-add);
-		background: var(--enc-color-accent-add);
-	}
-	.box :global(svg) {
-		width: var(--enc-size-icon-sm);
-		height: var(--enc-size-icon-sm);
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.pick,
-		.box {
-			transition: none;
-		}
 	}
 </style>
