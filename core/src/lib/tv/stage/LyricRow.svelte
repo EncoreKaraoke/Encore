@@ -6,6 +6,7 @@
 	import Duet from '$lib/components/enc/icons/Duet.svelte';
 	import type { PersonView } from '$lib/party/types';
 	import TvChip from '../chips/TvChip.svelte';
+	import VoiceMark from '../singing/VoiceMark.svelte';
 	import { READING, type LyricsEngine } from './lyricsEngine';
 	import type { BuiltLine, LineRole } from './types';
 
@@ -17,7 +18,8 @@
 		sung = 0,
 		engine = null,
 		sub = undefined,
-		fillSub = false
+		fillSub = false,
+		marks = false
 	}: {
 		line: BuiltLine;
 		role: LineRole;
@@ -32,6 +34,8 @@
 		sub?: string;
 		/** `sub` is the reading and may fill with the words (#5492): only with the engine and the line's slices. */
 		fillSub?: boolean;
+		/** ENC-NGTV-004: a duet voice's row is marked by its shape (VoiceMark), not a chip. */
+		marks?: boolean;
 	} = $props();
 
 	// Mounted once with the line (one line ahead); its pair goes with it. Read as deriveds, so a new stage entry for the
@@ -67,6 +71,8 @@
 >
 	{#if line.part === 'both'}
 		<span class="label both"><Duet /><span>{t.tv.t04.both}</span></span>
+	{:else if by && marks && (line.part === 'a' || line.part === 'b')}
+		<span class="label mk"><VoiceMark person={by} voice={line.part} /></span>
 	{:else if by}
 		<span class="label"><TvChip person={by} size="sm" /></span>
 	{/if}
@@ -235,6 +241,13 @@
 		display: inline-flex;
 		align-items: center;
 		align-self: center;
+	}
+	/* ENC-NGTV-004: the voice's shape mark; a line not being sung keeps its mark, at opacity.away. */
+	.mk {
+		--mark-size: 0.4em;
+	}
+	.ly:not([data-role='cur']) .mk {
+		opacity: var(--enc-opacity-away);
 	}
 	.both {
 		gap: var(--enc-space-2xs);

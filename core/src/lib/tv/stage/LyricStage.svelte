@@ -1,7 +1,8 @@
 <!-- C11 LyricStage (02 C11, T-04, T-14): TopBand / lyrics / BottomBand, or centred words only. Static shell: the
      engine (ENC-TVF-010) feeds it built lines and the clock; the gallery feeds it fixtures. -->
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
+	import TvKeyStrip from '../singing/TvKeyStrip.svelte';
 	import { t } from '$lib/copy/en-tv';
 	import { mmss } from '$lib/copy/format';
 	import Music from '$lib/components/enc/icons/Music.svelte';
@@ -50,7 +51,9 @@
 		translate = false,
 		flicker = false,
 		host = null,
-		locks = []
+		locks = [],
+		band,
+		duetKeyMs = 0
 	}: {
 		now: NowView;
 		/** null: the song has no lyrics. */
@@ -95,9 +98,27 @@
 		/** The room's host and its locks, for the bottom band's host chip (TVS-20, #4303). */
 		host?: PersonView | null;
 		locks?: RoomControl[];
+		/** ENC-NGTV-004: the next-gen header (TvHeader) in the top band's place. With it the stage is the header and the
+		    lyric box alone: no bottom band and no cheer lane (the header's middle column has the cheers), and a duet's
+		    rows are marked by shape. Without it, T-04 as shipped. */
+		band?: Snippet;
+		/** With `band`: how long a duet's key shows above the lyrics as the turn starts (tv.md §4, ~3 s); 0, none. */
+		duetKeyMs?: number;
 	} = $props();
 
+	// AT-TV-12: the key shows for its time from the turn's start, over the lyric box's top; it lays nothing out.
+	let keyUp = $state(false);
+	$effect(() => {
+		void now.turnId;
+		const on = !!band && !!now.partner && duetKeyMs > 0;
+		keyUp = on;
+		if (!on || !Number.isFinite(duetKeyMs)) return;
+		const id = setTimeout(() => (keyUp = false), duetKeyMs);
+		return () => clearTimeout(id);
+	});
+
 	const words = $derived(variant === 'words');
+	const nextGen = $derived(!!band && !words);
 	const instrumental = $derived(now.state === 'instrumental');
 	const paused = $derived(now.state === 'paused');
 	const beatMs = $derived(beatMsOf(now.beat?.bpm));
@@ -281,8 +302,16 @@
 	});
 </script>
 
-<div class="stage" data-variant={variant} data-state={now.state} style={lookStyle(look)}>
-	{#if !words}
+<div
+	class="stage"
+	data-variant={variant}
+	data-state={now.state}
+	data-next={nextGen ? '' : undefined}
+	style={lookStyle(look)}
+>
+	{#if band && !words}
+		{@render band()}
+	{:else if !words}
 		<!-- Paused by [Sam] is T-06's band over the scene (NoticeBand), never a second line here. -->
 		<TopBand
 			singer={now.singer}
@@ -326,6 +355,7 @@
 						engine={wipe ? engine : null}
 						sub={subOf(s.line, s.role)}
 						fillSub={fillReading}
+						marks={nextGen}
 					/>
 				{/each}
 				<!-- DL-BLD-197: the outro has no next line, so its row follows the last sung one. -->
@@ -333,7 +363,10 @@
 			{/if}
 		</div>
 		{#if bar}{#key current}<p class="english">{bar}</p>{/key}{/if}
-		{#if !words}
+		{#if nextGen && keyUp && now.partner}
+			<div class="above"><TvKeyStrip singer={now.singer} partner={now.partner} /></div>
+		{/if}
+		{#if !words && !nextGen}
 			<CheerLayer
 				on={onScreen.cheers}
 				recent={cheers?.recent}
@@ -345,7 +378,7 @@
 			/>
 		{/if}
 	</div>
-	{#if !words}
+	{#if !words && !nextGen}
 		<BottomBand
 			position={now.positionSec}
 			durationSec={now.durationSec}
@@ -401,6 +434,20 @@
 	[data-variant='words'] .middle {
 		grid-row: 1;
 		grid-template-columns: minmax(0, 1fr);
+	}
+	/* ENC-NGTV-004: the next-gen header and the lyric box, the whole width (tv.md §4 Singing). The box keeps its rect in
+	   every header state and with the duet key up: the key sits over its top edge (AT-TV-11, AT-TV-12). */
+	.stage[data-next] {
+		grid-template-rows: auto minmax(0, 1fr);
+	}
+	[data-next] .middle {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.above {
+		position: absolute;
+		inset-block-start: var(--enc-space-xl);
+		inset-inline-start: 0;
+		z-index: 2;
 	}
 	/* The English bar (proposal 49) takes a row under the lyrics; the lane keeps the whole height beside both. */
 	.lyrics {
