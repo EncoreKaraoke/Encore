@@ -1010,7 +1010,7 @@ class AlignStepsImpl(TextSources, LineSyncEngine, WindowedEngine, RepairSteps):
                 lead_note = "lead words: the raw decode's (no vocals stem)"
             else:
                 voiced = activity.voiced_spans(signal, rate)
-                kept = lead.keep_leads(generated, voiced)
+                kept = lead.keep_leads(generated, voiced, env.tolist(), activity.HOP_SEC)
                 moved = lead.moved_leads(generated, kept)
                 lead_note = (
                     f"lead words: moved {len(moved)} of {len(generated.lines)} into their lines, median "

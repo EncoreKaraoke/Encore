@@ -13,6 +13,7 @@ rejected onset snap, and why XA-01 reads the way it does: docs/arch/04-alignment
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from dataclasses import replace
 
@@ -38,18 +39,40 @@ _EDGE_SEC = (0.2, 0.3)
 #: grid, halved.
 _REACH_SEC = 0.25
 
+#: The stem's mean envelope level (a fraction of its own loud level, `activity.envelope`) over the first
+#: `_OPENS_SEC` of word 1 at or above which word 1 sits ON singing. Read only when the line's tail repeats
+#: the next line's words, where the tail may sit on that repeat and word 1 be the right one (#6063 review:
+#: tfr-chosen L27 reads 0.54; the one repeat-tailed line the pass fixes, Color Out L28, reads 0.07).
+SUNG_LEVEL = 0.3
+_OPENS_SEC = 2.0
 
-def keep_leads(generated: Generated, voiced: Sequence[tuple[float, float]]) -> Generated:
+#: Words a line's tail must hold before it counts as a repeat: one shared word ("one") is no evidence.
+_MIN_REPEAT_WORDS = 2
+
+
+def keep_leads(
+    generated: Generated,
+    voiced: Sequence[tuple[float, float]],
+    env: Sequence[float] = (),
+    hop: float = 0.02,
+) -> Generated:
     """`generated` with each stranded lead word moved forward into its line. Only a line's FIRST word moves.
 
     `voiced` is the vocals STEM's `activity.voiced_spans`, in seconds and in order. A line moves only when
     its first two onsets are more than `MIN_GAP_SEC` apart and the stem is voiced for under `SILENT_SHARE`
     of the stretch between them. The word then starts at the later of the voiced run reaching the second
     word and `MAX_LEAD_SEC` before it, never before its own start. Identity on a line that does not qualify.
+
+    ONE REFUSAL: when the line's words after the first repeat the next line's words, the decode may have put
+    them on that repeat with word 1 right where it is. Then the word stays put if the stem's `env` (one
+    level per `hop` seconds) is singing at `SUNG_LEVEL` or more where word 1 sits.
     """
     if not voiced:
         return generated
-    lines = tuple(_kept(line, voiced) for line in generated.lines)
+    lines = tuple(
+        line if _sung_before_a_repeat(line, after, env, hop) else _kept(line, voiced)
+        for line, after in zip(generated.lines, (*generated.lines[1:], None), strict=True)
+    )
     return generated if lines == generated.lines else replace(generated, lines=lines)
 
 
@@ -79,6 +102,23 @@ def _kept(line: Line, voiced: Sequence[tuple[float, float]]) -> Line:
     return replace(
         line, words=(moved, *line.words[1:]), start=min(moved.start, *(w.start for w in line.words[1:]))
     )
+
+
+def _sung_before_a_repeat(line: Line, after: Line | None, env: Sequence[float], hop: float) -> bool:
+    """Is word 1 on singing, with the rest of the line a repeat of the next line's words?"""
+    tail = [_bare(word.word) for word in line.words[1:]]
+    if after is None or len(tail) < _MIN_REPEAT_WORDS or hop <= 0 or not env:
+        return False
+    following = [_bare(word.word) for word in after.words]
+    if not any(following[i : i + len(tail)] == tail for i in range(len(following) - len(tail) + 1)):
+        return False
+    first = line.words[0].start
+    frames = env[int(first / hop) : int(min(first + _OPENS_SEC, line.words[1].start) / hop)]
+    return bool(frames) and sum(frames) / len(frames) >= SUNG_LEVEL
+
+
+def _bare(word: str) -> str:
+    return re.sub(r"[^\w']", "", word.lower())
 
 
 def _voiced_share(voiced: Sequence[tuple[float, float]], a: float, b: float) -> float:

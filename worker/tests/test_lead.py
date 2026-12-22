@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from encore_worker.domain.lyrics.generate import Generated, Line, Syllable, Word
-from encore_worker.domain.lyrics.lead import MAX_LEAD_SEC, keep_leads, moved_leads
+from encore_worker.domain.lyrics.lead import MAX_LEAD_SEC, SUNG_LEVEL, keep_leads, moved_leads
 
 
 def word(text: str, start: float, end: float, *, syllables: bool = False) -> Word:
@@ -96,3 +96,34 @@ def test_moved_leads_reports_each_forward_move_ascending() -> None:
     after = keep_leads(before, VOICED)
     assert moved_leads(before, after) == [pytest.approx(13.5 - 10.0)]
     assert moved_leads(before, before) == []
+
+
+#: "'Cause you're the one" with its tail decoded onto the next line's "You're the one" (tfr-chosen L27).
+REPEAT_TAILED = line(
+    word("'Cause", 10.0, 10.2), word("you're", 14.0, 14.2), word("the", 14.2, 14.4), word("one", 14.4, 15.0)
+)
+NEXT_REPEAT = line(word("You're", 16.0, 16.3), word("the", 16.3, 16.5), word("one", 16.5, 17.0), index=1)
+HOP = 0.02
+
+
+def envelope(level: float, *, sung: tuple[float, float] = (10.0, 12.0), length: float = 20.0) -> list[float]:
+    """`level` inside `sung`, silence elsewhere, one value per `HOP`."""
+    return [level if sung[0] <= k * HOP < sung[1] else 0.0 for k in range(int(length / HOP))]
+
+
+def test_a_sung_first_word_before_a_repeated_tail_stays_put() -> None:
+    """The tail may sit on the next line's repeat; word 1 on singing is then the decode's right word."""
+    before = doc(REPEAT_TAILED, NEXT_REPEAT)
+    assert keep_leads(before, VOICED, envelope(SUNG_LEVEL + 0.2), HOP) is before
+
+
+def test_a_silent_first_word_before_a_repeated_tail_still_moves() -> None:
+    """Color Out L28's shape: the tail repeats the next line, but word 1 sits on silence: stranded."""
+    got = keep_leads(doc(REPEAT_TAILED, NEXT_REPEAT), VOICED, envelope(SUNG_LEVEL / 4), HOP)
+    assert got.lines[0].words[0].start > REPEAT_TAILED.words[0].start
+
+
+def test_a_sung_first_word_moves_when_the_tail_repeats_nothing() -> None:
+    """The refusal is the repeat's: a stranded word on loud bleed with a unique tail still moves."""
+    got = keep_leads(doc(STRANDED, NEXT_REPEAT), VOICED, envelope(SUNG_LEVEL + 0.2), HOP)
+    assert got.lines[0].words[0].start > STRANDED.words[0].start

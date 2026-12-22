@@ -23,9 +23,9 @@ def calls_to_the_pass(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
     seen: list[Any] = []
     real = lead.keep_leads
 
-    def spy(generated: Any, voiced: Any) -> Any:
+    def spy(generated: Any, voiced: Any, *rest: Any) -> Any:
         seen.append(voiced)
-        return real(generated, voiced)
+        return real(generated, voiced, *rest)
 
     monkeypatch.setattr(lead, "keep_leads", spy)
     return seen
