@@ -14,7 +14,7 @@ import { AddressBucket } from '../people/accounts';
 import { fixturesBuilt, isLoopbackAddress } from '../loopback';
 import { perApp } from '../per-app';
 import { rotateDevice } from '../people/keep';
-import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE } from '../people/repository';
+import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE } from '../people/device-cookie';
 import { meViewOf } from '../realtime';
 import { inviteViews } from '../rooms/handover';
 import { hostNow } from '../rooms/room-gate';
@@ -22,7 +22,8 @@ import type { Room } from '../rooms/repository';
 import { endedView, settleNightEnd } from '../nights/night-end';
 import { leaveRoom, nightEndedFor } from './leave';
 import { noteRejoin } from './remove';
-import { SESSION_COOKIE, type StoredSinger } from './repository';
+import type { StoredSinger } from './repository';
+import { SESSION_COOKIE } from './session-token';
 import {
 	CodeExpiredError,
 	doJoin,

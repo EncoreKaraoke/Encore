@@ -39,11 +39,8 @@ export interface AttemptFacts {
 	warmup?: boolean | null;
 }
 
-const DAY_MS = 86_400_000;
-/** How long a sealed attempt is kept. See docs/SERVER.md#the-attempt-ledger. */
-export const ATTEMPT_RETENTION_MS = 180 * DAY_MS;
-/** How often the prune runs; the first reaper tick after boot runs it too. */
-export const ATTEMPT_PRUNE_EVERY_MS = DAY_MS;
+// Kept where the tests import it from; code outside jobs/ takes it from windows.ts (#5852).
+export { ATTEMPT_RETENTION_MS } from './windows';
 
 export class AttemptLedger {
 	#db: DB;

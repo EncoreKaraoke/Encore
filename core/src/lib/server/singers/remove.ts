@@ -13,7 +13,7 @@ import { isWaiting } from '../../contract';
 import { roomGate } from '../rooms/room-gate';
 import { assertNameFree, endLostSeats, NameTakenError, roomMembership } from './join';
 import { doLeave, removableOnLeave } from './leave';
-import { hashToken } from './repository';
+import { hashToken } from './session-token';
 
 export const RESTORE_USE = 'person-restore';
 // A little past the phone's toast, so an Undo tapped as it closes still lands.

@@ -6,7 +6,7 @@ import { fixtureTv } from '$lib/server/fixture-tv';
 import { joinOrigin, publicOriginIsHttps } from '$lib/server/public-origin';
 import { loadFault } from '$lib/server/reads/result';
 import { TV_COOKIE, readTvCookie } from '$lib/server/rooms/tv-seat';
-import { mintSessionToken } from '$lib/server/singers/repository';
+import { mintSessionToken } from '$lib/server/singers/session-token';
 
 export const load: PageServerLoad = ({ cookies, locals, request, url }) => {
 	// ONE TV PER ROOM: the screen's identity for the room's TV seat ($lib/server/rooms/tv-seat), minted once and re-set
