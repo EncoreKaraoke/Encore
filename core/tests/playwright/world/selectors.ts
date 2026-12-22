@@ -143,9 +143,9 @@ export const SEL = {
 	/* The old key row's `keyBtn` and `keyLabel` went with /queue's card: the key is G-26's sheet on `/turn`. */
 	/** The old pages' shell (This machine's settings page still has it). */
 	appShell: '.app-shell',
-	/** The new phone's page column: the (client) layout's `.page` inside EncShell's root. p10 holds it inside the
-	 *  viewport, as it did `.app-shell`. */
-	phonePage: '.enc-root > .page',
+	/** The page column of either (client) shell (PhoneShell or WideShell) inside EncShell's root. p10 holds it inside
+	 *  the viewport, as it did `.app-shell`. */
+	phonePage: '.enc-root > .enc-shell-page',
 	/** By ALT TEXT: what a user is promised moves far less often than the class beside it. */
 	qrImage: 'img[alt="QR code to join Encore"]',
 	activeWord: '.lyrics .word.active',
