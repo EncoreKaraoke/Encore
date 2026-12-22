@@ -5,6 +5,7 @@ import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository
 import { PeopleRepository } from '$lib/server/people/repository';
 import { MediaRepository } from '$lib/server/media/repository';
 import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
+import { KeySessions } from '$lib/server/admin/key-sessions-repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { LyricsReports } from '$lib/server/songs/lyrics-reports-repository';
 import { POST as report } from '$routes/api/songs/[mediaId]/lyrics-report/+server';
@@ -47,7 +48,7 @@ function installApp() {
 		singers: new SingerRepository(db),
 		people: new PeopleRepository(db),
 		media: new MediaRepository(db),
-		hostKey: new HostKey(db, KEY),
+		hostKey: new HostKey(new KeySessions(db), KEY),
 		state: { entries: [] as Record<string, unknown>[] },
 		now: () => now
 	};

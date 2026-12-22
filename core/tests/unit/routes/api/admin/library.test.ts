@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { migratedDb } from '$lib/server/db/test-db';
 import { ADMIN_COOKIE, HostKey } from '$lib/server/host-key';
+import { KeySessions } from '$lib/server/admin/key-sessions-repository';
 import { SESSION_COOKIE } from '$lib/server/singers/repository';
 import { createSigner } from '$lib/server/signed-token';
 import { PendingDeletes } from '$lib/server/media/library-manage';
@@ -189,7 +190,7 @@ afterEach(() => {
 
 function boot(windowMs = 10_000) {
 	const db = migratedDb();
-	const hostKey = new HostKey(db, 'correct-horse-battery-staple-146');
+	const hostKey = new HostKey(new KeySessions(db), 'correct-horse-battery-staple-146');
 	const published: { type: string }[] = [];
 	const removed: string[] = [];
 	const mediaById = new Map([

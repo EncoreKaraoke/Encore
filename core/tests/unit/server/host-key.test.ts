@@ -2,6 +2,7 @@
 import { test, expect } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
 import { HostKey, ADMIN_SESSION_MS, adminLinkLine, adminTokenProblem } from '$lib/server/host-key';
+import { KeySessions } from '$lib/server/admin/key-sessions-repository';
 import { adminSessions } from '$lib/server/db/schema';
 
 const NOW = 1_700_000_000_000;
@@ -17,7 +18,7 @@ test('D-03 the boot log prints the Admin link, with the minted key or the env-va
 });
 
 test('signing out one session (this browser) leaves every other session in', () => {
-	const key = new HostKey(migratedDb(), LONG);
+	const key = new HostKey(new KeySessions(migratedDb()), LONG);
 	const mine = key.open(NOW);
 	const other = key.open(NOW);
 	expect(key.until(mine, NOW)).toBe(NOW + ADMIN_SESSION_MS);
@@ -33,11 +34,11 @@ test('a fixed key under 24 characters is refused outright, and unset or long eno
 	expect(adminTokenProblem('x'.repeat(24))).toBeNull();
 	expect(adminTokenProblem(undefined)).toBeNull();
 	expect(adminTokenProblem('   ')).toBeNull();
-	expect(() => new HostKey(migratedDb(), 'abc')).toThrow('at least 24');
+	expect(() => new HostKey(new KeySessions(migratedDb()), 'abc')).toThrow('at least 24');
 });
 
 test('a minted key is held in memory for the boot line and the admin link (D-30), and matches', () => {
-	const key = new HostKey(migratedDb(), undefined);
+	const key = new HostKey(new KeySessions(migratedDb()), undefined);
 	const minted = key.mintedKey();
 	expect(minted).toMatch(/^[A-Za-z0-9_-]{43}$/);
 	expect(key.fixed).toBe(false);
@@ -46,7 +47,7 @@ test('a minted key is held in memory for the boot line and the admin link (D-30)
 
 test('ENCORE_ADMIN_TOKEN fixes the key, is never handed back, and cannot be rotated', () => {
 	const db = migratedDb();
-	const key = new HostKey(db, '  correct-horse-battery-staple  ');
+	const key = new HostKey(new KeySessions(db), '  correct-horse-battery-staple  ');
 	const session = key.open(NOW);
 	expect(key.fixed).toBe(true);
 	expect(key.mintedKey()).toBeNull();
@@ -56,7 +57,7 @@ test('ENCORE_ADMIN_TOKEN fixes the key, is never handed back, and cannot be rota
 });
 
 test('D-30 rotate: the old key stops matching, the caller stays in, every other key session is out', () => {
-	const key = new HostKey(migratedDb(), undefined);
+	const key = new HostKey(new KeySessions(migratedDb()), undefined);
 	const old = key.mintedKey()!;
 	const mine = key.open(NOW);
 	const other = key.open(NOW);
@@ -76,14 +77,14 @@ test('D-30 rotate: the old key stops matching, the caller stays in, every other 
 });
 
 test('anything but the key is refused, including the wrong type and a prefix', () => {
-	const key = new HostKey(migratedDb(), 'correct-horse-battery-staple');
+	const key = new HostKey(new KeySessions(migratedDb()), 'correct-horse-battery-staple');
 	for (const wrong of ['', 'correct-horse', 'correct-horse-battery-staplex', null, undefined, 42, ['x'], {}])
 		expect(key.matches(wrong)).toBe(false);
 });
 
 test('a session is stored as a hash, resolves until it expires, and a guessed or planted cookie never does', () => {
 	const db = migratedDb();
-	const key = new HostKey(db, LONG);
+	const key = new HostKey(new KeySessions(db), LONG);
 	const token = key.open(NOW);
 	const rows = db.select().from(adminSessions).all();
 	expect(rows).toHaveLength(1);
@@ -100,7 +101,7 @@ test('a session is stored as a hash, resolves until it expires, and a guessed or
 
 test('signing out every host phone ends every session, and pruning drops only the expired', () => {
 	const db = migratedDb();
-	const key = new HostKey(db, LONG);
+	const key = new HostKey(new KeySessions(db), LONG);
 	const old = key.open(NOW - ADMIN_SESSION_MS);
 	const fresh = key.open(NOW);
 	key.pruneExpired(NOW);

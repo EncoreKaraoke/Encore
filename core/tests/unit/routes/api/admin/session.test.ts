@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { at } from '$test';
 import { migratedDb } from '$lib/server/db/test-db';
 import { ADMIN_COOKIE, ADMIN_SESSION_MS, HostKey, OLD_HOST_COOKIE } from '$lib/server/host-key';
+import { KeySessions } from '$lib/server/admin/key-sessions-repository';
 import { DEVICE_COOKIE, PeopleRepository } from '$lib/server/people/repository';
 import { SingerRepository } from '$lib/server/singers/repository';
 import { handle } from '$routes/../hooks.server';
@@ -27,7 +28,7 @@ function installApp(minted = false) {
 		db,
 		people: new PeopleRepository(db),
 		singers: new SingerRepository(db),
-		hostKey: new HostKey(db, minted ? undefined : KEY),
+		hostKey: new HostKey(new KeySessions(db), minted ? undefined : KEY),
 		now: () => T0
 	};
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;

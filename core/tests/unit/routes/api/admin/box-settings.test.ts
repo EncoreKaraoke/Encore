@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { sql } from 'drizzle-orm';
 import { migratedDb } from '$lib/server/db/test-db';
 import { ADMIN_COOKIE, HostKey } from '$lib/server/host-key';
+import { KeySessions } from '$lib/server/admin/key-sessions-repository';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { SavedWorkers } from '$lib/server/jobs/saved-workers-repository';
 import { LocalMediaStore } from '$lib/server/media/store';
@@ -73,7 +74,7 @@ function install(songs: Media[] = []) {
 	);
 	const app = {
 		db,
-		hostKey: new HostKey(db, 'correct-horse-battery-staple-box'),
+		hostKey: new HostKey(new KeySessions(db), 'correct-horse-battery-staple-box'),
 		settings: new SettingsRepository(db),
 		people: { byDevice: () => null, adminName: () => null },
 		// One joined guest, for the 403 `admin_only` case.

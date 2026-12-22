@@ -3,6 +3,7 @@
 import { test, expect, afterEach, spyOn } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
 import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
+import { KeySessions } from '$lib/server/admin/key-sessions-repository';
 import { AttemptLedger } from '$lib/server/jobs/attempts-repository';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
@@ -88,7 +89,7 @@ function boot(db: DB = migratedDb()) {
 		settings,
 		activeRoomId: 'room-1',
 		publish: (e: ServerEvent) => void published.push(e),
-		hostKey: new HostKey(db, KEY),
+		hostKey: new HostKey(new KeySessions(db), KEY),
 		workerHub: hub,
 		now: () => T0
 	};

@@ -2,6 +2,7 @@
 import { test, expect, afterEach } from 'bun:test';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
+import { KeySessions } from '$lib/server/admin/key-sessions-repository';
 import { AttemptLedger } from '$lib/server/jobs/attempts-repository';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
@@ -66,7 +67,7 @@ function boot() {
 		now: () => clock.now,
 		queueEntries: () => []
 	});
-	const hostKey = new HostKey(db, KEY);
+	const hostKey = new HostKey(new KeySessions(db), KEY);
 	const app = {
 		db,
 		workers,

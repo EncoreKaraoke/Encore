@@ -8,6 +8,7 @@ import { settleMerges } from './people/admin';
 import { pruneIdlePeople } from './people/keep';
 import { warmDummyHash } from './people/accounts';
 import { HostKey } from './host-key';
+import { KeySessions } from './admin/key-sessions-repository';
 import { RoomRepository } from './rooms/repository';
 import { PresenceTracker } from './realtime/presence';
 import { PlayTracker } from './media/plays';
@@ -133,7 +134,7 @@ export function composeApp(): EncoreApp {
 	const settings = new SettingsRepository(db);
 	const singers = new SingerRepository(db);
 	singers.hashLegacyTokens();
-	const hostKey = new HostKey(db, process.env.ENCORE_ADMIN_TOKEN);
+	const hostKey = new HostKey(new KeySessions(db), process.env.ENCORE_ADMIN_TOKEN);
 	hostKey.pruneExpired(Date.now());
 	// The app's clock, read only once the app is built: a phase change that opens a night stamps it (#5429).
 	const rooms = new RoomRepository(db, () => app.now());

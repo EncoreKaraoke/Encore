@@ -8,6 +8,7 @@ import { join, relative } from 'node:path';
 import { repoRoot } from '$test';
 import { migratedDb } from '$lib/server/db/test-db';
 import { HostKey } from '$lib/server/host-key';
+import { KeySessions } from '$lib/server/admin/key-sessions-repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { SESSION_COOKIE, SingerRepository } from '$lib/server/singers/repository';
 import { handle } from '$routes/../hooks.server';
@@ -25,7 +26,7 @@ function installApp() {
 	const db = migratedDb();
 	const room = new RoomRepository(db).ensureActive(NOW);
 	const app = {
-		hostKey: new HostKey(db, 'ADMIN-KEY-EXAMPLE-PLACEHOLDER'),
+		hostKey: new HostKey(new KeySessions(db), 'ADMIN-KEY-EXAMPLE-PLACEHOLDER'),
 		singers: new SingerRepository(db),
 		now: () => NOW
 	};

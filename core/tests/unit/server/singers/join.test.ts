@@ -5,6 +5,7 @@ import { doJoin, NameTakenError, RoomNotFoundError } from '$lib/server/singers/j
 import { SingerRepository } from '$lib/server/singers/repository';
 import { PeopleRepository } from '$lib/server/people/repository';
 import { HostKey } from '$lib/server/host-key';
+import { KeySessions } from '$lib/server/admin/key-sessions-repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import type { QueueEntry, ServerEvent } from '$lib/contract';
 import { LocalLibrary } from '$lib/server/media/local';
@@ -55,7 +56,7 @@ function appHarness(): { app: EncoreApp; published: ServerEvent[]; rooms: RoomRe
 		state: new AuthoritativeState(),
 		singers: new SingerRepository(db),
 		people: new PeopleRepository(db),
-		hostKey: new HostKey(db, null),
+		hostKey: new HostKey(new KeySessions(db), null),
 		rooms,
 		activeRoomId,
 		presence: new PresenceTracker(),

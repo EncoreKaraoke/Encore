@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { eq, isNotNull } from 'drizzle-orm';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { HostKey } from '$lib/server/host-key';
+import { KeySessions } from '$lib/server/admin/key-sessions-repository';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import {
 	PeopleRepository,
@@ -52,7 +53,7 @@ function installApp() {
 		activeRoomId: room.id,
 		singers: new SingerRepository(db),
 		people: new PeopleRepository(db),
-		hostKey: new HostKey(db, 'correct-horse-battery-staple-test'),
+		hostKey: new HostKey(new KeySessions(db), 'correct-horse-battery-staple-test'),
 		nights: new NightLog(db),
 		playlists: new Playlists(db),
 		searchLog: new SearchLog(db),

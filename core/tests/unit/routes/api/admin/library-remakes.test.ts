@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { ADMIN_COOKIE, HostKey } from '$lib/server/host-key';
+import { KeySessions } from '$lib/server/admin/key-sessions-repository';
 import { SESSION_COOKIE } from '$lib/server/singers/repository';
 import { AttemptLedger } from '$lib/server/jobs/attempts-repository';
 import { JobRepository } from '$lib/server/jobs/repository';
@@ -54,7 +55,7 @@ function boot() {
 	];
 	seedRows(db, { media: media.map((m) => m.id) });
 	let dispatched = 0;
-	const hostKey = new HostKey(db, 'correct-horse-battery-staple-246');
+	const hostKey = new HostKey(new KeySessions(db), 'correct-horse-battery-staple-246');
 	const app = {
 		db,
 		lyricsReports: new LyricsReports(db),

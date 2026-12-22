@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs';
 import { at } from '$test';
 import { migratedDb } from '$lib/server/db/test-db';
 import { ADMIN_COOKIE, HostKey } from '$lib/server/host-key';
+import { KeySessions } from '$lib/server/admin/key-sessions-repository';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { DEFAULT_GLOBAL_SETTINGS } from '$lib/contract';
 import * as settingsRoute from '$routes/api/settings/+server';
@@ -22,7 +23,7 @@ function installApp() {
 	const published: unknown[] = [];
 	const app = {
 		db,
-		hostKey: new HostKey(db, 'correct-horse-battery-staple-moved'),
+		hostKey: new HostKey(new KeySessions(db), 'correct-horse-battery-staple-moved'),
 		settings: new SettingsRepository(db),
 		people: { byDevice: () => null },
 		workerHub: { workers: () => [] },

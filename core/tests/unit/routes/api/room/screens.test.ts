@@ -4,6 +4,7 @@ import { test, expect, afterEach } from 'bun:test';
 import { quietOutbox } from '$lib/server/ports/room-outbox';
 import { migratedDb } from '$lib/server/db/test-db';
 import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
+import { KeySessions } from '$lib/server/admin/key-sessions-repository';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { createSigner } from '$lib/server/signed-token';
@@ -86,7 +87,7 @@ function installApp() {
 	const notices: RoomNotice[] = [];
 	const app = {
 		db,
-		hostKey: new HostKey(db, 'correct-horse-battery-staple-screens'),
+		hostKey: new HostKey(new KeySessions(db), 'correct-horse-battery-staple-screens'),
 		singers: new SingerRepository(db),
 		rooms,
 		activeRoomId: rooms.create(T0).id,

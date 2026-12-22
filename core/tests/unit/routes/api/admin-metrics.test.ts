@@ -3,6 +3,7 @@ import { test, expect, afterEach } from 'bun:test';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { jobAttempts } from '$lib/server/db/schema';
 import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
+import { KeySessions } from '$lib/server/admin/key-sessions-repository';
 import { AttemptLedger } from '$lib/server/jobs/attempts-repository';
 import { SavedWorkers } from '$lib/server/jobs/saved-workers-repository';
 import { GET as metricsGET } from '$routes/api/admin/metrics/+server';
@@ -44,7 +45,7 @@ function row(over: Partial<Row> & Pick<Row, 'processingId' | 'jobType' | 'worker
 function boot(rows: Row[]) {
 	const db = seedRows(migratedDb(), { media: rows.map((r) => r.mediaId) });
 	if (rows.length) db.insert(jobAttempts).values(rows).run();
-	const hostKey = new HostKey(db, KEY);
+	const hostKey = new HostKey(new KeySessions(db), KEY);
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = {
 		db,
 		attempts: new AttemptLedger(db),

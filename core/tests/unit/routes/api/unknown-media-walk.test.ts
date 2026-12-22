@@ -9,6 +9,7 @@ import { join, relative } from 'node:path';
 import { repoRoot } from '$test';
 import { migratedDb } from '$lib/server/db/test-db';
 import { ADMIN_COOKIE, HostKey } from '$lib/server/host-key';
+import { KeySessions } from '$lib/server/admin/key-sessions-repository';
 import { PeopleRepository } from '$lib/server/people/repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { SESSION_COOKIE, SingerRepository } from '$lib/server/singers/repository';
@@ -59,7 +60,7 @@ function installApp(): Record<string, string> {
 	const rooms = new RoomRepository(db);
 	const room = rooms.ensureActive(NOW);
 	const singers = new SingerRepository(db);
-	const hostKey = new HostKey(db, 'ADMIN-KEY-EXAMPLE-PLACEHOLDER');
+	const hostKey = new HostKey(new KeySessions(db), 'ADMIN-KEY-EXAMPLE-PLACEHOLDER');
 	const attempts = new AttemptLedger(db);
 	const base: Record<PropertyKey, unknown> = {
 		singers,

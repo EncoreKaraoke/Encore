@@ -3,6 +3,7 @@
 import { test, expect, afterEach } from 'bun:test';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
+import { KeySessions } from '$lib/server/admin/key-sessions-repository';
 import { AttemptLedger } from '$lib/server/jobs/attempts-repository';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
@@ -60,7 +61,7 @@ function boot(answer: Answer = (a) => done(a), writeRef?: (ref: string) => Promi
 		writeRef: writeRef ?? ((ref) => void written.push(ref)),
 		deleteRefs: (refs) => void deleted.push(...refs)
 	});
-	const app = { db, workerHub: hub, hostKey: new HostKey(db, KEY), now: () => T0 };
+	const app = { db, workerHub: hub, hostKey: new HostKey(new KeySessions(db), KEY), now: () => T0 };
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
 	const admin = jar({ [ADMIN_COOKIE]: app.hostKey.open(T0) });
 	const join = (workerId: string, capabilities = ['fetch:ytdlp', 'stems', 'align']) =>

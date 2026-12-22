@@ -10,6 +10,7 @@ import { AuthoritativeState } from '$lib/server/state/store';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { migratedDb } from '$lib/server/db/test-db';
 import { ADMIN_COOKIE, HostKey } from '$lib/server/host-key';
+import { KeySessions } from '$lib/server/admin/key-sessions-repository';
 import { NAME_MAX, type ApiError, type ApiOk, type MeView, type ServerEvent } from '$lib/contract';
 import { routeEvent } from '../../../server/http/route-event';
 
@@ -36,7 +37,7 @@ function room() {
 		nights: { closedAt: () => null },
 		singers,
 		people,
-		hostKey: new HostKey(db, 'correct-horse-battery-staple-test'),
+		hostKey: new HostKey(new KeySessions(db), 'correct-horse-battery-staple-test'),
 		presence,
 		state: new AuthoritativeState(),
 		settings: new SettingsRepository(db),

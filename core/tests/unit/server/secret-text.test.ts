@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { cleanToken, codePoints } from '$lib/server/secret-text';
 import { adminTokenProblem, HostKey } from '$lib/server/host-key';
+import { KeySessions } from '$lib/server/admin/key-sessions-repository';
 import { workerTokenProblem } from '$lib/server/jobs/worker-token';
 
 const BOM = String.fromCodePoint(0xfeff);
@@ -42,7 +43,7 @@ test('a token of only invisible characters is refused, but blank still means uns
 });
 
 test('a fixed host key pasted with a BOM still matches the clean key', () => {
-	const key = new HostKey({} as never, BOM + 'k'.repeat(24));
+	const key = new HostKey(new KeySessions({} as never), BOM + 'k'.repeat(24));
 	expect(key.matches('k'.repeat(24))).toBe(true);
 	expect(key.matches('k'.repeat(24) + ZWSP)).toBe(true);
 	expect(key.matches(ZWSP)).toBe(false);
