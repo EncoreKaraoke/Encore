@@ -187,10 +187,15 @@ test('QA-11 removed (AR-31): Back onto a room page of another document reaches n
 	await expect(sam.locator(ROOM_PAGE)).toBeVisible();
 	await sam.goto('/search');
 	await expect(sam.locator('[data-region="search"]')).toBeVisible();
-	const people = (await (await alex.request.get('/api/people')).json()) as {
-		here: { id: string; displayName: string }[];
+	// `here` means a live socket, and /search is a new document: wait for its socket, so the removal reaches this page.
+	const samHere = async () => {
+		const people = (await (await alex.request.get('/api/people')).json()) as {
+			here: { id: string; displayName: string }[];
+		};
+		return people.here.find((p) => p.displayName === 'Sam')?.id;
 	};
-	const id = people.here.find((p) => p.displayName === 'Sam')!.id;
+	await expect.poll(samHere).toBeDefined();
+	const id = (await samHere())!;
 	expect((await alex.request.post(`/api/room/people/${id}/remove`)).status()).toBe(200);
 	await sam.waitForURL((u) => u.pathname === '/removed');
 	await sam.goBack();
