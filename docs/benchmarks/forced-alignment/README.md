@@ -116,10 +116,11 @@ ran on the same code: `results/cpu22-leadraw-run_align.json` (the `lead-raw` con
 
 Only `blind` moves. Every other mode's published onsets have the same digest in both arms, case for case
 (299 right-text and 460 wrong-text cases). In `blind` the pass changed 14 lines on 9 scored songs. 11 of them
-were more than 2 s off and are now within ±560 ms, and the other 3 got closer. No scored line got worse.
-On the unscored tfr-chosen, one line went from +0.03 s to +10.5 s: its first word was right and the decode
-had put the other three on the next repeat, 10 s later, so the pass moved the first word to them. No
-feature the stem gives separates that line from the 14 good moves, so the rule was not tuned on it.
+were more than 2 s off and are now within ±560 ms, and the other 3 got closer. No line in any song got
+worse, unscored tfr-chosen included: its one changed line improved (L34, −35.1 → −23.6 s). An earlier
+run moved tfr-chosen L27 from +0.03 to +10.5 s. The decode had put that line's tail on the next line's
+repeat, with word 1 right. The pass now refuses that shape: a tail repeating the next line, with word 1
+on singing (LOG.md, "Lead words kept inside their lines (#6014 Fix 1)").
 
 ## Reproducing
 

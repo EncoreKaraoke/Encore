@@ -61,47 +61,47 @@
   },
   "bench_root": "<bench-root>",
   "git": {
-   "head": "609b00f70a5a0a9ed4c18825074b90438a577873",
+   "head": "59cacdbe9f500ba1d70898f81eff05166e46739b",
    "dirty_files": 0
   },
   "harness": "8ca6a2942df2ce1c",
-  "code": "5c0737411a198a18",
+  "code": "4f19d4aee2cd71db",
   "row_codes": [
-   "5c0737411a198a18"
+   "4f19d4aee2cd71db"
   ],
   "emissions": {
-   "computed": 23,
+   "disk": 23,
    "windowed": 105,
    "memory": 767
   },
-  "started": "2026-12-22T20:58:44",
-  "seconds": 2045.8,
+  "started": "2026-12-22T22:03:20",
+  "seconds": 1427.7,
   "mode_seconds": {
-   "truth": 837.2,
-   "jit": 79.7,
-   "off05": 75.3,
-   "off15": 81.2,
-   "off3": 72.1,
-   "offm1": 67.1,
-   "tempo098": 70.5,
-   "tempo102": 76.1,
-   "drop20": 51.3,
-   "drop50": 28.0,
-   "extraverse": 193.5,
-   "blind": 31.8,
-   "wrongtext": 71.9,
-   "headers": 64.4,
-   "credit": 167.2,
-   "wrongtext+ownclock": 77.9
+   "truth": 98.0,
+   "jit": 88.5,
+   "off05": 79.6,
+   "off15": 76.1,
+   "off3": 76.2,
+   "offm1": 74.6,
+   "tempo098": 78.3,
+   "tempo102": 76.8,
+   "drop20": 56.8,
+   "drop50": 27.8,
+   "extraverse": 228.3,
+   "blind": 32.7,
+   "wrongtext": 73.5,
+   "headers": 80.2,
+   "credit": 202.9,
+   "wrongtext+ownclock": 76.5
   },
   "asr": "off",
   "sync_mode": "forced",
   "detector": "off",
   "romanize": "off",
-  "rows_full": "<bench-root>/_runs/cpu22-lead/rows.jsonl",
   "partial": "22/28 scored songs: the 20 Jamendo songs and tfr-flyaway, tfr-mayday (tfr-chosen runs, unscored). The 6 scored caption songs were not on the measuring host; see README, \"Lead words kept inside their lines\"",
   "host": "Linux aarch64, 16 cores of 32 (docker cpuset), worker image, no GPU",
-  "stems": "htdemucs two-stem (demucs CPU) for every song; the tfr mixes fetched by yt-dlp as prepare.py does"
+  "stems": "htdemucs two-stem (demucs CPU) for every song; the tfr mixes fetched by yt-dlp as prepare.py does",
+  "rows_full": "<bench-root>/_runs/cpu22-lead2/rows.jsonl"
  },
  "summary": {
   "truth": {
@@ -4494,17 +4494,17 @@
      "missing": 3,
      "unsung": 0,
      "scored": 161,
-     "gross": 14,
+     "gross": 13,
      "band": 20,
-     "w500": 127,
-     "w1000": 141,
+     "w500": 128,
+     "w1000": 142,
      "high": 31,
      "high_bad": 2,
      "high_gross": 0,
-     "w500_pct": 78.88,
-     "w1000_pct": 87.58,
-     "w500_text_pct": 77.44,
-     "w1000_text_pct": 85.98,
+     "w500_pct": 79.5,
+     "w1000_pct": 88.2,
+     "w500_text_pct": 78.05,
+     "w1000_text_pct": 86.59,
      "bias_ms": 70.0,
      "mad_ms": 120.0,
      "zero_gross_songs": 1,
@@ -4527,16 +4527,16 @@
     },
     "ci": {
      "pm500": [
-      47.06,
+      50.0,
       93.33
      ],
      "text_pm500": [
-      43.24,
+      45.95,
       93.33
      ],
      "gross": [
       0.0,
-      30.0
+      27.0
      ],
      "word_pm300": null,
      "word_pco300": null,
@@ -4663,19 +4663,19 @@
      "missing": 5,
      "unsung": 0,
      "scored": 1027,
-     "gross": 29,
+     "gross": 28,
      "band": 70,
-     "w500": 928,
-     "w1000": 979,
+     "w500": 929,
+     "w1000": 980,
      "high": 336,
      "high_bad": 8,
      "high_gross": 0,
-     "w500_pct": 90.36,
-     "w1000_pct": 95.33,
-     "w500_text_pct": 89.92,
-     "w1000_text_pct": 94.86,
+     "w500_pct": 90.46,
+     "w1000_pct": 95.42,
+     "w500_text_pct": 90.02,
+     "w1000_text_pct": 94.96,
      "bias_ms": -13.5,
-     "mad_ms": 47.9,
+     "mad_ms": 47.5,
      "zero_gross_songs": 12,
      "pairing_disagreements": 0,
      "text_paired": 0
@@ -4734,16 +4734,16 @@
     },
     "ci": {
      "pm500": [
-      85.43,
+      85.71,
       94.11
      ],
      "text_pm500": [
-      84.47,
-      93.94
+      84.75,
+      93.99
      ],
      "gross": [
       11.0,
-      52.0
+      49.0
      ],
      "word_pm300": [
       92.25,
@@ -6512,7 +6512,7 @@
    "Wordsmith_-_The_Statement": {"group": "jamendo", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 31.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 0.0, "bias_ms": -12.2, "mad_ms": 18.9, "pm500": 100.0, "pm1000": 100.0, "text_pm500": 100.0, "high_gross": 0.0, "word_pm100": 96.39, "word_pm300": 100.0, "word_pco300": 100.0, "word_published_pm100": 96.39, "word_published_pm300": 100.0, "word_bias_ms": -4.7, "end_pm100": 92.08, "final_end_pm100": 77.42, "highlight": 85.65, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9728, "doc": "8c63337ee57ac24c", "onsets": "986c7910b43b1d26"},
    "tfr-flyaway": {"group": "youtube", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 75.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 5.0, "bias_ms": 70.0, "mad_ms": 80.0, "pm500": 93.33, "pm1000": 100.0, "text_pm500": 93.33, "high_gross": 0.0, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9719, "doc": "1bdac5c7b7bf0023", "onsets": "8bc601f5bc788e52"},
    "tfr-mayday": {"group": "youtube", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 52.0, "missing": 0.0, "unsung": 0.0, "gross": 4.0, "band": 7.0, "bias_ms": 30.0, "mad_ms": 120.0, "pm500": 78.85, "pm1000": 82.69, "text_pm500": 78.85, "high_gross": 0.0, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9542, "doc": "26fcbceef76d7b99", "onsets": "2b87a070062a6a86"},
-   "tfr-chosen": {"group": "youtube", "accuracy_excluded": "truth leads its audio by 540 ms (median over 11 of 37 line starts landing in stem silence), corroborated by an envelope lag of +460 ms at r 0.61", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 34.0, "missing": 3.0, "unsung": 0.0, "gross": 10.0, "band": 8.0, "bias_ms": 390.0, "mad_ms": 280.0, "pm500": 47.06, "pm1000": 67.65, "text_pm500": 43.24, "high_gross": 0.0, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9191, "doc": "36adbd63eceda7a1", "onsets": "32ac68c0e1d54cb3"}
+   "tfr-chosen": {"group": "youtube", "accuracy_excluded": "truth leads its audio by 540 ms (median over 11 of 37 line starts landing in stem silence), corroborated by an envelope lag of +460 ms at r 0.61", "cases": 1.0, "published": 1.0, "refused": 0.0, "error": 0.0, "scored": 34.0, "missing": 3.0, "unsung": 0.0, "gross": 9.0, "band": 8.0, "bias_ms": 380.0, "mad_ms": 270.0, "pm500": 50.0, "pm1000": 70.59, "text_pm500": 45.95, "high_gross": 0.0, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9191, "doc": "588c3bfd3d5e91c2", "onsets": "29f0e52bd447f583"}
   },
   "wrongtext": {
    "Avercage_-_Embers": {"group": "jamendo", "cases": 10.0, "published": 0.0, "refused": 10.0, "error": 0.0, "scored": 0.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 0.0, "high_gross": 0.0, "wrongtext_pass": 0.0, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 10.0, "coverage": 0.0, "doc": "5b7d82eca885ab70", "onsets": "5b7d82eca885ab70"},

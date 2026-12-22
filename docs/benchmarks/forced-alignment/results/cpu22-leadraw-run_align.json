@@ -65,47 +65,47 @@
   },
   "bench_root": "<bench-root>",
   "git": {
-   "head": "609b00f70a5a0a9ed4c18825074b90438a577873",
+   "head": "59cacdbe9f500ba1d70898f81eff05166e46739b",
    "dirty_files": 0
   },
   "harness": "8ca6a2942df2ce1c",
-  "code": "5c0737411a198a18",
+  "code": "4f19d4aee2cd71db",
   "row_codes": [
-   "5c0737411a198a18"
+   "4f19d4aee2cd71db"
   ],
   "emissions": {
-   "computed": 23,
+   "disk": 23,
    "windowed": 105,
    "memory": 767
   },
-  "started": "2026-12-22T20:58:44",
-  "seconds": 2068.7,
+  "started": "2026-12-22T22:03:21",
+  "seconds": 1432.5,
   "mode_seconds": {
-   "truth": 856.5,
-   "jit": 80.7,
-   "off05": 88.3,
-   "off15": 74.8,
-   "off3": 73.5,
-   "offm1": 67.6,
-   "tempo098": 71.7,
-   "tempo102": 75.1,
-   "drop20": 49.9,
-   "drop50": 28.1,
-   "extraverse": 188.8,
-   "blind": 31.5,
-   "wrongtext": 72.1,
-   "headers": 66.0,
-   "credit": 166.0,
-   "wrongtext+ownclock": 77.5
+   "truth": 99.5,
+   "jit": 88.8,
+   "off05": 79.0,
+   "off15": 78.0,
+   "off3": 75.2,
+   "offm1": 75.3,
+   "tempo098": 77.1,
+   "tempo102": 76.9,
+   "drop20": 57.3,
+   "drop50": 27.7,
+   "extraverse": 230.5,
+   "blind": 32.4,
+   "wrongtext": 73.3,
+   "headers": 81.9,
+   "credit": 202.1,
+   "wrongtext+ownclock": 76.6
   },
   "asr": "off",
   "sync_mode": "forced",
   "detector": "off",
   "romanize": "off",
-  "rows_full": "<bench-root>/_runs/cpu22-leadraw/rows.jsonl",
   "partial": "22/28 scored songs: the 20 Jamendo songs and tfr-flyaway, tfr-mayday (tfr-chosen runs, unscored). The 6 scored caption songs were not on the measuring host; see README, \"Lead words kept inside their lines\"",
   "host": "Linux aarch64, 16 cores of 32 (docker cpuset), worker image, no GPU",
   "stems": "htdemucs two-stem (demucs CPU) for every song; the tfr mixes fetched by yt-dlp as prepare.py does",
+  "rows_full": "<bench-root>/_runs/cpu22-leadraw2/rows.jsonl",
   "experiments": [
    "lead-raw"
   ]

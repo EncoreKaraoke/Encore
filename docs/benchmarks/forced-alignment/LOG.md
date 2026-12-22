@@ -10149,10 +10149,17 @@ moved on 9 scored songs. 11 went from gross to within ±560 ms (Avercage L30 −
 worse. The what-if had predicted 30 → 20 gross. The extra line fixed end to end is Pure Mids L11
 (−2.39 → −0.06 s).
 
-**One miss, on the unscored tfr-chosen.** L27 went from +0.03 to +10.5 s. Word 1 was right, and the decode
-had put words 2-4 on the next repeat 10 s later, so the pass moved word 1 after them. In all 16 moves, word 1
-sits inside a voiced run that started 0.8-40 s earlier, so the stem cannot tell this line apart. It stays
-unscored here, because the song's truth is displaced (corpus-truth.json).
+**The repeat refusal (the #6063 review).** The first run moved tfr-chosen L27 ("'Cause you're the one")
+from +0.03 to +10.5 s. Word 1 was right, and the decode had put "you're the one" on the next line's repeat
+10 s later, so the pass moved word 1 after it. tfr-chosen is unscored, but its truth is off by only about
+0.5 s, so this was a real miss. No single signal separated it from the 13 good moves on scored songs:
+voiced runs, the gap's share and the envelope right after word 1 all overlap. Two signals together do.
+Only 3 of the 16 moves had a tail of 2 or more words repeated in the next line: tfr-chosen L27, tfr-chosen
+L32 and Color Out L28. The stem's mean envelope over word 1's first 2 s then reads 0.54, 0.04 and 0.07. So the
+pass now leaves word 1 alone when the line's tail repeats the next line and that level is 0.3 or more.
+Re-run on both arms (the tables above are the re-run): L27 stays at +0.03 s, the 14 scored moves are
+unchanged, and tfr-chosen L34 still improves (−35.1 → −23.6 s, still gross). No line in any song got worse.
+`SUNG_LEVEL` 0.3 is set on these three lines only, so it is a narrow calibration.
 
 **What is left:** the 19 remaining gross lines are mostly sung repeats or echoes the text does not carry
 (the proposal's cause 2), plus lead strays where word 2 is also off. That is Fix 2's work, a whisper-base
