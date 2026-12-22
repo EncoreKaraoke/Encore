@@ -38,6 +38,11 @@ _CHILD_LOG = logging.INFO
 #: How long a zoo child may print nothing before it is `Stalled`. Demucs's allowance: both print per chunk.
 ZOO_IDLE_SEC = 300.0
 
+#: Seconds: shorter inputs take the library's small segment, which it picks only under 10 s, so a roformer
+#: chunk past 10 s crashed in between (#6018). shortcut: a checkpoint whose chunk exceeds this would still
+#: crash; read the chunk from its config if one is ever added.
+SHORT_INPUT_SEC = 30.0
+
 #: Extensions `audio-separator` may write. It defaults to wav; flac appears when configured.
 _AUDIO_SUFFIXES = (".wav", ".flac", ".mp3", ".m4a", ".ogg")
 
@@ -241,8 +246,21 @@ def _child(argv: Sequence[str]) -> None:
 
             # lru_cache-typed in torch 2.8; unused where torch is absent (CI's mypy env).
             torch.backends.mps.is_available = lambda: False  # type: ignore[assignment, unused-ignore]
+    import soundfile as sf  # noqa: PLC0415 - audio-separator's own dependency, present wherever it is
+
     Separator.download_file_if_not_exists = _whole_or_none(Separator.download_file_if_not_exists)
-    separator = Separator(output_dir=out_dir, model_file_dir=model_file_dir, log_level=int(log_level))
+    # The library's MDXC defaults, with its short-input segment taken below `SHORT_INPUT_SEC` instead of 10 s.
+    short = sf.info(input_wav).duration < SHORT_INPUT_SEC
+    mdxc = {
+        "segment_size": 256,
+        "override_model_segment_size": short,
+        "batch_size": 1,
+        "overlap": 8,
+        "pitch_shift": 0,
+    }
+    separator = Separator(
+        output_dir=out_dir, model_file_dir=model_file_dir, log_level=int(log_level), mdxc_params=mdxc
+    )
     separator.load_model(model_filename=filename)
     separator.separate(input_wav)
 

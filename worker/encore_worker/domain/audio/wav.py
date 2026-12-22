@@ -30,6 +30,12 @@ def _read_via_wave(path: str) -> tuple[np.ndarray, int]:
         return (pcm[:, 0] + pcm[:, 1]) / 65536.0, sample_rate
     if sampwidth == 2:
         data = np.frombuffer(raw, dtype=np.int16).astype(np.float64) / 32768.0
+    elif sampwidth == 3:
+        # 24-bit, which audio-separator writes for a 24-bit input: three little-endian bytes, sign-extended by
+        # placing them in the top of an int32 and shifting back down.
+        b = np.frombuffer(raw, dtype=np.uint8).reshape(-1, 3).astype(np.int32)
+        packed = (b[:, 0] << 8) | (b[:, 1] << 16) | (b[:, 2] << 24)
+        data = (packed >> 8).astype(np.float64) / 8388608.0
     elif sampwidth == 4:
         data = np.frombuffer(raw, dtype=np.int32).astype(np.float64) / 2147483648.0
     elif sampwidth == 1:

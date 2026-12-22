@@ -257,6 +257,20 @@ def test_the_16_bit_stereo_fast_path_is_the_general_downmix_bit_for_bit(tmp_path
     assert wav.pcm16_stereo_rate(str(path)) == RATE
 
 
+def test_a_24_bit_wav_is_read_exactly_including_its_sign(tmp_path: Path) -> None:
+    """audio-separator writes 24-bit stems for a 24-bit input; refusing them failed a finished zoo run."""
+    pcm = np.array([[0, -1], [8388607, -8388608], [1 << 20, -(1 << 20)]], dtype=np.int64)
+    path = tmp_path / "s24.wav"
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(2)
+        w.setsampwidth(3)
+        w.setframerate(RATE)
+        w.writeframes(b"".join(int(v).to_bytes(3, "little", signed=True) for v in pcm.ravel()))
+    samples, rate = wav.read_wav_mono(str(path))
+    assert rate == RATE
+    assert np.array_equal(samples, (pcm / 8388608.0).mean(axis=1))
+
+
 # ── the total contract: build_song_profile CANNOT fail ────────────────────────────────────────────
 
 
