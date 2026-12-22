@@ -24,6 +24,7 @@ import { openBrowseFromHome, transportTap } from '../../world/actors';
 import {
 	attachTap,
 	awaitMaster,
+	readMaster,
 	readTap,
 	serverPlayback,
 	singTrack,
@@ -416,6 +417,7 @@ test('a song change resets the shift and the fresh song still decodes', async ({
 	try {
 		expect((await shiftTo(phone, 2)).value).toBe(2);
 		const before = (await serverPlayback(world.baseURL)).state.currentEntryId;
+		const shifted = (await awaitMaster(tv)).src;
 		await transportTap(phone, 'skip');
 		// Read off the server's state: the reset is a server write (player.ts songStart), so poll it rather than
 		// dwelling on a guess, and only once the next song is the room's.
@@ -432,7 +434,14 @@ test('a song change resets the shift and the fresh song still decodes', async ({
 		await openSound(phone);
 		await expect.poll(() => readKeyLabel(phone)).toBe('0');
 
-		// The same graph carries the fresh song, back at ratio 1.
+		// The same graph carries the fresh song, back at ratio 1. The TV swaps its master after the server moves on, so
+		// wait for the new src, as p4's skip does: a counter read on the old song's element would fall (#6021).
+		await expect
+			.poll(async () => (await readMaster(tv))?.src ?? '', {
+				timeout: 10_000,
+				message: 'the TV must swap to the fresh song'
+			})
+			.not.toBe(shifted);
 		const a = await awaitMaster(tv);
 		await tv.waitForTimeout(1800);
 		const b = await awaitMaster(tv);
