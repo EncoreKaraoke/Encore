@@ -66,6 +66,8 @@ interface Tally {
 	people: Map<string, { firstName: string; at: number }>;
 	recent: ReactionBurst[];
 	kinds: Partial<Record<ReactionKind, number>>;
+	/** Each person's share of `kinds`, so Delete me takes their cheers out of it too. Never published. */
+	theirKinds: Map<string, Partial<Record<ReactionKind, number>>>;
 	senders: Map<string, CheerSender>;
 	total: number;
 }
@@ -75,6 +77,7 @@ const emptyTally = (turnId: string | null): Tally => ({
 	people: new Map(),
 	recent: [],
 	kinds: {},
+	theirKinds: new Map(),
 	senders: new Map(),
 	total: 0
 });
@@ -82,6 +85,7 @@ const copyOf = (t: Tally): Tally => ({
 	...t,
 	people: new Map(t.people),
 	kinds: { ...t.kinds },
+	theirKinds: new Map(t.theirKinds),
 	senders: new Map(t.senders)
 });
 
@@ -98,6 +102,17 @@ export function createCheers(now: () => number = Date.now) {
 			t.people.delete(k);
 			t.total -= t.senders.get(k)?.n ?? 0;
 			t.senders.delete(k);
+			const share = t.theirKinds.get(k);
+			if (share) {
+				const kinds = { ...t.kinds };
+				for (const [kind, n] of Object.entries(share) as [ReactionKind, number][]) {
+					const left = (kinds[kind] ?? 0) - n;
+					if (left > 0) kinds[kind] = left;
+					else delete kinds[kind];
+				}
+				t.kinds = kinds;
+				t.theirKinds.delete(k);
+			}
 		}
 		t.recent = t.recent.filter((b) => !theirs(b));
 		return had;
@@ -114,6 +129,8 @@ export function createCheers(now: () => number = Date.now) {
 			live.people.set(who.key, { firstName: who.firstName, at: first });
 			live.recent = [...live.recent, { kind, by: who.by, at }].slice(-RECENT_MAX);
 			live.kinds = { ...live.kinds, [kind]: (live.kinds[kind] ?? 0) + n };
+			const mine = live.theirKinds.get(who.key) ?? {};
+			live.theirKinds.set(who.key, { ...mine, [kind]: (mine[kind] ?? 0) + n });
 			const sent = live.senders.get(who.key)?.n ?? 0;
 			live.senders.delete(who.key);
 			live.senders.set(who.key, { by: who.by, firstName: who.firstName, n: sent + n, at });

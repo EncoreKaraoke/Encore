@@ -2,6 +2,7 @@
 // ignored, wrong types are rejected with bad_request.
 import { test, expect, describe } from 'bun:test';
 import { parseClientFrame, parseRoomOp, type RoomOp, type UndoToken } from '$lib/contract';
+import { CHEERS_PER_OP } from '$lib/contract/ops';
 
 const undo: UndoToken = {
 	id: 'u1',
@@ -142,6 +143,14 @@ describe('room ops (API-02)', () => {
 		expect(parseRoomOp({ ...SAMPLES['line.add'], partner: { kind: 'invite' } })).toBeNull();
 		expect(parseRoomOp({ op: 'line.undo', undo: { ...undo, kind: 'nope' } })).toBeNull();
 		expect(parseRoomOp({ op: 'line.undo', undo: { ...undo, before: { prevId: 3, nextId: null } } })).toBeNull();
+	});
+
+	test('NEW-08: a react carries 1 to CHEERS_PER_OP (8) cheers, whole; no n is one tap', () => {
+		const react = { op: 'react', turnId: 't1', kind: 'clap' } as const;
+		expect(CHEERS_PER_OP).toBe(8);
+		expect(parseRoomOp(react)).toEqual(react);
+		for (const n of [1, 8]) expect(parseRoomOp({ ...react, n })).toEqual({ ...react, n });
+		for (const n of [0, 9, -1, 1.5, 1e9, Infinity, NaN, '8', null]) expect(parseRoomOp({ ...react, n })).toBeNull();
 	});
 
 	test("#4664: every id an op carries is at most 64; an Undo token is the signer's length", () => {

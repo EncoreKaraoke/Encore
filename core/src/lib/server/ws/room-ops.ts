@@ -244,8 +244,13 @@ export function createRoomOps(room: RoomOpsRoom) {
 			hasOp: (id) => ops.has(opKey(ws, id))
 		}),
 
-		/** Writes the op ledger's pending rows now: a graceful stop, right after the line's own flush (#5228). */
-		flush: () => opStores.flush(),
+		/** Writes the op ledger's pending rows now: a graceful stop, right after the line's own flush (#5228). The
+		 *  once-a-second cheers send is cleared too, so it never fires into a room that is shutting down. */
+		flush: () => {
+			if (cheersTimer) clearTimeout(cheersTimer);
+			cheersTimer = null;
+			opStores.flush();
+		},
 
 		/** One `cmd` frame: refused, or routed to its op inside one transaction. */
 		cmd(ws: Ws, frame: Extract<ClientFrame, { t: 'cmd' }>, deps: HubDeps): void {

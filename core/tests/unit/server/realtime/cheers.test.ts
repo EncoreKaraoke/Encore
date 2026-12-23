@@ -63,6 +63,7 @@ describe('counted in people', () => {
 		cheers.react('t1', fan(1), 'clap');
 		clock.now += 10;
 		cheers.react('t1', kept, 'love', 5);
+		cheers.react('t1', kept, 'clap', 2);
 		expect(seen('t1', 10).cheering).toEqual(['Maya', 'Fan1']);
 		expect(cheers.forget(['p-maya', 's-maya'])).toBe(true);
 		// What the room was shown goes too, before the next second's count.
@@ -71,6 +72,8 @@ describe('counted in people', () => {
 		expect(after.cheering).toEqual(['Fan1']);
 		expect(after.recent.map((b) => b.by.singerId)).toEqual(['s1']);
 		expect(after.total).toBe(1);
+		// Their share of each kind goes too, so no kind's count is more than the total (#6108).
+		expect(after.kinds).toEqual({ clap: 1 });
 		expect(after.senders!.map((s) => s.firstName)).toEqual(['Fan1']);
 		// Nothing of theirs is left, so a second forget changes nothing and broadcasts nothing.
 		expect(cheers.forget(['p-maya', 's-maya'])).toBe(false);
