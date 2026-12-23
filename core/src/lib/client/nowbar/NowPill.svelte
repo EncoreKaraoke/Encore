@@ -128,6 +128,9 @@
 	const hinted = $derived(hint !== 'none' && p.tone !== 'offline' && me.kind !== 'next' && !p.mine && tv === 'ok');
 	// An empty line 2 adds no sentence, so line 1's join is the only one before what follows (#5149).
 	const bare = $derived(!p.line2.lead && !p.line2.status);
+	// The name's end: inside line 2's last part when it shows, since a flex item's edge would add a space (C-NOW-05).
+	const tail = $derived(`${bare && !hinted ? '' : n.join} ${me.kind === 'singing' ? n.openLyrics : n.openLine}`);
+	const tailIn = $derived(!hinted && !bare ? (p.line2.status ? 'st' : 'lead') : null);
 
 	const cooldown = useCheerCooldown();
 	let said = $state('');
@@ -192,13 +195,14 @@
 							><!-- NG-056: the singer may be cut with "…", the status never is; it wraps instead. Keyed on the
 							lead: a reused text node behind a lead that comes or goes starts somewhere else, which is a layout
 							shift (CLAIM 11); new nodes are not. -->{#key p.line2.lead}{#if p.line2.lead}<span
-										class="lead">{p.line2.lead}</span
-									>{/if}{#if p.line2.status}<span class="st">{p.line2.status}</span>{/if}{/key}</span
+										class="lead"
+										>{p.line2.lead}{#if tailIn === 'lead'}<span class="join">{tail}</span>{/if}</span
+									>{/if}{#if p.line2.status}<span class="st"
+										>{p.line2.status}{#if tailIn === 'st'}<span class="join">{tail}</span>{/if}</span
+									>{/if}{/key}</span
 						>{#if hinted}{#if !bare}<span class="join">{n.join}</span>{/if}<span class="hl"
 								><Up aria-hidden="true" />{hint === 'line' ? n.hintLine : n.hintPlaying}</span
-							>{/if}<span class="join"
-							>{bare && !hinted ? '' : n.join} {me.kind === 'singing' ? n.openLyrics : n.openLine}</span
-						></span
+							>{/if}{#if !tailIn}<span class="join">{tail}</span>{/if}</span
 					>
 				</span>
 			</button>

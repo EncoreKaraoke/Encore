@@ -1451,14 +1451,21 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
 
 - **`myStatusOf`** (`derive.ts`): singing (lead or partner, with time left) beats next beats in line beats out (every
   turn stepped out) beats browsing. Next is the turn every screen names next (`nextUpOf`'s rule), so a `picking` turn
-  in 1st place, whose song failed tonight, doesn't make its singer next: their bar says "Can't make your song", and
-  the turn behind it is next (#4789). Place and eta are the server's (D-25); a later round's turn,
-  which has no place, uses its index. "You're next" over a song is line 1, in the sign face, over "After Priya's
-  song" (" · ready" once you are); with nobody on stage it's line 2 and isn't pink (`pill.ts`). Over Waiting
+  in 1st place, whose song failed tonight, doesn't make its singer next: their bar says "Couldn't play · spot kept",
+  and the turn behind it is next (#4789). Place and eta are the server's (D-25); a later round's turn,
+  which has no place, uses its index. Over Waiting
   (`/turn`'s own bar) and On deck (the drawer's `/now/deck`), both `room.onTurn`, which say your place themselves,
   line 2 is empty and "You're next" isn't
   loud (R5-26); offline it's "Reconnecting" without the place. "Nobody's singing" has no line 2: the page's Add
   buttons say what to do (#5195).
+- **The mini-player rule** (NG-037, #5899, `pill.ts`): line 1 is the song playing now, line 2 its singer, then
+  your status ("Priya · You're next · Purple Rain", "Maya · You're 3rd · in 2 songs", "Lee · Nice one · Jolene is
+  6th"). The singer may be cut with "…"; the status never is, and wraps at 320 if it must (NG-056). Your own song
+  takes the bar over only while it plays ("You're singing · 2:14 left", Pause) or in the gap between songs ("You're
+  up · starts in 8" in its intro, or "Couldn't play · spot kept"), and only then is the pill highlighted (`.mine`).
+  `mySongOf` names your next song; `afterMineOf` remembers the song after yours for "Nice one". shortcut: that is
+  this phone's memory only, so a reload during the next song forgets it; and "You're up after this" (`upAfter`)
+  waits for a server field, since a turn starts only once the song before it ends.
 - **The rest:** `nowViewOf` resolves the song on stage, `toFixOf` counts setup checks to fix, `playheadSec`
   (`src/lib/playhead.ts`) runs the progress from `positionAt` (frozen while paused), and the connection is S-01's banner state (`pillConnection`), so
   the pill and the banner change together.
@@ -1472,14 +1479,14 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
 - **Actions:** tapping the pill, the handle or ↑ on the handle opens the drawer at `opensAt` (the host at the song
   card, C-DRW-01; in the line at the line, whose heading `#ds-line` takes focus). Clap is one `react` op through the
   ops queue; Get ready goes to `/turn`.
-- **A one-line cut** (#5806): a line held to one line is cut where it runs out ("Theo · Mr Bright…"), by
-  `text-overflow`, not a line clamp, whose "…" fell at the last space that fit ("Theo · Mr…") and left the rest of
-  the line empty.
+- **A one-line cut** (#5806): line 1 and line 2's singer are cut where they run out ("Mr Bright…"), by
+  `text-overflow`, not a line clamp, whose "…" fell at the last space that fit ("Mr…") and left the rest of the
+  line empty.
 - **The pull-up** (§6, C-SHT-05, #4962): on phone and tablet, dragging the pill up 6 px shows the drawer under the
   finger, 1:1 (`nowPull`, `now-pull.svelte.ts`, one `PullUp` the pill and `NowDrawer` share); a release opens it, as
   a tap would, on an upward fling or once 45 % shows, else it slides back. The click a pull ends in opens nothing
   more. Touch and pen only; `/turn`'s bar has no drawer under it, so no pull.
-- **A duet's names** on line 1: you sing with someone, so it reads "You + Priya" for the lead and "You + Theo" for
+- **A duet's names** lead line 2: you sing with someone, so it reads "You + Priya" for the lead and "You + Theo" for
   the partner (`meId`, #4962).
 - **The drawer shell** is the layout's now, at `/now` or `/line` (shallow, AR-33). A cold load of either opens the
   drawer on that same entry (`ColdDrawer`, `openDrawerCold`), and its close replaces the page with home, so Back gets
@@ -1491,12 +1498,12 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
   its 8 s (R4A-06's small-phone form, at every size), the line it stands in for kept in the name, so it takes no room
   and covers nothing (#3215). Not while offline, on "You're next" or while the TV is reconnecting, whose line 2 is the
   news: it waits, unseen, and shows once the pill calms. Wide has no pull-up and no hint.
-- **While you sing** (#5495, DL-BLD-202): the tab row stays, and the pill is the singer's mini-bar: "You're
-  singing" over "Valerie · 2:14 left" (" · Paused" after the title while paused), then Pause (Resume while paused,
-  `togglePause`, #5615) and an End icon (Skip) that opens the End song confirm. A tap on the row opens your song's
+- **While you sing** (#5495, DL-BLD-202): the tab row stays, and the pill is your song: "Valerie" (" · Paused"
+  after it while paused) over "You're singing · 2:14 left", then Pause (Resume while paused, `togglePause`, #5615).
+  End is the Singing sheet's (NG-037 rule 4). A tap on the row opens your song's
   sheet over the page (`openSinging`, a shallow `singing` entry, so ✕ is Back; #5515). The handle and the pull-up
-  still open the drawer, so the line and its controls stay in reach while you sing (#5615). The duet partner's bar
-  has no End (DL-OWN-11), and its Pause is the room's (none under a `playback` lock); offline both hide. With the TV
+  still open the drawer, so the line and its controls stay in reach while you sing (#5615). The duet partner's
+  Pause is the room's (none under a `playback` lock); offline it hides. With the TV
   reconnecting they stay (line 2 says so). The Add toast comes and goes by a short rise
   above the pill, never across it.
 - **The beat ring** follows the song's tempo (`beatMsOf`, D-26's `beat.bpm`), held between 300 and 1200 ms a pulse.

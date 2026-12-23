@@ -153,8 +153,8 @@ test('AT-SH-04: at 360 a long title ellipsizes and "Couldn\'t play · spot kept"
 	await s.scrollIntoViewIfNeeded();
 	const l1 = await s.locator('.l1').evaluate((el) => el.scrollWidth > el.clientWidth);
 	expect(l1, 'line 1 is cut').toBe(true);
+	expect(await seen(page, 'failed-long', 'l2')).toBe(n.failedKept);
 	const st = s.locator('.l2 .st');
-	await expect(st).toHaveText(n.failedKept);
 	expect(await st.evaluate((el) => el.scrollWidth <= el.clientWidth), 'the status is whole').toBe(true);
 });
 

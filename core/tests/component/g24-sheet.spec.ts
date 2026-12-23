@@ -110,8 +110,10 @@ async function open(page: Page, url: string): Promise<(at: string, state?: strin
 }
 
 const end = (page: Page) => page.locator(BAR).getByRole('button', { name: en.room.playback.endSong });
+/** NG-037 rule 4: your song's action on the bar is Pause; End stays in the sheet. */
+const pause = (page: Page) => page.locator(BAR).getByRole('button', { name: en.room.playback.pause, exact: true });
 /** The pill as the singer's mini-bar, by its name; any other pill opens the line. */
-const mine = (page: Page) => page.locator(BAR).getByRole('button', { name: /^You're singing\./ });
+const mine = (page: Page) => page.locator(BAR).getByRole('button', { name: /You're singing · \d+:\d\d left\./ });
 const close = (page: Page) => page.locator(SHEET).getByRole('button', { name: en.state.close, exact: true });
 /** The bar's handle, where focus goes back as the sheet closes. */
 const handle = (page: Page) => page.locator(`${BAR} button.handle`);
@@ -123,12 +125,13 @@ test.describe('the bar by turn state', () => {
 		await prepare(page);
 	});
 
-	test('singing: the tabs stay, and the bar says so with the song, time left and End', async ({ page }) => {
+	test('singing: the tabs stay, and the bar says so with the song, time left and Pause', async ({ page }) => {
 		await open(page, '/?at=theo&state=singing');
 		const bar = page.locator(BAR);
 		await expect(mine(page)).toBeVisible();
-		await expect(mine(page)).toHaveAccessibleName(/Valerie\s·\s\d+:\d\d left\.\sOpen the lyrics$/);
-		await expect(end(page)).toBeVisible();
+		await expect(mine(page)).toHaveAccessibleName(/^Valerie\. You're singing\s·\s\d+:\d\d left\.\sOpen the lyrics$/);
+		await expect(pause(page)).toBeVisible();
+		await expect(end(page)).toHaveCount(0);
 		await expect(bar.getByRole('navigation', { name: en.nav.label })).toBeVisible();
 		// The page keeps room for the whole bar, the tabs included (C-NOW-02), so it covers no content.
 		const h = (await bar.boundingBox())!.height;
@@ -146,33 +149,24 @@ test.describe('the bar by turn state', () => {
 		});
 	});
 
-	test('after your song: the bar is the room again, no End', async ({ page }) => {
+	test('after your song: the bar is the room again, no Pause', async ({ page }) => {
 		await open(page, '/?at=theo&state=after-song');
 		await expect(other(page)).toBeVisible();
 		await expect(mine(page)).toHaveCount(0);
-		await expect(end(page)).toHaveCount(0);
+		await expect(pause(page)).toHaveCount(0);
 	});
 
-	test("someone else's song: their name on the bar, no End", async ({ page }) => {
+	test("someone else's song: their name on the bar, no Pause", async ({ page }) => {
 		await open(page, '/?at=theo');
 		await expect(other(page)).toBeVisible();
 		await expect(mine(page)).toHaveCount(0);
-		await expect(end(page)).toHaveCount(0);
+		await expect(pause(page)).toHaveCount(0);
 	});
 
 	test('the sheet has no bar of its own', async ({ page }) => {
 		await open(page, '/turn?at=theo&state=singing');
 		await expect(page.locator(SHEET)).toBeVisible();
 		await expect(page.locator(BAR)).toHaveCount(0);
-	});
-
-	test('End on the bar asks first', async ({ page }) => {
-		await open(page, '/?at=theo&state=singing');
-		await end(page).click();
-		await expect(page.getByText(en.confirm.endSong.title)).toBeVisible();
-		await expect(page.getByRole('button', { name: en.confirm.endSong.yes })).toBeVisible();
-		await page.getByRole('button', { name: en.state.cancel, exact: true }).click();
-		await expect(page.getByRole('button', { name: en.confirm.endSong.yes })).toHaveCount(0);
 	});
 });
 
