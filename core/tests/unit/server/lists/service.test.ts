@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { migratedDb } from '$lib/server/db/test-db';
 import { trackMatches } from '$lib/server/db/schema';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
+import { TrackMatches } from '$lib/server/lists/track-matches-repository';
 import { EMPTY_SONG_PROFILE, type Media } from '$lib/contract';
 import type { SearchResult } from '$lib/server/media/resolver';
 import type { HostDeps } from '$lib/server/lists/host';
@@ -67,6 +68,7 @@ function box({
 	const app = {
 		db,
 		settings: new SettingsRepository(db),
+		trackMatches: new TrackMatches(db),
 		mediaById: new Map(songs.map((m) => [m.id, m])),
 		media: { upsert: (m: Media) => void upserted.push(m.id) },
 		pendingDeletes: new Set<string>(),

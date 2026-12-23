@@ -8,6 +8,7 @@ import { KeySessions } from '$lib/server/admin/key-sessions-repository';
 import { SESSION_COOKIE } from '$lib/server/singers/repository';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { listsOf, type ListsDeps } from '$lib/server/lists/service';
+import { TrackMatches } from '$lib/server/lists/track-matches-repository';
 import type { ListProvider } from '$lib/server/lists/types';
 import * as admin from '$routes/api/admin/lists/+server';
 import { GET as browse } from '$routes/api/lists/+server';
@@ -30,6 +31,7 @@ function install(status = 200) {
 		activeRoomId: 'room-1',
 		hostKey: new HostKey(new KeySessions(db), 'correct-horse-battery-staple-box'),
 		settings: new SettingsRepository(db),
+		trackMatches: new TrackMatches(db),
 		people: { byDevice: () => null, adminName: () => null },
 		singers: { bySessionToken: (t?: string) => (t === 'maya' ? { id: 'maya', roomId: 'room-1' } : null) },
 		nights: { closedAt: () => null },

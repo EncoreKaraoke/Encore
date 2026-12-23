@@ -8,11 +8,10 @@ import { libraryFor, songIn, type CatalogDeps } from '../songs/catalog';
 import { ProviderHost, TermsCache, type HostDeps } from './host';
 import { Matcher } from './matcher';
 import { allProviders } from './registry';
-import { TrackMatches } from './track-matches-repository';
 import { ProviderError, type BrowseQuery, type ExternalTrack, type ListProvider, type ProviderList } from './types';
 
-/** What the service reads of the app: the catalog's view of songs, and the settings row, database and lookup. */
-export type ListsDeps = CatalogDeps & Pick<EncoreApp, 'db' | 'media' | 'settings' | 'ytmusic'>;
+/** What the service reads of the app: the catalog's view of songs, the settings row, the match cache and lookup. */
+export type ListsDeps = CatalogDeps & Pick<EncoreApp, 'media' | 'settings' | 'trackMatches' | 'ytmusic'>;
 
 const KINDS: readonly ListKind[] = ['editorial', 'chart', 'community', 'generated', 'tag'];
 export const isKind = (k: unknown): k is ListKind => KINDS.includes(k as ListKind);
@@ -34,7 +33,7 @@ export class ListsService {
 		this.#providers = providers;
 		this.#host = new ProviderHost(host);
 		this.#cache = new TermsCache(app.now);
-		this.#matcher = new Matcher(app, new TrackMatches(app.db));
+		this.#matcher = new Matcher(app, app.trackMatches);
 	}
 
 	#onIds(): Set<string> {
