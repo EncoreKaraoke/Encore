@@ -1,12 +1,16 @@
-<!-- ENC-NGW-001 (wide.md §2 Top band): the canvas's one top band, over the centre column. Search (its door to
-  /search until ENC-NGW-007 searches in place), Surprise me, Room with who's here, and your avatar for You. Under 64em
-  Surprise me is its icon alone. -->
+<!-- ENC-NGW-001 (wide.md §2 Top band): the canvas's one top band, over the centre column. Search, Surprise me, Room
+  with who's here, and your avatar for You. Under 64em Surprise me is its icon alone.
+  ENC-NGW-007 (§4): the field searches in place. Focus takes the centre column to Search (Recent and Searched tonight
+  in place of the shelves), and what is typed runs there, under this row (band-search.svelte.ts). -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import { openRoomSheet } from '$lib/client/shell/history.svelte';
+	import { Q_MAX } from '$lib/client/search/query.svelte';
+	import { bandSearch } from './band-search.svelte';
 	import SearchField from '$lib/components/enc/search/SearchField.svelte';
 	import Avatar from '$lib/components/enc/avatar/Avatar.svelte';
 	import Star from '$lib/components/enc/icons/Star.svelte';
@@ -14,18 +18,31 @@
 
 	const me = $derived(party.me ? party.personView(party.me.singerId) : null);
 	const here = $derived(party.here.length);
+
+	// Focus anywhere but Search opens it under the band, the caret staying in this field.
+	function open() {
+		if (!bandSearch.page && page.url.pathname !== '/search') void goto(resolve('/search'), { keepFocus: true });
+	}
 </script>
 
 <div class="top" data-region="top-band">
-	<div class="field">
+	<!-- `search-bar`, as Search's own row is on the phone: on the canvas this is the one field. -->
+	<div
+		class="field"
+		data-region="search-bar"
+		role="presentation"
+		onfocusin={open}
+		onkeydown={(e) => bandSearch.page?.keydown(e)}
+	>
 		<SearchField
-			value=""
-			mode="door"
+			bind:value={bandSearch.value}
+			mode="field"
+			type="search"
 			placeholder={me ? t.wide.search(me.firstName) : t.browse.search}
 			clearLabel={t.search.clear}
-			oninput={() => {}}
-			onclear={() => {}}
-			ondoor={() => void goto(resolve('/search'))}
+			maxlength={Q_MAX}
+			oninput={(q) => bandSearch.page?.input(q)}
+			onclear={() => bandSearch.page?.input('')}
 		/>
 	</div>
 	<a class="surp" href={resolve('/surprise')} aria-label={t.surprise.label}>
