@@ -48,8 +48,11 @@ function harness() {
 		mediaById: new Map<string, Media>(),
 		signer: createSigner(undefined, () => now),
 		workerHub: { canMake: () => true, canFetch: () => true, dispatch: () => {} },
-		// The night log and the job queue are not what this tests: every call answers nothing.
-		nights: new Proxy({}, { get: () => () => undefined }),
+		// The night log and the job queue are not what this tests: every call answers nothing, and a turn counts nothing.
+		nights: new Proxy(
+			{},
+			{ get: (_, k) => (k === 'take' ? () => ({ keyChanges: 0, cheerers: new Map() }) : () => undefined) }
+		),
 		jobs: new Proxy({}, { get: () => () => [] }),
 		publish: (e: { type: string }) => log.push(`publish ${e.type}`),
 		serverHub: (actor?: string) => serverHub(app as unknown as HubApp, actor),
