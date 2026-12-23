@@ -573,7 +573,8 @@ only when torch is importable and reports it available. The transcriber's device
 **Capabilities are proven too** (`hardware.capabilities()`). Each token is backed by a probe — `yt-dlp` on
 PATH → `fetch:ytdlp`, `whisperx` importable → `align`, `pyannote.audio` → `diarize`, and, only when ffmpeg is
 on PATH, demucs (or the `demucs-mlx` CLI under the `mlx` backend) → `stems`, the `bs-roformer-infer` CLI →
-`stems:roformer`, `mlx_audio` → `stems:melband-mlx`, `audio_separator` → `stems:audiosep`. The resolved set
+`stems:roformer`, `mlx_audio` → `stems:melband-mlx` and `stems:melband`, `audio_separator` → `stems:audiosep`
+and `stems:melband` (Kim on torch, #6015). The resolved set
 is printed at startup. A box claiming work it cannot do is what leaves songs at 0% forever, which is
 indistinguishable from a hung worker. The gates are tabulated in
 [`arch/05-worker.md` §9.1](arch/05-worker.md#91-what-each-capability-gate-is-proving).

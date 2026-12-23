@@ -10,7 +10,7 @@ from __future__ import annotations
 import os
 from collections.abc import Iterable
 
-from encore_worker.adapters import ml, registry, zoo
+from encore_worker.adapters import melband_torch, ml, registry, zoo
 from encore_worker.adapters.separate import DEMUCS_MODELS
 from encore_worker.domain.lyrics import lexical
 from encore_worker.protocol.frames import ModelInfo
@@ -45,9 +45,13 @@ def stems(capabilities: Iterable[str], zoo_model_dir: str) -> tuple[ModelInfo, .
     for spec in registry.runnable_with(caps):
         if spec.token not in _STEMS_RANK and spec.capability != "stems":
             continue  # an engine core cannot name, so not a pick core could make
+        if any(m.id == spec.token for m in out):
+            continue  # a Mac runs `melband-kim-vocal-2` on MLX, listed first, and could on torch too
         ids = DEMUCS_MODELS if spec.capability == "stems" else (spec.token,)
+        # The torch Mel-Band's weights are this worker's own pinned download, so their presence is known.
+        here = melband_torch.downloaded(zoo_model_dir) if spec.capability == "stems:melband" else True
         for model in ids:
-            out.append(ModelInfo(id=model, label=model, downloaded=True, rank=_STEMS_RANK.get(model, 0)))
+            out.append(ModelInfo(id=model, label=model, downloaded=here, rank=_STEMS_RANK.get(model, 0)))
     for z in zoo.catalogue():
         if zoo.capability_for(z.token) not in caps:
             continue

@@ -109,7 +109,7 @@ export function stepWord(i: number, n: number, words: { faster: string; balanced
 }
 
 /** A-08 §5: the models that run slowly without a GPU, tagged "Slow on CPU" on a CPU worker. */
-const SLOW_ON_CPU = new Set(['medium', 'large-v3', 'bs-roformer-1297']);
+const SLOW_ON_CPU = new Set(['medium', 'large-v3', 'bs-roformer-1297', 'melband-kim-vocal-2']);
 export const slowOnCpu = (worker: Pick<Worker, 'device'>, model: string): boolean =>
 	worker.device.kind === 'cpu' && SLOW_ON_CPU.has(model);
 

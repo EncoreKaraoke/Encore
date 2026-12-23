@@ -155,12 +155,12 @@ test('rules: GET is Rules; `upgrade` is the profile’s stems.autoUpgrade, saved
 		perSinger: 3,
 		maxPhones: 20,
 		maxPhonesFromEnv: false,
-		upgrade: false,
-		upgradeModel: { id: 'bs-roformer-1297', downloaded: false }
+		upgrade: true, // on by default, Mel-Band Kim after htdemucs (#6015)
+		upgradeModel: { id: 'melband-kim-vocal-2', downloaded: false }
 	});
-	const res = await rules.PUT(event('/api/admin/rules', admin, 'PUT', { upgrade: true, perSinger: 0 }));
-	expect(await data(res)).toMatchObject({ upgrade: true, perSinger: 0 });
-	expect(app.settings.getProfile().stems.autoUpgrade).toBe(true);
+	const res = await rules.PUT(event('/api/admin/rules', admin, 'PUT', { upgrade: false, perSinger: 0 }));
+	expect(await data(res)).toMatchObject({ upgrade: false, perSinger: 0 });
+	expect(app.settings.getProfile().stems.autoUpgrade).toBe(false);
 	expect(app.settings.getGlobal().maxProcessesPerSinger).toBe(0);
 });
 
@@ -173,7 +173,7 @@ test('#5458: a global write SQLite refuses leaves the profile unchanged, with no
 				`CREATE TRIGGER no_global_${on} BEFORE ${on} ON global_settings BEGIN SELECT RAISE(ABORT, 'disk full'); END`
 			)
 		);
-	const res = await rules.PUT(event('/api/admin/rules', admin, 'PUT', { upgrade: true, perSinger: 0 }));
+	const res = await rules.PUT(event('/api/admin/rules', admin, 'PUT', { upgrade: false, perSinger: 0 }));
 	expect(await answer(res)).toEqual([500, 'internal']);
 	expect({ global: app.settings.getGlobal(), profile: app.settings.getProfile() }).toEqual(before);
 });

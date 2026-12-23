@@ -105,17 +105,17 @@ export const SEPARATOR_ENGINES: readonly SeparatorEngine[] = [
 	},
 	{
 		id: 'melband',
-		label: 'Mel-Band RoFormer (Mac)',
-		// Advertised only by an Apple-Silicon worker whose `mlx-audio` loads (#3962), so a job naming it routes
-		// to a Mac alone and is unservable, visibly, on a fleet without one.
-		capability: 'stems:melband-mlx',
+		label: 'Mel-Band RoFormer',
+		// Advertised by a worker with the model zoo (torch, the default upgrade, #6015) and by a Mac whose zoo is
+		// installed beside MLX. A Mac's live swap keys on `stems:melband-mlx` instead (`MAC_STEMS`).
+		capability: 'stems:melband',
 		liveSelectable: true,
-		speed: 'fast',
+		speed: 'fast', // its cost is the Mac's; "Slow on CPU" marks it on a CPU worker (`admin/worker.ts`)
 		models: [
 			{
 				id: 'melband-kim-vocal-2',
 				label: 'Mel-Band RoFormer',
-				note: 'RoFormer quality at about a quarter of its time, on a Mac only.',
+				note: 'RoFormer quality. Fast on a Mac; on CPU about 4× the song, so best as an upgrade.',
 				// TIED with bs-roformer-1297 (17.35 vs 17.37 dB instrumental SI-SDR in the stem-separation
 				// benchmark), so the same rung: neither is an upgrade over the other, and listed after roformer
 				// the quality-ceiling search keeps roformer, which every box can run.

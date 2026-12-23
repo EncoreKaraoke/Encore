@@ -124,8 +124,8 @@ describe('the bulk remake (D-46, A-11)', () => {
 		expect(one.queued).toBe(1);
 		expect(jobs.findLive('b1', 'stems-remake')).toMatchObject({
 			priority: NO_QUEUE_PRIORITY,
-			pinEngine: 'roformer',
-			pinModel: 'bs-roformer-1297'
+			pinEngine: 'melband',
+			pinModel: 'melband-kim-vocal-2'
 		});
 		// Everything older: b1's remake is already queued, so it joins rather than counting again.
 		const all = await data<RemakeBulkAnswer>(

@@ -4,7 +4,7 @@
   after the socket's first snapshot, or once the socket gives up: opened before it, the drawer drew a song card for an
   empty room and a line with no rows, then reflowed both as the room came in (p22). -->
 <script lang="ts" module>
-	/** The URL the router last finished on. Crossing 37.5em remounts the page, and this with it, with no navigation to
+	/** The URL the router last finished on. Crossing 64em remounts the page, and this with it, with no navigation to
 	 *  wait for: on the URL the router already ran for, it may open at once (before the room came in, it never did). */
 	let routedAt = '';
 </script>

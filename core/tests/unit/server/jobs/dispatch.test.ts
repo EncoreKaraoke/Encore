@@ -355,9 +355,9 @@ const settings = (o: Partial<ProcessSettings>): ProcessSettings => ({
 test('requiredCapability is engine-derived for stems, plain type otherwise', () => {
 	expect(requiredCapability('stems', settings({ defaultEngine: 'demucs' }))).toBe('stems');
 	expect(requiredCapability('stems', settings({ defaultEngine: 'roformer' }))).toBe('stems:roformer');
-	// The Mac engine routes only to a worker whose mlx-audio loaded (#3965), and its model is built in, not announced.
+	// Mel-Band routes to a worker with MLX or the torch zoo (#6015), and its model is built in, not announced.
 	const mac = settings({ defaultEngine: 'melband', defaultModel: 'melband-kim-vocal-2' });
-	expect(requiredCapability('stems', mac)).toBe('stems:melband-mlx');
+	expect(requiredCapability('stems', mac)).toBe('stems:melband');
 	// `ensemble` was removed from the registry, so an unknown engine now falls back to plain 'stems' —
 	// which is the fail-open every single-capability worker can serve.
 	expect(requiredCapability('stems-upgrade', settings({ upgradeEngine: 'audiosep' }))).toBe('stems:audiosep');
@@ -605,8 +605,9 @@ test('isQualityUpgrade requires strictly better and treats missing current as up
 });
 
 test('a process chains align, and the upgrade only when it would improve quality', () => {
-	expect(followUps('stems', settings_UpgradeChain())).toEqual(['align']); // upgrade disabled
-	expect(followUps('stems', settings_UpgradeChain({ enqueueUpgrade: true }))).toEqual(['align', 'stems-upgrade']);
+	// On by default: Mel-Band Kim after htdemucs (#6015).
+	expect(followUps('stems', settings_UpgradeChain())).toEqual(['align', 'stems-upgrade']);
+	expect(followUps('stems', settings_UpgradeChain({ enqueueUpgrade: false }))).toEqual(['align']); // switched off
 	// Enabled, but the "upgrade" is not better — so not enqueued, and no wasted 40-minute process.
 	expect(
 		followUps(
@@ -627,8 +628,8 @@ test('separatorFor reports the pairing a separation job used, and nothing for ot
 		model: 'htdemucs_ft'
 	});
 	expect(separatorFor('stems-upgrade', settings_UpgradeChain())).toEqual({
-		engine: 'roformer',
-		model: 'bs-roformer-1297'
+		engine: 'melband',
+		model: 'melband-kim-vocal-2'
 	});
 	expect(separatorFor('align', settings_UpgradeChain())).toBeUndefined();
 });

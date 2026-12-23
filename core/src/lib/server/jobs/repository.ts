@@ -58,11 +58,12 @@ const OUTCOME_FOR_EVENT: Partial<Record<JobEvent, AttemptOutcome>> = {
 	CANCEL: 'canceled',
 	REJECT: 'abandoned',
 	LEASE_EXPIRED: 'abandoned',
-	RECOVER: 'abandoned'
+	RECOVER: 'abandoned',
+	YIELD: 'abandoned'
 };
 
 /** The requeue events — those that seal the old attempt AND open a fresh one after the status write. */
-const REQUEUE_EVENTS: ReadonlySet<JobEvent> = new Set<JobEvent>(['REJECT', 'LEASE_EXPIRED', 'RECOVER']);
+const REQUEUE_EVENTS: ReadonlySet<JobEvent> = new Set<JobEvent>(['REJECT', 'LEASE_EXPIRED', 'RECOVER', 'YIELD']);
 
 // WORKER-REPORTED events ONLY, and the exclusions are deliberate — see
 // docs/SERVER.md#idempotency-and-the-process-cap. Adding FAIL, LEASE_EXPIRED, RECOVER or CANCEL here
@@ -71,7 +72,7 @@ const SLOT_RELEASING_EVENTS: ReadonlySet<JobEvent> = new Set<JobEvent>(['REJECT'
 
 /** The events that can take a held job from its worker (#3845). Each fires the revoke hook unless the worker's own
  *  report caused it (`by: 'worker'`): that worker already knows. */
-const TAKING_EVENTS: ReadonlySet<JobEvent> = new Set<JobEvent>(['CANCEL', 'LEASE_EXPIRED', 'RECOVER', 'FAIL']);
+const TAKING_EVENTS: ReadonlySet<JobEvent> = new Set<JobEvent>(['CANCEL', 'LEASE_EXPIRED', 'RECOVER', 'FAIL', 'YIELD']);
 
 /** Who caused a transition: core itself, or the holding worker's own report. */
 export type TakenBy = 'core' | 'worker';
