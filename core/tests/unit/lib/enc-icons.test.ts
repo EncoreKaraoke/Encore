@@ -51,7 +51,9 @@ const load = async (file: string) => (await import(resolve(DIR, file))).default 
 
 describe('DS-20 icon set', () => {
 	test('one component per sprite symbol, no more and no fewer (DL-BLD-46: 46)', () => {
-		const files = readdirSync(DIR).filter((f) => f !== 'Tube.svelte');
+		// The next-gen tab bar's house (ENC-NGSH-001, the next-gen prototype's Room tab) is not in the pinned sprite.
+		const NEXTGEN = ['Home.svelte'];
+		const files = readdirSync(DIR).filter((f) => f !== 'Tube.svelte' && !NEXTGEN.includes(f));
 		expect(sprite.length).toBe(46);
 		expect(files.sort()).toEqual(sprite.map((s) => fileOf(s.id)).sort());
 	});
