@@ -64,16 +64,17 @@ export interface OnlineCursor {
 /** Pages one search can reach. Offset paging asks for every row already sent again, and Spotify answers at most 50. */
 export const ONLINE_PAGES = 4;
 const TOKEN_MAX = 4096;
-const SKIP_MAX = 1000;
 const START: PageAt = { token: null, skip: 0 };
 
 export const encodeCursor = (c: OnlineCursor): string => Buffer.from(JSON.stringify(c)).toString('base64url');
 
-const isPageAt = (v: unknown): v is PageAt => {
+/** `page` pages in, a source has sent at most `page * PER_SOURCE_LIMIT` rows, so a larger `skip` is forged: it would
+ *  make offset paging ask a source for many times a real page. */
+const isPageAt = (v: unknown, page: number): v is PageAt => {
 	if (!v || typeof v !== 'object') return false;
 	const { token, skip } = v as Record<string, unknown>;
 	const tokenOk = token === null || (typeof token === 'string' && token.length > 0 && token.length <= TOKEN_MAX);
-	return tokenOk && Number.isInteger(skip) && (skip as number) >= 0 && (skip as number) <= SKIP_MAX;
+	return tokenOk && Number.isInteger(skip) && (skip as number) >= 0 && (skip as number) <= page * PER_SOURCE_LIMIT;
 };
 
 /** A cursor from the client, or null when it is not one this server wrote (a trust boundary: every field checked). */
@@ -88,9 +89,11 @@ export function decodeCursor(raw: string): OnlineCursor | null {
 	const { page, at } = v as Record<string, unknown>;
 	if (!Number.isInteger(page) || (page as number) < 1 || (page as number) >= ONLINE_PAGES) return null;
 	if (!at || typeof at !== 'object' || Array.isArray(at)) return null;
+	const n = page as number;
 	const entries = Object.entries(at);
-	if (entries.length === 0 || entries.some(([k, p]) => !SOURCES.includes(k as SourceKey) || !isPageAt(p))) return null;
-	return { page: page as number, at: at as OnlineCursor['at'] };
+	if (entries.length === 0 || entries.some(([k, p]) => !SOURCES.includes(k as SourceKey) || !isPageAt(p, n)))
+		return null;
+	return { page: n, at: at as OnlineCursor['at'] };
 }
 
 const isPaged = (r: MediaResolver): r is PagedResolver => typeof (r as Partial<PagedResolver>).from === 'function';

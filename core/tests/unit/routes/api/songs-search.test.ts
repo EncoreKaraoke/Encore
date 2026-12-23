@@ -21,6 +21,7 @@ import { forgetPerson, keepSinger } from '$lib/server/people/keep';
 import { sweepGuestNights } from '$lib/server/nights/service';
 import { playlistItems } from '$lib/server/db/schema';
 import type { MediaResolver, SearchResult as Hit } from '$lib/server/media/resolver';
+import { encodeCursor } from '$lib/server/media/online-search';
 import { ADMIN_COOKIE, HostKey } from '$lib/server/host-key';
 import { KeySessions } from '$lib/server/admin/key-sessions-repository';
 import { GET as search } from '$routes/api/songs/search/+server';
@@ -325,8 +326,10 @@ test('AT-BE-01 (ENC-NGBE-001): page 2 of "queen" online is 12 new results and a 
 	const ids = [...p1.online, ...p2.online, ...p3.online].map((s) => s.title);
 	expect(new Set(ids).size).toBe(30);
 	expect([typeof p1.next, typeof p2.next, p3.next]).toEqual(['string', 'string', undefined]);
-	// A cursor is online paging only, and one this server did not write is refused.
-	for (const extra of [`&part=library&cursor=${p1.next}`, '&part=online&cursor=bogus'])
+	// A cursor is online paging only, and one this server did not write is refused: a forged skip too, which would
+	// make a source fetch many times a real page.
+	const forged = encodeCursor({ page: 1, at: { youtube: { token: null, skip: 1000 } } });
+	for (const extra of [`&part=library&cursor=${p1.next}`, '&part=online&cursor=bogus', `&part=online&cursor=${forged}`])
 		expect(await json(await find(me, 'queen', extra))).toMatchObject({ ok: false, code: 'bad_request' });
 });
 

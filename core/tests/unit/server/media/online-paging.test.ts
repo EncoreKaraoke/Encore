@@ -101,7 +101,14 @@ test('a cursor round-trips, and anything this server did not write is refused', 
 		encodeCursor({ page: 1, at: { evil: { token: null, skip: 0 } } } as never),
 		encodeCursor({ page: 1, at: { local: { token: null, skip: -1 } } }),
 		encodeCursor({ page: 1, at: { ytmusic: { token: 'x'.repeat(5000), skip: 0 } } }),
-		encodeCursor({ page: 1.5, at: { local: { token: null, skip: 0 } } })
+		encodeCursor({ page: 1.5, at: { local: { token: null, skip: 0 } } }),
+		// A forged skip past what `page` pages could have sent would make a source fetch many times a real page.
+		encodeCursor({ page: 1, at: { youtube: { token: null, skip: 1000 } } }),
+		encodeCursor({ page: 1, at: { local: { token: null, skip: 13 } } }),
+		encodeCursor({ page: ONLINE_PAGES - 1, at: { ytmusic: { token: 'EqI', skip: ONLINE_PAGES * 12 } } })
 	];
 	for (const raw of bad) expect(decodeCursor(raw)).toBeNull();
+	// The deepest real cursor still decodes.
+	const last = { page: ONLINE_PAGES - 1, at: { youtube: { token: null, skip: (ONLINE_PAGES - 1) * 12 } } };
+	expect(decodeCursor(encodeCursor(last))).toEqual(last);
 });
