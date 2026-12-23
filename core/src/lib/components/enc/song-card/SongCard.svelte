@@ -37,8 +37,10 @@
 		onopen: (id: SongId) => void;
 		onadd: (id: SongId) => Promise<void> | void;
 		onmine?: (id: SongId) => void;
+		/** A tile on a next-gen rail (EncRail): the 28px corner ＋ (NG-046). */
+		corner?: boolean;
 	}
-	let { song, layout, added, mine, query = '', onopen, onadd, onmine }: Props = $props();
+	let { song, layout, added, mine, query = '', onopen, onadd, onmine, corner = false }: Props = $props();
 
 	// A tile shows one tag, and only for a song that isn't ready; a row shows up to two (app.js tagsFor).
 	const tags = $derived(
@@ -75,7 +77,14 @@
 			<span class="ar" data-song-meta>{song.artist}</span>
 			{#if tags.length}<span class="tags">{@render tagList()}</span>{/if}
 		</button>
-		<AddButton song={song} added={added} mine={mine} onadd={() => onadd(song.id)} onmine={() => onmine?.(song.id)} />
+		<AddButton
+			song={song}
+			added={added}
+			mine={mine}
+			corner={corner}
+			onadd={() => onadd(song.id)}
+			onmine={() => onmine?.(song.id)}
+		/>
 	</div>
 {:else}
 	<div class="srow" class:cant={song.state === 'cant'} data-song-card="row" data-song-id={song.id}>
@@ -166,6 +175,10 @@
 		position: absolute;
 		right: var(--enc-space-2xs);
 		top: calc(var(--enc-size-tile-rail) - var(--enc-size-tap) - var(--enc-space-2xs));
+	}
+	/* The corner ＋ sits in the art's bottom corner: AddButton's 28px (`--corner` there), by the same sum. */
+	.tile :global(.add[data-corner]) {
+		top: calc(var(--enc-size-tile-rail) - var(--enc-size-icon) - var(--enc-border-tube) * 2 - var(--enc-space-2xs));
 	}
 
 	.srow {

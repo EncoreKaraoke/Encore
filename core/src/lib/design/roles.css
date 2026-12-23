@@ -73,3 +73,12 @@
 	--enc-pattern-room:
 		radial-gradient(ellipse 90% 45% at 80% -8%, var(--enc-phase-room-glow) 0, transparent 70%), var(--enc-phase-bg);
 }
+/* The top-fade hero (ENC-NGF-006): the stage's light with a glow, fading into the page over its last 18 %. The glow is
+   sign pink unless the hero sets `--enc-hero-glow` (a singer's dimmed colour). Declared on `[data-hero]` so the glow
+   resolves on the hero itself. */
+[data-hero] {
+	--enc-pattern-hero:
+		linear-gradient(to bottom, transparent 82%, var(--enc-color-bg)),
+		radial-gradient(90% 120% at 85% 20%, var(--enc-hero-glow, var(--enc-color-sign-pink-dim)) 0%, transparent 60%),
+		linear-gradient(160deg, var(--enc-color-room-stage), var(--enc-color-room-glow));
+}

@@ -16,8 +16,10 @@
 		onadd: () => Promise<void> | void;
 		/** A tap on the `mine` pill: the caller toasts "Already in your songs" (C9). */
 		onmine?: () => void;
+		/** NG-046: the 28px corner ＋ on a next-gen rail tile, with a 44px hit area. */
+		corner?: boolean;
 	}
-	let { song, added = false, mine = false, onadd, onmine }: Props = $props();
+	let { song, added = false, mine = false, onadd, onmine, corner = false }: Props = $props();
 
 	const a = kitWords().addButton;
 	const room = roomStatus();
@@ -46,7 +48,8 @@
 		if (!settled) [settled, pillOk] = [true, yours];
 		else if (!yours) pillOk = false;
 	});
-	const pill = $derived(kind === 'mine' && pillOk);
+	// A corner ＋ stays a circle: a pill would cover the tile's art.
+	const pill = $derived(kind === 'mine' && pillOk && !corner);
 
 	async function tap() {
 		if (kind === 'mine') return onmine?.();
@@ -65,6 +68,7 @@
 	class="add"
 	data-kind={kind}
 	data-pill={pill || undefined}
+	data-corner={corner || undefined}
 	aria-label={label}
 	aria-busy={busy || undefined}
 	disabled={kind === 'cant'}
@@ -124,6 +128,24 @@
 	}
 	.add[data-kind='mine'] :global(svg) {
 		color: var(--enc-color-status-ok-fg);
+	}
+	/* NG-046's 28px has no token of its own: the icon plus a tube each side. The hit area stays size.tap-min. */
+	.add[data-corner] {
+		--corner: calc(var(--enc-size-icon) + var(--enc-border-tube) * 2);
+		width: var(--corner);
+		height: var(--corner);
+		box-shadow: var(--enc-glow-sm);
+	}
+	.add[data-corner]::after {
+		content: '';
+		position: absolute;
+		inset: calc((var(--corner) - var(--enc-size-tap-min)) / 2);
+		border-radius: 50%;
+	}
+	.add[data-corner] :global(svg) {
+		width: var(--enc-size-icon-xs);
+		height: var(--enc-size-icon-xs);
+		stroke-width: var(--enc-border-tube-pressed);
 	}
 	.add[data-pill] {
 		width: auto;
