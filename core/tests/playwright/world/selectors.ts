@@ -74,8 +74,9 @@ export const SEL = {
 	/* ── Home and search (G-05, G-06), since G-05's switch: Discover is `/` and the song search is `/search` ── */
 	/** G-05 Discover's page, home for a joined phone. */
 	discover: '[data-region="discover"]',
-	/** Discover's search field, which is a door: a link to `/search` that looks like the field (C5). */
-	searchDoor: '[data-region="discover-pin"] a.door',
+	/** Discover's search field, which is a door: a link to `/search` that looks like the field (C5); on the wide
+	 *  canvas, the top band's (ENC-NGW-001). */
+	searchDoor: '[data-region="discover-pin"] a.door, [data-region="top-band"] a.door',
 	/** G-06's search field, on `/search`. */
 	search: '[data-region="search-bar"] input',
 	/** G-06's Back: "Back" when it goes back in the app, else "Back to Discover" (#4990). */
@@ -143,9 +144,9 @@ export const SEL = {
 	/* The old key row's `keyBtn` and `keyLabel` went with /queue's card: the key is G-26's sheet on `/turn`. */
 	/** The old pages' shell (This machine's settings page still has it). */
 	appShell: '.app-shell',
-	/** The page column of either (client) shell (PhoneShell or WideShell) inside EncShell's root. p10 holds it inside
-	 *  the viewport, as it did `.app-shell`. */
-	phonePage: '.enc-root > .enc-shell-page',
+	/** The page column of either (client) shell inside EncShell's root: PhoneShell's, or the wide canvas's centre
+	 *  column (ENC-NGW-001). p10 holds it inside the viewport, as it did `.app-shell`. */
+	phonePage: '.enc-root > .enc-shell-page, .enc-canvas > .enc-shell-page',
 	/** By ALT TEXT: what a user is promised moves far less often than the class beside it. */
 	qrImage: 'img[alt="QR code to join Encore"]',
 	activeWord: '.lyrics .word.active',

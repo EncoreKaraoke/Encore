@@ -18,6 +18,8 @@ class Device {
 	/** Session only: not stored. */
 	reactionsOpen = $state(false);
 	hiddenChecks = $state<Record<string, CheckId[]>>({});
+	/** ENC-NGW-001: the wide canvas's Line pane folded, or unset until it is first folded or opened here. */
+	lineFolded = $state<boolean | null>(null);
 
 	constructor() {
 		const s = store();
@@ -28,6 +30,7 @@ class Device {
 		this.bigLyrics = rec.bigLyrics === true;
 		if (Array.isArray(rec.seenHints)) for (const k of rec.seenHints) if (typeof k === 'string') this.seenHints.add(k);
 		if (typeof rec.hintSongsAt === 'number') this.hintSongsAt = rec.hintSongsAt;
+		if (typeof rec.lineFolded === 'boolean') this.lineFolded = rec.lineFolded;
 		if (rec.hiddenChecks && typeof rec.hiddenChecks === 'object') {
 			this.hiddenChecks = rec.hiddenChecks as Record<string, CheckId[]>;
 		}
@@ -44,6 +47,10 @@ class Device {
 	setBigLyrics(v: boolean) {
 		this.bigLyrics = v;
 		this.#save({ bigLyrics: v });
+	}
+	setLineFolded(v: boolean) {
+		this.lineFolded = v;
+		this.#save({ lineFolded: v });
 	}
 	seeHint(key: HintKey, songCount?: number) {
 		this.seenHints.add(key);

@@ -334,14 +334,14 @@ test.describe('previewed', () => {
 		expect(ms.filter((m) => m > 1)).toEqual([]);
 	});
 
-	test('C-02 §3: at 1280 the area list sits beside the page with Turns current, and no Back', async ({ world }) => {
+	// AT-W-27 (ENC-NGW-001): the canvas opens Turns in its centre column, one page with Back; no split list.
+	test('C-02 §3, AT-W-27: at 1280 Turns opens in the centre column, with Back and no area list', async ({ world }) => {
 		const sam = await world.openPhone('Sam');
 		await sam.setViewportSize({ width: 1280, height: 800 });
 		await openTurns(sam);
-		const areas = sam.locator(`${PAGE} [data-region="room-areas"]`);
-		await expect(areas).toBeVisible();
-		await expect(areas.locator('[aria-current="page"]')).toContainText('Turns');
-		await expect(sam.locator('[data-region="room-head"]').getByRole('button', { name: 'Back' })).toBeHidden();
+		await expect(sam.locator(`.enc-canvas ${PAGE}`)).toBeVisible();
+		await expect(sam.locator(`${PAGE} [data-region="room-areas"]`)).toBeHidden();
+		await expect(sam.locator('[data-region="room-head"]').getByRole('button', { name: 'Back' })).toBeVisible();
 	});
 
 	// The PR's frames: TURNS_SHOTS=<dir> writes them; any other run skips this.

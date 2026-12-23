@@ -526,6 +526,19 @@
 			margin-inline: auto;
 		}
 	}
+	/* The wide canvas's band (ENC-NGW-001) has no pull-up at any width, so no handle or hint either. */
+	:global(.enc-canvas [data-region='nowbar']) .handle,
+	:global(.enc-canvas [data-region='nowbar']) .hl {
+		display: none;
+	}
+	:global(.enc-canvas [data-region='nowbar']) .hinted .was {
+		position: static;
+		width: auto;
+		height: auto;
+		overflow: visible;
+		clip-path: none;
+		white-space: inherit;
+	}
 	/* Wide: the docked strip along the bottom of the page column (WIDE.md decision 3). No handle, no pull-up, no hint;
 	   the progress line on its top edge; its zones held to the content column. Only in the (client) layout's dock, so a
 	   gallery's pills stay pills at any window width. */

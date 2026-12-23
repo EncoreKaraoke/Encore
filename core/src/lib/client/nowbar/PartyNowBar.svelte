@@ -49,8 +49,13 @@
 	import { nowPull, onPullOpen } from './now-pull.svelte';
 
 	/** `onTurn`: /turn's own bar (G-18 R10). It has no drawer of its own, so the pill opens `/now` or `/line`, which draw
-	 *  it (wide, the side panel opens beside /turn); and no Get ready, since this is where Get ready goes. */
-	let { tab, onTurn = false }: { tab: TabBarProps['current']; onTurn?: boolean } = $props();
+	 *  it (wide, the side panel opens beside /turn); and no Get ready, since this is where Get ready goes. `tabs`: as
+	 *  NowBar's. */
+	let {
+		tab,
+		onTurn = false,
+		tabs = true
+	}: { tab: TabBarProps['current']; onTurn?: boolean; tabs?: boolean } = $props();
 
 	// The clock behind time left and the progress line: once a second while the page is visible (G-18 §7). Core's clock,
 	// which the playhead and the deadlines are stamped on (#3586).
@@ -193,7 +198,7 @@
 	$effect(() => {
 		if (!untrack(() => onTurn)) return onPullOpen(openFromPill);
 	});
-	const pull = $derived(layout.size !== 'wide' && !onTurn ? nowPull : undefined);
+	const pull = $derived(!layout.canvas && !onTurn ? nowPull : undefined);
 	// #5615: the singer's Pause on the mini-bar, as the drawer's (the singer's always; a duet partner's is the room's).
 	// Offline it hides, as End does.
 	const canPause = $derived(
@@ -233,7 +238,8 @@
 					reactions: party.room?.settings.tvOnScreen.cheers !== false,
 					elapsedSec: playheadSec(party.now, nowMs),
 					onopen: openFromPill,
-					expanded: layout.size === 'wide' ? layout.panelOpen : !!page.state.drawer,
+					// The canvas's side panel; /turn (outside the canvas) has its own at 64em and up.
+					expanded: (onTurn ? layout.size === 'wide' : layout.canvas) ? layout.panelOpen : !!page.state.drawer,
 					// D-06: one Clap op; the cooldown and "Nice!" are the button's, the count the server's.
 					oncheer: () => {
 						if (!party.now) return;
@@ -253,7 +259,7 @@
 	);
 </script>
 
-<NowBar tab={tab} pill={pill} party={partyName} waiting={!party.me} />
+<NowBar tab={tab} pill={pill} party={partyName} waiting={!party.me} tabs={tabs} />
 {#if endSheet.component}
 	<endSheet.component
 		bind:open={endOpen}

@@ -147,8 +147,10 @@ The phone and admin pairs (#2810):
   open (`panel`: the strip's Line and controls on both sides, from 1024 px up only), at the viewports it lists;
   `runsOf` makes the runs. Each WIDE screen's PR adds its screen once it matches.
   `AXIS_KNOWN` names a run's known difference, one element: the run drops
-  it on both sides and compares the rest, so other drift still fails. `app C1b side panel opens` checks the panel step
-  itself on Discover: both sides open it in the same box.
+  it on both sides and compares the rest, so other drift still fails. Since the wide canvas (ENC-NGW-001), a client
+  pair runs at phone sizes only, so the panel axis makes no run. The canvas's drift test is
+  `flow/wide-canvas.spec.ts`: committed screenshot baselines of its rest and collapsed states at 1180 × 820 and
+  820 × 1180, which the PR that changes them checks against wide.md's r6 shots.
 - **A Dev switch.** A spec whose states all need the prototype's Dev panel (S-10) pairs the base routes its own
   Prototype row names, at that row's moment; its "Dev › Song maker is off" is the pair's `makeoff` step, which the
   harness flips on the prototype (the app's URL already says `maker=off`).

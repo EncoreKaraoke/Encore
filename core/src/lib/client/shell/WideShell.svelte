@@ -1,14 +1,27 @@
-<!-- ENC-NGF-001: today's wide shell, at 64em and up, until next-gen's wide layout (stage 5). The rail and docked strip
-  (ENC-WIDE-001) before the page, so the rail comes first in DOM order (G-19 §6, #4963), and the drawer as the side
-  panel beside the page (ENC-WIDE-002). Styles: shell.css. -->
+<!-- ENC-NGW-001 (wide.md §2 Canvas): the wide canvas, from `breakpoint.tablet` up. One grid, `centre line / band
+  band`, the height of the window, with no page scroll: the centre column (the top band, the Tonight bar while the
+  Line is folded, then the page) scrolls on its own; the Line pane on the right; the band along the foot. The fold
+  is kept on this device; never set, the Line starts folded where one pane shows at a time (under 46em, the host's
+  under 51em). Until the rest of R-WIDE lands, the band is today's Now strip, the drawer's other parts open in the
+  side panel, and pages keep their phone layout in the centre column (build-plan-wide-tv.md § Release groups).
+  Styles: shell.css. -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
+	import { t } from '$lib/copy';
+	import { party } from '$lib/party/store.svelte';
 	import PartyNowBar from '$lib/client/nowbar/PartyNowBar.svelte';
 	import SidePanel from '$lib/client/drawer/SidePanel.svelte';
 	import PartyRoom from '$lib/client/drawer/PartyRoom.svelte';
 	import type { DrawerPart } from '$lib/client/drawer/snaps';
+	import { fullLineOf } from '$lib/client/drawer/line';
 	import type { Place } from '$lib/client/nav/place';
 	import { layout } from '$lib/client/layout.svelte';
+	import { device } from '$lib/client/device.svelte';
+	import TopBand from '$lib/client/wide/TopBand.svelte';
+	import TonightBar from '$lib/client/wide/TonightBar.svelte';
+	import LinePane from '$lib/client/wide/LinePane.svelte';
+	import Queue from '$lib/components/enc/icons/Queue.svelte';
 	import { closePanel } from './history.svelte';
 
 	interface Props {
@@ -25,22 +38,46 @@
 	}
 	let { tab, inert, partOf, card, line, room, deck, children }: Props = $props();
 
-	const sided = $derived(layout.panelOpen);
+	const host = $derived(!!party.me?.isHost);
+	const onePane = new MediaQuery('(width < 46em)', false);
+	const hostOnePane = new MediaQuery('(width < 51em)', false);
+	const folded = $derived(device.lineFolded ?? (host ? hostOnePane.current : onePane.current));
+	const count = $derived(fullLineOf(party.lineOrder, party.turns).length);
+
+	// The drawer at The line is the Line pane here: it opens the pane, and the side panel stays for the other parts.
+	$effect(() => {
+		if (!layout.panelOpen || layout.drawerAt !== 'line') return;
+		closePanel();
+		device.setLineFolded(false);
+	});
+	const sided = $derived(layout.panelOpen && layout.drawerAt !== 'line');
 </script>
 
-<div class="enc-shell-dock" class:sided={sided} data-region="nowbar" data-sided={sided || undefined}>
-	<PartyNowBar tab={tab} />
+<div class="enc-canvas" class:folded={folded} class:host={host} class:sided={sided}>
+	<div class="enc-shell-page" data-shell="wide" inert={inert}>
+		<div class="cin">
+			<TopBand />
+			{#if folded}<TonightBar />{/if}
+			{@render children()}
+		</div>
+	</div>
+	{#if !folded}<LinePane onfold={() => device.setLineFolded(true)}>{@render line()}</LinePane>{/if}
+	<div class="enc-shell-dock" data-region="nowbar" data-sided={sided || undefined}>
+		<PartyNowBar tab={tab} tabs={false} />
+		{#if folded}
+			<button
+				type="button"
+				class="lineopen"
+				aria-expanded="false"
+				aria-label={t.wide.openLine}
+				onclick={() => device.setLineFolded(false)}
+			>
+				<Queue aria-hidden="true" /><b>{count}</b>
+			</button>
+		{/if}
+	</div>
 </div>
-<div class="enc-shell-page" class:sided={sided} data-shell="wide" inert={inert}>{@render children()}</div>
-<SidePanel
-	open={sided}
-	at={partOf(layout.drawerAt)}
-	onclose={closePanel}
-	card={card}
-	line={line}
-	room={room}
-	deck={deck}
-/>
-<!-- H-05: a cold `/now?room=1` on wide is the Room sheet over the page, the panel closed, as the prototype's `#room`
+<SidePanel open={sided} at={partOf(layout.drawerAt)} onclose={closePanel} card={card} room={room} deck={deck} />
+<!-- H-05: a cold `/now?room=1` here is the Room sheet over the page, the panel closed, as the prototype's `#room`
   (#3522). -->
 {#if !sided}<PartyRoom row={false} />{/if}

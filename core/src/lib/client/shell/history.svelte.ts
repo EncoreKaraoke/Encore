@@ -134,7 +134,7 @@ export function openDuetSheet(id: string, push = false): void {
 export function openInviteSheet(songId: string, turnId: string): void {
 	const path = `/duet/${encodeURIComponent(songId)}?invite=${encodeURIComponent(turnId)}`;
 	const state = { sheet: 'duet-invite', song: songId, invite: turnId };
-	if (layout.size === 'wide' || !page.state.drawer) pushState(path, state);
+	if (layout.canvas || !page.state.drawer) pushState(path, state);
 	else replaceState(path, { ...state, ...(page.state.cold ? { cold: true } : {}) });
 }
 
@@ -164,7 +164,7 @@ const drawerPath = (at: DrawerPart): string => (at === 'line' ? '/line' : at ===
  *  Wide it is the side panel (ENC-WIDE-002): layout state, no history entry, so the page beside it keeps Back; asked
  *  again for the part it shows, it closes. */
 export function openDrawer(at: DrawerPart): void {
-	if (layout.size === 'wide') {
+	if (layout.canvas) {
 		// Closing goes through `closePanel`, so a panel that came from a drawer entry gives that entry back too.
 		if (layout.panelOpen && layout.drawerAt === at) return closePanel();
 		layout.drawerAt = at;
@@ -177,7 +177,7 @@ export function openDrawer(at: DrawerPart): void {
 /** G-23 (DL-BLD-205): On deck's Back shows the drawer's song card on the same entry, so the drawer's close still takes
  *  it back as before; a cold one stays cold. Wide, the panel's part. */
 export function deckBack(): void {
-	if (layout.size === 'wide') {
+	if (layout.canvas) {
 		layout.drawerAt = 'song';
 		return;
 	}
@@ -220,7 +220,7 @@ export function openSheetCold(sheet: string, more: Pick<App.PageState, 'playlist
 /** A sheet hands over to the drawer at its part, on the sheet's own entry (G-11's "Added · see the line"), so Back
  *  still returns to the page beneath. */
 export function sheetToDrawer(at: 'song' | 'line'): void {
-	if (layout.size === 'wide') {
+	if (layout.canvas) {
 		// Wide: the sheet closes and the side panel opens beside the page, with no entry of its own.
 		layout.drawerAt = at;
 		layout.panelOpen = true;

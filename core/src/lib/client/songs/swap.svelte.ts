@@ -75,7 +75,7 @@ export function swapIn(song: { id: string; title: string; state: SongState }): v
 	);
 	if (at.fromTurn) return;
 	if (page.state.sheet) sheetToDrawer('line');
-	else if (layout.size === 'wide') {
+	else if (layout.canvas) {
 		// Wide: `openDrawer` toggles, so a side panel already at The line would close; it is opened there instead.
 		layout.drawerAt = 'line';
 		layout.panelOpen = true;

@@ -15,15 +15,23 @@ const SIZES = [
 	{ width: 1280, height: 800 }
 ];
 
+/** What scrolls: the window on a phone, the centre column on the wide canvas (ENC-NGW-001). */
+const COLUMN = '.enc-canvas > .enc-shell-page';
+const scrolled = (page: Page) => page.evaluate((col) => document.querySelector(col)?.scrollTop ?? scrollY, COLUMN);
+
 const top = (page: Page) =>
 	page.evaluate(
-		(sel) => ({
-			y: scrollY,
-			header: Math.round(document.querySelector(sel)!.getBoundingClientRect().top),
-			root: getComputedStyle(document.documentElement).overscrollBehaviorY,
-			body: getComputedStyle(document.body).overscrollBehaviorY
-		}),
-		TOP
+		([sel, col]) => {
+			const column = document.querySelector(col);
+			return {
+				y: column?.scrollTop ?? scrollY,
+				header: Math.round(document.querySelector(sel)!.getBoundingClientRect().top),
+				root: getComputedStyle(document.documentElement).overscrollBehaviorY,
+				body: getComputedStyle(document.body).overscrollBehaviorY,
+				column: column ? getComputedStyle(column).overscrollBehaviorY : 'none'
+			};
+		},
+		[TOP, COLUMN] as const
 	);
 /** The root's own colour against the page's base, so a bounce that still happens shows the page, not a band. */
 const ground = (page: Page) =>
@@ -50,7 +58,11 @@ test('#1607 · a mouse or trackpad cannot pull any phone page above its header, 
 			const at = `${path} at ${size.width}`;
 			expect(await top(phone), `${at}: a wheel up moves nothing`).toEqual(rest);
 			expect(rest.y, `${at}: the page starts at its top`).toBe(0);
-			expect([rest.root, rest.body], `${at}: the root does not rubber-band`).toEqual(['none', 'none']);
+			expect([rest.root, rest.body, rest.column], `${at}: the root does not rubber-band`).toEqual([
+				'none',
+				'none',
+				'none'
+			]);
 			const [root, body] = await ground(phone);
 			expect(root, `${at}: the root is the page's colour`).toBe(body);
 			expect(root).not.toBe('rgba(0, 0, 0, 0)');
@@ -60,7 +72,7 @@ test('#1607 · a mouse or trackpad cannot pull any phone page above its header, 
 		await phone.goto('/room');
 		await phone.locator('[data-region="room-page"]').first().waitFor();
 		await phone.mouse.wheel(0, 600);
-		await expect.poll(() => phone.evaluate(() => scrollY), `/room at ${size.width} still scrolls`).toBeGreaterThan(0);
+		await expect.poll(() => scrolled(phone), `/room at ${size.width} still scrolls`).toBeGreaterThan(0);
 	}
 });
 

@@ -1,11 +1,12 @@
 // G-10-AT-14 on an ENCORE_FIXTURES=1 build (the song-sheet probe's `?at=` shortcut): at 1280 the song sheet is the
-// centred dialog, 546 px, with no handle and the place line plain; with the side panel open the panel stays in the DOM
-// under it, out of reach, and shows again once the sheet closes. AR-32: Report's own URL loads cold over Discover.
+// centred dialog, 546 px, with no handle and the place line plain; the Line pane (the panel there, ENC-NGW-001) stays
+// in the DOM under it, out of reach, and shows again once the sheet closes. AR-32: Report's own URL loads cold over Discover.
 import { test, expect } from '../../world/flow-room';
 import { en } from '$lib/copy/en';
 
 const SHEET = '[data-region="song-sheet"]';
-const PANEL = '[data-region="nowbar"][data-sided]';
+// ENC-NGW-001: on the canvas the drawer's line is the Line pane, open at 1280.
+const PANEL = '[data-region="line-pane"]';
 
 test('G-10-AT-14: wide, the sheet is a 546 px dialog with no handle and a plain place line; the side panel stays', async ({
 	world
@@ -13,7 +14,6 @@ test('G-10-AT-14: wide, the sheet is a 546 px dialog with no handle and a plain 
 	const page = await world.openPhone('Sam');
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.goto('/?at=arrive&state=joined');
-	await page.locator('[data-region="nowbar"]').getByRole('button', { name: 'Line and controls' }).click();
 	await expect(page.locator(PANEL)).toBeVisible();
 	await page.locator('[data-shelf] [data-song-card="tile"] .open').first().click();
 	const sheet = page.locator(SHEET);

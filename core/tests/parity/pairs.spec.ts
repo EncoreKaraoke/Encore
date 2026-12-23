@@ -16,7 +16,6 @@ import {
 	PROTO_SETTLE_MS,
 	PAIR_MASKS,
 	partOf,
-	PANEL_VIEWPORTS,
 	SCREEN_MAX_DIFF,
 	SONG_CARD_MAX_DIFF,
 	TV_EXTRA_PAIRS,
@@ -1508,62 +1507,8 @@ async function shotOf<T>(held: boolean, shoot: () => Promise<T>): Promise<T> {
 	}
 }
 
-/** ENC-WIDE-001: the shell's own regions, cropped from Discover at theo, at the widths C1 names. Wide, the rail and the
- *  docked strip match pixel for pixel. On a tablet the tab bar does, and the pill holds the prototype's column: its
- *  top inset is the handle's reach (NowPill's `.pill`), taller than the prototype's on purpose. */
-const SHELL_VIEWPORTS = ['t768', 'w1024', 'w1280', 'w1440'] as const;
-const SHELL_PROTO = 'prototypes/app/client/index.html?at=theo#discover';
-for (const vp of SHELL_VIEWPORTS)
-	test(`app C1 shell regions @${vp}`, async ({ page, core, phone }, info) => {
-		await page.setViewportSize(VIEWPORTS[vp]);
-		await asPhone(page, core.baseURL, phone);
-		const clock = momentClock('theo')!;
-		await holdClock(page, clock);
-		const app = `/?at=theo&clock=${clock}`;
-		const heard = snapshotsOf(page);
-		expect(await appSkipReason(page, core.baseURL + app, 'G-18')).toBeNull();
-		await holdMoment(page, core.baseURL, app, heard, true);
-		const proto = await page.context().newPage();
-		const pair = { screen: 'G-18', name: 'shell', proto: SHELL_PROTO, app, viewports: [vp], mode: 'visual' } as Pair;
-		expect(await openProto(proto, pair, vp)).toEqual([]);
-		// The same ground behind both: the strip's track is see-through, and the pages under it differ.
-		const ground = (sels: string) => ({ content: `${sels} { visibility: hidden !important; }` });
-		await proto.addStyleTag(ground('.scr > .bd, .scr > .pin, .nbhint'));
-		await page.addStyleTag(ground('.enc-shell-page, .hint'));
-		const regions = { nav: ['.nbnav', 'nav[data-region="nav"]'], strip: ['.nowbar', '[data-region="nowbar"] .pill'] };
-		for (const [name, [want, got]] of Object.entries(regions)) {
-			const [w, g] = [proto.locator(want), page.locator(got)];
-			if (vp === 't768' && name === 'strip') {
-				const [wb, gb] = [(await w.boundingBox())!, (await g.boundingBox())!];
-				expect([gb.x, gb.width]).toEqual([wb.x, wb.width]);
-				continue;
-			}
-			matchShot(info, `C1-shell-${name}-${vp}.png`, await w.screenshot(), await g.screenshot(), SCREEN_MAX_DIFF);
-		}
-	});
-
-/** The `panel` axis's own step, on Discover at theo: from 1024 px up both sides open the side panel the same way, and it
- *  takes the same column (WIDE.md: one phone wide, on the right). */
-for (const vp of PANEL_VIEWPORTS)
-	test(`app C1b side panel opens @${vp}`, async ({ page, core, phone }) => {
-		await page.setViewportSize(VIEWPORTS[vp]);
-		await asPhone(page, core.baseURL, phone);
-		const clock = momentClock('theo')!;
-		await holdClock(page, clock);
-		const app = `/?at=theo&clock=${clock}`;
-		const heard = snapshotsOf(page);
-		expect(await appSkipReason(page, core.baseURL + app, 'G-18')).toBeNull();
-		await holdMoment(page, core.baseURL, app, heard, true);
-		const proto = await page.context().newPage();
-		const pair = { screen: 'G-18', name: 'panel', proto: SHELL_PROTO, app, viewports: [vp], mode: 'visual' } as Pair;
-		expect(await openProto(proto, pair, vp)).toEqual([]);
-		await openPanel(page, proto);
-		const [want, got] = [
-			await proto.locator('#panel').boundingBox(),
-			await page.locator('[data-region="side-panel"]').boundingBox()
-		];
-		expect([got!.x, got!.y, got!.width, got!.height]).toEqual([want!.x, want!.y, want!.width, want!.height]);
-	});
+// Retired with ENC-WIDE-001's rail, docked strip and side panel column (ENC-NGW-001, AT-W-32): the C1 shell regions
+// and C1b panel tests at 768 and up. The canvas's drift test is flow/wide-canvas.spec.ts's baselines instead.
 
 /** The OS's largest text (a 32 px root, twice the default) on the smallest phone: the screens whose wraps #5289 and
  *  its follow-up fixed, held there. None scrolls the page sideways or puts a control past the edge, and the words
@@ -1833,9 +1778,13 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 	const gated = AT_PAIRS[`${pair.screen} ${pair.name}`];
 	const sized = gated?.sizes ? { ...pair, viewports: gated.sizes } : pair;
 	// A phone is counted at 320 px; a TV at the app's TV viewport, whatever its pair's run says.
+	// ENC-NGW-001: from 37.5em a client screen is the wide canvas, which this prototype does not draw, so a client pair
+	// runs at phone sizes only. The canvas has its own drift test: committed baselines at 1180 × 820 and 820 × 1180 in
+	// flow/wide-canvas.spec.ts, checked against wide.md's r6 shots. Admin and TV pairs keep their sizes.
+	const canvas = !pair.screen.startsWith('A-') && sized.viewports.some((vp) => vp.startsWith('p'));
 	const runs: Run[] = UI_WORDS
 		? [{ vp: pair.screen.startsWith('T-') ? pair.viewports[0]! : 'p320', panel: false }]
-		: runsOf(sized, PAIR_AXES[pair.screen]);
+		: runsOf(sized, PAIR_AXES[pair.screen]).filter(({ vp }) => !canvas || vp.startsWith('p'));
 	for (const { vp, panel } of runs) {
 		const axis = panel ? ' panel' : '';
 		const title = `${gated ? `${gated.at}: ` : ''}${pair.screen} ${pair.name} @${vp}${axis}`;
