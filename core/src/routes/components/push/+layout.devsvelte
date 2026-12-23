@@ -1,0 +1,12 @@
+<script lang="ts">
+	import { afterNavigate } from '$app/navigation';
+	import { noteEntry } from '$lib/client/shell/back';
+	import { usePushTransition } from '$lib/client/shell/push/push';
+
+	let { children } = $props();
+	// As the (client) layout does: Back's first in-app entry, and the push moves.
+	afterNavigate(noteEntry);
+	usePushTransition();
+</script>
+
+{@render children()}

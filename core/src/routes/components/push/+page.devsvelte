@@ -1,0 +1,5 @@
+<script>
+	import PushStory from '$lib/gallery/PushStory.svelte';
+</script>
+
+<PushStory />

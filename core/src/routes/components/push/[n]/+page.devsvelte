@@ -1,0 +1,6 @@
+<script>
+	import { page } from '$app/state';
+	import PushStory from '$lib/gallery/PushStory.svelte';
+</script>
+
+<PushStory n={page.params.n} />
