@@ -93,6 +93,11 @@
 	// ENC-NGW-002: in the canvas a destructive row asks in place (ConfirmPair), not in a sheet.
 	const canvas = inCanvas();
 	let asker: HTMLButtonElement | undefined = $state();
+	// Focus goes back to the row only when it went with the pair: not when another row's new pair has it.
+	const refocus = () => {
+		const at = document.activeElement;
+		if (!at || at === document.body) asker?.focus();
+	};
 	// S-06 §5 Locked (#4988): a lock under the open confirm or sheet closes it and opens C-24, so the lock view's swap is
 	// never a silent loss, and the confirm doesn't come back when the lock lifts.
 	$effect(() => {
@@ -335,7 +340,7 @@
 			danger={c.danger ?? true}
 			offline={c.offline}
 			onlocked={c.onlocked}
-			oncancel={() => void ((sheetOpen = false), tick().then(() => asker?.focus()))}
+			oncancel={() => void ((sheetOpen = false), tick().then(refocus))}
 			onconfirm={async () => {
 				await c.onconfirm();
 				sheetOpen = false;

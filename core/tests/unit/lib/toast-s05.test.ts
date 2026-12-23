@@ -200,12 +200,33 @@ test('ENC-NGW-002 (AT-W-06): the canvas puts the toast just above the band at th
 		},
 		width: 'min(100% - var(--enc-space-base) * 2, 24rem)'
 	};
-	expect(toasterPlace('dock', false, true)).toEqual(slot);
+	expect(toasterPlace('canvas', false, true)).toEqual(slot);
 	// No drawer and no bottom sheet on the canvas move it.
-	expect(toasterPlace('dock', true, true, true)).toEqual(slot);
+	expect(toasterPlace('canvas', true, true, true)).toEqual(slot);
+	// Under 37.5em (client) is the phone shell, and its toast is the dock's.
+	expect(toasterPlace('canvas', true, false)).toEqual(toasterPlace('dock', true, false));
+	expect(toasterPlace('canvas', false, false, true)).toEqual(toasterPlace('top', false));
 	// A full-screen moment keeps its toast at the top at every size.
 	expect(toasterPlace('top', false, true).position).toBe('top-center');
 	// ENC-NGW-001: neither shell has a rail any more (the canvas has none, and the phone shell stops at 37.5em), so the
 	// shells' sheet sets no rail width and the toast's falls back to 0.
 	expect(read('src/lib/client/shell/shell.css')).not.toContain('--enc-rail-w');
+});
+
+test('C-TST-01: the admin (`dock`) puts a wide toast at the page content’s lead past its rail, 1.3 phones wide', () => {
+	// The content's column, not the window: `100%` of the fixed toaster leaves out a scrollbar `100vw` would count.
+	const col = '(100% - var(--enc-rail-w, 0px))';
+	expect(toasterPlace('dock', false, true)).toEqual({
+		position: 'bottom-left',
+		offset: {
+			bottom: 'calc(var(--dock-h, 0px) + var(--enc-space-xs))',
+			left: `calc(var(--enc-rail-w, 0px) + max(var(--enc-space-xl), (${col} - var(--enc-size-content)) / 2))`,
+			right: 'var(--enc-space-sm)'
+		},
+		width: `min(${col} - var(--enc-space-sm) * 2, var(--enc-size-phone) * 1.3)`
+	});
+	// The side panel narrows the page column, so the content's lead (and the toast's room) leaves it out too.
+	const sided = toasterPlace('dock', true, true);
+	expect(sided.offset.left).toContain('(100% - var(--enc-rail-w, 0px) - var(--enc-size-panel))');
+	expect(sided.width).toContain('(100% - var(--enc-rail-w, 0px) - var(--enc-size-panel))');
 });

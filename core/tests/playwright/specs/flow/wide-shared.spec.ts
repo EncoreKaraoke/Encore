@@ -43,6 +43,24 @@ test('AT-W-05: a confirm asks in its row, Cancel and yes share one top and heigh
 	await expect(row).toBeFocused();
 });
 
+test('AT-W-05: one ask at a time; a second row’s ask puts the first row back', async ({ world }) => {
+	const page = await world.openPhone('Sam');
+	// Theo's world with a login (kept), so You shows Log out under Leave.
+	await page.setViewportSize({ width: 1180, height: 820 });
+	await page.goto('/you?at=theo&state=login');
+	await expect(page.locator('[data-region="top-band"]')).toBeVisible({ timeout: 15_000 });
+	const leave = page.locator('button.setr', { hasText: en.confirm.leave.yes });
+	const logout = page.locator('button.setr', { hasText: en.confirm.logout.yes });
+	const pair = page.locator('[data-region="confirm-pair"]');
+	await leave.click();
+	await expect(pair).toContainText(en.confirm.leave.title);
+	await logout.click();
+	await expect(pair).toHaveCount(1);
+	await expect(pair).toContainText(en.confirm.logout.title);
+	await expect(leave).toBeVisible();
+	await expect(pair.locator('[data-cancel]')).toBeFocused();
+});
+
 test('AT-W-06: a toast shows in one slot just above the band at the centre’s left edge, at most 24rem wide', async ({
 	world
 }) => {

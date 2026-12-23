@@ -2,6 +2,11 @@
   Cancel · yes", one height and top for both buttons, the question wrapping and never clipped. Focus goes to Cancel,
   which (or Escape) puts the row back. The yes works as S-06's confirm does: busy until the server answers, a
   `locked` reject hands over to C-24, a refusal the page already shows just closes it, any other says Couldn't save. -->
+<script lang="ts" module>
+	/** One ask at a time, as the sheet was: a new pair puts the open one's row back (unless its yes is waiting). */
+	let open: (() => void) | null = null;
+</script>
+
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
@@ -27,9 +32,15 @@
 	let busy = $state(false);
 	let failed = $state<string | null>(null);
 	onMount(() => {
+		open?.();
+		const mine = () => no();
+		open = mine;
 		cancel?.focus();
 		// wide.md §4: the ask scrolls into view.
 		row?.scrollIntoView({ block: 'nearest' });
+		return () => {
+			if (open === mine) open = null;
+		};
 	});
 
 	async function yes(): Promise<void> {
