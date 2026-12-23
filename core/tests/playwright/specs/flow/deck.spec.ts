@@ -8,8 +8,8 @@ import { expectOfflineTap, toastSaying } from '../../world/toast';
 import type { Moment } from '$lib/server/dev/fixture-registry';
 
 const DECK = '[data-turn-screen="deck"]';
-/** The Now bar's line 2 for a place in the line (`nowbar.you3rd`): "You're 3rd · 10 min", its separator unbreakable. */
-const PLACE = /You're \d+(st|nd|rd|th)\s·\s\d+ min/;
+/** The Now bar's line 2 for a place in the line (`nowbar.inLine`, NG-037): "You're 3rd · in 2 songs", after the singer. */
+const PLACE = /You're \d+(st|nd|rd|th)\s·\sin \d+ songs?/;
 
 /** Sam's phone on `/turn`, every `cmd` op it sends recorded as it leaves its socket (kept across reloads). `before`
  *  runs ahead of the reload, so a socket route it sets takes the page's new socket. */

@@ -75,7 +75,7 @@ async function open(page: Page, url: string) {
 
 const sheet = (page: Page) => page.locator(SHEET);
 const tabs = (page: Page) => page.getByRole('navigation', { name: en.nav.label });
-const mine = (page: Page) => page.locator(BAR).getByRole('button', { name: /^You're singing\./ });
+const mine = (page: Page) => page.locator(BAR).getByRole('button', { name: /You're singing · \d+:\d\d left\./ });
 const handle = (page: Page) => page.locator(`${BAR} button.handle`);
 const sentOp = (sent: string[], op: string) => sent.some((m) => m.includes(`"op":"${op}"`));
 

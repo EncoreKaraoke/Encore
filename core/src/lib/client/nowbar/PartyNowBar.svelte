@@ -5,8 +5,11 @@
   (hintOf) shows once per phone for 8 s, remembered in `device.seenHints`; the beat ring keeps the song's tempo (D-26).
   shortcut: the room's song count for "again after 3 songs" is the recap's, which stays 0 until D-17 (ENC-API-055). -->
 <script module lang="ts">
+	import type { AfterMine } from './from-party';
 	/** The TV-lost answer, shared by every bar so a page change keeps it (a reload can't). */
 	let tvLost = { night: '', lost: false };
+	/** Your last turn on stage and the one after it (NG-037's "Nice one"), shared by every bar as `tvLost` is. */
+	let lastMine: AfterMine = { mine: '', after: '' };
 </script>
 
 <script lang="ts">
@@ -21,8 +24,6 @@
 	import { myStatusOf } from '$lib/party/derive';
 	import { connectionBanner, pillConnection } from '$lib/client/state/useConnectionBanner.svelte';
 	import { openDrawer, openSinging } from '$lib/client/shell/history.svelte';
-	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
-	import Skip from '$lib/components/enc/icons/Skip.svelte';
 	import { layout } from '$lib/client/layout.svelte';
 	import { deckTurnId } from '$lib/client/turn/PartyDeck.svelte';
 	import { ops } from '$lib/client/shell/session';
@@ -31,8 +32,10 @@
 	import NowBar from './NowBar.svelte';
 	import type { NowPillProps } from './NowPill.svelte';
 	import {
+		afterMineOf,
 		beatMsOf,
 		dotOf,
+		mySongOf,
 		hintOf,
 		hintPage,
 		nowViewOf,
@@ -207,18 +210,24 @@
 			(party.now?.singer.singerId === party.me?.singerId || party.me?.capabilities?.playback !== 'locked')
 	);
 
-	// #5495: the mini-bar's End asks first, as Singing's does (an event sheet, no history entry, AR-34).
-	const endSheet = lazySheet('end-song', () => import('$lib/components/enc/sheet/Confirm.svelte'));
-	let endOpen = $state(false);
-	const endMine = async (): Promise<void> => {
-		endOpen = false;
-		// `stale`: the song already moved on, which the bar already shows.
-		if (party.now)
-			ops()?.run(
-				{ op: 'play.end-mine', turnId: party.now.turnId },
-				{ refusalCopy: (code) => (code === 'stale' ? null : undefined) }
-			);
-	};
+	// NG-037's inputs. Your song in its intro counts down to its own start (D-37's `introUntil`). Your turn is never
+	// starting while another song still plays: the server starts it once that song ends, so `upAfter` stays unset.
+	// shortcut: no "You're up after this" until the server tells a turn's start before the song before it ends.
+	const mySong = $derived(mySongOf(me.place, party.lineOrder, party.turns, (id) => party.songView(id)?.title));
+	const yours = $derived(
+		!!party.now &&
+			!!party.me &&
+			(party.now.singer.singerId === party.me.singerId || party.now.partner?.singerId === party.me.singerId)
+	);
+	const justSang = $derived.by(() => {
+		const on = party.now?.turnId ?? null;
+		lastMine = afterMineOf(lastMine, on, yours);
+		return !!on && on === lastMine.after;
+	});
+	const introUntil = $derived(yours && party.now?.state === 'intro' ? party.now.introUntil : undefined);
+	const startsInSec = $derived(
+		introUntil ? Math.max(0, Math.ceil((Date.parse(introUntil) - nowMs) / 1000)) : undefined
+	);
 
 	const pill = $derived<NowPillProps | undefined>(
 		party.me
@@ -248,7 +257,9 @@
 					},
 					// G-23 (DL-BLD-205): Get ready opens the drawer on its On deck subpage.
 					...(onTurn ? {} : { onready: () => openDrawer('deck') }),
-					onend: () => void endSheet.load().then((s) => s && (endOpen = true)),
+					mySong,
+					justSang,
+					...(startsInSec !== undefined ? { startsInSec } : {}),
 					...(canPause ? { onpause: togglePause } : {}),
 					covered: !!page.state.singing,
 					party: partyName,
@@ -260,15 +271,3 @@
 </script>
 
 <NowBar tab={tab} pill={pill} party={partyName} waiting={!party.me} tabs={tabs} />
-{#if endSheet.component}
-	<endSheet.component
-		bind:open={endOpen}
-		title={t.confirm.endSong.title}
-		body={t.confirm.endSong.body(!!party.nextUp)}
-		confirmLabel={t.confirm.endSong.yes}
-		icon={Skip}
-		offline={connection === 'reconnecting'}
-		onconfirm={endMine}
-		oncancel={() => (endOpen = false)}
-	/>
-{/if}

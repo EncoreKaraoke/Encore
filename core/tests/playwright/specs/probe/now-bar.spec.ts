@@ -27,7 +27,7 @@ test.describe('previewed', () => {
 		await page.goto('/playlists');
 		// Ana waits behind Zed: her place is the server's (D-25).
 		await expect(page.locator(BAR)).toContainText(/You're (2nd|next)/);
-		await expect(body(page)).toHaveAccessibleName(/Open the line$/);
+		await expect(body(page)).toHaveAccessibleName(/Open Now$/);
 		await body(page).click();
 		await expect(page).toHaveURL(/\/line$/);
 		await expect(page.getByRole('dialog')).toBeVisible();

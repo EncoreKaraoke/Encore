@@ -23,8 +23,8 @@ async function watchShifts(page: Page): Promise<() => Promise<number>> {
 }
 
 const pillText = (page: Page) => page.locator(`${BAR} .nbpill .tx`).innerText();
-/** The pill's line 1, who's singing what ("Zed · sweet-caroline", or "Nobody's singing"). */
-const line1 = (page: Page) => page.locator(`${BAR} .nbpill .l1`).innerText();
+/** The pill's two lines, who's singing what (NG-037: "sweet-caroline" over "Zed · …", or "Nobody's singing"). */
+const line1 = pillText;
 
 test.describe('previewed', () => {
 	for (const [width, height] of [
@@ -70,8 +70,8 @@ test.describe('previewed', () => {
 			await step('queued');
 			await queueReady(bo, 'caroline');
 			await world.openTv();
-			await step('Zed singing', /^Zed\s· /);
-			await step('Bo singing', /^Bo\s· /);
+			await step('Zed singing', /(^|\n)Zed\s· /);
+			await step('Bo singing', /(^|\n)Bo\s· /);
 			await step('idle again', /^Nobody's singing/);
 			expect(await cls(), 'across the whole run').toBeLessThan(0.01);
 			await worker.stop();

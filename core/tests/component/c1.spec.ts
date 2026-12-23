@@ -5,6 +5,7 @@ import { startGallery, type Gallery } from '../playwright/world/gallery';
 import { quality, watchQuality, formatFailures } from '../parity/quality';
 import { PHASES, frameQuery, type FrameParams } from '$lib/gallery/enc/registry';
 import { en } from '$lib/copy/en';
+import { SEP } from '$lib/copy/sep';
 
 const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const SIZES = { phone: { width: 390, height: 844 }, wide: { width: 1280, height: 800 } } as const;
@@ -77,19 +78,24 @@ test('QA-08: every Now bar state passes in every phase with reduced motion on an
 	expect(found, found.join('\n')).toEqual([]);
 });
 
-test('C1 line 1 keeps "singer · song", with " · Paused" while paused, offline and while the TV reconnects', async ({
+test('C1 line 1 is the song playing now, with " · Paused" while paused, offline and while the TV reconnects', async ({
 	page
 }) => {
 	await openC1(page);
 	const want: [string, string][] = [
-		['browsing', n.line1('Theo', 'Mr Brightside')],
-		['paused', n.line1('Theo', 'Mr Brightside') + n.paused],
-		['offline-in-line', n.line1('Theo', 'Mr Brightside') + n.paused],
-		['tv-reconnecting', n.line1('Theo', 'Mr Brightside') + n.paused],
-		// #5495: your own song's mini-bar says it first.
-		['singing', en.turn.singing.tag],
-		['next', n.youreNext],
-		['duet', n.line1(n.duet('Theo', 'Priya'), 'Shallow')],
+		['browsing', 'Mr Brightside'],
+		['paused', 'Mr Brightside' + n.paused],
+		['offline-in-line', 'Mr Brightside' + n.paused],
+		['tv-reconnecting', 'Mr Brightside' + n.paused],
+		// NG-037: your song is the song playing; You're next never replaces the one that plays.
+		['singing', 'Valerie'],
+		['next', 'Mr Brightside'],
+		['next-song', 'Zombie'],
+		['up-gap', 'Purple Rain'],
+		['after-mine', 'Toxic'],
+		['failed-playing', 'Dancing Queen'],
+		['failed-gap', 'Purple Rain'],
+		['duet', 'Shallow'],
 		['nobody', n.nobody],
 		['pre-setup', n.preParty]
 	];
@@ -98,31 +104,81 @@ test('C1 line 1 keeps "singer · song", with " · Paused" while paused, offline 
 
 test('C1 line 2 for each state, and each overlapping pair shows the higher one (DL-BLD-09)', async ({ page }) => {
 	await openC1(page);
+	const theo = (status: string) => `Theo${SEP}${status}`;
 	const want: [string, string][] = [
-		['browsing', n.notInLine],
-		['in-line', n.you3rd(3, 10)],
-		// G-18 §5 (#3121): over a song, You're next is line 1 and line 2 says whose song it follows.
-		['next', n.afterSong('Theo')],
-		['singing', n.singingSong('Valerie', '2:14')],
+		['browsing', theo(n.notInLine)],
+		['in-line', theo(n.inLine(3, 2))],
+		['next', theo(n.nextSong(''))],
+		['singing', n.singingLeft('2:14')],
+		// NG-037's table: the singer, then your status.
+		['next-song', `Priya${SEP}${n.nextSong('Purple Rain')}`],
+		['up-gap', n.upStarts(8)],
+		['after-mine', `Lee${SEP}${n.niceOne('Jolene', 6)}`],
+		// A next song that can't be made says the line row's words; "Couldn't play" is the gap's, after it failed on stage.
+		['failed-playing', `Maya${SEP}${n.cantMake}`],
+		['failed-gap', n.failedKept],
+		['duet', `${n.duet('Theo', 'Priya')}${SEP}${n.notInLine}`],
 		// #5195: Nobody's singing is the whole bar.
 		['nobody', ''],
 		['pre-setup', n.setupToFix(2)],
 		['pre-ready', n.readyToStart],
-		['out', n.outKept],
+		['out', theo(n.outKept)],
 		// #4080: the banner says Reconnecting and Connected; the bar keeps only your place.
-		['offline', ''],
-		['offline-in-line', en.state.conn.pillPlace(3)],
+		['offline', 'Theo'],
+		['offline-in-line', theo(en.state.conn.pillPlace(3))],
 		['tv-reconnecting', n.tvReconnecting],
-		['back', n.you3rd(3, 10)],
-		['pair-offline-tv', en.state.conn.pillPlace(3)],
+		['back', theo(n.inLine(3, 2))],
+		['pair-offline-tv', theo(en.state.conn.pillPlace(3))],
 		['pair-offline-singing', ''],
 		['pair-tv-singing', n.tvReconnecting],
 		['pair-tv-next', n.tvReconnecting],
-		['pair-singing-next', n.singingSong('Valerie', '2:14')],
+		['pair-singing-next', n.singingLeft('2:14')],
 		// G-18 §5: before the party, the setup line wins over your place.
 		['pair-in-line-pre', n.setupToFix(2)]
 	];
 	for (const [id, text] of want) expect(await seen(page, id, 'l2'), id).toBe(text);
+});
+
+test('NG-037 rule 5: the bar is highlighted only when its content is your song', async ({ page }) => {
+	await openC1(page);
+	for (const id of ['singing', 'up-gap', 'failed-gap'])
+		await expect(state(page, id).locator('.pill'), id).toHaveAttribute('data-mine', '');
+	for (const id of ['browsing', 'next', 'next-song', 'after-mine', 'failed-playing', 'nobody'])
+		await expect(state(page, id).locator('.pill'), id).not.toHaveAttribute('data-mine', /.*/);
+});
+
+test('AT-SH-04: at 360 a long title ellipsizes and "Couldn\'t play · spot kept" reads in full', async ({ page }) => {
+	await openC1(page);
+	await page.setViewportSize({ width: 360, height: 780 });
+	const s = state(page, 'failed-long');
+	await s.scrollIntoViewIfNeeded();
+	const l1 = await s.locator('.l1').evaluate((el) => el.scrollWidth > el.clientWidth);
+	expect(l1, 'line 1 is cut').toBe(true);
+	expect(await seen(page, 'failed-long', 'l2')).toBe(n.failedKept);
+	const st = s.locator('.l2 .st');
+	expect(await st.evaluate((el) => el.scrollWidth <= el.clientWidth), 'the status is whole').toBe(true);
+});
+
+// NG-037's new states, as seen: the gap with your turn starting, Nice one, and the two failed ones at 390; the long
+// failed title at 360. The tube moves, so it's masked.
+test.describe('NG-037 bar baselines', () => {
+	const shot = (page: Page, id: string) =>
+		expect(state(page, id).locator('.pill')).toHaveScreenshot(`c1-bar-${id}.png`, {
+			animations: 'disabled',
+			mask: [state(page, id).locator('.prog')]
+		});
+	for (const id of ['up-gap', 'after-mine', 'failed-playing', 'failed-gap'])
+		test(`${id} at 390`, async ({ page }) => {
+			await openC1(page, { reduceMotion: true });
+			await state(page, id).scrollIntoViewIfNeeded();
+			await shot(page, id);
+		});
+	test('failed-long at 360', async ({ page }) => {
+		await openC1(page, { reduceMotion: true });
+		await page.setViewportSize({ width: 360, height: 780 });
+		await state(page, 'failed-long').scrollIntoViewIfNeeded();
+		await shot(page, 'failed-long');
+	});
 });
 
 test('C1 right side: Clap while a song plays, Get ready when next, and no Clap while Offline or TV reconnecting', async ({
@@ -143,11 +199,16 @@ test('C1 right side: Clap while a song plays, Get ready when next, and no Clap w
 	])
 		await expect(state(page, id).getByRole('button', { name: /^Clap/ }), id).toHaveCount(0);
 	await expect(state(page, 'pair-tv-next').getByRole('button', { name: n.getReady })).toHaveCount(0);
-	// #5495: the singer's mini-bar has End; the duet partner's and an offline one's don't.
-	const end = { name: en.room.playback.endSong, exact: true };
-	await expect(state(page, 'singing').getByRole('button', end)).toBeVisible();
-	await expect(state(page, 'singing-partner').getByRole('button', end)).toHaveCount(0);
-	await expect(state(page, 'pair-offline-singing').getByRole('button', end)).toHaveCount(0);
+	// NG-037 rule 4: your song has Pause, never End (End stays in the Singing sheet); offline there is none.
+	const pause = { name: en.room.playback.pause, exact: true };
+	await expect(state(page, 'singing').getByRole('button', pause)).toBeVisible();
+	await expect(state(page, 'pair-offline-singing').getByRole('button', pause)).toHaveCount(0);
+	await expect(state(page, 'singing').getByRole('button', { name: en.room.playback.endSong })).toHaveCount(0);
+	// The gap: your song in its intro or failed has no button; a failed next song over another keeps Clap.
+	for (const id of ['up-gap', 'failed-gap'])
+		await expect(state(page, id).locator('.end, .ready, .clap'), id).toHaveCount(0);
+	await expect(state(page, 'failed-playing').getByRole('button', { name: en.cheer.clapFor('Maya') })).toBeVisible();
+	await expect(state(page, 'next-song').getByRole('button', { name: n.getReady })).toBeVisible();
 });
 
 test("#2991: at 320 the handle's 44 px target never takes a tap on Get ready or Clap", async ({ page }) => {
@@ -188,16 +249,19 @@ test('C-NOW-05: the pill is one button named by both lines, the handle names a n
 }) => {
 	await openC1(page);
 	const exact = true;
+	const inLine = `Theo${SEP}${n.inLine(3, 2)}`;
 	await expect(
-		state(page, 'in-line').getByRole('button', { name: n.pillAria('Theo', 'Mr Brightside', n.you3rd(3, 10)), exact })
+		state(page, 'in-line').getByRole('button', { name: n.pillAria('Mr Brightside', inLine, n.openNow), exact })
 	).toBeVisible();
 	await expect(
 		state(page, 'paused').getByRole('button', {
-			name: n.pillAria('Theo', 'Mr Brightside' + n.paused, n.you3rd(3, 10)),
+			name: n.pillAria('Mr Brightside' + n.paused, inLine, n.openNow),
 			exact
 		})
 	).toBeVisible();
-	await expect(state(page, 'nobody').getByRole('button', { name: n.pillAriaNobody(''), exact })).toBeVisible();
+	await expect(
+		state(page, 'nobody').getByRole('button', { name: n.pillAria(n.nobody, '', n.openNow), exact })
+	).toBeVisible();
 	await expect(
 		state(page, 'new-dot').getByRole('button', { name: n.handleAria + n.newReason(n.dot.lock('Alex', 1, false)) })
 	).toBeVisible();
@@ -212,11 +276,11 @@ test('C-NOW-05: the pill is one button named by both lines, the handle names a n
 	await expect(state(page, 'bar-singing').getByRole('navigation')).toHaveCount(1);
 });
 
-test('C-NOW-01: each pill line is one line then "…"', async ({ page }) => {
+test('C-NOW-01: line 1 and the singer are one line then "…" (the status never is, NG-056)', async ({ page }) => {
 	// One line is cut where it runs out (#5806): laid out on one line, with text-overflow's "…", not a clamp's.
 	await openC1(page);
-	for (const sel of ['.l1', '.l2']) {
-		const one = await state(page, 'tv-reconnecting')
+	for (const sel of ['.l1', '.l2 .lead']) {
+		const one = await state(page, 'long-name')
 			.locator(sel)
 			.evaluate((el) => {
 				const r = document.createRange();
@@ -290,7 +354,9 @@ test('QA-08 keyboard: Tab goes handle, pill, Clap', async ({ page }) => {
 	const s = state(page, 'browsing');
 	await s.getByRole('button', { name: n.handleAria }).focus();
 	await page.keyboard.press('Tab');
-	await expect(s.getByRole('button', { name: n.pillAria('Theo', 'Mr Brightside', n.notInLine) })).toBeFocused();
+	await expect(
+		s.getByRole('button', { name: n.pillAria('Mr Brightside', `Theo${SEP}${n.notInLine}`, n.openNow) })
+	).toBeFocused();
 	await page.keyboard.press('Tab');
 	await expect(s.getByRole('button', { name: en.cheer.clapFor('Theo') })).toBeFocused();
 });
