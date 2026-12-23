@@ -71,9 +71,6 @@ export const room = {
 		showNightOn: 'On the TV now',
 		showNightFailed: "Couldn't show it · Try again"
 	},
-	shell: {
-		areasNav: 'Room settings areas'
-	},
 	// C-04 TV look: lyrics; the title is the area row's (`room.areas.lyrics`), Saved is C-05's `room.behind.savedOnTv`
 	tvLyrics: {
 		styleHead: 'How the words light up',

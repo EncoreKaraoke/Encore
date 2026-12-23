@@ -162,7 +162,7 @@
 		}
 	}
 	/* A tablet centres the page two phones wide (app.css `.scr>.bd` over 37.5em). */
-	@media (width > 37.5em) {
+	@media (width >= 37.5em) {
 		.crates {
 			padding-inline: max(var(--enc-space-xl), (100% - var(--enc-size-phone) * 2) / 2);
 		}

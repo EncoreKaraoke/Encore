@@ -155,7 +155,7 @@
 		border-radius: var(--enc-radius-md);
 		background: var(--enc-color-surface-bar);
 	}
-	@media (width > 37.5em) {
+	@media (width >= 37.5em) {
 		.nbwait {
 			width: min(100%, calc(var(--enc-size-phone) * 1.6));
 			margin-inline: auto;

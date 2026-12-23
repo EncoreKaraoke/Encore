@@ -218,7 +218,7 @@
 		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-xl);
 		min-width: 0;
 	}
-	@media (width > 37.5em) {
+	@media (width >= 37.5em) {
 		.crate {
 			--colw: calc(var(--enc-size-phone) * 2);
 			padding-inline: max(var(--enc-space-xl), (100% - var(--colw)) / 2);
@@ -311,7 +311,7 @@
 		list-style: none;
 	}
 	/* Wider than a phone, song lists go two-up (WIDE.md, ENC-WIDE-004). */
-	@media (width > 37.5em) {
+	@media (width >= 37.5em) {
 		.rows {
 			grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--enc-size-phone) * 0.9)), 1fr));
 			gap: var(--enc-space-2xs) var(--enc-space-md);

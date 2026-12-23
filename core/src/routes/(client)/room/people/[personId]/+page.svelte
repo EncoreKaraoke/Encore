@@ -210,7 +210,7 @@
 	.chip {
 		overflow-wrap: anywhere;
 	}
-	/* The chip sits up under Back and the title (§3), in the split view too, as the prototype's `.mehead`. */
+	/* The chip sits up under Back and the title (§3), as the prototype's `.mehead`. */
 	.chip {
 		margin-top: calc(var(--enc-space-md) * -1);
 	}

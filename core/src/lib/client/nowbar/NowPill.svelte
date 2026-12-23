@@ -547,7 +547,7 @@
 		display: none;
 	}
 	/* Tablet: the pill centred in the tab bar's column, 1.6 phones wide. */
-	@media (width > 37.5em) {
+	@media (width >= 37.5em) {
 		.nbpill {
 			width: min(100%, calc(var(--enc-size-phone) * 1.6));
 			margin-inline: auto;
