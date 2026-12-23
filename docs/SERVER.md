@@ -2236,9 +2236,11 @@ are PR 3 ([FRONTEND.md](FRONTEND.md#your-night)); the TV's come later. `src/lib/
   take them from `rememberedFor` (`songs/remembered.ts`): the `song_prefs` row you saved for the song, else the
   newest finished performance's, else key 0 and the room's guide. `PUT /api/me/songs/{mediaId}/prefs` saves
   exactly `{ keyShift, guideLevel }`: an integer within ±`MAX_KEY_SHIFT`, and `null` or a level
-  `clampGuideLevel` keeps as it is. Only a song the library holds is taken. A row has one owner, like a playlist:
-  a kept phone's is the person's, so every phone of theirs reads it; a guest's is tonight's singer's, and Keep me
-  moves it to the person (`linkRows`). Delete me and the guest prune take it by foreign key, a merge moves it, and
+  `clampGuideLevel` keeps as it is. Only a song the library holds is taken, checked before the body, so an
+  unknown id is 404 whatever is sent (XR-API-04). A row has one owner, like a playlist: a kept phone's is the
+  person's, so every phone of theirs reads it; a guest's is tonight's singer's, and Keep me moves it to the person
+  (`linkRows`). With Keep off it is still saved, under tonight's singer: setting a key is an explicit act, not the
+  history Keep governs. Delete me and the guest prune take it by foreign key, a merge moves it, and
   the export lists it as `songSettings`, by title.
 - **Place.** `nights.place` is written when the night's row is made, and `nights.cheers_unit` is `'people'`.
   shortcut: rooms have no name (no 03 §3 item adds `rooms.name`), so `place` is null and every night reads the copy

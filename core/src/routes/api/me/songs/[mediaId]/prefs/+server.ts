@@ -8,11 +8,12 @@ import { asHistoryCaller, BAD, readBody } from '$lib/server/nights/http';
 
 export const PUT: RequestHandler = (event) =>
 	asHistoryCaller(event, 'write', async (app, { owner }) => {
-		const body = await readBody(event.request);
-		if (body === BAD || !isSongPrefs(body)) return apiFail(400, 'bad_request');
-		// Only a song the library holds, so a caller can't fill the table with ids that name nothing.
+		// Only a song the library holds, so a caller can't fill the table with ids that name nothing. First, so an
+		// unknown song is 404 whatever the body (XR-API-04).
 		const mediaId = event.params.mediaId!;
 		if (!app.mediaById.has(mediaId)) return apiFail(404, 'not_found');
+		const body = await readBody(event.request);
+		if (body === BAD || !isSongPrefs(body)) return apiFail(400, 'bad_request');
 		const prefs: SongPrefs = { keyShift: body.keyShift, guideLevel: body.guideLevel };
 		app.nights.prefs.set(owner, mediaId, prefs, app.now());
 		return apiOk(prefs);
