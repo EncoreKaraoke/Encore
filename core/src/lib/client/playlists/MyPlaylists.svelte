@@ -20,6 +20,7 @@
 	import { ownerOf } from './cache';
 	import { openPlaylistName } from '$lib/client/shell/history.svelte';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
+	import DiscoverBack from '$lib/client/wide/DiscoverBack.svelte';
 	import { focusOnArrival } from '$lib/client/shell/focus';
 
 	const p = t.playlist.list;
@@ -54,6 +55,7 @@
 
 <main data-screen="G-12" class="g12">
 	<div class="top" data-region="page-header">
+		<DiscoverBack />
 		<h1 tabindex="-1">{p.title}</h1>
 	</div>
 	<ScreenBanner />

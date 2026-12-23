@@ -168,8 +168,7 @@ test.describe('previewed', () => {
 	});
 
 	test('#2981: on Discover at 320, the banner and the waiting line come and go with CLS < 0.01', async ({ world }) => {
-		// shortcut: #5854, the dock grows under the banner and Add changes size offline; drop this once it is fixed.
-		test.fail(true, '#5854');
+		// #5854: the banner floats over the shelves, so it moves nothing.
 		test.setTimeout(120_000);
 		const { page, worker } = await withTurn(world, 'Ana');
 		await page.setViewportSize({ width: 320, height: 640 });
