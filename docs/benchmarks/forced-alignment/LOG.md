@@ -10188,3 +10188,47 @@ when a silent run of at least 0.75 s sits inside its first 2 words with at most 
 simulation it moves `blind` lines within ±500 ms from 91.84% to 92.65% and gross lines from 19 to 18, with
 no line worse past 2 s and no added time.
 
+## No-timings starts from the stem envelope (#6069, #6096, #6100, #6101) (2026-12-23)
+
+Four repairs on a claim-less decode on a stem (docs/arch/04-alignment.md §10.1), each with a control:
+#6069 moves a start off a borrowed tail, #6096 times all-vocalise lines on the stem's sung phrases, #6100
+anchors a vocalise block with surplus phrases to the line after it, and #6101 snaps a quiet lead to the first
+sustained sung frame. A job whose text arrived timed never reaches them.
+
+**End to end, 22 scored songs plus tfr-chosen, CPU, htdemucs first-pass vocals** (the #6015 gate's stems),
+`e2e.py --level run_align --modes all,wrongtext+ownclock`, every arm on the same code with the controls
+switched, and the rows with #6101 on its final rule (`results/cpu22-envraw-run_align.json` is all four off, `results/cpu22-env-run_align.json` all on):
+
+| `blind`, 994 scored lines | within ±500 ms | over 2 s |
+| --- | --- | --- |
+| all four off (reproduces `555efb7`) | 916 (92.15%) | 25 |
+| #6069 alone | 927 (93.26%) | 23 |
+| #6096 alone, as first specified (front phrases) | 922 (92.76%) | 20 |
+| #6069 + #6096 | 931 (93.66%) | 19 |
+| #6069 + #6096 + #6100 | 932 (93.76%) | 18 |
+| #6069 + #6096 + #6101 | 938 (94.37%) | 18 |
+| **all four** | **939 (94.47%)** | **17** |
+
+In every arm no line on any song got worse past 2 s, unscored tfr-chosen included. All 759 non-`blind`
+cases publish the same onset digest as the control, and all 460 wrong texts are refused.
+
+- **#6069** moved 13 lines, all better.
+- **#6096 needs to run after the ends pass.** The first run placed it before: Ridgway L40 went from −40.25 to
+  −53.26 s and lone vocalise lines landed about 0.6 s early, because the window opened on the line before's
+  unheld end. After the ends pass the window opens at that line's sung end.
+- **#6100** moved one line on htdemucs, Ridgway L40 (−40.20 → −0.06 s). On Kim's vocals it is what fixes Pure
+  Mids L8-L11: there the window opens while L7 is still sung, holds 5 phrases for 4 lines, and the front
+  order puts every line one phrase early (−4.45 to −6.37 s). Anchored, all four land within 0.3 s.
+- **#6101** moved the same 17 lines on #6069 + #6096 and on the other three: 14 better, among them Quentin Hannappe L9, L13, L23
+  and L26, Explosive Ear Candy L27 and L38 and LUNABLIND L21 into ±500 ms, and Avercage L12 from −2.34 to
+  −1.81 s. 3 got worse and all stay within ±500 ms (Avercage L11 0.05 → 0.30, Cortez L8 0.07 → 0.22, The
+  Rinn L40 0.02 → 0.39 s), which is the proposal's prediction line for line. A first build required the
+  onset to come before the second word STARTS, so word 1 never crossed word 2. That left Explosive Ear Candy
+  L27 and L38, whose onset sits inside word 2 (+4 lines instead of +7). The shipped rule allows an onset up
+  to word 2's end, and the first two words then share the span up to it.
+
+**Kim's vocals (context for #6082, parked).** On the #6015 gate's Kim stems, 992 published lines: all off
+928 (93.55%) and 12 over 2 s; #6069 + #6096 938 (94.56%) and 12, the #6094 simulation exactly; all four 945
+(95.26%) and 8 (run before the #6101 fix above). Per song, Kim is still worse than htdemucs on 5 songs by 1
+to 2 lines, so #6082 is parked (#6082).
+
