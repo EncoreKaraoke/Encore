@@ -16,6 +16,7 @@ import { activeRoomCode, PIN_PHASE } from './join';
 import { trackMedia } from './media';
 import { DEMO_LIBRARY, seedDemoLibrary, seedMadeLibrary, seedYoutubeSongs, type DemoTrack as SeedTrack } from './seed';
 import { SEL } from './selectors';
+import { settleShellOnResize } from './shell-resize';
 import { soundOn } from './sound-on';
 import { en } from '$lib/copy/en';
 
@@ -133,6 +134,10 @@ export const test = base.extend<{
 	baseURL: async ({ world }, use) => {
 		await use(world.baseURL);
 	},
+	page: async ({ page }, use) => {
+		settleShellOnResize(page);
+		await use(page);
+	},
 
 	world: async ({ browser, coreEnv, demoLibrary, madeSongs, madeTags, youtubeSongs, startParty }, use, testInfo) => {
 		const mediaDir = mkdtempSync(join(tmpdir(), 'enc-media-'));
@@ -148,6 +153,13 @@ export const test = base.extend<{
 		// stays live, its socket retrying a core that is gone. #3534: a probe shard's TV met 100-odd such pages and its
 		// frame guard (D-48) took the slow frames for the extra's and turned it off before the spec saw it.
 		const before = new Set(browser.contexts());
+		// Every page this test opens, a spec's own `browser.newContext` included, resizes across 64em safely.
+		const newContext = browser.newContext.bind(browser);
+		browser.newContext = async (o) => {
+			const context = await newContext(o);
+			context.on('page', settleShellOnResize);
+			return context;
+		};
 		const newPage = async (b: Browser, viewport: { width: number; height: number }) => {
 			const context = await b.newContext({ viewport, baseURL: core.baseURL });
 			const page = await context.newPage();
@@ -286,6 +298,7 @@ export const test = base.extend<{
 				.close()
 				.catch(() => {});
 		for (const context of browser.contexts()) if (!before.has(context)) await context.close().catch(() => {});
+		browser.newContext = newContext;
 		// `core.stop()` removes its own DATA_DIR. The media dir is ours, and it is the expensive one: four 689KB
 		// library WAVs plus whatever the fake worker published (instrumental, vocals, sometimes a guide mix, ~689KB
 		// each), so ~3-5MB per test. Leaving these behind filled this machine's disk mid-session — 1101 orphaned

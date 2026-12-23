@@ -1023,10 +1023,10 @@ test('a refused stems-upgrade leaves the key, range, vocals and instrumental unt
 			songProfile: profile as unknown as Media['songProfile']
 		})
 	);
-	// With no settings the upgrade resolves to roformer:bs-roformer-1297 (rank 35) — the SAME pairing already
-	// published, which does not strictly outrank itself, so markMediaReady refuses it.
+	// With no settings the upgrade resolves to melband:melband-kim-vocal-2 (rank 35) — a TIE with the pairing already
+	// published, which does not strictly outrank it, so markMediaReady refuses it.
 	const job = jobs.enqueue('m1', 'stems-upgrade', 0, T0);
-	hub.handle({ type: 'worker:hello', workerId: 'w1', capabilities: ['stems:roformer'], concurrency: 1, version: '1' });
+	hub.handle({ type: 'worker:hello', workerId: 'w1', capabilities: ['stems:melband'], concurrency: 1, version: '1' });
 	hub.handle({ type: 'job:accept', workerId: 'w1', jobId: job.id });
 	hub.handle({
 		type: 'job:complete',
@@ -1051,7 +1051,7 @@ test('a refused stems-upgrade leaves the key, range, vocals and instrumental unt
 
 test('an ACCEPTED stems-upgrade DOES swap the artifacts (the guard is not over-eager)', () => {
 	const { hub, jobs, mediaById } = harness();
-	// Published at the BOTTOM (demucs htdemucs, rank 10), so the default roformer upgrade outranks it and is accepted.
+	// Published at the BOTTOM (demucs htdemucs, rank 10), so the default Mel-Band upgrade outranks it and is accepted.
 	mediaById.set(
 		'm1',
 		media('m1', {
@@ -1061,7 +1061,7 @@ test('an ACCEPTED stems-upgrade DOES swap the artifacts (the guard is not over-e
 		})
 	);
 	const job = jobs.enqueue('m1', 'stems-upgrade', 0, T0);
-	hub.handle({ type: 'worker:hello', workerId: 'w1', capabilities: ['stems:roformer'], concurrency: 1, version: '1' });
+	hub.handle({ type: 'worker:hello', workerId: 'w1', capabilities: ['stems:melband'], concurrency: 1, version: '1' });
 	hub.handle({ type: 'job:accept', workerId: 'w1', jobId: job.id });
 	hub.handle({
 		type: 'job:complete',
@@ -1073,7 +1073,7 @@ test('an ACCEPTED stems-upgrade DOES swap the artifacts (the guard is not over-e
 
 	const m = mediaById.get('m1')!;
 	expect(m.instrumentalRef).toBe('derived/stems/m1-instrumental-UPGRADE.flac'); // upgraded
-	expect(m.separator).toEqual({ engine: 'roformer', model: 'bs-roformer-1297' }); // and recorded
+	expect(m.separator).toEqual({ engine: 'melband', model: 'melband-kim-vocal-2' }); // and recorded
 });
 
 // The room's downward-only quality ceiling must reach dispatch: the hub folds resolveProcessSeparator over the

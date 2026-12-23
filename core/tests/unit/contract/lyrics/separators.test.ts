@@ -130,9 +130,9 @@ describe('the MLX melband engine (#3965)', () => {
 	const melband = { engine: 'melband', model: 'melband-kim-vocal-2' };
 	const roformer = { engine: 'roformer', model: 'bs-roformer-1297' };
 
-	it('is a live pairing routed by the capability only a Mac with mlx-audio advertises', () => {
+	it('is a live pairing routed by the capability a worker with the torch zoo advertises (#6015)', () => {
 		expect(isLiveSelectable(melband.engine, melband.model)).toBe(true);
-		expect(getEngine('melband')!.capability).toBe('stems:melband-mlx');
+		expect(getEngine('melband')!.capability).toBe('stems:melband');
 		// Not re-measured through the worker yet (#3955), so its cost may not be cited as evidence.
 		expect(separatorCost(melband.engine, melband.model)!.provenance).toBe('estimated');
 	});

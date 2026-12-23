@@ -254,6 +254,8 @@ test('flow 02, offline: the shelves stay, and Add waits on the phone until the c
 }) => {
 	test.setTimeout(180_000);
 	const { worker, sam, titles } = await discover(world, { busy: true });
+	// The room first: dropped before its snapshot, the phone can't keep an Add, and says Reconnecting instead.
+	await expect(sam.locator('[data-region="nowbar"] .nbwait')).toHaveCount(0, { timeout: 15_000 });
 	await sam.context().setOffline(true);
 	await expect(sam.locator('[data-region="conn-banner"]')).toContainText('Reconnecting…', { timeout: 6_000 });
 	await expect(sam.locator(`${SHELF} [data-song-card="tile"]`)).toHaveCount(3);

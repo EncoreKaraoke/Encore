@@ -245,7 +245,8 @@ export class WorkerHub {
 			trailJson: (jobId, reported) => this.#trailJson(jobId, reported),
 			failureSinks: () => this.#failureSinks(),
 			emitStatus: (job) => this.#emitStatus(job),
-			dispatch: () => this.dispatch()
+			dispatch: () => this.dispatch(),
+			canTake: (job) => !this.held(job)
 		});
 	}
 
@@ -758,6 +759,7 @@ export class WorkerHub {
 				if (!a.ok) console.warn(`[hub] worker ${msg.workerId} refused its saved settings: ${a.error ?? 'no reason'}`);
 			});
 		this.#retellOnFleetChange(before);
+		if (this.#processSettings()?.enqueueUpgrade) this.#completions.queueMissedUpgrades();
 		this.dispatch();
 	}
 

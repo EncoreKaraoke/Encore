@@ -288,6 +288,7 @@ export const JOB_EVENTS = [
 	'FAIL', // queued|running → failed: attempts exhausted / non-retryable (terminal ❌)
 	'CANCEL', // any non-terminal → canceled: song removed before finish (terminal)
 	'RECOVER', // assigned|running → queued: boot recovery re-queues an interrupted attempt
+	'YIELD', // assigned|running → queued: a background upgrade gives its slot to a live pick (no attempt burned)
 	'REPRIORITIZE' // queued|assigned|running → same: lower scheduling priority, no status change
 ] as const;
 export type JobEvent = (typeof JOB_EVENTS)[number];

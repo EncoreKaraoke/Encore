@@ -22,7 +22,7 @@ import {
 
 const T0 = 1_700_000_000_000;
 const MAC = ['stems', 'stems:melband-mlx', 'align'];
-const LINUX = ['stems', 'stems:roformer', 'align'];
+const LINUX = ['stems', 'stems:roformer', 'stems:melband', 'align'];
 const STEMS = { jobType: 'stems', pinEngine: null, pinModel: null } as const;
 const on = (capabilities: string[], over: { overridden?: boolean; maxQualityRank?: number | null } = {}) => ({
 	capabilities,
@@ -147,6 +147,33 @@ test('a non-Mac worker is sent htdemucs as before, and its roformer upgrade is s
 	expect([r.params.engine, r.params.model]).toEqual(['demucs', 'htdemucs']);
 	expect(r.separator).toEqual({ engine: 'demucs', model: 'htdemucs' });
 	expect(r.queued).toContain('stems-upgrade');
+});
+
+test('no upgrade is queued when no connected worker can run it (#6071)', () => {
+	const r = separate(['stems', 'align']);
+	expect(r.separator).toEqual({ engine: 'demucs', model: 'htdemucs' });
+	expect(r.queued).toEqual(['align']);
+});
+
+test('the skipped upgrade is queued once a worker that can run it connects (#6077)', () => {
+	const h = harness({});
+	const join = (workerId: string, capabilities: string[]) =>
+		h.hub.handle({ type: 'worker:hello', workerId, capabilities, concurrency: 1, version: '1' });
+	const upgrades = () =>
+		h.jobs.listByStatus('queued', 'assigned', 'running').filter((j) => j.jobType === 'stems-upgrade');
+	const job = h.jobs.enqueue('m1', 'stems', 7, T0);
+	join('w1', ['stems', 'align']);
+	h.hub.handle({ type: 'job:accept', workerId: 'w1', jobId: job.id });
+	h.hub.handle(complete('w1', job.id));
+	expect(upgrades()).toEqual([]);
+	// Another worker without the upgrade's capability changes nothing; one with it gets the upgrade.
+	join('w2', ['stems']);
+	expect(upgrades()).toEqual([]);
+	join('w3', LINUX);
+	expect(upgrades().map((j) => [j.mediaId, j.priority])).toEqual([['m1', 7]]);
+	// Queued once: a later hello does not queue it again.
+	join('w4', LINUX);
+	expect(upgrades()).toHaveLength(1);
 });
 
 test("a Mac worker's own stems model override keeps it off melband", () => {

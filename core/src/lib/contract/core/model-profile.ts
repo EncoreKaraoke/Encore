@@ -57,9 +57,11 @@ export const DEFAULT_MODEL_PROFILE: ModelProfile = {
 	stems: {
 		engine: DEFAULT_ENGINE,
 		model: DEFAULT_MODEL,
-		upgradeEngine: 'roformer',
-		upgradeModel: 'bs-roformer-1297',
-		autoUpgrade: false,
+		// Mel-Band Kim after htdemucs (#6015): 17.44 dB against 14.80, MIT weights, half roformer's time. On by
+		// default; it gives a live pick its slot (`Dispatcher.#yieldUpgrades`), and the admin can switch it off.
+		upgradeEngine: 'melband',
+		upgradeModel: 'melband-kim-vocal-2',
+		autoUpgrade: true,
 		concurrency: 0
 	},
 	align: { mode: 'word', aligner: 'HUBERT_ASR_LARGE', asrModel: DEFAULT_ASR_MODEL, asrCompute: 'auto' },

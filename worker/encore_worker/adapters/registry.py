@@ -153,6 +153,27 @@ SPECS: tuple[SeparatorSpec, ...] = (
             "Re-measured end to end on a Mac by #3955 before core prefers it."
         ),
     ),
+    SeparatorSpec(
+        token="melband-kim-vocal-2",
+        label="Mel-Band RoFormer (Kim Vocal 2, torch)",
+        architecture=Architecture.MDXC,
+        runtime=Runtime.SUBPROCESS,
+        capability="stems:melband",
+        weights="KimberleyJSN/melbandroformer@ac9b0614ab3cd7f77219e18ba494dfd93956c348",
+        # The zoo child's role check names the stems from the audio (`audiosep`), as for any zoo model.
+        stems=Stems(instrumental_suffix="(other)", vocals_suffix="(vocals)", measured=True),
+        rt_factor=3.778,
+        provenance=(
+            "aarch64 cpu, 8 cores: 868.3s for 229.79s audio "
+            "(docs/benchmarks/stem-separation/results-cpu-3songs.md: tfr-chosen)"
+        ),
+        note=(
+            "THE BACKGROUND UPGRADE off a Mac (#6015): 17.44 dB median instrumental SI-SDR against "
+            "htdemucs's 14.80, at half bs-roformer-1297's time and 60% of its RAM. Too slow to be live on "
+            "CPU. MIT weights, fetched pinned and sha256-checked (`adapters/melband_torch.py`), not through "
+            "the zoo's downloader."
+        ),
+    ),
     # `melband-zfturbo-vocals-v1` WAS REGISTERED HERE AND HAS BEEN REMOVED: it is a PASSTHROUGH on real
     # music, which only real music could show (docs/benchmarks/stem-separation/README.md, "Findings that came
     # out of running these"). Do not re-add it without a real-music measurement of non-zero extraction.

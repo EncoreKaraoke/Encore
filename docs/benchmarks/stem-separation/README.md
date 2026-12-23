@@ -331,7 +331,8 @@ power fraction.
 Listed so the gaps are visible rather than assumed closed.
 
 - `htdemucs_6s`: allowlisted, never run. All three songs through htdemucs, `htdemucs_ft`, roformer and a
-  torch Mel-Band Kim on an 8-core Linux CPU are in `results-cpu-3songs.md`.
+  torch Mel-Band Kim on an 8-core Linux CPU are in `results-cpu-3songs.md`, and Kim as the background
+  upgrade, end to end through core, in `results-6015-upgrade.md`.
 - Any CUDA, ROCm or Intel figure. Nothing in this document says what a GPU box does, and the MPS-versus-CPU
   gap above is a reason to expect the ordering to change on one.
 - `audiosep` (169-model UVR zoo), `instrumental_becruily`, and any ensemble — no runtime adapter yet.

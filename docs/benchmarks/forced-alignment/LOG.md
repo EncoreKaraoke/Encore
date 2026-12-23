@@ -10165,3 +10165,26 @@ unchanged, and tfr-chosen L34 still improves (−35.1 → −23.6 s, still gross
 (the proposal's cause 2), plus lead strays where word 2 is also off. That is Fix 2's work, a whisper-base
 clock on no-timings jobs.
 
+## The no-timings transcript clock (#6014 Fix 2): measured and dropped (2026-12-22)
+
+Fix 2 let a no-timings job take its claims from a whisper-base transcript of the stem: a run of 3 or more
+transcript words that match the sheet claims its line's start. End to end on the 22-song CPU run, it took 4
+songs off their sheet, because the claimed decode came out with words out of order, and it made 20 lines
+worse past 2 s. tfr-chosen L25, the gate's own line, is +0.93 s with or without the clock.
+
+**Why it cannot be fixed by filtering, offline on Jamendo.** Where a transcript line onset is more than 2 s
+from the blind decode, the transcript is the one that is wrong (more than 2 s off the truth):
+
+| transcript | wrong of the onsets >2 s from the decode |
+| --- | --- |
+| whisper-base | 18 of 19 |
+| cohere-transcribe-2.0 | 22 of 22 |
+| qwen3-asr-0.6b | 32 of 32 |
+
+Keeping only lines whose text is unique in the sheet, or only anchors in sheet order, still leaves 0 right
+against 3-4 wrong. So the transcript adds wrong claims exactly where the decode needs help, and Fix 2 is
+dropped; the branch is kept for reference only. The next step is proposed in #6069: repair a line's onset
+when a silent run of at least 0.75 s sits inside its first 2 words with at most 1.0 s sung before it. In
+simulation it moves `blind` lines within ±500 ms from 91.84% to 92.65% and gross lines from 19 to 18, with
+no line worse past 2 s and no added time.
+
