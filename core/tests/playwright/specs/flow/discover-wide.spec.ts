@@ -62,6 +62,18 @@ test('AT-W-21: Surprise me picks in place under the search row; Queue it adds it
 	await expect(page.locator('[data-sonner-toast]').first()).toBeVisible();
 });
 
+// The pick in place against a committed baseline (r6 `spot-surprise`): a fixed `?seed=` holds its song.
+test('AT-W-21: the pick in place at 1180 × 820 matches its baseline', async ({ world }) => {
+	const page = await world.openPhone('Sam');
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.setViewportSize({ width: 1180, height: 820 });
+	await page.goto('/surprise?at=arrive&state=joined&seed=7');
+	const pick = page.locator('[data-region="surprise"]');
+	await expect(pick.locator('[data-song-meta]')).toBeVisible({ timeout: 15_000 });
+	await expect(page.locator('[data-shelf]').first()).toBeVisible();
+	await expect(page).toHaveScreenshot('surprise-in-place-1180x820.png', { animations: 'disabled' });
+});
+
 test('AT-W-21: the swap plate sits under the search row, above Yours', async ({ world }) => {
 	const page = await world.openPhone('Sam');
 	await page.setViewportSize({ width: 1180, height: 820 });
