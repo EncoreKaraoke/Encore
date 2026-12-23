@@ -151,7 +151,7 @@ def test_alignment_better_or_worse_only_on_the_excluded_song_stays_go() -> None:
 
 
 def test_alignment_rows_read_the_harness_summary(tmp_path: Path) -> None:
-    truth = {
+    truth: dict[str, dict[str, Any]] = {
         "tfr-chosen": {"published": 1.0, "scored": 32.0, "missing": 5.0, "text_pm500": 64.86, "pm500": 75.0,
                        "gross": 0.0, "bias_ms": 390.0, "mad_ms": 160.0, "accuracy_excluded": "displaced"},
         "tfr-flyaway": {"published": 1.0, "scored": 75.0, "missing": 0.0, "text_pm500": 94.67, "gross": 2.0},
@@ -162,6 +162,11 @@ def test_alignment_rows_read_the_harness_summary(tmp_path: Path) -> None:
     assert chosen["excluded"] and (chosen["lines"], chosen["lines_500"]) == (37, 24), "missing lines count"
     assert not flyaway["excluded"] and flyaway["lines_500"] == 71 and flyaway["gross"] == 2.0
     assert mayday["published"] is False and mayday["lines_500"] is None
+    # #3955 on the M5 Pro: melband's tfr-chosen published the text's own line timings, which the harness
+    # counts as `line_sync`, not `published`. It read as "2/3 songs aligned and published".
+    synced = {**truth["tfr-chosen"], "published": 0.0, "line_sync": 1.0}
+    [row] = bench.alignment_rows({"songs": {"truth": {"tfr-chosen": synced}}}, "melband", ["tfr-chosen"])
+    assert row["published"] is True and row["line_sync"] is True and row["lines_500"] == 24
     partial = {"songs": {"truth": {"tfr-chosen": truth["tfr-chosen"]}}}
     with pytest.raises(SystemExit, match="no result for tfr-flyaway"):
         bench.alignment_rows(partial, "melband", bench.SONG_IDS)
@@ -250,9 +255,12 @@ def test_the_report_has_the_verdict_every_row_and_the_medians() -> None:
         {"roformer": _pick("roformer"), "melband": _pick("melband")},
         {
             "roformer": _align("roformer"),
-            "melband": _align("melband", 70, 0.0, tfr_mayday={"published": False}),  # the harness's floats
+            "melband": _align(
+                "melband", 70, 0.0, tfr_mayday={"published": False}, tfr_chosen={"line_sync": True}
+            ),  # the harness's floats
         },
     )
+    assert "| tfr-chosen | melband | yes, lines only (line-sync) | 70/75 (93.3%) |" in text
     assert "**NO-GO:" in text and "- chip: Apple M1 Pro" in text
     assert text.count("| tfr-") == 12, "6 timing rows, 6 alignment rows"
     assert "| **median** |  | melband | picks on cpu | 0.50x | 1.50x |" in text

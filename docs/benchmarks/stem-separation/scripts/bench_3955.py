@@ -232,9 +232,11 @@ def render_alignment(align: Runs) -> list[str]:
             hits = f"{a.get('lines_500')}/{a.get('lines')} ({pct:.1f}%)" if pct is not None else "-"
             mad, gross = a.get("mad_ms"), a.get("gross")
             gross_cell = "-" if gross is None else str(int(gross))
+            shown = "**no**" if not a.get("published") else "yes"
+            shown = "yes, lines only (line-sync)" if a.get("line_sync") else shown
             rows.append(
                 _row((
-                    song, engine, "yes" if a.get("published") else "**no**", hits, gross_cell,
+                    song, engine, shown, hits, gross_cell,
                     _ms(a.get("bias_ms")), "-" if mad is None else f"{mad:.0f} ms", judged,
                 ))
             )  # fmt: skip
@@ -420,7 +422,8 @@ def stage_vocals(sep_rows: Iterable[Mapping[str, Any]], song_ids: Iterable[str],
 
 
 def alignment_rows(summary: Mapping[str, Any], engine: str, song_ids: Iterable[str]) -> list[dict[str, Any]]:
-    """The harness's `summary.json`, one row per song: its `truth` mode, the real lyrics on the real audio."""
+    """The harness's `summary.json`, one row per song: its `truth` mode, the real lyrics on the real audio.
+    A line-synced document is published too: the harness counts it apart (`line_sync`), the TV shows it."""
     truth = (summary.get("songs") or {}).get("truth") or {}
     rows = []
     for song in song_ids:
@@ -429,8 +432,10 @@ def alignment_rows(summary: Mapping[str, Any], engine: str, song_ids: Iterable[s
             raise BenchError(f"the alignment run wrote no result for {song} (see its output above)")
         lines = int((s.get("scored") or 0) + (s.get("missing") or 0))
         pct = s.get("text_pm500")
+        line_sync = bool(s.get("line_sync"))
         rows.append({
-            "song": song, "engine": engine, "published": bool(s.get("published")),
+            "song": song, "engine": engine, "published": bool(s.get("published")) or line_sync,
+            "line_sync": line_sync,
             "excluded": bool(s.get("accuracy_excluded")), "lines": lines,
             "lines_500": None if pct is None else round(pct * lines / 100),
             **{k: s.get(k) for k in ("text_pm500", "pm500", "gross", "missing", "bias_ms", "mad_ms")},
