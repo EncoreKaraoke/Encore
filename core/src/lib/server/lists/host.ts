@@ -37,7 +37,6 @@ const monthOf = (ms: number) => new Date(ms).toISOString().slice(0, 7);
 /** The host's side of every provider, kept per app. */
 export class ProviderHost {
 	#limits = new Map<string, Limits>();
-	#noted = new WeakSet<ProviderError>();
 	#deps: HostDeps;
 	constructor(deps: HostDeps) {
 		this.#deps = deps;
@@ -71,7 +70,7 @@ export class ProviderHost {
 	}
 
 	#note(info: ProviderInfo, l: Limits, err: ProviderError): void {
-		this.#noted.add(err);
+		err.noted = true;
 		l.health = err.why;
 		if (err.why === 'rate_limited') {
 			l.backoffSec = err.retryAfterSec ?? Math.min(BACKOFF_MAX_SEC, Math.max(1, l.backoffSec * 2));
@@ -91,7 +90,7 @@ export class ProviderHost {
 		if (now < l.backoffUntil) {
 			// Still backing off: not a new refusal, so it neither logs nor doubles the wait.
 			const err = new ProviderError('rate_limited', Math.ceil((l.backoffUntil - now) / 1000));
-			this.#noted.add(err);
+			err.noted = true;
 			throw err;
 		}
 		const month = monthOf(now);
@@ -121,7 +120,7 @@ export class ProviderHost {
 		if (res.status >= 500) return this.#fail(info, l, new ProviderError('down'));
 		if (!res.ok) return this.#fail(info, l, new ProviderError('refused'));
 		const text = await res.text();
-		if (text.length > MAX_REPLY_BYTES) return this.#fail(info, l, new ProviderError('refused'));
+		if (Buffer.byteLength(text, 'utf8') > MAX_REPLY_BYTES) return this.#fail(info, l, new ProviderError('refused'));
 		try {
 			const body: unknown = JSON.parse(text);
 			l.backoffSec = 0;
@@ -136,7 +135,7 @@ export class ProviderHost {
 	/** An adapter's own refusal from inside a 200 (a provider's error body, Last.fm's 29 among them): counted as the
 	 *  host's would be, so it backs off too. One the host threw itself is already counted. */
 	record(info: ProviderInfo, err: ProviderError): void {
-		if (!this.#noted.has(err)) this.#note(info, this.#of(info.id), err);
+		if (!err.noted) this.#note(info, this.#of(info.id), err);
 	}
 }
 
@@ -146,7 +145,8 @@ interface Entry<T> {
 	value: T;
 }
 
-/** Fetched lists, kept per provider for no longer than its terms allow and within its byte cap. In memory only. */
+/** Fetched lists, kept per provider for no longer than its terms allow and within its byte cap (UTF-8 bytes, one
+ *  budget per provider for everything kept of it). In memory only. */
 export class TermsCache<T> {
 	#byProvider = new Map<string, Map<string, Entry<T>>>();
 	#now: () => number;
@@ -169,10 +169,13 @@ export class TermsCache<T> {
 		let m = this.#byProvider.get(info.id);
 		if (!m) this.#byProvider.set(info.id, (m = new Map()));
 		m.delete(key);
-		const bytes = JSON.stringify(value).length;
+		// Expired entries go on every write, so one a phone never asks for again doesn't stay for the process's life.
+		const now = this.#now();
+		for (const [k, x] of m) if (now - x.at >= info.terms.listTtlSec * 1000) m.delete(k);
+		const bytes = Buffer.byteLength(JSON.stringify(value), 'utf8');
 		const cap = info.terms.maxCacheBytes;
 		if (cap !== undefined && bytes > cap) return;
-		m.set(key, { at: this.#now(), bytes, value });
+		m.set(key, { at: now, bytes, value });
 		if (cap === undefined) return;
 		// Oldest first: a Map keeps insertion order, and a set re-inserts.
 		let total = [...m.values()].reduce((n, x) => n + x.bytes, 0);

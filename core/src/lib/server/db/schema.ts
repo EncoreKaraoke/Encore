@@ -933,7 +933,8 @@ export const searchLog = sqliteTable(
 );
 
 // #6103: what one YouTube Music lookup made of an outside list's track, so the same track is never looked up twice in
-// 30 days. Encore's own data, not a provider's: `track_key` is the track's normalised artist, title and length bucket.
+// 30 days. Encore's own data, not a provider's: `track_key` is a SHA-256 of the track's normalised artist, title and
+// length bucket, so no provider's track names are copied to disk.
 // A library match is never stored (the library is checked first, every time). See docs/SERVER.md#outside-lists.
 export const trackMatches = sqliteTable(
 	'track_matches',

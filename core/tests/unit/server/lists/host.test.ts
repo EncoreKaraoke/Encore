@@ -27,12 +27,14 @@ const info = (over: Partial<ProviderInfo> = {}): ProviderInfo => ({
 function host(reply: (url: URL) => Response = () => Response.json({ ok: 1 }), env: Record<string, string> = {}) {
 	let now = T0;
 	const asked: string[] = [];
+	const inits: RequestInit[] = [];
 	const slept: number[] = [];
 	const deps: HostDeps = {
-		fetch: (async (input: URL) => {
+		fetch: async (input, init) => {
 			asked.push(String(input));
+			inits.push(init);
 			return reply(input);
-		}) as HostDeps['fetch'],
+		},
 		now: () => now,
 		env,
 		sleep: async (ms) => {
@@ -40,7 +42,7 @@ function host(reply: (url: URL) => Response = () => Response.json({ ok: 1 }), en
 			now += ms;
 		}
 	};
-	return { h: new ProviderHost(deps), asked, slept, tick: (ms: number) => (now += ms) };
+	return { h: new ProviderHost(deps), asked, inits, slept, tick: (ms: number) => (now += ms) };
 }
 
 const why = async (p: Promise<unknown>) => {
@@ -60,6 +62,13 @@ test('only https to one of the provider own hosts: any other host or http is ref
 	expect(await why(ctx.get('http://api.fake.test/x'))).toBe('refused');
 	expect(await why(ctx.get('https://api.fake.test.evil.test/x'))).toBe('refused');
 	expect(asked).toEqual(['https://api.fake.test/x']);
+});
+
+test('a redirect is never followed: a provider host that answers 3xx cannot send the host anywhere else', async () => {
+	const { h, inits } = host();
+	await h.ctx(info()).get('https://api.fake.test/x');
+	expect(inits[0]!.redirect).toBe('error');
+	expect(inits[0]!.signal).toBeInstanceOf(AbortSignal);
 });
 
 test('calls are spaced under the published rate, with 20% headroom; one a second with none published', async () => {
@@ -178,4 +187,19 @@ test('the cache holds a provider to its byte cap, oldest first, and never keeps 
 	c.set(capped, 'big', 'q'.repeat(40));
 	expect(c.get(capped, 'big')).toBeUndefined();
 	expect(c.bytesOf('fake')).toBeLessThanOrEqual(25);
+});
+
+test('the byte cap counts UTF-8 bytes: a non-Latin title weighs what it takes on the wire', () => {
+	const c = new TermsCache<string>(() => T0);
+	c.set(info(), 'k', '月亮代表我的心'); // 7 characters, 21 bytes, plus 2 quotes
+	expect(c.bytesOf('fake')).toBe(23);
+});
+
+test('an expired entry nobody reads again is dropped on the next write', () => {
+	let now = T0;
+	const c = new TermsCache<string>(() => now);
+	c.set(info(), 'once', 'v');
+	now += 60_000;
+	c.set(info(), 'other', 'w');
+	expect(c.bytesOf('fake')).toBe(3);
 });

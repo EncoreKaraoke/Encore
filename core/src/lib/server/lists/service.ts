@@ -25,16 +25,15 @@ export class ListsService {
 	#app: ListsDeps;
 	#providers: ListProvider[];
 	#host: ProviderHost;
-	#lists: TermsCache<Fetched>;
-	#browse: TermsCache<ProviderList[]>;
+	/** Lists (`l:` keys) and browse answers (`b:` keys) in one cache, so a provider's byte cap covers both. */
+	#cache: TermsCache<Fetched | ProviderList[]>;
 	#matcher: Matcher;
 
 	constructor(app: ListsDeps, providers: ListProvider[], host: HostDeps) {
 		this.#app = app;
 		this.#providers = providers;
 		this.#host = new ProviderHost(host);
-		this.#lists = new TermsCache(app.now);
-		this.#browse = new TermsCache(app.now);
+		this.#cache = new TermsCache(app.now);
 		this.#matcher = new Matcher(app, new TrackMatches(app.db));
 	}
 
@@ -78,8 +77,7 @@ export class ListsService {
 		if (on) ids.add(id);
 		else {
 			ids.delete(id);
-			this.#lists.drop(id);
-			this.#browse.drop(id);
+			this.#cache.drop(id);
 		}
 		this.#app.settings.setBanColumn('listsOn', JSON.stringify([...ids].sort()));
 		return true;
@@ -107,8 +105,8 @@ export class ListsService {
 		const asked = this.#providers.filter((p) => this.#usable(p) && (!q.provider || q.provider === p.info.id));
 		const each = await Promise.all(
 			asked.map(async (p) => {
-				const key = JSON.stringify([q.kind ?? '', q.region ?? '', q.tag ?? '', q.limit]);
-				let lists = this.#browse.get(p.info, key);
+				const key = `b:${JSON.stringify([q.kind ?? '', q.region ?? '', q.tag ?? '', q.limit])}`;
+				let lists = this.#cache.get(p.info, key) as ProviderList[] | undefined;
 				if (!lists) {
 					try {
 						lists = await p.browse(q, this.#host.ctx(p.info));
@@ -117,7 +115,7 @@ export class ListsService {
 						else console.error(`[lists] ${p.info.id}: browse failed`);
 						return [];
 					}
-					this.#browse.set(p.info, key, lists);
+					this.#cache.set(p.info, key, lists);
 				}
 				return lists.map((l) => this.#ref(p, l));
 			})
@@ -131,7 +129,7 @@ export class ListsService {
 		const m = LIST_ID.exec(id);
 		const p = m && this.#providers.find((x) => x.info.id === m[1]);
 		if (!m || !p || !this.#usable(p)) return null;
-		let fetched = this.#lists.get(p.info, m[2]!);
+		let fetched = this.#cache.get(p.info, `l:${m[2]}`) as Fetched | undefined;
 		if (!fetched) {
 			try {
 				fetched = (await p.tracks(m[2]!, this.#host.ctx(p.info))) ?? undefined;
@@ -144,7 +142,7 @@ export class ListsService {
 				return 'down';
 			}
 			if (!fetched) return null;
-			this.#lists.set(p.info, m[2]!, fetched);
+			this.#cache.set(p.info, `l:${m[2]}`, fetched);
 		}
 		// Only a song the box can make is a match: a Spotify row is metadata only.
 		const library = libraryFor(this.#app, viewer).filter((x) => x.source === 'youtube' || x.source === 'local');

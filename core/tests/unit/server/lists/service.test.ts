@@ -228,6 +228,10 @@ test('a lookup is kept 30 days, a failed one not at all; an old row is cleared b
 			.all()
 			.map((r) => r.state)
 	).toEqual(['miss', 'miss']);
+	// Deezer allows no local copy: a row's key is a digest, and no provider's artist or title is on disk.
+	const rows = app.db.select().from(trackMatches).all();
+	expect(rows.every((r) => /^[0-9a-f]{64}$/.test(r.trackKey))).toBe(true);
+	expect(JSON.stringify(rows)).not.toMatch(/cortis|golden/i);
 	const asked = looked.length;
 	tick(29 * DAY);
 	await lists.detail('deezer:chart:0', 'maya');

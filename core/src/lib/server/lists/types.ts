@@ -90,6 +90,8 @@ export interface ListProvider {
 
 /** Why a provider didn't answer: `rate_limited` backs off, `down` and `refused` fail this call only. */
 export class ProviderError extends Error {
+	/** Set once the host has counted it (health, backoff, log), so it is never counted twice. */
+	noted = false;
 	constructor(
 		readonly why: 'rate_limited' | 'down' | 'refused' | 'no_key',
 		readonly retryAfterSec?: number

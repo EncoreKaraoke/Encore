@@ -1,6 +1,7 @@
 // One matcher for every outside list (#6103): an outside track becomes a song the box can make, or a miss. The
 // library first (a song already here beats any lookup), then one strict YouTube Music lookup, its result kept 30 days
 // in `track_matches`. A miss is never addable. See docs/SERVER.md#outside-lists.
+import { createHash } from 'node:crypto';
 import { ulid, type Media } from '../../contract';
 import type { EncoreApp } from '../app';
 import { resultToMedia, type SearchResult } from '../media/resolver';
@@ -17,11 +18,16 @@ const CONCURRENCY = 2;
 /** The hits one lookup reads; only the first can match. */
 const HITS = 5;
 
-/** The track as the cache knows it: artist, title and a length bucket, so two lists' copies of a song share one. */
+/** The track as the cache knows it: a SHA-256 of its artist, title and length bucket, so two lists' copies of a song
+ *  share one and nothing on disk is a copy of a provider's list (Deezer's terms allow no local copy). */
 export const trackKey = (t: ExternalTrack): string =>
-	[songKey(t.artist), songKey(t.title), t.durationSec ? Math.round(t.durationSec / SAME_SONG_SECONDS) : ''].join(
-		'\u0000'
-	);
+	createHash('sha256')
+		.update(
+			[songKey(t.artist), songKey(t.title), t.durationSec ? Math.round(t.durationSec / SAME_SONG_SECONDS) : ''].join(
+				'\u0000'
+			)
+		)
+		.digest('hex');
 
 /** "Artist" matches "Artist & Guest" (a billing joined in full on one side), never another artist. */
 function sameArtist(a: string, b: string): boolean {

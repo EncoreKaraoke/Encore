@@ -2771,8 +2771,9 @@ song the box can make. The code is `src/lib/server/lists/`; the wire types are `
   isn't asked. Fetches time out after 8 s, follow no redirect and read at most 2 MB. A reply that isn't JSON counts
   as down. A log line names the provider and the reason only, never a URL (Last.fm's key is a query parameter).
   Shortcut: the month count is in memory, so a restart starts it again.
-- **Terms decide the cache.** Lists are kept in memory per provider for the provider's `listTtlSec` and within its
-  `maxCacheBytes`, oldest first. Nothing is served past that: when the provider is down the list is `503`. A provider
+- **Terms decide the cache.** Lists and browse answers are kept in memory per provider for the provider's
+  `listTtlSec` and within one `maxCacheBytes` budget for both (UTF-8 bytes), oldest first. Expired entries go on
+  every write. Nothing is served past that: when the provider is down the list is `503`. A provider
   whose terms exclude images (Last.fm) never has art sent. Every list carries its `attribution`, and with
   `linkEachTrack` (Last.fm) each track's `sourceUrl` is the link the phone shows.
 - **Off until an admin turns it on.** `global_settings.lists_on` holds the ids that are on (null: none). A provider
@@ -2783,7 +2784,8 @@ song the box can make. The code is `src/lib/server/lists/`; the wire types are `
   5 s. Only `youtube` and `local` songs count, since a Spotify row is metadata only. Then one YouTube Music lookup
   per track, at most 2 at once. Only the top hit can match, and only with the same title, artist and length. A
   match becomes a `media` row, as `part=online` does. The answer, matched or miss, is kept 30 days in
-  `track_matches` by artist, title and a 5 s length bucket. A lookup that fails is not stored. A miss is shown and
+  `track_matches` by a SHA-256 of artist, title and a 5 s length bucket, so no provider's names are copied to disk
+  (Deezer allows no local copy). A lookup that fails is not stored. A miss is shown and
   never addable: it carries no `song`.
 - **`GET /api/admin/lists`** (admin): every provider with `on`, `keySet` (never the key), `keyRequired`, `keyEnv`,
   `kinds`, `termsUrl` and its last failure as `health`. **`PUT /api/admin/lists`** takes exactly
