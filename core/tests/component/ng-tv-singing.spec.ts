@@ -115,6 +115,25 @@ test('AT-TV-12: the key goes after ~3 s', async ({ page }) => {
 	await expect(key).toHaveCount(0);
 });
 
+test('AT-TV-12: a fresh `now` for the same turn (a pause, a break, a join) does not bring the key back', async ({
+	page
+}) => {
+	await page.clock.install({ time: new Date('2026-12-22T21:00:00Z') });
+	await page.clock.pauseAt(new Date('2026-12-22T21:00:01Z'));
+	await open(page);
+	const part = page.locator('[data-part="duet-key-3s"]');
+	const key = part.locator('[data-key-strip]');
+	await page.clock.runFor(3_100);
+	await expect(key).toHaveCount(0);
+	const before = Number(await part.getAttribute('data-deltas'));
+	// The stage gets a new `now` object every second; 4 more of them, and the key stays gone.
+	for (let i = 0; i < 4; i++) {
+		await page.clock.runFor(1_000);
+		await expect(key).toHaveCount(0);
+	}
+	expect(Number(await part.getAttribute('data-deltas'))).toBeGreaterThanOrEqual(before + 4);
+});
+
 test('every page matches its shot at 960 × 540', async ({ page }) => {
 	await open(page);
 	for (const id of ['singing', 'ondeck', 'duet', 'duet-key'])

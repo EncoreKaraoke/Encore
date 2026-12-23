@@ -107,10 +107,15 @@
 	} = $props();
 
 	// AT-TV-12: the key shows for its time from the turn's start, over the lyric box's top; it lays nothing out.
+	// Keyed on the turn and whether it is a duet, not on `now` itself: every delta (a pause, a break, a join) brings a
+	// fresh `now`, and the key must not come back for those.
+	const keyTurn = $derived(now.turnId);
+	const keyDuet = $derived(!!now.partner);
+	const keyBand = $derived(!!band);
 	let keyUp = $state(false);
 	$effect(() => {
-		void now.turnId;
-		const on = !!band && !!now.partner && duetKeyMs > 0;
+		void keyTurn;
+		const on = keyBand && keyDuet && duetKeyMs > 0;
 		keyUp = on;
 		if (!on || !Number.isFinite(duetKeyMs)) return;
 		const id = setTimeout(() => (keyUp = false), duetKeyMs);

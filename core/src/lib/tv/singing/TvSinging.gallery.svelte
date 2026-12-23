@@ -14,6 +14,7 @@
 	import { headerOf, type Moment } from '../header/header';
 	import LyricStage from '../stage/LyricStage.svelte';
 	import type { BuiltLine } from '../stage/types';
+	import { tvClock } from '../rotation-clock';
 
 	const person = (id: string, firstName: string, slot: Slot): PersonView => ({
 		id,
@@ -106,13 +107,29 @@
 		{ id: 'duet-key-3s', now: duo, lines: duet, current: 0, moment: singing(duo), progress: 0.05, keyMs: 3000 }
 	];
 	const room = { code: 'PINE42', qrPath: '', qrSize: 21 };
+
+	// `duet-key-3s` gets a delta every second, as the live TV does (a pause, a break, a join): a fresh `now` for the
+	// same turn, which must not bring the key back.
+	let live = $state(duo);
+	let deltas = $state(0);
+	$effect(() => {
+		let stop = () => {};
+		const tick = () => {
+			live = { ...live, positionSec: live.positionSec + 1 };
+			deltas++;
+			stop = tvClock.hold(1000, tick);
+		};
+		stop = tvClock.hold(1000, tick);
+		return () => stop();
+	});
 </script>
 
 <div class="list">
 	{#each variants as v (v.id)}
-		<div class="screen" data-part={v.id}>
+		{@const fresh = v.id === 'duet-key-3s'}
+		<div class="screen" data-part={v.id} data-deltas={fresh ? deltas : undefined}>
 			<LyricStage
-				now={v.now}
+				now={fresh ? live : v.now}
 				lines={v.lines}
 				current={v.current}
 				sung={0.45}
