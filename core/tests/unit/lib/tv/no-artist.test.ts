@@ -60,8 +60,9 @@ test('byArtist is nothing for a song with no artist, " - {artist}" otherwise', (
 test('T-03: the song line is the title alone', () => {
 	const tv = tvOf('theo');
 	const { body } = render(T03Intro, { props: { tv } });
-	// Theo's song: its title, then an empty artist half.
-	expect(body).toMatch(/>Mr Brightside<span class="artist[^"]*"><\/span>/);
+	// Theo's turn is the You're up splash (#6053): the title, and no separator or artist after it.
+	expect(body).toMatch(/<bdi class="ti[^"]*">Mr Brightside<\/bdi>(<!--[^>]*-->)*<\/span>/);
+	expect(body).not.toContain('class="sep');
 	expect(dangles(body)).toBe(false);
 });
 

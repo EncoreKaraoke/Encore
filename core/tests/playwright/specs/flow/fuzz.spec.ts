@@ -585,7 +585,8 @@ const TV_SEL = {
 	root: 'main.scene',
 	band: '[data-screen="T-04"] .t04 header.band',
 	nowSong: '[data-screen="T-04"] .t04 header.band .title',
-	introSong: '[data-screen="T-03"] .intro p.song',
+	// The You're up splash's title (#6053), or a room song's column.
+	introSong: '[data-screen="T-03"] :is([data-tv-splash] [data-song-meta], .intro p.song)',
 	nowName: '[data-screen="T-04"] .t04 header.band .chip .name',
 	attract: '[data-screen="T-01"]',
 	curLine: '[data-screen="T-04"] p.ly[data-role="cur"]'

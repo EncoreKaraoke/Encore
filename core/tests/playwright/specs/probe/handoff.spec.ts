@@ -55,7 +55,7 @@ async function holdable(page: Page) {
 	};
 }
 
-// The new TV: its "Now singing" card is the intro (T-03), and Up next is T-04's pill.
+// The new TV: its "Now singing" card is the intro (T-03, the You're up splash since #6053), and Up next is T-04's pill.
 
 test('a double skip shows the handoff card for the next singer, tells their phone, and takes only one song', async ({
 	world
@@ -98,7 +98,7 @@ test('a double skip shows the handoff card for the next singer, tells their phon
 
 		// Within half a second of the taps, the same card a natural end gets.
 		await expect(intro).toBeVisible({ timeout: 500 });
-		await expect(intro).toContainText('Now singing');
+		await expect(intro).toContainText("You're up");
 		await expect(intro).toContainText('Theo');
 		const theoId = await theoEntry();
 		// His phone says it: G-24's turn moment, from whatever page he was on.

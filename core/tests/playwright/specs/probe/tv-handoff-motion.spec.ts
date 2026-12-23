@@ -1,5 +1,5 @@
 // THE HANDOFF ON THE NEW TV (proposal 15), at a skip and at a natural end. Each turn goes from one T-04 through the
-// next singer's T-03 "Now singing" to their T-04: the stage is never empty or the lobby between queued songs. T-03's own
+// next singer's T-03 You're up splash to their T-04: the stage is never empty or the lobby between queued songs. T-03's own
 // lines come in at full and hold still, with no fade and no line rising (the scene itself flickers on, #3857), while its count steps down through the room's intro,
 // then cuts to the new singer's band at full with one band on screen, and the new song's current line is up within two
 // seconds. Every animation frame is logged in the page, so the probe reads the swap itself rather than a screenshot of
@@ -49,7 +49,10 @@ async function logFrames(tv: Page): Promise<void> {
 		const tick = () => {
 			const scene = document.querySelector('main.scene');
 			const stage = document.querySelector('[data-screen="T-04"] .t04');
-			const lines = [...document.querySelectorAll('[data-screen="T-03"] .intro .col > :not([hidden])')];
+			// The You're up splash's type (#6053): it lands at full over the flood; only the digit crossfades, inside `.starts`.
+			const lines = [
+				...document.querySelectorAll('[data-screen="T-03"] [data-tv-splash] .poster > :is(.kick, .who, .sa, .starts)')
+			];
 			const f: Frame = {
 				t: performance.now(),
 				screen: scene?.getAttribute('data-screen') ?? '',
@@ -58,8 +61,8 @@ async function logFrames(tv: Page): Promise<void> {
 				band: words(stage?.querySelector('header.band .chip .name') ?? null),
 				stageOpacity: composited(stage),
 				cur: words(stage?.querySelector('.ly[data-role="cur"]') ?? null),
-				intro: document.querySelector('[data-screen="T-03"] .intro .sign')?.textContent?.trim() ?? '',
-				count: document.querySelector('[data-screen="T-03"] .intro .count')?.textContent?.trim() ?? '',
+				intro: document.querySelector('[data-screen="T-03"] [data-tv-splash] .sign')?.textContent?.trim() ?? '',
+				count: document.querySelector('[data-screen="T-03"] [data-starts]')?.textContent?.trim() ?? '',
 				introOpacity: lines.length ? Math.min(...lines.map(composited)) : 0,
 				introMoved: lines.some((e) => getComputedStyle(e).transform !== 'none')
 			};

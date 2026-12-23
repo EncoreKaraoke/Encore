@@ -49,7 +49,8 @@ test('mid-song at the defaults: the bar, the code alone, Next up kept back until
 });
 
 test('between songs at the defaults: the corner QR', async ({ browser, world }) => {
-	const tv = await openTvRoom(browser, world.baseURL, { at: 'theo', state: 'T-03' });
+	// A room song's T-03 (a singer's is the You're up splash, which wears no join for its 8 s, #6053).
+	const tv = await openTvRoom(browser, world.baseURL, { at: 'theo', state: 'T-03/room' });
 	try {
 		await expect(tv.page.locator('main.scene[data-screen="T-03"] [data-corner-qr] .plate')).toBeVisible();
 	} finally {

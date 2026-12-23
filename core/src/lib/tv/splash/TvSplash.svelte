@@ -19,7 +19,7 @@
 		who: PersonView;
 		partner?: PersonView;
 		song: { title: string; artist?: string };
-		/** Whole seconds until the song starts: 8 down to 1. */
+		/** Whole seconds until the song starts: 8 down to 1; 0 shows no count. */
 		left: number;
 		/** The song's beat, from its bpm; the token's 120 bpm without one. */
 		beatMs?: number;
@@ -54,10 +54,13 @@
 					>{song.artist}</bdi
 				>{/if}
 		</span>
-		<div class="starts" data-starts={left}>
-			{t.tv.splash.startsIn}
-			{#key left}<b data-tick={left === first ? undefined : ''}>{left}</b>{/key}
-		</div>
+		<!-- Past the count, or when the music is the count (T-03 §5 lead-in), no line says "Starts in 0". -->
+		{#if left > 0}
+			<div class="starts" data-starts={left}>
+				{t.tv.splash.startsIn}
+				{#key left}<b data-tick={left === first ? undefined : ''}>{left}</b>{/key}
+			</div>
+		{/if}
 	</div>
 </div>
 
@@ -120,7 +123,8 @@
 		flex-direction: column;
 		align-items: center;
 		gap: var(--enc-space-sm);
-		max-inline-size: 100%;
+		/* The flood runs past the safe frame; the type stays inside it, so a long title ellipsizes there. */
+		max-inline-size: calc(100% - 2 * var(--enc-size-tv-safe-x));
 		text-align: center;
 	}
 	.kick {
@@ -151,8 +155,10 @@
 		border-radius: 50%;
 		background: var(--enc-color-text-on-neon);
 		color: var(--s);
-		/* The initial at about a quarter of the name's size, in a disc 1.85 times its own. */
-		font: var(--enc-font-weight-bold) 0.27em / var(--enc-font-line-height-tight) var(--enc-font-family-sign);
+		/* The initial at about a quarter of the name's size, in a disc 1.85 times its own; never under the TV's 20 px
+		   floor, which a long duet's shrunk name would take it below. */
+		font: var(--enc-font-weight-bold) max(0.27em, var(--enc-font-size-tv960-secondary)) /
+			var(--enc-font-line-height-tight) var(--enc-font-family-sign);
 	}
 	.mark + .mark {
 		margin-inline-start: -0.45em;
@@ -228,12 +234,12 @@
 	}
 	@keyframes flood {
 		from {
-			scale: 0;
+			transform: scale(0);
 		}
 	}
 	@keyframes breathe {
 		to {
-			scale: var(--enc-motion-beat-thump-scale);
+			transform: scale(var(--enc-motion-beat-thump-scale));
 			opacity: var(--enc-opacity-beat);
 		}
 	}

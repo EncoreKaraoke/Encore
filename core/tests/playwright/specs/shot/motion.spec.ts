@@ -990,7 +990,8 @@ function tvHandoff(phase: 'in' | 'out' | 'change'): Make {
 		cleanup(async () => tv?.close());
 		/** `change`: the entry Ana's probe socket named before her skip, so the trigger can wait for it to move on. */
 		let anaEntry: string | null = null;
-		const INTRO = `${SCENE}[data-screen="T-03"] .intro`;
+		// A singer's T-03 is the You're up splash (#6053); a room song keeps the column.
+		const INTRO = `${SCENE}[data-screen="T-03"] :is([data-tv-splash], .intro)`;
 		const STAGE = `${SCENE}[data-screen="T-04"]`;
 		const LYRICS = `${STAGE} .lyrics`;
 		/** Ana's skip, naming her playing entry from a fresh hello: her singing phone is on `/turn`, where a tap can
@@ -1043,13 +1044,13 @@ function tvHandoff(phase: 'in' | 'out' | 'change'): Make {
 					anaEntry = await ana.evaluate(() => (window as unknown as { probeCurrent?: string }).probeCurrent ?? null);
 				}
 				await skipAna();
-				await expect(page.locator(`${INTRO} .song`)).toContainText(/believin/i, { timeout: 30_000 });
+				await expect(page.locator(`${INTRO} [data-song-meta]`)).toContainText(/believin/i, { timeout: 30_000 });
 				return page;
 			},
 			trigger: async (page) => {
 				if (phase === 'in') {
 					await skipAna();
-					await expect(page.locator(`${INTRO} .song`)).toContainText(/believin/i, { timeout: 30_000 });
+					await expect(page.locator(`${INTRO} [data-song-meta]`)).toContainText(/believin/i, { timeout: 30_000 });
 				} else if (phase === 'out') {
 					// The hold's own clock is the trigger, as on a night.
 					await expect(page.locator(STAGE)).toContainText(/believin/i, { timeout: 15_000 });
@@ -1068,7 +1069,7 @@ function tvHandoff(phase: 'in' | 'out' | 'change'): Make {
 					);
 					await sendPlayerCommand(ana!, { cmd: 'skip' });
 					// Theo's song in the intro Maya's was in: caroline is on stage only once his intro ends.
-					await expect(page.locator(`${INTRO} .song`)).toContainText(/caroline/i, { timeout: 30_000 });
+					await expect(page.locator(`${INTRO} [data-song-meta]`)).toContainText(/caroline/i, { timeout: 30_000 });
 				}
 			},
 			// The screen that takes over, in every frame after the trigger.
