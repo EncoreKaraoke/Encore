@@ -84,7 +84,7 @@ test("AT-W-23: no match, didn't load and online paused sit under the band; loadi
 	let held: (() => void) | null = null;
 	await open(page, (q) => (q === 'fail' ? 'fail' : q === 'abba' ? [song('s1', 'Dancing Queen')] : []));
 	// Loading: the library part held, the column is skeleton rows.
-	await page.route('**/api/songs/search?q=slow*', async (route) => {
+	await page.route('**/api/songs/search?q=slow&part=library', async (route) => {
 		await new Promise<void>((done) => (held = done));
 		await route.fulfill({ json: { ok: true, data: { part: 'library', q: 'slow', ready: [], cant: [], total: 0 } } });
 	});
