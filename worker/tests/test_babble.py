@@ -7,8 +7,9 @@ import pathlib
 
 import pytest
 
-from encore_worker.domain.lyrics.babble import BABBLE_SHARE, babble, babble_share
+from encore_worker.domain.lyrics.babble import BABBLE_SHARE, babble, babble_share, foreign_script
 from encore_worker.domain.lyrics.policy import Tier
+from encore_worker.domain.lyrics.report import TimingReport
 from encore_worker.host.config import Config
 from encore_worker.steps import completion
 from encore_worker.steps.records import TIMING_WORD, TextRef
@@ -92,6 +93,46 @@ async def test_the_mix_still_publishes_when_only_the_stem_babbled() -> None:
     assert outcome.published is not None and outcome.published.label == "asr:mix"
     assert outcome.lyrics_note is None
     assert "lyricsNote" not in completion._align_facts(JOB, Config(), outcome)
+
+
+THAI = ("ขอบฟ้าที่เคยสดใส", "วันนี้มีแต่ความมืดมน")
+URDU = ("تم ہی ہو", "اب تم ہی ہو")
+HINDI = ("तुम ही हो", "अब तुम ही हो")
+
+
+def test_a_transcript_in_a_script_the_sheets_never_use_is_foreign() -> None:
+    # #6113: a Thai song heard as English, a Hindi one as Urdu.
+    assert foreign_script(["Die, die, die", "Job city"], THAI) is not None
+    assert foreign_script(URDU, HINDI) is not None
+
+
+def test_a_transcript_in_the_sheets_script_is_not_foreign() -> None:
+    assert foreign_script(HINDI, HINDI) is None
+    assert foreign_script(["最後のキス", "タバコ"], ["最後のキスはタバコの flavor がした"]) is None
+    assert foreign_script(["flavor"], ["最後のキスはタバコの flavor がした"] * 3) is None  # its Latin is sung
+    assert foreign_script(["hello"], []) is None, "with no sheet there is nothing to compare"
+
+
+async def test_a_foreign_script_transcript_is_withheld_like_babble() -> None:
+    sheet = TextRef(
+        tier=Tier.CANDIDATE,
+        label="lrclib",
+        segments=tuple({"start": float(n), "end": n + 0.9, "text": t} for n, t in enumerate(THAI)),
+        timing=TIMING_WORD,
+        language="th",
+    )
+    refused = TimingReport(duration_sec=200.0, refused="lexical gate refused")
+    fake = Fake(
+        provider=sheet,
+        transcribed=heard(["Die, die, die", "Job city"]),
+        transcribed_on_mix=heard(["Let in Thailand"], "asr:mix"),
+        reports=[refused] * 4,
+    )
+    outcome = await run_align(JOB, fake)
+
+    assert outcome.no_lyrics is True and fake.published is None
+    assert outcome.lyrics_note == "asr-babble"
+    assert "Latin script" in outcome.why
 
 
 async def test_heard_nothing_carries_no_note() -> None:
