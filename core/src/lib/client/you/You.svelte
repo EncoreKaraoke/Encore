@@ -23,6 +23,7 @@
 	import { finishMoment } from '$lib/client/shell/history.svelte';
 	import { focusPageHeading } from '$lib/components/enc/page-heading';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
+	import DiscoverBack from '$lib/client/wide/DiscoverBack.svelte';
 	import { loadNights, nightsCount, nightsDeleted } from './nights';
 	import { leaveOutcome } from './leave';
 	import { toast } from '$lib/components/enc/toast/toast';
@@ -171,6 +172,7 @@
 
 <main data-screen="G-29" class="g29" onclickcapture={noteOpener}>
 	<div class="top" data-region="page-header">
+		<DiscoverBack />
 		<h1 tabindex="-1">{t.nav.you}</h1>
 	</div>
 	<ScreenBanner />
@@ -280,6 +282,7 @@
 	.top {
 		display: flex;
 		align-items: center;
+		gap: var(--enc-space-sm);
 		min-height: var(--enc-size-tap);
 	}
 	h1 {
@@ -318,7 +321,7 @@
 	}
 	/* Tablet: the settings column, 1.8 phones of content plus this page's own gutters, centred. Wide: the column at
 	   the content column's left edge, and the chip unlit (Lit Means Live, R2-31). */
-	@media (width > 37.5em) {
+	@media (width >= 37.5em) {
 		.g29 {
 			width: 100%;
 			max-width: calc(var(--enc-size-phone) * 1.8 + var(--enc-space-base) * 2);

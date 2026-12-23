@@ -191,7 +191,7 @@
 		display: none;
 	}
 	/* With a mouse, the rail shows a thin scrollbar so it can be reached. */
-	@media (width > 37.5em) and (hover: hover) {
+	@media (width >= 37.5em) and (hover: hover) {
 		.rail {
 			scrollbar-width: thin;
 			scrollbar-color: var(--enc-color-border-strong) transparent;

@@ -129,11 +129,4 @@
 		height: var(--enc-size-icon-sm);
 		transform: scaleX(-1);
 	}
-	/* C-01 §3: in the split view the no-host card is plain text. */
-	@container main (min-width: 55em) {
-		.none {
-			border: 0;
-			padding-inline: 0;
-		}
-	}
 </style>

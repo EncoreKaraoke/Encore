@@ -42,6 +42,7 @@
 	import { featureCrate } from '$lib/client/crate/feature';
 	import { openLocked } from '$lib/client/host/locked.svelte';
 	import ShelfMenu from './ShelfMenu.svelte';
+	import YoursDoors from '$lib/client/wide/YoursDoors.svelte';
 	import {
 		DISCOVER_LISTS,
 		discoverBlocks,
@@ -140,6 +141,13 @@
 	// The crate leading Discover, and the rest for "More crates" (the lead one isn't shown twice).
 	const lead = $derived(loaded ? leadOf(loaded, phase) : undefined);
 	const moreCrates = $derived(moreCratesOf(loaded?.crates ?? [], lead));
+	// The canvas's Playlists door: the first four songs across your playlists.
+	const playlistArt = $derived(
+		(loaded?.playlists ?? [])
+			.flatMap((pl) => pl.preview)
+			.slice(0, 4)
+			.map(songViewOf)
+	);
 	const blocks = $derived(
 		loaded?.shelves ? discoverBlocks(loaded.shelves, moreCrates.length > 0, !!loaded.playlists?.length) : []
 	);
@@ -280,9 +288,12 @@
 	</div>
 
 	<div class="bd">
+		{#if layout.canvas}
+			<YoursDoors playlists={loaded?.playlists?.length ?? null} songs={playlistArt} />
+		{/if}
 		<div class="head" data-region="discover-head">
 			<!-- R4A-03: one heading row with Surprise me in it, so the first shelf stays above the fold. -->
-			<div class="top">
+			<div class="top" data-region="discover-title">
 				<h1 tabindex="-1">{d.titleLead}<span class="nm">{d.titleName(name)}</span>{d.titleEnd}</h1>
 				<!-- Only when enough songs qualify (D-36), known with the page, so it never flashes and goes. It shows while
 				  the lists load too, as the prototype's does (app.js:343): the sheet gets its own pick when none is cached. -->
@@ -302,10 +313,15 @@
 				<!-- #4918: the headcount comes with the socket's snapshot, so it waits for it rather than read "0 here". -->
 				{#if party.room}<span class="live"><i aria-hidden="true"></i>{status}</span>{/if}
 			</p>
+			<!-- #5854 (owner): S-01's banner floats over the content under the heading, so it moves nothing as it comes
+			  and goes. -->
+			{#if banner && connectionBanner.showFor !== 'none'}
+				<div class="float" data-region="discover-float">{@render banner()}</div>
+			{/if}
 		</div>
 
-		<!-- The plates under the heading, in the prototype's order: the swap, S-01's connection banner, last call. -->
-		{#if swapping.at || (banner && connectionBanner.showFor !== 'none') || party.room?.lastCall}
+		<!-- The plates under the heading, in the prototype's order: the swap, then last call. -->
+		{#if swapping.at || party.room?.lastCall}
 			<div data-region="discover-plates">
 				{#if swapping.at}
 					<!-- No status role (G-05, as G-22's hint): it is drawn with its text, so it was never announced, and as a
@@ -320,7 +336,6 @@
 						<button type="button" class="lnk" onclick={cancelPlate}>{t.state.cancel}</button>
 					</div>
 				{/if}
-				{@render banner?.()}
 				{#if party.room?.lastCall}
 					<!-- No status role (the prototype's has one): it is drawn with its text, so it isn't announced as it
 					  appears, and as a region its count would be read again after every song. -->
@@ -452,7 +467,7 @@
 		min-width: 0;
 	}
 	/* A tablet centres the page two phones wide (G-05 §3, app.js `.pin`/`.bd` over 37.5em). */
-	@media (width > 37.5em) {
+	@media (width >= 37.5em) {
 		.pin,
 		.bd {
 			padding-inline: max(var(--enc-space-xl), (100% - var(--enc-size-phone) * 2) / 2);
@@ -461,8 +476,18 @@
 	/* The status row sits md closer than the page's lg, by the prototype's own means (app.js `.chiprow.dhd`'s
 	   margin-top), so it lands on the same subpixel and the plates under it start on the prototype's row. */
 	.head {
+		position: relative;
 		display: grid;
 		gap: var(--enc-space-lg);
+	}
+	/* Out of the flow, a gap under the heading, over the plates and shelves below. */
+	.float {
+		position: absolute;
+		top: calc(100% + var(--enc-space-lg));
+		inset-inline: 0;
+		z-index: 2;
+		border-radius: var(--enc-radius-row);
+		box-shadow: var(--enc-depth-toast);
 	}
 	.head > .status {
 		margin-top: calc(var(--enc-space-md) * -1);
@@ -723,6 +748,28 @@
 			width: var(--enc-size-tap-min);
 			padding: 0;
 		}
+	}
+	/* The canvas (#6090, ENC-NGW-006): the top band asks the same "What'll you sing, Sam?" and holds Surprise me, so the
+	   title row gives way as the pin does (shell.css). The heading stays for screen readers and focus on arrival
+	   (G-05 §6), out of sight as the global `.vh`; the second Surprise me goes; the status row loses the pull-up it took
+	   from the gap under the heading. */
+	:global(.enc-canvas) .top {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		min-height: 0;
+		margin: -1px;
+		padding: 0;
+		border: 0;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+	:global(.enc-canvas) .top :global(.surp) {
+		display: none;
+	}
+	:global(.enc-canvas) .head > .status {
+		margin-top: 0;
 	}
 	/* Wide (R2-01, G-05-AT-11): the page sits in the content column; the rail names you, so the chip and the status row
 	   go, and the heading sets at phone.display with a borderless Surprise me. Last, so it wins over the phone rules. */

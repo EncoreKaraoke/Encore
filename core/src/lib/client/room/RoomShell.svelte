@@ -1,8 +1,8 @@
 <!-- The Room settings shell (C-04 §3.1, ENC-WIDE-005): every /room/* page renders its body inside it. The head (Back
   one level up, the h1), the C-24 plate and a disabled fieldset while the page's control is locked or the phone is
-  offline, then the body. The shell is its own size container (the CSS container named `main`): from a 55em column the area list sits on the
-  left and the page beside it, with no Back; below that they stack and only the page shows. The (client) shell's S-01
-  banner sits first in the body (screen-banner.ts). -->
+  offline, then the body. On both shells the page opens alone, with Back (AT-W-27): the canvas's centre column never
+  reaches the old 55em split view, so its area list is gone (#6090). The (client) shell's S-01 banner sits first in
+  the body (screen-banner.ts). -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
@@ -18,16 +18,12 @@
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { ADMIN_DOOR } from '$lib/client/you/admin-door';
 	import { screenBanner } from '$lib/client/shell/screen-banner';
-	import RoomAreas from './RoomAreas.svelte';
-	import { areaOf } from './areas';
 	import { askHost } from './ask-host';
 	import { opensInMin } from '$lib/client/drawer/controls';
 
 	interface Props {
 		/** The page's h1, focused on arrival. */
 		title: string;
-		/** C-01 §4: the hub's title in the split view ("Ready for tonight"). */
-		titleSplit?: string;
 		/** The parent URL Back goes to: '/room', '/room/people', '/room/crates' (C-01 passes '/you'). */
 		back: string;
 		/** The lock that gates this page (03 §1.5); null for a page no lock closes (C-01, R4B-07). */
@@ -47,7 +43,6 @@
 	}
 	let {
 		title,
-		titleSplit,
 		back,
 		control,
 		lockWhat,
@@ -97,50 +92,44 @@
 
 <!-- The shell is the screen's `main` landmark, as on every other tab (#4791). -->
 <main class="room" data-screen={screen}>
-	<div class="split">
-		<RoomAreas current={areaOf(page.url.pathname)} />
-		<div class="col" data-region="room-page">
-			<div class="head" data-region="room-head">
-				<span class="back"
-					><Button variant="secondary" size="icon" aria-label={t.nav.back} onclick={goBack}
-						><Back aria-hidden="true" /></Button
-					></span
+	<div class="col" data-region="room-page">
+		<div class="head" data-region="room-head">
+			<span class="back"
+				><Button variant="secondary" size="icon" aria-label={t.nav.back} onclick={goBack}
+					><Back aria-hidden="true" /></Button
+				></span
+			>
+			<h1 tabindex="-1" bind:this={heading}>{title}</h1>
+			{#if tag}<span class="tag">{@render tag()}</span>{/if}
+		</div>
+		<div class="body" data-region="room-body">
+			{@render banner?.()}
+			{#if locked && control}
+				{@const name = host?.firstName ?? t.singer.host}
+				<LockPlate
+					lock={host ? { by: host } : null}
+					title={t.host.locked.plateLead(name)}
+					body={(party.room?.host?.all
+						? t.host.locked.allPlate
+						: t.host.locked.plateBody(lockWhat ?? t.host.control[control].label)) +
+						(quietMin === null ? '' : t.host.locked.plateQuiet(quietMin))}
 				>
-				<h1 tabindex="-1" bind:this={heading} class:two={!!titleSplit}>
-					<!-- The space keeps the h1's text "Room settings Ready for tonight", not one run-on word. -->
-					<span class="t-one">{title}</span>{#if titleSplit}{' '}<span class="t-split">{titleSplit}</span>{/if}
-				</h1>
-				{#if tag}<span class="tag">{@render tag()}</span>{/if}
-			</div>
-			<div class="body" data-region="room-body">
-				{@render banner?.()}
-				{#if locked && control}
-					{@const name = host?.firstName ?? t.singer.host}
-					<LockPlate
-						lock={host ? { by: host } : null}
-						title={t.host.locked.plateLead(name)}
-						body={(party.room?.host?.all
-							? t.host.locked.allPlate
-							: t.host.locked.plateBody(lockWhat ?? t.host.control[control].label)) +
-							(quietMin === null ? '' : t.host.locked.plateQuiet(quietMin))}
-					>
-						{#snippet action()}
-							{#if host}
-								<Button
-									variant="quiet"
-									size="mini"
-									offline={!online}
-									onclick={() => void askHost({ kind: 'other', name, ask: control ?? 'host' })}
-									data-ask>{t.host.ask(name)}</Button
-								>
-							{/if}
-						{/snippet}
-					</LockPlate>
-				{/if}
-				<fieldset class="contents" disabled={(locked && !ownLocked) || (!online && !ownOffline)}>
-					{@render children()}
-				</fieldset>
-			</div>
+					{#snippet action()}
+						{#if host}
+							<Button
+								variant="quiet"
+								size="mini"
+								offline={!online}
+								onclick={() => void askHost({ kind: 'other', name, ask: control ?? 'host' })}
+								data-ask>{t.host.ask(name)}</Button
+							>
+						{/if}
+					{/snippet}
+				</LockPlate>
+			{/if}
+			<fieldset class="contents" disabled={(locked && !ownLocked) || (!online && !ownOffline)}>
+				{@render children()}
+			</fieldset>
 		</div>
 	</div>
 </main>
@@ -150,28 +139,20 @@
 {/if}
 
 <style>
-	/* The shell is the size container the split view asks (C-04 §3.1: `@container main`), so it splits by its own
-	   width: the wide layout's page column, never the 1.8-phone column inside it. */
 	/* The shell fills the page down to the Now bar (NowBar publishes --dock-h), each level a column, so a page's foot
 	   (`margin-top: auto`) sits at the bottom, as the prototype's `.bd` with its `.go`. */
+	/* Still a size container, so the parts' unnamed `@container` queries (SongCard's) resolve to the page as before. */
 	.room {
-		container: main / inline-size;
+		container-type: inline-size;
 		display: flex;
 		flex-direction: column;
 		min-width: 0;
 		min-height: calc(100dvh - var(--dock-h, 0rem));
 	}
-	.split,
 	.col {
 		display: flex;
 		flex: 1;
 		flex-direction: column;
-	}
-	/* Below 55em only the page shows; its in-page area list is C-01's. */
-	.split > :global([data-region='room-areas']) {
-		display: none;
-	}
-	.col {
 		min-width: 0;
 	}
 	.head {
@@ -192,9 +173,6 @@
 	}
 	.tag {
 		margin-inline-start: auto;
-	}
-	.t-split {
-		display: none;
 	}
 	/* The title row sits one `lg` gap above the first group, as in the prototype's page (#2810). */
 	.body {
@@ -219,54 +197,6 @@
 		.head,
 		.body {
 			padding-inline: max(var(--enc-space-xl), (100% - var(--enc-size-phone) * 1.8) / 2);
-		}
-	}
-	/* The split view (C-04 §3.1, C-01 §4): the area list on the left, its own scroller, then the page, with no Back. */
-	@container main (min-width: 55em) {
-		.split {
-			flex-direction: row;
-			align-items: stretch;
-		}
-		.split > :global([data-region='room-areas']) {
-			display: grid;
-			flex: 0 0 calc(var(--enc-size-tile) * 2.35);
-			align-self: start;
-			position: sticky;
-			top: 0;
-			/* Its own scroller, ending above the Now bar (NowBar publishes --dock-h). */
-			max-height: calc(100dvh - var(--dock-h, 0rem));
-			overflow-y: auto;
-			background: var(--enc-color-surface-sunken);
-			border-right: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
-		}
-		.col {
-			flex: 1;
-			max-width: none;
-			margin-inline: 0;
-			padding-inline: var(--enc-space-2xl);
-		}
-		/* `.crdet > *`: the column's 2xl is the page's only inset, so the title and the groups start at its edge. */
-		.head,
-		.body {
-			max-width: calc(var(--enc-size-phone) * 2.2);
-			padding-inline: 0;
-		}
-		/* With no Back, the title row keeps the prototype's `.top` height (`size.tap`) under the page's `xs` top inset (the
-		   prototype's `.bd`), so the groups don't ride up. The head is border-box, so its own `xs` padding is added. */
-		.head {
-			min-height: calc(var(--enc-size-tap) + var(--enc-space-xs));
-		}
-		/* The hub's own area list is the left column's; Tonight's moments have no row there, so they stay. */
-		.back,
-		.body :global([data-region='room-hub-areas'] > :not([data-region='room-moments'])) {
-			display: none;
-		}
-		/* C-01 §4: on the hub the split view's title is its own ("Ready for tonight"). */
-		h1.two .t-split {
-			display: inline;
-		}
-		h1.two .t-one {
-			display: none;
 		}
 	}
 </style>

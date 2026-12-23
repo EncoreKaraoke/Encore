@@ -180,7 +180,7 @@
 			height var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
 	}
 	/* Off the screen's edges, the sheet's sides take the top's line too. */
-	@media (width > 37.5em) {
+	@media (width >= 37.5em) {
 		:global(.enc-sheet) {
 			width: calc(var(--enc-size-phone) * 1.6);
 			border-inline: var(--enc-border-hairline) solid var(--enc-color-border-strong);

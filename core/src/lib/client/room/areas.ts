@@ -1,11 +1,10 @@
-// The Room settings areas (C-01 §4) as the shell's split view lists them (C-04 §3.1, ENC-WIDE-005), and the two rules
-// every Room settings page shares: which area a path belongs to, and where its Back goes. Pure, so unit-tested.
-// Only the rows that open a page are here, label and icon. The Host row says who the host is, so RoomAreas and
-// HubAreas draw it from `hostRowOf` (hub.ts); the hub adds Tonight's moments, The box, the helpers and the values.
+// The Room settings areas (C-01 §4) as the hub lists them, and where a Room settings page's Back goes. Pure, so
+// unit-tested. Only the rows that open a page are here, label and icon; the hub adds Tonight's moments, The box, the
+// helpers and the values.
 import type { RoomControl } from '$lib/contract';
 import { t } from '$lib/copy';
 
-export type AreaIcon = 'check' | 'queue' | 'moon' | 'people' | 'host' | 'mic' | 'bolt' | 'qr' | 'guide' | 'browse';
+export type AreaIcon = 'queue' | 'moon' | 'people' | 'host' | 'mic' | 'bolt' | 'qr' | 'guide' | 'browse';
 
 export interface Area {
 	href: string;
@@ -16,16 +15,15 @@ export interface Area {
 }
 
 export interface AreaGroup {
-	id: 'tonight' | 'party' | 'tv';
+	id: 'party' | 'tv';
 	title: string;
 	areas: Area[];
 }
 
 const a = t.room.areas;
 
-/** `nav`: the split view's own list, which starts with Tonight's "Ready for tonight" row (C-01 §4). */
-export function areaGroups(nav: boolean): AreaGroup[] {
-	const groups: AreaGroup[] = [
+export function areaGroups(): AreaGroup[] {
+	return [
 		{
 			id: 'party',
 			title: a.group.party,
@@ -48,15 +46,6 @@ export function areaGroups(nav: boolean): AreaGroup[] {
 			]
 		}
 	];
-	if (!nav) return groups;
-	return [
-		{
-			id: 'tonight',
-			title: t.room.sheet.tonight,
-			areas: [{ href: '/room', label: t.room.checks.heading, icon: 'check', control: null }]
-		},
-		...groups
-	];
 }
 
 /** The page a Room settings path's Back goes to, one level up (C-04 §3.1): a crate's page to Crates, a person's to
@@ -65,16 +54,4 @@ export function parentOf(path: string): string {
 	if (path.startsWith('/room/crates/')) return '/room/crates';
 	if (path.startsWith('/room/people/')) return '/room/people';
 	return '/room';
-}
-
-/** C-23's page; the split view's Host group lists it (its row is the host row, RoomAreas). */
-export const HOST_HREF = '/room/host';
-
-/** The area row a path lights (`aria-current`): its own, or its parent's for a child page (C-13 lights Crates). */
-export function areaOf(path: string): string {
-	if (path === HOST_HREF) return path;
-	const known = areaGroups(true).flatMap((g) => g.areas.map((x) => x.href));
-	if (known.includes(path)) return path;
-	const up = parentOf(path);
-	return known.includes(up) ? up : '/room';
 }

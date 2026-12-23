@@ -1,9 +1,8 @@
 <!-- C-23 Host controls (/room/host): your host status, Hand over host, Stop being host, Lock everything and the nine
   room-control switches, and a row into the line. Anyone else who reaches it sees who the host is (Ask), or that
   nobody is (Take host). Renders from the party store; switches are optimistic (C-SET-01), hand over and stop are not,
-  and nothing is sent offline. A Room settings page: the body sits in RoomShell (head, split view, offline fieldset).
-  See docs/FRONTEND.md#c-23-host-controls.
-  shortcut: the split view's area list has no Host row until C-01 (#2050) adds it, so it lights Ready for tonight. -->
+  and nothing is sent offline. A Room settings page: the body sits in RoomShell (head, offline fieldset).
+  See docs/FRONTEND.md#c-23-host-controls. -->
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
