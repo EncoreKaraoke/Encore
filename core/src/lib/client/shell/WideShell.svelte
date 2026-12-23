@@ -24,6 +24,7 @@
 	import LinePane from '$lib/client/wide/LinePane.svelte';
 	import NowInPlace from '$lib/client/wide/NowInPlace.svelte';
 	import { page } from '$app/state';
+	import PartyLine from '$lib/client/drawer/PartyLine.svelte';
 	import Queue from '$lib/components/enc/icons/Queue.svelte';
 	import { setInCanvas } from '$lib/components/enc/canvas';
 	import { connectionBanner } from '$lib/client/state/useConnectionBanner.svelte';
@@ -36,12 +37,11 @@
 		/** The drawer part on show (On deck only while it has your next turn). */
 		partOf: (at: DrawerPart) => DrawerPart;
 		card: Snippet;
-		line: Snippet;
 		room: Snippet;
 		deck: Snippet;
 		children: Snippet;
 	}
-	let { tab, inert, partOf, card, line, room, deck, children }: Props = $props();
+	let { tab, inert, partOf, card, room, deck, children }: Props = $props();
 	// ENC-NGW-002: the parts drawn in the canvas ask in place and drop their phone fallbacks (ConfirmPair).
 	setInCanvas();
 
@@ -72,7 +72,7 @@
 	</div>
 	<!-- ENC-NGW-003: Now in place over the centre column, the page kept under it (its scroll too). -->
 	{#if nowv}<div class="enc-nowv" inert={inert}><NowInPlace /></div>{/if}
-	{#if !folded}<LinePane onfold={() => device.setLineFolded(true)}>{@render line()}</LinePane>{/if}
+	{#if !folded}<LinePane onfold={() => device.setLineFolded(true)}><PartyLine wide /></LinePane>{/if}
 	<div class="enc-shell-dock" data-region="nowbar" data-sided={sided || undefined}>
 		<!-- ENC-NGW-002 (AT-W-07): S-01 on the canvas is this slim line on the band's top edge, not the phone's plate. Its
 		  words are read by EncShell's StatusLine, so the line is no second live region. -->

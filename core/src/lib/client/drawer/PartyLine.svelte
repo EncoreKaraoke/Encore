@@ -6,7 +6,8 @@
   next song, Wait a turn (on a duet you joined, neither that nor Move or Surprise: they are its singer's). An invite waiting on you is the banner on top, opening G-28's answer.
   H-07's Remove {name} from the room… and the deep link's row sheet (`/line?row=`) are here too. Mine's ⋯ has Save to
   playlist (G-15's sheet over the line), and after a removal focus moves to the next row's ⋯. The first-open peek is
-  C6's. shortcut: the wide panel is phase 5. -->
+  C6's. `wide` is the canvas's Line pane (ENC-NGW-005, wide.md §4): the song on stage heads it, the round label above
+  the first row reads Last call or the lock, flat rows, the host's switches, and the invite answered in place. -->
 
 <script lang="ts">
 	import { goto, pushState } from '$app/navigation';
@@ -60,6 +61,11 @@
 		movedLine,
 		reorderLine
 	} from './line';
+	import Mic from '$lib/components/enc/icons/Mic.svelte';
+	import LineHostSwitches from '$lib/client/wide/LineHostSwitches.svelte';
+	import { acceptInvite, declineInvite } from '$lib/client/duet/answer';
+
+	let { wide = false }: { wide?: boolean } = $props();
 
 	const online = $derived(party.connection === 'online');
 	const caps = $derived(party.me?.capabilities ?? { line: 'yes' as const, people: 'yes' as const });
@@ -167,6 +173,38 @@
 		const singer = invite && party.personView(askerOf(invite));
 		const song = invite && party.songView(invite.songId);
 		return invite && singer && song ? { id: invite.id, singer, song } : null;
+	});
+	// AT-W-19: on the canvas the invite is answered in place, as the sheet answers it (answer.ts).
+	let answering = $state(false);
+	function accept(): void {
+		const v = inviteView;
+		if (!v || answering) return;
+		answering = true;
+		acceptInvite(v.id, v.song.title, v.singer.firstName, {
+			expired: () => {},
+			settled: () => (answering = false)
+		});
+	}
+
+	// ENC-NGW-005 (AT-W-17): host mode is the wide Line on the host's phone: its switches, and grips shown at rest.
+	const hostMode = $derived(wide && !!party.me?.isHost);
+	// ENC-NGW-005 (AT-W-18): the label over the first row. Last call counts this round's songs, the ones before the
+	// first round marker; the lock is the room's to say, so it shows to everyone the host locked out.
+	const thisRound = $derived(Math.min(everyone.length, ...markers.keys()));
+	const firstLabel = $derived(
+		party.room?.lastCall
+			? { text: t.wide.lastCall(thisRound), warn: true }
+			: lockedBy
+				? { text: t.wide.lockedLine(lockedBy), warn: true }
+				: { text: t.wide.thisRound, warn: false }
+	);
+	/** The song on stage, heading the Line: it stays when the line is empty (wide.md §4 Host). */
+	const live = $derived.by(() => {
+		const now = party.now;
+		const song = now && party.songView(now.songId);
+		if (!now || !song) return null;
+		const names = [now.singer, now.partner].flatMap((p) => (p ? [party.personView(p.singerId)?.firstName ?? ''] : []));
+		return { title: song.title, who: names.filter(Boolean).join(' & ') };
 	});
 	const sub = (id: TurnId) => {
 		const turn = party.turns.get(id);
@@ -446,9 +484,40 @@
 	const onlocked = () => openLocked('line');
 </script>
 
-<TheLine mineCount={mineIds.length} lockedBy={lockedBy} onlocked={onlocked} tvDown={online && party.tv !== 'ok'}>
+{#snippet hostSwitches()}<LineHostSwitches />{/snippet}
+{#snippet wideInvite()}
+	{#if inviteView}
+		<div class="wv" data-region="duet-invite-banner">
+			<p>
+				<b>{t.line.invite(inviteView.singer.firstName)}</b><small
+					>{t.wide.inviteSub(inviteView.song.title, party.turnView(inviteView.id)?.etaMin ?? null)}</small
+				>
+			</p>
+			<Button
+				variant="secondary"
+				size="tap"
+				offline={!online}
+				onclick={() => declineInvite(inviteView.id, inviteView.singer.firstName)}>{t.wide.decline}</Button
+			>
+			<Button variant="primary" size="tap" offline={!online} loading={answering} onclick={accept}
+				>{t.host.invite.accept}</Button
+			>
+		</div>
+	{/if}
+{/snippet}
+
+<TheLine
+	mineCount={mineIds.length}
+	everyoneCount={everyone.length}
+	wide={wide}
+	tools={hostMode ? hostSwitches : undefined}
+	lead={wide && inviteView ? wideInvite : undefined}
+	lockedBy={lockedBy}
+	onlocked={onlocked}
+	tvDown={online && party.tv !== 'ok'}
+>
 	<Loading pending={party.room === null} label={t.state.loading.generic} shape="rows" count={4}>
-		{#if inviteView}
+		{#if inviteView && !wide}
 			<button
 				type="button"
 				class="invite"
@@ -464,8 +533,16 @@
 			</button>
 		{/if}
 		{#if layout.lineView === 'everyone'}
+			{#if wide && live}
+				<p class="live" data-region="line-live-song">
+					<Mic aria-hidden="true" /><span><b>{live.title}</b><small>{live.who}</small></span>
+				</p>
+			{/if}
+			{#if wide && everyone.length}
+				<p class="rl" class:warn={firstLabel.warn} data-region="line-label">{firstLabel.text}</p>
+			{/if}
 			{#if everyone.length}
-				<ol class="rows" data-view="everyone" bind:this={rowsEl}>
+				<ol class="rows" class:flat={wide} data-view="everyone" bind:this={rowsEl}>
 					{#each items as item (item.key)}
 						<li
 							animate:flip={{ duration: motion.ms('ui') }}
@@ -496,6 +573,8 @@
 									onmove={move}
 									onsay={say}
 									roundOf={roundOfMove(turn.id)}
+									flat={wide}
+									gripShown={hostMode}
 									onremove={(id) => remove(id, 'everyone')}
 									onplaynext={playNext}
 									onmenu={personMenu}
@@ -508,13 +587,13 @@
 					{/each}
 				</ol>
 			{:else}
-				<div class="empty">
+				<div class="empty" class:flat={wide}>
 					{#if !grabs.length}
 						<p>{t.line.empty}</p>
 						<!-- The prototype's empty line offers a song while one plays or before the night starts; with nothing
 						  on, the Now card above offers it instead. -->
 						{#if party.now || party.room?.started === false}
-							<Button variant="primary" size="action" block onclick={findSong}
+							<Button variant="primary" size="action" block={!wide} onclick={findSong}
 								><Browse aria-hidden="true" />{t.line.findSong}</Button
 							>
 						{/if}
@@ -565,6 +644,8 @@
 							context="mine"
 							can={canMine(online, !!party.turns.get(turn.id)?.out, turn.singer.id !== meId)}
 							laterLabel={sub(turn.id)}
+							flat={wide}
+							gripShown={hostMode}
 							index={i}
 							count={lined}
 							onmove={moveMine}
@@ -742,6 +823,81 @@
 		transform: rotate(45deg);
 	}
 	.out b {
+		color: var(--enc-color-text-primary);
+	}
+	/* Wide (r6 `.line`): the song on stage with its pink edge, then small-caps labels with no rule; the invite a raised
+	   plate whose two answers share a row. */
+	.live,
+	.wv p {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-sm);
+		margin: 0;
+	}
+	.live {
+		min-height: var(--enc-size-row);
+		padding: var(--enc-space-3xs) var(--enc-space-sm);
+		border-radius: var(--enc-radius-row);
+		box-shadow: inset var(--enc-border-tube-lit) 0 0 var(--enc-color-accent-primary);
+	}
+	.live :global(svg) {
+		flex: none;
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
+		color: var(--enc-color-accent-primary-tube);
+	}
+	.live span,
+	.wv p {
+		display: grid;
+		min-width: 0;
+	}
+	.live small,
+	.wv small {
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	.rl,
+	.rows.flat .rmk {
+		margin: 0;
+		padding: 0 var(--enc-space-sm);
+		font-size: var(--enc-font-size-phone-min);
+		font-weight: var(--enc-font-weight-regular);
+		letter-spacing: var(--enc-font-tracking-caps);
+		text-transform: uppercase;
+		color: var(--enc-color-text-secondary);
+	}
+	.rows.flat .rmk {
+		padding-top: var(--enc-space-sm);
+	}
+	.rows.flat .rmk::after {
+		content: none;
+	}
+	.rl.warn {
+		color: var(--enc-color-status-warn-fg);
+	}
+	.wv {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--enc-space-xs);
+		padding: var(--enc-space-sm);
+		border-radius: var(--enc-radius-md);
+		background: var(--enc-color-surface-raised);
+	}
+	.wv p {
+		flex: 1 0 100%;
+		font-size: var(--enc-font-size-phone-small);
+	}
+	.wv small {
+		font-size: var(--enc-font-size-phone-min);
+	}
+	.wv > :global(*:not(p)) {
+		flex: 1;
+	}
+	.empty.flat {
+		justify-items: start;
+		padding: var(--enc-space-md) var(--enc-space-sm);
+		border: 0;
+		background: none;
 		color: var(--enc-color-text-primary);
 	}
 	/* #1535's Up for grabs: up to three songs, one tap each. */
