@@ -22,13 +22,41 @@ interface Sample {
 	right: number | null;
 }
 
-/** Samples the column every 50 ms until `stop`, and counts every entry that is ever added (each one rises in). */
+/** One animation frame of a running rise (the entry) or step (the count): what it draws, read off computed style. */
+interface Motion {
+	t: number;
+	what: 'rise' | 'step';
+	opacity: number;
+	/** translateY in px. */
+	y: number;
+	scale: number;
+}
+
+/** Samples the column every 50 ms until `stop`, and counts every entry that is ever added (each one rises in). Every
+ *  animation frame while a rise or step runs is logged too, so their timings are measured, not stated. */
 async function startSampling(tv: Page): Promise<void> {
 	await tv.evaluate((q) => {
-		const w = window as unknown as { __samples: unknown[]; __added: number; __t0: number };
+		const w = window as unknown as { __samples: unknown[]; __motion: unknown[]; __added: number; __t0: number };
 		w.__samples = [];
+		w.__motion = [];
 		w.__added = 0;
 		w.__t0 = performance.now();
+		const frame = () => {
+			const col = document.querySelector(q);
+			const t = Math.round(performance.now() - w.__t0);
+			for (const [what, sel] of [
+				['rise', '.cheer'],
+				['step', '[data-combo]']
+			] as const) {
+				const el = col?.querySelector(sel);
+				if (!el?.getAnimations().some((a) => a.playState === 'running')) continue;
+				const s = getComputedStyle(el);
+				const m = s.transform === 'none' ? new DOMMatrix() : new DOMMatrix(s.transform);
+				w.__motion.push({ t, what, opacity: Number(s.opacity), y: m.f, scale: m.a });
+			}
+			requestAnimationFrame(frame);
+		};
+		requestAnimationFrame(frame);
 		new MutationObserver((ms) => {
 			for (const m of ms) for (const n of m.addedNodes) if (n instanceof Element && n.matches('.cheer')) w.__added++;
 		}).observe(document.querySelector(q)!, { childList: true, subtree: true });
@@ -50,6 +78,7 @@ async function startSampling(tv: Page): Promise<void> {
 	}, COLUMN);
 }
 const samples = (tv: Page) => tv.evaluate(() => (window as unknown as { __samples: Sample[] }).__samples);
+const motion = (tv: Page) => tv.evaluate(() => (window as unknown as { __motion: Motion[] }).__motion);
 const added = (tv: Page) => tv.evaluate(() => (window as unknown as { __added: number }).__added);
 
 test('AT-TV-13 and AT-TV-14: one cheer rises, holds lit 2 s and settles; 12 quick taps are one "x12" entry, lit from x10, in a column that never moves', async ({
@@ -117,9 +146,29 @@ test('AT-TV-13 and AT-TV-14: one cheer rises, holds lit 2 s and settles; 12 quic
 			'the entry ran out of its column'
 		).toEqual([]);
 
+		// The motion itself, frame by frame: the first rise goes from below and clear to in place and opaque in about
+		// 250 ms; each step goes from 1.15 back to 1 in about 180 ms.
+		const frames = await motion(tv);
+		const firstRun = (what: Motion['what']) => {
+			const of = frames.filter((f) => f.what === what);
+			const end = of.findIndex((f, i) => i > 0 && f.t - of[i - 1]!.t > 100);
+			return end < 0 ? of : of.slice(0, end);
+		};
+		const rise = firstRun('rise');
+		expect(rise.length, 'no frame of the rise').toBeGreaterThan(3);
+		expect(rise[0]!.y, 'the rise starts below').toBeGreaterThan(0);
+		expect(rise[0]!.opacity, 'the rise starts clear').toBeLessThan(0.5);
+		expect(rise.at(-1)!.t - rise[0]!.t, 'the rise lasts about 250 ms').toBeLessThan(350);
+		const step = firstRun('step');
+		expect(step.length, 'no frame of a step').toBeGreaterThan(2);
+		expect(step[0]!.scale, 'a step starts bigger').toBeGreaterThan(1);
+		expect(Math.max(...step.map((f) => f.scale)), 'a step is never over 1.15').toBeLessThanOrEqual(1.151);
+		expect(step.at(-1)!.t - step[0]!.t, 'a step lasts about 180 ms').toBeLessThan(260);
+
 		await test
 			.info()
 			.attach('samples.json', { body: JSON.stringify([...one, ...run]), contentType: 'application/json' });
+		await test.info().attach('motion.json', { body: JSON.stringify(frames), contentType: 'application/json' });
 	} finally {
 		await worker.stop();
 	}

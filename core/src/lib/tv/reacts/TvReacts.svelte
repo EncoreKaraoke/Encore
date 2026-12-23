@@ -155,9 +155,8 @@
 	.k-again {
 		color: var(--enc-color-singer-5);
 	}
-	/* Held lit: the icon glows in its kind's colour, a touch bigger; settling drops both. */
+	/* Held lit: the icon a touch bigger; settling drops it. No glow: the TV bars filters and blur (04 §9, TV-13). */
 	[data-lit] .i {
-		filter: drop-shadow(0 0 var(--enc-glow-blur-tube) currentColor);
 		transform: scale(1.15);
 	}
 	.i,
