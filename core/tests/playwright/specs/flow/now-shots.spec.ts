@@ -1,6 +1,7 @@
 // ENC-NGNOW-001 and -002's drift test on an ENCORE_FIXTURES=1 build: Now (layout B) against committed baselines,
 // at 390 and at 360. Waiting: Sam's own song on stage in its intro, waiting for Start (`youre-up`). Guide open: the
-// same, with ⋯ showing the guide level inline. Locked: `duet`, Alex the host with Skip and the sound locked. A Now
+// same, with ⋯ showing the guide level inline. Locked: Theo's song with Alex the host and every control locked
+// (`lock-all`), so Key and Guide are one row naming whose controls they are and Skip shows its lock. A Now
 // change that moves a pixel updates its baseline in that PR. A playing song's progress and time left are masked.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/flow-room';
@@ -31,7 +32,7 @@ for (const [w, h] of [
 		await expect(page.locator(SOUND).getByRole('slider', { name: 'Guide level' })).toBeVisible();
 		await expect(page).toHaveScreenshot(`now-guide-open-${w}.png`, { animations: 'disabled', fullPage: true });
 
-		await open(page, w, h, 'duet');
+		await open(page, w, h, 'theo&state=lock-all');
 		await expect(page.locator(SOUND)).toContainText("Alex's controls");
 		await expect(page).toHaveScreenshot(`now-locked-${w}.png`, {
 			animations: 'disabled',
