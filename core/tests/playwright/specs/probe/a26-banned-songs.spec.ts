@@ -220,13 +220,13 @@ test('#3583: Allow Sweet Caroline lets a guest search and add it with no popup; 
 	await sam.goto('/search');
 	const field = sam.getByRole('searchbox', { name: en.search.placeholder });
 	const popup = sam.getByRole('alertdialog');
-	const row = sam
-		.locator('[data-region="search-results"] [data-song-card="row"]')
-		.filter({ hasText: 'Sweet Caroline' });
+	// ENC-NGSR-002: a phone's result is a flat row; allowed, it's a ready one, whose Add shows under the keyboard.
+	const row = sam.locator('[data-region="search-results"] [data-song-row]').filter({ hasText: 'Sweet Caroline' });
 	await field.fill('sweet caroline');
 	await field.press('Enter');
 	await expect(row).toHaveCount(1, { timeout: 10_000 });
-	await row.getByRole('button', { name: /^Add / }).click();
+	await expect(row).toHaveAttribute('data-status', 'ready');
+	await row.getByRole('button', { name: /^Add / }).press('Enter');
 	// G-05's toast with the place in the line, and no popup.
 	await expect(sam.locator('[data-sonner-toast]')).toBeVisible({ timeout: 10_000 });
 	await sam.waitForTimeout(1_000);

@@ -85,6 +85,13 @@ export const SEL = {
 	songCard: '[data-song-card]',
 	/** A song card's Add (C2), apart from its open area. `data-kind` says which state: add, prep, done, mine, cant. */
 	cardAdd: '[data-song-card] > button[data-kind]',
+	/** ENC-NGSR-002: a phone's flat search row (NGF-005 SongRow); `data-song-row` names the song, `data-status` its
+	 *  state: ready, inline (in the line), banned, offline. */
+	flatRow: '[data-song-row]',
+	/** A flat row's Add ("Add to the line"), there only while the row can add. */
+	flatRowAdd: '[data-song-row] button.sra',
+	/** A flat row's ⋯, the song menu (AT-SR-04). */
+	flatRowMore: '[data-song-row] button.more',
 	/* The old Sing tab's row keys, kept by NAME for the specs that search and take a turn, and pointed at G-06's
 	   cards since G-05's switch: one card shape, and one Add that queues a ready song (`add`) or queues and starts
 	   making one still to be made (`prep`, the old row's Sing). A tapped Add turns to "Added" (`done`, then `mine`)

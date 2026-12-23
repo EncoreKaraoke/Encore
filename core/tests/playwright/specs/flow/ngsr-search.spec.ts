@@ -1,6 +1,8 @@
 // ENC-NGSR-001 on an ENCORE_FIXTURES=1 build: the phone's Search tab (search.md §7, NG-040). The hero holds the field
 // and the crates under it, then Recent, Searched tonight and Keywords (AT-SR-01); a keyword narrows to its songs with
-// a removable chip (AT-SR-02); a crate narrows the search to its songs and shows as a chip (AT-SR-03). The search
+// a removable chip (AT-SR-02); a crate narrows the search to its songs and shows as a chip (AT-SR-03). ENC-NGSR-002:
+// results are flat rows whose ⋯ opens the song menu, a banned song's without Add (AT-SR-04); offline, online search
+// pauses in one line and rows don't add (AT-SR-05); AT-SR-06 is shame-search.spec.ts's, on a real ban. The search
 // answers, the crates and the library's tags are routed, so each state is the one the test names.
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from '../../world/flow-room';
@@ -11,7 +13,7 @@ import { en } from '$lib/copy/en';
 const s = en.search;
 const HERO = '[data-region="search-hero"]';
 const field = (page: Page) => page.locator(HERO).getByRole('searchbox');
-const rows = (page: Page) => page.locator('[data-region="search-scoped"] [data-song-id]');
+const rows = (page: Page) => page.locator('[data-region="search-scoped"] [data-song-row]');
 const song = (id: string, title: string, artist: string): Song => ({
 	id,
 	title,
@@ -28,6 +30,8 @@ const DUETS = [
 	song('d2', 'Shallow', 'Lady Gaga, Bradley Cooper'),
 	song('d3', 'Dancing Queen', 'ABBA')
 ];
+/** "queen": a ready song, then one banned here (second, so the settled search's popup doesn't ask about it). */
+const QUEEN: Song[] = [DUETS[2], { ...song('q2', 'Killer Queen', 'Queen'), banned: true, shame: 'custom' }];
 const crate = (id: string, name: string, n: number) => ({
 	id,
 	name,
@@ -75,9 +79,12 @@ const LIBRARY = {
 /** Sam's phone on Search at `width`, with two crates and the library above. */
 async function open(page: Page, width = 390, path = '/search') {
 	await page.route('**/api/songs/search?*', (route) => {
-		const q = new URL(route.request().url()).searchParams.get('q') ?? '';
+		const params = new URL(route.request().url()).searchParams;
+		const q = params.get('q') ?? '';
 		if (!q) return ok(route, { part: 'suggest', recent: ['abba', 'queen'], tonight: ['duets'] });
-		return ok(route, { part: 'library', q, ready: [], cant: [], total: 0 });
+		if (params.get('part') === 'online') return ok(route, { part: 'online', q, online: [], clipped: false });
+		const ready = q === 'queen' ? QUEEN : [];
+		return ok(route, { part: 'library', q, ready, cant: [], total: ready.length });
 	});
 	await page.route('**/api/room/crates', (route) =>
 		ok(route, [crate('c-duets', 'Duets', 3), crate('c-80s', '80s night', 5)])
@@ -167,4 +174,87 @@ test('AT-SR-02: Sung before lists the songs you sang last time', async ({ world 
 	await expect(page.locator('[data-region="search-scoped"] h2')).toHaveText(s.scope.songs(2));
 	await expect(rows(page)).toHaveCount(2);
 	await expect(page.locator(HERO).getByRole('button', { name: s.scope.remove(s.sungBefore) })).toBeVisible();
+});
+
+// ── ENC-NGSR-002: results as flat rows, the ⋯ song menu, offline ──
+const results = (page: Page) => page.locator('[data-region="search-results"] [data-song-row]');
+
+for (const width of [390, 360])
+	test(`AT-SR-04 at ${width}: ⋯ opens the song menu anchored to its row; a banned song's has no Add`, async ({
+		world
+	}) => {
+		const page = await world.openPhone('Sam');
+		await open(page, width);
+		await field(page).fill('queen');
+		await expect(results(page)).toHaveCount(2, { timeout: 15_000 });
+		await expect(page.locator('[data-group="ready"] h2')).toHaveText(s.library(2));
+		const [ok, bad] = [results(page).nth(0), results(page).nth(1)];
+		await expect(ok).toHaveAttribute('data-status', 'ready');
+		await expect(bad).toHaveAttribute('data-status', 'banned');
+		await expect(bad).toContainText(s.row.banned);
+		await expect(bad.getByRole('button', { name: /^Add / })).toHaveCount(0);
+		await field(page).blur();
+		await expect(page).toHaveScreenshot(`search-results-${width}.png`, { animations: 'disabled' });
+
+		const more = ok.getByRole('button', { name: en.song.more('Dancing Queen') });
+		await more.click();
+		const menu = page.getByRole('menu', { name: s.row.menu });
+		await expect(menu.getByRole('menuitem')).toHaveText([
+			s.row.add,
+			s.menu.save,
+			en.duet.who.label,
+			s.menu.artist('ABBA'),
+			s.menu.report
+		]);
+		await expect(more).toHaveAttribute('aria-expanded', 'true');
+		// Anchored: under its ⋯, the right edges lined up (NG-060 §2).
+		const [m, b] = [await menu.boundingBox(), await more.boundingBox()];
+		expect(m!.y).toBeGreaterThanOrEqual(b!.y + b!.height - 1);
+		expect(Math.abs(m!.x + m!.width - (b!.x + b!.width))).toBeLessThanOrEqual(2);
+		await expect(page).toHaveScreenshot(`search-menu-${width}.png`, { animations: 'disabled' });
+		await page.keyboard.press('Escape');
+		await expect(menu).toHaveCount(0);
+
+		await bad.getByRole('button', { name: en.song.more('Killer Queen') }).click();
+		await expect(menu.getByRole('menuitem')).toHaveText([
+			s.menu.save,
+			en.duet.who.label,
+			s.menu.artist('Queen'),
+			s.menu.report
+		]);
+	});
+
+test('AT-SR-04: Go to the artist searches the artist', async ({ world }) => {
+	const page = await world.openPhone('Sam');
+	await open(page);
+	await field(page).fill('queen');
+	await expect(results(page)).toHaveCount(2, { timeout: 15_000 });
+	await results(page)
+		.nth(0)
+		.getByRole('button', { name: en.song.more('Dancing Queen') })
+		.click();
+	await page.getByRole('menuitem', { name: s.menu.artist('ABBA') }).click();
+	await expect(field(page)).toHaveValue('ABBA');
+	await expect(page).toHaveURL(/[?&]q=ABBA/);
+});
+
+test('AT-SR-05: offline, online search pauses in one slim line, and the rows neither swipe nor add', async ({
+	world
+}) => {
+	const page = await world.openPhone('Sam');
+	await open(page);
+	await field(page).fill('queen');
+	await expect(results(page)).toHaveCount(2, { timeout: 15_000 });
+	await page.waitForLoadState('networkidle');
+	await page.context().setOffline(true);
+	const paused = page.locator(`${HERO} [data-region="online-paused"]`);
+	await expect(paused).toHaveText(s.paused, { timeout: 8_000 });
+	await expect(page.locator('[data-group="online"]')).toHaveCount(0);
+	const ok = results(page).nth(0);
+	await expect(ok).toHaveAttribute('data-status', 'offline');
+	await expect(ok.getByRole('button', { name: /^Add / })).toHaveCount(0);
+	await field(page).blur();
+	await expect(page).toHaveScreenshot('search-offline-390.png', { animations: 'disabled' });
+	await page.context().setOffline(false);
+	await expect(paused).toHaveCount(0, { timeout: 15_000 });
 });

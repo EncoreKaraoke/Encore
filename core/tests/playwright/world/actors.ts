@@ -146,13 +146,19 @@ export async function readySong(world: Pick<World, 'awaitDemoTrack'>, phone: Pag
  */
 export async function queueReady(phone: Page, query: string, songId?: string): Promise<void> {
 	// `songId` when the query matches more than one song (two copies of one song: Same song?).
+	// A phone's results are flat rows (ENC-NGSR-002): Add is the row's own button, and a row in the line says so in
+	// `data-status`. The canvas's are cards, whose Add says it in `data-kind`.
+	const where = '[data-region="search-results"]';
 	const card = songId
-		? phone.locator(`[data-region="search-results"] ${SEL.songCard}[data-song-id="${songId}"]`)
-		: phone.locator(`[data-region="search-results"] ${SEL.songCard}`, { hasText: new RegExp(query, 'i') });
-	const add = card.locator('> button[data-kind]').first();
+		? phone.locator(`${where} :is(${SEL.songCard}[data-song-id="${songId}"], [data-song-row="${songId}"])`)
+		: phone.locator(`${where} :is(${SEL.songCard}, ${SEL.flatRow})`, { hasText: new RegExp(query, 'i') });
+	const add = card.locator('> button[data-kind], button.sra').first();
 	// Bounded too: unbounded, a read on a card the phone just left for /turn waits out every retry.
-	const acknowledged = async () =>
-		['done', 'mine'].includes((await add.getAttribute('data-kind', { timeout: 5_000 })) ?? '');
+	const acknowledged = async () => {
+		const row = await card.first().getAttribute('data-status', { timeout: 5_000 });
+		if (row !== null) return row === 'inline';
+		return ['done', 'mine'].includes((await add.getAttribute('data-kind', { timeout: 5_000 })) ?? '');
+	};
 	let pressed = false;
 	await expect(async () => {
 		// A press that took the phone to /turn started the song: it is on stage, where its card reads `add` again, so a
@@ -166,7 +172,10 @@ export async function queueReady(phone: Page, query: string, songId?: string): P
 		} else if ((await field.inputValue({ timeout: 5_000 })) !== query) await field.fill(query, { timeout: 5_000 });
 		// A press that took focus but never clicked (#1697) is pressed again; one that landed reads Added.
 		if (!(await acknowledged())) {
-			await add.click({ timeout: 5_000 });
+			// A flat row's Add shows only under the keyboard (a swipe is the pointer's way), so it is pressed from there.
+			if ((await card.first().getAttribute('data-status', { timeout: 5_000 })) !== null)
+				await add.press('Enter', { timeout: 5_000 });
+			else await add.click({ timeout: 5_000 });
 			pressed = true;
 		}
 		await expect.poll(acknowledged, { timeout: 2_000 }).toBe(true);
