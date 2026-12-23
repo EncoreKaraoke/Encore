@@ -93,6 +93,9 @@ const LOOK_ALIKES: Record<string, string[]> = {
 	Main: ['nav.label', 'room.screens.main'],
 	// The You tab, and the chip that marks you.
 	You: ['nav.you', 'singer.you'],
+	// ENC-NGSH-001: the Room and Search tabs, and the drawer's Room sheet and Search's own name.
+	Room: ['nav.room', 'room.sheet.title'],
+	Search: ['nav.search', 'browse.search'],
 	// One sentence per surface (AR-39), the same today.
 	'The box is nearly full. Ready songs still play.': ['box.storage.tv', 'box.storage.phone'],
 	// A hidden sentence break, and the end of a help line in parts.

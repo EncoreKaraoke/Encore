@@ -453,7 +453,7 @@
 <ReportOver />
 {#if docked}
 	<div class="dock" class:sided={sided} data-region="nowbar" data-sided={sided || undefined}>
-		<PartyNowBar tab="discover" onTurn />
+		<PartyNowBar tab="room" onTurn />
 	</div>
 	<!-- Wide, Waiting and On deck have the bar, so the side panel opens beside them as on (client)'s pages. -->
 	{#if wide && turnPanel.component}<turnPanel.component />{/if}

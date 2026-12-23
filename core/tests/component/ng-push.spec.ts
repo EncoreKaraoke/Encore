@@ -90,7 +90,7 @@ test('the tab bar stays put through a push and Back, while the page slides', asy
 			'html[data-push]::view-transition-old(root), html[data-push]::view-transition-new(root) { animation-duration: 4s !important; }'
 	});
 	const dock = page.locator('.enc-shell-dock');
-	await expect(dock.getByRole('link', { name: 'Discover' })).toBeVisible();
+	await expect(dock.getByRole('link', { name: 'Room' })).toBeVisible();
 	const box = (await dock.boundingBox())!;
 	const shot = () => page.screenshot({ clip: box });
 	const above = { ...box, y: box.y - box.height };

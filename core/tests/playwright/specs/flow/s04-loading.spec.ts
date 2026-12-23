@@ -66,8 +66,8 @@ test('S-04-AT-01: at 320 × 640, the Now bar and tabs work while Discover loads,
 	const tabs = page.locator('[data-region="nav"] a');
 	await expect(tabs).toHaveCount(3);
 	for (const tab of await tabs.all()) await expect(tab).toBeInViewport({ ratio: 1 });
-	await page.locator('[data-region="nav"] a[href="/playlists"]').click();
-	await expect(page).toHaveURL(/\/playlists$/);
+	await page.locator('[data-region="nav"] a[href="/search"]').click();
+	await expect(page).toHaveURL(/\/search$/);
 });
 
 test('S-04-AT-03: loading adds no history entry', async ({ world }) => {
