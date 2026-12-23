@@ -13,7 +13,8 @@ async function samWide(room: FlowRoom): Promise<Page> {
 	await guest.page.setViewportSize({ width: 1180, height: 820 });
 	return guest.page;
 }
-const shape = (page: Page, s: string) => expect(page.locator(BAND)).toHaveAttribute('data-band', s, { timeout: 15_000 });
+const shape = (page: Page, s: string) =>
+	expect(page.locator(BAND)).toHaveAttribute('data-band', s, { timeout: 15_000 });
 
 test("AT-W-11: next, the band lights and offers I'm ready / Not yet", async ({ room }) => {
 	const page = await samWide(room);
@@ -35,7 +36,9 @@ test("AT-W-11: next, the band lights and offers I'm ready / Not yet", async ({ r
 		};
 	});
 	await ready.click();
-	await expect.poll(() => page.evaluate(() => (window as unknown as { __ops: string[] }).__ops)).toContain('turn.ready');
+	await expect
+		.poll(() => page.evaluate(() => (window as unknown as { __ops: string[] }).__ops))
+		.toContain('turn.ready');
 	// Said ready (G-23 §5): the band holds it pressed.
 	await room.load('duet', 'deck-ready');
 	await expect(ready).toHaveAttribute('aria-pressed', 'true');
@@ -83,11 +86,13 @@ test("AT-W-14: couldn't play offers Try again / Sing <next> / Pick another, spot
 
 test('out of the line, the band at rest offers Get back in; a /turn on the canvas is home', async ({ room }) => {
 	const page = await samWide(room);
-	await room.load('theo', 'out-of-line');
+	// The page's own `?state=`: its first snapshot has Sam's turns stepped out (the room's next one puts them back).
 	await page.goto('/?at=theo&state=out-of-line');
 	await shape(page, 'out');
+	await expect(page.locator(BAND).locator('.st')).toHaveText(/Out of the line\s·\ssongs kept/);
 	await expect(page.locator(BAND).getByRole('button', { name: 'Get back in' })).toBeVisible();
-	await page.goto('/turn?at=theo');
-	await expect(page).toHaveURL(/\/\?at=theo$/);
+	// No /turn on the canvas: it hands over to home's entry, the query with it, and the band says the same.
+	await page.goto('/turn?at=theo&state=out-of-line');
+	await expect(page).toHaveURL(/\/\?at=theo&state=out-of-line$/);
 	await shape(page, 'out');
 });
