@@ -28,6 +28,9 @@
 			var(--enc-color-room-groove-1) 0 var(--enc-space-3xs),
 			var(--enc-color-room-groove-2) var(--enc-space-3xs) var(--enc-space-2xs)
 		);
+	/* A popover's scrim (ENC-NGF-004, the prototype's `.popscrim`): the sheet scrim at half strength, as the menu
+	   dims the page less than a sheet does. */
+	--enc-color-popscrim: color-mix(in srgb, var(--enc-color-surface-scrim) 50%, transparent);
 	/* One line of phone body text, as a length, for smaller text that keeps the row's line height. */
 	--enc-line-box-phone-body: calc(var(--enc-font-size-phone-body) * var(--enc-font-line-height-body));
 	/* You're up's pink flood: wider than tall, so it lights the sign's row and not the whole page. */
