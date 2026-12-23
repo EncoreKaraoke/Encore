@@ -1,5 +1,5 @@
 // #2890: under D-44's default (`next: end`, Next up only in the last 20 s), a TV loaded cold with 15 s left
-// (`T-04/soon`) shows Next up as Get ready from its first paint, with or without the stage audio playing.
+// (`T-04/soon`) shows Get ready in the header from its first paint, with or without the stage audio playing.
 import { test, expect } from '../../world/fixtures';
 import { TV_VIEWPORT } from '../../world/tv';
 import { soundOn } from '../../world/tv-room';
@@ -24,13 +24,10 @@ for (const audio of [true, false])
 			await page.goto('/tv?ui=next&at=theo&state=T-04/soon');
 			await expect(page.locator(STAGE)).toBeVisible();
 			if (audio) await resumeStageAudio(page);
-			const next = page.locator(`${STAGE} footer .next`);
-			await expect(next).toHaveAttribute('data-mode', 'end');
-			await expect(next).toBeVisible();
-			// The looks switch by opacity and aria-hidden, not visibility (#3604): a label not said is still "visible".
-			const ready = next.locator('.label[data-look="ready"]');
-			await expect(ready).toHaveCSS('opacity', '0.999');
-			await expect(ready).not.toHaveAttribute('aria-hidden');
+			// ENC-NGTV-004: the one header reads Get ready and the next singer.
+			const header = page.locator(`${STAGE} [data-tv-header]`);
+			await expect(header).toHaveAttribute('data-word', 'getReady');
+			await expect(header.locator('[data-slot="word"]')).toHaveText('Get ready');
 		} finally {
 			await ctx.close();
 		}

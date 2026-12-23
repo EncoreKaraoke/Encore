@@ -25,7 +25,11 @@
 	import { version } from '$app/environment';
 	import { onceCap } from '$lib/reload-cap';
 	import T01Attract from './screens/T01Attract.svelte';
+	import { introView, splashes } from './screens/intro';
 	import T02Lobby from './lobby/T02Lobby.svelte';
+	import { liveStates } from './header/live';
+	import { stateOf } from './header/header';
+	import { lineTotal } from './lobby/lobby';
 	import { isIn, loadAll, loadScreens, loadStage, prefetchScreens, retryScreens, screens } from './screens-load.svelte';
 	import { audioClock } from './clock';
 	import { serverClock } from './server-clock.svelte';
@@ -94,11 +98,16 @@
 		return () => (gone = true);
 	});
 	// The crossfade's run on core's clock, kept after it ends so the notices it held start their time then (#5266).
+	// T-03's You're up splash shows no notice either (#6072): it holds the ones already up as well as the new ones.
+	// On T-04 a header state or Catching up outranks a notice: one that comes meanwhile waits (#6054).
+	let stalled = $state(false);
 	let fade = $state.raw<Fade | null>(null);
 	$effect(() => {
-		const fading = !!heldPhase;
+		const over = screen === 'T-04' && (stalled || !!stateOf(headerStates, 'singing'));
+		const fading = !!heldPhase || splashing || over;
 		const was = untrack(() => fade);
-		if (fading && (!was || was.to !== null)) fade = { from: serverClock.now(), to: null, held: [] };
+		if (fading && (!was || was.to !== null))
+			fade = { from: splashing ? -Infinity : serverClock.now(), to: null, held: [] };
 		else if (!fading && was && was.to === null) fade = { ...was, to: serverClock.now() };
 	});
 	$effect(() => {
@@ -279,6 +288,30 @@
 	let entering = $state(false);
 	// T-06's space under a band follows the band, except while a scene powers down: then it lands or goes with the
 	// new scene, so the one going never moves.
+	// ENC-NGTV-004: Singing wears the one header, which says the band's Couldn't play, Paused or Skipped in its left
+	// slot (`liveStates`); there only Back online is still a plate. Every other screen keeps T-06's band.
+	const shownBand = $derived(band && screen === 'T-04' && band.kind !== 'back' ? null : band);
+	let tick = $state(Date.now());
+	$effect(() => {
+		if (offlineMs <= 0) return;
+		// The Retrying in Ns count steps once a second on the page's one clock (TV-29).
+		let stop = () => {};
+		const step = () => ((tick = Date.now()), (stop = tvClock.hold(1000, step)));
+		step();
+		return () => stop();
+	});
+	const headerStates = $derived(
+		tv
+			? liveStates({
+					band,
+					offline: offlineMs > 0,
+					retryAt: link.retryAt,
+					now: tick,
+					lastCall: tv.room.lastCall,
+					left: lineTotal(tv.line)
+				})
+			: []
+	);
 	let bandSpace = $state(false);
 	/** How late a scene's CSS animation may start after its attribute is set, ms (BottomBand's brighten slack). */
 	const SCENE_SLACK_MS = 300;
@@ -293,6 +326,8 @@
 		(from === 'T-03' && to === 'T-04' && leadOver);
 	// The screen on show: the new one at once when the change is a swap, so no frame shows the old one or none.
 	const display = $derived(instant(shown, screen) ? screen : shown);
+	/** #6072: T-03 is up as the splash, which holds the room's notices (the fade above). */
+	const splashing = $derived(display === 'T-03' && !!tv && splashes(introView(tv)));
 	const leaving = $derived(display !== screen);
 	// What the screen on show last had, so the one going keeps its own snapshot (T-04 never sees the next turn) and
 	// band. Raw, read only while one goes; kept only while motion is allowed.
@@ -300,11 +335,11 @@
 	$effect.pre(() => {
 		// The store's copy of the last write (`held`), not one made here: a deep copy per update was ~5 ms at 6x (#4222).
 		const held = store.held;
-		if (held && !reduced.current && !leaving) settled = { tv: held, band };
+		if (held && !reduced.current && !leaving) settled = { tv: held, band: shownBand };
 	});
 	// The band drawn: the one going keeps its own while it powers down, so a new band never sits over T-05's error or a
 	// T-04 going (R4C-12, #5261); the new one lands with the new scene.
-	const plate = $derived(leaving ? settled.band : band);
+	const plate = $derived(leaving ? settled.band : shownBand);
 	// The status line's words (#4756): each new band event is cleared and then said on the next frame, so a second
 	// band with the same sentence (a second skip by Sam) is read again. A rename while one is up changes its words
 	// in place, as the plate's chip does.
@@ -326,7 +361,7 @@
 			return;
 		}
 		if (instant(from, to)) {
-			[shown, out, entering, bandSpace] = [to, false, false, untrack(() => !!band)];
+			[shown, out, entering, bandSpace] = [to, false, false, untrack(() => !!shownBand)];
 			return;
 		}
 		// TVS-28b: T-04 is at its 4 layers, so a change into or out of it makes the scene's power-down and flicker-on
@@ -337,12 +372,12 @@
 		[out, entering] = [true, false];
 		swap.set(durations['power-down'], () => {
 			if (screen === 'T-04') flourish.take(durations['flicker-tv'] + SCENE_SLACK_MS);
-			[shown, entering, bandSpace] = [screen, true, !!band];
+			[shown, entering, bandSpace] = [screen, true, !!shownBand];
 		});
 		return () => swap.clear();
 	});
 	$effect(() => {
-		if (!leaving) bandSpace = !!band;
+		if (!leaving) bandSpace = !!shownBand;
 	});
 	const view = $derived(leaving ? (settled.tv ?? tv) : tv);
 
@@ -564,6 +599,8 @@
 						quiet={!main}
 						relayed={relayed}
 						reconnecting={offlineMs > OFFLINE_SCREEN_MS}
+						states={headerStates}
+						onslow={(on) => (stalled = on)}
 					/>
 				{/if}
 			{:else if display === 'T-07'}

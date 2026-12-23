@@ -106,7 +106,9 @@ test('a surprise stays hidden from the room and the TV until it starts, then eve
 		// The stand-in, with Theo's name.
 		await expect(mayaRow.locator('.who')).toContainText('Theo');
 		await expect(maya.locator(LINE_ROW, { hasText: /believin/i })).toHaveCount(0);
-		await expect(tv.locator(`${SEL.tvNextUp} .song`)).toHaveText(/Surprise song/);
+		// #6054: the paused T-04 is one header in its Paused state, with no Next up pill; it never names Theo's hidden song.
+		await expect(tv.locator(`${SEL.tvStage} [data-tv-header]`)).toHaveAttribute('data-state', 'paused');
+		await expect(tv.locator(SEL.tvStage)).not.toContainText(/believin/i);
 		if (OUT) {
 			await shoot(theo, 'theo-queue');
 			await shoot(maya, 'maya-queue');
@@ -119,7 +121,8 @@ test('a surprise stays hidden from the room and the TV until it starts, then eve
 		// Maya's fresh load is Discover, so the reveal below is read on the Now bar with the drawer shut.
 		await maya.goto('/');
 		await tv.reload();
-		await expect(tv.locator(`${SEL.tvNextUp} .song`)).toHaveText(/Surprise song/);
+		await expect(tv.locator(`${SEL.tvStage} [data-tv-header]`)).toHaveAttribute('data-state', 'paused');
+		await expect(tv.locator(SEL.tvStage)).not.toContainText(/believin/i);
 		expect(named(theoFrames.join('\n'))).not.toEqual([]);
 		expect(mayaFrames.length).toBeGreaterThan(addedFrom);
 		expect(named(mayaFrames.slice(addedFrom).join('\n'))).toEqual([]);

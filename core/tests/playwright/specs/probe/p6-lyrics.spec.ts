@@ -114,6 +114,9 @@ async function lyricsStage(world: World, o: { emptyFirst?: boolean } = {}): Prom
 	// before anything has read it.
 	if (o.emptyFirst) writeFileSync(lyricsPath, '{}');
 	await putLook(phone, { style: 'fill', font: 'plain', caps: 'as' });
+	// D-44 `next: off`: an 8 s song is all inside T-04's 20 s Get ready, so the header names its singer only so.
+	const off = await phone.request.put('/api/room/settings', { data: { patch: { tvOnScreen: { next: 'off' } } } });
+	if (!off.ok()) throw new Error(`PUT /api/room/settings tvOnScreen -> ${off.status()}`);
 	// The TV first, sound on: the songs are 8 s, so one queued before it would be half over by the time it plays.
 	const tv = await world.openTv();
 	await soundRuns(tv);

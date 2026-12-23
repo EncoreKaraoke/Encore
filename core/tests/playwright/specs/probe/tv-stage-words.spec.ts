@@ -23,11 +23,11 @@ test('the unreachable-address notice is never on the TV', async ({ world }) => {
 		await expect(scene).toHaveAttribute('data-screen', 'T-02', { timeout: 20_000 });
 		await expect(scene, 'the lobby shows the host notice').not.toContainText(NOTICE);
 
-		// T-04: a song plays. The band's join is there (non-vacuity), the notice is not.
+		// T-04: a song plays. The header's join is there (non-vacuity), the notice is not.
 		await readySong(world, phone, 'caroline');
 		await queueReady(phone, 'caroline');
 		await expect(scene).toHaveAttribute('data-screen', 'T-04', { timeout: 30_000 });
-		await expect(tv.locator(`${ROOT} .t04 .join`).first(), 'no join on the stage').toBeVisible();
+		await expect(tv.locator(`${ROOT} [data-tv-header] [data-slot="anchor"]`), 'no join on the stage').toBeVisible();
 		await expect(tv.locator(`${ROOT} p.ly`).first(), 'no lyrics on the stage').toBeVisible({ timeout: 25_000 });
 		await expect(scene, 'the stage shows the host notice text').not.toContainText(NOTICE);
 		// The fake worker's lyrics are ASR, and nothing on the stage names the source.

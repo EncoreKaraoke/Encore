@@ -15,6 +15,7 @@ import { HELLO, deltasIn, serverRoom } from '../../world/frames';
 import { openBrowseFromHome, openLine, queueReady, transportTap } from '../../world/actors';
 import { autoplayIsBlocked, requireActivationForPlayback } from '../../world/autoplay';
 import { readMaster, serverPlayback } from './audio-probe-support';
+import { putRoom } from '../../world/reactions';
 import type { Page, TestInfo } from '@playwright/test';
 import type { World } from '../../world/fixtures';
 import type { Turn } from '$lib/contract';
@@ -23,12 +24,15 @@ import { STALL_FAIL_MS } from '$lib/tv/stall-watchdog';
 
 test.setTimeout(180_000);
 
-/** T-06's band, and its words for `who` ("Theo's song couldn't play"). */
-const NOTICE = SEL.tvBandFailed;
-const couldnt = (who: string) => `${who}'s song couldn't play`;
-/** T-03's sign, which names who sings next, and T-04's top band, which names who is singing. */
+/** T-06's band ("Theo's song couldn't play"), or on T-04 the header's Couldn't play ("Couldn't play Theo's song",
+ *  #6054); both name whose song it was. */
+const NOTICE = `${SEL.tvBandFailed}, ${SEL.tvHeaderFailed}`;
+const couldnt = (who: string) => `${who}'s song`;
+/** T-03's sign, which names who sings next, and T-04's header, which names who is singing. */
 const CARD = `${SEL.tvIntro} ${SEL.tvIntroSign}`;
 const STAGE_BAND = `${SEL.tvStage} header.band`;
+/** D-44 `next: off`: these songs are shorter than T-04's 20 s Get ready, which would name the next singer all song. */
+const NAME_THE_SINGER = { tvOnScreen: { next: 'off' } };
 /** T-07 (Tap for sound). */
 const TAP = '[data-screen="T-07"]';
 
@@ -223,6 +227,7 @@ async function room(world: World, breakIt?: (tv: Page, theoMedia: string) => Pro
 	const maya = await world.openPhone('Maya');
 	const theo = await world.openPhone('Theo');
 	const ana = await world.openPhone('Ana');
+	await putRoom(maya, NAME_THE_SINGER);
 	await readyId(world, maya, 'caroline');
 	const theoMedia = await readyId(world, maya, 'believin');
 	await readyId(world, maya, 'prayer');
@@ -624,6 +629,7 @@ test('three dead files in a row: every one moves the room on, so a reused slot n
 	const worker = await startFakeWorker(world);
 	try {
 		const maya = await world.openPhone('Maya');
+		await putRoom(maya, NAME_THE_SINGER);
 		const theo = await world.openPhone('Theo');
 		const ana = await world.openPhone('Ana');
 		const bo = await world.openPhone('Bo');
@@ -857,6 +863,7 @@ test('a second failure after a song that played out: also within 8 s of its song
 	const worker = await startFakeWorker(world);
 	try {
 		const maya = await world.openPhone('Maya');
+		await putRoom(maya, NAME_THE_SINGER);
 		const theo = await world.openPhone('Theo');
 		const ana = await world.openPhone('Ana');
 		const bo = await world.openPhone('Bo');
@@ -967,6 +974,7 @@ test('Try again goes ahead of whoever is On deck', async ({ world }) => {
 	const worker = await startFakeWorker(world);
 	try {
 		const maya = await world.openPhone('Maya');
+		await putRoom(maya, NAME_THE_SINGER);
 		const theo = await world.openPhone('Theo');
 		const ana = await world.openPhone('Ana');
 		const bo = await world.openPhone('Bo');

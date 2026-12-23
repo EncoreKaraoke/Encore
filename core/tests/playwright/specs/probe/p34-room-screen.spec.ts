@@ -134,7 +134,7 @@ test('a copy mid-song is a room screen: the stage, its join in the band as on th
 			copies: [copy]
 		} = await stage(browser, world, [{}]);
 		if (!copy) throw new Error('no copy');
-		for (const p of [tv, copy]) await expect(p.locator(`${STAGE} footer.band .join`)).toBeVisible();
+		for (const p of [tv, copy]) await expect(p.locator(`${STAGE} header.band [data-slot="anchor"]`)).toBeVisible();
 		await expect(copy.locator('main.scene button'), 'a copy asks to be pressed').toHaveCount(0);
 		await shot(copy, 'copy-1920-idle');
 		await shot(tv, 'tv-1920');

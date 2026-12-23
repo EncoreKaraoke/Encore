@@ -43,8 +43,8 @@ export const OVERRIDES = {
 	 *  `viz` is T-04's visualizer band, live with `extras=beat-visualizer` (ENC-TVX-101). */
 	behind: ['beat', 'one', 'viz'],
 	/** D-44 `tvOnScreen.next` for this fixture room: `always` shows T-04's Up next all song, as a room can choose. The
-	 *  states keep the default, near the end (DL-BLD-176). */
-	next: ['always'],
+	 *  states keep the default, near the end (DL-BLD-176). `off` never says Get ready (#6054). */
+	next: ['always', 'off'],
 	/** The room's Romanization (proposal 46, on by default) and Translation (proposal 49) switches, for T-04. */
 	reading: ['off'],
 	english: ['on']
@@ -306,6 +306,8 @@ export const STATES = {
 	'T-03/duet': 'T-03/duet',
 	'T-03/room': 'T-03/room',
 	'T-03/last': 'T-03/last',
+	/** #6072: T-03's You're up splash with a room notice up for its 5 s from the load, which the splash holds for T-04. */
+	'T-03/notice': 'T-03/notice',
 	/** T-03 §5 Calling (DL-BLD-315, #5161): T-03 with no phone of the singer's showing Start, so the TV calls them. */
 	'T-03/calling': 'T-03/calling',
 	/** T-03 test 11 (DL-OWN-22): the song's first line is 8 s in, so it plays from the intro's start; T-04 at 6 s. */

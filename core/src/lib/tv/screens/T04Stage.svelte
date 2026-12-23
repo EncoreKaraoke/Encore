@@ -8,9 +8,12 @@
 	import type { TelemetryFrame } from '../telemetry';
 	import { pageAudio, quietStageAudio } from '../stage/page-audio';
 	import type { TvSnapshot } from '$lib/party/tv-view';
+	import type { TvNoticeView } from '$lib/party/types';
 	import { tvViews } from '../views';
 	import { hostIdOf } from '../person';
 	import LyricStage from '../stage/LyricStage.svelte';
+	import TvHeader from '../header/TvHeader.svelte';
+	import { headerOf, stateOf, type HeaderState } from '../header/header';
 	import {
 		buildLines,
 		CHECK_FPS,
@@ -26,6 +29,7 @@
 	import { serverClock } from '../server-clock.svelte';
 	import { createFollowClock, type Relayed } from '../stage/followClock';
 	import { onFrame } from '../frame';
+	import { tvClock } from '../rotation-clock';
 	import { readLyricDoc, retryWaiter, takeAhead } from '../stage/lyrics-fetch';
 
 	/** `words`: T-14's copy, the same turn and engine, centred words only (LyricStage's own variant). It is muted, so
@@ -46,7 +50,9 @@
 		relayed = () => null,
 		reconnecting = false,
 		onCheck,
-		onstop
+		onstop,
+		onslow,
+		states = []
 	}: {
 		tv: TvSnapshot;
 		variant?: 'stage' | 'words';
@@ -59,6 +65,10 @@
 		onCheck?: () => void;
 		/** #5025: the player's song stopped for good (`turnId`) or plays again (null); TvApp's T-16 switch. */
 		onstop?: (turnId: string | null) => void;
+		/** #6054: Catching up is on or off; a notice that comes meanwhile waits behind it (TvApp's hold). */
+		onslow?: (on: boolean) => void;
+		/** ENC-NGTV-004: the live header states (TvApp's `liveStates`), for the one header over the lyrics. */
+		states?: readonly HeaderState[];
 	} = $props();
 
 	const views = tvViews(() => tv);
@@ -78,6 +88,7 @@
 	// D-48 `glow-flicker` (§12.1a, #3073): the singer's lit ring flickers once as the stage arrives.
 	const flicker = $derived(extraOn(tv.extras, 'glow-flicker'));
 	let slow = $state(false);
+	$effect(() => onslow?.(slow));
 	// The page's player, in the browser only (the server render has no Audio): made on the first song, kept after.
 	// The audio clock starts and stops: a progress segment of its own (TV-69).
 	let running = $state(false);
@@ -188,6 +199,40 @@
 		if (untrack(() => !engine || count !== null)) apply();
 	});
 	const lyricClock = nudgedClock(clock, () => look.nudge);
+
+	// ENC-NGTV-004 (tv.md §4 Singing): the one header reads Singing and the singer; in the song's last 20 s, with someone
+	// next, Get ready and them. Read off the song clock once a second; the header re-makes only when `late` flips.
+	const GET_READY_SEC = 20;
+	let songAt = $state(0);
+	$effect(() => {
+		if (variant === 'words') return;
+		// On the page's one clock (TV-29), not an interval of its own.
+		let stop = () => {};
+		const read = () => ((songAt = clock.songSec()), (stop = tvClock.hold(1000, read)));
+		read();
+		return () => stop();
+	});
+	const duration = $derived(tv.now?.durationSec ?? 0);
+	// D-44 `next` (#6054 ruling): `off` never says Get ready; `always` names who's next before the last 20 s too.
+	const onScreen = $derived(tv.room.settings.tvOnScreen);
+	const late = $derived(!!nextUp && onScreen.next !== 'off' && duration > 0 && duration - songAt <= GET_READY_SEC);
+	const then = $derived(onScreen.next === 'always' && nextUp && !nextUp.picking && !late ? nextUp.singer : null);
+	const header = $derived.by(() => {
+		if (!now) return null;
+		return headerOf(
+			late && nextUp
+				? { kind: 'get-ready', who: nextUp.singer, partner: nextUp.partner ?? undefined, song: nextUp.song }
+				: {
+						kind: 'singing',
+						who: now.singer,
+						partner: now.partner ?? undefined,
+						song: now.song,
+						// The night's last song: Last call is on and no one is next (the old finale pill's rule).
+						last: !nextUp && tv.room.lastCall
+					},
+			stateOf(states, 'singing')
+		);
+	});
 
 	// Once per turn: read its LyricDoc, build its lines, start its engine. The previous turn's go with it (TVS-42).
 	// A new URL for the same turn is a lyrics fix (its `?v=` moved): the stage keeps its words until the fixed ones
@@ -301,6 +346,23 @@
 	});
 </script>
 
+{#snippet stageHeader(roomNotices: readonly TvNoticeView[], onnotice: (up: boolean) => void)}
+	{#if header}<TvHeader
+			header={header}
+			code={tv.room.code}
+			here={tv.here.count}
+			clock={clock}
+			segment={segment}
+			length={duration}
+			then={then}
+			onScreen={onScreen}
+			notices={roomNotices}
+			onnotice={onnotice}
+			flicker={flicker}
+			catchingUp={slow}
+		/>{/if}
+{/snippet}
+
 {#if stageNow}
 	<div class="t04" data-screen-part={variant === 'words' ? 'T-14' : 'T-04'}>
 		<LyricStage
@@ -328,6 +390,8 @@
 			flicker={flicker}
 			host={views.host}
 			locks={tv.here.host?.locks ?? []}
+			band={header ? stageHeader : undefined}
+			duetKeyMs={3000}
 		/>
 	</div>
 {/if}

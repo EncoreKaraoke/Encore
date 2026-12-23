@@ -15,6 +15,8 @@ import { t as tvEn } from '$lib/copy/en-tv';
 
 const QUICK = { timeout: 3_000 };
 const PILL = '[data-region="nowbar"] .open .l2 .was';
+/** T-04's header names who's next in its Then; the fixture states keep D-44's default, near the end only. */
+const ALWAYS = { next: 'always' };
 
 type Op = { op: string; [k: string]: unknown };
 type Seen = { ops: Op[]; buzz: (number | number[])[] };
@@ -53,12 +55,31 @@ const forget = (page: Page) => page.evaluate(() => ((window as unknown as { __se
 
 /** A timed-out block heads its error with the moment it loads, above the last attempt's own failure (the locator and
  *  what it waited for), so a test with two blocks says which one never passed. */
-async function at(room: FlowRoom, moment: Moment, state: string | undefined, check: () => Promise<void>) {
+async function at(
+	room: FlowRoom,
+	moment: Moment,
+	state: string | undefined,
+	check: () => Promise<void>,
+	overrides?: Record<string, string>
+) {
 	const where = `flow 05 never passed at ${moment}${state ? ` (${state})` : ''} in 60 s; the last try failed on`;
 	await expect(async () => {
-		await room.load(moment, state);
+		await room.load(moment, state, overrides);
 		await check();
 	}, where).toPass({ timeout: 60_000 });
+}
+
+/** `at` in a room with Up next all song (D-44 `always`), so T-04's header names who's next in its Then. */
+const atThen = (room: FlowRoom, moment: Moment, check: () => Promise<void>) =>
+	at(room, moment, undefined, check, ALWAYS);
+
+/** The TV names `name` next, in the header's Then. A stalled player's Catching up takes that place (#6054, Q2), as the
+ *  fixture build's songs can for a moment, so it waits for that to clear first. */
+async function namesNext(tv: Surface, name: string) {
+	const header = tv.page.locator('[data-screen="T-04"] [data-tv-header]');
+	// A stage that stalled says Catching up in Then's place until its audio is back; it must clear, then name who's next.
+	await expect(header.locator('[data-tag="catching-up"]'), 'Catching up never cleared').toBeHidden({ timeout: 20_000 });
+	await expect(header.locator('[data-then]')).toHaveText(`${tvEn.tv.header.then} ${name}`, QUICK);
 }
 
 /** `at` on `/turn`, opened as `room.open` opens it, with the moment's `?at=`: a bare `/turn` loads without the fixture
@@ -81,19 +102,17 @@ async function atTurn(
 
 test('Flow 05 · song in my picks → Waiting: 3rd; phone idle, the TV shows Up next', async ({ room }) => {
 	const { page, tv } = await samWaits(room);
-	await at(room, 'theo', undefined, async () => {
+	await atThen(room, 'theo', async () => {
 		await expectScreen(page, 'G-22');
 		await expectScreen(page, 'G-18');
 		// R5-26 (#3740): over Waiting and On deck, which say your place, the pill's line 2 is empty.
 		await expect(page.locator(PILL)).toHaveText('', QUICK);
 		await expect(page.locator('[data-screen="G-22"] h1')).toHaveText('3rd', QUICK);
 		await expect(page.getByText(en.turn.waiting.coach)).toBeVisible(QUICK);
-		// The TV carries the waiting: Theo on stage, Jo's Dancing Queen up next, with her name.
+		// The TV carries the waiting: Theo on stage, then Jo, by name. Her song waits for Get ready, in the last 20 s
+		// (tv/t04-soon.spec.ts).
 		await expectScreen(tv.page, 'T-04');
-		const next = tv.page.locator('[data-screen="T-04"] p.next');
-		await expect(next).toContainText(tvEn.tv.t04.nextUp, QUICK);
-		await expect(next).toContainText('Jo', QUICK);
-		await expect(next).toContainText('Dancing Queen', QUICK);
+		await namesNext(tv, 'Jo');
 	});
 });
 
@@ -117,7 +136,7 @@ test('Flow 05 · next song is mine → On deck, full screen: Valerie, key and gu
 	room
 }) => {
 	const { page, tv } = await samWaits(room);
-	await at(room, 'duet', undefined, async () => {
+	await atThen(room, 'duet', async () => {
 		await expectScreen(page, 'G-23');
 		const deck = page.locator('[data-screen="G-23"]');
 		await expect(deck.getByRole('heading', { level: 1 })).toHaveText(en.nowbar.youreNext, QUICK);
@@ -127,9 +146,7 @@ test('Flow 05 · next song is mine → On deck, full screen: Valerie, key and gu
 		await expect(deck.getByRole('button', { name: en.turn.imReady })).toBeVisible(QUICK);
 		await expect(page.locator(PILL)).toHaveText('', QUICK);
 		await expectScreen(tv.page, 'T-04');
-		const next = tv.page.locator('[data-screen="T-04"] p.next');
-		await expect(next).toContainText('Sam', QUICK);
-		await expect(next).toContainText('Valerie', QUICK);
+		await namesNext(tv, 'Sam');
 	});
 });
 
@@ -203,7 +220,7 @@ test('Flow 05 · phone offline → the TV still shows Sam is next; back before t
 }) => {
 	const { page, tv } = await samWaits(room);
 	const deck = page.locator('[data-screen="G-23"]');
-	await at(room, 'duet', undefined, async () => {
+	await atThen(room, 'duet', async () => {
 		await expectScreen(page, 'G-23');
 		await page.context().setOffline(true);
 		try {
@@ -211,9 +228,7 @@ test('Flow 05 · phone offline → the TV still shows Sam is next; back before t
 			await expect(deck.getByRole('button', { name: en.turn.imReady })).toHaveAttribute('aria-disabled', 'true', {
 				timeout: 10_000
 			});
-			const next = tv.page.locator('[data-screen="T-04"] p.next');
-			await expect(next).toContainText('Sam', QUICK);
-			await expect(next).toContainText('Valerie', QUICK);
+			await namesNext(tv, 'Sam');
 		} finally {
 			await page.context().setOffline(false);
 		}

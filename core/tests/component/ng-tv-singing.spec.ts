@@ -102,6 +102,18 @@ test('AT-TV-12: the key names each voice by its mark, above the lyrics, taking n
 	expect(dim).toBeLessThan(1);
 });
 
+for (const [w, h] of [
+	[1920, 1080],
+	[1280, 720]
+])
+	test(`AT-TV-12: a tall first line (two rows) stays clear of the key at ${w}`, async ({ page }) => {
+		await open(page, w, h);
+		const k = await rectOf(page, 'duet-key-tall', '[data-key-strip]');
+		const first = (await rowsOf(page, 'duet-key-tall'))[0]!;
+		expect(first[3], 'the first line is two rows').toBeGreaterThan(1.5 * (await rowsOf(page, 'duet'))[0]![3]);
+		expect(k[1] + k[3]).toBeLessThanOrEqual(first[1]);
+	});
+
 test('AT-TV-12: the key goes after ~3 s', async ({ page }) => {
 	// The page's clock stands still from before it loads, so the key's 3 s count only as the test runs them.
 	await page.clock.install({ time: new Date('2026-12-22T21:00:00Z') });

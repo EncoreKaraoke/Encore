@@ -103,7 +103,10 @@ for (const [vp, size] of Object.entries(VIEWPORTS)) {
 			await expect(card).toContainText('Paused', QUICK);
 			await expect(card.getByRole('button', { name: /^Resume/ })).toBeVisible(QUICK);
 			await expectScreen(tv, 'T-04');
-			await expect(tv.locator('[data-region="band"]')).toBeVisible(QUICK);
+			// #6054: on T-04 the pause is the one header's Paused state, with the chip of who paused it.
+			const header = tv.locator('[data-tv-header][data-state="paused"]');
+			await expect(header.locator('[data-slot="word"]')).toHaveText('Paused', QUICK);
+			await expect(header.locator('[data-band-chip]')).toBeVisible(QUICK);
 		});
 
 		test(`Flow 10 · Skip → the TV's band names it, then the next song is up (${vp})`, async ({ room }) => {

@@ -121,17 +121,13 @@ export const PROTO_T04: TvSelectors = {
 	chipName: NONE,
 	songTitleOnly: true
 };
+/** #6054 (intended diff): the next-gen T-04 is one header (DL-BLD-331), with no bottom band, so there is no Next up
+ *  row or sentence; who comes next shows as Get ready in the last 20 s (or "Then <name>" when D-44 next is always). */
 export const APP_T04: TvSelectors = {
 	...none,
-	hero: 'header.band .chip .name',
+	hero: 'header.band [data-band-chip] .name',
 	heroJoin: ' & ',
-	lead: 'footer.band .next.sentence',
-	song: 'header.band .title',
-	row: 'footer.band .next:not(.sentence)',
-	rowNames: '.name',
-	// The pill draws both looks' song (#3604, TV-74); the copy not said is aria-hidden.
-	rowTitle: '.song',
-	rowTitleSaid: true,
+	song: 'header.band [data-song-meta] .ti',
 	hereChip: NONE,
 	chipName: NONE
 };

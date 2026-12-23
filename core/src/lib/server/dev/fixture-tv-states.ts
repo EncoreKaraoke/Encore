@@ -229,8 +229,8 @@ export function applyTvState(
 			{ id: 'fx-skip-gap', key: 'notice.skipGap', by: { singerId: 'jo' }, what: 'solo', at, expiresAt }
 		];
 	}
-	// T-04: a top-mode notice mid-song, the host locking the room, for its 5 s from the load.
-	if (name === 'T-04/notice') {
+	// T-04: a top-mode notice mid-song, the host locking the room, for its 5 s from the load; or over T-03's splash.
+	if (name === 'T-04/notice' || name === 'T-03/notice') {
 		const at = new Date(nowMs).toISOString();
 		const expiresAt = new Date(nowMs + TV_TIMINGS.noticeMs).toISOString();
 		const by = s.room.host?.by ?? { singerId: 'alex' };

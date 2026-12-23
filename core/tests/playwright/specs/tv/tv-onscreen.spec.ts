@@ -1,5 +1,6 @@
-// #2558 (D-44 `tvOnScreen` on the new TV) at its defaults, previewed on a fixture build: mid-song the bar, the room
-// code alone in the band (the QR is between songs) and Next up only in the last 20 s; between songs the corner QR.
+// #2558 (D-44 `tvOnScreen` on the new TV) at its defaults, previewed on a fixture build: mid-song the header's thread,
+// the room code alone in its anchor (the QR is between songs) and Get ready only in the last 20 s (#6054); between
+// songs the corner QR.
 // A phone's change reaching the TV is tests/playwright/specs/probe/tv-onscreen.spec.ts (a fixture room keeps its own
 // settings, so a save never reaches it).
 import { test, expect } from '../../world/fixtures';
@@ -13,7 +14,7 @@ test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
 const STAGE = 'main.scene[data-screen="T-04"]';
 
-test('mid-song at the defaults: the bar, the code alone, Next up kept back until the last 20 s', async ({
+test('mid-song at the defaults: the thread, the code alone, Get ready kept back until the last 20 s', async ({
 	browser,
 	world
 }) => {
@@ -25,24 +26,19 @@ test('mid-song at the defaults: the bar, the code alone, Next up kept back until
 		await page.goto('/tv?ui=next&at=theo');
 		await expect(page.locator(STAGE)).toBeVisible();
 		await resumeStageAudio(page);
-		const band = page.locator(`${STAGE} footer`);
-		await expect(band.locator('.track')).toHaveCount(1);
-		await expect(band.locator('.join')).toContainText(/[A-Z]{4} \d{2}/);
-		await expect(band.locator('.join .qr')).toHaveCount(0);
-		await expect(band.locator('.next')).toHaveAttribute('data-mode', 'end');
-		// Drawn invisible but painted ahead (#3604), so the switch is opacity only.
-		await expect(band.locator('.next')).toHaveCSS('opacity', '0.001');
-		// What isn't shown isn't read either.
-		await expect(band.locator('.next')).toHaveAttribute('aria-hidden', 'true');
+		// ENC-NGTV-004 (#6054 ruling): the one header carries D-44's flags. The thread fills with the song, the anchor is
+		// the code and the count with no QR mark mid-song, and no one is named before the last 20 s.
+		const header = page.locator(`${STAGE} [data-tv-header]`);
+		await expect(header.locator('.thread .fill')).toHaveCount(1);
+		await expect(header.locator('[data-slot="anchor"] .code')).toHaveText(/[A-Z]{4} \d{2}/);
+		await expect(header.locator('[data-slot="anchor"] svg')).toHaveCount(0);
+		await expect(header).toHaveAttribute('data-word', 'singing');
+		await expect(header.locator('[data-then]')).toHaveCount(0);
 		await expect(page.locator(`${STAGE} .lane .foot`)).toHaveCount(1);
-		// The last 20 s: Get ready shows.
+		// The last 20 s: Get ready and the next singer.
 		await page.request.post('/api/dev/fixture', { data: { at: 'theo', state: 'T-04/soon' } });
-		await expect(band.locator('.next')).toHaveCSS('opacity', '0.999');
-		await expect(band.locator('.next')).not.toHaveAttribute('aria-hidden');
-		await expect(band.locator('.next .label[data-look="ready"]')).toHaveCSS('opacity', '0.999');
-		await expect(band.locator('.next .label[data-look="ready"]')).not.toHaveAttribute('aria-hidden');
-		await expect(band.locator('.next .label[data-look="next"]')).toHaveCSS('opacity', '0.001');
-		await expect(band.locator('.next .label[data-look="next"]')).toHaveAttribute('aria-hidden', 'true');
+		await expect(header).toHaveAttribute('data-word', 'getReady');
+		await expect(header.locator('[data-slot="word"]')).toHaveText('Get ready');
 	} finally {
 		await ctx.close();
 	}

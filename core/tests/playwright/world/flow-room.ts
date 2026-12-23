@@ -5,6 +5,9 @@ import type { Page } from '@playwright/test';
 import type { RoomSnapshot } from '$lib/contract/state';
 import type { Moment } from '$lib/server/dev/fixture-registry';
 import { test as worldTest, expect } from './fixtures';
+import { serveAudio, tone } from './audio';
+
+const STAGE_WAV = tone();
 
 /** One surface: its page, and the fixture room its socket holds. */
 export interface Surface {
@@ -64,6 +67,9 @@ export const test = worldTest.extend<{ room: FlowRoom }>({
 		// socket is not on the room's topic in time for the load.
 		const tvContext = await browser.newContext({ viewport: { width: 1920, height: 1080 }, baseURL: world.baseURL });
 		await tvContext.addCookies([world.tvCookie]);
+		// The fixture's stage song (FIXTURE_STAGE_AUDIO), which nothing serves, is a tone, as tv-room's: unserved, T-04's
+		// player stalls and its header says Catching up where Then would be (#6054).
+		await tvContext.route('**/media/fixture/stage.wav', (r) => serveAudio(r, STAGE_WAV));
 		const load: FlowRoom['load'] = async (at, state, overrides) => {
 			const res = await fetch(`${world.baseURL}/api/dev/fixture`, {
 				method: 'POST',

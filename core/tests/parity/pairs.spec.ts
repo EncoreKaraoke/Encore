@@ -1041,6 +1041,9 @@ const PART_MARKED = new Map(
 );
 const partMarked = (key: string) => PART_MARKS.some(({ runs }) => runs.some(([k]) => k === key));
 
+const T04_HEADER =
+	'#6054 (intended diff): the one-header T-04, DL-BLD-331; no bottom band or Next up row; solo dim lines in ' +
+	'text.secondary (DL-BLD-332, TV-77)';
 /** Pairs that differ today, each with the issue that owns the fix: expected to fail (`test.fail`), so a fix that
  *  makes one pass fails the run until its line goes. */
 const TV_KNOWN: Record<string, string> = {
@@ -1058,6 +1061,30 @@ const TV_KNOWN: Record<string, string> = {
 	'T-03 Duet': '#6053 (intended diff): the You\'re up splash, DL-BLD-331; no "Now singing" column or Then chips',
 	'T-03 Duet 2': '#6053 (intended diff): the You\'re up splash, DL-BLD-331; no "Now singing" column or Then chips',
 	'T-03 Crowd': '#6053 (intended diff): the You\'re up splash, DL-BLD-331; no "Now singing" column or Then chips',
+	// #6054 (intended diff): the next-gen T-04 is one header (DL-BLD-331) with no bottom band, so there is no Next up
+	// row; who comes next shows as Get ready in the last 20 s. Catching up, a state or a notice takes the song's place.
+	'T-04 Singing': T04_HEADER,
+	'T-04 Last 20 s': T04_HEADER,
+	'T-04 Last song': T04_HEADER,
+	'T-04 Duet': T04_HEADER,
+	'T-04 Duet 2': T04_HEADER,
+	'T-04 Cheer burst': T04_HEADER,
+	'T-04 Paused': T04_HEADER,
+	'T-04 Paused 2': T04_HEADER,
+	'T-04 Instrumental': T04_HEADER,
+	'T-04 No lyrics': T04_HEADER,
+	'T-04 Room notice': T04_HEADER,
+	'T-04 Sam joins (arrive)': T04_HEADER,
+	'T-04 Slow network': T04_HEADER,
+	'T-04 Crowd variants': T04_HEADER,
+	'T-04 Crowd variants 2': T04_HEADER,
+	'T-04 Crowd variants 3': T04_HEADER,
+	'T-04 Crowd variants 13': T04_HEADER,
+	// A pause over the next-gen T-04 is the header's Paused state (the word and Sam's chip), not T-06's "Paused by
+	// Sam" band over the scene.
+	'T-06 Paused': T04_HEADER,
+	'T-06 Paused 2': T04_HEADER,
+	'T-06 Paused 3': T04_HEADER,
 	// #4458's ruling: a room notice that repeats the host chip (host, a lock it lists) leaves Who's here; the
 	// prototype's #T-02/notice still draws them. t02-lobby.spec.ts pins the app's side.
 	'T-02 Room notices': "#4458: a notice the host chip already says leaves Who's here; the prototype draws it",

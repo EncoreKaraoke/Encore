@@ -1,7 +1,7 @@
 // T-06 §11.10 (TVS-38): 10 band cycles in 60 s over T-04 mid-song, at both CPU rates: 0 long tasks, 0 frames over
 // 50 ms, median 60 fps, p5 55 fps, no layout in rAF. Each cycle is the Paused band (`T-04/paused`) for 3 s, then the
-// song again for 3 s. TVS-25b: the scene's offset is one write per band, its `data-band` set once as the band comes and
-// cleared once as it goes, and never a `style` write on the scene.
+// song again for 3 s. #6054: on the next-gen T-04 Paused is the one header's state, not a band, so the scene takes no
+// `data-band` and no `style` write at all (TVS-25b's one write per band, at zero bands).
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { tvPerf, TV_RATES } from '../../world/tv';
@@ -32,7 +32,7 @@ for (const rate of TV_RATES)
 		const tv = await openTvRoom(browser, world.baseURL, { at: 'theo', state: 'T-04', motion: 'no-preference' });
 		try {
 			await expect(tv.root).toHaveAttribute('data-screen', 'T-04');
-			const band = tv.page.locator('[data-region="band"][data-band="paused"]');
+			const band = tv.page.locator('[data-screen="T-04"] [data-tv-header][data-state="paused"]');
 			await watchScene(tv.page);
 			let shown = 0;
 			// On a fixed schedule from the start, so a slow load doesn't push the last cycles past the trace's end.
@@ -57,10 +57,8 @@ for (const rate of TV_RATES)
 			expect(shown).toBe(CYCLES);
 			// Soft, so a red trace still reports the band writes after it.
 			expect.soft(failures).toEqual([]);
-			// One set (from none) and one clear (from paused) per band, in that order, and no style write.
-			const writes = await sceneWrites(tv.page);
-			expect(writes.filter((x) => x.attr === 'style')).toEqual([]);
-			expect(writes.map((x) => x.value)).toEqual(Array.from({ length: CYCLES }, () => [null, 'paused']).flat());
+			// The header says Paused, so the scene is never written: no band, no offset.
+			expect(await sceneWrites(tv.page)).toEqual([]);
 		} finally {
 			await tv.close();
 		}

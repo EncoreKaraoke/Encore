@@ -41,6 +41,14 @@ describe('the moment', () => {
 			expect(h.tone).toBe('var(--enc-color-accent-add)');
 		}
 	});
+
+	test("#6054: the night's last song reads Last song, the singer and the song as Singing", () => {
+		const h = headerOf({ kind: 'singing', who: sam, song: africa, last: true }, null);
+		expect(h).toMatchObject({ word: 'lastSong', song: africa });
+		expect(h.who?.lit).toBe(true);
+		expect(t.tv.header.lastSong).toBe('Last song');
+		expect(headerOf({ kind: 'singing', who: sam, song: africa }, null).word).toBe('singing');
+	});
 });
 
 describe('header states', () => {

@@ -15,6 +15,7 @@ const WAV = tone({ seconds: 240, hz: [440], rate: 22050 });
 test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
 const STAGE = 'main.scene[data-screen="T-04"]';
+const HEADER = `${STAGE} [data-tv-header]`;
 const cur = (page: Page) => page.locator(`${STAGE} .ly[data-role="cur"]:not(.instrumental)`);
 
 /** A paused fill holds still where the song stopped (#3800): an inline scaleX in [0, 1), the same a moment later.
@@ -23,7 +24,7 @@ async function expectHeldAtSongTime(page: Page): Promise<void> {
 	const held = () =>
 		page.evaluate((stage) => {
 			const s = /^scaleX\(([\d.e-]+)\)$/.exec(
-				document.querySelector<HTMLElement>(`${stage} footer .fill`)?.style.transform ?? ''
+				document.querySelector<HTMLElement>(`${stage} [data-tv-header] .fill`)?.style.transform ?? ''
 			);
 			return s ? Number(s[1]) : null;
 		}, STAGE);
@@ -35,21 +36,21 @@ async function expectHeldAtSongTime(page: Page): Promise<void> {
 	expect(await held(), 'the held fill moved').toBe(at);
 }
 
-// #4149: the stage that powers down as the room moves to the next intro shows its own moment to the end: its bottom
-// band (time, Next up) never takes the next turn's line.
-test('T-04 powering down keeps its own bottom band', async ({ world, browser }) => {
+// #4149: the stage that powers down as the room moves to the next intro shows its own moment to the end: its header
+// (the singer, Song · Artist, Get ready) never takes the next turn's line.
+test('T-04 powering down keeps its own header', async ({ world, browser }) => {
 	const tv = await openTvRoom(browser, world.baseURL, { at: 'jo', state: 'T-04', motion: 'no-preference' });
 	try {
-		const band = tv.page.locator(`${STAGE} footer`);
+		const band = tv.page.locator(HEADER);
 		await expect(band).toBeVisible();
-		const before = (await band.textContent())?.replace(/\d+:\d\d \//, '');
+		const before = await band.textContent();
 		await tv.page.evaluate(() => {
 			const seen: string[] = [];
 			(window as unknown as { __seen: string[] }).__seen = seen;
 			const tick = () => {
-				const f = document.querySelector('main.scene[data-screen="T-04"] footer');
+				const f = document.querySelector('main.scene[data-screen="T-04"] [data-tv-header]');
 				if (!f) return;
-				seen.push(f.textContent?.replace(/\d+:\d\d \//, '') ?? '');
+				seen.push(f.textContent ?? '');
 				requestAnimationFrame(tick);
 			};
 			requestAnimationFrame(tick);
@@ -99,18 +100,16 @@ test('T-04-AT-01: at theo the bands, the lane and the rows sit where the layout 
 			.evaluate((el) => getComputedStyle(el).backgroundImage);
 		expect(wash).toContain('linear-gradient');
 		expect(wash).not.toContain('radial-gradient');
-		const top = await box(page, `${STAGE} header`);
+		// ENC-NGTV-004 (#6054): the one header over the lyrics, at the safe frame's top; no bottom band.
+		const top = await box(page, HEADER);
 		expect(top.t).toBeGreaterThanOrEqual(26);
 		expect(top.t).toBeLessThanOrEqual(28);
-		// The band is as tall as its singer chip, as the prototype draws it (AT-01 as amended).
-		const chip = await box(page, `${STAGE} header .chip`);
-		expect(Math.abs(chip.t - top.t), 'the chip starts the band').toBeLessThanOrEqual(1);
-		expect(Math.abs(top.b - chip.b), 'the band ends with the chip').toBeLessThanOrEqual(1);
-		// DL-OWN-24: the song alone, no artist.
-		await expect(page.locator(`${STAGE} header .title`)).not.toContainText(' - ');
-		await expect(page.locator(`${STAGE} header .artist`)).toHaveCount(0);
-		const row = await box(page, `${STAGE} footer .row`);
-		expect(Math.abs(row.b - 513)).toBeLessThanOrEqual(1);
+		const chip = await box(page, `${HEADER} .chip`);
+		expect(chip.t, 'the chip sits in the header').toBeGreaterThanOrEqual(top.t);
+		expect(chip.b, 'the chip sits in the header').toBeLessThanOrEqual(top.b);
+		await expect(page.locator(`${HEADER} [data-song-meta] .ti`)).toBeVisible();
+		await expect(page.locator(`${STAGE} footer`)).toHaveCount(0);
+		expect((await box(page, `${STAGE} .lyrics`)).t, 'the lyrics start under the header').toBeGreaterThan(top.b);
 		const lane = await box(page, `${STAGE} .lane`);
 		expect([lane.l, lane.r]).toEqual([762, 912]);
 		const lyrics = await box(page, `${STAGE} .lyrics`);
@@ -288,143 +287,98 @@ test('T-04-AT-04: one clip-and-mirror pair on the lit row, transform only; none 
 	}
 });
 
-test('T-04-AT-05: Next up names Jo at theo; the finale is the last song; the last 20 s say Get ready', async ({
+test('T-04-AT-05: Then names Jo at theo; the finale reads Last song; the last 20 s say Get ready', async ({
 	browser,
 	world
 }) => {
-	// Up next all song (D-44 `next: always`): the states keep the default, near the end (DL-BLD-176).
-	const theo = await open(browser, world.baseURL, 'at=theo&next=always');
-	try {
-		await expect(theo.page.locator(`${STAGE} .next`)).toContainText('Jo');
-	} finally {
-		await theo.ctx.close();
-	}
-	// The other moments: Jo's turn is followed by Priya and Mina's duet, and the duet by Sam.
-	for (const [at, names] of [
-		['jo', ['Priya', 'Mina']],
-		['duet', ['Sam']]
+	// D-44 `next: always` (#6054 ruling): "Then <Name>" in Song · Artist's place before the last 20 s.
+	for (const [at, name] of [
+		['theo', 'Jo'],
+		['jo', 'Priya'],
+		['duet', 'Sam']
 	] as const) {
 		const o = await open(browser, world.baseURL, `at=${at}&next=always`);
 		try {
-			for (const n of names) await expect(o.page.locator(`${STAGE} .next`), at).toContainText(n);
+			await expect(o.page.locator(`${HEADER} [data-then]`), at).toHaveText(`Then ${name}`);
+			await expect(o.page.locator(HEADER), at).toHaveAttribute('data-word', 'singing');
+			// #6099: the text has its space, but a flex line drops it; the name sits a space's width past "Then".
+			const gap = await o.page.locator(`${HEADER} [data-then]`).evaluate((el) => {
+				const range = document.createRange();
+				range.selectNodeContents(el.firstChild!);
+				return el.querySelector('.ti')!.getBoundingClientRect().left - range.getBoundingClientRect().right;
+			});
+			expect(gap, `${at}: "Then" runs into the name`).toBeGreaterThan(4);
 		} finally {
 			await o.ctx.close();
 		}
 	}
+	// The default `next: end` names no one before the last 20 s.
+	const theo = await open(browser, world.baseURL, 'at=theo');
+	try {
+		await expect(theo.page.locator(`${HEADER} [data-song-meta]`)).toBeVisible();
+		await expect(theo.page.locator(`${HEADER} [data-then]`)).toHaveCount(0);
+	} finally {
+		await theo.ctx.close();
+	}
+	// The night's last song: the word reads Last song, the singer and Song · Artist kept (#6054 ruling).
 	const finale = await open(browser, world.baseURL, 'at=finale&next=always');
 	try {
-		await expect(finale.page.locator(`${STAGE} .next`)).toHaveText('Last song of the night');
+		await expect(finale.page.locator(HEADER)).toHaveAttribute('data-word', 'lastSong');
+		await expect(finale.page.locator(`${HEADER} [data-slot="word"]`)).toHaveText('Last song');
+		await expect(finale.page.locator(`${HEADER} [data-then]`)).toHaveCount(0);
 	} finally {
 		await finale.ctx.close();
 	}
-	const soon = await open(browser, world.baseURL, 'at=theo&state=T-04/soon');
-	try {
-		// The brighten is motion: read it with motion on (the project runs reduced, where it doesn't run, #4757).
-		await soon.page.emulateMedia({ reducedMotion: 'no-preference' });
-		const pill = soon.page.locator(`${STAGE} .next`);
-		await expect(pill).toHaveAttribute('data-soon', '');
-		// The looks switch by opacity and aria-hidden, not visibility (#3604).
-		const ready = pill.locator('.label[data-look="ready"]');
-		await expect(ready).toHaveCSS('opacity', '0.999');
-		await expect(ready).not.toHaveAttribute('aria-hidden');
-		await expect(ready).toHaveText('Get ready');
-		// One finite brighten of at most 1.2 s (read off the style, so one that already ran still counts), then none.
-		const brighten = await pill.locator('.overlay').evaluate((el) => {
-			const s = getComputedStyle(el);
-			return {
-				names: s.animationName.split(','),
-				count: s.animationIterationCount,
-				sec: parseFloat(s.animationDuration)
-			};
-		});
-		// Svelte scopes the keyframes' name (`svelte-<hash>-brighten`).
-		expect(brighten.names, 'one brighten').toHaveLength(1);
-		expect(brighten.names[0]).toMatch(/brighten$/);
-		expect(brighten.count).toBe('1');
-		expect(brighten.sec).toBeLessThanOrEqual(1.2);
-		await soon.page.waitForTimeout(1500);
-		expect(await pill.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
-	} finally {
-		await soon.ctx.close();
-	}
-	// #4757: reduced motion, from the media query or the TV's own setting, swaps Get ready at once, with no flicker.
-	for (const how of ['media', 'setting'] as const) {
-		const still = await open(
+	// The last 20 s: Get ready and the next singer, at once in either motion setting (#4757).
+	for (const how of ['motion', 'media', 'setting'] as const) {
+		const soon = await open(
 			browser,
 			world.baseURL,
 			'at=theo&state=T-04/soon',
 			how === 'setting' ? { v: 1, reduceMotion: true } : undefined
 		);
 		try {
-			if (how === 'media') await still.page.emulateMedia({ reducedMotion: 'reduce' });
-			const pill = still.page.locator(`${STAGE} .next`);
-			await expect(pill).toHaveAttribute('data-soon', '');
-			const overlay = pill.locator('.overlay');
-			await expect(overlay, how).toHaveCSS('animation-name', 'none');
-			await expect(overlay, how).toHaveCSS('opacity', '0.999');
+			await soon.page.emulateMedia({ reducedMotion: how === 'media' ? 'reduce' : 'no-preference' });
+			await expect(soon.page.locator(HEADER), how).toHaveAttribute('data-word', 'getReady');
+			await expect(soon.page.locator(`${HEADER} [data-slot="word"]`), how).toHaveText('Get ready');
+			await expect(soon.page.locator(`${HEADER} .chip`), how).toContainText('Jo');
 		} finally {
-			await still.ctx.close();
+			await soon.ctx.close();
 		}
+	}
+	// `next: off`: no Get ready, Singing to the end.
+	const off = await open(browser, world.baseURL, 'at=theo&state=T-04/soon&next=off');
+	try {
+		await expect(off.page.locator(HEADER)).toHaveAttribute('data-word', 'singing');
+	} finally {
+		await off.ctx.close();
 	}
 });
 
-test('T-04-AT-05: at crowd8#duet, Next up never names the two on stage', async ({ browser, world }) => {
+test('T-04-AT-05: at crowd8#duet, Then never names the two on stage', async ({ browser, world }) => {
 	const { ctx, page } = await open(browser, world.baseURL, 'at=crowd8&state=T-04/duet&next=always');
 	try {
 		// The two are on stage first, so the check below can't pass on a fixture that lost them.
-		await expect(page.locator(`${STAGE} header`)).toContainText('Bartholomew');
-		await expect(page.locator(`${STAGE} header`)).toContainText('Anne-Marie');
-		await expect(page.locator(`${STAGE} .next`)).toBeVisible();
-		await expect(page.locator(`${STAGE} .next`)).not.toContainText(/Bartholomew|Anne-Marie/);
+		await expect(page.locator(`${HEADER} .chip`)).toContainText('Bartholomew');
+		await expect(page.locator(`${HEADER} .chip`)).toContainText('Anne-Marie');
+		await expect(page.locator(`${HEADER} [data-then]`)).toBeVisible();
+		await expect(page.locator(`${HEADER} [data-then]`)).not.toContainText(/Bartholomew|Anne-Marie/);
 	} finally {
 		await ctx.close();
 	}
 });
 
-test('T-04 (#4303, TVS-20, DL-BLD-314): the lock chip sits just before the join mark; no lock, no chip', async ({
-	browser,
-	world
-}) => {
-	// Alex holds Skip and the TV look locked (the prototype's preset).
-	const hosted = await open(browser, world.baseURL, 'at=theo&host=alex&state=locked-skip');
-	try {
-		const chip = hosted.page.locator(`${STAGE} footer [data-host]`);
-		await expect(chip).toBeVisible();
-		// The padlock alone: no name, no "is host"; the lock line is its name.
-		await expect(chip).toHaveText('');
-		await expect(chip).toHaveAttribute('aria-label', 'Skip, Settings locked');
-		await expect(hosted.page.locator(`${STAGE} footer`)).not.toContainText('Alex');
-		const [c, j] = [await chip.boundingBox(), await hosted.page.locator(`${STAGE} footer .join`).boundingBox()];
-		expect(c!.x + c!.width, 'before the join mark').toBeLessThanOrEqual(j!.x);
-		// Its row in the band: the chip and the join mark share a line.
-		expect(Math.abs(c!.y + c!.height / 2 - (j!.y + j!.height / 2))).toBeLessThan(j!.height / 2);
-	} finally {
-		await hosted.ctx.close();
-	}
-	// R4C-26: the lock chip shows only while Next up's title keeps 8 em or its whole width; it is ≈ 45 wide, so it
-	// gives way only to a long title (T-04 §3 width check).
-	const big = await open(browser, world.baseURL, 'at=theo&host=alex&state=locked-skip&next=always');
-	try {
-		await expect(big.page.locator(`${STAGE} .next`)).toBeVisible();
-		const fits = await big.page.locator(`${STAGE} footer`).evaluate((f) => {
-			const chip = f.querySelector<HTMLElement>('.host-slot');
-			const title = f.querySelector<HTMLElement>('.song-copy[data-look="next"]');
-			if (!chip || chip.hidden || !title) return true;
-			const em = parseFloat(getComputedStyle(title).fontSize);
-			return title.scrollWidth <= title.clientWidth + 0.5 || title.clientWidth >= 8 * em;
-		});
-		expect(fits, 'the lock chip leaves Next up 8 em or its whole title').toBe(true);
-	} finally {
-		await big.ctx.close();
-	}
-	// A host with nothing locked, and no host: nothing in the band.
-	for (const q of ['at=theo&host=alex', 'at=theo&host=none']) {
-		const none = await open(browser, world.baseURL, q);
+// #6054 ruling: the host chip and the locks are T-02's (Who's here) and the phone's; T-04's header has neither, and
+// the anchor is the code and the count (D-44 `qr: between` draws no QR mark mid-song).
+test('T-04: no host or lock chip in the header; the anchor follows D-44 qr and code', async ({ browser, world }) => {
+	for (const q of ['at=theo&host=alex&state=locked-skip', 'at=theo&host=alex', 'at=theo&host=none']) {
+		const o = await open(browser, world.baseURL, q);
 		try {
-			await expect(none.page.locator(`${STAGE} footer .join`)).toBeVisible();
-			await expect(none.page.locator(`${STAGE} footer [data-host]`), q).toHaveCount(0);
+			await expect(o.page.locator(`${HEADER} [data-slot="anchor"] .code`), q).toHaveText('PINE 42');
+			await expect(o.page.locator(`${HEADER} [data-host]`), q).toHaveCount(0);
+			await expect(o.page.locator(`${HEADER} [data-slot="anchor"] svg`), q).toHaveCount(0);
 		} finally {
-			await none.ctx.close();
+			await o.ctx.close();
 		}
 	}
 });
@@ -521,13 +475,11 @@ test('T-04-AT-09: a wave, a notice entering and Get ready inside one second stay
 	world
 }) => {
 	test.setTimeout(60_000);
-	// The last 20 s (Get ready brightens once), the host's lock notice entering, and 30 cheers a second, all at load,
-	// with the lock chip in the band (TVS-20; it shows only while a control is locked, DL-BLD-314).
+	// The last 20 s (Get ready in the header), the host's lock notice entering, and 30 cheers a second, all at load.
 	const q = 'at=theo&host=alex&state=T-04/soon,T-04/notice,locked-skip&reactions=30';
 	const { ctx, page } = await open(browser, world.baseURL, q);
 	try {
-		await expect(page.locator(`${STAGE} .next`)).toHaveAttribute('data-soon', '');
-		await expect(page.locator(`${STAGE} footer [data-host]`)).toBeVisible();
+		await expect(page.locator(HEADER)).toHaveAttribute('data-word', 'getReady');
 		// Sample the layer tree through the brighten, the notice's fade and the first chips.
 		expect(await tvBudget(page, { maxLayers: TV_BUDGET.layers, sampleMs: 3_000 })).toEqual([]);
 	} finally {
@@ -571,42 +523,18 @@ for (const [from, to] of [
 	});
 }
 
-// TVS-27: the beat dots are one loop on one element; with motion on they cost one layer, not four.
-test('T-04 beat dots, motion on: one infinite animation, on the group, in place', async ({ browser, world }) => {
-	const { ctx, page } = await open(browser, world.baseURL, 'at=theo');
-	try {
-		await page.emulateMedia({ reducedMotion: 'no-preference' });
-		const beat = page.locator(`${STAGE} .beat`);
-		await expect(beat).toBeVisible();
-		await expect(beat.locator('i')).toHaveCount(4);
-		const loops = await beat.evaluate((el) =>
-			el.getAnimations({ subtree: true }).map((a) => {
-				const effect = a.effect as KeyframeEffect;
-				const props = new Set(effect.getKeyframes().flatMap((k) => Object.keys(k)));
-				for (const k of ['offset', 'computedOffset', 'easing', 'composite']) props.delete(k);
-				return {
-					group: effect.target === el,
-					iterations: effect.getComputedTiming().iterations,
-					props: [...props].sort(),
-					// In place: no keyframe translates (a dot moving across the band cost main-thread frames).
-					moves: effect.getKeyframes().some((k) => /translate/.test(String(k.transform ?? '')))
-				};
-			})
-		);
-		expect(loops).toEqual([{ group: true, iterations: Infinity, props: ['opacity', 'transform'], moves: false }]);
-	} finally {
-		await ctx.close();
-	}
-});
-
-// T-04 §8 (#5040 ruling): the dots pulse on the song's beat, so a song with no tempo draws none.
-test('T-04 beat dots: a song with no bpm draws no dots', async ({ browser, world }) => {
-	const { ctx, page } = await open(browser, world.baseURL, 'at=theo&state=T-04/no-tempo');
-	try {
-		await expect(page.locator(`${STAGE} footer .track`)).toHaveCount(1);
-		await expect(page.locator(`${STAGE} .beat`)).toHaveCount(0);
-	} finally {
-		await ctx.close();
+// #6054 ruling: no beat dots on the next-gen T-04 (the reacts edge glow, #6055, is the beat cue); the thread is drawn
+// with a tempo or without.
+test('T-04: no beat dots, with a bpm or without; the thread is there either way', async ({ browser, world }) => {
+	for (const q of ['at=theo', 'at=theo&state=T-04/no-tempo']) {
+		const { ctx, page } = await open(browser, world.baseURL, q);
+		try {
+			await page.emulateMedia({ reducedMotion: 'no-preference' });
+			await expect(page.locator(`${HEADER} .thread`), q).toHaveCount(1);
+			await expect(page.locator(`${STAGE} .beat`), q).toHaveCount(0);
+		} finally {
+			await ctx.close();
+		}
 	}
 });
 
@@ -642,15 +570,15 @@ test('T-04 late at night: the lane keeps its foot and floats no chips', async ({
 	}
 });
 
-test('T-04-AT-07: paused shows the band with who paused, no beat dots, and the wipe held still', async ({
+test('T-04-AT-07: paused shows the header state with who paused, no beat dots, and the wipe held still', async ({
 	browser,
 	world
 }) => {
 	const { ctx, page } = await open(browser, world.baseURL, 'at=theo&state=T-04/paused');
 	try {
-		// T-06's band only: the stage draws no second "Paused by" line.
-		const band = page.locator('[data-region="band"][data-band="paused"]');
-		await expect(band).toContainText('Paused by');
+		// The header's Paused state only (ENC-NGTV-004): the stage draws no second "Paused by" line.
+		const band = page.locator(`${HEADER}[data-state="paused"]`);
+		await expect(band).toContainText('Paused');
 		// tv.js `actor('sam')`: Sam is here at theo (#2909).
 		await expect(band).toContainText('Sam');
 		await expect(page.locator(`${STAGE} .stage`).getByText('Paused by')).toHaveCount(0);
@@ -661,7 +589,7 @@ test('T-04-AT-07: paused shows the band with who paused, no beat dots, and the w
 				anims: document
 					.getAnimations()
 					.filter((a) => ((a.effect as KeyframeEffect).target as Element).matches('.ly-wipe, .ly-fill, .fill')).length,
-				fill: document.querySelector<HTMLElement>('footer .fill')?.style.transform ?? ''
+				fill: document.querySelector<HTMLElement>('[data-tv-header] .fill')?.style.transform ?? ''
 			}));
 		await expect.poll(held).toEqual({ anims: 0, fill: expect.stringMatching(/^scaleX\(/) });
 		await expect(() => expectHeldAtSongTime(page)).toPass({ timeout: 2_000 });
@@ -681,13 +609,13 @@ test('T-04-AT-07: paused shows the band with who paused, no beat dots, and the w
 		});
 		await page.reload();
 		await resumeStageAudio(page);
-		await expect(band).toContainText('Paused by');
+		await expect(band).toContainText('Paused');
 		const sent = await page.evaluate(() => {
 			const w = window as unknown as { gone: number };
 			w.gone = 0;
 			new MutationObserver(() => {
-				if (!w.gone && !document.querySelector('[data-region="band"][data-band="paused"]')) w.gone = performance.now();
-			}).observe(document.body, { subtree: true, childList: true });
+				if (!w.gone && !document.querySelector('[data-tv-header][data-state="paused"]')) w.gone = performance.now();
+			}).observe(document.body, { subtree: true, childList: true, attributes: true });
 			return performance.now();
 		});
 		await page.request.post('/api/dev/fixture', { data: { at: 'theo' } });
@@ -707,25 +635,25 @@ test('T-04-AT-07: paused shows the band with who paused, no beat dots, and the w
 	}
 });
 
-test('T-04 paused: the Paused band wins; a notice that came meanwhile waits, then shows for its 5 s on resume', async ({
+test('T-04 paused: the Paused state wins; a notice that came meanwhile waits, then shows for its 5 s on resume', async ({
 	browser,
 	world
 }) => {
 	test.setTimeout(60_000);
 	const { ctx, page } = await open(browser, world.baseURL, 'at=theo&state=T-04/paused,T-04/notice');
 	try {
-		const band = page.locator('[data-region="band"][data-band="paused"]');
-		await expect(band).toContainText('Paused by');
-		// Under the band the top band shows no notice.
-		await expect(page.locator(`${STAGE} header .notice`)).toHaveCount(0);
+		const band = page.locator(`${HEADER}[data-state="paused"]`);
+		await expect(band).toContainText('Paused');
+		// Under the state the header shows no notice (#6054 ruling: a state outranks a notice).
+		await expect(page.locator(`${HEADER} [data-tv-notice]`)).toHaveCount(0);
 		// Past the notice's own 5 s, still paused: it was never seen, so it must not be lost.
 		await page.waitForTimeout(6_000);
 		await page.request.post('/api/dev/fixture', { data: { at: 'theo' } });
 		await expect(band).toHaveCount(0);
-		await expect(page.locator(`${STAGE} header .notice`)).toBeVisible();
+		await expect(page.locator(`${HEADER} [data-tv-notice]`)).toBeVisible();
 		// Its whole window from the resume, then it goes.
-		await expect(page.locator(`${STAGE} header .notice`)).toHaveCount(0, { timeout: 8_000 });
-		await expect(page.locator(`${STAGE} header .title`)).toBeVisible();
+		await expect(page.locator(`${HEADER} [data-tv-notice]`)).toHaveCount(0, { timeout: 8_000 });
+		await expect(page.locator(`${HEADER} [data-song-meta]`)).toBeVisible();
 	} finally {
 		await ctx.close();
 	}
@@ -814,8 +742,6 @@ test('T-04-AT-09: DOM stays under 250 at crowd20 with a 200-long line, and at a 
 		const { ctx, page } = await open(browser, world.baseURL, q);
 		try {
 			await expect(cur(page)).toBeVisible();
-			// The lock chip's slot is in the band, shown or given way (TVS-20, DL-BLD-314).
-			await expect(page.locator(`${STAGE} footer .host-slot`), q).toHaveCount(1);
 			expect(await page.evaluate(() => document.querySelectorAll('*').length), q).toBeLessThanOrEqual(250);
 		} finally {
 			await ctx.close();
@@ -823,17 +749,18 @@ test('T-04-AT-09: DOM stays under 250 at crowd20 with a 200-long line, and at a 
 	}
 });
 
-test('T-04-AT-09: 2 frame users at base and 3 with beat-visualizer; finite animations ≤ 1.5 s; bands and stack contained', async ({
+// #6054: one frame user fewer than the old T-04: Get ready's once-a-second tick went with the bottom band (the header
+// reads it off the TV's one clock).
+test('T-04-AT-09: 1 frame user at base and 2 with beat-visualizer; finite animations ≤ 1.5 s; header and stack contained', async ({
 	browser,
 	world
 }, testInfo) => {
 	const base = await open(browser, world.baseURL, 'at=theo');
 	try {
 		await expect(cur(base.page)).toBeVisible();
-		expect(await frameUsers(base.page), 'frame.ts users at base').toBe(2);
-		// With motion on, so the beat dots' loop runs too.
+		expect(await frameUsers(base.page), 'frame.ts users at base').toBe(1);
+		// With motion on, so any loop would run too.
 		await base.page.emulateMedia({ reducedMotion: 'no-preference' });
-		await expect(base.page.locator(`${STAGE} .beat`)).toBeVisible();
 		const anims = await base.page.evaluate(() =>
 			document.getAnimations().map((a) => {
 				const t = (a.effect as KeyframeEffect).getComputedTiming();
@@ -846,10 +773,10 @@ test('T-04-AT-09: 2 frame users at base and 3 with beat-visualizer; finite anima
 				};
 			})
 		);
-		// TVS-27: the beat dots' loop is the one infinite animation; the lyric wipes and the fill run the song's own
-		// segment, so they are left out of the 1.5 s rule.
+		// No infinite animation: the beat dots are gone (#6054 ruling). The lyric wipes and the thread's fill run the
+		// song's own segment, so they are left out of the 1.5 s rule.
 		const loops = anims.filter((a) => a.iter === Infinity);
-		expect(loops.map((a) => a.el)).toEqual([expect.stringMatching(/\bbeat\b/)]);
+		expect(loops.map((a) => a.el)).toEqual([]);
 		const short = anims.filter((a) => a.iter !== Infinity && !/\b(ly-wipe|ly-fill|fill)\b/.test(a.el));
 		expect(short.filter((a) => a.ms > 1500)).toEqual([]);
 		// Budgets block nothing until the UI is done (#2148): the running count is recorded, against its ≤ 4.
@@ -857,19 +784,19 @@ test('T-04-AT-09: 2 frame users at base and 3 with beat-visualizer; finite anima
 		testInfo.annotations.push({ type: 'T-04-AT-09 running animations', description: `${running} (budget ≤ 4)` });
 		const contain = await base.page.evaluate(
 			(stage) =>
-				[`${stage} header.band`, `${stage} footer.band`, `${stage} .lyrics`].map(
+				[`${stage} [data-tv-header]`, `${stage} .lyrics`].map(
 					(s) => getComputedStyle(document.querySelector(s)!).contain
 				),
 			STAGE
 		);
-		expect(contain).toEqual(['layout paint', 'layout paint', 'layout paint']);
+		expect(contain).toEqual(['layout paint', 'layout paint']);
 	} finally {
 		await base.ctx.close();
 	}
 	const viz = await open(browser, world.baseURL, 'at=theo&extras=beat-visualizer&behind=viz');
 	try {
 		await expect(viz.page.locator(`${STAGE} canvas[data-viz="live"]`)).toBeVisible();
-		expect(await frameUsers(viz.page), 'frame.ts users with beat-visualizer').toBe(3);
+		expect(await frameUsers(viz.page), 'frame.ts users with beat-visualizer').toBe(2);
 	} finally {
 		await viz.ctx.close();
 	}
@@ -901,7 +828,7 @@ test('T-04-AT-17: no frame callback comes and goes at a word boundary over 10 s 
 				}),
 			FRAME_USERS_MARK
 		);
-		expect(seen).toEqual([2]);
+		expect(seen).toEqual([1]);
 	} finally {
 		await ctx.close();
 	}
@@ -913,7 +840,7 @@ test('T-04-AT-18: a pause holds the fill still; a resume and a seek each re-make
 }) => {
 	const { ctx, page } = await open(browser, world.baseURL, 'at=theo');
 	try {
-		const fill = page.locator(`${STAGE} .fill`);
+		const fill = page.locator(`${HEADER} .fill`);
 		const tag = () =>
 			fill.evaluate((el) => {
 				const a = el.getAnimations();
@@ -971,7 +898,7 @@ test('T-04-AT-18: progress is one linear scaleX, no transition, never written wh
 }) => {
 	const { ctx, page } = await open(browser, world.baseURL, 'at=theo');
 	try {
-		const fill = page.locator(`${STAGE} .fill`);
+		const fill = page.locator(`${HEADER} .fill`);
 		const one = () =>
 			fill.evaluate((el) =>
 				el.getAnimations().map((a) => ({
@@ -1020,11 +947,11 @@ test('T-04 no lyrics: Sing your heart out and the no-lyrics line, the title once
 	} finally {
 		await ctx.close();
 	}
-	// While a room notice takes the top band's title place, the middle names the song; the Paused band sits over the
-	// top band and leaves its title, so paused it is not repeated (#4788).
+	// While a room notice takes Song · Artist's place in the header, the middle names the song (#4788); the header's
+	// Paused state leaves no Song · Artist either, so paused it is named too (#6054).
 	for (const [over, shown] of [
 		['T-04/notice', 1],
-		['T-04/paused', 0]
+		['T-04/paused', 1]
 	] as const) {
 		const { ctx, page } = await open(browser, world.baseURL, `at=theo&state=T-04/nolyrics,${over}`);
 		try {
@@ -1080,7 +1007,7 @@ test('T-04-AT-22: a break reads the same short or long, the outro counts to the 
 			expect((await box(page, `${STAGE} .ly.instrumental`)).t).toBeGreaterThan(
 				(await box(page, `${STAGE} .ly[data-role="prev"]`)).t
 			);
-			if (name === 'outro-soon') await expect(page.locator(`${STAGE} .next`)).toHaveAttribute('data-soon', '');
+			if (name === 'outro-soon') await expect(page.locator(HEADER)).toHaveAttribute('data-word', 'getReady');
 			await page.screenshot({ path: testInfo.outputPath(`tv-5676-${name}.png`) });
 		} finally {
 			await ctx.close();
@@ -1093,8 +1020,8 @@ test('T-04-AT-22: a break reads the same short or long, the outro counts to the 
 	try {
 		await expect(row(page)).toHaveText(/^\s*Instrumental - 0:0[1-4]$/);
 		await expect(page.locator(`${STAGE} .ly[data-role="next"]`)).toHaveCount(1);
-		await expect(page.locator(`${STAGE} header .notice`)).toContainText('Jo');
-		await expect(page.locator(`${STAGE} header .notice`)).toContainText('skipped the solo');
+		await expect(page.locator(`${HEADER} [data-tv-notice]`)).toContainText('Jo');
+		await expect(page.locator(`${HEADER} [data-tv-notice]`)).toContainText('skipped the solo');
 		await page.screenshot({ path: testInfo.outputPath('tv-5676-skipped.png') });
 		expect(await tvBudget(page, { maxLayers: TV_BUDGET.layers, sampleMs: 1_500 })).toEqual([]);
 	} finally {

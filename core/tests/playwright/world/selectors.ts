@@ -124,14 +124,16 @@ export const SEL = {
 	tvBoard: 'main.scene[data-screen="T-13"]',
 	/** The new TV's intro, the "Now singing" moment (T-03). */
 	tvIntro: 'main.scene[data-screen="T-03"]',
-	/** T-04's Next up pill, in the bottom band (stage/BottomBand.svelte). */
-	tvNextUp: 'main.scene[data-screen="T-04"] .band .next',
-	/** T-04's song title, in its top band (stage/TopBand.svelte). */
-	tvNowSong: 'main.scene[data-screen="T-04"] header.band .title',
+	/** T-04's Next up (#6054): the one header in a song's last 20 s, Get ready and the next turn's chip and song. */
+	tvNextUp: 'main.scene[data-screen="T-04"] header.band[data-word="getReady"]',
+	/** T-04's song title, in its one header (header/TvHeader.svelte). */
+	tvNowSong: 'main.scene[data-screen="T-04"] header.band [data-song-meta] .ti',
 	/** T-04's lyric rows (stage/LyricRow.svelte). */
 	tvLyricRow: 'main.scene[data-screen="T-04"] p.ly',
 	/** T-06, the band over whichever screen is up when a song couldn't play (notices/NoticeBand.svelte). */
 	tvBandFailed: '[data-region="band"][data-band="failed"]',
+	/** T-04's one header in its Couldn't play state (#6054), where T-06's failed band was. */
+	tvHeaderFailed: '[data-tv-header][data-state="couldnt-play"]',
 
 	// The old TV's root, status dot, attract, lobby, media slots and lyrics overlay went with the TV switch
 	// (ENC-TVC-090); the new TV's are the `tv*` entries above, off `[data-tv-root]`.
