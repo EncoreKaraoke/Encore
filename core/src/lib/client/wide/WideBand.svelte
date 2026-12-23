@@ -1,11 +1,12 @@
 <!-- ENC-NGW-003 (wide.md "The band is the turn", AT-W-08): the band at rest along the canvas's foot. The live song and
   your status (pill()'s two lines, so the wording is tested once), then Pause · Key · Guide · Clap and ⌃. The song and
   ⌃ grow Now in place. Under 64em it is two rows, Guide one pill. A hairline along its top edge is the song's
-  progress. The turn shapes (On deck to Out) are ENC-NGW-004's; until then PartyNowBar keeps them on the strip. -->
+  progress. ENC-NGW-004: the band is the turn, too (band-shape.ts): On deck, You're up (taller, lit), Singing (its Skip
+  asks in the band), After, Couldn't play and Out, where the phone opens /turn. WideTurn has their heads and actions. -->
 <script lang="ts">
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
-	import { progressFraction } from '$lib/clock';
+	import { formatClock, progressFraction } from '$lib/clock';
 	import { layout } from '$lib/client/layout.svelte';
 	import { togglePause } from '$lib/client/shell/pause';
 	import { openNowInPlace } from '$lib/client/shell/history.svelte';
@@ -21,8 +22,48 @@
 	import Pause from '$lib/components/enc/icons/Pause.svelte';
 	import Play from '$lib/components/enc/icons/Play.svelte';
 	import Up from '$lib/components/enc/icons/Up.svelte';
+	import Skip from '$lib/components/enc/icons/Skip.svelte';
+	import { Button } from '$lib/components/ui/button';
+	import { ops } from '$lib/client/shell/session';
+	import { resolveTurnScreen } from '$lib/client/turn/turnState';
+	import { isOut, mineIdsOf } from '$lib/client/drawer/line';
+	import { bandShapeOf, turnHead } from './band-shape';
+	import WideTurn from './WideTurn.svelte';
 
 	let { p }: { p: NowPillProps } = $props();
+
+	const screen = $derived(
+		resolveTurnScreen({
+			me: party.me?.singerId,
+			now: party.now,
+			turns: party.turns,
+			lineOrder: party.lineOrder,
+			people: party.people,
+			nextUp: party.nextUp,
+			myTurns: party.myTurns,
+			afterSong: false
+		})
+	);
+	const shape = $derived(
+		bandShapeOf({
+			screen,
+			preparing: screen === 'deck' && party.turns.get(party.nextUp?.turnId ?? '')?.status === 'preparing',
+			justSang: !!p.justSang,
+			out: isOut(mineIdsOf(party.lineOrder, party.turns), party.turns)
+		})
+	);
+	// Singing's Skip asks in the band; the song leaving the stage takes the question with it.
+	let asking = $state(false);
+	$effect(() => {
+		if (shape !== 'singing') asking = false;
+	});
+	const lit = $derived(shape === 'next' || shape === 'prep' || shape === 'up');
+	function stepIn(): void {
+		ops()?.run(
+			{ op: 'line.step-in' },
+			{ message: () => t.toast.mineBack(party.turns.get(party.myTurns[0] ?? '')?.place ?? 1) }
+		);
+	}
 
 	const v = $derived(
 		pill({
@@ -39,7 +80,9 @@
 			justSang: !!p.justSang
 		})
 	);
-	const status = $derived(v.line2.lead + v.line2.status);
+	const status = $derived(
+		shape === 'singing' ? t.wide.turn.singingLeft(formatClock(p.me.leftSec ?? 0)) : v.line2.lead + v.line2.status
+	);
 	const frac = $derived(p.now && p.room.started ? progressFraction(p.elapsedSec ?? 0, p.now.durationSec) : null);
 	const two = $derived(layout.size !== 'wide');
 
@@ -74,22 +117,39 @@
 	}
 </script>
 
-<div class="band" class:two={two} data-region="band" data-band="rest">
-	{#if frac !== null}<i class="bprog" style:--p={frac.toFixed(3)} aria-hidden="true"></i>{/if}
-	<button
-		type="button"
-		class="bsong"
-		data-band-song
-		aria-label={p.now ? t.wide.bandSong(p.now.song.title) : t.wide.now}
-		onclick={openNowInPlace}
-	>
-		{#if p.now}<SongArt song={p.now.song} size="row" />{/if}
-		<span class="tx">
-			<b data-song-meta>{v.line1}</b>
-			{#if status}<span class="st">{status}</span>{/if}
-		</span>
-	</button>
-	{#if p.now && p.room.started}
+{#snippet sound()}
+	<NowSound cap={cap('sound')} lock={lock} band {...two ? { onpill: openNowInPlace } : {}} />
+{/snippet}
+
+<div
+	class="band"
+	class:two={two}
+	class:lit={lit}
+	class:grow={shape === 'up'}
+	data-region="band"
+	data-band={asking ? 'ask' : shape}
+>
+	{#if frac !== null && shape !== 'up'}<i class="bprog" style:--p={frac.toFixed(3)} aria-hidden="true"></i>{/if}
+	{#if turnHead(shape) || asking}
+		<WideTurn shape={shape} screen={screen} asking={asking} startsIn={p.startsInSec} onkeep={() => (asking = false)}>
+			{#if shape === 'up' && !asking}<div class="bctl">{@render sound()}</div>{/if}
+		</WideTurn>
+	{:else}
+		<button
+			type="button"
+			class="bsong"
+			data-band-song
+			aria-label={p.now ? t.wide.bandSong(p.now.song.title) : t.wide.now}
+			onclick={openNowInPlace}
+		>
+			{#if p.now}<SongArt song={p.now.song} size="row" />{/if}
+			<span class="tx">
+				<b data-song-meta>{v.line1}</b>
+				{#if status}<span class="st">{status}</span>{/if}
+			</span>
+		</button>
+	{/if}
+	{#if p.now && p.room.started && !turnHead(shape) && !asking}
 		<div class="bctl">
 			{#if playback !== 'none'}
 				<button
@@ -102,12 +162,20 @@
 					{#if p.paused}<Play aria-hidden="true" />{:else}<Pause aria-hidden="true" />{/if}
 				</button>
 			{/if}
-			<NowSound cap={cap('sound')} lock={lock} band {...two ? { onpill: openNowInPlace } : {}} />
+			{#if shape === 'singing'}
+				<button type="button" class="round" aria-label={t.wide.turn.skip} onclick={() => (asking = true)}>
+					<Skip aria-hidden="true" />
+				</button>
+			{/if}
+			{@render sound()}
 			{#if v.action === 'clap'}
 				<span class="clap"><CheerButton name={v.singer} resting={cooldown.resting} onclick={clap} /></span>
 				<p class="vh" role="status">{said}</p>
 			{/if}
 		</div>
+	{/if}
+	{#if shape === 'out'}
+		<span class="bact"><Button variant="secondary" size="tap" onclick={stepIn}>{t.line.getBackIn}</Button></span>
 	{/if}
 	<button type="button" class="round up" aria-label={t.wide.now} aria-expanded="false" onclick={openNowInPlace}>
 		<Up aria-hidden="true" />
@@ -197,7 +265,7 @@
 	.two {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) auto;
-		grid-template-areas: 'song up' 'ctl ctl';
+		grid-template-areas: 'song up' 'ctl ctl' 'act act';
 		row-gap: var(--enc-space-xs);
 	}
 	.two .bsong {
@@ -209,5 +277,25 @@
 	.two .bctl {
 		grid-area: ctl;
 		justify-content: space-between;
+	}
+	/* ENC-NGW-004: your turn lights the band; You're up grows it to 7rem and glows (r6 `.band.ondeck`, `.band.up`). */
+	.lit {
+		--enc-glow-color: var(--enc-color-accent-primary);
+		background: var(--enc-color-surface-raised);
+		border-top: var(--enc-border-line) solid var(--enc-color-accent-primary);
+	}
+	.grow {
+		min-height: 7rem;
+		box-shadow: var(--enc-glow-md);
+	}
+	.bact {
+		display: flex;
+		flex: none;
+	}
+	.two > :global(.bturn) {
+		grid-area: song;
+	}
+	.two > :global(.bact) {
+		grid-area: act;
 	}
 </style>

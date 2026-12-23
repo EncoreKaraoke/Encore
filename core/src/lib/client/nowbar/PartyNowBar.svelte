@@ -275,12 +275,5 @@
 	);
 </script>
 
-<!-- At rest: browsing or in the line, not next, singing, out or on your own failed song (ENC-NGW-004's shapes). -->
-<NowBar
-	tab={tab}
-	pill={pill}
-	party={partyName}
-	waiting={!party.me}
-	tabs={tabs}
-	band={band && (me.kind === 'browsing' || me.kind === 'in-line') && !(party.now?.state === 'failed' && yours)}
-/>
+<!-- The band takes every shape of your turn too (ENC-NGW-004), so the canvas never needs /turn. -->
+<NowBar tab={tab} pill={pill} party={partyName} waiting={!party.me} tabs={tabs} band={band} />
