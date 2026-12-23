@@ -6,8 +6,8 @@
   G-21's swap plate shows while a pick is being swapped; leaving Discover or opening the drawer ends it. The lead crate
   shelf's ⋯ and the More crates row's ⋯ feature a crate on every phone (H-10).
   G-25's turn swap has its own plate, whose Cancel goes back to the turn. See all links to G-07 and G-09, crate tiles
-  to G-08's route; your playlists are G-12's lines, with See all and New playlist (G-14). Wide, each shelf is one row
-  and a song shows once (ENC-WIDE-004). -->
+  to G-08's route; your playlists are G-12's lines, with See all and New playlist (G-14). On the canvas each shelf is
+  an EncRail, and Surprise me's pick and the plates sit under the search row (ENC-NGW-006). -->
 <script lang="ts">
 	import { afterNavigate, goto, invalidate, invalidateAll } from '$app/navigation';
 	import { focusOnArrival } from '$lib/client/shell/focus';
