@@ -3,6 +3,12 @@
   Discover under it (#2838). After the first navigation: shallow state cannot be written before the router runs. And
   after the socket's first snapshot, or once the socket gives up: opened before it, the drawer drew a song card for an
   empty room and a line with no rows, then reflowed both as the room came in (p22). -->
+<script lang="ts" module>
+	/** The URL the router last finished on. Crossing 37.5em remounts the page, and this with it, with no navigation to
+	 *  wait for: on the URL the router already ran for, it may open at once (before the room came in, it never did). */
+	let routedAt = '';
+</script>
+
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
@@ -14,8 +20,11 @@
 
 	let { at }: { at: DrawerPart } = $props();
 
-	let navigated = $state(false);
-	afterNavigate(() => (navigated = true));
+	let navigated = $state(routedAt === page.url.href);
+	afterNavigate(() => {
+		routedAt = page.url.href;
+		navigated = true;
+	});
 	// `online` is the socket open, before its snapshot; any other state but `connecting` is it giving up for now.
 	const roomKnown = $derived(party.room !== null || !['connecting', 'online'].includes(party.connection));
 	$effect(() => {
@@ -33,7 +42,7 @@
 		if (row) return openRowSheetCold(row);
 		const room = page.url.searchParams.get('room') === '1';
 		// H-05: wide, `/now?room=1` is the Room sheet alone over the page, the panel closed (#3522).
-		if (room && layout.size === 'wide') return openSheetCold('room');
+		if (room && layout.canvas) return openSheetCold('room');
 		openDrawerCold(at);
 		// H-05: `/now?room=1` is the Room sheet over the drawer.
 		if (room) openRoomSheet();

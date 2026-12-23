@@ -1,62 +1,132 @@
-/* The (client) shells' page and dock (ENC-NGF-001): PhoneShell below 64em, WideShell at 64em and up. One sheet for
-   both: the server draws PhoneShell at every width, so its first frame on a wide screen must already look wide. */
+/* The (client) shells (ENC-NGF-001): PhoneShell at and under `breakpoint.tablet`, WideShell's canvas wider than it
+   (ENC-NGW-001, NG-068). The server draws PhoneShell at every width; the canvas replaces it on the client. */
 
-/* The page ends above the bar: NowBar publishes its height, 0 while the keyboard hides it (C-NOW-02). */
+/* Phone: the page ends above the bar, which publishes its height, 0 while the keyboard hides it (C-NOW-02). The bar
+   sits under every sheet and the drawer (BottomSheet at 50), which cover it (G-19 §5), on the screen's own ground. */
 .enc-shell-page {
 	padding-bottom: var(--dock-h, 0rem);
 }
-/* Under every sheet and the drawer (BottomSheet sits at 50), which cover it on phone and tablet (G-19 §5). */
 .enc-shell-dock {
 	position: fixed;
 	inset-inline: 0;
 	bottom: 0;
 	z-index: 40;
+	background: var(--enc-phase-bg);
 }
-/* The page ends at the bar, as the prototype's column does (#2925): the bar's open insets show the screen's own
-   ground, which fades with the phase, never the page scrolling under it. Wide keeps the docked strip's own look. */
+
+/* The canvas (wide.md §2, r6 canvas.css): `centre line / band band`, the window's height, no page scroll. */
+.enc-canvas {
+	position: fixed;
+	inset: 0;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	grid-template-rows: minmax(0, 1fr) auto;
+	grid-template-areas: 'centre line' 'band band';
+}
+.enc-canvas > .enc-shell-page {
+	grid-area: centre;
+	min-height: 0;
+	overflow-y: auto;
+	overflow-x: hidden;
+	padding-bottom: 0;
+}
+.enc-canvas .cin {
+	max-width: 46rem;
+	margin: 0 auto;
+	padding: 0 var(--enc-space-lg) var(--enc-space-2xl);
+	container-type: inline-size;
+}
+/* The top band holds search and You, so Discover's own row of them gives way (ENC-NGW-006 redraws browse). */
+.enc-canvas > .enc-shell-page [data-region='discover-pin'] {
+	display: none;
+}
+.enc-canvas > [data-region='line-pane'] {
+	grid-area: line;
+	width: 22rem;
+	border-left: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+}
+.enc-canvas > .enc-shell-dock {
+	grid-area: band;
+	position: relative;
+	z-index: auto;
+	display: flex;
+	align-items: center;
+	gap: var(--enc-space-sm);
+	padding-right: var(--enc-space-xs);
+	background: var(--enc-color-surface-bar);
+	border-top: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+}
+.enc-canvas > .enc-shell-dock > :first-child {
+	flex: 1;
+	min-width: 0;
+}
+/* The Line's door, while it is folded: "☰ 13". */
+.enc-canvas .lineopen {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--enc-space-2xs);
+	flex: none;
+	min-height: var(--enc-size-tap);
+	padding: 0 var(--enc-space-md);
+	border: var(--enc-border-line) solid var(--enc-color-border-subtle);
+	border-radius: var(--enc-radius-pill);
+	background: none;
+	color: var(--enc-color-text-primary);
+	font: inherit;
+	cursor: pointer;
+}
+.enc-canvas .lineopen svg {
+	width: var(--enc-size-icon-sm);
+	height: var(--enc-size-icon-sm);
+	color: var(--enc-color-text-secondary);
+}
+@media (width >= 90em) {
+	.enc-canvas .cin {
+		max-width: 56rem;
+	}
+}
+@media (width < 80em) {
+	.enc-canvas > [data-region='line-pane'] {
+		width: 20rem;
+	}
+}
 @media (width < 64em) {
-	.enc-shell-dock {
-		background: var(--enc-phase-bg);
+	.enc-canvas > [data-region='line-pane'] {
+		width: 18rem;
+	}
+	.enc-canvas.host > [data-region='line-pane'] {
+		width: 21rem;
+	}
+	.enc-canvas .cin {
+		padding: 0 var(--enc-space-base) var(--enc-space-2xl);
 	}
 }
-/* Wide (ENC-WIDE-001): the rail on the left, and the strip along the bottom of the page column only, so the rail
-   keeps its full height. No rail (while you sing), no room for one. */
-/* The toaster too (EncShell's, outside the page): a wide toast starts at the rail's edge (ENC-WIDE-003). */
-@media (width >= 64em) {
-	.enc-shell-page,
-	.enc-shell-dock,
-	.enc-toaster,
-	[data-region='cantmake'],
-	[data-region='singing-clip'] {
-		--enc-rail-w: var(--enc-size-rail);
+@media (46em <= width < 51em) {
+	.enc-canvas > [data-region='line-pane'] {
+		width: 16rem;
 	}
-	/* Either order (#4963): the server draws the dock after the page (PhoneShell), as it doesn't know the width;
-	   WideShell draws it first. Padding only one of them shifts the page on hydration (#2728). */
-	.enc-shell-dock:has([data-region='nav']) ~ .enc-shell-page,
-	.enc-shell-page:has(~ .enc-shell-dock [data-region='nav']) {
-		padding-left: var(--enc-rail-w);
-	}
-	/* S-10 and the Singing overlay cover the page column, beside the rail as the page is (#5615). */
-	.enc-shell-dock:has([data-region='nav']) ~ :is([data-region='cantmake'], [data-region='singing-clip']) {
-		left: var(--enc-rail-w);
-	}
-	.enc-shell-dock:has([data-region='nav']) {
-		left: var(--enc-rail-w);
-	}
-	/* The side panel open: the page column and the strip end at its edge. */
-	.enc-shell-page.sided {
-		padding-right: var(--enc-size-panel);
-	}
-	.enc-shell-dock.sided {
-		right: var(--enc-size-panel);
+	.enc-canvas.host > [data-region='line-pane'] {
+		width: 21rem;
 	}
 }
-@media (width >= 64em) and (width < 80em) {
-	.enc-shell-page,
-	.enc-shell-dock,
-	.enc-toaster,
-	[data-region='cantmake'],
-	[data-region='singing-clip'] {
-		--enc-rail-w: var(--enc-size-rail-icon);
+/* One pane at a time under 46em (the host's, under 51em): the open Line takes the canvas above the band. */
+@media (width < 46em) {
+	.enc-canvas:not(.folded) > .enc-shell-page {
+		display: none;
+	}
+	.enc-canvas:not(.folded) > [data-region='line-pane'] {
+		grid-column: 1 / -1;
+		width: auto;
+		border-left: 0;
+	}
+}
+@media (width < 51em) {
+	.enc-canvas.host:not(.folded) > .enc-shell-page {
+		display: none;
+	}
+	.enc-canvas.host:not(.folded) > [data-region='line-pane'] {
+		grid-column: 1 / -1;
+		width: auto;
+		border-left: 0;
 	}
 }

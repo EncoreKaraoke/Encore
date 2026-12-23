@@ -1,8 +1,8 @@
 <!-- (client) (01 §3, AR-09): the shell, the shared PartyClient, the banner slot, the Toaster, the Now bar (G-18) with
   the app navigation (G-19), and the drawer it opens with the song card and its reactions (G-27) over The line (G-20).
-  The room controls (H-05) are the card's playback row and the Room row and sheet. ENC-NGF-001: below 64em the page,
-  bar and drawer are PhoneShell; at 64em and up WideShell, where the bar is the rail and the docked strip
-  (ENC-WIDE-001) and the drawer is the side panel beside the page (ENC-WIDE-002). This hub keeps what both share. -->
+  The room controls (H-05) are the card's playback row and the Room row and sheet. ENC-NGF-001: at and under
+  breakpoint.tablet the page, bar and drawer are PhoneShell; wider, WideShell's canvas (ENC-NGW-001), where the drawer
+  is the Line pane and the side panel (ENC-WIDE-002). This hub keeps what both share. -->
 <script module lang="ts">
 	// vite.config.ts `define`: true in dev and fixture builds only.
 	declare const __ENCORE_FIXTURES__: boolean | undefined;
@@ -136,21 +136,44 @@
 
 	// ENC-WIDE-002: wide, the drawer is the side panel, and it is layout state alone, so moving between places (which
 	// replaces an overlay's entry) never closes it, however it opened.
-	const wide = $derived(layout.size === 'wide');
+	// ENC-NGW-001: "wide" here is the canvas, wider than breakpoint.tablet.
+	const wide = $derived(layout.canvas);
 	const sided = $derived(wide && layout.panelOpen);
-	// Crossing 64em remounts the page column, which drops the window's scroll (a tablet's rotate): carry it across.
-	let shellWide: boolean | undefined;
+	// Crossing 37.5em remounts the page column, which drops its scroll (a tablet's rotate): carry it across. The phone
+	// scrolls the window; the canvas, its centre column.
+	// Named by which shell, not found in the DOM: mid-swap the old canvas can still be there.
+	const scroller = (canvas: boolean): Element | null =>
+		canvas
+			? document.querySelector('.enc-canvas > .enc-shell-page')
+			: (document.scrollingElement ?? document.documentElement);
+	// By the swap the old place is already lost (the reflow clamps the window's scroll, and the centre column stops
+	// scrolling as its media query lapses), so keep it from the last scroll, as of the resize that crosses: a frame's
+	// resize event comes before its scroll events and its media query changes.
+	let lastY = 0;
 	let swapY = 0;
-	$effect.pre(() => {
-		if (wide !== shellWide && shellWide !== undefined) swapY = scrollY;
+	$effect(() => {
+		const onScroll = (e: Event) => {
+			const el = e.target === document ? scroller(false) : e.target;
+			if (el === scroller(layout.canvas)) lastY = (el as Element).scrollTop;
+		};
+		const onResize = () => (swapY = lastY);
+		addEventListener('scroll', onScroll, { capture: true, passive: true });
+		addEventListener('resize', onResize);
+		return () => {
+			removeEventListener('scroll', onScroll, { capture: true });
+			removeEventListener('resize', onResize);
+		};
 	});
+	let shellWide: boolean | undefined;
 	$effect(() => {
 		// The new page's content lands a frame or so after the swap: wait (10 frames at most) until it is tall enough.
-		const put = (y: number, frames: number): unknown =>
-			frames && document.documentElement.scrollHeight < y + innerHeight
-				? requestAnimationFrame(() => put(y, frames - 1))
-				: scrollTo(0, y);
-		if (wide !== shellWide && shellWide !== undefined) put(swapY, 10);
+		const put = (canvas: boolean, y: number, frames: number): unknown => {
+			const el = scroller(canvas);
+			const short = !el || el.scrollHeight < y + el.clientHeight;
+			if (frames && short) return requestAnimationFrame(() => put(canvas, y, frames - 1));
+			if (el) el.scrollTop = y;
+		};
+		if (wide !== shellWide && shellWide !== undefined) put(wide, swapY, 10);
 		shellWide = wide;
 	});
 	// A drawer entry becomes the panel when it appears on wide (a cold `/now`, a Room sheet's entry) or when the window

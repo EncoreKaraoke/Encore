@@ -1,0 +1,129 @@
+<!-- ENC-NGW-001 (wide.md §2 Top band): the canvas's one top band, over the centre column. Search (its door to
+  /search until ENC-NGW-007 searches in place), Surprise me, Room with who's here, and your avatar for You. Under 64em
+  Surprise me is its icon alone. -->
+<script lang="ts">
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { t } from '$lib/copy';
+	import { party } from '$lib/party/store.svelte';
+	import { openRoomSheet } from '$lib/client/shell/history.svelte';
+	import SearchField from '$lib/components/enc/search/SearchField.svelte';
+	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
+	import Star from '$lib/components/enc/icons/Star.svelte';
+	import People from '$lib/components/enc/icons/People.svelte';
+
+	const me = $derived(party.me ? party.personView(party.me.singerId) : null);
+	const here = $derived(party.here.length);
+</script>
+
+<div class="top" data-region="top-band">
+	<div class="field">
+		<SearchField
+			value=""
+			mode="door"
+			placeholder={me ? t.wide.search(me.firstName) : t.browse.search}
+			clearLabel={t.search.clear}
+			oninput={() => {}}
+			onclear={() => {}}
+			ondoor={() => void goto(resolve('/search'))}
+		/>
+	</div>
+	<a class="surp" href={resolve('/surprise')} aria-label={t.surprise.label}>
+		<Star aria-hidden="true" /><span class="lbl">{t.surprise.label}</span>
+	</a>
+	<button type="button" class="room" aria-label={t.wide.roomLabel(here)} onclick={openRoomSheet}>
+		<People aria-hidden="true" /><span class="word">{t.room.sheet.title}</span><b>{here}</b>
+	</button>
+	{#if me}
+		<a class="you" href={resolve('/you')} aria-label={t.discover.youChip(me.firstName)}>
+			<SingerChip person={me} size="md" />
+		</a>
+	{/if}
+</div>
+
+<style>
+	.top {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-lg);
+		padding: var(--enc-space-lg) 0 var(--enc-space-md);
+	}
+	.field {
+		flex: 1;
+		min-width: 0;
+	}
+	.surp,
+	.room,
+	.you {
+		display: inline-flex;
+		align-items: center;
+		flex: none;
+		min-height: var(--enc-size-tap);
+		color: var(--enc-color-text-secondary);
+		text-decoration: none;
+		font: inherit;
+		font-size: var(--enc-font-size-phone-small);
+		white-space: nowrap;
+	}
+	.surp {
+		gap: var(--enc-space-xs);
+		color: var(--enc-color-accent-primary-tube);
+		font-size: var(--enc-font-size-phone-label);
+		text-shadow: 0 0 var(--enc-glow-blur-text) var(--enc-color-accent-primary);
+	}
+	.room {
+		gap: var(--enc-space-2xs);
+		padding: 0 var(--enc-space-sm);
+		border: 0;
+		border-radius: var(--enc-radius-pill);
+		background: none;
+		cursor: pointer;
+	}
+	.room b {
+		margin-left: var(--enc-space-3xs);
+		font-weight: var(--enc-font-weight-regular);
+		color: var(--enc-color-text-dim);
+		font-variant-numeric: tabular-nums;
+	}
+	.top :global(svg) {
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
+		flex: none;
+	}
+	@media (hover: hover) {
+		.room:hover {
+			color: var(--enc-color-text-primary);
+			background: var(--enc-color-surface-raised);
+		}
+	}
+	@media (width < 80em) {
+		.top {
+			gap: var(--enc-space-md);
+		}
+	}
+	@media (width < 64em) {
+		.top {
+			gap: var(--enc-space-sm);
+		}
+		.surp {
+			width: var(--enc-size-tap);
+			justify-content: center;
+		}
+		.surp .lbl {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+		}
+		.room {
+			padding: 0 var(--enc-space-xs);
+		}
+	}
+	/* 46em to 51em (e.g. 744): Room keeps its glyph and count; its word stays in the label. */
+	@media (46em <= width < 51em) {
+		.room .word {
+			display: none;
+		}
+	}
+</style>

@@ -18,7 +18,8 @@
 		at: DrawerPart;
 		onclose: () => void;
 		card: Snippet;
-		line: Snippet;
+		/** Unset on the wide canvas, whose Line pane holds the line (ENC-NGW-001). */
+		line?: Snippet;
 		room?: Snippet;
 		deck?: Snippet;
 	}
@@ -105,7 +106,7 @@
 				{@render deck()}
 			{:else}
 				{@render card()}
-				<div bind:this={linePart} data-part="line">{@render line()}</div>
+				{#if line}<div bind:this={linePart} data-part="line">{@render line()}</div>{/if}
 				{#if room}{@render room()}{/if}
 			{/if}
 		</div>

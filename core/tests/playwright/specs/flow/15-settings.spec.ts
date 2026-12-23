@@ -86,7 +86,12 @@ for (const size of SIZES)
 			test.setTimeout(120_000);
 			const page = await phone(world, 'Sam');
 			await page.goto('/');
-			await page.locator('[data-region="nowbar"]').getByRole('link', { name: en.nav.you, exact: true }).first().click();
+			// The phone's You is a tab; the canvas has no tabs, and its door is the top band's chip (ENC-NGW-001).
+			const you =
+				size.width > 600
+					? page.locator('[data-region="top-band"] a.you')
+					: page.locator('[data-region="nowbar"]').getByRole('link', { name: en.nav.you, exact: true }).first();
+			await you.click();
 			await expectScreen(page, 'G-29');
 			for (const [name, path, id] of [
 				['Name and colour', '/you/name', 'G-30'],

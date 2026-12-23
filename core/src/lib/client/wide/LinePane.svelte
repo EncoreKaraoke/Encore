@@ -1,0 +1,77 @@
+<!-- ENC-NGW-001 (wide.md §2 Line pane): the Line on the canvas's right, its heading for screen readers only, and the
+  chevron that folds it to its door in the band (the canvas remembers the fold on this device). Its rows are the
+  drawer's line part until ENC-NGW-005 draws the Line's own. Widths are the canvas's (shell.css). -->
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+	import { t } from '$lib/copy';
+	import Down from '$lib/components/enc/icons/Down.svelte';
+
+	let { onfold, children }: { onfold: () => void; children: Snippet } = $props();
+</script>
+
+<aside class="line" aria-labelledby="enc-line-pane" data-region="line-pane">
+	<h2 class="vh" id="enc-line-pane">{t.wide.line}</h2>
+	<button type="button" class="pcol" aria-expanded="true" aria-label={t.wide.foldLine} onclick={onfold}>
+		<Down aria-hidden="true" />
+	</button>
+	<div class="pbody">{@render children()}</div>
+</aside>
+
+<style>
+	.line {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		min-height: 0;
+		min-width: 0;
+	}
+	.vh {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+	.pcol {
+		position: absolute;
+		top: calc(var(--enc-space-lg) + var(--enc-space-3xs));
+		right: var(--enc-space-2xs);
+		z-index: 3;
+		width: var(--enc-size-tap);
+		height: var(--enc-size-tap);
+		display: grid;
+		place-items: center;
+		background: none;
+		border: 0;
+		border-radius: 50%;
+		color: var(--enc-color-text-dim);
+		cursor: pointer;
+	}
+	.pcol :global(svg) {
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
+		transform: rotate(-90deg);
+	}
+	.pcol:focus-visible {
+		color: var(--enc-color-text-primary);
+		background: var(--enc-color-surface-raised);
+	}
+	@media (hover: hover) {
+		.pcol:hover {
+			color: var(--enc-color-text-primary);
+			background: var(--enc-color-surface-raised);
+		}
+	}
+	.pbody {
+		flex: 1;
+		min-height: 0;
+		overflow-y: auto;
+		overflow-x: hidden;
+		padding: calc(var(--enc-space-lg) + var(--enc-space-3xs)) var(--enc-space-base) var(--enc-space-2xl);
+		scrollbar-width: thin;
+	}
+	/* The first row clears the chevron. */
+	.pbody > :global(:first-child) {
+		margin-right: var(--enc-size-tap);
+	}
+</style>

@@ -10,6 +10,11 @@ class Layout {
 	get pointer() {
 		return viewport.pointer;
 	}
+	/** ENC-NGW-001: the wide canvas, wider than `breakpoint.tablet` (NG-068); the phone shell at and under it. The
+	 *  drawer is the side panel there, as it was at 64em and up. */
+	get canvas() {
+		return viewport.size !== 'phone';
+	}
 	keyboardUp = $state(false);
 	panelOpen = $state(false);
 	drawerAt = $state<DrawerPart>('song');

@@ -20,8 +20,10 @@
 		party?: string;
 		/** No pill yet, but one is coming (the snapshot hasn't landed): its place is held, so it shifts nothing (#2835). */
 		waiting?: boolean;
+		/** The tab bar (or the rail). The wide canvas has none: its top band leads (ENC-NGW-001). */
+		tabs?: boolean;
 	};
-	let { tab, pill, dock = true, fieldsIn, party = '', waiting = false }: Props = $props();
+	let { tab, pill, dock = true, fieldsIn, party = '', waiting = false, tabs = true }: Props = $props();
 
 	let bar: HTMLDivElement | undefined = $state();
 	let focused = $state(false);
@@ -108,11 +110,11 @@
 	data-keyboard={keyboardUp || undefined}
 >
 	<!-- #5495: the tabs stay while you sing; the pill is then the singer's mini-bar. -->
-	{#if railFirst}<TabBar current={tab} party={party} />{/if}
+	{#if tabs && railFirst}<TabBar current={tab} party={party} />{/if}
 	{#if pill}<NowPill {...pill} />{:else if waiting}<div class="nbwait" aria-hidden="true">
 			<div class="box"><Skeleton /><Skeleton variant="line-short" /></div>
 		</div>{/if}
-	{#if !railFirst}<TabBar current={tab} party={party} />{/if}
+	{#if tabs && !railFirst}<TabBar current={tab} party={party} />{/if}
 </div>
 
 <style>

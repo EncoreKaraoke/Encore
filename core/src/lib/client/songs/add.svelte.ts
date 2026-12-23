@@ -65,5 +65,5 @@ export class AddSong {
 function seeMine(): void {
 	layout.lineView = 'mine';
 	// A wide panel already at The line stays open: openDrawer would close it.
-	if (!(layout.size === 'wide' && layout.panelOpen && layout.drawerAt === 'line')) openDrawer('line');
+	if (!(layout.canvas && layout.panelOpen && layout.drawerAt === 'line')) openDrawer('line');
 }
