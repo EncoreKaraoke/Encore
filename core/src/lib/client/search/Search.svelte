@@ -264,7 +264,7 @@
 			<Loading pending={view.library.status === 'loading'} label={t.state.loading.generic} shape="rows" count={5}>
 				{#if view.library.status === 'error'}
 					<!-- The canvas: a warn plate under the band, its Try again at the end (r6 spot-searcherr). -->
-					<div class="error" class:warn={canvas} role="alert">
+					<div class="error" class:warn-plate={canvas} role="alert">
 						<p>{canvas ? w.error : s.error}</p>
 						<span
 							><Button
@@ -292,7 +292,7 @@
 								</ul>
 							</section>
 						{/if}
-						{#if view.online.status === 'error'}<p class="note warn">{s.onlineError}</p>{/if}
+						{#if view.online.status === 'error'}<p class="note warn-plate">{s.onlineError}</p>{/if}
 					</div>
 				{:else if noMatch(view, stateNow, keepRow)}
 					<div data-region="search-empty">
@@ -315,7 +315,7 @@
 					<div class="results" data-region="search-results">
 						<!-- The canvas: online paused is the plate under the band, over the songs here (r6 spot-paused). Not a live
 						  region either (#5253). -->
-						{#if paused}<p class="note warn" data-region="online-paused">{w.paused}</p>{/if}
+						{#if paused}<p class="note warn-plate" data-region="online-paused">{w.paused}</p>{/if}
 						{#if g.ready.length}
 							<!-- "{n} found" heads Ready tonight and counts its songs (app.js `searchResults`; `groupsOf`). -->
 							<section data-group="ready">
@@ -343,7 +343,7 @@
 											<Wifi aria-hidden="true" /><span><b>{s.offlineOnline}</b></span>
 										</p>{/if}
 								{:else if view.online.status === 'error'}
-									<p class="note" class:warn={canvas}>{s.onlineError}</p>
+									<p class="note" class:warn-plate={canvas}>{s.onlineError}</p>
 								{:else if g.online.length}
 									{@render rows(onlineViews(g.online))}
 								{/if}
@@ -550,8 +550,9 @@
 		padding: 0 0 var(--enc-space-xl);
 		gap: var(--enc-space-md);
 	}
-	/* The canvas's warn plate under the band (r6 `.plate.warn`): didn't load, online paused, online failed. */
-	.warn {
+	/* The canvas's warn plate under the band (r6 `.plate.warn`): didn't load, online paused, online failed. Scoped to
+	   the canvas, so the phone's notes and errors never pick it up. */
+	.canvas .warn-plate {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
@@ -564,10 +565,10 @@
 		color: var(--enc-color-status-warn-fg);
 		font-size: var(--enc-font-size-phone-small);
 	}
-	.warn p {
+	.canvas .warn-plate p {
 		margin: 0;
 	}
-	.warn :global(button) {
+	.canvas .warn-plate :global(button) {
 		border: 0;
 		background: none;
 		color: inherit;

@@ -113,7 +113,7 @@ test("AT-W-23: no match, didn't load and online paused sit under the band; loadi
 	await expect(page.locator('[data-region="search-empty"] h3')).toHaveText(w.try);
 	// Didn't load: the warn plate, its Try again.
 	await page.goto('/search?q=fail');
-	const plate = page.locator(`${SEARCH} .warn[role="alert"]`);
+	const plate = page.locator(`${SEARCH} .warn-plate[role="alert"]`);
 	await expect(plate).toContainText(w.error);
 	await expect(plate.getByRole('button', { name: en.state.tryAgain })).toBeVisible();
 	// Online paused: the plate over the songs here, said once.
@@ -138,10 +138,10 @@ test('ENC-NGW-007: under 37.5em Search keeps its own row and the phone copy', as
 	await expect(page.locator('[data-region="search-suggest"] h2')).toHaveText([en.search.recent, en.search.tonight]);
 });
 
-// The PR's frames: WIDE_SEARCH_SHOTS=<dir> writes them at wide.md's two shot sizes; any other run skips this.
-test('frames: focus, results, no match, paused and didn’t load at 1180 × 820 and 820 × 1180', async ({ world }) => {
+// The states at wide.md's two shot sizes, against baselines, so a drift fails here. WIDE_SEARCH_SHOTS=<dir> also writes
+// them out as the PR's frames.
+test('shots: focus, results, no match, didn’t load and paused at 1180 × 820 and 820 × 1180', async ({ world }) => {
 	const dir = process.env.WIDE_SEARCH_SHOTS;
-	test.skip(!dir, 'WIDE_SEARCH_SHOTS not set');
 	const page = await world.openPhone('Sam');
 	const abba = ['Dancing Queen', 'Waterloo', 'Mamma Mia', 'Take a Chance on Me', 'Fernando'];
 	await open(page, (q) => (q === 'fail' ? 'fail' : q === 'abba' ? abba.map((t, i) => song(`s${i}`, t)) : []));
@@ -152,7 +152,8 @@ test('frames: focus, results, no match, paused and didn’t load at 1180 × 820 
 		await page.setViewportSize({ width, height });
 		const shot = async (name: string) => {
 			await page.waitForLoadState('networkidle');
-			await page.screenshot({ path: `${dir}/${name}-${width}.png`, animations: 'disabled' });
+			await expect(page).toHaveScreenshot(`search-${name}-${width}x${height}.png`, { animations: 'disabled' });
+			if (dir) await page.screenshot({ path: `${dir}/${name}-${width}.png`, animations: 'disabled' });
 		};
 		await page.goto('/?at=arrive&state=joined');
 		await field(page).click();
@@ -165,14 +166,16 @@ test('frames: focus, results, no match, paused and didn’t load at 1180 × 820 
 		await expect(page.locator('[data-region="search-empty"]')).toBeVisible();
 		await shot('nomatch');
 		await page.goto('/search?q=fail');
-		await expect(page.locator(`${SEARCH} .warn`)).toBeVisible();
+		await expect(page.locator(`${SEARCH} .warn-plate`)).toBeVisible();
 		await shot('searcherr');
 		await page.goto('/search?q=abba');
 		await expect(page.locator('[data-region="search-results"] [data-song-id]').first()).toBeVisible();
 		await page.waitForLoadState('networkidle');
 		await page.context().setOffline(true);
 		await expect(page.locator('[data-region="online-paused"]')).toBeVisible({ timeout: 8_000 });
-		await page.screenshot({ path: `${dir}/paused-${width}.png`, animations: 'disabled' });
+		// Offline, so the page never goes network-idle: the shot without the wait.
+		await expect(page).toHaveScreenshot(`search-paused-${width}x${height}.png`, { animations: 'disabled' });
+		if (dir) await page.screenshot({ path: `${dir}/paused-${width}.png`, animations: 'disabled' });
 		await page.context().setOffline(false);
 	}
 });
