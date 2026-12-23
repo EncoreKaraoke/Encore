@@ -113,6 +113,13 @@ test('AT-F-07: Escape or a tap on the scrim closes the menu and focus is back on
 	await expect(page.locator('[data-part="rows"]')).toHaveAttribute('data-picked', 'later:Africa');
 	await expect(menu).toHaveCount(0);
 	await expect(more(page, 3)).toBeFocused();
+
+	// Tab out of the menu closes it too, never leaving it open over the page focus moved to.
+	await more(page, 1).click();
+	await expect(menu.getByRole('menuitem').first()).toBeFocused();
+	await menu.getByRole('menuitem').last().focus();
+	await page.keyboard.press('Tab');
+	await expect(menu).toHaveCount(0);
 });
 
 test('the destructive confirm is a centred alert with the red action', async ({ page }) => {
@@ -125,6 +132,9 @@ test('the destructive confirm is a centred alert with the red action', async ({ 
 	expect(a.x + a.width / 2).toBeCloseTo(view.width / 2, 0);
 	expect(Math.abs(a.y + a.height / 2 - view.height / 2)).toBeLessThan(2);
 	await expect(alert.locator('[data-confirm]')).toHaveAttribute('data-enc-variant', 'danger');
+	// The prototype's alert: no ✕ (Cancel is the way out) and no hairline above the actions.
+	await expect(alert.locator('.x')).toHaveCount(0);
+	expect(await alert.locator('.foot').evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe('0px');
 	await alert.locator('[data-confirm]').click();
 	await expect(alert).toHaveCount(0);
 	await expect(page.locator('[data-part="alert"]')).toHaveAttribute('data-left', '1');

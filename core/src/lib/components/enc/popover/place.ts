@@ -7,6 +7,8 @@ export interface Placement {
 	y: number;
 	/** CSS `right`, px from the viewport's right edge. */
 	right: number;
+	/** The room on that side, px: a menu taller than it scrolls inside it. */
+	max: number;
 }
 
 /**
@@ -24,8 +26,9 @@ export function place(
 	const right = Math.max(0, view.width - anchor.right);
 	const below = view.height - floor - gap - anchor.bottom;
 	const above = anchor.top - gap;
-	if (height + gap <= below || below >= above) return { up: false, y: anchor.bottom + gap, right };
-	return { up: true, y: view.height - anchor.top + gap, right };
+	if (height + gap <= below || below >= above)
+		return { up: false, y: anchor.bottom + gap, right, max: Math.max(0, below) };
+	return { up: true, y: view.height - anchor.top + gap, right, max: Math.max(0, above) };
 }
 
 /** A CSS length as px: `5.25rem`, `84px` or nothing (0). Only the units the shell writes to `--dock-h`. */

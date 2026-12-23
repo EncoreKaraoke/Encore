@@ -19,6 +19,12 @@
 	let box: HTMLDivElement;
 	let at = $state<Placement | null>(null);
 
+	/** The menu's whole height, its border included: what it would take uncapped. */
+	function menuHeight(): number {
+		const m = box.querySelector<HTMLElement>('.menu');
+		return m ? m.scrollHeight + m.offsetHeight - m.clientHeight : box.offsetHeight;
+	}
+
 	$effect(() => {
 		layer.showPopover();
 		const measure = () => {
@@ -26,7 +32,8 @@
 			const rem = parseFloat(root.fontSize);
 			at = place(
 				opener.getBoundingClientRect(),
-				box.offsetHeight,
+				// Its whole height, not the capped one: a menu cut to one side's room may fit the other.
+				menuHeight(),
 				{ width: document.documentElement.clientWidth, height: innerHeight },
 				cssPx(root.getPropertyValue('--dock-h'), rem),
 				cssPx(getComputedStyle(box).getPropertyValue('--gap'), rem)
@@ -44,7 +51,11 @@
 
 	// Hidden first, then the ⋯ focused: a popover removed while showing hands focus back to what had it when it opened
 	// (its own first item, by then gone), which would leave focus on the page.
+	// Once: a tap on the scrim is also RowMenu's tap outside.
+	let closed = false;
 	function close(): void {
+		if (closed) return;
+		closed = true;
 		layer.hidePopover();
 		opener.focus();
 		onclose();
@@ -53,7 +64,15 @@
 
 <!-- The scrim takes no keys: Escape is the menu's own (RowMenu). -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="layer" popover="manual" data-popover bind:this={layer} onclick={(e) => e.target === layer && close()}>
+<!-- Focus leaving the menu (Tab out, past the end of the page too) closes it, so it never stays open over the page. -->
+<div
+	class="layer"
+	popover="manual"
+	data-popover
+	bind:this={layer}
+	onclick={(e) => e.target === layer && close()}
+	onfocusout={(e) => !layer.contains(e.relatedTarget as Node | null) && close()}
+>
 	<div
 		class="pop"
 		class:up={at?.up}
@@ -61,6 +80,7 @@
 		style:top={at && !at.up ? `${at.y}px` : undefined}
 		style:bottom={at?.up ? `${at.y}px` : undefined}
 		style:right={at ? `${at.right}px` : undefined}
+		style:max-height={at ? `${at.max}px` : undefined}
 	>
 		<RowMenu label={label} items={items} onclose={close} />
 	</div>
@@ -90,7 +110,10 @@
 		max-width: calc(100vw - var(--enc-space-xl));
 	}
 	/* The prototype's `.pop`: raised, the hairline edge, the toast's depth (RowMenu draws the edge and the depth). */
+	/* The menu itself scrolls within its side's room, so its edge and depth stay whole. */
 	.pop :global(.menu) {
+		max-height: inherit;
+		overflow-y: auto;
 		margin: 0;
 		background: var(--enc-color-surface-raised);
 	}

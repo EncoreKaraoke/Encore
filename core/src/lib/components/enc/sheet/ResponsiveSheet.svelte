@@ -66,6 +66,7 @@
 
 	const wide = $derived(viewport.size === 'wide');
 	const dialog = $derived(wide || alert);
+	const phoneAlert = $derived(alert && !wide);
 	// The banner's own offline (S-01): connecting at boot isn't, so a page with no room socket never shows the chip.
 	const room = roomStatus();
 	const w = kitWords().sheet;
@@ -156,7 +157,9 @@
 			>
 		{:else if withLead && lead}<span class="lead">{@render lead()}</span>{/if}
 		{@render more?.()}
-		<Prim.Close class="x" aria-label={w.close} disabled={busy}><Close aria-hidden="true" /></Prim.Close>
+		<!-- The phone alert has no ✕: Cancel and Escape close it (`.sheet.alert`). -->
+		{#if !phoneAlert}<Prim.Close class="x" aria-label={w.close} disabled={busy}><Close aria-hidden="true" /></Prim.Close
+			>{/if}
 	</header>
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<div
@@ -178,7 +181,7 @@
 		<Dialog.Content
 			bind:ref={content}
 			data-enc-sheet="wide"
-			data-alert={alert && !wide ? '' : undefined}
+			data-alert={phoneAlert ? '' : undefined}
 			data-size={size}
 			data-region="sheet"
 			aria-labelledby={titleId}
@@ -366,6 +369,10 @@
 		padding: var(--enc-space-sm) var(--enc-space-base) var(--enc-space-base);
 		border-top: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 		background: var(--enc-color-surface-base);
+	}
+	/* The phone alert's actions sit under the body with no hairline (`.sheet.alert`). */
+	:global([data-alert]) .foot {
+		border-top: 0;
 	}
 	/* `.sfoot .btn-quiet`: the footer's second choice is a 48 px step down from the main action's 56. */
 	.foot :global([data-enc-variant='quiet']) {
