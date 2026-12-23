@@ -1,0 +1,4518 @@
+{
+ "summary": {
+  "samples": 200,
+  "glides": 6,
+  "curChanges": 6,
+  "adlibTurns": 3,
+  "sequence": [
+   "1300ms (hold on 0) (hol",
+   "1750ms Lead 1 sit down ",
+   "3150ms (hold on 1) (hol",
+   "3800ms Lead 2 sit down ",
+   "5200ms (hold on 2) (hol",
+   "5750ms Lead 3 sit down "
+  ]
+ },
+ "samples": [
+  {
+   "t": 50,
+   "pos": -1000,
+   "cur": "Lead 0 sit down ",
+   "rows": [
+    {
+     "text": "Lead 0 sit down ",
+     "top": 228
+    },
+    {
+     "text": "(hold on 0) (hol",
+     "top": 296
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 346
+    }
+   ]
+  },
+  {
+   "t": 100,
+   "pos": -1000,
+   "cur": "Lead 0 sit down ",
+   "rows": [
+    {
+     "text": "Lead 0 sit down ",
+     "top": 228
+    },
+    {
+     "text": "(hold on 0) (hol",
+     "top": 296
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 346
+    }
+   ]
+  },
+  {
+   "t": 150,
+   "pos": -1000,
+   "cur": "Lead 0 sit down ",
+   "rows": [
+    {
+     "text": "Lead 0 sit down ",
+     "top": 228
+    },
+    {
+     "text": "(hold on 0) (hol",
+     "top": 296
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 346
+    }
+   ]
+  },
+  {
+   "t": 200,
+   "pos": -1000,
+   "cur": "Lead 0 sit down ",
+   "rows": [
+    {
+     "text": "Lead 0 sit down ",
+     "top": 228
+    },
+    {
+     "text": "(hold on 0) (hol",
+     "top": 296
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 346
+    }
+   ]
+  },
+  {
+   "t": 250,
+   "pos": -1000,
+   "cur": "Lead 0 sit down ",
+   "rows": [
+    {
+     "text": "Lead 0 sit down ",
+     "top": 228
+    },
+    {
+     "text": "(hold on 0) (hol",
+     "top": 296
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 346
+    }
+   ]
+  },
+  {
+   "t": 300,
+   "pos": -1000,
+   "cur": "Lead 0 sit down ",
+   "rows": [
+    {
+     "text": "Lead 0 sit down ",
+     "top": 228
+    },
+    {
+     "text": "(hold on 0) (hol",
+     "top": 296
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 346
+    }
+   ]
+  },
+  {
+   "t": 350,
+   "pos": -1000,
+   "cur": "Lead 0 sit down ",
+   "rows": [
+    {
+     "text": "Lead 0 sit down ",
+     "top": 228
+    },
+    {
+     "text": "(hold on 0) (hol",
+     "top": 296
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 346
+    }
+   ]
+  },
+  {
+   "t": 400,
+   "pos": -1000,
+   "cur": "Lead 0 sit down ",
+   "rows": [
+    {
+     "text": "Lead 0 sit down ",
+     "top": 228
+    },
+    {
+     "text": "(hold on 0) (hol",
+     "top": 296
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 346
+    }
+   ]
+  },
+  {
+   "t": 450,
+   "pos": -1000,
+   "cur": "Lead 0 sit down ",
+   "rows": [
+    {
+     "text": "Lead 0 sit down ",
+     "top": 228
+    },
+    {
+     "text": "(hold on 0) (hol",
+     "top": 296
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 346
+    }
+   ]
+  },
+  {
+   "t": 500,
+   "pos": -1000,
+   "cur": "Lead 0 sit down ",
+   "rows": [
+    {
+     "text": "Lead 0 sit down ",
+     "top": 228
+    },
+    {
+     "text": "(hold on 0) (hol",
+     "top": 296
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 346
+    }
+   ]
+  },
+  {
+   "t": 550,
+   "pos": -1000,
+   "cur": "Lead 0 sit down ",
+   "rows": [
+    {
+     "text": "Lead 0 sit down ",
+     "top": 228
+    },
+    {
+     "text": "(hold on 0) (hol",
+     "top": 296
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 346
+    }
+   ]
+  },
+  {
+   "t": 600,
+   "pos": -1000,
+   "cur": "Lead 0 sit down ",
+   "rows": [
+    {
+     "text": "Lead 0 sit down ",
+     "top": 228
+    },
+    {
+     "text": "(hold on 0) (hol",
+     "top": 296
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 346
+    }
+   ]
+  },
+  {
+   "t": 650,
+   "pos": -1000,
+   "cur": "Lead 0 sit down ",
+   "rows": [
+    {
+     "text": "Lead 0 sit down ",
+     "top": 228
+    },
+    {
+     "text": "(hold on 0) (hol",
+     "top": 296
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 346
+    }
+   ]
+  },
+  {
+   "t": 700,
+   "pos": -1000,
+   "cur": "Lead 0 sit down ",
+   "rows": [
+    {
+     "text": "Lead 0 sit down ",
+     "top": 228
+    },
+    {
+     "text": "(hold on 0) (hol",
+     "top": 296
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 346
+    }
+   ]
+  },
+  {
+   "t": 750,
+   "pos": -1000,
+   "cur": "Lead 0 sit down ",
+   "rows": [
+    {
+     "text": "Lead 0 sit down ",
+     "top": 228
+    },
+    {
+     "text": "(hold on 0) (hol",
+     "top": 296
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 346
+    }
+   ]
+  },
+  {
+   "t": 800,
+   "pos": -1000,
+   "cur": "Lead 0 sit down ",
+   "rows": [
+    {
+     "text": "Lead 0 sit down ",
+     "top": 228
+    },
+    {
+     "text": "(hold on 0) (hol",
+     "top": 296
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 346
+    }
+   ]
+  },
+  {
+   "t": 855,
+   "pos": -1000,
+   "cur": "Lead 0 sit down ",
+   "rows": [
+    {
+     "text": "Lead 0 sit down ",
+     "top": 228
+    },
+    {
+     "text": "(hold on 0) (hol",
+     "top": 296
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 346
+    }
+   ]
+  },
+  {
+   "t": 900,
+   "pos": -1000,
+   "cur": "Lead 0 sit down ",
+   "rows": [
+    {
+     "text": "Lead 0 sit down ",
+     "top": 228
+    },
+    {
+     "text": "(hold on 0) (hol",
+     "top": 296
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 346
+    }
+   ]
+  },
+  {
+   "t": 950,
+   "pos": -1000,
+   "cur": "Lead 0 sit down ",
+   "rows": [
+    {
+     "text": "Lead 0 sit down ",
+     "top": 228
+    },
+    {
+     "text": "(hold on 0) (hol",
+     "top": 296
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 346
+    }
+   ]
+  },
+  {
+   "t": 1000,
+   "pos": -1000,
+   "cur": "Lead 0 sit down ",
+   "rows": [
+    {
+     "text": "Lead 0 sit down ",
+     "top": 228
+    },
+    {
+     "text": "(hold on 0) (hol",
+     "top": 296
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 346
+    }
+   ]
+  },
+  {
+   "t": 1050,
+   "pos": -1000,
+   "cur": "Lead 0 sit down ",
+   "rows": [
+    {
+     "text": "Lead 0 sit down ",
+     "top": 228
+    },
+    {
+     "text": "(hold on 0) (hol",
+     "top": 296
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 346
+    }
+   ]
+  },
+  {
+   "t": 1100,
+   "pos": -1000,
+   "cur": "Lead 0 sit down ",
+   "rows": [
+    {
+     "text": "Lead 0 sit down ",
+     "top": 228
+    },
+    {
+     "text": "(hold on 0) (hol",
+     "top": 296
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 346
+    }
+   ]
+  },
+  {
+   "t": 1150,
+   "pos": -1000,
+   "cur": "Lead 0 sit down ",
+   "rows": [
+    {
+     "text": "Lead 0 sit down ",
+     "top": 228
+    },
+    {
+     "text": "(hold on 0) (hol",
+     "top": 296
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 346
+    }
+   ]
+  },
+  {
+   "t": 1200,
+   "pos": -1000,
+   "cur": "Lead 0 sit down ",
+   "rows": [
+    {
+     "text": "Lead 0 sit down ",
+     "top": 228
+    },
+    {
+     "text": "(hold on 0) (hol",
+     "top": 296
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 346
+    }
+   ]
+  },
+  {
+   "t": 1251,
+   "pos": -1000,
+   "cur": "Lead 0 sit down ",
+   "rows": [
+    {
+     "text": "Lead 0 sit down ",
+     "top": 228
+    },
+    {
+     "text": "(hold on 0) (hol",
+     "top": 296
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 346
+    }
+   ]
+  },
+  {
+   "t": 1300,
+   "pos": -1000,
+   "cur": "(hold on 0) (hol",
+   "rows": [
+    {
+     "text": "Lead 0 sit down ",
+     "top": 203
+    },
+    {
+     "text": "(hold on 0) (hol",
+     "top": 253
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 321
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 1350,
+   "pos": -1000,
+   "cur": "(hold on 0) (hol",
+   "rows": [
+    {
+     "text": "Lead 0 sit down ",
+     "top": 203
+    },
+    {
+     "text": "(hold on 0) (hol",
+     "top": 253
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 321
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 1401,
+   "pos": -1000,
+   "cur": "(hold on 0) (hol",
+   "rows": [
+    {
+     "text": "Lead 0 sit down ",
+     "top": 203
+    },
+    {
+     "text": "(hold on 0) (hol",
+     "top": 253
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 321
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 1450,
+   "pos": -1000,
+   "cur": "(hold on 0) (hol",
+   "rows": [
+    {
+     "text": "Lead 0 sit down ",
+     "top": 203
+    },
+    {
+     "text": "(hold on 0) (hol",
+     "top": 253
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 321
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 1500,
+   "pos": -1000,
+   "cur": "(hold on 0) (hol",
+   "rows": [
+    {
+     "text": "Lead 0 sit down ",
+     "top": 203
+    },
+    {
+     "text": "(hold on 0) (hol",
+     "top": 253
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 321
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 1550,
+   "pos": -1000,
+   "cur": "(hold on 0) (hol",
+   "rows": [
+    {
+     "text": "Lead 0 sit down ",
+     "top": 203
+    },
+    {
+     "text": "(hold on 0) (hol",
+     "top": 253
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 321
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 1600,
+   "pos": -1000,
+   "cur": "(hold on 0) (hol",
+   "rows": [
+    {
+     "text": "Lead 0 sit down ",
+     "top": 203
+    },
+    {
+     "text": "(hold on 0) (hol",
+     "top": 253
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 321
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 1650,
+   "pos": -1000,
+   "cur": "(hold on 0) (hol",
+   "rows": [
+    {
+     "text": "Lead 0 sit down ",
+     "top": 203
+    },
+    {
+     "text": "(hold on 0) (hol",
+     "top": 253
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 321
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 1700,
+   "pos": -1000,
+   "cur": "(hold on 0) (hol",
+   "rows": [
+    {
+     "text": "Lead 0 sit down ",
+     "top": 203
+    },
+    {
+     "text": "(hold on 0) (hol",
+     "top": 253
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 321
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 1750,
+   "pos": -1000,
+   "cur": "Lead 1 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 0) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 1800,
+   "pos": -1000,
+   "cur": "Lead 1 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 0) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 1850,
+   "pos": -1000,
+   "cur": "Lead 1 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 0) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 1900,
+   "pos": -1000,
+   "cur": "Lead 1 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 0) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 1950,
+   "pos": -1000,
+   "cur": "Lead 1 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 0) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 2000,
+   "pos": -1000,
+   "cur": "Lead 1 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 0) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 2050,
+   "pos": -1000,
+   "cur": "Lead 1 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 0) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 2100,
+   "pos": -1000,
+   "cur": "Lead 1 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 0) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 2150,
+   "pos": -1000,
+   "cur": "Lead 1 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 0) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 2200,
+   "pos": -1000,
+   "cur": "Lead 1 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 0) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 2250,
+   "pos": -1000,
+   "cur": "Lead 1 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 0) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 2300,
+   "pos": -1000,
+   "cur": "Lead 1 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 0) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 2350,
+   "pos": -1000,
+   "cur": "Lead 1 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 0) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 2400,
+   "pos": -1000,
+   "cur": "Lead 1 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 0) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 2450,
+   "pos": -1000,
+   "cur": "Lead 1 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 0) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 2500,
+   "pos": -1000,
+   "cur": "Lead 1 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 0) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 2550,
+   "pos": -1000,
+   "cur": "Lead 1 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 0) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 2600,
+   "pos": -1000,
+   "cur": "Lead 1 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 0) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 2650,
+   "pos": -1000,
+   "cur": "Lead 1 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 0) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 2700,
+   "pos": -1000,
+   "cur": "Lead 1 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 0) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 2750,
+   "pos": -1000,
+   "cur": "Lead 1 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 0) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 2800,
+   "pos": -1000,
+   "cur": "Lead 1 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 0) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 2850,
+   "pos": -1000,
+   "cur": "Lead 1 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 0) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 2900,
+   "pos": -1000,
+   "cur": "Lead 1 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 0) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 2950,
+   "pos": -1000,
+   "cur": "Lead 1 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 0) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 3000,
+   "pos": -1000,
+   "cur": "Lead 1 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 0) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 3050,
+   "pos": -1000,
+   "cur": "Lead 1 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 0) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 3100,
+   "pos": -1000,
+   "cur": "Lead 1 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 0) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 1 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 3150,
+   "pos": -1000,
+   "cur": "(hold on 1) (hol",
+   "rows": [
+    {
+     "text": "Lead 1 sit down ",
+     "top": 203
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 253
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 321
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 3200,
+   "pos": -1000,
+   "cur": "(hold on 1) (hol",
+   "rows": [
+    {
+     "text": "Lead 1 sit down ",
+     "top": 203
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 253
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 321
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 3250,
+   "pos": -1000,
+   "cur": "(hold on 1) (hol",
+   "rows": [
+    {
+     "text": "Lead 1 sit down ",
+     "top": 203
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 253
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 321
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 3302,
+   "pos": -1000,
+   "cur": "(hold on 1) (hol",
+   "rows": [
+    {
+     "text": "Lead 1 sit down ",
+     "top": 203
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 253
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 321
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 3350,
+   "pos": -1000,
+   "cur": "(hold on 1) (hol",
+   "rows": [
+    {
+     "text": "Lead 1 sit down ",
+     "top": 203
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 253
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 321
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 3400,
+   "pos": -1000,
+   "cur": "(hold on 1) (hol",
+   "rows": [
+    {
+     "text": "Lead 1 sit down ",
+     "top": 203
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 253
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 321
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 3450,
+   "pos": -1000,
+   "cur": "(hold on 1) (hol",
+   "rows": [
+    {
+     "text": "Lead 1 sit down ",
+     "top": 203
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 253
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 321
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 3500,
+   "pos": -1000,
+   "cur": "(hold on 1) (hol",
+   "rows": [
+    {
+     "text": "Lead 1 sit down ",
+     "top": 203
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 253
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 321
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 3550,
+   "pos": -1000,
+   "cur": "(hold on 1) (hol",
+   "rows": [
+    {
+     "text": "Lead 1 sit down ",
+     "top": 203
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 253
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 321
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 3600,
+   "pos": -1000,
+   "cur": "(hold on 1) (hol",
+   "rows": [
+    {
+     "text": "Lead 1 sit down ",
+     "top": 203
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 253
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 321
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 3650,
+   "pos": -1000,
+   "cur": "(hold on 1) (hol",
+   "rows": [
+    {
+     "text": "Lead 1 sit down ",
+     "top": 203
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 253
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 321
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 3700,
+   "pos": -1000,
+   "cur": "(hold on 1) (hol",
+   "rows": [
+    {
+     "text": "Lead 1 sit down ",
+     "top": 203
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 253
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 321
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 3750,
+   "pos": -1000,
+   "cur": "(hold on 1) (hol",
+   "rows": [
+    {
+     "text": "Lead 1 sit down ",
+     "top": 203
+    },
+    {
+     "text": "(hold on 1) (hol",
+     "top": 253
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 321
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 3800,
+   "pos": -1000,
+   "cur": "Lead 2 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 1) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 3850,
+   "pos": -1000,
+   "cur": "Lead 2 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 1) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 3900,
+   "pos": -1000,
+   "cur": "Lead 2 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 1) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 3950,
+   "pos": -1000,
+   "cur": "Lead 2 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 1) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 4000,
+   "pos": -1000,
+   "cur": "Lead 2 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 1) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 4050,
+   "pos": -1000,
+   "cur": "Lead 2 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 1) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 4100,
+   "pos": -1000,
+   "cur": "Lead 2 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 1) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 4150,
+   "pos": -1000,
+   "cur": "Lead 2 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 1) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 4200,
+   "pos": -1000,
+   "cur": "Lead 2 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 1) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 4250,
+   "pos": -1000,
+   "cur": "Lead 2 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 1) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 4300,
+   "pos": -1000,
+   "cur": "Lead 2 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 1) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 4350,
+   "pos": -1000,
+   "cur": "Lead 2 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 1) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 4400,
+   "pos": -1000,
+   "cur": "Lead 2 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 1) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 4450,
+   "pos": -1000,
+   "cur": "Lead 2 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 1) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 4500,
+   "pos": -1000,
+   "cur": "Lead 2 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 1) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 4550,
+   "pos": -1000,
+   "cur": "Lead 2 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 1) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 4600,
+   "pos": -1000,
+   "cur": "Lead 2 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 1) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 4650,
+   "pos": -1000,
+   "cur": "Lead 2 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 1) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 4700,
+   "pos": -1000,
+   "cur": "Lead 2 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 1) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 4750,
+   "pos": -1000,
+   "cur": "Lead 2 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 1) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 4800,
+   "pos": -1000,
+   "cur": "Lead 2 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 1) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 4850,
+   "pos": -1000,
+   "cur": "Lead 2 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 1) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 4900,
+   "pos": -1000,
+   "cur": "Lead 2 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 1) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 4950,
+   "pos": -1000,
+   "cur": "Lead 2 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 1) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 5000,
+   "pos": -1000,
+   "cur": "Lead 2 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 1) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 5050,
+   "pos": -1000,
+   "cur": "Lead 2 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 1) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 5100,
+   "pos": -1000,
+   "cur": "Lead 2 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 1) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 5150,
+   "pos": -1000,
+   "cur": "Lead 2 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 1) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 2 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 5200,
+   "pos": -1000,
+   "cur": "(hold on 2) (hol",
+   "rows": [
+    {
+     "text": "Lead 2 sit down ",
+     "top": 203
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 253
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 321
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 5250,
+   "pos": -1000,
+   "cur": "(hold on 2) (hol",
+   "rows": [
+    {
+     "text": "Lead 2 sit down ",
+     "top": 203
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 253
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 321
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 5300,
+   "pos": -1000,
+   "cur": "(hold on 2) (hol",
+   "rows": [
+    {
+     "text": "Lead 2 sit down ",
+     "top": 203
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 253
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 321
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 5350,
+   "pos": -1000,
+   "cur": "(hold on 2) (hol",
+   "rows": [
+    {
+     "text": "Lead 2 sit down ",
+     "top": 203
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 253
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 321
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 5400,
+   "pos": -1000,
+   "cur": "(hold on 2) (hol",
+   "rows": [
+    {
+     "text": "Lead 2 sit down ",
+     "top": 203
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 253
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 321
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 5456,
+   "pos": -1000,
+   "cur": "(hold on 2) (hol",
+   "rows": [
+    {
+     "text": "Lead 2 sit down ",
+     "top": 203
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 253
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 321
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 5500,
+   "pos": -1000,
+   "cur": "(hold on 2) (hol",
+   "rows": [
+    {
+     "text": "Lead 2 sit down ",
+     "top": 203
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 253
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 321
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 5550,
+   "pos": -1000,
+   "cur": "(hold on 2) (hol",
+   "rows": [
+    {
+     "text": "Lead 2 sit down ",
+     "top": 203
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 253
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 321
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 5600,
+   "pos": -1000,
+   "cur": "(hold on 2) (hol",
+   "rows": [
+    {
+     "text": "Lead 2 sit down ",
+     "top": 203
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 253
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 321
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 5650,
+   "pos": -1000,
+   "cur": "(hold on 2) (hol",
+   "rows": [
+    {
+     "text": "Lead 2 sit down ",
+     "top": 203
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 253
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 321
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 5700,
+   "pos": -1000,
+   "cur": "(hold on 2) (hol",
+   "rows": [
+    {
+     "text": "Lead 2 sit down ",
+     "top": 203
+    },
+    {
+     "text": "(hold on 2) (hol",
+     "top": 253
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 321
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 5750,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 5800,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 5850,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 5900,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 5950,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 6000,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 6051,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 6100,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 6150,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 6200,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 6250,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 6300,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 6350,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 6400,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 6450,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 6500,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 6550,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 6600,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 6650,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 6702,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 6750,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 6800,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 6850,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 6900,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 6950,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 7000,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 7050,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 7101,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 7150,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 7200,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 7250,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 7301,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 7350,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 7400,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 7450,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 7500,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 7550,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 7600,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 7650,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 7702,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 7750,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 7800,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 7850,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 7900,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 7950,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 8000,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 8050,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 8100,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 8150,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 8200,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 8250,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 8300,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 8350,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 8400,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 8450,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 8500,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 8550,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 8601,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 8650,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 8700,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 8750,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 8800,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 8850,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 8900,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 8950,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 9000,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 9059,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 9102,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 9150,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 9200,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 9250,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 9300,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 9350,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 9400,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 9450,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 9500,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 9550,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 9600,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 9650,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 9700,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 9750,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 9800,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 9850,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 9900,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 9950,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  },
+  {
+   "t": 10003,
+   "pos": -1000,
+   "cur": "Lead 3 sit down ",
+   "rows": [
+    {
+     "text": "(hold on 2) (hol",
+     "top": 203
+    },
+    {
+     "text": "Lead 3 sit down ",
+     "top": 253
+    },
+    {
+     "text": "(hold on 3) (hol",
+     "top": 321
+    },
+    {
+     "text": "Lead 4 sit down ",
+     "top": 370
+    }
+   ]
+  }
+ ]
+}
