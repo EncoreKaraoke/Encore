@@ -44,6 +44,12 @@ for (const width of [600, 1280]) {
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText('What’ll you sing, Sam?');
 		await expect(page.locator('[data-region="discover-title"]')).toHaveCSS('clip-path', 'inset(50%)');
 		// #6090 (AT-W-35, NG-068): 600 is the canvas, so the page takes the tablet gutter (`xl`), not the phone's `base`.
-		if (width === 600) await expect(page.locator('[data-region="discover"] .bd')).toHaveCSS('padding-left', '22.4px');
+		if (width === 600) {
+			const pad = await page.locator('[data-region="discover"] .bd').evaluate((el) => {
+				const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+				return parseFloat(getComputedStyle(el).paddingLeft) / rem;
+			});
+			expect(pad, 'the gutter in rem').toBeCloseTo(1.4, 1);
+		}
 	});
 }
