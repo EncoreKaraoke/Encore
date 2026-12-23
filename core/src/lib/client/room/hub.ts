@@ -1,5 +1,5 @@
 // C-01 Room settings: what the host card says (§4 Host card variants) and each area row's value (§4 Area list), read
-// off the party. Pure, so the rules are unit-tested; HostCard and RoomAreas render them.
+// off the party. Pure, so the rules are unit-tested; HostCard, HubAreas and a person's page render them.
 import { ROOM_CONTROLS, type HostState, type RoomControl, type RoomView } from '$lib/contract';
 import { t } from '$lib/copy';
 import { opensInMin, type RoomHost } from '$lib/client/drawer/controls';
@@ -9,7 +9,7 @@ export type HostCardView =
 	| { kind: 'me'; line: string }
 	| { kind: 'other'; title: string; name: string; quiet: string; line: string; ask: RoomControl | 'host' };
 
-/** C-01 §4's Host row, in the hub and in the split view's area list: Host controls for you ("{n} locked", else no
+/** C-01 §4's Host row, as a person's page (C-11) draws it: Host controls for you ("{n} locked", else no
  *  helper), "{Name} is the host" for someone else, else Take host with no helper. Only yours opens `/room/host`; the
  *  other two open C-22 over the page. */
 export function hostRowOf(

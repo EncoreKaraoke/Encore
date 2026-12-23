@@ -1668,21 +1668,15 @@ story is `/components/push`.
 ### The Room settings shell (C-04 §3.1)
 
 Every `/room/*` page renders its body inside `RoomShell` (`src/lib/client/room/`, ENC-WIDE-005), with
-`{ title, titleSplit?, back, control, screen }`:
+`{ title, back, control, screen }`:
 
 - **Head:** Back goes one level up to the `back` the page gives: a crate's page to Crates, a person's to People,
   everything else to `/room` (`parentOf`). It calls `history.back()` when that page is the one we came from; the h1
   takes focus on arrival.
 - **Body:** a locked `control` puts the C-24 plate first and the body in a disabled `<fieldset>`. Offline disables it
   too; the S-01 banner is the (client) shell's.
-- **Split view:** the shell is its own size container (`container: main / inline-size`). From a 55em column the area
-  list (`RoomAreas`) sits on the left, with its own scroller above the Now bar and the current area marked
-  (`areaOf`; a child page marks its parent). Its "Ready for tonight" row carries the "N to fix" tag
-  once the client has the room; the server renders none, as only the client has the checks and this phone's hidden
-  ones (#2728). Its other rows carry the hub's values and check tags (`areaValues`), and a value that doesn't fit
-  beside its label wraps under it. Values come with the room, so the groups hold their place from the first paint but
-  stay hidden until the room is here, and nothing seen moves when they fill in. The page sits
-  beside it, up to 2.2 phones wide, with no Back. Below 55em only the page shows.
+- **One page at a time:** on both shells the page shows alone, with Back (AT-W-27). The canvas's centre column tops
+  out under 55em, so the old split view (an area list beside the page) could not show and is gone (#6090).
 
 ### Room settings (C-01)
 
@@ -1691,7 +1685,7 @@ stays open under any lock). `hub.ts` holds the rules, unit-tested.
 
 - **Host card** (`HostCard`, `hostCardOf`):
   - With no host it's "No host" with Take host, which opens C-22 over the hub as a shallow entry. This button is the
-    hub's one Take host (lean, #3548); the split view's area list keeps its Host row.
+    hub's one Take host (lean, #3548).
   - When you're the host it's a green link to `/room/host`, with "N locked" or "Nothing locked".
   - When someone else is, it's a lock plate: "Locked: …" in `ROOM_CONTROLS` order, "Everything locked" under Lock
     everything, and a quiet phone's "Locks lift in N min", re-read each minute. Past `opensAt` the locks have lifted: no
@@ -1702,8 +1696,7 @@ stays open under any lock). `hub.ts` holds the rules, unit-tested.
   - Each row has its value and no helper (lean), but Phases' "Auto paused": who can skip, the phase, here and away,
     the room's crate count, the behind-the-lyrics look, the output.
   - The crate count is the one value the room doesn't carry: `crate-count.ts` reads `GET /api/room/crates?all=1`
-    once per `cratesRev` for both lists, C-12's own list fills it too, and it shows once known (#3528). A cold
-    `/room/crates` sends both reads. The same read names the featured crate on Feature a crate ("Now: {name}",
+    once per `cratesRev`, C-12's own list fills it too, and it shows once known (#3528). The same read names the featured crate on Feature a crate ("Now: {name}",
     #4935).
   - A Sound or TV check that isn't ready replaces its value with a tag, as do screens out of sync: "{n} out of
     sync", not the spec's "{n} screen(s) out of sync", since the row already says Screens (#5127).
@@ -1720,9 +1713,7 @@ stays open under any lock). `hub.ts` holds the rules, unit-tested.
   - Show the night (Tonight's moments, D-17) plays T-11 on the TV at a tap. It is disabled with its reason while a
     song is on or a turn is in line (`lineOrder`, the server's `inLine`), or before the first song. The `night` lock
     that covers End the night covers it too (C-24).
-  - The box's one row, The box's admin, opens G-36's admin door (`AdminDoor`) over the page; `RoomShell` mounts it,
-    so `RoomAreas`' row opens it from every Room settings page.
-  - The split view hides this list; `RoomAreas` is the list there.
+  - The box's one row, The box's admin, opens G-36's admin door (`AdminDoor`) over the page; `RoomShell` mounts it.
 - shortcut:
   - The next step and the checklist are H-03 and H-04's (below).
 
@@ -2314,8 +2305,7 @@ check (#5020).
   one pressed, one under 3 ready songs disabled. A tile's "N ready" is its songs ready now (`readyNow`), as Discover's
   tile says (#5806); the 3-song gate counts the ones that can still be made (`readyCount`). A tile features its crate and the sheet stays; Stop featuring clears
   it. With crates locked, the row reads Locked and opens C-24 instead. Offline the tiles and Stop featuring are disabled.
-  With no crates, its empty state's Make a crate goes to C-12's starters. In the split view (55em and up) the hub's
-  area list hides, but Tonight's moments (`room-moments`) stay, so the row is there on a laptop too. Its pinned foot
+  With no crates, its empty state's Make a crate goes to C-12's starters. Its pinned foot
   is always **Edit crates** (to `/room/crates`), then Stop featuring while one is. Edit crates and Make a crate
   replace the sheet's entry (`goToPlace`), so Back from C-12 is `/room` without the sheet (AT-09). A refusal under 3
   ready songs toasts "Needs 3 ready songs"; a crate hidden since the sheet loaded, "That crate is gone.".
@@ -2455,7 +2445,7 @@ default) in RoomShell with the `people` control and Back to C-10. It reads the p
 
 - **Guard:** the server load 404s (S-03) an id that is neither here nor away in the room, or not in a fixture room's
   people (`fixture-people.ts`).
-- **Head:** the C7 chip, large, pulled up under Back (not in the split view, which has no Back). It isn't drawn away:
+- **Head:** the C7 chip, large, pulled up under Back. It isn't drawn away:
   About's Tonight says so.
 - **About:** Tonight ("Here since 21:10", "Away 12 min", or yours: "Hosting" / "Here"; `tonightOf` in
   `client/room/people.ts`, unit-tested) and Songs tonight.
@@ -2535,7 +2525,7 @@ default) in RoomShell with the `people` control and Back to C-10. It reads the p
 ### C-23 Host controls
 
 `src/routes/(client)/room/host/+page.svelte` (ENC-HOST-423), a Room settings page in `RoomShell` (Back to `/room`,
-the split view on wide, no HOST badge: the status plate says it, R5-59); the switch order and writes are
+no HOST badge: the status plate says it, R5-59); the switch order and writes are
 `client/host/host-controls.ts`, beside C17's `StatusPlate` (ok, warn, hint) and `PersonPick`.
 
 - **Three views from `room.host`:** you (the status plate, Hand over host, Stop being host, Lock everything, the ten
@@ -2562,10 +2552,6 @@ host.invite-answer` (`client/host/invite-answer.ts`, wired in the shell); Ask so
 - **Offline**, every row and switch is disabled with the reconnecting line, and nothing is queued.
 - Dev fixtures: `?state=handover-pending` (an invite to Priya) and `?state=hand-over` (the sheet open on load); with
   `host=me`, a state's locks and invite stay with this phone.
-- **The split view's Host row** (`RoomAreas`, after Tonight) is the hub's own host row (`hostRowOf`, hub.ts): Host
-  controls with HOST for you, "{Name} is the host" or Take host otherwise, which open C-22 over the page. On
-  `/room/host` it is the page (`areaOf`), with no HOST tag (R5-59). Before the room arrives the server draws a blank row of the same height, so
-  it never claims Take host and nothing under it moves (#2728).
 - **AT-02's quality matrix** is `flow/host-controls-quality.spec.ts` on a fixture build: all five states at 320, 390,
   768 and 1280.
 - **Plates with an action (#5060).** C17's line is sized from its longest word, so Cancel wraps under "Waiting for

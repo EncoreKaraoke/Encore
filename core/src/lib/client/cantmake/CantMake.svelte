@@ -177,7 +177,7 @@
 	}
 	/* Tablet: the prototype's page column, 1.8 phones, centred. Wide: beside the rail (the layout sets `left`), the
 	   column at the content's left edge and the title at display size (S-10 §3). */
-	@media (width > 37.5em) {
+	@media (width >= 37.5em) {
 		.cantmake > :global(*) {
 			width: 100%;
 			max-width: calc(var(--enc-size-phone) * 1.8);

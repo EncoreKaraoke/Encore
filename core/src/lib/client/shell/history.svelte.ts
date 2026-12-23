@@ -199,6 +199,18 @@ export function closePanel(): void {
 	if (page.state.drawer && !page.state.sheet) closeOverlay();
 }
 
+/** The canvas: the drawer at The line is the Line pane (ENC-NGW-001), so the panel closes as `closePanel` does. A cold
+ *  `/line` keeps its URL and its entry, the drawer state dropped, so the deep link (and `?view=mine`) survives with
+ *  the pane open in the drawer's place, where any other cold drawer's close goes home (#6090). */
+export function lineToPane(): void {
+	if (page.state.cold && page.state.drawer === 'line' && !page.state.sheet) {
+		layout.panelOpen = false;
+		replaceState('', {});
+		return;
+	}
+	closePanel();
+}
+
 /** Close the open drawer or sheet by taking its entry back, so Forward cannot re-open it either. A drawer opened by a
  *  cold load has nothing under it, so it is replaced by the home page instead (G-18 AT-04: no extra Back entry). */
 export function closeOverlay(): void {

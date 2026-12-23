@@ -52,14 +52,7 @@
 	}
 </script>
 
-<RoomShell
-	title={t.room.hub.title}
-	titleSplit={t.room.checks.heading}
-	back="/you"
-	control={null}
-	screen="C-01"
-	ownOffline
->
+<RoomShell title={t.room.hub.title} back="/you" control={null} screen="C-01" ownOffline>
 	<fieldset class="contents" disabled={offline}>
 		<!-- No room yet is no answer about the host, not "No host" (#4935). -->
 		{#if party.room}

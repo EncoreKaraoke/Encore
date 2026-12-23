@@ -76,9 +76,7 @@ delays the content.
     ladder went with it. Its 400 ms cap stays as CLAIM 14 (`MOTION_MAX_MS` in
     `core/tests/playwright/specs/gate/speed-measure.ts`): an animation past it on a phone moment the gate drives
     fails, bar loops and the two named exceptions (DS-21). **No content is held invisible for longer than
-    `--enc-motion-duration-ui` (320 ms),** with one exception: the Room list (#3518, `RoomAreas`) holds its groups'
-    place from the first paint and keeps them hidden until the first room update arrives, so nothing seen moves.
-    The next turn's intro is the one ruled wait on a control's path.
+    `--enc-motion-duration-ui` (320 ms).** The next turn's intro is the one ruled wait on a control's path.
   - Only `transform` and `opacity` animate, and reduced motion cuts (checklist items 4 to 6).
 
 ## 4. One glance, one next step

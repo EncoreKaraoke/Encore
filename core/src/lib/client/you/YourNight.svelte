@@ -238,7 +238,7 @@
 		background: linear-gradient(to bottom, transparent, var(--enc-phase-bg) var(--enc-space-lg));
 	}
 	/* The column is the prototype's 1.8 phones wide inside its gutters, so the max adds them. */
-	@media (width > 37.5em) {
+	@media (width >= 37.5em) {
 		.g34 {
 			width: 100%;
 			max-width: calc(var(--enc-size-phone) * 1.8 + var(--enc-space-base) * 2);

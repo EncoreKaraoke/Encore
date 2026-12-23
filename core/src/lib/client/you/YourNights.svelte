@@ -201,7 +201,7 @@
 	}
 	/* Tablet: one centred column of 1.8 phones of content plus its gutters, the rows two-up. Wide: at the content
 	   column's left edge, the title one step up. */
-	@media (width > 37.5em) {
+	@media (width >= 37.5em) {
 		.g33 {
 			width: 100%;
 			max-width: calc(var(--enc-size-phone) * 1.8 + var(--enc-space-xl) * 2);

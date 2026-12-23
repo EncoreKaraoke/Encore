@@ -321,7 +321,7 @@
 	}
 	/* Tablet: the settings column, 1.8 phones of content plus this page's own gutters, centred. Wide: the column at
 	   the content column's left edge, and the chip unlit (Lit Means Live, R2-31). */
-	@media (width > 37.5em) {
+	@media (width >= 37.5em) {
 		.g29 {
 			width: 100%;
 			max-width: calc(var(--enc-size-phone) * 1.8 + var(--enc-space-base) * 2);

@@ -1,14 +1,14 @@
-// ENC-WIDE-005 (C-04 §3.1, C-01 §4): the Room settings shell on a real build, previewed (DL-BLD-58). From a 55em page
-// column the area list and the page sit side by side, with no Back; below it they stack and only the page shows.
+// ENC-WIDE-005 (C-04 §3.1, C-01 §4): the Room settings shell on a real build, previewed (DL-BLD-58). On both shells
+// the page shows alone, with Back (AT-W-27); the split view's area list is gone (#6090).
 // shortcut: /room is a stand-in for C-01 (#2050); its pages land with C-01 to C-14 and C-23.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { en } from '$lib/copy/en';
 
+/** The split view's area list, which no width draws any more. */
 const NAV = '[data-region="room-areas"]';
 const PAGE = '[data-region="room-page"]';
-/** The h1 as shown: C-01's split title replaces the hub's in the split view. */
-const title = (page: Page) => page.locator('[data-region="room-head"] h1 span:visible');
+const title = (page: Page) => page.locator('[data-region="room-head"] h1');
 const back = (page: Page) => page.locator('[data-region="room-head"]').getByRole('button', { name: en.nav.back });
 
 async function at(page: Page, width: number) {

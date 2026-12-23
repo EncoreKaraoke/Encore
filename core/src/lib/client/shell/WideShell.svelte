@@ -22,7 +22,7 @@
 	import TonightBar from '$lib/client/wide/TonightBar.svelte';
 	import LinePane from '$lib/client/wide/LinePane.svelte';
 	import Queue from '$lib/components/enc/icons/Queue.svelte';
-	import { closePanel } from './history.svelte';
+	import { closePanel, lineToPane } from './history.svelte';
 
 	interface Props {
 		tab: Place;
@@ -44,10 +44,11 @@
 	const folded = $derived(device.lineFolded ?? (host ? hostOnePane.current : onePane.current));
 	const count = $derived(fullLineOf(party.lineOrder, party.turns).length);
 
-	// The drawer at The line is the Line pane here: it opens the pane, and the side panel stays for the other parts.
+	// The drawer at The line is the Line pane here: it opens the pane, and the side panel stays for the other parts. A
+	// cold `/line` stays on `/line` (#6090).
 	$effect(() => {
 		if (!layout.panelOpen || layout.drawerAt !== 'line') return;
-		closePanel();
+		lineToPane();
 		device.setLineFolded(false);
 	});
 	const sided = $derived(layout.panelOpen && layout.drawerAt !== 'line');

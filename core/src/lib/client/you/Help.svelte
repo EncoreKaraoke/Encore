@@ -160,7 +160,7 @@
 		color: var(--enc-color-text-primary);
 		white-space: nowrap;
 	}
-	@media (width > 37.5em) {
+	@media (width >= 37.5em) {
 		.g36 {
 			width: 100%;
 			max-width: calc(var(--enc-size-phone) * 1.8 + var(--enc-space-base) * 2);
