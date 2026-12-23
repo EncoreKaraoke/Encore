@@ -571,6 +571,9 @@ export interface JobParams {
 	instrumentalRef?: string;
 	guideMixRef?: string;
 	keys?: number[];
+	/** An `align`/`align-remake`'s: the vocals stem the song names. A re-separation's stems are tagged, so the
+	 *  untagged key the worker otherwise tries is gone once it swaps in, and the align would fall back to the mix. */
+	vocalsRef?: string;
 }
 
 /** One thing a worker knows is broken or off (`worker/encore_worker/steps/readiness.py`), for Ready for tonight. */
