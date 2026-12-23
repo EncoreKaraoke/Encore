@@ -157,7 +157,8 @@ export function createRoomOps(room: RoomOpsRoom) {
 			(turnId, by, n) => app.nights.cheered(turnId, by, app.now(), n)
 		);
 		if (code) return refuse(ws, opId, op.op, code);
-		// No event of its own: the broadcast carries the `cheers` delta, whose `recent` the TV's lane flies.
+		// No event of its own: the broadcast carries the `cheers` delta, whose `recent` the TV's lane flies, and the
+		// sender's new recent row (NEW-01, `room-fanout.ts`).
 		cheersSoon();
 		afterCommand(() => ackOnce(ws, opId));
 	}

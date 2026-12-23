@@ -47,6 +47,7 @@ function view() {
 		presence,
 		broadcast: () => void (broadcasts += 1),
 		cheersNow: () => ({}) as Cheers,
+		sentCheers: () => [],
 		liveSteps: () => []
 	});
 	return { ...v, broadcasts: () => broadcasts };
