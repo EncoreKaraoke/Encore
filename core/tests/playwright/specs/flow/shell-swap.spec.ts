@@ -4,11 +4,15 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/flow-room';
 
-/** The phone scrolls the window; the canvas, its centre column. */
+/** The phone scrolls the window; the canvas, its centre column. A scroll's event comes in the next frame, before its
+ *  rAF: wait for it, as a hand's scroll is long done by a rotate, or a resize in the same frame beats it. */
 const scrolled = (page: Page, to?: number) =>
-	page.evaluate((to) => {
+	page.evaluate(async (to) => {
 		const el = document.querySelector('.enc-canvas > .enc-shell-page') ?? document.documentElement;
-		if (to !== undefined) el.scrollTop = to;
+		if (to !== undefined) {
+			el.scrollTop = to;
+			await new Promise(requestAnimationFrame);
+		}
 		return el.scrollTop;
 	}, to);
 

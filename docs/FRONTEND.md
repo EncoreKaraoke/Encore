@@ -1510,8 +1510,8 @@ From 64em the `(client)` layout's bar is the rail and the docked strip (ENC-WIDE
 `TabBar` and `NowPill`, restyled by media queries that apply only inside the layout's `[data-region="nowbar"]`, so
 crossing a breakpoint keeps all state and a gallery's bars stay phone-sized at any window width. Tablet (601–1023 px)
 keeps the pill over the tab bar, centred and 1.6 phones wide. On `nextgen/wide` the wide canvas (ENC-NGW-001)
-replaces all of this wider than 37.5em, and client parity pairs run at phone sizes only; the canvas is checked
-against wide.md's r6 shoot.
+replaces all of this from 37.5em, and parity marks each client run there that differs from the prototype's frame
+(`CANVAS_RUNS`); the canvas is checked against wide.md's r6 shoot.
 
 - **The rail** is `fixed` on the left at the page's full height, as wide as `--enc-rail-w`, which the layout sets:
   `size.rail` (224 px) from 80em with "Encore" and the party's name, and `size.rail-icon` (72 px)

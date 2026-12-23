@@ -1598,6 +1598,180 @@ const QUARANTINE: Record<string, string> = {};
 const home = PAIRS.find((p) => p.screen === 'A-06')!;
 const NAV_PAIR: Pair = { ...home, name: ADMIN_NAV.name, viewports: ['w1024', 'w1280', 'w1440'] };
 
+/** ENC-NGW-001 (wide.md §2): from 37.5em a client screen is the wide canvas, which replaces the prototype's tablet and
+ *  wide frames on purpose. Each client run at 768 and up that differs from them for that, and has no mark of its own,
+ *  is listed here by size; its check is wide.md's r6 shoot (AT-W-*). One that passes is not listed. */
+const CANVAS = "ENC-NGW-001: the wide canvas, not the prototype's tablet or wide frame (wide.md §2)";
+const CANVAS_RUNS: { at: Vp[]; pairs: string[] }[] = [
+	{
+		at: ['t768'],
+		pairs: [
+			'C-01 Party on, every check ready, no host',
+			"C-01 You're the host",
+			'C-01 Alex is host, Skip locked (shared night)',
+			'C-01 Alex locked everything',
+			'C-01 Offline',
+			'C-23 Hand over sheet',
+			'C-25 Expired',
+			'C-25 No invite',
+			'G-27 Pill Clap',
+			'G-28 Who with, nothing picked',
+			'G-28 No invites',
+			'S-04 Shelves of tiles (Discover)'
+		]
+	},
+	{
+		at: ['t768', 'w1280'],
+		pairs: [
+			'C-01 No host, 1 box problem',
+			'C-01 First run (H-03)',
+			'G-12 packed',
+			'G-13 late, packed 2',
+			'G-29 packed (long names)',
+			'H-03 First run: Phones can join and Making new songs not ready (2 to fix, hard blocker)',
+			'H-04 All ready, party on',
+			'H-04 Song maker off (box)',
+			'H-04 Lock everything'
+		]
+	},
+	{
+		at: ['t768', 'w1024', 'w1280'],
+		pairs: [
+			'C-02 Default (Anyone, 3, 5 min)',
+			'C-02 Split',
+			'C-04 Default',
+			'C-04 Late phase',
+			'C-05 Default (Song colours)',
+			'C-05 Late phase (no beat pulse)',
+			'C-06 Default',
+			'C-06 Late phase',
+			'C-10 Default (7 here incl. you, Ruth away 12 min)',
+			'C-11 Someone else, no host',
+			'C-11 Away person',
+			'C-11 You',
+			'C-11 Confirm',
+			'C-22 No host: Take host?',
+			'C-22 Someone else is host',
+			'C-22 Someone else is host 2',
+			'C-23 Host, nothing locked',
+			'C-23 Host, nothing locked 2',
+			'C-23 Hand-over pending',
+			'C-23 Stop being host',
+			'C-23 Someone else is host',
+			'C-23 Laptop split view',
+			'G-05 Last call',
+			'G-05 Swapping a pick',
+			'G-06 Before typing',
+			'G-06 Online loading ("Looking…")',
+			'G-06 No match',
+			'G-07 Sung tonight',
+			'G-07 You sang last time',
+			'G-08 Last call (late)',
+			'G-09 Default (peak: Belters first)',
+			'G-09 Late (Last call first)',
+			'G-12 default (3 lists: Road trip 6, Shower songs 4, Maybe one day 3; data.js:30-33)',
+			'G-12 late (late-night phase colours)',
+			'G-13 default',
+			'G-13 an "In your songs" row',
+			'G-13 empty (new list)',
+			'G-13 gone',
+			'G-13 late, packed',
+			'G-18 Browsing, a song plays',
+			'G-18 In line, 3rd',
+			"G-18 You're next (pink, Get ready)",
+			'G-18 Nobody singing, in line',
+			'G-18 Drawer open at The line',
+			'G-19 Discover current',
+			'G-19 Playlists current',
+			'G-19 Playlists current 2',
+			'G-19 You current (also Room settings pages)',
+			'G-19 You current (also Room settings pages) 2',
+			'G-19 You current (also Room settings pages) 3',
+			'G-19 Covered by the drawer',
+			'G-20 Everyone, Sam 3rd',
+			'G-20 Mine (3 songs + failed Zombie)',
+			'G-21 Menu on your first song (Move up disabled, Let others go first present)',
+			'G-27 Compact Clap',
+			'G-29 default, no host, tonight only',
+			'G-29 someone-else-host (Alex, 1 locked)',
+			'G-29 late phase',
+			'G-31 not kept',
+			'G-31 kept',
+			'G-31 has login',
+			'G-32 set (no login yet)',
+			'G-33 Default (3 nights, switch on)',
+			'G-33 No nights (deleted)',
+			'G-36 Default (all closed)',
+			'G-37 After log out / delete',
+			'H-05 Who can skip: Only the singer',
+			'H-05 Compact card',
+			'H-06 No host: every row editable',
+			'H-06 Alex host, line open (only Skip locked)',
+			'H-06 From Host controls',
+			"H-07 Menu, someone else's row, no host",
+			'H-07 Menu, own row, line locked',
+			'H-09 Confirm, 1 song waiting',
+			'H-09 Confirm, 4 waiting',
+			'H-09 Wide',
+			'S-01 Discover, browsing',
+			'S-01 You / settings pages',
+			'S-01 You / settings pages 2',
+			'S-01 Wide',
+			'S-04 Playlist rows (3)',
+			'S-04 Tiles grid (crates)',
+			'S-05 With the drawer open (above its top edge)',
+			'S-06 With the alt action'
+		]
+	},
+	{
+		at: ['w1024', 'w1280'],
+		pairs: [
+			'C-08 Default (TV in sync, Kitchen tablet 0.8 s behind)',
+			'C-08 One screen',
+			'C-08 Screen gone',
+			'C-09 Waiting',
+			'C-24 Locked control in place (drawer)',
+			'C-24 Locked ⋯ items / Room sheet',
+			'G-18 Nobody singing, empty',
+			'G-20 Packed, scrolled to 8th',
+			'G-21 Swap flow',
+			'G-27 Accordion closed',
+			"G-27 Singer's ripple",
+			'G-30 default',
+			'G-34 Past night (with a duet)',
+			'G-34 Past night (no duet)',
+			"G-34 Tonight, Sam hasn't sung",
+			'G-34 Tonight, last call',
+			'H-05 Song card, no host',
+			'H-05 Someone else host, Skip locked',
+			'H-05 Your own song (End song)',
+			'H-08 Prompt: late → peak',
+			'H-09 Confirm, nothing waiting',
+			'H-10 Sheet, none featured',
+			'H-10 Wide',
+			'S-04 Story card (your night)',
+			'S-06 Leave (plain)',
+			'S-06 No Undo',
+			'S-06 Wide (centred dialog)',
+			'S-10 base route'
+		]
+	},
+	{
+		at: ['w1280'],
+		pairs: [
+			'C-10 Packed',
+			'G-10 In the line, another song ("Goes in your songs, a later round")',
+			'G-35 Default (can buzz)'
+		]
+	},
+	{ at: ['w1024'], pairs: ['G-17 default', 'G-34 Tonight, Sam sang (finale)'] }
+];
+const CANVAS_MARKED = new Set(
+	CANVAS_RUNS.flatMap(({ at, pairs }) => pairs.flatMap((k) => at.map((vp) => `${k} @${vp}`)))
+);
+/** ENC-NGW-001, AT-W-32: the canvas has no docked strip to open the old side panel from, and wide.md drops its tests. */
+const CANVAS_PANEL = 'ENC-NGW-001: no docked strip on the canvas to open the side panel from (AT-W-32)';
+
 /** A run's marks: its axis entry, and the known difference it fails on. An axis entry that names its element runs as a
  *  pass with it dropped. */
 function marksOf(pair: Pair, part: ReturnType<typeof partOf>, { vp, panel }: Run) {
@@ -1613,7 +1787,10 @@ function marksOf(pair: Pair, part: ReturnType<typeof partOf>, { vp, panel }: Run
 				: axisKnown.why
 			: axis
 				? undefined
-				: (partKnown ?? PHONE_KNOWN[key]?.[vp] ?? PART_MARKED.get(`${key} @${vp}`));
+				: (partKnown ??
+					PHONE_KNOWN[key]?.[vp] ??
+					PART_MARKED.get(`${key} @${vp}`) ??
+					(CANVAS_MARKED.has(`${key} @${vp}`) ? CANVAS : undefined));
 	return { axisKnown, known };
 }
 
@@ -1778,12 +1955,9 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 	const gated = AT_PAIRS[`${pair.screen} ${pair.name}`];
 	const sized = gated?.sizes ? { ...pair, viewports: gated.sizes } : pair;
 	// A phone is counted at 320 px; a TV at the app's TV viewport, whatever its pair's run says.
-	// ENC-NGW-001: wider than 37.5em a client screen is the wide canvas, which this prototype does not draw (its check
-	// is wide.md's r6 shoot, AT-W-*), so a client pair runs at phone sizes only. Admin and TV pairs keep their own.
-	const canvas = !pair.screen.startsWith('A-') && sized.viewports.some((vp) => vp.startsWith('p'));
 	const runs: Run[] = UI_WORDS
 		? [{ vp: pair.screen.startsWith('T-') ? pair.viewports[0]! : 'p320', panel: false }]
-		: runsOf(sized, PAIR_AXES[pair.screen]).filter(({ vp }) => !canvas || vp.startsWith('p'));
+		: runsOf(sized, PAIR_AXES[pair.screen]);
 	for (const { vp, panel } of runs) {
 		const axis = panel ? ' panel' : '';
 		const title = `${gated ? `${gated.at}: ` : ''}${pair.screen} ${pair.name} @${vp}${axis}`;
@@ -1803,6 +1977,7 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 		const appSide = async (page: Page, core: Core, info: TestInfo, phone?: string) => {
 			labelPair(info, reportLabel);
 			test.fixme(!!QUARANTINE[title], `flaky on main, quarantined: ${QUARANTINE[title]}`);
+			test.skip(panel, CANVAS_PANEL);
 			test.skip(
 				!pair.app,
 				NO_APP_STATE[`${pair.screen} ${pair.name}`] ?? 'no app route for this prototype state in 01 §2'
