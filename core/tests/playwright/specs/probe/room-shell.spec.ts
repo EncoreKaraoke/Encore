@@ -19,12 +19,13 @@ async function at(page: Page, width: number) {
 
 test.describe('previewed', () => {
 	// AT-W-27: the canvas's centre column is narrower than 55em, so the hub and every sub-page open there one at a
-	// time, as on a phone (the split view's list beside the page is gone with the rail, ENC-NGW-001).
-	test('ENC-WIDE-005, AT-W-27: at 390, 1000 and 1280 one page shows, with Back and the in-page list', async ({
+	// time, as on a phone (the split view's list beside the page is gone with the rail, ENC-NGW-001). 1600: from 90em
+	// the column is widest (56rem), closest to the split's 55em.
+	test('ENC-WIDE-005, AT-W-27: at 390, 1000, 1280 and 1600 one page shows, with Back and the in-page list', async ({
 		world
 	}) => {
 		const page = await world.openPhone('Ana');
-		for (const width of [390, 1000, 1280]) {
+		for (const width of [390, 1000, 1280, 1600]) {
 			await at(page, width);
 			await expect(page.locator(NAV), `${width}`).toBeHidden();
 			await expect(back(page), `${width}`).toBeVisible();

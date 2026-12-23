@@ -66,6 +66,23 @@ test('AT-W-03: at 820 × 1180 the Line is 18rem and Surprise me is its icon alon
 	expect(await sideways(page)).toBe(false);
 });
 
+// The canvas's drift test: at wide.md's shot sizes, its rest (Line open) and collapsed (Line folded, Tonight bar)
+// states against committed baselines, which the PR that changes them checks against the r6 shots
+// (`r6-spot-rest-*`, `r6-spot-collapsed-*`). A canvas change that moves a pixel updates its baseline in that PR.
+for (const [w, h] of [
+	[1180, 820],
+	[820, 1180]
+] as const)
+	test(`ENC-NGW-001: the canvas at rest and collapsed at ${w} × ${h} matches its baselines`, async ({ world }) => {
+		const page = await world.openPhone('Sam');
+		await open(page, w, h);
+		await expect(page.locator(PANE)).toBeVisible();
+		await expect(page).toHaveScreenshot(`canvas-rest-${w}x${h}.png`, { animations: 'disabled' });
+		await fold(page).click();
+		await expect(page.locator('[data-region="tonight"]')).toBeVisible();
+		await expect(page).toHaveScreenshot(`canvas-collapsed-${w}x${h}.png`, { animations: 'disabled' });
+	});
+
 test('AT-W-35: one pane at a time under 46em, the Line folded until opened; two panes at 744', async ({ world }) => {
 	const page = await world.openPhone('Sam');
 	await open(page, 600, 960);
