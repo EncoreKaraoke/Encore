@@ -9,8 +9,8 @@ import { TV_SCREENS, tvRuns } from '../../world/tv-screens';
 
 /** The bands and regions TV-55 names, as the TV's markup marks them. */
 const REGIONS: [name: string, selector: string][] = [
+	// The one next-gen header (ENC-NGTV-001); T-04's bottom band went with #6054.
 	['top band', 'header.band'],
-	['bottom band', 'footer.band'],
 	// The band itself, not the scene root, which carries `data-band` too while one shows.
 	['notice band', '[data-region="band"]'],
 	['cheer layer', '[data-damage-exempt="cheer-lane"]'],
@@ -54,11 +54,11 @@ test('containment: layout paint, strict and content pass; a band without them fa
 
 	await openTvFixture(
 		page,
-		'<footer class="band"></footer><div data-line-card></div><div data-band="paused" data-region="band"></div>',
+		'<header class="band"></header><div data-line-card></div><div data-band="paused" data-region="band"></div>',
 		'[data-line-card]{contain:paint}[data-region]{contain:layout}'
 	);
 	expect((await containment(page)).failures).toEqual([
-		'TV-55: the bottom band <footer> has contain: none',
+		'TV-55: the top band <header> has contain: none',
 		'TV-55: the notice band <div> has contain: layout',
 		'TV-55: the line card <div> has contain: paint'
 	]);
@@ -83,10 +83,12 @@ const SHOWS: [id: string, state: string][] = [
 	['T-10', 'belters'],
 	['T-05', 'getting ready'],
 	['T-03', 'last song'],
-	// The notice band: the paused band (T-06), now T-03's last call is gone (#4857).
 	['T-04', 'paused'],
 	['T-11', 'so far']
 ];
+// The notice band shows no state in TV_SCREENS any more: T-04's Paused, Skipped and Couldn't play are header states
+// (#6054), leaving it Connected again, after T-16 (T-06.spec.ts reads its box and its contain).
+const UNSHOWN = new Set(['notice band']);
 test('every region in the list is found on some screen', async ({ room }) => {
 	test.setTimeout(120_000);
 	const { tv } = await room.open('crowd3', { guest: '/', host: '/', tv: '/tv?ui=next' });
@@ -99,7 +101,11 @@ test('every region in the list is found on some screen', async ({ room }) => {
 		await room.load(s.at ?? 'crowd3', s.state, s.overrides);
 		await look();
 	}
-	expect([...seen].sort()).toEqual(REGIONS.map(([n]) => n).sort());
+	expect([...seen].sort()).toEqual(
+		REGIONS.map(([n]) => n)
+			.filter((n) => !UNSHOWN.has(n))
+			.sort()
+	);
 });
 
 // One pass per case for TV-55 and paint-guards.spec.ts's TV-75/TV-76: the room and screen are nearly all of a case's

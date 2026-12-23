@@ -28,10 +28,10 @@ async function boxExtras(world: { openPhone(name: string): Promise<Page>; become
 	}
 }
 
-const OWN = '[data-damage-exempt], footer.band .track, canvas, [data-viz]';
+const OWN = '[data-damage-exempt], [data-tv-header] .thread, canvas, [data-viz]';
 
 /** What the TV draws: its screen, its words, its bands and notices, and its pixels. The boxes a screen may repaint
- *  on its own (`data-damage-exempt`: the elapsed time, the beat; T-04's progress bar, which runs with the song) and
+ *  on its own (`data-damage-exempt`: the elapsed time, the beat; T-04's header thread, which runs with the song) and
  *  an extra's own box are left out of both: its
  *  canvas, and T-04's visualizer band (`data-viz`), which is the extra's canvas while on and its still fallback once
  *  off, in the same box (StageViz). */

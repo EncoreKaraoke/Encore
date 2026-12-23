@@ -13,9 +13,9 @@ import { startFakeWorker } from '../../world/workers';
 import { queueReady } from '../../world/actors';
 import type { Page } from '@playwright/test';
 
-/** T-04's band: the singer's chip and the song's title. */
+/** T-04's header (#6054): the singer's chip and the song's title. */
 const BAND_NAME = `${SEL.tvStage} header.band .chip .name`;
-const BAND_SONG = `${SEL.tvStage} header.band .title`;
+const BAND_SONG = `${SEL.tvStage} header.band [data-song-meta] .ti`;
 
 /** The old probe's own cadence, and it is load-bearing: the wall is repainted off a socket frame, so a
  *  sparser series can straddle the handover and attribute song 1's name to song 2. */
@@ -105,6 +105,10 @@ test('the wall names the singer of whichever src is actually audible', async ({ 
 	try {
 		const a = await world.openPhone('LT-A');
 		const b = await world.openPhone('LT-B');
+		// #6054: in a song's last 20 s the header is Get ready, naming who sings NEXT. These songs are all last 20 s,
+		// so D-44 `next: off` keeps the header on the audible singer.
+		const off = await a.request.put('/api/room/settings', { data: { patch: { tvOnScreen: { next: 'off' } } } });
+		expect(off.status(), 'PUT /api/room/settings next off').toBe(200);
 
 		// Both processed before either is queued, so the rotation order is the order they were ADDED and not
 		// the order two processes happened to finish in.

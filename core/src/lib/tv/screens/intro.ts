@@ -27,6 +27,9 @@ export interface IntroView {
 	room: PersonRef[];
 }
 
+/** #6053: T-03 is the You're up splash for a singer's song that is not the night's last; it shows no room notice. */
+export const splashes = (v: IntroView): boolean => v.kind !== 'room' && !v.last && !!v.song;
+
 export function introView(tv: TvSnapshot): IntroView {
 	const now = tv.now;
 	const first = (id: string | undefined) => (id && tv.people[id]?.firstName) || '';

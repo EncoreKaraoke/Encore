@@ -36,24 +36,26 @@ test('mid-song: each On screen row saved from a phone redraws the stage at once'
 		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.isPlaying).toBe(false);
 		// A turn next, so the band has a Next up to show: with none it shows nothing (#4304).
 		await queueReady(jo, 'bohemian');
-		const band = tv.locator(`${STAGE} footer`);
-		await expect(band.locator('.track')).toHaveCount(1);
-		await expect(band.locator('.join .qr')).toHaveCount(0);
+		// #6054: the one header. Paused, a progress-on thread is a still inline scaleX; off, it stays empty.
+		const band = tv.locator(`${STAGE} [data-tv-header]`);
+		const fill = band.locator('.thread .fill');
+		await expect(fill).toHaveAttribute('style', /scaleX/);
+		await expect(band.locator('[data-slot="anchor"] .qm')).toHaveCount(0);
 		await expect(tv.locator(`${STAGE} .lane .foot`)).toHaveCount(1);
 
 		await save(theo, { qr: 'always', next: 'always', progress: false, cheers: false });
-		await expect(band.locator('.join .qr')).toBeVisible();
-		await expect(band.locator('.next')).toHaveAttribute('data-mode', 'always');
-		await expect(band.locator('.next')).toBeVisible();
-		await expect(band.locator('.track')).toHaveCount(0);
+		await expect(band.locator('[data-slot="anchor"] .qm')).toBeVisible();
+		// Paused is the header's state, which outranks Then and Get ready; next's modes are the song test below's.
+		await expect(band).toHaveAttribute('data-state', 'paused');
+		await expect(band.locator('[data-then]')).toHaveCount(0);
+		await expect(fill).not.toHaveAttribute('style', /scaleX/);
 		await expect(tv.locator(`${STAGE} .lane .foot`)).toHaveCount(0);
 		// The lane keeps its box, so the lyrics never move.
 		await expect(tv.locator(`${STAGE} .lane`)).toHaveCount(1);
 
 		await save(jo, { qr: 'off', code: false, next: 'off', progress: true });
-		await expect(band.locator('.join')).toHaveCount(0);
-		await expect(band.locator('.next')).toHaveCount(0);
-		await expect(band.locator('.track')).toHaveCount(1);
+		await expect(band.locator('[data-slot="anchor"] :is(.qm, .code)')).toHaveCount(0);
+		await expect(fill).toHaveAttribute('style', /scaleX/);
 	} finally {
 		await ctx.close();
 		await worker.stop();
@@ -93,10 +95,16 @@ test.describe('the song on stage first in line', () => {
 			// The line: [Jo · Sweet Caroline, Mina · Bohemian Rhapsody]. The server plays Jo next, so Jo is named.
 			await queueReady(jo, 'caroline');
 			await queueReady(mina, 'bohemian');
-			const next = tv.locator(`${STAGE} footer .next`);
+			// #6054 ruling: `next: always` is "Then <Name>" in the header's Song · Artist place, before Get ready. A
+			// header state outranks it, so the song plays again (60 s: 40 s before the last 20).
+			const header = tv.locator(`${STAGE} [data-tv-header]`);
+			await expect(header).toHaveAttribute('data-state', 'paused');
+			await sendPlayerCommand(jo, { cmd: 'play' });
+			await expect(header).not.toHaveAttribute('data-state', /./);
+			const next = tv.locator(`${STAGE} [data-tv-header] [data-then]`);
 			await expect(next).toBeVisible();
-			await expect(next).not.toHaveAttribute('data-soon');
-			await expect(next.locator('.label[data-look="next"]')).toHaveText('Then again');
+			await expect(header).not.toHaveAttribute('data-word', 'getReady');
+			await expect(next).toContainText('Then');
 			await expect(next).toContainText('Jo');
 			await expect(next).not.toContainText('Mina');
 			// End to end: Jo's phone agrees (On deck), and when the song ends it is Jo's turn that starts.

@@ -370,11 +370,15 @@ test('flow 08: singing together → the TV labels the lyric lines by name: Priya
 		() => expect(stage.locator('.ly[data-part]').first()).toBeAttached(QUICK),
 		async () => {
 			await expectScreen(tv.page, 'T-04');
-			const label = (part: string) => stage.locator(`.ly[data-part="${part}"] .label`).first();
-			// party.js `duet`: Priya and Mina sing Shallow; the fixture's lines take a, b, both in turn.
-			await expect(label('a')).toContainText('Priya', QUICK);
-			await expect(label('b')).toContainText('Mina', QUICK);
-			await expect(label('both')).toHaveText('Both', QUICK);
+			// party.js `duet`: Priya and Mina sing Shallow; the fixture's lines take a, b, both in turn. #6054: each
+			// voice's row is marked by its shape (a disc, a diamond), named for a reader; the header's chip names both.
+			const mark = (part: 'a' | 'b') =>
+				stage.locator(`.ly[data-part="${part}"] .label .mark[data-voice="${part}"]`).first();
+			await expect(mark('a')).toHaveAttribute('aria-label', 'Priya', QUICK);
+			await expect(mark('b')).toHaveAttribute('aria-label', 'Mina', QUICK);
+			await expect(stage.locator('.ly[data-part="both"] .label').first()).toHaveText('Both', QUICK);
+			await expect(stage.locator('[data-tv-header] [data-band-chip]')).toContainText('Priya', QUICK);
+			await expect(stage.locator('[data-tv-header] [data-band-chip]')).toContainText('Mina', QUICK);
 		}
 	);
 });

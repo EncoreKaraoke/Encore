@@ -33,6 +33,19 @@ test('a notice 2 s into the fade waits for it, then shows its whole 5 s from the
 	expect(shown(after, T0 + 13_000)).toBeNull();
 });
 
+test("#6072: T-03's splash (a hold from the start of time) keeps the notice already up, then gives it its 5 s", () => {
+	const up = notice('up', T0 - 1_000);
+	let fade: Fade = { from: -Infinity, to: null, held: [] };
+	fade = catchInFade(fade, [up]);
+	// It would expire 4 s into the 8 s splash.
+	expect(shown(heldThroughFade(snap([up]), fade), T0 + 100)).toBeNull();
+	fade = { ...fade, to: T0 + 8_000 };
+	const after = heldThroughFade(snap([]), fade);
+	expect(shown(after, T0 + 8_000)).toBe('up');
+	expect(shown(after, T0 + 12_999)).toBe('up');
+	expect(shown(after, T0 + 13_000)).toBeNull();
+});
+
 test('nothing held: the snapshot comes back as it was', () => {
 	const tv = snap([notice('a', T0)]);
 	expect(heldThroughFade(tv, null)).toBe(tv);

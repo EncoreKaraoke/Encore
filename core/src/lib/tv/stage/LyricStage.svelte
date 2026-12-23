@@ -100,8 +100,9 @@
 		locks?: RoomControl[];
 		/** ENC-NGTV-004: the next-gen header (TvHeader) in the top band's place. With it the stage is the header and the
 		    lyric box alone: no bottom band and no cheer lane (the header's middle column has the cheers), and a duet's
-		    rows are marked by shape. Without it, T-04 as shipped. */
-		band?: Snippet;
+		    rows are marked by shape. Without it, T-04 as shipped. It is handed the room notices the top band would show.
+		    Interim until #6055: with `cheers` given, the cheer lane stays beside the lyrics. */
+		band?: Snippet<[readonly TvNoticeView[], (up: boolean) => void]>;
 		/** With `band`: how long a duet's key shows above the lyrics as the turn starts (tv.md §4, ~3 s); 0, none. */
 		duetKeyMs?: number;
 	} = $props();
@@ -124,6 +125,7 @@
 
 	const words = $derived(variant === 'words');
 	const nextGen = $derived(!!band && !words);
+	const lane = $derived(!words && (!nextGen || !!cheers));
 	const instrumental = $derived(now.state === 'instrumental');
 	const paused = $derived(now.state === 'paused');
 	const beatMs = $derived(beatMsOf(now.beat?.bpm));
@@ -312,10 +314,11 @@
 	data-variant={variant}
 	data-state={now.state}
 	data-next={nextGen ? '' : undefined}
+	data-lane={lane ? '' : undefined}
 	style={lookStyle(look)}
 >
 	{#if band && !words}
-		{@render band()}
+		{@render band(topNotices, (up) => (noticeUp = up))}
 	{:else if !words}
 		<!-- Paused by [Sam] is T-06's band over the scene (NoticeBand), never a second line here. -->
 		<TopBand
@@ -334,7 +337,8 @@
 				<div class="none">
 					<!-- The top band names the song, so the title shows here only while nothing does: Words only (T-14), or
 					  while a room notice takes the top band's title place. The Paused band sits over it and leaves it. -->
-					{#if words || noticeUp}<p class="none-title" data-song-meta>{now.song.title}</p>{/if}
+					<!-- The header's Paused state leaves no Song · Artist either, unlike the old top band (#6054). -->
+					{#if words || noticeUp || (nextGen && paused)}<p class="none-title" data-song-meta>{now.song.title}</p>{/if}
 					{#if !words}<p class="none-sing">{t.tv.t04.singOut}</p>{/if}
 					<p class="none-line">{t.tv.t04.noLyrics}</p>
 				</div>
@@ -371,7 +375,7 @@
 		{#if nextGen && keyUp && now.partner}
 			<div class="above"><TvKeyStrip singer={now.singer} partner={now.partner} /></div>
 		{/if}
-		{#if !words && !nextGen}
+		{#if lane}
 			<CheerLayer
 				on={onScreen.cheers}
 				recent={cheers?.recent}
@@ -445,7 +449,7 @@
 	.stage[data-next] {
 		grid-template-rows: auto minmax(0, 1fr);
 	}
-	[data-next] .middle {
+	[data-next]:not([data-lane]) .middle {
 		grid-template-columns: minmax(0, 1fr);
 	}
 	.above {

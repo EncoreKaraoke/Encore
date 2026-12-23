@@ -124,6 +124,11 @@
 	.ly[data-part]:is([data-role='next'], [data-role='far']) {
 		color: var(--enc-color-text-secondary);
 	}
+	/* TV-77 (DL-BLD-332, after DL-BLD-171): on the next-gen stage the lyric box sits lower, under the one header, and a
+	   solo's dim lines measured 4.32 : 1 over the backdrop's glow, so they take the same step as a duet's. */
+	:global(.stage[data-next]) .ly:is([data-role='prev'], [data-role='next'], [data-role='far']) {
+		color: var(--enc-color-text-secondary);
+	}
 	.ly[data-role='cur'] {
 		font-size: calc(var(--enc-font-size-tv960-lyric) * var(--ly-scale, 1));
 		color: var(--enc-color-text-primary);

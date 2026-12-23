@@ -26,7 +26,7 @@
 	import { serverClock } from '../server-clock.svelte';
 	import { extraOn } from '../extras-guard.svelte';
 	import { glowFlicker } from '../glow-flicker';
-	import { countText, introLeft, introView, nextStep } from './intro';
+	import { countText, introLeft, introView, nextStep, splashes } from './intro';
 	import { onFrame } from '../frame';
 	import { pageAudio, prepareStageAudio } from '../stage/page-audio';
 	import type { TelemetryFrame } from '../telemetry';
@@ -246,7 +246,7 @@
 <!-- ENC-NGTV-003: a singer's turn is the You're up splash (hero A). A room song, which has no singer to flood the
   screen with, keeps T-03's column, as does the night's last song, whose Last song plate the splash has no place for
   (tv.md section 4 names none). -->
-{#if view.kind !== 'room' && !view.last && singer && view.song}
+{#if splashes(view) && singer && view.song}
 	<div class="flooded" data-tv-ng="splash">
 		<TvSplash
 			who={singer}

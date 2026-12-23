@@ -59,7 +59,8 @@ test('T-06-AT-01, AT-05: the band 0 → 75 across the frame, its row in the safe
 	}
 });
 
-test("T-06-AT-02: skipped, couldn't play and paused fit at every crowd", async ({ world, browser }) => {
+// Paused is T-04's, where it is now the header's Paused state (#6054; problem-states.spec.ts reads it there).
+test("T-06-AT-02: skipped and couldn't play fit at every crowd", async ({ world, browser }) => {
 	test.setTimeout(240_000);
 	const tv = await openTvRoom(browser, world.baseURL, { at: 'crowd3', state: 'T-06/skipped' });
 	await watchQuality(tv.page);
@@ -69,18 +70,15 @@ test("T-06-AT-02: skipped, couldn't play and paused fit at every crowd", async (
 		for (const c of runs)
 			for (const [state, kind] of [
 				['T-06/skipped', 'skipped'],
-				['T-06/failed', 'failed'],
-				['paused', 'paused']
+				['T-06/failed', 'failed']
 			] as const) {
 				await tv.load(c.crowd, state);
 				await expect(tv.page.locator(BAND)).toHaveAttribute('data-band', kind);
 				const where = `${kind} at ${caseName(c)}`;
-				// The band, and T-02 under it refitted to what the band leaves (#2761). shortcut: Paused's T-04 isn't
-				// mounted yet.
-				const ours = (f: string) => kind !== 'paused' || /band/.test(f);
+				// The band, and T-02 under it refitted to what the band leaves (#2761).
 				let found: string[] = [];
 				await expect
-					.poll(async () => (found = (await tvQuality(tv.page)).filter(ours)).length, { timeout: 2_000 })
+					.poll(async () => (found = await tvQuality(tv.page)).length, { timeout: 2_000 })
 					.toBe(0)
 					.catch(() => undefined);
 				for (const f of found) failures.push(`${where}: ${f}`);

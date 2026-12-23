@@ -145,12 +145,13 @@ const SEEDS = {
 	},
 	'progress fill transition': {
 		seed: () => {
-			const fill = document.querySelector<HTMLElement>('[data-screen="T-04"] footer .fill')!;
+			const fill = document.querySelector<HTMLElement>('[data-screen="T-04"] [data-tv-header] .fill')!;
 			let w = 10;
 			fill.style.transition = 'width 0.4s linear';
 			setInterval(() => (fill.style.width = `${(w = (w % 90) + 5)}%`), 500);
 		},
-		painted: '<div.fill>'
+		// #6054: the one header's thread.
+		painted: '<span.fill>'
 	}
 } as const;
 for (const [name, { seed, painted }] of Object.entries(SEEDS))

@@ -206,22 +206,21 @@ interface TvReading {
 	colours: Record<string, ColourReading>;
 }
 
-/** T-04's text: the top band's singer and song, the lyric line and the one after it (TV-77's 4.5 floor), and the
- *  bottom band's join code (DL-OWN-24). */
+/** T-04's text: the header's singer and song, the lyric line and the one after it (TV-77's 4.5 floor), and the
+ *  header anchor's room code (#6054: the one header in place of the two bands). */
 const TV_COLOUR_TARGETS: [string, string][] = [
 	`${STAGE} header.band .chip .name`,
-	`${STAGE} header.band .title`,
+	`${STAGE} header.band [data-song-meta] .ti`,
 	`${STAGE} .ly[data-role="cur"] .ly-base`,
 	`${STAGE} .ly[data-role="next"] .ly-base`,
-	`${STAGE} footer.band .join .code`
+	`${STAGE} header.band [data-slot="anchor"] .code`
 ].map((s): [string, string] => [s, s]);
 /** T-04's parts, each of which must sit inside the panel. */
 const TV_PARTS = [
 	'main.scene',
 	`${STAGE} header.band`,
-	`${STAGE} footer.band`,
 	`${STAGE} .ly[data-role="cur"]`,
-	`${STAGE} footer.band .join`
+	`${STAGE} header.band [data-slot="anchor"]`
 ];
 
 async function readTv(tv: Page, label: string): Promise<TvReading> {
@@ -261,7 +260,7 @@ async function readTv(tv: Page, label: string): Promise<TvReading> {
 			};
 			const tokens: Record<string, { raw: string; resolvedPx: number }> = {};
 			for (const name of tokenNames) tokens[name] = cssvar(name);
-			const qrEl = document.querySelector(`${stage} footer.band .join svg`);
+			const qrEl = document.querySelector(`${stage} header.band [data-slot="anchor"] svg`);
 			const wordEl = document.querySelector(`${stage} .ly[data-role="cur"] .ly-base`);
 			return {
 				viewport: {

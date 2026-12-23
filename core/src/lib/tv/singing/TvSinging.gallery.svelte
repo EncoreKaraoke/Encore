@@ -75,6 +75,15 @@
 		line('d2', 'b', 'Keep it steady, I can hear you there'),
 		line('d3', 'a', "Somewhere past the water there's a song")
 	];
+	// The #6067 review's tall first row: a line that takes two rows.
+	const tall: BuiltLine[] = [
+		{
+			id: 't1',
+			part: 'a',
+			rows: ["Hold the light, I'm coming down the stairs", 'and every step I take is closer to the sound']
+		},
+		...duet.slice(1)
+	];
 	const duo = now({ turnId: 't-2', singer: bo, partner: kai, song: shallow });
 	const singing = (n: NowView): Moment => ({
 		kind: 'singing',
@@ -104,7 +113,8 @@
 		{ id: 'duet', now: duo, lines: duet, current: 0, moment: singing(duo), progress: 0.05 },
 		// The key held up for the shot; `duet-key-3s` is the live ~3 s (AT-TV-12).
 		{ id: 'duet-key', now: duo, lines: duet, current: 0, moment: singing(duo), progress: 0.05, keyMs: Infinity },
-		{ id: 'duet-key-3s', now: duo, lines: duet, current: 0, moment: singing(duo), progress: 0.05, keyMs: 3000 }
+		{ id: 'duet-key-3s', now: duo, lines: duet, current: 0, moment: singing(duo), progress: 0.05, keyMs: 3000 },
+		{ id: 'duet-key-tall', now: duo, lines: tall, current: 0, moment: singing(duo), progress: 0.05, keyMs: Infinity }
 	];
 	const room = { code: 'PINE42', qrPath: '', qrSize: 21 };
 

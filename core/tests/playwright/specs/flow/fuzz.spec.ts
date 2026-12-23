@@ -174,7 +174,7 @@ interface TvState {
 	rows: MediaEl[];
 	/** The new TV's `data-screen` (T-01 … T-16). */
 	screen: string | null;
-	/** T-04's band is showing a notice, which takes the title's place. */
+	/** T-04's header holds the title's place: Get ready, a state, a notice, Catching up or Then (#6054). */
 	bandNotice: boolean;
 	nowSong: string | null;
 	nowName: string | null;
@@ -584,7 +584,11 @@ function pickMaster(rows: MediaEl[], wantRef: string | undefined): { master: Med
 const TV_SEL = {
 	root: 'main.scene',
 	band: '[data-screen="T-04"] .t04 header.band',
-	nowSong: '[data-screen="T-04"] .t04 header.band .title',
+	// #6054: the one header's Song · Artist. Get ready names the NEXT turn's song, so it is not the now-playing.
+	nowSong: '[data-screen="T-04"] .t04 header.band:not([data-word="getReady"]) [data-song-meta] .ti',
+	// What takes the song's place in the header for a while: Get ready, a header state, a notice, Catching up, Then.
+	heldBand: '[data-word="getReady"], [data-state]',
+	heldPart: '[data-tv-notice], [data-tag], [data-then]',
 	// The You're up splash's title (#6053), or a room song's column.
 	introSong: '[data-screen="T-03"] :is([data-tv-splash] [data-song-meta], .intro p.song)',
 	nowName: '[data-screen="T-04"] .t04 header.band .chip .name',
@@ -632,7 +636,10 @@ async function readTv(page: Page): Promise<TvState> {
 		return {
 			rows,
 			screen: document.querySelector(sel.root)?.getAttribute('data-screen') ?? null,
-			bandNotice: document.querySelector(`${sel.band} p.notice`) !== null,
+			bandNotice: (() => {
+				const band = document.querySelector(sel.band);
+				return !!band && (band.matches(sel.heldBand) || band.querySelector(sel.heldPart) !== null);
+			})(),
 			nowSong: t(sel.nowSong) ?? intro,
 			nowName: t(sel.nowName),
 			lowerThird: document.querySelector(sel.band) !== null || intro !== null,
@@ -860,7 +867,7 @@ function checkI3(w: Room): Violation | null {
 	}
 	if (!w.curMedia) return skip('I3', 'the server current entry resolves to no media row');
 	if (!w.tv.nowSong && w.tv.bandNotice)
-		return skip('I3', "a notice holds T-04's band, in the title's place for its few seconds (T-06 TopBand)");
+		return skip('I3', "the header holds the title's place: Get ready, a state, a notice, Catching up or Then (#6054)");
 	if (!w.tv.nowSong) {
 		return violation(
 			'I3',

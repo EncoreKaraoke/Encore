@@ -17,6 +17,8 @@ test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 const tv = t.tv;
 const BAND = '[data-region="band"][data-band]';
 const TAG = 'main.scene[data-screen="T-04"] .tag';
+const PAUSED = 'main.scene[data-screen="T-04"] [data-tv-header][data-state="paused"]';
+const OFFLINE = 'main.scene[data-screen="T-04"] [data-tv-header][data-state="offline"]';
 // The address phones type (mDNS) is a hostname, not the app's name.
 const ADDRESS = /encore\.local/gi;
 
@@ -171,13 +173,15 @@ test.describe('PROBLEM-STATES §1, each row', () => {
 		}
 	});
 
-	test('Paused: T-04 holds the band naming who paused; resume clears it', async ({ browser, world }) => {
+	// #6054: on the next-gen T-04 Paused is the header's state, with who paused as its chip.
+	test('Paused: T-04 holds the header state naming who paused; resume clears it', async ({ browser, world }) => {
 		const room = await open(browser, world.baseURL, 'theo', 'paused');
 		try {
-			await shows(room, 'T-04', ['Paused by']);
-			await expect(room.page.locator(BAND)).toContainText('Paused by');
+			await shows(room, 'T-04', [tv.header.paused]);
+			await expect(room.page.locator(PAUSED)).toContainText(tv.header.paused);
+			await expect(room.page.locator(`${PAUSED} .chip`)).toBeVisible();
 			await room.load('theo', 'T-04');
-			await expect(room.page.locator(BAND)).toHaveCount(0);
+			await expect(room.page.locator(PAUSED)).toHaveCount(0);
 		} finally {
 			await room.close();
 		}
@@ -243,14 +247,18 @@ test.describe('PROBLEM-STATES §1, each row', () => {
 		}
 	});
 
-	test('Reconnecting, mid-song: the stage stays with its tag, until the socket is back', async ({ browser, world }) => {
+	// #6054: the header's Reconnecting state, with its retry, in place of the old band's tag.
+	test('Reconnecting, mid-song: the stage stays with the header saying so, until the socket is back', async ({
+		browser,
+		world
+	}) => {
 		const room = await open(browser, world.baseURL, 'theo', 'T-04');
 		try {
 			await room.ctx.setOffline(true);
-			await expect(room.page.locator(TAG)).toHaveText(tv.t04.reconnecting, { timeout: 6_000 });
-			await shows(room, 'T-04', [tv.t04.reconnecting]);
+			await expect(room.page.locator(OFFLINE)).toContainText(tv.header.reconnecting, { timeout: 6_000 });
+			await shows(room, 'T-04', [tv.header.reconnecting]);
 			await room.ctx.setOffline(false);
-			await expect(room.page.locator(TAG)).toHaveCount(0, { timeout: 10_000 });
+			await expect(room.page.locator(OFFLINE)).toHaveCount(0, { timeout: 10_000 });
 		} finally {
 			await room.close();
 		}

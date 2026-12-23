@@ -30,7 +30,7 @@ const songAt = async (tv: Page) => (await playedMedia(tv))[0]?.currentTime ?? -1
 /** Where the progress bar stands, in seconds of the 60 s song: stopped, its fill is a still scaleX (DL-OWN-24: no time). */
 const shownAt = (tv: Page) =>
 	tv
-		.locator(`${STAGE} footer.band .track .fill`)
+		.locator(`${STAGE} header.band .thread .fill`)
 		.evaluate((el) =>
 			Math.round(Number(/scaleX\(([\d.]+)\)/.exec((el as HTMLElement).style.transform)?.[1] ?? -1) * 60)
 		);

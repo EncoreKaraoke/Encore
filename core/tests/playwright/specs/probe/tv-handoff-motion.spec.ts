@@ -9,6 +9,7 @@ import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
 import { queueReady, readySong } from '../../world/actors';
 import { sendPlayerCommand } from './audio-probe-support';
+import { putRoom } from '../../world/reactions';
 import type { Page } from '@playwright/test';
 
 interface Frame {
@@ -58,7 +59,12 @@ async function logFrames(tv: Page): Promise<void> {
 				screen: scene?.getAttribute('data-screen') ?? '',
 				scene: scene ? Math.round(Number(getComputedStyle(scene).opacity) * 100) / 100 : 0,
 				bands: scene?.querySelectorAll('header.band').length ?? 0,
-				band: words(stage?.querySelector('header.band .chip .name') ?? null),
+				// The header's chip while its word names who sings: Get ready's chip is the next singer (#6054).
+				band: words(
+					stage?.querySelector(
+						'[data-tv-header]:is([data-word="singing"], [data-word="lastSong"]) [data-band-chip] .name'
+					) ?? null
+				),
 				stageOpacity: composited(stage),
 				cur: words(stage?.querySelector('.ly[data-role="cur"]') ?? null),
 				intro: document.querySelector('[data-screen="T-03"] [data-tv-splash] .sign')?.textContent?.trim() ?? '',
@@ -88,6 +94,8 @@ for (const reduced of [false, true]) {
 			const maya = await world.openPhone('Maya');
 			const theo = await world.openPhone('Theo');
 			const ana = await world.openPhone('Ana');
+			// D-44 `next: off`: these songs are shorter than T-04's 20 s Get ready, which would name the next singer.
+			await putRoom(maya, { tvOnScreen: { next: 'off' } });
 			for (const q of ['caroline', 'believin', 'prayer']) await readySong(world, maya, q);
 			const tv = await world.openTv();
 			if (reduced) await tv.emulateMedia({ reducedMotion: 'reduce' });

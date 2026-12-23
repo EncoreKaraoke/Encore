@@ -250,7 +250,7 @@ test('TV-69: the progress fill is one animation, held still at a pause, re-made 
 }) => {
 	test.setTimeout(90_000);
 	const tv = await openTvRoom(browser, world.baseURL, { at: 'theo', motion: 'no-preference', wav: songWav() });
-	const fill = `${STAGE} footer .fill`;
+	const fill = `${STAGE} [data-tv-header] .fill`;
 	try {
 		await expect(tv.page.locator(fill)).toHaveCount(1);
 		await watchFill(tv.page, fill);

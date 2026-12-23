@@ -60,14 +60,14 @@ test("a turn whose song can't be made says so on the line, the Now bar and /turn
 		const theo = await world.openPhone('Theo');
 		await queueReady(theo, 'caroline');
 
-		// The TV never names her Up next: her song can't start. Theo, behind her, is. The new TV, as a copy, with Up next
-		// on for the whole song (D-44) so the frame is taken now, while Ana's failed turn is in front.
+		// The TV never names her next: her song can't start. Theo, behind her, is, in the header's Then. The new TV, as a
+		// copy, with Up next on for the whole song (D-44) so the frame is taken now, while Ana's failed turn is in front.
 		const put = await maya.request.put('/api/room/settings', { data: { patch: { tvOnScreen: { next: 'always' } } } });
 		expect(put.status()).toBe(200);
 		const next = await tv.context().newPage();
 		await next.addInitScript(soundOn);
 		await next.goto('/tv?ui=next');
-		const upNext = next.locator('p.next');
+		const upNext = next.locator('[data-tv-header] [data-then]');
 		await expect(upNext).toContainText('Theo', { timeout: 15_000 });
 		await expect(upNext).not.toContainText('Ana');
 		await next.waitForTimeout(600);

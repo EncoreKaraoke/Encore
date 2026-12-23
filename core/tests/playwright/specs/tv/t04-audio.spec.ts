@@ -69,7 +69,7 @@ async function audible(page: Page): Promise<Ear> {
  *  which follows the song clock. shortcut: no decoded bytes or RMS there; the ear's own tests cover those. */
 async function playsOn(page: Page): Promise<void> {
 	if (TV_BRANCHES) return void (await audible(page));
-	const fill = page.locator(`${STAGE} footer .fill`);
+	const fill = page.locator(`${STAGE} [data-tv-header] .fill`);
 	await expect
 		.poll(() => fill.evaluate((el) => el.getAnimations()[0]?.playState ?? 'none'), { timeout: 10_000 })
 		.toBe('running');
@@ -463,7 +463,7 @@ test("#3640: a seek whose range hangs holds the progress once Catching up shows;
 		return route.abort().catch(() => {});
 	};
 	const { ctx, page } = await open(browser, world.baseURL, 'at=theo', hang);
-	const fill = page.locator(`${STAGE} footer .fill`);
+	const fill = page.locator(`${STAGE} [data-tv-header] .fill`);
 	// Held (#3800): no animation, the fill still as an inline scaleX.
 	const playState = () =>
 		fill.evaluate(

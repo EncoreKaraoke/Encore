@@ -175,7 +175,7 @@ for (const rate of TV_RATES)
 		}
 	});
 
-// AT-19 at `/soon`: Next up's switch to "Get ready" paints nothing.
+// AT-19 at `/soon`: the header's switch to "Get ready" paints it at most once (#6054: no Next up pill).
 for (const rate of TV_RATES)
 	test(`T-04-AT-19: theo at ${rate}× CPU, the switch to Get ready paints nothing`, async ({
 		world,
@@ -185,16 +185,16 @@ for (const rate of TV_RATES)
 		const { ctx, page } = await open(browser, world.baseURL, 'at=theo&reactions=0');
 		try {
 			await page.emulateMedia({ reducedMotion: 'no-preference' });
-			// Built up front: in its `end` mode the pill is laid out and painted, but invisible until the last 20 s.
-			const pill = page.locator(`${STAGE} footer .next`);
-			await expect(pill).toHaveCount(1);
+			// #6054: the next-gen T-04 has no Next up pill; Get ready is the one header's word, a text swap.
+			const pill = page.locator(`${STAGE} [data-tv-header]`);
+			await expect(pill).toHaveAttribute('data-word', 'singing');
 			// The fixture door sends the open TV the same moment's last 20 s, 2 s into the trace.
 			const sent = (async () => {
 				await page.waitForTimeout(2_000);
 				await page.request.post('/api/dev/fixture', {
 					data: { at: 'theo', state: 'T-04/soon', overrides: { reactions: '0' } }
 				});
-				await expect(pill).toHaveAttribute('data-soon', '');
+				await expect(pill).toHaveAttribute('data-word', 'getReady');
 			})();
 			await tvDamage(page, { seconds: 6, rate, state: 'T-04 soon', testInfo });
 			await sent;
@@ -206,17 +206,10 @@ for (const rate of TV_RATES)
 			const damage = JSON.parse(
 				testInfo.attachments.find((a) => a.name === `damage-T-04 soon-${rate}x.json`)!.body!.toString()
 			) as { frame: number; layer: string }[];
-			// The overlay's brighten is the screen's one budgeted flourish (TVS-28b): its composited animation paints the
-			// overlay as it starts and as it ends, so it is left out. Every other part of the pill must paint nothing.
-			const brighten = '<span.overlay>';
-			const frameSet = (pick: (layer: string) => boolean) =>
-				new Set(damage.filter((d) => pick(d.layer)).map((d) => d.frame));
-			const frames = frameSet((l) => names.includes(l) && l !== brighten);
-			console.log(
-				`T-04 soon at ${rate}×: Next up painted in ${frames.size} frames, the brighten in ${frameSet((l) => l === brighten).size} (${names.join(' ')})`
-			);
-			// #3604: every look of the pill is painted ahead, so the switch is opacity only.
-			expect(frames.size, 'Next up, but for its brighten overlay, painted at the switch to Get ready').toBe(0);
+			// The word's swap paints the header once; the thread is composited, so nothing else in it paints.
+			const frames = new Set(damage.filter((d) => names.includes(d.layer)).map((d) => d.frame));
+			console.log(`T-04 soon at ${rate}×: the header painted in ${frames.size} frames (${names.join(' ')})`);
+			expect(frames.size, 'frames the header painted in, at the switch to Get ready').toBeLessThanOrEqual(1);
 		} finally {
 			await ctx.close();
 		}
@@ -251,7 +244,9 @@ for (const rate of TV_RATES)
 				const band = document.querySelector(sel)!;
 				const name = (el: Element) =>
 					`<${el.tagName.toLowerCase()}${typeof el.className === 'string' && el.className ? `.${el.className.split(' ')[0]}` : ''}>`;
-				return [...new Set([band, ...band.querySelectorAll('*')].map(name)), '<p.notice>'];
+				// The notice's parts (LiveNotice, #6054), gone from the header by now.
+				const notice = ['<span.notice>', '<bdi.by>', '<bdi.obj>', '<span.txt>'];
+				return [...new Set([band, ...band.querySelectorAll('*')].map(name)), ...notice];
 			}, top);
 			const damage = JSON.parse(
 				testInfo.attachments.find((a) => a.name === `damage-T-04 notice-${rate}x.json`)!.body!.toString()

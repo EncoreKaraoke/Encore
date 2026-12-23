@@ -8,7 +8,14 @@ export type Moment =
 	| { kind: 'open-mic' }
 	| { kind: 'up-next' }
 	| { kind: 'nice-one'; who: PersonView; partner?: PersonView; song: Pick<SongView, 'title' | 'artist'> }
-	| { kind: 'singing'; who: PersonView; partner?: PersonView; song: Pick<SongView, 'title' | 'artist'> }
+	| {
+			kind: 'singing';
+			who: PersonView;
+			partner?: PersonView;
+			song: Pick<SongView, 'title' | 'artist'>;
+			/** The night's last song (#6054 ruling): the word reads Last song. */
+			last?: boolean;
+	  }
 	| { kind: 'get-ready'; who: PersonView; partner?: PersonView; song?: Pick<SongView, 'title' | 'artist'> };
 
 /** A header state over the moment (tv.md §4 Header states). `paused` and `skipped` keep T-06's two other bands. */
@@ -19,7 +26,7 @@ export type HeaderState =
 	| { kind: 'skipped'; by?: PersonView }
 	| { kind: 'last-call'; left: number };
 
-export type Word = 'openMic' | 'upNext' | 'niceOne' | 'singing' | 'getReady' | HeaderStateWord;
+export type Word = 'openMic' | 'upNext' | 'niceOne' | 'singing' | 'lastSong' | 'getReady' | HeaderStateWord;
 type HeaderStateWord = 'reconnecting' | 'couldntPlay' | 'paused' | 'skipped' | 'lastCall';
 
 export interface Header {
@@ -72,7 +79,7 @@ export function headerOf(moment: Moment, state: HeaderState | null): Header {
 		case 'singing':
 		case 'get-ready':
 			return {
-				word: moment.kind === 'singing' ? 'singing' : 'getReady',
+				word: moment.kind === 'get-ready' ? 'getReady' : moment.last ? 'lastSong' : 'singing',
 				tone: TONE.add,
 				who: { person: moment.who, partner: moment.partner, lit: true },
 				song: moment.song,

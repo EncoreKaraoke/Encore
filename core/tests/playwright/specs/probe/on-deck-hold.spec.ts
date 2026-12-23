@@ -1,20 +1,21 @@
 // A REORDER NEVER SILENTLY STEALS ON DECK, in a real room: a TV and three phones. Maya is singing. The
 // line is Theo `believin`, Ana `prayer`, Ana `brightside`. Then Maya moves Ana's `brightside` from 3rd to the top.
 //
-// A move that landed 1st would put Ana's second song ahead of Theo's first and flip the new TV's "Next up" (T-04's
-// bottom band) to Ana. The server holds the On deck row for its singer (proposal 14), so Theo stays first and "Next
-// up" Theo never moves. The move is the `line.move` the line's grip sends (G-20), sent past the grip's own bounds, so
+// A move that landed 1st would put Ana's second song ahead of Theo's first and flip the TV's "Then" (T-04's header,
+// with `next: always`) to Ana. The server holds the On deck row for its singer (proposal 14), so Theo stays first and
+// "Then Theo" never moves. The move is the `line.move` the line's grip sends (G-20), sent past the grip's own bounds, so
 // what is measured is the server's hold. The grip's side (no grip on someone else's On deck row) is line.spec.ts's
 // G-20-AT-07.
 import { test, expect, type World } from '../../world/fixtures';
 import { DEMO_LIBRARY } from '../../world/seed';
 import { startFakeWorker } from '../../world/workers';
 import { openLine, queueReady, readySong } from '../../world/actors';
+import { putRoom } from '../../world/reactions';
 import type { Page } from '@playwright/test';
 
 const STAGE = 'main.scene[data-screen="T-04"]';
-/** T-04's "Next up" pill: the next singer's chip and song. */
-const NEXT = `${STAGE} .t04 .next`;
+/** T-04's header naming who's next, "Then <Name>", which D-44's `next: always` keeps up all song (#6054). */
+const NEXT = `${STAGE} [data-tv-header] [data-then]`;
 
 const SECS = 60;
 test.use({
@@ -95,6 +96,7 @@ async function room(world: World) {
 	const theo = await world.openPhone('Theo');
 	const ana = await world.openPhone('Ana');
 	for (const q of ['caroline', 'believin', 'prayer', 'brightside']) await readySong(world, maya, q);
+	await putRoom(maya, { tvOnScreen: { next: 'always' } });
 	const tv = await world.openTv();
 	await queueReady(maya, 'caroline');
 	await expect(tv.locator(STAGE)).toBeVisible({ timeout: 30_000 });

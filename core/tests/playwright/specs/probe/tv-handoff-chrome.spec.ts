@@ -6,12 +6,13 @@ import { writeFileSync } from 'node:fs';
 import { test, expect } from '../../world/fixtures';
 import { readySong, queueReady } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { putRoom } from '../../world/reactions';
 import type { Page } from '@playwright/test';
 
 interface Frame {
 	at: number;
 	screen: string;
-	/** T-04's top band chip name; '' off T-04. */
+	/** T-04's header chip name while it names who sings; '' otherwise. */
 	bandName: string;
 	/** The You're up splash's kicker and name ("You're up Maya"); '' off T-03. */
 	intro: string;
@@ -31,18 +32,23 @@ async function installRecorder(tv: Page): Promise<void> {
 			return true;
 		};
 		const words = (el: Element | null) => (el as HTMLElement | null)?.innerText.replace(/\s+/g, ' ').trim() ?? '';
+		const SINGER =
+			'[data-screen="T-04"] [data-tv-header]:is([data-word="singing"], [data-word="lastSong"]) [data-band-chip] .name';
 		let last = '';
 		const tick = () => {
 			const scene = document.querySelector('main.scene');
 			const f: Frame = {
 				at: Date.now(),
 				screen: scene?.getAttribute('data-screen') ?? '',
-				bandName: words(document.querySelector('[data-screen="T-04"] .t04 header.band .chip .name')),
+				// The header's chip while its word names who sings: Get ready's chip is the next singer (#6054).
+				bandName: words(document.querySelector(SINGER)),
 				intro: [...document.querySelectorAll('[data-screen="T-03"] [data-tv-splash] :is(.kick, .sign)')]
 					.map((e) => e.textContent?.trim() ?? '')
 					.join(' '),
-				// TvQr's plate or code-only line (T-03), or T-04's band join (the code, and the QR with `qr: always`).
-				joins: [...(scene?.querySelectorAll('.plate, .code-only, .t04 .join') ?? [])].filter(shown).length
+				// TvQr's plate or code-only line (T-03), or T-04's header join (its anchor slot: QR mark, code, N here).
+				joins: [...(scene?.querySelectorAll('.plate, .code-only, [data-tv-header] [data-slot="anchor"]') ?? [])].filter(
+					shown
+				).length
 			};
 			const key = JSON.stringify({ ...f, at: 0 });
 			if (key !== last) w.probeFrames.push(f);
@@ -79,6 +85,8 @@ for (const motion of ['no-preference', 'reduce'] as const) {
 			const maya = await world.openPhone('Maya');
 			const theo = await world.openPhone('Theo');
 			const ana = await world.openPhone('Ana');
+			// D-44 `next: off`: these songs are shorter than T-04's 20 s Get ready, which would name the next singer.
+			await putRoom(maya, { tvOnScreen: { next: 'off' } });
 			await readySong(world, maya, 'caroline');
 			await readySong(world, theo, 'believin');
 			await readySong(world, ana, 'bohemian');
