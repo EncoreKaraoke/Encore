@@ -20,10 +20,14 @@
 
 	const step = $derived(c.step ?? 1);
 	const inGap = (n: number) => !!c.gap && n > c.gap[0] && n < c.gap[1];
-	const down = $derived(inGap(v - step) ? c.gap![0] : v - step);
-	const up = $derived(inGap(v + step) ? c.gap![1] : v + step);
-	const atMin = $derived(down < c.min);
-	const atMax = $derived(up > c.max);
+	// ENC-NGSET-002: past the ceiling is "No limit", and down from it is the ceiling again.
+	const free = $derived(!!c.unlimited && v === c.unlimited.value);
+	const stepDown = $derived(inGap(v - step) ? c.gap![0] : v - step);
+	const down = $derived(free ? c.max : stepDown);
+	const stepUp = $derived(inGap(v + step) ? c.gap![1] : v + step);
+	const up = $derived(c.unlimited && stepUp > c.max && !free ? c.unlimited.value : stepUp);
+	const atMin = $derived(!free && down < c.min);
+	const atMax = $derived(free || (up > c.max && up !== c.unlimited?.value));
 	const minWhy = $derived(atMin && !disabled ? c.minReason : undefined);
 	const maxWhy = $derived(atMax && !disabled ? c.maxReason : undefined);
 </script>
@@ -39,7 +43,7 @@
 >
 {#if minWhy}<span id="{id}-min" class="vh">{minWhy}</span>{/if}
 <span class="out">
-	<output aria-live="polite">{c.format ? c.format(v) : v}</output>
+	<output aria-live="polite" class:free={free}>{free ? c.unlimited!.label : c.format ? c.format(v) : v}</output>
 	{#if c.sub}<small>{c.sub}</small>{/if}
 </span>
 <button
@@ -96,5 +100,10 @@
 		font-stretch: condensed;
 		font-variant-numeric: tabular-nums;
 		color: var(--enc-color-text-primary);
+	}
+	/* "No limit" is words, not a count: the row's small value size. */
+	output.free {
+		font-size: var(--enc-font-size-phone-small);
+		white-space: nowrap;
 	}
 </style>

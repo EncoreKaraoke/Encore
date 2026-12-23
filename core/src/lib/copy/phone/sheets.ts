@@ -162,6 +162,26 @@ export const confirm = {
 		title: 'Stop being host?',
 		body: 'Every lock lifts.',
 		yes: 'Stop being host'
+	},
+	// ENC-NGSET-002's in-row confirms and waits (settings.md §5), asked in the row with no sheet (NG-069).
+	inRow: {
+		end: { row: 'End the night', ask: 'End the night for everyone?', keep: 'Keep going', act: 'End' },
+		leave: (room: string) => ({ row: `Leave ${room}`, ask: `Leave ${room}?`, keep: 'Stay', act: 'Leave' }),
+		remove: (name: string) => ({ ask: `Remove ${name} from the room?`, keep: 'Cancel', act: 'Remove' }),
+		asked: (host: string) => `Asked ${host}`,
+		takeIn: (left: string) => `You can take it in ${left}`,
+		askedHost: (name: string) => `Asked ${name} to host`,
+		cancel: 'Cancel',
+		undo: 'Undo',
+		perPerson: 'per person',
+		songsInQueue: 'Songs in queue',
+		noLimit: 'No limit',
+		noneYet: 'None yet',
+		name: 'Name',
+		save: 'Save',
+		addScreen: 'Add a screen',
+		code: 'Code',
+		add: 'Add'
 	}
 } as const;
 
