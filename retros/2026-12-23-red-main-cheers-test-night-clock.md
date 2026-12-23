@@ -12,7 +12,7 @@ The phase clock in `realtime/phases.ts` turns the night by local time, with the 
 
 ## Fix
 
-#6150 sets the test's room to manual phases (`app.phases.setMode('manual', …)`), so the clock never turns the night. The test now passes under UTC, Los Angeles and Kolkata at the same hour. Each test file owns its app, so the mode doesn't leak.
+#6150 sets the test's room to manual phases (`app.phases.setMode('manual', …)`), so the clock never turns the night. The test now passes under UTC, Los Angeles and Kolkata at the same hour. Each test file owns its app, so the mode doesn't leak. The check on the song's end also waited a fixed 300 ms for the TV's frame; it now waits on that frame itself, up to 2 s, so a loaded runner can't outrun it.
 
 ## What would have caught it
 
