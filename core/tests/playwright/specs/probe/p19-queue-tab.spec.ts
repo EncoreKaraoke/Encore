@@ -1,6 +1,6 @@
 // P19 — the clock, with a song on stage and NOBODY reporting its position. This file held four claims about the old
 // QUEUE TAB; three went with `/queue` (its join gate is route-groups.spec.ts's, a line row's grip by keyboard is
-// line.spec.ts's G-20-AT-07). The clock is read on the drawer's card at `/now` (C1c NowCard, #2007).
+// line.spec.ts's G-20-AT-07). The clock is read on the song card at `/now` (C1c NowCard, #2007).
 import { WebSocket } from 'ws';
 import { test, expect } from '../../world/fixtures';
 import { HELLO } from '../../world/frames';
@@ -55,12 +55,16 @@ test('with no player reporting, the clock never goes backwards and never passes 
 			.toBe(true);
 
 		await queueReady(phone, QUERY_A, track.id);
-		// The singer's own phone goes to /turn for their song, so another phone in the room reads the clock: the new
-		// Now bar's drawer card (C1c NowCard) at /now, its elapsed readout (#2007).
+		// The singer's own phone goes to /turn for their song, so another phone in the room reads the clock: the song
+		// card (C1c NowCard) at /now (#2007). On a phone that is the Now page (ENC-NGNOW-001), whose readout while the
+		// song plays is the time left ("−0:05"), so each sample is turned into the time gone against the song's length.
 		const watcher = await world.openPhone('P19Watch');
 		await watcher.goto('/now');
 		const elapsed = watcher.locator('[data-now-card="playing"] .time span').first();
 		await expect(elapsed).toBeVisible({ timeout: 30_000 });
+		// The CAP, read off the fixture rather than typed: seed.ts writes 8-second tones and core measures them
+		// with ffmpeg, so the song's own duration is the only honest ceiling.
+		const cap = Math.round(track.durationSec);
 
 		// Past the 15s heartbeat by a clear margin, sampled every second because the readout is a whole number of
 		// seconds and the defect was a 14-second step.
@@ -68,9 +72,10 @@ test('with no player reporting, the clock never goes backwards and never passes 
 		const series: number[] = [];
 		for (let i = 0; i < SAMPLES; i += 1) {
 			const text = ((await elapsed.textContent()) ?? '').trim();
-			const m = /^(\d+):(\d\d)$/.exec(text);
-			if (!m) throw new Error(`the elapsed readout is unreadable (${JSON.stringify(text)}), so no series exists`);
-			series.push(parseInt(m[1], 10) * 60 + parseInt(m[2], 10));
+			const m = /^(−?)(\d+):(\d\d)$/.exec(text);
+			if (!m) throw new Error(`the clock's readout is unreadable (${JSON.stringify(text)}), so no series exists`);
+			const sec = parseInt(m[2], 10) * 60 + parseInt(m[3], 10);
+			series.push(m[1] ? cap - sec : sec);
 			await new Promise((r) => setTimeout(r, 1000));
 		}
 		const detail = JSON.stringify(series);
@@ -80,9 +85,6 @@ test('with no player reporting, the clock never goes backwards and never passes 
 		}
 		const backwards = series.findIndex((v, i) => i > 0 && v < series[i - 1]!);
 		expect(backwards, `the clock stepped backwards at sample ${backwards}: ${detail}`).toBe(-1);
-		// The CAP, read off the fixture rather than typed: seed.ts writes 8-second tones and core measures them
-		// with ffmpeg, so the song's own duration is the only honest ceiling.
-		const cap = Math.round(track.durationSec);
 		expect(Math.max(...series), `the clock printed past the end of a ${cap}s song: ${detail}`).toBeLessThanOrEqual(cap);
 	} finally {
 		tv.close();

@@ -3,6 +3,7 @@
   (ENC-NGNOW-002). Until ENC-NGNOW-003 and -006 restyle them, today's reactions, The line and the Room row follow. -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
 	import { hasAppEntryBefore } from '$lib/client/shell/back';
@@ -24,7 +25,8 @@
 	<h1 class="vh" tabindex="-1">{t.drawer.nowPlayingVh}</h1>
 	<div data-region="song-card"><PartyNowCard page /></div>
 	<div data-part="line"><PartyLine /></div>
-	<PartyRoom />
+	<!-- The drawer's shallow `/now`, restored over this page on a reload, brings its own Room row and sheet; one sheet. -->
+	{#if !page.state.drawer}<PartyRoom />{/if}
 </main>
 
 <style>

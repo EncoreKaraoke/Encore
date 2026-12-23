@@ -15,4 +15,6 @@
 	<ColdDrawer at="song" />
 {:else}
 	<NowPage />
+	<!-- `/now?room=1` (H-05): the Room sheet over Now. -->
+	<ColdDrawer at="song" page />
 {/if}

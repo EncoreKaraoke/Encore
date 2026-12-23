@@ -75,7 +75,7 @@ test('Flow 04 · tap the Now bar pill → the drawer at The line, Everyone, your
 	});
 });
 
-test('Flow 04 · #5157: Escape closes the drawer; focus goes back to the pill, or opened cold, to home’s heading', async ({
+test('Flow 04 · #5157: Escape closes the drawer and focus goes back to the pill; cold, Now’s ⌄ goes home', async ({
 	room
 }) => {
 	const page = await samLooks(room);
@@ -89,13 +89,14 @@ test('Flow 04 · #5157: Escape closes the drawer; focus goes back to the pill, o
 		await expect(drawer).toBeHidden(QUICK);
 		await expect(pill).toBeFocused(QUICK);
 	});
+	// Cold, a phone's `/now` is the Now page (ENC-NGNOW-001), not the drawer: its ⌄ replaces it with home.
 	await page.goto('/now');
 	await at(room, 'theo', undefined, async () => {
-		if (!(await drawer.isVisible())) await page.goto('/now');
-		await expect(drawer).toBeVisible({ timeout: 10_000 });
-		await page.keyboard.press('Escape');
+		const now = page.locator('[data-region="now-page"]');
+		if (!(await now.isVisible())) await page.goto('/now');
+		await expect(now).toBeVisible({ timeout: 10_000 });
+		await now.getByRole('button', { name: en.state.close }).click();
 		await expect(page).toHaveURL(/\/(\?|$)/, QUICK);
-		await expect(page.locator('main h1, h1').first()).toBeFocused(QUICK);
 	});
 });
 

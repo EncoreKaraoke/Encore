@@ -118,9 +118,9 @@ test.describe('previewed', () => {
 			() => (JSON.parse(localStorage.getItem('enc-device') ?? '{}') as { seenHints?: string[] }).seenHints
 		);
 		expect(seen).toContain('pill-hint');
-		// Tapping it opens the drawer as the pill does.
+		// Tapping it opens what the pill does: on a phone, Now (ENC-NGNOW-001), which holds the line.
 		await hint.click();
-		await expect(page).toHaveURL(/\/line$/);
+		await expect(page).toHaveURL(/\/now$/);
 		await page.goBack();
 		// The TV on, so line 2 is her place rather than "The TV is reconnecting".
 		await world.openTv();

@@ -232,14 +232,17 @@ test.describe('previewed', () => {
 		await expect(fay).toHaveURL(/\/room\/host$/, { timeout: 10_000 });
 	});
 
-	test('H-05: a cold /now?room=1 opens the Room sheet over the drawer; ‹ leaves the drawer', async ({ world }) => {
+	test('H-05: a cold /now?room=1 opens the Room sheet over Now; its Close leaves Now', async ({ world }) => {
 		const fay = await world.openPhone('Fay');
 		await fay.goto('/now?room=1');
 		const sheet = fay.getByRole('dialog', { name: 'Room', exact: true });
 		await expect(sheet).toBeVisible();
-		await sheet.getByRole('button', { name: 'Back to the drawer' }).click();
+		// On a phone `/now` is the Now page (ENC-NGNOW-001): no drawer under the sheet, so its ‹ is Close.
+		await expect(fay.locator('[data-drawer]')).toHaveCount(0);
+		await sheet.getByRole('button', { name: 'Close' }).first().click();
 		await expect(sheet).toHaveCount(0);
-		await expect(fay.locator('[data-region="room-row"]')).toBeVisible();
+		await expect(fay).toHaveURL(/\/now$/);
+		await expect(fay.locator('[data-region="now-page"] [data-region="room-row"]')).toBeVisible();
 	});
 
 	test('H-05-AT-14: under reduced motion, opening the Room sheet runs no animation over 1 ms', async ({ world }) => {

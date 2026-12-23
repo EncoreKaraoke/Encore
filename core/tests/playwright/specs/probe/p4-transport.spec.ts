@@ -478,10 +478,10 @@ test('T5 · there is NO transport at all when there is nothing to play', async (
 		// Waits for the emptiness to have REACHED the phone: the card's copy is derived from the room the client
 		// holds, so reading it before the broadcast lands measures the previous room.
 		await openCard(phone);
-		await expect(phone.locator(`${CARD} h3`).first(), 'T5a: a drained room reads "Nobody\'s singing"').toHaveText(
-			en.nowbar.nobody,
-			{ timeout: 10_000 }
-		);
+		await expect(
+			phone.locator(`${CARD} :is(h2, h3)`).first(),
+			'T5a: a drained room reads "Nobody\'s singing"'
+		).toHaveText(en.nowbar.nobody, { timeout: 10_000 });
 		expect(
 			await phone.locator(CARD).getByRole('group', { name: 'Playback' }).count(),
 			'T5b: an idle card has no transport to dispatch into the void'
