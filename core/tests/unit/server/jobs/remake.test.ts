@@ -83,8 +83,8 @@ function harness(
 			type: 'worker:hello',
 			workerId,
 			// `stems` for a remake (tonight's default, demucs, which ranks BELOW the published roformer), the other
-			// for an auto-upgrade.
-			capabilities: ['stems', 'stems:roformer'],
+			// for an auto-upgrade (Mel-Band, which ties the published roformer).
+			capabilities: ['stems', 'stems:melband'],
 			concurrency: 1,
 			version: '1',
 			protocol: PROTOCOL

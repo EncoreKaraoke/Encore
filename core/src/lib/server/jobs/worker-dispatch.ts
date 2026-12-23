@@ -12,11 +12,13 @@ import {
 	requiredCapability,
 	waitsForTurn,
 	hasCapableWorker,
+	pinAllows,
 	settingsFor,
+	type Assignment,
 	type CapabilityFor,
 	type settingsOn
 } from './dispatch';
-import { laneOf, leases, type WorkerSession } from './registry';
+import { freeFor, laneOf, leases, type WorkerSession } from './registry';
 import { ackDeadline, type LeaseConfig } from './leases';
 import { reportTerminalFailure, type TerminalFailureDeps } from './process';
 import { mediaStatusFor } from './media-status';
@@ -187,6 +189,50 @@ export class Dispatcher {
 		return ended;
 	}
 
+	/**
+	 * A background `stems-upgrade` runs only on a worker with no live compute work, which it would slow (#6015). So a
+	 * planned upgrade onto a worker that has live work stays queued, and a running one gives way (YIELD) when its
+	 * worker takes live work, or when a live job is left queued because the upgrade fills a worker that could run it.
+	 * A yielded upgrade is requeued with its attempt unspent and its worker told to stop; the worker's heartbeat once
+	 * it has stopped frees the slot. Returns the plan without the held-back upgrades.
+	 */
+	#giveWay(
+		runnable: readonly Job[],
+		planned: readonly Assignment[],
+		workers: readonly WorkerSession[],
+		capabilityFor: CapabilityFor,
+		refused: (jobId: string, workerId: string) => boolean,
+		route: RouteFacts | undefined
+	): Assignment[] {
+		const byId = new Map(runnable.map((j) => [j.id, j]));
+		const isLive = (j: Pick<Job, 'jobType'>) => laneOf(j.jobType) === 'compute' && j.jobType !== 'stems-upgrade';
+		const held = this.#d.jobs.listByStatus('assigned', 'running');
+		const busy = new Set(held.filter((j) => isLive(j) && j.workerId).map((j) => j.workerId!));
+		for (const a of planned) if (isLive(byId.get(a.jobId)!)) busy.add(a.workerId);
+		const upgrades = held.filter((j) => j.jobType === 'stems-upgrade' && j.workerId);
+		const placed = new Set(planned.map((a) => a.jobId));
+		for (const job of runnable) {
+			if (placed.has(job.id) || !isLive(job)) continue;
+			const cap = capabilityFor(job);
+			const full = upgrades.find((up) => {
+				const w = workers.find((x) => x.workerId === up.workerId);
+				return (
+					!!w &&
+					pinAllows(job, w) &&
+					w.capabilities.includes(cap) &&
+					!refused(job.id, w.workerId) &&
+					!route?.off(w, job.jobType) &&
+					freeFor(w, 'compute') <= 0 &&
+					!busy.has(w.workerId)
+				);
+			});
+			if (full) busy.add(full.workerId!);
+		}
+		for (const up of upgrades)
+			if (busy.has(up.workerId!)) this.#d.jobs.requeue(up.id, up.attempts, this.#d.now(), 'YIELD');
+		return planned.filter((a) => byId.get(a.jobId)!.jobType !== 'stems-upgrade' || !busy.has(a.workerId));
+	}
+
 	#dispatchNow(): void {
 		const now = this.#d.now();
 		// Trails and sent pairs of jobs the reaper requeued or failed, or that were cancelled, would leak or reach
@@ -230,7 +276,8 @@ export class Dispatcher {
 		const refused = (jobId: string, workerId: string) => this.#h.unknownTo.get(jobId)?.has(workerId) === true;
 		// Only a worker that echoes the lease is planned: its accept is the only one core takes (#3986).
 		const leased = workers.filter(leases);
-		for (const { jobId, workerId } of planAssignments(runnable, leased, capabilityFor, refused, route)) {
+		const planned = planAssignments(runnable, leased, capabilityFor, refused, route);
+		for (const { jobId, workerId } of this.#giveWay(runnable, planned, leased, capabilityFor, refused, route)) {
 			this.#h.unservableSince.delete(jobId); // it found a worker; a later stall is a fresh event
 			this.#h.trails.delete(jobId); // a new attempt starts with no trail
 			const pending = this.#d.jobs.byId(jobId);

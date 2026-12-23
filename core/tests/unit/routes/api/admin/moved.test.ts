@@ -94,7 +94,7 @@ test('D-46 each route writes its own fields, broadcasts, and answers its own sha
 		perSinger: 3,
 		maxPhones: 20,
 		maxPhonesFromEnv: false,
-		upgrade: false
+		upgrade: true
 	});
 	expect(app.settings.getGlobal()).toMatchObject({ joinOrigin: 'http://192.168.1.20:3000', maxProcessesPerSinger: 3 });
 	expect(published).toHaveLength(2);

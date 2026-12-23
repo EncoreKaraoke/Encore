@@ -20,6 +20,7 @@ export const JOB_TRANSITIONS: Record<JobStatus, Partial<Record<JobEvent, JobStat
 		LEASE_EXPIRED: 'queued', // ack-timeout
 		FAIL: 'failed', // ack-timeout with attempts exhausted (#4573)
 		RECOVER: 'queued', // boot recovery of an assigned-but-not-yet-accepted attempt
+		YIELD: 'queued', // a background upgrade gives way to a live pick
 		CANCEL: 'canceled',
 		REPRIORITIZE: 'assigned' // scheduling-only self-loop — an assigned process can still be pulled forward
 	},
@@ -29,6 +30,7 @@ export const JOB_TRANSITIONS: Record<JobStatus, Partial<Record<JobEvent, JobStat
 		FAIL: 'failed',
 		LEASE_EXPIRED: 'queued', // progress-lease expiry
 		RECOVER: 'queued', // boot recovery of an interrupted attempt
+		YIELD: 'queued', // a background upgrade gives way to a live pick
 		CANCEL: 'canceled',
 		REPRIORITIZE: 'running' // scheduling-only self-loop (no lifecycle change)
 	},

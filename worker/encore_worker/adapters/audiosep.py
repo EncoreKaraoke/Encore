@@ -21,11 +21,14 @@ import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from encore_worker.adapters import proc
 from encore_worker.adapters.separate import SeparationRefused, Stems, UnknownModel
 from encore_worker.domain.audio import roles
+
+if TYPE_CHECKING:
+    from encore_worker.adapters.zoo import ZooModel
 
 #: How often the ticker reports while a blocking separation runs. Well inside the lease window; the point is
 #: that SOMETHING arrives, not that it arrives often.
@@ -115,10 +118,12 @@ class ZooSeparator:
         token: str,
         model_file_dir: str,
         device: str = "cpu",
+        model: ZooModel | None = None,
     ) -> None:
         from encore_worker.adapters import zoo  # noqa: PLC0415 - avoids importing the zoo on non-zoo boxes
 
-        model = zoo.by_token(token)
+        # `model`: an entry known without the listing, whose weights the caller placed (`melband_torch`).
+        model = model or zoo.by_token(token)
         if model is None:
             raise UnknownModel(
                 f"unknown zoo model {token!r}. `zoo.catalogue()` lists what this box can run; a token that "

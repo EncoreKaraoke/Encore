@@ -545,10 +545,10 @@ Every flat id-keyed set goes through `makeRegistry`; the two-level separator reg
   can never displace a known-good artifact, which is what makes de-whitelisting safe.
 - **`isQualityUpgrade` is STRICT.** A missing current is an upgrade; equal or lower rank is not, so a
   re-process at the same quality is a no-op and a worse engine can never replace a better one.
-- **Equal quality is an equal rank.** The Mac-only `melband` engine (`stems:melband-mlx`, #3965) measured within
-  0.02 dB of `bs-roformer-1297`, so both sit at 35: neither re-separates over the other. Listed after roformer,
-  it is never what the quality-ceiling search lands on, so a ceiling cannot move a fleet onto an engine only a
-  Mac serves. Its cost stays `estimated` until #3955 times it through the worker.
+- **Equal quality is an equal rank.** The `melband` engine (`stems:melband`: MLX on a Mac, #3965; torch through
+  the zoo elsewhere, #6015) measured within 0.02 dB of `bs-roformer-1297`, so both sit at 35: neither
+  re-separates over the other. Listed after roformer, it is never what the quality-ceiling search lands on. On
+  CPU it runs at about 4× the song's length, which is why it is the background upgrade and not the first pass.
 - **A Mac MLX worker's first separation is melband (#4060).** When a `stems` job goes to a worker that
   advertises `stems:melband-mlx` and the profile still holds the default `demucs`/`htdemucs` pair, dispatch
   sends `melband`/`melband-kim-vocal-2` instead (`settingsOn` in `dispatch.ts`). The #3955 bench on an M5 Pro
@@ -3587,8 +3587,8 @@ is the history. The narrative is in `docs/ARCHITECTURE.md` §7; these are the in
   lifecycle event with no open attempt is a no-op rather than a throw — otherwise deploying it with jobs in
   flight fails on the first completion.
 - **Transitions are keyed on the EVENT, never on the status pair**, because a pair is event-lossy:
-  `assigned → queued` is both `REJECT` and `LEASE_EXPIRED`, and `running → queued` is both a progress-lease
-  expiry and boot `RECOVER`. Keying on the event is also what makes `REPRIORITIZE`, a status-free
+  `assigned → queued` is both `REJECT` and `LEASE_EXPIRED`, and `running → queued` is a progress-lease
+  expiry, boot `RECOVER`, and an upgrade's `YIELD` to a live pick. Keying on the event is also what makes `REPRIORITIZE`, a status-free
   scheduling write, a legal edge of the machine rather than an escape hatch around it.
 - **Sealed attempts are kept 180 days** (`ATTEMPT_RETENTION_MS`). The reaper's tick prunes older ones once a
   day and on the first tick after boot, so no new timer exists. An open attempt is never pruned. A song's
@@ -3790,6 +3790,19 @@ and its `fetch` job dying 120 s later for want of a connected worker.
 - **Follow-ups CHAIN and are never enqueued together.** `fetch → stems → align`: each step's input does not
   exist until the previous finishes, so enqueueing them together races producer against consumer for the
   same cores. `stems-upgrade` is an optional extra chain, gated by a setting.
+- **The default upgrade is Mel-Band Kim, and it is on (#6015).** A new profile has `autoUpgrade: true` and the
+  pair `melband`/`melband-kim-vocal-2`: htdemucs is still the first pass, so a song plays as soon as it did, and
+  Kim (rank 35) re-separates it afterwards. Any box with the zoo runs it on torch (`stems:melband`); a Mac runs
+  it on MLX and, its first pass being Kim already, queues no upgrade. Turning `upgrade` off in Box settings, or
+  picking another upgrade model, is the hand override. A profile saved before #6015 keeps the pair and the
+  switch it had. Measured on 3 songs: `docs/benchmarks/stem-separation/results-6015-upgrade.md`.
+- **An upgrade never holds a worker a live pick could use** (`#giveWay` in `worker-dispatch.ts`). An upgrade is
+  offered only to a worker with no live compute job. One that is running gives way (`YIELD`, `running →
+  queued`, the attempt sealed `abandoned` and not spent) when its worker takes live work, or when a live job is
+  left queued while that upgrade fills a capable, full worker. Core keeps the slot counted until the worker's
+  next heartbeat says the job has stopped, which the worker sends as soon as it has; the upgrade then waits for
+  an idle worker and starts again from the retained raw audio. A pick that lands beside an upgrade still
+  stopping is sized without it (`Client.running_jobs`), so its demucs gets the whole box, not half.
 - **`inheritsProcess` controls the process id AND singer attribution together.** A chained step keeps the
   parent's process id so its duration folds into that process; `stems-upgrade` takes a NEW, unattributed
   process id, so background re-separation neither corrupts the end-to-end figure nor spends a singer's cap.

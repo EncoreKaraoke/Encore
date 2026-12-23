@@ -585,6 +585,10 @@ class Client:
             await self._send_terminal(f.Failed(self.config.worker_id, assign.job_id, str(exc), retryable))
         finally:
             self._settle(assign.job_id, resumable)
+            if self.ownership.lost_reason(assign.job_id) is not None:
+                # Core holds the slot until it hears it is free: a live pick may wait on it (#6015).
+                with contextlib.suppress(Exception):
+                    await self.heartbeat()
         # A job loads the models it needs, downloading any not cached yet.
         with contextlib.suppress(Exception):
             await self.refresh_catalogue()
@@ -612,11 +616,15 @@ class Client:
         """Compute-lane job ids with a live task that is not just sending its result, so a job starting
         then gets the cores the finished one left. A download is left out: it does not share those cores.
         Distinct from `ownership.running()`, which is what the CORE thinks: a job can be ours and not yet
-        started, or finished and not yet forgotten."""
+        started, or finished and not yet forgotten. A job core took back is left out too: it is stopping, and
+        the pick it gave way to would otherwise start on half the cores for good (#6015)."""
         return frozenset(
             job_id
             for job_id, task in self._running.items()
-            if not task.done() and job_id not in self._finishing and self._lanes.get(job_id) != FETCH_LANE
+            if not task.done()
+            and job_id not in self._finishing
+            and self._lanes.get(job_id) != FETCH_LANE
+            and self.ownership.lost_reason(job_id) is None
         )
 
     def _cancel_running(self, job_id: str) -> None:

@@ -20,9 +20,10 @@ from encore_worker.adapters.registry import Architecture, Runtime, SeparatorSpec
 
 def test_every_token_is_unique() -> None:
     """The token is what the core routes on and what a historical `job_attempts.model` row holds. A duplicate
-    would make `by_token` return whichever came first, silently separating with the wrong model."""
-    tokens = [s.token for s in reg.SPECS]
-    assert len(tokens) == len(set(tokens))
+    would make `by_token` return whichever came first, silently separating with the wrong model. One token may
+    appear once per runtime (Kim on MLX and on torch are one model, #6015), never twice for a capability."""
+    pairs = [(s.token, s.capability) for s in reg.SPECS]
+    assert len(pairs) == len(set(pairs))
 
 
 def test_every_spec_declares_a_capability() -> None:
