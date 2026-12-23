@@ -67,6 +67,8 @@ export interface CompletionHub {
 	failureSinks: () => TerminalFailureDeps;
 	emitStatus: (job: Job) => void;
 	dispatch: () => void;
+	/** Whether a connected worker could take `job` now (the hub's `held`, negated). */
+	canTake: (job: Job) => boolean;
 }
 
 export class Completions {
@@ -214,6 +216,9 @@ export class Completions {
 		cleanJobWork(msg.jobId);
 		// Follow-ups enqueue AFTER cleanJobWork, so each gets its own scratch dir.
 		for (const next of followUps(job.jobType, settings)) {
+			// No upgrade that nothing connected can run: it would sit queued on a ready song, which the log and the
+			// library then show as still being made (#6071).
+			if (next === 'stems-upgrade' && !this.#h.canTake({ ...job, jobType: next, pinWorkerId: null })) continue;
 			// `inheritsProcess` carries the process id AND the singer attribution together; see
 			// docs/SERVER.md#idempotency-and-the-process-cap.
 			this.#d.jobs.enqueue(

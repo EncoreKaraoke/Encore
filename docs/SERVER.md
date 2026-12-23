@@ -3796,6 +3796,11 @@ and its `fetch` job dying 120 s later for want of a connected worker.
   it on MLX and, its first pass being Kim already, queues no upgrade. Turning `upgrade` off in Box settings, or
   picking another upgrade model, is the hand override. A profile saved before #6015 keeps the pair and the
   switch it had. Measured on 3 songs: `docs/benchmarks/stem-separation/results-6015-upgrade.md`.
+- **An upgrade is queued only when a connected worker can take it (#6075).** The stems completion checks the
+  hub's `held` before it queues one, so a box with no `stems:melband` worker queues none. A queued upgrade
+  nothing can run would sit on a ready song, and the song log and the Library would show it as still being made.
+  A song made while no capable worker is connected keeps its first-pass stems. The Library's live flip ignores
+  Better stems, and the song log names a run of only that step "Better stems", not "Being made".
 - **An upgrade never holds a worker a live pick could use** (`#giveWay` in `worker-dispatch.ts`). An upgrade is
   offered only to a worker with no live compute job. One that is running gives way (`YIELD`, `running →
   queued`, the attempt sealed `abandoned` and not spent) when its worker takes live work, or when a live job is

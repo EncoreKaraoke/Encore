@@ -281,6 +281,36 @@ test.describe('on a real core, with a song a worker made', () => {
 		await expect(runs(page).first().locator('header')).toContainText(l.run.making);
 		await expect(runs(page).nth(1).locator('header')).not.toContainText(l.run.making);
 	});
+
+	test('#6071: Better stems on a ready song reads as Better stems, and its Library row is not Being made', async ({
+		world,
+		browser
+	}) => {
+		const page = await admin(world, browser);
+		const id = (await world.awaitDemoTrack('caroline')).id;
+		await page.goto('/admin/library');
+		const row = page.locator(`[data-song="${id}"]`);
+		await expect(row).toContainText(t.admin.songFix.state.prep);
+		// A worker that can run the default upgrade: it makes the song, then holds Better stems open.
+		const maker = await startFakeWorker(world, {
+			capabilities: ['fetch:ytdlp', 'stems', 'stems:melband', 'align'],
+			hang: 'stems-upgrade'
+		});
+		try {
+			await readySong(world, await world.openPhone('Theo'), 'caroline');
+			await maker.awaitAssign({ jobType: 'stems-upgrade', mediaId: id });
+			// A ready row wears no state tag: neither the unmade one it started with nor any queued one.
+			const s = t.admin.songFix.state;
+			await expect(row).not.toContainText(new RegExp(`${s.prep}|${s.held}|${s.waiting}|${s.making}`), {
+				timeout: 15_000
+			});
+			await page.goto(`/admin/metrics/${id}`);
+			await expect(runs(page).first().locator('header')).toContainText(t.admin.jobs.name['stems-upgrade']);
+			await expect(runs(page).locator('header').getByText(l.run.making)).toHaveCount(0);
+		} finally {
+			await maker.stop();
+		}
+	});
 });
 
 test.describe('on a box without the preview (ENC-ADMA-090)', () => {
