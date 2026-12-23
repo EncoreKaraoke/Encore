@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "d1d1b1a4-3b7e-4b20-b6de-d44f4afc5a42",
+  "id": "2b719c6c-8841-43c0-95a2-3ce7b892eae7",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account_merges": {
@@ -3360,6 +3360,13 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
+          "autoincrement": false
+        },
+        "last_used_at": {
+          "name": "last_used_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
           "autoincrement": false
         }
       },

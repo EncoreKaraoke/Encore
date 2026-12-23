@@ -22,6 +22,31 @@ export interface MediaResolver {
 	search(query: string, limit: number): Promise<SearchResult[]>;
 }
 
+/** Where a source's next unseen row is: the page token it sits on (null: the first page), and the rows of it sent. */
+export interface PageAt {
+	token: string | null;
+	skip: number;
+}
+
+export interface Paged {
+	hits: SearchResult[];
+	/** Null once the source has nothing after these. */
+	next: PageAt | null;
+}
+
+/** A source that pages by its own continuation tokens (YouTube Music), not by offset. */
+export interface PagedResolver extends MediaResolver {
+	from(query: string, start: PageAt, limit: number): Promise<Paged>;
+}
+
+/** Offset paging over a plain `search`: ask for the rows already sent plus `limit`, and drop the sent ones. A short
+ *  answer means the source ran out. */
+export async function offsetFrom(r: MediaResolver, query: string, start: PageAt, limit: number): Promise<Paged> {
+	const got = await r.search(query, start.skip + limit);
+	const more = got.length >= start.skip + limit;
+	return { hits: got.slice(start.skip), next: more ? { token: null, skip: start.skip + limit } : null };
+}
+
 /** A result becomes a Media record (with a stable id) when first queued. */
 export function resultToMedia(id: string, r: SearchResult): Media {
 	// Parse the canonicals HERE, at the earliest point the raw title and uploader are both known — a

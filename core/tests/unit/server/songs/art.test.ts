@@ -57,7 +57,15 @@ test('#5942: a crate’s songs carry `art`', () => {
 });
 
 test('#5942: a playlist’s songs carry `art`', () => {
-	const row: PlaylistRow = { id: 'p1', singerId: 'sam', personId: null, name: 'Mine', createdAt: T, updatedAt: T };
+	const row: PlaylistRow = {
+		id: 'p1',
+		singerId: 'sam',
+		personId: null,
+		name: 'Mine',
+		createdAt: T,
+		updatedAt: T,
+		lastUsedAt: null
+	};
 	const items: PlaylistItemRow[] = IDS.map((id, position) => ({
 		id: `i${id}`,
 		playlistId: row.id,

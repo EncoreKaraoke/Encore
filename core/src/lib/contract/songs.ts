@@ -35,6 +35,8 @@ export interface SearchOnlineResult {
 	online: Song[];
 	/** More hits existed than `limit`. */
 	clipped: boolean;
+	/** NEW-04: the opaque `cursor` for the next page; absent when there is none. */
+	next?: string;
 }
 
 /** @knipignore As `SearchPart`: G-06 Search (#1983) reads it. */

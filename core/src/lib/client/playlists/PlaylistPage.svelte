@@ -135,7 +135,7 @@
 						toast.action(t.errors.duplicate, { label: t.toast.seeLine, onaction: () => openDrawer('line') })
 				}
 			];
-		return [{ label: p.row.add, icon: Plus, onselect: () => adder.add(row.view.song) }];
+		return [{ label: p.row.add, icon: Plus, onselect: () => adder.add(row.view.song, id) }];
 	}
 
 	const addAll = () => openAddAll(id);
