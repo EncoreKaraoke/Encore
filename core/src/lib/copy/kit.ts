@@ -22,6 +22,7 @@ export const SLOT_WORDS: SlotWords = { ...t.join.colour, taken: t.you.name.slotT
 /** The words the shells hand the kit through context (`setKitWords`), for parts inside composite rows. */
 export const KIT_WORDS: KitWords = {
 	sheet: { close: t.state.close, dragClose: t.state.dragClose, offline: t.state.conn.chip },
+	pushPage: { back: t.nav.back },
 	confirm: {
 		cancel: t.state.cancel,
 		couldntSave: t.state.couldntSave,
