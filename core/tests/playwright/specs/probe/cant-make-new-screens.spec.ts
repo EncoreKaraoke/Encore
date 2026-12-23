@@ -92,7 +92,8 @@ test("a turn whose song can't be made says so on the line, the Now bar and /turn
 
 		// The Now bar, over Discover: never "You're next".
 		await ana.goto('/');
-		await expect(ana.getByText(en.nowbar.cantMake).first()).toBeVisible();
+		// NG-037 (#5899): the bar's word for it is "Couldn't play · spot kept"; the line row keeps "Can't make".
+		await expect(ana.locator('[data-region="nowbar"]')).toContainText(en.nowbar.failedKept);
 		await expect(ana.getByText(en.nowbar.youreNext)).toHaveCount(0);
 		await frames(ana, 'now-bar-cant', testInfo);
 

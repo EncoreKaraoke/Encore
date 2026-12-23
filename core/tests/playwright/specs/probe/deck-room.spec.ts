@@ -21,7 +21,7 @@ async function room(world: World, guideMix = true) {
 }
 
 test.describe('previewed', () => {
-	test('G-23-AT-03: the pink pill’s Get ready pushes the drawer’s On deck; Back is Discover, still pink; Forward is On deck with no second flicker', async ({
+	test('G-23-AT-03: the pill’s Get ready pushes the drawer’s On deck; Back is Discover, Get ready still on; Forward is On deck with no second flicker', async ({
 		world
 	}) => {
 		test.setTimeout(240_000);
@@ -29,7 +29,9 @@ test.describe('previewed', () => {
 		await sam.goto('/');
 		const bar = sam.locator('[data-region="nowbar"]');
 		const ready = bar.getByRole('button', { name: en.nowbar.getReady });
-		await expect(bar.locator('[data-pill]')).toHaveAttribute('data-pill', 'next', { timeout: 15_000 });
+		// NG-037: the bar is highlighted only for your song playing or starting, so You're next isn't (#5899).
+		await expect(ready).toBeVisible({ timeout: 15_000 });
+		await expect(bar.locator('[data-mine]')).toHaveCount(0);
 		const length = await sam.evaluate(() => history.length);
 		await ready.click();
 		await sam.waitForURL((u) => u.pathname === '/now/deck');
@@ -37,8 +39,8 @@ test.describe('previewed', () => {
 		expect(await sam.evaluate(() => history.length), 'Get ready pushed /now/deck').toBe(length + 1);
 		await sam.goBack();
 		await sam.waitForURL((u) => u.pathname === '/');
-		await expect(bar.locator('[data-pill]')).toHaveAttribute('data-pill', 'next');
 		await expect(ready).toBeVisible();
+		await expect(bar.locator('[data-mine]')).toHaveCount(0);
 		await sam.goForward();
 		await sam.waitForURL((u) => u.pathname === '/now/deck');
 		await expect(sam.locator(DECK)).toBeVisible();

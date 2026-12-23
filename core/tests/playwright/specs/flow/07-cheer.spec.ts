@@ -72,7 +72,9 @@ test('flow 07: a song plays; the pill’s Clap sends, the TV shows my name, the 
 
 	await test.step('A song is playing → Now bar pill: Zed is singing, with Clap', async () => {
 		await expectScreen(fay, 'G-18');
-		await expect(fay.locator(BAR)).toContainText(`Zed · ${title}`, { timeout: 15_000 });
+		// NG-037: line 1 is the song, line 2 its singer and then Fay's status (#5899).
+		await expect(fay.locator(BAR)).toContainText(title, { timeout: 15_000 });
+		await expect(fay.locator(BAR)).toContainText('Zed · ');
 		await expect(pillClap(fay)).toBeVisible();
 	});
 

@@ -456,6 +456,8 @@ const G25_WIDE = `the bar says "Nobody's singing" over the failed song (G-18's e
 const G25_PLATE = `${G21_BAR}; and ${G25_WIDE}`;
 const G22_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1), so the bar and Waiting's actions pinned above it (AT-01) sit apart from the prototype's, whose actions scroll with the list";
+const MINI_037 =
+	"#5899 (intended diff): the mini-player's NG-037 rule, line 1 the song and line 2 its singer then your status, 62 px tall; the prototype's bar is the older one-line pill (singer · title), 49 px";
 const G34_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1), so the bar and Save picture pinned above it sit 18 px higher than the prototype's";
 const G34_SING =
@@ -1031,6 +1033,51 @@ const PART_MARKS: { part: string; why: string; runs: [string, (keyof typeof VIEW
 			['G-28 No invites', ['w1024', 'w1280', 'w1440']],
 			['G-28 Who with, nothing picked', ['w1024', 'w1280', 'w1440']],
 			['G-28 Invite to answer', ['w1280', 'w1440']]
+		]
+	},
+	{
+		// #5899's two-line mini-player, at the phone sizes where its height moves the page or its words differ
+		// (#6091 CI). Its other runs pass.
+		part: 'the mini-player (NG-037)',
+		why: MINI_037,
+		runs: [
+			['C-02 Default (Anyone, 3, 5 min)', ['p320']],
+			['C-02 Split', ['p320']],
+			['C-04 Default', ['p320']],
+			['C-04 Late phase', ['p320']],
+			['C-07 Auto, peak', ['p320']],
+			['C-10 Default (7 here incl. you, Ruth away 12 min)', ['p320']],
+			['C-11 Away person', ['p390']],
+			['C-11 Someone else, no host', ['p390']],
+			['C-12 Default: Belters, Duets, Warm-up, Last call', ['p320']],
+			['G-06 Before typing', ['p320']],
+			['G-06 No match', ['p320']],
+			['G-06 Online loading ("Looking…")', ['p320']],
+			['G-12 default (3 lists: Road trip 6, Shower songs 4, Maybe one day 3; data.js:30-33)', ['p320']],
+			['G-12 packed', ['p390', 'p320']],
+			['G-13 an "In your songs" row', ['p320']],
+			['G-13 default', ['p320']],
+			['G-13 gone', ['p320']],
+			['G-13 late, packed 2', ['p390', 'p320']],
+			['G-18 Browsing, a song plays', ['p390', 'p320']],
+			['G-18 In line, 3rd', ['p390', 'p320']],
+			['G-18 Nobody singing, in line', ['p390', 'p320']],
+			['G-18 Packed (long names, budget) 2', ['p320']],
+			["G-18 You're next (pink, Get ready)", ['p390', 'p320']],
+			['G-19 Discover current', ['p390', 'p320']],
+			['G-19 Playlists current', ['p390', 'p320']],
+			['G-19 Playlists current 2', ['p390', 'p320']],
+			['G-19 You current (also Room settings pages)', ['p390', 'p320']],
+			['G-19 You current (also Room settings pages) 2', ['p390', 'p320']],
+			['G-19 You current (also Room settings pages) 3', ['p390', 'p320']],
+			['G-27 Pill Clap', ['p320']],
+			['G-28 No invites', ['p390']],
+			['G-31 has login', ['p320']],
+			['G-31 kept', ['p320']],
+			['G-33 Default (3 nights, switch on)', ['p320']],
+			['G-33 No nights (deleted)', ['p320']],
+			['G-37 After log out / delete', ['p390']],
+			['H-06 From Host controls', ['p320']]
 		]
 	}
 ];
@@ -1626,6 +1673,7 @@ const panelSkip = (pair: Pair): string | undefined =>
 			: undefined;
 
 const PASSED = 'passes unmarked in the Dec 15 nightly (49482285399)';
+const MINI_WIDE = "unmarked: the mini-player's mark is the phone's; at 1024 and 1280 the pair passes on #6091's CI";
 const NO_STRIP = "skipped in the Dec 15 nightly: the prototype's moment has no Now bar strip";
 const W1440 = ['@w1440'];
 const W1440_ALL = ['@w1440', '@w1440 panel'];
@@ -1708,7 +1756,35 @@ const MATRIX_UNMARKED: [string, string, string[]][] = [
 	['S-04 Story card (your night)', PASSED, PANEL_ALL],
 	["S-07 Party's over, you sang", PASSED, W1440],
 	['S-07 Already kept (See your night is the button)', PASSED, W1440],
-	['S-07 Night saved (you ended it)', PASSED, W1440]
+	['S-07 Night saved (you ended it)', PASSED, W1440],
+	// #5899 part-marks these at phone sizes only (the mini-player); its PR's wide runs pass (#6091 CI).
+	['C-02 Default (Anyone, 3, 5 min)', MINI_WIDE, W1440],
+	['C-02 Split', MINI_WIDE, W1440],
+	['C-04 Default', MINI_WIDE, W1440],
+	['C-04 Late phase', MINI_WIDE, W1440],
+	['C-10 Default (7 here incl. you, Ruth away 12 min)', MINI_WIDE, W1440],
+	['G-06 Before typing', MINI_WIDE, WIDE_ALL],
+	['G-06 No match', MINI_WIDE, WIDE_ALL],
+	['G-06 Online loading ("Looking…")', MINI_WIDE, WIDE_ALL],
+	['G-12 default (3 lists: Road trip 6, Shower songs 4, Maybe one day 3; data.js:30-33)', MINI_WIDE, WIDE_ALL],
+	['G-13 an "In your songs" row', MINI_WIDE, WIDE_ALL],
+	['G-13 default', MINI_WIDE, WIDE_ALL],
+	['G-13 gone', MINI_WIDE, WIDE_ALL],
+	['G-18 Browsing, a song plays', MINI_WIDE, W1440_ALL],
+	['G-18 In line, 3rd', MINI_WIDE, W1440_ALL],
+	['G-18 Nobody singing, in line', MINI_WIDE, W1440_ALL],
+	["G-18 You're next (pink, Get ready)", MINI_WIDE, W1440_ALL],
+	['G-19 Discover current', MINI_WIDE, W1440_ALL],
+	['G-19 Playlists current', MINI_WIDE, W1440_ALL],
+	['G-19 Playlists current 2', MINI_WIDE, W1440_ALL],
+	['G-19 You current (also Room settings pages)', MINI_WIDE, W1440_ALL],
+	['G-19 You current (also Room settings pages) 2', MINI_WIDE, W1440_ALL],
+	['G-19 You current (also Room settings pages) 3', MINI_WIDE, W1440_ALL],
+	['G-31 has login', MINI_WIDE, WIDE_ALL],
+	['G-31 kept', MINI_WIDE, WIDE_ALL],
+	['G-33 Default (3 nights, switch on)', MINI_WIDE, WIDE_ALL],
+	['G-33 No nights (deleted)', MINI_WIDE, WIDE_ALL],
+	['H-06 From Host controls', MINI_WIDE, W1440_ALL]
 ];
 
 // #5753: a screen PR that marks a pair at 100 % meets the runs only the nightly's matrix makes of it here, on the PR.

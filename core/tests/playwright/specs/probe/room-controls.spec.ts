@@ -62,7 +62,9 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
-	test('H-05-AT-10: your own song’s End is on your mini-bar; it asks first; Cancel returns focus to End song', async ({
+	// NG-037 rule 4 (#5899): the singer's mini-bar has one action, Pause or Play; End song is the Singing sheet's,
+	// whose confirm flow/singing.spec.ts walks.
+	test('H-05-AT-10: your own song’s mini-bar has Play while held, and no End; offline it has neither', async ({
 		world
 	}) => {
 		test.setTimeout(120_000);
@@ -77,17 +79,12 @@ test.describe('previewed', () => {
 		// Fay holds the short song from her drawer; the singer keeps the tabs and the bar (#5495).
 		await openDrawer(fay);
 		await holdSong(fay);
-		const end = zed.locator(BAR).getByRole('button', { name: 'End song' });
-		await expect(end).toBeVisible({ timeout: 20_000 });
-		await end.click();
-		const confirm = zed.getByRole('alertdialog', { name: 'End your song early?' });
-		await expect(confirm).toBeVisible();
-		await confirm.getByRole('button', { name: 'Cancel' }).click();
-		await expect(confirm).toHaveCount(0);
-		await expect(end).toBeFocused();
-		// AR-23: End doesn't queue, so offline the bar has none.
+		const play = zed.locator(BAR).getByRole('button', { name: 'Resume' });
+		await expect(play).toBeVisible({ timeout: 20_000 });
+		await expect(zed.locator(BAR).getByRole('button', { name: 'End song' })).toHaveCount(0);
+		// AR-23: Play doesn't queue, so offline the bar has none.
 		await zed.context().setOffline(true);
-		await expect(end).toHaveCount(0, { timeout: 15_000 });
+		await expect(play).toHaveCount(0, { timeout: 15_000 });
 		await zed.context().setOffline(false);
 		await worker.stop();
 	});
