@@ -45,6 +45,13 @@ export const song = {
 	cantAdd: "Can't add tonight",
 	error: "This song didn't load.",
 	more: (title: string) => `More for ${title}`,
+	// ── ENC-NGF-005 flat song row (rules.md § Swipe to add, NG-059) ──
+	row: {
+		add: 'Add to the line',
+		swipe: 'Add',
+		inLine: 'In the line',
+		banned: 'Banned here'
+	},
 	// ── G-10 Report a lyrics problem (§8) ──
 	report: {
 		open: 'Report lyrics',
