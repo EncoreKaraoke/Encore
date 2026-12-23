@@ -44,8 +44,8 @@ def test_a_vocalise_block_takes_the_phrases_inside_its_neighbours_in_order() -> 
     stem = env(20.0, (0.0, 2.0), (4.0, 6.0), (8.0, 10.0), (12.0, 13.0))
     got = time_vocalise(Generated(lines=lines, language="en"), stem, HOP).lines
     assert got[0] == lines[0] and got[3] == lines[3]
-    assert (got[1].start, got[1].end) == (pytest.approx(4.0), pytest.approx(6.0))
-    assert (got[2].start, got[2].end) == (pytest.approx(8.0), pytest.approx(10.0))
+    assert (got[1].start, got[1].end) == pytest.approx((4.0, 6.0))
+    assert (got[2].start, got[2].end) == pytest.approx((8.0, 10.0))
     assert [w.word for w in got[1].words] == ["aw", "ah"]
     assert got[1].words[0].start == got[1].start and got[1].words[-1].end == got[1].end
 
@@ -60,7 +60,7 @@ def test_surplus_phrases_anchor_the_block_on_the_next_line_unless_it_is_the_song
     )
     stem = env(20.0, (0.0, 3.0), (4.0, 6.0), (8.0, 10.0), (12.0, 13.0))  # 0-3 s is "we sing", sung long
     got = time_vocalise(Generated(lines=lines, language="en"), stem, HOP).lines
-    assert (got[1].start, got[2].start) == (pytest.approx(4.0), pytest.approx(8.0))
+    assert (got[1].start, got[2].start) == pytest.approx((4.0, 8.0))
     front = time_vocalise(Generated(lines=lines, language="en"), stem, HOP, anchored=False).lines
     assert front[1].start == pytest.approx(2.0)
     at_end = time_vocalise(Generated(lines=lines[:3], language="en"), stem, HOP).lines
