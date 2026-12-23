@@ -1053,8 +1053,11 @@ const TV_KNOWN: Record<string, string> = {
 	// leaves Islands in the Stream that little room, so the app drops it; the prototype wraps it under the chip. (T-02's
 	// rows are names only, DL-BLD-175, so its Crowd pair reads the prototype's rows to their names.)
 	'T-13 Crowd': "#4218: a line row's song under 3 em leaves the row; the prototype wraps it under the duet chip",
-	// The two-line duet sign leaves no room for the Then row at 1.0 by the spec's own sizes, so it folds (fitCol).
-	'T-03 Duet 2': "EncoreUI-Assets#15 the long-name duet's height check",
+	// #6053 (intended diff): a singer's T-03 is the next-gen You're up splash (DL-BLD-331 hero A), not the prototype's
+	// column: "You're up" and the name at poster scale, with no Then row. A room song and the last song keep the column.
+	'T-03 Duet': '#6053 (intended diff): the You\'re up splash, DL-BLD-331; no "Now singing" column or Then chips',
+	'T-03 Duet 2': '#6053 (intended diff): the You\'re up splash, DL-BLD-331; no "Now singing" column or Then chips',
+	'T-03 Crowd': '#6053 (intended diff): the You\'re up splash, DL-BLD-331; no "Now singing" column or Then chips',
 	// #4458's ruling: a room notice that repeats the host chip (host, a lock it lists) leaves Who's here; the
 	// prototype's #T-02/notice still draws them. t02-lobby.spec.ts pins the app's side.
 	'T-02 Room notices': "#4458: a notice the host chip already says leaves Who's here; the prototype draws it",
