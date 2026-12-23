@@ -2,6 +2,8 @@
 // bodies (G-37, G-29). Types and the inbound guards only. See docs/SERVER.md#your-night.
 import type { PersonRef } from './roles';
 import type { RecapSong, RecapTotals, Song } from './state';
+import { MAX_KEY_SHIFT } from './core/types';
+import { clampGuideLevel } from './lyrics/guide-level';
 
 /** Every saved night counts cheers in *people* (D-06). The field stays on the wire so a reader never has to assume
  *  the unit; it has one value, because no night predates the fresh baseline (03 §3). */
@@ -83,6 +85,36 @@ export function isKeepNightsRequest(body: unknown): body is KeepNightsRequest {
 	if (!body || typeof body !== 'object' || Array.isArray(body)) return false;
 	const keys = Object.keys(body);
 	return keys.length === 1 && keys[0] === 'keep' && typeof (body as KeepNightsRequest).keep === 'boolean';
+}
+
+/** NEW-05: the key a song is added at, and its guide (null: the room's default). */
+export interface SongPrefs {
+	keyShift: number;
+	guideLevel: number | null;
+}
+
+/** `GET /api/me/songs`: every song sung in an ended night, the latest first, with what an add of it would use. */
+export interface MeSongs {
+	songs: (SongPrefs & { song: Song; lastSungAt: number })[];
+}
+
+/** `GET /api/me/stats` (NEW-06): songs sung, nights and cheers got, over the same ended nights as Your nights. */
+export interface MeStats {
+	songs: number;
+	nights: number;
+	cheers: number;
+}
+
+/** `PUT /api/me/songs/{mediaId}/prefs`: exactly the two fields, each in the range an add accepts. */
+export function isSongPrefs(body: unknown): body is SongPrefs {
+	if (!body || typeof body !== 'object' || Array.isArray(body)) return false;
+	const { keyShift, guideLevel, ...rest } = body as Record<string, unknown>;
+	return (
+		!Object.keys(rest).length &&
+		Number.isInteger(keyShift) &&
+		Math.abs(keyShift as number) <= MAX_KEY_SHIFT &&
+		(guideLevel === null || (typeof guideLevel === 'number' && clampGuideLevel(guideLevel) === guideLevel))
+	);
 }
 
 /** API-02 for the three exits' `{}`: no body at all, or an empty object. */

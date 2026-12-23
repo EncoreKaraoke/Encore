@@ -3,8 +3,9 @@
 
 import { and, desc, eq, gte, inArray, isNotNull, lt, lte, ne, notInArray, or, sql } from 'drizzle-orm';
 import type { DB } from '../db/index';
-import { nightDiscards, nightOptOuts, nights, people, performanceCheers, performances } from '../db/schema';
+import { nightDiscards, nightOptOuts, nights, people, performanceCheers, performances, songPrefs } from '../db/schema';
 import { namedMidClose, openNight } from './open-night-repository';
+import { SongPrefsLog } from '../songs/prefs-repository';
 import { ulid } from '../../contract';
 import type { PersonRef } from '../../contract/roles';
 import {
@@ -22,9 +23,12 @@ export type Night = typeof nights.$inferSelect;
 
 export class NightRows {
 	protected readonly db: DB;
+	/** NEW-05: the key and guide each owner saved per song, over what their history remembers. */
+	readonly prefs: SongPrefsLog;
 
 	constructor(db: DB) {
 		this.db = db;
+		this.prefs = new SongPrefsLog(db);
 	}
 
 	/** `night_discards` (#2481), so a restart before the night ends still drops what was asked. */
@@ -427,6 +431,8 @@ export class NightRows {
 		tx.update(performances).set({ personId }).where(eq(performances.singerId, singerId)).run();
 		tx.update(performanceCheers).set({ personId }).where(eq(performanceCheers.singerId, singerId)).run();
 		tx.update(nightDiscards).set({ personId }).where(eq(nightDiscards.singerId, singerId)).run();
+		// A song setting is owned once (`song_prefs_one_owner`), so the person takes it from the singer. NEW-05.
+		tx.update(songPrefs).set({ singerId: null, personId }).where(eq(songPrefs.singerId, singerId)).run();
 		// A duet they sang as the partner is theirs too, on any phone or night (#3882).
 		tx.update(performances).set({ partnerPersonId: personId }).where(eq(performances.partnerSingerId, singerId)).run();
 		const optedOut = tx.select().from(nightOptOuts).where(eq(nightOptOuts.singerId, singerId)).all().length > 0;
