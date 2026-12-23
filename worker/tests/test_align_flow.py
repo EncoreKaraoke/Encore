@@ -32,7 +32,7 @@ from encore_worker.steps.records import (
     TimedDoc,
     TimeRequest,
 )
-from encore_worker.workflows.align import run_align
+from encore_worker.workflows.align import other_cut, run_align
 from tests.test_client import FakeSocket, Session, assign, client
 
 JOB = JobRef(job_id="j1", media_id="m1", media_dir="/media/m1", source_uri="https://x.test/v")
@@ -769,11 +769,12 @@ async def test_the_texts_a_gate_refused_ride_on_the_outcome() -> None:
 
 
 def sheet(label: str, *lines: str) -> TextRef:
-    """A provider sheet with its own words, so two of them can agree or disagree about the song."""
+    """A provider sheet with its own words, so two of them can agree or disagree about the song. Its lines
+    span the 200 s song, so its times stay this cut's (`other_cut`)."""
     return TextRef(
         tier=Tier.CANDIDATE,
         label=label,
-        segments=tuple({"start": float(n), "end": n + 2.0, "text": line} for n, line in enumerate(lines)),
+        segments=tuple({"start": 60.0 * n, "end": 60.0 * n + 2, "text": t} for n, t in enumerate(lines)),
         timing=TIMING_LINE,
         language="en",
     )
@@ -837,3 +838,65 @@ async def test_a_pool_where_nothing_agrees_walks_in_arrival_order() -> None:
     await run_align(JOB, fake)
 
     assert [t.text.label for t in fake.timed] == ["captions:authored", "lrclib"]
+
+
+# ── another cut's line times (#6113) ─────────────────────────────────────────────────────────────
+
+
+def timed_to(last: float) -> TextRef:
+    """A provider sheet whose last line starts at `last` seconds, with a word-timed line on the way."""
+    return TextRef(
+        tier=Tier.CANDIDATE,
+        label="lrclib",
+        segments=(
+            {"start": 10.0, "end": 12.0, "text": "hello", "words": ({"start": 10.0, "text": "hello"},)},
+            {"start": last, "end": last + 2.0, "text": "goodbye", "singer": "b"},
+        ),
+        timing=TIMING_LINE,
+        windows=({"start": 9.0, "end": 13.0, "text": "hello"},),
+        language="en",
+    )
+
+
+@pytest.mark.parametrize(
+    ("last", "audio", "other"),
+    [
+        (188.0, 760.0, True),  # an extended mix under the radio edit's sheet
+        (305.0, 137.0, True),  # a sheet running far past the end of a short cut
+        (180.0, 360.0, True),  # the boundary: twice the sheet, and two minutes past it
+        (181.0, 360.0, False),  # a long outro, which the claim clock shifts
+        (12.0, 40.0, False),  # a short song: under two minutes past the sheet, whatever the ratio
+        (669.0, 812.0, False),  # a long song whose last line is late
+        (245.0, 231.0, False),  # a sheet a little past the end: shifted, not dropped
+    ],
+)
+def test_another_cuts_line_times_are_recognised_by_length(last: float, audio: float, other: bool) -> None:
+    assert (other_cut(timed_to(last), audio) is not None) is other
+
+
+def test_an_untimed_or_transcribed_text_is_never_another_cut() -> None:
+    assert other_cut(replace(timed_to(188.0), timing=None), 760.0) is None
+    assert other_cut(replace(timed_to(188.0), tier=Tier.ASR), 760.0) is None
+    assert other_cut(timed_to(188.0), 0.0) is None
+
+
+async def test_another_cuts_sheet_is_timed_blind_with_its_words_kept() -> None:
+    """Blue (Extended Re-Mix): 760 s of audio under a sheet ending at 188 s. Its times went on the screen
+    shifted at most, nine lines over the silent intro; the words, timed blind, fit the whole song."""
+    fake = Fake(provider=timed_to(80.0), reports=[CLEAN])
+    outcome = await run_align(JOB, fake)
+
+    text = fake.timed[0].text
+    assert outcome.published is not None
+    assert not text.has_own_timings and text.windows == ()
+    assert [dict(s) for s in text.segments] == [{"text": "hello"}, {"text": "goodbye", "singer": "b"}]
+    assert ("texts", "other-cut", None) in fake.notes
+    assert any("lines end at 80 s of 200 s" in why for why in fake.whys)
+
+
+async def test_this_cuts_sheet_keeps_its_line_times() -> None:
+    fake = Fake(provider=timed_to(150.0), reports=[CLEAN])
+    await run_align(JOB, fake)
+
+    assert fake.timed[0].text == timed_to(150.0)
+    assert ("texts", "other-cut", None) not in fake.notes

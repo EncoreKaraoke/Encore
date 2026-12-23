@@ -947,6 +947,20 @@ holds its ends the same way).
 we publish describes the _claim_, and the global engine deliberately reports no residual at all, so that
 `decide` cannot offer `RESHIFT` for a series this engine never searched.
 
+**Another cut's times are dropped before any of this** (#6113). The map can only shift and stretch a
+sheet a little, so it cannot fit the times of a different cut. On Blue (Extended Re-Mix), 760 s of audio
+carried a radio-edit sheet whose last line is at 188 s. R1 adopted those claims at r = 0.08: nine lines
+sat over the silent intro and the lines stopped at 187 s of 703 s of singing, with no gate firing. Timed
+blind, the same words spanned the singing from 30.7 s to 698 s.
+
+So `workflows/align.other_cut` keeps only a text's words when two things hold. The audio runs at least
+twice past the text's last line, or that line sits twice past the audio's end. And the gap is at least
+two minutes. The trail says `other-cut`. On the 63-song worst-case set only Blue and one refused upload
+(Bad and Boujee) cross the line. The next-widest gap is a 1.34× ratio. Known cost: a correct sheet whose
+words end before half of a long song, such as a long instrumental coda, is timed blind too. Blind is the
+path every plain sheet takes. The provider's own duration would separate the two cases, but it does not
+reach the text yet.
+
 ### Reconcile's classes
 
 Seven verdicts below, plus `NO_CLAIMS` for a sheet with nothing to pair; each has a distinct residual
