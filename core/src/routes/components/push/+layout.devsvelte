@@ -1,0 +1,17 @@
+<script lang="ts">
+	import { afterNavigate } from '$app/navigation';
+	import { noteEntry } from '$lib/client/shell/back';
+	import { usePushTransition } from '$lib/client/shell/push/push';
+	import TabBar from '$lib/client/nav/TabBar.svelte';
+	import '$lib/client/shell/shell.css';
+
+	let { children } = $props();
+	// As the (client) layout does: Back's first in-app entry, and the push moves.
+	afterNavigate(noteEntry);
+	usePushTransition();
+	let dockH = $state(0);
+</script>
+
+<!-- As PhoneShell draws them: the page, then the dock over its foot, which stays through a push (the real tab bar). -->
+<div class="enc-shell-page" style:--dock-h="{dockH}px">{@render children()}</div>
+<div class="enc-shell-dock" data-region="nowbar" bind:clientHeight={dockH}><TabBar current="discover" /></div>

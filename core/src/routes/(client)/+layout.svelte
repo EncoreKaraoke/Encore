@@ -35,6 +35,7 @@
 		useLandedUrl
 	} from '$lib/client/shell/history.svelte';
 	import { useBuildReload } from '$lib/client/shell/build-reload';
+	import { usePushTransition } from '$lib/client/shell/push/push';
 	import { cameBack, noteEntry } from '$lib/client/shell/back';
 	import { useDuetToasts } from '$lib/client/duet/duet-toasts.svelte';
 	import { layout } from '$lib/client/layout.svelte';
@@ -102,6 +103,8 @@
 	useDuetToasts();
 	useLandedUrl();
 	useBuildReload();
+	// ENC-NGF-003: a `data-push` link's page slides in, and Back takes it out.
+	usePushTransition();
 
 	// S-10: a full page over this one, a shallow state of its URL (AR-33), loaded the first time it opens (AR-08).
 	// Your held pick's "Held" line pushes it (G-20, #5089); D-32's `?state=cantmake` opens it on load.

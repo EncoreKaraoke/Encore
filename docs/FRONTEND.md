@@ -1595,6 +1595,22 @@ The song card's playback row and the drawer's Room › row with its sheet, in `s
   toast takes pointer events under the modal.
 - shortcut: buttons don't hold while an op is in flight.
 
+### Pushed pages (ENC-NGF-003)
+
+A link marked `data-push` pushes its page (`EncPushPage`, `shell/push/push.ts`), on `nextgen/**` only so far; the
+story is `/components/push`.
+
+- **The move:** one View Transition over the navigation. The new page slides in from the right over the old, which
+  moves 30 % left, in `motion.duration.ui` (320 ms) with `motion.easing.out`. Back, by the chevron or the browser,
+  slides the other way.
+- **The tab bar and mini-player stay put:** while `html[data-push]` is set, PhoneShell's dock has its own
+  `view-transition-name`, which doesn't animate, so only the page moves.
+- **Reduce motion** cross-fades, with no slide. With no View Transition API it is a cut.
+- **Scroll and focus:** the page under keeps its scroll. Focus goes to the pushed page's title, and on Back to the link
+  that pushed it.
+- **Deep links:** Back from a deep link, with no app entry before it, replaces the entry with `parent`. That is a cut,
+  not the Back slide. After a reload, Back from a pushed page is a cut too.
+
 ### The Room settings shell (C-04 §3.1)
 
 Every `/room/*` page renders its body inside `RoomShell` (`src/lib/client/room/`, ENC-WIDE-005), with
