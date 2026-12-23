@@ -68,7 +68,7 @@ test.describe('previewed', () => {
 		await expect(sam.locator(WAITING).getByRole('heading', { level: 1 })).toHaveText('2nd', { timeout: 15_000 });
 		await follow(sam, '/you');
 		// Sam's song comes out of the line from the drawer, a pushed entry of its own.
-		await sam.locator('[data-region="nowbar"] .open').click();
+		await sam.locator('[data-region="nowbar"] .handle').click();
 		await expect(sam).toHaveURL(/\/line$/);
 		const mine = sam.locator(`${LINE} [data-line-row]`).filter({ hasText: song });
 		await mine.locator('button[aria-haspopup="menu"]').click();

@@ -138,7 +138,7 @@ for (const size of SIZES)
 		test('flow 15: the map → Now bar → the drawer’s Room sheet → Room settings', async ({ world }) => {
 			const page = await phone(world, 'Sam');
 			await page.goto('/');
-			await page.locator('[data-region="nowbar"] .open').click();
+			await page.locator('[data-region="nowbar"] .handle').click();
 			await page.locator('[data-room-row]').click();
 			const sheet = page.locator('[data-room-sheet]');
 			await expect(sheet).toBeVisible();

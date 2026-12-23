@@ -18,6 +18,7 @@
 	import KeyStepper from '$lib/client/turn/KeyStepper.svelte';
 	import GuideSwitch from '$lib/client/turn/GuideSwitch.svelte';
 	import { guideName } from '$lib/client/turn/turnState';
+	import { GUIDE_LEVEL } from '$lib/client/turn/deck';
 	import {
 		KEY_TOAST_MS,
 		extendRun,
@@ -33,7 +34,6 @@
 	let { cap, lock }: { cap: Capability; lock: LockView | null } = $props();
 
 	const s = t.turn.sound;
-	const LEVEL = { off: 0, low: 0.5, full: 1 } as const;
 	const now = $derived(party.now);
 	const me = $derived(party.me?.singerId);
 	// Someone else's song: not its singer, not its joined partner.
@@ -154,7 +154,7 @@
 				<GuideSwitch
 					aria-labelledby={guideId}
 					value={guideName(now.guideLevel)}
-					onchange={(g) => onguide(LEVEL[g])}
+					onchange={(g) => onguide(GUIDE_LEVEL[g])}
 					level={now.guideLevel}
 					onlevel={onguide}
 					disabled={!!guideWhy}

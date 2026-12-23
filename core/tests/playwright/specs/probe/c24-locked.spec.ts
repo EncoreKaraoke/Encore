@@ -34,7 +34,7 @@ test.describe('previewed', () => {
 		const sam = await world.openPhone('Sam');
 		await sam.setViewportSize({ width: 320, height: 640 });
 		await sam.goto('/');
-		await sam.locator(`${BAR} .open`).click();
+		await sam.locator(`${BAR} .handle`).click();
 		// Hold the short fixture song on stage before Skip locks.
 		await expect(pb(sam, 'Pause')).toBeEnabled({ timeout: 20_000 });
 		await pb(sam, 'Pause').click();
@@ -194,7 +194,7 @@ test.describe('previewed', () => {
 			sam.locator('[data-region="room-hub-areas"]').getByRole('link', { name: new RegExp(`^${label}`) });
 		const onCard = async (name: RegExp) => {
 			await sam.goto('/');
-			await sam.locator(`${BAR} .open`).click();
+			await sam.locator(`${BAR} .handle`).click();
 			await expect(pb(sam, name)).toBeVisible({ timeout: 10_000 });
 		};
 		const onRoom = async (label: string) => {

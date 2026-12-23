@@ -92,7 +92,7 @@ test('with no network, a phone still draws every reaction picture on its card', 
 		fan.on('request', (r) => {
 			if (/\.svg(\?|$)/.test(r.url())) fetched.push(r.url());
 		});
-		await fan.locator('[data-region="nowbar"] .open').click();
+		await fan.locator('[data-region="nowbar"] .handle').click();
 		const rx = fan.locator('[data-region="reactions"]');
 		await rx.locator('.rxmore').click();
 		await expect(rx.locator('[data-rx="star"]')).toBeVisible({ timeout: 10_000 });

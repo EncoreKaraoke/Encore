@@ -57,7 +57,7 @@ async function at(
 
 /** The drawer at The line, from the Now bar's pill. */
 async function openLine(page: Page): Promise<void> {
-	if (!(await page.locator(LINE).isVisible())) await page.locator('[data-region="nowbar"] .open').click(QUICK);
+	if (!(await page.locator(LINE).isVisible())) await page.locator('[data-region="nowbar"] .handle').click(QUICK);
 	await expectScreen(page, 'G-20');
 }
 const view = (page: Page, name: string) => page.locator(LINE).getByRole('button', { name, exact: true });
@@ -81,7 +81,7 @@ test('Flow 04 · #5157: Escape closes the drawer; focus goes back to the pill, o
 	const page = await samLooks(room);
 	const drawer = page.locator('[data-drawer]');
 	await at(room, 'theo', undefined, async () => {
-		const pill = page.locator('[data-region="nowbar"] .open');
+		const pill = page.locator('[data-region="nowbar"] .handle');
 		await pill.focus(QUICK);
 		await page.keyboard.press('Enter');
 		await expect(drawer).toBeVisible(QUICK);

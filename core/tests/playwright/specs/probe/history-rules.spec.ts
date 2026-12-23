@@ -93,8 +93,8 @@ test('AR-33: opening the drawer pushes its entry, and Back closes it', async ({ 
 	const page = await world.openPhone('Cy');
 	await page.goto('/you');
 	await expect(you(page)).toBeVisible();
-	// The Now bar's pill opens the drawer at its part (/now, or /line when you're in it).
-	await page.locator('[data-region="nowbar"] .open').click();
+	// The Now bar pill's handle opens the drawer at its part (/now, or /line when you're in it).
+	await page.locator('[data-region="nowbar"] .handle').click();
 	await expect(page).toHaveURL(/\/(now|line)$/);
 	await expect(page.getByRole('dialog', { name: en.drawer.label })).toBeVisible();
 	await page.goBack();

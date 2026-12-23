@@ -17,9 +17,9 @@ const card = (page: Page) => page.locator('[data-region="song-card"]');
 const pb = (page: Page, name: string | RegExp) =>
 	card(page).getByRole('group', { name: 'Playback' }).getByRole('button', { name });
 
-/** Opens the drawer from the pill (at the song card: nobody here is in the line but Ana). */
+/** Opens the drawer from the pill's handle (at the song card: nobody here is in the line but Ana). */
 async function openDrawer(page: Page): Promise<void> {
-	await page.locator(`${BAR} .open`).click();
+	await page.locator(`${BAR} .handle`).click();
 	await expect(page.getByRole('dialog')).toBeVisible();
 }
 

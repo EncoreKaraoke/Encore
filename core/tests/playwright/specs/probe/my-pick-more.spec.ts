@@ -44,10 +44,10 @@ const rows = (page: Page) => page.locator(`${LINE} [data-line-row]`);
 const ops = (cmds: Cmd[], op: string) => cmds.filter((c) => c.op.op === op);
 const items = (page: Page) => page.locator('[role="menu"] [role="menuitem"]');
 
-/** From Discover, the pill opens The line; then Mine. */
+/** From Discover, the pill's handle opens The line; then Mine. */
 async function openMine(page: Page) {
 	await page.goto('/');
-	await page.locator('[data-region="nowbar"] .open').click();
+	await page.locator('[data-region="nowbar"] .handle').click();
 	await expect(page.locator(LINE)).toBeVisible();
 	await page
 		.locator(LINE)
