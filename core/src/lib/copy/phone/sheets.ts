@@ -39,6 +39,11 @@ export const toast = {
 	keyOnTv: (key: string) => `Key ${key} on the TV now`,
 	// #5645: a TV that can't change the key plays it once the box has made it.
 	keySoon: (key: string) => `Key ${key} in about 10 s`,
+	// #5674 (DL-BLD-184): set on someone else's song from Now. `key` is `turn.key.value`; `level` is off, low or full.
+	soundFor: {
+		key: (key: string, singer: string) => `Key ${key} for ${singer}`,
+		guide: (level: string, singer: string) => `Guide ${level} for ${singer}`
+	},
 	restarted: (title: string) => `Restarted ${title} from the top.`,
 	skipped: (who: string, title: string) => `You skipped ${who}'s ${title}.`,
 	skipRule: 'Only the singer can skip tonight',

@@ -29,6 +29,8 @@
 		onskip: () => void;
 		/** Opens C-24. */
 		onlocked: (control: Control) => void;
+		/** ENC-NGNOW-001: Now's transport, larger circles whose words are their names alone, with no rule above. */
+		bare?: boolean;
 	}
 	let {
 		paused,
@@ -41,7 +43,8 @@
 		onrestart,
 		ontogglepause,
 		onskip,
-		onlocked
+		onlocked,
+		bare = false
 	}: Props = $props();
 
 	const c = t.room.playback;
@@ -74,7 +77,7 @@
 	const lockedName = (label: string) => (host ? c.lockedAria(label, host) : c.lockedAriaNoHost(label));
 </script>
 
-<div class="row">
+<div class="row" class:bare={bare}>
 	<div
 		class="pbrow"
 		role="group"
@@ -93,7 +96,7 @@
 				aria-label={locked ? lockedName(b.label) : undefined}
 				onclick={() => (locked ? onlocked(b.control) : b.act())}
 			>
-				<span class="o"><Icon /></span><span>{b.label}</span>
+				<span class="o"><Icon /></span><span class:vh={bare}>{b.label}</span>
 			</button>
 		{/each}
 	</div>
@@ -151,6 +154,15 @@
 	.pbb:hover:not(:disabled) .o,
 	.pbb:focus-visible .o {
 		background: var(--enc-color-surface-raised);
+	}
+	/* Now's `.trans`: 52 px circles an `xl` apart, on the page with no rule above them. */
+	.bare .pbrow {
+		padding-top: 0;
+		border-top: 0;
+	}
+	.bare .o {
+		width: var(--enc-size-avatar-lg);
+		height: var(--enc-size-avatar-lg);
 	}
 	.pbb.on .o {
 		border-color: var(--enc-color-accent-add);
