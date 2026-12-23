@@ -165,6 +165,21 @@
 		.nbwait {
 			display: none;
 		}
+		/* The wide canvas's band is in the grid's flow, so its place is held as the docked strip's one row (NowPill's
+		   `.pill` there): the centre above it shifts nothing as the snapshot lands (#2728). */
+		:global(.enc-canvas) .nbwait {
+			display: block;
+			width: auto;
+			margin: 0;
+			padding: 0;
+		}
+		:global(.enc-canvas) .nbwait .box {
+			height: calc(2 * var(--enc-space-sm) + var(--enc-size-tap) + var(--enc-border-hairline));
+			padding: var(--enc-space-sm) max(var(--enc-space-xl), (100% - var(--enc-size-content)) / 2);
+			border: 0;
+			border-top: var(--enc-border-hairline) solid var(--enc-color-border-strong);
+			border-radius: 0;
+		}
 	}
 	/* Keyboard up: slide down and fade on `tap`, take no space; back on `ui` (02 C1). */
 	.nb.kb {

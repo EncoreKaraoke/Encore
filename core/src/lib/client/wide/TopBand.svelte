@@ -8,7 +8,7 @@
 	import { party } from '$lib/party/store.svelte';
 	import { openRoomSheet } from '$lib/client/shell/history.svelte';
 	import SearchField from '$lib/components/enc/search/SearchField.svelte';
-	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
+	import Avatar from '$lib/components/enc/avatar/Avatar.svelte';
 	import Star from '$lib/components/enc/icons/Star.svelte';
 	import People from '$lib/components/enc/icons/People.svelte';
 
@@ -34,10 +34,13 @@
 	<button type="button" class="room" aria-label={t.wide.roomLabel(here)} onclick={openRoomSheet}>
 		<People aria-hidden="true" /><span class="word">{t.room.sheet.title}</span><b>{here}</b>
 	</button>
+	<!-- Its place is held until you are known, so the band shifts nothing as the room comes in (#2728). -->
 	{#if me}
 		<a class="you" href={resolve('/you')} aria-label={t.discover.youChip(me.firstName)}>
-			<SingerChip person={me} size="md" />
+			<Avatar person={me} size="var(--enc-size-avatar)" text="var(--enc-font-size-phone-min)" aria-hidden="true" />
 		</a>
+	{:else}
+		<span class="you" aria-hidden="true"></span>
 	{/if}
 </div>
 
@@ -64,6 +67,10 @@
 		font: inherit;
 		font-size: var(--enc-font-size-phone-small);
 		white-space: nowrap;
+	}
+	.you {
+		justify-content: center;
+		width: var(--enc-size-tap);
 	}
 	.surp {
 		gap: var(--enc-space-xs);

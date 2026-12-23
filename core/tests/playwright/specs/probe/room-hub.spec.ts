@@ -300,47 +300,8 @@ test.describe('previewed', () => {
 		await expect(page.locator(CARD)).toBeVisible();
 	});
 
-	test('C-01-AT-09 split: the nav’s Ready for tonight row is current, the title is its own; the hub’s list hides', async ({
-		world
-	}) => {
-		const page = await world.openPhone('Di');
-		// Someone else is here, so Take host asks first (#5279).
-		await world.openPhone('Jo');
-		await page.setViewportSize({ width: 1280, height: 800 });
-		await page.goto('/room');
-		const nav = page.getByRole('navigation', { name: en.room.shell.areasNav });
-		const ready = nav.getByRole('link', { name: new RegExp(`^${en.room.checks.heading}`) });
-		await expect(ready).toHaveAttribute('aria-current', 'page');
-		await expect(ready).toContainText(/Ready$|to fix$/);
-		await expect(title(page)).toHaveAccessibleName(en.room.checks.heading);
-		// The hub's own area rows hide; Tonight's moments stay, the nav has no row for them (#2156).
-		await expect(row(page, en.room.turns.title)).toBeHidden();
-		await expect(row(page, en.crate.feature.title)).toBeVisible();
-		await expect(page.locator(CARD)).toBeVisible();
-
-		// The nav's Host row, after Tonight: with nobody the host it is Take host, opens C-22 over the page, and the
-		// page stays.
-		const hostRow = page.getByRole('navigation', { name: en.room.shell.areasNav }).getByRole('link', {
-			name: new RegExp(`^${en.host.take.yes}`)
-		});
-		await expect(hostRow).not.toHaveAttribute('aria-current', 'page');
-		await hostRow.click();
-		await expect(page.getByRole('dialog', { name: en.host.take.title })).toBeVisible();
-		await expect(page).toHaveURL(/\/room$/);
-	});
-
-	test('C-01-AT-09: the side panel open stacks the page', async ({ world }) => {
-		const page = await world.openPhone('Jo');
-		await page.setViewportSize({ width: 1280, height: 800 });
-		await page.goto('/room');
-		const nav = page.getByRole('navigation', { name: en.room.shell.areasNav });
-		await expect(nav).toBeVisible();
-		await page.getByRole('button', { name: 'Line and controls' }).click();
-		await expect(page.locator('aside[data-region="side-panel"]')).toBeVisible();
-		await expect(nav).toBeHidden();
-		await expect(title(page)).toHaveAccessibleName(en.room.hub.title);
-		await expect(row(page, en.room.turns.title)).toBeVisible();
-	});
+	// Retired with the split view (ENC-NGW-001, AT-W-27): C-01-AT-09's split nav and the side panel stacking it. The
+	// canvas opens the hub in its centre column with its own list, as room-shell's AT-W-27 test holds.
 
 	// The PR's frames: ROOM_SHOTS=<dir> writes them; any other run skips this.
 	test('frames: no host, Alex with locks, you the host', async ({ world }) => {
@@ -377,24 +338,23 @@ test.describe('previewed', () => {
 		await shoot(alex, 'me', [[390, 844]]);
 	});
 
-	test("The box: The box's admin opens the admin door over the hub, and over a Room settings page from the split list", async ({
+	test("The box: The box's admin opens the admin door over the hub, on a phone and on the wide canvas", async ({
 		world
 	}) => {
 		const ana = await world.openPhone('Ana');
 		const door = ana.locator('[data-region="admin-door"]');
-		await ana.setViewportSize({ width: 390, height: 844 });
-		await ana.goto('/room');
-		await row(ana, en.you.help.adminLabel).click();
-		await expect(door.getByRole('link', { name: en.you.help.openAdmin })).toBeVisible();
-		await expect(ana).toHaveURL(/\/room$/);
-		await ana.goBack();
-		await expect(door).toHaveCount(0);
-
-		await ana.setViewportSize({ width: 1280, height: 800 });
-		await ana.goto('/room/turns');
-		await ana.locator('[data-region="areas-box"]').getByRole('link', { name: en.you.help.adminLabel }).click();
-		await expect(door.getByRole('link', { name: en.you.help.openAdmin })).toBeVisible();
-		await expect(ana).toHaveURL(/\/room\/turns$/);
+		for (const [width, height] of [
+			[390, 844],
+			[1280, 800]
+		]) {
+			await ana.setViewportSize({ width, height });
+			await ana.goto('/room');
+			await row(ana, en.you.help.adminLabel).click();
+			await expect(door.getByRole('link', { name: en.you.help.openAdmin }), `${width}`).toBeVisible();
+			await expect(ana).toHaveURL(/\/room$/);
+			await ana.goBack();
+			await expect(door).toHaveCount(0);
+		}
 	});
 
 	// A fresh room's sound check is Not ready (a tag, not the value), so these read the fixture door's every-check-ready
@@ -451,19 +411,6 @@ test.describe('previewed', () => {
 		});
 	});
 
-	// As G-36-AT-07: the split list's admin row is a document load of /admin (its own bundle, AR-03), never a client
-	// route, whenever its href is followed rather than the door (its click handler gone, as a copy without it).
-	test("The box: the split list's admin row loads /admin as a document (data-sveltekit-reload)", async ({ world }) => {
-		const ana = await world.openPhone('Ana');
-		await ana.setViewportSize({ width: 1280, height: 800 });
-		await ana.goto('/room/turns');
-		const link = ana.locator('[data-region="areas-box"]').getByRole('link', { name: en.you.help.adminLabel });
-		await expect(link).toHaveAttribute('href', '/admin');
-		await expect(link).toHaveAttribute('data-sveltekit-reload', '');
-		// A clone keeps the attributes and drops the door's click handler, so SvelteKit's router decides the load.
-		await link.evaluate((a) => a.replaceWith(a.cloneNode(true)));
-		const doc = ana.waitForRequest((r) => new URL(r.url()).pathname === '/admin' && r.resourceType() === 'document');
-		await link.click();
-		await doc;
-	});
+	// Retired with the split view (ENC-NGW-001, AT-W-27): the split list's admin row as a document load. The canvas
+	// never shows that list; the hub's row opens the door, as the test above holds.
 });

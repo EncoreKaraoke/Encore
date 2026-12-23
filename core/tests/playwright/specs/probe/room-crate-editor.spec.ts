@@ -208,50 +208,19 @@ test.describe('previewed', () => {
 		await alex.context().setOffline(false);
 	});
 
-	test('C-13 §3: at 1280 the area list sits beside the page with Crates current', async ({ world }) => {
+	// AT-W-27 (ENC-NGW-001): the canvas opens the crate in its centre column, one page with Back; no split list.
+	test('C-13 §3, AT-W-27: at 1280 the crate opens in the centre column, with no area list', async ({ world }) => {
 		test.setTimeout(180_000);
 		const { alex } = await belters(world);
 		await alex.setViewportSize({ width: 1280, height: 800 });
-		const areas = alex.locator(`${PAGE} [data-region="room-areas"]`);
-		await expect(areas).toBeVisible();
-		await expect(areas.locator('[aria-current="page"]')).toContainText('Crates');
+		await expect(alex.locator(`.enc-canvas ${PAGE}`)).toBeVisible();
+		await expect(alex.locator(`${PAGE} [data-region="room-areas"]`)).toBeHidden();
 		// The crate's grips stay shown with the mouse off the rows, as the prototype's handles (not C-ROW-05's hover).
 		await alex.mouse.move(2, 2);
 		expect(await firstGrip(alex).evaluate((el) => Number(getComputedStyle(el).opacity))).toBe(1);
-		await shot(alex, 'c13-split-1280');
+		await shot(alex, 'c13-canvas-1280');
 	});
 
-	test('C-13 (the #3496 review): at 1440 the songs go two-up and a right-column grip drags by where it is', async ({
-		world
-	}) => {
-		test.setTimeout(180_000);
-		const { alex, id } = await belters(world);
-		await alex.setViewportSize({ width: 1440, height: 900 });
-		const box = async (i: number) => (await rows(alex).nth(i).boundingBox())!;
-		await expect.poll(async () => (await box(1)).x > (await box(0)).x + 100).toBe(true);
-		const order = async () => (await crateOf(alex, id)).items.map((i) => i.id);
-		const before = await order();
-		const grip = async (i: number) => {
-			const b = (await rows(alex)
-				.nth(i)
-				.getByRole('button', { name: /^Move / })
-				.boundingBox())!;
-			return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
-		};
-		// A press and release on the right column's grip, with no drag, leaves the crate as it was.
-		const right = await grip(1);
-		await alex.mouse.move(right.x, right.y);
-		await alex.mouse.down();
-		await alex.mouse.up();
-		await alex.waitForTimeout(500);
-		expect(await order()).toEqual(before);
-		// Dragged across onto the left column's first row, it goes 1st.
-		const left = await grip(0);
-		await alex.mouse.move(right.x, right.y);
-		await alex.mouse.down();
-		await alex.mouse.move(left.x, left.y, { steps: 8 });
-		await alex.mouse.up();
-		await expect.poll(order).toEqual([before[1], before[0], before[2]]);
-		await expect(rows(alex).nth(0)).toHaveAttribute('data-item', before[1]!);
-	});
+	// Retired (ENC-NGW-001): the #3496 two-up grip drag at 1440. The canvas's centre column has no room for two-up
+	// rows; ENC-NGW-009 redraws the crate editor (spot-crate-edit) and brings its own drag test.
 });

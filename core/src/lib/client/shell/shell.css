@@ -28,6 +28,8 @@
 	min-height: 0;
 	overflow-y: auto;
 	overflow-x: hidden;
+	/* #1607: a trackpad pulls nothing above the top band, as the phone's root. */
+	overscroll-behavior-y: none;
 	padding-bottom: 0;
 }
 .enc-canvas .cin {
@@ -44,6 +46,14 @@
 	grid-area: line;
 	width: 22rem;
 	border-left: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+}
+/* The side panel open (the drawer's other parts, until ENC-NGW-002): it takes the Line pane's place, and the centre
+   and the band end at its edge, nothing under it (ENC-WIDE-002). */
+.enc-canvas.sided {
+	padding-right: var(--enc-size-panel);
+}
+.enc-canvas.sided > [data-region='line-pane'] {
+	display: none;
 }
 .enc-canvas > .enc-shell-dock {
 	grid-area: band;

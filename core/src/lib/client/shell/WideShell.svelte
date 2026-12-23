@@ -53,7 +53,7 @@
 	const sided = $derived(layout.panelOpen && layout.drawerAt !== 'line');
 </script>
 
-<div class="enc-canvas" class:folded={folded} class:host={host}>
+<div class="enc-canvas" class:folded={folded} class:host={host} class:sided={sided}>
 	<div class="enc-shell-page" data-shell="wide" inert={inert}>
 		<div class="cin">
 			<TopBand />

@@ -17,44 +17,21 @@ async function at(page: Page, width: number) {
 	await expect(page.locator(PAGE)).toBeVisible();
 }
 
-/** The area list's right edge sits at or left of the page column's left edge: side by side. */
-async function sideBySide(page: Page): Promise<boolean> {
-	const nav = (await page.locator(NAV).boundingBox())!;
-	const col = (await page.locator(PAGE).boundingBox())!;
-	return nav.x + nav.width <= col.x + 1 && Math.abs(nav.y - col.y) < 2;
-}
-
 test.describe('previewed', () => {
-	test('ENC-WIDE-005: from a 55em column the list and the page sit side by side, with no Back; below it they stack', async ({
+	// AT-W-27: the canvas's centre column is narrower than 55em, so the hub and every sub-page open there one at a
+	// time, as on a phone (the split view's list beside the page is gone with the rail, ENC-NGW-001).
+	test('ENC-WIDE-005, AT-W-27: at 390, 1000 and 1280 one page shows, with Back and the in-page list', async ({
 		world
 	}) => {
 		const page = await world.openPhone('Ana');
-		// 1280 px: well past 55em (880 px at 100 %).
-		await at(page, 1280);
-		await expect(page.locator(NAV)).toBeVisible();
-		expect(await sideBySide(page)).toBe(true);
-		await expect(back(page)).toBeHidden();
-		await expect(title(page)).toHaveText(en.room.checks.heading);
-		await expect(page.locator(NAV).getByRole('link', { name: en.room.checks.heading })).toHaveAttribute(
-			'aria-current',
-			'page'
-		);
-		// The in-page area list is the nav's job in the split; Tonight's moments, which the nav lacks, stay (#2156).
-		const hub = page.locator('[data-region="room-hub-areas"]');
-		await expect(hub.getByRole('link', { name: new RegExp(`^${en.room.turns.title}`) })).toBeHidden();
-		await expect(hub.locator('[data-region="room-moments"]')).toBeVisible();
-
-		// 390 px: a phone column, one page, with Back and the in-page list.
-		await at(page, 390);
-		await expect(page.locator(NAV)).toBeHidden();
-		await expect(back(page)).toBeVisible();
-		await expect(title(page)).toHaveText(en.room.hub.title);
-		await expect(page.locator('[data-region="room-hub-areas"]')).toBeVisible();
-		expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-
-		// 1000 px: past 55em (880 px).
-		await at(page, 1000);
-		await expect(page.locator(NAV)).toBeVisible();
+		for (const width of [390, 1000, 1280]) {
+			await at(page, width);
+			await expect(page.locator(NAV), `${width}`).toBeHidden();
+			await expect(back(page), `${width}`).toBeVisible();
+			await expect(title(page), `${width}`).toHaveText(en.room.hub.title);
+			await expect(page.locator('[data-region="room-hub-areas"]'), `${width}`).toBeVisible();
+			expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}`).toBe(true);
+		}
 	});
 
 	test('ENC-WIDE-005: Back on a phone goes to the parent page given by the page (the hub’s is /you)', async ({
@@ -118,10 +95,10 @@ test.describe('previewed', () => {
 		await expect(page).not.toHaveURL(/\/room/);
 		await page.goBack();
 		await titled(/\/room$/);
-		// Wide: the split nav's own rows.
+		// The wide canvas (AT-W-27): the hub's own rows, in the centre column.
 		await page.setViewportSize({ width: 1280, height: 800 });
 		await page
-			.locator(NAV)
+			.locator('[data-region="room-hub-areas"]')
 			.getByRole('link', { name: /^Turns/ })
 			.click();
 		await titled(/\/room\/turns$/);
