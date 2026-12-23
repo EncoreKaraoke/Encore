@@ -1,0 +1,41 @@
+// ENC-NGNOW-001 and -002's drift test on an ENCORE_FIXTURES=1 build: Now (layout B) against committed baselines,
+// at 390 and at 360. Waiting: Sam's own song on stage in its intro, waiting for Start (`youre-up`). Guide open: the
+// same, with ⋯ showing the guide level inline. Locked: `duet`, Alex the host with Skip and the sound locked. A Now
+// change that moves a pixel updates its baseline in that PR. A playing song's progress and time left are masked.
+import type { Page } from '@playwright/test';
+import { test, expect } from '../../world/flow-room';
+
+const NOW = '[data-region="now-page"]';
+const SOUND = '[data-region="now-sound"]';
+
+async function open(page: Page, w: number, h: number, at: string) {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.setViewportSize({ width: w, height: h });
+	await page.goto(`/now?at=${at}`);
+	await expect(page.locator(NOW).getByRole('heading', { level: 2 })).toBeVisible({ timeout: 15_000 });
+	await expect(page.locator(SOUND)).toBeVisible();
+}
+
+for (const [w, h] of [
+	[390, 844],
+	[360, 780]
+] as const)
+	test(`ENC-NGNOW-001: Now waiting, with the guide open, and locked at ${w} px matches its baselines`, async ({
+		world
+	}) => {
+		const page = await world.openPhone('Sam');
+		await open(page, w, h, 'theo&state=youre-up');
+		await expect(page).toHaveScreenshot(`now-waiting-${w}.png`, { animations: 'disabled', fullPage: true });
+
+		await page.locator(SOUND).getByRole('button', { name: 'More guide levels' }).click();
+		await expect(page.locator(SOUND).getByRole('slider', { name: 'Guide level' })).toBeVisible();
+		await expect(page).toHaveScreenshot(`now-guide-open-${w}.png`, { animations: 'disabled', fullPage: true });
+
+		await open(page, w, h, 'duet');
+		await expect(page.locator(SOUND)).toContainText("Alex's controls");
+		await expect(page).toHaveScreenshot(`now-locked-${w}.png`, {
+			animations: 'disabled',
+			fullPage: true,
+			mask: [page.locator(`${NOW} .prog`), page.locator(`${NOW} .time`)]
+		});
+	});

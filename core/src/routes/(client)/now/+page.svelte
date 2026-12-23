@@ -1,4 +1,4 @@
-<!-- ENC-NGNOW-001: on a phone `/now` is Now, the page the mini-player pushes. Wide (64em and up) keeps today's: loaded
+<!-- ENC-NGNOW-001: on a phone `/now` is Now, the page the mini-player pushes. The canvas (37.5em and up) keeps today's: loaded
   cold it opens the drawer at the song card (AR-33) over Discover (#2838), which becomes the side panel. The drawer's
   own shallow `/now` never loads this. -->
 <script lang="ts">
