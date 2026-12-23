@@ -77,9 +77,24 @@ export class Completions {
 	/** Completions whose instrumental is being probed: the worker has already let them go, so a heartbeat without
 	 *  them is not a lost job. */
 	#verifying = new Set<string>();
+	/** Upgrades skipped because nothing connected could run one, by song, until a worker that can connects (#6077).
+	 *  shortcut: in memory, so a restart forgets them; persist them if boxes restart between making and upgrading. */
+	#missedUpgrades = new Map<string, Job>();
 	constructor(deps: CompletionDeps, hub: CompletionHub) {
 		this.#d = deps;
 		this.#h = hub;
+	}
+
+	/** Queues each skipped upgrade a connected worker can now take, at its first separation's priority (#6077). */
+	queueMissedUpgrades(): void {
+		for (const [mediaId, upgrade] of this.#missedUpgrades) {
+			// Evicted or deleted meanwhile: nothing left to upgrade.
+			if (!this.#d.mediaById.get(mediaId)?.instrumentalRef) this.#missedUpgrades.delete(mediaId);
+			else if (this.#h.canTake(upgrade)) {
+				this.#missedUpgrades.delete(mediaId);
+				this.#d.jobs.enqueue(mediaId, 'stems-upgrade', upgrade.priority, this.#d.now());
+			}
+		}
 	}
 
 	/** Whether `jobId`'s instrumental is being probed now. */
@@ -217,8 +232,14 @@ export class Completions {
 		// Follow-ups enqueue AFTER cleanJobWork, so each gets its own scratch dir.
 		for (const next of followUps(job.jobType, settings)) {
 			// No upgrade that nothing connected can run: it would sit queued on a ready song, which the log and the
-			// library then show as still being made (#6071).
-			if (next === 'stems-upgrade' && !this.#h.canTake({ ...job, jobType: next, pinWorkerId: null })) continue;
+			// library then show as still being made (#6071). It waits for a worker that can (`queueMissedUpgrades`).
+			if (next === 'stems-upgrade') {
+				const upgrade: Job = { ...job, jobType: next, pinWorkerId: null };
+				if (!this.#h.canTake(upgrade)) {
+					this.#missedUpgrades.set(job.mediaId, upgrade);
+					continue;
+				}
+			}
 			// `inheritsProcess` carries the process id AND the singer attribution together; see
 			// docs/SERVER.md#idempotency-and-the-process-cap.
 			this.#d.jobs.enqueue(
