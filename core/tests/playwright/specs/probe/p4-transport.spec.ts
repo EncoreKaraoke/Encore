@@ -478,10 +478,10 @@ test('T5 · there is NO transport at all when there is nothing to play', async (
 		// Waits for the emptiness to have REACHED the phone: the card's copy is derived from the room the client
 		// holds, so reading it before the broadcast lands measures the previous room.
 		await openCard(phone);
-		await expect(phone.locator(`${CARD} h3`).first(), 'T5a: a drained room reads "Nobody\'s singing"').toHaveText(
-			en.nowbar.nobody,
-			{ timeout: 10_000 }
-		);
+		await expect(
+			phone.locator(`${CARD} :is(h2, h3)`).first(),
+			'T5a: a drained room reads "Nobody\'s singing"'
+		).toHaveText(en.nowbar.nobody, { timeout: 10_000 });
 		expect(
 			await phone.locator(CARD).getByRole('group', { name: 'Playback' }).count(),
 			'T5b: an idle card has no transport to dispatch into the void'
@@ -493,10 +493,12 @@ test('T5 · there is NO transport at all when there is nothing to play', async (
 				.count(),
 			'T5b: an idle pill has no Clap'
 		).toBe(0);
-		expect(
-			await phone.locator('[data-region="nowbar"]').count(),
+		// T5c on Discover: a phone's Now page (`/now`, ENC-NGNOW-001) has no bar of its own.
+		await phone.goto('/');
+		await expect(
+			phone.locator('[data-region="nowbar"]'),
 			'T5c: the Now bar holds the bottom of the screen on a drained room'
-		).toBe(1);
+		).toHaveCount(1);
 		// The stage agrees: with nothing current nothing plays. The new TV keeps its one element for the page, so
 		// the claim is that it is silent, not that it is gone.
 		await expect

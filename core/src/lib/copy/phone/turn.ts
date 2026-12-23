@@ -74,6 +74,9 @@ export const turn = {
 		label: 'Sound: key and guide',
 		key: 'Key',
 		guide: 'Guide voice',
+		// ENC-NGNOW-002: Now's row says Key and Guide; locked, it names whose controls they are (now-locked).
+		guideShort: 'Guide',
+		lockedBy: (host: string) => `${host}'s controls`,
 		// R5-36: the (i) popover's sentence on Guide voice.
 		guideHint: 'The singer, quietly underneath you.',
 		remember: (title: string) => `We'll use these next time you sing ${title}.`,

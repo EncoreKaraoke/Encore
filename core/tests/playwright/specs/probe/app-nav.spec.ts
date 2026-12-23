@@ -71,7 +71,7 @@ test.describe('previewed', () => {
 
 		// The drawer over Discover: the lit place is still Discover (AT-05), and You replaces the drawer.
 		await page.goto('/');
-		await page.locator('[data-region="nowbar"] .open').click();
+		await page.locator('[data-region="nowbar"] .handle').click();
 		await expect(page).toHaveURL(/\/(now|line)$/);
 		await expect(tab(page, 'Discover')).toHaveAttribute('aria-current', 'page');
 		// The drawer covers the bar on a phone (G-19 §5), so the tap goes to the link itself.

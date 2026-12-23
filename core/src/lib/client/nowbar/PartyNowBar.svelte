@@ -50,6 +50,7 @@
 	import { cheerRefusal } from '$lib/client/cheer/useCheerCooldown.svelte';
 	import { buzzClap } from '$lib/client/turn/buzz.svelte';
 	import { nowPull, onPullOpen } from './now-pull.svelte';
+	import { pushTo } from '$lib/client/shell/push/push';
 
 	/** `onTurn`: /turn's own bar (G-18 R10). It has no drawer of its own, so the pill opens `/now` or `/line`, which draw
 	 *  it (wide, the side panel opens beside /turn); and no Get ready, since this is where Get ready goes. `tabs`: as
@@ -191,6 +192,9 @@
 		// #5495: while you sing the bar is the mini-bar, and its row opens your song's sheet over this page (#5515). The
 		// handle and the pull-up still open the drawer, so the line and its controls stay in reach (#5615).
 		if (me.kind === 'singing' && from === 'row') return void openSinging();
+		// ENC-NGNOW-001 (AT-NOW-01): on a phone the pill's row pushes Now. The handle and the pull-up still open the
+		// drawer, so the line keeps its place until it moves onto Now (ENC-NGNOW-003).
+		if (from === 'row' && !layout.canvas && !onTurn) return pushTo(resolve('/now'));
 		const at = opensAt(me, !!party.me?.isHost);
 		if (!onTurn || layout.size === 'wide') openDrawer(at);
 		else void goto(at === 'line' ? resolve('/line') : resolve('/now'));

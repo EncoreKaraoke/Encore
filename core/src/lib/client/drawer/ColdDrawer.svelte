@@ -18,7 +18,8 @@
 	import { layout } from '$lib/client/layout.svelte';
 	import type { DrawerPart } from './snaps';
 
-	let { at }: { at: DrawerPart } = $props();
+	/** `page`: `/now` is the Now page here (ENC-NGNOW-001), so there is no drawer to open; only `?room=1`'s sheet. */
+	let { at, page: onPage = false }: { at: DrawerPart; page?: boolean } = $props();
 
 	let navigated = $state(routedAt === page.url.href);
 	afterNavigate(() => {
@@ -41,8 +42,9 @@
 		const row = at === 'line' ? page.url.searchParams.get('row') : null;
 		if (row) return openRowSheetCold(row);
 		const room = page.url.searchParams.get('room') === '1';
-		// H-05: wide, `/now?room=1` is the Room sheet alone over the page, the panel closed (#3522).
-		if (room && layout.canvas) return openSheetCold('room');
+		// H-05: wide, `/now?room=1` is the Room sheet alone over the page, the panel closed (#3522); on Now, over Now.
+		if (room && (layout.canvas || onPage)) return openSheetCold('room');
+		if (onPage) return;
 		openDrawerCold(at);
 		// H-05: `/now?room=1` is the Room sheet over the drawer.
 		if (room) openRoomSheet();

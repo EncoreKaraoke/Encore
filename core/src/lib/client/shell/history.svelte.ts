@@ -249,9 +249,16 @@ export function openDrawerCold(at: DrawerPart): void {
 /** H-05 §6: the Room sheet over the drawer, a shallow `/now` entry of its own. A cold drawer has nothing under it, so
  *  the sheet takes its entry instead of pushing one (`/now?room=1` cold-loads this way too). */
 export function openRoomSheet(): void {
-	const drawer = page.state.drawer ?? 'song';
-	if (page.state.cold) replaceState('', { drawer, sheet: 'room', cold: true });
-	else pushState('/now', { drawer, sheet: 'room' });
+	// On the Now page the sheet is over Now, with no drawer under it.
+	const drawer = page.state.drawer ?? (onNowPage() ? undefined : 'song');
+	const under = drawer ? { drawer } : {};
+	if (page.state.cold) replaceState('', { ...under, sheet: 'room', cold: true });
+	else pushState('/now', { ...under, sheet: 'room' });
+}
+
+/** A phone's `/now` is the Now page (ENC-NGNOW-001), not the drawer's shallow entry: sheets there sit over Now. */
+export function onNowPage(): boolean {
+	return !layout.canvas && page.route.id === '/(client)/now';
 }
 
 /** H-07-AT-03: a cold `/line?row=<turnId>` is the drawer at The line on this entry, as `/line`, and the row sheet over
@@ -264,7 +271,9 @@ export function openRowSheetCold(row: string): void {
 /** C-22 §1: a sheet that takes the Room sheet's place on its entry, still over the drawer. */
 export function roomSheetTo(sheet: string): void {
 	// A cold wide Room sheet has no drawer under it (#3522), so the sheet in its place has none either.
-	const drawer = page.state.cold && !page.state.drawer ? {} : { drawer: page.state.drawer ?? 'song' };
+	// So has one over the Now page.
+	const bare = (page.state.cold || onNowPage()) && !page.state.drawer;
+	const drawer = bare ? {} : { drawer: page.state.drawer ?? 'song' };
 	replaceState('', { ...drawer, sheet, ...(page.state.cold ? { cold: true } : {}) });
 }
 
@@ -273,8 +282,11 @@ export function roomSheetTo(sheet: string): void {
  *  shortcut: §6 has × and the scrim close the drawer as well; AT-12 wants Escape back on Room ›, and the sheet can't
  *  tell them apart, so all three go back to the drawer until the spec settles. */
 export function closeRoomSheet(): void {
+	// A cold Room sheet over Now (`/now?room=1`) leaves Now on its entry.
+	// Later sheets over it push entries of their own, and a reload doesn't reopen it.
+	if (page.state.cold && !page.state.drawer && onNowPage()) replaceState('/now', {});
 	// A cold wide Room sheet has no drawer under it (#3522): closing it closes the overlay, home.
-	if (page.state.cold && !page.state.drawer) closeOverlay();
+	else if (page.state.cold && !page.state.drawer) closeOverlay();
 	else if (page.state.cold) replaceState('', { drawer: page.state.drawer ?? 'song', cold: true });
 	else if (page.state.sheet) history.back();
 }

@@ -18,10 +18,10 @@ const LINE_ROW = '[data-region="line"] [data-line-row]';
 import { sendPlayerCommand, serverPlayback } from './audio-probe-support';
 import { en } from '$lib/copy/en';
 
-/** The ⋯ on this phone's one pick, in The line's Mine view (G-21): the pill opens the line, then Mine. */
+/** The ⋯ on this phone's one pick, in The line's Mine view (G-21): the pill's handle opens the line, then Mine. */
 async function mineMenu(page: Page): Promise<void> {
 	await page.goto('/');
-	await page.locator('[data-region="nowbar"] .open').click();
+	await page.locator('[data-region="nowbar"] .handle').click();
 	const line = page.locator('[data-region="line"]');
 	await line.getByRole('button', { name: en.line.mine(1) }).click();
 	await line.locator('[data-line-row] button.more').first().click();

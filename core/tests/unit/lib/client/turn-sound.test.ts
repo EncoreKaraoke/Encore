@@ -3,7 +3,16 @@ import { describe, expect, test } from 'bun:test';
 import type { Now, RoomOp } from '$lib/contract';
 import type { RunOptions } from '$lib/party/ops';
 import { t } from '$lib/copy';
-import { KEY_TOAST_MS, keyLanding, setGuide, setKey, settledKey } from '$lib/client/turn/sound';
+import {
+	KEY_TOAST_MS,
+	SOUND_UNDO_MS,
+	extendRun,
+	guideWord,
+	keyLanding,
+	setGuide,
+	setKey,
+	settledKey
+} from '$lib/client/turn/sound';
 
 const now = () => ({ turnId: 't1', keyShift: 0, guideLevel: 1 }) as Now;
 function runner() {
@@ -105,4 +114,32 @@ describe('setGuide', () => {
 		sent[0]!.undo?.();
 		expect(n.guideLevel).toBe(1);
 	});
+	test("passes the caller's options along: Now's toast and Undo on someone else's song", () => {
+		const { sent, run } = runner();
+		const inverse: RoomOp = { op: 'play.guide', turnId: 't1', level: 1 };
+		setGuide(now(), 0, run, { message: 'Guide off for Theo', inverse });
+		expect(sent[0]!.o.message).toBe('Guide off for Theo');
+		expect(sent[0]!.o.inverse).toEqual(inverse);
+		expect(sent[0]!.o.apply).toBeDefined();
+	});
+});
+
+describe('extendRun (#5674, DL-BLD-184)', () => {
+	test("a run of taps on one turn keeps Undo's value from before the run, while its toast is up", () => {
+		const a = extendRun(null, 't1', 0, 1_000);
+		expect(a).toEqual({ turnId: 't1', before: 0, until: 1_000 + SOUND_UNDO_MS });
+		const b = extendRun(a, 't1', -1, 2_000);
+		expect(b).toEqual({ turnId: 't1', before: 0, until: 2_000 + SOUND_UNDO_MS });
+	});
+	test('a new turn, or a tap after the toast is gone, starts a new run', () => {
+		const a = extendRun(null, 't1', 0, 1_000);
+		expect(extendRun(a, 't2', 2, 2_000).before).toBe(2);
+		expect(extendRun(a, 't1', 3, 1_000 + SOUND_UNDO_MS).before).toBe(3);
+	});
+});
+
+test('guideWord says the level as the toast does: off, low or full', () => {
+	expect([guideWord(0), guideWord(0.35), guideWord(1), guideWord(null)]).toEqual(['off', 'low', 'full', 'off']);
+	expect(t.toast.soundFor.guide(guideWord(0.5), 'Theo')).toBe('Guide low for Theo');
+	expect(t.toast.soundFor.key(t.turn.key.value(-1), 'Theo')).toBe('Key −1 for Theo');
 });

@@ -4,7 +4,7 @@
 // API, a cut. SvelteKit keeps the scroll of the page under; focus goes to the pushed page's title, and on the way back
 // to the link that pushed it.
 import { onMount, tick } from 'svelte';
-import { afterNavigate, onNavigate } from '$app/navigation';
+import { afterNavigate, goto, onNavigate } from '$app/navigation';
 import { motion } from '$lib/design/motion';
 import { focusPageHeading } from '$lib/components/enc/page-heading';
 import { moveOf, type Move } from './move';
@@ -18,6 +18,13 @@ const pushed = new Set<string>();
 let clicked: string | null = null;
 let last: { move: Move; from: string } | null = null;
 let moves = 0;
+
+/** Push `href` from a control that isn't a `data-push` link: the mini-player's pill opens Now (ENC-NGNOW-001). */
+export function pushTo(href: string): void {
+	clicked = key(new URL(href, location.href));
+	// eslint-disable-next-line svelte/no-navigation-without-resolve -- `href` is a resolved path the caller passes
+	void goto(href);
+}
 
 /** For the layout every pushed page sits in: once, so the transition and its focus follow every push and Back. */
 export function usePushTransition(): void {

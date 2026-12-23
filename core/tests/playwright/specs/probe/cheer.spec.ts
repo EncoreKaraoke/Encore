@@ -41,9 +41,9 @@ async function room(world: World, fan = 'Fay') {
 	return { worker, zed, fay, reacts };
 }
 
-/** Open the drawer from the pill: someone not in the line lands on the song card at /now. */
+/** Open the drawer from the pill's handle: someone not in the line lands on the song card at /now. */
 async function openCard(page: Page) {
-	await page.locator('[data-region="nowbar"] .open').click();
+	await page.locator('[data-region="nowbar"] .handle').click();
 	await expect(page).toHaveURL(/\/now$/);
 	await expect(page.locator(CARD)).toBeVisible();
 }
