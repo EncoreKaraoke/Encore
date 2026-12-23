@@ -3851,6 +3851,11 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   All of them anchor on core's time, the page's
   `serverClock` (`positionAt` is stamped on core's clock), and when its offset moves the player goes back to the
   room's playhead if the song is off it, so a TV whose own clock is off still plays in place.
+- **The song's end:** a stopped clock holds where the song stopped, and past the song's length the stage stays in
+  its outro, so no line is lit again in the power-down before T-03. Before #6086 the clock went to 0 and the stage lit
+  the first line for a frame, then the last line again until T-03. That was up to a quarter of the copy probe's line
+  gap. The probe allows a copy at 4x CPU 150 ms to T-03, not 100: it gets the scene in the same delta as the TV, but
+  renders the swap at a quarter speed.
 - **Stalls:** a wait over 1 s shows Catching up (cleared after 1 s of play). At the shared watchdog's retry time the
   file is reloaded at the room's playhead; only at its fail time is the song reported `failed`. Telemetry goes out
   as `tv:telemetry` frames. A `play()` the browser refuses while the page's AudioContext is suspended (no gesture
