@@ -167,8 +167,8 @@ test.describe('previewed', () => {
 	}) => {
 		const fay = await world.openPhone('Fay');
 		await fay.setViewportSize({ width: 1280, height: 800 });
-		await fay.goto('/');
-		await fay.getByRole('button', { name: 'Line and controls' }).click();
+		// A cold `/now` opens the panel: the band's song grows Now in place instead (ENC-NGW-003).
+		await fay.goto('/now');
 		const panel = fay.locator('aside[data-region="side-panel"]');
 		await expect(panel).toBeVisible();
 		const row = panel.locator('[data-region="room-row"]').getByRole('button', { name: /^Room/ });

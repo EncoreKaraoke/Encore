@@ -138,9 +138,13 @@ for (const size of SIZES)
 		test('flow 15: the map → Now bar → the drawer’s Room sheet → Room settings', async ({ world }) => {
 			const page = await phone(world, 'Sam');
 			await page.goto('/');
-			// The phone's pill pushes Now and the wide one opens the panel; both have the Room row.
-			await page.locator('[data-region="nowbar"] .open').click();
-			await page.locator('[data-room-row]').click();
+			// The phone's pill pushes Now, which has the Room row; the canvas's Room is the top band's (ENC-NGW-003's Now
+			// in place has none).
+			if (size.width > 600) await page.locator('[data-region="top-band"] .room').click();
+			else {
+				await page.locator('[data-region="nowbar"] .open').click();
+				await page.locator('[data-room-row]').click();
+			}
 			const sheet = page.locator('[data-room-sheet]');
 			await expect(sheet).toBeVisible();
 			await sheet.getByRole('link', { name: new RegExp(`^${en.room.hub.title}`) }).click();
