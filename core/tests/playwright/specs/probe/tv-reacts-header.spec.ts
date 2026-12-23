@@ -30,8 +30,7 @@ async function startSampling(tv: Page): Promise<void> {
 		w.__added = 0;
 		w.__t0 = performance.now();
 		new MutationObserver((ms) => {
-			for (const m of ms)
-				for (const n of m.addedNodes) if (n instanceof Element && n.matches('.cheer')) w.__added++;
+			for (const m of ms) for (const n of m.addedNodes) if (n instanceof Element && n.matches('.cheer')) w.__added++;
 		}).observe(document.querySelector(q)!, { childList: true, subtree: true });
 		setInterval(() => {
 			const col = document.querySelector(q)!;
@@ -100,16 +99,27 @@ test('AT-TV-13 and AT-TV-14: one cheer rises, holds lit 2 s and settles; 12 quic
 		expect(counts.at(-1)).toBe(12);
 		expect(counts).toEqual([...counts].sort((a, b) => a - b));
 		// Lit from x10: no sample under x10 is lit once the combo runs, and x10 and on are lit until it ends.
-		expect(showing.filter((s) => s.combo >= 2 && s.combo < 10 && s.lit), 'lit under x10').toEqual([]);
+		expect(
+			showing.filter((s) => s.combo >= 2 && s.combo < 10 && s.lit),
+			'lit under x10'
+		).toEqual([]);
 		const tenOn = showing.filter((s) => s.combo >= 10);
 		expect(tenOn[0]?.lit, 'x10 is not lit').toBe(true);
 		expect(showing.at(-1)!.lit, 'the combo is still lit 2 s after its last tap').toBe(false);
 		// The column's box never moves, and the entry stays inside it.
 		const col = run[0]!.column;
-		expect(run.filter((s) => JSON.stringify(s.column) !== JSON.stringify(col)), 'the column moved').toEqual([]);
-		expect(showing.filter((s) => s.right! > col.l + col.w + 0.5), 'the entry ran out of its column').toEqual([]);
+		expect(
+			run.filter((s) => JSON.stringify(s.column) !== JSON.stringify(col)),
+			'the column moved'
+		).toEqual([]);
+		expect(
+			showing.filter((s) => s.right! > col.l + col.w + 0.5),
+			'the entry ran out of its column'
+		).toEqual([]);
 
-		test.info().attach('samples.json', { body: JSON.stringify([...one, ...run]), contentType: 'application/json' });
+		await test
+			.info()
+			.attach('samples.json', { body: JSON.stringify([...one, ...run]), contentType: 'application/json' });
 	} finally {
 		await worker.stop();
 	}
