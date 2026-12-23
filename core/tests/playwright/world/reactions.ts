@@ -9,8 +9,8 @@ import { queueReady, transportTap } from './actors';
 import type { World } from './fixtures';
 import type { Cheers, Delta } from '$lib/contract/state';
 
-/** Taps each phone fires in a burst, three times the bucket. */
-const TAPS_PER_PHONE = 9;
+/** Taps each phone fires in a burst: more than the lane's newest 8, all taken, as cheers are unlimited (NEW-08). */
+export const TAPS_PER_PHONE = 9;
 
 async function processSong(world: World, page: Page, query: string): Promise<void> {
 	const track = await world.awaitDemoTrack(query);
@@ -132,9 +132,9 @@ export async function stage(world: World, fanCount: number) {
 }
 
 /** Every phone at once, every kind in turn, in one synchronous loop each: a tap per Playwright round trip would
- *  spread the burst across refills and blur what the bucket bound is measuring. Sent as D-06's `react` cmd on a
- *  socket of each phone's own, past the drawer card's own 5-in-3 s rest (G-27, `cheer.spec.ts`), so what is measured
- *  is the server's bucket and the TV's lane. Resolves once the server has answered every tap, with how many it took
+ *  spread the burst across the server's per-second ticks. Sent as D-06's `react` cmd on a socket of each phone's own,
+ *  past the drawer card's own 5-in-3 s rest (G-27, `cheer.spec.ts`), so what is measured is the server and the TV's
+ *  lane. Resolves once the server has answered every tap, with how many it took
  *  (acked) across all phones. */
 export async function burst(fans: Page[]): Promise<number> {
 	const taken = await Promise.all(

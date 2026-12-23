@@ -299,16 +299,30 @@ export type TvStatus = 'ok' | 'reconnecting' | 'none';
  *  can't, but a worker makes the key ahead, so On deck's key is heard from the song's start. `off`: neither. */
 export type KeyChange = 'live' | 'made' | 'off';
 
+/** NEW-08: one person's cheers for the song so far, each op's `n` counted; `at` is their newest. */
+export interface CheerSender {
+	by: PersonRef;
+	firstName: string;
+	n: number;
+	at: string;
+}
+
 export interface Cheers {
 	people: number;
 	cheering: string[];
 	/** The newest reaction bursts, oldest first, at most 8. */
 	recent: ReactionBurst[];
+	/** NEW-08: the song's cheers so far, every `n` counted, as of the server's last once-a-second count. */
+	total?: number;
+	/** NEW-08: `total` by kind. */
+	kinds?: Partial<Record<ReactionKind, number>>;
+	/** NEW-08: `total` by person, newest last (the TV's combos). */
+	senders?: CheerSender[];
 }
 
 /** The cheers a phone is sent (#4308): its bursts without `by`, which only the TV's lane reads (`roomReactionOf`
- *  takes `kind` and `at`). */
-export interface PhoneCheers extends Omit<Cheers, 'recent'> {
+ *  takes `kind` and `at`), and no one's own count. */
+export interface PhoneCheers extends Omit<Cheers, 'recent' | 'senders'> {
 	recent: Pick<ReactionBurst, 'kind' | 'at'>[];
 }
 
@@ -454,6 +468,8 @@ export interface TvLastSong {
 	/** True: no "Nice one" (R4C-11). */
 	skipped: boolean;
 	endedAt: string;
+	/** NEW-08: the song's cheer total, for Between's burst; absent with none. */
+	cheers?: number;
 }
 
 /** T-05 step rows. `job` is the key the TV maps to its own copy; `name` is the server's label for a step it has none for. */
