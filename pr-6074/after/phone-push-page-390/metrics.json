@@ -1,0 +1,27 @@
+{
+  "row": "phone-push-page-390",
+  "what": "ENC-NGF-003 push and Back at 390x844: translateX of the View Transition's new and old page, sampled every frame (getComputedStyle on ::view-transition-new/old(root)), ms from the click",
+  "duration": "--enc-motion-duration-ui (320 ms), --enc-motion-easing-out",
+  "push": [
+    [123, 390, 0],
+    [156, 191.5, -59.5],
+    [189, 91.1, -89.7],
+    [222, 43.9, -103.8],
+    [256, 20.8, -110.8],
+    [289, 9.3, -114.2],
+    [322, 3.7, -115.9],
+    [372, 0.6, -116.8],
+    [456, 0, -117]
+  ],
+  "back": [
+    [124, -82.9, 113.5],
+    [190, -27.4, 298.8],
+    [224, -9.1, 359.7],
+    [282, -2.8, 380.7],
+    [324, -0.7, 387.8],
+    [374, -0.1, 389.8],
+    [424, 0, 390]
+  ],
+  "columns": ["ms", "new page x px", "old page x px"],
+  "reading": "Push: the pushed page comes in from 390 px (100%) to 0 while the page under moves to -117 px (30% of 390). Back: the page under comes back from -117 to 0 and the pushed page goes off to 390. Both ease out."
+}
