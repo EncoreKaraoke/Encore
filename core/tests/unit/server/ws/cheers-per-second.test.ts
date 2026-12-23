@@ -133,6 +133,9 @@ function onStage(turnId: string): void {
 	const app = getApp();
 	if (!star) star = app.singers.create('Star', 1, app.now(), app.activeRoomId);
 	app.rooms.start(app.activeRoomId, app.now());
+	// Phases by hand, so the phase clock never turns the night (peak from 22:00 local) and the song's end shows
+	// Between with its `last`, not a phase card, whatever the hour the suite runs at.
+	app.phases.setMode('manual', { singerId: star.id });
 	app.state.hydrate(
 		[{ id: turnId, singerId: star.id, mediaId: 'm1', status: 'playing', rotationSeq: 0, addedAt: 0 }],
 		null
