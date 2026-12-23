@@ -204,7 +204,14 @@ export const search = {
 	error: "Search didn't load.",
 	onlineError: "Can't search online right now. Showing songs here only.",
 	// C-14 §5 offline: the online part's place.
-	onlineOffline: 'Online search needs a connection'
+	onlineOffline: 'Online search needs a connection',
+	// ── NG-059, NG-060 · the next-gen song row (search.md §5, §6) ──
+	row: {
+		add: 'Add to the line',
+		inLine: 'In the line',
+		banned: 'banned here',
+		menu: 'Song menu'
+	}
 } as const;
 
 // ── G-06 §12 · The banned-song popup (D-49); a custom ban's headline is the server's pool, not copy ──

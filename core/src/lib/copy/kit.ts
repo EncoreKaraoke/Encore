@@ -4,6 +4,7 @@ import type { CheckWords } from '$lib/components/enc/checks/words';
 import type { LineRowWords } from '$lib/components/enc/line-row/words';
 import type { QrWords } from '$lib/components/enc/qr/qr';
 import type { SlotWords } from '$lib/components/enc/singer/singer';
+import type { SongRowWords } from '$lib/components/enc/song-row/words';
 import type { KitWords } from '$lib/components/enc/kit-words';
 import { t } from './index';
 import { errorCopy } from './errors';
@@ -18,6 +19,8 @@ export const CHECK_WORDS: CheckWords = {
 export const QR_WORDS: QrWords = { ...t.qr, added: t.song.add.done };
 
 export const SLOT_WORDS: SlotWords = { ...t.join.colour, taken: t.you.name.slotTaken };
+
+export const SONG_ROW_WORDS: SongRowWords = { ...t.search.row, reveal: t.song.addLabel };
 
 /** The words the shells hand the kit through context (`setKitWords`), for parts inside composite rows. */
 export const KIT_WORDS: KitWords = {
