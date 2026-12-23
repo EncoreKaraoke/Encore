@@ -212,6 +212,8 @@
 		gap: var(--enc-space-sm);
 		flex: 1 1 auto;
 		min-width: 0;
+		/* A tap target with no art beside it too ("Nobody's singing"). */
+		min-height: var(--enc-size-tap);
 		padding: 0;
 		border: 0;
 		background: none;
