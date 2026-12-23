@@ -57,7 +57,7 @@ async function at(
 
 /** The drawer at The line, from the Now bar's pill. */
 async function openLine(page: Page): Promise<void> {
-	if (!(await page.locator(LINE).isVisible())) await page.locator('[data-region="nowbar"] .open').click(QUICK);
+	if (!(await page.locator(LINE).isVisible())) await page.locator('[data-region="nowbar"] .handle').click(QUICK);
 	await expectScreen(page, 'G-20');
 }
 const view = (page: Page, name: string) => page.locator(LINE).getByRole('button', { name, exact: true });
@@ -75,13 +75,13 @@ test('Flow 04 · tap the Now bar pill → the drawer at The line, Everyone, your
 	});
 });
 
-test('Flow 04 · #5157: Escape closes the drawer; focus goes back to the pill, or opened cold, to home’s heading', async ({
+test('Flow 04 · #5157: Escape closes the drawer and focus goes back to the pill; cold, Now’s ⌄ goes home', async ({
 	room
 }) => {
 	const page = await samLooks(room);
 	const drawer = page.locator('[data-drawer]');
 	await at(room, 'theo', undefined, async () => {
-		const pill = page.locator('[data-region="nowbar"] .open');
+		const pill = page.locator('[data-region="nowbar"] .handle');
 		await pill.focus(QUICK);
 		await page.keyboard.press('Enter');
 		await expect(drawer).toBeVisible(QUICK);
@@ -89,13 +89,14 @@ test('Flow 04 · #5157: Escape closes the drawer; focus goes back to the pill, o
 		await expect(drawer).toBeHidden(QUICK);
 		await expect(pill).toBeFocused(QUICK);
 	});
+	// Cold, a phone's `/now` is the Now page (ENC-NGNOW-001), not the drawer: its ⌄ replaces it with home.
 	await page.goto('/now');
 	await at(room, 'theo', undefined, async () => {
-		if (!(await drawer.isVisible())) await page.goto('/now');
-		await expect(drawer).toBeVisible({ timeout: 10_000 });
-		await page.keyboard.press('Escape');
+		const now = page.locator('[data-region="now-page"]');
+		if (!(await now.isVisible())) await page.goto('/now');
+		await expect(now).toBeVisible({ timeout: 10_000 });
+		await now.getByRole('button', { name: en.state.close }).click();
 		await expect(page).toHaveURL(/\/(\?|$)/, QUICK);
-		await expect(page.locator('main h1, h1').first()).toBeFocused(QUICK);
 	});
 });
 

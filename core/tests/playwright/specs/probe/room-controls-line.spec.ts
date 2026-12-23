@@ -45,7 +45,7 @@ const rowOf = (page: Page, name: string) => rows(page).filter({ has: page.locato
 
 async function openLine(page: Page) {
 	await page.goto('/');
-	await page.locator('[data-region="nowbar"] .open').click();
+	await page.locator('[data-region="nowbar"] .handle').click();
 	await expect(page.locator(LINE)).toBeVisible();
 	// Yan, Sam, Xi, then Sam's second song under Round 2 (#5675).
 	await expect(rows(page)).toHaveCount(4);

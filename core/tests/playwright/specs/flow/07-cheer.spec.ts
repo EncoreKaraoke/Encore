@@ -50,9 +50,9 @@ async function zedOnStage(fay: Page) {
 	return (kind: string) => ({ op: 'react', turnId, kind });
 }
 
-/** The pill opens the drawer: someone not in the line lands on the song card at /now. */
+/** The pill's handle opens the drawer: someone not in the line lands on the song card at /now. */
 async function openCard(page: Page) {
-	await page.locator(`${BAR} .open`).click();
+	await page.locator(`${BAR} .handle`).click();
 	await expect(page).toHaveURL(/\/now$/);
 	// G-18's drawer shell, open over the page.
 	await expect(page.locator('[data-drawer]')).toBeVisible();
@@ -229,8 +229,8 @@ test('G-27-AT-11 (R3-05): opened from the pill at The line, a cheer wave pulses 
 	await page.setViewportSize(PHONE);
 	const seen = await countPulses(page);
 	await page.reload();
-	// Sam is in the line, so the pill opens the drawer at The line, its song card and reactions above it.
-	await page.locator(`${BAR} .open`).click();
+	// Sam is in the line, so the pill's handle opens the drawer at The line, its song card and reactions above it.
+	await page.locator(`${BAR} .handle`).click();
 	await expect(page).toHaveURL(/\/line$/);
 	await expect(page.locator(RX)).toBeVisible();
 	// The wave, loaded after the page's own load (a `?at=` load serves the moment again, without it).

@@ -132,8 +132,8 @@ test('a toast fired just before a page change still shows on the next page', asy
 	try {
 		const host = await samOnDiscover(world);
 		await add(host);
-		// A client-side page change before the toast: the Now bar's pill opens the drawer (G-18), at /now or /line.
-		await host.locator('[data-region="nowbar"] .open').click();
+		// A client-side page change before the toast: the Now bar pill's handle opens the drawer (G-18), at /now or /line.
+		await host.locator('[data-region="nowbar"] .handle').click();
 		await expect(host).toHaveURL(/\/(now|line)$/);
 		await expect(toast(host).getByText(ADDED)).toBeVisible({ timeout: 5000 });
 	} finally {
