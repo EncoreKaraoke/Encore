@@ -65,7 +65,7 @@ test.describe('the shell', () => {
 	test('AR-08: a sheet module loads only when it opens', async ({ world }) => {
 		const page = await world.openPhone('Bo');
 		await page.goto('/you');
-		await page.locator('[data-region="nowbar"] .open').click();
+		await page.locator('[data-region="nowbar"] .handle').click();
 		const room = page.locator('[data-room-row]');
 		await expect(room).toBeVisible();
 		await page.waitForLoadState('networkidle');
@@ -137,7 +137,7 @@ test.describe('the shell', () => {
 			.first()
 			.click();
 		await expect(page.locator(YOU)).toBeVisible();
-		await page.locator('[data-region="nowbar"] .open').click();
+		await page.locator('[data-region="nowbar"] .handle').click();
 		const room = page.locator('[data-room-row]');
 		await expect(room).toBeVisible();
 		await page.waitForLoadState('networkidle');

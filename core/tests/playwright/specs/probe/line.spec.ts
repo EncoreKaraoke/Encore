@@ -63,10 +63,10 @@ async function openMore(page: Page, i: number) {
 	await expect(more(page, i)).toHaveAttribute('aria-expanded', 'true');
 }
 
-/** From Discover, the pill opens the drawer at The line (Sam is in it). */
+/** From Discover, the pill's handle opens the drawer at The line (Sam is in it). */
 async function openLine(page: Page) {
 	await page.goto('/');
-	await page.locator('[data-region="nowbar"] .open').click();
+	await page.locator('[data-region="nowbar"] .handle').click();
 	await expect(page).toHaveURL(/\/line$/);
 	await expect(page.locator(LINE)).toBeVisible();
 }

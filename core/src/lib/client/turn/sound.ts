@@ -4,6 +4,7 @@
 import type { Now, RoomOp } from '$lib/contract';
 import type { RunOptions } from '$lib/party/ops';
 import { t } from '$lib/copy';
+import { guideName } from './turnState';
 
 type Run = (op: RoomOp, o: RunOptions) => unknown;
 type Toast = (message: string, durationMs: number) => void;
@@ -56,10 +57,29 @@ export function settledKey(send: () => void, ms = KEY_TAP_SETTLE_MS): { tap(): v
 	};
 }
 
-export function setGuide(now: Now, level: number, run: Run): void {
+export function setGuide(now: Now, level: number, run: Run, o: RunOptions = {}): void {
 	const before = now.guideLevel;
 	run(
 		{ op: 'play.guide', turnId: now.turnId, level },
-		{ apply: () => ((now.guideLevel = level), () => (now.guideLevel = before)) }
+		{ apply: () => ((now.guideLevel = level), () => (now.guideLevel = before)), ...o }
 	);
 }
+
+/** #5674 (DL-BLD-184): how long "Key −1 for Theo" stays up with its Undo. */
+export const SOUND_UNDO_MS = 5_000;
+
+/** One person's run of changes to one turn's key or guide from Now. Its Undo goes back to `before`, the value ahead of
+ *  the run; another change on the same turn while the run's toast is up extends it. */
+export interface SoundRun {
+	turnId: string;
+	before: number;
+	until: number;
+}
+
+export function extendRun(run: SoundRun | null, turnId: string, before: number, at: number): SoundRun {
+	const same = !!run && run.turnId === turnId && at < run.until;
+	return { turnId, before: same ? run.before : before, until: at + SOUND_UNDO_MS };
+}
+
+/** The guide level a toast says, lower-case: off, low or full. */
+export const guideWord = (level: number | null): string => t.turn.guide[guideName(level)].toLowerCase();

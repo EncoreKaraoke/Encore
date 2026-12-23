@@ -19,7 +19,8 @@ const ar = adminEn.admin.rooms;
 
 const QUICK = { timeout: 5_000 };
 const VIEWPORTS = { phone: { width: 390, height: 844 }, wide: { width: 1280, height: 800 } };
-const DRAWER = '[data-drawer]';
+// `/now` is the Now page on a phone (ENC-NGNOW-001) and the drawer's side panel wide: the song card is in either.
+const DRAWER = '[data-drawer], [data-region="now-page"]';
 
 type Op = { op: string; [k: string]: unknown };
 /** Every `cmd` op the page sends from now on, read off its socket (kept across reloads). */

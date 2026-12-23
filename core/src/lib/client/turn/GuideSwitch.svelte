@@ -1,5 +1,6 @@
 <!-- C8 Guide switch (02 C8, G-23, G-26): Off / Low / Full as one single-choice toggle group, pressed in the late
-  lilac. There is no "nothing selected": tapping the pressed option keeps it. Client-only (AR-06). The screen names
+  lilac. There is no "nothing selected": tapping the pressed option keeps it (and, with `onlevel`, snaps an
+  in-between level to it). Client-only (AR-06). The screen names
   the group, e.g. with aria-labelledby on its own heading. With `onlevel`, a ⋯ beside the group opens a fine level
   slider under it (#5489, owner ruling: the quick choices stay, the power option sits one tap away). -->
 <script lang="ts">
@@ -9,6 +10,7 @@
 	import FieldSlider from '$lib/ui/FieldSlider.svelte';
 	import { t } from '$lib/copy';
 	import { tapOfflineSoon } from '$lib/components/enc/disclosure/tap-offline';
+	import { GUIDE_LEVEL } from './deck';
 
 	type Guide = 'off' | 'low' | 'full';
 	interface Props {
@@ -60,14 +62,17 @@
 	}
 	const OPTIONS: Guide[] = ['off', 'low', 'full'];
 	// The group's own copy of the value, so a tap on the pressed option (which empties a single group) can be undone;
-	// a new value from outside resets it.
+	// a new value from outside resets it. With the fine level, that tap snaps an in-between level (35 %) to the
+	// option's own (AT-NOW-04), so it is sent again unless the level is already the option's.
 	let shown = $derived<string>(value);
 	function picked(v: string) {
 		if (offline) {
 			shown = value;
 			tapOfflineSoon();
-		} else if (!v) shown = value;
-		else if (v !== value) onchange(v as Guide);
+		} else if (!v) {
+			shown = value;
+			if (onlevel && level !== null && level !== GUIDE_LEVEL[value]) onchange(value);
+		} else if (v !== value) onchange(v as Guide);
 	}
 	// Disabled swaps surfaces rather than fading (as C8 does): opacity drops the pressed label under 3 : 1.
 	// The weight as `font-(--…)`: ToggleGroup.Item's cn() reads a weight name it does not know (`font-regular`) as a family and drops `font-sign` for it.

@@ -74,7 +74,7 @@ test('the playing song key is the room’s sound control: open, then locked by t
 
 		// Theo's phone: no key or guide control anywhere, nor on the drawer's song card. Maya's sheet has both, live.
 		await expect(theo.getByRole('button', { name: TUNING })).toHaveCount(0);
-		await theo.locator('[data-region="nowbar"] .open').click();
+		await theo.locator('[data-region="nowbar"] .handle').click();
 		await expect(theo.locator('[data-region="song-card"]')).toBeVisible();
 		await expect(theo.getByRole('button', { name: TUNING })).toHaveCount(0);
 		await expect(theo.locator(SHEET)).toHaveCount(0);

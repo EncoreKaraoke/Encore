@@ -11,5 +11,11 @@ export const wide = {
 	queueIt: 'Queue it',
 	/** The Tonight bar for a screen reader: your songs by their place in the line. */
 	tonightSr: (places: readonly number[]) =>
-		places.length ? `Your songs are ${places.join(', ')} in line` : 'None of your songs are in line'
+		places.length ? `Your songs are ${places.join(', ')} in line` : 'None of your songs are in line',
+	/** ENC-NGW-003: the band's song and its ⌃, each named for Now in place. */
+	bandSong: (title: string) => `${title}. Open Now`,
+	now: 'Now',
+	/** Under 64em the band's Guide is one pill; Now has the switch. */
+	guidePill: (level: string) => `Guide · ${level}`,
+	guideChange: (level: string) => `Guide: ${level}. Change`
 } as const;

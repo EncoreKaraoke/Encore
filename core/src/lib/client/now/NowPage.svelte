@@ -1,0 +1,66 @@
+<!-- ENC-NGNOW-001 (next-gen now.md, layout B, NG-035): Now, the page the mini-player pushes. ⌄ top-left closes it (no
+  grabber, no swipe-down: NG-023), then the song on stage as an unboxed block with its transport, and Key and Guide
+  (ENC-NGNOW-002). Until ENC-NGNOW-003 and -006 restyle them, today's reactions, The line and the Room row follow. -->
+<script lang="ts">
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import { resolve } from '$app/paths';
+	import { t } from '$lib/copy';
+	import { hasAppEntryBefore } from '$lib/client/shell/back';
+	import Back from '$lib/components/enc/icons/Back.svelte';
+	import PartyNowCard from '$lib/client/drawer/PartyNowCard.svelte';
+	import PartyLine from '$lib/client/drawer/PartyLine.svelte';
+	import PartyRoom from '$lib/client/drawer/PartyRoom.svelte';
+
+	function close() {
+		if (hasAppEntryBefore()) history.back();
+		else void goto(resolve('/'), { replaceState: true });
+	}
+</script>
+
+<main class="now" data-region="now-page">
+	<div class="top">
+		<button type="button" class="close" aria-label={t.state.close} onclick={close}><Back aria-hidden="true" /></button>
+	</div>
+	<h1 class="vh" tabindex="-1">{t.drawer.nowPlayingVh}</h1>
+	<div data-region="song-card"><PartyNowCard page /></div>
+	<div data-part="line"><PartyLine /></div>
+	<!-- The drawer's shallow `/now`, restored over this page on a reload, brings its own Room row and sheet; one sheet. -->
+	{#if !page.state.drawer}<PartyRoom />{/if}
+</main>
+
+<style>
+	/* The prototype's `.now`: the page's own padding, an `lg` between the block and what follows. */
+	.now {
+		display: grid;
+		align-content: start;
+		gap: var(--enc-space-lg);
+		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-xl);
+		min-width: 0;
+	}
+	.top {
+		display: flex;
+		min-height: var(--enc-size-tap);
+		align-items: center;
+	}
+	/* The prototype's ⌄: Back's chevron turned down, a bare 44 px target. */
+	.close {
+		appearance: none;
+		display: grid;
+		place-items: center;
+		width: var(--enc-size-tap);
+		height: var(--enc-size-tap);
+		margin-inline-start: calc(-1 * var(--enc-space-xs));
+		padding: 0;
+		border: 0;
+		border-radius: 50%;
+		background: transparent;
+		color: var(--enc-color-text-primary);
+		cursor: pointer;
+	}
+	.close :global(svg) {
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
+		transform: rotate(-90deg);
+	}
+</style>

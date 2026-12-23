@@ -87,7 +87,8 @@ test('a room song on stage keeps its People tag on the Now bar and the song card
 		await maya.goto('/now');
 		const card = maya.locator('[data-now-card]');
 		await expect(card).toContainText(/caroline/i, { timeout: 15_000 });
-		await expect(card.locator('h3').getByRole('img', { name: 'Everyone sings' })).toBeVisible();
+		// The title: the drawer card's h3, or Now's h2 on a phone (ENC-NGNOW-001).
+		await expect(card.locator(':is(h2, h3)').getByRole('img', { name: 'Everyone sings' })).toBeVisible();
 		await maya.screenshot({ path: testInfo.outputPath('room-song-card.png') });
 	} finally {
 		await worker.stop().catch(() => {});
