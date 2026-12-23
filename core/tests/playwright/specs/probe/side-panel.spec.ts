@@ -34,6 +34,8 @@ test.describe('previewed', () => {
 		await page.setViewportSize({ width: 1280, height: 800 });
 		await openPanel(page);
 		await expect(page.locator(PANEL)).toBeVisible();
+		// The panel itself adds no history entry: only the moves below do (AT-08).
+		const before = await depth(page);
 		// The centre ends at the panel's edge, which takes the Line pane's place; no scrim, nothing inert. Measured once
 		// its slide-in is done.
 		await page.locator(PANEL).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
@@ -58,15 +60,18 @@ test.describe('previewed', () => {
 		await toYou(page);
 		await expect(page).toHaveURL(/\/you$/);
 		await expect(page.locator(PANEL)).toBeVisible();
+		expect(await depth(page)).toBe(before + 1);
 
-		// × closes it, and the Line pane is back; Esc closes it too.
+		// × closes it, and the Line pane is back; Esc closes it too. Neither adds an entry.
 		await page.getByRole('button', { name: 'Close the side panel' }).click();
 		await expect(page.locator(PANEL)).toHaveCount(0);
 		await expect(page.locator(PANE)).toBeVisible();
+		expect(await depth(page)).toBe(before + 1);
 		await openPanel(page);
 		await expect(page.locator(PANEL)).toBeVisible();
 		await page.keyboard.press('Escape');
 		await expect(page.locator(PANEL)).toHaveCount(0);
+		expect(await depth(page)).toBe(before + 2);
 	});
 
 	test('WIDE decision 9: crossing 37.5em with it open keeps it open, as the drawer and back', async ({ world }) => {

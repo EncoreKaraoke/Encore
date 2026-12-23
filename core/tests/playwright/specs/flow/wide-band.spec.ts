@@ -61,6 +61,29 @@ test('AT-W-09: the song or ⌃ grows Now in place; the Line stays and the route 
 	expect(new URL(page.url()).pathname).toBe('/');
 });
 
+// Committed baselines, checked against r6 `spot-rest`, `spot-now` and `spot-now-restart` in the PR that changes them.
+// The progress lines and the time left move with the song, so they are masked.
+test('the band (one row at 1180, two at 820) and Now in place match their baselines', async ({ world }) => {
+	const page = await world.openPhone('Sam');
+	await open(page, 1180, 820);
+	const band = page.locator(BAND);
+	const shot = { animations: 'disabled' as const, mask: [page.locator(`${BAND} .bprog`)] };
+	await expect(band).toHaveScreenshot('band-1180x820.png', shot);
+	await page.setViewportSize({ width: 820, height: 1180 });
+	await expect(band.getByRole('button', { name: 'Guide: Low. Change' })).toBeVisible();
+	await expect(band).toHaveScreenshot('band-820x1180.png', shot);
+
+	await page.setViewportSize({ width: 1180, height: 820 });
+	await song(page).click();
+	const nowv = page.locator(NOWV);
+	await expect(nowv.getByRole('button', { name: 'Close' })).toBeFocused();
+	const moving = { animations: 'disabled' as const, mask: [nowv.locator('.prog'), nowv.locator('.time')] };
+	await expect(page).toHaveScreenshot('now-in-place-1180x820.png', moving);
+	await nowv.getByRole('button', { name: 'Restart' }).click();
+	await expect(nowv.getByRole('group', { name: 'Restart' })).toBeVisible();
+	await expect(page).toHaveScreenshot('now-in-place-restart-1180x820.png', moving);
+});
+
 test('AT-W-10: Escape closes Now with focus back on the band; Restart asks under the transport', async ({ world }) => {
 	const page = await world.openPhone('Sam');
 	await open(page, 1180, 820);

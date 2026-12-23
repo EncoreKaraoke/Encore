@@ -20,8 +20,11 @@
 	});
 
 	function onkeydown(e: KeyboardEvent) {
-		// A sheet over Now (Report, Locked) takes its own Escape and Tab.
-		if (page.state.sheet || !el) return;
+		// A sheet over Now (Report, Locked) takes its own Escape and Tab; so does a menu that took it (a Line row's ⋯),
+		// or a control outside Now that has the focus.
+		if (page.state.sheet || !el || e.defaultPrevented) return;
+		const at = document.activeElement;
+		if (at && at !== document.body && !el.contains(at)) return;
 		if (e.key === 'Escape') {
 			e.preventDefault();
 			return closeNowInPlace();
