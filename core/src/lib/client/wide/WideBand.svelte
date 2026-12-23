@@ -131,7 +131,7 @@
 >
 	{#if frac !== null && shape !== 'up'}<i class="bprog" style:--p={frac.toFixed(3)} aria-hidden="true"></i>{/if}
 	{#if turnHead(shape) || asking}
-		<WideTurn shape={shape} screen={screen} asking={asking} startsIn={p.startsInSec} onkeep={() => (asking = false)}>
+		<WideTurn shape={shape} screen={screen} asking={asking} onkeep={() => (asking = false)}>
 			{#if shape === 'up' && !asking}<div class="bctl">{@render sound()}</div>{/if}
 		</WideTurn>
 	{:else}

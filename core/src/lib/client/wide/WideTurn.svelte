@@ -4,7 +4,8 @@
   `play.end-mine` (asked in the band, not a sheet), Try again is `turn.retry` (or a remake when the song can't be
   made). The head opens Now in place, as the band's song does. -->
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
+	import { countdownFor } from '$lib/client/turn/countdown';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
@@ -26,7 +27,6 @@
 		shape,
 		screen,
 		asking = false,
-		startsIn,
 		onkeep,
 		children
 	}: {
@@ -36,7 +36,6 @@
 		screen: TurnScreen;
 		/** Singing's Skip asked: "End <song>? · It still counts", Keep singing / End it. */
 		asking?: boolean;
-		startsIn?: number | undefined;
 		onkeep: () => void;
 	} = $props();
 
@@ -79,7 +78,31 @@
 		if (!sent) pending = null;
 	}
 
-	// You're up: Start now, not optimistic (the band changes with the `playback` delta).
+	// You're up: /turn's count for the turn (countdownFor keeps one per turn), caught up to the server's `introUntil`,
+	// and its one Start at 0. Start now is not optimistic: the band changes with the `playback` delta.
+	const count = $derived(
+		shape === 'up' && now && now.state === 'intro'
+			? countdownFor(now.turnId, party.room?.settings?.autoStartSec ?? 5)
+			: null
+	);
+	let left = $state<number | null>(null);
+	$effect(() => {
+		const c = count;
+		left = c?.left ?? null;
+		if (!c) return;
+		const catchUp = () => {
+			const until = party.now?.introUntil;
+			if (until) c.catchUp(Math.ceil((Date.parse(until) - party.serverNow()) / 1000), until);
+			left = c.left;
+		};
+		untrack(catchUp);
+		const id = setInterval(() => {
+			const due = c.step({ offline, other: screen === 'partner' || document.hidden });
+			catchUp();
+			if (due && party.connection === 'online') start();
+		}, 1_000);
+		return () => clearInterval(id);
+	});
 	function start(): void {
 		if (pending || offline) return;
 		pending = 'start';
@@ -162,7 +185,7 @@
 			case 'prep':
 				return { big: t.nowbar.youreNext, st: w.prep(deckTitle, live) };
 			case 'up':
-				return { big: t.turn.up.label, st: startsIn === undefined ? live : w.startsIn(live) };
+				return { big: t.turn.up.label, st: left === null ? live : w.startsIn(live) };
 			case 'failed':
 				return { big: w.failed, st: w.keptSpot(failTitle) };
 			default:
@@ -175,7 +198,7 @@
 <button type="button" class="bturn" data-band-song aria-label={t.wide.bandSong(head.big)} onclick={openNowInPlace}>
 	<span class="big">{head.big}</span>
 	<span class="st"
-		>{head.st}{#if shape === 'up' && !asking && startsIn !== undefined}<b>{startsIn}</b>{/if}</span
+		>{head.st}{#if shape === 'up' && !asking && left !== null}<b>{left}</b>{/if}</span
 	>
 </button>
 {@render children?.()}
