@@ -273,7 +273,7 @@
 	.two {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) auto;
-		grid-template-areas: 'song up' 'ctl ctl' 'act act';
+		grid-template-areas: 'song up' 'ctl ctl';
 		row-gap: var(--enc-space-xs);
 	}
 	.two .bsong {
@@ -303,7 +303,8 @@
 	.two > :global(.bturn) {
 		grid-area: song;
 	}
+	/* A row of its own only when there are actions: an empty named row would still take its gap. */
 	.two > :global(.bact) {
-		grid-area: act;
+		grid-column: 1 / -1;
 	}
 </style>
