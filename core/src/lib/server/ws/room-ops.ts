@@ -150,6 +150,16 @@ export function createRoomOps(room: RoomOpsRoom) {
 		const was = { entries: [...state.entries], nowTurnId: state.playback.currentEntryId, stage: state.stageTurns };
 		const result = runLineCmd(opId, op, deps, { now: app.now(), rememberedKey, rememberedGuide });
 		if (!result.ok) return refuse(ws, opId, op.op, result.code, result.detail);
+		const singerId = ws.data.singerId;
+		if (fresh && op.op === 'line.add' && op.playlistId && singerId) {
+			const owner = { singerId, personId: app.singers.byId(singerId)?.personId ?? null };
+			// The add has landed; a failed mark only leaves the list order as it was.
+			try {
+				app.playlists.markUsed(owner, op.playlistId, app.now());
+			} catch {
+				/* best effort */
+			}
+		}
 		reconcileOnReady(deps);
 		refreshMembership();
 		const plan = fresh ? undoPlanOf(op, result, was.entries, ws.data.singerId) : null;

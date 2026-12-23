@@ -49,7 +49,16 @@ export interface UndoToken {
 }
 
 export type RoomOp =
-	| { op: 'line.add'; turnId: string; songId: string; keyShift?: number; guideLevel?: number | null; partner?: DuetAsk }
+	| {
+			op: 'line.add';
+			turnId: string;
+			songId: string;
+			keyShift?: number;
+			guideLevel?: number | null;
+			partner?: DuetAsk;
+			/** NEW-07: added from this playlist of the caller's, which then sorts first. */
+			playlistId?: string;
+	  }
 	| { op: 'line.move'; turnId: string; toIndex: number }
 	| { op: 'line.move-mine'; turnId: string; toMineIndex: number }
 	| { op: 'line.remove'; turnId: string }
@@ -144,7 +153,8 @@ const OP_SHAPES: Record<RoomOp['op'], Shape> = {
 		songId: { parse: id },
 		keyShift: { parse: int, optional: true },
 		guideLevel: { parse: level, optional: true },
-		partner: { parse: duetAsk, optional: true }
+		partner: { parse: duetAsk, optional: true },
+		playlistId: { parse: id, optional: true }
 	},
 	'line.move': { ...turn, toIndex: { parse: index } },
 	'line.move-mine': { ...turn, toMineIndex: { parse: index } },

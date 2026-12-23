@@ -2609,7 +2609,9 @@ gone, and no "Saved songs" playlist is made, so a playlist exists only once some
   times) and `playlist_items` (the song's origin, `media_ref_source` and `media_ref`, a title and artist snapshot,
   a position, unique per playlist and song). Keyed on the origin, an item outlives the song's library row: it then
   shows as `gone` with its stored title and artist, `count` still includes it and `readyCount` does not.
-- **The routes.** `GET /api/me/playlists?songId=` lists yours, newest change first, each as a `PlaylistSummary`
+- **The routes.** `GET /api/me/playlists?songId=` lists yours, last used first (NEW-07, ENC-NGBE-007:
+  `last_used_at`, set when a song from the list is added to the line, from its page or by Add all; a list never used
+  sorts after, newest change first), each as a `PlaylistSummary`
   (with `containsItemId` when `songId` is given). `POST` makes one, `GET`, `PATCH` (rename) and `DELETE …/{id}` act
   on one, and `POST …/{id}/restore { undo }` undoes a delete. A name is 1–24 UTF-16 code units after trimming;
   anything else, or a malformed body, is `400 bad_request`. Every answer is the 03 §1.3 envelope.
@@ -2741,6 +2743,12 @@ shared by every admin; anything else from it is `400 bad_request`. The types are
     `q` needs 3 characters. Each hit is materialised as a `media` row, so it can be added like any song. A hit the
     library part already lists is left out, each title keeps at most 3 versions with a karaoke one first, and
     `clipped` says more existed. Every source failing is `503 offline_worker`.
+  - **Paging (NEW-04, ENC-NGBE-001):** an online answer with more to give carries `next`, an opaque cursor; the
+    same `q` with `&cursor=` returns the next page and no row of the pages before. The cursor holds each source's
+    place: YouTube Music's continuation token (each page fetched once and cached), the other sources' row offset.
+    A source that failed keeps its place, so the next page asks it again. After 4 pages, or when every source is
+    done, `next` is left out. A cursor with `part=library`, no `q`, or one that does not decode is `400`. The
+    3-versions cap and the dedupe hold within one page only.
   - More than 20 searches in 10 s from one singer is `429 rate_limited` with `Retry-After: 1`.
 - **`GET /api/songs/{mediaId}`** (G-10): the song whatever its state, `savedIn` (the caller's own playlists that hold
   it, by the song's origin), and for a song that can't be made three ready alternatives from its crate, else from the

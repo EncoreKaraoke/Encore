@@ -303,6 +303,33 @@ test('D-36: part=online materialises new hits as prep, leaves library matches ou
 	expect(await json(await find(joined(app, 'Ana'), 'halo', '&part=online'))).toMatchObject({ code: 'offline_worker' });
 });
 
+test('AT-BE-01 (ENC-NGBE-001): page 2 of "queen" online is 12 new results and a next cursor; none after the end', async () => {
+	const app = installApp();
+	const all: Hit[] = Array.from({ length: 30 }, (_, i) => ({
+		source: 'youtube',
+		sourceRef: `q${i}`,
+		title: `Queen song ${i}`,
+		durationSec: 200
+	}));
+	// A source that honours `limit`, as every real one does.
+	app.ytmusic = { kind: 'youtube', search: async (_q: string, n: number) => all.slice(0, n) } as MediaResolver;
+	app.localLibrary = undefined;
+	const me = joined(app);
+	const page = async (cursor?: string) =>
+		(await json(await find(me, 'queen', `&part=online${cursor ? `&cursor=${cursor}` : ''}`)))
+			.data as SearchOnlineResult;
+	const p1 = await page();
+	const p2 = await page(p1.next);
+	const p3 = await page(p2.next);
+	expect([p1.online.length, p2.online.length, p3.online.length]).toEqual([12, 12, 6]);
+	const ids = [...p1.online, ...p2.online, ...p3.online].map((s) => s.title);
+	expect(new Set(ids).size).toBe(30);
+	expect([typeof p1.next, typeof p2.next, p3.next]).toEqual(['string', 'string', undefined]);
+	// A cursor is online paging only, and one this server did not write is refused.
+	for (const extra of [`&part=library&cursor=${p1.next}`, '&part=online&cursor=bogus'])
+		expect(await json(await find(me, 'queen', extra))).toMatchObject({ ok: false, code: 'bad_request' });
+});
+
 test('#5160: a song still to be made carries the box’s own make time; none while the box has no rate', async () => {
 	const app = installApp([media('m1', 'Halo', 'Beyonce'), media('m4', 'Halo (live)', 'Band', false)]);
 	const tags = async (name: string) =>
