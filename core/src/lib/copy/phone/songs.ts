@@ -198,9 +198,20 @@ export const search = {
 		body: "Try the artist's name, or a crate."
 	},
 	// ── G-06 Search (§8) ──
-	recent: 'Your recent searches',
-	tonight: 'People searched tonight',
+	recent: 'Recent',
+	tonight: 'Searched tonight',
 	tryCrate: 'Or try a crate:',
+	// ── ENC-NGSR-001 · the hero's crates and Keywords (search.md §5, §6; NG-040) ──
+	inCrate: 'In a crate',
+	keywords: 'Keywords',
+	sungBefore: 'Sung before',
+	scope: {
+		crate: (name: string) => `In ${name}`,
+		remove: (what: string) => `Remove filter ${what}`,
+		crateHead: (name: string, n: number) => `${name} · ${n} ready`,
+		foundIn: (n: number, name: string) => `${n} found in ${name}`,
+		songs: (n: number) => (n === 1 ? '1 song' : `${n} songs`)
+	},
 	error: "Search didn't load.",
 	onlineError: "Can't search online right now. Showing songs here only.",
 	// C-14 §5 offline: the online part's place.

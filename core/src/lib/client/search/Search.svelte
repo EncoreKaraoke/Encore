@@ -3,7 +3,9 @@
   no-match card with the crates. Each settled query replaces the entry's URL (`?q=`), so typing adds no history and Back
   leaves Search. Add is G-05's (the tick, the toast with your place, Undo).
   A row's body opens G-10's sheet. A query settled on a banned top row opens the banned-song popup once (D-49, §12).
-  shortcut: the wide layout is phase 5. -->
+  ENC-NGSR-001 (NG-040): on a phone the header and field sit in Room's hero with the crates as scopes under the field,
+  and Keywords follow Searched tonight. A scope (a crate, a keyword, Sung before) lists its songs, and a query narrows
+  them. The canvas keeps its own layout. -->
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
 	import { browser } from '$app/environment';
@@ -12,7 +14,11 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { t } from '$lib/copy';
-	import type { CrateSummary, Song } from '$lib/party/phone-view';
+	import { songOf, type Crate, type CrateSummary, type Media, type ShelfPage, type Song } from '$lib/party/phone-view';
+	import { layout } from '$lib/client/layout.svelte';
+	import EncHero from '$lib/components/enc/hero/EncHero.svelte';
+	import Close from '$lib/components/enc/icons/Close.svelte';
+	import { inScope, keywordsOf, scopeOf, withScope, type Scope } from './scope';
 	import { party } from '$lib/party/store.svelte';
 	import { connectionBanner } from '$lib/client/state/useConnectionBanner.svelte';
 	import { request } from '$lib/party/api';
@@ -52,9 +58,26 @@
 
 	// The crates, for the "Or try a crate" links and the no-match chips (D-09: guests get the ones with 3+ ready).
 	let crates = $state<CrateSummary[]>([]);
+	// ENC-NGSR-001: the ready library, for Keywords (`facets.tags`) and a keyword's songs (`tags`), one read a visit.
+	// shortcut: the whole library on each visit (~100 KB gzipped at 500 songs); a facets-only read if it shows.
+	type Library = {
+		library: Media[];
+		tags: Record<string, string[]>;
+		facets: { tags: { tag: string; count: number }[] };
+	};
+	let lib = $state<Library | null>(null);
+	let libFailed = $state(false);
+	const loadLib = () => {
+		libFailed = false;
+		void request<Library>('/api/library').then((r) => (r.ok ? (lib = r.data) : (libFailed = true)));
+	};
+	let scope = $state<Scope | null>(scopeOf(here().searchParams));
+	// The query a scope narrows by: the field's, settled.
+	let query = $state(untrack(() => value));
 	onMount(() => {
-		void run.set(value);
+		if (!scope) void run.set(value);
 		void request<CrateSummary[]>('/api/room/crates').then((r) => r.ok && (crates = r.data));
+		if (!layout.canvas) loadLib();
 		// G-06 §6: on arrival focus is in the field (the keyboard comes up on a phone).
 		root?.querySelector<HTMLInputElement>('[data-region="search-bar"] input')?.focus();
 		return () => run.stop();
@@ -97,14 +120,24 @@
 		clearTimeout(shameTimer);
 		shameTimer = setTimeout(() => (settled = q), SHAME_AFTER_MS);
 		// Enter may have run it already.
-		if (q === run.q) return;
-		void run.set(q);
+		if (q === query) return;
+		query = q;
+		// In a scope the query narrows its songs here; the search runs once the scope goes.
+		if (!scope) void run.set(q);
 		const url = here();
 		if (q) url.searchParams.set('q', q);
 		else url.searchParams.delete('q');
 		// This page's own URL with only `?q=` changed, so there is no route to resolve.
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		replaceState(url, page.state);
+	}
+	/** ENC-NGSR-001: narrow to a scope, or none (its chip's ✕), in this entry's URL as `?q=` is. */
+	function setScope(next: Scope | null) {
+		scope = next;
+		if (!next && run.q !== query) void run.set(query);
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		replaceState(withScope(here(), next), page.state);
+		field()?.focus();
 	}
 	async function pick(q: string) {
 		value = q;
@@ -151,7 +184,8 @@
 	$effect(() => {
 		const lib = view.library.status === 'ok' ? [...view.library.data.ready, ...view.library.data.cant] : [];
 		const web = view.online.status === 'ok' ? view.online.data.online : [];
-		return party.hold([...lib, ...web].map((x) => x.id));
+		const scoped = listed.status === 'ok' ? listed.songs : [];
+		return party.hold([...lib, ...web, ...scoped].map((x) => x.id));
 	});
 	const live = (s: Song): Song => {
 		const now = party.songs.get(s.id);
@@ -167,6 +201,62 @@
 	const stateNow = (s: Song) => live(s).state;
 	const keepRow = (x: Song) => !gone(x);
 	const groups = $derived(groupsOf(view, stateNow, keepRow));
+
+	// ENC-NGSR-001: a scope's songs. A crate and Sung before are read when picked; a keyword's are the library's.
+	type Listed =
+		| { status: 'loading' }
+		| { status: 'error' }
+		| { status: 'ok'; songs: Song[]; total: number; name?: string; ready?: number };
+	let read = $state<{ key: string; list: Listed }>({ key: '', list: { status: 'loading' } });
+	let readAgain = $state(0);
+	const keyOf = (x: Scope) => (x.kind === 'crate' ? `crate:${x.id}` : x.kind === 'tag' ? `tag:${x.tag}` : 'sung');
+	$effect(() => {
+		const x = scope;
+		void readAgain;
+		if (!x || x.kind === 'tag') return;
+		const key = keyOf(x);
+		const ctl = new AbortController();
+		read = { key, list: { status: 'loading' } };
+		const path =
+			x.kind === 'crate' ? `/api/room/crates/${encodeURIComponent(x.id)}` : '/api/room/shelves/you-sang-last-time';
+		void request<Crate | ShelfPage>(path, { signal: ctl.signal }).then((r) => {
+			if (ctl.signal.aborted) return;
+			if (!r.ok) return void (read = { key, list: { status: 'error' } });
+			const total = 'total' in r.data ? r.data.total : r.data.songs.length;
+			// The crate itself names its chip and head, so one the guest list leaves out (under 3 ready) does too.
+			const crate = 'items' in r.data ? { name: r.data.name, ready: r.data.readyNow } : {};
+			read = { key, list: { status: 'ok', songs: r.data.songs, total, ...crate } };
+		});
+		return () => ctl.abort();
+	});
+	const listed = $derived.by((): Listed => {
+		if (!scope) return { status: 'loading' };
+		if (scope.kind !== 'tag') return read.key === keyOf(scope) ? read.list : { status: 'loading' };
+		if (!lib) return libFailed ? { status: 'error' } : { status: 'loading' };
+		const tag = scope.tag;
+		const songs = lib.library.filter((m) => lib?.tags[m.id]?.includes(tag)).map((m) => songOf(m));
+		return { status: 'ok', songs, total: songs.length };
+	});
+	// The crate's name and ready count: the read crate's, else the list's while it loads.
+	const scopeCrate = $derived.by(() => {
+		if (scope?.kind !== 'crate') return undefined;
+		const id = scope.id;
+		const c = crates.find((c) => c.id === id);
+		return listed.status === 'ok' && listed.name !== undefined
+			? { name: listed.name, ready: listed.ready ?? 0 }
+			: c && { name: c.name, ready: c.readyNow };
+	});
+	/** The scope's chip: "In Duets", "80s", "Sung before". */
+	const scopeLabel = (x: Scope) =>
+		x.kind === 'crate' ? s.scope.crate(scopeCrate?.name ?? '') : x.kind === 'tag' ? x.tag : s.sungBefore;
+	/** The list's head: "Duets · 12 ready", "2 found in Duets", "30 songs", "2 found". */
+	const scopeHead = (x: Scope, shown: number, total: number) => {
+		const name = scopeCrate?.name ?? '';
+		if (x.kind === 'crate')
+			return query ? s.scope.foundIn(shown, name) : s.scope.crateHead(name, scopeCrate?.ready ?? 0);
+		return query ? s.group.found(shown) : s.scope.songs(total);
+	};
+	const keywords = $derived(lib ? keywordsOf(lib.facets.tags) : []);
 	const card = (song: SongView) => ({
 		song,
 		added: songs.added.has(song.id),
@@ -174,26 +264,26 @@
 	});
 </script>
 
-<main class="search" data-region="search" bind:this={root}>
+<main class="search" class:phone={!layout.canvas} data-region="search" bind:this={root}>
 	<!-- ENC-NGSH-001: Search is a tab, so its header is the tab's (the avatar to Profile), with no Back. -->
-	<TabHeader title={t.nav.search} quiet />
-	<div class="top" data-region="search-bar" role="presentation" onkeydown={onkeydown}>
-		<div class="field">
-			<SearchField
-				bind:value={value}
-				mode="field"
-				type="search"
-				placeholder={s.placeholder}
-				clearLabel={s.clear}
-				maxlength={Q_MAX}
-				oninput={settle}
-				onclear={() => settle('')}
-			/>
-		</div>
-	</div>
+	{#if layout.canvas}
+		<TabHeader title={t.nav.search} quiet />
+		{@render bar()}
+	{:else}
+		<!-- ENC-NGSR-001 (NG-040 §2, §4): Room's hero, the field in it, then the crates as scopes, or the one in use. -->
+		<EncHero>
+			<div class="hero" data-region="search-hero">
+				<TabHeader title={t.nav.search} />
+				{@render bar()}
+				{@render scopes()}
+			</div>
+		</EncHero>
+	{/if}
 
 	<div class="bd">
-		{#if !run.q}
+		{#if scope}
+			{@render scoped(scope)}
+		{:else if !run.q}
 			<div class="suggest" data-region="search-suggest">
 				{#if run.suggest.status === 'ok'}
 					{#each [{ head: s.recent, list: run.suggest.data.recent, icon: true }, { head: s.tonight, list: run.suggest.data.tonight, icon: false }] as g (g.head)}
@@ -213,7 +303,24 @@
 						{/if}
 					{/each}
 				{/if}
-				{#if crates.length}
+				{#if !layout.canvas && (keywords.length || party.me)}
+					<!-- NG-040 §3, §5: Sung before first, then the library's tags. -->
+					<section data-region="search-keywords">
+						<h2 class="grp">{s.keywords}</h2>
+						<ul class="chips">
+							{#if party.me}
+								<li>
+									<button type="button" class="chip" onclick={() => setScope({ kind: 'sung' })}>{s.sungBefore}</button>
+								</li>
+							{/if}
+							{#each keywords as tag (tag)}
+								<li>
+									<button type="button" class="chip" onclick={() => setScope({ kind: 'tag', tag })}>{tag}</button>
+								</li>
+							{/each}
+						</ul>
+					</section>
+				{:else if layout.canvas && crates.length}
 					<p class="try">
 						{s.tryCrate}
 						<!-- Three, on one line at 320 (the prototype's three, app.js `SCR.search`); no match lists every crate. -->
@@ -303,6 +410,73 @@
 	</div>
 </main>
 
+{#snippet bar()}
+	<div class="top" data-region="search-bar" role="presentation" onkeydown={onkeydown}>
+		<div class="field">
+			<SearchField
+				bind:value={value}
+				mode="field"
+				type="search"
+				placeholder={s.placeholder}
+				clearLabel={s.clear}
+				maxlength={Q_MAX}
+				oninput={settle}
+				onclear={() => settle('')}
+			/>
+		</div>
+	</div>
+{/snippet}
+
+{#snippet scopes()}
+	{#if scope}
+		{@const label = scopeLabel(scope)}
+		<div class="scopes" data-region="search-scope">
+			<button type="button" class="chip on" aria-label={s.scope.remove(label)} onclick={() => setScope(null)}
+				>{label}<Close aria-hidden="true" /></button
+			>
+		</div>
+	{:else if crates.length}
+		<!-- NG-040 §4: the crates scroll sideways under the field; one narrows the search to its songs. -->
+		<div class="scopes scroll" data-region="search-crates">
+			<span class="mut" aria-hidden="true">{s.inCrate}</span>
+			<ul class="chips" aria-label={s.inCrate}>
+				{#each crates as c (c.id)}
+					<li>
+						<button type="button" class="chip" onclick={() => setScope({ kind: 'crate', id: c.id })}>{c.name}</button>
+					</li>
+				{/each}
+			</ul>
+		</div>
+	{/if}
+{/snippet}
+
+{#snippet scoped(x: Scope)}
+	<Loading pending={listed.status === 'loading'} label={t.state.loading.generic} shape="rows" count={5}>
+		{#if listed.status === 'error'}
+			<div class="error" role="alert">
+				<p>{s.error}</p>
+				<span
+					><Button
+						variant="secondary"
+						size="tap"
+						onclick={() => {
+							field()?.focus();
+							if (x.kind === 'tag') loadLib();
+							else readAgain++;
+						}}>{t.state.tryAgain}</Button
+					></span
+				>
+			</div>
+		{:else if listed.status === 'ok'}
+			{@const shown = inScope(listed.songs, query)}
+			<section class="results" data-region="search-scoped">
+				<h2 class="grp">{scopeHead(x, shown.length, listed.total)}</h2>
+				{#if shown.length}{@render rows(views(shown))}{/if}
+			</section>
+		{/if}
+	</Loading>
+{/snippet}
+
 {#snippet rows(list: SongView[])}
 	<ul class="rows">
 		{#each list as song (song.id)}
@@ -345,6 +519,43 @@
 		.search {
 			--colw: var(--enc-size-content);
 		}
+	}
+	/* ENC-NGSR-001: the hero starts at the top edge; it brings its own inset. */
+	.search.phone {
+		padding-block-start: 0;
+	}
+	.hero {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--enc-space-md);
+	}
+	.scopes {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-sm);
+		min-width: 0;
+	}
+	/* The crates scroll sideways, out to the screen's edge (proto `.chips.scroll`). */
+	.scopes.scroll {
+		margin-inline-end: calc(-1 * var(--enc-space-base));
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+	.scopes.scroll .chips {
+		flex-wrap: nowrap;
+	}
+	.scopes.scroll .chip {
+		white-space: nowrap;
+	}
+	.scopes .mut {
+		flex: none;
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	.chip.on {
+		border-color: var(--enc-color-accent-primary);
+		background: var(--enc-color-accent-primary);
+		color: var(--enc-color-text-on-neon);
 	}
 	.top {
 		display: flex;
