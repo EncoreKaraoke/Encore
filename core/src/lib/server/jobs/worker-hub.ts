@@ -245,7 +245,8 @@ export class WorkerHub {
 			trailJson: (jobId, reported) => this.#trailJson(jobId, reported),
 			failureSinks: () => this.#failureSinks(),
 			emitStatus: (job) => this.#emitStatus(job),
-			dispatch: () => this.dispatch()
+			dispatch: () => this.dispatch(),
+			canTake: (job) => !this.held(job)
 		});
 	}
 

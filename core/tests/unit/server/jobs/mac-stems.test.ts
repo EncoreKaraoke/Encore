@@ -22,7 +22,7 @@ import {
 
 const T0 = 1_700_000_000_000;
 const MAC = ['stems', 'stems:melband-mlx', 'align'];
-const LINUX = ['stems', 'stems:roformer', 'align'];
+const LINUX = ['stems', 'stems:roformer', 'stems:melband', 'align'];
 const STEMS = { jobType: 'stems', pinEngine: null, pinModel: null } as const;
 const on = (capabilities: string[], over: { overridden?: boolean; maxQualityRank?: number | null } = {}) => ({
 	capabilities,
@@ -147,6 +147,12 @@ test('a non-Mac worker is sent htdemucs as before, and its roformer upgrade is s
 	expect([r.params.engine, r.params.model]).toEqual(['demucs', 'htdemucs']);
 	expect(r.separator).toEqual({ engine: 'demucs', model: 'htdemucs' });
 	expect(r.queued).toContain('stems-upgrade');
+});
+
+test('no upgrade is queued when no connected worker can run it (#6071)', () => {
+	const r = separate(['stems', 'align']);
+	expect(r.separator).toEqual({ engine: 'demucs', model: 'htdemucs' });
+	expect(r.queued).toEqual(['align']);
 });
 
 test("a Mac worker's own stems model override keeps it off melband", () => {
