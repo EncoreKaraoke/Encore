@@ -440,6 +440,23 @@ by `@lucide/svelte/icons/<name>`. The old screens keep the sets above until thei
 its own box with the dot before it, and the line's start is pulled back a dot's width and clipped, so a wrapped line
 never ends or starts with a lone "·". The phone's status plate, sheet subtitles and toasts use it; admin keeps NBSP.
 
+### Next-gen song row and swipe to add (ENC-NGF-005)
+
+`src/lib/components/enc/song-row/SongRow.svelte` is the flat song row of the next-gen lists (rules.md NG-059, NG-060),
+on the gallery only (`NG-F-row`) until Search and the lists use it. A tap opens the song. A swipe right, with any
+pointer, uncovers the cyan Add (`accent.add`, the tile ＋'s colour) and, released past 40 % of the row, adds it
+(`addRelease` in `gesture.ts`, beside Remove's `swipeRelease`). The same classifier as Remove's decides swipe or scroll
+first, so a vertical scroll never moves a row. The click a drag ends with is swallowed in the capture phase, so a drag
+never opens the song. The row doesn't hold the added state: the caller passes `status="inline"` back, and the row
+shows In the line and stops swiping. A banned row, a row already in the line, and every row while `offline` don't
+swipe and have no Add.
+
+Screen readers and keyboards get Add as a real button, hidden until it has focus, then drawn over the row. It adds in
+place, and focus moves to the song's own button, since the Add button goes once the song is in the line. The list's
+first row (`peek`) slides 56 px out and back once per page per visit (sessionStorage, keyed by path), never under
+reduced motion. The 40 % and the 56 px are local numbers until GAP-11's `gesture.swipe` tokens land (#5893). The ⋯
+is the caller's: `onmore` gets the button, the anchor for the song menu's popover.
+
 ### The phone header
 
 The old phone pages and their `PageHeader` are gone (the last, `/settings/server`, with #2177). The error page keeps
