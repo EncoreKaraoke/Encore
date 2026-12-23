@@ -73,4 +73,30 @@ test.describe('previewed', () => {
 		await page.locator('input').first().blur();
 		await expect(page.locator(PILL)).toBeVisible();
 	});
+
+	test('#6090 doors: Yours opens Playlists, the avatar opens You, and each has Back to Discover; the phone has neither', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Eve');
+		await page.setViewportSize({ width: 1180, height: 820 });
+		await page.goto('/');
+		const yours = page.getByRole('region', { name: 'Yours' });
+		await yours.getByRole('link', { name: /^Playlists/ }).click();
+		await expect(page).toHaveURL(/\/playlists$/);
+		await page.getByRole('button', { name: 'Back' }).click();
+		await expect(page).toHaveURL(/:\d+\/$/);
+		await page.locator(`${TOP} a[href="/you"]`).click();
+		await expect(page).toHaveURL(/\/you$/);
+		await page.getByRole('button', { name: 'Back' }).click();
+		await expect(page).toHaveURL(/:\d+\/$/);
+		// Cold, Back stays in the app: Discover in this entry's place.
+		await page.goto('/playlists');
+		await page.getByRole('button', { name: 'Back' }).click();
+		await expect(page).toHaveURL(/:\d+\/$/);
+
+		await page.setViewportSize({ width: 390, height: 844 });
+		await expect(page.locator('[data-region="yours"]')).toHaveCount(0);
+		await page.goto('/you');
+		await expect(page.locator('[data-region="discover-back"]')).toHaveCount(0);
+	});
 });
