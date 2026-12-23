@@ -3799,8 +3799,10 @@ and its `fetch` job dying 120 s later for want of a connected worker.
 - **An upgrade is queued only when a connected worker can take it (#6075).** The stems completion checks the
   hub's `held` before it queues one, so a box with no `stems:melband` worker queues none. A queued upgrade
   nothing can run would sit on a ready song, and the song log and the Library would show it as still being made.
-  A song made while no capable worker is connected keeps its first-pass stems. The Library's live flip ignores
-  Better stems, and the song log names a run of only that step "Better stems", not "Being made".
+  A song made while no capable worker is connected gets its upgrade when one connects (#6077): the completion
+  keeps the skipped upgrade, and each worker hello queues the ones it can now take, at the song's first priority.
+  They are kept in memory, so a restart before then forgets them. The Library's live flip and the admin home's
+  Being made counts ignore Better stems, and the song log names a run of only that step "Better stems".
 - **An upgrade never holds a worker a live pick could use** (`#giveWay` in `worker-dispatch.ts`). An upgrade is
   offered only to a worker with no live compute job. One that is running gives way (`YIELD`, `running →
   queued`, the attempt sealed `abandoned` and not spent) when its worker takes live work, or when a live job is
