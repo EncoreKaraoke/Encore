@@ -116,9 +116,15 @@
 	});
 
 	// §7: the list is HTTP, `admin.queue` flips its Being made rows. A song joining or leaving the queue reads the list
-	// again, so its row and the Being made filter follow (#4895).
+	// again, so its row and the Being made filter follow (#4895). Better stems on a ready song is not being made (#6071).
 	const making = $derived(
-		[...new Set([...s.queue.running, ...s.queue.waiting].map((j) => j.mediaId))].sort().join('\n')
+		[
+			...new Set(
+				[...s.queue.running, ...s.queue.waiting].filter((j) => j.kind !== 'stems-upgrade').map((j) => j.mediaId)
+			)
+		]
+			.sort()
+			.join('\n')
 	);
 	let seen: string | undefined;
 	// A batch queued at once is one read, not one per song (#4923 review).

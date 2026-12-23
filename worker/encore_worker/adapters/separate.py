@@ -595,11 +595,16 @@ def build_separator(
         return Roformer(model=model, device=on, bin=roformer_bin, threads=threads)
     if engine == "melband":
         # The import `capabilities` gates `stems:melband-mlx` on; `mlx_blocked` has tried it at boot.
-        if not module_available("mlx_audio"):
-            return None
-        from encore_worker.adapters.melband import MelBand  # noqa: PLC0415
+        if module_available("mlx_audio"):
+            from encore_worker.adapters.melband import MelBand  # noqa: PLC0415
 
-        return MelBand(model=model)
+            return MelBand(model=model)
+        # Elsewhere the same checkpoint on torch, through the zoo's child (#6015).
+        if not module_available("audio_separator"):
+            return None
+        from encore_worker.adapters.melband_torch import TorchMelBand  # noqa: PLC0415
+
+        return TorchMelBand(model=model, model_file_dir=zoo_model_dir, device=device)
     if backend == "mlx":
         if not binary_available(mlx_bin):
             return None

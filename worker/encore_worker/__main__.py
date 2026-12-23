@@ -463,7 +463,7 @@ async def main() -> None:
     if diarize_off:
         caps = caps - {"diarize"}
     mlx_off = hardware.mlx_blocked(caps, backend=backend.name)
-    caps = caps - set(mlx_off)
+    caps = hardware.offered(caps, mlx_off)
 
     print(
         f"[worker] {config.worker_id} on {report.platform} ({report.machine}); "

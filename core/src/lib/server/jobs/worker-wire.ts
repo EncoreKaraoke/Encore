@@ -28,7 +28,12 @@ export function summariseCapabilities(capabilities: string[]): string {
 export function revokeFrame(held: Job, event: JobEvent): WorkerCommand {
 	if (event === 'CANCEL') return { type: 'job:cancel', jobId: held.id, reason: 'cancelled' };
 	const expired = held.status === 'assigned' ? 'ack-timeout' : 'progress-lease-expired';
-	const reason = event === 'RECOVER' ? 'core restarted' : event === 'LEASE_EXPIRED' ? expired : 'failed';
+	const why: Partial<Record<JobEvent, string>> = {
+		RECOVER: 'core restarted',
+		LEASE_EXPIRED: expired,
+		YIELD: 'gave way to a pick'
+	};
+	const reason = why[event] ?? 'failed';
 	return { type: 'job:revoked', jobId: held.id, reason };
 }
 

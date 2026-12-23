@@ -1414,6 +1414,51 @@ async def test_a_job_revoked_in_a_claim_answer_is_stopped() -> None:
     assert "job:complete" not in sock.types()
 
 
+async def test_a_job_taken_back_while_running_says_its_slot_is_free_once_stopped() -> None:
+    """#6015: core holds the slot of an upgrade that gave way until it hears it is free, and a live pick
+    waits on it, so the heartbeat goes as soon as the job has stopped, not on the next interval."""
+    gate, stopper = Gate(), Stopper()
+    stopper.release.set()
+    sock = LiveSocket([assign("j1")])
+    c = client(sock, run_job=gate)
+    c.stop_job = stopper
+
+    def beats() -> list[dict[str, object]]:
+        return [s for s in sock.sent if s.get("type") == "worker:heartbeat"]
+
+    async with Session(c, sock):
+        await asyncio.wait_for(gate.entered.wait(), 5.0)
+        before = len(beats())
+        await sock.feed({"type": "job:revoked", "jobId": "j1", "reason": "gave way to a pick"})
+        await c.drain(timeout_sec=5.0)
+        await sock.later.put(None)
+    assert stopper.calls == ["j1"]
+    assert len(beats()) == before + 1
+    assert beats()[-1]["runningJobIds"] == [] and beats()[-1]["slotsFree"] == 1
+
+
+async def test_a_job_taken_back_does_not_take_cores_from_the_pick_starting_while_it_stops() -> None:
+    """#6015: the pick an upgrade gave way to is sized by `running_jobs` as it starts; counting the upgrade,
+    still stopping, ran its demucs on half the cores for the whole song."""
+    gate, stopper = Gate(), Stopper()
+    sock = LiveSocket([assign("j1")])
+    c = client(sock, run_job=gate)
+    c.stop_job = stopper
+    async with Session(c, sock):
+        await asyncio.wait_for(gate.entered.wait(), 5.0)
+        assert c.running_jobs() == frozenset({"j1"})
+        await sock.feed({"type": "job:revoked", "jobId": "j1", "reason": "gave way to a pick"})
+        for _ in range(100):
+            if stopper.calls:
+                break
+            await asyncio.sleep(0.01)
+        assert stopper.calls == ["j1"]
+        assert c.running_jobs() == frozenset()
+        stopper.release.set()
+        await c.drain(timeout_sec=5.0)
+        await sock.later.put(None)
+
+
 async def test_a_job_the_core_has_no_row_for_is_stopped_too() -> None:
     """#4561: `unknown` in a claim answer is as lost as `revoked`: its work stops, its slot comes back."""
     gate, stopper = Gate(), Stopper()

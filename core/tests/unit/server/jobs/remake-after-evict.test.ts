@@ -81,7 +81,7 @@ for (const kind of ['stems-remake', 'stems-upgrade', 'align-remake'] as const) {
 		hub.handle({
 			type: 'worker:hello',
 			workerId: 'w1',
-			capabilities: ['stems', 'stems:roformer', 'align'],
+			capabilities: ['stems', 'stems:melband', 'align'],
 			concurrency: 1,
 			version: '1',
 			protocol: PROTOCOL
