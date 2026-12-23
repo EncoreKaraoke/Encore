@@ -81,11 +81,12 @@
 	onpointerdown={canAdd ? swipe.down : undefined}
 	onpointermove={canAdd ? swipe.move : undefined}
 	onpointerup={canAdd ? swipe.up : undefined}
-	onpointercancel={canAdd ? swipe.up : undefined}
+	onpointercancel={canAdd ? swipe.cancel : undefined}
 	onclickcapture={swipe.click}
 >
-	<!-- As wide as the row has moved, so its word is cut on purpose until the swipe uncovers it. -->
-	{#if canAdd}<span class="reveal" aria-hidden="true" data-clip-ok>{w.reveal}</span>{/if}
+	<!-- As wide as the row has moved, so its word is cut on purpose until the swipe uncovers it. Kept once the swipe
+	  added the song, so it closes with the row as it eases back instead of leaving a gap. -->
+	{#if canAdd || status === 'inline'}<span class="reveal" aria-hidden="true" data-clip-ok>{w.reveal}</span>{/if}
 	<div class="slide">
 		<button type="button" class="open" bind:this={openBtn} onclick={onopen}>
 			<SongArt song={song} size="row" />

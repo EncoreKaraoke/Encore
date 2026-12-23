@@ -2,8 +2,15 @@
 // adds, and the row then shows In the line and stops swiping. AT-F-09: a shorter one snaps back and adds nothing; a tap
 // opens the song, a drag never does. AT-F-10: banned, in the line or offline, a row doesn't move. AT-F-11: the
 // screen readers' Add adds in place. The first row peeks 56 px once, never under reduced motion. A shot per part.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test, expect, type Locator, type Page } from '@playwright/test';
+import { PNG } from 'pngjs';
 import { startGallery, type Gallery } from '../playwright/world/gallery';
+import { applyPalette, GIFEncoder, quantize } from '../playwright/world/motion-realtime';
+
+/** `NGROW_MOTION=<dir>` also films the peek, a snap-back and an add, for the PR. */
+const MOTION = process.env.NGROW_MOTION;
 
 test.describe.configure({ mode: 'default' });
 
@@ -92,6 +99,47 @@ test('AT-F-09: a shorter swipe snaps back and adds nothing; a tap opens the song
 	expect([Math.round(box.width), Math.round(box.height)]).toEqual([44, 44]);
 });
 
+test('a press the browser takes over past 40 % (pointercancel) snaps back and adds nothing', async ({ page }) => {
+	await open(page);
+	const r = row(page, 's2');
+	const release = await drag(page, r, 0.5);
+	expect(await shift(r)).toBeGreaterThan(150);
+	// Chromium's mouse is pointer 1; the cancel is the browser's, as a system gesture's would be.
+	await r.evaluate((el) => el.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 1, bubbles: true })));
+	await release();
+	await expect.poll(() => shift(r)).toBe(0);
+	await expect(list(page)).toHaveAttribute('data-added', '');
+	await expect(r).not.toHaveAttribute('data-status', 'inline');
+});
+
+test('a touch drag past 40 % adds the song, as the phone does it', async ({ browser }) => {
+	const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+	try {
+		const page = await context.newPage();
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await gallery.open(page, PATH, READY);
+		const r = row(page, 's2');
+		const box = (await r.boundingBox())!;
+		const y = box.y + box.height / 2;
+		const x = box.x + box.width * 0.3;
+		const cdp = await context.newCDPSession(page);
+		const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', px: number) =>
+			cdp.send('Input.dispatchTouchEvent', {
+				type,
+				touchPoints: type === 'touchEnd' ? [] : [{ x: px, y, id: 1 }]
+			});
+		await touch('touchStart', x);
+		for (let i = 1; i <= 10; i++) await touch('touchMove', x + (box.width * 0.5 * i) / 10);
+		expect(await shift(r)).toBeGreaterThan(150);
+		await touch('touchEnd', x);
+		await expect(list(page)).toHaveAttribute('data-added', 's2');
+		await expect(r).toHaveAttribute('data-status', 'inline');
+		await expect(list(page)).toHaveAttribute('data-opened', '');
+	} finally {
+		await context.close();
+	}
+});
+
 test('AT-F-10: a banned row and every row offline do not move, and show no Add', async ({ page }) => {
 	await open(page);
 	const banned = row(page, 's5');
@@ -163,3 +211,186 @@ for (const [w, h] of SIZES) {
 		await release();
 	});
 }
+
+// ── `NGROW_MOTION=<dir>`: the peek, a 30 % snap-back and a 50 % add, filmed at 390 for the PR ──────────────────────
+// Each release is paused as its transitions start and stepped through their time, one screenshot a step, with the row's
+// translateX and the reveal's width read at each; then once more live, unpaused, with every painted frame's values.
+
+interface Pos {
+	ms: number;
+	/** The row content's translateX, px. */
+	x: number;
+	/** The cyan reveal's width, px; null once the row is in the line and has none. */
+	reveal: number | null;
+}
+
+/** Where `id`'s row is drawn, read in the page. */
+const posIn = (id: string) => {
+	const r = document.querySelector(`[data-part="list"] [data-song-row="${id}"]`)!;
+	const slide = r.querySelector<HTMLElement>('.slide')!;
+	const reveal = r.querySelector<HTMLElement>('.reveal');
+	return {
+		x: Math.round(new DOMMatrixReadOnly(getComputedStyle(slide).transform).m41 * 10) / 10,
+		reveal: reveal ? Math.round(reveal.getBoundingClientRect().width * 10) / 10 : null
+	};
+};
+
+type FilmWindow = { vt: Animation[] | null; live: (Pos & { t: number })[] | null; pos: typeof posIn };
+const rowMoves = (id: string) =>
+	document.getAnimations().filter((a) => {
+		const t = (a.effect as KeyframeEffect | null)?.target;
+		return t instanceof Element && !!t.closest(`[data-song-row="${id}"]`);
+	});
+
+/** Pauses `id`'s row's transitions as `go` starts them; resolves to their duration. */
+async function catchMove(page: Page, id: string, go: () => Promise<unknown>): Promise<number> {
+	await page.evaluate(
+		({ id, moves }) => {
+			const w = window as unknown as FilmWindow;
+			const find = new Function('id', `return (${moves})(id)`) as (id: string) => Animation[];
+			w.vt = null;
+			const look = () => {
+				const a = find(id);
+				if (!a.length) return void requestAnimationFrame(look);
+				for (const x of a) x.pause();
+				w.vt = a;
+			};
+			requestAnimationFrame(look);
+		},
+		{ id, moves: rowMoves.toString() }
+	);
+	await go();
+	await page.waitForFunction(() => (window as unknown as FilmWindow).vt);
+	return page.evaluate(() =>
+		Math.max(...(window as unknown as FilmWindow).vt!.map((a) => Number(a.effect!.getComputedTiming().duration)))
+	);
+}
+
+/** Live, unpaused: each painted frame of `id`'s row from `go` until its transitions end. */
+async function liveMove(page: Page, id: string, go: () => Promise<unknown>) {
+	await page.evaluate(
+		({ id, moves, pos }) => {
+			const w = window as unknown as FilmWindow;
+			const find = new Function('id', `return (${moves})(id)`) as (id: string) => Animation[];
+			const at = new Function('id', `return (${pos})(id)`) as (id: string) => Omit<Pos, 'ms'>;
+			w.live = null;
+			const frames: (Pos & { t: number })[] = [];
+			const tick = (t: number) => {
+				const running = find(id).some((a) => a.playState === 'running');
+				if (running) frames.push({ t, ms: 0, ...at(id) });
+				if (running || !frames.length) requestAnimationFrame(tick);
+				else {
+					frames.push({ t, ms: 0, ...at(id) });
+					w.live = frames.map((f) => ({ ...f, ms: Math.round(f.t - frames[0]!.t) }));
+				}
+			};
+			requestAnimationFrame(tick);
+		},
+		{ id, moves: rowMoves.toString(), pos: posIn.toString() }
+	);
+	await go();
+	await page.waitForFunction(() => (window as unknown as FilmWindow).live);
+	return (await page.evaluate(() => (window as unknown as FilmWindow).live!)).map(({ ms, x, reveal }) => ({
+		ms,
+		x,
+		reveal
+	}));
+}
+
+function gifOf(frames: { png: Buffer; delay: number }[]): Buffer {
+	const gif = GIFEncoder();
+	for (const f of frames) {
+		const img = PNG.sync.read(f.png);
+		const rgba = new Uint8Array(img.data.buffer, img.data.byteOffset, img.data.length);
+		const palette = quantize(rgba, 256);
+		gif.writeFrame(applyPalette(rgba, palette), img.width, img.height, { palette, delay: f.delay });
+	}
+	gif.finish();
+	return Buffer.from(gif.bytes());
+}
+
+/** Every `every`th frame stacked top to bottom, for a look at the whole film at once. */
+function stripOf(pngs: Buffer[], every: number): Buffer {
+	const imgs = pngs.filter((_, i) => i % every === 0 || i === pngs.length - 1).map((p) => PNG.sync.read(p));
+	const w = imgs[0]!.width;
+	const h = imgs[0]!.height;
+	const out = new PNG({ width: w, height: h * imgs.length });
+	imgs.forEach((img, n) => PNG.bitblt(img, out, 0, 0, w, Math.min(h, img.height), 0, n * h));
+	return PNG.sync.write(out);
+}
+
+test('motion: the peek, a 30 % swipe that snaps back and a 50 % swipe that adds', async ({ browser }) => {
+	test.skip(!MOTION, 'NGROW_MOTION=<dir> films it for review');
+	test.setTimeout(180_000);
+	const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+	try {
+		const page = await context.newPage();
+		await page.emulateMedia({ reducedMotion: 'no-preference' });
+		await gallery.open(page, PATH, READY);
+		const part = list(page);
+		const shot = () => part.screenshot({ caret: 'hide', animations: 'allow' });
+		const STEP = 32;
+		const HOLD = 700;
+		const frames: { png: Buffer; delay: number }[] = [];
+		const pos = (id: string) => page.evaluate(posIn, id);
+
+		// The peek, live: a frame every ~80 ms while the first row goes out 56 px and back.
+		const peek: Pos[] = [];
+		const t0 = Date.now();
+		while (Date.now() - t0 < 2400) {
+			peek.push({ ms: Date.now() - t0, ...(await pos('s1')) });
+			frames.push({ png: await shot(), delay: 80 });
+			await page.waitForTimeout(40);
+		}
+
+		const seeked: Record<string, Pos[]> = {};
+		const film = async (name: string, id: string, share: number) => {
+			const release = await drag(page, row(page, id), share);
+			frames.push({ png: await shot(), delay: HOLD });
+			const ms = await catchMove(page, id, release);
+			const samples: Pos[] = [];
+			for (let t = 0; t <= ms; t += STEP / 2) {
+				await page.evaluate((t) => {
+					for (const a of (window as unknown as FilmWindow).vt!) a.currentTime = t;
+				}, t);
+				samples.push({ ms: t, ...(await pos(id)) });
+				if (t % STEP === 0) frames.push({ png: await shot(), delay: 40 });
+			}
+			await page.evaluate(() => {
+				for (const a of (window as unknown as FilmWindow).vt!) a.finish();
+			});
+			samples.push({ ms, ...(await pos(id)) });
+			frames.push({ png: await shot(), delay: HOLD });
+			seeked[name] = samples;
+			return ms;
+		};
+		const snapMs = await film('snap-back (30 %)', 's3', 0.3);
+		await expect(part).toHaveAttribute('data-added', '');
+		const addMs = await film('add (50 %)', 's2', 0.5);
+		await expect(row(page, 's2')).toHaveAttribute('data-status', 'inline');
+
+		// Live, painted frames: a fresh page each time, so the add has a row to add.
+		const live: Record<string, Pos[]> = {};
+		await page.reload();
+		await page.locator(READY).waitFor();
+		live['snap-back (30 %)'] = await liveMove(page, 's3', await drag(page, row(page, 's3'), 0.3));
+		live['add (50 %)'] = await liveMove(page, 's4', await drag(page, row(page, 's4'), 0.5));
+
+		const dir = join(MOTION!, 'ng-song-row-swipe-390');
+		mkdirSync(dir, { recursive: true });
+		writeFileSync(join(dir, 'clip.gif'), gifOf(frames));
+		const pngs = frames.map((f) => f.png);
+		writeFileSync(join(dir, 'filmstrip.png'), stripOf(pngs, 6));
+		const metrics = {
+			what: 'The first row peeks 56 px and back; a 30 % swipe is let go and the row eases back with nothing added; a 50 % swipe is let go and the song is added: the row eases back and reads In the line.',
+			token: 'ui',
+			durationsMs: { snapBack: snapMs, add: addMs },
+			peek,
+			seeked,
+			live
+		};
+		writeFileSync(join(dir, 'metrics.json'), JSON.stringify(metrics, null, 2));
+	} finally {
+		await context.close();
+	}
+});

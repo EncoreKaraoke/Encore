@@ -74,6 +74,14 @@ export class SwipeAdd {
 		}
 	};
 
+	/** A press the browser took over (a system gesture, a scroll): it snaps back and adds nothing, however far it got. */
+	cancel = (e: PointerEvent): void => {
+		if (e.pointerId !== this.#id) return;
+		this.#id = null;
+		this.swiping = false;
+		this.pulled = 0;
+	};
+
 	/** On the row, in the capture phase: the click that ends a drag opens nothing. */
 	click = (e: MouseEvent): void => {
 		if (!this.#dragged) return;
