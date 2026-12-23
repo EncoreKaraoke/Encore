@@ -18,6 +18,8 @@
 	import SingerBubble from '$lib/components/enc/singer/SingerBubble.svelte';
 	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
 	import CheerButton from '$lib/client/cheer/CheerButton.svelte';
+	import CheersRow from '$lib/client/cheer/CheersRow.svelte';
+	import type { SentCheer } from '$lib/party/types';
 	import ReactionsAccordion, { type Reaction } from '$lib/client/cheer/ReactionsAccordion.svelte';
 	import { useCheerCooldown } from '$lib/client/cheer/useCheerCooldown.svelte';
 	import PlaybackRow from './PlaybackRow.svelte';
@@ -64,6 +66,11 @@
 		page?: boolean;
 		/** ENC-NGNOW-002: Now's Key and Guide row, under the transport. */
 		sound?: Snippet;
+		/** ENC-NGNOW-006, NEW-01: on Now, the cheers row in place of the accordion; `me.recentCheers` seeds it. */
+		recentCheers?: readonly SentCheer[];
+		oncheer?: (c: SentCheer) => void;
+		/** The row's ⋯: the Cheers picker. */
+		onmorecheers?: () => void;
 	}
 	let {
 		now,
@@ -87,7 +94,10 @@
 		onexpand,
 		strip,
 		page = false,
-		sound
+		sound,
+		recentCheers,
+		oncheer,
+		onmorecheers
 	}: Props = $props();
 
 	const d = t.drawer;
@@ -148,6 +158,16 @@
 				</p>
 			{/if}
 		</div>
+	{:else if page && oncheer && onmorecheers}
+		{#if reactions !== 'off'}
+			<CheersRow
+				recent={recentCheers}
+				name={singer}
+				offline={reactions === 'offline'}
+				onsend={oncheer}
+				onmore={onmorecheers}
+			/>
+		{/if}
 	{:else}
 		<ReactionsAccordion
 			bind:open={rxOpen}
