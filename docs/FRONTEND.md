@@ -445,6 +445,31 @@ never ends or starts with a lone "·". The phone's status plate, sheet subtitles
 The old phone pages and their `PageHeader` are gone (the last, `/settings/server`, with #2177). The error page keeps
 the old header's back arrow and title in its own static markup (below); the new screens draw C3's top bar.
 
+### Next-gen popover, alert, rail, hero and switch (ENC-NGF-004, ENC-NGF-006)
+
+These parts are on the gallery only (`NG-F-popover`, `NG-F-rail`) until the next-gen tabs that use them land.
+`tests/component/ng-popover.spec.ts` and `ng-rail.spec.ts` cover their acceptance tests, with a screenshot per part
+at 390 and 360.
+
+- **`EncPopover`** (`components/enc/popover/`) is the ⋯ menu anchored to its ⋯, and it wraps `RowMenu` for the items
+  and keys. It sits in the top layer (`popover="manual"`), so no scroller clips it and the mini-player can't cover it.
+  The layer is its clear scrim, and a tap on it closes the menu. `place.ts` opens the menu below the ⋯, or above when
+  it would reach `--dock-h`. On close it hides the popover first, then focuses the ⋯. Removing a popover that is still
+  showing would hand focus back to its own first item, which is gone by then.
+- **The destructive alert** is `Confirm` with `alert`: `ResponsiveSheet` takes its centred dialog on a phone too
+  (`data-alert`), and the action is filled tomato (`.btn.d`). The wide dialog is unchanged.
+- **`EncRail`** (`components/enc/rail/`) sets `--enc-size-tile-rail` from its own container's width: three gaps and
+  3.5 tiles fill the column plus its right bleed, so the half tile sits on the screen's edge at any width. A
+  SongCard's Add becomes the 28 px corner ＋. The button stays the 44 px tap target: a clear 8 px border is the margin,
+  the fill stops at `padding-box`, and each kind's ring is an inset shadow. Its press dims rather than shrinks. A
+  shrink would pull the tap area out from under a finger near its edge, and the tap would add nothing. The quality
+  check lets `ul[data-rail]` scroll sideways, as it does a shelf's.
+- **`EncHero`** (`components/enc/hero/`) is the tab's top, edge to edge, on the phase's room glow. The glow is a
+  pseudo-element sized to the prototype's ellipse, so its gradient needs no raw stops; the last 18 % fades into the
+  page. `tint` takes a singer slot. GAP-10's dim singer tokens aren't in yet (ENC-NGF-002), so `opacity.dim` stands in.
+- **`EncSwitch`** (`components/enc/switch/`) is a `role="switch"` button drawn by C13's `SettingsSwitch`. A tap or
+  Space flips it, and the change applies at once.
+
 ## Routes and screens
 
 ### Phones versus the television

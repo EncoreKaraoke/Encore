@@ -25,7 +25,7 @@ export interface Failure {
 export interface QualityOptions {
 	/** `tv` raises targets to 48 px and the motion budget to 1.5 s; `admin` is exempt from the copy check. */
 	surface?: 'phone' | 'wide' | 'admin' | 'tv';
-	/** Elements allowed to scroll sideways (the shelf rails). */
+	/** Elements allowed to scroll sideways (the shelf rails, and next-gen's EncRail). */
 	scrollX?: string;
 	/** Elements whose animations may pass the motion budget (OD-03). */
 	motionExceptions?: string;
@@ -44,7 +44,7 @@ type Resolved = Required<Omit<QualityOptions, 'skip'>>;
 
 const DEFAULTS: Resolved = {
 	surface: 'phone',
-	scrollX: '[data-shelf] ul',
+	scrollX: '[data-shelf] ul, ul[data-rail]',
 	motionExceptions: '[data-motion-exception]',
 	progress: '[role=progressbar], [data-progress]',
 	mainAction: '',
