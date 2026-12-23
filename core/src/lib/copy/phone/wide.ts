@@ -53,5 +53,10 @@ export const wide = {
 		failed: "Couldn't play",
 		keptSpot: (title: string) => `${title} · you keep your spot`,
 		sing: (title: string) => `Sing ${title}`
+	},
+	/** ENC-NGW-009: the Room view in the centre. */
+	room: {
+		here: (room: string, n: number) => `${room} · ${n} here`,
+		share: 'Share link'
 	}
 } as const;
