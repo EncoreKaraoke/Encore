@@ -30,7 +30,8 @@
 		turnId?: string | null;
 	} = $props();
 
-	const ICON: Record<ReactionBurst['kind'], Component> = {
+	/** A built-in's icon; an emoji cheer (#5933) shows its own glyph instead. */
+	const ICON: Record<Exclude<ReactionBurst['kind'], 'emoji'>, Component> = {
 		clap: Clap,
 		love: Heart,
 		fire: Flame,
@@ -67,7 +68,7 @@
 		return () => clearTimeout(id);
 	});
 
-	const Icon = $derived(slot ? ICON[slot.kind] : null);
+	const Icon = $derived(slot && slot.kind !== 'emoji' ? ICON[slot.kind] : null);
 	const name = $derived(slot ? (names[slot.singerId]?.firstName ?? '') : '');
 
 	/** A new cheer rises in; under reduced motion it simply appears. */
@@ -95,10 +96,11 @@
 </script>
 
 <span class="reacts" aria-label={t.tv.header.cheers} data-tv-reacts>
-	{#if slot && Icon}
+	{#if slot && (Icon || slot.emoji)}
 		{#key slot.key}
 			<span class="cheer" data-lit={slot.lit ? '' : undefined} use:rise style:--settle="{durations.ui}ms">
-				<span class="i k-{slot.kind}" aria-hidden="true"><Icon /></span>
+				{#if Icon}<span class="i k-{slot.kind}" aria-hidden="true"><Icon /></span>
+				{:else}<span class="i emoji" aria-hidden="true" data-emoji={slot.emoji}>{slot.emoji}</span>{/if}
 				<bdi class="nm">{name}</bdi>
 				{#if slot.combo}
 					{#key slot.combo}<span class="combo" data-combo={slot.combo} use:step>{t.tv.cheer.combo(slot.combo)}</span
@@ -137,6 +139,12 @@
 	.i :global(svg) {
 		inline-size: 100%;
 		block-size: 100%;
+	}
+	/* The glyph sits in the icon's box at the line's one size; it brings its own colours. */
+	.emoji {
+		align-items: center;
+		justify-content: center;
+		line-height: 1;
 	}
 	.k-clap {
 		color: var(--enc-color-accent-cheer);
