@@ -2747,6 +2747,11 @@ shared by every admin; anything else from it is `400 bad_request`. The types are
   room-loves shelf (fewer than 3 and the field is left out). A miss while boot's `meta/` import runs is
   `503 starting` with `Retry-After: 2`, since the song may only not be back yet; after it, `404 not_found` (#3451,
   `missingSong` in `server/songs/http.ts`, which the lyrics-report route shares).
+- **Vocal range on the song (NEW-02, ENC-NGBE-010).** Song detail's `song` and the room snapshot's `songs` carry
+  `range` (`lowMidi`, `highMidi`, `p05Midi`, `p95Midi`, unshifted) when the profile measured one (`withRange`);
+  without data the field is absent and the Range row is left out. The client shifts it by the turn's key with the
+  `song-profile.ts` helpers. Search, shelves, crates and the TV leave it off to keep those lists lean; a hidden
+  Surprise's stub has no profile, so its range never reaches another singer.
 - **`GET /api/room/surprise?not=`** (G-11): one ready song, uniformly at random, not on stage, not in the line, not
   sung tonight, not banned (D-49) and not `not`. Fewer than 3 qualifying is `200` with `song: null`, an answer rather than a fault. `seed` makes the pick repeatable for the
   parity suite, and is `400` unless the build is a fixture build, `ENCORE_FIXTURES=1` is set and the caller is on loopback

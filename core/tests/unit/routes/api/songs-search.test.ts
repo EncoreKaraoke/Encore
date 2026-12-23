@@ -30,6 +30,8 @@ import { GET as surprise } from '$routes/api/room/surprise/+server';
 import { routeEvent } from '../../server/http/route-event';
 import {
 	EMPTY_SONG_PROFILE,
+	rangeBarFractions,
+	rangeLabel,
 	type Media,
 	type SearchLibraryResult,
 	type SearchOnlineResult,
@@ -496,6 +498,27 @@ test('G-10: song detail and Surprise carry the song’s plays on this box (C2’
 	}
 	expect(picked.get('a')).toBe(2);
 	expect(picked.get('b')).toBeUndefined();
+});
+
+test('AT-BE-11 (ENC-NGBE-010): song detail carries the measured range, Key +2 shifts the readout; none without data', async () => {
+	const ranged = {
+		...media('r', 'Ranged'),
+		songProfile: { ...EMPTY_SONG_PROFILE, lowMidi: 45, highMidi: 71, p05Midi: 50, p95Midi: 67, histogram: [1, 2] }
+	};
+	const app = installApp([ranged, media('n', 'No range')]);
+	const me = joined(app);
+	const songOf = async (id: string) =>
+		((await json(await detail(event(me, `/api/songs/${id}`, { mediaId: id })))).data as SongDetail).song;
+	const r = (await songOf('r')).range;
+	// The four range fields only: no histogram, key or loudness on the wire.
+	expect(r).toEqual({ lowMidi: 45, highMidi: 71, p05Midi: 50, p95Midi: 67 });
+	expect(rangeLabel(r)).toBe('D3 - G4');
+	expect(rangeLabel(r, 2)).toBe('E3 - A4');
+	expect(rangeBarFractions(r, 2)!.blockLo - rangeBarFractions(r)!.blockLo).toBeCloseTo(2 / 48);
+	expect('range' in (await songOf('n'))).toBe(false);
+	// Search results stay lean: the range rides only on detail and the room's songs.
+	const hits = (await json(await find(me, 'Ranged', '&part=library'))).data as SearchLibraryResult;
+	expect(hits.ready[0]).not.toHaveProperty('range');
 });
 
 test('D-36: Surprise picks a ready song not in the line, not sung tonight and not the last pick; `song: null` under 3', async () => {

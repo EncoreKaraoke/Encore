@@ -25,7 +25,7 @@ import {
 } from '../../contract/roles';
 import type { EndAfterState, EndedState } from '../../contract/night';
 import { heldWithoutMaker } from '../songs/held';
-import { songOf } from '../songs/song-of';
+import { songOf, withRange } from '../songs/song-of';
 import type {
 	BeatData,
 	Check,
@@ -255,7 +255,10 @@ export function buildRoomSnapshot(sync: Sync, playback: PlaybackState, facts: Ro
 		(sync.media ?? []).map((m) => [
 			m.id,
 			heldWithoutMaker(
-				songOf(m, () => facts.songFailed(m.id)),
+				withRange(
+					m,
+					songOf(m, () => facts.songFailed(m.id))
+				),
 				sync.canMake !== false
 			)
 		])
