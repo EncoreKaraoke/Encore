@@ -190,6 +190,36 @@ test('lineAt and the instrumental countdown (TV-25): whole seconds to the next l
 	expect(instrumentalSec(lines, 99)).toBeNull();
 });
 
+test('#6131: an ad-lib sung over by the lead lines either side never takes the view; the view only moves on', () => {
+	const at = (lines: { start: number; end: number }[]) =>
+		Array.from({ length: 70 }, (_, i) => lineAt(lines, i / 10)).filter((v, i, a) => v !== a[i - 1]);
+	// HUMBLE.'s shape: lead, "hol' up" over the handover, lead, "hol' up", lead.
+	const humble = [
+		{ start: 0, end: 2.2 },
+		{ start: 1.8, end: 2.4 },
+		{ start: 2.0, end: 4.2 },
+		{ start: 3.8, end: 4.4 },
+		{ start: 4.0, end: 6.2 }
+	];
+	expect(at(humble)).toEqual([0, 2, 4]);
+	// An ad-lib that starts inside a lead and outlasts it: the lead holds to its end, then the next lead takes over.
+	expect(
+		at([
+			{ start: 0, end: 3 },
+			{ start: 1, end: 3.5 },
+			{ start: 3.2, end: 5 }
+		])
+	).toEqual([0, 2]);
+	// Lead lines that only touch at the handover each take their turn, as before.
+	expect(
+		at([
+			{ start: 0, end: 2 },
+			{ start: 1.9, end: 4 },
+			{ start: 3.9, end: 6 }
+		])
+	).toEqual([0, 1, 2]);
+});
+
 test('DL-BLD-197 (T-04 AT-22a): an outro of 8 s or more counts to the song’s end; 7.9 s, or no length, has none', () => {
 	const lines = [
 		{ start: 8, end: 12 },

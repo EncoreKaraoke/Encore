@@ -273,10 +273,28 @@ export function keepSame(prev: readonly BuiltLine[], next: BuiltLine[], lit?: st
 }
 
 /** The line being sung at `pos`, else the next one to sing (a sung line moves up the moment it ends, so its last
- *  row is never shown sung and then unsung), else the last line once the song's lines are done. */
+ *  row is never shown sung and then unsung), else the last line once the song's lines are done. A line holds the view
+ *  to its end. A line mostly sung over by the line before it and the one after (an ad-lib between two lead lines) is
+ *  passed over, so the view moves once per lead line instead of twice (#6131). */
 export function lineAt(lines: readonly Pick<BuiltLine, 'start' | 'end'>[], pos: number): number {
-	const at = lines.findIndex((l) => pos < l.end!);
-	return at === -1 ? Math.max(0, lines.length - 1) : at;
+	let at = 0;
+	while (at < lines.length) {
+		if (pos < lines[at]!.end!) return at;
+		let next = at + 1;
+		while (next + 1 < lines.length && underneath(lines[next]!, lines[at]!, lines[next + 1]!)) next++;
+		at = next;
+	}
+	return Math.max(0, lines.length - 1);
+}
+
+type Span = Pick<BuiltLine, 'start' | 'end'>;
+const overlap = (a: Span, b: Span) => Math.max(0, Math.min(a.end!, b.end!) - Math.max(a.start!, b.start!));
+
+/** Whether more than half of `line` is sung while `before` or `after` is. */
+function underneath(line: Span, before: Span, after: Span): boolean {
+	const both = { start: Math.max(before.start!, after.start!), end: Math.min(before.end!, after.end!) };
+	const covered = overlap(line, before) + overlap(line, after) - (both.end > both.start ? overlap(line, both) : 0);
+	return covered * 2 > line.end! - line.start!;
 }
 
 /** TV-25: whole seconds until the next line starts, or null while one is being sung or none is left. Past the last
