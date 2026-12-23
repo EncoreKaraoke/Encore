@@ -3803,13 +3803,20 @@ and its `fetch` job dying 120 s later for want of a connected worker.
   keeps the skipped upgrade, and each worker hello queues the ones it can now take, at the song's first priority.
   They are kept in memory, so a restart before then forgets them. The Library's live flip and the admin home's
   Being made counts ignore Better stems, and the song log names a run of only that step "Better stems".
+- **An upgrade replaces the instrumental and guide mix, never the vocals.** The song keeps the first pass's
+  `vocalsRef`, and the upgrade's own vocals file is retired. Every later re-time aligns on that stem, named on
+  the align job (`vocalsRef`): on CPU, Kim's vocals timed and transcribed worse
+  (`docs/benchmarks/stem-separation/gate-6015/README.md`).
 - **An upgrade never holds a worker a live pick could use** (`#giveWay` in `worker-dispatch.ts`). An upgrade is
   offered only to a worker with no live compute job. One that is running gives way (`YIELD`, `running →
   queued`, the attempt sealed `abandoned` and not spent) when its worker takes live work, or when a live job is
   left queued while that upgrade fills a capable, full worker. Core keeps the slot counted until the worker's
   next heartbeat says the job has stopped, which the worker sends as soon as it has; the upgrade then waits for
-  an idle worker and starts again from the retained raw audio. A pick that lands beside an upgrade still
-  stopping is sized without it (`Client.running_jobs`), so its demucs gets the whole box, not half.
+  an idle worker and starts again from the retained raw audio. It starts from zero, so each yield also holds it
+  back for a while: 2 min, then doubled per yield up to 30 min (`YIELD_BACKOFF_MS`). In a busy room it stops
+  restarting between picks, which on CPU come faster than its roughly 3x-song run, and it still finishes once
+  the room goes quiet. Starving an upgrade costs nothing a guest sees: the song plays on htdemucs. A pick
+  that lands beside an upgrade still stopping is sized without it (`Client.running_jobs`), so its demucs gets the whole box, not half.
 - **`inheritsProcess` controls the process id AND singer attribution together.** A chained step keeps the
   parent's process id so its duration folds into that process; `stems-upgrade` takes a NEW, unattributed
   process id, so background re-separation neither corrupts the end-to-end figure nor spends a singer's cap.

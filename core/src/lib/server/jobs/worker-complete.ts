@@ -281,7 +281,10 @@ export class Completions {
 				job.jobType === 'stems-remake'
 			);
 			if (accepted) {
-				setMediaVocals(job.mediaId, msg.artifacts?.stems?.vocals, this.#d.mediaById);
+				// An upgrade keeps the first pass's vocals: lyric timing and ASR measured worse on Kim's (#6015 gate),
+				// so every later re-time aligns on them. Its own vocals file is retired below.
+				if (job.jobType !== 'stems-upgrade')
+					setMediaVocals(job.mediaId, msg.artifacts?.stems?.vocals, this.#d.mediaById);
 				// Read through its DECLARED wire field. An absent mix clears the ref AND deletes the file,
 				// or the next boot's backfill re-adopts a mix built from the stems this frame replaced.
 				// Read the ref back rather than the setter's return, which is true for a CLEARED ref as well.
@@ -326,7 +329,7 @@ export class Completions {
 		this.#d.persistMedia?.(job.mediaId);
 		// After the persist, so each delete queues behind the sidecar write it makes.
 		this.#h.settlement.retire(job.mediaId, replaced);
-		if (lost) this.#h.settlement.retireOwnOutput(msg, job.mediaId);
+		if (lost || job.jobType === 'stems-upgrade') this.#h.settlement.retireOwnOutput(msg, job.mediaId);
 		// Not held for the turn: the TV reads a lyrics document whole, once, and swaps a changed one in at a gap.
 		const doomed = staleLyrics;
 		if (doomed.length > 0) void queueSidecarTask(job.mediaId, async () => this.#d.deleteRefs?.(doomed));
