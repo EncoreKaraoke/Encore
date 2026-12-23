@@ -1,0 +1,213 @@
+<!-- ENC-NGW-003 (wide.md "The band is the turn", AT-W-08): the band at rest along the canvas's foot. The live song and
+  your status (pill()'s two lines, so the wording is tested once), then Pause · Key · Guide · Clap and ⌃. The song and
+  ⌃ grow Now in place. Under 64em it is two rows, Guide one pill. A hairline along its top edge is the song's
+  progress. The turn shapes (On deck to Out) are ENC-NGW-004's; until then PartyNowBar keeps them on the strip. -->
+<script lang="ts">
+	import { t } from '$lib/copy';
+	import { party } from '$lib/party/store.svelte';
+	import { progressFraction } from '$lib/clock';
+	import { layout } from '$lib/client/layout.svelte';
+	import { togglePause } from '$lib/client/shell/pause';
+	import { openNowInPlace } from '$lib/client/shell/history.svelte';
+	import { capOf } from '$lib/client/drawer/controls';
+	import { lockViewOf } from '$lib/client/host/lock';
+	import { openLocked } from '$lib/client/host/locked.svelte';
+	import { pill } from '$lib/client/nowbar/pill';
+	import type { NowPillProps } from '$lib/client/nowbar/NowPill.svelte';
+	import NowSound from '$lib/client/now/NowSound.svelte';
+	import CheerButton from '$lib/client/cheer/CheerButton.svelte';
+	import { useCheerCooldown } from '$lib/client/cheer/useCheerCooldown.svelte';
+	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
+	import Pause from '$lib/components/enc/icons/Pause.svelte';
+	import Play from '$lib/components/enc/icons/Play.svelte';
+	import Up from '$lib/components/enc/icons/Up.svelte';
+
+	let { p }: { p: NowPillProps } = $props();
+
+	const v = $derived(
+		pill({
+			now: p.now,
+			me: p.me,
+			meId: p.meId,
+			room: p.room,
+			paused: p.paused,
+			connection: p.connection,
+			tv: p.tv,
+			reactions: p.reactions ?? true,
+			getReady: false,
+			...(p.mySong !== undefined && { mySong: p.mySong }),
+			justSang: !!p.justSang
+		})
+	);
+	const status = $derived(v.line2.lead + v.line2.status);
+	const frac = $derived(p.now && p.room.started ? progressFraction(p.elapsedSec ?? 0, p.now.durationSec) : null);
+	const two = $derived(layout.size !== 'wide');
+
+	// Pause and Key/Guide as the room allows them, as Now's own (PartyNowCard's `cap`).
+	const meId = $derived(party.me?.singerId);
+	const part = $derived(
+		!meId || !party.now
+			? null
+			: party.now.singer.singerId === meId
+				? 'singer'
+				: party.now.partner?.singerId === meId
+					? 'partner'
+					: null
+	);
+	const cap = (control: 'playback' | 'sound') =>
+		capOf(control, {
+			online: party.connection === 'online',
+			playing: !!party.now,
+			started: party.room?.started !== false,
+			part,
+			caps: party.me?.capabilities ?? {}
+		});
+	const lock = $derived(lockViewOf(party.room?.host ?? null, (id) => party.personView(id), party.serverNow()));
+	const playback = $derived(cap('playback'));
+
+	const cooldown = useCheerCooldown();
+	let said = $state('');
+	function clap() {
+		if (!cooldown.tap()) return;
+		p.oncheer();
+		said = cooldown.resting ? t.cheer.nice : t.cheer.sent(t.cheer.clap);
+	}
+</script>
+
+<div class="band" class:two={two} data-region="band" data-band="rest">
+	{#if frac !== null}<i class="bprog" style:--p={frac.toFixed(3)} aria-hidden="true"></i>{/if}
+	<button
+		type="button"
+		class="bsong"
+		data-band-song
+		aria-label={p.now ? t.wide.bandSong(p.now.song.title) : t.wide.now}
+		onclick={openNowInPlace}
+	>
+		{#if p.now}<SongArt song={p.now.song} size="row" />{/if}
+		<span class="tx">
+			<b data-song-meta>{v.line1}</b>
+			{#if status}<span class="st">{status}</span>{/if}
+		</span>
+	</button>
+	{#if p.now && p.room.started}
+		<div class="bctl">
+			{#if playback !== 'none'}
+				<button
+					type="button"
+					class="round"
+					aria-label={p.paused ? t.room.playback.resume : t.room.playback.pause}
+					disabled={playback === 'offline'}
+					onclick={() => (playback === 'locked' ? openLocked('playback') : togglePause())}
+				>
+					{#if p.paused}<Play aria-hidden="true" />{:else}<Pause aria-hidden="true" />{/if}
+				</button>
+			{/if}
+			<NowSound cap={cap('sound')} lock={lock} band {...two ? { onpill: openNowInPlace } : {}} />
+			{#if v.action === 'clap'}
+				<span class="clap"><CheerButton name={v.singer} resting={cooldown.resting} onclick={clap} /></span>
+				<p class="vh" role="status">{said}</p>
+			{/if}
+		</div>
+	{/if}
+	<button type="button" class="round up" aria-label={t.wide.now} aria-expanded="false" onclick={openNowInPlace}>
+		<Up aria-hidden="true" />
+	</button>
+</div>
+
+<style>
+	/* r6 `.band`: one row, the song at the left, the controls, ⌃ at the end. */
+	.band {
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-md);
+		min-height: calc(var(--enc-size-tap) + 2 * var(--enc-space-sm));
+		padding: var(--enc-space-sm) var(--enc-space-sm) var(--enc-space-sm) var(--enc-space-base);
+	}
+	.bprog {
+		position: absolute;
+		inset: calc(-1 * var(--enc-border-hairline)) 0 auto;
+		height: var(--enc-border-line);
+		background: var(--enc-color-border-subtle);
+	}
+	.bprog::before {
+		content: '';
+		display: block;
+		width: calc(var(--p) * 100%);
+		height: 100%;
+		background: var(--enc-color-accent-primary);
+	}
+	.bsong {
+		appearance: none;
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-sm);
+		flex: 1 1 auto;
+		min-width: 0;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		text-align: start;
+		cursor: pointer;
+	}
+	.tx {
+		display: grid;
+		min-width: 0;
+	}
+	.tx b,
+	.st {
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+	.tx b {
+		font-weight: var(--enc-font-weight-semibold);
+	}
+	.st {
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	.bctl {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-md);
+		flex: none;
+	}
+	.round {
+		appearance: none;
+		display: grid;
+		place-items: center;
+		flex: none;
+		width: var(--enc-size-tap);
+		height: var(--enc-size-tap);
+		padding: 0;
+		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+		border-radius: 50%;
+		background: var(--enc-color-surface-raised);
+		color: var(--enc-color-text-primary);
+		cursor: pointer;
+	}
+	.round :global(svg) {
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
+	}
+	/* Two rows under 64em: the song and ⌃, then Pause · Key · Guide · Clap across. */
+	.two {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		grid-template-areas: 'song up' 'ctl ctl';
+		row-gap: var(--enc-space-xs);
+	}
+	.two .bsong {
+		grid-area: song;
+	}
+	.two .up {
+		grid-area: up;
+	}
+	.two .bctl {
+		grid-area: ctl;
+		justify-content: space-between;
+	}
+</style>

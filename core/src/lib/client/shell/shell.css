@@ -70,6 +70,27 @@
 	flex: 1;
 	min-width: 0;
 }
+/* Two rows under 64em: the Line's door sits on the band's first row, beside ⌃. */
+.enc-canvas > .enc-shell-dock:has(.band.two) {
+	align-items: flex-start;
+	padding-top: var(--enc-space-sm);
+}
+/* ENC-NGW-003: Now in place. The band grows into it, so the band goes, and Now covers the centre column and the
+   band's row; the Line runs to the foot. */
+.enc-canvas > .enc-nowv {
+	grid-column: 1;
+	grid-row: 1 / -1;
+	z-index: 1;
+	min-height: 0;
+	overflow-y: auto;
+	background: var(--enc-color-surface-base);
+}
+.enc-canvas.nowv > .enc-shell-dock {
+	display: none;
+}
+.enc-canvas.nowv > [data-region='line-pane'] {
+	grid-row: 1 / -1;
+}
 /* The Line's door, while it is folded: "☰ 13". */
 .enc-canvas .lineopen {
 	display: inline-flex;
