@@ -57,7 +57,7 @@
 	const shown = $derived.by(() => {
 		let n = 0;
 		return items.map(({ dup }) => {
-			if (dup && wide.current && layout === 'grid-one-row') return false;
+			if (dup && wide.current && layout !== 'enc-rail') return false;
 			return n++ < cols;
 		});
 	});
