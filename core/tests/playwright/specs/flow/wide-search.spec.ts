@@ -77,6 +77,23 @@ test('AT-W-22: focus puts Recent and Searched tonight in place of the shelves; t
 	await expect(field(page)).toHaveValue('');
 });
 
+test('ENC-NGW-007: Tabbing through the band keeps the page (WCAG 3.2.1); a key in the field opens Search', async ({
+	world
+}) => {
+	const page = await world.openPhone('Sam');
+	await open(page, (q) => (q.startsWith('ab') ? [song('s1', 'Dancing Queen')] : []));
+	await field(page).focus();
+	await expect(field(page)).toBeFocused();
+	for (let i = 0; i < 3; i++) await page.keyboard.press('Tab');
+	await expect(page).toHaveURL(/\/\?at=arrive&state=joined$/);
+	await expect(page.locator('[data-region="discover"]')).toBeVisible();
+	await field(page).focus();
+	await page.keyboard.type('ab', { delay: 50 });
+	await expect(page).toHaveURL(/\/search\?q=ab$/);
+	await expect(field(page)).toBeFocused();
+	await expect(page.locator('[data-region="search-results"] [data-song-id]')).toHaveCount(1);
+});
+
 test("AT-W-23: no match, didn't load and online paused sit under the band; loading is skeleton rows", async ({
 	world
 }) => {
