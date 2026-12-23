@@ -6,6 +6,19 @@ html[data-push] {
 	/* shortcut: GAP-4's `motion.push.distance` (30 %) is not in the tokens yet (#5893); use the token once it lands. */
 	--enc-push-distance: 30%;
 }
+/* The tab bar and mini-player stay (shell.md, Pushed pages): PhoneShell's dock is its own group for the move, so only
+   the page under it (the root's snapshot) slides. The group doesn't animate, and it shows the dock as it is now, not
+   as it was a frame ago. */
+html[data-push] .enc-shell-dock {
+	view-transition-name: enc-shell-dock;
+}
+html[data-push]::view-transition-group(enc-shell-dock),
+html[data-push]::view-transition-new(enc-shell-dock) {
+	animation: none;
+}
+html[data-push]::view-transition-old(enc-shell-dock) {
+	display: none;
+}
 html[data-push]::view-transition-old(root),
 html[data-push]::view-transition-new(root) {
 	animation-duration: var(--enc-motion-duration-ui);

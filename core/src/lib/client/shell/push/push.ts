@@ -1,6 +1,6 @@
 // ENC-NGF-003 (next-gen shell.md, Pushed pages; AT-F-04, AT-F-05): a link marked `data-push` pushes its page. It slides
 // in from the right while the page under it moves the push distance left; Back, the page's chevron or the browser's,
-// reverses it. Reduce motion cross-fades. A View Transition over SvelteKit's navigation, as sheet-move.ts does; with no
+// reverses it. The tab bar and mini-player stay put: only the page moves (push.css). Reduce motion cross-fades. A View Transition over SvelteKit's navigation, as sheet-move.ts does; with no
 // API, a cut. SvelteKit keeps the scroll of the page under; focus goes to the pushed page's title, and on the way back
 // to the link that pushed it.
 import { onMount, tick } from 'svelte';
@@ -12,7 +12,8 @@ import './push.css';
 
 const key = (u: URL): string => u.pathname + u.search;
 // shortcut: known for this document only, so after a reload Back from a pushed page is a plain cut; keep the set in
-// sessionStorage if that shows.
+// sessionStorage if that shows. Back from a deep link (no app entry before it, so EncPushPage's `goto(parent)`) is a
+// cut too, not the Back slide.
 const pushed = new Set<string>();
 let clicked: string | null = null;
 let last: { move: Move; from: string } | null = null;

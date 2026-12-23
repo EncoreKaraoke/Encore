@@ -1,7 +1,7 @@
 // ENC-NGF-003 on the gallery's /components/push (next-gen shell.md, Pushed pages): a long list whose rows push a page.
 // AT-F-04: Back, the chevron or the browser's, brings the list back where it was scrolled, with focus on the row that
-// pushed. The push slides (the new page over, the old one under) and Back slides them the other way. AT-F-05: under Reduce
-// motion it cross-fades, with no slide.
+// pushed. The push slides (the new page over, the old one under) and Back slides them the other way, and the story's
+// dock, the real tab bar, stays put through both. AT-F-05: under Reduce motion it cross-fades, with no slide.
 import { test, expect, type Page } from '@playwright/test';
 import { startGallery, type Gallery } from '../playwright/world/gallery';
 
@@ -81,6 +81,41 @@ for (const by of ['chevron', 'browser'] as const)
 		await expect.poll(() => page.evaluate(() => scrollY)).toBe(y);
 		await expect.poll(() => saw(page, 'out', 'enc-push-back', 'enc-push-off')).toBe(true);
 	});
+
+test('the tab bar stays put through a push and Back, while the page slides', async ({ page }) => {
+	await open(page, 'no-preference');
+	// Slowed, so a still lands mid-move.
+	await page.addStyleTag({
+		content:
+			'html[data-push]::view-transition-old(root), html[data-push]::view-transition-new(root) { animation-duration: 4s !important; }'
+	});
+	const dock = page.locator('.enc-shell-dock');
+	await expect(dock.getByRole('link', { name: 'Discover' })).toBeVisible();
+	const box = (await dock.boundingBox())!;
+	const shot = () => page.screenshot({ clip: box });
+	const above = { ...box, y: box.y - box.height };
+	const still = await shot();
+	const pageStill = await page.screenshot({ clip: above });
+
+	for (const [go, move, onNew, onOld] of [
+		[
+			() => page.locator(UNDER).getByRole('link', { name: 'Song 3', exact: true }).click(),
+			'in',
+			'enc-push-over',
+			'enc-push-under'
+		],
+		[() => page.goBack(), 'out', 'enc-push-back', 'enc-push-off']
+	] as const) {
+		await record(page);
+		await go();
+		await expect.poll(() => saw(page, move, onNew, onOld)).toBe(true);
+		expect(await page.evaluate(() => document.documentElement.dataset.push), 'mid-move').toBe(move);
+		expect((await dock.boundingBox())!, `the dock's box (${move})`).toEqual(box);
+		expect(await shot(), `the tab bar's pixels (${move})`).toEqual(still);
+		expect(await page.screenshot({ clip: above }), `the page above it moves (${move})`).not.toEqual(pageStill);
+		await expect.poll(() => page.evaluate(() => document.documentElement.dataset.push ?? '-')).toBe('-');
+	}
+});
 
 test('AT-F-05: under Reduce motion a push cross-fades, with no slide', async ({ page }) => {
 	await open(page, 'reduce');
