@@ -29,6 +29,8 @@
 	import { isOut, mineIdsOf } from '$lib/client/drawer/line';
 	import { bandShapeOf, turnHead } from './band-shape';
 	import WideTurn from './WideTurn.svelte';
+	import { dismissInfo } from '$lib/components/enc/toast/toast';
+	import { untrack } from 'svelte';
 
 	let { p }: { p: NowPillProps } = $props();
 
@@ -56,6 +58,10 @@
 	let asking = $state(false);
 	$effect(() => {
 		if (shape !== 'singing') asking = false;
+	});
+	// #5150, as /turn's mount: the band grown to your turn takes the phone over, so a word left from before goes.
+	$effect(() => {
+		if (shape === 'up') untrack(dismissInfo);
 	});
 	const lit = $derived(shape === 'next' || shape === 'prep' || shape === 'up');
 	function stepIn(): void {
