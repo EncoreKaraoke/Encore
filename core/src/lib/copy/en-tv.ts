@@ -219,6 +219,8 @@ export const t = {
 		cheer: {
 			/** The chip that carries the cheers that waited: its first name, then how many more. */
 			more: (n: number) => `+${n}`,
+			/** NEW-08 (#6055): one sender's combo in the header's cheers column, "Jo x12" (plain ASCII for the TV). */
+			combo: (n: number) => `x${n}`,
 			peak: 'The room loves this!'
 		},
 

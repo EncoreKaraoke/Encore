@@ -1,0 +1,191 @@
+<!-- TvReacts in the header's middle column (NEW-08, tier 1): the newest cheer's icon and first name rise in, hold lit
+  2 s, then settle to "<newest> +N" (AT-TV-13). One sender's combo is one entry that grows, "Jo x12", lit from x10
+  (AT-TV-14). Transform and opacity only, one finite animation per new cheer or combo step. -->
+<script lang="ts">
+	import { untrack, type Component } from 'svelte';
+	import type { CheerSender, ReactionBurst } from '$lib/party/tv-view';
+	import { motion } from '$lib/design/motion';
+	import { durations, easings } from '$lib/design/tokens';
+	import { t } from '$lib/copy/en-tv';
+	import Clap from '$lib/components/enc/icons/Clap.svelte';
+	import Flame from '$lib/components/enc/icons/Flame.svelte';
+	import Heart from '$lib/components/enc/icons/Heart.svelte';
+	import Restart from '$lib/components/enc/icons/Restart.svelte';
+	import Star from '$lib/components/enc/icons/Star.svelte';
+	import { createSlot, type Slot } from './slot';
+
+	let {
+		recent,
+		senders = [],
+		names = {},
+		turnId = null
+	}: {
+		/** The TV's `cheers.recent`: the newest bursts, oldest first. */
+		recent: readonly ReactionBurst[];
+		/** The TV's `cheers.senders`: each person's cheers for the song, for the combos (AT-TV-14). */
+		senders?: readonly CheerSender[];
+		/** First names by singer id, as the TV snapshot's `people`. */
+		names?: Readonly<Record<string, { firstName: string }>>;
+		/** The song on now: a new one empties the slot. */
+		turnId?: string | null;
+	} = $props();
+
+	const ICON: Record<ReactionBurst['kind'], Component> = {
+		clap: Clap,
+		love: Heart,
+		fire: Flame,
+		star: Star,
+		again: Restart
+	};
+	/** tv cheers.md §4: the rise, 250 ms, from .45rem below. */
+	const RISE_MS = 250;
+	const STEP_MS = 180;
+
+	// What the screen painted with is history: a reload shows none of it.
+	const model = createSlot(
+		untrack(() => recent),
+		untrack(() => senders)
+	);
+	let slot = $state<Slot | null>(null);
+
+	$effect(() => {
+		void turnId;
+		untrack(() => {
+			model.clear();
+			slot = null;
+		});
+	});
+	$effect(() => {
+		slot = model.offer(recent, senders, performance.now());
+	});
+	// One timer for the slot's next change of its own (settle, then empty); none while it is empty.
+	$effect(() => {
+		if (!slot) return;
+		const wait = model.nextIn(performance.now());
+		if (wait === null) return;
+		const id = setTimeout(() => (slot = model.at(performance.now())), wait);
+		return () => clearTimeout(id);
+	});
+
+	const Icon = $derived(slot ? ICON[slot.kind] : null);
+	const name = $derived(slot ? (names[slot.singerId]?.firstName ?? '') : '');
+
+	/** A new cheer rises in; under reduced motion it simply appears. */
+	function rise(node: HTMLElement) {
+		if (motion.reduced) return;
+		const a = node.animate(
+			[
+				{ transform: 'translateY(.45rem)', opacity: 0 },
+				{ transform: 'none', opacity: 1 }
+			],
+			{ duration: RISE_MS, easing: easings.out }
+		);
+		return { destroy: () => a.cancel() };
+	}
+
+	/** A combo's count steps 1.15 to 1 on each change (cheers.md, combo: 180 ms); under reduced motion it just reads. */
+	function step(node: HTMLElement) {
+		if (motion.reduced) return;
+		const a = node.animate([{ transform: 'scale(1.15)' }, { transform: 'none' }], {
+			duration: STEP_MS,
+			easing: easings.out
+		});
+		return { destroy: () => a.cancel() };
+	}
+</script>
+
+<span class="reacts" aria-label={t.tv.header.cheers} data-tv-reacts>
+	{#if slot && Icon}
+		{#key slot.key}
+			<span class="cheer" data-lit={slot.lit ? '' : undefined} use:rise style:--settle="{durations.ui}ms">
+				<span class="i k-{slot.kind}" aria-hidden="true"><Icon /></span>
+				<bdi class="nm">{name}</bdi>
+				{#if slot.combo}
+					{#key slot.combo}<span class="combo" data-combo={slot.combo} use:step>{t.tv.cheer.combo(slot.combo)}</span
+						>{/key}
+				{:else if slot.more}<span class="more">{t.tv.cheer.more(slot.more)}</span>{/if}
+			</span>
+		{/key}
+	{/if}
+</span>
+
+<style>
+	/* The header's fixed column: a long name or a growing count stays inside it (AT-TV-14, the box never moves). */
+	.reacts {
+		display: flex;
+		align-items: center;
+		block-size: 100%;
+		min-inline-size: 0;
+		overflow: hidden;
+	}
+	.cheer {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--enc-space-xs);
+		min-inline-size: 0;
+		max-inline-size: 100%;
+		font: var(--enc-font-weight-bold) var(--enc-font-size-tv960-secondary) / 1 var(--enc-font-family-sign);
+		color: var(--enc-color-text-primary);
+		white-space: nowrap;
+	}
+	.i {
+		display: inline-flex;
+		inline-size: 1.5rem;
+		block-size: 1.5rem;
+		transition: transform var(--settle) var(--enc-easing-out, ease-out);
+	}
+	.i :global(svg) {
+		inline-size: 100%;
+		block-size: 100%;
+	}
+	.k-clap {
+		color: var(--enc-color-accent-cheer);
+	}
+	.k-love {
+		color: var(--enc-color-accent-primary);
+	}
+	.k-fire {
+		color: var(--enc-color-status-warn-fg);
+	}
+	.k-star {
+		color: var(--enc-color-accent-add);
+	}
+	/* Again! is lime (cheers.md §3, color.hue.lime). Raw primitives are barred and no semantic lime token exists,
+	   so this reads the lime slot alias. shortcut: swap in a semantic token when the design copy adds one. */
+	.k-again {
+		color: var(--enc-color-singer-5);
+	}
+	/* Held lit: the icon glows in its kind's colour, a touch bigger; settling drops both. */
+	[data-lit] .i {
+		filter: drop-shadow(0 0 var(--enc-glow-blur-tube) currentColor);
+		transform: scale(1.15);
+	}
+	.i,
+	.more,
+	.combo {
+		flex: none;
+	}
+	.nm {
+		min-inline-size: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.more {
+		font: var(--enc-font-weight-regular) var(--enc-font-size-tv960-secondary) / 1 var(--enc-font-family-body);
+		color: var(--enc-color-text-secondary);
+	}
+	/* Tabular figures, so x9 to x10 grows by one digit and nothing jitters. */
+	.combo {
+		display: inline-block;
+		font-variant-numeric: tabular-nums;
+		color: var(--enc-color-text-secondary);
+	}
+	[data-lit] .combo {
+		color: var(--enc-color-text-primary);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.i {
+			transition: none;
+		}
+	}
+</style>

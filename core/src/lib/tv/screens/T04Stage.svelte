@@ -13,6 +13,7 @@
 	import { hostIdOf } from '../person';
 	import LyricStage from '../stage/LyricStage.svelte';
 	import TvHeader from '../header/TvHeader.svelte';
+	import TvReacts from '../reacts/TvReacts.svelte';
 	import { headerOf, stateOf, type HeaderState } from '../header/header';
 	import {
 		buildLines,
@@ -360,7 +361,18 @@
 			onnotice={onnotice}
 			flicker={flicker}
 			catchingUp={slow}
+			cheers={onScreen.cheers ? headerCheers : undefined}
 		/>{/if}
+{/snippet}
+
+<!-- NEW-08 tier 1 (#6055): the header's middle column names the newest cheer. -->
+{#snippet headerCheers()}
+	<TvReacts
+		recent={cheers.recent}
+		senders={tv.cheers?.senders ?? []}
+		names={cheers.names}
+		turnId={tv.now?.turnId ?? null}
+	/>
 {/snippet}
 
 {#if stageNow}
