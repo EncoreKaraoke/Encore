@@ -739,6 +739,14 @@ the lyrics.
 song is real. Where the job declares a language whisper is told it, so its answer always matches, and with
 none there is nothing to compare against.
 
+**Used: the sheets' script** (#6113). The ASR tier runs when every fetched sheet was refused, and those
+sheets still say what the song is written in. A transcript whose main script holds under 5% of the sheets'
+letters (`babble.foreign_script`) goes down the babble path with the same note. On #6113's worst-case set,
+with the fallback on, two Thai songs came back as English words ("Die, die, die") and published as
+auto-transcribed lyrics, and two Hindi songs were heard as Urdu. Only a script is compared, never whisper's
+language name, so a Slovak song with an English-letter sheet still passes; a Han sheet and a Han transcript
+also pass, Cantonese heard as Mandarin included. With no sheet nothing is compared.
+
 ## 6. Grading, and the confidence that means something
 
 Grading runs on the **blind** verdict only. A line re-decoded inside its claim window agrees with the
