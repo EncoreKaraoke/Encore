@@ -168,6 +168,15 @@ def mlx_blocked(caps: frozenset[str], *, backend: str) -> dict[str, str]:
     return off
 
 
+def offered(caps: frozenset[str], blocked: dict[str, str]) -> frozenset[str]:
+    """`caps` less what `mlx_blocked` found won't start. Mel-Band whose MLX runtime is blocked is still
+    offered when the zoo is here to run it on torch (#6015), and dropped with it when not."""
+    out = caps - set(blocked)
+    if "stems:melband-mlx" in blocked and "stems:audiosep" not in out:
+        out = out - {"stems:melband"}
+    return out
+
+
 def beside_python(name: str) -> str:
     """`name` from this interpreter's own `bin/` when it is installed there, else the bare name for PATH.
 
@@ -1284,10 +1293,13 @@ def capabilities(
     # (docs/arch/05-worker.md §9.1).
     if module_available("mlx_audio"):
         caps.add("stems:melband-mlx")
+        caps.add("stems:melband")
     # The module is sufficient here in a way it was NOT for roformer, the zoo running in-process
-    # (docs/arch/05-worker.md §9.1).
+    # (docs/arch/05-worker.md §9.1). Mel-Band runs on torch in the zoo's child where MLX is absent (#6015).
+    # shortcut: a Mac whose MLX import `mlx_blocked` drops still builds the MLX one; prefer torch if seen.
     if module_available("audio_separator"):
         caps.add("stems:audiosep")
+        caps.add("stems:melband")
     return frozenset(caps)
 
 
