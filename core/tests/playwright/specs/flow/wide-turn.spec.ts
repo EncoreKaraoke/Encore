@@ -84,6 +84,27 @@ test("AT-W-14: couldn't play offers Try again / Sing <next> / Pick another, spot
 		await expect(band.getByRole('button', { name, exact: true })).toBeVisible();
 });
 
+// The progress line and You're up's countdown move, so they are masked.
+test('the turn shapes at 1180 × 820 match their baselines', async ({ room }) => {
+	const page = await samWide(room);
+	const band = page.locator(BAND);
+	const shot = { animations: 'disabled' as const, mask: [band.locator('.bprog')] };
+	await room.load('duet');
+	await shape(page, 'next');
+	await expect(band).toHaveScreenshot('band-next-1180x820.png', shot);
+	await room.load('theo', 'youre-up');
+	await shape(page, 'up');
+	await expect(band).toHaveScreenshot('band-up-1180x820.png', { ...shot, mask: [...shot.mask, band.locator('.st')] });
+	await room.load('theo', 'singing');
+	await shape(page, 'singing');
+	await band.getByRole('button', { name: 'Skip (ends your song)' }).click();
+	await shape(page, 'ask');
+	await expect(band).toHaveScreenshot('band-ask-1180x820.png', shot);
+	await room.load('theo', 'failed-has-next');
+	await shape(page, 'failed');
+	await expect(band).toHaveScreenshot('band-failed-1180x820.png', shot);
+});
+
 test('out of the line, the band at rest offers Get back in; a /turn on the canvas is home', async ({ room }) => {
 	const page = await samWide(room);
 	// The page's own `?state=`: its first snapshot has Sam's turns stepped out (the room's next one puts them back).
