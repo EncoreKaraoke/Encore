@@ -231,12 +231,12 @@ test('AT-CH-02/03: 30 guests cheering: one cheers delta a second with the counts
 	// AT-CH-03: the song's total reaches the TV with the song's end, on the TV that watched and on one that comes later.
 	const tEnd = tv.frames.length;
 	advance(deps(sockets.get(guests[0]!.id)!), 'finished');
-	await Bun.sleep(300);
+	// Wait on the frame itself, up to 2 s, not a fixed pause a loaded host can outrun.
+	const endLasts = () => tv.frames.slice(tEnd).flatMap(({ f }) => lastsIn(f));
+	for (let i = 0; i < 100 && !endLasts().some((l) => l.cheers === sent); i++) await Bun.sleep(20);
 	expect(app.lastSong?.turnId).toBe('s1');
 	expect(app.lastSong?.cheers).toBe(sent);
-	expect(tv.frames.slice(tEnd).flatMap(({ f }) => lastsIn(f))).toContainEqual(
-		expect.objectContaining({ cheers: sent })
-	);
+	expect(endLasts()).toContainEqual(expect.objectContaining({ cheers: sent }));
 	const later = await connect('role=tv');
 	expect(later.frames.flatMap(({ f }) => lastsIn(f))).toContainEqual(expect.objectContaining({ cheers: sent }));
 
