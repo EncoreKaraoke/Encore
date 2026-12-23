@@ -30,8 +30,14 @@
 		type SoundRun
 	} from '$lib/client/turn/sound';
 
-	/** `cap`: the room's `sound` capability for this phone (its own song always `yes`). */
-	let { cap, lock }: { cap: Capability; lock: LockView | null } = $props();
+	/** `cap`: the room's `sound` capability for this phone (its own song always `yes`). `band`: the canvas band's one
+	 *  row (ENC-NGW-003), where `onpill` makes Guide one pill that opens Now (under 64em). */
+	let {
+		cap,
+		lock,
+		band = false,
+		onpill
+	}: { cap: Capability; lock: LockView | null; band?: boolean; onpill?: () => void } = $props();
 
 	const s = t.turn.sound;
 	const now = $derived(party.now);
@@ -115,7 +121,7 @@
 </script>
 
 {#if now && cap !== 'none'}
-	<div class="sound" data-region="now-sound">
+	<div class="sound" class:band={band} data-region="now-sound">
 		{#if cap === 'locked'}
 			<!-- now-locked: one row naming whose controls they are; a tap opens C-24's sheet. -->
 			<button
@@ -142,26 +148,34 @@
 					offline={offline && !keyWhy}
 				/>
 			</div>
-			{#if made && unmade}
+			<!-- The band has no room for the key's making tag: Now says it. -->
+			{#if !band && made && unmade}
 				<span class="tag" role="status"
 					><Tag variant="warn" icon={Alert} label={t.turn.deck.keyUnmade(now.keyShift)} /></span
 				>
-			{:else if made && asked !== heard}
+			{:else if !band && made && asked !== heard}
 				<span class="tag" role="status"><Tag variant="neutral" label={t.turn.deck.keyMaking(asked)} /></span>
 			{/if}
-			<div class="kg">
-				<span class="k" id={guideId}>{s.guideShort}</span>
-				<GuideSwitch
-					aria-labelledby={guideId}
-					value={guideName(now.guideLevel)}
-					onchange={(g) => onguide(GUIDE_LEVEL[g])}
-					level={now.guideLevel}
-					onlevel={onguide}
-					disabled={!!guideWhy}
-					disabledReason={guideWhy}
-					offline={offline && !guideWhy}
-				/>
-			</div>
+			{#if onpill}
+				{@const word = t.turn.guide[guideName(now.guideLevel)]}
+				<button type="button" class="gpill" aria-label={t.wide.guideChange(word)} onclick={onpill}
+					>{t.wide.guidePill(word)}</button
+				>
+			{:else}
+				<div class="kg">
+					<span class="k" id={guideId}>{s.guideShort}</span>
+					<GuideSwitch
+						aria-labelledby={guideId}
+						value={guideName(now.guideLevel)}
+						onchange={(g) => onguide(GUIDE_LEVEL[g])}
+						level={now.guideLevel}
+						{...band ? {} : { onlevel: onguide }}
+						disabled={!!guideWhy}
+						disabledReason={guideWhy}
+						offline={offline && !guideWhy}
+					/>
+				</div>
+			{/if}
 		{/if}
 	</div>
 {/if}
@@ -181,6 +195,31 @@
 	.k {
 		font-size: var(--enc-font-size-phone-body);
 		color: var(--enc-color-text-secondary);
+	}
+	/* The band's one row: each word beside its control, no fixed column (r6 `.bctl .kgrow`). */
+	.band {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-md);
+	}
+	.band .kg {
+		grid-template-columns: auto auto;
+	}
+	/* The stepper sizes to its container, so the band gives it − value + across. */
+	.band .kg :global(.stepper) {
+		width: calc(2 * var(--enc-size-tap) + 4.5rem);
+	}
+	.gpill {
+		appearance: none;
+		min-height: var(--enc-size-tap);
+		padding: 0 var(--enc-space-md);
+		border: 0;
+		border-radius: var(--enc-radius-pill);
+		background: var(--enc-color-surface-raised);
+		color: var(--enc-color-text-primary);
+		font: inherit;
+		white-space: nowrap;
+		cursor: pointer;
 	}
 	.tag {
 		justify-self: start;
