@@ -33,7 +33,7 @@ const VERSIONS_PER_TITLE = 3;
 const TONIGHT_MS = 6 * 3_600_000;
 
 /** What search, song detail and Surprise read of the app (#5430). */
-type CatalogDeps = Pick<
+export type CatalogDeps = Pick<
 	EncoreApp,
 	| 'activeRoomId'
 	| 'bans'
@@ -72,7 +72,7 @@ export function libraryFor(app: CatalogDeps, viewer: string | undefined): Media[
 
 /** A song as the room sees it now: still to be made is `held` while nothing can make it (D-12), and a banned one says
  *  so (D-49), in its place: only the phone decides what to draw. */
-function songIn(app: CatalogDeps, m: Media): Song {
+export function songIn(app: CatalogDeps, m: Media): Song {
 	// A song whose making failed can't be made (D-11): Search lists it apart, and its Add says so.
 	const s = songOf(m, () => failedTonight(app, m.id));
 	const song = heldWithoutMaker(s, app.workerHub.canMake());

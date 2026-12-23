@@ -441,7 +441,9 @@ export const globalSettings = sqliteTable('global_settings', {
 	// D-48: JSON `TvExtraState[]`, the box's TV extras; null, or a key missing from it, = that extra off.
 	tvExtras: text('tv_extras'),
 	// A-14 (#4899): the last https proxy address saved, kept once another is picked so it stays a choice; '' = none.
-	proxyOrigin: text('proxy_origin').notNull().default('')
+	proxyOrigin: text('proxy_origin').notNull().default(''),
+	// #6103: JSON `string[]`, the outside-list providers an admin turned on; null, or an id missing from it, = off.
+	listsOn: text('lists_on')
 });
 
 // Keyed by room, so multi-room is a row rather than a migration. The quality ceiling moved to `model_profile` (D-31).
@@ -927,6 +929,24 @@ export const searchLog = sqliteTable(
 		bySingerAt: index('search_log_singer_at_idx').on(t.singerId, t.at),
 		// `recent` by person, and merge and Delete me (#5423).
 		byPersonAt: index('search_log_person_at_idx').on(t.personId, t.at)
+	})
+);
+
+// #6103: what one YouTube Music lookup made of an outside list's track, so the same track is never looked up twice in
+// 30 days. Encore's own data, not a provider's: `track_key` is the track's normalised artist, title and length bucket.
+// A library match is never stored (the library is checked first, every time). See docs/SERVER.md#outside-lists.
+export const trackMatches = sqliteTable(
+	'track_matches',
+	{
+		trackKey: text('track_key').primaryKey(),
+		state: text('state', { enum: ['matched', 'miss'] }).notNull(),
+		// Set with `matched`: the origin a song is made from, as `media.source` / `media.source_ref`.
+		source: text('source', { enum: ['youtube'] }),
+		sourceRef: text('source_ref'),
+		matchedAt: integer('matched_at').notNull()
+	},
+	(t) => ({
+		byMatchedAt: index('track_matches_matched_at_idx').on(t.matchedAt)
 	})
 );
 

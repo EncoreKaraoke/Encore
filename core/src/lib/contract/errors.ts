@@ -26,6 +26,8 @@ export type ErrorCode =
 	| 'starting'
 	/** D-49: a banned song can't be queued; `detail.shame` is `'builtin' | 'custom'`. 403, not retryable. */
 	| 'song_banned'
+	/** #6103: an outside list's provider didn't answer, and nothing of it is cached. 503, retryable. */
+	| 'provider_down'
 	| 'internal';
 
 export interface ApiError {

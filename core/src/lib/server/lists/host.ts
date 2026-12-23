@@ -1,0 +1,195 @@
+// What every provider gets from the host (#6103): one request path that only reaches the provider's own hosts, its
+// own rate limit and month budget, backoff on refusal, and a cache that keeps nothing past the provider's terms.
+// See docs/SERVER.md#outside-lists.
+import { ProviderError, type ProviderCtx, type ProviderInfo } from './types';
+
+const TIMEOUT_MS = 8_000;
+/** A reply larger than this is not a list; refused rather than parsed. */
+const MAX_REPLY_BYTES = 2_000_000;
+/** Below a provider's published rate, so a burst from two lists never touches the line. */
+const HEADROOM = 0.8;
+/** With no published rate: one call a second. */
+const DEFAULT_PER_SECOND = 1;
+/** Past this share of a month budget, the provider answers from the cache only. */
+const BUDGET_SHARE = 0.9;
+const BACKOFF_MAX_SEC = 60;
+
+export interface HostDeps {
+	/** Only the call shape the host makes: a URL and its options. */
+	fetch: (url: URL, init: RequestInit) => Promise<Response>;
+	now: () => number;
+	env: Record<string, string | undefined>;
+	sleep: (ms: number) => Promise<void>;
+}
+
+/** One provider's limiter: the next free slot, a backoff, and this month's count. */
+interface Limits {
+	nextAt: number;
+	backoffUntil: number;
+	backoffSec: number;
+	month: string;
+	used: number;
+	health?: string;
+}
+
+const monthOf = (ms: number) => new Date(ms).toISOString().slice(0, 7);
+
+/** The host's side of every provider, kept per app. */
+export class ProviderHost {
+	#limits = new Map<string, Limits>();
+	#noted = new WeakSet<ProviderError>();
+	#deps: HostDeps;
+	constructor(deps: HostDeps) {
+		this.#deps = deps;
+	}
+
+	#of(id: string): Limits {
+		let l = this.#limits.get(id);
+		if (!l) this.#limits.set(id, (l = { nextAt: 0, backoffUntil: 0, backoffSec: 0, month: '', used: 0 }));
+		return l;
+	}
+
+	/** The last refusal or failure, until the next answer. */
+	health(id: string): string | undefined {
+		return this.#limits.get(id)?.health;
+	}
+
+	keySet(info: ProviderInfo): boolean {
+		return info.auth.env.some((name) => !!this.#deps.env[name]?.trim());
+	}
+
+	ctx(info: ProviderInfo): ProviderCtx {
+		return {
+			key: (name) => (info.auth.env.includes(name) ? this.#deps.env[name]?.trim() || undefined : undefined),
+			get: (url, headers) => this.#get(info, url, headers)
+		};
+	}
+
+	#fail(info: ProviderInfo, l: Limits, err: ProviderError): never {
+		this.#note(info, l, err);
+		throw err;
+	}
+
+	#note(info: ProviderInfo, l: Limits, err: ProviderError): void {
+		this.#noted.add(err);
+		l.health = err.why;
+		if (err.why === 'rate_limited') {
+			l.backoffSec = err.retryAfterSec ?? Math.min(BACKOFF_MAX_SEC, Math.max(1, l.backoffSec * 2));
+			l.backoffUntil = this.#deps.now() + l.backoffSec * 1000;
+		}
+		// The provider and the reason only: a URL can carry a key (Last.fm takes it as a query parameter).
+		console.warn(`[lists] ${info.id}: ${err.why}`);
+	}
+
+	async #get(info: ProviderInfo, raw: string, headers: Record<string, string> = {}): Promise<unknown> {
+		const l = this.#of(info.id);
+		const url = new URL(raw);
+		// Never anywhere but the provider's own hosts: a list id comes from a phone.
+		if (url.protocol !== 'https:' || !info.hosts.includes(url.hostname))
+			return this.#fail(info, l, new ProviderError('refused'));
+		const now = this.#deps.now();
+		if (now < l.backoffUntil) {
+			// Still backing off: not a new refusal, so it neither logs nor doubles the wait.
+			const err = new ProviderError('rate_limited', Math.ceil((l.backoffUntil - now) / 1000));
+			this.#noted.add(err);
+			throw err;
+		}
+		const month = monthOf(now);
+		if (l.month !== month) Object.assign(l, { month, used: 0 });
+		// shortcut: the month count is kept in memory, so a restart starts it again; #6104's service persists it.
+		if (info.limits.perMonth && l.used >= info.limits.perMonth * BUDGET_SHARE)
+			return this.#fail(info, l, new ProviderError('rate_limited'));
+		const gap = 1000 / ((info.limits.perSecond ?? DEFAULT_PER_SECOND) * HEADROOM);
+		const at = Math.max(now, l.nextAt);
+		l.nextAt = at + gap;
+		if (at > now) await this.#deps.sleep(at - now);
+		l.used++;
+		let res: Response;
+		try {
+			res = await this.#deps.fetch(url, {
+				headers: { accept: 'application/json', 'user-agent': 'Encore (karaoke; self-hosted)', ...headers },
+				redirect: 'error',
+				signal: AbortSignal.timeout(TIMEOUT_MS)
+			});
+		} catch {
+			return this.#fail(info, l, new ProviderError('down'));
+		}
+		if (res.status === 429) {
+			const after = Number(res.headers.get('retry-after'));
+			return this.#fail(info, l, new ProviderError('rate_limited', after > 0 ? after : undefined));
+		}
+		if (res.status >= 500) return this.#fail(info, l, new ProviderError('down'));
+		if (!res.ok) return this.#fail(info, l, new ProviderError('refused'));
+		const text = await res.text();
+		if (text.length > MAX_REPLY_BYTES) return this.#fail(info, l, new ProviderError('refused'));
+		try {
+			const body: unknown = JSON.parse(text);
+			l.backoffSec = 0;
+			l.health = undefined;
+			return body;
+		} catch {
+			// A challenge page or a maintenance page instead of JSON reads as down (seen once from ListenBrainz).
+			return this.#fail(info, l, new ProviderError('down'));
+		}
+	}
+
+	/** An adapter's own refusal from inside a 200 (a provider's error body, Last.fm's 29 among them): counted as the
+	 *  host's would be, so it backs off too. One the host threw itself is already counted. */
+	record(info: ProviderInfo, err: ProviderError): void {
+		if (!this.#noted.has(err)) this.#note(info, this.#of(info.id), err);
+	}
+}
+
+interface Entry<T> {
+	at: number;
+	bytes: number;
+	value: T;
+}
+
+/** Fetched lists, kept per provider for no longer than its terms allow and within its byte cap. In memory only. */
+export class TermsCache<T> {
+	#byProvider = new Map<string, Map<string, Entry<T>>>();
+	#now: () => number;
+	constructor(now: () => number) {
+		this.#now = now;
+	}
+
+	get(info: ProviderInfo, key: string): T | undefined {
+		const m = this.#byProvider.get(info.id);
+		const e = m?.get(key);
+		if (!e) return undefined;
+		if (this.#now() - e.at >= info.terms.listTtlSec * 1000) {
+			m!.delete(key);
+			return undefined;
+		}
+		return e.value;
+	}
+
+	set(info: ProviderInfo, key: string, value: T): void {
+		let m = this.#byProvider.get(info.id);
+		if (!m) this.#byProvider.set(info.id, (m = new Map()));
+		m.delete(key);
+		const bytes = JSON.stringify(value).length;
+		const cap = info.terms.maxCacheBytes;
+		if (cap !== undefined && bytes > cap) return;
+		m.set(key, { at: this.#now(), bytes, value });
+		if (cap === undefined) return;
+		// Oldest first: a Map keeps insertion order, and a set re-inserts.
+		let total = [...m.values()].reduce((n, x) => n + x.bytes, 0);
+		for (const [k, x] of m) {
+			if (total <= cap) break;
+			m.delete(k);
+			total -= x.bytes;
+		}
+	}
+
+	/** Everything kept for one provider, in bytes: what the cap is held to. */
+	bytesOf(id: string): number {
+		return [...(this.#byProvider.get(id)?.values() ?? [])].reduce((n, x) => n + x.bytes, 0);
+	}
+
+	/** A provider turned off keeps nothing. */
+	drop(id: string): void {
+		this.#byProvider.delete(id);
+	}
+}

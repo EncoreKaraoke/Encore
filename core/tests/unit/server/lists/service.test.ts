@@ -1,0 +1,320 @@
+// #6103: the lists service over a real migrated database. Every provider off until an admin turns it on; one matcher
+// (the library first, then one strict YouTube Music lookup kept 30 days; a miss never addable); terms the service
+// holds every provider to (no art where images are excluded, attribution on every list); and a fourth provider that
+// is one module and nothing else.
+import { test, expect } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { migratedDb } from '$lib/server/db/test-db';
+import { trackMatches } from '$lib/server/db/schema';
+import { SettingsRepository } from '$lib/server/state/settings-repository';
+import { EMPTY_SONG_PROFILE, type Media } from '$lib/contract';
+import type { SearchResult } from '$lib/server/media/resolver';
+import type { HostDeps } from '$lib/server/lists/host';
+import { libraryMatch, trackKey } from '$lib/server/lists/matcher';
+import { providersFrom } from '$lib/server/lists/registry';
+import { ListsService, listsOf, type ListsDeps } from '$lib/server/lists/service';
+import { ProviderError, type ListProvider } from '$lib/server/lists/types';
+import { provider as deezer } from '$lib/server/lists/providers/deezer';
+import { provider as lastfm } from '$lib/server/lists/providers/lastfm';
+import { provider as listenbrainz } from '$lib/server/lists/providers/listenbrainz';
+import * as fourth from './fake-provider';
+import { DEEZER, LASTFM } from './fixtures';
+
+const T0 = 1_700_000_000_000;
+const DAY = 86_400_000;
+
+const song = (
+	id: string,
+	title: string,
+	artist: string,
+	durationSec: number,
+	source: Media['source'] = 'youtube'
+): Media => ({
+	id,
+	source,
+	sourceRef: `ref-${id}`,
+	title,
+	artist,
+	artistCanonical: artist,
+	titleCanonical: title,
+	durationSec,
+	stemStatus: 'ready',
+	lyricsStatus: 'ready',
+	songProfile: EMPTY_SONG_PROFILE
+});
+
+/** Replies by host and path (Last.fm by method), as the host's fetch sees them. */
+function replies(url: URL): Response {
+	if (url.hostname === 'api.deezer.com' && url.pathname in DEEZER) return Response.json(DEEZER[url.pathname]);
+	if (url.hostname === 'ws.audioscrobbler.com') return Response.json(LASTFM[url.searchParams.get('method') ?? '']);
+	if (url.hostname === 'api.fourth.test') return Response.json(fourth.REPLY);
+	return new Response('', { status: 404 });
+}
+
+function box({
+	songs = [] as Media[],
+	hits = (_q: string): SearchResult[] => [],
+	env = {} as Record<string, string>,
+	providers = [deezer, lastfm, listenbrainz] as ListProvider[],
+	fetchReply = replies
+} = {}) {
+	let now = T0;
+	const db = migratedDb();
+	const asked: string[] = [];
+	const looked: string[] = [];
+	const upserted: string[] = [];
+	const app = {
+		db,
+		settings: new SettingsRepository(db),
+		mediaById: new Map(songs.map((m) => [m.id, m])),
+		media: { upsert: (m: Media) => void upserted.push(m.id) },
+		pendingDeletes: new Set<string>(),
+		state: { entries: [] },
+		workerHub: { canMake: () => true, makeSecPerAudioSec: () => null },
+		jobs: { songFailed: () => false },
+		playFailures: new Map(),
+		bans: undefined,
+		ytmusic: {
+			kind: 'ytmusic',
+			search: async (q: string) => {
+				looked.push(q);
+				return hits(q);
+			}
+		},
+		now: () => now
+	};
+	const host: HostDeps = {
+		fetch: (async (u: URL) => {
+			asked.push(String(u));
+			return fetchReply(u);
+		}) as HostDeps['fetch'],
+		now: () => now,
+		env,
+		sleep: async (ms) => void (now += ms)
+	};
+	const lists = new ListsService(app as unknown as ListsDeps, providers, host);
+	return { app, lists, asked, looked, upserted, tick: (ms: number) => (now += ms) };
+}
+
+test('every provider is off on a fresh box: admin lists each with its key state, and browse asks no one', async () => {
+	const { lists, asked } = box();
+	expect(lists.admin()).toEqual([
+		{
+			id: 'deezer',
+			name: 'Deezer',
+			on: false,
+			kinds: ['editorial', 'chart'],
+			keySet: false,
+			keyRequired: false,
+			keyEnv: [],
+			termsUrl: 'https://developers.deezer.com/termsofuse'
+		},
+		expect.objectContaining({ id: 'lastfm', on: false, keyRequired: true, keySet: false, health: 'no_key' }),
+		expect.objectContaining({ id: 'listenbrainz', on: false, keyRequired: false })
+	]);
+	expect(await lists.browse({ limit: 10 })).toEqual([]);
+	expect(await lists.detail('deezer:chart:0', 'maya')).toBeNull();
+	expect(asked).toEqual([]);
+});
+
+test('setOn stores the switch on the settings row; off drops what was kept; an unknown id is false', async () => {
+	const { app, lists, asked } = box();
+	expect(lists.setOn('deezer', true)).toBe(true);
+	expect(app.settings.getListsOnColumn()).toBe('["deezer"]');
+	expect((await lists.browse({ limit: 10, kind: 'chart' })).length).toBeGreaterThan(0);
+	const n = asked.length;
+	await lists.browse({ limit: 10, kind: 'chart' });
+	expect(asked).toHaveLength(n);
+	lists.setOn('deezer', false);
+	expect(app.settings.getListsOnColumn()).toBe('[]');
+	lists.setOn('deezer', true);
+	await lists.browse({ limit: 10, kind: 'chart' });
+	expect(asked.length).toBeGreaterThan(n);
+	expect(lists.setOn('spotify', true)).toBe(false);
+});
+
+test('a provider that needs a key stays out while on without one; with it, its lists come without art', async () => {
+	const off = box();
+	off.lists.setOn('lastfm', true);
+	expect(await off.lists.browse({ limit: 10, tag: 'anime' })).toEqual([]);
+	const { lists } = box({ env: { LASTFM_API_KEY: 'k' } });
+	lists.setOn('lastfm', true);
+	const refs = await lists.browse({ limit: 10, tag: 'anime' });
+	expect(refs.map((r) => r.id)).toEqual(['lastfm:tag:anime', 'lastfm:chart:top']);
+	expect(refs[0]!.attribution).toEqual({
+		text: 'Powered by AudioScrobbler and Last.fm',
+		url: 'https://www.last.fm',
+		linkEachTrack: true
+	});
+	expect(refs.every((r) => r.art === undefined)).toBe(true);
+});
+
+test('Deezer lists keep their art and carry Deezer attribution', async () => {
+	const { lists } = box();
+	lists.setOn('deezer', true);
+	const [first] = await lists.browse({ limit: 10, kind: 'editorial' });
+	expect(first).toMatchObject({ id: 'deezer:playlist:8454338222', provider: 'deezer', art: expect.any(String) });
+	expect(first!.attribution.text).toBe('Deezer');
+});
+
+test('the library first: a song already here is matched with no lookup; a Spotify row never matches', async () => {
+	const here = song('m1', 'Golden', 'HUNTR/X', 194);
+	const spotify = song('s1', 'GO!', 'CORTIS', 170, 'spotify');
+	const { lists, looked } = box({ songs: [here, spotify] });
+	lists.setOn('deezer', true);
+	const d = await lists.detail('deezer:chart:0', 'maya');
+	if (!d || d === 'down') throw new Error('no detail');
+	expect(d.list.attribution.text).toBe('Deezer');
+	expect(d.tracks.map((t) => [t.title, t.state])).toEqual([
+		['GO!', 'pending'],
+		['Golden', 'matched']
+	]);
+	expect(d.tracks[1]!.song).toMatchObject({ id: 'm1', title: 'Golden' });
+	expect(d.tracks[0]!.song).toBeUndefined();
+	expect(d.matching).toBe(true);
+	await lists.matched();
+	expect(looked).toEqual(['CORTIS GO!']);
+});
+
+test('one strict lookup: only a top hit with the same title, artist and length matches, and becomes a song', async () => {
+	const hits = (q: string): SearchResult[] =>
+		q === 'CORTIS GO!'
+			? [{ source: 'youtube', sourceRef: 'yt-go', title: 'GO!', artist: 'CORTIS', durationSec: 172 }]
+			: // Golden's top hit is a cover: a lower hit that is right does not count.
+				[
+					{
+						source: 'youtube',
+						sourceRef: 'yt-cover',
+						title: 'Golden (cover)',
+						artist: 'Some Singer',
+						durationSec: 192
+					},
+					{ source: 'youtube', sourceRef: 'yt-golden', title: 'Golden', artist: 'HUNTR/X', durationSec: 192 }
+				];
+	const { app, lists, upserted } = box({ hits });
+	lists.setOn('deezer', true);
+	await lists.detail('deezer:chart:0', 'maya');
+	await lists.matched();
+	const d = await lists.detail('deezer:chart:0', 'maya');
+	if (!d || d === 'down') throw new Error('no detail');
+	expect(d.tracks.map((t) => t.state)).toEqual(['matched', 'miss']);
+	expect(d.matching).toBe(false);
+	expect(d.tracks[1]!.song).toBeUndefined();
+	expect(upserted).toHaveLength(1);
+	expect(app.mediaById.get(upserted[0]!)).toMatchObject({ source: 'youtube', sourceRef: 'yt-go' });
+	expect(d.tracks[0]!.song).toMatchObject({ id: upserted[0], title: 'GO!' });
+});
+
+test('a lookup is kept 30 days, a failed one not at all; an old row is cleared by the next write', async () => {
+	let fail = true;
+	const { app, lists, looked, tick } = box({
+		hits: () => {
+			if (fail) throw new Error('offline');
+			return [];
+		}
+	});
+	lists.setOn('deezer', true);
+	await lists.detail('deezer:chart:0', 'maya');
+	await lists.matched();
+	expect(app.db.select().from(trackMatches).all()).toEqual([]);
+	fail = false;
+	await lists.detail('deezer:chart:0', 'maya');
+	await lists.matched();
+	expect(
+		app.db
+			.select()
+			.from(trackMatches)
+			.all()
+			.map((r) => r.state)
+	).toEqual(['miss', 'miss']);
+	const asked = looked.length;
+	tick(29 * DAY);
+	await lists.detail('deezer:chart:0', 'maya');
+	await lists.matched();
+	expect(looked).toHaveLength(asked);
+	tick(2 * DAY);
+	await lists.detail('deezer:chart:0', 'maya');
+	await lists.matched();
+	expect(looked).toHaveLength(asked + 2);
+	expect(
+		app.db
+			.select()
+			.from(trackMatches)
+			.all()
+			.every((r) => r.matchedAt === app.now())
+	).toBe(true);
+});
+
+test('MBID wins in the library; an artist joined in full matches, another artist never', () => {
+	const t = { title: 'Swim', artist: 'BTS', sourceUrl: 'x' };
+	const a = song('a', 'Swim', 'BTS & Guest', 200);
+	const b = song('b', 'Swim', 'BTSX', 200);
+	const c = { ...song('c', 'Other', 'Other', 1), mbid: 'mb-1' };
+	expect(libraryMatch([b, a], t)?.id).toBe('a');
+	expect(libraryMatch([b], t)).toBeUndefined();
+	expect(libraryMatch([a, c], { ...t, mbid: 'mb-1' })?.id).toBe('c');
+	expect(libraryMatch([song('d', 'Swim', 'BTS', 260)], { ...t, durationSec: 200 })).toBeUndefined();
+	expect(trackKey({ ...t, durationSec: 201 })).toBe(trackKey({ ...t, durationSec: 199 }));
+});
+
+test('a list id with no provider, an off provider, or a key the adapter does not know is null; a dead one is down', async () => {
+	const { lists } = box({ fetchReply: () => new Response('', { status: 503 }) });
+	expect(await lists.detail('deezer:chart:0', 'maya')).toBeNull();
+	lists.setOn('deezer', true);
+	expect(await lists.detail('nope:chart:0', 'maya')).toBeNull();
+	expect(await lists.detail('deezer:chart:x', 'maya')).toBeNull();
+	expect(await lists.detail('deezer', 'maya')).toBeNull();
+	expect(await lists.detail('deezer:chart:0', 'maya')).toBe('down');
+	expect(lists.admin()[0]!.health).toBe('down');
+	expect(await lists.browse({ limit: 10 })).toEqual([]);
+});
+
+test('a provider error body is a refusal, not down: the list is not found', async () => {
+	const { lists } = box();
+	lists.setOn('deezer', true);
+	expect(await lists.detail('deezer:playlist:1', 'maya')).toBeNull();
+});
+
+test('a fourth provider is one module: found by the registry, switched by admin, browsed and matched with no other edit', async () => {
+	const providers = providersFrom({ './providers/deezer.ts': { provider: deezer }, './providers/fourth.ts': fourth });
+	expect(providers.map((p) => p.info.id)).toEqual(['deezer', 'fourth']);
+	const { lists, asked } = box({ providers, songs: [song('m1', 'Plastic Love', 'Mariya Takeuchi', 293)] });
+	expect(lists.admin().map((p) => [p.id, p.on])).toEqual([
+		['deezer', false],
+		['fourth', false]
+	]);
+	lists.setOn('fourth', true);
+	const refs = await lists.browse({ limit: 10 });
+	expect(refs).toEqual([
+		{
+			id: 'fourth:mix:1',
+			provider: 'fourth',
+			kind: 'generated',
+			title: 'Fourth mix',
+			sourceUrl: 'https://fourth.test/mix/1',
+			attribution: { text: 'Fourth', url: 'https://fourth.test', linkEachTrack: false }
+		}
+	]);
+	const d = await lists.detail('fourth:mix:1', 'maya');
+	if (!d || d === 'down') throw new Error('no detail');
+	expect(d.tracks.map((t) => t.state)).toEqual(['matched']);
+	expect(asked.every((u) => new URL(u).hostname === 'api.fourth.test')).toBe(true);
+	expect(() => providersFrom({ a: { provider: fourth.provider }, b: { provider: fourth.provider } })).toThrow(
+		'two providers'
+	);
+	expect(() => providersFrom({ a: {} })).toThrow('exports no provider');
+});
+
+test('the registry finds providers by one glob over providers/, and listsOf builds one service per app', () => {
+	const src = readFileSync(join(import.meta.dir, '../../../../src/lib/server/lists/registry.ts'), 'utf8');
+	expect(src).toContain("import.meta.glob<{ provider?: ListProvider }>('./providers/*.ts', { eager: true })");
+	const app = box().app as unknown as ListsDeps;
+	const one = listsOf(app, () => [fourth.provider]);
+	expect(listsOf(app, () => [])).toBe(one);
+	expect(one.admin().map((p) => p.id)).toEqual(['fourth']);
+});
+
+test('ProviderError carries only its reason', () => {
+	expect(new ProviderError('down').message).toBe('down');
+});
