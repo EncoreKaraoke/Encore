@@ -271,8 +271,8 @@ export function roomSheetTo(sheet: string): void {
  *  tell them apart, so all three go back to the drawer until the spec settles. */
 export function closeRoomSheet(): void {
 	// A cold Room sheet over Now (`/now?room=1`) leaves Now on its entry.
-	// Later sheets over it push entries of their own.
-	if (page.state.cold && !page.state.drawer && onNowPage()) replaceState('', {});
+	// Later sheets over it push entries of their own, and a reload doesn't reopen it.
+	if (page.state.cold && !page.state.drawer && onNowPage()) replaceState('/now', {});
 	// A cold wide Room sheet has no drawer under it (#3522): closing it closes the overlay, home.
 	else if (page.state.cold && !page.state.drawer) closeOverlay();
 	else if (page.state.cold) replaceState('', { drawer: page.state.drawer ?? 'song', cold: true });

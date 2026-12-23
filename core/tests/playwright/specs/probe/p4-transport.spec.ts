@@ -493,10 +493,12 @@ test('T5 · there is NO transport at all when there is nothing to play', async (
 				.count(),
 			'T5b: an idle pill has no Clap'
 		).toBe(0);
-		expect(
-			await phone.locator('[data-region="nowbar"]').count(),
+		// T5c on Discover: a phone's Now page (`/now`, ENC-NGNOW-001) has no bar of its own.
+		await phone.goto('/');
+		await expect(
+			phone.locator('[data-region="nowbar"]'),
 			'T5c: the Now bar holds the bottom of the screen on a drained room'
-		).toBe(1);
+		).toHaveCount(1);
 		// The stage agrees: with nothing current nothing plays. The new TV keeps its one element for the page, so
 		// the claim is that it is silent, not that it is gone.
 		await expect

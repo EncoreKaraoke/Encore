@@ -1535,7 +1535,18 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
   the partner (`meId`, #4962).
 - **The drawer shell** is the layout's now, at `/now` or `/line` (shallow, AR-33). A cold load of either opens the
   drawer on that same entry (`ColdDrawer`, `openDrawerCold`), and its close replaces the page with home, so Back gets
-  no extra entry (AT-04).
+  no extra entry (AT-04). On a phone `/now` is the Now page instead (below); there, `ColdDrawer page` only opens
+  `?room=1`'s sheet.
+- **Now** (ENC-NGNOW-001, #5903): on a phone the pill's row pushes `/now`, the Now page (`now/NowPage.svelte`,
+  `pushTo`), not the drawer. ⌄ top-left goes back (home if Now was the first entry). It has no dock or bar. The song
+  is `NowCard page`: no card around it, 5.5 rem art beside an `h2` title, a pink progress bar with the time left
+  (elapsed only while paused), round icon transport, then Key and Guide (`NowSound`, ENC-NGNOW-002), and cheers.
+  Today's line and Room row follow until ENC-NGNOW-003 and -006. The handle and the pull-up still open the drawer
+  meanwhile; wide is unchanged. The Room sheet over Now has no drawer under it (`onNowPage`), so its ‹ is Close.
+- **Key and Guide on Now** (#5904, #5674): open to anyone the room's `sound` capability lets, the singer included.
+  On someone else's song a change toasts who it was for ("Key +1 for Maya") with Undo, which puts back the level
+  from before the run of changes (`extendRun`). Locked, the row names the host's controls and opens Locked. ⋯ opens
+  the exact guide level in the row. Tapping the pressed quick choice snaps an in-between level to it.
 - **The first-time hint** (`hintOf`): after your first Add, on a browsing page (home, search, crates, a shelf), once
   per phone, "Pull up for the line" while you're in it, else "Pull up for what's playing"; again once if the drawer
   is still unopened 3 songs later. It is remembered in `device.seenHints` the moment it shows (AT-17), stays up 8 s,
@@ -1642,7 +1653,7 @@ The song card's playback row and the drawer's Room › row with its sheet, in `s
 - **Compact** (C-DRW-05): opened at The line on a screen under 720 px tall, the card is one row
   until ▾, which focuses the first playback button; a fresh open is compact again.
 - **The Room sheet** is a shallow `/now` entry (`openRoomSheet`, `page.state.sheet === 'room'`); `/now?room=1` cold-loads
-  it over the drawer on one entry. ‹, ×, the scrim and Escape all go back to the drawer (`closeRoomSheet`), with focus
+  it over the drawer on one entry (on a phone, over Now). ‹, ×, the scrim and Escape all go back to the drawer (`closeRoomSheet`), with focus
   on Room ›. Its rows leave with `leaveDrawer` (replacing the entry); End the night is H-09's confirm (see
   [End the night (H-09)](#end-the-night-h-09)), a `danger` row (red, no chevron, R4B-15) as the prototype's.
 - **A toast over an open sheet** stays tappable: `BottomSheet` doesn't count a tap in the toaster as outside, and the

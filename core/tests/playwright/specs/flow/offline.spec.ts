@@ -89,9 +89,17 @@ test('#4983 S-01-AT-08, AT-11: offline, New playlist stays in the Tab order and 
 	await goOffline(page);
 	const head = page.locator('[data-region="sheet-head"]').filter({ hasText: en.state.conn.chip });
 	await expect(head).toHaveCount(1, { timeout: 6_000 });
-	await expect(page.locator('[data-region="drawer-conn"]')).toHaveText(en.state.conn.chip);
 	await page.context().setOffline(false);
 	await expect(head).toHaveCount(0, { timeout: 10_000 });
+
+	// On a phone `/now` is the Now page (ENC-NGNOW-001), so the drawer, whose head says it, opens from the handle.
+	await page.goto('/');
+	await page.locator('[data-region="nowbar"] .handle').click();
+	await expect(page.locator('[data-drawer]')).toBeVisible();
+	await goOffline(page);
+	await expect(page.locator('[data-region="drawer-conn"]')).toHaveText(en.state.conn.chip, { timeout: 6_000 });
+	await page.context().setOffline(false);
+	await expect(page.locator('[data-region="drawer-conn"]')).toHaveCount(0, { timeout: 10_000 });
 });
 
 test("G-24-AT-13 (QA-13, §7.2, AR-25): offline, You're up holds its count; back, it starts again from 3 and sends one Start", async ({
