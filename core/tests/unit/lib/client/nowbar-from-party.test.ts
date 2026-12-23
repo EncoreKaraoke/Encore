@@ -1,10 +1,12 @@
 import { expect, test } from 'bun:test';
 import { myStatusOf } from '$lib/party/derive';
 import {
+	afterMineOf,
 	beatMsOf,
 	dotOf,
 	hintOf,
 	hintPage,
+	mySongOf,
 	nowViewOf,
 	opensAt,
 	soundOffFor,
@@ -92,7 +94,7 @@ test('#4789: a picking turn in 1st place is never You’re next; the turn behind
 	expect(ana).toEqual({ kind: 'next', place: 1, etaMin: 1, problem: 'failed' });
 	const room = { started: true, toFix: 0 };
 	const bar = pill({ now: null, me: ana, room, paused: false, connection: 'online', tv: 'ok' });
-	expect(bar.line2).toEqual({ strong: t.nowbar.cantMake, rest: '' });
+	expect(bar.line2).toEqual({ lead: '', status: t.nowbar.failedKept });
 	const theo = myStatusOf({ me, now: null, turns: line('b'), lineOrder: ['a', 'b'] }, T0);
 	expect(theo).toEqual({ kind: 'next', place: 2, etaMin: 4 });
 	// Both yours: the one that plays is the one the bar reads.
@@ -143,7 +145,36 @@ test('G-18 §5: next with nobody on stage is not pink, and still reads "You\'re 
 	const base = { room: { started: true, toFix: 0 }, paused: false, connection: 'online', tv: 'ok' } as const;
 	const p = pill({ ...base, now: null, me: { kind: 'next', place: 1 } });
 	expect(p.tone).toBeNull();
-	expect(p.line2.strong).toBe(t.nowbar.youreNext);
+	expect(p.line2.status).toBe(t.nowbar.nextSong(''));
+});
+
+test('NG-037: mySongOf names your turn at your place, else your first; out turns and others never', () => {
+	const turns = new Map([
+		['a', { mine: false, place: 1, songId: 'm-a' }],
+		['b', { mine: true, out: true, place: 2, songId: 'm-b' }],
+		['c', { mine: true, place: 3, songId: 'm-c' }],
+		['d', { mine: true, place: 6, songId: 'm-d' }]
+	]);
+	const title = (id: string) => (id === 'm-x' ? undefined : `T-${id}`);
+	const order = ['a', 'b', 'c', 'd'];
+	expect(mySongOf(6, order, turns, title)).toBe('T-m-d');
+	expect(mySongOf(undefined, order, turns, title)).toBe('T-m-c');
+	expect(mySongOf(1, ['a'], turns, title)).toBe('');
+	expect(mySongOf(1, ['x'], new Map([['x', { mine: true, place: 1, songId: 'm-x' }]]), title)).toBe('');
+});
+
+test('NG-037: afterMineOf remembers the song after yours for as long as it plays', () => {
+	const none = { mine: '', after: '' };
+	expect(afterMineOf(none, 't-other', false)).toEqual(none);
+	const sang = afterMineOf(none, 't-me', true);
+	expect(sang).toEqual({ mine: 't-me', after: '' });
+	// Between songs nothing is on stage: kept.
+	expect(afterMineOf(sang, null, false)).toBe(sang);
+	const next = afterMineOf(sang, 't-next', false);
+	expect(next).toEqual({ mine: 't-me', after: 't-next' });
+	// The song after that is not "after yours".
+	expect(afterMineOf(next, 't-later', false).after).not.toBe('t-later');
+	expect(afterMineOf(next, 't-me2', true)).toEqual({ mine: 't-me2', after: '' });
 });
 
 test('nowViewOf resolves the singer, partner and song, and waits for rows that have not arrived', () => {

@@ -30,8 +30,11 @@
 		oncheer: () => void;
 		/** Get ready, on "You're next": the caller opens On deck; the bar never goes there itself. None (on /turn): Clap. */
 		onready?: () => void;
-		/** #5495: the singer's mini-bar End; the caller asks first. */
-		onend?: () => void;
+		/** NG-037's inputs from the line and the stage (`PillInput`). */
+		mySong?: string;
+		justSang?: boolean;
+		upAfter?: number;
+		startsInSec?: number;
 		/** #5615: the singer's mini-bar Pause, or Resume while paused. Unset (offline, a locked partner): none. */
 		onpause?: () => void;
 		/** The Singing sheet is over the pill: it leaves the tab order (the tabs beside it stay). */
@@ -56,7 +59,6 @@
 	import Sound from '$lib/components/enc/icons/Sound.svelte';
 	import Up from '$lib/components/enc/icons/Up.svelte';
 	import Queue from '$lib/components/enc/icons/Queue.svelte';
-	import Skip from '$lib/components/enc/icons/Skip.svelte';
 	import Pause from '$lib/components/enc/icons/Pause.svelte';
 	import Play from '$lib/components/enc/icons/Play.svelte';
 	import People from '$lib/components/enc/icons/People.svelte';
@@ -83,7 +85,10 @@
 		expanded = false,
 		oncheer,
 		onready,
-		onend,
+		mySong,
+		justSang = false,
+		upAfter,
+		startsInSec,
 		onpause,
 		covered = false,
 		beatMs = null,
@@ -93,20 +98,36 @@
 	}: NowPillProps = $props();
 
 	const n = t.nowbar;
-	const p = $derived(pill({ now, me, meId, room, paused, connection, tv, reactions, getReady: !!onready }));
+	const p = $derived(
+		pill({
+			now,
+			me,
+			meId,
+			room,
+			paused,
+			connection,
+			tv,
+			reactions,
+			getReady: !!onready,
+			...(mySong !== undefined && { mySong }),
+			justSang,
+			...(upAfter !== undefined && { upAfter }),
+			...(startsInSec !== undefined && { startsInSec })
+		})
+	);
 	const frac = $derived(now && room.started ? progressFraction(elapsedSec, now.durationSec) : null);
 	// The beat ring is for the room, not the singer's own phone (C-NOW-04).
 	const beating = $derived(!!now && !paused && me.kind !== 'singing' && connection !== 'reconnecting');
 	const dot = $derived(newDot && me.kind !== 'singing');
 	// The strip's middle zone: who's next (not when it's you, the strip says so), and the song's time left.
 	const leftSec = $derived(now && room.started ? Math.max(0, now.durationSec - elapsedSec) : null);
-	const showNext = $derived(!!nextName && room.started && p.tone !== 'next');
+	const showNext = $derived(!!nextName && room.started && me.kind !== 'next');
 	// G-18 §5, R4A-06: the first-time hint is line 2 for its 8 s, so it takes no room and covers nothing (#3215). Line 2
-	// stays in the name. Not while offline, "You're next" or TV reconnecting, when line 2 is the news (the prototype's
-	// `!next`).
-	const hinted = $derived(hint !== 'none' && p.tone !== 'offline' && p.tone !== 'next' && tv === 'ok');
+	// stays in the name. Not while offline, "You're next", your own song or TV reconnecting, when line 2 is the news
+	// (the prototype's `!next`).
+	const hinted = $derived(hint !== 'none' && p.tone !== 'offline' && me.kind !== 'next' && !p.mine && tv === 'ok');
 	// An empty line 2 adds no sentence, so line 1's join is the only one before what follows (#5149).
-	const bare = $derived(!p.line2.strong && !p.line2.rest);
+	const bare = $derived(!p.line2.lead && !p.line2.status);
 
 	const cooldown = useCheerCooldown();
 	let said = $state('');
@@ -120,11 +141,11 @@
 <div class="nbpill" data-pill={p.tone ?? 'calm'} inert={covered}>
 	<div
 		class="pill"
-		class:next={p.tone === 'next'}
 		class:offline={p.tone === 'offline'}
 		class:beat={beating}
 		class:pulls={!!pull}
-		class:mine={me.kind === 'singing'}
+		class:mine={p.mine}
+		data-mine={p.mine ? '' : undefined}
 		style:--enc-motion-beat-default={beatMs ? `${beatMs}ms` : undefined}
 		onpointerdown={pull?.down}
 		onpointermove={pull?.move}
@@ -161,17 +182,18 @@
 						/>{:else if !room.started}<Host />{:else}<Mic />{/if}
 				</span>
 				<span class="tx">
-					<span class="l1" class:sign={p.signLine1}
+					<span class="l1"
 						>{p.line1}{#if p.forRoom}<People aria-hidden="true" class="room" data-for-room /><span class="join"
 								>{` (${t.line.menuForRoom})`}</span
 							>{/if}<span class="join">{n.join}</span></span
 					>
 					<span class="l2" class:hinted={hinted} class:bare={bare}
 						><span class="was"
-							><!-- Keyed on the bold lead: a reused text node behind a lead that comes or goes starts somewhere
-							else, which is a layout shift (CLAIM 11); new nodes are not. -->{#key p.line2.strong}{#if p.line2.strong}<b
-										>{p.line2.strong}</b
-									>{/if}{p.line2.rest}{/key}</span
+							><!-- NG-056: the singer may be cut with "…", the status never is; it wraps instead. Keyed on the
+							lead: a reused text node behind a lead that comes or goes starts somewhere else, which is a layout
+							shift (CLAIM 11); new nodes are not. -->{#key p.line2.lead}{#if p.line2.lead}<span
+										class="lead">{p.line2.lead}</span
+									>{/if}{#if p.line2.status}<span class="st">{p.line2.status}</span>{/if}{/key}</span
 						>{#if hinted}{#if !bare}<span class="join">{n.join}</span>{/if}<span class="hl"
 								><Up aria-hidden="true" />{hint === 'line' ? n.hintLine : n.hintPlaying}</span
 							>{/if}<span class="join"
@@ -185,20 +207,15 @@
 				{#if showNext}<span>{n.next('')}<b>{nextName}</b></span>{/if}
 				{#if leftSec !== null}<span class="num">{n.left(formatClock(leftSec))}</span>{/if}
 			</span>
-			{#if me.kind === 'singing' && (onpause || (p.action === 'end' && onend))}
+			{#if p.action === 'pause' && onpause}
 				<span class="end"
-					>{#if onpause}<Button
-							variant="quiet"
-							size="tap"
-							aria-label={paused ? t.room.playback.resume : t.room.playback.pause}
-							onclick={onpause}
-							>{#if paused}<Play aria-hidden="true" />{:else}<Pause aria-hidden="true" />{/if}</Button
-						>{/if}{#if p.action === 'end' && onend}<Button
-							variant="quiet"
-							size="tap"
-							aria-label={t.room.playback.endSong}
-							onclick={onend}><Skip aria-hidden="true" /></Button
-						>{/if}</span
+					><Button
+						variant="quiet"
+						size="tap"
+						aria-label={paused ? t.room.playback.resume : t.room.playback.pause}
+						onclick={onpause}
+						>{#if paused}<Play aria-hidden="true" />{:else}<Pause aria-hidden="true" />{/if}</Button
+					></span
 				>
 			{:else if p.action === 'ready'}
 				<span class="ready"><Button variant="primary" size="tap" onclick={onready}><Mic />{n.getReady}</Button></span>
@@ -243,8 +260,8 @@
 	.pill.pulls {
 		touch-action: none;
 	}
-	/* "You're next": the one time the pill gets loud (02 C1). */
-	.pill.next {
+	/* NG-037 rule 5: highlighted only when its content is your song (playing, or the gap with your turn). */
+	.pill.mine {
 		border: var(--enc-border-tube) solid var(--enc-color-accent-primary);
 		--enc-glow-color: var(--enc-color-accent-primary);
 		box-shadow: var(--enc-glow-sm), var(--enc-depth-toast);
@@ -381,11 +398,26 @@
 		line-height: var(--enc-font-line-height-chip);
 	}
 	.l1,
-	.l2 {
+	.lead {
 		overflow: hidden;
 		overflow-wrap: anywhere;
 		white-space: nowrap;
 		text-overflow: ellipsis;
+	}
+	/* NG-056: the song and the singer give way with "…"; your status is read in full, wrapping at 320 if it must. */
+	.l2 .was {
+		display: flex;
+		min-width: 0;
+	}
+	/* `pre`: the lead ends in its " · ", whose space a flex item's line end would otherwise drop. */
+	.lead {
+		flex: 0 1 auto;
+		min-width: 0;
+		white-space: pre;
+	}
+	.st {
+		flex: 0 1 auto;
+		white-space: normal;
 	}
 	/* The name's joins: read, never seen, and inline so the browser adds no space before them. */
 	.join {
@@ -399,10 +431,6 @@
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 	}
-	.l2 b {
-		color: var(--enc-color-text-primary);
-		font-weight: var(--enc-font-weight-bold);
-	}
 	/* A room song (D-12 `forRoom`, #2982): People after the title, as on its line row (LineRow `.room`). Inline,
 	   since Preflight makes an svg a block. */
 	.l1 :global(.room) {
@@ -412,11 +440,6 @@
 		margin-left: var(--enc-space-2xs);
 		vertical-align: -0.125em;
 		color: var(--enc-color-text-secondary);
-	}
-	.l1.sign {
-		font-family: var(--enc-font-family-sign);
-		font-weight: var(--enc-font-weight-bold);
-		font-stretch: condensed;
 	}
 	/* Above the handle (z-index 1): where its 44 px target reaches the action at 320, a tap is Get ready's or Clap's. */
 	.clap,
@@ -481,7 +504,7 @@
 		transform: scaleX(var(--p, 0));
 		background: var(--enc-phase-accent, var(--enc-color-accent-add));
 	}
-	.next .prog i {
+	.mine .prog i {
 		background: var(--enc-color-accent-primary);
 	}
 
@@ -562,8 +585,8 @@
 			border-radius: 0;
 			box-shadow: none;
 		}
-		/* You're next: a pink tube along the top edge, with Get ready. */
-		:global([data-region='nowbar']) .pill.next {
+		/* Your song: a pink tube along the top edge. */
+		:global([data-region='nowbar']) .pill.mine {
 			border: 0;
 			border-top: var(--enc-border-tube) solid var(--enc-color-accent-primary);
 			box-shadow: var(--enc-glow-sm);

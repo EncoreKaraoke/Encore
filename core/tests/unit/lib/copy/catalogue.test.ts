@@ -280,7 +280,8 @@ test('AR-36: ord and plural', () => {
 	expect(plural(0, 'song', 'songs')).toBe('0 songs');
 	expect(t.join.name.here(1)).toBe('1 person here');
 	expect(t.join.name.here(8, 'Theo')).toBe(`8 people here${SEP}Theo is singing`);
-	expect(t.nowbar.you3rd(3, 10)).toBe(`You're 3rd${SEP}10 min`);
+	expect(t.nowbar.inLine(3, 2)).toBe(`You're 3rd${SEP}in 2 songs`);
+	expect(t.nowbar.inLine(2, 1)).toBe(`You're 2nd${SEP}in 1 song`);
 });
 
 test('#4565: a song with no artist leaves no dangling comma or dot', () => {
