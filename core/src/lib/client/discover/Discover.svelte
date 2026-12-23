@@ -30,7 +30,6 @@
 	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
 	import Shelf from '$lib/components/enc/shelf/Shelf.svelte';
 	import ShelfError from '$lib/components/enc/shelf/ShelfError.svelte';
-	import { seenAbove } from '$lib/components/enc/shelf/seen';
 	import { layout } from '$lib/client/layout.svelte';
 	import SongCard from '$lib/components/enc/song-card/SongCard.svelte';
 	import BrowseTile from '$lib/components/enc/browse-tile/BrowseTile.svelte';
@@ -43,6 +42,7 @@
 	import { openLocked } from '$lib/client/host/locked.svelte';
 	import ShelfMenu from './ShelfMenu.svelte';
 	import YoursDoors from '$lib/client/wide/YoursDoors.svelte';
+	import SurpriseInPlace from '$lib/client/wide/SurpriseInPlace.svelte';
 	import {
 		DISCOVER_LISTS,
 		discoverBlocks,
@@ -141,6 +141,9 @@
 	// The crate leading Discover, and the rest for "More crates" (the lead one isn't shown twice).
 	const lead = $derived(loaded ? leadOf(loaded, phase) : undefined);
 	const moreCrates = $derived(moreCratesOf(loaded?.crates ?? [], lead));
+	// What Surprise me's offline Another picks from, and leaves out (G-11 §7).
+	const readyTonight = $derived(loaded?.shelves?.find((s) => s.id === 'ready-tonight')?.songs ?? []);
+	const sungTonight = $derived(loaded?.shelves?.find((s) => s.id === 'sung-tonight')?.songs.map((s) => s.id) ?? []);
 	// The canvas's Playlists door: the first four songs across your playlists.
 	const playlistArt = $derived(
 		(loaded?.playlists ?? [])
@@ -172,14 +175,9 @@
 		if (page.state.drawer) untrack(cancelSwap);
 	});
 
-	// WIDE.md R2-11 (ENC-WIDE-004): on wide each shelf is one row of the same cards, with no sideways scroll, and a
-	// song an earlier shelf showed is left out (C-SHELF-03); See all has the rest.
-	const shelfLayout = $derived(layout.size === 'wide' ? 'grid-one-row' : 'rail');
-	const seenBy = $derived.by(() => {
-		const shelves = loaded?.shelves ?? [];
-		const sets = seenAbove(shelves.map((s) => ({ ...s, songs: shownSongs(s) })));
-		return new Map(shelves.map((s, i) => [s.id, sets[i]!]));
-	});
+	// AT-W-20 (ENC-NGW-006): on the canvas each shelf is the next-gen rail, 3.5 tiles of the centre column (4.5 from
+	// 34rem, 5.5 from 46rem), repeats and all, as r6's shelves are.
+	const shelfLayout = $derived(layout.canvas ? 'enc-rail' : 'rail');
 
 	const seeAll: Partial<Record<ShelfId, string>> = {
 		'ready-tonight': '/browse/ready',
@@ -267,6 +265,37 @@
 	</section>
 {/snippet}
 
+{#snippet plates()}
+	<!-- The plates under the heading (on the canvas under the search row, AT-W-21), in the prototype's order: the swap,
+	  then last call. -->
+	{#if swapping.at || party.room?.lastCall}
+		<div data-region="discover-plates">
+			{#if swapping.at}
+				<!-- No status role (G-05, as G-22's hint): it is drawn with its text, so it was never announced, and as a
+				  region it wrapped its Cancel button. -->
+				<div class="plate" data-region="swap-plate">
+					<Restart aria-hidden="true" />
+					{#if swapping.at.fromTurn}
+						<p><b>{d.turnSwapPlate}</b></p>
+					{:else}
+						<p>{d.swapPlateLead}<b>{swapping.at.title}</b></p>
+					{/if}
+					<button type="button" class="lnk" onclick={cancelPlate}>{t.state.cancel}</button>
+				</div>
+			{/if}
+			{#if party.room?.lastCall}
+				<!-- No status role (the prototype's has one): it is drawn with its text, so it isn't announced as it
+				  appears, and as a region its count would be read again after every song. -->
+				<p class="lastcall">
+					<Moon aria-hidden="true" /><span
+						><b>{d.lastCallLead}</b>{d.lastCall(left)}<span class="lcx">{d.lastCallTonight}</span></span
+					>
+				</p>
+			{/if}
+		</div>
+	{/if}
+{/snippet}
+
 <main class="discover" data-region="discover" onclickcapture={noteLink}>
 	<div class="pin" data-region="discover-pin">
 		<div class="door">
@@ -289,6 +318,8 @@
 
 	<div class="bd">
 		{#if layout.canvas}
+			{#if surpriseOpen}<SurpriseInPlace cached={readyTonight} sung={sungTonight} onclose={closeOverlay} />{/if}
+			{@render plates()}
 			<YoursDoors playlists={loaded?.playlists?.length ?? null} songs={playlistArt} />
 		{/if}
 		<div class="head" data-region="discover-head">
@@ -320,42 +351,16 @@
 			{/if}
 		</div>
 
-		<!-- The plates under the heading, in the prototype's order: the swap, then last call. -->
-		{#if swapping.at || party.room?.lastCall}
-			<div data-region="discover-plates">
-				{#if swapping.at}
-					<!-- No status role (G-05, as G-22's hint): it is drawn with its text, so it was never announced, and as a
-					  region it wrapped its Cancel button. -->
-					<div class="plate" data-region="swap-plate">
-						<Restart aria-hidden="true" />
-						{#if swapping.at.fromTurn}
-							<p><b>{d.turnSwapPlate}</b></p>
-						{:else}
-							<p>{d.swapPlateLead}<b>{swapping.at.title}</b></p>
-						{/if}
-						<button type="button" class="lnk" onclick={cancelPlate}>{t.state.cancel}</button>
-					</div>
-				{/if}
-				{#if party.room?.lastCall}
-					<!-- No status role (the prototype's has one): it is drawn with its text, so it isn't announced as it
-					  appears, and as a region its count would be read again after every song. -->
-					<p class="lastcall">
-						<Moon aria-hidden="true" /><span
-							><b>{d.lastCallLead}</b>{d.lastCall(left)}<span class="lcx">{d.lastCallTonight}</span></span
-						>
-					</p>
-				{/if}
-			</div>
-		{/if}
+		{#if !layout.canvas}{@render plates()}{/if}
 
-		<!-- S-04 §3 (#4990): wide, the shelves' one-row grid, filled and clipped to its row. -->
+		<!-- S-04 §3: the skeleton shelves in the loaded ones' shape; the canvas's are 4 rail tiles (r6 spot-loading). -->
 		<Loading
 			pending={!loaded}
 			label={t.state.loading.ideas}
 			shape="shelf"
 			groups={3}
 			layout={shelfLayout}
-			count={shelfLayout === 'grid-one-row' ? 8 : undefined}
+			count={layout.canvas ? 4 : undefined}
 		>
 			{#if loaded}
 				<!-- G-05 §5: the shelves come in one answer, the lead crate with them, so the error line stands alone: nothing
@@ -384,7 +389,6 @@
 								songs={shownSongs(shelf).map(songViewOf)}
 								seeAll={href ? { href, label: t.discover.seeAll } : undefined}
 								layout={shelfLayout}
-								seen={seenBy.get(shelf.id)}
 								menu={isLead && lead ? leadMenu : undefined}
 								panel={isLead && lead && menuAt === 'lead' ? leadPanel : undefined}
 							>
@@ -408,13 +412,8 @@
 	</div>
 </main>
 
-{#if surprise.component && surpriseOpen}
-	<surprise.component
-		open
-		cached={loaded?.shelves?.find((s) => s.id === 'ready-tonight')?.songs ?? []}
-		sung={loaded?.shelves?.find((s) => s.id === 'sung-tonight')?.songs.map((s) => s.id) ?? []}
-		onclose={closeOverlay}
-	/>
+{#if surprise.component && surpriseOpen && !layout.canvas}
+	<surprise.component open cached={readyTonight} sung={sungTonight} onclose={closeOverlay} />
 {/if}
 
 <style>

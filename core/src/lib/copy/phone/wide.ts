@@ -6,6 +6,9 @@ export const wide = {
 	foldLine: 'Collapse Line',
 	openLine: 'Open Line',
 	yours: 'Yours',
+	/** Surprise me's pick in place (AT-W-21). */
+	anotherOne: 'Another one',
+	queueIt: 'Queue it',
 	/** The Tonight bar for a screen reader: your songs by their place in the line. */
 	tonightSr: (places: readonly number[]) =>
 		places.length ? `Your songs are ${places.join(', ')} in line` : 'None of your songs are in line'
