@@ -39,6 +39,8 @@
 		busy?: boolean;
 		/** Where focus goes on open in place of the title, e.g. G-32's Username row on the way back from its sheet. */
 		initialFocus?: () => HTMLElement | null | undefined;
+		/** ENC-NGF-004: a destructive confirm, a centred alert on a phone too (the wide dialog, `.sheet.alert`). */
+		alert?: boolean;
 		/** Passed to the dialog element, e.g. `aria-describedby`, `aria-description`, `data-region`. */
 		[attr: string]: unknown;
 	}
@@ -58,10 +60,12 @@
 		onclose,
 		busy = false,
 		initialFocus,
+		alert = false,
 		...rest
 	}: Props = $props();
 
 	const wide = $derived(viewport.size === 'wide');
+	const dialog = $derived(wide || alert);
 	// The banner's own offline (S-01): connecting at boot isn't, so a page with no room socket never shows the chip.
 	const room = roomStatus();
 	const w = kitWords().sheet;
@@ -102,7 +106,7 @@
 		if (!el || !sheet) return;
 		const measure = () => {
 			scrolls = el.scrollHeight > el.clientHeight + 1;
-			if (wide) return;
+			if (dialog) return;
 			if (scrolls && el.clientHeight < 5 * parseFloat(getComputedStyle(el).fontSize)) cramped = true;
 			if (sheet.scrollHeight > sheet.clientHeight + 1) cramped = true;
 		};
@@ -169,11 +173,12 @@
 	{#if footer}<footer class="foot" data-region="sheet-foot">{@render footer()}</footer>{/if}
 {/snippet}
 
-{#if wide}
+{#if dialog}
 	<Dialog.Root bind:open={open} onOpenChange={(o) => !o && close()}>
 		<Dialog.Content
 			bind:ref={content}
 			data-enc-sheet="wide"
+			data-alert={alert && !wide ? '' : undefined}
 			data-size={size}
 			data-region="sheet"
 			aria-labelledby={titleId}
@@ -226,6 +231,11 @@
 			opacity: 0;
 			transform: translateY(var(--enc-space-xs));
 		}
+	}
+	/* A phone's alert (ENC-NGF-004): centred, a large step in from each side (the prototype's `.sheet.alert`). */
+	:global([data-enc-sheet='wide'][data-alert]) {
+		width: calc(100% - 2 * var(--enc-space-lg));
+		max-width: none;
 	}
 	/* A tall sheet keeps the prototype's `.sheet.tall` height at wide too: 92 % of the wide `.layer`'s room inside its
 	   2xl padding (the layer covers the Now strip). */

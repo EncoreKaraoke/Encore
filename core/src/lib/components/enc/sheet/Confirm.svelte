@@ -31,6 +31,8 @@
 		 *  and calls `onlocked` (C-24), as a `locked` reject does: never a silent failure. */
 		locked?: boolean;
 		onlocked?: () => void;
+		/** ENC-NGF-004: the next-gen phone's destructive alert, centred, in place of the bottom sheet. */
+		alert?: boolean;
 	}
 	let {
 		open = $bindable(),
@@ -48,7 +50,8 @@
 		offline = false,
 		offlineReason,
 		locked = false,
-		onlocked
+		onlocked,
+		alert = false
 	}: Props = $props();
 	const w = kitWords().confirm;
 
@@ -115,6 +118,7 @@
 	bind:open={open}
 	title={title}
 	role="alertdialog"
+	alert={alert}
 	busy={busy !== null}
 	onclose={oncancel}
 	aria-describedby={body ? bodyId : undefined}
@@ -189,6 +193,12 @@
 	}
 	.footnote {
 		font-size: var(--enc-font-size-phone-small);
+	}
+	/* ENC-NGF-004: the phone alert's action is the prototype's `.btn.d`, filled in tomato. */
+	:global([data-alert] [data-confirm][data-enc-variant='danger']) {
+		background: var(--enc-color-status-error-fg);
+		border-color: var(--enc-color-status-error-fg);
+		color: var(--enc-color-text-on-neon);
 	}
 	.plate {
 		display: flex;
