@@ -192,6 +192,26 @@ instrumental against the artist's stems. **GO**, every correctness check passed.
   0.02-0.51 dB lower. On `tfr-mayday` the gap is 0.51 dB, just past the 0.5 dB bar, so read it as a tie with
   roformer, not a gain.
 
+### With the alignment check (Encore `9666d0ab9`, owner ruled GO)
+
+The same Mac re-ran the bench once #5795 added lyric alignment on each engine's vocals. Its report read NO-GO,
+and the owner ruled GO on #3955. This is now the Mac default: a Mac MLX worker's first separation is melband
+(#4060, `docs/SERVER.md`).
+
+| song        | roformer: lines within ±500 ms | melband: lines within ±500 ms | judged                   |
+| ----------- | ------------------------------ | ----------------------------- | ------------------------ |
+| tfr-chosen  | 29/37, word timing             | 34/37, line-sync              | no: truth displaced      |
+| tfr-flyaway | 75/75                          | 74/75                         | yes                      |
+| tfr-mayday  | 52/52                          | 52/52                         | yes                      |
+
+- **Both engines had 0 gross misses and every song ready.** Median pick-to-ready was 0.18x song length on
+  melband and 1.28x on roformer. Instrumental SI-SDR was within 0.5 dB on every song.
+- **The report's "2/3 songs aligned and published" was a counting bug (#6112).** On tfr-chosen, melband's job
+  published the text's own line timings (line-sync), so lines show but no words light up. That song's truth is
+  those same captions, which is why it scores +0 ms with a 0 ms spread. Why the word attempt fell back there is
+  not yet known.
+- **The one line on tfr-flyaway is noise, not a regression.** That was the owner's ruling.
+
 ## Why SDR replaced the chord-purity proxy
 
 The first version of this document scored a spectral purity fraction on `mix-7s`. That proxy could not
