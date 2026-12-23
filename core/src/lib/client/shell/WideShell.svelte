@@ -2,8 +2,9 @@
   band`, the height of the window, with no page scroll: the centre column (the top band, the Tonight bar while the
   Line is folded, then the page) scrolls on its own; the Line pane on the right; the band along the foot. The fold
   is kept on this device; never set, the Line starts folded where one pane shows at a time (under 46em, the host's
-  under 51em). Until the rest of R-WIDE lands, the band is today's Now strip, the drawer's other parts open in the
-  side panel, and pages keep their phone layout in the centre column (build-plan-wide-tv.md § Release groups).
+  under 51em). A centre page (./centre-page.ts) leads with its own Back and title in place of the top band. Until the
+  rest of R-WIDE lands, the band is today's Now strip, the drawer's other parts open in the side panel, and pages keep
+  their phone layout in the centre column (build-plan-wide-tv.md § Release groups).
   Styles: shell.css. -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
@@ -24,6 +25,8 @@
 	import Queue from '$lib/components/enc/icons/Queue.svelte';
 	import { setInCanvas } from '$lib/components/enc/canvas';
 	import { connectionBanner } from '$lib/client/state/useConnectionBanner.svelte';
+	import { page } from '$app/state';
+	import { isCentrePage } from '$lib/client/wide/centre-page';
 	import { closePanel, lineToPane } from './history.svelte';
 
 	interface Props {
@@ -56,13 +59,18 @@
 		device.setLineFolded(false);
 	});
 	const sided = $derived(layout.panelOpen && layout.drawerAt !== 'line');
+	// Under a shallow sheet or the drawer the URL is the overlay's; the route still mounted names the page.
+	const centre = $derived(isCentrePage(page.route.id));
 </script>
 
 <div class="enc-canvas" class:folded={folded} class:host={host} class:sided={sided}>
 	<div class="enc-shell-page" data-shell="wide" inert={inert}>
-		<div class="cin">
-			<TopBand />
-			{#if folded}<TonightBar />{/if}
+		<!-- ENC-NGW-002 (AT-W-04): a centre page leads with its own Back and title, so the top band gives way. -->
+		<div class="cin" class:centre={centre} data-centre-page={centre || undefined}>
+			{#if !centre}
+				<TopBand />
+				{#if folded}<TonightBar />{/if}
+			{/if}
 			{@render children()}
 		</div>
 	</div>

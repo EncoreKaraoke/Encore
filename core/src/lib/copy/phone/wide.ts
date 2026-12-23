@@ -5,6 +5,9 @@ export const wide = {
 	line: 'Line',
 	foldLine: 'Collapse Line',
 	openLine: 'Open Line',
+	/** ENC-NGW-002 (F-101): every Add's toast on the canvas, with See. */
+	added: (round: number) => `Added · round ${round}`,
+	see: 'See',
 	/** The Tonight bar for a screen reader: your songs by their place in the line. */
 	tonightSr: (places: readonly number[]) =>
 		places.length ? `Your songs are ${places.join(', ')} in line` : 'None of your songs are in line'

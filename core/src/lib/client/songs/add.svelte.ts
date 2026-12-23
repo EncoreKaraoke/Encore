@@ -47,11 +47,17 @@ export class AddSong {
 				// G-05 §6: Undo removes the new turn (the server signs no token for an Add).
 				inverse: { op: 'line.remove', turnId },
 				// Read after the ack's deltas are in (the queue's settleMs): the server has given the place and eta.
-				message: () =>
-					addMessage(song, party.turns.get(turnId), {
-						started: party.now?.turnId === turnId,
-						first: party.myTurns[0] === turnId
-					})
+				message: () => {
+					const turn = party.turns.get(turnId);
+					const started = party.now?.turnId === turnId;
+					// ENC-NGW-002 (F-101): on the canvas every Add lands on "Added · round N · See", in place of the phone's
+					// sentence and Undo. shortcut: See opens your songs in the Line; open Your song once ENC-NGW-008 has it.
+					if (layout.canvas && turn && !started) {
+						toast.action(t.wide.added(turn.round), { label: t.wide.see, onaction: seeMine });
+						return '';
+					}
+					return addMessage(song, turn, { started, first: party.myTurns[0] === turnId });
+				}
 			}
 		);
 	}
