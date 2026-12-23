@@ -29,14 +29,29 @@
 </button>
 
 <style>
+	/* The button is a tap tall, its hit area; the track it draws inside is shorter. */
 	.sw {
 		appearance: none;
 		position: relative;
+		isolation: isolate;
 		flex: none;
 		padding: 0;
+		border: 0;
+		background: none;
 		cursor: pointer;
 		width: var(--enc-size-art-row);
+		height: var(--enc-size-tap-min);
+		border-radius: var(--enc-radius-pill);
+	}
+	.sw::before {
+		content: '';
+		position: absolute;
+		z-index: -1;
+		inset-inline: 0;
+		top: 50%;
+		box-sizing: border-box;
 		height: calc(var(--enc-size-avatar) + var(--enc-space-3xs));
+		transform: translateY(-50%);
 		border-radius: var(--enc-radius-pill);
 		background: var(--enc-color-surface-bezel);
 		border: var(--enc-border-line) solid var(--enc-color-border-strong);
@@ -44,16 +59,10 @@
 			background-color var(--enc-motion-duration-ui) var(--enc-motion-easing-out),
 			box-shadow var(--enc-motion-duration-ui);
 	}
-	/* The track is shorter than a tap, so its hit area grows to size.tap-min, unseen. */
-	.sw::before {
-		content: '';
-		position: absolute;
-		inset: calc((100% - var(--enc-size-tap-min)) / 2) 0;
-	}
 	.knob {
 		position: absolute;
 		top: 50%;
-		left: var(--enc-space-3xs);
+		left: calc(var(--enc-space-3xs) + var(--enc-border-line));
 		width: var(--enc-size-icon);
 		height: var(--enc-size-icon);
 		border-radius: 50%;
@@ -72,7 +81,7 @@
 		stroke-width: var(--enc-border-tube-pressed);
 		opacity: 0;
 	}
-	.sw[aria-checked='true'] {
+	.sw[aria-checked='true']::before {
 		background: var(--enc-color-accent-add);
 		border-color: var(--enc-color-accent-add);
 		--enc-glow-color: var(--enc-color-accent-add);
@@ -93,7 +102,7 @@
 		opacity: var(--enc-opacity-disabled);
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.sw,
+		.sw::before,
 		.knob {
 			transition: none;
 		}

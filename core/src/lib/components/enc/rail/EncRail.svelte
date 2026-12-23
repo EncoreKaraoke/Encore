@@ -15,7 +15,7 @@
 	let { items, key, tile, label }: Props = $props();
 </script>
 
-<ul class="rail" role="list" aria-label={label}>
+<ul class="rail" role="list" aria-label={label} data-rail>
 	{#each items as item (key(item))}
 		<li>{@render tile(item)}</li>
 	{/each}

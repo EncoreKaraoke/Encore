@@ -129,18 +129,46 @@
 	.add[data-kind='mine'] :global(svg) {
 		color: var(--enc-color-status-ok-fg);
 	}
-	/* NG-046's 28px has no token of its own: the icon plus a tube each side. The hit area stays size.tap-min. */
+	/* NG-046: the button is size.tap-min, its hit area, and draws its 28px circle inside, which has no token of its
+	   own: the icon plus a tube each side. Each state's fill moves onto the circle. */
 	.add[data-corner] {
 		--corner: calc(var(--enc-size-icon) + var(--enc-border-tube) * 2);
-		width: var(--corner);
-		height: var(--corner);
-		box-shadow: var(--enc-glow-sm);
+		--corner-inset: calc((var(--enc-size-tap-min) - var(--corner)) / 2);
+		width: var(--enc-size-tap-min);
+		height: var(--enc-size-tap-min);
+		background: none;
+		border: 0;
+		box-shadow: none;
+		isolation: isolate;
 	}
-	.add[data-corner]::after {
+	.add[data-corner]::before {
 		content: '';
 		position: absolute;
-		inset: calc((var(--corner) - var(--enc-size-tap-min)) / 2);
+		z-index: -1;
+		inset: var(--corner-inset);
+		box-sizing: border-box;
 		border-radius: 50%;
+		background: var(--enc-color-accent-add);
+		box-shadow: var(--enc-glow-sm);
+	}
+	.add[data-corner][data-kind='prep']::before {
+		background: var(--enc-color-bg);
+		border: var(--enc-border-tube) solid var(--enc-color-accent-add);
+		box-shadow: none;
+	}
+	.add[data-corner][data-kind='done']::before {
+		background: var(--enc-color-status-ok-fg);
+		box-shadow: none;
+	}
+	.add[data-corner][data-kind='mine']::before {
+		background: var(--enc-color-surface-raised);
+		border: var(--enc-border-line) solid var(--enc-color-status-ok-fg);
+		box-shadow: none;
+	}
+	.add[data-corner]:disabled::before {
+		background: var(--enc-color-surface-base);
+		border: var(--enc-border-tube) dashed var(--enc-color-border-strong);
+		box-shadow: none;
 	}
 	.add[data-corner] :global(svg) {
 		width: var(--enc-size-icon-xs);

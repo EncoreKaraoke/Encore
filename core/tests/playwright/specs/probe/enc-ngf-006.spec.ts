@@ -39,17 +39,17 @@ for (const width of [390, 360])
 test('NG-046: the corner ＋ is 28px in the art, and its hit area is 44px', async ({ page }) => {
 	await open(page, 390);
 	const add = page.locator('[data-state="rail"] .add[data-corner]').first();
+	// The button is the 44px hit area; its circle, drawn inside it, is 28px.
 	const box = await add.boundingBox();
-	expect([Math.round(box!.width), Math.round(box!.height)]).toEqual([28, 28]);
-	const hit = await add.evaluate((el) => {
-		const r = el.getBoundingClientRect();
-		const after = getComputedStyle(el, '::after');
-		return { inset: parseFloat(after.top), w: r.width };
+	expect([Math.round(box!.width), Math.round(box!.height)]).toEqual([44, 44]);
+	const circle = await add.evaluate((el) => {
+		const s = getComputedStyle(el, '::before');
+		return [parseFloat(s.width), parseFloat(s.height), parseFloat(s.left)];
 	});
-	expect(hit.w - 2 * hit.inset).toBeCloseTo(44, 0);
+	expect(circle.map(Math.round)).toEqual([28, 28, 8]);
 	// A tap just outside the circle, inside the 44px area, still adds.
 	const before = await add.getAttribute('data-kind');
-	await page.mouse.click(box!.x - 6, box!.y + box!.height / 2);
+	await page.mouse.click(box!.x + 2, box!.y + box!.height / 2);
 	expect(before).toBe('add');
 	await expect(add).toHaveAttribute('data-kind', 'done');
 });
@@ -69,7 +69,9 @@ test('AT-F-13: a switch flips by tap and by Space, in place; a disabled one does
 	const off = page.locator('[data-state="switch-disabled"] [role="switch"]');
 	await off.click({ force: true });
 	await expect(off).toHaveAttribute('aria-checked', 'false');
-	// The hit area is a tap tall although the track is not (its inset is from the padding box).
-	const h = await sw.evaluate((el) => el.clientHeight - 2 * parseFloat(getComputedStyle(el, '::before').top));
-	expect(h).toBeCloseTo(44, 0);
+	// The button, the hit area, is a tap tall; the track it draws is not.
+	const hit = await sw.evaluate((el) => el.getBoundingClientRect().height);
+	const track = await sw.evaluate((el) => parseFloat(getComputedStyle(el, '::before').height));
+	expect(hit).toBeCloseTo(44, 0);
+	expect(track).toBeLessThan(hit);
 });

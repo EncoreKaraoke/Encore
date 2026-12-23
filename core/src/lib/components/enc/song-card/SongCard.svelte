@@ -176,9 +176,11 @@
 		right: var(--enc-space-2xs);
 		top: calc(var(--enc-size-tile-rail) - var(--enc-size-tap) - var(--enc-space-2xs));
 	}
-	/* The corner ＋ sits in the art's bottom corner: AddButton's 28px (`--corner` there), by the same sum. */
+	/* The corner ＋'s circle (AddButton's `--corner`) sits space.2xs in from the art's bottom corner; its 44px box
+	   reaches `--corner-inset` past it. */
 	.tile :global(.add[data-corner]) {
-		top: calc(var(--enc-size-tile-rail) - var(--enc-size-icon) - var(--enc-border-tube) * 2 - var(--enc-space-2xs));
+		right: calc(var(--enc-space-2xs) - var(--corner-inset));
+		top: calc(var(--enc-size-tile-rail) - var(--corner) - var(--enc-space-2xs) - var(--corner-inset));
 	}
 
 	.srow {
