@@ -190,24 +190,19 @@ test('S-05-AT-01/AT-09: above the dock, above the drawer’s top edge while it i
 	});
 });
 
-test('ENC-WIDE-003, C-TST-01: wide puts the toast at the page content’s lead, above the strip, 1.3 phones wide', () => {
-	// The content's column, not the window: `100%` of the fixed toaster leaves out a scrollbar `100vw` would count.
-	const col = '(100% - var(--enc-rail-w, 0px))';
-	const wide: ToasterPlace = {
+test('ENC-NGW-002 (AT-W-06): the canvas puts the toast just above the band at the centre’s left edge, at most 24rem', () => {
+	const slot: ToasterPlace = {
 		position: 'bottom-left',
 		offset: {
-			bottom: 'calc(var(--dock-h, 0px) + var(--enc-space-xs))',
-			left: `calc(var(--enc-rail-w, 0px) + max(var(--enc-space-xl), (${col} - var(--enc-size-content)) / 2))`,
+			bottom: 'calc(var(--dock-h, 0px) + var(--conn-h, 0px) + var(--enc-space-xs))',
+			left: 'var(--enc-space-base)',
 			right: 'var(--enc-space-sm)'
 		},
-		width: `min(${col} - var(--enc-space-sm) * 2, var(--enc-size-phone) * 1.3)`
+		width: 'min(100% - var(--enc-space-base) * 2, 24rem)'
 	};
-	expect(toasterPlace('dock', false, true)).toEqual(wide);
-	// The side panel narrows the page column, so the content's lead (and the toast's room) leaves it out too.
-	const sided = toasterPlace('dock', true, true);
-	expect(sided.position).toBe('bottom-left');
-	expect(sided.offset.left).toContain('(100% - var(--enc-rail-w, 0px) - var(--enc-size-panel))');
-	expect(sided.width).toContain('(100% - var(--enc-rail-w, 0px) - var(--enc-size-panel))');
+	expect(toasterPlace('dock', false, true)).toEqual(slot);
+	// No drawer and no bottom sheet on the canvas move it.
+	expect(toasterPlace('dock', true, true, true)).toEqual(slot);
 	// A full-screen moment keeps its toast at the top at every size.
 	expect(toasterPlace('top', false, true).position).toBe('top-center');
 	// ENC-NGW-001: neither shell has a rail any more (the canvas has none, and the phone shell stops at 37.5em), so the

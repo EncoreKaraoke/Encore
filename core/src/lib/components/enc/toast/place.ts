@@ -11,9 +11,11 @@ const OVER_DOCK = 'calc(var(--dock-h, 0px) + var(--enc-space-xs))';
 /** The room above the dock, the same way: a two-line phase prompt is taller, and went off the top (#5381). */
 const ROOM_OVER_DOCK =
 	'calc(100dvh - var(--dock-h, 0px) - var(--enc-space-xs) - var(--enc-space-3xs) - env(safe-area-inset-top, 0px))';
-/** Wide: the page column, past the rail (`--enc-rail-w`, ENC-WIDE-001; 0 with no rail) and the side panel when open.
- *  `100%` is the fixed toaster's viewport less any scrollbar, as the page's own column is (`100vw` counts it). */
-const column = (panelOpen: boolean) => `(100% - var(--enc-rail-w, 0px)${panelOpen ? ' - var(--enc-size-panel)' : ''})`;
+/** The canvas's toast slot (wide.md §2 Toast): in from the centre column's left edge, at most 24rem wide. */
+const CANVAS_EDGE = 'var(--enc-space-base)';
+const CANVAS_TOAST_W = '24rem';
+/** Over the band, and over its "Reconnecting…" line while that shows (`--conn-h`, shell.css). */
+const OVER_BAND = 'calc(var(--dock-h, 0px) + var(--conn-h, 0px) + var(--enc-space-xs))';
 /** Under a moment's top row (its `space.xs` padding, a 56 px row with Back and the title), so both stay clear (#2792).
  *  `--enc-toast-drop`: a moment whose one field sits right under that row (G-02) moves the toast below it (#5194). */
 const UNDER_TOP_ROW =
@@ -28,26 +30,20 @@ export interface ToasterPlace {
 	room?: string;
 }
 
-/** `top`: a full-screen moment, under its top row so Start and I'm in stay clear below and Back above. `wide` (≥ 64em,
- *  C-TST-01): above the strip at the page content's lead, the pages' own `max(xl, (column − content) / 2)`, 1.3 phones
- *  wide, as the prototype's `.toasts`; the side panel narrows the column, so it moves that lead too.
- *  `sheetOpen` (phone and tablet): a toast that shows while a bottom sheet is still up (G-32's Username changed, back
- *  on the password sheet) goes to the top too, so it never covers the sheet's footer button. */
-export function toasterPlace(at: 'dock' | 'top', drawerOpen: boolean, wide = false, sheetOpen = false): ToasterPlace {
-	if (at === 'top' || (sheetOpen && !wide))
+/** `top`: a full-screen moment, under its top row so Start and I'm in stay clear below and Back above. `canvas`
+ *  (ENC-NGW-002, AT-W-06, from 37.5em): one slot just above the band at the centre column's left edge, at most 24rem
+ *  wide; the canvas has no drawer, and a sheet over it is centred, so neither moves it.
+ *  `sheetOpen` (phone): a toast that shows while a bottom sheet is still up (G-32's Username changed, back on the
+ *  password sheet) goes to the top too, so it never covers the sheet's footer button. */
+export function toasterPlace(at: 'dock' | 'top', drawerOpen: boolean, canvas = false, sheetOpen = false): ToasterPlace {
+	if (at === 'top' || (sheetOpen && !canvas))
 		return { position: 'top-center', offset: { top: UNDER_TOP_ROW, left: EDGE, right: EDGE } };
-	if (wide) {
-		const col = column(drawerOpen);
+	if (canvas)
 		return {
 			position: 'bottom-left',
-			offset: {
-				bottom: OVER_DOCK,
-				left: `calc(var(--enc-rail-w, 0px) + max(var(--enc-space-xl), (${col} - var(--enc-size-content)) / 2))`,
-				right: EDGE
-			},
-			width: `min(${col} - ${EDGE} * 2, var(--enc-size-phone) * 1.3)`
+			offset: { bottom: OVER_BAND, left: CANVAS_EDGE, right: EDGE },
+			width: `min(100% - ${CANVAS_EDGE} * 2, ${CANVAS_TOAST_W})`
 		};
-	}
 	const offset = { bottom: drawerOpen ? OVER_DRAWER : OVER_DOCK, left: EDGE, right: EDGE };
 	return { position: 'bottom-center', offset, room: drawerOpen ? ROOM_OVER_DRAWER : ROOM_OVER_DOCK };
 }

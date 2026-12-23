@@ -15,16 +15,17 @@
 	import EncToast from './EncToast.svelte';
 	import { passModalFocus } from './modal-pass';
 	import { heldSheets } from '../sheet/back-hold';
-	import { viewport } from '../viewport.svelte';
+	import { MediaQuery } from 'svelte/reactivity';
+	import { CANVAS_QUERY } from '../layout-queries';
 	import { kitWords } from '../kit-words';
 
 	let { at = 'dock' }: { at?: 'dock' | 'top' } = $props();
 	const words = kitWords().toast;
 
 	// A sheet is up when it is on a history entry (`page.state.sheet`) or is a confirm or event sheet with none (AR-34).
-	const now = $derived(
-		toasterPlace(at, !!page.state.drawer, viewport.size === 'wide', !!page.state.sheet || heldSheets.open)
-	);
+	// The dock's toaster is (client)'s, which is the canvas from 37.5em (ENC-NGW-002).
+	const canvas = new MediaQuery(CANVAS_QUERY, false);
+	const now = $derived(toasterPlace(at, !!page.state.drawer, canvas.current, !!page.state.sheet || heldSheets.open));
 	// A toast keeps the place it was shown in until it goes, so a sheet closing under it doesn't move it (#2793).
 	let held = $state<ToasterPlace | null>(null);
 	$effect.pre(() => {
