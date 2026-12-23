@@ -1,5 +1,5 @@
-// ENC-NGW-001 on an ENCORE_FIXTURES=1 build: the wide canvas (top band, centre column, Line pane, band) wider than
-// breakpoint.tablet. `theo` has Sam's Valerie 3rd in the line.
+// ENC-NGW-001 on an ENCORE_FIXTURES=1 build: the wide canvas (top band, centre column, Line pane, band) from
+// breakpoint.tablet up (AT-W-35: 600 px is the canvas). `theo` has Sam's Valerie 3rd in the line.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/flow-room';
 
@@ -23,15 +23,16 @@ async function open(page: Page, w: number, h: number, at = 'arrive&state=joined'
 	await expect(page.locator(TOP)).toBeVisible({ timeout: 15_000 });
 }
 
-test('AT-W-01: the canvas renders wider than 37.5em with nothing sideways; at 37.5em the phone shell', async ({
-	world
-}) => {
+test('AT-W-01: the canvas renders from 37.5em with nothing sideways; under it the phone shell', async ({ world }) => {
 	const page = await world.openPhone('Sam');
 	await open(page, 1180, 820);
 	for (const sel of [TOP, CENTRE, PANE, BAND]) await expect(page.locator(sel)).toBeVisible();
 	await expect(page.locator('nav[aria-label="Main"]')).toHaveCount(0);
 	expect(await sideways(page)).toBe(false);
 	await page.setViewportSize({ width: 600, height: 960 });
+	await expect(page.locator(TOP)).toBeVisible();
+	expect(await sideways(page)).toBe(false);
+	await page.setViewportSize({ width: 599, height: 960 });
 	await expect(page.locator('[data-shell="phone"]')).toHaveCount(1);
 	await expect(page.locator(TOP)).toHaveCount(0);
 });
@@ -67,8 +68,7 @@ test('AT-W-03: at 820 × 1180 the Line is 18rem and Surprise me is its icon alon
 
 test('AT-W-35: one pane at a time under 46em, the Line folded until opened; two panes at 744', async ({ world }) => {
 	const page = await world.openPhone('Sam');
-	// shortcut: 601, not 600: breakpoint.tablet is "wider than 37.5em", so 600 itself is the phone (see the PR).
-	await open(page, 601, 960);
+	await open(page, 600, 960);
 	await expect(page.locator(PANE)).toHaveCount(0);
 	await expect(page.locator(BAND).getByRole('button', { name: 'Open Line' })).toContainText(/\d/);
 	await expect(page.locator(CENTRE)).toBeVisible();

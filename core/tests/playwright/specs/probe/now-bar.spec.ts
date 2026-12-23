@@ -59,8 +59,8 @@ test.describe('previewed', () => {
 	}) => {
 		test.setTimeout(120_000);
 		const { page, worker } = await withTurn(world, 'Ana');
-		// 600: the widest phone; wider is the canvas, whose band has no handle (ENC-NGW-001).
-		for (const width of [390, 320, 600]) {
+		// 599: the widest phone; from 600 it is the canvas, whose band has no handle (ENC-NGW-001, AT-W-35).
+		for (const width of [390, 320, 599]) {
 			await page.setViewportSize({ width, height: 760 });
 			await page.goto('/');
 			await expect(handle(page)).toBeVisible();

@@ -1,7 +1,7 @@
 <!-- (client) (01 §3, AR-09): the shell, the shared PartyClient, the banner slot, the Toaster, the Now bar (G-18) with
   the app navigation (G-19), and the drawer it opens with the song card and its reactions (G-27) over The line (G-20).
-  The room controls (H-05) are the card's playback row and the Room row and sheet. ENC-NGF-001: at and under
-  breakpoint.tablet the page, bar and drawer are PhoneShell; wider, WideShell's canvas (ENC-NGW-001), where the drawer
+  The room controls (H-05) are the card's playback row and the Room row and sheet. ENC-NGF-001: under
+  breakpoint.tablet the page, bar and drawer are PhoneShell; from it, WideShell's canvas (ENC-NGW-001), where the drawer
   is the Line pane and the side panel (ENC-WIDE-002). This hub keeps what both share. -->
 <script module lang="ts">
 	// vite.config.ts `define`: true in dev and fixture builds only.
@@ -136,7 +136,7 @@
 
 	// ENC-WIDE-002: wide, the drawer is the side panel, and it is layout state alone, so moving between places (which
 	// replaces an overlay's entry) never closes it, however it opened.
-	// ENC-NGW-001: "wide" here is the canvas, wider than breakpoint.tablet.
+	// ENC-NGW-001: "wide" here is the canvas, from breakpoint.tablet up (AT-W-35).
 	const wide = $derived(layout.canvas);
 	const sided = $derived(wide && layout.panelOpen);
 	// Crossing 37.5em remounts the page column, which drops its scroll (a tablet's rotate): carry it across. The phone

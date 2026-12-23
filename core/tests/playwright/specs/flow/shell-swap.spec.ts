@@ -1,5 +1,5 @@
-// ENC-NGF-001 on an ENCORE_FIXTURES=1 build: the (client) hub mounts PhoneShell at and under 37.5em and WideShell's
-// canvas wider (ENC-NGW-001 moved the split from 64em). AT-F-01 is every other flow spec passing on the phone shell;
+// ENC-NGF-001 on an ENCORE_FIXTURES=1 build: the (client) hub mounts PhoneShell under 37.5em and WideShell's canvas
+// from it (ENC-NGW-001 moved the split from 64em; AT-W-35). AT-F-01 is every other flow spec passing on the phone shell;
 // this one is AT-F-02, and AT-W-01's resize.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/flow-room';

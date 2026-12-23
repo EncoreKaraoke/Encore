@@ -1,4 +1,4 @@
-<!-- ENC-NGW-001 (wide.md §2 Canvas): the wide canvas, wider than `breakpoint.tablet`. One grid, `centre line / band
+<!-- ENC-NGW-001 (wide.md §2 Canvas): the wide canvas, from `breakpoint.tablet` up. One grid, `centre line / band
   band`, the height of the window, with no page scroll: the centre column (the top band, the Tonight bar while the
   Line is folded, then the page) scrolls on its own; the Line pane on the right; the band along the foot. The fold
   is kept on this device; never set, the Line starts folded where one pane shows at a time (under 46em, the host's
