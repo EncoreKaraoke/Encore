@@ -129,7 +129,7 @@
 	// An empty line 2 adds no sentence, so line 1's join is the only one before what follows (#5149).
 	const bare = $derived(!p.line2.lead && !p.line2.status);
 	// The name's end: inside line 2's last part when it shows, since a flex item's edge would add a space (C-NOW-05).
-	const tail = $derived(`${bare && !hinted ? '' : n.join} ${me.kind === 'singing' ? n.openLyrics : n.openLine}`);
+	const tail = $derived(`${bare && !hinted ? '' : n.join} ${n.openNow}`);
 	const tailIn = $derived(!hinted && !bare ? (p.line2.status ? 'st' : 'lead') : null);
 
 	const cooldown = useCheerCooldown();

@@ -114,7 +114,8 @@ test('C1 line 2 for each state, and each overlapping pair shows the higher one (
 		['next-song', `Priya${SEP}${n.nextSong('Purple Rain')}`],
 		['up-gap', n.upStarts(8)],
 		['after-mine', `Lee${SEP}${n.niceOne('Jolene', 6)}`],
-		['failed-playing', n.failedKept],
+		// A next song that can't be made says the line row's words; "Couldn't play" is the gap's, after it failed on stage.
+		['failed-playing', `Maya${SEP}${n.cantMake}`],
 		['failed-gap', n.failedKept],
 		['duet', `${n.duet('Theo', 'Priya')}${SEP}${n.notInLine}`],
 		// #5195: Nobody's singing is the whole bar.
@@ -156,6 +157,28 @@ test('AT-SH-04: at 360 a long title ellipsizes and "Couldn\'t play · spot kept"
 	expect(await seen(page, 'failed-long', 'l2')).toBe(n.failedKept);
 	const st = s.locator('.l2 .st');
 	expect(await st.evaluate((el) => el.scrollWidth <= el.clientWidth), 'the status is whole').toBe(true);
+});
+
+// NG-037's new states, as seen: the gap with your turn starting, Nice one, and the two failed ones at 390; the long
+// failed title at 360. The tube moves, so it's masked.
+test.describe('NG-037 bar baselines', () => {
+	const shot = (page: Page, id: string) =>
+		expect(state(page, id).locator('.pill')).toHaveScreenshot(`c1-bar-${id}.png`, {
+			animations: 'disabled',
+			mask: [state(page, id).locator('.prog')]
+		});
+	for (const id of ['up-gap', 'after-mine', 'failed-playing', 'failed-gap'])
+		test(`${id} at 390`, async ({ page }) => {
+			await openC1(page, { reduceMotion: true });
+			await state(page, id).scrollIntoViewIfNeeded();
+			await shot(page, id);
+		});
+	test('failed-long at 360', async ({ page }) => {
+		await openC1(page, { reduceMotion: true });
+		await page.setViewportSize({ width: 360, height: 780 });
+		await state(page, 'failed-long').scrollIntoViewIfNeeded();
+		await shot(page, 'failed-long');
+	});
 });
 
 test('C1 right side: Clap while a song plays, Get ready when next, and no Clap while Offline or TV reconnecting', async ({
@@ -228,16 +251,16 @@ test('C-NOW-05: the pill is one button named by both lines, the handle names a n
 	const exact = true;
 	const inLine = `Theo${SEP}${n.inLine(3, 2)}`;
 	await expect(
-		state(page, 'in-line').getByRole('button', { name: n.pillAria('Mr Brightside', inLine, n.openLine), exact })
+		state(page, 'in-line').getByRole('button', { name: n.pillAria('Mr Brightside', inLine, n.openNow), exact })
 	).toBeVisible();
 	await expect(
 		state(page, 'paused').getByRole('button', {
-			name: n.pillAria('Mr Brightside' + n.paused, inLine, n.openLine),
+			name: n.pillAria('Mr Brightside' + n.paused, inLine, n.openNow),
 			exact
 		})
 	).toBeVisible();
 	await expect(
-		state(page, 'nobody').getByRole('button', { name: n.pillAria(n.nobody, '', n.openLine), exact })
+		state(page, 'nobody').getByRole('button', { name: n.pillAria(n.nobody, '', n.openNow), exact })
 	).toBeVisible();
 	await expect(
 		state(page, 'new-dot').getByRole('button', { name: n.handleAria + n.newReason(n.dot.lock('Alex', 1, false)) })
@@ -332,7 +355,7 @@ test('QA-08 keyboard: Tab goes handle, pill, Clap', async ({ page }) => {
 	await s.getByRole('button', { name: n.handleAria }).focus();
 	await page.keyboard.press('Tab');
 	await expect(
-		s.getByRole('button', { name: n.pillAria('Mr Brightside', `Theo${SEP}${n.notInLine}`, n.openLine) })
+		s.getByRole('button', { name: n.pillAria('Mr Brightside', `Theo${SEP}${n.notInLine}`, n.openNow) })
 	).toBeFocused();
 	await page.keyboard.press('Tab');
 	await expect(s.getByRole('button', { name: en.cheer.clapFor('Theo') })).toBeFocused();

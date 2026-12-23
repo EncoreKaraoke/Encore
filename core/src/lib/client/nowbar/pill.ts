@@ -97,7 +97,12 @@ export function pill(p: PillInput): Pill {
 	else if (pre) [lead, status] = ['', p.room.onHub ? '' : p.room.toFix ? n.setupToFix(p.room.toFix) : n.readyToStart];
 	else if (intro) status = p.startsInSec !== undefined ? n.upStarts(p.startsInSec) : t.turn.up.label;
 	else if (singing) status = n.singingLeft(formatClock(me.leftSec ?? 0));
-	else if (failedMine || problem === 'failed') [lead, status] = ['', n.failedKept];
+	// "Couldn't play" is only for your song that failed on stage, in the gap; a next song whose stems failed never
+	// played, so it says what the line row and the TV say (D-11).
+	// shortcut: no client signal yet for "another song plays after yours failed on stage" (the table's failed-over
+	// row), so that row reads as the line does; give `pill()` an input for it when the server sends one.
+	else if (failedMine) [lead, status] = ['', n.failedKept];
+	else if (problem === 'failed') status = n.cantMake;
 	else if (onWait) status = '';
 	else if (problem === 'held') status = n.held;
 	else if (p.justSang && sung) status = n.niceOne(p.mySong ?? '', inLine ? place : undefined);
@@ -136,9 +141,7 @@ export function pill(p: PillInput): Pill {
 		tone: offline ? 'offline' : null,
 		action,
 		singer: sung?.singer.firstName ?? '',
-		aria: soundOff
-			? `${n.tvSoundOff}${n.join} ${n.pressOk}${n.join} ${n.openLine}`
-			: n.pillAria(named, said, singing ? n.openLyrics : n.openLine),
+		aria: soundOff ? `${n.tvSoundOff}${n.join} ${n.pressOk}${n.join} ${n.openNow}` : n.pillAria(named, said, n.openNow),
 		opens: inLine ? 'line' : 'song',
 		forRoom,
 		soundOff

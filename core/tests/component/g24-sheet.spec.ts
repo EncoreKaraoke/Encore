@@ -117,7 +117,7 @@ const mine = (page: Page) => page.locator(BAR).getByRole('button', { name: /You'
 const close = (page: Page) => page.locator(SHEET).getByRole('button', { name: en.state.close, exact: true });
 /** The bar's handle, where focus goes back as the sheet closes. */
 const handle = (page: Page) => page.locator(`${BAR} button.handle`);
-const other = (page: Page) => page.locator(BAR).getByRole('button', { name: / Open the line$/ });
+const other = (page: Page) => page.locator(BAR).getByRole('button', { name: / Open Now$/ });
 
 test.describe('the bar by turn state', () => {
 	test.beforeEach(async ({ page }) => {
@@ -129,7 +129,7 @@ test.describe('the bar by turn state', () => {
 		await open(page, '/?at=theo&state=singing');
 		const bar = page.locator(BAR);
 		await expect(mine(page)).toBeVisible();
-		await expect(mine(page)).toHaveAccessibleName(/^Valerie\. You're singing\s·\s\d+:\d\d left\.\sOpen the lyrics$/);
+		await expect(mine(page)).toHaveAccessibleName(/^Valerie\. You're singing\s·\s\d+:\d\d left\.\sOpen Now$/);
 		await expect(pause(page)).toBeVisible();
 		await expect(end(page)).toHaveCount(0);
 		await expect(bar.getByRole('navigation', { name: en.nav.label })).toBeVisible();

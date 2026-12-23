@@ -110,10 +110,10 @@ async function screens(tv: Page, maya: Page) {
 }
 
 // The new TV says a making failed on T-05 for its 3 s hold (checked as the frame lands), then the lobby drops the turn:
-// what lasts is that it never promises the song. The bar's word for it is NG-037's (#5899), the row's D-11's.
+// what lasts is that it never promises the song.
 const FAILED = {
 	tv: expect.not.stringContaining(t.tv.t05.hero),
-	mayaBar: expect.stringContaining(en.nowbar.failedKept),
+	mayaBar: expect.stringContaining(en.nowbar.cantMake),
 	mayaRow: expect.stringContaining(en.nowbar.cantMake)
 };
 const NO_MAKER = {

@@ -1451,8 +1451,8 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
 
 - **`myStatusOf`** (`derive.ts`): singing (lead or partner, with time left) beats next beats in line beats out (every
   turn stepped out) beats browsing. Next is the turn every screen names next (`nextUpOf`'s rule), so a `picking` turn
-  in 1st place, whose song failed tonight, doesn't make its singer next: their bar says "Couldn't play · spot kept",
-  and the turn behind it is next (#4789). Place and eta are the server's (D-25); a later round's turn,
+  in 1st place, whose song failed tonight, doesn't make its singer next: their bar says "Can't make your song", and
+  the turn behind it is next (#4789). Place and eta are the server's (D-25); a later round's turn,
   which has no place, uses its index. Over Waiting
   (`/turn`'s own bar) and On deck (the drawer's `/now/deck`), both `room.onTurn`, which say your place themselves,
   line 2 is empty and "You're next" isn't
@@ -1462,7 +1462,10 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
   your status ("Priya · You're next · Purple Rain", "Maya · You're 3rd · in 2 songs", "Lee · Nice one · Jolene is
   6th"). The singer may be cut with "…"; the status never is, and wraps at 320 if it must (NG-056). Your own song
   takes the bar over only while it plays ("You're singing · 2:14 left", Pause) or in the gap between songs ("You're
-  up · starts in 8" in its intro, or "Couldn't play · spot kept"), and only then is the pill highlighted (`.mine`).
+  up · starts in 8" in its intro, or "Couldn't play · spot kept" once it failed on stage), and only then is the pill
+  highlighted (`.mine`). A next song that can't be made never played, so it reads as its line row and the TV do:
+  "Maya · Can't make your song" (D-11). The name ends "Open Now". shortcut: the failed-over row (another song plays
+  after yours failed on stage) has no client signal yet, so it reads as the line does.
   `mySongOf` names your next song; `afterMineOf` remembers the song after yours for "Nice one". shortcut: that is
   this phone's memory only, so a reload during the next song forgets it; and "You're up after this" (`upAfter`)
   waits for a server field, since a turn starts only once the song before it ends.

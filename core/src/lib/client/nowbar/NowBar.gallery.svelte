@@ -102,10 +102,14 @@
 			props: { ...base, now: { ...song(me, 'Purple Rain'), state: 'intro' }, meId: me.id, me: singing, startsInSec: 8 }
 		},
 		{ id: 'after-mine', props: { ...base, now: song(lee, 'Toxic'), me: sixth, justSang: true, mySong: 'Jolene' } },
+		// Your next song can't be made, over Dancing Queen: the line row's words (D-11).
 		{ id: 'failed-playing', props: { ...base, now: song(maya, 'Dancing Queen'), me: { ...next, problem: 'failed' } } },
 		{ id: 'failed-gap', props: { ...base, now: { ...song(me, 'Purple Rain'), state: 'failed' }, meId: me.id } },
-		// AT-SH-04: at 360 the title ellipsizes, never the status (NG-056).
-		{ id: 'failed-long', props: { ...base, now: long, me: { ...next, problem: 'failed' } } },
+		// AT-SH-04: your long-titled song failed on stage; at 360 the title ellipsizes, never the status (NG-056).
+		{
+			id: 'failed-long',
+			props: { ...base, now: { ...song(me, long.song.title), state: 'failed' }, meId: me.id }
+		},
 		{ id: 'nobody', props: { ...base, now: null } },
 		{ id: 'pre-setup', props: { ...base, ...pre } },
 		{ id: 'pre-ready', props: { ...base, now: null, room: { started: false, toFix: 0 } } },

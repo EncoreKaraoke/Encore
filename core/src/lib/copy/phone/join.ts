@@ -105,9 +105,9 @@ export const nowbar = {
 	upStarts: (sec: number) => `You're up · starts in ${sec}`,
 	singingLeft: (time: string) => `You're singing · ${time} left`,
 	niceOne: (title: string, place?: number) => (title && place ? `Nice one · ${title} is ${ord(place)}` : 'Nice one'),
-	// Your song couldn't play (D-11): its spot in the line is kept for the swap.
+	// Your song failed on stage (D-11): its spot in the line is kept for the swap.
 	failedKept: "Couldn't play · spot kept",
-	// The line row's word for your song that can't be made (D-11); the bar says `failedKept` (NG-037).
+	// Your song can't be made, so never played (D-11): the line row, the bar and the TV all say so.
 	cantMake: "Can't make your song",
 	// Your next song waits for a maker (D-12).
 	held: "Held · can't make songs now",
@@ -122,8 +122,8 @@ export const nowbar = {
 	newReason: (reason: string) => `. New: ${reason}`,
 	/** The pill's whole name: line 1, line 2, then where it goes (C-NOW-05). */
 	pillAria: (line1: string, status: string, open: string) => `${line1}.${said(status)} ${open}`,
-	openLine: 'Open the line',
-	openLyrics: 'Open the lyrics',
+	/** NG-037: the bar opens Now, whatever plays. */
+	openNow: 'Open Now',
 	/** The pill name's sentence join, read but not shown. */
 	join: '.',
 	duet: (a: string, b: string) => `${a} + ${b}`,

@@ -93,7 +93,7 @@ describe('NG-037 acceptance', () => {
 		const p = pill({ ...base, now: song('Purple Rain', 'Me'), me: singing, meId: 'p-Me' });
 		expect(p).toMatchObject({ line1: 'Purple Rain', mine: true, action: 'pause' });
 		expect(p.line2).toEqual({ lead: '', status: n.singingLeft('2:14') });
-		expect(p.aria).toBe(n.pillAria('Purple Rain', n.singingLeft('2:14'), n.openLyrics));
+		expect(p.aria).toBe(n.pillAria('Purple Rain', n.singingLeft('2:14'), n.openNow));
 		// Paused: Play (the same button), and the title says so.
 		expect(pill({ ...base, now: song('Purple Rain', 'Me'), me: singing, paused: true }).line1).toBe(
 			`Purple Rain${SEP}Paused`
@@ -109,10 +109,11 @@ describe('NG-037 acceptance', () => {
 		expect(l2({ now: song('Toxic', 'Lee'), justSang: true })).toBe(`Lee${SEP}Nice one`);
 	});
 	test('6: your song couldn\'t play: over Dancing Queen it reads Dancing Queen; in the gap, "Couldn\'t play", highlighted', () => {
+		// A next song that can't be made never played: the bar says what the line row says (D-11).
 		const failedNext: MyStatus = { kind: 'next', place: 1, problem: 'failed' };
 		const over = pill({ ...base, now: song('Dancing Queen', 'Maya'), me: failedNext, meId: 'p-Me' });
 		expect([over.line1, over.mine, over.action]).toEqual(['Dancing Queen', false, 'clap']);
-		expect(over.line2).toEqual({ lead: '', status: n.failedKept });
+		expect(over.line2).toEqual({ lead: `Maya${SEP}`, status: n.cantMake });
 		const gap = pill({
 			...base,
 			now: { ...song('Purple Rain', 'Me'), state: 'failed' },
@@ -128,9 +129,12 @@ describe('NG-037 acceptance', () => {
 		expect(pill({ ...base, me: singing }).opens).toBe('song');
 		expect(pill(base).opens).toBe('song');
 	});
-	test('AT-SH-04: a long title over your failed song keeps "Couldn\'t play · spot kept" whole (NG-056)', () => {
-		const long = song('A Song Title So Long It Cannot Fit On A 360 Pixel Phone Screen', 'Maya');
-		const p = pill({ ...base, now: long, me: { kind: 'next', place: 1, problem: 'failed' } });
+	test('AT-SH-04: your long-titled song that failed on stage keeps "Couldn\'t play · spot kept" whole (NG-056)', () => {
+		const long = {
+			...song('A Song Title So Long It Cannot Fit On A 360 Pixel Phone Screen', 'Me'),
+			state: 'failed' as const
+		};
+		const p = pill({ ...base, now: long, me: browsing, meId: 'p-Me' });
 		expect(p.line1).toBe(long.song.title);
 		// The status is its own field, never cut; the markup clamps line 1 and the singer only (see the gallery).
 		expect(p.line2).toEqual({ lead: '', status: n.failedKept });
@@ -180,7 +184,7 @@ describe('line 2 precedence: each overlapping pair shows the higher one', () => 
 		["Singing over You're next", { me: { ...singing, place: 1 } }, n.singingLeft('2:14')],
 		["You're next with your song", { me: next, mySong: 'Purple Rain' }, `Theo${SEP}${n.nextSong('Purple Rain')}`],
 		["You're next with nobody on", { me: next, now: null }, n.nextSong('')],
-		["Couldn't play over You're next (D-11)", { me: { ...next, problem: 'failed' } }, n.failedKept],
+		["Can't make over You're next (D-11)", { me: { ...next, problem: 'failed' } }, `Theo${SEP}${n.cantMake}`],
 		["Held over You're next (D-12)", { me: { ...next, problem: 'held' } }, `Theo${SEP}${n.held}`],
 		['TV reconnecting over a held song', { tv: 'reconnecting', me: { ...next, problem: 'held' } }, n.tvReconnecting],
 		['In line over Browsing', { me: third }, `Theo${SEP}${n.inLine(3, 2)}`],
@@ -216,7 +220,7 @@ describe('line 2 precedence: each overlapping pair shows the higher one', () => 
 		expect(pill({ ...base, connection: 'reconnecting' }).line2.status).toBe('');
 		expect(pill({ ...base, connection: 'reconnecting', me: next }).line2.status).toBe(en.state.conn.pillPlace(1));
 		expect(pill({ ...base, now: null, connection: 'reconnecting', me: next }).aria).toBe(
-			n.pillAria(n.nobody, `${en.state.conn.chip}${SEP}${en.state.conn.pillPlace(1)}`, n.openLine)
+			n.pillAria(n.nobody, `${en.state.conn.chip}${SEP}${en.state.conn.pillPlace(1)}`, n.openNow)
 		);
 	});
 	test('the 2 s after a reconnect reads as online', () => {
@@ -285,11 +289,12 @@ describe('the right side', () => {
 		expect([at({ drawer: 'deck', deckTurn: 't1' }), at({ panelAt: 'deck', deckTurn: 't1' })]).toEqual([true, true]);
 		expect([at({ onTurn: true }), at({ drawer: 'song', deckTurn: 't1' })]).toEqual([true, false]);
 	});
-	test('the accessible name carries both lines and where it opens', () => {
+	test('the accessible name carries both lines and where it opens: Now, whatever plays (NG-037)', () => {
 		expect(pill({ ...base, me: third }).aria).toBe(
-			n.pillAria('Mr Brightside', `Theo${SEP}${n.inLine(3, 2)}`, n.openLine)
+			n.pillAria('Mr Brightside', `Theo${SEP}${n.inLine(3, 2)}`, n.openNow)
 		);
-		expect(pill({ ...base, now: null }).aria).toBe(n.pillAria(n.nobody, '', n.openLine));
+		expect(pill({ ...base, now: null }).aria).toBe(n.pillAria(n.nobody, '', n.openNow));
+		expect(pill({ ...base, me: singing }).aria).toMatch(/\. Open Now$/);
 	});
 });
 
@@ -307,7 +312,7 @@ describe('TV sound is off (#4513)', () => {
 			const p = pill({ ...base, ...i, tv: 'sound-off' });
 			expect([p.line1, l2({ ...i, tv: 'sound-off' })]).toEqual([n.tvSoundOff, n.pressOk]);
 			expect([p.soundOff, p.action, p.mine]).toEqual([true, null, false]);
-			expect(p.aria).toBe('TV sound is off. Press OK on the TV remote. Open the line');
+			expect(p.aria).toBe('TV sound is off. Press OK on the TV remote. Open Now');
 		}
 	});
 	test('gives way to Offline, and waits for the party to start', () => {

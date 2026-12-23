@@ -94,7 +94,7 @@ test('#4789: a picking turn in 1st place is never You’re next; the turn behind
 	expect(ana).toEqual({ kind: 'next', place: 1, etaMin: 1, problem: 'failed' });
 	const room = { started: true, toFix: 0 };
 	const bar = pill({ now: null, me: ana, room, paused: false, connection: 'online', tv: 'ok' });
-	expect(bar.line2).toEqual({ lead: '', status: t.nowbar.failedKept });
+	expect(bar.line2).toEqual({ lead: '', status: t.nowbar.cantMake });
 	const theo = myStatusOf({ me, now: null, turns: line('b'), lineOrder: ['a', 'b'] }, T0);
 	expect(theo).toEqual({ kind: 'next', place: 2, etaMin: 4 });
 	// Both yours: the one that plays is the one the bar reads.

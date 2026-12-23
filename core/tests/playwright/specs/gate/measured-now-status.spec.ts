@@ -46,8 +46,8 @@ test('CLAIM 8 the Now bar reads your status whole at 320 and 390px, a turn that 
 	const first = await world.openPhone(`Held${Date.now() % 1_000_000}`);
 	await queueReady(first, track.title);
 	await first.goto('/');
-	// NG-037: the status, then the name's hidden end (". Open the line").
-	await expect(first.locator(`${L2} .was`)).toHaveText(/^(Held\s· can't make songs now|Couldn't play\s· spot kept)\./, {
+	// NG-037: the status, then the name's hidden end (". Open Now").
+	await expect(first.locator(`${L2} .was`)).toHaveText(/^(Held\s· can't make songs now|Can't make your song)\./, {
 		timeout: 15_000
 	});
 	await holdsWhole(first, 'the next turn that cannot be made');
@@ -72,7 +72,7 @@ test('CLAIM 8 the Now bar reads your status whole at 320 and 390px, a turn that 
 	await queueReady(second, other.title);
 	await second.goto('/');
 	await expect(second.locator(`${L2} .was`)).toHaveText(
-		/^(You're \w+\s· in \d+ songs?|You're next|Held\s· can't make songs now|Couldn't play\s· spot kept)\./,
+		/^(You're \w+\s· in \d+ songs?|You're next|Held\s· can't make songs now|Can't make your song)\./,
 		{
 			timeout: 15_000
 		}
