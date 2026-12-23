@@ -83,6 +83,8 @@
 	const live = $derived(jobs.length > 0);
 	/** A job in the queue for a song whose newest run is over (made, or given up on) is a new run, not yet in the log. */
 	const fresh = $derived(live && (!allRuns[0] || runEnded(allRuns[0])));
+	// Better stems re-separates a ready song: its run is named for that, never as the song being made again (#6071).
+	const liveChip = $derived(jobs.every((j) => j.kind === 'stems-upgrade') ? jobName['stems-upgrade'] : l.run.making);
 	const runs = $derived(older ? allRuns : allRuns.slice(0, FIRST_RUNS));
 	const failure = $derived(!noLog && !live ? log?.failure : undefined);
 
@@ -236,7 +238,7 @@
 						<section class="card run" aria-labelledby="run-new">
 							<header>
 								<h2 id="run-new">{l.run.title(allRuns.length + 1, whenText(jobs[0]!.since, now))}</h2>
-								<StatusChip kind="info" text={l.run.making} />
+								<StatusChip kind="info" text={liveChip} />
 							</header>
 						</section>
 					{/if}
@@ -249,7 +251,7 @@
 								{#if run.readySec !== null}
 									<StatusChip kind="ok" text={l.run.ready(dur(run.readySec))} />
 								{:else if making}
-									<StatusChip kind="info" text={l.run.making} />
+									<StatusChip kind="info" text={liveChip} />
 								{:else if !(failure && i === 0)}
 									<!-- R5-116: the Couldn't be made banner already says it for the newest run (AT-1); an older
 									  run that never finished still reads Not ready. -->
