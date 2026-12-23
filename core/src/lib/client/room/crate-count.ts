@@ -1,7 +1,6 @@
 // C-01 §4's Crates row value: the room's crate count, hidden and under-3-ready ones too (`GET /api/room/crates?all=1`,
-// as C-12 lists them), and the names behind it for the Feature a crate row (#4935). Kept per `cratesRev`: the hub and
-// the split view share one read, and C-12's own list fills it (on a cold /room/crates the split view's read and C-12's
-// both go out).
+// as C-12 lists them), and the names behind it for the Feature a crate row (#4935). Kept per `cratesRev`: the hub reads
+// it once, and C-12's own list fills it.
 import { derived, writable, type Readable } from 'svelte/store';
 import type { CrateSummary } from '$lib/contract';
 import { request } from '$lib/party/api';

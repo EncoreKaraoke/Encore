@@ -30,3 +30,20 @@ for (const width of [1280, 1440]) {
 		expect(new Set(ids).size, 'no song twice').toBe(ids.length);
 	});
 }
+
+// #6090 (ENC-NGW-006): the top band asks "What'll you sing, Sam?" and holds Surprise me, so Discover's own title row
+// gives way on the canvas, from 600 px (AT-W-35). The h1 stays, out of sight, for screen readers and focus.
+for (const width of [600, 1280]) {
+	test(`#6090 at ${width}: one title and one Surprise me, the top band's`, async ({ world }) => {
+		const page = await world.openPhone('Sam');
+		await page.setViewportSize({ width, height: 900 });
+		await page.goto('/?at=arrive&state=joined');
+		await expect(page.locator('[data-shelf]').first()).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByRole('link', { name: 'Surprise me' })).toHaveCount(1);
+		await expect(page.getByRole('button', { name: 'No idea? Surprise me' })).toHaveCount(0);
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText('What’ll you sing, Sam?');
+		await expect(page.locator('[data-region="discover-title"]')).toHaveCSS('clip-path', 'inset(50%)');
+		// #6090 (AT-W-35, NG-068): 600 is the canvas, so the page takes the tablet gutter (`xl`), not the phone's `base`.
+		if (width === 600) await expect(page.locator('[data-region="discover"] .bd')).toHaveCSS('padding-left', '22.4px');
+	});
+}

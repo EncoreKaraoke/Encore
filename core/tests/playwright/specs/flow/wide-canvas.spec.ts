@@ -101,3 +101,15 @@ test('AT-W-35: one pane at a time under 46em, the Line folded until opened; two 
 	await expect(page.locator(CENTRE)).toBeVisible();
 	expect(await sideways(page)).toBe(false);
 });
+
+test('#6090: a cold /line on the canvas keeps its URL, the Line pane open in the drawer’s place', async ({ world }) => {
+	// At 600 the Line starts folded, so the open pane is the cold drawer's doing.
+	const page = await world.openPhone('Sam');
+	await page.setViewportSize({ width: 600, height: 960 });
+	await page.goto('/line?view=mine');
+	await expect(page.locator(PANE)).toBeVisible({ timeout: 15_000 });
+	await expect(page.locator('[data-region="side-panel"]')).toBeHidden();
+	await page.waitForTimeout(500);
+	expect(new URL(page.url()).pathname).toBe('/line');
+	expect(new URL(page.url()).searchParams.get('view')).toBe('mine');
+});

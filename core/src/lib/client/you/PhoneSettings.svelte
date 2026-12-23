@@ -114,7 +114,7 @@
 		}
 	}
 	/* Tablet: the settings column, 1.8 phones, centred. Wide: at the content column's left edge, the title larger. */
-	@media (width > 37.5em) {
+	@media (width >= 37.5em) {
 		.g35 {
 			width: 100%;
 			max-width: calc(var(--enc-size-phone) * 1.8 + var(--enc-space-base) * 2);

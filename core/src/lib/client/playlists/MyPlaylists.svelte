@@ -189,7 +189,7 @@
 		}
 	}
 	/* A tablet centres the page two phones wide, and the lists go two-up (app.css `.scr>.bd` and `.rows` over 37.5em). */
-	@media (width > 37.5em) {
+	@media (width >= 37.5em) {
 		.g12 {
 			padding-inline: max(var(--enc-space-xl), (100% - var(--enc-size-phone) * 2) / 2);
 		}

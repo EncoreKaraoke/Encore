@@ -46,10 +46,7 @@ test('C-23-AT-02: every state of /room/host passes quality at 320/390/768/1280, 
 			});
 			if (q.length) failures.push(`${s.name} ${size}:\n${formatFailures(q)}`);
 		}
-		// C-23 §3: at 1280 the split view marks Host as the page.
-		await page.setViewportSize(SIZES.w1280);
-		const hostRow = page.locator('[data-region="room-areas"] [data-region="areas-host"] a');
-		await expect(hostRow, `${s.name}: the Host row is current`).toHaveAttribute('aria-current', 'page');
+		// Retired (#6090, ENC-NGW-001): the split view's area list, whose Host row C-23 marked current, is gone.
 	}
 	expect(failures, failures.join('\n\n')).toEqual([]);
 });

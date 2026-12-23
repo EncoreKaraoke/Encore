@@ -338,7 +338,7 @@
 		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-xl);
 	}
 	/* Tablet: two phones wide, centred (the prototype's tablet `.bd` and `--colw`); wide: the content column. */
-	@media (width > 37.5em) {
+	@media (width >= 37.5em) {
 		.search {
 			--colw: calc(var(--enc-size-phone) * 2);
 			padding-inline: max(var(--enc-space-xl), (100% - var(--colw)) / 2);
@@ -435,7 +435,7 @@
 		margin-block-start: var(--enc-space-2xs);
 	}
 	/* Wider than a phone, song lists go two-up (WIDE.md, ENC-WIDE-004). */
-	@media (width > 37.5em) {
+	@media (width >= 37.5em) {
 		.rows {
 			grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--enc-size-phone) * 0.9)), 1fr));
 			gap: var(--enc-space-2xs) var(--enc-space-md);

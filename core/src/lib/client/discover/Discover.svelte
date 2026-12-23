@@ -282,7 +282,7 @@
 	<div class="bd">
 		<div class="head" data-region="discover-head">
 			<!-- R4A-03: one heading row with Surprise me in it, so the first shelf stays above the fold. -->
-			<div class="top">
+			<div class="top" data-region="discover-title">
 				<h1 tabindex="-1">{d.titleLead}<span class="nm">{d.titleName(name)}</span>{d.titleEnd}</h1>
 				<!-- Only when enough songs qualify (D-36), known with the page, so it never flashes and goes. It shows while
 				  the lists load too, as the prototype's does (app.js:343): the sheet gets its own pick when none is cached. -->
@@ -452,7 +452,7 @@
 		min-width: 0;
 	}
 	/* A tablet centres the page two phones wide (G-05 §3, app.js `.pin`/`.bd` over 37.5em). */
-	@media (width > 37.5em) {
+	@media (width >= 37.5em) {
 		.pin,
 		.bd {
 			padding-inline: max(var(--enc-space-xl), (100% - var(--enc-size-phone) * 2) / 2);
@@ -723,6 +723,28 @@
 			width: var(--enc-size-tap-min);
 			padding: 0;
 		}
+	}
+	/* The canvas (#6090, ENC-NGW-006): the top band asks the same "What'll you sing, Sam?" and holds Surprise me, so the
+	   title row gives way as the pin does (shell.css). The heading stays for screen readers and focus on arrival
+	   (G-05 §6), out of sight as the global `.vh`; the second Surprise me goes; the status row loses the pull-up it took
+	   from the gap under the heading. */
+	:global(.enc-canvas) .top {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		min-height: 0;
+		margin: -1px;
+		padding: 0;
+		border: 0;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+	:global(.enc-canvas) .top :global(.surp) {
+		display: none;
+	}
+	:global(.enc-canvas) .head > .status {
+		margin-top: 0;
 	}
 	/* Wide (R2-01, G-05-AT-11): the page sits in the content column; the rail names you, so the chip and the status row
 	   go, and the heading sets at phone.display with a borderless Surprise me. Last, so it wins over the phone rules. */

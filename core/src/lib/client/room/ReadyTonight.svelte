@@ -1,7 +1,7 @@
 <!-- Ready for tonight on C-01's page (H-03 §3, H-04 §3–§6), wired to D-13 and D-14: the next step, then C12's rows in
   the phone's order with their fixes, Ask the box's admin, Skip for tonight (with Undo) and Hide on my phone. Before the
   party the next step ends in Start the party (H-03) and the Ready rows fold into "{n} ready"; once it's on, H-04's
-  "N to fix" banner (nothing when all are ready: the heading's "6 of 6"), and the fold only in the split view's grid.
+  "N to fix" banner (nothing when all are ready: the heading's "6 of 6").
   Open under every lock (R4B-07). Offline, the server actions wait and Hide on my phone still works. -->
 <script lang="ts">
 	import { tick } from 'svelte';
@@ -63,20 +63,9 @@
 	const ready = $derived(views.filter((v) => v.state === 'ready'));
 	const fixCount = $derived(toFix(views).length);
 
-	// The split view (C-01 §3): the shell's column is 55em or wider, measured in its own em as the container query is.
 	let section = $state<HTMLElement | null>(null);
-	let split = $state(false);
-	$effect(() => {
-		const box = section?.closest<HTMLElement>('[data-screen]');
-		if (!box) return;
-		const ro = new ResizeObserver(() => {
-			split = box.clientWidth >= 55 * parseFloat(getComputedStyle(box).fontSize);
-		});
-		ro.observe(box);
-		return () => ro.disconnect();
-	});
-	// Before the party the problems come first (H-03); the split view always folds the Ready rows, all ready or not.
-	const fold = $derived(ready.length > 0 && (split || (!started && problems.length > 0)));
+	// Before the party the problems come first (H-03), the Ready rows folded under them.
+	const fold = $derived(ready.length > 0 && !started && problems.length > 0);
 
 	const rowOf = (id: CheckId) => section?.querySelector<HTMLElement>(`[data-check="${id}"]`) ?? null;
 	// The row's first fix ahead of its head's Details summary (H-04 §6's "first button"); else the summary.
@@ -217,9 +206,8 @@
 
 <section class="checks" aria-labelledby="chkh" data-region="checks" bind:this={section}>
 	<div class="lbl">
-		<!-- R5-71: one (i) on the heading holds the gating rule. R5-73: in the split view the page's title already says
-		  "Ready for tonight", so the heading's words are there for the section's name only. The h2 is InfoPop's label, so
-		  the (i) sits beside the heading, not in its name. -->
+		<!-- R5-71: one (i) on the heading holds the gating rule. The h2 is InfoPop's label, so the (i) sits beside the
+		  heading, not in its name. -->
 		<div class="hd">
 			<InfoPop
 				heading="h2"
@@ -253,13 +241,13 @@
 			/>
 		{/snippet}
 		{#if fold}
-			{#if problems.length}<div class:grid={split}>{@render list(problems)}</div>{/if}
+			<div>{@render list(problems)}</div>
 			<details class="okfold" data-region="ready-fold">
 				<summary><Check aria-hidden="true" />{t.room.checks.readyFold(ready.length)}</summary>
-				<div class:grid={split}>{@render list(ready)}</div>
+				<div>{@render list(ready)}</div>
 			</details>
 		{:else}
-			<div class:grid={split}>{@render list(views)}</div>
+			<div>{@render list(views)}</div>
 		{/if}
 	{/if}
 </section>
@@ -337,8 +325,7 @@
 	.hd :global(h2:focus-visible) {
 		outline: none;
 	}
-	/* The prototype's `.lbl` gap (`sm`) sits between its heading and the (i); with the heading hidden in the split view,
-	   the (i) lines up with the column (#5091). */
+	/* The prototype's `.lbl` gap (`sm`) sits between its heading and the (i) (#5091). */
 	.hd :global(.dp-i) {
 		margin-inline-start: calc(var(--enc-space-sm) + var(--enc-space-2xs));
 	}
@@ -361,27 +348,5 @@
 		font-weight: var(--enc-font-weight-semibold);
 		color: var(--enc-color-text-secondary);
 		cursor: pointer;
-	}
-	.grid :global(.chks) {
-		grid-template-columns: repeat(auto-fill, minmax(calc(var(--enc-size-phone) * 0.85), 1fr));
-		align-items: start;
-	}
-	/* R2-15: in the split view the left list's "N to fix" says it, so the party-on banner goes. */
-	@container main (min-width: 55em) {
-		.next:has(.tofix) {
-			display: none;
-		}
-		/* R5-73: visually hidden, kept for the section's name; the (i) stays. */
-		.hd :global(#chkh) {
-			position: absolute;
-			inline-size: 1px;
-			block-size: 1px;
-			overflow: hidden;
-			clip-path: inset(50%);
-			white-space: nowrap;
-		}
-		.hd :global(.dp-i) {
-			margin-inline-start: 0;
-		}
 	}
 </style>
