@@ -379,7 +379,6 @@ export type TvDelta =
 	| { type: 'tv.notice'; notices: TvNotice[] }
 	/** D-06: the phones' own `cheers` delta, whole; `people: 0` with nobody cheering. */
 	| ({ type: 'cheers' } & Cheers)
-	| { type: 'tv.ideas'; ideas?: TvIdea[]; ticker?: TvTicker[] }
 	/** D-47: this screen's own state, whole. (On a phone's channel `tv.status` is the room's TV seat instead.) */
 	| { type: 'tv.status'; screen: TvScreenState }
 	| { type: 'room.patch'; patch: { settings: RoomSettings } }
@@ -402,8 +401,7 @@ export interface TvNotice {
 	expiresAt: string;
 }
 
-// shortcut: 03 names TvTurn and TvTicker without fields; these are the minimum the TV line and ticker need,
-// to be completed by D-47.
+// shortcut: 03 names TvTurn without fields; these are the minimum the TV line needs, to be completed by D-47.
 export interface TvTurn {
 	id: string;
 	singer: PersonRef;
@@ -420,11 +418,6 @@ export interface TvTurn {
 	/** T-02's Open duet card (D-07): someone asked anyone to sing with them. */
 	openDuet?: boolean;
 }
-/** T-02's ticker (R4C-06, #3855): the night's true facts, one at a time; a fact with no data is not sent. */
-export type TvTicker =
-	| { key: 'loudest'; songId: string; title: string; cheers: number }
-	| { key: 'newest'; by: PersonRef }
-	| { key: 'last'; songId: string; title: string };
 
 /** D-47: what a screen is told about itself, whole on every `tv.status` (the TV never merges a half state). */
 export interface TvScreenState {
@@ -526,13 +519,6 @@ export interface LyricLine {
 	translation?: string;
 }
 
-/** Why T-02 offers an idea, the key of its first line (`tv.idea.why.*`, T-02 section 3). Up for grabs picks only the
- *  songs this room has sung most (`upForGrabs`), so that is the one reason the server has today. */
-export type TvIdeaWhy = 'roomLoves';
-
-/** A T-02 idea: the song, and why it is there. */
-export type TvIdea = Song & { why: TvIdeaWhy };
-
 export interface TvSnapshot {
 	screen: TvScreenState;
 	room: {
@@ -573,8 +559,6 @@ export interface TvSnapshot {
 		  })
 		| null;
 	nextUp: TvTurn | null;
-	ideas: TvIdea[];
-	ticker: TvTicker[];
 	notices: TvNotice[];
 	boxWarnings: { id: string; key: string }[];
 	recap?: RecapTotals;

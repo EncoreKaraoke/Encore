@@ -2,12 +2,7 @@
 // (`server/tv-extras.ts`); a TV reads only its effective on/off map. See docs/SERVER.md#tv-extras.
 
 /** In the catalogue's order. `music-video-bg` is reserved, unlisted. */
-export const TV_EXTRA_KEYS = [
-	'beat-visualizer',
-	'glow-flicker',
-	'phase-crossfade',
-	'music-video-bg'
-] as const;
+export const TV_EXTRA_KEYS = ['beat-visualizer', 'glow-flicker', 'phase-crossfade', 'music-video-bg'] as const;
 export type TvExtraKey = (typeof TV_EXTRA_KEYS)[number];
 
 export interface TvExtraDef {

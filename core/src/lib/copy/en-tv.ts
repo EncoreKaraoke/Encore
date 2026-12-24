@@ -19,8 +19,6 @@ const CONTROL: Record<RoomControl, string> = {
 };
 // #5676 `tv.skip.part.*`: "solo" is any break between two lines; an unknown part reads as one.
 const part = (what?: string) => (what === 'intro' || what === 'outro' ? what : 'solo');
-// The lilac card shows only with a turn in line (DL-BLD-177), so n is at least 1.
-const songsLeft = (n: number) => (n === 1 ? ' Last song.' : ` ${n} songs left.`);
 
 export const t = {
 	tv: {
@@ -154,45 +152,7 @@ export const t = {
 			joinAt: (addr: string) => `Join at ${addr}`,
 			more: (n: number) => `+ ${n} more`,
 			micFree: 'The mic is free',
-			micFreeSub: 'Pick a song on your phone',
-			nextUp: 'Up next',
-			niceOne: (who: string) => `Nice one, ${who}`,
-			upForGrabs: 'Up for grabs',
-			// The first part is bold.
-			warmCard: ['Come on in.', ' Pick an easy one.'] as const,
-			// An empty line counts nothing: "0 songs left" is no news (#4078).
-			late: {
-				coming: (n: number) => ['One more?', ` Last call soon.${songsLeft(n)}`] as const,
-				lastCall: (n: number) => ['One more?', ` No new songs.${songsLeft(n)}`] as const
-			},
-			// The ticker (R4C-06, #3855) with the TV's ASCII "-"; the first part is bold. The count is the people who
-			// cheered that song (the recap's `cheers`, as the phone's "7 people", R5-95). The dash and count are kept
-			// whole, and only the count is bold.
-			ticker: {
-				loudest: (song: string, n: number) => ['Loudest:', ` ${song} `, '- ', plural(n, 'person', 'people')] as const,
-				newest: 'Newest here',
-				last: (song: string) => ['Last song:', ` ${song}`] as const
-			},
-			openDuet: {
-				// The owner's words (2026-12-07, #5006 ruling 3); the card's layout makes them fit, not the words.
-				title: 'Open: anyone?',
-				// The name and the song are bold; a song the room doesn't hold drops its clause. The card draws the song
-				// (clamped) and the instruction (never clamped) on lines of their own (#5040).
-				body: (a: string, song: string) =>
-					song
-						? { who: a, ask: ' needs a partner for', song: `${song}.`, say: 'Say yes on your phone.' }
-						: { who: a, ask: ' needs a partner.', song: '', say: 'Say yes on your phone.' }
-			}
-		},
-		idea: {
-			add: 'Add it on your phone',
-			why: {
-				easyOpener: 'Easy opener',
-				fromCrate: (c: string) => `${c} crate`,
-				roomLoves: 'The room loves',
-				sungLastTime: 'Sung last time',
-				slow: 'Something slow'
-			}
+			nextUp: 'Up next'
 		},
 		// T-02's Who's here row (04 section 3, DL-OWN-23): the label, then the bubbles and their count.
 		whosHere: {

@@ -41,7 +41,6 @@ function merge(prev: Delta | undefined, d: Delta): Delta {
 	if (prev?.type === 'me.patch' && d.type === 'me.patch') return { ...d, patch: { ...prev.patch, ...d.patch } };
 	if (d.type === 'cheers') return { ...d, recent: d.recent.slice(-MAX_FLOATS) };
 	// The TV's partial deltas: each writes only what it carries, so two in a batch are one with both.
-	if (prev?.type === 'tv.ideas' && d.type === 'tv.ideas') return { ...prev, ...d };
 	if (prev?.type === 'tv.patch' && d.type === 'tv.patch') {
 		const patch = { ...prev.patch, ...d.patch };
 		for (const k of d.drop ?? []) delete patch[k];

@@ -52,7 +52,6 @@ test('#5354: T-02 says "Nice one" for the turn that just left the stage, its sin
 		last: { ...last, song: { title: song.title, artist: song.artist } }
 	});
 	expect(tv.people.kai).toMatchObject({ firstName: 'Kai' });
-	expect(tv.ticker.find((x) => x.key === 'last')).toMatchObject({ songId: last.songId });
 });
 
 test('#5355: after End now, a song with under 30 s left keeps the stage up; T-12 starts when it ends', () => {

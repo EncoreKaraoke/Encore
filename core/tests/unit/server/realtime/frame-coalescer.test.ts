@@ -135,12 +135,12 @@ describe('the per-socket frame coalescer (API-06)', () => {
 
 	test("ENC-API-061: tv.now is the TV's playback and leaves at once; tv.patch merges and keeps a drop", () => {
 		const h = harness();
-		h.c.push(1, [{ type: 'tv.patch', patch: { ticker: [] }, drop: ['recap'] }]);
+		h.c.push(1, [{ type: 'tv.patch', patch: { notices: [] }, drop: ['recap'] }]);
 		h.c.push(2, [{ type: 'tv.patch', patch: { boxWarnings: [] } }]);
 		h.c.push(3, [{ type: 'tv.now', now: null }]);
 		expect(h.frames).toHaveLength(1);
 		expect(h.frames[0]!.d).toEqual([
-			{ type: 'tv.patch', patch: { ticker: [], boxWarnings: [] }, drop: ['recap'] },
+			{ type: 'tv.patch', patch: { notices: [], boxWarnings: [] }, drop: ['recap'] },
 			{ type: 'tv.now', now: null }
 		]);
 	});

@@ -37,10 +37,6 @@ export function applyTvDelta(s: TvSnapshot, d: Delta): void {
 			s.scene = d.scene;
 			s.scenePayload = d.payload;
 			return;
-		case 'tv.ideas':
-			if (d.ideas) s.ideas = d.ideas;
-			if (d.ticker) s.ticker = d.ticker;
-			return;
 		// This screen's own state, whole (D-47). A phone's `tv.status` is the room's seat instead, and has no `screen`.
 		case 'tv.status':
 			if ('screen' in d) s.screen = d.screen;
