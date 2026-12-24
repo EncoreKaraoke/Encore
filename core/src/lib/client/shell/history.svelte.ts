@@ -134,7 +134,7 @@ export function openDuetSheet(id: string, push = false): void {
 export function openInviteSheet(songId: string, turnId: string): void {
 	const path = `/duet/${encodeURIComponent(songId)}?invite=${encodeURIComponent(turnId)}`;
 	const state = { sheet: 'duet-invite', song: songId, invite: turnId };
-	if (layout.size === 'wide' || !page.state.drawer) pushState(path, state);
+	if (layout.canvas || !page.state.drawer) pushState(path, state);
 	else replaceState(path, { ...state, ...(page.state.cold ? { cold: true } : {}) });
 }
 
@@ -164,7 +164,7 @@ const drawerPath = (at: DrawerPart): string => (at === 'line' ? '/line' : at ===
  *  Wide it is the side panel (ENC-WIDE-002): layout state, no history entry, so the page beside it keeps Back; asked
  *  again for the part it shows, it closes. */
 export function openDrawer(at: DrawerPart): void {
-	if (layout.size === 'wide') {
+	if (layout.canvas) {
 		// Closing goes through `closePanel`, so a panel that came from a drawer entry gives that entry back too.
 		if (layout.panelOpen && layout.drawerAt === at) return closePanel();
 		layout.drawerAt = at;
@@ -177,7 +177,7 @@ export function openDrawer(at: DrawerPart): void {
 /** G-23 (DL-BLD-205): On deck's Back shows the drawer's song card on the same entry, so the drawer's close still takes
  *  it back as before; a cold one stays cold. Wide, the panel's part. */
 export function deckBack(): void {
-	if (layout.size === 'wide') {
+	if (layout.canvas) {
 		layout.drawerAt = 'song';
 		return;
 	}
@@ -197,6 +197,18 @@ export function showLineView(view: 'everyone' | 'mine'): void {
 export function closePanel(): void {
 	layout.panelOpen = false;
 	if (page.state.drawer && !page.state.sheet) closeOverlay();
+}
+
+/** The canvas: the drawer at The line is the Line pane (ENC-NGW-001), so the panel closes as `closePanel` does. A cold
+ *  `/line` keeps its URL and its entry, the drawer state dropped, so the deep link (and `?view=mine`) survives with
+ *  the pane open in the drawer's place, where any other cold drawer's close goes home (#6090). */
+export function lineToPane(): void {
+	if (page.state.cold && page.state.drawer === 'line' && !page.state.sheet) {
+		layout.panelOpen = false;
+		replaceState('', {});
+		return;
+	}
+	closePanel();
 }
 
 /** Close the open drawer or sheet by taking its entry back, so Forward cannot re-open it either. A drawer opened by a
@@ -220,7 +232,7 @@ export function openSheetCold(sheet: string, more: Pick<App.PageState, 'playlist
 /** A sheet hands over to the drawer at its part, on the sheet's own entry (G-11's "Added · see the line"), so Back
  *  still returns to the page beneath. */
 export function sheetToDrawer(at: 'song' | 'line'): void {
-	if (layout.size === 'wide') {
+	if (layout.canvas) {
 		// Wide: the sheet closes and the side panel opens beside the page, with no entry of its own.
 		layout.drawerAt = at;
 		layout.panelOpen = true;
@@ -237,9 +249,16 @@ export function openDrawerCold(at: DrawerPart): void {
 /** H-05 §6: the Room sheet over the drawer, a shallow `/now` entry of its own. A cold drawer has nothing under it, so
  *  the sheet takes its entry instead of pushing one (`/now?room=1` cold-loads this way too). */
 export function openRoomSheet(): void {
-	const drawer = page.state.drawer ?? 'song';
-	if (page.state.cold) replaceState('', { drawer, sheet: 'room', cold: true });
-	else pushState('/now', { drawer, sheet: 'room' });
+	// On the Now page the sheet is over Now, with no drawer under it.
+	const drawer = page.state.drawer ?? (onNowPage() ? undefined : 'song');
+	const under = drawer ? { drawer } : {};
+	if (page.state.cold) replaceState('', { ...under, sheet: 'room', cold: true });
+	else pushState('/now', { ...under, sheet: 'room' });
+}
+
+/** A phone's `/now` is the Now page (ENC-NGNOW-001), not the drawer's shallow entry: sheets there sit over Now. */
+export function onNowPage(): boolean {
+	return !layout.canvas && page.route.id === '/(client)/now';
 }
 
 /** H-07-AT-03: a cold `/line?row=<turnId>` is the drawer at The line on this entry, as `/line`, and the row sheet over
@@ -252,7 +271,9 @@ export function openRowSheetCold(row: string): void {
 /** C-22 §1: a sheet that takes the Room sheet's place on its entry, still over the drawer. */
 export function roomSheetTo(sheet: string): void {
 	// A cold wide Room sheet has no drawer under it (#3522), so the sheet in its place has none either.
-	const drawer = page.state.cold && !page.state.drawer ? {} : { drawer: page.state.drawer ?? 'song' };
+	// So has one over the Now page.
+	const bare = (page.state.cold || onNowPage()) && !page.state.drawer;
+	const drawer = bare ? {} : { drawer: page.state.drawer ?? 'song' };
 	replaceState('', { ...drawer, sheet, ...(page.state.cold ? { cold: true } : {}) });
 }
 
@@ -261,8 +282,11 @@ export function roomSheetTo(sheet: string): void {
  *  shortcut: §6 has × and the scrim close the drawer as well; AT-12 wants Escape back on Room ›, and the sheet can't
  *  tell them apart, so all three go back to the drawer until the spec settles. */
 export function closeRoomSheet(): void {
+	// A cold Room sheet over Now (`/now?room=1`) leaves Now on its entry.
+	// Later sheets over it push entries of their own, and a reload doesn't reopen it.
+	if (page.state.cold && !page.state.drawer && onNowPage()) replaceState('/now', {});
 	// A cold wide Room sheet has no drawer under it (#3522): closing it closes the overlay, home.
-	if (page.state.cold && !page.state.drawer) closeOverlay();
+	else if (page.state.cold && !page.state.drawer) closeOverlay();
 	else if (page.state.cold) replaceState('', { drawer: page.state.drawer ?? 'song', cold: true });
 	else if (page.state.sheet) history.back();
 }

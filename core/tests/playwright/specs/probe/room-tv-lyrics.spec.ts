@@ -172,17 +172,17 @@ test.describe('previewed', () => {
 		await expect(picture(sam, k.style.line)).toBeEnabled({ timeout: 20_000 });
 	});
 
-	test('C-04-AT-10: at 1280 the area list sits beside the page with TV look: lyrics current, and no Back', async ({
+	// AT-W-27 (ENC-NGW-001): the canvas opens the page in its centre column, one page with Back; no split list.
+	test('C-04-AT-10, AT-W-27: at 1280 TV look: lyrics opens in the centre column, with Back and no area list', async ({
 		world
 	}) => {
 		const sam = await world.openPhone('Sam');
 		await openLyrics(sam);
 		await sam.setViewportSize({ width: 1280, height: 800 });
-		const areas = sam.locator(`${PAGE} [data-region="room-areas"]`);
-		await expect(areas).toBeVisible();
-		await expect(areas.locator('[aria-current="page"]')).toContainText('TV look: lyrics');
-		await expect(sam.locator('[data-region="room-head"]').getByRole('button', { name: 'Back' })).toBeHidden();
-		await shot(sam, 'c04-split-1280');
+		await expect(sam.locator(`.enc-canvas ${PAGE}`)).toBeVisible();
+		await expect(sam.locator(`${PAGE} [data-region="room-areas"]`)).toBeHidden();
+		await expect(sam.locator('[data-region="room-head"]').getByRole('button', { name: 'Back' })).toBeVisible();
+		await shot(sam, 'c04-canvas-1280');
 	});
 
 	test('C-04-AT-11: under reduced motion, a save runs no animation over 1 ms', async ({ world }) => {

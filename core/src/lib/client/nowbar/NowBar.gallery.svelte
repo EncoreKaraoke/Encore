@@ -76,21 +76,40 @@
 		onopen: noop,
 		oncheer: noop,
 		onready: noop,
-		onend: noop
+		onpause: noop
 	};
 	const pre = { now: null, room: { started: false, toFix: 2 } };
 	// C-NOW-01's one truncation case: a long name and a long title, cut with "…".
 	const anneMarie = person('p-am', 'Anne-Marie Kowalczyk', 9);
 	const long = song(anneMarie, 'I’d Do Anything for Love (But I Won’t Do That)');
 	const failedNow: NowView = { ...brightside, state: 'failed' };
+	const zombie = song(priya, 'Zombie');
+	const lee = person('p-lee', 'Lee', 3);
+	const maya = person('p-maya', 'Maya', 4);
+	const sixth: MyStatus = { kind: 'in-line', place: 6 };
 
 	const states: { id: string; props: Pill }[] = [
 		{ id: 'browsing', props: base },
 		{ id: 'in-line', props: { ...base, me: third } },
 		{ id: 'next', props: { ...base, me: next } },
 		{ id: 'singing', props: { ...base, now: song(me, 'Valerie'), me: singing } },
-		// #5495: the duet partner's mini-bar, with no End (the singer's, DL-OWN-11).
+		// #5495: the duet partner's mini-bar.
 		{ id: 'singing-partner', props: { ...base, now: song(theo, 'Shallow', me), meId: me.id, me: singing } },
+		// NG-037's table (rules.md § Mini-player rule): the rows the cases above don't cover.
+		{ id: 'next-song', props: { ...base, now: zombie, me: next, mySong: 'Purple Rain' } },
+		{
+			id: 'up-gap',
+			props: { ...base, now: { ...song(me, 'Purple Rain'), state: 'intro' }, meId: me.id, me: singing, startsInSec: 8 }
+		},
+		{ id: 'after-mine', props: { ...base, now: song(lee, 'Toxic'), me: sixth, justSang: true, mySong: 'Jolene' } },
+		// Your next song can't be made, over Dancing Queen: the line row's words (D-11).
+		{ id: 'failed-playing', props: { ...base, now: song(maya, 'Dancing Queen'), me: { ...next, problem: 'failed' } } },
+		{ id: 'failed-gap', props: { ...base, now: { ...song(me, 'Purple Rain'), state: 'failed' }, meId: me.id } },
+		// AT-SH-04: your long-titled song failed on stage; at 360 the title ellipsizes, never the status (NG-056).
+		{
+			id: 'failed-long',
+			props: { ...base, now: { ...song(me, long.song.title), state: 'failed' }, meId: me.id }
+		},
 		{ id: 'nobody', props: { ...base, now: null } },
 		{ id: 'pre-setup', props: { ...base, ...pre } },
 		{ id: 'pre-ready', props: { ...base, now: null, room: { started: false, toFix: 0 } } },
@@ -141,7 +160,7 @@
 			<span>{t.search.placeholder}</span>
 			<input type="search" bind:value={field} />
 		</label>
-		<NowBar pill={{ ...base, me: third }} tab="discover" fieldsIn={dockSurface} party={base.party} />
+		<NowBar pill={{ ...base, me: third }} tab="room" fieldsIn={dockSurface} party={base.party} />
 	</div>
 	{#each states as s (s.id)}
 		<div class="surface" data-state-name={s.id}>
@@ -149,7 +168,7 @@
 		</div>
 	{/each}
 	<div class="surface" data-state-name="bar-singing">
-		<NowBar pill={{ ...base, now: song(me, 'Valerie'), me: singing }} tab="discover" dock={false} />
+		<NowBar pill={{ ...base, now: song(me, 'Valerie'), me: singing }} tab="room" dock={false} />
 	</div>
 </div>
 

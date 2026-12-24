@@ -65,17 +65,18 @@ test.describe('previewed', () => {
 		}
 	});
 
-	test('a song list goes two-up wider than a phone, and stays one column on a phone', async ({ world }) => {
+	// The wide canvas's centre column (ENC-NGW-001) is too narrow for two-up rows beside the Line pane; ENC-NGW-006
+	// redraws its lists. Until then a list there fits its column, and a phone keeps one column.
+	test('a song list fits the canvas centre column, and stays one column on a phone', async ({ world }) => {
 		const { worker, page, crateId } = await room(world, true);
 		try {
-			const rows = page.locator('[data-region="browse-list"] > li');
+			const list = page.locator('[data-region="browse-list"]');
+			const rows = list.locator('> li');
 			await page.setViewportSize({ width: 768, height: 1024 });
 			await page.goto(`/crates/${crateId}`);
 			await expect(rows.first()).toBeVisible({ timeout: 15_000 });
-			const wide = await boxesOf(rows);
-			expect(wide.length).toBeGreaterThanOrEqual(2);
-			expect(wide[0]!.top, JSON.stringify(wide)).toBe(wide[1]!.top);
-			expect(wide[1]!.left).toBeGreaterThan(wide[0]!.left);
+			expect((await boxesOf(rows)).length).toBeGreaterThanOrEqual(2);
+			expect(await list.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 			await shot(page, 'crate-768x1024');
 
 			await page.setViewportSize({ width: 390, height: 844 });

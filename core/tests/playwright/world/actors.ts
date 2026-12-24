@@ -65,19 +65,22 @@ export async function transportTap(page: Page, key: 'skip' | 'restart' | 'playPa
 }
 
 /**
- * From `/search` (or any page) back HOME, Discover at `/`. From `/search` by its own Back, which goes back when the
- * phone came from Discover and replaces the entry with home otherwise (G-06 §6); from anywhere else, by URL.
+ * From `/search` (or any page) back HOME, Room at `/`. From `/search` by the Room tab (ENC-NGSH-001), once the field
+ * lets go so the tab bar is back; from anywhere else, or where there is no tab bar (the canvas), by URL.
  */
 export async function returnHomeFromBrowse(page: Page, { timeout = DEFAULT_TIMEOUT }: StepOptions = {}): Promise<void> {
 	const path = new URL(page.url()).pathname;
-	// Search's own Back when a tap reaches it; else by URL (this singer's turn screen covers the page while their
-	// song starts, with the URL unchanged).
+	// The Room tab when a tap reaches it; else by URL (this singer's turn screen covers the page while their song
+	// starts, with the URL unchanged).
+	const tab = page.locator(SEL.roomTab).first();
 	const tapped =
 		path === '/search' &&
+		(await tab.count()) > 0 &&
 		(await page
-			.locator(SEL.searchBack)
+			.locator(SEL.search)
 			.first()
-			.click({ timeout: 3_000 })
+			.blur({ timeout: 3_000 })
+			.then(() => tab.click({ timeout: 3_000 }))
 			.then(() => true)
 			.catch(() => false));
 	if (!tapped && path !== '/') await page.goto('/');

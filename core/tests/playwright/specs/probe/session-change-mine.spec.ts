@@ -17,8 +17,9 @@ const shot = async (p: Page, name: string) => {
 	if (SHOTS) await p.screenshot({ path: `${SHOTS}/${name}.png` });
 };
 
+// The Room tab's avatar to Profile (ENC-NGSH-001), its chip showing the name.
 const youChip = (p: Page, name: string) =>
-	p.locator(`${SEL.discover} a.you`).and(p.getByRole('link', { name: en.discover.youChip(name) }));
+	p.locator(`${SEL.discover} a.you`, { hasText: name }).and(p.getByRole('link', { name: en.nav.profile, exact: true }));
 
 test("a tab another session makes Theo stops showing Maya's songs as Added", async ({ browser, world }) => {
 	test.setTimeout(150_000);

@@ -96,17 +96,21 @@ export const nowbar = {
 	// #4513: the TV's browser blocks its sound (T-07); only a press on the TV itself unlocks it.
 	tvSoundOff: 'TV sound is off',
 	pressOk: 'Press OK on the TV remote',
-	line1: (singer: string, title: string) => `${singer} · ${title}`,
 	notInLine: 'Not in line',
-	you3rd: (n: number, min: number) => `You're ${ord(n)} · ${min} min`,
+	// NG-037 (rules.md § Mini-player rule): line 2's status after the singer. `songs` are the songs before yours.
+	inLine: (n: number, songs: number) => `You're ${ord(n)} · in ${plural(songs, 'song', 'songs')}`,
 	youreNext: "You're next",
-	// Your next song can't be made (D-11) or waits for a maker (D-12): said where "You're next" would be.
+	nextSong: (title: string) => (title ? `You're next · ${title}` : "You're next"),
+	upAfter: (time: string) => `${time} left · You're up after this`,
+	upStarts: (sec: number) => `You're up · starts in ${sec}`,
+	singingLeft: (time: string) => `You're singing · ${time} left`,
+	niceOne: (title: string, place?: number) => (title && place ? `Nice one · ${title} is ${ord(place)}` : 'Nice one'),
+	// Your song failed on stage (D-11): its spot in the line is kept for the swap.
+	failedKept: "Couldn't play · spot kept",
+	// Your song can't be made, so never played (D-11): the line row, the bar and the TV all say so.
 	cantMake: "Can't make your song",
+	// Your next song waits for a maker (D-12).
 	held: "Held · can't make songs now",
-	afterSong: (name: string) => `After ${name}'s song`,
-	readySuffix: ' · ready',
-	// #5495: line 2 of the singer's mini-bar, under "You're singing" (`turn.singing.tag`).
-	singingSong: (title: string, time: string) => `${title} · ${time} left`,
 	outKept: 'Out of the line · songs kept',
 	nobody: "Nobody's singing",
 	preParty: 'Party not started',
@@ -116,13 +120,10 @@ export const nowbar = {
 	getReady: 'Get ready',
 	handleAria: 'Pull up: now playing, the line and the room',
 	newReason: (reason: string) => `. New: ${reason}`,
-	pillAria: (singer: string, song: string, status: string) => `${singer} · ${song}.${said(status)} Open the line`,
-	pillAriaNobody: (status: string) => `Nobody's singing.${said(status)} Open the line`,
-	pillAriaNext: (status: string) => `You're next.${said(status)} Open the line`,
-	pillAriaPre: (status: string) => `Party not started.${said(status)} Open the line`,
-	pillAriaSinging: (status: string) => `You're singing.${said(status)} Open the lyrics`,
-	openLine: 'Open the line',
-	openLyrics: 'Open the lyrics',
+	/** The pill's whole name: line 1, line 2, then where it goes (C-NOW-05). */
+	pillAria: (line1: string, status: string, open: string) => `${line1}.${said(status)} ${open}`,
+	/** NG-037: the bar opens Now, whatever plays. */
+	openNow: 'Open Now',
 	/** The pill name's sentence join, read but not shown. */
 	join: '.',
 	duet: (a: string, b: string) => `${a} + ${b}`,

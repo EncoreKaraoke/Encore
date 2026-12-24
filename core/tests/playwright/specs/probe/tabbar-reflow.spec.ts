@@ -33,13 +33,4 @@ test('the tab bar at 320: each label stays inside its own column', async ({ worl
 	await labelsInside(page);
 });
 
-test('the icon rail at 1024: each label stays inside the rail', async ({ world }) => {
-	const page = await world.openPhone('Maya');
-	await page.setViewportSize({ width: 1024, height: 768 });
-	await page.goto('/');
-	const nav = page.locator('[data-region="nav"]');
-	await expect(nav.locator('a')).toHaveCount(3);
-	// 64–80em is the icon rail: the bar stands on the left, the tabs one above the other.
-	await expect(nav).toHaveCSS('flex-direction', 'column');
-	await labelsInside(page);
-});
+// The icon rail at 1024 is retired with the rail (ENC-NGW-001, AT-W-32): the wide canvas has no tabs.

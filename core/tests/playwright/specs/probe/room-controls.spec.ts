@@ -17,9 +17,9 @@ const card = (page: Page) => page.locator('[data-region="song-card"]');
 const pb = (page: Page, name: string | RegExp) =>
 	card(page).getByRole('group', { name: 'Playback' }).getByRole('button', { name });
 
-/** Opens the drawer from the pill (at the song card: nobody here is in the line but Ana). */
+/** Opens the drawer from the pill's handle (at the song card: nobody here is in the line but Ana). */
 async function openDrawer(page: Page): Promise<void> {
-	await page.locator(`${BAR} .open`).click();
+	await page.locator(`${BAR} .handle`).click();
 	await expect(page.getByRole('dialog')).toBeVisible();
 }
 
@@ -62,7 +62,9 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
-	test('H-05-AT-10: your own song’s End is on your mini-bar; it asks first; Cancel returns focus to End song', async ({
+	// NG-037 rule 4 (#5899): the singer's mini-bar has one action, Pause or Play; End song is the Singing sheet's,
+	// whose confirm flow/singing.spec.ts walks.
+	test('H-05-AT-10: your own song’s mini-bar has Play while held, and no End; offline it has neither', async ({
 		world
 	}) => {
 		test.setTimeout(120_000);
@@ -77,17 +79,12 @@ test.describe('previewed', () => {
 		// Fay holds the short song from her drawer; the singer keeps the tabs and the bar (#5495).
 		await openDrawer(fay);
 		await holdSong(fay);
-		const end = zed.locator(BAR).getByRole('button', { name: 'End song' });
-		await expect(end).toBeVisible({ timeout: 20_000 });
-		await end.click();
-		const confirm = zed.getByRole('alertdialog', { name: 'End your song early?' });
-		await expect(confirm).toBeVisible();
-		await confirm.getByRole('button', { name: 'Cancel' }).click();
-		await expect(confirm).toHaveCount(0);
-		await expect(end).toBeFocused();
-		// AR-23: End doesn't queue, so offline the bar has none.
+		const play = zed.locator(BAR).getByRole('button', { name: 'Resume' });
+		await expect(play).toBeVisible({ timeout: 20_000 });
+		await expect(zed.locator(BAR).getByRole('button', { name: 'End song' })).toHaveCount(0);
+		// AR-23: Play doesn't queue, so offline the bar has none.
 		await zed.context().setOffline(true);
-		await expect(end).toHaveCount(0, { timeout: 15_000 });
+		await expect(play).toHaveCount(0, { timeout: 15_000 });
 		await zed.context().setOffline(false);
 		await worker.stop();
 	});
@@ -235,14 +232,17 @@ test.describe('previewed', () => {
 		await expect(fay).toHaveURL(/\/room\/host$/, { timeout: 10_000 });
 	});
 
-	test('H-05: a cold /now?room=1 opens the Room sheet over the drawer; ‹ leaves the drawer', async ({ world }) => {
+	test('H-05: a cold /now?room=1 opens the Room sheet over Now; its Close leaves Now', async ({ world }) => {
 		const fay = await world.openPhone('Fay');
 		await fay.goto('/now?room=1');
 		const sheet = fay.getByRole('dialog', { name: 'Room', exact: true });
 		await expect(sheet).toBeVisible();
-		await sheet.getByRole('button', { name: 'Back to the drawer' }).click();
+		// On a phone `/now` is the Now page (ENC-NGNOW-001): no drawer under the sheet, so its ‹ is Close.
+		await expect(fay.locator('[data-drawer]')).toHaveCount(0);
+		await sheet.getByRole('button', { name: 'Close' }).first().click();
 		await expect(sheet).toHaveCount(0);
-		await expect(fay.locator('[data-region="room-row"]')).toBeVisible();
+		await expect(fay).toHaveURL(/\/now$/);
+		await expect(fay.locator('[data-region="now-page"] [data-region="room-row"]')).toBeVisible();
 	});
 
 	test('H-05-AT-14: under reduced motion, opening the Room sheet runs no animation over 1 ms', async ({ world }) => {

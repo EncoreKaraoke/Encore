@@ -124,7 +124,8 @@ test("#5806: at 320 the Now bar's line 1 is one line, cut where it runs out", as
 	await page.setViewportSize({ width: 320, height: 700 });
 	await page.goto('/?at=theo');
 	const l1 = page.locator('[data-region="nowbar"] .l1');
-	await expect(l1).toContainText('Theo · Mr Brightside');
+	// NG-037: line 1 is the song; its singer leads line 2.
+	await expect(l1).toContainText('Mr Brightside');
 	const tops = await l1.evaluate((el) => {
 		const r = document.createRange();
 		r.selectNodeContents(el);

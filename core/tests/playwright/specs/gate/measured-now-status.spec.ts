@@ -46,7 +46,8 @@ test('CLAIM 8 the Now bar reads your status whole at 320 and 390px, a turn that 
 	const first = await world.openPhone(`Held${Date.now() % 1_000_000}`);
 	await queueReady(first, track.title);
 	await first.goto('/');
-	await expect(first.locator(`${L2} .was`)).toHaveText(/^(Held\s· can't make songs now|Can't make your song)$/, {
+	// NG-037: the status, then the name's hidden end (". Open Now").
+	await expect(first.locator(`${L2} .was`)).toHaveText(/^(Held\s· can't make songs now|Can't make your song)\./, {
 		timeout: 15_000
 	});
 	await holdsWhole(first, 'the next turn that cannot be made');
@@ -57,6 +58,8 @@ test('CLAIM 8 the Now bar reads your status whole at 320 and 390px, a turn that 
 		const s = Object.assign(document.createElement('span'), {
 			textContent: ' a canary sentence far longer than any status line could ever be at this width'
 		});
+		// One unbroken line: the status itself may wrap (NG-056), so only a line that can't is a cut.
+		s.style.whiteSpace = 'nowrap';
 		s.dataset.canary = '';
 		el.appendChild(s);
 	});
@@ -69,7 +72,7 @@ test('CLAIM 8 the Now bar reads your status whole at 320 and 390px, a turn that 
 	await queueReady(second, other.title);
 	await second.goto('/');
 	await expect(second.locator(`${L2} .was`)).toHaveText(
-		/^(You're \w+\s· \d+ min|Held\s· can't make songs now|Can't make your song)$/,
+		/^(You're \w+\s· in \d+ songs?|You're next|Held\s· can't make songs now|Can't make your song)\./,
 		{
 			timeout: 15_000
 		}

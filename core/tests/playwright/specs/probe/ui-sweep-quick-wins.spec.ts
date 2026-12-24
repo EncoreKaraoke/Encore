@@ -8,36 +8,30 @@ import type { Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
 
 /**
- * The Now bar's "Singer · Song" line (G-18, C-NOW-01: one line, then cut), rewritten in the DOM with `title`, and
- * what of it shows: the whole name, and the title's first three characters. Shown is inside the line's own box, which
- * clips to its first line. (The old dock's strip laid the name and title out in two boxes; it went with the old dock.)
+ * A Now bar part (G-18, C-NOW-01: one line, then cut) rewritten in the DOM with `text`, and whether its first `n`
+ * characters show inside the part's own box, which clips to its first line.
  */
-async function nowLine(page: Page, name: string, title: string) {
+async function shows(page: Page, q: string, text: string, n: number) {
 	return page.evaluate(
-		({ q, name, title }) => {
+		({ q, text, n }) => {
 			const el = document.querySelector(q) as HTMLElement;
-			el.textContent = `${name} · ${title}`;
+			el.textContent = text;
 			const box = el.getBoundingClientRect();
-			const shows = (from: number, to: number) => {
-				const r = document.createRange();
-				r.setStart(el.firstChild!, from);
-				r.setEnd(el.firstChild!, to);
-				return [...r.getClientRects()].every((c) => c.right <= box.right + 0.5 && c.bottom <= box.bottom + 0.5);
-			};
-			const at = name.length + ' · '.length;
-			return { nameWhole: shows(0, name.length), titleShows: shows(at, at + 3) };
+			const r = document.createRange();
+			r.setStart(el.firstChild!, 0);
+			r.setEnd(el.firstChild!, n);
+			return [...r.getClientRects()].every((c) => c.right <= box.right + 0.5 && c.bottom <= box.bottom + 0.5);
 		},
-		{ q: SEL.npStripWho, name, title }
+		{ q, text, n }
 	);
 }
 
 // The fixture tracks are named by slug, so the TITLE is lengthened in the DOM; the names are real joins.
 const LONG_TITLE = 'Don’t Stop Believin’ (2024 Remaster) [Official HD Video]';
 
-// UI-05 on the Now bar: its "Singer · Song" line is one cut line, where the old dock's strip capped the name's box.
-test('UI-05: a short name shows whole beside a long title, and a long name leaves the title some room', async ({
-	world
-}) => {
+// UI-05 on the Now bar. NG-037: the title has line 1 to itself and the singer leads line 2, so neither takes the
+// other's room any more.
+test('UI-05: a long title keeps its start on line 1, and a short name shows whole on line 2', async ({ world }) => {
 	const worker = await startFakeWorker(world);
 	try {
 		// The longest name a join takes (16 UTF-16 units, D-33).
@@ -51,20 +45,18 @@ test('UI-05: a short name shows whole beside a long title, and a long name leave
 		const cy = await world.openPhone('Cy');
 		await expect(cy.locator(SEL.npStripWho)).toHaveText(/^Bartholomew-Alex\s· /);
 
-		// At 390 only. shortcut: at 320 the pill's Clap leaves the one cut line (C-NOW-01) under the longest name, so the
-		// title starts past the cut; un-narrow when the Now bar gives the name its own box.
-		await cy.setViewportSize({ width: 390, height: 844 });
-		const { titleShows } = await nowLine(cy, 'Bartholomew-Alex', LONG_TITLE);
-		expect(titleShows, '390px: the long name took the title away').toBe(true);
-		// `nowLine` replaced the line's text node, which the page no longer updates: a fresh one for the next singer.
+		for (const width of [320, 390]) {
+			await cy.setViewportSize({ width, height: 844 });
+			expect(await shows(cy, SEL.npStripTitle, LONG_TITLE, 3), `${width}px: the title's start is cut`).toBe(true);
+		}
+		// `shows` replaced the line's text node, which the page no longer updates: a fresh one for the next singer.
 		await cy.reload();
 
 		await transportTap(long, 'skip');
 		await expect(cy.locator(SEL.npStripWho)).toHaveText(/^Bo\s· /);
 		for (const width of [320, 390]) {
 			await cy.setViewportSize({ width, height: 844 });
-			const { nameWhole } = await nowLine(cy, 'Bo', LONG_TITLE);
-			expect(nameWhole, `${width}px: "Bo" was clipped`).toBe(true);
+			expect(await shows(cy, SEL.npStripWho, 'Bo · ', 2), `${width}px: "Bo" was clipped`).toBe(true);
 		}
 	} finally {
 		await worker.stop();

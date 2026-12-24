@@ -125,6 +125,10 @@ export const nav = {
 	discover: 'Discover',
 	playlists: 'Playlists',
 	you: 'You',
+	/** ENC-NGSH-001 (shell.md §5): the tabs Room · Search · You, and the avatar's Profile. */
+	room: 'Room',
+	search: 'Search',
+	profile: 'Profile',
 	brand: 'Encore'
 } as const;
 

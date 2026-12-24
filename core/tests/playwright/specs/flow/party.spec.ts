@@ -119,7 +119,7 @@ const CARD = '[data-region="song-card"]';
 /** A line row's song title (C-ROW's LineRow in G-20). */
 const LINE_TITLE = '[data-region="line"] [data-line-row] .tx b';
 
-/** The drawer's song card, cold at `/now`. */
+/** The song card, cold at `/now`: Now's on a phone, the drawer's wide. */
 async function openCard(page: Page): Promise<void> {
 	if (new URL(page.url()).pathname !== '/now') await page.goto('/now');
 	await page.locator(CARD).waitFor({ state: 'visible', timeout: 15_000 });
@@ -133,7 +133,8 @@ async function openCard(page: Page): Promise<void> {
 async function rotationOf(page: Page): Promise<string[]> {
 	await openCard(page);
 	const on = await page.locator(`${CARD} [data-now-card="playing"], ${CARD} [data-now-card="mine"]`).count();
-	const playing = on ? (await texts(page, `${CARD} h3`)).slice(0, 1).filter((t) => t) : [];
+	// The title is the drawer card's h3, or on a phone's Now page (ENC-NGNOW-001) its h2.
+	const playing = on ? (await texts(page, `${CARD} :is(h2, h3)`)).slice(0, 1).filter((t) => t) : [];
 	await openLine(page);
 	return [...playing, ...(await texts(page, LINE_TITLE))];
 }

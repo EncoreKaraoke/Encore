@@ -25,3 +25,13 @@ export function swipeRelease(pulled: number, width: number): 'remove' | 'open' |
 	if (pulled >= OPEN_PX) return 'open';
 	return 'close';
 }
+
+/** NG-059 swipe to add (rules.md § Swipe to add): a swipe right past 40 % of the row adds; the first row peeks 56 px.
+ *  shortcut: local numbers for GAP-11's `gesture.swipe.commit` and `.peek`; read the tokens once #5893 lands. */
+export const ADD_RATIO = 0.4;
+export const ADD_PEEK_PX = 56;
+
+/** Whether a swipe right released `pulled` px on a row `width` px wide adds the song. */
+export function addRelease(pulled: number, width: number): boolean {
+	return width > 0 && pulled > width * ADD_RATIO;
+}

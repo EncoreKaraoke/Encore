@@ -10,6 +10,7 @@ import { box, errors, fail, nav, notice, state } from './phone/shell';
 import { browse, chips, crate, crates, discover, search, shame, shelf, song, surprise } from './phone/songs';
 import { duet, singer, turn } from './phone/turn';
 import { playlist, you } from './phone/you';
+import { wide } from './phone/wide';
 import { keepDots } from './sep';
 
 // #3732: every " · " keeps its dot with the item before it when the line wraps (sep.ts).
@@ -45,5 +46,6 @@ export const en = keepDots({
 	qr,
 	playlist,
 	you,
-	chips
+	chips,
+	wide
 } as const);

@@ -65,7 +65,7 @@ test.describe('the shell', () => {
 	test('AR-08: a sheet module loads only when it opens', async ({ world }) => {
 		const page = await world.openPhone('Bo');
 		await page.goto('/you');
-		await page.locator('[data-region="nowbar"] .open').click();
+		await page.locator('[data-region="nowbar"] .handle').click();
 		const room = page.locator('[data-room-row]');
 		await expect(room).toBeVisible();
 		await page.waitForLoadState('networkidle');
@@ -104,8 +104,13 @@ test.describe('the shell', () => {
 		browser
 	}) => {
 		test.setTimeout(180_000);
-		// Its own context with no service worker, which would serve the chunks past the route.
-		const ctx = await browser.newContext({ baseURL: world.baseURL, serviceWorkers: 'block' });
+		// Its own context with no service worker, which would serve the chunks past the route. A phone, whose drawer has
+		// the Room row (the wide canvas's drawer at The line is its Line pane, ENC-NGW-001).
+		const ctx = await browser.newContext({
+			baseURL: world.baseURL,
+			serviceWorkers: 'block',
+			viewport: { width: 390, height: 844 }
+		});
 		const page = await ctx.newPage();
 		const headers = { origin: world.baseURL };
 		expect((await page.request.post('/api/join', { data: joinData(world.code, 'Cal'), headers })).ok()).toBe(true);
@@ -125,14 +130,14 @@ test.describe('the shell', () => {
 		await page.goto('/');
 		await page.locator('[data-shelf="ready-tonight"]').getByRole('button', { name: /^Add / }).first().click();
 		await expect(page.locator('[data-sonner-toast]')).toBeVisible({ timeout: 10_000 });
-		// You (Discover's chip, or the rail's link wide), a client-side move, so the toaster stays loaded; the drawer's
+		// You (Discover's chip), a client-side move, so the toaster stays loaded; the drawer's
 		// Room sheet is the lazy sheet.
 		await page
 			.getByRole('link', { name: /^You(: |$)/ })
 			.first()
 			.click();
 		await expect(page.locator(YOU)).toBeVisible();
-		await page.locator('[data-region="nowbar"] .open').click();
+		await page.locator('[data-region="nowbar"] .handle').click();
 		const room = page.locator('[data-room-row]');
 		await expect(room).toBeVisible();
 		await page.waitForLoadState('networkidle');

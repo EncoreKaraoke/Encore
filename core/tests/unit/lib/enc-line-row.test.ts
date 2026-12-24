@@ -1,7 +1,7 @@
-// C6's pure parts (02 C6, QA-15): the shared gesture classifier, the swipe release thresholds, and the grip's keyboard
-// reducer with its announcements.
+// C6's pure parts (02 C6, QA-15): the shared gesture classifier, the swipe release thresholds (Remove's and the song
+// row's Add), and the grip's keyboard reducer with its announcements.
 import { test, expect } from 'bun:test';
-import { classifyDrag, swipeRelease, OPEN_PX, REMOVE_PX } from '$lib/components/enc/gesture';
+import { addRelease, ADD_PEEK_PX, classifyDrag, swipeRelease, OPEN_PX, REMOVE_PX } from '$lib/components/enc/gesture';
 import { dragTarget, reorderKey } from '$lib/components/enc/line-row/useReorder.svelte';
 import { rowName } from '$lib/components/enc/line-row/who';
 import { LINE_ROW_WORDS } from '$lib/copy/kit';
@@ -34,6 +34,14 @@ test('C-ROW-03: a release opens past 44 px, removes past 60 % of the row, else s
 	expect(swipeRelease(215, 360)).toBe('open');
 	expect(swipeRelease(216, 360)).toBe('remove');
 	expect(swipeRelease(50, 0)).toBe('open');
+});
+
+test('NG-059: a swipe right adds only past 40 % of the row; the peek is 56 px', () => {
+	expect(ADD_PEEK_PX).toBe(56);
+	expect(addRelease(144, 360)).toBe(false);
+	expect(addRelease(145, 360)).toBe(true);
+	expect(addRelease(ADD_PEEK_PX, 360)).toBe(false);
+	expect(addRelease(50, 0)).toBe(false);
 });
 
 test('C-ROW-02: Space or Enter picks up, arrows move and say where, Space or Enter drops, Escape puts it back', () => {

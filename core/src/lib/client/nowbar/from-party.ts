@@ -151,6 +151,33 @@ export function tvOf(status: TvStatus, lost: boolean): { tv: 'ok' | 'reconnectin
 	return { tv: down ? 'reconnecting' : 'ok', lost: down };
 }
 
+/** NG-037: your next turn's song, for "You're next · Purple Rain" and "Nice one · Jolene is 6th": the turn of yours
+ *  at your place, else your first in the line. */
+export function mySongOf(
+	place: number | undefined,
+	lineOrder: readonly string[],
+	turns: ReadonlyMap<string, { mine: boolean; out?: boolean; place: number | null; songId: string }>,
+	title: (songId: string) => string | undefined
+): string {
+	const mine = lineOrder.map((id) => turns.get(id)).filter((x) => !!x && x.mine && !x.out);
+	const turn = mine.find((x) => x!.place === place) ?? mine[0];
+	return (turn && title(turn.songId)) ?? '';
+}
+
+/** NG-037's "After your song; the next song plays": the turn on stage after your own, remembered across bars. `mine`
+ *  is your last turn on stage; `after` the one that followed it, for as long as it plays.
+ *  shortcut: kept on this phone only, so a reload during the next song forgets "Nice one"; a server field would keep it. */
+export interface AfterMine {
+	mine: string;
+	after: string;
+}
+export function afterMineOf(prev: AfterMine, onStage: string | null, yours: boolean): AfterMine {
+	if (!onStage) return prev;
+	if (yours) return { mine: onStage, after: '' };
+	if (prev.mine && !prev.after && onStage !== prev.mine) return { ...prev, after: onStage };
+	return prev;
+}
+
 /** #4513 (choice A1): the room's TV can't play sound, told to the two people who will walk to it, the host and the
  *  next singer. Everyone else's bar is unchanged. */
 export const soundOffFor = (

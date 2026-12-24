@@ -34,6 +34,10 @@
 	import { gapAt, spansOfLines, type GapView } from '$lib/client/turn/breaks';
 	import { skipGap } from '$lib/client/shell/skip-gap';
 	import BreakStrip from './BreakStrip.svelte';
+	import NowSound from '$lib/client/now/NowSound.svelte';
+
+	/** ENC-NGNOW-001: on Now, the card is the page's unboxed block with Key and Guide (ENC-NGNOW-002). */
+	let { page: onNow = false }: { page?: boolean } = $props();
 
 	// One clock tick a second while visible, for the progress and the room's reaction window, on core's clock (#3586).
 	let nowMs = $state(party.serverNow());
@@ -117,12 +121,13 @@
 		if (!page.state.drawer) expanded = false;
 	});
 	const compact = $derived(
-		cardCompact({
-			at: page.state.drawer ?? 'song',
-			on: !!party.now && started,
-			expanded,
-			innerHeight
-		})
+		!onNow &&
+			cardCompact({
+				at: page.state.drawer ?? 'song',
+				on: !!party.now && started,
+				expanded,
+				innerHeight
+			})
 	);
 	async function expand() {
 		expanded = true;
@@ -260,6 +265,8 @@
 	{/if}
 {/snippet}
 
+{#snippet sound()}<NowSound cap={cap('sound')} lock={lock} />{/snippet}
+
 <svelte:window bind:innerHeight={innerHeight} />
 
 <div class="wrap" bind:this={wrap}>
@@ -297,6 +304,8 @@
 		onplay={canStart && online ? () => ops()?.run({ op: 'play.resume' }) : undefined}
 		onexpand={expand}
 		strip={strip}
+		page={onNow}
+		sound={onNow ? sound : undefined}
 	/>
 </div>
 

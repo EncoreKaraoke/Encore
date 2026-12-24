@@ -57,13 +57,13 @@ export const SEL = {
 	// phone remote
 	/* The old dock (NowPlayingStrip), its Queue sheet and `/queue` are gone (the old dock's removal, after #2821), and
 	   their keys with them. What is playing is the Now bar's (G-18) on a switched page, and `/turn`'s on the singer's. */
-	/** "What is playing": the Now bar's "Singer · Song" line with a song on (its avatar is `.off` without one), the
-	 *  singer's own mini-bar's line 2 (#5495: line 1 is "You're singing."), or on the singer's own phone `/turn`'s
-	 *  song: G-24's You're up and Singing (never the after-song screen's). */
+	/** "What is playing": the Now bar's line 1 with a song on (its avatar is `.off` without one; NG-037: the song's
+	 *  title, yours included), or on the singer's own phone `/turn`'s song: G-24's You're up and Singing (never the
+	 *  after-song screen's). */
 	npStripTitle:
-		'[data-region="nowbar"] .pill:not(.mine):has(.av:not(.off)) .l1, [data-region="nowbar"] .pill.mine:has(.av:not(.off)) .l2, :is([data-turn-screen="up"], [data-turn-screen="partner"], [data-turn-screen="singing"]) [data-region="turn-song"]',
-	/** The singer's name: the Now bar's line, only with a song on. */
-	npStripWho: '[data-region="nowbar"] .pill:has(.av:not(.off)) .l1',
+		'[data-region="nowbar"] .pill:has(.av:not(.off)) .l1, :is([data-turn-screen="up"], [data-turn-screen="partner"], [data-turn-screen="singing"]) [data-region="turn-song"]',
+	/** The singer's name: the lead of the Now bar's line 2 (NG-037), only with someone else's song on. */
+	npStripWho: '[data-region="nowbar"] .pill:has(.av:not(.off)) .l2 .lead',
 	/** The drag handle, by the `data-grip` attribute a line row publishes its turn id into — the same attribute
 	 *  `focusGrip` re-finds a moved row by, so it is a contract and not a convenience. */
 	queueGrip: '[data-grip]',
@@ -74,13 +74,13 @@ export const SEL = {
 	/* ── Home and search (G-05, G-06), since G-05's switch: Discover is `/` and the song search is `/search` ── */
 	/** G-05 Discover's page, home for a joined phone. */
 	discover: '[data-region="discover"]',
-	/** Discover's search field, which is a door: a link to `/search` that looks like the field (C5). */
-	searchDoor: '[data-region="discover-pin"] a.door',
+	/** Discover's search field, which is a door: a link to `/search` that looks like the field (C5); on the wide
+	 *  canvas, the top band's (ENC-NGW-001). */
+	searchDoor: '[data-region="discover-pin"] a.door, [data-region="top-band"] a.door',
 	/** G-06's search field, on `/search`. */
 	search: '[data-region="search-bar"] input',
-	/** G-06's Back: "Back" when it goes back in the app, else "Back to Discover" (#4990). */
-	searchBack:
-		'[data-region="search-bar"] button[aria-label="Back"], [data-region="search-bar"] button[aria-label="Back to Discover"]',
+	/** ENC-NGSH-001: the phone's Room tab (Search is a tab, with no Back of its own). */
+	roomTab: 'nav[aria-label="Main"] a[href="/"]',
 	/** A song card, anywhere: C2's row or tile (`data-song-id` names the song). */
 	songCard: '[data-song-card]',
 	/** A song card's Add (C2), apart from its open area. `data-kind` says which state: add, prep, done, mine, cant. */
@@ -143,9 +143,9 @@ export const SEL = {
 	/* The old key row's `keyBtn` and `keyLabel` went with /queue's card: the key is G-26's sheet on `/turn`. */
 	/** The old pages' shell (This machine's settings page still has it). */
 	appShell: '.app-shell',
-	/** The page column of either (client) shell (PhoneShell or WideShell) inside EncShell's root. p10 holds it inside
-	 *  the viewport, as it did `.app-shell`. */
-	phonePage: '.enc-root > .enc-shell-page',
+	/** The page column of either (client) shell inside EncShell's root: PhoneShell's, or the wide canvas's centre
+	 *  column (ENC-NGW-001). p10 holds it inside the viewport, as it did `.app-shell`. */
+	phonePage: '.enc-root > .enc-shell-page, .enc-canvas > .enc-shell-page',
 	/** By ALT TEXT: what a user is promised moves far less often than the class beside it. */
 	qrImage: 'img[alt="QR code to join Encore"]',
 	activeWord: '.lyrics .word.active',

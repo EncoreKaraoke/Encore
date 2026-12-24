@@ -1,0 +1,78 @@
+/* ENC-NGF-003: the push and Back moves (push.ts sets `data-push` on the root for one View Transition). In, the new page
+   slides in from the right over the old, which moves the push distance left; out, the same moves the other way with the
+   pushed page on top. `fade` is Reduce motion's cross-fade, a fade and no slide. The pseudo-elements are outside the
+   kit's reduce-motion rule (motion.css matches `*`), so `fade` is chosen in push.ts instead. */
+html[data-push] {
+	/* shortcut: GAP-4's `motion.push.distance` (30 %) is not in the tokens yet (#5893); use the token once it lands. */
+	--enc-push-distance: 30%;
+}
+/* The tab bar and mini-player stay (shell.md, Pushed pages): PhoneShell's dock is its own group for the move, so only
+   the page under it (the root's snapshot) slides. The group doesn't animate, and it shows the dock as it is now, not
+   as it was a frame ago. */
+html[data-push] .enc-shell-dock {
+	view-transition-name: enc-shell-dock;
+}
+html[data-push]::view-transition-group(enc-shell-dock),
+html[data-push]::view-transition-new(enc-shell-dock) {
+	animation: none;
+}
+html[data-push]::view-transition-old(enc-shell-dock) {
+	display: none;
+}
+html[data-push]::view-transition-old(root),
+html[data-push]::view-transition-new(root) {
+	animation-duration: var(--enc-motion-duration-ui);
+	animation-timing-function: var(--enc-motion-easing-out);
+	animation-fill-mode: both;
+	mix-blend-mode: normal;
+}
+html[data-push='in']::view-transition-new(root) {
+	animation-name: enc-push-over;
+}
+html[data-push='in']::view-transition-old(root) {
+	animation-name: enc-push-under;
+}
+/* Back has keyframes of its own: `animation-direction: reverse` would reverse the ease-out too. */
+html[data-push='out']::view-transition-old(root) {
+	z-index: 1;
+	animation-name: enc-push-off;
+}
+html[data-push='out']::view-transition-new(root) {
+	animation-name: enc-push-back;
+}
+html[data-push='fade']::view-transition-old(root) {
+	animation-name: enc-push-fade-out;
+}
+html[data-push='fade']::view-transition-new(root) {
+	animation-name: enc-push-fade-in;
+}
+@keyframes enc-push-over {
+	from {
+		transform: translateX(100%);
+	}
+}
+@keyframes enc-push-under {
+	to {
+		transform: translateX(calc(-1 * var(--enc-push-distance)));
+	}
+}
+@keyframes enc-push-off {
+	to {
+		transform: translateX(100%);
+	}
+}
+@keyframes enc-push-back {
+	from {
+		transform: translateX(calc(-1 * var(--enc-push-distance)));
+	}
+}
+@keyframes enc-push-fade-out {
+	to {
+		opacity: 0;
+	}
+}
+@keyframes enc-push-fade-in {
+	from {
+		opacity: 0;
+	}
+}

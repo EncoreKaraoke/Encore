@@ -182,7 +182,7 @@
 	}
 	/* Tablet: one settings column, 1.8 phones of content inside its gutters, centred (§3). Wide: at the content
 	   column's left edge. */
-	@media (width > 37.5em) {
+	@media (width >= 37.5em) {
 		.g30 {
 			width: 100%;
 			max-width: calc(var(--enc-size-phone) * 1.8 + var(--enc-space-base) * 2);

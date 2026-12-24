@@ -440,10 +440,52 @@ by `@lucide/svelte/icons/<name>`. The old screens keep the sets above until thei
 its own box with the dot before it, and the line's start is pulled back a dot's width and clipped, so a wrapped line
 never ends or starts with a lone "·". The phone's status plate, sheet subtitles and toasts use it; admin keeps NBSP.
 
+### Next-gen song row and swipe to add (ENC-NGF-005)
+
+`src/lib/components/enc/song-row/SongRow.svelte` is the flat song row of the next-gen lists (rules.md NG-059, NG-060),
+on the gallery only (`NG-F-row`) until Search and the lists use it. A tap opens the song. A swipe right, with any
+pointer, uncovers the cyan Add (`accent.add`, the tile ＋'s colour) and, released past 40 % of the row, adds it
+(`addRelease` in `gesture.ts`, beside Remove's `swipeRelease`). The same classifier as Remove's decides swipe or scroll
+first, so a vertical scroll never moves a row. The click a drag ends with is swallowed in the capture phase, so a drag
+never opens the song. The row doesn't hold the added state: the caller passes `status="inline"` back, and the row
+shows In the line and stops swiping. A banned row, a row already in the line, and every row while `offline` don't
+swipe and have no Add.
+
+Screen readers and keyboards get Add as a real button, hidden until it has focus, then drawn over the row. It adds in
+place, and focus moves to the song's own button, since the Add button goes once the song is in the line. The list's
+first row (`peek`) slides 56 px out and back once per page per visit (sessionStorage, keyed by path), never under
+reduced motion. The 40 % and the 56 px are local numbers until GAP-11's `gesture.swipe` tokens land (#5893). The ⋯
+is the caller's: `onmore` gets the button, the anchor for the song menu's popover.
+
 ### The phone header
 
 The old phone pages and their `PageHeader` are gone (the last, `/settings/server`, with #2177). The error page keeps
 the old header's back arrow and title in its own static markup (below); the new screens draw C3's top bar.
+
+### Next-gen popover, alert, rail, hero and switch (ENC-NGF-004, ENC-NGF-006)
+
+These parts are on the gallery only (`NG-F-popover`, `NG-F-rail`) until the next-gen tabs that use them land.
+`tests/component/ng-popover.spec.ts` and `ng-rail.spec.ts` cover their acceptance tests, with a screenshot per part
+at 390 and 360.
+
+- **`EncPopover`** (`components/enc/popover/`) is the ⋯ menu anchored to its ⋯, and it wraps `RowMenu` for the items
+  and keys. It sits in the top layer (`popover="manual"`), so no scroller clips it and the mini-player can't cover it.
+  The layer is its clear scrim, and a tap on it closes the menu. `place.ts` opens the menu below the ⋯, or above when
+  it would reach `--dock-h`. On close it hides the popover first, then focuses the ⋯. Removing a popover that is still
+  showing would hand focus back to its own first item, which is gone by then.
+- **The destructive alert** is `Confirm` with `alert`: `ResponsiveSheet` takes its centred dialog on a phone too
+  (`data-alert`), and the action is filled tomato (`.btn.d`). The wide dialog is unchanged.
+- **`EncRail`** (`components/enc/rail/`) sets `--enc-size-tile-rail` from its own container's width: three gaps and
+  3.5 tiles fill the column plus its right bleed, so the half tile sits on the screen's edge at any width. A
+  SongCard's Add becomes the 28 px corner ＋. The button stays the 44 px tap target: a clear 8 px border is the margin,
+  the fill stops at `padding-box`, and each kind's ring is an inset shadow. Its press dims rather than shrinks. A
+  shrink would pull the tap area out from under a finger near its edge, and the tap would add nothing. The quality
+  check lets `ul[data-rail]` scroll sideways, as it does a shelf's.
+- **`EncHero`** (`components/enc/hero/`) is the tab's top, edge to edge, on the phase's room glow. The glow is a
+  pseudo-element sized to the prototype's ellipse, so its gradient needs no raw stops; the last 18 % fades into the
+  page. `tint` takes a singer slot. GAP-10's dim singer tokens aren't in yet (ENC-NGF-002), so `opacity.dim` stands in.
+- **`EncSwitch`** (`components/enc/switch/`) is a `role="switch"` button drawn by C13's `SettingsSwitch`. A tap or
+  Space flips it, and the change applies at once.
 
 ## Routes and screens
 
@@ -1453,12 +1495,22 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
   turn stepped out) beats browsing. Next is the turn every screen names next (`nextUpOf`'s rule), so a `picking` turn
   in 1st place, whose song failed tonight, doesn't make its singer next: their bar says "Can't make your song", and
   the turn behind it is next (#4789). Place and eta are the server's (D-25); a later round's turn,
-  which has no place, uses its index. "You're next" over a song is line 1, in the sign face, over "After Priya's
-  song" (" · ready" once you are); with nobody on stage it's line 2 and isn't pink (`pill.ts`). Over Waiting
+  which has no place, uses its index. Over Waiting
   (`/turn`'s own bar) and On deck (the drawer's `/now/deck`), both `room.onTurn`, which say your place themselves,
   line 2 is empty and "You're next" isn't
   loud (R5-26); offline it's "Reconnecting" without the place. "Nobody's singing" has no line 2: the page's Add
   buttons say what to do (#5195).
+- **The mini-player rule** (NG-037, #5899, `pill.ts`): line 1 is the song playing now, line 2 its singer, then
+  your status ("Priya · You're next · Purple Rain", "Maya · You're 3rd · in 2 songs", "Lee · Nice one · Jolene is
+  6th"). The singer may be cut with "…"; the status never is, and wraps at 320 if it must (NG-056). Your own song
+  takes the bar over only while it plays ("You're singing · 2:14 left", Pause) or in the gap between songs ("You're
+  up · starts in 8" in its intro, or "Couldn't play · spot kept" once it failed on stage), and only then is the pill
+  highlighted (`.mine`). A next song that can't be made never played, so it reads as its line row and the TV do:
+  "Maya · Can't make your song" (D-11). The name ends "Open Now". shortcut: the failed-over row (another song plays
+  after yours failed on stage) has no client signal yet, so it reads as the line does.
+  `mySongOf` names your next song; `afterMineOf` remembers the song after yours for "Nice one". shortcut: that is
+  this phone's memory only, so a reload during the next song forgets it; and "You're up after this" (`upAfter`)
+  waits for a server field, since a turn starts only once the song before it ends.
 - **The rest:** `nowViewOf` resolves the song on stage, `toFixOf` counts setup checks to fix, `playheadSec`
   (`src/lib/playhead.ts`) runs the progress from `positionAt` (frozen while paused), and the connection is S-01's banner state (`pillConnection`), so
   the pill and the banner change together.
@@ -1472,18 +1524,29 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
 - **Actions:** tapping the pill, the handle or ↑ on the handle opens the drawer at `opensAt` (the host at the song
   card, C-DRW-01; in the line at the line, whose heading `#ds-line` takes focus). Clap is one `react` op through the
   ops queue; Get ready goes to `/turn`.
-- **A one-line cut** (#5806): a line held to one line is cut where it runs out ("Theo · Mr Bright…"), by
-  `text-overflow`, not a line clamp, whose "…" fell at the last space that fit ("Theo · Mr…") and left the rest of
-  the line empty.
+- **A one-line cut** (#5806): line 1 and line 2's singer are cut where they run out ("Mr Bright…"), by
+  `text-overflow`, not a line clamp, whose "…" fell at the last space that fit ("Mr…") and left the rest of the
+  line empty.
 - **The pull-up** (§6, C-SHT-05, #4962): on phone and tablet, dragging the pill up 6 px shows the drawer under the
   finger, 1:1 (`nowPull`, `now-pull.svelte.ts`, one `PullUp` the pill and `NowDrawer` share); a release opens it, as
   a tap would, on an upward fling or once 45 % shows, else it slides back. The click a pull ends in opens nothing
   more. Touch and pen only; `/turn`'s bar has no drawer under it, so no pull.
-- **A duet's names** on line 1: you sing with someone, so it reads "You + Priya" for the lead and "You + Theo" for
+- **A duet's names** lead line 2: you sing with someone, so it reads "You + Priya" for the lead and "You + Theo" for
   the partner (`meId`, #4962).
 - **The drawer shell** is the layout's now, at `/now` or `/line` (shallow, AR-33). A cold load of either opens the
   drawer on that same entry (`ColdDrawer`, `openDrawerCold`), and its close replaces the page with home, so Back gets
-  no extra entry (AT-04).
+  no extra entry (AT-04). On a phone `/now` is the Now page instead (below); there, `ColdDrawer page` only opens
+  `?room=1`'s sheet.
+- **Now** (ENC-NGNOW-001, #5903): on a phone the pill's row pushes `/now`, the Now page (`now/NowPage.svelte`,
+  `pushTo`), not the drawer. ⌄ top-left goes back (home if Now was the first entry). It has no dock or bar. The song
+  is `NowCard page`: no card around it, 5.5 rem art beside an `h2` title, a pink progress bar with the time left
+  (elapsed only while paused), round icon transport, then Key and Guide (`NowSound`, ENC-NGNOW-002), and cheers.
+  Today's line and Room row follow until ENC-NGNOW-003 and -006. The handle and the pull-up still open the drawer
+  meanwhile; wide is unchanged. The Room sheet over Now has no drawer under it (`onNowPage`), so its ‹ is Close.
+- **Key and Guide on Now** (#5904, #5674): open to anyone the room's `sound` capability lets, the singer included.
+  On someone else's song a change toasts who it was for ("Key +1 for Maya") with Undo, which puts back the level
+  from before the run of changes (`extendRun`). Locked, the row names the host's controls and opens Locked. ⋯ opens
+  the exact guide level in the row. Tapping the pressed quick choice snaps an in-between level to it.
 - **The first-time hint** (`hintOf`): after your first Add, on a browsing page (home, search, crates, a shelf), once
   per phone, "Pull up for the line" while you're in it, else "Pull up for what's playing"; again once if the drawer
   is still unopened 3 songs later. It is remembered in `device.seenHints` the moment it shows (AT-17), stays up 8 s,
@@ -1491,12 +1554,12 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
   its 8 s (R4A-06's small-phone form, at every size), the line it stands in for kept in the name, so it takes no room
   and covers nothing (#3215). Not while offline, on "You're next" or while the TV is reconnecting, whose line 2 is the
   news: it waits, unseen, and shows once the pill calms. Wide has no pull-up and no hint.
-- **While you sing** (#5495, DL-BLD-202): the tab row stays, and the pill is the singer's mini-bar: "You're
-  singing" over "Valerie · 2:14 left" (" · Paused" after the title while paused), then Pause (Resume while paused,
-  `togglePause`, #5615) and an End icon (Skip) that opens the End song confirm. A tap on the row opens your song's
+- **While you sing** (#5495, DL-BLD-202): the tab row stays, and the pill is your song: "Valerie" (" · Paused"
+  after it while paused) over "You're singing · 2:14 left", then Pause (Resume while paused, `togglePause`, #5615).
+  End is the Singing sheet's (NG-037 rule 4). A tap on the row opens your song's
   sheet over the page (`openSinging`, a shallow `singing` entry, so ✕ is Back; #5515). The handle and the pull-up
-  still open the drawer, so the line and its controls stay in reach while you sing (#5615). The duet partner's bar
-  has no End (DL-OWN-11), and its Pause is the room's (none under a `playback` lock); offline both hide. With the TV
+  still open the drawer, so the line and its controls stay in reach while you sing (#5615). The duet partner's
+  Pause is the room's (none under a `playback` lock); offline it hides. With the TV
   reconnecting they stay (line 2 says so). The Add toast comes and goes by a short rise
   above the pill, never across it.
 - **The beat ring** follows the song's tempo (`beatMsOf`, D-26's `beat.bpm`), held between 300 and 1200 ms a pulse.
@@ -1509,8 +1572,10 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
 From 64em the `(client)` layout's bar is the rail and the docked strip (ENC-WIDE-001, WIDE.md). It is the same
 `TabBar` and `NowPill`, restyled by media queries that apply only inside the layout's `[data-region="nowbar"]`, so
 crossing a breakpoint keeps all state and a gallery's bars stay phone-sized at any window width. Tablet (601–1023 px)
-keeps the pill over the tab bar, centred and 1.6 phones wide. The parity pairs "app C1 shell regions" hold the
-rail, tab bar and strip to the prototype at 768, 1024, 1280 and 1440.
+keeps the pill over the tab bar, centred and 1.6 phones wide. On `nextgen/wide` the wide canvas (ENC-NGW-001)
+replaces all of this from 37.5em. Client parity pairs run at phone sizes only there; the canvas's drift test is
+`flow/wide-canvas.spec.ts`'s committed baselines (rest and collapsed, 1180 × 820 and 820 × 1180), checked against
+wide.md's r6 shots.
 
 - **The rail** is `fixed` on the left at the page's full height, as wide as `--enc-rail-w`, which the layout sets:
   `size.rail` (224 px) from 80em with "Encore" and the party's name, and `size.rail-icon` (72 px)
@@ -1588,31 +1653,41 @@ The song card's playback row and the drawer's Room › row with its sheet, in `s
 - **Compact** (C-DRW-05): opened at The line on a screen under 720 px tall, the card is one row
   until ▾, which focuses the first playback button; a fresh open is compact again.
 - **The Room sheet** is a shallow `/now` entry (`openRoomSheet`, `page.state.sheet === 'room'`); `/now?room=1` cold-loads
-  it over the drawer on one entry. ‹, ×, the scrim and Escape all go back to the drawer (`closeRoomSheet`), with focus
+  it over the drawer on one entry (on a phone, over Now). ‹, ×, the scrim and Escape all go back to the drawer (`closeRoomSheet`), with focus
   on Room ›. Its rows leave with `leaveDrawer` (replacing the entry); End the night is H-09's confirm (see
   [End the night (H-09)](#end-the-night-h-09)), a `danger` row (red, no chevron, R4B-15) as the prototype's.
 - **A toast over an open sheet** stays tappable: `BottomSheet` doesn't count a tap in the toaster as outside, and the
   toast takes pointer events under the modal.
 - shortcut: buttons don't hold while an op is in flight.
 
+### Pushed pages (ENC-NGF-003)
+
+A link marked `data-push` pushes its page (`EncPushPage`, `shell/push/push.ts`), on `nextgen/**` only so far; the
+story is `/components/push`.
+
+- **The move:** one View Transition over the navigation. The new page slides in from the right over the old, which
+  moves 30 % left, in `motion.duration.ui` (320 ms) with `motion.easing.out`. Back, by the chevron or the browser,
+  slides the other way.
+- **The tab bar and mini-player stay put:** while `html[data-push]` is set, PhoneShell's dock has its own
+  `view-transition-name`, which doesn't animate, so only the page moves.
+- **Reduce motion** cross-fades, with no slide. With no View Transition API it is a cut.
+- **Scroll and focus:** the page under keeps its scroll. Focus goes to the pushed page's title, and on Back to the link
+  that pushed it.
+- **Deep links:** Back from a deep link, with no app entry before it, replaces the entry with `parent`. That is a cut,
+  not the Back slide. After a reload, Back from a pushed page is a cut too.
+
 ### The Room settings shell (C-04 §3.1)
 
 Every `/room/*` page renders its body inside `RoomShell` (`src/lib/client/room/`, ENC-WIDE-005), with
-`{ title, titleSplit?, back, control, screen }`:
+`{ title, back, control, screen }`:
 
 - **Head:** Back goes one level up to the `back` the page gives: a crate's page to Crates, a person's to People,
   everything else to `/room` (`parentOf`). It calls `history.back()` when that page is the one we came from; the h1
   takes focus on arrival.
 - **Body:** a locked `control` puts the C-24 plate first and the body in a disabled `<fieldset>`. Offline disables it
   too; the S-01 banner is the (client) shell's.
-- **Split view:** the shell is its own size container (`container: main / inline-size`). From a 55em column the area
-  list (`RoomAreas`) sits on the left, with its own scroller above the Now bar and the current area marked
-  (`areaOf`; a child page marks its parent). Its "Ready for tonight" row carries the "N to fix" tag
-  once the client has the room; the server renders none, as only the client has the checks and this phone's hidden
-  ones (#2728). Its other rows carry the hub's values and check tags (`areaValues`), and a value that doesn't fit
-  beside its label wraps under it. Values come with the room, so the groups hold their place from the first paint but
-  stay hidden until the room is here, and nothing seen moves when they fill in. The page sits
-  beside it, up to 2.2 phones wide, with no Back. Below 55em only the page shows.
+- **One page at a time:** on both shells the page shows alone, with Back (AT-W-27). The canvas's centre column tops
+  out under 55em, so the old split view (an area list beside the page) could not show and is gone (#6090).
 
 ### Room settings (C-01)
 
@@ -1621,7 +1696,7 @@ stays open under any lock). `hub.ts` holds the rules, unit-tested.
 
 - **Host card** (`HostCard`, `hostCardOf`):
   - With no host it's "No host" with Take host, which opens C-22 over the hub as a shallow entry. This button is the
-    hub's one Take host (lean, #3548); the split view's area list keeps its Host row.
+    hub's one Take host (lean, #3548).
   - When you're the host it's a green link to `/room/host`, with "N locked" or "Nothing locked".
   - When someone else is, it's a lock plate: "Locked: …" in `ROOM_CONTROLS` order, "Everything locked" under Lock
     everything, and a quiet phone's "Locks lift in N min", re-read each minute. Past `opensAt` the locks have lifted: no
@@ -1632,8 +1707,7 @@ stays open under any lock). `hub.ts` holds the rules, unit-tested.
   - Each row has its value and no helper (lean), but Phases' "Auto paused": who can skip, the phase, here and away,
     the room's crate count, the behind-the-lyrics look, the output.
   - The crate count is the one value the room doesn't carry: `crate-count.ts` reads `GET /api/room/crates?all=1`
-    once per `cratesRev` for both lists, C-12's own list fills it too, and it shows once known (#3528). A cold
-    `/room/crates` sends both reads. The same read names the featured crate on Feature a crate ("Now: {name}",
+    once per `cratesRev`, C-12's own list fills it too, and it shows once known (#3528). The same read names the featured crate on Feature a crate ("Now: {name}",
     #4935).
   - A Sound or TV check that isn't ready replaces its value with a tag, as do screens out of sync: "{n} out of
     sync", not the spec's "{n} screen(s) out of sync", since the row already says Screens (#5127).
@@ -1650,9 +1724,7 @@ stays open under any lock). `hub.ts` holds the rules, unit-tested.
   - Show the night (Tonight's moments, D-17) plays T-11 on the TV at a tap. It is disabled with its reason while a
     song is on or a turn is in line (`lineOrder`, the server's `inLine`), or before the first song. The `night` lock
     that covers End the night covers it too (C-24).
-  - The box's one row, The box's admin, opens G-36's admin door (`AdminDoor`) over the page; `RoomShell` mounts it,
-    so `RoomAreas`' row opens it from every Room settings page.
-  - The split view hides this list; `RoomAreas` is the list there.
+  - The box's one row, The box's admin, opens G-36's admin door (`AdminDoor`) over the page; `RoomShell` mounts it.
 - shortcut:
   - The next step and the checklist are H-03 and H-04's (below).
 
@@ -2244,8 +2316,7 @@ check (#5020).
   one pressed, one under 3 ready songs disabled. A tile's "N ready" is its songs ready now (`readyNow`), as Discover's
   tile says (#5806); the 3-song gate counts the ones that can still be made (`readyCount`). A tile features its crate and the sheet stays; Stop featuring clears
   it. With crates locked, the row reads Locked and opens C-24 instead. Offline the tiles and Stop featuring are disabled.
-  With no crates, its empty state's Make a crate goes to C-12's starters. In the split view (55em and up) the hub's
-  area list hides, but Tonight's moments (`room-moments`) stay, so the row is there on a laptop too. Its pinned foot
+  With no crates, its empty state's Make a crate goes to C-12's starters. Its pinned foot
   is always **Edit crates** (to `/room/crates`), then Stop featuring while one is. Edit crates and Make a crate
   replace the sheet's entry (`goToPlace`), so Back from C-12 is `/room` without the sheet (AT-09). A refusal under 3
   ready songs toasts "Needs 3 ready songs"; a crate hidden since the sheet loaded, "That crate is gone.".
@@ -2385,7 +2456,7 @@ default) in RoomShell with the `people` control and Back to C-10. It reads the p
 
 - **Guard:** the server load 404s (S-03) an id that is neither here nor away in the room, or not in a fixture room's
   people (`fixture-people.ts`).
-- **Head:** the C7 chip, large, pulled up under Back (not in the split view, which has no Back). It isn't drawn away:
+- **Head:** the C7 chip, large, pulled up under Back. It isn't drawn away:
   About's Tonight says so.
 - **About:** Tonight ("Here since 21:10", "Away 12 min", or yours: "Hosting" / "Here"; `tonightOf` in
   `client/room/people.ts`, unit-tested) and Songs tonight.
@@ -2465,7 +2536,7 @@ default) in RoomShell with the `people` control and Back to C-10. It reads the p
 ### C-23 Host controls
 
 `src/routes/(client)/room/host/+page.svelte` (ENC-HOST-423), a Room settings page in `RoomShell` (Back to `/room`,
-the split view on wide, no HOST badge: the status plate says it, R5-59); the switch order and writes are
+no HOST badge: the status plate says it, R5-59); the switch order and writes are
 `client/host/host-controls.ts`, beside C17's `StatusPlate` (ok, warn, hint) and `PersonPick`.
 
 - **Three views from `room.host`:** you (the status plate, Hand over host, Stop being host, Lock everything, the ten
@@ -2492,10 +2563,6 @@ host.invite-answer` (`client/host/invite-answer.ts`, wired in the shell); Ask so
 - **Offline**, every row and switch is disabled with the reconnecting line, and nothing is queued.
 - Dev fixtures: `?state=handover-pending` (an invite to Priya) and `?state=hand-over` (the sheet open on load); with
   `host=me`, a state's locks and invite stay with this phone.
-- **The split view's Host row** (`RoomAreas`, after Tonight) is the hub's own host row (`hostRowOf`, hub.ts): Host
-  controls with HOST for you, "{Name} is the host" or Take host otherwise, which open C-22 over the page. On
-  `/room/host` it is the page (`areaOf`), with no HOST tag (R5-59). Before the room arrives the server draws a blank row of the same height, so
-  it never claims Take host and nothing under it moves (#2728).
 - **AT-02's quality matrix** is `flow/host-controls-quality.spec.ts` on a fixture build: all five states at 320, 390,
   768 and 1280.
 - **Plates with an action (#5060).** C17's line is sized from its longest word, so Cancel wraps under "Waiting for

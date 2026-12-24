@@ -130,7 +130,7 @@ test('the server sends a reaction to the TV only, and refuses the singer and a r
 		// the TV. A pointer click, so Playwright's actionability check refuses a button hit-testing cannot reach. The
 		// card's own behaviour (one op per tap, the 5-in-3 s rest, More reactions, offline) is cheer.spec's G-27 tests.
 		const fan = fans[0];
-		await fan.locator('[data-region="nowbar"] .open').click();
+		await fan.locator('[data-region="nowbar"] .handle').click();
 		const rx = fan.locator('[data-region="reactions"]');
 		const clap = rx.getByRole('button', { name: /^Clap for / });
 		await expect(clap).toBeVisible({ timeout: 10_000 });

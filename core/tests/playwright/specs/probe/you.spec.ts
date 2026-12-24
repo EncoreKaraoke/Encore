@@ -136,6 +136,9 @@ test.describe('previewed', () => {
 			probe.remove();
 			return c;
 		});
+		// ENC-NGSH-001: the header's avatar to Profile, top-right, comes first.
+		await page.keyboard.press('Tab');
+		await expect(page.getByRole('link', { name: en.nav.profile, exact: true })).toBeFocused();
 		for (const label of [
 			en.room.hub.title,
 			en.you.name.title,

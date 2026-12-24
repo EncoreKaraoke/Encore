@@ -19,6 +19,8 @@
 		disabledReason?: string;
 		/** A reason the screen shows once for several controls (its id), instead of `disabledReason`. */
 		'aria-describedby'?: string;
+		/** ENC-NGNOW-002: Now's row, − value + as round buttons with no box and no name under the value. */
+		bare?: boolean;
 	}
 	let {
 		value,
@@ -28,7 +30,8 @@
 		disabled = false,
 		offline = false,
 		disabledReason,
-		'aria-describedby': describedby
+		'aria-describedby': describedby,
+		bare = false
 	}: Props = $props();
 
 	const reasonId = $props.id();
@@ -41,12 +44,14 @@
 		'grid size-avatar-lg shrink-0 cursor-pointer place-items-center rounded-row bg-surface-raised p-[0] text-text-primary [border:var(--enc-border-line)_solid_var(--enc-color-border-strong)] transition-transform duration-tap ease-out enabled:active:scale-92 disabled:cursor-not-allowed disabled:bg-transparent disabled:text-text-dim disabled:border-dashed aria-disabled:cursor-not-allowed aria-disabled:bg-transparent aria-disabled:text-text-dim aria-disabled:border-dashed aria-disabled:active:scale-100 [&_svg]:size-icon-sm';
 </script>
 
-<div class="stepper grid gap-2xs">
+<div class="stepper grid gap-2xs" class:bare={bare}>
 	<div
 		role="group"
 		aria-label={t.turn.sound.key}
 		aria-describedby={disabled && disabledReason ? reasonId : describedby}
-		class="flex items-center justify-between gap-2xs rounded-md bg-surface-base p-2xs [border:var(--enc-border-hairline)_solid_var(--enc-color-border-subtle)]"
+		class={bare
+			? 'flex items-center gap-sm'
+			: 'flex items-center justify-between gap-2xs rounded-md bg-surface-base p-2xs [border:var(--enc-border-hairline)_solid_var(--enc-color-border-subtle)]'}
 	>
 		<button
 			type="button"
@@ -61,14 +66,16 @@
 		<!-- #3216: a fixed slot (the longest name, "a bit higher") with its text at the start, so a step changes only the
 		  glyphs: centred words of another length would move, a layout shift (CLAIM 11). -->
 		<p
-			class="m-[0] w-[12ch] shrink-0 whitespace-nowrap text-start text-phone-min leading-label text-text-secondary"
+			class={bare
+				? 'm-[0] w-[3ch] shrink-0 text-center'
+				: 'm-[0] w-[12ch] shrink-0 whitespace-nowrap text-start text-phone-min leading-label text-text-secondary'}
 			aria-live="polite"
 			aria-atomic="true"
 		>
 			<b class="block font-sign text-phone-title font-bold text-text-primary tabular-nums">
 				{t.turn.key.value(value)}
 			</b>
-			{name}
+			{#if !bare}{name}{/if}
 		</p>
 		<button
 			type="button"
@@ -93,11 +100,17 @@
 	.stepper {
 		container: stepper / inline-size;
 	}
+	/* Now's `.kgrow`: round 48 px buttons. */
+	.bare button {
+		width: var(--enc-size-tap);
+		height: var(--enc-size-tap);
+		border-radius: 50%;
+	}
 	@container stepper (width < calc(6.5rem + 10.5ch + 1.4rem + 0.125rem)) {
-		[role='group'] {
+		:not(.bare) > [role='group'] {
 			flex-wrap: wrap;
 		}
-		[role='group'] p {
+		:not(.bare) > [role='group'] p {
 			order: -1;
 			flex-basis: 100%;
 			/* On its own row the value leaves #3216's fixed slot and may wrap, so "a bit higher" stays inside the card. */

@@ -93,6 +93,9 @@ const LOOK_ALIKES: Record<string, string[]> = {
 	Main: ['nav.label', 'room.screens.main'],
 	// The You tab, and the chip that marks you.
 	You: ['nav.you', 'singer.you'],
+	// ENC-NGSH-001: the Room and Search tabs, and the drawer's Room sheet and Search's own name.
+	Room: ['nav.room', 'room.sheet.title'],
+	Search: ['nav.search', 'browse.search'],
 	// One sentence per surface (AR-39), the same today.
 	'The box is nearly full. Ready songs still play.': ['box.storage.tv', 'box.storage.phone'],
 	// A hidden sentence break, and the end of a help line in parts.
@@ -280,7 +283,8 @@ test('AR-36: ord and plural', () => {
 	expect(plural(0, 'song', 'songs')).toBe('0 songs');
 	expect(t.join.name.here(1)).toBe('1 person here');
 	expect(t.join.name.here(8, 'Theo')).toBe(`8 people here${SEP}Theo is singing`);
-	expect(t.nowbar.you3rd(3, 10)).toBe(`You're 3rd${SEP}10 min`);
+	expect(t.nowbar.inLine(3, 2)).toBe(`You're 3rd${SEP}in 2 songs`);
+	expect(t.nowbar.inLine(2, 1)).toBe(`You're 2nd${SEP}in 1 song`);
 });
 
 test('#4565: a song with no artist leaves no dangling comma or dot', () => {

@@ -1,4 +1,5 @@
-// ENC-NOW-119 (G-19; C-NOW-03, C-NOW-05, AR-33): the phone's app navigation on a real build, previewed (DL-BLD-58).
+// ENC-NOW-119 (G-19; C-NOW-03, C-NOW-05, AR-33), ENC-NGSH-001: the phone's tabs Room · Search · You on a real build,
+// previewed (DL-BLD-58).
 // shortcut: /playlists and /you are stand-ins (G-12, G-29); the keyboard hide is tested on Search (G-06), whose field
 // takes focus on arrival. The wide rail is phase 5: AT-06's rail, AT-08 and AT-09 land with it. AT-04's parity pairs (pairs.ts) run
 // once the switch PRs serve these routes unpreviewed.
@@ -10,7 +11,7 @@ const BAR = '[data-region="nowbar"]';
 const tab = (page: Page, name: string) => page.locator(NAV).getByRole('link', { name, exact: true });
 
 test.describe('previewed', () => {
-	test('G-19-AT-01, AT-02 (phone): three tabs in view, each ≥ 48 × 48, no sideways scroll, "Playlists" on one line', async ({
+	test('G-19-AT-01, AT-02 (phone): three tabs in view, each ≥ 48 × 48, no sideways scroll, "Search" on one line', async ({
 		world
 	}) => {
 		test.setTimeout(120_000);
@@ -22,7 +23,7 @@ test.describe('previewed', () => {
 				await expect(page.locator(NAV)).toBeVisible();
 				const at = `${path} p${width}`;
 				const vw = await page.evaluate(() => document.documentElement.clientWidth);
-				for (const name of ['Discover', 'Playlists', 'You']) {
+				for (const name of ['Room', 'Search', 'You']) {
 					const box = (await tab(page, name).boundingBox())!;
 					expect(box.width, `${at} ${name} width`).toBeGreaterThanOrEqual(48);
 					expect(box.height, `${at} ${name} height`).toBeGreaterThanOrEqual(48);
@@ -31,7 +32,7 @@ test.describe('previewed', () => {
 				}
 				expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), at).toBe(true);
 				// One line box for the label: the word is never split or clipped.
-				const lines = await tab(page, 'Playlists')
+				const lines = await tab(page, 'Search')
 					.locator('span')
 					.evaluate((s) => {
 						const r = document.createRange();
@@ -50,10 +51,12 @@ test.describe('previewed', () => {
 	}) => {
 		const page = await world.openPhone('Bo');
 		await page.goto('/');
-		await expect(tab(page, 'Discover')).toHaveAttribute('aria-current', 'page');
-		await tab(page, 'Playlists').click();
-		await expect(page).toHaveURL(/\/playlists$/);
-		await expect(tab(page, 'Playlists')).toHaveAttribute('aria-current', 'page');
+		await expect(tab(page, 'Room')).toHaveAttribute('aria-current', 'page');
+		await tab(page, 'Search').click();
+		await expect(page).toHaveURL(/\/search$/);
+		await expect(tab(page, 'Search')).toHaveAttribute('aria-current', 'page');
+		// A tab lands focus on the page's heading, so Search's field doesn't hide the bar.
+		await expect(page.locator(NAV)).toBeVisible();
 		await tab(page, 'You').click();
 		await expect(page).toHaveURL(/\/you$/);
 		await expect(tab(page, 'You')).toHaveAttribute('aria-current', 'page');
@@ -63,17 +66,17 @@ test.describe('previewed', () => {
 		await tab(page, 'You').click();
 		expect(await page.evaluate(() => history.length)).toBe(entries);
 		await page.goBack();
-		await expect(page).toHaveURL(/\/playlists$/);
+		await expect(page).toHaveURL(/\/search$/);
 		await page.goBack();
 		await expect(page).toHaveURL(/:\d+\/$/);
 		await page.goForward();
-		await expect(page).toHaveURL(/\/playlists$/);
+		await expect(page).toHaveURL(/\/search$/);
 
-		// The drawer over Discover: the lit place is still Discover (AT-05), and You replaces the drawer.
+		// The drawer over Room: the lit place is still Room (AT-05), and You replaces the drawer.
 		await page.goto('/');
-		await page.locator('[data-region="nowbar"] .open').click();
+		await page.locator('[data-region="nowbar"] .handle').click();
 		await expect(page).toHaveURL(/\/(now|line)$/);
-		await expect(tab(page, 'Discover')).toHaveAttribute('aria-current', 'page');
+		await expect(tab(page, 'Room')).toHaveAttribute('aria-current', 'page');
 		// The drawer covers the bar on a phone (G-19 §5), so the tap goes to the link itself.
 		await tab(page, 'You').evaluate((a: HTMLElement) => a.click());
 		await expect(page).toHaveURL(/\/you$/);
@@ -116,19 +119,18 @@ test.describe('previewed', () => {
 		await field.blur();
 		await expect(page.locator(NAV)).toBeVisible();
 
-		// AT-07: Tab walks Discover, Playlists, You in order; Enter on Playlists lands focus on its heading.
-		await tab(page, 'Discover').focus();
+		// AT-07: Tab walks Room, Search, You in order; Enter on You lands focus on its heading.
+		await tab(page, 'Room').focus();
 		await page.keyboard.press('Tab');
-		await expect(tab(page, 'Playlists')).toBeFocused();
+		await expect(tab(page, 'Search')).toBeFocused();
 		await page.keyboard.press('Tab');
 		await expect(tab(page, 'You')).toBeFocused();
-		await page.keyboard.press('Shift+Tab');
 		await page.keyboard.press('Enter');
-		await expect(page).toHaveURL(/\/playlists$/);
-		await expect(page.getByRole('heading', { level: 1, name: 'Playlists' })).toBeFocused();
+		await expect(page).toHaveURL(/\/you$/);
+		await expect(page.getByRole('heading', { level: 1, name: 'You' })).toBeFocused();
 	});
 
-	test('G-19-AT-07: from the pill, Tab reaches Discover, Playlists, You in order', async ({ world }) => {
+	test('G-19-AT-07: from the pill, Tab reaches Room, Search, You in order', async ({ world }) => {
 		const page = await world.openPhone('Cy');
 		await page.setViewportSize({ width: 390, height: 760 });
 		await page.goto('/playlists');
@@ -142,9 +144,9 @@ test.describe('previewed', () => {
 			inPill.at(-1)?.focus();
 		}, BAR);
 		await page.keyboard.press('Tab');
-		await expect(tab(page, 'Discover')).toBeFocused();
+		await expect(tab(page, 'Room')).toBeFocused();
 		await page.keyboard.press('Tab');
-		await expect(tab(page, 'Playlists')).toBeFocused();
+		await expect(tab(page, 'Search')).toBeFocused();
 		await page.keyboard.press('Tab');
 		await expect(tab(page, 'You')).toBeFocused();
 	});
@@ -170,7 +172,7 @@ test.describe('previewed', () => {
 		for (const width of [390, 320]) {
 			await page.setViewportSize({ width, height: 640 });
 			for (const [path, name] of [
-				['/', 'discover'],
+				['/', 'room'],
 				['/playlists', 'playlists'],
 				['/you', 'you']
 			]) {
@@ -189,11 +191,11 @@ test.describe('previewed', () => {
 		await rec.goto('/');
 		await expect(rec.locator(NAV)).toBeVisible();
 		await rec.waitForTimeout(600);
-		await tab(rec, 'Playlists').click();
+		await tab(rec, 'Search').click();
 		await rec.waitForTimeout(700);
 		await tab(rec, 'You').click();
 		await rec.waitForTimeout(700);
-		// Back twice, to Discover.
+		// Back twice, to Room.
 		await rec.goBack();
 		await rec.waitForTimeout(600);
 		await rec.goBack();

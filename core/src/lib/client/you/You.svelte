@@ -23,6 +23,8 @@
 	import { finishMoment } from '$lib/client/shell/history.svelte';
 	import { focusPageHeading } from '$lib/components/enc/page-heading';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
+	import TabHeader from '$lib/client/nav/TabHeader.svelte';
+	import DiscoverBack from '$lib/client/wide/DiscoverBack.svelte';
 	import { loadNights, nightsCount, nightsDeleted } from './nights';
 	import { leaveOutcome } from './leave';
 	import { toast } from '$lib/components/enc/toast/toast';
@@ -40,6 +42,8 @@
 	import User from '$lib/components/enc/icons/User.svelte';
 	import { announceSession } from '$lib/session-channel';
 
+	/** ENC-NGSH-001: Profile, pushed from the avatar, shows these rows until ENC-NGSET-011 builds its own page. */
+	let { profile = false }: { profile?: boolean } = $props();
 	const h = t.you.home;
 	const me = $derived(party.me ? party.personView(party.me.singerId) : null);
 	const online = $derived(party.connection === 'online');
@@ -169,10 +173,18 @@
 	}
 </script>
 
-<main data-screen="G-29" class="g29" onclickcapture={noteOpener}>
-	<div class="top" data-region="page-header">
-		<h1 tabindex="-1">{t.nav.you}</h1>
-	</div>
+<!-- Inside Profile's push frame (`profile`) it is that page's body, so a `div`, under the frame's own title. -->
+<svelte:element
+	this={profile ? 'div' : 'main'}
+	data-screen="G-29"
+	class={['g29', { pushed: profile }]}
+	onclickcapture={noteOpener}
+>
+	{#if !profile}
+		<TabHeader title={t.nav.you}>
+			{#snippet lead()}<DiscoverBack />{/snippet}
+		</TabHeader>
+	{/if}
 	<ScreenBanner />
 
 	{#if me}
@@ -267,7 +279,7 @@
 			{/if}
 		</SettingsGroup>
 	</div>
-</main>
+</svelte:element>
 
 <style>
 	.g29 {
@@ -277,19 +289,9 @@
 		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-xl);
 		min-width: 0;
 	}
-	.top {
-		display: flex;
-		align-items: center;
-		min-height: var(--enc-size-tap);
-	}
-	h1 {
-		margin: 0;
-		font-family: var(--enc-font-family-sign);
-		font-weight: var(--enc-font-weight-bold);
-		font-stretch: condensed;
-		font-size: var(--enc-font-size-phone-page);
-		line-height: var(--enc-font-line-height-tight);
-		outline: none;
+	/* In Profile's frame, which gives the page its inset. */
+	.g29.pushed {
+		padding: 0;
 	}
 	/* §3: the chip pulled up under the title, the party's line under it. */
 	.me {
@@ -318,7 +320,7 @@
 	}
 	/* Tablet: the settings column, 1.8 phones of content plus this page's own gutters, centred. Wide: the column at
 	   the content column's left edge, and the chip unlit (Lit Means Live, R2-31). */
-	@media (width > 37.5em) {
+	@media (width >= 37.5em) {
 		.g29 {
 			width: 100%;
 			max-width: calc(var(--enc-size-phone) * 1.8 + var(--enc-space-base) * 2);
@@ -334,10 +336,6 @@
 			margin-inline: 0;
 			padding-left: var(--lead);
 			padding-right: max(var(--enc-space-xl), 100% - var(--lead) - var(--enc-size-phone) * 1.8);
-		}
-		/* The title at display size, as the prototype's `.scr>.bd>.top>h2.big`. */
-		h1 {
-			font-size: var(--enc-font-size-phone-display);
 		}
 		.mechip :global(.chip.lg) {
 			box-shadow: none;

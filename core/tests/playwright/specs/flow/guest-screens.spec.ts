@@ -89,9 +89,10 @@ test('flows 02, 13, 15: G-19 the tab bar → Discover, Playlists and You, one ta
 	await expectScreen(page, 'G-19');
 	const nav = page.locator('[data-region="nav"]');
 	for (const [name, path, id] of [
-		[en.nav.playlists, '/playlists', 'G-12'],
+		// ENC-NGSH-001: Room · Search · You.
+		[en.nav.search, '/search', 'G-06'],
 		[en.nav.you, '/you', 'G-29'],
-		[en.nav.discover, '/', 'G-05']
+		[en.nav.room, '/', 'G-05']
 	] as const)
 		await test.step(`the tab bar → ${name}`, async () => {
 			await nav.getByRole('link', { name, exact: true }).click();

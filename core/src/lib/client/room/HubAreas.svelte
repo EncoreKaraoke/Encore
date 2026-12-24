@@ -1,8 +1,7 @@
 <!-- C-01 §4 area list on the hub: The party, The TV, Tonight's moments and The box, as C13 settings rows with
   their helpers and values. A locked area shows "Locked" and still opens (its page shows the C-24 plate); Show the
   night plays T-11 on the TV between songs (D-17); End the night asks first (H-09); either says it's locked (C-24). Feature a crate opens H-10's sheet over /room (a shallow entry),
-  or C-24 when crates are locked. The box's one row, The box's admin, opens G-36's admin door over /room. In the split
-  view RoomAreas is the list, so only Tonight's moments show here. -->
+  or C-24 when crates are locked. The box's one row, The box's admin, opens G-36's admin door over /room. -->
 <script module lang="ts">
 	// vite.config.ts `define`: true in dev and fixture builds only.
 	declare const __ENCORE_FIXTURES__: boolean | undefined;
@@ -36,7 +35,7 @@
 	import { endNight, lastSong, showNight } from './end-night';
 
 	const a = t.room.areas;
-	const groups = areaGroups(false);
+	const groups = areaGroups();
 
 	const host = $derived(party.room?.host ?? null);
 	const hostName = $derived((host && party.people.get(host.by.singerId)?.firstName) || t.singer.host);
@@ -109,8 +108,7 @@
 </script>
 
 <div class="hub-areas" data-region="room-hub-areas">
-	<!-- No Host group: the host card above is the one Take host or Host controls (lean rule 5); the split view's area
-	  list keeps its Host row. -->
+	<!-- No Host group: the host card above is the one Take host or Host controls (lean rule 5). -->
 	{#each groups as g (g.id)}
 		<SettingsGroup title={g.title}>
 			{#each g.areas as area (area.href)}
@@ -181,7 +179,6 @@
 			/>
 		</SettingsGroup>
 	</div>
-	<!-- The split view's is RoomAreas', so this one hides there with the other groups. -->
 	<SettingsGroup title={a.group.box}>
 		<SettingsRow
 			label={t.you.help.adminLabel}

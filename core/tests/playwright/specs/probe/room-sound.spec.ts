@@ -145,14 +145,17 @@ test.describe('previewed', () => {
 		await expect(play).toHaveAccessibleDescription(/TV/);
 	});
 
-	test('C-03 §3: at 1280 the area list sits beside the page with Sound and output current', async ({ world }) => {
+	// AT-W-27 (ENC-NGW-001): the canvas opens the page in its centre column, one page with Back; no split list.
+	test('C-03 §3, AT-W-27: at 1280 Sound and output opens in the centre column, with Back and no area list', async ({
+		world
+	}) => {
 		await world.openTv();
 		const sam = await world.openPhone('Sam');
 		await openSound(sam);
 		await sam.setViewportSize({ width: 1280, height: 800 });
-		const areas = sam.locator(`${PAGE} [data-region="room-areas"]`);
-		await expect(areas).toBeVisible();
-		await expect(areas.locator('[aria-current="page"]')).toContainText('Sound and output');
-		await shot(sam, 'c03-split-1280');
+		await expect(sam.locator(`.enc-canvas ${PAGE}`)).toBeVisible();
+		await expect(sam.locator(`${PAGE} [data-region="room-areas"]`)).toBeHidden();
+		await expect(sam.locator('[data-region="room-head"]').getByRole('button', { name: 'Back' })).toBeVisible();
+		await shot(sam, 'c03-canvas-1280');
 	});
 });
