@@ -75,9 +75,9 @@ export const SEL = {
 	/** G-05 Discover's page, home for a joined phone. */
 	discover: '[data-region="discover"]',
 	/** Discover's search field, which is a door: a link to `/search` that looks like the field (C5); on the wide
-	 *  canvas, the top band's (ENC-NGW-001). */
-	searchDoor: '[data-region="discover-pin"] a.door, [data-region="top-band"] a.door',
-	/** G-06's search field, on `/search`. */
+	 *  canvas, the top band's field, whose focus opens Search in place (ENC-NGW-007). */
+	searchDoor: '[data-region="discover-pin"] a.door, [data-region="top-band"] input',
+	/** G-06's search field, on `/search`; on the canvas, the top band's. */
 	search: '[data-region="search-bar"] input',
 	/** G-06's Back: "Back" when it goes back in the app, else "Back to Discover" (#4990). */
 	searchBack:

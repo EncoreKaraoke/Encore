@@ -2,7 +2,7 @@
 // broadcast point today's events leave from, and applying them to the previous snapshot gives the next one
 // (tests/unit/server/realtime/room-diff.test.ts). Relative imports only: server.ts reaches this.
 
-import type { Delta, Now, PhoneCheers, PhoneRoom } from '../../contract/state';
+import type { Cheers, Delta, Now, PhoneCheers, PhoneRoom } from '../../contract/state';
 import { drifted } from './playhead-jump';
 
 /** Equal as JSON reads them, without building either string: stringifying both sides of every row for every socket
@@ -96,9 +96,11 @@ function changed<T extends object>(prev: T, next: T): Partial<T> | null {
 	return any ? out : null;
 }
 
-/** A phone's copy of the cheers (#4308): each burst's `kind` and `at`; only the TV's lane (T-04) names who. */
-export function phoneCheers(c: PhoneCheers): PhoneCheers {
-	return { ...c, recent: c.recent.map(({ kind, at }) => ({ kind, at })) };
+/** A phone's copy of the cheers (#4308): each burst's `kind` and `at`, and no one's own count (NEW-08); only the TV
+ *  (T-04) names who. */
+export function phoneCheers(c: PhoneCheers & Pick<Cheers, 'senders'>): PhoneCheers {
+	const { senders: _, ...rest } = c;
+	return { ...rest, recent: c.recent.map(({ kind, at }) => ({ kind, at })) };
 }
 
 /** A room-wide delta as one viewer reads it: `Turn.mine`, and a phone's cheers without who (#4308). */

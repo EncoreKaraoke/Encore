@@ -102,6 +102,12 @@
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve()'s path plus this URL's own query
 		if (screen === 'deck') void goto(`${resolve('/now/deck')}${page.url.search}`, { replaceState: true });
 	});
+	// ENC-NGW-004: on the wide canvas the band is the turn, so a /turn there (a link, a reload, a widened phone) is home's
+	// entry, the band showing the same screen. The query goes with it, as to On deck.
+	$effect(() => {
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve()'s path plus this URL's own query
+		if (layout.canvas) void goto(`${resolve('/')}${page.url.search}`, { replaceState: true });
+	});
 	// Wide, the side panel beside the bar (TurnSidePanel), loaded the first time it's wanted.
 	const wide = $derived(layout.size === 'wide');
 	const turnPanel = lazySheet('panel', () => import('$lib/client/drawer/TurnSidePanel.svelte'));

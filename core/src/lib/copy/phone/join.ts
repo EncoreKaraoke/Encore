@@ -273,6 +273,15 @@ export const cheer = {
 	fewerAria: 'Fewer reactions',
 	sent: (reaction: string) => `Sent: ${reaction}`,
 	nice: 'Nice!',
+	// NEW-01: Now's row and the Cheers picker (now.md, `cheers`).
+	rowAria: 'Cheer · your recent cheers',
+	moreCheers: 'More cheers',
+	pickerTitle: 'Cheers',
+	builtIn: 'Built-in',
+	emoji: 'Emoji',
+	searchEmoji: 'Search emoji',
+	stickersLater: 'Stickers · coming later',
+	sendEmoji: (emoji: string) => `Send ${emoji}`,
 	ripple: (count: number, names: string) => `${people(count)}${rippleRest(names)}`,
 	/** G-27 §3: the ripple in its two parts, the count bold ("**4 people** cheered · Jo just now"). */
 	rippleParts: (count: number, names: string) => [people(count), rippleRest(names)] as const,

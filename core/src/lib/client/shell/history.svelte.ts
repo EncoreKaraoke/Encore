@@ -40,8 +40,21 @@ export function closeSinging(): void {
 	void goto('/', { replaceState: true });
 }
 
-/** A sheet over the Singing overlay keeps its mark, so closing the sheet lands on the Singing sheet again. */
-const keepSinging = () => (page.state.singing ? { singing: true } : {});
+/** A sheet over the Singing overlay, or over Now in place (ENC-NGW-003), keeps its mark, so closing the sheet lands on
+ *  it again. */
+const keepSinging = () => ({
+	...(page.state.singing ? { singing: true } : {}),
+	...(page.state.nowv ? { nowv: true } : {})
+});
+
+/** ENC-NGW-003: the band's song or ⌃ grows Now over the canvas's centre column, a shallow entry on this same URL, so
+ *  Back, ✕ and Escape close it and the route never changes to `/turn`. */
+export const openNowInPlace = (): void => {
+	if (!page.state.nowv) pushState('', { nowv: true });
+};
+export const closeNowInPlace = (): void => {
+	if (page.state.nowv) history.back();
+};
 
 /** AR-32: a sheet over this page; `path` is its own URL, or '' for one with none. Back closes it. */
 export const openSheet = (path: string, sheet: string): void => pushState(path, { sheet, ...keepSinging() });
