@@ -52,7 +52,7 @@ test('AT-W-22: focus puts Recent and Searched tonight in place of the shelves; t
 	await expect(page.locator(`${SEARCH} [data-region="search-bar"]`)).toHaveCount(0);
 	await expect(page.locator('[data-region="discover"]')).toHaveCount(0);
 	const suggest = page.locator('[data-region="search-suggest"]');
-	await expect(suggest.locator('h2')).toHaveText([w.recent, w.tonight]);
+	await expect(suggest.locator('h2')).toHaveText([en.search.recent, en.search.tonight]);
 	await expect(suggest.locator('.chip')).toHaveText(['abba', 'queen', 'duets']);
 	await field(page).pressSequentially('abba', { delay: 50 });
 	await expect(page).toHaveURL(/\/search\?q=abba$/);

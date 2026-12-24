@@ -318,7 +318,7 @@
 		{:else if !run.q}
 			<div class="suggest" data-region="search-suggest">
 				{#if run.suggest.status === 'ok'}
-					{#each [{ head: canvas ? w.recent : s.recent, list: run.suggest.data.recent, icon: !canvas }, { head: canvas ? w.tonight : s.tonight, list: run.suggest.data.tonight, icon: false }] as g (g.head)}
+					{#each [{ head: s.recent, list: run.suggest.data.recent, icon: !canvas }, { head: s.tonight, list: run.suggest.data.tonight, icon: false }] as g (g.head)}
 						{#if g.list.length}
 							<section>
 								<h2 class="grp">{g.head}</h2>
