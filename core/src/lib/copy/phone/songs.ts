@@ -48,7 +48,6 @@ export const song = {
 	// ── ENC-NGF-005 flat song row (rules.md § Swipe to add, NG-059) ──
 	row: {
 		add: 'Add to the line',
-		swipe: 'Add',
 		inLine: 'In the line',
 		banned: 'Banned here'
 	},

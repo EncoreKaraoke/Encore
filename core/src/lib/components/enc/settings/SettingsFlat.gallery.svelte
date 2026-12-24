@@ -15,6 +15,12 @@
 	import SettingsPendingRow from './SettingsPendingRow.svelte';
 
 	const w = t.confirm.inRow;
+	const end = {
+		row: t.host.control.night.label,
+		ask: t.confirm.endNight.title,
+		keep: t.turn.singing.keepGoing,
+		act: w.endAct
+	};
 	const leave = w.leave("Maya's room");
 	let songs = $state(19);
 	let name = $state("Maya's room");
@@ -38,12 +44,17 @@
 				value: songs,
 				min: 1,
 				max: 20,
-				unlimited: { value: 0, label: w.noLimit },
+				unlimited: { value: 0, label: t.room.turns.limit.none },
 				onchange: async (n) => void (songs = n)
 			}}
 		/>
-		<SettingsFieldRow label={w.name} value={name} button={w.save} onsave={async (v) => void (name = v)} />
-		<SettingsFieldRow label={w.code} create={w.addScreen} button={w.add} onsave={async () => {}} />
+		<SettingsFieldRow
+			label={t.playlist.name.label}
+			value={name}
+			button={t.you.name.save}
+			onsave={async (v) => void (name = v)}
+		/>
+		<SettingsFieldRow label={w.code} create={t.room.addScreen.title} button={t.song.addLabel} onsave={async () => {}} />
 	</SettingsGroup>
 </div>
 <div data-state="pending">
@@ -53,22 +64,22 @@
 				label={w.asked('Maya')}
 				sub={w.takeIn}
 				until={until}
-				action={w.cancel}
+				action={t.state.cancel}
 				onaction={() => (asked = false)}
 			/>
 		{/if}
 		{#if askedSam}
-			<SettingsPendingRow label={w.askedHost('Sam')} action={w.undo} onaction={() => (askedSam = false)} />
+			<SettingsPendingRow label={w.askedHost('Sam')} action={t.toast.undo} onaction={() => (askedSam = false)} />
 		{/if}
 	</SettingsGroup>
 </div>
 <div data-state="confirm" data-done={done ?? undefined}>
 	<SettingsGroup flat>
 		<SettingsConfirmRow
-			label={w.end.row}
-			question={w.end.ask}
-			keep={w.end.keep}
-			act={w.end.act}
+			label={end.row}
+			question={end.ask}
+			keep={end.keep}
+			act={end.act}
 			onconfirm={async () => void (done = 'end')}
 		/>
 	</SettingsGroup>

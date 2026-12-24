@@ -16,7 +16,20 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => gallery?.stop());
 
-const w = t.confirm.inRow;
+// The gallery's words: the in-row ones, and those it reuses from other keys.
+const w = {
+	...t.confirm.inRow,
+	end: {
+		row: t.host.control.night.label,
+		ask: t.confirm.endNight.title,
+		keep: t.turn.singing.keepGoing,
+		act: t.confirm.inRow.endAct
+	},
+	noLimit: t.room.turns.limit.none,
+	name: t.playlist.name.label,
+	addScreen: t.room.addScreen.title,
+	undo: t.toast.undo
+};
 const leave = w.leave("Maya's room");
 const KIT_MORE = t.settings.more(w.songsInQueue);
 const KIT_LESS = t.settings.less(w.songsInQueue);

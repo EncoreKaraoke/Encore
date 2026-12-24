@@ -23,7 +23,7 @@ export const SLOT_WORDS: SlotWords = { ...t.join.colour, taken: t.you.name.slotT
 export const KIT_WORDS: KitWords = {
 	sheet: { close: t.state.close, dragClose: t.state.dragClose, offline: t.state.conn.chip },
 	pushPage: { back: t.nav.back },
-	songRow: { ...t.song.row, more: t.song.more },
+	songRow: { ...t.song.row, swipe: t.song.addLabel, more: t.song.more },
 	confirm: {
 		cancel: t.state.cancel,
 		couldntSave: t.state.couldntSave,

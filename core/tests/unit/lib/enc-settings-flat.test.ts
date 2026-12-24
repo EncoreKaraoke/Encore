@@ -28,7 +28,23 @@ const Field = await load('SettingsFieldRow');
 const Pending = await load('SettingsPendingRow');
 const draw = (part: Component<Record<string, unknown>>, props: Record<string, unknown>) =>
 	render(part, { props, context: kitWordsContext(KIT_WORDS) }).body.replace(/<!--[\s\S]*?-->/g, '');
-const w = t.confirm.inRow;
+// The in-row words, and those the rows reuse from other keys.
+const w = {
+	...t.confirm.inRow,
+	end: {
+		row: t.host.control.night.label,
+		ask: t.confirm.endNight.title,
+		keep: t.turn.singing.keepGoing,
+		act: t.confirm.inRow.endAct
+	},
+	noLimit: t.room.turns.limit.none,
+	name: t.playlist.name.label,
+	save: t.you.name.save,
+	addScreen: t.room.addScreen.title,
+	add: t.song.addLabel,
+	cancel: t.state.cancel,
+	undo: t.toast.undo
+};
 const buttons = (html: string) => html.match(/<button[^>]*>/g) ?? [];
 
 const songs = (value: number) => ({
