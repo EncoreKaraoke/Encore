@@ -4,10 +4,11 @@
   units, so the words scale with the picture. `overlay` draws what a page adds to the picture,
   `aria-hidden` with it: its items sit in a row under the lines, and an absolute one is placed against the picture
   (C-06: the Next and QR pills in the row; the cheers pill and the progress bar absolute).
+  `behind` (ENC-NGSET-004) draws what is behind the words with C-05's washes; without it, the TV's own picture.
   shortcut: C-05 draws its own small pictures in PicturePicker rather than here. -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import type { TvLyricsSettings } from '$lib/party/phone-view';
+	import type { TvBehind, TvLyricsSettings } from '$lib/party/phone-view';
 	import type { PersonView } from '$lib/party/types';
 	import { t } from '$lib/copy';
 	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
@@ -19,9 +20,11 @@
 		singer,
 		overlay,
 		at = 1,
-		sung
+		sung,
+		behind
 	}: {
 		lyr: TvLyricsSettings;
+		behind?: TvBehind;
 		singer: PersonView | null;
 		overlay?: Snippet;
 		/** Which line is being sung, and how much of it (`sungSplit`'s share). */
@@ -44,8 +47,14 @@
 	class="tvbig sz-{lyr.size} ft-{lyr.font}"
 	style:--c={singer ? slotColour(singer.slot) : 'var(--enc-color-accent-add)'}
 	data-style={lyr.style}
+	data-behind={behind}
 >
 	<figcaption class="vh">{t.room.tvPreview.caption}</figcaption>
+	{#if behind === 'viz'}
+		<span class="viz" aria-hidden="true"
+			>{#each [30, 60, 45, 75, 40] as h, k (k)}<i style:height="{h}%"></i>{/each}</span
+		>
+	{/if}
 	<!-- Decorative, as the lines are: the caption names the figure (#5127). -->
 	{#if singer}<span class="who" aria-hidden="true"><SingerChip person={singer} size="sm" truncate /></span>{/if}
 	<div class="lines" aria-hidden="true">
@@ -84,7 +93,36 @@
 	:global(html[data-phase='late']) .tvbig {
 		background: var(--enc-pattern-tv-picture-late);
 	}
+	/* C-05's washes: the song's colours, or the night's one colour; the visualizer keeps the picture, bars at its foot. */
+	.tvbig[data-behind='beat'] {
+		background: var(--enc-pattern-look-beat);
+	}
+	.tvbig[data-behind='one'] {
+		background: var(--enc-pattern-look-one);
+	}
+	.viz {
+		position: absolute;
+		inset: 45% 0 0;
+		display: flex;
+		align-items: flex-end;
+		gap: 1cqi;
+		padding: 0 3cqi;
+		opacity: var(--enc-opacity-faint);
+	}
+	.viz i {
+		flex: 1;
+		border-radius: var(--enc-radius-xs) var(--enc-radius-xs) 0 0;
+		background: var(--enc-color-sign-cyan-dim);
+	}
+	.viz i:nth-child(2) {
+		background: var(--enc-color-sign-pink-dim);
+	}
+	.viz i:nth-child(4) {
+		background: var(--enc-color-sign-orange-dim);
+	}
+	/* Positioned, so the words paint over the visualizer's bars. */
 	.lines {
+		position: relative;
 		grid-row: 2;
 		display: grid;
 		gap: 1.5cqi;

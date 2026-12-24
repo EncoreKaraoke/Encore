@@ -1,9 +1,9 @@
 // ENC-QA-015 (#2156), flow 14 · Host crates (EncoreUI-Assets flows/14-host-crates.md), on a real build, one test per
-// branch of the diagrams, each step on the screen it names (C-12, C-13, C-14, H-10, G-05, G-08, T-10) with its copy,
+// branch of the diagrams, each step on the screen it names (C-12, C-13, C-14, G-05, G-08, T-10) with its copy,
 // on a 390 phone and a 1280 laptop. Crates are the room's, kept by the server, so this is a real room, not a fixture
 // moment; each action's request is asserted whole. The diagram's words predate the screen specs: the copy is en.ts's.
-// The host's "⋯ Feature a crate" is /room's Tonight's moments row (H-10 §3 (b)); H-10's empty Make a crate opens C-12's
-// starters. The diagram's "drag a handle" is ⋯ Move down here; the grip drag is C6's own (LineRow). Not built yet:
+// H-10's sheet over /room went with C-01 (ENC-NGSET-003): the editor's Featured switch features a crate, and Room
+// settings' Crates row opens C-12's starters on a first night. The diagram's "drag a handle" is ⋯ Move down here; the grip drag is C6's own (LineRow). Not built yet:
 // T-10's "Sam's taking it" flip.
 import type { Page, Request } from '@playwright/test';
 import { test, expect, expectScreen } from '../../world/flow-room';
@@ -21,7 +21,6 @@ const SIZES = [
 const SONGS = ['caroline', 'prayer', 'bohemian'];
 const k = en.room.crateEdit;
 const a = en.room.addSongs;
-const f = en.crate.feature;
 
 type Song = { id: string; title: string };
 type Room = { alex: Page; sam: Page; songs: Song[] };
@@ -266,38 +265,9 @@ for (const size of SIZES)
 			await expect(tv.locator('[data-screen="T-10"]')).toContainText(tvEn.tv.t10.kicker('Alex'));
 		});
 
-		test(`flow 14 · mid-party: Feature a crate → the sheet with ready counts → Belters, toast with Undo, on the TV (${size.name})`, async ({
-			world
-		}) => {
-			test.setTimeout(240_000);
-			const { alex, sam, songs } = await hostRoom(world, size);
-			const tv = await world.openTv();
-			const id = await crate(
-				alex,
-				'Belters',
-				songs.map((s) => s.id)
-			);
-			await crate(alex, 'Few', [songs[0]!.id]);
-			await alex.goto('/room');
-			await alex.getByRole('link', { name: new RegExp(`^${en.crate.feature.title}`) }).click();
-			await expectScreen(alex, 'H-10');
-			const sheet = alex.getByRole('dialog', { name: f.title });
-			await expect(sheet).toContainText(f.none);
-			const tile = (name: string) => sheet.getByRole('button', { name: new RegExp(`^${name}`) });
-			await expect(tile('Belters')).toContainText(f.ready(3));
-			await expect(tile('Few')).toContainText(f.needs3);
-			await expect(tile('Few')).toBeDisabled();
-			expect(await sent(alex, 'PUT', '/api/room/featured-crate', () => tile('Belters').click())).toEqual({
-				crateId: id
-			});
-			await expect(toast(alex).getByText(en.toast.crateFeatured('Belters'), { exact: true })).toBeVisible();
-			await expect(alex.getByRole('button', { name: 'Undo' }).last()).toBeVisible();
-			await sam.goto('/');
-			await expect(sam.locator('[data-shelf]').first()).toHaveAttribute('data-shelf', 'featured-crate');
-			await expectScreen(tv, 'T-10');
-		});
-
-		test(`flow 14 · mid-party with no crates → No crates yet → Make a crate → a starter in the editor (${size.name})`, async ({
+		// ENC-NGSET-003: Feature a crate's sheet went with C-01; the editor's Featured switch (above) and Discover's
+		// shelf menu (probe/shelf-menu.spec.ts) feature a crate. A first night's Crates row reads Pick some.
+		test(`flow 14 · mid-party with no crates → Room settings' Crates reads Pick some → a starter in the editor (${size.name})`, async ({
 			world
 		}) => {
 			test.setTimeout(120_000);
@@ -305,13 +275,13 @@ for (const size of SIZES)
 			await world.becomeHost(alex);
 			await alex.setViewportSize(size);
 			await alex.goto('/room');
-			await alex.getByRole('link', { name: new RegExp(`^${en.crate.feature.title}`) }).click();
-			await expectScreen(alex, 'H-10');
-			const sheet = alex.getByRole('dialog', { name: f.title });
-			await expect(sheet.getByRole('heading', { name: en.crates.empty.title })).toBeVisible();
+			const crates = alex
+				.locator('[data-region="room-group"]')
+				.getByRole('link', { name: new RegExp(`^${en.host.control.crates.label}`) });
+			await expect(crates).toContainText(en.room.hub.pickSome);
 
-			// Make a crate → C-12's starters → one tap makes it and opens the editor.
-			await sheet.getByRole('link', { name: f.make }).click();
+			// Crates → C-12's starters → one tap makes it and opens the editor.
+			await crates.click();
 			await expectScreen(alex, 'C-12');
 			const starter = alex.locator('[data-region="crate-starters"]').getByRole('button').filter({ hasText: 'Warm-up' });
 			expect(await sent(alex, 'POST', '/api/room/crates', () => starter.click())).toEqual({ name: 'Warm-up' });

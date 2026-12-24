@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { sql } from 'drizzle-orm';
-import { migratedDb } from '$lib/server/db/test-db';
+import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { ADMIN_COOKIE, HostKey } from '$lib/server/host-key';
 import { KeySessions } from '$lib/server/admin/key-sessions-repository';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
@@ -152,7 +152,8 @@ test('#2575: a joined guest gets 403 admin_only on every box route, and nothing 
 test('rules: GET is Rules; `upgrade` is the profile’s stems.autoUpgrade, saved through the profile', async () => {
 	const { app, admin } = install();
 	expect(await data(await rules.GET(event('/api/admin/rules', admin)))).toMatchObject({
-		perSinger: 3,
+		perSinger: 10,
+		floor: 10,
 		maxPhones: 20,
 		maxPhonesFromEnv: false,
 		upgrade: true, // on by default, Mel-Band Kim after htdemucs (#6015)
@@ -162,6 +163,30 @@ test('rules: GET is Rules; `upgrade` is the profile’s stems.autoUpgrade, saved
 	expect(await data(res)).toMatchObject({ upgrade: false, perSinger: 0 });
 	expect(app.settings.getProfile().stems.autoUpgrade).toBe(false);
 	expect(app.settings.getGlobal().maxProcessesPerSinger).toBe(0);
+});
+
+test('AT-SET-03 (ENC-NGSET-001): Processing at once below the room’s Songs in queue is 409 below_queue_limit, nothing saved', async () => {
+	const { app, admin, published } = install();
+	const put = (perSinger: number) => rules.PUT(event('/api/admin/rules', admin, 'PUT', { perSinger }));
+	// Defaults: both 10. 5 is under the room's 10.
+	const refused = await put(5);
+	expect(refused.status).toBe(409);
+	expect(await refused.json()).toMatchObject({ code: 'below_queue_limit', detail: { floor: '10' } });
+	expect(app.settings.getGlobal().maxProcessesPerSinger).toBe(10);
+	expect(published).toHaveLength(0);
+	// At the floor, above it and No limit (0) all save.
+	for (const ok of [10, 14, 0]) expect((await put(ok)).status).toBe(200);
+	// While the room's Songs in queue is No limit, Processing at once must be No limit too: any cap is refused.
+	seedRows(app.db, { rooms: ['room-1'] });
+	app.settings.setRoom({ songsPerGuest: null }, 'room-1');
+	expect(await data(await rules.GET(event('/api/admin/rules', admin)))).toMatchObject({ floor: null, perSinger: 0 });
+	for (const capped of [20, 5]) {
+		const res = await put(capped);
+		expect(res.status).toBe(409);
+		expect(await res.json()).toMatchObject({ code: 'below_queue_limit', detail: { floor: 'none' } });
+	}
+	expect(app.settings.getGlobal().maxProcessesPerSinger).toBe(0);
+	expect((await put(0)).status).toBe(200);
 });
 
 test('#5458: a global write SQLite refuses leaves the profile unchanged, with no put-back to fail as well', async () => {

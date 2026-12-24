@@ -37,8 +37,8 @@
 			control={{ kind: 'navigate', href: '#settings', value: w.noneYet, fix: true }}
 		/>
 		<SettingsRow
-			label={w.songsInQueue}
-			helper={w.perPerson}
+			label={t.room.turns.limit.label}
+			helper={t.room.turns.limit.hint}
 			control={{
 				kind: 'stepper',
 				value: songs,

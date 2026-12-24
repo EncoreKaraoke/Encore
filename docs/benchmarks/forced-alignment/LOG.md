@@ -10283,3 +10283,67 @@ cases publish the same onset digest as the control, and all 460 wrong texts are 
 (95.26%) and 8 (run before the #6101 fix above). Per song, Kim is still worse than htdemucs on 5 songs by 1
 to 2 lines, so #6082 is parked (#6082).
 
+## rap-god: a sheet on another clock (#6159) (2026-12-24)
+
+On the CPU core-28 set, rap-god's LRCLIB 29440 sheet scored 36 of 148 lines within ±500 ms, median +0.71 s. Its
+error was not a constant: by quarter it read +0.47, +0.58, +0.82, +1.09 s, a line of +0.31 s + 2.33 ms/s, and
+98.6% of lines sat within ±500 ms of that line. Blind mode, where no sheet times reach the job, drifts the same.
+The mix-vs-stem envelope lag is 0 in every quarter, and denser lines are not worse. Readings that use no decode
+side with the engine. The stem is silent until 1.50 s, where the sheet says 1.00 s and the engine 1.53 s, and
+vocals run on to 361 s. The 5 distinct LRCLIB sheets agree with each other because they share a master that
+runs about 0.23% faster than this upload. Fast-rap controls show no comparable lag: humble +0.22, sicko +0.21,
+tricky +0.19, cream −0.15, lookatme −0.20 s.
+
+`scripts/reclock.py` re-clocks such a sheet from the stem alone. The offset comes from the first onset after
+silence, and the scale comes from a 0.998-1.004 band where the stem's energy rises at the re-clocked starts. A
+free fit aliases on continuous rap. The script refuses when the stem is not silent before the first line, or
+when the best scale sits on the band's edge.
+
+| song | offset | scale |
+| --- | --- | --- |
+| rap-god | +0.54 s | 1.0023 (the engine's own drift: 1.00233) |
+| hello | +0.30 s | 0.9991 (not re-clocked) |
+| shape-of-you | −0.04 s | 1.0005 (not re-clocked) |
+| bohemian-rhapsody | +0.08 s | 0.9998 (not re-clocked) |
+| never-be-alone, feel-my-heart | refused: no silence before the first line | |
+
+Only rap-god is re-clocked, and the map is recorded in its `source.json`. Against it, rap-god scores 137 of 148
+lines within ±500 ms, worst −0.75 s. Main's core-28 on CPU, claim mode, with that truth: **96.50%** (1378 of
+1428), 2 lines over 2 s, worst never-be-alone L0 +3.88 s, which is the next section.
+
+## A re-decode past its unsung claim (#6159) (2026-12-24)
+
+never-be-alone's L0 and L4 are the echo line '(Ooh!)'. The vocal stem holds no speech over either claim
+(68.65-72.12 s, 83.05-86.58 s). R2's window decode ran on to the next shout (72.53 s, 86.89 s) and scored well
+there, so the adoption test (stuck at the window's edge, or 0.5 below the median score) did not fire. §4's
+re-opening refused the 3.9 s move for its size, so the decode published. Both arms were run on core-28 and the
+#6113 set (66 songs), claim mode, CPU, on the same code with only the arm switched:
+
+| arm | core-28 within ±500 ms | core-28 over 2 s | #6113 set over 2 s | #6113 wrecks |
+| --- | --- | --- | --- | --- |
+| main | 96.50% of 1428 | 2 | 532 | 12 |
+| (a) publish the claim's span | 96.78% of 1428 | 0 | 531 | the same 12 |
+| (b) leave it untimed | 96.77% of 1426 | 0 | **530** | the same 12 |
+
+Three songs move, the same in both arms:
+- never-be-alone: 30/35 → 34/35 (a), 32/33 (b); 0 lines over 2 s in both.
+- wc-rap-lookatme: one line at 3.18 s → 0 lines over 2 s.
+- wc-hi-tumhiho: already a wreck. It flips from LINE_SYNC to the word document, at 15 lines over 2 s in (a) and 14 in (b). Its worst line goes 2.56 → 2.81 s.
+
+(b) ships, as the arm with fewer lines over 2 s and no new wreck, and `lost-kept` is its control. The shipped
+rule also requires the decode to start at or after the claim's END, so a merged cue sung inside its own span is
+untouched (the size-refusal test). On the three changed songs it reproduces arm (b)'s documents byte for byte,
+and it fires on no line the arm did not. Core-28 with it: 96.77%, 0 lines over 2 s, worst feel-my-heart L21
+−1.19 s.
+
+**Review round: tumhiho's flip was a regression.** wc-hi-tumhiho's lost line [32] was also the attempt's one
+out-of-order start. Untimed, it cleared the degrade: the attempt published words with 30 lines graded high, 10
+of them over 2 s, where main shows line sync with none high. A lost line now stays timed when it is out of order
+in a trial of the same clamp with the lost lines in, which is the document `decide` reads (`keep_ordered`).
+Judged before the clamp instead, the guard also kept never-be-alone's L0, which the clamp puts back in order,
+and core-28 went back to 1 line over 2 s. Kept through the real clamp, L4's decode pushed L5 later (2 lines left
+the 500 ms window). The shipped form untimes before the real clamp:
+- core-28: byte-identical to arm (b) on all 28 songs (96.77%, 0 lines over 2 s);
+- #6113 set: wc-hi-tumhiho back at LINE_SYNC with main's document, byte for byte; wc-rap-lookatme the only song
+  that changes against main (0 lines over 2 s). 65.59% within 500 ms, 531 lines over 2 s, the same 12 wrecks.
+

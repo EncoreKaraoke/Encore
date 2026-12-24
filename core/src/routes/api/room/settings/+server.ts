@@ -1,6 +1,7 @@
 // D-43, D-44: GET /api/room/settings -> ApiOk<RoomSettings> (joined); PUT { patch } -> ApiOk<RoomSettings>, every row
 // saved on change, and the TV look's groups merged a field at a time. The rules are `saveRoomSettings`'s: a key that
-// is not writable, or a value out of range, is refused `400 bad_request` with `detail.field` and nothing is written.
+// is not writable, or a value out of range, is refused `400 bad_request` with `detail.field` and nothing is written; a
+// `songsPerGuest` over the box's Processing at once is `409 below_queue_limit` with `detail.cap` (NG-071).
 // See docs/SERVER.md#settings-scopes.
 import type { RequestHandler } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
@@ -25,7 +26,7 @@ function writesOf(app: object): AddressBucket {
 export const GET: RequestHandler = async ({ locals }) => {
 	const app = getApp();
 	if (!locals.caller.singer) return apiError(401, 'not_joined');
-	return apiOk(toRoomSettings(app.settings.getRoom(app.activeRoomId)));
+	return apiOk(toRoomSettings(app.settings.getRoom(app.activeRoomId), app.settings.getGlobal().maxProcessesPerSinger));
 };
 
 export const PUT: RequestHandler = async ({ request, locals }) => {

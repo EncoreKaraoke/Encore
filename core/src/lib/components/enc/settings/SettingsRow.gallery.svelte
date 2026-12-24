@@ -84,7 +84,7 @@
 			<SettingsRow
 				label={t.room.checks.heading}
 				icon={Host}
-				control={{ kind: 'navigate', href: at, tag: { variant: 'warn', label: t.you.home.toFix(2) } }}
+				control={{ kind: 'navigate', href: at, tag: { variant: 'warn', label: t.room.sheet.toFix(2) } }}
 			/>
 			<SettingsRow
 				label={r.turns.grace.label}

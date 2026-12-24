@@ -88,15 +88,15 @@ test('D-46 each route writes its own fields, broadcasts, and answers its own sha
 	expect(info.options).toContainEqual(
 		expect.objectContaining({ origin: 'http://192.168.1.20:3000', kind: expect.any(String) })
 	);
-	const rules = await putRules(event('/api/admin/rules', admin, { perSinger: 3 }));
+	const rules = await putRules(event('/api/admin/rules', admin, { perSinger: 12 }));
 	expect(rules.status).toBe(200);
 	expect(((await rules.json()) as { data: unknown }).data).toMatchObject({
-		perSinger: 3,
+		perSinger: 12,
 		maxPhones: 20,
 		maxPhonesFromEnv: false,
 		upgrade: true
 	});
-	expect(app.settings.getGlobal()).toMatchObject({ joinOrigin: 'http://192.168.1.20:3000', maxProcessesPerSinger: 3 });
+	expect(app.settings.getGlobal()).toMatchObject({ joinOrigin: 'http://192.168.1.20:3000', maxProcessesPerSinger: 12 });
 	expect(published).toHaveLength(2);
 	expect(published.every((e) => (e as { type: string }).type === 'settings:changed')).toBe(true);
 });
@@ -147,7 +147,7 @@ test('D-46, R7: with ENCORE_MAX_PHONES set, maxPhones is read-only (403 forbidde
 		expect(refused.status).toBe(403);
 		expect(await refused.json()).toMatchObject({ code: 'forbidden', detail: { env: 'ENCORE_MAX_PHONES' } });
 		expect(app.settings.getGlobal().maxPhones).toBe(20);
-		const other = await putRules(event('/api/admin/rules', admin, { perSinger: 2 }));
+		const other = await putRules(event('/api/admin/rules', admin, { perSinger: 15 }));
 		expect(((await other.json()) as { data: unknown }).data).toMatchObject({ maxPhones: 12, maxPhonesFromEnv: true });
 		delete process.env.ENCORE_MAX_PHONES;
 		expect((await putRules(event('/api/admin/rules', admin, { maxPhones: 8 }))).status).toBe(200);

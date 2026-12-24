@@ -169,7 +169,8 @@ export const confirm = {
 		yes: 'Stop being host'
 	},
 	// ENC-NGSET-002's in-row confirms and waits (settings.md §5), asked in the row with no sheet (NG-069). Words
-	// that already have a key (End the night, Cancel, Undo, No limit, Name, Save, Add a screen, Add) reuse it.
+	// that already have a key (End the night, Cancel, Undo, Songs in queue, per person, No limit, Name, Save, Add a
+	// screen, Add) reuse it.
 	inRow: {
 		endAct: 'End',
 		leave: (room: string) => ({ row: `Leave ${room}`, ask: `Leave ${room}?`, keep: 'Stay', act: 'Leave' }),
@@ -177,8 +178,6 @@ export const confirm = {
 		asked: (host: string) => `Asked ${host}`,
 		takeIn: (left: string) => `You can take it in ${left}`,
 		askedHost: (name: string) => `Asked ${name} to host`,
-		perPerson: 'per person',
-		songsInQueue: 'Songs in queue',
 		noneYet: 'None yet',
 		code: 'Code'
 	}

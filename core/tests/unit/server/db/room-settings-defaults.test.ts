@@ -19,8 +19,8 @@
 // default at all, which reads back as `undefined` — the same absence, spelled two ways, so it is treated as
 // agreement rather than special-cased away.
 import { test, expect } from 'bun:test';
-import { roomSettings } from '$lib/server/db/schema';
-import { DEFAULT_ROOM_SETTINGS } from '$lib/contract';
+import { globalSettings, roomSettings } from '$lib/server/db/schema';
+import { DEFAULT_GLOBAL_SETTINGS, DEFAULT_ROOM_SETTINGS } from '$lib/contract';
 
 /** Drizzle's column builders expose the declared default on the built column; untyped, so narrowed here. */
 type Col = { name: string; default?: unknown; hasDefault?: boolean };
@@ -63,7 +63,8 @@ test("D-43 (03 §3): the baseline carries D-43's columns and its two changed def
 	const sql = await Bun.file(new URL('../../../../drizzle/0000_baseline.sql', import.meta.url)).text();
 	const table = sql.slice(sql.indexOf('CREATE TABLE `room_settings`'));
 	for (const line of [
-		'`songs_per_guest` integer DEFAULT 3,',
+		// NG-073: Songs in queue defaults to 10.
+		'`songs_per_guest` integer DEFAULT 10,',
 		"`audio_output` text DEFAULT 'tv' NOT NULL",
 		'`phase_peak_at` integer DEFAULT 1320 NOT NULL',
 		'`phase_late_at` integer DEFAULT 1470 NOT NULL',
@@ -74,4 +75,14 @@ test("D-43 (03 §3): the baseline carries D-43's columns and its two changed def
 		expect(table.slice(0, table.indexOf(');')), line).toContain(line);
 	// #5816: nothing plays a song intro (#3564), so its column is gone.
 	expect(table.slice(0, table.indexOf(');'))).not.toContain('song_intro');
+});
+
+test('AT-SET-01 (ENC-NGSET-001): a new room has Songs in queue 10 and a fresh box Processing at once 10, column and contract', async () => {
+	expect(DEFAULT_ROOM_SETTINGS.songsPerGuest).toBe(10);
+	expect(DEFAULT_GLOBAL_SETTINGS.maxProcessesPerSinger).toBe(10);
+	const global = globalSettings as unknown as Record<string, Col | undefined>;
+	expect(global.maxProcessesPerSinger?.default).toBe(DEFAULT_GLOBAL_SETTINGS.maxProcessesPerSinger);
+	const sql = await Bun.file(new URL('../../../../drizzle/0000_baseline.sql', import.meta.url)).text();
+	const table = sql.slice(sql.indexOf('CREATE TABLE `global_settings`'));
+	expect(table.slice(0, table.indexOf(');'))).toContain('`max_processes_per_singer` integer DEFAULT 10 NOT NULL');
 });

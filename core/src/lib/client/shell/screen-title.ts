@@ -31,6 +31,7 @@ const TITLES: Record<string, () => string> = {
 	'/(client)/room/screens/add': () => t.room.addScreen.title,
 	'/(client)/room/sound': () => t.room.areas.sound,
 	'/(client)/room/turns': () => t.room.turns.title,
+	'/(client)/room/tv': () => t.room.hub.tvSound,
 	'/(client)/room/tv/behind': () => t.room.behind.title,
 	'/(client)/room/tv/lyrics': () => t.room.areas.lyrics,
 	'/(client)/room/tv/screen': () => t.room.areas.onScreen,

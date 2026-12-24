@@ -200,11 +200,13 @@ test.describe('Storage is low', () => {
 		const { needsYou } = await adminHome(world, browser);
 		await expect(needsYou).toContainText(needs.storage.title, { timeout: 30_000 });
 		const sam = await world.openPhone('Sam');
-		await sam.goto('/room');
-		await expectScreen(sam, 'H-04');
-		await expect(sam.locator('[data-region="checks"] [data-check="space"]')).toHaveAttribute('data-look', 'not-ready', {
-			timeout: 30_000
-		});
+		// ENC-NGSET-003 took Ready for tonight off Room settings: the phone's own read of the checks says it.
+		const space = async () => {
+			const res = await sam.request.get('/api/room/checks');
+			return ((await res.json()) as { data: { id: string; state: string }[] }).data.find((c) => c.id === 'space')
+				?.state;
+		};
+		await expect.poll(space, { timeout: 30_000 }).toBe('not-ready');
 		await expect(tv.locator('[data-tv-root]')).toContainText('The box is nearly full', { timeout: 30_000 });
 	});
 

@@ -122,7 +122,7 @@ HAND_SETTINGS = (
     "roformerDevice",
 )
 
-#: Every alignment arm `ENCORE_ALIGN_EXPERIMENTS` may switch on (`Config.align_experiments`); twelve of these
+#: Each alignment arm `ENCORE_ALIGN_EXPERIMENTS` may switch on (`Config.align_experiments`); thirteen of these
 #: names are default-ON features' controls. What each switches, why it is off and what retiring a name costs:
 #: docs/arch/04-alignment.md §14, with the numbers in docs/benchmarks/forced-alignment/README.md.
 ALIGN_EXPERIMENTS = (
@@ -161,6 +161,7 @@ ALIGN_EXPERIMENTS = (
     "zh-simplify",
     "mms-roman",
     "nonlatin-unrouted",
+    "lost-kept",
 )
 
 #: The torch devices `ENCORE_DEVICE` may name (lowered first): ROCm cards answer as `cuda`.

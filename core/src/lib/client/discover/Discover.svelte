@@ -28,6 +28,7 @@
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
 	import SearchField from '$lib/components/enc/search/SearchField.svelte';
 	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
+	import type { PersonView } from '$lib/party/types';
 	import Shelf from '$lib/components/enc/shelf/Shelf.svelte';
 	import ShelfError from '$lib/components/enc/shelf/ShelfError.svelte';
 	import { layout } from '$lib/client/layout.svelte';
@@ -38,6 +39,7 @@
 	import Restart from '$lib/components/enc/icons/Restart.svelte';
 	import Star from '$lib/components/enc/icons/Star.svelte';
 	import More from '$lib/components/enc/icons/More.svelte';
+	import Settings from '$lib/components/enc/icons/Settings.svelte';
 	import { featureCrate } from '$lib/client/crate/feature';
 	import { openLocked } from '$lib/client/host/locked.svelte';
 	import ShelfMenu from './ShelfMenu.svelte';
@@ -134,6 +136,23 @@
 	const banner = $derived(ownBanner());
 	const me = $derived(party.me ? party.personView(party.me.singerId) : null);
 	const name = $derived(me?.firstName || first.name || d.friend);
+	// Until the room arrives, an unseen chip with the page's name holds the avatar's box, so the ⚙ before it doesn't
+	// move on a cold load (p22). Only its width matters, so the rest is any person's.
+	const heldChip = $derived<PersonView | null>(
+		first.you === null
+			? null
+			: {
+					id: '',
+					name: first.you,
+					firstName: first.name ?? first.you,
+					slot: 1,
+					here: true,
+					away: false,
+					isHost: false,
+					joinedAt: '',
+					sungTonight: 0
+				}
+	);
 	// R5-11: who is singing is on the Now bar, so the line only counts the room.
 	const status = $derived(d.status(party.here.length));
 	const phase = $derived(party.room?.phase ?? first.phase);
@@ -309,11 +328,17 @@
 				ondoor={() => void goto(resolve('/search'))}
 			/>
 		</div>
+		<!-- ENC-NGSET-003 (AT-SET-08, AT-SET-11): the Room tab's ⚙ pushes Room settings, for the host and guests alike. -->
+		<a class="gear" href={resolve('/room')} data-push aria-label={t.room.hub.title}
+			><Settings aria-hidden="true" /><span class="gear-word">{t.nav.room}</span></a
+		>
 		{#if me}
 			<!-- ENC-NGSH-001 (AT-SH-02): the Room tab's avatar pushes Profile. -->
 			<a class="you" href={resolve('/profile')} data-push aria-label={t.nav.profile}>
 				<SingerChip person={me} size="md" />
 			</a>
+		{:else if heldChip}
+			<span class="you held" aria-hidden="true"><SingerChip person={heldChip} size="md" /></span>
 		{/if}
 	</div>
 
@@ -440,6 +465,20 @@
 		flex: 1;
 		min-width: 0;
 	}
+	/* The ⚙ Room door (the mock's `.ib`): icon and word, a tap high and at least a tap wide. */
+	.gear {
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		gap: var(--enc-space-2xs);
+		min-width: var(--enc-size-tap);
+		min-height: var(--enc-size-tap);
+		padding-inline: var(--enc-space-xs);
+		text-decoration: none;
+		color: inherit;
+		font-weight: var(--enc-font-weight-bold);
+	}
 	/* At least a tap wide too: at 320 the name hides and the avatar alone is under 44 (DS-05). */
 	.you {
 		display: inline-flex;
@@ -449,6 +488,9 @@
 		min-height: var(--enc-size-tap);
 		text-decoration: none;
 		color: inherit;
+	}
+	.held {
+		visibility: hidden;
 	}
 	/* The chip is the tap target's full height, its ring drawn round all 48 px (app.js's `.pin .singer` button). */
 	.you > :global(.chip) {
@@ -737,6 +779,7 @@
 		.nm,
 		.status,
 		.surp-word,
+		.gear-word,
 		.you :global(.name),
 		.bd :global([data-shelf] .cap) {
 			display: none;

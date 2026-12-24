@@ -36,7 +36,11 @@ only when its `flow` filter matches: `core/**` outside the design system, design
 parity tests and Markdown, or `ci.yml` itself. A push to main runs it always. A ready pull request also runs
 `core-flow`: the other flow specs its change reaches, by Playwright's `--only-changed` (the spec files it changes,
 and those whose imports reach a changed file), picked by `flow-select` (`core/scripts/flow-select.mjs`, #5765) in
-one or two shards. A change no flow spec imports, such as docs, runs none.
+one or two shards. A spec opens a page by URL rather than importing it, so flow-select also walks the app's client
+imports (#6175). A change that a page under `src/routes` imports selects every spec that names the page's URL: a
+`PlaylistPage.svelte` change reaches `/playlists`, so `13-playlists` runs. Layouts, the root page and server code
+are left to the import walk, `core-fuzz` and the nightly, since nearly every spec reaches them. A change no flow
+spec reaches, such as docs, runs none. Each merge-queue group runs the same selection against its base.
 
 ### Probes on GitHub
 

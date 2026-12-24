@@ -225,6 +225,9 @@ export const search = {
 	library: (n: number) => `Library · ${n}`,
 	onlineCount: (n: number) => `Online · ${n}`,
 	paused: 'Online search paused · songs here only',
+	// ── ENC-NGBE-002 · NEW-04 paging under the online rows (search.md §5) ──
+	loadMore: 'Load more',
+	end: "That's all",
 	menu: {
 		save: 'Save to a playlist',
 		// "Sing it with someone" is the duet sheet's own words, `t.duet.who.label`.

@@ -18,7 +18,9 @@ test.describe('previewed', () => {
 
 		await page.goto('/you');
 		const you = page.locator('[data-screen="G-29"]');
-		await clearOfNowBar(page, you.getByRole('link', { name: new RegExp(en.room.hub.title) }), 'Room settings');
+		// Room settings' row went with AT-SET-13; About you's Name row is You's first control now.
+		const name = you.locator('[data-region="group-about"]').getByRole('link', { name: new RegExp(en.you.name.title) });
+		await clearOfNowBar(page, name, 'Name');
 
 		await page.goto('/you/account');
 		const keep = page.locator('[data-screen="G-31"]').getByRole('switch', { name: en.you.account.keep });

@@ -427,7 +427,7 @@ export const globalSettings = sqliteTable('global_settings', {
 	// '' = not declared, falling back to ENCORE_PUBLIC_ORIGIN then the request. Stored rather than env-only, because the TV's own URL is often unreachable from a phone.
 	joinOrigin: text('join_origin').notNull().default(''),
 	// 0 = uncapped. Global, because the right number is a function of the worker fleet.
-	maxProcessesPerSinger: integer('max_processes_per_singer').notNull().default(3),
+	maxProcessesPerSinger: integer('max_processes_per_singer').notNull().default(10),
 	// D-18: most phones in one party, 0 = no cap; `ENCORE_MAX_PHONES` overrides it.
 	maxPhones: integer('max_phones').notNull().default(20),
 	// Proposal 31's "Save music videos": off, so nobody stores video they didn't ask for. Its switch and the worker's read land in PR 4.
@@ -441,7 +441,9 @@ export const globalSettings = sqliteTable('global_settings', {
 	// D-48: JSON `TvExtraState[]`, the box's TV extras; null, or a key missing from it, = that extra off.
 	tvExtras: text('tv_extras'),
 	// A-14 (#4899): the last https proxy address saved, kept once another is picked so it stays a choice; '' = none.
-	proxyOrigin: text('proxy_origin').notNull().default('')
+	proxyOrigin: text('proxy_origin').notNull().default(''),
+	// #6103: JSON `string[]`, the outside-list providers an admin turned on; null, or an id missing from it, = off.
+	listsOn: text('lists_on')
 });
 
 // Keyed by room, so multi-room is a row rather than a migration. The quality ceiling moved to `model_profile` (D-31).
@@ -509,8 +511,8 @@ export const roomSettings = sqliteTable('room_settings', {
 	autoStartSec: integer('auto_start_sec').notNull().default(5),
 	// #5161: how long the TV calls a singer with no Start before the song plays.
 	callWaitSec: integer('call_wait_sec').notNull().default(5),
-	// D-43: songs a guest may have waiting; null = No limit.
-	songsPerGuest: integer('songs_per_guest').default(3),
+	// D-43, NG-073: songs a guest may have waiting, 1-20; null = No limit.
+	songsPerGuest: integer('songs_per_guest').default(10),
 	audioOutput: text('audio_output', { enum: ['tv', 'soundbar', 'box'] })
 		.notNull()
 		.default('tv'),
@@ -950,6 +952,25 @@ export const searchLog = sqliteTable(
 		bySingerAt: index('search_log_singer_at_idx').on(t.singerId, t.at),
 		// `recent` by person, and merge and Delete me (#5423).
 		byPersonAt: index('search_log_person_at_idx').on(t.personId, t.at)
+	})
+);
+
+// #6103: what one YouTube Music lookup made of an outside list's track, so the same track is never looked up twice in
+// 30 days. Encore's own data, not a provider's: `track_key` is a SHA-256 of the track's normalised artist, title and
+// length bucket, so no provider's track names are copied to disk.
+// A library match is never stored (the library is checked first, every time). See docs/SERVER.md#outside-lists.
+export const trackMatches = sqliteTable(
+	'track_matches',
+	{
+		trackKey: text('track_key').primaryKey(),
+		state: text('state', { enum: ['matched', 'miss'] }).notNull(),
+		// Set with `matched`: the origin a song is made from, as `media.source` / `media.source_ref`.
+		source: text('source', { enum: ['youtube'] }),
+		sourceRef: text('source_ref'),
+		matchedAt: integer('matched_at').notNull()
+	},
+	(t) => ({
+		byMatchedAt: index('track_matches_matched_at_idx').on(t.matchedAt)
 	})
 );
 

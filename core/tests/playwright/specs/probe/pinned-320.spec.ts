@@ -20,8 +20,8 @@ const SCREENS: { id: string; path: string; sel?: string }[] = [
 	{ id: 'G-30-packed', path: '/you/name?at=packed', sel: '[data-screen="G-30"]' },
 	{ id: 'S-10', path: '/?at=theo&maker=off&state=cantmake' },
 	{ id: 'S-07', path: '/ended?at=finale&state=ended' },
-	{ id: 'H-03', path: '/room?at=theo&state=first', sel: '[data-screen="C-01"]' },
-	{ id: 'H-09', path: '/room?at=late&state=confirm-endnight', sel: SHEET },
+	// ENC-NGSET-003: Room settings for the host before the party (Start in Tonight); End the night asks in its row.
+	{ id: 'C-01', path: '/room?at=theo&state=first&host=me' },
 	{ id: 'G-10', path: '/song/valerie?at=arrive&state=joined', sel: SHEET },
 	{ id: 'G-10-last', path: '/song/hallelujah?at=late', sel: SHEET },
 	{ id: 'S-06', path: '/you?at=theo&state=confirm-leave', sel: SHEET }

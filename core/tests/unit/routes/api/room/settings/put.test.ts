@@ -61,7 +61,9 @@ test('GET: a new room has D-43 defaults; joined only', async () => {
 	expect(body).toMatchObject({
 		queueOrder: 'fair',
 		whoCanSkip: 'everyone',
-		songsPerGuest: 3,
+		// AT-SET-01 (ENC-NGSET-001): Songs in queue is 10, under a box cap of 10.
+		songsPerGuest: 10,
+		processCap: 10,
 		presenceGraceMinutes: 5,
 		audioOutput: 'tv',
 		guideLevelDefault: 0.35,
@@ -79,6 +81,8 @@ test('GET: a new room has D-43 defaults; joined only', async () => {
 
 test('PUT: each row saves on its own and answers the whole settings, with settings:changed for the room', async () => {
 	const { settings, published } = installApp();
+	// No limit needs an uncapped box (NG-071 (5)).
+	settings.setGlobal({ maxProcessesPerSinger: 0 });
 	expect(await data(await put({ patch: { songsPerGuest: null } }))).toMatchObject({ songsPerGuest: null });
 	const res = await put({ patch: { whoCanSkip: 'singer' } });
 	expect(res.status).toBe(200);
@@ -93,7 +97,13 @@ test('PUT: an unknown key, a read-only key, the ceiling or an out-of-range value
 		[{ noSuchSetting: 1 }, 'noSuchSetting'],
 		[{ queueOrder: 'fcfs' }, 'queueOrder'],
 		[{ maxQualityRank: 1 }, 'maxQualityRank'],
-		[{ songsPerGuest: 4 }, 'songsPerGuest'],
+		// NG-073: 1 to 20 or null.
+		[{ songsPerGuest: 0 }, 'songsPerGuest'],
+		[{ songsPerGuest: 21 }, 'songsPerGuest'],
+		[{ songsPerGuest: 2.5 }, 'songsPerGuest'],
+		[{ songsPerGuest: '5' }, 'songsPerGuest'],
+		// Read-only: the box's Processing at once.
+		[{ processCap: 0 }, 'processCap'],
 		[{ presenceGraceMinutes: 0 }, 'presenceGraceMinutes'],
 		[{ presenceGraceMinutes: 241 }, 'presenceGraceMinutes'],
 		[{ guideLevelDefault: 1.5 }, 'guideLevelDefault'],
@@ -117,6 +127,31 @@ test('PUT: an unknown key, a read-only key, the ceiling or an out-of-range value
 	// An empty patch names no control to check and changes nothing (#5036).
 	for (const body of [{ tvReactions: true }, { patch: [] }, { patch: 'x' }, { patch: {} }])
 		expect((await put(body)).status).toBe(400);
+});
+
+test('AT-SET-02 (ENC-NGSET-001): Songs in queue takes every whole number from 1 to 20 under an uncapped box', async () => {
+	const { settings } = installApp();
+	settings.setGlobal({ maxProcessesPerSinger: 0 });
+	for (let n = 1; n <= 20; n++)
+		expect(await data(await put({ patch: { songsPerGuest: n } }))).toMatchObject({ songsPerGuest: n });
+	expect(settings.getRoom(ROOM).songsPerGuest).toBe(20);
+});
+
+test('AT-SET-04, AT-SET-05: Songs in queue over Processing at once, or No limit under a cap, is 409; uncapped takes both', async () => {
+	const { settings, published } = installApp();
+	settings.setGlobal({ maxProcessesPerSinger: 12 });
+	expect(await data(await put({ patch: { songsPerGuest: 12 } }))).toMatchObject({ songsPerGuest: 12, processCap: 12 });
+	for (const songsPerGuest of [15, 13, null]) {
+		const res = await put({ patch: { songsPerGuest } });
+		expect(res.status, String(songsPerGuest)).toBe(409);
+		expect(await res.json()).toMatchObject({ code: 'below_queue_limit', detail: { cap: '12' } });
+	}
+	expect(settings.getRoom(ROOM).songsPerGuest).toBe(12);
+	expect(published.filter((e) => e.type === 'settings:changed')).toHaveLength(1);
+	// AT-SET-05: with Processing at once No limit, Songs in queue may be 20 or No limit too.
+	settings.setGlobal({ maxProcessesPerSinger: 0 });
+	for (const songsPerGuest of [20, null]) expect((await put({ patch: { songsPerGuest } })).status).toBe(200);
+	expect(await data(await GET({ cookies } as never))).toMatchObject({ songsPerGuest: null, processCap: 0 });
 });
 
 test('PUT: phaseLateAt must be after phasePeakAt, checked against the stored time too', async () => {

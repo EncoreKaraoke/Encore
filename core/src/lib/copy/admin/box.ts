@@ -233,8 +233,11 @@ export const rules = {
 	title: 'Song-making rules',
 	picking: {
 		title: 'Picking songs',
-		label: 'Songs per singer being made at once',
-		help: "Ready songs don't count",
+		label: 'Processing at once',
+		help: 'per person',
+		// NG-071 (5): the minus stops at the room's Songs in queue.
+		atLeast: (n: number) => `per person · at least ${n}, the room's Songs in queue`,
+		heldOpen: "per person · the room's Songs in queue has no limit",
 		noLimit: 'No limit'
 	},
 	rooms: {
