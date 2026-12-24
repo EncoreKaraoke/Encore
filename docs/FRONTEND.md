@@ -1629,9 +1629,11 @@ wide.md's r6 shots.
 - **Now in place** (`wide/NowInPlace.svelte`): the band's song, ⌃ or Guide pill grows Now over the centre column.
   The band goes and the Line stays. It is a shallow entry on the page's own URL (`openNowInPlace`, `page.state.nowv`),
   so Back, ✕ and Escape close it, focus goes back to the band's song, and the route never changes to `/turn`. It is
-  Now's own block (`PartyNowCard page ask`): Restart asks under the transport first, then Report lyrics. A sheet opened
-  over it keeps `nowv`, as one over Singing keeps `singing`. With the band at rest, the side panel's way in is a
-  drawer entry (a cold `/now`, or a phone drawer widened).
+  Now's own block (`PartyNowCard page ask`): your status under the byline in the band's words (`band-status.svelte.ts`,
+  from WideBand's `pill()`), Restart asks under the transport first, then Report a problem. A sheet opened over it
+  keeps `nowv`, as one over Singing keeps `singing`. A cold `/now` here is Now in place on its own entry over Discover
+  (`openNowInPlaceCold`), and closing it replaces the entry with home. With the band at rest, the side panel's way in
+  is a drawer entry (a cold `/line`, or a phone drawer widened).
 - **Room in the centre** (ENC-NGW-009, AT-W-26, `wide/RoomView.svelte`): the top band's Room is a link to
   `/room/here`, a centre page ("Room" and Back) with the code, "<room> · N here", the join QR and Share link (the
   share sheet, else the clipboard), who's here (People merges in: each row opens the person; no People rail), then

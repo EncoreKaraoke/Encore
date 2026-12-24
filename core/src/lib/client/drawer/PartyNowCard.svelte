@@ -40,8 +40,9 @@
 	import { Button } from '$lib/components/ui/button';
 
 	/** ENC-NGNOW-001: on Now, the card is the page's unboxed block with Key and Guide (ENC-NGNOW-002). `ask`: Now in
-	 *  place on the canvas (ENC-NGW-003), where Restart asks under the transport first. */
-	let { page: onNow = false, ask = false }: { page?: boolean; ask?: boolean } = $props();
+	 *  place on the canvas (ENC-NGW-003), where Restart asks under the transport first and `status` is your line under
+	 *  the byline. */
+	let { page: onNow = false, ask = false, status }: { page?: boolean; ask?: boolean; status?: string } = $props();
 
 	// One clock tick a second while visible, for the progress and the room's reaction window, on core's clock (#3586).
 	let nowMs = $state(party.serverNow());
@@ -327,6 +328,7 @@
 		recentCheers={party.me?.recentCheers}
 		oncheer={onNow ? sendCheer : undefined}
 		onmorecheers={onNow ? () => void goto(resolve('/now/cheers')) : undefined}
+		status={status}
 	/>
 </div>
 

@@ -167,8 +167,8 @@ test.describe('previewed', () => {
 	}) => {
 		const fay = await world.openPhone('Fay');
 		await fay.setViewportSize({ width: 1280, height: 800 });
-		// A cold `/now` opens the panel: the band's song grows Now in place instead (ENC-NGW-003).
-		await fay.goto('/now');
+		// A cold drawer entry opens the panel: the band's song and a cold `/now` grow Now in place (ENC-NGW-003, #6040).
+		await fay.goto('/now/deck');
 		const panel = fay.locator('aside[data-region="side-panel"]');
 		await expect(panel).toBeVisible();
 		const row = panel.locator('[data-region="room-row"]').getByRole('button', { name: /^Room/ });

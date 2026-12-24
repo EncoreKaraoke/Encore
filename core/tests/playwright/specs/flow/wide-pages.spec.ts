@@ -112,7 +112,7 @@ test('spot-now-report: Report from Now in place is the centre page "Report a pro
 	await wide(page, 1180, 820, '/?at=theo&host=none');
 	await page.getByRole('button', { name: 'Mr Brightside. Open Now' }).click();
 	const nowv = page.locator('[data-region="now-in-place"]');
-	await nowv.getByRole('button', { name: en.song.report.open }).click();
+	await nowv.getByRole('button', { name: en.song.page.report }).click();
 	await expect(page).toHaveURL(/\/song\/[^/]+\/report\?from=now$/);
 	await expect(page.locator(REPORT)).toBeVisible();
 	await expect(page.locator('[data-centre-page] h1')).toHaveText(en.song.page.report);
