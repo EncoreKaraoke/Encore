@@ -164,6 +164,8 @@ export interface SourcesInfo {
 export interface Rules {
 	/** `max_processes_per_singer`: 0 = no limit, else 1–20. */
 	perSinger: number;
+	/** NG-071 (5): the room's numeric Songs in queue, the least a non-zero `perSinger` may be; null with No limit. */
+	floor: number | null;
 	/** The room cap (D-18): 0 = no limit, else 4–40 (R7). */
 	maxPhones: number;
 	/** `ENCORE_MAX_PHONES` is set: the row is read-only. */

@@ -81,9 +81,12 @@ D-46 (`src/lib/server/admin/box-settings.ts`, `storage.ts`): each admin page rea
 the admin session every route answers `401 not_joined`, or `403 admin_only` to a joined guest (D-03). A body with a
 key the route doesn't take, or a value out of range, is a `400` and writes nothing.
 
-- **Rules** (A-16). `GET /api/admin/rules` -> `Rules`: `perSinger` (0 = no cap, up to 20), `maxPhones` (0 or 4–40,
+- **Rules** (A-16). `GET /api/admin/rules` -> `Rules`: `perSinger` (Processing at once: 0 = no cap, up to 20, 10 by
+  default), `floor` (the active room's `songsPerGuest`, `null` = No limit), `maxPhones` (0 or 4–40,
   the env cap while `maxPhonesFromEnv`), `upgrade` (the profile's `stems.autoUpgrade`) and `upgradeModel`. `PUT`
-  takes any of `perSinger`, `maxPhones`, `upgrade` and answers `Rules`; `upgrade` saves through the profile. The
+  takes any of `perSinger`, `maxPhones`, `upgrade` and answers `Rules`; `upgrade` saves through the profile. A
+  non-zero `perSinger` below a numeric `floor` is `409 below_queue_limit` with `detail.floor`, and nothing is written
+  (NG-071 (5): Songs in queue ≤ Processing at once). The
   profile and the global settings are written in one transaction, so it is all or nothing: if either write fails,
   neither is saved and the answer is `500 internal`. A `maxPhones` while `ENCORE_MAX_PHONES` is set is `403 forbidden` with
   `detail.env: 'ENCORE_MAX_PHONES'`, and nothing is written.
@@ -3883,7 +3886,9 @@ and its `fetch` job dying 120 s later for want of a connected worker.
 - **Songs per guest (D-43).** A `line.add` whose singer already has the room's `songsPerGuest` waiting turns
   (queued or picking; ready, being made or held alike) is refused before the song's process is started, so no job is
   filed for it: on the old wire `op:reject` with the `pick_limit` copy, on the D-01 wire `reject` with
-  `pick_limit`. `null` is no limit. A swap keeps its turn and is not counted, and neither is a re-add of a turn
+  `pick_limit`. `null` is no limit; the default is 10 and a room may set 1-20 (NG-073). `PUT /api/room/settings`
+  refuses a `songsPerGuest` above the box's `maxProcessesPerSinger`, or `null` while that is capped, with
+  `409 below_queue_limit` and `detail.cap`; `RoomSettings.processCap` carries the cap so the stepper stops there. A swap keeps its turn and is not counted, and neither is a re-add of a turn
   already in the line (a resend after a restart, whose op the ledger no longer knows): it books nothing new. A
   stepped-out turn still counts here, though the fair order does not count it when it places that singer's next add
   (only turns in the line have a round). A swap's song is filed for the turn's singer, under their processing cap,
