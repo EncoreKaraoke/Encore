@@ -261,3 +261,23 @@ test('DS-16: the scan covers all of src/, the ui primitives and app.css included
 	// The allowlist is gone with the old screens (ENC-CLN-002): no file is exempt.
 	expect(existsSync(join(CORE, 'tests/unit/design/raw-value-allowlist.txt'))).toBe(false);
 });
+
+test('AT-F-03: the GAP-1..12 patch defines the next-gen tokens (ENC-NGF-002)', () => {
+	const css = readFileSync(CSS_PATH, 'utf8');
+	const dims = Array.from({ length: 10 }, (_, i) => `color-singer-dim-${i + 1}`);
+	const swipe = ['commit', 'peek', 'reveal'].map((s) => `gesture-swipe-${s}`);
+	for (const name of [
+		'size-track',
+		'size-thumb',
+		'color-surface-mine',
+		'motion-push-distance',
+		'font-size-phone-caps',
+		'font-size-phone-tab',
+		'border-halo',
+		'size-upbanner',
+		'size-avatar-hero',
+		...dims,
+		...swipe
+	])
+		expect(css).toContain(`--enc-${name}:`);
+});

@@ -44,7 +44,8 @@ type Resolved = Required<Omit<QualityOptions, 'skip'>>;
 
 const DEFAULTS: Resolved = {
 	surface: 'phone',
-	scrollX: '[data-shelf] ul',
+	// The shelf rails, and ENC-NGF-006's tile rail (NG-045: the half tile is the hint to scroll).
+	scrollX: '[data-shelf] ul, [data-rail]',
 	motionExceptions: '[data-motion-exception]',
 	progress: '[role=progressbar], [data-progress]',
 	mainAction: '',
