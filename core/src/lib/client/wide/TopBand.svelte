@@ -8,7 +8,7 @@
 	import { page } from '$app/state';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
-	import { openRoomSheet, openSheet } from '$lib/client/shell/history.svelte';
+	import { openSheet } from '$lib/client/shell/history.svelte';
 	import { Q_MAX } from '$lib/client/search/query.svelte';
 	import { bandSearch } from './band-search.svelte';
 	import SearchField from '$lib/components/enc/search/SearchField.svelte';
@@ -56,9 +56,10 @@
 	<a class="surp" href={resolve('/surprise')} aria-label={t.surprise.label} onclick={surprise}>
 		<Star aria-hidden="true" /><span class="lbl">{t.surprise.label}</span>
 	</a>
-	<button type="button" class="room" aria-label={t.wide.roomLabel(here)} onclick={openRoomSheet}>
+	<!-- ENC-NGW-009 (AT-W-26): Room opens in the centre, the code, QR and who's here, not the phone's Room sheet. -->
+	<a class="room" href={resolve('/room/here')} aria-label={t.wide.roomLabel(here)}>
 		<People aria-hidden="true" /><span class="word">{t.room.sheet.title}</span><b>{here}</b>
-	</button>
+	</a>
 	<!-- Its place is held until you are known, so the band shifts nothing as the room comes in (#2728). -->
 	{#if me}
 		<a class="you" href={resolve('/you')} aria-label={t.discover.youChip(me.firstName)}>

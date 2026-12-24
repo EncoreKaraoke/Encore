@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { placeLine, previewOf, primaryOf, type SheetFacts } from '$lib/client/song/song';
+import { fullLineShown, placeLine, previewOf, primaryOf, type SheetFacts } from '$lib/client/song/song';
 import { etaOf } from '$lib/party/derive';
 import { t } from '$lib/copy';
 import { SEP } from '$lib/copy/sep';
@@ -74,4 +74,17 @@ test("#3902: the preview counts each song ahead, as the server's etaMin for the 
 	};
 	expect(previewOf(line)).toEqual({ place: 3, etaMin: 7 });
 	expect(previewOf(line).etaMin).toBe(etaOf(line, 2));
+});
+
+test('#6174: the box line shows for a song Add would make while storage is low, and nowhere else', () => {
+	const low = [{ id: 'space', key: 'storage' }];
+	expect(fullLineShown('prep', 'add', low)).toBe(true);
+	expect(fullLineShown('held', 'late', low)).toBe(true);
+	// Ready songs still play; a cant has its own plate; your own pick has nothing to add.
+	expect(fullLineShown('ready', 'add', low)).toBe(false);
+	expect(fullLineShown('cant', 'cant', low)).toBe(false);
+	expect(fullLineShown('prep', 'seeLine', low)).toBe(false);
+	// Freed storage (or only the maker warning) clears it.
+	expect(fullLineShown('prep', 'add', [])).toBe(false);
+	expect(fullLineShown('prep', 'add', [{ key: 'maker' }])).toBe(false);
 });
