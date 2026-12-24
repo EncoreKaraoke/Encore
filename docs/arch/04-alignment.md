@@ -490,6 +490,17 @@ required**, because each alone misfires on a real quiet line: the decode scored 
 song's norm, its span sits on silence, and its characters smear at far below singing tempo. A re-decode
 after dropping is another Viterbi over the matrix already in hand.
 
+**Claims this recording cannot hold.** Two shapes of sheet name lines the audio has no room for, and the claims
+say so before any acoustic signal does (#6113). A **stack**, three or more lines claimed at one instant, loses
+every line but its last before the never-sung rounds, with the same re-decode: an inserted verse forced in takes
+the sung lines' frames, as `wc-broken-extraedit`'s six did (lines after them 2-8 s late). Two lines on one stamp
+are left alone, being a duet's lines shown at once as often as not. A line **claimed at or after the audio's
+end**, a sheet for a longer cut, is binned from the published document only, after the ladder: the decode keeps
+it, because re-decoding without it changes which repeats are unique and so which lines anchor R-repeat
+(`wc-vi-lactroi` went from 6 lines over 2 s to 39 when its four outro lines were dropped before the decode, and
+to 2 when they are binned after it).
+Either way the line publishes untimed and drops off the TV, rather than squeezed onto another line's singing.
+
 **The clamp, and the end that moves.** A repaired line measured inside a padded window, or an adopted
 claim span, can overlap its neighbours, and two spilled words are enough for `decide` to degrade an
 otherwise-corroborated document to line sync. So repaired lines are clipped into the free gap. The
