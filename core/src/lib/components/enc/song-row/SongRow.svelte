@@ -67,8 +67,12 @@
 		} catch {
 			return;
 		}
-		const id = setTimeout(swipe.peek, PEEK_DELAY_MS);
+		const id = setTimeout(() => !menuOpen && swipe.peek(), PEEK_DELAY_MS);
 		return () => clearTimeout(id);
+	});
+	// The row stays still under its menu: a peek still out goes back as the menu opens.
+	$effect(() => {
+		if (menuOpen && !swipe.swiping) swipe.pulled = 0;
 	});
 </script>
 
@@ -162,7 +166,9 @@
 		appearance: none;
 		display: flex;
 		flex: 1 1 0;
-		align-items: center;
+		/* The art and the words hang from the top, so the words stay put when In the line takes room and they wrap
+		  once more (CLAIM 11). */
+		align-items: flex-start;
 		gap: var(--enc-space-sm);
 		min-width: 0;
 		min-height: var(--enc-size-tap);
@@ -190,11 +196,11 @@
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 	}
-	/* Screen readers and keyboards get Add as a button (search.md §6); it shows, over the row, only when focused. */
+	/* Screen readers and keyboards get Add as a button (search.md §6); it shows, over the row, only when focused. Its
+	  box is the row's either way, only the clip goes, so focusing it moves nothing (CLAIM 11). */
 	.sra {
 		position: absolute;
-		width: 1px;
-		height: 1px;
+		inset: 0;
 		overflow: hidden;
 		clip-path: inset(50%);
 		white-space: nowrap;
@@ -206,9 +212,6 @@
 		font-weight: var(--enc-font-weight-bold);
 	}
 	.sra:focus-visible {
-		inset: 0;
-		width: auto;
-		height: auto;
 		clip-path: none;
 		z-index: 1;
 	}

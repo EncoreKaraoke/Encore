@@ -69,13 +69,13 @@ export async function setLocks(host: Page, locks: string[], all = false): Promis
 	expect((await host.request.put('/api/room/host/locks', { data: { locks, all } })).ok()).toBe(true);
 }
 
-/** From Discover, the pill's handle opens the drawer, with The line's Everyone rows. Wide (no handle), the strip opens
- *  the side panel over Discover, and the URL stays. In an idle room there is no pill, so it goes to /line. */
+/** From Discover, the pill's handle opens the drawer, with The line's Everyone rows. Wide, the canvas's Line pane is
+ *  already open beside Discover (ENC-NGW-005), so nothing is tapped. In an idle room there is no pill: /line. */
 export async function openLine(page: Page, wide = false, idle = false): Promise<void> {
 	if (idle) await page.goto('/line');
 	else {
 		await page.goto('/');
-		await page.locator(`[data-region="nowbar"] ${wide ? '.open' : '.handle'}`).click();
+		if (!wide) await page.locator('[data-region="nowbar"] .handle').click();
 	}
 	// The host's pill opens the drawer at Now playing, with The line under its room controls (H-06).
 	if (!wide) await expect(page).toHaveURL(/\/(line|now)$/);

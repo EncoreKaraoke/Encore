@@ -242,10 +242,25 @@ def test_the_two_non_latin_rows_keep_their_own_populations_apart() -> None:
     # (+0.0021, 3 inside) and is what a later wave should widen first.
     assert zh.mix_floor - 0.0408 == pytest.approx(0.0092, abs=5e-5)
     assert ja.mix_floor - 0.0222 == pytest.approx(0.0278, abs=5e-5)
-    # AND ko HAS NO ROW: one song, so no same-language donor and no wrong-text population to separate. The
-    # absence is the measurement, and it keeps Korean on the line-sync-only rule (XA-21).
-    assert ("MMS_FA", "ko") not in lexical.CALIBRATED
     assert lexical.line_sync_share(None) == lexical.LINE_SYNC_SHARE_UNCALIBRATED
+
+
+def test_the_ko_and_th_rows_sit_in_the_gaps_their_own_corpora_opened() -> None:
+    """#6137: 8 and 6 AMLL songs on MMS_FA under `mms-roman`, each row's stem floor inside the gap between
+    its weakest right text and its strongest wrong one. hi has a fit and no row: routed, it saved no song
+    and published one far from its sheet (LOG.md, "#6137")."""
+    # (right min over protected + drop50, wrong max), as `lift_gate.py` printed them
+    fitted = {"ko": (0.3136, 0.0546), "th": (0.2277, 0.0430)}
+    for code, (weakest, wrong_max) in fitted.items():
+        row = lexical.CALIBRATED[("MMS_FA", code)]
+        assert row.language == code and row.margin_floor_nats is None
+        assert wrong_max < row.refuse_below <= weakest, f"{code}: the floor sits in the gap"
+        assert row.mix_floor < row.refuse_below < row.ok_from
+    assert lexical.CALIBRATED[("MMS_FA", "ko")].line_sync_min_agreement == 0.8, "the one share the sweep fit"
+    # no share showed 0 gross on Thai's displaced truth: the W10 precedent
+    thai = lexical.CALIBRATED[("MMS_FA", "th")]
+    assert thai.line_sync_min_agreement == lexical.LINE_SYNC_SHARE_UNCALIBRATED
+    assert ("MMS_FA", "hi") not in lexical.CALIBRATED
 
 
 def test_every_calibration_row_is_keyed_by_its_own_model_and_ordered() -> None:

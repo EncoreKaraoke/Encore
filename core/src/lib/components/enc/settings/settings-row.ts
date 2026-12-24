@@ -15,6 +15,8 @@ export type StepperControl = {
 	/** Values strictly between the two are skipped (A-16's phones: 0 is no limit, then 4–40). */
 	gap?: [number, number];
 	format?: (n: number) => string;
+	/** ENC-NGSET-002: one step past `max` is "No limit", saved as `value` (outside min..max, e.g. 0). */
+	unlimited?: { value: number; label: string };
 	sub?: string;
 	decLabel?: string;
 	incLabel?: string;
@@ -36,6 +38,8 @@ export type SettingsControl =
 			href: string;
 			value?: string;
 			badge?: string;
+			/** ENC-NGSET-002: the fix dot before the value, until the thing is done (Ready tonight's "None yet"). */
+			fix?: boolean;
 			tag?: { variant: Exclude<TagVariant, 'host'>; icon?: Component; label: string };
 			onnavigate?: (e: MouseEvent) => void;
 			/** ENC-NGSET-013: the row whose page is open beside the list (SettingsSplit): lit, `aria-current="page"`. */

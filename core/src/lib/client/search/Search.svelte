@@ -367,8 +367,9 @@
 			<div class="hero" data-region="search-hero">
 				<TabHeader title={t.nav.search} />
 				{@render bar()}
-				{#if paused}
-					<!-- AT-SR-05: one slim line, not a live region (#5253); the shell's connection line says why. -->
+				{#if paused && !scope}
+					<!-- AT-SR-05: one slim line, not a live region (#5253); the shell's connection line says why. A scoped list
+					  has no online group, so its chip (the way out) stays. -->
 					<p class="paused" data-region="online-paused">{s.paused}</p>
 				{:else}
 					{@render scopes()}
