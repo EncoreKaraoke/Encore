@@ -121,10 +121,12 @@ const LOOK_ALIKES: Record<string, string[]> = {
 	'Not yet': ['toast.phase.notYet', 'wide.turn.notYet'],
 	// Can't make songs' mark on a song of yours, and the Your song page's title (ENC-NGNOW-005).
 	'Your song': ['state.cantMake.yours', 'turn.yours.title'],
-	// The song menu's row, and the Your song page's own action (ENC-NGNOW-005), each read in its own place.
-	'Save to a playlist': ['search.menu.save', 'turn.yours.save'],
 	// ENC-NGSET-004: the TV's Next pill switch on TV and sound, and what a screen shows (the board).
-	'Up next': ['room.tvSound.upNext', 'room.screen.board']
+	'Up next': ['room.tvSound.upNext', 'room.screen.board'],
+	// ENC-NGSET-005: Forget's safe answer, and Account's group heading.
+	Keep: ['room.screen.keep', 'you.account.groupKeep'],
+	// ENC-NGSET-005: what a screen shows, and the song filter's name.
+	Show: ['room.screen.shows', 'chips.filter.label']
 };
 
 test('#5573: a phone string repeats under two keys only where the keys say different things', () => {

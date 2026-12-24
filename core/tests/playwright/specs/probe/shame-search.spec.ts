@@ -75,7 +75,7 @@ test('#3583: a pause on a partial query opens nothing; its Add of the banned row
 	const field = sam.getByRole('searchbox', { name: en.search.placeholder });
 	const popup = sam.getByRole('alertdialog');
 	const row = sam.locator('[data-region="search-results"] [data-song-row]').filter({ hasText: BANNED });
-	const sheet = sam.locator('[data-region="song-sheet"]');
+	const songPage = sam.locator('[data-region="push-page"]');
 	const shot = async (name: string) => {
 		if (!SHOTS) return;
 		// Past the popup's 360 ms entrance, so the frame shows it held.
@@ -96,10 +96,10 @@ test('#3583: a pause on a partial query opens nothing; its Add of the banned row
 	// song_banned: the popup, every time.
 	await expect(row).toHaveAttribute('data-status', 'banned');
 	await expect(row.getByRole('button', { name: /^Add / })).toHaveCount(0);
-	// The sheet stays open under the popup, so its Add is pressed again from there.
+	// A phone row pushes its Song page (ENC-NGSR-003), which stays under the popup, so its Add is pressed again there.
 	await row.locator('button.open').click();
 	for (const n of [1, 2]) {
-		await sheet.locator('[data-region="sheet-foot"]').getByRole('button', { name: en.song.addLabel }).click();
+		await songPage.getByRole('button', { name: en.search.row.add }).click();
 		await expect(popup).toBeVisible({ timeout: 10_000 });
 		await expect(popup).toHaveAccessibleName(en.shame.builtin.headline);
 		await expect(popup.getByRole('button', { name: en.shame.pick })).toBeVisible();
@@ -107,8 +107,8 @@ test('#3583: a pause on a partial query opens nothing; its Add of the banned row
 		await sam.keyboard.press('Escape');
 		await expect(popup).toHaveCount(0);
 	}
-	await sam.keyboard.press('Escape');
-	await expect(sheet).toHaveCount(0);
+	await sam.goBack();
+	await expect(songPage).toHaveCount(0);
 
 	// The last keys name the whole title: nothing mid-typing, then the popup once it settles.
 	await field.focus();

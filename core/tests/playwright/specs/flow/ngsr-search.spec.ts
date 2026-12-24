@@ -228,10 +228,10 @@ for (const width of [390, 360])
 		const menu = page.getByRole('menu', { name: s.row.menu });
 		await expect(menu.getByRole('menuitem')).toHaveText([
 			s.row.add,
-			s.menu.save,
+			en.turn.yours.save,
 			en.duet.who.label,
 			s.menu.artist('ABBA'),
-			s.menu.report
+			en.song.page.report
 		]);
 		await expect(more).toHaveAttribute('aria-expanded', 'true');
 		// Anchored: under its ⋯, the right edges lined up (NG-060 §2), once the first row's peek has eased back.
@@ -247,10 +247,10 @@ for (const width of [390, 360])
 
 		await bad.getByRole('button', { name: en.song.more('Killer Queen') }).click();
 		await expect(menu.getByRole('menuitem')).toHaveText([
-			s.menu.save,
+			en.turn.yours.save,
 			en.duet.who.label,
 			s.menu.artist('Queen'),
-			s.menu.report
+			en.song.page.report
 		]);
 	});
 
@@ -362,7 +362,7 @@ for (const width of [390, 360])
 		const page = await world.openPhone('Sam');
 		const sent = await routeLists(page);
 		await open(page, width);
-		await fromMenu(page, s.menu.save);
+		await fromMenu(page, en.turn.yours.save);
 		await expect(page).toHaveURL(/\/search\/song\/d3\/save/);
 		await expect(pushHead(page).getByRole('heading', { level: 1 })).toHaveText('Dancing Queen');
 		await expect(pushHead(page)).toContainText('ABBA');
@@ -396,7 +396,7 @@ test('AT-SR-09: + New playlist opens the name in place; Create and save makes it
 	const page = await world.openPhone('Sam');
 	const sent = await routeLists(page);
 	await open(page);
-	await fromMenu(page, s.menu.save);
+	await fromMenu(page, en.turn.yours.save);
 	const body = page.locator('[data-region="save-page"]');
 	await expect(body.getByRole('switch')).toHaveCount(2, { timeout: 15_000 });
 	await body.getByRole('button', { name: en.playlist.list.new }).click();

@@ -20,9 +20,15 @@ export interface Card {
 	fix: CardFix | null;
 }
 
-/** "Everything" / "Up next board" / "Words only", for "Shows: …" and the saved toast. */
-export const showsLabel = (s: ScreenShows): string =>
-	s === 'board' ? k.showsBoard : s === 'words' ? t.room.screen.words : t.room.screen.all;
+/** ENC-NGSET-005: Show's choices in the open row, the spec's two first (settings.md §5), then the board. */
+export const SHOWS: readonly ScreenShows[] = ['all', 'words', 'board'];
+
+/** "Lyrics and line" / "Lyrics" / "Up next board", for the row's value and the saved toast; `short`, the board is
+ *  Show's segment, "Up next". */
+export function showsLabel(s: ScreenShows, short = false): string {
+	if (s === 'board') return short ? t.room.screen.board : k.showsBoard;
+	return s === 'words' ? t.room.screen.words : t.room.screen.all;
+}
 
 /** A screen's name, or "Screen {n}" by its place among tonight's screens until it has one. */
 export const nameOf = (s: Screen, all: readonly Screen[]): string =>

@@ -1560,7 +1560,8 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
   (`song.range`); none, no row. Collapsed it is the word, the mini bar (`RangeMeter`) and "G#3–C5" (5th–95th); open,
   the C2–C6 bar with the band the song sits in at its own range, the extremes as a hairline, the block, and the span
   ("1.3 oct"). All of it moves with the room's key (`rangeMeter`). It shows when Key and Guide are locked too: it is
-  a fact about the song, not a control. The canvas band's Range (ENC-NGW-012) is the same meter.
+  a fact about the song, not a control. The canvas band's Range (ENC-NGW-012) is the same meter. `NowRange` takes the
+  range and key as props, so the Song page (ENC-NGSR-003) has the same row at key 0.
 - **Your song** (ENC-NGNOW-005 #5907): on a phone, your own row's words in the line (Now's, or the drawer's) are one
   `data-push` link, a tap high, to `/you/song/[turnId]` (`now/YourSongPage.svelte` on `EncPushPage`). The head says when, in
   Mine's words (`mineSubOf`). Then the song with its You tag, Key and Guide for the queued turn (`turn.prefs` through
@@ -1996,13 +1997,18 @@ the name rule, unit-tested.
 
 ### C-09 Add a screen
 
-`AddScreenSheet` (`src/lib/client/room/`) is a C9 sheet with a C14 tile. It shows the code another TV or tablet
-scans to join the room's screens, then waits for one to do so. No line over the QR: it and its "Screen code" caption
-are the instruction (#4655). `PartyAddScreen`, in the (client) layout, opens it while the shallow entry says
-`sheet: 'add-screen'`. C-08's Add a screen opens it at the shallow `/room/screens/add`
-(`openAddScreen`); a cold load of that URL (`screens/add/+page.svelte`, which wins over `[screenId]`) renders Screens
-with it open on the load's own entry. Over Screens, closing it returns to Screens (`closeSheetTo`), so Back never
-reopens it. The pure rules are `add-screen.ts`, unit-tested.
+`AddScreenBody` (`src/lib/client/room/`) is a C14 tile showing the code another TV or tablet scans to join the
+room's screens, then waiting for one to do so. No line over the QR: it and its "Screen code" caption are the
+instruction (#4655). `AddScreenInvite` (`add-screen-invite.svelte.ts`) fetches the invite and spots the screen that
+joins, for both places it shows:
+
+- **On Screens (ENC-NGSET-005, AT-SET-17):** in Add a screen's own row, open in place (`openAddScreenRow`, on the
+  entry's state, no sheet, page or entry). A cold `/room/screens/add` (`screens/add/+page.svelte`, which wins over
+  `[screenId]`, until ENC-NGSET-090) is Screens with it open.
+- **From People:** People's Show the code still opens `AddScreenSheet`, the C9 sheet around the body, which
+  `PartyAddScreen` in the (client) layout mounts while the shallow entry says `sheet: 'add-screen'` (`openAddScreen`).
+
+The pure rules are `add-screen.ts`, unit-tested.
 
 - **The invite** comes from D-41's `POST /api/room/screens/invite` once online. It's fetched again as it expires, and the
   old code stays up until the new one lands; a failed fetch drops it for the error and Try again (#4938). The address under the code is the invite's URL without its scheme
@@ -2014,7 +2020,9 @@ reopens it. The pure rules are `add-screen.ts`, unit-tested.
 - **The box problem:** with D-13's `join` check not ready, the plate dims, and the check's sentence and Ask {admin}
   (D-14) show under it.
 - **Other states:** a failed invite shows Couldn't save with Try again, and offline adds the reconnecting line.
-- **Locked `screens`:** the sheet doesn't show; it hands over to C-24 (C-08's own button opens C-24 directly).
+- **Locked `screens`:** the invite doesn't show; it hands over to C-24 (C-08's row opens C-24 directly, and a lock
+  landing with it open closes it for C-24).
+- **Pairing by a code the TV shows** (the phone types it) needs a new endpoint and TV screen, #6185.
 - shortcut: the parity project's app side skips every `(client)` pair until its harness joins a phone, so C-09-AT-04
   is compared from the probe's frames.
 
@@ -2023,30 +2031,37 @@ reopens it. The pure rules are `add-screen.ts`, unit-tested.
 `src/lib/client/room/ScreensPage.svelte` at `/room/screens` (ENC-ROOM-408), in RoomShell with the `screens` control,
 from the hub's "Screens" row. It reads D-41's `room.screens`, live by `room.patch`; phones no longer poll.
 
-- **The cards:** one per screen, the main TV first, then in the order they joined: a C13 navigate row (the TV's icon
-  and Main tag, else the QR icon), what it shows (no "Shows:" lead), and the status `Tag` with its icon (`client/room/screens.ts`,
-  unit-tested). A screen not named yet is "Screen {n}" by its place. The server keeps `main` on the room's TV while
-  no screen holds the seat (`screensNow` in `ws/tv.ts`), so a dropped TV keeps its card.
+- **The cards:** one per screen, the main TV first, then in the order they joined: a disclosure row drawn as C13's
+  navigate row (the TV's icon and Main tag, else the QR icon), what it shows (no "Shows:" lead), the status `Tag` with
+  its icon (`client/room/screens.ts`, unit-tested) and a chevron that turns down while it is open. A screen not named
+  yet is "Screen {n}" by its place. The server keeps `main` on the room's TV while no screen holds the seat
+  (`screensNow` in `ws/tv.ts`), so a dropped TV keeps its card.
 - **Fix strips**, each one short line ("The TV lost its connection.", "{s} s behind the TV"): the TV dropped (its
   row, or `tv.status`): Reconnecting and **Reload the TV** (`POST …/reload`,
   "Reloading the TV…", then "The TV is back." once `tv.status` is ok). The `tv` check not ready: Not connected and
   **Pair the TV**, which runs the check's own fix as Ready for tonight does. Another screen behind: Out of sync and
   **Fix** (`POST …/resync`); Syncing… while it runs, and a second press can't happen (the strip is gone).
-- **One screen:** a card opens its sheet at the shallow `/room/screens/{id}` (`openScreenSheet`), and Back closes
-  it. A cold load of that URL (`[screenId]/+page.svelte`) opens it on its own entry; an id not in the list is "That
-  screen was removed". Name (24 characters; Enter or Save name saves, trims and closes; empty sends nothing), What it
-  shows (saves on change; the TV's row only says Everything, as D-41 refuses another layout for the seat), then the
-  TV's note ("The main TV can't be removed.") or **Remove this screen**. The name has no helper, and a gone screen is
-  its title alone. "Only the TV" is a heading with no line under it. The sheet has no subtitle (#4655).
-- **Remove and Let it back in:** Remove closes the sheet, moves the screen to "Taken out tonight" at once and toasts
-  with Undo (the screen restore, D-41) and the TV line; Let it back in waits for `…/restore`.
-- **Optimistic edits:** a name, a layout or a remove shows at once; after the answer it holds until the room's
+- **One screen (ENC-NGSET-005, AT-SET-16):** a row opens in place, one at a time, with no sheet, page or history
+  entry (settings.md §2). Which row is open rides on the entry's state (`openScreenRow`), so it stays open when the
+  shell swaps at a breakpoint. Name is the in-row edit (`SettingsFieldRow`, 24 characters; Enter or Save saves, trimmed;
+  Esc puts it back), Show is a segmented row that saves on change (Lyrics and line, Lyrics, Up next: the spec's two,
+  then the board, so no layout is lost; the TV's row only says Lyrics and line, as D-41 refuses another layout for
+  the seat), then the TV's note ("The main TV can't be forgotten.") or **Forget this screen**, the in-row confirm
+  (`SettingsConfirmRow`: "Forget {name}?", Keep first and focused, Forget in danger ink). A cold
+  `/room/screens/{id}` (`[screenId]/+page.svelte`, until ENC-NGSET-090) is Screens with that row open; an id not in
+  the list opens nothing. "Only the TV" is a heading with no line under it.
+- **Forget and Let it back in:** Forget closes the row, moves the screen to "Taken out tonight" at once, puts focus on
+  the row that takes its place and toasts with Undo (the screen restore, D-41) and the TV line; Let it back in waits
+  for `…/restore`.
+- **Optimistic edits:** a name, a layout or a forget shows at once; after the answer it holds until the room's
   screens next change, at most SaveHold's `HOLD_MS`. A failure rolls back with "Couldn't save · Try again"; `403` is the locked toast.
-- **Locked / offline:** the C-24 plate; RoomShell's `ownLocked` leaves the fieldset on, so a card or Add a screen
+- **Locked / offline:** the C-24 plate; RoomShell's `ownLocked` leaves the fieldset on, so a row or Add a screen
   opens C-24's shared sheet (`openLocked('screens')`, #5120) and Fix, Reload and Let it back in are off. A cold load
-  of `/room/screens/{id}`, or a lock arriving with the sheet up, closes the screen's sheet for C-24's. Offline, the fieldset and the sheet's controls are off, nothing is
-  queued.
-- **Add a screen** opens C-09's sheet (`openAddScreen`).
+  of `/room/screens/{id}` opens C-24, never the row, and a lock arriving with a row open closes it and opens C-24.
+  Offline, Show and the buttons are off, nothing is queued.
+- **Add a screen (AT-SET-17)** is the dashed ＋ row ending the list (no longer pinned over the Now bar). It opens in
+  place to C-09's invite (`AddScreenBody`), one open row at a time with the screens' rows; a screen that joins shows as
+  a row above it. Offline it can't open.
 
 ### C-12 Crates
 
@@ -2397,10 +2412,20 @@ the pure parts are `surprise.ts`, the card is the local `SurpriseCard.svelte`.
 
 ### Song sheet (G-10)
 
-`src/lib/client/song/SongSheet.svelte` (ENC-SONG-110, part 1); the pure parts are `song.ts`.
+`src/lib/client/song/SongSheet.svelte` (ENC-SONG-110, part 1); the pure parts are `song.ts`. The song, its detail and
+its primary are `SongModel` (`model.svelte.ts`), which the phone's Song page shares.
 
-- **Opening:** a song card's body anywhere in `(client)` (Discover, Search, See all, a crate, Surprise me's card) calls
-  `openSongSheet(id)`, a shallow `/song/{id}` entry with `page.state.song` (AR-32); the `(client)` layout mounts the
+- **Song page** (ENC-NGSR-003 #5917, search.md `song`): on a phone a Search result pushes `SongPage` at
+  `/search/song/{id}` (`EncPushPage`, Back to Search), with the tab bar and mini-player still there. The title and
+  artist; the art with its length and "sung N× here"; the tags; the cant plate and its alternatives (each pushes its
+  own page); the Range row (`NowRange` at key 0, NEW-02, #5935); one primary with the place line under it (Add to the
+  line, Sing with Jo with Add mine, Swap it in, See it in the line, Add anyway, Can't add tonight); then the rows Save
+  to a playlist (G-15), Sing it with someone (G-28), Go to the artist (Search for them until ENC-NGSR-005's artist
+  page) and Report a problem (G-10's report over the page; Done comes back to it). Adding stays on the page. The
+  canvas never pushes it: there a Search result opens the sheet, and a cold load of the URL is Search with the sheet.
+  The other ways in (Discover, See all, a crate, a playlist, Surprise me) still open the sheet.
+- **Opening:** a song card's body anywhere in `(client)` (Discover, Search on the canvas, See all, a crate, Surprise
+  me's card) calls `openSongSheet(id)`, a shallow `/song/{id}` entry with `page.state.song` (AR-32); the `(client)` layout mounts the
   sheet, loading its module the first time (AR-08). An alternative inside it, and the Surprise me card, replace the
   open sheet's entry, so one Back returns to the page beneath.
 - **Below 22.5em** (320), the title takes its own row under the art, ⋯ and × (C9's phone head
