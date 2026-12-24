@@ -260,7 +260,7 @@
 		transform: translate(calc(cos(var(--a)) * var(--r) * var(--kx)), calc(sin(var(--a)) * var(--r) * var(--ky)));
 		/* tv.md §2's 1400 ms: a cheer's flight and its bump (shortcut: no burst token yet; use one when EncoreUI adds it). */
 		animation: fly calc(var(--enc-motion-duration-cheer) + var(--enc-motion-duration-bump))
-			var(--enc-motion-easing-beat) var(--d) both;
+			var(--enc-motion-easing-beat) var(--d) backwards;
 	}
 	.bz :global(svg) {
 		inline-size: 100%;

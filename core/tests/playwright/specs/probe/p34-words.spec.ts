@@ -71,7 +71,6 @@ test('Words only: the host sets it, the copy shows the words alone, and the TV n
 		await expect(copy.locator(`${WORDS} ${CUR}`)).toBeVisible({ timeout: 10_000 });
 		await expect(copy.locator('header.band, footer.band')).toHaveCount(0);
 		await expect(copy.locator('svg.qr, .join, .code-only')).toHaveCount(0);
-		await expect(copy.locator('[data-damage-exempt="cheer-lane"]')).toHaveCount(0);
 		// T-14 sets no size of its own (T-04's rows, with no cheer lane to narrow them), so a line the TV steps down to
 		// the dim size stays full there: never smaller, and equal for a line that fits both. Polled (#3780): read once,
 		// just as T-14 mounts, it once caught the line at the dim size (64 against 96), while no frame drawn in 10 runs

@@ -755,8 +755,7 @@ export const markLines = (page: Page) =>
 const EXEMPT_CAP: Record<string, number | undefined> = {
 	beat: undefined,
 	time: TV_BUDGETS.damage.timePaintsPerSec,
-	'instrumental-time': TV_BUDGETS.damage.timePaintsPerSec,
-	'cheer-lane': undefined
+	'instrumental-time': TV_BUDGETS.damage.timePaintsPerSec
 };
 
 export type DamageOptions = PerfOptions;

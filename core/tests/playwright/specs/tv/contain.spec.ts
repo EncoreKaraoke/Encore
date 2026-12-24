@@ -13,7 +13,6 @@ const REGIONS: [name: string, selector: string][] = [
 	['top band', 'header.band'],
 	// The band itself, not the scene root, which carries `data-band` too while one shows.
 	['notice band', '[data-region="band"]'],
-	['cheer layer', '[data-damage-exempt="cheer-lane"]'],
 	// The up-next column is the line card: T-13's column lets the card overflow it, so only the card is contained.
 	['line card', '[data-line-card]'],
 	['finale card', 'article[data-card]'],
@@ -44,10 +43,10 @@ async function containment(page: Page): Promise<{ found: string[]; failures: str
 test('containment: layout paint, strict and content pass; a band without them fails by name', async ({ page }) => {
 	await openTvFixture(
 		page,
-		'<header class="band"></header><aside data-damage-exempt="cheer-lane"></aside><div data-line-card></div>',
-		'.band{contain:layout paint}aside{contain:strict}[data-line-card]{contain:content}'
+		'<header class="band"></header><div data-line-card></div>',
+		'.band{contain:layout paint}[data-line-card]{contain:content}'
 	);
-	expect(await containment(page)).toEqual({ found: ['top band', 'cheer layer', 'line card'], failures: [] });
+	expect(await containment(page)).toEqual({ found: ['top band', 'line card'], failures: [] });
 
 	await openTvFixture(
 		page,

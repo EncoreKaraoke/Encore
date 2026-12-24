@@ -32,7 +32,7 @@ const BUDGETS: Budget[] = [
 	{
 		screen: 'T-04',
 		max: 5,
-		skip: ['.middle > .lyrics', '[data-damage-exempt="cheer-lane"]', '[data-region="band"]', 'footer.band .tag'],
+		skip: ['.middle > .lyrics', '[data-region="band"]', 'footer.band .tag'],
 		fitOnly: /[?&]at=crowd\d+/
 	}
 ];
