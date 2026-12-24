@@ -17,6 +17,7 @@ const TITLES: Record<string, () => string> = {
 	'/(client)/playlists': () => t.playlist.list.title,
 	'/(client)/playlists/[id]': () => t.playlist.list.title,
 	'/(client)/room': () => t.room.hub.title,
+	'/(client)/room/here': () => t.room.sheet.title,
 	'/(client)/room/crates': () => t.host.control.crates.label,
 	'/(client)/room/crates/[crateId]': () => t.host.control.crates.label,
 	'/(client)/room/crates/[crateId]/add': () => t.host.control.crates.label,

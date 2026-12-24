@@ -2,6 +2,7 @@
   Share link, who's here (People merges in: a row opens the person), then the Room settings door. The centre page
   around it, its head and back, is ENC-NGW-002's. -->
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
@@ -14,6 +15,9 @@
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
 	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
 	import Settings from '$lib/components/enc/icons/Settings.svelte';
+	import Alert from '$lib/components/enc/icons/Alert.svelte';
+	import { toFixOf } from '$lib/client/nowbar/from-party';
+	import { device } from '$lib/client/device.svelte';
 
 	interface Props {
 		/** For the tests: a browser's share sheet, else the clipboard. */
@@ -30,6 +34,7 @@
 		shape ? `${-QUIET_ZONE} ${-QUIET_ZONE} ${shape.size + 2 * QUIET_ZONE} ${shape.size + 2 * QUIET_ZONE}` : ''
 	);
 
+	const toFix = $derived(toFixOf(party.room, device.hiddenOn(party.room?.nightId)));
 	const meId = $derived(party.me?.singerId ?? null);
 	const groups = $derived(
 		groupPeople(
@@ -80,7 +85,10 @@
 			{#each people as p (p.id)}
 				{@const chip = { ...p, name: p.id === meId ? t.room.people.you(p.name) : p.name }}
 				<div class="row" data-person={p.id}>
-					<SettingsRow label="" control={{ kind: 'navigate', href: `/room/people/${encodeURIComponent(p.id)}` }}>
+					<SettingsRow
+						label=""
+						control={{ kind: 'navigate', href: resolve('/(client)/room/people/[personId]', { personId: p.id }) }}
+					>
 						{#snippet leading()}<SingerChip person={chip} size="md" showHost />{/snippet}
 					</SettingsRow>
 				</div>
@@ -89,7 +97,12 @@
 	</div>
 
 	<SettingsGroup>
-		<SettingsRow label={t.room.hub.title} icon={Settings} control={{ kind: 'navigate', href: '/room' }} />
+		<!-- As the phone's Room sheet: "N to fix" while Ready for tonight has checks to fix. -->
+		<SettingsRow
+			label={t.room.hub.title}
+			icon={toFix ? Alert : Settings}
+			control={{ kind: 'navigate', href: resolve('/room'), badge: toFix ? t.room.sheet.toFix(toFix) : undefined }}
+		/>
 	</SettingsGroup>
 </div>
 
