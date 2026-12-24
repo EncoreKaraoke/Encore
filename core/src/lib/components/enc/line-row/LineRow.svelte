@@ -528,14 +528,20 @@
 		overflow-x: clip;
 		text-overflow: ellipsis;
 	}
-	/* ENC-NGNOW-005: your own row's words are the way to Your song, drawn as they were, at least a tap high. */
+	/* ENC-NGNOW-005: your own row's words are the way to Your song, laid out exactly as the plain row's. The hit area
+	   is a centred pseudo-element at least a tap high, so the text never moves. */
 	.link {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		align-content: center;
-		min-height: var(--enc-size-tap);
+		position: relative;
 		color: inherit;
 		text-decoration: none;
+	}
+	.link::before {
+		content: '';
+		position: absolute;
+		inset-inline: 0;
+		top: 50%;
+		height: max(100%, var(--enc-size-tap));
+		transform: translateY(-50%);
 	}
 	/* A room song (D-12 `forRoom`): People after the title, in its line, so inline (Preflight makes an svg a block). */
 	.tx b :global(.room) {
