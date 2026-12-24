@@ -56,6 +56,11 @@ export const wide = {
 		keptSpot: (title: string) => `${title} · you keep your spot`,
 		sing: (title: string) => `Sing ${title}`
 	},
+	/** ENC-NGW-009: the Room view in the centre. */
+	room: {
+		here: (room: string, n: number) => `${room} · ${n} here`,
+		share: 'Share link'
+	},
 	/** ENC-NGW-005: the Line's own words. */
 	mine: 'Mine',
 	thisRound: 'This round',
