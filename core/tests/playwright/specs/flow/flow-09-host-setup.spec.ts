@@ -1,15 +1,15 @@
 // ENC-QA-014 (#2155): flow 09 · Setup, the box once and the party each night, step by step on its diagram
 // (EncoreUI-Assets flows/09-host-setup.md), on an ENCORE_FIXTURES=1 build, on a 390 phone and a 1280 laptop.
 // 09a is the Server admin's: the admin pages read their own `?state=` (the box's first run, a worker offline, a model
-// missing, plain http), behind the real sign-in with the test core's admin key. 09b is any guest's: Room settings'
-// Ready for tonight (H-03, H-04) from the fixture's first run, Start the party, the TV's attract, and Take host.
-// "A real box" has no fixture state: A-10's 20 s worker test on a fake worker that fails or passes, TV connected?
-// turning Ready when the TV opens, and the sound check's "did you hear it?" with the test sound on the TV (T-08).
+// missing, plain http), behind the real sign-in with the test core's admin key. 09b is any guest's: Room settings
+// from the fixture's first run (Start the party in Tonight, ENC-NGSET-003: no Ready for tonight card), the TV's
+// attract, and Take host. "A real box" has no fixture state: A-10's 20 s worker test on a fake worker that fails or
+// passes, TV connected? turning Ready when the TV opens (and Screens' fix dot going), and the sound check's "did you
+// hear it?" with the test sound on the TV (T-08).
 import type { Page } from '@playwright/test';
 import { test, expect, expectScreen, type FlowRoom } from '../../world/flow-room';
 import { TEST_HOST_KEY } from '../../world/core';
 import { startFakeWorker } from '../../world/workers';
-import { toast } from '../../world/toast';
 import { t as a } from '$lib/copy/en-admin';
 import { en } from '$lib/copy/en';
 
@@ -34,8 +34,6 @@ async function onRoom(room: FlowRoom, size: { width: number; height: number }) {
 	await guest.page.setViewportSize(size);
 	return { page: guest.page, tv: tv.page };
 }
-
-const checkRow = (page: Page, name: string) => page.locator('[data-region="checks"] li', { hasText: name });
 
 for (const [vp, size] of Object.entries(VIEWPORTS)) {
 	test.describe(vp, () => {
@@ -110,36 +108,22 @@ for (const [vp, size] of Object.entries(VIEWPORTS)) {
 			await expect(page.getByText('Phones can reach the box')).toBeVisible(QUICK);
 		});
 
-		test(`Flow 09b · Ready for tonight: 2 to fix, each a box job that names who fixes it (${vp})`, async ({ room }) => {
+		// ENC-NGSET-003: Room settings has no Ready for tonight card; before the party, Tonight's first row is Start.
+		test(`Flow 09b · before the party: Room settings offers Start the party and no checklist (${vp})`, async ({
+			room
+		}) => {
 			const { page } = await onRoom(room, size);
 			await room.load('theo', 'first');
 			await expectScreen(page, 'C-01');
-			await expectScreen(page, 'H-04');
-			await expect(page.locator('[data-region="next-step"]')).toContainText('2 to fix', QUICK);
-			for (const name of ['Phones joining', 'Making new songs']) {
-				await expect(checkRow(page, name)).toContainText('Not ready', QUICK);
-				await expect(checkRow(page, name)).toContainText('Ask Ruth', QUICK);
-			}
-			// A soft one left: the party can start anyway.
-			await room.load('theo', 'first-soft');
-			await expect(page.locator('[data-region="next-step"]')).toContainText('1 to fix', QUICK);
-			await expect(page.getByRole('button', { name: 'Start the party anyway' })).toBeVisible(QUICK);
-			await expect(checkRow(page, 'Making new songs')).toContainText(en.room.check.make.not, QUICK);
+			await expect(page.getByRole('button', { name: en.room.next.start, exact: true })).toBeVisible(QUICK);
+			await expect(page.getByText(en.room.checks.heading)).toHaveCount(0);
 		});
 
-		test(`Flow 09b · every check Ready → Start the party → the TV shows the join QR and code (${vp})`, async ({
-			room
-		}) => {
+		test(`Flow 09b · Start the party → the TV shows the join QR and code (${vp})`, async ({ room }) => {
 			const { page, tv } = await onRoom(room, size);
 			await room.load('theo', 'first-ready');
-			await expectScreen(page, 'H-03');
-			// Lean: no reason line; the next step is Start the party alone.
-			await expect(page.locator('[data-region="next-step"]')).toHaveAttribute('data-step', 'ready', QUICK);
-			// By id: "TV" is also in "Sound on the TV".
-			for (const id of ['tv', 'sound', 'join', 'make'])
-				await expect(page.locator(`[data-region="checks"] li[data-check="${id}"]`)).toContainText('Ready', QUICK);
 			const start = page.waitForRequest((r) => r.url().endsWith('/api/room/start') && r.method() === 'POST');
-			await page.getByRole('button', { name: 'Start the party', exact: true }).click();
+			await page.getByRole('button', { name: en.room.next.start, exact: true }).click();
 			await start;
 			// The real room starts; the fixture's attract is the state it leads to.
 			await room.load('theo', 'T-01');
@@ -151,7 +135,9 @@ for (const [vp, size] of Object.entries(VIEWPORTS)) {
 		test(`Flow 09b · no host by default; Take host? says it locks nothing yet (${vp})`, async ({ room }) => {
 			const { page } = await onRoom(room, size);
 			await room.load('theo');
-			await expect(page.getByText(en.room.hostCard.noneTitle, { exact: true })).toBeVisible(QUICK);
+			await expect(
+				page.locator('[data-region="room-settings"]').getByRole('button', { name: en.host.take.yes })
+			).toBeVisible(QUICK);
 			// The sheet opens from the page's own `?state=` on load; the room is unchanged.
 			await page.goto('/room?at=theo&state=take-host');
 			await expectScreen(page, 'C-22');
@@ -166,7 +152,11 @@ for (const [vp, size] of Object.entries(VIEWPORTS)) {
 test.describe('a real box', () => {
 	test.use({ startParty: false });
 	const at = a.admin.test;
-	const check = (page: Page, id: string) => page.locator(`[data-region="checks"] [data-check="${id}"]`);
+	/** A check as the phone reads it (ENC-NGSET-003 took the checklist off Room settings). */
+	const check = async (page: Page, id: string) => {
+		const res = await page.request.get('/api/room/checks');
+		return ((await res.json()) as { data: { id: string; state: string }[] }).data.find((c) => c.id === id)?.state;
+	};
 
 	/** Test this worker (A-10) on `workerId`'s page, started. */
 	async function testWorker(page: Page, workerId: string) {
@@ -205,29 +195,27 @@ test.describe('a real box', () => {
 		}
 	});
 
-	test('Flow 09b · TV connected? no: Pair the TV with the address; opening /tv makes it Ready', async ({ world }) => {
+	test('Flow 09b · TV connected? no: Screens reads None yet; opening /tv makes the check Ready', async ({ world }) => {
 		const sam = await world.openPhone('Sam');
 		await sam.goto('/room');
-		await expectScreen(sam, 'H-04');
-		await expect(check(sam, 'tv')).toHaveAttribute('data-look', 'not-ready');
-		await expect(check(sam, 'tv').getByRole('button', { name: en.room.check.tv.fix })).toBeVisible();
+		const screens = sam
+			.locator('[data-region="room-group"]')
+			.getByRole('link', { name: new RegExp(`^${en.host.control.screens.label}`) });
+		await expect(screens).toContainText(en.confirm.inRow.noneYet);
+		expect(await check(sam, 'tv')).not.toBe('ready');
 		await world.openTv();
-		await expect(check(sam, 'tv')).toHaveAttribute('data-look', 'ready', { timeout: 20_000 });
+		await expect.poll(() => check(sam, 'tv'), { timeout: 20_000 }).toBe('ready');
+		await expect(screens.locator('[data-fix]')).toHaveCount(0);
 	});
 
-	test('Flow 09b · sound check: Play the test sound puts it on the TV (T-08); Yes, I heard it makes it Ready', async ({
+	test('Flow 09b · sound check: the test sound plays on the TV (T-08); Yes, I heard it makes it Ready', async ({
 		world
 	}) => {
 		const tv = await world.openTv();
 		const sam = await world.openPhone('Sam');
-		await sam.goto('/room');
-		const sound = check(sam, 'sound');
-		// #5279: nothing played yet, so nothing to ask about.
-		await expect(sound).not.toContainText(en.room.check.sound.not);
-		await sound.getByRole('button', { name: en.room.check.sound.first }).click();
+		expect((await sam.request.post('/api/room/checks/sound/test', { data: {} })).ok()).toBe(true);
 		await expectScreen(tv, 'T-08');
-		await sound.getByRole('button', { name: en.room.check.heard }).click();
-		await expect(sound).toHaveAttribute('data-look', 'ready');
-		await expect(toast(sam).getByText(en.toast.check.ready(en.room.check.sound.name))).toBeVisible();
+		expect((await sam.request.post('/api/room/checks/sound/heard', { data: { heard: true } })).ok()).toBe(true);
+		await expect.poll(() => check(sam, 'sound')).toBe('ready');
 	});
 });

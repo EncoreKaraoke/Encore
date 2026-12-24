@@ -1691,81 +1691,48 @@ Every `/room/*` page renders its body inside `RoomShell` (`src/lib/client/room/`
 
 ### Room settings (C-01)
 
-`/room` is the hub: the host card, then the area list, inside the shell (`control: null`, since Ready for tonight
-stays open under any lock). `hub.ts` holds the rules, unit-tested.
+ENC-NGSET-003 (settings.md §1 room-settings, NG-069, NG-073). `/room` is one page, `RoomSettings.svelte`, pushed from
+the Room tab's ⚙ (Discover's pin; on the canvas, the band's Room sheet). Profile has no door to it (AT-SET-13). It
+sits in the shell with `control: null` and waits offline itself. `room-settings.ts` holds the room group's rules,
+unit-tested; `hub.ts` the host's.
 
-- **Host card** (`HostCard`, `hostCardOf`):
-  - With no host it's "No host" with Take host, which opens C-22 over the hub as a shallow entry. This button is the
-    hub's one Take host (lean, #3548).
-  - When you're the host it's a green link to `/room/host`, with "N locked" or "Nothing locked".
-  - When someone else is, it's a lock plate: "Locked: …" in `ROOM_CONTROLS` order, "Everything locked" under Lock
-    everything, and a quiet phone's "Locks lift in N min", re-read each minute. Past `opensAt` the locks have lifted: no
-    countdown, "Nothing locked" (#4935). No card until the room is in, so it never says "No host" before it knows.
-  - Its Ask button asks about the first lock, or about being the host when nothing is locked (D-40).
-- **Area list** (`HubAreas`, `areaValues`): The party, The TV, Tonight's moments and The box, as C13 rows (no Host
-  group: the card is it).
-  - Each row has its value and no helper (lean), but Phases' "Auto paused": who can skip, the phase, here and away,
-    the room's crate count, the behind-the-lyrics look, the output.
-  - The crate count is the one value the room doesn't carry: `crate-count.ts` reads `GET /api/room/crates?all=1`
-    once per `cratesRev`, C-12's own list fills it too, and it shows once known (#3528). The same read names the featured crate on Feature a crate ("Now: {name}",
-    #4935).
-  - A Sound or TV check that isn't ready replaces its value with a tag, as do screens out of sync: "{n} out of
-    sync", not the spec's "{n} screen(s) out of sync", since the row already says Screens (#5127).
-  - Ask {host} sends one ask at a time, so a double tap gives one toast (`ask-host.ts`, #5127).
-  - At 390 and wider, a value sits whole beside its label, "Sound and output · TV speakers" included. C13's link rows
-    keep the label and value `xs` apart, not `md` (#4293).
-  - A value is never cut by its box: it is whole, or ends in "…" past 20 characters (C-SET-04, `clip`); an info
-    row's value (G-36's version) is always whole and wraps, as it is read out to support (#5193). At 320, one
-    that doesn't fit beside its label drops under it, at the row's end (#4450; #4081's one-line rows cut "Song
-    colours" to nothing).
-  - On this page's checks (C12), the "Not ready" chip and the name share a line when both fit; else the name drops
-    whole under the chip, as the prototype's `.chkh` does, and never breaks inside a word (#4451, DL-BLD-79).
-  - A locked area reads "Locked" and still opens. End the night asks first (H-09), or opens C-24 when it's locked.
-  - Show the night (Tonight's moments, D-17) plays T-11 on the TV at a tap. It is disabled with its reason while a
-    song is on or a turn is in line (`lineOrder`, the server's `inLine`), or before the first song. The `night` lock
-    that covers End the night covers it too (C-24).
-  - The box's one row, The box's admin, opens G-36's admin door (`AdminDoor`) over the page; `RoomShell` mounts it.
-- shortcut:
-  - The next step and the checklist are H-03 and H-04's (below).
+- **Two flat groups, no labels** (ENC-NGSET-002's rows):
+  - **The host row** when someone else hosts: "{Name} is the host", then "N locked" (or "Everything locked",
+    "Nothing locked", and a quiet phone's "Locks lift in N min" on core's clock), and Take host. With no host it is
+    a Take host row that takes it at once alone, else opens C-22 (#5279).
+  - **Take host asked** (AT-SET-12, self-ruled): `POST /api/room/host/ask { control: 'host' }` with no toast, then
+    "Asked {Name}" with Cancel in the row. There is no count and no takeover, and Cancel only puts the row back;
+    the 2:00 takeover needs a server rule (#6162).
+  - **The code row:** the room code in the sign face, and Share: the system share sheet with `/join/{code}` on this
+    box's own address, else the link copied ("Link copied").
+  - **Tonight**, for the host, or for anyone while no one hosts (every control is open then): Start the party while
+    the party hasn't started (self-ruled: it lived on the Ready for tonight card, which is gone; D-39's one request,
+    then Discover), Last call (`PUT /api/room/phase { lastCall }`), Lock everything (host only,
+    `PUT /api/room/host/locks` with the single locks kept), Songs in queue (`songsPerGuest`, the NGSET-001 stepper,
+    moved here from Turns), Show the night (self-ruled: kept from Tonight's moments, D-17, disabled with its reason
+    mid-song, with a turn in line, or before the first song) and End the night, asked in its row (Keep going /
+    End, AT-SET-10).
+- **The room group** (AT-SET-08): TV and sound (today's Behind the lyrics value, to `/room/tv/behind` until
+  ENC-NGSET-004), Screens (the one screen's name, a count, or "None yet" with the fix dot), Crates (the count, or
+  "Pick some" with the fix dot, read by `crate-count.ts` once per `cratesRev`), Everyone ("N here, M away"), Who can
+  do what (the host's only, "N locked") and Turns ("Fair rounds"). A guest's group has no Who can do what (AT-SET-11).
+  The fix dot goes once the row is fixed (AT-SET-09).
+- **Gone with C-01** (settings.md §9): the host card, Ready for tonight and its next step, Feature a crate's sheet
+  (Discover's shelf menu still features a crate) and The box's admin row (Help keeps the admin door). The checks
+  still feed the Now bar's and the drawer's "N to fix".
+- **Tests:** `probe/enc-ngset-003.spec.ts` (AT-SET-08..13) and `unit/lib/client/room-settings.test.ts`.
 
 ### First-run setup and Ready for tonight (H-03, H-04)
 
-`ReadyTonight` puts the next step and the checks between the host card and the area list on `/room`. It stays open
-under every lock. `client/room/checks.ts` holds the rules (unit-tested), `check-actions.ts` the requests.
+ENC-NGSET-003 removed the Ready for tonight card from `/room` (settings.md §9): Screens' and Crates' fix dots took its
+place, and Start the party is Tonight's first row until the party starts. The checks themselves stay:
+`client/room/checks.ts` holds the rules (unit-tested), `toFixOf` and `toFix` share `needsFix` (Not ready, Needs you,
+or a hard check still checking, #5083), so the Now bar and the drawer agree on "N to fix".
 
-- **Next step before the party** (`NextStep`, `room.started === false`): with a hard check (`HARD_CHECKS`: the TV, Phones can join) not Ready, the one primary
-  "N to fix"; with only soft problems, that and a quiet "Start the party anyway"; with none, "Start the party". No
-  reason lines (lean): the gating rule is the heading's (i) (`InfoPop`). The primary scrolls to the first problem and focuses its first
-  button, as a fresh arrival does (once the snapshot's checks are in; Back and Forward keep the title's focus).
-- **Start the party** (`POST /api/room/start`): not optimistic, one request however fast the taps; `409 stale` (it
-  was already started) counts as started. Then the toast and Discover. Another phone's start takes this page to
-  party-on in place. Joined only, so Lock everything closes none of it (R4B-07); offline it waits. A `410
-room_ended` goes to S-07's `/ended`.
-- **Next step once it's on** (H-04): the amber "N to fix" scrolls to the first fix and focuses it; at 0 there is
-  none, and the heading carries the "6 of 6", green only when every check is Ready (one skipped or hidden reads
-  neutral, #5127). The Now bar drops its "Setup" line on `/room`. `toFixOf` and `toFix` share `needsFix` (Not ready,
-  Needs you, or a hard check still checking, #5083), leaving out checks skipped for the room or hidden on this phone,
-  so the Now bar, the drawer, You and the hub agree.
-- **The checks** (C12 rows): the six in the phone's order, never `screens`. Before the party the problems come first
-  and the Ready rows fold into "{n} ready". `toView` builds each row from the wire `Check` (H-04 §4), lean: the pill
-  is the status, so the line only says what's wrong (the server's Not ready or Needs you line, Lost connection,
-  "· Asked {admin} {time}", "Hidden here ·"); a Ready or skipped row has none, and offline adds nothing (the banner
-  says it). A not-ready row's reason (the TV's pairing step, the box's admin's switch, the maker's and the space's
-  detail) opens under the row head, which is the disclosure (R5-71). A box check's one fix is Ask {admin}; the TV
-  and sound rows link to Screens and Sound.
-- **Row actions** (H-04 §6): recheck, the test sound and "Yes, I heard it" wait for the server and show Checking
-  meanwhile. Skip for tonight is optimistic with Undo (never a hard check; a box check for the host or an admin).
-  Hide on my phone is the device's own list per night (`device.hideCheck` / `showCheck`), with Undo, and sends
-  nothing.
-- **Offline:** rows go dashed and the server actions wait with the reason; Hide and Show still work. So C-01 passes
-  `ownOffline` to the shell and keeps only the host card and the area list in an offline fieldset.
-- **Split view:** problems first in a two-column grid, the ready rows in a "N ready" fold, and no amber button (the
-  left list says it).
+- **Start the party** (`POST /api/room/start`, `check-actions.ts`): not optimistic, one request however fast the
+  taps; `409 stale` (it was already started) counts as started. Then the toast and Discover. Joined only (R4B-07);
+  offline it waits. A `410 room_ended` goes to S-07's `/ended`.
 - **The start hold** is on only with the preview flag (docs/SERVER.md › Party lifecycle).
-- **Fixtures** (`?state=first`, `first-soft`, `first-ready`; `src/lib/server/dev/fixtures.ts` `firstRun`): the party
-  not started, only your own songs waiting and only you here, and the checks the server's own `buildChecks` makes
-  from facts where Phones can join and Making new songs are ready or not. `flow/room-first-run-fixture.spec.ts` runs
-  reach, quality, Back focus, the reduced-motion arrival and the parity frames on them.
 
 ### C-02 Turns
 
@@ -1773,13 +1740,13 @@ room_ended` goes to S-07's `/ended`.
 that save on change through `PUT /api/room/settings { patch }`, one field each.
 
 - One card with no group headers (the lean pass, #3548): **Who can skip a song** (`whoCanSkip`: Anyone / Only the
-  singer), **Songs in queue** (`songsPerGuest`, ENC-NGSET-001: a stepper of 1-20 then No limit, 10 by default,
-  helper "per person"; it stops at the box's Processing at once, `processCap`, and offers No limit only when that is
-  uncapped, `lib/settings-limits.ts`) and **Skip a quiet phone after**
+  singer) and **Skip a quiet phone after**
   (`presenceGraceMinutes`: 2 / 5 / 10 min, helper "Their turn moves later"). A room still on
   another value (today's 90) shows it as a fourth option (`client/room/turns.ts`). Last, **Wait for an answer**
   (`callWaitSec`, a stepper of Off / 1-30 s, 5 s by default): how long the TV calls a singer with no Start before
-  the song plays (#5161).
+  the song plays (#5161). **Songs in queue** (`songsPerGuest`, ENC-NGSET-001's stepper: 1-20 then No limit, 10 by
+  default, "per person", stopping at the box's Processing at once, `processCap`, `lib/settings-limits.ts`) moved to
+  Room settings' Tonight (ENC-NGSET-003), so nothing is listed twice.
 - **Between songs** (#3542): **Up for grabs** (`upForGrabs`, a switch: the ready songs offered when nobody is in
   line). The Now singing card row is gone (#5260): T-03 waits on the singer's Start (D-37), not a room hold.
 - Each change shows Saving…, then ✓ Saved in the helper's place for 2 s, and rolls back with Couldn't save on a
@@ -2313,17 +2280,8 @@ Couldn't save. Its toast ("Featured Belters" or "Stopped featuring.") has the TV
 line (`notice.crate`) and an Undo that puts the crate before back, a restore (`restore: true`) that skips the 3-ready
 check (#5020).
 
-- **The sheet** (`FeatureCrateSheet`, from C-01's Tonight's moments › Feature a crate, a shallow entry on `/room`,
-  loaded when it opens) reads `GET /api/room/crates?for=feature` on each open: tiles in the room's order, the featured
-  one pressed, one under 3 ready songs disabled. A tile's "N ready" is its songs ready now (`readyNow`), as Discover's
-  tile says (#5806); the 3-song gate counts the ones that can still be made (`readyCount`). A tile features its crate and the sheet stays; Stop featuring clears
-  it. With crates locked, the row reads Locked and opens C-24 instead. Offline the tiles and Stop featuring are disabled.
-  With no crates, its empty state's Make a crate goes to C-12's starters. Its pinned foot
-  is always **Edit crates** (to `/room/crates`), then Stop featuring while one is. Edit crates and Make a crate
-  replace the sheet's entry (`goToPlace`), so Back from C-12 is `/room` without the sheet (AT-09). A refusal under 3
-  ready songs toasts "Needs 3 ready songs"; a crate hidden since the sheet loaded, "That crate is gone.".
-  `?state=feature` opens it on load
-  in a fixture build (`HubAreas`), for the parity pairs.
+- **The sheet** over `/room` went with C-01 (ENC-NGSET-003, settings.md §9): a crate is featured from Discover's
+  menu below, and later from the crate's Featured switch and a shelf's options (ENC-NGSET-006, -012).
 - **Discover's ⋯** on the lead crate shelf (after See all; the menu under its heading and tag, through C3's `panel`)
   and on the More crates row: `ShelfMenu` (`src/lib/client/discover/ShelfMenu.svelte`) on C6's `RowMenu`, one item per
   crate shown. The featured one is "Stop featuring {name}"; with crates locked an item shows the lock and opens C-24;

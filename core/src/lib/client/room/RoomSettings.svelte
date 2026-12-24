@@ -8,9 +8,11 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
+	import { SEP } from '$lib/copy/sep';
 	import { api } from '$lib/party/api';
 	import { party } from '$lib/party/store.svelte';
-	import type { RoomSettingsPatch } from '$lib/party/phone-view';
+	import type { RoomControl, RoomSettingsPatch } from '$lib/party/phone-view';
+	import Lock from '$lib/components/enc/icons/Lock.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import { showCode } from '$lib/components/enc/qr/qr';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
@@ -24,12 +26,13 @@
 	import { askHost } from './ask-host';
 	import { takeHostHere } from './take-alone';
 	import { startParty } from './check-actions';
-	import { endNight } from './end-night';
+	import { endNight, showNight } from './end-night';
 	import { crateCount, loadCrateCount, revOf } from './crate-count';
 	import { joinLinkOf, roomRowsOf } from './room-settings';
 
 	const h = t.room.hub;
 	const limit = t.room.turns.limit;
+	const a = t.room.areas;
 
 	// The quiet host's locks lift at `opensAt` (D-02), on core's clock (#3903): read again each minute and at that time.
 	let nowMs = $state(party.serverNow());
@@ -54,7 +57,17 @@
 	// Nobody hosting leaves every control open (D-02), so that phone has Tonight too, all but Lock everything (host only).
 	const tonight = $derived(card.kind !== 'other');
 	const offline = $derived(party.connection !== 'online');
-	const locks = $derived(isHost ? locksOf(hostNow(room?.host ?? null, nowMs)) : []);
+	const hostAt = $derived(hostNow(room?.host ?? null, nowMs));
+	const locks = $derived(locksOf(hostAt));
+	// AT-SET-11's "2 locked" under "Maya is the host", and the quiet host's countdown after it.
+	const hostLine = $derived.by(() => {
+		const what = hostAt?.all
+			? t.host.locked.allPlate
+			: locks.length
+				? t.room.sheet.nLocked(locks.length)
+				: t.host.ctl.nothingLocked;
+		return card.kind === 'other' && card.quiet ? `${what}${SEP}${card.quiet}` : what;
+	});
 
 	const people = $derived([...party.people.values()]);
 	const rows = $derived(
@@ -64,10 +77,12 @@
 					here: people.filter((p) => p.here && !p.away).length,
 					away: people.filter((p) => p.away).length,
 					crates: $crateCount,
-					locks: locks.length
+					locks: isHost ? locks.length : 0
 				})
 			: []
 	);
+	// A locked area reads Locked and still opens; its page shows the C-24 plate (kept from C-01, RoT §3.1.6).
+	const locked = (c: RoomControl | null) => c !== null && party.me?.capabilities[c] === 'locked';
 	// Crates' count is the one value the room doesn't carry: read once per crate revision (#3528).
 	$effect(() => {
 		if (party.room) void loadCrateCount(revOf(party.room));
@@ -121,6 +136,10 @@
 		const res = await api.put('/api/room/settings', { patch });
 		if (!res.ok) throw res;
 	}
+	// D-17: Show the night only between songs, once a song is sung; the server checks both again.
+	const showNightWhy = $derived(
+		party.now || party.lineOrder.length > 0 ? a.showNightBusy : !party.recap?.songs ? a.showNightEmpty : undefined
+	);
 	async function end(): Promise<void> {
 		await endNight().catch(() => toast.fail(t.state.couldntSave));
 	}
@@ -140,7 +159,7 @@
 					{:else if card.kind === 'other'}
 						<SettingsPendingRow
 							label={card.title}
-							sub={() => (card.quiet ? `${card.line}${t.room.sheet.quietSuffix}` : card.line)}
+							sub={() => hostLine}
 							action={t.host.take.yes}
 							onaction={() => void take()}
 						/>
@@ -180,6 +199,13 @@
 								onchange: (v) => save({ songsPerGuest: queueFromStep(v) })
 							}}
 						/>
+						<!-- Self-ruled (RoT §3.1.6): the mocks dropped Show the night with Tonight's moments; it stays, here. -->
+						<SettingsRow
+							label={a.showNight}
+							helper={a.showNightHint}
+							disabledReason={showNightWhy}
+							control={{ kind: 'action', onselect: showNight }}
+						/>
 						<SettingsConfirmRow
 							label={t.host.control.night.label}
 							question={t.confirm.endNight.title}
@@ -192,7 +218,16 @@
 				<div data-region="room-group">
 					<SettingsGroup flat>
 						{#each rows as r (r.id)}
-							<SettingsRow label={r.label} control={{ kind: 'navigate', href: r.href, value: r.value, fix: r.fix }} />
+							<SettingsRow
+								label={r.label}
+								control={{
+									kind: 'navigate',
+									href: r.href,
+									...(locked(r.control)
+										? { tag: { variant: 'neutral', icon: Lock, label: t.host.locked.tag } }
+										: { value: r.value, fix: r.fix })
+								}}
+							/>
 						{/each}
 					</SettingsGroup>
 				</div>

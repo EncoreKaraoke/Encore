@@ -46,13 +46,16 @@ test("#4599: a Search card for a song that fails to make stops saying it's getti
 	await expect(card).not.toContainText(/\d+ min|To make/);
 });
 
-test('#4600: with no TV, the TV check reads Not ready beside the subject, never "The TV is connected"', async ({
+// ENC-NGSET-003 took the checklist off Room settings: with no TV, its Screens row says so (AT-SET-09).
+test('#4600: with no TV, Room settings’ Screens reads None yet with its fix dot, never "The TV is connected"', async ({
 	world
 }) => {
 	const phone = await world.openPhone('Sam');
 	await phone.goto('/room');
-	const row = phone.locator('[data-check="tv"]');
-	await expect(row).toContainText(en.room.check.pill.notReady);
-	await expect(row.locator('.name')).toHaveText(en.room.check.tv.name);
-	await expect(row).not.toContainText('connected');
+	const row = phone
+		.locator('[data-region="room-group"]')
+		.getByRole('link', { name: new RegExp(`^${en.host.control.screens.label}`) });
+	await expect(row).toContainText(en.confirm.inRow.noneYet);
+	await expect(row.locator('[data-fix]')).toHaveCount(1);
+	await expect(phone.locator('[data-region="room-settings"]')).not.toContainText('connected');
 });

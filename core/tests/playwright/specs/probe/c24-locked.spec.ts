@@ -165,16 +165,11 @@ test.describe('previewed', () => {
 			expect(failures, `turns: ${formatFailures(failures)}`).toEqual([]);
 			await sam.screenshot({ path: testInfo.outputPath(`turns-locked-${name}.png`) });
 
+			// ENC-NGSET-003: a guest under a host has no End the night row, so Room settings itself, its areas Locked.
 			await sam.goto('/room');
-			await sam
-				.locator('[data-region="room-hub-areas"]')
-				.getByRole('button', { name: new RegExp(`^${en.host.control.night.label}`) })
-				.click();
-			const sheet = sam.getByRole('dialog', { name: 'End the night is locked' });
-			await expect(sheet).toBeVisible();
-			await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+			await expect(sam.locator('[data-region="room-group"]')).toContainText(en.host.locked.tag);
 			failures = await quality(sam, opts);
-			expect(failures, `sheet: ${formatFailures(failures)}`).toEqual([]);
+			expect(failures, `room settings: ${formatFailures(failures)}`).toEqual([]);
 		});
 
 	// AT-11, generated over C-23 §7's map: each control locked alone is refused by its endpoint with `locked` and shows
@@ -191,7 +186,7 @@ test.describe('previewed', () => {
 		expect((await alex.request.post('/api/room/host')).status()).toBe(200);
 		const anaId = ((await (await ana.request.get('/api/me')).json()) as { singer: { id: string } }).singer.id;
 		const hub = (label: string) =>
-			sam.locator('[data-region="room-hub-areas"]').getByRole('link', { name: new RegExp(`^${label}`) });
+			sam.locator('[data-region="room-group"]').getByRole('link', { name: new RegExp(`^${label}`) });
 		const onCard = async (name: RegExp) => {
 			await sam.goto('/');
 			await sam.locator(`${BAR} .handle`).click();
@@ -213,7 +208,7 @@ test.describe('previewed', () => {
 				}
 			},
 			people: {
-				ui: () => onRoom(en.host.control.people.label),
+				ui: () => onRoom(en.line.everyone),
 				api: () => sam.request.post(`/api/room/people/${anaId}/remove`)
 			},
 			screens: {
@@ -229,17 +224,21 @@ test.describe('previewed', () => {
 				api: () => sam.request.post('/api/room/crates', { data: { name: 'Mine' } })
 			},
 			phases: {
-				ui: () => onRoom(en.host.control.phases.label),
+				// ENC-NGSET-003: Phases has no Room settings row until ENC-NGSET-009 puts The night on Turns; its page's plate.
+				ui: async () => {
+					await sam.goto('/room/phases');
+					await expect(sam.locator('[data-region="room-body"]')).toContainText('Alex is the host');
+				},
 				api: () => sam.request.put('/api/room/phase', { data: { phase: 'peak' } })
 			},
 			night: {
+				// ENC-NGSET-003: End the night is the host's row, so a guest under a host sees none to tap.
 				ui: async () => {
 					await sam.goto('/room');
+					await expect(sam.locator('[data-region="room-settings"]')).toBeVisible();
 					await expect(
-						sam
-							.locator('[data-region="room-hub-areas"]')
-							.getByRole('button', { name: new RegExp(`^${en.host.control.night.label}`) })
-					).toContainText(en.host.ask('Alex'));
+						sam.locator('[data-region="room-settings"]').getByRole('button', { name: en.host.control.night.label })
+					).toHaveCount(0);
 				},
 				api: () => sam.request.post('/api/room/night/end', { data: { when: 'now' } })
 			}

@@ -42,29 +42,23 @@ test.describe('previewed', () => {
 		}
 	});
 
-	test('G-29-AT-05: the Room settings line follows the host; Account says Tonight, then Kept, with a Log out row', async ({
+	test('G-29-AT-05, AT-SET-13: no Room settings row, host or not; Account says Tonight, then Kept, with a Log out row', async ({
 		world
 	}) => {
 		const page = await world.openPhone('Ana');
 		await page.goto('/you');
-		// R5-40: no host, no second line.
-		await expect(roomRow(page).locator('small')).toHaveCount(0);
+		// ENC-NGSET-003: the Room tab's ⚙ is Room settings' one door.
+		await expect(roomRow(page)).toHaveCount(0);
 		await expect(about(page)).toContainText(en.room.sheet.tonight);
 		await expect(leave(page).getByText(h.logout)).toHaveCount(0);
 		await expect(leave(page).getByText(h.delhist)).toHaveCount(0);
 		await shot(page, 'you-390-default');
 
-		// You take host: the line says so, and the chip shows Host.
+		// You take host: the chip shows Host, and still no host tools here.
 		expect((await page.request.post('/api/room/host', { data: {} })).ok()).toBe(true);
-		await expect(roomRow(page)).toContainText(en.host.take.youTitle);
 		await expect(page.locator(`${YOU} [data-region="me"]`)).toContainText(en.singer.host);
-
-		// Someone else is host: their name, no " · 0 locked".
-		const bo = await world.openPhone('Bo');
-		expect((await page.request.delete('/api/room/host', { data: {} })).ok()).toBe(true);
-		expect((await bo.request.post('/api/room/host', { data: {} })).ok()).toBe(true);
-		await expect(roomRow(page)).toContainText(h.roomOtherHost('Bo', 0));
-		await expect(roomRow(page)).not.toContainText('locked');
+		await expect(roomRow(page)).toHaveCount(0);
+		await expect(page.locator(`${YOU} a[href="/room"]`)).toHaveCount(0);
 
 		// Kept on this phone: Account says Kept, Log out shows, and Delete history waits at 0 nights.
 		expect((await page.request.post('/api/me/keep', { data: {} })).ok()).toBe(true);
