@@ -85,8 +85,9 @@ key the route doesn't take, or a value out of range, is a `400` and writes nothi
   default), `floor` (the active room's `songsPerGuest`, `null` = No limit), `maxPhones` (0 or 4–40,
   the env cap while `maxPhonesFromEnv`), `upgrade` (the profile's `stems.autoUpgrade`) and `upgradeModel`. `PUT`
   takes any of `perSinger`, `maxPhones`, `upgrade` and answers `Rules`; `upgrade` saves through the profile. A
-  non-zero `perSinger` below a numeric `floor` is `409 below_queue_limit` with `detail.floor`, and nothing is written
-  (NG-071 (5): Songs in queue ≤ Processing at once). The
+  non-zero `perSinger` below a numeric `floor`, or any non-zero `perSinger` while `floor` is `null` (`detail.floor`
+  `none`), is `409 below_queue_limit` with `detail.floor`, and nothing is written (NG-071 (5): Songs in queue ≤
+  Processing at once). The
   profile and the global settings are written in one transaction, so it is all or nothing: if either write fails,
   neither is saved and the answer is `500 internal`. A `maxPhones` while `ENCORE_MAX_PHONES` is set is `403 forbidden` with
   `detail.env: 'ENCORE_MAX_PHONES'`, and nothing is written.

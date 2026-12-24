@@ -52,6 +52,7 @@ test('AT-SET-04, AT-SET-05: the Songs in queue stepper stops at the cap, and off
 test('AT-SET-03: the Processing at once stepper stops at the room’s Songs in queue; No limit sits past 20', () => {
 	expect(boxSteps(10, 10)).toEqual({ value: 10, min: 10, max: NO_LIMIT_STEP });
 	expect(boxSteps(0, 10).value).toBe(NO_LIMIT_STEP);
-	expect(boxSteps(5, null).min).toBe(1);
+	// A room with No limit holds the box at No limit.
+	expect(boxSteps(0, null)).toEqual({ value: NO_LIMIT_STEP, min: NO_LIMIT_STEP, max: NO_LIMIT_STEP });
 	expect([boxFromStep(NO_LIMIT_STEP), boxFromStep(12)]).toEqual([0, 12]);
 });
