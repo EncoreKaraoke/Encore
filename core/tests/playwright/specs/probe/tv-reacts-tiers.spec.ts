@@ -132,24 +132,34 @@ async function film(tv: Page, name: string, count: number, gap: number): Promise
 	}
 }
 
-/** T-04 §8 during a storm: the compositing reasons of every layer that names overlap (none is expected). */
+/** T-04 §8 during a storm: every layer promoted for overlap, as "reason WxH <node>" (none is expected). */
 async function overlaps(tv: Page): Promise<string[]> {
 	const cdp = await tv.context().newCDPSession(tv);
 	try {
-		let layers: { layerId: string }[] = [];
-		cdp.on('LayerTree.layerTreeDidChange', (e) => void (e.layers && (layers = e.layers)));
+		type Layer = { layerId: string; offsetX: number; offsetY: number; width: number; height: number; backendNodeId?: number };
+		let layers: Layer[] = [];
+		cdp.on('LayerTree.layerTreeDidChange', (e) => void (e.layers && (layers = e.layers as Layer[])));
 		await cdp.send('LayerTree.enable');
 		await tv.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 		await tv.waitForTimeout(300);
-		const reasons = await Promise.all(
-			layers.map((l) =>
-				cdp
+		const out = await Promise.all(
+			layers.map(async (l) => {
+				const ids = await cdp
 					.send('LayerTree.compositingReasons', { layerId: l.layerId })
 					.then((r) => r.compositingReasonIds ?? [])
-					.catch(() => [] as string[])
-			)
+					.catch(() => [] as string[]);
+				const bad = ids.filter((r) => /overlap/i.test(r));
+				if (!bad.length) return [];
+				const node = l.backendNodeId
+					? await cdp
+							.send('DOM.describeNode', { backendNodeId: l.backendNodeId })
+							.then((d) => `${d.node.localName}.${(d.node.attributes ?? []).join(' ')}`)
+							.catch(() => '?')
+					: '-';
+				return bad.map((r) => `${r} ${l.width}x${l.height} ${node}`);
+			})
 		);
-		return reasons.flat().filter((r) => /overlap/i.test(r));
+		return out.flat();
 	} finally {
 		await cdp.detach();
 	}

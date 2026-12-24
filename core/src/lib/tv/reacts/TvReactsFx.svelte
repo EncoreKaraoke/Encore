@@ -46,8 +46,6 @@
 	});
 </script>
 
-<!-- No box of its own: each margin is its own box, drawn only while it holds a band or a particle, so tier 1 draws
-  nothing and no box overlaps the running wipe (T-04 §8). -->
 <div
 	class="fx"
 	aria-hidden="true"
@@ -56,64 +54,46 @@
 	data-kind={view.dominant}
 	style:--beat={beatMs ? `${beatMs}ms` : undefined}
 >
-	{#each EDGES as e (e)}
-		{@const mine = still ? [] : particles.filter((p) => p.edge === e)}
-		{#if lit || mine.length}
-			<div class="m m-{e}">
-				{#if lit}
-					<span
-						class="glow g-{e} k-{lit.kind}"
-						data-glow={lit.tier}
-						data-still={still ? '' : undefined}
-						data-fading={fading ? '' : undefined}
-						style:--fade="{GLOW_FADE_MS}ms"
-					></span>
-				{/if}
-				{#each mine as p (p.id)}
-					{@const Icon = p.kind === 'emoji' ? null : ICON[p.kind]}
-					<span
-						class="pt e-{p.edge} f-{p.form} k-{p.kind} t{p.tier}"
-						data-pt={p.id}
-						style:--pos={p.pos}
-						style:--d="{p.d}ms"
-						style:--rot="{p.rot}deg"
-						style:--life="{p.life}ms"
-					>
-						{#if p.form === 'bit'}{:else if Icon}<Icon />{:else}<span class="emoji">{p.emoji ?? emoji ?? ''}</span>{/if}
-					</span>
-				{/each}
-			</div>
-		{/if}
-	{/each}
+	{#if lit}
+		{#each EDGES as e (e)}
+			<span
+				class="glow g-{e} k-{lit.kind}"
+				data-glow={lit.tier}
+				data-still={still ? '' : undefined}
+				data-fading={fading ? '' : undefined}
+				style:--fade="{GLOW_FADE_MS}ms"
+			></span>
+		{/each}
+	{/if}
+	{#if !still}
+		{#each particles as p (p.id)}
+			{@const Icon = p.kind === 'emoji' ? null : ICON[p.kind]}
+			<span
+				class="pt e-{p.edge} f-{p.form} k-{p.kind} t{p.tier}"
+				data-pt={p.id}
+				style:--pos={p.pos}
+				style:--d="{p.d}ms"
+				style:--rot="{p.rot}deg"
+				style:--life="{p.life}ms"
+			>
+				{#if p.form === 'bit'}{:else if Icon}<Icon />{:else}<span class="emoji">{p.emoji ?? emoji ?? ''}</span>{/if}
+			</span>
+		{/each}
+	{/if}
 </div>
 
 <style>
-	/* No box: the margins between the screen's edge and the safe frame (TV-05: 48 / 27 px at 960) are the boxes, the
-	   sides between the top and the bottom, so none overlaps the scene or another margin. */
+	/* No box (T-04 §8): a full-screen box overlaps the running wipe and is promoted for Overlap, and a box per margin is
+	   promoted for its own particles. Each band and particle is fixed to the screen on its own, in the margins between
+	   the screen's edge and the safe frame (TV-05: 48 / 27 px at 960), so none overlaps the scene; tier 1 draws none. */
 	.fx {
 		--beat: var(--enc-motion-beat-default);
 		display: contents;
 	}
-	.m {
-		position: fixed;
+	.glow,
+	.pt {
 		z-index: 3;
 		pointer-events: none;
-	}
-	.m-t {
-		inset: 0 0 auto;
-		block-size: var(--enc-size-tv-safe-y);
-	}
-	.m-b {
-		inset: auto 0 0;
-		block-size: var(--enc-size-tv-safe-y);
-	}
-	.m-l {
-		inset: var(--enc-size-tv-safe-y) auto var(--enc-size-tv-safe-y) 0;
-		inline-size: var(--enc-size-tv-safe-x);
-	}
-	.m-r {
-		inset: var(--enc-size-tv-safe-y) 0 var(--enc-size-tv-safe-y) auto;
-		inline-size: var(--enc-size-tv-safe-x);
 	}
 
 	/* ---- The edge glow: four solid bands in the margins, a tube on the screen's edge. The band is the kind's colour
@@ -121,7 +101,7 @@
 	.glow {
 		--w: 0.6rem;
 		--band: var(--enc-opacity-dim);
-		position: absolute;
+		position: fixed;
 		animation: pulse var(--beat) var(--enc-motion-easing-beat) infinite alternate;
 	}
 	.glow::before {
@@ -145,16 +125,13 @@
 		block-size: var(--w);
 		border-block-end: var(--enc-border-tv-tube) solid currentColor;
 	}
-	/* The sides' boxes start a margin down: their bands reach up and down to meet the top and bottom bands. */
 	.g-l {
-		--over: calc(var(--w) - var(--enc-size-tv-safe-y));
-		inset: var(--over) auto var(--over) 0;
+		inset: var(--w) auto var(--w) 0;
 		inline-size: var(--w);
 		border-inline-start: var(--enc-border-tv-tube) solid currentColor;
 	}
 	.g-r {
-		--over: calc(var(--w) - var(--enc-size-tv-safe-y));
-		inset: var(--over) 0 var(--over) auto;
+		inset: var(--w) 0 var(--w) auto;
 		inline-size: var(--w);
 		border-inline-end: var(--enc-border-tv-tube) solid currentColor;
 	}
@@ -190,7 +167,7 @@
 	/* ---- The particles: centred in their margin, so a turned one still clears the frame. ---- */
 	.pt {
 		--sz: 1.5rem;
-		position: absolute;
+		position: fixed;
 		display: block;
 		inline-size: var(--sz);
 		block-size: var(--sz);
@@ -208,16 +185,13 @@
 		inline-size: 100%;
 		block-size: 100%;
 	}
-	/* `--pos` is a share of the screen's height; the side box is two margins shorter. */
-	.e-l,
-	.e-r {
-		inset-block-start: calc(var(--pos) * (100% + 2 * var(--enc-size-tv-safe-y)) - var(--enc-size-tv-safe-y));
-	}
 	.e-l {
 		inset-inline-start: calc(var(--enc-size-tv-safe-x) / 2 - var(--sz) / 2);
+		inset-block-start: calc(var(--pos) * 100%);
 	}
 	.e-r {
 		inset-inline-end: calc(var(--enc-size-tv-safe-x) / 2 - var(--sz) / 2);
+		inset-block-start: calc(var(--pos) * 100%);
 	}
 	/* The top and bottom margins are 27 px at 960: their particles are smaller, at every tier. */
 	.pt.e-b,

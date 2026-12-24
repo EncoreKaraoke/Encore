@@ -3840,8 +3840,8 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
 - **Cheer tiers 2-4 (NEW-08, #6056):** `tv/reacts/tiers.ts` reads the room's volume off the once-a-second
   aggregate (8 in 3 s, 25 in 5 s, tier 3 held 8 s; one step down after 3 s below; tier 4 up to 4 s, then 30 s off).
   `TvReactsFx` draws the margin particles (`particles.ts`, capped 24/36/48) and the edge glow as solid bands outside
-  the safe frame, painted last. Each margin is its own fixed box, drawn only while it holds something, so tier 1 draws
-  none and no box overlaps the running wipe (T-04 §8). `TvTally` is the song's total under the lyrics from tier 3,
+  the safe frame, painted last. It has no box: each band and particle is fixed to the screen on its own, so tier 1
+  draws nothing and nothing overlaps the running wipe (T-04 §8; a full-screen box, or one per margin, is promoted). `TvTally` is the song's total under the lyrics from tier 3,
   painted before them. The header slot stacks the top 3 kinds from tier 2. Reduced motion: no particles, a still
   glow, the counts. While the tiers are hidden (header cheers off, T-14) `RoomReacts` does no work and runs no timer.
 - **`glow-flicker` (D-48, ENC-TVX-102, #3073):** with the extra on (and motion allowed), the top band's lit ring (the
