@@ -35,8 +35,8 @@
 	import { screenTitle } from './screen-title';
 	import { t } from '$lib/copy';
 
-	// S-05 §3: (client)'s toast sits above the dock, (moment)'s at the top.
-	let { toaster, children }: { toaster: 'dock' | 'top'; children: Snippet } = $props();
+	// S-05 §3: (client)'s toast sits above the dock, in the canvas's slot from 37.5em (ENC-NGW-002); (moment)'s at the top.
+	let { toaster, children }: { toaster: 'canvas' | 'top'; children: Snippet } = $props();
 	// SC 2.4.2: the screen's own title, which the route announcer reads on each move (#4686). While the box is starting,
 	// S-09 is in the page's place, so it is S-09's, not the route's ("Discover" under "The box is starting").
 	const title = $derived(waking() ? t.state.waking.title : screenTitle(page.route.id));
