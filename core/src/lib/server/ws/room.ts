@@ -6,6 +6,7 @@
 import type { Server } from 'bun';
 import type { ServerEvent } from '../../contract';
 import { parseClientFrame, type RoomNotice, type ServerFrame } from '../../contract/socket';
+import type { SentCheer } from '../../contract/ops';
 import type { Cheers, Phase } from '../../contract/state';
 import { buildHubDeps, forActor, serverHub, setPublish, type EncoreApp } from '../app';
 import type { RoomOutbox } from '../ports/room-outbox';
@@ -14,6 +15,7 @@ import {
 	BEAT_REFRESH_MS,
 	broadcastTopicFor,
 	cheerCap,
+	cheererOf,
 	createCheers,
 	createFrameCoalescer,
 	onStageOf,
@@ -112,6 +114,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		presence,
 		broadcast: () => broadcast(null),
 		cheersNow: () => cheersNow(),
+		sentCheers: (id) => sentCheers(id),
 		liveSteps: (id) => liveSteps(id)
 	});
 
@@ -121,6 +124,11 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	function cheersNow(): Cheers {
 		const stage = onStage();
 		return cheers.view(stage?.turnId ?? null, cheerCap(presence.membership().here, stage));
+	}
+	/** NEW-01: a singer's person's recent row, kept by the same key their cheers count under. */
+	function sentCheers(singerId: string): SentCheer[] {
+		const singer = app.singers.byId(singerId);
+		return singer ? cheers.sentBy(cheererOf(singer).key) : [];
 	}
 
 	// The room's ops: the ledger, the acks and each op's route (`room-ops.ts`).
@@ -168,6 +176,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		roomTv,
 		removing,
 		cheersNow,
+		sentCheers,
 		syncNow,
 		stageMoved: () => queueMicrotask(phaseTick)
 	});

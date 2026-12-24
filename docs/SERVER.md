@@ -1174,6 +1174,13 @@ queue and playback state was actually lost.
   its bursts `kind` and `at` only and no `senders` (#4308). A person is their kept person id, else their singer id,
   so a second phone adds no person. The song's `total` goes to the TV with its end, as `TvLastSong.cheers` (T-02's
   `last`); it is held in memory only, so the night's rows still count people.
+  An emoji cheer (ENC-NGBE-008, #5933) is kind `emoji` with `emoji`, one RGI emoji (`isCheerEmoji`, at most 40
+  UTF-16 units); a built-in carrying `emoji`, or `emoji` without one, is `bad_request`. It is counted like the
+  built-ins, under `kinds.emoji`, and the TV's bursts carry it. The room's one Cheers switch (`tvReactions`) allows
+  or refuses it; NG-073 took out the emoji and sticker rows. Each person's last 4 different cheers, newest first,
+  are their `me.recentCheers` (NEW-01): a cheer that moves the row adds a `me.patch` to the sender's phones on the
+  cheers-only frame, so a cheer still builds no room. The rows are room memory (a restart empties them) and Delete
+  me drops them.
 - **Replay.** The ring keeps each broadcast's room-wide deltas, as a TV sees them, and nothing else: never the
   event that caused it. A replay sends the missed revs in one frame (`from` the first, `rev` the last; #5205), with
   `Turn.mine` set for the viewer, and this socket's `me` at the end. A hello with nothing missed gets one empty delta
