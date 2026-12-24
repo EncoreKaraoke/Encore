@@ -104,9 +104,6 @@ export const you = {
 		groupAbout: 'About you',
 		groupPhone: 'This phone',
 		groupLeave: 'Leave',
-		// " · n locked" only when something is (G-29 §8).
-		roomOtherHost: (name: string, n: number) => (n ? `${name} is the host · ${n} locked` : `${name} is the host`),
-		toFix: (n: number) => `${n} to fix`,
 		accountKept: 'Kept',
 		accountLogin: 'Login set',
 		logout: 'Log out on this phone',

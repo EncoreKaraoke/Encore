@@ -10,8 +10,18 @@ import { en } from '$lib/copy/en';
 import { withTurn } from '../../world/turns';
 
 const TOAST = '[data-sonner-toast][data-removed="false"]';
-const CARD = '[data-region="host-card"]';
-const HUB = '[data-region="room-hub-areas"]';
+// ENC-NGSET-003's Room settings: the host row (someone else hosts) or the Take host row (no one does) on top, Lock
+// everything for the host, and the room group.
+const PAGE = '[data-region="room-settings"]';
+const HUB = '[data-region="room-group"]';
+const takeRow = (p: Page) => p.locator(PAGE).getByRole('button', { name: en.host.take.yes }).first();
+const hostRow = (p: Page) => p.locator(`${PAGE} [data-pending-row]`).first();
+const lockAll = (p: Page) => p.locator(PAGE).getByRole('switch', { name: en.host.ctl.allLabel });
+/** No host: the Take host row, and no host row over it. */
+async function noHost(p: Page): Promise<void> {
+	await expect(takeRow(p)).toBeVisible();
+	await expect(p.locator(`${PAGE} [data-pending-row]`)).toHaveCount(0);
+}
 const take = (p: Page) => p.getByRole('dialog', { name: en.host.take.title });
 const become = (p: Page) => p.getByRole('dialog', { name: 'Become the host?' });
 
@@ -36,7 +46,7 @@ test.describe('previewed', () => {
 		await world.openPhone('Jo');
 		await sam.goto('/you');
 		await sam.goto('/room');
-		await expect(sam.locator(CARD)).toContainText(en.room.hostCard.noneTitle);
+		await noHost(sam);
 
 		// Not now takes the sheet's shallow entry back (a Back), so the page is on the entry it was on before. (The
 		// browser keeps a forward entry, so `history.length` itself can't drop; the entry index is what returns.)
@@ -45,7 +55,7 @@ test.describe('previewed', () => {
 				() => (window as unknown as { navigation: { currentEntry: { index: number } } }).navigation.currentEntry.index
 			);
 		const before = await at();
-		await sam.locator(CARD).getByRole('button', { name: en.host.take.yes }).click();
+		await takeRow(sam).click();
 		await expect(take(sam)).toBeVisible();
 		expect(await at()).toBe(before + 1);
 		await take(sam).getByRole('button', { name: en.state.notNow }).click();
@@ -53,7 +63,7 @@ test.describe('previewed', () => {
 		await expect(sam).toHaveURL(/\/room$/);
 		expect(await at()).toBe(before);
 
-		await sam.locator(CARD).getByRole('button', { name: en.host.take.yes }).click();
+		await takeRow(sam).click();
 		await take(sam).getByRole('button', { name: en.host.take.yes }).click();
 		await expect(sam).toHaveURL(/\/room\/host$/);
 		await expect(sam.getByRole('heading', { level: 1, name: 'Host controls' })).toBeVisible();
@@ -69,11 +79,11 @@ test.describe('previewed', () => {
 	}) => {
 		const sam = await world.openPhone('Sam');
 		await sam.goto('/room');
-		await sam.locator(CARD).getByRole('button', { name: en.host.take.yes }).click();
+		await takeRow(sam).click();
 		await expect(sam.locator(TOAST).filter({ hasText: en.host.take.youTitle })).toBeVisible();
 		await expect(take(sam)).toHaveCount(0);
 		await expect(sam).toHaveURL(/\/room$/);
-		await expect(sam.locator(CARD)).not.toContainText(en.room.hostCard.noneTitle);
+		await expect(lockAll(sam)).toBeVisible();
 	});
 
 	test('C-22-AT-05: Take host toasts with Undo; a guest sees no lock anywhere; Undo lands on /room with No host', async ({
@@ -82,7 +92,7 @@ test.describe('previewed', () => {
 		const sam = await world.openPhone('Sam');
 		const jo = await world.openPhone('Jo');
 		await sam.goto('/room');
-		await sam.locator(CARD).getByRole('button', { name: en.host.take.yes }).click();
+		await takeRow(sam).click();
 		await take(sam).getByRole('button', { name: en.host.take.yes }).click();
 		const toast = sam.locator(TOAST).filter({ hasText: en.host.take.youTitle });
 		await expect(toast).toBeVisible();
@@ -90,15 +100,15 @@ test.describe('previewed', () => {
 
 		// The guest: Sam is the host and nothing is locked, on the hub and on its rows.
 		await jo.goto('/room');
-		await expect(jo.locator(CARD)).toContainText('Sam is the host');
-		await expect(jo.locator(CARD)).toContainText(en.host.ctl.nothingLocked);
+		await expect(hostRow(jo)).toContainText('Sam is the host');
+		await expect(hostRow(jo)).toContainText(en.host.ctl.nothingLocked);
 		await expect(jo.locator(HUB)).not.toContainText(en.host.locked.tag);
 		await expect(jo.locator('[data-region="lock-plate"]')).toHaveCount(0);
 
 		await toast.getByRole('button', { name: 'Undo' }).click();
 		await expect(sam).toHaveURL(/\/room$/);
-		await expect(sam.locator(CARD)).toContainText(en.room.hostCard.noneTitle);
-		await expect(jo.locator(CARD)).toContainText(en.room.hostCard.noneTitle);
+		await noHost(sam);
+		await noHost(jo);
 	});
 
 	test('C-25-AT-05, AT-08: Alex hands over to Sam; a reload keeps the invite; Sam accepts: the toast, the locks stay, Sam is never locked, Alex is', async ({
@@ -122,15 +132,15 @@ test.describe('previewed', () => {
 		await become(sam).getByRole('button', { name: 'Accept' }).click();
 		await expect(sam.locator(TOAST)).toContainText(en.toast.host.youAreNow('Alex'));
 		await sam.goto('/room');
-		await expect(sam.locator(CARD)).toContainText("You're the host");
+		await expect(lockAll(sam)).toBeVisible();
 		await expect(sam.locator(HUB)).not.toContainText(en.host.locked.tag);
 		await sam.goto('/room/host');
 		const skip = sam.locator('[data-region="host-locks"]').getByRole('switch', { name: /^Skip/ });
 		await expect(skip).toHaveAttribute('aria-checked', 'true');
 
 		await alex.goto('/room');
-		await expect(alex.locator(CARD)).toContainText('Sam is the host');
-		await expect(alex.locator(CARD)).toContainText(/Locked: skip, /);
+		await expect(hostRow(alex)).toContainText('Sam is the host');
+		await expect(hostRow(alex)).toContainText('2 locked');
 		await expect(alex.locator(HUB).getByRole('link', { name: /^Turns/ })).toContainText(en.host.locked.tag);
 	});
 
@@ -145,7 +155,7 @@ test.describe('previewed', () => {
 		await expect(sam.locator(TOAST)).toContainText(en.toast.host.toldNo('Alex'));
 		await expect(alex.locator(TOAST)).toContainText(en.toast.host.declined('Sam'));
 		await sam.goto('/room');
-		await expect(sam.locator(CARD)).toContainText('Alex is the host');
+		await expect(hostRow(sam)).toContainText('Alex is the host');
 	});
 
 	test('C-25-AT-09: an invite while Sam is on /turn shows no sheet there; on Discover after, it opens', async ({

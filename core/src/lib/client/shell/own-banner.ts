@@ -15,7 +15,7 @@ const OWN_BANNER: ReadonlySet<string> = new Set([
 	...['', '/crates', '/host', '/people', '/people/[personId]', '/phases', '/sound', '/turns'].map(
 		(p) => `/(client)/room${p}`
 	),
-	...['/behind', '/lyrics', '/screen'].map((p) => `/(client)/room/tv${p}`),
+	...['', '/behind', '/lyrics', '/screen'].map((p) => `/(client)/room/tv${p}`),
 	...['', '/account', '/help', '/name', '/nights', '/nights/[id]', '/phone'].map((p) => `/(client)/you${p}`),
 	'/(client)/playlists',
 	'/(moment)/join/[code]',

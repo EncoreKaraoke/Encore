@@ -1686,3 +1686,4 @@ def test_a_reopening_further_back_than_the_band_is_refused_for_its_size(
     assert "[5]" in why.split("refused to re-open")[1]
     assert "re-opened" not in why, "a 2.47 s move is a different claim from a missing leading vowel"
     assert line["words"][0]["score"] != 0.0, "and no word was marked cue-opened"
+    assert "left untimed" not in why, "the decode is INSIDE its own claim: a merged cue, not a lost line"

@@ -32,27 +32,32 @@ const savedOnce = async (page: Page, row: Locator) => {
 };
 
 test.describe('the rules page', () => {
-	test('A-16-AT-01: per singer 3 → 2 saves with "Saved"; at 0 it reads "No limit" and Fewer is off', async ({
+	test('A-16-AT-01: Processing at once holds at the queue floor of 10; 11 saves with "Saved"; past 20 is "No limit"', async ({
 		world,
 		browser
 	}) => {
 		const page = await admin(world, browser);
 		await page.goto('/admin/rules');
 		const per = stepper(page, r.picking.label);
-		await expect(per.locator('output')).toHaveText('3');
+		await expect(per.locator('output')).toHaveText('10');
+		// ENC-NGSET-001 AT-SET-03: the room's Songs in queue (10) is the floor, so Fewer is off and says why.
+		await expect(per.getByRole('button', { name: r.fewer })).toBeDisabled();
+		await expect(page.locator('.setr', { has: per }).locator('small')).toHaveText(r.picking.atLeast(10));
 		if (SHOTS) {
 			await page.screenshot({ path: join(SHOTS, 'a16-rules-p390.png'), fullPage: true });
 			await page.setViewportSize({ width: 1280, height: 800 });
 			await page.screenshot({ path: join(SHOTS, 'a16-rules-w1280.png'), fullPage: true });
 			await page.setViewportSize({ width: 390, height: 844 });
 		}
-		await per.getByRole('button', { name: r.fewer }).click();
-		await expect(per.locator('output')).toHaveText('2');
+		await per.getByRole('button', { name: r.more }).click();
+		await expect(per.locator('output')).toHaveText('11');
 		await savedOnce(page, page.locator('.setr', { has: per }));
-		await expect.poll(async () => (await (await page.request.get('/api/admin/rules')).json()).data.perSinger).toBe(2);
-		for (let i = 0; i < 2; i++) await per.getByRole('button', { name: r.fewer }).click();
+		const perSinger = async () => (await (await page.request.get('/api/admin/rules')).json()).data.perSinger;
+		await expect.poll(perSinger).toBe(11);
+		for (let i = 0; i < 10; i++) await per.getByRole('button', { name: r.more }).click();
 		await expect(per.locator('output')).toHaveText(r.picking.noLimit);
-		await expect(per.getByRole('button', { name: r.fewer })).toBeDisabled();
+		await expect(per.getByRole('button', { name: r.more })).toBeDisabled();
+		await expect.poll(perSinger).toBe(0);
 	});
 
 	test('A-16-AT-02: phones default to 20, step by 1, Fewer from 4 is "No limit"; a cap turns the next phone away', async ({

@@ -81,9 +81,13 @@ D-46 (`src/lib/server/admin/box-settings.ts`, `storage.ts`): each admin page rea
 the admin session every route answers `401 not_joined`, or `403 admin_only` to a joined guest (D-03). A body with a
 key the route doesn't take, or a value out of range, is a `400` and writes nothing.
 
-- **Rules** (A-16). `GET /api/admin/rules` -> `Rules`: `perSinger` (0 = no cap, up to 20), `maxPhones` (0 or 4–40,
+- **Rules** (A-16). `GET /api/admin/rules` -> `Rules`: `perSinger` (Processing at once: 0 = no cap, up to 20, 10 by
+  default), `floor` (the active room's `songsPerGuest`, `null` = No limit), `maxPhones` (0 or 4–40,
   the env cap while `maxPhonesFromEnv`), `upgrade` (the profile's `stems.autoUpgrade`) and `upgradeModel`. `PUT`
-  takes any of `perSinger`, `maxPhones`, `upgrade` and answers `Rules`; `upgrade` saves through the profile. The
+  takes any of `perSinger`, `maxPhones`, `upgrade` and answers `Rules`; `upgrade` saves through the profile. A
+  non-zero `perSinger` below a numeric `floor`, or any non-zero `perSinger` while `floor` is `null` (`detail.floor`
+  `none`), is `409 below_queue_limit` with `detail.floor`, and nothing is written (NG-071 (5): Songs in queue ≤
+  Processing at once). The
   profile and the global settings are written in one transaction, so it is all or nothing: if either write fails,
   neither is saved and the answer is `500 internal`. A `maxPhones` while `ENCORE_MAX_PHONES` is set is `403 forbidden` with
   `detail.env: 'ENCORE_MAX_PHONES'`, and nothing is written.
@@ -2332,7 +2336,7 @@ Proposal 29, PR 4. "Show the night" shows the room's recap on the TV (T-11; [The
   failed turn doesn't block it, and the phone's row disables on the same rule. It answers `404 not_found` with
   `detail.reason: empty` when nothing counts as sung tonight ([The recap](#the-recap)). Otherwise it answers
   `ApiOk<{ recap }>` and holds the TV's T-11 "So far" (D-21, `soFarMs`), which the room broadcast carries. Nothing
-  plays it on its own: the phone's Room hub calls it from Tonight's moments (`HubAreas`).
+  plays it on its own: the phone's Room settings calls it from Tonight (`RoomSettings`).
 - **What the room saw.** Tonight is the room's performance turns (`recapNow`, `nights.recapTurns`, looking back
   48 hours), cut to the latest run with no 6-hour gap that ends within 6 hours of now (`tonightPlays`), as
   [Tonight's turns](#the-recap) says. The singer-free `plays` log is read only for Up for grabs (`upForGrabsFor`).
@@ -2796,6 +2800,49 @@ shared by every admin; anything else from it is `400 bad_request`. The types are
 - **The surprise op is `turn.surprise`** (DL-BLD-33): the old queue op `surprise` is renamed in place in the one
   reducer, the hub's gate and the old store.
 - **Not yet:** the query `duets` matches no song until lyrics carry duet parts.
+
+### Outside lists
+
+#6103 (P1). Curated lists from outside services (charts, editorial playlists, tag lists), each track matched to a
+song the box can make. The code is `src/lib/server/lists/`; the wire types are `src/lib/contract/lists.ts`.
+
+- **One adapter per provider.** A provider is one module in `lists/providers/` that exports `provider: ListProvider`
+  (`lists/types.ts`): its `info` (id, the hosts it may reach, capabilities, auth, limits, terms) and two parsers,
+  `browse` and `tracks`. `registry.ts` finds every module there with one `import.meta.glob`, so a new provider is one
+  file and nothing else. Deezer, ListenBrainz and Last.fm ship.
+- **The host does the rest** (`lists/host.ts`), for every provider alike. A request goes only over https to one of
+  the provider's own `hosts`, so a list id from a phone can't reach anything else. Calls are spaced at 80% of the
+  provider's published rate (one a second with none). A 429 backs off for its `Retry-After`, else doubling up to
+  60 s, and so does a rate-limit error inside a 200 that the adapter reports. Past 90% of a month budget the provider
+  isn't asked. Fetches time out after 8 s, follow no redirect and read at most 2 MB. A reply that isn't JSON counts
+  as down. A log line names the provider and the reason only, never a URL (Last.fm's key is a query parameter).
+  Shortcut: the month count is in memory, so a restart starts it again.
+- **Terms decide the cache.** Lists and browse answers are kept in memory per provider for the provider's
+  `listTtlSec` and within one `maxCacheBytes` budget for both (UTF-8 bytes), oldest first. Expired entries go on
+  every write. Nothing is served past that: when the provider is down the list is `503`. A provider
+  whose terms exclude images (Last.fm) never has art sent. Every list carries its `attribution`, and with
+  `linkEachTrack` (Last.fm) each track's `sourceUrl` is the link the phone shows.
+- **Off until an admin turns it on.** `global_settings.lists_on` holds the ids that are on (null: none). A provider
+  that needs a key (Last.fm: `LASTFM_API_KEY`) stays out while it has none. Keys are read from env only, and only the
+  names the provider lists. ListenBrainz's optional `LISTENBRAINZ_TOKEN` adds tag lists. Turning a provider off
+  drops everything kept from it.
+- **One matcher** (`lists/matcher.ts`). The library first, by MBID, then by parsed title, artist and a length within
+  5 s. Only `youtube` and `local` songs count, since a Spotify row is metadata only. Then one YouTube Music lookup
+  per track, at most 2 at once. Only the top hit can match, and only with the same title, artist and length. A
+  match becomes a `media` row, as `part=online` does. The answer, matched or miss, is kept 30 days in
+  `track_matches` by a SHA-256 of artist, title and a 5 s length bucket, so no provider's names are copied to disk
+  (Deezer allows no local copy). A lookup that fails is not stored. A miss is shown and
+  never addable: it carries no `song`.
+- **`GET /api/admin/lists`** (admin): every provider with `on`, `keySet` (never the key), `keyRequired`, `keyEnv`,
+  `kinds`, `termsUrl` and its last failure as `health`. **`PUT /api/admin/lists`** takes exactly
+  `{ id: string, on: boolean }` and answers the same list. An unknown id is `404`.
+- **`GET /api/lists?provider=&kind=&region=&tag=&limit=`** (joined): `ListRef[]` from every provider that is on. A
+  provider that fails is left out. `limit` is 1–50 (default 20), `region` two letters, `tag` at most 40 characters.
+- **`GET /api/lists/{provider}:{key}`** (joined): `ListDetail`, each track `matched` (with `song`), `miss` or
+  `pending`. `matching` says lookups are still running, so ask again. An unknown list, or one whose provider is off,
+  is `404`; a provider that didn't answer is `503 provider_down` with `Retry-After: 30`.
+- Both guest routes count against song search's online limit (20 in 10 s per singer, `429 rate_limited`).
+- **Not yet:** the Discover shelves and the admin switches (UI, behind the design flow), and the party setting.
 
 ### Banned songs
 
@@ -3913,7 +3960,9 @@ and its `fetch` job dying 120 s later for want of a connected worker.
 - **Songs per guest (D-43).** A `line.add` whose singer already has the room's `songsPerGuest` waiting turns
   (queued or picking; ready, being made or held alike) is refused before the song's process is started, so no job is
   filed for it: on the old wire `op:reject` with the `pick_limit` copy, on the D-01 wire `reject` with
-  `pick_limit`. `null` is no limit. A swap keeps its turn and is not counted, and neither is a re-add of a turn
+  `pick_limit`. `null` is no limit; the default is 10 and a room may set 1-20 (NG-073). `PUT /api/room/settings`
+  refuses a `songsPerGuest` above the box's `maxProcessesPerSinger`, or `null` while that is capped, with
+  `409 below_queue_limit` and `detail.cap`; `RoomSettings.processCap` carries the cap so the stepper stops there. A swap keeps its turn and is not counted, and neither is a re-add of a turn
   already in the line (a resend after a restart, whose op the ledger no longer knows): it books nothing new. A
   stepped-out turn still counts here, though the fair order does not count it when it places that singer's next add
   (only turns in the line have a round). A swap's song is filed for the turn's singer, under their processing cap,

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "40a58cae-5b64-44ed-b5d4-53128b0c57da",
+  "id": "452b7945-8644-4db1-acc8-7d57dcc48138",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account_merges": {
@@ -332,7 +332,7 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": 3
+          "default": 10
         },
         "max_phones": {
           "name": "max_phones",
@@ -386,6 +386,13 @@
           "notNull": true,
           "autoincrement": false,
           "default": "''"
+        },
+        "lists_on": {
+          "name": "lists_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {},
@@ -4060,7 +4067,7 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false,
-          "default": 3
+          "default": 10
         },
         "audio_output": {
           "name": "audio_output",
@@ -4469,6 +4476,59 @@
           "value": "(\"song_prefs\".\"singer_id\" IS NULL) <> (\"song_prefs\".\"person_id\" IS NULL)"
         }
       }
+    },
+    "track_matches": {
+      "name": "track_matches",
+      "columns": {
+        "track_key": {
+          "name": "track_key",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "source_ref": {
+          "name": "source_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "matched_at": {
+          "name": "matched_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "track_matches_matched_at_idx": {
+          "name": "track_matches_matched_at_idx",
+          "columns": [
+            "matched_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
     },
     "workers": {
       "name": "workers",

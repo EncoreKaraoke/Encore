@@ -33,7 +33,15 @@ export const room = {
 	},
 	// C-01 §8: the hub's titles, its host card and its area list. The Host row reuses the Room sheet's words above.
 	hub: {
-		title: 'Room settings'
+		title: 'Room settings',
+		// ENC-NGSET-003 (settings.md §5 room-settings): the code row, and the room group's new labels and values. Rows
+		// named by an area reuse that area's words (Screens, Crates, Everyone, Turns, None yet, the stepper's).
+		code: (code: string) => `Room code ${code}`,
+		share: 'Share',
+		tvSound: 'TV and sound',
+		who: 'Who can do what',
+		fairRounds: 'Fair rounds',
+		pickSome: 'Pick some'
 	},
 	hostCard: {
 		noneTitle: 'No host',
@@ -159,7 +167,13 @@ export const room = {
 		group: { between: 'Between songs' },
 		grabs: { label: 'Up for grabs' },
 		skip: { label: 'Who can skip a song' },
-		limit: { label: 'Songs per guest', none: 'No limit' },
+		limit: {
+			label: 'Songs in queue',
+			hint: 'per person',
+			none: 'No limit',
+			fewer: 'Fewer songs in queue',
+			more: 'More songs in queue'
+		},
 		grace: { label: 'Skip a quiet phone after', hint: 'Their turn moves later', min: (m: number) => `${m} min` },
 		// #5161: the TV's call for a singer with no Start; 0 plays the song at once.
 		call: {
@@ -287,6 +301,15 @@ export const room = {
 		codeHelp: (code: string) => `For phones that can't scan: ${code}`,
 		nextPill: 'Next:',
 		cheers: (n: number) => plural(n, 'cheer', 'cheers')
+	},
+	// ENC-NGSET-004 TV and sound (settings.md §5 settings-tv). The title is `hub.tvSound`, the pictures `behind`'s and
+	// Guide voice `turn.sound.guide` with `turn.guide`'s steps, Huge `tvLyrics.size.huge` and Cheers `cheer.pickerTitle`.
+	tvSound: {
+		size: { label: 'Lyric size', big: 'Normal', bigger: 'Large' },
+		lines: 'Lines',
+		upNext: 'Up next',
+		joinCode: 'Join code',
+		sound: 'Sound'
 	},
 	// C12 CheckRow: the words every check row shares, then each check's own (H-04 §8). The server composes a check's
 	// `line` from these (D-13), so the phone, the TV and the admin read one sentence.

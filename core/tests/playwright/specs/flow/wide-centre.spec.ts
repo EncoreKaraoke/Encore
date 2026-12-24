@@ -52,7 +52,7 @@ test('AT-W-04: a phone link to a pushed page opens it in the centre column, with
 		await page.goto('/room');
 		await expect(topBand(page)).toBeVisible({ timeout: 15_000 });
 		await page
-			.locator('[data-region="room-hub-areas"]')
+			.locator('[data-region="room-group"]')
 			.getByRole('link', { name: new RegExp(`^${en.room.turns.title}`) })
 			.filter({ visible: true })
 			.first()

@@ -18,6 +18,8 @@ export interface DiscoverLists {
 export interface DiscoverFirst {
 	phase: Phase;
 	surprise: boolean;
+	/** Your name as the room's snapshot gives it, the avatar's chip's; null when the page doesn't know you. */
+	you: string | null;
 	/** Your first name, as the room's snapshot gives it; null when the page doesn't know you. */
 	name: string | null;
 }
