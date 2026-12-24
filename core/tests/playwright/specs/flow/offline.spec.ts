@@ -184,7 +184,7 @@ test('QA-13, D-20: a song added offline lands once, though every send goes twice
 	await page
 		.locator(`[data-region="search-results"] [data-song-row="${track.id}"] button.open`)
 		.click({ timeout: 15_000 });
-	const add = page.locator('[data-region="song-page"]').getByRole('button', { name: en.search.row.add });
+	const add = page.locator('[data-region="push-page"]').getByRole('button', { name: en.search.row.add });
 	await expect(add).toBeVisible({ timeout: 15_000 });
 
 	await goOffline(page);

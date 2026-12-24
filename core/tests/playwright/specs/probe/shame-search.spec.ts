@@ -75,7 +75,7 @@ test('#3583: a pause on a partial query opens nothing; its Add of the banned row
 	const field = sam.getByRole('searchbox', { name: en.search.placeholder });
 	const popup = sam.getByRole('alertdialog');
 	const row = sam.locator('[data-region="search-results"] [data-song-row]').filter({ hasText: BANNED });
-	const songPage = sam.locator('[data-region="song-page"]');
+	const songPage = sam.locator('[data-region="push-page"]');
 	const shot = async (name: string) => {
 		if (!SHOTS) return;
 		// Past the popup's 360 ms entrance, so the frame shows it held.

@@ -491,7 +491,7 @@ test('a queue-add taken while the socket is severed reconciles on reconnect', as
 		).toBeAttached();
 		// ENC-NGSR-002: offline, a phone's flat row has no Add (AT-SR-05), so the tap is the Song page's (ENC-NGSR-003).
 		await row.locator('button.open').click();
-		const action = origin!.page.locator('[data-region="song-page"]').getByRole('button', { name: en.search.row.add });
+		const action = origin!.page.locator('[data-region="push-page"]').getByRole('button', { name: en.search.row.add });
 		await expect(action).toBeVisible();
 
 		const beforeConnects = await connectCount(origin!.page);
