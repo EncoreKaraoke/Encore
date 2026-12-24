@@ -157,6 +157,16 @@ test.describe('The room’s own failures', () => {
 		// The TV shows the new code, set as it prints it ("ZYEF 38").
 		const shown = new RegExp(`${code.slice(0, 4)}\\s*${code.slice(4)}`);
 		await expect(tv.locator('[data-tv-root]')).toContainText(shown, { timeout: 15_000 });
+		// Typed in the boxes, the new code finds the party and joins; the phone, now in the room, is told the code
+		// (ENC-NGW-009: a phone outside the room is not).
+		await page.keyboard.type(code);
+		await page.keyboard.press('Enter');
+		await expect(page).toHaveURL(new RegExp(`/join/${code}$`));
+		await page.locator(SEL.nameInput).fill('Rae');
+		await page.getByRole('button', { name: SEL.submit }).click();
+		await page.waitForURL((u) => u.pathname === '/');
+		await page.goto('/you/help');
+		await expect(page.locator('[data-row="room-code"]')).toContainText(shown);
 	});
 
 	test('No worker: an Add is held, Can’t make songs lists it (S-10), and Admin home says a worker went offline', async ({
