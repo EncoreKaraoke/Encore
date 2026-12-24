@@ -19,10 +19,10 @@ test('the canvas pages keep the top band; every other pushed page is a centre pa
 	const ids = routes();
 	const canvas = ids.filter((id) => !isCentrePage(id)).map((id) => id.replace('/(client)', '') || '/');
 	const kept = ['/', '/crates/[crateId]', '/line', '/now', '/now/deck', '/room', '/search', '/song/[mediaId]'];
-	// ENC-NGSR-003's Song page is the phone's; its URL on the canvas is Search with the sheet.
-	kept.push('/search/song/[mediaId]');
 	expect(canvas.sort()).toEqual([...kept, '/surprise', '/you'].sort());
-	for (const id of ['/(client)/you/name', '/(client)/room/turns', '/(client)/playlists', '/(client)/browse/[shelf]'])
+	// ENC-NGW-008 (r6 `spot-song`, `spot-artist`): the Song page and the artist's are centre pages too.
+	const pages = ['/(client)/search/song/[mediaId]', '/(client)/search/artist/[name]', '/(client)/you/name'];
+	for (const id of [...pages, '/(client)/room/turns', '/(client)/playlists', '/(client)/browse/[shelf]'])
 		expect(isCentrePage(id), id).toBe(true);
 	expect(isCentrePage(null)).toBe(false);
 });
