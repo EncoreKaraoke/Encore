@@ -143,7 +143,7 @@
 				>{y.swap}<small>{y.swapSub}</small></button
 			>
 			<button type="button" class="row go" disabled={!online} onclick={() => openSaveSheet(live.turn.songId)}
-				>{y.save}</button
+				>{t.search.menu.save}</button
 			>
 			<button type="button" class="row danger" disabled={!online} onclick={() => remove(title)}
 				>{t.line.menuRemoveFromLine}</button
