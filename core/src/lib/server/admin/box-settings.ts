@@ -21,7 +21,7 @@ import { maxPhonesFromEnv } from '../singers/join';
 import { perApp } from '../per-app';
 
 /** Re-arch D (#5430): what the box settings read of the app. */
-type BoxApp = Pick<EncoreApp, 'attempts' | 'now' | 'savedWorkers' | 'settings' | 'workerHub'>;
+type BoxApp = Pick<EncoreApp, 'activeRoomId' | 'attempts' | 'now' | 'savedWorkers' | 'settings' | 'workerHub'>;
 
 // ── Rules (A-16) ──
 
@@ -35,11 +35,18 @@ function upgradeModelOf(app: BoxApp): ModelInfo {
 	return { id: upgradeModel, label, downloaded, rank: qualityRank(upgradeEngine, upgradeModel) };
 }
 
+/** NG-071 (5): the least a non-zero Processing at once may be, the room's numeric Songs in queue (the box runs one
+ *  room); null while it has No limit. */
+export function queueFloorOf(app: BoxApp): number | null {
+	return app.settings.getRoom(app.activeRoomId).songsPerGuest;
+}
+
 export function rulesOf(app: BoxApp): Rules {
 	const g = app.settings.getGlobal();
 	const env = maxPhonesFromEnv();
 	return {
 		perSinger: g.maxProcessesPerSinger,
+		floor: queueFloorOf(app),
 		maxPhones: env ?? g.maxPhones,
 		maxPhonesFromEnv: env !== null,
 		upgrade: app.settings.getProfile().stems.autoUpgrade,

@@ -295,10 +295,14 @@ const roomOver = (m: PairMask): PairMask => ({
 /** From Host controls' and Turns' split view: the left area list is C-01's. Its C-24 sheets are C-24's (LOCKED_OVER).
  *  Who can skip is C-02's page, so C-02's app-only parts leave the app's layout here too, as in C-02's pairs. */
 const TURNS_DROP = ['[data-region="turns-between"]', '[data-region="turns"] .setr:has(.mstep)'];
+/** ENC-NGSET-001: Songs in queue is a 1-20 stepper (a `.mstep` row, dropped above), where the prototype's Songs per
+ *  guest is a 3 / 5 / No limit choice, so that row leaves the prototype's layout too. */
+const TURNS_PROTO_DROP = ['.setr:has(#sr-limit)'];
 const H05: PairMask = {
 	proto: [...ROOM_AREAS.proto, ...LOCKED_OVER.proto],
 	app: [...ROOM_AREAS.app, ...LOCKED_OVER.app],
-	appDrop: TURNS_DROP
+	appDrop: TURNS_DROP,
+	protoDrop: TURNS_PROTO_DROP
 };
 /** C-24: the line's first row is On deck while Theo sings, which only its singer may move (on-deck-hold.ts, the
  *  owner's ruling), so it has no grip; the prototype predates the hold and draws one. */
@@ -506,7 +510,7 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	},
 	// #3542's Between songs group and #5161's Wait for an answer row have no prototype part, so they leave the app's
 	// layout, as C-04's Help reading.
-	'C-02': { ...ROOM_AREAS, appDrop: TURNS_DROP },
+	'C-02': { ...ROOM_AREAS, appDrop: TURNS_DROP, protoDrop: TURNS_PROTO_DROP },
 	'C-12': ROOM_AREAS,
 	'C-05': ROOM_AREAS,
 	// Copy (#4655): the card's name is Late night, so its line ends "last one", not "next: Late night is the last one";
@@ -804,7 +808,13 @@ export const PAIR_MASKS: Record<string, PairMask> = {
 	'A-16': {
 		proto: ['#bulk .tx > b'],
 		app: ['.setgrp:has([aria-haspopup="dialog"]) .tx > b'],
-		protoCopy: [['.setgrp:has([data-pt]) .val', 'Roformer bs-1297', 'BS-RoFormer']]
+		// ENC-NGSET-001: the row is Processing at once, 10 by default, held at the room's Songs in queue (10).
+		protoCopy: [
+			['.setgrp:has([data-pt]) .val', 'Roformer bs-1297', 'BS-RoFormer'],
+			['#ps', 'Songs per singer being made at once', 'Processing at once'],
+			['.setr:has(#ps) small', "Ready songs don't count", "per person · at least 10, the room's Songs in queue"],
+			['.setr:has(#ps) output', '3', '10']
+		]
 	},
 	// G-32 (docs/FRONTEND.md G-32): a first password picks its username too, which the prototype's sheet has no field
 	// for, and a password is 8 or more (PASSWORD_MIN), where the prototype says 6. The username field leaves the app's

@@ -25,6 +25,8 @@ const ERROR_COPY: Record<ClientErrorCode, (d: Detail, nameOf: NameOf) => string>
 	room_ended: () => en.join.ended.title,
 	offline_worker: () => en.box.maker.phone,
 	internal: () => en.state.error.title,
+	// shortcut: no screen shows outside lists yet (#6103); its design keys its own line.
+	provider_down: () => en.state.error.title,
 	// shortcut: no spec sentence for these yet; each screen that meets one may key its own in its group.
 	bad_request: () => en.state.couldntSave,
 	// Not retryable, so no "Try again".
@@ -35,6 +37,8 @@ const ERROR_COPY: Record<ClientErrorCode, (d: Detail, nameOf: NameOf) => string>
 	host_taken: () => en.state.couldntSave,
 	invite_expired: () => en.state.couldntSave,
 	model_missing: () => en.state.couldntSave,
+	// The steppers stop at the other limit, so only a race (the box cap moved) meets it.
+	below_queue_limit: () => en.state.couldntSave,
 	// D-49: the phone shows the shame popup, never this line. shortcut: until G-06 ships it, a refused Add reads as this.
 	song_banned: () => en.state.couldntSaveShort
 };
