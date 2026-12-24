@@ -3834,8 +3834,8 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   no time text, Up next only in the last 20 s (D-44 `next: 'end'`, the default), and the join mark is the code alone.
 - **Cheers (NEW-08, #6055):** the next-gen header's middle column (`tv/reacts/TvReacts.svelte`), not a lane: the
   lyrics take the whole width. The old cheer lane (`CheerLayer`, `CheerChip`, `cheerQueue`) and the two D-48 extras
-  that drew on it, `hype-meter` and `dense-cheers`, are gone (cheers.md §2). Both keys stay in the catalogue, unlisted,
-  so a stored switch still reads.
+  that drew on it, `hype-meter` and `dense-cheers`, are gone (cheers.md §2), their catalogue keys too (#6057): a
+  stored switch for one reads as an unknown key and is kept as written.
 - **`glow-flicker` (D-48, ENC-TVX-102, #3073):** with the extra on (and motion allowed), the top band's lit ring (the
   singer's `TvChip`, in `[data-band-chip]`) flickers once as the band mounts, the extra's 1.2 s opacity steps
   (`tv/glow-flicker.ts`). T-04 is at its 4 layers, so it takes the flourish slot (TVS-28c) and waits while another

@@ -65,7 +65,7 @@ test("seeded (fail closed): the row helper's own default turned on is every extr
 	expect(helper).not.toBe(SRC);
 	const r = run({ head: helper });
 	expect(r.code).toBe(1);
-	for (const key of ['beat-visualizer', 'glow-flicker', 'hype-meter', 'music-video-bg'])
+	for (const key of ['beat-visualizer', 'glow-flicker', 'music-video-bg'])
 		expect(r.err).toContain(`FAIL ${key} is on by default, but its own row doesn't say \`default: true\``);
 	// A row that says it but is overridden off fails too.
 	const overridden = GRADUATED.replace('default: on,', 'default: false,');

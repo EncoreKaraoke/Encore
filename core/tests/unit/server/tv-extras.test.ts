@@ -18,12 +18,10 @@ function box() {
 
 // PH-06 (no extra on by default) is held by the graduation check (scripts/extras-graduation.mjs), not here: a
 // graduation PR flips one `default` and changes nothing else, these tests included.
-test('the catalogue: six keys in order; dense-cheers, hype-meter (#6055) and music-video-bg unlisted', () => {
+test('the catalogue: four keys in order; music-video-bg unlisted', () => {
 	expect(TV_EXTRA_DEFS.map((d) => d.key)).toEqual([
 		'beat-visualizer',
 		'glow-flicker',
-		'dense-cheers',
-		'hype-meter',
 		'phase-crossfade',
 		'music-video-bg'
 	]);
@@ -36,8 +34,8 @@ test('the catalogue: six keys in order; dense-cheers, hype-meter (#6055) and mus
 		budget: { maxLayers: 1, maxAnimations: 0, frameMsP95: 16, heapMb: 6 }
 	});
 	expect(isListed('music-video-bg')).toBe(false);
+	// #6057: the two cheer-lane extras are gone; a stored switch for one reads as an unknown key.
 	expect(isListed('dense-cheers')).toBe(false);
-	expect(isListed('hype-meter')).toBe(false);
 	expect(isListed('nope')).toBe(false);
 	expect(isListed('glow-flicker')).toBe(true);
 });

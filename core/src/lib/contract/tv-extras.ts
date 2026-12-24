@@ -1,12 +1,10 @@
 // 03 D-48: TV extras, per-box flags for heavier TV effects, every one off by default. The catalogue is the server's
 // (`server/tv-extras.ts`); a TV reads only its effective on/off map. See docs/SERVER.md#tv-extras.
 
-/** In the catalogue's order (DL-BLD-51 puts `hype-meter` after `dense-cheers`). `music-video-bg` is reserved, unlisted. */
+/** In the catalogue's order. `music-video-bg` is reserved, unlisted. */
 export const TV_EXTRA_KEYS = [
 	'beat-visualizer',
 	'glow-flicker',
-	'dense-cheers',
-	'hype-meter',
 	'phase-crossfade',
 	'music-video-bg'
 ] as const;
