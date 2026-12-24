@@ -97,6 +97,11 @@ export class SettingsRepository {
 		return this.#globalRow()?.tvExtras ?? null;
 	}
 
+	/** #6103's `lists_on` as stored, unparsed: `server/lists/service.ts` reads and judges it. */
+	getListsOnColumn(): string | null {
+		return this.#globalRow()?.listsOn ?? null;
+	}
+
 	/** A-14 (#4899): the last https proxy address saved; '' with none. */
 	getProxyOrigin(): string {
 		return this.#globalRow()?.proxyOrigin ?? '';
@@ -110,8 +115,8 @@ export class SettingsRepository {
 			.run();
 	}
 
-	/** Writes one of the box's JSON columns (D-48, D-49) on the singleton row, edited in place (DL-OWN-02). */
-	setBanColumn(column: 'bannedSongs' | 'shamePhrases' | 'tvExtras', json: string | null): void {
+	/** Writes one of the box's JSON columns (D-48, D-49, #6103) on the singleton row, edited in place (DL-OWN-02). */
+	setBanColumn(column: 'bannedSongs' | 'shamePhrases' | 'tvExtras' | 'listsOn', json: string | null): void {
 		this.db
 			.insert(globalSettings)
 			.values({ id: SINGLETON, ...this.getGlobal(), [column]: json })

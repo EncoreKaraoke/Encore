@@ -28,6 +28,8 @@ export type ErrorCode =
 	| 'song_banned'
 	/** NG-071 (5): Processing at once would sit below Songs in queue. `detail.floor` (box) or `detail.cap` (room). 409. */
 	| 'below_queue_limit'
+	/** #6103: an outside list's provider didn't answer, and nothing of it is cached. 503, retryable. */
+	| 'provider_down'
 	| 'internal';
 
 export interface ApiError {
