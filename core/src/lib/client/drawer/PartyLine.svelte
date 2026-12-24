@@ -43,6 +43,7 @@
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { fixtureState } from '$lib/client/shell/press-on-load.svelte';
 	import TheLine from './TheLine.svelte';
+	import { songsLeft } from '$lib/client/discover/discover';
 	import { AddSong } from '$lib/client/songs/add.svelte';
 	import { heldEntryId, roundMarkersOf } from '$lib/party/phone-view';
 	import { flip } from 'svelte/animate';
@@ -188,12 +189,11 @@
 
 	// ENC-NGW-005 (AT-W-17): host mode is the wide Line on the host's phone: its switches, and grips shown at rest.
 	const hostMode = $derived(wide && !!party.me?.isHost);
-	// ENC-NGW-005 (AT-W-18): the label over the first row. Last call counts this round's songs, the ones before the
-	// first round marker; the lock is the room's to say, so it shows to everyone the host locked out.
-	const thisRound = $derived(Math.min(everyone.length, ...markers.keys()));
+	// ENC-NGW-005 (AT-W-18): the label over the first row. Last call counts what Discover's last-call line counts
+	// (`songsLeft`), so the two never disagree; the lock is the room's to say, to everyone the host locked out.
 	const firstLabel = $derived(
 		party.room?.lastCall
-			? { text: t.wide.lastCall(thisRound), warn: true }
+			? { text: t.wide.lastCall(songsLeft(party.lineOrder.length, !!party.now)), warn: true }
 			: lockedBy
 				? { text: t.wide.lockedLine(lockedBy), warn: true }
 				: { text: t.wide.thisRound, warn: false }
@@ -204,7 +204,7 @@
 		const song = now && party.songView(now.songId);
 		if (!now || !song) return null;
 		const names = [now.singer, now.partner].flatMap((p) => (p ? [party.personView(p.singerId)?.firstName ?? ''] : []));
-		return { title: song.title, who: names.filter(Boolean).join(' & ') };
+		return { title: song.title, who: names.filter(Boolean).join(' + ') };
 	});
 	const sub = (id: TurnId) => {
 		const turn = party.turns.get(id);
@@ -493,13 +493,15 @@
 					>{t.wide.inviteSub(inviteView.song.title, party.turnView(inviteView.id)?.etaMin ?? null)}</small
 				>
 			</p>
+			<!-- `px-md!`: the base's `px-xl` outlasts `tap`, and the pair would stack at 820 (one row, RoT §3.9.8). -->
 			<Button
 				variant="secondary"
 				size="tap"
+				class="px-md!"
 				offline={!online}
 				onclick={() => declineInvite(inviteView.id, inviteView.singer.firstName)}>{t.wide.decline}</Button
 			>
-			<Button variant="primary" size="tap" offline={!online} loading={answering} onclick={accept}
+			<Button variant="primary" size="tap" class="px-md!" offline={!online} loading={answering} onclick={accept}
 				>{t.host.invite.accept}</Button
 			>
 		</div>
@@ -876,22 +878,22 @@
 		color: var(--enc-color-status-warn-fg);
 	}
 	.wv {
-		display: flex;
-		flex-wrap: wrap;
+		display: grid;
+		grid-template-columns: 1fr 1fr;
 		gap: var(--enc-space-xs);
 		padding: var(--enc-space-sm);
 		border-radius: var(--enc-radius-md);
 		background: var(--enc-color-surface-raised);
 	}
 	.wv p {
-		flex: 1 0 100%;
+		grid-column: 1 / -1;
 		font-size: var(--enc-font-size-phone-small);
 	}
 	.wv small {
 		font-size: var(--enc-font-size-phone-min);
 	}
 	.wv > :global(*:not(p)) {
-		flex: 1;
+		min-width: 0;
 	}
 	.empty.flat {
 		justify-items: start;

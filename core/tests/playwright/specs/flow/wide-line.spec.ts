@@ -73,17 +73,11 @@ test('AT-W-18: Last call, the lock and the empty line each say so over the rows'
 	const page = await world.openPhone('Sam');
 	await open(page, '&state=last-call');
 	const label = page.locator(LABEL);
-	// This round's songs: the rows over the first round marker, or all of them.
-	const marker = pane(page).locator('[data-rmk]').first();
-	const ahead = (await marker.count())
-		? await marker.evaluate((el) => {
-				let n = 0;
-				for (let p = el.previousElementSibling; p; p = p.previousElementSibling)
-					n += p.hasAttribute('data-rmk') ? 0 : 1;
-				return n;
-			})
-		: await rows(page).count();
-	await expect(label).toHaveText(en.wide.lastCall(ahead));
+	// One count: the Line's label says what Discover's last-call line says (the whole line and the song on stage).
+	const centre = await page.locator('.lastcall').innerText();
+	const left = Number(/(\d+)/.exec(centre)?.[1]);
+	expect(left).toBe((await rows(page).count()) + 1);
+	await expect(label).toHaveText(en.wide.lastCall(left));
 	const warn = await page.evaluate(() => {
 		const el = document.createElement('i');
 		el.style.color = 'var(--enc-color-status-warn-fg)';
@@ -115,9 +109,14 @@ test('AT-W-19: a duet invite heads the Line with Decline and Accept', async ({ w
 	expect(inv!.y).toBeLessThan(seg!.y + seg!.height + 40);
 	const no = invite.getByRole('button', { name: en.wide.decline });
 	const yes = invite.getByRole('button', { name: en.host.invite.accept });
-	const [n, y] = await Promise.all([no.boundingBox(), yes.boundingBox()]);
-	expect(n!.y).toBe(y!.y);
-	expect(n!.height).toBe(y!.height);
+	// Side by side, at 1180 and at 820 (the narrowest pane), never stacked.
+	for (const size of [null, { width: 820, height: 1180 }]) {
+		if (size) await page.setViewportSize(size);
+		const [n, y] = await Promise.all([no.boundingBox(), yes.boundingBox()]);
+		expect(n!.y).toBe(y!.y);
+		expect(n!.height).toBe(y!.height);
+		expect(n!.x + n!.width).toBeLessThanOrEqual(y!.x);
+	}
 	await no.click();
 	await expect(page.locator('[data-region="toast"]')).toContainText('Priya');
 });

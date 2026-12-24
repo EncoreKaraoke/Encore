@@ -7,7 +7,7 @@
 	import { api } from '$lib/party/api';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import EncSwitch from '$lib/components/enc/switch/EncSwitch.svelte';
-	import { putLocks, withLock } from '$lib/client/host/host-controls';
+	import { lineLock, putLocks } from '$lib/client/host/host-controls';
 
 	const host = $derived(party.room?.host ?? null);
 	const lastCall = $derived(!!party.room?.lastCall);
@@ -27,8 +27,8 @@
 	async function setLock(on: boolean): Promise<void> {
 		if (!host) return;
 		try {
-			// Lock everything locks the line too, so turning Lock off here turns it off; the single locks stay (D-40).
-			await putLocks(withLock(host.locks, 'line', on), host.all && on);
+			const next = lineLock(host, on);
+			await putLocks(next.locks, next.all);
 		} catch {
 			lock = locked;
 			toast.fail(t.state.couldntSave);
