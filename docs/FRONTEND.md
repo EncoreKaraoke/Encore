@@ -2433,7 +2433,7 @@ its primary are `SongModel` (`model.svelte.ts`), which the phone's Song page sha
   artist; the art with its length and "sung N× here"; the tags; the cant plate and its alternatives (each pushes its
   own page); the Range row (`NowRange` at key 0, NEW-02, #5935); one primary with the place line under it (Add to the
   line, Sing with Jo with Add mine, Swap it in, See it in the line, Add anyway, Can't add tonight); then the rows Save
-  to a playlist (G-15), Sing it with someone (G-28), Go to the artist (Search for them until ENC-NGSR-005's artist
+  to a playlist and Sing it with someone (each pushes its ENC-NGSR-004 page, so Back returns here), Go to the artist (Search for them until ENC-NGSR-005's artist
   page) and Report a problem (G-10's report over the page; Done comes back to it). Adding stays on the page. The
   canvas never pushes it: there a Search result opens the sheet, and a cold load of the URL is Search with the sheet.
   The other ways in (Discover, See all, a crate, a playlist, Surprise me) still open the sheet.
@@ -2484,8 +2484,10 @@ C9's `ResponsiveSheet`, the pick row `WhoRow.svelte`, the rules in `duet.ts` (un
 - **The phone's page (ENC-NGSR-004):** on a phone, Search's ⋯ › Sing it with someone pushes `DuetPage.svelte` at
   `/search/song/[mediaId]/duet`; the canvas keeps the sheet. Under Who with, each person is a flat `SettingsRow`
   (name over "here now", an `action` row with a chevron), then the open call. One tap asks; once the ack lands the page
-  says "Invite sent to {name}" with Ask someone else, and the toast keeps its Undo. The song, the people and the ask
-  are `duet-state.svelte.ts`'s `DuetState`, shared with the sheet.
+  says "Invite sent to {name}" with Ask someone else, and the toast keeps its Undo. A tap that beats the offline dim
+  queues the Add (AR-23; `send` answers `queued`) and the row stops waiting. The Song page's Sing it with someone row
+  pushes it too (AT-SR-09), and a cold load's Back goes to the Song page. The song, the people and the ask are
+  `duet-state.svelte.ts`'s `DuetState`, shared with the sheet.
 - **Opening:** the Song sheet's Sing together (none in swap mode or for a song the box can't make) takes its entry at
   `/duet/{id}` (`openDuetSheet`), so Back returns to the page beneath. The drawer's invite banner, on top of The line
   when an invite waits on you, takes the drawer's entry at `/duet/{id}?invite={turnId}` (`openInviteSheet`). A cold
@@ -2837,7 +2839,9 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
   `SavePage.svelte` at `/search/song/[mediaId]/save` (`EncPushPage`, headed by the song, `SongPushHead`); the canvas
   keeps the sheet. Each list is a flat `SettingsRow` (name over count, a switch, `draft` so the row shows no Saving…).
   New playlist opens the name field and Create and save in place, which makes the list with the song in it
-  (`SaveState.create`). The lists, ticks, Undo and offline queue are `save-state.svelte.ts`'s `SaveState`, shared
+  (`SaveState.create`). If the list is made but the song's PUT fails, it toasts "Couldn't save" and closes the field;
+  the new list stays, empty. The Song page's Save to a playlist row pushes it too (AT-SR-09), and a cold load's Back
+  goes to the Song page. The lists, ticks, Undo and offline queue are `save-state.svelte.ts`'s `SaveState`, shared
   with the sheet.
 
 - **The sheet:** "Save to playlist" and "{title} · {artist}", then one `PlaylistTickRow` per list in `GET

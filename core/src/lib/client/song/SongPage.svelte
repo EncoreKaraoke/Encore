@@ -2,8 +2,8 @@
   mini-player still there; on a phone it takes G-10's sheet's place from Search. Back, the title and artist; the art
   with its length and how often it has played here; its tags; for a song the box can't make, the plate and 3 ready
   alternatives; its Range (NEW-02); the place line over one primary (Add to the line, Sing with Jo, Swap it in, See it
-  in the line, Add anyway, or Can't add tonight, as the sheet's); then its rows: Save to a playlist (G-15), Sing it
-  with someone (G-28), Go to the artist, and Report a problem (G-10's report, which comes back here). -->
+  in the line, Add anyway, or Can't add tonight, as the sheet's); then its rows: Save to a playlist (G-15) and Sing it
+  with someone (G-28), each a page pushed over this one (AT-SR-09: Back comes here), Go to the artist, and Report a problem (G-10's report, which comes back here). -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -12,7 +12,7 @@
 	import { songViewOf } from '$lib/party/song-view';
 	import EncPushPage from '$lib/client/shell/push/EncPushPage.svelte';
 	import { pushTo } from '$lib/client/shell/push/push';
-	import { openDrawer, openDuetSheet, openReportHere, openSaveSheet } from '$lib/client/shell/history.svelte';
+	import { openDrawer, openReportHere } from '$lib/client/shell/history.svelte';
 	import { swapIn } from '$lib/client/songs/swap.svelte';
 	import { lineSpotOf } from '$lib/client/turn/waiting';
 	import NowRange from '$lib/client/now/NowRange.svelte';
@@ -162,10 +162,16 @@
 					type="button"
 					class="row go"
 					aria-label={saved ? t.song.savedAria : undefined}
-					onclick={() => openSaveSheet(id)}>{saved ? t.state.saved : t.turn.yours.save}</button
+					onclick={() => pushTo(resolve('/(client)/search/song/[mediaId]/save', { mediaId: id }))}
+					>{saved ? t.state.saved : t.turn.yours.save}</button
 				>
 				{#if !swapFor && primary === 'add' && !held}
-					<button type="button" class="row go" onclick={() => openDuetSheet(id, true)}>{t.duet.who.label}</button>
+					<button
+						type="button"
+						class="row go"
+						onclick={() => pushTo(resolve('/(client)/search/song/[mediaId]/duet', { mediaId: id }))}
+						>{t.duet.who.label}</button
+					>
 				{/if}
 				{#if song.artist}
 					<button type="button" class="row go" onclick={() => artist(song.artist)}>{p.artist(song.artist)}</button>
