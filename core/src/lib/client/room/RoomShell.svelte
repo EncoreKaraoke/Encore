@@ -40,6 +40,8 @@
 		ownOffline?: boolean;
 		/** The page turns its own controls off while locked, so a tap can open C-24 (C-08: a card, Add a screen). */
 		ownLocked?: boolean;
+		/** ENC-NGSET-014: the page is the canvas's list and detail, so it takes the column's whole width. */
+		full?: boolean;
 		children: Snippet;
 	}
 	let {
@@ -51,6 +53,7 @@
 		tag,
 		ownOffline = false,
 		ownLocked = false,
+		full = false,
 		children
 	}: Props = $props();
 
@@ -133,7 +136,7 @@
 	</div>
 {:else}
 <!-- The shell is the screen's `main` landmark, as on every other tab (#4791). -->
-<main class="room" data-screen={screen}>
+<main class="room" class:full data-screen={screen}>
 	<div class="col" data-region="room-page">
 		<div class="head" data-region="room-head">
 			<span class="back"
@@ -228,6 +231,10 @@
 		.head,
 		.body {
 			padding-inline: max(var(--enc-space-xl), (100% - var(--enc-size-phone) * 1.8) / 2);
+		}
+		.full .head,
+		.full .body {
+			padding-inline: var(--enc-space-lg);
 		}
 	}
 </style>

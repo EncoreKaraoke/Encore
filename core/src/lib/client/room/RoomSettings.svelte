@@ -158,6 +158,16 @@
 	const shown = $state<RoomSplit>({ page: null });
 	const openRow = $derived(split && opened ? rowOf(rows, page.url.pathname) : null);
 	const openName = $derived(opened ? (openRow?.label ?? shown.page?.title ?? '') : null);
+	// A page opened from a row low in the list starts at its top, as the mocks draw it, not where the list was scrolled.
+	$effect(() => {
+		if (!openName) return;
+		const id = requestAnimationFrame(() => {
+			const det = document.querySelector('[data-region="settings-split"] .sdet');
+			const column = det?.closest('.enc-shell-page');
+			if (det && column && det.getBoundingClientRect().top < column.getBoundingClientRect().top) column.scrollTo({ top: 0 });
+		});
+		return () => cancelAnimationFrame(id);
+	});
 	const deeper = $derived.by(() => {
 		const p = shown.page;
 		if (!opened || !p || p.back === '/room' || !openRow) return null;
@@ -258,7 +268,7 @@
 	</fieldset>
 {/snippet}
 
-<RoomShell title={h.title} back="/" control={null} screen="C-01" ownOffline>
+<RoomShell title={h.title} back="/" control={null} screen="C-01" ownOffline full={split}>
 	{#if room && split}
 		<SettingsSplit label={h.title} open={openName} {deeper} onback={() => void goto(resolve('/room'))}>
 			{#snippet list()}{@render groups()}{/snippet}
