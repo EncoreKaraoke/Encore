@@ -14,7 +14,7 @@ import {
 import type { HistoryOwner } from '../nights/repository';
 import { matchesQuery } from '../media/readiness';
 import { encodeCursor, originKey, searchOnline, type OnlineCursor, type OnlineDeps } from '../media/online-search';
-import { songOf } from './song-of';
+import { songOf, withRange } from './song-of';
 import { secretMediaFor } from '../realtime';
 import { heldWithoutMaker } from './held';
 import { ROOM_LOVES_WINDOW_MS } from '../shelves/shelves';
@@ -206,7 +206,7 @@ export function songDetail(app: CatalogDeps, caller: Caller, mediaId: string): S
 		const sung = app.playLog.playsOf(o.id);
 		return sung ? { ...songIn(app, o), sung } : songIn(app, o);
 	};
-	const song = withSung(m);
+	const song = withRange(m, withSung(m));
 	const lists = app.playlists.listFor(caller.owner);
 	const origin = originKey(m.source, m.sourceRef);
 	const savedIn = [

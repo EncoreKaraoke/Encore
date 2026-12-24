@@ -11,6 +11,7 @@ import type { Screen } from './screens';
 import type { TvExtraKey, TvExtrasAdmin } from './tv-extras';
 import type { EndAfterState, EndedState } from './night';
 import type { SignColour } from './sign-colour';
+import type { VocalRange } from './process/song-profile';
 
 export type { RoomSettings, TvLyricsSettings, TvOnScreenSettings } from './settings';
 
@@ -42,6 +43,9 @@ export interface Song {
 	/** In the same places as `sung`, on a `prep` song only: whole minutes the box takes to make it (#5160), from its
 	 *  measured rate and the song's length. Absent is unknown, and the tag shows no time. */
 	makeMin?: number;
+	/** NEW-02, in SongDetail and the room's songs only: the measured vocal range, unshifted (`vocalRangeOf`). Absent
+	 *  is no range data, and the Range row is left out. */
+	range?: VocalRange;
 }
 
 export interface Person {

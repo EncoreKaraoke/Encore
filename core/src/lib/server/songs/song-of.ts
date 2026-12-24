@@ -2,7 +2,7 @@
 // from realtime/room-snapshot.ts so song and library code don't import room code for it (#5852).
 // Relative imports only: server.ts reaches this.
 
-import { hasGuidingTrack, readyToSing, signColourOf, type Media } from '../../contract';
+import { hasGuidingTrack, readyToSing, signColourOf, vocalRangeOf, type Media } from '../../contract';
 import type { Song } from '../../contract/state';
 
 /** `failed`: did making it fail, with nothing queued again (`jobs.songFailed`)? Then it can't be made (`cant`, D-11);
@@ -23,4 +23,10 @@ export function songOf(m: Media, failed: () => boolean = () => false): Song {
 		signColour: signColourOf(m.id)
 	};
 	return song;
+}
+
+/** NEW-02: `s` with the song's measured vocal range, for song detail and the room's songs; unchanged with none. */
+export function withRange(m: Media, s: Song): Song {
+	const range = vocalRangeOf(m.songProfile);
+	return range ? { ...s, range } : s;
 }
