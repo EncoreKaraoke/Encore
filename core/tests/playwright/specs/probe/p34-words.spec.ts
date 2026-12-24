@@ -4,7 +4,7 @@
 import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
 import { readySong, queueReady } from '../../world/actors';
-import { openScreenSheet, screenAct, screenRows, showsPicker } from '../../world/screens';
+import { openScreenRow, screenAct, screenRows, showsPicker } from '../../world/screens';
 import { soundOn } from '../../world/tv-room';
 import { sendPlayerCommand, serverPlayback } from './audio-probe-support';
 import type { Browser, Page } from '@playwright/test';
@@ -58,13 +58,14 @@ test('Words only: the host sets it, the copy shows the words alone, and the TV n
 		await expect(copy.locator(`${STAGE} ${CUR}`)).toBeVisible({ timeout: 30_000 });
 		const tvPx = await curPx(tv);
 
-		// The host's control (C-08's sheet, #2821): on each copy, not on the TV, whose sheet only says Everything.
+		// The host's control (C-08's open row, #2821): on each copy, not on the TV, whose row only says Lyrics and line.
 		const [tvRow, copyRow] = await rows(host);
 		expect(tvRow!.isTv).toBe(true);
-		await expect(showsPicker(await openScreenSheet(host, tvRow!.name))).toHaveCount(0);
-		const picker = showsPicker(await openScreenSheet(host, copyRow!.name));
-		await expect(picker.filter({ hasText: 'Everything' })).toHaveAttribute('aria-checked', 'true');
-		await picker.filter({ hasText: 'Words only' }).click();
+		await expect(showsPicker(await openScreenRow(host, tvRow!.name))).toHaveCount(0);
+		const picker = showsPicker(await openScreenRow(host, copyRow!.name));
+		const words = picker.filter({ hasText: /^Lyrics$/ });
+		await expect(picker.filter({ hasText: 'Lyrics and line' })).toHaveAttribute('aria-checked', 'true');
+		await words.click();
 
 		// The copy is a singer's monitor: the words, bigger, and nothing else.
 		await expect(copy.locator(WORDS)).toBeVisible();
@@ -79,7 +80,7 @@ test('Words only: the host sets it, the copy shows the words alone, and the TV n
 		await expect
 			.poll(() => curPx(copy, WORDS), { message: "the words are never smaller than the TV's" })
 			.toBeGreaterThanOrEqual(tvPx);
-		await expect(picker.filter({ hasText: 'Words only' })).toHaveAttribute('aria-checked', 'true');
+		await expect(words).toHaveAttribute('aria-checked', 'true');
 		// The TV is untouched.
 		await expect(tv.locator(`${STAGE} header.band`)).toBeVisible();
 		await shot(copy, 'words-1920');

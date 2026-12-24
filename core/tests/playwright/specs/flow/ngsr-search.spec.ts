@@ -224,10 +224,10 @@ for (const width of [390, 360])
 		const menu = page.getByRole('menu', { name: s.row.menu });
 		await expect(menu.getByRole('menuitem')).toHaveText([
 			s.row.add,
-			s.menu.save,
+			en.turn.yours.save,
 			en.duet.who.label,
 			s.menu.artist('ABBA'),
-			s.menu.report
+			en.song.page.report
 		]);
 		await expect(more).toHaveAttribute('aria-expanded', 'true');
 		// Anchored: under its ⋯, the right edges lined up (NG-060 §2), once the first row's peek has eased back.
@@ -243,10 +243,10 @@ for (const width of [390, 360])
 
 		await bad.getByRole('button', { name: en.song.more('Killer Queen') }).click();
 		await expect(menu.getByRole('menuitem')).toHaveText([
-			s.menu.save,
+			en.turn.yours.save,
 			en.duet.who.label,
 			s.menu.artist('Queen'),
-			s.menu.report
+			en.song.page.report
 		]);
 	});
 
