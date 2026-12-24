@@ -2332,6 +2332,13 @@ over it, on the load's own entry (AR-32).
   each. It shows only from 3 plays, and a failed read just leaves it out. It has no helper copy and no design frame
   yet. Its "Top artists" is an `h2` under the page's `h1`.
 - Back with no in-app entry lands on Discover. shortcut: the tablet and wide layouts are phase 5.
+- **On the canvas** (ENC-NGW-006, r6 `spot-shelf`, `spot-list-crate`), See all and a crate are centre pages.
+  `wide/ListHero.svelte` sits under Back and the title. It shows the first song's art, what the list is ("Shelf",
+  "Crate · from Alex" with Edit crate), its count ("Newest first · 23 songs", "7 songs · 6 ready") and one row of
+  actions: Search for a shelf, Add a random one for a crate. The rows are one column, and Ready now with none ready
+  is the warn plate with Show all (`wide/NoneReadyPlate.svelte`). The rows stay SongCard rows, as on the canvas's
+  Search and the artist list. The flat SongRow comes with the phone's next-gen lists (ENC-NGRM-002). Discover's
+  shelves take the centre column's edges, under the Line's small caps label.
 
 ### Crate (G-08)
 
