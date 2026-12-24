@@ -47,7 +47,8 @@ const CASES = [
 	'at=late',
 	'at=crowd3',
 	'at=crowd20&host=alex',
-	'at=jo&names=long63'
+	'at=jo&names=long63',
+	'at=jo&state=T-02/cheers-big'
 ];
 
 for (const q of CASES)
@@ -152,6 +153,70 @@ test('the next singer picking another song reads Picking; a held song reads On h
 		await held.page.screenshot({ path: testInfo.outputPath('t02-held.png') });
 	} finally {
 		await held.ctx.close();
+	}
+});
+
+// AT-TV-07 (#6055, tv.md §2): ~3 s after a song, Nice one in the header and the song's cheers in the visual box: the
+// count, the word and a burst of min(32, 8 + total ÷ 10) icons; then the QR settles back and the header is Up next.
+test('AT-TV-07: a song that ends with 23 cheers shows "23 cheers" and 10 icons for ~3 s, then the QR', async ({
+	world,
+	browser
+}, testInfo) => {
+	const { ctx, page } = await open(browser, world.baseURL, 'at=jo&state=T-02/cheers');
+	try {
+		const header = page.locator('[data-tv-header]');
+		const vis = page.locator('[data-tv-between] [data-box="vis"]');
+		await expect(header).toHaveAttribute('data-word', 'niceOne');
+		await expect(header.locator('[data-band-chip]')).toBeVisible();
+		await expect(vis.locator('[data-cheers="23"] .num')).toHaveText('23');
+		await expect(vis.locator('.lbl')).toHaveText(t.tv.between.cheers(23));
+		await expect(vis.locator('.bz')).toHaveCount(10);
+		await expect(vis.locator('.cheers')).not.toHaveClass(/\bbig\b/);
+		await expect(vis.locator('svg.qr')).toHaveCount(0);
+		// The next singer waits in place: the hero's rects don't move while the cheers hold the box.
+		const name = await rectOf(page, '[data-tv-between] [data-box="name"]');
+		expect(await tvQuality(page)).toEqual([]);
+		await page.screenshot({ path: testInfo.outputPath('t02-cheers.png') });
+		await expect(vis.locator('svg.qr')).toBeVisible({ timeout: 4_000 });
+		await expect(vis.locator('.cheers')).toHaveCount(0);
+		await expect(header).toHaveAttribute('data-word', 'upNext');
+		expect(await rectOf(page, '[data-tv-between] [data-box="name"]')).toEqual(name);
+	} finally {
+		await ctx.close();
+	}
+});
+
+test('AT-TV-07: with 312 cheers the burst is 32 icons and the big glow; reduced motion draws it still', async ({
+	world,
+	browser
+}, testInfo) => {
+	const flight = (e: Element) => getComputedStyle(e).animationName;
+	// The tv project's contexts prefer reduced motion: the burst lands where it rests, with no flight.
+	const { ctx, page } = await open(browser, world.baseURL, 'at=jo&state=T-02/cheers-big');
+	try {
+		const cheers = page.locator('[data-tv-between] [data-cheers="312"]');
+		await expect(cheers).toHaveClass(/\bbig\b/);
+		await expect(cheers.locator('.bz')).toHaveCount(32);
+		expect(await cheers.locator('.bz').first().evaluate(flight)).toBe('none');
+		await page.screenshot({ path: testInfo.outputPath('t02-cheers-big.png') });
+	} finally {
+		await ctx.close();
+	}
+	// With motion, each icon flies out to its place.
+	const moving = await browser.newContext({
+		baseURL: world.baseURL,
+		viewport: TV_VIEWPORT,
+		reducedMotion: 'no-preference'
+	});
+	try {
+		const p = await moving.newPage();
+		await p.addInitScript(soundOn);
+		await p.goto('/tv?ui=next&at=jo&state=T-02/cheers-big');
+		const bz = p.locator('[data-tv-between] [data-cheers="312"] .bz');
+		await expect(bz).toHaveCount(32);
+		expect(await bz.first().evaluate(flight)).toMatch(/fly/);
+	} finally {
+		await moving.close();
 	}
 });
 
