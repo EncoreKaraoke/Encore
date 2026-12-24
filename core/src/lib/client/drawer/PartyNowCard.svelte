@@ -36,6 +36,7 @@
 	import { skipGap } from '$lib/client/shell/skip-gap';
 	import BreakStrip from './BreakStrip.svelte';
 	import NowSound from '$lib/client/now/NowSound.svelte';
+	import NowRange from '$lib/client/now/NowRange.svelte';
 	import { Button } from '$lib/components/ui/button';
 
 	/** ENC-NGNOW-001: on Now, the card is the page's unboxed block with Key and Guide (ENC-NGNOW-002). `ask`: Now in
@@ -279,7 +280,7 @@
 	{/if}
 {/snippet}
 
-{#snippet sound()}<NowSound cap={cap('sound')} lock={lock} />{/snippet}
+{#snippet sound()}<NowSound cap={cap('sound')} lock={lock} /><NowRange />{/snippet}
 
 <svelte:window bind:innerHeight={innerHeight} />
 
