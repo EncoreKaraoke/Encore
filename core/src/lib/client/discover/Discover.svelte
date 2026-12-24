@@ -39,6 +39,7 @@
 	import Restart from '$lib/components/enc/icons/Restart.svelte';
 	import Star from '$lib/components/enc/icons/Star.svelte';
 	import More from '$lib/components/enc/icons/More.svelte';
+	import Settings from '$lib/components/enc/icons/Settings.svelte';
 	import { featureCrate } from '$lib/client/crate/feature';
 	import { openLocked } from '$lib/client/host/locked.svelte';
 	import ShelfMenu from './ShelfMenu.svelte';
@@ -280,6 +281,10 @@
 				ondoor={() => void goto(resolve('/search'))}
 			/>
 		</div>
+		<!-- ENC-NGSET-003 (AT-SET-08, AT-SET-11): the Room tab's ⚙ pushes Room settings, for the host and guests alike. -->
+		<a class="gear" href={resolve('/room')} data-push aria-label={t.room.hub.title}
+			><Settings aria-hidden="true" /><span class="gear-word">{t.nav.room}</span></a
+		>
 		{#if me}
 			<!-- ENC-NGSH-001 (AT-SH-02): the Room tab's avatar pushes Profile. -->
 			<a class="you" href={resolve('/profile')} data-push aria-label={t.nav.profile}>
@@ -440,6 +445,20 @@
 	.door {
 		flex: 1;
 		min-width: 0;
+	}
+	/* The ⚙ Room door (the mock's `.ib`): icon and word, a tap high and at least a tap wide. */
+	.gear {
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		gap: var(--enc-space-2xs);
+		min-width: var(--enc-size-tap);
+		min-height: var(--enc-size-tap);
+		padding-inline: var(--enc-space-xs);
+		text-decoration: none;
+		color: inherit;
+		font-weight: var(--enc-font-weight-bold);
 	}
 	/* At least a tap wide too: at 320 the name hides and the avatar alone is under 44 (DS-05). */
 	.you {
@@ -738,6 +757,7 @@
 		.nm,
 		.status,
 		.surp-word,
+		.gear-word,
 		.you :global(.name),
 		.bd :global([data-shelf] .cap) {
 			display: none;

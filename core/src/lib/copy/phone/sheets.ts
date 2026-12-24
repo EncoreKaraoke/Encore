@@ -177,8 +177,6 @@ export const confirm = {
 		asked: (host: string) => `Asked ${host}`,
 		takeIn: (left: string) => `You can take it in ${left}`,
 		askedHost: (name: string) => `Asked ${name} to host`,
-		perPerson: 'per person',
-		songsInQueue: 'Songs in queue',
 		noneYet: 'None yet',
 		code: 'Code'
 	}

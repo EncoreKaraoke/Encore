@@ -33,7 +33,15 @@ export const room = {
 	},
 	// C-01 §8: the hub's titles, its host card and its area list. The Host row reuses the Room sheet's words above.
 	hub: {
-		title: 'Room settings'
+		title: 'Room settings',
+		// ENC-NGSET-003 (settings.md §5 room-settings): the code row, and the room group's new labels and values. Rows
+		// named by an area reuse that area's words (Screens, Crates, Everyone, Turns, None yet, the stepper's).
+		code: (code: string) => `Room code ${code}`,
+		share: 'Share',
+		tvSound: 'TV and sound',
+		who: 'Who can do what',
+		fairRounds: 'Fair rounds',
+		pickSome: 'Pick some'
 	},
 	hostCard: {
 		noneTitle: 'No host',

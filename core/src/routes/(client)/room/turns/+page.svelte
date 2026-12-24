@@ -1,5 +1,5 @@
 <!-- C-02 Turns (/room/turns): the room's party rules, each a C13 row that saves on change (C-SET-01): who can skip a
-  song, Songs in queue, Up for grabs, and how long a quiet phone has before
+  song (Songs in queue moved to Room settings' Tonight, ENC-NGSET-003), Up for grabs, and how long a quiet phone has before
   its turn moves later (also when a quiet host's locks lift, D-02), and how long the TV calls a singer with no Start
   (#5161). In RoomShell with the `settings` control, so a locked page shows C-24's plate with every
   control off, and offline the shell's fieldset turns them off too; nothing is queued. See
@@ -14,7 +14,6 @@
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { graceOptions } from '$lib/client/room/turns';
-	import { NO_LIMIT_STEP, queueFromStep, queueSteps } from '$lib/settings-limits';
 
 	const k = t.room.turns;
 	const settings = $derived(party.room?.settings ?? null);
@@ -41,19 +40,6 @@
 							{ value: 'singer', label: t.room.areas.skipSinger }
 						],
 						onchange: (v) => save({ whoCanSkip: v as RoomSettings['whoCanSkip'] })
-					}}
-				/>
-				<!-- NG-073 interim: Songs in queue's stepper, capped at the box's Processing at once (NG-071 (5)). -->
-				<SettingsRow
-					label={k.limit.label}
-					helper={k.limit.hint}
-					control={{
-						kind: 'stepper',
-						...queueSteps(settings.songsPerGuest, settings.processCap),
-						format: (n) => (n === NO_LIMIT_STEP ? k.limit.none : String(n)),
-						decLabel: k.limit.fewer,
-						incLabel: k.limit.more,
-						onchange: (v) => save({ songsPerGuest: queueFromStep(v) })
 					}}
 				/>
 				<SettingsRow
