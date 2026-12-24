@@ -418,3 +418,24 @@ test('ENC-NGBE-002: a failed page keeps the rows and puts Load more back; a newe
 	await flush();
 	expect(onlineIds(run)).toEqual([]);
 });
+
+test('ENC-NGBE-002 review: a library-only rate-limit retry drops a page on its way and puts Load more back', async () => {
+	const s = server();
+	const run = new SearchRun({ get: s.get, isOnline: () => true, rateRetryMs: 20 });
+	const first = run.set('valer');
+	s.answer('part=library', { ok: false, code: 'rate_limited', retryable: true });
+	s.answer('part=online', {
+		ok: true,
+		data: { part: 'online', q: 'valer', online: [song('o1')], clipped: true, next: 'c1' }
+	});
+	await first;
+	void run.loadMore();
+	const page = s.calls.at(-1)!;
+	expect(run.more.status).toBe('loading');
+	await Bun.sleep(40);
+	expect(s.calls.at(-1)!.path).toBe('/api/songs/search?q=valer&part=library');
+	expect(page.signal.aborted).toBe(true);
+	expect(run.more).toEqual({ status: 'idle', paged: false });
+	expect(onlineIds(run)).toEqual(['o1']);
+	run.stop();
+});

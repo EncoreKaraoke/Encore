@@ -97,7 +97,8 @@ export class SearchRun {
 		const ctl = new AbortController();
 		this.#ctl = ctl;
 		const live = () => this.#ctl === ctl;
-		if (ask.online) this.more = { status: 'idle', paged: false };
+		// The abort above drops any page in flight, a library-only retry's too, so Load more always comes back.
+		this.more = { status: 'idle', paged: ask.online ? false : this.more.paged };
 		if (!q) {
 			// After the field is emptied, the next query's first answer is its own (§11's skeleton, nothing kept).
 			this.#last = { library: null, online: null };
