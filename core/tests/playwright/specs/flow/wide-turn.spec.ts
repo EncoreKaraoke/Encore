@@ -76,7 +76,7 @@ test("#6042: next, the band's Key and Guide set your next turn; under 64em Guide
 // #6042 (the #6210 review): a joined duet's partner sets Guide only; the key is the lead's.
 test("#6042: next as a duet's partner, the band has Guide and no Key", async ({ room }) => {
 	const page = await samWide(room);
-	await room.load('theo', 'deck-duet-mate');
+	await room.load('duet', 'deck-duet-mate');
 	await shape(page, 'next');
 	const sound = page.locator(BAND).locator('[data-region="deck-sound"]');
 	await expect(sound.getByText('Guide', { exact: true })).toBeVisible();
