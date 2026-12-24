@@ -34,10 +34,11 @@ async function queue(page: Page, query: string): Promise<void> {
 }
 
 /** D-06's `react` cmd on a NEW socket from this page, so it carries the page's own session cookie, for the turn the
- *  socket's snapshot names on stage (none: nothing is sent). Resolves once the server answered it. */
-export async function rawReact(page: Page, kind = 'clap'): Promise<void> {
+ *  socket's snapshot names on stage (none: nothing is sent). Resolves once the server answered it. An `emoji` cheer
+ *  (#5933) carries its `emoji`. */
+export async function rawReact(page: Page, kind = 'clap', emoji?: string): Promise<void> {
 	await page.evaluate(
-		(kind) =>
+		({ kind, emoji }) =>
 			new Promise<void>((resolve, reject) => {
 				const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
 				const done = () => (ws.close(), resolve());
@@ -47,13 +48,14 @@ export async function rawReact(page: Page, kind = 'clap'): Promise<void> {
 					if (f.t === 'snapshot') {
 						const turnId = f.room?.now?.turnId;
 						if (!turnId) return done();
-						ws.send(JSON.stringify({ t: 'cmd', opId: crypto.randomUUID(), op: { op: 'react', turnId, kind } }));
+						const op = { op: 'react', turnId, kind, ...(emoji && { emoji }) };
+						ws.send(JSON.stringify({ t: 'cmd', opId: crypto.randomUUID(), op }));
 					}
 					if (f.t === 'ack' || f.t === 'reject') done();
 				};
 				ws.onerror = () => reject(new Error('raw socket failed'));
 			}),
-		kind
+		{ kind, emoji }
 	);
 }
 

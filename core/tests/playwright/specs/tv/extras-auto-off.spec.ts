@@ -51,9 +51,9 @@ test('DL-OWN-17: one 60 ms frame with an extra on leaves it on; three in one win
 
 const STAGE = 'main.scene[data-screen="T-04"]';
 
-// T-04-AT-15 (TVS-51): every extra off is the base tier, faithfully: the still band behind the lyrics, one chip in
-// flight at a time and no meter, and the same words on the screen as with every extra on.
-test('T-04-AT-15: extras=none is the still band, one chip at a time, no meter, and the text of extras=all', async ({
+// T-04-AT-15 (TVS-51): every extra off is the base tier, faithfully: the still band behind the lyrics, one cheer at a
+// time in the header (TvReacts, #6055), and the same words on the screen as with every extra on.
+test('T-04-AT-15: extras=none is the still band, one cheer at a time, and the text of extras=all', async ({
 	browser,
 	world
 }) => {
@@ -66,19 +66,15 @@ test('T-04-AT-15: extras=none is the still band, one chip at a time, no meter, a
 		await expect(tv.page.locator(`${STAGE} canvas`)).toHaveCount(0);
 		const seen = await tv.page.evaluate(
 			(stage) =>
-				new Promise<{ most: number; meters: number }>((done) => {
+				new Promise<number>((done) => {
 					let most = 0;
-					let meters = 0;
-					const t = setInterval(() => {
-						most = Math.max(most, document.querySelectorAll(`${stage} .lane .chip.flight`).length);
-						meters = Math.max(meters, document.querySelectorAll(`${stage} [data-hype]`).length);
-					}, 50);
-					setTimeout(() => (clearInterval(t), done({ most, meters })), 4_000);
+					const q = `${stage} [data-tv-header] [data-slot="cheers"] .cheer`;
+					const t = setInterval(() => (most = Math.max(most, document.querySelectorAll(q).length)), 50);
+					setTimeout(() => (clearInterval(t), done(most)), 4_000);
 				}),
 			STAGE
 		);
-		expect(seen.most, 'chips in flight at once, with the door sending cheers').toBe(1);
-		expect(seen.meters).toBe(0);
+		expect(seen, 'cheers in the header at once, with the door sending cheers').toBe(1);
 		// Paused and with no cheers the words hold still, so the two screens' text compares byte for byte.
 		const text = async (extras: string) => {
 			await tv.load('theo', 'T-04/paused', { extras, behind: 'viz', reactions: '0' });

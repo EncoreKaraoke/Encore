@@ -2,6 +2,7 @@
 // the fixture door's room (D-32). What a viewer's room is stays in `room-view.ts`. Split from room.ts (#5852).
 
 import type { ServerEvent } from '../../contract';
+import type { SentCheer } from '../../contract/ops';
 import type { ServerFrame } from '../../contract/socket';
 import type { Cheers, Delta, PhoneCheers, PhoneRoom, RoomSnapshot, TvSnapshot } from '../../contract/state';
 import type { PersonRef } from '../../contract/roles';
@@ -47,6 +48,8 @@ export interface RoomFanoutRoom {
 	/** D-24: the singers being removed now, and by whom; `room.ts`'s `removedYou` fills it for one broadcast. */
 	removing: Map<string, PersonRef>;
 	cheersNow: () => Cheers;
+	/** NEW-01: a singer's person's recent cheers, newest first. */
+	sentCheers: (singerId: string) => SentCheer[];
 	syncNow: () => Sync;
 	/** The stage moved in a broadcast: the phase clock turns at once (D-22). */
 	stageMoved: () => void;
@@ -62,12 +65,18 @@ export function createRoomFanout({
 	roomTv,
 	removing,
 	cheersNow,
+	sentCheers,
 	syncNow,
 	stageMoved
 }: RoomFanoutRoom) {
 	const state = app.state;
 	const roomSockets = presence.sockets;
 	const { stageBeat, roomFacts, viewOf, asPhone } = view;
+	/** The singer's recent row when it is not the one `seen` holds; null when it is. */
+	const rowMoved = (singerId: string, seen: PhoneRoom): SentCheer[] | null => {
+		const row = sentCheers(singerId);
+		return JSON.stringify(row) === JSON.stringify(seen.me.recentCheers ?? []) ? null : row;
+	};
 	const { armHold, tvSnapshotOf } = roomTv;
 
 	// The room as a TV sees it after the last broadcast: what the ring's deltas are taken from.
@@ -165,14 +174,22 @@ export function createRoomFanout({
 		for (const ws of roomSockets) {
 			if (!ws.isSubscribed(topic) || !ws.data.view || !ws.data.frames) continue;
 			// A socket with no viewer sees the TV's room, built once above.
+			// NEW-01: on a reaction's broadcast, the sender's phones get their new recent row with the cheers row.
+			const row = cheersOnly && !ws.data.tv && ws.data.singerId ? rowMoved(ws.data.singerId, ws.data.view) : null;
 			const next =
 				ws.data.singerId === undefined
 					? nextTv
 					: cheersOnly && (quick || !ws.data.tv)
-						? { ...ws.data.view, cheers: nextTv.cheers }
+						? { ...ws.data.view, cheers: nextTv.cheers, ...(row && { me: { ...ws.data.view.me, recentCheers: row } }) }
 						: viewOf(ws.data.singerId, sync!, facts!);
 			const seen = ws.data.tv ? next : asPhone(next, ws);
-			const diff = ws.data.tv ? tvDeltas(ws, next) : cheersOnly ? phoneWide : diffSnapshots(ws.data.view, seen);
+			const diff = ws.data.tv
+				? tvDeltas(ws, next)
+				: cheersOnly
+					? row
+						? [...phoneWide, { type: 'me.patch' as const, patch: { recentCheers: row } }]
+						: phoneWide
+					: diffSnapshots(ws.data.view, seen);
 			const youUp = upTurn && !ws.data.tv && ws.data.singerId && upTo.has(ws.data.singerId);
 			if (youUp) ws.data.youUpFor = upTurn.id;
 			// D-47: a removed screen hears no room deltas, and no old-TV events, only its own `tv.status`.

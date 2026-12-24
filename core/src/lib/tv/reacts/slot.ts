@@ -16,6 +16,8 @@ export interface Slot {
 	/** The newest entry: a new key rises in. A combo keeps its key as it grows, so its box never moves. */
 	key: string;
 	kind: ReactionBurst['kind'];
+	/** The emoji an `emoji` cheer sent (#5933); absent for a built-in. */
+	emoji?: string;
 	singerId: string;
 	/** The other cheers since the slot came up ("+N"); 0 for none. */
 	more: number;
@@ -26,7 +28,9 @@ export interface Slot {
 	at: number;
 }
 
-const keyOf = (b: ReactionBurst) => `${b.by.singerId}@${b.at}@${b.kind}`;
+const keyOf = (b: ReactionBurst) => `${b.by.singerId}@${b.at}@${b.kind}${b.emoji ?? ''}`;
+/** What the slot shows of a burst: its kind, and the emoji when it sent one. */
+const face = (b: ReactionBurst) => (b.emoji ? { kind: b.kind, emoji: b.emoji } : { kind: b.kind });
 
 interface Run {
 	/** Their cheers for the song as last counted. */
@@ -78,12 +82,21 @@ export function createSlot(history: readonly ReactionBurst[] = [], historySender
 			const others = combo ? fresh.filter((b) => b.by.singerId !== id).length : fresh.length - 1;
 			if (slot && combo && slot.singerId === id) {
 				// The same sender's combo grows in place.
-				slot = { ...slot, kind: newest.kind, more: slot.more + others, combo, lit: combo >= COMBO_LIT, at: now };
+				const { key } = slot;
+				slot = {
+					key,
+					...face(newest),
+					singerId: id,
+					more: slot.more + others,
+					combo,
+					lit: combo >= COMBO_LIT,
+					at: now
+				};
 				return slot;
 			}
 			const more = (slot ? slot.more + 1 : 0) + others;
 			const lit = combo ? combo >= COMBO_LIT : true;
-			slot = { key: keyOf(newest), kind: newest.kind, singerId: id, more, combo, lit, at: now };
+			slot = { key: keyOf(newest), ...face(newest), singerId: id, more, combo, lit, at: now };
 			return slot;
 		},
 		/** The slot at `now`: a cheer settled once held 2 s, a combo unlit once it ends, empty once quiet. */

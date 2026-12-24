@@ -27,6 +27,16 @@ describe('TvReacts tier 1 slot (AT-TV-13)', () => {
 		expect(s.at(QUIET_MS)).toBeNull();
 	});
 
+	test('#5933: an emoji cheer shows its emoji; a built-in after it shows none', () => {
+		const s = createSlot();
+		const tada: ReactionBurst = { ...burst('jo', iso(0), 'emoji'), emoji: '🎉' };
+		expect(s.offer([tada], [], 0)).toMatchObject({ kind: 'emoji', emoji: '🎉', lit: true });
+		// Two emoji at the same instant are two cheers, not one seen twice.
+		const fire: ReactionBurst = { ...tada, emoji: '🔥' };
+		expect(s.offer([tada, fire], [], 10)).toMatchObject({ emoji: '🔥', more: 1 });
+		expect(s.offer([tada, fire, burst('sam', iso(20), 'clap')], [], 20)).not.toHaveProperty('emoji');
+	});
+
 	test('the newest names the slot and the others count as "+N"', () => {
 		const s = createSlot();
 		s.offer([burst('ana', 't1')], [], 0);

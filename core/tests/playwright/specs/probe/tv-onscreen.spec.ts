@@ -41,7 +41,7 @@ test('mid-song: each On screen row saved from a phone redraws the stage at once'
 		const fill = band.locator('.thread .fill');
 		await expect(fill).toHaveAttribute('style', /scaleX/);
 		await expect(band.locator('[data-slot="anchor"] .qm')).toHaveCount(0);
-		await expect(tv.locator(`${STAGE} .lane .foot`)).toHaveCount(1);
+		await expect(band.locator('[data-tv-reacts]')).toHaveCount(1);
 
 		await save(theo, { qr: 'always', next: 'always', progress: false, cheers: false });
 		await expect(band.locator('[data-slot="anchor"] .qm')).toBeVisible();
@@ -49,9 +49,9 @@ test('mid-song: each On screen row saved from a phone redraws the stage at once'
 		await expect(band).toHaveAttribute('data-state', 'paused');
 		await expect(band.locator('[data-then]')).toHaveCount(0);
 		await expect(fill).not.toHaveAttribute('style', /scaleX/);
-		await expect(tv.locator(`${STAGE} .lane .foot`)).toHaveCount(0);
-		// The lane keeps its box, so the lyrics never move.
-		await expect(tv.locator(`${STAGE} .lane`)).toHaveCount(1);
+		await expect(band.locator('[data-tv-reacts]')).toHaveCount(0);
+		// The cheers column keeps its box, so the header never moves.
+		await expect(band.locator('[data-slot="cheers"]')).toHaveCount(1);
 
 		await save(jo, { qr: 'off', code: false, next: 'off', progress: true });
 		await expect(band.locator('[data-slot="anchor"] :is(.qm, .code)')).toHaveCount(0);

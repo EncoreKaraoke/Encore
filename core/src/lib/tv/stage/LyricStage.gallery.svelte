@@ -13,7 +13,7 @@
 	import { parseFrameParams } from '$lib/gallery/enc/registry';
 	import { READING_DOC } from '$lib/gallery/enc/reading-doc';
 	import { WRAP_DOC } from '$lib/gallery/enc/wrap-doc';
-	import type { ReactionBurst, Slot } from '$lib/party/tv-view';
+	import type { Slot } from '$lib/party/tv-view';
 	import type { NowView, PersonView, SongView, TvNoticeView, TvTurnView } from '$lib/party/types';
 	import LyricStage from './LyricStage.svelte';
 	import { ON_SCREEN_DEFAULT } from '../on-screen';
@@ -212,29 +212,6 @@
 		return () => e.destroy();
 	});
 
-	// T-04's cheer lane (#5110). A lane floats only the bursts that come after it paints, so each case starts empty
-	// and `window.encCheers(name)` sends it its bursts: one, four (one chip "+3"), or ten for the fountain and meter.
-	// Nothing flies on load, so the stage's motion and layout checks read the lanes at rest.
-	const names = Object.fromEntries([theo, jo, priya, sam].map((p) => [p.id, { firstName: p.firstName }]));
-	const KINDS = ['clap', 'love', 'fire', 'star', 'again'] as const;
-	const burst = (n: number) =>
-		Array.from({ length: n }, (_, i) => ({
-			kind: KINDS[i % KINDS.length]!,
-			by: { singerId: [jo, priya, sam][i % 3]!.id },
-			at: new Date(Date.now() + i).toISOString()
-		}));
-	const CHEERS = { 'cheers-one': 1, 'cheers-merged': 4, 'cheers-dense': 10, 'cheers-hype': 10 } as const;
-	type CheerCase = keyof typeof CHEERS;
-	let sent = $state<Partial<Record<CheerCase, ReactionBurst[]>>>({});
-	onMount(() => {
-		(window as unknown as { encCheers: (c: CheerCase) => void }).encCheers = (c) => (sent[c] = burst(CHEERS[c]));
-	});
-	const lane = (c: CheerCase | 'cheers-empty', extra: { hype?: boolean; dense?: boolean } = {}) => ({
-		...base,
-		get cheers() {
-			return { recent: c === 'cheers-empty' ? [] : (sent[c] ?? []), names, ...extra };
-		}
-	});
 	const alex: PersonView = { ...person('p-alex', 'Alex', 1), isHost: true };
 
 	// The frame's phase toggle drives the stage's own phase rules (beat dots off at late night).
@@ -312,11 +289,6 @@
 		{ name: 'last-song', props: { ...base, nextUp: null, lastCall: true } },
 		{ name: 'words-only', props: { ...base, variant: 'words' } },
 		{ name: 'words-duet', props: { ...base, variant: 'words', now: now({ partner: sam }), lines: duet, current: 2 } },
-		{ name: 'cheers-empty', props: lane('cheers-empty') },
-		{ name: 'cheers-one', props: lane('cheers-one') },
-		{ name: 'cheers-merged', props: lane('cheers-merged') },
-		{ name: 'cheers-dense', props: lane('cheers-dense', { dense: true }) },
-		{ name: 'cheers-hype', props: lane('cheers-hype', { hype: true }) },
 		// The bottom band's host chip (TVS-20): Alex hosts, with Skip and Playback locked. No one is next, so the chip
 		// has the room it gives up to a Next up title (R4C-26).
 		{ name: 'host-locks', props: { ...base, nextUp: null, host: alex, locks: ['playback', 'skip'] } }
