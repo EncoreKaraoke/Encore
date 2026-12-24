@@ -28,8 +28,7 @@ export const wide = {
 	/** Under 64em the band's Guide is one pill; Now has the switch. */
 	guidePill: (level: string) => `Guide · ${level}`,
 	guideChange: (level: string) => `Guide: ${level}. Change`,
-	/** ENC-NGW-012 (NEW-02): the band's Range readout, "G#3–C5", named for Now in place. */
-	range: (low: string, high: string) => `${low}–${high}`,
+	/** ENC-NGW-012 (NEW-02): the band's Range readout (`turn.sound.rangeValue`), named for Now in place. */
 	rangeOpen: (low: string, high: string) => `Range ${low} to ${high}. Open Now`,
 	/** ENC-NGW-004: the band's turn shapes (wide.md "The band is the turn"). Each is a big line and a small one. */
 	turn: {

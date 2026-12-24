@@ -83,14 +83,19 @@ for (const [w, h] of [
 			browser
 		}) => {
 			const page = await phone(world, browser, solo.joined);
-			await page.setViewportSize({ width: w, height: h });
-			await page.goto(solo.path);
-			await expectScreen(page, solo.screen);
-			expect(await chromeShows(page)).toBeNull();
-			const m = await measure(page, solo.col);
-			expect(m.widthRem).toBeLessThanOrEqual(32.01);
-			expect(Math.abs(m.left - m.right), 'centred across').toBeLessThanOrEqual(1);
-			// The column's own insets (xs over, xl under) are the only difference between the gaps.
-			expect(Math.abs(m.top - m.bottom), 'centred down').toBeLessThanOrEqual(40);
-			await expect(page).toHaveScreenshot(`solo-${solo.name}-${w}x${h}.png`, { animations: 'disabled' });
+			try {
+				await page.setViewportSize({ width: w, height: h });
+				await page.goto(solo.path);
+				await expectScreen(page, solo.screen);
+				expect(await chromeShows(page)).toBeNull();
+				const m = await measure(page, solo.col);
+				expect(m.widthRem).toBeLessThanOrEqual(32.01);
+				expect(Math.abs(m.left - m.right), 'centred across').toBeLessThanOrEqual(1);
+				// The column's own insets (xs over, xl under) are the only difference between the gaps.
+				expect(Math.abs(m.top - m.bottom), 'centred down').toBeLessThanOrEqual(40);
+				await expect(page).toHaveScreenshot(`solo-${solo.name}-${w}x${h}.png`, { animations: 'disabled' });
+			} finally {
+				// An unjoined page has its own context; the world closes the joined phones.
+				if (!solo.joined) await page.context().close();
+			}
 		});

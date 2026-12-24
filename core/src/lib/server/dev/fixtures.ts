@@ -608,7 +608,8 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 	if (s.now && room.tv.lyrics !== false) s.now.lyricsUrl = tvLyricsUrl(s.now.turnId);
 	// NEW-02: the song on stage has the prototype's measured range (G#3–C5, wide.md §5); the files carry none.
 	const onStage = s.now && s.songs.find((x) => x.id === s.now!.songId);
-	if (onStage) onStage.range = { lowMidi: 53, highMidi: 74, p05Midi: 56, p95Midi: 72 };
+	if (onStage && !req.states.includes('NEW-02/norange'))
+		onStage.range = { lowMidi: 53, highMidi: 74, p05Midi: 56, p95Midi: 72 };
 	// Not a change to the room: party data is always there after the snapshot (S-04 §7), only HTTP lists wait.
 	if (req.states.some((n) => STATES[n] === 'loading')) room.holdLoads = true;
 	if (req.states.some((n) => STATES[n].startsWith('after-song'))) room.afterSong = true;

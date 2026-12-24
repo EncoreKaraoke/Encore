@@ -1549,6 +1549,11 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
   On someone else's song a change toasts who it was for ("Key +1 for Maya") with Undo, which puts back the level
   from before the run of changes (`extendRun`). Locked, the row names the host's controls and opens Locked. ⋯ opens
   the exact guide level in the row. Tapping the pressed quick choice snaps an in-between level to it.
+- **Range on Now** (ENC-NGBE-010 #5935, NEW-02): `NowRange` under Key and Guide, for a song with a measured range
+  (`song.range`); none, no row. Collapsed it is the word, the mini bar (`RangeMeter`) and "G#3–C5" (5th–95th); open,
+  the C2–C6 bar with the band the song sits in at its own range, the extremes as a hairline, the block, and the span
+  ("1.3 oct"). All of it moves with the room's key (`rangeMeter`). It shows when Key and Guide are locked too: it is
+  a fact about the song, not a control. The canvas band's Range (ENC-NGW-012) is the same meter.
 - **Cheers on Now** (ENC-NGNOW-006 #5908, ENC-NGBE-009 #5934, NEW-01): on someone else's song, `CheersRow` in place
   of the accordion. It shows your last 4 different cheers, newest first (the server's `me.recentCheers`, `cheerRow`),
   seeded with Clap, Love, On fire and Star, then ⋯. One tap sends (`sendCheer`), a halo flashes on the pressed one,

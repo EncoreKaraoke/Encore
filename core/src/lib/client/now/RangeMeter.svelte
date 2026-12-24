@@ -9,7 +9,7 @@
 
 <span class="mbar" aria-hidden="true"
 	><i style:left="{(m.left * 100).toFixed(1)}%" style:width="{(m.width * 100).toFixed(1)}%"></i></span
-><span class="v" aria-hidden="true">{t.wide.range(m.low, m.high)}</span>
+><span class="v" aria-hidden="true">{t.turn.sound.rangeValue(m.low, m.high)}</span>
 
 <style>
 	.mbar {
