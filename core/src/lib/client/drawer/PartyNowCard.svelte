@@ -280,7 +280,10 @@
 	{/if}
 {/snippet}
 
-{#snippet sound()}<NowSound cap={cap('sound')} lock={lock} /><NowRange />{/snippet}
+{#snippet sound()}<NowSound cap={cap('sound')} lock={lock} />{#if party.now}<NowRange
+			range={party.songs.get(party.now.songId)?.range}
+			keyShift={party.now.keyShift}
+		/>{/if}{/snippet}
 
 <svelte:window bind:innerHeight={innerHeight} />
 

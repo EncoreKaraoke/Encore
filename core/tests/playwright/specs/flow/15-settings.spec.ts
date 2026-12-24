@@ -150,14 +150,15 @@ for (const size of SIZES)
 		test('flow 15: the map → Now bar → the drawer’s Room sheet → Room settings', async ({ world }) => {
 			const page = await phone(world, 'Sam');
 			await page.goto('/');
-			// The phone's pill pushes Now, which has the Room row; the canvas's Room is the top band's (ENC-NGW-003's Now
-			// in place has none).
-			if (size.width > 600) await page.locator('[data-region="top-band"] .room').click();
+			// The phone's pill pushes Now, which has the Room row and its sheet; the canvas's Room is the top band's, which
+			// opens the Room view in the centre (ENC-NGW-009; ENC-NGW-003's Now in place has none).
+			const canvas = size.width > 600;
+			if (canvas) await page.locator('[data-region="top-band"] .room').click();
 			else {
 				await page.locator('[data-region="nowbar"] .open').click();
 				await page.locator('[data-room-row]').click();
 			}
-			const sheet = page.locator('[data-room-sheet]');
+			const sheet = page.locator(canvas ? '[data-region="room-view"]' : '[data-room-sheet]');
 			await expect(sheet).toBeVisible();
 			await sheet.getByRole('link', { name: new RegExp(`^${en.room.hub.title}`) }).click();
 			await expect(page).toHaveURL(/\/room$/);

@@ -46,11 +46,12 @@ export class DuetState {
 	}
 
 	/** Ask `pick`: `null` with no song yet, `mine` when it's already in your songs (§5: it says so and sends nothing),
-	 *  else `sent`. `onSettled` is told once the server has answered. */
-	send(pick: Ask, onSettled?: (ok: boolean) => void): 'sent' | 'mine' | null {
+	 *  else `sent`. `turn`: your song already in the line (Your song, ENC-NGNOW-005), so the ask goes on it as
+	 *  `duet.invite` or `duet.open`. `onSettled` is told once the server has answered. */
+	send(pick: Ask, o: { turn?: string; onSettled?: (ok: boolean) => void } = {}): 'sent' | 'mine' | null {
 		const song = this.song;
 		if (!song) return null;
-		if (this.mine) {
+		if (this.mine && !o.turn) {
 			toast.info(t.errors.duplicate);
 			return 'mine';
 		}
@@ -60,8 +61,15 @@ export class DuetState {
 			pick === 'open'
 				? t.toast.duet.posted(me, title)
 				: t.toast.duet.inviteSent(this.personOf(pick)?.firstName ?? '', title);
-		const op = { op: 'line.add', turnId: uuid(), songId: this.#id(), partner: askOf(pick) } as const;
-		ops()?.run(op, { title, message, onSettled });
+		const ask = askOf(pick);
+		ops()?.run(
+			!o.turn
+				? { op: 'line.add', turnId: uuid(), songId: this.#id(), partner: ask }
+				: ask.kind === 'open'
+					? { op: 'duet.open', turnId: o.turn }
+					: { op: 'duet.invite', turnId: o.turn, to: ask.to },
+			{ title, message, onSettled: o.onSettled }
+		);
 		return 'sent';
 	}
 }

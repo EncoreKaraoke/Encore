@@ -1,7 +1,8 @@
 <!-- G-28 Sing together, Who with: ask one person here to sing this song with you, or post it as an open duet. One
   pick (tap again to clear); the footer shows only once something is picked, and its Send or Post adds the song with
   that ask in one `line.add` (D-04, D-07), then the sheet closes and the toast follows the ack. Offline both wait
-  disabled with the reason (not queued, AR-23). Loaded only when it opens (AR-08). -->
+  disabled with the reason (not queued, AR-23). Loaded only when it opens (AR-08). From Your song (ENC-NGNOW-005)
+  `turn` is your song already in the line, and the ask goes on it: `duet.invite` or `duet.open`. -->
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
 	import { t } from '$lib/copy';
@@ -14,7 +15,7 @@
 	import type { DuetPick } from './duet';
 	import { DuetState } from './duet-state.svelte';
 
-	let { id, onclose }: { id: string; onclose: () => void } = $props();
+	let { id, turn, onclose }: { id: string; turn?: string; onclose: () => void } = $props();
 
 	const duet = new DuetState(() => id);
 	const song = $derived(duet.song);
@@ -53,7 +54,7 @@
 	function send(): void {
 		if (!pick || sending) return;
 		// §5: a song already in your songs says so and the sheet closes, sending nothing.
-		const sent = duet.send(pick);
+		const sent = duet.send(pick, { turn });
 		if (!sent) return;
 		sending = sent === 'sent';
 		onclose();

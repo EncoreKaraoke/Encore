@@ -30,9 +30,11 @@
 				? t.toast.duet.posted(party.people.get(party.me?.singerId ?? '')?.firstName ?? party.me?.name ?? '', title)
 				: t.toast.host.inviteSent(duet.personOf(pick)?.firstName ?? '');
 		return new Promise<void>((done) => {
-			const went = duet.send(pick, (ok) => {
-				if (ok) sent = said;
-				done();
+			const went = duet.send(pick, {
+				onSettled: (ok) => {
+					if (ok) sent = said;
+					done();
+				}
 			});
 			if (went !== 'sent') done();
 		});
