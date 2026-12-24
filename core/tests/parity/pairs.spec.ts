@@ -1001,7 +1001,7 @@ for (const [k, vps, why] of [
 	['G-12 default (3 lists: Road trip 6, Shower songs 4, Maybe one day 3; data.js:30-33)', ['p390'], NEW_ROW],
 	['G-12 late (late-night phase colours)', ['p390'], NEW_ROW],
 	['G-13 late, packed', ['p390'], NG_LIST],
-	['G-17 default', ['p390', 'p320'], NG_ALERT]
+	['G-17 default', ['p390', 'p320', 'w1440'], NG_ALERT]
 ] as const)
 	for (const vp of vps) (PHONE_KNOWN[k] ??= {})[vp] = why;
 
@@ -1504,6 +1504,10 @@ const AXIS_KNOWN: Record<string, { why: string; proto?: string; app?: string }> 
 	'G-10 Last call, might not make it panel @w1280': { why: IDLE_PLAY },
 	'G-15 last call panel @w1024': { why: IDLE_PLAY },
 	'G-15 last call panel @w1280': { why: IDLE_PLAY },
+	// #6208: the delete alert's words, as at 390 and 320 (PHONE_KNOWN), with the panel open.
+	'G-17 default panel @w1024': { why: NG_ALERT },
+	'G-17 default panel @w1280': { why: NG_ALERT },
+	'G-17 default panel @w1440': { why: NG_ALERT },
 	...Object.fromEntries(
 		(['w1024', 'w1280', 'w1440'] as const).map((vp) => [`G-10 Can't make tonight panel @${vp}`, { why: G10_ALT_ROW }])
 	),

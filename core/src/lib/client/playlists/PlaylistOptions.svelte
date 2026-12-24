@@ -11,7 +11,7 @@
 	import { openPlaylistName } from '$lib/client/shell/history.svelte';
 	import { ops } from '$lib/client/shell/session';
 	import { OnePlaylist } from './playlist.svelte';
-	import { deletePlaylist } from './delete';
+	import { backOne, deletePlaylist } from './delete';
 
 	let { id }: { id: string } = $props();
 	const p = t.playlist;
@@ -24,7 +24,11 @@
 	const home = resolve('/(client)/playlists/[id]', { id });
 	let asking = $state(false);
 
-	const editOrder = () => goto(`${home}?edit`, { replaceState: true });
+	// Back onto the playlist's own entry first, so Edit order doesn't leave the playlist in history twice.
+	async function editOrder() {
+		await backOne();
+		await goto(`${home}?edit`, { replaceState: true });
+	}
 </script>
 
 <EncPushPage title={p.page.menu} parent={home}>
@@ -45,7 +49,7 @@
 					question={p.delete.title(pl.name)}
 					confirmLabel={p.delete.yes}
 					offline={!online}
-					onconfirm={() => deletePlaylist(id, pl.name)}
+					onconfirm={() => deletePlaylist(id, pl.name, backOne)}
 					oncancel={() => (asking = false)}
 				/>
 			{:else}

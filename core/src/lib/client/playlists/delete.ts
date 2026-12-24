@@ -7,24 +7,36 @@ import { t } from '$lib/copy';
 import { api } from '$lib/party/api';
 import { toast } from '$lib/components/enc/toast/toast';
 import Close from '$lib/components/enc/icons/Close.svelte';
+import { hasAppEntryBefore } from '$lib/client/shell/back';
 import { playlists } from './playlists.svelte';
 
-/** Throws `{ code }` when the server refuses, so the confirm stays open and says Couldn't save. */
-export async function deletePlaylist(id: string, name: string): Promise<void> {
+/** Throws `{ code }` when the server refuses, so the confirm stays open and says Couldn't save. `leave` runs once the
+ *  server has answered, before Playlists takes this entry's place (Playlist options steps back off its own entry). */
+export async function deletePlaylist(id: string, name: string, leave?: () => Promise<void>): Promise<void> {
 	const body = await api.delete<{ undo: string }>(`/api/me/playlists/${encodeURIComponent(id)}`);
 	// Deleted on another phone first: it's gone all the same, so it leaves this phone's list too, with no toast (#5029).
 	if (!body.ok && body.code === 'not_found') {
 		playlists.drop(id);
-		return toPlaylists();
+		return toPlaylists(leave);
 	}
 	if (!body.ok) throw { code: body.code };
 	const undo = body.data.undo;
 	playlists.drop(id);
-	await toPlaylists();
+	await toPlaylists(leave);
 	toast.undo(t.playlist.toast.deleted(name), { kind: 'local', run: () => void restore(id, undo) }, { icon: Close });
 }
 
-async function toPlaylists(): Promise<void> {
+/** Back one entry when it is the app's own (Playlist options over its playlist), so the next replace takes the
+ *  playlist's entry rather than leaving it under the new one. */
+export async function backOne(): Promise<void> {
+	if (!hasAppEntryBefore()) return;
+	const popped = new Promise<void>((done) => addEventListener('popstate', () => done(), { once: true }));
+	history.back();
+	await popped;
+}
+
+async function toPlaylists(leave?: () => Promise<void>): Promise<void> {
+	await leave?.();
 	await goto(resolve('/playlists'), { replaceState: true });
 	await tick();
 	document.querySelector<HTMLElement>('[data-screen="G-12"] h1')?.focus();

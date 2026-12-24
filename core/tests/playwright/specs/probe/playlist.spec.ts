@@ -162,11 +162,21 @@ test.describe('previewed', () => {
 		await page.getByRole('button', { name: 'Edit order' }).click();
 		await expect(page).toHaveURL(/\/playlists\/[^/]+\?edit/);
 		await expect(page.locator(`${ROWS} .grip`)).toHaveCount(4);
-		await page.goto(page.url().replace('?edit', '/options'));
+		// Edit order took the playlist's own entry: Back leaves the playlist, it doesn't show it again.
+		await page.locator(`${HEAD} [data-done]`).click();
+		await page.goBack();
+		await expect(page).not.toHaveURL(/\/playlists\//);
+		await page.goForward();
+		await expect(page.locator(ROWS)).toHaveCount(4);
+		await headMenu(page);
+		await expect(page).toHaveURL(/\/options$/);
 		await page.getByRole('button', { name: 'Delete playlist' }).click();
 		await page.getByRole('button', { name: 'Delete', exact: true }).click();
 		await expect(page).toHaveURL(/\/playlists$/);
 		await expect(page.locator(TOAST)).toContainText('Deleted Road trip');
+		// Playlists took the playlist's entry too, so Back never lands on the deleted list.
+		await page.goBack();
+		await expect(page).not.toHaveURL(/\/playlists\//);
 	});
 
 	test('G-13-AT-10: offline, a removal waits on the phone; back online the PUT goes once', async ({ world }) => {
