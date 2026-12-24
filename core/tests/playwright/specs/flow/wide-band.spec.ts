@@ -47,7 +47,9 @@ test('AT-W-09: the song or ⌃ grows Now in place; the Line stays and the route 
 	await expect(nowv).toBeVisible();
 	await expect(nowv.getByRole('heading', { name: 'Mr Brightside' })).toBeVisible();
 	await expect(nowv.getByRole('radio', { name: 'Low' })).toBeVisible();
-	await expect(nowv.getByRole('button', { name: 'Report lyrics' })).toBeVisible();
+	// r6 spot-now: your status under the byline, then Report a problem.
+	await expect(nowv.locator('[data-now-status]')).toHaveText("You're 3rd · in 2 songs");
+	await expect(nowv.getByRole('button', { name: 'Report a problem' })).toBeVisible();
 	await expect(page.locator(BAND)).toBeHidden();
 	expect(new URL(page.url()).pathname).toBe('/');
 	const after = await page.locator(PANE).boundingBox();
@@ -124,4 +126,21 @@ test('AT-W-10: Escape closes Now with focus back on the band; Restart asks under
 	await page.keyboard.press('Escape');
 	await expect(nowv).toHaveCount(0);
 	await expect(song(page)).toBeFocused();
+});
+
+test('#6040: a cold /now on the canvas is Now in place over Discover, no side panel; closing it is home', async ({
+	world
+}) => {
+	const page = await world.openPhone('Sam');
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.setViewportSize({ width: 1180, height: 820 });
+	await page.goto('/now?at=theo&host=none');
+	const nowv = page.locator(NOWV);
+	await expect(nowv.getByRole('heading', { name: 'Mr Brightside' })).toBeVisible({ timeout: 15_000 });
+	await expect(nowv.locator('[data-now-status]')).toHaveText("You're 3rd · in 2 songs");
+	await expect(page.locator('[data-region="side-panel"]')).toBeHidden();
+	await nowv.getByRole('button', { name: 'Close' }).click();
+	await expect(nowv).toHaveCount(0);
+	await expect(page).toHaveURL(/\/$/);
+	await expect(page.locator(BAND)).toBeVisible();
 });

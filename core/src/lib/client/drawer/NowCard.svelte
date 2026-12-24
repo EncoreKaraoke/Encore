@@ -71,6 +71,8 @@
 		oncheer?: (c: SentCheer) => void;
 		/** The row's ⋯: the Cheers picker. */
 		onmorecheers?: () => void;
+		/** ENC-NGW-003: Now in place's line under the byline, your status as the band words it ("You're 3rd · in 2 songs"). */
+		status?: string;
 	}
 	let {
 		now,
@@ -97,7 +99,8 @@
 		sound,
 		recentCheers,
 		oncheer,
-		onmorecheers
+		onmorecheers,
+		status
 	}: Props = $props();
 
 	const d = t.drawer;
@@ -229,6 +232,7 @@
 				<p>
 					{#if compact}{byline}{:else}<DotLine text={byline} />{/if}
 				</p>
+				{#if status}<p data-now-status>{status}</p>{/if}
 			</div>
 			{#if compact}
 				{#if !mine && reactions !== 'off'}
