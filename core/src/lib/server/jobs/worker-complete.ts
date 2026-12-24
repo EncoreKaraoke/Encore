@@ -77,9 +77,24 @@ export class Completions {
 	/** Completions whose instrumental is being probed: the worker has already let them go, so a heartbeat without
 	 *  them is not a lost job. */
 	#verifying = new Set<string>();
+	/** Upgrades skipped because nothing connected could run one, by song, until a worker that can connects (#6077).
+	 *  shortcut: in memory, so a restart forgets them; persist them if boxes restart between making and upgrading. */
+	#missedUpgrades = new Map<string, Job>();
 	constructor(deps: CompletionDeps, hub: CompletionHub) {
 		this.#d = deps;
 		this.#h = hub;
+	}
+
+	/** Queues each skipped upgrade a connected worker can now take, at its first separation's priority (#6077). */
+	queueMissedUpgrades(): void {
+		for (const [mediaId, upgrade] of this.#missedUpgrades) {
+			// Evicted or deleted meanwhile: nothing left to upgrade.
+			if (!this.#d.mediaById.get(mediaId)?.instrumentalRef) this.#missedUpgrades.delete(mediaId);
+			else if (this.#h.canTake(upgrade)) {
+				this.#missedUpgrades.delete(mediaId);
+				this.#d.jobs.enqueue(mediaId, 'stems-upgrade', upgrade.priority, this.#d.now());
+			}
+		}
 	}
 
 	/** Whether `jobId`'s instrumental is being probed now. */
@@ -217,8 +232,14 @@ export class Completions {
 		// Follow-ups enqueue AFTER cleanJobWork, so each gets its own scratch dir.
 		for (const next of followUps(job.jobType, settings)) {
 			// No upgrade that nothing connected can run: it would sit queued on a ready song, which the log and the
-			// library then show as still being made (#6071).
-			if (next === 'stems-upgrade' && !this.#h.canTake({ ...job, jobType: next, pinWorkerId: null })) continue;
+			// library then show as still being made (#6071). It waits for a worker that can (`queueMissedUpgrades`).
+			if (next === 'stems-upgrade') {
+				const upgrade: Job = { ...job, jobType: next, pinWorkerId: null };
+				if (!this.#h.canTake(upgrade)) {
+					this.#missedUpgrades.set(job.mediaId, upgrade);
+					continue;
+				}
+			}
 			// `inheritsProcess` carries the process id AND the singer attribution together; see
 			// docs/SERVER.md#idempotency-and-the-process-cap.
 			this.#d.jobs.enqueue(
@@ -260,7 +281,10 @@ export class Completions {
 				job.jobType === 'stems-remake'
 			);
 			if (accepted) {
-				setMediaVocals(job.mediaId, msg.artifacts?.stems?.vocals, this.#d.mediaById);
+				// An upgrade keeps the first pass's vocals: lyric timing and ASR measured worse on Kim's (#6015 gate),
+				// so every later re-time aligns on them. Its own vocals file is retired below.
+				if (job.jobType !== 'stems-upgrade')
+					setMediaVocals(job.mediaId, msg.artifacts?.stems?.vocals, this.#d.mediaById);
 				// Read through its DECLARED wire field. An absent mix clears the ref AND deletes the file,
 				// or the next boot's backfill re-adopts a mix built from the stems this frame replaced.
 				// Read the ref back rather than the setter's return, which is true for a CLEARED ref as well.
@@ -305,7 +329,7 @@ export class Completions {
 		this.#d.persistMedia?.(job.mediaId);
 		// After the persist, so each delete queues behind the sidecar write it makes.
 		this.#h.settlement.retire(job.mediaId, replaced);
-		if (lost) this.#h.settlement.retireOwnOutput(msg, job.mediaId);
+		if (lost || job.jobType === 'stems-upgrade') this.#h.settlement.retireOwnOutput(msg, job.mediaId);
 		// Not held for the turn: the TV reads a lyrics document whole, once, and swaps a changed one in at a gap.
 		const doomed = staleLyrics;
 		if (doomed.length > 0) void queueSidecarTask(job.mediaId, async () => this.#d.deleteRefs?.(doomed));

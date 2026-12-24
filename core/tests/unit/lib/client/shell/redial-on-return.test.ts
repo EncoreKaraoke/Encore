@@ -11,7 +11,8 @@ function harness(online = true) {
 	const failed: string[] = [];
 	const client = { send: (f: { opId: string }) => (sent.push(f.opId), true) } as never;
 	const sink = { undo() {}, fail: (m: string) => failed.push(m), saved() {} };
-	const queue = new OpQueue({ client, store, storage: undefined, sink } as never);
+	// No timers: an op left unanswered here must not settle 10 s on, inside another file's test, with no words.
+	const queue = new OpQueue({ client, store, storage: undefined, sink, setTimeoutFn: () => 0 } as never);
 	const log: string[] = [];
 	const ret = returnRedial({
 		online: () => online,

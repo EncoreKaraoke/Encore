@@ -28,7 +28,7 @@ test.describe('previewed', () => {
 		// Ana waits behind Zed: her place is the server's (D-25).
 		await expect(page.locator(BAR)).toContainText(/You're (2nd|next)/);
 		await expect(body(page)).toHaveAccessibleName(/Open Now$/);
-		await body(page).click();
+		await handle(page).click();
 		await expect(page).toHaveURL(/\/line$/);
 		await expect(page.getByRole('dialog')).toBeVisible();
 		// The drawer covers the bar on a phone (G-19 §5) and the nav stays lit on the page beneath.
@@ -118,9 +118,9 @@ test.describe('previewed', () => {
 			() => (JSON.parse(localStorage.getItem('enc-device') ?? '{}') as { seenHints?: string[] }).seenHints
 		);
 		expect(seen).toContain('pill-hint');
-		// Tapping it opens the drawer as the pill does.
+		// Tapping it opens what the pill does: on a phone, Now (ENC-NGNOW-001), which holds the line.
 		await hint.click();
-		await expect(page).toHaveURL(/\/line$/);
+		await expect(page).toHaveURL(/\/now$/);
 		await page.goBack();
 		// The TV on, so line 2 is her place rather than "The TV is reconnecting".
 		await world.openTv();
@@ -220,14 +220,17 @@ test.describe('previewed', () => {
 					.map((x) => Number(x!.duration) + Number(x!.delay ?? 0))
 			);
 		};
-		const open = await motion(() => body(page).click());
+		const open = await motion(() => handle(page).click());
 		await expect(page.getByRole('dialog')).toBeVisible();
 		const close = await motion(() => page.keyboard.press('Escape'));
 		await expect(page.getByRole('dialog')).toHaveCount(0);
 		for (const ms of [...open, ...close]) expect(ms).toBeLessThanOrEqual(400);
 
 		await page.emulateMedia({ reducedMotion: 'reduce' });
-		const still = [...(await motion(() => body(page).click())), ...(await motion(() => page.keyboard.press('Escape')))];
+		const still = [
+			...(await motion(() => handle(page).click())),
+			...(await motion(() => page.keyboard.press('Escape')))
+		];
 		expect(still.filter((ms) => ms > 1)).toEqual([]);
 	});
 
@@ -290,7 +293,7 @@ test.describe('previewed', () => {
 			await expect(page.locator(BAR)).toContainText(/You're/);
 			await page.waitForLoadState('networkidle');
 			await page.screenshot({ path: `${dir}/in-line-${width}.png` });
-			await body(page).click();
+			await handle(page).click();
 			await expect(page.getByRole('dialog')).toBeVisible();
 			await page.waitForTimeout(500);
 			await page.screenshot({ path: `${dir}/drawer-${width}.png` });

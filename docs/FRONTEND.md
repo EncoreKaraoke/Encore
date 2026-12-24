@@ -476,7 +476,9 @@ at 390 and 360.
 - **The destructive alert** is `Confirm` with `alert`: `ResponsiveSheet` takes its centred dialog on a phone too
   (`data-alert`), and the action is filled tomato (`.btn.d`). The wide dialog is unchanged.
 - **`EncRail`** (`components/enc/rail/`) sets `--enc-size-tile-rail` from its own container's width: three gaps and
-  3.5 tiles fill the column plus its right bleed, so the half tile sits on the screen's edge at any width. A
+  3.5 tiles fill the column plus its right bleed, so the half tile sits on the screen's edge at any width. A column
+  from 34rem shows 4.5 and from 46rem 5.5. On the wide canvas it has no bleed: the half tile is cut at the centre
+  column's edge, and Discover's shelves and their skeletons are EncRail rows there (ENC-NGW-006, AT-W-20). A
   SongCard's Add becomes the 28 px corner ＋. The button stays the 44 px tap target: a clear 8 px border is the margin,
   the fill stops at `padding-box`, and each kind's ring is an inset shadow. Its press dims rather than shrinks. A
   shrink would pull the tap area out from under a finger near its edge, and the tap would add nothing. The quality
@@ -486,6 +488,13 @@ at 390 and 360.
   page. `tint` takes a singer slot. GAP-10's dim singer tokens aren't in yet (ENC-NGF-002), so `opacity.dim` stands in.
 - **`EncSwitch`** (`components/enc/switch/`) is a `role="switch"` button drawn by C13's `SettingsSwitch`. A tap or
   Space flips it, and the change applies at once.
+- **`SettingsSplit`** (`components/enc/settings/`, ENC-NGSET-013, style guide §15) is list and detail for Room
+  settings and Profile on the wide canvas. The list (`nav`, `minmax(17rem, 21rem)`, sticky) keeps its place, and the
+  open row's page fills the right (a `region` named by that row). The right is blank until a row is picked. The open
+  row passes `current` to its navigate control, which lights it and sets `aria-current="page"`. A deeper page gets one
+  small back row. Under 64em one pane shows at a time with one back row (to the list, or the parent page), and Esc goes
+  back. ↑ ↓ move through the list's rows and controls; opening moves focus to the right side, back returns it to the
+  row. Gallery only until ENC-NGSET-014 puts Room settings in it.
 
 ## Routes and screens
 
@@ -1535,7 +1544,32 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
   the partner (`meId`, #4962).
 - **The drawer shell** is the layout's now, at `/now` or `/line` (shallow, AR-33). A cold load of either opens the
   drawer on that same entry (`ColdDrawer`, `openDrawerCold`), and its close replaces the page with home, so Back gets
-  no extra entry (AT-04).
+  no extra entry (AT-04). On a phone `/now` is the Now page instead (below); there, `ColdDrawer page` only opens
+  `?room=1`'s sheet.
+- **Now** (ENC-NGNOW-001, #5903): on a phone the pill's row pushes `/now`, the Now page (`now/NowPage.svelte`,
+  `pushTo`), not the drawer. ⌄ top-left goes back (home if Now was the first entry). It has no dock or bar. The song
+  is `NowCard page`: no card around it, 5.5 rem art beside an `h2` title, a pink progress bar with the time left
+  (elapsed only while paused), round icon transport, then Key and Guide (`NowSound`, ENC-NGNOW-002), and cheers.
+  Today's line and Room row follow until ENC-NGNOW-003 and -006. The handle and the pull-up still open the drawer
+  meanwhile; wide is unchanged. The Room sheet over Now has no drawer under it (`onNowPage`), so its ‹ is Close.
+- **Key and Guide on Now** (#5904, #5674): open to anyone the room's `sound` capability lets, the singer included.
+  On someone else's song a change toasts who it was for ("Key +1 for Maya") with Undo, which puts back the level
+  from before the run of changes (`extendRun`). Locked, the row names the host's controls and opens Locked. ⋯ opens
+  the exact guide level in the row. Tapping the pressed quick choice snaps an in-between level to it.
+- **Range on Now** (ENC-NGBE-010 #5935, NEW-02): `NowRange` under Key and Guide, for a song with a measured range
+  (`song.range`); none, no row. Collapsed it is the word, the mini bar (`RangeMeter`) and "G#3–C5" (5th–95th); open,
+  the C2–C6 bar with the band the song sits in at its own range, the extremes as a hairline, the block, and the span
+  ("1.3 oct"). All of it moves with the room's key (`rangeMeter`). It shows when Key and Guide are locked too: it is
+  a fact about the song, not a control. The canvas band's Range (ENC-NGW-012) is the same meter.
+- **Cheers on Now** (ENC-NGNOW-006 #5908, ENC-NGBE-009 #5934, NEW-01): on someone else's song, `CheersRow` in place
+  of the accordion. It shows your last 4 different cheers, newest first (the server's `me.recentCheers`, `cheerRow`),
+  seeded with Clap, Love, On fire and Star, then ⋯. One tap sends (`sendCheer`), a halo flashes on the pressed one,
+  and the toast says "Sent: Love". As in the accordion, the room's latest reaction pulses its tile once (⋯ when it
+  isn't in the row). The cooldown is the accordion's, one per page, the picker's included. ⋯ pushes `/now/cheers`,
+  the Cheers picker (`CheersPicker`, no dock): the five built-ins, the twelve emoji with a search by word
+  (`searchEmoji`; a typed emoji is offered too), and "Stickers · coming later". A send returns to Now, and so does
+  the picker itself when you can't cheer online (your own song, the intro, cheers off); offline its buttons stay,
+  disabled. The drawer keeps the accordion.
 - **The first-time hint** (`hintOf`): after your first Add, on a browsing page (home, search, crates, a shelf), once
   per phone, "Pull up for the line" while you're in it, else "Pull up for what's playing"; again once if the drawer
   is still unopened 3 songs later. It is remembered in `device.seenHints` the moment it shows (AT-17), stays up 8 s,
@@ -1566,6 +1600,29 @@ replaces all of this from 37.5em. Client parity pairs run at phone sizes only th
 `flow/wide-canvas.spec.ts`'s committed baselines (rest and collapsed, 1180 × 820 and 820 × 1180), checked against
 wide.md's r6 shots.
 
+- **The band at rest** (ENC-NGW-003, `wide/WideBand.svelte`): while you browse or wait in the line, the canvas's
+  `NowBar` draws WideBand in the pill's place. It has the song and your status (pill()'s two lines), then Pause, Key,
+  Guide and Clap as the room allows them, and ⌃. Under 64em it is two rows, and Guide is one pill that opens Now. Its
+  Key and Guide are `NowSound band`.
+- **The band is the turn** (ENC-NGW-004, `wide/band-shape.ts`, `wide/WideTurn.svelte`): the band takes `/turn`'s
+  screen (`resolveTurnScreen`) as its shape, so the canvas never opens `/turn`. On deck lights it (I'm ready, Not yet;
+  "Getting <song> ready" with Sing another while the song is made); You're up grows it to 7rem with `/turn`'s own
+  count (`countdownFor`) and Start now; Singing adds Skip, which asks "End <song>? · It still counts" in the band;
+  After says "Nice one" with your cheers tonight; Couldn't play offers Try again, Sing <next> and Pick another; Out is
+  the band at rest with Get back in. The ops are On deck's and `/turn`'s. The you-up notice, On deck turning into
+  You're up, the Singing overlay and Pick another stay on the page; a `/turn` loaded on the canvas replaces itself
+  with `/` and its query. The server's AR-31 guard has no width, so it is unchanged.
+- **Now in place** (`wide/NowInPlace.svelte`): the band's song, ⌃ or Guide pill grows Now over the centre column.
+  The band goes and the Line stays. It is a shallow entry on the page's own URL (`openNowInPlace`, `page.state.nowv`),
+  so Back, ✕ and Escape close it, focus goes back to the band's song, and the route never changes to `/turn`. It is
+  Now's own block (`PartyNowCard page ask`): Restart asks under the transport first, then Report lyrics. A sheet opened
+  over it keeps `nowv`, as one over Singing keeps `singing`. With the band at rest, the side panel's way in is a
+  drawer entry (a cold `/now`, or a phone drawer widened).
+- **Solo pages** (ENC-NGW-011): join, the night ended, removed, waking, Can't make songs, error and not found never
+  draw the canvas. On it, `MomentShell`, the join columns and `CantMake` are one 32rem column centred both ways, and
+  Can't make songs covers the band too. `flow/wide-solo.spec.ts` holds their baselines at both shot sizes. Log in
+  stays the sheet over the join column for now.
+
 - **The rail** is `fixed` on the left at the page's full height, as wide as `--enc-rail-w`, which the layout sets:
   `size.rail` (224 px) from 80em with "Encore" and the party's name, and `size.rail-icon` (72 px)
   from 64em to 80em, icon over label, with no brand. The page pads left by it, and the dock starts at its edge. It
@@ -1583,7 +1640,7 @@ wide.md's r6 shots.
   closing it takes the entry back (taken only on that change, so the entry still there during × does not reopen it).
   Crossing the breakpoint keeps it open (WIDE decision 9): narrowing pushes the drawer's own entry unless that entry is
   already the current one, and widening shows it as the panel.
-- **The keyboard rule** (C-NOW-03): wide with touch, only the strip hides; the rail stays.
+- **The keyboard rule** (C-NOW-03): wide with touch, only the strip (or the canvas's band) hides; the rail stays.
 - shortcut: rooms have no name yet (`RoomView.name` is ''), so the brand line and the strip's party name are empty
   until one does.
 
@@ -1642,7 +1699,7 @@ The song card's playback row and the drawer's Room › row with its sheet, in `s
 - **Compact** (C-DRW-05): opened at The line on a screen under 720 px tall, the card is one row
   until ▾, which focuses the first playback button; a fresh open is compact again.
 - **The Room sheet** is a shallow `/now` entry (`openRoomSheet`, `page.state.sheet === 'room'`); `/now?room=1` cold-loads
-  it over the drawer on one entry. ‹, ×, the scrim and Escape all go back to the drawer (`closeRoomSheet`), with focus
+  it over the drawer on one entry (on a phone, over Now). ‹, ×, the scrim and Escape all go back to the drawer (`closeRoomSheet`), with focus
   on Room ›. Its rows leave with `leaveDrawer` (replacing the entry); End the night is H-09's confirm (see
   [End the night (H-09)](#end-the-night-h-09)), a `danger` row (red, no chevron, R4B-15) as the prototype's.
 - **A toast over an open sheet** stays tappable: `BottomSheet` doesn't count a tap in the toaster as outside, and the
@@ -3907,6 +3964,11 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   All of them anchor on core's time, the page's
   `serverClock` (`positionAt` is stamped on core's clock), and when its offset moves the player goes back to the
   room's playhead if the song is off it, so a TV whose own clock is off still plays in place.
+- **The song's end:** a stopped clock holds where the song stopped, and past the song's length the stage stays in
+  its outro, so no line is lit again in the power-down before T-03. Before #6086 the clock went to 0 and the stage lit
+  the first line for a frame, then the last line again until T-03. That was up to a quarter of the copy probe's line
+  gap. The probe allows a copy at 4x CPU 150 ms to T-03, not 100: it gets the scene in the same delta as the TV, but
+  renders the swap at a quarter speed.
 - **Stalls:** a wait over 1 s shows Catching up (cleared after 1 s of play). At the shared watchdog's retry time the
   file is reloaded at the room's playhead; only at its fail time is the song reported `failed`. Telemetry goes out
   as `tv:telemetry` frames. A `play()` the browser refuses while the page's AudioContext is suspended (no gesture

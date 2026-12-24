@@ -27,6 +27,7 @@
 	import { capOf, cardCompact, skipActionOf } from './controls';
 	import NowCard from './NowCard.svelte';
 	import { cheerRefusal } from '$lib/client/cheer/useCheerCooldown.svelte';
+	import { sendCheer } from '$lib/client/cheer/send';
 	import { buzzClap } from '$lib/client/turn/buzz.svelte';
 	import Skip from '$lib/components/enc/icons/Skip.svelte';
 	import type { Span } from '$lib/lyric-gaps';
@@ -34,6 +35,13 @@
 	import { gapAt, spansOfLines, type GapView } from '$lib/client/turn/breaks';
 	import { skipGap } from '$lib/client/shell/skip-gap';
 	import BreakStrip from './BreakStrip.svelte';
+	import NowSound from '$lib/client/now/NowSound.svelte';
+	import NowRange from '$lib/client/now/NowRange.svelte';
+	import { Button } from '$lib/components/ui/button';
+
+	/** ENC-NGNOW-001: on Now, the card is the page's unboxed block with Key and Guide (ENC-NGNOW-002). `ask`: Now in
+	 *  place on the canvas (ENC-NGW-003), where Restart asks under the transport first. */
+	let { page: onNow = false, ask = false }: { page?: boolean; ask?: boolean } = $props();
 
 	// One clock tick a second while visible, for the progress and the room's reaction window, on core's clock (#3586).
 	let nowMs = $state(party.serverNow());
@@ -117,12 +125,13 @@
 		if (!page.state.drawer) expanded = false;
 	});
 	const compact = $derived(
-		cardCompact({
-			at: page.state.drawer ?? 'song',
-			on: !!party.now && started,
-			expanded,
-			innerHeight
-		})
+		!onNow &&
+			cardCompact({
+				at: page.state.drawer ?? 'song',
+				on: !!party.now && started,
+				expanded,
+				innerHeight
+			})
 	);
 	async function expand() {
 		expanded = true;
@@ -162,9 +171,13 @@
 			inverseWhile: () => !!turnId && party.now?.turnId === turnId
 		});
 	}
+	// The asked song's turn: a new song on stage drops the ask.
+	let asking = $state<string | null>(null);
 	function restart() {
 		const n = party.now;
 		if (!n) return;
+		if (ask && asking !== n.turnId) return void (asking = n.turnId);
+		asking = null;
 		const at = Math.floor(playheadSec(n, party.serverNow()));
 		play({ op: 'play.restart' }, t.toast.restarted(now?.song.title ?? ''), t.notice.restart({ by: myName }), {
 			op: 'play.seek',
@@ -249,6 +262,13 @@
 </script>
 
 {#snippet strip()}
+	{#if asking && asking === party.now?.turnId}
+		<div class="ask" role="group" aria-label={t.room.playback.restart}>
+			<p>{t.turn.singing.restartAsk(now?.song.title ?? '')}</p>
+			<Button variant="secondary" size="tap" onclick={() => (asking = null)}>{t.state.cancel}</Button>
+			<Button variant="secondary" size="tap" class="yes" onclick={restart}>{t.room.playback.restart}</Button>
+		</div>
+	{/if}
 	{#if brk}
 		<BreakStrip
 			gap={brk}
@@ -259,6 +279,8 @@
 		/>
 	{/if}
 {/snippet}
+
+{#snippet sound()}<NowSound cap={cap('sound')} lock={lock} /><NowRange />{/snippet}
 
 <svelte:window bind:innerHeight={innerHeight} />
 
@@ -297,6 +319,11 @@
 		onplay={canStart && online ? () => ops()?.run({ op: 'play.resume' }) : undefined}
 		onexpand={expand}
 		strip={strip}
+		page={onNow}
+		sound={onNow ? sound : undefined}
+		recentCheers={party.me?.recentCheers}
+		oncheer={onNow ? sendCheer : undefined}
+		onmorecheers={onNow ? () => void goto(resolve('/now/cheers')) : undefined}
 	/>
 </div>
 
@@ -316,5 +343,22 @@
 <style>
 	.wrap {
 		display: contents;
+	}
+	/* r6's `spot-now-restart`: the ask under the transport, behind a hairline, its two buttons one height. The ask wraps,
+	   never clips. */
+	.ask {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--enc-space-sm);
+		padding-top: var(--enc-space-sm);
+		border-top: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+	}
+	.ask p {
+		flex: 1 1 12rem;
+		margin: 0;
+	}
+	.ask :global(.yes) {
+		color: var(--enc-color-accent-primary);
 	}
 </style>

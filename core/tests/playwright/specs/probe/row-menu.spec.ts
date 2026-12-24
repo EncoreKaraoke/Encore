@@ -31,7 +31,7 @@ const rowOf = (page: Page, name: string) => rows(page).filter({ has: page.locato
 
 async function openLine(page: Page) {
 	await page.goto('/');
-	await page.locator('[data-region="nowbar"] .open').click();
+	await page.locator('[data-region="nowbar"] .handle').click();
 	await expect(page.locator(LINE)).toBeVisible();
 	await expect(rows(page)).toHaveCount(3);
 }

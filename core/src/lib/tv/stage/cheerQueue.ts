@@ -10,12 +10,21 @@ export interface CheerChip {
 	/** One per burst: who and when, so the same burst in a later delta is never shown twice. */
 	key: string;
 	kind: ReactionBurst['kind'];
+	/** The emoji an `emoji` cheer sent (#5933); absent for a built-in. */
+	emoji?: string;
 	singerId: string;
 	/** The cheers that waited behind it, merged into this chip (`tv.cheer.more`); 0 for none. */
 	more: number;
 }
 
-const keyOf = (b: ReactionBurst) => `${b.by.singerId}@${b.at}@${b.kind}`;
+const keyOf = (b: ReactionBurst) => `${b.by.singerId}@${b.at}@${b.kind}${b.emoji ?? ''}`;
+const chipOf = (b: ReactionBurst, more: number): CheerChip => ({
+	key: keyOf(b),
+	kind: b.kind,
+	...(b.emoji ? { emoji: b.emoji } : {}),
+	singerId: b.by.singerId,
+	more
+});
 
 /** `history`: the bursts the screen first painted with. They are never floated, so a reload replays none (and no
  *  clock is compared: the TV's may disagree with the server's). */
@@ -43,13 +52,13 @@ export function createCheerQueue(history: readonly ReactionBurst[] = []) {
 			const [first, ...rest] = waiting;
 			if (!first) return null;
 			waiting = [];
-			return { key: keyOf(first), kind: first.kind, singerId: first.by.singerId, more: rest.length };
+			return chipOf(first, rest.length);
 		},
 		/** The `dense-cheers` fountain's group: the oldest `n` waiting, one chip each. With `foldRest`, the rest ride
 		 *  on the last chip as "+N" and nothing waits; without it, they wait for the next group. */
 		take(n: number, foldRest: boolean): CheerChip[] {
 			const out = waiting.splice(0, Math.max(0, n));
-			const chips = out.map((b) => ({ key: keyOf(b), kind: b.kind, singerId: b.by.singerId, more: 0 }));
+			const chips = out.map((b) => chipOf(b, 0));
 			if (foldRest && chips.length) {
 				chips[chips.length - 1]!.more = waiting.length;
 				waiting = [];

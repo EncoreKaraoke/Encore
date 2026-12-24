@@ -1,5 +1,5 @@
-// ENC-WIDE-004 (WIDE.md R2-11, decision 7): wider than a phone, song lists go two-up; wide, Discover's shelves are one
-// row of the same cards, with no sideways scroll, and a song shows once per page. On a real build, previewed.
+// ENC-WIDE-004 (WIDE.md R2-11, decision 7): wider than a phone, song lists go two-up; on the canvas Discover's shelves
+// are EncRail rows in the centre column (ENC-NGW-006). On a real build, previewed.
 // The line's rows stay one column (the prototype has no two-up rule for them).
 import type { Locator, Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
@@ -40,9 +40,9 @@ const shot = async (page: Page, name: string) => {
 };
 
 test.describe('previewed', () => {
-	// A song shown twice is left out by the Shelf itself (C-SHELF-03, enc-shelf.spec.ts); Discover passes it each
-	// shelf's `seenAbove` set.
-	test('wide (1280): a Discover shelf is one row of cards with no sideways scroll; a phone keeps the rail', async ({
+	// ENC-NGW-006 (AT-W-20) replaced R2-11's one-row grid on the canvas: a shelf there is EncRail, one row that scrolls
+	// inside the centre column (its tile counts are discover-wide.spec.ts's).
+	test('wide (1280): a Discover shelf is one rail row inside the centre column; a phone keeps the rail', async ({
 		world
 	}) => {
 		const { worker, page } = await room(world);
@@ -54,11 +54,13 @@ test.describe('previewed', () => {
 			await expect(list).toHaveAttribute('data-layout', 'rail');
 
 			await page.setViewportSize({ width: 1280, height: 800 });
-			await expect(list).toHaveAttribute('data-layout', 'grid-one-row');
+			await expect(list).toHaveAttribute('data-rail', '');
 			const items = await boxesOf(list.locator('> li'));
 			expect(items.length).toBeGreaterThan(0);
 			expect(new Set(items.map((b) => b.top)).size, JSON.stringify(items)).toBe(1);
-			expect(await list.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+			const col = (await page.locator('[data-region="discover"] .bd').boundingBox())!;
+			const rail = (await list.boundingBox())!;
+			expect(rail.x + rail.width).toBeLessThanOrEqual(col.x + col.width);
 			await shot(page, 'discover-1280x800');
 		} finally {
 			await worker.stop();

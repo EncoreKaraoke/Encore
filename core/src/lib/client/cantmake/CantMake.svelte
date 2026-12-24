@@ -175,26 +175,6 @@
 		max-width: var(--enc-size-measure);
 		text-wrap: pretty;
 	}
-	/* Tablet: the prototype's page column, 1.8 phones, centred. Wide: beside the rail (the layout sets `left`), the
-	   column at the content's left edge and the title at display size (S-10 §3). */
-	@media (width >= 37.5em) {
-		.cantmake > :global(*) {
-			width: 100%;
-			max-width: calc(var(--enc-size-phone) * 1.8);
-			margin-inline: auto;
-		}
-	}
-	@media (width >= 64em) {
-		.cantmake {
-			padding-inline: var(--enc-space-xl);
-		}
-		.cantmake > :global(*) {
-			margin-inline: 0;
-		}
-		.big {
-			font-size: var(--enc-font-size-phone-display);
-		}
-	}
 	/* The primary stays in view however long the list runs (R4A-05). */
 	.foot {
 		position: sticky;
@@ -202,5 +182,23 @@
 		margin-top: auto;
 		padding-top: var(--enc-space-sm);
 		background: var(--enc-phase-bg);
+	}
+	/* The canvas's solo page (ENC-NGW-011): over the band too, one 32rem column centred both ways, the title at
+	   display size from 64em (S-10 §3). */
+	@media (width >= 37.5em) {
+		.cantmake {
+			bottom: 0;
+			justify-content: safe center;
+			padding-inline: max(var(--enc-space-base), (100% - 32rem) / 2);
+		}
+		/* Still pinned when a long list overflows; otherwise under the list, not at the foot. */
+		.foot {
+			margin-top: 0;
+		}
+	}
+	@media (width >= 64em) {
+		.big {
+			font-size: var(--enc-font-size-phone-display);
+		}
 	}
 </style>

@@ -16,7 +16,10 @@
 	import Settings from '$lib/components/enc/icons/Settings.svelte';
 	import People from '$lib/components/enc/icons/People.svelte';
 	import SingerBubble from '$lib/components/enc/singer/SingerBubble.svelte';
+	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
 	import CheerButton from '$lib/client/cheer/CheerButton.svelte';
+	import CheersRow from '$lib/client/cheer/CheersRow.svelte';
+	import type { SentCheer } from '$lib/party/types';
 	import ReactionsAccordion, { type Reaction } from '$lib/client/cheer/ReactionsAccordion.svelte';
 	import { useCheerCooldown } from '$lib/client/cheer/useCheerCooldown.svelte';
 	import PlaybackRow from './PlaybackRow.svelte';
@@ -58,6 +61,16 @@
 		onexpand?: () => void;
 		/** #5676 H-05 §3: the Instrumental strip in a long break; not on the compact card. */
 		strip?: Snippet;
+		/** ENC-NGNOW-001: Now's unboxed block (layout B): the song's art, the time left, icon-only transport, then
+		 *  `sound` and the cheers. The page's own `h1` leads, so the title is an `h2`. */
+		page?: boolean;
+		/** ENC-NGNOW-002: Now's Key and Guide row, under the transport. */
+		sound?: Snippet;
+		/** ENC-NGNOW-006, NEW-01: on Now, the cheers row in place of the accordion; `me.recentCheers` seeds it. */
+		recentCheers?: readonly SentCheer[];
+		oncheer?: (c: SentCheer) => void;
+		/** The row's ⋯: the Cheers picker. */
+		onmorecheers?: () => void;
 	}
 	let {
 		now,
@@ -79,10 +92,16 @@
 		onsetup,
 		onplay,
 		onexpand,
-		strip
+		strip,
+		page = false,
+		sound,
+		recentCheers,
+		oncheer,
+		onmorecheers
 	}: Props = $props();
 
 	const d = t.drawer;
+	const h = $derived(page ? 'h2' : 'h3');
 	const paused = $derived(now?.state === 'paused');
 	const frac = $derived(now ? progressFraction(elapsedSec, now.durationSec) : null);
 	const singer = $derived(now?.singer.firstName ?? '');
@@ -99,13 +118,77 @@
 	}
 </script>
 
+{#snippet progress(n: NowView)}
+	{#if frac !== null}
+		<div
+			class="prog"
+			role="progressbar"
+			aria-label={d.progressAria}
+			aria-valuemin={0}
+			aria-valuemax={100}
+			aria-valuenow={Math.round(frac * 100)}
+		>
+			<i style:--p={frac.toFixed(3)}></i>
+		</div>
+		<!-- Now (layout B) shows the time left alone, and where it paused once it has. -->
+		<div class="time">
+			{#if paused || !page}
+				<span>
+					{#if paused}<Pause aria-hidden="true" />{d.pausedAt(formatClock(elapsedSec))}{:else}{formatClock(
+							elapsedSec
+						)}{/if}
+				</span>
+			{/if}
+			<span class="left">{formatRemaining(elapsedSec, n.durationSec)}</span>
+		</div>
+	{/if}
+{/snippet}
+
+{#snippet cheering()}
+	{#if mine}
+		<!-- Nothing until the first cheer (less text); the live region is always there, so that one is announced. -->
+		<div class="live" aria-live="polite">
+			{#if cheers?.count}
+				{@const [count, rest] = t.cheer.rippleParts(cheers.count, cheers.names)}
+				<p class="rip">
+					{#key cheers.count}<span class="ring" aria-hidden="true"></span>{/key}
+					<Clap aria-hidden="true" />
+					<!-- G-27 §3 (#5139): the count bold in text.primary, as the prototype's. -->
+					<span><b class="count">{count}</b>{rest}</span>
+				</p>
+			{/if}
+		</div>
+	{:else if page && oncheer && onmorecheers}
+		{#if reactions !== 'off'}
+			<CheersRow
+				recent={recentCheers}
+				roomReaction={roomReaction}
+				name={singer}
+				offline={reactions === 'offline'}
+				onsend={oncheer}
+				onmore={onmorecheers}
+			/>
+		{/if}
+	{:else}
+		<ReactionsAccordion
+			bind:open={rxOpen}
+			roomReaction={roomReaction}
+			disabled={reactions === 'off'}
+			off={reactions === 'offline'}
+			name={singer}
+			onreact={onreact}
+		/>
+	{/if}
+{/snippet}
+
 <section
 	class="nowcard"
 	class:compact={compact}
+	class:page={page}
 	data-now-card={now ? (mine ? 'mine' : 'playing') : pre ? 'pre' : 'nothing'}
 >
 	{#if pre}
-		<h3>{t.nowbar.preParty}</h3>
+		<svelte:element this={h} class="h">{t.nowbar.preParty}</svelte:element>
 		<span class="start">
 			<Button variant="secondary" size="tap" onclick={onsetup}
 				><Settings />{toFix ? d.setupFix(toFix) : t.room.next.start}</Button
@@ -114,7 +197,7 @@
 		<PlaybackRow {...playback} paused={false} mySong={false} />
 	{:else if !now}
 		<!-- #4079: the bar's own words; Find a song says "be first" on its own. -->
-		<h3>{t.nowbar.nobody}</h3>
+		<svelte:element this={h} class="h">{t.nowbar.nobody}</svelte:element>
 		{#if upNext}<p class="sub">{d.upNext(upNext.names, upNext.many)}</p>{/if}
 		{#if !upNext}
 			<span class="start"><Button size="tap" onclick={onfind}><Search />{t.line.findSong}</Button></span>
@@ -123,19 +206,24 @@
 		{/if}
 	{:else}
 		<div class="head">
-			<span class="av" class:duet={now.partner} aria-hidden="true">
-				<SingerBubble person={now.singer} />
-				{#if now.partner}<SingerBubble person={now.partner} />{/if}
-			</span>
+			{#if page}
+				<!-- Now's block leads with the song's art, as the mini-player's (NG-035). -->
+				<span class="art"><SongArt song={now.song} size="tile" /></span>
+			{:else}
+				<span class="av" class:duet={now.partner} aria-hidden="true">
+					<SingerBubble person={now.singer} />
+					{#if now.partner}<SingerBubble person={now.partner} />{/if}
+				</span>
+			{/if}
 			<div class="tx">
-				<h3 data-song-meta>
+				<svelte:element this={h} class="h" data-song-meta>
 					{now.song.title}{#if now.forRoom}<People
 							role="img"
 							aria-label={t.line.menuForRoom}
 							class="room"
 							data-for-room
 						/>{/if}
-				</h3>
+				</svelte:element>
 				<!-- Compact, the byline is one line cut with "…", which never wraps: plain text, since DotLine's clipped,
 				  unbreakable items would cut it with no ellipsis. -->
 				<p>
@@ -159,50 +247,16 @@
 				</button>
 			{/if}
 		</div>
-		{#if !compact}
-			{#if mine}
-				<!-- Nothing until the first cheer (less text); the live region is always there, so that one is announced. -->
-				<div class="live" aria-live="polite">
-					{#if cheers?.count}
-						{@const [count, rest] = t.cheer.rippleParts(cheers.count, cheers.names)}
-						<p class="rip">
-							{#key cheers.count}<span class="ring" aria-hidden="true"></span>{/key}
-							<Clap aria-hidden="true" />
-							<!-- G-27 §3 (#5139): the count bold in text.primary, as the prototype's. -->
-							<span><b class="count">{count}</b>{rest}</span>
-						</p>
-					{/if}
-				</div>
-			{:else}
-				<ReactionsAccordion
-					bind:open={rxOpen}
-					roomReaction={roomReaction}
-					disabled={reactions === 'off'}
-					off={reactions === 'offline'}
-					name={singer}
-					onreact={onreact}
-				/>
-			{/if}
-			{#if frac !== null}
-				<div
-					class="prog"
-					role="progressbar"
-					aria-label={d.progressAria}
-					aria-valuemin={0}
-					aria-valuemax={100}
-					aria-valuenow={Math.round(frac * 100)}
-				>
-					<i style:--p={frac.toFixed(3)}></i>
-				</div>
-				<div class="time">
-					<span>
-						{#if paused}<Pause aria-hidden="true" />{d.pausedAt(formatClock(elapsedSec))}{:else}{formatClock(
-								elapsedSec
-							)}{/if}
-					</span>
-					<span>{formatRemaining(elapsedSec, now.durationSec)}</span>
-				</div>
-			{/if}
+		{#if page}
+			<!-- Now (layout B): progress and time left, the transport, Key and Guide, then the cheers. -->
+			{@render progress(now)}
+			<PlaybackRow {...playback} paused={paused} mySong={sings ?? mine} bare />
+			{@render strip?.()}
+			{@render sound?.()}
+			{@render cheering()}
+		{:else if !compact}
+			{@render cheering()}
+			{@render progress(now)}
 			<PlaybackRow {...playback} paused={paused} mySong={sings ?? mine} />
 			<!-- #5676: the Instrumental strip, under the row, so no fixed row moves. -->
 			{@render strip?.()}
@@ -217,7 +271,7 @@
 		gap: var(--enc-space-sm);
 		min-width: 0;
 	}
-	h3 {
+	.h {
 		margin: 0;
 		font-size: var(--enc-font-size-phone-title);
 		line-height: var(--enc-font-line-height-snug);
@@ -226,7 +280,7 @@
 	}
 	/* A room song (D-12 `forRoom`, #2982): People after the title, as on its line row (LineRow `.room`). Inline,
 	   since Preflight makes an svg a block. */
-	h3 :global(.room) {
+	.h :global(.room) {
 		display: inline;
 		width: 1em;
 		height: 1em;
@@ -268,15 +322,41 @@
 		flex: 1;
 		min-width: 0;
 	}
-	.compact h3,
+	.compact .h,
 	.compact .tx p {
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		overflow-wrap: normal;
 	}
-	.compact h3 {
+	.compact .h {
 		font-size: var(--enc-font-size-phone-label);
+	}
+	/* Now (layout B): the prototype's `[data-meta="song"]`, its art 5.5rem beside the title, `md` apart, and the
+	   time left at the progress bar's end. */
+	.page {
+		gap: var(--enc-space-md);
+	}
+	.page .head {
+		gap: var(--enc-space-md);
+	}
+	.art {
+		flex: none;
+		width: 5.5rem;
+	}
+	.page .tx p {
+		font-size: var(--enc-font-size-phone-body);
+	}
+	.page .time {
+		gap: var(--enc-space-sm);
+		font-size: var(--enc-font-size-phone-small);
+	}
+	.page .left {
+		margin-inline-start: auto;
+	}
+	.page .prog i {
+		background: var(--enc-color-accent-primary);
+		--enc-glow-color: var(--enc-color-accent-primary);
 	}
 	/* The compact Clap is a 48 px circle; its word stays for screen readers in the button's name. */
 	.cmp-clap {

@@ -44,6 +44,11 @@ const UNSERVABLE_TTL_MS = positiveMs(process.env.ENCORE_UNSERVABLE_TTL_MS) ?? 12
 export const RETRY_BACKOFF_MS = 5_000;
 export const RETRY_BACKOFF_MAX_MS = 30_000;
 const retryDelayMs = (attempts: number) => Math.min(RETRY_BACKOFF_MS * attempts, RETRY_BACKOFF_MAX_MS);
+/** A `stems-upgrade` that gave way for the nth time waits 2 min doubled per yield, capped at 30 min: in a busy room it
+ *  stops restarting from zero between picks (a CPU Kim run is about 3x the song), and it still runs once picks stop. */
+export const YIELD_BACKOFF_MS = 120_000;
+export const YIELD_BACKOFF_MAX_MS = 1_800_000;
+const yieldBackoffMs = (yields: number) => Math.min(YIELD_BACKOFF_MS * 2 ** (yields - 1), YIELD_BACKOFF_MAX_MS);
 
 /** A positive whole number of milliseconds, or undefined: a 0 or negative TTL would fail every job on first sight. */
 export function positiveMs(raw: string | undefined): number | undefined {
@@ -99,6 +104,8 @@ export class Dispatcher {
 	/** When a job requeued after a retryable failure or a lost lease may be offered again (`backOff`). In memory: a restart's
 	 *  boot recovery requeues everything anyway. */
 	#retryAt = new Map<string, number>();
+	/** How many times each queued `stems-upgrade` has given way (`#giveWay`), for its backoff. In memory, as `#retryAt`. */
+	#yields = new Map<string, number>();
 	constructor(deps: DispatchDeps, hub: DispatchHub) {
 		this.#d = deps;
 		this.#h = hub;
@@ -194,7 +201,9 @@ export class Dispatcher {
 	 * planned upgrade onto a worker that has live work stays queued, and a running one gives way (YIELD) when its
 	 * worker takes live work, or when a live job is left queued because the upgrade fills a worker that could run it.
 	 * A yielded upgrade is requeued with its attempt unspent and its worker told to stop; the worker's heartbeat once
-	 * it has stopped frees the slot. Returns the plan without the held-back upgrades.
+	 * it has stopped frees the slot. A yielded upgrade restarts from zero, so it waits `yieldBackoffMs` before it is
+	 * offered again: steady picks stop it churning, and it still runs once the room goes quiet. Returns the plan
+	 * without the held-back upgrades.
 	 */
 	#giveWay(
 		runnable: readonly Job[],
@@ -228,8 +237,14 @@ export class Dispatcher {
 			});
 			if (full) busy.add(full.workerId!);
 		}
-		for (const up of upgrades)
-			if (busy.has(up.workerId!)) this.#d.jobs.requeue(up.id, up.attempts, this.#d.now(), 'YIELD');
+		for (const up of upgrades) {
+			if (!busy.has(up.workerId!)) continue;
+			const now = this.#d.now();
+			this.#d.jobs.requeue(up.id, up.attempts, now, 'YIELD');
+			const n = (this.#yields.get(up.id) ?? 0) + 1;
+			this.#yields.set(up.id, n);
+			this.#retryAt.set(up.id, now + yieldBackoffMs(n));
+		}
 		return planned.filter((a) => byId.get(a.jobId)!.jobType !== 'stems-upgrade' || !busy.has(a.workerId));
 	}
 
@@ -247,7 +262,7 @@ export class Dispatcher {
 		// before the early return: an empty queue is exactly when the last one was cancelled.
 		for (const [id, at] of this.#retryAt)
 			if (at <= now || this.#d.jobs.byId(id)?.status !== 'queued') this.#retryAt.delete(id);
-		for (const map of [this.#h.unservableSince, this.#h.unknownTo])
+		for (const map of [this.#h.unservableSince, this.#h.unknownTo, this.#yields])
 			for (const id of map.keys()) {
 				const s = this.#d.jobs.byId(id)?.status;
 				if (s === undefined || isTerminalJob(s)) map.delete(id);

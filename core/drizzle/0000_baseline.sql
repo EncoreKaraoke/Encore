@@ -469,6 +469,7 @@ CREATE TABLE `playlists` (
 	`name` text NOT NULL,
 	`created_at` integer NOT NULL,
 	`updated_at` integer NOT NULL,
+	`last_used_at` integer,
 	FOREIGN KEY (`singer_id`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`person_id`) REFERENCES `people`(`id`) ON UPDATE no action ON DELETE cascade,
 	CONSTRAINT "playlists_one_owner" CHECK(("playlists"."singer_id" IS NULL) <> ("playlists"."person_id" IS NULL))
@@ -603,6 +604,20 @@ CREATE TABLE `search_log` (
 CREATE INDEX `search_log_room_at_idx` ON `search_log` (`room_id`,`at`);--> statement-breakpoint
 CREATE INDEX `search_log_singer_at_idx` ON `search_log` (`singer_id`,`at`);--> statement-breakpoint
 CREATE INDEX `search_log_person_at_idx` ON `search_log` (`person_id`,`at`);--> statement-breakpoint
+CREATE TABLE `song_prefs` (
+	`singer_id` text,
+	`person_id` text,
+	`media_id` text NOT NULL,
+	`key_shift` integer DEFAULT 0 NOT NULL,
+	`guide_level` real,
+	`updated_at` integer NOT NULL,
+	FOREIGN KEY (`singer_id`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`person_id`) REFERENCES `people`(`id`) ON UPDATE no action ON DELETE cascade,
+	CONSTRAINT "song_prefs_one_owner" CHECK(("song_prefs"."singer_id" IS NULL) <> ("song_prefs"."person_id" IS NULL))
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `song_prefs_singer_idx` ON `song_prefs` (`singer_id`,`media_id`);--> statement-breakpoint
+CREATE UNIQUE INDEX `song_prefs_person_idx` ON `song_prefs` (`person_id`,`media_id`);--> statement-breakpoint
 CREATE TABLE `workers` (
 	`id` text PRIMARY KEY NOT NULL,
 	`name` text NOT NULL,

@@ -29,6 +29,7 @@ export type {
 	RoomSnapshot,
 	RoomView,
 	Screen,
+	SentCheer,
 	ServerFrame,
 	Slot,
 	Song,

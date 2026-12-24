@@ -833,6 +833,27 @@ export const nightDiscards = sqliteTable(
 	(t) => ({ pk: primaryKey({ columns: [t.nightId, t.singerId, t.why] }) })
 );
 
+// NEW-05: the key and guide a singer set for a song, which a later add of it takes over their last performance's.
+// Owned like a playlist: a guest's participant or, once kept, the person (exactly one); either's delete takes it.
+export const songPrefs = sqliteTable(
+	'song_prefs',
+	{
+		singerId: participantRef('singer_id', 'cascade'),
+		personId: text('person_id').references(() => people.id, { onDelete: 'cascade' }),
+		// No foreign key: a song that left the library keeps its setting, as a performance keeps its id.
+		mediaId: text('media_id').notNull(),
+		keyShift: integer('key_shift').notNull().default(0),
+		// null = the room's default guide.
+		guideLevel: real('guide_level'),
+		updatedAt: integer('updated_at').notNull()
+	},
+	(t) => ({
+		bySinger: uniqueIndex('song_prefs_singer_idx').on(t.singerId, t.mediaId),
+		byPerson: uniqueIndex('song_prefs_person_idx').on(t.personId, t.mediaId),
+		oneOwner: check('song_prefs_one_owner', sql`(${t.singerId} IS NULL) <> (${t.personId} IS NULL)`)
+	})
+);
+
 // Playlists (03 D-08): a guest's are their participant's for the night; Keep me moves them to the person. Exactly one
 // owner (#5429), whose delete takes them. See docs/SERVER.md#playlists.
 export const playlists = sqliteTable(
@@ -843,7 +864,9 @@ export const playlists = sqliteTable(
 		personId: text('person_id').references(() => people.id, { onDelete: 'cascade' }),
 		name: text('name').notNull(),
 		createdAt: integer('created_at').notNull(),
-		updatedAt: integer('updated_at').notNull()
+		updatedAt: integer('updated_at').notNull(),
+		/** NEW-07: when a song was last queued from it; null until then. The list's first sort key. */
+		lastUsedAt: integer('last_used_at')
 	},
 	(t) => ({
 		bySinger: index('playlists_singer_idx').on(t.singerId),

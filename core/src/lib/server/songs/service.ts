@@ -4,8 +4,8 @@ import type { EncoreApp } from '../app';
 import type { HistoryOwner } from '../nights/repository';
 import type { Slot } from '../../contract';
 
-/** Everything Encore keeps about the caller, with no token or hash: name and colour, phones (kept only), playlists
- *  and turns. */
+/** Everything Encore keeps about the caller, with no token or hash: name and colour, phones (kept only), playlists,
+ *  song settings and turns. */
 export function exportFor(app: EncoreApp, owner: HistoryOwner, me: { displayName: string; slot: Slot }) {
 	const person = owner.personId ? app.people.byId(owner.personId) : null;
 	const turns = app.nights.turnsFor(owner);
@@ -30,6 +30,12 @@ export function exportFor(app: EncoreApp, owner: HistoryOwner, me: { displayName
 					sourceRef: i.mediaRef,
 					addedAt: i.addedAt
 				}))
+		})),
+		// NEW-05: the key and guide saved per song, by title, as the turns name their song.
+		songSettings: [...app.nights.prefs.allFor(owner)].map(([id, p]) => ({
+			title: app.mediaById.get(id)?.title ?? null,
+			keyShift: p.keyShift,
+			guideLevel: p.guideLevel
 		})),
 		nights: app.nights.nightsFor(owner).map((n) => ({
 			startedAt: n.startedAt,

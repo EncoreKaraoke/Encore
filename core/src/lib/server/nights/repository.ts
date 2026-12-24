@@ -89,11 +89,12 @@ export class NightLog extends NightRows {
 		this.#counts(entryId).keyChanges++;
 	}
 
-	/** One person's cheer: a second from the same person adds nothing (D-06 counts people). */
-	cheered(entryId: string, by: PersonRef, at: number): void {
-		const { cheerers } = this.#counts(entryId);
+	/** One person's `n` cheers: a second from the same person adds no one (D-06 counts people), only cheers (NEW-08). */
+	cheered(entryId: string, by: PersonRef, at: number, n = 1): void {
+		const counts = this.#counts(entryId);
 		const key = by.personId ?? by.singerId;
-		if (!cheerers.has(key)) cheerers.set(key, { by, at });
+		if (!counts.cheerers.has(key)) counts.cheerers.set(key, { by, at });
+		counts.cheers = (counts.cheers ?? 0) + n;
 	}
 
 	/** A turn's counts, taken the moment it ends. */

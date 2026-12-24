@@ -50,9 +50,9 @@ async function zedOnStage(fay: Page) {
 	return (kind: string) => ({ op: 'react', turnId, kind });
 }
 
-/** The pill opens the drawer: someone not in the line lands on the song card at /now. */
+/** The pill's handle opens the drawer: someone not in the line lands on the song card at /now. */
 async function openCard(page: Page) {
-	await page.locator(`${BAR} .open`).click();
+	await page.locator(`${BAR} .handle`).click();
 	await expect(page).toHaveURL(/\/now$/);
 	// G-18's drawer shell, open over the page.
 	await expect(page.locator('[data-drawer]')).toBeVisible();
@@ -229,8 +229,8 @@ test('G-27-AT-11 (R3-05): opened from the pill at The line, a cheer wave pulses 
 	await page.setViewportSize(PHONE);
 	const seen = await countPulses(page);
 	await page.reload();
-	// Sam is in the line, so the pill opens the drawer at The line, its song card and reactions above it.
-	await page.locator(`${BAR} .open`).click();
+	// Sam is in the line, so the pill's handle opens the drawer at The line, its song card and reactions above it.
+	await page.locator(`${BAR} .handle`).click();
 	await expect(page).toHaveURL(/\/line$/);
 	await expect(page.locator(RX)).toBeVisible();
 	// The wave, loaded after the page's own load (a `?at=` load serves the moment again, without it).
@@ -240,9 +240,9 @@ test('G-27-AT-11 (R3-05): opened from the pill at The line, a cheer wave pulses 
 	const base = (await seen()).cheers;
 	await expect.poll(async () => (await seen()).cheers - base, { timeout: 15_000 }).toBeGreaterThanOrEqual(3);
 	expect((await seen()).pulses, 'a pulse ran at The line').toBe(0);
-	// The same wave on the card at /now pulses its reaction.
+	// The same wave at /now pulses its tile in Now's cheers row (ENC-NGNOW-006 replaced the accordion there).
 	await page.goto('/now?at=theo');
-	await expect(page.locator(RX)).toBeVisible();
+	await expect(page.locator('[data-region="cheers-row"]')).toBeVisible();
 	await wave();
 	await expect.poll(async () => (await seen()).pulses, { timeout: 15_000 }).toBeGreaterThan(0);
 });
@@ -255,4 +255,14 @@ test('flow 07: no song playing → Cheer is hidden from the Now bar', async ({ r
 		await expect(guest.page.locator(BAR).getByRole('button', { name: /^Clap/ })).toHaveCount(0, QUICK);
 		await expect(guest.page.getByRole('group', { name: /^Reactions/ })).toHaveCount(0, QUICK);
 	});
+});
+
+test('NEW-01: the Cheers picker on your own song goes back to Now instead of showing disabled buttons', async ({
+	world
+}) => {
+	// `youre-up`: Sam's own song on stage, in its intro.
+	const page = await world.openPhone('Sam');
+	await page.goto('/now/cheers?at=theo&state=youre-up');
+	await expect(page).toHaveURL(/\/now$/, { timeout: 15_000 });
+	await expect(page.locator('[data-region="cheers-picker"]')).toHaveCount(0);
 });

@@ -6,11 +6,12 @@ import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import { AttemptLedger } from '$lib/server/jobs/attempts-repository';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
+import { YIELD_BACKOFF_MS } from '$lib/server/jobs/worker-dispatch';
 import { leasedHub } from './leased-hub';
 
 const T0 = 1_700_000_000_000;
 
-function hub() {
+function hub(now: () => number = () => T0) {
 	const db = seedRows(migratedDb(), { media: ['m1', 'm2'] });
 	const attempts = new AttemptLedger(db);
 	const jobs = new JobRepository(db, attempts);
@@ -32,7 +33,7 @@ function hub() {
 		toWorker: (workerId, cmd) => sent.push({ workerId, cmd }),
 		broadcast: () => {},
 		onMediaReady: () => {},
-		now: () => T0,
+		now,
 		queueEntries: () => []
 	});
 	const of = (type: string) =>
@@ -72,6 +73,27 @@ test('a live pick takes the slot of the upgrade running on a full worker, which 
 	h.dispatch();
 	expect(of('job:assign').map((a) => a.jobId)).toEqual([up.id, pick.id]);
 	expect(jobs.byId(up.id)!.status).toBe('queued');
+});
+
+test('a yielded upgrade waits a backoff before it is offered again, so steady picks cannot churn it', () => {
+	let now = T0;
+	const { hub: h, jobs, of, hello, beat } = hub(() => now);
+	const up = jobs.enqueue('m1', 'stems-upgrade', 9, T0);
+	hello(['stems', 'stems:melband']);
+	h.handle({ type: 'job:accept', workerId: 'w1', jobId: up.id });
+	const pick = jobs.enqueue('m2', 'stems', 0, T0);
+	h.dispatch();
+	expect(jobs.byId(up.id)!.status).toBe('queued');
+	// The pick ends; the worker is idle again well before the backoff is over.
+	jobs.cancel(pick.id, T0);
+	beat([]);
+	const offers = () => of('job:assign').filter((a) => a.jobId === up.id).length;
+	now = T0 + YIELD_BACKOFF_MS - 1;
+	h.dispatch();
+	expect(offers()).toBe(1);
+	now = T0 + YIELD_BACKOFF_MS;
+	h.dispatch();
+	expect(offers()).toBe(2);
 });
 
 test('a worker with a free slot takes the live pick, and the upgrade running beside it gives way', () => {

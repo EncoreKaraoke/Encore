@@ -12,7 +12,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from typing import assert_never
 
-from encore_worker.domain.lyrics.babble import babble
+from encore_worker.domain.lyrics.babble import babble, foreign_script
 from encore_worker.domain.lyrics.policy import corroboration
 from encore_worker.domain.lyrics.report import TimingReport
 from encore_worker.domain.lyrics.search import (
@@ -58,6 +58,12 @@ NOTHING_TIMED = TimingReport(words=0, coverage=0.0)
 #: The completion's `lyricsNote` when the song has no lyrics because whisper's words were babble (core's
 #: `LYRICS_NOTES`).
 LYRICS_NOTE_BABBLE = "asr-babble"
+
+#: A text's own line times are another cut's when the audio and its last line differ by this ratio and by
+#: at least these seconds (`other_cut`; docs/arch/04-alignment.md §7, "Another cut's times").
+OTHER_CUT_RATIO = 2.0
+OTHER_CUT_MIN_SEC = 120.0
+_TIME_KEYS = frozenset({"start", "end", "words"})
 
 
 async def run_align(job: JobRef, steps: AlignSteps) -> AlignOutcome:
@@ -151,11 +157,14 @@ async def run_align(job: JobRef, steps: AlignSteps) -> AlignOutcome:
                 attempt_no += 1
                 await steps.note(job, STATE_ASR, attempt_no, "asr-fallback", why, None)
                 # The stem first when there is one: it transcribes materially better than the mix.
-                heard, named = await _words_heard(job, audio, steps, on_vocals=audio.vocals_path is not None)
+                sheets = [str(segment.get("text") or "") for text in texts for segment in text.segments]
+                heard, named = await _words_heard(
+                    job, audio, steps, sheets, on_vocals=audio.vocals_path is not None
+                )
                 if not isinstance(heard, TextRef) and audio.vocals_path is not None:
                     # A stem that yields nothing (or babble) is often over-suppressed rather than silent, so
                     # the mix gets its own turn before the song is called instrumental.
-                    on_mix, named_on_mix = await _words_heard(job, audio, steps, on_vocals=False)
+                    on_mix, named_on_mix = await _words_heard(job, audio, steps, sheets, on_vocals=False)
                     heard, named = on_mix or heard, named_on_mix or named
                 asr_model = named or asr_model
                 if isinstance(heard, Babble):
@@ -242,13 +251,15 @@ class Babble:
 
 
 async def _words_heard(
-    job: JobRef, audio: AudioRef, steps: AlignSteps, *, on_vocals: bool
+    job: JobRef, audio: AudioRef, steps: AlignSteps, sheets: Sequence[str], *, on_vocals: bool
 ) -> tuple[TextRef | Babble | None, str | None]:
-    """One transcription, withheld from the pool when it is babble (#1288), and the model that ran it."""
+    """One transcription, withheld from the pool when it is babble (#1288) or in a script none of the song's
+    `sheets` uses (#6113), and the model that ran it."""
     heard = await steps.transcribe(job, audio, on_vocals=on_vocals)
     if heard is None or not heard.segments:  # a wordless text only names the model that heard nothing
         return None, heard.asr_model if heard is not None else None
-    why = babble(str(segment.get("text") or "") for segment in heard.segments)
+    words = [str(segment.get("text") or "") for segment in heard.segments]
+    why = babble(words) or foreign_script(words, sheets)
     if why is None:
         return heard, heard.asr_model
     await steps.note(job, STATE_ASR, 0, "asr-babble", f"{heard.label} withheld: {why}", None)
@@ -305,6 +316,7 @@ async def _acquire_texts(job: JobRef, audio: AudioRef, steps: AlignSteps) -> lis
     ):
         if text is not None:
             found.append(text)
+    found = [await _drop_other_cut(job, text, audio.duration_sec, steps) for text in found]
     await steps.note(
         job,
         STATE_TEXTS,
@@ -314,6 +326,36 @@ async def _acquire_texts(job: JobRef, audio: AudioRef, steps: AlignSteps) -> lis
         None,
     )
     return found
+
+
+def other_cut(text: TextRef, duration_sec: float) -> str | None:
+    """Why this text's OWN line times belong to another cut of the song, or None when they may be this one's.
+
+    The audio runs at least `OTHER_CUT_RATIO` times past the sheet's last line, or that line sits as far past
+    the audio's end, and by at least `OTHER_CUT_MIN_SEC`. A claim map only shifts a sheet, so either way its
+    times could only be copied wrong.
+    """
+    # shortcut: a correct sheet ending before half of a long song (a long coda) is timed blind too; the
+    # provider's own duration would tell the two apart once it reaches the text.
+    if not text.has_own_timings or duration_sec <= 0:
+        return None
+    starts = [s for s in (segment.get("start") for segment in text.segments) if isinstance(s, (int, float))]
+    last = max(starts, default=0.0)
+    if last <= 0 or abs(duration_sec - last) < OTHER_CUT_MIN_SEC:
+        return None
+    if OTHER_CUT_RATIO * last > duration_sec and OTHER_CUT_RATIO * duration_sec > last:
+        return None
+    return f"its lines end at {last:.0f} s of {duration_sec:.0f} s of audio, so they time another cut"
+
+
+async def _drop_other_cut(job: JobRef, text: TextRef, duration_sec: float, steps: AlignSteps) -> TextRef:
+    """The text with its line times dropped when they are another cut's, so its words are timed blind."""
+    why = other_cut(text, duration_sec)
+    if why is None:
+        return text
+    await steps.note(job, STATE_TEXTS, 0, "other-cut", f"{text.label}: {why}; timing its words blind", None)
+    untimed = tuple({k: v for k, v in segment.items() if k not in _TIME_KEYS} for segment in text.segments)
+    return replace(text, segments=untimed, timing=None, windows=())
 
 
 def _ran_as(line_only: bool) -> SyncMode:

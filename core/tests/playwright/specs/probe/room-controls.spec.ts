@@ -17,9 +17,9 @@ const card = (page: Page) => page.locator('[data-region="song-card"]');
 const pb = (page: Page, name: string | RegExp) =>
 	card(page).getByRole('group', { name: 'Playback' }).getByRole('button', { name });
 
-/** Opens the drawer from the pill (at the song card: nobody here is in the line but Ana). */
+/** Opens the drawer from the pill's handle (at the song card: nobody here is in the line but Ana). */
 async function openDrawer(page: Page): Promise<void> {
-	await page.locator(`${BAR} .open`).click();
+	await page.locator(`${BAR} .handle`).click();
 	await expect(page.getByRole('dialog')).toBeVisible();
 }
 
@@ -167,8 +167,8 @@ test.describe('previewed', () => {
 	}) => {
 		const fay = await world.openPhone('Fay');
 		await fay.setViewportSize({ width: 1280, height: 800 });
-		await fay.goto('/');
-		await fay.getByRole('button', { name: 'Line and controls' }).click();
+		// A cold `/now` opens the panel: the band's song grows Now in place instead (ENC-NGW-003).
+		await fay.goto('/now');
 		const panel = fay.locator('aside[data-region="side-panel"]');
 		await expect(panel).toBeVisible();
 		const row = panel.locator('[data-region="room-row"]').getByRole('button', { name: /^Room/ });
@@ -232,14 +232,17 @@ test.describe('previewed', () => {
 		await expect(fay).toHaveURL(/\/room\/host$/, { timeout: 10_000 });
 	});
 
-	test('H-05: a cold /now?room=1 opens the Room sheet over the drawer; ‹ leaves the drawer', async ({ world }) => {
+	test('H-05: a cold /now?room=1 opens the Room sheet over Now; its Close leaves Now', async ({ world }) => {
 		const fay = await world.openPhone('Fay');
 		await fay.goto('/now?room=1');
 		const sheet = fay.getByRole('dialog', { name: 'Room', exact: true });
 		await expect(sheet).toBeVisible();
-		await sheet.getByRole('button', { name: 'Back to the drawer' }).click();
+		// On a phone `/now` is the Now page (ENC-NGNOW-001): no drawer under the sheet, so its ‹ is Close.
+		await expect(fay.locator('[data-drawer]')).toHaveCount(0);
+		await sheet.getByRole('button', { name: 'Close' }).first().click();
 		await expect(sheet).toHaveCount(0);
-		await expect(fay.locator('[data-region="room-row"]')).toBeVisible();
+		await expect(fay).toHaveURL(/\/now$/);
+		await expect(fay.locator('[data-region="now-page"] [data-region="room-row"]')).toBeVisible();
 	});
 
 	test('H-05-AT-14: under reduced motion, opening the Room sheet runs no animation over 1 ms', async ({ world }) => {
