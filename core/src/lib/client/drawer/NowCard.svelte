@@ -162,6 +162,7 @@
 		{#if reactions !== 'off'}
 			<CheersRow
 				recent={recentCheers}
+				roomReaction={roomReaction}
 				name={singer}
 				offline={reactions === 'offline'}
 				onsend={oncheer}

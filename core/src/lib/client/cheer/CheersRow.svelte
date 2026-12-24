@@ -10,11 +10,14 @@
 	import More from '$lib/components/enc/icons/More.svelte';
 	import Restart from '$lib/components/enc/icons/Restart.svelte';
 	import Star from '$lib/components/enc/icons/Star.svelte';
+	import { durations } from '$lib/design/tokens';
+	import type { Reaction } from './ReactionsAccordion.svelte';
 	import { cheerLabel, cheerRow, sameCheer } from './cheer-row';
 	import { useCheerCooldown } from './useCheerCooldown.svelte';
 
 	let {
 		recent = [],
+		roomReaction = null,
 		name,
 		offline = false,
 		onsend,
@@ -22,6 +25,8 @@
 	}: {
 		/** `me.recentCheers`: absent before your first cheer. */
 		recent?: readonly SentCheer[];
+		/** The room's latest reaction (`roomReactionOf`): its tile, or ⋯ when it isn't in the row, pulses once. */
+		roomReaction?: Reaction | null;
 		/** The singer's first name, for each button's name. */
 		name: string;
 		/** G-27 §5: shown, not pressable. */
@@ -46,6 +51,19 @@
 		pressed = c;
 		onsend(c);
 	}
+
+	// As the drawer's accordion: the room switched to a reaction, so its tile pulses once, never twice in a row.
+	let pulse = $state<Reaction | null>(null);
+	let lastPulse: Reaction | null = null;
+	$effect(() => {
+		const r = roomReaction;
+		if (!r || r === lastPulse) return;
+		lastPulse = r;
+		pulse = r;
+		const id = setTimeout(() => (pulse = null), durations.ui);
+		return () => clearTimeout(id);
+	});
+	const pulseMore = $derived(pulse !== null && !row.some((c) => c.kind === pulse));
 </script>
 
 <div class="cheers" role="group" aria-label={t.cheer.rowAria} data-region="cheers-row">
@@ -59,6 +77,7 @@
 			aria-label={cooldown.resting ? t.cheer.nice : t.cheer.forAria(cheerLabel(c), name)}
 			data-cheer={c.kind === 'emoji' ? c.emoji : c.kind}
 			data-sent={pressed && sameCheer(pressed, c) ? '' : undefined}
+			data-pulse={pulse !== null && c.kind === pulse ? '' : undefined}
 			onanimationend={() => (pressed = null)}
 			onclick={() => send(c)}
 		>
@@ -68,7 +87,14 @@
 			<span class="l">{c.kind === 'emoji' ? '' : cheerLabel(c)}</span>
 		</button>
 	{/each}
-	<button type="button" class="c more" disabled={offline} aria-label={t.cheer.moreCheers} onclick={onmore}>
+	<button
+		type="button"
+		class="c more"
+		disabled={offline}
+		data-pulse={pulseMore ? '' : undefined}
+		aria-label={t.cheer.moreCheers}
+		onclick={onmore}
+	>
 		<More aria-hidden="true" />
 	</button>
 </div>
@@ -137,7 +163,8 @@
 		opacity: 0;
 		pointer-events: none;
 	}
-	.c[data-sent]::before {
+	.c[data-sent]::before,
+	.c[data-pulse]::before {
 		animation: halo var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
 	}
 	@keyframes halo {
