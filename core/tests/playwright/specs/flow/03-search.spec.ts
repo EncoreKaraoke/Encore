@@ -2,7 +2,7 @@
 // branch of the flow's diagram, each step on the screen it names (G-05, G-06, G-10) with that screen's copy, on a 390
 // phone. The diagram's words predate the screen specs; the copy asserted is the screens' (en.ts).
 // shortcut: the diagram's "Pick a version" step has no screen yet (one copy per song; the host's Same song? merges
-// copies), so a row's tap is always the Song sheet; and the add toast has no "See the line", so the sheet's own
+// copies), so a row's tap is always the Song page (ENC-NGSR-003; G-10's sheet on the canvas); and the add toast has no "See the line", so the sheet's own
 // "See it in the line" is the way to the line. Add both branches here when their screens land.
 import type { Page } from '@playwright/test';
 import { test, expect, expectScreen } from '../../world/flow-room';
@@ -92,7 +92,7 @@ test('flow 03, results as you type: Ready tonight, the row’s state, and its bi
 	await worker.stop();
 });
 
-test('flow 03, tap the row: G-10 Song sheet; Add from it; then See it in the line opens the line', async ({
+test('flow 03, tap the row: the pushed Song page; Add from it; then See it in the line opens the line', async ({
 	world
 }) => {
 	test.setTimeout(180_000);
@@ -101,15 +101,14 @@ test('flow 03, tap the row: G-10 Song sheet; Add from it; then See it in the lin
 	await field(sam).pressSequentially('prayer', { delay: 250 });
 	const row = readyRow(sam, 'livin-on-a-prayer');
 	await row.locator('button.open').click();
-	await expectScreen(sam, 'G-10');
-	await expect(sam.getByRole('heading', { name: 'livin-on-a-prayer' })).toBeVisible();
-	const foot = sam.locator(`${SHEET} [data-region="sheet-foot"]`);
-	await foot.getByRole('button', { name: en.song.addLabel }).click();
+	// ENC-NGSR-003: on a phone the row pushes the Song page in Search, which takes G-10's sheet's place.
+	const songPage = sam.locator('[data-region="push-page"]');
+	await expect(songPage.getByRole('heading', { level: 1, name: 'livin-on-a-prayer' })).toBeVisible();
 	await expect(sam.locator(SHEET)).toHaveCount(0);
+	await songPage.getByRole('button', { name: s.row.add }).click();
 	await expect(toast(sam).getByText(placed('livin-on-a-prayer'))).toBeVisible({ timeout: 10_000 });
-	await row.locator('button.open').click();
-	await expect(foot.getByRole('button', { name: en.song.seeLine })).toBeVisible({ timeout: 10_000 });
-	await foot.getByRole('button', { name: en.song.seeLine }).click();
+	await expect(songPage.getByRole('button', { name: en.song.seeLine })).toBeVisible({ timeout: 10_000 });
+	await songPage.getByRole('button', { name: en.song.seeLine }).click();
 	await expect(sam).toHaveURL(/\/line$/);
 	await worker.stop();
 });

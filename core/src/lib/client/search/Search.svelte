@@ -27,6 +27,7 @@
 	import type { SongView } from '$lib/party/types';
 	import { AddSong } from '$lib/client/songs/add.svelte';
 	import { openDuetSheet, openReportHere, openSaveSheet, openSongSheet } from '$lib/client/shell/history.svelte';
+	import { pushTo } from '$lib/client/shell/push/push';
 	import SongRow from '$lib/components/enc/song-row/SongRow.svelte';
 	import EncPopover from '$lib/components/enc/popover/EncPopover.svelte';
 	import type { RowMenuItem } from '$lib/components/enc/line-row/RowMenu.svelte';
@@ -135,6 +136,11 @@
 	function back() {
 		if (hasAppEntryBefore()) history.back();
 		else void goto(resolve('/'), { replaceState: true });
+	}
+	// ENC-NGSR-003 (AT-SR-07): a phone pushes the Song page in Search; the canvas keeps G-10's sheet.
+	function open(id: string): void {
+		if (canvas) openSongSheet(id);
+		else pushTo(resolve('/(client)/search/song/[mediaId]', { mediaId: id }));
 	}
 
 	// G-06 §12: a query counts as settled for the banned-song popup 600 ms after the last key (the field reports 150 ms
@@ -347,10 +353,10 @@
 					];
 		return [
 			...add,
-			{ label: s.menu.save, icon: Heart, onselect: () => openSaveSheet(song.id) },
+			{ label: t.turn.yours.save, icon: Heart, onselect: () => openSaveSheet(song.id) },
 			{ label: t.duet.who.label, icon: Duet, onselect: () => openDuetSheet(song.id, true) },
 			{ label: s.menu.artist(song.artist), icon: User, onselect: () => void pick(song.artist) },
-			{ label: s.menu.report, icon: Alert, onselect: () => openReportHere(song.id), apart: true }
+			{ label: t.song.page.report, icon: Alert, onselect: () => openReportHere(song.id), apart: true }
 		];
 	}
 </script>
@@ -614,7 +620,7 @@
 						status={banned.has(song.id) ? 'banned' : c.added || c.mine ? 'inline' : 'ready'}
 						offline={!online()}
 						peek={i === 0}
-						onopen={() => openSongSheet(song.id)}
+						onopen={() => open(song.id)}
 						onadd={() => addRow(song)}
 						onmore={(opener) => (menu = { song, opener })}
 						menuOpen={menu?.song.id === song.id}
@@ -636,7 +642,7 @@
 					query={view.q}
 					added={c.added}
 					mine={c.mine}
-					onopen={(id) => openSongSheet(id)}
+					onopen={open}
 					onadd={() => {
 						songs.add(song);
 						run.keep();
