@@ -95,6 +95,8 @@ async function open(page: Page, width = 390, path = '/search') {
 	await page.route('**/api/library', (route) => route.fulfill({ json: LIBRARY }));
 	await page.setViewportSize({ width, height: 844 });
 	await page.goto(`${path}${path.includes('?') ? '&' : '?'}at=arrive&state=joined`);
+	// The canvas (37.5em up) has the band's field and no hero or Keywords.
+	if (width >= 600) return;
 	await expect(field(page)).toBeVisible({ timeout: 15_000 });
 	await expect(page.locator('[data-region="search-keywords"]')).toBeVisible();
 }
@@ -162,6 +164,26 @@ test('AT-SR-03: a crate scopes the field to its songs and shows its name as a ch
 	await page.reload();
 	await expect(head).toHaveText(s.scope.foundIn(1, 'Duets'), { timeout: 15_000 });
 });
+
+// The canvas has no hero or Keywords, but a scope in a link still narrows the list, so its chip shows and clears it.
+for (const [scope, label, n] of [
+	['crate=c-duets', s.scope.crate('Duets'), 3],
+	['tag=80s', '80s', 2]
+] as const)
+	test(`on the canvas at 1180, /search?${scope} opened cold shows its chip, and ✕ clears it`, async ({ world }) => {
+		const page = await world.openPhone('Sam');
+		await open(page, 1180, `/search?${scope}`);
+		const band = page.locator('[data-region="top-band"]').getByRole('searchbox');
+		await expect(band).toBeVisible({ timeout: 15_000 });
+		await expect(rows(page)).toHaveCount(n);
+		const chip = page.locator('[data-region="search-scope"]').getByRole('button', { name: s.scope.remove(label) });
+		await expect(chip).toHaveText(label);
+		await chip.click();
+		await expect(page).not.toHaveURL(/crate=|tag=/);
+		await expect(page.locator('[data-region="search-scope"]')).toHaveCount(0);
+		await expect(page.locator('[data-region="search-suggest"] .chip').first()).toBeVisible();
+		await expect(band).toBeFocused();
+	});
 
 test('AT-SR-02: Sung before lists the songs you sang last time', async ({ world }) => {
 	const page = await world.openPhone('Sam');

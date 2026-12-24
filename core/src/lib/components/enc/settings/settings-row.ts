@@ -38,6 +38,8 @@ export type SettingsControl =
 			badge?: string;
 			tag?: { variant: Exclude<TagVariant, 'host'>; icon?: Component; label: string };
 			onnavigate?: (e: MouseEvent) => void;
+			/** ENC-NGSET-013: the row whose page is open beside the list (SettingsSplit): lit, `aria-current="page"`. */
+			current?: boolean;
 	  }
 	| {
 			kind: 'toggle';

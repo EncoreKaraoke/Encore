@@ -1,12 +1,52 @@
 // ENC-NGW-001: the wide canvas's own words (wide.md §5). Everything else on it is the phone's.
 export const wide = {
 	search: (name: string) => `What’ll you sing, ${name}?`,
+	/** ENC-NGW-007: Search in place, in the next-gen Search's words (search.md §5), which the phone takes up with
+	 *  ENC-NGSR-001 and -002; its chip heads are `search.recent` and `search.tonight`, the phone's now too. */
+	find: {
+		noMatch: (q: string) => `No match for "${q}"`,
+		try: 'Try',
+		error: "Search didn't load",
+		paused: 'Online search paused · songs here only'
+	},
 	roomLabel: (n: number) => `Room · ${n} here`,
 	line: 'Line',
 	foldLine: 'Collapse Line',
 	openLine: 'Open Line',
 	yours: 'Yours',
+	/** Surprise me's pick in place (AT-W-21). */
+	anotherOne: 'Another one',
+	queueIt: 'Queue it',
 	/** The Tonight bar for a screen reader: your songs by their place in the line. */
 	tonightSr: (places: readonly number[]) =>
-		places.length ? `Your songs are ${places.join(', ')} in line` : 'None of your songs are in line'
+		places.length ? `Your songs are ${places.join(', ')} in line` : 'None of your songs are in line',
+	/** ENC-NGW-003: the band's song and its ⌃, each named for Now in place. */
+	bandSong: (title: string) => `${title}. Open Now`,
+	now: 'Now',
+	/** Under 64em the band's Guide is one pill; Now has the switch. */
+	guidePill: (level: string) => `Guide · ${level}`,
+	guideChange: (level: string) => `Guide: ${level}. Change`,
+	/** ENC-NGW-012 (NEW-02): the band's Range readout (`turn.sound.rangeValue`), named for Now in place. */
+	rangeOpen: (low: string, high: string) => `Range ${low} to ${high}. Open Now`,
+	/** ENC-NGW-004: the band's turn shapes (wide.md "The band is the turn"). Each is a big line and a small one. */
+	turn: {
+		/** "Purple Rain · after Zombie · ~2 min": the song playing and the wait are left out when not known. */
+		next: (title: string, live: string, min: number | null) =>
+			[title, live && `after ${live}`, min !== null && `~${min} min`].filter(Boolean).join(' · '),
+		prep: (title: string, live: string) => `Getting ${title} ready` + (live ? ` · after ${live}` : ''),
+		notYet: 'Not yet',
+		/** The count is its own node (bold), so the line comes back in parts around it. */
+		startsIn: (title: string) => `${title} · starts in `,
+		startNow: 'Start now',
+		singingLeft: (time: string) => `You · ${time} left`,
+		skip: 'Skip (ends your song)',
+		endAsk: (title: string) => `End ${title}?`,
+		stillCounts: 'It still counts',
+		keepSinging: 'Keep singing',
+		endIt: 'End it',
+		cheers: (title: string, n: number) => (n ? `${title} · ${n} ${n === 1 ? 'cheer' : 'cheers'}` : title),
+		failed: "Couldn't play",
+		keptSpot: (title: string) => `${title} · you keep your spot`,
+		sing: (title: string) => `Sing ${title}`
+	}
 } as const;

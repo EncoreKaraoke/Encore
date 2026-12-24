@@ -1,7 +1,8 @@
 // ENC-NGNOW-001 and -002's drift test on an ENCORE_FIXTURES=1 build: Now (layout B) against committed baselines,
 // at 390 and at 360. Waiting: Sam's own song on stage in its intro, waiting for Start (`youre-up`). Guide open: the
 // same, with ⋯ showing the guide level inline. Locked: Theo's song with Alex the host and every control locked
-// (`lock-all`), so Key and Guide are one row naming whose controls they are and Skip shows its lock. A Now
+// (`lock-all`), so Key and Guide are one row naming whose controls they are and Skip shows its lock, then its cheers
+// row's ⋯ opens the Cheers picker. A Now
 // change that moves a pixel updates its baseline in that PR. A playing song's progress and time left are masked.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/flow-room';
@@ -39,4 +40,9 @@ for (const [w, h] of [
 			fullPage: true,
 			mask: [page.locator(`${NOW} .prog`), page.locator(`${NOW} .time`)]
 		});
+
+		// NEW-01 (ENC-NGBE-009): the row's ⋯ pushes the Cheers picker.
+		await page.locator('[data-region="cheers-row"]').getByRole('button', { name: 'More cheers' }).click();
+		await expect(page.getByRole('heading', { level: 1, name: 'Cheers' })).toBeVisible();
+		await expect(page).toHaveScreenshot(`now-cheers-picker-${w}.png`, { animations: 'disabled', fullPage: true });
 	});

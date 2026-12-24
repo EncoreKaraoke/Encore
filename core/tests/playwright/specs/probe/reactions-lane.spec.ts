@@ -19,8 +19,7 @@
  * "+N" instead, checked below), and the late-first-frame bound (one flight at a time is structural, not a spacing).
  */
 import { test, expect } from '../../world/fixtures';
-import { burst, putRoom, rawReact, stage } from '../../world/reactions';
-import { COOLDOWN_TAPS } from '$lib/server/realtime/cheers';
+import { TAPS_PER_PHONE, burst, putRoom, rawReact, stage } from '../../world/reactions';
 import { TAP } from '../gate/measured-design-register';
 import type { Page } from '@playwright/test';
 
@@ -162,7 +161,7 @@ test('the server sends a reaction to the TV only, and refuses the singer and a r
 
 		// "Reactions on TV" off: the server drops a fan's frame, so the TV's socket hears nothing.
 		await putRoom(star, { tvOnScreen: { cheers: false } });
-		await tv.waitForTimeout(1_000); // no cooldown left, so only the setting can refuse it
+		await tv.waitForTimeout(1_000); // past the last tick, so only the setting can keep it off the TV
 		await rawReact(fans[0], 'clap');
 		await tv.waitForTimeout(SETTLE_MS);
 		expect(told.size, 'a reaction reached the TV with "Reactions on TV" off').toBe(1);
@@ -197,10 +196,8 @@ test('a burst flies one chip at a time up the lane, inside the safe frame and cl
 
 			expect(peakOf(samples), `${label}: no cheer flew on the TV`).toBeGreaterThan(0);
 			expect(peakOf(samples), `${label}: more than one chip in flight`).toBeLessThanOrEqual(1);
-			// 9 taps each inside one tick: the cooldown takes COOLDOWN_TAPS per phone (D-06); the rest are refused.
-			expect(n, `${label}: the server took ${n} reactions — the per-person cooldown did not hold`).toBeLessThanOrEqual(
-				2 * COOLDOWN_TAPS
-			);
+			// NEW-08: cheers are unlimited, so the server takes every tap; the lane still flies one chip at a time.
+			expect(n, `${label}: the server refused some reactions`).toBe(2 * TAPS_PER_PHONE);
 			expect(
 				samples.some((s) => s.rows.length > 0),
 				`${label}: no lyric row on screen to measure`
@@ -217,7 +214,7 @@ test('a room of five bursting at once: one chip in flight, the rest riding on it
 	const { worker, fans, tv, told } = await stage(world, 5);
 	await countChips(tv);
 	try {
-		// 5 x COOLDOWN_TAPS through the server's cooldown; the lane flies one and folds the waiting into "+N".
+		// 5 x TAPS_PER_PHONE, every one taken (NEW-08); the lane flies one and folds the waiting into "+N".
 		await burst(fans);
 		const samples = await sampleWindow(tv, SAMPLE_WINDOW_MS);
 		expect(peakOf(samples), 'more than one chip in flight').toBeLessThanOrEqual(1);

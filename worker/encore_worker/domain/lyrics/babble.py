@@ -8,6 +8,8 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable
 
+from encore_worker.domain.lyrics import language
+
 #: Where a run ends: a space, or a hyphen, which sung chains like `la-la-la-la` are written with.
 _BREAK = re.compile(r"[\s\-‐-―]+")
 #: A run of at least this many letters, with no break in it...
@@ -29,6 +31,30 @@ def babble_share(texts: Iterable[str]) -> float:
             if len(run) >= RUN_LETTERS and len(set(run)) <= RUN_DISTINCT:
                 babbled += len(run)
     return babbled / letters if letters else 0.0
+
+
+#: Below this share of the sheets' letters, a script is not one the song is written in (a quoted word, a
+#: credit line).
+FOREIGN_SHARE = 0.05
+
+
+def foreign_script(heard: Iterable[str], sheets: Iterable[str]) -> str | None:
+    """Why a transcript is not this song's words — it is in a script none of its sheets uses — or None.
+
+    Whisper names a language for every recording and transcribes into it whether or not it is the one sung:
+    on #6113's set a Thai song came back as English words and a Hindi one was heard as Urdu. The sheets say
+    what the song is written in even when they could not be timed; with no sheet there is nothing to compare.
+    """
+    heard_script, _share = language.dominant_of(language.script_histogram(heard))
+    counts = language.script_histogram(sheets)
+    total = sum(counts.values())
+    if not heard_script or not total:
+        return None
+    share = counts[heard_script] / total
+    if share >= FOREIGN_SHARE:
+        return None
+    written, _ = language.dominant_of(counts)
+    return f"it is in {heard_script} script, and the song's lyrics are {written} ({share:.0%} {heard_script})"
 
 
 def babble(texts: Iterable[str]) -> str | None:

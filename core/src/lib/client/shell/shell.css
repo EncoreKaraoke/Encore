@@ -42,6 +42,29 @@
 .enc-canvas > .enc-shell-page [data-region='discover-pin'] {
 	display: none;
 }
+/* ENC-NGW-002: S-01 is the band's connection line on the canvas, so the phone's plate gives way, in the shell's slot
+   and in a page's own column alike. */
+html:has(.enc-canvas) [data-region='banner'],
+.enc-canvas [data-region='conn-banner'] {
+	display: none;
+}
+/* --conn-h lifts the toast slot over the line while it shows. */
+html:has(.enc-canvas .conn) {
+	--conn-h: 1.5rem;
+}
+.enc-canvas .conn {
+	position: absolute;
+	inset-inline: 0;
+	bottom: 100%;
+	margin: 0;
+	block-size: var(--conn-h);
+	line-height: var(--conn-h);
+	padding: 0 var(--enc-space-md);
+	background: var(--enc-color-status-warn-plate);
+	color: var(--enc-color-status-warn-fg);
+	font-size: var(--enc-font-size-phone-small);
+	text-align: center;
+}
 .enc-canvas > [data-region='line-pane'] {
 	grid-area: line;
 	width: 22rem;
@@ -69,6 +92,27 @@
 .enc-canvas > .enc-shell-dock > :first-child {
 	flex: 1;
 	min-width: 0;
+}
+/* Two rows under 64em: the Line's door sits on the band's first row, beside ⌃. */
+.enc-canvas > .enc-shell-dock:has(.band.two) {
+	align-items: flex-start;
+	padding-top: var(--enc-space-sm);
+}
+/* ENC-NGW-003: Now in place. The band grows into it, so the band goes, and Now covers the centre column and the
+   band's row; the Line runs to the foot. */
+.enc-canvas > .enc-nowv {
+	grid-column: 1;
+	grid-row: 1 / -1;
+	z-index: 1;
+	min-height: 0;
+	overflow-y: auto;
+	background: var(--enc-color-surface-base);
+}
+.enc-canvas.nowv > .enc-shell-dock {
+	display: none;
+}
+.enc-canvas.nowv > [data-region='line-pane'] {
+	grid-row: 1 / -1;
 }
 /* The Line's door, while it is folded: "☰ 13". */
 .enc-canvas .lineopen {

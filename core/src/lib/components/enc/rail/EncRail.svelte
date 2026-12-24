@@ -46,10 +46,13 @@
 		container-type: inline-size;
 		min-width: 0;
 	}
-	/* Three gaps and three and a half tiles fill the column plus its right bleed (wf.css `.rail > *`). */
+	/* Three gaps and three and a half tiles fill the column plus its right bleed (wf.css `.rail > *`); a wider column
+	   shows 4.5 from 34rem and 5.5 from 46rem (AT-W-20), so a tile stays about its phone size. */
 	.rail {
 		--gap: var(--enc-space-sm);
-		--enc-size-tile-rail: calc((100cqi + var(--enc-space-base) - 3 * var(--gap)) / 3.5);
+		--bleed: var(--enc-space-base);
+		--n: 3.5;
+		--enc-size-tile-rail: calc((100cqi + var(--bleed) - (var(--n) - 0.5) * var(--gap)) / var(--n));
 		/* shortcut: 28 px has no token yet (wf.css `.tile .plus`); move to one if the tokens gain it. */
 		--plus: 1.75rem;
 		list-style: none;
@@ -62,6 +65,22 @@
 		scroll-snap-type: x proximity;
 		scrollbar-width: none;
 		overscroll-behavior-x: contain;
+	}
+	@container (width >= 34rem) {
+		.rail {
+			--n: 4.5;
+		}
+	}
+	@container (width >= 46rem) {
+		.rail {
+			--n: 5.5;
+		}
+	}
+	/* The canvas's centre column ends at the Line pane: the half tile is cut at the column's edge, not the screen's. */
+	:global(.enc-canvas) .rail {
+		--bleed: 0px;
+		margin-inline-end: 0;
+		padding-inline-end: 0;
 	}
 	.rail::-webkit-scrollbar {
 		display: none;

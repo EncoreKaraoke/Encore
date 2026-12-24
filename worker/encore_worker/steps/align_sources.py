@@ -87,9 +87,9 @@ class TextSources(StepCore):
     def _vocals_of(self, job: JobRef) -> str | None:
         """The stem a previous stems job published, if it is actually on disk.
 
-        CHECKED rather than assumed — a refused publish leaves the ref recorded and the file absent — and it
-        FALLS BACK TO THE CONVENTIONAL KEY, core not sending `vocalsRef` on an align assignment. Every known
-        extension is tried (docs/arch/05-worker.md §4).
+        CHECKED rather than assumed — a refused publish leaves the ref recorded and the file absent. Core
+        sends the song's `vocalsRef` (a re-separation's stems are tagged); a core from before that sends
+        none, so it FALLS BACK TO THE CONVENTIONAL KEY, in each known extension (docs/arch/05-worker.md §4).
         """
         named = job.param_str("vocalsRef")
         candidates = (

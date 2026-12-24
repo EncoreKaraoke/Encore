@@ -43,6 +43,8 @@ declare global {
 			join?: 'colour';
 			/** #5515: the Now bar opened the Singing sheet over this page, a shallow entry, so closing it is Back. */
 			singing?: boolean;
+			/** ENC-NGW-003: Now grown in place over the canvas's centre column, a shallow entry on the page's own URL. */
+			nowv?: boolean;
 		}
 		// interface Platform {}
 	}

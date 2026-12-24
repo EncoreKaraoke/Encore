@@ -28,8 +28,9 @@
 <!-- S-10 and the Singing overlay cover the page, so the page leaves the tab order while they show. -->
 <div class="enc-shell-page" data-shell="phone" inert={inert}>{@render children()}</div>
 <!-- #5615: the Singing overlay stops above the tabs, so they stay live under it; only the pill it covers is inert. -->
-<!-- ENC-NGNOW-001: Now is the mini-player's own page, so it shows neither the bar nor the tabs. -->
-{#if page.route.id !== '/(client)/now'}
+<!-- ENC-NGNOW-001: Now is the mini-player's own page, so it shows neither the bar nor the tabs; nor does the Cheers
+  picker it pushes (NEW-01). -->
+{#if page.route.id !== '/(client)/now' && page.route.id !== '/(client)/now/cheers'}
 	<div class="enc-shell-dock" data-region="nowbar"><PartyNowBar tab={tab} /></div>
 {/if}
 <NowDrawer

@@ -20,7 +20,8 @@ const callers = [
 	{ name: 'Crate (G-08)', file: 'src/lib/client/crate/Crate.svelte', state: 'held', turn: placed },
 	{ name: 'Playlist', file: 'src/lib/client/playlists/PlaylistPage.svelte', state: 'held', turn: placed },
 	{ name: 'Song sheet (G-10)', file: 'src/lib/client/song/SongSheet.svelte', state: 'held', turn: placed },
-	{ name: 'Surprise me', file: 'src/lib/client/surprise/SurpriseSheet.svelte', state: 'held', turn: placed },
+	// The sheet and the canvas's pick in place share SurprisePicker's AddSong.
+	{ name: 'Surprise me', file: 'src/lib/client/surprise/picker.svelte.ts', state: 'held', turn: placed },
 	{ name: "The line's grabs", file: 'src/lib/client/drawer/PartyLine.svelte', state: 'ready', turn: heldTurn }
 ] as const;
 

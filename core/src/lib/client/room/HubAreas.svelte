@@ -94,7 +94,7 @@
 			setTimeout(() => openSheet('', 'feature-crate'));
 	});
 	// H-09's parity pairs: End the night's confirm, the moments' one confirm row.
-	pressOnLoad('confirm-endnight', '[data-region="room-moments"] button[aria-haspopup="dialog"]', () => party.room);
+	pressOnLoad('confirm-endnight', '[data-region="room-moments"] button[data-ask]', () => party.room);
 	// G-36 §8's admin door, as from Help, over this page (RoomShell mounts it); the row's value is the admin (R5-49).
 	function onDoorRow(e: MouseEvent): void {
 		e.preventDefault();

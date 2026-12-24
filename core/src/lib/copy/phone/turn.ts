@@ -77,6 +77,13 @@ export const turn = {
 		// ENC-NGNOW-002: Now's row says Key and Guide; locked, it names whose controls they are (now-locked).
 		guideShort: 'Guide',
 		lockedBy: (host: string) => `${host}'s controls`,
+		// NEW-02 (ENC-NGBE-010): the Range row, "G#3–C5", and the open bar's span.
+		range: 'Range',
+		rangeValue: (low: string, high: string) => `${low}–${high}`,
+		rangeAria: (low: string, high: string) => `Range ${low} to ${high}`,
+		octaves: (n: number) => `${n} oct`,
+		// The open bar's band word is drawn; a screen reader hears it before the span.
+		rangeBand: (band: string) => `${band}, `,
 		// R5-36: the (i) popover's sentence on Guide voice.
 		guideHint: 'The singer, quietly underneath you.',
 		remember: (title: string) => `We'll use these next time you sing ${title}.`,

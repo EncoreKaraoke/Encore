@@ -31,8 +31,9 @@ test.describe('previewed', () => {
 		await handle(page).click();
 		await expect(page).toHaveURL(/\/line$/);
 		await expect(page.getByRole('dialog')).toBeVisible();
-		// The drawer covers the bar on a phone (G-19 §5) and the nav stays lit on the page beneath.
-		await expect(page.locator('nav[aria-label="Main"] [aria-current="page"]')).toHaveText('Playlists');
+		// The drawer covers the bar on a phone (G-19 §5) and the nav stays lit on the page beneath: Playlists lives
+		// under You (ENC-NGSH-001).
+		await expect(page.locator('nav[aria-label="Main"] [aria-current="page"]')).toHaveText('You');
 		await page.goBack();
 		await expect(page).toHaveURL(/\/playlists$/);
 		await expect(page.getByRole('dialog')).toHaveCount(0);

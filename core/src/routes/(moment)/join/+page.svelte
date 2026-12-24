@@ -164,7 +164,7 @@
 		display: flex;
 		width: 100%;
 	}
-	/* §3: the column; 1.3 phone columns at most from the tablet up, centred both ways from wide. */
+	/* §3: the column; on the canvas the solo page's (ENC-NGW-011), 32rem with its insets outside, centred both ways. */
 	.col {
 		box-sizing: border-box;
 		display: flex;
@@ -175,14 +175,8 @@
 	}
 	@media (min-width: 37.5em) {
 		.col {
-			/* The prototype's `--colw` is the content's width, so the column adds its own insets to it. */
-			max-width: calc(var(--enc-size-phone) * 1.3 + var(--enc-space-base) * 2);
-			margin-inline: auto;
-		}
-	}
-	@media (min-width: 64em) {
-		.col {
-			margin-block: auto;
+			max-width: calc(32rem + var(--enc-space-base) * 2);
+			margin: auto;
 		}
 		.go {
 			margin-top: 0;

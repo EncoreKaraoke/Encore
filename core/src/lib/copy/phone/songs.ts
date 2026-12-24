@@ -192,7 +192,6 @@ export const search = {
 		offline: 'From online'
 	},
 	looking: 'Looking…',
-	offlineOnline: 'Paused',
 	empty: {
 		title: (q: string) => `No match for “${q}”`,
 		body: "Try the artist's name, or a crate."
@@ -200,7 +199,6 @@ export const search = {
 	// ── G-06 Search (§8) ──
 	recent: 'Recent',
 	tonight: 'Searched tonight',
-	tryCrate: 'Or try a crate:',
 	// ── ENC-NGSR-001 · the hero's crates and Keywords (search.md §5, §6; NG-040) ──
 	inCrate: 'In a crate',
 	keywords: 'Keywords',

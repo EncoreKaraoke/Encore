@@ -233,7 +233,7 @@ function roomHooks(app: HubApp, perFrame: HubDepsPerFrame): HubDeps {
 		},
 		onKeyChanged: (entryId) => app.nights.keyChanged(entryId),
 		onTurnEnded: (entry, end, endedWith) => {
-			recordTurn(app, entry, end, endedWith);
+			const cheers = recordTurn(app, entry, end, endedWith);
 			// The hand-off's memory goes back with a command that throws, as its rows do (#5740).
 			const lastSong = app.lastSong;
 			app.state.onRollback(() => (app.lastSong = lastSong));
@@ -250,7 +250,9 @@ function roomHooks(app: HubApp, perFrame: HubDepsPerFrame): HubDeps {
 					...(partnerId && { partner: { singerId: partnerId } }),
 					// R4C-11: only a song sung to its end says "Nice one".
 					skipped: end !== 'finished',
-					endedAt: new Date(app.now()).toISOString()
+					endedAt: new Date(app.now()).toISOString(),
+					// NEW-08 (AT-CH-03): the song's cheer total reaches the TV with the turn's end, for Between's burst.
+					...(cheers > 0 && { cheers })
 				};
 			if (end === 'failed') app.outbox.songFailed({ singerId: entry.singerId });
 			// D-39: One more song's turn just ended, so the night ends now.
