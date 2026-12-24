@@ -61,7 +61,7 @@
 	}
 	const myName = $derived((meId && party.people.get(meId)?.firstName) || t.state.someone);
 	// C-11's parity pair (`?state=confirm-rmguest`): Remove from the room's confirm, the actions' one confirm row.
-	pressOnLoad('confirm-rmguest', '[data-region="person-actions"] button[aria-haspopup="dialog"]', () => live);
+	pressOnLoad('confirm-rmguest', '[data-region="person-actions"] button[data-ask]', () => live);
 
 	// §6: leaving after a removal goes back to C-10 when that is the page before, else replaces this entry with it.
 	let cameFrom: string | null = null;

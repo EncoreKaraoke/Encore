@@ -10,21 +10,24 @@
 	import { durations } from '$lib/design/tokens';
 	import { whenToastNeeded } from '$lib/ui/toast';
 	import toasterUrl from 'virtual:enc-toaster-url';
-	import { toasterPlace, type ToasterPlace } from './place';
+	import { toasterPlace, type ToasterAt, type ToasterPlace } from './place';
 	import { dismiss, liveToast } from './toast';
 	import EncToast from './EncToast.svelte';
 	import { passModalFocus } from './modal-pass';
 	import { heldSheets } from '../sheet/back-hold';
+	import { MediaQuery } from 'svelte/reactivity';
+	import { CANVAS_QUERY } from '../layout-queries';
 	import { viewport } from '../viewport.svelte';
 	import { kitWords } from '../kit-words';
 
-	let { at = 'dock' }: { at?: 'dock' | 'top' } = $props();
+	let { at = 'dock' }: { at?: ToasterAt } = $props();
 	const words = kitWords().toast;
 
 	// A sheet is up when it is on a history entry (`page.state.sheet`) or is a confirm or event sheet with none (AR-34).
-	const now = $derived(
-		toasterPlace(at, !!page.state.drawer, viewport.size === 'wide', !!page.state.sheet || heldSheets.open)
-	);
+	// Wide is the shell's own: (client)'s canvas from 37.5em (ENC-NGW-002), the admin's wide layout from 64em.
+	const canvas = new MediaQuery(CANVAS_QUERY, false);
+	const wide = $derived(at === 'canvas' ? canvas.current : viewport.size === 'wide');
+	const now = $derived(toasterPlace(at, !!page.state.drawer, wide, !!page.state.sheet || heldSheets.open));
 	// A toast keeps the place it was shown in until it goes, so a sheet closing under it doesn't move it (#2793).
 	let held = $state<ToasterPlace | null>(null);
 	$effect.pre(() => {

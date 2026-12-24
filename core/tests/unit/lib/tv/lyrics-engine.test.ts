@@ -360,6 +360,28 @@ test('DL-BLD-197: in the outro the engine moves past the last line and counts to
 	expect([seen, counts]).toEqual([[1, 2], [32]]);
 });
 
+test('#6086: at the song’s end the outro holds, and no line is lit again before T-03', async () => {
+	const lines = buildLines(doc(line(1, 'a', 'b'), line(10, 'c', 'd')), false);
+	const clock = { pos: 12, playing: true, songSec: () => clock.pos };
+	const seen: number[] = [];
+	const engine = createLyricsEngine({ clock, lines, durationSec: 44, onLine: (i) => seen.push(i), onCount: () => {} });
+	engine.resync();
+	// The song ends: the clock stops at its end, then reads past it.
+	clock.playing = false;
+	for (const pos of [44, 44.2]) {
+		clock.pos = pos;
+		engine.resync();
+	}
+	await reported();
+	expect(seen).toEqual([2]);
+	// A seek back into the last line still lights it.
+	clock.pos = 10.5;
+	engine.resync();
+	await reported();
+	engine.destroy();
+	expect(seen).toEqual([2, 1]);
+});
+
 test('the engine: the line moves once per line, the clock starts each pair, and only real drift is corrected', async () => {
 	const lines = buildLines(doc(line(1, 'a', 'b'), line(10, 'c', 'd')), false);
 	const clock = { pos: 0, playing: true, songSec: () => clock.pos };

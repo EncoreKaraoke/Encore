@@ -53,6 +53,16 @@ test.describe('previewed', () => {
 			] as const) {
 				await page.setViewportSize({ width, height });
 				await page.goto(`/you?state=confirm-${exit}`);
+				if (width >= 600) {
+					// The canvas asks in the row, focus on Cancel (ENC-NGW-002, AT-W-05).
+					const pair = page.locator('[data-region="confirm-pair"]');
+					await expect(pair).toContainText(EXITS[exit].title);
+					await expect(pair.locator('[data-cancel]')).toBeFocused();
+					if (width === 1280) await shot(page, `${exit}-w1280`);
+					const opts = width >= 1024 ? { encoreAllowed: ['Encore'] } : {};
+					expect(await quality(page, opts), `${exit} at ${width}`).toEqual([]);
+					continue;
+				}
 				const sheet = page.locator(CONFIRM);
 				await expect(sheet.getByRole('heading', { name: EXITS[exit].title })).toBeFocused();
 				await expect(sheet).toContainText(EXITS[exit].body);
@@ -62,9 +72,7 @@ test.describe('previewed', () => {
 					await shot(page, `${exit}-p320`);
 				}
 				if (width === 390) await shot(page, `${exit}-p390`);
-				if (width === 1280) await shot(page, `${exit}-w1280`);
-				const opts = width >= 1024 ? { encoreAllowed: ['Encore'] } : {};
-				expect(await quality(page, opts), `${exit} at ${width}`).toEqual([]);
+				expect(await quality(page), `${exit} at ${width}`).toEqual([]);
 			}
 	});
 

@@ -155,6 +155,27 @@ test('no upgrade is queued when no connected worker can run it (#6071)', () => {
 	expect(r.queued).toEqual(['align']);
 });
 
+test('the skipped upgrade is queued once a worker that can run it connects (#6077)', () => {
+	const h = harness({});
+	const join = (workerId: string, capabilities: string[]) =>
+		h.hub.handle({ type: 'worker:hello', workerId, capabilities, concurrency: 1, version: '1' });
+	const upgrades = () =>
+		h.jobs.listByStatus('queued', 'assigned', 'running').filter((j) => j.jobType === 'stems-upgrade');
+	const job = h.jobs.enqueue('m1', 'stems', 7, T0);
+	join('w1', ['stems', 'align']);
+	h.hub.handle({ type: 'job:accept', workerId: 'w1', jobId: job.id });
+	h.hub.handle(complete('w1', job.id));
+	expect(upgrades()).toEqual([]);
+	// Another worker without the upgrade's capability changes nothing; one with it gets the upgrade.
+	join('w2', ['stems']);
+	expect(upgrades()).toEqual([]);
+	join('w3', LINUX);
+	expect(upgrades().map((j) => [j.mediaId, j.priority])).toEqual([['m1', 7]]);
+	// Queued once: a later hello does not queue it again.
+	join('w4', LINUX);
+	expect(upgrades()).toHaveLength(1);
+});
+
 test("a Mac worker's own stems model override keeps it off melband", () => {
 	const r = separate(MAC, { w1: { overrides: { stems: { model: 'htdemucs' } }, off: [] } });
 	expect([r.params.engine, r.params.model]).toEqual(['demucs', 'htdemucs']);

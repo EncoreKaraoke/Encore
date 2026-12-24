@@ -3,7 +3,8 @@
 
 import type { Song } from '../../contract/state';
 import { signColourOf } from '../../contract/sign-colour';
-import type { MeNights, NightRecap, NightSummary, TonightRecap } from '../../contract/nights';
+import type { MeNights, MeSongs, MeStats, NightRecap, NightSummary, TonightRecap } from '../../contract/nights';
+import { rememberedFor } from '../songs/remembered';
 import type { PersonRef } from '../../contract/roles';
 import { en } from '../../copy/en';
 import type { NightsDeps } from './deps';
@@ -103,12 +104,37 @@ function summaryOf(app: NightsDeps, g: NightGroup, tz: string | null): NightSumm
  *  person even without the device cookie, as recording does (`recordTurn`). */
 export function meNights(app: NightsDeps, me: StoredSinger, owner: HistoryOwner, tz: string | null): MeNights {
 	const keep = app.nights.isRecording([me.id, me.personId]);
-	const nights = keep
-		? byNight(app.nights.historyOf(owner, app.now()))
-				.sort((a, b) => b.night.startedAt - a.night.startedAt)
-				.map((g) => summaryOf(app, g, tz))
-		: [];
+	const nights = byNight(keptHistory(app, me, owner))
+		.sort((a, b) => b.night.startedAt - a.night.startedAt)
+		.map((g) => summaryOf(app, g, tz));
 	return { keep, count: nights.length, nights };
+}
+
+/** The rows Your nights is built from: ended nights, sung, and none with Keep off. */
+function keptHistory(app: NightsDeps, me: StoredSinger, owner: HistoryOwner) {
+	return app.nights.isRecording([me.id, me.personId]) ? app.nights.historyOf(owner, app.now()) : [];
+}
+
+/** `GET /api/me/songs` (NEW-05): Sung before, the latest first, each with the key and guide an add would use. */
+export function meSongs(app: NightsDeps, me: StoredSinger, owner: HistoryOwner): MeSongs {
+	const last = new Map<string, number>();
+	for (const { p } of keptHistory(app, me, owner)) last.set(p.mediaId, Math.max(last.get(p.mediaId) ?? 0, p.endedAt));
+	const at = rememberedFor(app, owner);
+	return {
+		songs: [...last]
+			.sort((a, b) => b[1] - a[1])
+			.map(([id, lastSungAt]) => ({ song: songFor(app, id), lastSungAt, ...at(id) }))
+	};
+}
+
+/** `GET /api/me/stats` (NEW-06): the totals of the same rows Your nights lists, so the two never disagree. */
+export function meStats(app: NightsDeps, me: StoredSinger, owner: HistoryOwner): MeStats {
+	const rows = keptHistory(app, me, owner);
+	return {
+		songs: rows.length,
+		nights: new Set(rows.map(({ n }) => n.id)).size,
+		cheers: rows.reduce((sum, { p }) => sum + p.cheers, 0)
+	};
 }
 
 /** `GET /api/me/nights/{id}`, or null when the owner sang nothing in that ended night (404). */

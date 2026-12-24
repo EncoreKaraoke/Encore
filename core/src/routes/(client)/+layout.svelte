@@ -229,7 +229,7 @@
 {#snippet room()}<PartyRoom />{/snippet}
 {#snippet deck()}<PartyDeck />{/snippet}
 
-<EncShell toaster="dock">
+<EncShell toaster="canvas">
 	<!-- S-09: while the box is starting (the layout's load, or the socket's answer mid-session: AT-11), the waiting
 	  screen in the page's place, with no Now bar or drawer. -->
 	{#if data.starting || party.starting}
