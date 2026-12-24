@@ -135,7 +135,12 @@ test('ENC-NGW-007: under 37.5em Search keeps its own row and the phone copy', as
 	await page.setViewportSize({ width: 599, height: 900 });
 	await page.goto('/search');
 	await expect(page.locator(`${SEARCH} [data-region="search-bar"] input`)).toBeFocused({ timeout: 10_000 });
-	await expect(page.locator('[data-region="search-suggest"] h2')).toHaveText([en.search.recent, en.search.tonight]);
+	// ENC-NGSR-001: the phone's Keywords follow (Sung before, for Sam who's joined).
+	await expect(page.locator('[data-region="search-suggest"] h2')).toHaveText([
+		en.search.recent,
+		en.search.tonight,
+		en.search.keywords
+	]);
 });
 
 // The states at wide.md's two shot sizes, against baselines, so a drift fails here. WIDE_SEARCH_SHOTS=<dir> also writes
