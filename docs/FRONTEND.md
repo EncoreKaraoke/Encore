@@ -1552,9 +1552,12 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
 - **Cheers on Now** (ENC-NGNOW-006 #5908, ENC-NGBE-009 #5934, NEW-01): on someone else's song, `CheersRow` in place
   of the accordion. It shows your last 4 different cheers, newest first (the server's `me.recentCheers`, `cheerRow`),
   seeded with Clap, Love, On fire and Star, then ⋯. One tap sends (`sendCheer`), a halo flashes on the pressed one,
-  and the toast says "Sent: Love". The cooldown is the accordion's. ⋯ pushes `/now/cheers`, the Cheers picker
-  (`CheersPicker`, no dock): the five built-ins, the twelve emoji with a search by word (`searchEmoji`; a typed
-  emoji is offered too), and "Stickers · coming later". A send returns to Now. The drawer keeps the accordion.
+  and the toast says "Sent: Love". As in the accordion, the room's latest reaction pulses its tile once (⋯ when it
+  isn't in the row). The cooldown is the accordion's, one per page, the picker's included. ⋯ pushes `/now/cheers`,
+  the Cheers picker (`CheersPicker`, no dock): the five built-ins, the twelve emoji with a search by word
+  (`searchEmoji`; a typed emoji is offered too), and "Stickers · coming later". A send returns to Now, and so does
+  the picker itself when you can't cheer online (your own song, the intro, cheers off); offline its buttons stay,
+  disabled. The drawer keeps the accordion.
 - **The first-time hint** (`hintOf`): after your first Add, on a browsing page (home, search, crates, a shelf), once
   per phone, "Pull up for the line" while you're in it, else "Pull up for what's playing"; again once if the drawer
   is still unopened 3 songs later. It is remembered in `device.seenHints` the moment it shows (AT-17), stays up 8 s,
