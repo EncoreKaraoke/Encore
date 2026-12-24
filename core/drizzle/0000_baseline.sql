@@ -46,14 +46,15 @@ CREATE INDEX `crates_room_live_idx` ON `crates` (`room_id`,`deleted_at`);--> sta
 CREATE TABLE `global_settings` (
 	`id` text PRIMARY KEY DEFAULT 'singleton' NOT NULL,
 	`join_origin` text DEFAULT '' NOT NULL,
-	`max_processes_per_singer` integer DEFAULT 3 NOT NULL,
+	`max_processes_per_singer` integer DEFAULT 10 NOT NULL,
 	`max_phones` integer DEFAULT 20 NOT NULL,
 	`save_music_videos` integer DEFAULT false NOT NULL,
 	`banned_songs` text,
 	`shame_phrases` text,
 	`builtin_ban_allowed` integer DEFAULT false NOT NULL,
 	`tv_extras` text,
-	`proxy_origin` text DEFAULT '' NOT NULL
+	`proxy_origin` text DEFAULT '' NOT NULL,
+	`lists_on` text
 );
 --> statement-breakpoint
 CREATE TABLE `held_completions` (
@@ -562,7 +563,7 @@ CREATE TABLE `room_settings` (
 	`who_can_skip` text DEFAULT 'everyone' NOT NULL,
 	`auto_start_sec` integer DEFAULT 5 NOT NULL,
 	`call_wait_sec` integer DEFAULT 5 NOT NULL,
-	`songs_per_guest` integer DEFAULT 3,
+	`songs_per_guest` integer DEFAULT 10,
 	`audio_output` text DEFAULT 'tv' NOT NULL,
 	`phase_peak_at` integer DEFAULT 1320 NOT NULL,
 	`phase_late_at` integer DEFAULT 1470 NOT NULL,
@@ -618,6 +619,15 @@ CREATE TABLE `song_prefs` (
 --> statement-breakpoint
 CREATE UNIQUE INDEX `song_prefs_singer_idx` ON `song_prefs` (`singer_id`,`media_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `song_prefs_person_idx` ON `song_prefs` (`person_id`,`media_id`);--> statement-breakpoint
+CREATE TABLE `track_matches` (
+	`track_key` text PRIMARY KEY NOT NULL,
+	`state` text NOT NULL,
+	`source` text,
+	`source_ref` text,
+	`matched_at` integer NOT NULL
+);
+--> statement-breakpoint
+CREATE INDEX `track_matches_matched_at_idx` ON `track_matches` (`matched_at`);--> statement-breakpoint
 CREATE TABLE `workers` (
 	`id` text PRIMARY KEY NOT NULL,
 	`name` text NOT NULL,

@@ -1,4 +1,4 @@
-<!-- A-16 Song-making rules (#2094): songs one singer can have being made at once, the most phones in one party (D-18),
+<!-- A-16 Song-making rules (#2094): Processing at once (songs one singer can have being made), the most phones in one party (D-18),
   better copies later (the profile's `stems.autoUpgrade`, shared with A-09) and re-making old songs in bulk. Each change
   saves on its own (C-SET-01) through `PUT /api/admin/rules`; the bulk re-make asks first with the server's count. -->
 <script module lang="ts">
@@ -17,6 +17,7 @@
 	import { adminRequest } from '$lib/admin/api';
 	import { adminStore as s } from '$lib/admin/store.svelte';
 	import { bulkRow, canTakeRemakes } from '$lib/admin/rules';
+	import { NO_LIMIT_STEP, boxFromStep, boxSteps } from '$lib/settings-limits';
 	import { showCode } from '$lib/components/enc/qr/qr';
 	import AdminPage from '$lib/admin/parts/AdminPage.svelte';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
@@ -105,20 +106,23 @@
 		</div>
 	{:else}
 		{@const rl = rules}
+		{@const steps = boxSteps(rl.perSinger, rl.floor)}
+		{@const held =
+			steps.value > steps.min ? undefined : rl.floor === null ? r.picking.heldOpen : r.picking.atLeast(steps.min)}
 		<SettingsGroup title={r.picking.title}>
+			<!-- NG-073: 1 to 20, then No limit; NG-071 (5): never below the room's Songs in queue. -->
 			<SettingsRow
 				label={r.picking.label}
-				helper={r.picking.help}
+				helper={held ?? r.picking.help}
 				disabledReason={s.offReason}
 				control={{
 					kind: 'stepper',
-					value: rl.perSinger,
-					min: 0,
-					max: 20,
-					format: (n) => (n === 0 ? r.picking.noLimit : String(n)),
+					...steps,
+					format: (n) => (n === NO_LIMIT_STEP ? r.picking.noLimit : String(n)),
 					decLabel: r.fewer,
 					incLabel: r.more,
-					onchange: (v) => put({ perSinger: v })
+					...(held ? { minReason: held } : {}),
+					onchange: (v) => put({ perSinger: boxFromStep(v) })
 				}}
 			/>
 		</SettingsGroup>

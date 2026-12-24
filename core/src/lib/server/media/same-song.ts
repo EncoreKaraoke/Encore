@@ -24,13 +24,13 @@ export function songKey(s: string): string {
 }
 
 /** A parsed title, or the raw one after an uploader's "Artist - " prefix. */
-function titleOf(m: Media): string {
+export function titleOf(m: Media): string {
 	if (m.titleCanonical) return m.titleCanonical;
 	const dash = m.title.indexOf(' - ');
 	return dash > 0 ? m.title.slice(dash + 3) : m.title;
 }
 
-function artistOf(m: Media): string | null {
+export function artistOf(m: Media): string | null {
 	if (m.artistCanonical) return m.artistCanonical;
 	const dash = m.title.indexOf(' - ');
 	return dash > 0 ? m.title.slice(0, dash) : null;

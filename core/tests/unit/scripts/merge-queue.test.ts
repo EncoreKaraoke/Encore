@@ -13,11 +13,29 @@ const load = (file: string) =>
 const flat = (s: string) => s.replace(/\s+/g, ' ').trim();
 const needs = (job: Job) => [job.needs ?? []].flat();
 
-// Adding a job here is a decision that the queue waits for it.
+// Adding a job here is a decision that the queue waits for it. #6175: flow-select and core-flow too, for the flow
+// specs a group's diff reaches (tested below).
 const QUEUE = [
-	{ file: 'ci.yml', gate: 'core-gate', fast: ['changes', 'core', 'core-lint', 'css-baseline', 'tv-bundle'] },
+	{
+		file: 'ci.yml',
+		gate: 'core-gate',
+		fast: ['changes', 'core', 'core-lint', 'css-baseline', 'tv-bundle', 'flow-select', 'core-flow']
+	},
 	{ file: 'ci-worker.yml', gate: 'worker-gate', fast: ['changes', 'worker'] }
 ];
+
+test('ci.yml: a queue group runs flow-select against its base, and core-flow on what it picks (#6175)', () => {
+	const wf = load('ci.yml');
+	expect(flat(wf.jobs.changes!.outputs!.flowreach!)).toBe(
+		"${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && steps.filter.outputs.core || 'false' }}"
+	);
+	for (const name of ['flow-select', 'core-flow'])
+		expect(wf.jobs[name]!.if, name).toContain("needs.changes.outputs.flowreach == 'true'");
+	const select = wf.jobs['flow-select']!.steps!.find((s) => (s as { id?: string }).id === 'select')!;
+	expect(select.run).toContain('node scripts/flow-select.mjs "$BASE"');
+	const env = (select as { env?: Record<string, string> }).env!;
+	expect(env.BASE).toContain('github.event.merge_group.base_sha');
+});
 
 for (const { file, gate, fast } of QUEUE) {
 	test(`${file}: ${gate} runs on merge_group, and every job it needs is fast or skipped there`, () => {

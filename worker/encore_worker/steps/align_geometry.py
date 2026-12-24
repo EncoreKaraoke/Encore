@@ -240,6 +240,8 @@ class _Ladder:
     repair_windows: dict[int, tuple[float, float]] = field(default_factory=dict)
     #: `_speech_mass` over the blind decode's own lines, per emission matrix: what singing reads as there.
     sung_mass: dict[int, float | None] = field(default_factory=dict)
+    #: Lines `lost` takes out of the document: their claim is unsung and their decode ran past it.
+    untimed: set[int] = field(default_factory=set)
     #: Every MAPPED claim onset, in time order: the ceiling `claim_run`'s hold-open may not widen past
     #: (the next one after the cue's own start). In TIME order rather than by line index, because a sheet
     #: may stamp its lines out of order and the question here is which cue comes next in the audio.
@@ -428,7 +430,8 @@ class _Ladder:
                 and "band-late-kept" not in experiments
                 and self.skipped_opening(index, fixed, window, out, generated.lines)
             )
-            if not (unheard or late):
+            lost = not (unheard or late) and self.lost(fixed, window)
+            if not (unheard or late or lost):
                 continue
             if off_clock:
                 # The re-decode's timing stays, whatever it heard: it is at least measured on THIS
@@ -441,6 +444,11 @@ class _Ladder:
                     out[index] = opened
                     reopened.add(index)
                 continue
+            if lost:
+                # Untimed rather than the claim's span: adopting it (#6159's arm a) saved one line fewer. The
+                # decode stays for the trial clamp (`keep_ordered`); `without_untimed` takes it out.
+                self.untimed.add(index)
+                continue
             if "m5-adopt-floor" in experiments and not self.holds(fixed.text, window):
                 out.pop(index)
                 self.truncated.append(index)
@@ -451,8 +459,52 @@ class _Ladder:
                 adopted.add(index)
         return out, adopted, reopened
 
+    def lost(self, line: Line, window: tuple[float, float]) -> bool:
+        """Did this re-decode leave its claim WHOLLY, more than `_REOPEN_MAX_SEC` on, because nothing is
+        sung there? The model hears no speech over the claim, so the forced path ran on to the next line's
+        onset (never-be-alone's '(Ooh!)' lines, #6159). Such a line is left untimed; `lost-kept` keeps its
+        decode, as before (docs/arch/04-alignment.md §4)."""
+        if "lost-kept" in self.experiments or line.start < window[1]:
+            return False  # a decode inside its own claim found the line there: a merged cue, not a lost one
+        return line.start - window[0] > _REOPEN_MAX_SEC and not self.heard(self.emissions, line, window)
+
+    def keep_ordered(self, clamped: Generated) -> None:
+        """Keep timed every `lost` line out of order in `clamped`, the document as `decide` would read it with
+        them: untimed, it would hide the one start that degrades its attempt (wc-hi-tumhiho [32])."""
+        self.untimed = {
+            line.index
+            for line in clamped.lines
+            if line.index in self.untimed and not _breaks_order(line, clamped.lines)
+        }
+
+    def without_untimed(self, generated: Generated, repairs: list[str]) -> Generated:
+        """`generated` less the lines `lost` left untimed, said on the trail; the identity otherwise."""
+        from encore_worker.domain.lyrics.generate import Generated  # noqa: PLC0415
+
+        if not self.untimed:
+            return generated
+        for index in self.untimed:
+            self.provenance.pop(index, None)
+        repairs.append(
+            "left untimed, their claim unsung and their decode run past it: "
+            + " ".join(f"[{i}]" for i in sorted(self.untimed))
+        )
+        lines = tuple(line for line in generated.lines if line.index not in self.untimed)
+        return Generated(lines=lines, language=generated.language)
+
     def mix_kept(self, index: int) -> bool:
         """`l1-mix-kept`: is this a line R4 timed on the MIX, which R1 / R2 then leave alone? Their decode
         is the stem's, where R4 found nothing to hear. Default: they may re-decode it. The exhibit is in
         docs/benchmarks/forced-alignment/LOG.md, "The adoption guard's exhibit"."""
         return "l1-mix-kept" in self.experiments and self.provenance.get(index) == _Source.MIX
+
+
+def _breaks_order(line: Line, lines: Sequence[Line]) -> bool:
+    """Does `line` put word starts out of order among `lines`? Untiming it would then hide the
+    incoherence that degrades its attempt to line sync (wc-hi-tumhiho [32], #6159)."""
+
+    def backwards(kept: Sequence[Line]) -> int:
+        starts = [word.start for each in sorted(kept, key=lambda each: each.index) for word in each.words]
+        return sum(1 for prev, nxt in zip(starts, starts[1:], strict=False) if nxt < prev)
+
+    return backwards(lines) > backwards([each for each in lines if each.index != line.index])

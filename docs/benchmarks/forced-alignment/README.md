@@ -31,6 +31,12 @@ aligner (`believer`, `bad-guy`, `tfr-chosen`, which lead their audio by more tha
 vocals never go quiet enough to measure) stay in the corpus but leave accuracy scoring, so the pooled numbers
 are read over **28 songs**. Each results file names them and why in `meta.accuracy_excluded`.
 
+**A sheet timed on another master is re-clocked, not dropped.** `scripts/reclock.py` fits an offset and a scale
+from the vocal stem alone (no decode) and records the map in the song's `source.json`. rap-god's LRCLIB sheet
+runs 0.23% fast against its upload (LOG.md, "rap-god: a sheet on another clock"). Its map is committed in
+`reclocks.json`: after a fresh truth build, `reclock.py rap-god --apply` writes it, so every host scores the
+same truth.
+
 **The harness drives the shipped code.** `scripts/e2e.py` runs the worker's own alignment over the corpus:
 
 - `--level generate`: the raw global decode alone, to tell a decoder change from a repair-ladder change.

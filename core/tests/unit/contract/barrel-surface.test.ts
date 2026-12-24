@@ -106,6 +106,10 @@ const EXPECTED = [
 	'MAX_PHONES_CEILING',
 	'MAX_PRESENCE_GRACE_MINUTES',
 	'MAX_PROCESSES_PER_SINGER_CEILING',
+	// NG-073, NG-071 (5): Songs in queue's range and its rule against Processing at once.
+	'SONGS_PER_GUEST_CEILING',
+	'isSongsPerGuest',
+	'queueOverCap',
 	'MAX_RETRIES',
 	'MEDIA_STAGES',
 	'METADATA_ONLY_SOURCES',
