@@ -2417,6 +2417,10 @@ the pure parts are `surprise.ts`, the card is the local `SurpriseCard.svelte`.
   Add anyway; for a song the box can't make, a disabled Can't add tonight described by the plate above it ("Can't be
   made tonight", "Try one of these"), then 3 ready alternatives (DL-OWN-20, #5415). The place line (`placeLine`) is your pick's server place and eta, else a preview from the
   shared `etaOf` (AR-12a).
+- **The box nearly full** (#6174; the TV's Between no longer says it, #6161): while `boxWarnings` carries `storage`,
+  a song Add would have the box make (not ready, not a can't-make) shows `box.storage.phone` under Add, or under Add
+  anyway at last call (`fullLineShown`). It is plain secondary text, with no plate or icon. Ready songs, your own pick and
+  Sing with don't show it. It clears with the warning. Phone and wide alike, as both are this sheet.
 - **The song already in the line under someone else** (#4515, `askableTurn`): the earliest such turn, with no duet
   on it and its singer here, makes the place line "Jo has it · 2nd" and the primary Sing with Jo (`duet.ask`; the
   sheet closes with "Asked Jo."). Add mine sits beside Save in Sing together's place. Not in swap mode, at last
