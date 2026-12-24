@@ -46,7 +46,10 @@ export const playlist = {
 		ideaChips: ['Go-tos', 'Warm-ups', 'With Priya', 'Big nights'],
 		goesIn: 'Goes in first',
 		create: 'Create playlist',
-		saveName: 'Save name'
+		saveName: 'Save name',
+		// ENC-NGSR-004: the Save page's own New playlist, in place under the lists.
+		field: 'Playlist name',
+		createSave: 'Create and save'
 	},
 	save: {
 		sub: (title: string, artist: string) => (artist ? `${title} · ${artist}` : title),

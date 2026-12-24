@@ -354,8 +354,23 @@
 					];
 		return [
 			...add,
-			{ label: t.turn.yours.save, icon: Heart, onselect: () => openSaveSheet(song.id) },
-			{ label: t.duet.who.label, icon: Duet, onselect: () => openDuetSheet(song.id, true) },
+			// ENC-NGSR-004: on the phone Save and Sing it with someone are pages the song pushes; the canvas keeps the sheets.
+			{
+				label: t.turn.yours.save,
+				icon: Heart,
+				onselect: () =>
+					canvas
+						? openSaveSheet(song.id)
+						: pushTo(resolve('/(client)/search/song/[mediaId]/save', { mediaId: song.id }))
+			},
+			{
+				label: t.duet.who.label,
+				icon: Duet,
+				onselect: () =>
+					canvas
+						? openDuetSheet(song.id, true)
+						: pushTo(resolve('/(client)/search/song/[mediaId]/duet', { mediaId: song.id }))
+			},
 			{ label: s.menu.artist(song.artist), icon: User, onselect: () => void pick(song.artist) },
 			{ label: t.song.page.report, icon: Alert, onselect: () => openReportHere(song.id), apart: true }
 		];

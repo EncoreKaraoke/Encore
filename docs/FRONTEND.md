@@ -2468,6 +2468,11 @@ its primary are `SongModel` (`model.svelte.ts`), which the phone's Song page sha
 C9's `ResponsiveSheet`, the pick row `WhoRow.svelte`, the rules in `duet.ts` (unit-tested) and the asker's toasts in
 `duet-toasts.svelte.ts`.
 
+- **The phone's page (ENC-NGSR-004):** on a phone, Search's ⋯ › Sing it with someone pushes `DuetPage.svelte` at
+  `/search/song/[mediaId]/duet`; the canvas keeps the sheet. Under Who with, each person is a flat `SettingsRow`
+  (name over "here now", an `action` row with a chevron), then the open call. One tap asks; once the ack lands the page
+  says "Invite sent to {name}" with Ask someone else, and the toast keeps its Undo. The song, the people and the ask
+  are `duet-state.svelte.ts`'s `DuetState`, shared with the sheet.
 - **Opening:** the Song sheet's Sing together (none in swap mode or for a song the box can't make) takes its entry at
   `/duet/{id}` (`openDuetSheet`), so Back returns to the page beneath. The drawer's invite banner, on top of The line
   when an invite waits on you, takes the drawer's entry at `/duet/{id}?invite={turnId}` (`openInviteSheet`). A cold
@@ -2814,6 +2819,13 @@ cold load never reopens it. G-12's New playlist opens it new, and G-13's Rename 
 layout when `page.state.sheet` is `save`. The song sheet's Save to playlist (or "Saved", once it's in a list, from
 D-36's `savedIn`) pushes it with `openSaveSheet`, so Back returns to the song sheet. A cold load of `/save/[mediaId]`
 renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes home.
+
+- **The phone's Save page (ENC-NGSR-004):** on a phone, Search's ⋯ › Save to a playlist pushes
+  `SavePage.svelte` at `/search/song/[mediaId]/save` (`EncPushPage`, headed by the song, `SongPushHead`); the canvas
+  keeps the sheet. Each list is a flat `SettingsRow` (name over count, a switch, `draft` so the row shows no Saving…).
+  New playlist opens the name field and Create and save in place, which makes the list with the song in it
+  (`SaveState.create`). The lists, ticks, Undo and offline queue are `save-state.svelte.ts`'s `SaveState`, shared
+  with the sheet.
 
 - **The sheet:** "Save to playlist" and "{title} · {artist}", then one `PlaylistTickRow` per list in `GET
 /api/me/playlists?songId=` order. Each row is a pressed button named "{name}, {count}", in a group "Your playlists",

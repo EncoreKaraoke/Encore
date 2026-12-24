@@ -17,6 +17,9 @@ test('AT-SH-01: the base path table, Room · Search · You', () => {
 		['/room/turns', 'room'],
 		['/room/people/p1', 'room'],
 		['/search', 'search'],
+		// A song's pages pushed from Search (ENC-NGSR-004) keep Search lit.
+		['/search/song/m1/save', 'search'],
+		['/search/song/m1/duet', 'search'],
 		['/you', 'you'],
 		// Playlists lives under You.
 		['/playlists', 'you'],
