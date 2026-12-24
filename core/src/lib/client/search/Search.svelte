@@ -20,6 +20,7 @@
 	import type { SongView } from '$lib/party/types';
 	import { AddSong } from '$lib/client/songs/add.svelte';
 	import { openSongSheet } from '$lib/client/shell/history.svelte';
+	import { pushTo } from '$lib/client/shell/push/push';
 	import { songViewOf } from '$lib/party/song-view';
 	import { Button } from '$lib/components/ui/button';
 	import { Spinner } from '$lib/components/ui/spinner';
@@ -102,6 +103,11 @@
 	function back() {
 		if (hasAppEntryBefore()) history.back();
 		else void goto(resolve('/'), { replaceState: true });
+	}
+	// ENC-NGSR-003 (AT-SR-07): a phone pushes the Song page in Search; the canvas keeps G-10's sheet.
+	function open(id: string): void {
+		if (canvas) openSongSheet(id);
+		else pushTo(resolve('/(client)/search/song/[mediaId]', { mediaId: id }));
 	}
 	// #5001: named for where it goes; history isn't there on the server, so it is read once mounted.
 	let backLabel = $state<string>(t.browse.back);
@@ -373,7 +379,7 @@
 					query={view.q}
 					added={c.added}
 					mine={c.mine}
-					onopen={(id) => openSongSheet(id)}
+					onopen={open}
 					onadd={() => {
 						songs.add(song);
 						run.keep();

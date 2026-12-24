@@ -11,7 +11,6 @@
 	import { t, mmss } from '$lib/copy';
 	import DotLine from '$lib/components/enc/DotLine.svelte';
 	import { party } from '$lib/party/store.svelte';
-	import type { Song, SongDetail } from '$lib/party/phone-view';
 	import { Button } from '$lib/components/ui/button';
 	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
@@ -27,9 +26,8 @@
 	import More from '$lib/components/enc/icons/More.svelte';
 	import Plus from '$lib/components/enc/icons/Plus.svelte';
 	import RowMenu from '$lib/components/enc/line-row/RowMenu.svelte';
-	import { songViewOf, tagsOf } from '$lib/party/song-view';
-	import { AddSong } from '$lib/client/songs/add.svelte';
-	import { swapIn, swapping } from '$lib/client/songs/swap.svelte';
+	import { songViewOf } from '$lib/party/song-view';
+	import { swapIn } from '$lib/client/songs/swap.svelte';
 	import Restart from '$lib/components/enc/icons/Restart.svelte';
 	import {
 		openDuetSheet,
@@ -41,33 +39,23 @@
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Heart from '$lib/components/enc/icons/Heart.svelte';
 	import Queue from '$lib/components/enc/icons/Queue.svelte';
-	import { playheadSec } from '$lib/playhead';
-	import { placeLine, previewOf, primaryOf } from './song';
-	import { songDetail } from './detail';
-	import { SAVED_CHANGED } from '$lib/client/playlists/save';
-	import { askableTurn } from '$lib/client/duet/duet';
 	import { lineSpotOf } from '$lib/client/turn/waiting';
-	import { ops } from '$lib/client/shell/session';
+	import { SongModel } from './model.svelte';
 
 	let { id, onclose }: { id: string; onclose: () => void } = $props();
 
-	// The detail (D-36): saved-in, and for a song that can't be made its alternatives. `undefined` while on the way.
-	let detail = $state<SongDetail | null | undefined>(undefined);
-	$effect(() => {
-		const asked = id;
-		detail = undefined;
-		void load(asked);
-	});
-	async function load(asked: string): Promise<void> {
-		const res = await songDetail(asked);
-		if (asked === id) detail = res.ok ? res.data : null;
-	}
-	// G-15's Undo tapped after Done changes which lists hold the song: "Saved" reads again (G-15 §7).
-	$effect(() => {
-		const again = (e: Event) => (e as CustomEvent<string>).detail === id && void load(id);
-		addEventListener(SAVED_CHANGED, again);
-		return () => removeEventListener(SAVED_CHANGED, again);
-	});
+	const model = new SongModel(() => id);
+	const detail = $derived(model.detail);
+	const song = $derived(model.song);
+	const view = $derived(model.view);
+	const tags = $derived(model.tags);
+	const adder = model.adder;
+	const primary = $derived(model.primary);
+	const swapFor = $derived(model.swapFor);
+	const place = $derived(model.place);
+	const held = $derived(model.held);
+	const holder = $derived(model.holder);
+	const load = (asked: string) => model.load(asked);
 
 	// S-04: the sheet rises once its detail is in, or after 300 ms with its loading row, so a quick detail opens it at its
 	// loaded height and it never grows under the finger (#2666). Once up it stays up, an alternative's detail included.
@@ -77,24 +65,6 @@
 		if (detail !== undefined || late.current) risen = true;
 	});
 
-	// The store's copy wins while it has one (live `song.upsert`, §7); else the detail's.
-	$effect(() => party.hold([id]));
-	const song = $derived<Song | null>(
-		(() => {
-			const base = detail?.song ?? null;
-			const live = party.songs.get(id);
-			return base && live ? { ...base, state: live.state } : base;
-		})()
-	);
-	const view = $derived(song ? songViewOf(song) : null);
-	// R5-19: the cant plate says it, so the sheet draws no "Can't make tonight" tag above it.
-	const tags = $derived(
-		song
-			? tagsOf(song)
-					.filter((g) => g.label !== t.song.tag.cant)
-					.slice(0, 3)
-			: []
-	);
 	const TAG_ICONS = { clock: Clock, alert: AlertIcon, pause: Pause, duet: Duet } as const;
 	// R5-18: Report a lyrics problem waits in the head's ⋯ menu (C6 RowMenu), not in the body.
 	let menuOpen = $state(false);
@@ -105,61 +75,14 @@
 		moreBtn?.focus();
 	}
 
-	const adder = new AddSong();
-	const myPick = $derived.by(() => {
-		const turnId = party.myTurns.find((tid) => party.turns.get(tid)?.songId === id);
-		if (!turnId) return null;
-		const turn = party.turns.get(turnId);
-		return {
-			next: party.myTurns[0] === turnId,
-			...(turn?.place != null ? { place: turn.place } : {}),
-			...(turn?.etaMin != null ? { etaMin: turn.etaMin } : {})
-		};
-	});
-	const singing = $derived(
-		!!party.now && [party.now.singer, party.now.partner].some((p) => p?.singerId === party.me?.singerId)
-	);
-	const lineOf = (p: typeof party) => ({ lineOrder: p.lineOrder, turns: p.turns, songs: p.songs });
-	const nowAt = () => party.now && { ...party.now, positionSec: playheadSec(party.now, party.serverNow()) };
-	const facts = $derived(
-		song
-			? {
-					state: song.state,
-					pick: myPick,
-					busy: party.myTurns.length > 0 || singing,
-					lastCall: !!party.room?.lastCall,
-					left: party.lineOrder.length + (party.now ? 1 : 0),
-					preview: previewOf({ ...lineOf(party), now: nowAt() })
-				}
-			: null
-	);
-	const primary = $derived(facts ? primaryOf(facts) : null);
-	// G-21: while a pick is being swapped, a song you could add swaps in instead (not one you already have, nor a cant).
-	const swapFor = $derived(primary === 'add' || primary === 'late' ? swapping.at : null);
-	const place = $derived(facts ? placeLine(facts) : null);
-	// #4515: the song is already someone else's turn in the line, so Sing with them comes first and Add mine after. Not
-	// while you sing (core refuses the ask), nor in swap mode or at last call.
-	const held = $derived(
-		primary === 'add' && !swapFor && !singing
-			? askableTurn(party.lineOrder, party.turns, id, party.me?.singerId, (s) => !!party.people.get(s)?.here, party.now)
-			: null
-	);
-	const holder = $derived(held ? (party.personView(held.singer.singerId)?.firstName ?? t.state.someone) : '');
-
-	/** Sing with: asks to join their turn (`duet.ask`), and the sheet closes on it; their yes or no comes as a toast. */
+	/** Sing with: asks to join their turn (`duet.ask`), and the sheet closes on it. */
 	function ask(): void {
-		if (!held) return;
-		const name = holder;
-		ops()?.run({ op: 'duet.ask', turnId: held.id }, { message: t.toast.duet.asked(name) });
-		onclose();
+		if (model.ask()) onclose();
 	}
 
-	/** Add closes the sheet first; the toast follows on the ack (§6). A banned song's stays open: its refusal's popup
-	 *  opens over the sheet and closes back to this Add (D-49, G-06 §12). */
+	/** Add closes the sheet first; the toast follows on the ack (§6). A banned song's stays open (D-49). */
 	function add(): void {
-		if (!view) return;
-		adder.add(view);
-		if (!song?.banned) onclose();
+		if (model.add()) onclose();
 	}
 </script>
 
