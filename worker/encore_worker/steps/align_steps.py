@@ -41,12 +41,14 @@ from encore_worker.domain.lyrics import (
     margin,
     measure,
     parts,
+    tail,
     ttml,
     units,
 )
 from encore_worker.domain.lyrics.policy import Tier
 from encore_worker.domain.lyrics.report import Engine, TimingReport
 from encore_worker.host import log
+from encore_worker.steps import align_envelope
 from encore_worker.steps.align_claims import _claims_as_served
 from encore_worker.steps.align_core import Adapters, Reporter, progress_sink
 from encore_worker.steps.align_geometry import (
@@ -1020,6 +1022,7 @@ class AlignStepsImpl(TextSources, LineSyncEngine, WindowedEngine, RepairSteps):
         # silence. Before the end post-pass, so a moved word's end is then held from where it now sits.
         # `lead-raw` is the CONTROL. Any other verdict leaves the document untouched and the trail unchanged.
         lead_note = ""
+        raw_starts: list[float] = []
         if blind_verdict.verdict == rc.NO_CLAIMS:
             if "lead-raw" in experiments:
                 lead_note = "lead words: the raw decode's (lead-raw)"
@@ -1036,6 +1039,15 @@ class AlignStepsImpl(TextSources, LineSyncEngine, WindowedEngine, RepairSteps):
                     else f"lead words: none of {len(generated.lines)} stranded"
                 )
                 generated = kept
+            # Then a start on a borrowed tail (`tail.py`, #6069), off the same stem envelope, so the moved
+            # words' ends are held below. `onset-tail-off` is the CONTROL.
+            raw_starts = [line.start for line in generated.lines]
+            if on_stem and "onset-tail-off" not in experiments:
+                tails = tail.keep_tails(generated, env.tolist(), activity.HOP_SEC)
+                shifts = tail.moved_tails(generated, tails)
+                worst = f", worst +{shifts[-1]:.2f}s" if shifts else ""
+                lead_note += f"; tails: moved {len(shifts)}{worst}"
+                generated = tails
 
         # ── word ENDS, held through the singing (`domain/lyrics/ends.py`; docs/arch/04-alignment.md §10) ──
         # Walked forward while the target's envelope still calls it singing, and STARTS NEVER MOVE (XA-01).
@@ -1055,6 +1067,13 @@ class AlignStepsImpl(TextSources, LineSyncEngine, WindowedEngine, RepairSteps):
         )
         ends_note = _ends_why(generated, held, experiments, on_stem=on_stem)
         generated = held
+
+        # All-vocalise blocks (#6096, #6100), then quiet leads (#6101): claim-less decodes on a stem only.
+        if blind_verdict.verdict == rc.NO_CLAIMS and on_stem:
+            generated, after_note = align_envelope.after_ends(
+                generated, env.tolist(), activity.HOP_SEC, experiments, raw_starts
+            )
+            lead_note += after_note
 
         doc = generated.as_doc()
         amll_note = ""
