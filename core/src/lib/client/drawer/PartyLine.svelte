@@ -323,9 +323,10 @@
 		if (at >= 0) focusAfterRemoval(at);
 	}
 
-	/** ENC-NGNOW-005: on a phone your own song's title pushes Your song; the wide canvas keeps today's row. */
+	/** ENC-NGNOW-005: your own song's title pushes Your song; on the canvas, as a centre page (ENC-NGW-008, r6
+	 *  `spot-yoursong` from the Line's own row). */
 	const yours = (turn: TurnView) =>
-		!layout.canvas && turn.singer.id === meId && turn.status !== 'failed' && turn.status !== 'picking'
+		turn.singer.id === meId && turn.status !== 'failed' && turn.status !== 'picking'
 			? { href: resolve('/(client)/you/song/[turnId]', { turnId: turn.id }), label: t.turn.yours.open(turn.song.title) }
 			: undefined;
 

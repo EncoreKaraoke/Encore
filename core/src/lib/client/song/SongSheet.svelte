@@ -31,6 +31,7 @@
 	import Restart from '$lib/components/enc/icons/Restart.svelte';
 	import {
 		openDuetSheet,
+		openReport,
 		openSaveSheet,
 		openSongSheet,
 		sheetToDrawer,
@@ -40,6 +41,7 @@
 	import Heart from '$lib/components/enc/icons/Heart.svelte';
 	import Queue from '$lib/components/enc/icons/Queue.svelte';
 	import { lineSpotOf } from '$lib/client/turn/waiting';
+	import { layout } from '$lib/client/layout.svelte';
 	import { SongModel } from './model.svelte';
 
 	let { id, onclose }: { id: string; onclose: () => void } = $props();
@@ -130,7 +132,9 @@
 								{
 									label: t.song.report.open,
 									icon: AlertIcon,
-									onselect: () => swapSheet(`/song/${encodeURIComponent(id)}/report`, 'report', id)
+									// ENC-NGW-008: on the canvas Report is a centre page, and Back comes back to this sheet.
+									onselect: () =>
+										layout.canvas ? openReport(id) : swapSheet(`/song/${encodeURIComponent(id)}/report`, 'report', id)
 								}
 							]}
 							onclose={closeMenu}

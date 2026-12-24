@@ -5,7 +5,9 @@
 import { afterNavigate, beforeNavigate, goto, pushState, replaceState } from '$app/navigation';
 import { page } from '$app/state';
 import { closeNewest, closeOnShallowPop } from '$lib/components/enc/sheet/back-hold';
+import { resolve } from '$app/paths';
 import { layout } from '$lib/client/layout.svelte';
+import { pushTo } from '$lib/client/shell/push/push';
 import { focusPageHeading } from '$lib/components/enc/page-heading';
 import { markSheetMove } from '$lib/client/shell/sheet-move';
 import type { DrawerPart } from '$lib/client/drawer/snaps';
@@ -111,6 +113,14 @@ export function closeSheetTo(path: string): Promise<void> {
 
 /** G-24 §6: Report a lyrics problem over `/turn` for `song`, a shallow state with no URL of its own. */
 export const openReportHere = (song: string): void => pushState('', { sheet: 'report', song, ...keepSinging() });
+
+/** G-24 from the Song page or Now: on the canvas Report is a centre page of its own (ENC-NGW-008), pushed with its
+ *  URL; elsewhere the sheet over the screen, as `openReportHere`. */
+export function openReport(song: string, from?: 'now'): void {
+	if (!layout.canvas) return openReportHere(song);
+	const href = resolve('/(client)/song/[mediaId]/report', { mediaId: song });
+	pushTo(from ? `${href}?from=${from}` : href);
+}
 
 /** G-26: Key and guide over Singing for `turn`, a shallow state with no URL of its own. */
 export const openSoundHere = (turn: string): void => pushState('', { sheet: 'sound', turn, ...keepSinging() });

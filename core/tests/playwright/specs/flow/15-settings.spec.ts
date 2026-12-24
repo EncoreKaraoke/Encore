@@ -436,7 +436,8 @@ for (const size of SIZES)
 			const sheet = page.locator('[data-region="song-sheet"]');
 			await sheet.getByRole('button', { name: /^More for / }).click();
 			await sheet.getByRole('menuitem', { name: 'Report lyrics' }).click();
-			const report = page.locator('[data-region="report-sheet"]');
+			// ENC-NGW-008: on the canvas Report is a centre page.
+			const report = page.locator(size.width > 600 ? '[data-region="report-page"]' : '[data-region="report-sheet"]');
 			await expect(report).toBeVisible();
 			await report
 				.getByRole('radiogroup', { name: "What's wrong" })
