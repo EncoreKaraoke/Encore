@@ -10347,3 +10347,42 @@ the 500 ms window). The shipped form untimes before the real clamp:
 - #6113 set: wc-hi-tumhiho back at LINE_SYNC with main's document, byte for byte; wc-rap-lookatme the only song
   that changes against main (0 lines over 2 s). 65.59% within 500 ms, 531 lines over 2 s, the same 12 wrecks.
 
+## Claims this recording cannot hold (#6113) (2026-12-24)
+
+Of #6113's 12 wrecks, five are scored against a truth timed on **another cut** of the song (an extended mix, a
+radio edit, a different master). The engine follows the audio it was handed and the truth does not. From here on
+they are marked "truth timed on another cut" and left out of wreck counts, like believer and bad-guy:
+wc-edge-blueext, wc-edge-tomsdiner, wc-pt-aguas, amll-zh-juejiang, amll-zh-yue-haikuo. A guard that would catch
+such a sheet in the product is proposed in #6211.
+
+Of the other seven:
+- **Truth off-clock (audio backs the engine):** amll-hi-palpal, wc-rap-choppers, amll-hi-kalhonaaho.
+- **wc-hi-tumhiho:** the truth is on another master. The blind mode shows the same ramp against it (+0.46 s → +2.30 s), so the engine is not at fault.
+- **amll-ko-geojitmal:** a constant −2.21 s. There is no blind result and no silence before the first line, so it stays unresolved.
+- **wc-broken-extraedit and wc-vi-lactroi:** these share one cause. The sheet claims lines this recording cannot hold, and the decode is forced to place them anyway:
+  - extraedit stacks 6 inserted lines at 153.6 s with zero length;
+  - lactroi claims lines 50-53 at or past the audio's end (231 s).
+
+The rule (docs/arch/04-alignment.md §4) has two parts:
+- **Stacked:** a run of three or more lines claimed within 50 ms of one instant loses all but its last line before the never-sung rounds, and the active lines re-decode. A pair is left alone.
+- **Past the end:** a line claimed at or past the audio's end is binned from the published document after the ladder, with no re-decode. Binned before the decode, these lines broke lactroi (6 → 39 lines over 2 s), because the repeats they carried became unique anchors for the repeated-lines repair.
+
+Claim mode, CPU, against main on the groups the rule touches (broken, ko, lat2, edge: 34 songs):
+
+| song | main (lines, ±500, >2 s, >5 s) | this change |
+| --- | --- | --- |
+| wc-broken-extraedit | 37, 27, 7, 4 | 31, 31, 0, 0 (no longer a wreck) |
+| wc-vi-lactroi | 54, 9, 6, 5 | 50, 9, 2, 1 |
+| wc-edge-tomsdiner | 107, 2, 94, 82 | 103, 2, 91, 80 (another cut) |
+| wc-broken-doublechorus | 92, 92, 0, 0 line-sync | 83, 81, 0, 0 words |
+
+doublechorus writes its chorus lines 0-9 twice, the second copy unsung and stamped at 38.59 s. The rule bins
+exactly those 9 lines and keeps the last one, which frees the word document from the out-of-order start that made
+main fall back to line sync. Every other song in the 34 publishes main's document byte for byte. The remaining 32
+songs (hi, ja, lat1, rap, zh) match the earlier run and were not touched.
+
+- **#6113 set:** 522 → 508 lines over 2 s; 12 → 11 wrecks. That is 6 once the five another-cut truths are left out: palpal, choppers, kalhonaaho, tumhiho, geojitmal, lactroi.
+- **New lines over 2 s:** 0.
+- **core-28:** byte-identical to main on all 28 songs (96.77% within ±500 ms, 0 lines over 2 s).
+- **lactroi's worst line:** now line 47, an ad-lib whose truth cannot be checked.
+

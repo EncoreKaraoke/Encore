@@ -49,7 +49,7 @@ from encore_worker.domain.lyrics.policy import Tier
 from encore_worker.domain.lyrics.report import Engine, TimingReport
 from encore_worker.host import log
 from encore_worker.steps import align_envelope
-from encore_worker.steps.align_claims import _claims_as_served
+from encore_worker.steps.align_claims import _bin_stacked, _claims_as_served, _without_past_end
 from encore_worker.steps.align_core import Adapters, Reporter, progress_sink
 from encore_worker.steps.align_geometry import (
     _anchored_runs,
@@ -411,11 +411,12 @@ class AlignStepsImpl(TextSources, LineSyncEngine, WindowedEngine, RepairSteps):
                 f"{' over the stars the publisher bypasses' if star_b_arm else ''}, "
                 f"{len(exempt)} repeat(s) exempt: {len(dropped_skip_arcs)} line(s) bypassed"
             )
-            if dropped_skip_arcs:
-                after_arcs = await decode_active()
-                if after_arcs is None:
-                    return None
-                generated = after_arcs
+        # Lines stacked under one stamp bin like never-sung lines (docs/arch/04-alignment.md §4).
+        if _bin_stacked(claimed, line_texts_active, dropped_never_sung) or dropped_skip_arcs:
+            after_arcs = await decode_active()
+            if after_arcs is None:
+                return None
+            generated = after_arcs
 
         for _round in range(2):
             if len(generated.lines) < 4:
@@ -849,6 +850,7 @@ class AlignStepsImpl(TextSources, LineSyncEngine, WindowedEngine, RepairSteps):
         if ladder.untimed:  # order as `decide` would read it, lost lines in: the same clamp, on trial
             ladder.keep_ordered(clamp(generated, ordered=ordered)[0])
         generated = ladder.without_untimed(generated, repairs)
+        generated = _without_past_end(generated, claimed, req.audio.duration_sec, repairs)
         if repaired_all:
             generated, reverted, pulled_ends = clamp(generated, ordered=ordered)
         if pulled_ends:
