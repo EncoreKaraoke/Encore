@@ -43,8 +43,11 @@ test.describe('A song fails', () => {
 		for (const song of ['dont-stop', 'sweet-caroline', 'bohemian', 'livin']) await readySong(world, sam, song);
 		await tv.route(`**/*${dead.id}*`, (route) => route.fulfill({ status: 404, body: '' }));
 		await queueReady(sam, 'dont-stop');
-		// The TV can't load it: the band names whose song it was, and Sam's phone shows Song didn't play.
-		await expect(tv.locator(SEL.tvBandFailed)).toContainText("Sam's song couldn't play", { timeout: 30_000 });
+		// The TV can't load it: the header's Couldn't play names whose song it was (Singing's #6054, Between's #6052),
+		// and Sam's phone shows Song didn't play.
+		await expect(tv.locator(`${SEL.tvBandFailed}, ${SEL.tvHeaderFailed}`)).toContainText("Sam's song", {
+			timeout: 30_000
+		});
 		// From here, every `cmd` op Sam's phone sends, and the turns its socket is sent.
 		const turns: { id: string; songId: string }[][] = [];
 		sam.on('websocket', (ws) =>

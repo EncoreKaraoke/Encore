@@ -346,11 +346,13 @@
 	const plate = $derived(leaving ? settled.band : shownBand);
 	// The status line's words (#4756): each new band event is cleared and then said on the next frame, so a second
 	// band with the same sentence (a second skip by Sam) is read again. A rename while one is up changes its words
-	// in place, as the plate's chip does.
-	const bandSays = $derived(plate ? bandText(plate) : '');
+	// in place, as the plate's chip does. Where the header says the band instead (T-02, T-04), the line still reads it.
+	const said = $derived(leaving ? plate : band);
+	const bandSays = $derived(said ? bandText(said) : '');
 	const bandEvent = $derived(plate ? `${plate.kind}:${plate.at ?? ''}:${plate.by?.id ?? ''}` : '');
+	const saidEvent = $derived(said ? `${said.kind}:${said.at ?? ''}:${said.by?.id ?? ''}` : '');
 	const bandLine = statusLine(
-		() => bandEvent,
+		() => saidEvent,
 		() => bandSays
 	);
 	$effect(() => {

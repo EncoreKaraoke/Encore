@@ -15,10 +15,11 @@ import { t } from '$lib/copy/en-tv-screens';
 test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
 const tv = t.tv;
-const BAND = '[data-region="band"][data-band]';
 const TAG = 'main.scene[data-screen="T-04"] .tag';
 const PAUSED = 'main.scene[data-screen="T-04"] [data-tv-header][data-state="paused"]';
 const OFFLINE = 'main.scene[data-screen="T-04"] [data-tv-header][data-state="offline"]';
+/** Between's header in a state (#6052: T-06's band and T-16 fold into it, tv.md §1). */
+const BETWEEN = (state: string) => `main.scene[data-screen="T-02"] [data-tv-header][data-state="${state}"]`;
 // The address phones type (mDNS) is a hostname, not the app's name.
 const ADDRESS = /encore\.local/gi;
 
@@ -155,19 +156,15 @@ test.describe('PROBLEM-STATES §1, each row', () => {
 		}
 	});
 
-	test("A song couldn't play: T-02 with the failed band and the row picking another; the band ends", async ({
-		browser,
-		world
-	}) => {
+	// #6052: Between's header says Couldn't play and whose song for its 5 s, in place of T-06's band.
+	test("A song couldn't play: Between's header says so for its 5 s, then it ends", async ({ browser, world }) => {
 		const room = await open(browser, world.baseURL, 'jo', 'T-06/failed');
 		try {
-			// The band says it once; Next up says who is picking another, and The line's row for that turn doesn't again
-			// (#4657).
-			await shows(room, 'T-02', ["'s song couldn't play", tv.line.picking]);
-			await expect(room.page.locator('[data-song-line]')).toContainText(tv.line.picking);
-			await expect(room.page.locator('[data-line-row]').filter({ hasText: tv.line.picking })).toHaveCount(0);
-			await expect(room.page.locator(BAND)).toContainText("'s song couldn't play");
-			await expect(room.page.locator(BAND)).toHaveCount(0, { timeout: 8_000 });
+			await shows(room, 'T-02', [tv.header.couldntPlay]);
+			await expect(room.page.locator(`${BETWEEN('couldnt-play')} [data-slot="left"]`)).toContainText(
+				/'s song|The song/
+			);
+			await expect(room.page.locator(BETWEEN('couldnt-play'))).toHaveCount(0, { timeout: 8_000 });
 		} finally {
 			await room.close();
 		}
@@ -187,12 +184,12 @@ test.describe('PROBLEM-STATES §1, each row', () => {
 		}
 	});
 
-	test('Skipped: the band names who skipped, for its 5 s', async ({ browser, world }) => {
+	test("Skipped: Between's header names who skipped, for its 5 s", async ({ browser, world }) => {
 		const room = await open(browser, world.baseURL, 'jo', 'T-06/skipped');
 		try {
-			await shows(room, 'T-02', [' skipped the song']);
-			await expect(room.page.locator(BAND)).toContainText(' skipped the song');
-			await expect(room.page.locator(BAND)).toHaveCount(0, { timeout: 8_000 });
+			await shows(room, 'T-02', [tv.header.skipped]);
+			await expect(room.page.locator(`${BETWEEN('skipped')} .chip`)).toBeVisible();
+			await expect(room.page.locator(BETWEEN('skipped'))).toHaveCount(0, { timeout: 8_000 });
 		} finally {
 			await room.close();
 		}
@@ -264,19 +261,19 @@ test.describe('PROBLEM-STATES §1, each row', () => {
 		}
 	});
 
-	test("Can't reach the box: T-16 between songs, no alarm colour; back online the server's screen", async ({
+	// #6052: offline Between keeps its screen; the header says Reconnecting and the stage dims (T-16 folds in, tv.md §1).
+	test("Can't reach the box: Between's header says Reconnecting, no alarm colour; back online it clears", async ({
 		browser,
 		world
 	}) => {
 		const room = await open(browser, world.baseURL, 'jo', 'T-02');
 		try {
 			await room.ctx.setOffline(true);
-			await shows(room, 'T-16', [tv.t16.hero, tv.t16.stuck], {
-				box: '[data-offline]',
-				timeout: 6_000
-			});
+			await expect(room.page.locator(BETWEEN('offline'))).toContainText(tv.header.reconnecting, { timeout: 6_000 });
+			await shows(room, 'T-02', [tv.header.reconnecting], { box: '[data-tv-header]' });
+			await expect(room.page.locator('[data-tv-header][data-dim]')).toHaveCount(1);
 			await room.ctx.setOffline(false);
-			await expect(room.root).not.toHaveAttribute('data-screen', 'T-16', { timeout: 10_000 });
+			await expect(room.page.locator(BETWEEN('offline'))).toHaveCount(0, { timeout: 10_000 });
 		} finally {
 			await room.close();
 		}

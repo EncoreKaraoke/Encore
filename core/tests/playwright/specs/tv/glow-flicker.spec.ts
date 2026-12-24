@@ -85,10 +85,8 @@ test('T-01 joined, on: the Joined plate and the chip flicker once each; ≤ 4 la
 	}
 });
 
-test('T-02 newcomer, on: the newcomer bubble flickers once, in the flourish slot; ≤ 4 layers while it does', async ({
-	browser,
-	world
-}) => {
+// Intended diff (#6052): Between has no Who's here row (tv.md §1), so a newcomer has no bubble to flicker.
+test('T-02 newcomer, on: Between has no newcomer bubble to flicker; ≤ 4 layers', async ({ browser, world }) => {
 	test.setTimeout(60_000);
 	const tv = await openTvRoom(browser, world.baseURL, {
 		at: 'theo',
@@ -99,8 +97,9 @@ test('T-02 newcomer, on: the newcomer bubble flickers once, in the flourish slot
 	try {
 		// Sam, the eighth, comes in (the fixture's `T-02/join` adds nobody: #2852).
 		await tv.load('theo', 'T-02/open', { ...ON, people: '8' });
-		await expect.poll(async () => (await flickers(tv.page)).map((f) => f.on), { timeout: 3_000 }).toEqual(['newcomer']);
-		// TVS-28c: over T-02's 4 the flicker takes the flourish slot, never a fifth layer.
+		await expect(tv.page.locator('[data-tv-header]')).toContainText('8 here');
+		await tv.page.waitForTimeout(1_500);
+		expect((await flickers(tv.page)).map((f) => f.on)).not.toContain('newcomer');
 		expect(await tvBudget(tv.page, { ...screenBudget('T-02'), sampleMs: 900 })).toEqual([]);
 	} finally {
 		await tv.close();

@@ -11,6 +11,10 @@ import { openTvRoom } from '../../world/tv-room';
 
 test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
+// #6052 (next-gen tv.md ยง1): the room's TV keeps Between offline, its header saying Reconnecting, so T-16 between
+// songs is a copy's (the board, T-13) or a screen the server shut out.
+const BETWEEN_COPY = { at: 'jo', state: 'T-02', overrides: { role: 'board' } } as const;
+
 const focusables = () =>
 	document.querySelectorAll(
 		'[data-tv-root] :is(a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"]))'
@@ -20,13 +24,13 @@ test('AT-01: between songs, offline shows T-16 at 3 s and not before; mid-song t
 	world,
 	browser
 }) => {
-	const tv = await openTvRoom(browser, world.baseURL, { at: 'jo', state: 'T-02' });
+	const tv = await openTvRoom(browser, world.baseURL, BETWEEN_COPY);
 	try {
-		await expect(tv.root).toHaveAttribute('data-screen', 'T-02');
+		await expect(tv.root).toHaveAttribute('data-screen', 'T-13');
 		const off = Date.now();
 		await tv.ctx.setOffline(true);
 		await tv.page.waitForTimeout(2_500);
-		await expect(tv.root).toHaveAttribute('data-screen', 'T-02');
+		await expect(tv.root).toHaveAttribute('data-screen', 'T-13');
 		await expect(tv.root).toHaveAttribute('data-screen', 'T-16', { timeout: 2_000 });
 		const at = Date.now() - off;
 		expect(at).toBeGreaterThanOrEqual(2_750);
@@ -34,6 +38,17 @@ test('AT-01: between songs, offline shows T-16 at 3 s and not before; mid-song t
 		await tv.ctx.setOffline(false);
 	} finally {
 		await tv.close();
+	}
+	// The room's TV between songs keeps Between, the header saying Reconnecting (problem-states.spec.ts reads it).
+	const room = await openTvRoom(browser, world.baseURL, { at: 'jo', state: 'T-02' });
+	try {
+		await room.ctx.setOffline(true);
+		await expect(room.page.locator('[data-tv-header][data-state="offline"]')).toBeVisible({ timeout: 6_000 });
+		await room.page.waitForTimeout(1_000);
+		await expect(room.root).toHaveAttribute('data-screen', 'T-02');
+		await room.ctx.setOffline(false);
+	} finally {
+		await room.close();
 	}
 	// Mid-song (`jo` has a song playing): the stage stays up through the outage, and back online no Connected again
 	// band shows, as T-16 never did (#4954 ruling 2).
@@ -67,7 +82,11 @@ test('AT-02, AT-05, AT-07: layout, text fit, no focusable, the copy check, the ย
 	world,
 	browser
 }, testInfo) => {
-	const tv = await openTvRoom(browser, world.baseURL, { at: 'crowd20', state: 'T-02', motion: 'no-preference' });
+	const tv = await openTvRoom(browser, world.baseURL, {
+		...BETWEEN_COPY,
+		at: 'crowd20',
+		motion: 'no-preference'
+	});
 	await watchQuality(tv.page);
 	try {
 		await tv.ctx.setOffline(true);
@@ -97,7 +116,7 @@ test('AT-02, AT-05, AT-07: layout, text fit, no focusable, the copy check, the ย
 });
 
 test('AT-03: the retry line counts down to the next attempt, or says it is trying now', async ({ world, browser }) => {
-	const tv = await openTvRoom(browser, world.baseURL, { at: 'jo', state: 'T-02' });
+	const tv = await openTvRoom(browser, world.baseURL, BETWEEN_COPY);
 	try {
 		await tv.ctx.setOffline(true);
 		await expect(tv.root).toHaveAttribute('data-screen', 'T-16', { timeout: 6_000 });
@@ -118,7 +137,7 @@ test('#4838: the outage is read once from the screen status line, then once per 
 	browser
 }) => {
 	test.setTimeout(60_000);
-	const tv = await openTvRoom(browser, world.baseURL, { at: 'jo', state: 'T-02' });
+	const tv = await openTvRoom(browser, world.baseURL, BETWEEN_COPY);
 	try {
 		const status = tv.page.locator('[data-region="screen-status"]');
 		await expect(status).toHaveAttribute('role', 'status');
@@ -160,7 +179,7 @@ test("AT-04, AT-06: back online the server's screen returns; a copy (T-13) offli
 	world,
 	browser
 }) => {
-	const tv = await openTvRoom(browser, world.baseURL, { at: 'jo', state: 'T-02' });
+	const tv = await openTvRoom(browser, world.baseURL, BETWEEN_COPY);
 	try {
 		await tv.ctx.setOffline(true);
 		await expect(tv.root).toHaveAttribute('data-screen', 'T-16', { timeout: 6_000 });
