@@ -82,6 +82,36 @@ test.describe('previewed', () => {
 		await expect(alex).toHaveURL(/\/room\/crates$/);
 	});
 
+	test('C-14 (the #6220 review): while one add is on its way its ＋ is busy and every other ＋ is off', async ({
+		world
+	}) => {
+		test.setTimeout(150_000);
+		const { alex, id } = await belters(world);
+		let release = () => {};
+		const held = new Promise<void>((r) => (release = r));
+		await alex.route(`**/api/room/crates/${id}/items`, async (r) => {
+			if (r.request().method() === 'PUT') await held;
+			await r.continue();
+		});
+		await alex.goto(`/room/crates/${id}/add`);
+		await field(alex).fill('o');
+		const prayer = plus(alex, 'livin-on-a-prayer');
+		const bohemian = plus(alex, 'bohemian-rhapsody');
+		await expect(prayer).toBeVisible({ timeout: 15_000 });
+		await prayer.click();
+		await expect(prayer).toHaveAttribute('aria-busy', 'true');
+		await expect(bohemian).toHaveAttribute('aria-disabled', 'true');
+		const puts: string[] = [];
+		alex.on('request', (r) => r.method() === 'PUT' && puts.push(r.url()));
+		// Forced: Playwright won't tap an aria-disabled button, and the point is what a tap on one does.
+		await bohemian.click({ force: true });
+		release();
+		await expect(pick(alex, 'livin-on-a-prayer')).toHaveAttribute('data-added', 'true');
+		// The tap that came while it was busy added nothing, and its ＋ is open again.
+		await expect(bohemian).not.toHaveAttribute('aria-disabled', 'true');
+		expect(puts).toEqual([]);
+	});
+
 	test('C-14-AT-03: a cold /room/crates/{id}/add is the page itself; its back goes to the crate', async ({ world }) => {
 		test.setTimeout(150_000);
 		const { alex, id } = await belters(world);

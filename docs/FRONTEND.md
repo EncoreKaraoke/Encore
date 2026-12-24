@@ -1966,7 +1966,8 @@ the name rule, unit-tested. ENC-NGSET-006 (settings-crate) made it flat rows tit
 
 - **Name and Featured** lead, one flat group. Name is the in-row edit (`SettingsFieldRow`: the name a pill; Save or
   Enter saves `PATCH /api/room/crates/{id}`, trimmed; empty, too long or unchanged sends nothing; Esc puts it back).
-  A name the server refuses as `bad_request` goes back to the saved one with no toast (§5). Featured is the switch
+  A name the server refuses keeps the row open with what was typed and says "Couldn't save" in it (the #6220
+  review); any refusal but `bad_request` toasts why too, and Esc puts the saved name back (§5). Featured is the switch
   (H-10's `featureCrate`: its toast, Undo and TV line; AT-SET-19, its shelf leads every phone's Room tab). It waits
   on a hidden crate or one under 3 ready.
 - **Fewer than 3 ready** (`readyCount`, items whose song isn't `cant`): the warn plate ("Hidden from guests · 1 of
@@ -2598,7 +2599,8 @@ default) in RoomShell with the `people` control and Back to C-10. It reads the p
   shown; its placeholder is G-06's.
 - **＋** (the mock's round add, "Add {title}"): one `PUT /api/room/crates/{id}/items { op: 'add-many' }` (D-42) of
   that song, toasting "Added 1 song to {crate}" with an Undo that spends the call's token. The row stays, its ＋ now a
-  ✓ ("{title} is in") that does nothing, so several go in one visit; Undo turns it back. A failed save toasts
+  ✓ ("{title} is in") that does nothing, so several go in one visit; Undo turns it back. One goes at a time: while
+  it is on its way its ＋ spins (`aria-busy`) and every other ＋ dims and takes no tap (the #6220 review). A failed save toasts
   "Couldn't save · Try again"; `locked` opens C-24, and a crate gone goes to C-12 with the gone toast. Offline
   (RoomShell's `ownOffline`): search still answers, a ＋ toasts the wait line and sends nothing, and from 3 characters
   "Online search needs a connection" stands in for the online part. Esc clears a typed query.
