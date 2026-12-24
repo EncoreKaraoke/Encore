@@ -175,7 +175,8 @@ for (const [scope, label, n] of [
 		await open(page, 1180, `/search?${scope}`);
 		const band = page.locator('[data-region="top-band"]').getByRole('searchbox');
 		await expect(band).toBeVisible({ timeout: 15_000 });
-		await expect(rows(page)).toHaveCount(n);
+		// The canvas keeps its song cards; the flat rows are the phone's (ENC-NGSR-002).
+		await expect(page.locator('[data-region="search-scoped"] [data-song-card]')).toHaveCount(n);
 		const chip = page.locator('[data-region="search-scope"]').getByRole('button', { name: s.scope.remove(label) });
 		await expect(chip).toHaveText(label);
 		await chip.click();
