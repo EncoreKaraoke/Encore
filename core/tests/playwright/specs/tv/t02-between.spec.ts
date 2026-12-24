@@ -67,6 +67,21 @@ for (const q of CASES)
 				});
 				expect(fault, 'the song line').toBe('');
 			}
+			// The Then row stays in the hero, and "+ N more" is whole: two duets cut their chips' names instead.
+			const then = page.locator('[data-tv-between] .then');
+			if (await then.count()) {
+				const fault = await then.evaluate((e) => {
+					const hero = e.closest('[data-box="hero"]')!.getBoundingClientRect();
+					for (const k of e.children) {
+						const r = k.getBoundingClientRect();
+						if (r.right > hero.right + 0.5) return `${k.className} past the hero (${r.right} > ${hero.right})`;
+					}
+					const more = e.querySelector('.more');
+					if (more && more.scrollWidth > more.clientWidth + 0.5) return '"+ N more" cut';
+					return '';
+				});
+				expect(fault, 'the Then row').toBe('');
+			}
 			expect(await tvBudget(page, screenBudget('T-02'))).toEqual([]);
 			expect(await paintGuards(page)).toEqual([]);
 			await page.screenshot({ path: testInfo.outputPath(`t02-${q.replace(/[&=]/g, '-')}.png`) });
