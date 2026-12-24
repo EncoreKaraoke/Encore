@@ -54,6 +54,19 @@ test('ENC-NGNOW-005: Sing it with someone opens Who with over Your song; closing
 	await expect(page).toHaveURL(/\/you\/song\/turn-sam-valerie$/);
 });
 
+test('ENC-NGNOW-005: a cold load with no room yet never says the song is gone', async ({ world }) => {
+	const page = await world.openPhone('Sam');
+	await open(page, 390, 844);
+	// Accepted and never answered: no snapshot lands, as on an offline cold load.
+	await page.routeWebSocket(/\/ws\?role=phone/, () => {});
+	await page.reload();
+	await expect(page.locator(PAGE)).toBeVisible();
+	// Past the S-04 skeleton's 300 ms, so a "gone" note would have drawn by now.
+	await page.waitForTimeout(1_000);
+	await expect(page.getByText(en.turn.yours.gone)).toHaveCount(0);
+	await expect(page.getByText(en.turn.yours.notYours)).toHaveCount(0);
+});
+
 // Committed baselines, checked against now.md's `yoursong-now` shots (390 and 360) in the PR that changes them.
 for (const [w, h] of [
 	[390, 844],

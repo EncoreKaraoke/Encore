@@ -142,11 +142,16 @@
 			<button type="button" class="row go" disabled={!online} onclick={() => void startSwap(turnId, title)}
 				>{y.swap}<small>{y.swapSub}</small></button
 			>
-			<button type="button" class="row go" onclick={() => openSaveSheet(live.turn.songId)}>{y.save}</button>
-			<button type="button" class="row danger" onclick={() => remove(title)}>{t.line.menuRemoveFromLine}</button>
+			<button type="button" class="row go" disabled={!online} onclick={() => openSaveSheet(live.turn.songId)}
+				>{y.save}</button
+			>
+			<button type="button" class="row danger" disabled={!online} onclick={() => remove(title)}
+				>{t.line.menuRemoveFromLine}</button
+			>
 		</div>
-	{:else}
-		<p class="gone">{y.gone}</p>
+	{:else if party.room}
+		<!-- Only once the room is in: before the first snapshot the line is empty, not gone. -->
+		<p class="gone">{turn ? y.notYours : y.gone}</p>
 	{/if}
 </EncPushPage>
 

@@ -1567,8 +1567,9 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
   `TurnPrefs`, which On deck shares; the ack toasts "Saved for when your song plays"), its Range (`NowRange` at the
   turn's key), and the actions: Sing it with someone (G-28's Who with on this turn: `duet.invite` or `duet.open`),
   Let others go first, Swap, Save to a playlist, and Remove from the line (Undo on the ack, then Back). Only the
-  singer's own rows link; a URL for any other turn, or one that's gone, shows a one-line note. Mine's ⋯ is
-  unchanged, and the wide canvas has no link.
+  singer's own rows link; a URL for someone else's turn, or one that's gone, shows a one-line note, but only once the
+  room is in (a cold load says nothing until then). Offline, every action row is disabled. Mine's ⋯ is unchanged,
+  and the wide canvas has no link.
 - **Cheers on Now** (ENC-NGNOW-006 #5908, ENC-NGBE-009 #5934, NEW-01): on someone else's song, `CheersRow` in place
   of the accordion. It shows your last 4 different cheers, newest first (the server's `me.recentCheers`, `cheerRow`),
   seeded with Clap, Love, On fire and Star, then ⋯. One tap sends (`sendCheer`), a halo flashes on the pressed one,

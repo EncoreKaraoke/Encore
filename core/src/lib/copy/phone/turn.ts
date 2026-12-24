@@ -164,7 +164,8 @@ export const turn = {
 		save: 'Save to a playlist',
 		// AT-NOW-12: a key or guide set here is the queued turn's own, for when it plays.
 		saved: 'Saved for when your song plays',
-		gone: 'This song isn’t in the line any more.'
+		gone: 'This song isn’t in the line any more.',
+		notYours: 'This isn’t one of your songs.'
 	}
 } as const;
 
