@@ -36,9 +36,11 @@
 	import { skipGap } from '$lib/client/shell/skip-gap';
 	import BreakStrip from './BreakStrip.svelte';
 	import NowSound from '$lib/client/now/NowSound.svelte';
+	import { Button } from '$lib/components/ui/button';
 
-	/** ENC-NGNOW-001: on Now, the card is the page's unboxed block with Key and Guide (ENC-NGNOW-002). */
-	let { page: onNow = false }: { page?: boolean } = $props();
+	/** ENC-NGNOW-001: on Now, the card is the page's unboxed block with Key and Guide (ENC-NGNOW-002). `ask`: Now in
+	 *  place on the canvas (ENC-NGW-003), where Restart asks under the transport first. */
+	let { page: onNow = false, ask = false }: { page?: boolean; ask?: boolean } = $props();
 
 	// One clock tick a second while visible, for the progress and the room's reaction window, on core's clock (#3586).
 	let nowMs = $state(party.serverNow());
@@ -168,9 +170,13 @@
 			inverseWhile: () => !!turnId && party.now?.turnId === turnId
 		});
 	}
+	// The asked song's turn: a new song on stage drops the ask.
+	let asking = $state<string | null>(null);
 	function restart() {
 		const n = party.now;
 		if (!n) return;
+		if (ask && asking !== n.turnId) return void (asking = n.turnId);
+		asking = null;
 		const at = Math.floor(playheadSec(n, party.serverNow()));
 		play({ op: 'play.restart' }, t.toast.restarted(now?.song.title ?? ''), t.notice.restart({ by: myName }), {
 			op: 'play.seek',
@@ -255,6 +261,13 @@
 </script>
 
 {#snippet strip()}
+	{#if asking && asking === party.now?.turnId}
+		<div class="ask" role="group" aria-label={t.room.playback.restart}>
+			<p>{t.turn.singing.restartAsk(now?.song.title ?? '')}</p>
+			<Button variant="secondary" size="tap" onclick={() => (asking = null)}>{t.state.cancel}</Button>
+			<Button variant="secondary" size="tap" class="yes" onclick={restart}>{t.room.playback.restart}</Button>
+		</div>
+	{/if}
 	{#if brk}
 		<BreakStrip
 			gap={brk}
@@ -329,5 +342,22 @@
 <style>
 	.wrap {
 		display: contents;
+	}
+	/* r6's `spot-now-restart`: the ask under the transport, behind a hairline, its two buttons one height. The ask wraps,
+	   never clips. */
+	.ask {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--enc-space-sm);
+		padding-top: var(--enc-space-sm);
+		border-top: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+	}
+	.ask p {
+		flex: 1 1 12rem;
+		margin: 0;
+	}
+	.ask :global(.yes) {
+		color: var(--enc-color-accent-primary);
 	}
 </style>

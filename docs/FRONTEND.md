@@ -1583,6 +1583,18 @@ replaces all of this from 37.5em. Client parity pairs run at phone sizes only th
 `flow/wide-canvas.spec.ts`'s committed baselines (rest and collapsed, 1180 × 820 and 820 × 1180), checked against
 wide.md's r6 shots.
 
+- **The band at rest** (ENC-NGW-003, `wide/WideBand.svelte`): while you browse or wait in the line, the canvas's
+  `NowBar` draws WideBand in the pill's place. It has the song and your status (pill()'s two lines), then Pause, Key,
+  Guide and Clap as the room allows them, and ⌃. Under 64em it is two rows, and Guide is one pill that opens Now. Its
+  Key and Guide are `NowSound band`. The turn shapes (next, singing, out, your own failed song) keep the strip until
+  ENC-NGW-004.
+- **Now in place** (`wide/NowInPlace.svelte`): the band's song, ⌃ or Guide pill grows Now over the centre column.
+  The band goes and the Line stays. It is a shallow entry on the page's own URL (`openNowInPlace`, `page.state.nowv`),
+  so Back, ✕ and Escape close it, focus goes back to the band's song, and the route never changes to `/turn`. It is
+  Now's own block (`PartyNowCard page ask`): Restart asks under the transport first, then Report lyrics. A sheet opened
+  over it keeps `nowv`, as one over Singing keeps `singing`. With the band at rest, the side panel's way in is a
+  drawer entry (a cold `/now`, or a phone drawer widened).
+
 - **The rail** is `fixed` on the left at the page's full height, as wide as `--enc-rail-w`, which the layout sets:
   `size.rail` (224 px) from 80em with "Encore" and the party's name, and `size.rail-icon` (72 px)
   from 64em to 80em, icon over label, with no brand. The page pads left by it, and the dock starts at its edge. It
@@ -1600,7 +1612,7 @@ wide.md's r6 shots.
   closing it takes the entry back (taken only on that change, so the entry still there during × does not reopen it).
   Crossing the breakpoint keeps it open (WIDE decision 9): narrowing pushes the drawer's own entry unless that entry is
   already the current one, and widening shows it as the panel.
-- **The keyboard rule** (C-NOW-03): wide with touch, only the strip hides; the rail stays.
+- **The keyboard rule** (C-NOW-03): wide with touch, only the strip (or the canvas's band) hides; the rail stays.
 - shortcut: rooms have no name yet (`RoomView.name` is ''), so the brand line and the strip's party name are empty
   until one does.
 

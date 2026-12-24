@@ -54,12 +54,13 @@
 
 	/** `onTurn`: /turn's own bar (G-18 R10). It has no drawer of its own, so the pill opens `/now` or `/line`, which draw
 	 *  it (wide, the side panel opens beside /turn); and no Get ready, since this is where Get ready goes. `tabs`: as
-	 *  NowBar's. */
+	 *  NowBar's. `band`: the canvas's foot, where you at rest get WideBand (ENC-NGW-003). */
 	let {
 		tab,
 		onTurn = false,
-		tabs = true
-	}: { tab: TabBarProps['current']; onTurn?: boolean; tabs?: boolean } = $props();
+		tabs = true,
+		band = false
+	}: { tab: TabBarProps['current']; onTurn?: boolean; tabs?: boolean; band?: boolean } = $props();
 
 	// The clock behind time left and the progress line: once a second while the page is visible (G-18 §7). Core's clock,
 	// which the playhead and the deadlines are stamped on (#3586).
@@ -274,4 +275,12 @@
 	);
 </script>
 
-<NowBar tab={tab} pill={pill} party={partyName} waiting={!party.me} tabs={tabs} />
+<!-- At rest: browsing or in the line, not next, singing, out or on your own failed song (ENC-NGW-004's shapes). -->
+<NowBar
+	tab={tab}
+	pill={pill}
+	party={partyName}
+	waiting={!party.me}
+	tabs={tabs}
+	band={band && (me.kind === 'browsing' || me.kind === 'in-line') && !(party.now?.state === 'failed' && yours)}
+/>
