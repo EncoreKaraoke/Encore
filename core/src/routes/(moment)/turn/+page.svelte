@@ -23,7 +23,6 @@
 	import { dismissInfo, toast } from '$lib/components/enc/toast/toast';
 	import { closeSinging, dropSheet, finishMoment } from '$lib/client/shell/history.svelte';
 	import { layout } from '$lib/client/layout.svelte';
-	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { ops } from '$lib/client/shell/session';
 	import YoureUp from '$lib/client/turn/YoureUp.svelte';
 	import SingingHost from '$lib/client/turn/SingingHost.svelte';
@@ -108,13 +107,6 @@
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve()'s path plus this URL's own query
 		if (layout.canvas) void goto(`${resolve('/')}${page.url.search}`, { replaceState: true });
 	});
-	// Wide, the side panel beside the bar (TurnSidePanel), loaded the first time it's wanted.
-	const wide = $derived(layout.size === 'wide');
-	const turnPanel = lazySheet('panel', () => import('$lib/client/drawer/TurnSidePanel.svelte'));
-	$effect(() => {
-		if (docked && wide) void turnPanel.load();
-	});
-	const sided = $derived(wide && layout.panelOpen && !!turnPanel.component);
 	const now = $derived(party.now);
 	const singer = $derived(now ? party.personView(now.singer.singerId) : null);
 	const partner = $derived(now?.partner ? party.personView(now.partner.singerId) : null);
@@ -458,51 +450,19 @@
 {/if}
 <ReportOver />
 {#if docked}
-	<div class="dock" class:sided={sided} data-region="nowbar" data-sided={sided || undefined}>
+	<div class="dock" data-region="nowbar">
 		<PartyNowBar tab="discover" onTurn />
 	</div>
-	<!-- Wide, Waiting and On deck have the bar, so the side panel opens beside them as on (client)'s pages. -->
-	{#if wide && turnPanel.component}<turnPanel.component />{/if}
 {/if}
 
 <style>
-	/* As (client)'s dock: fixed at the bottom, on the screen's own ground below 64em. Wide, the tab bar is the rail;
-	   room for it only when the bar holds it, as (client)'s. */
+	/* As (client)'s dock: fixed at the bottom, on the screen's own ground. /turn is a phone's only: the canvas sends it
+	   home (ENC-NGW-004), so it has no rail or side panel. */
 	.dock {
 		position: fixed;
 		inset-inline: 0;
 		bottom: 0;
 		z-index: 40;
-	}
-	@media (width < 64em) {
-		.dock {
-			background: var(--enc-phase-bg);
-		}
-	}
-	@media (width >= 64em) {
-		.dock {
-			--enc-rail-w: var(--enc-size-rail);
-		}
-		.dock:has(:global([data-region='nav'])) {
-			left: var(--enc-rail-w);
-		}
-		:global(main[data-region='turn']:has(~ .dock [data-region='nav'])) {
-			padding-left: var(--enc-size-rail);
-		}
-		/* The side panel open: the page column and the strip end at its edge. */
-		:global(main[data-region='turn']:has(~ .dock.sided)) {
-			padding-right: var(--enc-size-panel);
-		}
-		.dock.sided {
-			right: var(--enc-size-panel);
-		}
-	}
-	@media (width >= 64em) and (width < 80em) {
-		.dock {
-			--enc-rail-w: var(--enc-size-rail-icon);
-		}
-		:global(main[data-region='turn']:has(~ .dock [data-region='nav'])) {
-			padding-left: var(--enc-size-rail-icon);
-		}
+		background: var(--enc-phase-bg);
 	}
 </style>

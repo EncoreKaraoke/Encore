@@ -52,8 +52,8 @@
 	import { nowPull, onPullOpen } from './now-pull.svelte';
 	import { pushTo } from '$lib/client/shell/push/push';
 
-	/** `onTurn`: /turn's own bar (G-18 R10). It has no drawer of its own, so the pill opens `/now` or `/line`, which draw
-	 *  it (wide, the side panel opens beside /turn); and no Get ready, since this is where Get ready goes. `tabs`: as
+	/** `onTurn`: /turn's own bar (G-18 R10), a phone's only (the canvas sends /turn home). It has no drawer of its own, so
+	 *  the pill opens `/now` or `/line`, which draw it; and no Get ready, since this is where Get ready goes. `tabs`: as
 	 *  NowBar's. `band`: the canvas's foot, where you at rest get WideBand (ENC-NGW-003). */
 	let {
 		tab,
@@ -197,7 +197,7 @@
 		// drawer, so the line keeps its place until it moves onto Now (ENC-NGNOW-003).
 		if (from === 'row' && !layout.canvas && !onTurn) return pushTo(resolve('/now'));
 		const at = opensAt(me, !!party.me?.isHost);
-		if (!onTurn || layout.size === 'wide') openDrawer(at);
+		if (!onTurn) openDrawer(at);
 		else void goto(at === 'line' ? resolve('/line') : resolve('/now'));
 	}
 	// G-18 §6: dragging the pill up shows the drawer under the finger, on a phone where the drawer is (#4962).
@@ -252,8 +252,8 @@
 					reactions: party.room?.settings.tvOnScreen.cheers !== false,
 					elapsedSec: playheadSec(party.now, nowMs),
 					onopen: openFromPill,
-					// The canvas's side panel; /turn (outside the canvas) has its own at 64em and up.
-					expanded: (onTurn ? layout.size === 'wide' : layout.canvas) ? layout.panelOpen : !!page.state.drawer,
+					// The canvas's side panel; elsewhere the drawer.
+					expanded: layout.canvas ? layout.panelOpen : !!page.state.drawer,
 					// D-06: one Clap op; the cooldown and "Nice!" are the button's, the count the server's.
 					oncheer: () => {
 						if (!party.now) return;
