@@ -5,7 +5,7 @@ import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
 import { soundOn } from '../../world/tv-room';
 import { readySong, queueReady } from '../../world/actors';
-import { openScreenSheet, screenAct, screenRows, showsPicker } from '../../world/screens';
+import { openScreenRow, screenAct, screenRows, showsPicker } from '../../world/screens';
 import type { Browser, Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
 import { t } from '$lib/copy/en-tv-screens';
@@ -62,12 +62,12 @@ test('Up next: the host sets it, and the copy shows who sings, the next turns an
 		await expect(next.nth(0)).toContainText('Theo');
 		await expect(next.nth(1)).toContainText('Bo');
 
-		// The host's control (C-08's sheet, #2821) has three choices on each copy.
+		// The host's control (C-08's open row, #2821) has three choices on each copy.
 		const all = await rows(host);
 		const copyRow = all.find((r) => !r.isTv && r.name === 'Screen 2')!;
 		const phoneRow = all.find((r) => !r.isTv && r.name === 'Screen 3')!;
-		const picker = showsPicker(await openScreenSheet(host, copyRow.name));
-		await expect(picker).toHaveText(['Everything', 'Up next', 'Words only']);
+		const picker = showsPicker(await openScreenRow(host, copyRow.name));
+		await expect(picker).toHaveText(['Lyrics and line', 'Lyrics', 'Up next']);
 		await picker.filter({ hasText: 'Up next' }).click();
 
 		// The board, and none of the stage.
@@ -88,10 +88,11 @@ test('Up next: the host sets it, and the copy shows who sings, the next turns an
 		await expect(tv.locator(BOARD)).toHaveCount(0);
 		await shot(copy, 'board-1920');
 		await shot(phoneCopy, 'board-390');
-		// C-08 shows the change it did not make (live by `room.patch`, D-41). The sheet's own sizes are room-screens'.
-		await expect(
-			showsPicker(await openScreenSheet(host, phoneRow.name)).filter({ hasText: 'Up next' })
-		).toHaveAttribute('aria-checked', 'true', { timeout: 5_000 });
+		// C-08 shows the change it did not make (live by `room.patch`, D-41). The row's own sizes are room-screens'.
+		const phonePicker = showsPicker(await openScreenRow(host, phoneRow.name));
+		await expect(phonePicker.filter({ hasText: 'Up next' })).toHaveAttribute('aria-checked', 'true', {
+			timeout: 5_000
+		});
 		await host.setViewportSize({ width: 390, height: 844 });
 		await shot(host, 'screens-board-390');
 

@@ -120,7 +120,11 @@ const LOOK_ALIKES: Record<string, string[]> = {
 	// A phase that can't start yet, and the wide band's On deck answer (wait a turn).
 	'Not yet': ['toast.phase.notYet', 'wide.turn.notYet'],
 	// Can't make songs' mark on a song of yours, and the Your song page's title (ENC-NGNOW-005).
-	'Your song': ['state.cantMake.yours', 'turn.yours.title']
+	'Your song': ['state.cantMake.yours', 'turn.yours.title'],
+	// ENC-NGSET-005: Forget's safe answer, and Account's group heading.
+	Keep: ['room.screen.keep', 'you.account.groupKeep'],
+	// ENC-NGSET-005: what a screen shows, and the song filter's name.
+	Show: ['room.screen.shows', 'chips.filter.label']
 };
 
 test('#5573: a phone string repeats under two keys only where the keys say different things', () => {

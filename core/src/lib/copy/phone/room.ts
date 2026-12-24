@@ -422,17 +422,18 @@ export const room = {
 		toastRemoved: (n: string) => `Removed ${n}`,
 		toastBack: (n: string) => `${n} is back in the party.`
 	},
-	// C-08's one-screen sheet (§8)
+	// C-08's open row (ENC-NGSET-005, settings.md §5); its Name and Save are `playlist.name.label` and `you.name.save`.
 	screen: {
-		shows: 'What it shows',
-		all: 'Everything',
+		shows: 'Show',
+		all: 'Lyrics and line',
 		board: 'Up next',
-		words: 'Words only',
-		mainNote: "The main TV can't be removed.",
-		remove: 'Remove this screen',
-		toastSaved: (name: string, x: string) => `Saved ${name}. Shows: ${x}.`,
-		goneTitle: 'That screen was removed',
-		goneBack: 'Back to screens'
+		words: 'Lyrics',
+		mainNote: "The main TV can't be forgotten.",
+		forget: 'Forget this screen',
+		forgetAsk: (name: string) => `Forget ${name}?`,
+		keep: 'Keep',
+		forgetAct: 'Forget',
+		toastSaved: (name: string, x: string) => `Saved ${name}. Shows: ${x}.`
 	},
 	// C-14 Add songs to a crate (§8).
 	addSongs: {

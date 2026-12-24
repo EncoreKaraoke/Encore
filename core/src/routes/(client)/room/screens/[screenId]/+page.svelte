@@ -1,14 +1,9 @@
-<!-- C-08: `/room/screens/[screenId]` loaded cold renders Screens with that screen's sheet open, on this same entry
-  (AR-32); a card's shallow `/room/screens/…` never loads this. An id not in the list is "That screen was removed". -->
+<!-- C-08: `/room/screens/[screenId]` loaded cold renders Screens with that screen's row open in place (ENC-NGSET-005,
+  AT-SET-16); a row opens on the page, it never navigates. An id not in the list opens nothing. The route goes with
+  the old pages in ENC-NGSET-090. -->
 <script lang="ts">
-	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import ScreensPage from '$lib/client/room/ScreensPage.svelte';
-	import { openScreenSheet } from '$lib/client/shell/history.svelte';
-
-	afterNavigate(({ type }) => {
-		if (type === 'enter' && page.params.screenId) openScreenSheet(page.params.screenId, true);
-	});
 </script>
 
-<ScreensPage />
+<ScreensPage open={page.params.screenId} />

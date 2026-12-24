@@ -1,36 +1,50 @@
-<!-- C-08 Screens (/room/screens): one card per screen showing the party (D-41's `room.screens`, live by
-  `room.patch`), the main TV first, each with its status tag and, when there is one, its fix (Reload the TV, Pair
-  the TV, Fix); the screens taken out tonight with Let it back in; Add a screen pinned at the bottom. A card opens
-  its sheet at the shallow `/room/screens/[screenId]` (ScreenSheet). Name, shows and remove show at once (AR-22);
-  Fix, Reload, Pair and restore wait for the server. Locked, the cards and Add a screen open C-24 and nothing else
-  works; offline nothing is queued. See docs/FRONTEND.md#c-08-screens. -->
+<!-- C-08 Screens (/room/screens), ENC-NGSET-005: one row per screen showing the party (D-41's `room.screens`, live by
+  `room.patch`), the main TV first: its name, what it shows, its status tag and, when there is one, its fix (Reload
+  the TV, Pair the TV, Fix). A row opens in place (AT-SET-16): Name edits in the row, Show saves on change, and Forget
+  this screen asks "Forget {name}?" with Keep and Forget in the row. No sheet, no page (settings.md §2). The screens
+  taken out tonight follow with Let it back in; Add a screen ends the page. Name, Show and Forget show at once (AR-22);
+  Fix, Reload, Pair and restore wait for the server. Locked, a row and Add a screen open C-24 and nothing else works;
+  offline nothing is queued. See docs/FRONTEND.md#c-08-screens. -->
 <script lang="ts">
 	import { page } from '$app/state';
-	import type { Component } from 'svelte';
-	import type { Screen, ScreenShows } from '$lib/party/phone-view';
+	import { tick, untrack, type Component } from 'svelte';
+	import { slide } from 'svelte/transition';
+	import { SCREEN_NAME_MAX, type Screen, type ScreenShows } from '$lib/party/phone-view';
 	import { t } from '$lib/copy';
 	import { api, type ApiResult } from '$lib/party/api';
 	import { party } from '$lib/party/store.svelte';
+	import { motion } from '$lib/design/motion';
 	import { toast } from '$lib/components/enc/toast/toast';
-	import { closeSheetTo, openAddScreen, openScreenSheet } from '$lib/client/shell/history.svelte';
+	import { openAddScreen } from '$lib/client/shell/history.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { openLocked } from '$lib/client/host/locked.svelte';
+	import Tag from '$lib/components/enc/tag/Tag.svelte';
+	import SettingsConfirmRow from '$lib/components/enc/settings/SettingsConfirmRow.svelte';
+	import SettingsFieldRow from '$lib/components/enc/settings/SettingsFieldRow.svelte';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
 	import Alert from '$lib/components/enc/icons/Alert.svelte';
+	import Back from '$lib/components/enc/icons/Back.svelte';
 	import Browse from '$lib/components/enc/icons/Browse.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
+	import Lock from '$lib/components/enc/icons/Lock.svelte';
 	import Plus from '$lib/components/enc/icons/Plus.svelte';
 	import Qr from '$lib/components/enc/icons/Qr.svelte';
 	import Restart from '$lib/components/enc/icons/Restart.svelte';
 	import Wifi from '$lib/components/enc/icons/Wifi.svelte';
 	import RoomShell from './RoomShell.svelte';
-	import ScreenSheet from './ScreenSheet.svelte';
 	import { fixRequest } from './check-actions';
-	import { cardOf, nameOf, showsLabel, type CardFix } from './screens';
+	import { SHOWS, cardOf, nameOf, showsLabel, type CardFix } from './screens';
 	import { HOLD_MS } from '$lib/components/enc/save-hold.svelte';
 
+	interface Props {
+		/** A cold `/room/screens/{id}`: that screen's row starts open. */
+		open?: string;
+	}
+	let { open: cold }: Props = $props();
+
 	const k = t.room.screens;
+	const one = t.room.screen;
 	const TAG_ICONS: Record<string, Component> = { wifi: Wifi, alert: Alert, check: Check };
 	const at = (id: string) => `/api/room/screens/${encodeURIComponent(id)}`;
 
@@ -39,13 +53,12 @@
 	const locked = $derived(party.me?.capabilities.screens === 'locked');
 	const hostId = $derived(room?.host?.by.singerId ?? null);
 	const host = $derived(hostId ? party.personView(hostId) : null);
-	const lock = $derived(locked && host ? { by: host } : null);
 	const lockReason = $derived(locked ? t.errors.locked(host?.firstName ?? t.singer.host) : undefined);
 	const me = $derived((party.me && party.people.get(party.me.singerId)?.firstName) || t.state.someone);
 
-	// AR-22: a name, a layout or a remove shows at once. After the answer it holds until the room's screens next
-	// change (the echo, or anyone else's change, which then shows), and at most SaveHold's HOLD_MS if the patch never
-	// comes. (SaveHold itself is one value per component; these are per screen in a changing list.)
+	// AR-22: a name, a layout or a forget shows at once. After the answer it holds until the room's screens next change
+	// (the echo, or anyone else's change, which then shows), and at most SaveHold's HOLD_MS if the patch never comes.
+	// (SaveHold itself is one value per component; these are per screen in a changing list.)
 	let pending = $state<Record<string, Partial<Screen>>>({});
 	let settled: string[] = [];
 	$effect(() => {
@@ -117,27 +130,39 @@
 		toast.info(k.toastBack(nm(s)), { icon: Check, tv: t.notice.screen({ by: me, what: 'restore', name: nm(s) }) });
 	}
 
-	// The sheet: open while this entry's state names a screen; a screen not in the list is "That screen was removed".
-	const sheetId = $derived(page.state.sheet === 'screen' ? page.state.screen : undefined);
-	const sheetScreen = $derived(sheetId ? (live.find((s) => s.id === sheetId) ?? null) : null);
-	const closeSheet = () => closeSheetTo('/room/screens');
-	// Locked, a screen's entry (a cold `/room/screens/{id}`, or a lock arriving with the sheet up) gives way to C-24's
-	// shared sheet, so a locked guest never has a live rename or remove (#5120). C-24 opens once the pop has landed:
-	// before it, a mounted C-24 would hold Back on the screen's entry and loop Back/Forward.
+	// AT-SET-16: one row open at a time. A cold `/room/screens/{id}` starts with it open; locked, C-24 opens instead.
+	let openId = $state<string | null>(null);
+	let seeded = false;
 	$effect(() => {
-		if (!sheetId || !locked) return;
-		void closeSheet().then(() => openLocked('screens'));
+		if (seeded || !cold || !room) return;
+		seeded = true;
+		if (locked) openLocked('screens');
+		else if (live.some((s) => s.id === cold)) openId = cold;
 	});
+	// A lock arriving with a row open closes it and opens C-24, so a locked guest never has a live rename or forget
+	// (#5120) and the swap is never a silent loss (S-06 §5, as SettingsRow's).
+	$effect(() => {
+		if (!locked || !untrack(() => openId)) return;
+		openId = null;
+		untrack(() => openLocked('screens'));
+	});
+	// A screen taken out meanwhile (here or by anyone) closes its row.
+	$effect(() => {
+		if (openId && !live.some((s) => s.id === openId)) openId = null;
+	});
+	const heads: Record<string, HTMLButtonElement> = {};
+	function onHead(s: Screen): void {
+		if (locked) return openLocked('screens');
+		openId = openId === s.id ? null : s.id;
+	}
 
 	async function rename(s: Screen, name: string): Promise<void> {
-		// Empty keeps the old name and sends nothing.
-		if (!name || name === s.name) return closeSheet();
+		if (name === s.name) return;
 		pending[s.id] = { ...pending[s.id], name };
-		await closeSheet();
 		const res = await api.patch<Screen>(at(s.id), { name });
 		hold(s.id, res.ok);
 		if (!res.ok) return failed(res);
-		toast.info(t.room.screen.toastSaved(name, showsLabel(s.shows)), { icon: Check });
+		toast.info(one.toastSaved(name, showsLabel(s.shows)), { icon: Check });
 	}
 	async function setShows(s: Screen, shows: ScreenShows): Promise<void> {
 		pending[s.id] = { ...pending[s.id], shows };
@@ -145,10 +170,14 @@
 		hold(s.id, res.ok);
 		if (!res.ok) throw res;
 	}
-	async function remove(s: Screen): Promise<void> {
+	async function forget(s: Screen): Promise<void> {
 		const name = nm(s);
-		await closeSheet();
+		const i = live.findIndex((x) => x.id === s.id);
+		openId = null;
 		pending[s.id] = { ...pending[s.id], status: 'removed' };
+		// Focus goes to the row that takes its place in the list, or Add a screen when it was the last.
+		await tick();
+		(heads[live[Math.min(i, live.length - 1)]?.id ?? ''] ?? addButton())?.focus();
 		const res = await api.delete<{ undo: string }>(at(s.id));
 		hold(s.id, res.ok);
 		if (!res.ok) return failed(res);
@@ -158,33 +187,45 @@
 			{ tv: t.notice.screen({ by: me, what: 'remove', name }) }
 		);
 	}
-
-	function onCard(e: MouseEvent, s: Screen): void {
-		e.preventDefault();
-		if (locked) openLocked('screens');
-		else openScreenSheet(s.id);
-	}
+	let actions = $state<HTMLElement | null>(null);
+	const addButton = () => actions?.querySelector('button') ?? null;
 </script>
 
 <RoomShell title={t.host.control.screens.label} back="/room" control="screens" screen="C-08" ownLocked>
 	<div class="list" data-region="screen-list">
 		{#each live as s (s.id)}
 			{@const c = card(s)}
-			<div class="card" class:problem={c.tag.variant === 'warn' || c.tag.variant === 'no'} data-screen-id={s.id}>
-				<SettingsRow
-					label={nm(s)}
-					badge={s.main ? k.main : undefined}
-					helper={showsLabel(s.shows)}
-					icon={s.main ? Browse : Qr}
-					lock={lock}
-					onlocked={() => openLocked('screens')}
-					control={{
-						kind: 'navigate',
-						href: `/room/screens/${encodeURIComponent(s.id)}`,
-						tag: { variant: c.tag.variant, icon: c.tag.icon && TAG_ICONS[c.tag.icon], label: c.tag.label },
-						onnavigate: (e) => onCard(e, s)
-					}}
-				/>
+			{@const isOpen = openId === s.id}
+			<div
+				class="card"
+				class:problem={c.tag.variant === 'warn' || c.tag.variant === 'no'}
+				data-screen-id={s.id}
+				data-open={isOpen || undefined}
+			>
+				<button
+					bind:this={heads[s.id]}
+					type="button"
+					class="head"
+					aria-expanded={locked ? undefined : isOpen}
+					aria-controls={isOpen ? `screen-${s.id}` : undefined}
+					aria-describedby={locked ? `screen-${s.id}-lock` : undefined}
+					onclick={() => onHead(s)}
+				>
+					{#if locked}<Lock class="si" aria-hidden="true" />{:else}{@const Icon = s.main ? Browse : Qr}<Icon
+							class="si"
+							aria-hidden="true"
+						/>{/if}
+					<span class="tx">
+						<b
+							>{nm(s)}{#if s.main}<Tag label={k.main} />{/if}</b
+						>
+						<small id={locked ? `screen-${s.id}-lock` : undefined}>{locked ? lockReason : showsLabel(s.shows)}</small>
+					</span>
+					<span class="end">
+						<Tag variant={c.tag.variant} icon={c.tag.icon && TAG_ICONS[c.tag.icon]} label={c.tag.label} />
+						{#if !locked}<Back class="chev" aria-hidden="true" />{/if}
+					</span>
+				</button>
 				{#if c.fix}
 					{@const fix = c.fix}
 					<div class="fix" data-fix={fix.kind}>
@@ -198,6 +239,48 @@
 							onclick={() => void runFix(s, fix)}
 							>{#if fix.kind !== 'pair'}<Restart aria-hidden="true" />{/if}{fix.label}</Button
 						>
+					</div>
+				{/if}
+				{#if isOpen}
+					<div
+						id="screen-{s.id}"
+						class="open"
+						role="group"
+						aria-label={nm(s)}
+						data-region="screen-open"
+						transition:slide={{ duration: motion.ms('tap') }}
+					>
+						<SettingsFieldRow
+							label={t.playlist.name.label}
+							value={nm(s)}
+							button={t.you.name.save}
+							maxlength={SCREEN_NAME_MAX}
+							onsave={(v) => rename(s, v)}
+						/>
+						{#if s.main}
+							<!-- D-41: the seat's screen shows everything (`409 stale` otherwise), so the TV's row only says so. -->
+							<SettingsRow label={one.shows} control={{ kind: 'info', value: showsLabel('all') }} />
+							<p class="note" data-region="main-note">{one.mainNote}</p>
+						{:else}
+							<SettingsRow
+								label={one.shows}
+								offline={!online}
+								disabledReason={online ? undefined : t.state.conn.wait}
+								control={{
+									kind: 'segmented',
+									value: s.shows,
+									options: SHOWS.map((v) => ({ value: v, label: showsLabel(v, true) })),
+									onchange: (v) => setShows(s, v as ScreenShows)
+								}}
+							/>
+							<SettingsConfirmRow
+								label={one.forget}
+								question={one.forgetAsk(nm(s))}
+								keep={one.keep}
+								act={one.forgetAct}
+								onconfirm={() => forget(s)}
+							/>
+						{/if}
 					</div>
 				{/if}
 			</div>
@@ -226,7 +309,7 @@
 			</SettingsGroup>
 		</div>
 	{/if}
-	<div class="go" data-region="room-actions">
+	<div class="go" data-region="room-actions" bind:this={actions}>
 		{#if locked}
 			<Button variant="primary" size="action" block onclick={() => openLocked('screens')}
 				><Plus aria-hidden="true" />{t.room.addScreen.title}</Button
@@ -238,19 +321,6 @@
 		{/if}
 	</div>
 </RoomShell>
-
-{#if sheetId && room && !locked}
-	{@const s = sheetScreen}
-	<ScreenSheet
-		screen={s}
-		name={s ? nm(s) : ''}
-		disabledReason={online ? undefined : t.state.conn.wait}
-		onrename={(name) => s && void rename(s, name)}
-		onshows={(v) => (s ? setShows(s, v) : Promise.resolve())}
-		onremove={() => s && void remove(s)}
-		onclose={() => void closeSheet()}
-	/>
-{/if}
 
 <style>
 	.list {
@@ -265,6 +335,87 @@
 	}
 	.card.problem {
 		border-color: var(--enc-color-status-warn-fg);
+	}
+	/* The row: SettingsRow's navigate row, as a disclosure (it opens here, it goes nowhere). */
+	.head {
+		appearance: none;
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-2xs) var(--enc-space-md);
+		width: 100%;
+		min-height: var(--enc-size-row);
+		margin: 0;
+		padding: var(--enc-space-xs) var(--enc-space-base);
+		border: 0;
+		background: transparent;
+		color: var(--enc-color-text-primary);
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+		transition: background-color var(--enc-motion-duration-tap) var(--enc-motion-easing-out);
+	}
+	.head:hover {
+		background: var(--enc-color-surface-raised);
+	}
+	.head:active {
+		background: var(--enc-color-surface-pressed);
+	}
+	.head:focus-visible {
+		outline-offset: calc(var(--enc-border-tube-pressed) * -1);
+		border-radius: var(--enc-radius-md);
+	}
+	.head > :global(.si) {
+		flex: none;
+		width: var(--enc-size-icon);
+		height: var(--enc-size-icon);
+		color: var(--enc-color-text-secondary);
+	}
+	.tx {
+		flex: 1 1 auto;
+		min-width: 0;
+		display: grid;
+		gap: var(--enc-space-3xs);
+	}
+	.tx > b {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--enc-space-2xs);
+		font-weight: var(--enc-font-weight-semibold);
+		overflow-wrap: anywhere;
+	}
+	.tx > small {
+		font-size: var(--enc-font-size-phone-small);
+		line-height: var(--enc-font-line-height-hint);
+		color: var(--enc-color-text-secondary);
+	}
+	.end {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-xs);
+		flex: none;
+		color: var(--enc-color-text-secondary);
+	}
+	/* The chevron points on, and turns down while the row is open. */
+	.end :global(.chev) {
+		flex: none;
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
+		transform: scaleX(-1);
+		transition: transform var(--enc-motion-duration-tap) var(--enc-motion-easing-out);
+	}
+	.head[aria-expanded='true'] .end :global(.chev) {
+		transform: rotate(-90deg);
+	}
+	.open {
+		display: grid;
+		border-top: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+	}
+	.note {
+		margin: 0;
+		padding: 0 var(--enc-space-base) var(--enc-space-sm);
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
 	}
 	/* §3: the fix strip; at 320 its button drops under the sentence. */
 	.fix {
@@ -289,17 +440,11 @@
 		background: var(--enc-color-surface-sunken);
 		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 	}
-	.empty h2,
-	.empty p {
-		margin: 0;
-	}
 	/* An h2 under the page's h1, drawn as the h3 it was: phone.css tracks h2 tight, h3 not. */
 	.empty h2 {
+		margin: 0;
 		font-size: var(--enc-font-size-phone-title);
 		letter-spacing: normal;
-	}
-	.empty p {
-		color: var(--enc-color-text-secondary);
 	}
 	.gone {
 		display: flex;
