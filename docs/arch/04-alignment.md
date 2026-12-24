@@ -1336,6 +1336,33 @@ bounded by that next word's own decoded onset: it cannot cross a word. It is a d
 audio, not a display pass, which is why XA-01 names it. The measurement: LOG.md, "Lead words kept inside
 their lines (#6014 Fix 1)". `lead-raw` is the control.
 
+Three more repairs read the same stem envelope, under the same gate (a `NO_CLAIMS` verdict, on a stem), so a
+job whose text arrived timed never reaches them. Each moves a line's opening onto measured singing inside the
+line's own window, and each has a control:
+
+* **a start on a borrowed tail** (`domain/lyrics/tail.py`, #6069; control `onset-tail-off`) — a run of frames
+  under 0.1 lasting 0.75 s or more starts inside the span of the line's first two words, at most 1.0 s of the
+  line was sung before it, it starts within 8 s of the first word and ends before the last word does. The
+  words before the run then start where it ends, in order, sharing the span up to the next word. No start
+  moves past the song's last loud frame (0.45), where a run is the outro's own silence. After the lead pass
+  and before the end pass, so the moved words' ends are held from where they now sit;
+* **all-vocalise blocks** (`domain/lyrics/vocalise.py`, #6096 and #6100; controls `vocalise-raw` and
+  `vocalise-front`) — a run of lines made only of interjections ("aw ah", "Ooh-ooh-ooh"; not "yeah") is
+  bounded by its published neighbours, and the stem's sung phrases in that window (level 0.15, gaps under
+  0.6 s closed, runs under 0.8 s dropped) are counted. With at least as many phrases as lines, the lines take
+  them in order, split by word count. With more, and a line after the block, the block takes the LAST ones,
+  one per line: the surplus at the front is the line before's sung tail. With fewer, nothing moves. AFTER the
+  end pass, so the window opens at the neighbour's held end and not on its tail;
+* **a quiet lead** (`domain/lyrics/snap.py`, #6101; control `onset-snap-raw`) — on every line the two passes
+  above left alone, when the first 0.3 s average under 0.15 and the level then holds at 0.3 for 0.2 s between
+  0.1 and 1.5 s later, before the second word ends and before the next line, the line and its first word
+  start there. An onset past the second word's start has the first two words share the span up to the
+  second's end; no other word moves. Unlike §13's snap it moves one onset per line, forward, only off a quiet
+  head and never word 1 across word 2; a version that also snapped starts sitting on the line before's tail made
+  hundreds of lines worse.
+
+The measurements: LOG.md, "No-timings starts from the stem envelope (#6069, #6096, #6100, #6101)".
+
 ## 11. What publishes
 
 Every attempt is written to **job scratch** and placed in the store only by `publish`, after
@@ -1578,7 +1605,7 @@ change has to respect, with the mechanism that holds it.
 
 | # | Invariant | Why it exists | Held by |
 | - | --------- | ------------- | ------- |
-| **XA-01** | **A measured onset is never moved by a display pass.** The word-end post-pass moves ends only, only forward, and only on a stem. The one onset that may move is a claim-less decode's stranded lead word, on a stem, forward across silence toward its own line's next word (§10.1); a decode with claims moves none. | Onsets are what the ball follows and what every accuracy metric scores; the rejected energy-snap prototype moved onsets and lost. | `tests/test_ends.py`, `tests/test_align_ends.py`, `tests/test_lead.py`, `tests/test_align_lead.py`; the bench asserts every song's onset digest is unchanged across the arm. |
+| **XA-01** | **A measured onset is never moved by a display pass.** The word-end post-pass moves ends only, only forward, and only on a stem. Only a claim-less decode, on a stem, may move onsets, and only by §10.1's four repairs: a stranded lead word, a start on a borrowed tail, an all-vocalise block placed on the stem's sung phrases, and a quiet-led start; a decode with claims moves none. | Onsets are what the ball follows and what every accuracy metric scores; the rejected energy-snap prototype moved onsets and lost. | `tests/test_ends.py`, `tests/test_align_ends.py`, `tests/test_lead.py`, `tests/test_tail.py`, `tests/test_vocalise.py`, `tests/test_snap.py`, `tests/test_align_lead.py`; the bench asserts the onset digest of every non-`blind` case (759) is unchanged across the arm; `blind` cases may move. |
 | **XA-02** | **Per-line provenance is recorded for every line, and grading reads the BLIND verdict.** A line re-timed inside a claim window may grade `high` only where the blind decode corroborated that claim. | A window repair agrees with its own claim by construction, so corroboration measured after it is circular. | `_Source` on every repair stage; `tests/test_align_provenance.py`. |
 | **XA-03** | **Corroboration is computed from the blind decode only.** GRADING reads `blind_verdict` and nothing else, so no stage can corroborate itself. The ADOPTION REFERENCE MEDIAN is deliberately NOT held to this: the shipped default recomputes it per stage off the current generation, repaired lines included, and `l1-blind-median` — the arm that takes it from the blind decode once — is default-OFF because it LOST (25 gross / 569 within ±500 ms against 33 / 549 on the 20 cases that move; LOG.md, "The L1 arms, priced on the song the review read them from"). The adoption median is a repair input, not a grade. | Mixing repaired lines into a GRADE lets a stage vouch for itself; mixing them into the adoption reference was measured and is the better read. | `blind_verdict` is the only verdict `line_confidence` reads (`align_lines._LineGrades`); `Reconciliation.agrees`; the `l1-*` arms A/B the median half, and §14 records each as a failed arm rather than a control. |
 | **XA-04** | **A claim is mapped onto our clock exactly once, before the first reconcile, and only the claims move.** Our own timings are never shifted to match a sheet. | Repair windows, adoptions and corroboration must all ask about the same instant the audio does; an offset sheet is still a fact about the sheet. | `claimmap.consensus`, called once in `_time_text_global` and once in `_line_sync_clock`. |
@@ -1659,6 +1686,10 @@ thing this tuple exists to prevent.
 | `lang-route-mix` | a Latin-script song's **mix** is timed by a per-language bundle | failed arm — and **inert alone** since §5.4; pair it with `h3-ungated-words` to measure anything |
 | `ends-raw` | the end post-pass does not run | **control** for a default-on feature |
 | `lead-raw` | a claim-less decode's stranded lead words stay where the decode put them (§10.1) | **control** for a default-on feature |
+| `onset-tail-off` | a claim-less decode's start on a borrowed tail stays where the decode put it (§10.1, #6069) | **control** for a default-on feature |
+| `vocalise-raw` | a claim-less decode's all-vocalise lines keep the decode's timing (§10.1, #6096) | **control** for a default-on feature |
+| `vocalise-front` | a vocalise block with surplus phrases takes them from the front, as #6096 first did (§10.1, #6100) | **control** for a default-on feature |
+| `onset-snap-raw` | a claim-less decode's quiet-led start stays where the decode put it (§10.1, #6101) | **control** for a default-on feature |
 | `h3-mix-envelope` | the mix's wrong-text verdict is the envelope gate alone | **control** |
 | `h3-mix-floor` | both gates on the mix (what first shipped) | failed arm |
 | `h3-ungated-words` | an uncalibrated bundle may publish word timings behind the envelope gate | **control**, and the only way to measure an uncalibrated bundle end to end |

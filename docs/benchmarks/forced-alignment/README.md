@@ -122,6 +122,23 @@ run moved tfr-chosen L27 from +0.03 to +10.5 s. The decode had put that line's t
 repeat, with word 1 right. The pass now refuses that shape: a tail repeating the next line, with word 1
 on singing (LOG.md, "Lead words kept inside their lines (#6014 Fix 1)").
 
+### No-timings starts from the stem envelope, partial (22/28)
+
+#6069, #6096, #6100 and #6101 (docs/arch/04-alignment.md §10.1) on the #6015 gate's htdemucs vocals, same host
+and songs. `results/cpu22-envraw-run_align.json` has all four controls on and reproduces `555efb7`;
+`results/cpu22-env-run_align.json` is the default.
+
+| reading (22 scored songs) | all four off | default |
+| --- | --- | --- |
+| `blind` lines within ±500 ms | 92.15% (916/994) | **94.47%** (939/994) |
+| `blind` lines over 2 s | 25 | **17** |
+| `blind` lines worse past 2 s | | 0 |
+| non-`blind` onset digests changed | | 0 of 759 |
+| wrong texts published | 0/460 | 0/460 |
+
+Each repair measured alone, and the Kim-vocals runs: LOG.md, "No-timings starts from the stem envelope
+(#6069, #6096, #6100, #6101)".
+
 ## Reproducing
 
 `truth.py` runs from the repo root; everything else runs from `worker/` on its virtualenv, as each line
