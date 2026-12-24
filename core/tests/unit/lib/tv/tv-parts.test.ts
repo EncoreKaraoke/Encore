@@ -25,7 +25,6 @@ const PARTS = [
 	'src/lib/tv/screens/T08Test.svelte',
 	'src/lib/tv/screens/T12Finale.svelte',
 	'src/lib/tv/recap/FinaleCard.svelte',
-	'src/lib/tv/lobby/IdeaCard.svelte',
 	'src/lib/tv/PhaseVeil.svelte'
 ];
 let dir = '';

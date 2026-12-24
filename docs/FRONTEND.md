@@ -3568,7 +3568,7 @@ in is the QR (DL-BLD-331, less text).
   one line, then "Then" with up to 2 chips, each with its place number, and "+ N more" for the rest of the line
   (`thenTotal`). The hero, name and vis boxes keep one rect across the phases and the dimmed offline look
   (t02-between.spec.ts).
-- **Kept from the old lobby:** `lobby/lobby.ts` and `LineCard`, `IdeaCard`, `WhosHere` and `HeldTag`, which
+- **Kept from the old lobby:** `lobby/lobby.ts` and `LineCard`, `WhosHere` and `HeldTag`, which
   T-13 and the gallery still use. The phase card (T-09), the featured crate (T-10) and So far (T-11) are gone
   (#6052): between songs the TV shows T-02 alone.
 - **Fixtures:** `?state=T-02` puts any moment between songs; `T-02/surprise` makes the next song a surprise, so the TV
