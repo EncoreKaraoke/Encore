@@ -243,7 +243,8 @@ for (const size of SIZES)
 					.locator('[data-screen="C-08"] [data-region="room-actions"]')
 					.getByRole('button', { name: en.room.addScreen.title })
 					.click();
-				await expectScreen(page, 'C-09');
+				// ENC-NGSET-005: Add a screen opens in its row, not the C-09 sheet.
+				await expect(page.locator('[data-screen="C-08"] [data-region="screen-add"]')).toBeVisible();
 			});
 
 			await test.step('People → a person: Remove from the room', async () => {
