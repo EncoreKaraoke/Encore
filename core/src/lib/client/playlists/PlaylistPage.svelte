@@ -26,6 +26,7 @@
 	import Duet from '$lib/components/enc/icons/Duet.svelte';
 	import Grip from '$lib/components/enc/icons/Grip.svelte';
 	import Heart from '$lib/components/enc/icons/Heart.svelte';
+	import Plus from '$lib/components/enc/icons/Plus.svelte';
 	import Search from '$lib/components/enc/icons/Search.svelte';
 	import Settings from '$lib/components/enc/icons/Settings.svelte';
 	import User from '$lib/components/enc/icons/User.svelte';
@@ -140,7 +141,21 @@
 	function songItems(row: PlaylistRow): RowMenuItem[] {
 		const song = row.view.song;
 		const s = t.search.menu;
+		const r = t.search.row;
+		// NG-060: as Search's menu, a song that can't be made has no Add; one already in the line says so.
+		const add: RowMenuItem[] =
+			row.item.state === 'cant'
+				? []
+				: [
+						{
+							label: row.inSongs ? r.inLine : r.add,
+							icon: Plus,
+							disabled: row.inSongs,
+							onselect: () => adder.add(song, id)
+						}
+					];
 		return [
+			...add,
 			{ label: s.save, icon: Heart, onselect: () => openSaveSheet(song.id) },
 			{ label: t.duet.who.label, icon: Duet, onselect: () => openDuetSheet(song.id, true) },
 			{
@@ -152,10 +167,19 @@
 			{ label: p.row.removeFromList, icon: Close, onselect: () => void remove(row.item.id), danger: true }
 		];
 	}
-	const headItems: RowMenuItem[] = [
+	// Offline, Delete waits with its reason, as the old page's button did (Lean P3, #4958).
+	const headItems = (): RowMenuItem[] => [
 		{ label: p.page.rename, icon: Settings, onselect: () => openPlaylistName(id) },
-		{ label: p.page.editOrder, icon: Grip, onselect: () => setEditing(true) },
-		{ label: p.page.delete, icon: Close, onselect: () => (deleting = true), danger: true, apart: true }
+		{ label: p.page.editOrder, icon: Grip, onselect: () => void setEditing(true) },
+		{
+			label: p.page.delete,
+			icon: Close,
+			onselect: () => (deleting = true),
+			danger: true,
+			apart: true,
+			disabled: !online,
+			reason: t.state.conn.chip
+		}
 	];
 	function headMore(opener: HTMLElement) {
 		// Wide (wide.md §4 Centre pages): the popover is the Playlist options page.
@@ -284,7 +308,7 @@
 		{@const m = menu}
 		<EncPopover
 			label={m.row ? t.search.row.menu : p.page.menu}
-			items={m.row ? songItems(m.row) : headItems}
+			items={m.row ? songItems(m.row) : headItems()}
 			opener={m.opener}
 			onclose={() => (menu = null)}
 		/>

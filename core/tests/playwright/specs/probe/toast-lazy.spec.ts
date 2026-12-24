@@ -280,12 +280,12 @@ test('offline on a first visit, a tap on a control dimmed by the connection toas
 		const sam = await ctx.newPage();
 		const headers = { origin: world.baseURL };
 		expect((await sam.request.post('/api/join', { data: joinData(world.code, 'Sam'), headers })).ok()).toBe(true);
-		const made = await sam.request.post('/api/me/playlists', { data: { name: 'Road trip' }, headers });
-		const { id } = ((await made.json()) as { data: { id: string } }).data;
-		await sam.goto(`/playlists/${id}`);
-		await expect(sam.getByRole('heading', { level: 1, name: 'Road trip' })).toBeVisible();
+		expect((await sam.request.post('/api/me/playlists', { data: { name: 'Road trip' }, headers })).ok()).toBe(true);
+		await sam.goto('/playlists');
+		await expect(sam.getByRole('link', { name: 'Road trip, 0 songs' })).toBeVisible();
 		await goOffline(sam);
-		const del = sam.getByRole('button', { name: 'Delete playlist' });
+		// New playlist needs the server (AR-23c), so the connection dims it.
+		const del = sam.getByRole('button', { name: 'New playlist' });
 		await expect(del).toHaveAttribute('aria-disabled', 'true', { timeout: 6_000 });
 		await del.click({ force: true });
 		await expect(toast(sam)).toContainText(en.state.conn.tapToast);
