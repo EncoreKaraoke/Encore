@@ -100,7 +100,7 @@
 			<button type="button" class="sra" onclick={addHere}>{w.add}</button>
 		{:else if status === 'inline'}
 			<span class="tag">{w.inLine}</span>
-		{:else if status === 'banned'}
+		{:else if status === 'banned' && w.banned}
 			<span class="tag">{w.banned}</span>
 		{/if}
 		{#if onmore}
