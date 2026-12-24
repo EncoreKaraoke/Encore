@@ -38,6 +38,8 @@ export interface TurnCounts {
 	keyChanges: number;
 	/** Who cheered, one entry per person (keyed by person id once kept, else singer id), and when they first did (D-06). */
 	cheerers: Map<string, { by: PersonRef; at: number }>;
+	/** NEW-08: every cheer, each op's `n` counted (Between's burst); not kept on disk. Absent is none. */
+	cheers?: number;
 }
 
 /** Whose history a read or delete covers: tonight's singer, and their kept person when the device proves it. */

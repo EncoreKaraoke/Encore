@@ -9,6 +9,7 @@ import type { EncoreApp, HubDepsActor } from '../app';
 import { errorLine } from '../../error-report';
 import {
 	AckMemo,
+	CHEER_TICK_MS,
 	cheererOf,
 	cheerOnce,
 	createLineUndo,
@@ -118,8 +119,26 @@ export function createRoomOps(room: RoomOpsRoom) {
 	// #5676: a skip of a break checks the song on stage's lines, read when it reached the stage, and snaps to its beat.
 	const playback = createPlayback(app.signer, () => app.now(), room.breaksOf);
 
-	/** One `react` op: refused with its code, or counted, broadcast as a `cheers` delta and acked. A resend gets its
-	 *  first ack back, as a line op's does, rather than a second count or a `cooldown`. */
+	// NEW-08: the room hears the count once a second at most, however many cheers land (AT-CH-02). The first after a
+	// quiet second goes out with its own command; the rest wait for the second's end.
+	let cheersSentAt = -Infinity;
+	let cheersTimer: ReturnType<typeof setTimeout> | null = null;
+	function sendCheers(): void {
+		cheersSentAt = app.now();
+		if (cheers.publish()) broadcast(null, { cheered: true });
+	}
+	function cheersSoon(): void {
+		if (cheersTimer) return;
+		const wait = cheersSentAt + CHEER_TICK_MS - app.now();
+		if (wait <= 0) return sendCheers();
+		cheersTimer = setTimeout(() => {
+			cheersTimer = null;
+			sendCheers();
+		}, wait);
+	}
+
+	/** One `react` op: refused with its code, or counted, acked, and in the room's next `cheers` delta. A resend gets
+	 *  its first ack back, as a line op's does, rather than a second count. */
 	function react(ws: Ws, opId: string, op: ReactOp): void {
 		if (replayed(ws, opId)) return;
 		const singer = ws.data.singerId ? app.singers.byId(ws.data.singerId) : null;
@@ -135,11 +154,11 @@ export function createRoomOps(room: RoomOpsRoom) {
 				enabled: app.settings.getRoom(app.activeRoomId).tvReactions
 			},
 			singer ? cheererOf(singer) : null,
-			(turnId, by) => app.nights.cheered(turnId, by, app.now())
+			(turnId, by, n) => app.nights.cheered(turnId, by, app.now(), n)
 		);
 		if (code) return refuse(ws, opId, op.op, code);
 		// No event of its own: the broadcast carries the `cheers` delta, whose `recent` the TV's lane flies.
-		broadcast(null, { cheered: true });
+		cheersSoon();
 		afterCommand(() => ackOnce(ws, opId));
 	}
 	/** One line op (D-04, D-11): the hub's apply, then its follow-ups, then the answer. */
@@ -225,8 +244,13 @@ export function createRoomOps(room: RoomOpsRoom) {
 			hasOp: (id) => ops.has(opKey(ws, id))
 		}),
 
-		/** Writes the op ledger's pending rows now: a graceful stop, right after the line's own flush (#5228). */
-		flush: () => opStores.flush(),
+		/** Writes the op ledger's pending rows now: a graceful stop, right after the line's own flush (#5228). The
+		 *  once-a-second cheers send is cleared too, so it never fires into a room that is shutting down. */
+		flush: () => {
+			if (cheersTimer) clearTimeout(cheersTimer);
+			cheersTimer = null;
+			opStores.flush();
+		},
 
 		/** One `cmd` frame: refused, or routed to its op inside one transaction. */
 		cmd(ws: Ws, frame: Extract<ClientFrame, { t: 'cmd' }>, deps: HubDeps): void {
