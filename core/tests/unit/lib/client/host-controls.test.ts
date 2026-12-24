@@ -7,6 +7,7 @@ import {
 	LOCK_ORDER,
 	cancelInvite,
 	handOver,
+	lineLock,
 	putLocks,
 	restoreHost,
 	stopHost,
@@ -15,6 +16,18 @@ import {
 import { buildFixture } from '$lib/server/dev/fixtures';
 
 const host: HostState = { by: { singerId: 'sam' }, since: '2026-12-05T22:35:00.000Z', locks: ['line'], all: false };
+
+test('ENC-NGW-005: the Line Lock off under Lock everything opens the line only; every other lock stays single', () => {
+	const off = lineLock({ locks: [], all: true }, false);
+	expect(off.all).toBe(false);
+	expect(off.locks).toEqual(ROOM_CONTROLS.filter((c) => c !== 'line'));
+	expect(lineLock({ locks: ['skip'], all: false }, true)).toEqual({
+		locks: withLock(['skip'], 'line', true),
+		all: false
+	});
+	expect(lineLock({ locks: ['skip', 'line'], all: false }, false)).toEqual({ locks: ['skip'], all: false });
+	expect(lineLock({ locks: [], all: true }, true)).toEqual({ locks: ['line'], all: true });
+});
 
 /** A fake request that records what was sent and answers `reply`. */
 function fake<T>(reply: ApiResult<T>) {

@@ -29,6 +29,13 @@ export function withLock(locks: readonly RoomControl[], c: RoomControl, on: bool
 	return ROOM_CONTROLS.filter((x) => (x === c ? on : locks.includes(x)));
 }
 
+/** ENC-NGW-005: the Line's one Lock switch. Off under Lock everything opens only the line: every other control is
+ *  kept as its own single lock, and Lock everything goes off. */
+export function lineLock(host: Pick<HostState, 'locks' | 'all'>, on: boolean): { locks: RoomControl[]; all: boolean } {
+	if (host.all && !on) return { locks: ROOM_CONTROLS.filter((x) => x !== 'line'), all: false };
+	return { locks: withLock(host.locks, 'line', on), all: host.all };
+}
+
 type Send = <T>(path: string, body?: unknown) => Promise<ApiResult<T>>;
 
 /** Every tap sends the whole state; the PUT is idempotent, so the last answer wins (C-23 §11). Throws on a refusal,

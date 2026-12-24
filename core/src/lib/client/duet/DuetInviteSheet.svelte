@@ -2,21 +2,10 @@
   is; Sing with sends `duet.accept`, Not this time `duet.decline`. An invite that is gone (run out, answered, the
   turn removed, answered on your other phone) is the No invites state. Offline both dim, and a tap says why (lean P3).
   The time left is the kit's CountdownChip; at 0:00 no answer counts as Not this time, so the sheet closes with its
-  toast (core plays the turn solo and tells the inviter the same, duet-expiry.ts). -->
-<script lang="ts" module>
-	/** Declines held for their toast's Undo, by turn; outlives the sheet, so a yes from a reopened one cancels it. */
-	// Plain bookkeeping, never rendered.
-	const held: Record<string, ReturnType<typeof setTimeout>> = {};
-	function release(turnId: string): void {
-		clearTimeout(held[turnId]);
-		delete held[turnId];
-	}
-</script>
-
+  toast (core plays the turn solo and tells the inviter the same, duet-expiry.ts). The answers are answer.ts's. -->
 <script lang="ts">
 	import { t, ord } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
-	import { durations } from '$lib/design/tokens';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
 	import SheetActions from '$lib/components/enc/sheet/SheetActions.svelte';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
@@ -24,10 +13,8 @@
 	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
 	import Duet from '$lib/components/enc/icons/Duet.svelte';
 	import CountdownChip from '$lib/components/enc/disclosure/CountdownChip.svelte';
-	import { toast } from '$lib/components/enc/toast/toast';
-	import { ops } from '$lib/client/shell/session';
-	import { acceptRefusal, askerOf, inviteFor, ranOutOf, turnOrStage } from './duet';
-	import { lineSpotOf } from '$lib/client/turn/waiting';
+	import { askerOf, inviteFor, ranOutOf, turnOrStage } from './duet';
+	import { acceptInvite, declineInvite, spotOf } from './answer';
 
 	let { id, invite, onclose }: { id: string; invite: string; onclose: () => void } = $props();
 
@@ -48,50 +35,27 @@
 	const name = $derived(inviter?.firstName ?? '');
 
 	const online = $derived(party.connection === 'online');
-	// #5134: round 2 on has no server place (D-25); the line's index stands in, never "1st".
-	const spotOf = (turnId: string) => lineSpotOf(party.lineOrder, party.turns, turnId) ?? 1;
 	let answering = $state(false);
 	const off = $derived({ disabled: answering, disabledReason: undefined, offline: !online });
 
 	function yes(): void {
 		if (!live || answering) return;
 		answering = true;
-		const turnId = live.id;
-		// A no held from a moment ago is taken back by this yes.
-		release(turnId);
-		const title = song?.title ?? '';
-		const who = name;
-		ops()?.run(
-			{ op: 'duet.accept', turnId },
-			{
-				// Read on the ack: the place the duet now has in the line.
-				message: () =>
-					party.now?.turnId === turnId ? t.toast.duet.yesNow(who) : t.toast.duet.yes(title, who, spotOf(turnId)),
-				// Read before `onSettled`'s close: `stale` is the run-out line alone; another refusal toasts and stays.
-				refusalCopy: (code) => acceptRefusal(code, () => (expired = true)),
-				onSettled: (ok) => {
-					answering = false;
-					// Joined: the invite going now is the join, never a run-out.
-					if (ok) ended = true;
-					if (ok) onclose();
-				}
+		// `stale` is the run-out line alone; another refusal toasts and the sheet stays.
+		acceptInvite(live.id, song?.title ?? '', name, {
+			expired: () => (expired = true),
+			settled: (ok) => {
+				answering = false;
+				// Joined: the invite going now is the join, never a run-out.
+				if (ok) ended = true;
+				if (ok) onclose();
 			}
-		);
+		});
 	}
 
-	/** Not this time: held on this phone while its toast shows, so Undo takes it back before the inviter hears it;
-	 *  then `duet.decline` goes (§6), unless the invite is gone by then (a yes since, or it ran out), which needs no
-	 *  answer. A phone closed in that window leaves it to run out, which reads the same. */
 	function no(): void {
 		if (!live) return;
-		const turnId = live.id;
-		release(turnId);
-		held[turnId] = setTimeout(() => {
-			delete held[turnId];
-			if (inviteFor(party.turns, turnId, party.me?.singerId, party.serverNow(), party.now))
-				ops()?.run({ op: 'duet.decline', turnId });
-		}, durations.toast);
-		toast.undo(t.toast.duet.toldNo(name), { kind: 'local', run: () => release(turnId), offline: true });
+		declineInvite(live.id, name);
 		onclose();
 	}
 

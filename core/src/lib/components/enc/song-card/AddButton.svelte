@@ -16,8 +16,10 @@
 		onadd: () => Promise<void> | void;
 		/** A tap on the `mine` pill: the caller toasts "Already in your songs" (C9). */
 		onmine?: () => void;
+		/** NG-046: the 28px corner ＋ on a next-gen rail tile, with a 44px hit area. */
+		corner?: boolean;
 	}
-	let { song, added = false, mine = false, onadd, onmine }: Props = $props();
+	let { song, added = false, mine = false, onadd, onmine, corner = false }: Props = $props();
 
 	const a = kitWords().addButton;
 	const room = roomStatus();
@@ -46,7 +48,8 @@
 		if (!settled) [settled, pillOk] = [true, yours];
 		else if (!yours) pillOk = false;
 	});
-	const pill = $derived(kind === 'mine' && pillOk);
+	// A corner ＋ stays a circle: a pill would cover the tile's art.
+	const pill = $derived(kind === 'mine' && pillOk && !corner);
 
 	async function tap() {
 		if (kind === 'mine') return onmine?.();
@@ -65,6 +68,7 @@
 	class="add"
 	data-kind={kind}
 	data-pill={pill || undefined}
+	data-corner={corner || undefined}
 	aria-label={label}
 	aria-busy={busy || undefined}
 	disabled={kind === 'cant'}
@@ -124,6 +128,52 @@
 	}
 	.add[data-kind='mine'] :global(svg) {
 		color: var(--enc-color-status-ok-fg);
+	}
+	/* NG-046: the button is size.tap-min, its hit area, and draws its 28px circle inside, which has no token of its
+	   own: the icon plus a tube each side. Each state's fill moves onto the circle. */
+	.add[data-corner] {
+		--corner: calc(var(--enc-size-icon) + var(--enc-border-tube) * 2);
+		--corner-inset: calc((var(--enc-size-tap-min) - var(--corner)) / 2);
+		width: var(--enc-size-tap-min);
+		height: var(--enc-size-tap-min);
+		background: none;
+		border: 0;
+		box-shadow: none;
+		isolation: isolate;
+	}
+	.add[data-corner]::before {
+		content: '';
+		position: absolute;
+		z-index: -1;
+		inset: var(--corner-inset);
+		box-sizing: border-box;
+		border-radius: 50%;
+		background: var(--enc-color-accent-add);
+		box-shadow: var(--enc-glow-sm);
+	}
+	.add[data-corner][data-kind='prep']::before {
+		background: var(--enc-color-bg);
+		border: var(--enc-border-tube) solid var(--enc-color-accent-add);
+		box-shadow: none;
+	}
+	.add[data-corner][data-kind='done']::before {
+		background: var(--enc-color-status-ok-fg);
+		box-shadow: none;
+	}
+	.add[data-corner][data-kind='mine']::before {
+		background: var(--enc-color-surface-raised);
+		border: var(--enc-border-line) solid var(--enc-color-status-ok-fg);
+		box-shadow: none;
+	}
+	.add[data-corner]:disabled::before {
+		background: var(--enc-color-surface-base);
+		border: var(--enc-border-tube) dashed var(--enc-color-border-strong);
+		box-shadow: none;
+	}
+	.add[data-corner] :global(svg) {
+		width: var(--enc-size-icon-xs);
+		height: var(--enc-size-icon-xs);
+		stroke-width: var(--enc-border-tube-pressed);
 	}
 	.add[data-pill] {
 		width: auto;

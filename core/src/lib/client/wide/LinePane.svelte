@@ -1,6 +1,6 @@
 <!-- ENC-NGW-001 (wide.md §2 Line pane): the Line on the canvas's right, its heading for screen readers only, and the
-  chevron that folds it to its door in the band (the canvas remembers the fold on this device). Its rows are the
-  drawer's line part until ENC-NGW-005 draws the Line's own. Widths are the canvas's (shell.css). -->
+  chevron that folds it to its door in the band (the canvas remembers the fold on this device). Its contents are
+  the Line's wide form (PartyLine `wide`, ENC-NGW-005). Widths are the canvas's (shell.css). -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { t } from '$lib/copy';
@@ -62,7 +62,10 @@
 			background: var(--enc-color-surface-raised);
 		}
 	}
+	/* Its own stacking layer under the chevron, so nothing the Line positions can cover the fold. */
 	.pbody {
+		position: relative;
+		z-index: 0;
 		flex: 1;
 		min-height: 0;
 		overflow-y: auto;
@@ -70,8 +73,5 @@
 		padding: calc(var(--enc-space-lg) + var(--enc-space-3xs)) var(--enc-space-base) var(--enc-space-2xl);
 		scrollbar-width: thin;
 	}
-	/* The first row clears the chevron. */
-	.pbody > :global(:first-child) {
-		margin-right: var(--enc-size-tap);
-	}
+	/* The Line's first row clears the chevron (TheLine `wide`). */
 </style>

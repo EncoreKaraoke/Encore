@@ -17,9 +17,11 @@
 		head?: Snippet;
 		/** The title's heading level: 2 on a page whose groups sit right under its h1 (G-17 You). */
 		level?: 2 | 3;
+		/** ENC-NGSET-002: the next-gen flat rows; the settings pages turn it on as they move (NGSET-003 on). */
+		flat?: boolean;
 		children: Snippet;
 	}
-	let { title, info, footnote, radiogroup, dimmed = false, head, level = 3, children }: Props = $props();
+	let { title, info, footnote, radiogroup, dimmed = false, head, level = 3, flat = false, children }: Props = $props();
 	const tag = $derived(`h${level}`);
 
 	const STEP: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
@@ -36,7 +38,7 @@
 	}
 </script>
 
-<div class="setgrp">
+<div class="setgrp" class:flat={flat}>
 	{#if title && head}<svelte:element this={tag} class="gh tgh"><span>{title}</span>{@render head()}</svelte:element>
 	{:else if title && info}<svelte:element this={tag} class="gh"><InfoPop label={title} text={info} /></svelte:element>
 	{:else if title}<svelte:element this={tag} class="gh">{title}</svelte:element>{/if}
@@ -98,6 +100,28 @@
 	   waiting plate or button, so it reads as off where opacity dimmed its controls too (#5174 review). */
 	.setcard.dimmed {
 		border-style: dashed;
+	}
+	/* ENC-NGSET-002 (settings.md Principles 6): flat rows, one rhythm. No card and no row icons; a hairline over each row
+	   and under the last; groups are split by space. */
+	.setgrp.flat {
+		gap: 0;
+		margin-block-end: var(--enc-space-lg);
+	}
+	.flat .setcard {
+		overflow: visible;
+		border: 0;
+		border-radius: 0;
+		background: none;
+		border-bottom: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+	}
+	.flat .setcard > :global(*) {
+		border-top: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+	}
+	.flat .setcard :global(.si) {
+		display: none;
+	}
+	.flat .gh {
+		margin-block-end: var(--enc-space-xs);
 	}
 	.dimmed > :global(:not(:first-child)) {
 		--enc-color-text-primary: var(--enc-color-text-dimmed-primary);
