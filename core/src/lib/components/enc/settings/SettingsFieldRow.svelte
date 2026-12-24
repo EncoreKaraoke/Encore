@@ -16,6 +16,7 @@
 		/** The ＋ row that ends a list ("Add a screen", "New crate"); editing, `label` names the field. */
 		create?: string;
 		maxlength?: number;
+		/** Resolves to close the row; throws to keep it open with what was typed. */
 		onsave: (value: string) => Promise<void>;
 	}
 	let { label, value = '', button, placeholder, create, maxlength, onsave }: Props = $props();
@@ -47,6 +48,8 @@
 		try {
 			await onsave(v);
 			await stop();
+		} catch {
+			// Refused: `onsave` has said why, and the row stays open with what was typed (AR-22).
 		} finally {
 			busy = false;
 		}

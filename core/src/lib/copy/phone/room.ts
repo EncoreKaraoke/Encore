@@ -184,18 +184,19 @@ export const room = {
 			longer: 'Longer wait'
 		}
 	},
-	// C-12 Crates (§8): the room's list. A tile's caption is `caption(n)` plus one suffix.
+	// C-12 Crates (§8): the room's list, one row a crate ("Featured · 12", ENC-NGSET-006).
 	crates: {
 		caption: (n: number) => plural(n, 'song', 'songs'),
 		featured: 'Featured',
-		notYet: "Guests can't see it yet",
 		startTitle: 'Start from a starter',
 		startBody: 'Guests see it at 3 ready songs.',
 		starter: { duets: 'Duets', warmup: 'Warm-up', belters: 'Belters', lastcall: 'Last call' },
 		newCrate: 'New crate',
-		defaultName: 'New crate',
+		// ENC-NGSET-006 (settings-crates-new): New crate opens in its row, a Name field and Make; the field's label is
+		// `playlist.name.label`.
+		namePlaceholder: 'Power ballads',
+		make: 'Make',
 		made: (name: string) => `Made ${name}. Add songs next.`,
-		madeNew: 'Made a new crate. Add songs next.',
 		making: 'Making…',
 		loadFailed: "Crates didn't load"
 	},
@@ -244,12 +245,13 @@ export const room = {
 	},
 	// C-13 Crate editor; Feature it's toasts and TV line are H-10's (`toast.crateFeatured`, `notice.crate`)
 	crateEdit: {
+		// ENC-NGSET-006 (settings-crate): the page's title; the crate's name is its Name row.
+		title: 'Crate',
 		fewTitle: 'Hidden from guests',
 		fewBody: (r: number) => ` · ${r} of 3 ready`,
 		moved: (title: string) => `Moved ${title}`,
 		removed: (title: string, crate: string) => `Removed ${title} from ${crate}`,
 		showHead: 'Show it',
-		feature: 'Feature it',
 		hide: 'Hide from guests',
 		phase: 'Feature automatically at',
 		never: 'Never',
@@ -459,12 +461,11 @@ export const room = {
 		cant: "can't make tonight",
 		held: 'on hold',
 		none: "No songs match. Try the artist's name.",
-		// With nothing ticked the footer is Add songs, off, and a tap says why (P3).
+		// C-13's dashed ＋ row that pushes this page (ENC-NGSET-006).
 		add: 'Add songs',
-		tickFirst: 'Tick songs first',
-		// At one add-many's cap (D-42): a tick more is refused.
-		limit: (n: number) => `${n} at a time. Add these, then tick more.`,
-		addN: (n: number) => `Add ${plural(n, 'song', 'songs')}`,
+		// A row's round ＋, and the same button once its song is in (settings-crate-add).
+		addOne: (title: string) => `Add ${title}`,
+		addedOne: (title: string) => `${title} is in`,
 		added: (n: number, crate: string) => `Added ${plural(n, 'song', 'songs')} to ${crate}`
 	}
 } as const;
