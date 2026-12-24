@@ -161,12 +161,15 @@
 		line-height: var(--enc-font-line-height-tight);
 		outline: none;
 	}
+	/* ENC-NGYOU-003: flat rows edge to edge with hairlines between, as Sung before's (`.rows.flat`). */
 	.rows {
 		display: grid;
-		gap: var(--enc-space-2xs);
-		margin: 0;
+		margin: 0 calc(var(--enc-space-base) * -1);
 		padding: 0;
 		list-style: none;
+	}
+	.rows li + li {
+		border-top: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 	}
 	/* §3 row 5: the empty block, the moon in the add colour. */
 	.empty {
@@ -199,7 +202,7 @@
 		gap: var(--enc-space-sm);
 		justify-items: start;
 	}
-	/* Tablet: one centred column of 1.8 phones of content plus its gutters, the rows two-up. Wide: at the content
+	/* Tablet: one centred column of 1.8 phones of content plus its gutters, the rows inside it. Wide: at the content
 	   column's left edge, the title one step up. */
 	@media (width >= 37.5em) {
 		.g33 {
@@ -209,8 +212,10 @@
 			padding-inline: var(--enc-space-xl);
 		}
 		.rows {
-			grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--enc-size-phone) * 0.9)), 1fr));
-			gap: var(--enc-space-2xs) var(--enc-space-md);
+			margin-inline: 0;
+		}
+		.rows :global(.night) {
+			padding-inline: 0;
 		}
 	}
 	@media (width >= 64em) {

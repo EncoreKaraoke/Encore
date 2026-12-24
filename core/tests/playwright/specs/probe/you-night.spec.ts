@@ -71,12 +71,22 @@ async function october(page: Page, there = false): Promise<void> {
 	}
 	await page.locator('[data-night="n-oct"]').click();
 	await expect(page).toHaveURL(/\/you\/nights\/n-oct$/);
-	// R5-43: a past night's heading is "Your night", and its first card keeps the date.
-	await expect(page.locator(`${G34} h1`)).toHaveText(n.title);
+	// ENC-NGYOU-003 (night.html): a past night's heading is its date, as its first card's.
+	await expect(page.locator(`${G34} h1`)).toHaveText(OCT.date);
 	await expect(page.locator(`${G34} [data-card]`).first()).toContainText(OCT.date);
 }
 
 test.describe('previewed', () => {
+	test('AT-YOU-06: a past night tapped pushes its recap, titled with its date, with Save picture', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Ida');
+		await october(page);
+		await expect(page.getByRole('button', { name: n.save })).toBeVisible();
+		await page.getByRole('button', { name: en.nav.back }).click();
+		await expect(page).toHaveURL(/\/you\/nights$/);
+	});
+
 	test('G-34-AT-01, AT-02, AT-03: a past night: five cards; Save picture in view at 320; quality(); Back, Back to /you', async ({
 		world
 	}) => {

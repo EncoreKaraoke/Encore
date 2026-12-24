@@ -47,9 +47,7 @@
 		align-items: center;
 		gap: var(--enc-space-md);
 		min-height: var(--enc-size-row);
-		padding: var(--enc-space-sm) var(--enc-space-md);
-		border-radius: var(--enc-radius-row);
-		background: var(--enc-color-surface-base);
+		padding: var(--enc-space-sm) var(--enc-space-base);
 		color: var(--enc-color-text-primary);
 		text-decoration: none;
 		transition: background-color var(--enc-motion-duration-tap) var(--enc-motion-easing-out);

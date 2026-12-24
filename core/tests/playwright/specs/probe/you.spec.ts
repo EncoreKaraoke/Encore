@@ -137,6 +137,7 @@ test.describe('previewed', () => {
 		for (const label of [
 			en.you.name.title,
 			en.you.account.title,
+			en.search.sungBefore,
 			en.you.nights.title,
 			en.playlist.list.title,
 			en.you.phone.title,
