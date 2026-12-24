@@ -311,9 +311,20 @@ def test_every_routed_row_is_keyed_by_its_own_language_and_names_its_bundle() ->
         assert row.language == code, f"{code} is filed under another language's name"
         assert row.arms, "a row with no arm is not a route"
         assert row.arms <= {units.SCRIPT_UNITS, units.SIMPLIFY, units.TRANSLITERATE}
-        assert 0.0 < row.syllable_pco300 <= 100.0, "the number the row was chosen on is a percentage"
+        assert 0.0 < row.measured_pct <= 100.0, "the number the row was chosen on is a percentage"
+        assert row.metric in {units.SYLLABLE_PCO300, units.LINE_W500}
         wants_mms = units.TRANSLITERATE in row.arms
         assert row.bundle == (units.MMS_BUNDLE if wants_mms else units.OWN_BUNDLE)
+
+
+def test_thai_and_korean_words_are_timed_only_on_a_synced_sheet() -> None:
+    """Measured blind, these routes published songs with lines 7-33 s off where the build without them
+    says "no lyrics" (#6137); `UNROUTED` stands the rule down with the row."""
+    assert {code for code, row in units.ROUTED.items() if row.synced_only} == {"ko", "th"}
+    assert "hi" not in units.ROUTED, "routed, Hindi saved no song and published one far from its sheet"
+    assert units.synced_only("th", ()) and not units.synced_only("zh", ())
+    assert units.synced_only("th", (), transcript=True) and not units.synced_only("ko", (), transcript=True)
+    assert not units.synced_only("th", {units.UNROUTED})
 
 
 def test_the_mms_bundle_name_is_the_adapters_own_spelling() -> None:
@@ -336,7 +347,7 @@ def test_japanese_is_routed_OFF_mms_and_the_rejection_is_the_shipped_rule() -> N
 def test_an_unrouted_script_keeps_the_whitespace_rule_and_borrows_no_neighbours_row() -> None:
     """A language no row names is NOT routed — the decline being the point: `SCRIPT_LANGUAGES` names 13
     scripts no bundle exists for, and a neighbour's arms on them would be an assumption, not a reading."""
-    for code in ("th", "hi", "ta", "zz"):
+    for code in ("te", "ml", "ta", "zz"):
         assert code not in units.ROUTED
         assert units.route(code, frozenset()) is None
         assert units.arms_for(code, frozenset()) == frozenset()
@@ -348,7 +359,7 @@ def test_an_operators_named_arm_still_reaches_a_language_no_row_names() -> None:
     """The table is the measured DEFAULT and not a ceiling: a named arm has to reach an unrouted language,
     which is how the next language's row gets measured in the first place."""
     asked = frozenset({units.SCRIPT_UNITS})
-    assert units.arms_for("th", asked) == asked
+    assert units.arms_for("te", asked) == asked
     assert units.arms_for("ja", asked) == asked, "ja's own row names the same arm"
     assert units.arms_for("zh", asked) == frozenset({units.SCRIPT_UNITS, units.TRANSLITERATE}), (
         "a named arm is added to the row's, never swapped for them"
