@@ -121,8 +121,6 @@ const LOOK_ALIKES: Record<string, string[]> = {
 	'Not yet': ['toast.phase.notYet', 'wide.turn.notYet'],
 	// Can't make songs' mark on a song of yours, and the Your song page's title (ENC-NGNOW-005).
 	'Your song': ['state.cantMake.yours', 'turn.yours.title'],
-	// The song menu's row, and the Your song page's own action (ENC-NGNOW-005), each read in its own place.
-	'Save to a playlist': ['search.menu.save', 'turn.yours.save'],
 	// ENC-NGSET-004: the TV's Next pill switch on TV and sound, and what a screen shows (the board).
 	'Up next': ['room.tvSound.upNext', 'room.screen.board'],
 	// ENC-NGSET-005: Forget's safe answer, and Account's group heading.

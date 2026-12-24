@@ -180,13 +180,11 @@ test('QA-13, D-20: a song added offline lands once, though every send goes twice
 	await page.goto('/');
 	await openBrowseFromHome(page);
 	await page.locator(SEL.search).first().fill('prayer');
-	// ENC-NGSR-002: offline, a phone's flat row has no Add (AT-SR-05), so the add is the song sheet's, opened first.
+	// ENC-NGSR-002: offline, a phone's flat row has no Add (AT-SR-05), so the add is the Song page's (ENC-NGSR-003).
 	await page
 		.locator(`[data-region="search-results"] [data-song-row="${track.id}"] button.open`)
 		.click({ timeout: 15_000 });
-	const add = page
-		.locator('[data-region="song-sheet"] [data-region="sheet-foot"]')
-		.getByRole('button', { name: /^Add/ });
+	const add = page.locator('[data-region="push-page"]').getByRole('button', { name: en.search.row.add });
 	await expect(add).toBeVisible({ timeout: 15_000 });
 
 	await goOffline(page);

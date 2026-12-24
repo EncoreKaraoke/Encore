@@ -11,7 +11,9 @@ const WITH_TOP_BAND = new Set([
 	'/you',
 	'/room',
 	'/crates/[crateId]',
-	'/song/[mediaId]'
+	'/song/[mediaId]',
+	// ENC-NGSR-003: the phone's pushed Song page; on the canvas this URL is Search with the song's sheet.
+	'/search/song/[mediaId]'
 ]);
 
 /** True when the route (`page.route.id`) is a centre page on the canvas. An unmatched route keeps the top band. */
