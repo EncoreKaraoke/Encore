@@ -162,15 +162,22 @@ export function openDuetCold(songId: string, invite: string | null): void {
 	writeOnLoad({ sheet: invite ? 'duet-invite' : 'duet', song: songId, ...(invite ? { invite } : {}), cold: true });
 }
 
-/** C-08: one screen's sheet at its shallow `/room/screens/[screenId]` over Screens (AR-32); a cold load of that URL
- *  opens it on the load's own entry. Closing is `closeSheetTo('/room/screens')`. */
-export function openScreenSheet(id: string, cold = false): void {
-	const state = { sheet: 'screen', screen: id };
-	if (cold) writeOnLoad({ ...state, cold: true });
-	else pushState(`/room/screens/${encodeURIComponent(id)}`, state);
-}
+/** C-08 (ENC-NGSET-005): the screen whose row is open on Screens, or none. It rides on this entry's state and adds no
+ *  entry of its own, so the row stays open when the shell swaps at a breakpoint and Back still leaves Screens. */
+export const openScreenRow = (id: string | null): void =>
+	replaceState('', { ...page.state, screen: id ?? undefined, addScreen: undefined });
 
-/** C-09: Add a screen's sheet at its shallow `/room/screens/add` over Screens (AR-32). */
+/** C-08's Add a screen row open in place (AT-SET-17), the same way; it closes any screen's row. */
+export const openAddScreenRow = (on: boolean): void =>
+	replaceState('', { ...page.state, screen: undefined, addScreen: on || undefined });
+
+/** A cold load of `/room/screens/{id}` (AR-32): Screens with that row open, on the load's own entry. */
+export const openScreenRowCold = (id: string): void => writeOnLoad({ screen: id });
+
+/** A cold load of `/room/screens/add`: Screens with Add a screen open in its row. */
+export const openAddScreenRowCold = (): void => writeOnLoad({ addScreen: true });
+
+/** C-09: Add a screen's sheet at its shallow `/room/screens/add` (AR-32), opened from People; Screens adds in its row. */
 export const openAddScreen = (): void => openSheet('/room/screens/add', 'add-screen');
 
 /** G-31 → G-32: the password sheet over Account, a shallow `/you/account/password` entry (AR-32). */
