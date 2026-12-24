@@ -38,6 +38,7 @@ const w = {
 		act: t.confirm.inRow.endAct
 	},
 	noLimit: t.room.turns.limit.none,
+	songsInQueue: t.room.turns.limit.label,
 	name: t.playlist.name.label,
 	save: t.you.name.save,
 	addScreen: t.room.addScreen.title,
