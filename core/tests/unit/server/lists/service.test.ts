@@ -291,6 +291,16 @@ test('a fourth provider is one module: found by the registry, switched by admin,
 		['fourth', false]
 	]);
 	lists.setOn('fourth', true);
+	// The party setting offers what it can make, read off its ProviderInfo alone.
+	expect(lists.options()).toEqual({
+		kinds: ['generated'],
+		byRegion: false,
+		byTag: false,
+		providers: [{ id: 'fourth', name: 'Fourth', kinds: ['generated'], byRegion: false, byTag: false }]
+	});
+	expect(
+		(await lists.shelves({ kinds: ['generated'], regions: [], tags: [] }, 10)).map((s) => s.lists.map((l) => l.id))
+	).toEqual([['fourth:mix:1']]);
 	const refs = await lists.browse({ limit: 10 });
 	expect(refs).toEqual([
 		{
@@ -310,6 +320,38 @@ test('a fourth provider is one module: found by the registry, switched by admin,
 		'two providers'
 	);
 	expect(() => providersFrom({ a: {} })).toThrow('exports no provider');
+});
+
+test('options come from the providers that are on, a kind an unset optional key unlocks left out', () => {
+	const { lists } = box({ env: { LASTFM_API_KEY: 'k' } });
+	expect(lists.options()).toEqual({ kinds: [], byRegion: false, byTag: false, providers: [] });
+	lists.setOn('deezer', true);
+	lists.setOn('listenbrainz', true);
+	expect(lists.options()).toMatchObject({ kinds: ['editorial', 'chart'], byRegion: false, byTag: false });
+	expect(lists.options().providers.find((p) => p.id === 'listenbrainz')).toMatchObject({ kinds: ['chart'] });
+	lists.setOn('lastfm', true);
+	expect(lists.options()).toMatchObject({ kinds: ['editorial', 'chart', 'tag'], byRegion: true, byTag: true });
+});
+
+test('shelves: each pick a usable provider answers, holding only its own kind, country or tag; the rest left out', async () => {
+	const { lists, asked } = box({ env: { LASTFM_API_KEY: 'k' } });
+	const picked = { kinds: ['editorial' as const, 'community' as const], regions: ['JP'], tags: ['anime'] };
+	expect(await lists.shelves(picked, 10)).toEqual([]);
+	expect(asked).toEqual([]);
+	lists.setOn('deezer', true);
+	// Deezer makes no lists by country or tag, so only the editorial shelf is asked of it.
+	const deezerOnly = await lists.shelves(picked, 10);
+	expect(deezerOnly.map((s) => [s.by, s.value])).toEqual([['kind', 'editorial']]);
+	expect(deezerOnly[0]!.lists.every((l) => l.kind === 'editorial' && l.provider === 'deezer')).toBe(true);
+	lists.setOn('lastfm', true);
+	const both = await lists.shelves(picked, 10);
+	expect(both.map((s) => [s.by, s.value, s.lists.map((l) => l.id)])).toEqual([
+		['kind', 'editorial', deezerOnly[0]!.lists.map((l) => l.id)],
+		['region', 'JP', ['lastfm:geo:JP']],
+		['tag', 'anime', ['lastfm:tag:anime']]
+	]);
+	// A country asks only a provider that makes lists by country.
+	expect((await lists.browse({ region: 'JP', limit: 10 })).map((l) => l.provider)).toEqual(['lastfm']);
 });
 
 test('the registry finds providers by one glob over providers/, and listsOf builds one service per app', () => {

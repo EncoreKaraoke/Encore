@@ -518,7 +518,9 @@ export const roomSettings = sqliteTable('room_settings', {
 		.default('tv'),
 	// D-22's phase times, minutes after local midnight; late may pass 1440 (after midnight). 22:00 and 00:30 (R27).
 	phasePeakAt: integer('phase_peak_at').notNull().default(1320),
-	phaseLateAt: integer('phase_late_at').notNull().default(1470)
+	phaseLateAt: integer('phase_late_at').notNull().default(1470),
+	// #6103: JSON `ListShelves`, the outside shelves Discover shows; a value `isListShelves` refuses reads as the default.
+	listShelves: text('list_shelves').notNull().default('{"kinds":["editorial","chart"],"regions":[],"tags":[]}')
 });
 
 export const jobs = sqliteTable(

@@ -2829,13 +2829,26 @@ song the box can make. The code is `src/lib/server/lists/`; the wire types are `
 - **`GET /api/admin/lists`** (admin): every provider with `on`, `keySet` (never the key), `keyRequired`, `keyEnv`,
   `kinds`, `termsUrl` and its last failure as `health`. **`PUT /api/admin/lists`** takes exactly
   `{ id: string, on: boolean }` and answers the same list. An unknown id is `404`.
-- **`GET /api/lists?provider=&kind=&region=&tag=&limit=`** (joined): `ListRef[]` from every provider that is on. A
-  provider that fails is left out. `limit` is 1–50 (default 20), `region` two letters, `tag` at most 40 characters.
+- **`GET /api/lists?provider=&kind=&region=&tag=&limit=`** (joined): `ListRef[]` from every provider that is on and
+  can answer the query: a kind only it makes, a country only `byRegion`, a tag only `byTag`. A provider that fails is
+  left out. `limit` is 1–50 (default 20), `region` two letters, `tag` at most 40 characters.
+- **The party setting** is `RoomSettings.listShelves` (`room_settings.list_shelves`, JSON): the kinds, up to 6
+  countries and up to 8 tags Discover shows, open to everyone like every room setting (`PUT /api/room/settings`,
+  replaced whole, `isListShelves`). Editorial and chart by default. **`GET /api/lists/options`** (joined) is what
+  the providers that are on can make, from their `ProviderInfo` alone (a kind an unset optional key unlocks is left
+  out), so the setting offers only those. A pick no provider answers today is kept and not shown.
+- **`GET /api/lists/shelves?limit=`** (joined): Discover's read, `ListShelf[]`, one per pick a provider that is on
+  answers, holding only lists of that kind, country or tag, in the setting's order; an empty one is left out.
+  `limit` is 1–20 (default 10).
+- **The probes' provider.** A fixture build with `ENCORE_FIXTURES=1` also offers `fixture`
+  (`dev/fixture-list-provider.ts`), which answers with no network. A plain build has no such module.
 - **`GET /api/lists/{provider}:{key}`** (joined): `ListDetail`, each track `matched` (with `song`), `miss` or
   `pending`. `matching` says lookups are still running, so ask again. An unknown list, or one whose provider is off,
   is `404`; a provider that didn't answer is `503 provider_down` with `Retry-After: 30`.
-- Both guest routes count against song search's online limit (20 in 10 s per singer, `429 rate_limited`).
-- **Not yet:** the Discover shelves and the admin switches (UI, behind the design flow), and the party setting.
+- The guest routes that may ask a provider (browse, shelves, a list) count against song search's online limit (20 in
+  10 s per singer, `429 rate_limited`).
+- **Not yet:** the Discover shelves, the party setting's controls and the admin switches (UI, behind the design flow).
+  The interface is explained in [`arch/06-lists.md`](arch/06-lists.md).
 
 ### Banned songs
 

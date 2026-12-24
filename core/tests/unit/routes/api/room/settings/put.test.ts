@@ -6,6 +6,7 @@ import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { migratedDb, seedRows } from '$lib/server/db/test-db';
 import type { ServerEvent } from '$lib/contract';
 import type { RoomSettings } from '$lib/contract/settings';
+import type { ListShelves } from '$lib/contract/lists';
 import type { HostState, RoomControl } from '$lib/contract/roles';
 import { hooked, routeEvent } from '../../../../server/http/route-event';
 
@@ -332,6 +333,33 @@ test('PUT: the reading switches are wire rows (#3542); a bad value, or the gone 
 		expect(res.status, JSON.stringify(patch)).toBe(400);
 		expect(await fieldOf(res), JSON.stringify(patch)).toBe(field);
 	}
+});
+
+test('PUT: the outside shelves (#6103) are a party setting, replaced whole and kept; a malformed one writes nothing', async () => {
+	const { settings } = installApp();
+	expect((await data(await GET({ cookies } as never))).listShelves).toEqual({
+		kinds: ['editorial', 'chart'],
+		regions: [],
+		tags: []
+	});
+	const picked: ListShelves = { kinds: ['tag'], regions: ['JP', 'KR'], tags: ['city pop', 'アニソン'] };
+	expect((await data(await put({ patch: { listShelves: picked } }))).listShelves).toEqual(picked);
+	expect(settings.getRoom(ROOM).listShelves).toEqual(picked);
+	for (const listShelves of [
+		{ kinds: ['tag'], regions: [] },
+		{ kinds: ['tag'], regions: ['jp'], tags: [] },
+		{ kinds: ['tag', 'tag'], regions: [], tags: [] },
+		{ kinds: ['radio'], regions: [], tags: [] },
+		{ kinds: [], regions: [], tags: [' padded'] },
+		{ kinds: [], regions: [], tags: ['x'.repeat(41)] },
+		{ kinds: [], regions: ['AA', 'BB', 'CC', 'DD', 'EE', 'FF', 'GG'], tags: [] },
+		{ kinds: [], regions: [], tags: [], more: 1 }
+	]) {
+		const res = await put({ patch: { listShelves } });
+		expect(res.status, JSON.stringify(listShelves)).toBe(400);
+		expect(await fieldOf(res)).toBe('listShelves');
+	}
+	expect(settings.getRoom(ROOM).listShelves).toEqual(picked);
 });
 
 test('PUT: one phone gets 60 writes at once, then 429 rate_limited with Retry-After, one back a second; others are not held', async () => {

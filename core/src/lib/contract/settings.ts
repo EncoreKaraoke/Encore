@@ -2,6 +2,7 @@
 // The server stores today's wider row (`core/settings.ts`); `toRoomSettings` is the one mapping from it.
 // See docs/SERVER.md#settings-scopes.
 import { DEFAULT_GLOBAL_SETTINGS, isSongsPerGuest, type StoredRoomSettings } from './core/settings';
+import { isListShelves, type ListShelves } from './lists';
 
 export type QueueOrder = 'fair' | 'fcfs' | 'shuffle' | 'least-recently-sung' | 'manual';
 export type AudioOutput = 'tv' | 'soundbar' | 'box';
@@ -47,6 +48,8 @@ export interface RoomSettings {
 	lyricsTranslation: boolean;
 	/** Up for grabs (proposal 42): with nobody in line, ready songs to start from; C-02's switch. */
 	upForGrabs: boolean;
+	/** #6103: the outside shelves Discover shows, replaced whole by a patch (`isListShelves`). */
+	listShelves: ListShelves;
 }
 
 /** `PUT /api/room/settings`'s `patch`: D-44's groups merge shallowly, so each names only the fields it changes. */
@@ -106,7 +109,8 @@ export const WRITABLE: Record<string, (v: unknown) => boolean> = {
 	tvOnScreen: isGroup,
 	lyricsRomanization: isBool,
 	lyricsTranslation: isBool,
-	upForGrabs: isBool
+	upForGrabs: isBool,
+	listShelves: isListShelves
 };
 
 /** The first field of `patch` that is not a writable key or is out of range (`tvLyrics.size` inside a group), given
@@ -207,6 +211,7 @@ export function toRoomSettings(
 		},
 		lyricsRomanization: r.lyricsRomanization,
 		lyricsTranslation: r.lyricsTranslation,
-		upForGrabs: r.upForGrabs
+		upForGrabs: r.upForGrabs,
+		listShelves: r.listShelves
 	};
 }

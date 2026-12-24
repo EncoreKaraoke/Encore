@@ -1,7 +1,15 @@
 // Every outside-list provider, found by file (#6103): a module in `providers/` that exports `provider` is one, with
 // no edit here. `import.meta.glob` is Vite's, so it runs only when the service is first built for real: bun's tests
 // build it with their own modules through `providersFrom`. See docs/SERVER.md#outside-lists.
+import { fixturesOn } from '../loopback';
 import type { ListProvider } from './types';
+
+// The probes' provider (D-32): a build without ENCORE_FIXTURES=1 drops the import, and it needs the env at run time too.
+declare const __ENCORE_FIXTURES__: boolean | undefined;
+const fixture =
+	typeof __ENCORE_FIXTURES__ !== 'undefined' && __ENCORE_FIXTURES__
+		? await import('../dev/fixture-list-provider')
+		: null;
 
 const ID = /^[a-z][a-z0-9-]{1,23}$/;
 
@@ -24,5 +32,8 @@ let found: ListProvider[] | undefined;
 
 /** Every module in `providers/`, read on first use: a bun test that never asks for them never runs Vite's glob. */
 export function allProviders(): ListProvider[] {
-	return (found ??= providersFrom(import.meta.glob<{ provider?: ListProvider }>('./providers/*.ts', { eager: true })));
+	return (found ??= providersFrom({
+		...import.meta.glob<{ provider?: ListProvider }>('./providers/*.ts', { eager: true }),
+		...(fixture && fixturesOn() ? { fixture: { provider: fixture.provider } } : {})
+	}));
 }
