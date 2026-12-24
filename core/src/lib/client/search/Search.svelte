@@ -88,7 +88,8 @@
 	onMount(() => {
 		if (!scope) void run.set(value);
 		void request<CrateSummary[]>('/api/room/crates').then((r) => r.ok && (crates = r.data));
-		if (!canvas) loadLib();
+		// The canvas has no Keywords, but a `?tag=` scope it opened on still lists the library's songs.
+		if (!canvas || scope?.kind === 'tag') loadLib();
 		// G-06 §6: on arrival focus is in the field (the keyboard comes up on a phone).
 		field()?.focus();
 		return () => run.stop();
@@ -167,7 +168,9 @@
 	/** ENC-NGSR-001: narrow to a scope, or none (its chip's ✕), in this entry's URL as `?q=` is. */
 	function setScope(next: Scope | null) {
 		scope = next;
-		if (!next && run.q !== query) void run.set(query);
+		// A page opened on a scope never ran its search, so clearing it runs it even for the same (empty) query.
+		const never = run.suggest.status === 'idle' && run.library.status === 'idle';
+		if (!next && (run.q !== query || never)) void run.set(query);
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		replaceState(withScope(here(), next), page.state);
 		field()?.focus();
@@ -300,6 +303,8 @@
 
 <main class="search" class:canvas={canvas} class:phone={!canvas} data-region="search" bind:this={root}>
 	{#if canvas}<h1 class="vh">{t.browse.search}</h1>
+		<!-- A scope from the URL (a shared or reloaded link) shows as its chip here too, so it can be seen and cleared. -->
+		{#if scope}{@render scopes()}{/if}
 	{:else}
 		<!-- ENC-NGSH-001: Search is a tab, so its header is the tab's (the avatar to Profile), with no Back.
 		  ENC-NGSR-001 (NG-040 §2, §4): in Room's hero, the field in it, then the crates as scopes, or the one in use. -->
