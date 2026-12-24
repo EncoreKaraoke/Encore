@@ -118,6 +118,21 @@ for (const size of [...WIDE, { width: 820, height: 1180 }])
 		expect(await wide()).toBe(false);
 	});
 
+// The PR's frames: SPLIT_SHOTS=<dir> writes them; any other run skips this.
+test('frames: Crates open and Duets deeper at 1180 × 820, and Crates at 820 × 1180', async ({ page }) => {
+	const dir = process.env.SPLIT_SHOTS;
+	test.skip(!dir, 'SPLIT_SHOTS not set');
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await open(page, WIDE[0]!);
+	await row(page, CRATES).click();
+	await page.screenshot({ path: `${dir}/split-crates-1180.png` });
+	await duets(page).click();
+	await page.screenshot({ path: `${dir}/split-duets-1180.png` });
+	await open(page, { width: 820, height: 1180 });
+	await row(page, CRATES).click();
+	await page.screenshot({ path: `${dir}/split-crates-820.png` });
+});
+
 test('under 64em: one pane at a time; the open page has one back to the list, and Esc goes back to the row', async ({
 	page
 }) => {
