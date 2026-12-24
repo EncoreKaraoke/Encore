@@ -401,7 +401,8 @@
 				}}
 	>
 		{@render lead()}{@render text(true)}
-		{#if acting}{@render saving()}{/if}
+		{#if acting}{@render saving()}{:else if c.chevron}<span class="end"><Back class="chev" aria-hidden="true" /></span
+			>{/if}
 	</button>
 {:else}
 	<div class="setr">

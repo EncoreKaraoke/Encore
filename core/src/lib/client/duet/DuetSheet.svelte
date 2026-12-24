@@ -6,34 +6,19 @@
 	import { tick, untrack } from 'svelte';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
-	import { songName } from '$lib/client/song/detail';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
 	import SheetActions from '$lib/components/enc/sheet/SheetActions.svelte';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
 	import Duet from '$lib/components/enc/icons/Duet.svelte';
-	import { toast } from '$lib/components/enc/toast/toast';
-	import { ops } from '$lib/client/shell/session';
 	import WhoRow from './WhoRow.svelte';
-	import { askOf, whoOf, type DuetPick } from './duet';
-	import { uuid } from '$lib/uuid';
+	import type { DuetPick } from './duet';
+	import { DuetState } from './duet-state.svelte';
 
 	let { id, onclose }: { id: string; onclose: () => void } = $props();
 
-	// The song: the store's copy when it has one (live), else the detail's (D-36).
-	$effect(() => party.hold([id]));
-	let fetched = $state<{ title: string; artist: string } | null>(null);
-	$effect(() => {
-		const asked = id;
-		if (party.songs.has(asked)) return;
-		// On a failure the sheet goes on without the song's name.
-		void songName(asked).then((n) => {
-			if (n && asked === id) fetched = n;
-		});
-	});
-	const song = $derived(party.songs.get(id) ?? fetched);
-
-	const people = $derived(whoOf(party.people.values(), party.me?.singerId, party.now));
-	const views = $derived(people.map((p) => party.personView(p.singerId)).filter((v) => v !== null));
+	const duet = new DuetState(() => id);
+	const song = $derived(duet.song);
+	const views = $derived(duet.views);
 	/** The rows in order: the open call first, then each person. */
 	const keys = $derived<Exclude<DuetPick, null>[]>(['open', ...views.map((v) => v.id)]);
 
@@ -47,7 +32,7 @@
 		untrack(() => cursor > last && (cursor = last));
 	});
 	let group = $state<HTMLElement | null>(null);
-	const picked = $derived(pick === 'open' ? null : (views.find((v) => v.id === pick) ?? null));
+	const picked = $derived(pick ? duet.personOf(pick) : null);
 
 	function choose(key: Exclude<DuetPick, null>): void {
 		pick = pick === key ? null : key;
@@ -62,24 +47,15 @@
 		void tick().then(() => group?.querySelectorAll<HTMLElement>('[role="radio"]')[cursor]?.focus());
 	}
 
-	const online = $derived(party.connection === 'online');
+	const online = $derived(duet.online);
 	let sending = $state(false);
-	const mine = $derived(party.myTurns.some((tid) => party.turns.get(tid)?.songId === id));
 
 	function send(): void {
-		if (!pick || !song || sending) return;
+		if (!pick || sending) return;
 		// §5: a song already in your songs says so and the sheet closes, sending nothing.
-		if (mine) {
-			toast.info(t.errors.duplicate);
-			return onclose();
-		}
-		sending = true;
-		const title = song.title;
-		const message =
-			pick === 'open'
-				? t.toast.duet.posted(party.people.get(party.me?.singerId ?? '')?.firstName ?? party.me?.name ?? '', title)
-				: t.toast.duet.inviteSent(picked?.firstName ?? '', title);
-		ops()?.run({ op: 'line.add', turnId: uuid(), songId: id, partner: askOf(pick) }, { title, message });
+		const sent = duet.send(pick);
+		if (!sent) return;
+		sending = sent === 'sent';
 		onclose();
 	}
 </script>

@@ -27,6 +27,7 @@
 	import type { SongView } from '$lib/party/types';
 	import { AddSong } from '$lib/client/songs/add.svelte';
 	import { openDuetSheet, openReportHere, openSaveSheet, openSongSheet } from '$lib/client/shell/history.svelte';
+	import { pushTo } from '$lib/client/shell/push/push';
 	import SongRow from '$lib/components/enc/song-row/SongRow.svelte';
 	import EncPopover from '$lib/components/enc/popover/EncPopover.svelte';
 	import type { RowMenuItem } from '$lib/components/enc/line-row/RowMenu.svelte';
@@ -347,8 +348,19 @@
 					];
 		return [
 			...add,
-			{ label: s.menu.save, icon: Heart, onselect: () => openSaveSheet(song.id) },
-			{ label: t.duet.who.label, icon: Duet, onselect: () => openDuetSheet(song.id, true) },
+			// ENC-NGSR-004: on the phone Save and Sing it with someone are pages the song pushes; the canvas keeps the sheets.
+			{
+				label: s.menu.save,
+				icon: Heart,
+				onselect: () =>
+					canvas ? openSaveSheet(song.id) : pushTo(resolve('/(client)/song/[mediaId]/save', { mediaId: song.id }))
+			},
+			{
+				label: t.duet.who.label,
+				icon: Duet,
+				onselect: () =>
+					canvas ? openDuetSheet(song.id, true) : pushTo(resolve('/(client)/song/[mediaId]/duet', { mediaId: song.id }))
+			},
 			{ label: s.menu.artist(song.artist), icon: User, onselect: () => void pick(song.artist) },
 			{ label: s.menu.report, icon: Alert, onselect: () => openReportHere(song.id), apart: true }
 		];

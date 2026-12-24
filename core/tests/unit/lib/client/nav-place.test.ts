@@ -25,6 +25,10 @@ test('AT-SH-01: the base path table, Room · Search · You', () => {
 		['/profile', null],
 		['/you/help', null],
 		['/you/nights/n1', null],
+		// So do a song's pushed Save and Sing it with someone (ENC-NGSR-004); its Report is still the cold sheet's.
+		['/song/m1/save', null],
+		['/song/m1/duet', null],
+		['/song/m1/report', 'room'],
 		// The drawer opened cold sits over Room.
 		['/line', 'room'],
 		['/now', 'room'],
@@ -45,6 +49,7 @@ test('AT-SH-02: Profile keeps the tab lit under it; opened cold it is You’s', 
 	// A Profile page pushed from Profile keeps it too.
 	expect(currentPlace(at('/you/name'), 'room')).toBe('room');
 	expect(currentPlace(at('/profile'))).toBe('you');
+	expect(currentPlace(at('/song/m1/save'), 'search')).toBe('search');
 	// A tab is its own, whatever was lit before.
 	expect(currentPlace(at('/search'), 'room')).toBe('search');
 });

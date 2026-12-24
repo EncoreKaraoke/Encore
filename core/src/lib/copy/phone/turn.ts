@@ -165,7 +165,9 @@ export const duet = {
 		open: 'Open: anyone can join',
 		send: (name: string) => `Send invite to ${name}`,
 		postOpen: 'Post it as open',
-		empty: 'Nobody else is here yet'
+		empty: 'Nobody else is here yet',
+		// ENC-NGSR-004: the pushed page's line under a name, for someone in the room and not away.
+		here: 'here now'
 	},
 	invite: {
 		title: (name: string) => `${name} wants to sing with you`,

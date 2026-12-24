@@ -2,10 +2,13 @@
 // and the crates under it, then Recent, Searched tonight and Keywords (AT-SR-01); a keyword narrows to its songs with
 // a removable chip (AT-SR-02); a crate narrows the search to its songs and shows as a chip (AT-SR-03). ENC-NGSR-002:
 // results are flat rows whose ⋯ opens the song menu, a banned song's without Add (AT-SR-04); offline, online search
-// pauses in one line and rows don't add (AT-SR-05); AT-SR-06 is shame-search.spec.ts's, on a real ban. The search
-// answers, the crates and the library's tags are routed, so each state is the one the test names.
+// pauses in one line and rows don't add (AT-SR-05); AT-SR-06 is shame-search.spec.ts's, on a real ban. ENC-NGSR-004:
+// the menu's Save and Sing it with someone push pages: a tick saves and Back returns (AT-SR-09); Priya picked, the
+// page says the invite went (AT-SR-10). The search answers, the crates, the library's tags and your lists are routed,
+// and the duet's `line.add` is answered on the socket, so each state is the one the test names.
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from '../../world/flow-room';
+import { toast, toastSaying } from '../../world/toast';
 import { signColourOf } from '$lib/contract/sign-colour';
 import type { Song } from '$lib/contract';
 import { en } from '$lib/copy/en';
@@ -94,7 +97,8 @@ async function open(page: Page, width = 390, path = '/search') {
 	);
 	await page.route('**/api/library', (route) => route.fulfill({ json: LIBRARY }));
 	await page.setViewportSize({ width, height: 844 });
-	await page.goto(`${path}${path.includes('?') ? '&' : '?'}at=arrive&state=joined`);
+	// A path naming its own moment keeps it.
+	await page.goto(path.includes('at=') ? path : `${path}${path.includes('?') ? '&' : '?'}at=arrive&state=joined`);
 	// The canvas (37.5em up) has the band's field and no hero or Keywords.
 	if (width >= 600) return;
 	await expect(field(page)).toBeVisible({ timeout: 15_000 });
@@ -302,6 +306,162 @@ test('AT-SR-05: offline, online search pauses in one slim line, and the rows nei
 	await page.context().setOffline(false);
 	await expect(paused).toHaveCount(0, { timeout: 15_000 });
 });
+
+// ── ENC-NGSR-004: Save to a playlist and Sing it with someone, pages the song menu pushes ──
+const playlist = (id: string, name: string, count: number, containsItemId?: string) => ({
+	id,
+	name,
+	count,
+	readyCount: count,
+	updatedAt: '2026-01-01T00:00:00Z',
+	preview: [],
+	...(containsItemId && { containsItemId })
+});
+const pushHead = (page: Page) => page.locator('[data-region="push-head"]');
+
+/** Your lists for Dancing Queen: Saved holds it, Warm-ups doesn't; `made` adds Big nights, holding it. */
+async function routeLists(page: Page) {
+	const sent: { url: string; body: unknown }[] = [];
+	let made = false;
+	await page.route('**/api/songs/d3', (route) => ok(route, { song: DUETS[2] }));
+	await page.route('**/api/me/playlists?*', (route) =>
+		ok(route, [
+			playlist('pl-saved', 'Saved', 18, 'i-1'),
+			playlist('pl-warm', 'Warm-ups', 6),
+			...(made ? [playlist('pl-big', 'Big nights', 1, 'i-big')] : [])
+		])
+	);
+	await page.route('**/api/me/playlists', (route) => {
+		made = true;
+		sent.push({ url: route.request().url(), body: route.request().postDataJSON() });
+		return ok(route, playlist('pl-big', 'Big nights', 0));
+	});
+	await page.route('**/api/me/playlists/*/items', (route) => {
+		sent.push({ url: route.request().url(), body: route.request().postDataJSON() });
+		const listId = new URL(route.request().url()).pathname.split('/')[4];
+		return ok(route, { items: [{ id: `i-${listId}`, songId: 'd3', addedAt: '', state: 'ready' }] });
+	});
+	return sent;
+}
+
+/** Search for queen and pick `item` from Dancing Queen's ⋯ menu. */
+async function fromMenu(page: Page, item: string) {
+	await field(page).fill('queen');
+	await expect(results(page)).toHaveCount(2, { timeout: 15_000 });
+	await results(page)
+		.nth(0)
+		.getByRole('button', { name: en.song.more('Dancing Queen') })
+		.click();
+	await page.getByRole('menuitem', { name: item }).click();
+}
+
+for (const width of [390, 360])
+	test(`AT-SR-09 at ${width}: Save is a pushed page; a tick saves the song, and Back returns where it came from`, async ({
+		world
+	}) => {
+		const page = await world.openPhone('Sam');
+		const sent = await routeLists(page);
+		await open(page, width);
+		await fromMenu(page, s.menu.save);
+		await expect(page).toHaveURL(/\/song\/d3\/save/);
+		await expect(pushHead(page).getByRole('heading', { level: 1 })).toHaveText('Dancing Queen');
+		await expect(pushHead(page)).toContainText('ABBA');
+		const lists = page.locator('[data-region="save-page"] [data-region="lists"]');
+		await expect(lists.getByRole('switch')).toHaveCount(2);
+		const [saved, warm] = [
+			lists.getByRole('switch', { name: 'Saved' }),
+			lists.getByRole('switch', { name: 'Warm-ups' })
+		];
+		await expect(saved).toHaveAttribute('aria-checked', 'true');
+		await expect(warm).toHaveAttribute('aria-checked', 'false');
+		await expect(lists).toContainText(en.playlist.count(18));
+		// Search's tab stays lit under the page it pushed.
+		await expect(page.getByRole('link', { name: en.nav.search })).toHaveAttribute('aria-current', 'page');
+		await expect(page).toHaveScreenshot(`ngsr-save-${width}.png`, { animations: 'disabled' });
+
+		await warm.click();
+		await expect(warm).toHaveAttribute('aria-checked', 'true');
+		await expect.poll(() => sent.map((r) => r.body)).toEqual([{ op: 'add', songId: 'd3' }]);
+		expect(sent[0]!.url).toContain('/api/me/playlists/pl-warm/items');
+		await expect(toastSaying(page, en.playlist.toast.savedTo('Warm-ups'))).toBeVisible();
+
+		await pushHead(page).getByRole('button', { name: en.nav.back }).click();
+		await expect(page).toHaveURL(/\/search\?.*q=queen/);
+		await expect(field(page)).toHaveValue('queen');
+	});
+
+test('AT-SR-09: + New playlist opens the name in place; Create and save makes it with the song in it', async ({
+	world
+}) => {
+	const page = await world.openPhone('Sam');
+	const sent = await routeLists(page);
+	await open(page);
+	await fromMenu(page, s.menu.save);
+	const body = page.locator('[data-region="save-page"]');
+	await expect(body.getByRole('switch')).toHaveCount(2, { timeout: 15_000 });
+	await body.getByRole('button', { name: en.playlist.list.new }).click();
+	const name = body.getByRole('textbox', { name: en.playlist.name.field });
+	await expect(name).toBeFocused();
+	await expect(page).toHaveScreenshot('ngsr-save-new-390.png', { animations: 'disabled' });
+	// An empty name sends nothing.
+	await body.getByRole('button', { name: en.playlist.name.createSave }).click();
+	await expect(name).toHaveAttribute('aria-invalid', 'true');
+	await name.fill('Big nights');
+	await body.getByRole('button', { name: en.playlist.name.createSave }).click();
+	await expect(body.getByRole('switch', { name: 'Big nights' })).toHaveAttribute('aria-checked', 'true');
+	expect(sent.map((r) => r.body)).toEqual([{ name: 'Big nights' }, { op: 'add', songId: 'd3' }]);
+	await expect(toastSaying(page, en.playlist.toast.savedNew('Dancing Queen', 'Big nights'))).toBeVisible();
+	await expect(name).toHaveCount(0);
+});
+
+/** Answers each `line.add` the page sends itself, as the room would, and hands the rest on to the server. */
+async function ackLineAdds(page: Page) {
+	const asks: unknown[] = [];
+	await page.routeWebSocket(/\/ws\?role=phone/, (ws) => {
+		const server = ws.connectToServer();
+		ws.onMessage((m) => {
+			const f = JSON.parse(String(m)) as { t?: string; opId?: string; op?: { op?: string; partner?: unknown } };
+			if (f.t !== 'cmd' || f.op?.op !== 'line.add') return server.send(m);
+			asks.push(f.op.partner);
+			ws.send(JSON.stringify({ t: 'ack', opId: f.opId, rev: 0 }));
+		});
+		server.onMessage((m) => ws.send(m));
+	});
+	return asks;
+}
+
+for (const width of [390, 360])
+	test(`AT-SR-10 at ${width}: Sing it with someone is a pushed page; Priya picked, it shows the invite as sent`, async ({
+		world
+	}) => {
+		const page = await world.openPhone('Sam');
+		const asks = await ackLineAdds(page);
+		await routeLists(page);
+		await open(page, width, '/search?at=theo');
+		await fromMenu(page, en.duet.who.label);
+		await expect(page).toHaveURL(/\/song\/d3\/duet/);
+		await expect(pushHead(page).getByRole('heading', { level: 1 })).toHaveText('Dancing Queen');
+		const duet = page.locator('[data-region="duet-page"]');
+		await expect(duet.getByRole('heading', { level: 2 })).toHaveText(en.duet.who.group);
+		const priya = duet.getByRole('button', { name: /^Priya/ });
+		await expect(priya).toContainText(en.duet.who.here);
+		await expect(duet.getByRole('button', { name: en.duet.who.open })).toBeVisible();
+		// The menu's tap left the pointer over a row: off it, so no row is lit in the shot.
+		await page.mouse.move(0, 0);
+		await expect(page).toHaveScreenshot(`ngsr-duet-who-${width}.png`, { animations: 'disabled' });
+
+		await priya.click();
+		const sent = page.locator('[data-region="duet-sent"]');
+		await expect(sent.getByRole('status')).toHaveText(en.toast.host.inviteSent('Priya'));
+		expect(asks).toHaveLength(1);
+		expect(asks[0]).toMatchObject({ kind: 'invite' });
+		// The ack's toast keeps its Undo; it comes and goes on its own clock, so the shot masks it.
+		await expect(toastSaying(page, en.toast.duet.inviteSent('Priya', 'Dancing Queen'))).toBeVisible();
+		if (width === 390)
+			await expect(page).toHaveScreenshot('ngsr-duet-sent-390.png', { animations: 'disabled', mask: [toast(page)] });
+		await sent.getByRole('button', { name: en.duet.askElse }).click();
+		await expect(priya).toBeVisible();
+	});
 
 test('AT-SR-05: offline inside a crate, its chip stays to leave it, with no paused line', async ({ world }) => {
 	const page = await world.openPhone('Sam');

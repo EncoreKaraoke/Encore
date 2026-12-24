@@ -82,7 +82,12 @@ export type SettingsControl =
 			plain?: boolean;
 	  }
 	/** A row that does one thing at once, with no confirm, because it only affects you (A-20's Sign out). */
-	| { kind: 'action'; onselect: () => Promise<void> }
+	| {
+			kind: 'action';
+			onselect: () => Promise<void>;
+			/** Ends in a chevron, as the tap moves on (ENC-NGSR-004's Who with: the row sends and the page says so). */
+			chevron?: boolean;
+	  }
 	| { kind: 'info'; value: string };
 
 export interface SettingsRowProps {

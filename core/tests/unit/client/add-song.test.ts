@@ -63,5 +63,6 @@ test('no phone code but AddSong sends a plain line.add (a duet ask is its own op
 		.filter((p) => /op: 'line\.add'/.test(readFileSync(p, 'utf8')))
 		.map((p) => relative(repoRoot, p))
 		.sort();
-	expect(senders).toEqual(['src/lib/client/duet/DuetSheet.svelte', 'src/lib/client/songs/add.svelte.ts']);
+	// The duet ask is G-28's, shared by its sheet and its pushed page (ENC-NGSR-004).
+	expect(senders).toEqual(['src/lib/client/duet/duet-state.svelte.ts', 'src/lib/client/songs/add.svelte.ts']);
 });
