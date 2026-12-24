@@ -66,6 +66,27 @@ test.describe('previewed', () => {
 		await expect(sam.locator(ADD)).not.toContainText('Added');
 	});
 
+	test('AT-SET-17 at 390: opened, the invite scrolls into view, its foot clear of the Now bar', async ({
+		browser,
+		world
+	}) => {
+		await openScreen(browser, world, true);
+		const sam = await world.openPhone('Sam');
+		await sam.setViewportSize({ width: 390, height: 844 });
+		await openScreens(sam);
+		const bar = sam.locator('[data-region="nowbar"]');
+		await expect(bar).toBeVisible();
+		await openAdd(sam);
+		await expect(sam.locator(`${ADD} [data-region="qr"]`)).toContainText(a.waiting, { timeout: 10_000 });
+		await expect
+			.poll(async () => {
+				const foot = (await sam.locator(ADD).boundingBox())!;
+				const top = (await bar.boundingBox())!.y;
+				return foot.y + foot.height <= top + 1;
+			})
+			.toBe(true);
+	});
+
 	test('AT-SET-17, C-09-AT-06: a screen joins while it is open: the plate says so and the screen is a row', async ({
 		browser,
 		world

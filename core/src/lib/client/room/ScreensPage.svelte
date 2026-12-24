@@ -287,7 +287,8 @@
 				<h2>{k.onlyTv}</h2>
 			</div>
 		{/if}
-		<!-- AT-SET-17: the dashed ＋ row that ends the list, opening in place to today's invite. Offline it can't open. -->
+		<!-- AT-SET-17: the dashed ＋ row that ends the list, opening in place to today's invite. Offline it can't open.
+		Once open, the invite scrolls into view above the Now bar (html's `scroll-padding-bottom`). -->
 		<div class="card add" data-region="room-actions" data-open={adding || undefined}>
 			<button
 				bind:this={addHead}
@@ -309,6 +310,7 @@
 					aria-label={t.room.addScreen.title}
 					data-region="screen-add"
 					transition:slide={{ duration: motion.ms('tap') }}
+					onintroend={(e) => e.currentTarget.scrollIntoView({ block: 'nearest' })}
 				>
 					<AddScreenBody
 						invite={inv.invite}
