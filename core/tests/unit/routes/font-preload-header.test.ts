@@ -21,6 +21,28 @@ test("the faces come ahead of Kit's own preloads, which a cold load fetches in h
 	expect(await linkOf('/(client)/room', 'text/html', kit)).toBe(`${FONT_PRELOAD_HEADER}, ${kit}`);
 });
 
+test("Kit's own header names JS only: the head's stylesheet tags already load the CSS", async () => {
+	const url = new URL('/x', 'http://127.0.0.1');
+	const event = {
+		request: new Request(url),
+		url,
+		route: { id: '/(client)/room' },
+		locals: {},
+		cookies: { get: () => undefined }
+	};
+	let preload: ((input: { type: string; path: string }) => boolean) | undefined;
+	await handle({
+		event,
+		resolve: async (_: unknown, opts: { preload?: typeof preload }) => {
+			preload = opts.preload;
+			return new Response('');
+		}
+	} as never);
+	expect(preload?.({ type: 'js', path: '/_app/a.js' })).toBe(true);
+	expect(preload?.({ type: 'css', path: '/_app/a.css' })).toBe(false);
+	expect(preload?.({ type: 'font', path: '/_app/a.woff2' })).toBe(false);
+});
+
 test("Kit's preloads all stay, without `nopush`, on every page (#6194: the header was past 16 KB)", async () => {
 	const css = '<./_app/immutable/assets/a.css>; rel="preload"; as="style"';
 	const js = '<./_app/immutable/chunks/c.js>; rel="modulepreload"';
