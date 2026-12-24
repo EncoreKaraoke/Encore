@@ -343,17 +343,16 @@ test.describe('a real room', () => {
 		await expect(toastSaying(admin, ar.released('Alex'))).toBeVisible();
 	});
 
-	test('Flow 10 · the TV drops: the Now bar warns, and Ready for tonight (H-04) has the TV row to fix', async ({
-		world
-	}) => {
+	test('Flow 10 · the TV drops: the Now bar warns, and the TV check is to fix', async ({ world }) => {
 		const tv = await world.openTv();
 		const sam = await world.openPhone('Sam');
 		await tv.close();
 		await expect(sam.locator('[data-region="nowbar"]')).toContainText(en.nowbar.tvReconnecting, { timeout: 30_000 });
-		await sam.goto('/room');
-		await expectScreen(sam, 'H-04');
-		const row = sam.locator('[data-region="checks"] [data-check="tv"]');
-		await expect(row).toHaveAttribute('data-look', 'not-ready', { timeout: 30_000 });
-		await expect(row).toContainText(en.room.check.tv.down);
+		// ENC-NGSET-003 took Ready for tonight off Room settings: the phone's own read of the checks says it.
+		const tvCheck = async () => {
+			const res = await sam.request.get('/api/room/checks');
+			return ((await res.json()) as { data: { id: string; state: string }[] }).data.find((c) => c.id === 'tv')?.state;
+		};
+		await expect.poll(tvCheck, { timeout: 30_000 }).toBe('not-ready');
 	});
 });

@@ -959,6 +959,39 @@ for (const [k, vps] of [
 // matches wherever it did before (its 320 mark, G29_ROWS, is older).
 const ONE_SIZE = '#5848 one text size (owner ruling Dec 18): Bigger text row removed; the prototype still draws it';
 PHONE_KNOWN['G-35 Default (can buzz)'] = { p390: ONE_SIZE, p320: ONE_SIZE, t768: ONE_SIZE, w1024: ONE_SIZE };
+// ENC-NGSET-003 (intended diff): Room settings is one flat page, Tonight on top, where the prototypes draw C-01's hub
+// (host card, checklist, area list) and the H-03/H-04 checklist, H-09's row and H-10's sheet over it. You (G-29) has no
+// Room settings row, and Discover's pin (G-05) carries the gear to it. The prototypes are pinned, so the pairs differ.
+const ONE_PAGE = 'ENC-NGSET-003: Room settings is one flat page, Tonight on top; the prototype draws the old hub';
+const NO_YOU_ROW = 'ENC-NGSET-003: You has no Room settings row (the gear is its door); the prototype draws it';
+const PIN_GEAR = "ENC-NGSET-003: Discover's pin carries the Room settings gear; the prototype's has none";
+const NO_HUB_SHEET = "ENC-NGSET-003: the old hub's take-host sheet and end-night confirm don't open over /room on load";
+for (const [k, vps, why] of [
+	['C-22 No host: Take host?', ['p390'], NO_HUB_SHEET],
+	['C-22 Someone else is host', ['p390', 'p320'], NO_HUB_SHEET],
+	['C-22 Someone else is host 2', ['p390', 'p320'], NO_HUB_SHEET],
+	['S-06 With the alt action', ['p390'], NO_HUB_SHEET],
+	['C-01 Party on, every check ready, no host', ['p390'], ONE_PAGE],
+	['C-01 No host, 1 box problem', ['p390'], ONE_PAGE],
+	["C-01 You're the host", ['p390', 'p320'], ONE_PAGE],
+	['C-01 Alex is host, Skip locked (shared night)', ['p390', 'p320'], ONE_PAGE],
+	['C-01 Alex locked everything', ['p390', 'p320'], ONE_PAGE],
+	['C-01 Offline', ['p390'], ONE_PAGE],
+	['H-04 All ready, party on', ['p390'], ONE_PAGE],
+	['H-04 Song maker off (box)', ['p390'], ONE_PAGE],
+	['H-04 Lock everything', ['p390', 'p320'], ONE_PAGE],
+	['H-09 Confirm, 1 song waiting', ['p390', 'p320'], ONE_PAGE],
+	['H-09 Confirm, 4 waiting', ['p390', 'p320'], ONE_PAGE],
+	['H-09 Wide', ['p390', 'p320'], ONE_PAGE],
+	['H-10 Sheet, none featured', ['p390', 'p320'], ONE_PAGE],
+	['H-10 Wide', ['p390', 'p320'], ONE_PAGE],
+	['G-29 default, no host, tonight only', ['p390'], NO_YOU_ROW],
+	['G-29 someone-else-host (Alex, 1 locked)', ['p390'], NO_YOU_ROW],
+	['G-29 late phase', ['p390'], NO_YOU_ROW],
+	['G-29 packed (long names)', ['p390'], NO_YOU_ROW],
+	['G-05 Last call', ['p390', 'p320'], PIN_GEAR]
+] as const)
+	for (const vp of vps) (PHONE_KNOWN[k] ??= {})[vp] = why;
 
 /** #5852 PR 13: a part that draws differently from the prototype's wherever it shows, marked once. Each mark names
  *  the part, why, and the pairs (with their sizes) that render it where it moves the page enough to fail; a pair's
@@ -1088,12 +1121,6 @@ const PART_MARKS: { part: string; why: string; runs: [string, (keyof typeof VIEW
 		part: 'the tab bar (ENC-NGSH-001)',
 		why: TABS_NGSH,
 		runs: [
-			['C-01 Alex is host, Skip locked (shared night)', ['p390', 'p320']],
-			['C-01 Alex locked everything', ['p390', 'p320']],
-			['C-01 No host, 1 box problem', ['p390']],
-			['C-01 Offline', ['p390']],
-			['C-01 Party on, every check ready, no host', ['p390']],
-			["C-01 You're the host", ['p390', 'p320']],
 			['C-04 Default', ['p390']],
 			['C-05 Default (Song colours)', ['p390']],
 			['C-05 Late phase (no beat pulse)', ['p390']],
@@ -1104,7 +1131,6 @@ const PART_MARKS: { part: string; why: string; runs: [string, (keyof typeof VIEW
 			['C-23 Host, nothing locked 2', ['p390', 'p320']],
 			['C-23 Laptop split view', ['p390', 'p320']],
 			['C-23 Someone else is host', ['p390', 'p320']],
-			['G-05 Last call', ['p390', 'p320']],
 			['G-06 Before typing', ['p390']],
 			['G-06 No match', ['p390']],
 			['G-06 Online loading ("Looking…")', ['p390']],
@@ -1119,16 +1145,9 @@ const PART_MARKS: { part: string; why: string; runs: [string, (keyof typeof VIEW
 			['G-13 empty (new list)', ['p390']],
 			['G-13 gone', ['p390']],
 			['G-13 late, packed', ['p320']],
-			['G-29 default, no host, tonight only', ['p390']],
-			['G-29 late phase', ['p390']],
-			['G-29 packed (long names)', ['p390']],
-			['G-29 someone-else-host (Alex, 1 locked)', ['p390']],
 			['G-31 has login', ['p390']],
 			['G-33 No nights (deleted)', ['p390']],
 			['G-36 Default (all closed)', ['p390', 'p320']],
-			['H-04 All ready, party on', ['p390']],
-			['H-04 Lock everything', ['p390', 'p320']],
-			['H-04 Song maker off (box)', ['p390']],
 			['H-05 Who can skip: Only the singer', ['p320']],
 			['H-06 From Host controls', ['p390']],
 			['S-04 Playlist rows (3)', ['p390', 'p320']],
@@ -1732,6 +1751,7 @@ const PASSED = 'passes unmarked in the Dec 15 nightly (49482285399)';
 const MINI_WIDE = "unmarked: the mini-player's mark is the phone's; at 1024 and 1280 the pair passes on #6091's CI";
 const TABS_WIDE = "unmarked: the tab bar's mark is the phone's; at 1024 and 1280 the pair passes on #6165's CI";
 const NO_STRIP = "skipped in the Dec 15 nightly: the prototype's moment has no Now bar strip";
+const ONE_PAGE_WIDE = "unmarked: ENC-NGSET-003's mark is the phone's; at 1024 and 1280 the pair passes on #6189's CI";
 const W1440 = ['@w1440'];
 const W1440_ALL = ['@w1440', '@w1440 panel'];
 const WIDE_ALL = ['@w1024 panel', '@w1280 panel', ...W1440_ALL];
@@ -1748,6 +1768,13 @@ const MATRIX_UNMARKED: [string, string, string[]][] = [
 	['C-11 Someone else, no host', PASSED, W1440],
 	['C-11 Away person', PASSED, W1440],
 	['C-22 No host: Take host?', PASSED, W1440],
+	['C-22 Someone else is host', ONE_PAGE_WIDE, W1440],
+	['C-22 Someone else is host 2', ONE_PAGE_WIDE, W1440],
+	['H-09 Confirm, 1 song waiting', ONE_PAGE_WIDE, W1440],
+	['H-09 Confirm, 4 waiting', ONE_PAGE_WIDE, W1440],
+	['H-09 Wide', ONE_PAGE_WIDE, W1440],
+	['H-10 Sheet, none featured', ONE_PAGE_WIDE, W1440],
+	['H-10 Wide', ONE_PAGE_WIDE, W1440],
 	['C-24 Locked control in place (drawer)', PASSED, W1440],
 	['C-24 Locked ⋯ items / Room sheet', 'passes in the Dec 19 nightly: the Room sheet covers the line (#5881)', W1440],
 	['G-05 Default (Sam not in line)', PASSED, PANEL_ALL],

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "cced84cf-0436-4cb6-8fd2-242fbae6f3fc",
+  "id": "452b7945-8644-4db1-acc8-7d57dcc48138",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account_merges": {

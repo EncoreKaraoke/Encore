@@ -147,8 +147,6 @@ const STAND_INS: Record<string, string> = {
 	// The drawer's song card holds G-27: the reactions for a guest, the ripple for the singer.
 	'G-27': '[data-region="song-card"]',
 	'G-28': '[data-region="duet-sheet"], [data-region="duet-invite"]',
-	// Flows 14 and 15 (#2156): H-10 is a sheet over /room (and Discover's crate shelf), not a page.
-	'H-10': '[data-region="feature-sheet"]',
 	// Failure paths (ENC-QA-023): /turn's failed screen, S-10 over a (client) page, and the parts #3298 names too.
 	'G-25': '[data-turn-screen="failed"]',
 	'S-10': '[data-region="cantmake"]',
@@ -157,11 +155,9 @@ const STAND_INS: Record<string, string> = {
 	'S-04': '[data-skeleton]',
 	'S-05': '[data-region="toast"][data-kind="undo"]',
 	'S-06': '[data-region="confirm"]',
-	'H-04': '[data-screen="C-01"] [data-region="checks"]',
 	'A-06': '[data-region="admin-page"]:has(h1:text-is("Admin home"))',
-	// Flows 09 to 11 (ENC-QA-014). Room settings' first run (its next step), the drawer's room controls, and the host
-	// sheets are parts, not screen roots (H-04 and A-06 are above).
-	'H-03': '[data-screen="C-01"] [data-region="next-step"]',
+	// Flows 09 to 11 (ENC-QA-014). The drawer's room controls and the host sheets are parts, not screen roots (A-06 is
+	// above). H-03, H-04 and H-10 went with C-01's card and sheet (ENC-NGSET-003).
 	'H-05': '[data-region="song-card"]',
 	'C-22': '[data-region="take-host"]',
 	'C-25': '[data-region="become-host"]',

@@ -96,7 +96,7 @@ for (const size of SIZES)
 			await expect(sheet).toHaveCount(0);
 		}
 
-		test('flow 15: the map → You and its doors: Name and colour, Account, Your nights, Phone settings, Help and about, Room settings', async ({
+		test('flow 15: the map → You and its doors: Name and colour, Account, Your nights, Phone settings, Help and about', async ({
 			world
 		}) => {
 			test.setTimeout(120_000);
@@ -114,8 +114,7 @@ for (const size of SIZES)
 				['Account', '/you/account', 'G-31'],
 				['Your nights', '/you/nights', 'G-33'],
 				['Phone settings', '/you/phone', 'G-35'],
-				['Help and about', '/you/help', 'G-36'],
-				['Room settings', '/room', 'C-01']
+				['Help and about', '/you/help', 'G-36']
 			] as const)
 				await test.step(`You → ${name}`, async () => {
 					await page.goto('/you');
@@ -209,30 +208,27 @@ for (const size of SIZES)
 			test.setTimeout(120_000);
 			await world.openPhone('Priya');
 			const page = await phone(world, 'Sam');
-			// The hub's own list, at every width (#6090: the split view's is gone).
+			// ENC-NGSET-003: the room group, at every width. Phases, Lyrics, On screen and Sound fold into Turns and TV
+			// and sound with ENC-NGSET-004 and -009; Who can do what is the host's.
 			const area = (label: string) =>
 				page
-					.locator('[data-region="room-hub-areas"]')
+					.locator('[data-region="room-group"]')
 					.getByRole('link', { name: new RegExp(`^${label}`) })
 					.filter({ visible: true })
 					.first();
 
-			await test.step('Ready for tonight: the checks', async () => {
+			await test.step('Room settings: no Ready for tonight card', async () => {
 				await page.goto('/room');
 				await expectScreen(page, 'C-01');
-				await expect(page.locator('[data-screen="C-01"] [data-region="checks"]')).toBeVisible();
+				await expect(page.locator('[data-region="room-settings"]')).toBeVisible();
+				await expect(page.getByText(en.room.checks.heading)).toHaveCount(0);
 			});
-			const ar = en.room.areas;
 			for (const [label, path, id] of [
-				[en.room.turns.title, '/room/turns', 'C-02'],
-				[en.host.control.phases.label, '/room/phases', 'C-07'],
-				[en.host.control.people.label, '/room/people', 'C-10'],
+				[en.room.hub.tvSound, '/room/tv/behind', 'C-05'],
+				[en.host.control.screens.label, '/room/screens', 'C-08'],
 				[en.host.control.crates.label, '/room/crates', 'C-12'],
-				[ar.lyrics, '/room/tv/lyrics', 'C-04'],
-				[en.room.behind.title, '/room/tv/behind', 'C-05'],
-				[ar.onScreen, '/room/tv/screen', 'C-06'],
-				[ar.sound, '/room/sound', 'C-03'],
-				[en.host.control.screens.label, '/room/screens', 'C-08']
+				[en.line.everyone, '/room/people', 'C-10'],
+				[en.room.turns.title, '/room/turns', 'C-02']
 			] as const)
 				await test.step(`Room settings → ${label}`, async () => {
 					await page.goto('/room');
@@ -242,6 +238,7 @@ for (const size of SIZES)
 				});
 
 			await test.step('Screens → Add a screen', async () => {
+				await page.goto('/room/screens');
 				await page
 					.locator('[data-screen="C-08"] [data-region="room-actions"]')
 					.getByRole('button', { name: en.room.addScreen.title })
@@ -262,11 +259,11 @@ for (const size of SIZES)
 
 			await test.step('nobody is host → Take host: its sheet', async () => {
 				await page.goto('/room');
-				// The hub's one Take host is the host card's button (lean).
-				// The text, not /^…/: the card button's raw text starts with the space after its icon.
+				// With no host, the page's first row is Take host.
 				await page
-					.locator('[data-region="host-card"] button')
-					.filter({ hasText: en.host.take.yes, visible: true })
+					.locator('[data-region="room-settings"]')
+					.getByRole('button', { name: en.host.take.yes })
+					.filter({ visible: true })
 					.first()
 					.click();
 				await expect(page.locator('[data-region="take-host"]')).toBeVisible();

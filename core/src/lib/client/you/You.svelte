@@ -1,5 +1,5 @@
-<!-- G-29 You (/you): your chip and party, then four groups of C13 rows: Tonight's room (Room settings, with the host's
-  line and the setup checks to fix), About you (name, account, nights, playlists), This phone (phone settings,
+<!-- G-29 You (/you): your chip and party, then three groups of C13 rows (Room settings' door is the Room tab's ⚙ alone,
+  AT-SET-13): About you (name, account, nights, playlists), This phone (phone settings,
   help) and Leave (G-37's three confirms). Renders from the party store; the one fetch is the nights count (D-35), "–"
   until it answers; nothing else here writes.
   See docs/FRONTEND.md#g-29-you and #leave-log-out-delete-history-g-37. -->
@@ -16,10 +16,8 @@
 	import { t } from '$lib/copy';
 	import { api } from '$lib/party/api';
 	import { party } from '$lib/party/store.svelte';
-	import { device } from '$lib/client/device.svelte';
 	import { playlists } from '$lib/client/playlists/playlists.svelte';
 	import { forgetThisPhone, ownerOf } from '$lib/client/playlists/cache';
-	import { toFixOf } from '$lib/client/nowbar/from-party';
 	import { finishMoment } from '$lib/client/shell/history.svelte';
 	import { focusPageHeading } from '$lib/components/enc/page-heading';
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
@@ -48,18 +46,6 @@
 	const me = $derived(party.me ? party.personView(party.me.singerId) : null);
 	const online = $derived(party.connection === 'online');
 
-	// §5: who holds the room, for the Room settings helper. " · n locked" only when something is; none with no host.
-	const host = $derived(party.room?.host ?? null);
-	const roomHint = $derived.by(() => {
-		if (!host) return undefined;
-		if (party.me?.isHost) return t.host.take.youTitle;
-		const name = party.people.get(host.by.singerId)?.firstName ?? t.state.someone;
-		return h.roomOtherHost(name, host.locks.length);
-	});
-	// #5195: the host's to fix; a guest isn't who sets the room up. Room settings itself still lists the checks.
-	const toFix = $derived(
-		party.me?.isHost || party.me?.isAdmin ? toFixOf(party.room, device.hiddenOn(party.room?.nightId)) : 0
-	);
 	const accountValue = $derived(
 		party.me?.hasLogin ? h.accountLogin : party.me?.kept ? h.accountKept : t.room.sheet.tonight
 	);
@@ -194,22 +180,6 @@
 			{#if party.room?.name}<p>{h.at(party.room.name)}</p>{/if}
 		</div>
 	{/if}
-
-	<div data-region="group-room">
-		<!-- R5-40: one row, no heading. -->
-		<SettingsGroup>
-			<SettingsRow
-				label={t.room.hub.title}
-				helper={roomHint}
-				icon={Settings}
-				control={{
-					kind: 'navigate',
-					href: '/room',
-					...(toFix ? { tag: { variant: 'warn', label: h.toFix(toFix) } } : {})
-				}}
-			/>
-		</SettingsGroup>
-	</div>
 
 	<div data-region="group-about">
 		<SettingsGroup title={h.groupAbout} level={2}>

@@ -3,7 +3,7 @@
 // no lead crate shelf until one is featured; both crates show in More crates. #2782: an item that can't be picked says
 // why.
 // shortcut: no fixtures run in this build, so the locked (AT-08) and `?state=` parity (AT-04) cases land with the
-// fixture-backed probes. The sheet over /room is feature-crate.spec.ts's.
+// fixture-backed probes. The sheet over /room went in ENC-NGSET-003.
 import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { readySong } from '../../world/actors';

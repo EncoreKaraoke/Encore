@@ -2336,7 +2336,7 @@ Proposal 29, PR 4. "Show the night" shows the room's recap on the TV (T-11; [The
   failed turn doesn't block it, and the phone's row disables on the same rule. It answers `404 not_found` with
   `detail.reason: empty` when nothing counts as sung tonight ([The recap](#the-recap)). Otherwise it answers
   `ApiOk<{ recap }>` and holds the TV's T-11 "So far" (D-21, `soFarMs`), which the room broadcast carries. Nothing
-  plays it on its own: the phone's Room hub calls it from Tonight's moments (`HubAreas`).
+  plays it on its own: the phone's Room settings calls it from Tonight (`RoomSettings`).
 - **What the room saw.** Tonight is the room's performance turns (`recapNow`, `nights.recapTurns`, looking back
   48 hours), cut to the latest run with no 6-hour gap that ends within 6 hours of now (`tonightPlays`), as
   [Tonight's turns](#the-recap) says. The singer-free `plays` log is read only for Up for grabs (`upForGrabsFor`).

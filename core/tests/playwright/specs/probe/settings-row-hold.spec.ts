@@ -1,11 +1,12 @@
 // C13 SettingsRow (C-SET-01): a saved value stays shown until the room's own value catches up. The PUT can answer
 // before the room's patch arrives over the socket; the row used to drop its value then and show the old one, so a
 // quick next tap started from it (a stepper's + lost a step). Here the socket's messages to the phone are held back
-// while the C-02 Songs in queue stepper saves, then let through.
+// while the Songs in queue stepper saves, then let through. ENC-NGSET-003 moved that stepper to Room settings' Tonight.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
+import { en } from '$lib/copy/en';
 
-const PAGE = '[data-screen="C-02"]';
+const PAGE = '[data-region="room-settings"]';
 const ROW = 'Songs in queue';
 const shown = (page: Page) => page.locator(PAGE).getByRole('group', { name: ROW }).locator('output');
 const fewer = (page: Page) =>
@@ -40,8 +41,8 @@ async function gateSocket(page: Page) {
 }
 
 async function openTurns(page: Page): Promise<void> {
-	await page.goto('/room/turns');
-	await expect(page.getByRole('heading', { level: 1, name: 'Turns' })).toBeVisible();
+	await page.goto('/room');
+	await expect(page.getByRole('heading', { level: 1, name: en.room.hub.title })).toBeVisible();
 	await expect(shown(page)).toHaveText('10');
 }
 
