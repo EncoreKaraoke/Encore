@@ -1,7 +1,7 @@
 <!-- ENC-NGTV-002 (next-gen tv.md §2, §4; T-02): the Between stage, under the one header. The hero hangs from one fixed
   top, so the name never moves between phases or header states: the next singer in their colour, Song · Artist, then
   the two after them and "+ N more"; with an empty line, "Who's next?". One visual box on the right holds the QR
-  (the after-song cheers take it for ~3 s in ENC-NGTV-005). Offline (the header's Reconnecting), the name and QR dim. -->
+  (the after-song cheers take it for ~3 s, ENC-NGTV-005, while the next singer waits dimmed in place). Offline (the header's Reconnecting), the name and QR dim. -->
 <script lang="ts">
 	import { t } from '$lib/copy/en-tv';
 	import type { PersonView } from '$lib/party/types';
@@ -9,6 +9,12 @@
 	import TvChip from '../chips/TvChip.svelte';
 	import TvQr from '../qr/TvQr.svelte';
 	import HeldTag from '../lobby/HeldTag.svelte';
+	import type { Component } from 'svelte';
+	import Clap from '$lib/components/enc/icons/Clap.svelte';
+	import Flame from '$lib/components/enc/icons/Flame.svelte';
+	import Heart from '$lib/components/enc/icons/Heart.svelte';
+	import Star from '$lib/components/enc/icons/Star.svelte';
+	import { BIG_FROM, burstOf, type BurstKind } from './burst';
 
 	type Turn = { who: PersonView; partner?: PersonView };
 
@@ -18,7 +24,8 @@
 		more = 0,
 		qrSvg,
 		code,
-		dim = false
+		dim = false,
+		cheers = null
 	}: {
 		/** The next turn and its song; null when the line is empty. `picking`: they're choosing another song (the song
 		 *  isn't shown); `held`: it waits for a maker (D-12). */
@@ -32,12 +39,22 @@
 		code: string;
 		/** The box dropped (the header reads Reconnecting): the name goes out and the QR waits at opacity.away. */
 		dim?: boolean;
+		/** Just after a song (~3 s): its cheer total, which takes the visual box; null or 0 keeps the QR. */
+		cheers?: number | null;
 	} = $props();
 
 	const shown = $derived(then.slice(0, 2));
+	const burst = $derived(cheers ? burstOf(cheers) : []);
+	const ICON: Record<BurstKind, Component> = { clap: Clap, love: Heart, fire: Flame, star: Star };
 </script>
 
-<div class="stage" data-tv-between data-phase={next ? 'next' : 'empty'} data-dim={dim ? '' : undefined}>
+<div
+	class="stage"
+	data-tv-between
+	data-phase={next ? 'next' : 'empty'}
+	data-dim={dim ? '' : undefined}
+	data-cheering={cheers ? '' : undefined}
+>
 	<div class="hero" data-box="hero">
 		{#if next}
 			<div class="name" data-box="name">
@@ -75,7 +92,24 @@
 		{/if}
 	</div>
 	<div class="vis" data-box="vis">
-		<TvQr svg={qrSvg} code={code} size="tv-mid" />
+		{#if cheers}
+			<!-- AT-TV-07: the song's total and its burst for ~3 s, then the QR settles back. Each icon's own style is where
+			  it lands; the animation only brings it there. -->
+			<div class="cheers" class:big={cheers >= BIG_FROM} data-cheers={cheers}>
+				<div class="burst" aria-hidden="true">
+					{#each burst as b, i (i)}
+						{@const Icon = ICON[b.kind]}
+						<span class="bz k-{b.kind}" style:--a="{b.angle}deg" style:--r="{b.radius}rem" style:--d="{b.delayMs}ms"
+							><Icon /></span
+						>
+					{/each}
+				</div>
+				<div class="num">{cheers}</div>
+				<div class="lbl">{t.tv.between.cheers(cheers)}</div>
+			</div>
+		{:else}
+			<TvQr svg={qrSvg} code={code} size="tv-mid" />
+		{/if}
 	</div>
 </div>
 
@@ -193,8 +227,85 @@
 	[data-dim] .vis {
 		opacity: var(--enc-opacity-away);
 	}
-	[data-dim] .name :global(.word) {
+	/* The next singer waits under the cheers, in place (tv.md §2): out to secondary ink, as offline, so it still reads. */
+	[data-dim] .name :global(.word),
+	[data-cheering] .name :global(.word) {
 		color: var(--enc-color-text-secondary);
 		text-shadow: none;
+	}
+	.cheers {
+		position: relative;
+		display: grid;
+		justify-items: center;
+	}
+	.burst {
+		position: absolute;
+		inset-inline-start: 50%;
+		inset-block-start: 50%;
+		inline-size: 0;
+		block-size: 0;
+		--kx: 0.9;
+		--ky: 0.85;
+	}
+	/* After a big night the burst reaches further up and down its box. */
+	.big .burst {
+		--kx: 0.62;
+		--ky: 1.05;
+	}
+	.bz {
+		position: absolute;
+		inline-size: 2.5rem;
+		block-size: 2.5rem;
+		margin: -1.25rem;
+		transform: translate(calc(cos(var(--a)) * var(--r) * var(--kx)), calc(sin(var(--a)) * var(--r) * var(--ky)));
+		/* tv.md §2's 1400 ms: a cheer's flight and its bump (shortcut: no burst token yet; use one when EncoreUI adds it). */
+		animation: fly calc(var(--enc-motion-duration-cheer) + var(--enc-motion-duration-bump))
+			var(--enc-motion-easing-beat) var(--d) both;
+	}
+	.bz :global(svg) {
+		inline-size: 100%;
+		block-size: 100%;
+		stroke-width: 2.2;
+	}
+	@keyframes fly {
+		from {
+			transform: translate(0, 0) scale(0.3);
+			opacity: 0;
+		}
+		25% {
+			opacity: 1;
+		}
+	}
+	.k-clap {
+		color: var(--enc-color-accent-cheer);
+	}
+	.k-love {
+		color: var(--enc-color-accent-primary);
+	}
+	.k-fire {
+		color: var(--enc-color-status-warn-fg);
+	}
+	.k-star {
+		color: var(--enc-color-accent-add);
+	}
+	.num {
+		font: var(--enc-font-weight-bold) var(--enc-font-size-tv960-sign) / 1 var(--enc-font-family-sign);
+		color: var(--enc-color-text-primary);
+		text-shadow: 0 0 var(--enc-glow-blur-tv-text) var(--enc-color-accent-cheer);
+	}
+	.big .num {
+		text-shadow:
+			0 0 var(--enc-glow-blur-tv-text) var(--enc-color-accent-cheer),
+			0 0 calc(var(--enc-glow-blur-tv-text) * 3) var(--enc-color-accent-cheer);
+	}
+	.lbl {
+		margin-block-start: var(--enc-space-md);
+		font-size: var(--enc-font-size-tv960-name);
+		color: var(--enc-color-text-secondary);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.bz {
+			animation: none;
+		}
 	}
 </style>

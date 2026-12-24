@@ -308,14 +308,18 @@ function betweenSongs(room: FixtureRoom, name: string, nowMs: number, sung?: Sun
 	const s = room.snapshot;
 	s.room.started = true;
 	const endedAt = new Date(nowMs).toISOString();
+	// #6055: Between's ~3 s Nice one and cheers follow a song that just ended. Only `T-02/cheers` is that moment; the
+	// other states' last song ended a minute ago, so they open on the line.
+	const cheered = name === 'T-02/cheers' ? 23 : name === 'T-02/cheers-big' ? 312 : 0;
+	const lastEnd = new Date(cheered ? nowMs : nowMs - 60_000).toISOString();
+	const after = { skipped: false, endedAt: lastEnd, ...(cheered && { cheers: cheered }) };
 	if (sung)
 		room.tv.last = {
 			turnId: sung.turnId,
 			songId: sung.songId,
 			singer: sung.singer,
 			...(sung.partner && { partner: sung.partner }),
-			skipped: false,
-			endedAt
+			...after
 		};
 	if (s.now) {
 		if (!sung)
@@ -324,8 +328,7 @@ function betweenSongs(room: FixtureRoom, name: string, nowMs: number, sung?: Sun
 				songId: s.now.songId,
 				singer: s.now.singer,
 				...(s.now.partner && { partner: s.now.partner }),
-				skipped: false,
-				endedAt
+				...after
 			};
 		s.turns = s.turns.filter((t) => t.id !== s.now!.turnId);
 		s.now = null;

@@ -225,7 +225,8 @@ export const t = {
 		},
 
 		// -- Next-gen Between and the You're up splash (next-gen tv.md section 5); "+ N more" and "Then" are t02's and t03's --
-		between: { whosNext: "Who's next?" },
+		// tv.md §2 between-cheers: the count is the big number, the word under it ("1 cheer", "23 cheers").
+		between: { whosNext: "Who's next?", cheers: (n: number) => (n === 1 ? 'cheer' : 'cheers') },
 		splash: { kick: "You're up", startsIn: 'Starts in' },
 
 		// -- T-03 singer intro (T-03 section 9) --
