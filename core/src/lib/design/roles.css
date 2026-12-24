@@ -28,6 +28,9 @@
 			var(--enc-color-room-groove-1) 0 var(--enc-space-3xs),
 			var(--enc-color-room-groove-2) var(--enc-space-3xs) var(--enc-space-2xs)
 		);
+	/* A popover's scrim (ENC-NGF-004, the prototype's `.popscrim`): the sheet scrim at half strength, as the menu
+	   dims the page less than a sheet does. */
+	--enc-color-popscrim: color-mix(in srgb, var(--enc-color-surface-scrim) 50%, transparent);
 	/* One line of phone body text, as a length, for smaller text that keeps the row's line height. */
 	--enc-line-box-phone-body: calc(var(--enc-font-size-phone-body) * var(--enc-font-line-height-body));
 	/* You're up's pink flood: wider than tall, so it lights the sign's row and not the whole page. */
@@ -72,4 +75,13 @@
 [data-phase] {
 	--enc-pattern-room:
 		radial-gradient(ellipse 90% 45% at 80% -8%, var(--enc-phase-room-glow) 0, transparent 70%), var(--enc-phase-bg);
+}
+/* The top-fade hero (ENC-NGF-006): the stage's light with a glow, fading into the page over its last 18 %. The glow is
+   sign pink unless the hero sets `--enc-hero-glow` (a singer's dimmed colour). Declared on `[data-hero]` so the glow
+   resolves on the hero itself. */
+[data-hero] {
+	--enc-pattern-hero:
+		linear-gradient(to bottom, transparent 82%, var(--enc-color-bg)),
+		radial-gradient(90% 120% at 85% 20%, var(--enc-hero-glow, var(--enc-color-sign-pink-dim)) 0%, transparent 60%),
+		linear-gradient(160deg, var(--enc-color-room-stage), var(--enc-color-room-glow));
 }
