@@ -244,6 +244,29 @@ test('AT-CH-02/03: 30 guests cheering: one cheers delta a second with the counts
 	await Bun.sleep(100);
 }, 15_000);
 
+test('#6108: a graceful stop clears the waiting once-a-second send, so it never fires into a stopping room', async () => {
+	onStage('s2');
+	const tv = await connect('role=tv');
+	const fan = await connect(`role=phone&singer=${guests[1]!.id}`);
+	const ws = sockets.get(guests[1]!.id)!;
+	await Bun.sleep(1_100);
+	const react = (opId: string) =>
+		room.envelope(ws, { t: 'cmd', opId, op: { op: 'react', turnId: 's2', kind: 'clap' } }, room.depsFor(ws));
+	// The first after a quiet second goes out at once; the second waits for the second's end.
+	react('stop-1');
+	// Past the socket's 250 ms window, so the first has reached the TV; still inside the second.
+	await Bun.sleep(400);
+	expect(cheersOf(tv, 0).at(-1)?.d.total).toBe(1);
+	const tAt = tv.frames.length;
+	react('stop-2');
+	room.flushOps();
+	await Bun.sleep(1_300);
+	expect(cheersOf(tv, tAt).map(({ d }) => d.total)).toEqual([]);
+
+	for (const c of [tv, fan]) c.ws.close();
+	await Bun.sleep(100);
+});
+
 /** Every `last` (a TvLastSong) anywhere in a frame. */
 function lastsIn(v: unknown): { cheers?: number }[] {
 	if (v === null || typeof v !== 'object') return [];

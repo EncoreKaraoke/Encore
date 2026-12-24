@@ -1,6 +1,8 @@
 <!-- C1b part 2, The line (02 C1b, G-20 §3): a sticky heading with the locked note and the Everyone · Mine toggle, the
   notes under it, then the rows the caller draws (PartyLine for the room, the gallery's own). The view is layout state,
-  not a prop (C-DRW-06): switching it adds no history entry, and on `/line` it is written to `?view` in place. -->
+  not a prop (C-DRW-06): switching it adds no history entry, and on `/line` it is written to `?view` in place.
+  `wide` (ENC-NGW-005, AT-W-16): the Line pane's head, the heading for screen readers only, the host's switches over a
+  full-width "Everyone N | Mine M" that never wraps; the locked note is the Line's round label there. -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { layout } from '$lib/client/layout.svelte';
@@ -11,12 +13,22 @@
 
 	let {
 		mineCount,
+		everyoneCount = 0,
+		wide = false,
+		tools,
+		lead,
 		lockedBy = null,
 		onlocked,
 		tvDown = false,
 		children
 	}: {
 		mineCount: number;
+		everyoneCount?: number;
+		wide?: boolean;
+		/** Wide: the host's switches, a row over the switch. */
+		tools?: Snippet;
+		/** Wide: what heads the Line, over its head (the duet invite, AT-W-19). */
+		lead?: Snippet;
 		/** The host who locked the line: the note "{host}'s line", which opens C-24. */
 		lockedBy?: string | null;
 		onlocked?: () => void;
@@ -53,19 +65,21 @@
 	style:--line-head="{headHeight}px"
 	bind:this={section}
 >
-	<div class="head" bind:this={head} bind:offsetHeight={headHeight}>
-		<h3 id={headingId} tabindex="-1">{t.host.control.line.label}</h3>
-		{#if lockedBy}
+	{#if lead}<div class="lead">{@render lead()}</div>{/if}
+	<div class="head" class:wide={wide} bind:this={head} bind:offsetHeight={headHeight}>
+		<h3 id={headingId} tabindex="-1" class:vh={wide}>{t.host.control.line.label}</h3>
+		{#if lockedBy && !wide}
 			<button type="button" class="lk" aria-label={t.line.lockedAria(lockedBy)} onclick={() => onlocked?.()}
 				><Lock aria-hidden="true" />{t.line.locked(lockedBy)}</button
 			>
 		{/if}
+		{@render tools?.()}
 		<div class="seg" role="group" aria-label={t.chips.filter.label}>
 			<button type="button" aria-pressed={layout.lineView === 'everyone'} onclick={() => showLineView('everyone')}
-				>{t.line.everyone}</button
+				>{t.line.everyone}{#if wide}<b>{` ${everyoneCount}`}</b>{/if}</button
 			>
 			<button type="button" aria-pressed={layout.lineView === 'mine'} onclick={() => showLineView('mine')}
-				>{t.line.mine(mineCount)}</button
+				>{#if wide}{t.wide.mine}<b>{` ${mineCount}`}</b>{:else}{t.line.mine(mineCount)}{/if}</button
 			>
 		</div>
 	</div>
@@ -148,6 +162,53 @@
 	.seg button[aria-pressed='true'] {
 		background: var(--enc-color-accent-late);
 		color: var(--enc-color-text-on-neon);
+	}
+	/* Wide (r6 `.line .seg`): one row each, the switch the pane's width; the counts dim, the pressed one's lighter. */
+	.vh {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+	/* The pane's fold chevron sits at the top right: the first row clears it, and the rows under it take the width. */
+	.lead,
+	.head.wide:first-child > :global(:nth-child(2)) {
+		margin-right: var(--enc-size-tap);
+	}
+	/* The pane's rows scroll with their head, on the pane's own gradient (r6 has no plate). */
+	.head.wide {
+		position: static;
+		flex-direction: column;
+		flex-wrap: nowrap;
+		align-items: stretch;
+		gap: var(--enc-space-sm);
+		background: none;
+	}
+	.wide .seg {
+		padding: var(--enc-space-3xs);
+		border-width: var(--enc-border-line);
+		white-space: nowrap;
+	}
+	.wide .seg button {
+		flex: 1;
+		font-family: inherit;
+		font-stretch: normal;
+		font-weight: var(--enc-font-weight-semibold);
+	}
+	.wide .seg button[aria-pressed='true'] {
+		background: var(--enc-color-surface-raised);
+		color: var(--enc-color-text-primary);
+		box-shadow: inset 0 0 0 var(--enc-border-hairline) var(--enc-color-border-strong);
+	}
+	.wide .seg b {
+		white-space: pre;
+		font-weight: var(--enc-font-weight-regular);
+		color: var(--enc-color-text-dim);
+		font-variant-numeric: tabular-nums;
+	}
+	.wide .seg [aria-pressed='true'] b {
+		color: var(--enc-color-text-secondary);
 	}
 	.note {
 		display: flex;

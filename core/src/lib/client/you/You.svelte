@@ -166,12 +166,13 @@
 	class={['g29', { pushed: profile }]}
 	onclickcapture={noteOpener}
 >
+	<!-- S-01-AT-06: the banner above the head, so Try again comes before the avatar in focus order (as on Singing). -->
+	<ScreenBanner />
 	{#if !profile}
 		<TabHeader title={t.nav.you}>
 			{#snippet lead()}<DiscoverBack />{/snippet}
 		</TabHeader>
 	{/if}
-	<ScreenBanner />
 
 	{#if me}
 		<div class="me" data-region="me">

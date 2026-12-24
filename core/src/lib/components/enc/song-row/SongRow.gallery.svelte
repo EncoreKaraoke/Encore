@@ -1,57 +1,63 @@
 <script module lang="ts">
 	import type { SectionMeta } from '$lib/gallery/enc/registry';
 
-	export const meta: SectionMeta = { id: 'NGF-005', title: 'Song row with swipe to add', surfaces: ['app'] };
+	export const meta: SectionMeta = { id: 'NG-F-row', title: 'Next-gen song row', surfaces: ['app'] };
 </script>
 
 <script lang="ts">
-	// ENC-NGF-005: a list whose first row peeks (touch screens, motion on), one row already in the line, one banned, and
-	// the same list offline, where nothing swipes. A tap names the song it would open; the ⋯ opens the song menu.
-	// Songs are sample data.
-	import { t } from '$lib/copy';
-	import { SvelteSet } from 'svelte/reactivity';
+	// ENC-NGF-005 (rules.md NG-059, NG-060): search results as flat rows that swipe right to add, one banned, and the
+	// same rows offline. Gallery only until Search uses them. Song names are sample data; `data-*` record what the
+	// rows asked for.
+	import { SONG_ROW_WORDS as words } from '$lib/copy/kit';
 	import type { SongView } from '$lib/party/types';
-	import EncPopover from '../popover/EncPopover.svelte';
+	import { SvelteSet } from 'svelte/reactivity';
 	import SongRow from './SongRow.svelte';
 
 	const COLOURS = ['pink', 'orange', 'cyan', 'lilac'] as const;
-	const SONGS = [
-		['s1', 'Waterloo', 'ABBA'],
-		['s2', 'Dancing Queen', 'ABBA'],
-		['s3', 'Gimme! Gimme! Gimme!', 'ABBA'],
-		['s4', 'Mamma Mia', 'ABBA']
-	].map(([id, title, artist], i) => ({ id: id!, title: title!, artist: artist!, signColour: COLOURS[i % 4]! }));
-	const added = new SvelteSet<string>(['s2']);
-	const statusOf = (id: string): 'ready' | 'added' | 'banned' =>
-		id === 's3' ? 'banned' : added.has(id) ? 'added' : 'ready';
-	let opened = $state<string | null>(null);
-	let menuFor = $state<HTMLElement | null>(null);
-	const close = () => (menuFor = null);
+	const rows = [
+		['s1', 'Dancing Queen', 'ABBA · sung 2× tonight'],
+		['s2', 'Waterloo', 'ABBA'],
+		['s3', 'Mamma Mia', 'ABBA'],
+		['s4', 'Take a Chance on Me', 'ABBA'],
+		['s5', 'SOS', 'ABBA'],
+		['s6', 'Fernando', 'ABBA · about 2 min to make']
+	].map(([id, title, sub], i) => {
+		const song: Pick<SongView, 'id' | 'title' | 'signColour'> = { id: id!, title: title!, signColour: COLOURS[i % 4]! };
+		return { song, sub: sub! };
+	});
+	const BANNED = 's5';
+	const added = new SvelteSet<string>();
+	let opened = $state('');
+	let more = $state('');
 </script>
 
-{#snippet list(offline: boolean)}
-	{#each SONGS as s, i (s.id)}
-		<SongRow
-			song={s as Pick<SongView, 'id' | 'title' | 'artist' | 'signColour'>}
-			status={statusOf(s.id)}
-			offline={offline}
-			peek={!offline && i === 0}
-			onopen={(id) => (opened = id)}
-			onadd={(id) => void added.add(id)}
-			onmore={(el) => (menuFor = el)}
-		/>
-	{/each}
-{/snippet}
-
-<div data-state="rows" data-opened={opened ?? undefined}>{@render list(false)}</div>
-<div data-state="rows-offline">{@render list(true)}</div>
-<EncPopover open={!!menuFor} anchor={menuFor} label={menuFor?.getAttribute('aria-label') ?? ''} onclose={close}>
-	<button type="button" role="menuitem" onclick={close}>{t.song.row.add}</button>
-	<button type="button" role="menuitem" onclick={close}>{t.song.saveTo}</button>
-</EncPopover>
+<div class="screen" data-part="list" data-added={[...added].join(' ')} data-opened={opened} data-more={more}>
+	<div class="rows">
+		{#each rows as r, i (r.song.id)}
+			<SongRow
+				song={r.song}
+				sub={r.sub}
+				words={words}
+				status={r.song.id === BANNED ? 'banned' : added.has(r.song.id) ? 'inline' : 'ready'}
+				peek={i === 0}
+				onopen={() => (opened = r.song.id)}
+				onadd={() => void added.add(r.song.id)}
+				onmore={() => (more = r.song.id)}
+			/>
+		{/each}
+	</div>
+</div>
+<div class="screen" data-part="offline">
+	<div class="rows">
+		{#each rows.slice(1, 4) as r (r.song.id)}
+			<SongRow song={r.song} sub={r.sub} words={words} offline onopen={() => {}} onadd={() => {}} onmore={() => {}} />
+		{/each}
+	</div>
+</div>
 
 <style>
-	[data-state] {
-		margin-bottom: var(--enc-space-lg);
+	.screen {
+		margin: 0 calc(-1 * var(--enc-space-md)) var(--enc-space-lg);
+		overflow-x: clip;
 	}
 </style>

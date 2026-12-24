@@ -1,72 +1,99 @@
 <script module lang="ts">
 	import type { SectionMeta } from '$lib/gallery/enc/registry';
 
-	export const meta: SectionMeta = { id: 'NGF-004', title: 'Popover menu and alert', surfaces: ['app'] };
+	export const meta: SectionMeta = { id: 'NG-F-popover', title: 'Next-gen popover and alert', surfaces: ['app'] };
 </script>
 
 <script lang="ts">
-	// ENC-NGF-004: rows whose ⋯ opens the anchored menu (the last ones sit low, so it opens above them), and Leave the
-	// room as the centred destructive alert. Song names are sample data.
+	// ENC-NGF-004 (shell.md §2, §4): rows ending in ⋯, each opening its menu anchored to it (above the ⋯ near the
+	// bottom), and Leave the room's destructive alert. Gallery only until the screens that use them land. Song names
+	// are sample data.
 	import { t } from '$lib/copy';
 	import Confirm from '../sheet/Confirm.svelte';
+	import Down from '../icons/Down.svelte';
+	import Clock from '../icons/Clock.svelte';
+	import Close from '../icons/Close.svelte';
 	import More from '../icons/More.svelte';
+	import Up from '../icons/Up.svelte';
+	import type { RowMenuItem } from '../line-row/RowMenu.svelte';
 	import EncPopover from './EncPopover.svelte';
 
-	const SONGS = ['Waterloo', 'Mamma Mia', 'Dancing Queen', 'Take a Chance on Me', 'Fernando', 'Chiquitita'];
-	let openFor = $state<string | null>(null);
-	let anchor = $state<HTMLElement | null>(null);
+	const SONGS = ['Dancing Queen', 'Purple Rain', 'Valerie', 'Africa', 'Zombie', 'Jolene', 'Toxic', 'Shallow'];
+	let open = $state<{ title: string; opener: HTMLElement } | null>(null);
+	let picked = $state('');
 	let leaving = $state(false);
+	let left = $state(0);
 
-	function toggle(e: MouseEvent, title: string): void {
-		anchor = e.currentTarget as HTMLElement;
-		openFor = openFor === title ? null : title;
-	}
-	const close = () => (openFor = null);
+	const items = (title: string): RowMenuItem[] => [
+		{ label: t.line.menuMoveUp, icon: Up, onselect: () => (picked = `up:${title}`) },
+		{ label: t.line.menuMoveDown, icon: Down, onselect: () => (picked = `down:${title}`) },
+		{ label: t.line.menuLater, icon: Clock, onselect: () => (picked = `later:${title}`) },
+		{
+			label: t.line.menuRemoveFromLine,
+			icon: Close,
+			danger: true,
+			apart: true,
+			onselect: () => (picked = `remove:${title}`)
+		}
+	];
 </script>
 
-<div data-state="popover">
-	{#each SONGS as title (title)}
-		<div class="row">
-			<span>{title}</span>
-			<button
-				type="button"
-				class="more"
-				aria-label={t.song.more(title)}
-				aria-haspopup="menu"
-				aria-expanded={openFor === title}
-				onclick={(e) => toggle(e, title)}><More aria-hidden="true" /></button
-			>
-		</div>
-	{/each}
-	<EncPopover open={!!openFor} anchor={anchor} label={t.song.more(openFor ?? '')} onclose={close}>
-		<button type="button" role="menuitem" onclick={close}>{t.line.menuMoveUp}</button>
-		<button type="button" role="menuitem" onclick={close}>{t.line.menuMoveDown}</button>
-		<button type="button" role="menuitem" aria-disabled="true">{t.line.menuLater}</button>
-		<button type="button" role="menuitem" data-danger onclick={close}>{t.line.menuRemoveFromLine}</button>
-	</EncPopover>
+<div class="screen" data-part="rows" data-picked={picked}>
+	<ul>
+		{#each SONGS as title (title)}
+			<li>
+				<span>{title}</span>
+				<button
+					type="button"
+					class="more"
+					aria-haspopup="menu"
+					aria-expanded={open?.title === title}
+					aria-label={t.line.moreAria(title)}
+					onclick={(e) => (open = open?.title === title ? null : { title, opener: e.currentTarget })}
+				>
+					<More aria-hidden="true" />
+				</button>
+			</li>
+		{/each}
+	</ul>
 </div>
-<div data-state="alert">
-	<button type="button" class="leave" onclick={() => (leaving = true)}>{t.confirm.leave.yes}</button>
-	<Confirm
-		bind:open={leaving}
-		alert
-		title={t.confirm.leave.title}
-		body={t.confirm.leave.body}
-		confirmLabel={t.confirm.leave.yes}
-		onconfirm={async () => {}}
-		oncancel={() => {}}
+{#if open}
+	<EncPopover
+		label={t.line.moreAria(open.title)}
+		items={items(open.title)}
+		opener={open.opener}
+		onclose={() => (open = null)}
 	/>
+{/if}
+
+<div class="screen" data-part="alert" data-left={left}>
+	<button type="button" class="leave" onclick={() => (leaving = true)}>{t.confirm.leave.yes}</button>
 </div>
+<Confirm
+	bind:open={leaving}
+	alert
+	title={t.confirm.leave.title}
+	body={t.confirm.leave.body}
+	confirmLabel={t.confirm.leave.yes}
+	onconfirm={async () => void left++}
+	oncancel={() => {}}
+/>
 
 <style>
-	[data-state] {
-		margin-bottom: var(--enc-space-lg);
+	.screen {
+		margin: 0 calc(-1 * var(--enc-space-md)) var(--enc-space-lg);
+		padding-inline: var(--enc-space-base);
 	}
-	.row {
+	ul {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
+	li {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		min-height: var(--enc-size-action);
+		min-height: var(--enc-size-row);
 		border-bottom: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 	}
 	.more,
@@ -74,8 +101,10 @@
 		appearance: none;
 		min-width: var(--enc-size-tap);
 		min-height: var(--enc-size-tap);
+		display: grid;
+		place-items: center;
 		border: 0;
-		background: none;
+		background: transparent;
 		color: var(--enc-color-text-primary);
 		font: inherit;
 		cursor: pointer;
@@ -86,5 +115,6 @@
 	}
 	.leave {
 		color: var(--enc-color-status-error-text);
+		font-weight: var(--enc-font-weight-semibold);
 	}
 </style>

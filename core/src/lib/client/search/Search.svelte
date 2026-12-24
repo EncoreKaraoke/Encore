@@ -3,7 +3,12 @@
   no-match card with the crates. Each settled query replaces the entry's URL (`?q=`), so typing adds no history and Back
   leaves Search. Add is G-05's (the tick, the toast with your place, Undo).
   A row's body opens G-10's sheet. A query settled on a banned top row opens the banned-song popup once (D-49, §12).
-  shortcut: the wide layout is phase 5. -->
+  ENC-NGSR-001 (NG-040): on a phone the header and field sit in Room's hero with the crates as scopes under the field,
+  and Keywords follow Searched tonight. A scope (a crate, a keyword, Sung before) lists its songs, and a query narrows
+  them.
+  On the canvas (ENC-NGW-007, wide.md §4) the top band's field is this page's, so its own row gives way, and the
+  states sit under the band as a warn plate (didn't load, online paused) or the no-match line with its Try chips. -->
+
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
 	import { browser } from '$app/environment';
@@ -12,7 +17,10 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { t } from '$lib/copy';
-	import type { CrateSummary, Song } from '$lib/party/phone-view';
+	import { songOf, type Crate, type CrateSummary, type Media, type ShelfPage, type Song } from '$lib/party/phone-view';
+	import EncHero from '$lib/components/enc/hero/EncHero.svelte';
+	import Close from '$lib/components/enc/icons/Close.svelte';
+	import { inScope, keywordsOf, scopeOf, withScope, type Scope } from './scope';
 	import { party } from '$lib/party/store.svelte';
 	import { connectionBanner } from '$lib/client/state/useConnectionBanner.svelte';
 	import { request } from '$lib/party/api';
@@ -31,9 +39,13 @@
 	import Host from '$lib/components/enc/icons/Host.svelte';
 	import Wifi from '$lib/components/enc/icons/Wifi.svelte';
 	import { QueryShame, shamePopup } from '$lib/client/shame/shame.svelte';
+	import { layout } from '$lib/client/layout.svelte';
+	import { bandSearch } from '$lib/client/wide/band-search.svelte';
 	import { Q_MAX, SearchRun, cleanQ, groupsOf, holding, noMatch, topRow, type Shown } from './query.svelte';
 
 	const s = t.search;
+	const w = t.wide.find;
+	const canvas = $derived(layout.canvas);
 	// G-06 §5: offline is the socket down for 3 s, S-01's own count (#4911). A cold load's `connecting` is not: the
 	// library part is plain HTTP, so it runs at once.
 	const online = () => connectionBanner.showFor !== 'offline';
@@ -50,14 +62,60 @@
 	let value = $state(cleanQ(here().searchParams.get('q') ?? ''));
 	let root: HTMLElement | undefined = $state();
 
-	// The crates, for the "Or try a crate" links and the no-match chips (D-09: guests get the ones with 3+ ready).
+	// The crates, for the hero's scopes and the no-match chips (D-09: guests get the ones with 3+ ready).
 	let crates = $state<CrateSummary[]>([]);
+	// ENC-NGSR-001: the ready library, for Keywords (`facets.tags`) and a keyword's songs (`tags`), one read a visit.
+	// shortcut: the whole library on each visit (~100 KB gzipped at 500 songs); a facets-only read if it shows.
+	type Library = {
+		library: Media[];
+		tags: Record<string, string[]>;
+		facets: { tags: { tag: string; count: number }[] };
+	};
+	let lib = $state<Library | null>(null);
+	let libFailed = $state(false);
+	const loadLib = () => {
+		libFailed = false;
+		void request<Library>('/api/library').then((r) => (r.ok ? (lib = r.data) : (libFailed = true)));
+	};
+	let scope = $state<Scope | null>(scopeOf(here().searchParams));
+	// The query a scope narrows by: the field's, settled.
+	let query = $state(untrack(() => value));
+	// The field: this page's own, or on the canvas the top band's.
+	const field = () =>
+		(canvas ? document.querySelector('[data-region="top-band"]') : root)?.querySelector<HTMLInputElement>(
+			'[data-region="search-bar"] input'
+		) ?? null;
 	onMount(() => {
-		void run.set(value);
+		if (!scope) void run.set(value);
 		void request<CrateSummary[]>('/api/room/crates').then((r) => r.ok && (crates = r.data));
+		// The canvas has no Keywords, but a `?tag=` scope it opened on still lists the library's songs.
+		if (!canvas || scope?.kind === 'tag') loadLib();
 		// G-06 §6: on arrival focus is in the field (the keyboard comes up on a phone).
-		root?.querySelector<HTMLInputElement>('[data-region="search-bar"] input')?.focus();
+		field()?.focus();
 		return () => run.stop();
+	});
+
+	// The canvas: the band's field reports here while this is the page. Keys typed there before this page came up are
+	// its first query.
+	$effect(() => {
+		if (!canvas) return;
+		return untrack(() => {
+			const early = cleanQ(bandSearch.value);
+			if (!value && early) pick(early);
+			return bandSearch.attach(
+				{
+					input: (q) => {
+						value = q;
+						settle(q);
+					},
+					keydown: (e) => {
+						value = bandSearch.value;
+						onkeydown(e);
+					}
+				},
+				value
+			);
+		});
 	});
 
 	// G-06 §7: a session gone mid-search (`not_joined`) re-runs the layout, whose guard sends this phone to Join.
@@ -78,7 +136,6 @@
 	let settled = $state(untrack(() => value));
 	let shameTimer: ReturnType<typeof setTimeout> | undefined;
 	let hidden = $state<{ q: string; id: string } | null>(null);
-	const field = () => root?.querySelector<HTMLInputElement>('[data-region="search-bar"] input') ?? null;
 	$effect(() => () => clearTimeout(shameTimer));
 	$effect(() => {
 		const q = run.q;
@@ -97,8 +154,10 @@
 		clearTimeout(shameTimer);
 		shameTimer = setTimeout(() => (settled = q), SHAME_AFTER_MS);
 		// Enter may have run it already.
-		if (q === run.q) return;
-		void run.set(q);
+		if (q === query) return;
+		query = q;
+		// In a scope the query narrows its songs here; the search runs once the scope goes.
+		if (!scope) void run.set(q);
 		const url = here();
 		if (q) url.searchParams.set('q', q);
 		else url.searchParams.delete('q');
@@ -106,11 +165,22 @@
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		replaceState(url, page.state);
 	}
+	/** ENC-NGSR-001: narrow to a scope, or none (its chip's ✕), in this entry's URL as `?q=` is. */
+	function setScope(next: Scope | null) {
+		scope = next;
+		// A page opened on a scope never ran its search, so clearing it runs it even for the same (empty) query.
+		const never = run.suggest.status === 'idle' && run.library.status === 'idle';
+		if (!next && (run.q !== query || never)) void run.set(query);
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		replaceState(withScope(here(), next), page.state);
+		field()?.focus();
+	}
 	async function pick(q: string) {
 		value = q;
+		if (canvas) bandSearch.value = q;
 		settle(q);
 		await tick();
-		const input = root?.querySelector<HTMLInputElement>('[data-region="search-bar"] input');
+		const input = field();
 		input?.focus();
 		input?.setSelectionRange(q.length, q.length);
 	}
@@ -151,7 +221,8 @@
 	$effect(() => {
 		const lib = view.library.status === 'ok' ? [...view.library.data.ready, ...view.library.data.cant] : [];
 		const web = view.online.status === 'ok' ? view.online.data.online : [];
-		return party.hold([...lib, ...web].map((x) => x.id));
+		const scoped = listed.status === 'ok' ? listed.songs : [];
+		return party.hold([...lib, ...web, ...scoped].map((x) => x.id));
 	});
 	const live = (s: Song): Song => {
 		const now = party.songs.get(s.id);
@@ -167,6 +238,62 @@
 	const stateNow = (s: Song) => live(s).state;
 	const keepRow = (x: Song) => !gone(x);
 	const groups = $derived(groupsOf(view, stateNow, keepRow));
+
+	// ENC-NGSR-001: a scope's songs. A crate and Sung before are read when picked; a keyword's are the library's.
+	type Listed =
+		| { status: 'loading' }
+		| { status: 'error' }
+		| { status: 'ok'; songs: Song[]; total: number; name?: string; ready?: number };
+	let read = $state<{ key: string; list: Listed }>({ key: '', list: { status: 'loading' } });
+	let readAgain = $state(0);
+	const keyOf = (x: Scope) => (x.kind === 'crate' ? `crate:${x.id}` : x.kind === 'tag' ? `tag:${x.tag}` : 'sung');
+	$effect(() => {
+		const x = scope;
+		void readAgain;
+		if (!x || x.kind === 'tag') return;
+		const key = keyOf(x);
+		const ctl = new AbortController();
+		read = { key, list: { status: 'loading' } };
+		const path =
+			x.kind === 'crate' ? `/api/room/crates/${encodeURIComponent(x.id)}` : '/api/room/shelves/you-sang-last-time';
+		void request<Crate | ShelfPage>(path, { signal: ctl.signal }).then((r) => {
+			if (ctl.signal.aborted) return;
+			if (!r.ok) return void (read = { key, list: { status: 'error' } });
+			const total = 'total' in r.data ? r.data.total : r.data.songs.length;
+			// The crate itself names its chip and head, so one the guest list leaves out (under 3 ready) does too.
+			const crate = 'items' in r.data ? { name: r.data.name, ready: r.data.readyNow } : {};
+			read = { key, list: { status: 'ok', songs: r.data.songs, total, ...crate } };
+		});
+		return () => ctl.abort();
+	});
+	const listed = $derived.by((): Listed => {
+		if (!scope) return { status: 'loading' };
+		if (scope.kind !== 'tag') return read.key === keyOf(scope) ? read.list : { status: 'loading' };
+		if (!lib) return libFailed ? { status: 'error' } : { status: 'loading' };
+		const tag = scope.tag;
+		const songs = lib.library.filter((m) => lib?.tags[m.id]?.includes(tag)).map((m) => songOf(m));
+		return { status: 'ok', songs, total: songs.length };
+	});
+	// The crate's name and ready count: the read crate's, else the list's while it loads.
+	const scopeCrate = $derived.by(() => {
+		if (scope?.kind !== 'crate') return undefined;
+		const id = scope.id;
+		const c = crates.find((c) => c.id === id);
+		return listed.status === 'ok' && listed.name !== undefined
+			? { name: listed.name, ready: listed.ready ?? 0 }
+			: c && { name: c.name, ready: c.readyNow };
+	});
+	/** The scope's chip: "In Duets", "80s", "Sung before". */
+	const scopeLabel = (x: Scope) =>
+		x.kind === 'crate' ? s.scope.crate(scopeCrate?.name ?? '') : x.kind === 'tag' ? x.tag : s.sungBefore;
+	/** The list's head: "Duets · 12 ready", "2 found in Duets", "30 songs", "2 found". */
+	const scopeHead = (x: Scope, shown: number, total: number) => {
+		const name = scopeCrate?.name ?? '';
+		if (x.kind === 'crate')
+			return query ? s.scope.foundIn(shown, name) : s.scope.crateHead(name, scopeCrate?.ready ?? 0);
+		return query ? s.group.found(shown) : s.scope.songs(total);
+	};
+	const keywords = $derived(lib ? keywordsOf(lib.facets.tags) : []);
 	const card = (song: SongView) => ({
 		song,
 		added: songs.added.has(song.id),
@@ -174,29 +301,29 @@
 	});
 </script>
 
-<main class="search" data-region="search" bind:this={root}>
-	<!-- ENC-NGSH-001: Search is a tab, so its header is the tab's (the avatar to Profile), with no Back. -->
-	<TabHeader title={t.nav.search} quiet />
-	<div class="top" data-region="search-bar" role="presentation" onkeydown={onkeydown}>
-		<div class="field">
-			<SearchField
-				bind:value={value}
-				mode="field"
-				type="search"
-				placeholder={s.placeholder}
-				clearLabel={s.clear}
-				maxlength={Q_MAX}
-				oninput={settle}
-				onclear={() => settle('')}
-			/>
-		</div>
-	</div>
+<main class="search" class:canvas={canvas} class:phone={!canvas} data-region="search" bind:this={root}>
+	{#if canvas}<h1 class="vh">{t.browse.search}</h1>
+		<!-- A scope from the URL (a shared or reloaded link) shows as its chip here too, so it can be seen and cleared. -->
+		{#if scope}{@render scopes()}{/if}
+	{:else}
+		<!-- ENC-NGSH-001: Search is a tab, so its header is the tab's (the avatar to Profile), with no Back.
+		  ENC-NGSR-001 (NG-040 §2, §4): in Room's hero, the field in it, then the crates as scopes, or the one in use. -->
+		<EncHero>
+			<div class="hero" data-region="search-hero">
+				<TabHeader title={t.nav.search} />
+				{@render bar()}
+				{@render scopes()}
+			</div>
+		</EncHero>
+	{/if}
 
 	<div class="bd">
-		{#if !run.q}
+		{#if scope}
+			{@render scoped(scope)}
+		{:else if !run.q}
 			<div class="suggest" data-region="search-suggest">
 				{#if run.suggest.status === 'ok'}
-					{#each [{ head: s.recent, list: run.suggest.data.recent, icon: true }, { head: s.tonight, list: run.suggest.data.tonight, icon: false }] as g (g.head)}
+					{#each [{ head: s.recent, list: run.suggest.data.recent, icon: !canvas }, { head: s.tonight, list: run.suggest.data.tonight, icon: false }] as g (g.head)}
 						{#if g.list.length}
 							<section>
 								<h2 class="grp">{g.head}</h2>
@@ -213,32 +340,59 @@
 						{/if}
 					{/each}
 				{/if}
-				{#if crates.length}
-					<p class="try">
-						{s.tryCrate}
-						<!-- Three, on one line at 320 (the prototype's three, app.js `SCR.search`); no match lists every crate. -->
-						{#each crates.slice(0, 3) as c (c.id)}
-							<a href={resolve(`/crates/${c.id}`)}>{c.name}</a>
-						{/each}
-					</p>
+				<!-- The canvas's focused field shows the chips alone (r6 spot-focus); a phone's crates are the hero's scopes. -->
+				{#if !canvas && (keywords.length || party.me)}
+					<!-- NG-040 §3, §5: Sung before first, then the library's tags. -->
+					<section data-region="search-keywords">
+						<h2 class="grp">{s.keywords}</h2>
+						<ul class="chips">
+							{#if party.me}
+								<li>
+									<button type="button" class="chip" onclick={() => setScope({ kind: 'sung' })}>{s.sungBefore}</button>
+								</li>
+							{/if}
+							{#each keywords as tag (tag)}
+								<li>
+									<button type="button" class="chip" onclick={() => setScope({ kind: 'tag', tag })}>{tag}</button>
+								</li>
+							{/each}
+						</ul>
+					</section>
 				{/if}
 			</div>
 		{:else}
 			<Loading pending={view.library.status === 'loading'} label={t.state.loading.generic} shape="rows" count={5}>
 				{#if view.library.status === 'error'}
-					<div class="error" role="alert">
-						<p>{s.error}</p>
+					<!-- The canvas: a warn plate under the band, its Try again at the end (r6 spot-searcherr). -->
+					<div class="error" class:warn-plate={canvas} role="alert">
+						<p>{canvas ? w.error : s.error}</p>
 						<span
 							><Button
-								variant="secondary"
+								variant={canvas ? 'quiet' : 'secondary'}
 								size="tap"
 								onclick={() => {
 									// #4999: the field, as on arrival (§6), so focus never falls to the page as this line goes.
-									root?.querySelector<HTMLInputElement>('[data-region="search-bar"] input')?.focus();
+									field()?.focus();
 									void run.retry();
 								}}>{t.state.tryAgain}</Button
 							></span
 						>
+					</div>
+				{:else if canvas && noMatch(view, stateNow, keepRow)}
+					<!-- The canvas: the line and the crates to Try (r6 spot-nomatch). -->
+					<div class="nomatch" data-region="search-empty">
+						<h2>{w.noMatch(view.q)}</h2>
+						{#if crates.length}
+							<section>
+								<h3 class="grp">{w.try}</h3>
+								<ul class="chips">
+									{#each crates as c (c.id)}
+										<li><a class="chip" href={resolve(`/crates/${c.id}`)}>{c.name}</a></li>
+									{/each}
+								</ul>
+							</section>
+						{/if}
+						{#if view.online.status === 'error'}<p class="note warn-plate">{s.onlineError}</p>{/if}
 					</div>
 				{:else if noMatch(view, stateNow, keepRow)}
 					<div data-region="search-empty">
@@ -257,7 +411,11 @@
 					</div>
 				{:else}
 					{@const g = groups}
+					{@const paused = canvas && view.online.status === 'offline'}
 					<div class="results" data-region="search-results">
+						<!-- The canvas: online paused is the plate under the band, over the songs here (r6 spot-paused). Not a live
+						  region either (#5253). -->
+						{#if paused}<p class="note warn-plate" data-region="online-paused">{w.paused}</p>{/if}
 						{#if g.ready.length}
 							<!-- "{n} found" heads Ready tonight and counts its songs (app.js `searchResults`; `groupsOf`). -->
 							<section data-group="ready">
@@ -268,7 +426,7 @@
 						<!-- The group is there with library songs still being made, or once the online part has looked past the
 						  grace, offline, on error, or with songs; a quick or empty answer leaves no head, so nothing below it moves
 						  (tenet 3). -->
-						{#if g.prep.length || (view.online.status === 'loading' ? looking : view.online.status !== 'idle' && !(view.online.status === 'ok' && !g.online.length))}
+						{#if g.prep.length || (view.online.status === 'loading' ? looking : view.online.status !== 'idle' && !paused && !(view.online.status === 'ok' && !g.online.length))}
 							<section data-group="online">
 								<h2 class="grp">
 									{view.online.status === 'offline' && !g.prep.length ? s.group.offline : s.group.online}
@@ -279,12 +437,13 @@
 								</h2>
 								{#if g.prep.length}{@render rows(views(g.prep))}{/if}
 								{#if view.online.status === 'offline'}
-									<!-- Not a live region (#5253): the shell's connection line says why, so a lone "Paused" isn't read. -->
-									<p class="plate" data-region="online-paused">
-										<Wifi aria-hidden="true" /><span><b>{s.offlineOnline}</b></span>
-									</p>
+									<!-- Not a live region (#5253): the shell's connection line says why, so a lone "Paused" isn't read. On
+									  the canvas the plate above says it. -->
+									{#if !paused}<p class="plate" data-region="online-paused">
+											<Wifi aria-hidden="true" /><span><b>{s.offlineOnline}</b></span>
+										</p>{/if}
 								{:else if view.online.status === 'error'}
-									<p class="note">{s.onlineError}</p>
+									<p class="note" class:warn-plate={canvas}>{s.onlineError}</p>
 								{:else if g.online.length}
 									{@render rows(onlineViews(g.online))}
 								{/if}
@@ -302,6 +461,73 @@
 		{/if}
 	</div>
 </main>
+
+{#snippet bar()}
+	<div class="top" data-region="search-bar" role="presentation" onkeydown={onkeydown}>
+		<div class="field">
+			<SearchField
+				bind:value={value}
+				mode="field"
+				type="search"
+				placeholder={s.placeholder}
+				clearLabel={s.clear}
+				maxlength={Q_MAX}
+				oninput={settle}
+				onclear={() => settle('')}
+			/>
+		</div>
+	</div>
+{/snippet}
+
+{#snippet scopes()}
+	{#if scope}
+		{@const label = scopeLabel(scope)}
+		<div class="scopes" data-region="search-scope">
+			<button type="button" class="chip on" aria-label={s.scope.remove(label)} onclick={() => setScope(null)}
+				>{label}<Close aria-hidden="true" /></button
+			>
+		</div>
+	{:else if crates.length}
+		<!-- NG-040 §4: the crates scroll sideways under the field; one narrows the search to its songs. -->
+		<div class="scopes scroll" data-region="search-crates">
+			<span class="mut" aria-hidden="true">{s.inCrate}</span>
+			<ul class="chips" aria-label={s.inCrate}>
+				{#each crates as c (c.id)}
+					<li>
+						<button type="button" class="chip" onclick={() => setScope({ kind: 'crate', id: c.id })}>{c.name}</button>
+					</li>
+				{/each}
+			</ul>
+		</div>
+	{/if}
+{/snippet}
+
+{#snippet scoped(x: Scope)}
+	<Loading pending={listed.status === 'loading'} label={t.state.loading.generic} shape="rows" count={5}>
+		{#if listed.status === 'error'}
+			<div class="error" role="alert">
+				<p>{s.error}</p>
+				<span
+					><Button
+						variant="secondary"
+						size="tap"
+						onclick={() => {
+							field()?.focus();
+							if (x.kind === 'tag') loadLib();
+							else readAgain++;
+						}}>{t.state.tryAgain}</Button
+					></span
+				>
+			</div>
+		{:else if listed.status === 'ok'}
+			{@const shown = inScope(listed.songs, query)}
+			<section class="results" data-region="search-scoped">
+				<h2 class="grp">{scopeHead(x, shown.length, listed.total)}</h2>
+				{#if shown.length}{@render rows(views(shown))}{/if}
+			</section>
+		{/if}
+	</Loading>
+{/snippet}
 
 {#snippet rows(list: SongView[])}
 	<ul class="rows">
@@ -345,6 +571,43 @@
 		.search {
 			--colw: var(--enc-size-content);
 		}
+	}
+	/* ENC-NGSR-001: the hero starts at the top edge; it brings its own inset. */
+	.search.phone {
+		padding-block-start: 0;
+	}
+	.hero {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--enc-space-md);
+	}
+	.scopes {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-sm);
+		min-width: 0;
+	}
+	/* The crates scroll sideways, out to the screen's edge (proto `.chips.scroll`). */
+	.scopes.scroll {
+		margin-inline-end: calc(-1 * var(--enc-space-base));
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+	.scopes.scroll .chips {
+		flex-wrap: nowrap;
+	}
+	.scopes.scroll .chip {
+		white-space: nowrap;
+	}
+	.scopes .mut {
+		flex: none;
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	.chip.on {
+		border-color: var(--enc-color-accent-primary);
+		background: var(--enc-color-accent-primary);
+		color: var(--enc-color-text-on-neon);
 	}
 	.top {
 		display: flex;
@@ -443,26 +706,9 @@
 			display: grid;
 		}
 	}
-	.try,
 	.note {
 		margin: 0;
 		font-size: var(--enc-font-size-phone-small);
-		color: var(--enc-color-text-secondary);
-	}
-	/* Links in a line of text, each a full tap target that doesn't open the line up (the prototype's `a` and `.bd p a`). */
-	.try a {
-		display: inline-block;
-		padding-block: calc((var(--enc-size-tap-min) - 1lh) / 2);
-		margin-block: calc((1lh - var(--enc-size-tap-min)) / 2);
-		color: var(--enc-color-accent-add);
-		text-underline-offset: 0.2em;
-	}
-	/* The crate links run on one line with a dot between them (G-06 §3). The dot ends the link before it, so a line
-	   that wraps ends on one and none starts with it. */
-	.try a:not(:last-child)::after {
-		content: '·';
-		display: inline-block;
-		margin-inline: 0.3em;
 		color: var(--enc-color-text-secondary);
 	}
 	/* The offline plate in the online group: S-01's look (G-06 §4). */
@@ -485,5 +731,54 @@
 	}
 	.error p {
 		margin: 0 0 var(--enc-space-2xs);
+	}
+	/* The canvas: the centre column is the page's width already, and the band over it is the top row. */
+	.search.canvas {
+		padding: 0 0 var(--enc-space-xl);
+		gap: var(--enc-space-md);
+	}
+	/* The canvas's warn plate under the band (r6 `.plate.warn`): didn't load, online paused, online failed. Scoped to
+	   the canvas, so the phone's notes and errors never pick it up. */
+	.canvas .warn-plate {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--enc-space-md);
+		margin: 0;
+		min-height: var(--enc-size-tap);
+		padding: var(--enc-space-2xs) var(--enc-space-lg);
+		border-radius: var(--enc-radius-pill);
+		background: var(--enc-color-status-warn-plate);
+		color: var(--enc-color-status-warn-fg);
+		font-size: var(--enc-font-size-phone-small);
+	}
+	.canvas .warn-plate p {
+		margin: 0;
+	}
+	.canvas .warn-plate :global(button) {
+		border: 0;
+		background: none;
+		color: inherit;
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+	}
+	.nomatch {
+		display: grid;
+		gap: var(--enc-space-lg);
+	}
+	.nomatch h2 {
+		margin: 0;
+		font-size: var(--enc-font-size-phone-title);
+	}
+	/* The canvas's chip heads (r6 `.sh`): small caps over the chips. */
+	.canvas .suggest .grp,
+	.nomatch .grp {
+		font-family: var(--enc-font-family-body);
+		font-weight: var(--enc-font-weight-regular);
+		font-stretch: normal;
+		color: var(--enc-color-text-secondary);
+		font-size: var(--enc-font-size-phone-min);
+		letter-spacing: var(--enc-font-tracking-caps);
+		text-transform: uppercase;
 	}
 </style>

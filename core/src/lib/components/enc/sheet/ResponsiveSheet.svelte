@@ -39,8 +39,8 @@
 		busy?: boolean;
 		/** Where focus goes on open in place of the title, e.g. G-32's Username row on the way back from its sheet. */
 		initialFocus?: () => HTMLElement | null | undefined;
-		/** ENC-NGF-004: on phone too, a centred alert rather than a bottom sheet (a destructive Confirm). Wide is as ever. */
-		centred?: boolean;
+		/** ENC-NGF-004: a destructive confirm, a centred alert on a phone too (the wide dialog, `.sheet.alert`). */
+		alert?: boolean;
 		/** Passed to the dialog element, e.g. `aria-describedby`, `aria-description`, `data-region`. */
 		[attr: string]: unknown;
 	}
@@ -60,13 +60,13 @@
 		onclose,
 		busy = false,
 		initialFocus,
-		centred = false,
+		alert = false,
 		...rest
 	}: Props = $props();
 
 	const wide = $derived(viewport.size === 'wide');
-	/** The Dialog draws it: wide, or a phone's centred alert. */
-	const dialog = $derived(wide || centred);
+	const dialog = $derived(wide || alert);
+	const phoneAlert = $derived(alert && !wide);
 	// The banner's own offline (S-01): connecting at boot isn't, so a page with no room socket never shows the chip.
 	const room = roomStatus();
 	const w = kitWords().sheet;
@@ -138,7 +138,7 @@
 </script>
 
 {#snippet inner(withLead: boolean)}
-	<header class="head" class:phone={!dialog} data-region="sheet-head">
+	<header class="head" class:phone={!wide} data-region="sheet-head">
 		<!-- The prototype's `.sh .t`: the subtitle sits under the title, beside the ×. -->
 		<div class="t">
 			<!-- eslint-disable svelte/no-useless-mustaches -- a block trims a bare space, so the gap before the tag is a string -->
@@ -157,7 +157,9 @@
 			>
 		{:else if withLead && lead}<span class="lead">{@render lead()}</span>{/if}
 		{@render more?.()}
-		<Prim.Close class="x" aria-label={w.close} disabled={busy}><Close aria-hidden="true" /></Prim.Close>
+		<!-- The phone alert has no ✕: Cancel and Escape close it (`.sheet.alert`). -->
+		{#if !phoneAlert}<Prim.Close class="x" aria-label={w.close} disabled={busy}><Close aria-hidden="true" /></Prim.Close
+			>{/if}
 	</header>
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<div
@@ -179,7 +181,7 @@
 		<Dialog.Content
 			bind:ref={content}
 			data-enc-sheet="wide"
-			data-alert={!wide || undefined}
+			data-alert={phoneAlert ? '' : undefined}
 			data-size={size}
 			data-region="sheet"
 			aria-labelledby={titleId}
@@ -227,18 +229,16 @@
 		/* S-06 §9 (#4990): it fades in with a small rise. `transform`, so the vendored centring `translate` is kept. */
 		animation: enc-pop var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
 	}
-	/* ENC-NGF-004's phone alert (the prototype's `.sheet.alert`): the wide dialog, space.lg in from each side. */
-	:global([data-enc-sheet='wide'][data-alert]) {
-		width: calc(100% - 2 * var(--enc-space-lg));
-		max-width: none;
-		max-height: calc(100dvh - 2 * var(--enc-space-lg));
-		border-radius: var(--enc-radius-md);
-	}
 	@keyframes -global-enc-pop {
 		from {
 			opacity: 0;
 			transform: translateY(var(--enc-space-xs));
 		}
+	}
+	/* A phone's alert (ENC-NGF-004): centred, a large step in from each side (the prototype's `.sheet.alert`). */
+	:global([data-enc-sheet='wide'][data-alert]) {
+		width: calc(100% - 2 * var(--enc-space-lg));
+		max-width: none;
 	}
 	/* A tall sheet keeps the prototype's `.sheet.tall` height at wide too: 92 % of the wide `.layer`'s room inside its
 	   2xl padding (the layer covers the Now strip). */
@@ -369,6 +369,10 @@
 		padding: var(--enc-space-sm) var(--enc-space-base) var(--enc-space-base);
 		border-top: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
 		background: var(--enc-color-surface-base);
+	}
+	/* The phone alert's actions sit under the body with no hairline (`.sheet.alert`). */
+	:global([data-alert]) .foot {
+		border-top: 0;
 	}
 	/* `.sfoot .btn-quiet`: the footer's second choice is a 48 px step down from the main action's 56. */
 	.foot :global([data-enc-variant='quiet']) {

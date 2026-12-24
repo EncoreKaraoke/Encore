@@ -2,6 +2,18 @@
 
 export const REACTIONS = ['clap', 'love', 'fire', 'star', 'again'] as const;
 export type ReactionKind = (typeof REACTIONS)[number];
+/** NEW-01 (#5933): a cheer is a built-in or an emoji (stickers later); an emoji cheer carries its `emoji`. */
+export type CheerKind = ReactionKind | 'emoji';
+/** A cheer as a person last sent it: their recent row (NEW-01). */
+export type SentCheer = { kind: ReactionKind } | { kind: 'emoji'; emoji: string };
+
+// One RGI emoji, flags, keycaps and ZWJ sequences included. Built at run time: the `v` flag is newer than the TS target.
+const RGI_EMOJI = new RegExp('^\\p{RGI_Emoji}$', 'v');
+/** The longest emoji an op may carry, in UTF-16 units (the longest RGI ZWJ sequence is 35). */
+const EMOJI_MAX = 40;
+/** Exactly one emoji, nothing else: what an emoji cheer may carry. */
+export const isCheerEmoji = (v: unknown): v is string =>
+	typeof v === 'string' && v.length <= EMOJI_MAX && RGI_EMOJI.test(v);
 
 export type DuetAsk = { kind: 'invite'; to: string } | { kind: 'open' };
 
@@ -23,8 +35,9 @@ export type PlaybackOp =
 
 /** NEW-08: the most cheers one `react` op carries; a held stream batches into a few ops a second. */
 export const CHEERS_PER_OP = 8;
-/** `n` (NEW-08): cheers of one kind, 1 to `CHEERS_PER_OP`; absent is one tap. */
-export type ReactOp = { op: 'react'; turnId: string; kind: ReactionKind; n?: number };
+/** `n` (NEW-08): cheers of one kind, 1 to `CHEERS_PER_OP`; absent is one tap. `emoji` (NEW-01): present exactly
+ *  when `kind` is `emoji`. */
+export type ReactOp = { op: 'react'; turnId: string; kind: CheerKind; emoji?: string; n?: number };
 
 export type DuetOp =
 	| { op: 'duet.invite'; turnId: string; to: string }
@@ -187,7 +200,12 @@ const OP_SHAPES: Record<RoomOp['op'], Shape> = {
 	},
 	'play.key': { ...turn, keyShift: { parse: int } },
 	'play.guide': { ...turn, level: { parse: level } },
-	react: { ...turn, kind: { parse: oneOf(REACTIONS) }, n: { parse: cheerCount, optional: true } },
+	react: {
+		...turn,
+		kind: { parse: oneOf([...REACTIONS, 'emoji']) },
+		emoji: { parse: is(isCheerEmoji), optional: true },
+		n: { parse: cheerCount, optional: true }
+	},
 	'duet.invite': { ...turn, to: { parse: id } },
 	'duet.ask': turn,
 	'duet.open': turn,
@@ -201,5 +219,7 @@ export function parseRoomOp(v: unknown): RoomOp | null {
 	if (!isObject(v) || typeof v.op !== 'string' || !Object.hasOwn(OP_SHAPES, v.op)) return null;
 	const name = v.op as RoomOp['op'];
 	const fields = parseShape(v, OP_SHAPES[name]);
+	// An emoji cheer names its emoji, and a built-in names none.
+	if (fields && name === 'react' && (fields.kind === 'emoji') !== (fields.emoji !== undefined)) return null;
 	return fields ? ({ op: name, ...fields } as RoomOp) : null;
 }

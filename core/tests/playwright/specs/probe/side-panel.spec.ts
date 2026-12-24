@@ -1,14 +1,24 @@
 // ENC-WIDE-002 (02 C1b, WIDE.md decisions 4 and 9; AR-33, G-19-AT-08): on the wide canvas (ENC-NGW-001) the drawer's
-// parts other than The line are a side panel, in the Line pane's place, until ENC-NGW-002. Opening it adds no history
-// entry and leaves the page usable; moving between places keeps it open; crossing 37.5em keeps it open as the drawer
-// and back. The line on the canvas is the Line pane (AT-W-01: crossing keeps the party's state). On a real build.
+// parts other than The line are a side panel, in the Line pane's place, until ENC-NGW-002. The band's song grows Now in
+// place instead (ENC-NGW-003, wide-band.spec.ts), so a drawer entry (a cold `/now`) opens it here. It leaves the page
+// usable; moving between places keeps it open; crossing 37.5em keeps it open as the drawer and back. The line on the
+// canvas is the Line pane (AT-W-01: crossing keeps the party's state). On a real build.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 
 const PANEL = 'aside[data-region="side-panel"]';
 const PANE = '[data-region="line-pane"]';
 const CENTRE = '.enc-canvas > .enc-shell-page';
-const lineAndControls = (page: Page) => page.getByRole('button', { name: 'Line and controls' });
+/** The band at rest grows Now in place (ENC-NGW-003), so the panel's ways in here are a drawer entry: a cold `/now`,
+ *  or the phone's handle, then widened. */
+const openPanel = (page: Page) => page.goto('/now');
+async function drawerEntry(page: Page) {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto('/');
+	await page.locator('[data-region="nowbar"] .handle').click();
+	await expect(page).toHaveURL(/\/(now|line)$/);
+	await page.setViewportSize({ width: 1280, height: 800 });
+}
 /** Another place, by the top band's avatar: a client-side move to /you (the canvas has no tabs until ENC-NGW-006). */
 const toYou = (page: Page) => page.locator('[data-region="top-band"] a.you').click();
 const depth = (page: Page) => page.evaluate(() => history.length);
@@ -19,18 +29,13 @@ const shot = async (page: Page, name: string) => {
 };
 
 test.describe('previewed', () => {
-	test('opening the panel adds no history entry, the page stays usable, and another place keeps it open (AT-08)', async ({
-		world
-	}) => {
+	test('the panel leaves the page usable, and another place keeps it open (AT-08)', async ({ world }) => {
 		const page = await world.openPhone('Ana');
 		await page.setViewportSize({ width: 1280, height: 800 });
-		await page.goto('/');
-		await expect(lineAndControls(page)).toBeVisible();
-		const before = await depth(page);
-		await lineAndControls(page).click();
+		await openPanel(page);
 		await expect(page.locator(PANEL)).toBeVisible();
-		await expect(page).toHaveURL(/:\d+\/$/);
-		expect(await depth(page)).toBe(before);
+		// The panel itself adds no history entry: only the moves below do (AT-08).
+		const before = await depth(page);
 		// The centre ends at the panel's edge, which takes the Line pane's place; no scrim, nothing inert. Measured once
 		// its slide-in is done.
 		await page.locator(PANEL).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
@@ -40,8 +45,6 @@ test.describe('previewed', () => {
 		expect(centre.x + centre.width).toBeLessThanOrEqual(panel.x + 0.5);
 		await expect(page.locator(PANE)).toBeHidden();
 		expect(await page.locator(CENTRE).evaluate((el) => el.closest('[inert]') === null)).toBe(true);
-		// With the panel open the strip keeps only the singer and the song.
-		await expect(lineAndControls(page)).toBeHidden();
 		await shot(page, 'panel-1280x800');
 		for (const [width, height] of [
 			[1024, 768],
@@ -57,27 +60,23 @@ test.describe('previewed', () => {
 		await toYou(page);
 		await expect(page).toHaveURL(/\/you$/);
 		await expect(page.locator(PANEL)).toBeVisible();
-		// Back is the page's: it returns to Discover, and the panel is still there.
-		await page.goBack();
-		await expect(page).toHaveURL(/:\d+\/$/);
-		await expect(page.locator(PANEL)).toBeVisible();
+		expect(await depth(page)).toBe(before + 1);
 
-		// × closes it, and the Line pane is back; Esc closes it too.
+		// × closes it, and the Line pane is back; Esc closes it too. Neither adds an entry.
 		await page.getByRole('button', { name: 'Close the side panel' }).click();
 		await expect(page.locator(PANEL)).toHaveCount(0);
 		await expect(page.locator(PANE)).toBeVisible();
-		await lineAndControls(page).click();
+		expect(await depth(page)).toBe(before + 1);
+		await openPanel(page);
 		await expect(page.locator(PANEL)).toBeVisible();
 		await page.keyboard.press('Escape');
 		await expect(page.locator(PANEL)).toHaveCount(0);
-		expect(await depth(page)).toBe(before + 1);
+		expect(await depth(page)).toBe(before + 2);
 	});
 
 	test('WIDE decision 9: crossing 37.5em with it open keeps it open, as the drawer and back', async ({ world }) => {
 		const page = await world.openPhone('Bo');
-		await page.setViewportSize({ width: 1280, height: 800 });
-		await page.goto('/');
-		await lineAndControls(page).click();
+		await drawerEntry(page);
 		await expect(page.locator(PANEL)).toBeVisible();
 
 		await page.setViewportSize({ width: 390, height: 844 });
@@ -101,9 +100,7 @@ test.describe('previewed', () => {
 	}) => {
 		const page = await world.openPhone('Dee');
 		// Open, narrow (the drawer on its entry), widen (the panel), then another place: still open.
-		await page.setViewportSize({ width: 1280, height: 800 });
-		await page.goto('/');
-		await lineAndControls(page).click();
+		await drawerEntry(page);
 		await page.setViewportSize({ width: 390, height: 844 });
 		await expect(page).toHaveURL(/\/(now|line)$/);
 		const drawerDepth = await depth(page);

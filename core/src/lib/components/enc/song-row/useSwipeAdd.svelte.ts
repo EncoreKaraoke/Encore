@@ -1,56 +1,39 @@
-// ENC-NGF-005 swipe right to add (rules.md § Swipe to add, NG-059): touch only, leading edge only. The shared
-// classifier decides swipe or scroll once per gesture, as LineRow's swipe left does; the row then follows the finger
-// 1:1, and released past gesture.swipe.commit of its width it adds, else it snaps back. A gesture that moved the row is
-// never a tap, so it never opens the song.
-import { classifyDrag } from '../gesture';
+// NG-059 swipe right to Add (rules.md § Swipe to add): any pointer, primary button. The shared classifier decides swipe
+// or scroll once per gesture; the row then follows the finger 1:1, rightwards only, and the release adds past 40 % of
+// the row or snaps back. The click a drag ends with is swallowed, so a drag never opens the song.
+import { addRelease, ADD_PEEK_PX, classifyDrag } from '../gesture';
 
-/** The peek's hold and the slide out it waits for (the row's `ui` transition), as LineRow's (G-20 §9). */
-const PEEK_HOLD_MS = 520;
-const PEEK_MOVE_MS = 320;
-
-/** gesture.swipe.* off the row: the CSS holds them, so tokens.json stays their one source. */
-const token = (el: Element, name: string): number => parseFloat(getComputedStyle(el).getPropertyValue(name)) || 0;
-
-/** The lists that have peeked in this visit, by page: a list's first row peeks once per page. */
-const peeked: Record<string, true> = {};
-
-/** Whether `page`'s list may peek now; true once, then false. */
-export function peekOnce(page: string): boolean {
-	if (peeked[page]) return false;
-	peeked[page] = true;
-	return true;
-}
+/** How long the peek stays out before it slides back (each move is the row's own `ui` transition). */
+const PEEK_HOLD_MS = 700;
 
 export class SwipeAdd {
 	/** How far right the row is pulled, in px; 0 at rest. */
-	dx = $state(0);
+	pulled = $state(0);
 	swiping = $state(false);
-	#moved = false;
 	#id: number | null = null;
 	#axis: 'x' | 'y' | null = null;
 	#startX = 0;
 	#startY = 0;
+	#dragged = false;
 	readonly #onadd: () => void;
 
 	constructor(onadd: () => void) {
 		this.#onadd = onadd;
 	}
 
-	/** Rule 7: gesture.swipe.peek right, showing Add, held, then back. Never over a swipe under way. */
-	peek = (row: HTMLElement): void => {
-		if (this.swiping || this.dx) return;
-		const reach = token(row, '--enc-gesture-swipe-peek');
-		this.dx = reach;
+	/** The first row's one peek: out 56 px, then back. Never over a row the finger has moved. */
+	peek = (): void => {
+		if (this.swiping || this.pulled) return;
+		this.pulled = ADD_PEEK_PX;
 		setTimeout(() => {
-			if (!this.swiping && this.dx === reach) this.dx = 0;
-		}, PEEK_MOVE_MS + PEEK_HOLD_MS);
+			if (!this.swiping && this.pulled === ADD_PEEK_PX) this.pulled = 0;
+		}, PEEK_HOLD_MS);
 	};
 
 	down = (e: PointerEvent): void => {
-		if (e.pointerType !== 'touch' || this.#id !== null) return;
+		if (e.button !== 0 || this.#id !== null) return;
 		this.#id = e.pointerId;
 		this.#axis = null;
-		this.#moved = false;
 		this.#startX = e.clientX;
 		this.#startY = e.clientY;
 	};
@@ -58,14 +41,21 @@ export class SwipeAdd {
 	move = (e: PointerEvent): void => {
 		if (e.pointerId !== this.#id) return;
 		const dx = e.clientX - this.#startX;
+		const row = e.currentTarget as HTMLElement;
 		if (this.#axis === null) {
 			this.#axis = classifyDrag(dx, e.clientY - this.#startY);
-			if (this.#axis === 'y') this.#id = null;
-			if (this.#axis !== 'x') return;
+			if (this.#axis === 'y' || (this.#axis === 'x' && dx < 0)) this.#id = null;
+			if (this.#id === null || this.#axis !== 'x') return;
 			this.swiping = true;
-			this.#moved = true;
+			// Keeps the move and the release on the row when the finger leaves it; a pointer the browser has lost
+			// already can't be captured, and the row still follows what reaches it.
+			try {
+				row.setPointerCapture(e.pointerId);
+			} catch {
+				/* not capturable */
+			}
 		}
-		this.dx = Math.max(0, dx);
+		this.pulled = Math.max(0, Math.min(dx, row.clientWidth));
 	};
 
 	up = (e: PointerEvent): void => {
@@ -73,18 +63,29 @@ export class SwipeAdd {
 		this.#id = null;
 		if (!this.swiping) return;
 		this.swiping = false;
-		const row = e.currentTarget as HTMLElement;
-		const add = this.dx >= row.getBoundingClientRect().width * token(row, '--enc-gesture-swipe-commit');
-		this.dx = 0;
-		if (!add) return;
-		navigator.vibrate?.(10);
-		this.#onadd();
+		// The click (if any) follows this pointerup in the same task; a touch that ends off the row has none to wait for.
+		this.#dragged = true;
+		setTimeout(() => (this.#dragged = false), 0);
+		const add = addRelease(this.pulled, (e.currentTarget as HTMLElement).clientWidth);
+		this.pulled = 0;
+		if (add) {
+			navigator.vibrate?.(10);
+			this.#onadd();
+		}
 	};
 
-	/** Rule 4, in the capture phase: the click that ends a swipe is no tap. */
+	/** A press the browser took over (a system gesture, a scroll): it snaps back and adds nothing, however far it got. */
+	cancel = (e: PointerEvent): void => {
+		if (e.pointerId !== this.#id) return;
+		this.#id = null;
+		this.swiping = false;
+		this.pulled = 0;
+	};
+
+	/** On the row, in the capture phase: the click that ends a drag opens nothing. */
 	click = (e: MouseEvent): void => {
-		if (!this.#moved) return;
-		this.#moved = false;
+		if (!this.#dragged) return;
+		this.#dragged = false;
 		e.preventDefault();
 		e.stopPropagation();
 	};

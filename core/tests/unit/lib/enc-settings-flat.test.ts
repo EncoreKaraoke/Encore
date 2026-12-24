@@ -31,14 +31,14 @@ const draw = (part: Component<Record<string, unknown>>, props: Record<string, un
 // The in-row words, and those the rows reuse from other keys.
 const w = {
 	...t.confirm.inRow,
-	songsInQueue: t.room.turns.limit.label,
-	perPerson: t.room.turns.limit.hint,
 	end: {
 		row: t.host.control.night.label,
 		ask: t.confirm.endNight.title,
 		keep: t.turn.singing.keepGoing,
 		act: t.confirm.inRow.endAct
 	},
+	songsInQueue: t.room.turns.limit.label,
+	perPerson: t.room.turns.limit.hint,
 	noLimit: t.room.turns.limit.none,
 	name: t.playlist.name.label,
 	save: t.you.name.save,

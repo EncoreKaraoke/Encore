@@ -155,7 +155,8 @@ test.describe('previewed', () => {
 		await page.goto('/crates');
 		await expect(page.getByText('No crates yet')).toBeVisible();
 		await page.screenshot({ path: testInfo.outputPath('g09-empty-390.png') });
-		await page.getByRole('link', { name: 'Search' }).click();
+		// The empty card's Search, not the tab bar's Search tab (ENC-NGSH-001).
+		await page.locator('[data-region="crates-empty"]').getByRole('link', { name: 'Search' }).click();
 		await expect(page).toHaveURL(/\/search$/);
 	});
 });

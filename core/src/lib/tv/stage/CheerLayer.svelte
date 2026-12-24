@@ -157,6 +157,7 @@
 			<CheerChip
 				class="flight"
 				kind={chip.kind}
+				emoji={chip.emoji}
 				name={names[chip.singerId]?.firstName ?? ''}
 				more={chip.more}
 				{@attach fly}

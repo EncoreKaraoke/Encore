@@ -16,7 +16,6 @@ import {
 	createPlayback,
 	inIntro,
 	isLineOp,
-	lastFinishedOf,
 	onStageOf,
 	OpLedger,
 	openOpStores,
@@ -30,6 +29,7 @@ import {
 	type StageBreaks
 } from '../realtime';
 import { OP_LEDGER_FILE } from '../db';
+import { rememberedFor } from '../songs/remembered';
 import { dirname, join } from 'node:path';
 import { nightEndedFor } from '../singers/leave';
 import type { createTvNotices } from '../tv/tv-notices';
@@ -157,7 +157,8 @@ export function createRoomOps(room: RoomOpsRoom) {
 			(turnId, by, n) => app.nights.cheered(turnId, by, app.now(), n)
 		);
 		if (code) return refuse(ws, opId, op.op, code);
-		// No event of its own: the broadcast carries the `cheers` delta, whose `recent` the TV's lane flies.
+		// No event of its own: the broadcast carries the `cheers` delta, whose `recent` the TV's lane flies, and the
+		// sender's new recent row (NEW-01, `room-fanout.ts`).
 		cheersSoon();
 		afterCommand(() => ackOnce(ws, opId));
 	}
@@ -229,14 +230,13 @@ export function createRoomOps(room: RoomOpsRoom) {
 		}
 		afterCommand(() => ackOnce(ws, opId, result.undo));
 	}
-	/** This person's (or singer's) newest finished performance of the song (D-37's "remembered per song"). */
-	const lastSung = (singerId: string, songId: string) =>
-		lastFinishedOf(app.nights.turnsFor({ singerId, personId: app.singers.byId(singerId)?.personId ?? null }), songId);
-	/** The key the singer last finished this song in; 0 when none. */
-	const rememberedKey = (singerId: string, songId: string): number => lastSung(singerId, songId)?.keyShift ?? 0;
-	/** The guide they last finished it with; null when none (the room's default then applies). */
-	const rememberedGuide = (singerId: string, songId: string): number | null =>
-		lastSung(singerId, songId)?.guideLevel ?? null;
+	/** What this person (or singer) adds the song at (D-37, NEW-05): their saved setting, else their last finish. */
+	const remembered = (singerId: string, songId: string) =>
+		rememberedFor(app, { singerId, personId: app.singers.byId(singerId)?.personId ?? null })(songId);
+	/** The key; 0 when none. */
+	const rememberedKey = (singerId: string, songId: string): number => remembered(singerId, songId).keyShift;
+	/** The guide; null when none (the room's default then applies). */
+	const rememberedGuide = (singerId: string, songId: string): number | null => remembered(singerId, songId).guideLevel;
 
 	return {
 		/** The sender's own ledger hooks; with no socket, the room's own (a sync, a reconcile). */
@@ -254,8 +254,13 @@ export function createRoomOps(room: RoomOpsRoom) {
 			hasOp: (id) => ops.has(opKey(ws, id))
 		}),
 
-		/** Writes the op ledger's pending rows now: a graceful stop, right after the line's own flush (#5228). */
-		flush: () => opStores.flush(),
+		/** Writes the op ledger's pending rows now: a graceful stop, right after the line's own flush (#5228). The
+		 *  once-a-second cheers send is cleared too, so it never fires into a room that is shutting down. */
+		flush: () => {
+			if (cheersTimer) clearTimeout(cheersTimer);
+			cheersTimer = null;
+			opStores.flush();
+		},
 
 		/** One `cmd` frame: refused, or routed to its op inside one transaction. */
 		cmd(ws: Ws, frame: Extract<ClientFrame, { t: 'cmd' }>, deps: HubDeps): void {

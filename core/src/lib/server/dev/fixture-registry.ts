@@ -188,6 +188,8 @@ export const STATES = {
 	/** G-28: Priya asks this phone to sing Islands in the Stream with her (turn `t-priya`, 4th, about 12 min), the ask
 	 *  running out in 2 minutes; `/duet/islands?invite=t-priya` answers it. */
 	invite: 'invite',
+	/** D-22 Last call on (ENC-NGW-005's `spot-lastcall`). */
+	'last-call': 'last-call',
 	/** C-10 Only you (`#people/empty`): this phone is the only one in the room, nobody away. For C-10 only: the line
 	 *  and the stage still name the moment's other singers, whom no other screen would find. */
 	'people-empty': 'people-empty',
@@ -331,6 +333,8 @@ export const STATES = {
 	'T-06/paused': 'paused',
 	'T-04/soon': 'T-04/soon',
 	'T-04/nolyrics': 'T-04/nolyrics',
+	/** NEW-02 (AT-BE-11): the song on stage has no measured range, so Now has no Range row. */
+	'NEW-02/norange': 'NEW-02/norange',
 	/** T-04 AT-21 (TV-79, DL-BLD-182): line-timed lyrics, 40 % through a Latin line, or 30 % through a CJK one. */
 	'T-04/line-timed': 'T-04/line-timed',
 	'T-04/line-timed-cjk': 'T-04/line-timed-cjk',

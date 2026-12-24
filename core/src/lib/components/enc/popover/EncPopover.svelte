@@ -1,157 +1,120 @@
-<!-- ENC-NGF-004 popover menu (shell.md, the prototype's `.popat`, `.pop`, `.popscrim`): anchored to its trigger, the
-  row's trailing ⋯. It opens below the ⋯, or above it when it would reach the mini-player (`.pop.up`), and is fixed to
-  the viewport so no row clips it. A faint scrim closes it on a tap; Escape and Back close it too, the arrow keys move
-  between its items, and focus returns to the ⋯. No pull-up sheet (NG-025). Items are the caller's
-  `role="menuitem"` buttons; `data-danger` marks a destructive one. -->
+<!-- ENC-NGF-004 EncPopover (shell.md §2, §4; rules.md NG-060 §2): the ⋯'s menu, anchored to it. Below the ⋯, or above it
+  when it would reach the mini-player (`.pop.up`). In the top layer, so nothing clips it and it sits over the mini-player;
+  the layer is its transparent scrim (`.popscrim`), and a tap on it closes the menu. RowMenu brings the items and the
+  keys: the arrows move, Escape closes. Focus goes back to the ⋯ however it closes (shell.md §6). -->
 <script lang="ts">
-	import { tick, type Snippet } from 'svelte';
-	import { holdBack } from '../sheet/back-hold';
+	import RowMenu, { type RowMenuItem } from '../line-row/RowMenu.svelte';
+	import { cssPx, place, type Placement } from './place';
 
 	interface Props {
-		open: boolean;
-		/** The ⋯ it hangs from; focus returns to it on close. */
-		anchor: HTMLElement | null;
-		/** The menu's name, e.g. "More for Waterloo". */
 		label: string;
+		items: RowMenuItem[];
+		/** The ⋯ that opened it: the menu's anchor, and where focus returns. */
+		opener: HTMLElement;
 		onclose: () => void;
-		children: Snippet;
 	}
-	let { open, anchor, label, onclose, children }: Props = $props();
+	let { label, items, opener, onclose }: Props = $props();
 
-	let menu = $state<HTMLElement | null>(null);
-	let at = $state<{ top?: number; bottom?: number; right: number } | null>(null);
+	let layer: HTMLDivElement;
+	let box: HTMLDivElement;
+	let at = $state<Placement | null>(null);
 
-	/** Below the ⋯, or above it when the menu would reach the mini-player (or the screen's foot where there is none). */
-	function place(): void {
-		if (!anchor || !menu) return;
-		const a = anchor.getBoundingClientRect();
-		const gap = parseFloat(getComputedStyle(menu).getPropertyValue('--pop-gap')) || 0;
-		const dock = document.querySelector('[data-region="nowbar"]')?.getBoundingClientRect().top;
-		const floor = dock && dock > 0 ? dock : innerHeight;
-		const right = document.documentElement.clientWidth - a.right;
-		at =
-			a.bottom + gap + menu.offsetHeight <= floor - gap
-				? { top: a.bottom + gap, right }
-				: { bottom: innerHeight - a.top + gap, right };
-	}
-
-	function items(): HTMLElement[] {
-		return [...(menu?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])') ?? [])];
-	}
-
-	function close(): void {
-		onclose();
-		anchor?.focus({ preventScroll: true });
+	/** The menu's whole height, its border included: what it would take uncapped. */
+	function menuHeight(): number {
+		const m = box.querySelector<HTMLElement>('.menu');
+		return m ? m.scrollHeight + m.offsetHeight - m.clientHeight : box.offsetHeight;
 	}
 
 	$effect(() => {
-		if (!open || !menu) return;
-		place();
-		// Once placed, it is visible and its first item can take focus.
-		void tick().then(() => items()[0]?.focus({ preventScroll: true }));
-		// AR-34: no history entry, so Back closes it in place; an info popover, so toasts stay (`sheet: false`).
-		const release = holdBack(close, { sheet: false });
-		const onEscape = (e: KeyboardEvent) => {
-			if (e.key !== 'Escape') return;
-			e.preventDefault();
-			close();
+		layer.showPopover();
+		const measure = () => {
+			const root = getComputedStyle(document.documentElement);
+			const rem = parseFloat(root.fontSize);
+			at = place(
+				opener.getBoundingClientRect(),
+				// Its whole height, not the capped one: a menu cut to one side's room may fit the other.
+				menuHeight(),
+				{ width: document.documentElement.clientWidth, height: innerHeight },
+				cssPx(root.getPropertyValue('--dock-h'), rem),
+				cssPx(getComputedStyle(box).getPropertyValue('--gap'), rem)
+			);
 		};
-		addEventListener('resize', place);
-		addEventListener('keydown', onEscape);
+		measure();
+		// The page under can still scroll or turn: the menu stays on its ⋯.
+		addEventListener('resize', measure);
+		addEventListener('scroll', measure, { capture: true, passive: true });
 		return () => {
-			release();
-			removeEventListener('resize', place);
-			removeEventListener('keydown', onEscape);
-			at = null;
+			removeEventListener('resize', measure);
+			removeEventListener('scroll', measure, { capture: true });
 		};
 	});
 
-	function onkeydown(e: KeyboardEvent): void {
-		const list = items();
-		const i = list.indexOf(document.activeElement as HTMLElement);
-		const to =
-			e.key === 'ArrowDown'
-				? (i + 1) % list.length
-				: e.key === 'ArrowUp'
-					? (i - 1 + list.length) % list.length
-					: e.key === 'Home'
-						? 0
-						: e.key === 'End'
-							? list.length - 1
-							: -1;
-		if (to < 0 || !list.length) return;
-		e.preventDefault();
-		list[to]!.focus();
+	// Hidden first, then the ⋯ focused: a popover removed while showing hands focus back to what had it when it opened
+	// (its own first item, by then gone), which would leave focus on the page.
+	// Once: a tap on the scrim is also RowMenu's tap outside.
+	let closed = false;
+	function close(): void {
+		if (closed) return;
+		closed = true;
+		layer.hidePopover();
+		opener.focus();
+		onclose();
 	}
 </script>
 
-{#if open}
-	<!-- The scrim is a pointer target only: the keyboard closes with Escape. -->
-	<div class="scrim" aria-hidden="true" onclick={close}></div>
+<!-- The scrim takes no keys: Escape is the menu's own (RowMenu). -->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+<!-- Focus leaving the menu (Tab out, past the end of the page too) closes it, so it never stays open over the page. -->
+<div
+	class="layer"
+	popover="manual"
+	data-popover
+	bind:this={layer}
+	onclick={(e) => e.target === layer && close()}
+	onfocusout={(e) => !layer.contains(e.relatedTarget as Node | null) && close()}
+>
 	<div
-		bind:this={menu}
 		class="pop"
-		class:up={at?.bottom !== undefined}
-		role="menu"
-		tabindex="-1"
-		aria-label={label}
-		style:top={at?.top !== undefined ? `${at.top}px` : undefined}
-		style:bottom={at?.bottom !== undefined ? `${at.bottom}px` : undefined}
+		class:up={at?.up}
+		bind:this={box}
+		style:top={at && !at.up ? `${at.y}px` : undefined}
+		style:bottom={at?.up ? `${at.y}px` : undefined}
 		style:right={at ? `${at.right}px` : undefined}
-		style:visibility={at ? undefined : 'hidden'}
-		onkeydown={onkeydown}
+		style:max-height={at ? `${at.max}px` : undefined}
 	>
-		{@render children()}
+		<RowMenu label={label} items={items} onclose={close} />
 	</div>
-{/if}
+</div>
 
 <style>
-	/* Over the dock (shell.css's 40), under a sheet (50). */
-	.scrim,
-	.pop {
-		z-index: 45;
-	}
-	.scrim {
+	/* The whole screen, clear: a tap anywhere outside the menu lands here (`.popscrim`). */
+	/* `display` over the popover's own `none`: RowMenu focuses its first item as it mounts, before the layer is shown. */
+	.layer {
+		display: block;
 		position: fixed;
 		inset: 0;
-		background: var(--enc-color-popscrim);
+		width: auto;
+		height: auto;
+		max-width: none;
+		max-height: none;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		overflow: visible;
 	}
 	.pop {
-		--pop-gap: var(--enc-space-2xs);
+		--gap: var(--enc-space-xs);
 		position: fixed;
-		/* The prototype's `.pop` width. */
 		min-width: 15rem;
-		max-width: calc(100% - var(--enc-space-xl));
-		padding: var(--enc-space-2xs) 0;
+		max-width: calc(100vw - var(--enc-space-xl));
+	}
+	/* The prototype's `.pop`: raised, the hairline edge, the toast's depth (RowMenu draws the edge and the depth). */
+	/* The menu itself scrolls within its side's room, so its edge and depth stay whole. */
+	.pop :global(.menu) {
+		max-height: inherit;
+		overflow-y: auto;
+		margin: 0;
 		background: var(--enc-color-surface-raised);
-		border: var(--enc-border-hairline) solid var(--enc-color-border-strong);
-		border-radius: var(--enc-radius-md);
-		box-shadow: var(--enc-depth-toast);
-	}
-	.pop > :global([role='menuitem']) {
-		appearance: none;
-		display: flex;
-		align-items: center;
-		gap: var(--enc-space-sm);
-		width: 100%;
-		min-height: var(--enc-size-tap);
-		padding: 0 var(--enc-space-base);
-		border: 0;
-		background: none;
-		color: var(--enc-color-text-primary);
-		font: inherit;
-		text-align: start;
-		cursor: pointer;
-	}
-	.pop > :global([role='menuitem'][aria-disabled='true']) {
-		color: var(--enc-color-text-dim);
-		cursor: default;
-	}
-	.pop > :global([role='menuitem'][data-danger]) {
-		color: var(--enc-color-status-error-text);
-		border-top: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
-	}
-	.pop > :global([role='menuitem']:active) {
-		background: var(--enc-color-surface-pressed);
 	}
 </style>

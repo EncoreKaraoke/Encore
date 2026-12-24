@@ -26,7 +26,6 @@ export const SONG_ROW_WORDS: SongRowWords = { ...t.search.row, reveal: t.song.ad
 export const KIT_WORDS: KitWords = {
 	sheet: { close: t.state.close, dragClose: t.state.dragClose, offline: t.state.conn.chip },
 	pushPage: { back: t.nav.back },
-	songRow: { ...t.song.row, swipe: t.song.addLabel, more: t.song.more },
 	confirm: {
 		cancel: t.state.cancel,
 		couldntSave: t.state.couldntSave,

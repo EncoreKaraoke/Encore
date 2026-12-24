@@ -26,7 +26,7 @@ import {
 } from '../../contract/roles';
 import type { EndAfterState, EndedState } from '../../contract/night';
 import { heldWithoutMaker } from '../songs/held';
-import { songOf } from '../songs/song-of';
+import { songOf, withRange } from '../songs/song-of';
 import type {
 	BeatData,
 	Check,
@@ -43,6 +43,7 @@ import type {
 	TvStatus
 } from '../../contract/state';
 import type { Screen } from '../../contract/screens';
+import type { SentCheer } from '../../contract/ops';
 import type { PhaseView } from './phases';
 import { nowOf, placed, turnOf } from './room-turns';
 
@@ -111,6 +112,8 @@ export interface RoomFacts {
 	recap: RecapTotals;
 	/** This singer's own songs tonight, from the same pass as `recap`. */
 	tonight: (singerId: string) => MyPerformanceTonight[];
+	/** NEW-01: this singer's person's recent cheers, newest first (`cheers.ts sentBy`). Absent reads as none. */
+	sentCheers?: (singerId: string) => SentCheer[];
 	/** End the night's open Undo window (D-23, `nights/night-end.ts`); null is a night still going. */
 	ended: EndedState | null;
 	/** D-34: the viewer's account fields for `me`; undefined leaves them unkept and with no login. */
@@ -187,6 +190,8 @@ function meOf(sync: Sync, facts: RoomFacts): MeView {
 	// D-22: the asked person's own prompt, so a reload rebuilds it (DL-BLD-67).
 	const ask = facts.phase.pending;
 	if (singer && ask?.askedOf.singerId === singer.id) me.phasePrompt = { ...ask };
+	const sent = singer ? facts.sentCheers?.(singer.id) : undefined;
+	if (sent?.length) me.recentCheers = sent;
 	// D-34: a session's singer is kept when it is linked (Keep re-mints the session on the phone that kept it).
 	const account = singer ? facts.account(singer.id) : undefined;
 	return account ? { ...me, ...account } : me;
@@ -259,7 +264,10 @@ export function buildRoomSnapshot(sync: Sync, playback: PlaybackState, facts: Ro
 		(sync.media ?? []).map((m) => [
 			m.id,
 			heldWithoutMaker(
-				songOf(m, () => facts.songFailed(m.id)),
+				withRange(
+					m,
+					songOf(m, () => facts.songFailed(m.id))
+				),
 				sync.canMake !== false
 			)
 		])

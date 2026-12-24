@@ -458,6 +458,8 @@ const G22_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1), so the bar and Waiting's actions pinned above it (AT-01) sit apart from the prototype's, whose actions scroll with the list";
 const MINI_037 =
 	"#5899 (intended diff): the mini-player's NG-037 rule, line 1 the song and line 2 its singer then your status, 62 px tall; the prototype's bar is the older one-line pill (singer · title), 49 px";
+const TABS_NGSH =
+	"#5898 (intended diff): ENC-NGSH-001's tabs Room · Search · You; the prototype's bar is Discover · Playlists · You";
 const G34_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1), so the bar and Save picture pinned above it sit 18 px higher than the prototype's";
 const G34_SING =
@@ -1107,6 +1109,60 @@ const PART_MARKS: { part: string; why: string; runs: [string, (keyof typeof VIEW
 			['G-37 After log out / delete', ['p390']],
 			['H-06 From Host controls', ['p320']]
 		]
+	},
+	{
+		// #5898's tab bar, at the phone sizes where its labels fail the tabs region or the page (#6165 CI). Its other
+		// runs pass.
+		part: 'the tab bar (ENC-NGSH-001)',
+		why: TABS_NGSH,
+		runs: [
+			['C-01 Alex is host, Skip locked (shared night)', ['p390', 'p320']],
+			['C-01 Alex locked everything', ['p390', 'p320']],
+			['C-01 No host, 1 box problem', ['p390']],
+			['C-01 Offline', ['p390']],
+			['C-01 Party on, every check ready, no host', ['p390']],
+			["C-01 You're the host", ['p390', 'p320']],
+			['C-04 Default', ['p390']],
+			['C-05 Default (Song colours)', ['p390']],
+			['C-05 Late phase (no beat pulse)', ['p390']],
+			['C-10 Default (7 here incl. you, Ruth away 12 min)', ['p390']],
+			['C-11 You', ['p320']],
+			['C-23 Hand-over pending', ['p390', 'p320']],
+			['C-23 Host, nothing locked', ['p390', 'p320']],
+			['C-23 Host, nothing locked 2', ['p390', 'p320']],
+			['C-23 Laptop split view', ['p390', 'p320']],
+			['C-23 Someone else is host', ['p390', 'p320']],
+			['G-05 Last call', ['p390', 'p320']],
+			['G-06 Before typing', ['p390']],
+			['G-06 No match', ['p390']],
+			['G-06 Online loading ("Looking…")', ['p390']],
+			['G-07 Sung tonight', ['p390', 'p320']],
+			['G-07 You sang last time', ['p390', 'p320']],
+			['G-08 Last call (late)', ['p390', 'p320']],
+			['G-09 Default (peak: Belters first)', ['p390', 'p320']],
+			['G-09 Late (Last call first)', ['p390', 'p320']],
+			['G-12 late (late-night phase colours)', ['p320']],
+			['G-13 an "In your songs" row', ['p390']],
+			['G-13 default', ['p390']],
+			['G-13 empty (new list)', ['p390']],
+			['G-13 gone', ['p390']],
+			['G-13 late, packed', ['p320']],
+			['G-29 default, no host, tonight only', ['p390']],
+			['G-29 late phase', ['p390']],
+			['G-29 packed (long names)', ['p390']],
+			['G-29 someone-else-host (Alex, 1 locked)', ['p390']],
+			['G-31 has login', ['p390']],
+			['G-33 No nights (deleted)', ['p390']],
+			['G-36 Default (all closed)', ['p390', 'p320']],
+			['H-04 All ready, party on', ['p390']],
+			['H-04 Lock everything', ['p390', 'p320']],
+			['H-04 Song maker off (box)', ['p390']],
+			['H-05 Who can skip: Only the singer', ['p320']],
+			['H-06 From Host controls', ['p390']],
+			['S-04 Playlist rows (3)', ['p390', 'p320']],
+			['S-04 Tiles grid (crates)', ['p390', 'p320']],
+			['S-04 Shelves of tiles (Discover)', ['p390', 'p320']]
+		]
 	}
 ];
 /** Each part-marked run (`${pair} @${vp}`) and its part's reason. */
@@ -1702,6 +1758,7 @@ const panelSkip = (pair: Pair): string | undefined =>
 
 const PASSED = 'passes unmarked in the Dec 15 nightly (49482285399)';
 const MINI_WIDE = "unmarked: the mini-player's mark is the phone's; at 1024 and 1280 the pair passes on #6091's CI";
+const TABS_WIDE = "unmarked: the tab bar's mark is the phone's; at 1024 and 1280 the pair passes on #6165's CI";
 const NO_STRIP = "skipped in the Dec 15 nightly: the prototype's moment has no Now bar strip";
 const W1440 = ['@w1440'];
 const W1440_ALL = ['@w1440', '@w1440 panel'];
@@ -1812,7 +1869,26 @@ const MATRIX_UNMARKED: [string, string, string[]][] = [
 	['G-31 kept', MINI_WIDE, WIDE_ALL],
 	['G-33 Default (3 nights, switch on)', MINI_WIDE, WIDE_ALL],
 	['G-33 No nights (deleted)', MINI_WIDE, WIDE_ALL],
-	['H-06 From Host controls', MINI_WIDE, W1440_ALL]
+	['H-06 From Host controls', MINI_WIDE, W1440_ALL],
+	// #5898 part-marks these at phone sizes only (the tab bar); its PR's wide runs pass (#6165 CI).
+	['C-11 You', TABS_WIDE, W1440],
+	['C-23 Hand-over pending', TABS_WIDE, W1440],
+	['C-23 Host, nothing locked', TABS_WIDE, W1440],
+	['C-23 Host, nothing locked 2', TABS_WIDE, W1440],
+	['C-23 Laptop split view', TABS_WIDE, W1440],
+	['C-23 Someone else is host', TABS_WIDE, W1440],
+	['G-05 Last call', TABS_WIDE, W1440],
+	['G-07 Sung tonight', TABS_WIDE, WIDE_ALL],
+	['G-07 You sang last time', TABS_WIDE, WIDE_ALL],
+	['G-08 Last call (late)', TABS_WIDE, W1440],
+	['G-09 Default (peak: Belters first)', TABS_WIDE, WIDE_ALL],
+	['G-09 Late (Last call first)', TABS_WIDE, W1440],
+	['G-12 late (late-night phase colours)', TABS_WIDE, W1440],
+	['G-13 late, packed', TABS_WIDE, W1440],
+	['G-36 Default (all closed)', TABS_WIDE, WIDE_ALL],
+	['H-05 Who can skip: Only the singer', TABS_WIDE, W1440_ALL],
+	['S-04 Playlist rows (3)', TABS_WIDE, PANEL_ALL],
+	['S-04 Tiles grid (crates)', TABS_WIDE, PANEL_ALL]
 ];
 
 // #5753: a screen PR that marks a pair at 100 % meets the runs only the nightly's matrix makes of it here, on the PR.

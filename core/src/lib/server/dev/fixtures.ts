@@ -606,6 +606,10 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 	if (tvPaused && s.now?.state === 'paused') s.now.pausedBy = bandActor(s) ?? s.now.pausedBy;
 	// G-24: the singer's phone reads the words the door serves the TV (`fixtureLyricDoc`), unless the song has none.
 	if (s.now && room.tv.lyrics !== false) s.now.lyricsUrl = tvLyricsUrl(s.now.turnId);
+	// NEW-02: the song on stage has the prototype's measured range (G#3–C5, wide.md §5); the files carry none.
+	const onStage = s.now && s.songs.find((x) => x.id === s.now!.songId);
+	if (onStage && !req.states.includes('NEW-02/norange'))
+		onStage.range = { lowMidi: 53, highMidi: 74, p05Midi: 56, p95Midi: 72 };
 	// Not a change to the room: party data is always there after the snapshot (S-04 §7), only HTTP lists wait.
 	if (req.states.some((n) => STATES[n] === 'loading')) room.holdLoads = true;
 	if (req.states.some((n) => STATES[n].startsWith('after-song'))) room.afterSong = true;
@@ -835,6 +839,7 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 	}
 	if (name === 'out-of-line') for (const x of mine) Object.assign(x, { out: true, place: null, etaMin: null });
 	if (name === 'invite') addInvite(s, nowMs);
+	if (name === 'last-call') s.room.lastCall = true;
 	// C-10 §5 Only you (party.js `#people/empty`: here is just me, nobody away): a real empty room, so nobody is on
 	// stage and only my turns wait; the Now bar reads Nobody's singing (DL-BLD-156, #5413).
 	if (name === 'people-empty') {

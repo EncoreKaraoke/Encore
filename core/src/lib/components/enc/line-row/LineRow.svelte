@@ -69,6 +69,10 @@
 		onsay?: (s: string) => void;
 		/** Everyone (#5675): the round marker the row would sit under at a place, for the grip's words. */
 		roundOf?: (at: number) => number | null;
+		/** The wide Line (ENC-NGW-005, r6 `.line .row`): no card or hairline, the names as words, ⠿ before ⋯. */
+		flat?: boolean;
+		/** Host mode on the wide Line (AT-W-17): the grip shows without a hover. */
+		gripShown?: boolean;
 	}
 	let {
 		turn,
@@ -94,7 +98,9 @@
 		lead = [],
 		gone = false,
 		me,
-		onsay
+		onsay,
+		flat = false,
+		gripShown = false
 	}: Props = $props();
 
 	const PEEK_KEY = 'enc-line-peek';
@@ -242,6 +248,8 @@
 <div class="wrap">
 	<div
 		class="row"
+		class:flat={flat}
+		class:shown={gripShown}
 		role="group"
 		class:mine={mine && !songOnly && context !== 'mine'}
 		class:plr={context === 'playlist'}
@@ -310,21 +318,24 @@
 					{/if}
 				{:else if tv}
 					<!-- #4141: each singer's bubble and name are one unit, so a duet wraps after its "+" (the prototype's
-					  `.lrow .who`), never between a bubble and its name. -->
-					<span class="who" class:duet={tv.partner}>
-						<span class="one">
-							<SingerBubble person={tv.singer} size="sm" />
-							<!-- R2-12: your own name says "You" beside your bubble, with no chip after it. -->
-							<span class="n" aria-hidden="true">{rowName(tv.singer, me, w.you)}</span>
-							{#if tv.partner}<span aria-hidden="true">+</span>{/if}
-						</span>
-						{#if tv.partner}
+					  `.lrow .who`), never between a bubble and its name. Flat, the names alone. -->
+					{#if flat}<span class="who" class:duet={tv.partner}
+							><span class="n">{rowName(tv.singer, me, w.you)}</span>{#if tv.partner}<span aria-hidden="true">+</span
+								><span class="n">{rowName(tv.partner, me, w.you)}</span>{/if}</span
+						>{:else}<span class="who" class:duet={tv.partner}>
 							<span class="one">
-								<SingerBubble person={tv.partner} size="sm" />
-								<span class="n" aria-hidden="true">{rowName(tv.partner, me, w.you)}</span>
+								<SingerBubble person={tv.singer} size="sm" />
+								<!-- R2-12: your own name says "You" beside your bubble, with no chip after it. -->
+								<span class="n" aria-hidden="true">{rowName(tv.singer, me, w.you)}</span>
+								{#if tv.partner}<span aria-hidden="true">+</span>{/if}
 							</span>
-						{/if}
-					</span>
+							{#if tv.partner}
+								<span class="one">
+									<SingerBubble person={tv.partner} size="sm" />
+									<span class="n" aria-hidden="true">{rowName(tv.partner, me, w.you)}</span>
+								</span>
+							{/if}
+						</span>{/if}
 					{#if picking}<span class="line2">{w.picking}</span>{:else if heldLink}<button
 							type="button"
 							class="line2 held"
@@ -455,6 +466,17 @@
 	.row.mine {
 		border-color: var(--enc-color-border-strong);
 		background: var(--enc-color-surface-raised);
+	}
+	/* The wide Line (r6 `.line .row`): rows on the pane, only yours lit; ⠿ before ⋯, always shown. */
+	.row.flat {
+		border: 0;
+		background: transparent;
+	}
+	.row.flat.mine {
+		background: var(--enc-color-surface-pressed);
+	}
+	.flat .ctl {
+		flex-direction: row-reverse;
 	}
 	.row.drag {
 		z-index: 3;
@@ -609,6 +631,10 @@
 		font-weight: var(--enc-font-weight-semibold);
 		color: var(--enc-color-text-primary);
 	}
+	.flat .n {
+		font-weight: inherit;
+		color: inherit;
+	}
 	.ctl {
 		display: flex;
 		flex: none;
@@ -723,9 +749,9 @@
 		box-shadow: var(--enc-glow-sm);
 	}
 	/* C-ROW-05: wide with a mouse, the grip shows on hover and focus, still 44 px. A crate's rows keep it, as the
-	   prototype's crate editor (its handle has no hover rule). */
+	   prototype's crate editor (its handle has no hover rule), and so does the wide Line in host mode. */
 	@media (min-width: 64em) and (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
-		.row:not(.crate) .grip {
+		.row:not(.crate, .shown) .grip {
 			opacity: 0;
 			transition: opacity var(--enc-motion-duration-tap) var(--enc-motion-easing-out);
 		}

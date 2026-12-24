@@ -3,7 +3,7 @@
 
 import type { NoticeWireKey } from './notices';
 import type { WorkerCatalogue, WorkerProfile } from './core/events';
-import type { ReactionKind } from './ops';
+import type { CheerKind, SentCheer } from './ops';
 import type { HostState, MyHostInvite, PersonRef, RoomControl } from './roles';
 import type { RoomSettings } from './settings';
 import type { BanShame } from './banned';
@@ -11,6 +11,7 @@ import type { Screen } from './screens';
 import type { TvExtraKey, TvExtrasAdmin } from './tv-extras';
 import type { EndAfterState, EndedState } from './night';
 import type { SignColour } from './sign-colour';
+import type { VocalRange } from './process/song-profile';
 
 export type { RoomSettings, TvLyricsSettings, TvOnScreenSettings } from './settings';
 
@@ -42,6 +43,9 @@ export interface Song {
 	/** In the same places as `sung`, on a `prep` song only: whole minutes the box takes to make it (#5160), from its
 	 *  measured rate and the song's length. Absent is unknown, and the tag shows no time. */
 	makeMin?: number;
+	/** NEW-02, in SongDetail and the room's songs only: the measured vocal range, unshifted (`vocalRangeOf`). Absent
+	 *  is no range data, and the Range row is left out. */
+	range?: VocalRange;
 }
 
 export interface Person {
@@ -159,7 +163,9 @@ export interface Now {
 }
 
 export interface ReactionBurst {
-	kind: ReactionKind;
+	kind: CheerKind;
+	/** NEW-01: the emoji, on an `emoji` burst only. */
+	emoji?: string;
 	by: PersonRef;
 	at: string;
 }
@@ -271,6 +277,9 @@ export interface MeView {
 	/** D-22, DL-BLD-67: the phase prompt asking this person, so a reload rebuilds it; absent on everyone else's. */
 	phasePrompt?: PhasePending;
 	tonight: MyPerformanceTonight[];
+	/** NEW-01: the person's last 4 different cheers, newest first; absent before their first. The phone seeds the rest
+	 *  of its row with the built-ins. */
+	recentCheers?: SentCheer[];
 }
 
 export interface RecapTotals {
@@ -314,8 +323,8 @@ export interface Cheers {
 	recent: ReactionBurst[];
 	/** NEW-08: the song's cheers so far, every `n` counted, as of the server's last once-a-second count. */
 	total?: number;
-	/** NEW-08: `total` by kind. */
-	kinds?: Partial<Record<ReactionKind, number>>;
+	/** NEW-08: `total` by kind; every emoji counts as `emoji`. */
+	kinds?: Partial<Record<CheerKind, number>>;
 	/** NEW-08: `total` by person, newest last (the TV's combos). */
 	senders?: CheerSender[];
 }

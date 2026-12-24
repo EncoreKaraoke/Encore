@@ -1,7 +1,7 @@
 // ENC-API-030 (D-06): reactions counted in people, capped at here minus the singers. NEW-08 (ENC-NGBE-011): never
 // refused for volume, counted in cheers per kind and per person too, and shown as the last once-a-second count.
 import { describe, expect, test } from 'bun:test';
-import { RECENT_MAX, cheerOnce, createCheers, reactRefusal, type Cheerer } from '$lib/server/realtime/cheers';
+import { RECENT_MAX, SENT_MAX, cheerOnce, createCheers, reactRefusal, type Cheerer } from '$lib/server/realtime/cheers';
 
 const T0 = 1_700_000_000_000;
 const fan = (n: number): Cheerer => ({ key: `s${n}`, by: { singerId: `s${n}` }, firstName: `Fan${n}` });
@@ -63,6 +63,7 @@ describe('counted in people', () => {
 		cheers.react('t1', fan(1), 'clap');
 		clock.now += 10;
 		cheers.react('t1', kept, 'love', 5);
+		cheers.react('t1', kept, 'clap', 2);
 		expect(seen('t1', 10).cheering).toEqual(['Maya', 'Fan1']);
 		expect(cheers.forget(['p-maya', 's-maya'])).toBe(true);
 		// What the room was shown goes too, before the next second's count.
@@ -71,6 +72,8 @@ describe('counted in people', () => {
 		expect(after.cheering).toEqual(['Fan1']);
 		expect(after.recent.map((b) => b.by.singerId)).toEqual(['s1']);
 		expect(after.total).toBe(1);
+		// Their share of each kind goes too, so no kind's count is more than the total (#6108).
+		expect(after.kinds).toEqual({ clap: 1 });
 		expect(after.senders!.map((s) => s.firstName)).toEqual(['Fan1']);
 		// Nothing of theirs is left, so a second forget changes nothing and broadcasts nothing.
 		expect(cheers.forget(['p-maya', 's-maya'])).toBe(false);
@@ -145,6 +148,58 @@ describe('NEW-08: unlimited, counted in cheers', () => {
 		undo();
 		expect(cheers.view('t1', 10).total).toBe(1);
 		expect(seen('t1', 10).total).toBe(1);
+	});
+});
+
+describe('#5933: emoji cheers and each person’s recent row (ENC-NGBE-008, NEW-01)', () => {
+	test('an emoji cheer is a burst with its emoji, counted under kinds.emoji', () => {
+		const { cheers, seen } = tally();
+		cheers.react('t1', fan(1), 'emoji', 2, '🎉');
+		cheers.react('t1', fan(2), 'clap');
+		const v = seen('t1', 10);
+		expect(v.recent[0]).toEqual({ kind: 'emoji', emoji: '🎉', by: { singerId: 's1' }, at: new Date(T0).toISOString() });
+		expect(v.recent[1]).not.toHaveProperty('emoji');
+		expect(v.kinds).toEqual({ emoji: 2, clap: 1 });
+		expect(v.total).toBe(3);
+	});
+
+	test('the row: newest first, each cheer once, at most SENT_MAX; true only when it moved', () => {
+		const { cheers } = tally();
+		expect(cheers.sentBy('s1')).toEqual([]);
+		expect(cheers.react('t1', fan(1), 'emoji', 1, '🎉')).toBe(true);
+		// The same cheer again leaves the row as it is.
+		expect(cheers.react('t1', fan(1), 'emoji', 1, '🎉')).toBe(false);
+		expect(cheers.react('t1', fan(1), 'clap')).toBe(true);
+		expect(cheers.react('t1', fan(1), 'emoji', 1, '🔥')).toBe(true);
+		expect(cheers.react('t1', fan(1), 'emoji', 1, '🎉')).toBe(true);
+		expect(cheers.sentBy('s1')).toEqual([
+			{ kind: 'emoji', emoji: '🎉' },
+			{ kind: 'emoji', emoji: '🔥' },
+			{ kind: 'clap' }
+		]);
+		cheers.react('t1', fan(1), 'love');
+		cheers.react('t1', fan(1), 'star');
+		expect(SENT_MAX).toBe(4);
+		expect(cheers.sentBy('s1')).toEqual([
+			{ kind: 'star' },
+			{ kind: 'love' },
+			{ kind: 'emoji', emoji: '🎉' },
+			{ kind: 'emoji', emoji: '🔥' }
+		]);
+		expect(cheers.sentBy('s2')).toEqual([]);
+	});
+
+	test('the row outlives the song, Delete me empties it, and a refused op’s restore puts it back', () => {
+		const { cheers } = tally();
+		cheers.react('t1', fan(1), 'clap');
+		cheers.react('t2', fan(1), 'emoji', 1, '🎉');
+		expect(cheers.sentBy('s1')).toEqual([{ kind: 'emoji', emoji: '🎉' }, { kind: 'clap' }]);
+		const restore = cheers.saved();
+		cheers.react('t2', fan(1), 'love');
+		restore();
+		expect(cheers.sentBy('s1')).toEqual([{ kind: 'emoji', emoji: '🎉' }, { kind: 'clap' }]);
+		cheers.forget(['s1']);
+		expect(cheers.sentBy('s1')).toEqual([]);
 	});
 });
 

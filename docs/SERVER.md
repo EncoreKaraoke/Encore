@@ -1177,6 +1177,13 @@ queue and playback state was actually lost.
   its bursts `kind` and `at` only and no `senders` (#4308). A person is their kept person id, else their singer id,
   so a second phone adds no person. The song's `total` goes to the TV with its end, as `TvLastSong.cheers` (T-02's
   `last`); it is held in memory only, so the night's rows still count people.
+  An emoji cheer (ENC-NGBE-008, #5933) is kind `emoji` with `emoji`, one RGI emoji (`isCheerEmoji`, at most 40
+  UTF-16 units); a built-in carrying `emoji`, or `emoji` without one, is `bad_request`. It is counted like the
+  built-ins, under `kinds.emoji`, and the TV's bursts carry it. The room's one Cheers switch (`tvReactions`) allows
+  or refuses it; NG-073 took out the emoji and sticker rows. Each person's last 4 different cheers, newest first,
+  are their `me.recentCheers` (NEW-01): a cheer that moves the row adds a `me.patch` to the sender's phones on the
+  cheers-only frame, so a cheer still builds no room. The rows are room memory (a restart empties them) and Delete
+  me drops them.
 - **Replay.** The ring keeps each broadcast's room-wide deltas, as a TV sees them, and nothing else: never the
   event that caused it. A replay sends the missed revs in one frame (`from` the first, `rev` the last; #5205), with
   `Turn.mine` set for the viewer, and this socket's `me` at the end. A hello with nothing missed gets one empty delta
@@ -2193,17 +2200,20 @@ are PR 3 ([FRONTEND.md](FRONTEND.md#your-night)); the TV's come later. `src/lib/
 - **The D-35 endpoints** (ENC-API-135; G-33, G-34, G-37, G-29). Types and guards in `contract/nights.ts`, the
   shapes in `nights/history.ts`, the shared caller in `nights/http.ts`. Every one is `ApiOk`/`ApiError` (03 §1.3):
 
-  | Endpoint                     | Body         | Answer                | Auth                                      |
-  | ---------------------------- | ------------ | --------------------- | ----------------------------------------- |
-  | `GET /api/me/nights`         | —            | `ApiOk<MeNights>`     | joined (history actor)                    |
-  | `PUT /api/me/nights/keep`    | `{ keep }`   | `ApiOk<{ keep }>`     | joined (history actor)                    |
-  | `GET /api/me/nights/{id}`    | —            | `ApiOk<NightRecap>`   | joined; `404 not_found` unless it's yours |
-  | `GET /api/me/nights/tonight` | —            | `ApiOk<TonightRecap>` | joined                                    |
-  | `POST /api/room/leave`       | `{}` or none | `ApiOk<{}>`           | joined                                    |
-  | `DELETE /api/me/session`     | `{}` or none | `ApiOk<{}>`           | kept (`403 forbidden` without the device) |
-  | `DELETE /api/me/history`     | `{}` or none | `ApiOk<{ deleted }>`  | kept (`403 forbidden` without the device) |
+  | Endpoint                            | Body         | Answer                | Auth                                      |
+  | ----------------------------------- | ------------ | --------------------- | ----------------------------------------- |
+  | `GET /api/me/nights`                | —            | `ApiOk<MeNights>`     | joined (history actor)                    |
+  | `PUT /api/me/nights/keep`           | `{ keep }`   | `ApiOk<{ keep }>`     | joined (history actor)                    |
+  | `GET /api/me/nights/{id}`           | —            | `ApiOk<NightRecap>`   | joined; `404 not_found` unless it's yours |
+  | `GET /api/me/nights/tonight`        | —            | `ApiOk<TonightRecap>` | joined                                    |
+  | `GET /api/me/songs`                 | —            | `ApiOk<MeSongs>`      | joined (history actor)                    |
+  | `PUT /api/me/songs/{mediaId}/prefs` | `SongPrefs`  | `ApiOk<SongPrefs>`    | joined; `404 not_found` if not in library |
+  | `GET /api/me/stats`                 | —            | `ApiOk<MeStats>`      | joined (history actor)                    |
+  | `POST /api/room/leave`              | `{}` or none | `ApiOk<{}>`           | joined                                    |
+  | `DELETE /api/me/session`            | `{}` or none | `ApiOk<{}>`           | kept (`403 forbidden` without the device) |
+  | `DELETE /api/me/history`            | `{}` or none | `ApiOk<{ deleted }>`  | kept (`403 forbidden` without the device) |
 
-  No singer session is `401 not_joined` on every one. A body of the wrong shape is `400 bad_request`. The four
+  No singer session is `401 not_joined` on every one. A body of the wrong shape is `400 bad_request`. The five
   writes take the shared write bucket: each charges tonight's singer, and a kept phone's also charges the person
   every phone of theirs shares, so Keep me / Delete me never hands a phone a fresh one. 10, one back every 6 s,
   then `429 rate_limited` with `Retry-After`. Anything else is `500 internal`, retryable, naming no detail.
@@ -2227,6 +2237,21 @@ are PR 3 ([FRONTEND.md](FRONTEND.md#your-night)); the TV's come later. `src/lib/
   closed, or a session from another room, is `401 not_joined` (#5033).
   The phone reads them on G-33 (`/you/nights`) and G-34 (`/you/nights/[id]`); the old You pages that loaded them on
   the server went with ENC-YOU-090.
+- **Sung before and your stats** (NEW-05, NEW-06; ENC-NGBE-003/-005). Both read the rows `GET /api/me/nights`
+  lists (`keptHistory`: ended nights, sung, none with Keep off), so the three can never disagree.
+  `GET /api/me/songs` is each song you sang once, latest first, with `lastSungAt` and the `keyShift` and
+  `guideLevel` your next add of it would use. `GET /api/me/stats` is `{ songs, nights, cheers }`: sung turns,
+  distinct nights, and the cheers in people on them, the You hero's "23 songs · 6 nights · 214 cheers".
+- **Remembered key and guide** (D-37, NEW-05). `line.add` with no key or guide of its own, and Sung before, both
+  take them from `rememberedFor` (`songs/remembered.ts`): the `song_prefs` row you saved for the song, else the
+  newest finished performance's, else key 0 and the room's guide. `PUT /api/me/songs/{mediaId}/prefs` saves
+  exactly `{ keyShift, guideLevel }`: an integer within ±`MAX_KEY_SHIFT`, and `null` or a level
+  `clampGuideLevel` keeps as it is. Only a song the library holds is taken, checked before the body, so an
+  unknown id is 404 whatever is sent (XR-API-04). A row has one owner, like a playlist: a kept phone's is the
+  person's, so every phone of theirs reads it; a guest's is tonight's singer's, and Keep me moves it to the person
+  (`linkRows`). With Keep off it is still saved, under tonight's singer: setting a key is an explicit act, not the
+  history Keep governs. Delete me and the guest prune take it by foreign key, a merge moves it, and
+  the export lists it as `songSettings`, by title.
 - **Place.** `nights.place` is written when the night's row is made, and `nights.cheers_unit` is `'people'`.
   shortcut: rooms have no name (no 03 §3 item adds `rooms.name`), so `place` is null and every night reads the copy
   `you.nights.placeUnknown`, "a party". `nights_place_idx (room_id, ended_at)` is `nights_room_idx`, made once.
@@ -2762,6 +2787,11 @@ shared by every admin; anything else from it is `400 bad_request`. The types are
   room-loves shelf (fewer than 3 and the field is left out). A miss while boot's `meta/` import runs is
   `503 starting` with `Retry-After: 2`, since the song may only not be back yet; after it, `404 not_found` (#3451,
   `missingSong` in `server/songs/http.ts`, which the lyrics-report route shares).
+- **Vocal range on the song (NEW-02, ENC-NGBE-010).** Song detail's `song` and the room snapshot's `songs` carry
+  `range` (`lowMidi`, `highMidi`, `p05Midi`, `p95Midi`, unshifted) when the profile measured one (`withRange`);
+  without data the field is absent and the Range row is left out. The client shifts it by the turn's key with the
+  `song-profile.ts` helpers. Search, shelves, crates and the TV leave it off to keep those lists lean; a hidden
+  Surprise's stub has no profile, so its range never reaches another singer.
 - **`GET /api/room/surprise?not=`** (G-11): one ready song, uniformly at random, not on stage, not in the line, not
   sung tonight, not banned (D-49) and not `not`. Fewer than 3 qualifying is `200` with `song: null`, an answer rather than a fault. `seed` makes the pick repeatable for the
   parity suite, and is `400` unless the build is a fixture build, `ENCORE_FIXTURES=1` is set and the caller is on loopback
