@@ -31,7 +31,8 @@
 		nextUp && {
 			who: nextUp.singer,
 			...(nextUp.partner && { partner: nextUp.partner }),
-			song: { title: nextUp.song.title, artist: nextUp.song.artist }
+			song: { title: nextUp.song.title, artist: nextUp.song.artist },
+			...((tv.nextUp?.status === 'picking' || tv.nextUp?.status === 'held') && { status: tv.nextUp.status })
 		}
 	);
 	const header = $derived(headerOf(next ? { kind: 'up-next' } : { kind: 'open-mic' }, stateOf(states, 'between')));

@@ -123,6 +123,38 @@ test('AT-TV-06: the next singer, Song · Artist, two more and "+ N more"', async
 	}
 });
 
+// The next singer's own state is theirs to show (tv.md §1 names the next singer): one picking another song (D-11)
+// reads Picking in Song · Artist's place, and a song waiting for a maker (D-12) keeps its On hold after the title.
+test('the next singer picking another song reads Picking; a held song reads On hold', async ({
+	world,
+	browser
+}, testInfo) => {
+	const picking = await open(browser, world.baseURL, 'at=jo&state=T-06/failed');
+	try {
+		await expect(picking.page.locator('[data-tv-between] [data-song-line]')).toHaveText(t.tv.line.picking);
+		await expect(picking.page.locator('[data-tv-between] [data-song-meta]')).toHaveCount(0);
+		await picking.page.screenshot({ path: testInfo.outputPath('t02-picking.png') });
+	} finally {
+		await picking.ctx.close();
+	}
+	const held = await open(browser, world.baseURL, 'at=packed&maker=off');
+	try {
+		const line = held.page.locator('[data-tv-between] [data-song-line]');
+		await expect(line.locator('[data-held]')).toHaveText(t.tv.line.onHold);
+		await expect(line.locator('.ti')).not.toBeEmpty();
+		const fault = await line.evaluate((e) => {
+			const hero = e.closest('[data-box="hero"]')!.getBoundingClientRect();
+			const tag = e.querySelector('[data-held]')!.getBoundingClientRect();
+			return tag.right > hero.right + 0.5 ? `On hold past the hero (${tag.right} > ${hero.right})` : '';
+		});
+		expect(fault).toBe('');
+		expect(await tvQuality(held.page)).toEqual([]);
+		await held.page.screenshot({ path: testInfo.outputPath('t02-held.png') });
+	} finally {
+		await held.ctx.close();
+	}
+});
+
 test('AT-TV-06: the hero, the name and the visual box keep their rects across phases and header states', async ({
 	world,
 	browser
