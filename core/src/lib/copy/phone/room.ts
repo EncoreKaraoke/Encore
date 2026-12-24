@@ -303,13 +303,12 @@ export const room = {
 		cheers: (n: number) => plural(n, 'cheer', 'cheers')
 	},
 	// ENC-NGSET-004 TV and sound (settings.md §5 settings-tv). The title is `hub.tvSound`, the pictures `behind`'s and
-	// Guide voice `turn.sound.guide` with `turn.guide`'s steps, and Huge `tvLyrics.size.huge`.
+	// Guide voice `turn.sound.guide` with `turn.guide`'s steps, Huge `tvLyrics.size.huge` and Cheers `cheer.pickerTitle`.
 	tvSound: {
 		size: { label: 'Lyric size', big: 'Normal', bigger: 'Large' },
 		lines: 'Lines',
 		upNext: 'Up next',
 		joinCode: 'Join code',
-		cheers: 'Cheers',
 		sound: 'Sound'
 	},
 	// C12 CheckRow: the words every check row shares, then each check's own (H-04 §8). The server composes a check's

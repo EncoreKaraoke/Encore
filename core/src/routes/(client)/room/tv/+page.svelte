@@ -155,7 +155,10 @@
 					label={k.joinCode}
 					control={{ kind: 'toggle', checked: on.joinCode, onchange: flip('joinCode') }}
 				/>
-				<SettingsRow label={k.cheers} control={{ kind: 'toggle', checked: on.cheers, onchange: flip('cheers') }} />
+				<SettingsRow
+					label={t.cheer.pickerTitle}
+					control={{ kind: 'toggle', checked: on.cheers, onchange: flip('cheers') }}
+				/>
 			</SettingsGroup>
 			<div data-region="sound">
 				<SettingsGroup flat title={k.sound}>

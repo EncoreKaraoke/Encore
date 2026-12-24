@@ -52,7 +52,7 @@ test('AT-SET-14: one page in the mock’s order, with no TV look sub-pages and n
 		en.room.behind.beat,
 		k.upNext,
 		k.joinCode,
-		k.cheers,
+		en.cheer.pickerTitle,
 		k.sound,
 		en.turn.sound.guide
 	].map((w) => text.indexOf(w));
@@ -104,7 +104,7 @@ test('AT-SET-14: each change shows in the preview at once and on the TV and anot
 	for (const [name, pill] of [
 		[k.upNext, 'next'],
 		[k.joinCode, 'qr'],
-		[k.cheers, 'cheers']
+		[en.cheer.pickerTitle, 'cheers']
 	] as const) {
 		await expect(preview(maya).locator(`[data-pill="${pill}"]`)).toHaveCount(1);
 		await toggle(maya, name).click();
