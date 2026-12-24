@@ -3,6 +3,7 @@
 import type { RoomControl, RoomView, Screen } from '$lib/contract';
 import { t } from '$lib/copy';
 import { nameOf } from './screens';
+import { lookName } from './tv-sound';
 
 export interface RoomRow {
 	id: 'tv' | 'screens' | 'crates' | 'people' | 'who' | 'turns';
@@ -37,7 +38,7 @@ export function roomRowsOf(
 			id: 'tv',
 			label: h.tvSound,
 			href: '/room/tv',
-			value: t.room.behind[room.settings.tvBehind],
+			value: lookName(room.settings.tvBehind),
 			control: 'settings'
 		},
 		{

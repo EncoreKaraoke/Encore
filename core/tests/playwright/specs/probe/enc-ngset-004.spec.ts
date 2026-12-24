@@ -49,7 +49,7 @@ test('AT-SET-14: one page in the mock’s order, with no TV look sub-pages and n
 	const at = [
 		k.size.label,
 		k.lines,
-		en.room.behind.beat,
+		k.looks.beat,
 		k.upNext,
 		k.joinCode,
 		en.cheer.pickerTitle,
@@ -60,7 +60,7 @@ test('AT-SET-14: one page in the mock’s order, with no TV look sub-pages and n
 		at.every((n, i) => n >= 0 && (i === 0 || n > at[i - 1]!)),
 		`${at}`
 	).toBe(true);
-	await expect(look(maya, en.room.behind.beat)).toBeVisible();
+	await expect(look(maya, k.looks.beat)).toBeVisible();
 	await expect(page.getByRole('link')).toHaveCount(0);
 	for (const name of [k.size.big, k.size.bigger, en.room.tvLyrics.size.huge])
 		await expect(option(maya, k.size.label, name)).toBeVisible();
@@ -87,8 +87,8 @@ test('AT-SET-14: each change shows in the preview at once and on the TV and anot
 	await open(maya);
 	await open(jo);
 
-	await look(maya, en.room.behind.one).click();
-	await expect(look(maya, en.room.behind.one)).toHaveAttribute('aria-pressed', 'true');
+	await look(maya, k.looks.one).click();
+	await expect(look(maya, k.looks.one)).toHaveAttribute('aria-pressed', 'true');
 	await expect(preview(maya)).toHaveAttribute('data-behind', 'one');
 	await expect(tv.locator('.backdrop')).toHaveAttribute('data-behind', 'one', SECOND);
 	await expect(preview(jo)).toHaveAttribute('data-behind', 'one', SECOND);
@@ -116,6 +116,22 @@ test('AT-SET-14: each change shows in the preview at once and on the TV and anot
 	expect(s.tvBehind).toBe('one');
 	expect(s.tvLyrics).toMatchObject({ size: 'huge', lines: '0' });
 	expect(s.tvOnScreen).toMatchObject({ next: 'off', qr: 'off', code: false, cheers: false });
+});
+
+test('#6172: Picture, Colour and Visualizer, in that order, each reach the TV within a second', async ({ world }) => {
+	const tv = await world.openTv();
+	const maya = await world.openPhone('Maya');
+	await open(maya);
+	const group = maya.locator(PAGE).getByRole('group', { name: en.room.behind.title });
+	await expect(group.getByRole('button')).toHaveText([k.looks.beat, k.looks.one, en.room.behind.viz]);
+	for (const [v, name] of [
+		['one', k.looks.one],
+		['viz', en.room.behind.viz],
+		['beat', k.looks.beat]
+	] as const) {
+		await look(maya, name).click();
+		await expect(tv.locator('.backdrop')).toHaveAttribute('data-behind', v, SECOND);
+	}
 });
 
 test('AT-SET-15: Guide voice edits in its row (Off / Low / Full)', async ({ world }) => {
