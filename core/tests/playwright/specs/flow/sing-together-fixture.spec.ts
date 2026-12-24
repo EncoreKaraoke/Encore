@@ -225,6 +225,6 @@ test('G-28: a cold load of a song the room has never heard of is S-03', async ({
 	const { guest } = await room.open('theo', { guest: '/search', host: '/search', tv: '/tv' });
 	const res = await guest.page.goto('/duet/no-such-song?at=theo');
 	expect(res?.status()).toBe(404);
-	await expect(guest.page.getByRole('heading', { name: "That doesn't exist" })).toBeVisible();
+	await expect(guest.page.getByRole('heading', { name: 'Nothing here', exact: true })).toBeVisible();
 	await expect(guest.page.locator(WHO)).toHaveCount(0);
 });

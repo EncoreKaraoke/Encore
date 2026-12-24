@@ -61,7 +61,9 @@ async function openError(page: Page, url = ERROR): Promise<void> {
 	await page.locator(S02).waitFor();
 }
 
-test('S-02-AT-05: "Something broke", the body and one way back; no stack, no message, no Now bar', async ({ page }) => {
+test('S-02-AT-05: "Something went wrong", the body and one way back; no stack, no message, no Now bar', async ({
+	page
+}) => {
 	await page.setViewportSize(VIEWPORTS.p390);
 	await openError(page);
 	await expect(page.locator(`${S02} h1`)).toHaveText(en.state.error.title);
@@ -72,7 +74,8 @@ test('S-02-AT-05: "Something broke", the body and one way back; no stack, no mes
 	const text = await page.locator('body').innerText();
 	expect(text).not.toMatch(/internal|Error|at .*\.(ts|js)|\/src\//);
 	await expect(page.locator('[data-region="nowbar"]')).toHaveCount(0);
-	await expect(page.getByText('Something went wrong')).toHaveCount(0);
+	// ENC-NGSH-004 (error): the title and line alone, no disc.
+	await expect(page.locator(`${S02} [data-region="moment-head"] .disc`)).toHaveCount(0);
 });
 
 test('S-02-AT-01: at 320 × 640, Back to the room is in the viewport', async ({ page }) => {

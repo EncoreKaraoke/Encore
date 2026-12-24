@@ -1,10 +1,8 @@
 <script lang="ts">
-	// S-01 (02 C16, C-MOM-02): one in-flow plate with icon and word, never inside a sheet. Lean (#3548): the word and
-	// Try again alone, the same on Join and in the line.
+	// S-01 (02 C16, C-MOM-02): one in-flow line, never inside a sheet (ENC-NGSH-004). Lean (#3548): the word and Try
+	// again alone, the same on Join and in the line.
 	import { t } from '$lib/copy';
 	import Button from '$lib/components/ui/button/button.svelte';
-	import Check from '$lib/components/enc/icons/Check.svelte';
-	import Wifi from '$lib/components/enc/icons/Wifi.svelte';
 	import { BACKOFF_MS } from '$lib/party/client';
 	import { focusPageHeading } from '$lib/components/enc/page-heading';
 	import type { Connection } from '$lib/party/store.svelte';
@@ -44,63 +42,44 @@
 	});
 </script>
 
-<!-- No live region here: the plate mounts with its words, so EncShell's StatusLine reads them (#5253). -->
+<!-- No live region here: the line mounts with its words, so EncShell's StatusLine reads them (#5253). -->
 {#if showFor === 'offline'}
 	<div
-		class="plate warn"
+		class="line warn"
 		data-region="conn-banner"
 		data-connection={connection}
 		onfocusin={focusIn}
 		onfocusout={focusOut}
 	>
-		<Wifi aria-hidden="true" />
-		<p><b>{t.state.conn.chip}</b></p>
+		<p>{t.state.conn.chip}</p>
 		<Button variant="quiet" size="mini" loading={retrying} onclick={retry}>{t.state.tryAgain}</Button>
 	</div>
 {:else if showFor === 'back'}
-	<div class="plate ok" data-region="conn-banner">
-		<Check aria-hidden="true" />
-		<p><b>{t.state.conn.connected}</b></p>
+	<div class="line ok" data-region="conn-banner">
+		<p>{t.state.conn.connected}</p>
 	</div>
 {/if}
 
 <style>
-	.plate {
+	/* ENC-NGSH-004 (room-offline, AT-SH-07): one slim line under the header, the prototype's `.bhero .strip`: the
+	   words alone, no plate, no icon. Try again stays at its end, quiet, so the line keeps its one control. */
+	.line {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--enc-space-sm);
-		padding: var(--enc-space-md);
-		border-radius: var(--enc-radius-row);
+		min-height: var(--enc-size-tap-min);
 		color: var(--enc-color-text-primary);
 		container-type: inline-size;
 	}
-	.warn {
-		background: var(--enc-color-status-warn-plate);
-		border: var(--enc-border-line) dashed var(--enc-color-status-warn-fg);
-	}
 	.ok {
-		background: var(--enc-color-status-ok-plate);
-		border: var(--enc-border-line) solid var(--enc-color-status-ok-fg);
-	}
-	.plate > :global(svg) {
-		width: var(--enc-size-icon-sm);
-		height: var(--enc-size-icon-sm);
-		flex: none;
-		margin-top: var(--enc-space-3xs);
-	}
-	.warn > :global(svg) {
-		color: var(--enc-color-status-warn-fg);
-	}
-	.ok > :global(svg) {
 		color: var(--enc-color-status-ok-fg);
 	}
-	/* The prototype's `.warnplate.conn`: the words in the body size, beside Try again. One word ("Reconnecting…") that
-	   can't wrap, so it steps down to fit the plate rather than run past it (#5223); the body size wherever it fits. */
+	/* One word ("Reconnecting…") that can't wrap, so it steps down to fit the line rather than run past it (#5223). */
 	p {
 		flex: 1;
+		min-width: 0;
 		margin: 0;
-		font-size: min(var(--enc-font-size-phone-body), 12cqi);
+		font-size: min(var(--enc-font-size-phone-small), 10cqi);
 		line-height: var(--enc-font-line-height-body);
 	}
 </style>

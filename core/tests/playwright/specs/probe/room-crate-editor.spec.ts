@@ -68,7 +68,7 @@ test.describe('previewed', () => {
 		expect((await page.request.get('/room/crates/nope')).status()).toBe(404);
 		expect((await page.request.get('/room/crates/nope/add')).status()).toBe(404);
 		await page.goto('/room/crates/nope');
-		await expect(page.getByRole('heading', { name: "That doesn't exist" })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Nothing here', exact: true })).toBeVisible();
 	});
 
 	test('C-13-AT-08, AT-01: a new empty crate shows the few-ready plate, Featured waits, Add songs is in view at 320', async ({

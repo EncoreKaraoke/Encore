@@ -154,7 +154,7 @@ test('C-SHELF-01: an empty shelf renders nothing; the error line keeps a Try aga
 	await open(page, at({}));
 	await expect(page.locator('[data-state="empty"]')).toBeEmpty();
 	const err = page.locator('[data-state="error"]');
-	await expect(err.locator('[role="status"]')).toContainText("Some ideas didn't load.");
+	await expect(err.locator('[role="status"]')).toContainText("Couldn't load · Try again");
 	await expect(err).not.toContainText('still work');
 	await err.getByRole('button', { name: 'Try again' }).focus();
 	await page.keyboard.press('Enter');

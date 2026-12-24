@@ -48,15 +48,15 @@ export const state = {
 	error: enError.error,
 	notFound: enError.notFound,
 	waking: {
-		title: 'The box is starting',
-		// Less text (owner's rule): the spinner says it keeps trying, so S-09 §8's "This page tries again by itself."
-		// is cut, pending EncoreUI's answer.
-		body: 'The party opens in a moment.',
+		// ENC-NGSH-004 (waking): the shared state's words, the page's own retry named in its line.
+		title: 'The room is waking up',
+		body: 'Give it a moment. This page refreshes by itself.',
 		sr: 'Waiting for the box'
 	},
 	// S-07 Party's over (E4)
 	ended: {
-		title: "Party's over",
+		// ENC-NGSH-004 (ended).
+		title: "That's the night",
 		saved: 'Night saved',
 		by: (name: string, me: string) => `${name} ended the night. Thanks for singing, ${me}.`,
 		byNoSongs: (name: string) => `${name} ended the night. Thanks for coming.`,
@@ -77,14 +77,21 @@ export const state = {
 	// S-08 Removed from the room
 	removed: {
 		label: 'Removed from the room',
-		title: (name: string) => `${name} took you out of the room`,
-		body: 'Your playlists are still on this phone.',
+		// ENC-NGSH-004 (removed). The line still names who did it when the removal said (S-08-AT-06, R4C-16), and reads
+		// the shot's "The host" when it didn't (a cold load).
+		title: "You're out of this room",
+		body: (name?: string) => `${name || 'The host'} removed you. Your playlists are kept.`,
+		joinAnother: 'Join another room',
+		// G-01's quiet way out (JoinView).
 		start: 'Back to the start',
 		joinAgain: 'Join again'
 	},
 	// S-10 Can't make songs
 	cantMake: {
-		title: "Can't make songs right now",
+		// ENC-NGSH-004 (cantmake). The line drops the shot's "The box is nearly full.": the maker is off when no worker
+		// is online (box.maker), not when storage fills (box.storage), so that half would be untrue here.
+		title: "Can't make new songs right now",
+		body: 'Ready songs still play.',
 		// Lean (#3548): the plate is its bold line alone; once made again, the page title says it (R5-91). While
 		// off, the title already says it, so there's no plate (#4653).
 		onTitle: 'Songs can be made again',

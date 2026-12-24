@@ -25,8 +25,8 @@ test('S-09-AT-01, AT-08, AT-14: at 320 the box is starting, in the box’s words
 }) => {
 	await open(page, '/join?at=doors&state=waking', { width: 320, height: 640 });
 	const screen = page.locator(WAKING);
-	await expect(screen.getByRole('heading', { name: 'The box is starting' })).toBeInViewport({ ratio: 1 });
-	await expect(screen.getByText('The party opens in a moment.', { exact: true })).toBeInViewport();
+	await expect(screen.getByRole('heading', { name: 'The room is waking up' })).toBeInViewport({ ratio: 1 });
+	await expect(screen.getByText('Give it a moment. This page refreshes by itself.', { exact: true })).toBeInViewport();
 	await expect(screen.getByRole('status', { name: 'Waiting for the box' })).toBeAttached();
 	const text = (await screen.innerText()).toLowerCase();
 	for (const word of ['server', 'machine', 'worker']) expect(text).not.toContain(word);
@@ -51,9 +51,9 @@ test('S-09-AT-06, AT-03: no control to tab to; focus starts on the heading; the 
 
 test('S-09-AT-13: a cold load returns the heading and paragraph in the HTML', async ({ request }) => {
 	const html = await (await request.get(`${gallery.baseURL}/join?at=doors&state=waking`)).text();
-	expect(html).toContain('The box is starting');
-	expect(html).toContain('The party opens in a moment.');
-	expect(html).not.toContain('This page tries again by itself.');
+	// ENC-NGSH-004 (waking): the shared state's words, its own retry named in the line.
+	expect(html).toContain('The room is waking up');
+	expect(html).toContain('Give it a moment. This page refreshes by itself.');
 });
 
 // #2539: a page load runs beside its layout's, so a page whose own load fails (an unknown crate, night or song is its

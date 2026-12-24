@@ -528,7 +528,11 @@
 		top: calc(100% + var(--enc-space-lg));
 		inset-inline: 0;
 		z-index: 2;
+		/* ENC-NGSH-004: S-01 is one slim line now, with no plate of its own; floating over the shelves, it keeps a
+		   raised ground so its words stay legible over the tiles. */
+		padding-inline: var(--enc-space-md) var(--enc-space-xs);
 		border-radius: var(--enc-radius-row);
+		background: var(--enc-color-surface-raised);
 		box-shadow: var(--enc-depth-toast);
 	}
 	.head > .status {

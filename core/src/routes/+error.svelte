@@ -9,9 +9,6 @@
 	import { enError } from '$lib/copy/en-error';
 	import MomentShell from '$lib/client/moment/MomentShell.svelte';
 	import { ERROR_ACTION_CLASS } from '$lib/client/moment/error-action';
-	import Alert from '$lib/components/enc/icons/Alert.svelte';
-	import Back from '$lib/components/enc/icons/Back.svelte';
-	import Search from '$lib/components/enc/icons/Search.svelte';
 
 	// The server inlines this page's styles (hooks.server.ts, `data-error-page`). This lazy import covers an error
 	// rendered on the client; it is not static because the client loads this page on every route.
@@ -72,28 +69,16 @@
 			Button's own for a link (button.svelte's `encLabel`), so it looks and reads the same. -->
 		<a data-slot="button" class={ERROR_ACTION_CLASS} href={resolve('/')} data-sveltekit-reload onclick={backToRoom}
 			><span class="grid place-items-center"
-				><span class="inline-flex items-center gap-2xs [grid-area:1/1]"><Back />{enError.backToRoom}</span></span
+				><span class="inline-flex items-center gap-2xs [grid-area:1/1]">{enError.backToRoom}</span></span
 			></a
 		>
 	{/snippet}
+	<!-- ENC-NGSH-004 (error, notfound): the title and line alone, no disc, the action under them. -->
 	<div class="room" data-error-page>
 		{#if notFound}
-			<MomentShell
-				screen="S-03"
-				icon={Search}
-				title={enError.notFound.title}
-				text={enError.notFound.body}
-				actions={actions}
-			/>
+			<MomentShell screen="S-03" title={enError.notFound.title} text={enError.notFound.body} actions={actions} />
 		{:else}
-			<MomentShell
-				screen="S-02"
-				icon={Alert}
-				tone="err"
-				title={enError.error.title}
-				text={errorBody}
-				actions={actions}
-			/>
+			<MomentShell screen="S-02" title={enError.error.title} text={errorBody} actions={actions} />
 		{/if}
 	</div>
 {/if}
