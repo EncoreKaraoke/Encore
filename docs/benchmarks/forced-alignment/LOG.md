@@ -10285,3 +10285,14 @@ untouched (the size-refusal test). On the three changed songs it reproduces arm 
 and it fires on no line the arm did not. Core-28 with it: 96.77%, 0 lines over 2 s, worst feel-my-heart L21
 −1.19 s.
 
+**Review round: tumhiho's flip was a regression.** wc-hi-tumhiho's lost line [32] was also the attempt's one
+out-of-order start. Untimed, it cleared the degrade: the attempt published words with 30 lines graded high, 10
+of them over 2 s, where main shows line sync with none high. A lost line now stays timed when it is out of order
+in a trial of the same clamp with the lost lines in, which is the document `decide` reads (`keep_ordered`).
+Judged before the clamp instead, the guard also kept never-be-alone's L0, which the clamp puts back in order,
+and core-28 went back to 1 line over 2 s. Kept through the real clamp, L4's decode pushed L5 later (2 lines left
+the 500 ms window). The shipped form untimes before the real clamp:
+- core-28: byte-identical to arm (b) on all 28 songs (96.77%, 0 lines over 2 s);
+- #6113 set: wc-hi-tumhiho back at LINE_SYNC with main's document, byte for byte; wc-rap-lookatme the only song
+  that changes against main (0 lines over 2 s). 65.59% within 500 ms, 531 lines over 2 s, the same 12 wrecks.
+
