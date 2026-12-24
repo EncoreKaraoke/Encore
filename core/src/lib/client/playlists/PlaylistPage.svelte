@@ -158,11 +158,16 @@
 			...add,
 			{ label: s.save, icon: Heart, onselect: () => openSaveSheet(song.id) },
 			{ label: t.duet.who.label, icon: Duet, onselect: () => openDuetSheet(song.id, true) },
-			{
-				label: s.artist(song.artist),
-				icon: User,
-				onselect: () => void goto(`${resolve('/search')}?q=${encodeURIComponent(song.artist)}`)
-			},
+			// A song with no artist on record has nowhere to go.
+			...(song.artist
+				? [
+						{
+							label: s.artist(song.artist),
+							icon: User,
+							onselect: () => void goto(`${resolve('/search')}?q=${encodeURIComponent(song.artist)}`)
+						}
+					]
+				: []),
 			{ label: s.report, icon: Alert, onselect: () => openReportHere(song.id), apart: true },
 			{ label: p.row.removeFromList, icon: Close, onselect: () => void remove(row.item.id), danger: true }
 		];
@@ -235,9 +240,17 @@
 		{/if}
 	</div>
 
+	<!-- The heading is there from the first frame, so arrival focuses it (#4238). -->
+	<div class="head">
+		{#if pl && one.status !== 'gone'}
+			<PlaylistMosaic songs={rows.filter((r) => !r.gone).map((r) => r.view.song)} />
+		{/if}
+		<h1 tabindex="-1">{one.status === 'gone' ? p.page.goneHeading : (pl?.name ?? '')}</h1>
+		{#if pl && one.status !== 'gone'}<p class="meta">{p.page.ready(pl.count, ready)}</p>{/if}
+	</div>
+
 	<Loading pending={!pl && one.status === 'loading'} label={t.state.loading.generic} shape="rows" count={5}>
 		{#if one.status === 'gone'}
-			<h1 tabindex="-1">{p.page.goneHeading}</h1>
 			<div class="plate" data-region="songs">
 				<h2>{p.page.goneTitle}</h2>
 				<Button variant="secondary" size="action" block href={resolve('/')}>{t.browse.back}</Button>
@@ -248,11 +261,6 @@
 				<span><Button variant="secondary" size="tap" onclick={() => void one.load()}>{t.state.tryAgain}</Button></span>
 			</div>
 		{:else}
-			<div class="head">
-				<PlaylistMosaic songs={rows.filter((r) => !r.gone).map((r) => r.view.song)} />
-				<h1 tabindex="-1">{pl.name}</h1>
-				<p class="meta">{p.page.ready(pl.count, ready)}</p>
-			</div>
 			{#if rows.length}
 				<ul class="rows" data-region="songs">
 					{#each rows as row, i (row.item.id)}
