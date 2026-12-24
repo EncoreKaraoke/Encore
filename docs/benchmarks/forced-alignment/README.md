@@ -33,7 +33,9 @@ are read over **28 songs**. Each results file names them and why in `meta.accura
 
 **A sheet timed on another master is re-clocked, not dropped.** `scripts/reclock.py` fits an offset and a scale
 from the vocal stem alone (no decode) and records the map in the song's `source.json`. rap-god's LRCLIB sheet
-runs 0.23% fast against its upload (LOG.md, "rap-god: a sheet on another clock").
+runs 0.23% fast against its upload (LOG.md, "rap-god: a sheet on another clock"). Its map is committed in
+`reclocks.json`: after a fresh truth build, `reclock.py rap-god --apply` writes it, so every host scores the
+same truth.
 
 **The harness drives the shipped code.** `scripts/e2e.py` runs the worker's own alignment over the corpus:
 

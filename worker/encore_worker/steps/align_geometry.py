@@ -430,7 +430,11 @@ class _Ladder:
                 and "band-late-kept" not in experiments
                 and self.skipped_opening(index, fixed, window, out, generated.lines)
             )
-            lost = not (unheard or late) and self.lost(fixed, window)
+            lost = (
+                not (unheard or late)
+                and self.lost(fixed, window)
+                and not _breaks_order(fixed, [out.get(line.index, line) for line in generated.lines])
+            )
             if not (unheard or late or lost):
                 continue
             if off_clock:
@@ -488,3 +492,14 @@ class _Ladder:
         is the stem's, where R4 found nothing to hear. Default: they may re-decode it. The exhibit is in
         docs/benchmarks/forced-alignment/LOG.md, "The adoption guard's exhibit"."""
         return "l1-mix-kept" in self.experiments and self.provenance.get(index) == _Source.MIX
+
+
+def _breaks_order(line: Line, lines: Sequence[Line]) -> bool:
+    """Does `line` put word starts out of order among `lines`? Untiming it would then hide the
+    incoherence that degrades its attempt to line sync (wc-hi-tumhiho [32], #6159)."""
+
+    def backwards(kept: Sequence[Line]) -> int:
+        starts = [word.start for each in sorted(kept, key=lambda each: each.index) for word in each.words]
+        return sum(1 for prev, nxt in zip(starts, starts[1:], strict=False) if nxt < prev)
+
+    return backwards(lines) > backwards([each for each in lines if each.index != line.index])

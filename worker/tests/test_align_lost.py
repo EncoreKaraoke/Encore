@@ -15,7 +15,8 @@ from typing import Any
 
 import numpy as np
 
-from encore_worker.domain.lyrics.generate import Generated, Line
+from encore_worker.domain.lyrics.generate import Generated, Line, Word
+from encore_worker.domain.lyrics.measure import measure
 from encore_worker.steps.align_geometry import _Ladder
 from encore_worker.steps.align_notes import _Source
 
@@ -33,7 +34,8 @@ def _matrix() -> Any:
 
 
 def _line(index: int, start: float, end: float) -> Line:
-    return Line(text=f"line {index}", start=start, end=end, words=(), score=0.0, index=index)
+    word = Word(word=f"line{index}", start=start, end=end, score=0.0)
+    return Line(text=f"line {index}", start=start, end=end, words=(word,), score=0.0, index=index)
 
 
 def _ladder(claim: tuple[float, float], experiments: frozenset[str] = frozenset()) -> _Ladder:
@@ -89,6 +91,18 @@ def test_a_decode_inside_its_own_merged_claim_is_not_lost() -> None:
     the heard ratio, but the decode is INSIDE the claim, so it found the line there."""
     out, doc, repairs = _repaired(_ladder((7.5, 12.0)), _line(1, 10.0, 11.5))
     assert out[1].start == 10.0 and len(doc.lines) == 3 and repairs == []
+
+
+def test_a_lost_decode_out_of_order_keeps_its_attempt_degraded() -> None:
+    """wc-hi-tumhiho [32]: the lost decode (21 s) starts after the next line (20 s). Untiming it would clear
+    the one out-of-order start that degrades the attempt to line sync, so it stays, and so does the
+    degrade."""
+    out, doc, repairs = _repaired(_ladder((5.0, 7.0)), _line(1, 21.0, 21.5))
+    assert out[1].start == 21.0 and len(doc.lines) == 3 and repairs == []
+    published = (doc.lines[0], out[1], doc.lines[2])
+    words = [{"word": w.word, "start": w.start, "end": w.end} for line in published for w in line.words]
+    report = measure({"lines": [{"words": [word]} for word in words]}, duration_sec=30.0)
+    assert report.out_of_order == 1, "the attempt still degrades to line sync, as on main"
 
 
 def test_a_decode_past_a_claim_that_is_sung_is_not_lost() -> None:

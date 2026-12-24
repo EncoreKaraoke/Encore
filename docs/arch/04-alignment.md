@@ -457,7 +457,11 @@ next line's sound. There it scores well, so it is neither stuck nor flat and not
 never-be-alone's two '(Ooh!)' echo lines published 3.9 s late that way, as the song's only lines over 2 s. Taking
 the claim's span instead was measured as the other arm. It saved one line fewer on the #6113 set and the same on
 core-28, so the honest "can't time this" ships. A decode that starts INSIDE its claim is a merged cue, not a lost
-line, and is untouched. Its control is `lost-kept` (§14). LOG.md, "A re-decode past its unsung claim".
+line, and is untouched. Nor is a decode that starts out of order with its neighbours (`_breaks_order`).
+Untiming it would clear the one out-of-order start that degrades its attempt to line sync, and the attempt would
+publish words graded high that are seconds off (wc-hi-tumhiho [32]). An untimed line leaves the document's
+`lines`, and the TV draws no `sourceLines`, so its text drops off the screen. For an unsung echo that is the
+honest result. Its control is `lost-kept` (§14). LOG.md, "A re-decode past its unsung claim".
 
 **A line with no OTHER aligned word is not re-opened at all.** The first word's onset becomes the cue's, so on a
 one-word cue — or one whose only companion is interpolated — the re-opening removes the line's last measured

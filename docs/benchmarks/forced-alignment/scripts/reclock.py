@@ -1,13 +1,12 @@
 """Re-clock a truth sheet that was timed on another master of the same recording, from the vocal stem alone.
 
-    uv run python docs/benchmarks/forced-alignment/scripts/reclock.py rap-god [--write]
+    uv run python docs/benchmarks/forced-alignment/scripts/reclock.py rap-god [--write | --apply]
 
-A sheet timed on a master a fraction of a percent faster or slower than the corpus's upload drifts across
-the song, and a correct aligner then scores badly late in it. That happened to rap-god (#6159). The map is
-affine: an OFFSET read at the song's first sung onset, where the stem leaves silence, and a SCALE about that
-anchor, chosen inside a narrow band by where the stem's energy rises at the re-clocked line starts. It reads
-no decode and no aligner output, so the truth never comes from the engine under test. LOG.md, "rap-god: a
-sheet on another clock".
+A sheet timed on a slightly faster or slower master drifts across the song, so a correct aligner scores
+badly late in it (rap-god, #6159). The map is affine: an OFFSET at the first sung onset after the stem's
+silence, and a SCALE in a narrow band, where the stem's energy rises at the re-clocked starts. It reads no
+decode, so the truth never comes from the engine under test. `--write` fits and writes it; `--apply` writes
+the map committed in reclocks.json. LOG.md, "rap-god: a sheet on another clock".
 """
 
 from __future__ import annotations
@@ -38,6 +37,8 @@ SCALE_LOW, SCALE_HIGH, SCALE_STEP = 0.998, 1.004, 0.0001
 #: Frames either side of a re-clocked start searched for the stem's rise.
 RISE_REACH = 3
 UNCLOCKED = "truth-lines.unclocked.json"
+#: The committed maps, so a fresh truth build gets the same clock without a re-fit (`--apply`).
+COMMITTED = HERE.parent / "reclocks.json"
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,14 +118,23 @@ def main(argv: list[str] | None = None) -> int:
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("song", help="a YouTube corpus slug under the bench root")
-    parser.add_argument("--write", action="store_true", help=f"write truth-lines.json, keeping {UNCLOCKED}")
+    how = parser.add_mutually_exclusive_group()
+    how.add_argument("--write", action="store_true", help=f"fit, write truth-lines.json, keep {UNCLOCKED}")
+    how.add_argument("--apply", action="store_true", help="write the map committed in reclocks.json, no fit")
     args = parser.parse_args(argv)
     directory = lib.bench_root() / args.song
     source = directory / UNCLOCKED if (directory / UNCLOCKED).is_file() else directory / "truth-lines.json"
     sheet = json.loads(source.read_text(encoding="utf-8"))
-    signal, rate = wav.read_wav_mono(str(directory / "mix" / "vocals.wav"))
     starts = [float(x["start"]) for x in sheet["lines"]]
-    clock = fit(activity.envelope(signal, rate), starts, activity.HOP_SEC)
+    clock: Clock | str
+    if args.apply:
+        known = json.loads(COMMITTED.read_text(encoding="utf-8")).get(args.song)
+        clock = f"no map committed in {COMMITTED.name}"
+        if known is not None:
+            clock = Clock(first=known["first_start"], anchor=known["anchor"], scale=known["scale"])
+    else:
+        signal, rate = wav.read_wav_mono(str(directory / "mix" / "vocals.wav"))
+        clock = fit(activity.envelope(signal, rate), starts, activity.HOP_SEC)
     if isinstance(clock, str):
         print(f"{args.song}: {clock}")
         return 1
@@ -132,7 +142,7 @@ def main(argv: list[str] | None = None) -> int:
         f"{args.song}: offset {clock.anchor - clock.first:+.2f} s, scale {clock.scale:.4f}, "
         f"last start moves {clock.at(starts[-1]) - starts[-1]:+.2f} s"
     )
-    if args.write:
+    if args.write or args.apply:
         if source.name != UNCLOCKED:
             (directory / UNCLOCKED).write_text(json.dumps(sheet, indent=1), encoding="utf-8")
         record = clock.as_json()

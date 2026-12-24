@@ -9,6 +9,7 @@ LOG.md, "rap-god: a sheet on another clock".
 from __future__ import annotations
 
 import importlib.util
+import json
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -69,6 +70,21 @@ def test_no_silence_before_the_first_line_is_no_anchor() -> None:
 def test_a_scale_outside_the_band_is_refused() -> None:
     truth = [2.0 + (t - 2.0) * 1.006 for t in SHEET]  # past the band: the fit runs to its edge
     assert isinstance(reclock.fit(_envelope(truth, 220.0), SHEET, HOP), str)
+
+
+def test_apply_writes_the_committed_map_without_a_stem(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A fresh truth build gets rap-god's committed clock back with no audio read (the #6173 review)."""
+    song = tmp_path / "rap-god"
+    song.mkdir()
+    sheet = {"lines": [{"start": 1.0, "end": 2.0, "text": "Look"}]}
+    (song / "truth-lines.json").write_text(json.dumps(sheet))
+    monkeypatch.setenv("ENCORE_BENCH_ROOT", str(tmp_path))
+    assert reclock.main(["rap-god", "--apply"]) == 0
+    written = json.loads((song / "truth-lines.json").read_text())
+    assert written["lines"] == [{"start": 1.54, "end": 2.542, "text": "Look"}]
+    assert written["reclock"]["scale"] == 1.0023 and (song / reclock.UNCLOCKED).is_file()
 
 
 def test_reclocked_lines_keep_their_text() -> None:
