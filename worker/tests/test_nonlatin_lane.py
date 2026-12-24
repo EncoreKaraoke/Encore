@@ -290,7 +290,7 @@ async def test_a_synced_only_route_declines_words_that_left_the_sheet(
     "no lyrics". More than 10% of lines that far from the sheet's own times REFUSES the sheet, since LINE_SYNC
     then published it shifted; fewer publishes."""
     stem = sung_stem(tmp_path)
-    starts = [float(s["start"]) for s in sheet(THAI_RUNS).segments]
+    starts = [float(c) for s in sheet(THAI_RUNS).segments if isinstance(c := s["start"], int | float)]
     report = TimingReport(words=6, lines=6, engine=Engine.GLOBAL, refused=None, duration_sec=9.0)
 
     def decoded(shift: Sequence[float]) -> object:
