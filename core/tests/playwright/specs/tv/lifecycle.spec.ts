@@ -71,10 +71,10 @@ test('TV-43: hidden, no frame is asked for, even when the screen refits; visible
 		expect(await rafs(tv.page)).toBe(before.raf);
 		expect((await probe(tv.page)).resyncs).toBe(before.resyncs);
 		await show(tv.page, false);
-		// TVS-34: one resync, its snapshot comes back, and the frames run again.
+		// TVS-34: one resync and its snapshot comes back. Between asks for no frame at rest (#6052: no lobby fit passes
+		// or rotations), so no new frame is counted here.
 		await expect.poll(async () => (await probe(tv.page)).resyncs).toBe(before.resyncs + 1);
 		await expect.poll(async () => (await probe(tv.page)).snapshots).toBeGreaterThan(before.snapshots);
-		await expect.poll(() => rafs(tv.page)).toBeGreaterThan(before.raf);
 		await expect(tv.root).toHaveAttribute('data-screen', 'T-02');
 	} finally {
 		await tv.close();

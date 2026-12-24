@@ -8,6 +8,7 @@
 	import NeonWord from '../signs/NeonWord.svelte';
 	import TvChip from '../chips/TvChip.svelte';
 	import TvQr from '../qr/TvQr.svelte';
+	import HeldTag from '../lobby/HeldTag.svelte';
 
 	type Turn = { who: PersonView; partner?: PersonView };
 
@@ -19,8 +20,9 @@
 		code,
 		dim = false
 	}: {
-		/** The next turn and its song; null when the line is empty. */
-		next: (Turn & { song: { title: string; artist?: string } }) | null;
+		/** The next turn and its song; null when the line is empty. `picking`: they're choosing another song (the song
+		 *  isn't shown); `held`: it waits for a maker (D-12). */
+		next: (Turn & { song: { title: string; artist?: string }; status?: 'picking' | 'held' }) | null;
 		/** The turns after it; the first two show. */
 		then?: Turn[];
 		/** How many more wait past those two. */
@@ -46,11 +48,16 @@
 					name
 				/>
 			</div>
-			<span class="sa" data-song-meta>
-				<bdi class="ti">{next.song.title}</bdi>{#if next.song.artist}<span class="sep" aria-hidden="true"></span><bdi
-						class="ar">{next.song.artist}</bdi
-					>{/if}
-			</span>
+			{#if next.status === 'picking'}
+				<span class="sa" data-song-line><em class="ti">{t.tv.line.picking}</em></span>
+			{:else}
+				<!-- A held turn's On hold is the next singer's own state, whole after the song (DL-BLD-173). -->
+				<span class="sa" data-song-line data-song-meta>
+					<bdi class="ti">{next.song.title}</bdi>{#if next.song.artist}<span class="sep" aria-hidden="true"></span><bdi
+							class="ar">{next.song.artist}</bdi
+						>{/if}{#if next.status === 'held'}<HeldTag />{/if}
+				</span>
+			{/if}
 			{#if shown.length}
 				<div class="then" role="list" aria-label={t.tv.t03.then}>
 					{#each shown as turn, i (turn.who.id)}
@@ -114,6 +121,14 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		color: var(--enc-color-text-secondary);
+	}
+	/* With On hold whole after it, the title may give way too, but only once the artist is cut to nothing. */
+	.sa:has(> :global([data-held])) .ti {
+		flex: 0 0.001 auto;
+		min-inline-size: 0;
+	}
+	.sa > :global([data-held]) {
+		margin-inline-start: 0.4em;
 	}
 	.sa .ar {
 		flex: 0 1 auto;

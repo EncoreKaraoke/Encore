@@ -275,11 +275,11 @@ for (const shape of ['dead', 'remove', 'reconnect'] as const) {
 			if (shape === 'dead') await sendPlayerCommand(alice, STALE);
 			if (shape === 'remove') await queueOp(bob, { op: 'line.remove', turnId: s2Entry });
 			if (shape === 'dead') {
-				// T-06's band names song 2's singer, and no "Up next": in this window the next song IS the skipped one.
-				// After song 2's intro (5 s): only then does it try to play, and fail.
-				const n = tv.locator('[data-region="band"][data-band="failed"]');
+				// The header's Couldn't play names song 2's singer (Singing's #6054, Between's #6052), and no "Up next": in
+				// this window the next song IS the skipped one. After song 2's intro (5 s): only then does it try to play.
+				const n = tv.locator('[data-tv-header][data-state="couldnt-play"]');
 				await n.waitFor({ timeout: 15_000 });
-				await expect(n).toContainText("Bob's song couldn't play");
+				await expect(n).toContainText("Bob's song");
 				expect(await n.innerText()).not.toContain('Up next');
 			}
 			// Done once the server has moved on and the TV's latest frame says so: the window is closed then, so no stale

@@ -141,7 +141,7 @@
 	<div class="hr" data-slot="anchor">
 		<span class="vh">{say.join(shown, here)}</span>
 		{#if qrShown}<Qr class="qm" aria-hidden="true" />{/if}
-		{#if onScreen.code}<span class="code" aria-hidden="true">{shown}</span>
+		{#if onScreen.code}<span class="code" aria-hidden="true" data-tv-code={code}>{shown}</span>
 			<span class="sep" aria-hidden="true"></span>{/if}
 		<span class="cnt" aria-hidden="true">{t.tv.whosHere.count(here)}</span>
 	</div>

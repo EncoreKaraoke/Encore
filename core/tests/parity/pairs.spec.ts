@@ -1095,6 +1095,12 @@ const TV_KNOWN: Record<string, string> = {
 	'T-06 Paused': T04_HEADER,
 	'T-06 Paused 2': T04_HEADER,
 	'T-06 Paused 3': T04_HEADER,
+	// #6052 (intended diff, next-gen tv.md §1): the room's TV between songs says these in Between's header.
+	"T-06 Couldn't play": "#6052 (intended diff): Between's header says Couldn't play; no band",
+	'T-06 Crowd': "#6052 (intended diff): Between's header says Skipped; no band",
+	'T-06 Skipped': "#6052 (intended diff): Between's header says Skipped; no band",
+	'T-16 Retrying (countdown)': '#6052 (intended diff): offline Between keeps its screen; the header says Reconnecting',
+	'T-16 Trying now': '#6052 (intended diff): offline Between keeps its screen; the header says Reconnecting',
 	"T-03 Everyone's up": 'EncoreUI-Assets#10',
 	'T-05 Crowd': 'EncoreUI-Assets#20 the prototype\'s "Priya & Mina sings first"',
 	'T-05 It failed': 'EncoreUI-Assets#22 a failed making reads "can\'t be made" (D-11, #3001)',
