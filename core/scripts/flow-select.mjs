@@ -46,7 +46,17 @@ function resolveImport(root, from, spec) {
 				? join(dirname(from), spec)
 				: null;
 	if (!base) return null;
-	for (const p of [base, `${base}.ts`, `${base}.js`, `${base}.svelte`, join(base, 'index.ts'), join(base, 'index.js')])
+	// TS's `.js` spelling of a `.ts` file (`$lib/utils.js` is utils.ts, `toggle/index.js` is index.ts).
+	const ts = base.endsWith('.js') ? [`${base.slice(0, -3)}.ts`] : [];
+	for (const p of [
+		base,
+		...ts,
+		`${base}.ts`,
+		`${base}.js`,
+		`${base}.svelte`,
+		join(base, 'index.ts'),
+		join(base, 'index.js')
+	])
 		if (existsSync(join(root, p)) && statSync(join(root, p)).isFile()) return p;
 	return null;
 }

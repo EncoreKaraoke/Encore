@@ -57,6 +57,12 @@ test('#6175: a change a page imports reaches the specs that open that page', () 
 		expect(routeReach([file], repoRoot), file).toContain(spec('13-playlists.spec.ts'));
 });
 
+// TS's `.js` spelling of a `.ts` file: `$lib/utils.js` is utils.ts, `toggle/index.js` is toggle/index.ts.
+test('#6175: a `.js`-suffixed import of a `.ts` file is followed', () => {
+	for (const file of ['src/lib/utils.ts', 'src/lib/components/ui/toggle/index.ts'])
+		expect(routeReach([file], repoRoot).length, file).toBeGreaterThan(0);
+});
+
 test('the route walk adds nothing for a change outside app code, or one no page imports', () => {
 	expect(routeReach(['docs/E2E.md', 'tests/unit/scripts/flow-select.test.ts'], repoRoot)).toEqual([]);
 	expect(routeReach(['src/routes/api/me/playlists/+server.ts'], repoRoot)).toEqual([]);
