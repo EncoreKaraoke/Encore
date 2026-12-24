@@ -30,12 +30,13 @@ test.describe('previewed', () => {
 			await expect(page.locator(NAV), `${width}`).toBeHidden();
 			await expect(back(page), `${width}`).toBeVisible();
 			await expect(title(page), `${width}`).toHaveText(en.room.hub.title);
-			await expect(page.locator('[data-region="room-hub-areas"]'), `${width}`).toBeVisible();
+			await expect(page.locator('[data-region="room-group"]'), `${width}`).toBeVisible();
 			expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}`).toBe(true);
 		}
 	});
 
-	test('ENC-WIDE-005: Back on a phone goes to the parent page given by the page (the hub’s is /you)', async ({
+	// ENC-NGSET-003: Room settings' door is Discover's gear, so its parent is Discover.
+	test('ENC-WIDE-005: Back on a phone goes to the parent page given by the page (Room settings’ is /)', async ({
 		world
 	}) => {
 		const page = await world.openPhone('Bo');
@@ -43,7 +44,7 @@ test.describe('previewed', () => {
 		await page.goto('/you');
 		await page.goto('/room');
 		await back(page).click();
-		await expect(page).toHaveURL(/\/you$/);
+		await expect(page).toHaveURL(/\/$/);
 	});
 
 	test('#5022: after a cold load, Back from the parent and the browser’s Back, Back again stays in the app', async ({
@@ -78,7 +79,7 @@ test.describe('previewed', () => {
 		await titled(/\/room$/);
 		// In: the hub's Turns row by keyboard, a client navigation.
 		await page
-			.locator('[data-region="room-hub-areas"]')
+			.locator('[data-region="room-group"]')
 			.getByRole('link', { name: /^Turns/ })
 			.focus();
 		await page.keyboard.press('Enter');
@@ -99,7 +100,7 @@ test.describe('previewed', () => {
 		// The wide canvas (AT-W-27): the hub's own rows, in the centre column.
 		await page.setViewportSize({ width: 1280, height: 800 });
 		await page
-			.locator('[data-region="room-hub-areas"]')
+			.locator('[data-region="room-group"]')
 			.getByRole('link', { name: /^Turns/ })
 			.click();
 		await titled(/\/room\/turns$/);

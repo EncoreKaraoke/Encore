@@ -15,10 +15,8 @@ const PAGE = '[data-screen="C-02"]';
 // C13's segmented control is a toggle group (`role="group"`) of radios, named by the row's label.
 const group = (page: Page, name: string) => page.locator(PAGE).getByRole('group', { name });
 const option = (page: Page, row: string, name: string) => group(page, row).getByRole('radio', { name });
-// ENC-NGSET-001: Songs in queue is a stepper (1-20, then No limit), default 10.
-const QUEUE = 'Songs in queue';
-const queueShown = (page: Page) => group(page, QUEUE).locator('output');
-const queueFewer = (page: Page) => group(page, QUEUE).getByRole('button', { name: en.room.turns.limit.fewer });
+// ENC-NGSET-003: Songs in queue moved to Room settings' Tonight group (enc-ngset-003.spec.ts covers it there).
+const GRACE = 'Skip a quiet phone after';
 /** The whole row (label, helper or its Saving… / Saved / Couldn't save, and the control). */
 const rowOf = (page: Page, name: string) =>
 	page.locator(PAGE).locator('.setr', { has: page.getByRole('group', { name }) });
@@ -68,7 +66,7 @@ async function addFromDiscover(page: Page, i: number): Promise<void> {
 }
 
 test.describe('previewed', () => {
-	test('C-02-AT-01, §5: at 320 the skip rule is in view; a new room reads Anyone · 10 · 5 min', async ({ world }) => {
+	test('C-02-AT-01, §5: at 320 the skip rule is in view; a new room reads Anyone · 5 min', async ({ world }) => {
 		const sam = await world.openPhone('Sam');
 		await sam.setViewportSize({ width: 320, height: 568 });
 		await openTurns(sam);
@@ -78,8 +76,7 @@ test.describe('previewed', () => {
 		await expect(group(sam, 'Who can skip a song')).toBeInViewport({ ratio: 1 });
 		if (process.env.TURNS_SHOTS) await sam.screenshot({ path: `${process.env.TURNS_SHOTS}/c02-title-320.png` });
 		await expect(option(sam, 'Who can skip a song', 'Anyone')).toHaveAttribute('aria-checked', 'true');
-		await expect(queueShown(sam)).toHaveText('10');
-		await expect(option(sam, 'Skip a quiet phone after', '5 min')).toHaveAttribute('aria-checked', 'true');
+		await expect(option(sam, GRACE, '5 min')).toHaveAttribute('aria-checked', 'true');
 	});
 
 	test('C-02-AT-02: quality() at p320, p390, t768 and w1280; every option at least 48 px', async ({ world }) => {
@@ -115,8 +112,6 @@ test.describe('previewed', () => {
 		for (const q of ['caroline', 'believin', 'bohemian', 'prayer']) await readySong(world, sam, q);
 		// The demo library has four songs, so the limit comes down from its default of 10 to 3.
 		expect((await sam.request.put('/api/room/settings', { data: { patch: { songsPerGuest: 3 } } })).ok()).toBe(true);
-		await openTurns(sam);
-		await expect(queueShown(sam)).toHaveText('3');
 		// Jo's song goes first and starts, so every one of Sam's picks waits (a turn on stage isn't waiting).
 		const joSaid = watchAdds(jo);
 		await addFromDiscover(jo, 0);
@@ -178,10 +173,8 @@ test.describe('previewed', () => {
 		await expect(skipRow.getByRole('status')).toHaveText('Saved');
 		await expect(option(jo, 'Who can skip a song', 'Only the singer')).toHaveAttribute('aria-checked', 'true');
 		expect((await settingsOf(sam)).whoCanSkip).toBe('singer');
-		// The other two rules write their own field only.
-		await queueFewer(sam).click();
-		await expect.poll(async () => (await settingsOf(sam)).songsPerGuest).toBe(9);
-		await option(sam, 'Skip a quiet phone after', '10 min').click();
+		// The other rule writes its own field only.
+		await option(sam, GRACE, '10 min').click();
 		await expect.poll(async () => (await settingsOf(sam)).presenceGraceMinutes).toBe(10);
 		expect((await settingsOf(sam)).whoCanSkip).toBe('singer');
 	});
@@ -217,8 +210,8 @@ test.describe('previewed', () => {
 			.first()
 			.click();
 		await expect(sam).toHaveURL(/\/room\/turns$/);
-		await queueFewer(sam).click();
-		await expect(queueShown(sam)).toHaveText('9');
+		await option(sam, GRACE, '10 min').click();
+		await expect(option(sam, GRACE, '10 min')).toHaveAttribute('aria-checked', 'true');
 		await option(sam, 'Who can skip a song', 'Only the singer').click();
 		await expect(option(sam, 'Who can skip a song', 'Only the singer')).toHaveAttribute('aria-checked', 'true');
 		await sam.goBack();
@@ -246,8 +239,6 @@ test.describe('previewed', () => {
 			for (const o of await group(sam, row).getByRole('radio').all()) await expect(o).toBeDisabled();
 			await expect(option(sam, row, picked)).toHaveAttribute('aria-checked', 'true');
 		}
-		for (const b of await group(sam, QUEUE).getByRole('button').all()) await expect(b).toBeDisabled();
-		await expect(queueShown(sam)).toHaveText('10');
 		const forced = await sam.request.put('/api/room/settings', { data: { patch: { whoCanSkip: 'singer' } } });
 		expect(forced.status()).toBe(403);
 		expect(((await forced.json()) as { code: string }).code).toBe('locked');
@@ -273,12 +264,12 @@ test.describe('previewed', () => {
 		const sam = await world.openPhone('Sam');
 		await openTurns(sam);
 		await expect(sam.locator(`${PAGE} [data-region="lock-plate"]`)).toBeVisible();
-		await expect(queueFewer(sam)).toBeDisabled();
+		await expect(option(sam, GRACE, '10 min')).toBeDisabled();
 		await alex.request.put('/api/room/host/locks', { data: { locks: [], all: false } });
 		await expect(sam.locator(`${PAGE} [data-region="lock-plate"]`)).toHaveCount(0);
-		await expect(queueFewer(sam)).toBeEnabled();
-		await queueFewer(sam).click();
-		await expect.poll(async () => (await settingsOf(sam)).songsPerGuest).toBe(9);
+		await expect(option(sam, GRACE, '10 min')).toBeEnabled();
+		await option(sam, GRACE, '10 min').click();
+		await expect.poll(async () => (await settingsOf(sam)).presenceGraceMinutes).toBe(10);
 	});
 
 	test('C-02-AT-07: offline, every option is disabled with the banner, and nothing is sent', async ({ world }) => {
@@ -290,21 +281,21 @@ test.describe('previewed', () => {
 		await expect(option(sam, 'Who can skip a song', 'Only the singer')).toBeDisabled({ timeout: 15_000 });
 		// S-01's banner is its word and Try again alone since #3676's lean copy.
 		await expect(sam.getByText(en.state.conn.chip).first()).toBeVisible();
-		for (const row of ['Who can skip a song', 'Skip a quiet phone after'])
+		for (const row of ['Who can skip a song', GRACE])
 			for (const o of await group(sam, row).getByRole('radio').all()) await expect(o).toBeDisabled();
-		for (const b of await group(sam, QUEUE).getByRole('button').all()) await expect(b).toBeDisabled();
-		await queueFewer(sam).click({ force: true });
+		await option(sam, GRACE, '10 min').click({ force: true });
 		await sam.waitForTimeout(3_000);
 		expect(sent).toEqual([]);
 		await sam.context().setOffline(false);
-		await expect(queueFewer(sam)).toBeEnabled({ timeout: 20_000 });
+		await expect(option(sam, GRACE, '10 min')).toBeEnabled({ timeout: 20_000 });
 	});
 
 	test('C-02-AT-10: Tab reaches each group; the arrow moves between options and Space saves', async ({ world }) => {
 		const sam = await world.openPhone('Sam');
 		await openTurns(sam);
-		// From the title (focused on arrival), Tab reaches the four groups in order; the lean page (#3695) keeps the
-		// quiet phone in the first card, with #5161's call wait last. The Now singing card setting went in #5305.
+		// From the title (focused on arrival), Tab reaches the three groups in order; the lean page (#3695) keeps the
+		// quiet phone in the first card, with #5161's call wait last. The Now singing card setting went in #5305, and
+		// Songs in queue moved to Room settings in ENC-NGSET-003.
 		const reached: string[] = [];
 		for (let i = 0; i < 40; i++) {
 			await sam.keyboard.press('Tab');
@@ -314,7 +305,7 @@ test.describe('previewed', () => {
 			});
 			if (name && !reached.includes(name)) reached.push(name);
 		}
-		expect(reached).toEqual(['Who can skip a song', QUEUE, 'Skip a quiet phone after', 'Wait for an answer']);
+		expect(reached).toEqual(['Who can skip a song', GRACE, 'Wait for an answer']);
 		await option(sam, 'Who can skip a song', 'Anyone').focus();
 		await sam.keyboard.press('ArrowRight');
 		await expect(option(sam, 'Who can skip a song', 'Only the singer')).toBeFocused();
@@ -326,7 +317,7 @@ test.describe('previewed', () => {
 		const sam = await world.openPhone('Sam');
 		await sam.emulateMedia({ reducedMotion: 'reduce' });
 		await openTurns(sam);
-		await queueFewer(sam).click();
+		await option(sam, GRACE, '10 min').click();
 		const ms = await sam.evaluate(() =>
 			document
 				.getAnimations()

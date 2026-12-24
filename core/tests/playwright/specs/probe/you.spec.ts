@@ -19,7 +19,8 @@ const shot = async (page: Page, name: string) => {
 };
 
 test.describe('previewed', () => {
-	test('G-29-AT-01, AT-10: at 320 Room settings is in view; the chip names you, with no Host label', async ({
+	// ENC-NGSET-003: Room settings left You; the first row (Name and colour) is the one AT-01 keeps in view.
+	test('G-29-AT-01, AT-10: at 320 the first row is in view; the chip names you, with no Host label', async ({
 		world
 	}) => {
 		const page = await world.openPhone('Sam');
@@ -27,7 +28,7 @@ test.describe('previewed', () => {
 		await page.goto('/you');
 		await expect(page.locator(`${YOU} h1`)).toHaveText(en.nav.you);
 		await expect(page.locator(`${YOU} h1`)).toBeFocused();
-		await expect(roomRow(page).getByText(en.room.hub.title)).toBeInViewport();
+		await expect(page.locator(`${YOU} .setr`).filter({ hasText: en.you.name.title }).first()).toBeInViewport();
 		const chip = page.locator(`${YOU} [data-region="me"]`);
 		await expect(chip).toContainText('Sam');
 		await expect(chip).not.toContainText(en.singer.you);
@@ -134,7 +135,6 @@ test.describe('previewed', () => {
 		await page.keyboard.press('Tab');
 		await expect(page.getByRole('link', { name: en.nav.profile, exact: true })).toBeFocused();
 		for (const label of [
-			en.room.hub.title,
 			en.you.name.title,
 			en.you.account.title,
 			en.you.nights.title,

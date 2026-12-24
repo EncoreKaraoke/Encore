@@ -957,6 +957,34 @@ for (const [k, vps] of [
 // matches wherever it did before (its 320 mark, G29_ROWS, is older).
 const ONE_SIZE = '#5848 one text size (owner ruling Dec 18): Bigger text row removed; the prototype still draws it';
 PHONE_KNOWN['G-35 Default (can buzz)'] = { p390: ONE_SIZE, p320: ONE_SIZE, t768: ONE_SIZE, w1024: ONE_SIZE };
+// ENC-NGSET-003 (intended diff): Room settings is one flat page, Tonight on top, where the prototypes draw C-01's hub
+// (host card, checklist, area list) and the H-03/H-04 checklist, H-09's row and H-10's sheet over it. You (G-29) has no
+// Room settings row, and Discover's pin (G-05) carries the gear to it. The prototypes are pinned, so the pairs differ.
+const ONE_PAGE = 'ENC-NGSET-003: Room settings is one flat page, Tonight on top; the prototype draws the old hub';
+const NO_YOU_ROW = 'ENC-NGSET-003: You has no Room settings row (the gear is its door); the prototype draws it';
+const PIN_GEAR = "ENC-NGSET-003: Discover's pin carries the Room settings gear; the prototype's has none";
+for (const [k, vps, why] of [
+	['C-01 Party on, every check ready, no host', ['p390'], ONE_PAGE],
+	['C-01 No host, 1 box problem', ['p390'], ONE_PAGE],
+	["C-01 You're the host", ['p390', 'p320'], ONE_PAGE],
+	['C-01 Alex is host, Skip locked (shared night)', ['p390', 'p320'], ONE_PAGE],
+	['C-01 Alex locked everything', ['p390', 'p320'], ONE_PAGE],
+	['C-01 Offline', ['p390'], ONE_PAGE],
+	['H-04 All ready, party on', ['p390'], ONE_PAGE],
+	['H-04 Song maker off (box)', ['p390'], ONE_PAGE],
+	['H-04 Lock everything', ['p390', 'p320'], ONE_PAGE],
+	['H-09 Confirm, 1 song waiting', ['p390', 'p320'], ONE_PAGE],
+	['H-09 Confirm, 4 waiting', ['p390', 'p320'], ONE_PAGE],
+	['H-09 Wide', ['p390', 'p320'], ONE_PAGE],
+	['H-10 Sheet, none featured', ['p390', 'p320'], ONE_PAGE],
+	['H-10 Wide', ['p390', 'p320'], ONE_PAGE],
+	['G-29 default, no host, tonight only', ['p390'], NO_YOU_ROW],
+	['G-29 someone-else-host (Alex, 1 locked)', ['p390'], NO_YOU_ROW],
+	['G-29 late phase', ['p390'], NO_YOU_ROW],
+	['G-29 packed (long names)', ['p390'], NO_YOU_ROW],
+	['G-05 Last call', ['p390', 'p320'], PIN_GEAR]
+] as const)
+	for (const vp of vps) (PHONE_KNOWN[k] ??= {})[vp] = why;
 
 /** #5852 PR 13: a part that draws differently from the prototype's wherever it shows, marked once. Each mark names
  *  the part, why, and the pairs (with their sizes) that render it where it moves the page enough to fail; a pair's
