@@ -15,6 +15,9 @@ export const wide = {
 	line: 'Line',
 	foldLine: 'Collapse Line',
 	openLine: 'Open Line',
+	/** ENC-NGW-002 (F-101): every Add's toast on the canvas, with See. */
+	added: (round: number) => `Added · round ${round}`,
+	see: 'See',
 	yours: 'Yours',
 	/** Surprise me's pick in place (AT-W-21). */
 	anotherOne: 'Another one',
