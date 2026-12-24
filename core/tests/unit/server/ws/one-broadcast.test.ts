@@ -211,7 +211,9 @@ test('a reaction sends each phone only the cheers row, and its view keeps the ne
 	const cheered = await until(() =>
 		frames.slice(at).find((f) => f.t === 'delta' && f.d?.some((x) => x.type === 'cheers'))
 	);
-	expect(cheered?.d?.map((x) => x.type)).toEqual(['cheers']);
+	// The sender's phone also gets its new recent row (NEW-01), on the same frame.
+	expect(cheered?.d?.map((x) => x.type)).toEqual(['cheers', 'me.patch']);
+	expect(cheered?.d?.find((x) => x.type === 'me.patch')).toMatchObject({ patch: { recentCheers: [{ kind: 'clap' }] } });
 	// Were the phone's view left with the old cheers, the next op's delta would carry the cheers row again.
 	const after = frames.length;
 	room.envelope(serverWs!, { t: 'cmd', opId: 'op-mv', op: { op: 'line.move', turnId: 'e5', toIndex: 0 } }, deps());
@@ -221,7 +223,7 @@ test('a reaction sends each phone only the cheers row, and its view keeps the ne
 	);
 	expect(moved).toBeDefined();
 	const deltas = frames.slice(after).filter((f) => f.t === 'delta');
-	expect(deltas.some((f) => f.d?.some((x) => x.type === 'cheers'))).toBe(false);
+	expect(deltas.some((f) => f.d?.some((x) => x.type === 'cheers' || x.type === 'me.patch'))).toBe(false);
 });
 
 test('a reaction builds no room: a change no publish carried yet waits for the next broadcast, which sends it once', async () => {
@@ -237,7 +239,7 @@ test('a reaction builds no room: a change no publish carried yet waits for the n
 	const loved = await until(() =>
 		frames.slice(at).find((f) => f.t === 'delta' && f.d?.some((x) => x.type === 'cheers'))
 	);
-	expect(loved?.d?.map((x) => x.type)).toEqual(['cheers']);
+	expect(loved?.d?.map((x) => x.type)).toEqual(['cheers', 'me.patch']);
 	const added = (f: Frame) => f.t === 'delta' && f.d?.some((x) => x.type === 'turn.upsert' && x.turn?.id === 'e6');
 	const after = frames.length;
 	room.envelope(serverWs!, { t: 'cmd', opId: 'op-mv2', op: { op: 'line.move', turnId: 'e4', toIndex: 0 } }, deps());
@@ -245,4 +247,40 @@ test('a reaction builds no room: a change no publish carried yet waits for the n
 	await until(() => frames.slice(after).find(added));
 	await Bun.sleep(100);
 	expect(frames.slice(after).filter(added).length).toBe(1);
+});
+
+test('AT-BE-09 (#5933): with Cheers on an emoji is a cheer and leads the sender’s row; with it off the op is refused', async () => {
+	const app = getApp();
+	type Seen = Omit<Frame, 'd'> & {
+		code?: string;
+		d?: { type: string; recent?: { kind: string }[]; patch?: unknown }[];
+	};
+	const at = frames.length;
+	room.envelope(
+		serverWs!,
+		{ t: 'cmd', opId: 'op-tada', op: { op: 'react', turnId: 's1', kind: 'emoji', emoji: '🎉' } },
+		deps()
+	);
+	expect((await until(() => frames.find((f) => f.opId === 'op-tada')))?.t).toBe('ack');
+	const cheered = (await until(() =>
+		frames.slice(at).find((f) => f.t === 'delta' && f.d?.some((x) => x.type === 'cheers'))
+	)) as Seen | undefined;
+	expect(cheered?.d?.find((x) => x.type === 'cheers')?.recent?.at(-1)?.kind).toBe('emoji');
+	// The earlier tests' love and clap stay behind it.
+	expect(cheered?.d?.find((x) => x.type === 'me.patch')?.patch).toEqual({
+		recentCheers: [{ kind: 'emoji', emoji: '🎉' }, { kind: 'love' }, { kind: 'clap' }]
+	});
+	// NG-073: no emoji switch of its own; the one Cheers switch refuses it.
+	app.settings.setRoom({ tvReactions: false }, app.activeRoomId);
+	try {
+		room.envelope(
+			serverWs!,
+			{ t: 'cmd', opId: 'op-tada2', op: { op: 'react', turnId: 's1', kind: 'emoji', emoji: '🎉' } },
+			deps()
+		);
+		const refused = (await until(() => frames.find((f) => f.opId === 'op-tada2'))) as Seen | undefined;
+		expect(refused).toMatchObject({ t: 'reject', code: 'forbidden' });
+	} finally {
+		app.settings.setRoom({ tvReactions: true }, app.activeRoomId);
+	}
 });

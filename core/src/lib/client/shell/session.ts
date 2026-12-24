@@ -33,6 +33,7 @@ import type { RoomNotice } from '$lib/contract/socket';
 import type { PersonRef } from '$lib/contract/roles';
 import { page } from '$app/state';
 import { openSheet } from './history.svelte';
+import { layout } from '$lib/client/layout.svelte';
 import { noteBuild, opsSettled } from './build-reload';
 import { ops, setOps } from './ops-queue';
 import { returnRedial } from './redial-on-return';
@@ -217,11 +218,12 @@ async function askSomeoneElse(): Promise<void> {
 }
 
 /** G-24 §1.1: your turn starts (D-37, sent only to its singer and joined partner). The phone buzzes and opens `/turn`
- *  from wherever it is, in this entry's place, so an open sheet or the drawer goes with it (AR-30). */
+ *  from wherever it is, in this entry's place, so an open sheet or the drawer goes with it (AR-30). On the wide
+ *  canvas the band is the turn (ENC-NGW-004): the phone buzzes and the band grows where you are. */
 function youUp(turnId: string): void {
 	if (!firstTelling(sessionStorage, turnId)) return;
 	buzzYouUp(turnId);
-	if (page.url.pathname !== '/turn') void goto(resolve('/turn'), { replaceState: true });
+	if (page.url.pathname !== '/turn' && !layout.canvas) void goto(resolve('/turn'), { replaceState: true });
 }
 
 /** D-24, S-08: someone took you out of the room, from wherever you are, `/turn` included. Who, the room's code and

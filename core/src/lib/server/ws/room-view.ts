@@ -1,6 +1,7 @@
 // What a viewer's room is: the facts every snapshot reads alike, read once per broadcast, and the room through the
 // viewer's redaction. Who is sent it, and when, stays in `room.ts`. Split from room.ts (#5852).
 
+import type { SentCheer } from '../../contract/ops';
 import type { Cheers, PhoneRoom, RoomSnapshot } from '../../contract/state';
 import type { EncoreApp } from '../app';
 import type { RoomOutbox } from '../ports/room-outbox';
@@ -38,11 +39,13 @@ export interface RoomViewRoom {
 	/** The room's broadcast, read when it is called: the ring that makes it is built after this. */
 	broadcast: () => void;
 	cheersNow: () => Cheers;
+	/** NEW-01: a singer's person's recent cheers, newest first. */
+	sentCheers: (singerId: string) => SentCheer[];
 	/** T-05's making facts per song (`room-tv.ts`), read when it is called. */
 	liveSteps: ReturnType<typeof createRoomTv>['liveSteps'];
 }
 
-export function createRoomView({ app, tv, presence, broadcast, cheersNow, liveSteps }: RoomViewRoom) {
+export function createRoomView({ app, tv, presence, broadcast, cheersNow, sentCheers, liveSteps }: RoomViewRoom) {
 	const state = app.state;
 	const roomSockets = presence.sockets;
 
@@ -101,6 +104,7 @@ export function createRoomView({ app, tv, presence, broadcast, cheersNow, liveSt
 			sungTonight: (id) => app.nights.finishedBy(id, () => app.singers.byId(id)?.personId ?? null),
 			recap: recap.recap,
 			tonight: recap.mine,
+			sentCheers,
 			cap: phoneCap(app),
 			host: hostNow(app),
 			phase: app.phases.view(),

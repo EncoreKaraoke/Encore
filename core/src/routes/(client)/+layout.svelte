@@ -209,12 +209,13 @@
 	// same entry, and Undo brings it back.
 	const partOf = (at: DrawerPart): DrawerPart => partShown(at, deckTurnId());
 	// G-23-AT-04: your turn on stage takes On deck's entry for You're up (G-24), as `turn.you-up` does from anywhere.
+	// On the canvas the band is You're up (ENC-NGW-004): the panel shows the song, and the page stays.
 	$effect(() => {
 		const onDeck = wide ? sided && layout.drawerAt === 'deck' : page.state.drawer === 'deck';
 		const n = party.now;
 		const me = party.me?.singerId;
 		if (!onDeck || !n || !me || (n.singer.singerId !== me && n.partner?.singerId !== me)) return;
-		if (wide) layout.drawerAt = 'song';
+		if (wide) return void (layout.drawerAt = 'song');
 		// This URL's own query goes along, as `/turn` handed it over (a fixture build's `?at=`).
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve()'s path plus this URL's own query
 		void goto(`${resolve('/turn')}${page.url.search}`, { replaceState: true });

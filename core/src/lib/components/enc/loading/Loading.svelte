@@ -23,7 +23,7 @@
 		groups?: number;
 		/** Tiles per shelf, or rows, or browse tiles, or settings rows. */
 		count?: number;
-		layout?: 'rail' | 'grid-one-row';
+		layout?: 'rail' | 'grid-one-row' | 'enc-rail';
 		sub?: boolean;
 		/** Defaults to the phone's own connection. */
 		offline?: boolean;

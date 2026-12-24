@@ -372,6 +372,7 @@ test('a turn that leaves the stage without ending drops its counts when the next
 	expect(app.nights.take('removed-mid-song')).toEqual({ keyChanges: 0, cheerers: new Map() });
 	expect(app.nights.take('next-turn')).toEqual({
 		keyChanges: 0,
+		cheers: 1,
 		cheerers: new Map([['fan', { by: { singerId: 'fan' }, at: T0 }]])
 	});
 });
