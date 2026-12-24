@@ -69,6 +69,19 @@ def test_a_checkpoint_whose_sha256_differs_is_refused_and_never_placed(
     assert [p.name for p in tmp_path.iterdir()] == [melband_torch.CONFIG]
 
 
+def test_a_checkpoint_already_there_with_another_sha256_is_replaced_by_the_pinned_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The zoo's unpinned downloader writes the same name, so a file being there proves nothing.
+    (tmp_path / melband_torch.CKPT).write_bytes(b"a mirror's copy")
+    asked = hub(monkeypatch)
+    melband_torch.fetch(str(tmp_path))
+    assert len(asked) == 1
+    assert (tmp_path / melband_torch.CKPT).read_bytes() == WEIGHTS
+    melband_torch.fetch(str(tmp_path))
+    assert len(asked) == 1
+
+
 def test_separating_fetches_first_then_runs_the_zoo_child_on_the_placed_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

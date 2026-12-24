@@ -58,7 +58,7 @@ export const DEFAULT_MODEL_PROFILE: ModelProfile = {
 		engine: DEFAULT_ENGINE,
 		model: DEFAULT_MODEL,
 		// Mel-Band Kim after htdemucs (#6015): 17.44 dB against 14.80, MIT weights, half roformer's time. On by
-		// default; it gives a live pick its slot (`Dispatcher.#yieldUpgrades`), and the admin can switch it off.
+		// default; it gives a live pick its slot (`Dispatcher.#giveWay`), and the admin can switch it off.
 		upgradeEngine: 'melband',
 		upgradeModel: 'melband-kim-vocal-2',
 		autoUpgrade: true,

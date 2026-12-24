@@ -204,15 +204,10 @@
 		padding: var(--enc-space-lg) 0 0;
 		background: linear-gradient(to bottom, transparent, var(--enc-phase-bg) var(--enc-space-lg));
 	}
-	/* 1.3 phones wide from breakpoint.tablet, centred; centred both ways from breakpoint.wide. */
-	@media (width > 37.5em) {
+	/* The canvas's solo page (ENC-NGW-011): one 32rem column, its padding outside it, centred both ways. */
+	@media (width >= 37.5em) {
 		.moment {
-			/* 1.3 phones of content, its padding outside them, as the prototype's `--colw`. */
-			max-width: calc(var(--enc-size-phone) * 1.3 + 2 * var(--enc-space-base));
-		}
-	}
-	@media (width >= 64em) {
-		.moment {
+			max-width: calc(32rem + 2 * var(--enc-space-base));
 			justify-content: center;
 		}
 		.actions {

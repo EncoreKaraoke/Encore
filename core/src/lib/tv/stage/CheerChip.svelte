@@ -52,10 +52,12 @@
 		inline-size: var(--enc-size-icon);
 		block-size: var(--enc-size-icon);
 	}
+	/* Sized from the icon's box, not the chip's text, so the glyph never runs into the name. */
 	.glyph {
 		place-items: center;
 		inline-size: var(--enc-size-icon);
 		block-size: var(--enc-size-icon);
+		font-size: calc(var(--enc-size-icon) * 0.8);
 		line-height: 1;
 	}
 	/* A capped name ellipsizes inside the 150 lane; the "+N" never does (T-04 §3). */

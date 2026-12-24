@@ -2176,6 +2176,7 @@ def flat_metrics(entry: Mapping[str, Any]) -> dict[str, float | None]:
 SONG_METRICS = (
     "cases",
     "published",
+    "line_sync",
     "refused",
     "error",
     "scored",

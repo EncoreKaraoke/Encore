@@ -79,6 +79,22 @@ for (const size of SIZES)
 			await page.setViewportSize(size);
 			return page;
 		}
+		// A destructive row's confirm: a sheet on the phone, asked in the row on the canvas (ENC-NGW-002); Cancel closes it.
+		async function confirmThenCancel(page: Page, c: { title: string; yes: string }) {
+			if (size.width > 600) {
+				const pair = page.locator('[data-region="confirm-pair"]');
+				await expect(pair).toContainText(c.title);
+				await expect(pair.locator('[data-confirm]')).toHaveText(c.yes);
+				await pair.locator('[data-cancel]').click();
+				await expect(pair).toHaveCount(0);
+				return;
+			}
+			const sheet = page.locator('[data-region="confirm"]');
+			await expect(sheet.getByRole('heading', { name: c.title })).toBeVisible();
+			await expect(sheet.getByRole('button', { name: c.yes })).toBeVisible();
+			await sheet.getByRole('button', { name: en.state.cancel }).click();
+			await expect(sheet).toHaveCount(0);
+		}
 
 		test('flow 15: the map → You and its doors: Name and colour, Account, Your nights, Phone settings, Help and about, Room settings', async ({
 			world
@@ -126,11 +142,7 @@ for (const size of SIZES)
 						.locator(YOU)
 						.getByRole('button', { name: new RegExp(`^${row}`) })
 						.click({ timeout: 10_000 });
-					const sheet = page.locator('[data-region="confirm"]');
-					await expect(sheet.getByRole('heading', { name: c.title })).toBeVisible();
-					await expect(sheet.getByRole('button', { name: c.yes })).toBeVisible();
-					await sheet.getByRole('button', { name: en.state.cancel }).click();
-					await expect(sheet).toHaveCount(0);
+					await confirmThenCancel(page, c);
 				}
 			});
 		});
@@ -186,11 +198,7 @@ for (const size of SIZES)
 					.locator(`${YOU} [data-row="delhist"]`)
 					.getByRole('button', { name: new RegExp(`^${en.you.home.delhist}`) });
 				await row.click({ timeout: 10_000 });
-				const sheet = page.locator('[data-region="confirm"]');
-				await expect(sheet.getByRole('heading', { name: en.confirm.delhist.title })).toBeVisible();
-				await expect(sheet.getByRole('button', { name: en.confirm.delhist.yes })).toBeVisible();
-				await sheet.getByRole('button', { name: en.state.cancel }).click();
-				await expect(sheet).toHaveCount(0);
+				await confirmThenCancel(page, en.confirm.delhist);
 			});
 		});
 

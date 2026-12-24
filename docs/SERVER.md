@@ -2197,17 +2197,20 @@ are PR 3 ([FRONTEND.md](FRONTEND.md#your-night)); the TV's come later. `src/lib/
 - **The D-35 endpoints** (ENC-API-135; G-33, G-34, G-37, G-29). Types and guards in `contract/nights.ts`, the
   shapes in `nights/history.ts`, the shared caller in `nights/http.ts`. Every one is `ApiOk`/`ApiError` (03 §1.3):
 
-  | Endpoint                     | Body         | Answer                | Auth                                      |
-  | ---------------------------- | ------------ | --------------------- | ----------------------------------------- |
-  | `GET /api/me/nights`         | —            | `ApiOk<MeNights>`     | joined (history actor)                    |
-  | `PUT /api/me/nights/keep`    | `{ keep }`   | `ApiOk<{ keep }>`     | joined (history actor)                    |
-  | `GET /api/me/nights/{id}`    | —            | `ApiOk<NightRecap>`   | joined; `404 not_found` unless it's yours |
-  | `GET /api/me/nights/tonight` | —            | `ApiOk<TonightRecap>` | joined                                    |
-  | `POST /api/room/leave`       | `{}` or none | `ApiOk<{}>`           | joined                                    |
-  | `DELETE /api/me/session`     | `{}` or none | `ApiOk<{}>`           | kept (`403 forbidden` without the device) |
-  | `DELETE /api/me/history`     | `{}` or none | `ApiOk<{ deleted }>`  | kept (`403 forbidden` without the device) |
+  | Endpoint                            | Body         | Answer                | Auth                                      |
+  | ----------------------------------- | ------------ | --------------------- | ----------------------------------------- |
+  | `GET /api/me/nights`                | —            | `ApiOk<MeNights>`     | joined (history actor)                    |
+  | `PUT /api/me/nights/keep`           | `{ keep }`   | `ApiOk<{ keep }>`     | joined (history actor)                    |
+  | `GET /api/me/nights/{id}`           | —            | `ApiOk<NightRecap>`   | joined; `404 not_found` unless it's yours |
+  | `GET /api/me/nights/tonight`        | —            | `ApiOk<TonightRecap>` | joined                                    |
+  | `GET /api/me/songs`                 | —            | `ApiOk<MeSongs>`      | joined (history actor)                    |
+  | `PUT /api/me/songs/{mediaId}/prefs` | `SongPrefs`  | `ApiOk<SongPrefs>`    | joined; `404 not_found` if not in library |
+  | `GET /api/me/stats`                 | —            | `ApiOk<MeStats>`      | joined (history actor)                    |
+  | `POST /api/room/leave`              | `{}` or none | `ApiOk<{}>`           | joined                                    |
+  | `DELETE /api/me/session`            | `{}` or none | `ApiOk<{}>`           | kept (`403 forbidden` without the device) |
+  | `DELETE /api/me/history`            | `{}` or none | `ApiOk<{ deleted }>`  | kept (`403 forbidden` without the device) |
 
-  No singer session is `401 not_joined` on every one. A body of the wrong shape is `400 bad_request`. The four
+  No singer session is `401 not_joined` on every one. A body of the wrong shape is `400 bad_request`. The five
   writes take the shared write bucket: each charges tonight's singer, and a kept phone's also charges the person
   every phone of theirs shares, so Keep me / Delete me never hands a phone a fresh one. 10, one back every 6 s,
   then `429 rate_limited` with `Retry-After`. Anything else is `500 internal`, retryable, naming no detail.
@@ -2231,6 +2234,21 @@ are PR 3 ([FRONTEND.md](FRONTEND.md#your-night)); the TV's come later. `src/lib/
   closed, or a session from another room, is `401 not_joined` (#5033).
   The phone reads them on G-33 (`/you/nights`) and G-34 (`/you/nights/[id]`); the old You pages that loaded them on
   the server went with ENC-YOU-090.
+- **Sung before and your stats** (NEW-05, NEW-06; ENC-NGBE-003/-005). Both read the rows `GET /api/me/nights`
+  lists (`keptHistory`: ended nights, sung, none with Keep off), so the three can never disagree.
+  `GET /api/me/songs` is each song you sang once, latest first, with `lastSungAt` and the `keyShift` and
+  `guideLevel` your next add of it would use. `GET /api/me/stats` is `{ songs, nights, cheers }`: sung turns,
+  distinct nights, and the cheers in people on them, the You hero's "23 songs · 6 nights · 214 cheers".
+- **Remembered key and guide** (D-37, NEW-05). `line.add` with no key or guide of its own, and Sung before, both
+  take them from `rememberedFor` (`songs/remembered.ts`): the `song_prefs` row you saved for the song, else the
+  newest finished performance's, else key 0 and the room's guide. `PUT /api/me/songs/{mediaId}/prefs` saves
+  exactly `{ keyShift, guideLevel }`: an integer within ±`MAX_KEY_SHIFT`, and `null` or a level
+  `clampGuideLevel` keeps as it is. Only a song the library holds is taken, checked before the body, so an
+  unknown id is 404 whatever is sent (XR-API-04). A row has one owner, like a playlist: a kept phone's is the
+  person's, so every phone of theirs reads it; a guest's is tonight's singer's, and Keep me moves it to the person
+  (`linkRows`). With Keep off it is still saved, under tonight's singer: setting a key is an explicit act, not the
+  history Keep governs. Delete me and the guest prune take it by foreign key, a merge moves it, and
+  the export lists it as `songSettings`, by title.
 - **Place.** `nights.place` is written when the night's row is made, and `nights.cheers_unit` is `'people'`.
   shortcut: rooms have no name (no 03 §3 item adds `rooms.name`), so `place` is null and every night reads the copy
   `you.nights.placeUnknown`, "a party". `nights_place_idx (room_id, ended_at)` is `nights_room_idx`, made once.
@@ -2620,7 +2638,9 @@ gone, and no "Saved songs" playlist is made, so a playlist exists only once some
   times) and `playlist_items` (the song's origin, `media_ref_source` and `media_ref`, a title and artist snapshot,
   a position, unique per playlist and song). Keyed on the origin, an item outlives the song's library row: it then
   shows as `gone` with its stored title and artist, `count` still includes it and `readyCount` does not.
-- **The routes.** `GET /api/me/playlists?songId=` lists yours, newest change first, each as a `PlaylistSummary`
+- **The routes.** `GET /api/me/playlists?songId=` lists yours, last used first (NEW-07, ENC-NGBE-007:
+  `last_used_at`, set when a song from the list is added to the line, from its page or by Add all; a list never used
+  sorts after, newest change first), each as a `PlaylistSummary`
   (with `containsItemId` when `songId` is given). `POST` makes one, `GET`, `PATCH` (rename) and `DELETE …/{id}` act
   on one, and `POST …/{id}/restore { undo }` undoes a delete. A name is 1–24 UTF-16 code units after trimming;
   anything else, or a malformed body, is `400 bad_request`. Every answer is the 03 §1.3 envelope.
@@ -2752,12 +2772,23 @@ shared by every admin; anything else from it is `400 bad_request`. The types are
     `q` needs 3 characters. Each hit is materialised as a `media` row, so it can be added like any song. A hit the
     library part already lists is left out, each title keeps at most 3 versions with a karaoke one first, and
     `clipped` says more existed. Every source failing is `503 offline_worker`.
+  - **Paging (NEW-04, ENC-NGBE-001):** an online answer with more to give carries `next`, an opaque cursor; the
+    same `q` with `&cursor=` returns the next page and no row of the pages before. The cursor holds each source's
+    place: YouTube Music's continuation token (each page fetched once and cached), the other sources' row offset.
+    A source that failed keeps its place, so the next page asks it again. After 4 pages, or when every source is
+    done, `next` is left out. A cursor with `part=library`, no `q`, or one that does not decode is `400`. The
+    3-versions cap and the dedupe hold within one page only.
   - More than 20 searches in 10 s from one singer is `429 rate_limited` with `Retry-After: 1`.
 - **`GET /api/songs/{mediaId}`** (G-10): the song whatever its state, `savedIn` (the caller's own playlists that hold
   it, by the song's origin), and for a song that can't be made three ready alternatives from its crate, else from the
   room-loves shelf (fewer than 3 and the field is left out). A miss while boot's `meta/` import runs is
   `503 starting` with `Retry-After: 2`, since the song may only not be back yet; after it, `404 not_found` (#3451,
   `missingSong` in `server/songs/http.ts`, which the lyrics-report route shares).
+- **Vocal range on the song (NEW-02, ENC-NGBE-010).** Song detail's `song` and the room snapshot's `songs` carry
+  `range` (`lowMidi`, `highMidi`, `p05Midi`, `p95Midi`, unshifted) when the profile measured one (`withRange`);
+  without data the field is absent and the Range row is left out. The client shifts it by the turn's key with the
+  `song-profile.ts` helpers. Search, shelves, crates and the TV leave it off to keep those lists lean; a hidden
+  Surprise's stub has no profile, so its range never reaches another singer.
 - **`GET /api/room/surprise?not=`** (G-11): one ready song, uniformly at random, not on stage, not in the line, not
   sung tonight, not banned (D-49) and not `not`. Fewer than 3 qualifying is `200` with `song: null`, an answer rather than a fault. `seed` makes the pick repeatable for the
   parity suite, and is `400` unless the build is a fixture build, `ENCORE_FIXTURES=1` is set and the caller is on loopback
@@ -3810,15 +3841,24 @@ and its `fetch` job dying 120 s later for want of a connected worker.
 - **An upgrade is queued only when a connected worker can take it (#6075).** The stems completion checks the
   hub's `held` before it queues one, so a box with no `stems:melband` worker queues none. A queued upgrade
   nothing can run would sit on a ready song, and the song log and the Library would show it as still being made.
-  A song made while no capable worker is connected keeps its first-pass stems. The Library's live flip ignores
-  Better stems, and the song log names a run of only that step "Better stems", not "Being made".
+  A song made while no capable worker is connected gets its upgrade when one connects (#6077): the completion
+  keeps the skipped upgrade, and each worker hello queues the ones it can now take, at the song's first priority.
+  They are kept in memory, so a restart before then forgets them. The Library's live flip and the admin home's
+  Being made counts ignore Better stems, and the song log names a run of only that step "Better stems".
+- **An upgrade replaces the instrumental and guide mix, never the vocals.** The song keeps the first pass's
+  `vocalsRef`, and the upgrade's own vocals file is retired. Every later re-time aligns on that stem, named on
+  the align job (`vocalsRef`): on CPU, Kim's vocals timed and transcribed worse
+  (`docs/benchmarks/stem-separation/gate-6015/README.md`).
 - **An upgrade never holds a worker a live pick could use** (`#giveWay` in `worker-dispatch.ts`). An upgrade is
   offered only to a worker with no live compute job. One that is running gives way (`YIELD`, `running →
   queued`, the attempt sealed `abandoned` and not spent) when its worker takes live work, or when a live job is
   left queued while that upgrade fills a capable, full worker. Core keeps the slot counted until the worker's
   next heartbeat says the job has stopped, which the worker sends as soon as it has; the upgrade then waits for
-  an idle worker and starts again from the retained raw audio. A pick that lands beside an upgrade still
-  stopping is sized without it (`Client.running_jobs`), so its demucs gets the whole box, not half.
+  an idle worker and starts again from the retained raw audio. It starts from zero, so each yield also holds it
+  back for a while: 2 min, then doubled per yield up to 30 min (`YIELD_BACKOFF_MS`). In a busy room it stops
+  restarting between picks, which on CPU come faster than its roughly 3x-song run, and it still finishes once
+  the room goes quiet. Starving an upgrade costs nothing a guest sees: the song plays on htdemucs. A pick
+  that lands beside an upgrade still stopping is sized without it (`Client.running_jobs`), so its demucs gets the whole box, not half.
 - **`inheritsProcess` controls the process id AND singer attribution together.** A chained step keeps the
   parent's process id so its duration folds into that process; `stems-upgrade` takes a NEW, unattributed
   process id, so background re-separation neither corrupts the end-to-end figure nor spends a singer's cap.

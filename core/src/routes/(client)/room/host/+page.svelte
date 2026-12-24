@@ -169,7 +169,7 @@
 	// The parity pairs' `?state=hand-over` and `confirm-stophost` press Hand over host and Stop being host on load, once
 	// this phone is host: opened from onMount, before the room was in, the sheet never showed.
 	pressOnLoad('hand-over', '[data-region="host-actions"] a[href]', () => view === 'you');
-	pressOnLoad('confirm-stophost', '[data-region="host-actions"] button[aria-haspopup="dialog"]', () => view === 'you');
+	pressOnLoad('confirm-stophost', '[data-region="host-actions"] button[data-ask]', () => view === 'you');
 </script>
 
 <!-- R5-59: no HOST badge in the title; the status plate says it. -->

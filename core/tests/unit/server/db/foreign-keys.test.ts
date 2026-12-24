@@ -31,7 +31,8 @@ import {
 	queueEntries,
 	roomCheckState,
 	rooms,
-	searchLog
+	searchLog,
+	songPrefs
 } from '$lib/server/db/schema';
 import { forgetPerson, keepSinger } from '$lib/server/people/keep';
 import { PeopleRepository } from '$lib/server/people/repository';
@@ -95,7 +96,9 @@ const OLD_PRUNE: Column[] = [
 	hostInvites.toSingerId,
 	hostInvites.askedBy,
 	hostAsks.singerId,
-	playbackState.pausedBy
+	playbackState.pausedBy,
+	// Newer than the EXISTS, held to the same rule: a guest's saved key and guide go with them (NEW-05).
+	songPrefs.singerId
 ];
 
 /** A valid row of each table with id `k`, naming `h` wherever a participant must be named. */
@@ -109,6 +112,7 @@ function base(t: SQLiteTable, k: string): Record<string, unknown> {
 		[nights, { id: k, roomId: R, startedAt: 1, endedAt: 2 }],
 		[nightOptOuts, { createdAt: 1 }],
 		[playlists, { id: k, name: 'x', createdAt: 1, updatedAt: 1 }],
+		[songPrefs, { mediaId: k, updatedAt: 1 }],
 		[nightDiscards, { roomId: R, nightId: 'n', singerId: 'h', why: 'history' }],
 		[lyricsReports, { id: k, mediaId: 'm', bySingerId: 'h', kind: 'timing', createdAt: 1 }],
 		[searchLog, { id: k, roomId: R, singerId: 'h', q: 'x', at: 1 }],

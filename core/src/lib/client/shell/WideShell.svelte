@@ -25,6 +25,8 @@
 	import NowInPlace from '$lib/client/wide/NowInPlace.svelte';
 	import { page } from '$app/state';
 	import Queue from '$lib/components/enc/icons/Queue.svelte';
+	import { setInCanvas } from '$lib/components/enc/canvas';
+	import { connectionBanner } from '$lib/client/state/useConnectionBanner.svelte';
 	import { closePanel, lineToPane } from './history.svelte';
 
 	interface Props {
@@ -40,6 +42,8 @@
 		children: Snippet;
 	}
 	let { tab, inert, partOf, card, line, room, deck, children }: Props = $props();
+	// ENC-NGW-002: the parts drawn in the canvas ask in place and drop their phone fallbacks (ConfirmPair).
+	setInCanvas();
 
 	const host = $derived(!!party.me?.isHost);
 	const onePane = new MediaQuery('(width < 46em)', false);
@@ -70,6 +74,9 @@
 	{#if nowv}<div class="enc-nowv" inert={inert}><NowInPlace /></div>{/if}
 	{#if !folded}<LinePane onfold={() => device.setLineFolded(true)}>{@render line()}</LinePane>{/if}
 	<div class="enc-shell-dock" data-region="nowbar" data-sided={sided || undefined}>
+		<!-- ENC-NGW-002 (AT-W-07): S-01 on the canvas is this slim line on the band's top edge, not the phone's plate. Its
+		  words are read by EncShell's StatusLine, so the line is no second live region. -->
+		{#if connectionBanner.showFor === 'offline'}<p class="conn" data-region="conn-line">{t.state.conn.chip}</p>{/if}
 		<PartyNowBar tab={tab} tabs={false} band />
 		{#if folded}
 			<button
