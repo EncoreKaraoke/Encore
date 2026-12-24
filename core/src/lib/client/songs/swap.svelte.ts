@@ -31,10 +31,12 @@ export async function startSwap(turnId: string, title: string): Promise<void> {
 }
 
 /** G-25 §6: from Song didn't play, Discover is pushed (Back returns to `/turn`), in swap mode for that turn. No
- *  toast: the plate says it (less text). */
+ *  toast: the plate says it (less text). On the wide canvas the band's Pick another is already beside Discover
+ *  (ENC-NGW-004): Discover takes this entry's place, and Cancel stays there. */
 export async function startTurnSwap(turnId: string, title: string): Promise<void> {
-	await goto(resolve('/'));
-	current = { turnId, title, fromTurn: true };
+	const canvas = layout.canvas;
+	await goto(resolve('/'), { replaceState: canvas });
+	current = { turnId, title, fromTurn: !canvas };
 }
 
 export function cancelSwap(): void {

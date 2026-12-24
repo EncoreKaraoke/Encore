@@ -17,5 +17,26 @@ export const wide = {
 	now: 'Now',
 	/** Under 64em the band's Guide is one pill; Now has the switch. */
 	guidePill: (level: string) => `Guide · ${level}`,
-	guideChange: (level: string) => `Guide: ${level}. Change`
+	guideChange: (level: string) => `Guide: ${level}. Change`,
+	/** ENC-NGW-004: the band's turn shapes (wide.md "The band is the turn"). Each is a big line and a small one. */
+	turn: {
+		/** "Purple Rain · after Zombie · ~2 min": the song playing and the wait are left out when not known. */
+		next: (title: string, live: string, min: number | null) =>
+			[title, live && `after ${live}`, min !== null && `~${min} min`].filter(Boolean).join(' · '),
+		prep: (title: string, live: string) => `Getting ${title} ready` + (live ? ` · after ${live}` : ''),
+		notYet: 'Not yet',
+		/** The count is its own node (bold), so the line comes back in parts around it. */
+		startsIn: (title: string) => `${title} · starts in `,
+		startNow: 'Start now',
+		singingLeft: (time: string) => `You · ${time} left`,
+		skip: 'Skip (ends your song)',
+		endAsk: (title: string) => `End ${title}?`,
+		stillCounts: 'It still counts',
+		keepSinging: 'Keep singing',
+		endIt: 'End it',
+		cheers: (title: string, n: number) => (n ? `${title} · ${n} ${n === 1 ? 'cheer' : 'cheers'}` : title),
+		failed: "Couldn't play",
+		keptSpot: (title: string) => `${title} · you keep your spot`,
+		sing: (title: string) => `Sing ${title}`
+	}
 } as const;

@@ -113,7 +113,9 @@ const LOOK_ALIKES: Record<string, string[]> = {
 	lower: ['turn.key.name.1', 'turn.key.name.2'],
 	higher: ['turn.key.name.6', 'turn.key.name.7'],
 	// Turning down a duet invite, and a recap card for a night you didn't sing.
-	'Not this time': ['duet.invite.no', 'you.night.card.notThisTime']
+	'Not this time': ['duet.invite.no', 'you.night.card.notThisTime'],
+	// A phase that can't start yet, and the wide band's On deck answer (wait a turn).
+	'Not yet': ['toast.phase.notYet', 'wide.turn.notYet']
 };
 
 test('#5573: a phone string repeats under two keys only where the keys say different things', () => {

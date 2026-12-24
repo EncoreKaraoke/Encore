@@ -12,6 +12,7 @@
 	import { motion, transitionEaseOut } from '$lib/design/motion';
 	import { closeSinging, dropSheet, dropSinging } from '$lib/client/shell/history.svelte';
 	import { focusOpener } from '$lib/client/shell/sheet-move';
+	import { layout } from '$lib/client/layout.svelte';
 	import { resolveTurnScreen } from './turnState';
 	import { watchSong, type AfterSong as AfterMemo, type Sung } from './afterSong';
 	import { endedMine } from './handoff';
@@ -54,12 +55,12 @@
 	});
 	// The stage moved on to a turn screen of its own (your next song's You're up, a song that didn't play): `/turn`
 	// shows it, in the overlay's entry. Nothing of yours left (Forward onto the entry after the song): the entry empties,
-	// so the page is live again.
+	// so the page is live again. On the wide canvas the band takes those shapes where you are (ENC-NGW-004).
 	$effect(() => {
 		if (!open || !party.room || singing || after) return;
 		const s = screen;
 		untrack(() => {
-			if (s === 'up' || s === 'partner' || s === 'failed' || s === 'failed-off')
+			if (!layout.canvas && (s === 'up' || s === 'partner' || s === 'failed' || s === 'failed-off'))
 				void goto(resolve('/turn'), { replaceState: true });
 			else dropSinging();
 		});
