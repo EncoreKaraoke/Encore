@@ -34,10 +34,15 @@
 
 	const narrowBack = () => (deeper ? deeper.onback() : onback());
 
+	/** The first control on screen in `root`, past its back rows (they come first only when nothing else is there). */
 	function firstControl(root: HTMLElement | undefined) {
-		return root?.querySelector<HTMLElement>(
-			'a[href], button:not(:disabled), input:not(:disabled), [role="switch"], [tabindex="0"]'
-		);
+		if (!root) return null;
+		const all = [
+			...root.querySelectorAll<HTMLElement>(
+				'a[href], button:not(:disabled), input:not(:disabled), [role="switch"], [tabindex="0"]'
+			)
+		].filter((el) => el.offsetParent !== null);
+		return all.find((el) => !el.matches('.back, .dhd')) ?? all[0] ?? null;
 	}
 
 	// Focus follows the panes: opening (or going deeper) moves it to the right side's first control; going back
