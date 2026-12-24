@@ -38,6 +38,15 @@
 	padding: 0 var(--enc-space-lg) var(--enc-space-2xl);
 	container-type: inline-size;
 }
+/* ENC-NGW-002 CentrePage (wide.md §2): 46rem, 56rem from 90em; the page's own head starts where the top band did. */
+.enc-canvas .cin.centre {
+	padding-top: var(--enc-space-lg);
+}
+@media (width >= 90em) {
+	.enc-canvas .cin.centre {
+		max-width: 56rem;
+	}
+}
 /* The top band holds search and You, so Discover's own row of them gives way (ENC-NGW-006 redraws browse). */
 .enc-canvas > .enc-shell-page [data-region='discover-pin'] {
 	display: none;

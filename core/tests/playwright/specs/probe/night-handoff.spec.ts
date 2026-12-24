@@ -62,8 +62,8 @@ test('#5147, #5150, C-07-AT-12: a skip and its Undo tell the host nothing more, 
 		await priya.goto('/line');
 		const invite = priya.locator('[data-region="duet-invite-banner"]');
 		await expect(invite).toContainText('Sam asked you to sing', { timeout: 15_000 });
-		await invite.click();
-		await priya.locator('[data-region="duet-invite"]').getByRole('button', { name: 'Sing with Sam' }).click();
+		// Wide, the Line answers the invite in place (ENC-NGW-005).
+		await invite.getByRole('button', { name: en.host.invite.accept }).click();
 		const said = priya.locator('[data-sonner-toast]', { hasText: "You're singing dont-stop-believin with Sam" });
 		await expect(said).toBeVisible();
 
