@@ -6,18 +6,7 @@ import type { RoomSnapshot, TvSnapshot } from '$lib/contract/state';
 import { qrShape } from '$lib/components/enc/qr/qr';
 import type { Media } from '$lib/contract';
 import { ROOM_CONTROLS, type RoomControl } from '$lib/contract/roles';
-import {
-	buildTvSnapshot,
-	lyricsVersionOf,
-	stageMediaOf,
-	TV_IDEAS,
-	TV_LINE,
-	tvIdeasOf,
-	tvTickerOf,
-	type TvFacts
-} from '$lib/server/tv/tv-snapshot';
-import { songOf } from '$lib/server/songs/song-of';
-import { diffTv } from '$lib/server/tv/tv-diff';
+import { buildTvSnapshot, lyricsVersionOf, stageMediaOf, TV_LINE, type TvFacts } from '$lib/server/tv/tv-snapshot';
 import { typedOrigin } from '$lib/server/public-origin';
 import { at } from '$test';
 
@@ -54,7 +43,6 @@ const FIELDS = [
 	'boxWarnings',
 	'extras',
 	'here',
-	'ideas',
 	'line',
 	'nextUp',
 	'notices',
@@ -64,7 +52,6 @@ const FIELDS = [
 	'scene',
 	'scenePayload',
 	'screen',
-	'ticker',
 	'timings'
 ];
 
@@ -125,8 +112,7 @@ describe('TvSnapshot at every party.js moment', () => {
 			...(tv.here.host ? [tv.here.host.by] : []),
 			...tv.line.turns.flatMap((t) => [t.singer, t.partner]),
 			...(tv.nextUp ? [tv.nextUp.singer, tv.nextUp.partner] : []),
-			...(tv.now ? [tv.now.singer, tv.now.partner] : []),
-			...tv.ticker.flatMap((f) => (f.key === 'newest' ? [f.by] : []))
+			...(tv.now ? [tv.now.singer, tv.now.partner] : [])
 		].filter((p): p is { singerId: string } => !!p);
 		for (const p of named) expect(tv.people[p.singerId], p.singerId).toBeDefined();
 		expect(tv.here.count).toBe(room(moment).people.filter((p) => p.here).length);
@@ -358,83 +344,6 @@ describe("No dead ends (D-11): a turn whose song can't be made", () => {
 			buildTvSnapshot(r, facts({ making: () => ({ steps: failed, failedAt: now - ago }) })).scene;
 		expect(at(1_000)).toBe('making');
 		expect(at(3_000)).toBe('lobby');
-	});
-});
-
-describe("T-02's Up for grabs (#2154)", () => {
-	const media = (id: string, artist: string) =>
-		({ id, title: `Song ${id}`, artist, durationSec: 200, stemStatus: 'ready', vocalsRef: 'v.flac' }) as Media;
-	const box = new Map(['a', 'b', 'c', 'd'].map((id) => [id, media(id, `Artist ${id}`)]));
-	const grab = (mediaId: string) => ({ mediaId, title: `Song ${mediaId}`, artist: `Artist ${mediaId}` });
-
-	test('the ideas are the songs the phones are offered, as the room`s songs; one gone from the box is left out', () => {
-		const ideas = tvIdeasOf([grab('b'), grab('gone'), grab('a')], (id) => box.get(id));
-		// #4302: each says why it is there. The pick is this room's most-sung songs, so the room loves every one.
-		const why = 'roomLoves' as const;
-		expect(ideas).toEqual([
-			{ ...songOf(box.get('b')!), why },
-			{ ...songOf(box.get('a')!), why }
-		]);
-		expect(ideas.map((s) => s.title)).toEqual(['Song b', 'Song a']);
-		// Titled as the phones show it: a file named "Artist - Title" with no artist reads as its two parts.
-		const raw = { ...media('e', ''), title: 'ABBA - Song 1', artist: undefined } as unknown as Media;
-		const [shown] = tvIdeasOf([{ mediaId: 'e', title: 'Song 1', artist: 'ABBA' }], () => raw);
-		expect([shown!.title, shown!.artist]).toEqual(['Song 1', 'ABBA']);
-		// Nothing offered (the switch off, someone queued) is none.
-		expect(tvIdeasOf(undefined, (id) => box.get(id))).toEqual([]);
-	});
-
-	test('the snapshot carries at most one group of three, none when nothing is offered, and moves in tv.ideas', () => {
-		const songs = [...box.values()].map((m) => ({ ...songOf(m), why: 'roomLoves' as const }));
-		const r = { ...room('late'), now: null };
-		const tv = buildTvSnapshot(r, facts({ ideas: songs }));
-		expect(tv.ideas.map((s) => s.id)).toEqual(['a', 'b', 'c']);
-		expect(TV_IDEAS).toBe(3);
-		const none = buildTvSnapshot(r, facts());
-		expect(none.ideas).toEqual([]);
-		expect(diffTv(none, tv)).toEqual([{ type: 'tv.ideas', ideas: tv.ideas }]);
-		expect(diffTv(tv, none)).toEqual([{ type: 'tv.ideas', ideas: [] }]);
-	});
-});
-
-describe("T-02's ticker (R4C-06, #3855)", () => {
-	const loud = {
-		turnId: 't1',
-		songId: 'valerie',
-		song: { id: 'valerie', title: 'Valerie', artist: 'Amy', signColour: 'orange' as const },
-		singer: { singerId: 'theo' },
-		cheers: 4
-	};
-	const last = { turnId: 't2', songId: 'zombie', singer: { singerId: 'jo' }, skipped: false, endedAt: '' };
-	const titles: Record<string, string> = { zombie: 'Zombie' };
-	const titleOf = (id: string) => titles[id];
-
-	test('the three true facts, in the prototype order; the newest is a bare ref', () => {
-		const who = { singerId: 'mina', firstName: 'Mina' } as { singerId: string };
-		expect(tvTickerOf(loud, who, 3, last, titleOf)).toEqual([
-			{ key: 'loudest', songId: 'valerie', title: 'Valerie', cheers: 4 },
-			{ key: 'newest', by: { singerId: 'mina' } },
-			{ key: 'last', songId: 'zombie', title: 'Zombie' }
-		]);
-	});
-
-	test('a fact with no data is left out: no cheers, one person here, a skip, an unknown song', () => {
-		const who = { singerId: 'mina' };
-		expect(tvTickerOf({ ...loud, cheers: 0 }, who, 1, { ...last, skipped: true }, titleOf)).toEqual([]);
-		expect(tvTickerOf(null, undefined, 4, { ...last, songId: 'gone' }, titleOf)).toEqual([]);
-	});
-
-	test('#5279: Newest here names the newest who has not sung tonight, and nobody once everyone has', () => {
-		const r = room('theo');
-		const named = (people: RoomSnapshot['people']) =>
-			buildTvSnapshot({ ...r, people }, facts()).ticker.flatMap((f) => (f.key === 'newest' ? [f.by.singerId] : []));
-		const here = r.people.filter((p) => p.here).sort((a, b) => b.joinedAt.localeCompare(a.joinedAt));
-		expect(here.length).toBeGreaterThan(2);
-		// Only the newest has sung: the next newest is named.
-		const sang = (id: string) => (id === here[0]!.singerId ? 1 : 0);
-		const newestSang = r.people.map((p) => ({ ...p, sungTonight: sang(p.singerId) }));
-		expect(named(newestSang)).toEqual([here[1]!.singerId]);
-		expect(named(r.people.map((p) => ({ ...p, sungTonight: 1 })))).toEqual([]);
 	});
 });
 

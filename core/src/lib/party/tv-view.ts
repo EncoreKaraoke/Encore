@@ -12,7 +12,6 @@ export type {
 	TvMaking,
 	TvOnScreenSettings,
 	TvSnapshot,
-	TvTicker,
 	TvTurn
 } from '$lib/contract';
 export type { RoomControl } from '$lib/contract/roles';

@@ -19,8 +19,6 @@ const OWN = new Set<keyof TvSnapshot>([
 	'here',
 	'now',
 	'notices',
-	'ideas',
-	'ticker',
 	'cheers',
 	'extras'
 ]);
@@ -39,12 +37,6 @@ export function diffTv(prev: TvSnapshot, next: TvSnapshot): TvDelta[] {
 	if (!same(prev.cheers, next.cheers)) d.push({ type: 'cheers', ...(next.cheers ?? NO_CHEERS) });
 	if (!same(stage(prev.now), stage(next.now)) || jumped(prev.now, next.now)) d.push({ type: 'tv.now', now: next.now });
 	if (!same(prev.notices, next.notices)) d.push({ type: 'tv.notice', notices: next.notices });
-	// Only the parts that moved.
-	const ideas = {
-		...(!same(prev.ideas, next.ideas) && { ideas: next.ideas }),
-		...(!same(prev.ticker, next.ticker) && { ticker: next.ticker })
-	};
-	if (Object.keys(ideas).length) d.push({ type: 'tv.ideas', ...ideas });
 	// The TV look reaches the TV as the phones hear it (D-44); a settings change alone moves no `tv.patch`.
 	if (!same(prev.room.settings, next.room.settings))
 		d.push({ type: 'room.patch', patch: { settings: next.room.settings } });

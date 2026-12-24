@@ -36,10 +36,6 @@ const def = (
 export const TV_EXTRA_DEFS: readonly TvExtraDef[] = [
 	def('beat-visualizer', 'beatVisualizer', { maxLayers: 1, maxAnimations: 0, frameMsP95: 16, heapMb: 6 }),
 	def('glow-flicker', 'glowFlicker', { maxLayers: 2, maxAnimations: 2, frameMsP95: 16, heapMb: 1 }),
-	// Unlisted since #6055: TvReacts replaced the cheer lane both drew on (cheers.md §2). Their keys stay, so a stored
-	// switch still reads.
-	def('dense-cheers', 'denseCheers', { maxLayers: 1, maxAnimations: 2, frameMsP95: 16, heapMb: 2 }, { listed: false }),
-	def('hype-meter', 'hypeMeter', { maxLayers: 1, maxAnimations: 0, frameMsP95: 16, heapMb: 1 }, { listed: false }),
 	def('phase-crossfade', 'phaseCrossfade', { maxLayers: 1, maxAnimations: 1, frameMsP95: 16, heapMb: 8 }),
 	def(
 		'music-video-bg',

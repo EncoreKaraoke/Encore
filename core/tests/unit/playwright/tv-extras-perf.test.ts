@@ -62,14 +62,14 @@ test('seeded: a render path with no trace, or a trace off its §8.1 screen, fail
 		mkdirSync(dirname(join(root, path)), { recursive: true });
 		writeFileSync(join(root, path), body);
 	};
-	write('tv-budgets.json', JSON.stringify({ extrasOn: { 'hype-meter': ['T-04'] } }));
+	write('tv-budgets.json', JSON.stringify({ extrasOn: { 'beat-visualizer': ['T-04'] } }));
 	write(
 		'src/lib/tv/extras-load.ts',
-		"const PATHS = {\n\t'hype-meter': () => import('./extras/hype-meter/Meter.svelte')\n};"
+		"const PATHS = {\n\t'beat-visualizer': () => import('./extras/beat-visualizer/Meter.svelte')\n};"
 	);
-	expect(missing(root)).toEqual([`hype-meter: no trace at ${TRACES}/hype-meter.perf.ts (QA-21)`]);
-	write(`${TRACES}/hype-meter.perf.ts`, "for (const rate of TV_RATES) page.goto('/tv?extras=hype-meter');");
-	expect(missing(root)).toEqual(['hype-meter: no trace on T-04, which 04 §8.1 lists it for']);
+	expect(missing(root)).toEqual([`beat-visualizer: no trace at ${TRACES}/beat-visualizer.perf.ts (QA-21)`]);
+	write(`${TRACES}/beat-visualizer.perf.ts`, "for (const rate of TV_RATES) page.goto('/tv?extras=beat-visualizer');");
+	expect(missing(root)).toEqual(['beat-visualizer: no trace on T-04, which 04 §8.1 lists it for']);
 });
 
 test('extra traces never relax the base budgets; the base T-04 trace stays', () => {

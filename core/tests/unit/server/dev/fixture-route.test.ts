@@ -376,9 +376,9 @@ describe('TVS-40 stress overrides', () => {
 		const extras = (v: string) => buildFixture(req({ at: 'theo', overrides: { extras: v } }), T).tv.extras;
 		expect(Object.values(extras('all')!).every(Boolean)).toBe(true);
 		expect(Object.values(extras('none')!).some(Boolean)).toBe(false);
-		expect(extras('beat-visualizer,dense-cheers')).toMatchObject({
+		expect(extras('beat-visualizer,phase-crossfade')).toMatchObject({
 			'beat-visualizer': true,
-			'dense-cheers': true,
+			'phase-crossfade': true,
 			'glow-flicker': false
 		});
 		expect(buildFixture(req({ at: 'theo' }), T).tv.extras).toBeUndefined();

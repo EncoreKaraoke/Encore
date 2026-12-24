@@ -9,21 +9,16 @@ import {
 	guidePath,
 	playbackRef,
 	type Media,
-	type PersonRef,
-	type UpForGrabsSong
+	type PersonRef
 } from '../../contract';
 import type {
-	RecapTotals,
 	RoomSnapshot,
 	Slot,
 	Turn,
-	TvIdea,
-	TvLastSong,
 	TvMaking,
 	TvNotice,
 	TvScreenState,
 	TvSnapshot,
-	TvTicker,
 	TvTimings,
 	TvTurn
 } from '../../contract/state';
@@ -35,7 +30,6 @@ import { isUnreachableJoinOrigin } from '../loopback';
 // facade would load op-store's bun:sqlite with it.
 import { firstNameOf } from '../realtime/room-snapshot';
 import { lyricsUrlOf } from '../realtime/room-turns';
-import { songOf } from '../songs/song-of';
 import { scene, scenePayload, type PayloadFacts, type SceneInput } from './scene';
 import { makingTurnOf, type MakingFacts } from './making';
 import { playableMadeKey } from '../media/made-keys';
@@ -52,8 +46,6 @@ export const TV_TIMINGS: TvTimings = {
 export const TV_LINE = 6;
 /** Who's here: the 8 newest arrivals (04 §3). */
 export const TV_NEWEST = 8;
-/** Up for grabs: one of T-02's groups of three (`groupsOf`), as many as the phones are offered (`GRABS_SHOWN`). */
-export const TV_IDEAS = 3;
 
 export interface StageMedia {
 	stemsUrl: string;
@@ -88,8 +80,6 @@ export interface TvFacts {
 	named?: (singerId: string) => { displayName: string; slot: Slot } | undefined;
 	/** The server-held notices still live, newest first (`tv-notices.ts`). */
 	notices?: TvNotice[];
-	/** T-02's Up for grabs: the songs the room is offered while nobody's queued (`media/up-for-grabs.ts`); absent is none. */
-	ideas?: TvIdea[];
 	/** D-48: the TV extras this screen renders, the effective map only (AR-47). */
 	extras?: TvSnapshot['extras'];
 	/** Scene facts today's room does not hold yet; each defaults to its "not built" value. */
@@ -124,34 +114,6 @@ export function stageMediaOf(m: Media | undefined, bakedKey = 0): StageMedia {
 		lyricsUrl: lyricsUrlOf(m) ?? '',
 		...(m?.lyricsRef && { lyricsVersion: lyricsVersionOf(m) })
 	};
-}
-
-/** T-02's ticker (R4C-06, #3855; the prototype's `ticker()`): the loudest song so far, the newest person in (with
- *  more than one here) and the last song unless it was skipped. Only true facts: one with no data is left out. */
-export function tvTickerOf(
-	loud: RecapTotals['loud'],
-	newest: PersonRef | undefined,
-	hereCount: number,
-	last: TvLastSong | undefined,
-	titleOf: (songId: string) => string | undefined
-): TvTicker[] {
-	const out: TvTicker[] = [];
-	if (loud?.cheers) out.push({ key: 'loudest', songId: loud.songId, title: loud.song.title, cheers: loud.cheers });
-	// Only the ref: `newest` may be the room's whole person, which the TV is never sent.
-	if (newest && hereCount > 1) out.push({ key: 'newest', by: { singerId: newest.singerId } });
-	const lastTitle = last && !last.skipped ? titleOf(last.songId) : undefined;
-	if (last && lastTitle) out.push({ key: 'last', songId: last.songId, title: lastTitle });
-	return out;
-}
-
-/** T-02's Up for grabs: the songs the phones' `queue:sync` offers (`grabsSource`, so the same pick), as the TV's
- *  songs, titled as the phones show them (`songDisplay`). A song gone from the catalog since the pick is left out.
- *  The pick is the songs this room has sung most, so each says the room loves it (#4302). */
-export function tvIdeasOf(grabs: UpForGrabsSong[] | undefined, media: (id: string) => Media | undefined): TvIdea[] {
-	return (grabs ?? []).flatMap((g) => {
-		const m = media(g.mediaId);
-		return m ? [{ ...songOf(m), title: g.title, artist: g.artist, why: 'roomLoves' as const }] : [];
-	});
 }
 
 /** D-47: where the TV reads a turn's `LyricDoc` (routes/api/tv/turns/[turnId]/lyrics). `v`, the words' version, makes a
@@ -366,16 +328,6 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 					}
 				: null,
 		nextUp,
-		ideas: (facts.ideas ?? []).slice(0, TV_IDEAS),
-		ticker: tvTickerOf(
-			room.recap?.loud ?? null,
-			// #5279: "Newest here" invites someone in, so never one who has sung tonight; none such among the
-			// `TV_NEWEST` newest arrivals, no item, even if an earlier arrival hasn't sung.
-			newest.find((p) => p.sungTonight === 0),
-			here.length,
-			payload.scene === 'lobby' ? payload.last : undefined,
-			(id) => songOf(id)?.title
-		),
 		notices: facts.notices ?? [],
 		// Always a list: a fixture room may carry none (D-32), and T-02 reads it whole.
 		boxWarnings: r.boxWarnings ?? [],

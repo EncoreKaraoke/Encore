@@ -36,8 +36,8 @@ describe('TV extras on the feed (D-48, ENC-TVX-005)', () => {
 	});
 
 	test('a change is one tv.extras delta with the whole map, and applying it gives the next screen', () => {
-		const prev = tv('theo', { extras: { 'beat-visualizer': false, 'dense-cheers': false } });
-		const next = tv('theo', { extras: { 'beat-visualizer': true, 'dense-cheers': false } });
+		const prev = tv('theo', { extras: { 'beat-visualizer': false, 'glow-flicker': false } });
+		const next = tv('theo', { extras: { 'beat-visualizer': true, 'glow-flicker': false } });
 		const d = diffTv(prev, next);
 		expect(d).toEqual([{ type: 'tv.extras', extras: next.extras }]);
 		expect(apply(prev, d)).toEqual(next);

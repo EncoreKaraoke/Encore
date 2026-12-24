@@ -5,11 +5,11 @@ import type { RoomSnapshot, TvSnapshot } from '../../contract/state';
 import type { EncoreApp } from '../app';
 import { guarded } from '../guarded';
 import { leadInEndsAt, waitingTurnOf } from '../realtime';
-import { FIXTURE_STAGE_AUDIO, FIXTURE_STAGE_AUDIO_MADE, fixtureIdeasOf, type FixtureTvFacts } from '../fixture-tv';
+import { FIXTURE_STAGE_AUDIO, FIXTURE_STAGE_AUDIO_MADE, type FixtureTvFacts } from '../fixture-tv';
 import { liveJoinOrigin, typedOrigin } from '../public-origin';
 import { tvExtrasOf } from '../tv-extras';
 import { makingFactsOf, type MakingFacts } from '../tv/making';
-import { buildTvSnapshot, previousCodeOf, stageMediaOf, tvIdeasOf } from '../tv/tv-snapshot';
+import { buildTvSnapshot, previousCodeOf, stageMediaOf } from '../tv/tv-snapshot';
 import type { createTvNotices } from '../tv/tv-notices';
 import type { Ws } from './socket-data';
 import type { TvChannel } from './tv';
@@ -99,9 +99,6 @@ export function createRoomTv({ app, tv, tvNotices, broadcast }: RoomTvDeps) {
 			screen,
 			// D-48: the box's extras for this screen; a fixture room's `?extras=` stands in for them (AR-49).
 			extras: tvExtrasOf(app).effectiveFor(screen.id, fixture?.extras),
-			// T-02's Up for grabs, the room's own pick; a fixture room's songs aren't the box's, so it offers its own
-			// (#3855: every fixture lobby has ideas to review, as a live room does).
-			ideas: fixture ? fixtureIdeasOf(room) : tvIdeasOf(app.upForGrabs?.(), (id) => app.mediaById.get(id)),
 			// D-47: the T-07 scene mirrors a blocked sound on the room's TV only; a copy is muted anyway.
 			scene: {
 				audioBlocked: tv.seated(ws) && screen.audioBlocked,

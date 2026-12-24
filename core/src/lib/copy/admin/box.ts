@@ -167,16 +167,6 @@ export const tvExtras = {
 			what: 'Neon that breathes on plates, chips and rings.',
 			fallback: 'the same glow, held steady at full strength'
 		},
-		denseCheers: {
-			label: 'Dense cheers',
-			what: 'A fountain of cheers, up to six names at once.',
-			fallback: 'one cheer at a time, the rest added as +N'
-		},
-		hypeMeter: {
-			label: 'Hype meter',
-			what: 'A meter beside the cheers, and a flare when the room goes wild.',
-			fallback: 'the cheer lane alone'
-		},
 		phaseCrossfade: {
 			label: 'Phase crossfade',
 			what: "The night's background fades over 8 seconds when the phase turns.",
