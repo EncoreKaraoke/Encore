@@ -61,6 +61,26 @@ test('AT-W-09: the song or ⌃ grows Now in place; the Line stays and the route 
 	expect(new URL(page.url()).pathname).toBe('/');
 });
 
+// The fixture's song on stage carries the prototype's range, G#3–C5 (ENC-NGW-012).
+test('AT-W-33: from 73.75em the band shows Range with its mini bar and opens Now; under it, no Range', async ({
+	world
+}) => {
+	const page = await world.openPhone('Sam');
+	await open(page, 1180, 820);
+	const range = page.locator(BAND).getByRole('button', { name: 'Range G#3 to C5. Open Now' });
+	await expect(range).toBeVisible();
+	await expect(range).toHaveText('G#3–C5');
+	await expect(range.locator('.mbar i')).toBeVisible();
+	await range.click();
+	await expect(page.locator(NOWV)).toBeVisible();
+	await page.goBack();
+	await expect(page.locator(BAND)).toBeVisible();
+	await page.setViewportSize({ width: 1179, height: 820 });
+	await expect(range).toBeHidden();
+	await page.setViewportSize({ width: 820, height: 1180 });
+	await expect(page.locator('[data-band-range]')).toHaveCount(0);
+});
+
 // Committed baselines, checked against r6 `spot-rest`, `spot-now` and `spot-now-restart` in the PR that changes them.
 // The progress lines and the time left move with the song, so they are masked.
 test('the band (one row at 1180, two at 820) and Now in place match their baselines', async ({ world }) => {

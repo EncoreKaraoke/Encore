@@ -16,6 +16,8 @@
 	import { pill } from '$lib/client/nowbar/pill';
 	import type { NowPillProps } from '$lib/client/nowbar/NowPill.svelte';
 	import NowSound from '$lib/client/now/NowSound.svelte';
+	import RangeMeter from '$lib/client/now/RangeMeter.svelte';
+	import { rangeMeter } from '$lib/client/now/range';
 	import CheerButton from '$lib/client/cheer/CheerButton.svelte';
 	import { useCheerCooldown } from '$lib/client/cheer/useCheerCooldown.svelte';
 	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
@@ -113,6 +115,8 @@
 		});
 	const lock = $derived(lockViewOf(party.room?.host ?? null, (id) => party.personView(id), party.serverNow()));
 	const playback = $derived(cap('playback'));
+	// NEW-02: the live song's range at the key the room set; shown from 73.75em (CSS), absent with no data.
+	const range = $derived(party.now ? rangeMeter(party.songs.get(party.now.songId)?.range, party.now.keyShift) : null);
 
 	const cooldown = useCheerCooldown();
 	let said = $state('');
@@ -174,6 +178,15 @@
 				</button>
 			{/if}
 			{@render sound()}
+			{#if range && !two}
+				<button
+					type="button"
+					class="brng"
+					data-band-range
+					aria-label={t.wide.rangeOpen(range.low, range.high)}
+					onclick={openNowInPlace}><RangeMeter m={range} /></button
+				>
+			{/if}
 			{#if v.action === 'clap'}
 				<span class="clap"><CheerButton name={v.singer} resting={cooldown.resting} onclick={clap} /></span>
 				<p class="vh" role="status">{said}</p>
@@ -268,6 +281,30 @@
 	.round :global(svg) {
 		width: var(--enc-size-icon-sm);
 		height: var(--enc-size-icon-sm);
+	}
+	/* r6 `.brng`: Range's mini bar and readout, from 73.75em only (wide.md §2); under it Range is on Now alone. */
+	.brng {
+		appearance: none;
+		display: none;
+		align-items: center;
+		gap: var(--enc-space-xs);
+		min-height: var(--enc-size-tap);
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		font-size: var(--enc-font-size-phone-small);
+		cursor: pointer;
+	}
+	.brng :global(.mbar) {
+		flex: none;
+		width: 3.5rem;
+	}
+	@media (width >= 73.75em) {
+		.brng {
+			display: inline-flex;
+		}
 	}
 	/* Two rows under 64em: the song and ⌃, then Pause · Key · Guide · Clap across. */
 	.two {
