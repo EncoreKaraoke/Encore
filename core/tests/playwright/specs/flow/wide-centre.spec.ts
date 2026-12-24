@@ -81,7 +81,8 @@ test('AT-W-06: an Add says "Added · round N · See" above the band, and See ope
 	await expect(shown).toBeVisible({ timeout: 10_000 });
 	await toast(sam).getByRole('button', { name: en.wide.see, exact: true }).click();
 	const view = sam.locator('[data-region="line-pane"] [role="group"]');
-	await expect(view.getByRole('button', { name: en.line.mine(1) })).toHaveAttribute('aria-pressed', 'true');
+	// The wide Line's switch reads "Mine 1" (ENC-NGW-005), not the phone's "Mine (1)".
+	await expect(view.getByRole('button', { name: `${en.wide.mine} 1` })).toHaveAttribute('aria-pressed', 'true');
 	await worker.stop();
 });
 

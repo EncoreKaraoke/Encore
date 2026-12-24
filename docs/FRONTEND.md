@@ -1628,6 +1628,11 @@ wide.md's r6 shots.
   Now's own block (`PartyNowCard page ask`): Restart asks under the transport first, then Report lyrics. A sheet opened
   over it keeps `nowv`, as one over Singing keeps `singing`. With the band at rest, the side panel's way in is a
   drawer entry (a cold `/now`, or a phone drawer widened).
+- **Room in the centre** (ENC-NGW-009, AT-W-26, `wide/RoomView.svelte`): the top band's Room is a link to
+  `/room/here`, a centre page ("Room" and Back) with the code, "<room> · N here", the join QR and Share link (the
+  share sheet, else the clipboard), who's here (People merges in: each row opens the person; no People rail), then
+  Room settings. The QR and join address are only for a phone in the room (`joinOrigin` from the `(client)` layout).
+  The phone's Room is still its sheet; `/room/here` loaded on a phone is the same view as a pushed page.
 - **Solo pages** (ENC-NGW-011): join, the night ended, removed, waking, Can't make songs, error and not found never
   draw the canvas. On it, `MomentShell`, the join columns and `CantMake` are one 32rem column centred both ways, and
   Can't make songs covers the band too. `flow/wide-solo.spec.ts` holds their baselines at both shot sizes. Log in
