@@ -1044,6 +1044,10 @@ const partMarked = (key: string) => PART_MARKS.some(({ runs }) => runs.some(([k]
 const T04_HEADER =
 	'#6054 (intended diff): the one-header T-04, DL-BLD-331; no bottom band or Next up row; solo dim lines in ' +
 	'text.secondary (DL-BLD-332, TV-77)';
+/** #6052 (intended diff), every T-02 pair: Between is the one header over "Who's next?" or the next name, Song ·
+ *  Artist and Then, beside the QR (DL-BLD-331); no roster, line card, ideas, join card or open-call card. */
+const T02_BETWEEN =
+	"#6052 (intended diff): T-02 is Between, DL-BLD-331; no Who's here, line card, Up for grabs or join card";
 /** Pairs that differ today, each with the issue that owns the fix: expected to fail (`test.fail`), so a fix that
  *  makes one pass fails the run until its line goes. */
 const TV_KNOWN: Record<string, string> = {
@@ -1085,18 +1089,12 @@ const TV_KNOWN: Record<string, string> = {
 	'T-06 Paused': T04_HEADER,
 	'T-06 Paused 2': T04_HEADER,
 	'T-06 Paused 3': T04_HEADER,
-	// #4458's ruling: a room notice that repeats the host chip (host, a lock it lists) leaves Who's here; the
-	// prototype's #T-02/notice still draws them. t02-lobby.spec.ts pins the app's side.
-	'T-02 Room notices': "#4458: a notice the host chip already says leaves Who's here; the prototype draws it",
-	// At theo the people carry C-10's join times (Ruth 20:58), which the TV prototype's Who's here order disagrees with.
-	'T-02 Up for grabs (empty)': "EncoreUI-Assets#10 theo's join times",
-	'T-02 Open duet': 'EncoreUI-Assets#10',
-	'T-02 Someone joins': 'EncoreUI-Assets#10',
-	'T-02 Songs on hold': 'EncoreUI-Assets#10',
-	'T-02 Box nearly full': 'EncoreUI-Assets#10',
-	'T-02 Warm-up': 'EncoreUI-Assets#10',
-	'T-02 After a skip': 'EncoreUI-Assets#10',
-	'T-02 Picking another song': 'EncoreUI-Assets#10',
+	// #6052 (intended diff, next-gen tv.md §1): the room's TV between songs says these in Between's header.
+	"T-06 Couldn't play": "#6052 (intended diff): Between's header says Couldn't play; no band",
+	'T-06 Crowd': "#6052 (intended diff): Between's header says Skipped; no band",
+	'T-06 Skipped': "#6052 (intended diff): Between's header says Skipped; no band",
+	'T-16 Retrying (countdown)': '#6052 (intended diff): offline Between keeps its screen; the header says Reconnecting',
+	'T-16 Trying now': '#6052 (intended diff): offline Between keeps its screen; the header says Reconnecting',
 	"T-03 Everyone's up": 'EncoreUI-Assets#10',
 	'T-05 Crowd': 'EncoreUI-Assets#20 the prototype\'s "Priya & Mina sings first"',
 	'T-05 It failed': 'EncoreUI-Assets#22 a failed making reads "can\'t be made" (D-11, #3001)',
@@ -1691,7 +1689,7 @@ function marksOf(pair: Pair, part: ReturnType<typeof partOf>, { vp, panel }: Run
 	const partKnown = vp.startsWith('p') ? part?.known?.[pair.name] : undefined;
 	const axisKnown = axis ? (AXIS_KNOWN[`${key}${axis} @${vp}`] ?? AXIS_KNOWN[`${key}${axis}`]) : undefined;
 	const known = pair.screen.startsWith('T-')
-		? TV_KNOWN[key]
+		? (TV_KNOWN[key] ?? (pair.screen === 'T-02' ? T02_BETWEEN : undefined))
 		: axisKnown
 			? axisKnown.app
 				? undefined

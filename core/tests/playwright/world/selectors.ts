@@ -112,8 +112,8 @@ export const SEL = {
 	tvScene: 'main.scene[data-screen]',
 	tvStage: 'main.scene[data-screen="T-04"]',
 	tvLobby: 'main.scene[data-screen="T-02"]',
-	/** T-02's Who's here row: its label and count say how many are here (to 8 people as bubbles). */
-	tvWhosHere: '[data-whos-here]',
+	/** Between's (T-02's) "n here" in the header's anchor: how many are here (#6052: no roster on the TV). */
+	tvWhosHere: 'main.scene[data-screen="T-02"] [data-tv-header] [data-slot="anchor"] .cnt',
 	/** The join QR (qr/TvQr.svelte): T-02's corner, T-03's and T-05's too. */
 	tvQr: '[data-tv-root] svg.qr',
 	/** T-03's sign: who sings next. A singer's turn is the You're up splash's name (#6053); a room song keeps the column. */

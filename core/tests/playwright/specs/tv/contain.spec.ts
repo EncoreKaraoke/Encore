@@ -14,7 +14,6 @@ const REGIONS: [name: string, selector: string][] = [
 	// The band itself, not the scene root, which carries `data-band` too while one shows.
 	['notice band', '[data-region="band"]'],
 	['cheer layer', '[data-damage-exempt="cheer-lane"]'],
-	["Who's here row", '[data-whos-here] .row[role="group"]'],
 	// The up-next column is the line card: T-13's column lets the card overflow it, so only the card is contained.
 	['line card', '[data-line-card]'],
 	['idea card', '[data-idea]'],
@@ -64,13 +63,13 @@ test('containment: layout paint, strict and content pass; a band without them fa
 	]);
 });
 
-// T-02, the lobby, is not in TV_SCREENS yet, and it is the one screen with the Who's here row.
+// T-02, Between, is not in TV_SCREENS yet: its header and its QR plate (#6052: no roster, no line card).
 for (const at of ['crowd3', 'crowd20'] as const)
-	test(`T-02 at ${at}: contain, Who's here row included`, async ({ room }) => {
+	test(`T-02 at ${at}: contain`, async ({ room }) => {
 		const { tv } = await room.open(at, { guest: '/', host: '/', tv: `/tv?ui=next&at=${at}` });
 		await room.load(at, 'T-02');
 		const { found, failures } = await containment(tv.page);
-		expect(found).toEqual(expect.arrayContaining(["Who's here row", 'line card', 'QR plate']));
+		expect(found).toEqual(expect.arrayContaining(['top band', 'QR plate']));
 		expect(failures).toEqual([]);
 	});
 

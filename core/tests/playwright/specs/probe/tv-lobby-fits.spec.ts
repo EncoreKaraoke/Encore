@@ -1,6 +1,6 @@
-// THE LOBBY FITS AND HOLDS STILL (#1647, #1468), on the new TV's T-02, at 1280x720 and 1920x1080. With the maker's
-// "can't make karaoke" line and a row of guests, both columns fit their row (the fit pass drops or folds, never cuts)
-// and Who's here stays inside the scene; as Who's here goes from one chip to ten guests' bubbles, the columns do not move.
+// BETWEEN HOLDS STILL (#1647, #1468), on the new TV's T-02, at 1280x720 and 1920x1080. Between has no roster (#6052):
+// as the room goes from one guest to ten, only the header's "n here" changes; the stage's boxes do not move, and
+// nothing runs off the scene.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
@@ -10,9 +10,9 @@ const SIZES = [
 	{ width: 1280, height: 720 },
 	{ width: 1920, height: 1080 }
 ];
-const LOBBY = '[data-screen="T-02"] [data-t02]';
+const BETWEEN = '[data-screen="T-02"] [data-tv-between]';
 
-/** The room's TV, its sound on (openTv(), world/sound-on.ts), so T-07 never stands in for the lobby. */
+/** The room's TV, its sound on (openTv(), world/sound-on.ts), so T-07 never stands in for Between. */
 const openNewTv = async (world: { openTv(): Promise<Page> }) => {
 	const tv = await world.openTv();
 	await expect(tv.locator('main.scene')).toHaveAttribute('data-connection', 'online', { timeout: 15_000 });
@@ -20,7 +20,7 @@ const openNewTv = async (world: { openTv(): Promise<Page> }) => {
 };
 
 /** The night's phase follows the wall clock in the phones' zone (realtime/phases.ts), so after midnight a join can
- *  tip the room to "late" and T-09 stands in for the lobby mid-measure. The host pins it to warm-up: the clock's
+ *  tip the room to "late" and T-09 stands in for Between mid-measure. The host pins it to warm-up: the clock's
  *  minutes never reach 2878. */
 async function holdWarmup(world: World, phone: Page) {
 	await world.becomeHost(phone);
@@ -30,61 +30,46 @@ async function holdWarmup(world: World, phone: Page) {
 	expect(res.status(), 'pin the night to warm-up').toBe(200);
 }
 
-/** What does not fit: a column whose content runs past its box, or a part outside the scene. */
-const clipped = (tv: Page) =>
+/** The stage's boxes, rounded, and any part of the screen off the scene. */
+const boxes = (tv: Page) =>
 	tv.evaluate((sel) => {
-		const lobby = document.querySelector(sel)!;
-		const scene = lobby.closest('.scene')!.getBoundingClientRect();
-		const out: string[] = [];
-		for (const col of lobby.querySelectorAll<HTMLElement>('[data-col]'))
-			if (col.scrollHeight > col.clientHeight + 0.5) out.push(`column ${col.dataset.col} overflows`);
-		const here = lobby.querySelector('[data-whos-here]')!.getBoundingClientRect();
-		if (here.top < scene.top || here.bottom > scene.bottom + 1) out.push("Who's here is off the scene");
-		return out;
-	}, LOBBY);
+		const stage = document.querySelector(sel)!;
+		const scene = stage.closest('.scene')!.getBoundingClientRect();
+		const off: string[] = [];
+		for (const el of [stage, document.querySelector('[data-tv-header]')!]) {
+			const r = el.getBoundingClientRect();
+			if (r.top < scene.top - 0.5 || r.bottom > scene.bottom + 1 || r.right > scene.right + 1)
+				off.push(`${el.tagName} off the scene`);
+		}
+		const rects = [...stage.querySelectorAll<HTMLElement>('[data-box]')].map((b) => {
+			const r = b.getBoundingClientRect();
+			return `${b.dataset.box} ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)}`;
+		});
+		return { rects, off };
+	}, BETWEEN);
 
-/** The two columns' tops, rounded. */
-const tops = (tv: Page) =>
-	tv.evaluate(
-		(sel) => [...document.querySelectorAll(`${sel} [data-col]`)].map((c) => Math.round(c.getBoundingClientRect().top)),
-		LOBBY
-	);
-
-test("the maker's line and a row of guests: both columns fit and Who's here is on screen", async ({ world }) => {
-	test.setTimeout(90_000);
-	const tv = await openNewTv(world);
-	await holdWarmup(world, await world.openPhone('Maya'));
-	// No worker ever connects, so once the boot grace runs out the lobby says it can't make karaoke.
-	await expect(tv.locator(`${LOBBY} [data-box-line="maker"]`)).toBeVisible({ timeout: 30_000 });
-	for (const size of SIZES) {
-		await tv.setViewportSize(size);
-		await expect.poll(() => clipped(tv), { message: `clipped at ${size.width}x${size.height}` }).toEqual([]);
-	}
-});
-
-test('the columns hold still as more guests join', async ({ world }) => {
+test('the stage holds still as more guests join', async ({ world }) => {
 	test.setTimeout(120_000);
 	const worker = await startFakeWorker(world, { seconds: 60 });
 	try {
 		const tv = await openNewTv(world);
 		// The longest name a join takes (16 UTF-16 units, D-33).
 		await holdWarmup(world, await world.openPhone('Bartholomew Feat'));
-		await expect(tv.locator(LOBBY)).toBeVisible();
+		await expect(tv.locator(BETWEEN)).toBeVisible({ timeout: 15_000 });
 		const at = async () => {
-			const out: number[][] = [];
+			const out: Awaited<ReturnType<typeof boxes>>[] = [];
 			for (const size of SIZES) {
 				await tv.setViewportSize(size);
 				await tv.waitForTimeout(300);
-				out.push(await tops(tv));
+				out.push(await boxes(tv));
 			}
 			return out;
 		};
 		const one = await at();
+		for (const b of one) expect(b.off, 'nothing off the scene, one guest').toEqual([]);
 		for (const n of ['Maya', 'Sam', 'Priya', 'Jordan', 'Lee', 'Alex', 'Kim', 'Noor', 'Theo']) await world.openPhone(n);
-		// Past eight the label drops its count and the row turns to bubbles and "10 here".
-		await expect(tv.locator(`${LOBBY} [data-whos-here]`)).toContainText('10 here', { timeout: 15_000 });
-		expect(await at(), 'column tops at 1280 and 1920, one guest then ten').toEqual(one);
-		expect(await clipped(tv)).toEqual([]);
+		await expect(tv.locator('[data-tv-header] [data-slot="anchor"]')).toContainText('10 here', { timeout: 15_000 });
+		expect(await at(), 'stage boxes at 1280 and 1920, one guest then ten').toEqual(one);
 	} finally {
 		await worker.stop();
 	}

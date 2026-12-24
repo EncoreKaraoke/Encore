@@ -1,4 +1,4 @@
-// #3814: a song with no artist (a link or an untagged file) is its title alone on T-03's song line, T-02's up next
+// #3814: a song with no artist (a link or an untagged file) is its title alone on T-03's song line, Between's up next
 // and the idea card: no " -" after it. Server-rendered from the fixture door's rooms with every artist blanked.
 import { plugin } from 'bun';
 import { expect, test } from 'bun:test';
@@ -28,7 +28,7 @@ plugin({
 
 type Mod = { default: Component<Record<string, unknown>> };
 const T03Intro = ((await import('$lib/tv/screens/T03Intro.svelte')) as Mod).default;
-const T02Lobby = ((await import('$lib/tv/lobby/T02Lobby.svelte')) as Mod).default;
+const T02Between = ((await import('$lib/tv/screens/T02Between.svelte')) as Mod).default;
 const IdeaCard = ((await import('$lib/tv/lobby/IdeaCard.svelte')) as Mod).default;
 
 const facts: TvFacts = {
@@ -66,11 +66,11 @@ test('T-03: the song line is the title alone', () => {
 	expect(dangles(body)).toBe(false);
 });
 
-test("T-02: up next's song is the title alone, artist or not (DL-BLD-175)", () => {
+test("T-02: Between's up next is the title alone, with no separator (#6052)", () => {
 	const tv = tvOf('crowd3');
-	const { body } = render(T02Lobby, { props: { tv } });
-	expect(body).toContain('data-song-line');
-	expect(body).not.toContain('data-artist');
+	const { body } = render(T02Between, { props: { tv } });
+	// The song line: the title, then the line's end, with no separator or artist (the header's anchor has its own).
+	expect(body).toMatch(/data-song-meta[^>]*><bdi class="ti[^"]*">[^<]+<\/bdi>(<!--[^>]*-->)*<\/span>/);
 	expect(dangles(body)).toBe(false);
 });
 

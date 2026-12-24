@@ -3,6 +3,8 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { expectOfflineTap } from '../../world/toast';
+import { startFakeWorker } from '../../world/workers';
+import { queueReady, readySong } from '../../world/actors';
 import { quality, watchQuality, formatFailures } from '../../../parity/quality';
 import { en } from '$lib/copy/en';
 
@@ -93,11 +95,17 @@ test.describe('previewed', () => {
 	});
 
 	test('G-30-AT-07 TV half (#5170): the TV shows the saved name in its new colour at once', async ({ world }) => {
+		test.setTimeout(3 * 60_000);
+		// Between names no one but the next singer (next-gen tv.md §1, #6052), so the name is the singer's chip in
+		// Singing's header.
+		const worker = await startFakeWorker(world, { seconds: 60 });
 		const sam = await world.openPhone('Sam');
-		// The host's chip is the TV's one name with a colour while the room is empty (T-01).
-		expect((await sam.request.post('/api/room/host')).status()).toBe(200);
+		await readySong(world, sam, 'caroline');
 		const tv = await world.openTv();
-		const chip = tv.locator('[data-host]');
+		await queueReady(sam, 'caroline');
+		await expect(tv.locator('main.scene[data-screen="T-04"]')).toBeVisible({ timeout: 30_000 });
+		await worker.stop();
+		const chip = tv.locator('[data-tv-header] [data-band-chip]');
 		await expect(chip).toContainText('Sam');
 		await sam.goto('/you/name');
 		await sam.getByRole('button', { name: /^Tomato/ }).click();

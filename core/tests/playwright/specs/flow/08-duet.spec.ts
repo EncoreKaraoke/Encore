@@ -295,27 +295,9 @@ async function whileShowing(
 	}, where).toPass({ timeout: 60_000 });
 }
 
-test('flow 08: Open: anyone → posted on the TV: Open: anyone can join, who needs a partner, for which song', async ({
-	room
-}) => {
-	const { tv } = await room.open('theo', { guest: '/', host: '/search', tv: '/tv?ui=next' });
-	const card = tv.page.locator('[data-screen="T-02"] [data-open-duet]');
-	await whileShowing(
-		room,
-		'theo',
-		'T-02/open',
-		() => expect(card).toBeVisible(QUICK),
-		async () => {
-			await expectScreen(tv.page, 'T-02');
-			// The owner's words (#5006 ruling 3), the song and the instruction on lines of their own (#5040).
-			await expect(card).toContainText('Open: anyone?', QUICK);
-			// party.js `theo` T-02/open: Priya's Shallow is the open call, with nobody yet (#3856).
-			await expect(card.locator('p').first()).toHaveText('Priya needs a partner for', QUICK);
-			await expect(card.locator('[data-duet-song]')).toHaveText('Shallow.', QUICK);
-			await expect(card.locator('[data-duet-say]')).toHaveText('Say yes on your phone.', QUICK);
-		}
-	);
-});
+// shortcut: not built: the next-gen TV dropped the open-call card. tv.md §1: "Between shows the next singer or
+// "Who's next?" and the QR, nothing else." (#6052). The open call lives on the phones; write this if the TV gets one.
+test.fixme('flow 08: Open: anyone → posted on the TV: who needs a partner, for which song', async () => {});
 
 // shortcut: not built: Discover shows no open call, and only a direct invite sends `duet.accept`; write it then.
 test.fixme('flow 08: Open: anyone → posted on Discover, and someone claims it → queued as both (#4539)', async () => {});

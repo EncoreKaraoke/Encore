@@ -23,20 +23,19 @@ test('a TV on a loopback-only box keeps the plate with the loading icon alone, a
 });
 
 test.describe('past the warm-up', () => {
-	// The fixture door (D-32) puts the lobby past its warm-up, where the corner replaces the join card.
+	// The fixture door (D-32) puts the room between songs: Between's QR box and the header's anchor (#6052).
 	test.use({ coreEnv: { ENCORE_FIXTURES: '1', ...NO_LAN } });
-	test('with no QR, the corner keeps its plate (the loading icon), "Join" and the room code, once', async ({
+	test("with no QR, Between's QR box keeps its plate (the loading icon) and the header the room code, once", async ({
 		world,
 		browser
 	}) => {
 		const ctx = await browser.newContext({ baseURL: world.baseURL });
 		const tv = await ctx.newPage();
 		await tv.goto('/tv?ui=next&at=jo&state=T-02');
-		const corner = tv.locator('[data-screen="T-02"] [data-corner-qr]');
-		await expect(corner.locator('[data-tv-code]')).toHaveCount(1);
-		// The fixture room's code, spaced: "Join" and it, nothing else.
-		await expect(corner).toHaveText(new RegExp(`^\\s*${t.tv.join.label}\\s*\\S+ \\S+\\s*$`));
-		await expect(corner.locator('.plate [data-join="none"]')).toHaveCount(1);
+		const screen = tv.locator('[data-screen="T-02"]');
+		await expect(screen.locator('[data-tv-code]')).toHaveCount(1);
+		await expect(screen.locator('[data-tv-header] [data-tv-code]')).toHaveCount(1);
+		await expect(screen.locator('[data-box="vis"] .plate [data-join="none"]')).toHaveCount(1);
 		await ctx.close();
 	});
 });

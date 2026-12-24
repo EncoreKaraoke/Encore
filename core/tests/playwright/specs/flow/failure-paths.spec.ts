@@ -43,8 +43,11 @@ test.describe('A song fails', () => {
 		for (const song of ['dont-stop', 'sweet-caroline', 'bohemian', 'livin']) await readySong(world, sam, song);
 		await tv.route(`**/*${dead.id}*`, (route) => route.fulfill({ status: 404, body: '' }));
 		await queueReady(sam, 'dont-stop');
-		// The TV can't load it: the band names whose song it was, and Sam's phone shows Song didn't play.
-		await expect(tv.locator(SEL.tvBandFailed)).toContainText("Sam's song couldn't play", { timeout: 30_000 });
+		// The TV can't load it: the header's Couldn't play names whose song it was (Singing's #6054, Between's #6052),
+		// and Sam's phone shows Song didn't play.
+		await expect(tv.locator(`${SEL.tvBandFailed}, ${SEL.tvHeaderFailed}`)).toContainText("Sam's song", {
+			timeout: 30_000
+		});
 		// From here, every `cmd` op Sam's phone sends, and the turns its socket is sent.
 		const turns: { id: string; songId: string }[][] = [];
 		sam.on('websocket', (ws) =>
@@ -181,7 +184,7 @@ test.describe('The room’s own failures', () => {
 test.describe('Storage is low', () => {
 	test.use({ coreEnv: { ...FIX, ENCORE_MEDIA_MAX_GB: '0.000001' } });
 
-	test('Admin home’s Needs you says so, Ready for tonight’s space row is Not ready (H-04), and the TV warns', async ({
+	test('Admin home’s Needs you says so, Ready for tonight’s space row is Not ready (H-04); the TV says nothing', async ({
 		world,
 		browser
 	}) => {
@@ -194,6 +197,7 @@ test.describe('Storage is low', () => {
 		await expect(sam.locator('[data-region="checks"] [data-check="space"]')).toHaveAttribute('data-look', 'not-ready', {
 			timeout: 30_000
 		});
-		await expect(tv.locator('[data-tv-root]')).toContainText('The box is nearly full', { timeout: 30_000 });
+		// Between shows the next singer or Who's next and the QR, nothing else (next-gen tv.md §1, #6052; phone: #6174).
+		await expect(tv.locator('[data-tv-root]')).not.toContainText('The box is nearly full');
 	});
 });

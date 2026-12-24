@@ -1,7 +1,7 @@
 // #1176: A DOWNLOAD NEVER WAITS BEHIND A SEPARATION. Two guests pick two YouTube songs; the worker has one compute
 // slot and its own fetch slot (`lanes`). Song 2's fetch must start while song 1 is still being separated and
 // aligned, not after, and the room must read right the whole time: while the worker still holds a job the new TV never
-// shows an empty room (T-01, or T-02's "Mic's free"). (The old Queue tab's own card per guest went with `/queue`.)
+// shows an empty room (T-01, or Between's "Who's next?"). (The old Queue tab's own card per guest went with `/queue`.)
 // `LANE_LESS=1` runs the same night on a worker that sends no lanes, the control: there song 2's fetch waits.
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
@@ -19,7 +19,7 @@ test.use({ youtubeSongs: [ONE, TWO] });
 const tvScreen = (tv: Page) =>
 	tv.evaluate(() => {
 		const scene = document.querySelector('main.scene');
-		const empty = !!scene?.querySelector('[data-t02][data-empty]');
+		const empty = !!scene?.querySelector('[data-tv-between][data-phase="empty"]');
 		return `${scene?.getAttribute('data-screen') ?? ''}${empty ? ' empty' : ''}`;
 	});
 

@@ -46,11 +46,14 @@ test('TVS-06: at every fixture moment the screen is its scene’s', () => {
 	expect(new Set(MOMENTS.map((m) => screenOf(tv(m), ok))).size).toBeGreaterThan(2);
 });
 
-test('TVS-06: offline past 3 s is T-16 unless a song plays; then shut out, blocked sound, board, words', () => {
+test('TVS-06: offline past 3 s is T-16 unless a song plays or Between is up; then shut out, blocked sound, board, words', () => {
 	const lobby = { ...tv('arrive'), scene: 'lobby' as const, now: null };
 	const off = { offlineMs: OFFLINE_SCREEN_MS + 1, audio: 'ok' as const };
-	expect(screenOf(lobby, { ...off, offlineMs: OFFLINE_SCREEN_MS })).toBe('T-02');
-	expect(screenOf(lobby, off)).toBe('T-16');
+	// #6052 (tv.md §1): Between keeps its screen offline, under the header's Reconnecting; T-01 still goes to T-16.
+	expect(screenOf(lobby, off)).toBe('T-02');
+	expect(screenOf({ ...lobby, scene: 'phase' }, off)).toBe('T-16');
+	expect(screenOf({ ...lobby, scene: 'attract' }, { ...off, offlineMs: OFFLINE_SCREEN_MS })).toBe('T-01');
+	expect(screenOf({ ...lobby, scene: 'attract' }, off)).toBe('T-16');
 	const singing = tv('theo');
 	expect(singing.now?.state).toBe('playing');
 	expect(screenOf(singing, off)).toBe(SCENES[singing.scene]);
@@ -120,9 +123,13 @@ test('#4133: a TV moves to a new build at the start or between turns, never in a
 	expect([quiet('lobby', 'board'), quiet('lobby', 'words'), quiet('singing', 'board')]).toEqual([true, true, false]);
 	expect([quiet('lobby', 'board', 'browser'), quiet('phase', 'words', 'browser')]).toEqual([true, false]);
 	// Offline past 3 s (T-16) is quiet in either shell, as nothing plays then.
-	const lobby = { ...tv('arrive'), scene: 'lobby' as const, now: null };
-	const offline = screenOf(lobby, { offlineMs: OFFLINE_SCREEN_MS + 1, audio: 'ok' });
-	expect([quietToReload(lobby, offline, 'android'), quietToReload(lobby, offline, 'browser')]).toEqual([true, true]);
+	const attract = { ...tv('arrive'), scene: 'attract' as const, now: null };
+	const offline = screenOf(attract, { offlineMs: OFFLINE_SCREEN_MS + 1, audio: 'ok' });
+	expect(offline).toBe('T-16');
+	expect([quietToReload(attract, offline, 'android'), quietToReload(attract, offline, 'browser')]).toEqual([
+		true,
+		true
+	]);
 	// A song playing is never quiet, whatever the screen.
 	const singing = tv('theo');
 	expect(quietToReload(singing, 'T-02', 'android')).toBe(false);
