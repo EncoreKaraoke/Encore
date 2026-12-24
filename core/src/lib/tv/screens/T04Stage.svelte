@@ -228,9 +228,10 @@
 	let songAt = $state(0);
 	$effect(() => {
 		if (variant === 'words') return;
-		// On the page's one clock (TV-29), not an interval of its own.
+		// On the page's one clock (TV-29), not an interval of its own. Off the room's playhead, not the player's clock:
+		// that reads 0 until the audio lands, which put Get ready up to a second after the stage painted (T-04/soon).
 		let stop = () => {};
-		const read = () => ((songAt = clock.songSec()), (stop = tvClock.hold(1000, read)));
+		const read = () => ((songAt = roomClock.songSec()), (stop = tvClock.hold(1000, read)));
 		read();
 		return () => stop();
 	});
