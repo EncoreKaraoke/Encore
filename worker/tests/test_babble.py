@@ -119,8 +119,10 @@ def test_an_all_romaji_sheet_does_not_make_a_kana_transcript_foreign() -> None:
     romaji = ["kimi ni aitai yozora no shita de"]
     assert foreign_script(["きみに会いたい 夜空の下で"], romaji, ["en", "ja"]) is None
     assert foreign_script(["きみに会いたい 夜空の下で"], romaji, ["en"]) is not None, "no language uses kana"
-    assert foreign_script(["我爱你 今天晚上"], ["I love you tonight"], ["en"]) is not None, "English heard as zh"
-    assert foreign_script(URDU, ["tum hi ho", "ab tum hi ho"], ["hi"]) is not None, "only scripts sheets romanise"
+    english = ["I love you tonight"]
+    assert foreign_script(["我爱你 今天晚上"], english, ["en"]) is not None, "an English song heard as zh"
+    tum_hi_ho = ["tum hi ho", "ab tum hi ho"]
+    assert foreign_script(URDU, tum_hi_ho, ["hi"]) is not None, "only scripts sheets romanise"
 
 
 def test_an_english_chorus_does_not_let_an_english_mistranscript_through() -> None:

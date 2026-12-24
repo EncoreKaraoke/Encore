@@ -127,25 +127,16 @@ class AlignStepsImpl(TextSources, LineSyncEngine, WindowedEngine, RepairSteps):
             # Terminal knob: publish the text's own line timings rather than word timings — gated.
             return await self._time_line_sync(req)
 
-        heard = req.text.tier is Tier.ASR
-        if not req.text.has_own_timings and units.synced_only(
-            req.language, self._cfg.align_experiments, transcript=heard
-        ):
-            why = (
-                f"{req.language!r} words are timed only against a synced sheet's own line times: untimed, "
-                "this route wrecked songs (docs/arch/04-alignment.md §9.2)"
-            )
-            # A decline, as a missing calibration row is: a fact about the route, not a verdict on the text.
-            await self._out.state(req.job.job_id, "align-global", 0, "declined", why, None)
+        asr, exps = req.text.tier is Tier.ASR, self._cfg.align_experiments
+        if why := units.untimed_decline(req.language, exps, timed=req.text.has_own_timings, transcript=asr):
+            await self._out.state(req.job.job_id, "align-global", 0, "declined", why, None)  # as with no row
             return None
-
         emitter = getattr(self._a.aligner, "emissions", None)
         doc = await (self._time_text_global(req) if callable(emitter) else self._time_text_windowed(req))
-        if isinstance(doc, TimedDoc) and units.synced_only(req.language, self._cfg.align_experiments):
-            claimed = [s.get("start") if isinstance(s.get("start"), (int, float)) else None for s in req.text.segments]
-            if why := units.off_sheet(claimed, doc.line_starts):
-                await self._out.state(req.job.job_id, "align-global", 0, "declined", f"{why}: words declined", None)
-                return None
+        placed = doc.line_starts if isinstance(doc, TimedDoc) else ()
+        if left := units.off_sheet(req.language, exps, req.text.segments, placed):
+            await self._out.state(req.job.job_id, "align-global", 0, "declined", left, None)
+            return None
         return doc
 
     async def _time_text_global(self, req: TimeRequest) -> TimedDoc | Refused | None:

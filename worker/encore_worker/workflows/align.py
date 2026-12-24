@@ -158,15 +158,15 @@ async def run_align(job: JobRef, steps: AlignSteps) -> AlignOutcome:
                 await steps.note(job, STATE_ASR, attempt_no, "asr-fallback", why, None)
                 # The stem first when there is one: it transcribes materially better than the mix.
                 sheets = [str(segment.get("text") or "") for text in texts for segment in text.segments]
-                written = (*(text.language for text in texts if text.language), job.param_str("language") or "")
+                languages = (*(t.language for t in texts if t.language), job.param_str("language") or "")
                 heard, named = await _words_heard(
-                    job, audio, steps, (sheets, written), on_vocals=audio.vocals_path is not None
+                    job, audio, steps, (sheets, languages), on_vocals=audio.vocals_path is not None
                 )
                 if not isinstance(heard, TextRef) and audio.vocals_path is not None:
                     # A stem that yields nothing (or babble) is often over-suppressed rather than silent, so
                     # the mix gets its own turn before the song is called instrumental.
                     on_mix, named_on_mix = await _words_heard(
-                        job, audio, steps, (sheets, written), on_vocals=False
+                        job, audio, steps, (sheets, languages), on_vocals=False
                     )
                     heard, named = on_mix or heard, named_on_mix or named
                 asr_model = named or asr_model

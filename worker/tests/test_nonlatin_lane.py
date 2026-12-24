@@ -287,8 +287,15 @@ async def test_a_synced_only_route_declines_words_that_left_the_sheet(
     def decoded(shift: Sequence[float]) -> object:
         async def run(_req: TimeRequest) -> TimedDoc:
             placed = tuple(s + d for s, d in zip(starts, shift, strict=True))
-            return TimedDoc(ref="r", timing=TIMING_WORD, confidence="medium", report=report, line_starts=placed,
-                            tier=Tier.CANDIDATE)
+            return TimedDoc(
+                ref="r",
+                timing=TIMING_WORD,
+                confidence="medium",
+                report=report,
+                line_starts=placed,
+                tier=Tier.CANDIDATE,
+            )
+
         return run
 
     for shift, published in (([0.0] * 5 + [3.0], False), ([0.0] * 6, True), ([3.0] * 6, False)):

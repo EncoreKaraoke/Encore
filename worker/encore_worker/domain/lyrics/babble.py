@@ -51,9 +51,8 @@ def foreign_script(heard: Iterable[str], sheets: Iterable[str], languages: Itera
     Whisper names a language for every recording and transcribes into it whether or not it is the one sung:
     on #6113's set a Thai song came back as English words and a Hindi one was heard as Urdu. The sheets say
     what the song is written in even when they could not be timed; with no sheet there is nothing to compare.
-    Where the sheets quote the transcript's script (an English chorus), its words must be theirs (#6148). A
-    Latin sheet passes a transcript in a script songs are romanised from only when one of `languages` (the
-    sheets' and the job's) is written in that script: an English song heard as Chinese stays withheld.
+    A quoted chorus must be the transcript's words; a Latin sheet passes a romanised script only when one of
+    `languages` (the sheets' and the job's) is written in it (#6148, docs/arch/04-alignment.md §5.6).
     """
     said, written_lines = list(heard), list(sheets)
     heard_script, heard_share = language.dominant_of(language.script_histogram(said))

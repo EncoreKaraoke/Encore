@@ -11,7 +11,7 @@ docs/arch/04-alignment.md §9.1, §9.2; LOG.md, "W10: the per-language stage-2 t
 
 from __future__ import annotations
 
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from functools import cache
 
@@ -233,18 +233,38 @@ def synced_only(language_code: str, experiments: Collection[str], *, transcript:
     return not (transcript and routed.transcripts)
 
 
+def untimed_decline(
+    language_code: str, experiments: Collection[str], *, timed: bool, transcript: bool
+) -> str | None:
+    """Why this route declines a text with no line times of its own (`synced_only`), or None."""
+    if timed or not synced_only(language_code, experiments, transcript=transcript):
+        return None
+    return (
+        f"{language_code!r} words are timed only against a synced sheet's own line times: untimed, "
+        "this route wrecked songs (docs/arch/04-alignment.md §9.2)"
+    )
+
+
 #: A synced-only route's words may not move more than `OFF_SHEET_SHARE` of a sheet's lines more than
 #: `OFF_SHEET_SEC` from the sheet's own times: that is a wrecked song by the #6113 bar (thangfun, 21 of 34).
 OFF_SHEET_SEC, OFF_SHEET_SHARE = 2.0, 0.10
 
 
-def off_sheet(claimed: Sequence[float | None], placed: Sequence[float | None]) -> str | None:
-    """Why the timed lines left their own sheet's times, or None; lines are paired by index, untimed skipped."""
+def off_sheet(
+    language_code: str,
+    experiments: Collection[str],
+    segments: Sequence[Mapping[str, object]],
+    placed: Sequence[float | None],
+) -> str | None:
+    """Why a synced-only route's timed lines left their sheet's own times, or None; paired by index."""
+    if not synced_only(language_code, experiments):
+        return None
+    claimed = [float(c) if isinstance(c := s.get("start"), int | float) else None for s in segments]
     pairs = [(c, p) for c, p in zip(claimed, placed, strict=False) if c is not None and p is not None]
     far = sum(1 for c, p in pairs if abs(p - c) > OFF_SHEET_SEC)
     if not pairs or far <= OFF_SHEET_SHARE * len(pairs):
         return None
-    return f"{far} of {len(pairs)} lines moved more than {OFF_SHEET_SEC:.0f} s from the sheet's own times"
+    return f"{far} of {len(pairs)} lines moved more than {OFF_SHEET_SEC:.0f} s from the sheet: words declined"
 
 
 def arms_for(language_code: str, experiments: Collection[str]) -> frozenset[str]:
