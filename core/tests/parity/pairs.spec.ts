@@ -1014,7 +1014,7 @@ for (const [k, vps, why] of [
 	[
 		'G-33 Default (3 nights, switch on)',
 		['p390'],
-		'#NNNN (intended diff): flat night rows with hairlines between; the prototype draws a card per night'
+		'#6225 (intended diff): flat night rows with hairlines between; the prototype draws a card per night'
 	]
 ] as const)
 	for (const vp of vps) (PHONE_KNOWN[k] ??= {})[vp] = why;
