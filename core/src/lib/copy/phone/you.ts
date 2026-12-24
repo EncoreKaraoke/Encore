@@ -233,6 +233,14 @@ export const you = {
 		invalid: 'Use 3-24 letters, numbers or _',
 		wrongPassword: "That password isn't right"
 	},
+	// NG-044 Sung before (its title is Search's keyword, `search.sungBefore`): each song you sang in a kept night, the
+	// latest first, with the key and guide its next add uses.
+	sung: {
+		// No guide part while the song follows the room's guide.
+		meta: (artist: string, key: string, guide: string | null) =>
+			[artist, `key ${key}`, guide && `guide ${guide}`].filter(Boolean).join(' · '),
+		empty: 'Songs you sing show here'
+	},
 	// G-33 Your nights.
 	nights: {
 		placeUnknown: 'a party',

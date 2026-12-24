@@ -1,11 +1,16 @@
-<!-- #6090 (NGW-006/010): the canvas's Yours row under the search row (r6 spot-rest `.yours`), Playlists' door where the
-  phone has its tab. Sung before and Your nights join it with their pages (ENC-NGYOU-003). The mosaic, four songs from
-  your playlists (blank art where there are fewer), is decoration. -->
+<!-- #6090 (NGW-006/010): the canvas's Yours row under the search row (r6 spot-rest `.yours`): Playlists, Sung before and
+  Your nights (ENC-NGYOU-003), each with its count. Playlists' mosaic, four songs from your playlists (blank art where
+  there are fewer), is decoration. -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
 	import type { SongView } from '$lib/party/types';
+	import type { MeStats } from '$lib/party/phone-view';
+	import { request } from '$lib/party/api';
+	import { party } from '$lib/party/store.svelte';
 	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
+	import Mic from '$lib/components/enc/icons/Mic.svelte';
+	import Moon from '$lib/components/enc/icons/Moon.svelte';
 
 	interface Props {
 		/** How many playlists you have, once known. */
@@ -14,6 +19,13 @@
 	}
 	let { playlists, songs }: Props = $props();
 	const tiles = $derived([0, 1, 2, 3].map((i) => songs[i] ?? null));
+
+	// NEW-06: the two counts in one read; no number until it answers, and none on a failure.
+	let stats = $state<MeStats | null>(null);
+	$effect(() => {
+		if (!party.me?.singerId) return;
+		void request<MeStats>('/api/me/stats').then((r) => (stats = r.ok ? r.data : null));
+	});
 </script>
 
 <section class="yours" aria-label={t.wide.yours} data-region="yours">
@@ -23,6 +35,16 @@
 		</span>
 		<span class="t1">{t.nav.playlists}</span>
 		{#if playlists !== null}<span class="n">{playlists}</span>{/if}
+	</a>
+	<a class="ydoor" href={resolve('/you/sung')}>
+		<span class="mos ic" aria-hidden="true"><Mic /></span>
+		<span class="t1">{t.search.sungBefore}</span>
+		{#if stats}<span class="n">{stats.songs}</span>{/if}
+	</a>
+	<a class="ydoor" href={resolve('/you/nights')}>
+		<span class="mos ic" aria-hidden="true"><Moon /></span>
+		<span class="t1">{t.you.nights.title}</span>
+		{#if stats}<span class="n">{stats.nights}</span>{/if}
 	</a>
 </section>
 
@@ -55,6 +77,17 @@
 	}
 	.mos :global(.art) {
 		border-radius: 0;
+	}
+	/* Sung before and Your nights have no songs of their own to tile: their icon on the sunken square. */
+	.ic {
+		display: grid;
+		place-items: center;
+		background: var(--enc-color-surface-sunken);
+		color: var(--enc-color-accent-add);
+	}
+	.ic :global(svg) {
+		width: 50%;
+		height: 50%;
 	}
 	.t1 {
 		min-width: 0;
