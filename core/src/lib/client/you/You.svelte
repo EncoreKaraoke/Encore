@@ -23,6 +23,7 @@
 	import ScreenBanner from '$lib/client/shell/ScreenBanner.svelte';
 	import TabHeader from '$lib/client/nav/TabHeader.svelte';
 	import DiscoverBack from '$lib/client/wide/DiscoverBack.svelte';
+	import { layout } from '$lib/client/layout.svelte';
 	import { loadNights, nightsCount, nightsDeleted } from './nights';
 	import { leaveOutcome } from './leave';
 	import { toast } from '$lib/components/enc/toast/toast';
@@ -210,6 +211,14 @@
 		<SettingsGroup title={h.groupPhone} level={2}>
 			<SettingsRow label={t.you.phone.title} icon={Settings} control={{ kind: 'navigate', href: '/you/phone' }} />
 			<SettingsRow label={t.you.help.title} icon={Info} control={{ kind: 'navigate', href: '/you/help' }} />
+			<!-- AT-W-30: on the canvas, the home's shelf options (its home has no cog). -->
+			{#if layout.canvas}
+				<SettingsRow
+					label={t.wide.shelves.title}
+					icon={Star}
+					control={{ kind: 'navigate', href: '/profile/shelves' }}
+				/>
+			{/if}
 		</SettingsGroup>
 	</div>
 

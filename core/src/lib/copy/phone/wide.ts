@@ -54,6 +54,14 @@ export const wide = {
 		keptSpot: (title: string) => `${title} · you keep your spot`,
 		sing: (title: string) => `Sing ${title}`
 	},
+	/** AT-W-30 (F-12): Home shelves, a row in Profile on the canvas. Each shelf can go from this phone's home; a crate
+	 *  shelf's Feature row is the host's. */
+	shelves: {
+		title: 'Home shelves',
+		show: 'Show on home',
+		justHere: 'Just on this device',
+		feature: 'Feature on every phone'
+	},
 	/** ENC-NGW-009: the Room view in the centre. */
 	room: {
 		here: (room: string, n: number) => `${room} · ${n} here`,
