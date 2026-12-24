@@ -476,7 +476,9 @@ at 390 and 360.
 - **The destructive alert** is `Confirm` with `alert`: `ResponsiveSheet` takes its centred dialog on a phone too
   (`data-alert`), and the action is filled tomato (`.btn.d`). The wide dialog is unchanged.
 - **`EncRail`** (`components/enc/rail/`) sets `--enc-size-tile-rail` from its own container's width: three gaps and
-  3.5 tiles fill the column plus its right bleed, so the half tile sits on the screen's edge at any width. A
+  3.5 tiles fill the column plus its right bleed, so the half tile sits on the screen's edge at any width. A column
+  from 34rem shows 4.5 and from 46rem 5.5. On the wide canvas it has no bleed: the half tile is cut at the centre
+  column's edge, and Discover's shelves and their skeletons are EncRail rows there (ENC-NGW-006, AT-W-20). A
   SongCard's Add becomes the 28 px corner ＋. The button stays the 44 px tap target: a clear 8 px border is the margin,
   the fill stops at `padding-box`, and each kind's ring is an inset shadow. Its press dims rather than shrinks. A
   shrink would pull the tap area out from under a finger near its edge, and the tap would add nothing. The quality

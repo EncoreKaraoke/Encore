@@ -2,7 +2,7 @@
 	// S-04: a shelf that is loading, in the shape of what's coming: a heading and a rail (or one row) of song tiles.
 	interface SkeletonGroupProps {
 		count?: number;
-		layout?: 'rail' | 'grid-one-row';
+		layout?: 'rail' | 'grid-one-row' | 'enc-rail';
 		sub?: boolean;
 		/** The screen's loading words, read out once; null when a `Loading` around it reads them. */
 		label: string | null;
@@ -53,5 +53,28 @@
 		   clip hides them (#4990). */
 		margin: var(--enc-space-sm) 0 var(--enc-space-xs);
 		padding: var(--enc-space-3xs) 0 0;
+	}
+	/* The canvas's EncRail: its tile width from the column (EncRail's 3.5 / 4.5 / 5.5 with no bleed), its gap, cut at
+	   the column's edge (r6 spot-loading). */
+	.group:has([data-layout='enc-rail']) {
+		container-type: inline-size;
+	}
+	.rail[data-layout='enc-rail'] {
+		--n: 3.5;
+		--gap: var(--enc-space-sm);
+		grid-auto-columns: calc((100cqi - (var(--n) - 0.5) * var(--gap)) / var(--n));
+		gap: var(--gap);
+		margin-inline: 0;
+		padding-inline: 0;
+	}
+	@container (width >= 34rem) {
+		.rail[data-layout='enc-rail'] {
+			--n: 4.5;
+		}
+	}
+	@container (width >= 46rem) {
+		.rail[data-layout='enc-rail'] {
+			--n: 5.5;
+		}
 	}
 </style>
