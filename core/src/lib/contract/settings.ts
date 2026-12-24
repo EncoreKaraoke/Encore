@@ -1,7 +1,7 @@
 // D-43, D-44: the room's settings on the wire, every field with its range, and the PUT patch's hand-written guard (API-02).
 // The server stores today's wider row (`core/settings.ts`); `toRoomSettings` is the one mapping from it.
 // See docs/SERVER.md#settings-scopes.
-import type { StoredRoomSettings } from './core/settings';
+import { DEFAULT_GLOBAL_SETTINGS, isSongsPerGuest, type StoredRoomSettings } from './core/settings';
 
 export type QueueOrder = 'fair' | 'fcfs' | 'shuffle' | 'least-recently-sung' | 'manual';
 export type AudioOutput = 'tv' | 'soundbar' | 'box';
@@ -26,7 +26,10 @@ export interface TvOnScreenSettings {
 export interface RoomSettings {
 	queueOrder: QueueOrder;
 	whoCanSkip: 'everyone' | 'singer';
-	songsPerGuest: 3 | 5 | null;
+	songsPerGuest: number | null;
+	/** NG-071 (5), read-only: the box's Processing at once (`maxProcessesPerSinger`, 0 = No limit), the most
+	 *  `songsPerGuest` may be. */
+	processCap: number;
 	presenceGraceMinutes: number;
 	audioOutput: AudioOutput;
 	guideLevelDefault: number;
@@ -47,7 +50,7 @@ export interface RoomSettings {
 }
 
 /** `PUT /api/room/settings`'s `patch`: D-44's groups merge shallowly, so each names only the fields it changes. */
-export type RoomSettingsPatch = Partial<Omit<RoomSettings, 'tvLyrics' | 'tvOnScreen'>> & {
+export type RoomSettingsPatch = Partial<Omit<RoomSettings, 'tvLyrics' | 'tvOnScreen' | 'processCap'>> & {
 	tvLyrics?: Partial<TvLyricsSettings>;
 	tvOnScreen?: Partial<TvOnScreenSettings>;
 };
@@ -89,7 +92,7 @@ const GROUPS: Record<'tvLyrics' | 'tvOnScreen', Record<string, (v: unknown) => b
 /** Each writable key's accepted values (D-43's table, D-44's TV look). `queueOrder` is read-only (OD-07). */
 export const WRITABLE: Record<string, (v: unknown) => boolean> = {
 	whoCanSkip: oneOf('everyone', 'singer'),
-	songsPerGuest: oneOf(3, 5, null),
+	songsPerGuest: isSongsPerGuest,
 	presenceGraceMinutes: (v) => isInt(v, 1, 240),
 	audioOutput: oneOf('tv', 'soundbar', 'box'),
 	guideLevelDefault: (v) => typeof v === 'number' && v >= 0 && v <= 1,
@@ -175,12 +178,16 @@ function tvLyricsOf(r: StoredRoomSettings): TvLyricsSettings {
 	};
 }
 
-/** The wire settings from the stored row. */
-export function toRoomSettings(r: StoredRoomSettings): RoomSettings {
+/** The wire settings from the stored row and the box's `maxProcessesPerSinger` (fixtures take the default). */
+export function toRoomSettings(
+	r: StoredRoomSettings,
+	processCap: number = DEFAULT_GLOBAL_SETTINGS.maxProcessesPerSinger
+): RoomSettings {
 	return {
 		queueOrder: r.queueOrder,
 		whoCanSkip: r.whoCanSkip,
 		songsPerGuest: r.songsPerGuest,
+		processCap,
 		presenceGraceMinutes: r.presenceGraceMinutes,
 		audioOutput: r.audioOutput,
 		guideLevelDefault: r.guideLevelDefault,

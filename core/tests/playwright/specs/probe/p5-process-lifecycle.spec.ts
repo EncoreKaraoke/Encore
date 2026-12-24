@@ -33,7 +33,8 @@ const WAV_HEADER_BYTES = 44;
 /** leases.ts DEFAULT_LEASE_CONFIG progressLeaseMs is 30s and the reaper ticks every 3s, so the dead-worker
  *  scenario CANNOT finish in under ~33s however healthy the box. */
 const REAPER_RECOVERY_MS = 90_000;
-/** DEFAULT_GLOBAL_SETTINGS.maxProcessesPerSinger — the cap the fourth tap must hit. */
+/** The cap the fourth tap must hit. The default is 10 (ENC-NGSET-001) and the demo library has fewer distinct songs,
+ *  so the cap probe sets the room's Songs in queue and then Processing at once to 3 first. */
 const PROCESS_CAP = 3;
 
 interface Media {
@@ -497,6 +498,13 @@ test('a worker lost mid-process leaves no stranded job — the reaper recovers i
 // ── 8 · the per-singer concurrency cap ──────────────────────────────────────────────────────────────────
 
 test('the fourth concurrent process for one singer is refused with 429 and a human reason', async ({ world }) => {
+	// Processing at once may not go below Songs in queue (NG-071 (5)), so the queue limit drops first.
+	const host = await world.openPhone('P5-host');
+	await world.becomeHost(host);
+	const room = await host.request.put('/api/room/settings', { data: { patch: { songsPerGuest: PROCESS_CAP } } });
+	expect(room.status(), await room.text()).toBe(200);
+	const rules = await host.request.put('/api/admin/rules', { data: { perSinger: PROCESS_CAP } });
+	expect(rules.status(), await rules.text()).toBe(200);
 	// `slowMs: 5000` keeps the first three in flight while the fourth is asked for.
 	//
 	// THE ATTRIBUTION MOVED, so the old probe's scaffolding is gone. It queued each song before processing it

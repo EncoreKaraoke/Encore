@@ -46,7 +46,7 @@ CREATE INDEX `crates_room_live_idx` ON `crates` (`room_id`,`deleted_at`);--> sta
 CREATE TABLE `global_settings` (
 	`id` text PRIMARY KEY DEFAULT 'singleton' NOT NULL,
 	`join_origin` text DEFAULT '' NOT NULL,
-	`max_processes_per_singer` integer DEFAULT 3 NOT NULL,
+	`max_processes_per_singer` integer DEFAULT 10 NOT NULL,
 	`max_phones` integer DEFAULT 20 NOT NULL,
 	`save_music_videos` integer DEFAULT false NOT NULL,
 	`banned_songs` text,
@@ -562,7 +562,7 @@ CREATE TABLE `room_settings` (
 	`who_can_skip` text DEFAULT 'everyone' NOT NULL,
 	`auto_start_sec` integer DEFAULT 5 NOT NULL,
 	`call_wait_sec` integer DEFAULT 5 NOT NULL,
-	`songs_per_guest` integer DEFAULT 3,
+	`songs_per_guest` integer DEFAULT 10,
 	`audio_output` text DEFAULT 'tv' NOT NULL,
 	`phase_peak_at` integer DEFAULT 1320 NOT NULL,
 	`phase_late_at` integer DEFAULT 1470 NOT NULL,

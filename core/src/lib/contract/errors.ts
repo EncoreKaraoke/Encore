@@ -26,6 +26,8 @@ export type ErrorCode =
 	| 'starting'
 	/** D-49: a banned song can't be queued; `detail.shame` is `'builtin' | 'custom'`. 403, not retryable. */
 	| 'song_banned'
+	/** NG-071 (5): Processing at once would sit below Songs in queue. `detail.floor` (box) or `detail.cap` (room). 409. */
+	| 'below_queue_limit'
 	| 'internal';
 
 export interface ApiError {

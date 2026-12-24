@@ -35,6 +35,8 @@ const ERROR_COPY: Record<ClientErrorCode, (d: Detail, nameOf: NameOf) => string>
 	host_taken: () => en.state.couldntSave,
 	invite_expired: () => en.state.couldntSave,
 	model_missing: () => en.state.couldntSave,
+	// The steppers stop at the other limit, so only a race (the box cap moved) meets it.
+	below_queue_limit: () => en.state.couldntSave,
 	// D-49: the phone shows the shame popup, never this line. shortcut: until G-06 ships it, a refused Add reads as this.
 	song_banned: () => en.state.couldntSaveShort
 };

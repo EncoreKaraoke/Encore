@@ -1701,8 +1701,10 @@ room_ended` goes to S-07's `/ended`.
 that save on change through `PUT /api/room/settings { patch }`, one field each.
 
 - One card with no group headers (the lean pass, #3548): **Who can skip a song** (`whoCanSkip`: Anyone / Only the
-  singer), **Songs per guest** (`songsPerGuest`: 3 / 5 / No limit) and **Skip a quiet phone after**
-  (`presenceGraceMinutes`: 2 / 5 / 10 min), the only row with a helper ("Their turn moves later"). A room still on
+  singer), **Songs in queue** (`songsPerGuest`, ENC-NGSET-001: a stepper of 1-20 then No limit, 10 by default,
+  helper "per person"; it stops at the box's Processing at once, `processCap`, and offers No limit only when that is
+  uncapped, `lib/settings-limits.ts`) and **Skip a quiet phone after**
+  (`presenceGraceMinutes`: 2 / 5 / 10 min, helper "Their turn moves later"). A room still on
   another value (today's 90) shows it as a fourth option (`client/room/turns.ts`). Last, **Wait for an answer**
   (`callWaitSec`, a stepper of Off / 1-30 s, 5 s by default): how long the TV calls a singer with no Start before
   the song plays (#5161).

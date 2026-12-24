@@ -1,16 +1,18 @@
 // D-46 (A-16): GET /api/admin/rules -> ApiOk<Rules>; PUT Partial<{ perSinger, maxPhones, upgrade }> -> ApiOk<Rules>.
 // Admin only. A body with any other key, or a value out of its range, is 400; `maxPhones` while ENCORE_MAX_PHONES sets
-// it is 403 forbidden (R7). `upgrade` is the model profile's `stems.autoUpgrade`, saved through the profile's own
-// rules. See docs/SERVER.md#box-settings.
+// it is 403 forbidden (R7); a `perSinger` below the room's Songs in queue is 409 below_queue_limit (NG-071).
+// `upgrade` is the model profile's `stems.autoUpgrade`, saved through the profile's own rules. See
+// docs/SERVER.md#box-settings.
 import type { RequestHandler } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { requireAdmin } from '$lib/server/host-gate';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonPatch } from '$lib/server/http/json-body';
-import { parseRulesPatch, rulesOf } from '$lib/server/admin/box-settings';
+import { parseRulesPatch, queueFloorOf, rulesOf } from '$lib/server/admin/box-settings';
 import { maxPhonesFromEnv } from '$lib/server/singers/join';
 import { depsOf, isRefusal, putRules, refusalDetail } from '$lib/server/jobs/model-settings';
 import { errorLine } from '$lib/error-report';
+import { queueOverCap } from '$lib/contract';
 
 export const GET: RequestHandler = async ({ cookies, locals }) => {
 	const refused = requireAdmin({ cookies, locals });
@@ -26,6 +28,10 @@ export const PUT: RequestHandler = async ({ request, cookies, locals }) => {
 	if (patch.maxPhones !== undefined && maxPhonesFromEnv() !== null)
 		return apiFail(403, 'forbidden', false, undefined, { env: 'ENCORE_MAX_PHONES' });
 	const app = getApp();
+	// NG-071 (5): Processing at once never goes below the room's numeric Songs in queue.
+	const floor = queueFloorOf(app);
+	if (patch.perSinger !== undefined && floor !== null && queueOverCap(patch.perSinger, floor))
+		return apiFail(409, 'below_queue_limit', false, undefined, { floor: String(floor) });
 	const global = {
 		...(patch.perSinger !== undefined ? { maxProcessesPerSinger: patch.perSinger } : {}),
 		...(patch.maxPhones !== undefined ? { maxPhones: patch.maxPhones } : {})

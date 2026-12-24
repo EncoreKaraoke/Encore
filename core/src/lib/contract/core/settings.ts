@@ -64,10 +64,19 @@ export const MAX_PHONES_CEILING = 40;
 export const PROCESSES_UNCAPPED = 0;
 /** A bound on the NUMBER ITSELF; uncapped is spelled 0. See docs/SERVER.md#settings-scopes. */
 export const MAX_PROCESSES_PER_SINGER_CEILING = 20;
+/** NG-073: Songs in queue steps 1 to this, then No limit (null). */
+export const SONGS_PER_GUEST_CEILING = 20;
+
+/** NG-071 (5): Songs in queue over Processing at once, which would refuse adds the line allows. No limit in the
+ *  queue counts as over any numeric cap; an uncapped box (0) is under nothing. */
+export function queueOverCap(maxProcessesPerSinger: number, songsPerGuest: number | null): boolean {
+	if (maxProcessesPerSinger === PROCESSES_UNCAPPED) return false;
+	return songsPerGuest === null || songsPerGuest > maxProcessesPerSinger;
+}
 
 export const DEFAULT_GLOBAL_SETTINGS: GlobalSettings = {
 	joinOrigin: '',
-	maxProcessesPerSinger: 3,
+	maxProcessesPerSinger: 10,
 	maxPhones: 20
 };
 
@@ -224,8 +233,8 @@ export interface StoredRoomSettings {
 	autoStartSec: number;
 	/** #5161: how long the TV calls a singer with no Start to tap before their song plays; 0 = play at once. */
 	callWaitSec: number;
-	/** D-43: songs a guest may have waiting; null = No limit. */
-	songsPerGuest: 3 | 5 | null;
+	/** D-43, NG-073 "Songs in queue": songs a guest may have waiting, 1 to `SONGS_PER_GUEST_CEILING`; null = No limit. */
+	songsPerGuest: number | null;
 	/** D-43: where the box sends the sound. */
 	audioOutput: 'tv' | 'soundbar' | 'box';
 	/** D-22's phase times, minutes after local midnight; late may pass 1440 (after midnight) and is after peak. */
@@ -242,7 +251,8 @@ const isTvQrMode = (v: unknown): v is StoredRoomSettings['tvQrMode'] =>
 
 export type WhoCanSkip = 'everyone' | 'singer';
 const isWhoCanSkip = (v: unknown): v is WhoCanSkip => v === 'everyone' || v === 'singer';
-const isSongsPerGuest = (v: unknown): v is 3 | 5 | null => v === 3 || v === 5 || v === null;
+export const isSongsPerGuest = (v: unknown): v is number | null =>
+	v === null || (Number.isInteger(v) && (v as number) >= 1 && (v as number) <= SONGS_PER_GUEST_CEILING);
 const isAudioOutput = (v: unknown): v is 'tv' | 'soundbar' | 'box' => v === 'tv' || v === 'soundbar' || v === 'box';
 /** The last minute a phase time may name: 23:59 the next day. */
 const MAX_PHASE_AT = 2879;
@@ -277,7 +287,7 @@ export const DEFAULT_ROOM_SETTINGS: StoredRoomSettings = {
 	whoCanSkip: 'everyone',
 	autoStartSec: DEFAULT_AUTO_START_SEC,
 	callWaitSec: DEFAULT_CALL_WAIT_SEC,
-	songsPerGuest: 3,
+	songsPerGuest: 10,
 	audioOutput: 'tv',
 	phasePeakAt: 1320,
 	phaseLateAt: 1470
