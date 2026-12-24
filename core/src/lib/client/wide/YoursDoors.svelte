@@ -86,8 +86,8 @@
 		color: var(--enc-color-accent-add);
 	}
 	.ic :global(svg) {
-		width: 50%;
-		height: 50%;
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
 	}
 	.t1 {
 		min-width: 0;
