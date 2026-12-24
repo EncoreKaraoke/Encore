@@ -61,7 +61,7 @@
 	{#snippet header()}
 		<div class="head">
 			<h1 tabindex="-1">{song?.title ?? ''}</h1>
-			{#if song}<p>{song.artist}</p>{/if}
+			{#if song?.artist}<p>{song.artist}</p>{/if}
 		</div>
 	{/snippet}
 	<Loading pending={detail === undefined} label={t.state.loading.generic} shape="rows" count={2}>
@@ -223,9 +223,12 @@
 		display: grid;
 		gap: var(--enc-space-xs);
 	}
-	/* The place line, as the sheet's: secondary body text over the primary, its late part bold in the sign face. */
+	/* The place line, as the sheet's words, under the primary as the prototype's (`order`, so it is read first); its
+	  late part bold in the sign face. */
 	.when {
+		order: 1;
 		margin: 0;
+		text-align: center;
 		color: var(--enc-color-text-secondary);
 		text-wrap: pretty;
 	}

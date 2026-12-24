@@ -1560,7 +1560,8 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
   (`song.range`); none, no row. Collapsed it is the word, the mini bar (`RangeMeter`) and "G#3–C5" (5th–95th); open,
   the C2–C6 bar with the band the song sits in at its own range, the extremes as a hairline, the block, and the span
   ("1.3 oct"). All of it moves with the room's key (`rangeMeter`). It shows when Key and Guide are locked too: it is
-  a fact about the song, not a control. The canvas band's Range (ENC-NGW-012) is the same meter.
+  a fact about the song, not a control. The canvas band's Range (ENC-NGW-012) is the same meter. `NowRange` takes the
+  range and key as props, so the Song page (ENC-NGSR-003) has the same row at key 0.
 - **Cheers on Now** (ENC-NGNOW-006 #5908, ENC-NGBE-009 #5934, NEW-01): on someone else's song, `CheersRow` in place
   of the accordion. It shows your last 4 different cheers, newest first (the server's `me.recentCheers`, `cheerRow`),
   seeded with Clap, Love, On fire and Star, then ⋯. One tap sends (`sendCheer`), a halo flashes on the pressed one,
@@ -2399,10 +2400,20 @@ the pure parts are `surprise.ts`, the card is the local `SurpriseCard.svelte`.
 
 ### Song sheet (G-10)
 
-`src/lib/client/song/SongSheet.svelte` (ENC-SONG-110, part 1); the pure parts are `song.ts`.
+`src/lib/client/song/SongSheet.svelte` (ENC-SONG-110, part 1); the pure parts are `song.ts`. The song, its detail and
+its primary are `SongModel` (`model.svelte.ts`), which the phone's Song page shares.
 
-- **Opening:** a song card's body anywhere in `(client)` (Discover, Search, See all, a crate, Surprise me's card) calls
-  `openSongSheet(id)`, a shallow `/song/{id}` entry with `page.state.song` (AR-32); the `(client)` layout mounts the
+- **Song page** (ENC-NGSR-003 #5917, search.md `song`): on a phone a Search result pushes `SongPage` at
+  `/search/song/{id}` (`EncPushPage`, Back to Search), with the tab bar and mini-player still there. The title and
+  artist; the art with its length and "sung N× here"; the tags; the cant plate and its alternatives (each pushes its
+  own page); the Range row (`NowRange` at key 0, NEW-02, #5935); one primary with the place line under it (Add to the
+  line, Sing with Jo with Add mine, Swap it in, See it in the line, Add anyway, Can't add tonight); then the rows Save
+  to a playlist (G-15), Sing it with someone (G-28), Go to the artist (Search for them until ENC-NGSR-005's artist
+  page) and Report a problem (G-10's report over the page; Done comes back to it). Adding stays on the page. The
+  canvas never pushes it: there a Search result opens the sheet, and a cold load of the URL is Search with the sheet.
+  The other ways in (Discover, See all, a crate, a playlist, Surprise me) still open the sheet.
+- **Opening:** a song card's body anywhere in `(client)` (Discover, Search on the canvas, See all, a crate, Surprise
+  me's card) calls `openSongSheet(id)`, a shallow `/song/{id}` entry with `page.state.song` (AR-32); the `(client)` layout mounts the
   sheet, loading its module the first time (AR-08). An alternative inside it, and the Surprise me card, replace the
   open sheet's entry, so one Back returns to the page beneath.
 - **Below 22.5em** (320), the title takes its own row under the art, ⋯ and × (C9's phone head
