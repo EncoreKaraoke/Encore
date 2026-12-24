@@ -90,8 +90,10 @@ test.describe('previewed', () => {
 			await expect(page.getByRole('button', { name: 'Back', exact: true })).toBeFocused();
 			// The title is the arrival focus target (tabindex -1), not a tab stop.
 			await page.keyboard.press('Tab');
+			// The page's own Search, not the tab bar's Search tab (ENC-NGSH-001).
+			const main = page.locator('[data-region="browse"]');
 			await expect(
-				page.getByRole('link', { name: 'Search' }).or(page.getByRole('button', { name: 'Search' }))
+				main.getByRole('link', { name: 'Search' }).or(main.getByRole('button', { name: 'Search' }))
 			).toBeFocused();
 			await page.keyboard.press('Tab');
 			// #4913: the focused element must be a chip; `<body>`'s text holds every chip's words too.

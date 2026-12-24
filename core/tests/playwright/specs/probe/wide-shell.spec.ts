@@ -1,12 +1,13 @@
 // ENC-NGW-001 (wide.md §2 Canvas; AT-W-01, G-19-AT-06 wide): the (client) shell wider than 37.5em, on a real build.
-// The canvas has no tab bar or rail (ENC-WIDE-001's, retired with it, AT-W-32): the top band leads, and the Now strip
-// is the band along the foot, the full width, until ENC-NGW-003 redraws it. Its centre column scrolls on its own.
+// The canvas has no tab bar or rail (ENC-WIDE-001's, retired with it, AT-W-32): the top band leads, and the band runs
+// along the foot, the full width (at rest ENC-NGW-003's WideBand, the turn shapes still the Now strip). Its centre
+// column scrolls on its own.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 
 const NAV = 'nav[aria-label="Main"]';
 const BAR = '.enc-canvas > [data-region="nowbar"]';
-const PILL = `${BAR} .pill`;
+const PILL = `${BAR} :is(.pill, [data-band])`;
 const TOP = '[data-region="top-band"]';
 
 const shot = async (page: Page, name: string) => {
@@ -39,9 +40,7 @@ test.describe('previewed', () => {
 		}
 	});
 
-	test('the band: Line and controls opens the drawer’s parts in the side panel, and the URL stays the page’s', async ({
-		world
-	}) => {
+	test('the band: its song grows Now in place, and the URL stays the page’s', async ({ world }) => {
 		const page = await world.openPhone('Cy');
 		await page.setViewportSize({ width: 1280, height: 800 });
 		await page.goto('/');
@@ -51,10 +50,10 @@ test.describe('previewed', () => {
 			[TOP, BAR]
 		);
 		expect(topFirst).toBe(true);
-		// It opens the drawer's parts where the pill would (C-DRW-01), in the side panel (C1b, side-panel.spec.ts).
-		await page.getByRole('button', { name: 'Line and controls' }).click();
+		// ENC-NGW-003 (AT-W-09): over the centre column, not the side panel or `/turn`.
+		await page.locator('[data-band-song]').click();
 		await expect(page).toHaveURL(/:\d+\/$/);
-		await expect(page.locator('aside [data-region="song-card"]')).toBeVisible();
+		await expect(page.locator('[data-region="now-in-place"] [data-region="song-card"]')).toBeVisible();
 	});
 
 	test('G-19-AT-06 (wide): with touch at 1280 a focused field hides the pill, and the top band stays', async ({

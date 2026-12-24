@@ -46,6 +46,17 @@ test('TV-32: three songs in a row share one AudioContext, made with playback lat
 	expect(made).toEqual([{ latencyHint: 'playback' }]);
 });
 
+test('#6086: a stopped song holds where it stopped, not at 0; the next song starts from its own play', () => {
+	const { clock, ctx } = world({ baseLatency: 0, outputLatency: 0 });
+	clock.play(40);
+	ctx.currentTime = 20;
+	clock.stop();
+	ctx.currentTime = 25;
+	expect([clock.playing, clock.songSec()]).toEqual([false, 60]);
+	clock.play(0);
+	expect(clock.songSec()).toBe(0);
+});
+
 test('TV-32: a context someone closed is made again; a suspended one is resumed, not replaced', () => {
 	const { clock, ctx, made } = world();
 	let resumed = 0;

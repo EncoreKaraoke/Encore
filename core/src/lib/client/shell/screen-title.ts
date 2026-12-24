@@ -13,6 +13,7 @@ const TITLES: Record<string, () => string> = {
 	'/(client)/line': () => t.host.control.line.label,
 	'/(client)/now': () => t.drawer.nowPlayingVh,
 	'/(client)/now/deck': () => t.turn.deck.label,
+	'/(client)/now/cheers': () => t.cheer.pickerTitle,
 	'/(client)/playlists': () => t.playlist.list.title,
 	'/(client)/playlists/[id]': () => t.playlist.list.title,
 	'/(client)/profile': () => t.nav.profile,

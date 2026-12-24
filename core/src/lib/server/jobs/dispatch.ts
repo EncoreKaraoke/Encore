@@ -99,6 +99,7 @@ export function assignParams(
 		asrModel: settings?.asrModel ?? DEFAULT_ASR_MODEL,
 		syncMode: settings?.syncMode ?? DEFAULT_SYNC_MODE,
 		aligner: settings?.aligner ?? DEFAULT_MODEL_PROFILE.align.aligner,
+		...(media?.vocalsRef ? { vocalsRef: media.vocalsRef } : {}),
 		...lookupKeys(media)
 	};
 	// A remake searches again from scratch, under new names; a host's fix still outranks what it finds.

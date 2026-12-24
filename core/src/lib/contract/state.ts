@@ -3,7 +3,7 @@
 
 import type { NoticeWireKey } from './notices';
 import type { WorkerCatalogue, WorkerProfile } from './core/events';
-import type { ReactionKind } from './ops';
+import type { CheerKind, SentCheer } from './ops';
 import type { HostState, MyHostInvite, PersonRef, RoomControl } from './roles';
 import type { RoomSettings } from './settings';
 import type { BanShame } from './banned';
@@ -11,6 +11,7 @@ import type { Screen } from './screens';
 import type { TvExtraKey, TvExtrasAdmin } from './tv-extras';
 import type { EndAfterState, EndedState } from './night';
 import type { SignColour } from './sign-colour';
+import type { VocalRange } from './process/song-profile';
 
 export type { RoomSettings, TvLyricsSettings, TvOnScreenSettings } from './settings';
 
@@ -42,6 +43,9 @@ export interface Song {
 	/** In the same places as `sung`, on a `prep` song only: whole minutes the box takes to make it (#5160), from its
 	 *  measured rate and the song's length. Absent is unknown, and the tag shows no time. */
 	makeMin?: number;
+	/** NEW-02, in SongDetail and the room's songs only: the measured vocal range, unshifted (`vocalRangeOf`). Absent
+	 *  is no range data, and the Range row is left out. */
+	range?: VocalRange;
 }
 
 export interface Person {
@@ -159,7 +163,9 @@ export interface Now {
 }
 
 export interface ReactionBurst {
-	kind: ReactionKind;
+	kind: CheerKind;
+	/** NEW-01: the emoji, on an `emoji` burst only. */
+	emoji?: string;
 	by: PersonRef;
 	at: string;
 }
@@ -271,6 +277,9 @@ export interface MeView {
 	/** D-22, DL-BLD-67: the phase prompt asking this person, so a reload rebuilds it; absent on everyone else's. */
 	phasePrompt?: PhasePending;
 	tonight: MyPerformanceTonight[];
+	/** NEW-01: the person's last 4 different cheers, newest first; absent before their first. The phone seeds the rest
+	 *  of its row with the built-ins. */
+	recentCheers?: SentCheer[];
 }
 
 export interface RecapTotals {
@@ -299,16 +308,30 @@ export type TvStatus = 'ok' | 'reconnecting' | 'none';
  *  can't, but a worker makes the key ahead, so On deck's key is heard from the song's start. `off`: neither. */
 export type KeyChange = 'live' | 'made' | 'off';
 
+/** NEW-08: one person's cheers for the song so far, each op's `n` counted; `at` is their newest. */
+export interface CheerSender {
+	by: PersonRef;
+	firstName: string;
+	n: number;
+	at: string;
+}
+
 export interface Cheers {
 	people: number;
 	cheering: string[];
 	/** The newest reaction bursts, oldest first, at most 8. */
 	recent: ReactionBurst[];
+	/** NEW-08: the song's cheers so far, every `n` counted, as of the server's last once-a-second count. */
+	total?: number;
+	/** NEW-08: `total` by kind; every emoji counts as `emoji`. */
+	kinds?: Partial<Record<CheerKind, number>>;
+	/** NEW-08: `total` by person, newest last (the TV's combos). */
+	senders?: CheerSender[];
 }
 
 /** The cheers a phone is sent (#4308): its bursts without `by`, which only the TV's lane reads (`roomReactionOf`
- *  takes `kind` and `at`). */
-export interface PhoneCheers extends Omit<Cheers, 'recent'> {
+ *  takes `kind` and `at`), and no one's own count. */
+export interface PhoneCheers extends Omit<Cheers, 'recent' | 'senders'> {
 	recent: Pick<ReactionBurst, 'kind' | 'at'>[];
 }
 
@@ -454,6 +477,8 @@ export interface TvLastSong {
 	/** True: no "Nice one" (R4C-11). */
 	skipped: boolean;
 	endedAt: string;
+	/** NEW-08: the song's cheer total, for Between's burst; absent with none. */
+	cheers?: number;
 }
 
 /** T-05 step rows. `job` is the key the TV maps to its own copy; `name` is the server's label for a step it has none for. */

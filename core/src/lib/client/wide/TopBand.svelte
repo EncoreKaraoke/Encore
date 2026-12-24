@@ -1,12 +1,16 @@
-<!-- ENC-NGW-001 (wide.md §2 Top band): the canvas's one top band, over the centre column. Search (its door to
-  /search until ENC-NGW-007 searches in place), Surprise me, Room with who's here, and your avatar for You. Under 64em
-  Surprise me is its icon alone. -->
+<!-- ENC-NGW-001 (wide.md §2 Top band): the canvas's one top band, over the centre column. Search, Surprise me, Room
+  with who's here, and your avatar for You. Under 64em Surprise me is its icon alone.
+  ENC-NGW-007 (§4): the field searches in place. A press or a key in it takes the centre column to Search (Recent and
+  Searched tonight in place of the shelves), and what is typed runs there, under this row (band-search.svelte.ts). -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
-	import { openRoomSheet } from '$lib/client/shell/history.svelte';
+	import { openRoomSheet, openSheet } from '$lib/client/shell/history.svelte';
+	import { Q_MAX } from '$lib/client/search/query.svelte';
+	import { bandSearch } from './band-search.svelte';
 	import SearchField from '$lib/components/enc/search/SearchField.svelte';
 	import Avatar from '$lib/components/enc/avatar/Avatar.svelte';
 	import Star from '$lib/components/enc/icons/Star.svelte';
@@ -14,21 +18,42 @@
 
 	const me = $derived(party.me ? party.personView(party.me.singerId) : null);
 	const here = $derived(party.here.length);
+
+	// A press in the field, or typing in it, opens Search under the band, the caret staying here. Focus alone (a Tab
+	// through the band) changes nothing (WCAG 3.2.1): what was typed is in `bandSearch.value`, Search's first query.
+	function open() {
+		if (!bandSearch.page && page.url.pathname !== '/search') void goto(resolve('/search'), { keepFocus: true });
+	}
+
+	function surprise(e: MouseEvent): void {
+		if (page.route.id !== '/(client)' || e.metaKey || e.ctrlKey || e.shiftKey) return;
+		e.preventDefault();
+		if (page.state.sheet !== 'surprise') openSheet(resolve('/surprise'), 'surprise');
+	}
 </script>
 
 <div class="top" data-region="top-band">
-	<div class="field">
+	<!-- `search-bar`, as Search's own row is on the phone: on the canvas this is the one field. -->
+	<div
+		class="field"
+		data-region="search-bar"
+		role="presentation"
+		onpointerdown={open}
+		onkeydown={(e) => bandSearch.page?.keydown(e)}
+	>
 		<SearchField
-			value=""
-			mode="door"
+			bind:value={bandSearch.value}
+			mode="field"
+			type="search"
 			placeholder={me ? t.wide.search(me.firstName) : t.browse.search}
 			clearLabel={t.search.clear}
-			oninput={() => {}}
-			onclear={() => {}}
-			ondoor={() => void goto(resolve('/search'))}
+			maxlength={Q_MAX}
+			oninput={(q) => (bandSearch.page ? bandSearch.page.input(q) : open())}
+			onclear={() => bandSearch.page?.input('')}
 		/>
 	</div>
-	<a class="surp" href={resolve('/surprise')} aria-label={t.surprise.label}>
+	<!-- AT-W-21: on Discover the pick opens in place on a shallow `/surprise`; elsewhere the link loads Discover with it. -->
+	<a class="surp" href={resolve('/surprise')} aria-label={t.surprise.label} onclick={surprise}>
 		<Star aria-hidden="true" /><span class="lbl">{t.surprise.label}</span>
 	</a>
 	<button type="button" class="room" aria-label={t.wide.roomLabel(here)} onclick={openRoomSheet}>

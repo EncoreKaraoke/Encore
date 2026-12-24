@@ -197,8 +197,13 @@ test('finished while the song plays: the swap waits for the turn to end, since t
 	now.current = null;
 	h.hub.settlement.settle();
 	expect(h.mediaById.get('m1')!.instrumentalRef).toBe(tagged(tag)[0]);
+	// An upgrade keeps the first pass's vocals for every later re-time (#6015 gate), and retires its own.
+	expect(h.mediaById.get('m1')!.vocalsRef).toBe(OLD.vocalsRef);
+	// So a lyrics edit or remake after the upgrade aligns on those vocals, named on its assignment.
+	for (const t of ['align', 'align-remake'] as const)
+		expect(assignParams(t, h.mediaById.get('m1'), undefined, 'j1').vocalsRef).toBe(OLD.vocalsRef);
 	await drained();
-	expect(h.deleted).toEqual([OLD_REFS]);
+	expect(h.deleted).toEqual([[OLD.instrumentalRef, OLD.guideMixRef], [tagged(tag)[1]]]);
 });
 
 test('held when core restarts mid-song (#1317): the remake survives, its files are spared, and it swaps in after', async () => {
@@ -726,6 +731,9 @@ test('a frame whose jobId matches no row cannot get a held completion’s files 
 	h.hub.settlement.settle();
 	expect(h.mediaById.get('m1')!.instrumentalRef).toBe(refs[0]);
 	await drained();
-	expect(h.deleted.flat().filter((r) => refs.includes(r))).toEqual([]);
-	expect(h.deleted).toEqual([OLD_REFS]);
+	// What the song names survives. The upgrade's own vocals are retired anyway: the song keeps the first pass's.
+	const named = [refs[0], refs[2]];
+	expect(h.deleted.flat().filter((r) => named.includes(r))).toEqual([]);
+	expect(new Set(h.deleted.flat())).toEqual(new Set([OLD.instrumentalRef, OLD.guideMixRef, refs[1]]));
+	expect(h.mediaById.get('m1')!.vocalsRef).toBe(OLD.vocalsRef);
 });

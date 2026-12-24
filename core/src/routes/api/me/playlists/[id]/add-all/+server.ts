@@ -17,5 +17,14 @@ export const POST: RequestHandler = (event) =>
 		// one: its session ends, as at its socket's join, and it joins again.
 		const me = app.singers.byId(owner.singerId);
 		if (me && !keepSeatOrEnd(app, me)) return apiFail(401, 'not_joined');
-		return apiOk(addAll(app, row, owner.singerId));
+		const report = addAll(app, row, owner.singerId);
+		// The songs are in the line; a failed mark only leaves the list order as it was.
+		if (report.added?.length) {
+			try {
+				app.playlists.markUsed(owner, row.id, app.now());
+			} catch {
+				/* best effort */
+			}
+		}
+		return apiOk(report);
 	});

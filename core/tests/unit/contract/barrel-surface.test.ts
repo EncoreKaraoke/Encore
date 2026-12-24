@@ -36,6 +36,8 @@ const EXPECTED = [
 	'SHAME_PHRASES_MAX',
 	'SONG_BANNED_REFUSAL',
 	'bannedShameOf',
+	// NEW-08: the most cheers one `react` op carries (contract/ops.ts).
+	'CHEERS_PER_OP',
 	// The one matcher, and the phone's "the query names the whole title" (#3583).
 	'banKey',
 	'namesTitle',
@@ -128,6 +130,8 @@ const EXPECTED = [
 	'PROTOCOL',
 	'QUEUE_ORDERS',
 	'REACTIONS',
+	// #5933: one RGI emoji, the only free text a cheer carries.
+	'isCheerEmoji',
 	// #5675: the last round a round marker names.
 	'ROUND_CAP',
 	'REMOVE_UNDO_MS',
@@ -295,6 +299,7 @@ const EXPECTED = [
 	'storedOrder',
 	'transposePitchClass',
 	'ulid',
+	'vocalRangeOf',
 	'voiceBandFor',
 	'voiceBandSentence',
 	'voiceBandZones',

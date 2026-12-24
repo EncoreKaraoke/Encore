@@ -5,13 +5,15 @@
 </script>
 
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { tapReasonSoon } from '$lib/components/enc/disclosure/tap-offline';
 	import { kitWords } from '../kit-words';
 	import { roomStatus } from '../room-status';
 	import Tag from '../tag/Tag.svelte';
 	import InfoPop from '../disclosure/InfoPop.svelte';
 	import ConfirmSheet from '../sheet/Confirm.svelte';
+	import ConfirmPair from '../confirm/ConfirmPair.svelte';
+	import { inCanvas } from '../canvas';
 	import SettingsPicker from './SettingsPicker.svelte';
 	import SettingsSegmented from './SettingsSegmented.svelte';
 	import SettingsStepper from './SettingsStepper.svelte';
@@ -88,6 +90,14 @@
 	const host = $derived(lock?.by.firstName ?? '');
 	const lockLine = $derived(lock?.away ? words.lockAway(host, lock.away.opensInMin) : words.locked(host));
 	let sheetOpen = $state(false);
+	// ENC-NGW-002: in the canvas a destructive row asks in place (ConfirmPair), not in a sheet.
+	const canvas = inCanvas();
+	let asker: HTMLButtonElement | undefined = $state();
+	// Focus goes back to the row only when it went with the pair: not when another row's new pair has it.
+	const refocus = () => {
+		const at = document.activeElement;
+		if (!at || at === document.body) asker?.focus();
+	};
 	// S-06 §5 Locked (#4988): a lock under the open confirm or sheet closes it and opens C-24, so the lock view's swap is
 	// never a silent loss, and the confirm doesn't come back when the lock lifts.
 	$effect(() => {
@@ -192,7 +202,9 @@
 		<a
 			class="setr"
 			class:bare={!c.value && !c.badge && !tag}
+			class:lit={c.current}
 			href={disabled ? undefined : c.href}
+			aria-current={c.current ? 'page' : undefined}
 			aria-disabled={disabled || undefined}
 			aria-describedby={described}
 			onclick={(e) => c.onnavigate?.(e)}
@@ -322,29 +334,49 @@
 	/>
 {:else if control.kind === 'destructive'}
 	{@const c = control.confirm}
-	<!-- C-SET-06: always asks first; red only when the confirm itself is a danger. -->
-	<button
-		type="button"
-		class="setr"
-		class:danger={c.danger && !control.plain}
-		aria-haspopup="dialog"
-		aria-describedby={described}
-		aria-disabled={soft || undefined}
-		disabled={disabled}
-		onclick={soft ? softTap : () => (sheetOpen = true)}
-	>
-		{@render lead()}{@render text(true)}
-		{#if !c.danger}<span class="end"><Back class="chev" aria-hidden="true" /></span>{/if}
-	</button>
-	<ConfirmSheet
-		{...c}
-		open={sheetOpen}
-		oncancel={() => (sheetOpen = false)}
-		onconfirm={async () => {
-			await c.onconfirm();
-			sheetOpen = false;
-		}}
-	/>
+	{#if canvas && sheetOpen}
+		<!-- ENC-NGW-002: on the canvas the row asks in place, and Cancel puts it back. -->
+		<ConfirmPair
+			question={c.title}
+			confirmLabel={c.confirmLabel}
+			danger={c.danger ?? true}
+			offline={c.offline}
+			onlocked={c.onlocked}
+			oncancel={() => void ((sheetOpen = false), tick().then(refocus))}
+			onconfirm={async () => {
+				await c.onconfirm();
+				sheetOpen = false;
+			}}
+		/>
+	{:else}
+		<!-- C-SET-06: always asks first; red only when the confirm itself is a danger. -->
+		<button
+			type="button"
+			class="setr"
+			class:danger={c.danger && !control.plain}
+			aria-haspopup={canvas ? undefined : 'dialog'}
+			data-ask
+			aria-describedby={described}
+			aria-disabled={soft || undefined}
+			disabled={disabled}
+			bind:this={asker}
+			onclick={soft ? softTap : () => (sheetOpen = true)}
+		>
+			{@render lead()}{@render text(true)}
+			{#if !c.danger}<span class="end"><Back class="chev" aria-hidden="true" /></span>{/if}
+		</button>
+	{/if}
+	{#if !canvas}
+		<ConfirmSheet
+			{...c}
+			open={sheetOpen}
+			oncancel={() => (sheetOpen = false)}
+			onconfirm={async () => {
+				await c.onconfirm();
+				sheetOpen = false;
+			}}
+		/>
+	{/if}
 {:else if control.kind === 'action'}
 	{@const c = control}
 	<!-- Not optimistic (ADM-SH-20): busy until the server answers. -->
@@ -500,6 +532,15 @@
 		width: var(--enc-size-icon-sm);
 		height: var(--enc-size-icon-sm);
 		transform: scaleX(-1);
+	}
+	/* ENC-NGSET-013 (style guide §15): the row open beside the list is lit, and its chevron goes (it's already open). */
+	a.setr.lit {
+		background: var(--enc-color-surface-raised);
+		border-radius: var(--enc-radius-row);
+		box-shadow: inset var(--enc-border-tube-lit) 0 0 var(--enc-color-accent-primary);
+	}
+	a.setr.lit .end :global(.chev) {
+		opacity: 0;
 	}
 	/* The toggle's switch, the stepper and the segmented bar draw themselves (SettingsSwitch, -Stepper, -Segmented). */
 

@@ -331,6 +331,8 @@ export const STATES = {
 	'T-06/paused': 'paused',
 	'T-04/soon': 'T-04/soon',
 	'T-04/nolyrics': 'T-04/nolyrics',
+	/** NEW-02 (AT-BE-11): the song on stage has no measured range, so Now has no Range row. */
+	'NEW-02/norange': 'NEW-02/norange',
 	/** T-04 AT-21 (TV-79, DL-BLD-182): line-timed lyrics, 40 % through a Latin line, or 30 % through a CJK one. */
 	'T-04/line-timed': 'T-04/line-timed',
 	'T-04/line-timed-cjk': 'T-04/line-timed-cjk',

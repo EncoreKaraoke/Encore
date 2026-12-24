@@ -21,10 +21,11 @@ const SPRITES = ['style-guide', 'app/client', 'app/admin', 'app/tv'].map((p) =>
 const svelteLoader = (generate: 'server' | 'client') => ({
 	name: `svelte-${generate}`,
 	setup(build: Bun.PluginBuilder) {
-		build.onLoad({ filter: /\.svelte$/ }, ({ path }) => ({
-			contents: compile(readFileSync(path, 'utf8'), { filename: path, generate }).js.code,
-			loader: 'js'
-		}));
+		// A `?query` loads a copy of its own; the file is the path before it.
+		build.onLoad({ filter: /\.svelte(\?.*)?$/ }, ({ path: at }) => {
+			const path = at.replace(/\?.*$/, '');
+			return { contents: compile(readFileSync(path, 'utf8'), { filename: path, generate }).js.code, loader: 'js' };
+		});
 	}
 });
 plugin(svelteLoader('server'));
@@ -47,7 +48,9 @@ const sprite = first.map(([, id, attrs, body]) => ({
 }));
 const NAMES: Record<string, string> = { keyup: 'KeyUp', keydown: 'KeyDown' };
 const fileOf = (id: string) => `${NAMES[id] ?? id[0]!.toUpperCase() + id.slice(1)}.svelte`;
-const load = async (file: string) => (await import(resolve(DIR, file))).default as Component;
+// A copy of its own (`?icon`): an earlier test file in the run may have loaded the plain path before any Svelte
+// loader was registered (swap-not-ready.test.ts reaches Restart.svelte), and Bun caches that as a path string.
+const load = async (file: string) => (await import(`${resolve(DIR, file)}?icon`)).default as Component;
 
 describe('DS-20 icon set', () => {
 	test('one component per sprite symbol, no more and no fewer (DL-BLD-46: 46)', () => {

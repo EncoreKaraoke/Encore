@@ -1,4 +1,4 @@
-"""The align step is eleven modules plus the step itself: what that split has to keep true.
+"""The align step is twelve modules plus the step itself: what that split has to keep true.
 
 The split was a pure move — `_tools/ast_identity.py` proves the bodies — but two properties are not
 statements about bodies and nothing else checks them: a monkeypatch only reaches code that reads the name
@@ -18,6 +18,7 @@ import pytest
 SIBLINGS = (
     "align_claims",
     "align_core",
+    "align_envelope",
     "align_geometry",
     "align_line_sync",
     "align_lines",
