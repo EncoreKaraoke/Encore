@@ -355,3 +355,87 @@ test('#5336 review: an online hit already in the library rows shown (a limited p
 	expect(g.cant.map((s) => s.id)).toEqual(['x']);
 	expect(g.found).toBe(2);
 });
+
+/** `valer` answered: no library rows, and online `ids` with `next`. */
+async function paged(ids: string[], next?: string) {
+	const s = server();
+	const run = new SearchRun({ get: s.get, isOnline: () => true });
+	const first = run.set('valer');
+	s.answer('part=library', { ok: true, data: { part: 'library', q: 'valer', ready: [], cant: [], total: 0 } });
+	s.answer('part=online', {
+		ok: true,
+		data: { part: 'online', q: 'valer', online: ids.map(song), clipped: true, ...(next ? { next } : {}) }
+	});
+	await first;
+	return { s, run };
+}
+const onlineIds = (run: InstanceType<typeof SearchRun>) =>
+	run.online.status === 'ok' ? run.online.data.online.map((x) => x.id) : [];
+
+test('AT-BE-02 (ENC-NGBE-002): Load more asks for the next page, shows it loading, and adds its rows without repeats', async () => {
+	const { s, run } = await paged(['o1', 'o2'], 'c1');
+	expect(run.more).toEqual({ status: 'idle', paged: false });
+	const more = run.loadMore();
+	expect(s.calls.at(-1)!.path).toBe('/api/songs/search?q=valer&part=online&cursor=c1');
+	expect(run.more.status).toBe('loading');
+	// A second tap while it loads asks nothing more.
+	void run.loadMore();
+	expect(s.calls).toHaveLength(3);
+	s.calls.at(-1)!.answer({
+		ok: true,
+		data: { part: 'online', q: 'valer', online: [song('o2'), song('o3')], clipped: true, next: 'c2' }
+	});
+	await more;
+	expect(onlineIds(run)).toEqual(['o1', 'o2', 'o3']);
+	expect(run.more).toEqual({ status: 'idle', paged: true });
+	// The last page has no `next`: Load more goes, and "That's all" takes its place.
+	const last = run.loadMore();
+	s.calls.at(-1)!.answer({ ok: true, data: { part: 'online', q: 'valer', online: [song('o4')], clipped: false } });
+	await last;
+	expect(onlineIds(run)).toEqual(['o1', 'o2', 'o3', 'o4']);
+	expect(run.online.status === 'ok' && run.online.data.next).toBeUndefined();
+	expect(run.more.paged).toBe(true);
+	// With no next page, Load more asks nothing.
+	await run.loadMore();
+	expect(s.calls).toHaveLength(4);
+});
+
+test('ENC-NGBE-002: a failed page keeps the rows and puts Load more back; a newer query drops a page on its way', async () => {
+	const { s, run } = await paged(['o1'], 'c1');
+	const failed = run.loadMore();
+	s.calls.at(-1)!.answer({ ok: false, code: 'internal', retryable: true });
+	await failed;
+	expect(onlineIds(run)).toEqual(['o1']);
+	expect(run.more).toEqual({ status: 'idle', paged: false });
+	expect(run.online.status === 'ok' && run.online.data.next).toBe('c1');
+	// Asked again, then a newer query: the page is aborted, and its late answer adds nothing.
+	void run.loadMore();
+	const page = s.calls.at(-1)!;
+	void run.set('waterloo');
+	expect(page.signal.aborted).toBe(true);
+	expect(run.more).toEqual({ status: 'idle', paged: false });
+	page.answer({ ok: true, data: { part: 'online', q: 'valer', online: [song('o2')], clipped: false } });
+	await flush();
+	expect(onlineIds(run)).toEqual([]);
+});
+
+test('ENC-NGBE-002 review: a library-only rate-limit retry drops a page on its way and puts Load more back', async () => {
+	const s = server();
+	const run = new SearchRun({ get: s.get, isOnline: () => true, rateRetryMs: 20 });
+	const first = run.set('valer');
+	s.answer('part=library', { ok: false, code: 'rate_limited', retryable: true });
+	s.answer('part=online', {
+		ok: true,
+		data: { part: 'online', q: 'valer', online: [song('o1')], clipped: true, next: 'c1' }
+	});
+	await first;
+	void run.loadMore();
+	const page = s.calls.at(-1)!;
+	expect(run.more.status).toBe('loading');
+	await Bun.sleep(40);
+	expect(s.calls.at(-1)!.path).toBe('/api/songs/search?q=valer&part=library');
+	expect(page.signal.aborted).toBe(true);
+	expect(run.more).toEqual({ status: 'idle', paged: false });
+	expect(onlineIds(run)).toEqual(['o1']);
+	run.stop();
+});

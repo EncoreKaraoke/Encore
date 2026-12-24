@@ -232,6 +232,9 @@ export const search = {
 	library: (n: number) => `Library · ${n}`,
 	onlineCount: (n: number) => `Online · ${n}`,
 	paused: 'Online search paused · songs here only',
+	// ── ENC-NGBE-002 · NEW-04 paging under the online rows (search.md §5) ──
+	loadMore: 'Load more',
+	end: "That's all",
 	// Save is `turn.yours.save`, Sing `duet.who.label` and Report `song.page.report` (#5573: one meaning, one key).
 	menu: {
 		artist: (name: string) => `Go to ${name}`

@@ -319,3 +319,45 @@ test('AT-SR-05: offline inside a crate, its chip stays to leave it, with no paus
 	await expect(page).not.toHaveURL(/crate=/);
 	await page.context().setOffline(false);
 });
+
+// ── ENC-NGBE-002: Load more under the online results (NEW-04) ──
+/** `n` online hits for "abba" from `from`, still to be made, so they stay in the online group. */
+const onlinePage = (from: number, n: number) =>
+	Array.from({ length: n }, (_, i) => ({ ...song(`o${from + i}`, `Online ${from + i}`, 'ABBA'), state: 'prep' }));
+
+for (const width of [390, 360])
+	test(`AT-BE-02 at ${width}: Load more shows skeleton rows, then the next 12 append; at the end "That's all"`, async ({
+		world
+	}) => {
+		const page = await world.openPhone('Sam');
+		await open(page, width);
+		// The second page waits until the test lets it answer, so its skeleton rows can be seen.
+		let release = () => {};
+		const held = new Promise<void>((r) => (release = r));
+		await page.route('**/api/songs/search?*part=online*', async (route) => {
+			const cursor = new URL(route.request().url()).searchParams.get('cursor');
+			if (!cursor)
+				return ok(route, { part: 'online', q: 'abba', online: onlinePage(1, 12), clipped: true, next: 'p2' });
+			expect(cursor).toBe('p2');
+			await held;
+			return ok(route, { part: 'online', q: 'abba', online: onlinePage(13, 12), clipped: false });
+		});
+		await field(page).fill('abba');
+		const group = page.locator('[data-group="online"]');
+		await expect(group.locator('[data-song-row]')).toHaveCount(12, { timeout: 15_000 });
+		await expect(group.locator('h2')).toHaveText(s.onlineCount(12));
+		const more = group.getByRole('button', { name: s.loadMore });
+		await expect(group.locator('[data-region="online-end"]')).toHaveCount(0);
+		// The field lets go first, as a thumb leaving the keyboard does, so the hero has settled under the tap.
+		await field(page).blur();
+		await more.click();
+		await expect(group.locator('[data-skeleton="rows"] li')).toHaveCount(3);
+		await expect(more).toHaveCount(0);
+		release();
+		await expect(group.locator('[data-song-row]')).toHaveCount(24);
+		await expect(group.locator('[data-song-row]').nth(12)).toContainText('Online 13');
+		await expect(group.locator('h2')).toHaveText(s.onlineCount(24));
+		await expect(group.locator('[data-skeleton="rows"]')).toHaveCount(0);
+		await expect(more).toHaveCount(0);
+		await expect(group.locator('[data-region="online-end"]')).toHaveText(s.end);
+	});
