@@ -64,7 +64,7 @@
 		delhist: { ...c.delhist, icon: Close },
 		delpl: {
 			title: t.playlist.delete.title(LIST),
-			body: t.playlist.delete.body,
+			body: t.playlist.delete.body(6),
 			yes: t.playlist.delete.yes,
 			icon: Close
 		},
