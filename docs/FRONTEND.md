@@ -2424,10 +2424,15 @@ its primary are `SongModel` (`model.svelte.ts`), which the phone's Song page sha
   artist; the art with its length and "sung N× here"; the tags; the cant plate and its alternatives (each pushes its
   own page); the Range row (`NowRange` at key 0, NEW-02, #5935); one primary with the place line under it (Add to the
   line, Sing with Jo with Add mine, Swap it in, See it in the line, Add anyway, Can't add tonight); then the rows Save
-  to a playlist (G-15), Sing it with someone (G-28), Go to the artist (Search for them until ENC-NGSR-005's artist
-  page) and Report a problem (G-10's report over the page; Done comes back to it). Adding stays on the page. The
-  canvas never pushes it: there a Search result opens the sheet, and a cold load of the URL is Search with the sheet.
-  The other ways in (Discover, See all, a crate, a playlist, Surprise me) still open the sheet.
+  to a playlist (G-15), Sing it with someone (G-28), Go to the artist (shown when the detail names one, the confirmed
+  artist first) and Report a problem (G-10's report over the page; Done comes back to it). Adding stays on the page.
+  The canvas never pushes it: there a Search result opens the sheet, and a cold load of the URL is Search with the
+  sheet. The other ways in (Discover, See all, a crate, a playlist, Surprise me) still open the sheet.
+- **Artist list** (ENC-NGSR-005 #5919, search.md `list-artist`): Go to the artist pushes `ArtistList` at
+  `/search/artist/{name}` (Back to the Song page). The name, "N songs · M ready" (just "N songs" when all are ready),
+  Add a random one (a ready song not already yours), then `SongCard` rows, ready ones first. It fetches
+  `/api/songs/artist/{name}` itself, as the Song page fetches its detail, so a browser Forward shows it again. A row's
+  body pushes its Song page (the sheet on the canvas).
 - **Opening:** a song card's body anywhere in `(client)` (Discover, Search on the canvas, See all, a crate, Surprise
   me's card) calls `openSongSheet(id)`, a shallow `/song/{id}` entry with `page.state.song` (AR-32); the `(client)` layout mounts the
   sheet, loading its module the first time (AR-08). An alternative inside it, and the Surprise me card, replace the

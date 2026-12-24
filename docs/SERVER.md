@@ -2787,7 +2787,12 @@ shared by every admin; anything else from it is `400 bad_request`. The types are
   it, by the song's origin), and for a song that can't be made three ready alternatives from its crate, else from the
   room-loves shelf (fewer than 3 and the field is left out). A miss while boot's `meta/` import runs is
   `503 starting` with `Retry-After: 2`, since the song may only not be back yet; after it, `404 not_found` (#3451,
-  `missingSong` in `server/songs/http.ts`, which the lyrics-report route shares).
+  `missingSong` in `server/songs/http.ts`, which the lyrics-report route shares). It also carries `artist`, the
+  confirmed artist first, else the upload's (`libraryArtist`), which Go to the artist opens.
+- **`GET /api/songs/artist/{name}`** (ENC-NGSR-005): every song the caller may see whose `libraryArtist` is `name`,
+  ready first, then by plays and title, as `{ artist, songs }`. Joined; an artist with no song here is `404` (and
+  `503 starting` during boot's import, as song detail). Not the facet's `/api/library?artist=`, which matches the
+  confirmed artist only and lists ready songs as bare media rows.
 - **Vocal range on the song (NEW-02, ENC-NGBE-010).** Song detail's `song` and the room snapshot's `songs` carry
   `range` (`lowMidi`, `highMidi`, `p05Midi`, `p95Midi`, unshifted) when the profile measured one (`withRange`);
   without data the field is absent and the Range row is left out. The client shifts it by the turn's key with the
