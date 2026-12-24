@@ -186,6 +186,14 @@
 		);
 	}
 	let addHead = $state<HTMLButtonElement | null>(null);
+	// The invite can land after the row has opened (its code, a failure, a join), growing it: keep its foot in view,
+	// above the Now bar, as the open did.
+	let addOpen = $state<HTMLElement | null>(null);
+	$effect(() => {
+		void [inv.invite, inv.failed, inv.joined];
+		const el = addOpen;
+		if (el) void tick().then(() => el.scrollIntoView({ block: 'nearest' }));
+	});
 </script>
 
 <RoomShell title={t.host.control.screens.label} back="/room" control="screens" screen="C-08" ownLocked>
@@ -282,14 +290,15 @@
 				{/if}
 			</div>
 		{/each}
-		{#if live.length <= 1}
+		<!-- Both wait for the room: before it, "Only the TV" and the ＋ row would stand where the rows land (a shift). -->
+		{#if room && live.length <= 1}
 			<div class="empty" data-region="only-tv">
 				<h2>{k.onlyTv}</h2>
 			</div>
 		{/if}
 		<!-- AT-SET-17: the dashed ＋ row that ends the list, opening in place to today's invite. Offline it can't open.
 		Once open, the invite scrolls into view above the Now bar (html's `scroll-padding-bottom`). -->
-		<div class="card add" data-region="room-actions" data-open={adding || undefined}>
+		<div class="card add" class:waiting={!room} data-region="room-actions" data-open={adding || undefined}>
 			<button
 				bind:this={addHead}
 				type="button"
@@ -304,6 +313,7 @@
 			</button>
 			{#if adding && !locked}
 				<div
+					bind:this={addOpen}
 					id="screen-add"
 					class="open"
 					role="group"
@@ -489,6 +499,9 @@
 	.card.add {
 		border-style: dashed;
 		border-color: var(--enc-color-border-strong);
+	}
+	.card.add.waiting {
+		display: none;
 	}
 	.head:disabled {
 		cursor: not-allowed;
