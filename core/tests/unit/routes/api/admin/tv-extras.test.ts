@@ -72,7 +72,7 @@ const putKey = (cookies: Jar, key: string, body: unknown) =>
 type Answer = { status: number; code?: string; rev?: number; data?: any };
 const json = async (r: Response): Promise<Answer> => ({ status: r.status, ...((await r.json()) as object) });
 
-test('GET: the six defs in order and a fresh box at their defaults; music-video-bg is a def but never in the state', async () => {
+test('GET: the six defs in order and a fresh box at their defaults; an unlisted def is never in the state', async () => {
 	const app = installApp();
 	const r = await json(await list(event(admin(app), PATH)));
 	expect(r.status).toBe(200);
@@ -84,8 +84,10 @@ test('GET: the six defs in order and a fresh box at their defaults; music-video-
 		'phase-crossfade',
 		'music-video-bg'
 	]);
-	expect(r.data.defs.at(-1)).toMatchObject({ key: 'music-video-bg', listed: false });
-	expect(r.data.state).toHaveLength(5);
+	const unlisted = r.data.defs.filter((d: { listed: boolean }) => !d.listed).map((d: { key: string }) => d.key);
+	expect(unlisted).toEqual(['dense-cheers', 'hype-meter', 'music-video-bg']);
+	const listed = r.data.state.map((s: { key: string }) => s.key);
+	expect(listed).toEqual(['beat-visualizer', 'glow-flicker', 'phase-crossfade']);
 	// A-25 §7: no auto-off names a screen, and this app has none on it.
 	expect(r.data.screens).toEqual([]);
 	expect(r.data.connected).toBe(0);
@@ -171,9 +173,9 @@ test('the admin channel: a write or an auto-off is one admin.tv-extras delta; an
 	const app = installApp();
 	const snap = (): AdminSnapshot => ({ tvExtras: withScreens(app.tvExtras.admin(), []) }) as AdminSnapshot;
 	// Off by name first, so switching it on is a change whatever the catalogue's default (TV-67).
-	app.tvExtras.set('dense-cheers', false);
+	app.tvExtras.set('phase-crossfade', false);
 	const before = seenOf({ ...snap(), workers: [], queue: { running: [], waiting: [] }, needsYou: [] }, 0);
-	app.tvExtras.set('dense-cheers', true);
+	app.tvExtras.set('phase-crossfade', true);
 	const after = { ...snap(), workers: [], queue: { running: [], waiting: [] }, needsYou: [] };
 	const { d } = adminDeltas(before, after);
 	expect(d.filter((x) => x.type === 'admin.tv-extras')).toHaveLength(1);
@@ -189,16 +191,23 @@ test('the admin channel: a write or an auto-off is one admin.tv-extras delta; an
 			online: 1,
 			checks: [],
 			https: true,
-			extrasOff: [{ key: 'dense-cheers', label: 'admin.tvExtras.key.denseCheers.label', screen: 'Living room', at }]
+			extrasOff: [
+				{ key: 'phase-crossfade', label: 'admin.tvExtras.key.phaseCrossfade.label', screen: 'Living room', at }
+			]
 		},
 		() => at
 	);
 	expect(items).toEqual([
 		{
-			id: 'tv-extra-off-dense-cheers',
+			id: 'tv-extra-off-phase-crossfade',
 			level: 'warn',
 			kind: 'tv-extra-off',
-			params: { key: 'dense-cheers', extra: 'admin.tvExtras.key.denseCheers.label', screen: 'Living room', time: at },
+			params: {
+				key: 'phase-crossfade',
+				extra: 'admin.tvExtras.key.phaseCrossfade.label',
+				screen: 'Living room',
+				time: at
+			},
 			at
 		}
 	]);

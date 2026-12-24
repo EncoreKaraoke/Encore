@@ -19,8 +19,8 @@ import { splitDots } from '$lib/copy/sep';
 const k = t.admin.tvExtras;
 const SHOTS = process.env.ADMIN_SHOTS;
 const PHONE = { width: 390, height: 844 };
-const LISTED = ['beat-visualizer', 'glow-flicker', 'dense-cheers', 'hype-meter', 'phase-crossfade'];
-const LABELS = ['Beat visualizer', 'Glow flicker', 'Dense cheers', 'Hype meter', 'Phase crossfade'];
+const LISTED = ['beat-visualizer', 'glow-flicker', 'phase-crossfade'];
+const LABELS = ['Beat visualizer', 'Glow flicker', 'Phase crossfade'];
 
 async function admin(world: World, browser: Browser, viewport = PHONE): Promise<Page> {
 	const context = await browser.newContext({ baseURL: world.baseURL, viewport });

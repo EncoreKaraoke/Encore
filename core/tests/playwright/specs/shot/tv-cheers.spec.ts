@@ -1,9 +1,8 @@
-// THE TV'S CHEERS (#1467), on the new TV's T-04 cheer lane (C11 CheerLayer): stills at 1920x1080 and 1280x720
-// mid-burst, and a real-time recording at 1080p with and without reduced motion. Evidence for the PR.
+// THE TV'S CHEERS (#1467), in the new TV's header (TvReacts, #6055): stills at 1920x1080 and 1280x720 mid-burst,
+// and a real-time recording at 1080p with and without reduced motion. Evidence for the PR.
 // `CHEERS_SHOTS_OUT=<dir>` writes the files there.
-// Dropped from the old TV's version: three discs in the lane at once. The new lane flies one chip at a time and the
-// cheers that came meanwhile ride on it as "+N" (TVS-24), so that is what the stills wait for. The room is built here
-// rather than by world/reactions.ts's `stage`, which reads the old TV's markup and the old phone's cheer tray.
+// The header shows the newest cheer, then settles to it and "+N" for the rest (AT-TV-13), or one sender's "×N"
+// (AT-TV-14), so that is what the stills wait for.
 import { test, expect } from '../../world/fixtures';
 import { rawReact } from '../../world/reactions';
 import { startFakeWorker } from '../../world/workers';
@@ -60,9 +59,10 @@ test('the TV cheers: stills and recordings', async ({ world, browser }, testInfo
 			const tv = await openTv(browser, world, w, h, false);
 			await tv.waitForTimeout(REFILL_MS);
 			await burst(fans);
-			const chip = tv.locator('[data-screen="T-04"] [data-cheer]');
-			await expect(chip).toBeAttached({ timeout: 10_000 });
-			await expect(tv.locator('[data-screen="T-04"] [data-cheer] .more')).toBeAttached({ timeout: 10_000 });
+			const cheer = tv.locator('[data-tv-header] [data-slot="cheers"] .cheer');
+			await expect(cheer).toBeAttached({ timeout: 10_000 });
+			// The settle: the newest and "+N" for the rest.
+			await expect(cheer.locator('.more, .combo')).toBeAttached({ timeout: 10_000 });
 			await tv.waitForTimeout(500);
 			await tv.screenshot({ path: join(out, `tv-cheers-${h}.png`) });
 			await tv.context().close();

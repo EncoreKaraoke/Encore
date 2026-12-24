@@ -8,7 +8,7 @@ import { TV_EXTRA_DEFS, TvExtras, isListed } from '$lib/server/tv-extras';
 import type { TvExtraKey } from '$lib/contract';
 
 const T0 = 1_700_000_000_000;
-const LISTED: TvExtraKey[] = ['beat-visualizer', 'glow-flicker', 'dense-cheers', 'hype-meter', 'phase-crossfade'];
+const LISTED: TvExtraKey[] = ['beat-visualizer', 'glow-flicker', 'phase-crossfade'];
 const fps = { reason: 'fps' as const, medianFps: 41, longFrames: 0 };
 
 function box() {
@@ -18,8 +18,15 @@ function box() {
 
 // PH-06 (no extra on by default) is held by the graduation check (scripts/extras-graduation.mjs), not here: a
 // graduation PR flips one `default` and changes nothing else, these tests included.
-test('the catalogue: six keys in order, hype-meter after dense-cheers, music-video-bg unlisted', () => {
-	expect(TV_EXTRA_DEFS.map((d) => d.key)).toEqual([...LISTED, 'music-video-bg']);
+test('the catalogue: six keys in order; dense-cheers, hype-meter (#6055) and music-video-bg unlisted', () => {
+	expect(TV_EXTRA_DEFS.map((d) => d.key)).toEqual([
+		'beat-visualizer',
+		'glow-flicker',
+		'dense-cheers',
+		'hype-meter',
+		'phase-crossfade',
+		'music-video-bg'
+	]);
 	expect(TV_EXTRA_DEFS.every((d) => typeof d.default === 'boolean')).toBe(true);
 	expect(TV_EXTRA_DEFS.filter((d) => d.listed).map((d) => d.key)).toEqual(LISTED);
 	expect(TV_EXTRA_DEFS.find((d) => d.key === 'beat-visualizer')).toMatchObject({
@@ -29,6 +36,8 @@ test('the catalogue: six keys in order, hype-meter after dense-cheers, music-vid
 		budget: { maxLayers: 1, maxAnimations: 0, frameMsP95: 16, heapMb: 6 }
 	});
 	expect(isListed('music-video-bg')).toBe(false);
+	expect(isListed('dense-cheers')).toBe(false);
+	expect(isListed('hype-meter')).toBe(false);
 	expect(isListed('nope')).toBe(false);
 	expect(isListed('glow-flicker')).toBe(true);
 });
@@ -82,9 +91,9 @@ test('A-25 §5 "On since": each switch on keeps its own time; a stored on with n
 	// On again while already on (an Undo of an off that never landed) is the admin's latest switch on (#5030).
 	expect(extras.set('glow-flicker', true, T0 + 120_000).onSince).toBe(new Date(T0 + 120_000).toISOString());
 	// An on written before the box kept the time.
-	settings.setBanColumn('tvExtras', JSON.stringify([{ key: 'hype-meter', enabled: true, status: 'on' }]));
-	expect(extras.state().find((s) => s.key === 'hype-meter')).toEqual({
-		key: 'hype-meter',
+	settings.setBanColumn('tvExtras', JSON.stringify([{ key: 'beat-visualizer', enabled: true, status: 'on' }]));
+	expect(extras.state().find((s) => s.key === 'beat-visualizer')).toEqual({
+		key: 'beat-visualizer',
 		enabled: true,
 		status: 'on'
 	});
@@ -92,58 +101,58 @@ test('A-25 §5 "On since": each switch on keeps its own time; a stored on with n
 
 test('auto-off: per screen, the first reporter named, idempotent; re-enabling or switching off clears it', () => {
 	const { extras } = box();
-	extras.set('dense-cheers', true);
-	expect(extras.reportOff('tv-1', { key: 'dense-cheers', ...fps }, T0)).toBe(true);
-	const s = extras.state().find((x) => x.key === 'dense-cheers')!;
+	extras.set('phase-crossfade', true);
+	expect(extras.reportOff('tv-1', { key: 'phase-crossfade', ...fps }, T0)).toBe(true);
+	const s = extras.state().find((x) => x.key === 'phase-crossfade')!;
 	expect(s).toMatchObject({
-		key: 'dense-cheers',
+		key: 'phase-crossfade',
 		enabled: true,
 		status: 'auto-off',
 		autoOff: { at: new Date(T0).toISOString(), screenId: 'tv-1', reason: 'fps', medianFps: 41, longFrames: 0 }
 	});
 	// That screen falls back; another screen that copes keeps it.
-	expect(extras.effectiveFor('tv-1')['dense-cheers']).toBe(false);
-	expect(extras.effectiveFor('tv-2')['dense-cheers']).toBe(true);
+	expect(extras.effectiveFor('tv-1')['phase-crossfade']).toBe(false);
+	expect(extras.effectiveFor('tv-2')['phase-crossfade']).toBe(true);
 	// The same screen again: nothing new.
-	expect(extras.reportOff('tv-1', { key: 'dense-cheers', ...fps }, T0 + 1)).toBe(false);
+	expect(extras.reportOff('tv-1', { key: 'phase-crossfade', ...fps }, T0 + 1)).toBe(false);
 	// A second screen turns it off for itself; the first reporter is still the one named.
 	expect(
-		extras.reportOff('tv-2', { key: 'dense-cheers', reason: 'long-frames', medianFps: 58, longFrames: 2 }, T0 + 5)
+		extras.reportOff('tv-2', { key: 'phase-crossfade', reason: 'long-frames', medianFps: 58, longFrames: 2 }, T0 + 5)
 	).toBe(true);
-	expect(extras.effectiveFor('tv-2')['dense-cheers']).toBe(false);
-	expect(extras.state().find((x) => x.key === 'dense-cheers')?.autoOff?.screenId).toBe('tv-1');
+	expect(extras.effectiveFor('tv-2')['phase-crossfade']).toBe(false);
+	expect(extras.state().find((x) => x.key === 'phase-crossfade')?.autoOff?.screenId).toBe('tv-1');
 	// "Turn it back on to try again": on everywhere, nothing left to explain.
-	expect(extras.set('dense-cheers', true, T0 + 10)).toEqual({
-		key: 'dense-cheers',
+	expect(extras.set('phase-crossfade', true, T0 + 10)).toEqual({
+		key: 'phase-crossfade',
 		enabled: true,
 		status: 'on',
 		onSince: new Date(T0 + 10).toISOString()
 	});
-	expect(extras.effectiveFor('tv-1')['dense-cheers']).toBe(true);
-	expect(extras.effectiveFor('tv-2')['dense-cheers']).toBe(true);
-	extras.reportOff('tv-1', { key: 'dense-cheers', ...fps }, T0);
-	expect(extras.set('dense-cheers', false)).toEqual({ key: 'dense-cheers', enabled: false, status: 'off' });
+	expect(extras.effectiveFor('tv-1')['phase-crossfade']).toBe(true);
+	expect(extras.effectiveFor('tv-2')['phase-crossfade']).toBe(true);
+	extras.reportOff('tv-1', { key: 'phase-crossfade', ...fps }, T0);
+	expect(extras.set('phase-crossfade', false)).toEqual({ key: 'phase-crossfade', enabled: false, status: 'off' });
 });
 
 test('a report for an extra the admin has off is ignored; a reloaded screen tries again', () => {
 	const { extras } = box();
 	// Off by name, whatever the catalogue's default (TV-67).
-	extras.set('hype-meter', false);
+	extras.set('beat-visualizer', false);
 	const rev = extras.rev;
-	expect(extras.reportOff('tv-1', { key: 'hype-meter', ...fps }, T0)).toBe(false);
+	expect(extras.reportOff('tv-1', { key: 'beat-visualizer', ...fps }, T0)).toBe(false);
 	expect(extras.rev).toBe(rev);
-	extras.set('hype-meter', true);
-	extras.reportOff('tv-1', { key: 'hype-meter', ...fps }, T0);
+	extras.set('beat-visualizer', true);
+	extras.reportOff('tv-1', { key: 'beat-visualizer', ...fps }, T0);
 	extras.forgetScreen('tv-1');
-	expect(extras.effectiveFor('tv-1')['hype-meter']).toBe(true);
+	expect(extras.effectiveFor('tv-1')['beat-visualizer']).toBe(true);
 });
 
 test("#4904: a reload puts an auto-off row back to On, or passes it to a screen still off; the admin's Off stays", () => {
 	const { extras } = box();
-	const row = () => extras.state().find((x) => x.key === 'hype-meter')!;
-	extras.set('hype-meter', true);
-	extras.reportOff('tv-1', { key: 'hype-meter', ...fps }, T0, 'Living room');
-	extras.reportOff('tv-2', { key: 'hype-meter', ...fps }, T0, 'Kitchen');
+	const row = () => extras.state().find((x) => x.key === 'beat-visualizer')!;
+	extras.set('beat-visualizer', true);
+	extras.reportOff('tv-1', { key: 'beat-visualizer', ...fps }, T0, 'Living room');
+	extras.reportOff('tv-2', { key: 'beat-visualizer', ...fps }, T0, 'Kitchen');
 	expect(extras.nameOf('tv-1')).toBe('Living room');
 	const rev = extras.rev;
 	// tv-2 still has it off, so the row stays auto-off and names tv-2. A name nothing can show any more goes.
@@ -152,13 +161,13 @@ test("#4904: a reload puts an auto-off row back to On, or passes it to a screen 
 	expect(extras.rev).toBeGreaterThan(rev);
 	expect([extras.nameOf('tv-1'), extras.nameOf('tv-2')]).toEqual([undefined, 'Kitchen']);
 	expect(extras.forgetScreen('tv-2')).toBe(true);
-	expect(row()).toEqual({ key: 'hype-meter', enabled: true, status: 'on', onSince: expect.any(String) });
+	expect(row()).toEqual({ key: 'beat-visualizer', enabled: true, status: 'on', onSince: expect.any(String) });
 	expect(extras.nameOf('tv-2')).toBeUndefined();
 	// A screen that named nothing changes nothing; an Off by hand is the stored switch, and a reload leaves it.
 	expect(extras.forgetScreen('tv-3')).toBe(false);
-	extras.set('hype-meter', false);
+	extras.set('beat-visualizer', false);
 	extras.forgetScreen('tv-1');
-	expect(row()).toEqual({ key: 'hype-meter', enabled: false, status: 'off' });
+	expect(row()).toEqual({ key: 'beat-visualizer', enabled: false, status: 'off' });
 });
 
 test('stored JSON: unknown keys are ignored on read and kept on write; music-video-bg never listed; bad JSON reads as the defaults', () => {

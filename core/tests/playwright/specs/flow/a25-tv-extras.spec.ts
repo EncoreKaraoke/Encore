@@ -7,7 +7,7 @@ import { t } from '$lib/copy/en-admin';
 import { en } from '$lib/copy/en';
 
 const k = t.admin.tvExtras;
-const LISTED = ['beat-visualizer', 'glow-flicker', 'dense-cheers', 'hype-meter', 'phase-crossfade'];
+const LISTED = ['beat-visualizer', 'glow-flicker', 'phase-crossfade'];
 
 test('A-25: the admin reaches TV extras from More and turns one on and off', async ({ world, browser }) => {
 	const context = await browser.newContext({ baseURL: world.baseURL, viewport: { width: 390, height: 844 } });

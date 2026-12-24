@@ -4,7 +4,6 @@ import { expect, spyOn, test } from 'bun:test';
 import { debugOn, loadHints, markReady, probe, READY_MARK, tvHints, watchSocket } from '$lib/tv/debug';
 import { parseHints } from '$lib/tv/extras/debug-snapshot/hints';
 import { driftMax, installDebug, snapshot, stateOf, type SnapshotDeps } from '$lib/tv/extras/debug-snapshot/snapshot';
-import { groupSize, IN_FLIGHT_MAX } from '$lib/tv/extras/dense-cheers/fountain';
 
 const ON = '?shell=android&debug=1';
 
@@ -165,11 +164,4 @@ test('installDebug defines window.__encoreDebug, and its removal takes it away',
 		off();
 	}
 	expect(w.__encoreDebug).toBeUndefined();
-});
-
-test('dbg.reactionsCap caps the fountain; without it, its own six', () => {
-	expect(groupSize(10, 0)).toBe(4);
-	expect(groupSize(10, 4)).toBe(IN_FLIGHT_MAX - 4);
-	expect(groupSize(10, 0, 0)).toBe(0);
-	expect(groupSize(10, 1, 3)).toBe(2);
 });

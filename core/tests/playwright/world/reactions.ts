@@ -85,12 +85,9 @@ export async function putRoom(page: Page, body: Record<string, unknown>): Promis
 	if (!res.ok()) throw new Error(`PUT /api/room/settings ${JSON.stringify(body)} -> ${res.status()}`);
 }
 
-/** The new TV (#2154): its root once it is up, and T-04's lyric rows, cheer lane and the chip in flight up it
- *  (stage/CheerLayer.svelte). */
+/** The new TV (#2154): its root once it is up, and T-04's lyric rows. */
 export const TV_UP = 'main.scene';
 export const TV_ROW = `${TV_UP} .lyrics p.ly`;
-export const CHEER_LANE = `${TV_UP} .lane`;
-export const CHEER_CHIP = `${CHEER_LANE} .chip.flight`;
 
 /**
  * A song on stage with another queued behind it (so Up next shows), PAUSED so it holds still, on the new TV. Every

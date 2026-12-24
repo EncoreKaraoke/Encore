@@ -215,13 +215,12 @@ export const t = {
 			catchingUp: 'Catching up',
 			reconnecting: 'Reconnecting...'
 		},
-		// -- The cheer lane (CheerLayer, DL-BLD-51) --
+		// -- The header's cheers column (TvReacts, NEW-08, #6055) --
 		cheer: {
-			/** The chip that carries the cheers that waited: its first name, then how many more. */
+			/** The settle: the newest cheer's first name, then how many more. */
 			more: (n: number) => `+${n}`,
-			/** NEW-08 (#6055): one sender's combo in the header's cheers column, "Jo x12" (plain ASCII for the TV). */
-			combo: (n: number) => `x${n}`,
-			peak: 'The room loves this!'
+			/** One sender's combo, "Jo x12" (plain ASCII for the TV). */
+			combo: (n: number) => `x${n}`
 		},
 
 		// -- Next-gen Between and the You're up splash (next-gen tv.md section 5); "+ N more" and "Then" are t02's and t03's --

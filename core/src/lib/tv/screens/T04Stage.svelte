@@ -77,15 +77,8 @@
 	const nextUp = $derived(views.nextUp);
 	const notices = $derived(views.notices);
 	const room = $derived(stageRoomOf(tv.room));
-	// D-06 on the TV feed: the lane floats the song's new bursts, named from the snapshot's people.
-	const cheers = $derived({
-		recent: tv.cheers?.recent ?? [],
-		names: tv.people,
-		// D-48: the lane's meter and flare, while the box has `hype-meter` on for this screen.
-		hype: extraOn(tv.extras, 'hype-meter'),
-		// D-48: the cheer fountain in place of the one chip in flight, while the box has `dense-cheers` on.
-		dense: extraOn(tv.extras, 'dense-cheers')
-	});
+	// D-06 on the TV feed: the header names the song's new bursts, from the snapshot's people.
+	const cheers = $derived({ recent: tv.cheers?.recent ?? [], names: tv.people });
 	// D-48 `glow-flicker` (§12.1a, #3073): the singer's lit ring flickers once as the stage arrives.
 	const flicker = $derived(extraOn(tv.extras, 'glow-flicker'));
 	let slow = $state(false);
@@ -394,7 +387,6 @@
 			slow={slow}
 			reconnecting={reconnecting}
 			onScreen={tv.room.settings.tvOnScreen}
-			cheers={cheers}
 			look={look}
 			viz={viz}
 			reading={tv.room.settings.lyricsRomanization}

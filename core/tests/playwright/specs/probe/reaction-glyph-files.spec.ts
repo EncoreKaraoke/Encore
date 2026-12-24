@@ -1,17 +1,19 @@
 /*
  * NO POP-IN FOR A REACTION'S PICTURE (#1551, #1557). The phone's four reaction keys (Clap, Love, On fire, Star) draw
  * their icons inline (cheer/ReactionsAccordion.svelte), so a phone with no network still shows every one. The new
- * TV's cheer chip (#2154, stage/CheerChip.svelte) draws its icon inline, so it has its picture in the frame it mounts,
+ * TV's header cheer (#6055, reacts/TvReacts.svelte) draws its icon inline, so it has its picture in the frame it mounts,
  * even on a TV's first visit with no service worker and a slow network: nothing to fetch, nothing to wait for.
  */
 import { test, expect } from '../../world/fixtures';
 import { goOffline } from '../../world/actors';
-import { CHEER_CHIP, TV_ROW, TV_UP, burst, stage } from '../../world/reactions';
+import { TV_ROW, TV_UP, burst, stage } from '../../world/reactions';
 import type { Page } from '@playwright/test';
 
 type Chip = { kind: string | null; imgs: number; paths: number };
+/** A cheer in the header's middle column (TvReacts, #6055). */
+const TV_CHEER = '[data-tv-header] [data-slot="cheers"] .cheer';
 
-/** For every chip the lane flies from now on, what it held the moment it mounted. */
+/** For every cheer the header's column shows from now on, what it held the moment it mounted. */
 async function watchChips(tv: Page): Promise<void> {
 	await tv.evaluate((q) => {
 		const w = window as unknown as { __chips: Chip[] };
@@ -19,13 +21,14 @@ async function watchChips(tv: Page): Promise<void> {
 		new MutationObserver((ms) => {
 			for (const m of ms)
 				for (const n of m.addedNodes) {
-					if (!(n instanceof Element) || !n.matches(q)) continue;
-					const kind = n.getAttribute('data-cheer');
-					const paths = n.querySelectorAll('.icon svg *').length;
-					w.__chips.push({ kind, imgs: n.querySelectorAll('img').length, paths });
+					const c = n instanceof Element ? (n.matches(q) ? n : n.querySelector(q)) : null;
+					if (!c) continue;
+					const kind = c.querySelector('.i')?.className.match(/\bk-(\S+)/)?.[1] ?? null;
+					const paths = c.querySelectorAll('.i svg *').length;
+					w.__chips.push({ kind, imgs: c.querySelectorAll('img').length, paths });
 				}
 		}).observe(document.body, { childList: true, subtree: true });
-	}, CHEER_CHIP);
+	}, TV_CHEER);
 }
 
 test("a TV's first visit, with no service worker and a slow network, has each chip's picture as it mounts (#1557)", async ({
@@ -57,7 +60,7 @@ test("a TV's first visit, with no service worker and a slow network, has each ch
 		});
 		await fresh.mouse.click(960, 540);
 		await expect(fresh.locator(TV_ROW).first()).toBeAttached({ timeout: 25_000 });
-		// A cheer comes a moment after the song is on, not in the same frame as the lane mounting.
+		// A cheer comes a moment after the song is on, not in the same frame as the header mounting.
 		await fresh.waitForTimeout(1_000);
 		await watchChips(fresh);
 		const fetched: string[] = [];

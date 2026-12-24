@@ -1,5 +1,5 @@
-<!-- C11 TopBand (T-04 §3): who's singing and the song's title. A room notice takes the title's place. No cheer pill
-  since DL-BLD-51: cheers live in CheerLayer's lane. -->
+<!-- C11 TopBand (T-04 §3): who's singing and the song's title. A room notice takes the title's place. No cheer pill:
+  cheers live in the next-gen header's middle column (TvReacts, #6055). -->
 <script lang="ts">
 	import type { PersonView, SongView, TvNoticeView } from '$lib/party/types';
 	import { tvClock } from '../rotation-clock';

@@ -1153,7 +1153,7 @@ queue and playback state was actually lost.
   (absent is 1); only the per-singer cmd bucket bounds a phone. An accepted op is acked at once, and the counts go out
   at most once a second (`CHEER_TICK_MS`): every socket's `cheers` delta carries the turn's count in **people**,
   capped at the people here who are not singing, the 2 newest cheerers' first names, the newest 8 bursts, which the
-  TV's cheer lane flies, the running `total`, and the count per kind (`kinds`). Only the TV's copy says who sent
+  TV's header names, the running `total`, and the count per kind (`kinds`). Only the TV's copy says who sent
   each burst and how many each person sent (`senders`): a phone's `cheers` is a `PhoneCheers` (`contract/state.ts`),
   its bursts `kind` and `at` only and no `senders` (#4308). A person is their kept person id, else their singer id,
   so a second phone adds no person. The song's `total` goes to the TV with its end, as `TvLastSong.cheers` (T-02's
@@ -2811,7 +2811,8 @@ the catalogue and state `src/lib/server/tv-extras.ts`.
 
 - **The catalogue** is a server constant (`TV_EXTRA_DEFS`), in order: `beat-visualizer`, `glow-flicker`,
   `dense-cheers`, `hype-meter`, `phase-crossfade`, then `music-video-bg`. The last is reserved, not built, and
-  `listed: false`, so it never appears in the state or A-25. Each def carries its label, description and fallback as
+  `listed: false`, so it never appears in the state or A-25. `dense-cheers` and `hype-meter` are `listed: false` too
+  since #6055: the cheer lane they drew on is gone (cheers.md §2), and their keys stay so a stored switch still reads. Each def carries its label, description and fallback as
   copy keys (`admin.tvExtras.key.*`) and its budget from 04 §12.1 (except `glow-flicker`'s `frameMsP95`: 16, not 14,
   because frames are measured as rAF gaps, never under 16.7 ms at 60 Hz: the ruling on #2173), and its `default`, off
   for every extra until it graduates (TV-67, PH-06; the `extras-graduation` check in docs/E2E.md).
