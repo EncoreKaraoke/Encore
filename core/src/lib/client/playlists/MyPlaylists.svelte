@@ -141,8 +141,13 @@
 		padding: 0;
 		list-style: none;
 	}
-	[data-region='playlists'] :global(.new) {
-		justify-content: flex-start;
+	/* A row, not a centred button: the label from the start, the › at the end. */
+	[data-region='playlists'] :global(.new > span) {
+		width: 100%;
+		justify-items: stretch;
+	}
+	[data-region='playlists'] :global(.new > span > span) {
+		display: flex;
 	}
 	.grow {
 		flex: 1;

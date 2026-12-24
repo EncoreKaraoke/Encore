@@ -463,19 +463,13 @@
 		.g13 {
 			padding-inline: max(var(--enc-space-xl), (100% - var(--enc-size-phone) * 2) / 2);
 		}
-		.rows {
-			margin-inline: 0;
-		}
 	}
-	/* Wide (spot-playlist): in the content column from its left edge, the mosaic small beside nothing, the name a title. */
+	/* Wide (spot-playlist): in the centre column from its left edge, the rows' text under the name. */
 	@media (width >= 64em) {
 		.g13 {
 			--lead: max(var(--enc-space-xl), (100% - var(--enc-size-content)) / 2);
 			padding-left: var(--lead);
 			padding-right: max(var(--enc-space-xl), 100% - var(--lead) - var(--enc-size-content));
-		}
-		.head :global([data-region='mosaic']) {
-			width: var(--enc-size-avatar-lg);
 		}
 	}
 </style>
