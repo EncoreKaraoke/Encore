@@ -2294,8 +2294,8 @@ that card from between songs, so the TV no longer shows it.
 
 - **The route.** `POST /api/room/night/show` (D-17; it replaced `POST /api/host/tonight`) is still the `night` room
   control ([The room host](#the-room-host)): anyone joined unless the room's host locked it, refused
-  (`401 not_joined`, `403 locked`). Past the gate it answers `204` with no body and does nothing: the phone's Room
-  hub still posts it from Tonight's moments (`HubAreas`) until the nextgen/wide issue that drops that control lands.
+  (`401 not_joined`, `403 locked`). Past the gate it answers `204` with no body and does nothing. No phone posts it
+  since the Room hub's Show the night row went (#6167).
 - **What the room saw.** Tonight is the room's performance turns (`recapNow`, `nights.recapTurns`, looking back
   48 hours), cut to the latest run with no 6-hour gap that ends within 6 hours of now (`tonightPlays`), as
   [Tonight's turns](#the-recap) says. The finale (T-12) and the phones' recap read it. The singer-free `plays` log is

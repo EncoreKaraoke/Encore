@@ -63,13 +63,7 @@ export const room = {
 		sound: 'Sound and output',
 		soundValue: { tv: 'TV speakers', soundbar: 'Soundbar', box: "Box's speaker" },
 		// The Screens row's tag: the row already says "Screens" (less text beats the prototype's "N screens").
-		outOfSync: (n: number) => `${n} out of sync`,
-		showNight: 'Show the night',
-		showNightHint: 'On the TV',
-		showNightBusy: 'Between songs only',
-		showNightEmpty: 'After the first song',
-		showNightOn: 'On the TV now',
-		showNightFailed: "Couldn't show it · Try again"
+		outOfSync: (n: number) => `${n} out of sync`
 	},
 	shell: {
 		areasNav: 'Room settings areas'

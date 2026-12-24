@@ -28,13 +28,6 @@ export const t = {
 			pips: (k: number, n: number) => `${k} of ${n}`
 		},
 
-		// -- T-11 so far (T-11 section 9); the card words are tv.recap's, Up next is tv.t09's --
-		t11: {
-			title: 'The night so far',
-			loudTitle: 'Loudest so far',
-			noCheers: 'No cheers yet'
-		},
-
 		// -- T-16 the TV can't reach the box (T-16 section 9); Join at is tv.t02's --
 		t16: {
 			hero: "Can't reach the box",
@@ -67,20 +60,6 @@ export const t = {
 				next: ['Hold the note and', 'let the whole room in'] as [string, string],
 				sung: 'Every light'
 			}
-		},
-
-		// -- T-09 phase change (T-09 section 9); the peak word is tv.phase.peak.word --
-		t09: {
-			warmup: { word: 'Come on in', sub: 'Easy ones first' },
-			peak: { sub: 'Turn it up' },
-			late: { word: 'One more?', sub: 'Something slow' },
-			upNext: 'Up next'
-		},
-
-		// -- T-10 featured crate (T-10 section 9) --
-		t10: {
-			kicker: (by?: string) => (by ? `Picked by ${by}` : "Tonight's crate"),
-			footer: 'Grab one on your phone'
 		},
 
 		// -- T-13 Up next board (section 9); the chip is the screen's name, or `board` for an unnamed one: the card under
