@@ -2,12 +2,12 @@
 export const wide = {
 	search: (name: string) => `What’ll you sing, ${name}?`,
 	/** ENC-NGW-007: Search in place, in the next-gen Search's words (search.md §5), which the phone takes up with
-	 *  ENC-NGSR-001 and -002; its chip heads are `search.recent` and `search.tonight`, the phone's now too. */
+	 *  ENC-NGSR-001 and -002; its chip heads and paused line are `search.recent`, `search.tonight` and
+	 *  `search.paused`, the phone's now too. */
 	find: {
 		noMatch: (q: string) => `No match for "${q}"`,
 		try: 'Try',
-		error: "Search didn't load",
-		paused: 'Online search paused · songs here only'
+		error: "Search didn't load"
 	},
 	roomLabel: (n: number) => `Room · ${n} here`,
 	line: 'Line',

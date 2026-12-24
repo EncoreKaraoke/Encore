@@ -122,7 +122,7 @@ test("AT-W-23: no match, didn't load and online paused sit under the band; loadi
 	await page.waitForLoadState('networkidle');
 	await page.context().setOffline(true);
 	const paused = page.locator('[data-region="online-paused"]');
-	await expect(paused).toHaveText(w.paused, { timeout: 8_000 });
+	await expect(paused).toHaveText(en.search.paused, { timeout: 8_000 });
 	await expect(paused).toHaveCount(1);
 	await expect(page.locator('[data-group="online"]')).toHaveCount(0);
 	await expect(page.locator('[data-region="search-results"] [data-song-id="s1"]')).toBeVisible();

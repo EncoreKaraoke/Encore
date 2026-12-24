@@ -473,7 +473,7 @@
 					<div class="results" data-region="search-results">
 						<!-- The canvas: online paused is the plate under the band, over the songs here (r6 spot-paused). Not a live
 						  region either (#5253). -->
-						{#if canvas && paused}<p class="note warn-plate" data-region="online-paused">{w.paused}</p>{/if}
+						{#if canvas && paused}<p class="note warn-plate" data-region="online-paused">{s.paused}</p>{/if}
 						{#if g.ready.length}
 							<!-- "{n} found" heads Ready tonight and counts its songs (app.js `searchResults`; `groupsOf`). -->
 							<section data-group="ready">
