@@ -15,7 +15,7 @@
 	import { party } from '$lib/party/store.svelte';
 	import { motion } from '$lib/design/motion';
 	import { toast } from '$lib/components/enc/toast/toast';
-	import { openAddScreen } from '$lib/client/shell/history.svelte';
+	import { openAddScreen, openScreenRow } from '$lib/client/shell/history.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { openLocked } from '$lib/client/host/locked.svelte';
 	import Tag from '$lib/components/enc/tag/Tag.svelte';
@@ -36,12 +36,6 @@
 	import { fixRequest } from './check-actions';
 	import { SHOWS, cardOf, nameOf, showsLabel, type CardFix } from './screens';
 	import { HOLD_MS } from '$lib/components/enc/save-hold.svelte';
-
-	interface Props {
-		/** A cold `/room/screens/{id}`: that screen's row starts open. */
-		open?: string;
-	}
-	let { open: cold }: Props = $props();
 
 	const k = t.room.screens;
 	const one = t.room.screen;
@@ -130,30 +124,24 @@
 		toast.info(k.toastBack(nm(s)), { icon: Check, tv: t.notice.screen({ by: me, what: 'restore', name: nm(s) }) });
 	}
 
-	// AT-SET-16: one row open at a time. A cold `/room/screens/{id}` starts with it open; locked, C-24 opens instead.
-	let openId = $state<string | null>(null);
-	let seeded = false;
+	// AT-SET-16: one row open at a time, kept on the entry's state (`openScreenRow`), so it outlives the shell's swap at
+	// a breakpoint. A cold `/room/screens/{id}` starts with it open.
+	const openId = $derived(page.state.screen ?? null);
+	// A lock arriving with a row open (or a cold load while locked) closes it and opens C-24, so a locked guest never
+	// has a live rename or forget (#5120) and the swap is never a silent loss (S-06 §5, as SettingsRow's).
 	$effect(() => {
-		if (seeded || !cold || !room) return;
-		seeded = true;
-		if (locked) openLocked('screens');
-		else if (live.some((s) => s.id === cold)) openId = cold;
-	});
-	// A lock arriving with a row open closes it and opens C-24, so a locked guest never has a live rename or forget
-	// (#5120) and the swap is never a silent loss (S-06 §5, as SettingsRow's).
-	$effect(() => {
-		if (!locked || !untrack(() => openId)) return;
-		openId = null;
+		if (!locked || !openId) return;
+		openScreenRow(null);
 		untrack(() => openLocked('screens'));
 	});
-	// A screen taken out meanwhile (here or by anyone) closes its row.
+	// A screen taken out meanwhile (here or by anyone), or an id not in the list, closes its row.
 	$effect(() => {
-		if (openId && !live.some((s) => s.id === openId)) openId = null;
+		if (room && openId && !live.some((s) => s.id === openId)) openScreenRow(null);
 	});
 	const heads: Record<string, HTMLButtonElement> = {};
 	function onHead(s: Screen): void {
 		if (locked) return openLocked('screens');
-		openId = openId === s.id ? null : s.id;
+		openScreenRow(openId === s.id ? null : s.id);
 	}
 
 	async function rename(s: Screen, name: string): Promise<void> {
@@ -173,7 +161,7 @@
 	async function forget(s: Screen): Promise<void> {
 		const name = nm(s);
 		const i = live.findIndex((x) => x.id === s.id);
-		openId = null;
+		openScreenRow(null);
 		pending[s.id] = { ...pending[s.id], status: 'removed' };
 		// Focus goes to the row that takes its place in the list, or Add a screen when it was the last.
 		await tick();

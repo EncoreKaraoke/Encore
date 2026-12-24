@@ -162,6 +162,13 @@ export function openDuetCold(songId: string, invite: string | null): void {
 	writeOnLoad({ sheet: invite ? 'duet-invite' : 'duet', song: songId, ...(invite ? { invite } : {}), cold: true });
 }
 
+/** C-08 (ENC-NGSET-005): the screen whose row is open on Screens, or none. It rides on this entry's state and adds no
+ *  entry of its own, so the row stays open when the shell swaps at a breakpoint and Back still leaves Screens. */
+export const openScreenRow = (id: string | null): void => replaceState('', { ...page.state, screen: id ?? undefined });
+
+/** A cold load of `/room/screens/{id}` (AR-32): Screens with that row open, on the load's own entry. */
+export const openScreenRowCold = (id: string): void => writeOnLoad({ screen: id });
+
 /** C-09: Add a screen's sheet at its shallow `/room/screens/add` over Screens (AR-32). */
 export const openAddScreen = (): void => openSheet('/room/screens/add', 'add-screen');
 
