@@ -69,14 +69,15 @@ def _repaired(ladder: _Ladder, decoded: Line) -> tuple[dict[int, Line], Generate
     out, adopted, reopened = ladder.adopt_where_unheard("R2", {1: decoded}, ladder.blind_decode)
     assert not adopted and not reopened
     repairs: list[str] = []
-    return out, ladder.without_untimed(ladder.blind_decode, repairs), repairs
+    lines = tuple(out.get(line.index, line) for line in ladder.blind_decode.lines)
+    return out, ladder.without_untimed(Generated(lines=lines, language="en"), repairs), repairs
 
 
 def test_a_decode_past_its_unsung_claim_is_left_untimed() -> None:
     """The claim (5-7 s) is silent and the decode sits on the next line's sound at 10 s."""
     out, doc, repairs = _repaired(_ladder((5.0, 7.0)), _line(1, 10.0, 10.5))
-    assert out == {}, "the repair is not published"
-    assert [line.index for line in doc.lines] == [0, 2], "and the line leaves the document: untimed"
+    assert out[1].start == 10.0, "the decode stays through the clamp"
+    assert [line.index for line in doc.lines] == [0, 2], "then the line leaves the document: untimed"
     assert repairs == ["left untimed, their claim unsung and their decode run past it: [1]"]
 
 
@@ -98,9 +99,8 @@ def test_a_lost_decode_out_of_order_keeps_its_attempt_degraded() -> None:
     the one out-of-order start that degrades the attempt to line sync, so it stays, and so does the
     degrade."""
     out, doc, repairs = _repaired(_ladder((5.0, 7.0)), _line(1, 21.0, 21.5))
-    assert out[1].start == 21.0 and len(doc.lines) == 3 and repairs == []
-    published = (doc.lines[0], out[1], doc.lines[2])
-    words = [{"word": w.word, "start": w.start, "end": w.end} for line in published for w in line.words]
+    assert doc.lines[1].start == 21.0 and len(doc.lines) == 3 and repairs == []
+    words = [{"word": w.word, "start": w.start, "end": w.end} for line in doc.lines for w in line.words]
     report = measure({"lines": [{"words": [word]} for word in words]}, duration_sec=30.0)
     assert report.out_of_order == 1, "the attempt still degrades to line sync, as on main"
 

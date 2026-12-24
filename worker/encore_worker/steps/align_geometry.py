@@ -430,11 +430,7 @@ class _Ladder:
                 and "band-late-kept" not in experiments
                 and self.skipped_opening(index, fixed, window, out, generated.lines)
             )
-            lost = (
-                not (unheard or late)
-                and self.lost(fixed, window)
-                and not _breaks_order(fixed, [out.get(line.index, line) for line in generated.lines])
-            )
+            lost = not (unheard or late) and self.lost(fixed, window)
             if not (unheard or late or lost):
                 continue
             if off_clock:
@@ -449,8 +445,8 @@ class _Ladder:
                     reopened.add(index)
                 continue
             if lost:
-                # Untimed rather than the claim's span: adopting it (#6159's arm a) saved one line fewer.
-                out.pop(index)
+                # Untimed rather than the claim's span: adopting it (#6159's arm a) saved one line fewer. The
+                # decode stays through the clamp; `without_untimed` takes it out after.
                 self.untimed.add(index)
                 continue
             if "m5-adopt-floor" in experiments and not self.holds(fixed.text, window):
@@ -473,9 +469,15 @@ class _Ladder:
         return line.start - window[0] > _REOPEN_MAX_SEC and not self.heard(self.emissions, line, window)
 
     def without_untimed(self, generated: Generated, repairs: list[str]) -> Generated:
-        """`generated` less the lines `lost` left untimed, said on the trail; the identity otherwise."""
+        """`generated` (as clamped) less the lines `lost` left untimed, said on the trail; else the identity.
+        A line out of order in it stays: untimed, it would hide the start that degrades the attempt."""
         from encore_worker.domain.lyrics.generate import Generated  # noqa: PLC0415
 
+        self.untimed = {
+            line.index
+            for line in generated.lines
+            if line.index in self.untimed and not _breaks_order(line, generated.lines)
+        }
         if not self.untimed:
             return generated
         for index in self.untimed:
