@@ -1,14 +1,15 @@
-<!-- C-13 Crate editor (/room/crates/[crateId], D-09, D-42): the crate's name, a warn plate while fewer than 3 songs are
-  ready, Add songs (C-14), its songs as C6 rows (move by grip, ⋯ or keyboard; remove by swipe or ⋯; each with Undo),
-  then Show it: Feature it, Hide from guests and Feature automatically at, and Delete crate. In RoomShell with the `crates`
-  control: locked or offline, every control is off (no grips, no ⋯, no swipe). Every op shows at once and rolls back
-  on a refusal (AR-22); nothing is queued offline (AR-23). Another phone's edit refetches on `cratesRev`.
+<!-- C-13 Crate (/room/crates/[crateId], D-09, D-42; ENC-NGSET-006 settings-crate): flat rows. Name, edited in its row,
+  and Featured, a switch (AT-SET-19: its shelf shows on every phone's Room tab); a warn plate while fewer than 3 songs
+  are ready; its songs as C6 rows (move by grip, ⋯ or keyboard; remove by swipe or ⋯; each with Undo), ending in the
+  dashed ＋ Add songs, which pushes C-14 (`/room/crates/{id}/add`). Then Show it: Hide from guests and Feature
+  automatically at, and Delete crate, which confirms in its row. No sheet, no alert (NG-069). In RoomShell with the
+  `crates` control: locked or offline, every control is off (no grips, no ⋯, no swipe). Every op shows at once and
+  rolls back on a refusal (AR-22); nothing is queued offline (AR-23). Another phone's edit refetches on `cratesRev`.
   See docs/FRONTEND.md#c-13-crate-editor. -->
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
 	import { t } from '$lib/copy';
 	import { LINE_ROW_WORDS } from '$lib/copy/kit';
 	import { api } from '$lib/party/api';
@@ -17,20 +18,17 @@
 	import type { Capability } from '$lib/party/types';
 	import RoomShell from '$lib/client/room/RoomShell.svelte';
 	import LineRow from '$lib/components/enc/line-row/LineRow.svelte';
+	import SettingsConfirmRow from '$lib/components/enc/settings/SettingsConfirmRow.svelte';
+	import SettingsFieldRow from '$lib/components/enc/settings/SettingsFieldRow.svelte';
 	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
-	import Confirm from '$lib/components/enc/sheet/Confirm.svelte';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
-	import { Button } from '$lib/components/ui/button';
 	import { Alert, AlertDescription } from '$lib/components/ui/alert';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import Info from '$lib/components/enc/icons/Info.svelte';
 	import Plus from '$lib/components/enc/icons/Plus.svelte';
 	import Close from '$lib/components/enc/icons/Close.svelte';
-	import Check from '$lib/components/enc/icons/Check.svelte';
 	import { openLocked } from '$lib/client/host/locked.svelte';
-	import { closeSheetTo } from '$lib/client/shell/history.svelte';
-	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { pressOnLoad } from '$lib/client/shell/press-on-load.svelte';
 	import { featureCrate } from '$lib/client/crate/feature';
 	import { applyOp } from '$lib/client/playlists/playlist';
@@ -139,11 +137,11 @@
 		const title = titleOf(itemId);
 		const name = crate?.name ?? '';
 		void send({ op: 'remove', itemId }, () => k.removed(title, name));
-		// Focus goes to the next row's ⋯, else the one before, else the Songs heading (§6), as G-12's.
+		// Focus goes to the next row's ⋯, else the one before, else Add songs (§6).
 		await tick();
 		const to =
 			next && document.querySelector<HTMLElement>(`[data-item="${CSS.escape(next.item.id)}"] [aria-haspopup="menu"]`);
-		(to ?? document.getElementById('crsongs'))?.focus();
+		(to ?? document.querySelector<HTMLElement>('[data-add-songs]'))?.focus();
 	}
 
 	// ── The crate's own fields (D-09 PATCH): a refusal throws, so the row rolls back and says Couldn't save. A name
@@ -157,38 +155,12 @@
 		if (crate) Object.assign(crate, res.data);
 	}
 
-	// Name: saved on change (blur or Enter), trimmed; empty or too long goes back to the name with no request.
-	let typed = $state('');
-	let nameSaved = $state(false);
-	let nameTimer: ReturnType<typeof setTimeout> | undefined;
-	// Not reactive: while the field has focus, another phone's edit (a refetch) leaves what's being typed alone.
-	let editing = false;
-	let savingName = false;
-	$effect(() => {
-		const name = crate?.name;
-		if (name !== undefined && !editing) typed = name;
-	});
-	$effect(() => () => clearTimeout(nameTimer));
-	/** Leaving the field with nothing to save shows the crate's name, which may have moved while it had focus. */
-	function leaveName(): void {
-		editing = false;
-		if (crate && !savingName) typed = crate.name;
-	}
-	async function saveName(): Promise<void> {
+	/** Name, in its row: trimmed; empty, too long or unchanged saves nothing. A refusal leaves the saved name. */
+	async function saveName(typed: string): Promise<void> {
 		if (!crate) return;
 		const name = nameToSave(typed, crate.name);
-		if (!name) return void (typed = crate.name);
-		savingName = true;
-		try {
-			await patch({ name });
-			nameSaved = true;
-			clearTimeout(nameTimer);
-			nameTimer = setTimeout(() => (nameSaved = false), 2000);
-		} catch {
-			if (crate) typed = crate.name;
-		} finally {
-			savingName = false;
-		}
+		if (!name) return;
+		await patch({ name }).catch(() => {});
 	}
 
 	async function setFeatured(on: boolean): Promise<void> {
@@ -196,18 +168,18 @@
 		if (!(await featureCrate(on ? crate : null, me))) throw new Error('refused');
 	}
 
-	// Delete crate (D-09, D-42): a confirm with no history entry (AR-34); deleted, the page goes and C-12 takes its
-	// place, so Back never returns to it; the toast's Undo restores it, its songs and its featured state.
-	let deleting = $state(false);
-	// C-13's parity pair (`?state=confirm-delcrate`): the confirm open on load.
-	pressOnLoad('confirm-delcrate', '[data-delete-crate]', () => crate);
+	// Delete crate (D-09, D-42): confirmed in its row (NG-069); deleted, the page goes and C-12 takes its place, so
+	// Back never returns to it; the toast's Undo restores it, its songs and its featured state.
+	// C-13's parity pair (`?state=confirm-delcrate`): the row's question open on load.
+	pressOnLoad('confirm-delcrate', '[data-delete-crate] [data-confirm-row]', () => crate);
 	async function del(): Promise<void> {
 		if (!crate) return;
+		if (cap === 'locked') return openLocked('crates');
 		const name = crate.name;
 		const res = await api.delete<{ undo: string }>(`/api/room/crates/${encodeURIComponent(id)}`);
 		if (!res.ok) {
 			if (res.code === 'not_found') return void (await gone());
-			throw res;
+			return failedOp(res.code);
 		}
 		const undo = res.data.undo;
 		// Read now: once C-12 takes the page's place this component's props are gone.
@@ -224,24 +196,6 @@
 		if (!res.ok) toast.fail(res.code === 'undo_expired' ? t.errors.undo_expired : t.state.couldntSave);
 	}
 
-	// C-14 Add songs: a sheet at the shallow `/room/crates/{id}/add` over this page (AR-32), its module loaded on the
-	// tap (AR-08); a cold load of that URL opens it in place (`add/+page.svelte`). Closing, and an add, go Back to this
-	// page's entry, so Back from here is C-12, never the sheet. Locked, C-24 shows instead.
-	const addSheet = lazySheet('add-songs', () => import('./crates/AddSongsSheet.svelte'));
-	const addOpen = $derived(page.state.sheet === 'add-songs');
-	let closing: Promise<void> = Promise.resolve();
-	const closeAdd = (): void => void (closing = closeSheetTo(`/room/crates/${encodeURIComponent(id)}`));
-	$effect(() => {
-		if (!addOpen) return;
-		if (party.me?.capabilities.crates === 'locked') {
-			closeAdd();
-			openLocked('crates');
-		} else void addSheet.load();
-	});
-	/** The sheet closed on a refusal: C-24 for `locked`, C-12 with the gone toast for a crate deleted meanwhile. */
-	const addFailed = (code: 'locked' | 'not_found') =>
-		void closing.then(() => (code === 'locked' ? openLocked('crates') : gone()));
-
 	const phases: { value: 'none' | Phase; label: string }[] = [
 		{ value: 'none', label: k.never },
 		{ value: 'warmup', label: k.warmup },
@@ -250,42 +204,35 @@
 	];
 </script>
 
-<RoomShell title={crate?.name ?? t.crates.title} back="/room/crates" control="crates" screen="C-13">
+<RoomShell title={k.title} back="/room/crates" control="crates" screen="C-13">
 	<Loading pending={!crate && !failed} label={t.state.loading.generic} shape="rows" count={5}>
 		{#if failed || !crate}
 			<p class="error" role="alert">{t.state.couldntLoad}</p>
 		{:else}
-			<div class="name" data-region="crate-name">
-				<label for="crname">{t.playlist.name.label}</label>
-				<input
-					id="crname"
-					maxlength={24}
-					autocomplete="off"
-					bind:value={typed}
-					onfocus={() => (editing = true)}
-					onblur={leaveName}
-					onchange={() => void saveName()}
-					onkeydown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()}
-				/>
-				{#if nameSaved}<p class="saved" role="status"><Check aria-hidden="true" />{t.state.saved}</p>{/if}
-			</div>
+			<section data-region="crate-name">
+				<SettingsGroup flat>
+					<SettingsFieldRow
+						label={t.playlist.name.label}
+						value={crate.name}
+						button={t.you.name.save}
+						maxlength={24}
+						onsave={saveName}
+					/>
+					<SettingsRow
+						label={t.room.crates.featured}
+						disabledReason={crate.hidden ? k.fewTitle : few ? t.crate.feature.needs3 : undefined}
+						control={{ kind: 'toggle', checked: featured, onchange: setFeatured }}
+					/>
+				</SettingsGroup>
+			</section>
 			{#if few}
 				<Alert variant="warn" data-plate="few">
 					<Info aria-hidden="true" />
 					<AlertDescription><strong>{k.fewTitle}</strong>{k.fewBody(ready)}</AlertDescription>
 				</Alert>
 			{/if}
-			<Button
-				variant="primary"
-				size="action"
-				block
-				onclick={() => void addSheet.open(`/room/crates/${encodeURIComponent(id)}/add`)}
-				data-add-songs><Plus aria-hidden="true" />{t.room.addSongs.add}</Button
-			>
 			<section class="songs" data-region="crate-songs" aria-labelledby="crsongs">
-				<div class="lbl">
-					<h3 id="crsongs" tabindex="-1">{t.playlist.page.songs}</h3>
-				</div>
+				<h2 id="crsongs" class="vh">{t.playlist.page.songs}</h2>
 				{#if rows.length}
 					<ul class="qlist">
 						{#each rows as row, i (row.item.id)}
@@ -304,17 +251,21 @@
 							</li>
 						{/each}
 					</ul>
-				{:else}
-					<p class="empty">{t.line.mineEmpty}</p>
 				{/if}
+				<!-- The row vocabulary's "Add" (SettingsFieldRow's `create`), as a link: it pushes C-14. Locked, C-24 says why. -->
+				<a
+					class="add"
+					href={resolve(`/room/crates/${encodeURIComponent(crate.id)}/add`)}
+					data-add-songs
+					onclick={(e) => {
+						if (cap !== 'locked') return;
+						e.preventDefault();
+						openLocked('crates');
+					}}><span class="plus" aria-hidden="true"><Plus /></span>{t.room.addSongs.add}</a
+				>
 			</section>
 			<section data-region="crate-show">
-				<SettingsGroup title={k.showHead}>
-					<SettingsRow
-						label={k.feature}
-						disabledReason={crate.hidden ? k.fewTitle : few ? t.crate.feature.needs3 : undefined}
-						control={{ kind: 'toggle', checked: featured, onchange: setFeatured }}
-					/>
+				<SettingsGroup title={k.showHead} flat>
 					<SettingsRow
 						label={k.hide}
 						control={{ kind: 'toggle', checked: crate.hidden, onchange: (v) => patch({ hidden: v }) }}
@@ -330,102 +281,38 @@
 					/>
 				</SettingsGroup>
 			</section>
-			<Button variant="danger" size="action" block onclick={() => (deleting = true)} data-delete-crate
-				><Close aria-hidden="true" />{t.confirm.delCrate.yes}</Button
-			>
-			<Confirm
-				open={deleting}
-				title={t.confirm.delCrate.titleGeneric}
-				body={t.confirm.delCrate.body}
-				confirmLabel={t.confirm.delCrate.yes}
-				danger
-				icon={Close}
-				offline={!online}
-				locked={cap === 'locked'}
-				onlocked={() => openLocked('crates')}
-				onconfirm={del}
-				oncancel={() => (deleting = false)}
-			/>
+			<section data-delete-crate>
+				<SettingsGroup flat>
+					<SettingsConfirmRow
+						label={t.confirm.delCrate.yes}
+						question={t.confirm.delCrate.titleGeneric}
+						keep={t.room.screen.keep}
+						act={t.confirm.delCrate.yes}
+						onconfirm={del}
+					/>
+				</SettingsGroup>
+			</section>
 		{/if}
 	</Loading>
 </RoomShell>
 
-{#if addSheet.component && addOpen && crate && party.me?.capabilities.crates !== 'locked'}
-	<addSheet.component
-		crate={{ id: crate.id, name: crate.name, songIds: crate.items.map((i) => i.songId) }}
-		offline={!online}
-		onclose={closeAdd}
-		onadded={() => void refetch()}
-		onfail={addFailed}
-	/>
-{/if}
-
 <style>
-	.name {
-		display: grid;
-		gap: var(--enc-space-2xs);
-	}
-	label {
-		font-weight: var(--enc-font-weight-semibold);
-	}
-	/* The prototype's `.inp`, as NameColour's and PlaylistNameSheet's name fields. */
-	input {
-		box-sizing: border-box;
-		width: 100%;
-		min-height: var(--enc-size-action);
-		padding-inline: var(--enc-space-base);
-		border: var(--enc-border-line) solid var(--enc-color-border-control);
-		border-radius: var(--enc-radius-md);
-		background: var(--enc-color-surface-base);
-		color: var(--enc-color-text-primary);
-		font: inherit;
-		font-size: var(--enc-font-size-phone-title);
-		font-weight: var(--enc-font-weight-semibold);
-	}
-	input:focus-visible {
-		outline: var(--enc-border-tube-pressed) solid var(--enc-color-accent-focus-halo);
-		border-color: var(--enc-color-accent-focus);
-	}
-	.saved {
-		display: flex;
-		align-items: center;
-		gap: var(--enc-space-2xs);
-		margin: 0;
-		font-size: var(--enc-font-size-phone-small);
-		color: var(--enc-color-status-ok-fg);
-	}
-	.saved :global(svg) {
-		inline-size: var(--enc-size-icon-sm);
-		block-size: var(--enc-size-icon-sm);
-	}
 	.songs {
 		display: grid;
-		gap: var(--enc-space-xs);
+		gap: var(--enc-space-2xs);
 	}
-	.lbl {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: var(--enc-space-xs);
+	.vh {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
-	/* The prototype's `.lbl h3`: Songs at the title size, in the primary ink. */
-	h3 {
-		margin: 0;
-		font-size: var(--enc-font-size-phone-title);
-		outline: none;
-	}
-	.empty,
 	.error {
 		margin: 0;
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
-	}
-	.empty {
-		padding: var(--enc-space-lg) var(--enc-space-md);
-		border-radius: var(--enc-radius-md);
-		background: var(--enc-color-surface-base);
-		text-align: center;
 	}
 	.qlist {
 		display: grid;
@@ -442,5 +329,30 @@
 			gap: var(--enc-space-2xs) var(--enc-space-md);
 			min-width: 0;
 		}
+	}
+	/* SettingsFieldRow's `create` row: the dashed ＋ ending the list it adds to. */
+	.add {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-sm);
+		min-height: var(--enc-size-tap);
+		padding: var(--enc-space-xs) var(--enc-space-base);
+		font-size: var(--enc-font-size-phone-body);
+		color: var(--enc-color-text-primary);
+		text-decoration: none;
+	}
+	.plus {
+		display: inline-grid;
+		place-items: center;
+		flex: none;
+		width: var(--enc-size-tap);
+		height: var(--enc-size-tap);
+		border-radius: var(--enc-radius-sm);
+		border: var(--enc-border-line) dashed var(--enc-color-border-strong);
+		color: var(--enc-color-accent-add);
+	}
+	.plus :global(svg) {
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
 	}
 </style>

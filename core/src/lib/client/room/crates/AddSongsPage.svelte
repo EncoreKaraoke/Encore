@@ -1,44 +1,44 @@
-<!-- C-14 Add songs to a crate (screens/client/C-14): a tall sheet over C-13. Empty, it lists the room's history (The
-  room loves, then Sung tonight) without the crate's songs; typing searches the library. Tick songs, by id, so ticks
-  survive a new query; the pinned footer adds them in one `add-many` with one Undo. A failed save keeps the sheet and
-  its ticks; `locked` or a crate gone closes it, and the page under it says why (`onfail`). Offline the ticks still
-  work and Add waits. From 3 characters, online, the search's online part adds songs the box would fetch (needs prep).
-  -->
+<!-- C-14 Add songs to a crate (/room/crates/[crateId]/add; ENC-NGSET-006 settings-crate-add): a page pushed from C-13,
+  "Add songs to Duets". Empty, it lists the room's history (The room loves, then Sung tonight) without the crate's
+  songs; typing searches the library. A row's ＋ adds that song at once, as one `add-many` with its own Undo, and turns
+  to a ✓. `locked` says so (C-24); a crate gone goes to C-12 with the gone toast. Offline the ＋ waits. From 3
+  characters, online, the search's online part adds songs the box would fetch (needs prep). No sheet (NG-069). -->
 <script lang="ts">
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
-	import { MAX_ADD_MANY, type SearchLibraryResult, type Song } from '$lib/party/phone-view';
+	import type { Crate, SearchLibraryResult, Song } from '$lib/party/phone-view';
+	import { party } from '$lib/party/store.svelte';
 	import { Button } from '$lib/components/ui/button';
-	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
-	import SheetActions from '$lib/components/enc/sheet/SheetActions.svelte';
 	import SearchField from '$lib/components/enc/search/SearchField.svelte';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
-	import Plus from '$lib/components/enc/icons/Plus.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import { songViewOf } from '$lib/party/song-view';
 	import { ONLINE_MIN } from '$lib/client/search/query.svelte';
+	import { openLocked } from '$lib/client/host/locked.svelte';
+	import RoomShell from '$lib/client/room/RoomShell.svelte';
 	import PickRow from './PickRow.svelte';
-	import { historyOf, matchesOf, serverApi, toggled, type AddSongsApi } from './add-songs';
+	import { historyOf, matchesOf, serverApi, type AddSongsApi } from './add-songs';
 
 	let {
-		crate,
-		offline = false,
-		api = serverApi,
-		onclose,
-		onadded,
-		onfail
+		id,
+		load,
+		api = serverApi
 	}: {
-		crate: { id: string; name: string; songIds: readonly string[] };
-		offline?: boolean;
+		id: string;
+		load: Promise<Crate | null>;
 		api?: AddSongsApi;
-		onclose: () => void;
-		/** The songs went in: how many, and the ids, so the page shows them at once. */
-		onadded?: (songIds: string[]) => void;
-		/** `locked` or `not_found`: the sheet has closed, and the page says why (C-24, the gone toast). */
-		onfail?: (code: 'locked' | 'not_found') => void;
 	} = $props();
 
 	const a = t.room.addSongs;
-	const inCrate = $derived(new Set(crate.songIds));
+	let crate = $state<Crate | null>(null);
+	let failed = $state(false);
+	$effect(() => {
+		void load.then((c) => (c ? (crate = c) : (failed = true)));
+	});
+	// The crate's songs as the page opened: they stay out of the lists, while one added here stays, with its ✓.
+	const inCrate = $derived(new Set(crate?.items.map((i) => i.songId) ?? []));
+	const offline = $derived(party.connection !== 'online');
 
 	let history = $state<Song[] | null>(null);
 	let historyFailed = $state(false);
@@ -48,7 +48,9 @@
 		if (s) history = historyOf(s, inCrate);
 		else historyFailed = true;
 	}
-	void loadHistory();
+	$effect(() => {
+		if (crate && history === null) void loadHistory();
+	});
 
 	let q = $state('');
 	let found = $state<SearchLibraryResult | null>(null);
@@ -84,49 +86,40 @@
 
 	const typing = $derived(q.trim() !== '');
 	const rows = $derived(typing ? (found ? matchesOf(found, inCrate, online) : []) : (history ?? []));
-	const pending = $derived(typing ? searching : history === null && !historyFailed);
+	const pending = $derived(!crate && !failed ? true : typing ? searching : history === null && !historyFailed);
 
-	// By id, in the order ticked: a tick survives a new query (§11).
-	let ticked = $state<string[]>([]);
-	let adding = $state(false);
-	const toggle = (s: Song) => (ticked = toggled(ticked, s.id));
+	// The songs added on this page, and the one on its way.
+	let added = $state<string[]>([]);
+	let adding = $state<string | null>(null);
 
-	// Closed (×, Esc or Back) while an add is on its way: its answer must not close it again, which would go Back from
-	// C-13 to C-12 (#5125).
-	let closed = false;
-	$effect(() => () => (closed = true));
-	function close(): void {
-		if (closed) return;
-		closed = true;
-		onclose();
-	}
-
-	async function add(): Promise<void> {
-		if (adding || offline || ticked.length === 0) return;
-		adding = true;
-		const ids = [...ticked];
-		const r = await api.add(crate.id, ids);
-		adding = false;
+	async function add(s: Song): Promise<void> {
+		if (!crate || adding) return;
+		if (offline) return toast.info(t.state.conn.wait);
+		adding = s.id;
+		const r = await api.add(crate.id, [s.id]);
+		adding = null;
 		if (!r.ok) {
-			// The ticks stay for another go (AR-22); locked or gone closes the sheet for the page to explain.
-			if (r.code === 'failed') return toast.fail(t.state.couldntSave);
-			close();
-			return onfail?.(r.code);
+			if (r.code === 'locked') return openLocked('crates');
+			if (r.code === 'not_found') {
+				toast.info(t.room.crateEdit.gone);
+				return void (await goto(resolve('/room/crates'), { replaceState: true }));
+			}
+			return toast.fail(t.state.couldntSave);
 		}
+		added = [...added, s.id];
 		const token = r.undo;
 		const crateId = crate.id;
-		onadded?.(ids);
-		close();
-		toast.undo(a.added(ids.length, crate.name), {
+		toast.undo(a.added(1, crate.name), {
 			kind: 'local',
 			run: () =>
 				void api.undo(crateId, token).then((why) => {
 					if (why) toast.fail(why === 'undo_expired' ? t.errors.undo_expired : t.state.couldntSave);
+					else added = added.filter((x) => x !== s.id);
 				})
 		});
 	}
 
-	/** Esc clears a typed query first, and only then closes the sheet (§6). */
+	/** Esc clears a typed query (§6). */
 	function onkeydown(e: KeyboardEvent): void {
 		if (e.key !== 'Escape' || !typing) return;
 		e.stopPropagation();
@@ -135,8 +128,16 @@
 	}
 </script>
 
-<ResponsiveSheet open={true} title={a.title(crate.name)} size="tall" data-screen="C-14" onclose={close}>
-	<div class="body">
+<RoomShell
+	title={crate ? a.title(crate.name) : a.add}
+	back={`/room/crates/${encodeURIComponent(id)}`}
+	control="crates"
+	screen="C-14"
+	ownOffline
+>
+	{#if failed}
+		<p class="none" role="alert">{t.state.couldntLoad}</p>
+	{:else}
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div data-region="crate-search" onkeydown={onkeydown}>
 			<!-- No visible label: the placeholder is G-06's "Song or artist", the name "Search songs to add". -->
@@ -167,9 +168,10 @@
 						{#each rows as s (s.id)}
 							<PickRow
 								song={songViewOf(s)}
-								selected={ticked.includes(s.id)}
+								added={added.includes(s.id)}
+								busy={adding === s.id}
 								query={typing ? q : ''}
-								ontoggle={() => toggle(s)}
+								onadd={() => void add(s)}
 							/>
 						{/each}
 					</div>
@@ -182,34 +184,10 @@
 					</p>{/if}
 			</Loading>
 		</div>
-	</div>
-	{#snippet footer()}
-		<div data-region="sheet-foot">
-			<!-- One add-many takes 50 (D-42): at the cap a tick more is refused, so the footer says why. -->
-			{#if ticked.length >= MAX_ADD_MANY}<p class="limit" role="status" data-limit>{a.limit(MAX_ADD_MANY)}</p>{/if}
-			<SheetActions
-				primary={{
-					label: ticked.length ? a.addN(ticked.length) : a.add,
-					icon: Plus,
-					loading: adding,
-					loadingLabel: t.song.adding,
-					disabled: ticked.length === 0 || offline,
-					disabledReason: ticked.length === 0 ? a.tickFirst : undefined,
-					offline,
-					reasonToast: true,
-					onclick: () => void add(),
-					'data-add': ''
-				}}
-			/>
-		</div>
-	{/snippet}
-</ResponsiveSheet>
+	{/if}
+</RoomShell>
 
 <style>
-	.body {
-		display: grid;
-		gap: var(--enc-space-base);
-	}
 	.picks,
 	.rows {
 		display: grid;
@@ -217,12 +195,6 @@
 	}
 	p {
 		margin: 0;
-	}
-	.limit {
-		margin-bottom: var(--enc-space-xs);
-		color: var(--enc-color-text-secondary);
-		font-size: var(--enc-font-size-phone-small);
-		text-align: center;
 	}
 	.heading {
 		color: var(--enc-color-text-secondary);
