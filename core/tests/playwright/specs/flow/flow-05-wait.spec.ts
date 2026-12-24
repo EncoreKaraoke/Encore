@@ -16,13 +16,6 @@ import { t as tvEn } from '$lib/copy/en-tv';
 const QUICK = { timeout: 3_000 };
 const PILL = '[data-region="nowbar"] .open .l2 .was';
 
-/** R5-26 (#3740) on the NG-037 bar (#6091): over Waiting and On deck, which say your place, line 2 drops its status and
- *  keeps only who is singing. */
-async function singerOnly(page: Page, who: string) {
-	await expect(page.locator(`${PILL} .lead`)).toContainText(who, QUICK);
-	await expect(page.locator(`${PILL} .st`)).toHaveCount(0, QUICK);
-}
-
 type Op = { op: string; [k: string]: unknown };
 type Seen = { ops: Op[]; buzz: (number | number[])[] };
 const sentOp = (op: string, more: Record<string, unknown> = {}) => expect.objectContaining({ op, ...more });
@@ -91,7 +84,8 @@ test('Flow 05 · song in my picks → Waiting: 3rd; phone idle, the TV shows Up 
 	await at(room, 'theo', undefined, async () => {
 		await expectScreen(page, 'G-22');
 		await expectScreen(page, 'G-18');
-		await singerOnly(page, 'Theo');
+		// R5-26 (#3740): over Waiting and On deck, which say your place, the pill's line 2 is empty.
+		await expect(page.locator(PILL)).toHaveText('', QUICK);
 		await expect(page.locator('[data-screen="G-22"] h1')).toHaveText('3rd', QUICK);
 		await expect(page.getByText(en.turn.waiting.coach)).toBeVisible(QUICK);
 		// The TV carries the waiting: Theo on stage, Jo's Dancing Queen up next, with her name.
@@ -114,7 +108,7 @@ test('Flow 05 · two turns away → one soft buzz, and Waiting says 2nd', async 
 		await room.load('jo');
 		await expectScreen(page, 'G-22');
 		await expect(page.locator('[data-screen="G-22"] h1')).toHaveText('2nd', QUICK);
-		await singerOnly(page, 'Jo');
+		await expect(page.locator(PILL)).toHaveText('', QUICK);
 		await expect.poll(async () => (await seen(page)).buzz, QUICK).toEqual([20]);
 	});
 });
@@ -131,7 +125,7 @@ test('Flow 05 · next song is mine → On deck, full screen: Valerie, key and gu
 		await expect(deck.getByRole('group', { name: en.turn.sound.key })).toBeVisible(QUICK);
 		await expect(deck.getByRole('radio', { name: en.turn.guide.low })).toBeVisible(QUICK);
 		await expect(deck.getByRole('button', { name: en.turn.imReady })).toBeVisible(QUICK);
-		await singerOnly(page, 'Priya');
+		await expect(page.locator(PILL)).toHaveText('', QUICK);
 		await expectScreen(tv.page, 'T-04');
 		const next = tv.page.locator('[data-screen="T-04"] p.next');
 		await expect(next).toContainText('Sam', QUICK);
@@ -182,7 +176,7 @@ test('Flow 05 · Let someone go first → moved back one turn, and Waiting says 
 		await expectScreen(page, 'G-22');
 		await expectScreen(page, 'G-18');
 		await expect(page.locator('[data-screen="G-22"] h1')).toHaveText('3rd', QUICK);
-		await singerOnly(page, 'Theo');
+		await expect(page.locator(PILL)).toHaveText('', QUICK);
 	});
 });
 
@@ -200,8 +194,7 @@ test('Flow 05 · Not now, leave the line → out of the line, songs kept for lat
 		await expect(page.getByText(en.turn.outTitle)).toBeVisible(QUICK);
 		await expect(page.getByText(en.line.outKept)).toBeVisible(QUICK);
 		await expect(page.getByRole('button', { name: en.turn.getBackIn })).toBeVisible(QUICK);
-		// Out of the line it is a status again, after who is singing (#6091).
-		await expect(page.locator(`${PILL} .st`)).toContainText(en.nowbar.outKept, QUICK);
+		await expect(page.locator(PILL)).toHaveText(en.nowbar.outKept, QUICK);
 	});
 });
 
