@@ -25,8 +25,6 @@ const w = {
 		keep: t.turn.singing.keepGoing,
 		act: t.confirm.inRow.endAct
 	},
-	songsInQueue: t.room.turns.limit.label,
-	perPerson: t.room.turns.limit.hint,
 	noLimit: t.room.turns.limit.none,
 	songsInQueue: t.room.turns.limit.label,
 	perPerson: t.room.turns.limit.hint,
