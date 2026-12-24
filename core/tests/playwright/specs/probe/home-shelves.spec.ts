@@ -83,6 +83,10 @@ test.describe('previewed', () => {
 		await sam.reload();
 		await expect(sam.locator('[data-shelf]').first()).toBeVisible({ timeout: 15_000 });
 		await expect(sam.locator(MORE)).toHaveCount(0);
+		// The server's own paint leaves it out too (the cookie copy), so a cold load never flashes it; Bo's still has it.
+		const html = async (p: Page) => (await p.request.get('/')).text();
+		expect(await html(sam)).not.toContain('data-region="crate-tiles"');
+		expect(await html(bo)).toContain('data-region="crate-tiles"');
 		await bo.setViewportSize({ width: 1180, height: 820 });
 		await bo.goto('/');
 		await expect(bo.locator(MORE)).toBeVisible({ timeout: 15_000 });
