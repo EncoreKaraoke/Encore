@@ -136,7 +136,7 @@ async function film(tv: Page, name: string, count: number, gap: number): Promise
 async function overlaps(tv: Page): Promise<string[]> {
 	const cdp = await tv.context().newCDPSession(tv);
 	try {
-		type Layer = { layerId: string; offsetX: number; offsetY: number; width: number; height: number; backendNodeId?: number };
+		type Layer = { layerId: string; width: number; height: number; backendNodeId?: number };
 		let layers: Layer[] = [];
 		cdp.on('LayerTree.layerTreeDidChange', (e) => void (e.layers && (layers = e.layers as Layer[])));
 		await cdp.send('LayerTree.enable');
