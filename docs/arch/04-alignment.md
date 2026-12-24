@@ -751,8 +751,10 @@ also pass, Cantonese heard as Mandarin included. With no sheet nothing is compar
 
 * **A romanised sheet.** An all-romaji Japanese sheet is Latin, so a correct kana transcript held 0% of
   its letters and was withheld. When the sheets are Latin and the transcript is in a script songs are often
-  romanised from (Han, kana, Hangul, Thai, Devanagari: `babble.ROMANISED`), the check now passes it. This
-  is a shortcut: it compares no words, so another language heard in one of those scripts passes too.
+  romanised from (Han, kana, Hangul, Thai, Devanagari: `babble.ROMANISED`), the check passes it, but only
+  when a sheet's or the job's language is written in that script. An English song heard as Chinese stays
+  withheld, as before. This is a shortcut: it compares no words, so a wrong transcript in the song's own
+  script passes too.
 * **A quoted chorus.** A Thai sheet with an English chorus holds well over 5% Latin letters, so an
   English-word transcript of that Thai song passed. When the transcript is all one script (90% or more of
   its letters), the sheets are mostly another script, and they quote the transcript's script, at least half
@@ -1290,6 +1292,12 @@ and the next rung runs. Korean keeps its words on an ASR transcript, which main 
 does not (`transcripts=False`): whisper's Thai transcripts repeat lines it never heard. The cost on Korean
 is real: routed blind, it would have saved 7 songs and wrecked one. The bar is that no route may make a song
 worse, so it is off.
+
+**And their words may not leave the sheet** (`units.off_sheet`). Even timed on its own sheet, one Thai song
+(thangfun) put 21 of 34 lines more than 2 s from the sheet's own times, with its last line over silence,
+where main publishes no lyrics. When more than 10% of a synced-only route's lines land more than 2 s from
+the sheet's times, the words are declined like an untimed sheet's. Of the other Thai claim-mode songs, the
+most any song moved was 1 line of 40 (khidthueng, 5.6 s), the one accepted cost.
 
 **Hindi is not routed.** Its lift fit separates on the stem (right min 0.67, wrong max 0.08), but routing
 saved no song, since the hand-checked Hindi songs were already fine on LINE_SYNC, and in claim mode it
