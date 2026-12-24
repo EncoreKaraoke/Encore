@@ -140,10 +140,12 @@
 		inline-size: 100%;
 		block-size: 100%;
 	}
-	/* The glyph sits in the icon's box at the line's one size; it brings its own colours. */
+	/* The glyph is sized from the icon's box, not the line, so a ZWJ sequence or a flag stays inside it (an emoji
+	   font's line box is about 1.2em); it brings its own colours. */
 	.emoji {
 		align-items: center;
 		justify-content: center;
+		font-size: calc(1.5rem * 0.8);
 		line-height: 1;
 	}
 	.k-clap {
