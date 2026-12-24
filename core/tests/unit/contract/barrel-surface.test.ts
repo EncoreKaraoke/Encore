@@ -36,6 +36,8 @@ const EXPECTED = [
 	'SHAME_PHRASES_MAX',
 	'SONG_BANNED_REFUSAL',
 	'bannedShameOf',
+	// NEW-08: the most cheers one `react` op carries (contract/ops.ts).
+	'CHEERS_PER_OP',
 	// The one matcher, and the phone's "the query names the whole title" (#3583).
 	'banKey',
 	'namesTitle',

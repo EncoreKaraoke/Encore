@@ -469,6 +469,7 @@ CREATE TABLE `playlists` (
 	`name` text NOT NULL,
 	`created_at` integer NOT NULL,
 	`updated_at` integer NOT NULL,
+	`last_used_at` integer,
 	FOREIGN KEY (`singer_id`) REFERENCES `participants`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`person_id`) REFERENCES `people`(`id`) ON UPDATE no action ON DELETE cascade,
 	CONSTRAINT "playlists_one_owner" CHECK(("playlists"."singer_id" IS NULL) <> ("playlists"."person_id" IS NULL))

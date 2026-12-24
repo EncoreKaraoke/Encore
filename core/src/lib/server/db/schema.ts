@@ -843,7 +843,9 @@ export const playlists = sqliteTable(
 		personId: text('person_id').references(() => people.id, { onDelete: 'cascade' }),
 		name: text('name').notNull(),
 		createdAt: integer('created_at').notNull(),
-		updatedAt: integer('updated_at').notNull()
+		updatedAt: integer('updated_at').notNull(),
+		/** NEW-07: when a song was last queued from it; null until then. The list's first sort key. */
+		lastUsedAt: integer('last_used_at')
 	},
 	(t) => ({
 		bySinger: index('playlists_singer_idx').on(t.singerId),
