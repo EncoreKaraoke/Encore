@@ -200,12 +200,13 @@ export function fixtureSongDetail(room: FixtureRoom, id: string): SongDetail | n
 	};
 	const song = withSung(strip(lib));
 	const savedIn = fixturePlaylists(room, id).flatMap((p) => (p.containsItemId ? [p.id] : []));
-	if (song.state !== 'cant') return { song, savedIn };
+	const base: SongDetail = song.artist ? { song, savedIn, artist: song.artist } : { song, savedIn };
+	if (song.state !== 'cant') return base;
 	const alternatives = listAt(room.at, 'room-loves', room.sungTonight)
 		.filter((s) => s.state === 'ready' && s.id !== id)
 		.slice(0, 3)
 		.map(withSung);
-	return { song, savedIn, alternatives, alternativesFrom: 'shelf' };
+	return { ...base, alternatives, alternativesFrom: 'shelf' };
 }
 
 /** The prototype has no history, so a fixed shape of 12 weeks: a quiet start, a busy run, and the night on now. */

@@ -26,11 +26,13 @@ import { ADMIN_COOKIE, HostKey } from '$lib/server/host-key';
 import { KeySessions } from '$lib/server/admin/key-sessions-repository';
 import { GET as search } from '$routes/api/songs/search/+server';
 import { GET as detail } from '$routes/api/songs/[mediaId]/+server';
+import { GET as artist } from '$routes/api/songs/artist/[name]/+server';
 import { GET as coverRoute } from '$routes/api/songs/[mediaId]/cover/+server';
 import { GET as surprise } from '$routes/api/room/surprise/+server';
 import { routeEvent } from '../../server/http/route-event';
 import {
 	EMPTY_SONG_PROFILE,
+	type ArtistSongs,
 	rangeBarFractions,
 	rangeLabel,
 	type Media,
@@ -488,10 +490,35 @@ test('D-36: song detail answers any library song with the caller’s own playlis
 			})
 			.run();
 	const d = (await json(await detail(event(theo, '/api/songs/m1', { mediaId: 'm1' })))).data;
-	expect(d).toEqual({ song: expect.objectContaining({ id: 'm1', state: 'prep' }), savedIn: [mine.id] });
+	expect(d).toEqual({
+		song: expect.objectContaining({ id: 'm1', state: 'prep' }),
+		savedIn: [mine.id],
+		artist: 'Band'
+	});
 	expect(await json(await detail(event(theo, '/api/songs/ghost', { mediaId: 'ghost' })))).toMatchObject({
 		code: 'not_found'
 	});
+});
+
+test('AT-SR-11: an artist list is their songs by the confirmed artist first, ready ones first; none is null', async () => {
+	const topic = { ...media('m1', 'Dancing Queen', 'ABBA - Topic'), artistCanonical: 'ABBA' };
+	const app = installApp([
+		media('m2', 'Waterloo', 'ABBA'),
+		media('m3', 'Fernando', 'ABBA', false),
+		topic,
+		media('m4', 'Bohemian Rhapsody', 'Queen')
+	]);
+	const theo = joined(app);
+	const list = (await json(await artist(event(theo, '/api/songs/artist/ABBA', { name: 'ABBA' })))).data as ArtistSongs;
+	expect(list.songs.map((s) => [s.title, s.state])).toEqual([
+		['Dancing Queen', 'ready'],
+		['Waterloo', 'ready'],
+		['Fernando', 'prep']
+	]);
+	expect((await artist(event(theo, '/api/songs/artist/Nobody', { name: 'Nobody' }))).status).toBe(404);
+	// The Song page's Go to names the confirmed artist, not the uploader.
+	const d = (await json(await detail(event(theo, '/api/songs/m1', { mediaId: 'm1' })))).data as { artist?: string };
+	expect(d.artist).toBe('ABBA');
 });
 
 // #3451: on a box booted without its SQLite index, a song is back only once the sidecar restore reaches it.

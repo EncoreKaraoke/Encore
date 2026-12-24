@@ -5,7 +5,6 @@
   in the line, Add anyway, or Can't add tonight, as the sheet's); then its rows: Save to a playlist (G-15), Sing it
   with someone (G-28), Go to the artist, and Report a problem (G-10's report, which comes back here). -->
 <script lang="ts">
-	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { t, mmss } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
@@ -47,14 +46,8 @@
 	const TAG_ICONS = { clock: Clock, alert: AlertIcon, pause: Pause, duet: Duet } as const;
 	const cantTitleId = $props.id();
 	const songHref = (alt: string) => resolve('/(client)/search/song/[mediaId]', { mediaId: alt });
-
-	/** Go to the artist: their songs in Search until the artist page comes (ENC-NGSR-005). */
-	function artist(name: string): void {
-		const url = new URL(PARENT, location.href);
-		url.searchParams.set('q', name);
-		// eslint-disable-next-line svelte/no-navigation-without-resolve -- `PARENT` is resolved; only `?q=` is added
-		void goto(`${url.pathname}${url.search}`);
-	}
+	// ENC-NGSR-005: the confirmed artist the detail names, whose list it pushes.
+	const artist = $derived(detail?.artist);
 </script>
 
 <EncPushPage title={song?.title ?? ''} parent={PARENT}>
@@ -167,8 +160,13 @@
 				{#if !swapFor && primary === 'add' && !held}
 					<button type="button" class="row go" onclick={() => openDuetSheet(id, true)}>{t.duet.who.label}</button>
 				{/if}
-				{#if song.artist}
-					<button type="button" class="row go" onclick={() => artist(song.artist)}>{p.artist(song.artist)}</button>
+				{#if artist}
+					<button
+						type="button"
+						class="row go"
+						onclick={() => pushTo(resolve('/(client)/search/artist/[name]', { name: artist }))}
+						>{p.artist(artist)}</button
+					>
 				{/if}
 				{#if song.state !== 'cant'}
 					<button type="button" class="row go" onclick={() => openReportHere(id)}>{p.report}</button>

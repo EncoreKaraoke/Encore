@@ -4,6 +4,7 @@
 export type {
 	AddAllReport,
 	ApiError,
+	ArtistSongs,
 	CheckId,
 	Crate,
 	CrateItemsOp,
