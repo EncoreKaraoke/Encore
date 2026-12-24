@@ -21,7 +21,7 @@
 	import TvPreview from '$lib/client/room/TvPreview.svelte';
 	import TvPills from '$lib/client/room/TvPills.svelte';
 	import { LEVEL, guideOf, type GuideStep } from '$lib/client/room/sound';
-	import { LINES_SHOWN, switchPatch, switchesOf, type TvSwitches } from '$lib/client/room/tv-sound';
+	import { LINES_SHOWN, lookName, switchPatch, switchesOf, type TvSwitches } from '$lib/client/room/tv-sound';
 
 	const k = t.room.tvSound;
 	const settings = $derived(party.room?.settings ?? null);
@@ -88,6 +88,8 @@
 	const nextTurn = $derived(party.nextUp ? party.turns.get(party.nextUp.turnId) : undefined);
 	const next = $derived((nextTurn && party.personView(nextTurn.singer.singerId)) ?? me);
 
+	// #6172: the mock's order (Song video, Picture, Colour, Night sky) with Picture for the song's colours and Colour for
+	// the night's one colour; Song video and Night sky wait for TV art, and the Visualizer stays (RoT §3.1.6).
 	const looks: TvBehind[] = ['beat', 'one', 'viz'];
 </script>
 
@@ -145,7 +147,7 @@
 						<span class="sw {v}" aria-hidden="true"
 							>{#if v === 'viz'}{#each [40, 75, 55] as h, i (i)}<i style:height="{h}%"></i>{/each}{/if}</span
 						>
-						{t.room.behind[v]}
+						{lookName(v)}
 					</button>
 				{/each}
 			</div>
@@ -238,10 +240,10 @@
 			0 0 0 calc(var(--enc-border-tube) * 2) var(--enc-color-accent-add);
 	}
 	.sw.beat {
-		background: var(--enc-pattern-look-beat);
+		background: var(--enc-pattern-look-picture);
 	}
 	.sw.one {
-		background: var(--enc-pattern-look-one);
+		background: var(--enc-pattern-look-colour);
 	}
 	.sw i {
 		inline-size: 12%;

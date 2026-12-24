@@ -54,6 +54,9 @@
 		radial-gradient(circle at 25% 30%, var(--enc-color-sign-pink-dim), transparent 60%),
 		radial-gradient(circle at 75% 70%, var(--enc-color-sign-cyan-dim), transparent 60%);
 	--enc-pattern-look-one: radial-gradient(circle at 50% 50%, var(--enc-color-sign-lilac-dim), transparent 75%);
+	/* TV and sound's swatches (#6172), the settings-tv mock's `.bg-pic` and `.bg-col`. */
+	--enc-pattern-look-picture: linear-gradient(160deg, var(--enc-color-hue-sky), var(--enc-color-hue-mint));
+	--enc-pattern-look-colour: var(--enc-color-neon-lilac-glow);
 	/* The fill lyric style's swatch: a line sung a little past half. */
 	--enc-pattern-line-filling: linear-gradient(
 		90deg,

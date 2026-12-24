@@ -309,7 +309,10 @@ export const room = {
 		lines: 'Lines',
 		upNext: 'Up next',
 		joinCode: 'Join code',
-		sound: 'Sound'
+		sound: 'Sound',
+		// #6172: the settings-tv mock's names for D-44's looks (`tvBehind`); the old C-05 page keeps `room.behind`'s,
+		// whose Visualizer both use (`client/room/tv-sound.ts` `lookName`).
+		looks: { beat: 'Picture', one: 'Colour' }
 	},
 	// C12 CheckRow: the words every check row shares, then each check's own (H-04 §8). The server composes a check's
 	// `line` from these (D-13), so the phone, the TV and the admin read one sentence.

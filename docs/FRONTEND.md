@@ -1833,15 +1833,19 @@ page for what were C-04, C-05, C-06, C-03 and the Cheers page.
 
 - **Order:** the sticky preview (`TvPreview`, with `behind` and C-06's pills from `TvPills`), then Lyric size
   (Normal / Large / Huge over `tvLyrics.size`), Lines (1 / 2 / 3: the sung line and the `tvLyrics.lines` around it),
-  the backdrop swatches (`tvBehind`: Song colours, One colour, Visualizer), Up next, Join code and Cheers, then the
-  Sound group's Guide voice (`guideLevelDefault`).
+  the backdrop swatches (`tvBehind`, `room.tvSound.looks`: Picture `beat`, Colour `one`, Visualizer `viz`), Up next,
+  Join code and Cheers, then the Sound group's Guide voice (`guideLevelDefault`).
+- **Backdrops (#6172):** the mock's four are Song video, Picture, Colour and Night sky. Picture is the song's colours
+  (drawn from its picture) and Colour the night's one colour, each with the mock's swatch (`.bg-pic`, `.bg-col`).
+  Song video waits for a video the TV can play (a processed song's instrumental has none), and Night sky for TV art:
+  the mock draws its glow and stars with radial gradients, which the TV may not paint (RoT §3.2.3). The Visualizer
+  stays as a third swatch (RoT §3.1.6). Room settings' TV and sound row names the look the same way.
 - **Switches:** `client/room/tv-sound.ts` maps them onto `tvOnScreen`: Up next is `next` (on is Near the end), Join
   code is `qr` and `code` together (on is Between songs and the code), Cheers is `cheers`.
 - **Live:** each control saves one field on change (C-SET-01) and the preview shows it at once, held until the room's
   value catches up (SaveHold); the TV's backdrop and every other phone follow within a second (AT-SET-14).
 - **Not here:** Key change and Volume (AT-SET-15): the key lives on the song and volume on Now (settings.md
-  §Principles 1; #6171). Today's three backdrops stand in for the mock's four (#6172). The old C-03..C-06 pages stay
-  reachable by URL until ENC-NGSET-090 removes them.
+  §Principles 1; #6171). The old C-03..C-06 pages stay reachable by URL until ENC-NGSET-090 removes them.
 - **Tests:** `probe/enc-ngset-004.spec.ts`, `unit/lib/client/room-tv-sound.test.ts`.
 
 ### C-03 Sound and output
