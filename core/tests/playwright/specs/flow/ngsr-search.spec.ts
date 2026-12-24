@@ -363,7 +363,7 @@ for (const width of [390, 360])
 		const sent = await routeLists(page);
 		await open(page, width);
 		await fromMenu(page, s.menu.save);
-		await expect(page).toHaveURL(/\/song\/d3\/save/);
+		await expect(page).toHaveURL(/\/search\/song\/d3\/save/);
 		await expect(pushHead(page).getByRole('heading', { level: 1 })).toHaveText('Dancing Queen');
 		await expect(pushHead(page)).toContainText('ABBA');
 		const lists = page.locator('[data-region="save-page"] [data-region="lists"]');
@@ -439,7 +439,7 @@ for (const width of [390, 360])
 		await routeLists(page);
 		await open(page, width, '/search?at=theo');
 		await fromMenu(page, en.duet.who.label);
-		await expect(page).toHaveURL(/\/song\/d3\/duet/);
+		await expect(page).toHaveURL(/\/search\/song\/d3\/duet/);
 		await expect(pushHead(page).getByRole('heading', { level: 1 })).toHaveText('Dancing Queen');
 		const duet = page.locator('[data-region="duet-page"]');
 		await expect(duet.getByRole('heading', { level: 2 })).toHaveText(en.duet.who.group);

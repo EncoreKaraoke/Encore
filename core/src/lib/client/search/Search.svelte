@@ -353,13 +353,17 @@
 				label: s.menu.save,
 				icon: Heart,
 				onselect: () =>
-					canvas ? openSaveSheet(song.id) : pushTo(resolve('/(client)/song/[mediaId]/save', { mediaId: song.id }))
+					canvas
+						? openSaveSheet(song.id)
+						: pushTo(resolve('/(client)/search/song/[mediaId]/save', { mediaId: song.id }))
 			},
 			{
 				label: t.duet.who.label,
 				icon: Duet,
 				onselect: () =>
-					canvas ? openDuetSheet(song.id, true) : pushTo(resolve('/(client)/song/[mediaId]/duet', { mediaId: song.id }))
+					canvas
+						? openDuetSheet(song.id, true)
+						: pushTo(resolve('/(client)/search/song/[mediaId]/duet', { mediaId: song.id }))
 			},
 			{ label: s.menu.artist(song.artist), icon: User, onselect: () => void pick(song.artist) },
 			{ label: s.menu.report, icon: Alert, onselect: () => openReportHere(song.id), apart: true }

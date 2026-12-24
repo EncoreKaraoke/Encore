@@ -6,13 +6,11 @@ export type Place = 'room' | 'search' | 'you';
  *  keep it lit (AT-SH-02). Room's host pages light Room; Playlists lives under You. Everything else is opened from
  *  Room: the drawer's `/line` and `/now`, a song, a crate, and G-15's `/save/…` opened cold (DL-BLD-192). */
 export function placeOf(path: string): Place | null {
-	const [, first = '', second, third] = path.split('/');
+	const [, first = '', second] = path.split('/');
 	if (first === 'search') return 'search';
 	if (first === 'playlists') return 'you';
 	if (first === 'you') return second ? null : 'you';
 	if (first === 'profile') return null;
-	// ENC-NGSR-004: a song's pushed Save and Sing it with someone keep the tab that pushed them, as Profile does.
-	if (first === 'song' && (third === 'save' || third === 'duet')) return null;
 	return 'room';
 }
 
