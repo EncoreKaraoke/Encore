@@ -22,7 +22,7 @@ import { LocalLibrary, rememberedProbe, scanLibrary } from './media/local';
 import { ffmpegMediaProbe } from './media/duration';
 import { artifactsPresent } from './media/present';
 import { YouTubeResolver } from './media/youtube';
-import { innerTubeMusicSearch } from './media/ytmusic';
+import { innerTubeMusicPages, innerTubeMusicSearch } from './media/ytmusic';
 import { SpotifyResolver } from './media/spotify-resolver';
 import { spotifySearch } from './media/spotify';
 import { ytDlpSearch } from './media/ytdlp';
@@ -408,7 +408,7 @@ export function composeApp(): EncoreApp {
 		localLibrary,
 		rescanLibrary: scanLocalLibrary,
 		youtube: new YouTubeResolver(ytDlpSearch),
-		ytmusic: new YouTubeResolver(innerTubeMusicSearch()),
+		ytmusic: new YouTubeResolver(innerTubeMusicSearch(), { pages: innerTubeMusicPages() }),
 		spotify: new SpotifyResolver((q, n) => spotifySearch(q, n)),
 		popularity: createPopularityTracker(),
 		mediaStore,

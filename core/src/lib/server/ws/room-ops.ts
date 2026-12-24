@@ -9,13 +9,13 @@ import type { EncoreApp, HubDepsActor } from '../app';
 import { errorLine } from '../../error-report';
 import {
 	AckMemo,
+	CHEER_TICK_MS,
 	cheererOf,
 	cheerOnce,
 	createLineUndo,
 	createPlayback,
 	inIntro,
 	isLineOp,
-	lastFinishedOf,
 	onStageOf,
 	OpLedger,
 	openOpStores,
@@ -29,6 +29,7 @@ import {
 	type StageBreaks
 } from '../realtime';
 import { OP_LEDGER_FILE } from '../db';
+import { rememberedFor } from '../songs/remembered';
 import { dirname, join } from 'node:path';
 import { nightEndedFor } from '../singers/leave';
 import type { createTvNotices } from '../tv/tv-notices';
@@ -118,8 +119,26 @@ export function createRoomOps(room: RoomOpsRoom) {
 	// #5676: a skip of a break checks the song on stage's lines, read when it reached the stage, and snaps to its beat.
 	const playback = createPlayback(app.signer, () => app.now(), room.breaksOf);
 
-	/** One `react` op: refused with its code, or counted, broadcast as a `cheers` delta and acked. A resend gets its
-	 *  first ack back, as a line op's does, rather than a second count or a `cooldown`. */
+	// NEW-08: the room hears the count once a second at most, however many cheers land (AT-CH-02). The first after a
+	// quiet second goes out with its own command; the rest wait for the second's end.
+	let cheersSentAt = -Infinity;
+	let cheersTimer: ReturnType<typeof setTimeout> | null = null;
+	function sendCheers(): void {
+		cheersSentAt = app.now();
+		if (cheers.publish()) broadcast(null, { cheered: true });
+	}
+	function cheersSoon(): void {
+		if (cheersTimer) return;
+		const wait = cheersSentAt + CHEER_TICK_MS - app.now();
+		if (wait <= 0) return sendCheers();
+		cheersTimer = setTimeout(() => {
+			cheersTimer = null;
+			sendCheers();
+		}, wait);
+	}
+
+	/** One `react` op: refused with its code, or counted, acked, and in the room's next `cheers` delta. A resend gets
+	 *  its first ack back, as a line op's does, rather than a second count. */
 	function react(ws: Ws, opId: string, op: ReactOp): void {
 		if (replayed(ws, opId)) return;
 		const singer = ws.data.singerId ? app.singers.byId(ws.data.singerId) : null;
@@ -135,11 +154,11 @@ export function createRoomOps(room: RoomOpsRoom) {
 				enabled: app.settings.getRoom(app.activeRoomId).tvReactions
 			},
 			singer ? cheererOf(singer) : null,
-			(turnId, by) => app.nights.cheered(turnId, by, app.now())
+			(turnId, by, n) => app.nights.cheered(turnId, by, app.now(), n)
 		);
 		if (code) return refuse(ws, opId, op.op, code);
 		// No event of its own: the broadcast carries the `cheers` delta, whose `recent` the TV's lane flies.
-		broadcast(null, { cheered: true });
+		cheersSoon();
 		afterCommand(() => ackOnce(ws, opId));
 	}
 	/** One line op (D-04, D-11): the hub's apply, then its follow-ups, then the answer. */
@@ -150,6 +169,16 @@ export function createRoomOps(room: RoomOpsRoom) {
 		const was = { entries: [...state.entries], nowTurnId: state.playback.currentEntryId, stage: state.stageTurns };
 		const result = runLineCmd(opId, op, deps, { now: app.now(), rememberedKey, rememberedGuide });
 		if (!result.ok) return refuse(ws, opId, op.op, result.code, result.detail);
+		const singerId = ws.data.singerId;
+		if (fresh && op.op === 'line.add' && op.playlistId && singerId) {
+			const owner = { singerId, personId: app.singers.byId(singerId)?.personId ?? null };
+			// The add has landed; a failed mark only leaves the list order as it was.
+			try {
+				app.playlists.markUsed(owner, op.playlistId, app.now());
+			} catch {
+				/* best effort */
+			}
+		}
 		reconcileOnReady(deps);
 		refreshMembership();
 		const plan = fresh ? undoPlanOf(op, result, was.entries, ws.data.singerId) : null;
@@ -200,14 +229,13 @@ export function createRoomOps(room: RoomOpsRoom) {
 		}
 		afterCommand(() => ackOnce(ws, opId, result.undo));
 	}
-	/** This person's (or singer's) newest finished performance of the song (D-37's "remembered per song"). */
-	const lastSung = (singerId: string, songId: string) =>
-		lastFinishedOf(app.nights.turnsFor({ singerId, personId: app.singers.byId(singerId)?.personId ?? null }), songId);
-	/** The key the singer last finished this song in; 0 when none. */
-	const rememberedKey = (singerId: string, songId: string): number => lastSung(singerId, songId)?.keyShift ?? 0;
-	/** The guide they last finished it with; null when none (the room's default then applies). */
-	const rememberedGuide = (singerId: string, songId: string): number | null =>
-		lastSung(singerId, songId)?.guideLevel ?? null;
+	/** What this person (or singer) adds the song at (D-37, NEW-05): their saved setting, else their last finish. */
+	const remembered = (singerId: string, songId: string) =>
+		rememberedFor(app, { singerId, personId: app.singers.byId(singerId)?.personId ?? null })(songId);
+	/** The key; 0 when none. */
+	const rememberedKey = (singerId: string, songId: string): number => remembered(singerId, songId).keyShift;
+	/** The guide; null when none (the room's default then applies). */
+	const rememberedGuide = (singerId: string, songId: string): number | null => remembered(singerId, songId).guideLevel;
 
 	return {
 		/** The sender's own ledger hooks; with no socket, the room's own (a sync, a reconcile). */

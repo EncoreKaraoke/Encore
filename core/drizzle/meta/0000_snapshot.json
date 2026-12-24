@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "235849f5-9c74-4397-b82a-cab4d7a2ef47",
+  "id": "4123e4bb-e7d2-44c1-adce-6a34b11dee94",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account_merges": {
@@ -3368,6 +3368,13 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "last_used_at": {
+          "name": "last_used_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {
@@ -4367,6 +4374,108 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
+    },
+    "song_prefs": {
+      "name": "song_prefs",
+      "columns": {
+        "singer_id": {
+          "name": "singer_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "media_id": {
+          "name": "media_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "key_shift": {
+          "name": "key_shift",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "guide_level": {
+          "name": "guide_level",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "song_prefs_singer_idx": {
+          "name": "song_prefs_singer_idx",
+          "columns": [
+            "singer_id",
+            "media_id"
+          ],
+          "isUnique": true
+        },
+        "song_prefs_person_idx": {
+          "name": "song_prefs_person_idx",
+          "columns": [
+            "person_id",
+            "media_id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "song_prefs_singer_id_participants_id_fk": {
+          "name": "song_prefs_singer_id_participants_id_fk",
+          "tableFrom": "song_prefs",
+          "tableTo": "participants",
+          "columnsFrom": [
+            "singer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "song_prefs_person_id_people_id_fk": {
+          "name": "song_prefs_person_id_people_id_fk",
+          "tableFrom": "song_prefs",
+          "tableTo": "people",
+          "columnsFrom": [
+            "person_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "song_prefs_one_owner": {
+          "name": "song_prefs_one_owner",
+          "value": "(\"song_prefs\".\"singer_id\" IS NULL) <> (\"song_prefs\".\"person_id\" IS NULL)"
+        }
+      }
     },
     "track_matches": {
       "name": "track_matches",

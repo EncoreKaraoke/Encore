@@ -21,7 +21,10 @@ export type PlaybackOp =
 	| { op: 'play.key'; turnId: string; keyShift: number }
 	| { op: 'play.guide'; turnId: string; level: number | null };
 
-export type ReactOp = { op: 'react'; turnId: string; kind: ReactionKind };
+/** NEW-08: the most cheers one `react` op carries; a held stream batches into a few ops a second. */
+export const CHEERS_PER_OP = 8;
+/** `n` (NEW-08): cheers of one kind, 1 to `CHEERS_PER_OP`; absent is one tap. */
+export type ReactOp = { op: 'react'; turnId: string; kind: ReactionKind; n?: number };
 
 export type DuetOp =
 	| { op: 'duet.invite'; turnId: string; to: string }
@@ -49,7 +52,16 @@ export interface UndoToken {
 }
 
 export type RoomOp =
-	| { op: 'line.add'; turnId: string; songId: string; keyShift?: number; guideLevel?: number | null; partner?: DuetAsk }
+	| {
+			op: 'line.add';
+			turnId: string;
+			songId: string;
+			keyShift?: number;
+			guideLevel?: number | null;
+			partner?: DuetAsk;
+			/** NEW-07: added from this playlist of the caller's, which then sorts first. */
+			playlistId?: string;
+	  }
 	| { op: 'line.move'; turnId: string; toIndex: number }
 	| { op: 'line.move-mine'; turnId: string; toMineIndex: number }
 	| { op: 'line.remove'; turnId: string }
@@ -93,6 +105,7 @@ const index = is((v) => Number.isInteger(v) && (v as number) >= 0);
 const seconds = is((v) => typeof v === 'number' && Number.isFinite(v) && v >= 0);
 const level = is((v) => v === null || (typeof v === 'number' && Number.isFinite(v)));
 const oneOf = (set: readonly string[]) => is((v) => typeof v === 'string' && set.includes(v));
+const cheerCount = is((v) => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= CHEERS_PER_OP);
 
 const isObject = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
 
@@ -144,7 +157,8 @@ const OP_SHAPES: Record<RoomOp['op'], Shape> = {
 		songId: { parse: id },
 		keyShift: { parse: int, optional: true },
 		guideLevel: { parse: level, optional: true },
-		partner: { parse: duetAsk, optional: true }
+		partner: { parse: duetAsk, optional: true },
+		playlistId: { parse: id, optional: true }
 	},
 	'line.move': { ...turn, toIndex: { parse: index } },
 	'line.move-mine': { ...turn, toMineIndex: { parse: index } },
@@ -173,7 +187,7 @@ const OP_SHAPES: Record<RoomOp['op'], Shape> = {
 	},
 	'play.key': { ...turn, keyShift: { parse: int } },
 	'play.guide': { ...turn, level: { parse: level } },
-	react: { ...turn, kind: { parse: oneOf(REACTIONS) } },
+	react: { ...turn, kind: { parse: oneOf(REACTIONS) }, n: { parse: cheerCount, optional: true } },
 	'duet.invite': { ...turn, to: { parse: id } },
 	'duet.ask': turn,
 	'duet.open': turn,

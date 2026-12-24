@@ -13,8 +13,8 @@ import {
 
 import type { HistoryOwner } from '../nights/repository';
 import { matchesQuery } from '../media/readiness';
-import { originKey, searchOnline, type OnlineDeps } from '../media/online-search';
-import { songOf } from './song-of';
+import { encodeCursor, originKey, searchOnline, type OnlineCursor, type OnlineDeps } from '../media/online-search';
+import { songOf, withRange } from './song-of';
 import { secretMediaFor } from '../realtime';
 import { heldWithoutMaker } from './held';
 import { ROOM_LOVES_WINDOW_MS } from '../shelves/shelves';
@@ -139,14 +139,15 @@ export async function searchOnlineSongs(
 	app: CatalogDeps & OnlineDeps,
 	q: string,
 	limit: number,
-	viewer?: string
+	viewer?: string,
+	cursor?: OnlineCursor
 ): Promise<SearchOnlineResult | null> {
 	const before = new Set(
 		library(app)
 			.filter((m) => matchesQuery(m, q))
 			.map((m) => m.id)
 	);
-	const { media, reached } = await searchOnline(app, q, null);
+	const { media, reached, next } = await searchOnline(app, q, null, cursor);
 	if (!reached) return null;
 	// Read after the await: a Surprise queued while the sources answered is hidden too.
 	const secret = secretsFor(app, viewer);
@@ -169,7 +170,10 @@ export async function searchOnlineSongs(
 	const kept = [...groups.values()].flatMap((g) =>
 		[...g].sort((a, b) => karaoke(a) - karaoke(b)).slice(0, VERSIONS_PER_TITLE)
 	);
-	return { part: 'online', q, online: kept.slice(0, limit).map((m) => songIn(app, m)), clipped: kept.length > limit };
+	// shortcut: the 3-versions cap and the cross-source dedupe hold within one page, not across pages; carry the ids
+	// sent in the cursor if a later page repeats one in practice.
+	const online = kept.slice(0, limit).map((m) => songIn(app, m));
+	return { part: 'online', q, online, clipped: kept.length > limit, ...(next ? { next: encodeCursor(next) } : {}) };
 }
 
 /** Empty `q`: this person's recent queries and the room's shared ones tonight. */
@@ -202,7 +206,7 @@ export function songDetail(app: CatalogDeps, caller: Caller, mediaId: string): S
 		const sung = app.playLog.playsOf(o.id);
 		return sung ? { ...songIn(app, o), sung } : songIn(app, o);
 	};
-	const song = withSung(m);
+	const song = withRange(m, withSung(m));
 	const lists = app.playlists.listFor(caller.owner);
 	const origin = originKey(m.source, m.sourceRef);
 	const savedIn = [
