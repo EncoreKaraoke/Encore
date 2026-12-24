@@ -459,6 +459,8 @@ export interface TvLastSong {
 	endedAt: string;
 	/** NEW-08: the song's cheer total, for Between's burst; absent with none. */
 	cheers?: number;
+	/** The song, as `TvTurn.song`, for Between's "Nice one" header; absent when it isn't in the room's list. */
+	song?: { title: string; artist: string };
 }
 
 /** T-05 step rows. `job` is the key the TV maps to its own copy; `name` is the server's label for a step it has none for. */

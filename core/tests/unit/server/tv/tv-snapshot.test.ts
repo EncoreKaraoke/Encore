@@ -133,6 +133,15 @@ describe('TvSnapshot at every party.js moment', () => {
 		expect(tv.here.newest.length).toBeLessThanOrEqual(8);
 	});
 
+	test("#6055: the song that just ended carries its song, for Between's Nice one; absent when the list lacks it", () => {
+		const r = { ...room('jo'), now: null };
+		const song = r.songs[0]!;
+		const last = { turnId: 't0', songId: song.id, singer: { singerId: 'jo' }, skipped: false, endedAt: '', cheers: 23 };
+		const payload = (rr: typeof r) => buildTvSnapshot(rr, facts({ payload: { last } })).scenePayload;
+		expect(payload(r)).toEqual({ scene: 'lobby', last: { ...last, song: { title: song.title, artist: song.artist } } });
+		expect(payload({ ...r, songs: [] })).toEqual({ scene: 'lobby', last });
+	});
+
 	test('the stage carries what the TV plays: the stems, the guide mix when there is one, the lyrics', () => {
 		const tv = buildTvSnapshot(room('theo'), facts());
 		expect(tv.now?.audio.stemsUrl).toBe('/media/mr-brightside.flac');
