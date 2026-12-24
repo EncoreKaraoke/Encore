@@ -18,7 +18,7 @@
 // (`YouTubeResolver`) already tolerates a dead source. The `WEB_REMIX` client context and the `params`
 // filter blob ("songs only") are the same constants ytmusicapi has shipped for years.
 
-import type { SearchResult } from './resolver';
+import type { PageAt, Paged, SearchResult } from './resolver';
 import { ytThumbnailUrl } from './ytdlp';
 
 const SEARCH_URL = 'https://music.youtube.com/youtubei/v1/search?prettyPrint=false';
@@ -130,12 +130,25 @@ export function parseMusicSearch(doc: unknown, limit: number): SearchResult[] {
 	return out;
 }
 
+/** The songs shelf's continuation token, or undefined on its last page. */
+export function parseContinuation(doc: unknown): string | undefined {
+	const token = at(collect(doc, 'nextContinuationData')[0], 'continuation');
+	return typeof token === 'string' && token ? token : undefined;
+}
+
 export type FetchLike = (url: string, init: RequestInit) => Promise<{ ok: boolean; json(): Promise<unknown> }>;
 
-/** The fetch half — a `YtSearchBackend` for `YouTubeResolver`, so music search gets the same
- * per-query cache and in-flight dedupe the ytsearch backend has. */
-export function innerTubeMusicSearch(fetchImpl: FetchLike = fetch) {
-	return async (query: string, limit: number): Promise<SearchResult[]> => {
+/** One InnerTube page of songs (about 20 rows), and the token for the next. */
+export interface MusicPage {
+	hits: SearchResult[];
+	next?: string;
+}
+export type MusicPages = (query: string, token?: string) => Promise<MusicPage>;
+
+/** The fetch half: the first page for `query`, or the page `token` continues to. */
+export function innerTubeMusicPages(fetchImpl: FetchLike = fetch): MusicPages {
+	return async (query, token) => {
+		const ask = token ? { continuation: token } : { query, params: SONGS_FILTER };
 		const res = await fetchImpl(SEARCH_URL, {
 			method: 'POST',
 			headers: {
@@ -144,9 +157,41 @@ export function innerTubeMusicSearch(fetchImpl: FetchLike = fetch) {
 				origin: 'https://music.youtube.com',
 				'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)'
 			},
-			body: JSON.stringify({ context: CLIENT_CONTEXT, query, params: SONGS_FILTER })
+			body: JSON.stringify({ context: CLIENT_CONTEXT, ...ask })
 		});
-		if (!res.ok) return [];
-		return parseMusicSearch(await res.json(), limit);
+		if (!res.ok) return { hits: [] };
+		const doc = await res.json();
+		return { hits: parseMusicSearch(doc, Infinity), next: parseContinuation(doc) };
 	};
+}
+
+/** A `YtSearchBackend` for `YouTubeResolver`: the first page's top `limit`, with its per-query cache and dedupe. */
+export function innerTubeMusicSearch(fetchImpl: FetchLike = fetch) {
+	const pages = innerTubeMusicPages(fetchImpl);
+	return async (query: string, limit: number): Promise<SearchResult[]> => (await pages(query)).hits.slice(0, limit);
+}
+
+/** At most this many InnerTube pages for one page of ours, so a run of empty pages cannot spin. */
+const PAGES_PER_ASK = 3;
+
+/**
+ * PURE over `pages`. Up to `limit` rows from `start` on, walking InnerTube's own pages, and where the next unseen row
+ * is: an InnerTube page holds about 20 and ours 12, so a position is a page token plus the rows of it already sent.
+ * `next` is null once the last page is used up.
+ */
+export async function musicFrom(pages: MusicPages, query: string, start: PageAt, limit: number): Promise<Paged> {
+	const hits: SearchResult[] = [];
+	let { token, skip } = start;
+	for (let asked = 0; asked < PAGES_PER_ASK; asked++) {
+		const page = await pages(query, token ?? undefined);
+		const rest = page.hits.slice(skip);
+		const taken = rest.slice(0, limit - hits.length);
+		hits.push(...taken);
+		if (taken.length < rest.length) return { hits, next: { token, skip: skip + taken.length } };
+		if (!page.next) return { hits, next: null };
+		token = page.next;
+		skip = 0;
+		if (hits.length >= limit) break;
+	}
+	return { hits, next: { token, skip } };
 }

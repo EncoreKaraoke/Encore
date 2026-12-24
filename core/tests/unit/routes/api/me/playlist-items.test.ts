@@ -390,6 +390,20 @@ test('the real line add keeps what the preview promised: the cap refuses the son
 	expect(r.line).toEqual(['ready2', 'ready1', 'unmade1']);
 });
 
+test('AT-BE-08 (ENC-NGBE-007): an Add all that adds songs marks the list used; one that adds none leaves it', async () => {
+	const app = installApp();
+	const { theo, id } = await fixture(app);
+	const owner = { singerId: theo.id, personId: null };
+	expect(app.playlists.get(owner, id)!.lastUsedAt).toBeNull();
+	await previewThenAdd(app, theo.sessionToken, id);
+	const used = app.playlists.get(owner, id)!.lastUsedAt;
+	expect(used).toBe(app.now());
+	app.clock.at += 60_000;
+	const again = await previewThenAdd(app, theo.sessionToken, id);
+	expect(again.added.added).toEqual([]);
+	expect(app.playlists.get(owner, id)!.lastUsedAt).toBe(used);
+});
+
 test('D-12: with no maker in the room, a held song counts as ready and the real add books it past the cap', async () => {
 	const app = installApp();
 	const { theo, id } = await fixture(app);

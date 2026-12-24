@@ -264,6 +264,8 @@ export const t = {
 			join: (code: string, n: number) => `Join ${code}, ${n} here`,
 			cheers: 'Cheers'
 		},
+		// -- Next-gen Singing (ENC-NGTV-004, tv.md §5): the duet key's label --
+		singing: { key: 'Who sings which mark' },
 
 		// -- C14 TV QR block overlays --
 		qr: {

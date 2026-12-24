@@ -16,7 +16,6 @@ import {
 	createPlayback,
 	inIntro,
 	isLineOp,
-	lastFinishedOf,
 	onStageOf,
 	OpLedger,
 	openOpStores,
@@ -30,6 +29,7 @@ import {
 	type StageBreaks
 } from '../realtime';
 import { OP_LEDGER_FILE } from '../db';
+import { rememberedFor } from '../songs/remembered';
 import { dirname, join } from 'node:path';
 import { nightEndedFor } from '../singers/leave';
 import type { createTvNotices } from '../tv/tv-notices';
@@ -170,6 +170,16 @@ export function createRoomOps(room: RoomOpsRoom) {
 		const was = { entries: [...state.entries], nowTurnId: state.playback.currentEntryId, stage: state.stageTurns };
 		const result = runLineCmd(opId, op, deps, { now: app.now(), rememberedKey, rememberedGuide });
 		if (!result.ok) return refuse(ws, opId, op.op, result.code, result.detail);
+		const singerId = ws.data.singerId;
+		if (fresh && op.op === 'line.add' && op.playlistId && singerId) {
+			const owner = { singerId, personId: app.singers.byId(singerId)?.personId ?? null };
+			// The add has landed; a failed mark only leaves the list order as it was.
+			try {
+				app.playlists.markUsed(owner, op.playlistId, app.now());
+			} catch {
+				/* best effort */
+			}
+		}
 		reconcileOnReady(deps);
 		refreshMembership();
 		const plan = fresh ? undoPlanOf(op, result, was.entries, ws.data.singerId) : null;
@@ -220,14 +230,13 @@ export function createRoomOps(room: RoomOpsRoom) {
 		}
 		afterCommand(() => ackOnce(ws, opId, result.undo));
 	}
-	/** This person's (or singer's) newest finished performance of the song (D-37's "remembered per song"). */
-	const lastSung = (singerId: string, songId: string) =>
-		lastFinishedOf(app.nights.turnsFor({ singerId, personId: app.singers.byId(singerId)?.personId ?? null }), songId);
-	/** The key the singer last finished this song in; 0 when none. */
-	const rememberedKey = (singerId: string, songId: string): number => lastSung(singerId, songId)?.keyShift ?? 0;
-	/** The guide they last finished it with; null when none (the room's default then applies). */
-	const rememberedGuide = (singerId: string, songId: string): number | null =>
-		lastSung(singerId, songId)?.guideLevel ?? null;
+	/** What this person (or singer) adds the song at (D-37, NEW-05): their saved setting, else their last finish. */
+	const remembered = (singerId: string, songId: string) =>
+		rememberedFor(app, { singerId, personId: app.singers.byId(singerId)?.personId ?? null })(songId);
+	/** The key; 0 when none. */
+	const rememberedKey = (singerId: string, songId: string): number => remembered(singerId, songId).keyShift;
+	/** The guide; null when none (the room's default then applies). */
+	const rememberedGuide = (singerId: string, songId: string): number | null => remembered(singerId, songId).guideLevel;
 
 	return {
 		/** The sender's own ledger hooks; with no socket, the room's own (a sync, a reconcile). */

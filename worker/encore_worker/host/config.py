@@ -122,7 +122,7 @@ HAND_SETTINGS = (
     "roformerDevice",
 )
 
-#: Every alignment arm `ENCORE_ALIGN_EXPERIMENTS` may switch on (`Config.align_experiments`); eight of these
+#: Every alignment arm `ENCORE_ALIGN_EXPERIMENTS` may switch on (`Config.align_experiments`); twelve of these
 #: names are default-ON features' controls. What each switches, why it is off and what retiring a name costs:
 #: docs/arch/04-alignment.md §14, with the numbers in docs/benchmarks/forced-alignment/README.md.
 ALIGN_EXPERIMENTS = (
@@ -139,6 +139,10 @@ ALIGN_EXPERIMENTS = (
     "ends-tile",
     "ends-raw",
     "lead-raw",
+    "onset-tail-off",
+    "vocalise-raw",
+    "vocalise-front",
+    "onset-snap-raw",
     "linesep",
     "star",
     "adlibs",

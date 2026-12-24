@@ -84,6 +84,48 @@ def test_a_claim_less_decode_on_a_stem_runs_the_pass_on_the_stems_voiced_spans(
     assert len(seen) == 1, "the control never calls the pass"
 
 
+def calls_to_the_tail_passes(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    from encore_worker.domain.lyrics import snap, tail, vocalise
+
+    seen: list[str] = []
+    for module, name in ((tail, "keep_tails"), (vocalise, "time_vocalise"), (snap, "snap_starts")):
+        real = getattr(module, name)
+
+        def spy(*args: Any, _real: Any = real, _name: str = name, **kwargs: Any) -> Any:
+            seen.append(_name)
+            return _real(*args, **kwargs)
+
+        monkeypatch.setattr(module, name, spy)
+    return seen
+
+
+def test_a_claimed_decode_never_reaches_the_tail_or_vocalise_pass(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#6069, #6096 and #6101 are claim-less only: arm A's onsets are the controls' onset for onset."""
+    seen = calls_to_the_tail_passes(monkeypatch)
+    got = run(tmp_path, monkeypatch, claimed=True)
+    assert seen == []
+    both_off = run(tmp_path, monkeypatch, "onset-tail-off", claimed=True)
+    assert starts(got) == starts(both_off)
+
+
+def test_a_claim_less_decode_on_a_stem_runs_each_pass_and_each_control_skips_its_own(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen = calls_to_the_tail_passes(monkeypatch)
+    run(tmp_path, monkeypatch, claimed=False)
+    assert seen == ["keep_tails", "time_vocalise", "snap_starts"]
+    for arm, left in (
+        ("onset-tail-off", ["time_vocalise", "snap_starts"]),
+        ("vocalise-raw", ["keep_tails", "snap_starts"]),
+        ("onset-snap-raw", ["keep_tails", "time_vocalise"]),
+    ):
+        seen.clear()
+        run(tmp_path, monkeypatch, arm, claimed=False)
+        assert seen == left, arm
+
+
 def test_a_stemless_claim_less_job_keeps_the_raw_decode(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

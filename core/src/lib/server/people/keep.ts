@@ -129,8 +129,8 @@ export function dailyPersonPrune(app: KeptDeps, since: number): () => void {
 }
 
 /** Delete me: the person's row, and with it, by the schema's foreign keys, every device, past night, cheer,
- *  playlist, logged search and lyrics report kept under them (Keep me stamps each, `keepSinger`). Their other phones'
- *  nights go too, and take their rows; `keepSingerId` stays in the room tonight as a guest, and so does a night still
+ *  playlist, song setting, logged search and lyrics report kept under them (Keep me stamps each, `keepSinger`).
+ *  Their other phones' nights go too, and take their rows; `keepSingerId` stays in the room tonight as a guest, and so does a night still
  *  holding a turn, so the queue keeps its singer. One transaction (#5422): a throw part way leaves the person whole.
  *  Other phones' sessions and the cheer counts go after. */
 export function forgetPerson(app: KeptDeps, personId: string, keepSingerId: string | null = null): void {
