@@ -39,20 +39,20 @@ export const handle: Handle = async ({ event, resolve }) => {
 	// queue behind them on HTTP/1.1's six connections and miss the first paint.
 	const html = response.headers.get('content-type')?.startsWith('text/html');
 	if (!html) return response;
-	const kit = withoutModulePreloads(response.headers.get('link'));
+	const kit = withoutNopush(response.headers.get('link'));
 	if (/^\/\((client|moment)\)/.test(event.route.id ?? ''))
 		response.headers.set('link', kit ? `${FONT_PRELOAD_HEADER}, ${kit}` : FONT_PRELOAD_HEADER);
 	else if (kit) response.headers.set('link', kit);
-	else response.headers.delete('link');
 	return response;
 };
 
-/** Kit's `Link` minus its script preloads, which the page's own `<head>` names again as `modulepreload` tags. A
- *  phone page names over 200 of them, about 16 KB: past what Node's HTTP client and many proxies take in one header
- *  block (#6194's probe). The styles and fonts stay, so the header's early fetch order holds. */
-function withoutModulePreloads(link: string | null): string | null {
-	const kept = link?.split(/, (?=<)/).filter((entry) => !entry.includes('rel="modulepreload"'));
-	return kept?.length ? kept.join(', ') : null;
+/** Kit's `Link` without the `nopush` on each entry, which only told HTTP/2 server push (gone from browsers) to hold
+ *  off. A phone page names over 200 script preloads, and only this header carries them (Kit writes them into the
+ *  `<head>` only when prerendering), so they stay; the bytes they don't need go. At about 16 KB the header was past
+ *  what Node's HTTP client and many proxies take in one header block (#6194's probe).
+ *  shortcut: about 1.8 KB of headroom on a phone page; fewer, larger chunks are the lasting cut if it fills again. */
+function withoutNopush(link: string | null): string | null {
+	return link?.replaceAll('; nopush', '') ?? null;
 }
 
 /** S-02 (AR-28): an unexpected failure is logged under a request id, and the page is told only that id. */

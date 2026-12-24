@@ -17,17 +17,16 @@ test('the (client) and (moment) pages carry the font preload header', async () =
 });
 
 test("the faces come ahead of Kit's own preloads, which a cold load fetches in header order", async () => {
-	const kit = '<./_app/immutable/assets/a.css>; rel="preload"; as="style"; nopush';
+	const kit = '<./_app/immutable/assets/a.css>; rel="preload"; as="style"';
 	expect(await linkOf('/(client)/room', 'text/html', kit)).toBe(`${FONT_PRELOAD_HEADER}, ${kit}`);
 });
 
-test("Kit's script preloads leave the header, which the page's <head> names again, so it stays under 16 KB", async () => {
-	const css = '<./_app/immutable/assets/a.css>; rel="preload"; as="style"; nopush';
-	const js = (n: number) => `<./_app/immutable/chunks/c${n}.js>; rel="modulepreload"; nopush`;
-	const kit = [js(0), css, ...Array.from({ length: 300 }, (_, i) => js(i + 1))].join(', ');
-	expect(await linkOf('/(client)/room', 'text/html', kit)).toBe(`${FONT_PRELOAD_HEADER}, ${css}`);
-	expect(await linkOf('/tv', 'text/html', kit)).toBe(css);
-	expect(await linkOf('/tv', 'text/html', js(1))).toBeNull();
+test("Kit's preloads all stay, without `nopush`, on every page (#6194: the header was past 16 KB)", async () => {
+	const css = '<./_app/immutable/assets/a.css>; rel="preload"; as="style"';
+	const js = '<./_app/immutable/chunks/c.js>; rel="modulepreload"';
+	const kit = `${css}; nopush, ${js}; nopush`;
+	expect(await linkOf('/(client)/room', 'text/html', kit)).toBe(`${FONT_PRELOAD_HEADER}, ${css}, ${js}`);
+	expect(await linkOf('/tv', 'text/html', kit)).toBe(`${css}, ${js}`);
 });
 
 test('the TV, admin, API and non-HTML responses do not', async () => {
