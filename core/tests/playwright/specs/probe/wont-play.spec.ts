@@ -517,7 +517,7 @@ test('a failure on the last song gives way to the lobby, with the turn still hel
 		// rightly goes) faster than it polls. The TV is the witness instead.
 		await openBrowseFromHome(theo);
 		await theo.locator(SEL.search).fill('believin');
-		await theo.locator(SEL.addTurn).first().click();
+		await theo.locator(SEL.addTurn).first().press('Enter');
 		await expect(tv.locator(NOTICE)).toContainText(couldnt('Theo'), { timeout: 20_000 });
 		await expect(tv.locator(SEL.tvLobby)).toBeVisible({ timeout: 10_000 });
 		await expect(tv.locator(NOTICE)).toBeHidden();
@@ -558,7 +558,7 @@ test('Try again on the last song, after it failed mid-song: the TV tries it agai
 		await stallFor(tv, id, 1, true);
 		await openBrowseFromHome(theo);
 		await theo.locator(SEL.search).fill('believin');
-		await theo.locator(SEL.addTurn).first().click();
+		await theo.locator(SEL.addTurn).first().press('Enter');
 		await theo.goto('/turn');
 		// It really started.
 		await expect(theo.locator(':is([data-turn-screen="up"], [data-turn-screen="singing"])')).toBeVisible({

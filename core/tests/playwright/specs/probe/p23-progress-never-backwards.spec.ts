@@ -22,7 +22,7 @@ test('keepalives between real figures never move a running job back', async ({ w
 			.filter({ hasText: /caroline/i })
 			.locator(SEL.singAction)
 			.first()
-			.click();
+			.press('Enter');
 
 		// Each running job of this song, as each window sent it: its id, stage and figure.
 		const figures = () =>

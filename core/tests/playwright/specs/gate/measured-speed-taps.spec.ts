@@ -105,25 +105,26 @@ test('CLAIM 10 / 11 / 14 Add (+) and On deck answer in the next frame, shift not
 		await benQ.goto('/line');
 		await benQ.locator(LINE).first().waitFor({ state: 'attached' });
 		await ben.locator(SEL.search).fill('believin');
-		const card = ben.locator(SEL.songCard, { hasText: /believin/i }).first();
-		await card.evaluate((el) => el.setAttribute('data-sg', 'row'));
-		const add = card.locator('> button[data-kind]');
-		await expect(add).toBeVisible();
+		// The phone's flat row (NGF-005): its one Add shows only under the keyboard, so it is pressed, not tapped.
+		const row = ben.locator(SEL.flatRow, { hasText: /believin/i }).first();
+		await row.evaluate((el) => el.setAttribute('data-sg', 'row'));
+		const add = row.locator('button.sra');
+		await expect(row).toHaveAttribute('data-status', 'ready');
 		await measure(
 			ben,
 			lines,
 			'Add (+) on a ready song',
 			'[data-sg=row]',
-			() => add.click(),
+			() => add.press('Enter'),
 			async () => {
-				await expect(add).toHaveAttribute('data-kind', /done|mine/);
+				await expect(row).toHaveAttribute('data-status', 'inline');
 				await benQ
 					.locator(`${LINE} [data-line-row]`, { hasText: /believin/i })
 					.locator('button[aria-haspopup="menu"]')
 					.first()
 					.click();
 				await benQ.getByRole('menuitem', { name: en.line.menuRemoveFromLine }).click();
-				await expect(add).toHaveAttribute('data-kind', 'add');
+				await expect(row).toHaveAttribute('data-status', 'ready');
 			}
 		);
 		await benQ.close();
@@ -184,11 +185,9 @@ test('CLAIM 11 an Add (+) shifts nothing, and its toast stays off the pill (#321
 		await queueReady(await world.openPhone('Sue'), 'prayer');
 		await ben.goto('/search');
 		await ben.locator(SEL.search).fill('believin');
-		const add = ben
-			.locator(SEL.songCard, { hasText: /believin/i })
-			.first()
-			.locator('> button[data-kind]');
-		await expect(add).toHaveAttribute('data-kind', 'add');
+		const row = ben.locator(SEL.flatRow, { hasText: /believin/i }).first();
+		const add = row.locator('button.sra');
+		await expect(row).toHaveAttribute('data-status', 'ready');
 		await instrument(ben);
 		// Only the tap's own consequence: the observer is buffered, so it also holds the search's own settling (its
 		// online group leaves when the answer is empty), which this drops.
@@ -197,8 +196,8 @@ test('CLAIM 11 an Add (+) shifts nothing, and its toast stays off the pill (#321
 			[s.cls, s.shifts] = [0, []];
 		});
 		const frames = toastOverPill(ben);
-		await add.click();
-		await expect(add).toHaveAttribute('data-kind', /done|mine/);
+		await add.press('Enter');
+		await expect(row).toHaveAttribute('data-status', 'inline');
 		// Ben is 2nd in the line, so the bar's first-time hint comes up.
 		await expect(ben.getByRole('button', { name: en.nowbar.hintLine })).toBeVisible();
 		await ben.waitForTimeout(600);
@@ -207,9 +206,8 @@ test('CLAIM 11 an Add (+) shifts nothing, and its toast stays off the pill (#321
 		const over = await frames;
 		expect(over.length, 'the Add toast showed').toBeGreaterThan(0);
 		expect(Math.max(...over), `the Add toast over the pill, px per frame: ${over.join(',')}`).toBeLessThanOrEqual(0);
-		// Once the ✓ goes, the song is in Ben's songs; it keeps the circle rather than growing into the ✓ Added pill.
-		await expect(add).toHaveAttribute('data-kind', 'mine', { timeout: 5_000 });
-		await expect(add).not.toHaveAttribute('data-pill');
+		// The row's "In the line" tag takes the Add's place in the same slot, so it settles with nothing moved.
+		await expect(row.locator('.tag')).toBeVisible();
 		const after = await readState(ben);
 		expect(after.cls, `CLAIM 11 layout shifts once the ✓ goes: ${JSON.stringify(after.shifts)}`).toBe(0);
 	} finally {
@@ -226,11 +224,9 @@ test('CLAIM 11 an Add (+) in an empty room shifts nothing on its way to your tur
 		await world.openTv();
 		await ben.goto('/search');
 		await ben.locator(SEL.search).fill('believin');
-		const add = ben
-			.locator(SEL.songCard, { hasText: /believin/i })
-			.first()
-			.locator('> button[data-kind]');
-		await expect(add).toHaveAttribute('data-kind', 'add');
+		const row = ben.locator(SEL.flatRow, { hasText: /believin/i }).first();
+		const add = row.locator('button.sra');
+		await expect(row).toHaveAttribute('data-status', 'ready');
 		await instrument(ben);
 		const reset = () =>
 			ben.evaluate(() => {
@@ -246,7 +242,7 @@ test('CLAIM 11 an Add (+) in an empty room shifts nothing on its way to your tur
 		});
 		await reset();
 		// Nobody is on, so the Add starts Ben's song: the bar keeps its tabs until the phone goes to /turn (G-24 §1.1).
-		await add.click();
+		await add.press('Enter');
 		await expect(ben.locator('[data-turn-screen="up"]')).toBeVisible({ timeout: 10_000 });
 		await ben.waitForTimeout(600);
 		const up = await readState(ben);
@@ -298,7 +294,7 @@ test('CLAIM 10 Try again answers in the next frame', async ({ world }) => {
 		await maya.goto('/search');
 		await maya.locator(SEL.search).fill(track.title);
 		// C2's Add on a song still to be made queues it and starts its process.
-		await maya.locator(SEL.cardAdd).first().click();
+		await maya.locator(SEL.cardAdd).first().press('Enter');
 		// The line's own row for it (G-20), with Try again (cant-make-new-screens.spec.ts reads the same row).
 		await maya.goto('/line');
 		const retry = maya.locator('[data-region="row-fix"]').getByRole('button', { name: en.state.tryAgain });
@@ -336,7 +332,7 @@ async function searchFlashes(world: World) {
 		w.rowsAt = [];
 		let had = false;
 		new MutationObserver(() => {
-			const has = !!document.querySelector('[data-song-card]');
+			const has = !!document.querySelector('[data-song-card], [data-song-row]');
 			if (has && !had) w.rowsAt.push(performance.timeOrigin + performance.now());
 			had = has;
 		}).observe(document, { subtree: true, childList: true });
@@ -344,7 +340,7 @@ async function searchFlashes(world: World) {
 	for (let i = 0; i < 3; i++) {
 		await ben.locator(SEL.search).fill('');
 		await ben.locator(SEL.search).fill(track.title);
-		await expect(ben.locator(SEL.songCard).first()).toBeVisible();
+		await expect(ben.locator(SEL.songRow).first()).toBeVisible();
 	}
 	await ben.waitForTimeout(400);
 	const rowsAt = await ben.evaluate(() => (window as unknown as { rowsAt: number[] }).rowsAt);

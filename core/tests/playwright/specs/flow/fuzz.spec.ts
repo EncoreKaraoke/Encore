@@ -1291,8 +1291,9 @@ async function driveInput(input: InputName, world: Room): Promise<Step> {
 			}
 			// The Add on a ready song or one still to be made (which queues AND starts a process): a card's says which
 			// in `data-kind`; a phone's flat row (ENC-NGSR-002) by its group, and its Add is pressed from the keyboard.
-			const readyAdd = page.locator(`${SEL.cardAdd}[data-kind="add"], [data-group="ready"] ${SEL.flatRowAdd}`);
-			const rawAdd = page.locator(`${SEL.cardAdd}[data-kind="prep"], [data-group="online"] ${SEL.flatRowAdd}`);
+			const card = '[data-song-card] > button';
+			const readyAdd = page.locator(`${card}[data-kind="add"], [data-group="ready"] ${SEL.flatRowAdd}`);
+			const rawAdd = page.locator(`${card}[data-kind="prep"], [data-group="online"] ${SEL.flatRowAdd}`);
 			if (wantRaw && (await rawAdd.count()) > 0) {
 				await rawAdd.first().press('Enter');
 				detail = `search "${term}" → clicked Add on a song to make (queues AND starts a process)`;

@@ -84,7 +84,7 @@ export const SEL = {
 	/** A song card, anywhere: C2's row or tile (`data-song-id` names the song). */
 	songCard: '[data-song-card]',
 	/** A song card's Add (C2), apart from its open area. `data-kind` says which state: add, prep, done, mine, cant. */
-	cardAdd: '[data-song-card] > button[data-kind]',
+	cardAdd: '[data-song-card] > button[data-kind], [data-song-row] button.sra',
 	/** ENC-NGSR-002: a phone's flat search row (NGF-005 SongRow); `data-song-row` names the song, `data-status` its
 	 *  state: ready, inline (in the line), banned, offline. */
 	flatRow: '[data-song-row]',
@@ -101,18 +101,21 @@ export const SEL = {
 	songRow: ':is([data-song-card], [data-song-row])',
 	songTitle: ':is([data-song-card] .open b, [data-song-row] .open .tx > span:first-child)',
 	addTurn: 'button.add[data-kind="add"], [data-song-row] button.sra',
-	sing: 'button.add[data-kind="prep"]',
+	sing: 'button.add[data-kind="prep"], [data-song-row] button.sra',
 	/* The old Queue tab's rows and cards (`.qrow`, `.proc` and its stalled and failed kinds) went with `/queue`: the
 	   line's rows are G-20's (`[data-region="line"]`). */
-	/** The same Adds, for chaining under a card (`addTurn`/`sing` above are unscoped too since the switch). */
-	addAction: 'button.add[data-kind="add"]',
-	singAction: 'button.add[data-kind="prep"]',
+	/** The same Adds, for chaining under a card or row (`addTurn`/`sing` above are unscoped too since the switch). A
+	 *  flat row has one Add whether its song is made or not. */
+	addAction: 'button.add[data-kind="add"], button.sra',
+	singAction: 'button.add[data-kind="prep"], button.sra',
 	/** "queued or ready" in one query — a comma union, so one branch resolving is enough. */
-	addOrSing: 'button.add[data-kind="add"],button.add[data-kind="prep"]',
-	/** An Add that has taken: "Added", just now (`done`) or since (`mine`). */
-	added: 'button.add[data-kind="done"],button.add[data-kind="mine"]',
-	/** A card's title, under `songRow`. */
-	rowTitle: '.open b',
+	addOrSing: 'button.add[data-kind="add"],button.add[data-kind="prep"],button.sra',
+	/** An Add that has taken: "Added", just now (`done`) or since (`mine`); a flat row's "In the line" tag. The
+	 *  `:scope` arm is for a locator already on the row, whose own attributes a descendant selector cannot see. */
+	added:
+		'button.add[data-kind="done"],button.add[data-kind="mine"],[data-song-row][data-status="inline"] .tag,:scope[data-status="inline"] .tag',
+	/** A card's or flat row's title, under `songRow`. */
+	rowTitle: ':is(.open b, .open .tx > span:first-child)',
 	away: '.away',
 
 	// The new TV (`/tv?ui=next` until the switch). Its frame, and the scene up in it: `data-screen` is the screen's id

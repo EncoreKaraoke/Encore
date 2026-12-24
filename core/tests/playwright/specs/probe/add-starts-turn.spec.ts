@@ -29,11 +29,12 @@ for (const path of PATHS) {
 			await readySong(world, maya, 'believin');
 			await world.openTv();
 			await path.open(ben);
+			// See all's card says its Add is a ready song's (`add`); Search's flat row (ENC-NGSR-002) has its one Add.
 			const add = ben
-				.locator(SEL.songCard, { hasText: /believin/i })
+				.locator(SEL.songRow, { hasText: /believin/i })
 				.first()
-				.locator('> button[data-kind]');
-			await expect(add).toHaveAttribute('data-kind', 'add');
+				.locator('> button[data-kind="add"], button.sra');
+			await expect(add).toHaveCount(1);
 			// Every toast text shown from the tap on, across the move to /turn (a client-side navigation).
 			await ben.evaluate(() => {
 				const w = window as unknown as { __toasts: string[] };
@@ -43,7 +44,8 @@ for (const path of PATHS) {
 						if (!w.__toasts.includes(el.textContent ?? '')) w.__toasts.push(el.textContent ?? '');
 				}).observe(document.body, { subtree: true, childList: true });
 			});
-			await add.click();
+			// Enter, as a flat row's Add shows only under the keyboard.
+			await add.press('Enter');
 			await expect(ben.locator('[data-turn-screen="up"]')).toBeVisible({ timeout: 10_000 });
 			// Past the ack's settle window and the toaster's load.
 			await ben.waitForTimeout(3_000);

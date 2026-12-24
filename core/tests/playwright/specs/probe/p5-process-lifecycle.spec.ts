@@ -392,7 +392,7 @@ test('removing a song mid-process settles CANCELED, not FAILED', async ({ world 
 			// only a singleton queue entry makes the remove produce the cancel + settle + broadcast observed here.
 			await openBrowseFromHome(phone);
 			await phone.locator(SEL.search).fill('caroline');
-			await rowFor(phone, 'caroline').locator(SEL.singAction).click();
+			await rowFor(phone, 'caroline').locator(SEL.singAction).press('Enter');
 
 			// Wait for a real progress frame with a non-zero pct — that is what makes the job LIVE.
 			await expect

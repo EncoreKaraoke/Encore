@@ -121,7 +121,7 @@ test("processing another song must not move the playing song's playhead", async 
 		// makes. Its `singerId` is therefore this phone's by construction.
 		await openBrowseFromHome(phone);
 		await phone.locator(SEL.search).fill(QUERY_A);
-		await rowFor(phone, QUERY_A).locator(SEL.addAction).click();
+		await rowFor(phone, QUERY_A).locator(SEL.addAction).press('Enter');
 
 		const tv = await world.openTv();
 		await tv.locator(SEL.tvFrame).waitFor({ state: 'attached' });

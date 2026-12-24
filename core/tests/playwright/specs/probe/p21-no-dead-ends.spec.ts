@@ -70,7 +70,7 @@ async function sing(phone: Page, query: string, names: RegExp): Promise<string> 
 		.filter({ has: phone.locator(SEL.singAction) })
 		.first();
 	const title = ((await row.locator(SEL.rowTitle).first().textContent()) ?? '').trim();
-	await row.locator(SEL.singAction).click();
+	await row.locator(SEL.singAction).press('Enter');
 	return title;
 }
 
