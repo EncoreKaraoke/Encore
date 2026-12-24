@@ -92,6 +92,13 @@ describe('TvReacts tiers 2-4 (ENC-NGTV-006)', () => {
 		expect(n - 13_000).toBeLessThanOrEqual(MAX_MS);
 	});
 
+	test("tier 4's end is checked on time", () => {
+		const t = createTiers();
+		const v = storm(t, {}, 0, 13, { fire: 6 });
+		expect(v.tier).toBe(4);
+		expect(t.nextIn(v.maxAt! + MAX_MS - 40)).toBe(40);
+	});
+
 	test('a count that went down (Delete me) starts again from it', () => {
 		const t = createTiers();
 		storm(t, {}, 0, 2, { clap: 6 });

@@ -1,6 +1,7 @@
 <!-- TvReacts in the header's middle column (NEW-08, tier 1): the newest cheer's icon and first name rise in, hold lit
   2 s, then settle to "<newest> +N" (AT-TV-13). One sender's combo is one entry that grows, "Jo x12", lit from x10
-  (AT-TV-14). Transform and opacity only, one finite animation per new cheer or combo step. -->
+  (AT-TV-14). From tier 2 (#6056) the slot stacks the room's top 3 kinds instead, "+N" at tier 2 and no number from
+  tier 3. Transform and opacity only, one finite animation per new cheer or combo step. -->
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import type { CheerSender, ReactionBurst } from '$lib/party/tv-view';

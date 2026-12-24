@@ -166,7 +166,9 @@ export function createTiers(history: { total?: number; kinds?: Partial<Record<Ch
 		/** When the tiers next change on their own, in ms from `now`, or null while nothing can. */
 		nextIn(now: number): number | null {
 			if (base === 1 && maxAt === null && newest().total === sampleAt(now - FRENZY.ms).total) return null;
-			// A 250 ms check is cheap and well inside every edge: decay, the windows emptying, tier 4's start and end.
+			// A 250 ms check is cheap and well inside every edge (decay, the windows emptying, tier 4's start); tier 4's
+			// end is met on time, so the moment never runs past 4 s.
+			if (maxAt !== null) return Math.max(0, Math.min(250, maxAt + MAX_MS - now));
 			return 250;
 		},
 		/** A new song: the windows start again from its count. */

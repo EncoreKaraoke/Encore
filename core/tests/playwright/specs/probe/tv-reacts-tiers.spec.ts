@@ -12,6 +12,7 @@
 import { test, expect } from '../../world/fixtures';
 import { stage } from '../../world/reactions';
 import type { Page } from '@playwright/test';
+import { writeFileSync } from 'node:fs';
 
 interface Sample {
 	t: number;
@@ -53,9 +54,7 @@ function stream(page: Page, kind: string, perSec: number, secs: number): Promise
 					const n = Math.max(1, Math.min(8, Math.round(perSec / ops)));
 					let sent = 0;
 					const id = setInterval(() => {
-						ws.send(
-							JSON.stringify({ t: 'cmd', opId: crypto.randomUUID(), op: { op: 'react', turnId, kind, n } })
-						);
+						ws.send(JSON.stringify({ t: 'cmd', opId: crypto.randomUUID(), op: { op: 'react', turnId, kind, n } }));
 						if (++sent >= ops * secs) {
 							clearInterval(id);
 							setTimeout(() => (ws.close(), resolve(acked)), 500);
@@ -177,37 +176,53 @@ test('AT-TV-15, AT-TV-16, AT-TV-17, AT-TV-19: a storm climbs to tier 4 and back 
 
 		const s = await samples(tv);
 		const ft = await frames(tv);
-		await test.info().attach('samples.json', { body: JSON.stringify(s), contentType: 'application/json' });
-		await test.info().attach('frames.json', { body: JSON.stringify(ft), contentType: 'application/json' });
+		writeFileSync(test.info().outputPath('samples.json'), JSON.stringify(s));
+		writeFileSync(test.info().outputPath('frames.json'), JSON.stringify(ft));
 
 		// AT-TV-15: particles at tier 2, in the side and bottom margins only, none in the frame.
 		const t2 = s.filter((x) => x.tier === 2);
-		expect(t2.some((x) => x.pts > 0), 'no particle at tier 2').toBe(true);
+		expect(
+			t2.some((x) => x.pts > 0),
+			'no particle at tier 2'
+		).toBe(true);
 		expect([...new Set(t2.flatMap((x) => x.edges))].sort()).toEqual(['e-b', 'e-l', 'e-r']);
 		expect(
 			s.filter((x) => x.inFrame > 0).flatMap((x) => x.bad),
 			'a particle entered the safe frame'
 		).toEqual([]);
-		expect(t2.some((x) => x.stack.length >= 2 && /^\+\d+$/.test(x.more)), 'tier 2 stacks kinds with "+N"').toBe(true);
+		expect(
+			t2.some((x) => x.stack.length >= 2 && /^\+\d+$/.test(x.more)),
+			'tier 2 stacks kinds with "+N"'
+		).toBe(true);
 
 		// AT-TV-16: tier 3 glows on the beat in On fire's colour; the tally reads "xN" and touches no lyric line.
 		const t3 = s.filter((x) => x.tier === 3);
 		expect(t3.every((x) => x.glow === 4)).toBe(true);
 		expect(t3.filter((x) => x.kind === 'fire').every((x) => x.glowKind === 'k-fire')).toBe(true);
-		expect(t3.some((x) => x.glowRunning), 'the glow never pulsed').toBe(true);
+		expect(
+			t3.some((x) => x.glowRunning),
+			'the glow never pulsed'
+		).toBe(true);
 		expect(t3.every((x) => /^x\d+$/.test(x.tally))).toBe(true);
 		expect(
 			s.filter((x) => x.tallyHits > 0),
 			'the tally touched a lyric line'
 		).toEqual([]);
-		expect(t3.every((x) => x.more === ''), 'tier 3 keeps the stack with no number').toBe(true);
+		expect(
+			t3.every((x) => x.more === ''),
+			'tier 3 keeps the stack with no number'
+		).toBe(true);
 
 		// AT-TV-17: tier 4 up to 4 s, in flames; the next not before 30 s after.
 		const max = spans(s, 4);
 		expect(max.length, 'tier 4 never came, or came once in 50 s').toBeGreaterThanOrEqual(2);
-		for (const m of max) expect(m.to - m.from, 'tier 4 ran past 4 s').toBeLessThanOrEqual(4_150);
+		// Sampled every 100 ms: a span reads up to one sample long.
+		for (const m of max) expect(m.to - m.from, 'tier 4 ran past 4 s').toBeLessThanOrEqual(4_100);
 		expect(max[1]!.from - max[0]!.to, 'tier 4 came again inside 30 s').toBeGreaterThanOrEqual(29_800);
-		expect(s.filter((x) => x.tier === 4).some((x) => x.forms.includes('f-flame')), 'no flames').toBe(true);
+		expect(
+			s.filter((x) => x.tier === 4).some((x) => x.forms.includes('f-flame')),
+			'no flames'
+		).toBe(true);
 
 		// AT-TV-19: the cap holds the whole storm.
 		expect(Math.max(...s.map((x) => x.pts))).toBeLessThanOrEqual(48);
@@ -237,7 +252,7 @@ test('AT-TV-18: reduced motion shows no particles; tiers 2-4 are a still glow an
 		await film(tv, 'still', 10, 200);
 		await storm;
 		const s = await samples(tv);
-		await test.info().attach('samples.json', { body: JSON.stringify(s), contentType: 'application/json' });
+		writeFileSync(test.info().outputPath('samples.json'), JSON.stringify(s));
 		const up = s.filter((x) => x.tier >= 2);
 		expect(up.length).toBeGreaterThan(0);
 		expect(Math.max(...s.map((x) => x.pts)), 'a particle under reduced motion').toBe(0);
