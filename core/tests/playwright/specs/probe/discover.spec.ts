@@ -118,7 +118,7 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
-	test('G-05-AT-14, AT-15: Tab goes door, You, ⚙, Surprise me, then the shelf; no animation runs under reduced motion', async ({
+	test('G-05-AT-14, AT-15: Tab goes door, ⚙, You, Surprise me, then the shelf; no animation runs under reduced motion', async ({
 		world
 	}) => {
 		test.setTimeout(180_000);
@@ -128,13 +128,13 @@ test.describe('previewed', () => {
 		await page.keyboard.press('Tab');
 		await expect(page.locator('[data-region="discover-pin"] .door :focus')).toHaveCount(1);
 		await page.keyboard.press('Tab');
-		// The avatar pushes Profile (ENC-NGSH-001, AT-SH-02).
-		await expect(page.locator('[data-region="discover-pin"]').getByRole('link', { name: 'Profile' })).toBeFocused();
-		await page.keyboard.press('Tab');
-		// The ⚙ pushes Room settings (ENC-NGSET-003, AT-SET-08), last in the pin.
+		// The ⚙ pushes Room settings (ENC-NGSET-003, AT-SET-08), before the avatar.
 		await expect(
 			page.locator('[data-region="discover-pin"]').getByRole('link', { name: 'Room settings' })
 		).toBeFocused();
+		await page.keyboard.press('Tab');
+		// The avatar pushes Profile (ENC-NGSH-001, AT-SH-02).
+		await expect(page.locator('[data-region="discover-pin"]').getByRole('link', { name: 'Profile' })).toBeFocused();
 		await page.keyboard.press('Tab');
 		await expect(page.getByRole('button', { name: 'No idea? Surprise me' })).toBeFocused();
 		await page.keyboard.press('Tab');

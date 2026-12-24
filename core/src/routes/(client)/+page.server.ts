@@ -38,6 +38,7 @@ export const load: PageServerLoad = async (event) => {
 	const first: DiscoverFirst = {
 		phase: app.phases.view().phase,
 		surprise,
+		you: shown ?? null,
 		name: shown === undefined ? null : (shown.split(/\s+/)[0] ?? shown)
 	};
 	return { lists, first };
