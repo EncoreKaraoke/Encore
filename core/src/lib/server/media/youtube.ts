@@ -3,7 +3,8 @@
 // cached + deduped by query so re-typing a song is free.
 //  The actual yt-dlp invocation is injected (`runSearch`) so this unit-tests without the binary.
 
-import type { MediaResolver, SearchResult } from './resolver';
+import { offsetFrom, type PageAt, type Paged, type PagedResolver, type SearchResult } from './resolver';
+import { musicFrom, type MusicPage, type MusicPages } from './ytmusic';
 
 export type YtSearchBackend = (query: string, limit: number) => Promise<SearchResult[]>;
 
@@ -12,18 +13,40 @@ interface CacheEntry {
 	results: SearchResult[];
 }
 
-export class YouTubeResolver implements MediaResolver {
+export class YouTubeResolver implements PagedResolver {
 	readonly kind = 'youtube' as const;
 	#backend: YtSearchBackend;
 	#cache = new Map<string, CacheEntry>();
 	#ttlMs: number;
 	#now: () => number;
 	#inflight = new Map<string, Promise<SearchResult[]>>();
+	#pages: MusicPages | undefined;
+	#pageCache = new Map<string, { at: number; page: Promise<MusicPage> }>();
 
-	constructor(backend: YtSearchBackend, opts: { ttlMs?: number; now?: () => number } = {}) {
+	/** `pages`: the source's own continuation pages (YouTube Music); without them, `from` pages by offset (ytsearch). */
+	constructor(backend: YtSearchBackend, opts: { ttlMs?: number; now?: () => number; pages?: MusicPages } = {}) {
 		this.#backend = backend;
 		this.#ttlMs = opts.ttlMs ?? 5 * 60_000;
 		this.#now = opts.now ?? Date.now;
+		this.#pages = opts.pages;
+	}
+
+	/** Up to `limit` hits from `start` on, and where the ones after them start. */
+	async from(query: string, start: PageAt, limit: number): Promise<Paged> {
+		const pages = this.#pages;
+		if (!pages || !query.trim()) return offsetFrom(this, query, start, limit);
+		return musicFrom((q, token) => this.#page(pages, q, token), query.trim(), start, limit);
+	}
+
+	/** One continuation page, cached like `search` (the promise itself, so concurrent asks share one fetch). */
+	#page(pages: MusicPages, query: string, token: string | undefined): Promise<MusicPage> {
+		const key = `${query.toLowerCase()}#${token ?? ''}`;
+		const hit = this.#pageCache.get(key);
+		if (hit && this.#now() - hit.at < this.#ttlMs) return hit.page;
+		const page = pages(query, token);
+		this.#pageCache.set(key, { at: this.#now(), page });
+		page.catch(() => this.#pageCache.delete(key));
+		return page;
 	}
 
 	async search(query: string, limit: number): Promise<SearchResult[]> {

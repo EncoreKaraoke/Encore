@@ -759,6 +759,7 @@ export class WorkerHub {
 				if (!a.ok) console.warn(`[hub] worker ${msg.workerId} refused its saved settings: ${a.error ?? 'no reason'}`);
 			});
 		this.#retellOnFleetChange(before);
+		if (this.#processSettings()?.enqueueUpgrade) this.#completions.queueMissedUpgrades();
 		this.dispatch();
 	}
 

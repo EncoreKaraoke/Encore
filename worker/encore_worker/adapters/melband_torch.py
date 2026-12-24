@@ -122,9 +122,29 @@ def sha256_of(path: str) -> str:
     return digest.hexdigest()
 
 
+#: Checkpoints this process has hashed, by (path, size, mtime): one 913 MB hash per file, not per job.
+_verified: set[tuple[str, int, int]] = set()
+
+
+def _pinned(path: str) -> bool:
+    """Whether the file at `path` is the pinned checkpoint. A file already there may not be ours: the
+    zoo's own downloader writes the same name from its unpinned mirrors, so its presence proves nothing."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return False
+    key = (path, st.st_size, st.st_mtime_ns)
+    if key not in _verified:
+        if sha256_of(path) != SHA256:
+            return False
+        _verified.add(key)
+    return True
+
+
 def fetch(model_file_dir: str, on_progress: ProgressSink | None = None) -> None:
     """Place the pinned checkpoint and its config in `model_file_dir`, once. The download lands in a side
     directory and is renamed in whole after its sha256 checks, so a killed or tampered one is never loaded.
+    A file already there with another sha256 is replaced the same way.
     shortcut: two first upgrades at once on one box each download; add a file lock if boxes run several."""
     os.makedirs(model_file_dir, exist_ok=True)
     config = os.path.join(model_file_dir, CONFIG)
@@ -133,7 +153,7 @@ def fetch(model_file_dir: str, on_progress: ProgressSink | None = None) -> None:
         with open(partial, "w", encoding="utf-8") as out:
             out.write(CONFIG_TEXT)
         os.replace(partial, config)
-    if downloaded(model_file_dir):
+    if _pinned(os.path.join(model_file_dir, CKPT)):
         return
     from huggingface_hub import hf_hub_download  # noqa: PLC0415 - lazy, as every ML import here
 

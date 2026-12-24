@@ -36,6 +36,9 @@
 			song: { title: 'Shallow', artist: 'Lady Gaga & Bradley Cooper' },
 			left: 5
 		},
+		// Names past the fit's comfort: 26 characters with spaces, and 24 with none to break at (the #6065 review).
+		{ id: 'long-spaced', who: person('Annemarie Wilhelmina Moss', 3), song: africa, left: 8 },
+		{ id: 'long-unbroken', who: person('Wolfeschlegelsteinhausen', 9), song: africa, left: 8 },
 		{ id: 'long', who: person('Gwendolyn', 6), song: { title: 'Zombie', artist: 'The Cranberries' }, left: 1 }
 	];
 </script>

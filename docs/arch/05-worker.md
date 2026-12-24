@@ -42,7 +42,7 @@ specifically: a fake in a test file imports nothing from the ports module, it ju
 tensor, an open file or a model handle would make the step unserializable. Ports return paths, refs and
 records; bytes stay on disk.
 
-### 1.1 The align step is twelve modules, not one
+### 1.1 The align step is thirteen modules, not one
 
 `steps/align_steps.py` reached **3 696 lines**, the longest module in the repo. Splitting it was an API
 break, because ~14 module-level privates were imported BY NAME from 4 test modules and 6 bench scripts, so it
@@ -74,7 +74,8 @@ was split as a **pure move** with those imports re-pointed: `align_steps.py` kee
 its repair ladder inside), `diarize` and `publish`, and re-exports `Adapters`, `Reporter` and
 `progress_sink`, so no importer changed. The global engine stays here because the three patched names below
 are read inside it. All 40 definitions the module held are AST-identical, docstrings included, to their new
-homes.
+homes. `align_envelope.py` came later (#6096, #6101): the claim-less start repairs that run after the ends
+pass, kept out of `align_steps.py` so it stays under its size bound.
 
 **The proof it was a pure move.** All **80** top-level definitions are AST-identical modulo docstrings
 (two docstrings lost a narrative paragraph each, both now in [`04-alignment.md`](04-alignment.md) §5.3 and

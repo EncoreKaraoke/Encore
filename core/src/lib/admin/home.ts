@@ -231,19 +231,24 @@ export interface GlanceRow {
 /** §5 At a glance: the Workers, Being made and Failed today rows' chips. */
 export function glance(
 	p: Pulse,
-	blocked: readonly JobType[]
+	blocked: readonly JobType[],
+	queue: AdminSnapshot['queue']
 ): { workers: GlanceRow; making: GlanceRow; failed: GlanceRow } {
 	const g = t.admin.home.glance;
+	// Better stems on a ready song is not a song being made (#6077).
+	const making = (jobs: AdminSnapshot['queue']['running']) => jobs.filter((j) => j.kind !== 'stems-upgrade').length;
+	const running = making(queue.running);
+	const waiting = making(queue.waiting);
 	const bl = p.all > 0 && blocked.length > 0;
-	const held = bl && p.waiting > 0;
+	const held = bl && waiting > 0;
 	return {
 		workers: {
 			level: bl ? 'no' : p.offline || p.missing ? 'warn' : 'ok',
 			text: g.online(p.up, p.all) + (bl ? g.cantMake : p.missing ? g.modelMissing : '')
 		},
 		making: held
-			? { level: 'no', text: g.onHold(p.running, p.waiting) }
-			: { level: 'info', text: g.running(p.running, p.waiting) },
+			? { level: 'no', text: g.onHold(running, waiting) }
+			: { level: 'info', text: g.running(running, waiting) },
 		failed: p.failed ? { level: 'warn', text: g.failedN(p.failed) } : { level: 'ok', text: g.none }
 	};
 }

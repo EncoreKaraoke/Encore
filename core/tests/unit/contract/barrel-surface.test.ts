@@ -299,6 +299,7 @@ const EXPECTED = [
 	'storedOrder',
 	'transposePitchClass',
 	'ulid',
+	'vocalRangeOf',
 	'voiceBandFor',
 	'voiceBandSentence',
 	'voiceBandZones',

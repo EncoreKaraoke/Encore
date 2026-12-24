@@ -306,7 +306,17 @@ def test_every_declared_arm_is_read_by_the_step() -> None:
 #: The arms table's heading, how it spells a control arm, and the words `config.py` counts them in.
 _ARMS_TABLE = "## 14. The experiments knob"
 _CONTROL_CELL = "| **control**"
-_COUNTED = {"four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10}
+_COUNTED = {
+    "four": 4,
+    "five": 5,
+    "six": 6,
+    "seven": 7,
+    "eight": 8,
+    "nine": 9,
+    "ten": 10,
+    "eleven": 11,
+    "twelve": 12,
+}
 
 
 def test_the_index_in_config_agrees_with_the_table_it_points_at() -> None:

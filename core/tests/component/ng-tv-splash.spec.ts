@@ -11,7 +11,7 @@ import { t } from '$lib/copy/en-tv';
 test.describe.configure({ mode: 'default' });
 
 const SECTION = 'NG-TV-splash';
-const IDS = ['cyan', 'lilac', 'pink', 'duet', 'long'];
+const IDS = ['cyan', 'lilac', 'pink', 'duet', 'long-spaced', 'long-unbroken', 'long'];
 const LAST = '[data-part="long"] [data-tv-splash]';
 const TV_ROOT = 'html { font-size: min(calc(100vw / 60), calc(100vh / 33.75)) !important; }';
 
@@ -60,6 +60,62 @@ test('AT-TV-08: no header; "You\'re up", the name at poster scale, Song · Artis
 	const flood = await s.locator('.flood').boundingBox();
 	const box = await s.boundingBox();
 	expect(flood!.width).toBeGreaterThan(Math.hypot(box!.width, box!.height));
+});
+
+test('a long name, spaced or unbroken, shrinks to fit on one line inside the screen', async ({ page }) => {
+	await open(page);
+	for (const id of ['long-spaced', 'long-unbroken']) {
+		const fit = await part(page, id).evaluate((s) => {
+			const o = s.getBoundingClientRect();
+			const who = s.querySelector<HTMLElement>('[data-box="name"]')!;
+			const sign = s.querySelector<HTMLElement>('.sign')!;
+			const r = who.getBoundingClientRect();
+			const text = document.createRange();
+			text.selectNodeContents(sign);
+			return {
+				inside: r.left >= o.left && r.right <= o.right,
+				lines: text.getClientRects().length,
+				clipped: sign.scrollWidth > sign.clientWidth + 0.5,
+				px: parseFloat(getComputedStyle(who).fontSize)
+			};
+		});
+		expect(fit.inside, id).toBe(true);
+		expect(fit.lines, id).toBe(1);
+		expect(fit.clipped, id).toBe(false);
+		// Still a poster, well above the 20 px floor at 960.
+		expect(fit.px, id).toBeGreaterThanOrEqual(40);
+	}
+});
+
+test('during the 600 ms wipe the ink lines are never on the dark: the flood is under each before 100 ms', async ({
+	page
+}) => {
+	await open(page, 'no-preference');
+	// Sampled every 20 ms from the real animations, paused and seeked. Until the flood's disc is under a line, that
+	// line's ground is the old dark screen (`.was`), where ink can't be read; the disc only grows, so once is enough.
+	const covered = await part(page, 'cyan').evaluate((s) => {
+		const anims = s.getAnimations({ subtree: true });
+		const flood = s.querySelector<HTMLElement>('.flood')!;
+		const lines = ['kick', 'who', 'sa', 'starts'];
+		/** Whether every corner of the line sits inside the flood's disc at this moment. */
+		const under = (cls: string) => {
+			const f = flood.getBoundingClientRect();
+			const [cx, cy, rad] = [f.left + f.width / 2, f.top + f.height / 2, f.width / 2];
+			const r = s.querySelector(`.${cls}`)!.getBoundingClientRect();
+			return [r.left, r.right].every((x) => [r.top, r.bottom].every((y) => Math.hypot(x - cx, y - cy) <= rad));
+		};
+		const first: Record<string, number> = {};
+		for (let ms = 0; ms <= 600; ms += 20) {
+			for (const a of anims) {
+				a.pause();
+				a.currentTime = ms;
+			}
+			for (const l of lines) if (first[l] === undefined && under(l)) first[l] = ms;
+		}
+		return first;
+	});
+	expect(Object.keys(covered).sort()).toEqual(['kick', 'sa', 'starts', 'who']);
+	for (const [line, ms] of Object.entries(covered)) expect(ms, line).toBeLessThan(100);
 });
 
 test("AT-TV-09: every line is at least 4.5:1 on all ten singer colours; the mark's initial is the singer's colour", async ({

@@ -25,7 +25,8 @@ export class AddSong {
 		new SvelteSet(party.myTurns.map((id) => party.turns.get(id)?.songId).filter((x): x is string => !!x))
 	);
 
-	add(song: Pick<SongView, 'id' | 'title' | 'state'>): void {
+	/** `playlistId`: added from that playlist of yours, which then sorts first (NEW-07). */
+	add(song: Pick<SongView, 'id' | 'title' | 'state'>, playlistId?: string): void {
 		if (this.mine.has(song.id)) return this.dup();
 		// One saved on this phone offline counts too, or a second tap books the song twice (#4173). It isn't in the
 		// line yet, after a cold load too, so See the line would show nothing: offline it says where it is (#5348).
@@ -36,7 +37,7 @@ export class AddSong {
 		this.added.add(song.id);
 		const untick = setTimeout(() => this.added.delete(song.id), durations.done);
 		ops()?.run(
-			{ op: 'line.add', turnId, songId: song.id },
+			{ op: 'line.add', turnId, songId: song.id, ...(playlistId ? { playlistId } : {}) },
 			{
 				// A banned song's reject opens G-06 §12's popup, which names it (D-49).
 				title: song.title,

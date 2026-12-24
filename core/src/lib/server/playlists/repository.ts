@@ -35,10 +35,24 @@ export class Playlists {
 				.select()
 				.from(playlists)
 				.where(this.#owns(owner))
-				// Newest first; the ULID breaks a tie, so two lists made in the same millisecond keep one order.
-				.orderBy(sql`${playlists.updatedAt} DESC`, sql`${playlists.id} DESC`)
+				// NEW-07: last sung from first, then newest; the ULID breaks a tie, so two lists made in the same millisecond
+				// keep one order.
+				.orderBy(
+					sql`${playlists.lastUsedAt} DESC NULLS LAST`,
+					sql`${playlists.updatedAt} DESC`,
+					sql`${playlists.id} DESC`
+				)
 				.all()
 		);
+	}
+
+	/** NEW-07: a song was just queued from `id`. Only the owner's own list moves; any other id does nothing. */
+	markUsed(owner: HistoryOwner, id: string, now: number): void {
+		this.#db
+			.update(playlists)
+			.set({ lastUsedAt: now })
+			.where(and(this.#owns(owner), eq(playlists.id, id)))
+			.run();
 	}
 
 	/** The playlist when `owner` owns it, else null: the one ownership check every id route goes through. */
@@ -69,7 +83,8 @@ export class Playlists {
 			...this.#home(owner),
 			name,
 			createdAt: now,
-			updatedAt: now
+			updatedAt: now,
+			lastUsedAt: null
 		};
 		this.#db.insert(playlists).values(row).run();
 		return row;

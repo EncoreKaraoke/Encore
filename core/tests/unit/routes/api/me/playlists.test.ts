@@ -192,13 +192,17 @@ test('D-08: no playlist is pre-made, and saved_songs no longer exists in the sch
 	expect(tables).not.toContain('saved_songs');
 });
 
-test('D-08: every /api/me/songs* route is gone (route walk)', () => {
+test('D-08: every saved-songs /api/me/songs* route is gone (route walk)', () => {
 	const walk = (dir: string): string[] =>
 		readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
 			e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]
 		);
 	const routes = walk(at('src/routes')).map((f) => f.slice(at('src/routes').length).replaceAll('\\', '/'));
-	expect(routes.filter((r) => r.startsWith('/api/me/songs'))).toEqual([]);
+	// NEW-05 took the path back for Sung before and its saved key and guide; nothing else is under it.
+	expect(routes.filter((r) => r.startsWith('/api/me/songs')).sort()).toEqual([
+		'/api/me/songs/+server.ts',
+		'/api/me/songs/[mediaId]/prefs/+server.ts'
+	]);
 	expect(routes).toContain('/api/me/playlists/+server.ts');
 });
 

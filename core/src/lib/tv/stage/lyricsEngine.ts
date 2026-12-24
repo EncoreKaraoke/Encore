@@ -488,8 +488,10 @@ export function createLyricsEngine(o: {
 			}
 		}
 		const left = instrumentalSec(lines, pos, o.durationSec);
-		// In the outro no line is left to sing: the stage's current line is past the last (DL-BLD-197).
-		const outro = left !== null && !lines.some((l) => l.start! > pos);
+		// In the outro no line is left to sing: the stage's current line is past the last (DL-BLD-197). At the song's end
+		// the countdown is over and the outro still holds; it used to light the last line again until T-03 (#6086).
+		const over = !!o.durationSec && pos >= o.durationSec && current === lines.length;
+		const outro = (left !== null || over) && !lines.some((l) => l.start! > pos);
 		const at = outro ? lines.length : retimed ? lineAt(lines, pos) : was;
 		const moved = at !== current;
 		if (moved) current = at;
