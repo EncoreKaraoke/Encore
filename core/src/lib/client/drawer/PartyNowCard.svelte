@@ -27,6 +27,7 @@
 	import { capOf, cardCompact, skipActionOf } from './controls';
 	import NowCard from './NowCard.svelte';
 	import { cheerRefusal } from '$lib/client/cheer/useCheerCooldown.svelte';
+	import { sendCheer } from '$lib/client/cheer/send';
 	import { buzzClap } from '$lib/client/turn/buzz.svelte';
 	import Skip from '$lib/components/enc/icons/Skip.svelte';
 	import type { Span } from '$lib/lyric-gaps';
@@ -319,6 +320,9 @@
 		strip={strip}
 		page={onNow}
 		sound={onNow ? sound : undefined}
+		recentCheers={party.me?.recentCheers}
+		oncheer={onNow ? sendCheer : undefined}
+		onmorecheers={onNow ? () => void goto(resolve('/now/cheers')) : undefined}
 	/>
 </div>
 

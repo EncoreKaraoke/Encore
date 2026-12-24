@@ -15,23 +15,26 @@
 
 	interface CheerChipProps extends HTMLAttributes<HTMLSpanElement> {
 		kind: ReactionBurst['kind'];
+		/** An `emoji` cheer's glyph (#5933), shown in the icon's place. */
+		emoji?: string;
 		name: string;
 		more?: number;
 	}
-	let { kind, name, more = 0, class: cls = '', ...rest }: CheerChipProps = $props();
+	let { kind, emoji, name, more = 0, class: cls = '', ...rest }: CheerChipProps = $props();
 
-	const ICON: Record<ReactionBurst['kind'], Component> = {
+	const ICON: Record<Exclude<ReactionBurst['kind'], 'emoji'>, Component> = {
 		clap: Clap,
 		love: Heart,
 		fire: Flame,
 		star: Star,
 		again: Restart
 	};
-	const Icon = $derived(ICON[kind]);
+	const Icon = $derived(kind === 'emoji' ? null : ICON[kind]);
 </script>
 
 <Chip {...rest} surface="tv" size="sm" lead="icon" class={cls} data-cheer={kind}>
-	<span class="icon"><Icon /></span>
+	{#if Icon}<span class="icon"><Icon /></span>
+	{:else}<span class="icon glyph" data-emoji={emoji}>{emoji}</span>{/if}
 	<bdi class="name">{name}</bdi>
 	{#if more}<span class="more">{t.tv.cheer.more(more)}</span>{/if}
 </Chip>
@@ -48,6 +51,12 @@
 	.icon :global(svg) {
 		inline-size: var(--enc-size-icon);
 		block-size: var(--enc-size-icon);
+	}
+	.glyph {
+		place-items: center;
+		inline-size: var(--enc-size-icon);
+		block-size: var(--enc-size-icon);
+		line-height: 1;
 	}
 	/* A capped name ellipsizes inside the 150 lane; the "+N" never does (T-04 §3). */
 	.name {

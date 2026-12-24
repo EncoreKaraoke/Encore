@@ -109,7 +109,7 @@
 {#each groups as g (g.id)}
 	<span class="group" data-fountain="group" {@attach fly(g)}>
 		{#each g.chips as c (c.key)}
-			<CheerChip kind={c.kind} name={names[c.singerId]?.firstName ?? ''} more={c.more} />
+			<CheerChip kind={c.kind} emoji={c.emoji} name={names[c.singerId]?.firstName ?? ''} more={c.more} />
 		{/each}
 	</span>
 {/each}

@@ -958,8 +958,8 @@ queue and playback state was actually lost.
     `audioBlocked`. It goes out whole as `tv.status` whenever it moves; a TV never merges a half state. `copy: true`
     marks a full-stage screen that doesn't hold the seat (or a first paint, which has no socket yet): it plays
     nothing, makes no AudioContext and sends no `tv:telemetry`. A fixture room's screen never carries it.
-  - `cheers` (T-04's lane), the song on stage's D-06 `Cheers` as the phones have them, only while a song is on stage
-    and someone cheered; each burst's person is in `people`. It goes out as D-06's own `cheers` delta, ahead of
+  - `cheers` (T-04's lane), the song on stage's D-06 `Cheers` with who sent each burst and `senders`, only while a
+    song is on stage and someone cheered; each burst's person is in `people`. It goes out as D-06's own `cheers` delta, ahead of
     `tv.now` so it rides with the `tv.patch` that names its people; `people: 0` with no bursts drops the part.
   - `scenePayload`, the scene's server times (`introEndsAt`, `endsAt`, `reelStartedAt`) and facts
     (`tv/scene.ts` `scenePayload`), sent with every `tv.scene`, so a reload mid-hold resumes at the right second. The
@@ -1164,12 +1164,23 @@ queue and playback state was actually lost.
 - **Reactions (D-06, `realtime/cheers.ts`).** A `react` cmd names the turn on stage and one of the five kinds
   (`clap`, `love`, `fire`, `star`, `again`); any other kind is `bad_request` at the guard. It is refused `not_joined`
   without a singer, `forbidden` when nothing is on (a paused song is on: the old phone cheers through a pause), the
-  room turned reactions off (`tvReactions`) or the sender sings that turn, and `stale` for a turn no longer on stage. After 5 accepted taps inside 3 s one person rests for 2 s
-  (`cooldown`). An accepted tap is acked and broadcast: every socket's `cheers` delta (coalesced) carries the turn's
-  count in **people**, capped at the people here who are not singing, the 2 newest cheerers' first names, and the
-  newest 8 bursts, which the TV's cheer lane flies. Only the TV's copy says who sent each burst: a phone's
-  `cheers` is a `PhoneCheers` (`contract/state.ts`), its bursts `kind` and `at` only (#4308). A person is their kept person id, else their singer id, so a
-  second phone adds nothing.
+  room turned reactions off (`tvReactions`) or the sender sings that turn, and `stale` for a turn no longer on stage.
+  Cheers are unlimited (NEW-08): no one rests, and one op carries `n`, 1 to `CHEERS_PER_OP` (8) cheers of its kind
+  (absent is 1); only the per-singer cmd bucket bounds a phone. An accepted op is acked at once, and the counts go out
+  at most once a second (`CHEER_TICK_MS`): every socket's `cheers` delta carries the turn's count in **people**,
+  capped at the people here who are not singing, the 2 newest cheerers' first names, the newest 8 bursts, which the
+  TV's cheer lane flies, the running `total`, and the count per kind (`kinds`). Only the TV's copy says who sent
+  each burst and how many each person sent (`senders`): a phone's `cheers` is a `PhoneCheers` (`contract/state.ts`),
+  its bursts `kind` and `at` only and no `senders` (#4308). A person is their kept person id, else their singer id,
+  so a second phone adds no person. The song's `total` goes to the TV with its end, as `TvLastSong.cheers` (T-02's
+  `last`); it is held in memory only, so the night's rows still count people.
+  An emoji cheer (ENC-NGBE-008, #5933) is kind `emoji` with `emoji`, one RGI emoji (`isCheerEmoji`, at most 40
+  UTF-16 units); a built-in carrying `emoji`, or `emoji` without one, is `bad_request`. It is counted like the
+  built-ins, under `kinds.emoji`, and the TV's bursts carry it. The room's one Cheers switch (`tvReactions`) allows
+  or refuses it; NG-073 took out the emoji and sticker rows. Each person's last 4 different cheers, newest first,
+  are their `me.recentCheers` (NEW-01): a cheer that moves the row adds a `me.patch` to the sender's phones on the
+  cheers-only frame, so a cheer still builds no room. The rows are room memory (a restart empties them) and Delete
+  me drops them.
 - **Replay.** The ring keeps each broadcast's room-wide deltas, as a TV sees them, and nothing else: never the
   event that caused it. A replay sends the missed revs in one frame (`from` the first, `rev` the last; #5205), with
   `Turn.mine` set for the viewer, and this socket's `me` at the end. A hello with nothing missed gets one empty delta

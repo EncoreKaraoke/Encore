@@ -21,14 +21,15 @@ type SweepDeps = Pick<
 >;
 
 /** The hub's `onTurnEnded`. What the turn ended with is read now; only the write waits for `defer`, so it lands
- *  after the handoff's frames are flushed. Never throws: a lost row is not worth a broken handoff. */
+ *  after the handoff's frames are flushed. Never throws: a lost row is not worth a broken handoff. Returns the turn's
+ *  cheers (NEW-08). */
 export function recordTurn(
 	app: RecordDeps,
 	entry: QueueEntry,
 	end: TurnEnd,
 	endedWith: { keyShift: number; guideLevel: number | null },
 	defer: (write: () => void) => unknown = setImmediate
-): void {
+): number {
 	const counts = app.nights.take(entry.id);
 	// Cut at the close (#5357): it stopped at End now, a minute before, so that is when it ended.
 	const endedAt = (end === 'cut' && app.rooms.endedAt(app.activeRoomId)) || app.now();
@@ -67,6 +68,7 @@ export function recordTurn(
 			console.warn(`[core] could not record a turn in its night: ${(err as Error).message}`);
 		}
 	});
+	return counts.cheers ?? 0;
 }
 
 /** The cheerers as they are at the write (#5743): a Delete me, merge or prune since the turn ended moved or removed
