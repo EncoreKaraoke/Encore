@@ -53,7 +53,8 @@ CREATE TABLE `global_settings` (
 	`shame_phrases` text,
 	`builtin_ban_allowed` integer DEFAULT false NOT NULL,
 	`tv_extras` text,
-	`proxy_origin` text DEFAULT '' NOT NULL
+	`proxy_origin` text DEFAULT '' NOT NULL,
+	`lists_on` text
 );
 --> statement-breakpoint
 CREATE TABLE `held_completions` (
@@ -618,6 +619,15 @@ CREATE TABLE `song_prefs` (
 --> statement-breakpoint
 CREATE UNIQUE INDEX `song_prefs_singer_idx` ON `song_prefs` (`singer_id`,`media_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `song_prefs_person_idx` ON `song_prefs` (`person_id`,`media_id`);--> statement-breakpoint
+CREATE TABLE `track_matches` (
+	`track_key` text PRIMARY KEY NOT NULL,
+	`state` text NOT NULL,
+	`source` text,
+	`source_ref` text,
+	`matched_at` integer NOT NULL
+);
+--> statement-breakpoint
+CREATE INDEX `track_matches_matched_at_idx` ON `track_matches` (`matched_at`);--> statement-breakpoint
 CREATE TABLE `workers` (
 	`id` text PRIMARY KEY NOT NULL,
 	`name` text NOT NULL,

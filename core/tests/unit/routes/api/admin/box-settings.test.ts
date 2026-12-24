@@ -176,11 +176,17 @@ test('AT-SET-03 (ENC-NGSET-001): Processing at once below the room’s Songs in 
 	expect(published).toHaveLength(0);
 	// At the floor, above it and No limit (0) all save.
 	for (const ok of [10, 14, 0]) expect((await put(ok)).status).toBe(200);
-	// A room with No limit sets no numeric floor.
+	// While the room's Songs in queue is No limit, Processing at once must be No limit too: any cap is refused.
 	seedRows(app.db, { rooms: ['room-1'] });
 	app.settings.setRoom({ songsPerGuest: null }, 'room-1');
-	expect(await data(await rules.GET(event('/api/admin/rules', admin)))).toMatchObject({ floor: null });
-	expect((await put(5)).status).toBe(200);
+	expect(await data(await rules.GET(event('/api/admin/rules', admin)))).toMatchObject({ floor: null, perSinger: 0 });
+	for (const capped of [20, 5]) {
+		const res = await put(capped);
+		expect(res.status).toBe(409);
+		expect(await res.json()).toMatchObject({ code: 'below_queue_limit', detail: { floor: 'none' } });
+	}
+	expect(app.settings.getGlobal().maxProcessesPerSinger).toBe(0);
+	expect((await put(0)).status).toBe(200);
 });
 
 test('#5458: a global write SQLite refuses leaves the profile unchanged, with no put-back to fail as well', async () => {

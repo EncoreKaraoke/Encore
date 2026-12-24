@@ -26,7 +26,16 @@
 	import { request } from '$lib/party/api';
 	import type { SongView } from '$lib/party/types';
 	import { AddSong } from '$lib/client/songs/add.svelte';
-	import { openSongSheet } from '$lib/client/shell/history.svelte';
+	import { openDuetSheet, openReportHere, openSaveSheet, openSongSheet } from '$lib/client/shell/history.svelte';
+	import SongRow from '$lib/components/enc/song-row/SongRow.svelte';
+	import EncPopover from '$lib/components/enc/popover/EncPopover.svelte';
+	import type { RowMenuItem } from '$lib/components/enc/line-row/RowMenu.svelte';
+	import { SONG_ROW_WORDS } from '$lib/copy/kit';
+	import Plus from '$lib/components/enc/icons/Plus.svelte';
+	import Heart from '$lib/components/enc/icons/Heart.svelte';
+	import Duet from '$lib/components/enc/icons/Duet.svelte';
+	import User from '$lib/components/enc/icons/User.svelte';
+	import Alert from '$lib/components/enc/icons/Alert.svelte';
 	import { songViewOf } from '$lib/party/song-view';
 	import { Button } from '$lib/components/ui/button';
 	import { Spinner } from '$lib/components/ui/spinner';
@@ -37,7 +46,6 @@
 	import TabHeader from '$lib/client/nav/TabHeader.svelte';
 	import Clock from '$lib/components/enc/icons/Clock.svelte';
 	import Host from '$lib/components/enc/icons/Host.svelte';
-	import Wifi from '$lib/components/enc/icons/Wifi.svelte';
 	import { QueryShame, shamePopup } from '$lib/client/shame/shame.svelte';
 	import { layout } from '$lib/client/layout.svelte';
 	import { bandSearch } from '$lib/client/wide/band-search.svelte';
@@ -299,6 +307,52 @@
 		added: songs.added.has(song.id),
 		mine: songs.mine.has(song.id)
 	});
+
+	// ENC-NGSR-002: the phone's flat rows. A banned song (its shame) has no Add, so its row neither swipes nor adds.
+	const banned = $derived.by(() => {
+		const lib = view.library.status === 'ok' ? [...view.library.data.ready, ...view.library.data.cant] : [];
+		const web = view.online.status === 'ok' ? view.online.data.online : [];
+		const scoped = listed.status === 'ok' ? listed.songs : [];
+		return new Set([...lib, ...web, ...scoped].filter((x) => x.shame).map((x) => x.id));
+	});
+	// AT-SR-05: offline, online results pause and it is said once: in the hero on a phone, on the canvas the plate
+	// under the band (r6 spot-paused). The online group then goes unless songs are being made.
+	const paused = $derived(view.online.status === 'offline');
+	const subOf = (song: SongView) => song.artist;
+	// Each row's Add and ⋯ name its own song, so a voice or screen-reader user reaches THIS row's (as the cards do).
+	const wordsOf = (song: SongView) => ({
+		...SONG_ROW_WORDS,
+		add: t.song.add.label(song.title, song.artist),
+		menu: t.song.more(song.title)
+	});
+	function addRow(song: SongView) {
+		if (songs.mine.has(song.id)) return songs.dup();
+		songs.add(song);
+		run.keep();
+	}
+	let menu = $state<{ song: SongView; opener: HTMLElement } | null>(null);
+	/** AT-SR-04: the ⋯ menu. A banned song's has no Add; one already in the line says so. */
+	function menuItems(song: SongView): RowMenuItem[] {
+		const c = card(song);
+		const add: RowMenuItem[] =
+			banned.has(song.id) || song.state === 'cant'
+				? []
+				: [
+						{
+							label: c.added || c.mine ? s.row.inLine : s.row.add,
+							icon: Plus,
+							disabled: c.added || c.mine,
+							onselect: () => addRow(song)
+						}
+					];
+		return [
+			...add,
+			{ label: s.menu.save, icon: Heart, onselect: () => openSaveSheet(song.id) },
+			{ label: t.duet.who.label, icon: Duet, onselect: () => openDuetSheet(song.id, true) },
+			{ label: s.menu.artist(song.artist), icon: User, onselect: () => void pick(song.artist) },
+			{ label: s.menu.report, icon: Alert, onselect: () => openReportHere(song.id), apart: true }
+		];
+	}
 </script>
 
 <main class="search" class:canvas={canvas} class:phone={!canvas} data-region="search" bind:this={root}>
@@ -312,7 +366,13 @@
 			<div class="hero" data-region="search-hero">
 				<TabHeader title={t.nav.search} />
 				{@render bar()}
-				{@render scopes()}
+				{#if paused && !scope}
+					<!-- AT-SR-05: one slim line, not a live region (#5253); the shell's connection line says why. A scoped list
+					  has no online group, so its chip (the way out) stays. -->
+					<p class="paused" data-region="online-paused">{s.paused}</p>
+				{:else}
+					{@render scopes()}
+				{/if}
 			</div>
 		</EncHero>
 	{/if}
@@ -411,37 +471,39 @@
 					</div>
 				{:else}
 					{@const g = groups}
-					{@const paused = canvas && view.online.status === 'offline'}
 					<div class="results" data-region="search-results">
 						<!-- The canvas: online paused is the plate under the band, over the songs here (r6 spot-paused). Not a live
 						  region either (#5253). -->
-						{#if paused}<p class="note warn-plate" data-region="online-paused">{w.paused}</p>{/if}
+						{#if canvas && paused}<p class="note warn-plate" data-region="online-paused">{s.paused}</p>{/if}
 						{#if g.ready.length}
 							<!-- "{n} found" heads Ready tonight and counts its songs (app.js `searchResults`; `groupsOf`). -->
 							<section data-group="ready">
-								<h2 class="grp">{t.shelf['ready-tonight'].title} <small>{s.group.found(g.found)}</small></h2>
+								<h2 class="grp">
+									{#if layout.canvas}{t.shelf['ready-tonight'].title}
+										<small>{s.group.found(g.found)}</small>{:else}{s.library(g.found)}{/if}
+								</h2>
 								{@render rows(views(g.ready))}
 							</section>
 						{/if}
 						<!-- The group is there with library songs still being made, or once the online part has looked past the
 						  grace, offline, on error, or with songs; a quick or empty answer leaves no head, so nothing below it moves
 						  (tenet 3). -->
-						{#if g.prep.length || (view.online.status === 'loading' ? looking : view.online.status !== 'idle' && !paused && !(view.online.status === 'ok' && !g.online.length))}
+						{#if g.prep.length || (!paused && (view.online.status === 'loading' ? looking : view.online.status !== 'idle' && !(view.online.status === 'ok' && !g.online.length)))}
 							<section data-group="online">
 								<h2 class="grp">
-									{view.online.status === 'offline' && !g.prep.length ? s.group.offline : s.group.online}
+									{#if !layout.canvas && view.online.status === 'ok' && !g.prep.length}{s.onlineCount(
+											g.online.length
+										)}{:else}{view.online.status === 'offline' && !g.prep.length
+											? s.group.offline
+											: s.group.online}{/if}
 									<!-- Open for songs still being made, the head waits out the grace too (CLAIM 12). -->
 									{#if view.online.status === 'loading' && looking}
 										<Spinner aria-hidden="true" role="presentation" /><small>{s.looking}</small>
 									{/if}
 								</h2>
 								{#if g.prep.length}{@render rows(views(g.prep))}{/if}
-								{#if view.online.status === 'offline'}
-									<!-- Not a live region (#5253): the shell's connection line says why, so a lone "Paused" isn't read. On
-									  the canvas the plate above says it. -->
-									{#if !paused}<p class="plate" data-region="online-paused">
-											<Wifi aria-hidden="true" /><span><b>{s.offlineOnline}</b></span>
-										</p>{/if}
+								{#if paused}
+									<!-- The hero (a phone) or the plate above (the canvas) says it. -->
 								{:else if view.online.status === 'error'}
 									<p class="note" class:warn-plate={canvas}>{s.onlineError}</p>
 								{:else if g.online.length}
@@ -452,7 +514,8 @@
 						{#if g.cant.length}
 							<section data-group="cant">
 								<h2 class="grp">{t.song.tag.cant}</h2>
-								{@render rows(cantViews(g.cant))}
+								<!-- Can't make tonight: no Add to swipe to, so these stay cards on a phone too. -->
+								{@render cards(cantViews(g.cant))}
 							</section>
 						{/if}
 					</div>
@@ -461,6 +524,11 @@
 		{/if}
 	</div>
 </main>
+
+{#if menu}
+	{@const m = menu}
+	<EncPopover label={s.row.menu} items={menuItems(m.song)} opener={m.opener} onclose={() => (menu = null)} />
+{/if}
 
 {#snippet bar()}
 	<div class="top" data-region="search-bar" role="presentation" onkeydown={onkeydown}>
@@ -530,6 +598,34 @@
 {/snippet}
 
 {#snippet rows(list: SongView[])}
+	{#if layout.canvas}{@render cards(list)}{:else}
+		<!-- ENC-NGSR-002 (NG-059, NG-060): flat rows, swipe to add, the ⋯ song menu. Offline no row swipes. -->
+		<div class="flat">
+			{#each list as song, i (song.id)}
+				{@const c = card(song)}
+				<!-- #4599: a song that failed to make while shown has no Add, so it turns into the card that says so. -->
+				{#if song.state === 'cant'}
+					{@render cards([song])}
+				{:else}
+					<SongRow
+						song={song}
+						sub={subOf(song)}
+						words={wordsOf(song)}
+						status={banned.has(song.id) ? 'banned' : c.added || c.mine ? 'inline' : 'ready'}
+						offline={!online()}
+						peek={i === 0}
+						onopen={() => openSongSheet(song.id)}
+						onadd={() => addRow(song)}
+						onmore={(opener) => (menu = { song, opener })}
+						menuOpen={menu?.song.id === song.id}
+					/>
+				{/if}
+			{/each}
+		</div>
+	{/if}
+{/snippet}
+
+{#snippet cards(list: SongView[])}
 	<ul class="rows">
 		{#each list as song (song.id)}
 			{@const c = card(song)}
@@ -694,6 +790,19 @@
 	.rows + .rows {
 		margin-block-start: var(--enc-space-2xs);
 	}
+	/* ENC-NGSR-002 (NG-059): flat rows, hairline-split by the row itself, out to the screen's edge: the row pads its
+	   own content, so its art lines up with the group's head. */
+	.flat {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		margin-inline: calc(-1 * var(--enc-space-base));
+	}
+	/* AT-SR-05: the one slim paused line under the field. */
+	.paused {
+		margin: 0;
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
 	/* Wider than a phone, song lists go two-up (WIDE.md, ENC-WIDE-004). */
 	@media (width >= 37.5em) {
 		.rows {
@@ -710,24 +819,6 @@
 		margin: 0;
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
-	}
-	/* The offline plate in the online group: S-01's look (G-06 §4). */
-	.plate {
-		display: flex;
-		align-items: center;
-		gap: var(--enc-space-sm);
-		margin: 0;
-		padding: var(--enc-space-md);
-		border: var(--enc-border-line) dashed var(--enc-color-status-warn-fg);
-		border-radius: var(--enc-radius-row);
-		background: var(--enc-color-status-warn-plate);
-		font-size: var(--enc-font-size-phone-small);
-	}
-	.plate :global(svg) {
-		flex: none;
-		width: var(--enc-size-icon-sm);
-		height: var(--enc-size-icon-sm);
-		color: var(--enc-color-status-warn-fg);
 	}
 	.error p {
 		margin: 0 0 var(--enc-space-2xs);

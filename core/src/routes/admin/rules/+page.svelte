@@ -107,12 +107,13 @@
 	{:else}
 		{@const rl = rules}
 		{@const steps = boxSteps(rl.perSinger, rl.floor)}
-		{@const atFloor = rl.floor !== null && steps.value === steps.min}
+		{@const held =
+			steps.value > steps.min ? undefined : rl.floor === null ? r.picking.heldOpen : r.picking.atLeast(steps.min)}
 		<SettingsGroup title={r.picking.title}>
 			<!-- NG-073: 1 to 20, then No limit; NG-071 (5): never below the room's Songs in queue. -->
 			<SettingsRow
 				label={r.picking.label}
-				helper={atFloor ? r.picking.atLeast(steps.min) : r.picking.help}
+				helper={held ?? r.picking.help}
 				disabledReason={s.offReason}
 				control={{
 					kind: 'stepper',
@@ -120,7 +121,7 @@
 					format: (n) => (n === NO_LIMIT_STEP ? r.picking.noLimit : String(n)),
 					decLabel: r.fewer,
 					incLabel: r.more,
-					...(atFloor ? { minReason: r.picking.atLeast(steps.min) } : {}),
+					...(held ? { minReason: held } : {}),
 					onchange: (v) => put({ perSinger: boxFromStep(v) })
 				}}
 			/>

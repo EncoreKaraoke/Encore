@@ -48,6 +48,9 @@ export async function sweep(page: Page, within?: string): Promise<Reading[]> {
 				const cs = getComputedStyle(el);
 				if (cs.visibility === 'hidden' || cs.display === 'none') continue;
 				if (el.hasAttribute('disabled') || el.closest(inertSelector)) continue;
+				// A KEYBOARD-ONLY control, clipped to nothing until it is focused (a flat song row's Add, NGF-005): it has
+				// no pointer target to measure, and on focus it fills its row, which is measured as the row's own button.
+				if (cs.clipPath === 'inset(50%)') continue;
 				// WCAG 2.5.8's INLINE exception: a link laid out inline in a sentence (text beside it in its own parent)
 				// sizes with the line, and a wrapped one has no single centre line to probe. A-09's banner link is the
 				// case; a link styled as a block or a button is still measured.

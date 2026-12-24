@@ -38,9 +38,12 @@ test("#4599: a Search card for a song that fails to make stops saying it's getti
 	await startFakeWorker(world, { fail: 'stems' });
 	const phone = await world.openPhone('Kai');
 	await phone.goto('/search?q=bohemian');
+	// ENC-NGSR-002: a phone's result is a flat row, whose Add shows under the keyboard.
+	const row = phone.locator(`[data-region="search-results"] ${SEL.flatRow}`, { hasText: /bohemian/i }).first();
+	await row.getByRole('button', { name: /^Add / }).press('Enter');
 	const card = phone.locator(`[data-region="search-results"] ${SEL.songCard}`, { hasText: /bohemian/i }).first();
-	await card.locator('> button[data-kind]').first().click();
-	// The make fails within seconds; the card follows the song's live state, as the Now bar does.
+	// The make fails within seconds; the row follows the song's live state, as the Now bar does, and turns into the
+	// card that says it can't be made.
 	await expect(card).toContainText(enSongTags.cant, { timeout: 60_000 });
 	// #5160: no clock tag, with a make time or without one.
 	await expect(card).not.toContainText(/\d+ min|To make/);

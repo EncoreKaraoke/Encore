@@ -10,9 +10,11 @@ const SHEET = '[data-screen="G-16"]';
 const TOAST = '[data-sonner-toast][data-removed="false"]';
 const SONGS = ['believin', 'caroline', 'bohemian', 'prayer'];
 
-/** `name` makes "Road trip" with the four demo songs and opens it. */
+/** `name` makes "Road trip" with the four demo songs and opens it, under a Songs in queue of 3 so one doesn't fit. */
 async function roadTrip(world: World, name: string, width = 390, height = 844) {
 	const page = await world.openPhone(name);
+	const room = await page.request.put('/api/room/settings', { data: { patch: { songsPerGuest: 3 } } });
+	expect(room.status(), await room.text()).toBe(200);
 	const made = (await page.request
 		.post('/api/me/playlists', { data: { name: 'Road trip' } })
 		.then((r) => r.json())) as { data: { id: string } };
@@ -48,7 +50,7 @@ test.describe('previewed', () => {
 		await expect(page.locator(SHEET)).not.toContainText('0 ready');
 		// #5160: the box's own make time where its history has one, else no number.
 		await expect(page.locator(SHEET)).toContainText(/4 to make, up to \d+ min each|4 need getting ready first/);
-		// The room's pick limit is 3, so one doesn't fit (AT-05's limit case) and the button counts what does.
+		// roadTrip sets the room's pick limit to 3 (the default is 10), so one doesn't fit (AT-05's limit case) and the button counts what does.
 		await expect(page.locator(SHEET)).toContainText('Only 3 fit your picks right now');
 		const add = page.getByRole('button', { name: 'Add 3 songs' });
 		await expect(add).toBeInViewport({ ratio: 1 });

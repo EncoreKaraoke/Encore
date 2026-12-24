@@ -105,7 +105,7 @@ test('CLAIM 1 every control reaches the tap floor and CLAIM 2 every field comput
 			// Tolerated, as it was in the old gate: a query that matches nothing still leaves a surface worth
 			// sweeping, so the absence of rows must not abort the drive.
 			await page
-				.locator(SEL.songCard)
+				.locator(SEL.songRow)
 				.first()
 				.waitFor({ state: 'attached', timeout: 15_000 })
 				.catch(() => {});

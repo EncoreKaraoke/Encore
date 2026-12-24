@@ -450,6 +450,20 @@ line begins. The decode's own span does not bound a merged cue, so without the c
 published start back by seconds onto a correct decode of a different phrase; a refusal for size is named on the
 trail, "refused" and "never considered" reading alike otherwise.
 
+**A re-decode that LEFT its unsung claim is left untimed** (`_Ladder.lost`, #6159). Three things together: it starts
+at or after the claim's END, more than `_REOPEN_MAX_SEC` past its onset, and the matrix hears no speech over the
+claim (`heard`). Nothing is sung where the sheet puts the line, so the window decode's forced path ran on to the
+next line's sound. There it scores well, so it is neither stuck nor flat and nothing adopts the claim.
+never-be-alone's two '(Ooh!)' echo lines published 3.9 s late that way, as the song's only lines over 2 s. Taking
+the claim's span instead was measured as the other arm. It saved one line fewer on the #6113 set and the same on
+core-28, so the honest "can't time this" ships. A decode that starts INSIDE its claim is a merged cue, not a lost
+line, and is untouched. Nor is a lost line that is out of order once the document is clamped with it in, as
+`decide` would read it (`keep_ordered`, a trial of the same clamp). Untiming it would clear the one out-of-order
+start that degrades its attempt to line sync, and the attempt would publish words graded high that are seconds
+off (wc-hi-tumhiho [32]). Otherwise the line leaves before the real clamp, so its decode moves no neighbour. An untimed line leaves the document's
+`lines`, and the TV draws no `sourceLines`, so its text drops off the screen. For an unsung echo that is the
+honest result. Its control is `lost-kept` (§14). LOG.md, "A re-decode past its unsung claim".
+
 **A line with no OTHER aligned word is not re-opened at all.** The first word's onset becomes the cue's, so on a
 one-word cue — or one whose only companion is interpolated — the re-opening removes the line's last measured
 word, `parts.unmeasured_lines` reports it and `line_confidence` grades it `low` with no word wipe: the opposite
@@ -1741,6 +1755,7 @@ thing this tuple exists to prevent.
 | `conf-fuzzy-repeats` | the confidence demotion also fires on near-repeats | failed arm |
 | `band-off-sheet` | a document both witnesses place off the sheet it was served is demoted to `low` (§6.1) | failed arm — the READING still runs and still reaches the trail; only the demotion is off |
 | `band-late-kept` | a window re-decode that opened past its claim keeps its own opening — §4's re-opening does NOT run | **control** for a default-on feature (`band-reopen` was flipped on and its name retired) |
+| `lost-kept` | a window re-decode that left its unsung claim keeps its own timing; §4's untimed rule does NOT run | **control** for a default-on feature (#6159) |
 | `lang-route-mix` | a Latin-script song's **mix** is timed by a per-language bundle | failed arm — and **inert alone** since §5.4; pair it with `h3-ungated-words` to measure anything |
 | `ends-raw` | the end post-pass does not run | **control** for a default-on feature |
 | `lead-raw` | a claim-less decode's stranded lead words stay where the decode put them (§10.1) | **control** for a default-on feature |

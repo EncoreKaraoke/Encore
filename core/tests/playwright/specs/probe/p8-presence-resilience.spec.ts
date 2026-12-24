@@ -204,9 +204,10 @@ async function searchAndQueue(world: World, page: Page, term: string = SEARCH_TE
 	await page.locator(SEL.search).fill(term);
 	// C2's one Add, on a ready song or a raw one (which it queues and starts making).
 	const add = page.locator(SEL.cardAdd).first();
-	await add.click();
+	await add.press('Enter');
 	// The phone's own acknowledgement before leaving, so the navigation cannot cut the add short.
-	await expect(add).toHaveAttribute('data-kind', /^(done|mine)$/);
+	// A flat row's Add gives way to its "In the line" tag; a card's says Added.
+	await expect(page.locator(SEL.added).first()).toBeVisible();
 	await expect
 		.poll(() => queueRows(page), {
 			timeout: 20_000,
@@ -482,8 +483,17 @@ test('a queue-add taken while the socket is severed reconciles on reconnect', as
 		// SEARCH WHILE ONLINE: going offline blocks the HTTP request too, so the row must be up first.
 		await toSingTab(origin!.page);
 		await origin!.page.locator(SEL.search).fill(SEARCH_TERM);
-		const action = origin!.page.locator(SEL.songRow, { hasText: SEARCH_TERM }).locator(SEL.addAction).first();
-		await expect(action, `no ready add row for "${SEARCH_TERM}" before the offline test`).toBeVisible();
+		const row = origin!.page.locator(SEL.songRow, { hasText: SEARCH_TERM }).first();
+		await expect(
+			row.locator(SEL.addAction),
+			`no ready add row for "${SEARCH_TERM}" before the offline test`
+		).toBeAttached();
+		// ENC-NGSR-002: offline, a phone's flat row has no Add (AT-SR-05), so the tap is the song sheet's, opened first.
+		await row.locator('button.open').click();
+		const action = origin!.page
+			.locator('[data-region="song-sheet"] [data-region="sheet-foot"]')
+			.getByRole('button', { name: /^Add/ });
+		await expect(action).toBeVisible();
 
 		const beforeConnects = await connectCount(origin!.page);
 		expect(await dropSocket(origin!.page), 'could not sever the origin phone: no socket to drop').toBe(true);

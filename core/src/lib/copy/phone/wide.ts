@@ -4,12 +4,12 @@ import { plural } from '../format';
 export const wide = {
 	search: (name: string) => `What’ll you sing, ${name}?`,
 	/** ENC-NGW-007: Search in place, in the next-gen Search's words (search.md §5), which the phone takes up with
-	 *  ENC-NGSR-001 and -002; its chip heads are `search.recent` and `search.tonight`, the phone's now too. */
+	 *  ENC-NGSR-001 and -002; its chip heads and paused line are `search.recent`, `search.tonight` and
+	 *  `search.paused`, the phone's now too. */
 	find: {
 		noMatch: (q: string) => `No match for "${q}"`,
 		try: 'Try',
-		error: "Search didn't load",
-		paused: 'Online search paused · songs here only'
+		error: "Search didn't load"
 	},
 	roomLabel: (n: number) => `Room · ${n} here`,
 	line: 'Line',
@@ -53,6 +53,11 @@ export const wide = {
 		failed: "Couldn't play",
 		keptSpot: (title: string) => `${title} · you keep your spot`,
 		sing: (title: string) => `Sing ${title}`
+	},
+	/** ENC-NGW-009: the Room view in the centre. */
+	room: {
+		here: (room: string, n: number) => `${room} · ${n} here`,
+		share: 'Share link'
 	},
 	/** ENC-NGW-005: the Line's own words. */
 	mine: 'Mine',

@@ -1,0 +1,11 @@
+{
+ "rap-god": {
+  "method": "stem first onset after silence + scale fitted on stem energy rises (no decode)",
+  "first_start": 1.0,
+  "anchor": 1.54,
+  "offset": 0.54,
+  "scale": 1.0023,
+  "band": [0.998, 1.004],
+  "doc": "docs/benchmarks/forced-alignment/LOG.md, rap-god: a sheet on another clock"
+ }
+}

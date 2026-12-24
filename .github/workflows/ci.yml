@@ -18,9 +18,10 @@
 # `core-gate` runs on every PR and passes when its jobs passed or were skipped, so a skipped PR never waits on
 # "Expected".
 #
-# In the merge queue (docs/CONTRIBUTING.md#merging) a group runs the `core` filter's jobs only: core, core-lint,
-# css-baseline and tv-bundle. The Playwright legs ran on the PR head; the push to main runs them only for a
-# server-only change, and nightly.yml re-runs them all.
+# In the merge queue (docs/CONTRIBUTING.md#merging) a group runs the `core` filter's jobs: core, core-lint,
+# css-baseline and tv-bundle, plus flow-select and core-flow for the flow specs the group's diff against its base
+# reaches (#6175). The other Playwright legs ran on the PR head; the push to main runs them only for a server-only
+# change, and nightly.yml re-runs them all.
 name: CI
 
 on:
@@ -103,8 +104,11 @@ jobs:
       tvperf: >-
         ${{ github.event_name != 'merge_group' && (github.event_name != 'pull_request' && 'true' ||
         steps.filter.outputs.tvperf) || 'false' }}
-      # flow-select's trigger (#5765): any PR core checks. Which flow specs it reaches is flow-select's to say. PRs only.
-      flowreach: ${{ github.event_name == 'pull_request' && steps.filter.outputs.core || 'false' }}
+      # flow-select's trigger (#5765): any PR or queue group core checks (#6175: a group too, so main gets a flow
+      # result on every merge). Which flow specs it reaches is flow-select's to say.
+      flowreach: >-
+        ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && steps.filter.outputs.core ||
+        'false' }}
       # extras-graduation's trigger (ENC-TVX-004): a PR that can turn a TV extra on by default. PRs only.
       extras: ${{ github.event_name == 'pull_request' && steps.filter.outputs.extras || 'false' }}
     steps:
@@ -460,9 +464,10 @@ jobs:
           include-hidden-files: true
           retention-days: 3
 
-  # In core-gate, on a ready PR (#5765): the flow specs it reaches, by Playwright's `--only-changed` against the merge
-  # commit's base parent (scripts/flow-select.mjs), less core-fuzz's 5 files when core-fuzz runs too. No build: listing
-  # loads the specs only. Nothing selected skips core-flow. The nightly still runs the whole flow project.
+  # In core-gate, on a ready PR (#5765) or a queue group (#6175): the flow specs it reaches, by Playwright's
+  # `--only-changed` and the route walk (scripts/flow-select.mjs), against the PR merge commit's base parent or the
+  # group's base, less core-fuzz's 5 files when core-fuzz runs too. No build: listing loads the specs only. Nothing
+  # selected skips core-flow. The nightly still runs the whole flow project.
   flow-select:
     name: flow-select
     needs: changes
@@ -487,12 +492,18 @@ jobs:
           path: ~/.bun/install/cache
           key: bun-host-${{ runner.os }}-${{ hashFiles('core/bun.lock') }}
       - run: bun install --frozen-lockfile
+      # A group's base is main as the group found it, which may be further back than HEAD^1 in a batched group.
+      - if: github.event_name == 'merge_group'
+        env:
+          BASE: ${{ github.event.merge_group.base_sha }}
+        run: git fetch --no-tags --depth=1 origin "$BASE"
       # bash, so the run gets -o pipefail and `| tee` cannot hide a failing exit code.
       - id: select
         shell: bash
         env:
           LESS_FUZZ: ${{ needs.changes.outputs.flow == 'true' && '--less-fuzz' || '' }}
-        run: node scripts/flow-select.mjs HEAD^1 $LESS_FUZZ | tee -a "$GITHUB_STEP_SUMMARY"
+          BASE: ${{ github.event_name == 'merge_group' && github.event.merge_group.base_sha || 'HEAD^1' }}
+        run: node scripts/flow-select.mjs "$BASE" $LESS_FUZZ | tee -a "$GITHUB_STEP_SUMMARY"
 
   # In core-gate: the files flow-select picked, on the fixture build core-fuzz runs (one shard for one file, else 2).
   core-flow:

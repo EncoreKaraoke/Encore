@@ -135,9 +135,10 @@ export function createRoomView({ app, tv, presence, broadcast, cheersNow, sentCh
 	 *  build contains) fills it, so everywhere else it stays empty. */
 	const endHeld = new Set<string>();
 	const holdsEnd = (ws?: Ws) => !!ws?.data.singerId && endHeld.has(ws.data.singerId);
-	/** The room a phone is sent (`phoneRoomOf`); a TV's keeps each burst's `by` for T-04's lane. */
+	/** The room a phone is sent (`phoneRoomOf`); a TV's keeps each burst's `by` for T-04's lane. With no socket (the
+	 *  fixture door's room, fixture builds only) it is sent as to a joined phone. */
 	const asPhone = (room: RoomSnapshot, ws?: Ws): PhoneRoom =>
-		phoneRoomOf(room, { isAdmin: ws?.data.isAdmin, endHeld: holdsEnd(ws) });
+		phoneRoomOf(room, { isAdmin: ws?.data.isAdmin, endHeld: holdsEnd(ws), joined: !ws || !!ws.data.singerId });
 	const holdEnd: RoomOutbox['holdEnd'] = (singerId, held) => {
 		if (held) endHeld.add(singerId);
 		// Let through: the next broadcast's diff from the held view sends this phone what it missed.

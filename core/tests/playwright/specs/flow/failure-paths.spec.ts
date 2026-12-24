@@ -157,6 +157,16 @@ test.describe('The room’s own failures', () => {
 		// The TV shows the new code, set as it prints it ("ZYEF 38").
 		const shown = new RegExp(`${code.slice(0, 4)}\\s*${code.slice(4)}`);
 		await expect(tv.locator('[data-tv-root]')).toContainText(shown, { timeout: 15_000 });
+		// Typed in the boxes, the new code finds the party and joins; the phone, now in the room, is told the code
+		// (ENC-NGW-009: a phone outside the room is not).
+		await page.keyboard.type(code);
+		await page.keyboard.press('Enter');
+		await expect(page).toHaveURL(new RegExp(`/join/${code}$`));
+		await page.locator(SEL.nameInput).fill('Rae');
+		await page.getByRole('button', { name: SEL.submit }).click();
+		await page.waitForURL((u) => u.pathname === '/');
+		await page.goto('/you/help');
+		await expect(page.locator('[data-row="room-code"]')).toContainText(shown);
 	});
 
 	test('No worker: an Add is held, Can’t make songs lists it (S-10), and Admin home says a worker went offline', async ({
@@ -169,7 +179,8 @@ test.describe('The room’s own failures', () => {
 		await expect(needsYou).toContainText(/is offline|No worker connected/, { timeout: 60_000 });
 		const sam = await world.openPhone('Sam');
 		await sam.goto('/search?q=caroline');
-		await sam.getByRole('button', { name: /^Add sweet-caroline/ }).click({ timeout: 15_000 });
+		// A phone's flat row (ENC-NGSR-002): its Add shows under the keyboard.
+		await sam.getByRole('button', { name: /^Add sweet-caroline/ }).press('Enter', { timeout: 15_000 });
 		await sam.goto('/?state=cantmake');
 		await expectScreen(sam, 'S-10');
 		await expect(sam.locator('[data-region="cantmake-held"] li', { hasText: 'sweet-caroline' })).toBeVisible({
@@ -197,5 +208,59 @@ test.describe('Storage is low', () => {
 		};
 		await expect.poll(space, { timeout: 30_000 }).toBe('not-ready');
 		await expect(tv.locator('[data-tv-root]')).toContainText('The box is nearly full', { timeout: 30_000 });
+	});
+
+	test('#6174: the song sheet says so under Add for a song the box would make, and the line clears once storage frees', async ({
+		world
+	}) => {
+		test.setTimeout(120_000);
+		await startFakeWorker(world);
+		const sam = await world.openPhone('Sam');
+		// Sam's own socket, passed through. Once `freed`, the server's storage warning is left out of what reaches the app,
+		// as when the box has room again; a reconnect brings the next snapshot.
+		let freed = false;
+		let toApp: { close: () => Promise<void> } | null = null;
+		const strip = (m: string | Buffer): string | Buffer => {
+			if (!freed || typeof m !== 'string') return m;
+			const f = JSON.parse(m) as { t: string; room?: { room?: { boxWarnings?: { key: string }[] } }; d?: unknown[] };
+			const keep = (ws: { key: string }[]) => ws.filter((w) => w.key !== 'storage');
+			if (f.t === 'snapshot' && f.room?.room?.boxWarnings) f.room.room.boxWarnings = keep(f.room.room.boxWarnings);
+			for (const d of f.t === 'delta' ? (f.d as { patch?: { boxWarnings?: { key: string }[] } }[]) : [])
+				if (d.patch?.boxWarnings) d.patch.boxWarnings = keep(d.patch.boxWarnings);
+			return JSON.stringify(f);
+		};
+		await sam.routeWebSocket(/\/ws/, (ws) => {
+			const server = ws.connectToServer();
+			toApp = { close: () => ws.close() };
+			server.onMessage((m) => ws.send(strip(m)));
+			// Its hello asks for a snapshot, not a catch-up, so the room is sent whole.
+			ws.onMessage((m) => server.send(freed && typeof m === 'string' && m.includes('"t":"hello"') ? fresh(m) : m));
+		});
+		const fresh = (m: string): string => {
+			const { epoch: _e, rev: _r, ...hello } = JSON.parse(m) as Record<string, unknown>;
+			return JSON.stringify(hello);
+		};
+		await sam.goto('/search?q=caroline');
+		await sam
+			.locator('button.open', { hasText: /caroline/i })
+			.first()
+			.click({ timeout: 15_000 });
+		const sheet = sam.locator('[data-region="song-sheet"]');
+		const line = sheet.locator('[data-box-line="storage"]');
+		await expect(line).toHaveText(en.box.storage.phone, { timeout: 30_000 });
+		// One line, under Add.
+		const add = sheet.getByRole('button', { name: en.song.addLabel, exact: true });
+		await expect(line).toHaveCount(1);
+		// Polled, as the sheet may still be rising.
+		await expect
+			.poll(async () => {
+				const [a, l] = [await add.boundingBox(), await line.boundingBox()];
+				return !!a && !!l && l.y >= a.y + a.height;
+			})
+			.toBe(true);
+		freed = true;
+		await toApp!.close();
+		await expect(line).toHaveCount(0, { timeout: 30_000 });
+		await expect(sheet).toBeVisible();
 	});
 });

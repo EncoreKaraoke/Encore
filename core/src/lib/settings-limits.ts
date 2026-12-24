@@ -13,9 +13,10 @@ export function queueSteps(songsPerGuest: number | null, processCap: number) {
 }
 export const queueFromStep = (v: number): number | null => (v >= NO_LIMIT_STEP ? null : v);
 
-/** Processing at once's stepper: down to the room's numeric Songs in queue (`floor`), then 20, then No limit. */
+/** Processing at once's stepper: down to the room's Songs in queue (`floor`), then 20, then No limit. While the
+ *  room's Songs in queue is No limit (`floor` null), No limit is the only value. */
 export function boxSteps(perSinger: number, floor: number | null) {
 	const value = perSinger === PROCESSES_UNCAPPED ? NO_LIMIT_STEP : perSinger;
-	return { value, min: Math.max(1, floor ?? 1), max: NO_LIMIT_STEP };
+	return { value, min: floor === null ? NO_LIMIT_STEP : Math.max(1, floor), max: NO_LIMIT_STEP };
 }
 export const boxFromStep = (v: number): number => (v >= NO_LIMIT_STEP ? PROCESSES_UNCAPPED : v);

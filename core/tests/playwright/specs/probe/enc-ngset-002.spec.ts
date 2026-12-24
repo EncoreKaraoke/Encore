@@ -28,6 +28,8 @@ const w = {
 	songsInQueue: t.room.turns.limit.label,
 	perPerson: t.room.turns.limit.hint,
 	noLimit: t.room.turns.limit.none,
+	songsInQueue: t.room.turns.limit.label,
+	perPerson: t.room.turns.limit.hint,
 	name: t.playlist.name.label,
 	addScreen: t.room.addScreen.title,
 	undo: t.toast.undo

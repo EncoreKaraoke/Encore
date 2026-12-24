@@ -256,7 +256,7 @@
 			{#key songId}<songSheet.component id={songId} onclose={closeOverlay} />{/key}
 		{/if}
 		{#if duetSheet.component && duetId}
-			{#key duetId}<duetSheet.component id={duetId} onclose={closeOverlay} />{/key}
+			{#key duetId}<duetSheet.component id={duetId} turn={page.state.turn} onclose={closeOverlay} />{/key}
 		{/if}
 		{#if inviteSheet.component && invited}
 			{#key invited.turn}<inviteSheet.component id={invited.song} invite={invited.turn} onclose={closeOverlay} />{/key}

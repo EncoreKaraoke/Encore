@@ -1561,6 +1561,15 @@ none (ENC-NOW-119), except `/turn`'s On deck and Waiting, which dock their own (
   the C2–C6 bar with the band the song sits in at its own range, the extremes as a hairline, the block, and the span
   ("1.3 oct"). All of it moves with the room's key (`rangeMeter`). It shows when Key and Guide are locked too: it is
   a fact about the song, not a control. The canvas band's Range (ENC-NGW-012) is the same meter.
+- **Your song** (ENC-NGNOW-005 #5907): on a phone, your own row's words in the line (Now's, or the drawer's) are one
+  `data-push` link, a tap high, to `/you/song/[turnId]` (`now/YourSongPage.svelte` on `EncPushPage`). The head says when, in
+  Mine's words (`mineSubOf`). Then the song with its You tag, Key and Guide for the queued turn (`turn.prefs` through
+  `TurnPrefs`, which On deck shares; the ack toasts "Saved for when your song plays"), its Range (`NowRange` at the
+  turn's key), and the actions: Sing it with someone (G-28's Who with on this turn: `duet.invite` or `duet.open`),
+  Let others go first, Swap, Save to a playlist, and Remove from the line (Undo on the ack, then Back). Only the
+  singer's own rows link; a URL for someone else's turn, or one that's gone, shows a one-line note, but only once the
+  room is in (a cold load says nothing until then). Offline, every action row is disabled. Mine's ⋯ is unchanged,
+  and the wide canvas has no link.
 - **Cheers on Now** (ENC-NGNOW-006 #5908, ENC-NGBE-009 #5934, NEW-01): on someone else's song, `CheersRow` in place
   of the accordion. It shows your last 4 different cheers, newest first (the server's `me.recentCheers`, `cheerRow`),
   seeded with Clap, Love, On fire and Star, then ⋯. One tap sends (`sendCheer`), a halo flashes on the pressed one,
@@ -1618,6 +1627,11 @@ wide.md's r6 shots.
   Now's own block (`PartyNowCard page ask`): Restart asks under the transport first, then Report lyrics. A sheet opened
   over it keeps `nowv`, as one over Singing keeps `singing`. With the band at rest, the side panel's way in is a
   drawer entry (a cold `/now`, or a phone drawer widened).
+- **Room in the centre** (ENC-NGW-009, AT-W-26, `wide/RoomView.svelte`): the top band's Room is a link to
+  `/room/here`, a centre page ("Room" and Back) with the code, "<room> · N here", the join QR and Share link (the
+  share sheet, else the clipboard), who's here (People merges in: each row opens the person; no People rail), then
+  Room settings. The QR and join address are only for a phone in the room (`joinOrigin` from the `(client)` layout).
+  The phone's Room is still its sheet; `/room/here` loaded on a phone is the same view as a pushed page.
 - **Solo pages** (ENC-NGW-011): join, the night ended, removed, waking, Can't make songs, error and not found never
   draw the canvas. On it, `MomentShell`, the join columns and `CantMake` are one 32rem column centred both ways, and
   Can't make songs covers the band too. `flow/wide-solo.spec.ts` holds their baselines at both shot sizes. Log in
@@ -1791,7 +1805,7 @@ that save on change through `PUT /api/room/settings { patch }`, one field each.
   another value (today's 90) shows it as a fourth option (`client/room/turns.ts`). Last, **Wait for an answer**
   (`callWaitSec`, a stepper of Off / 1-30 s, 5 s by default): how long the TV calls a singer with no Start before
   the song plays (#5161). **Songs in queue** (`songsPerGuest`, ENC-NGSET-001's stepper: 1-20 then No limit, 10 by
-  default, "per person", stopping at the box's Processing at once, `processCap`, `lib/settings-limits.ts`) moved to
+  default, "per person", stopping at the box's Processing at once, `processCap`, No limit only when that is uncapped, `lib/settings-limits.ts`) moved to
   Room settings' Tonight (ENC-NGSET-003), so nothing is listed twice.
 - **Between songs** (#3542): **Up for grabs** (`upForGrabs`, a switch: the ready songs offered when nobody is in
   line). The Now singing card row is gone (#5260): T-03 waits on the singer's Start (D-37), not a room hold.
@@ -2378,6 +2392,12 @@ the pure parts are `surprise.ts`, the card is the local `SurpriseCard.svelte`.
   Add anyway; for a song the box can't make, a disabled Can't add tonight described by the plate above it ("Can't be
   made tonight", "Try one of these"), then 3 ready alternatives (DL-OWN-20, #5415). The place line (`placeLine`) is your pick's server place and eta, else a preview from the
   shared `etaOf` (AR-12a).
+- **The box nearly full** (#6174; the TV's Between no longer says it, #6161): while `boxWarnings` carries `storage`,
+  a song Add would have the box make (not ready, not a can't-make) shows `box.storage.phone` under Add, or under Add
+  anyway at last call (`fullLineShown`). It is plain secondary text, with no plate or icon. Ready songs, your own pick and
+  Sing with don't show it. It clears with the warning. Phone and wide alike, as both are this sheet. DL-BLD-333: it
+  sits on the add path only, not as a Discover plate or on the mini-player, so it is never a notice the whole room
+  sees all night.
 - **The song already in the line under someone else** (#4515, `askableTurn`): the earliest such turn, with no duet
   on it and its singer here, makes the place line "Jo has it · 2nd" and the primary Sing with Jo (`duet.ask`; the
   sheet closes with "Asked Jo."). Add mine sits beside Save in Sing together's place. Not in swap mode, at last

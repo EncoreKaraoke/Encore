@@ -161,7 +161,7 @@ test('while a song is made: T-05 says the wait once, for the singer it is for', 
 			.filter({ hasText: /caroline/i })
 			.locator(SEL.singAction)
 			.first()
-			.click();
+			.press('Enter');
 		await onScreen(tv, 'T-05');
 		await expect(tv.locator('.making')).not.toHaveAttribute('data-state', 'error');
 		await pin(tv, testInfo, 'tv-making', [], [t.tv.t05.hero]);

@@ -1,6 +1,6 @@
 // D-46 (A-16): GET /api/admin/rules -> ApiOk<Rules>; PUT Partial<{ perSinger, maxPhones, upgrade }> -> ApiOk<Rules>.
 // Admin only. A body with any other key, or a value out of its range, is 400; `maxPhones` while ENCORE_MAX_PHONES sets
-// it is 403 forbidden (R7); a `perSinger` below the room's Songs in queue is 409 below_queue_limit (NG-071).
+// it is 403 forbidden (R7); a `perSinger` below the room's Songs in queue (any but 0 while that is No limit) is 409 below_queue_limit (NG-071).
 // `upgrade` is the model profile's `stems.autoUpgrade`, saved through the profile's own rules. See
 // docs/SERVER.md#box-settings.
 import type { RequestHandler } from '@sveltejs/kit';
@@ -28,10 +28,10 @@ export const PUT: RequestHandler = async ({ request, cookies, locals }) => {
 	if (patch.maxPhones !== undefined && maxPhonesFromEnv() !== null)
 		return apiFail(403, 'forbidden', false, undefined, { env: 'ENCORE_MAX_PHONES' });
 	const app = getApp();
-	// NG-071 (5): Processing at once never goes below the room's numeric Songs in queue.
+	// NG-071 (5): Processing at once never goes below the room's Songs in queue; while that is No limit, only 0 fits.
 	const floor = queueFloorOf(app);
-	if (patch.perSinger !== undefined && floor !== null && queueOverCap(patch.perSinger, floor))
-		return apiFail(409, 'below_queue_limit', false, undefined, { floor: String(floor) });
+	if (patch.perSinger !== undefined && queueOverCap(patch.perSinger, floor))
+		return apiFail(409, 'below_queue_limit', false, undefined, { floor: floor === null ? 'none' : String(floor) });
 	const global = {
 		...(patch.perSinger !== undefined ? { maxProcessesPerSinger: patch.perSinger } : {}),
 		...(patch.maxPhones !== undefined ? { maxPhones: patch.maxPhones } : {})

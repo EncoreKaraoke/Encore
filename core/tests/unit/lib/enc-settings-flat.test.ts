@@ -40,6 +40,7 @@ const w = {
 	songsInQueue: t.room.turns.limit.label,
 	perPerson: t.room.turns.limit.hint,
 	noLimit: t.room.turns.limit.none,
+	songsInQueue: t.room.turns.limit.label,
 	name: t.playlist.name.label,
 	save: t.you.name.save,
 	addScreen: t.room.addScreen.title,

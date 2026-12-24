@@ -207,12 +207,16 @@ test("a line op's Undo: its own, a step-out's on the first turn out, Move us lat
 test("a phone's room: cheers name no one, the admin reads isAdmin, and a held end reads as going on", () => {
 	const room = {
 		me: { singerId: 's1' },
-		room: { ended: { at: 'x' } },
+		room: { ended: { at: 'x' }, code: 'PINE42' },
 		cheers: { turnId: null, people: 0, counts: {}, recent: [] }
 	} as unknown as RoomSnapshot;
-	expect(phoneRoomOf(room, { endHeld: false }).room.ended).toEqual({ at: 'x' } as never);
-	expect(phoneRoomOf(room, { endHeld: true }).room.ended).toBeNull();
-	expect(phoneRoomOf(room, { isAdmin: true, endHeld: false }).me).toMatchObject({ isAdmin: true });
+	const j = { joined: true };
+	expect(phoneRoomOf(room, { ...j, endHeld: false }).room.ended).toEqual({ at: 'x' } as never);
+	expect(phoneRoomOf(room, { ...j, endHeld: true }).room.ended).toBeNull();
+	expect(phoneRoomOf(room, { ...j, isAdmin: true, endHeld: false }).me).toMatchObject({ isAdmin: true });
+	// ENC-NGW-009: the join code is the room's own phones'.
+	expect(phoneRoomOf(room, { ...j, endHeld: false }).room.code).toBe('PINE42');
+	expect(phoneRoomOf(room, { joined: false, endHeld: false }).room.code).toBe('');
 	const d = [
 		{ type: 'room.ended' },
 		{ type: 'room.patch', patch: { ended: null } },

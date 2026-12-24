@@ -11,6 +11,8 @@ import { en } from '$lib/copy/en';
 
 const READY = '[data-group="ready"]';
 const ONLINE = '[data-group="online"]';
+/** A phone's result row: ENC-NGSR-002's flat row. */
+const ROW = '[data-song-row]';
 const field = (page: Page) => page.getByRole('searchbox', { name: en.search.placeholder });
 const door = (page: Page) => page.locator('[data-region="discover-pin"]').getByRole('link', { name: en.browse.search });
 
@@ -34,7 +36,7 @@ async function room(world: World, name = 'Sam') {
 const typeSlowly = (page: Page, q: string) => field(page).pressSequentially(q, { delay: 250 });
 
 test.describe('previewed', () => {
-	test('G-06-AT-03, AT-14: typing adds no history and Back leaves Search; Forward brings the query back; the match is one <mark>', async ({
+	test('G-06-AT-03: typing adds no history and Back leaves Search; Forward brings the query back', async ({
 		world
 	}) => {
 		test.setTimeout(180_000);
@@ -43,12 +45,10 @@ test.describe('previewed', () => {
 		const entries = await page.evaluate(() => history.length);
 		await typeSlowly(page, 'car');
 		await expect(page).toHaveURL(/\/search\?q=car$/);
-		const row = page.locator(READY).locator('li', { hasText: 'sweet-caroline' });
+		const row = page.locator(READY).locator(ROW, { hasText: 'sweet-caroline' });
 		await expect(row).toBeVisible({ timeout: 10_000 });
-		await expect(page.locator(`${READY} h2`)).toContainText(en.search.group.found(1));
-		// AT-14: the matched letters in one <mark>, in the title.
-		await expect(row.locator('b mark')).toHaveCount(1);
-		await expect(row.locator('b mark')).toHaveText('car');
+		await expect(page.locator(`${READY} h2`)).toHaveText(en.search.library(1));
+		// AT-14's <mark> was the card's; a phone's flat row (ENC-NGSR-002, NGF-005) shows the title plain.
 		expect(await page.evaluate(() => history.length), 'each settled query replaced the entry').toBe(entries);
 		await page.goBack();
 		await expect(page).toHaveURL(/:\d+\/$/);
@@ -66,7 +66,7 @@ test.describe('previewed', () => {
 		const { worker, page, open } = await room(world, 'Ana');
 		await open();
 		await typeSlowly(page, 'car');
-		const first = page.locator(READY).locator('li').first();
+		const first = page.locator(READY).locator(ROW).first();
 		await expect(first).toBeVisible({ timeout: 10_000 });
 		await page.keyboard.press('Tab');
 		await expect(page.getByRole('button', { name: en.search.clear })).toBeFocused();
@@ -92,7 +92,7 @@ test.describe('previewed', () => {
 		await open();
 		await expect(field(page)).toHaveAttribute('maxlength', '100');
 		await typeSlowly(page, 'car');
-		const row = page.locator(READY).locator('li', { hasText: 'sweet-caroline' });
+		const row = page.locator(READY).locator(ROW, { hasText: 'sweet-caroline' });
 		await expect(row).toBeVisible({ timeout: 10_000 });
 		await page.keyboard.press('Enter');
 		await expect(field(page)).not.toBeFocused();
@@ -129,20 +129,29 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
-	test('G-06-AT-10 (offline): the online group says it waits, and the library rows stay', async ({ world }) => {
+	test('G-06-AT-10, AT-SR-05 (offline): online search pauses in one slim line, and the library rows stay', async ({
+		world
+	}) => {
 		test.setTimeout(180_000);
 		const { worker, page } = await room(world, 'Cy');
 		await page.goto('/search?q=car');
-		await expect(page.locator(READY).locator('li', { hasText: 'sweet-caroline' })).toBeVisible({ timeout: 10_000 });
-		const paused = page.locator(`${ONLINE} [data-region="online-paused"]`);
+		await expect(page.locator(READY).locator(ROW, { hasText: 'sweet-caroline' })).toBeVisible({ timeout: 10_000 });
+		// ENC-NGSR-002: on a phone the hero says it, under the field, and the online group goes.
+		const paused = page.locator('[data-region="search-hero"] [data-region="online-paused"]');
 		await expect(paused).toHaveCount(0);
 		await page.waitForLoadState('networkidle');
 		await page.context().setOffline(true);
-		await expect(paused).toHaveText(en.search.offlineOnline, { timeout: 8_000 });
+		await expect(paused).toHaveText(en.search.paused, { timeout: 8_000 });
+		await expect(page.locator('[data-region="online-paused"]')).toHaveCount(1);
+		await expect(page.locator(ONLINE)).toHaveCount(0);
 		// #5253: not a live region; the shell's connection line says why, so a lone "Paused" is never read.
-		await expect(page.locator(`${ONLINE} :is([role="status"], [aria-live])`)).toHaveCount(0);
+		await expect(page.locator('[data-region="search-hero"] :is([role="status"], [aria-live])')).toHaveCount(0);
+		// Offline, rows don't swipe or add: no Add, and the row says offline.
+		const row = page.locator(READY).locator(ROW, { hasText: 'sweet-caroline' });
+		await expect(row).toHaveAttribute('data-status', 'offline');
+		await expect(row.getByRole('button', { name: /^Add / })).toHaveCount(0);
 		await expect(page.locator('[data-region="conn-status"]')).toHaveText(en.state.conn.chip, { timeout: 6_000 });
-		await expect(page.locator(READY).locator('li', { hasText: 'sweet-caroline' })).toBeVisible();
+		await expect(page.locator(READY).locator(ROW, { hasText: 'sweet-caroline' })).toBeVisible();
 		await page.context().setOffline(false);
 		await expect(paused).toHaveCount(0, { timeout: 15_000 });
 		await worker.stop();
@@ -153,7 +162,7 @@ test.describe('previewed', () => {
 		const { worker, page } = await room(world, 'Di');
 		await page.emulateMedia({ reducedMotion: 'reduce' });
 		await page.goto('/search?q=car');
-		await expect(page.locator(READY).locator('li').first()).toBeVisible({ timeout: 10_000 });
+		await expect(page.locator(READY).locator(ROW).first()).toBeVisible({ timeout: 10_000 });
 		await expect(page.locator(`${ONLINE} [data-slot="spinner"]`)).toHaveCount(0, { timeout: 15_000 });
 		await page.waitForTimeout(100);
 		const running = await page.evaluate(
@@ -181,7 +190,7 @@ test.describe('previewed', () => {
 			await page.waitForLoadState('networkidle');
 			await page.screenshot({ path: `${dir}/start-${width}.png` });
 			await page.goto('/search?q=car');
-			await expect(page.locator(READY).locator('li').first()).toBeVisible({ timeout: 10_000 });
+			await expect(page.locator(READY).locator(ROW).first()).toBeVisible({ timeout: 10_000 });
 			await page.waitForLoadState('networkidle');
 			await field(page).blur();
 			await page.waitForTimeout(300);
@@ -192,10 +201,10 @@ test.describe('previewed', () => {
 			await page.waitForTimeout(300);
 			await page.screenshot({ path: `${dir}/nomatch-${width}.png` });
 			await page.goto('/search?q=car');
-			await expect(page.locator(READY).locator('li').first()).toBeVisible({ timeout: 10_000 });
+			await expect(page.locator(READY).locator(ROW).first()).toBeVisible({ timeout: 10_000 });
 			await page.waitForLoadState('networkidle');
 			await page.context().setOffline(true);
-			await expect(page.locator(`${ONLINE} [data-region="online-paused"]`)).toBeVisible({ timeout: 8_000 });
+			await expect(page.locator('[data-region="online-paused"]')).toBeVisible({ timeout: 8_000 });
 			await field(page).blur();
 			await page.waitForTimeout(300);
 			await page.screenshot({ path: `${dir}/offline-${width}.png` });
@@ -220,9 +229,9 @@ test.describe('previewed', () => {
 		await door(rec).click();
 		await rec.waitForTimeout(600);
 		await field(rec).pressSequentially('caro', { delay: 320 });
-		await expect(rec.locator(READY).locator('li').first()).toBeVisible({ timeout: 10_000 });
+		await expect(rec.locator(READY).locator(ROW).first()).toBeVisible({ timeout: 10_000 });
 		await rec.waitForTimeout(900);
-		await rec.locator(READY).getByRole('button', { name: /^Add / }).first().click();
+		await rec.locator(READY).getByRole('button', { name: /^Add / }).first().press('Enter');
 		await rec.waitForTimeout(2_600);
 		const video = rec.video()!;
 		await ctx.close();
