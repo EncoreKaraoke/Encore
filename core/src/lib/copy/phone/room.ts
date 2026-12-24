@@ -228,19 +228,12 @@ export const room = {
 			info: "The singer's voice, quietly under theirs."
 		}
 	},
-	// C-10 People (§8, less text: no intro, a shorter Away note and empty card, owner rule)
+	// C-10 Everyone (ENC-NGSET-007): a row's second line is `singer.host`, `person.awayMin` or `inLine`
 	people: {
 		emptyTitle: 'Only you so far',
 		showCode: 'Show the join code',
-		here: (n: number) => `Here (${n})`,
-		away: (n: number) => `Away (${n})`,
 		you: (name: string) => `${name} (you)`,
-		whereYouHost: 'You · the host',
-		// C-11's Tonight value; a C-10 row is `since`, under its Here group.
-		hereSince: (time: string) => `Here since ${time}`,
-		since: (time: string) => `Since ${time}`,
-		awayFor: (m: number) => `Phone quiet ${m} min`,
-		songs: (n: number) => plural(n, 'song', 'songs')
+		inLine: (n: number) => `${n} in line`
 	},
 	// C-13 Crate editor; Feature it's toasts and TV line are H-10's (`toast.crateFeatured`, `notice.crate`)
 	crateEdit: {
@@ -261,18 +254,13 @@ export const room = {
 		libraryRemoved: (n: number) =>
 			n === 1 ? '1 song was removed from the library' : `${n} songs were removed from the library`
 	},
-	// C-11 Person. Make host's toast and disabled reason are C-23's (`toast.host.inviteSent`, `host.ctl.handWaiting`).
+	// C-11 Person (ENC-NGSET-007). Make host's ask is `confirm.inRow.askedHost`, Remove's `confirm.inRow.remove`.
 	person: {
 		about: 'About',
 		awayMin: (m: number) => `Away ${m} min`,
-		hosting: 'Hosting',
-		here: 'Here',
-		songs: 'Songs tonight',
-		actions: 'Actions',
+		can: (name: string) => `${name} can`,
 		makeHost: 'Make host',
 		remove: 'Remove from the room',
-		confirmTitle: (name: string) => `Remove ${name} from the room?`,
-		confirmBody: (name: string) => `${name}'s songs come out of the line.`,
 		toastRemoved: (name: string) => `Removed ${name} from the room`,
 		gone: 'That person has left the room.'
 	},

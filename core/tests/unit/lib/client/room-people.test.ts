@@ -1,8 +1,8 @@
-// C-10 §3, §7: the Here and Away groups' order, and each row's helper; C-11 §5's Tonight value.
+// C-10 §3, §7: the Here and Away groups' order (the wide room view's), and ENC-NGSET-007 Everyone's one list, its
+// rows' second line and their count in line.
 import { describe, expect, test } from 'bun:test';
 import type { PersonView } from '$lib/party/types';
-import { groupPeople, helperOf, tonightOf } from '$lib/client/room/people';
-import { SEP } from '$lib/copy/sep';
+import { everyoneOf, groupPeople, inLineOf, lineOf } from '$lib/client/room/people';
 
 const person = (id: string, joinedAt: string, o: Partial<PersonView> = {}): PersonView =>
 	({
@@ -17,7 +17,6 @@ const person = (id: string, joinedAt: string, o: Partial<PersonView> = {}): Pers
 		sungTonight: 0,
 		...o
 	}) as PersonView;
-const hm = (iso: string) => iso.slice(11, 16);
 
 describe('groupPeople', () => {
 	test('you first, then by join time; away by quiet time; gone people left out', () => {
@@ -35,38 +34,45 @@ describe('groupPeople', () => {
 	});
 });
 
-describe('helperOf', () => {
-	const now = Date.parse('2026-12-05T21:22:30Z');
-	test('since a time, with the songs tonight (the group says Here)', () => {
-		expect(helperOf(person('ana', '2026-12-05T20:41:00Z', { sungTonight: 3 }), false, now, hm)).toBe(
-			`Since 20:41${SEP}3 songs`
-		);
-	});
-	test('you, and you as the host', () => {
-		expect(helperOf(person('sam', '2026-12-05T20:41:00Z'), true, now, hm)).toBe(`You${SEP}0 songs`);
-		expect(helperOf(person('sam', '2026-12-05T20:41:00Z', { isHost: true }), true, now, hm)).toBe(
-			`You${SEP}the host${SEP}0 songs`
-		);
-	});
-	test('away for whole minutes since the phone went quiet, singular song', () => {
-		const ruth = person('ruth', '2026-12-05T20:00:00Z', {
-			away: true,
-			awaySince: '2026-12-05T21:10:00Z',
-			sungTonight: 1
-		});
-		expect(helperOf(ruth, false, now, hm)).toBe(`Phone quiet 12 min${SEP}1 song`);
+describe('everyoneOf', () => {
+	test('settings-people: the host first, then you, then by join time; anyone away last', () => {
+		const people = [
+			person('sam', '2026-12-05T20:30:00Z'),
+			person('jo', '2026-12-05T20:50:00Z'),
+			person('maya', '2026-12-05T20:40:00Z', { isHost: true }),
+			person('bo', '2026-12-05T20:05:00Z', { away: true, awaySince: '2026-12-05T21:00:00Z' })
+		];
+		expect(everyoneOf(people, 'jo').map((p) => p.id)).toEqual(['maya', 'jo', 'sam', 'bo']);
 	});
 });
 
-describe('tonightOf', () => {
+describe('lineOf', () => {
 	const now = Date.parse('2026-12-05T21:22:30Z');
-	test('anyone else: here since their join time, or away for whole minutes', () => {
-		expect(tonightOf(person('priya', '2026-12-05T21:10:00Z'), false, now, hm)).toBe('Here since 21:10');
-		const ruth = person('ruth', '2026-12-05T20:00:00Z', { away: true, awaySince: '2026-12-05T21:10:00Z' });
-		expect(tonightOf(ruth, false, now, hm)).toBe('Away 12 min');
+	test('Host, "2 in line", or nothing with no songs in line', () => {
+		expect(lineOf(person('maya', '2026-12-05T20:00:00Z', { isHost: true }), 1, now)).toBe('Host');
+		expect(lineOf(person('jo', '2026-12-05T20:00:00Z'), 2, now)).toBe('2 in line');
+		expect(lineOf(person('sam', '2026-12-05T20:00:00Z'), 0, now)).toBeUndefined();
 	});
-	test('yourself: Hosting or Here', () => {
-		expect(tonightOf(person('sam', '2026-12-05T20:00:00Z', { isHost: true }), true, now, hm)).toBe('Hosting');
-		expect(tonightOf(person('sam', '2026-12-05T20:00:00Z'), true, now, hm)).toBe('Here');
+	test('away for whole minutes since the phone went quiet', () => {
+		const ruth = person('ruth', '2026-12-05T20:00:00Z', { away: true, awaySince: '2026-12-05T21:10:00Z' });
+		expect(lineOf(ruth, 1, now)).toBe('Away 12 min');
+	});
+});
+
+describe('inLineOf', () => {
+	test("counts turns where they sing or are the partner, only those in the line's order", () => {
+		const turn = (singer: string, partner?: string) => ({
+			singer: { singerId: singer },
+			partner: partner ? { singerId: partner } : null
+		});
+		const turns = new Map([
+			['t1', turn('sam')],
+			['t2', turn('jo', 'sam')],
+			['t3', turn('jo')],
+			['t4', turn('sam')]
+		]);
+		const party = { lineOrder: ['t1', 't2', 't3'], turns } as unknown as Parameters<typeof inLineOf>[0];
+		expect(inLineOf(party, 'sam')).toBe(2);
+		expect(inLineOf(party, 'jo')).toBe(2);
 	});
 });
