@@ -3,7 +3,8 @@
   no-match card with the crates. Each settled query replaces the entry's URL (`?q=`), so typing adds no history and Back
   leaves Search. Add is G-05's (the tick, the toast with your place, Undo).
   A row's body opens G-10's sheet. A query settled on a banned top row opens the banned-song popup once (D-49, §12).
-  shortcut: the wide layout is phase 5. -->
+  On the canvas (ENC-NGW-007, wide.md §4) the top band's field is this page's, so its own row gives way, and the
+  states sit under the band as a warn plate (didn't load, online paused) or the no-match line with its Try chips. -->
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
 	import { browser } from '$app/environment';
@@ -31,9 +32,13 @@
 	import Host from '$lib/components/enc/icons/Host.svelte';
 	import Wifi from '$lib/components/enc/icons/Wifi.svelte';
 	import { QueryShame, shamePopup } from '$lib/client/shame/shame.svelte';
+	import { layout } from '$lib/client/layout.svelte';
+	import { bandSearch } from '$lib/client/wide/band-search.svelte';
 	import { Q_MAX, SearchRun, cleanQ, groupsOf, holding, noMatch, topRow, type Shown } from './query.svelte';
 
 	const s = t.search;
+	const w = t.wide.find;
+	const canvas = $derived(layout.canvas);
 	// G-06 §5: offline is the socket down for 3 s, S-01's own count (#4911). A cold load's `connecting` is not: the
 	// library part is plain HTTP, so it runs at once.
 	const online = () => connectionBanner.showFor !== 'offline';
@@ -52,12 +57,40 @@
 
 	// The crates, for the "Or try a crate" links and the no-match chips (D-09: guests get the ones with 3+ ready).
 	let crates = $state<CrateSummary[]>([]);
+	// The field: this page's own, or on the canvas the top band's.
+	const field = () =>
+		(canvas ? document.querySelector('[data-region="top-band"]') : root)?.querySelector<HTMLInputElement>(
+			'[data-region="search-bar"] input'
+		) ?? null;
 	onMount(() => {
 		void run.set(value);
 		void request<CrateSummary[]>('/api/room/crates').then((r) => r.ok && (crates = r.data));
 		// G-06 §6: on arrival focus is in the field (the keyboard comes up on a phone).
-		root?.querySelector<HTMLInputElement>('[data-region="search-bar"] input')?.focus();
+		field()?.focus();
 		return () => run.stop();
+	});
+
+	// The canvas: the band's field reports here while this is the page. Keys typed there before this page came up are
+	// its first query.
+	$effect(() => {
+		if (!canvas) return;
+		return untrack(() => {
+			const early = cleanQ(bandSearch.value);
+			if (!value && early) pick(early);
+			return bandSearch.attach(
+				{
+					input: (q) => {
+						value = q;
+						settle(q);
+					},
+					keydown: (e) => {
+						value = bandSearch.value;
+						onkeydown(e);
+					}
+				},
+				value
+			);
+		});
 	});
 
 	// G-06 §7: a session gone mid-search (`not_joined`) re-runs the layout, whose guard sends this phone to Join.
@@ -81,7 +114,6 @@
 	let settled = $state(untrack(() => value));
 	let shameTimer: ReturnType<typeof setTimeout> | undefined;
 	let hidden = $state<{ q: string; id: string } | null>(null);
-	const field = () => root?.querySelector<HTMLInputElement>('[data-region="search-bar"] input') ?? null;
 	$effect(() => () => clearTimeout(shameTimer));
 	$effect(() => {
 		const q = run.q;
@@ -111,9 +143,10 @@
 	}
 	async function pick(q: string) {
 		value = q;
+		if (canvas) bandSearch.value = q;
 		settle(q);
 		await tick();
-		const input = root?.querySelector<HTMLInputElement>('[data-region="search-bar"] input');
+		const input = field();
 		input?.focus();
 		input?.setSelectionRange(q.length, q.length);
 	}
@@ -177,29 +210,29 @@
 	});
 </script>
 
-<main class="search" data-region="search" bind:this={root}>
+<main class="search" class:canvas={canvas} data-region="search" bind:this={root}>
 	<h1 class="vh">{t.browse.search}</h1>
-	<div class="top" data-region="search-bar" role="presentation" onkeydown={onkeydown}>
-		<Button variant="secondary" size="icon" aria-label={backLabel} onclick={back}><Back aria-hidden="true" /></Button>
-		<div class="field">
-			<SearchField
-				bind:value={value}
-				mode="field"
-				type="search"
-				placeholder={s.placeholder}
-				clearLabel={s.clear}
-				maxlength={Q_MAX}
-				oninput={settle}
-				onclear={() => settle('')}
-			/>
-		</div>
-	</div>
+	{#if !canvas}<div class="top" data-region="search-bar" role="presentation" onkeydown={onkeydown}>
+			<Button variant="secondary" size="icon" aria-label={backLabel} onclick={back}><Back aria-hidden="true" /></Button>
+			<div class="field">
+				<SearchField
+					bind:value={value}
+					mode="field"
+					type="search"
+					placeholder={s.placeholder}
+					clearLabel={s.clear}
+					maxlength={Q_MAX}
+					oninput={settle}
+					onclear={() => settle('')}
+				/>
+			</div>
+		</div>{/if}
 
 	<div class="bd">
 		{#if !run.q}
 			<div class="suggest" data-region="search-suggest">
 				{#if run.suggest.status === 'ok'}
-					{#each [{ head: s.recent, list: run.suggest.data.recent, icon: true }, { head: s.tonight, list: run.suggest.data.tonight, icon: false }] as g (g.head)}
+					{#each [{ head: canvas ? w.recent : s.recent, list: run.suggest.data.recent, icon: !canvas }, { head: canvas ? w.tonight : s.tonight, list: run.suggest.data.tonight, icon: false }] as g (g.head)}
 						{#if g.list.length}
 							<section>
 								<h2 class="grp">{g.head}</h2>
@@ -216,7 +249,8 @@
 						{/if}
 					{/each}
 				{/if}
-				{#if crates.length}
+				<!-- The canvas's focused field shows the chips alone (r6 spot-focus). -->
+				{#if crates.length && !canvas}
 					<p class="try">
 						{s.tryCrate}
 						<!-- Three, on one line at 320 (the prototype's three, app.js `SCR.search`); no match lists every crate. -->
@@ -229,19 +263,36 @@
 		{:else}
 			<Loading pending={view.library.status === 'loading'} label={t.state.loading.generic} shape="rows" count={5}>
 				{#if view.library.status === 'error'}
-					<div class="error" role="alert">
-						<p>{s.error}</p>
+					<!-- The canvas: a warn plate under the band, its Try again at the end (r6 spot-searcherr). -->
+					<div class="error" class:warn-plate={canvas} role="alert">
+						<p>{canvas ? w.error : s.error}</p>
 						<span
 							><Button
-								variant="secondary"
+								variant={canvas ? 'quiet' : 'secondary'}
 								size="tap"
 								onclick={() => {
 									// #4999: the field, as on arrival (§6), so focus never falls to the page as this line goes.
-									root?.querySelector<HTMLInputElement>('[data-region="search-bar"] input')?.focus();
+									field()?.focus();
 									void run.retry();
 								}}>{t.state.tryAgain}</Button
 							></span
 						>
+					</div>
+				{:else if canvas && noMatch(view, stateNow, keepRow)}
+					<!-- The canvas: the line and the crates to Try (r6 spot-nomatch). -->
+					<div class="nomatch" data-region="search-empty">
+						<h2>{w.noMatch(view.q)}</h2>
+						{#if crates.length}
+							<section>
+								<h3 class="grp">{w.try}</h3>
+								<ul class="chips">
+									{#each crates as c (c.id)}
+										<li><a class="chip" href={resolve(`/crates/${c.id}`)}>{c.name}</a></li>
+									{/each}
+								</ul>
+							</section>
+						{/if}
+						{#if view.online.status === 'error'}<p class="note warn-plate">{s.onlineError}</p>{/if}
 					</div>
 				{:else if noMatch(view, stateNow, keepRow)}
 					<div data-region="search-empty">
@@ -260,7 +311,11 @@
 					</div>
 				{:else}
 					{@const g = groups}
+					{@const paused = canvas && view.online.status === 'offline'}
 					<div class="results" data-region="search-results">
+						<!-- The canvas: online paused is the plate under the band, over the songs here (r6 spot-paused). Not a live
+						  region either (#5253). -->
+						{#if paused}<p class="note warn-plate" data-region="online-paused">{w.paused}</p>{/if}
 						{#if g.ready.length}
 							<!-- "{n} found" heads Ready tonight and counts its songs (app.js `searchResults`; `groupsOf`). -->
 							<section data-group="ready">
@@ -271,7 +326,7 @@
 						<!-- The group is there with library songs still being made, or once the online part has looked past the
 						  grace, offline, on error, or with songs; a quick or empty answer leaves no head, so nothing below it moves
 						  (tenet 3). -->
-						{#if g.prep.length || (view.online.status === 'loading' ? looking : view.online.status !== 'idle' && !(view.online.status === 'ok' && !g.online.length))}
+						{#if g.prep.length || (view.online.status === 'loading' ? looking : view.online.status !== 'idle' && !paused && !(view.online.status === 'ok' && !g.online.length))}
 							<section data-group="online">
 								<h2 class="grp">
 									{view.online.status === 'offline' && !g.prep.length ? s.group.offline : s.group.online}
@@ -282,12 +337,13 @@
 								</h2>
 								{#if g.prep.length}{@render rows(views(g.prep))}{/if}
 								{#if view.online.status === 'offline'}
-									<!-- Not a live region (#5253): the shell's connection line says why, so a lone "Paused" isn't read. -->
-									<p class="plate" data-region="online-paused">
-										<Wifi aria-hidden="true" /><span><b>{s.offlineOnline}</b></span>
-									</p>
+									<!-- Not a live region (#5253): the shell's connection line says why, so a lone "Paused" isn't read. On
+									  the canvas the plate above says it. -->
+									{#if !paused}<p class="plate" data-region="online-paused">
+											<Wifi aria-hidden="true" /><span><b>{s.offlineOnline}</b></span>
+										</p>{/if}
 								{:else if view.online.status === 'error'}
-									<p class="note">{s.onlineError}</p>
+									<p class="note" class:warn-plate={canvas}>{s.onlineError}</p>
 								{:else if g.online.length}
 									{@render rows(onlineViews(g.online))}
 								{/if}
@@ -488,5 +544,54 @@
 	}
 	.error p {
 		margin: 0 0 var(--enc-space-2xs);
+	}
+	/* The canvas: the centre column is the page's width already, and the band over it is the top row. */
+	.search.canvas {
+		padding: 0 0 var(--enc-space-xl);
+		gap: var(--enc-space-md);
+	}
+	/* The canvas's warn plate under the band (r6 `.plate.warn`): didn't load, online paused, online failed. Scoped to
+	   the canvas, so the phone's notes and errors never pick it up. */
+	.canvas .warn-plate {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--enc-space-md);
+		margin: 0;
+		min-height: var(--enc-size-tap);
+		padding: var(--enc-space-2xs) var(--enc-space-lg);
+		border-radius: var(--enc-radius-pill);
+		background: var(--enc-color-status-warn-plate);
+		color: var(--enc-color-status-warn-fg);
+		font-size: var(--enc-font-size-phone-small);
+	}
+	.canvas .warn-plate p {
+		margin: 0;
+	}
+	.canvas .warn-plate :global(button) {
+		border: 0;
+		background: none;
+		color: inherit;
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+	}
+	.nomatch {
+		display: grid;
+		gap: var(--enc-space-lg);
+	}
+	.nomatch h2 {
+		margin: 0;
+		font-size: var(--enc-font-size-phone-title);
+	}
+	/* The canvas's chip heads (r6 `.sh`): small caps over the chips. */
+	.canvas .suggest .grp,
+	.nomatch .grp {
+		font-family: var(--enc-font-family-body);
+		font-weight: var(--enc-font-weight-regular);
+		font-stretch: normal;
+		color: var(--enc-color-text-secondary);
+		font-size: var(--enc-font-size-phone-min);
+		letter-spacing: var(--enc-font-tracking-caps);
+		text-transform: uppercase;
 	}
 </style>
