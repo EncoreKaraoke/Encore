@@ -2,6 +2,7 @@
 // line reads "Open mic" over "Who's next?" beside the QR. AT-TV-06: the next singer, Song · Artist, two more and
 // "+ N more", and the hero, the name and the visual box keep their rects across phases and header states. Plus the
 // base budgets and paint guards at every case.
+import { writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { watchQuality } from '../../../parity/quality';
@@ -206,7 +207,8 @@ test('AT-TV-07: with 312 cheers the burst is 32 icons and the big glow; reduced 
 	const moving = await browser.newContext({
 		baseURL: world.baseURL,
 		viewport: TV_VIEWPORT,
-		reducedMotion: 'no-preference'
+		reducedMotion: 'no-preference',
+		recordVideo: { dir: testInfo.outputPath('burst-video'), size: TV_VIEWPORT }
 	});
 	try {
 		const p = await moving.newPage();
@@ -215,6 +217,26 @@ test('AT-TV-07: with 312 cheers the burst is 32 icons and the big glow; reduced 
 		const bz = p.locator('[data-tv-between] [data-cheers="312"] .bz');
 		await expect(bz).toHaveCount(32);
 		expect(await bz.first().evaluate(flight)).toMatch(/fly/);
+		// Its flight over time, by the animation's own clock: from the centre, faded and small, out to its place.
+		const samples = await bz.first().evaluate(async (e) => {
+			const a = e.getAnimations()[0];
+			const out: { t: number; transform: string; opacity: string }[] = [];
+			for (let t = 0; t <= 1800; t += 150) {
+				a.pause();
+				a.currentTime = t;
+				const s = getComputedStyle(e);
+				out.push({ t, transform: s.transform, opacity: s.opacity });
+			}
+			a.play();
+			return out;
+		});
+		const record = testInfo.outputPath('burst-samples.json');
+		writeFileSync(record, JSON.stringify(samples, null, 1));
+		await testInfo.attach('burst-samples.json', { path: record });
+		expect(samples[0].opacity).toBe('0');
+		expect(samples.at(-1)?.opacity).toBe('1');
+		expect(samples[0].transform).not.toBe(samples.at(-1)?.transform);
+		await p.waitForTimeout(3500);
 	} finally {
 		await moving.close();
 	}
