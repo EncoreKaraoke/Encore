@@ -3566,9 +3566,10 @@ in is the QR (DL-BLD-331, less text).
   one line, then "Then" with up to 2 chips, each with its place number, and "+ N more" for the rest of the line
   (`thenTotal`). The hero, name and vis boxes keep one rect across the phases and the dimmed offline look
   (t02-between.spec.ts).
-- **Kept from the old lobby:** `lobby/lobby.ts` and `LineCard`, `WhosHere` and `HeldTag`, which
-  T-13 and the gallery still use. The phase card (T-09), the featured crate (T-10) and So far (T-11) are gone
-  (#6052): between songs the TV shows T-02 alone.
+- **Kept from the old lobby:** `lobby/lobby.ts` and `LineCard` and `HeldTag`, which T-13 and Between still use. The
+  phase card (T-09), the featured crate (T-10) and So far (T-11) are gone (#6052): between songs the TV shows T-02
+  alone. Their data went too (#6057): `TvSnapshot.ideas`, the ticker, `tv.ideas`, the clock's 6 s rotator and
+  `WhosHere` (the header says "n here").
 - **Fixtures:** `?state=T-02` puts any moment between songs; `T-02/surprise` makes the next song a surprise, so the TV
   names it "Surprise song" (the stand-in every viewer but its singer gets).
 
@@ -3601,7 +3602,7 @@ catalogue) and no `qrcode`. They are shown together in the gallery's `TV-parts` 
   reaches the TV as every control (#5743). From 3 locks the chip gives a count, so the host's notice naming one lock
   stays beside it.
 - shortcut: the arriving and catching flickers are the `glow-flicker` extra's (`tv/glow-flicker.ts`, ENC-TVX-102:
-  NeonWord's `flicker` and WhosHere's `flicker` props); NeonWord's halo is its
+  NeonWord's `flicker` prop); NeonWord's halo is its
   `::before`, whose opacity `hum` breathes, left unpainted (no gradient or blur on the TV) until the glow atlas's
   sprite lands (ENC-TVF-012), so it requests no image.
 
@@ -3899,8 +3900,6 @@ T-06's bands and the room notices (`RoomNotice`, `TopBand`) expire on it too, as
 - **Text measured once (TVS-15a):** `textWidth(text, font)` measures on one offscreen canvas and keeps up to 500
   widths. `clearMeasured()` (faces, root size) also marks element sizes stale, so the next pass shows and measures
   the hidden items again: one layout then, never on an ordinary pass.
-- **Who's here (DL-OWN-23):** the bubbles and "n here" at every headcount; `fitBubbles` drops the last bubbles when
-  the host chip leaves less room.
 - A fitted row's CSS needs `> :global([hidden]) { display: none }`, since an item's own `display` beats the browser's
   `[hidden]` rule.
 - `fitLys` (the lyric stack's fold) is in `stage/LyricStage.svelte`.

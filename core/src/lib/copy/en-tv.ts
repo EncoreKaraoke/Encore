@@ -154,9 +154,8 @@ export const t = {
 			micFree: 'The mic is free',
 			nextUp: 'Up next'
 		},
-		// T-02's Who's here row (04 section 3, DL-OWN-23): the label, then the bubbles and their count.
+		// The header's "n here" (DL-OWN-23).
 		whosHere: {
-			label: "Who's here",
 			count: (n: number) => `${n} here`
 		},
 
