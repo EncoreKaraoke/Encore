@@ -25,6 +25,8 @@ const ERROR_COPY: Record<ClientErrorCode, (d: Detail, nameOf: NameOf) => string>
 	room_ended: () => en.join.ended.title,
 	offline_worker: () => en.box.maker.phone,
 	internal: () => en.state.error.title,
+	// shortcut: no screen shows outside lists yet (#6103); its design keys its own line.
+	provider_down: () => en.state.error.title,
 	// shortcut: no spec sentence for these yet; each screen that meets one may key its own in its group.
 	bad_request: () => en.state.couldntSave,
 	// Not retryable, so no "Try again".

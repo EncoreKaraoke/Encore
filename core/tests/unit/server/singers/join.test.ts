@@ -33,6 +33,7 @@ import { NightLog } from '$lib/server/nights/repository';
 import { Playlists } from '$lib/server/playlists/repository';
 import { Crates } from '$lib/server/crates/repository';
 import { SearchLog } from '$lib/server/songs/search-log-repository';
+import { TrackMatches } from '$lib/server/lists/track-matches-repository';
 import { LyricsReports } from '$lib/server/songs/lyrics-reports-repository';
 import { NeedsYouSeen } from '$lib/server/admin/needs-you-seen-repository';
 import { createSigner } from '$lib/server/signed-token';
@@ -68,6 +69,7 @@ function appHarness(): { app: EncoreApp; published: ServerEvent[]; rooms: RoomRe
 		playlists: new Playlists(db),
 		crates: new Crates(db),
 		searchLog: new SearchLog(db),
+		trackMatches: new TrackMatches(db),
 		lyricsReports: new LyricsReports(db),
 		needsYouSeen: new NeedsYouSeen(db),
 		signer: createSigner(),

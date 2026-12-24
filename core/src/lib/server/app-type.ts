@@ -24,6 +24,7 @@ import type { NightLog } from './nights/repository';
 import type { Playlists } from './playlists/repository';
 import type { Crates } from './crates/repository';
 import type { SearchLog } from './songs/search-log-repository';
+import type { TrackMatches } from './lists/track-matches-repository';
 import type { LyricsReports } from './songs/lyrics-reports-repository';
 import type { NeedsYouSeen } from './admin/needs-you-seen-repository';
 import type { Signer } from './signed-token';
@@ -65,6 +66,8 @@ export interface EncoreApp {
 	crates: Crates;
 	/** Settled song searches, for the search door's chips (D-36). */
 	searchLog: SearchLog;
+	/** What the outside-list matcher's lookups found, kept 30 days (#6103). */
+	trackMatches: TrackMatches;
 	/** Guests' lyrics reports and the admin's closes of them (A-12). */
 	lyricsReports: LyricsReports;
 	/** The Needs-you items the admin marked seen (D-46). */
