@@ -45,6 +45,7 @@ from encore_worker.domain.lyrics import (
     ttml,
     units,
 )
+from encore_worker.domain.lyrics.policy import Tier
 from encore_worker.domain.lyrics.report import Engine, TimingReport
 from encore_worker.host import log
 from encore_worker.steps import align_envelope
@@ -126,10 +127,17 @@ class AlignStepsImpl(TextSources, LineSyncEngine, WindowedEngine, RepairSteps):
             # Terminal knob: publish the text's own line timings rather than word timings — gated.
             return await self._time_line_sync(req)
 
+        asr, exps = req.text.tier is Tier.ASR, self._cfg.align_experiments
+        if why := units.untimed_decline(req.language, exps, timed=req.text.has_own_timings, transcript=asr):
+            await self._out.state(req.job.job_id, "align-global", 0, "declined", why, None)  # as with no row
+            return None
         emitter = getattr(self._a.aligner, "emissions", None)
-        if callable(emitter):
-            return await self._time_text_global(req)
-        return await self._time_text_windowed(req)
+        doc = await (self._time_text_global(req) if callable(emitter) else self._time_text_windowed(req))
+        timed = doc if isinstance(doc, TimedDoc) and req.text.has_own_timings else None
+        if timed and (left := units.off_sheet(req.language, exps, req.text.segments, timed.line_starts)):
+            await self._out.state(req.job.job_id, "align-global", 0, "declined", left, None)
+            return Refused(replace(timed.report, refused=left))  # a verdict: LINE_SYNC shifted thangfun
+        return doc
 
     async def _time_text_global(self, req: TimeRequest) -> TimedDoc | Refused | None:
         """Generate our own timings from TEXT ALONE, then reconcile every other measurement INTO them.

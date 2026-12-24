@@ -16,7 +16,7 @@ const TOAST = '[data-sonner-toast][data-removed="false"]';
 const ROWS = '[data-region="songs"] [data-line-row]';
 const G15_ROWS = '[data-screen="G-15"] [data-region="lists"] button';
 
-/** A new playlist `name` holding the demo songs `qs`, made through the API; their song ids, in order. */
+/** A new playlist `name` holding the demo songs `qs`, made through the API; its id and the song ids, in order. */
 async function playlist(world: World, page: Page, name: string, qs: string[]) {
 	const res = await page.request.post('/api/me/playlists', { data: { name } });
 	const id = ((await res.json()) as { data: { id: string } }).data.id;
@@ -30,7 +30,7 @@ async function playlist(world: World, page: Page, name: string, qs: string[]) {
 		});
 		expect(put.ok()).toBe(true);
 	}
-	return songIds;
+	return { id, songIds };
 }
 
 const order = (page: Page) => page.locator(`${ROWS} .open b`).allTextContents();
@@ -124,7 +124,12 @@ test('flow 13: a playlist → Add one song, Add all, move, remove with Undo, Ren
 	test.setTimeout(180_000);
 	const page = await world.openPhone('Priya');
 	await page.setViewportSize(PHONE);
-	const songIds = await playlist(world, page, 'Road trip', ['believin', 'caroline', 'bohemian', 'prayer']);
+	const { id: listId, songIds } = await playlist(world, page, 'Road trip', [
+		'believin',
+		'caroline',
+		'bohemian',
+		'prayer'
+	]);
 	const cmds = recordCmds(page);
 	await page.goto('/playlists');
 
@@ -141,10 +146,16 @@ test('flow 13: a playlist → Add one song, Add all, move, remove with Undo, Ren
 		await page.getByRole('button', { name: `More for ${titles[0]}` }).click();
 		await page.getByRole('menu').getByRole('menuitem', { name: 'Add to your songs' }).click();
 		await expect(page.locator(TOAST)).toContainText('Added', { timeout: 10_000 });
-		// The playlist keeps the order the songs went in, so the top row is the first song.
+		// The playlist keeps the order the songs went in, so the top row is the first song. The add names the playlist
+		// it came from, which then sorts first (NEW-07).
 		const adds = ops(cmds, 'line.add');
 		expect(adds).toHaveLength(1);
-		expect(adds[0].op).toEqual({ op: 'line.add', turnId: expect.stringMatching(UUID), songId: songIds[0] });
+		expect(adds[0].op).toEqual({
+			op: 'line.add',
+			turnId: expect.stringMatching(UUID),
+			songId: songIds[0],
+			playlistId: listId
+		});
 	});
 
 	await test.step('Add all → Add all sheet → Add the songs → they play on my turns', async () => {

@@ -60,6 +60,8 @@ SCRIPT_LANGUAGES: Mapping[str, tuple[str, ...]] = {
     "Telugu": ("te",),
     "Malayalam": ("ml",),
     "Georgian": ("ka",),
+    # No whisperx bundle: Thai aligns only through its `units.ROUTED` row, and declines without it (#6137).
+    "Thai": ("th",),
 }
 
 #: Languages whisperx tables a LATIN-script alignment model for, hand-copied because `domain/` may not import

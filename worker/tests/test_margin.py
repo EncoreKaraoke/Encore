@@ -246,6 +246,8 @@ def test_the_margin_floor_is_required_and_comes_off_the_bundles_own_row() -> Non
         # row's own comment). The two fitted non-Latin rows are nats on an unread scale too.
         ("HUBERT_ASR_XLARGE", "en"): None,
         ("MMS_FA", "zh"): None,
+        ("MMS_FA", "ko"): None,
+        ("MMS_FA", "th"): None,
         ("jonatasgrosman/wav2vec2-large-xlsr-53-japanese", "ja"): None,
     }
 
