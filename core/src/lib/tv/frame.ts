@@ -154,10 +154,10 @@ export function onFrame(fn: FrameFn, { fps, once = false }: FrameOptions = {}): 
 	};
 }
 
-/** TVS-28a/b: the one flourish layer a screen may run at a time (T-04: a cheer chip in flight, Get ready's brighten
- *  or the hype-meter's flare). A must-show flourish (the brighten) `take`s it, ending whatever holds it; a flourish
- *  that outranks a chip but yields to a must-show one (the flare) `take`s it with an `end`, and waits while
- *  `mustShow`; a chip `ask`s, and waits while another runs. Times are `performance.now()` ms. */
+/** TVS-28a/b: the one flourish layer a screen may run at a time (T-04: Get ready's brighten, the glow flicker). A
+ *  must-show flourish (the brighten) `take`s it, ending whatever holds it; a flourish that yields to a must-show one
+ *  `take`s it with an `end`, and waits while `mustShow`; the flicker `ask`s, and waits while another runs. Times are
+ *  `performance.now()` ms. */
 let flourishUntil = 0;
 let flourishEnd: (() => void) | null = null;
 export const flourish = {
@@ -197,30 +197,6 @@ export const flourish = {
 declare const __ENCORE_TV_FIXTURES__: boolean | undefined;
 if (typeof __ENCORE_TV_FIXTURES__ !== 'undefined' && __ENCORE_TV_FIXTURES__)
 	(globalThis as { encFlourish?: typeof flourish }).encFlourish = flourish;
-
-/** D-48 `dense-cheers`' second cheer slot (04 §12.1: "2 cheer slots"): the cheer lane's own, beside the screen's one
- *  flourish slot, so the fountain can fly two groups at once. Only the lane asks for it; no `take` ends it, and Get
- *  ready's brighten never waits for it (it takes the flourish slot, which is the lane's other one). */
-let laneUntil = 0;
-let laneEnd: (() => void) | null = null;
-export const laneSlot = {
-	ask(ms: number, end: () => void, now = performance.now()): boolean {
-		if (now < laneUntil) return false;
-		const was = laneEnd;
-		laneUntil = now + ms;
-		laneEnd = end;
-		was?.();
-		return true;
-	},
-	release(end: () => void): void {
-		if (laneEnd !== end) return;
-		laneEnd = null;
-		laneUntil = 0;
-	},
-	waitMs(now = performance.now()): number {
-		return Math.max(0, laneUntil - now);
-	}
-};
 
 /** The registry, read directly by unit tests (TV-36, TVS-34a): callbacks and whether a frame is due. A page's checks
  *  read the count from `FRAME_USERS_MARK`. */

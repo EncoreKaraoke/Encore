@@ -303,8 +303,10 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 	const reelStartedAt =
 		facts.payload?.reelStartedAt ??
 		(endedAt !== undefined && lastEnd !== undefined ? Math.max(endedAt, lastEnd) : endedAt);
+	const lastSong = last && room.songs.find((s) => s.id === last.songId);
 	const payload = scenePayload(sceneOf, input, {
 		...facts.payload,
+		...(last && lastSong && { last: { ...last, song: { title: lastSong.title, artist: lastSong.artist } } }),
 		...(reelStartedAt !== undefined && { reelStartedAt }),
 		...(makingShown && { making: makingShown }),
 		recap,

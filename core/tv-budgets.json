@@ -71,8 +71,6 @@
 	"extrasOn": {
 		"beat-visualizer": ["T-04"],
 		"glow-flicker": ["T-01", "T-02", "T-03", "T-04"],
-		"dense-cheers": ["T-04"],
-		"hype-meter": ["T-04"],
 		"phase-crossfade": ["T-02"]
 	}
 }

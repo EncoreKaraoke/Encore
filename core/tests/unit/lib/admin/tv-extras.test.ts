@@ -11,16 +11,10 @@ const AT = '2026-12-05T21:42:00.000Z';
 const NBSP = String.fromCharCode(0xa0);
 const off = (key: TvExtraState['key']): TvExtraState => ({ key, enabled: false, status: 'off' });
 
-test('a fresh box: five rows in catalogue order, every one Off with its own copy; music-video-bg is not a row', () => {
+test('a fresh box: three rows in catalogue order, every one Off with its own copy; unlisted extras are not rows', () => {
 	const state = TV_EXTRA_DEFS.filter((d) => d.listed).map((d) => off(d.key));
 	const rows = extraRows(withScreens({ defs: [...TV_EXTRA_DEFS], state }, []));
-	expect(rows.map((r) => r.key)).toEqual([
-		'beat-visualizer',
-		'glow-flicker',
-		'dense-cheers',
-		'hype-meter',
-		'phase-crossfade'
-	]);
+	expect(rows.map((r) => r.key)).toEqual(['beat-visualizer', 'glow-flicker', 'phase-crossfade']);
 	// No chip: the switch already says off.
 	for (const r of rows) expect([r.enabled, r.chip, r.autoOff]).toEqual([false, undefined, undefined]);
 	expect(rows[0]).toMatchObject({
@@ -74,9 +68,9 @@ test('A-25 §5 (DL-BLD-312): the footnote is the budget alone, with no "On since
 	const state: TvExtraState[] = [
 		{ key: 'beat-visualizer', enabled: true, status: 'on', onSince: AT },
 		{ key: 'glow-flicker', enabled: true, status: 'auto-off', autoOff, onSince: AT },
-		{ key: 'dense-cheers', enabled: true, status: 'on' },
-		off('hype-meter')
+		off('phase-crossfade')
 	];
 	const rows = extraRows(withScreens({ defs: [...TV_EXTRA_DEFS], state }, []), 'en-GB');
-	for (const r of rows.slice(0, 4)) expect(r.footnote).toBe(r.budget);
+	expect(rows).toHaveLength(3);
+	for (const r of rows) expect(r.footnote).toBe(r.budget);
 });

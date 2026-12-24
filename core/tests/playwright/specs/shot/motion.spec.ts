@@ -844,20 +844,19 @@ const SCENARIOS: Record<string, Make> = {
 	'tv-song-outro': tvHandoff('out'),
 	'tv-song-singer-change': tvHandoff('change'),
 
-	/** The new TV's cheer lane (T-04's CheerLayer) while two fans clap at once: one chip in flight up the lane, with
-	 *  the other clap on it as "+1" (TVS-24). A row about TIMING, so it also records
-	 *  at 6× CPU. No late-first-frame run: the flight is WAAPI (`node.animate`), which fires no `animationstart` for the
-	 *  real-time trace to time a first frame from. Each run opens its own TV on the same paused song. */
+	/** The new TV's header cheers (TvReacts, #6055) while two fans clap at once: the newest rises into the middle
+	 *  column, holds 2 s and settles to "<newest> +1" (AT-TV-13). A row about TIMING, so it also records at 6× CPU.
+	 *  Each run opens its own TV on the same paused song. */
 	'tv-reaction-lane': (browser, world, cleanup) => {
 		let star: Page | undefined;
 		let fans: Page[] = [];
 		let tv: BrowserContext | undefined;
 		cleanup(async () => tv?.close());
 		let lastBurst = 0;
-		const LANE = `${SCENE}[data-screen="T-04"] .lane`;
+		const LANE = '[data-tv-header] [data-slot="cheers"]';
 		return {
 			name: 'tv-reaction-lane',
-			what: 'New TV 1920x1080, song paused: two fans clap at once; one chip (icon, first name and "+1" for the other clap) rises up the cheer lane right of the lyrics and fades (WAAPI translateY and opacity, `cheer` × 1.6 = 1.44 s)',
+			what: 'New TV 1920x1080, song paused: two fans clap at once; the newest cheer (icon and first name) rises into the header\'s middle column, holds 2 s and settles to "<newest> +1"',
 			stepMs: 80,
 			scale: 0.5,
 			columns: 8,
@@ -875,7 +874,7 @@ const SCENARIOS: Record<string, Make> = {
 				tv = await browser.newContext({ ...opts, viewport: { width: 1920, height: 1080 }, baseURL: world.baseURL });
 				await tv.addCookies([world.tvCookie]);
 				const page = await openNewTv(tv, world);
-				await expect(page.locator(LANE)).toBeVisible({ timeout: 30_000 });
+				await expect(page.locator(LANE)).toBeAttached({ timeout: 30_000 });
 				// Held still: the 8 s demo song would end inside the runs. Paused again each run is a no-op.
 				await sendPlayerCommand(star, { cmd: 'pause' });
 				await page.mouse.move(1, 1);
@@ -886,14 +885,14 @@ const SCENARIOS: Record<string, Make> = {
 			trigger: async (page) => {
 				lastBurst = Date.now();
 				await Promise.all(fans.map((fan) => rawReact(fan)));
-				await page.locator(`${LANE} .chip.flight`).waitFor({ state: 'attached', timeout: 5_000 });
+				await page.locator(`${LANE} .cheer`).waitFor({ state: 'attached', timeout: 5_000 });
 			},
-			only: `${LANE} .chip.flight`,
-			// The lane, not a chip: each chip is gone when its flight ends, the lane stays.
+			only: `${LANE} .cheer`,
+			// The column, not a cheer: each cheer is replaced by the next, the column stays.
 			subject: LANE,
 			holdTimers: true,
 			realtime: {
-				each: `${LANE} .chip.flight`,
+				each: `${LANE} .cheer`,
 				windowMs: 7_000
 			}
 		};

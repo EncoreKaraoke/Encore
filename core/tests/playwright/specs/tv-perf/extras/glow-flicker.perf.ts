@@ -130,7 +130,7 @@ for (const rate of TV_RATES)
 			await page.addInitScript(recordSent);
 			await page.route('**/media/fixture/stage.wav', (r) => serveAudio(r, WAV));
 			await page.goto('/tv?ui=next&at=theo&extras=glow-flicker');
-			await expect(page.locator('main.scene[data-screen="T-04"] .lane')).toBeVisible();
+			await expect(page.locator('main.scene[data-screen="T-04"] [data-tv-header]')).toBeVisible();
 			await resumeStageAudio(page);
 			await page.evaluate(() => document.fonts.ready);
 			const state = 'T-04 theo + glow-flicker';

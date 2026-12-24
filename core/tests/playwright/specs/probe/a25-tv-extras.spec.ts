@@ -19,8 +19,8 @@ import { splitDots } from '$lib/copy/sep';
 const k = t.admin.tvExtras;
 const SHOTS = process.env.ADMIN_SHOTS;
 const PHONE = { width: 390, height: 844 };
-const LISTED = ['beat-visualizer', 'glow-flicker', 'dense-cheers', 'hype-meter', 'phase-crossfade'];
-const LABELS = ['Beat visualizer', 'Glow flicker', 'Dense cheers', 'Hype meter', 'Phase crossfade'];
+const LISTED = ['beat-visualizer', 'glow-flicker', 'phase-crossfade'];
+const LABELS = ['Beat visualizer', 'Glow flicker', 'Phase crossfade'];
 
 async function admin(world: World, browser: Browser, viewport = PHONE): Promise<Page> {
 	const context = await browser.newContext({ baseURL: world.baseURL, viewport });
@@ -51,7 +51,7 @@ test('A-25-AT-01, AT-06: five rows in catalogue order, every one Off; no music v
 }) => {
 	const page = await admin(world, browser);
 	await page.goto('/admin/tv-extras');
-	await expect(page.getByRole('switch')).toHaveCount(5);
+	await expect(page.getByRole('switch')).toHaveCount(LISTED.length);
 	const names = await page.getByRole('switch').evaluateAll((els) => els.map((e) => e.textContent ?? ''));
 	LABELS.forEach((label, i) => expect(names[i]).toContain(label));
 	for (const label of LABELS) {
@@ -108,7 +108,7 @@ test('A-25-AT-07: a PUT of the unlisted key is 403 forbidden, and the page still
 	expect(res.status()).toBe(403);
 	expect(((await res.json()) as { code: string }).code).toBe('forbidden');
 	await page.goto('/admin/tv-extras');
-	await expect(page.getByRole('switch')).toHaveCount(5);
+	await expect(page.getByRole('switch')).toHaveCount(LISTED.length);
 });
 
 test('A-25-AT-08: offline, every switch is off with the reason, nothing is sent; back online they work', async ({
@@ -118,7 +118,7 @@ test('A-25-AT-08: offline, every switch is off with the reason, nothing is sent;
 	const page = await admin(world, browser);
 	const sent = puts(page);
 	await page.goto('/admin/tv-extras');
-	await expect(page.getByRole('switch')).toHaveCount(5);
+	await expect(page.getByRole('switch')).toHaveCount(LISTED.length);
 	await page.context().setOffline(true);
 	// The banner's title: lean, each control's reason is the same word.
 	await expect(

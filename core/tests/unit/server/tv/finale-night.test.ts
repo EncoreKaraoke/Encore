@@ -45,7 +45,12 @@ test('#5354: T-02 says "Nice one" for the turn that just left the stage, its sin
 	};
 	const tv = buildTvSnapshot(r, facts({ payload: { last } }));
 	expect(tv.scene).toBe('lobby');
-	expect(tv.scenePayload).toEqual({ scene: 'lobby', last });
+	// #6055: with its song, for Between's Nice one.
+	const song = r.songs[0]!;
+	expect(tv.scenePayload).toEqual({
+		scene: 'lobby',
+		last: { ...last, song: { title: song.title, artist: song.artist } }
+	});
 	expect(tv.people.kai).toMatchObject({ firstName: 'Kai' });
 	expect(tv.ticker.find((x) => x.key === 'last')).toMatchObject({ songId: last.songId });
 });

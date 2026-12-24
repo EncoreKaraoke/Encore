@@ -34,7 +34,7 @@ test('mid-song at the defaults: the thread, the code alone, Get ready kept back 
 		await expect(header.locator('[data-slot="anchor"] svg')).toHaveCount(0);
 		await expect(header).toHaveAttribute('data-word', 'singing');
 		await expect(header.locator('[data-then]')).toHaveCount(0);
-		await expect(page.locator(`${STAGE} .lane .foot`)).toHaveCount(1);
+		await expect(header.locator('[data-tv-reacts]')).toHaveCount(1);
 		// The last 20 s: Get ready and the next singer.
 		await page.request.post('/api/dev/fixture', { data: { at: 'theo', state: 'T-04/soon' } });
 		await expect(header).toHaveAttribute('data-word', 'getReady');

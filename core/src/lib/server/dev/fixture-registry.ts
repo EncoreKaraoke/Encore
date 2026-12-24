@@ -283,6 +283,10 @@ export const STATES = {
 	'T-02/open-wide': 'T-02/open-wide',
 	'T-02/join': 'T-02/join',
 	'T-02/held': 'T-02/held',
+	/** #6055 (AT-TV-07): the song just ended with 23 cheers, or with 312 (the big burst); the other T-02 states' song
+	 *  ended a minute ago, so they open on the line, not on Nice one. */
+	'T-02/cheers': 'T-02/cheers',
+	'T-02/cheers-big': 'T-02/cheers-big',
 	/** T-02 (#2853, the prototype's `#T-02/empty`, `/notice`, `/nospace`): nobody in the line (Up for grabs); Alex just
 	 *  took host and locked Skip, both notices up; the box nearly out of space. */
 	'T-02/empty': 'T-02/empty',

@@ -3549,7 +3549,7 @@ and its `?ui=next` reroute, with no redirect). Its page renders `src/lib/tv/TvAp
   `preventDefault()`), and a screen with no control has no focusable element (TVS-33). The ring is
   `0.1875rem solid var(--enc-color-accent-focus-tv)` with the same offset, in rem so it scales with the root
   (DL-BLD-70).
-- shortcut: the T- screens, the band, the cheer lane and the host chip mount in the frame as their tasks land; the
+- shortcut: the T- screens, the band and the host chip mount in the frame as their tasks land; the
   page's sound is unknown until the audio clock (ENC-TVF-004).
 
 ### T-02 Between (ENC-NGTV-002, #6052)
@@ -3832,37 +3832,18 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   a quiet stage a third, its 10 fps clock check).
 - **T-04 shows only the song (DL-OWN-24):** the top band is the singer and the title, no artist; the bottom band has
   no time text, Up next only in the last 20 s (D-44 `next: 'end'`, the default), and the join mark is the code alone.
-- **Cheer lane (DL-BLD-51):** `CheerLayer`, 150 px right of the lyrics (which are 698 wide), always present, a static
-  foot icon. The top band no longer has a cheer pill. The TV snapshot's `cheers` (D-06) feeds it: `stage/cheerQueue.ts`
-  keeps the bursts not yet shown (8 at most, TVS-24; the ones the screen first painted with are history, so a reload
-  floats none), and the lane floats one chip at a time, reaction icon and first name, over 1.44 s, the next carrying
-  the ones that waited as "+N". Late at night, or with `cheers` off on screen, no chips.
-- **`hype-meter` (D-48, ENC-TVX-105):** with the extra on, the lane carries `tv/extras/hype-meter/` (loaded only then,
-  see TV extras below): a thin meter on its inner edge, each new cheer adding 1/12 and the level falling back over
-  ~4 s (`level.ts`), its `scaleY` step-written by a 4 fps `frame.ts` callback (no animation, no layer of its own);
-  and, once the meter has been full, "The room loves this!" (`tv.cheer.peak`) at the top of the lane, `scale` +
-  `opacity` over 1.5 s on a solid plate, then not again for 20 s. The flare takes the flourish slot, so a chip waits;
-  under reduced motion it just appears. Tests: `tests/playwright/specs/tv/hype-meter.spec.ts`,
-  `tests/unit/lib/tv/hype-meter.test.ts`, `tests/playwright/specs/tv-perf/extras/hype-meter.perf.ts`.
-- **`dense-cheers` (D-48, ENC-TVX-103):** with the extra on (and motion allowed), the lane's one chip in flight is
-  replaced by the fountain in `tv/extras/dense-cheers/` (loaded only then). It flies up to 6 chips in at most 2 groups.
-  Each group is one element carrying up to 4 chips (`stage/CheerChip.svelte`, the same plate as the base chip) and
-  rises as one piece, `transform` + `opacity`, linear, 1.44 s. A group leaves once the last has cleared its own height
-  (`fountain.ts`); with no cheer slot left, what still waits rides on the last chip as "+N". A group holds one of the
-  lane's two cheer slots: the flourish slot (which Get ready's brighten or the hype-meter's flare may take, ending
-  that group) or `frame.ts`'s `laneSlot`, the lane's own, which no brighten waits for. Under reduced motion and late
-  at night the lane is as base. With `hype-meter` also on: ≤ 5 layers, ≤ 6 animations, ≤ 2 cheer slots, the flare
-  taking one. Tests: `tests/playwright/specs/tv/dense-cheers.spec.ts`, the "with dense-cheers" case in
-  `hype-meter.spec.ts`, `tests/unit/lib/tv/dense-cheers.test.ts`, `tests/playwright/specs/tv-perf/extras/dense-cheers.perf.ts`.
+- **Cheers (NEW-08, #6055):** the next-gen header's middle column (`tv/reacts/TvReacts.svelte`), not a lane: the
+  lyrics take the whole width. The old cheer lane (`CheerLayer`, `CheerChip`, `cheerQueue`) and the two D-48 extras
+  that drew on it, `hype-meter` and `dense-cheers`, are gone (cheers.md §2). Both keys stay in the catalogue, unlisted,
+  so a stored switch still reads.
 - **`glow-flicker` (D-48, ENC-TVX-102, #3073):** with the extra on (and motion allowed), the top band's lit ring (the
   singer's `TvChip`, in `[data-band-chip]`) flickers once as the band mounts, the extra's 1.2 s opacity steps
-  (`tv/glow-flicker.ts`). T-04 is at its 4 layers, so it takes the flourish slot (TVS-28c): a cheer already in flight
-  keeps it lit and still, and chips wait behind it. Off, it is lit and still at full strength. Tests: the T-04 cases
-  in `tests/playwright/specs/tv/glow-flicker.spec.ts`, and T-04's in `tv-perf/extras/glow-flicker.perf.ts`.
-- **One flourish at a time (TVS-28a/b):** `frame.ts`'s `flourish` slot. Get ready's brighten takes it (ending a chip in
-  flight); a chip asks for it and waits while another holds it. `dense-cheers` adds the lane's second slot. Under
-  reduced motion (the media query or `data-motion="reduce"`) Get ready swaps at once with no brighten (#4757) and
-  doesn't take the slot, so a chip never waits on it.
+  (`tv/glow-flicker.ts`). T-04 is at its 4 layers, so it takes the flourish slot (TVS-28c) and waits while another
+  holds it. Off, it is lit and still at full strength. Tests: the T-04 cases in
+  `tests/playwright/specs/tv/glow-flicker.spec.ts`, and T-04's in `tv-perf/extras/glow-flicker.perf.ts`.
+- **One flourish at a time (TVS-28a/b):** `frame.ts`'s `flourish` slot. Get ready's brighten takes it (ending the
+  flicker); the flicker asks for it and waits while another holds it. Under reduced motion (the media query or
+  `data-motion="reduce"`) Get ready swaps at once with no brighten (#4757) and doesn't take the slot.
 - **On screen (D-44 `tvOnScreen`, #2558):** read from `room.settings` (snapshot and `room.patch`), applied at once.
   `progress` off drops the track; `next` is `always`, `off` (no slot) or `end`, which keeps the slot's box hidden until
   the last 20 s; `cheers` off empties the lane but keeps its box. The join mark is `joinShow` (`src/lib/tv/on-screen.ts`):
@@ -3887,7 +3868,7 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   lyrics, and first lyric-ready: a warm second load's `enc:first-lyric` mark, which the engine sets once a page as
   its first lit wipe plays, under 1.5 s, TVS-44), `tests/playwright/specs/tv/t04-audio.spec.ts` (the audio is real: decoded bytes climb, not silent, 440 Hz
   in key and two semitones up at +2 at the same tempo, a stall recovers), `tests/playwright/specs/tv-perf/t04.perf.ts`
-  (the §8 traces at both rates), `tests/unit/lib/tv/t04.test.ts` and `tests/unit/lib/tv/cheer-queue.test.ts`.
+  (the §8 traces at both rates), `tests/unit/lib/tv/t04.test.ts`.
 
 ### The TV's server clock (#2771)
 
@@ -4108,8 +4089,7 @@ The T-09 phase card is gone (#6052): a phase change shows on whatever screen is 
     (`extras-guard.svelte.ts`), at once and quietly (no toast, band or notice), and sends `tv:extra-off` with the
     numbers. A burst extra (`glow-flicker`'s flicker, `phase-crossfade`'s fade) is blamed only while it draws
     (`drawing()`): a slow frame between bursts is the screen's, not the extra's (T-04's row change, #4345), and turning
-    it off then saves nothing, so the verdict is spent and nothing goes off; a mounted extra (`beat-visualizer`,
-    `hype-meter`, `dense-cheers`) is blamed while it is on, drawing or not. The guard skips the first `SETTLE_MS` (2 s) after it arms, and it re-arms on every screen change (#3555),
+    it off then saves nothing, so the verdict is spent and nothing goes off; a mounted extra (`beat-visualizer`) is blamed while it is on, drawing or not. The guard skips the first `SETTLE_MS` (2 s) after it arms, and it re-arms on every screen change (#3555),
     so the page's own load, or a screen mounting an extra (T-04's canvas and media), is not counted. Screens read an extra through `extraOn`; one the box turns on again (after the server
     said off) is tried again, and a reload (`fresh=1`) tries them all. Tests:
     `tests/playwright/specs/tv/extras-auto-off.spec.ts`, the auto-off and on-from-the-start cases in `tv-extras.spec.ts`,

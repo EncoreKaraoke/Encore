@@ -1,7 +1,7 @@
 // TVS-28b: the one flourish slot. Get ready's brighten is must-show; the hype-meter's flare outranks a chip and yields
 // to the brighten; a chip waits for both.
 import { expect, test } from 'bun:test';
-import { flourish, laneSlot } from '$lib/tv/frame';
+import { flourish } from '$lib/tv/frame';
 
 test('the flare ends a chip in flight; the chip waits while the flare runs', () => {
 	let chipEnded = false;
@@ -31,10 +31,10 @@ test('a flare that finishes releases the slot; a stale release does nothing', ()
 	expect(flourish.waitMs(20_100)).toBe(0);
 });
 
-// The flare took the slot on a frame's clock and ends on its own timer, which can fire after the slot is up: the
-// fountain's next group then flew beside it, 3 in the lane's 2 cheer slots (hype-meter.spec.ts's dense-cheers flake).
-test('a holder whose time is up is ended when the next asks, in either slot (#4288)', () => {
-	for (const slot of [flourish, laneSlot]) {
+// A holder that took the slot on a frame's clock ends on its own timer, which can fire after the slot is up, so two
+// once showed for one slot (#4288).
+test('a holder whose time is up is ended when the next asks (#4288)', () => {
+	for (const slot of [flourish]) {
 		let ended = 0;
 		const first = () => void ended++;
 		const next = () => {};

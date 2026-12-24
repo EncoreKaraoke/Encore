@@ -16,6 +16,8 @@ test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
 const STAGE = 'main.scene[data-screen="T-04"]';
 const HEADER = `${STAGE} [data-tv-header]`;
+/** A cheer in the header's middle column (TvReacts, #6055). */
+const CHEER = `${HEADER} [data-slot="cheers"] .cheer`;
 const cur = (page: Page) => page.locator(`${STAGE} .ly[data-role="cur"]:not(.instrumental)`);
 
 /** A paused fill holds still where the song stopped (#3800): an inline scaleX in [0, 1), the same a moment later.
@@ -89,7 +91,7 @@ const box = (page: Page, sel: string) =>
 			return { l: Math.round(r.left), t: Math.round(r.top), r: Math.round(r.right), b: Math.round(r.bottom) };
 		});
 
-test('T-04-AT-01: at theo the bands, the lane and the rows sit where the layout says', async ({ browser, world }) => {
+test('T-04-AT-01: at theo the header and the rows sit where the layout says', async ({ browser, world }) => {
 	const { ctx, page } = await open(browser, world.baseURL, 'at=theo');
 	try {
 		await expect(cur(page)).toBeVisible();
@@ -110,10 +112,9 @@ test('T-04-AT-01: at theo the bands, the lane and the rows sit where the layout 
 		await expect(page.locator(`${HEADER} [data-song-meta] .ti`)).toBeVisible();
 		await expect(page.locator(`${STAGE} footer`)).toHaveCount(0);
 		expect((await box(page, `${STAGE} .lyrics`)).t, 'the lyrics start under the header').toBeGreaterThan(top.b);
-		const lane = await box(page, `${STAGE} .lane`);
-		expect([lane.l, lane.r]).toEqual([762, 912]);
+		// #6055: no cheer lane; the lyric box is the safe frame's whole width (tv.md §4).
 		const lyrics = await box(page, `${STAGE} .lyrics`);
-		expect(lyrics.r - lyrics.l).toBe(698);
+		expect([lyrics.l, lyrics.r]).toEqual([48, 912]);
 		expect(await cur(page).evaluate((el) => getComputedStyle(el).fontSize)).toBe('48px');
 		const dim = page.locator(`${STAGE} .ly[data-role="next"]`);
 		expect(await dim.evaluate((el) => getComputedStyle(el).fontSize)).toBe('32px');
@@ -162,10 +163,7 @@ test('T-04-AT-02: every state, crowd and host fits; the lyric lines always show'
 	}
 });
 
-test('T-04-AT-03: a line over 38 characters is two rows; the lane shows its static foot', async ({
-	browser,
-	world
-}) => {
+test('T-04-AT-03: a line over 38 characters is two rows', async ({ browser, world }) => {
 	const { ctx, page } = await open(browser, world.baseURL, 'at=theo');
 	try {
 		// #3590: the first line (37 characters) is one row; the next (39) is two. No fixture line is over two rows'
@@ -176,8 +174,6 @@ test('T-04-AT-03: a line over 38 characters is two rows; the lane shows its stat
 			.locator(`${STAGE} .ly`)
 			.evaluateAll((ps) => ps.map((p) => p.querySelectorAll('.row').length));
 		expect(rows.every((n) => n >= 1 && n <= 2)).toBe(true);
-		await expect(page.locator(`${STAGE} .lane .foot svg`)).toHaveCount(1);
-		expect(await page.locator(`${STAGE} .lane`).evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
 	} finally {
 		await ctx.close();
 	}
@@ -383,7 +379,7 @@ test('T-04: no host or lock chip in the header; the anchor follows D-44 qr and c
 	}
 });
 
-test('T-04-AT-06: a cheer wave rises one chip at a time, the rest as +N; the lyrics never move', async ({
+test('T-04-AT-06: a cheer wave shows one cheer at a time in the header; the lyrics never move', async ({
 	browser,
 	world
 }) => {
@@ -393,33 +389,25 @@ test('T-04-AT-06: a cheer wave rises one chip at a time, the rest as +N; the lyr
 	try {
 		await expect(cur(page)).toBeVisible();
 		const lyrics = await box(page, `${STAGE} .lyrics`);
-		const seen = await page.evaluate(async () => {
-			const lane = document.querySelector('[data-screen="T-04"] .lane')!;
-			let most = 0;
-			let elements = 0;
-			const more = new Set<string>();
+		const most = await page.evaluate(async (q) => {
+			let n = 0;
 			const end = performance.now() + 5_000;
 			while (performance.now() < end) {
-				const chips = lane.querySelectorAll('.chip');
-				elements = Math.max(elements, chips.length);
-				most = Math.max(most, lane.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length);
-				for (const m of lane.querySelectorAll('.chip .more')) more.add(m.textContent ?? '');
+				n = Math.max(n, document.querySelectorAll(q).length);
 				await new Promise((r) => setTimeout(r, 100));
 			}
-			return { most, elements, more: [...more] };
-		});
-		expect(seen.most, 'one chip in flight at base').toBeLessThanOrEqual(1);
-		expect(seen.elements, 'reaction elements').toBeLessThanOrEqual(1);
-		// A wave merges: a chip carries the cheers that waited as "+N", N at most the buffer's 7 others.
-		expect(seen.more.length).toBeGreaterThan(0);
-		expect(seen.more.every((m) => /^\+[1-7]$/.test(m))).toBe(true);
+			return n;
+		}, CHEER);
+		expect(most, 'cheers in the header at once').toBe(1);
 		expect(await box(page, `${STAGE} .lyrics`)).toEqual(lyrics);
-		// The flight is transform and opacity only, and every chip animation is finite.
-		const props = await page.evaluate(() =>
-			document
-				.querySelector('[data-screen="T-04"] .lane')!
-				.getAnimations({ subtree: true })
-				.flatMap((a) => (a.effect as KeyframeEffect).getKeyframes().flatMap((k) => Object.keys(k)))
+		// The rise is transform and opacity only.
+		const props = await page.evaluate(
+			(q) =>
+				document
+					.querySelector(q)!
+					.getAnimations({ subtree: true })
+					.flatMap((a) => (a.effect as KeyframeEffect).getKeyframes().flatMap((k) => Object.keys(k))),
+			`${HEADER} [data-slot="cheers"]`
 		);
 		expect(
 			props.filter((p) => !['offset', 'computedOffset', 'easing', 'composite', 'transform', 'opacity'].includes(p))
@@ -429,39 +417,18 @@ test('T-04-AT-06: a cheer wave rises one chip at a time, the rest as +N; the lyr
 	}
 });
 
-test('T-04-AT-06 (a): with no cheers the lane is still there, at 762 → 912 with its foot; the lyrics are 698 wide', async ({
-	browser,
-	world
-}) => {
-	const { ctx, page } = await open(browser, world.baseURL, 'at=theo&reactions=0');
-	try {
-		await expect(cur(page)).toBeVisible();
-		const lane = await box(page, `${STAGE} .lane`);
-		expect([lane.l, lane.r]).toEqual([762, 912]);
-		await expect(page.locator(`${STAGE} .lane .foot svg`)).toHaveCount(1);
-		await expect(page.locator(`${STAGE} .lane .chip`)).toHaveCount(0);
-		const lyrics = await box(page, `${STAGE} .lyrics`);
-		expect(lyrics.r - lyrics.l).toBe(698);
-	} finally {
-		await ctx.close();
-	}
-});
-
-// UI-TENETS: reduced motion, the system's or this device's own (`enc-device`), cuts the motion: the chip appears and
-// goes as a static update, with no rise and no fade (T-04 §8, #5006).
+// UI-TENETS: reduced motion, the system's or this device's own (`enc-device`), cuts the motion: the header's cheer
+// appears and goes as a static update, with no rise (T-04 §8, #5006).
 for (const source of ['system', 'device'] as const)
-	test(`T-04 reduced motion (${source}): a cheer chip appears with no motion`, async ({ browser, world }) => {
+	test(`T-04 reduced motion (${source}): a cheer appears with no motion`, async ({ browser, world }) => {
 		const device = source === 'device' ? { v: 1, reduceMotion: true } : undefined;
 		const { ctx, page } = await open(browser, world.baseURL, 'at=theo&reactions=30', device);
 		try {
 			if (source === 'system') await page.emulateMedia({ reducedMotion: 'reduce' });
 			await expect(cur(page)).toBeVisible();
-			const chip = page.locator(`${STAGE} .lane .flight`).first();
-			await expect(chip).toBeVisible({ timeout: 10_000 });
-			expect(await chip.evaluate((el) => el.getAnimations().length), 'the chip animates').toBe(0);
-			// It still goes after the flight's time (the next one, 30 a second, takes its place).
-			const shown = await chip.elementHandle();
-			await expect.poll(() => shown!.evaluate((el) => el.isConnected), { timeout: 5_000 }).toBe(false);
+			const cheer = page.locator(CHEER).first();
+			await expect(cheer).toBeVisible({ timeout: 10_000 });
+			expect(await cheer.evaluate((el) => el.getAnimations().length), 'the cheer animates').toBe(0);
 		} finally {
 			await ctx.close();
 		}
@@ -553,18 +520,6 @@ test('T-04-AT-13: a warm second load paints and starts the first lit wipe in und
 			timeout: 5_000
 		});
 		expect(await ms.jsonValue()).toBeLessThan(1_500);
-	} finally {
-		await ctx.close();
-	}
-});
-
-test('T-04 late at night: the lane keeps its foot and floats no chips', async ({ browser, world }) => {
-	const { ctx, page } = await open(browser, world.baseURL, 'at=theo&reactions=30&phase=late');
-	try {
-		await expect(cur(page)).toBeVisible();
-		await page.waitForTimeout(2_500);
-		await expect(page.locator(`${STAGE} .lane .chip`)).toHaveCount(0);
-		await expect(page.locator(`${STAGE} .lane .foot svg`)).toHaveCount(1);
 	} finally {
 		await ctx.close();
 	}

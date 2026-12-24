@@ -7,7 +7,7 @@ import { slotColour } from '$lib/components/enc/singer/singer';
 export type Moment =
 	| { kind: 'open-mic' }
 	| { kind: 'up-next' }
-	| { kind: 'nice-one'; who: PersonView; partner?: PersonView; song: Pick<SongView, 'title' | 'artist'> }
+	| { kind: 'nice-one'; who: PersonView; partner?: PersonView; song?: Pick<SongView, 'title' | 'artist'> }
 	| {
 			kind: 'singing';
 			who: PersonView;

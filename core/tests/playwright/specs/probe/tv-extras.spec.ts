@@ -33,7 +33,7 @@ async function play(phone: Page, baseURL: string) {
 	await expect.poll(async () => (await serverPlayback(baseURL)).state.isPlaying).toBe(true);
 }
 /** The other built extras off by name, whatever the catalogue's defaults (TV-67): TV-66 turns off one at a time. */
-const OTHERS = ['dense-cheers', 'hype-meter', 'phase-crossfade'];
+const OTHERS = ['phase-crossfade'];
 
 test.describe('a real room', () => {
 	test("the admin's switch loads the extra within one delta, no reload; off takes it away; off is never fetched", async ({
@@ -193,7 +193,7 @@ test.describe('a fixture build', () => {
 			await expect(tv.locator(STAGE)).toBeVisible();
 			await expect
 				.poll(() => maps.at(-1), { message: "the fixture TV's snapshot extras" })
-				.toMatchObject({ 'beat-visualizer': true, 'dense-cheers': false });
+				.toMatchObject({ 'beat-visualizer': true, 'phase-crossfade': false });
 			// The box's own switches never moved.
 			const admin = await world.openPhone('Sam');
 			await world.becomeHost(admin);

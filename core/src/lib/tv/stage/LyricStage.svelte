@@ -6,7 +6,7 @@
 	import { t } from '$lib/copy/en-tv';
 	import { mmss } from '$lib/copy/format';
 	import Music from '$lib/components/enc/icons/Music.svelte';
-	import type { Phase, ReactionBurst, RoomControl, TvLyricsSettings, TvOnScreenSettings } from '$lib/party/tv-view';
+	import type { Phase, RoomControl, TvLyricsSettings, TvOnScreenSettings } from '$lib/party/tv-view';
 	import type { NowView, PersonView, TvNoticeView, TvTurnView } from '$lib/party/types';
 	import BottomBand from './BottomBand.svelte';
 	import LyricRow from './LyricRow.svelte';
@@ -14,7 +14,6 @@
 	import { holdWhilePaused, retime, topNotices as topNoticesOf } from './pausedNotices';
 	import type { BuiltLine, StageRoom } from './types';
 	import type { LyricsEngine, SongClock } from './lyricsEngine';
-	import CheerLayer from './CheerLayer.svelte';
 	import { ON_SCREEN_DEFAULT } from '../on-screen';
 	import { LYRICS_DEFAULT, lookStyle, shownLines } from './lyric-look';
 	import StageViz from './StageViz.svelte';
@@ -44,7 +43,6 @@
 		clock = null,
 		segment = '',
 		onScreen = ON_SCREEN_DEFAULT,
-		cheers,
 		look = LYRICS_DEFAULT,
 		viz = null,
 		reading = true,
@@ -77,15 +75,6 @@
 		segment?: string;
 		/** D-44's `tvOnScreen` (the room's `settings`), applied at once. */
 		onScreen?: TvOnScreenSettings;
-		/** T-04's cheer lane: the song's newest bursts and the first names they point at (D-06). */
-		cheers?: {
-			recent: readonly ReactionBurst[];
-			names: Readonly<Record<string, { firstName: string }>>;
-			/** D-48 `hype-meter` on: the lane's meter and flare. */
-			hype?: boolean;
-			/** D-48 `dense-cheers` on: the lane's cheer fountain. */
-			dense?: boolean;
-		};
 		/** D-44's `tvLyrics` as the screen applies it: T04Stage hands a change on from the next lyric line. */
 		look?: TvLyricsSettings;
 		/** D-44 `tvBehind: 'viz'`: the band behind the lyrics, live with the box's `beat-visualizer` extra (D-48). */
@@ -99,9 +88,8 @@
 		host?: PersonView | null;
 		locks?: RoomControl[];
 		/** ENC-NGTV-004: the next-gen header (TvHeader) in the top band's place. With it the stage is the header and the
-		    lyric box alone: no bottom band and no cheer lane (the header's middle column has the cheers), and a duet's
-		    rows are marked by shape. Without it, T-04 as shipped. It is handed the room notices the top band would show.
-		    Interim until #6055: with `cheers` given, the cheer lane stays beside the lyrics. */
+		    lyric box alone: no bottom band (the header's middle column has the cheers), and a duet's rows are marked by
+		    shape. Without it, T-04 as shipped. It is handed the room notices the top band would show. */
 		band?: Snippet<[readonly TvNoticeView[], (up: boolean) => void]>;
 		/** With `band`: how long a duet's key shows above the lyrics as the turn starts (tv.md §4, ~3 s); 0, none. */
 		duetKeyMs?: number;
@@ -125,7 +113,6 @@
 
 	const words = $derived(variant === 'words');
 	const nextGen = $derived(!!band && !words);
-	const lane = $derived(!words && (!nextGen || !!cheers));
 	const instrumental = $derived(now.state === 'instrumental');
 	const paused = $derived(now.state === 'paused');
 	const beatMs = $derived(beatMsOf(now.beat?.bpm));
@@ -167,7 +154,7 @@
 	const bar = $derived(readings && translate && !instrumental ? lines?.[current]?.english : undefined);
 	// #5492, T-04 §8 (DL-BLD-200): the reading fills with the words as the lit line's second wipe pair, only while no
 	// extra is live on the stage; with one, its layer budget is spent and the reading stays still.
-	const fillReading = $derived(readings && !cheers?.hype && !cheers?.dense && !viz?.live && !flicker);
+	const fillReading = $derived(readings && !viz?.live && !flicker);
 	const time = $derived(mmss(instrumentalSec));
 	const instrumentalText = $derived(t.tv.t04.instrumental(instrumentalSec));
 
@@ -314,7 +301,6 @@
 	data-variant={variant}
 	data-state={now.state}
 	data-next={nextGen ? '' : undefined}
-	data-lane={lane ? '' : undefined}
 	style={lookStyle(look)}
 >
 	{#if band && !words}
@@ -375,17 +361,6 @@
 		{#if nextGen && keyUp && now.partner}
 			<div class="above"><TvKeyStrip singer={now.singer} partner={now.partner} /></div>
 		{/if}
-		{#if lane}
-			<CheerLayer
-				on={onScreen.cheers}
-				recent={cheers?.recent}
-				names={cheers?.names}
-				phase={phase}
-				turnId={now.turnId}
-				hype={cheers?.hype}
-				dense={cheers?.dense}
-			/>
-		{/if}
 	</div>
 	{#if !words && !nextGen}
 		<BottomBand
@@ -431,26 +406,21 @@
 	.stage[data-variant='words'] {
 		grid-template-rows: minmax(0, 1fr);
 	}
-	/* The lyrics and the cheer lane (DL-BLD-51): 864 less the 150 lane and its 16 gap leaves the lyrics 698. */
+	/* The lyrics, the whole width (#6055: the cheers are the header's). */
 	.middle {
 		grid-row: 2;
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) 9.375rem;
+		grid-template-columns: minmax(0, 1fr);
 		grid-template-rows: minmax(0, 1fr) auto;
-		column-gap: var(--enc-space-base);
 		min-block-size: 0;
 	}
 	[data-variant='words'] .middle {
 		grid-row: 1;
-		grid-template-columns: minmax(0, 1fr);
 	}
 	/* ENC-NGTV-004: the next-gen header and the lyric box, the whole width (tv.md §4 Singing). The box keeps its rect in
 	   every header state and with the duet key up: the key sits over its top edge (AT-TV-11, AT-TV-12). */
 	.stage[data-next] {
 		grid-template-rows: auto minmax(0, 1fr);
-	}
-	[data-next]:not([data-lane]) .middle {
-		grid-template-columns: minmax(0, 1fr);
 	}
 	.above {
 		position: absolute;
@@ -458,13 +428,10 @@
 		inset-inline-start: 0;
 		z-index: 2;
 	}
-	/* The English bar (proposal 49) takes a row under the lyrics; the lane keeps the whole height beside both. */
+	/* The English bar (proposal 49) takes a row under the lyrics. */
 	.lyrics {
 		grid-row: 1;
 		grid-column: 1;
-	}
-	.middle > :global(.lane) {
-		grid-row: 1 / -1;
 	}
 	.english {
 		grid-row: 2;
@@ -485,16 +452,12 @@
 		justify-self: center;
 		text-align: center;
 	}
-	/* Painted last, above the lane and the bands: nothing is painted after the running wipe, so the compositor
-	   promotes nothing else for overlap (T-04 §8, ≤ 4 layers). */
+	/* Painted last, above the bands: nothing is painted after the running wipe, so the compositor promotes nothing
+	   else for overlap (T-04 §8, ≤ 4 layers). */
 	.middle,
 	.lyrics {
 		position: relative;
 		z-index: 1;
-	}
-	/* The cheer lane paints last of all: its one chip in flight (TVS-28b's flourish) then promotes nothing after it. */
-	.middle > :global(.lane) {
-		z-index: 2;
 	}
 	.lyrics {
 		display: grid;

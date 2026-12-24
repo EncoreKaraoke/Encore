@@ -139,9 +139,9 @@ test('ENC-TVP-002: nightly records every T- state with the budgets off', () => {
 		if (['T-09', 'T-10', 'T-11'].includes(id)) expect(spec).not.toContain(`id: '${id}'`);
 		else expect(spec).toContain(`id: '${id}'`);
 	}
-	// The five extras' legs are recorded there too, each through extraLeg, so none fails on a budget alone.
+	// The listed extras' legs are recorded there too, each through extraLeg, so none fails on a budget alone.
 	expect(script.split(' ')).toContain('extras/');
-	for (const key of ['beat-visualizer', 'glow-flicker', 'dense-cheers', 'hype-meter', 'phase-crossfade']) {
+	for (const key of ['beat-visualizer', 'glow-flicker', 'phase-crossfade']) {
 		const extra = read(`tests/playwright/specs/tv-perf/extras/${key}.perf.ts`);
 		expect(extra, key).toContain('extraLeg(testInfo, ');
 		expect(extra, key).not.toMatch(/toBeLessThanOrEqual\(BUDGET\.heapMb\)|\.toEqual\(\[\]\)/);

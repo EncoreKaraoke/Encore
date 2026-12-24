@@ -6,7 +6,6 @@ import LyricStage from '../stage/LyricStage.svelte';
 import TopBand from '../stage/TopBand.svelte';
 import BottomBand from '../stage/BottomBand.svelte';
 import LyricRow from '../stage/LyricRow.svelte';
-import CheerLayer from '../stage/CheerLayer.svelte';
 import type { BuiltLine } from '../stage/types';
 import { hostIdOf } from '../person';
 import { mountOff, warmOnce } from '../warm';
@@ -37,7 +36,6 @@ export function warmStage(tv: TvSnapshot, nextUp: TvTurnView | null): () => void
 			}),
 		() => {
 			for (const line of lines.slice(0, 3)) mountOff(LyricRow, { line, role: 'cur', singer, partner });
-			mountOff(CheerLayer, { phase, turnId: now.turnId });
 		},
 		() =>
 			mountOff(LyricStage, {
@@ -50,7 +48,6 @@ export function warmStage(tv: TvSnapshot, nextUp: TvTurnView | null): () => void
 				room,
 				onScreen: settings.tvOnScreen,
 				look: settings.tvLyrics,
-				cheers: { recent: [], names: tv.people },
 				viz: settings.tvBehind === 'viz' ? { live: false, energy: [] } : null
 			})
 	]);

@@ -19,8 +19,6 @@ async function boxExtras(world: { openPhone(name: string): Promise<Page>; become
 	await world.becomeHost(admin);
 	for (const [key, enabled] of [
 		['beat-visualizer', true],
-		['dense-cheers', false],
-		['hype-meter', false],
 		['phase-crossfade', false]
 	] as const) {
 		const res = await admin.request.put(`/api/admin/tv-extras/${key}`, { data: { enabled } });
