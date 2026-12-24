@@ -242,11 +242,12 @@ test.describe('Storage is low', () => {
 			.locator('button.open', { hasText: /caroline/i })
 			.first()
 			.click({ timeout: 15_000 });
-		const sheet = sam.locator('[data-region="song-sheet"]');
+		// ENC-NGSR-003: on a phone, Search's row pushes the Song page, which carries the sheet's line.
+		const sheet = sam.locator('[data-region="push-page"]');
 		const line = sheet.locator('[data-box-line="storage"]');
 		await expect(line).toHaveText(en.box.storage.phone, { timeout: 30_000 });
 		// One line, under Add.
-		const add = sheet.getByRole('button', { name: en.song.addLabel, exact: true });
+		const add = sheet.getByRole('button', { name: en.search.row.add, exact: true });
 		await expect(line).toHaveCount(1);
 		// Polled, as the sheet may still be rising.
 		await expect

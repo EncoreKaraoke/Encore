@@ -35,6 +35,7 @@ const TITLES: Record<string, () => string> = {
 	'/(client)/room/tv/screen': () => t.room.areas.onScreen,
 	'/(client)/save/[mediaId]': () => t.song.saveTo,
 	'/(client)/search': () => t.browse.search,
+	'/(client)/search/song/[mediaId]': () => t.browse.search,
 	'/(client)/song/[mediaId]': () => t.nav.discover,
 	'/(client)/song/[mediaId]/report': () => t.nav.discover,
 	'/(client)/surprise': () => t.nav.discover,

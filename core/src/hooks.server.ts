@@ -35,15 +35,25 @@ export const handle: Handle = async ({ event, resolve }) => {
 	// prefix test. Each handler runs requireAdmin() too.
 	if (needsAdmin(event.route.id, request.method) && !event.locals.caller.isAdmin) return adminRefused(event);
 	const response = await resolve(event, { transformPageChunk: withErrorPageStyles });
-	// The faces are `optional`, so a cold load must fetch them before the ~80 files Kit's own `Link` header names, or
-	// they queue behind them on HTTP/1.1's six connections and miss the first paint.
+	// The faces are `optional`, so a cold load must fetch them before the files Kit's own `Link` header names, or they
+	// queue behind them on HTTP/1.1's six connections and miss the first paint.
 	const html = response.headers.get('content-type')?.startsWith('text/html');
-	if (html && /^\/\((client|moment)\)/.test(event.route.id ?? '')) {
-		const kit = response.headers.get('link');
+	if (!html) return response;
+	const kit = withoutNopush(response.headers.get('link'));
+	if (/^\/\((client|moment)\)/.test(event.route.id ?? ''))
 		response.headers.set('link', kit ? `${FONT_PRELOAD_HEADER}, ${kit}` : FONT_PRELOAD_HEADER);
-	}
+	else if (kit) response.headers.set('link', kit);
 	return response;
 };
+
+/** Kit's `Link` without the `nopush` on each entry, which only told HTTP/2 server push (gone from browsers) to hold
+ *  off. A phone page names over 200 script preloads, and only this header carries them (Kit writes them into the
+ *  `<head>` only when prerendering), so they stay; the bytes they don't need go. At about 16 KB the header was past
+ *  what Node's HTTP client and many proxies take in one header block (#6194's probe).
+ *  shortcut: about 1.8 KB of headroom on a phone page; fewer, larger chunks are the lasting cut if it fills again. */
+function withoutNopush(link: string | null): string | null {
+	return link?.replaceAll('; nopush', '') ?? null;
+}
 
 /** S-02 (AR-28): an unexpected failure is logged under a request id, and the page is told only that id. */
 export const handleError: HandleServerError = ({ error, event, status }) =>
