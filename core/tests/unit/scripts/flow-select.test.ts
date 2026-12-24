@@ -3,8 +3,12 @@ import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { repoRoot } from '$test';
 
-const { selectFlow } = (await import(join(repoRoot, 'scripts/flow-select.mjs'))) as {
-	selectFlow: (listed: string, opts?: { lessFuzz?: boolean }) => { files: string[]; shards: number[] };
+const { selectFlow, routeReach } = (await import(join(repoRoot, 'scripts/flow-select.mjs'))) as {
+	selectFlow: (
+		listed: string,
+		opts?: { lessFuzz?: boolean; extra?: string[] }
+	) => { files: string[]; shards: number[] };
+	routeReach: (changed: string[], root: string) => string[];
 };
 
 const line = (file: string, title = 'a test') => `  [flow] › flow/${file}:20:1 › ${title}`;
@@ -36,4 +40,24 @@ test("core-fuzz's 5 files are left out only when core-fuzz runs too", () => {
 	expect(selectFlow(listed, { lessFuzz: true }).files).toEqual([spec('07-cheer.spec.ts')]);
 	expect(selectFlow(listed).files).toHaveLength(3);
 	expect(selectFlow(list(line('harness.spec.ts')), { lessFuzz: true })).toEqual({ files: [], shards: [] });
+});
+
+test('the route walk adds its files once, sorted, under the same fuzz rule', () => {
+	const listed = list(line('07-cheer.spec.ts'));
+	const extra = [spec('13-playlists.spec.ts'), spec('07-cheer.spec.ts'), spec('fuzz.spec.ts')];
+	expect(selectFlow(listed, { extra, lessFuzz: true }).files).toEqual([
+		spec('07-cheer.spec.ts'),
+		spec('13-playlists.spec.ts')
+	]);
+});
+
+// #6175: #6133 changed these two and no flow spec ran; 13-playlists opens /playlists, whose page imports both.
+test('#6175: a change a page imports reaches the specs that open that page', () => {
+	for (const file of ['src/lib/client/playlists/PlaylistPage.svelte', 'src/lib/client/songs/add.svelte.ts'])
+		expect(routeReach([file], repoRoot), file).toContain(spec('13-playlists.spec.ts'));
+});
+
+test('the route walk adds nothing for a change outside app code, or one no page imports', () => {
+	expect(routeReach(['docs/E2E.md', 'tests/unit/scripts/flow-select.test.ts'], repoRoot)).toEqual([]);
+	expect(routeReach(['src/routes/api/me/playlists/+server.ts'], repoRoot)).toEqual([]);
 });
