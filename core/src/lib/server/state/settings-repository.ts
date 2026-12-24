@@ -18,9 +18,20 @@ import {
 	normalizeModelProfile,
 	normalizeRoomSettings
 } from '../../contract';
+import { isListShelves, type ListShelves } from '../../contract/lists';
 
 const SINGLETON = 'singleton';
 const PROFILE_ID = 'default';
+
+/** `list_shelves` read back: undefined, so the default stands, when it is unset or not JSON (#6103). */
+function parsed(json: string | null): ListShelves | undefined {
+	try {
+		const v: unknown = json === null ? undefined : JSON.parse(json);
+		return isListShelves(v) ? v : undefined;
+	} catch {
+		return undefined;
+	}
+}
 
 export class SettingsRepository {
 	private readonly db: DB;
@@ -155,17 +166,19 @@ export class SettingsRepository {
 			songsPerGuest: row.songsPerGuest,
 			audioOutput: row.audioOutput,
 			phasePeakAt: row.phasePeakAt,
-			phaseLateAt: row.phaseLateAt
+			phaseLateAt: row.phaseLateAt,
+			listShelves: parsed(row.listShelves)
 		});
 	}
 
 	setRoom(input: Partial<StoredRoomSettings> | null | undefined, roomId: string): StoredRoomSettings {
 		const current = this.getRoom(roomId);
 		const next = normalizeRoomSettings({ ...current, ...(input ?? {}) }, current);
+		const row = { ...next, listShelves: JSON.stringify(next.listShelves) };
 		this.db
 			.insert(roomSettings)
-			.values({ roomId, ...next })
-			.onConflictDoUpdate({ target: roomSettings.roomId, set: next })
+			.values({ roomId, ...row })
+			.onConflictDoUpdate({ target: roomSettings.roomId, set: row })
 			.run();
 		return next;
 	}

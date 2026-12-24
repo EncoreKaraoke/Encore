@@ -46,6 +46,11 @@ deleting it would leave a rule looking arbitrary.
 The rule they serve: a docstring in `worker/encore_worker` says WHAT and WHY in a few lines and points
 at the section of one of these documents that explains the mechanism.
 
+## One server design document
+
+[`06-lists.md`](06-lists.md) is a design document in the same genre, for core: the outside-lists provider
+interface (#6103), what the host guarantees for every adapter, the matcher, and an invariants table.
+
 ## Why this tree exists separately
 
 These are subsystem contracts, not design rules: media layout, HTTP status codes and job retry

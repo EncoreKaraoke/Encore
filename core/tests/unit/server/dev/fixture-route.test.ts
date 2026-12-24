@@ -246,10 +246,15 @@ describe('production builds and binds (D-32)', () => {
 			.filter((f) => /from '[^']*\/dev\/|import\('[^']*\/dev\//.test(readFileSync(join(src, f), 'utf8')))
 			.sort();
 		const reads = join('lib', 'server', 'reads', 'fixture-first.ts');
-		expect(importers).toEqual(['hooks.server.ts', reads]);
+		const lists = join('lib', 'server', 'lists', 'registry.ts');
+		expect(importers).toEqual(['hooks.server.ts', lists, reads]);
 		// #5577: the reads load the door as the hook does, so a plain build drops it there too.
 		expect(readFileSync(join(src, reads), 'utf8')).toMatch(
 			/__ENCORE_FIXTURES__\s*\?\s*await import\('\$lib\/server\/dev\/fixture-route'\)\s*:\s*null/
+		);
+		// #6103: the probes' list provider, the same way.
+		expect(readFileSync(join(src, lists), 'utf8')).toMatch(
+			/__ENCORE_FIXTURES__\s*\?\s*await import\('\.\.\/dev\/fixture-list-provider'\)\s*:\s*null/
 		);
 	});
 
