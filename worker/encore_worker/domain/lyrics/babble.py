@@ -45,13 +45,15 @@ QUOTED_WORDS = 0.5
 ROMANISED = frozenset({language.HAN, language.KANA, language.HANGUL, "Thai", "Devanagari"})
 
 
-def foreign_script(heard: Iterable[str], sheets: Iterable[str]) -> str | None:
+def foreign_script(heard: Iterable[str], sheets: Iterable[str], languages: Iterable[str] = ()) -> str | None:
     """Why a transcript is not this song's words — it is in a script none of its sheets uses — or None.
 
     Whisper names a language for every recording and transcribes into it whether or not it is the one sung:
     on #6113's set a Thai song came back as English words and a Hindi one was heard as Urdu. The sheets say
     what the song is written in even when they could not be timed; with no sheet there is nothing to compare.
-    Where the sheets quote the transcript's script (an English chorus), its words must be theirs (#6148).
+    Where the sheets quote the transcript's script (an English chorus), its words must be theirs (#6148). A
+    Latin sheet passes a transcript in a script songs are romanised from only when one of `languages` (the
+    sheets' and the job's) is written in that script: an English song heard as Chinese stays withheld.
     """
     said, written_lines = list(heard), list(sheets)
     heard_script, heard_share = language.dominant_of(language.script_histogram(said))
@@ -60,8 +62,10 @@ def foreign_script(heard: Iterable[str], sheets: Iterable[str]) -> str | None:
     if not heard_script or not total:
         return None
     written, written_share = language.dominant_of(counts)
-    if written == language.LATIN and heard_script in ROMANISED:
-        return None  # shortcut: compares no words, so another language in that script passes too
+    named = set(language.SCRIPT_LANGUAGES.get(heard_script, ()))
+    if written == language.LATIN and heard_script in ROMANISED and named & set(languages):
+        # shortcut: compares no words, so another language in that script passes too
+        return None
     share = counts[heard_script] / total
     if share < FOREIGN_SHARE:
         return (

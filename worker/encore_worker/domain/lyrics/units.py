@@ -233,6 +233,20 @@ def synced_only(language_code: str, experiments: Collection[str], *, transcript:
     return not (transcript and routed.transcripts)
 
 
+#: A synced-only route's words may not move more than `OFF_SHEET_SHARE` of a sheet's lines more than
+#: `OFF_SHEET_SEC` from the sheet's own times: that is a wrecked song by the #6113 bar (thangfun, 21 of 34).
+OFF_SHEET_SEC, OFF_SHEET_SHARE = 2.0, 0.10
+
+
+def off_sheet(claimed: Sequence[float | None], placed: Sequence[float | None]) -> str | None:
+    """Why the timed lines left their own sheet's times, or None; lines are paired by index, untimed skipped."""
+    pairs = [(c, p) for c, p in zip(claimed, placed, strict=False) if c is not None and p is not None]
+    far = sum(1 for c, p in pairs if abs(p - c) > OFF_SHEET_SEC)
+    if not pairs or far <= OFF_SHEET_SHARE * len(pairs):
+        return None
+    return f"{far} of {len(pairs)} lines moved more than {OFF_SHEET_SEC:.0f} s from the sheet's own times"
+
+
 def arms_for(language_code: str, experiments: Collection[str]) -> frozenset[str]:
     """Every stage-2 arm in force for `language_code`: its routed row's, plus any an operator NAMED — so a
     named arm reaches a language no row names, the route being the measured default and not a ceiling."""

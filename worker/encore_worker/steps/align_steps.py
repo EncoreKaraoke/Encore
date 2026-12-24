@@ -138,9 +138,13 @@ class AlignStepsImpl(TextSources, LineSyncEngine, WindowedEngine, RepairSteps):
             return None
 
         emitter = getattr(self._a.aligner, "emissions", None)
-        if callable(emitter):
-            return await self._time_text_global(req)
-        return await self._time_text_windowed(req)
+        doc = await (self._time_text_global(req) if callable(emitter) else self._time_text_windowed(req))
+        if isinstance(doc, TimedDoc) and units.synced_only(req.language, self._cfg.align_experiments):
+            claimed = [s.get("start") if isinstance(s.get("start"), (int, float)) else None for s in req.text.segments]
+            if why := units.off_sheet(claimed, doc.line_starts):
+                await self._out.state(req.job.job_id, "align-global", 0, "declined", f"{why}: words declined", None)
+                return None
+        return doc
 
     async def _time_text_global(self, req: TimeRequest) -> TimedDoc | Refused | None:
         """Generate our own timings from TEXT ALONE, then reconcile every other measurement INTO them.

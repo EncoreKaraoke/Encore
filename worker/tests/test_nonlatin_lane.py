@@ -23,6 +23,7 @@ from encore_worker.adapters import ml
 from encore_worker.domain.document import Segment
 from encore_worker.domain.lyrics import language, lexical, romanize, units
 from encore_worker.domain.lyrics.policy import Knob, Tier
+from encore_worker.domain.lyrics.report import Engine, TimingReport
 from encore_worker.host.config import Config
 from encore_worker.steps.align_steps import Adapters, AlignStepsImpl
 from encore_worker.steps.records import TIMING_LINE, TIMING_WORD, AudioRef, TextRef, TimedDoc, TimeRequest
@@ -240,9 +241,12 @@ async def test_a_wrong_cjk_text_times_no_words_either_and_the_reason_is_the_bund
     assert any("may time LINES but not WORDS" in why for why in out.reasons)
 
 
-async def test_a_synced_only_route_declines_an_untimed_text_before_any_decode(tmp_path: Path) -> None:
+async def test_a_synced_only_route_declines_an_untimed_text_before_any_decode(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Measured blind, the th and ko routes published lines 7-33 s off where no route says "no lyrics"
     (#6137), so an untimed text on them declines; the same words on a synced sheet reach the aligner."""
+    monkeypatch.setattr(ml, "forced_align_decoder", ctc_viterbi)  # the routed arms decode; CI has no torch
     stem = sung_stem(tmp_path)
     aligner = NamingAligner(singing(stem), "MMS_FA")
     out = Reporter()
@@ -269,6 +273,35 @@ async def test_a_synced_only_route_declines_an_untimed_text_before_any_decode(tm
         request(tmp_path, sheet(THAI_RUNS), stem, language="th")
     )
     assert aligner.asked == [stem.vocals_path] * 2, "a synced sheet is routed as before"
+
+
+async def test_a_synced_only_route_declines_words_that_left_the_sheet(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """thangfun (#6137): claim-mode Thai words put 21 of 34 lines over 2 s from the sheet, where main says
+    "no lyrics". More than 10% of lines that far from the sheet's own times declines; fewer publishes."""
+    stem = sung_stem(tmp_path)
+    starts = [float(s["start"]) for s in sheet(THAI_RUNS).segments]
+    report = TimingReport(words=6, lines=6, engine=Engine.GLOBAL, refused=None, duration_sec=9.0)
+
+    def decoded(shift: Sequence[float]) -> object:
+        async def run(_req: TimeRequest) -> TimedDoc:
+            placed = tuple(s + d for s, d in zip(starts, shift, strict=True))
+            return TimedDoc(ref="r", timing=TIMING_WORD, confidence="medium", report=report, line_starts=placed,
+                            tier=Tier.CANDIDATE)
+        return run
+
+    for shift, published in (([0.0] * 5 + [3.0], False), ([0.0] * 6, True), ([3.0] * 6, False)):
+        out = Reporter()
+        steps = impl(tmp_path, reporter=out, aligner=NamingAligner(singing(stem), "MMS_FA"))
+        monkeypatch.setattr(steps, "_time_text_global", decoded(shift))
+        got = await steps.time_text(request(tmp_path, sheet(THAI_RUNS), stem, language="th"))
+        assert (got is not None) is published, shift
+        assert published or any("moved more than 2 s from the sheet" in why for why in out.reasons)
+    monkeypatch.setattr(steps, "_time_text_global", decoded([3.0] * 6))
+    assert await steps.time_text(request(tmp_path, sheet(THAI_RUNS), stem, language="zh")) is not None, (
+        "a route that times untimed text is not held to the sheet"
+    )
 
 
 # ── the windowed engine ───────────────────────────────────────────────────────────────────────────────
