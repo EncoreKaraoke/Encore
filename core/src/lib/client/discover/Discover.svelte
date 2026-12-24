@@ -778,6 +778,7 @@
 	}
 	:global(.enc-canvas) .lbl h2 {
 		margin-bottom: var(--enc-space-sm);
+		font-family: var(--enc-font-family-body);
 		font-size: var(--enc-font-size-phone-min);
 		font-weight: var(--enc-font-weight-regular);
 		letter-spacing: var(--enc-font-tracking-caps);

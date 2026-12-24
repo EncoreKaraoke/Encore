@@ -165,8 +165,10 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
-	/* The canvas's rail (r6 proto.css `h2`, ENC-NGW-006): the heading is a small caps label, See all plain at its end. */
+	/* The canvas's rail (r6 `spot-rest`, ENC-NGW-006): the heading is a small caps label, the Line's round label's
+	   (PartyLine `.rl`), See all plain at its end. */
 	.label h2 {
+		font-family: var(--enc-font-family-body);
 		font-size: var(--enc-font-size-phone-min);
 		font-weight: var(--enc-font-weight-regular);
 		font-stretch: normal;
