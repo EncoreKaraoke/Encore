@@ -882,8 +882,8 @@ queue and playback state was actually lost.
 - **The build (#4133).** A TV's and a phone's snapshot carry `build`: SvelteKit's build version of the client core
   serves (`build/client/_app/version.json`, read once at boot by `server/build-version.ts`; absent with no build). A
   new core's epoch is new, so every page gets a snapshot on its first frame after the restart. A page on another
-  build reloads at a quiet moment, never while a song plays (`quietToReload`): the Android shell at T-01, T-02, T-09
-  to T-11 or T-16; a browser TV, whose sound may block after a reload (T-07), only at T-01, T-02 or T-16. A phone
+  build reloads at a quiet moment, never while a song plays (`quietToReload`): the Android shell at T-01, T-02 or
+  T-16; a browser TV, whose sound may block after a reload (T-07), only at T-01, T-02 or T-16. A phone
   moves on its next link, or back from the background, with no op awaiting its ack, no sheet up and no field in
   focus. Both count against the TV lazy screens' reload cap (`lib/reload-cap.ts`, two in five minutes); once it
   refuses a build reload, that page stops trying (`onceCap`).
@@ -923,28 +923,14 @@ queue and playback state was actually lost.
 - **The failed-song band (D-11, T-06, #2115).** When the song on stage fails, the turn's end (`onTurnEnded`,
   `failed`) has the hub hold a `fail.tv` notice naming its singer for the band's 5 s (`app.outbox.songFailed`), while the
   next song waits for that notice (the failure hold). It goes to the TV alone; the phones have their own (G-25).
-- **The between-songs cards (D-21, #2672).** `tv/holds.ts` holds the scene for `phase` (T-09) when the night's phase
-  switches, `featured` (T-10) when a crate becomes featured by hand or by its phase starting, and `so-far` (T-11) on
-  `POST /api/room/night/show`, each for its `TvTimings` length. One shows at a time in the order asked, never over a
-  song (one asked mid-song shows as it ends); a new phase change replaces a phase card and goes ahead of
-  every waiting card, and a featured card goes right behind a phase card waiting or on show (the crate its phase
-  featured); a featured card ends with its crate, or when another crate takes its slot (an unfeatured hand pick's
-  phase crate, DL-BLD-96, #5265); the night's close clears them all. The hub sets one timer for the card's end, whose
-  broadcast returns the TV to the lobby or the next card. A card asked before Start the party spends its time on T-01
-  and never shows, since `scene()` returns `attract` first (accepted, #5271 nit 30).
-- **The hand-off waits for the cards (#5264, DL-BLD-104).** As a song ends, `advance` asks the phases for a switch held
-  for it (`songEnded`: a pick, a due switch, a prompt whose minute ran out) before it picks the next turn, so T-09 and
-  any T-10 it brings are asked inside the hand-off. A card shows, and gets its end, on core's clock as the gap starts
-  (`TvHolds.at`, run on every broadcast and as a turn would start), so a room with no TV ends it too. One card per gap
-  while a turn would start (`nextToStart`'s test: not while the stage is held, as before Start the party, where the
-  cards run back to back): T-09 first, and a T-10 behind it waits for the next gap. While the gap's card is on show
-  (`TvHolds.due`), no turn starts (`nextToStart`, as End the night's Undo holds it); its timer reconciles, and the next
-  intro begins. A person's Play in that gap ends the card on show (`endCards`) and starts the turn now; any card
-  behind it keeps waiting. A song that failed with a card due gets no T-06 hold of its own: the card is the wait.
-  A card cut short (another pick or an Undo replacing T-09, a second crate, or its crate unfeatured or deleted) hands
-  the gap on: what replaces it shows now, and with nothing to show the hub reconciles at once, so the waiting turn
-  starts (`TvHolds.cut`, #5351). The cards live in memory: a core restart loses the one on show and any waiting, and
-  boot starts the turn they held, as `bind` reconciles an empty stage once (#5361, #5378).
+- **No between-songs cards (#6052).** Between songs the TV shows Between (T-02): the next singer or "Who's next?" and
+  the QR, nothing else (tv.md §1). The T-02 lobby rotations it used to hold the scene for (T-09 phase change, T-10
+  featured crate, T-11 so far) are gone, and so is the hub's card timer: a phase switch, a crate featured by hand or
+  by its phase, and Show the night hold nothing, and the next turn starts as the hand-off ends. The room's one timed
+  broadcast left is T-08's: when the test tone's window closes (`room-tv.ts` `armHold`). As a song ends, `advance`
+  still asks the phases for a switch held for it (`songEnded`: a pick, a due switch, a prompt whose minute ran out)
+  before it picks the next turn (#5264), so the next turn starts in the new phase. Boot still starts a ready turn on
+  an empty stage, as `bind` reconciles it once (#5378).
 - **The intro (T-03, D-37, #2112).** The hub hands `scene()` its own countdown end (`playback.introUntil`), so a song
   in its intro is the `intro` scene, with that end as `introEndsAt`, until the countdown ends and the hub publishes
   the song playing. An intro held past its count (G-24's partner not ready, End the night's hold) stays `intro`, on
@@ -961,7 +947,7 @@ queue and playback state was actually lost.
   - `cheers` (T-04's lane), the song on stage's D-06 `Cheers` with who sent each burst and `senders`, only while a
     song is on stage and someone cheered; each burst's person is in `people`. It goes out as D-06's own `cheers` delta, ahead of
     `tv.now` so it rides with the `tv.patch` that names its people; `people: 0` with no bursts drops the part.
-  - `scenePayload`, the scene's server times (`introEndsAt`, `endsAt`, `reelStartedAt`) and facts
+  - `scenePayload`, the scene's server times (`introEndsAt`, `reelStartedAt`) and facts
     (`tv/scene.ts` `scenePayload`), sent with every `tv.scene`, so a reload mid-hold resumes at the right second. The
     finale's `cards` drop each card with nothing true to say. `making` (T-05, also at the snapshot's top level) is
     the song being made for the turn T-05 shows (`tv/making.ts` `makingTurnOf`): with nothing on stage, the first
@@ -975,9 +961,7 @@ queue and playback state was actually lost.
     wait, the turn's `readyMin` (Time to ready, #5160), absent when the box can't tell or the making failed.
     `overdue` is set while a live step's `etaSec` is `ETA_OVERDUE` or a queued song is past its promise, the same
     figure the phone's "Taking longer than usual" reads.
-  - `timings`, the holds as server constants (`TV_TIMINGS`).
-  - `featuredCrate`: at most 3 songs, each ready and not sung tonight, and `by` (who featured it, else the crate's
-    maker), from `tv/featured.ts`. It rides in `tv.ideas`, `null` when it went away.
+  - `timings`, the holds as server constants (`TV_TIMINGS`: a notice's, a band's and a finale reel card's).
   - `room.endAfterTurnId`, and `lastSong` on that turn's row (D-39).
   - `now.lyricsUrl` is `/api/tv/turns/{turnId}/lyrics`: the turn's `LyricDoc` (ms, with the song's offset), each
     line stamped `'a' | 'b' | 'both'` for a duet turn and `null` for a solo one (`tv/lyric-doc.ts`). Only for the
@@ -1059,7 +1043,7 @@ queue and playback state was actually lost.
       Memory a command changes outside the store registers its own undo with `state.onRollback`, which runs, newest
       first, only when the command throws (#5725); an undo that throws is logged, and the rest and the store's own
       restore still run. The undos: a cheer's count, and `app.phases`' held or due
-      switch, whose stored half the transaction rolls back; the TV's cards (`tv/holds.ts`); and the room's stage
+      switch, whose stored half the transaction rolls back; and the room's stage
       (`realtime/stage-room.ts` `roomOf`, saved once per command, the first time it is reached, #5727). A stage timer
       the command armed finds its count gone after the undo and does nothing.
     - The rest of a command's memory goes back the same way (#5740):
@@ -2267,7 +2251,7 @@ are PR 3 ([FRONTEND.md](FRONTEND.md#your-night)); the TV's come later. `src/lib/
 
 ### The recap
 
-D-17 (ENC-API-055; T-11, T-12, G-34, S-07). The room's recap totals are worked out on the server, once per
+D-17 (ENC-API-055; T-12, G-34, S-07). The room's recap totals are worked out on the server, once per
 broadcast, by the shared `recapOf()` in `src/lib/party/derive.ts` (`src/lib/server/nights/recap.ts`). They go out as
 the snapshot's `recap` (and the `recap` delta), and the same pass fills each phone's own `me.tonight`. Phones and the
 TV never compute it.
@@ -2298,19 +2282,17 @@ TV never compute it.
 
 ### Tonight
 
-Proposal 29, PR 4. "Show the night" shows the room's recap on the TV (T-11; [The recap](#the-recap)).
+Proposal 29, PR 4, then #6052. "Show the night" showed the room's recap on the TV as T-11 "So far". tv.md §1 drops
+that card from between songs, so the TV no longer shows it.
 
-- **The route.** `POST /api/room/night/show` (D-17; it replaced `POST /api/host/tonight`) is the `night` room
+- **The route.** `POST /api/room/night/show` (D-17; it replaced `POST /api/host/tonight`) is still the `night` room
   control ([The room host](#the-room-host)): anyone joined unless the room's host locked it, refused
-  (`401 not_joined`, `403 locked`) before anything is read. It answers `409 stale` with `detail.reason: busy` while
-  a song is current or any turn is waiting in line (`inLine`), so it never plays over a song. A stepped-out, held or
-  failed turn doesn't block it, and the phone's row disables on the same rule. It answers `404 not_found` with
-  `detail.reason: empty` when nothing counts as sung tonight ([The recap](#the-recap)). Otherwise it answers
-  `ApiOk<{ recap }>` and holds the TV's T-11 "So far" (D-21, `soFarMs`), which the room broadcast carries. Nothing
-  plays it on its own: the phone's Room hub calls it from Tonight's moments (`HubAreas`).
+  (`401 not_joined`, `403 locked`). Past the gate it answers `204` with no body and does nothing: the phone's Room
+  hub still posts it from Tonight's moments (`HubAreas`) until the nextgen/wide issue that drops that control lands.
 - **What the room saw.** Tonight is the room's performance turns (`recapNow`, `nights.recapTurns`, looking back
   48 hours), cut to the latest run with no 6-hour gap that ends within 6 hours of now (`tonightPlays`), as
-  [Tonight's turns](#the-recap) says. The singer-free `plays` log is read only for Up for grabs (`upForGrabsFor`).
+  [Tonight's turns](#the-recap) says. The finale (T-12) and the phones' recap read it. The singer-free `plays` log is
+  read only for Up for grabs (`upForGrabsFor`).
 
 ### Party lifecycle
 
@@ -2397,8 +2379,8 @@ on now. A live session from an earlier room is 401 `not_joined`, so it sees no s
     songs in the crate's order. Only a crate guests can browse leads (D-09, 3 ready): a featured one that falls under
     3 ready, or is hidden, gives way to the phase's, so the phone always finds it and draws its See all, the
     crate's page (G-05 §11, #5294). The 3 are counted per caller, without another singer's Surprise songs, so a
-    featured crate at exactly 3 can give way for the one guest who picked one of them. The TV's T-10 still shows the
-    featured crate under 3, while one of its ready songs is unsung (`tv/featured.ts`).
+    featured crate at exactly 3 can give way for the one guest who picked one of them. The TV shows no featured
+    crate (its T-10 card went in #6052).
   - **The room loves:** songs sung here in the last 90 days, most sung, then most cheered, then latest.
   - **Sung tonight:** the room's night still going, newest first.
   - **`crates` and `your-playlists`** are order markers with no songs, filled by the client from
@@ -2446,8 +2428,9 @@ turns it off.
   `picking` entry, `isWaiting`, a song playing or not, #1535) and the switch is on; otherwise the field is absent. A queue change sends only its deltas, so the publisher
   (`setPublish` in `app.ts`) sends one room `queue:sync` when the queue goes empty, and the switch sends one when
   it flips. The pick is taken afresh when the queue empties and reused for at most a minute otherwise
-  (`grabsSource`), but a song that stops being playable leaves the very next sync. The new TV reads the same pick
-  into `TvSnapshot.ideas` (`tvIdeasOf`, T-02's Up for grabs), so it moves in `tv.ideas`. Phones get it as
+  (`grabsSource`), but a song that stops being playable leaves the very next sync. The TV snapshot still carries the
+  same pick in `TvSnapshot.ideas` (`tvIdeasOf`), so it moves in `tv.ideas`, but no TV screen draws it: Between (T-02)
+  shows the next singer and the QR, nothing else (tv.md §1, #6052). Phones get it as
   `RoomView.upForGrabs` (`UpForGrab[]` of `{ songId, title, artist }`; absent or null when there is none), so it moves in `room.patch`; the
   Line's empty Everyone view shows it.
 

@@ -172,8 +172,8 @@ The TV's pairs:
   does.
 - **Screens past T-02.** T-01 and T-05 to T-16 show the same words on both sides, so each is a field map in
   `TV_SCREEN_MAPS` (`tests/parity/tv-semantic-screens.ts`), compared as read: for example T-01's sign, hero, QR
-  cover, code and live line; T-05's singer, hero, song, steps and footer; T-06's band sentence; T-11's cards and Up
-  next; T-13's now card and line rows. A sentence with a singer chip in it reads the chip as its names, without its
+  cover, code and live line; T-05's singer, hero, song, steps and footer; T-06's band sentence; T-13's now card and
+  line rows. T-09, T-10 and T-11 skip with tv.md §1's reason (#6052). A sentence with a singer chip in it reads the chip as its names, without its
   avatar initial. A pair whose prototype side reads nothing fails rather than passing empty against empty. What a
   map leaves out on purpose is said beside it: T-01's address line (the box's own name), T-07's body (OD-18), T-16's
   body and Still stuck lines (the app's trimmed copy), T-13's copy chip (the screen's name), T-14's lines (each
@@ -495,7 +495,7 @@ room: Settings' rows, Library's rows on a song a fake worker made, and Accounts'
 `specs/flow/tv-screens.spec.ts` does the same for a copy screen the host sets from its sheet (T-13, T-14, then
 removed, T-15) and for a TV whose network drops (T-16).
 `specs/flow/tv-stage-screens.spec.ts` loads the parity pairs' fixture states on the TV: a song still being made
-(T-05), a skip's and a failed song's band (T-06), sound blocked until a press (T-07) and the night so far (T-11).
+(T-05), a skip's and a failed song's band (T-06), and sound blocked until a press (T-07).
 `specs/flow/s05-undo.spec.ts` is S-05's behaviour, on the line-edit room: Remove shows the toast with Undo; Undo inside
 the window sends one `line.undo` and puts the row back on both phones; a toast left alone goes after its 5 s with
 nothing sent; neither adds a history entry.
@@ -910,8 +910,6 @@ where he is here already, the moment's newest, and each repeat a guest), `T-01/w
 scene `waiting`), `T-01/expired` (a new code, REED17, with the prototype's FERN17 as the expired `previousCode`) and
 `T-01/full` (the room at its cap). Joined and expired are changes the TV sees while T-01 is up, so a spec loads `T-01`
 first; `people=7` is theo's room the moment before Sam, its newest, came in.
-T-11's is `T-11`: the night so far was just asked for between songs (started, nothing on stage), so the scene is
-`so-far` for the server's 10 s over the moment's own recap (at `doors`, nothing sung yet).
 T-15's is the `screen=removed|too-many` override: this screen shut out, whatever the scene; removed by the host, else
 Sam; or too many, over the prototype's cap of 3 whatever `ENCORE_MAX_SCREENS` is. A too-many screen closes its socket
 once told, so a spec that needs another state after it opens a new page.
@@ -927,11 +925,8 @@ sent to the TV for its 5 s from the load. The skip and
 the TV's paused frames (`T-04/paused`, `T-06/paused`) name tv.js `actor('sam')`: Sam when he is here, else the newest
 person here who isn't on stage or next; the phone's `paused` keeps Alex. At a moment with nobody on stage (`late`),
 those paused frames borrow Theo's Mr Brightside, as tv.js does.
-T-09's are `T-09/warmup`, `T-09/peak` and `T-09/late`: the room just changed to that phase between songs (started,
-nothing on stage), so the scene is `phase` for the server's 8 s from the load.
-T-10's are `T-10` and `T-10/long`: a crate was just featured between songs (Belters, or a 24-character name), with
-party.js's first 3 Belters songs at every moment and picked by Alex when Alex is here, so the scene is `featured` for
-the server's 10 s.
+T-09, T-10 and T-11 have no states: the TV dropped those between-songs cards (#6052). A phase change is `T-02` with the
+`phase=warmup|peak|late` override (`tv/phase-crossfade.spec.ts`, `flow/flow-11-night-phases.spec.ts`).
 T-12's are `T-12` (the night ended at the load, so the reel starts then), `T-12/end` (ten minutes ago, on its last card)
 and `T-12/private` (at `finale`, Priya opted out of being named). The override `card=k` (1 to 6) ends the night
 k − 1 cards and half a second before the load, so the reel shows card k.

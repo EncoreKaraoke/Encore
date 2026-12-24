@@ -1647,9 +1647,9 @@ stays open under any lock). `hub.ts` holds the rules, unit-tested.
   - On this page's checks (C12), the "Not ready" chip and the name share a line when both fit; else the name drops
     whole under the chip, as the prototype's `.chkh` does, and never breaks inside a word (#4451, DL-BLD-79).
   - A locked area reads "Locked" and still opens. End the night asks first (H-09), or opens C-24 when it's locked.
-  - Show the night (Tonight's moments, D-17) plays T-11 on the TV at a tap. It is disabled with its reason while a
-    song is on or a turn is in line (`lineOrder`, the server's `inLine`), or before the first song. The `night` lock
-    that covers End the night covers it too (C-24).
+  - Show the night (Tonight's moments, D-17) does nothing on the TV since T-11 was dropped (#6052; the control's
+    removal is a wide issue). It is disabled with its reason while a song is on or a turn is in line (`lineOrder`,
+    the server's `inLine`), or before the first song. The `night` lock that covers End the night covers it too (C-24).
   - The box's one row, The box's admin, opens G-36's admin door (`AdminDoor`) over the page; `RoomShell` mounts it,
     so `RoomAreas`' row opens it from every Room settings page.
   - The split view hides this list; `RoomAreas` is the list there.
@@ -3568,9 +3568,9 @@ in is the QR (DL-BLD-331, less text).
   one line, then "Then" with up to 2 chips, each with its place number, and "+ N more" for the rest of the line
   (`thenTotal`). The hero, name and vis boxes keep one rect across the phases and the dimmed offline look
   (t02-between.spec.ts).
-- **Kept from the old lobby:** `lobby/lobby.ts` and `LineCard`, `IdeaCard`, `WhosHere` and `HeldTag`, which T-10,
-  T-13 and the gallery still use. The phase card (T-09), the featured crate (T-10) and So far (T-11) still rotate in
-  between songs for now.
+- **Kept from the old lobby:** `lobby/lobby.ts` and `LineCard`, `IdeaCard`, `WhosHere` and `HeldTag`, which
+  T-13 and the gallery still use. The phase card (T-09), the featured crate (T-10) and So far (T-11) are gone
+  (#6052): between songs the TV shows T-02 alone.
 - **Fixtures:** `?state=T-02` puts any moment between songs; `T-02/surprise` makes the next song a surprise, so the TV
   names it "Surprise song" (the stand-in every viewer but its singer gets).
 
@@ -3588,8 +3588,8 @@ catalogue) and no `qrcode`. They are shown together in the gallery's `TV-parts` 
   plate whose squares never glow (TV-18); the attract, mid and corner sizes are frame boxes; the corner plate keeps 2
   of the server's 4 quiet modules (`withQuiet`) on a 3 px paper pad, so a module is 2 px at 720p; overlays for success,
   expired, waiting and full. **`qr/TvCorner`** is the corner QR plate: the "Join" / code label column beside the
-  `tv-corner` plate, on a bordered booth plate (about 170 x 77), top-right in the safe frame, on T-02, T-03, T-05,
-  T-09 and T-11 (#3721). T-03's and T-05's fit passes fold the word "Join" (`fitCorner`'s `keepCode`) where a
+  `tv-corner` plate, on a bordered booth plate (about 170 x 77), top-right in the safe frame, on T-02, T-03 and
+  T-05 (#3721). T-03's and T-05's fit passes fold the word "Join" (`fitCorner`'s `keepCode`) where a
   long duet's or "Everyone's up!" sign, or a long hero, runs under it; the room code stays with the plate, since guests without a
   camera join by it, and where it still meets the text the corner closes its gap and sets the code at
   the plate's top rather than drop it. The plate never folds, so on T-03 a sign line still under it moves the column's
@@ -3869,8 +3869,8 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   `progress` off drops the track; `next` is `always`, `off` (no slot) or `end`, which keeps the slot's box hidden until
   the last 20 s; `cheers` off empties the lane but keeps its box. The join mark is `joinShow` (`src/lib/tv/on-screen.ts`):
   mid-song the QR only with `qr: always`, else the code alone when `code` is on. Between songs the corner QR
-  (`TvCorner` on T-02, T-03, T-05, T-09 and T-11; `TvQr`'s `show` on T-08) hides only with `qr: off`. The join panels of T-01,
-  T-02's warm-up join card, T-10, T-13 and T-16 always show. Tests: `tests/playwright/specs/probe/tv-onscreen.spec.ts` (a
+  (`TvCorner` on T-02, T-03 and T-05; `TvQr`'s `show` on T-08) hides only with `qr: off`. The join panels of T-01,
+  T-02's warm-up join card, T-13 and T-16 always show. Tests: `tests/playwright/specs/probe/tv-onscreen.spec.ts` (a
   phone's save redraws the stage), `tests/playwright/specs/tv/tv-onscreen.spec.ts` (the defaults) and
   `tests/unit/lib/tv/on-screen.test.ts`.
 - **Layers:** the lit line and the lyric stack paint above the bands, the lane above them (so a chip promotes nothing),
@@ -4040,16 +4040,11 @@ the room answers "Did you hear it?" or 30 s pass (SERVER.md "Setup checks").
 - **No notices, band or host chip; nothing to focus.**
 - **Fixtures:** `T-08` (E2E.md "Fixture moments").
 
-### T-09 Phase change (ENC-TVL-609)
+### The TV's root: phase, settings, lazy screens and extras
 
-`src/lib/tv/screens/T09Phase.svelte` on `/tv` for scene `phase`, the server's 8 s card between songs (D-22);
-its words are `screens/phase.ts`, pure.
+The T-09 phase card is gone (#6052): a phase change shows on whatever screen is up, through the root's colour and
+`PhaseVeil` (or `phase-crossfade`). The rest of this section is the root's, on every screen.
 
-- **Layout:** one centred column, 16 apart: the sign, the phase word (96 px, a static halo in orange, pink or lilac),
-  the sub-line and Up next (the singer's chip and the turn's own `song.title`, 2 lines then "…"; a live room notice
-  takes its place); the corner QR top-right, the host chip bottom-right.
-- **Signs (R4C-10):** OPEN at warm-up and LAST CALL late at last call, each lit and catching once (`SignPlate
-catching`, 1.2 s of opacity steps, painted over its neighbours so nothing is promoted with it); none at peak.
 - **The change, at base (TVS-07, TV-26):** the backdrop is the root's own solid phase colour, so it repaints at once
   with the accents (`data-phase` on the root). `PhaseVeil`, over the scene, fades the old phase's colour out over
   320 ms and unmounts on a timeout: one promoted layer for a third of a second, none on the first paint.
@@ -4071,10 +4066,9 @@ catching`, 1.2 s of opacity steps, painted over its neighbours so nothing is pro
     it loads, the still fallback: 24 bars painted once at the song's mean level, no canvas, no frame user, no layer.
   - Tests: `tests/playwright/specs/probe/tv-behind.spec.ts` (a phone's save, in a real room) and
     `tests/unit/lib/tv/behind.test.ts`.
-- **TV lazy screens (#3799):** the screens a night shows once or never (T-03, T-05, T-08, T-11, T-12, T-15, T-16),
-  the lobby's hand-overs (T-09, T-10), and a second screen's roles the room's TV never shows (T-13, T-14; a role TV's
-  first paint awaits the chunk, below), are one chunk (`tv/lazy-screens.ts`; eleven would be eleven stylesheets in the
-  head) that `tv/screens-load.svelte.ts` loads with a dynamic `import()`, so the `/tv` boot path carries none of their
+- **TV lazy screens (#3799):** the screens a night shows once or never (T-03, T-05, T-08, T-12, T-15, T-16)
+  and a second screen's roles the room's TV never shows (T-13, T-14; a role TV's first paint awaits the chunk, below),
+  are one chunk (`tv/lazy-screens.ts`; eight would be eight stylesheets in the head) that `tv/screens-load.svelte.ts` loads with a dynamic `import()`, so the `/tv` boot path carries none of their
   JS. Their words (`copy/en-tv-screens.ts`) and T-08's test tone come with them. T-04, the stage, is lazy too (#4289),
   with the page's player (`stage/page-audio.ts`), in a chunk of its own (`tv/lazy-stage.ts`): it was a third of the
   route's chunk, and apart from the others a boot mid-song waits for it alone. Both are fetched before any of them
@@ -4092,7 +4086,7 @@ catching`, 1.2 s of opacity steps, painted over its neighbours so nothing is pro
   (`config/tv-chunks.ts`'s `entryExtensionPlugin`), so the route's modules the screens share stay in the route's chunk
   instead of about 20 chunks of their own. `scripts/tv-bundle.mjs` lists a lazy screen's JS apart from the budget's
   total (its CSS, which SvelteKit links in the head, still counts), and fails a static import of one from the boot
-  path (the lobby's warm-up takes T-03, T-04, T-05, T-10 and T-11 from the chunks once they are in). The phone's PartyStore
+  path (the lobby's warm-up takes T-03, T-04 and T-05 from the chunks once they are in). The phone's PartyStore
   stays off `/tv` too, about 2.5 KB gz: the TV's socket writes `tv/link.svelte.ts`, the stores' `patch` is
   `party/patch.ts`, and the root error page's banner takes its route check from EncShell (`client/shell/own-banner.ts`)
   instead of importing the store. tv-bundle fails the store reached from the TV's own route. Tests:
@@ -4110,7 +4104,7 @@ catching`, 1.2 s of opacity steps, painted over its neighbours so nothing is pro
   - **Auto-off (ENC-TVX-002, TV-66, AR-48):** while any extra is on (and the socket is online), `frame.ts`'s ticks
     feed `frame-guard.ts`'s rolling 10 s window off the wall clock (a rAF timestamp is backdated to vsync, so it
     under-reads a long frame). The sampler is no frame user (`frameStats().users`), but while it is set it keeps the one
-    chain running with nothing registered, so a screen with no frame callbacks (T-09) is sampled too (the ruling on
+    chain running with nothing registered, so a screen with no frame callbacks is sampled too (the ruling on
     #3062); extras off, the chain stops as before. D-48's rule: median fps < 55,
     or 3 or more frames > 50 ms in the window (`LONG_FRAMES`, DL-OWN-17: a lone hitch is common on a healthy TV), turns the most recently enabled extra still on off for this session
     (`extras-guard.svelte.ts`), at once and quietly (no toast, band or notice), and sends `tv:extra-off` with the
@@ -4122,7 +4116,7 @@ catching`, 1.2 s of opacity steps, painted over its neighbours so nothing is pro
     said off) is tried again, and a reload (`fresh=1`) tries them all. Tests:
     `tests/playwright/specs/tv/extras-auto-off.spec.ts`, the auto-off and on-from-the-start cases in `tv-extras.spec.ts`,
     `tests/unit/lib/tv/frame-guard.test.ts`, `frame.test.ts` and `tests/unit/server/ws/tv-extra-off.test.ts`.
-- **Fixtures:** `T-09/warmup`, `T-09/peak`, `T-09/late` (E2E.md "Fixture moments").
+- **Fixtures:** `?state=T-02&phase=warmup|peak|late` puts the root in any phase (E2E.md "Fixture moments").
 - **`phase-crossfade` (D-48, ENC-TVX-104, TV-52):** with the extra on and motion allowed, `TvApp` mounts
   `extras/phase-crossfade/PhaseCrossfade.svelte` (loaded only then) in place of `PhaseVeil`, between the backdrop and
   the scene. At a change the accents switch at once, the backdrop holds the old phase's colour (the old layer), and the
@@ -4131,30 +4125,8 @@ catching`, 1.2 s of opacity steps, painted over its neighbours so nothing is pro
   notice that arrives during the fade is held (the TV keeps its own copy), then shown when the fade ends with its
   life left (`heldThroughFade`, #5266); one already up as the fade starts keeps showing, and one in the same
   broadcast as the change may not be held. Tests:
-  `tests/playwright/specs/tv/phase-crossfade.spec.ts` (TV-66 on T-09 included), `tests/playwright/specs/tv-perf/extras/phase-crossfade.perf.ts`.
+  `tests/playwright/specs/tv/phase-crossfade.spec.ts` (on T-02, TV-66 included), `tests/playwright/specs/tv-perf/extras/phase-crossfade.perf.ts`.
 - shortcut: the room-glow atlas cell waits for ENC-TVF-012.
-
-### T-11 So far (ENC-TVR-611)
-
-`src/lib/tv/screens/T11SoFar.svelte` on `/tv` for scene `so-far`, the server's 10 s card between songs after
-Show the night (D-17, D-21); the server has no peak trigger (kept against the spec's "or the server's own peak
-moment", #4954 ruling). Every number is the snapshot's `recap` (`RecapTotals`, the
-one `recapOf()`), never counted on the TV; the card words are `screens/so-far.ts`, pure.
-
-- **Layout:** "The night so far" (48 px, the phase accent, the screen's one hum) from the safe frame's top; three
-  `RecapCard`s (`tv/recap/`, 277 wide, from y 120 under the corner QR, each `contain: layout paint`): Songs sung (the
-  stat, "by n singers" or "The first is still to come"), Loudest so far (Ringed in the cheer accent: the song, 2 lines
-  then "…", the singer's chip and "n people cheered", or "No cheers yet"), Cheers tonight (the number alone); then the
-  bottom row: Up next (the singer's chip and the turn's own `song.title`, 1 line then "…"; a live room notice takes its
-  place) and the host chip at its end. Nothing takes focus.
-- **Privacy (OD-12):** the TV names only who the snapshot names; a loudest singer it doesn't name gets no chip, and the
-  song still shows. `recapOf()` already never makes an opted-out singer's song the loudest.
-- **Motion:** the title's halo hums (opacity on `::before`); under reduced motion it is still. The title paints over
-  its neighbours, so only the hum and the word over it are promoted (2 layers). `NeonWord`'s halo and hum light at any
-  size off the stage: TV-70 rules out a text glow at lyric size, not the halo.
-- **Fixtures:** `T-11` at any moment (E2E.md "Fixture moments").
-- shortcut: with `glow-flicker` on (ENC-TVX-102) the sign's halo flickers once as the screen arrives, over its hum; the
-  halo is unpainted until the glow atlas (ENC-TVF-012), so the flicker runs but can't be seen until then.
 
 ### T-16 The TV can't reach the box (ENC-TVC-616)
 
@@ -4240,36 +4212,6 @@ line while its song is being made, or for 3 s after it failed (SERVER.md, D-47 `
 - **Fixtures:** `?state=T-05` makes the song on stage at any moment still being made (stems working), and
   `T-05/error` has its vocals step failed, so both run at every crowd (`TV_SCREENS`).
 
-### T-10 Featured crate (ENC-TVL-610)
-
-`src/lib/tv/screens/T10Featured.svelte` on `/tv` for scene `featured`, the server's 10 s card between songs
-when a crate becomes featured (D-09), by hand or by its phase starting; a phase crate that takes over from an
-unfeatured or deleted hand pick gets no card (#4954). A second crate featured while the card is up restarts it for the
-new one, still behind a phase card waiting (`server/tv/holds.ts`, #5023). The snapshot's `people` always carries the kicker's one name (#4951). It shows `featuredCrate` as the server sends it: at most 3 songs, each ready and
-not sung tonight; a crate with none ready is not sent, so the card never shows (`server/tv/featured.ts`).
-
-- **Layout:** the left column (616 at 960 × 540): the kicker ("Picked by Alex"; who featured it, else
-  the maker, else "Tonight's crate"; one line, a long name cut with "…", #4567), the crate's name (96 px, orange,
-  `NeonWord lines={2}` so it clamps at 2 lines inside its halo), 3 `IdeaCard variant="row"` rows (56 tall, the flame in the song's colour; no Ready tag, as every row is ready; the
-  title and then " - {artist}" in what it leaves, each cut with "…", the artist left out under 3 em) and
-  the footer, whose place a live room notice takes. The right column (a 200 px frame box): the QR plate at 160, "Join
-  at …" and the code. The host chip bottom-right. Nothing takes focus.
-- **Fit:** once per change on `frame.ts`, a name its 2 lines can't hold steps down 5% at
-  a time, to 80 % at most, then the column drops the footer first, then songs from the end, one always kept. The
-  kicker never shrinks (#4749), so its line is never squeezed under the name.
-  While a live room notice holds the footer's place, songs go first and the notice last (TVS-17). The first fit runs
-  in the mount's own task, so a long name's column is already folded in the first frame (#3084: fitted a frame later,
-  or from a ResizeObserver's first report, the centred column painted overflowing and then re-centred). A song row
-  that replaces its held box mounts with the box's fold (`songsShown`).
-- **Motion:** the name's halo hums (the screen's one loop, opacity on `::before`); under reduced motion it is still.
-  The name paints over its neighbours, so only the hum and the word over it are promoted (2 layers).
-- **Arrival (#3067):** the song rows mount one task after the first frame (`tv/first-paint.svelte.ts`), into empty
-  boxes of the row's own size (`.hold`), so the arrival is two short tasks at 6× and nothing moves (CLS 0, checked in
-  `T-10.spec.ts`).
-- **Fixtures:** `T-10`, `T-10/long` (E2E.md "Fixture moments").
-- shortcut: with `glow-flicker` on (ENC-TVX-102) the sign's halo flickers once as the screen arrives, over its hum; the
-  halo is unpainted until the glow atlas (ENC-TVF-012), so the flicker runs but can't be seen until then.
-
 ### T-13 Up next board (ENC-TVC-613)
 
 `screens/T13Board.svelte` mounts for any screen whose `screen.role` is `board`, whatever the room's scene
@@ -4324,9 +4266,8 @@ variant="words"`, LyricStage's own variant): three centred lines, prev, current 
 `src/lib/tv/screens/T12Finale.svelte` on `/tv` for scene `finale`, from End the night (D-23). Its cards are
 the server's `scenePayload.cards` (only cards with something true to say, R4C-14: the cards drop 0 counts, so no Songs sung or
 Cheers tonight card at 0, kept against the spec's "always" by #4954's ruling), each drawn from the recap's own
-`RecapSong` and names (`screens/finale.ts`, pure, and `recap/FinaleCard.svelte`: T-11's `RecapCard` is the three-card
-grid's, and the reel's card is centred, wider and has three more kinds; it takes T-11's type, a sign-face title and a
-black stat at .9, #4954).
+`RecapSong` and names (`screens/finale.ts`, pure, and `recap/FinaleCard.svelte`: the reel's card is centred and wide, with
+a sign-face title and a black stat at .9, #4954).
 
 - **Layout:** "What a night" (48), one card at a time (595 wide, centred, opaque, `contain: layout paint`), then the
   pips and "2 of 6", whose place a live room notice takes. No corner QR and no host chip.
@@ -4572,9 +4513,9 @@ guest's copy without details.
 ### Show the night
 
 Anyone joined taps **Show the night** in the C-01 hub's Tonight's moments. It is offered only
-when nothing is playing or queued (else "Between songs only", or "After the first song"), and the server checks that again (docs/SERVER.md#tonight). The TV shows T-11 So
-far for the scene's `soFarMs` (see [T-11 So far](#t-11-so-far-enc-tvr-611)). The phone toasts "On the TV now", or
-"Couldn't show it · Try again" on a refusal.
+when nothing is playing or queued (else "Between songs only", or "After the first song"), and the server checks that again (docs/SERVER.md#tonight). Since #6052 the
+server answers 204 and the TV shows nothing (T-11 So far is gone); the phone still toasts "On the TV now", or
+"Couldn't show it · Try again" on a refusal, until a wide issue removes the control.
 
 ### An unroutable join address
 
