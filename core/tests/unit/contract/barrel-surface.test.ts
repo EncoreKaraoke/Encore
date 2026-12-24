@@ -130,6 +130,8 @@ const EXPECTED = [
 	'PROTOCOL',
 	'QUEUE_ORDERS',
 	'REACTIONS',
+	// #5933: one RGI emoji, the only free text a cheer carries.
+	'isCheerEmoji',
 	// #5675: the last round a round marker names.
 	'ROUND_CAP',
 	'REMOVE_UNDO_MS',
