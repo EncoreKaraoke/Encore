@@ -8,7 +8,7 @@
 	import { page } from '$app/state';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
-	import { openRoomSheet } from '$lib/client/shell/history.svelte';
+	import { openRoomSheet, openSheet } from '$lib/client/shell/history.svelte';
 	import { Q_MAX } from '$lib/client/search/query.svelte';
 	import { bandSearch } from './band-search.svelte';
 	import SearchField from '$lib/components/enc/search/SearchField.svelte';
@@ -23,6 +23,12 @@
 	// through the band) changes nothing (WCAG 3.2.1): what was typed is in `bandSearch.value`, Search's first query.
 	function open() {
 		if (!bandSearch.page && page.url.pathname !== '/search') void goto(resolve('/search'), { keepFocus: true });
+	}
+
+	function surprise(e: MouseEvent): void {
+		if (page.route.id !== '/(client)' || e.metaKey || e.ctrlKey || e.shiftKey) return;
+		e.preventDefault();
+		if (page.state.sheet !== 'surprise') openSheet(resolve('/surprise'), 'surprise');
 	}
 </script>
 
@@ -46,7 +52,8 @@
 			onclear={() => bandSearch.page?.input('')}
 		/>
 	</div>
-	<a class="surp" href={resolve('/surprise')} aria-label={t.surprise.label}>
+	<!-- AT-W-21: on Discover the pick opens in place on a shallow `/surprise`; elsewhere the link loads Discover with it. -->
+	<a class="surp" href={resolve('/surprise')} aria-label={t.surprise.label} onclick={surprise}>
 		<Star aria-hidden="true" /><span class="lbl">{t.surprise.label}</span>
 	</a>
 	<button type="button" class="room" aria-label={t.wide.roomLabel(here)} onclick={openRoomSheet}>

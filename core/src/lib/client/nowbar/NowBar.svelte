@@ -5,6 +5,7 @@
 	import { layout } from '$lib/client/layout.svelte';
 	import TabBar, { type TabBarProps } from '$lib/client/nav/TabBar.svelte';
 	import NowPill, { type NowPillProps } from './NowPill.svelte';
+	import WideBand from '$lib/client/wide/WideBand.svelte';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 
 	type Props = {
@@ -22,8 +23,10 @@
 		waiting?: boolean;
 		/** The tab bar (or the rail). The wide canvas has none: its top band leads (ENC-NGW-001). */
 		tabs?: boolean;
+		/** The canvas's band at rest (ENC-NGW-003) in the pill's place. */
+		band?: boolean;
 	};
-	let { tab, pill, dock = true, fieldsIn, party = '', waiting = false, tabs = true }: Props = $props();
+	let { tab, pill, dock = true, fieldsIn, party = '', waiting = false, tabs = true, band = false }: Props = $props();
 
 	let bar: HTMLDivElement | undefined = $state();
 	let focused = $state(false);
@@ -111,7 +114,10 @@
 >
 	<!-- #5495: the tabs stay while you sing; the pill is then the singer's mini-bar. -->
 	{#if tabs && railFirst}<TabBar current={tab} party={party} />{/if}
-	{#if pill}<NowPill {...pill} />{:else if waiting}<div class="nbwait" aria-hidden="true">
+	{#if pill && band}<WideBand p={pill} />{:else if pill}<NowPill {...pill} />{:else if waiting}<div
+			class="nbwait"
+			aria-hidden="true"
+		>
 			<div class="box"><Skeleton /><Skeleton variant="line-short" /></div>
 		</div>{/if}
 	{#if tabs && !railFirst}<TabBar current={tab} party={party} />{/if}
@@ -205,7 +211,7 @@
 			pointer-events: auto;
 			transition: none;
 		}
-		:global([data-region='nowbar']) .nb.kb > :global(.nbpill) {
+		:global([data-region='nowbar']) .nb.kb > :global(:is(.nbpill, .band)) {
 			display: none;
 		}
 	}
