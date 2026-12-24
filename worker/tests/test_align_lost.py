@@ -70,7 +70,9 @@ def _repaired(ladder: _Ladder, decoded: Line) -> tuple[dict[int, Line], Generate
     assert not adopted and not reopened
     repairs: list[str] = []
     lines = tuple(out.get(line.index, line) for line in ladder.blind_decode.lines)
-    return out, ladder.without_untimed(Generated(lines=lines, language="en"), repairs), repairs
+    doc = Generated(lines=lines, language="en")
+    ladder.keep_ordered(doc)  # as the trial clamp leaves it: these spans need no clamping
+    return out, ladder.without_untimed(doc, repairs), repairs
 
 
 def test_a_decode_past_its_unsung_claim_is_left_untimed() -> None:

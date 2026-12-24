@@ -836,17 +836,15 @@ class AlignStepsImpl(TextSources, LineSyncEngine, WindowedEngine, RepairSteps):
         #: Which TRUSTED lines' ends the clamp pulled back onto a repair, and by how much: the one published
         #: timing this worker changes on a line no stage repaired, so it goes on the trail (`_pulls_why`).
         pulled_ends: dict[int, float] = {}
+        ordered = "m2-order-clamp" in experiments
+        clamp = partial(_clamped, repaired=repaired_all, blind=blind_decode, frame_sec=emissions.frame_sec)
+        if ladder.untimed:  # order as `decide` would read it, lost lines in: the same clamp, on trial
+            ladder.keep_ordered(clamp(generated, ordered=ordered)[0])
+        generated = ladder.without_untimed(generated, repairs)
         if repaired_all:
-            generated, reverted, pulled_ends = _clamped(
-                generated,
-                repaired_all,
-                blind=blind_decode,
-                frame_sec=emissions.frame_sec,
-                ordered="m2-order-clamp" in experiments,
-            )
+            generated, reverted, pulled_ends = clamp(generated, ordered=ordered)
         if pulled_ends:
             repairs.append(_pulls_why(pulled_ends))
-        generated = ladder.without_untimed(generated, repairs)
         published_now = {line.index for line in generated.lines}
         if reverted:
             for index in reverted:
