@@ -1296,7 +1296,9 @@ worse, so it is off.
 **And their words may not leave the sheet** (`units.off_sheet`). Even timed on its own sheet, one Thai song
 (thangfun) put 21 of 34 lines more than 2 s from the sheet's own times, with its last line over silence,
 where main publishes no lyrics. When more than 10% of a synced-only route's lines land more than 2 s from
-the sheet's times, the words are declined like an untimed sheet's. Of the other Thai claim-mode songs, the
+the sheet's times, after removing the one offset the whole sheet moved by (geojitmal's sheet runs 2.2 s
+off its audio, which is a correction and not a wreck), the sheet is refused, a verdict that ends it: declined, it fell to LINE_SYNC, which
+published it shifted (19 lines over 2 s). Of the other Thai claim-mode songs, the
 most any song moved was 1 line of 40 (khidthueng, 5.6 s), the one accepted cost.
 
 **Hindi is not routed.** Its lift fit separates on the stem (right min 0.67, wrong max 0.08), but routing

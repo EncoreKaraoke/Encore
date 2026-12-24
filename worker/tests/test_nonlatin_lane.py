@@ -26,7 +26,15 @@ from encore_worker.domain.lyrics.policy import Knob, Tier
 from encore_worker.domain.lyrics.report import Engine, TimingReport
 from encore_worker.host.config import Config
 from encore_worker.steps.align_steps import Adapters, AlignStepsImpl
-from encore_worker.steps.records import TIMING_LINE, TIMING_WORD, AudioRef, TextRef, TimedDoc, TimeRequest
+from encore_worker.steps.records import (
+    TIMING_LINE,
+    TIMING_WORD,
+    AudioRef,
+    Refused,
+    TextRef,
+    TimedDoc,
+    TimeRequest,
+)
 from tests.ctc_fixture import FRAME_SEC, ctc_viterbi, sung_matrix
 from tests.fakes import Reporter
 from tests.test_align_provenance import DIC, PathAligner
@@ -279,7 +287,8 @@ async def test_a_synced_only_route_declines_words_that_left_the_sheet(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """thangfun (#6137): claim-mode Thai words put 21 of 34 lines over 2 s from the sheet, where main says
-    "no lyrics". More than 10% of lines that far from the sheet's own times declines; fewer publishes."""
+    "no lyrics". More than 10% of lines that far from the sheet's own times REFUSES the sheet, since LINE_SYNC
+    then published it shifted; fewer publishes."""
     stem = sung_stem(tmp_path)
     starts = [float(s["start"]) for s in sheet(THAI_RUNS).segments]
     report = TimingReport(words=6, lines=6, engine=Engine.GLOBAL, refused=None, duration_sec=9.0)
@@ -298,17 +307,21 @@ async def test_a_synced_only_route_declines_words_that_left_the_sheet(
 
         return run
 
-    for shift, published in (([0.0] * 5 + [3.0], False), ([0.0] * 6, True), ([3.0] * 6, False)):
+    scattered = [0.0, 0.0, 0.0, 0.0, 5.0, -5.0]
+    cases = (([0.0] * 5 + [3.0], False), (scattered, False), ([0.0] * 6, True), ([3.0] * 6, True))
+    for shift, published in cases:  # one offset for every line is a correction, not lines leaving the sheet
         out = Reporter()
         steps = impl(tmp_path, reporter=out, aligner=NamingAligner(singing(stem), "MMS_FA"))
         monkeypatch.setattr(steps, "_time_text_global", decoded(shift))
         got = await steps.time_text(request(tmp_path, sheet(THAI_RUNS), stem, language="th"))
-        assert (got is not None) is published, shift
-        assert published or any("moved more than 2 s from the sheet" in why for why in out.reasons)
-    monkeypatch.setattr(steps, "_time_text_global", decoded([3.0] * 6))
-    assert await steps.time_text(request(tmp_path, sheet(THAI_RUNS), stem, language="zh")) is not None, (
-        "a route that times untimed text is not held to the sheet"
-    )
+        assert isinstance(got, TimedDoc if published else Refused), shift
+        assert published or any("more than 2 s off the sheet's clock" in why for why in out.reasons)
+    monkeypatch.setattr(steps, "_time_text_global", decoded(scattered))
+    got = await steps.time_text(request(tmp_path, sheet(THAI_RUNS), stem, language="zh"))
+    assert isinstance(got, TimedDoc), "a route that times untimed text is not held to the sheet"
+    heard = replace(sheet(THAI_RUNS), tier=Tier.ASR, label="asr:vocals")
+    got = await steps.time_text(request(tmp_path, heard, stem, language="ko"))
+    assert isinstance(got, TimedDoc), "a transcript's segment times are not a sheet's (bomijonnya, bomnal)"
 
 
 # ── the windowed engine ───────────────────────────────────────────────────────────────────────────────

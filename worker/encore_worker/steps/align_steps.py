@@ -133,10 +133,10 @@ class AlignStepsImpl(TextSources, LineSyncEngine, WindowedEngine, RepairSteps):
             return None
         emitter = getattr(self._a.aligner, "emissions", None)
         doc = await (self._time_text_global(req) if callable(emitter) else self._time_text_windowed(req))
-        placed = doc.line_starts if isinstance(doc, TimedDoc) else ()
-        if left := units.off_sheet(req.language, exps, req.text.segments, placed):
+        timed = doc if isinstance(doc, TimedDoc) and req.text.has_own_timings else None
+        if timed and (left := units.off_sheet(req.language, exps, req.text.segments, timed.line_starts)):
             await self._out.state(req.job.job_id, "align-global", 0, "declined", left, None)
-            return None
+            return Refused(replace(timed.report, refused=left))  # a verdict: LINE_SYNC shifted thangfun
         return doc
 
     async def _time_text_global(self, req: TimeRequest) -> TimedDoc | Refused | None:

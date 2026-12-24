@@ -11,6 +11,7 @@ docs/arch/04-alignment.md §9.1, §9.2; LOG.md, "W10: the per-language stage-2 t
 
 from __future__ import annotations
 
+import statistics
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from functools import cache
@@ -260,11 +261,13 @@ def off_sheet(
     if not synced_only(language_code, experiments):
         return None
     claimed = [float(c) if isinstance(c := s.get("start"), int | float) else None for s in segments]
-    pairs = [(c, p) for c, p in zip(claimed, placed, strict=False) if c is not None and p is not None]
-    far = sum(1 for c, p in pairs if abs(p - c) > OFF_SHEET_SEC)
-    if not pairs or far <= OFF_SHEET_SHARE * len(pairs):
+    moved = [p - c for c, p in zip(claimed, placed, strict=False) if c is not None and p is not None]
+    # Against the sheet's own clock: one offset for the whole sheet is a correction (geojitmal's −2.2 s).
+    shift = statistics.median(moved) if moved else 0.0
+    far = sum(1 for d in moved if abs(d - shift) > OFF_SHEET_SEC)
+    if not moved or far <= OFF_SHEET_SHARE * len(moved):
         return None
-    return f"{far} of {len(pairs)} lines moved more than {OFF_SHEET_SEC:.0f} s from the sheet: words declined"
+    return f"{far} of {len(moved)} lines moved more than {OFF_SHEET_SEC:.0f} s off the sheet's clock: refused"
 
 
 def arms_for(language_code: str, experiments: Collection[str]) -> frozenset[str]:
