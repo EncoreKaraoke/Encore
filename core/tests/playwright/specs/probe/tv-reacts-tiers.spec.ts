@@ -132,6 +132,29 @@ async function film(tv: Page, name: string, count: number, gap: number): Promise
 	}
 }
 
+/** T-04 §8 during a storm: the compositing reasons of every layer that names overlap (none is expected). */
+async function overlaps(tv: Page): Promise<string[]> {
+	const cdp = await tv.context().newCDPSession(tv);
+	try {
+		let layers: { layerId: string }[] = [];
+		cdp.on('LayerTree.layerTreeDidChange', (e) => void (e.layers && (layers = e.layers)));
+		await cdp.send('LayerTree.enable');
+		await tv.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+		await tv.waitForTimeout(300);
+		const reasons = await Promise.all(
+			layers.map((l) =>
+				cdp
+					.send('LayerTree.compositingReasons', { layerId: l.layerId })
+					.then((r) => r.compositingReasonIds ?? [])
+					.catch(() => [] as string[])
+			)
+		);
+		return reasons.flat().filter((r) => /overlap/i.test(r));
+	} finally {
+		await cdp.detach();
+	}
+}
+
 const spans = (s: Sample[], tier: number) => {
 	const out: { from: number; to: number }[] = [];
 	for (const x of s) {
@@ -158,6 +181,7 @@ test('AT-TV-15, AT-TV-16, AT-TV-17, AT-TV-19: a storm climbs to tier 4 and back 
 		const flurry = Promise.all([stream(fans[0]!, 'clap', 2, 5), stream(fans[1]!, 'love', 2, 5)]);
 		await expect(tv.locator('[data-tv-fx][data-tier="2"]')).toBeAttached({ timeout: 8_000 });
 		await expect(tv.locator('[data-tv-fx] .pt').first()).toBeAttached({ timeout: 3_000 });
+		expect(await overlaps(tv), 'tier 2: a layer promoted for overlap').toEqual([]);
 		await film(tv, 'flurry', 20, 120);
 		await flurry;
 
@@ -165,8 +189,10 @@ test('AT-TV-15, AT-TV-16, AT-TV-17, AT-TV-19: a storm climbs to tier 4 and back 
 		const storm = Promise.all([stream(fans[0]!, 'fire', 8, 50), stream(fans[1]!, 'clap', 4, 50)]);
 		await expect(tv.locator('[data-tv-fx][data-tier="3"]')).toBeAttached({ timeout: 8_000 });
 		await expect(tv.locator('[data-tv-tally]')).toBeVisible();
+		expect(await overlaps(tv), 'tier 3: a layer promoted for overlap').toEqual([]);
 		await film(tv, 'frenzy', 20, 120);
 		await expect(tv.locator('[data-tv-fx][data-tier="4"]')).toBeAttached({ timeout: 12_000 });
+		expect(await overlaps(tv), 'tier 4: a layer promoted for overlap').toEqual([]);
 		await film(tv, 'max-fire', 25, 120);
 		await storm;
 		// Quiet: it decays a tier every 3 s; the glow fades.

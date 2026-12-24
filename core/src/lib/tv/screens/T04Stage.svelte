@@ -89,12 +89,19 @@
 	const feed = () => ({ total: tv.cheers?.total, kinds: tv.cheers?.kinds, recent: tv.cheers?.recent ?? [] });
 	const reacts = new RoomReacts(untrack(feed), { still: () => motion.reduced });
 	let reactsTurn = untrack(() => tv.now?.turnId ?? null);
+	let reactsOff = false;
 	$effect(() => {
 		const f = feed();
 		const turn = tv.now?.turnId ?? null;
+		const on = roomReacts;
 		untrack(() => {
-			if (turn !== reactsTurn) {
+			// Hidden (header cheers off, T-14's words): no work and no timer; shown again, it counts from then.
+			if (!on) {
+				reactsOff = true;
+				reacts.destroy();
+			} else if (turn !== reactsTurn || reactsOff) {
 				reactsTurn = turn;
+				reactsOff = false;
 				reacts.clear(f);
 			} else reacts.offer(f);
 		});
@@ -388,7 +395,7 @@
 		senders={tv.cheers?.senders ?? []}
 		names={cheers.names}
 		turnId={tv.now?.turnId ?? null}
-		tier={reacts.view}
+		tier={roomReacts ? reacts.view : null}
 		emoji={reacts.emoji}
 	/>
 {/snippet}

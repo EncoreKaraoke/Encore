@@ -67,6 +67,7 @@ export class RoomReacts {
 		this.#arm();
 	}
 
+	/** Stops the timer, on teardown or while the tiers are hidden; `clear` starts it again. */
 	destroy(): void {
 		if (this.#timer) clearTimeout(this.#timer);
 		this.#timer = null;
