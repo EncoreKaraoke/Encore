@@ -50,6 +50,14 @@
 		if (!can || !cooldown.tap()) return;
 		if (sendCheer(c)) back();
 	}
+	// Online with nothing to cheer (your own song, the intro, cheers off, nobody on stage): back to Now, which shows why,
+	// instead of a screen of disabled buttons. Offline stays, the shell's connection line says why.
+	let left = false;
+	$effect(() => {
+		if (left || !party.room || party.connection !== 'online' || can) return;
+		left = true;
+		back();
+	});
 </script>
 
 <main class="picker" data-region="cheers-picker">
