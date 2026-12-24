@@ -135,6 +135,8 @@ export const browse = {
 	back: 'Back to Discover',
 	search: 'Search',
 	sub: { 'sung-tonight': 'Newest first' } as Partial<Record<string, string>>,
+	// ENC-NGW-006 (r6 `spot-shelf`): what the list is, over its count, on the canvas.
+	kind: 'Shelf',
 	noneReady: { title: 'None of these are ready now', action: 'Show all' },
 	empty: {
 		title: 'Nothing here yet',
@@ -165,6 +167,9 @@ export const crates = {
 export const crate = {
 	// R5-16: the maker's chip reads "Alex's crate"; with no maker known (DL-00-32) the by line is only Edit crate.
 	byline: (name: string) => `${name}'s crate`,
+	// ENC-NGW-006 (r6 `spot-list-crate`): the canvas's by line, under the crate's art; with no maker known, `kind`.
+	from: (name: string) => `Crate · from ${name}`,
+	kind: 'Crate',
 	edit: 'Edit crate',
 	editLocked: (host: string) => `Edit crate: locked by ${host}. Ask ${host}`,
 	// ── H-10 Feature a crate (§8) ──

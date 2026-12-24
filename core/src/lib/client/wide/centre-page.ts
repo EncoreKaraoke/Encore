@@ -10,7 +10,6 @@ const WITH_TOP_BAND = new Set([
 	'/now/deck',
 	'/you',
 	'/room',
-	'/crates/[crateId]',
 	'/song/[mediaId]',
 	// ENC-NGSR-003: the phone's pushed Song page; on the canvas this URL is Search with the song's sheet.
 	'/search/song/[mediaId]'

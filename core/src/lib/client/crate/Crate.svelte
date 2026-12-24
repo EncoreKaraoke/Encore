@@ -1,7 +1,8 @@
 <!-- G-08 Crate: one hand-made collection as a list with Add on every song. G-07's page with a by line in place of its
   sub line: the top row (Back, the crate's name, Search), "Alex's crate" and Edit crate, All / Ready now, then the rows. Edit crate is the page's one room control (`crates`, D-02): locked, it keeps
   its place with a lock that opens C-24's sheet; offline, it waits. Add is G-05's; a row's body opens G-10's sheet.
-  Back with no in-app entry goes to Discover. shortcut: a banned song's popup is G-06's. -->
+  Back with no in-app entry goes to Discover. On the canvas (ENC-NGW-006) a centre page: ListHero with "Crate · from
+  Alex", Edit crate and Add a random one; one column of rows. shortcut: a banned song's popup is G-06's. -->
 <script lang="ts">
 	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { firstChip, focusOnArrival, keepRowFocus } from '$lib/client/shell/focus';
@@ -30,6 +31,10 @@
 	import { songViewOf } from '$lib/party/song-view';
 	import { openSongSheet } from '$lib/client/shell/history.svelte';
 	import { editOf, emptyOf, type CrateLoad } from './crate';
+	import { layout } from '$lib/client/layout.svelte';
+	import ListHero from '$lib/client/wide/ListHero.svelte';
+	import NoneReadyPlate from '$lib/client/wide/NoneReadyPlate.svelte';
+	import Plus from '$lib/components/enc/icons/Plus.svelte';
 
 	let { crate }: { crate: Promise<CrateLoad> } = $props();
 
@@ -99,7 +104,26 @@
 
 	// G-05 §7's Add, with C2 `mine` and `added`. A banned song's popup names it; the crate still lists it (D-49).
 	const adder = new AddSong();
+
+	// ENC-NGW-006 (r6 `spot-list-crate`): on the canvas a centre page, ListHero under the title, with Add a random one:
+	// a ready song of the crate's not already yours in the line, as the artist list's.
+	const canvas = $derived(layout.canvas);
+	const pickable = $derived(
+		views.filter((s) => s.state === 'ready' && !adder.mine.has(s.id) && !adder.added.has(s.id))
+	);
+	function random(): void {
+		const song = pickable[Math.floor(Math.random() * pickable.length)];
+		if (song) adder.add(song);
+	}
+	function showAll(): void {
+		firstChip()?.focus();
+		show('all');
+	}
 </script>
+
+{#snippet randomOne()}
+	<Button variant="primary" size="tap" onclick={random}><Plus aria-hidden="true" />{t.song.artistList.random}</Button>
+{/snippet}
 
 <main data-region="crate" class="crate">
 	<div class="top" data-region="crate-head">
@@ -108,9 +132,11 @@
 		>
 		<!-- A crate that didn't load names that, so arrival's focus never lands on a nameless heading (#5001). -->
 		<h1 class="big" tabindex="-1">{data === null ? t.browse.error : (data?.name ?? '')}</h1>
-		<Button variant="secondary" size="icon" href={resolve('/search')} aria-label={t.browse.search}
-			><Search aria-hidden="true" /></Button
-		>
+		{#if !canvas}
+			<Button variant="secondary" size="icon" href={resolve('/search')} aria-label={t.browse.search}
+				><Search aria-hidden="true" /></Button
+			>
+		{/if}
 	</div>
 	<!-- Mounted from the start, so the failure is announced when it lands: the heading's text changes under focus,
 	  which nothing reads out. Visually hidden, as the heading already shows it. A live region, not an empty `alert`. -->
@@ -133,10 +159,10 @@
 				>
 			</div>
 		{:else if data}
-			<div class="by" data-region="crate-by">
-				{#if maker}<span class="sub">{t.crate.byline(maker.firstName)}</span>{/if}
+			{@const id = data.id}
+			{#snippet editCrate()}
 				{#if edit === 'link'}
-					<a class="lnk" href={resolve(`/room/crates/${data.id}`)}>{t.crate.edit}</a>
+					<a class="lnk" href={resolve(`/room/crates/${id}`)}>{t.crate.edit}</a>
 				{:else if edit === 'locked'}
 					<button
 						type="button"
@@ -148,7 +174,24 @@
 					<button type="button" class="lnk" disabled aria-describedby={offId}>{t.crate.edit}</button>
 					<span id={offId} class="sub off"><Wifi aria-hidden="true" />{t.state.conn.chip}</span>
 				{/if}
-			</div>
+			{/snippet}
+			{#if canvas}
+				<ListHero
+					art={views[0]}
+					meta={t.song.artistList.count(all.length, readyCount)}
+					actions={pickable.length ? randomOne : undefined}
+				>
+					{#snippet kind()}
+						<span data-region="crate-by">{maker ? t.crate.from(maker.firstName) : t.crate.kind}</span>
+						{@render editCrate()}
+					{/snippet}
+				</ListHero>
+			{:else}
+				<div class="by" data-region="crate-by">
+					{#if maker}<span class="sub">{t.crate.byline(maker.firstName)}</span>{/if}
+					{@render editCrate()}
+				</div>
+			{/if}
 
 			<div data-region="browse-filters">
 				<FilterChips
@@ -188,18 +231,13 @@
 						{/snippet}
 					</EmptyCard>
 				</div>
+			{:else if canvas}
+				<NoneReadyPlate onshowall={showAll} />
 			{:else}
 				<div data-region="browse-empty">
 					<EmptyCard icon={Music} title={t.browse.noneReady.title}>
 						{#snippet actions()}
-							<Button
-								variant="primary"
-								size="tap"
-								onclick={() => {
-									firstChip()?.focus();
-									show('all');
-								}}>{t.browse.noneReady.action}</Button
-							>
+							<Button variant="primary" size="tap" onclick={showAll}>{t.browse.noneReady.action}</Button>
 						{/snippet}
 					</EmptyCard>
 				</div>
@@ -321,5 +359,12 @@
 		.rows > li {
 			display: grid;
 		}
+	}
+	/* ENC-NGW-006: a centre page takes the centre column's own edges (r6 `spot-list-crate`), its rows one column. */
+	:global(.enc-canvas) .crate {
+		padding: 0;
+	}
+	:global(.enc-canvas) .rows {
+		grid-template-columns: minmax(0, 1fr);
 	}
 </style>
