@@ -1838,8 +1838,9 @@ page for what were C-04, C-05, C-06, C-03 and the Cheers page.
   code is `qr` and `code` together (on is Between songs and the code), Cheers is `cheers`.
 - **Live:** each control saves one field on change (C-SET-01) and the preview shows it at once, held until the room's
   value catches up (SaveHold); the TV's backdrop and every other phone follow within a second (AT-SET-14).
-- **Not here yet:** Key change and Volume (AT-SET-15) need room settings the server doesn't have. The old C-03..C-06
-  pages stay reachable by URL until ENC-NGSET-090 removes them.
+- **Not here:** Key change and Volume (AT-SET-15): the key lives on the song and volume on Now (settings.md
+  §Principles 1; #6171). Today's three backdrops stand in for the mock's four (#6172). The old C-03..C-06 pages stay
+  reachable by URL until ENC-NGSET-090 removes them.
 - **Tests:** `probe/enc-ngset-004.spec.ts`, `unit/lib/client/room-tv-sound.test.ts`.
 
 ### C-03 Sound and output

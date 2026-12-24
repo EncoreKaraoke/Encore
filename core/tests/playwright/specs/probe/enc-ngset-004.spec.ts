@@ -1,7 +1,7 @@
 // ENC-NGSET-004 TV and sound on a real build (settings.md §1 settings-tv): one page from Room settings' row, the
 // preview, the TV and another phone following each change within a second (AT-SET-14), and the Sound group's Guide
-// voice editing in its row (AT-SET-15). Key change and Volume wait on a server rule (see the PR); axe (WCAG 2.2 AA)
-// and no sideways scroll at the phone and wide sizes.
+// voice editing in its row (AT-SET-15; Key change and Volume live on the song and Now, #6171); axe (WCAG 2.2 AA) and
+// no sideways scroll at the phone and wide sizes.
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
