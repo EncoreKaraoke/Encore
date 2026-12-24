@@ -538,7 +538,6 @@ const C10_ONLY = 'EncoreUI-Assets#25';
 const C10_QUIET = `${C10_ONLY}; #5127 ruling (#5164): Show the join code is the spec's quiet button, the prototype's filled`;
 const C12_QUIET = "#5127 ruling (#5164): New crate is the spec's quiet button; the prototype's is filled";
 const C07_LAST_CALL = "DL-BLD-104 (#5168): Times starts with the Last call switch, which the prototype doesn't have";
-const C01_SPLIT = `${SPLIT_MOMENTS}; #5091 (#5128): with the heading hidden, the checks' (i) lines up with the column`;
 // The #5195 lean-copy rulings (#5209) and #5234's (#5251): lines the prototype draws that the app leaves out.
 const G18_NO_HINT = `#5195 (#5209): "Nobody's singing" has no "Be first: add a song" line under it`;
 const G24_NO_SETNOW =
@@ -690,9 +689,8 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 		...splitKnown(SPLIT_MOMENTS, ['w1024'])
 	},
 	'H-04 Song maker off (box)': {
-		p320: 'Take host wraps under the no-host text at 320 (C-01 §3)',
-		// It matches at 1280 since #3518 and at 1440 too (#2161's matrix run); the nightly matrix's 1024 keeps the mark.
-		...splitKnown(SPLIT_MOMENTS, ['w1024'])
+		// It matches from 1024 since the moments' Show the night row went (#6167, #6184).
+		p320: 'Take host wraps under the no-host text at 320 (C-01 §3)'
 	},
 	// C-01's First run is H-03's state, with the same differences; against the lean prototype it matches from 1280.
 	'C-01 First run (H-03)': {
@@ -712,7 +710,8 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 				['C-01 No host, 1 box problem', ['w1024']],
 				["C-01 You're the host", ['w1024']],
 				['C-01 Offline', undefined],
-				['H-04 All ready, party on', ['w1024']],
+				// It matches from 1024 since the moments' Show the night row went (#6167, #6184).
+				['H-04 All ready, party on', []],
 				['H-04 Lock everything', ['w1024']]
 			] as const
 		).map(([k, at]) => [
@@ -720,8 +719,6 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 			{
 				// Lock everything matches at 1280 and 1440: its list's values are all "Locked", which the app draws.
 				...splitKnown(SPLIT_MOMENTS, at && [...at]),
-				// At 1280 the (i)'s move (#5128) takes these three past their tolerance too.
-				...(/^C-01 (Party on|Alex locked|You're the host)/.test(k) ? { w1280: C01_SPLIT } : {}),
 				// C-01 §3: at 320 Take host wraps under the no-host text; the prototype keeps it beside a narrow column.
 				...(/Party on|All ready|1 box problem|Offline/.test(k) ? { p320: C01_WRAP } : {})
 			}

@@ -23,26 +23,22 @@ test('T-05: the song on stage is still being made, then it is ready and the stag
 	await expect(making).toBeHidden(QUICK);
 });
 
-test('T-06: a skip puts its band over the lobby, naming who skipped', async ({ room }) => {
+/** Between's header in a state: T-06's bands fold into it (#6052, tv.md §1), as tv/T-06.spec.ts reads it. */
+const HEADER = (state: string) => `main.scene[data-screen="T-02"] [data-tv-header][data-state="${state}"]`;
+test("T-06: a skip says Skipped in Between's header, and the status line names who skipped", async ({ room }) => {
 	const tv = await tvAt(room);
 	await room.load('theo', 'T-06/skipped');
-	await expectScreen(tv.page, 'T-06');
 	await expectScreen(tv.page, 'T-02');
-	const band = screenOf(tv.page, 'T-06');
-	await expect(band).toHaveAttribute('data-band', 'skipped');
-	await expect(band).toContainText(`Sam${tvEn.tv.band.skipped('')[1]}`, QUICK);
-	// The band has no role: TvApp's status line, mounted all along, says it (#4756).
-	await expect(band).not.toHaveAttribute('role');
+	await expect(tv.page.locator(HEADER('skipped'))).toContainText('Skipped', QUICK);
+	// TvApp's status line, mounted all along, says it (#4756).
 	await expect(tv.page.locator('[data-region="band-status"]')).toHaveText(tvEn.tv.band.skipped('Sam').join(''), QUICK);
 });
 
-test("T-06: a song that couldn't play puts its band up, naming whose it was", async ({ room }) => {
+test("T-06: a song that couldn't play says so in Between's header", async ({ room }) => {
 	const tv = await tvAt(room);
 	await room.load('theo', 'T-06/failed');
-	await expectScreen(tv.page, 'T-06');
-	const band = screenOf(tv.page, 'T-06');
-	await expect(band).toHaveAttribute('data-band', 'failed');
-	await expect(band).toContainText(tvEn.tv.band.failed('Kai'), QUICK);
+	await expectScreen(tv.page, 'T-02');
+	await expect(tv.page.locator(HEADER('couldnt-play'))).toContainText("Couldn't play", QUICK);
 });
 
 test('T-07: a TV whose sound is blocked asks for a press, and the press brings the stage back', async ({ room }) => {
