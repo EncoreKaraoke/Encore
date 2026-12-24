@@ -1,10 +1,14 @@
-// D-36 GET /api/songs/search?q=&part=library|online&limit=&log= -> ApiOk<SearchResult>. Joined, or an admin for the
+// D-36 GET /api/songs/search?q=&part=library|online&limit=&log=&cursor= -> ApiOk<SearchResult>. Joined, or an admin for the
 // library (A-26, ADM-SH-11). An empty `q` answers the door's chips; `part=library` never touches the network and
 // `part=online` never scans the library (R15). See docs/SERVER.md#song-search.
 import type { RequestEvent, RequestHandler } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { asCaller, fail, ok, takeSearch } from '$lib/server/songs/http';
 import { LIMIT_MAX, ONLINE_MIN, Q_MAX, searchLibrary, searchOnlineSongs, suggestions } from '$lib/server/songs/catalog';
+import { decodeCursor } from '$lib/server/media/online-search';
+
+/** A cursor this server wrote is well under this; anything longer is not one. */
+const CURSOR_MAX = 16_384;
 
 function query(params: URLSearchParams) {
 	const q = (params.get('q') ?? '').trim();
@@ -12,13 +16,17 @@ function query(params: URLSearchParams) {
 	const part: 'library' | 'online' = raw === 'online' ? 'online' : 'library';
 	const limitRaw = params.get('limit');
 	const limit = limitRaw === null ? LIMIT_MAX : Number(limitRaw);
+	// NEW-04: `cursor` is online paging only.
+	const cursorRaw = params.get('cursor');
+	const cursor = cursorRaw !== null && cursorRaw.length <= CURSOR_MAX ? decodeCursor(cursorRaw) : null;
 	const bad =
 		q.length > Q_MAX ||
 		(raw !== 'library' && raw !== 'online') ||
 		!Number.isInteger(limit) ||
 		limit < 1 ||
-		limit > LIMIT_MAX;
-	return { q, part, limit, bad };
+		limit > LIMIT_MAX ||
+		(cursorRaw !== null && (part !== 'online' || !q || cursor === null));
+	return { q, part, limit, cursor: cursor ?? undefined, bad };
 }
 
 /** An admin session that isn't a guest in the room (A-26's Add a song): the library only, never logged, under one
@@ -34,7 +42,7 @@ function adminLibrary(event: RequestEvent): Response {
 export const GET: RequestHandler = async (event) => {
 	const res = await asCaller(event, async (app, caller) => {
 		const params = event.url.searchParams;
-		const { q, part, limit, bad } = query(params);
+		const { q, part, limit, cursor, bad } = query(params);
 		if (bad) return fail(400, 'bad_request');
 		if (!q) return ok(suggestions(app, caller));
 		if (part === 'online' && q.length < ONLINE_MIN) return fail(400, 'bad_request');
@@ -48,7 +56,7 @@ export const GET: RequestHandler = async (event) => {
 				app.searchLog.log(app.activeRoomId, caller.owner, q.toLowerCase(), app.now());
 			return ok(result);
 		}
-		const online = await searchOnlineSongs(app, q, limit, caller.singerId);
+		const online = await searchOnlineSongs(app, q, limit, caller.singerId, cursor);
 		return online ? ok(online) : fail(503, 'offline_worker');
 	});
 	// Not joined: an admin still gets the library (asCaller ran nothing for a 401).

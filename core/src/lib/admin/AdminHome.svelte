@@ -53,7 +53,7 @@
 		adminRequest<T>(path, { headers: { 'content-type': 'application/json' }, ...init }, lost, '/admin');
 
 	const p = $derived(pulse(inputOf(s)));
-	const g = $derived(glance(p, s.blocked));
+	const g = $derived(glance(p, s.blocked, s.queue));
 	const first = $derived(s.ready && showsFirstRun(s.workerList, s.box?.songsMade ?? true));
 	const steps = $derived(firstRun(s.workerList));
 	// Nothing until the box is known: an empty store would read "0 workers" (#4893).

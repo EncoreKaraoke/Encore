@@ -4,7 +4,7 @@ import { expect, test } from 'bun:test';
 import { ADMIN_STATES, adminFixture, type AdminState } from '$lib/admin/fixtures';
 import { firstRun, glance, hiddenFor, hiddenTag, needsRows, showsFirstRun } from '$lib/admin/home';
 import { pulse } from '$lib/admin/pulse';
-import type { NeedsYouItem } from '$lib/contract/state';
+import type { JobType, NeedsYouItem } from '$lib/contract/state';
 import { t } from '$lib/copy/en-admin';
 import { SEP } from '$lib/copy/sep';
 
@@ -153,23 +153,34 @@ test('A-06-AT-03/04: the hidden tag names who hid it and as what: the admin befo
 });
 
 test('At a glance: Workers, Being made and Failed today chips', () => {
-	expect(glance(pulse(box()), [])).toEqual({
+	const at = (b: ReturnType<typeof box>, blocked: JobType[] = []) => glance(pulse(b), blocked, b.queue);
+	expect(at(box())).toEqual({
 		workers: { level: 'warn', text: '2 of 3 online' },
 		making: { level: 'info', text: `1 running${SEP}0 waiting` },
 		failed: { level: 'warn', text: '4 attempts failed or retried' }
 	});
-	expect(glance(pulse(box(['missing'])), []).workers.text).toBe(`2 of 3 online${SEP}1 model missing`);
+	expect(at(box(['missing'])).workers.text).toBe(`2 of 3 online${SEP}1 model missing`);
 	// The prototype's attempts are the same on a first run (admin.js `fails`); none failed reads as ok.
-	expect(glance(pulse(box(['first'])), []).failed).toEqual({ level: 'warn', text: '4 attempts failed or retried' });
+	expect(at(box(['first'])).failed).toEqual({ level: 'warn', text: '4 attempts failed or retried' });
 	const one = { ...box(['first']), failedToday: { attempts: 1, newest: [] } };
-	expect(glance(pulse(one), []).failed.text).toBe('1 attempt failed or retried');
+	expect(at(one).failed.text).toBe('1 attempt failed or retried');
 	const none = { ...box(['first']), failedToday: { attempts: 0, newest: [] } };
-	expect(glance(pulse(none), []).failed).toEqual({ level: 'ok', text: 'Nothing failed' });
+	expect(at(none).failed).toEqual({ level: 'ok', text: 'Nothing failed' });
 	// Songs can't be made and some wait: the chips say so in red.
 	const off = box(['offline']);
-	expect(glance(pulse({ ...off, blocked: ['stems'] }), ['stems'])).toMatchObject({
+	expect(at({ ...off, blocked: ['stems'] }, ['stems'])).toMatchObject({
 		workers: { level: 'no', text: `1 of 3 online${SEP}can't make songs` },
 		making: { level: 'no', text: `0 running${SEP}1 on hold` }
+	});
+});
+
+test('#6077: Better stems on a ready song is not counted as being made', () => {
+	const b = box();
+	const running = b.queue.running.map((j) => ({ ...j, kind: 'stems-upgrade' as const }));
+	const waiting = running.map((j) => ({ ...j, status: 'queued' as const, workerId: null, why: 'busy' as const }));
+	expect(glance(pulse(b), [], { running, waiting }).making).toEqual({
+		level: 'info',
+		text: `0 running${SEP}0 waiting`
 	});
 });
 

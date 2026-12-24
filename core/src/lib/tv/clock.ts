@@ -123,9 +123,10 @@ export function createClock<C extends Ctx = AudioContext>(given?: ClockDeps<C>) 
 			rest();
 		},
 		/** The song is over (ended, skipped, between songs): the lock goes at once. The context stays, and sleeps if
-		 *  the page is hidden. */
+		 *  the page is hidden. The clock holds where the song stopped: at 0 the stage, still up until T-03, lit the
+		 *  first line again for a frame (#6086). The next song starts from its own `play` or `hold`. */
 		stop(): void {
-			at = 0;
+			at = songSec();
 			playing = false;
 			wake(false);
 			rest();

@@ -1235,6 +1235,7 @@ def test_the_flat_view_and_per_song_metrics_name_what_the_gates_read() -> None:
         "group": "jamendo",
         "cases": 1.0,
         "published": 1.0,
+        "line_sync": 0.0,
         "refused": 0.0,
         "error": 0.0,
         "scored": 10.0,
