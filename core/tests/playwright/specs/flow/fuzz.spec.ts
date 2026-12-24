@@ -1283,23 +1283,24 @@ async function driveInput(input: InputName, world: Room): Promise<Step> {
 			await openSearch(page); // G-06's search, at `/search`
 			await page.locator(SEL.search).fill(term);
 			try {
-				await page.locator(SEL.songCard).first().waitFor({ state: 'attached', timeout: 15_000 });
+				await page.locator(SEL.songRow).first().waitFor({ state: 'attached', timeout: 15_000 });
 			} catch {
 				// A term that returns nothing is a no-op, not a failure; the phone still goes back to the rotation.
 				await restOnLine(page);
-				return { who, input, detail: `no-op (search "${term}" returned no ${SEL.songCard})`, noop: true };
+				return { who, input, detail: `no-op (search "${term}" returned no ${SEL.songRow})`, noop: true };
 			}
-			// C2's Add, on a ready song (`add`) or one still to be made (`prep`, which queues AND starts a process).
-			const readyAdd = page.locator(SEL.cardAdd).and(page.locator('[data-kind="add"]'));
-			const rawAdd = page.locator(SEL.cardAdd).and(page.locator('[data-kind="prep"]'));
+			// The Add on a ready song or one still to be made (which queues AND starts a process): a card's says which
+			// in `data-kind`; a phone's flat row (ENC-NGSR-002) by its group, and its Add is pressed from the keyboard.
+			const readyAdd = page.locator(`${SEL.cardAdd}[data-kind="add"], [data-group="ready"] ${SEL.flatRowAdd}`);
+			const rawAdd = page.locator(`${SEL.cardAdd}[data-kind="prep"], [data-group="online"] ${SEL.flatRowAdd}`);
 			if (wantRaw && (await rawAdd.count()) > 0) {
-				await rawAdd.first().click();
+				await rawAdd.first().press('Enter');
 				detail = `search "${term}" → clicked Add on a song to make (queues AND starts a process)`;
 			} else if ((await readyAdd.count()) > 0) {
-				await readyAdd.first().click();
+				await readyAdd.first().press('Enter');
 				detail = `search "${term}" → clicked Add`;
 			} else if ((await rawAdd.count()) > 0) {
-				await rawAdd.first().click();
+				await rawAdd.first().press('Enter');
 				detail = `search "${term}" → clicked Add on a song to make`;
 			} else {
 				await restOnLine(page);

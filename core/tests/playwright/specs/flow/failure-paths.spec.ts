@@ -169,7 +169,8 @@ test.describe('The room’s own failures', () => {
 		await expect(needsYou).toContainText(/is offline|No worker connected/, { timeout: 60_000 });
 		const sam = await world.openPhone('Sam');
 		await sam.goto('/search?q=caroline');
-		await sam.getByRole('button', { name: /^Add sweet-caroline/ }).click({ timeout: 15_000 });
+		// A phone's flat row (ENC-NGSR-002): its Add shows under the keyboard.
+		await sam.getByRole('button', { name: /^Add sweet-caroline/ }).press('Enter', { timeout: 15_000 });
 		await sam.goto('/?state=cantmake');
 		await expectScreen(sam, 'S-10');
 		await expect(sam.locator('[data-region="cantmake-held"] li', { hasText: 'sweet-caroline' })).toBeVisible({

@@ -263,7 +263,7 @@ test.describe('on the new TV', () => {
 			// Then by ROLE + ACCESSIBLE NAME, covering both arms of G-06's card: `Add <song>, <artist>`, with ", needs about
 			// 2 minutes to get ready" when the song still needs making (never "Added", which starts no turn).
 			const demoRow = maya.locator(SEL.songRow).filter({ hasText: demo.title });
-			await demoRow.getByRole('button', { name: /^Add / }).first().click();
+			await demoRow.getByRole('button', { name: /^Add / }).first().press('Enter');
 
 			// ONTO THE LINE (G-20 at /line), where the rotation's waiting turns are. Ada is still on `/`, and `rotationOf`
 			// takes her there itself when it is asked.
@@ -357,7 +357,7 @@ test.describe('on the new TV', () => {
 			.filter({ hasText: demo.title })
 			.getByRole('button', { name: /^Add / })
 			.first()
-			.click();
+			.press('Enter');
 		// ONTO THE LINE, not back to home: with no worker the pick stays waiting, and a waiting turn is a row of the line.
 		await openLine(maya);
 		// The pick has to have LANDED before the TV is read, or this measures a room nobody has picked in yet.

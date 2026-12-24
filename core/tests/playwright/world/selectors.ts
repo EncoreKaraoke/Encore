@@ -95,10 +95,12 @@ export const SEL = {
 	/* The old Sing tab's row keys, kept by NAME for the specs that search and take a turn, and pointed at G-06's
 	   cards since G-05's switch: one card shape, and one Add that queues a ready song (`add`) or queues and starts
 	   making one still to be made (`prep`, the old row's Sing). A tapped Add turns to "Added" (`done`, then `mine`)
-	   and stays enabled, where the old row's went disabled. */
-	songRow: '[data-song-card]',
-	songTitle: '[data-song-card] .open b',
-	addTurn: 'button.add[data-kind="add"]',
+	   and stays enabled, where the old row's went disabled. ENC-NGSR-002: a phone's search results are flat rows
+	   (`flatRow`), so these match those too; a flat row's one Add shows only under the keyboard, so press it with
+	   Enter rather than a click. */
+	songRow: ':is([data-song-card], [data-song-row])',
+	songTitle: ':is([data-song-card] .open b, [data-song-row] .open .tx > span:first-child)',
+	addTurn: 'button.add[data-kind="add"], [data-song-row] button.sra',
 	sing: 'button.add[data-kind="prep"]',
 	/* The old Queue tab's rows and cards (`.qrow`, `.proc` and its stalled and failed kinds) went with `/queue`: the
 	   line's rows are G-20's (`[data-region="line"]`). */
