@@ -14,4 +14,4 @@
 
 <!-- As PhoneShell draws them: the page, then the dock over its foot, which stays through a push (the real tab bar). -->
 <div class="enc-shell-page" style:--dock-h="{dockH}px">{@render children()}</div>
-<div class="enc-shell-dock" data-region="nowbar" bind:clientHeight={dockH}><TabBar current="discover" /></div>
+<div class="enc-shell-dock" data-region="nowbar" bind:clientHeight={dockH}><TabBar current="room" /></div>

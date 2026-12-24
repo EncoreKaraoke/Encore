@@ -1,4 +1,4 @@
-<!-- G-06 Search: the top row (Back, the field), then before typing your recent and tonight's searches, else the results
+<!-- G-06 Search: the tab's header (ENC-NGSH-001), the field, then before typing your recent and tonight's searches, else the results
   in three groups: Ready tonight, Not ready yet (the online part, from 3 characters) and Can't make tonight, or the
   no-match card with the crates. Each settled query replaces the entry's URL (`?q=`), so typing adds no history and Back
   leaves Search. Add is G-05's (the tick, the toast with your place, Undo).
@@ -27,7 +27,7 @@
 	import SearchField from '$lib/components/enc/search/SearchField.svelte';
 	import SongCard from '$lib/components/enc/song-card/SongCard.svelte';
 	import EmptyCard from '$lib/components/enc/empty/EmptyCard.svelte';
-	import Back from '$lib/components/enc/icons/Back.svelte';
+	import TabHeader from '$lib/client/nav/TabHeader.svelte';
 	import Clock from '$lib/components/enc/icons/Clock.svelte';
 	import Host from '$lib/components/enc/icons/Host.svelte';
 	import Wifi from '$lib/components/enc/icons/Wifi.svelte';
@@ -103,9 +103,6 @@
 		if (hasAppEntryBefore()) history.back();
 		else void goto(resolve('/'), { replaceState: true });
 	}
-	// #5001: named for where it goes; history isn't there on the server, so it is read once mounted.
-	let backLabel = $state<string>(t.browse.back);
-	$effect(() => void (backLabel = hasAppEntryBefore() ? t.nav.back : t.browse.back));
 
 	// G-06 §12: a query counts as settled for the banned-song popup 600 ms after the last key (the field reports 150 ms
 	// after it), or at once on Enter or from the URL. Once per query; the banned row then leaves this query's results.
@@ -211,9 +208,11 @@
 </script>
 
 <main class="search" class:canvas={canvas} data-region="search" bind:this={root}>
-	<h1 class="vh">{t.browse.search}</h1>
-	{#if !canvas}<div class="top" data-region="search-bar" role="presentation" onkeydown={onkeydown}>
-			<Button variant="secondary" size="icon" aria-label={backLabel} onclick={back}><Back aria-hidden="true" /></Button>
+	{#if canvas}<h1 class="vh">{t.browse.search}</h1>
+	{:else}
+		<!-- ENC-NGSH-001: Search is a tab, so its header is the tab's (the avatar to Profile), with no Back. -->
+		<TabHeader title={t.nav.search} quiet />
+		<div class="top" data-region="search-bar" role="presentation" onkeydown={onkeydown}>
 			<div class="field">
 				<SearchField
 					bind:value={value}
@@ -226,7 +225,8 @@
 					onclear={() => settle('')}
 				/>
 			</div>
-		</div>{/if}
+		</div>
+	{/if}
 
 	<div class="bd">
 		{#if !run.q}

@@ -310,7 +310,8 @@
 			/>
 		</div>
 		{#if me}
-			<a class="you" href={resolve('/you')} aria-label={d.youChip(me.firstName)}>
+			<!-- ENC-NGSH-001 (AT-SH-02): the Room tab's avatar pushes Profile. -->
+			<a class="you" href={resolve('/profile')} data-push aria-label={t.nav.profile}>
 				<SingerChip person={me} size="md" />
 			</a>
 		{/if}

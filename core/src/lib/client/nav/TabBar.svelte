@@ -1,4 +1,5 @@
-<!-- C1 TabBar (02 C1, G-19, C-NOW-05): the three places, icon over label, under the pill on phone and tablet. Wide
+<!-- C1 TabBar (02 C1, G-19, C-NOW-05; ENC-NGSH-001): the three tabs Room · Search · You, icon over label, under the
+  pill on phone and tablet. Wide
   (ENC-WIDE-001, WIDE.md) it is the rail on the left by CSS alone, so crossing a breakpoint keeps everything: from 80em
   the full rail with "Encore" and the party's name, 64–80em the icon rail. `current` comes from the base page (01 §2.1,
   `currentPlace`), never from an open sheet's URL. A tap closes a sheet or the drawer as it goes (`goToPlace`), and
@@ -17,8 +18,8 @@
 	import { tick } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
-	import Browse from '$lib/components/enc/icons/Browse.svelte';
-	import Heart from '$lib/components/enc/icons/Heart.svelte';
+	import Home from '$lib/components/enc/icons/Home.svelte';
+	import Search from '$lib/components/enc/icons/Search.svelte';
 	import User from '$lib/components/enc/icons/User.svelte';
 	import { goToPlace } from '$lib/client/shell/history.svelte';
 	import { focusPageHeading } from '$lib/components/enc/page-heading';
@@ -26,8 +27,9 @@
 	let { current, party = '' }: TabBarProps = $props();
 
 	const tabs = [
-		{ id: 'discover', href: resolve('/'), label: t.nav.discover, Icon: Browse },
-		{ id: 'playlists', href: resolve('/playlists'), label: t.nav.playlists, Icon: Heart },
+		// ENC-NGSH-001 (AT-SH-01): Room · Search · You.
+		{ id: 'room', href: resolve('/'), label: t.nav.room, Icon: Home },
+		{ id: 'search', href: resolve('/search'), label: t.nav.search, Icon: Search },
 		{ id: 'you', href: resolve('/you'), label: t.nav.you, Icon: User }
 	] as const;
 

@@ -92,7 +92,7 @@ test.describe('previewed', () => {
 		await page.goBack();
 		await titled(/\/room$/);
 		// Out to another place by its tab, and Back into the hub.
-		await page.getByRole('link', { name: 'Discover' }).first().click();
+		await page.locator('nav[aria-label="Main"]').getByRole('link', { name: 'Search', exact: true }).click();
 		await expect(page).not.toHaveURL(/\/room/);
 		await page.goBack();
 		await titled(/\/room$/);

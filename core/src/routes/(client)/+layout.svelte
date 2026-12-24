@@ -40,7 +40,7 @@
 	import { useDuetToasts } from '$lib/client/duet/duet-toasts.svelte';
 	import { layout } from '$lib/client/layout.svelte';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
-	import { currentPlace } from '$lib/client/nav/place';
+	import { currentPlace, type Place } from '$lib/client/nav/place';
 	import WakingRoom from '$lib/client/moment/WakingRoom.svelte';
 	import SingingOverlay from '$lib/client/turn/SingingOverlay.svelte';
 	import { party } from '$lib/party/store.svelte';
@@ -129,13 +129,16 @@
 		if (states.includes('add-all') && page.params.id) openSheetCold('add-all', { playlist: page.params.id });
 	});
 
-	const current = $derived(
-		currentPlace({
-			pathname: page.url.pathname,
-			routeId: page.route.id,
-			overlay: !!(page.state.drawer || page.state.sheet)
-		})
-	);
+	// ENC-NGSH-001 (AT-SH-02): Profile and its pages keep the tab that was lit when they were pushed.
+	let lit: Place | null = null;
+	const current = $derived.by(() => {
+		const place = currentPlace(
+			{ pathname: page.url.pathname, routeId: page.route.id, overlay: !!(page.state.drawer || page.state.sheet) },
+			lit
+		);
+		lit = place;
+		return place;
+	});
 
 	// ENC-WIDE-002: wide, the drawer is the side panel, and it is layout state alone, so moving between places (which
 	// replaces an overlay's entry) never closes it, however it opened.

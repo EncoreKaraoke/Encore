@@ -79,9 +79,8 @@ export const SEL = {
 	searchDoor: '[data-region="discover-pin"] a.door, [data-region="top-band"] input',
 	/** G-06's search field, on `/search`; on the canvas, the top band's. */
 	search: '[data-region="search-bar"] input',
-	/** G-06's Back: "Back" when it goes back in the app, else "Back to Discover" (#4990). */
-	searchBack:
-		'[data-region="search-bar"] button[aria-label="Back"], [data-region="search-bar"] button[aria-label="Back to Discover"]',
+	/** ENC-NGSH-001: the phone's Room tab (Search is a tab, with no Back of its own). */
+	roomTab: 'nav[aria-label="Main"] a[href="/"]',
 	/** A song card, anywhere: C2's row or tile (`data-song-id` names the song). */
 	songCard: '[data-song-card]',
 	/** A song card's Add (C2), apart from its open area. `data-kind` says which state: add, prep, done, mine, cant. */
