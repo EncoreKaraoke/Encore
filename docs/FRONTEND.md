@@ -2429,14 +2429,17 @@ its primary are `SongModel` (`model.svelte.ts`), which the phone's Song page sha
   line, Sing with Jo with Add mine, Swap it in, See it in the line, Add anyway, Can't add tonight); then the rows Save
   to a playlist (G-15), Sing it with someone (G-28), Go to the artist (shown when the detail names one, the confirmed
   artist first) and Report a problem (G-10's report over the page; Done comes back to it). Adding stays on the page.
-  The canvas never pushes it: there a Search result opens the sheet, and a cold load of the URL is Search with the
-  sheet. The other ways in (Discover, See all, a crate, a playlist, Surprise me) still open the sheet.
+  On the canvas it is a centre page (ENC-NGW-008, r6 `spot-song`), the Line and the band still there, and its title
+  stands alone (Go to the artist names them). The other ways in (Discover, See all, a crate, a playlist, Surprise me)
+  still open the sheet.
 - **Artist list** (ENC-NGSR-005 #5919, search.md `list-artist`): Go to the artist pushes `ArtistList` at
   `/search/artist/{name}` (Back to the Song page). The name, "N songs · M ready" (just "N songs" when all are ready),
   Add a random one (a ready song not already yours), then `SongCard` rows, ready ones first. It fetches
   `/api/songs/artist/{name}` itself, as the Song page fetches its detail, so a browser Forward shows it again. A row's
-  body pushes its Song page (the sheet on the canvas).
-- **Opening:** a song card's body anywhere in `(client)` (Discover, Search on the canvas, See all, a crate, Surprise
+  body pushes its Song page. On the canvas it is a centre page whose count sits in the Song page's meta row, beside
+  its first song's art, with no line under the name, and Add a random one spans the column (AT-W-25, r6
+  `spot-artist`).
+- **Opening:** a song card's body anywhere in `(client)` (Discover, See all, a crate, Surprise
   me's card) calls `openSongSheet(id)`, a shallow `/song/{id}` entry with `page.state.song` (AR-32); the `(client)` layout mounts the
   sheet, loading its module the first time (AR-08). An alternative inside it, and the Surprise me card, replace the
   open sheet's entry, so one Back returns to the page beneath.

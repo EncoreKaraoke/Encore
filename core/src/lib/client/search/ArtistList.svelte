@@ -12,7 +12,7 @@
 	import { AddSong } from '$lib/client/songs/add.svelte';
 	import EncPushPage from '$lib/client/shell/push/EncPushPage.svelte';
 	import { pushTo } from '$lib/client/shell/push/push';
-	import { openSongSheet } from '$lib/client/shell/history.svelte';
+	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
 	import { focusPageHeading } from '$lib/components/enc/page-heading';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
 	import SongCard from '$lib/components/enc/song-card/SongCard.svelte';
@@ -42,10 +42,7 @@
 	const adder = new AddSong();
 	const pickable = $derived(ready.filter((s) => !adder.mine.has(s.id) && !adder.added.has(s.id)));
 
-	function open(id: string): void {
-		if (layout.canvas) openSongSheet(id);
-		else pushTo(resolve('/(client)/search/song/[mediaId]', { mediaId: id }));
-	}
+	const open = (id: string): void => pushTo(resolve('/(client)/search/song/[mediaId]', { mediaId: id }));
 	function random(): void {
 		const song = pickable[Math.floor(Math.random() * pickable.length)];
 		if (song) adder.add(song);
@@ -56,15 +53,26 @@
 	{#snippet header()}
 		<div class="head">
 			<h1 tabindex="-1">{name}</h1>
-			{#if artist}<p>{p.count(views.length, ready.length)}</p>{/if}
+			{#if artist && !layout.canvas}<p>{p.count(views.length, ready.length)}</p>{/if}
 		</div>
 	{/snippet}
 	<Loading pending={artist === undefined} label={t.state.loading.generic} shape="rows" count={3}>
 		{#if artist}
 			<div class="body">
+				<!-- ENC-NGW-008 (AT-W-25, r6 `spot-artist`): on the canvas the count sits in the Song page's meta row, the
+				  artist's first song's art beside it, and no banner. -->
+				{#if layout.canvas}
+					<div class="meta" data-region="artist-meta">
+						<span class="art"><SongArt song={views[0] ?? null} size="tile" /></span>
+						<p>{p.count(views.length, ready.length)}</p>
+					</div>
+				{/if}
 				{#if pickable.length}
+					<!-- r6 `spot-artist`: the column's width on the canvas, as the Song page's primary. -->
 					<span
-						><Button variant="primary" size="tap" onclick={random}><Plus aria-hidden="true" />{p.random}</Button></span
+						><Button variant="primary" size="tap" block={layout.canvas} onclick={random}
+							><Plus aria-hidden="true" />{p.random}</Button
+						></span
 					>
 				{/if}
 				<ul class="rows" data-region="artist-list">
@@ -111,9 +119,20 @@
 		overflow-wrap: anywhere;
 	}
 	.head p,
-	.body > p {
+	.body > p,
+	.meta p {
 		margin: 0;
 		color: var(--enc-color-text-secondary);
+	}
+	/* The Song page's `.song` row: the art 4.5rem beside the line, `md` apart. */
+	.meta {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-md);
+	}
+	.art {
+		flex: none;
+		width: 4.5rem;
 	}
 	/* The push page's own `lg` down the column, inside the loading frame. */
 	.body {

@@ -1,5 +1,6 @@
 <!-- ENC-NGSR-003 (search.md `song`, NG-061): the Song page, pushed in the tab you came from with the tab bar and
-  mini-player still there; on a phone it takes G-10's sheet's place from Search. Back, the title and artist; the art
+  mini-player still there; it takes G-10's sheet's place from Search and an artist's list. On the canvas it is a centre
+  page (ENC-NGW-008, r6 `spot-song`), the Line and the band still there, its title alone. Back, the title and artist; the art
   with its length and how often it has played here; its tags; for a song the box can't make, the plate and 3 ready
   alternatives; its Range (NEW-02); the place line over one primary (Add to the line, Sing with Jo, Swap it in, See it
   in the line, Add anyway, or Can't add tonight, as the sheet's); then its rows: Save to a playlist (G-15), Sing it
@@ -9,6 +10,7 @@
 	import { t, mmss } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import { songViewOf } from '$lib/party/song-view';
+	import { layout } from '$lib/client/layout.svelte';
 	import EncPushPage from '$lib/client/shell/push/EncPushPage.svelte';
 	import { pushTo } from '$lib/client/shell/push/push';
 	import { openDrawer, openDuetSheet, openReportHere, openSaveSheet } from '$lib/client/shell/history.svelte';
@@ -54,7 +56,8 @@
 	{#snippet header()}
 		<div class="head">
 			<h1 tabindex="-1">{song?.title ?? ''}</h1>
-			{#if song?.artist}<p>{song.artist}</p>{/if}
+			<!-- On the canvas (r6 `spot-song`) the title stands alone; Go to the artist names them. -->
+			{#if song?.artist && !layout.canvas}<p>{song.artist}</p>{/if}
 		</div>
 	{/snippet}
 	<Loading pending={detail === undefined} label={t.state.loading.generic} shape="rows" count={2}>

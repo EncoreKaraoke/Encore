@@ -2,7 +2,7 @@
   in three groups: Ready tonight, Not ready yet (the online part, from 3 characters) and Can't make tonight, or the
   no-match card with the crates. Each settled query replaces the entry's URL (`?q=`), so typing adds no history and Back
   leaves Search. Add is G-05's (the tick, the toast with your place, Undo).
-  A row's body opens G-10's sheet. A query settled on a banned top row opens the banned-song popup once (D-49, §12).
+  A row's body pushes the Song page. A query settled on a banned top row opens the banned-song popup once (D-49, §12).
   On the canvas (ENC-NGW-007, wide.md §4) the top band's field is this page's, so its own row gives way, and the
   states sit under the band as a warn plate (didn't load, online paused) or the no-match line with its Try chips. -->
 <script lang="ts">
@@ -19,7 +19,6 @@
 	import { request } from '$lib/party/api';
 	import type { SongView } from '$lib/party/types';
 	import { AddSong } from '$lib/client/songs/add.svelte';
-	import { openSongSheet } from '$lib/client/shell/history.svelte';
 	import { pushTo } from '$lib/client/shell/push/push';
 	import { songViewOf } from '$lib/party/song-view';
 	import { Button } from '$lib/components/ui/button';
@@ -104,11 +103,8 @@
 		if (hasAppEntryBefore()) history.back();
 		else void goto(resolve('/'), { replaceState: true });
 	}
-	// ENC-NGSR-003 (AT-SR-07): a phone pushes the Song page in Search; the canvas keeps G-10's sheet.
-	function open(id: string): void {
-		if (canvas) openSongSheet(id);
-		else pushTo(resolve('/(client)/search/song/[mediaId]', { mediaId: id }));
-	}
+	// ENC-NGSR-003 (AT-SR-07): a result pushes the Song page in Search; on the canvas it is a centre page (ENC-NGW-008).
+	const open = (id: string): void => pushTo(resolve('/(client)/search/song/[mediaId]', { mediaId: id }));
 	// #5001: named for where it goes; history isn't there on the server, so it is read once mounted.
 	let backLabel = $state<string>(t.browse.back);
 	$effect(() => void (backLabel = hasAppEntryBefore() ? t.nav.back : t.browse.back));
