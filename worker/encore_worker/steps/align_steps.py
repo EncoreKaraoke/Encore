@@ -836,6 +836,7 @@ class AlignStepsImpl(TextSources, LineSyncEngine, WindowedEngine, RepairSteps):
         #: Which TRUSTED lines' ends the clamp pulled back onto a repair, and by how much: the one published
         #: timing this worker changes on a line no stage repaired, so it goes on the trail (`_pulls_why`).
         pulled_ends: dict[int, float] = {}
+        generated = ladder.without_untimed(generated, repairs)
         if repaired_all:
             generated, reverted, pulled_ends = _clamped(
                 generated,
