@@ -223,6 +223,18 @@ test('#2821: unpreviewed, /room and its pages are live and the old /settings roo
 	}
 });
 
+// /room's `Link` header neared Node's 16 KB header limit, past which this suite's requests fail with "Header overflow".
+// Kit's header names JS only (hooks.server), and this keeps a margin for new pages and chunks.
+test('/room and / keep their Link header under 12 KB, JS and fonts only', async ({ world }) => {
+	const page = await world.openPhone('Cy');
+	for (const path of ['/room', '/']) {
+		const link = (await page.request.get(path, { maxRedirects: 0 })).headers()['link'] ?? '';
+		expect(link, path).toContain('rel="modulepreload"');
+		expect(link, path).not.toContain('as="style"');
+		expect(link.length, `${path} Link header bytes`).toBeLessThan(12 * 1024);
+	}
+});
+
 // A shared link loads cold: G-28's invite (`/duet/[mediaId]?invite=`) and G-15's Save to playlist (`/save/[mediaId]`)
 // open their sheets over Discover for everyone, as the song sheet's cold `/song/[mediaId]` does.
 test('unpreviewed, a cold /duet?invite= and /save open their sheets over Discover', async ({ world }) => {
