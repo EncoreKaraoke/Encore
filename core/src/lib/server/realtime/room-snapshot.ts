@@ -5,6 +5,7 @@
 // Relative imports only: server.ts reaches this.
 
 import {
+	DEFAULT_GLOBAL_SETTINGS,
 	DEFAULT_ROOM_SETTINGS,
 	inLine,
 	isWaiting,
@@ -129,7 +130,10 @@ export interface RoomFacts {
 const iso = (ms: number) => new Date(ms).toISOString();
 
 function settingsOf(room: Sync['settings']): RoomSettings {
-	return toRoomSettings({ ...DEFAULT_ROOM_SETTINGS, ...room?.room });
+	return toRoomSettings(
+		{ ...DEFAULT_ROOM_SETTINGS, ...room?.room },
+		room?.global?.maxProcessesPerSinger ?? DEFAULT_GLOBAL_SETTINGS.maxProcessesPerSinger
+	);
 }
 
 /** The host as this viewer sees it: the pending invite is on the host's own sockets only (D-40). */

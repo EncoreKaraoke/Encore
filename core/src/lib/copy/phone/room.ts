@@ -162,7 +162,13 @@ export const room = {
 		group: { between: 'Between songs' },
 		grabs: { label: 'Up for grabs' },
 		skip: { label: 'Who can skip a song' },
-		limit: { label: 'Songs per guest', none: 'No limit' },
+		limit: {
+			label: 'Songs in queue',
+			hint: 'per person',
+			none: 'No limit',
+			fewer: 'Fewer songs in queue',
+			more: 'More songs in queue'
+		},
 		grace: { label: 'Skip a quiet phone after', hint: 'Their turn moves later', min: (m: number) => `${m} min` },
 		// #5161: the TV's call for a singer with no Start; 0 plays the song at once.
 		call: {

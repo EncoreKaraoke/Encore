@@ -427,7 +427,7 @@ export const globalSettings = sqliteTable('global_settings', {
 	// '' = not declared, falling back to ENCORE_PUBLIC_ORIGIN then the request. Stored rather than env-only, because the TV's own URL is often unreachable from a phone.
 	joinOrigin: text('join_origin').notNull().default(''),
 	// 0 = uncapped. Global, because the right number is a function of the worker fleet.
-	maxProcessesPerSinger: integer('max_processes_per_singer').notNull().default(3),
+	maxProcessesPerSinger: integer('max_processes_per_singer').notNull().default(10),
 	// D-18: most phones in one party, 0 = no cap; `ENCORE_MAX_PHONES` overrides it.
 	maxPhones: integer('max_phones').notNull().default(20),
 	// Proposal 31's "Save music videos": off, so nobody stores video they didn't ask for. Its switch and the worker's read land in PR 4.
@@ -511,8 +511,8 @@ export const roomSettings = sqliteTable('room_settings', {
 	autoStartSec: integer('auto_start_sec').notNull().default(5),
 	// #5161: how long the TV calls a singer with no Start before the song plays.
 	callWaitSec: integer('call_wait_sec').notNull().default(5),
-	// D-43: songs a guest may have waiting; null = No limit.
-	songsPerGuest: integer('songs_per_guest').default(3),
+	// D-43, NG-073: songs a guest may have waiting, 1-20; null = No limit.
+	songsPerGuest: integer('songs_per_guest').default(10),
 	audioOutput: text('audio_output', { enum: ['tv', 'soundbar', 'box'] })
 		.notNull()
 		.default('tv'),

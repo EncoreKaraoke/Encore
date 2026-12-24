@@ -152,7 +152,7 @@ export class SettingsRepository {
 			whoCanSkip: row.whoCanSkip,
 			autoStartSec: row.autoStartSec,
 			callWaitSec: row.callWaitSec,
-			songsPerGuest: row.songsPerGuest as StoredRoomSettings['songsPerGuest'],
+			songsPerGuest: row.songsPerGuest,
 			audioOutput: row.audioOutput,
 			phasePeakAt: row.phasePeakAt,
 			phaseLateAt: row.phaseLateAt

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "4123e4bb-e7d2-44c1-adce-6a34b11dee94",
+  "id": "cced84cf-0436-4cb6-8fd2-242fbae6f3fc",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account_merges": {
@@ -332,7 +332,7 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": 3
+          "default": 10
         },
         "max_phones": {
           "name": "max_phones",
@@ -4067,7 +4067,7 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false,
-          "default": 3
+          "default": 10
         },
         "audio_output": {
           "name": "audio_output",

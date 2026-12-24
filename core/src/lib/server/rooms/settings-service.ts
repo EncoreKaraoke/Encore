@@ -10,6 +10,7 @@ import {
 	type RoomSettingsPatch
 } from '../../contract/settings';
 import type { RoomControl } from '../../contract/roles';
+import { queueOverCap } from '../../contract/core/settings';
 import type { ChecksDeps } from '../checks/deps';
 import type { RoomsDeps } from './deps';
 import type { HostResult } from './host-service';
@@ -45,6 +46,10 @@ export async function saveRoomSettings(
 	const current = app.settings.getRoom(roomId);
 	const field = patchError(patch, current);
 	if (field) return { ok: false, status: 400, code: 'bad_request', detail: { field } };
+	// NG-071 (5): Songs in queue never goes over the box's Processing at once, No limit included.
+	const cap = app.settings.getGlobal().maxProcessesPerSinger;
+	if ('songsPerGuest' in patch && queueOverCap(cap, patch.songsPerGuest as number | null))
+		return { ok: false, status: 409, code: 'below_queue_limit', detail: { cap: String(cap) } };
 
 	app.settings.setRoom(toStoredPatch(patch as RoomSettingsPatch), roomId);
 	// The switch picks the lobby's songs afresh, so it gains or loses them in this broadcast.
@@ -57,5 +62,5 @@ export async function saveRoomSettings(
 	const settings = app.settings.getEffective(roomId);
 	// The one broadcast: `settings:changed`, and the D-01 `room.patch` its rebuild sends.
 	app.publish({ type: 'settings:changed', settings });
-	return { ok: true, data: toRoomSettings(settings.room) };
+	return { ok: true, data: toRoomSettings(settings.room, settings.global.maxProcessesPerSinger) };
 }

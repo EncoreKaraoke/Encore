@@ -18,7 +18,7 @@ for (const [name, viewport] of [
 		await page.goto('/admin/rules');
 		// A plain save toasts nothing: the row's own Saved says it.
 		const per = page.getByRole('group', { name: r.picking.label });
-		await per.getByRole('button', { name: r.fewer }).click();
+		await per.getByRole('button', { name: r.more }).click();
 		await expect(
 			page.locator('.setr', { has: per }).getByRole('status').filter({ hasText: shared.state.saved })
 		).toBeVisible();
