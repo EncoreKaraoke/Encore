@@ -77,7 +77,9 @@ async function october(page: Page, there = false): Promise<void> {
 }
 
 test.describe('previewed', () => {
-	test('AT-YOU-06: a past night tapped pushes its recap, titled with its date, with Save picture', async ({ world }) => {
+	test('AT-YOU-06: a past night tapped pushes its recap, titled with its date, with Save picture', async ({
+		world
+	}) => {
 		const page = await world.openPhone('Ida');
 		await october(page);
 		await expect(page.getByRole('button', { name: n.save })).toBeVisible();

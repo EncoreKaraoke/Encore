@@ -3015,14 +3015,27 @@ summary reads as a C13 row).
   door's pair loads `/you/help?state=admin-door` (D-32), which opens it on load, and compares the sheet alone: the
   prototype draws it over Room settings.
 
+### Sung before (NG-044)
+
+`src/lib/client/you/SungBefore.svelte` at `/you/sung` (ENC-NGYOU-003), from G-29's About you row and, on wide, the
+canvas's Yours row (`wide/YoursDoors.svelte`, whose Sung before and Your nights counts are one `GET /api/me/stats`).
+
+- **The page:** a pushed page (Back, "Sung before"), then each song sung in a kept night, the latest first
+  (`GET /api/me/songs`, NEW-05), as SongRows: "{artist} · key {n} · guide {Off|Low|Full}", the guide part left out
+  while the song follows the room's guide. A row swipes or taps + to add (the server adds it at that key and guide),
+  opens the song sheet, and its ⋯ has Add, Save and Sing with someone. A failed read shows Try again; none sung is one
+  line. On wide it is a centre page.
+- shortcut: the song's own page with Key and Guide to edit (you-song) is ENC-NGBE-004 (#5929); until then a row opens
+  the song sheet.
+
 ### Your nights (G-33)
 
 `src/lib/client/you/YourNights.svelte` at `/you/nights` (ENC-RECAP-133), with `NightRow.svelte`.
 
 - **The page:** Back and "Your nights" (focused on arrival), the History group's Keep my nights switch, then the
   nights this person kept, newest first: each row the best song's art, the date (the server's, in the phone's zone),
-  and "{place} · {n} songs · {cheers} cheers" ("a party" when the room is gone). No nights, or Keep off, is the empty
-  block, which says which. Tablet puts the rows two-up.
+  and "{place} · {n} songs · {cheers} cheers" ("a party" when the room is gone). The rows are flat, edge to edge with
+  hairlines between, as Sung before's (ENC-NGYOU-003). No nights, or Keep off, is the empty block, which says which.
 - **One fetch:** `loadNights` (`GET /api/me/nights`, D-35), which also refreshes You's count; a failure shows "Some of
   this didn't load" and Try again, which puts focus back on the title once the list is in. With a list this phone
   already read, any failed load (offline or not) shows that list instead, with no sign of the failure: it is seconds
@@ -3038,8 +3051,8 @@ summary reads as a C13 row).
 `src/lib/client/you/YourNight.svelte` at `/you/nights/[id]` (ENC-RECAP-134), with `RecapCard.svelte`; the card rules
 are `night.ts` (unit-tested).
 
-- **The page:** Back and "Your night", or "Tonight" (focused on arrival; a past night's date is its first card's,
-  R5-43), the rail of recap cards (each its
+- **The page:** Back and the night's date, or "Tonight" (focused on arrival; "Your night" until a past night loads,
+  ENC-NGYOU-003), the rail of recap cards (each its
   label, the big line in the sign face with its colour's glow, the sub line and the position dots) and Save picture
   pinned above the Now bar, with no "Swipe for more cards." line (less text). The rail snaps a card to the centre, and only it scrolls
   sideways; Tab reaches it, and ← / → move one card (a jump under reduced motion).
