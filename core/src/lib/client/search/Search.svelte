@@ -40,6 +40,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Spinner } from '$lib/components/ui/spinner';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
+	import SkeletonRows from '$lib/components/enc/loading/SkeletonRows.svelte';
 	import SearchField from '$lib/components/enc/search/SearchField.svelte';
 	import SongCard from '$lib/components/enc/song-card/SongCard.svelte';
 	import EmptyCard from '$lib/components/enc/empty/EmptyCard.svelte';
@@ -507,6 +508,17 @@
 									<p class="note" class:warn-plate={canvas}>{s.onlineError}</p>
 								{:else if g.online.length}
 									{@render rows(onlineViews(g.online))}
+									<!-- NEW-04: the next page's skeleton rows, Load more while there is one, and "That's all" once paged
+									  to the end; one page with no next says nothing more. -->
+									{#if run.more.status === 'loading'}
+										<SkeletonRows count={3} sub={false} />
+									{:else if view.online.status === 'ok' && view.online.data.next}
+										<div class="more">
+											<Button variant="secondary" size="tap" onclick={() => void run.loadMore()}>{s.loadMore}</Button>
+										</div>
+									{:else if run.more.paged}
+										<p class="end" data-region="online-end">{s.end}</p>
+									{/if}
 								{/if}
 							</section>
 						{/if}
@@ -816,6 +828,17 @@
 	}
 	.note {
 		margin: 0;
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	/* NEW-04: Load more is the column's width, as the prototype's `.btn.w`; "That's all" is centred and quiet. */
+	.more {
+		display: grid;
+		margin-block: var(--enc-space-md);
+	}
+	.end {
+		margin-block: var(--enc-space-md);
+		text-align: center;
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 	}

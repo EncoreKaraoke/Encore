@@ -32,6 +32,8 @@ export class SearchRun {
 	library = $state<Part<SearchLibraryResult>>({ status: 'idle' });
 	online = $state<Part<SearchOnlineResult>>({ status: 'idle' });
 	suggest = $state<Part<SearchSuggestions>>({ status: 'idle' });
+	/** NEW-04: Load more under the online rows. `paged` once a later page was added, so its end can say so. */
+	more = $state<{ status: 'idle' | 'loading'; paged: boolean }>({ status: 'idle', paged: false });
 
 	#get: Get;
 	#isOnline: () => boolean;
@@ -95,6 +97,7 @@ export class SearchRun {
 		const ctl = new AbortController();
 		this.#ctl = ctl;
 		const live = () => this.#ctl === ctl;
+		if (ask.online) this.more = { status: 'idle', paged: false };
 		if (!q) {
 			// After the field is emptied, the next query's first answer is its own (§11's skeleton, nothing kept).
 			this.#last = { library: null, online: null };
@@ -143,6 +146,30 @@ export class SearchRun {
 			this.#retryTimer = setTimeout(() => live() && void this.#run(q, limited), this.#rateRetryMs);
 	}
 
+	/** NEW-04 (AT-BE-02): the online part's next page, added under the rows already shown, without repeats. A newer
+	 *  query, stop or going offline drops it; a failed page puts Load more back, so a tap asks again. */
+	async loadMore(): Promise<void> {
+		const on = this.online;
+		const ctl = this.#ctl;
+		if (on.status !== 'ok' || !on.data.next || this.more.status === 'loading' || !ctl || !this.#isOnline()) return;
+		const q = this.q;
+		const paged = this.more.paged;
+		this.more = { status: 'loading', paged };
+		const cursor = encodeURIComponent(on.data.next);
+		const r = await this.#part<SearchOnlineResult>(
+			`/api/songs/search?q=${encodeURIComponent(q)}&part=online&cursor=${cursor}`,
+			ctl.signal
+		);
+		if (this.#ctl !== ctl || this.q !== q) return;
+		const now = this.online;
+		if (!r.ok || now.status !== 'ok') return void (this.more = { status: 'idle', paged });
+		const seen = new Set(now.data.online.map((x) => x.id));
+		const online = [...now.data.online, ...r.data.online.filter((x) => !seen.has(x.id))];
+		this.online = { status: 'ok', data: { ...r.data, online } };
+		this.#last.online = this.online;
+		this.more = { status: 'idle', paged: true };
+	}
+
 	/** The connection came back: run the same query again for its online part (and a fresh library one). */
 	retry(): Promise<void> {
 		return this.set(this.q);
@@ -177,6 +204,7 @@ export class SearchRun {
 		clearTimeout(this.#retryTimer);
 		this.#ctl?.abort();
 		this.#ctl = null;
+		this.more = { status: 'idle', paged: this.more.paged };
 	}
 
 	async #suggestions(signal: AbortSignal, live: () => boolean): Promise<void> {
