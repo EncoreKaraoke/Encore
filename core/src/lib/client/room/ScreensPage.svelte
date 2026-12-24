@@ -1,8 +1,9 @@
 <!-- C-08 Screens (/room/screens), ENC-NGSET-005: one row per screen showing the party (D-41's `room.screens`, live by
   `room.patch`), the main TV first: its name, what it shows, its status tag and, when there is one, its fix (Reload
   the TV, Pair the TV, Fix). A row opens in place (AT-SET-16): Name edits in the row, Show saves on change, and Forget
-  this screen asks "Forget {name}?" with Keep and Forget in the row. No sheet, no page (settings.md §2). The screens
-  taken out tonight follow with Let it back in; Add a screen ends the page. Name, Show and Forget show at once (AR-22);
+  this screen asks "Forget {name}?" with Keep and Forget in the row. Add a screen ends the list and opens in its row too
+  (AT-SET-17): today's invite (code, link, Copy), waiting until a screen joins as a row. No sheet, no page (settings.md
+  §2). The screens taken out tonight follow with Let it back in. Name, Show and Forget show at once (AR-22);
   Fix, Reload, Pair and restore wait for the server. Locked, a row and Add a screen open C-24 and nothing else works;
   offline nothing is queued. See docs/FRONTEND.md#c-08-screens. -->
 <script lang="ts">
@@ -15,7 +16,7 @@
 	import { party } from '$lib/party/store.svelte';
 	import { motion } from '$lib/design/motion';
 	import { toast } from '$lib/components/enc/toast/toast';
-	import { openAddScreen, openScreenRow } from '$lib/client/shell/history.svelte';
+	import { openAddScreenRow, openScreenRow } from '$lib/client/shell/history.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { openLocked } from '$lib/client/host/locked.svelte';
 	import Tag from '$lib/components/enc/tag/Tag.svelte';
@@ -32,7 +33,9 @@
 	import Qr from '$lib/components/enc/icons/Qr.svelte';
 	import Restart from '$lib/components/enc/icons/Restart.svelte';
 	import Wifi from '$lib/components/enc/icons/Wifi.svelte';
+	import AddScreenBody from './AddScreenBody.svelte';
 	import RoomShell from './RoomShell.svelte';
+	import { AddScreenInvite } from './add-screen-invite.svelte';
 	import { fixRequest } from './check-actions';
 	import { SHOWS, cardOf, nameOf, showsLabel, type CardFix } from './screens';
 	import { HOLD_MS } from '$lib/components/enc/save-hold.svelte';
@@ -127,13 +130,20 @@
 	// AT-SET-16: one row open at a time, kept on the entry's state (`openScreenRow`), so it outlives the shell's swap at
 	// a breakpoint. A cold `/room/screens/{id}` starts with it open.
 	const openId = $derived(page.state.screen ?? null);
+	// AT-SET-17: Add a screen open in its row (`openAddScreenRow`; a cold `/room/screens/add` too), with its invite.
+	const adding = $derived(!!page.state.addScreen);
+	const inv = new AddScreenInvite(() => adding && !locked);
 	// A lock arriving with a row open (or a cold load while locked) closes it and opens C-24, so a locked guest never
-	// has a live rename or forget (#5120) and the swap is never a silent loss (S-06 §5, as SettingsRow's).
+	// has a live rename, forget or code (#5120) and the swap is never a silent loss (S-06 §5, as SettingsRow's).
 	$effect(() => {
-		if (!locked || !openId) return;
+		if (!locked || !(openId || adding)) return;
 		openScreenRow(null);
 		untrack(() => openLocked('screens'));
 	});
+	function onAdd(): void {
+		if (locked) return openLocked('screens');
+		openAddScreenRow(!adding);
+	}
 	// A screen taken out meanwhile (here or by anyone), or an id not in the list, closes its row.
 	$effect(() => {
 		if (room && openId && !live.some((s) => s.id === openId)) openScreenRow(null);
@@ -165,7 +175,7 @@
 		pending[s.id] = { ...pending[s.id], status: 'removed' };
 		// Focus goes to the row that takes its place in the list, or Add a screen when it was the last.
 		await tick();
-		(heads[live[Math.min(i, live.length - 1)]?.id ?? ''] ?? addButton())?.focus();
+		(heads[live[Math.min(i, live.length - 1)]?.id ?? ''] ?? addHead)?.focus();
 		const res = await api.delete<{ undo: string }>(at(s.id));
 		hold(s.id, res.ok);
 		if (!res.ok) return failed(res);
@@ -175,8 +185,7 @@
 			{ tv: t.notice.screen({ by: me, what: 'remove', name }) }
 		);
 	}
-	let actions = $state<HTMLElement | null>(null);
-	const addButton = () => actions?.querySelector('button') ?? null;
+	let addHead = $state<HTMLButtonElement | null>(null);
 </script>
 
 <RoomShell title={t.host.control.screens.label} back="/room" control="screens" screen="C-08" ownLocked>
@@ -278,6 +287,42 @@
 				<h2>{k.onlyTv}</h2>
 			</div>
 		{/if}
+		<!-- AT-SET-17: the dashed ＋ row that ends the list, opening in place to today's invite. Offline it can't open. -->
+		<div class="card add" data-region="room-actions" data-open={adding || undefined}>
+			<button
+				bind:this={addHead}
+				type="button"
+				class="head"
+				aria-expanded={locked ? undefined : adding}
+				aria-controls={adding ? 'screen-add' : undefined}
+				disabled={!online && !adding && !locked}
+				onclick={onAdd}
+			>
+				<span class="plus" aria-hidden="true"><Plus /></span>
+				<span class="tx"><b>{t.room.addScreen.title}</b></span>
+			</button>
+			{#if adding && !locked}
+				<div
+					id="screen-add"
+					class="open"
+					role="group"
+					aria-label={t.room.addScreen.title}
+					data-region="screen-add"
+					transition:slide={{ duration: motion.ms('tap') }}
+				>
+					<AddScreenBody
+						invite={inv.invite}
+						failed={inv.failed}
+						joined={inv.joined}
+						joinBad={inv.joinBad}
+						admin={inv.admin}
+						offline={!online}
+						onretry={() => void inv.fetch()}
+						onask={() => void inv.ask()}
+					/>
+				</div>
+			{/if}
+		</div>
 	</div>
 	{#if gone.length}
 		<div data-region="screens-gone">
@@ -297,17 +342,6 @@
 			</SettingsGroup>
 		</div>
 	{/if}
-	<div class="go" data-region="room-actions" bind:this={actions}>
-		{#if locked}
-			<Button variant="primary" size="action" block onclick={() => openLocked('screens')}
-				><Plus aria-hidden="true" />{t.room.addScreen.title}</Button
-			>
-		{:else}
-			<Button variant="primary" size="action" block onclick={openAddScreen} offline={!online}
-				><Plus aria-hidden="true" />{t.room.addScreen.title}</Button
-			>
-		{/if}
-	</div>
 </RoomShell>
 
 <style>
@@ -449,15 +483,28 @@
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 	}
-	/* §3: Add a screen stays in view, at the page's foot above the Now bar, as the prototype's `.go.stick`: sticky over
-	   the shell's bottom inset, the list fading out under it. */
-	.go {
-		position: sticky;
-		bottom: calc(var(--enc-space-xl) * -1);
-		z-index: 2;
-		margin-top: auto;
-		margin-bottom: calc(var(--enc-space-xl) * -1);
-		padding: var(--enc-space-lg) 0 var(--enc-space-xl);
-		background: linear-gradient(to bottom, transparent, var(--enc-phase-bg) var(--enc-space-lg));
+	/* AT-SET-17: the row vocabulary's "Add", a dashed ＋ ending the list it adds to (SettingsFieldRow's `create`). */
+	.card.add {
+		border-style: dashed;
+		border-color: var(--enc-color-border-strong);
+	}
+	.head:disabled {
+		cursor: not-allowed;
+		color: var(--enc-color-text-dim);
+	}
+	.plus {
+		display: inline-grid;
+		place-items: center;
+		flex: none;
+		width: var(--enc-size-icon);
+		height: var(--enc-size-icon);
+		color: var(--enc-color-accent-add);
+	}
+	.plus :global(svg) {
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
+	}
+	.add .open {
+		padding: var(--enc-space-base);
 	}
 </style>

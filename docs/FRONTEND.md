@@ -1978,13 +1978,18 @@ the name rule, unit-tested.
 
 ### C-09 Add a screen
 
-`AddScreenSheet` (`src/lib/client/room/`) is a C9 sheet with a C14 tile. It shows the code another TV or tablet
-scans to join the room's screens, then waits for one to do so. No line over the QR: it and its "Screen code" caption
-are the instruction (#4655). `PartyAddScreen`, in the (client) layout, opens it while the shallow entry says
-`sheet: 'add-screen'`. C-08's Add a screen opens it at the shallow `/room/screens/add`
-(`openAddScreen`); a cold load of that URL (`screens/add/+page.svelte`, which wins over `[screenId]`) renders Screens
-with it open on the load's own entry. Over Screens, closing it returns to Screens (`closeSheetTo`), so Back never
-reopens it. The pure rules are `add-screen.ts`, unit-tested.
+`AddScreenBody` (`src/lib/client/room/`) is a C14 tile showing the code another TV or tablet scans to join the
+room's screens, then waiting for one to do so. No line over the QR: it and its "Screen code" caption are the
+instruction (#4655). `AddScreenInvite` (`add-screen-invite.svelte.ts`) fetches the invite and spots the screen that
+joins, for both places it shows:
+
+- **On Screens (ENC-NGSET-005, AT-SET-17):** in Add a screen's own row, open in place (`openAddScreenRow`, on the
+  entry's state, no sheet, page or entry). A cold `/room/screens/add` (`screens/add/+page.svelte`, which wins over
+  `[screenId]`, until ENC-NGSET-090) is Screens with it open.
+- **From People:** People's Show the code still opens `AddScreenSheet`, the C9 sheet around the body, which
+  `PartyAddScreen` in the (client) layout mounts while the shallow entry says `sheet: 'add-screen'` (`openAddScreen`).
+
+The pure rules are `add-screen.ts`, unit-tested.
 
 - **The invite** comes from D-41's `POST /api/room/screens/invite` once online. It's fetched again as it expires, and the
   old code stays up until the new one lands; a failed fetch drops it for the error and Try again (#4938). The address under the code is the invite's URL without its scheme
@@ -1996,7 +2001,9 @@ reopens it. The pure rules are `add-screen.ts`, unit-tested.
 - **The box problem:** with D-13's `join` check not ready, the plate dims, and the check's sentence and Ask {admin}
   (D-14) show under it.
 - **Other states:** a failed invite shows Couldn't save with Try again, and offline adds the reconnecting line.
-- **Locked `screens`:** the sheet doesn't show; it hands over to C-24 (C-08's own button opens C-24 directly).
+- **Locked `screens`:** the invite doesn't show; it hands over to C-24 (C-08's row opens C-24 directly, and a lock
+  landing with it open closes it for C-24).
+- **Pairing by a code the TV shows** (the phone types it) needs a new endpoint and TV screen, #6185.
 - shortcut: the parity project's app side skips every `(client)` pair until its harness joins a phone, so C-09-AT-04
   is compared from the probe's frames.
 
@@ -2033,7 +2040,9 @@ from the hub's "Screens" row. It reads D-41's `room.screens`, live by `room.patc
   opens C-24's shared sheet (`openLocked('screens')`, #5120) and Fix, Reload and Let it back in are off. A cold load
   of `/room/screens/{id}` opens C-24, never the row, and a lock arriving with a row open closes it and opens C-24.
   Offline, Show and the buttons are off, nothing is queued.
-- **Add a screen** opens C-09's sheet (`openAddScreen`).
+- **Add a screen (AT-SET-17)** is the dashed ＋ row ending the list (no longer pinned over the Now bar). It opens in
+  place to C-09's invite (`AddScreenBody`), one open row at a time with the screens' rows; a screen that joins shows as
+  a row above it. Offline it can't open.
 
 ### C-12 Crates
 
