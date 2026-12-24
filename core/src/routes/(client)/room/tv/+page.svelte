@@ -54,17 +54,14 @@
 		const res = await api.put('/api/room/settings', { patch });
 		if (!res.ok) throw res;
 	}
-	const flip = (which: keyof TvSwitches) => (on: boolean) =>
-		save(which, on, { tvOnScreen: switchPatch(which, on) });
+	const flip = (which: keyof TvSwitches) => (on: boolean) => save(which, on, { tvOnScreen: switchPatch(which, on) });
 
 	// The pictures act as buttons, not a row, so a refusal says so here (a lock names the host).
 	const behind = $derived(holds.behind.value ?? settings?.tvBehind ?? 'beat');
 	async function pick(v: TvBehind): Promise<void> {
 		if (v === behind) return;
 		await save('behind', v, { tvBehind: v }).catch((e: ApiError) =>
-			toast.fail(
-				e.code === 'locked' ? errorCopy(e, (id) => party.people.get(id)?.firstName) : t.state.couldntSaveShort
-			)
+			toast.fail(e.code === 'locked' ? errorCopy(e, (id) => party.people.get(id)?.firstName) : t.state.couldntSaveShort)
 		);
 	}
 
@@ -127,7 +124,7 @@
 						options: [
 							{ value: 'big', label: k.size.big },
 							{ value: 'bigger', label: k.size.bigger },
-							{ value: 'huge', label: k.size.huge }
+							{ value: 'huge', label: t.room.tvLyrics.size.huge }
 						],
 						onchange: (v) => save('size', v, { tvLyrics: { size: v as TvLyricsSettings['size'] } })
 					}}
@@ -154,7 +151,10 @@
 			</div>
 			<SettingsGroup flat>
 				<SettingsRow label={k.upNext} control={{ kind: 'toggle', checked: on.upNext, onchange: flip('upNext') }} />
-				<SettingsRow label={k.joinCode} control={{ kind: 'toggle', checked: on.joinCode, onchange: flip('joinCode') }} />
+				<SettingsRow
+					label={k.joinCode}
+					control={{ kind: 'toggle', checked: on.joinCode, onchange: flip('joinCode') }}
+				/>
 				<SettingsRow label={k.cheers} control={{ kind: 'toggle', checked: on.cheers, onchange: flip('cheers') }} />
 			</SettingsGroup>
 			<div data-region="sound">
@@ -232,7 +232,7 @@
 	.look[aria-pressed='true'] .sw {
 		box-shadow:
 			0 0 0 var(--enc-border-tube) var(--enc-phase-bg),
-			0 0 0 calc(var(--enc-border-tube) * 2) var(--enc-color-accent-primary);
+			0 0 0 calc(var(--enc-border-tube) * 2) var(--enc-color-accent-add);
 	}
 	.sw.beat {
 		background: var(--enc-pattern-look-beat);

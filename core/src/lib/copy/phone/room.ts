@@ -303,9 +303,9 @@ export const room = {
 		cheers: (n: number) => plural(n, 'cheer', 'cheers')
 	},
 	// ENC-NGSET-004 TV and sound (settings.md §5 settings-tv). The title is `hub.tvSound`, the pictures `behind`'s and
-	// Guide voice `turn.sound.guide` with `turn.guide`'s steps.
+	// Guide voice `turn.sound.guide` with `turn.guide`'s steps, and Huge `tvLyrics.size.huge`.
 	tvSound: {
-		size: { label: 'Lyric size', big: 'Normal', bigger: 'Large', huge: 'Huge' },
+		size: { label: 'Lyric size', big: 'Normal', bigger: 'Large' },
 		lines: 'Lines',
 		upNext: 'Up next',
 		joinCode: 'Join code',
