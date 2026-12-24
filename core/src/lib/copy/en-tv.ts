@@ -220,7 +220,10 @@ export const t = {
 			/** The settle: the newest cheer's first name, then how many more. */
 			more: (n: number) => `+${n}`,
 			/** One sender's combo, "Jo x12" (plain ASCII for the TV). */
-			combo: (n: number) => `x${n}`
+			combo: (n: number) => `x${n}`,
+			/** Tiers 3-4: the song's running count under the lyrics, "x48", and its spoken label (cheers.md §5). */
+			tally: (n: number) => `x${n}`,
+			tallyLabel: (n: number) => (n === 1 ? '1 cheer' : `${n} cheers`)
 		},
 
 		// -- Next-gen Between and the You're up splash (next-gen tv.md section 5); "+ N more" and "Then" are t02's and t03's --

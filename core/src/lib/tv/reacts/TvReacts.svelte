@@ -2,23 +2,22 @@
   2 s, then settle to "<newest> +N" (AT-TV-13). One sender's combo is one entry that grows, "Jo x12", lit from x10
   (AT-TV-14). Transform and opacity only, one finite animation per new cheer or combo step. -->
 <script lang="ts">
-	import { untrack, type Component } from 'svelte';
+	import { untrack } from 'svelte';
 	import type { CheerSender, ReactionBurst } from '$lib/party/tv-view';
 	import { motion } from '$lib/design/motion';
 	import { durations, easings } from '$lib/design/tokens';
 	import { t } from '$lib/copy/en-tv';
-	import Clap from '$lib/components/enc/icons/Clap.svelte';
-	import Flame from '$lib/components/enc/icons/Flame.svelte';
-	import Heart from '$lib/components/enc/icons/Heart.svelte';
-	import Restart from '$lib/components/enc/icons/Restart.svelte';
-	import Star from '$lib/components/enc/icons/Star.svelte';
+	import { ICON } from './icons';
 	import { createSlot, type Slot } from './slot';
+	import type { TierView } from './tiers';
 
 	let {
 		recent,
 		senders = [],
 		names = {},
-		turnId = null
+		turnId = null,
+		tier = null,
+		emoji
 	}: {
 		/** The TV's `cheers.recent`: the newest bursts, oldest first. */
 		recent: readonly ReactionBurst[];
@@ -28,16 +27,13 @@
 		names?: Readonly<Record<string, { firstName: string }>>;
 		/** The song on now: a new one empties the slot. */
 		turnId?: string | null;
+		/** Tiers 2-4 (#6056): from tier 2 the slot stacks up to 3 kinds, "+N" at tier 2 and no number from tier 3. */
+		tier?: TierView | null;
+		/** The newest emoji sent: the stack's face for an emoji kind. */
+		emoji?: string;
 	} = $props();
 
-	/** A built-in's icon; an emoji cheer (#5933) shows its own glyph instead. */
-	const ICON: Record<Exclude<ReactionBurst['kind'], 'emoji'>, Component> = {
-		clap: Clap,
-		love: Heart,
-		fire: Flame,
-		star: Star,
-		again: Restart
-	};
+	const stack = $derived(tier && tier.tier >= 2 && tier.stack.length ? tier.stack : null);
 	/** tv cheers.md §4: the rise, 250 ms, from .45rem below. */
 	const RISE_MS = 250;
 	const STEP_MS = 180;
@@ -96,7 +92,18 @@
 </script>
 
 <span class="reacts" aria-label={t.tv.header.cheers} data-tv-reacts>
-	{#if slot && (Icon || slot.emoji)}
+	{#if stack && tier}
+		<!-- Tiers 2-4: the room's kinds, stacked; the name gives way to the crowd. -->
+		<span class="cheer flurry" data-tv-flurry={tier.tier} use:rise>
+			{#each stack as k (k)}
+				{@const KIcon = k === 'emoji' ? null : ICON[k]}
+				<span class="i sk k-{k}" aria-hidden="true" data-sk={k}
+					>{#if KIcon}<KIcon />{:else}<span class="emoji">{emoji ?? ''}</span>{/if}</span
+				>
+			{/each}
+			{#if tier.tier === 2 && tier.more}<span class="more">{t.tv.cheer.more(tier.more)}</span>{/if}
+		</span>
+	{:else if slot && (Icon || slot.emoji)}
 		{#key slot.key}
 			<span class="cheer" data-lit={slot.lit ? '' : undefined} use:rise style:--settle="{durations.ui}ms">
 				{#if Icon}<span class="i k-{slot.kind}" aria-hidden="true"><Icon /></span>
@@ -134,7 +141,17 @@
 		display: inline-flex;
 		inline-size: 1.5rem;
 		block-size: 1.5rem;
-		transition: transform var(--settle) var(--enc-easing-out, ease-out);
+		transition: transform var(--settle) var(--enc-motion-easing-out);
+	}
+	/* Tiers 2-4: the kinds overlap a little, newest-most on top; the stack never grows past 3. */
+	.sk + .sk {
+		margin-inline-start: -0.8rem;
+	}
+	.flurry .more {
+		font-family: var(--enc-font-family-sign);
+		font-weight: var(--enc-font-weight-bold);
+		font-variant-numeric: tabular-nums;
+		color: var(--enc-color-text-primary);
 	}
 	.i :global(svg) {
 		inline-size: 100%;
@@ -164,6 +181,9 @@
 	   so this reads the lime slot alias. shortcut: swap in a semantic token when the design copy adds one. */
 	.k-again {
 		color: var(--enc-color-singer-5);
+	}
+	.k-emoji {
+		color: var(--enc-color-accent-cheer);
 	}
 	/* Held lit: the icon a touch bigger; settling drops it. No glow: the TV bars filters and blur (04 §9, TV-13). */
 	[data-lit] .i {
