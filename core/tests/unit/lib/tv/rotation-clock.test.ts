@@ -1,5 +1,5 @@
-// ENC-TVF-003 (TVS-25, TVS-26, TV-16, TV-30, TV-43): the new TV's rotation clock and holds on fake timers, and the
-// visibility wiring that stops them and the frame chain together.
+// ENC-TVF-003 (TVS-25, TV-30, TV-43): the new TV's holds on fake timers, and the visibility wiring that stops them and
+// the frame chain together.
 import { describe, expect, test } from 'bun:test';
 import { RotationClock, TV_HOLD_MS, type ClockTimers } from '$lib/tv/rotation-clock';
 import { pauseWhileHidden } from '$lib/tv/lifecycle';
@@ -30,46 +30,6 @@ function fakeTimers() {
 	};
 	return { t, advance, armed: () => timers.size, now: () => now };
 }
-
-describe('the 6 s rotation (TVS-26)', () => {
-	test('one tick every 6 s, alternating a and b: exactly one rotator moves per tick, never two at once', () => {
-		const { t, advance } = fakeTimers();
-		const clock = new RotationClock(t);
-		const log: string[] = [];
-		clock.onRotate('a', () => log.push('a'));
-		clock.onRotate('b', () => log.push('b'));
-		advance(5_999);
-		expect(log).toEqual([]);
-		advance(1);
-		expect(log).toEqual(['a']);
-		advance(TV_HOLD_MS.rotation * 3);
-		expect(log).toEqual(['a', 'b', 'a', 'b']);
-	});
-
-	test('a screen with one rotator moves it every 6 s, so something changes at least every 6 s', () => {
-		const { t, advance } = fakeTimers();
-		const clock = new RotationClock(t);
-		let ideas = 0;
-		clock.onRotate('a', () => ideas++);
-		advance(30_000);
-		expect(ideas).toBe(5);
-	});
-
-	test('one chain however many register; the last unsubscribe leaves no timer armed', () => {
-		const { t, advance, armed } = fakeTimers();
-		const clock = new RotationClock(t);
-		const offA = clock.onRotate('a', () => {});
-		const offB = clock.onRotate('b', () => {});
-		expect(armed()).toBe(1);
-		advance(12_000);
-		expect(armed()).toBe(1);
-		offA();
-		expect(clock.stats().rotating).toBe(true);
-		offB();
-		expect(armed()).toBe(0);
-		expect(clock.stats()).toEqual({ rotators: 0, holds: 0, rotating: false });
-	});
-});
 
 describe('holds (TV-30)', () => {
 	test('a 4 s code refresh and a 2 s flourish fire once, on time; a cancelled hold never fires', () => {
@@ -114,11 +74,10 @@ describe('holds (TV-30)', () => {
 });
 
 describe('hidden and visible (TV-43, TVS-34)', () => {
-	test('paused, nothing is armed; resumed, holds land on their deadlines and the rotation restarts a full 6 s', () => {
+	test('paused, nothing is armed; resumed, holds land on their deadlines', () => {
 		const { t, advance, armed } = fakeTimers();
 		const clock = new RotationClock(t);
 		const log: string[] = [];
-		clock.onRotate('a', () => log.push('a'));
 		clock.hold(5_000, () => log.push('notice'));
 		clock.hold(20_000, () => log.push('later'));
 		advance(3_000);
@@ -130,12 +89,10 @@ describe('hidden and visible (TV-43, TVS-34)', () => {
 		clock.resume();
 		advance(0);
 		expect(log).toEqual(['notice', 'while hidden']); // both deadlines passed while hidden
-		advance(5_999);
+		advance(6_999);
 		expect(log).toEqual(['notice', 'while hidden']);
-		advance(1);
-		expect(log).toEqual(['notice', 'while hidden', 'a']);
-		advance(1_000); // 20 s from the start
-		expect(log).toEqual(['notice', 'while hidden', 'a', 'later']);
+		advance(1); // 20 s from the start
+		expect(log).toEqual(['notice', 'while hidden', 'later']);
 	});
 
 	/** The page's parts, each logging what it is told. */

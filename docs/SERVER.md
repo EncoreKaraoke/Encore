@@ -915,7 +915,7 @@ queue and playback state was actually lost.
   no later patch in a batched frame can overwrite it.
 - **A TV's deltas (D-21).** A TV keeps the `TvSnapshot` it last had, and each broadcast sends it `tv/tv-diff.ts`'s
   `tv.*` deltas from that: `tv.status` (the screen's own state, first), `tv.scene`, `tv.line` (with `nextUp`),
-  `tv.here`, `cheers`, `tv.now`, `tv.notice`, `tv.ideas`, `tv.extras`, and
+  `tv.here`, `cheers`, `tv.now`, `tv.notice`, `tv.extras`, and
   `tv.patch` first for everything else (`people`, `room`, ...; `drop` names a part that went away). They coalesce like
   a phone's, and `tv.now` is the TV's `playback`, sent at once. Neither goes for the playhead playing on, only for a
   jump (`realtime/playhead-jump.ts`): a seek or a restart moves the playhead and nothing else, paused or playing. The
@@ -2435,9 +2435,9 @@ turns it off.
   `picking` entry, `isWaiting`, a song playing or not, #1535) and the switch is on; otherwise the field is absent. A queue change sends only its deltas, so the publisher
   (`setPublish` in `app.ts`) sends one room `queue:sync` when the queue goes empty, and the switch sends one when
   it flips. The pick is taken afresh when the queue empties and reused for at most a minute otherwise
-  (`grabsSource`), but a song that stops being playable leaves the very next sync. The TV snapshot still carries the
-  same pick in `TvSnapshot.ideas` (`tvIdeasOf`), so it moves in `tv.ideas`, but no TV screen draws it: Between (T-02)
-  shows the next singer and the QR, nothing else (tv.md §1, #6052). Phones get it as
+  (`grabsSource`), but a song that stops being playable leaves the very next sync. The TV is not sent it: Between
+  (T-02) shows the next singer and the QR, nothing else (tv.md §1, #6052), and `TvSnapshot.ideas`, its ticker and
+  `tv.ideas` went with T-02's rotations (#6057). Phones get it as
   `RoomView.upForGrabs` (`UpForGrab[]` of `{ songId, title, artist }`; absent or null when there is none), so it moves in `room.patch`; the
   Line's empty Everyone view shows it.
 
