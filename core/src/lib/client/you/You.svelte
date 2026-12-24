@@ -34,6 +34,7 @@
 	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
 	import Close from '$lib/components/enc/icons/Close.svelte';
 	import Heart from '$lib/components/enc/icons/Heart.svelte';
+	import Home from '$lib/components/enc/icons/Home.svelte';
 	import Info from '$lib/components/enc/icons/Info.svelte';
 	import Moon from '$lib/components/enc/icons/Moon.svelte';
 	import Settings from '$lib/components/enc/icons/Settings.svelte';
@@ -215,7 +216,7 @@
 			{#if layout.canvas}
 				<SettingsRow
 					label={t.wide.shelves.title}
-					icon={Star}
+					icon={Home}
 					control={{ kind: 'navigate', href: '/profile/shelves' }}
 				/>
 			{/if}

@@ -1637,6 +1637,12 @@ wide.md's r6 shots.
   draw the canvas. On it, `MomentShell`, the join columns and `CantMake` are one 32rem column centred both ways, and
   Can't make songs covers the band too. `flow/wide-solo.spec.ts` holds their baselines at both shot sizes. Log in
   stays the sheet over the join column for now.
+- **Home shelves** (AT-W-30, F-12, `wide/HomeShelves.svelte`, `/profile/shelves`): the canvas's Discover has no crate
+  ⋯, so a shelf's options are a Home shelves row in Profile, on the canvas only. Each shelf in `HOME_SHELVES` has
+  Show on home ("Just on this device"), `device.hiddenShelves` in `enc-device`, which `discoverBlocks` leaves out,
+  its crate or playlist tiles too. The two crate shelves also have Feature on every phone (Host), which opens Crates
+  (C-12), where featuring and its lock live. The room can only feature a crate, so the built-in shelves have no
+  Feature row. Under 64em the ⋯ stays and Profile has no such row. `probe/home-shelves.spec.ts` covers both.
 
 - **The rail** is `fixed` on the left at the page's full height, as wide as `--enc-rail-w`, which the layout sets:
   `size.rail` (224 px) from 80em with "Encore" and the party's name, and `size.rail-icon` (72 px)

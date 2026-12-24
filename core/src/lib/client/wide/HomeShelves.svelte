@@ -2,7 +2,7 @@
   canvas's home has no cog. Each shelf has Show on home, this phone's own (the device store, AR-43), and a crate shelf
   has Feature on every phone, the host's: it opens Crates (C-12), where featuring and its lock live. The built-in
   shelves have no Feature row: the room can only feature a crate.
-  See docs/FRONTEND.md#home-shelves-at-w-30. -->
+  See docs/FRONTEND.md#the-wide-shell-c1. -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
