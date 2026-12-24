@@ -1,6 +1,6 @@
 // ENC-NGSET-004 TV and sound: the three switches over D-44's `tvOnScreen`, and Lines' counts (AT-SET-14).
 import { describe, expect, it } from 'bun:test';
-import { LINES_SHOWN, switchPatch, switchesOf } from '$lib/client/room/tv-sound';
+import { LINES_SHOWN, lookName, switchPatch, switchesOf } from '$lib/client/room/tv-sound';
 import type { TvOnScreenSettings } from '$lib/party/phone-view';
 
 const ON: TvOnScreenSettings = { progress: true, next: 'end', cheers: true, qr: 'between', code: true };
@@ -37,4 +37,8 @@ describe('switchPatch', () => {
 
 it('counts Lines as the words on the TV: the sung line and those around it', () => {
 	expect(LINES_SHOWN).toEqual({ '0': '1', '1': '2', '2': '3' });
+});
+
+it("#6172: names the looks the mock's way, Picture and Colour, and keeps the Visualizer's", () => {
+	expect((['beat', 'one', 'viz'] as const).map(lookName)).toEqual(['Picture', 'Colour', 'Visualizer']);
 });

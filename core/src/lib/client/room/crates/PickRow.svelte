@@ -1,22 +1,25 @@
-<!-- C-14's pick row (02 §7.0; C2's card has no tick, so this row is its own): the song's art with its lit edge, the
-  title over the artist and its state note, and a tick box at the end. A pressed button, multi-select; the row and its
-  box are the kit's TickRow. Search matches draw their letters in <mark> (C-SONG-03). -->
+<!-- C-14's row (ENC-NGSET-006 settings-crate-add): the song's art with its lit edge, the title over the artist and its
+  state note, and a round ＋ at the end that adds it to the crate at once. Once in, the ＋ is a ✓ and does nothing.
+  Search matches draw their letters in <mark> (C-SONG-03). -->
 <script lang="ts">
 	import { t } from '$lib/copy';
 	import { SEP } from '$lib/copy/sep';
 	import type { SongView } from '$lib/party/types';
 	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
-	import TickRow from '$lib/components/enc/tick-row/TickRow.svelte';
+	import Check from '$lib/components/enc/icons/Check.svelte';
+	import Plus from '$lib/components/enc/icons/Plus.svelte';
 	import { noteOf } from './add-songs';
 
 	let {
 		song,
-		selected,
+		added,
+		busy = false,
 		query = '',
-		ontoggle
-	}: { song: SongView; selected: boolean; query?: string; ontoggle: () => void } = $props();
+		onadd
+	}: { song: SongView; added: boolean; busy?: boolean; query?: string; onadd: () => void } = $props();
 
 	const note = $derived(noteOf(song.state));
+	const a = t.room.addSongs;
 
 	/** The text split around the first match of the query, case-insensitive. */
 	function parts(text: string): [string, string, string] {
@@ -30,23 +33,40 @@
 	{@const [before, hit, after] = parts(text)}{before}{#if hit}<mark>{hit}</mark>{/if}{after}
 {/snippet}
 
-<!-- A grid item, so `shrink`: without it the title's longest word (it can't split, below) widens the sheet. -->
-<TickRow kind="box" on={selected} gap="md" mark="sm" shrink data-song={song.id} onclick={ontoggle}>
+<div class="row" data-song={song.id} data-added={added || undefined}>
 	<SongArt song={song} size="row" />
 	<span class="tx">
 		<b data-song-meta>{@render marked(song.title)}</b>
 		<span class="sub"
-			>{@render marked(song.artist)}{#if note}{`${SEP}${t.room.addSongs[note]}`}{/if}</span
+			>{@render marked(song.artist)}{#if note}{`${SEP}${a[note]}`}{/if}</span
 		>
 	</span>
-</TickRow>
+	<button
+		type="button"
+		class="plus"
+		class:in={added}
+		aria-label={added ? a.addedOne(song.title) : a.addOne(song.title)}
+		aria-disabled={added || undefined}
+		aria-busy={busy || undefined}
+		onclick={() => !added && !busy && onadd()}
+		>{#if added}<Check aria-hidden="true" />{:else}<Plus aria-hidden="true" />{/if}</button
+	>
+</div>
 
 <style>
+	.row {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-md);
+		min-width: 0;
+		min-height: var(--enc-size-tap);
+		padding: var(--enc-space-xs) var(--enc-space-base);
+	}
 	.tx {
 		display: grid;
 		flex: 1;
 		min-width: 0;
-		/* One column no wider than the text's own box: an auto one grows to the longest word, past the tick box. */
+		/* One column no wider than the text's own box: an auto one grows to the longest word, past the ＋. */
 		grid-template-columns: minmax(0, 1fr);
 	}
 	/* RoT §3.9.8: wrap only at spaces; a word wider than the column is cut with "…", never split. */
@@ -67,5 +87,29 @@
 		text-decoration: underline;
 		text-decoration-color: var(--enc-color-accent-add);
 		text-underline-offset: 0.18em;
+	}
+	/* The mock's round `.plus`: the add colour's ring; in, it fills. */
+	.plus {
+		appearance: none;
+		display: inline-grid;
+		place-items: center;
+		flex: none;
+		width: var(--enc-size-tap);
+		height: var(--enc-size-tap);
+		padding: 0;
+		border-radius: var(--enc-radius-pill);
+		border: var(--enc-border-line) solid var(--enc-color-accent-add);
+		background: var(--enc-color-surface-base);
+		color: var(--enc-color-accent-add);
+		cursor: pointer;
+	}
+	.plus.in {
+		background: var(--enc-color-accent-add);
+		color: var(--enc-color-text-on-neon);
+		cursor: default;
+	}
+	.plus :global(svg) {
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
 	}
 </style>

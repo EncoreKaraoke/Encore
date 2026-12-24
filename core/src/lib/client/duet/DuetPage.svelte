@@ -2,7 +2,8 @@
   the song menu pushes. The song heads it; under Who with, each person here is a flat row, name over "here now", then
   the open call. One tap asks: the row waits on the server, then the page says the invite went, with Ask someone else
   to pick again; the toast keeps its Undo. A song already in your songs says so and sends nothing (§5). Offline the
-  rows dim with the reason (not queued, AR-23). Back goes where it came from. -->
+  rows dim with the reason; a tap that beats the dim waits on this phone (AR-23) and the row stops waiting. Back goes
+  where it came from; on a cold load, to the song's page. -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
@@ -36,12 +37,16 @@
 					done();
 				}
 			});
+			// Not sent (a socket that dropped before the dim queues it, AR-23): nothing settles, so the row stops waiting.
 			if (went !== 'sent') done();
 		});
 	}
 </script>
 
-<EncPushPage title={song?.title ?? t.duet.who.label} parent={resolve('/search')}>
+<EncPushPage
+	title={song?.title ?? t.duet.who.label}
+	parent={resolve('/(client)/search/song/[mediaId]', { mediaId: id })}
+>
 	{#snippet header()}<SongPushHead song={song} fallback={t.duet.who.label} />{/snippet}
 	<div class="body" data-screen="G-28" data-region="duet-page">
 		{#if sent}

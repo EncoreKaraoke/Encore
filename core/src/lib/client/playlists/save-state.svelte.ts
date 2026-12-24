@@ -138,7 +138,8 @@ export class SaveState {
 	}
 
 	/** New playlist named `name` with the song in first (G-14's song mode), then the lists read again with it ticked.
-	 *  Online only: a list needs a server id (AR-23c). False when the list wasn't made, so the field keeps the name. */
+	 *  Online only: a list needs a server id (AR-23c). False when the list wasn't made, so the field keeps the name. A list made whose song
+	 *  didn't go in toasts Couldn't save and closes the field; the empty list stays, as one you made yourself. */
 	async create(name: string, title: string): Promise<boolean> {
 		const made = await api.post<PlaylistSummary>('/api/me/playlists', { name }).catch(() => null);
 		if (!made?.ok) {

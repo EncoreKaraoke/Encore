@@ -36,7 +36,9 @@ const open = async (page: Page) => {
 	await expect(page.locator(SHEET)).toBeVisible();
 };
 
-test.describe('previewed', () => {
+// NG-059 (F-30): the playlist page no longer has Add all (ENC-NGYOU-002), so nothing on a phone opens G-16; the sheet
+// and this probe go with its code in ENC-NGBE-090.
+test.describe.skip('previewed', () => {
 	test('G-16-AT-01, AT-05, AT-07: at 320 the summary and Add 3 songs in view; focus and Tab; Esc and Back keep the page', async ({
 		world
 	}) => {

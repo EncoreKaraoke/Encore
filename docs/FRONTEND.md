@@ -1842,15 +1842,19 @@ page for what were C-04, C-05, C-06, C-03 and the Cheers page.
 
 - **Order:** the sticky preview (`TvPreview`, with `behind` and C-06's pills from `TvPills`), then Lyric size
   (Normal / Large / Huge over `tvLyrics.size`), Lines (1 / 2 / 3: the sung line and the `tvLyrics.lines` around it),
-  the backdrop swatches (`tvBehind`: Song colours, One colour, Visualizer), Up next, Join code and Cheers, then the
-  Sound group's Guide voice (`guideLevelDefault`).
+  the backdrop swatches (`tvBehind`, `room.tvSound.looks`: Picture `beat`, Colour `one`, Visualizer `viz`), Up next,
+  Join code and Cheers, then the Sound group's Guide voice (`guideLevelDefault`).
+- **Backdrops (#6172):** the mock's four are Song video, Picture, Colour and Night sky. Picture is the song's colours
+  (drawn from its picture) and Colour the night's one colour, each with the mock's swatch (`.bg-pic`, `.bg-col`).
+  Song video waits for a video the TV can play (a processed song's instrumental has none), and Night sky for TV art:
+  the mock draws its glow and stars with radial gradients, which the TV may not paint (RoT §3.2.3). The Visualizer
+  stays as a third swatch (RoT §3.1.6). Room settings' TV and sound row names the look the same way.
 - **Switches:** `client/room/tv-sound.ts` maps them onto `tvOnScreen`: Up next is `next` (on is Near the end), Join
   code is `qr` and `code` together (on is Between songs and the code), Cheers is `cheers`.
 - **Live:** each control saves one field on change (C-SET-01) and the preview shows it at once, held until the room's
   value catches up (SaveHold); the TV's backdrop and every other phone follow within a second (AT-SET-14).
 - **Not here:** Key change and Volume (AT-SET-15): the key lives on the song and volume on Now (settings.md
-  §Principles 1; #6171). Today's three backdrops stand in for the mock's four (#6172). The old C-03..C-06 pages stay
-  reachable by URL until ENC-NGSET-090 removes them.
+  §Principles 1; #6171). The old C-03..C-06 pages stay reachable by URL until ENC-NGSET-090 removes them.
 - **Tests:** `probe/enc-ngset-004.spec.ts`, `unit/lib/client/room-tv-sound.test.ts`.
 
 ### C-03 Sound and output
@@ -1957,31 +1961,33 @@ control, from the hub's "Night phases" row. The time rules are in `client/room/p
 with the `crates` control and Back to `/room/crates`. The page's server load reads the crate through its own API, as
 G-08's does, so an unknown crate is the page's 404 (S-03). It asks with `?all=1`, as C-12's list does, so a guest
 opens a hidden crate or one under 3 ready too, read-only while `crates` is locked (#4939). `client/room/crate.ts` holds the rows, the ready count and
-the name rule, unit-tested.
+the name rule, unit-tested. ENC-NGSET-006 (settings-crate) made it flat rows titled "Crate", with no sheet or alert
+(NG-069).
 
-- **Name:** a `maxlength 24` field that saves on change (blur or Enter) through `PATCH /api/room/crates/{id}`, trimmed;
-  empty, too long or unchanged goes back to the name and sends nothing. "Saved" under it for 2 s; the title follows.
-  A name the server refuses as `bad_request` goes back to the saved one with no toast (§5).
+- **Name and Featured** lead, one flat group. Name is the in-row edit (`SettingsFieldRow`: the name a pill; Save or
+  Enter saves `PATCH /api/room/crates/{id}`, trimmed; empty, too long or unchanged sends nothing; Esc puts it back).
+  A name the server refuses as `bad_request` goes back to the saved one with no toast (§5). Featured is the switch
+  (H-10's `featureCrate`: its toast, Undo and TV line; AT-SET-19, its shelf leads every phone's Room tab). It waits
+  on a hidden crate or one under 3 ready.
 - **Fewer than 3 ready** (`readyCount`, items whose song isn't `cant`): the warn plate ("Hidden from guests · 1 of
-  3 ready"), and Feature it waits with "Needs 3 ready songs".
-- **Lean** (#3548): no "Drag to reorder" beside Songs, an empty list is "No songs yet.", and Delete's confirm says
-  "Guests stop seeing it."
-- **Add songs:** the one primary; it opens C-14's sheet at `/room/crates/{id}/add`.
+  3 ready"), and Featured waits with "Needs 3 ready songs".
+- **Add songs:** the dashed ＋ row ending the songs, a link that pushes C-14's page at `/room/crates/{id}/add`;
+  locked, a tap opens C-24.
 - **Songs:** C6 rows (`context: 'crate'`), one per item with its song, numbered, with ≤ 1 tag (can't / prep / on hold).
   Wider than a phone they go two-up once the column fits two 0.9-phone rows, as the prototype's `.rows` (ENC-WIDE-004);
   two-up, a grip drag follows the pointer both ways and drops at the row nearest it. Move by grip, keyboard or ⋯, remove by swipe or ⋯: each shows at once (the playlist's `applyOp`), takes the server's
   order after, rolls back on a refusal, and toasts with Undo, which spends the op's token (D-42). Songs the library
   dropped have no row, and the page says how many on arrival. Wide with a mouse the grips stay shown, as the
   prototype's crate handles, where C-ROW-05 waits for hover. After a remove, focus goes to the next row's ⋯, else the
-  one before, else the Songs heading, as G-12's (§6, #5124).
-- **Show it:** Feature it (H-10's `featureCrate`: its toast, Undo and TV line; waits on a hidden crate or one under 3
-  ready), Hide from guests and Feature automatically at (C13 rows with no helpers, `PATCH { hidden }` / `{ phase }`).
-- **Delete crate:** a confirm (no history entry; `crates` turning locked under it, or a `locked` refusal, closes it
-  for C-24), then `DELETE`, and C-12 takes the page's place, so Back never
+  one before, else Add songs (§6, #5124).
+- **Show it:** Hide from guests and Feature automatically at (flat rows with no helpers, `PATCH { hidden }` /
+  `{ phase }`), kept from before the redesign (§3.1.6).
+- **Delete crate:** the in-row confirm (`SettingsConfirmRow`: "Delete this crate?", Keep first and focused; a
+  `locked` answer opens C-24), then `DELETE`, and C-12 takes the page's place, so Back never
   returns to it: `history.back()` when C-12 is the entry under it, else a replace (#4939). Its toast's Undo restores
   the crate (`POST …/restore`) and the TV line names who did it; a late Undo says "Too late to undo".
 - **Live:** another phone's edit refetches on `cratesRev`; an answer that lands while an op of ours is on its way is
-  dropped and read again once the last op is back, so the edit isn't missed; Feature it follows
+  dropped and read again once the last op is back, so the edit isn't missed; Featured follows
   `featuredCrateId`, and a `song.upsert` re-renders its row and the ready count (the store's copy, as on G-08).
 - **Locked / offline:** the C-24 plate and the shell's fieldset, and C6 drops its grips, ⋯ and swipe.
 
@@ -2075,24 +2081,24 @@ from the hub's "Screens" row. It reads D-41's `room.screens`, live by `room.patc
 ### C-12 Crates
 
 `src/routes/(client)/room/crates/+page.svelte` at `/room/crates` (ENC-ROOM-412), in RoomShell with the `crates`
-control, from the hub's "Crates" row. The caption, order and starter rules are in `client/room/crates.ts`,
-unit-tested.
+control, from the hub's "Crates" row. The row value, order and starter rules are in `client/room/crates.ts`,
+unit-tested. ENC-NGSET-006 (settings-crates, -crates-new) made it flat rows, with no sheet (NG-069).
 
-- **Tiles:** every crate as a C4 `BrowseTile` (`GET /api/room/crates?all=1`, D-42: hidden and under-3-ready too), the
-  featured one first with the star, then the server's order. The caption is "{n} songs" plus one of "· Featured",
-  "· Hidden" or "· Guests can't see it yet" (under 3 ready). The colour rotates cheer, primary, add, late. The room's
-  `featuredCrateId` re-sorts in place; a new `cratesRev` fetches the list again, never under our own create.
+- **Rows:** every crate as a navigate row (`GET /api/room/crates?all=1`, D-42: hidden and under-3-ready too), the
+  featured one first, then the server's order. The value is its song count, after "Featured · " or else "Hidden · "
+  ("Featured · 12", "30"); under 3 ready the crate's own page says why guests can't see it. The room's
+  `featuredCrateId` re-sorts in place; a new `cratesRev` fetches the list again, never under our own create. Back
+  from C-13 focuses that crate's row (§6).
+- **New crate (AT-SET-18)** is the dashed ＋ row ending the list (`SettingsFieldRow`'s `create`). It opens in place
+  to Name ("Power ballads" as its hint) and Make: `POST /api/room/crates { name }`, and the crate is listed in place,
+  with no push. A refusal toasts and keeps the row open with the name; Esc puts the row back. Make is busy while the
+  POST is out, so a double tap sends one.
 - **Empty:** "Start from a starter", "Guests see it at 3 ready songs.", and a chip per `GET /api/room/crates/suggestions` name (else Duets, Warm-up,
-  Belters, Last call). The fallback chips show until the suggestions answer, so the card never shows with none.
-- **New crate / a chip:** New crate is a quiet button, as the prototype's.
-  `POST /api/room/crates { name }` (the chip's name, or "New crate"), then the toast and a push
-  to C-13. Every create button is off while one is in flight, so a double tap sends one POST.
-- **Loading:** S-04's tile skeletons after 300 ms; a failed list is one line with Try again.
-- **Locked / offline:** the shell's C-24 plate and disabled fieldset: New crate and the chips are off, the tiles stay
+  Belters, Last call), kept (§3.1.6). The fallback chips show until the suggestions answer, so the card never shows
+  with none. A chip makes that crate, toasts and pushes C-13.
+- **Loading:** S-04's row skeletons after 300 ms; a failed list is one line with Try again.
+- **Locked / offline:** the shell's C-24 plate and disabled fieldset: New crate and the chips are off, the rows stay
   links.
-- Reduced motion: `BrowseTile` drops its press squeeze and transition, under the OS setting or G-35's.
-- shortcut: C-13 (`/room/crates/[id]`) is its own task, so a tile and a create open a page that lands with it, and
-  §6's focus on the tile coming back from it is untested until then.
 
 ### The line (G-20)
 
@@ -2429,7 +2435,7 @@ its primary are `SongModel` (`model.svelte.ts`), which the phone's Song page sha
   artist; the art with its length and "sung N× here"; the tags; the cant plate and its alternatives (each pushes its
   own page); the Range row (`NowRange` at key 0, NEW-02, #5935); one primary with the place line under it (Add to the
   line, Sing with Jo with Add mine, Swap it in, See it in the line, Add anyway, Can't add tonight); then the rows Save
-  to a playlist (G-15), Sing it with someone (G-28), Go to the artist (Search for them until ENC-NGSR-005's artist
+  to a playlist and Sing it with someone (each pushes its ENC-NGSR-004 page, so Back returns here), Go to the artist (Search for them until ENC-NGSR-005's artist
   page) and Report a problem (G-10's report over the page; Done comes back to it). Adding stays on the page. The
   canvas never pushes it: there a Search result opens the sheet, and a cold load of the URL is Search with the sheet.
   The other ways in (Discover, See all, a crate, a playlist, Surprise me) still open the sheet.
@@ -2480,8 +2486,10 @@ C9's `ResponsiveSheet`, the pick row `WhoRow.svelte`, the rules in `duet.ts` (un
 - **The phone's page (ENC-NGSR-004):** on a phone, Search's ⋯ › Sing it with someone pushes `DuetPage.svelte` at
   `/search/song/[mediaId]/duet`; the canvas keeps the sheet. Under Who with, each person is a flat `SettingsRow`
   (name over "here now", an `action` row with a chevron), then the open call. One tap asks; once the ack lands the page
-  says "Invite sent to {name}" with Ask someone else, and the toast keeps its Undo. The song, the people and the ask
-  are `duet-state.svelte.ts`'s `DuetState`, shared with the sheet.
+  says "Invite sent to {name}" with Ask someone else, and the toast keeps its Undo. A tap that beats the offline dim
+  queues the Add (AR-23; `send` answers `queued`) and the row stops waiting. The Song page's Sing it with someone row
+  pushes it too (AT-SR-09), and a cold load's Back goes to the Song page. The song, the people and the ask are
+  `duet-state.svelte.ts`'s `DuetState`, shared with the sheet.
 - **Opening:** the Song sheet's Sing together (none in swap mode or for a song the box can't make) takes its entry at
   `/duet/{id}` (`openDuetSheet`), so Back returns to the page beneath. The drawer's invite banner, on top of The line
   when an invite waits on you, takes the drawer's entry at `/duet/{id}?invite={turnId}` (`openInviteSheet`). A cold
@@ -2575,28 +2583,27 @@ default) in RoomShell with the `people` control and Back to C-10. It reads the p
 
 ### C-14 Add songs to a crate
 
-`src/lib/client/room/crates/AddSongsSheet.svelte`, a tall `ResponsiveSheet` over C-13. Its lists and server calls are
-`add-songs.ts` (on `$lib/party/api`); the row is `PickRow.svelte`.
+`src/lib/client/room/crates/AddSongsPage.svelte`, its own page in `RoomShell` (ENC-NGSET-006 settings-crate-add,
+"Add songs to {crate}"; the sheet went, NG-069). Its lists and server calls are `add-songs.ts` (on
+`$lib/party/api`); the row is `PickRow.svelte`.
 
-- **Route:** C-13's Add songs opens it at the shallow `/room/crates/{id}/add` (a `lazySheet`, AR-08); a cold load of
-  that URL (`[crateId]/add/`, C-13's own load) opens it in place. Closing it, and an add, go Back to C-13's entry
-  (`closeSheetTo`), so Back from there is C-12, never the sheet. With `crates` locked the URL shows C-24 instead.
+- **Route:** C-13's Add songs row pushes `/room/crates/{id}/add` (`[crateId]/add/`, C-13's own load, so an unknown
+  crate is S-03); Back is the crate. With `crates` locked the shell's C-24 plate shows and the page's controls are
+  off.
 - **Lists:** empty, the room's history under "Loved and sung tonight": The room loves, then Sung tonight, deduped, without the crate's songs, at most 12
   (`GET /api/room/shelves`). Typing searches (`GET /api/songs/search`, the field's 150 ms): "Matches", the library's
   ready ones, then from 3 characters and online the online part's (they need prep), then the ones it can't make, at
   most 12, the matched letters in `<mark>`. An online part that fails says so under the rows. A row says " · needs
-  prep", " · can't make tonight" or " · on hold" after the artist; all are tickable. The field's name is "Search songs
-  to add", never shown; its placeholder is G-06's.
-- **Ticks** are by song id in the order made, so they survive a new query, at most one add-many's 50, so the toast
-  counts what was sent; at 50 the footer says "50 at a time. Add these, then tick more." The pinned footer reads "Add songs",
-  off with P3's tap reason "Tick songs first" (`reasonToast`; offline, P3's own), or "Add {n} songs"; Add sends one `PUT /api/room/crates/{id}/items { op: 'add-many' }` (D-42), closes
-  and toasts "Added {n} songs to {crate}" with an Undo that spends the call's token. A failed save toasts "Couldn't
-  save · Try again" and keeps the sheet and its ticks; `locked` or `not_found` closes it for the page to explain
-  (`onfail`). Closed (×, Esc or Back) while the add is on its way, its answer doesn't close it a second time, so the
-  phone stays on C-13 (#5125). Offline: the S-01 line, ticks still work, Add waits, and from 3 characters "Online
-  search needs a connection" stands in for the online part. Esc clears a typed query before it closes.
-- **Gallery:** section `C-14`, on a held API (`?c14=default|save-fails|locked|offline|first-night|search-fails`);
-  `tests/component/c14.spec.ts`; the route is `tests/playwright/specs/probe/room-add-songs.spec.ts`.
+  prep", " · can't make tonight" or " · on hold" after the artist. The field's name is "Search songs to add", never
+  shown; its placeholder is G-06's.
+- **＋** (the mock's round add, "Add {title}"): one `PUT /api/room/crates/{id}/items { op: 'add-many' }` (D-42) of
+  that song, toasting "Added 1 song to {crate}" with an Undo that spends the call's token. The row stays, its ＋ now a
+  ✓ ("{title} is in") that does nothing, so several go in one visit; Undo turns it back. A failed save toasts
+  "Couldn't save · Try again"; `locked` opens C-24, and a crate gone goes to C-12 with the gone toast. Offline
+  (RoomShell's `ownOffline`): search still answers, a ＋ toasts the wait line and sends nothing, and from 3 characters
+  "Online search needs a connection" stands in for the online part. Esc clears a typed query.
+- **Tests:** `tests/playwright/specs/probe/room-add-songs.spec.ts` and `room-crate-editor.spec.ts`; the list rules
+  are unit-tested (`add-songs.test.ts`).
 - shortcut: the parity project skips every `(client)` pair until its harness joins a phone, so C-14-AT-04 is compared
   from the probe's frames.
 
@@ -2838,7 +2845,9 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
   `SavePage.svelte` at `/search/song/[mediaId]/save` (`EncPushPage`, headed by the song, `SongPushHead`); the canvas
   keeps the sheet. Each list is a flat `SettingsRow` (name over count, a switch, `draft` so the row shows no Saving…).
   New playlist opens the name field and Create and save in place, which makes the list with the song in it
-  (`SaveState.create`). The lists, ticks, Undo and offline queue are `save-state.svelte.ts`'s `SaveState`, shared
+  (`SaveState.create`). If the list is made but the song's PUT fails, it toasts "Couldn't save" and closes the field;
+  the new list stays, empty. The Song page's Save to a playlist row pushes it too (AT-SR-09), and a cold load's Back
+  goes to the Song page. The lists, ticks, Undo and offline queue are `save-state.svelte.ts`'s `SaveState`, shared
   with the sheet.
 
 - **The sheet:** "Save to playlist" and "{title} · {artist}", then one `PlaylistTickRow` per list in `GET

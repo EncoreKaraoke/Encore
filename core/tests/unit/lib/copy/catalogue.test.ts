@@ -108,10 +108,12 @@ const LOOK_ALIKES: Record<string, string[]> = {
 	'Key and guide': ['host.control.sound.label', 'turn.sound.title'],
 	// A starter crate's name, and the warm-up phase a crate is featured at.
 	'Warm-up': ['room.crates.starter.warmup', 'room.crateEdit.warmup'],
-	// The button, and the name a new crate gets.
-	'New crate': ['room.crates.newCrate', 'room.crates.defaultName'],
 	// A check that passed, and a song that is made.
 	Ready: ['room.check.pill.ready', 'chips.tag.ready'],
+	// ENC-NGYOU-002: adding screens finished, and leaving a playlist's Edit order.
+	Done: ['room.addScreen.done', 'playlist.page.done'],
+	// Taking a singer out of the line, and a gone song out of a playlist.
+	Remove: ['line.menuRemove', 'playlist.row.removeGone'],
 	// Steps of the key list, read by place.
 	lower: ['turn.key.name.1', 'turn.key.name.2'],
 	higher: ['turn.key.name.6', 'turn.key.name.7'],

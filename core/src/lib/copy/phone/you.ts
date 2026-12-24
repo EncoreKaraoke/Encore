@@ -26,7 +26,13 @@ export const playlist = {
 		emptyTitle: 'No songs yet',
 		goneHeading: 'Playlist',
 		goneTitle: 'That playlist is gone',
-		loadFailed: "This playlist didn't load"
+		loadFailed: "This playlist didn't load",
+		// ENC-NGYOU-002 (list-playlist): the count, and how many are ready to sing.
+		ready: (n: number, ready: number) => `${plural(n, 'song', 'songs')} · ${ready} ready`,
+		// The header ⋯ (playlist-menu, NG-060), and its page on wide (spot-playlist-menu).
+		menu: 'Playlist options',
+		editOrder: 'Edit order',
+		done: 'Done'
 	},
 	row: {
 		more: (title: string, artist: string) => `More for ${byArtist(title, artist)}`,
@@ -34,7 +40,10 @@ export const playlist = {
 		inSongs: 'In your songs',
 		inSongsMenu: 'In your songs · see the line',
 		remove: (name: string) => `Remove from ${name}`,
-		gone: 'No longer here'
+		gone: 'No longer here',
+		// The song menu's last item on a playlist row (song-menu-playlist), and a gone row's link.
+		removeFromList: 'Remove from playlist',
+		removeGone: 'Remove'
 	},
 	announce: { moved: (title: string, n: number) => `Moved ${title} to ${ord(n)}` },
 	name: {
@@ -77,8 +86,8 @@ export const playlist = {
 	delete: {
 		title: (name: string) => `Delete ${name}?`,
 		titleGeneric: 'Delete this playlist?',
-		body: 'The songs stay in the library.',
-		yes: 'Delete it'
+		body: (n: number) => `${plural(n, 'song', 'songs')}. Songs already in the line stay.`,
+		yes: 'Delete'
 	},
 	toast: {
 		moved: (title: string) => `Moved ${title}.`,
