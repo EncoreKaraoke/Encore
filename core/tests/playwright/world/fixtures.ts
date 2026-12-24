@@ -153,7 +153,8 @@ export const test = base.extend<{
 		// BEFORE core boots: indexing the library is a boot pass, so a file written afterwards is not in it.
 		seedDemoLibrary(mediaDir, demoLibrary);
 		const named = madeArtists.length ? { artist: (i: number) => madeArtists[i] ?? 'Made', known: true } : {};
-		if (madeSongs) seedMadeLibrary(mediaDir, madeSongs, { tags: (i) => madeTags[i] ?? [], unready: madeUnready, ...named });
+		if (madeSongs)
+			seedMadeLibrary(mediaDir, madeSongs, { tags: (i) => madeTags[i] ?? [], unready: madeUnready, ...named });
 		if (youtubeSongs.length) seedYoutubeSongs(mediaDir, youtubeSongs);
 		// Offline unless the probe is about YouTube itself: nightly runs those online, every other probe is hermetic.
 		const core = await startCore({ mediaDir, env: coreEnv, internet: testInfo.tags.includes('@youtube') });

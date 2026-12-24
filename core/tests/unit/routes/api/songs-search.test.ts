@@ -22,16 +22,17 @@ import { sweepGuestNights } from '$lib/server/nights/service';
 import { playlistItems } from '$lib/server/db/schema';
 import type { MediaResolver, SearchResult as Hit } from '$lib/server/media/resolver';
 import { encodeCursor } from '$lib/server/media/online-search';
-import { artistSongs } from '$lib/server/songs/catalog';
 import { ADMIN_COOKIE, HostKey } from '$lib/server/host-key';
 import { KeySessions } from '$lib/server/admin/key-sessions-repository';
 import { GET as search } from '$routes/api/songs/search/+server';
 import { GET as detail } from '$routes/api/songs/[mediaId]/+server';
+import { GET as artist } from '$routes/api/songs/artist/[name]/+server';
 import { GET as coverRoute } from '$routes/api/songs/[mediaId]/cover/+server';
 import { GET as surprise } from '$routes/api/room/surprise/+server';
 import { routeEvent } from '../../server/http/route-event';
 import {
 	EMPTY_SONG_PROFILE,
+	type ArtistSongs,
 	rangeBarFractions,
 	rangeLabel,
 	type Media,
@@ -508,13 +509,13 @@ test('AT-SR-11: an artist list is their songs by the confirmed artist first, rea
 		media('m4', 'Bohemian Rhapsody', 'Queen')
 	]);
 	const theo = joined(app);
-	const list = artistSongs(app as unknown as Parameters<typeof artistSongs>[0], 'ABBA', theo.id);
-	expect(list?.songs.map((s) => [s.title, s.state])).toEqual([
+	const list = (await json(await artist(event(theo, '/api/songs/artist/ABBA', { name: 'ABBA' })))).data as ArtistSongs;
+	expect(list.songs.map((s) => [s.title, s.state])).toEqual([
 		['Dancing Queen', 'ready'],
 		['Waterloo', 'ready'],
 		['Fernando', 'prep']
 	]);
-	expect(artistSongs(app as unknown as Parameters<typeof artistSongs>[0], 'Nobody', theo.id)).toBeNull();
+	expect((await artist(event(theo, '/api/songs/artist/Nobody', { name: 'Nobody' }))).status).toBe(404);
 	// The Song page's Go to names the confirmed artist, not the uploader.
 	const d = (await json(await detail(event(theo, '/api/songs/m1', { mediaId: 'm1' })))).data as { artist?: string };
 	expect(d.artist).toBe('ABBA');

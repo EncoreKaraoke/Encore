@@ -2,8 +2,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import ArtistList from '$lib/client/search/ArtistList.svelte';
-
-	let { data } = $props();
 </script>
 
-{#key page.params.name}<ArtistList artist={data.artist} name={page.params.name ?? ''} />{/key}
+{#key page.params.name}<ArtistList name={page.params.name ?? ''} />{/key}
