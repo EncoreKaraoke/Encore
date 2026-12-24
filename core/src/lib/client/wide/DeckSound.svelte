@@ -97,8 +97,8 @@
 		padding: 0 var(--enc-space-md);
 		border: 0;
 		border-radius: var(--enc-radius-pill);
-		background: var(--enc-color-neon-lilac-dim);
-		color: var(--enc-color-neon-lilac-tube);
+		background: var(--enc-color-sign-lilac-dim);
+		color: var(--enc-color-sign-lilac-tube);
 		font: inherit;
 		font-family: var(--enc-font-family-sign);
 		font-size: var(--enc-font-size-phone-small);
