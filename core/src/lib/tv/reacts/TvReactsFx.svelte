@@ -143,7 +143,9 @@
 	}
 	/* Decay: the glow fades over 600 ms, then goes. */
 	.glow[data-fading] {
-		animation: glow-out var(--fade) var(--enc-motion-easing-out) forwards;
+		/* Its resting style is the fade's end, so it needs no fill (the TV bars `forwards`). */
+		opacity: 0;
+		animation: glow-out var(--fade) var(--enc-motion-easing-out);
 	}
 	@keyframes pulse {
 		to {
@@ -151,6 +153,9 @@
 		}
 	}
 	@keyframes glow-out {
+		from {
+			opacity: 1;
+		}
 		to {
 			opacity: 0;
 		}
@@ -164,7 +169,8 @@
 		inline-size: var(--sz);
 		block-size: var(--sz);
 		opacity: 0;
-		animation: rise var(--life) var(--enc-motion-easing-out) var(--d) both;
+		/* Backwards only (the TV bars `both`): each keyframe run ends at opacity 0, the particle's own resting style. */
+		animation: rise var(--life) var(--enc-motion-easing-out) var(--d) backwards;
 	}
 	.pt.t3 {
 		--sz: 1.6rem;
@@ -240,10 +246,13 @@
 	.f-flame :global(svg) {
 		fill: var(--enc-color-accent-cheer);
 	}
-	.f-flame {
+	/* A flame rests lit and turned once its fade-in ends, so its fills are backwards only. */
+	.pt.f-flame {
+		opacity: 1;
+		transform: rotate(var(--rot));
 		transform-origin: 50% 100%;
 		animation:
-			flame-in var(--enc-motion-duration-ui) var(--enc-motion-easing-out) var(--d) both,
+			flame-in var(--enc-motion-duration-ui) var(--enc-motion-easing-out) var(--d) backwards,
 			flicker calc(var(--beat) * 2) var(--enc-motion-easing-hum) var(--d) 4 alternate;
 	}
 	@keyframes rise {
