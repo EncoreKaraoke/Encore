@@ -1,5 +1,5 @@
-// #3814: a song with no artist (a link or an untagged file) is its title alone on T-03's song line, Between's up next
-// and the idea card: no " -" after it. Server-rendered from the fixture door's rooms with every artist blanked.
+// #3814: a song with no artist (a link or an untagged file) is its title alone on T-03's song line and Between's up
+// next: no " -" after it. Server-rendered from the fixture door's rooms with every artist blanked.
 import { plugin } from 'bun';
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
@@ -29,7 +29,6 @@ plugin({
 type Mod = { default: Component<Record<string, unknown>> };
 const T03Intro = ((await import('$lib/tv/screens/T03Intro.svelte')) as Mod).default;
 const T02Between = ((await import('$lib/tv/screens/T02Between.svelte')) as Mod).default;
-const IdeaCard = ((await import('$lib/tv/lobby/IdeaCard.svelte')) as Mod).default;
 
 const facts: TvFacts = {
 	now: Date.parse('2026-12-05T22:41:00Z'),
@@ -72,14 +71,4 @@ test("T-02: Between's up next is the title alone, with no separator (#6052)", ()
 	// The song line: the title, then the line's end, with no separator or artist (the header's anchor has its own).
 	expect(body).toMatch(/data-song-meta[^>]*><bdi class="ti[^"]*">[^<]+<\/bdi>(<!--[^>]*-->)*<\/span>/);
 	expect(dangles(body)).toBe(false);
-});
-
-test('the idea card: the title alone, and " - {artist}" when there is one', () => {
-	const bare = render(IdeaCard, { props: { song: { title: 'sweet-caroline', artist: '' }, sign: 'pink' } }).body;
-	expect(bare).toContain('data-artist=""');
-	expect(dangles(bare)).toBe(false);
-	const named = render(IdeaCard, {
-		props: { song: { title: 'Sweet Caroline', artist: 'Neil Diamond' }, sign: 'pink' }
-	});
-	expect(named.body).toContain('data-artist=" - Neil Diamond"');
 });

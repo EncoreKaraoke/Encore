@@ -1,5 +1,5 @@
 // ENC-TVX-102 (D-48 `glow-flicker`, 04 §12.1, TVS-10b, TVS-28c): the tube flicker on T-01's Joined plate and chip,
-// T-02's newcomer bubble, T-03's singer dot ring (a room song's; a singer's T-03 is the splash), T-04's lit ring and T-10/T-11's halo, on a fixture build with
+// T-02's newcomer bubble, T-03's singer dot ring (a room song's; a singer's T-03 is the splash), T-04's lit ring, on a fixture build with
 // `?extras=glow-flicker`. The traces are tests/playwright/specs/tv-perf/extras/glow-flicker.perf.ts.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -196,27 +196,6 @@ for (const [name, overrides, motion] of [
 			expect(await flickers(tv.page)).toEqual([]);
 			expect(await fetchedChunk(tv.page)).toBe(false);
 			await expect(tv.page.locator('[data-band-chip]')).toHaveCSS('opacity', '1');
-		} finally {
-			await tv.close();
-		}
-	});
-
-for (const [at, state] of [
-	['arrive', 'T-10'],
-	['doors', 'T-11']
-] as const)
-	test(`${state}, on: the sign's halo flickers once over its hum as the screen arrives`, async ({ browser, world }) => {
-		const tv = await openTvRoom(browser, world.baseURL, {
-			at: 'arrive',
-			state: 'T-02/open',
-			overrides: ON,
-			motion: 'no-preference'
-		});
-		try {
-			await tv.load(at, state, ON);
-			await expect
-				.poll(async () => (await flickers(tv.page)).map((f) => `${f.on}${f.pseudo}`), { timeout: 3_000 })
-				.toEqual(['halo::before']);
 		} finally {
 			await tv.close();
 		}

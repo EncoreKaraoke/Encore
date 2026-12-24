@@ -1,12 +1,12 @@
 // The TV screens' fixture states (T-01 to T-12, #2587): the room or the TV facts that make each, and the lyric doc the
 // door serves the fixture turn (fixtureLyricDoc). buildFixture (fixtures.ts) applies them after the phone's states.
-import type { LyricDoc, Person, Phase } from '$lib/contract';
+import type { LyricDoc, Person } from '$lib/contract';
 import type { SungEntry } from '$lib/party/derive';
 import { TV_TIMINGS } from '$lib/server/tv/tv-snapshot';
 import { gapsOf, SKIP_GAP_SEC, SKIP_LEAD_SEC, spansOf } from '$lib/lyric-gaps';
 import type { Moment, STATES } from './fixture-registry';
 import { addWarning, reactionBursts, setHost, setPeople, surpriseFor } from './fixture-people';
-import type { FixtureRoom, FixtureSnapshot, FixtureSong } from './fixtures';
+import type { FixtureRoom, FixtureSnapshot } from './fixtures';
 
 /** party.js's invented lyric lines (not from any song), the prototype's T-04 lyrics. */
 const LYRICS = [
@@ -122,14 +122,6 @@ export function applyTvState(
 		s.room.started = false;
 		s.now = null;
 	}
-	if (name === 'T-11') {
-		// Between songs in a started room, the night so far was just asked for: its card holds for the server's 10 s,
-		// over the moment's own recap (D-17).
-		s.room.started = true;
-		s.now = null;
-		if (!s.people.some((p) => p.here)) setPeople(s, 1);
-		room.tv.hold = { kind: 'so-far', endsAt: nowMs + TV_TIMINGS.soFarMs };
-	}
 	if (name === 'T-01/joined') addNewcomer(s, nowMs);
 	if (name === 'T-01/waiting') room.tv.boxReady = false;
 	if (name === 'T-08') {
@@ -148,16 +140,6 @@ export function applyTvState(
 	}
 	if (typeof name === 'string' && name.startsWith('T-02')) betweenSongs(room, name, nowMs, lastSung);
 	if (typeof name === 'string' && name.startsWith('T-03')) introOnStage(room, name, nowMs, at);
-	const phase = PHASE_STATES[name as keyof typeof PHASE_STATES];
-	if (phase) {
-		// Between songs in a started room, the phase just switched: the server's card holds for its 8 s (D-21, D-22).
-		const from = s.room.phase as Phase;
-		s.room.phase = phase;
-		s.room.started = true;
-		s.now = null;
-		if (!s.people.some((p) => p.here)) setPeople(s, 1);
-		room.tv.hold = { kind: 'phase', endsAt: nowMs + TV_TIMINGS.phaseMs, from, to: phase };
-	}
 	if ((name === 'T-05' || name === 'T-05/error' || name === 'T-05/duet') && s.now) {
 		// The song on stage is still being made: found, its vocals coming out (or failed), its lyrics next. `/duet`
 		// keeps the duet on stage (a crowd's is Bartholomew and Anne-Marie's, as T-04/duet's).
@@ -180,7 +162,6 @@ export function applyTvState(
 			readyMin: 2
 		};
 	}
-	if (name === 'T-10' || name === 'T-10/long') featuredCard(room, name === 'T-10/long', nowMs);
 	// T-04 keeps D-44's "near the end" default (DL-BLD-176): the fixtures show what the app shows.
 	// T-04: 15 s left, so Next up has turned to Get ready; and a song with no lyrics.
 	if (name === 'T-04/soon' && s.now) s.now.positionSec = Math.max(0, s.now.durationSec - 15);
@@ -296,8 +277,6 @@ function bandOverLobby(room: FixtureRoom, failed: boolean, nowMs: number): void 
 	room.tv.notices = [{ id: 'fx-band', key: failed ? 'fail.tv' : 'notice.skip', by, at, expiresAt }];
 }
 
-const PHASE_STATES = { 'T-09/warmup': 'warmup', 'T-09/peak': 'peak', 'T-09/late': 'late' } as const;
-
 export const CROWD = /^crowd\d+$/;
 /** T-02's long open calls (#5040): who asks, for "Bohemian Rhapsody (Remastered 2011)". */
 const OPEN_LONG = { 'T-02/open-long': 'Maximiliana', 'T-02/open-wide': 'WWWWWWWWWWWWWWWW' } as const;
@@ -317,39 +296,6 @@ function crowdDuet(s: FixtureSnapshot): void {
 		durationSec: song?.durationSec ?? s.now.durationSec
 	};
 	s.turns = s.turns.filter((t) => t !== turn);
-}
-
-/** party.js's Belters crate, its first three songs, as `scripts/fixtures-from-party.mjs` writes a song: what tv.js's
- *  T-10 shows at every moment, ready (#2910). */
-const BELTERS: readonly FixtureSong[] = [
-	{ id: 'total-eclipse', title: 'Total Eclipse of the Heart', artist: 'Bonnie Tyler', year: 1983, durationSec: 335 },
-	{ id: 'survive', title: 'I Will Survive', artist: 'Gloria Gaynor', year: 1978, durationSec: 198 },
-	{ id: 'rolling-deep', title: 'Rolling in the Deep', artist: 'Adele', year: 2010, durationSec: 228 }
-].map((x, i) => ({
-	...x,
-	state: 'ready',
-	duet: false,
-	hasGuide: false,
-	signColour: (['pink', 'lilac', 'orange'] as const)[i]!
-}));
-
-/** T-10's states (#2120): between songs, a crate was just featured, picked by Alex when Alex is here (party.js
- *  `crates`), so its card holds for the server's 10 s (D-09, D-21). `long` names it at the 24-character cap. */
-function featuredCard(room: FixtureRoom, long: boolean, nowMs: number): void {
-	const s = room.snapshot;
-	s.room.started = true;
-	s.now = null;
-	if (!s.people.some((p) => p.here)) setPeople(s, 1);
-	for (const song of BELTERS) if (!s.songs.some((x) => x.id === song.id)) s.songs.push({ ...song });
-	const songs = BELTERS.map((song) => s.songs.find((x) => x.id === song.id)!);
-	const alex = s.people.some((p) => p.singerId === 'alex');
-	room.tv.featuredCrate = {
-		id: 'belters',
-		name: long ? 'Songs for the whole room' : 'Belters',
-		songs,
-		...(alex && { by: { singerId: 'alex' } })
-	};
-	room.tv.hold = { kind: 'featured', endsAt: nowMs + TV_TIMINGS.featuredMs };
 }
 
 /** T-02's states (ENC-TVL-602): the room is between songs, the song on stage gone. "Nice one" names the moment's last

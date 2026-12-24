@@ -76,7 +76,7 @@ const PHONE: Viewport = { width: 390, height: 844 };
 
 /**
  * Keep the room in warm-up. On auto, the phase clock's 10 s tick moves it to the wall clock's phase, and between 22:00
- * and 06:00 that is peak or late: the new TV then shows T-09 or Last call, by the hour of the run.
+ * and 06:00 that is peak or late: the new TV then repaints or shows Last call, by the hour of the run.
  * Phases by hand (C-07) stop the clock. A room write, so it takes a joined phone.
  */
 async function holdWarmup(phone: Page): Promise<void> {

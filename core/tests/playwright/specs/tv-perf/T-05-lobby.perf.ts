@@ -22,7 +22,7 @@ const FLAT_BYTES = 2 * MB;
 /** Ana in a room on manual phases, and the room's TV at 960x540 in the lobby. */
 async function room(world: World, browser: Browser) {
 	const ana = await world.openPhone('Ana');
-	// Manual phases: on auto, the clock's tick can move the room to the wall clock's phase, and T-09, mid-trace.
+	// Manual phases: on auto, the clock's tick can move the room to the wall clock's phase mid-trace.
 	expect((await ana.request.put('/api/room/phase', { data: { mode: 'manual' } })).ok()).toBe(true);
 	const songId = (await world.awaitDemoTrack('caroline')).id;
 	const ctx = await browser.newContext({

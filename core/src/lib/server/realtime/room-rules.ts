@@ -76,12 +76,6 @@ export function youUpStart(
 export const waitingTurnOf = (entries: readonly QueueEntry[], songId: string): QueueEntry | undefined =>
 	entries.find((e) => e.mediaId === songId && isWaiting(e));
 
-/** When the room next broadcasts on its own: the card on show ends, or T-08's test window closes (null: neither). */
-export function nextHoldWake(cardEndsAt: number | null, testEndsAt: number | null, now: number): number | null {
-	const ends = [cardEndsAt, testEndsAt !== null && testEndsAt > now ? testEndsAt : null].filter((e) => e !== null);
-	return ends.length ? Math.min(...ends) : null;
-}
-
 /** The people a turn's "You're up" goes to: its singer and a partner who accepted (`partnerId` is set only then). */
 export const youUpPeople = (turn: QueueEntry): string[] => [turn.singerId, ...(turn.partnerId ? [turn.partnerId] : [])];
 

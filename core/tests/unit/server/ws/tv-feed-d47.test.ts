@@ -153,7 +153,7 @@ describe('the TV feed (D-47)', () => {
 			audioBlocked: false,
 			...(snap.screen.copy ? { copy: true } : {})
 		});
-		expect(snap.timings).toMatchObject({ noticeMs: 5000, featuredMs: 10000, soFarMs: 10000, phaseMs: 8000 });
+		expect(snap.timings).toEqual({ noticeMs: 5000, bandMs: 5000, reelCardMs: 5000 });
 		expect(snap.scenePayload.scene).toBe(snap.scene);
 		await bye(tv);
 	});

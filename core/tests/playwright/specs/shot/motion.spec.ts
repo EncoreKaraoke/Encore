@@ -474,21 +474,19 @@ function tvLayout(show: 'words' | 'board'): Make {
 	};
 }
 
-/** The room's TV between songs as the host picks warm-up (T-09 §10, base tier): the backdrop repaints in one frame and
- *  one veil in the old phase's colour fades out over `ui` (PhaseVeil), the scene powers down and T-09 flickers on
- *  (#3857), and its OPEN sign catches once (`flicker-tv`). Each run first picks peak and waits out that phase's own
- *  8 s scene, so every run starts from the lobby in peak. */
+/** The room's TV between songs as the host picks warm-up (base tier): the backdrop repaints in one frame and one veil
+ *  in the old phase's colour fades out over `ui` (PhaseVeil). Between stays up: no phase card since #6052. Each run
+ *  first picks peak, so every run starts from the lobby in peak. */
 function tvPhaseChange(): Make {
 	return (browser, world, cleanup) => {
 		let host: Page | undefined;
-		const T09 = `${SCENE}[data-screen="T-09"]`;
 		const pick = async (phase: 'peak' | 'warmup') => {
 			const res = await host!.request.put('/api/room/phase', { data: { phase } });
 			expect(res.ok(), `PUT /api/room/phase ${phase}: ${res.status()} ${await res.text()}`).toBe(true);
 		};
 		return {
 			name: 'tv-phase-change',
-			what: 'New TV 1920x1080 between songs: the host picks warm-up after peak; the backdrop repaints at once under one veil fading out over 320 ms (ui), T-09 flickers on and its OPEN sign catches once (flicker-tv 1.2 s)',
+			what: 'New TV 1920x1080 between songs: the host picks warm-up after peak; the backdrop repaints at once under one veil fading out over 320 ms (ui), and Between stays up',
 			stepMs: 33,
 			scale: 0.5,
 			columns: 5,
@@ -510,7 +508,6 @@ function tvPhaseChange(): Make {
 				await ctx.addCookies([world.tvCookie]);
 				await pick('peak');
 				const page = await openNewTv(ctx, world);
-				// Peak's own scene ends after 8 s (featuredMs' sibling, TvTimings); the run starts in the lobby.
 				await expect(page.locator(SCENE)).toHaveAttribute('data-screen', /^T-0[12]$/, { timeout: 20_000 });
 				await expect(page.locator('[data-tv-root]')).toHaveAttribute('data-phase', 'peak');
 				await page.evaluate(() => document.fonts.ready.then(() => true));
@@ -518,12 +515,10 @@ function tvPhaseChange(): Make {
 			},
 			trigger: async (page) => {
 				await pick('warmup');
-				await expect(page.locator(T09)).toBeVisible({ timeout: 10_000 });
+				await expect(page.locator('[data-tv-root]')).toHaveAttribute('data-phase', 'warmup', { timeout: 10_000 });
 			},
-			subject: T09,
-			only: `${SCENE}, [data-veil], ${T09} .sign`,
-			// The phase word's heading, not its NeonWord inside (`.word .word`), which would overlap it by construction.
-			realtime: { each: `${T09} h1.word`, throttle: 6 },
+			subject: SCENE,
+			only: `${SCENE}, [data-veil]`,
 			observe: (page) =>
 				page.evaluate(() => ({
 					phase: (document.querySelector('[data-tv-root]') as HTMLElement | null)?.dataset.phase ?? null,
@@ -755,73 +750,9 @@ function tvConnection(dir: 'off' | 'on'): Make {
 	};
 }
 
-/** The room's TV between songs as someone taps Show the night (T-11 §1, §10, base tier): the lobby powers down, T-11
- *  comes in with "The night so far" humming (the screen's one loop, `opacity` on the halo), and after `soFarMs` the
- *  lobby comes back, so the next run starts from the lobby again. */
-function tvSoFar(): Make {
-	return (browser, world, cleanup) => {
-		let host: Page | undefined;
-		const T11 = `${SCENE}[data-screen="T-11"]`;
-		return {
-			name: 'tv-so-far',
-			what: 'New TV 1920x1080 in the lobby after one song: the host taps Show the night; the lobby powers down and T-11 comes in, "The night so far" over three recap cards, its halo humming (the one loop)',
-			stepMs: 33,
-			scale: 0.5,
-			columns: 5,
-			startTimeoutMs: 1_500,
-			open: async (opts) => {
-				if (!host) {
-					const worker = await startFakeWorker(world);
-					cleanup(() => worker.stop());
-					host = await world.openPhone('Alex');
-					await world.becomeHost(host);
-					// Manual phases: on auto, the clock's tick can move the room to the wall clock's phase mid-run (T-09).
-					expect((await host.request.put('/api/room/phase', { data: { mode: 'manual' } })).ok()).toBe(true);
-					await readySong(world, host, 'caroline');
-					await singOnce(host, 'caroline');
-				}
-				const ctx = await browser.newContext({
-					...opts,
-					viewport: { width: 1920, height: 1080 },
-					baseURL: world.baseURL
-				});
-				cleanup(() => ctx.close());
-				// The room's screen: T-11 is the main TV's.
-				await ctx.addCookies([world.tvCookie]);
-				const page = await openNewTv(ctx, world);
-				// The song is over, and the last run's 10 s of T-11 too: the lobby.
-				await expect(page.locator(SCENE)).toHaveAttribute('data-screen', /^T-0[12]$/, { timeout: 30_000 });
-				await page.evaluate(() => document.fonts.ready.then(() => true));
-				return page;
-			},
-			trigger: async (page) => {
-				const res = await host!.request.post('/api/room/night/show', { data: {} });
-				expect(res.ok(), `POST /api/room/night/show: ${res.status()} ${await res.text()}`).toBe(true);
-				await expect(page.locator(`${T11} [data-so-far]`)).toBeVisible({ timeout: 10_000 });
-			},
-			subject: T11,
-			only: SCENE,
-			realtime: { each: `${T11} [data-so-far]`, throttle: 6 },
-			observe: (page) =>
-				page.evaluate(() => ({
-					screen: (document.querySelector('main.scene') as HTMLElement | null)?.dataset.screen ?? null,
-					cards: document.querySelectorAll('main.scene [data-so-far] .cards > *').length,
-					// T-11 §8 and §10: exactly one loop, the title's hum, and none under reduced motion.
-					loops: document
-						.getAnimations()
-						.filter((a) => a.effect?.getComputedTiming().iterations === Infinity)
-						.map((a) => {
-							const fx = a.effect as KeyframeEffect;
-							return `${(fx.target as Element).className.split(' ')[0]}${fx.pseudoElement ?? ''} ${(a as CSSAnimation).animationName ?? ''}`;
-						})
-				}))
-		};
-	};
-}
-
 const SCENARIOS: Record<string, Make> = {
 	'tv-phase-change': tvPhaseChange(),
-	'tv-so-far': tvSoFar(),
+	// `tv-so-far` (T-11) and `tv-featured-crate` (T-10) went with those screens (#6052).
 	'tv-attract-join': tvAttractJoin(),
 	'tv-screen-removed': tvScreenRemoved(),
 	'tv-screen-restored': tvScreenRemoved('restored'),
@@ -846,7 +777,6 @@ const SCENARIOS: Record<string, Make> = {
 
 	'tv-words-only': tvLayout('words'),
 	'tv-up-next': tvLayout('board'),
-	'tv-featured-crate': tvFeaturedCrate(),
 	'tv-song-being-made': tvSongBeingMade(),
 	'tv-finale': tvFinale(),
 	'tv-lyrics-fix': (browser, world, cleanup) => {
@@ -1078,84 +1008,6 @@ function tvHandoff(phase: 'in' | 'out' | 'change'): Make {
 	};
 }
 
-/** The room's TV between songs as the host shows a crate on every phone (H-10, T-10 §10): the lobby powers down and
- *  T-10 flickers on (#3857), the crate's name lit on its plate, which breathes (the hum, a base loop, so not caught).
- *  Each run takes the crate off first and waits out its 10 s scene, so every run starts from the lobby. */
-function tvFeaturedCrate(): Make {
-	return (browser, world, cleanup) => {
-		let host: Page | undefined;
-		let crateId = '';
-		const T10 = `${SCENE}[data-screen="T-10"]`;
-		const feature = async (id: string | null) => {
-			const res = await host!.request.put('/api/room/featured-crate', { data: { crateId: id } });
-			expect(res.ok(), `PUT /api/room/featured-crate: ${res.status()} ${await res.text()}`).toBe(true);
-		};
-		return {
-			name: 'tv-featured-crate',
-			what: 'New TV 1920x1080 between songs: the host shows the Belters crate on every phone; the lobby powers down and T-10 flickers on with the crate name lit on its humming plate and its three ready songs',
-			stepMs: 33,
-			scale: 0.5,
-			columns: 5,
-			startTimeoutMs: 1_500,
-			open: async (opts) => {
-				if (!host) {
-					const worker = await startFakeWorker(world);
-					cleanup(() => worker.stop());
-					host = await world.openPhone('Alex');
-					await world.becomeHost(host);
-					// Manual phases: on auto, the clock's tick can move the room to the wall clock's phase mid-run (T-09).
-					expect((await host.request.put('/api/room/phase', { data: { mode: 'manual' } })).ok()).toBe(true);
-					const songs = ['caroline', 'prayer', 'bohemian'];
-					for (const q of songs) await readySong(world, host, q);
-					const made = await host.request.post('/api/room/crates', { data: { name: 'Belters' } });
-					expect(made.ok(), `POST /api/room/crates: ${made.status()}`).toBe(true);
-					crateId = ((await made.json()) as { data: { id: string } }).data.id;
-					const songIds = await Promise.all(songs.map(async (q) => (await world.awaitDemoTrack(q)).id));
-					const items = await host.request.put(`/api/room/crates/${crateId}/items`, {
-						data: { op: 'add-many', songIds }
-					});
-					expect(items.ok(), `PUT crate items: ${items.status()}`).toBe(true);
-				}
-				await feature(null);
-				const ctx = await browser.newContext({
-					...opts,
-					viewport: { width: 1920, height: 1080 },
-					baseURL: world.baseURL
-				});
-				cleanup(() => ctx.close());
-				// The room's screen: the featured scene is the main TV's.
-				await ctx.addCookies([world.tvCookie]);
-				const page = await openNewTv(ctx, world);
-				// The last run's T-10 holds for 10 s (featuredMs); this one starts in the lobby.
-				await expect(page.locator(SCENE)).toHaveAttribute('data-screen', /^T-0[12]$/, { timeout: 20_000 });
-				await page.evaluate(() => document.fonts.ready.then(() => true));
-				return page;
-			},
-			trigger: async (page) => {
-				await feature(crateId);
-				await expect(page.locator(`${T10} h1.name`)).toContainText('Belters', { timeout: 10_000 });
-			},
-			subject: T10,
-			// The scene's power-down and flicker-on; the plate's hum loops for the whole scene, as T-02's does in the lobby.
-			only: SCENE,
-			observe: (page) =>
-				page.evaluate(() => ({
-					screen: (document.querySelector('main.scene') as HTMLElement | null)?.dataset.screen ?? null,
-					songs: document.querySelectorAll('main.scene .songs [data-idea]').length,
-					hum: document.querySelectorAll('main.scene [data-hum]').length,
-					// T-10 §11 budget 2: at base, the hum is the one infinite animation once the scene is in.
-					loops: document
-						.getAnimations()
-						.filter((a) => a.effect?.getComputedTiming().iterations === Infinity)
-						.map((a) => {
-							const fx = a.effect as KeyframeEffect;
-							return `${(fx.target as Element).className.split(' ')[0]}${fx.pseudoElement ?? ''} ${(a as CSSAnimation).animationName ?? ''}`;
-						})
-				}))
-		};
-	};
-}
-
 /** T-05 on the room's real path: Ana's pick of a song not made yet is the first turn, so the lobby powers down and
  *  T-05 flickers on with her steps. A demo track is a file, so there is no fetch step, and the worker takes its vocals
  *  out for minutes: every run shows Working, with its spinner, then Next. Each run takes her turn off first, which puts
@@ -1179,7 +1031,7 @@ function tvSongBeingMade(): Make {
 					const worker = await startFakeWorker(world, { slowMsFor: { stems: 600_000 }, keepaliveMs: 2_000 });
 					cleanup(() => worker.stop());
 					ana = await world.openPhone('Ana');
-					// Manual phases: on auto, the clock's tick can move the room to the wall clock's phase mid-run (T-09).
+					// Manual phases: on auto, the clock's tick can move the room to the wall clock's phase mid-run.
 					expect((await ana.request.put('/api/room/phase', { data: { mode: 'manual' } })).ok()).toBe(true);
 					songId = (await world.awaitDemoTrack('caroline')).id;
 				}
@@ -1255,7 +1107,7 @@ function tvFinale(): Make {
 					cleanup(() => worker.stop());
 					host = await world.openPhone('Alex');
 					await world.becomeHost(host);
-					// Manual phases: on auto, the clock's tick can move the room to the wall clock's phase mid-run (T-09).
+					// Manual phases: on auto, the clock's tick can move the room to the wall clock's phase mid-run.
 					expect((await host.request.put('/api/room/phase', { data: { mode: 'manual' } })).ok()).toBe(true);
 					await readySong(world, host, 'caroline');
 					await singOnce(host, 'caroline');

@@ -40,17 +40,6 @@ export const TV_SCREENS: TvScreen[] = [
 		],
 		budget: screenBudget('T-01')
 	},
-	// T-11 So far (#2121): `T-11` is the night so far asked for between songs, at any crowd; at the doors nothing has
-	// been sung, so the cards say so.
-	{
-		id: 'T-11',
-		path: '/tv?ui=next',
-		states: [
-			{ name: 'so far', state: 'T-11' },
-			{ name: 'no cheers', state: 'T-11', at: 'doors' }
-		],
-		budget: screenBudget('T-11')
-	},
 	// T-15 Copy: shut out (#2125): `screen=removed|too-many` shuts this screen out whatever the room's scene, so both
 	// states run at every crowd.
 	{
@@ -68,18 +57,6 @@ export const TV_SCREENS: TvScreen[] = [
 		path: '/tv?ui=next',
 		states: [{ name: 'default', at: 'doors', state: 'T-08' }],
 		budget: screenBudget('T-08')
-	},
-	// T-09 Phase change (#2119): each `T-09/*` state is the room just changed to that phase, between songs, at any
-	// crowd. The veil's fade is the change itself, which T-09.spec.ts drives.
-	{
-		id: 'T-09',
-		path: '/tv?ui=next',
-		states: [
-			{ name: 'warmup', state: 'T-09/warmup' },
-			{ name: 'peak', state: 'T-09/peak' },
-			{ name: 'late', state: 'T-09/late' }
-		],
-		budget: screenBudget('T-09')
 	},
 	// T-03 Singer intro (#2112): each `T-03/*` state puts a turn on stage in its 5 s intro at any crowd; `last` is the
 	// night's last song at its own moment.
@@ -106,17 +83,6 @@ export const TV_SCREENS: TvScreen[] = [
 			{ name: 'duet', state: 'T-05/duet' }
 		],
 		budget: screenBudget('T-05')
-	},
-	// T-10 Featured crate (#2120): a crate just featured, between songs, at any crowd; `long` names it at the
-	// 24-character cap, so the name takes 2 lines and the column drops its footer.
-	{
-		id: 'T-10',
-		path: '/tv?ui=next',
-		states: [
-			{ name: 'belters', state: 'T-10' },
-			{ name: 'long', state: 'T-10/long' }
-		],
-		budget: screenBudget('T-10')
 	},
 	// T-13 Up next board (#2123): `role=board` makes this screen the board whatever the room's scene, so each state
 	// runs at every crowd; `doors` has nobody on stage (the mic-free card), `maker=off` the held rows.

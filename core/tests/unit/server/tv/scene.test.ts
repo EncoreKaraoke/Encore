@@ -48,7 +48,6 @@ function inputAt(moment: string, over: Partial<SceneInput> = {}): SceneInput {
 		audioBlocked: false,
 		testing: false,
 		stage: m.now ? { introEndsAt: null, songReady: party.state(m.now.song, moment) === 'ready' } : null,
-		hold: null,
 		...over
 	};
 }
@@ -85,15 +84,6 @@ describe('scene() in every state, from the moments the prototype shows them at',
 	});
 	test('T-05: a turn whose song is still being made is `making`', () => {
 		expect(scene(inputAt('theo', { stage: { introEndsAt: null, songReady: false } }))).toBe('making');
-	});
-	test('T-09, T-10, T-11: a between-songs hold shows until it ends, then `lobby`', () => {
-		for (const kind of ['phase', 'featured', 'so-far'] as const) {
-			expect(scene(inputAt('late', { hold: { kind, endsAt: T + 1 } }))).toBe(kind);
-			expect(scene(inputAt('late', { hold: { kind, endsAt: T } }))).toBe('lobby');
-		}
-	});
-	test('a hold never covers a song on stage', () => {
-		expect(scene(inputAt('duet', { hold: { kind: 'phase', endsAt: T + 1 } }))).toBe('singing');
 	});
 	test('T-12: an ended night is `finale`, whatever else is true', () => {
 		expect(scene(inputAt('finale', { ended: true }))).toBe('finale');

@@ -114,7 +114,7 @@ describe('TvSnapshot at every party.js moment', () => {
 
 	test.each(MOMENTS)('%s: a reload rebuilds every screen from the snapshot alone (TV-44)', (moment) => {
 		const tv = buildTvSnapshot(room(moment), facts());
-		const req = Object.keys(tv).filter((k) => !['recap', 'featuredCrate', 'making', 'cheers'].includes(k));
+		const req = Object.keys(tv).filter((k) => !['recap', 'making', 'cheers'].includes(k));
 		expect(req.sort()).toEqual(FIELDS);
 		// Plain data: what goes over the wire is what the TV rebuilds from, with nothing left behind.
 		expect(JSON.parse(JSON.stringify(tv))).toEqual(tv);
@@ -131,16 +131,6 @@ describe('TvSnapshot at every party.js moment', () => {
 		for (const p of named) expect(tv.people[p.singerId], p.singerId).toBeDefined();
 		expect(tv.here.count).toBe(room(moment).people.filter((p) => p.here).length);
 		expect(tv.here.newest.length).toBeLessThanOrEqual(8);
-	});
-
-	test("#4951: T-10's kicker names whoever featured the crate, even when they're not among the newest here", () => {
-		const r = room('crowd20');
-		const tv0 = buildTvSnapshot(r, facts());
-		const away = r.people.find((p) => !tv0.people[p.singerId]);
-		expect(away).toBeDefined();
-		const featuredCrate = { id: 'c1', name: 'Belters', songs: [], by: { singerId: away!.singerId } };
-		const tv = buildTvSnapshot(r, facts({ featuredCrate }));
-		expect(tv.people[away!.singerId]?.firstName).toBe(away!.firstName);
 	});
 
 	test('the stage carries what the TV plays: the stems, the guide mix when there is one, the lyrics', () => {

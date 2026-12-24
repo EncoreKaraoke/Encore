@@ -29,12 +29,11 @@ export function heardKey(deps: Pick<HubDeps, 'state' | 'mediaById'>, mediaId: st
  * nothing playable → CLEAR the dangling id, or auto-start stays gated forever.
  */
 /** The turn that would start now: none while End the night's Undo is open (D-23), so nothing new starts then, nor while
- *  the TV shows a between-songs card (#5264): the hub starts it when the last card ends. Nor while boot re-encodes its
- *  song's stems (#5509): the pass starts it when that song is done. */
+ *  boot re-encodes its song's stems (#5509): the pass starts it when that song is done. */
 export function nextToStart(deps: HubDeps): QueueEntry | null {
 	if (deps.stageHeld?.()) return null;
 	const next = nextPlayable(deps.state.entries, deps.mediaById, orderingOf(deps)).next ?? null;
-	return next && (deps.cardsDue?.() || deps.stemsBusy?.(next.mediaId)) ? null : next;
+	return next && deps.stemsBusy?.(next.mediaId) ? null : next;
 }
 
 /**

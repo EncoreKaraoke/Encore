@@ -168,7 +168,7 @@ test('T-08 reduced motion: the tone plays, the ring stays still', async ({ world
 	}
 });
 
-test('T-08 shows no notice or band, even with them queued (T-09 shows the same queue); nothing to focus', async ({
+test('T-08 shows no notice or band, even with them queued (T-05 shows the same queue); nothing to focus', async ({
 	world,
 	browser
 }) => {
@@ -206,10 +206,10 @@ test('T-08 shows no notice or band, even with them queued (T-09 shows the same q
 		await expect(page.locator('main.scene')).toHaveAttribute('data-screen', screen);
 	};
 	try {
-		await page.goto(`/tv?ui=next&at=arrive&state=T-09/peak`);
+		await page.goto(`/tv?ui=next&at=crowd20&state=T-05`);
 		await expect(page.locator('main.scene')).toHaveAttribute('data-connection', 'online');
 		// The premise: the same queue shows on a screen that has a notice row.
-		await load('arrive', 'T-09/peak', 'T-09');
+		await load('crowd20', 'T-05', 'T-05');
 		await expect(page.locator('[data-notice]').first()).toBeVisible();
 		await load('arrive', 'T-08', 'T-08');
 		await expect(page.locator('[data-notice]')).toHaveCount(0);

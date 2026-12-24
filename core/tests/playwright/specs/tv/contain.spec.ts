@@ -16,8 +16,6 @@ const REGIONS: [name: string, selector: string][] = [
 	['cheer layer', '[data-damage-exempt="cheer-lane"]'],
 	// The up-next column is the line card: T-13's column lets the card overflow it, so only the card is contained.
 	['line card', '[data-line-card]'],
-	['idea card', '[data-idea]'],
-	['recap card', '[data-recap-card]'],
 	['finale card', 'article[data-card]'],
 	['board card', 'section[data-card]'],
 	['making steps', '[data-region="steps"]'],
@@ -46,10 +44,10 @@ async function containment(page: Page): Promise<{ found: string[]; failures: str
 test('containment: layout paint, strict and content pass; a band without them fails by name', async ({ page }) => {
 	await openTvFixture(
 		page,
-		'<header class="band"></header><aside data-damage-exempt="cheer-lane"></aside><div data-idea></div>',
-		'.band{contain:layout paint}aside{contain:strict}[data-idea]{contain:content}'
+		'<header class="band"></header><aside data-damage-exempt="cheer-lane"></aside><div data-line-card></div>',
+		'.band{contain:layout paint}aside{contain:strict}[data-line-card]{contain:content}'
 	);
-	expect(await containment(page)).toEqual({ found: ['top band', 'cheer layer', 'idea card'], failures: [] });
+	expect(await containment(page)).toEqual({ found: ['top band', 'cheer layer', 'line card'], failures: [] });
 
 	await openTvFixture(
 		page,
@@ -79,11 +77,9 @@ const SHOWS: [id: string, state: string][] = [
 	['T-04', 'crowd'],
 	['T-13', 'default'],
 	['T-12', 'finale'],
-	['T-10', 'belters'],
 	['T-05', 'getting ready'],
 	['T-03', 'last song'],
-	['T-04', 'paused'],
-	['T-11', 'so far']
+	['T-04', 'paused']
 ];
 // The notice band shows no state in TV_SCREENS any more: T-04's Paused, Skipped and Couldn't play are header states
 // (#6054), leaving it Connected again, after T-16 (T-06.spec.ts reads its box and its contain).

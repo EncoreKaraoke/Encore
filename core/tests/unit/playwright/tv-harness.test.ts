@@ -133,7 +133,12 @@ test('ENC-TVP-002: nightly records every T- state with the budgets off', () => {
 	expect(script).not.toContain('ENCORE_BUDGETS');
 	expect(script).toContain('--project=tv-perf per-screen.perf.ts');
 	const spec = read('tests/playwright/specs/tv-perf/per-screen.perf.ts');
-	for (let i = 1; i <= 16; i++) expect(spec).toContain(`id: 'T-${String(i).padStart(2, '0')}'`);
+	// T-09, T-10 and T-11 went with the lobby rotations (#6052); every other T- state is recorded.
+	for (let i = 1; i <= 16; i++) {
+		const id = `T-${String(i).padStart(2, '0')}`;
+		if (['T-09', 'T-10', 'T-11'].includes(id)) expect(spec).not.toContain(`id: '${id}'`);
+		else expect(spec).toContain(`id: '${id}'`);
+	}
 	// The five extras' legs are recorded there too, each through extraLeg, so none fails on a budget alone.
 	expect(script.split(' ')).toContain('extras/');
 	for (const key of ['beat-visualizer', 'glow-flicker', 'dense-cheers', 'hype-meter', 'phase-crossfade']) {

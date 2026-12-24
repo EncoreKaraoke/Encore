@@ -40,9 +40,6 @@ export function applyTvDelta(s: TvSnapshot, d: Delta): void {
 		case 'tv.ideas':
 			if (d.ideas) s.ideas = d.ideas;
 			if (d.ticker) s.ticker = d.ticker;
-			// A featured crate that went away is null.
-			if (d.featuredCrate === null) delete s.featuredCrate;
-			else if (d.featuredCrate) s.featuredCrate = d.featuredCrate;
 			return;
 		// This screen's own state, whole (D-47). A phone's `tv.status` is the room's seat instead, and has no `screen`.
 		case 'tv.status':

@@ -520,6 +520,12 @@ const NO_APP_STATE: Record<string, string> = {
 		"C-24 §2 names this row prototype only: the prototype locks Skip and TV look but not Turns, and the app's one " +
 		'`settings` lock covers Turns, TV look and sound together (kept, ruled simpler; #3653)'
 };
+/** A prototype screen the app dropped, so none of its pairs has an app URL. */
+const DROPPED_SCREEN: Record<string, string> = {
+	'T-09': 'tv.md §1: the T-02 lobby rotations are dropped from between songs (#6052)',
+	'T-10': 'tv.md §1: the T-02 lobby rotations are dropped from between songs (#6052)',
+	'T-11': 'tv.md §1: the T-02 lobby rotations are dropped from between songs (#6052)'
+};
 const C01_WRAP = 'Take host wraps under the no-host text at 320 (C-01 §3)';
 /** One mark at each of `at`; by default a split view's wide widths: C-01 splits at 1024, 1280 and 1440 (C-01 §3). */
 const splitKnown = (why: string, at: Pair['viewports'] = ['w1024', 'w1280', 'w1440']) =>
@@ -532,7 +538,6 @@ const C10_ONLY = 'EncoreUI-Assets#25';
 const C10_QUIET = `${C10_ONLY}; #5127 ruling (#5164): Show the join code is the spec's quiet button, the prototype's filled`;
 const C12_QUIET = "#5127 ruling (#5164): New crate is the spec's quiet button; the prototype's is filled";
 const C07_LAST_CALL = "DL-BLD-104 (#5168): Times starts with the Last call switch, which the prototype doesn't have";
-const C01_SPLIT = `${SPLIT_MOMENTS}; #5091 (#5128): with the heading hidden, the checks' (i) lines up with the column`;
 // The #5195 lean-copy rulings (#5209) and #5234's (#5251): lines the prototype draws that the app leaves out.
 const G18_NO_HINT = `#5195 (#5209): "Nobody's singing" has no "Be first: add a song" line under it`;
 const G24_NO_SETNOW =
@@ -684,9 +689,8 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 		...splitKnown(SPLIT_MOMENTS, ['w1024'])
 	},
 	'H-04 Song maker off (box)': {
-		p320: 'Take host wraps under the no-host text at 320 (C-01 §3)',
-		// It matches at 1280 since #3518 and at 1440 too (#2161's matrix run); the nightly matrix's 1024 keeps the mark.
-		...splitKnown(SPLIT_MOMENTS, ['w1024'])
+		// It matches from 1024 since the moments' Show the night row went (#6167, #6184).
+		p320: 'Take host wraps under the no-host text at 320 (C-01 §3)'
 	},
 	// C-01's First run is H-03's state, with the same differences; against the lean prototype it matches from 1280.
 	'C-01 First run (H-03)': {
@@ -706,7 +710,8 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 				['C-01 No host, 1 box problem', ['w1024']],
 				["C-01 You're the host", ['w1024']],
 				['C-01 Offline', undefined],
-				['H-04 All ready, party on', ['w1024']],
+				// It matches from 1024 since the moments' Show the night row went (#6167, #6184).
+				['H-04 All ready, party on', []],
 				['H-04 Lock everything', ['w1024']]
 			] as const
 		).map(([k, at]) => [
@@ -714,8 +719,6 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 			{
 				// Lock everything matches at 1280 and 1440: its list's values are all "Locked", which the app draws.
 				...splitKnown(SPLIT_MOMENTS, at && [...at]),
-				// At 1280 the (i)'s move (#5128) takes these three past their tolerance too.
-				...(/^C-01 (Party on|Alex locked|You're the host)/.test(k) ? { w1280: C01_SPLIT } : {}),
 				// C-01 §3: at 320 Take host wraps under the no-host text; the prototype keeps it beside a narrow column.
 				...(/Party on|All ready|1 box problem|Offline/.test(k) ? { p320: C01_WRAP } : {})
 			}
@@ -1885,7 +1888,9 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 			test.fixme(!!QUARANTINE[title], `flaky on main, quarantined: ${QUARANTINE[title]}`);
 			test.skip(
 				!pair.app,
-				NO_APP_STATE[`${pair.screen} ${pair.name}`] ?? 'no app route for this prototype state in 01 §2'
+				NO_APP_STATE[`${pair.screen} ${pair.name}`] ??
+					DROPPED_SCREEN[pair.screen] ??
+					'no app route for this prototype state in 01 §2'
 			);
 			// Marked before either side loads, so a known difference that fails early (a route, a state) is still known.
 			const part: ReturnType<typeof partOf> = nav ? ADMIN_NAV : partOf(pair.screen, pair.name);
@@ -2199,7 +2204,7 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 				await attachSemantic(info, want, got);
 				// A map whose selectors find nothing on the prototype would pass empty against empty, and a known pair would
 				// count that as its known failure; so an empty prototype side fails for real, known or not.
-				// (A field may be null on its own: T-09 has no sign at peak.)
+				// (A field may be null on its own.)
 				const read = Object.values(want).some((v) => (Array.isArray(v) ? v.length : v !== null));
 				if (!read) info.expectedStatus = 'passed';
 				expect(read, `the prototype side read nothing: ${JSON.stringify(want)}`).toBe(true);

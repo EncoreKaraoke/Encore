@@ -49,8 +49,8 @@ export async function startParty(baseURL: string, cookie: string): Promise<void>
 }
 
 /** The phase clock off, as flow/01-join does. On auto, a core's clock reads the wall time (UTC on CI), so from 22:00
- *  the first song end switches the phase and holds the room on T-09's card before the next turn: every probe that
- *  skips or ends a song then fails for the night. A spec about the clock sets `mode: 'auto'` itself. */
+ *  the first song end switches the phase and repaints the room mid-probe (it held the room on T-09's card until
+ *  #6052). A spec about the clock sets `mode: 'auto'` itself. */
 export const PIN_PHASE = { mode: 'manual' } as const;
 
 /** The active room's join code. First as the TV serves it, which signs nobody in: the new TV's first paint (a

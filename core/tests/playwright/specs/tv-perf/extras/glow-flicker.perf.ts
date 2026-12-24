@@ -1,7 +1,7 @@
 // ENC-TVX-102 (D-48, TV-67): base + `glow-flicker` against its `TvExtraDef.budget` (maxLayers 2, maxAnimations 2,
 // frameMsP95 16, heapMb 1) on each screen in its 04 §8.1 Extras column: T-01 (the Joined plate and chip), T-02 (the
-// newcomer chip), T-03 (the singer dot ring), T-10 and T-11 (the halo), and T-04 (below). T-01's and T-02's moment comes inside a 10 s
-// trace; T-03, T-10 and T-11 flicker as they arrive, so their trace starts 300 ms into the flicker. Both desktop perf passes.
+// newcomer chip), T-03 (the singer dot ring), and T-04 (below). T-01's and T-02's moment comes inside a 10 s trace; T-03
+// flickers as it arrives, so its trace starts 300 ms into the flicker. Both desktop perf passes.
 import type { CDPSession } from '@playwright/test';
 import { test, expect } from '../../../world/fixtures';
 import { tvBudget, tvPerf, TV_RATES, TV_VIEWPORT } from '../../../world/tv';
@@ -40,20 +40,6 @@ const SCREENS = [
 		on: 'main.scene[data-screen="T-03"]',
 		from: ['arrive', 'T-02/open', {}],
 		to: ['crowd3', 'T-03', {}],
-		arrives: true
-	},
-	{
-		id: 'T-10',
-		on: 'main.scene[data-screen="T-10"]',
-		from: ['arrive', 'T-02/open', {}],
-		to: ['arrive', 'T-10', {}],
-		arrives: true
-	},
-	{
-		id: 'T-11',
-		on: 'main.scene[data-screen="T-11"]',
-		from: ['arrive', 'T-02/open', {}],
-		to: ['doors', 'T-11', {}],
 		arrives: true
 	}
 ] as const;

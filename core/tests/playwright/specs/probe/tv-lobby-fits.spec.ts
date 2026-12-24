@@ -20,7 +20,7 @@ const openNewTv = async (world: { openTv(): Promise<Page> }) => {
 };
 
 /** The night's phase follows the wall clock in the phones' zone (realtime/phases.ts), so after midnight a join can
- *  tip the room to "late" and T-09 stands in for Between mid-measure. The host pins it to warm-up: the clock's
+ *  tip the room to "late" and repaint Between mid-measure. The host pins it to warm-up: the clock's
  *  minutes never reach 2878. */
 async function holdWarmup(world: World, phone: Page) {
 	await world.becomeHost(phone);

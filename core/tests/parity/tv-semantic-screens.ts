@@ -85,23 +85,6 @@ export const TV_SCREEN_MAPS: Record<string, ScreenMap> = {
 			smallest: { sel: '.test .sizes p.small' }
 		}
 	},
-	// T-09 Phase change: the lit sign (none at peak), the phase word, its line, and who is up next with their song.
-	'T-09': {
-		proto: {
-			sign: { sel: '.ph .signrow .sg', lower: true },
-			word: { sel: '.ph .t-sign .neon' },
-			sub: { sel: '.ph > p.t-name.t-sec' },
-			nextSinger: { sel: '.ph .then .chip', names: '.nm' },
-			nextSong: { sel: '.ph .then p.t-body:not(.t-sec)' }
-		},
-		app: {
-			sign: { sel: '.phase .col > .sign', lower: true },
-			word: { sel: '.phase h1.word' },
-			sub: { sel: '.phase p.sub' },
-			nextSinger: { sel: '.phase [data-region="next-up"] .chip', names: '.name' },
-			nextSong: { sel: '.phase [data-region="next-up"] .title' }
-		}
-	},
 	// T-06 Notice band: the band's sentence, a chip read as its name. (What it lies over is that screen's own pair.)
 	'T-06': {
 		proto: { band: { sel: '.band', chips: PROTO_CHIP } },
@@ -113,38 +96,7 @@ export const TV_SCREEN_MAPS: Record<string, ScreenMap> = {
 		proto: { button: { sel: '.cen.state .btns button' } },
 		app: { button: { sel: '.t07 button.action' } }
 	},
-	// T-10 Featured crate: who picked it, its name, its songs' titles, the footer, and the join panel's code.
-	'T-10': {
-		proto: {
-			kicker: { sel: '.cr .l > p.t-name.t-sec' },
-			name: { sel: '.cr .l .t-sign .neon' },
-			songs: { sel: '.cr .songs .tcard b', list: true },
-			footer: { sel: '.cr .rowwrap > p.t-body' },
-			code: { sel: '.cr .qcol .rcode' }
-		},
-		app: {
-			kicker: { sel: '.featured .kicker' },
-			name: { sel: '.featured h1.name' },
-			songs: { sel: '.featured [data-song-row] .song', list: true },
-			footer: { sel: '.featured .footer' },
-			code: { sel: '.featured .r .code' }
-		}
-	},
-	// T-11 So far: the title, each card's words (a chip read as its name), and who is up next with their song.
-	'T-11': {
-		proto: {
-			title: { sel: '.sf > .t-sign .neon' },
-			cards: { sel: '.sf .sfrow .tcard', list: true, chips: PROTO_CHIP },
-			nextSinger: { sel: '.sf .sfnext .chip', names: '.nm' },
-			nextSong: { sel: '.sf .sfnext p.t-body:not(.t-sec)' }
-		},
-		app: {
-			title: { sel: '.so-far h1.title' },
-			cards: { sel: '.so-far .cards [data-recap-card]', list: true, chips: APP_CHIP },
-			nextSinger: { sel: '.so-far [data-region="next-up"] .chip', names: '.name' },
-			nextSong: { sel: '.so-far [data-region="next-up"] .next-title' }
-		}
-	},
+	// T-09, T-10 and T-11 went with the lobby rotations (#6052), so they have no app side to read.
 	// T-12 Finale: the title, the card on show (a chip read as its name), and "n of N".
 	'T-12': {
 		proto: {

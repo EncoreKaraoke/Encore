@@ -7,7 +7,7 @@ import type { Server } from 'bun';
 import type { ServerEvent } from '../../contract';
 import { parseClientFrame, type RoomNotice, type ServerFrame } from '../../contract/socket';
 import type { SentCheer } from '../../contract/ops';
-import type { Cheers, Phase } from '../../contract/state';
+import type { Cheers } from '../../contract/state';
 import { buildHubDeps, forActor, serverHub, setPublish, type EncoreApp } from '../app';
 import type { RoomOutbox } from '../ports/room-outbox';
 import { guarded } from '../guarded';
@@ -38,7 +38,6 @@ import { createRoomView } from './room-view';
 import { createRoomFanout } from './room-fanout';
 import { featureForPhase } from '../crates/featured';
 import { previousCodeOf } from '../tv/tv-snapshot';
-import { phaseAsk } from '../tv/holds';
 import { createTvNotices } from '../tv/tv-notices';
 import { resumeNightEnd, settleEndAfter } from '../nights/night-end';
 import { CHECKS_EVERY_MS } from '../checks/service';
@@ -155,15 +154,9 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	let roomDeps: HubDeps | null = null;
 	const syncNow = (): Sync => syncEvent(state, depsOf(undefined));
 
-	// The TV screens, their cards and T-05's making facts (`room-tv.ts`).
-	const roomTv = createRoomTv({
-		app,
-		tv,
-		tvNotices,
-		broadcast: () => broadcast(null),
-		reconcile: () => reconcileOnReady(depsOf(undefined))
-	});
-	const { holds, askFeatured, liveSteps, tvSnapshotOf, tvCards } = roomTv;
+	// The TV screens, T-08's window and T-05's making facts (`room-tv.ts`).
+	const roomTv = createRoomTv({ app, tv, tvNotices, broadcast: () => broadcast(null) });
+	const { liveSteps, tvSnapshotOf } = roomTv;
 
 	// Who is sent the room and when: each rev's deltas, a socket's snapshot and the fixture door's room (`room-fanout.ts`).
 	const fanout = createRoomFanout({
@@ -229,7 +222,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	 *  as an `event`, to the one person it asks. */
 	function phaseChanged(step: PhaseStep, by?: PersonRef): void {
 		if (!step.changed) return;
-		if (step.switched) phaseCards(step.switched);
+		if (step.switched) featureForPhase(app, step.switched);
 		const at = new Date(app.now()).toISOString();
 		roomChanged(...(step.switched && by ? [{ key: 'notice.phase' as const, by, what: step.switched, at }] : []));
 		const ask = step.prompt;
@@ -240,14 +233,9 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 						sendEvent(ws, { kind: 'phase.prompt', to: ask.to, switchesAt: ask.switchesAt });
 			});
 	}
-	/** D-21: the room's TV shows a switch between songs for `phaseMs` (T-09), then any crate it featured (T-10). */
-	function phaseCards(to: Phase): void {
-		holds.ask(phaseAsk(fanout.tvView()?.room.phase, to));
-		// A phase start features its linked crate (D-09), in the same room.patch, unless one is featured by hand.
-		if (featureForPhase(app, to) && app.rooms.featured(app.activeRoomId).crateId) askFeatured();
-	}
-	// #5264: a switch held for the song applies as it ends, inside the hand-off, so its cards come before the next turn;
-	// the hand-off's own publish carries the new phase.
+	// A phase start features its linked crate (D-09), in the same room.patch, unless one is featured by hand.
+	// #5264: a switch held for the song applies as it ends, inside the hand-off; the hand-off's own publish carries the
+	// new phase.
 	// A pick held for the song names its picker in `notice.phase` when it lands, as one between songs does (#5361).
 	const songEnded = () => {
 		// "Sam pressed play", "Sam paused" and "Sam restarted the song" are about the song that just ended: not over the
@@ -260,7 +248,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const by = app.phases.heldBy();
 		const step = app.phases.songEnded();
 		if (!step.switched) return;
-		phaseCards(step.switched);
+		featureForPhase(app, step.switched);
 		if (!by) return;
 		const notice = { key: 'notice.phase' as const, by, what: step.switched, at: new Date(app.now()).toISOString() };
 		onCommit(() => tvNotices.add(notice));
@@ -310,8 +298,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		roomChanged,
 		songFailed: stageFailed,
 		phaseChanged,
-		songEnded,
-		...tvCards
+		songEnded
 	};
 
 	return {
@@ -338,7 +325,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			// A song's intro or a failed song's hold a restart cut short runs on, even in a room where nothing else
 			// happens (#4087).
 			resumeWait(serverHub(app));
-			// An empty stage with a ready line: a T-09/T-10 card held it, and the card was lost with memory (#5378).
+			// An empty stage with a ready line: whatever held it was lost with memory, so its turn starts now (#5378).
 			if (!app.state.playback.currentEntryId) reconcileOnReady(depsOf(undefined));
 			// A Delete history or Keep off whose night ended while the server was down drops its rows now (#2481).
 			app.nights.settlePending(app.now());

@@ -1,6 +1,6 @@
 <!-- C-01 §4 area list on the hub: The party, The TV, Tonight's moments and The box, as C13 settings rows with
-  their helpers and values. A locked area shows "Locked" and still opens (its page shows the C-24 plate); Show the
-  night plays T-11 on the TV between songs (D-17); End the night asks first (H-09); either says it's locked (C-24). Feature a crate opens H-10's sheet over /room (a shallow entry),
+  their helpers and values. A locked area shows "Locked" and still opens (its page shows the C-24 plate); End the
+  night asks first (H-09) or says it's locked (C-24). Feature a crate opens H-10's sheet over /room (a shallow entry),
   or C-24 when crates are locked. The box's one row, The box's admin, opens G-36's admin door over /room. In the split
   view RoomAreas is the list, so only Tonight's moments show here. -->
 <script module lang="ts">
@@ -28,12 +28,11 @@
 	import Lock from '$lib/components/enc/icons/Lock.svelte';
 	import Moon from '$lib/components/enc/icons/Moon.svelte';
 	import Mic from '$lib/components/enc/icons/Mic.svelte';
-	import Screen from '$lib/components/enc/icons/Screen.svelte';
 	import { areaGroups } from './areas';
 	import { AREA_ICONS } from './area-icons';
 	import { areaValues } from './hub';
 	import { crateCount, crateName, loadCrateCount, revOf } from './crate-count';
-	import { endNight, lastSong, showNight } from './end-night';
+	import { endNight, lastSong } from './end-night';
 
 	const a = t.room.areas;
 	const groups = areaGroups(false);
@@ -64,12 +63,7 @@
 		return by ? { by } : null;
 	});
 	const waiting = $derived(party.lineOrder.length);
-	// D-17: Show the night only between songs, once a song is sung; the server checks both again.
-	const showNightWhy = $derived(
-		party.now || waiting > 0 ? a.showNightBusy : !party.recap?.songs ? a.showNightEmpty : undefined
-	);
-	// C-24 for End the night and Show the night (one `night` lock): an event sheet with no entry (AR-34), loaded on the
-	// tap (AR-08), titled for the row tapped.
+	// C-24 for End the night (the `night` lock): an event sheet with no entry (AR-34), loaded on the tap (AR-08).
 	const lockedSheet = lazySheet('locked', () => import('$lib/components/enc/sheet/ResponsiveSheet.svelte'));
 	let lockedOpen = $state(false);
 	let lockedLabel = $state<string>(t.host.control.night.label);
@@ -148,15 +142,6 @@
 					onnavigate: onFeatureRow,
 					...(locked('crates') ? { tag: { variant: 'neutral', icon: Lock, label: t.host.locked.tag } } : {})
 				}}
-			/>
-			<SettingsRow
-				label={a.showNight}
-				helper={a.showNightHint}
-				icon={Screen}
-				lock={endLock}
-				onlocked={openNightLock(a.showNight)}
-				disabledReason={showNightWhy}
-				control={{ kind: 'action', onselect: showNight }}
 			/>
 			<SettingsRow
 				label={t.host.control.night.label}

@@ -1,5 +1,6 @@
-// ENC-TVX-104 (D-48 `phase-crossfade`, 04 §12.1, TV-52, TV-26): the 8 s two-layer night-phase crossfade on T-09, on
-// a fixture build with `?extras=phase-crossfade` (the fixture TV's map, from loopback). The traces are
+// ENC-TVX-104 (D-48 `phase-crossfade`, 04 §12.1, TV-52, TV-26): the 8 s two-layer night-phase crossfade between songs
+// (T-02; it was T-09's until #6052 dropped that card), on a fixture build with `?extras=phase-crossfade` (the fixture
+// TV's map, from loopback), each phase the fixture's `phase=` override. The traces are
 // tests/playwright/specs/tv-perf/extras/phase-crossfade.perf.ts.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,7 +12,10 @@ import { openTvRoom, type TvRoom } from '../../world/tv-room';
 test.use({ coreEnv: { ENCORE_FIXTURES: '1' } });
 
 const ON = { extras: 'phase-crossfade' };
-const card = (page: Page) => page.locator('.phase');
+const OFF = { extras: 'none' };
+/** Between songs in `phase`, with these extras. */
+const at = (phase: 'warmup' | 'peak' | 'late', extras: Record<string, string> = ON) => ({ ...extras, phase });
+const root = (page: Page) => page.locator('[data-tv-root]');
 
 /** The built chunk of the `phase-crossfade` render path, off the client manifest. */
 function crossfadeChunk(): string {
@@ -82,18 +86,18 @@ test('on: two phase layers while the new phase fades in by opacity over 8 s, the
 	const open = () =>
 		openTvRoom(browser, world.baseURL, {
 			at: 'doors',
-			state: 'T-09/warmup',
-			overrides: ON,
+			state: 'T-02',
+			overrides: at('warmup'),
 			motion: 'no-preference',
 			init: recordSent
 		});
 	await triesPastHostHitch(testInfo, open, async (tv) => {
-		await expect(card(tv.page)).toHaveAttribute('data-phase-card', 'warmup');
+		await expect(root(tv.page)).toHaveAttribute('data-phase', 'warmup');
 		// Before any change: the backdrop is the one phase layer.
 		await expect.poll(async () => (await layers(tv.page)).count, { timeout: 5_000 }).toBe(1);
 		expect(await fetchedChunk(tv.page)).toBe(true);
-		await tv.load('doors', 'T-09/peak', ON);
-		await expect(card(tv.page)).toHaveAttribute('data-phase-card', 'peak');
+		await tv.load('doors', 'T-02', at('peak'));
+		await expect(root(tv.page)).toHaveAttribute('data-phase', 'peak');
 		const during = await layers(tv.page);
 		expect(during.count).toBe(2);
 		expect(during.phases).toEqual(['warmup', 'peak']);
@@ -120,14 +124,14 @@ test('off: the base cut with its 320 ms veil, no phase layer, and no crossfade c
 }) => {
 	const tv = await openTvRoom(browser, world.baseURL, {
 		at: 'doors',
-		state: 'T-09/warmup',
+		state: 'T-02',
 		motion: 'no-preference',
-		overrides: { extras: 'none' }
+		overrides: at('warmup', OFF)
 	});
 	try {
-		await expect(card(tv.page)).toHaveAttribute('data-phase-card', 'warmup');
-		await tv.load('doors', 'T-09/peak', { extras: 'none' });
-		await expect(card(tv.page)).toHaveAttribute('data-phase-card', 'peak');
+		await expect(root(tv.page)).toHaveAttribute('data-phase', 'warmup');
+		await tv.load('doors', 'T-02', at('peak', OFF));
+		await expect(root(tv.page)).toHaveAttribute('data-phase', 'peak');
 		const during = await layers(tv.page);
 		expect(during.count).toBe(0);
 		await expect(tv.page.locator('.veil')).toHaveCount(0, { timeout: 2_000 });
@@ -140,14 +144,14 @@ test('off: the base cut with its 320 ms veil, no phase layer, and no crossfade c
 test('on, reduced motion: the base cut, no phase layer, no crossfade code fetched', async ({ browser, world }) => {
 	const tv = await openTvRoom(browser, world.baseURL, {
 		at: 'doors',
-		state: 'T-09/warmup',
-		overrides: ON,
+		state: 'T-02',
+		overrides: at('warmup'),
 		motion: 'reduce'
 	});
 	try {
-		await expect(card(tv.page)).toHaveAttribute('data-phase-card', 'warmup');
-		await tv.load('doors', 'T-09/peak', ON);
-		await expect(card(tv.page)).toHaveAttribute('data-phase-card', 'peak');
+		await expect(root(tv.page)).toHaveAttribute('data-phase', 'warmup');
+		await tv.load('doors', 'T-02', at('peak'));
+		await expect(root(tv.page)).toHaveAttribute('data-phase', 'peak');
 		expect((await layers(tv.page)).count).toBe(0);
 		expect(await fetchedChunk(tv.page)).toBe(false);
 	} finally {
@@ -155,8 +159,8 @@ test('on, reduced motion: the base cut, no phase layer, no crossfade code fetche
 	}
 });
 
-// TV-66 on a screen with no frame callbacks (T-09, 0 rAF users): while an extra is on, the guard keeps `frame.ts`'s one
-// chain running to sample it (the ruling on #3062). D-48 (#4353): the fade is a burst, blamed only while it runs.
+// TV-66: while an extra is on, the guard keeps `frame.ts`'s one chain running to sample it, even on a screen with no
+// frame callbacks of its own (the ruling on #3062). D-48 (#4353): the fade is a burst, blamed only while it runs.
 test('TV-66: a slow frame between fades leaves the extra on; one during a fade turns it off, and the base cut is back', async ({
 	browser,
 	world
@@ -165,8 +169,8 @@ test('TV-66: a slow frame between fades leaves the extra on; one during a fade t
 	const open = () =>
 		openTvRoom(browser, world.baseURL, {
 			at: 'doors',
-			state: 'T-09/warmup',
-			overrides: ON,
+			state: 'T-02',
+			overrides: at('warmup'),
 			motion: 'no-preference',
 			init: recordSent
 		});
@@ -178,8 +182,8 @@ test('TV-66: a slow frame between fades leaves the extra on; one during a fade t
 		await tv.page.waitForTimeout(1_000);
 		expect((await layers(tv.page)).count).toBe(1);
 		// The next change still fades; slow frames during it turn the extra off.
-		await tv.load('doors', 'T-09/peak', ON);
-		await expect(card(tv.page)).toHaveAttribute('data-phase-card', 'peak');
+		await tv.load('doors', 'T-02', at('peak'));
+		await expect(root(tv.page)).toHaveAttribute('data-phase', 'peak');
 		expect((await layers(tv.page)).count).toBe(2);
 		// Past the settle the new phase re-arms, still inside the 8 s fade.
 		await tv.page.waitForTimeout(2_500);
@@ -187,8 +191,8 @@ test('TV-66: a slow frame between fades leaves the extra on; one during a fade t
 		await mine();
 		await slowFrames(tv.page);
 		await expect.poll(async () => (await layers(tv.page)).count, { timeout: 5_000 }).toBe(0);
-		await tv.load('doors', 'T-09/late', ON);
-		await expect(card(tv.page)).toHaveAttribute('data-phase-card', 'late');
+		await tv.load('doors', 'T-02', at('late'));
+		await expect(root(tv.page)).toHaveAttribute('data-phase', 'late');
 		expect((await layers(tv.page)).count).toBe(0);
 		await expect(tv.page.locator('.veil')).toHaveCount(0, { timeout: 2_000 });
 	});

@@ -84,11 +84,3 @@ test("`T-06/paused` at late: Theo's Mr Brightside on stage, paused, with its ban
 	expect(bandOf(s, 'T-04')?.kind).toBe('paused');
 	expect(buildFixture({ at: 'late', states: ['paused'], overrides: {} }, NOW).snapshot.now).toBeNull();
 });
-
-// #2910: T-10's crate is party.js's Belters, its first three songs, at any moment.
-test("`T-10`: the featured crate's songs are the Belters' first three, at theo and at crowd8", () => {
-	for (const at of ['theo', 'crowd8'] as const) {
-		const f = buildFixture({ at, states: ['T-10'], overrides: {} }, NOW);
-		expect(f.tv.featuredCrate?.songs.map((x) => x.id)).toEqual(['total-eclipse', 'survive', 'rolling-deep']);
-	}
-});

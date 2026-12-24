@@ -577,18 +577,12 @@
 				{#if screens.in}<screens.in.T16Offline tv={view!} />{/if}
 			{:else if display === 'T-15'}
 				{#if screens.in}<screens.in.T15ShutOut tv={view!} />{/if}
-			{:else if display === 'T-11'}
-				{#if screens.in}<screens.in.T11SoFar tv={view!} />{/if}
 			{:else if display === 'T-03'}
 				{#if screens.in}<screens.in.T03Intro tv={view!} quiet={!main} send={send} />{/if}
 			{:else if display === 'T-05'}
 				{#if screens.in}<screens.in.T05Making tv={view!} />{/if}
 			{:else if display === 'T-08'}
 				{#if screens.in}<screens.in.T08Test tv={view!} tone={tone} />{/if}
-			{:else if display === 'T-09'}
-				{#if screens.in}<screens.in.T09Phase tv={view!} />{/if}
-			{:else if display === 'T-10'}
-				{#if screens.in}<screens.in.T10Featured tv={view!} />{/if}
 			{:else if display === 'T-12'}
 				{#if screens.in}<screens.in.T12Finale tv={view!} />{/if}
 			{:else if display === 'T-13'}

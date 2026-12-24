@@ -12,7 +12,6 @@ import {
 	personRefOf,
 	songOverdueOf,
 	tonightOf,
-	nextHoldWake,
 	waitingTurnOf,
 	youUpMissedOf,
 	youUpPeople,
@@ -117,14 +116,10 @@ test("You're up in a broadcast: once per start, not again for a skip's Undo, kep
 	expect(youUpStart(line, played, { intro: false, resumed: false, sent: null }).turn).toBe(turn);
 });
 
-test('the waiting turn on a song, and when the room next wakes for a card or the sound test', () => {
+test('the waiting turn on a song', () => {
 	const line = [entry('a', 'maya', { status: 'done' }), entry('b', 'theo')];
 	expect(waitingTurnOf(line, 'm1')?.id).toBe('b');
 	expect(waitingTurnOf(line, 'm2')).toBeUndefined();
-	expect(nextHoldWake(null, null, 0)).toBeNull();
-	expect(nextHoldWake(500, 300, 0)).toBe(300);
-	expect(nextHoldWake(500, 300, 400)).toBe(500);
-	expect(nextHoldWake(null, 100, 100)).toBeNull();
 });
 
 test("T-05's facts: a failed step holds until it is queued again, and says when its hold ends", () => {

@@ -379,7 +379,7 @@ export type TvDelta =
 	| { type: 'tv.notice'; notices: TvNotice[] }
 	/** D-06: the phones' own `cheers` delta, whole; `people: 0` with nobody cheering. */
 	| ({ type: 'cheers' } & Cheers)
-	| { type: 'tv.ideas'; ideas?: TvIdea[]; ticker?: TvTicker[]; featuredCrate?: TvFeaturedCrate | null }
+	| { type: 'tv.ideas'; ideas?: TvIdea[]; ticker?: TvTicker[] }
 	/** D-47: this screen's own state, whole. (On a phone's channel `tv.status` is the room's TV seat instead.) */
 	| { type: 'tv.status'; screen: TvScreenState }
 	| { type: 'room.patch'; patch: { settings: RoomSettings } }
@@ -388,18 +388,7 @@ export type TvDelta =
 	| { type: 'tv.patch'; patch: Partial<TvSnapshot>; drop?: (keyof TvSnapshot)[] };
 
 export type TvScene =
-	| 'attract'
-	| 'waiting'
-	| 'lobby'
-	| 'intro'
-	| 'singing'
-	| 'making'
-	| 'test'
-	| 'phase'
-	| 'featured'
-	| 'so-far'
-	| 'finale'
-	| 'tap-for-sound';
+	'attract' | 'waiting' | 'lobby' | 'intro' | 'singing' | 'making' | 'test' | 'finale' | 'tap-for-sound';
 
 export interface TvNotice {
 	id: string;
@@ -504,29 +493,13 @@ export type TvScenePayload =
 	| { scene: 'singing' }
 	| { scene: 'lobby'; last?: TvLastSong }
 	| { scene: 'making'; making: TvMaking }
-	| { scene: 'featured'; endsAt: string }
-	| { scene: 'so-far'; endsAt: string }
 	| { scene: 'finale'; reelStartedAt: string; cards: TvRecapCardKind[] }
-	| { scene: 'phase'; endsAt: string; from: Phase; to: Phase }
 	| { scene: 'attract' | 'waiting' | 'test' | 'tap-for-sound' };
-
-/** T-10 kicker "Tonight's crate, picked by {by}". */
-export interface TvFeaturedCrate {
-	id: string;
-	name: string;
-	/** Exactly the ready ones the server chose, at most 3. */
-	songs: Song[];
-	/** Who featured it (`rooms.featured_by`), else the crate's maker, else absent. */
-	by?: PersonRef;
-}
 
 /** Server constants carried in the snapshot, so the TV never hard-codes a hold. */
 export interface TvTimings {
 	noticeMs: number;
 	bandMs: number;
-	featuredMs: number;
-	soFarMs: number;
-	phaseMs: number;
 	reelCardMs: number;
 }
 
@@ -593,14 +566,13 @@ export interface TvSnapshot {
 				 *  original files; the TV shifts live only by `keyShift - bakedKey`. Only the played file is made (#5645). */
 				audio: { stemsUrl: string; guideUrl?: string; bakedKey?: number };
 				beat?: BeatData;
-				/** The song on stage, as `TvTurn.song` (T-04, T-09, T-13); absent when it isn't in the room's list. */
+				/** The song on stage, as `TvTurn.song` (T-04, T-13); absent when it isn't in the room's list. */
 				song?: { title: string; artist: string };
 		  })
 		| null;
 	nextUp: TvTurn | null;
 	ideas: TvIdea[];
 	ticker: TvTicker[];
-	featuredCrate?: TvFeaturedCrate;
 	notices: TvNotice[];
 	boxWarnings: { id: string; key: string }[];
 	recap?: RecapTotals;

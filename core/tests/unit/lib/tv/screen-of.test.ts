@@ -31,9 +31,6 @@ const SCENES: Record<TvSnapshot['scene'], TvScreenId> = {
 	making: 'T-05',
 	'tap-for-sound': 'T-07',
 	test: 'T-08',
-	phase: 'T-09',
-	featured: 'T-10',
-	'so-far': 'T-11',
 	finale: 'T-12'
 };
 
@@ -51,7 +48,6 @@ test('TVS-06: offline past 3 s is T-16 unless a song plays or Between is up; the
 	const off = { offlineMs: OFFLINE_SCREEN_MS + 1, audio: 'ok' as const };
 	// #6052 (tv.md §1): Between keeps its screen offline, under the header's Reconnecting; T-01 still goes to T-16.
 	expect(screenOf(lobby, off)).toBe('T-02');
-	expect(screenOf({ ...lobby, scene: 'phase' }, off)).toBe('T-16');
 	expect(screenOf({ ...lobby, scene: 'attract' }, { ...off, offlineMs: OFFLINE_SCREEN_MS })).toBe('T-01');
 	expect(screenOf({ ...lobby, scene: 'attract' }, off)).toBe('T-16');
 	const singing = tv('theo');
@@ -116,12 +112,12 @@ test('#4133: a TV moves to a new build at the start or between turns, never in a
 		return quietToReload(at, screenOf(at, { offlineMs: 0, audio: 'unknown' }), shell);
 	};
 	const scenes = Object.keys(SCENES) as TvSnapshot['scene'][];
-	expect(scenes.filter((s) => quiet(s))).toEqual(['attract', 'waiting', 'lobby', 'phase', 'featured', 'so-far']);
+	expect(scenes.filter((s) => quiet(s))).toEqual(['attract', 'waiting', 'lobby']);
 	// #4151 review: a browser may come back on T-07, so never between turns, where nobody would tap it.
 	expect(scenes.filter((s) => quiet(s, 'main', 'browser'))).toEqual(['attract', 'waiting', 'lobby']);
 	// A copy follows its main: quiet in the lobby, not mid-song.
 	expect([quiet('lobby', 'board'), quiet('lobby', 'words'), quiet('singing', 'board')]).toEqual([true, true, false]);
-	expect([quiet('lobby', 'board', 'browser'), quiet('phase', 'words', 'browser')]).toEqual([true, false]);
+	expect([quiet('lobby', 'board', 'browser'), quiet('finale', 'words', 'browser')]).toEqual([true, false]);
 	// Offline past 3 s (T-16) is quiet in either shell, as nothing plays then.
 	const attract = { ...tv('arrive'), scene: 'attract' as const, now: null };
 	const offline = screenOf(attract, { offlineMs: OFFLINE_SCREEN_MS + 1, audio: 'ok' });
