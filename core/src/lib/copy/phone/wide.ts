@@ -12,6 +12,8 @@ export const wide = {
 		error: "Search didn't load"
 	},
 	roomLabel: (n: number) => `Room · ${n} here`,
+	/** AT-W-29: Profile's This device and Help group (r6's APP). */
+	app: 'App',
 	line: 'Line',
 	foldLine: 'Collapse Line',
 	openLine: 'Open Line',

@@ -16,6 +16,7 @@ import { toast } from '$lib/components/enc/toast/toast';
 import { swapIn, swapping } from './swap.svelte';
 import { addMessage } from './add-message';
 import { uuid } from '$lib/uuid';
+import { here } from '$lib/client/wide/here';
 
 export class AddSong {
 	/** Songs ticked "Added" for 2 s after a tap. */
@@ -30,7 +31,7 @@ export class AddSong {
 		if (this.mine.has(song.id)) return this.dup();
 		// One saved on this phone offline counts too, or a second tap books the song twice (#4173). It isn't in the
 		// line yet, after a cold load too, so See the line would show nothing: offline it says where it is (#5348).
-		if (ops()?.adding(song.id)) return offlineNow(party.connection) ? toast.info(t.line.offlineMine) : this.dup();
+		if (ops()?.adding(song.id)) return offlineNow(party.connection) ? toast.info(here(t.line.offlineMine)) : this.dup();
 		// G-21: while a pick is being swapped, Add puts this song in its place.
 		if (swapping.at) return swapIn(song);
 		const turnId = uuid();
