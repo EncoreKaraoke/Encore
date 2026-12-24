@@ -67,8 +67,12 @@
 		} catch {
 			return;
 		}
-		const id = setTimeout(swipe.peek, PEEK_DELAY_MS);
+		const id = setTimeout(() => !menuOpen && swipe.peek(), PEEK_DELAY_MS);
 		return () => clearTimeout(id);
+	});
+	// The row stays still under its menu: a peek still out goes back as the menu opens.
+	$effect(() => {
+		if (menuOpen && !swipe.swiping) swipe.pulled = 0;
 	});
 </script>
 
