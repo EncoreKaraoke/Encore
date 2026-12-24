@@ -180,7 +180,7 @@
 {:else if control.kind === 'navigate'}
 	{@const c = control}
 	{#snippet navEnd()}
-		<span class="end">
+		<span class="end" class:pending={c.pending}>
 			<!-- ENC-NGSET-002's fix dot: this row needs doing ("None yet"); its value says so in words. -->
 			{#if c.fix}<span class="fix" data-fix aria-hidden="true"></span>{/if}
 			{#if c.value}<span class="val fit">{clip(c.value)}</span>{/if}
@@ -508,6 +508,10 @@
 	.val {
 		font-variant-numeric: tabular-nums;
 		overflow-wrap: anywhere;
+	}
+	/* A value still being read: unpainted, its end isn't a layout shift when the value lands beside the open page. */
+	.end.pending {
+		visibility: hidden;
 	}
 	/* settings.md §3: the fix dot, status.warn.fg, the prototype's `.fix` size. */
 	.fix {

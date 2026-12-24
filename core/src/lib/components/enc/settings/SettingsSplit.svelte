@@ -4,7 +4,7 @@
 <script lang="ts">
 	import { tick, untrack, type Snippet } from 'svelte';
 	import Back from '../icons/Back.svelte';
-	import { listStep, NARROW } from './settings-split';
+	import { listStep, NARROW, ownsArrows } from './settings-split';
 
 	let {
 		label,
@@ -71,8 +71,8 @@
 	function onListKey(e: KeyboardEvent) {
 		if (e.key === 'Enter') rememberOpener(e);
 		if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-		// A segmented control's radios take the arrows themselves.
-		if ((e.target as Element | null)?.closest('[role="radio"]')) return;
+		// A text field, a slider and a segmented control's radios take the arrows themselves.
+		if (ownsArrows(e.target as HTMLElement | null)) return;
 		const next = listStep(listEl, document.activeElement, e.key === 'ArrowDown' ? 1 : -1);
 		if (!next) return;
 		e.preventDefault();

@@ -11,6 +11,8 @@ export interface RoomRow {
 	value?: string;
 	/** AT-SET-09: the fix dot, with the value as its words ("None yet", "Pick some"). */
 	fix?: boolean;
+	/** The value is still being read (Crates, until its read lands): the row's end waits unseen. */
+	pending?: boolean;
 	/** The lock that closes its page (03 §1.5): a locked row reads Locked and still opens, as C-01's did. */
 	control: RoomControl | null;
 }
@@ -49,7 +51,11 @@ export function roomRowsOf(
 			id: 'crates',
 			label: t.host.control.crates.label,
 			href: '/room/crates',
-			...(o.crates === null ? {} : o.crates ? { value: String(o.crates) } : { value: h.pickSome, fix: true }),
+			...(o.crates === null
+				? { pending: true }
+				: o.crates
+					? { value: String(o.crates) }
+					: { value: h.pickSome, fix: true }),
 			control: 'crates'
 		},
 		{

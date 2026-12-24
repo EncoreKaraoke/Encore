@@ -1,5 +1,6 @@
 // ENC-WIDE-005 (C-04 §3.1, C-01 §4): the Room settings shell on a real build, previewed (DL-BLD-58). On both shells
-// the page shows alone, with Back (AT-W-27); the split view's area list is gone (#6090).
+// the page shows with Back (AT-W-27); the old split view's area list is gone (#6090). The canvas's two panes are
+// ENC-NGSET-014's (enc-ngset-014.spec.ts).
 // shortcut: /room is a stand-in for C-01 (#2050); its pages land with C-01 to C-14 and C-23.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
@@ -7,7 +8,8 @@ import { en } from '$lib/copy/en';
 
 /** The split view's area list, which no width draws any more. */
 const NAV = '[data-region="room-areas"]';
-const PAGE = '[data-region="room-page"]';
+/** The page; on the canvas, the two panes' page (ENC-NGSET-014), whose open page is the right side's. */
+const PAGE = '[data-region="room-page"], [data-region="room-split-page"]';
 const title = (page: Page) => page.locator('[data-region="room-head"] h1');
 const back = (page: Page) => page.locator('[data-region="room-head"]').getByRole('button', { name: en.nav.back });
 
@@ -18,10 +20,9 @@ async function at(page: Page, width: number) {
 }
 
 test.describe('previewed', () => {
-	// AT-W-27: the canvas's centre column is narrower than 55em, so the hub and every sub-page open there one at a
-	// time, as on a phone (the split view's list beside the page is gone with the rail, ENC-NGW-001). 1600: from 90em
-	// the column is widest (56rem), closest to the split's 55em.
-	test('ENC-WIDE-005, AT-W-27: at 390, 1000, 1280 and 1600 one page shows, with Back and the in-page list', async ({
+	// AT-W-27: the old split view's area list is gone at every width (ENC-NGW-001); the hub shows with Back and its own
+	// rows. On the canvas those rows are the list of NG-072's two panes (ENC-NGSET-014), the right side blank.
+	test('ENC-WIDE-005, AT-W-27: at 390, 1000, 1280 and 1600 the hub shows, with Back and the in-page list', async ({
 		world
 	}) => {
 		const page = await world.openPhone('Ana');
@@ -68,7 +69,6 @@ test.describe('previewed', () => {
 	}) => {
 		const page = await world.openPhone('Di');
 		await page.setViewportSize({ width: 390, height: 800 });
-		const h1 = page.locator('[data-region="room-head"] h1');
 		// Focused, and still focused once the navigation has settled (SvelteKit resets focus at its end).
 		const titled = async (url: RegExp) => {
 			await expect(page).toHaveURL(url);
@@ -97,16 +97,18 @@ test.describe('previewed', () => {
 		await expect(page).not.toHaveURL(/\/room/);
 		await page.goBack();
 		await titled(/\/room$/);
-		// The wide canvas (AT-W-27): the hub's own rows, in the centre column.
+		// The wide canvas: the hub's rows are the list of the two panes (ENC-NGSET-014, settings.md §2's Focus), so
+		// opening Turns moves focus into the right side, and Back returns it to the row; no h1 takes it from them.
 		await page.setViewportSize({ width: 1280, height: 800 });
-		await page
-			.locator('[data-region="room-group"]')
-			.getByRole('link', { name: /^Turns/ })
-			.click();
-		await titled(/\/room\/turns$/);
+		const turns = page.locator('[data-region="room-group"]').getByRole('link', { name: /^Turns/ });
+		await turns.click();
+		await expect(page).toHaveURL(/\/room\/turns$/);
+		await page.waitForTimeout(400);
+		await expect(page.getByRole('region', { name: 'Turns' }).locator(':focus')).toHaveCount(1);
 		await page.goBack();
-		await titled(/\/room$/);
-		await expect(h1).toBeFocused();
+		await expect(page).toHaveURL(/\/room$/);
+		await page.waitForTimeout(400);
+		await expect(turns).toBeFocused();
 	});
 
 	// The PR's frames: ROOM_SHOTS=<dir> writes them; any other run skips this.

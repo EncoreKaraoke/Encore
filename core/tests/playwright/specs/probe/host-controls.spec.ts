@@ -5,6 +5,7 @@
 // on this page as Nobody is the host instead of on /room. AT-01 runs at 320 × t100.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
+import { roomPageNamed } from '../../world/room-page';
 
 const TOAST = '[data-sonner-toast][data-removed="false"]';
 const LOCKS = ['Skip', 'Pause and restart', 'Key and guide', 'Editing the line', 'Turns and TV look']
@@ -16,7 +17,8 @@ const sw = (page: Page, name: string | RegExp) =>
 async function hostAt(page: Page): Promise<void> {
 	expect((await page.request.post('/api/room/host')).status()).toBe(200);
 	await page.goto('/room/host');
-	await expect(page.getByRole('heading', { level: 1, name: 'Host controls' })).toBeVisible();
+	// Alone it is titled Host controls; beside the list, the row that opens it names it (Who can do what).
+	await expect(roomPageNamed(page, /^(Host controls|Who can do what)$/)).toBeVisible();
 	await expect(page.locator('[data-region="host-status"]')).toContainText("You're the host");
 }
 
@@ -32,16 +34,20 @@ test.describe('previewed', () => {
 		await expect(sam.locator('[data-region="host-status"]')).toContainText('Nothing locked');
 	});
 
-	// AT-W-27 (ENC-NGW-001): the canvas opens Host controls in its centre column, one page with Back; no split list.
-	test('C-23-AT-02 (wide half), AT-W-27: at 1280 Host controls opens in the centre column, with Back and no area list', async ({
+	// AT-W-27 (ENC-NGW-001), as NG-072 (ENC-NGSET-014, AT-SET-32) has it now: the canvas opens Host controls on the
+	// right of Room settings' two panes, named by its lit row (Who can do what), with no Back of its own.
+	test('C-23-AT-02 (wide half), AT-W-27, AT-SET-32: at 1280 Host controls opens on the right of the two panes', async ({
 		world
 	}) => {
 		const sam = await world.openPhone('Sam');
 		await sam.setViewportSize({ width: 1280, height: 800 });
 		await hostAt(sam);
-		await expect(sam.locator('.enc-canvas [data-screen="C-23"]')).toBeVisible();
-		await expect(sam.locator('[data-screen="C-23"] [data-region="room-areas"]')).toBeHidden();
-		await expect(sam.locator('[data-region="room-head"]').getByRole('button', { name: 'Back' })).toBeVisible();
+		const split = sam.locator('.enc-canvas [data-region="settings-split"]');
+		await expect(split.getByRole('region', { name: 'Who can do what' }).locator('[data-screen="C-23"]')).toBeVisible();
+		await expect(
+			split.getByRole('navigation', { name: 'Room settings' }).getByRole('link', { name: /^Who can do what/ })
+		).toHaveAttribute('aria-current', 'page');
+		await expect(sam.locator('[data-screen="C-23"]').getByRole('button', { name: 'Back' })).toHaveCount(0);
 	});
 
 	// AT-05 names Skip; with no song on stage here, the guest's side is proven on Turns and TV look, the switch

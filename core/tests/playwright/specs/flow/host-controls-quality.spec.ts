@@ -1,6 +1,6 @@
 // C-23-AT-02 on an ENCORE_FIXTURES=1 build (#2609): `/room/host` at Theo's in each of its five states, host,
-// lock-all, pending, nobody and other, passes quality(page) at 320, 390, 768 and 1280; at 1280 the split view's Host
-// row is the page. The fixture reaches open sockets only (D-32), so the page is watched and
+// lock-all, pending, nobody and other, passes quality(page) at 320, 390, 768 and 1280; at 1280 Room settings' list
+// beside it lights its row (ENC-NGSET-014). The fixture reaches open sockets only (D-32), so the page is watched and
 // reloaded first, then each state is loaded onto it.
 import { test, expect } from '../../world/flow-room';
 import { quality, watchQuality, formatFailures } from '../../../parity/quality';
@@ -33,7 +33,8 @@ test('C-23-AT-02: every state of /room/host passes quality at 320/390/768/1280, 
 	const failures: string[] = [];
 	for (const s of STATES) {
 		await room.load('theo', s.state, { host: s.host });
-		await expect(page.locator('[data-screen="C-23"] [data-region="room-head"]')).toBeVisible();
+		// Its page; the head is its own alone and Room settings' beside the list (ENC-NGSET-014).
+		await expect(page.locator('[data-screen="C-23"]')).toBeVisible();
 		for (const [size, vp] of Object.entries(SIZES)) {
 			await page.setViewportSize(vp);
 			await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
@@ -46,7 +47,14 @@ test('C-23-AT-02: every state of /room/host passes quality at 320/390/768/1280, 
 			});
 			if (q.length) failures.push(`${s.name} ${size}:\n${formatFailures(q)}`);
 		}
-		// Retired (#6090, ENC-NGW-001): the split view's area list, whose Host row C-23 marked current, is gone.
+		// NG-072's two panes (ENC-NGSET-014): at 1280 the list beside the page lights its row, Who can do what, which
+		// is the host's only (AT-SET-11).
+		if (s.host === 'me')
+			await expect(
+				page
+					.locator('[data-region="settings-split"] nav')
+					.getByRole('link', { name: new RegExp(`^${en.room.hub.who}`) })
+			).toHaveAttribute('aria-current', 'page');
 	}
 	expect(failures, failures.join('\n\n')).toEqual([]);
 });

@@ -8,6 +8,7 @@ import { DEMO_LIBRARY } from '../../world/seed';
 import { startFakeWorker } from '../../world/workers';
 import { en } from '$lib/copy/en';
 import { quality, watchQuality } from '../../../parity/quality';
+import { roomPageNamed } from '../../world/room-page';
 
 const k = en.room.person;
 const PAGE = '[data-screen="C-11"]';
@@ -28,7 +29,7 @@ async function idOf(p: Page, name: string): Promise<string> {
 
 async function openPerson(p: Page, id: string, name: string): Promise<void> {
 	await p.goto(`/room/people/${id}`);
-	await expect(p.getByRole('heading', { level: 1, name })).toBeVisible();
+	await expect(roomPageNamed(p, name)).toBeVisible();
 }
 
 /** Enter on Remove opens the confirm; a tap before hydration opens nothing, so it is retried until it shows. */

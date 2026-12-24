@@ -1781,7 +1781,16 @@ unit-tested; `hub.ts` the host's.
 - **Gone with C-01** (settings.md §9): the host card, Ready for tonight and its next step, Feature a crate's sheet
   (Discover's shelf menu still features a crate) and The box's admin row (Help keeps the admin door). The checks
   still feed the Now bar's and the drawer's "N to fix".
-- **Tests:** `probe/enc-ngset-003.spec.ts` (AT-SET-08..13) and `unit/lib/client/room-settings.test.ts`.
+- **Wide, two panes** (ENC-NGSET-014, settings.md §1 Wide, NG-072): on the canvas `room/+layout.svelte` draws
+  `RoomSettings` as `SettingsSplit`'s list, and the /room/* page under it opens on the right (`/room` itself leaves
+  the right blank). The row whose page is open lights; a page under a row's page (a crate, a person, Behind the
+  lyrics) gets the small back row to its parent. The open page's `RoomShell` finds `RoomSplitPage`'s context
+  (`room-split.ts`): it drops its head, banner and admin door, keeps the C-24 plate and its fieldset, and tells the
+  list its title and parent. Under 64em one pane shows at a time: the list's head goes and the right side's back row
+  (named Room settings, or Esc) returns to `/room`. A page opened from low in the list starts at the column's top.
+  The phone under 37.5em is unchanged.
+- **Tests:** `probe/enc-ngset-003.spec.ts` (AT-SET-08..13), `probe/enc-ngset-014.spec.ts` (AT-SET-32, AT-SET-33's
+  host half) and `unit/lib/client/room-settings.test.ts`.
 
 ### First-run setup and Ready for tonight (H-03, H-04)
 

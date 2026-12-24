@@ -70,7 +70,8 @@ test('#1607 · a mouse or trackpad cannot pull any phone page above its header, 
 		// The root still scrolls DOWN: only the bounce past its edge is gone. On the Room's page, which is taller than
 		// every size here (This machine, the old settings page left, fits 1280 x 800).
 		await phone.goto('/room');
-		await phone.locator('[data-region="room-page"]').first().waitFor();
+		// On the canvas the page holds the two panes (ENC-NGSET-014).
+		await phone.locator('[data-region="room-page"], [data-region="room-split-page"]').first().waitFor();
 		await phone.mouse.wheel(0, 600);
 		await expect.poll(() => scrolled(phone), `/room at ${size.width} still scrolls`).toBeGreaterThan(0);
 	}

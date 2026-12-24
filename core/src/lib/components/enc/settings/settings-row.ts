@@ -40,6 +40,8 @@ export type SettingsControl =
 			badge?: string;
 			/** ENC-NGSET-002: the fix dot before the value, until the thing is done (Ready tonight's "None yet"). */
 			fix?: boolean;
+			/** The value is still being read: the row's end holds its place unseen, so its arrival moves nothing (#2728). */
+			pending?: boolean;
 			tag?: { variant: Exclude<TagVariant, 'host'>; icon?: Component; label: string };
 			onnavigate?: (e: MouseEvent) => void;
 			/** ENC-NGSET-013: the row whose page is open beside the list (SettingsSplit): lit, `aria-current="page"`. */
