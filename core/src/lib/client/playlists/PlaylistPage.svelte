@@ -156,7 +156,7 @@
 					];
 		return [
 			...add,
-			{ label: s.save, icon: Heart, onselect: () => openSaveSheet(song.id) },
+			{ label: t.turn.yours.save, icon: Heart, onselect: () => openSaveSheet(song.id) },
 			{ label: t.duet.who.label, icon: Duet, onselect: () => openDuetSheet(song.id, true) },
 			// A song with no artist on record has nowhere to go.
 			...(song.artist
@@ -168,7 +168,7 @@
 						}
 					]
 				: []),
-			{ label: s.report, icon: Alert, onselect: () => openReportHere(song.id), apart: true },
+			{ label: t.song.page.report, icon: Alert, onselect: () => openReportHere(song.id), apart: true },
 			{ label: p.row.removeFromList, icon: Close, onselect: () => void remove(row.item.id), danger: true }
 		];
 	}
