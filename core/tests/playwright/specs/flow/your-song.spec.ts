@@ -35,7 +35,7 @@ test('ENC-NGNOW-005: Sam’s row pushes Your song: Key, Guide, Range and the fiv
 		en.duet.who.label,
 		en.turn.yours.later + en.turn.yours.laterSub,
 		en.turn.yours.swap + en.turn.yours.swapSub,
-		en.search.menu.save,
+		en.turn.yours.save,
 		en.line.menuRemoveFromLine
 	]);
 	await page.getByRole('button', { name: en.nav.back }).click();

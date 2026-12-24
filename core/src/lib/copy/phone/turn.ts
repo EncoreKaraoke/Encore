@@ -153,7 +153,7 @@ export const turn = {
 		retry: 'Try this one again'
 	},
 	// ENC-NGNOW-005 (now.md yoursong-*): Your song, the page your own queued song pushes. Sing it with someone is
-	// `duet.who.label`, Save to a playlist `search.menu.save`, Remove from the line `line.menuRemoveFromLine`.
+	// `duet.who.label`, Remove from the line `line.menuRemoveFromLine`.
 	yours: {
 		title: 'Your song',
 		open: (title: string) => `Your song, ${title}`,
@@ -161,6 +161,7 @@ export const turn = {
 		laterSub: 'Move me down one',
 		swap: 'Swap for another song',
 		swapSub: 'You keep your spot',
+		save: 'Save to a playlist',
 		// AT-NOW-12: a key or guide set here is the queued turn's own, for when it plays.
 		saved: 'Saved for when your song plays',
 		gone: 'This song isn’t in the line any more.',
