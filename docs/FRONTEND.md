@@ -2420,7 +2420,9 @@ the pure parts are `surprise.ts`, the card is the local `SurpriseCard.svelte`.
 - **The box nearly full** (#6174; the TV's Between no longer says it, #6161): while `boxWarnings` carries `storage`,
   a song Add would have the box make (not ready, not a can't-make) shows `box.storage.phone` under Add, or under Add
   anyway at last call (`fullLineShown`). It is plain secondary text, with no plate or icon. Ready songs, your own pick and
-  Sing with don't show it. It clears with the warning. Phone and wide alike, as both are this sheet.
+  Sing with don't show it. It clears with the warning. Phone and wide alike, as both are this sheet. DL-BLD-333: it
+  sits on the add path only, not as a Discover plate or on the mini-player, so it is never a notice the whole room
+  sees all night.
 - **The song already in the line under someone else** (#4515, `askableTurn`): the earliest such turn, with no duet
   on it and its singer here, makes the place line "Jo has it · 2nd" and the primary Sing with Jo (`duet.ask`; the
   sheet closes with "Asked Jo."). Add mine sits beside Save in Sing together's place. Not in swap mode, at last
