@@ -188,6 +188,8 @@ export const STATES = {
 	/** G-28: Priya asks this phone to sing Islands in the Stream with her (turn `t-priya`, 4th, about 12 min), the ask
 	 *  running out in 2 minutes; `/duet/islands?invite=t-priya` answers it. */
 	invite: 'invite',
+	/** D-22 Last call on (ENC-NGW-005's `spot-lastcall`). */
+	'last-call': 'last-call',
 	/** C-10 Only you (`#people/empty`): this phone is the only one in the room, nobody away. For C-10 only: the line
 	 *  and the stage still name the moment's other singers, whom no other screen would find. */
 	'people-empty': 'people-empty',

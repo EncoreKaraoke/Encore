@@ -181,6 +181,8 @@
 	{@const c = control}
 	{#snippet navEnd()}
 		<span class="end">
+			<!-- ENC-NGSET-002's fix dot: this row needs doing ("None yet"); its value says so in words. -->
+			{#if c.fix}<span class="fix" data-fix aria-hidden="true"></span>{/if}
 			{#if c.value}<span class="val fit">{clip(c.value)}</span>{/if}
 			{#if c.badge}<Tag label={c.badge} />{/if}
 			<!-- A status tag sits at the row's end, before the chevron, as the prototype's `setrow` value. -->
@@ -505,6 +507,14 @@
 	.val {
 		font-variant-numeric: tabular-nums;
 		overflow-wrap: anywhere;
+	}
+	/* settings.md §3: the fix dot, status.warn.fg, the prototype's `.fix` size. */
+	.fix {
+		flex: none;
+		width: var(--enc-space-xs);
+		height: var(--enc-space-xs);
+		border-radius: 50%;
+		background: var(--enc-color-status-warn-fg);
 	}
 	/* C-SET-04 (#4450): a link or picker row's value shows whole, cut with "…" only past 20 characters (`clip`), never
 	   clipped by its box (#4081's ellipsis left "Behind the lyrics" at 320 with no value at all). It stays beside the
