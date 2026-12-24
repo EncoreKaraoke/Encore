@@ -26,7 +26,7 @@
 	import { onceCap } from '$lib/reload-cap';
 	import T01Attract from './screens/T01Attract.svelte';
 	import { introView, splashes } from './screens/intro';
-	import T02Lobby from './lobby/T02Lobby.svelte';
+	import T02Between from './screens/T02Between.svelte';
 	import { liveStates } from './header/live';
 	import { stateOf } from './header/header';
 	import { lineTotal } from './lobby/lobby';
@@ -99,11 +99,14 @@
 	});
 	// The crossfade's run on core's clock, kept after it ends so the notices it held start their time then (#5266).
 	// T-03's You're up splash shows no notice either (#6072): it holds the ones already up as well as the new ones.
-	// On T-04 a header state or Catching up outranks a notice: one that comes meanwhile waits (#6054).
+	// On T-04 a header state or Catching up outranks a notice: one that comes meanwhile waits (#6054); on Between, a
+	// header state does (#6052).
 	let stalled = $state(false);
 	let fade = $state.raw<Fade | null>(null);
 	$effect(() => {
-		const over = screen === 'T-04' && (stalled || !!stateOf(headerStates, 'singing'));
+		const over =
+			(screen === 'T-04' && (stalled || !!stateOf(headerStates, 'singing'))) ||
+			(screen === 'T-02' && !!stateOf(headerStates, 'between'));
 		const fading = !!heldPhase || splashing || over;
 		const was = untrack(() => fade);
 		if (fading && (!was || was.to !== null))
@@ -290,7 +293,8 @@
 	// new scene, so the one going never moves.
 	// ENC-NGTV-004: Singing wears the one header, which says the band's Couldn't play, Paused or Skipped in its left
 	// slot (`liveStates`); there only Back online is still a plate. Every other screen keeps T-06's band.
-	const shownBand = $derived(band && screen === 'T-04' && band.kind !== 'back' ? null : band);
+	// Between wears it too (#6052).
+	const shownBand = $derived(band && (screen === 'T-04' || screen === 'T-02') && band.kind !== 'back' ? null : band);
 	let tick = $state(Date.now());
 	$effect(() => {
 		if (offlineMs <= 0) return;
@@ -565,8 +569,8 @@
 			{#if display === 'T-01'}
 				<T01Attract tv={view!} />
 			{:else if display === 'T-02' || !isIn(display)}
-				<!-- #3799: the lobby also stands in for a lazy screen (`screens-load.svelte.ts`) until its chunk is in. -->
-				<T02Lobby tv={view!} />
+				<!-- #3799: Between also stands in for a lazy screen (`screens-load.svelte.ts`) until its chunk is in. -->
+				<T02Between tv={view!} states={headerStates} />
 			{:else if display === 'T-16'}
 				{#if screens.in}<screens.in.T16Offline tv={view!} />{/if}
 			{:else if display === 'T-15'}

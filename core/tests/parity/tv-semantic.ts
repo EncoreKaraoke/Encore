@@ -65,24 +65,24 @@ export const PROTO_TV: TvSelectors = {
 	songTitleOnly: true
 };
 
-/** The app's TV at 960 (T02Lobby, LineCard, WhosHere). */
-export const APP_TV: TvSelectors = {
-	sign: '[data-sign-slot] [data-lit]',
-	hero: '[data-col="left"] .word',
-	lead: '[data-nice-one], [data-col="left"] .sub',
-	song: '[data-song-line]',
-	row: '[data-line-row]',
-	rowNames: '.name',
-	rowTitle: '.song bdi, .song em',
-	lineMore: '[data-line-more]',
-	hereCount: '[data-whos-here] .count',
-	// DL-OWN-23 (intended diff): bubbles at every headcount; each one's name is its visually hidden copy.
-	hereChip: '[data-whos-here] [data-bubble]',
-	chipName: '.vh'
-};
-
 /** A field a screen doesn't have. */
 const NONE = ':not(*)';
+
+/** The app's TV at 960: Between (T02Between, TvBetween, TvHeader). #6052 (intended diff): no sign, lead or roster;
+ *  Then's chips are the line's rows, named only, and the room is the header's "n here". */
+export const APP_TV: TvSelectors = {
+	sign: NONE,
+	hero: '[data-tv-between] [data-box="name"]',
+	lead: NONE,
+	song: '[data-tv-between] [data-song-meta] .ti',
+	row: '[data-tv-between] .then [role="listitem"]',
+	rowNames: '.name',
+	rowTitle: NONE,
+	lineMore: '[data-tv-between] .then .more',
+	hereCount: '[data-tv-header] .cnt',
+	hereChip: NONE,
+	chipName: NONE
+};
 const none = { sign: NONE, lead: NONE, row: NONE, rowNames: NONE, rowTitle: NONE, lineMore: NONE, hereCount: NONE };
 
 /** T-03 Song intro: the last-song sign, the singers' sign, "Now singing", the song, and Then's chips (or the room

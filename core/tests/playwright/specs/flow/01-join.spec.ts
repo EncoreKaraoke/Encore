@@ -65,7 +65,7 @@ test('flow 01, typed address: G-02 with no code; a wrong code says so; the TV’
 	await sam.context().close();
 });
 
-test('flow 01, scanned QR on a new phone: G-01, Join off until a name, then G-05; the TV names who is in, and the lobby says hello once the party starts', async ({
+test('flow 01, scanned QR on a new phone: G-01, Join off until a name, then G-05; the TV names who is in, and Between counts them once the party starts', async ({
 	world,
 	browser
 }) => {
@@ -82,7 +82,8 @@ test('flow 01, scanned QR on a new phone: G-01, Join off until a name, then G-05
 	const alex = await world.openPhone('Alex');
 	await holdWarmup(alex);
 	await expectScreen(tv, 'T-02');
-	await expect(tv.locator('[data-screen="T-02"] .here-row')).toContainText('Sam');
+	// Between names no one (#6052): Sam and Alex are the header's count.
+	await expect(tv.locator('[data-screen="T-02"] [data-tv-header] .cnt')).toHaveText(t.tv.whosHere.count(2));
 	await sam.context().close();
 });
 

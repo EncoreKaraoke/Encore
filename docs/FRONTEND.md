@@ -3554,59 +3554,25 @@ and its `?ui=next` reroute, with no redirect). Its page renders `src/lib/tv/TvAp
 - shortcut: the T- screens, the band, the cheer lane and the host chip mount in the frame as their tasks land; the
   page's sound is unknown until the audio clock (ENC-TVF-004).
 
-### T-02 Lobby / between songs (ENC-TVL-602)
+### T-02 Between (ENC-NGTV-002, #6052)
 
-`src/lib/tv/lobby/`: who's here, who's next, a song idea and the night's facts, between songs. `T02Lobby.svelte` lays
-it out at 960 × 540 in rem; every rule it shows by is a pure function of the `TvSnapshot` in `lobby.ts` (unit-tested):
-the phase look (warm-up, peak, late, last call), the sign (UP NEXT with someone next, else OPEN; late none; LAST CALL),
-"Nice one" only after a song that ended normally (R4C-11; `scenePayload.last`, the hub's last turn off the stage,
-#5354), the line card's title, the phase card, the box line and the
-open duet.
+`screens/T02Between.svelte`: the one header (`header/TvHeader`) over `between/TvBetween`, between songs. There is no
+roster, line card, song idea, ticker, open-call card or join card: the room is the header's "n here", and the way
+in is the QR (DL-BLD-331, less text).
 
-- **Two columns over Who's here,** in a `minmax(0, 1fr)` row so they never push it out of the safe frame. Each fits by
-  its own overflow once per change on `frame.ts` (`watchFit`): the left drops the ticker, then "Nice one", then the "Up next" label (drawn only with no lit UP NEXT sign, R5-94),
-  then folds the song line to one line, then drops the phase card, so it never cuts a box (#2734);
-  the right folds line rows from the bottom into "+ n more", one row kept (under a T-06 band, which takes
-  60 px, none: the card may fold to its title and "+ n more", #2761), and drops Up for grabs songs from the
-  bottom the same way, so the list is never cut. Text clamped at two lines
-  (the hero, the song line) is clamped on its own box, so a hidden line never reads as cut or overlapping.
-- **The warm-up join card:** the QR plate is 120 (`min(7.5rem, 12.5vw)`, a frame box), beside
-  "Join at …" and the code, which wrap inside the column.
-- **The parts:** `LineCard` (C6 on the TV, keyed rows, each one line "{n} {name} · {song}" with the song cut first,
-  DL-BLD-74, and left out under 3 em, #4218; "Picking another song" and the quiet On hold tag, always whole: the
-  chip and song share what it leaves, #4533; on T-02 it is "Then" and starts after the hero, `skip`, each row keeping
-  its place number and "+ n more" counting the rest, DL-BLD-168, and its rows names only, `titles={false}` (a
-  picking row still says so), DL-BLD-175; the tag is `HeldTag`, which a held hero's song line draws too, after the
-  title and on its last line when it wraps, DL-BLD-173),
-  `IdeaCard` (the `.tcard` 1 px `border.subtle` edge, DL-BLD-177), `Rotator` (one child at a time on `tvClock`'s
-  slot, a 420 ms crossfade of two: the old child fades out over the new, out of the flow and `data-leaving`, so the
-  fit pass skips it; a swap under reduced motion; while it rotates, new items show at the next tick, never swapping
-  the card on show, #5271 nit 6) and `WhosHere`
-  (the bubbles and "n here" at every headcount, DL-OWN-23; the host chip last; the newest arrival, as T-01 reads it,
-  lit for the join flourish, #5259; a live notice takes the row, TVS-17).
-- **The snapshot's turns** carry their song, a `picking` or `held` state and an open duet (`TvTurn`), and
-  `boxWarnings` is always a list. A turn whose song can't be made is `picking` (T-05 §1, #5005).
-- **The open duet card:** "Open: anyone?" and "{a} needs a partner for {song}. Say yes on your phone.", the owner's
-  words (#5006 ruling 3). The icon sits on the title's row; the name's line, the song and "Say yes on your phone."
-  each take lines of their own; the name is one line (then "...") and the song 2 lines (then "..."). The card grows inside the right
-  column: the line card folds its rows under it, then goes, and a column still short folds the song to 1 line, so
-  the instruction is never cut and the border never runs past the column (#5040; `?state=T-02/open-long` is
-  "Maximiliana" and "Bohemian Rhapsody (Remastered 2011)", `T-02/open-wide` the same with 16 wide letters). It shows at
-  every phase, last call included: the turn is already in line (DL-BLD-177).
-- **Empty room by phase (DL-BLD-177):** warm-up hides "Pick a song on your phone" (its card says it); the lilac late
-  card shows only with a turn in line, as it counts the songs left; last call hides the subline too (no new songs).
-- **Fixtures:** `?state=T-02` puts any moment between songs (the song on stage just ended, so "Nice one" names it);
-  `T-02/open`, `T-02/join` and `T-02/held` add an open duet, a newcomer, and a held hero plus the held row after it; `T-02/surprise` makes
-  the next song a surprise, so the TV names it "Surprise song" (the stand-in every viewer but its singer gets).
-- **The ideas** are the room's Up for grabs (SERVER.md, `tvIdeasOf`): the same pick the phones are offered, three at
-  most. With none (the host's switch off, or nothing made) the section, heading and all, is not drawn: owner ruling,
-  less text, so no "Ideas empty" row. A fixture room offers its own ready songs nobody has (`fixtureIdeasOf`, #3855).
-- **The ticker** (R4C-06, #3855) is the server's `tvTickerOf`: the loudest song so far (D-17's recap), the
-  newest person in (with more than one here) and the last song unless skipped; a fact with no data is not sent. The
-  ideas and the facts take turns in the one rotating slot, the right column's (`rotationOf`, DL-OWN-23).
-- **Room notices** take the Who's here row, except the host's own notices the host chip already says (that they are
-  host, a lock it lists; #4447). `T-02/notice` holds two such notices, so its row stays Who's here; `T-02/notices`
-  adds a song taken out and a newcomer, so one holds the row with "+ 1 more", which wraps under it when it doesn't fit.
+- **The header** reads "Open mic" with the line empty and "Up next" with someone next (`headerOf`). Its states come from
+  the app's `headerStates`, read as `stateOf(states, 'between')`: offline is "Reconnecting", which dims the stage and the
+  QR (`data-dim`). On Between, T-16 does not stand in for a dropped link: `screenOf` keeps T-02 up and the header says it.
+  T-06's band does not show on T-02, as on T-04, except for "back". Room notices take the header's song slot.
+- **The stage:** empty is "Who's next?" beside the QR. Next is the next singer's name in their colour, Song · Artist on
+  one line, then "Then" with up to 2 chips, each with its place number, and "+ N more" for the rest of the line
+  (`thenTotal`). The hero, name and vis boxes keep one rect across the phases and the dimmed offline look
+  (t02-between.spec.ts).
+- **Kept from the old lobby:** `lobby/lobby.ts` and `LineCard`, `IdeaCard`, `WhosHere` and `HeldTag`, which T-10,
+  T-13 and the gallery still use. The phase card (T-09), the featured crate (T-10) and So far (T-11) still rotate in
+  between songs for now.
+- **Fixtures:** `?state=T-02` puts any moment between songs; `T-02/surprise` makes the next song a surprise, so the TV
+  names it "Surprise song" (the stand-in every viewer but its singer gets).
 
 ### TV component variants (ENC-TVF-008)
 
@@ -4624,8 +4590,8 @@ otherwise talks about the address; `probe/loopback-tv.spec.ts` holds the excepti
 ### Up for grabs
 
 Proposal 42. Songs the box has already made, offered when nobody's queued. Which songs, and when the sync carries
-them, is docs/SERVER.md#up-for-grabs. On the TV, T-02's lobby rotates them (see
-[T-02](#t-02-lobby--between-songs-enc-tvl-602)).
+them, is docs/SERVER.md#up-for-grabs. The TV does not show them: Between has
+no song ideas (see [T-02](#t-02-between-enc-ngtv-002-6052)).
 
 - **On the phone, the line's empty state (`PartyLine`) lists up to 3 of them** under "Up for grabs" (#1535): the
   title and artist, and a + that adds it as your turn, so rotation, the per-singer cap and On deck apply as for any

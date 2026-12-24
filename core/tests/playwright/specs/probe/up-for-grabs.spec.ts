@@ -1,7 +1,6 @@
 // Proposal 42: when nobody's queued, the room is offered three songs it sings that are already made. Never a song that
-// isn't ready, never one sung tonight, one per artist; and the host's switch takes them away whole. On the new TV,
-// T-02's Up for grabs shows the same songs, and so does the Line's empty Everyone view on a phone, where a tap adds one
-// as your turn. See docs/SERVER.md#up-for-grabs.
+// isn't ready, never one sung tonight, one per artist; and the host's switch takes them away whole. The Line's
+// empty Everyone view on a phone shows them, where a tap adds one as your turn; the new TV's Between does not (#6052). See docs/SERVER.md#up-for-grabs.
 import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
 import { openLine, queueReady, readySong } from '../../world/actors';
@@ -30,37 +29,17 @@ test('the room is offered the three most-sung ready songs, never one sung tonigh
 	for (const s of songs) expect(Object.keys(s).sort()).toEqual(['artist', 'songId', 'title']);
 });
 
-test('T-02 shows the same three songs under Up for grabs while nobody is queued', async ({ world }) => {
+test('Between shows no song ideas while nobody is queued, though the wire offers three', async ({ world }) => {
 	test.setTimeout(180_000);
 	await seed(world);
 	const tv = await world.openTv();
-	await world.openPhone('Ana');
+	const ana = await world.openPhone('Ana');
 	await expect(tv.locator(ROOT)).toHaveAttribute('data-screen', 'T-02', { timeout: 15_000 });
-	await expect(tv.locator(`${ROOT} [data-t02]`)).toContainText('Up for grabs');
-	// #5175: the column shows them in as many as fit (#4689): in warm-up, under the join card, that is two at 1080p,
-	// so the rotation's groups are read, in order, until all three have shown; the first group leads with Song 1.
-	const songs = tv.locator(`${ROOT} [data-t02] [data-idea] .song`);
-	await expect(songs.first()).toHaveText('Song 1', { timeout: 15_000 });
-	const seen: string[] = [];
-	await expect
-		.poll(
-			async () => {
-				for (const s of await songs.allTextContents()) if (!seen.includes(s.trim())) seen.push(s.trim());
-				return seen;
-			},
-			{ timeout: 30_000, intervals: [250] }
-		)
-		.toEqual(['Song 1', 'Song 2', 'Song 3']);
-	// The column drops songs from the bottom rather than cut one (TVS-14): every song shown sits inside it, the first
-	// always shown.
-	const fit = () =>
-		tv.locator(`${ROOT} [data-col="right"]`).evaluate((col) => {
-			const bottom = col.getBoundingClientRect().bottom;
-			const shown = [...col.querySelectorAll<HTMLElement>('[data-idea]')].filter((e) => !e.hidden);
-			return { shown: shown.length, cut: shown.filter((e) => e.getBoundingClientRect().bottom > bottom + 0.5).length };
-		});
-	await expect.poll(async () => (await fit()).cut, { timeout: 5_000 }).toBe(0);
-	expect((await fit()).shown).toBeGreaterThan(0);
+	// Between (#6052) is "Who's next?" beside the QR, and nothing else: the songs stay on the phones.
+	await expect(tv.locator(`${ROOT} [data-tv-between]`)).toHaveAttribute('data-phase', 'empty', { timeout: 15_000 });
+	await expect.poll(() => offered(ana), { timeout: 15_000 }).toEqual(['Song 1', 'Song 2', 'Song 3']);
+	await expect(tv.locator(`${ROOT} [data-idea]`)).toHaveCount(0);
+	await expect(tv.locator(ROOT)).not.toContainText('Up for grabs');
 });
 
 test('a song on and nothing queued: the stage shows no song ideas (#1535)', async ({ world }) => {

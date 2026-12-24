@@ -28,8 +28,8 @@
 // the close frame, and the server then waits out its own 30s idleTimeout instead of learning the phone went
 // away — which is a different test with a different answer.
 //
-// THE TV'S ROSTER IS READ AS ITS COUNT. The new TV's Who's here (T-02) shows eight bubbles and "n here" past eight
-// (T-02 test 3 holds those tiers), and an away singer leaves the count rather than going grey. What p8 protects,
+// THE TV'S ROSTER IS READ AS ITS COUNT. The new TV's Between (T-02) shows no roster, only "n here" in its header
+// (#6052), and an away singer leaves the count. What p8 protects,
 // in its own words, is that "a cap with no overflow chip vanished guests 9+": so ten present singers must count
 // ten, and a severed one must drop out of the count and come back.
 //
@@ -215,19 +215,18 @@ async function searchAndQueue(world: World, page: Page, term: string = SEARCH_TE
 		.toBeGreaterThan(before);
 }
 
-/** How many people the new TV's Who's here row counts (T-02, lobby/WhosHere.svelte): "n here" beside the bubbles at
- *  every headcount (DL-OWN-23). Away is not here (server/tv/tv-snapshot.ts counts `p.here`), so an away singer
- *  leaves the count rather than going grey. Null when no lobby is up. */
+/** How many people the new TV's Between counts (T-02, the header's "n here"). Away is not here
+ *  (server/tv/tv-snapshot.ts counts `p.here`), so an away singer leaves the count. Null when Between is not up. */
 async function hereCount(tv: Page): Promise<number | null> {
 	return tv.evaluate((sel) => {
-		const row = document.querySelector(sel);
-		if (!row) return null;
-		const n = /(\d+) here/.exec(row.querySelector('.count')?.textContent ?? '');
+		const cnt = document.querySelector(sel);
+		if (!cnt) return null;
+		const n = /(\d+) here/.exec(cnt.textContent ?? '');
 		return n ? Number(n[1]) : null;
 	}, SEL.tvWhosHere);
 }
 
-/** Who's here off the lobby: the new TV draws Who's here only on T-02, and a queued song puts it on T-05, so this
+/** The count off Between: the new TV reads it out only on T-02, and a queued song puts it on T-05, so this
  *  reads the same membership (GET /api/people, roomMembership) as `asker` sees it. */
 async function serverHere(asker: Page): Promise<number> {
 	const r = await asker.request.get('/api/people');
@@ -417,7 +416,7 @@ test('a severed phone shows as AWAY, keeps its queued song, and returns as here'
 	const [away, observer] = await openGuests(browser, world, ['Han', 'Cai']);
 	try {
 		// The TV's own count while it is still the lobby; the queued song then takes it to T-05, so the rest is read off
-		// the server's membership, which the TV's Who's here draws from.
+		// the server's membership, which the TV's count draws from.
 		await expect.poll(() => hereCount(tv), { timeout: PRESENCE_TIMEOUT }).toBe(2);
 		await searchAndQueue(world, away!.page, 'caroline');
 		await expect.poll(() => serverHere(observer!.page), { timeout: PRESENCE_TIMEOUT }).toBe(2);

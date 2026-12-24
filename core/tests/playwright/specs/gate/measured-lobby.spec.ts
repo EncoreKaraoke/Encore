@@ -1,14 +1,10 @@
 /*
- * CLAIM 6: the lobby (T-02), measured on the render. Only a render settles that the join address is ONE unbreakable
- * token at a realistic long LAN address, and that no one in Who's here is cut or covered, swept at 6/10/12/13 guests,
- * because name length is load-bearing here.
+ * CLAIM 6: Between (T-02), measured on the render, swept at 6/10/12/13 guests. Between has no roster (#6052): everyone
+ * is the header's "n here", which must count them all on one line with the anchor uncut and uncovered. A realistic
+ * long LAN address must still draw the join QR in the vis box.
  *
  * ONE TEST: the four roster sizes are one INCREMENTAL drive (guests are added to a room that keeps the ones already
- * in it), and the address arm is taken once, on the first sweep. Each size is a soft arm, so a failure at 10 still
- * reports 12 and 13.
- *
- * On the new TV: Who's here is up to 8 bubbles and "n here" at every headcount (DL-OWN-23). It has no fullscreen control, so "covered" is any other element over a chip's centre. The address is
- * the warmup join card's (a fresh room's look).
+ * in it). Each size is a soft arm, so a failure at 10 still reports 12 and 13.
  */
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
@@ -35,42 +31,35 @@ const NAMES = [
 ];
 
 async function readLobby(page: Page) {
-	return page.evaluate((whosHere) => {
-		const here = document.querySelector(whosHere);
-		// The faces the row shows: the bubbles that fit (DL-OWN-23).
-		const faces = [...(here?.querySelectorAll('[data-bubble]') ?? [])].filter((el) => el.checkVisibility());
+	return page.evaluate(() => {
+		const anchor = document.querySelector('[data-tv-header] [data-slot="anchor"]');
+		const cnt = anchor?.querySelector('.cnt');
 		const W = window.innerWidth;
 		const H = window.innerHeight;
 		const hits: string[] = [];
-		for (const f of faces) {
+		// The anchor's drawn parts (count, code, QR mark): each whole on screen and on top at its centre. The visually
+		// hidden label (`.vh`, a 1 px clip) is said, not drawn, so it is not hit-tested.
+		for (const f of [...(anchor?.children ?? [])].filter((el) => el.checkVisibility())) {
 			const r = f.getBoundingClientRect();
-			const x = r.left + r.width / 2;
-			const y = r.top + r.height / 2;
-			const top = document.elementFromPoint(x, y);
+			if (r.width <= 1 || r.height <= 1) continue;
+			const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
 			const cut = r.left < -0.5 || r.top < -0.5 || r.right > W + 0.5 || r.bottom > H + 0.5;
 			if (cut || !top || !(f === top || f.contains(top) || top.contains(f)))
-				hits.push(`${(f.textContent ?? '').trim() || f.nodeName} ${cut ? 'cut' : `under ${top?.nodeName}`}`);
+				hits.push(`${f.className || f.nodeName} ${cut ? 'cut' : `under ${top?.nodeName}`}`);
 		}
-		const said = (here?.textContent ?? '').match(/(\d+) here/);
-		const addr = document.querySelector('[data-join-card] .name');
+		const said = (cnt?.textContent ?? '').match(/(\d+)/);
+		const qr = document.querySelector('[data-tv-between] [data-box="vis"] svg.qr path');
 		return {
 			count: said ? Number(said[1]) : 0,
-			faces: faces.length,
+			lines: cnt ? cnt.getClientRects().length : 0,
 			hits,
 			docOverflow: document.documentElement.scrollWidth - window.innerWidth,
-			addr: addr
-				? {
-						text: addr.textContent,
-						scrollW: addr.scrollWidth,
-						clientW: addr.clientWidth,
-						lines: addr.getClientRects().length
-					}
-				: null
+			qr: !!qr?.getAttribute('d')
 		};
-	}, SEL.tvWhosHere);
+	});
 }
 
-test("CLAIM 6 the lobby shows everyone in Who's here uncovered, and its join address never breaks mid-token", async ({
+test('CLAIM 6 Between counts everyone in the header, uncut, and draws the join QR at a long LAN address', async ({
 	world
 }) => {
 	const tv = await world.openTv();
@@ -94,7 +83,7 @@ test("CLAIM 6 the lobby shows everyone in Who's here uncovered, and its join add
 
 	const rosters: Roster[] = [];
 	let joined = 0;
-	let addrChecked = false;
+	let qrDrawn = false;
 	try {
 		for (const count of [6, 10, 12, 13]) {
 			if (joined < count) {
@@ -113,23 +102,14 @@ test("CLAIM 6 the lobby shows everyone in Who's here uncovered, and its join add
 			const r = await readLobby(tv);
 			expect
 				.soft(
-					r.count >= count && r.faces > 0 && r.hits.length === 0 && r.docOverflow <= 0,
-					`CLAIM 6 lobby at >=${count} guests shows everyone uncovered: count=${r.count} (>= ${count}) ` +
-						`faces=${r.faces} hits=${JSON.stringify(r.hits)} docOverflow=${r.docOverflow}`
+					r.count >= count && r.lines === 1 && r.hits.length === 0 && r.docOverflow <= 0,
+					`CLAIM 6 Between at >=${count} guests counts everyone, uncut: count=${r.count} (>= ${count}) ` +
+						`lines=${r.lines} hits=${JSON.stringify(r.hits)} docOverflow=${r.docOverflow}`
 				)
 				.toBe(true);
-			if (!addrChecked && r.addr) {
-				addrChecked = true;
-				expect
-					.soft(
-						r.addr.text?.includes('192.168.1.20') && r.addr.scrollW <= r.addr.clientW + 1 && r.addr.lines <= 1,
-						`CLAIM 6 the join address fits one line, no mid-token break: "${r.addr.text}" ` +
-							`scrollW=${r.addr.scrollW} clientW=${r.addr.clientW} lines=${r.addr.lines}`
-					)
-					.toBe(true);
-			}
+			if (r.qr) qrDrawn = true;
 		}
-		expect.soft(addrChecked, 'CLAIM 6 the join address was measured: the warmup join card never showed').toBe(true);
+		expect.soft(qrDrawn, 'CLAIM 6 the join QR was drawn for the long LAN address').toBe(true);
 	} finally {
 		for (const roster of rosters) await roster.release();
 	}

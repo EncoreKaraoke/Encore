@@ -29,12 +29,11 @@ import { openLine, queueReady } from '../../world/actors';
 import { en } from '$lib/copy/en';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
-import { t } from '$lib/copy/en-tv';
 
 // The TV frames are the new TV's (`/tv?ui=next`); the flag leaves the phone and join frames as they were.
 
 /** The new TV's idle screens. */
-const TV = { attract: '[data-screen="T-01"] .attract', lobby: '[data-screen="T-02"] .lobby' } as const;
+const TV = { attract: '[data-screen="T-01"] .attract', lobby: '[data-screen="T-02"] [data-tv-between]' } as const;
 
 interface Viewport {
 	width: number;
@@ -77,7 +76,7 @@ const PHONE: Viewport = { width: 390, height: 844 };
 
 /**
  * Keep the room in warm-up. On auto, the phase clock's 10 s tick moves it to the wall clock's phase, and between 22:00
- * and 06:00 that is peak or late: the new TV then shows T-09 and a lobby without its join card, by the hour of the run.
+ * and 06:00 that is peak or late: the new TV then shows T-09 or Last call, by the hour of the run.
  * Phases by hand (C-07) stop the clock. A room write, so it takes a joined phone.
  */
 async function holdWarmup(phone: Page): Promise<void> {
@@ -163,12 +162,13 @@ const FRAMES: Frame[] = [
 			// so the phone is what moves the screen off attract.
 			await holdWarmup(await world.openPhone('Maya'));
 			await expect(page.locator(TV.lobby)).toBeVisible();
-			await expect(page.locator(`${TV.lobby} .here-row`)).toContainText('Maya');
+			// Between (#6052) names no one until someone is up: "Who's next?" beside the QR.
+			await expect(page.locator(TV.lobby)).toHaveAttribute('data-phase', 'empty');
 		}
 	},
 	{
 		name: 'tv-lobby-join-qr',
-		what: 'the same lobby once a party address IS set: the QR and the typed address beside it name the LAN address',
+		what: 'the same Between once a party address IS set: the QR names the LAN address',
 		surface: 'tv',
 		setup: async (page, world) => {
 			const phone = await world.openPhone('Maya');
@@ -179,10 +179,8 @@ const FRAMES: Frame[] = [
 			await world.becomeHost(phone);
 			const put = await phone.request.put('/api/admin/network', { data: { joinOrigin: 'http://192.168.7.42:3000' } });
 			expect(put.ok()).toBe(true);
-			await expect(page.locator(`${TV.lobby} [data-join-card]`)).toContainText(t.tv.t02.joinAt('192.168.7.42:3000'), {
-				timeout: 15_000
-			});
-			await expect(page.locator(`${TV.lobby} [data-join-card] svg`).first()).toBeVisible();
+			// Between (#6052) types no address: the QR in its vis box carries it, drawn once the address is set.
+			await expect(page.locator(`${TV.lobby} [data-box="vis"] svg.qr`)).toBeVisible({ timeout: 15_000 });
 		}
 	}
 	// The machine scope's frames (settings-server, settings-advanced) went with /settings/server (#2177); A-09 and

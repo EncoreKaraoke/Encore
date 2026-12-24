@@ -19,7 +19,6 @@ import { captureMotion, type MotionScenario } from '../../world/motion';
 import type { RealtimeReport } from '../../world/motion-realtime';
 import { rawReact } from '../../world/reactions';
 import { DEMO_LIBRARY } from '../../world/seed';
-import { seedGrabs } from '../../world/grabs';
 import { sendPlayerCommand, serverPlayback, stageClear } from '../probe/audio-probe-support';
 import { join } from 'node:path';
 import { en } from '$lib/copy/en';
@@ -58,8 +57,6 @@ const LIBRARY: Record<string, typeof DEMO_LIBRARY> = {
 };
 /** Rows whose phones join without pressing Start the party, so the TV stays on T-01 (attract). */
 const UNSTARTED = new Set(['tv-attract-join']);
-/** Rows that seed Up for grabs (`seedGrabs`), whose past party's plays must outlive core's restart. */
-const KEPT = new Set(['tv-lobby-rotate']);
 
 /** How long a fan's reaction bucket takes to refill after a burst (the reaction probe's wait), so every run's burst
  *  sends as many as the first one did. */
@@ -850,7 +847,6 @@ const SCENARIOS: Record<string, Make> = {
 	'tv-words-only': tvLayout('words'),
 	'tv-up-next': tvLayout('board'),
 	'tv-featured-crate': tvFeaturedCrate(),
-	'tv-lobby-rotate': tvLobbyRotate(),
 	'tv-song-being-made': tvSongBeingMade(),
 	'tv-finale': tvFinale(),
 	'tv-lyrics-fix': (browser, world, cleanup) => {
@@ -1160,63 +1156,6 @@ function tvFeaturedCrate(): Make {
 	};
 }
 
-/** The room's TV on an empty T-02 as its Rotator ticks (TVS-26, #5006): Up for grabs gives way to "the newest person
- *  in", the old card fading out over `sheet` as the new one fades in, a crossfade on one slot; reduced motion swaps.
- *  Two phones are here, so the ticker has its fact; the clock's own tick is the trigger, so a run waits up to 13 s. */
-function tvLobbyRotate(): Make {
-	return (browser, world, cleanup) => {
-		let host: Page | undefined;
-		const SLOT = `${SCENE}[data-screen="T-02"] [data-rotator="a"]`;
-		const SHOWN = `${SLOT} > .child:not([data-leaving])`;
-		return {
-			name: 'tv-lobby-rotate',
-			what: 'New TV 1920x1080 on an empty T-02: the Rotator ticks from Up for grabs to the newest person in, the old card fading out as the new one fades in (sheet, 420 ms)',
-			stepMs: 33,
-			scale: 0.5,
-			columns: 5,
-			startTimeoutMs: 1_500,
-			open: async (opts) => {
-				if (!host) {
-					await seedGrabs(world);
-					host = await world.openPhone('Host');
-					await world.becomeHost(host);
-					expect((await host.request.put('/api/room/phase', { data: { mode: 'manual' } })).ok()).toBe(true);
-					await world.openPhone('Maya');
-				}
-				const ctx = await browser.newContext({
-					...opts,
-					viewport: { width: 1920, height: 1080 },
-					baseURL: world.baseURL
-				});
-				cleanup(() => ctx.close());
-				await ctx.addCookies([world.tvCookie]);
-				const page = await openNewTv(ctx, world);
-				await expect(page.locator(SHOWN)).toBeVisible({ timeout: 20_000 });
-				await page.evaluate(() => document.fonts.ready.then(() => true));
-				// The right column's fit pass folds the ideas to what fits once the fonts are in; the trigger's change
-				// must be the clock's tick, not that fold.
-				await page.waitForTimeout(1_000);
-				return page;
-			},
-			trigger: async (page) => {
-				const shown = () => page.locator(SHOWN).textContent();
-				const was = await shown();
-				await expect.poll(shown, { timeout: 15_000, intervals: [50] }).not.toBe(was);
-			},
-			subject: SLOT,
-			only: `${SLOT}, ${SLOT} *`,
-			observe: (page) =>
-				page.evaluate(
-					([slot, shown]) => ({
-						children: document.querySelectorAll(`${slot} > .child`).length,
-						shown: (document.querySelector(shown) as HTMLElement | null)?.innerText ?? null
-					}),
-					[SLOT, SHOWN] as const
-				)
-		};
-	};
-}
-
 /** T-05 on the room's real path: Ana's pick of a song not made yet is the first turn, so the lobby powers down and
  *  T-05 flickers on with her steps. A demo track is a file, so there is no fetch step, and the worker takes its vocals
  *  out for minutes: every run shows Working, with its spinner, then Next. Each run takes her turn off first, which puts
@@ -1370,7 +1309,6 @@ function register(name: string, make: Make) {
 		// The tuple form: Playwright reads any array whose second item is an object as `[value, options]`.
 		if (LIBRARY[name]) test.use({ demoLibrary: [LIBRARY[name], { scope: 'test' }] });
 		if (UNSTARTED.has(name)) test.use({ startParty: false });
-		if (KEPT.has(name)) test.use({ coreEnv: { ENCORE_EPHEMERAL: '0' } });
 		test(`motion ${name}`, async ({ browser, world }, testInfo) => {
 			test.setTimeout(180_000);
 			const cleanups: (() => Promise<unknown>)[] = [];

@@ -68,10 +68,10 @@ test('a TV opened at localhost advertises the home-network address, and A-14 off
 	const host = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 } });
 	const phone = await host.newPage();
 	await world.joinAs(phone, 'Host');
-	// Somebody joined, so the TV shows its lobby, whose warm-up join card names the address too.
-	const { ctx: lobby, tv } = await openNextTv(browser, world, origin);
-	const lobbyScreen = tv.locator('[data-screen="T-02"]');
-	await expect(lobbyScreen).toContainText(t.tv.t02.joinAt(lan));
+	// Somebody joined, so the TV shows Between, whose QR (#6052: no typed address) encodes the address too.
+	const { ctx: lobby, tv, frames } = await openNextTv(browser, world, origin);
+	await expect(tv.locator('[data-screen="T-02"] [data-box="vis"] svg.qr')).toBeVisible({ timeout: 15_000 });
+	await expect.poll(() => frames.join('')).toContain(`"joinUrl":"http://${lan}/join/${world.code}"`);
 	await shot(tv, 'tv-lobby-1920');
 
 	// Only the admin picks the join address, on A-14 (This machine's Joining went there with #2177).
@@ -90,15 +90,17 @@ test('a TV opened at localhost advertises the home-network address, and A-14 off
 	await shot(phone, 'admin-network-320');
 	await phone.setViewportSize({ width: 390, height: 844 });
 
-	// One tap saves it, and the TV's join card follows.
+	// One tap saves it, and the TV's QR follows.
 	await use21.click();
 	await expect(use21).toBeChecked();
 	await expect
 		.poll(async () => {
+			frames.length = 0;
 			await tv.goto(`/tv?ui=next&room=${world.code}`);
-			return lobbyScreen.innerText();
+			await tv.locator('[data-screen="T-02"]').waitFor();
+			return frames.join('');
 		})
-		.toContain(t.tv.t02.joinAt(`192.168.1.21:${port}`));
+		.toContain(`"joinUrl":"http://192.168.1.21:${port}/join/${world.code}"`);
 	await lobby.close();
 	await host.close();
 });

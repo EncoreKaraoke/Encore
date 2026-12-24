@@ -3,7 +3,7 @@
 import type { TvSnapshot } from '$lib/contract';
 import { mountOff, warmOnce } from '../warm';
 import TvQr from '../qr/TvQr.svelte';
-import T02Lobby from './T02Lobby.svelte';
+import T02Between from '../screens/T02Between.svelte';
 import WhosHere from './WhosHere.svelte';
 import LineCard from './LineCard.svelte';
 import IdeaCard from './IdeaCard.svelte';
@@ -21,6 +21,6 @@ export function warmLobby(tv: TvSnapshot): () => void {
 			mountOff(IdeaCard, { song, sign: 'pink' });
 			mountOff(IdeaCard, { song, sign: 'pink', add: true });
 		},
-		() => mountOff(T02Lobby, { tv })
+		() => mountOff(T02Between, { tv })
 	]);
 }

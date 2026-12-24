@@ -54,7 +54,9 @@ export function screenOf(tv: TvSnapshot, local: TvLocal): TvScreenId {
 	// A paused song is still mid-song (T-04 §5, #5361).
 	const onStage = tv.now?.state === 'playing' || tv.now?.state === 'paused' || tv.now?.state === 'instrumental';
 	const singing = onStage && !local.ended && tv.screen.role === 'main' && !tv.screen.copy;
-	if (local.offlineMs > OFFLINE_SCREEN_MS && !singing) return 'T-16';
+	// Next-gen tv.md §1 (#6052): offline Between keeps its screen, with the header's Reconnecting and the stage dim.
+	const between = BY_SCENE[tv.scene] === 'T-02' && tv.screen.role === 'main' && tv.screen.status === 'ok';
+	if (local.offlineMs > OFFLINE_SCREEN_MS && !singing && !between) return 'T-16';
 	if (tv.screen.status !== 'ok') return 'T-15';
 	// The finale plays no sound, so a TV reloaded on it shows the reel, not Tap for sound (#5361 nit 11).
 	if (local.audio === 'blocked' && tv.scene !== 'finale' && tv.screen.role === 'main' && !tv.screen.copy) return 'T-07';

@@ -1,18 +1,17 @@
 // THE TV'S IDLE SCREENS (#1427), on the new TV: T-01 attract, T-02 the lobby, and T-05 while a song is made. Each
 // fact said once, top to bottom in order, and the host's notice about an unroutable address never on them. Each frame
 // is written BEFORE its checks, so a failing run still leaves its frames.
-// Dropped from the old TV's version: the single centred column. T-01 puts the QR beside its copy and T-02 is two
-// columns, so the order is checked within a column; probe/tv-lobby-fits holds how T-02 fits. The making wait is T-05
+// Dropped from the old TV's version: the single centred column. T-01 puts the QR beside its copy and T-02 (Between)
+// puts it beside the stage, so the order is checked within a column; probe/tv-lobby-fits holds how T-02 fits. The making wait is T-05
 // on the new TV, not a line in the lobby, so that test now reads T-05.
 import { test, expect, type World } from '../../world/fixtures';
+import { TEST_LAN } from '../../world/core';
 import { startFakeWorker } from '../../world/workers';
 import { openBrowseFromHome } from '../../world/actors';
 import { SEL } from '../../world/selectors';
-import { seedGrabs } from '../../world/grabs';
 import { t } from '$lib/copy/en-tv-screens';
 import type { Page, TestInfo } from '@playwright/test';
 
-test.use({ coreEnv: { ENCORE_EPHEMERAL: '0' } });
 test.setTimeout(180_000);
 
 const SIZES = [
@@ -66,7 +65,8 @@ async function pin(tv: Page, testInfo: TestInfo, name: string, column: string[],
 	}
 }
 
-const address = (world: World) => new URL(world.baseURL).host;
+/** The address the TV advertises: the world's hermetic home network (`TEST_LAN`), never the 127.0.0.1 core binds. */
+const address = (world: World) => `${TEST_LAN}:${new URL(world.baseURL).port}`;
 
 /** Warm-up for the whole test: on auto, the phase clock's 10 s tick moves the room to the wall clock's phase, which
  *  between 22:00 and 06:00 is peak or late, and T-02 then looks different by the hour of the run. */
@@ -93,59 +93,21 @@ test('attract: the phrase, then the address, then the code, each once', async ({
 	);
 });
 
-test('the lobby with nobody picking, on a box with nothing to offer', async ({ world }, testInfo) => {
+// Between (#6052): the header, then "Who's next?", with no roster, no ideas and no typed address (probe/up-for-grabs
+// holds that the songs stay off it).
+test('Between with nobody picking: the header, then "Who\'s next?", said once', async ({ world }, testInfo) => {
 	const tv = await world.openTv();
 	await holdWarmup(await world.openPhone('Maya'));
 	await onScreen(tv, 'T-02');
-	await expect(tv.locator('.lobby[data-empty]')).toBeVisible();
-	await expect(tv.locator('.lobby [data-idea]')).toHaveCount(0);
+	await expect(tv.locator('[data-tv-between]')).toHaveAttribute('data-phase', 'empty');
 	await pin(
 		tv,
 		testInfo,
 		'tv-lobby-empty',
-		['.lobby [data-col=left] > :first-child', '.lobby .name.sub'],
-		[t.tv.t02.micFree, address(world), t.tv.code(world.code), 'Maya']
+		['[data-tv-header]', '[data-tv-between] [data-box="name"]'],
+		[t.tv.between.whosNext]
 	);
-	// Nothing to offer is no Up for grabs section at all, heading included.
-	await expect(tv.locator('.lobby h2.heading')).toHaveCount(0);
-	await pin(tv, testInfo, 'tv-lobby-empty-right', ['.lobby [data-join-card]'], []);
-});
-
-test('the lobby with Up for grabs, and with the switch off', async ({ world }, testInfo) => {
-	await seedGrabs(world);
-	const tv = await world.openTv();
-	const host = await world.openPhone('Host');
-	await world.becomeHost(host);
-	await holdWarmup(host);
-	await onScreen(tv, 'T-02');
-	await expect(tv.locator('.lobby [data-idea]')).toHaveCount(3, { timeout: 15_000 });
-	await pin(
-		tv,
-		testInfo,
-		'tv-lobby-up-for-grabs',
-		['.lobby [data-join-card]', '.lobby h2.heading'],
-		[t.tv.t02.upForGrabs, 'Song 1', address(world), t.tv.code(world.code)]
-	);
-
-	expect((await host.request.put('/api/room/settings', { data: { patch: { upForGrabs: false } } })).ok()).toBe(true);
-	await expect(tv.locator('.lobby [data-idea]')).toHaveCount(0, { timeout: 10_000 });
-	await expect(tv.locator('.lobby h2.heading')).toHaveCount(0);
-	await pin(
-		tv,
-		testInfo,
-		'tv-lobby-up-for-grabs-off',
-		['.lobby [data-join-card]'],
-		[address(world), t.tv.code(world.code)]
-	);
-});
-
-// A box with nothing made has no songs to offer, so T-02 shows no Up for grabs heading over nothing (#3196).
-test('with no songs to offer, T-02 shows no bare Up for grabs heading', async ({ world }) => {
-	const tv = await world.openTv();
-	await holdWarmup(await world.openPhone('Maya'));
-	await onScreen(tv, 'T-02');
-	await expect(tv.locator('.lobby [data-idea]')).toHaveCount(0);
-	await expect(tv.locator('.lobby h2.heading')).toHaveCount(0);
+	expect(await tv.locator(ROOT).innerText(), 'Between names no one').not.toContain('Maya');
 });
 
 test('while a song is made: T-05 says the wait once, for the singer it is for', async ({ world }, testInfo) => {
