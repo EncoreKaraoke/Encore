@@ -1,11 +1,12 @@
 <!-- C3 Shelf (02 C3): a heading with See all and an optional ⋯, an optional caption tag, and the page's only sideways
-  scroller (C-SHELF-02). On wide, one row of the same cards; See all has the rest. -->
+  scroller (C-SHELF-02). On wide, one row of the same cards; See all has the rest. On the canvas, EncRail. -->
 <script lang="ts">
 	import type { Component, Snippet } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import type { ShelfId } from '$lib/contract';
 	import type { SongId, SongView } from '$lib/party/types';
 	import Tag from '../tag/Tag.svelte';
+	import EncRail from '../rail/EncRail.svelte';
 
 	interface ShelfProps {
 		id: ShelfId;
@@ -17,7 +18,8 @@
 		menu?: Snippet;
 		/** What ⋯ opens, inline under the heading and its tag (H-10 §3: not a popover). */
 		panel?: Snippet;
-		layout: 'rail' | 'grid-one-row';
+		/** `enc-rail`: the next-gen rail (EncRail), as the canvas shows a shelf (AT-W-20); every song, repeats too. */
+		layout: 'rail' | 'grid-one-row' | 'enc-rail';
 		/** One song's C2 tile; the screen passes its own added / mine state and handlers. */
 		card: Snippet<[SongView]>;
 		/** Ids an earlier shelf on the page showed: hidden at ≥ 64em only (C-SHELF-03). */
@@ -55,7 +57,7 @@
 	const shown = $derived.by(() => {
 		let n = 0;
 		return items.map(({ dup }) => {
-			if (dup && wide.current) return false;
+			if (dup && wide.current && layout !== 'enc-rail') return false;
 			return n++ < cols;
 		});
 	});
@@ -80,26 +82,32 @@
 			</div>
 		{/if}
 		{@render panel?.()}
-		<!-- Keyboard focus alone leaves a card the rail half shows where it is (#4565): bring the whole card in, to its
-		  own snap point, since the snap pulls a "nearest" scroll back. Not on a tap, so the rail never moves under a
-		  finger. -->
-		<ul
-			class="rail"
-			role="list"
-			data-layout={layout}
-			bind:this={list}
-			onfocusin={(e) => {
-				const li = (e.target as Element).closest('li');
-				if (!li || !list || !(e.target as Element).matches(':focus-visible')) return;
-				const r = li.getBoundingClientRect();
-				const box = list.getBoundingClientRect();
-				if (r.left < box.left || r.right > box.right) li.scrollIntoView({ block: 'nearest', inline: 'start' });
-			}}
-		>
-			{#each items as item, i (`${item.song.id}:${i}`)}
-				<li hidden={!shown[i]} data-dup={item.dup || undefined}>{@render card(item.song)}</li>
-			{/each}
-		</ul>
+		{#if layout === 'enc-rail'}
+			<EncRail items={items.map((it, i) => ({ ...it, i }))} key={(it) => `${it.song.id}:${it.i}`}>
+				{#snippet tile(it)}{@render card(it.song)}{/snippet}
+			</EncRail>
+		{:else}
+			<!-- Keyboard focus alone leaves a card the rail half shows where it is (#4565): bring the whole card in, to its
+			  own snap point, since the snap pulls a "nearest" scroll back. Not on a tap, so the rail never moves under a
+			  finger. -->
+			<ul
+				class="rail"
+				role="list"
+				data-layout={layout}
+				bind:this={list}
+				onfocusin={(e) => {
+					const li = (e.target as Element).closest('li');
+					if (!li || !list || !(e.target as Element).matches(':focus-visible')) return;
+					const r = li.getBoundingClientRect();
+					const box = list.getBoundingClientRect();
+					if (r.left < box.left || r.right > box.right) li.scrollIntoView({ block: 'nearest', inline: 'start' });
+				}}
+			>
+				{#each items as item, i (`${item.song.id}:${i}`)}
+					<li hidden={!shown[i]} data-dup={item.dup || undefined}>{@render card(item.song)}</li>
+				{/each}
+			</ul>
+		{/if}
 	</section>
 {/if}
 

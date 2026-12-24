@@ -6,7 +6,8 @@
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
-	import { openRoomSheet } from '$lib/client/shell/history.svelte';
+	import { page } from '$app/state';
+	import { openRoomSheet, openSheet } from '$lib/client/shell/history.svelte';
 	import SearchField from '$lib/components/enc/search/SearchField.svelte';
 	import Avatar from '$lib/components/enc/avatar/Avatar.svelte';
 	import Star from '$lib/components/enc/icons/Star.svelte';
@@ -14,6 +15,12 @@
 
 	const me = $derived(party.me ? party.personView(party.me.singerId) : null);
 	const here = $derived(party.here.length);
+
+	function surprise(e: MouseEvent): void {
+		if (page.route.id !== '/(client)' || e.metaKey || e.ctrlKey || e.shiftKey) return;
+		e.preventDefault();
+		if (page.state.sheet !== 'surprise') openSheet(resolve('/surprise'), 'surprise');
+	}
 </script>
 
 <div class="top" data-region="top-band">
@@ -28,7 +35,8 @@
 			ondoor={() => void goto(resolve('/search'))}
 		/>
 	</div>
-	<a class="surp" href={resolve('/surprise')} aria-label={t.surprise.label}>
+	<!-- AT-W-21: on Discover the pick opens in place on a shallow `/surprise`; elsewhere the link loads Discover with it. -->
+	<a class="surp" href={resolve('/surprise')} aria-label={t.surprise.label} onclick={surprise}>
 		<Star aria-hidden="true" /><span class="lbl">{t.surprise.label}</span>
 	</a>
 	<button type="button" class="room" aria-label={t.wide.roomLabel(here)} onclick={openRoomSheet}>
