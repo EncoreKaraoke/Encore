@@ -55,6 +55,7 @@
 	const place = $derived(model.place);
 	const held = $derived(model.held);
 	const holder = $derived(model.holder);
+	const full = $derived(model.full);
 	const load = (asked: string) => model.load(asked);
 
 	// S-04: the sheet rises once its detail is in, or after 300 ms with its loading row, so a quick detail opens it at its
@@ -75,7 +76,7 @@
 		moreBtn?.focus();
 	}
 
-	/** Sing with: asks to join their turn (`duet.ask`), and the sheet closes on it. */
+	/** Sing with: asks to join their turn (`duet.ask`), and the sheet closes on it; their yes or no comes as a toast. */
 	function ask(): void {
 		if (model.ask()) onclose();
 	}
@@ -213,6 +214,7 @@
 				><Plus aria-hidden="true" />{t.song.addLabel}</Button
 			>
 		{/if}
+		{#if full && primary === 'add'}<p class="full" data-box-line="storage">{t.box.storage.phone}</p>{/if}
 		{#if song}
 			<!-- §3's twin row: G-15's Save to playlist ("Saved" once it is in one of your lists, D-36's savedIn), and G-28's
 			  Sing together, which takes the sheet's place, for a song you could add. At last call with a turn already
@@ -244,6 +246,8 @@
 					>
 				{/if}
 			</div>
+			<!-- At last call Add anyway sits in the twin row, so the line goes under it there. -->
+			{#if full && primary === 'late'}<p class="full" data-box-line="storage">{t.box.storage.phone}</p>{/if}
 		{/if}
 	{/snippet}
 </ResponsiveSheet>
@@ -310,6 +314,13 @@
 		color: var(--enc-color-text-primary);
 		font-family: var(--enc-font-family-sign);
 		font-size: var(--enc-font-size-phone-label);
+	}
+	/* #6174's box line: plain secondary text, no plate, icon or alarm colour. */
+	.full {
+		margin: 0;
+		color: var(--enc-color-text-secondary);
+		font-size: var(--enc-font-size-phone-small);
+		text-wrap: pretty;
 	}
 	/* The prototype's `.menu` in the body, pushed to the right edge under ⋯ (`margin-left: auto`). */
 	.menu {

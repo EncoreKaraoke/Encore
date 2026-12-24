@@ -42,7 +42,7 @@ test('AT-SR-07: a result pushes the Song page in Search: Add to the line, its pl
 	// Go to the artist is there for a song with one; the seeded demo tracks may have none.
 	const artist = (await p.locator('.head p').count()) ? await p.locator('.head p').innerText() : '';
 	await expect(p.locator('[data-region="song-page-actions"] button')).toHaveText([
-		en.song.page.save,
+		en.turn.yours.save,
 		en.duet.who.label,
 		...(artist ? [en.song.page.artist(artist)] : []),
 		en.song.page.report
@@ -82,7 +82,7 @@ test('ENC-NGSR-003: Save to a playlist and Sing it with someone open their sheet
 	test.setTimeout(180_000);
 	const { worker, sam } = await room(world);
 	const url = sam.url();
-	await sam.locator(PAGE).getByRole('button', { name: en.song.page.save }).click();
+	await sam.locator(PAGE).getByRole('button', { name: en.turn.yours.save }).click();
 	await expect(sam.getByRole('dialog', { name: en.song.saveTo })).toBeVisible();
 	await sam.goBack();
 	await expect(sam.getByRole('dialog', { name: en.song.saveTo })).toHaveCount(0);

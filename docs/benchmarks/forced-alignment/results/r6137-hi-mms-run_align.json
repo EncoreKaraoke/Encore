@@ -1,0 +1,239 @@
+{
+ "meta": {
+  "level": "run_align",
+  "model": "MMS_FA",
+  "model_identity": {
+   "hi": "7345703a67e86f3e"
+  },
+  "device": "cpu",
+  "language": "hi",
+  "seed": 0,
+  "wrong_k": 10,
+  "tfr_audio": "youtube",
+  "target": "stem",
+  "align_config": {},
+  "units": "roman",
+  "corpus": "nonlatin",
+  "modes": [
+   "truth"
+  ],
+  "songs": [
+   "amll-hi-apnabanale"
+  ],
+  "accuracy_excluded": {},
+  "bench_root": "/b",
+  "git": {
+   "head": null,
+   "dirty": null
+  },
+  "harness": "1f0414b0b05fd1e0",
+  "code": "0e4771ec7f845398",
+  "row_codes": [
+   "0e4771ec7f845398"
+  ],
+  "emissions": {
+   "disk": 1
+  },
+  "started": "2026-12-23T22:58:16",
+  "seconds": 20.3,
+  "mode_seconds": {
+   "truth": 20.3
+  },
+  "asr": "off",
+  "sync_mode": "forced",
+  "detector": "off",
+  "romanize": "off"
+ },
+ "summary": {
+  "truth": {
+   "nonlatin": {
+    "lines": {
+     "cases": 1,
+     "published": 1,
+     "line_sync": 0,
+     "refused": 0,
+     "error": 0,
+     "truth_lines": 36,
+     "in_text": 36,
+     "missing": 0,
+     "unsung": 0,
+     "scored": 36,
+     "gross": 0,
+     "band": 2,
+     "w500": 34,
+     "w1000": 36,
+     "high": 34,
+     "high_bad": 0,
+     "high_gross": 0,
+     "w500_pct": 94.44,
+     "w1000_pct": 100.0,
+     "w500_text_pct": 94.44,
+     "w1000_text_pct": 100.0,
+     "bias_ms": 90.0,
+     "mad_ms": 65.0,
+     "zero_gross_songs": 1,
+     "pairing_disagreements": 0,
+     "text_paired": 0
+    },
+    "words": null,
+    "syllables": null,
+    "highlight": null,
+    "highlight_wiped": null,
+    "policy": {
+     "attempts": 1,
+     "retried": 0,
+     "retimes": {},
+     "mix_published": 0,
+     "changed_vs_first": 0,
+     "asr_requested": 0,
+     "asr_published": 0,
+     "no_lyrics": 0
+    },
+    "ci": {
+     "pm500": [
+      94.44,
+      94.44
+     ],
+     "text_pm500": [
+      94.44,
+      94.44
+     ],
+     "gross": [
+      0.0,
+      0.0
+     ],
+     "word_pm300": null,
+     "word_pco300": null,
+     "highlight": null
+    }
+   },
+   "scored": {
+    "lines": {
+     "cases": 1,
+     "published": 1,
+     "line_sync": 0,
+     "refused": 0,
+     "error": 0,
+     "truth_lines": 36,
+     "in_text": 36,
+     "missing": 0,
+     "unsung": 0,
+     "scored": 36,
+     "gross": 0,
+     "band": 2,
+     "w500": 34,
+     "w1000": 36,
+     "high": 34,
+     "high_bad": 0,
+     "high_gross": 0,
+     "w500_pct": 94.44,
+     "w1000_pct": 100.0,
+     "w500_text_pct": 94.44,
+     "w1000_text_pct": 100.0,
+     "bias_ms": 90.0,
+     "mad_ms": 65.0,
+     "zero_gross_songs": 1,
+     "pairing_disagreements": 0,
+     "text_paired": 0
+    },
+    "words": null,
+    "syllables": null,
+    "highlight": null,
+    "highlight_wiped": null,
+    "policy": {
+     "attempts": 1,
+     "retried": 0,
+     "retimes": {},
+     "mix_published": 0,
+     "changed_vs_first": 0,
+     "asr_requested": 0,
+     "asr_published": 0,
+     "no_lyrics": 0
+    },
+    "ci": {
+     "pm500": [
+      94.44,
+      94.44
+     ],
+     "text_pm500": [
+      94.44,
+      94.44
+     ],
+     "gross": [
+      0.0,
+      0.0
+     ],
+     "word_pm300": null,
+     "word_pco300": null,
+     "highlight": null
+    }
+   },
+   "all": {
+    "lines": {
+     "cases": 1,
+     "published": 1,
+     "line_sync": 0,
+     "refused": 0,
+     "error": 0,
+     "truth_lines": 36,
+     "in_text": 36,
+     "missing": 0,
+     "unsung": 0,
+     "scored": 36,
+     "gross": 0,
+     "band": 2,
+     "w500": 34,
+     "w1000": 36,
+     "high": 34,
+     "high_bad": 0,
+     "high_gross": 0,
+     "w500_pct": 94.44,
+     "w1000_pct": 100.0,
+     "w500_text_pct": 94.44,
+     "w1000_text_pct": 100.0,
+     "bias_ms": 90.0,
+     "mad_ms": 65.0,
+     "zero_gross_songs": 1,
+     "pairing_disagreements": 0,
+     "text_paired": 0
+    },
+    "words": null,
+    "syllables": null,
+    "highlight": null,
+    "highlight_wiped": null,
+    "policy": {
+     "attempts": 1,
+     "retried": 0,
+     "retimes": {},
+     "mix_published": 0,
+     "changed_vs_first": 0,
+     "asr_requested": 0,
+     "asr_published": 0,
+     "no_lyrics": 0
+    },
+    "ci": {
+     "pm500": [
+      94.44,
+      94.44
+     ],
+     "text_pm500": [
+      94.44,
+      94.44
+     ],
+     "gross": [
+      0.0,
+      0.0
+     ],
+     "word_pm300": null,
+     "word_pco300": null,
+     "highlight": null
+    }
+   }
+  }
+ },
+ "songs": {
+  "truth": {
+   "amll-hi-apnabanale": {"group": "nonlatin", "cases": 1.0, "published": 1.0, "line_sync": 0.0, "refused": 0.0, "error": 0.0, "scored": 36.0, "missing": 0.0, "unsung": 0.0, "gross": 0.0, "band": 2.0, "bias_ms": 90.0, "mad_ms": 65.0, "pm500": 94.44, "pm1000": 100.0, "text_pm500": 94.44, "high_gross": 0.0, "mix_published": 0.0, "changed_vs_first": 0.0, "no_lyrics": 0.0, "coverage": 0.9839, "doc": "da1963c383d4de4d", "onsets": "9f1e4d36dcf8c329"}
+  }
+ }
+}

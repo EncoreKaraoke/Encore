@@ -155,13 +155,14 @@
 						><Plus aria-hidden="true" />{t.song.cantAdd}</Button
 					>
 				{/if}
+				{#if model.full}<p class="full" data-box-line="storage">{t.box.storage.phone}</p>{/if}
 			</div>
 			<div class="rows" data-region="song-page-actions">
 				<button
 					type="button"
 					class="row go"
 					aria-label={saved ? t.song.savedAria : undefined}
-					onclick={() => openSaveSheet(id)}>{saved ? t.state.saved : p.save}</button
+					onclick={() => openSaveSheet(id)}>{saved ? t.state.saved : t.turn.yours.save}</button
 				>
 				{#if !swapFor && primary === 'add' && !held}
 					<button type="button" class="row go" onclick={() => openDuetSheet(id, true)}>{t.duet.who.label}</button>
@@ -230,6 +231,15 @@
 		margin: 0;
 		text-align: center;
 		color: var(--enc-color-text-secondary);
+		text-wrap: pretty;
+	}
+	/* #6174's box line, as the sheet's: plain secondary text under the place line. */
+	.full {
+		order: 2;
+		margin: 0;
+		text-align: center;
+		color: var(--enc-color-text-secondary);
+		font-size: var(--enc-font-size-phone-small);
 		text-wrap: pretty;
 	}
 	.when b {

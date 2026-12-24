@@ -494,10 +494,14 @@ def test_the_latin_language_set_is_whisperxs_own_tables() -> None:
 @pytest.mark.skipif(importlib.util.find_spec("whisperx") is None, reason="whisperx is in the ml extra")
 def test_every_language_a_script_routes_to_has_a_bundle() -> None:
     """A script that routed to a language whisperx tables nothing for would decline the attempt where the
-    default bundle at least decodes the Latin letters — so there would be no reason to route at all."""
+    default bundle at least decodes the Latin letters — so there would be no reason to route at all. A
+    language whose `units.ROUTED` row names its own bundle (Thai on MMS_FA, #6137) needs no whisperx row."""
     from whisperx.alignment import DEFAULT_ALIGN_MODELS_HF, DEFAULT_ALIGN_MODELS_TORCH
 
-    tabled = set(DEFAULT_ALIGN_MODELS_TORCH) | set(DEFAULT_ALIGN_MODELS_HF)
+    from encore_worker.domain.lyrics import units
+
+    named = {code for code, row in units.ROUTED.items() if row.bundle != units.OWN_BUNDLE}
+    tabled = set(DEFAULT_ALIGN_MODELS_TORCH) | set(DEFAULT_ALIGN_MODELS_HF) | named
     missing = {code for codes in lang.SCRIPT_LANGUAGES.values() for code in codes if code not in tabled}
     assert not missing, f"no whisperx alignment model for {sorted(missing)}"
 

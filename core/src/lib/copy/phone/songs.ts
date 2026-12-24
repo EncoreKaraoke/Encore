@@ -69,10 +69,10 @@ export const song = {
 		sentTitle: 'Sent to the admin',
 		sentLead: "Thanks. It's on the admin's list."
 	},
-	// ── ENC-NGSR-003 · the pushed Song page (search.md `song`); Add is `search.row.add`, Sing `duet.who.label` ──
+	// ── ENC-NGSR-003 · the pushed Song page (search.md `song`); Add is `search.row.add`, Sing `duet.who.label`, Save
+	// `turn.yours.save` ──
 	page: {
 		meta: (len: string, sung?: number) => (sung ? `${len} · sung ${sung}× here` : len),
-		save: 'Save to a playlist',
 		artist: (name: string) => `Go to ${name}`,
 		report: 'Report a problem'
 	}

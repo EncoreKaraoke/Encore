@@ -134,10 +134,16 @@ export function openSongSheet(id: string, replace = false): void {
 }
 
 /** G-28: Sing together at `/duet/[mediaId]`, in the song sheet's place (one sheet at a time), so Back returns to the
- *  page beneath; `push` for the declined toast's Ask someone else, over whatever page is up. A cold mark carries over. */
-export function openDuetSheet(id: string, push = false): void {
+ *  page beneath; `push` for the declined toast's Ask someone else, over whatever page is up. A cold mark carries over.
+ *  `turn`: Your song's own turn, already in the line, which the ask goes on (ENC-NGNOW-005). */
+export function openDuetSheet(id: string, push = false, turn?: string): void {
 	const path = `/duet/${encodeURIComponent(id)}`;
-	const state = { sheet: 'duet', song: id, ...(!push && page.state.cold ? { cold: true } : {}) };
+	const state = {
+		sheet: 'duet',
+		song: id,
+		...(turn ? { turn } : {}),
+		...(!push && page.state.cold ? { cold: true } : {})
+	};
 	if (push) pushState(path, state);
 	else replaceState(path, state);
 }

@@ -12,7 +12,9 @@
 	});
 
 	const params = $derived(parseFrameParams(page.url.searchParams));
-	const loaded = $derived(load(params.section).then(buildSections));
+	// Keyed on the section alone, so a section's own navigation (NGF-003's push, its own query) keeps it mounted.
+	const section = $derived(params.section);
+	const loaded = $derived(load(section).then(buildSections));
 
 	/** The asked-for section's file, or every file when none is asked for or none claims it (a pending section). */
 	async function load(section: string | null): Promise<Record<string, SectionModule>> {

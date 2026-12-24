@@ -235,14 +235,8 @@
 		<!-- ENC-NGF-001: one shell or the other, by width. Crossing 64em swaps them and keeps the route, the party and
 		  the drawer's place (the effects above). -->
 		{#if wide}
-			<WideShell
-				tab={current}
-				inert={cantMakeOpen || singingUp}
-				partOf={partOf}
-				card={card}
-				line={line}
-				room={room}
-				deck={deck}>{@render children()}</WideShell
+			<WideShell tab={current} inert={cantMakeOpen || singingUp} partOf={partOf} card={card} room={room} deck={deck}
+				>{@render children()}</WideShell
 			>
 		{:else}
 			<PhoneShell
@@ -259,7 +253,7 @@
 			{#key songId}<songSheet.component id={songId} onclose={closeOverlay} />{/key}
 		{/if}
 		{#if duetSheet.component && duetId}
-			{#key duetId}<duetSheet.component id={duetId} onclose={closeOverlay} />{/key}
+			{#key duetId}<duetSheet.component id={duetId} turn={page.state.turn} onclose={closeOverlay} />{/key}
 		{/if}
 		{#if inviteSheet.component && invited}
 			{#key invited.turn}<inviteSheet.component id={invited.song} invite={invited.turn} onclose={closeOverlay} />{/key}

@@ -59,6 +59,8 @@
 		listName?: string;
 		/** Playlists and crates (C-ROW-10): art and words are one button, the song's sheet. */
 		onopen?: (id: string) => void;
+		/** ENC-NGNOW-005: your own row's title pushes Your song. */
+		songLink?: { href: string; label: string };
 		/** The song's own ⋯ items, before Move and Remove (G-13's Add to your songs). */
 		lead?: RowMenuItem[];
 		/** C-ROW-10: the song left the library; struck through, and ⋯ has only Remove. */
@@ -69,6 +71,10 @@
 		onsay?: (s: string) => void;
 		/** Everyone (#5675): the round marker the row would sit under at a place, for the grip's words. */
 		roundOf?: (at: number) => number | null;
+		/** The wide Line (ENC-NGW-005, r6 `.line .row`): no card or hairline, the names as words, ⠿ before ⋯. */
+		flat?: boolean;
+		/** Host mode on the wide Line (AT-W-17): the grip shows without a hover. */
+		gripShown?: boolean;
 	}
 	let {
 		turn,
@@ -91,10 +97,13 @@
 		lock = null,
 		listName,
 		onopen,
+		songLink,
 		lead = [],
 		gone = false,
 		me,
-		onsay
+		onsay,
+		flat = false,
+		gripShown = false
 	}: Props = $props();
 
 	const PEEK_KEY = 'enc-line-peek';
@@ -109,6 +118,7 @@
 	// H-06 §5: someone else's turn that is picking another song yields its place: no grip and no Play next (D-11).
 	const picking = $derived(tv?.status === 'picking' && !mine);
 	const heldLink = $derived(held && mine && !!onheld);
+	const link = $derived(songLink && !heldLink && !failed ? songLink : undefined);
 	const names = $derived(tv ? [tv.singer, tv.partner].filter((p) => p !== null).map((p) => p.firstName) : []);
 	const label = $derived(songOnly ? turn.song.title : w.rowLabel(turn.song.title, names.join(' + ')));
 	const yes = (c: Capability) => c === 'yes';
@@ -242,6 +252,8 @@
 <div class="wrap">
 	<div
 		class="row"
+		class:flat={flat}
+		class:shown={gripShown}
 		role="group"
 		class:mine={mine && !songOnly && context !== 'mine'}
 		class:plr={context === 'playlist'}
@@ -295,7 +307,15 @@
 			<span class="pl">{turn.place ?? ''}</span>
 		{/if}
 		{#if !songOnly}
-			<div class="tx">
+			<!-- ENC-NGNOW-005: your own row's words are one link to Your song, a full tap high; never round a button. -->
+			<svelte:element
+				this={link ? 'a' : 'div'}
+				class="tx"
+				class:link={link}
+				data-push={link ? '' : undefined}
+				href={link?.href}
+				aria-label={link?.label}
+			>
 				<b
 					>{turn.song.title}{#if tv?.forRoom}
 						<People role="img" aria-label={w.menuForRoom} class="room" data-for-room />{/if}</b
@@ -310,28 +330,31 @@
 					{/if}
 				{:else if tv}
 					<!-- #4141: each singer's bubble and name are one unit, so a duet wraps after its "+" (the prototype's
-					  `.lrow .who`), never between a bubble and its name. -->
-					<span class="who" class:duet={tv.partner}>
-						<span class="one">
-							<SingerBubble person={tv.singer} size="sm" />
-							<!-- R2-12: your own name says "You" beside your bubble, with no chip after it. -->
-							<span class="n" aria-hidden="true">{rowName(tv.singer, me, w.you)}</span>
-							{#if tv.partner}<span aria-hidden="true">+</span>{/if}
-						</span>
-						{#if tv.partner}
+					  `.lrow .who`), never between a bubble and its name. Flat, the names alone. -->
+					{#if flat}<span class="who" class:duet={tv.partner}
+							><span class="n">{rowName(tv.singer, me, w.you)}</span>{#if tv.partner}<span aria-hidden="true">+</span
+								><span class="n">{rowName(tv.partner, me, w.you)}</span>{/if}</span
+						>{:else}<span class="who" class:duet={tv.partner}>
 							<span class="one">
-								<SingerBubble person={tv.partner} size="sm" />
-								<span class="n" aria-hidden="true">{rowName(tv.partner, me, w.you)}</span>
+								<SingerBubble person={tv.singer} size="sm" />
+								<!-- R2-12: your own name says "You" beside your bubble, with no chip after it. -->
+								<span class="n" aria-hidden="true">{rowName(tv.singer, me, w.you)}</span>
+								{#if tv.partner}<span aria-hidden="true">+</span>{/if}
 							</span>
-						{/if}
-					</span>
+							{#if tv.partner}
+								<span class="one">
+									<SingerBubble person={tv.partner} size="sm" />
+									<span class="n" aria-hidden="true">{rowName(tv.partner, me, w.you)}</span>
+								</span>
+							{/if}
+						</span>{/if}
 					{#if picking}<span class="line2">{w.picking}</span>{:else if heldLink}<button
 							type="button"
 							class="line2 held"
 							onclick={onheld}>{w.heldLine}</button
 						>{:else if held}<span class="line2">{w.heldLine}</span>{/if}
 				{/if}
-			</div>
+			</svelte:element>
 		{/if}
 		{#if hasMenu || gripOn || gripSlot}
 			<div class="ctl">
@@ -456,6 +479,17 @@
 		border-color: var(--enc-color-border-strong);
 		background: var(--enc-color-surface-raised);
 	}
+	/* The wide Line (r6 `.line .row`): rows on the pane, only yours lit; ⠿ before ⋯, always shown. */
+	.row.flat {
+		border: 0;
+		background: transparent;
+	}
+	.row.flat.mine {
+		background: var(--enc-color-surface-pressed);
+	}
+	.flat .ctl {
+		flex-direction: row-reverse;
+	}
 	.row.drag {
 		z-index: 3;
 		background: var(--enc-color-surface-pressed);
@@ -493,6 +527,21 @@
 		display: block;
 		overflow-x: clip;
 		text-overflow: ellipsis;
+	}
+	/* ENC-NGNOW-005: your own row's words are the way to Your song, laid out exactly as the plain row's. The hit area
+	   is a centred pseudo-element at least a tap high, so the text never moves. */
+	.link {
+		position: relative;
+		color: inherit;
+		text-decoration: none;
+	}
+	.link::before {
+		content: '';
+		position: absolute;
+		inset-inline: 0;
+		top: 50%;
+		height: max(100%, var(--enc-size-tap));
+		transform: translateY(-50%);
 	}
 	/* A room song (D-12 `forRoom`): People after the title, in its line, so inline (Preflight makes an svg a block). */
 	.tx b :global(.room) {
@@ -609,6 +658,10 @@
 		font-weight: var(--enc-font-weight-semibold);
 		color: var(--enc-color-text-primary);
 	}
+	.flat .n {
+		font-weight: inherit;
+		color: inherit;
+	}
 	.ctl {
 		display: flex;
 		flex: none;
@@ -723,9 +776,9 @@
 		box-shadow: var(--enc-glow-sm);
 	}
 	/* C-ROW-05: wide with a mouse, the grip shows on hover and focus, still 44 px. A crate's rows keep it, as the
-	   prototype's crate editor (its handle has no hover rule). */
+	   prototype's crate editor (its handle has no hover rule), and so does the wide Line in host mode. */
 	@media (min-width: 64em) and (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
-		.row:not(.crate) .grip {
+		.row:not(.crate, .shown) .grip {
 			opacity: 0;
 			transition: opacity var(--enc-motion-duration-tap) var(--enc-motion-easing-out);
 		}

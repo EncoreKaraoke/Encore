@@ -46,6 +46,7 @@ const TITLES: Record<string, () => string> = {
 	'/(client)/you/nights': () => t.you.nights.title,
 	'/(client)/you/nights/[id]': () => t.you.night.title,
 	'/(client)/you/phone': () => t.you.phone.title,
+	'/(client)/you/song/[turnId]': () => t.turn.yours.title,
 	'/(moment)/ended': () => t.state.ended.title,
 	'/(moment)/join': () => t.join.code.label,
 	'/(moment)/join/[code]': () => t.join.name.label,

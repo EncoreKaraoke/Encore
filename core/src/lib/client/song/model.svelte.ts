@@ -11,7 +11,7 @@ import { playheadSec } from '$lib/playhead';
 import { SAVED_CHANGED } from '$lib/client/playlists/save';
 import { askableTurn } from '$lib/client/duet/duet';
 import { ops } from '$lib/client/shell/session';
-import { placeLine, previewOf, primaryOf } from './song';
+import { fullLineShown, placeLine, previewOf, primaryOf } from './song';
 import { songDetail } from './detail';
 
 export class SongModel {
@@ -99,6 +99,11 @@ export class SongModel {
 					party.now
 				)
 			: null
+	);
+	// #6174 (the TV's Between no longer says it, #6161): a song Add would make, while the box is nearly full. Sing with
+	// joins a turn already in the line, so it doesn't show there.
+	readonly full = $derived(
+		!!this.song && !this.held && !!this.primary && fullLineShown(this.song.state, this.primary, party.room?.boxWarnings)
 	);
 	readonly holder = $derived(
 		this.held ? (party.personView(this.held.singer.singerId)?.firstName ?? t.state.someone) : ''

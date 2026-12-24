@@ -151,13 +151,13 @@ def test_a_script_no_language_can_be_named_for_is_routed_by_the_SCRIPT(
 
 
 def test_a_script_routed_romanisation_reads_the_line_the_language_router_could_not() -> None:
-    """The same path through the REAL backend, which is what makes the routing worth having: a Thai line has
-    no `SCRIPT_LANGUAGES` entry, so before this it got no second script at all."""
+    """The same path through the REAL backend, which is what makes the routing worth having: a Lao line has
+    no `SCRIPT_LANGUAGES` entry (Thai had none until #6137), so before this it got no second script."""
     if find_spec("uroman") is None:
         pytest.skip("uroman is not installed: the `romanize` extra is optional by design")
-    thai = "กขคงจ"
-    assert language.detect([thai]).language == language.ENGLISH, "the fallback the router had to work around"
-    said = romanize.romanization_of(thai, romanize.build_romanizer("en", language.nonlatin_script([thai])))
+    lao = "ກຂຄງຈ"
+    assert language.detect([lao]).language == language.ENGLISH, "the fallback the router had to work around"
+    said = romanize.romanization_of(lao, romanize.build_romanizer("en", language.nonlatin_script([lao])))
     assert said is not None and said.isascii() and said.strip(), said
 
 

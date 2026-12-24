@@ -196,4 +196,59 @@ test.describe('Storage is low', () => {
 		});
 		await expect(tv.locator('[data-tv-root]')).toContainText('The box is nearly full', { timeout: 30_000 });
 	});
+
+	test('#6174: the song sheet says so under Add for a song the box would make, and the line clears once storage frees', async ({
+		world
+	}) => {
+		test.setTimeout(120_000);
+		await startFakeWorker(world);
+		const sam = await world.openPhone('Sam');
+		// Sam's own socket, passed through. Once `freed`, the server's storage warning is left out of what reaches the app,
+		// as when the box has room again; a reconnect brings the next snapshot.
+		let freed = false;
+		let toApp: { close: () => Promise<void> } | null = null;
+		const strip = (m: string | Buffer): string | Buffer => {
+			if (!freed || typeof m !== 'string') return m;
+			const f = JSON.parse(m) as { t: string; room?: { room?: { boxWarnings?: { key: string }[] } }; d?: unknown[] };
+			const keep = (ws: { key: string }[]) => ws.filter((w) => w.key !== 'storage');
+			if (f.t === 'snapshot' && f.room?.room?.boxWarnings) f.room.room.boxWarnings = keep(f.room.room.boxWarnings);
+			for (const d of f.t === 'delta' ? (f.d as { patch?: { boxWarnings?: { key: string }[] } }[]) : [])
+				if (d.patch?.boxWarnings) d.patch.boxWarnings = keep(d.patch.boxWarnings);
+			return JSON.stringify(f);
+		};
+		await sam.routeWebSocket(/\/ws/, (ws) => {
+			const server = ws.connectToServer();
+			toApp = { close: () => ws.close() };
+			server.onMessage((m) => ws.send(strip(m)));
+			// Its hello asks for a snapshot, not a catch-up, so the room is sent whole.
+			ws.onMessage((m) => server.send(freed && typeof m === 'string' && m.includes('"t":"hello"') ? fresh(m) : m));
+		});
+		const fresh = (m: string): string => {
+			const { epoch: _e, rev: _r, ...hello } = JSON.parse(m) as Record<string, unknown>;
+			return JSON.stringify(hello);
+		};
+		await sam.goto('/search?q=caroline');
+		await sam
+			.locator('button.open', { hasText: /caroline/i })
+			.first()
+			.click({ timeout: 15_000 });
+		// ENC-NGSR-003: on a phone, Search's row pushes the Song page, which carries the sheet's line.
+		const sheet = sam.locator('[data-region="push-page"]');
+		const line = sheet.locator('[data-box-line="storage"]');
+		await expect(line).toHaveText(en.box.storage.phone, { timeout: 30_000 });
+		// One line, under Add.
+		const add = sheet.getByRole('button', { name: en.search.row.add, exact: true });
+		await expect(line).toHaveCount(1);
+		// Polled, as the sheet may still be rising.
+		await expect
+			.poll(async () => {
+				const [a, l] = [await add.boundingBox(), await line.boundingBox()];
+				return !!a && !!l && l.y >= a.y + a.height;
+			})
+			.toBe(true);
+		freed = true;
+		await toApp!.close();
+		await expect(line).toHaveCount(0, { timeout: 30_000 });
+		await expect(sheet).toBeVisible();
+	});
 });

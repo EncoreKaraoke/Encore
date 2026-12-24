@@ -1,4 +1,6 @@
 // ENC-NGW-001: the wide canvas's own words (wide.md §5). Everything else on it is the phone's.
+import { plural } from '../format';
+
 export const wide = {
 	search: (name: string) => `What’ll you sing, ${name}?`,
 	/** ENC-NGW-007: Search in place, in the next-gen Search's words (search.md §5), which the phone takes up with
@@ -53,5 +55,13 @@ export const wide = {
 		failed: "Couldn't play",
 		keptSpot: (title: string) => `${title} · you keep your spot`,
 		sing: (title: string) => `Sing ${title}`
-	}
+	},
+	/** ENC-NGW-005: the Line's own words. */
+	mine: 'Mine',
+	thisRound: 'This round',
+	lastCall: (n: number) => `Last call · ${plural(n, 'song', 'songs')} left`,
+	lockedLine: (host: string) => `${host} locked the line`,
+	lock: 'Lock',
+	decline: 'Decline',
+	inviteSub: (title: string, min: number | null) => (min == null ? title : `${title} · ~${min} min`)
 } as const;
