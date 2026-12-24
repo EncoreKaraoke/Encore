@@ -120,7 +120,9 @@ const LOOK_ALIKES: Record<string, string[]> = {
 	// A phase that can't start yet, and the wide band's On deck answer (wait a turn).
 	'Not yet': ['toast.phase.notYet', 'wide.turn.notYet'],
 	// Can't make songs' mark on a song of yours, and the Your song page's title (ENC-NGNOW-005).
-	'Your song': ['state.cantMake.yours', 'turn.yours.title']
+	'Your song': ['state.cantMake.yours', 'turn.yours.title'],
+	// The song menu's row, and the Your song page's own action (ENC-NGNOW-005), each read in its own place.
+	'Save to a playlist': ['search.menu.save', 'turn.yours.save']
 };
 
 test('#5573: a phone string repeats under two keys only where the keys say different things', () => {
