@@ -30,7 +30,7 @@
 		onkeep,
 		children
 	}: {
-		/** The band's controls between the head and the actions (You're up's Key and Guide). */
+		/** The band's controls between the head and the actions (You're up's and On deck's Key and Guide). */
 		children?: Snippet;
 		shape: BandShape;
 		screen: TurnScreen;

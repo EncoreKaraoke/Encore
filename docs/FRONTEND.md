@@ -1616,12 +1616,14 @@ wide.md's r6 shots.
   Key and Guide are `NowSound band`.
 - **The band is the turn** (ENC-NGW-004, `wide/band-shape.ts`, `wide/WideTurn.svelte`): the band takes `/turn`'s
   screen (`resolveTurnScreen`) as its shape, so the canvas never opens `/turn`. On deck lights it (I'm ready, Not yet;
-  "Getting <song> ready" with Sing another while the song is made); You're up grows it to 7rem with `/turn`'s own
+  "Getting <song> ready" with Sing another while the song is made), with your next turn's Key and Guide
+  (`wide/DeckSound.svelte`: On deck's own `turn.prefs`, Guide alone for a joined partner, and under 64em a Guide pill
+  that opens On deck in the side panel); You're up grows it to 7rem with `/turn`'s own
   count (`countdownFor`) and Start now; Singing adds Skip, which asks "End <song>? · It still counts" in the band;
   After says "Nice one" with your cheers tonight; Couldn't play offers Try again, Sing <next> and Pick another; Out is
   the band at rest with Get back in. The ops are On deck's and `/turn`'s. The you-up notice, On deck turning into
   You're up, the Singing overlay and Pick another stay on the page; a `/turn` loaded on the canvas replaces itself
-  with `/` and its query. The server's AR-31 guard has no width, so it is unchanged.
+  with `/` and its query, so `/turn` is a phone's only and has no rail or side panel. The server's AR-31 guard has no width, so it is unchanged.
 - **Now in place** (`wide/NowInPlace.svelte`): the band's song, ⌃ or Guide pill grows Now over the centre column.
   The band goes and the Line stays. It is a shallow entry on the page's own URL (`openNowInPlace`, `page.state.nowv`),
   so Back, ✕ and Escape close it, focus goes back to the band's song, and the route never changes to `/turn`. It is

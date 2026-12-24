@@ -45,6 +45,34 @@ test("AT-W-11: next, the band lights and offers I'm ready / Not yet", async ({ r
 	expect(new URL(page.url()).pathname).toBe('/');
 });
 
+test("#6042: next, the band's Key and Guide set your next turn; under 64em Guide's pill opens On deck", async ({
+	room
+}) => {
+	const page = await samWide(room);
+	await room.load('duet');
+	await shape(page, 'next');
+	const sound = page.locator(BAND).locator('[data-region="deck-sound"]');
+	await expect(sound.getByRole('group', { name: 'Key' })).toBeVisible();
+	await expect(sound.getByText('Guide', { exact: true })).toBeVisible();
+	await page.evaluate(() => {
+		const w = window as unknown as { __prefs: string[] };
+		w.__prefs = [];
+		const send = WebSocket.prototype.send;
+		WebSocket.prototype.send = function (data) {
+			if (typeof data === 'string' && data.includes('"turn.prefs"')) w.__prefs.push(data);
+			return send.call(this, data);
+		};
+	});
+	await sound.getByRole('button', { name: 'Key up' }).click();
+	await expect
+		.poll(() => page.evaluate(() => (window as unknown as { __prefs: string[] }).__prefs.join('\n')))
+		.toMatch(/"op":"turn\.prefs".*"keyShift":1/);
+	await page.setViewportSize({ width: 820, height: 1180 });
+	const pill = sound.getByRole('button', { name: /^Guide: .+\. Change$/ });
+	await pill.click();
+	await expect(page.locator('[data-region="turn-deck"]')).toBeVisible();
+});
+
 test("AT-W-12: you're up, the band grows, counts down and offers Start now; no /turn", async ({ room }) => {
 	const page = await samWide(room);
 	await room.load('theo', 'youre-up');
