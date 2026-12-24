@@ -302,6 +302,16 @@ export const room = {
 		nextPill: 'Next:',
 		cheers: (n: number) => plural(n, 'cheer', 'cheers')
 	},
+	// ENC-NGSET-004 TV and sound (settings.md §5 settings-tv). The title is `hub.tvSound`, the pictures `behind`'s and
+	// Guide voice `turn.sound.guide` with `turn.guide`'s steps.
+	tvSound: {
+		size: { label: 'Lyric size', big: 'Normal', bigger: 'Large', huge: 'Huge' },
+		lines: 'Lines',
+		upNext: 'Up next',
+		joinCode: 'Join code',
+		cheers: 'Cheers',
+		sound: 'Sound'
+	},
 	// C12 CheckRow: the words every check row shares, then each check's own (H-04 §8). The server composes a check's
 	// `line` from these (D-13), so the phone, the TV and the admin read one sentence.
 	// #4600: a check's name is its subject, never a claim, so the pill beside it is the only status.

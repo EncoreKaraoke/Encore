@@ -34,7 +34,7 @@ export function roomRowsOf(
 		{
 			id: 'tv',
 			label: h.tvSound,
-			href: '/room/tv/behind',
+			href: '/room/tv',
 			value: t.room.behind[room.settings.tvBehind],
 			control: 'settings'
 		},
