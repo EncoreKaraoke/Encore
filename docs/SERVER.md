@@ -2821,8 +2821,10 @@ song the box can make. The code is `src/lib/server/lists/`; the wire types are `
   drops everything kept from it.
 - **One matcher** (`lists/matcher.ts`). The library first, by MBID, then by parsed title, artist and a length within
   5 s. Only `youtube` and `local` songs count, since a Spotify row is metadata only. Then one YouTube Music lookup
-  per track, at most 2 at once. Only the top hit can match, and only with the same title, artist and length. A
-  match becomes a `media` row, as `part=online` does. The answer, matched or miss, is kept 30 days in
+  per track, at most 2 at once. Only the top hit can match, and only with the same title, artist and length.
+  "Same" takes only the spellings catalogues use for one song (`lists/aliases.ts`): a release tail ("Explicit Ver.",
+  "2006 Remaster"), either side of a bilingual title, Hangul in Revised Romanization, and a credit billing the
+  other's first-billed artist, bracket alias included. No similarity score. A match becomes a `media` row, as `part=online` does. The answer, matched or miss, is kept 30 days in
   `track_matches` by a SHA-256 of artist, title and a 5 s length bucket, so no provider's names are copied to disk
   (Deezer allows no local copy). A lookup that fails is not stored. A miss is shown and
   never addable: it carries no `song`.

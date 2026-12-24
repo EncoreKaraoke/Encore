@@ -7,6 +7,7 @@ import type { EncoreApp } from '../app';
 import { resultToMedia, type SearchResult } from '../media/resolver';
 import { originKey } from '../media/online-search';
 import { SAME_SONG_SECONDS, artistOf, songKey, titleOf } from '../media/same-song';
+import { sameBilling, titleKeys } from './aliases';
 import type { TrackMatches } from './track-matches-repository';
 import type { ExternalTrack } from './types';
 
@@ -29,15 +30,22 @@ export const trackKey = (t: ExternalTrack): string =>
 		)
 		.digest('hex');
 
-/** "Artist" matches "Artist & Guest" (a billing joined in full on one side), never another artist. */
+/** "Artist" matches "Artist & Guest" (a billing joined in full on one side), or a credit that bills the other's
+ *  first-billed artist by any of its spellings (`aliases.ts`); never another artist. */
 function sameArtist(a: string, b: string): boolean {
 	const [x, y] = [songKey(a), songKey(b)];
-	return !!x && !!y && (x === y || x.startsWith(`${y} `) || y.startsWith(`${x} `));
+	return !!x && !!y && (x === y || x.startsWith(`${y} `) || y.startsWith(`${x} `) || sameBilling(a, b));
+}
+
+/** One spelling of the title in common (`titleKeys`), never a near one. */
+function sameTitle(a: string, b: string): boolean {
+	const theirs = titleKeys(b);
+	return [...titleKeys(a)].some((k) => theirs.has(k));
 }
 
 /** Same title, same artist, and lengths within SAME_SONG_SECONDS when both are known. */
 function same(title: string, artist: string | null | undefined, sec: number | undefined, t: ExternalTrack): boolean {
-	if (!songKey(title) || songKey(title) !== songKey(t.title)) return false;
+	if (!sameTitle(title, t.title)) return false;
 	if (!artist || !sameArtist(artist, t.artist)) return false;
 	return !sec || !t.durationSec || Math.abs(sec - t.durationSec) <= SAME_SONG_SECONDS;
 }
