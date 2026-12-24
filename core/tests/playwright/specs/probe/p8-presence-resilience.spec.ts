@@ -43,6 +43,7 @@ import { startFakeWorker } from '../../world/workers';
 import { toastSaying } from '../../world/toast';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
+import { en } from '$lib/copy/en';
 
 const PHONE = { width: 390, height: 844 };
 const NUM_PHONES = 10;
@@ -488,11 +489,9 @@ test('a queue-add taken while the socket is severed reconciles on reconnect', as
 			row.locator(SEL.addAction),
 			`no ready add row for "${SEARCH_TERM}" before the offline test`
 		).toBeAttached();
-		// ENC-NGSR-002: offline, a phone's flat row has no Add (AT-SR-05), so the tap is the song sheet's, opened first.
+		// ENC-NGSR-002: offline, a phone's flat row has no Add (AT-SR-05), so the tap is the Song page's (ENC-NGSR-003).
 		await row.locator('button.open').click();
-		const action = origin!.page
-			.locator('[data-region="song-sheet"] [data-region="sheet-foot"]')
-			.getByRole('button', { name: /^Add/ });
+		const action = origin!.page.locator('[data-region="song-page"]').getByRole('button', { name: en.search.row.add });
 		await expect(action).toBeVisible();
 
 		const beforeConnects = await connectCount(origin!.page);
