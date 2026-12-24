@@ -3,6 +3,7 @@
 import type { EncoreApp } from '../app';
 import {
 	isPlayable,
+	type ArtistSongs,
 	type Media,
 	type SearchLibraryResult,
 	type SearchOnlineResult,
@@ -20,6 +21,7 @@ import { heldWithoutMaker } from './held';
 import { ROOM_LOVES_WINDOW_MS } from '../shelves/shelves';
 import { failedTonight } from './failed-tonight';
 import { coverUrlOf, withArt } from './art';
+import { libraryArtist } from '../../library-browse';
 
 export const Q_MAX = 100;
 export const LIMIT_MAX = 50;
@@ -132,6 +134,21 @@ export function searchLibrary(app: CatalogDeps, q: string, limit: number, viewer
 	};
 }
 
+/** ENC-NGSR-005: every song by `artist` (as `libraryArtist` reads it) that `viewer` may see, ready ones first, then by
+ *  plays and title as the library part orders. Null for an artist with no song here. */
+export function artistSongs(app: CatalogDeps, artist: string, viewer: string): ArtistSongs | null {
+	const plays = new Map(app.playLog.topSongs(Number.MAX_SAFE_INTEGER).map((p) => [p.mediaId, p.plays]));
+	const rank = (s: Song) => (s.state === 'ready' ? 0 : s.state === 'cant' ? 2 : 1);
+	const songs = libraryFor(app, viewer)
+		.filter((m) => libraryArtist(m) === artist)
+		.map((m) => {
+			const sung = plays.get(m.id);
+			return sung ? { ...songIn(app, m), sung } : songIn(app, m);
+		})
+		.sort((a, b) => rank(a) - rank(b) || (b.sung ?? 0) - (a.sung ?? 0) || a.title.localeCompare(b.title));
+	return songs.length ? { artist, songs } : null;
+}
+
 /** `part=online`: the room's sources, each hit materialised as a media row. A hit the library part already lists
  *  (it matches `q` there) is left out, so no song shows twice, and so is another singer's Surprise song, which the
  *  library part hides (#4084). Null when no source could be reached. */
@@ -206,6 +223,7 @@ export function songDetail(app: CatalogDeps, caller: Caller, mediaId: string): S
 		const sung = app.playLog.playsOf(o.id);
 		return sung ? { ...songIn(app, o), sung } : songIn(app, o);
 	};
+	const artist = libraryArtist(m);
 	const song = withRange(m, withSung(m));
 	const lists = app.playlists.listFor(caller.owner);
 	const origin = originKey(m.source, m.sourceRef);
@@ -217,7 +235,8 @@ export function songDetail(app: CatalogDeps, caller: Caller, mediaId: string): S
 				.map((i) => i.playlistId)
 		)
 	];
-	if (song.state !== 'cant') return { song, savedIn };
+	const base: SongDetail = artist ? { song, savedIn, artist } : { song, savedIn };
+	if (song.state !== 'cant') return base;
 	const { mine } = lineOf(app, caller.singerId);
 	const pickable = (id: string) => {
 		const o = app.mediaById.get(id);
@@ -237,10 +256,9 @@ export function songDetail(app: CatalogDeps, caller: Caller, mediaId: string): S
 	const fromCrate = (sameCrate ?? []).filter(pickable);
 	const fromShelf = app.nights.roomFavourites(app.activeRoomId, app.now() - ROOM_LOVES_WINDOW_MS).filter(pickable);
 	const [ids, from] = fromCrate.length >= 3 ? [fromCrate, 'crate' as const] : [fromShelf, 'shelf' as const];
-	if (ids.length < 3) return { song, savedIn };
+	if (ids.length < 3) return base;
 	return {
-		song,
-		savedIn,
+		...base,
 		alternatives: ids.slice(0, 3).map((id) => withSung(app.mediaById.get(id)!)),
 		alternativesFrom: from
 	};

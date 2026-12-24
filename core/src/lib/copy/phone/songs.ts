@@ -75,6 +75,11 @@ export const song = {
 		meta: (len: string, sung?: number) => (sung ? `${len} · sung ${sung}× here` : len),
 		artist: (name: string) => `Go to ${name}`,
 		report: 'Report a problem'
+	},
+	// ── ENC-NGSR-005 · the pushed artist list (search.md `list-artist`); a row's Add is `search.row.add` ──
+	artistList: {
+		count: (n: number, ready: number) => `${plural(n, 'song', 'songs')}${ready < n ? ` · ${ready} ready` : ''}`,
+		random: 'Add a random one'
 	}
 } as const;
 

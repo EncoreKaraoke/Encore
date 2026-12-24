@@ -50,4 +50,12 @@ export interface SongDetail {
 	alternatives?: Song[];
 	/** `crate`: the same crate as the asked song; `shelf`: the room-loves shelf (D-10). */
 	alternativesFrom?: 'crate' | 'shelf';
+	/** ENC-NGSR-005: the artist Go to the artist opens, the confirmed one first (`libraryArtist`); absent with none. */
+	artist?: string;
+}
+
+/** ENC-NGSR-005: an artist's songs in the library, ready ones first. */
+export interface ArtistSongs {
+	artist: string;
+	songs: Song[];
 }

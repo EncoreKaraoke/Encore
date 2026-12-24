@@ -1,0 +1,114 @@
+<!-- ENC-NGSR-005 (search.md `list-artist`): one artist's songs, pushed in Search from the Song page's Go to the artist.
+  Back, the name and how many songs (and how many ready), Add a random one, then the rows, ready ones first. A row's
+  Add is G-05's; its body opens the Song page, as a Search result does. shortcut: a banned song's popup is G-06's. -->
+<script lang="ts">
+	import { invalidateAll } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { t } from '$lib/copy';
+	import type { ArtistSongs, Song } from '$lib/party/phone-view';
+	import { party } from '$lib/party/store.svelte';
+	import { songViewOf } from '$lib/party/song-view';
+	import { layout } from '$lib/client/layout.svelte';
+	import { AddSong } from '$lib/client/songs/add.svelte';
+	import EncPushPage from '$lib/client/shell/push/EncPushPage.svelte';
+	import { pushTo } from '$lib/client/shell/push/push';
+	import { openSongSheet } from '$lib/client/shell/history.svelte';
+	import { focusPageHeading } from '$lib/components/enc/page-heading';
+	import SongCard from '$lib/components/enc/song-card/SongCard.svelte';
+	import { Button } from '$lib/components/ui/button';
+	import Plus from '$lib/components/enc/icons/Plus.svelte';
+
+	let { artist, name }: { artist: ArtistSongs | null; name: string } = $props();
+
+	const p = t.song.artistList;
+	// A song.upsert re-renders its row: the store's copy wins while the page holds it, as a crate's.
+	const songs = $derived(artist?.songs ?? []);
+	$effect(() => party.hold(songs.map((s) => s.id)));
+	const live = (s: Song): Song => {
+		const now = party.songs.get(s.id);
+		return now ? { ...s, state: now.state } : s;
+	};
+	const views = $derived(songs.map(live).map(songViewOf));
+	const ready = $derived(views.filter((s) => s.state === 'ready'));
+	const adder = new AddSong();
+	const pickable = $derived(ready.filter((s) => !adder.mine.has(s.id) && !adder.added.has(s.id)));
+
+	function open(id: string): void {
+		if (layout.canvas) openSongSheet(id);
+		else pushTo(resolve('/(client)/search/song/[mediaId]', { mediaId: id }));
+	}
+	function random(): void {
+		const song = pickable[Math.floor(Math.random() * pickable.length)];
+		if (song) adder.add(song);
+	}
+</script>
+
+<EncPushPage title={name} parent={resolve('/search')}>
+	{#snippet header()}
+		<div class="head">
+			<h1 tabindex="-1">{name}</h1>
+			{#if artist}<p>{p.count(views.length, ready.length)}</p>{/if}
+		</div>
+	{/snippet}
+	{#if artist}
+		{#if pickable.length}
+			<span><Button variant="primary" size="tap" onclick={random}><Plus aria-hidden="true" />{p.random}</Button></span>
+		{/if}
+		<ul class="rows" data-region="artist-list">
+			{#each views as song (song.id)}
+				<li>
+					<SongCard
+						song={song}
+						layout="row"
+						added={adder.added.has(song.id)}
+						mine={adder.mine.has(song.id)}
+						onopen={open}
+						onadd={() => adder.add(song)}
+						onmine={() => adder.dup()}
+					/>
+				</li>
+			{/each}
+		</ul>
+	{:else}
+		<div class="error" role="alert">
+			<p>{t.browse.error}</p>
+			<span
+				><Button
+					variant="secondary"
+					size="tap"
+					onclick={() => {
+						focusPageHeading();
+						void invalidateAll();
+					}}>{t.state.tryAgain}</Button
+				></span
+			>
+		</div>
+	{/if}
+</EncPushPage>
+
+<style>
+	.head {
+		min-width: 0;
+	}
+	h1 {
+		margin: 0;
+		font-size: var(--enc-font-size-phone-title);
+		overflow-wrap: anywhere;
+	}
+	.head p,
+	.error p {
+		margin: 0;
+		color: var(--enc-color-text-secondary);
+	}
+	.error {
+		display: grid;
+		gap: var(--enc-space-md);
+	}
+	.rows {
+		display: grid;
+		gap: var(--enc-space-2xs);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+</style>
