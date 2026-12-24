@@ -27,6 +27,7 @@
 	import type { SongView } from '$lib/party/types';
 	import { AddSong } from '$lib/client/songs/add.svelte';
 	import { openDuetSheet, openReportHere, openSaveSheet, openSongSheet } from '$lib/client/shell/history.svelte';
+	import { pushTo } from '$lib/client/shell/push/push';
 	import SongRow from '$lib/components/enc/song-row/SongRow.svelte';
 	import EncPopover from '$lib/components/enc/popover/EncPopover.svelte';
 	import type { RowMenuItem } from '$lib/components/enc/line-row/RowMenu.svelte';
@@ -40,6 +41,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Spinner } from '$lib/components/ui/spinner';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
+	import SkeletonRows from '$lib/components/enc/loading/SkeletonRows.svelte';
 	import SearchField from '$lib/components/enc/search/SearchField.svelte';
 	import SongCard from '$lib/components/enc/song-card/SongCard.svelte';
 	import EmptyCard from '$lib/components/enc/empty/EmptyCard.svelte';
@@ -135,6 +137,11 @@
 	function back() {
 		if (hasAppEntryBefore()) history.back();
 		else void goto(resolve('/'), { replaceState: true });
+	}
+	// ENC-NGSR-003 (AT-SR-07): a phone pushes the Song page in Search; the canvas keeps G-10's sheet.
+	function open(id: string): void {
+		if (canvas) openSongSheet(id);
+		else pushTo(resolve('/(client)/search/song/[mediaId]', { mediaId: id }));
 	}
 
 	// G-06 §12: a query counts as settled for the banned-song popup 600 ms after the last key (the field reports 150 ms
@@ -347,10 +354,10 @@
 					];
 		return [
 			...add,
-			{ label: s.menu.save, icon: Heart, onselect: () => openSaveSheet(song.id) },
+			{ label: t.turn.yours.save, icon: Heart, onselect: () => openSaveSheet(song.id) },
 			{ label: t.duet.who.label, icon: Duet, onselect: () => openDuetSheet(song.id, true) },
 			{ label: s.menu.artist(song.artist), icon: User, onselect: () => void pick(song.artist) },
-			{ label: s.menu.report, icon: Alert, onselect: () => openReportHere(song.id), apart: true }
+			{ label: t.song.page.report, icon: Alert, onselect: () => openReportHere(song.id), apart: true }
 		];
 	}
 </script>
@@ -508,6 +515,17 @@
 									<p class="note" class:warn-plate={canvas}>{s.onlineError}</p>
 								{:else if g.online.length}
 									{@render rows(onlineViews(g.online))}
+									<!-- NEW-04: the next page's skeleton rows, Load more while there is one, and "That's all" once paged
+									  to the end; one page with no next says nothing more. -->
+									{#if run.more.status === 'loading'}
+										<SkeletonRows count={3} sub={false} />
+									{:else if view.online.status === 'ok' && view.online.data.next}
+										<div class="more">
+											<Button variant="secondary" size="tap" onclick={() => void run.loadMore()}>{s.loadMore}</Button>
+										</div>
+									{:else if run.more.paged}
+										<p class="end" data-region="online-end">{s.end}</p>
+									{/if}
 								{/if}
 							</section>
 						{/if}
@@ -614,7 +632,7 @@
 						status={banned.has(song.id) ? 'banned' : c.added || c.mine ? 'inline' : 'ready'}
 						offline={!online()}
 						peek={i === 0}
-						onopen={() => openSongSheet(song.id)}
+						onopen={() => open(song.id)}
 						onadd={() => addRow(song)}
 						onmore={(opener) => (menu = { song, opener })}
 						menuOpen={menu?.song.id === song.id}
@@ -636,7 +654,7 @@
 					query={view.q}
 					added={c.added}
 					mine={c.mine}
-					onopen={(id) => openSongSheet(id)}
+					onopen={open}
 					onadd={() => {
 						songs.add(song);
 						run.keep();
@@ -817,6 +835,17 @@
 	}
 	.note {
 		margin: 0;
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	/* NEW-04: Load more is the column's width, as the prototype's `.btn.w`; "That's all" is centred and quiet. */
+	.more {
+		display: grid;
+		margin-block: var(--enc-space-md);
+	}
+	.end {
+		margin-block: var(--enc-space-md);
+		text-align: center;
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 	}

@@ -496,12 +496,13 @@ const ROW_ONE_LINE =
 const C05_TILES = "EncoreUI-Assets#34: at 320 each style tile's empty description `<small>` makes it 2.4 px taller";
 const C03_ROWS =
 	"EncoreUI-Assets#34: each (i) row's closed-pop `<small>` makes it 2.4 px taller, so the rows below move";
-// Add a screen pins above the Now bar as the prototype's `.go.stick`, so it rides with the bar's handle inset.
-const C08_PINNED = "#3295's Now bar inset (the 44 px handle) sets Add a screen, pinned above it, ~9 px higher";
-// docs/FRONTEND.md#c-08-screens: the TV's What it shows only says Everything, as D-41 refuses another layout for the seat.
-const C08_MAIN = "D-41: the main TV's What it shows is Everything alone, where the prototype offers all three";
-// Wide, the prototype's cold sheet has no rail or Now bar behind it, and the app's shorter sheet, centred, sits lower.
-const C08_MAIN_WIDE = `${C08_MAIN}; the prototype draws the sheet over an empty page, and the app's shorter sheet sits ~15 px lower`;
+// ENC-NGSET-005 (intended diff): a screen's row opens in place on Screens (AT-SET-16), where the pinned prototype draws
+// C-08's one-screen sheet; a cold `/room/screens/{id}` is Screens with that row open, and an id not there opens nothing.
+const C08_IN_ROW = "ENC-NGSET-005: a screen's row opens in place on Screens; the prototype draws the one-screen sheet";
+// ENC-NGSET-005 (AT-SET-17): Add a screen is the dashed row ending the list and opens there with the invite, where the
+// prototype pins a primary button above the Now bar and opens C-09's sheet over the page.
+const C08_ADD_ROW =
+	'ENC-NGSET-005: Add a screen is a row ending the list, opening in place; the prototype pins a button and a sheet';
 const S04_BAR =
 	"#3295's parity exception: Now bar inset kept for the 44 px handle (NowPill CLAIM 1, 18 px over the prototype's md), so Save picture, pinned above it, sits that much higher";
 const G30_BAR =
@@ -917,12 +918,15 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 	// The tablet's sheet shows Sam's 8th row whole without scrolling; the phones' are short of it and scroll as before.
 	'G-20 Packed, scrolled to 8th': { t768: YOUR_ROW_NEAR },
 	'C-10 Packed': { p390: C10_PACKED, p320: C10_PACKED, t768: C10_PACKED, w1024: C10_PACKED, w1440: C10_PACKED },
-	'C-08 One screen 2': { p390: C08_MAIN, p320: C08_MAIN, t768: C08_MAIN, w1280: C08_MAIN_WIDE },
-	'C-08 Default (TV in sync, Kitchen tablet 0.8 s behind)': {
-		p390: C08_PINNED,
-		p320: C08_PINNED,
-		t768: C08_PINNED
-	},
+	...Object.fromEntries(
+		[
+			['C-08 One screen', C08_IN_ROW],
+			['C-08 One screen 2', C08_IN_ROW],
+			['C-08 Screen gone', C08_IN_ROW],
+			['C-08 Default (TV in sync, Kitchen tablet 0.8 s behind)', C08_ADD_ROW],
+			['C-09 Waiting', C08_ADD_ROW]
+		].map(([k, why]) => [k, { p390: why, p320: why, t768: why, w1024: why, w1280: why }])
+	),
 	// Lean PR 9 (#3548): the Host group's sheets and pages match; these wait for the copy their other half owns.
 	// The hub under the sheet is C-01's no-host card, as C-01's own 320 marks.
 	'C-22 No host: Take host?': { p320: 'Take host wraps under the no-host text at 320 (C-01 §3)' },
@@ -933,7 +937,11 @@ const PHONE_KNOWN: Record<string, Partial<Record<keyof typeof VIEWPORTS, string>
 // The wide matrix (#2141): at 1024 and 1440 these C pairs' diffs show the same causes as at 1280, so each takes its
 // 1280 reason. C-01 marks its own split widths (splitKnown).
 for (const [k, vps] of [
-	['C-08 One screen 2', ['w1024', 'w1440']],
+	['C-08 One screen', ['w1440']],
+	['C-08 One screen 2', ['w1440']],
+	['C-08 Screen gone', ['w1440']],
+	['C-08 Default (TV in sync, Kitchen tablet 0.8 s behind)', ['w1440']],
+	['C-09 Waiting', ['w1440']],
 	['C-03 Sound works (default)', ['w1024']],
 	['C-03 Split', ['w1024', 'w1440']],
 	['C-13 Default, 7 songs', ['w1024', 'w1440']],
@@ -1764,7 +1772,6 @@ const MATRIX_UNMARKED: [string, string, string[]][] = [
 	['C-05 Late phase (no beat pulse)', PASSED, W1440],
 	['C-06 Default', PASSED, W1440],
 	['C-06 Late phase', PASSED, W1440],
-	['C-08 Default (TV in sync, Kitchen tablet 0.8 s behind)', PASSED, W1440],
 	['C-11 Someone else, no host', PASSED, W1440],
 	['C-11 Away person', PASSED, W1440],
 	['C-22 No host: Take host?', PASSED, W1440],

@@ -109,7 +109,7 @@ test('#5299: a change after G-15 closed tells the song sheet, which reads "Saved
 	savedChanged('valerie');
 	removeEventListener(SAVED_CHANGED, on);
 	expect(heard).toEqual(['valerie']);
-	const song = readFileSync(join(import.meta.dir, '../../../../src/lib/client/song/SongSheet.svelte'), 'utf8');
+	const song = readFileSync(join(import.meta.dir, '../../../../src/lib/client/song/model.svelte.ts'), 'utf8');
 	expect(song).toMatch(/addEventListener\(SAVED_CHANGED, again\)/);
 });
 

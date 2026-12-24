@@ -1,5 +1,6 @@
 // ENC-ROOM-408 (C-08): Screens at /room/screens on a real build, previewed (DL-BLD-58), in a real room with a real
-// TV and a second /tv as the Kitchen tablet.
+// TV and a second /tv as the Kitchen tablet. ENC-NGSET-005 (AT-SET-16): a row opens in place, with Name, Show and
+// Forget this screen; no sheet, no page.
 // shortcut: AT-02's quality sweep, AT-04's parity, AT-10's reduced motion and the Fix strip (it needs a screen's
 // drift report) land with the fixture-backed probes.
 import type { Browser, Page } from '@playwright/test';
@@ -7,8 +8,10 @@ import { test, expect, type World } from '../../world/fixtures';
 
 const PAGE = '[data-screen="C-08"]';
 const list = (p: Page) => p.locator(`${PAGE} [data-region="screen-list"]`);
-const cardLink = (p: Page, name: string) => list(p).getByRole('link', { name: new RegExp(`^${name}`) });
-const sheet = (p: Page) => p.locator('[data-region="screen-sheet"]');
+/** Each screen's row: a disclosure button (a plain button while locked). */
+const heads = (p: Page) => list(p).locator('[data-screen-id] > button');
+const head = (p: Page, name: string) => list(p).getByRole('button', { name: new RegExp(`^${name}`) });
+const opened = (p: Page) => p.locator('[data-region="screen-open"]');
 const toast = (p: Page, text: string) => p.locator('[data-sonner-toast]').filter({ hasText: text });
 
 /** A /tv on its own context: `real` carries the room's TV cookie, any other is a second screen. */
@@ -22,7 +25,7 @@ async function openScreen(browser: Browser, world: World, real = false): Promise
 async function openScreens(p: Page, n: number): Promise<void> {
 	await p.goto('/room/screens');
 	await expect(p.getByRole('heading', { level: 1, name: 'Screens' })).toBeVisible();
-	await expect(list(p).getByRole('link')).toHaveCount(n, { timeout: 15_000 });
+	await expect(heads(p)).toHaveCount(n, { timeout: 15_000 });
 }
 /** The screens named as the spec's "Living room TV" and "Kitchen tablet"; answers the tablet's id. */
 async function kitchen(p: Page): Promise<string> {
@@ -36,7 +39,7 @@ async function kitchen(p: Page): Promise<string> {
 }
 
 test.describe('previewed', () => {
-	test('C-08-AT-03, AT-09: a card opens its sheet at /room/screens/{id}; Back and Forward; Enter saves the name and focus returns; a cold load opens it', async ({
+	test('AT-SET-16: a row opens in place, one at a time; Name edits in the row and Enter saves; a cold /room/screens/{id} opens its row', async ({
 		browser,
 		world
 	}) => {
@@ -44,38 +47,49 @@ test.describe('previewed', () => {
 		await openScreen(browser, world);
 		const sam = await world.openPhone('Sam');
 		await openScreens(sam, 2);
-		const tvCard = list(sam).getByRole('link').first();
-		await expect(tvCard).toContainText('Main');
-		await expect(tvCard).toContainText('In sync');
-		const second = cardLink(sam, 'Screen 2');
-		await expect(second).toContainText('Everything');
-		const id = await second.evaluate((a) => a.closest('[data-screen-id]')!.getAttribute('data-screen-id')!);
+		const tvRow = heads(sam).first();
+		await expect(tvRow).toContainText('Main');
+		await expect(tvRow).toContainText('In sync');
+		const second = head(sam, 'Screen 2');
+		await expect(second).toContainText('Lyrics and line');
+		await expect(second).toHaveAttribute('aria-expanded', 'false');
+		const id = await second.evaluate((b) => b.closest('[data-screen-id]')!.getAttribute('data-screen-id')!);
 
 		await second.click();
-		await expect(sam).toHaveURL(new RegExp(`/room/screens/${id}$`));
-		await expect(sheet(sam).getByRole('heading', { name: 'Screen 2' })).toBeFocused();
-		await sam.goBack();
 		await expect(sam).toHaveURL(/\/room\/screens$/);
-		await expect(sheet(sam)).toHaveCount(0);
-		await sam.goForward();
-		await expect(sheet(sam)).toBeVisible();
+		await expect(second).toHaveAttribute('aria-expanded', 'true');
+		await expect(opened(sam)).toHaveCount(1);
+		await expect(sam.locator('[role="dialog"]')).toHaveCount(0);
+		// One open at a time.
+		await tvRow.click();
+		await expect(opened(sam)).toHaveCount(1);
+		await expect(second).toHaveAttribute('aria-expanded', 'false');
+		await second.click();
 
-		const field = sheet(sam).getByLabel('Name');
+		const open = opened(sam);
+		await open.getByRole('button', { name: 'Name Screen 2' }).click();
+		const field = open.getByLabel('Name');
+		await expect(field).toBeFocused();
 		await field.fill('Kitchen tablet');
 		await field.press('Enter');
-		await expect(sheet(sam)).toHaveCount(0);
-		await expect(sam).toHaveURL(/\/room\/screens$/);
-		await expect(toast(sam, 'Saved Kitchen tablet. Shows: Everything.')).toBeVisible();
-		await expect(cardLink(sam, 'Kitchen tablet')).toBeFocused();
+		await expect(toast(sam, 'Saved Kitchen tablet. Shows: Lyrics and line.')).toBeVisible();
+		await expect(open.getByRole('button', { name: 'Name Kitchen tablet' })).toBeFocused();
+		await expect(head(sam, 'Kitchen tablet')).toBeVisible();
+		// Esc puts the field back unchanged.
+		await open.getByRole('button', { name: 'Name Kitchen tablet' }).click();
+		await field.fill('Nope');
+		await field.press('Escape');
+		await expect(open.getByRole('button', { name: 'Name Kitchen tablet' })).toBeFocused();
 
 		await sam.goto(`/room/screens/${id}`);
-		await expect(sheet(sam).getByRole('heading', { name: 'Kitchen tablet' })).toBeFocused();
 		await expect(sam.locator(PAGE)).toBeVisible();
+		await expect(head(sam, 'Kitchen tablet')).toHaveAttribute('aria-expanded', 'true');
 		await sam.goto('/room/screens/nope');
-		await expect(sheet(sam).getByRole('heading', { name: 'That screen was removed' })).toBeVisible();
+		await expect(heads(sam)).toHaveCount(2, { timeout: 15_000 });
+		await expect(opened(sam)).toHaveCount(0);
 	});
 
-	test('C-08-AT-06: Remove → toast with Undo and Taken out tonight; Undo puts it back; Let it back in restores it', async ({
+	test('AT-SET-16, C-08-AT-06: Forget asks in the row; Keep leaves it; Forget → toast with Undo and Taken out tonight; Undo and Let it back in restore it', async ({
 		browser,
 		world
 	}) => {
@@ -85,34 +99,44 @@ test.describe('previewed', () => {
 		const id = await kitchen(sam);
 		await openScreens(sam, 2);
 		const gone = sam.locator(`${PAGE} [data-region="screens-gone"]`);
+		const open = opened(sam);
 
-		await cardLink(sam, 'Kitchen tablet').click();
+		await head(sam, 'Kitchen tablet').click();
+		await open.getByRole('button', { name: 'Forget this screen' }).click();
+		const ask = open.getByRole('group', { name: 'Forget Kitchen tablet?' });
+		await expect(ask.getByRole('button', { name: 'Keep' })).toBeFocused();
+		await ask.getByRole('button', { name: 'Keep' }).click();
+		await expect(open.getByRole('button', { name: 'Forget this screen' })).toBeFocused();
+
+		await open.getByRole('button', { name: 'Forget this screen' }).click();
 		const del = sam.waitForRequest((r) => r.method() === 'DELETE' && r.url().endsWith(`/api/room/screens/${id}`));
-		await sheet(sam).getByRole('button', { name: 'Remove this screen' }).click();
+		await ask.getByRole('button', { name: 'Forget', exact: true }).click();
 		await del;
-		await expect(sheet(sam)).toHaveCount(0);
+		await expect(open).toHaveCount(0);
 		const removed = toast(sam, 'Removed Kitchen tablet');
 		await expect(removed).toBeVisible();
 		await expect(removed).toContainText('On the TV: Sam took Kitchen tablet out');
 		await expect(gone).toContainText('Taken out tonight');
 		await expect(gone).toContainText('Kitchen tablet');
-		await expect(list(sam).getByRole('link')).toHaveCount(1);
+		await expect(heads(sam)).toHaveCount(1);
+		await expect(heads(sam).first()).toBeFocused();
 
 		await removed.getByRole('button', { name: 'Undo' }).click();
-		await expect(cardLink(sam, 'Kitchen tablet')).toBeVisible();
+		await expect(head(sam, 'Kitchen tablet')).toBeVisible();
 		await expect(gone).toHaveCount(0);
 
-		await cardLink(sam, 'Kitchen tablet').click();
-		await sheet(sam).getByRole('button', { name: 'Remove this screen' }).click();
+		await head(sam, 'Kitchen tablet').click();
+		await open.getByRole('button', { name: 'Forget this screen' }).click();
+		await ask.getByRole('button', { name: 'Forget', exact: true }).click();
 		await expect(gone).toContainText('Kitchen tablet');
 		const restore = sam.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith(`/${id}/restore`));
 		await gone.getByRole('button', { name: 'Let it back in' }).click();
 		await restore;
 		await expect(toast(sam, 'Kitchen tablet is back in the party.')).toBeVisible();
-		await expect(cardLink(sam, 'Kitchen tablet')).toBeVisible();
+		await expect(head(sam, 'Kitchen tablet')).toBeVisible();
 	});
 
-	test('C-08-AT-07, AT-05: only the TV shows the empty card and a sheet with no Remove; the TV dropped shows Reconnecting and Reload the TV', async ({
+	test('C-08-AT-07, AT-05: only the TV shows the empty card and its row has no Forget; the TV dropped shows Reconnecting and Reload the TV', async ({
 		browser,
 		world
 	}) => {
@@ -120,11 +144,12 @@ test.describe('previewed', () => {
 		const sam = await world.openPhone('Sam');
 		await openScreens(sam, 1);
 		await expect(sam.locator(`${PAGE} [data-region="only-tv"]`)).toContainText('Only the TV');
-		await list(sam).getByRole('link').first().click();
-		await expect(sheet(sam)).toContainText("The main TV can't be removed.");
-		await expect(sheet(sam).getByRole('button', { name: 'Remove this screen' })).toHaveCount(0);
-		await sheet(sam).getByRole('button', { name: 'Close', exact: true }).click();
-		await expect(sheet(sam)).toHaveCount(0);
+		await heads(sam).first().click();
+		await expect(opened(sam)).toContainText("The main TV can't be forgotten.");
+		await expect(opened(sam).getByRole('radio')).toHaveCount(0);
+		await expect(opened(sam).getByRole('button', { name: 'Forget this screen' })).toHaveCount(0);
+		await heads(sam).first().click();
+		await expect(opened(sam)).toHaveCount(0);
 
 		await tv.context().close();
 		const card = list(sam).locator('[data-screen-id]').first();
@@ -138,7 +163,7 @@ test.describe('previewed', () => {
 		await expect(toast(sam, 'Reloading the TV…')).toBeVisible();
 	});
 
-	test('C-08-AT-08: locked, the plate shows and a card or Add a screen opens C-24; offline the buttons are off', async ({
+	test('C-08-AT-08: locked, the plate shows and a row or Add a screen opens C-24; offline the buttons are off', async ({
 		browser,
 		world
 	}) => {
@@ -153,8 +178,10 @@ test.describe('previewed', () => {
 		await sam.goto('/room/screens');
 		await expect(sam.locator(`${PAGE} [data-region="lock-plate"]`)).toContainText('Alex is the host');
 		const locked = sam.locator('[data-region="locked"]');
-		await list(sam).getByRole('button').first().click();
+		await expect(heads(sam).first()).not.toHaveAttribute('aria-expanded');
+		await heads(sam).first().click();
 		await expect(locked).toContainText('Screens is locked');
+		await expect(opened(sam)).toHaveCount(0);
 		// C-24's shared sheet (#5120), with its Ask.
 		await expect(locked.getByRole('button', { name: 'Ask Alex' })).toBeVisible();
 		await locked.getByRole('button', { name: 'Close', exact: true }).click();
@@ -162,14 +189,13 @@ test.describe('previewed', () => {
 		await expect(locked).toBeVisible();
 		const forced = await sam.request.patch('/api/room/screens/tv', { data: { name: 'Mine' } });
 		expect(forced.status()).toBe(403);
-		// A cold load of a screen's own URL while locked shows C-24, never the live sheet; closing it leaves the entry.
+		// A cold load of a screen's own URL while locked shows C-24, never the open row.
 		const id = await list(sam).locator('[data-screen-id]').first().getAttribute('data-screen-id');
 		await sam.goto(`/room/screens/${id}`);
 		await expect(locked).toContainText('Screens is locked');
-		await expect(sam.locator('[data-region="screen-sheet"]')).toHaveCount(0);
-		await expect(sam.getByRole('button', { name: 'Remove this screen' })).toHaveCount(0);
+		await expect(opened(sam)).toHaveCount(0);
+		await expect(sam.getByRole('button', { name: 'Forget this screen' })).toHaveCount(0);
 		await locked.getByRole('button', { name: 'Close', exact: true }).click();
-		await expect(sam).toHaveURL(/\/room\/screens$/);
 		await expect(locked).toBeHidden();
 
 		await openScreens(alex, 2);
@@ -178,7 +204,7 @@ test.describe('previewed', () => {
 		await alex.context().setOffline(false);
 	});
 
-	test('C-08-AT-08 (#5164 review): a lock landing with a screen sheet up goes to C-24 over /room/screens once, also after C-24 has opened before', async ({
+	test('C-08-AT-08 (#5164 review): a lock landing with a row open closes it and opens C-24 once, with no history step', async ({
 		browser,
 		world
 	}) => {
@@ -191,30 +217,22 @@ test.describe('previewed', () => {
 		const sam = await world.openPhone('Sam');
 		await sam.goto('/room/screens');
 		const locked = sam.locator('[data-region="locked"]');
-		// C-24 once first, so its sheet is already loaded when the lock lands: without this step the bug doesn't show.
-		await list(sam).getByRole('button').first().click();
+		// C-24 once first, so its sheet is already loaded when the lock lands.
+		await heads(sam).first().click();
 		await expect(locked).toContainText('Screens is locked');
 		await locked.getByRole('button', { name: 'Close', exact: true }).click();
 		await expect(locked).toBeHidden();
 
 		await lock([]);
-		await expect(list(sam).getByRole('link')).toHaveCount(1, { timeout: 15_000 });
-		await list(sam).getByRole('link').first().click();
-		await expect(sheet(sam)).toBeVisible();
-		await expect(sam).toHaveURL(/\/room\/screens\/[^/]+$/);
-		await sam.evaluate(() => {
-			const w = window as unknown as { __pops: number };
-			w.__pops = 0;
-			addEventListener('popstate', () => w.__pops++);
-		});
+		await expect(heads(sam).first()).toHaveAttribute('aria-expanded', 'false', { timeout: 15_000 });
+		await heads(sam).first().click();
+		await expect(opened(sam)).toBeVisible();
+		await expect(sam).toHaveURL(/\/room\/screens$/);
 		await lock(['screens']);
 		await expect(locked).toContainText('Screens is locked');
-		await expect(sam).toHaveURL(/\/room\/screens$/);
-		await expect(sheet(sam)).toHaveCount(0);
-		// Settled: one pop for the sheet's entry, not a Back/Forward loop.
+		await expect(opened(sam)).toHaveCount(0);
 		await sam.waitForTimeout(1_500);
 		await expect(sam).toHaveURL(/\/room\/screens$/);
-		expect(await sam.evaluate(() => (window as unknown as { __pops: number }).__pops)).toBe(1);
 		await expect(locked).toBeVisible();
 	});
 
@@ -229,7 +247,7 @@ test.describe('previewed', () => {
 	});
 
 	// The PR's frames: SCREENS_SHOTS=<dir> writes them; any other run skips this.
-	test('frames: C-08 at 390 and 320, and the sheet', async ({ browser, world }) => {
+	test('frames: C-08 at 390 and 320, a row open, and Forget asking', async ({ browser, world }) => {
 		const dir = process.env.SCREENS_SHOTS;
 		test.skip(!dir, 'SCREENS_SHOTS unset');
 		await openScreen(browser, world, true);
@@ -239,13 +257,15 @@ test.describe('previewed', () => {
 		for (const width of [390, 320]) {
 			await sam.setViewportSize({ width, height: 844 });
 			await openScreens(sam, 2);
-			await expect(cardLink(sam, 'Living room TV')).toContainText('In sync', { timeout: 15_000 });
+			await expect(head(sam, 'Living room TV')).toContainText('In sync', { timeout: 15_000 });
 			await sam.waitForTimeout(400);
 			await sam.screenshot({ path: `${dir}/c08-${width}.png` });
+			await head(sam, 'Kitchen tablet').click();
+			await sam.waitForTimeout(400);
+			await sam.screenshot({ path: `${dir}/c08-open-${width}.png` });
+			await opened(sam).getByRole('button', { name: 'Forget this screen' }).click();
+			await sam.waitForTimeout(400);
+			await sam.screenshot({ path: `${dir}/c08-forget-${width}.png` });
 		}
-		await cardLink(sam, 'Kitchen tablet').click();
-		await expect(sheet(sam)).toBeVisible();
-		await sam.waitForTimeout(600);
-		await sam.screenshot({ path: `${dir}/c08-sheet-320.png` });
 	});
 });
