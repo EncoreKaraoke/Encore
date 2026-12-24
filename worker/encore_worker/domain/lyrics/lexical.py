@@ -192,7 +192,6 @@ CALIBRATED: dict[Key, Bands] = {
     ),
     #: THE FIRST NON-LATIN ROWS, fitted on the AMLL corpus rather than the English 32: zh on MMS_FA
     #: under `mms-roman`, ja on whisperx's own bundle under `nonlatin-units`, each its own route's (XA-21).
-    #: ko has no row — one song, so no wrong-text population to separate.
     ("MMS_FA", "zh"): Bands(
         model="MMS_FA",
         language="zh",
@@ -209,6 +208,28 @@ CALIBRATED: dict[Key, Bands] = {
         language="ja",
         refuse_below=0.35,
         ok_from=0.70,
+        mix_floor=0.05,
+        mix_ok_from=0.15,
+        line_sync_min_agreement=0.5,
+        margin_floor_nats=None,
+    ),
+    #: ko and th on MMS_FA under `mms-roman`, fitted on 8 and 6 AMLL songs (#6137). ko FITS its share; th
+    #: takes 0.5, its sweep never reaching 0 gross on displaced truth. hi's fit is in LOG.md, "#6137".
+    ("MMS_FA", "ko"): Bands(
+        model="MMS_FA",
+        language="ko",
+        refuse_below=0.15,
+        ok_from=0.35,
+        mix_floor=0.05,
+        mix_ok_from=0.25,
+        line_sync_min_agreement=0.8,
+        margin_floor_nats=None,
+    ),
+    ("MMS_FA", "th"): Bands(
+        model="MMS_FA",
+        language="th",
+        refuse_below=0.10,
+        ok_from=0.25,
         mix_floor=0.05,
         mix_ok_from=0.15,
         line_sync_min_agreement=0.5,

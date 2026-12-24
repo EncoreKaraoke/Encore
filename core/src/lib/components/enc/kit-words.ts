@@ -9,6 +9,8 @@ import { setOfflineLine } from './disclosure/tap-offline';
 export interface KitWords {
 	/** ResponsiveSheet: its corner close, the grab's name, the offline chip. */
 	sheet: { close: string; dragClose: string; offline: string };
+	/** EncPushPage: its back chevron's name. */
+	pushPage: { back: string };
 	/** Confirm: its Cancel and the plate for a failed confirm. */
 	confirm: { cancel: string; couldntSave: string; couldntSaveShort: string; rateLimited: string };
 	/** InfoPop: the (i) button's name for a label. */
