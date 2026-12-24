@@ -1647,9 +1647,7 @@ stays open under any lock). `hub.ts` holds the rules, unit-tested.
   - On this page's checks (C12), the "Not ready" chip and the name share a line when both fit; else the name drops
     whole under the chip, as the prototype's `.chkh` does, and never breaks inside a word (#4451, DL-BLD-79).
   - A locked area reads "Locked" and still opens. End the night asks first (H-09), or opens C-24 when it's locked.
-  - Show the night (Tonight's moments, D-17) does nothing on the TV since T-11 was dropped (#6052; the control's
-    removal is a wide issue). It is disabled with its reason while a song is on or a turn is in line (`lineOrder`,
-    the server's `inLine`), or before the first song. The `night` lock that covers End the night covers it too (C-24).
+  - Tonight's moments has no Show the night: T-11 So far went with #6052, so the row went too (#6167).
   - The box's one row, The box's admin, opens G-36's admin door (`AdminDoor`) over the page; `RoomShell` mounts it,
     so `RoomAreas`' row opens it from every Room settings page.
   - The split view hides this list; `RoomAreas` is the list there.
@@ -4509,13 +4507,6 @@ guest's copy without details.
 
 - **The test sound** opens the TV's T-08 Test screen, which plays the tone (`$lib/tv/tone.ts`) through the page's
   one AudioContext.
-
-### Show the night
-
-Anyone joined taps **Show the night** in the C-01 hub's Tonight's moments. It is offered only
-when nothing is playing or queued (else "Between songs only", or "After the first song"), and the server checks that again (docs/SERVER.md#tonight). Since #6052 the
-server answers 204 and the TV shows nothing (T-11 So far is gone); the phone still toasts "On the TV now", or
-"Couldn't show it · Try again" on a refusal, until a wide issue removes the control.
 
 ### An unroutable join address
 

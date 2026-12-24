@@ -566,7 +566,7 @@ export interface TvSnapshot {
 				 *  original files; the TV shifts live only by `keyShift - bakedKey`. Only the played file is made (#5645). */
 				audio: { stemsUrl: string; guideUrl?: string; bakedKey?: number };
 				beat?: BeatData;
-				/** The song on stage, as `TvTurn.song` (T-04, T-09, T-13); absent when it isn't in the room's list. */
+				/** The song on stage, as `TvTurn.song` (T-04, T-13); absent when it isn't in the room's list. */
 				song?: { title: string; artist: string };
 		  })
 		| null;
