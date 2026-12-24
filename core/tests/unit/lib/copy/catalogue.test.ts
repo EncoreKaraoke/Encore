@@ -108,8 +108,6 @@ const LOOK_ALIKES: Record<string, string[]> = {
 	'Key and guide': ['host.control.sound.label', 'turn.sound.title'],
 	// A starter crate's name, and the warm-up phase a crate is featured at.
 	'Warm-up': ['room.crates.starter.warmup', 'room.crateEdit.warmup'],
-	// The button, and the name a new crate gets.
-	'New crate': ['room.crates.newCrate', 'room.crates.defaultName'],
 	// A check that passed, and a song that is made.
 	Ready: ['room.check.pill.ready', 'chips.tag.ready'],
 	// Steps of the key list, read by place.
