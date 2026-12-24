@@ -3343,9 +3343,10 @@ def test_the_banner_reads_the_PAIR_so_a_routed_bundle_is_not_called_uncalibrated
     assert e2e.uncalibrated_banner("MMS_FA", "zh") is None, "zh's own pair is fitted"
     assert e2e.uncalibrated_banner("jonatasgrosman/wav2vec2-large-xlsr-53-japanese", "ja") is None
 
-    # ko ROUTES to MMS_FA and has no row of its own, which is the case the banner exists for (XA-21).
-    ko = e2e.uncalibrated_banner("MMS_FA", "ko")
-    assert ko is not None and "'ko'" in ko and "--language" in ko
+    # ko, th and hi have their own rows since #6137; Tamil on MMS_FA has none, the case the banner is for.
+    assert e2e.uncalibrated_banner("MMS_FA", "ko") is None
+    ta = e2e.uncalibrated_banner("MMS_FA", "ta")
+    assert ta is not None and "'ta'" in ta and "--language" in ta
     assert e2e.uncalibrated_banner("MMS_FA") is not None, "the ENGLISH pair is still absent"
     # And English is untouched: `--language` defaults to `en`, so every recorded row reads what it read.
     assert e2e.uncalibrated_banner("HUBERT_ASR_LARGE", "en") is None
@@ -3370,9 +3371,9 @@ def test_a_calibrated_pair_is_not_stamped_uncalibrated_in_run_json(
     assert e2e.main([*argv, "--out", str(fitted), "--language", "zh"]) == 3, "no cases ran"
     assert "CALIBRATION" not in capsys.readouterr().err
     assert "uncalibrated" not in json.loads((fitted / "run.json").read_text())
-    unfitted = tmp_path / "ko"
-    assert e2e.main([*argv, "--out", str(unfitted), "--language", "ko"]) == 3
-    assert "FOR 'ko'" in capsys.readouterr().err, "the language the pair is missing is named"
+    unfitted = tmp_path / "ta"
+    assert e2e.main([*argv, "--out", str(unfitted), "--language", "ta"]) == 3
+    assert "FOR 'ta'" in capsys.readouterr().err, "the language the pair is missing is named"
     assert json.loads((unfitted / "run.json").read_text())["uncalibrated"] is True
 
 
@@ -5740,18 +5741,37 @@ def test_every_shipped_stage2_route_is_the_measured_WINNER_on_the_recorded_cells
         return float(body["summary"]["truth"]["nonlatin"]["syllables"]["pco300_pct"])
 
     for code, row in units.ROUTED.items():
+        if row.metric == units.LINE_W500:
+            continue  # no syllable truth: the next test reads its line cell
         read = {slug: pco300(code, slug) for slug in arms}
         best = max(read, key=lambda slug: read[slug])
         assert arms[best] <= row.arms, (
             f"{code} is routed to {sorted(row.arms)} and the recorded cells make {best} the winner: {read}"
         )
-        assert row.syllable_pco300 == pytest.approx(read[best], abs=5e-3), (
-            f"{code}'s row carries {row.syllable_pco300} and its winning cell reads {read[best]}"
+        assert row.measured_pct == pytest.approx(read[best], abs=5e-3), (
+            f"{code}'s row carries {row.measured_pct} and its winning cell reads {read[best]}"
         )
     # AND THE ONE THE TABLE EXISTS FOR: a blanket `mms-roman` default would cost Japanese 11 points, which
     # is the whole argument against a switch — asserted as the gap, so a re-measurement moves it honestly.
     assert pco300("ja", "units") - pco300("ja", "mms") == pytest.approx(10.97, abs=5e-3)
     assert pco300("zh", "mms") > pco300("zh", "units") and pco300("ko", "mms") > pco300("ko", "units")
+
+
+def test_a_line_measured_route_carries_its_recorded_synced_sheet_cell() -> None:
+    """th has line-timed truth only (no syllable truth yet), so its row reads line onsets within 500 ms in
+    claim mode on the songs whose sheets are not displaced, and times no untimed text (#6137). No other arm
+    competes: whisperx has no Thai bundle (LOG.md, "#6137")."""
+    from encore_worker.domain.lyrics import units
+
+    lined = {code: row for code, row in units.ROUTED.items() if row.metric == units.LINE_W500}
+    assert set(lined) == {"th"}
+    for code, row in lined.items():
+        cell = SCRIPTS.parent / "results" / f"r6137-{code}-mms-run_align.json"
+        body = json.loads(cell.read_text(encoding="utf-8"))
+        lines = body["summary"]["truth"]["nonlatin"]["lines"]
+        assert lines["published"] == lines["cases"], f"{code}: every synced sheet is word-timed"
+        assert row.measured_pct == pytest.approx(lines["w500_pct"], abs=5e-3)
+        assert row.synced_only, f"{code} wrecked songs timed blind"
 
 
 def test_the_parity_check_reports_a_missing_fixture_rather_than_crashing(

@@ -32,6 +32,7 @@
   --color-surface-booth: var(--enc-color-surface-booth);
   --color-surface-scrim: var(--enc-color-surface-scrim);
   --color-surface-shimmer: var(--enc-color-surface-shimmer);
+  --color-surface-mine: var(--enc-color-surface-mine);
   --color-border-subtle: var(--enc-color-border-subtle);
   --color-border-strong: var(--enc-color-border-strong);
   --color-border-control: var(--enc-color-border-control);
@@ -108,6 +109,10 @@
   --spacing-avatar-sm: var(--enc-size-avatar-sm);
   --spacing-avatar: var(--enc-size-avatar);
   --spacing-avatar-lg: var(--enc-size-avatar-lg);
+  --spacing-avatar-hero: var(--enc-size-avatar-hero);
+  --spacing-track: var(--enc-size-track);
+  --spacing-thumb: var(--enc-size-thumb);
+  --spacing-upbanner: var(--enc-size-upbanner);
   --spacing-art-row: var(--enc-size-art-row);
   --spacing-tile-rail: var(--enc-size-tile-rail);
   --spacing-tile: var(--enc-size-tile);
@@ -165,6 +170,8 @@
   --text-phone-small: var(--enc-font-size-phone-small);
   --text-phone-min: var(--enc-font-size-phone-min);
   --text-phone-page: var(--enc-font-size-phone-page);
+  --text-phone-caps: var(--enc-font-size-phone-caps);
+  --text-phone-tab: var(--enc-font-size-phone-tab);
   --text-tv-sign: var(--enc-font-size-tv960-sign);
   --text-tv-lyric: var(--enc-font-size-tv960-lyric);
   --text-tv-lyric-dim: var(--enc-font-size-tv960-lyric-dim);
@@ -216,6 +223,7 @@
 @utility border-tube { border-width: var(--enc-border-tube); border-style: solid; }
 @utility border-tube-lit { border-width: var(--enc-border-tube-lit); border-style: solid; }
 @utility border-tube-pressed { border-width: var(--enc-border-tube-pressed); border-style: solid; }
+@utility border-halo { border-width: var(--enc-border-halo); border-style: solid; }
 @utility border-tv-hairline { border-width: var(--enc-border-tv-hairline); border-style: solid; }
 @utility border-tv-tube { border-width: var(--enc-border-tv-tube); border-style: solid; }
 @utility border-tv-tube-pressed { border-width: var(--enc-border-tv-tube-pressed); border-style: solid; }

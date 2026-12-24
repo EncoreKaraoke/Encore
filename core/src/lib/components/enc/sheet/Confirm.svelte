@@ -31,6 +31,8 @@
 		 *  and calls `onlocked` (C-24), as a `locked` reject does: never a silent failure. */
 		locked?: boolean;
 		onlocked?: () => void;
+		/** ENC-NGF-004: a next-gen destructive confirm, a centred alert on phone too (wide is a dialog already). */
+		alert?: boolean;
 	}
 	let {
 		open = $bindable(),
@@ -48,7 +50,8 @@
 		offline = false,
 		offlineReason,
 		locked = false,
-		onlocked
+		onlocked,
+		alert = false
 	}: Props = $props();
 	const w = kitWords().confirm;
 
@@ -115,6 +118,7 @@
 	bind:open={open}
 	title={title}
 	role="alertdialog"
+	centred={alert}
 	busy={busy !== null}
 	onclose={oncancel}
 	aria-describedby={body ? bodyId : undefined}
@@ -145,6 +149,7 @@
 			aria-disabled={offline || (busy !== null && busy !== 'confirm')}
 			onclick={() => run('confirm', onconfirm)}
 			data-confirm
+			data-solid={(alert && danger) || undefined}
 		>
 			{#if Icon}<Icon aria-hidden="true" />{/if}{confirmLabel}
 		</Button>
@@ -183,6 +188,13 @@
 	/* The prototype's every `p` wraps `pretty`: the body's last word never sits alone on its line (G-24). */
 	p {
 		text-wrap: pretty;
+	}
+	/* ENC-NGF-004: the alert's destructive action is the prototype's solid red `.btn.d`. Unlayered, over the variant's
+	   utilities. */
+	:global(button[data-confirm][data-solid]) {
+		background: var(--enc-color-status-error-fg);
+		border-color: var(--enc-color-status-error-fg);
+		color: var(--enc-color-text-on-neon);
 	}
 	.bullets {
 		padding-inline-start: var(--enc-space-base);

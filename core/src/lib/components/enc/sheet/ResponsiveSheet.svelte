@@ -39,6 +39,8 @@
 		busy?: boolean;
 		/** Where focus goes on open in place of the title, e.g. G-32's Username row on the way back from its sheet. */
 		initialFocus?: () => HTMLElement | null | undefined;
+		/** ENC-NGF-004: on phone too, a centred alert rather than a bottom sheet (a destructive Confirm). Wide is as ever. */
+		centred?: boolean;
 		/** Passed to the dialog element, e.g. `aria-describedby`, `aria-description`, `data-region`. */
 		[attr: string]: unknown;
 	}
@@ -58,10 +60,13 @@
 		onclose,
 		busy = false,
 		initialFocus,
+		centred = false,
 		...rest
 	}: Props = $props();
 
 	const wide = $derived(viewport.size === 'wide');
+	/** The Dialog draws it: wide, or a phone's centred alert. */
+	const dialog = $derived(wide || centred);
 	// The banner's own offline (S-01): connecting at boot isn't, so a page with no room socket never shows the chip.
 	const room = roomStatus();
 	const w = kitWords().sheet;
@@ -102,7 +107,7 @@
 		if (!el || !sheet) return;
 		const measure = () => {
 			scrolls = el.scrollHeight > el.clientHeight + 1;
-			if (wide) return;
+			if (dialog) return;
 			if (scrolls && el.clientHeight < 5 * parseFloat(getComputedStyle(el).fontSize)) cramped = true;
 			if (sheet.scrollHeight > sheet.clientHeight + 1) cramped = true;
 		};
@@ -133,7 +138,7 @@
 </script>
 
 {#snippet inner(withLead: boolean)}
-	<header class="head" class:phone={!wide} data-region="sheet-head">
+	<header class="head" class:phone={!dialog} data-region="sheet-head">
 		<!-- The prototype's `.sh .t`: the subtitle sits under the title, beside the ×. -->
 		<div class="t">
 			<!-- eslint-disable svelte/no-useless-mustaches -- a block trims a bare space, so the gap before the tag is a string -->
@@ -169,11 +174,12 @@
 	{#if footer}<footer class="foot" data-region="sheet-foot">{@render footer()}</footer>{/if}
 {/snippet}
 
-{#if wide}
+{#if dialog}
 	<Dialog.Root bind:open={open} onOpenChange={(o) => !o && close()}>
 		<Dialog.Content
 			bind:ref={content}
 			data-enc-sheet="wide"
+			data-alert={!wide || undefined}
 			data-size={size}
 			data-region="sheet"
 			aria-labelledby={titleId}
@@ -220,6 +226,13 @@
 		border-radius: var(--enc-radius-sheet);
 		/* S-06 §9 (#4990): it fades in with a small rise. `transform`, so the vendored centring `translate` is kept. */
 		animation: enc-pop var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
+	}
+	/* ENC-NGF-004's phone alert (the prototype's `.sheet.alert`): the wide dialog, space.lg in from each side. */
+	:global([data-enc-sheet='wide'][data-alert]) {
+		width: calc(100% - 2 * var(--enc-space-lg));
+		max-width: none;
+		max-height: calc(100dvh - 2 * var(--enc-space-lg));
+		border-radius: var(--enc-radius-md);
 	}
 	@keyframes -global-enc-pop {
 		from {

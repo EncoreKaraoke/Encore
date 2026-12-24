@@ -10,6 +10,7 @@
   --enc-color-ink-4: #1d2c66; /* Booth light: raised and secondary buttons. */
   --enc-color-ink-5: #25377a; /* Spotlight: pressed and selected rows. */
   --enc-color-ink-bar: #0a1129; /* Bar counter: the Now bar and the TV side booth. */
+  --enc-color-ink-mine: #2c2456; /* Ink with sign pink at 10%: your own rows in the line (GAP-3, NG-054). */
   --enc-color-ink-black: #000000; /* Pure black, only inside drop shadows. */
 
   /* color.line */
@@ -63,6 +64,16 @@
   --enc-color-alpha-orange-halo: #ff9a3c40; /* Orange at 25%: ring around a pressed Cheer. */
   --enc-color-alpha-pink-bloom: #ff3d8b61; /* Pink at 38%: the You're up bloom. */
   --enc-color-alpha-smoke-shimmer: #b4bedf1f; /* Smoke at 12%: the loading shimmer. */
+  --enc-color-alpha-singer-1-dim: #ff3d8b4d; /* Singer slot 1 at 30%: the hero glow in that colour (GAP-10). */
+  --enc-color-alpha-singer-2-dim: #2de2e64d; /* Singer slot 2 at 30%: the hero glow in that colour (GAP-10). */
+  --enc-color-alpha-singer-3-dim: #ff9a3c4d; /* Singer slot 3 at 30%: the hero glow in that colour (GAP-10). */
+  --enc-color-alpha-singer-4-dim: #b9a2ff4d; /* Singer slot 4 at 30%: the hero glow in that colour (GAP-10). */
+  --enc-color-alpha-singer-5-dim: #b6f24a4d; /* Singer slot 5 at 30%: the hero glow in that colour (GAP-10). */
+  --enc-color-alpha-singer-6-dim: #ffd84a4d; /* Singer slot 6 at 30%: the hero glow in that colour (GAP-10). */
+  --enc-color-alpha-singer-7-dim: #ff5e4d4d; /* Singer slot 7 at 30%: the hero glow in that colour (GAP-10). */
+  --enc-color-alpha-singer-8-dim: #4fa9ff4d; /* Singer slot 8 at 30%: the hero glow in that colour (GAP-10). */
+  --enc-color-alpha-singer-9-dim: #46f0b04d; /* Singer slot 9 at 30%: the hero glow in that colour (GAP-10). */
+  --enc-color-alpha-singer-10-dim: #e15cff4d; /* Singer slot 10 at 30%: the hero glow in that colour (GAP-10). */
 
   /* color.room */
   --enc-color-room-glow: #1b2a6b; /* The blue spill of light high on the wall (page and TV backdrop). */
@@ -90,6 +101,7 @@
   --enc-color-surface-booth: var(--enc-color-alpha-booth); /* The TV side booth over the room glow. */
   --enc-color-surface-scrim: var(--enc-color-alpha-scrim); /* Dims the screen behind a sheet. */
   --enc-color-surface-shimmer: var(--enc-color-alpha-smoke-shimmer); /* The skeleton shimmer band. */
+  --enc-color-surface-mine: var(--enc-color-ink-mine); /* Your own rows in the line on Now (GAP-3). */
 
   /* color.border */
   --enc-color-border-subtle: var(--enc-color-line-1); /* Card edges and dividers. */
@@ -145,6 +157,18 @@
   --enc-color-singer-8: var(--enc-color-hue-sky); /* Singer slot 8, sky. Always shown with the singer's name. */
   --enc-color-singer-9: var(--enc-color-hue-mint); /* Singer slot 9, mint. Always shown with the singer's name. */
   --enc-color-singer-10: var(--enc-color-hue-violet); /* Singer slot 10, violet. Always shown with the singer's name. */
+
+  /* color.singer-dim */
+  --enc-color-singer-dim-1: var(--enc-color-alpha-singer-1-dim); /* Singer slot 1, dimmed: the You and Profile hero glow (GAP-10, NG-058). */
+  --enc-color-singer-dim-2: var(--enc-color-alpha-singer-2-dim); /* Singer slot 2, dimmed: the You and Profile hero glow (GAP-10, NG-058). */
+  --enc-color-singer-dim-3: var(--enc-color-alpha-singer-3-dim); /* Singer slot 3, dimmed: the You and Profile hero glow (GAP-10, NG-058). */
+  --enc-color-singer-dim-4: var(--enc-color-alpha-singer-4-dim); /* Singer slot 4, dimmed: the You and Profile hero glow (GAP-10, NG-058). */
+  --enc-color-singer-dim-5: var(--enc-color-alpha-singer-5-dim); /* Singer slot 5, dimmed: the You and Profile hero glow (GAP-10, NG-058). */
+  --enc-color-singer-dim-6: var(--enc-color-alpha-singer-6-dim); /* Singer slot 6, dimmed: the You and Profile hero glow (GAP-10, NG-058). */
+  --enc-color-singer-dim-7: var(--enc-color-alpha-singer-7-dim); /* Singer slot 7, dimmed: the You and Profile hero glow (GAP-10, NG-058). */
+  --enc-color-singer-dim-8: var(--enc-color-alpha-singer-8-dim); /* Singer slot 8, dimmed: the You and Profile hero glow (GAP-10, NG-058). */
+  --enc-color-singer-dim-9: var(--enc-color-alpha-singer-9-dim); /* Singer slot 9, dimmed: the You and Profile hero glow (GAP-10, NG-058). */
+  --enc-color-singer-dim-10: var(--enc-color-alpha-singer-10-dim); /* Singer slot 10, dimmed: the You and Profile hero glow (GAP-10, NG-058). */
 
   /* color.status */
   --enc-color-status-ok-fg: var(--enc-color-hue-mint); /* Ready: edge, icon and word. */
@@ -226,6 +250,18 @@
   /* size.avatar-lg */
   --enc-size-avatar-lg: 52px; /* Singer slot on You're up and the TV intro. */
 
+  /* size.avatar-hero */
+  --enc-size-avatar-hero: 80px; /* Your avatar leading the Profile hero, design B (GAP-12). */
+
+  /* size.track */
+  --enc-size-track: 4px; /* Track height: song progress, the guide slider, the range bar (GAP-1). */
+
+  /* size.thumb */
+  --enc-size-thumb: var(--enc-size-icon); /* Slider thumb (GAP-2). */
+
+  /* size.upbanner */
+  --enc-size-upbanner: 88px; /* The You're up banner below the safe area, so it covers the Room header row (GAP-9). */
+
   /* size.art-row */
   --enc-size-art-row: 52px; /* Cover art in a song row. */
 
@@ -297,6 +333,9 @@
 
   /* border.focus-offset */
   --enc-border-focus-offset: 3px; /* Gap between a control and its focus ring. */
+
+  /* border.halo */
+  --enc-border-halo: 6px; /* Halo ring around a pressed cheer and the focus ring (GAP-7). */
 
   /* border.tv */
   --enc-border-tv-hairline: 0.0625rem; /* TV card edge (1 px). */
@@ -374,6 +413,8 @@
   --enc-font-size-phone-small: 0.9375rem; /* Small print, 15px. */
   --enc-font-size-phone-min: 0.875rem; /* The floor: nothing on a phone is smaller than 14px. */
   --enc-font-size-phone-page: 1.875rem; /* Page title on a phone page, 30px. */
+  --enc-font-size-phone-caps: 0.75rem; /* Small caps labels, 12px: the YOU tag, round labels, group headers. Caps only, never running text (GAP-5). */
+  --enc-font-size-phone-tab: 0.8125rem; /* Tab bar label, 13px (GAP-6). */
   --enc-font-size-tv960-sign: 6rem; /* TV hero sign at 960 x 540 (96 CSS px). */
   --enc-font-size-tv960-lyric: 3rem; /* Current lyric line (48 px). */
   --enc-font-size-tv960-lyric-dim: 2rem; /* Previous/next lyric lines (32 px). */
@@ -474,6 +515,14 @@
   /* motion.cheer */
   --enc-motion-cheer-sparks: 16; /* Most sparks one cheer throws. */
   --enc-motion-cheer-cooldown-taps: 5; /* Fast taps before Cheer rests with Nice! */
+
+  /* motion.push */
+  --enc-motion-push-distance: 0.3; /* How far the page underneath moves when a page is pushed, as a fraction of its width (GAP-4). */
+
+  /* gesture.swipe */
+  --enc-gesture-swipe-commit: 0.4; /* Swipe to add: dragged past this fraction of the row, the song is added; less snaps back (GAP-11, NG-059). */
+  --enc-gesture-swipe-peek: 56px; /* Swipe to add: how far the first row of a list peeks, once, to show Add; none under reduced motion (GAP-11). */
+  --enc-gesture-swipe-reveal: 96px; /* Swipe to add: the Add action shown mid-swipe, as in the swipe-add frame (GAP-11). */
 
   /* phase.warmup */
   --enc-phase-warmup-accent: var(--enc-color-neon-orange-glow); /* Warm-up lead colour: lantern orange. */
