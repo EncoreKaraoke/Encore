@@ -47,7 +47,7 @@ test("T-05 drops the history's estimate for the phone's overdue line", async ({ 
 			.filter({ hasText: /caroline/i })
 			.locator(SEL.singAction)
 			.first()
-			.click();
+			.press('Enter');
 		await expect(
 			maya
 				.locator(SEL.songRow)

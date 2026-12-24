@@ -192,7 +192,6 @@ export const search = {
 		offline: 'From online'
 	},
 	looking: 'Looking…',
-	offlineOnline: 'Paused',
 	empty: {
 		title: (q: string) => `No match for “${q}”`,
 		body: "Try the artist's name, or a crate."
@@ -221,6 +220,16 @@ export const search = {
 		inLine: 'In the line',
 		banned: 'banned here',
 		menu: 'Song menu'
+	},
+	// ── ENC-NGSR-002 · results on a phone, the slim paused line and the ⋯ song menu (search.md §5) ──
+	library: (n: number) => `Library · ${n}`,
+	onlineCount: (n: number) => `Online · ${n}`,
+	paused: 'Online search paused · songs here only',
+	menu: {
+		save: 'Save to a playlist',
+		// "Sing it with someone" is the duet sheet's own words, `t.duet.who.label`.
+		artist: (name: string) => `Go to ${name}`,
+		report: 'Report a problem'
 	}
 } as const;
 

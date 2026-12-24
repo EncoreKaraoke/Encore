@@ -29,7 +29,7 @@ test('G-06-AT-16, AT-18, AT-19: a settled banned search opens the popup once; th
 	await sam.goto('/search');
 	const field = sam.getByRole('searchbox', { name: en.search.placeholder });
 	const popup = sam.getByRole('alertdialog');
-	const rows = sam.locator('[data-region="search-results"] [data-song-card="row"]');
+	const rows = sam.locator('[data-region="search-results"] [data-song-row]');
 
 	// AT-16: nothing while typing, nor 150 ms after the last key when the results come; then the popup.
 	await field.pressSequentially('sweet caroline', { delay: 40 });
@@ -74,7 +74,8 @@ test('#3583: a pause on a partial query opens nothing; its Add of the banned row
 	await sam.goto('/search');
 	const field = sam.getByRole('searchbox', { name: en.search.placeholder });
 	const popup = sam.getByRole('alertdialog');
-	const row = sam.locator('[data-region="search-results"] [data-song-card="row"]').filter({ hasText: BANNED });
+	const row = sam.locator('[data-region="search-results"] [data-song-row]').filter({ hasText: BANNED });
+	const sheet = sam.locator('[data-region="song-sheet"]');
 	const shot = async (name: string) => {
 		if (!SHOTS) return;
 		// Past the popup's 360 ms entrance, so the frame shows it held.
@@ -91,15 +92,23 @@ test('#3583: a pause on a partial query opens nothing; its Add of the banned row
 	}
 	await shot('partial-sweet-carol-settled');
 
-	// Its Add is refused song_banned: the popup, every time.
+	// ENC-NGSR-002, AT-SR-04: its row says it's banned and has no Add. AT-SR-06: an Add from its page is refused
+	// song_banned: the popup, every time.
+	await expect(row).toHaveAttribute('data-status', 'banned');
+	await expect(row.getByRole('button', { name: /^Add / })).toHaveCount(0);
+	// The sheet stays open under the popup, so its Add is pressed again from there.
+	await row.locator('button.open').click();
 	for (const n of [1, 2]) {
-		await row.getByRole('button', { name: /^Add / }).click();
+		await sheet.locator('[data-region="sheet-foot"]').getByRole('button', { name: en.song.addLabel }).click();
 		await expect(popup).toBeVisible({ timeout: 10_000 });
 		await expect(popup).toHaveAccessibleName(en.shame.builtin.headline);
+		await expect(popup.getByRole('button', { name: en.shame.pick })).toBeVisible();
 		if (n === 1) await shot('partial-add-popup');
 		await sam.keyboard.press('Escape');
 		await expect(popup).toHaveCount(0);
 	}
+	await sam.keyboard.press('Escape');
+	await expect(sheet).toHaveCount(0);
 
 	// The last keys name the whole title: nothing mid-typing, then the popup once it settles.
 	await field.focus();

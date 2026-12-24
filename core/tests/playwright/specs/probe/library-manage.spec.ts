@@ -31,7 +31,7 @@ test('a guest gets none of it; the admin renames, keeps, deletes and undoes', as
 		expect((await host.request.patch(song, { data: { title: 'Renamed By Host' } })).status()).toBe(200);
 		await guest.goto('/search');
 		await guest.locator(SEL.search).fill('Renamed');
-		await expect(guest.locator(SEL.songCard, { hasText: 'Renamed By Host' }).first()).toBeVisible();
+		await expect(guest.locator(SEL.songRow, { hasText: 'Renamed By Host' }).first()).toBeVisible();
 
 		// Keep: the server refuses to delete a kept song.
 		expect((await host.request.put(`${song}/keep`, { data: { kept: true } })).status()).toBe(200);

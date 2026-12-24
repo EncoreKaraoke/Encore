@@ -47,7 +47,7 @@ async function singUnmade(phone: Page, query: string, names: RegExp): Promise<vo
 		.filter({ has: phone.locator(SEL.singAction) })
 		.first()
 		.locator(SEL.singAction)
-		.click();
+		.press('Enter');
 }
 
 /** Every distinct toast text that says the line, counted in the page: sonner updates a toast in place by id. */

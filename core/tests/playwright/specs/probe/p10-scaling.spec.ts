@@ -304,12 +304,13 @@ const REMOTE_COLOUR_TARGETS: [string, string][] = [
 	['p', 'p'],
 	['a', 'a']
 ];
-/** G-06's surface at `/search` (G-05's switch): its field, a card's title and byline, and its Add. */
+/** G-06's surface at `/search` (G-05's switch): its field, a row's title and byline, and its ⋯ (the phone's
+ * row Add is hidden until focused, so the ⋯ is the visible control). */
 const SEARCH_COLOUR_TARGETS: [string, string][] = [
 	[SEL.search, SEL.search],
-	[`${SEL.songCard} .open b`, `${SEL.songCard} .open b`],
-	[`${SEL.songCard} .open .ar`, `${SEL.songCard} .open .ar`],
-	[SEL.cardAdd, SEL.cardAdd]
+	[`${SEL.flatRow} .open .tx > span:first-child`, `${SEL.flatRow} .open .tx > span:first-child`],
+	[`${SEL.flatRow} .sub`, `${SEL.flatRow} .sub`],
+	[SEL.flatRowMore, SEL.flatRowMore]
 ];
 
 async function readRemote(phone: Page, label: string): Promise<RemoteReading> {
@@ -576,10 +577,12 @@ test('measured remote contrast clears WCAG AA on real computed colours', async (
 			graded[size.label] = gradeContrast(await readColours(room.phone, REMOTE_COLOUR_TARGETS));
 		}
 		// A TYPED QUERY, in its own pass: G-06's field and song cards live on `/search`, not on home, so those
-		// targets would skip SILENTLY in the pass above.
+		// targets would skip SILENTLY in the pass above. At 390, as its label says: the loop leaves the phone at 1440,
+		// where the results are the canvas's cards rather than the phone's rows.
+		await room.phone.setViewportSize({ width: 390, height: 844 });
 		await openBrowseFromHome(room.phone);
 		await room.phone.locator(SEL.search).fill('caroline');
-		await room.phone.locator(SEL.songCard).first().waitFor({ state: 'attached' });
+		await room.phone.locator(SEL.flatRow).first().waitFor({ state: 'attached' });
 		graded['390w / searched'] = gradeContrast(await readColours(room.phone, SEARCH_COLOUR_TARGETS));
 
 		await attach(testInfo, 'remote-contrast.json', graded);

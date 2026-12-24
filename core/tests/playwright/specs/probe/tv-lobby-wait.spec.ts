@@ -55,7 +55,7 @@ async function sing(phone: Page, world: World, query: string): Promise<string> {
 		.filter({ hasText: new RegExp(query, 'i') })
 		.locator(SEL.singAction)
 		.first()
-		.click();
+		.press('Enter');
 	return track.id;
 }
 
