@@ -2270,6 +2270,11 @@ over it, on the load's own entry (AR-32).
   this page (C-NOW-03). Escape in an empty field goes back. Back goes to Discover when the page was opened cold.
 - **Offline**, the online group shows S-01's plate and the library rows stay. A new query shows the last answer kept
   for that query, if there is one. Back online, the query runs again.
+- **Load more (NEW-04, ENC-NGBE-002).** While the online part has a `next` cursor, Load more sits under its rows and
+  asks for that page (`SearchRun.loadMore`). Three skeleton rows show while it loads, the new rows append without
+  repeats, and the head's count grows. Once paged to the end, "That's all" takes the button's place; a first page
+  with no `next` says nothing more. A failed page puts Load more back. A newer query, going offline or leaving drops a
+  page on its way, and the next query starts again at page one.
 - The no-match card offers one chip per crate the guest can open. A failed library part shows the error line and
   Try again, which puts focus back in the field (#4999). A `rate_limited` part keeps the results it had, and the next
   key asks again (§7, #4997); with nothing to keep it is the error line. A `not_joined` part (the session went)
