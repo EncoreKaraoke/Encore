@@ -9,8 +9,11 @@ import { songKey } from '../media/same-song';
 const RELEASE_TAIL =
 	/\s+-\s+((?:explicit|clean|ver\.?|version|remaster(?:ed)?|re-?mastered|digitally|single|mono|stereo|original|album|\d{4})\s*)+$/i;
 const CJK = /[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Hangul}]/u;
-/** The separators a credit bills several artists with. "and" and "x" are left out: they are inside band names. */
-const BILLING = /\s*(?:,|、|&|\/|\bwith\b|\bfeat\.?(?=\s)|\bft\.?(?=\s)|\bfeaturing\b)\s*/i;
+/** A guest's billing: always a split. */
+const FEATURING = /\s*(?:\bwith\b|\bfeat\.?(?=\s)|\bft\.?(?=\s)|\bfeaturing\b)\s*/i;
+/** Two artists joined: a comma, or a spaced `&` or `/` ("AC/DC" is one name). "and" and "x" are left out: they are
+ *  inside band names. */
+const JOINED = /\s*[,、]\s*|\s+[&/]\s+/;
 
 // Revised Romanization of Hangul syllables (U+AC00-U+D7A3): initial, vowel, final.
 const INITIAL = ['g', 'kk', 'n', 'd', 'tt', 'r', 'm', 'b', 'pp', 's', 'ss', '', 'j', 'jj', 'ch', 'k', 't', 'p', 'h'];
@@ -41,7 +44,8 @@ export function titleKeys(title: string): Set<string> {
 /** The artists a credit bills, first-billed first, each with its alias in brackets ("정국 (Jung Kook)"). */
 export function billedArtists(credit: string): string[][] {
 	return credit
-		.split(BILLING)
+		.split(FEATURING)
+		.flatMap((part) => part.split(JOINED))
 		.map((name) => {
 			const alias = /\(([^)]+)\)/.exec(name)?.[1];
 			const names = [name, ...(alias ? [alias] : [])].flatMap((n) => [tight(n), tight(romanizeHangul(n))]);
@@ -50,10 +54,13 @@ export function billedArtists(credit: string): string[][] {
 		.filter((names) => names.length > 0);
 }
 
-/** One credit's first-billed artist is billed on the other, by any of its spellings. */
+/** Both credits bill the same first artist, by any of its spellings ("Diljit Dosanjh" and "Diljit Dosanjh, Sia &
+ *  David Guetta"). A second-billed artist counts only on a credit of two ("The Andrews Sisters" and "Bing Crosby &
+ *  The Andrews Sisters"): from three names on, a later one may be a piece of a band's name ("Fire" in "Earth, Wind &
+ *  Fire"). */
 export function sameBilling(a: string, b: string): boolean {
 	const [x, y] = [billedArtists(a), billedArtists(b)];
-	const all = (c: string[][]) => new Set(c.flat());
-	const hit = (first: string[] | undefined, other: Set<string>) => !!first?.some((n) => other.has(n));
-	return hit(x[0], all(y)) || hit(y[0], all(x));
+	const shares = (n: string[] | undefined, m: string[] | undefined) => !!n?.some((s) => m?.includes(s));
+	const second = (one: string[][], two: string[][]) => one.length === 1 && two.length === 2 && shares(one[0], two[1]);
+	return shares(x[0], y[0]) || second(x, y) || second(y, x);
 }

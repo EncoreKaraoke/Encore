@@ -44,6 +44,9 @@ test('a credit bills its artists first-billed first, each with its bracket alias
 	// "and" and "x" are inside band names.
 	expect(billedArtists('Florence and the Machine')).toHaveLength(1);
 	expect(billedArtists('Lil Nas X')).toHaveLength(1);
+	// An unspaced "/" or "&" is inside a name.
+	for (const band of ['AC/DC', 'Simon&Garfunkel']) expect(billedArtists(band), band).toHaveLength(1);
+	expect(billedArtists('Earth, Wind & Fire feat. The Emotions')).toHaveLength(4);
 });
 
 test('the misses from lists 1-7 now match', () => {
@@ -72,6 +75,10 @@ test('still refused: another artist, another take, another length, another scrip
 		[track('Lakhwinder Wadali', 'Charkha', 340), hit('Mukhtar Sahota', 'Charka', 341)],
 		[track('Rajat Nagpal', 'Hum Toh Deewane', 181), hit('Yasser Desai', 'Hum Toh Deewane', 182)],
 		[track('Chuck Berry', 'Run Rudolph Run', 162), hit('Speed Geek', 'Run Rudolph Run', 141)],
+		// A piece of a band's own name is another artist.
+		[track('AC/DC', 'Thunderstruck', 292), hit('AC', 'Thunderstruck', 292)],
+		[track('Earth, Wind & Fire', 'September', 215), hit('Fire', 'September', 215)],
+		[track('Wind', 'September', 215), hit('Earth, Wind & Fire', 'September', 215)],
 		// Another take or version of the title.
 		[track('Jay Wheeler', 'De Lejitos', 207), hit('Jay Wheeler & Omar Courtz', 'De Lejitos - Remix', 207)],
 		[track('ATEEZ', 'Wonderland', 201), hit('ATEEZ', 'Wonderland - Japanese Ver.', 201)],

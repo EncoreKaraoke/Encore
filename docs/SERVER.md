@@ -2824,10 +2824,12 @@ song the box can make. The code is `src/lib/server/lists/`; the wire types are `
   per track, at most 2 at once. Only the top hit can match, and only with the same title, artist and length.
   "Same" takes only the spellings catalogues use for one song (`lists/aliases.ts`): a release tail ("Explicit Ver.",
   "2006 Remaster"), either side of a bilingual title, Hangul in Revised Romanization, and a credit billing the
-  other's first-billed artist, bracket alias included. No similarity score. A match becomes a `media` row, as `part=online` does. The answer, matched or miss, is kept 30 days in
-  `track_matches` by a SHA-256 of artist, title and a 5 s length bucket, so no provider's names are copied to disk
-  (Deezer allows no local copy). A lookup that fails is not stored. A miss is shown and
-  never addable: it carries no `song`.
+  other's first-billed artist, bracket alias included. A credit splits at feat, ft, featuring and with, a comma, and
+  a spaced `&` or `/` ("AC/DC" stays one name). Both must bill the same first artist; a second-billed one counts only
+  on a two-name credit, so "Fire" never matches "Earth, Wind & Fire". No similarity score. A match becomes a `media`
+  row, as `part=online` does. The answer, matched or miss, is kept 30 days in `track_matches` by a SHA-256 of artist,
+  title and a 5 s length bucket, so no provider's names are copied to disk (Deezer allows no local copy). A lookup
+  that fails is not stored. A miss is shown and never addable: it carries no `song`.
 - **`GET /api/admin/lists`** (admin): every provider with `on`, `keySet` (never the key), `keyRequired`, `keyEnv`,
   `kinds`, `termsUrl` and its last failure as `health`. **`PUT /api/admin/lists`** takes exactly
   `{ id: string, on: boolean }` and answers the same list. An unknown id is `404`.

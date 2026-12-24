@@ -66,9 +66,11 @@ within 5 s), then one strict YouTube Music lookup where only the top hit can mat
 spellings catalogues themselves use for one song (`aliases.ts`): a release tail such as " - Explicit Ver." or
 " - 2006 Remaster" (never a remix, live take, edit or language version), either side of a bilingual "原題 - Title",
 a Hangul title in Revised Romanization, and a credit that bills the other's first-billed artist ("V with Park Hyo
-Shin" and "V & Park Hyo Shin"; "정국 (Jung Kook)" carries its alias). There is no similarity score. The answer is kept 30 days by
-a hash of artist, title and length bucket, never the provider's names. **A miss carries no `song`**, so nothing
-can add it.
+Shin" and "V & Park Hyo Shin"; "정국 (Jung Kook)" carries its alias). A band's own name is not a billing: "AC/DC"
+(no spaces) stays whole, and a second-billed name counts only on a two-name credit, so "Fire" never matches
+"Earth, Wind & Fire". There
+is no similarity score. The answer is kept 30 days by a hash of artist, title and length bucket, never the
+provider's names. **A miss carries no `song`**, so nothing can add it.
 
 ## 6. The party setting comes from capabilities
 

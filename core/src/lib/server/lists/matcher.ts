@@ -30,11 +30,14 @@ export const trackKey = (t: ExternalTrack): string =>
 		)
 		.digest('hex');
 
-/** "Artist" matches "Artist & Guest" (a billing joined in full on one side), or a credit that bills the other's
- *  first-billed artist by any of its spellings (`aliases.ts`); never another artist. */
+/** The same credit; one that goes on after a space ("Lionel Hampton Orchestra", "Harris Jayaraj - Topic"); or the same
+ *  billing (`aliases.ts`). Never a piece of a band's own name ("AC" in "AC/DC", "Fire" in "Earth, Wind & Fire").
+ *  shortcut: a band whose first word is another artist's whole name ("Earth" and "Earth, Wind & Fire") still
+ *  matches through the billing; the title and length must match too. */
 function sameArtist(a: string, b: string): boolean {
 	const [x, y] = [songKey(a), songKey(b)];
-	return !!x && !!y && (x === y || x.startsWith(`${y} `) || y.startsWith(`${x} `) || sameBilling(a, b));
+	const [p, q] = [a, b].map((s) => s.normalize('NFKC').toLowerCase().trim());
+	return !!x && !!y && (x === y || p!.startsWith(`${q} `) || q!.startsWith(`${p} `) || sameBilling(a, b));
 }
 
 /** One spelling of the title in common (`titleKeys`), never a near one. */
