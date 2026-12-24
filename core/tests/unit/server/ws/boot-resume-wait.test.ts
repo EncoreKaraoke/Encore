@@ -25,7 +25,7 @@ afterAll(() => {
 	rmSync(dataDir, { recursive: true, force: true });
 });
 
-test('#5378: boot starts the ready turn a T-09/T-10 card held, the card lost with memory', async () => {
+test('#5378: boot starts the ready turn an empty stage held, whatever held it lost with memory', async () => {
 	const app = getApp();
 	app.rooms.start(app.activeRoomId, app.now());
 	app.mediaById.set('m2', {

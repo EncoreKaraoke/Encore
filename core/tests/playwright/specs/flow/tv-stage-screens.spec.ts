@@ -1,4 +1,4 @@
-// TV screens with no flow of their own (05 §4.6, #4469): T-05, T-06, T-07 and T-11, each reached on the TV the way
+// TV screens with no flow of their own (05 §4.6, #4469): T-05, T-06 and T-07, each reached on the TV the way
 // the room meets it and asserted with `expectScreen`, so screen coverage counts its behaviour path. The fixture
 // `state`s are the parity pairs' own (generate-pairs.ts STATE_ROUTES); T-07's is the TV page's own query.
 import { test, expect, expectScreen, screenOf, type FlowRoom } from '../../world/flow-room';
@@ -55,11 +55,4 @@ test('T-07: a TV whose sound is blocked asks for a press, and the press brings t
 	await button.click();
 	await expect(tap).toBeHidden(QUICK);
 	await expectScreen(tv.page, 'T-04');
-});
-
-test('T-11: between songs, the night so far takes the TV with its recap', async ({ room }) => {
-	const tv = await tvAt(room);
-	await room.load('theo', 'T-11');
-	await expectScreen(tv.page, 'T-11');
-	await expect(screenOf(tv.page, 'T-11')).toContainText(tvScreens.tv.t11.title, QUICK);
 });

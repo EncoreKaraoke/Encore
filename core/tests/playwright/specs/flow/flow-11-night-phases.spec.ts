@@ -1,7 +1,7 @@
 // ENC-QA-014 (#2155): flow 11 · Night phase transitions, step by step on its diagram (EncoreUI-Assets
 // flows/11-night-phases.md), on an ENCORE_FIXTURES=1 build, on a 390 phone and a 1280 laptop. Each phase (the
-// fixture's `phase=` override) restyles the phone (`<html data-phase>`, Discover's sign) and, between songs, the TV
-// shows its card (T-09). The host picks a phase on Night phases (C-07): the pick goes to the real room as manual.
+// fixture's `phase=` override) restyles the phone (`<html data-phase>`, Discover's sign) and, between songs, the TV's
+// Between (no card of its own since #6052). The host picks a phase on Night phases (C-07): the pick goes to the real room as manual.
 // "On a real room" is the server's own clock (phases.ts, a 10 s tick), steered by the room's phase times in minutes
 // after midnight (0 is always past, 2879 never): the host's prompt (H-08) and Not yet, the switch when nobody answers,
 // Turn auto back on, a pick that waits for the song's end, and Reduced motion's colour-only change.
@@ -15,12 +15,10 @@ import { toast, toastSaying } from '../../world/toast';
 import type { Phase } from '$lib/contract/state';
 import { en } from '$lib/copy/en';
 import { splitDots } from '$lib/copy/sep';
-import { t as tvEn } from '$lib/copy/en-tv-screens';
 
 const QUICK = { timeout: 5_000 };
 const VIEWPORTS = { phone: { width: 390, height: 844 }, wide: { width: 1280, height: 800 } };
 const PHASES = ['warmup', 'peak', 'late'] as const;
-const CARD = tvEn.tv.t09;
 
 async function sam(
 	room: FlowRoom,
@@ -34,7 +32,7 @@ async function sam(
 
 for (const [vp, size] of Object.entries(VIEWPORTS)) {
 	test.describe(vp, () => {
-		test(`Flow 11 · Warm-up → Peak → Late night: the phone restyles and the TV shows each phase's card (${vp})`, async ({
+		test(`Flow 11 · Warm-up → Peak → Late night: the phone restyles and the TV's Between takes each phase (${vp})`, async ({
 			room
 		}) => {
 			const { page, tv } = await sam(room, '/', size);
@@ -46,14 +44,10 @@ for (const [vp, size] of Object.entries(VIEWPORTS)) {
 					en.discover.sign[phase],
 					QUICK
 				);
-				// The change lands between songs: the TV's card for it, with who is up next.
-				await room.load('theo', `T-09/${phase}`);
-				await expectScreen(tv, 'T-09');
-				const card = tv.locator('[data-screen="T-09"]');
-				const words: { word?: string; sub: string } = CARD[phase];
-				await expect(card).toContainText(words.sub, QUICK);
-				if (words.word) await expect(card).toContainText(words.word, QUICK);
-				await expect(card).toContainText(CARD.upNext, QUICK);
+				// The change lands between songs: Between, in the phase's colours, with no card of its own (#6052).
+				await room.load('theo', 'T-02', { phase });
+				await expectScreen(tv, 'T-02');
+				await expect(tv.locator('[data-tv-root]')).toHaveAttribute('data-phase', phase, QUICK);
 			}
 		});
 
@@ -134,14 +128,11 @@ test.describe('Flow 11 · on a real room', () => {
 		await allIn('warmup', [alex, sam], tv);
 	});
 
-	test('No answer in 1 min → Peak on all three surfaces together, the TV’s phase card between songs (T-09)', async ({
-		world
-	}) => {
+	test('No answer in 1 min → Peak on all three surfaces together', async ({ world }) => {
 		test.setTimeout(180_000);
 		const { alex, sam, tv } = await night(world, { phasePeakAt: 0, phaseLateAt: NEVER });
 		await expect(prompt(alex, 'peak')).toBeVisible(TICK);
 		await expect(toast(alex).getByText(en.toast.phase.switched('peak'))).toBeVisible(SWITCH);
-		await expect(tv.locator('[data-phase-card]')).toHaveAttribute('data-phase-card', 'peak');
 		await allIn('peak', [alex, sam], tv);
 		await expect(toast(sam).getByText(en.toast.phase.switched('peak')), 'the Undo is the asked phone’s').toHaveCount(0);
 	});

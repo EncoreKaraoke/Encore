@@ -24,7 +24,7 @@ for (const rate of TV_RATES)
 		try {
 			const host = await world.openPhone('Alex');
 			await world.becomeHost(host);
-			// Manual phases: on auto, the clock's tick can move the room to the wall clock's phase, and T-09, mid-trace.
+			// Manual phases: on auto, the clock's tick can move the room to the wall clock's phase mid-trace.
 			expect((await host.request.put('/api/room/phase', { data: { mode: 'manual' } })).ok()).toBe(true);
 			await readySong(world, host, 'caroline');
 			await singOnce(host, 'caroline');

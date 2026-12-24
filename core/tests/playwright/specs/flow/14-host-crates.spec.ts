@@ -1,10 +1,10 @@
 // ENC-QA-015 (#2156), flow 14 · Host crates (EncoreUI-Assets flows/14-host-crates.md), on a real build, one test per
-// branch of the diagrams, each step on the screen it names (C-12, C-13, C-14, H-10, G-05, G-08, T-10) with its copy,
+// branch of the diagrams, each step on the screen it names (C-12, C-13, C-14, H-10, G-05, G-08) with its copy,
 // on a 390 phone and a 1280 laptop. Crates are the room's, kept by the server, so this is a real room, not a fixture
 // moment; each action's request is asserted whole. The diagram's words predate the screen specs: the copy is en.ts's.
 // The host's "⋯ Feature a crate" is /room's Tonight's moments row (H-10 §3 (b)); H-10's empty Make a crate opens C-12's
-// starters. The diagram's "drag a handle" is ⋯ Move down here; the grip drag is C6's own (LineRow). Not built yet:
-// T-10's "Sam's taking it" flip.
+// starters. The diagram's "drag a handle" is ⋯ Move down here; the grip drag is C6's own (LineRow). The diagram's TV
+// step (T-10) is gone with that screen (#6052): a featured crate is first on the phones, and the TV shows no card.
 import type { Page, Request } from '@playwright/test';
 import { test, expect, expectScreen } from '../../world/flow-room';
 import type { World } from '../../world/fixtures';
@@ -12,7 +12,6 @@ import { readySong } from '../../world/actors';
 import { startFakeWorker, type FakeWorker } from '../../world/workers';
 import { toast, toastSaying } from '../../world/toast';
 import { en } from '$lib/copy/en';
-import { t as tvEn } from '$lib/copy/en-tv-screens';
 
 const SIZES = [
 	{ name: 'phone', width: 390, height: 844 },
@@ -239,12 +238,9 @@ for (const size of SIZES)
 			await expect(toastSaying(alex, k.deleted('Last call'))).toBeVisible();
 		});
 
-		test(`flow 14 · Feature it now → first on every phone, and the TV shows the featured crate (${size.name})`, async ({
-			world
-		}) => {
+		test(`flow 14 · Feature it now → first on every phone (${size.name})`, async ({ world }) => {
 			test.setTimeout(240_000);
 			const { alex, sam, songs } = await hostRoom(world, size);
-			const tv = await world.openTv();
 			const id = await crate(
 				alex,
 				'Belters',
@@ -262,16 +258,13 @@ for (const size of SIZES)
 			await expect(
 				sam.locator('[data-shelf="featured-crate"]').getByRole('heading', { name: 'Belters' })
 			).toBeVisible();
-			await expectScreen(tv, 'T-10');
-			await expect(tv.locator('[data-screen="T-10"]')).toContainText(tvEn.tv.t10.kicker('Alex'));
 		});
 
-		test(`flow 14 · mid-party: Feature a crate → the sheet with ready counts → Belters, toast with Undo, on the TV (${size.name})`, async ({
+		test(`flow 14 · mid-party: Feature a crate → the sheet with ready counts → Belters, toast with Undo (${size.name})`, async ({
 			world
 		}) => {
 			test.setTimeout(240_000);
 			const { alex, sam, songs } = await hostRoom(world, size);
-			const tv = await world.openTv();
 			const id = await crate(
 				alex,
 				'Belters',
@@ -294,7 +287,6 @@ for (const size of SIZES)
 			await expect(alex.getByRole('button', { name: 'Undo' }).last()).toBeVisible();
 			await sam.goto('/');
 			await expect(sam.locator('[data-shelf]').first()).toHaveAttribute('data-shelf', 'featured-crate');
-			await expectScreen(tv, 'T-10');
 		});
 
 		test(`flow 14 · mid-party with no crates → No crates yet → Make a crate → a starter in the editor (${size.name})`, async ({

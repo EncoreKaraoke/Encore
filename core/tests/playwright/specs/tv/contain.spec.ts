@@ -79,11 +79,9 @@ const SHOWS: [id: string, state: string][] = [
 	['T-04', 'crowd'],
 	['T-13', 'default'],
 	['T-12', 'finale'],
-	['T-10', 'belters'],
 	['T-05', 'getting ready'],
 	['T-03', 'last song'],
-	['T-04', 'paused'],
-	['T-11', 'so far']
+	['T-04', 'paused']
 ];
 // The notice band shows no state in TV_SCREENS any more: T-04's Paused, Skipped and Couldn't play are header states
 // (#6054), leaving it Connected again, after T-16 (T-06.spec.ts reads its box and its contain).

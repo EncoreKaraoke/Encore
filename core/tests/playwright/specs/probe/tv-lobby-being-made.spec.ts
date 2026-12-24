@@ -5,8 +5,8 @@
 //     through, and the TV applies no patch, so the song reached the TV only with the next 15 s heartbeat;
 //   - stems done → ready: the lobby counted "has no instrumental", so a song still being aligned read as picked-nothing.
 // On the new TV (#2154's switch) the sign is T-05, "Getting the song ready" under Maya's chip, up to the stems. Once they are done
-// the song can play, so the room moves it on while its lyrics are still being timed: the TV names it up next (T-02,
-// then T-09's "Up next") and starts it, while the phone still says "Making karaoke…". Either way the TV names her
+// the song can play, so the room moves it on while its lyrics are still being timed: the TV names it up next (T-02)
+// and starts it, while the phone still says "Making karaoke…". Either way the TV names her
 // song; the lie would be a screen that doesn't. Sampled from the outside: the TV's screen against the library's own
 // word on the song (not ready until it has both its instrumental and its lyrics), read as the phone. The old Queue
 // tab's processing card went with `/queue`. `TIMELINE_SHOTS=<dir>` also writes TV 1920 and phone 390 stills of the

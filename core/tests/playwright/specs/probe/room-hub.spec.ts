@@ -134,7 +134,7 @@ test.describe('previewed', () => {
 	});
 
 	// D-17 in Tonight's moments: before any song it waits and says why; behind the host's `night` lock it is C-24.
-	// Its tap and T-11 are tv-tonight.spec.
+	// Its tap only toasts now: the TV's T-11 is gone (#6052), and the control goes in a wide issue.
 	test('C-01: Show the night waits for the first song, and the night lock shows C-24', async ({ world }) => {
 		const ana = await world.openPhone('Flo');
 		const alex = await world.openPhone('Alex');

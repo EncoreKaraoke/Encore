@@ -520,6 +520,12 @@ const NO_APP_STATE: Record<string, string> = {
 		"C-24 §2 names this row prototype only: the prototype locks Skip and TV look but not Turns, and the app's one " +
 		'`settings` lock covers Turns, TV look and sound together (kept, ruled simpler; #3653)'
 };
+/** A prototype screen the app dropped, so none of its pairs has an app URL. */
+const DROPPED_SCREEN: Record<string, string> = {
+	'T-09': 'tv.md §1: the T-02 lobby rotations are dropped from between songs (#6052)',
+	'T-10': 'tv.md §1: the T-02 lobby rotations are dropped from between songs (#6052)',
+	'T-11': 'tv.md §1: the T-02 lobby rotations are dropped from between songs (#6052)'
+};
 const C01_WRAP = 'Take host wraps under the no-host text at 320 (C-01 §3)';
 /** One mark at each of `at`; by default a split view's wide widths: C-01 splits at 1024, 1280 and 1440 (C-01 §3). */
 const splitKnown = (why: string, at: Pair['viewports'] = ['w1024', 'w1280', 'w1440']) =>
@@ -1879,7 +1885,9 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 			test.fixme(!!QUARANTINE[title], `flaky on main, quarantined: ${QUARANTINE[title]}`);
 			test.skip(
 				!pair.app,
-				NO_APP_STATE[`${pair.screen} ${pair.name}`] ?? 'no app route for this prototype state in 01 §2'
+				NO_APP_STATE[`${pair.screen} ${pair.name}`] ??
+					DROPPED_SCREEN[pair.screen] ??
+					'no app route for this prototype state in 01 §2'
 			);
 			// Marked before either side loads, so a known difference that fails early (a route, a state) is still known.
 			const part: ReturnType<typeof partOf> = nav ? ADMIN_NAV : partOf(pair.screen, pair.name);
@@ -2193,7 +2201,7 @@ for (const pair of [...PAIRS, NAV_PAIR, ...TV_EXTRA_PAIRS]) {
 				await attachSemantic(info, want, got);
 				// A map whose selectors find nothing on the prototype would pass empty against empty, and a known pair would
 				// count that as its known failure; so an empty prototype side fails for real, known or not.
-				// (A field may be null on its own: T-09 has no sign at peak.)
+				// (A field may be null on its own.)
 				const read = Object.values(want).some((v) => (Array.isArray(v) ? v.length : v !== null));
 				if (!read) info.expectedStatus = 'passed';
 				expect(read, `the prototype side read nothing: ${JSON.stringify(want)}`).toBe(true);

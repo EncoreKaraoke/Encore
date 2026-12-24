@@ -1,7 +1,7 @@
 // ENC-TVC-091 (#2153, screens/tv/PROBLEM-STATES §4): every row of the problem-state matrix through the fixture loader
 // (`?state=`, `maker=off`, `storage=low`, `screen=removed|too-many`, `drift=600`), Playwright offline and a suspended
 // AudioContext. Each row shows its screen and its exact `en-tv.ts` strings, nothing focusable but T-07's button, no
-// alarm colour on a box problem, never "worker" or "machine", "Encore" only as T-09's peak word, and clears as §1
+// alarm colour on a box problem, never "worker" or "machine" or "Encore", and clears as §1
 // says. Then §3's screen order: T-16 > T-15 > T-07 > copy roles > the server's scene. A TV extra turning itself off
 // has no TV copy (§1's last row): problem-states-extra-off.spec.ts shows each state draws the same through it. Each row
 // held 10 s throttled is tv-perf/problem-states.perf.ts; the per-screen budgets are each screen's spec.
@@ -52,12 +52,7 @@ const alarmColours = (sel: string) => {
 };
 
 /** §4's checks on whatever row is up: its screen, its strings, the focus rule, the words rule, the colour rule. */
-async function shows(
-	room: TvRoom,
-	screen: string,
-	strings: string[],
-	o: { box?: string; peak?: boolean; timeout?: number } = {}
-) {
+async function shows(room: TvRoom, screen: string, strings: string[], o: { box?: string; timeout?: number } = {}) {
 	await expect(room.root).toHaveAttribute('data-screen', screen, { timeout: o.timeout ?? 5_000 });
 	const text = room.page.locator('[data-tv-root]');
 	for (const s of strings) await expect(text).toContainText(s, { timeout: o.timeout ?? 5_000 });
@@ -66,8 +61,8 @@ async function shows(
 	const words = ((await text.textContent()) ?? '').replace(ADDRESS, '');
 	// AR-38: the server is "the box" to the room; "worker" is Admin's word only.
 	expect(words).not.toMatch(/worker|machine/i);
-	// R8 (GAPS G-31): the app's name only as T-09's peak word.
-	expect(o.peak ? words.replace(tv.phase.peak.word, '') : words).not.toMatch(/encore/i);
+	// R8 (GAPS G-31): never the app's name (T-09's peak word, its one use, went with that screen in #6052).
+	expect(words).not.toMatch(/encore/i);
 	if (o.box) {
 		const { colours, hits } = await room.page.evaluate(alarmColours, o.box);
 		expect(colours.length, 'the status.error colours resolve on the TV').toBeGreaterThan(0);
@@ -322,15 +317,6 @@ test.describe('PROBLEM-STATES §1, each row', () => {
 			await shows(room, 'T-04', [tv.t04.singOut, tv.t04.noLyrics]);
 			await room.load('theo', 'T-04');
 			await expect(room.page.locator('[data-tv-root]')).not.toContainText(tv.t04.noLyrics);
-		} finally {
-			await room.close();
-		}
-	});
-
-	test('"Encore" only as the T-09 peak word', async ({ browser, world }) => {
-		const room = await open(browser, world.baseURL, 'jo', 'T-09/peak');
-		try {
-			await shows(room, 'T-09', [tv.phase.peak.word, tv.t09.peak.sub], { peak: true });
 		} finally {
 			await room.close();
 		}
